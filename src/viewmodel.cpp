@@ -90,6 +90,7 @@ struct Geo {
     Vec3 seat; float seatTilt;  // magazine seated transform (gun space)
     Vec3 grabP, grabR;          // left-hand pose that holds the magazine when it is seated
     float reach;                // wall probe length
+    float cuffT = 0.0f;         // distance from the wrist to the rolled cuff along sleeveLocal (hand-space units)
     Vec3 wristLocal, sleeveLocal;   // hand mesh frame (see buildViewHand / buildViewHandPistol)
 };
 
@@ -99,9 +100,9 @@ const Geo& geoFor(int w) {
     if (!init) {
         init = true;
         Vec3 armD = normalize(Vec3(-0.80f, -0.60f, 0.0f));
-        Vec3 slvD = normalize(Vec3(-0.50f, -0.78f, 0.38f));
+        Vec3 slvD = normalize(Vec3(-0.28f, -0.84f, 0.46f));
         Vec3 armP = normalize(Vec3(-0.42f, -0.30f, 0.86f));
-        Vec3 slvP = normalize(Vec3(-0.40f, -0.46f, 0.80f));
+        Vec3 slvP = normalize(Vec3(-0.20f, -0.80f, 0.56f));
         for (int i = 0; i < WEAPON_COUNT; i++) {
             Geo& q = g[i];
             q.gripL = Vec3(0.0f, 0.012f, -0.80f);
@@ -113,6 +114,7 @@ const Geo& geoFor(int w) {
             q.reach = 1.0f;
             q.wristLocal = armD * (0.075f * 1.22f);
             q.sleeveLocal = slvD;
+            q.cuffT = 0.060f * (1.22f / 1.22f);        // sleeve start along sleeveLocal: t * k (k = s / 1.22)
         }
         // M4A1
         g[0].hasMag = true;
@@ -120,15 +122,16 @@ const Geo& geoFor(int w) {
         g[0].grabP = Vec3(0.0f, -0.175f, -0.600f); g[0].grabR = Vec3(-1.5708f, 0, 0);
         g[0].reach = 1.05f;
         // G22
-        g[1].gripL = Vec3(-0.004f, -0.150f, -0.196f);
+        g[1].gripL = Vec3(-0.012f, -0.158f, -0.214f);
         g[1].muzzle = Vec3(0.0f, 0.0345f, -0.472f);
         g[1].eject = Vec3(0.026f, 0.047f, -0.285f);
         g[1].pistolHand = true; g[1].hasMag = true;
         g[1].seat = Vec3(0.0f, -0.127f, -0.1723f); g[1].seatTilt = -0.34f;
         g[1].grabP = g[1].gripL + Vec3(0.0f, -0.943f, 0.333f) * 0.045f; g[1].grabR = Vec3(0, 0, 0);
         g[1].reach = 0.70f;
-        g[1].wristLocal = armP * (0.075f * 1.12f);
+        g[1].wristLocal = armP * (0.075f * 0.95f);
         g[1].sleeveLocal = slvP;
+        g[1].cuffT = 0.060f * (0.95f / 1.22f);
         // M134
         g[2].gripL = Vec3(0.0f, -0.125f, -0.71f);
         g[2].muzzle = Vec3(0.0f, 0.0f, -1.335f);
@@ -661,11 +664,15 @@ void Game::updateViewmodel(float dtIn) {
         Mat4 restModel = Mat4::translation(lerp(tune.hip, tune.ads, 0.0f)) * Mat4::rotationX(tune.rotX) *
                          Mat4::rotationY(tune.rotY) * Mat4::rotationZ(tune.rotZ) * Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
         Mat4 restHand = restModel * Mat4::translation(geo.gripL);
-        Vec3 anchor = restHand.transformPoint(geo.wristLocal) + normalize(restHand.transformDir(geo.sleeveLocal)) * 1.0f;
-        Vec3 wrist = vm.handM.transformPoint(geo.wristLocal);
+        // the bare forearm is part of the (rigid) hand mesh; the camo sleeve bends at its rolled cuff, so pivot there
+        Vec3 cuffLocal = geo.wristLocal * 1.3f + geo.sleeveLocal * geo.cuffT;       // 1.3 = HAND_Q (models_weapons.cpp)
+        Vec3 restDir = normalize(restHand.transformDir(geo.sleeveLocal));
+        // anchor below-left and close to the camera: the arm enters from the lower screen corner and leaves the screen quickly
+        Vec3 anchor = restHand.transformPoint(cuffLocal) + restDir * 0.8f;
+        Vec3 wrist = vm.handM.transformPoint(cuffLocal);
         Vec3 dRigid = normalize(vm.handM.transformDir(geo.sleeveLocal));
         Vec3 dAnch = normalize(anchor - wrist);
-        Vec3 dFin = normalize(lerp(dRigid, dAnch, 0.65f));
+        Vec3 dFin = normalize(lerp(dRigid, dAnch, 0.60f));
         Vec3 ax = cross(dRigid, dFin);
         float sn = length(ax), cs = clampf(dot(dRigid, dFin), -1.0f, 1.0f);
         Mat4 Rsl;
@@ -737,9 +744,9 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set3f("uFlashColor", Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
 
-    Texture* vmTex[VMM_COUNT] = {&texMetal, &texMetal, &texMetal, &texMetal, &texCamo};
+    Texture* vmTex[VMM_COUNT] = {&texMetal, &texMetal, &texMetal, &texWhite, &texCamo};   // hands/gloves/skin use a flat albedo
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
-    static const float vmRough[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.85f, 0.70f};
+    static const float vmRough[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
     const Mesh* meshes = vmGun[wi];
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount) continue;
@@ -767,7 +774,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     };
 
     if (vm.drawHand && gunMeshOk) {
-        drawPart(geo.pistolHand ? vmHandG22 : vmHandMesh, handM, texMetal.id, 0.75f);
+        drawPart(geo.pistolHand ? vmHandG22 : vmHandMesh, handM, texWhite.id, 0.50f);
         drawPart(geo.pistolHand ? vmHandG22Sleeve : vmHandSleeve, sleeveM, texCamo.id, 0.70f);
     }
     if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);

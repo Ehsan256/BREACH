@@ -60,31 +60,97 @@ Mat4 fistFrame(const Vec3& wrist, const Vec3& curl, const Vec3& armDir) {
     return fromAxes(X, Y, Z, wrist);
 }
 
+// Tactical operator hand, pass 2: ~1.3x bigger gloved hand (charcoal leather-look glove, tan knuckle guard, four separate
+// fingers + thumb), glove gauntlet, and a full tactical camo sleeve with a strong taper (slim wrist -> forearm flexor bulge ->
+// elbow pad), a gentle bend, cloth folds and a forearm strap. No bare skin.
+// Contact conventions unchanged: the finger ring is centred on `wrist - armDir * 0.075 * s`, its axis is the frame X axis.
+// The hand is scaled by HAND_Q about that ring centre (viewmodel.cpp uses the same constant for the sleeve pivot).
+static const float HAND_Q = 1.3f;
+
 void addFist(MeshBuilder& G, MeshBuilder& S, const Vec3& wrist, const Vec3& curl, const Vec3& armDir, float s,
-             const Vec3& sleeveDir, float sleeveLen) {
+             const Vec3& sleeveDir, float sleeveLen, bool trigger = false, bool flipX = false, bool thumbFwd = false) {
     Mat4 F = fistFrame(wrist, curl, armDir);
-    auto P = [&](float x, float y, float z) { return F.transformPoint(Vec3(x, y, z) * s); };
-    Vec3 gc = GLOVEC;
-    capsule(G, P(0, 0.016f, 0), P(0, -0.03f, 0), 0.041f * s, 0.040f * s, gc, 16);
-    ellipsoid(G, F * T(Vec3(0, -0.045f, 0.014f) * s), Vec3(0.045f, 0.041f, 0.031f) * s, gc, 16, 10);
-    for (int i = 0; i < 4; i++) {
-        float x = -0.0315f + i * 0.021f;
-        float l = (i == 1 || i == 2) ? 1.0f : 0.92f;
-        std::vector<Vec3> p = {P(x, -0.052f, 0.030f), P(x, -0.088f * l, 0.034f), P(x, -0.108f * l, 0.008f),
-                               P(x, -0.094f * l, -0.026f), P(x, -0.064f, -0.031f)};
-        tube(G, p, {0.0108f * s, 0.0106f * s, 0.0100f * s, 0.0096f * s, 0.0090f * s}, gc * 0.95f, 9);
+    const float q = HAND_Q, qr = 1.12f, Cy = -0.075f, sx = flipX ? -1.0f : 1.0f;   // flipX: mirrored hand (thumb / index on the -X side)           // overall hand scale, finger-ring scale, ring centre (frame Y)
+    auto PQ = [&](float x, float y, float z) { return F.transformPoint(Vec3(x * sx * q, Cy + (y - Cy) * q, z * q) * s); };
+    auto PR = [&](float x, float y, float z) { return F.transformPoint(Vec3(x * sx * q, Cy + (y - Cy) * qr, z * qr) * s); };
+    Vec3 fx = F.transformDir(Vec3(1, 0, 0)), fz = F.transformDir(Vec3(0, 0, 1));
+    const Vec3 glove(0.105f, 0.105f, 0.110f), pads(0.17f, 0.165f, 0.16f), guard(0.40f, 0.31f, 0.20f), dark(0.06f, 0.06f, 0.065f);
+    float k = s / 1.22f;
+
+    // ---- back of the hand + palm
+    {
+        struct HR { float y, z, a, b; };
+        const HR hr[] = {{0.014f, 0.000f, 0.0235f, 0.0150f}, {-0.010f, 0.003f, 0.0300f, 0.0170f}, {-0.032f, 0.008f, 0.0350f, 0.0185f},
+                         {-0.050f, 0.013f, 0.0365f, 0.0175f}, {-0.061f, 0.014f, 0.0345f, 0.0140f}};
+        std::vector<Ring> R;
+        for (const HR& h : hr) { Ring r; r.c = PQ(0, h.y, h.z); r.u = fx; r.v = fz; r.a = h.a * q * s; r.b = h.b * q * s; r.n = 2.6f; R.push_back(r); }
+        loftRings(G, R, 14, glove, 0.3f, true, true);
     }
-    tube(G, {P(0.040f, -0.040f, 0.022f), P(0.037f, -0.070f, -0.020f), P(0.012f, -0.079f, -0.040f)},
-         {0.0140f * s, 0.0128f * s, 0.0108f * s}, gc * 1.05f, 9);
-    // knuckle guard pads
-    for (int i = 0; i < 4; i++)
-        ellipsoid(G, F * T(Vec3(-0.0315f + i * 0.021f, -0.062f, 0.043f) * s), Vec3(0.0105f, 0.0085f, 0.007f) * s, gc * 0.7f, 8, 5);
-    // sleeve: forearm from the wrist toward the elbow, with a tight cuff
+    ellipsoid(G, F * T(Vec3(0.0f, Cy + (-0.030f - Cy) * q, -0.011f * q) * s), Vec3(0.030f, 0.027f, 0.008f) * (q * s), pads, 12, 8);   // palm pad
+    ellipsoid(G, F * T(Vec3(0.030f * sx * q, Cy + (-0.026f - Cy) * q, -0.003f * q) * s), Vec3(0.015f, 0.024f, 0.014f) * (q * s), glove * 1.1f, 12, 8);  // thenar
+    // tan knuckle guard plate across the back of the hand
+    pillow(G, fromAxes(fx, normalize(cross(fz, fx)), fz, PQ(0, -0.047f, 0.0315f)), Vec3(0.064f, 0.017f, 0.0095f) * (q * s), guard, 0.003f * s, 3.0f);
+
+    // ---- fingers: pinky (-x) .. index (+x), separate rounded tubes + knuckle bumps
+    const float lenF[4] = {0.88f, 0.97f, 1.0f, 0.96f};
+    for (int i = 0; i < 4; i++) {
+        float x = -0.0255f + i * 0.017f, l = lenF[i];
+        std::vector<Vec3> p;
+        std::vector<float> r;
+        if (trigger && i == 3) {            // index finger straight along the frame, tip on the trigger
+            p = {PQ(x, -0.055f, 0.028f), PR(x, -0.080f, 0.034f), PR(x, -0.100f, 0.034f), PR(x, -0.112f, 0.031f)};
+            r = {0.0088f * q * s, 0.0082f * q * s, 0.0077f * q * s, 0.0070f * q * s};
+        } else {
+            p = {PQ(x, -0.052f, 0.029f), PR(x, -0.086f * l, 0.034f), PR(x, -0.106f * l, 0.008f), PR(x, -0.093f * l, -0.022f), PR(x, -0.066f, -0.030f)};
+            r = {0.0088f * q * s, 0.0083f * q * s, 0.0077f * q * s, 0.0072f * q * s, 0.0067f * q * s};
+        }
+        tube(G, p, r, (i % 2) ? glove * 1.08f : glove, 9);
+        ellipsoid(G, F * T(Vec3(x * sx * q, Cy + (-0.058f - Cy) * q, 0.0345f * q) * s), Vec3(0.0088f, 0.0074f, 0.0068f) * (q * s), guard * 0.8f, 8, 6);   // knuckle bump
+    }
+    // ---- thumb
+    if (thumbFwd)     // pistol grip: thumb laid forward along the frame / slide side
+        tube(G, {PQ(0.034f, -0.032f, 0.012f), PQ(0.041f, -0.066f, 0.004f), PQ(0.042f, -0.100f, 0.000f), PQ(0.040f, -0.124f, -0.004f)},
+             {0.0125f * q * s, 0.0112f * q * s, 0.0100f * q * s, 0.0086f * q * s}, glove * 1.1f, 9);
+    else
+        tube(G, {PQ(0.034f, -0.038f, 0.020f), PR(0.036f, -0.066f, -0.018f), PR(0.014f, -0.077f, -0.038f)},
+             {0.0120f * q * s, 0.0105f * q * s, 0.0088f * q * s}, glove * 1.1f, 9);
+
+    // ---- glove gauntlet + sleeve share one bent centre line that starts at the (scaled) wrist
     Vec3 sd = normalize(sleeveDir);
-    capsule(S, wrist - sd * (0.012f * s), wrist + sd * sleeveLen, 0.048f * s, 0.070f * s, SLEEVEC, 18, 0.03f, 1.0f, 1.0f, Vec3(0, 1, 0));
-    Vec3 ax = normalize(cross(sd, Vec3(0, 1, 0)));
-    if (length2(ax) < 1e-4f) ax = Vec3(1, 0, 0);
-    capsule(G, wrist + sd * (0.002f * s), wrist + sd * (0.045f * s), 0.049f * s, 0.052f * s, Vec3(0.12f, 0.12f, 0.13f), 18);
+    Vec3 base = F.transformPoint(Vec3(0, Cy + (0.0f - Cy) * q, 0) * s);
+    Vec3 ux = normalize(fx - sd * dot(fx, sd));
+    Vec3 vz = cross(sd, ux);
+    if (dot(vz, fz) < 0) vz = -vz;
+    const float ARM = 1.0f;                                  // arm length in hand units (the rest is off screen anyway)
+    auto ringAt = [&](float t, float a, float b, float shade = 1.0f, float n = 2.4f) {
+        float u = t / ARM;
+        Ring r;
+        r.c = base + sd * (t * k) - vz * (0.16f * u * u * k) + ux * (0.05f * u * u * k);     // gentle bend toward the elbow
+        float th = lerpf(1.15f, 1.56f, smoothstepf(0.05f, 0.20f, t));      // slim wrist/gauntlet -> muscular forearm
+        r.u = ux; r.v = vz; r.a = a * k * th; r.b = b * k * th; r.n = n; r.shade = shade;
+        return r;
+    };
+    {   // glove gauntlet with a strap
+        std::vector<Ring> R = {ringAt(0.0f, 0.0310f, 0.0250f), ringAt(0.022f, 0.0385f, 0.0310f), ringAt(0.064f, 0.0400f, 0.0325f),
+                               ringAt(0.072f, 0.0385f, 0.0315f)};
+        loftRings(G, R, 16, glove * 0.9f, 0.3f, true, true);
+        pillow(G, fromAxes(ux, vz, sd, base + sd * (0.040f * k) + vz * (0.0335f * k)), Vec3(0.026f, 0.006f, 0.024f) * k, dark, 0.002f, 3.0f);
+    }
+    {   // sleeve: wrist -> flexor bulge -> narrowing -> elbow pad -> upper arm; fold rings are slightly pinched and darker
+        float Lend = std::min(sleeveLen, ARM);
+        struct SR { float t, a, b, sh; };
+        const SR sr[] = {
+            {0.060f, 0.0408f, 0.0332f, 1.0f},  {0.100f, 0.0420f, 0.0345f, 0.90f}, {0.126f, 0.0465f, 0.0385f, 0.28f},   // forearm strap
+            {0.136f, 0.0470f, 0.0390f, 0.28f}, {0.150f, 0.0450f, 0.0372f, 1.0f},  {0.185f, 0.0540f, 0.0450f, 1.05f}, {0.225f, 0.0575f, 0.0475f, 1.0f},
+            {0.262f, 0.0500f, 0.0420f, 0.80f}, {0.300f, 0.0455f, 0.0390f, 1.0f},  {0.335f, 0.0470f, 0.0405f, 0.84f}, {0.372f, 0.0495f, 0.0430f, 1.0f},
+            {0.410f, 0.0520f, 0.0460f, 0.82f}, {0.450f, 0.0545f, 0.0490f, 1.0f},  {0.490f, 0.0580f, 0.0530f, 0.38f}, {0.560f, 0.0595f, 0.0545f, 0.38f},   // elbow pad
+            {0.585f, 0.0570f, 0.0520f, 1.0f},  {0.650f, 0.0585f, 0.0540f, 0.92f}, {0.750f, 0.0600f, 0.0555f, 1.0f}, {0.880f, 0.0620f, 0.0575f, 1.0f}, {0.990f, 0.0630f, 0.0585f, 1.0f}};
+        std::vector<Ring> R;
+        for (const SR& r : sr) { if (r.t > Lend) break; R.push_back(ringAt(r.t, r.a, r.b, r.sh, 2.5f)); }
+        R.push_back(ringAt(Lend + 0.015f, 0.052f, 0.048f));
+        R.push_back(ringAt(Lend + 0.030f, 0.0f, 0.0f));
+        loftRings(S, R, 16, SLEEVEC, 0.35f, false, false);
+    }
 }
 
 // ---------------------------------------------------------------- M4A1 carbine
@@ -149,7 +215,7 @@ void buildM4(MeshBuilder* b) {
     Vec3 hole(0.002f, -0.115f, -0.505f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
     float s = 1.22f;
-    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.28f), armD, s, normalize(Vec3(0.36f, -0.46f, 0.81f)), 1.05f);
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.28f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
 }
 
 // ---------------------------------------------------------------- G22 pistol (slide is in vmExtra[1])
@@ -170,7 +236,7 @@ void buildG22(MeshBuilder* b) {
     Vec3 hole(0.002f, -0.092f, -0.182f);
     Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
     float s = 1.12f;
-    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.95f, -0.34f), armD, s, normalize(Vec3(0.34f, -0.42f, 0.84f)), 1.05f);
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.95f, -0.34f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true, false, true);
     // the support (left) hand is a separate mesh (buildViewHandPistol) so the reload can move it
 }
 
@@ -230,7 +296,7 @@ void buildM134(MeshBuilder* b) {
     Vec3 hole(0.014f, -0.178f, -0.495f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
     float s = 1.30f;
-    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.97f, -0.25f), armD, s, normalize(Vec3(0.36f, -0.45f, 0.82f)), 1.05f);
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.97f, -0.25f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f);
 }
 
 // spinning barrel cluster; origin at the muzzle face of the housing, barrels extend toward -Z
@@ -295,7 +361,7 @@ void buildM24(MeshBuilder* b) {
     Vec3 hole(0.002f, -0.098f, -0.438f);
     Vec3 armD = normalize(Vec3(0.40f, -0.34f, 0.85f));
     float s = 1.22f;
-    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.975f, -0.22f), armD, s, normalize(Vec3(0.36f, -0.45f, 0.82f)), 1.05f);
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.975f, -0.22f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
 }
 
 // bolt: origin on the bolt axis at the handle; extends back along +Z a little; handle sweeps out to +X
@@ -355,7 +421,7 @@ void buildKatana(MeshBuilder* b) {
     Vec3 hole(0.0f, 0.0f, -0.085f);
     Vec3 armD = normalize(Vec3(0.55f, -0.78f, 0.0f));
     float s = 1.25f;
-    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.45f, -0.55f, 0.70f)), 1.05f);
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.30f, -0.80f, 0.50f)), 1.05f);
 }
 
 } // namespace
@@ -374,7 +440,7 @@ void buildWeaponModel(int which, MeshBuilder* b) {
 void buildViewHand(MeshBuilder& glove, MeshBuilder& sleeve) {
     float s = 1.22f;
     Vec3 armD = normalize(Vec3(-0.80f, -0.60f, 0.0f));
-    addFist(glove, sleeve, armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(-0.50f, -0.78f, 0.38f)), 1.05f);
+    addFist(glove, sleeve, armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(-0.28f, -0.84f, 0.46f)), 1.05f);
 }
 
 // moving parts: 0 = M4 magazine, 1 = G22 slide, 2 = M134 barrels, 3 = M24 bolt
@@ -409,9 +475,9 @@ void buildViewMag(MeshBuilder& m, int which) {
 
 // left (support) hand of the pistol: hole centre at the origin, same fist as the old baked one
 void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
-    float s = 1.12f;
+    float s = 0.95f;       // support hand a bit smaller than the shooting hand (keeps the two-hand grip from becoming a blob)
     Vec3 armL = normalize(Vec3(-0.42f, -0.30f, 0.86f));
-    addFist(glove, sleeve, armL * (0.075f * s), Vec3(0, -0.95f, 0.34f), armL, s, normalize(Vec3(-0.40f, -0.46f, 0.80f)), 1.05f);
+    addFist(glove, sleeve, armL * (0.075f * s), Vec3(0, -0.95f, 0.34f), armL, s, normalize(Vec3(-0.20f, -0.80f, 0.56f)), 1.05f, false, true, true);
 }
 
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
