@@ -1,0 +1,230 @@
+#pragma once
+/*
+ * ===== MeshBuilder rounded-primitive API (smooth vertex normals, outward CCW winding) =====
+ *  All positions are in the mesh's local space; color is a per-vertex tint (multiplies material).
+ *  uvWorld = world units per texture repeat (like addBox).  segs = segments around the circumference.
+ *
+ *  addSphere(center, radii [Vec3 ellipsoid radii], color, segs=16, rings=10)
+ *      Ellipsoid; pass Vec3(r,r,r) for a ball.
+ *  addCapsule(base, top, radius, segs, color)
+ *      Cylinder from base to top with hemispherical caps centred ON base and top (total length = |top-base|+2r).
+ *      Any axis direction.
+ *  addRoundedBox(center, size [full extents], radius, color, segs=4, uvWorld=2)
+ *      Box with filleted edges/corners (radius is clamped to half the smallest extent). segs = facets per 90deg edge.
+ *  addLathe(profile, segs, color, origin=(0,0,0), capEnds=true, uvWorld=2)
+ *      Surface of revolution about the +Y axis. profile = vector<Vec2>(radius, y), ordered BOTTOM -> TOP
+ *      (outside surface on the +radius side). Sharp corners (> ~48deg) get hard edges automatically, gentler
+ *      bends are smoothed; repeat a point to force a crisp edge. capEnds adds flat discs when the first/last
+ *      radius > 0. Example barrel: {{0.0,0},{0.18,0},{0.2,0.02},{0.2,0.5},{0.14,0.52},{0.14,0.6}}.
+ *  addCylinderSmooth(base, radius, height, seg, color, uvWorld=2)
+ *      Upright (+Y) cylinder with smooth side normals and flat caps. addCylinder/addCylinderMat now do the same.
+ *  Existing addBox/addBoxMat/addQuad/addPlaneXZ unchanged.
+ * ===========================================================================================
+ */
+#include "gl_loader.h"
+#include "math.h"
+#include <string>
+#include <vector>
+#include <cstdint>
+#include <unordered_map>
+
+struct Shader {
+    GLuint prog = 0;
+    std::unordered_map<std::string, GLint> cache;
+    bool compile(const char* vsSrc, const char* fsSrc, std::string& err);
+    void use() const { glUseProgram(prog); }
+    GLint u(const char* name) {
+        auto it = cache.find(name);
+        if (it != cache.end()) return it->second;
+        GLint l = glGetUniformLocation(prog, name);
+        cache[name] = l;
+        return l;
+    }
+    void set1i(const char* n, int v) { glUniform1i(u(n), v); }
+    void set1f(const char* n, float v) { glUniform1f(u(n), v); }
+    void set2f(const char* n, float a, float b) { glUniform2f(u(n), a, b); }
+    void set3f(const char* n, float a, float b, float c) { glUniform3f(u(n), a, b, c); }
+    void set3f(const char* n, const Vec3& v) { glUniform3f(u(n), v.x, v.y, v.z); }
+    void set4f(const char* n, float a, float b, float c, float d) { glUniform4f(u(n), a, b, c, d); }
+    void setMat4(const char* n, const Mat4& m) { glUniformMatrix4fv(u(n), 1, GL_FALSE, m.m); }
+    void destroy();
+};
+
+struct Vertex {
+    Vec3 pos;
+    Vec3 normal;
+    Vec2 uv;
+    Vec3 color;
+};
+
+struct Mesh {
+    GLuint vao = 0, vbo = 0, ebo = 0;
+    int indexCount = 0;
+    void upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx);
+    void draw() const;
+    void destroy();
+};
+
+struct MeshBuilder {
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+    void addQuad(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d,
+                 const Vec3& n, const Vec2& uv0, const Vec2& uv1, const Vec2& uv2,
+                 const Vec2& uv3, const Vec3& color);
+    void addBox(const Vec3& center, const Vec3& size, const Vec3& color, float uvWorld = 2.0f);
+    void addBoxMat(const Mat4& m, const Vec3& size, const Vec3& color, float uvWorld = 2.0f);
+    // addCylinder / addCylinderMat now produce SMOOTH side normals + flat caps (seg is raised to >= 14).
+    void addCylinder(const Vec3& base, float radius, float height, int seg, const Vec3& color, float uvWorld = 2.0f);
+    void addCylinderMat(const Mat4& m, float radius, float height, int seg, const Vec3& color, float uvWorld = 2.0f);
+    void addPlaneXZ(const Vec3& center, float sx, float sz, const Vec3& color, float uvWorld = 4.0f, float y = 0.0f);
+
+    // ---- rounded / smooth primitives (all emit smooth normals, outward CCW) ----
+    void addSphere(const Vec3& center, const Vec3& radii, const Vec3& color, int segs = 16, int rings = 10);
+    void addCapsule(const Vec3& base, const Vec3& top, float radius, int segs, const Vec3& color);
+    void addRoundedBox(const Vec3& center, const Vec3& size, float radius, const Vec3& color, int segs = 4, float uvWorld = 2.0f);
+    void addLathe(const std::vector<Vec2>& profile, int segs, const Vec3& color,
+                  const Vec3& origin = Vec3(0, 0, 0), bool capEnds = true, float uvWorld = 2.0f);
+    void addCylinderSmooth(const Vec3& base, float radius, float height, int seg, const Vec3& color, float uvWorld = 2.0f);
+    // internal helpers
+    void addGrid(const std::vector<Vertex>& g, int rows, int cols);
+    void addDisc(const Vec3& center, const Vec3& n, const Vec3& ex, const Vec3& ez, float radius, int segs,
+                 const Vec3& color, float uvWorld);
+    void revolveRun(const Vec3& origin, const Vec3& ex, const Vec3& ey, const Vec3& ez,
+                    const std::vector<Vec2>& pts, const std::vector<Vec2>& nrm, int segs, const Vec3& color, float uvWorld);
+    Mesh build() const;
+};
+
+struct Texture {
+    GLuint id = 0;
+    int w = 0, h = 0;
+};
+
+GLuint createTextureRGBA(int w, int h, const unsigned char* rgba, bool repeat = true, bool mip = true);
+GLuint createTextureEx(int w, int h, const unsigned char* data, int channels, bool srgb);   // PBR maps: R8 or sRGB RGBA8, mipmapped + anisotropic
+Texture makeWhiteTexture();
+Texture makeTexBytes(int size, const std::vector<unsigned char>& data);
+Texture loadTextureFile(const char* path, bool repeat = false, bool mip = true);
+
+// ---- material map set (albedo + normal + roughness/AO) ----
+struct MatMaps {
+    Texture albedo, normal, rough;
+    void destroy();
+};
+MatMaps genMaterialMaps(int kind, int size);
+Texture genCamoTexture(int size);
+
+// ---- procedural texture generators ----
+Texture texGround(int size = 512);
+Texture texConcrete(int size = 512);
+Texture texMetal(int size = 512);
+Texture texWood(int size = 256);
+Texture texSandbag(int size = 256);
+Texture texAsphalt(int size = 256);
+Texture texCamo(int size = 256);
+Texture texSoftParticle(int size = 64);
+Texture texMuzzle(int size = 128);
+Texture texFlashBurst(int size = 128);
+Texture texBulletHole(int size = 64);
+Texture texVignette(int size = 256);
+Texture texScope(int size = 512);   // RGBA: black outside, clear circular aperture, soft rim
+
+// ---- font via GDI ----
+struct Font {
+    GLuint tex = 0;
+    int texW = 0, texH = 0;
+    struct Glyph { float x, y, w, h, advance; };
+    Glyph glyphs[96];
+    bool create(const char* face, int pixelHeight);
+    float measure(const std::string& text, float scale) const;
+};
+
+// ---- HUD ----
+struct HudVertex { float x, y, u, v, r, g, b, a; };
+
+struct HUD {
+    Shader shader;
+    GLuint vao = 0, vbo = 0;
+    GLuint whiteTex = 0, fontTex = 0;
+    int width = 1, height = 1;
+    std::vector<HudVertex> verts;
+    GLuint currentTex = 0;
+    bool initialized = false;
+
+    bool init();
+    void begin(int w, int h);
+    bool colorTex = false;
+    void setTexture(GLuint tex);
+    void setTextureRGBA(GLuint tex);
+    void rect(float x, float y, float w, float h, const Vec4& color);
+    void rectTex(float x, float y, float w, float h, float u0, float v0, float u1, float v1, const Vec4& color);
+    void text(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, bool shadow = true);
+    void centered(const Font& f, float cx, float y, float scale, const Vec4& color, const std::string& s, bool shadow = true);
+    void line(float x0, float y0, float x1, float y1, float thickness, const Vec4& color);
+    void flush();
+    void end();
+};
+
+// ---- particles ----
+struct Particle {
+    Vec3 pos, vel;
+    Vec3 color;
+    float life = 0, maxLife = 1;
+    float size0 = 0.1f, size1 = 0.1f;
+    float alpha = 1.0f;
+    float gravity = 0.0f, drag = 0.0f;
+    float rot = 0.0f, rotVel = 0.0f;
+    int additive = 1;
+    int texKind = 0; // 0 soft, 1 muzzle, 2 flash
+    bool alive() const { return life > 0.0f; }
+};
+
+struct Decal {
+    Vec3 pos, normal;
+    float size = 0.15f;
+    float rot = 0.0f;
+    float life = 25.0f, maxLife = 25.0f;
+    Vec3 color = {0.05f, 0.045f, 0.04f};
+};
+
+struct ParticleSystem {
+    std::vector<Particle> ps;
+    std::vector<Decal> decals;
+    GLuint vao = 0, vbo = 0, ebo = 0;
+    Shader shader;
+    bool init();
+    void update(float dt);
+    void updateDecals(float dt);
+    void draw(const Mat4& viewProj, const Vec3& camRight, const Vec3& camUp,
+              GLuint softTex, GLuint muzzleTex, GLuint flashTex, GLuint whiteTex);
+    void drawDecals(const Mat4& viewProj, GLuint tex);
+    void clear() { ps.clear(); decals.clear(); }
+};
+
+// ---- shadow map ----
+struct ShadowMap {
+    GLuint fbo = 0, tex = 0;
+    int size = 0;
+    bool create(int sz);
+    void begin() const;
+    void end(int screenW, int screenH) const;
+};
+
+// ---- post-processing (scene FBO -> bloom -> composite to screen) ----
+struct PostPipeline {
+    GLuint sceneFbo = 0, sceneColor = 0, sceneDepth = 0;
+    GLuint bloomFbo[2] = {0, 0}, bloomTex[2] = {0, 0};
+    GLuint quadVao = 0;
+    int w = 0, h = 0, bw = 0, bh = 0;   // w,h = internal render size (window size x render scale)
+    int outW = 0, outH = 0;             // window size the composite is drawn at
+    Shader brightShader, blurShader, compositeShader;
+    bool enabled = false;
+    int quality = 2;   // 0 low, 1 medium, 2 high
+    float bloomAmt = 0.6f;
+    bool init(int width, int height);
+    bool resize(int width, int height);
+    void begin();
+    void end(const Vec4& grade, const Vec3& vignetteColor, float vignetteAmt, float time, float exposure);
+    void destroy();
+};
+
+void checkGLError(const char* where);

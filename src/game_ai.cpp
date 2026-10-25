@@ -1,0 +1,1090 @@
+#include "game.h"
+#include "models.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <algorithm>
+
+// ---------------------------------------------------------------------------
+// Enemy AI: nav-grid pathfinding + small state machine (see nav.h / nav.cpp).
+//   PATROL      wander / sweep toward the player's side of the map
+//   INVESTIGATE go to last seen / heard position
+//   CHASE       A* toward the player (or last seen), run-and-gun when in sight
+//   ENGAGE      stand and fire, strafe with randomised durations, pause (peek)
+//   TAKE_COVER  run to a nearby navigable cell that hides from the player
+//   HIDE        wait behind cover, then pop out to CHASE/ENGAGE
+//   FLANK       path to a point offset to the side of the player
+//   RETREAT     low health: break contact to a covered cell far from the player
+// ---------------------------------------------------------------------------
+enum AiState { AI_PATROL = 0, AI_INVESTIGATE, AI_CHASE, AI_ENGAGE, AI_TAKE_COVER, AI_HIDE, AI_FLANK, AI_RETREAT, AI_COUNT };
+static const char* AI_NAMES[AI_COUNT] = { "PATROL", "INVESTIGATE", "CHASE", "ENGAGE", "COVER", "HIDE", "FLANK", "RETREAT" };
+
+static inline float flatDist(const Vec3& a, const Vec3& b) {
+    float dx = a.x - b.x, dz = a.z - b.z;
+    return std::sqrt(dx * dx + dz * dz);
+}
+
+static inline Vec3 flatNorm(Vec3 v) {
+    v.y = 0;
+    return normalize(v);
+}
+
+// Foot-plant sounds: enemyAnimUpdate counts plants (animSteps); play one sound per new plant, near listeners only.
+void Game::enemyFootsteps(Enemy& e) {
+    if (e.animSteps == e.animStepsHeard) return;
+    e.animStepsHeard = e.animSteps;
+    if (!e.alive || state == ST_MENU) return;
+    float dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z;
+    if (dx * dx + dz * dz > 25.0f * 25.0f) return;
+    float spd = std::min(1.0f, e.animSpd);
+    float vol = (e.zombie ? 0.10f : 0.13f) + 0.12f * spd;
+    audio.playAt(SND_ENEMY_STEP, e.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), vol, 0.92f + 0.16f * hashf((unsigned)(e.animSteps * 31 + e.netId)));
+}
+
+void Game::updateEnemies(float dt) {
+    if (net.active() && !net.isHost()) {
+        for (auto& e : enemies) {
+            if (!e.alive) e.deathTime += dt;
+            e.hitFlash = std::max(0.0f, e.hitFlash - dt);
+            e.muzzleFlash = std::max(0.0f, e.muzzleFlash - dt);
+            enemyAnimUpdate(e, dt, gameTime);
+            enemyFootsteps(e);
+        }
+        return;
+    }
+    if (aiDebug && !aiDbgInit) aiDebugTick(dt);
+
+    for (auto& e : enemies) {
+        if (!e.alive) {
+            e.deathTime += dt;
+            continue;
+        }
+        e.painCd = std::max(0.0f, e.painCd - dt);
+        e.legHitT = std::max(0.0f, e.legHitT - dt);
+        e.alertT = std::max(0.0f, e.alertT - dt);
+        e.alertCd = std::max(0.0f, e.alertCd - dt);
+        e.hitFlash = std::max(0.0f, e.hitFlash - dt);
+        e.muzzleFlash = std::max(0.0f, e.muzzleFlash - dt);
+
+        if ((e.passive || (demo && !aiDebug)) && !e.zombie) {
+            Vec3 to = player.pos - e.pos;
+            if (length2(to) > 0.01f) {
+                float desired = std::atan2(-to.x, -to.z);
+                e.yaw = desired;
+            }
+            e.walkPhase += dt * 0.5f;
+            continue;
+        }
+        enemyThink(e, dt);
+    }
+
+    // soft separation (resolved through moveCircle so nobody is pushed into a wall)
+    for (size_t i = 0; i < enemies.size(); i++) {
+        if (!enemies[i].alive) continue;
+        for (size_t j = i + 1; j < enemies.size(); j++) {
+            if (!enemies[j].alive) continue;
+            Vec3 d = enemies[j].pos - enemies[i].pos;
+            d.y = 0;
+            float l = length(d);
+            if (l > 0.001f && l < 0.95f) {
+                Vec3 push = d / l * ((0.95f - l) * 0.5f);
+                moveCircle(enemies[i].pos, 0.34f, -push, 1.82f);
+                moveCircle(enemies[j].pos, 0.34f, push, 1.82f);
+            }
+        }
+    }
+    for (auto& e : enemies) {
+        if (!e.alive) continue;
+        Vec3 d = e.pos - player.pos;
+        d.y = 0;
+        float l = length(d);
+        if (l < 1.25f && l > 0.001f) moveCircle(e.pos, 0.34f, d / l * (1.25f - l), 1.82f);
+        clampToWorld(e.pos);
+        settleOnGround(e.pos, 0.34f, dt);
+
+        // an enemy that is hopelessly stuck out of sight gets relocated to a fresh spawn point
+        if (!e.passive && e.stuckRun >= 6 && !(demo && !aiDebug)) {
+            Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
+            if (!lineOfSight(e.pos + Vec3(0, 1.55f, 0), peye) || flatDist(e.pos, player.pos) > 30.0f) {
+                if (aiDebug) logLine("AI relocate e%d from (%.1f,%.1f) after %d stuck events", e.netId, e.pos.x, e.pos.z, e.stuckRun);
+                e.pos = aiPickSpawn(16.0f);
+                e.path.clear();
+                e.stuckRun = 0;
+                aiSetState(e, AI_INVESTIGATE);
+            }
+        }
+    }
+
+    enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
+        [](const Enemy& e) { return !e.alive && e.deathTime > 40.0f; }), enemies.end());
+
+    for (auto& e : enemies) {
+        enemyAnimUpdate(e, dt, gameTime);
+        enemyFootsteps(e);
+    }
+
+    if (aiDebug) aiDebugTick(dt);
+}
+
+void Game::aiSetState(Enemy& e, int st) {
+    if (e.ai == st) return;
+    e.ai = st;
+    e.aiT = 0;
+    e.hideT = 0;
+    e.pauseT = 0;
+    e.path.clear();
+    e.pathIdx = 0;
+    e.repathT = rndRange(0.0f, 0.3f);
+    e.stuckT = 0;
+    e.stuckRef = e.pos;
+    if (st == AI_ENGAGE) {
+        e.strafeT = rndRange(0.3f, 1.0f);
+        e.strafeDir = rnd01() < 0.5f ? -1.0f : 1.0f;
+    }
+    if (st == AI_CHASE && !e.alerted) aiAlert(e);
+}
+
+// First notice of the player: shout + a short startled pause (the enemy stops and looks at the target).
+void Game::aiAlert(Enemy& e) {
+    if (e.alerted || e.alertCd > 0.0f || e.passive || e.zombie) return;
+    e.alerted = true;
+    e.alertCd = 12.0f;
+    e.alertT = 0.34f;
+    audio.playAt(SND_ENEMY_ALERT, e.pos + Vec3(0, 1.6f, 0), cameraPos(), cameraRight(), 0.7f, 0.94f + 0.12f * hashf((unsigned)e.netId));
+}
+
+// Accelerate toward the wish velocity (flat) and move through the collision world.
+// Source-style: quick start (~0.3 s to run speed), quicker stop; speed lost to walls is bled off.
+void Game::aiAccelerate(Enemy& e, const Vec3& wish, float dt) {
+    const float ACC = 10.5f, DEC = 15.0f;
+    Vec3 dv = wish - e.vel;
+    dv.y = 0;
+    float dl = length(dv);
+    float a = length2(wish) > length2(e.vel) ? ACC : DEC;
+    float md = a * dt;
+    if (dl > md) dv = dv * (md / dl);
+    e.vel += dv;
+    e.vel.y = 0;
+    Vec3 step = e.vel * dt;
+    if (length2(step) > 1e-10f) {
+        Vec3 before = e.pos;
+        moveCircle(e.pos, 0.34f, step, 1.82f);
+        Vec3 got = e.pos - before;
+        got.y = 0;
+        if (aiDebug && length2(got) > 1.0f) {            // debug: a step of a few cm must never move an enemy metres - report the culprit
+            logLine("AI EJECT e%d from (%.2f,%.2f,y%.2f) step (%.3f,%.3f) -> (%.2f,%.2f)", e.netId, before.x, before.z, before.y, step.x, step.z, e.pos.x, e.pos.z);
+            for (const AABB& b : colliders)
+                if (before.x > b.mn.x - 1.0f && before.x < b.mx.x + 1.0f && before.z > b.mn.z - 1.0f && before.z < b.mx.z + 1.0f && b.mx.y > before.y)
+                    logLine("    box x[%.2f,%.2f] y[%.2f,%.2f] z[%.2f,%.2f]", b.mn.x, b.mx.x, b.mn.y, b.mx.y, b.mn.z, b.mx.z);
+            for (const Ramp& r : ramps) {
+                AABB b = r.bounds();
+                if (before.x > b.mn.x - 1.0f && before.x < b.mx.x + 1.0f && before.z > b.mn.z - 1.0f && before.z < b.mx.z + 1.0f)
+                    logLine("    ramp x[%.2f,%.2f] z[%.2f,%.2f] low %.2f rise %.2f dir %d", b.mn.x, b.mx.x, b.mn.z, b.mx.z, r.pos.y, r.rise, r.dir);
+            }
+        }
+        if (length2(got) > 0.5f * 0.5f + length2(step) * 4.0f) {
+            // moveCircle's penetration response can throw a walker a whole box length when its hull grazes an overhang;
+            // an enemy step is a few cm, so undo anything absurd and let the stuck logic re-plan
+            e.pos = before;
+            e.vel = Vec3(0, 0, 0);
+        } else if (length2(got) < length2(step) * 0.55f) e.vel = got / std::max(dt, 1e-4f);
+    }
+    e.walkPhase += length(e.vel) * dt * 2.4f;     // legacy counter (render phase is distance-driven in enemyAnimUpdate)
+}
+
+// Move one step in direction `dir` (flat) at `speed`; updates heading.
+void Game::aiStep(Enemy& e, const Vec3& dirIn, float speed, float dt) {
+    Vec3 dir = flatNorm(dirIn);
+    if (length2(dir) < 1e-6f) return;
+    float sp = speed;
+    if (e.alertT > 0.0f) sp = 0.0f;           // startled: freeze and look at the player
+    if (e.legHitT > 0.0f) sp *= 0.62f;        // limping after a leg hit
+    e.stepped = true;
+    aiAccelerate(e, dir * sp, dt);
+    e.heading = dir;
+    e.curSpd = speed;
+}
+
+// Follow an A* path toward `goal`. Returns true once within arriveDist of the goal.
+bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float arriveDist) {
+    Vec3 goal(goalIn.x, goalIn.y, goalIn.z);       // y = surface height of the goal (multi-level nav)
+    // arrival counts only on (roughly) the same level: a player on the roof above is not "reached" from the street
+    if (flatDist(e.pos, goal) < arriveDist && std::fabs(e.pos.y - goal.y) < 1.4f) {
+        e.stuckT = 0;
+        e.stuckRef = e.pos;
+        return true;
+    }
+
+    e.repathT -= dt;
+    bool need = e.path.empty() || e.repathT <= 0.0f || flatDist(goal, e.pathGoal) > 3.0f || std::fabs(goal.y - e.pathGoal.y) > 1.0f;
+    if (need) {
+        std::vector<Vec3> np;
+        int expanded = 0;
+        bool ok = nav.ready() && nav.findPath(e.pos, goal, np, &expanded);
+        if (ok) e.path.swap(np);
+        else { e.path.clear(); e.path.push_back(goal); }
+        e.pathIdx = 0;
+        e.pathGoal = goal;
+        e.repathT = rndRange(0.4f, 0.8f);
+        e.plans++;
+        e.lastPathLen = nav.ready() ? nav.pathLength(e.pos, e.path) : flatDist(e.pos, goal);
+        if (aiDebug && (!ok || expanded > 7000 || nav.lastPathPartial())) {
+            Vec3 gp(0, 0, 0);
+            nav.probe(goal, gp);
+            logLine("AI e%d plan %s expanded=%d len=%.1f from (%.1f,%.1f,y%.1f) to (%.1f,%.1f,y%.1f) goalNode y=%.1f", e.netId,
+                    ok ? (nav.lastPathPartial() ? "PARTIAL" : "ok") : "FAILED", expanded, e.lastPathLen, e.pos.x, e.pos.z, e.pos.y,
+                    goal.x, goal.z, goal.y, gp.y);
+        }
+    }
+
+    int n = (int)e.path.size();
+    while (e.pathIdx < n) {
+        float thr = (e.pathIdx == n - 1) ? 0.35f : 0.5f;
+        // a waypoint on a higher step only counts once the enemy has actually climbed to it (it must not skip a tread
+        // while still standing at the foot / beside the stairs)
+        float wy = e.path[e.pathIdx].y;
+        if (flatDist(e.pos, e.path[e.pathIdx]) < thr && e.pos.y >= wy - 0.15f && e.pos.y <= wy + 0.9f) e.pathIdx++;
+        else break;
+    }
+    if (nav.ready() && e.pathIdx + 1 < n && nav.los(e.pos, e.path[e.pathIdx + 1])) e.pathIdx++;
+    Vec3 wp = e.pathIdx < n ? e.path[e.pathIdx] : goal;
+    Vec3 dir = flatNorm(wp - e.pos);
+
+    // ease off before sharp corners and before the final stop (smooth start/stop instead of constant speed)
+    {
+        float dWp = flatDist(e.pos, wp);
+        float k = 1.0f;
+        if (e.pathIdx + 1 < n) {
+            Vec3 nextDir = flatNorm(e.path[e.pathIdx + 1] - wp);
+            float cosA = dot(dir, nextDir);
+            float minK = 0.55f + 0.45f * (cosA + 1.0f) * 0.5f;
+            k = lerpf(minK, 1.0f, smoothstepf(0.3f, 2.2f, dWp));
+        } else {
+            float dEnd = flatDist(e.pos, goal);
+            k = lerpf(0.62f, 1.0f, smoothstepf(arriveDist, arriveDist + 2.6f, dEnd));
+        }
+        speed *= k;
+    }
+
+    // separation steering
+    Vec3 sep(0, 0, 0);
+    for (const Enemy& o : enemies) {
+        if (&o == &e || !o.alive) continue;
+        float dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z;
+        float d2 = dx * dx + dz * dz;
+        if (d2 < 1.6f * 1.6f && d2 > 1e-6f) {
+            float d = std::sqrt(d2);
+            float w = (1.6f - d) / 1.6f;
+            sep += Vec3(dx / d, 0, dz / d) * w;
+        }
+    }
+    dir = flatNorm(dir + sep * 0.9f);
+    if (e.jitterT > 0.0f) {
+        e.jitterT -= dt;
+        dir = flatNorm(dir * 0.5f + e.jitterDir);
+    }
+    if (length2(dir) < 1e-6f) dir = flatNorm(wp - e.pos);
+
+    aiStep(e, dir, speed, dt);
+
+    // anti-stuck: no progress for 1s -> replan with a sideways nudge
+    e.stuckT += dt;
+    if (e.stuckT >= 1.0f) {
+        float moved = flatDist(e.pos, e.stuckRef);
+        if (moved < speed * 0.22f) {
+            e.stuckCount++;
+            e.stuckRun++;
+            e.repathT = 0;
+            e.path.clear();
+            Vec3 perp(-dir.z, 0, dir.x);
+            e.jitterDir = perp * (rnd01() < 0.5f ? 1.0f : -1.0f);
+            e.jitterT = 0.6f;
+            if (nav.ready() && nav.blockedAt(e.pos.x, e.pos.z, e.pos.y)) {
+                Vec3 f;
+                if (nav.nearestFree(e.pos, f, 4)) { e.pos.x = f.x; e.pos.z = f.z; }
+            }
+            if (aiDebug) {
+                logLine("AI STUCK e%d state=%s at (%.2f,%.2f) y=%.2f goal (%.1f,%.1f,y%.1f) count=%d run=%d wp=(%.2f,%.2f,y%.2f) %d/%d moved=%.2f", e.netId, AI_NAMES[e.ai],
+                        e.pos.x, e.pos.z, e.pos.y, goal.x, goal.z, goal.y, e.stuckCount, e.stuckRun, wp.x, wp.z, wp.y, e.pathIdx, n, moved);
+                { Vec3 gp(0, 0, 0); nav.probe(goal, gp); logLine("     goal snaps to nav surface y=%.2f", gp.y); }
+                for (int pi = std::max(0, e.pathIdx - 1); pi < std::min(n, e.pathIdx + 3); pi++)
+                    logLine("     path[%d] = (%.2f, %.2f, y%.2f)", pi, e.path[pi].x, e.path[pi].z, e.path[pi].y);
+            }
+        } else if (moved > speed * 0.5f) {
+            e.stuckRun = 0;
+        }
+        e.stuckRef = e.pos;
+        e.stuckT = 0;
+    }
+    return false;
+}
+
+// Choose a covered cell near the enemy (hidden from the threat's eye). On success the enemy
+// has a path to it in e.path / e.coverPos.
+bool Game::aiFindCover(Enemy& e, const Vec3& threatPos, const Vec3& threatEye, bool retreat) {
+    if (!nav.ready()) return false;
+    float R = retreat ? 18.0f : 12.0f;
+    float curDP = flatDist(e.pos, threatPos);
+    struct Cand { float score; Vec3 p; float dE; };
+    Cand best[3];
+    int nb = 0;
+    for (int i = 0; i < 56; i++) {
+        Vec3 c;
+        if (!nav.randomFreeNear(e.pos, R, c)) continue;
+        float dE = flatDist(e.pos, c), dP = flatDist(threatPos, c);
+        if (dE < 1.0f || dP < 4.0f) continue;
+        if (std::fabs(c.y - e.pos.y) > 1.2f) continue;     // stay on this level
+        if (lineOfSight(c + Vec3(0, 1.55f, 0), threatEye)) continue;
+        float score;
+        if (retreat) {
+            if (dP < curDP - 1.0f) continue;
+            score = dE * 0.4f - dP * 0.8f;
+        } else {
+            score = dE + std::max(0.0f, curDP - dP) * 0.9f;
+        }
+        Cand cd{score, c, dE};
+        int pos = nb;
+        while (pos > 0 && best[pos - 1].score > cd.score) pos--;
+        if (pos >= 3) continue;
+        for (int k = std::min(nb, 2); k > pos; k--) best[k] = best[k - 1];
+        best[pos] = cd;
+        if (nb < 3) nb++;
+    }
+    for (int i = 0; i < nb; i++) {
+        std::vector<Vec3> np;
+        if (!nav.findPath(e.pos, best[i].p, np)) continue;
+        float L = nav.pathLength(e.pos, np);
+        if (L > best[i].dE * 2.2f + 6.0f) continue;
+        e.coverPos = best[i].p;
+        e.hasCover = true;
+        e.path.swap(np);
+        e.pathIdx = 0;
+        e.pathGoal = best[i].p;
+        e.repathT = rndRange(0.5f, 0.9f);
+        return true;
+    }
+    return false;
+}
+
+// Player gunshots / explosions alert enemies within `radius` (muffled by walls).
+void Game::alertEnemies(const Vec3& pos, float radius) {
+    if (net.active() && !net.isHost()) return;
+    for (auto& e : enemies) {
+        if (!e.alive || e.passive || (demo && !aiDebug)) continue;
+        float dist = flatDist(e.pos, pos);
+        if (dist > radius) continue;
+        bool open = lineOfSight(e.pos + Vec3(0, 1.5f, 0), pos);
+        if (!open && dist > radius * 0.6f) continue;
+        e.hearT = 4.0f;
+        if (!e.hadLos) {
+            float err = 1.5f + dist * 0.08f;
+            // surface height of the noise: the player's feet when the shot came from the player, else the sound's own height
+            float fy = flatDist(pos, player.pos) < 0.6f ? player.pos.y : std::max(0.0f, pos.y - 0.2f);
+            e.lastSeen = Vec3(pos.x + rndRange(-err, err), fy, pos.z + rndRange(-err, err));
+            if (e.ai == AI_PATROL || (e.ai == AI_INVESTIGATE && e.aiT > 1.0f)) {
+                aiSetState(e, AI_INVESTIGATE);
+            }
+            if (e.ai == AI_INVESTIGATE) e.repathT = 0;
+        }
+    }
+}
+
+void Game::enemyThink(Enemy& e, float dt) {
+    e.stepped = false;
+    if (e.zombie) {
+        zombieThink(e, dt);
+        if (!e.stepped) aiAccelerate(e, Vec3(0, 0, 0), dt);       // coast to a stop instead of freezing
+        return;
+    }
+    Vec3 eye = e.pos + Vec3(0, 1.55f, 0);
+    Vec3 ppos = player.pos;
+    Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
+    Vec3 pvel = player.vel;
+    float chestH = player.eye * 0.82f;
+    bool localTarget = true;
+    e.targetId = -1;
+    if (net.active() && net.isHost()) {
+        float best = (player.health > 0.0f) ? length2(player.pos - e.pos) : 1.0e9f;
+        for (auto& np : net.players()) {
+            if (np.local || !np.alive) continue;
+            float d2 = length2(Vec3(np.x, 0, np.z) - e.pos);
+            if (d2 < best) {
+                best = d2;
+                e.targetId = np.id;
+                ppos = Vec3(np.x, np.y, np.z);
+                peye = ppos + Vec3(0, 1.55f, 0);
+                pvel = Vec3(0, 0, 0);
+                chestH = 1.4f;
+                localTarget = false;
+            }
+        }
+    }
+    Vec3 to = ppos - e.pos;
+    to.y = 0;
+    float dist = length(to);
+    bool playing = state == ST_PLAY;
+    float hspeed = std::sqrt(pvel.x * pvel.x + pvel.z * pvel.z);
+
+    e.aiT += dt;
+    e.sinceFire += dt;
+    e.coverCheckT -= dt;
+    e.flankCd -= dt;
+    e.peekT -= dt;
+    e.hurtT = std::max(0.0f, e.hurtT - dt);
+    e.curSpd = 0;
+
+    bool los = dist < 75.0f && lineOfSight(eye, peye);
+
+    // --- damage reaction ---
+    if (e.lastHp > e.maxHealth + 0.5f || e.lastHp <= 0.0f) e.lastHp = e.health;
+    if (e.health < e.lastHp - 0.01f) {
+        e.hurtT = 1.2f;
+        e.hearT = 3.0f;
+        e.coverCheckT = 0.0f;
+        if (!los) e.lastSeen = Vec3(ppos.x + rndRange(-2.5f, 2.5f), ppos.y, ppos.z + rndRange(-2.5f, 2.5f));
+        if (e.ai == AI_PATROL) aiSetState(e, AI_INVESTIGATE);
+    }
+    e.lastHp = e.health;
+
+    // --- perception ---
+    Vec3 prevSeen = e.lastSeen;
+    if (los) {
+        if (!e.hadLos) {
+            float base = rndRange(0.22f, 0.5f) * difficultyReaction;
+            if (e.lostT < 1.2f) base *= 0.35f;
+            if (localTarget) {
+                if (player.crouched && hspeed < 1.0f) base *= 1.0f + clampf(dist / 25.0f, 0.0f, 1.0f) * 0.8f;
+                else if (player.sprinting) base *= 0.7f;
+            }
+            e.reaction = std::max(0.0f, base);
+            e.aimPos = Vec3(prevSeen.x, ppos.y + chestH, prevSeen.z);
+            if (e.ai == AI_PATROL || e.ai == AI_INVESTIGATE) aiAlert(e);    // first notice: shout + startled pause
+        }
+        e.lastSeen = ppos;
+        e.reaction = std::max(0.0f, e.reaction - dt);
+        e.losT += dt;
+        e.lostT = 0;
+        e.intelT = 0;
+        e.lastLosDist = dist;
+    } else {
+        e.losT = 0;
+        e.lostT += dt;
+        e.reaction = std::max(e.reaction, 0.2f);
+        if (e.lostT > 10.0f) e.alerted = false;
+    }
+    e.hadLos = los;
+
+    // aim tracks the target with a lag that depends on difficulty -> moving players are harder to hit
+    {
+        Vec3 tgt(ppos.x, ppos.y + chestH, ppos.z);
+        if (los) {
+            float rate = std::max(1.5f, difficultyAim * e.accuracy);
+            e.aimPos += (tgt - e.aimPos) * std::min(1.0f, rate * dt);
+        }
+    }
+
+    // --- hearing: footsteps ---
+    if (!los && localTarget && playing) {
+        bool loud = (player.sprinting && dist < 16.0f) || (hspeed > 3.5f && !player.crouched && dist < 8.0f);
+        if (loud) {
+            e.lastSeen = Vec3(ppos.x + rndRange(-1.5f, 1.5f), ppos.y, ppos.z + rndRange(-1.5f, 1.5f));
+            e.hearT = std::max(e.hearT, 1.0f);
+            if (e.ai == AI_PATROL) aiSetState(e, AI_INVESTIGATE);
+        }
+    }
+    // --- radio / squad intel leak so waves never stall ---
+    if (!los && e.hearT <= 0.0f) {
+        e.intelT += dt;
+        if (e.intelT > 8.0f + e.seed * 0.4f) {
+            e.intelT = 0;
+            e.lastSeen = Vec3(ppos.x + rndRange(-6.0f, 6.0f), ppos.y, ppos.z + rndRange(-6.0f, 6.0f));
+            if (e.ai == AI_PATROL) aiSetState(e, AI_INVESTIGATE);
+        }
+    } else if (los) {
+        e.intelT = 0;
+    }
+    e.hearT = std::max(0.0f, e.hearT - dt);
+
+    float healthFrac = e.health / std::max(1.0f, e.maxHealth);
+    bool canAct = los && e.reaction <= 0.0f;
+    bool allowFire = false;
+    float fireMul = 1.0f;
+    bool lookAtTarget = los;
+
+    auto tryFlank = [&]() -> bool {
+        if (!nav.ready()) return false;
+        Vec3 u = flatNorm(to);
+        e.flankSide = rnd01() < 0.5f ? -1.0f : 1.0f;
+        Vec3 perp(-u.z * e.flankSide, 0, u.x * e.flankSide);
+        Vec3 fp = ppos + perp * rndRange(8.0f, 12.0f) + u * rndRange(-2.0f, 3.0f);
+        fp.x = clampf(fp.x, -33.0f, 33.0f);
+        fp.z = clampf(fp.z, -33.0f, 33.0f);
+        Vec3 snapped;
+        if (!nav.nearestFree(fp, snapped, 8)) return false;
+        std::vector<Vec3> np;
+        if (!nav.findPath(e.pos, snapped, np)) return false;
+        if (nav.pathLength(e.pos, np) > dist * 2.6f + 20.0f) return false;
+        aiSetState(e, AI_FLANK);
+        e.flankPos = snapped;
+        e.path.swap(np);
+        e.pathIdx = 0;
+        e.pathGoal = snapped;
+        e.repathT = rndRange(0.4f, 0.8f);
+        return true;
+    };
+    auto commit = [&]() {
+        if (e.role == 1 && dist > 18.0f && e.flankCd <= 0.0f) {
+            e.flankCd = rndRange(8.0f, 14.0f);
+            if (tryFlank()) return;
+        }
+        aiSetState(e, dist <= e.pref * 1.1f ? AI_ENGAGE : AI_CHASE);
+    };
+    auto takeCover = [&](bool retreat) -> bool {
+        if (!aiFindCover(e, ppos, peye, retreat)) return false;
+        Vec3 keep = e.coverPos;
+        std::vector<Vec3> kp; kp.swap(e.path);
+        int ki = e.pathIdx;
+        float pg = e.repathT;
+        aiSetState(e, retreat ? AI_RETREAT : AI_TAKE_COVER);
+        e.coverPos = keep;
+        e.path.swap(kp);
+        e.pathIdx = ki;
+        e.pathGoal = keep;
+        e.repathT = pg;
+        return true;
+    };
+    auto tryRetreat = [&]() -> bool {
+        if (e.retreats >= 2 || healthFrac >= 0.3f) return false;
+        e.retreats++;
+        if (rnd01() > clampf(0.35f + 0.5f * difficultyTactics, 0.0f, 1.0f)) return false;
+        return takeCover(true);
+    };
+
+    switch (e.ai) {
+    case AI_PATROL: {
+        if (canAct) { commit(); break; }
+        e.wanderT -= dt;
+        if (e.wanderT <= 0.0f) {
+            Vec3 u = flatNorm(to);
+            Vec3 c = e.pos + u * rndRange(3.0f, 9.0f) + Vec3(rndRange(-4.0f, 4.0f), 0, rndRange(-4.0f, 4.0f));
+            Vec3 snapped;
+            if (nav.ready() && nav.nearestFree(c, snapped, 6)) e.flankPos = snapped;   // flankPos doubles as the wander goal
+            else e.flankPos = c;
+            e.wanderT = rndRange(3.0f, 6.0f);
+            e.path.clear();
+        }
+        if (aiMoveTo(e, e.flankPos, e.speed * 0.6f, dt, 0.8f)) e.wanderT = std::min(e.wanderT, 0.4f);
+        lookAtTarget = false;
+        break;
+    }
+    case AI_INVESTIGATE: {
+        if (canAct) { commit(); break; }
+        bool arrived = aiMoveTo(e, e.lastSeen, e.speed * 0.9f, dt, 1.2f);
+        if (arrived) {
+            e.hideT += dt;                       // dwell counter
+            if (e.hideT > 1.0f) aiSetState(e, AI_PATROL);
+        }
+        lookAtTarget = false;
+        break;
+    }
+    case AI_CHASE: {
+        Vec3 goal = los ? ppos : e.lastSeen;
+        if (los && canAct) {
+            if (tryRetreat()) break;
+            if (dist <= e.pref * 1.1f) { aiSetState(e, AI_ENGAGE); break; }
+            if (e.role == 1 && dist > 18.0f && e.flankCd <= 0.0f) {
+                e.flankCd = rndRange(8.0f, 14.0f);
+                if (tryFlank()) break;
+            }
+        }
+        bool arrived = aiMoveTo(e, goal, e.speed * (los ? 1.0f : 1.15f), dt, los ? std::max(2.0f, e.pref * 0.7f) : 1.0f);
+        if (arrived && !los) { aiSetState(e, AI_INVESTIGATE); break; }
+        if (arrived && los) { aiSetState(e, AI_ENGAGE); break; }
+        if (canAct && dist < 36.0f) { allowFire = true; fireMul = 1.7f; }
+        break;
+    }
+    case AI_ENGAGE: {
+        if (!los && e.lostT > 0.7f) { aiSetState(e, AI_CHASE); break; }
+        if (dist > e.pref * 1.5f + 3.0f) { aiSetState(e, AI_CHASE); break; }
+        if (e.coverCheckT <= 0.0f) {
+            e.coverCheckT = rndRange(1.5f, 3.0f);
+            if (tryRetreat()) break;
+            float p = (e.role == 2 ? 0.55f : 0.18f) * difficultyTactics;
+            if (e.hurtT > 0.0f) p += 0.25f * difficultyTactics;
+            if (e.peekT > 0.0f) p = 0.0f;
+            if (rnd01() < p && takeCover(false)) break;
+        }
+        Vec3 n = flatNorm(to);
+        Vec3 side(-n.z * e.strafeDir, 0, n.x * e.strafeDir);
+        Vec3 mv(0, 0, 0);
+        if (e.pauseT > 0.0f) {
+            e.pauseT -= dt;
+        } else {
+            e.strafeT -= dt;
+            if (e.strafeT <= 0.0f) {
+                e.strafeT = rndRange(0.5f, 1.6f);
+                float r = rnd01();
+                if (r < 0.3f) e.pauseT = rndRange(0.3f, 0.9f);
+                else if (r < 0.8f) e.strafeDir = -e.strafeDir;
+            }
+            mv = side * 0.55f;
+        }
+        if (dist < 6.0f) mv = mv * 0.5f - n * 0.9f;
+        else if (dist > e.pref * 1.15f) mv += n * 0.6f;
+        if (length2(mv) > 1e-4f) {
+            Vec3 nm = flatNorm(mv);
+            if (nav.ready() && (nav.blockedAt(e.pos.x + nm.x * 0.9f, e.pos.z + nm.z * 0.9f, e.pos.y))) {
+                e.strafeDir = -e.strafeDir;
+                mv = Vec3(-side.x, 0, -side.z) * 0.55f;
+                nm = flatNorm(mv);
+                if (nav.blockedAt(e.pos.x + nm.x * 0.9f, e.pos.z + nm.z * 0.9f, e.pos.y)) mv = Vec3(0, 0, 0);
+            }
+            if (length2(mv) > 1e-4f) aiStep(e, mv, e.speed * std::min(1.0f, length(mv)) * 0.9f, dt);
+        }
+        lookAtTarget = true;
+        allowFire = canAct;
+        break;
+    }
+    case AI_TAKE_COVER:
+    case AI_RETREAT: {
+        bool retreat = e.ai == AI_RETREAT;
+        if (e.aiT > 9.0f) { aiSetState(e, AI_CHASE); break; }
+        bool arrived = aiMoveTo(e, e.coverPos, e.speed * (retreat ? 1.2f : 1.15f), dt, 0.5f);
+        if (arrived) {
+            aiSetState(e, AI_HIDE);
+            e.hideT = retreat ? rndRange(3.0f, 5.0f) : rndRange(1.2f, 2.8f);
+            break;
+        }
+        if (canAct && dist < 30.0f && !retreat) { allowFire = true; fireMul = 2.4f; }
+        break;
+    }
+    case AI_HIDE: {
+        lookAtTarget = true;
+        if (los && e.aiT > 0.35f) {                // cover compromised
+            if (e.coverCheckT <= 0.0f) {
+                e.coverCheckT = rndRange(1.5f, 2.5f);
+                if (takeCover(false)) break;
+            }
+            aiSetState(e, AI_ENGAGE);
+            e.peekT = rndRange(1.5f, 2.5f);
+            break;
+        }
+        e.hideT -= dt;
+        if (e.hideT <= 0.0f) {                     // pop out
+            e.peekT = rndRange(2.2f, 3.8f);
+            e.lastSeen = Vec3(ppos.x + rndRange(-3.0f, 3.0f), 0, ppos.z + rndRange(-3.0f, 3.0f));
+            aiSetState(e, AI_CHASE);
+        }
+        break;
+    }
+    case AI_FLANK: {
+        if (e.aiT > 14.0f) { aiSetState(e, AI_CHASE); break; }
+        if (canAct && dist < std::min(e.pref, 14.0f)) { aiSetState(e, AI_ENGAGE); break; }
+        bool arrived = aiMoveTo(e, e.flankPos, e.speed * 1.1f, dt, 1.0f);
+        if (arrived) { aiSetState(e, AI_CHASE); break; }
+        if (canAct && dist < 26.0f) { allowFire = true; fireMul = 1.8f; }
+        break;
+    }
+    default:
+        aiSetState(e, AI_INVESTIGATE);
+        break;
+    }
+
+    // --- facing ---
+    Vec3 face(0, 0, 0);
+    bool aimTurn = lookAtTarget || e.hearT > 2.0f || e.alertT > 0.0f;
+    if (aimTurn) face = to;
+    else if (e.curSpd > 0.0f) face = e.heading;
+    if (length2(face) > 0.01f) {
+        float desired = std::atan2(-face.x, -face.z);
+        float d = desired - e.yaw;
+        while (d > PI) d -= 2.0f * PI;
+        while (d < -PI) d += 2.0f * PI;
+        // limited angular speed: aiming turns are brisk, body turns while running have a real turn radius
+        float spd = length(e.vel);
+        float rate = aimTurn ? 6.0f : lerpf(8.0f, 4.4f, clampf(spd / 3.5f, 0.0f, 1.0f));
+        float step = dt * rate;
+        e.yaw += clampf(d, -step, step);
+    }
+    if (!e.stepped) aiAccelerate(e, Vec3(0, 0, 0), dt);     // no move command this tick: ease to a stop
+
+    // --- shooting ---
+    e.spreadMul = fireMul;
+    if (allowFire && los && dist < 48.0f && e.reaction <= 0.0f && playing) {
+        if (e.burstLeft > 0) {
+            e.burstTimer -= dt;
+            if (e.burstTimer <= 0.0f) {
+                enemyShoot(e);
+                e.burstLeft--;
+                e.burstTimer = 0.10f;
+                e.sinceFire = 0;
+            }
+        } else {
+            e.fireTimer -= dt;
+            if (e.fireTimer <= 0.0f) {
+                e.burstLeft = 2 + (int)(rnd01() * 3.0f);
+                e.burstTimer = 0.0f;
+                e.fireTimer = rndRange(1.0f, 1.9f) * difficultyReaction * (fireMul > 1.2f ? 1.4f : 1.0f);
+            }
+        }
+    } else {
+        e.burstLeft = 0;
+        e.fireTimer = std::min(e.fireTimer, 0.9f);
+    }
+
+    clampToWorld(e.pos);
+    settleOnGround(e.pos, 0.34f, dt);
+}
+
+void Game::enemyShoot(Enemy& e) {
+    Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
+    Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
+    Vec3 muzzle = e.pos + Vec3(0, 1.30f, 0) + f * 0.48f + r * 0.16f;
+    Vec3 ppos = player.pos;
+    float eyeH = player.eye * 0.82f;
+    if (e.targetId >= 0) {
+        NetPlayer* tp = net.findById(e.targetId);
+        if (tp) { ppos = Vec3(tp->x, tp->y, tp->z); eyeH = 1.4f; }
+        else e.targetId = -1;
+    }
+    Vec3 target = ppos + Vec3(0, eyeH, 0);
+    if (length2(e.aimPos) > 0.01f) target = e.aimPos;      // lagged aim point (see enemyThink)
+    Vec3 dir = normalize(target - muzzle);
+    float aimDist = length(target - muzzle);
+
+    // accuracy: difficulty, state (run-and-gun), time on target, player stance / distance
+    float m = e.spreadMul;
+    if (e.losT < 0.8f) m *= 1.6f;
+    if (e.targetId < 0) {
+        if (player.sprinting) m *= 1.3f;
+        if (player.crouched) m *= 1.25f;
+        if (adsT > 0.5f) m *= 1.15f;
+    }
+    m *= 1.0f + aimDist / 80.0f;
+    float spread = deg2rad(1.4f) * m * difficultySpread / std::max(0.5f, e.accuracy);
+    float a = rnd01() * 2.0f * PI;
+    float rad = std::sqrt(rnd01()) * spread;
+    Vec3 up = normalize(cross(r, f));
+    dir = normalize(dir + r * (std::cos(a) * rad) + up * (std::sin(a) * rad));
+
+    float range = 90.0f;
+    float wt = 0;
+    Vec3 wn;
+    bool wh = rayWorld(muzzle, dir, range, wt, wn);
+    float maxT = wh ? wt : range;
+
+    PlayerHit ph;
+    if (e.targetId < 0) ph = rayPlayer(muzzle, dir, maxT);
+    Vec3 end;
+    if (e.targetId >= 0) {
+        float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage;
+        NetPlayer* tp = net.findById(e.targetId);
+        if (tp && lineOfSight(muzzle, ppos + Vec3(0, 1.0f, 0))) {
+            net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
+            end = muzzle + dir * length(ppos - muzzle);
+            addImpact(end, normalize(muzzle - end), true);
+        } else {
+            end = muzzle + dir * range;
+        }
+    } else if (ph.hit) {
+        end = muzzle + dir * ph.t;
+        float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage;
+        damagePlayer(dmg, e.pos);
+        addImpact(end, normalize(muzzle - end), true);
+    } else if (wh) {
+        end = muzzle + dir * wt;
+        addImpact(end, wn, false);
+    } else {
+        end = muzzle + dir * range;
+    }
+
+    addMuzzleFlash(muzzle, dir);
+    addTracer(muzzle, end, 0.012f);
+    e.muzzleFlash = 0.07f;
+    audio.playAt(SND_ENEMY_SHOT, muzzle, cameraPos(), cameraRight(), 0.62f);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hit / death reactions (called from damageEnemy). Directions are relative to the shooter = the player's camera.
+// ---------------------------------------------------------------------------------------------
+static void localPushDir(const Enemy& e, const Vec3& from, const Vec3& hitPos, float& bx, float& bz) {
+    Vec3 tv = hitPos - from;
+    tv.y = 0;
+    float l = length(tv);
+    if (l < 0.01f) { bx = 0; bz = 1; return; }
+    tv = tv / l;
+    Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
+    Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
+    bx = dot(tv, r);          // bullet travel along the enemy's right
+    bz = -dot(tv, f);         // bullet travel toward the enemy's back (+ = shot from the front)
+}
+
+void Game::enemyHitReact(Enemy& e, float dmg, bool head, const Vec3& hitPos) {
+    float bx, bz;
+    localPushDir(e, cameraPos(), hitPos, bx, bz);
+    e.flinchDir = std::atan2(bx, bz);
+    e.flinch = head ? 1.0f : clampf(0.45f + dmg / 70.0f, 0.45f, 1.0f);
+    float hy = hitPos.y - e.pos.y;
+    if (head) e.headSnap = 1.0f;
+    else if (hy < 0.85f) e.legHitT = std::max(e.legHitT, 1.5f);          // leg hit: slowed + limp
+    // small stagger impulse along the bullet direction
+    Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
+    Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
+    float push = clampf(dmg / 40.0f, 0.3f, 1.2f);
+    e.vel += (r * bx - f * bz) * push;
+    e.vel.y = 0;
+    if (e.painCd <= 0.0f && !e.passive) {
+        e.painCd = 0.5f + 0.3f * rnd01();
+        audio.playAt(SND_ENEMY_PAIN, e.pos + Vec3(0, 1.5f, 0), cameraPos(), cameraRight(), 0.62f, 0.93f + 0.14f * rnd01());
+    }
+}
+
+void Game::enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos) {
+    float bx, bz;
+    localPushDir(e, cameraPos(), hitPos, bx, bz);
+    bool frontal = bz > 0.35f, rear = bz < -0.35f;
+    int kind;
+    if (frontal) kind = 0;                                                // shot from the front: thrown backwards
+    else if (rear) kind = 1;                                              // shot in the back: pitches onto the face
+    else kind = 2;                                                        // from the side: spins and drops that way
+    bool shotgun = curWeapon == 5, katana = curWeapon == 4;
+    if (!head && !shotgun && frontal && rnd01() < 0.22f) kind = 2;        // some variety for torso kills
+    if (katana && frontal) kind = rnd01() < 0.5f ? 1 : 2;                 // cut down: folds forward or sideways
+    if (head && !rear) kind = 0;                                          // headshot: head snaps back
+    e.deathKind = kind;
+    float side = bx > 0 ? -1.0f : 1.0f;                                   // RZ(+) drops the head toward -x: fall toward the push side
+    if (std::fabs(bx) < 0.1f) side = rnd01() < 0.5f ? -1.0f : 1.0f;
+    e.deathSide = side;
+    e.deathRoll = side * rndRange(0.12f, 0.35f);
+
+    // lie along the ground the body lands on (ramp / stairs / crate): measure the ground under the body axis
+    Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
+    Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
+    Vec3 axis = kind == 0 ? f * -1.0f : (kind == 1 ? f : r * -side);      // direction the head ends up in
+    float g[4];
+    const float sd[4] = {0.0f, 0.55f, 1.05f, 1.55f};
+    for (int i = 0; i < 4; i++)
+        g[i] = groundHeightAt(e.pos.x + axis.x * sd[i], e.pos.z + axis.z * sd[i], 0.22f, e.pos.y, 1.4f) - e.pos.y;
+    float slope = (g[3] - g[1]) / (sd[3] - sd[1]);
+    float tilt = clampf(std::atan(slope), -0.45f, 0.6f);
+    float lift = 0.0f;
+    for (int i = 0; i < 4; i++) lift = std::max(lift, g[i] - sd[i] * std::tan(tilt));
+    e.deathTilt = tilt;
+    e.deathLift = clampf(lift, 0.0f, 0.9f);
+    audio.playAt(SND_ENEMY_DEATH, e.pos + Vec3(0, 1.2f, 0), cameraPos(), cameraRight(), 0.8f, 0.92f + 0.16f * rnd01());
+}
+
+// Pick a spawn point (from the map's enemySpawns) away from the player, preferably out of sight.
+Vec3 Game::aiPickSpawn(float minDist) {
+    Vec3 best = enemySpawnCount > 0 ? enemySpawns[0] : Vec3(0, 0, -20);
+    float bestScore = -1.0e9f;
+    Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
+    for (int tries = 0; tries < 24; tries++) {
+        Vec3 base = enemySpawnCount > 0 ? enemySpawns[(int)(rnd01() * enemySpawnCount) % enemySpawnCount]
+                                        : Vec3(rndRange(-28.0f, 28.0f), 0, rndRange(-28.0f, 28.0f));
+        Vec3 p = base + Vec3(rndRange(-1.6f, 1.6f), 0, rndRange(-1.6f, 1.6f));
+        if (nav.ready()) {
+            Vec3 s;
+            if (!nav.nearestFree(p, s, 4)) continue;
+            p = s;
+        }
+        if (!nav.ready()) p.y = 0;
+        float d = flatDist(p, player.pos);
+        if (d < minDist) continue;
+        bool crowded = false;
+        for (auto& o : enemies) if (o.alive && length2(o.pos - p) < 2.25f) { crowded = true; break; }
+        if (crowded) continue;
+        bool seen = lineOfSight(peye, p + Vec3(0, 1.5f, 0));
+        float score = (seen ? -20.0f : 0.0f) + std::min(d, 40.0f) * 0.2f + rnd01() * 3.0f;
+        if (score > bestScore) { bestScore = score; best = p; }
+    }
+    return best;
+}
+
+void Game::spawnEnemy() {
+    Vec3 p = aiPickSpawn(14.0f);
+
+    Enemy e;
+    e.netId = nextEnemyNetId++;
+    e.targetId = -1;
+    e.pos = p;
+    e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
+    e.health = e.maxHealth = (100.0f + std::min(wave * 12.0f, 120.0f)) * difficultyHealth;
+    e.lastHp = e.health;
+    e.speed = (2.5f + std::min(wave * 0.12f, 1.3f)) * difficultySpeed;
+    e.reaction = rndRange(0.35f, 0.8f) * difficultyReaction;
+    e.fireTimer = rndRange(0.7f, 1.6f) * difficultyReaction;
+    static const int liveFaces[12] = {0, 1, 2, 3, 4, 5, 10, 12, 13, 14, 17, 18};
+    e.faceId = liveFaces[(int)(rnd01() * 12.0f) % 12];
+    e.seed = rnd01() * 10.0f;
+    e.passive = demo && !aiDebug;
+    e.lastSeen = player.pos + Vec3(rndRange(-5.0f, 5.0f), 0, rndRange(-5.0f, 5.0f));
+
+    // tactical personality
+    float flankP = clampf(0.12f + wave * 0.04f, 0.0f, 0.4f) * difficultyTactics;
+    float coverP = clampf(0.30f * difficultyTactics + 0.10f, 0.0f, 0.7f);
+    float r = rnd01();
+    e.role = r < flankP ? 1 : (rnd01() < coverP ? 2 : 0);
+    e.pref = e.role == 1 ? rndRange(8.0f, 15.0f) : (e.role == 2 ? rndRange(14.0f, 24.0f) : rndRange(9.0f, 20.0f));
+    e.accuracy = rndRange(0.85f, 1.15f);
+    e.ai = AI_INVESTIGATE;
+    e.repathT = rndRange(0.0f, 0.6f);          // stagger path planning between enemies
+    e.strafeDir = rnd01() < 0.5f ? -1.0f : 1.0f;
+    e.wanderT = rndRange(0.0f, 2.0f);
+    e.aimPos = player.pos + Vec3(0, 1.4f, 0);
+    e.heading = Vec3(-std::sin(e.yaw), 0, -std::cos(e.yaw));
+    e.stuckRef = e.pos;
+    enemies.push_back(e);
+}
+
+// Debug aid (--aidebug): in --demo mode, spawn active enemies at every spawn point around a
+// stationary invulnerable player and log how the AI behaves. MW4_AIPOS="x,z" moves the player.
+void Game::aiDebugTick(float dt) {
+    static std::vector<float> reached;     // per netId: time first within 10m with LOS (or <6m), -1 = not yet
+    static float nextLog = 2.0f, nextDetail = 6.0f;
+    if (!aiDbgInit) {
+        aiDbgInit = true;
+        demoStatic = true;
+        keys['W'] = false;
+        mouseDown[0] = mouseDown[1] = false;
+        enemies.clear();
+        char buf[64] = {0};
+        if (GetEnvironmentVariableA("MW4_AIPOS", buf, sizeof(buf)) > 0) {
+            float x = 0, z = 0, y = 0;
+            int got = sscanf(buf, "%f,%f,%f", &x, &z, &y);       // MW4_AIPOS="x,z" or "x,z,y" (y = floor / roof height)
+            if (got >= 2) player.pos = Vec3(x, got >= 3 ? y : 0.0f, z);
+        }
+        player.vel = Vec3(0, 0, 0);
+        player.health = 100;
+        reached.assign(256, -1.0f);
+        int n = std::max(enemySpawnCount, 1);
+        for (int i = 0; i < n; i++) {
+            spawnEnemy();
+            Enemy& e = enemies.back();
+            Vec3 p = enemySpawns[i];
+            Vec3 s;
+            if (nav.ready() && nav.nearestFree(p, s, 6)) p = s;
+            e.pos = p;
+            e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
+            e.lastSeen = player.pos + Vec3(rndRange(-4.0f, 4.0f), 0, rndRange(-4.0f, 4.0f));
+            e.stuckRef = e.pos;
+            e.vel = Vec3(0, 0, 0);
+        }
+        logLine("AIDEBUG nav: %d nodes, %d above 1m, %d upper nodes reachable from the player's cell", nav.nodeCount(), nav.upperNodeCount(),
+                nav.reachableUpper(player.pos));
+        if (GetEnvironmentVariableA("MW4_NAVCELLS", buf, sizeof(buf)) > 0) {      // MW4_NAVCELLS="x0,z0,x1,z1": dump nav layers / edges there
+            float r[4];
+            if (sscanf(buf, "%f,%f,%f,%f", &r[0], &r[1], &r[2], &r[3]) == 4) nav.dumpRect(r[0], r[1], r[2], r[3]);
+        }
+        if (GetEnvironmentVariableA("MW4_NAVSPOTS", buf, sizeof(buf)) > 0) {      // list reachable roofs / floors (x, z, y) for MW4_AIPOS tests
+            std::vector<NavGrid::Spot> sp = nav.reachableSpots(Vec3(playerSpawn.x, 0, playerSpawn.z));
+            for (size_t i = 0; i < sp.size() && i < 24; i++)
+                logLine("  NAVSPOT x=%.1f z=%.1f y=%.2f nodes=%d", sp[i].p.x, sp[i].p.z, sp[i].p.y, sp[i].n);
+        }
+        if (GetEnvironmentVariableA("MW4_NAVDUMP", buf, sizeof(buf)) > 0) {
+            FILE* f = fopen("navdump.txt", "w");
+            if (f) {
+                for (int cz = 0; cz < NavGrid::DIM; cz++) {
+                    for (int cx = 0; cx < NavGrid::DIM; cx++) {
+                        Vec3 c = nav.cellCenter(cx, cz);
+                        char ch = nav.blockedCell(cx, cz) ? '#' : '.';
+                        for (auto& e : enemies) if (flatDist(e.pos, c) < 0.36f) ch = 'E';
+                        if (flatDist(player.pos, c) < 0.36f) ch = 'P';
+                        fputc(ch, f);
+                    }
+                    fputc(10, f);
+                }
+                fclose(f);
+            }
+        }
+        if (GetEnvironmentVariableA("MW4_NAVDUMP", buf, sizeof(buf)) > 0)
+            for (auto& b : colliders) logLine("  box y[%.2f,%.2f] x[%.1f,%.1f] z[%.1f,%.1f]", b.mn.y, b.mx.y, b.mn.x, b.mx.x, b.mn.z, b.mx.z);
+        logLine("AIDEBUG init: map=%d player=(%.1f,%.1f,y=%.2f) enemies=%d navBlocked=%d", (int)mapIndex, player.pos.x, player.pos.z,
+                player.pos.y, (int)enemies.size(), nav.blockedCount());
+        nextLog = gameTime + 2.0f;
+        nextDetail = gameTime + 6.0f;
+        return;
+    }
+    // invulnerable player, but count what would have hit
+    static float dmgTaken = 0;
+    if (player.health < 100.0f) { dmgTaken += 100.0f - player.health; player.health = 100.0f; }
+    if (state != ST_PLAY) state = ST_PLAY;
+
+    for (auto& e : enemies) {
+        if (!e.alive || e.netId < 0 || e.netId >= 256) continue;
+        float d = flatDist(e.pos, player.pos);
+        bool los = lineOfSight(e.pos + Vec3(0, 1.55f, 0), player.pos + Vec3(0, 1.5f, 0));
+        bool sameLevel = std::fabs(e.pos.y - player.pos.y) < 2.0f;      // "reached" means on the player's floor / roof
+        if (reached[e.netId] < 0 && sameLevel && ((los && d < 18.0f) || d < 5.0f)) {
+            reached[e.netId] = gameTime;
+            logLine("AIDEBUG e%d REACHED player at t=%.1f dist=%.1f dy=%.1f los=%d state=%s stuck=%d plans=%d", e.netId, gameTime, d,
+                    e.pos.y - player.pos.y, los ? 1 : 0, AI_NAMES[e.ai], e.stuckCount, e.plans);
+        }
+    }
+
+    {   // teleport detector: nobody should move > 1 m in one tick
+        static Vec3 lastP[256];
+        static bool lastOk[256];
+        for (auto& e : enemies) {
+            if (!e.alive || e.netId < 0 || e.netId >= 256) continue;
+            if (lastOk[e.netId] && length(e.pos - lastP[e.netId]) > 1.0f)
+                logLine("AI JUMP e%d t=%.2f (%.2f,%.2f,y%.2f) -> (%.2f,%.2f,y%.2f) state=%s", e.netId, gameTime, lastP[e.netId].x, lastP[e.netId].z,
+                        lastP[e.netId].y, e.pos.x, e.pos.z, e.pos.y, AI_NAMES[e.ai]);
+            lastP[e.netId] = e.pos;
+            lastOk[e.netId] = true;
+        }
+    }
+    {   // MW4_AITRACE=<enemy id>: position / velocity / state of that enemy every ~0.25 s
+        static int traceId = -2;
+        static float traceNext = 0, traceDt = 0.25f;
+        if (traceId == -2) {
+            char tb[16] = {0};
+            traceId = GetEnvironmentVariableA("MW4_AITRACE", tb, sizeof(tb)) > 0 ? atoi(tb) : -1;      // "5" or "5,0.03" (interval)
+            const char* cm = strchr(tb, ',');
+            if (cm) traceDt = (float)atof(cm + 1);
+        }
+        if (traceId >= 0 && gameTime >= traceNext) {
+            traceNext = gameTime + traceDt;
+            for (auto& e : enemies)
+                if (e.netId == traceId)
+                    logLine("TRACE e%d t=%.2f st=%s pos=(%.2f,%.2f,y%.2f) vel=(%.2f,%.2f) |v|=%.2f yaw=%.2f wp=%d/%d animSpd=%.2f phase=%.1f steps=%d",
+                            e.netId, gameTime, AI_NAMES[e.ai], e.pos.x, e.pos.z, e.pos.y, e.vel.x, e.vel.z, length(e.vel), e.yaw,
+                            e.pathIdx, (int)e.path.size(), e.animSpd, e.animPhase, e.animSteps);
+        }
+    }
+
+    if (gameTime < nextLog) return;
+    nextLog += 2.0f;
+    int counts[AI_COUNT] = {0};
+    int alive = 0, reachedN = 0, stuckTotal = 0, losN = 0;
+    float maxD = 0;
+    for (auto& e : enemies) {
+        if (!e.alive) continue;
+        alive++;
+        counts[e.ai]++;
+        stuckTotal += e.stuckCount;
+        if (e.netId >= 0 && e.netId < 256 && reached[e.netId] >= 0) reachedN++;
+        if (e.hadLos) losN++;
+        maxD = std::max(maxD, flatDist(e.pos, player.pos));
+    }
+    logLine("AIDEBUG t=%.1f alive=%d reached=%d los=%d stuckTotal=%d maxDist=%.1f dmgIfHit=%.0f | P%d I%d C%d E%d T%d H%d F%d R%d",
+            gameTime, alive, reachedN, losN, stuckTotal, maxD, dmgTaken,
+            counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7]);
+    if (gameTime >= nextDetail) {
+        nextDetail += 6.0f;
+        for (auto& e : enemies) {
+            if (!e.alive) continue;
+            logLine("  e%d role=%d st=%-11s pos=(%5.1f,%5.1f,y%4.1f) dist=%5.1f los=%d pathLen=%5.1f wp=%d/%d plans=%d stuck=%d hp=%.0f",
+                    e.netId, e.role, AI_NAMES[e.ai], e.pos.x, e.pos.z, e.pos.y, flatDist(e.pos, player.pos), e.hadLos ? 1 : 0, e.lastPathLen,
+                    e.pathIdx, (int)e.path.size(), e.plans, e.stuckCount, e.health);
+        }
+    }
+}
+
+int Game::aliveEnemies() const {
+    int n = 0;
+    for (auto& e : enemies) if (e.alive) n++;
+    return n;
+}
+

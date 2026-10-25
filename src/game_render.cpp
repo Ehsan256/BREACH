@@ -1,0 +1,767 @@
+#include "game.h"
+#include "models.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <cstdio>
+#include <string>
+#include <algorithm>
+
+static const Vec4 C_WHITE(0.92f, 0.94f, 0.93f, 1.0f);
+static const Vec4 C_DIM(0.62f, 0.68f, 0.66f, 0.9f);
+static const Vec4 C_ACCENT(0.98f, 0.72f, 0.24f, 1.0f);
+static const Vec4 C_RED(0.95f, 0.25f, 0.18f, 1.0f);
+static const Vec4 C_PANEL(0.03f, 0.045f, 0.045f, 0.58f);
+
+static std::string num(int v) {
+    char b[32];
+    sprintf(b, "%d", v);
+    return std::string(b);
+}
+
+void Game::render() {
+    bool usePost = postEnabled && post.enabled;
+
+    // ---- shadow pass (renders into its own target)
+    static int dbg = -1;   // MW4_DBG bits for profiling: 4 = skip shadow pass, 8 = skip level, 16 = skip enemies
+    if (dbg < 0) { const char* d = getenv("MW4_DBG"); dbg = d ? atoi(d) : 0; }
+    shadow.begin();
+    if (!(dbg & 4)) drawShadowCasters();
+    shadow.end(width, height);
+
+    if (usePost) {
+        int rw = std::max(320, (int)(width * renderScale + 0.5f));
+        int rh = std::max(180, (int)(height * renderScale + 0.5f));
+        post.outW = width;
+        post.outH = height;
+        post.quality = gfxQuality;
+        if (post.w != rw || post.h != rh) post.resize(rw, rh);
+        post.begin();
+    } else {
+        glViewport(0, 0, width, height);
+    }
+    glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    Mat4 proj;
+    Mat4 view;
+    Vec3 camPos;
+    Vec3 fwd;
+
+    if (state == ST_MENU) {
+        camPos = Vec3(-8.0f, 3.9f, 30.0f);
+        float a = menuAngle;
+        fwd = normalize(Vec3(-0.30f + std::sin(a) * 0.22f, -0.075f, -1.0f));
+        proj = Mat4::perspective(deg2rad(62.0f), (float)width / height, 0.08f, 400.0f);
+    } else {
+        camPos = cameraPos();
+        fwd = cameraForward();
+        proj = Mat4::perspective(deg2rad(fovNow), (float)width / height, 0.045f, 400.0f);
+    }
+    Vec3 camUp(0, 1, 0);
+    if (state != ST_MENU && !freecam && std::fabs(player.camRoll) > 1e-5f) {      // subtle strafe roll
+        Vec3 rr = normalize(cross(fwd, Vec3(0, 1, 0)));
+        camUp = normalize(Vec3(0, 1, 0) * std::cos(player.camRoll) + rr * std::sin(player.camRoll));
+    }
+    view = Mat4::lookAt(camPos, camPos + fwd, camUp);
+    Mat4 vp = proj * view;
+
+    // ---- world (sky is drawn last, only where nothing covers it: saves a full-screen cloud shader)
+    updatePointLights();
+    if (!(dbg & 8)) drawScene(vp, view, camPos);
+    if (!(dbg & 16)) drawEnemies(vp, false);
+    drawSky(fwd);
+
+    Vec3 right = cameraRight();
+    Vec3 up = normalize(cross(right, fwd));
+    if (state == ST_MENU) {
+        right = normalize(cross(fwd, Vec3(0, 1, 0)));
+        up = normalize(cross(right, fwd));
+    }
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (!(dbg & 128)) {
+        fx.drawDecals(vp, texHole.id);
+        fx.draw(vp, right, up, texSoft.id, texMuzzle.id, texFlash.id, texWhite.id);
+    }
+
+    // ---- viewmodel
+    if ((state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) drawViewmodel(proj);
+
+    if (usePost) {
+        post.quality = gfxQuality;
+        post.bloomAmt = gfxBloom;
+        post.end(Vec4(1.0f, 1.0f, 1.0f, 1.0f), Vec3(0.02f, 0.02f, 0.03f), gfxVignette, gameTime, gfxExposure);
+        glViewport(0, 0, width, height);
+        glEnable(GL_DEPTH_TEST);
+    }
+
+    // ---- hud
+    if (!(dbg & 64)) {
+        hud.begin(width, height);
+        drawHUD(vp);
+        hud.end();
+    }
+}
+
+void Game::drawSky(const Vec3& fwd) {
+    Vec3 right = normalize(cross(fwd, Vec3(0, 1, 0)));
+    Vec3 up = normalize(cross(right, fwd));
+    float tanHalf = std::tan(deg2rad(fovNow) * 0.5f);
+    if (state == ST_MENU) tanHalf = std::tan(deg2rad(62.0f) * 0.5f);
+
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);
+    skyShader.use();
+    skyShader.set3f("uCamRight", right);
+    skyShader.set3f("uCamUp", up);
+    skyShader.set3f("uCamForward", fwd);
+    skyShader.set1f("uTanHalfFov", tanHalf);
+    skyShader.set1f("uAspect", (float)width / height);
+    skyShader.set1f("uTime", gameTime);
+    skyShader.set3f("uSunDir", sunDir);
+    skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
+    glBindVertexArray(skyVao);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    glBindVertexArray(0);
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glDepthFunc(GL_LESS);
+}
+
+void Game::drawShadowCasters() {
+    shadowShader.use();
+    shadowShader.setMat4("uVP", shadowVP);
+    Mat4 id;
+    for (int i = 0; i < MAT_COUNT; i++) {
+        if (!levelMeshes[i].indexCount) continue;
+        shadowShader.setMat4("uModel", id);
+        levelMeshes[i].draw();
+    }
+    for (auto& e : enemies) {
+        drawEnemyParts(e, [&](const Mat4& m, int mat) {
+            shadowShader.setMat4("uModel", m);
+            if (mat == ENEMY_FLASH_ID || enemyMeshSlot(mat) == SL_GEAR || enemyMeshSlot(mat) == SL_GLOVE || enemyMeshSlot(mat) == SL_METAL) return;   // cheap shadows
+            enemyDrawMesh(mat);
+        });
+    }
+}
+
+void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
+    (void)view;
+    sceneShader.use();
+    sceneShader.setMat4("uVP", vp);
+    sceneShader.setMat4("uModel", Mat4());
+    sceneShader.set1i("uTex", 0);
+    sceneShader.set3f("uLightDir", sunDir);
+    sceneShader.set3f("uLightColor", sunColor);
+    sceneShader.set3f("uAmbient", ambient);
+    sceneShader.set3f("uViewPos", camPos);
+    sceneShader.set3f("uFogColor", fogColor);
+    sceneShader.set1f("uFogDensity", fogDensity);
+    sceneShader.setMat4("uShadowVP", shadowVP);
+    sceneShader.set1i("uShadowOn", shadow.tex ? 1 : 0);
+    sceneShader.set1i("uShadowTaps", gfxQuality >= 2 ? 8 : (gfxQuality == 1 ? 4 : 1));
+    sceneShader.set1i("uTonemap", postEnabled ? 0 : 1);
+    sceneShader.set1i("uFaceMask", 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadow.tex);
+    sceneShader.set1i("uShadowMap", 1);
+    glActiveTexture(GL_TEXTURE2);
+    sceneShader.set1i("uNormalMap", 2);
+    glActiveTexture(GL_TEXTURE3);
+    sceneShader.set1i("uRoughMap", 3);
+    glActiveTexture(GL_TEXTURE0);
+
+    // depth pre-pass: the expensive fragment shader then runs once per visible pixel instead of once per overlapping surface
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    shadowShader.use();
+    shadowShader.setMat4("uVP", vp);
+    shadowShader.setMat4("uModel", Mat4());
+    for (int i = 0; i < MAT_COUNT; i++) {
+        if (levelMeshes[i].indexCount) levelMeshes[i].draw();
+    }
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    sceneShader.use();
+    glDepthFunc(GL_LEQUAL);
+
+    static const float specs[MAT_COUNT] = {0.02f, 0.10f, 0.03f, 0.46f, 0.02f, 0.01f, 0.34f};
+    for (int i = 0; i < MAT_COUNT; i++) {
+        if (!levelMeshes[i].indexCount) continue;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, matMaps[i].albedo.id);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, matMaps[i].normal.id);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, matMaps[i].rough.id);
+        glActiveTexture(GL_TEXTURE0);
+        sceneShader.set1i("uUseTex", 1);
+        int hasMaps = (i != MAT_WHITE) && matMaps[i].normal.id && matMaps[i].rough.id;
+        sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
+        sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
+        sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
+        sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
+        sceneShader.set1f("uSpecular", specs[i]);
+        sceneShader.setMat4("uModel", Mat4());
+        levelMeshes[i].draw();
+    }
+
+    glDepthFunc(GL_LESS);
+    sceneShader.set1i("uUseTex", 0);
+    sceneShader.set1i("uUseNormal", 0);
+    sceneShader.set1i("uUseRough", 0);
+    sceneShader.set1f("uDetail", 0.0f);
+    sceneShader.set1f("uSpecular", 0.02f);
+
+    auto drawCube = [&](const Vec3& c, const Vec3& s, const Vec3& col, float ry = 0.0f) {
+        Mat4 m = Mat4::translation(c) * Mat4::rotationY(ry) * Mat4::scaling(s);
+        sceneShader.setMat4("uModel", m);
+        sceneShader.set3f("uBaseColor", col);
+        cubeMesh.draw();
+    };
+
+    for (auto& p : pickups) {
+        float bob = std::sin(gameTime * 2.0f + p.phase) * 0.07f;
+        float spin = gameTime * 1.2f + p.phase;
+        if (p.type == 0) {
+            drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.34f, 0.22f, 0.24f), Vec3(0.28f, 0.34f, 0.20f), spin);
+            drawCube(p.pos + Vec3(0, bob + 0.12f, 0), Vec3(0.20f, 0.03f, 0.14f), Vec3(0.95f, 0.76f, 0.18f), spin);
+        } else if (p.type == 1) {
+            drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.32f, 0.24f, 0.28f), Vec3(0.82f, 0.84f, 0.80f), spin);
+            drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.24f, 0.09f, 0.30f), Vec3(0.78f, 0.12f, 0.10f), spin);
+            drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.09f, 0.24f, 0.30f), Vec3(0.78f, 0.12f, 0.10f), spin);
+        } else {
+            drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.46f, 0.30f, 0.38f), Vec3(0.24f, 0.32f, 0.22f), spin);
+            drawCube(p.pos + Vec3(0, bob + 0.16f, 0), Vec3(0.30f, 0.03f, 0.22f), Vec3(0.96f, 0.74f, 0.18f), spin);
+            drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.10f, 0.30f, 0.38f), Vec3(0.90f, 0.68f, 0.15f), spin);
+        }
+    }
+
+    for (auto& g : grenadesList) {
+        Mat4 m = Mat4::translation(g.pos) * Mat4::scaling(Vec3(0.11f, 0.13f, 0.11f));
+        sceneShader.setMat4("uModel", m);
+        sceneShader.set3f("uBaseColor", Vec3(0.20f, 0.24f, 0.16f));
+        sphereMesh.draw();
+    }
+
+    glBindTexture(GL_TEXTURE_2D, texMetal.id);
+    sceneShader.set1i("uUseTex", 1);
+    for (auto& c : casings) {
+        Mat4 m = Mat4::translation(c.pos) * Mat4::rotationX(c.rot.x) * Mat4::rotationY(c.rot.y) *
+                 Mat4::rotationZ(c.rot.z) * Mat4::scaling(Vec3(0.030f, 0.030f, 0.075f));
+        sceneShader.setMat4("uModel", m);
+        sceneShader.set3f("uBaseColor", Vec3(1.65f, 1.25f, 0.50f));
+        cubeMesh.draw();
+    }
+    drawDroppedMags();      // viewmodel.cpp
+
+    sceneShader.set1i("uUseTex", 0);
+    for (auto& l : lamps) {
+        Mat4 m = Mat4::translation(l.pos) * Mat4::scaling(Vec3(0.22f, 0.13f, 0.22f));
+        sceneShader.setMat4("uModel", m);
+        sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f));
+        cubeMesh.draw();
+    }
+}
+
+void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
+    if (shadowPass) return;
+    sceneShader.use();
+    sceneShader.setMat4("uVP", vp);
+    sceneShader.set1i("uUseTex", 0);
+    sceneShader.set1i("uUseNormal", 0);
+    sceneShader.set1i("uUseRough", 0);
+    sceneShader.set1f("uDetail", 0.0f);
+
+    // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
+    for (auto& e : enemies) {
+        EnemyLook look = enemyLookFor(e.faceId, e.seed);
+        if (e.zombie) {
+            bool brute = e.zKind == 2;
+            look.col[SL_SKIN] = brute ? Vec3(0.30f, 0.33f, 0.26f) : Vec3(0.33f, 0.42f, 0.30f);
+            look.col[SL_UNI] = brute ? Vec3(0.22f, 0.16f, 0.14f) : Vec3(0.20f, 0.21f, 0.17f);
+            look.col[SL_UNI2] = Vec3(0.15f, 0.16f, 0.13f);
+            look.col[SL_VEST] = Vec3(0.13f, 0.13f, 0.12f);
+            look.col[SL_BOOT] = Vec3(0.09f, 0.08f, 0.07f);
+            look.col[SL_GEAR] = Vec3(0.12f, 0.11f, 0.10f);
+            look.col[SL_GLOVE] = look.col[SL_SKIN];
+        }
+        float flash = e.hitFlash > 0.0f ? clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.75f : 0.0f;
+        bool dead = !e.alive;
+        drawEnemyParts(e, [&](const Mat4& m, int id) {
+            sceneShader.setMat4("uModel", m);
+            if (id == ENEMY_FLASH_ID) {
+                sceneShader.set3f("uBaseColor", Vec3(4.0f, 2.8f, 1.2f));
+                sphereMesh.draw();
+                return;
+            }
+            int slot = enemyMeshSlot(id);
+            if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
+
+            Vec3 col = look.col[slot];
+            if (dead) col = col * 0.72f;
+            if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
+            sceneShader.set3f("uBaseColor", col);
+            enemyDrawMesh(id);
+        });
+    }
+
+    drawNetPlayers();
+
+    if (faceSheetOk) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, faceSheet.id);
+        sceneShader.set1i("uUseTex", 1);
+        sceneShader.set1i("uUseNormal", 0);
+        sceneShader.set1i("uUseRough", 0);
+        sceneShader.set1f("uDetail", 0.0f);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        const Vec3 savedAmb = ambient;
+        sceneShader.set3f("uAmbient", Vec3(0.62f, 0.63f, 0.66f));
+        sceneShader.set1i("uFaceMask", 1);
+        for (auto& e : enemies) {
+            int fid = clampInt(e.faceId, 0, FACE_COUNT - 1);
+            if (!faceMeshes[fid].indexCount) continue;
+            Mat4 m = enemyHeadMatrix(e, gameTime);
+            Vec3 tint(1.02f, 1.0f, 0.97f);
+            if (e.zombie) tint = e.zKind == 2 ? Vec3(0.62f, 0.70f, 0.54f) : Vec3(0.72f, 0.86f, 0.64f);
+            if (e.hitFlash > 0.0f)
+                tint = lerp(tint, Vec3(1.0f, 0.30f, 0.22f), clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.85f);
+            if (!e.alive) tint *= 0.6f;
+            sceneShader.setMat4("uModel", m);
+            sceneShader.set3f("uBaseColor", tint);
+            faceMeshes[fid].draw();
+        }
+        sceneShader.set1i("uFaceMask", 0);
+        glDisable(GL_BLEND);
+        sceneShader.set3f("uAmbient", savedAmb);
+        sceneShader.set1i("uUseTex", 0);
+    }
+}
+
+void Game::drawEnemyParts(Enemy& e, const std::function<void(const Mat4&, int)>& part) {
+    enemyEmitParts(e, gameTime, !faceSheetOk, part);
+}
+
+// drawViewmodel lives in viewmodel.cpp
+
+void Game::drawHUD(const Mat4& vp) {
+    (void)vp;
+    float W = (float)width, H = (float)height;
+    float cx = W * 0.5f, cy = H * 0.5f;
+
+    if (state == ST_MENU) {
+        drawMenu();
+        return;
+    }
+    if (state == ST_PAUSE) {
+        drawPause();
+        return;
+    }
+
+    // damage flash and low health edges
+    if (player.damageFlash > 0.001f) {
+        hud.rect(0, 0, W, H, Vec4(0.55f, 0.04f, 0.02f, player.damageFlash * 0.30f));
+    }
+    if (player.health < 35.0f && state == ST_PLAY) {
+        float p = (35.0f - player.health) / 35.0f;
+        float a = p * (0.16f + 0.07f * std::sin(gameTime * 5.0f));
+        hud.rect(0, 0, W, H * 0.10f, Vec4(0.45f, 0.02f, 0.01f, a));
+        hud.rect(0, H * 0.90f, W, H * 0.10f, Vec4(0.45f, 0.02f, 0.01f, a));
+        hud.rect(0, 0, W * 0.08f, H, Vec4(0.45f, 0.02f, 0.01f, a));
+        hud.rect(W * 0.92f, 0, W * 0.08f, H, Vec4(0.45f, 0.02f, 0.01f, a));
+    }
+
+    drawAdsOverlay();       // viewmodel.cpp: ADS vignette, red dot, scope mask + reticle
+    drawCompass();
+    drawMinimap();
+
+    if (net.active()) {
+        for (auto& p : net.players()) {
+            if (p.local) continue;
+            float sx = 0, sy = 0;
+            bool vis = false;
+            projectToScreen(vp, Vec3(p.rx, 2.02f, p.rz), sx, sy, vis);
+            if (!vis) continue;
+            bool mate = p.team == net.myTeam();
+            Vec4 tag = mate ? Vec4(0.55f, 0.85f, 1.0f, 0.95f) : Vec4(1.0f, 0.55f, 0.42f, 0.95f);
+            hud.centered(fontSmall, sx, sy, 0.40f, tag, p.name);
+            float hf = clampf(p.health / 100.0f, 0.0f, 1.0f);
+            hud.rect(sx - 26, sy + 19, 52, 4, Vec4(0, 0, 0, 0.6f));
+            hud.rect(sx - 26, sy + 19, 52 * hf, 4, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
+        }
+        if (keys[VK_TAB]) drawScoreboard();
+    }
+
+    // score block
+    float sx = 28, sy = 226;
+    hud.rect(sx, sy, 190, 86, C_PANEL);
+    hud.text(fontSmall, sx + 10, sy + 4, 0.55f, C_DIM, "SCORE");
+    hud.text(fontBig, sx + 10, sy + 18, 0.48f, C_WHITE, num(score));
+    hud.text(fontSmall, sx + 10, sy + 56, 0.46f, C_DIM, "KILLS " + num(kills) + "   HS " + num(headshots));
+
+    // match settings readout
+    {
+        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + MAP_NAMES[(int)mapIndex] +
+                           "   " + DIFF_NAMES[(int)difficulty];
+        if (!hostilesEnabled) info += "   NO HOSTILES";
+        hud.text(fontSmall, sx, sy + 94, 0.44f, Vec4(0.62f, 0.66f, 0.62f, 0.9f), info);
+        if (gameMode == MODE_DEATHMATCH) {
+            hud.text(fontSmall, sx, sy + 112, 0.44f, C_ACCENT,
+                     "TARGET " + num(kills) + "/" + num(killGoal));
+        }
+    }
+
+    // wave
+    hud.text(fontSmall, sx + 120, sy + 4, 0.55f, C_DIM, gameMode == MODE_ZOMBIE ? "ROUND" : "WAVE");
+    hud.text(fontBig, sx + 120, sy + 18, 0.48f, C_ACCENT, num(wave));
+
+    // health
+    float hbw = 230.0f;
+    float hx = 38.0f, hy = H - 74.0f;
+    hud.text(fontSmall, hx, hy - 20, 0.52f, C_DIM, "VITALS");
+    hud.rect(hx - 2, hy - 2, hbw + 4, 16, Vec4(0, 0, 0, 0.55f));
+    float hr = clampf(player.health / 100.0f, 0.0f, 1.0f);
+    Vec4 hc = hr > 0.6f ? Vec4(0.42f, 0.86f, 0.52f, 1) : (hr > 0.3f ? Vec4(0.95f, 0.72f, 0.20f, 1) : Vec4(0.95f, 0.22f, 0.16f, 1));
+    hud.rect(hx, hy, hbw * hr, 12, hc);
+    for (int i = 0; i < 8; i++) hud.rect(hx + hbw * (i / 8.0f), hy, 1.5f, 12, Vec4(0, 0, 0, 0.45f));
+    hud.text(fontBig, hx + hbw + 16, hy - 16, 0.52f, hr > 0.3f ? C_WHITE : C_RED, num((int)std::ceil(player.health)));
+
+    // stamina
+    hud.rect(hx, hy + 16, hbw, 4, Vec4(0, 0, 0, 0.45f));
+    hud.rect(hx, hy + 16, hbw * player.stamina, 4, Vec4(0.55f, 0.72f, 0.88f, 0.75f));
+
+    // weapon / ammo
+    WeaponState& w = weapons[curWeapon];
+    const WeaponDef& def = WEAPONS[curWeapon];
+    float ax = W - 44.0f, ay = H - 112.0f;
+    if (def.kind == 1) {
+        hud.text(fontBig, ax - fontBig.measure("MELEE", 0.78f), ay, 0.78f, C_WHITE, "MELEE");
+        hud.text(fontSmall, ax - fontSmall.measure("UNLIMITED", 0.62f), ay + 30, 0.62f, C_DIM, "UNLIMITED");
+    } else {
+        std::string mags = num(w.mag);
+        std::string rest = " / " + num(w.reserve);
+        float mw = fontBig.measure(mags, 0.78f);
+        float rw = fontSmall.measure(rest, 0.72f);
+        float total = mw + rw;
+        float axx = ax - total;
+        Vec4 magCol = w.mag <= std::max(1, def.magSize / 6) ? C_RED : C_WHITE;
+        hud.text(fontBig, axx, ay, 0.78f, magCol, mags);
+        hud.text(fontSmall, axx + mw + 6, ay + 30, 0.72f, C_DIM, rest);
+        if (w.mag == 0 && w.reserve == 0)
+            hud.text(fontSmall, ax - fontSmall.measure("OUT OF AMMO - FIND SUPPLIES", 0.46f), ay - 44, 0.46f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
+    }
+    hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, C_DIM, def.name);
+    hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, "GRENADES");
+    for (int i = 0; i < 3; i++) {
+        Vec4 gc = i < grenades ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
+        hud.rect(ax - 78 + i * 22, ay + 80, 10, 18, gc);
+        hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
+    }
+
+    std::string slots = "[1] M4A1   [2] G22   [3] M134   [4] M24   [5] KATANA   [G] FRAG";
+    hud.text(fontSmall, W - 44 - fontSmall.measure(slots, 0.48f), H - 168, 0.48f, C_DIM, slots);
+    (void)def;
+
+    if (w.reloading) {
+        float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
+        hud.rect(W - 244, H - 52, 200, 7, Vec4(0, 0, 0, 0.6f));
+        hud.rect(W - 244, H - 52, 200 * clampf(p, 0, 1), 7, C_ACCENT);
+        hud.text(fontSmall, W - 244, H - 82, 0.50f, C_ACCENT, "RELOADING");
+    }
+
+    // crosshair
+    float spread = lerpf(deg2rad(1.85f), deg2rad(0.16f), adsT);
+    float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+    spread *= 1.0f + hsp * 0.025f;
+    if (player.bobAmt > 0.01f) spread *= 1.0f + player.bobAmt * 0.25f;
+    float gap = 5.0f + rad2deg(spread) * 16.0f + hsp * 0.9f;
+    float len = 9.0f;
+    float adsE = adsCurve(adsT);
+    float chA = 0.92f * (1.0f - adsCurve(adsE / 0.55f)) * (1.0f - scopeFade);   // hip crosshair fades out during the transition
+    Vec4 chc(0.90f, 0.93f, 0.92f, chA);
+    if (chA > 0.03f) {
+        hud.line(cx, cy - gap - len, cx, cy - gap, 1.6f, chc);
+        hud.line(cx, cy + gap, cx, cy + gap + len, 1.6f, chc);
+        hud.line(cx - gap - len, cy, cx - gap, cy, 1.6f, chc);
+        hud.line(cx + gap, cy, cx + gap + len, cy, 1.6f, chc);
+    }
+    if (scopeFade < 0.01f && adsE < 0.5f)
+        hud.rect(cx - 1, cy - 1, 2, 2, Vec4(0.95f, 0.95f, 0.92f, (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f)));
+
+    if (hitmarker > 0.0f) {
+        float a = clampf(hitmarker / 0.18f, 0.0f, 1.0f);
+        Vec4 hc2 = hitmarkerHead ? Vec4(1.0f, 0.78f, 0.22f, a) : Vec4(1.0f, 1.0f, 1.0f, a);
+        float g = 5, l = 8;
+        hud.line(cx - g - l, cy - g - l, cx - g, cy - g, 2.0f, hc2);
+        hud.line(cx + g + l, cy - g - l, cx + g, cy - g, 2.0f, hc2);
+        hud.line(cx - g - l, cy + g + l, cx - g, cy + g, 2.0f, hc2);
+        hud.line(cx + g + l, cy + g + l, cx + g, cy + g, 2.0f, hc2);
+    }
+
+    // damage direction indicators
+    for (auto& d : dmgInds) {
+        float a = clampf(d.t / 1.4f, 0.0f, 1.0f);
+        float ang = d.angle;
+        float r = 86.0f;
+        float ux = cx + std::sin(ang) * r;
+        float uy = cy - std::cos(ang) * r;
+        float tx = std::cos(ang) * 13.0f;
+        float ty = std::sin(ang) * 13.0f;
+        hud.line(ux - tx, uy - ty, ux + tx, uy + ty, 4.0f, Vec4(0.95f, 0.12f, 0.08f, a * 0.9f));
+    }
+
+    // kill feed
+    float fy = 30.0f;
+    for (auto& f : feeds) {
+        float a = clampf(f.t / 1.2f, 0.0f, 1.0f);
+        Vec4 c(f.color.x, f.color.y, f.color.z, a);
+        hud.text(fontSmall, W - 30 - fontSmall.measure(f.text, 0.50f), fy, 0.50f, c, f.text);
+        fy += 25.0f;
+    }
+
+    // wave banner
+    if (bannerTimer > 0.0f && state == ST_PLAY) {
+        float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
+        std::string title, sub;
+        if (gameMode == MODE_PRACTICE) {
+            title = "PRACTICE";
+            sub = hostilesEnabled ? "FREE ROAM - HOSTILES ENABLED" : "FREE ROAM - NO HOSTILES";
+        } else if (gameMode == MODE_DEATHMATCH) {
+            title = waveClear ? "MATCH OVER" : "DEATHMATCH";
+            sub = waveClear ? "STANDING BY" : ("FIRST TO " + num(killGoal) + " KILLS");
+        } else {
+            title = waveClear ? (gameMode == MODE_ZOMBIE ? "ROUND CLEARED" : "SECTOR CLEARED") : ((gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave));
+            sub = waveClear ? "REGROUP - NEXT WAVE INBOUND" : "HOSTILES INBOUND";
+        }
+        hud.centered(fontBig, cx, 156, 1.05f, Vec4(0.96f, 0.90f, 0.78f, a), title);
+        hud.centered(fontSmall, cx, 240, 0.62f, Vec4(0.95f, 0.62f, 0.24f, a), sub);
+        hud.rect(cx - 180, 238, 150, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        hud.rect(cx + 30, 238, 150, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+    }
+
+    // hint line
+    if (wave <= 1 && gameTime < 22.0f && state == ST_PLAY) {
+        float a = clampf((22.0f - gameTime) / 3.0f, 0.0f, 0.7f);
+        hud.centered(fontSmall, cx, H - 30, 0.44f, Vec4(0.75f, 0.80f, 0.78f, a),
+                     "WASD MOVE   SHIFT SPRINT   CTRL CROUCH   RMB AIM   R RELOAD   G FRAG   V KNIFE   ESC PAUSE");
+    }
+
+    if (state == ST_PAUSE) {
+        hud.rect(0, 0, W, H, Vec4(0.01f, 0.02f, 0.02f, 0.72f));
+        hud.centered(fontBig, cx, H * 0.30f, 1.35f, C_WHITE, "PAUSED");
+        hud.centered(fontSmall, cx, H * 0.47f, 0.70f, C_ACCENT, "CLICK TO RESUME");
+        hud.centered(fontSmall, cx, H * 0.55f, 0.50f, C_DIM, "ESC RESUME    F11 FULLSCREEN");
+        hud.centered(fontSmall, cx, H * 0.63f, 0.44f, C_DIM, "WASD MOVE   SHIFT SPRINT   RMB AIM   R RELOAD   G FRAG   V KNIFE");
+    }
+
+    if (state == ST_DEAD) {
+        hud.rect(0, 0, W, H, Vec4(0.16f, 0.01f, 0.01f, 0.55f));
+        hud.centered(fontBig, cx, H * 0.24f, 1.6f, Vec4(0.95f, 0.22f, 0.16f, 1), "K.I.A.");
+        hud.centered(fontSmall, cx, H * 0.43f, 0.64f, C_WHITE, (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave) + "   SCORE " + num(score));
+        hud.centered(fontSmall, cx, H * 0.50f, 0.54f, C_DIM,
+                     "KILLS " + num(kills) + "   HEADSHOTS " + num(headshots));
+        if (player.deathTimer > 1.3f) {
+            float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
+            hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), "CLICK TO REDEPLOY");
+        }
+    }
+}
+
+void Game::drawMenu() {
+    float W = (float)width, H = (float)height;
+    float cx = W * 0.5f;
+    hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.50f));
+    hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
+
+    {
+        static Texture logoTex;
+        static bool logoTried = false;
+        if (!logoTried) {
+            logoTried = true;
+            static const char* cands[] = { "assets/brand/breach_logo.png", "../assets/brand/breach_logo.png" };
+            for (int i = 0; i < 2 && !logoTex.id; i++) logoTex = loadTextureFile(cands[i], false, true);
+        }
+        float tw = fontBig.measure("BREACH", 1.75f);
+        float ls = H * 0.125f;
+        if (logoTex.id) {
+            hud.setTextureRGBA(logoTex.id);
+            hud.rectTex(cx - tw * 0.5f - (ls + 18.0f) * 0.5f, H * 0.028f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
+            hud.setTexture(hud.whiteTex);
+        }
+        hud.centered(fontBig, cx + (logoTex.id ? (ls + 18.0f) * 0.5f : 0.0f), H * 0.040f, 1.75f, Vec4(0.96f, 0.94f, 0.88f, 1), "BREACH");
+    }
+    hud.centered(fontSmall, cx, H * 0.186f, 0.80f, Vec4(0.86f, 0.12f, 0.20f, 1), "TACTICAL SHOOTER");
+    hud.centered(fontSmall, cx, H * 0.226f, 0.42f, C_DIM, "NATIVE ENGINE  //  LAN CO-OP & SOLO");
+
+    const char* labels[9] = { "MODE", "MAP", "START WEAPON", "DIFFICULTY", "HOSTILES", "NETWORK", "LAN MODE", "GFX QUALITY", "" };
+    auto valueOf = [&](int row) -> std::string {
+        switch (row) {
+            case 0: return MODE_NAMES[(int)gameMode];
+            case 1: return MAP_NAMES[(int)mapIndex];
+            case 2: return startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM");
+            case 3: return DIFF_NAMES[(int)difficulty];
+            case 4: return hostilesEnabled ? "ON" : "OFF";
+            case 5: return netChoice == 0 ? "OFF" : (netChoice == 1 ? "HOST" : (joinIp.empty() ? "JOIN LAN (AUTO)" : "JOIN " + joinIp + ((int)(gameTime * 2.0f) % 2 && menuRow == 5 ? "_" : "")));
+            case 6: return netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH";
+            case 7: return gfxQuality >= 2 ? "HIGH" : (gfxQuality == 1 ? "MEDIUM" : "LOW");
+            default: return "";
+        }
+    };
+    auto descOf = [&](int row) -> const char* {
+        switch (row) {
+            case 0: return MODE_DESC[(int)gameMode];
+            case 1: return "SELECT THE BATTLEFIELD - CLIMATE AND COVER CHANGE";
+            case 2: return "YOUR PRIMARY WEAPON ON DEPLOY (1-5 IN MATCH)";
+            case 3: return "HIGHER DIFFICULTY MEANS TOUGHER, FASTER, DEADLIER HOSTILES";
+            case 4: return hostilesEnabled ? "HOSTILE FORCES ACTIVE" : "EMPTY COMPOUND - SHOOT RANGE ONLY";
+            case 5: return netChoice == 2 ? "AUTO-FINDS A LAN HOST - OR TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY"
+                                          : "HOST A LAN MATCH OR JOIN ONE FOUND ON YOUR NETWORK";
+            case 6: return netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER"
+                                        : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF";
+            case 7: return "SHADOW RESOLUTION, BLOOM AND ANTI-ALIASING COST FRAMERATE";
+            default: return netChoice == 0 ? "ENTER TO DEPLOY" : "ENTER TO CONNECT AND DEPLOY";
+        }
+    };
+
+    float rowH = 44.0f;
+    float panelW = std::min(760.0f, W * 0.62f);
+    float px = cx - panelW * 0.5f;
+    float py = H * 0.285f;
+    float panelH = rowH * 9.0f;
+    hud.rect(px - 18, py - 18, panelW + 36, panelH + 36, Vec4(0.02f, 0.025f, 0.025f, 0.62f));
+    hud.rect(px - 18, py - 18, 3, panelH + 36, Vec4(0.95f, 0.62f, 0.24f, 0.85f));
+    hud.rect(px - 18, py - 18, panelW + 36, 1, Vec4(0.95f, 0.62f, 0.24f, 0.35f));
+
+    for (int i = 0; i < 9; i++) {
+        float ry = py + i * rowH;
+        bool sel = (menuRow == i);
+        if (sel) hud.rect(px - 10, ry - 5, panelW + 20, rowH - 6, Vec4(0.95f, 0.62f, 0.24f, 0.16f));
+        if (i == 8) {
+            float a = 0.55f + 0.45f * std::sin(gameTime * 3.0f);
+            hud.centered(fontSmall, cx, ry, 0.78f, Vec4(1.0f, 0.86f, 0.52f, sel ? 1.0f : a), ">>>  DEPLOY  <<<");
+            continue;
+        }
+        hud.text(fontSmall, px + 10, ry, 0.55f, sel ? Vec4(0.98f, 0.94f, 0.86f, 1) : Vec4(0.72f, 0.75f, 0.72f, 1), labels[i]);
+        std::string v = valueOf(i);
+        Vec4 vc = sel ? Vec4(1.0f, 0.82f, 0.42f, 1) : Vec4(0.80f, 0.84f, 0.82f, 1);
+        hud.centered(fontSmall, cx + panelW * 0.22f, ry, 0.62f, vc, v);
+        if (sel) {
+            float fr = 0.5f + 0.5f * std::sin(gameTime * 5.0f);
+            float vx = cx + panelW * 0.22f;
+            hud.centered(fontSmall, vx - fontSmall.measure(v, 0.62f) * 0.5f - 26, ry, 0.62f, Vec4(0.95f, 0.62f, 0.24f, fr), "<");
+            hud.centered(fontSmall, vx + fontSmall.measure(v, 0.62f) * 0.5f + 26, ry, 0.62f, Vec4(0.95f, 0.62f, 0.24f, fr), ">");
+        }
+    }
+
+    hud.centered(fontSmall, cx, py + panelH + 34, 0.44f, Vec4(0.86f, 0.88f, 0.86f, 0.9f), descOf(menuRow));
+    if (menuNoticeT > 0 && !menuNotice.empty())
+        hud.centered(fontSmall, cx, py + panelH + 60, 0.46f, Vec4(1.0f, 0.42f, 0.30f, 1), menuNotice);
+    if (netChoice != 0) {
+        std::string st;
+        if (netChoice == 1) {
+            st = net.isHost() ? "HOSTING ON UDP 25900" : "HOST FAILED - PORT 25900 BUSY";
+            if (net.isHost()) {
+                int peers = net.peerCount() - 1;
+                st += peers > 0 ? (" - " + std::to_string(peers) + " CONNECTED") : " - WAITING FOR PLAYERS";
+            }
+        } else if (net.status() == NET_SEARCHING) {
+            st = "SEARCHING LAN FOR A HOST...  (TYPE THE HOST IP TO JOIN DIRECTLY)";
+        } else if (net.status() == NET_READY) {
+            st = "CONNECTED - DEPLOYING";
+        } else {
+            st = "SELECT JOIN, TYPE THE HOST IP, THEN PRESS ENTER";
+        }
+        hud.centered(fontSmall, cx, py + panelH + 86, 0.40f, Vec4(0.52f, 0.84f, 1.0f, 0.92f), st);
+        hud.centered(fontSmall, cx, py + panelH + 108, 0.35f, Vec4(0.55f, 0.60f, 0.62f, 0.9f),
+                     "NO CONNECTION? ALLOW BREACH.EXE THROUGH WINDOWS FIREWALL ON BOTH PCS");
+    }
+    hud.centered(fontSmall, cx, H * 0.90f, 0.40f, C_DIM,
+                 "UP/DOWN SELECT     LEFT/RIGHT CHANGE     ENTER DEPLOY     ESC QUIT");
+    hud.centered(fontSmall, cx, H * 0.935f, 0.36f, Vec4(0.5f, 0.53f, 0.5f, 0.75f),
+                 "WASD MOVE   SHIFT SPRINT   CTRL CROUCH   RMB AIM   LMB FIRE   R RELOAD   1-5 WEAPONS   G FRAG   F11 FULLSCREEN");
+    hud.centered(fontSmall, cx, H * 0.965f, 0.34f, Vec4(0.45f, 0.48f, 0.46f, 0.7f),
+                 "ENEMY EMOTIONS TAKEN FROM THE RAYAN NPC REFERENCE SHEET - 20 FACES");
+}
+
+void Game::drawCompass() {
+    float W = (float)width;
+    float cx = W * 0.5f;
+    float y = 22.0f;
+    float w = 430.0f, h = 30.0f;
+    hud.rect(cx - w * 0.5f, y, w, h, Vec4(0.02f, 0.03f, 0.03f, 0.48f));
+    hud.rect(cx - w * 0.5f, y + h - 1, w, 1, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
+    hud.rect(cx - 1, y + 2, 2, h - 4, Vec4(0.98f, 0.78f, 0.34f, 0.9f));
+
+    float heading = std::fmod(rad2deg(-player.yaw) + 720.0f, 360.0f);
+    const char* names[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    for (int d = -70; d <= 70; d += 5) {
+        float deg = std::fmod(heading + d + 720.0f, 360.0f);
+        float px = cx + d * 2.7f;
+        bool major = ((int)std::round(deg) % 45) == 0;
+        float tickH = major ? 8.0f : 4.0f;
+        hud.rect(px - 0.75f, y + h - 3 - tickH, 1.5f, tickH, major ? Vec4(0.95f, 0.92f, 0.82f, 0.85f) : Vec4(0.6f, 0.64f, 0.6f, 0.65f));
+        int idx = (int)std::round(deg / 45.0f) % 8;
+        if (major && std::fabs(d) < 65) {
+            Vec4 tc = (idx == 0) ? C_ACCENT : C_WHITE;
+            hud.centered(fontSmall, px, y + 3, 0.48f, tc, names[idx]);
+        }
+    }
+
+    Vec3 fwd = cameraForward(false);
+    Vec3 right = cameraRight();
+    Vec3 cp = cameraPos();
+    for (auto& e : enemies) {
+        if (!e.alive) continue;
+        Vec3 to = e.pos + Vec3(0, 1.2f, 0) - cp;
+        if (length2(to) > 70.0f * 70.0f) continue;
+        float ang = rad2deg(std::atan2(dot(to, right), dot(to, fwd)));
+        if (std::fabs(ang) > 70.0f) continue;
+        float px = cx + ang * 2.7f;
+        hud.rect(px - 2.0f, y + h - 12.0f, 4.0f, 4.0f, Vec4(0.95f, 0.2f, 0.12f, 0.95f));
+    }
+
+    char buf[32];
+    sprintf(buf, "%03d", (int)std::round(heading) % 360);
+    hud.text(fontSmall, cx - w * 0.5f - 48, y + 2, 0.46f, C_DIM, buf);
+}
+
+void Game::drawMinimap() {
+    float mx = 26.0f, my = 26.0f, ms = 190.0f;
+    hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
+    hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
+
+    auto M = [&](float wx, float wz) {
+        return Vec2(mx + (wx + 36.0f) / 72.0f * ms, my + (wz + 36.0f) / 72.0f * ms);
+    };
+
+    for (auto& b : colliders) {
+        Vec3 s = b.size();
+        if (s.x * s.z < 1.2f) continue;
+        if (s.y < 1.2f) continue;
+        Vec2 a = M(b.mn.x, b.mn.z);
+        Vec2 d = M(b.mx.x, b.mx.z);
+        hud.rect(a.x, a.y, std::max(1.5f, d.x - a.x), std::max(1.5f, d.y - a.y), Vec4(0.55f, 0.62f, 0.52f, 0.28f));
+    }
+
+    Vec2 pc = M(player.pos.x, player.pos.z);
+    float fx = -std::sin(player.yaw), fz = -std::cos(player.yaw);
+    float rx = std::cos(player.yaw), rz = -std::sin(player.yaw);
+    hud.line(pc.x + fx * 8, pc.y + fz * 8, pc.x - fx * 5 + rx * 4.5f, pc.y - fz * 5 + rz * 4.5f, 2.0f, Vec4(1, 1, 1, 0.95f));
+    hud.line(pc.x + fx * 8, pc.y + fz * 8, pc.x - fx * 5 - rx * 4.5f, pc.y - fz * 5 - rz * 4.5f, 2.0f, Vec4(1, 1, 1, 0.95f));
+    hud.line(pc.x - fx * 5 + rx * 4.5f, pc.y - fz * 5 + rz * 4.5f, pc.x - fx * 5 - rx * 4.5f, pc.y - fz * 5 - rz * 4.5f, 2.0f, Vec4(1, 1, 1, 0.95f));
+
+    for (auto& e : enemies) {
+        if (!e.alive) continue;
+        if (length2(e.pos - player.pos) > 60.0f * 60.0f) continue;
+        Vec2 p = M(e.pos.x, e.pos.z);
+        hud.rect(p.x - 2.5f, p.y - 2.5f, 5, 5, Vec4(0.95f, 0.18f, 0.12f, 0.95f));
+    }
+
+    hud.rect(mx, my, 2, ms, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
+    hud.rect(mx, my + ms - 2, ms, 2, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
+
+}

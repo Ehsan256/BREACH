@@ -1,0 +1,10 @@
+# build output, screenshots, logs
+build/
+build_*/
+shots/
+*.log
+*.o
+*.a
+*.dll
+*.exe
+/obj/

@@ -1,0 +1,687 @@
+#include "game.h"
+
+#include <cmath>
+#include <cstring>
+#include <algorithm>
+
+// ===========================================================================
+// Ramp (wedge) ray test
+// ===========================================================================
+bool rayRamp(const Vec3& ro, const Vec3& rd, const Ramp& r, float& tEnter, Vec3& normal) {
+    float x0 = r.pos.x - r.size.x * 0.5f, x1 = r.pos.x + r.size.x * 0.5f;
+    float z0 = r.pos.z - r.size.z * 0.5f, z1 = r.pos.z + r.size.z * 0.5f;
+    float base = r.pos.y;
+    float L = r.length();
+    if (L < 1e-4f) return false;
+    float k = r.rise / L;
+    float dx, dz;
+    r.ascent(dx, dz);
+    float topD = base + k * (L * 0.5f - (dx * r.pos.x + dz * r.pos.z));
+
+    struct Plane { Vec3 n; float d; };
+    Plane planes[6] = {
+        { Vec3(1, 0, 0), x1 }, { Vec3(-1, 0, 0), -x0 },
+        { Vec3(0, 0, 1), z1 }, { Vec3(0, 0, -1), -z0 },
+        { Vec3(0, -1, 0), -base },
+        { Vec3(-k * dx, 1.0f, -k * dz), topD }
+    };
+    float tmin = 0.0f, tmax = 1e30f;
+    Vec3 nIn(0, 0, 0);
+    for (int i = 0; i < 6; i++) {
+        const Plane& p = planes[i];
+        float denom = dot(p.n, rd);
+        float dist = dot(p.n, ro) - p.d;
+        if (std::fabs(denom) < 1e-8f) {
+            if (dist > 0.0f) return false;
+            continue;
+        }
+        float t = -dist / denom;
+        if (denom < 0.0f) {
+            if (t > tmin) { tmin = t; nIn = p.n; }
+        } else {
+            if (t < tmax) tmax = t;
+        }
+        if (tmin > tmax) return false;
+    }
+    tEnter = tmin;
+    normal = normalize(nIn);
+    return true;
+}
+
+// ===========================================================================
+// Grid
+// ===========================================================================
+static void itemBounds(const std::vector<AABB>& boxes, const std::vector<Ramp>& ramps, int nBoxes, int id,
+                       float& x0, float& x1, float& z0, float& z1) {
+    if (id < nBoxes) {
+        const AABB& b = boxes[id];
+        x0 = b.mn.x; x1 = b.mx.x; z0 = b.mn.z; z1 = b.mx.z;
+    } else {
+        AABB b = ramps[id - nBoxes].bounds();
+        x0 = b.mn.x; x1 = b.mx.x; z0 = b.mn.z; z1 = b.mx.z;
+    }
+}
+
+void Game::buildCollisionGrid() {
+    CollisionGrid& g = colGrid;
+    g = CollisionGrid();
+    int nb = (int)colliders.size(), nr = (int)ramps.size();
+    int total = nb + nr;
+    g.nBoxes = nb;
+    if (total == 0) return;
+
+    float minX = 1e30f, minZ = 1e30f, maxX = -1e30f, maxZ = -1e30f;
+    for (int i = 0; i < total; i++) {
+        float a, b, c, d;
+        itemBounds(colliders, ramps, nb, i, a, b, c, d);
+        minX = std::min(minX, a); maxX = std::max(maxX, b);
+        minZ = std::min(minZ, c); maxZ = std::max(maxZ, d);
+    }
+    minX -= 0.5f; minZ -= 0.5f; maxX += 0.5f; maxZ += 0.5f;
+    float cell = 2.0f;
+    while (((maxX - minX) / cell) * ((maxZ - minZ) / cell) > 40000.0f) cell *= 1.5f;
+    g.cell = cell;
+    g.inv = 1.0f / cell;
+    g.minX = minX; g.minZ = minZ;
+    g.nx = std::max(1, (int)std::ceil((maxX - minX) * g.inv));
+    g.nz = std::max(1, (int)std::ceil((maxZ - minZ) * g.inv));
+    g.maxX = minX + g.nx * cell;
+    g.maxZ = minZ + g.nz * cell;
+
+    const float eps = 0.01f;
+    auto cellRange = [&](float x0, float x1, float z0, float z1, int& ix0, int& ix1, int& iz0, int& iz1) {
+        ix0 = clampInt((int)std::floor((x0 - eps - g.minX) * g.inv), 0, g.nx - 1);
+        ix1 = clampInt((int)std::floor((x1 + eps - g.minX) * g.inv), 0, g.nx - 1);
+        iz0 = clampInt((int)std::floor((z0 - eps - g.minZ) * g.inv), 0, g.nz - 1);
+        iz1 = clampInt((int)std::floor((z1 + eps - g.minZ) * g.inv), 0, g.nz - 1);
+    };
+
+    std::vector<int> counts((size_t)g.nx * g.nz + 1, 0);
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1) {
+            g.cellStart.assign((size_t)g.nx * g.nz + 1, 0);
+            for (size_t i = 0; i < counts.size() - 1; i++) g.cellStart[i + 1] = g.cellStart[i] + counts[i];
+            g.items.assign(g.cellStart.back(), 0);
+            std::fill(counts.begin(), counts.end(), 0);
+        }
+        for (int id = 0; id < total; id++) {
+            float a, b, c, d;
+            itemBounds(colliders, ramps, nb, id, a, b, c, d);
+            int ix0, ix1, iz0, iz1;
+            cellRange(a, b, c, d, ix0, ix1, iz0, iz1);
+            for (int iz = iz0; iz <= iz1; iz++)
+                for (int ix = ix0; ix <= ix1; ix++) {
+                    size_t ci = (size_t)iz * g.nx + ix;
+                    if (pass == 0) counts[ci]++;
+                    else g.items[g.cellStart[ci] + counts[ci]++] = id;
+                }
+        }
+    }
+    g.mark.assign(total, 0);
+    g.stamp = 0;
+    g.valid = true;
+}
+
+// Collects unique item ids overlapping the xz rectangle into out (capacity cap). Returns count.
+static int gatherItems(const CollisionGrid& g, float x0, float x1, float z0, float z1, int* out, int cap) {
+    if (!g.valid) return 0;
+    if (x1 < g.minX || x0 > g.maxX || z1 < g.minZ || z0 > g.maxZ) return 0;
+    int ix0 = clampInt((int)std::floor((x0 - g.minX) * g.inv), 0, g.nx - 1);
+    int ix1 = clampInt((int)std::floor((x1 - g.minX) * g.inv), 0, g.nx - 1);
+    int iz0 = clampInt((int)std::floor((z0 - g.minZ) * g.inv), 0, g.nz - 1);
+    int iz1 = clampInt((int)std::floor((z1 - g.minZ) * g.inv), 0, g.nz - 1);
+    if (++g.stamp == 0) { std::fill(g.mark.begin(), g.mark.end(), 0u); g.stamp = 1; }
+    int n = 0;
+    for (int iz = iz0; iz <= iz1; iz++)
+        for (int ix = ix0; ix <= ix1; ix++) {
+            size_t ci = (size_t)iz * g.nx + ix;
+            for (int k = g.cellStart[ci]; k < g.cellStart[ci + 1]; k++) {
+                int id = g.items[k];
+                if (g.mark[id] == g.stamp) continue;
+                g.mark[id] = g.stamp;
+                if (n < cap) out[n++] = id;
+            }
+        }
+    return n;
+}
+
+static const int GATHER_CAP = 384;
+
+// ===========================================================================
+// World rays
+// ===========================================================================
+bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const {
+    float best = maxT;
+    bool hit = false;
+    for (auto& b : colliders) {
+        float t0, t1;
+        if (rayAABB(ro, rd, b, t0, t1)) {
+            if (t0 > 0.001f && t0 < best) {
+                best = t0;
+                hit = true;
+                normal = hitNormal(b, ro + rd * t0);
+            }
+        }
+    }
+    for (auto& r : ramps) {
+        float t; Vec3 n;
+        if (rayRamp(ro, rd, r, t, n) && t > 0.001f && t < best) {
+            best = t; hit = true; normal = n;
+        }
+    }
+    if (rd.y < -0.00001f) {
+        float tg = (0.01f - ro.y) / rd.y;
+        if (tg > 0.001f && tg < best) {
+            best = tg;
+            hit = true;
+            normal = Vec3(0, 1, 0);
+        }
+    }
+    if (hit) tHit = best;
+    return hit;
+}
+
+bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit) const {
+    const CollisionGrid& g = colGrid;
+    float best = maxT;
+    bool hit = false;
+    const int nb = g.nBoxes;
+
+    auto testItem = [&](int id) {
+        if (id < nb) {
+            const AABB& b = colliders[id];
+            float t0, t1;
+            if (rayAABB(ro, rd, b, t0, t1) && t0 > 0.001f && t0 < best) {
+                best = t0;
+                hit = true;
+                if (!anyHit) normal = hitNormal(b, ro + rd * t0);
+            }
+        } else {
+            float t; Vec3 n;
+            if (rayRamp(ro, rd, ramps[id - nb], t, n) && t > 0.001f && t < best) {
+                best = t; hit = true; normal = n;
+            }
+        }
+    };
+
+    if (g.valid && best > 0.0f) {
+        float t0 = 0.0f, t1 = best;
+        bool ok = true;
+        const float o[2] = { ro.x, ro.z }, d[2] = { rd.x, rd.z };
+        const float lo[2] = { g.minX, g.minZ }, hi[2] = { g.maxX, g.maxZ };
+        for (int i = 0; i < 2; i++) {
+            if (std::fabs(d[i]) < 1e-9f) {
+                if (o[i] < lo[i] || o[i] > hi[i]) ok = false;
+            } else {
+                float ta = (lo[i] - o[i]) / d[i], tb = (hi[i] - o[i]) / d[i];
+                if (ta > tb) std::swap(ta, tb);
+                t0 = std::max(t0, ta);
+                t1 = std::min(t1, tb);
+            }
+        }
+        if (ok && t0 <= t1) {
+            if (++g.stamp == 0) { std::fill(g.mark.begin(), g.mark.end(), 0u); g.stamp = 1; }
+            float px = ro.x + rd.x * t0, pz = ro.z + rd.z * t0;
+            int ix = clampInt((int)std::floor((px - g.minX) * g.inv), 0, g.nx - 1);
+            int iz = clampInt((int)std::floor((pz - g.minZ) * g.inv), 0, g.nz - 1);
+            const float INF = 1e30f;
+            int stepX = 0, stepZ = 0;
+            float tMaxX = INF, tMaxZ = INF, tDeltaX = INF, tDeltaZ = INF;
+            if (std::fabs(rd.x) >= 1e-9f) {
+                stepX = rd.x > 0 ? 1 : -1;
+                tDeltaX = g.cell / std::fabs(rd.x);
+                tMaxX = (g.minX + (ix + (rd.x > 0 ? 1 : 0)) * g.cell - ro.x) / rd.x;
+            }
+            if (std::fabs(rd.z) >= 1e-9f) {
+                stepZ = rd.z > 0 ? 1 : -1;
+                tDeltaZ = g.cell / std::fabs(rd.z);
+                tMaxZ = (g.minZ + (iz + (rd.z > 0 ? 1 : 0)) * g.cell - ro.z) / rd.z;
+            }
+            while (true) {
+                size_t ci = (size_t)iz * g.nx + ix;
+                for (int k = g.cellStart[ci]; k < g.cellStart[ci + 1]; k++) {
+                    int id = g.items[k];
+                    if (g.mark[id] == g.stamp) continue;
+                    g.mark[id] = g.stamp;
+                    testItem(id);
+                }
+                if (anyHit && hit) { tHit = best; return true; }
+                float tExit = std::min(tMaxX, tMaxZ);
+                if (best <= tExit || tExit > t1) break;
+                if (tMaxX < tMaxZ) {
+                    ix += stepX; tMaxX += tDeltaX;
+                    if (ix < 0 || ix >= g.nx) break;
+                } else {
+                    iz += stepZ; tMaxZ += tDeltaZ;
+                    if (iz < 0 || iz >= g.nz) break;
+                }
+            }
+        }
+    } else if (!g.valid) {
+        // no grid: brute force over everything
+        for (int i = 0; i < (int)(colliders.size() + ramps.size()); i++) testItem(i);
+    }
+
+    if (rd.y < -0.00001f) {
+        float tg = (0.01f - ro.y) / rd.y;
+        if (tg > 0.001f && tg < best) {
+            best = tg;
+            hit = true;
+            normal = Vec3(0, 1, 0);
+        }
+    }
+    if (hit) tHit = best;
+    return hit;
+}
+
+bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const {
+    return rayWorldGrid(ro, rd, maxT, tHit, normal, false);
+}
+
+bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
+    Vec3 d = b - a;
+    float dist = length(d);
+    if (dist < 0.001f) return true;
+    d = d / dist;
+    // old behaviour: nearest hit t < dist blocks only if t < dist - 0.15  <=>  any hit in (0.001, dist-0.15)
+    float lim = dist - 0.15f;
+    if (lim <= 0.001f) return true;
+    float t;
+    Vec3 n;
+    return !rayWorldGrid(a, d, lim, t, n, true);
+}
+
+Vec3 Game::hitNormal(const AABB& b, const Vec3& p) const {
+    Vec3 c = b.center();
+    Vec3 h = b.size() * 0.5f;
+    float dx = std::fabs((p.x - c.x) / (h.x + 1e-5f));
+    float dy = std::fabs((p.y - c.y) / (h.y + 1e-5f));
+    float dz = std::fabs((p.z - c.z) / (h.z + 1e-5f));
+    if (dx >= dy && dx >= dz) return Vec3(p.x > c.x ? 1.0f : -1.0f, 0, 0);
+    if (dy >= dz) return Vec3(0, p.y > c.y ? 1.0f : -1.0f, 0);
+    return Vec3(0, 0, p.z > c.z ? 1.0f : -1.0f);
+}
+
+// ===========================================================================
+// Player / enemy hit tests
+// ===========================================================================
+PlayerHit Game::rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const {
+    PlayerHit h;
+    AABB body{player.pos + Vec3(-0.35f, 0.05f, -0.35f),
+              player.pos + Vec3(0.35f, player.eye + 0.10f, 0.35f)};
+    float t0, t1;
+    if (rayAABB(ro, rd, body, t0, t1) && t0 > 0.001f && t0 < maxT) {
+        h.hit = true;
+        h.t = t0;
+        h.mult = 1.0f;
+    }
+    float th = 0;
+    Vec3 head = player.pos + Vec3(0, player.eye - 0.03f, 0);
+    if (raySphere(ro, rd, head, 0.23f, th) && th > 0.001f && th < maxT && (!h.hit || th < h.t)) {
+        h.hit = true;
+        h.t = th;
+        h.mult = 2.0f;
+    }
+    return h;
+}
+
+// entry distance of a ray (unit direction) against a capsule; false if missed or origin inside
+static bool rayCapsule(const Vec3& ro, const Vec3& rd, const Vec3& a, const Vec3& b, float r, float& tOut) {
+    Vec3 ba = b - a, oa = ro - a;
+    float baba = dot(ba, ba), bard = dot(ba, rd), baoa = dot(ba, oa);
+    float rdoa = dot(rd, oa), oaoa = dot(oa, oa);
+    float best = 1e30f;
+    float aa = baba - bard * bard;
+    if (aa > 1e-8f) {
+        float bb = baba * rdoa - baoa * bard;
+        float cc = baba * oaoa - baoa * baoa - r * r * baba;
+        float h = bb * bb - aa * cc;
+        if (h >= 0.0f) {
+            float t = (-bb - std::sqrt(h)) / aa;
+            float y = baoa + t * bard;
+            if (t > 0.0f && y > 0.0f && y < baba) best = t;
+        }
+    }
+    const Vec3 ends[2] = { a, b };
+    for (int i = 0; i < 2; i++) {
+        Vec3 oc = ro - ends[i];
+        float b2 = dot(rd, oc);
+        float c2 = dot(oc, oc) - r * r;
+        float h2 = b2 * b2 - c2;
+        if (h2 > 0.0f) {
+            float t = -b2 - std::sqrt(h2);
+            if (t > 0.0f && t < best) best = t;
+        }
+    }
+    if (best >= 1e29f) return false;
+    tOut = best;
+    return true;
+}
+
+// Humanoid hit volumes in enemy-local space (feet at origin, forward = -z, +x = right),
+// matching the geometry of drawEnemyParts (~1.9 m with head).
+namespace {
+struct HitCapsule { Vec3 a, b; float r; float mult; };
+struct HitBox { Vec3 mn, mx; float mult; };
+
+const float HB_HEAD_MULT = 2.6f, HB_NECK_MULT = 1.5f, HB_TORSO_MULT = 1.0f, HB_LIMB_MULT = 0.7f;
+const Vec3 HB_HEAD_C(0.0f, 1.70f, 0.03f);
+const float HB_HEAD_R = 0.25f;
+
+const HitBox HB_BOXES[] = {
+    { Vec3(-0.27f, 1.10f, -0.17f), Vec3(0.27f, 1.47f, 0.17f), HB_TORSO_MULT },   // chest
+    { Vec3(-0.24f, 0.80f, -0.15f), Vec3(0.24f, 1.10f, 0.15f), HB_TORSO_MULT },   // abdomen
+};
+const HitCapsule HB_CAPS[] = {
+    { Vec3(0.0f, 1.49f, 0.0f),    Vec3(0.0f, 1.58f, 0.0f),     0.095f, HB_NECK_MULT },   // neck
+    { Vec3(0.30f, 1.38f, -0.02f), Vec3(0.34f, 1.15f, -0.17f),  0.09f,  HB_LIMB_MULT },   // R upper arm
+    { Vec3(0.34f, 1.15f, -0.17f), Vec3(0.30f, 1.05f, -0.34f),  0.08f,  HB_LIMB_MULT },   // R forearm
+    { Vec3(-0.30f, 1.38f, -0.02f), Vec3(-0.33f, 1.16f, -0.20f), 0.09f, HB_LIMB_MULT },   // L upper arm
+    { Vec3(-0.33f, 1.16f, -0.20f), Vec3(-0.22f, 1.04f, -0.36f), 0.08f, HB_LIMB_MULT },   // L forearm
+    { Vec3(0.14f, 0.80f, 0.0f),   Vec3(0.14f, 0.45f, 0.0f),    0.125f, HB_LIMB_MULT },   // R thigh
+    { Vec3(-0.14f, 0.80f, 0.0f),  Vec3(-0.14f, 0.45f, 0.0f),   0.125f, HB_LIMB_MULT },   // L thigh
+    { Vec3(0.14f, 0.45f, 0.0f),   Vec3(0.14f, 0.09f, -0.03f),  0.105f, HB_LIMB_MULT },   // R shin
+    { Vec3(-0.14f, 0.45f, 0.0f),  Vec3(-0.14f, 0.09f, -0.03f), 0.105f, HB_LIMB_MULT },   // L shin
+};
+}
+
+bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const {
+    float best = maxT;
+    int bestIdx = -1;
+    float bestMult = 1.0f;
+    const AABB localBounds{ Vec3(-0.65f, -0.02f, -0.62f), Vec3(0.65f, 2.02f, 0.55f) };
+
+    for (int i = 0; i < (int)enemies.size(); i++) {
+        const Enemy& e = enemies[i];
+        if (!e.alive) continue;
+
+        // cheap world-space reject: bounding sphere
+        Vec3 mid = e.pos + Vec3(0, 1.0f, 0);
+        {
+            Vec3 oc = ro - mid;
+            float bq = dot(oc, rd);
+            float cq = dot(oc, oc) - 1.35f * 1.35f;
+            if (cq > 0.0f && (bq > 0.0f || bq * bq - cq < 0.0f)) continue;
+        }
+
+        float s = std::sin(e.yaw), c = std::cos(e.yaw);
+        Vec3 d = ro - e.pos;
+        Vec3 lo(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
+        Vec3 ld(c * rd.x - s * rd.z, rd.y, s * rd.x + c * rd.z);
+
+        float t0, t1;
+        if (!rayAABB(lo, ld, localBounds, t0, t1) || t0 >= best) continue;
+
+        float th = 0;
+        if (raySphere(lo, ld, HB_HEAD_C, HB_HEAD_R, th) && th > 0.001f && th < best) {
+            best = th; bestIdx = i; bestMult = HB_HEAD_MULT;
+        }
+        for (const HitBox& hb : HB_BOXES) {
+            AABB bx{ hb.mn, hb.mx };
+            if (rayAABB(lo, ld, bx, t0, t1) && t0 > 0.001f && t0 < best) {
+                best = t0; bestIdx = i; bestMult = hb.mult;
+            }
+        }
+        for (const HitCapsule& cp : HB_CAPS) {
+            float t;
+            if (rayCapsule(lo, ld, cp.a, cp.b, cp.r, t) && t > 0.001f && t < best) {
+                best = t; bestIdx = i; bestMult = cp.mult;
+            }
+        }
+    }
+
+    if (bestIdx >= 0) {
+        tOut = best;
+        idxOut = bestIdx;
+        multOut = bestMult;
+        return true;
+    }
+    return false;
+}
+
+// ===========================================================================
+// Movement collision
+// ===========================================================================
+// ramp heights under a circle (assumes the circle overlaps the footprint)
+static bool rampSurface(const Ramp& r, float x, float z, float radius, float& hHigh, float& hLow) {
+    float L = r.length();
+    if (L < 1e-4f) return false;
+    float a = r.along(x, z);
+    float sHi = std::min(a + radius, L), sLo = std::max(a - radius, 0.0f);
+    if (sLo > sHi) return false;
+    hHigh = r.heightAtAlong(sHi);
+    hLow = r.heightAtAlong(sLo);
+    return true;
+}
+
+void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH) const {
+    int ids[GATHER_CAP];
+    float margin = radius + std::fabs(delta.x) + std::fabs(delta.z) + 0.5f;
+    int n = gatherItems(colGrid, pos.x - margin, pos.x + margin, pos.z - margin, pos.z + margin, ids, GATHER_CAP);
+    std::sort(ids, ids + n);   // keep deterministic collider order like the old brute-force loop
+    const int nb = colGrid.nBoxes;
+
+    for (int axis = 0; axis < 2; axis++) {
+        float& coord = axis == 0 ? pos.x : pos.z;
+        float d = axis == 0 ? delta.x : delta.z;
+        float oldCoord = coord;
+        coord += d;
+        for (int k = 0; k < n; k++) {
+            int id = ids[k];
+            float mnx, mxx, mnz, mxz, top, bottom;
+            if (id < nb) {
+                const AABB& b = colliders[id];
+                mnx = b.mn.x; mxx = b.mx.x; mnz = b.mn.z; mxz = b.mx.z; top = b.mx.y; bottom = b.mn.y;
+            } else {
+                const Ramp& r = ramps[id - nb];
+                AABB b = r.bounds();
+                mnx = b.mn.x; mxx = b.mx.x; mnz = b.mn.z; mxz = b.mx.z; bottom = r.pos.y;
+                float hHi, hLo;
+                if (!rampSurface(r, pos.x, pos.z, radius, hHi, hLo)) continue;
+                top = hHi;
+            }
+            if (top <= pos.y + stepH || bottom >= pos.y + height) continue;
+            float cx = clampf(pos.x, mnx, mxx);
+            float cz = clampf(pos.z, mnz, mxz);
+            float dx = pos.x - cx;
+            float dz = pos.z - cz;
+            if (dx * dx + dz * dz < radius * radius) {
+                if (axis == 0) {
+                    if (d > 0.0f) pos.x = mnx - radius - 0.001f;
+                    else if (d < 0.0f) pos.x = mxx + radius + 0.001f;
+                    else if (dx > 0) pos.x = mxx + radius + 0.001f;
+                    else pos.x = mnx - radius - 0.001f;
+                } else {
+                    if (d > 0.0f) pos.z = mnz - radius - 0.001f;
+                    else if (d < 0.0f) pos.z = mxz + radius + 0.001f;
+                    else if (dz > 0) pos.z = mxz + radius + 0.001f;
+                    else pos.z = mnz - radius - 0.001f;
+                }
+            }
+        }
+        // do not step into a spot with a ceiling too low for the hull
+        if (coord != oldCoord && !hasHeadroom(pos.x, pos.z, radius, pos.y, height, stepH)) coord = oldCoord;
+    }
+}
+
+void Game::clampToWorld(Vec3& p) const {
+    p.x = clampf(p.x, -34.9f, 34.9f);
+    p.z = clampf(p.z, -34.9f, 34.9f);
+}
+
+float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH) const {
+    float limit = currentY + stepH;
+    float best = 0.0f;   // ground plane
+    int ids[GATHER_CAP];
+    int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
+    const int nb = colGrid.nBoxes;
+    float r2 = radius * radius;
+    for (int k = 0; k < n; k++) {
+        int id = ids[k];
+        if (id < nb) {
+            const AABB& b = colliders[id];
+            if (b.mx.y <= best || b.mx.y > limit) continue;
+            float dx = x - clampf(x, b.mn.x, b.mx.x);
+            float dz = z - clampf(z, b.mn.z, b.mx.z);
+            if (dx * dx + dz * dz <= r2) best = b.mx.y;
+        } else {
+            const Ramp& r = ramps[id - nb];
+            AABB b = r.bounds();
+            float dx = x - clampf(x, b.mn.x, b.mx.x);
+            float dz = z - clampf(z, b.mn.z, b.mx.z);
+            if (dx * dx + dz * dz > r2) continue;
+            float hHi, hLo;
+            if (!rampSurface(r, x, z, radius, hHi, hLo)) continue;
+            float h = hHi <= limit ? hHi : hLo;
+            if (h <= limit && h > best) best = h;
+        }
+    }
+    return best;
+}
+
+float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
+    float best = 1.0e9f;
+    int ids[GATHER_CAP];
+    int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
+    const int nb = colGrid.nBoxes;
+    float r2 = radius * radius;
+    for (int k = 0; k < n; k++) {
+        int id = ids[k];
+        if (id >= nb) continue;   // ramps have no underside
+        const AABB& b = colliders[id];
+        if (b.mn.y < y + 0.02f || b.mn.y >= best) continue;
+        float dx = x - clampf(x, b.mn.x, b.mx.x);
+        float dz = z - clampf(z, b.mn.z, b.mx.z);
+        if (dx * dx + dz * dz < r2) best = b.mn.y;
+    }
+    return best;
+}
+
+bool Game::hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH) const {
+    float g = groundHeightAt(x, z, radius, feetY, stepH);
+    if (g <= feetY + 0.001f) return true;
+    float c = ceilingHeightAt(x, z, radius, g);
+    return c - g >= height - 0.02f;
+}
+
+void Game::settleOnGround(Vec3& p, float radius, float dt) const {
+    float g = groundHeightAt(p.x, p.z, radius, p.y);
+    if (dt <= 0.0f) { p.y = g; return; }
+    if (g > p.y) p.y = std::min(g, p.y + 8.0f * dt);
+    else if (g < p.y) p.y = std::max(g, p.y - 14.0f * dt);
+}
+
+// ===========================================================================
+// Surface lookup (footstep / bullet-impact sounds)
+// ===========================================================================
+namespace {
+struct SurfZone { float x0, x1, z0, z1; int mat; };
+std::vector<SurfZone> g_surfZones;
+
+int matToSurf(int mat, int map) {
+    switch (mat) {
+        case MAT_GROUND:   return map == MAP_DESERT ? SURF_SAND : SURF_GROUND;
+        case MAT_ASPHALT:  return map == MAP_DESERT ? SURF_GROUND : SURF_ASPHALT;   // the desert "road" is packed dirt
+        case MAT_METAL:    return SURF_METAL;
+        case MAT_WOOD:     return SURF_WOOD;
+        case MAT_SAND:     return SURF_SAND;
+        case MAT_CONCRETE:
+        default:           return SURF_CONCRETE;
+    }
+}
+}
+
+void surfZonesReset() { g_surfZones.clear(); }
+void surfZoneAdd(float cx, float cz, float sx, float sz, int mat) {
+    g_surfZones.push_back({cx - sx * 0.5f, cx + sx * 0.5f, cz - sz * 0.5f, cz + sz * 0.5f, mat});
+}
+
+// Surface kind of the collider face at p (within ~14 cm), else the ground zone under p, else the map default.
+int Game::surfaceKindAt(const Vec3& p) const {
+    int ids[96];
+    int n = gatherItems(colGrid, p.x - 0.2f, p.x + 0.2f, p.z - 0.2f, p.z + 0.2f, ids, 96);
+    const int nb = colGrid.nBoxes;
+    float bestD = 0.14f;
+    int bestMat = -2;
+    for (int k = 0; k < n; k++) {
+        int id = ids[k];
+        float d;
+        int mat;
+        if (id < nb) {
+            const AABB& b = colliders[id];
+            float dx = std::max(std::max(b.mn.x - p.x, 0.0f), p.x - b.mx.x);
+            float dy = std::max(std::max(b.mn.y - p.y, 0.0f), p.y - b.mx.y);
+            float dz = std::max(std::max(b.mn.z - p.z, 0.0f), p.z - b.mx.z);
+            d = std::sqrt(dx * dx + dy * dy + dz * dz);
+            mat = b.mat;
+        } else {
+            const Ramp& r = ramps[id - nb];
+            AABB b = r.bounds();
+            float dx = std::max(std::max(b.mn.x - p.x, 0.0f), p.x - b.mx.x);
+            float dz = std::max(std::max(b.mn.z - p.z, 0.0f), p.z - b.mx.z);
+            float s = clampf(r.along(clampf(p.x, b.mn.x, b.mx.x), clampf(p.z, b.mn.z, b.mx.z)), 0.0f, r.length());
+            float surf = r.heightAtAlong(s);
+            float dy = std::max(0.0f, p.y - surf);                // above the slope = distance to it; below it = inside the wedge
+            if (p.y < r.pos.y - 0.05f) dy = r.pos.y - p.y;
+            d = std::sqrt(dx * dx + dz * dz + dy * dy);
+            mat = r.mat;
+        }
+        if (d < bestD) { bestD = d; bestMat = mat; }
+    }
+    if (bestMat >= -1 && bestMat != -2) return matToSurf(bestMat < 0 ? MAT_CONCRETE : bestMat, mapIndex);
+    if (p.y < 0.3f) {
+        for (int i = (int)g_surfZones.size() - 1; i >= 0; i--) {
+            const SurfZone& z = g_surfZones[i];
+            if (p.x >= z.x0 && p.x <= z.x1 && p.z >= z.z0 && p.z <= z.z1) return matToSurf(z.mat, mapIndex);
+        }
+    }
+    return mapIndex == MAP_DOCK ? SURF_CONCRETE : (mapIndex == MAP_DESERT ? SURF_SAND : SURF_GROUND);
+}
+
+int Game::surfaceAt(const Vec3& hitPos) const {
+    switch (surfaceKindAt(hitPos)) {
+        case SURF_METAL:   return SND_IMPACT_METAL;
+        case SURF_WOOD:    return SND_IMPACT_WOOD;
+        case SURF_SAND:    return SND_IMPACT_SAND;
+        case SURF_GROUND:  return SND_IMPACT_GROUND;
+        default:           return SND_IMPACT_CONCRETE;
+    }
+}
+
+int Game::stepSoundAt(const Vec3& feet) const {
+    switch (surfaceKindAt(feet)) {
+        case SURF_METAL:    return SND_STEP_METAL;
+        case SURF_WOOD:     return SND_STEP_WOOD;
+        case SURF_SAND:     return SND_STEP_SAND;
+        case SURF_GROUND:   return SND_STEP_GROUND;
+        case SURF_ASPHALT:  return SND_STEP_ASPHALT;
+        default:            return SND_STEP_CONCRETE;
+    }
+}
+
+// True if a walker (circle radius, feet at y, hull `height`) at (x,z) would be pushed out by the world -
+// the same overlap test moveCircle applies. Used by the navigation graph to validate stair / ramp edges.
+bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
+    int ids[GATHER_CAP];
+    int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
+    const int nb = colGrid.nBoxes;
+    for (int k = 0; k < n; k++) {
+        int id = ids[k];
+        float mnx, mxx, mnz, mxz, top, bottom;
+        if (id < nb) {
+            const AABB& b = colliders[id];
+            mnx = b.mn.x; mxx = b.mx.x; mnz = b.mn.z; mxz = b.mx.z; top = b.mx.y; bottom = b.mn.y;
+        } else {
+            const Ramp& r = ramps[id - nb];
+            AABB b = r.bounds();
+            mnx = b.mn.x; mxx = b.mx.x; mnz = b.mn.z; mxz = b.mx.z; bottom = r.pos.y;
+            float hHi, hLo;
+            if (!rampSurface(r, x, z, radius, hHi, hLo)) continue;
+            top = hHi;
+        }
+        if (top <= y + stepH || bottom >= y + height) continue;
+        float dx = x - clampf(x, mnx, mxx), dz = z - clampf(z, mnz, mxz);
+        if (dx * dx + dz * dz < radius * radius) return true;
+    }
+    return false;
+}

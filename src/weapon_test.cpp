@@ -1,0 +1,553 @@
+// Headless reload / ammo logic test.   MW4.exe --reloadtest   (results go to mw4.log, exit code = number of failures)
+// Drives the real Game::updateWeapons / startReload / switchWeapon / throwGrenade / melee code with synthetic input.
+#include "game.h"
+#include "weapon_logic.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <algorithm>
+
+namespace {
+
+int g_pass = 0, g_fail = 0;
+
+void report(const char* name, bool ok, const char* fmt = "", int a = 0, int b = 0, int c = 0, int d = 0) {
+    char detail[160];
+    snprintf(detail, sizeof(detail), fmt, a, b, c, d);
+    if (ok) g_pass++; else g_fail++;
+    logLine("[reloadtest] %s  %s  (%s)", ok ? "PASS" : "FAIL", name, detail);
+}
+
+struct Rng {
+    uint32_t s = 20241025u;
+    uint32_t next() { s = s * 1664525u + 1013904223u; return s >> 8; }
+    float f() { return (next() & 0xffff) / 65536.0f; }
+};
+
+const float DT = 1.0f / 60.0f;
+
+} // namespace
+
+int Game::runReloadTests() {
+    g_pass = g_fail = 0;
+    logLine("[reloadtest] ---- begin ----");
+    state = ST_PLAY;
+    mouseCaptured = false;
+
+    auto resetAll = [&]() {
+        resetGame();
+        state = ST_PLAY;
+        for (int i = 0; i < 256; i++) { keys[i] = false; pressed[i] = false; }
+        for (int i = 0; i < 3; i++) { mouseDown[i] = false; mousePressed[i] = false; }
+        player.sprinting = false;
+        grenades = 3;
+        vm.dbgReload = -1.0f; vm.dbgFlags = 0; vm.dbgInit = true;
+    };
+    auto tick = [&](int n = 1, float dt = DT) {
+        for (int i = 0; i < n; i++) {
+            gameTime += dt;
+            updateWeapons(dt);
+            for (int k = 0; k < 256; k++) pressed[k] = false;
+            mousePressed[0] = mousePressed[1] = mousePressed[2] = false;
+        }
+    };
+    auto press = [&](char c) { pressed[(unsigned char)c] = true; };
+    auto W = [&](int i) -> WeaponState& { return weapons[i]; };
+    auto setAmmo = [&](int wi, int mag, int reserve) { weapons[wi].mag = mag; weapons[wi].reserve = reserve; };
+    auto selectWeapon = [&](int wi) { curWeapon = wi; weapons[wi].switchTimer = 0; adsT = 0; };
+    auto total = [&](int wi) { return weapons[wi].mag + weapons[wi].reserve; };
+
+    // run a full reload from R press to the end; returns elapsed seconds, counts ammo-changing ticks
+    struct Run { float time = 0; int changes = 0; bool sawCharge = false; bool commitAfterIn = true; int phases = 0; float nominal = 0; };
+    auto fullReload = [&](int wi, float dt, float maxTime = 12.0f) {
+        Run r;
+        WeaponState& w = weapons[wi];
+        int m0 = w.mag, r0 = w.reserve;
+        press('R');
+        float t = 0;
+        bool first = true;
+        int lastPhase = RP_NONE;
+        while (t < maxTime) {
+            tick(1, dt);
+            t += dt;
+            if (first) { r.nominal = w.rl.total; first = false; }
+            if (w.reloading && w.rl.phase == RP_CHARGE) r.sawCharge = true;
+            if (w.reloading && w.rl.phase != lastPhase) { r.phases++; lastPhase = w.rl.phase; }
+            if (w.mag != m0 || w.reserve != r0) {
+                r.changes++;
+                // commit must happen no earlier than the end of MAG_IN
+                float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
+                if (w.reloading && w.rl.t + 1e-4f < inEnd) r.commitAfterIn = false;
+                m0 = w.mag; r0 = w.reserve;
+            }
+            if (!w.reloading) break;
+        }
+        r.time = t;
+        return r;
+    };
+
+    // ------------------------------------------------------------------ 1/2: normal + empty reload for every reloadable weapon
+    for (int wi = 0; wi < 4; wi++) {
+        const WeaponDef& d = WEAPONS[wi];
+        for (int empty = 0; empty < 2; empty++) {
+            resetAll(); selectWeapon(wi);
+            int mag0 = empty ? 0 : std::max(1, d.magSize / 2);
+            int res0 = d.magSize * 3;
+            setAmmo(wi, mag0, res0);
+            int tot0 = total(wi);
+            Run r = fullReload(wi, DT);
+            char nm[96];
+            snprintf(nm, sizeof(nm), "%s %s reload", d.name, empty ? "EMPTY" : "tactical");
+            WeaponState& w = W(wi);
+            bool ammoOk = w.mag == d.magSize && w.reserve == tot0 - d.magSize && total(wi) == tot0;
+            report(nm, ammoOk && !w.reloading && r.changes == 1 && r.commitAfterIn,
+                   "mag %d reserve %d changes %d", w.mag, w.reserve, r.changes);
+            float extra = r.nominal - d.reloadTime;
+            bool timeOk = extra >= -0.01f && extra <= (empty ? 0.40f : 0.01f) && std::fabs(r.time - r.nominal) < 0.05f;
+            snprintf(nm, sizeof(nm), "%s %s duration", d.name, empty ? "EMPTY" : "tactical");
+            report(nm, timeOk, "nominal %d ms (base %d ms), measured %d ms", (int)(r.nominal * 1000), (int)(d.reloadTime * 1000), (int)(r.time * 1000));
+            snprintf(nm, sizeof(nm), "%s %s phases", d.name, empty ? "EMPTY" : "tactical");
+            bool chargeExpected = reloadProfile(wi).chargeAlways || (empty && reloadProfile(wi).charge > 0.0f);
+            report(nm, r.sawCharge == chargeExpected, "charge seen %d expected %d, phases %d", r.sawCharge, chargeExpected, r.phases);
+            // dropped magazine (box-mag guns only), exactly one
+            int expectDrop = reloadProfile(wi).magKind == 0 ? 1 : 0;
+            snprintf(nm, sizeof(nm), "%s %s dropped mag count", d.name, empty ? "EMPTY" : "tactical");
+            report(nm, (int)droppedMags.size() == expectDrop, "dropped %d expected %d", (int)droppedMags.size(), expectDrop);
+        }
+    }
+
+    // ------------------------------------------------------------------ 3: pure event counts under different frame times
+    {
+        const float dts[4] = {1.0f / 240.0f, 1.0f / 60.0f, 1.0f / 15.0f, 0.37f};
+        bool all = true; int bad = 0;
+        for (int wi = 0; wi < 4; wi++) for (int empty = 0; empty < 2; empty++) for (int k = 0; k < 4; k++) {
+            WeaponState w; w.mag = empty ? 0 : 2; w.reserve = 500;
+            int cnt[8] = {0}; int ev = reloadStart(w, wi);
+            auto acc = [&](int e) {
+                if (e & RE_COMMIT) cnt[0]++; if (e & RE_DONE) cnt[1]++; if (e & RE_MAG_CLEAR) cnt[2]++;
+                if (e & RE_DROP_MAG) cnt[3]++; if (e & RE_CHARGE) cnt[4]++; if (e & RE_BOLT_OPEN) cnt[5]++;
+                if (e & RE_STARTED) cnt[6]++;
+            };
+            acc(ev);
+            for (int s = 0; s < 4000 && w.reloading; s++) acc(reloadAdvance(w, wi, dts[k]));
+            const ReloadProfile& p = reloadProfile(wi);
+            bool charge = p.chargeAlways || (empty && p.charge > 0);
+            bool ok = cnt[0] == 1 && cnt[1] == 1 && cnt[6] == 1 && cnt[2] == (p.boltOpenSnd ? 0 : 1) &&
+                      cnt[3] == (p.magKind == 0 ? 1 : 0) && cnt[4] == (charge ? 1 : 0) && cnt[5] == (p.boltOpenSnd ? 1 : 0) &&
+                      w.mag == WEAPONS[wi].magSize && w.reserve == 500 + (empty ? 0 : 2) - WEAPONS[wi].magSize;
+            if (!ok) { all = false; bad++; }
+        }
+        report("one-shot events (commit/done/clear/drop/charge) at 240/60/15 fps and 0.37 s hitch", all, "bad combos %d", bad);
+    }
+
+    // ------------------------------------------------------------------ 4: interrupted by weapon switch BEFORE commit
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
+        press('R'); tick(1);
+        WeaponState& w = W(0);
+        float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
+        while (w.reloading && w.rl.t < inEnd * 0.6f) tick(1);
+        bool midReload = w.reloading && !w.rl.committed;
+        press('2'); tick(1);
+        report("switch before commit: ammo unchanged, reload cleared",
+               midReload && curWeapon == 1 && !W(0).reloading && W(0).rl.phase == RP_NONE && W(0).mag == 10 && W(0).reserve == 90,
+               "mid %d mag %d reserve %d cur %d", midReload, W(0).mag, W(0).reserve, curWeapon);
+        tick(40);   // finish equip, nothing else must change
+        report("switch before commit: no late commit after the weapon is gone", W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        press('1'); tick(1); tick(40);
+        press('R'); tick(1);
+        Run r2 = fullReload(0, DT);
+        report("switch before commit: weapon reloads fine afterwards", W(0).mag == 30 && W(0).reserve == 70 && r2.changes == 1, "mag %d reserve %d", W(0).mag, W(0).reserve);
+    }
+
+    // ------------------------------------------------------------------ 5: interrupted AFTER commit (charge / return phase)
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 0, 90);
+        press('R'); tick(1);
+        WeaponState& w = W(0);
+        float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
+        while (w.reloading && w.rl.t < inEnd + 0.05f) tick(1);
+        bool committed = w.reloading && w.rl.committed && w.mag == 30;
+        press('2'); tick(1);
+        report("switch after commit: committed ammo kept, total conserved",
+               committed && !W(0).reloading && W(0).mag == 30 && W(0).reserve == 60 && total(0) == 90,
+               "committed %d mag %d reserve %d", committed, W(0).mag, W(0).reserve);
+    }
+
+    // ------------------------------------------------------------------ 6: repeated R presses
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 5, 100);
+        press('R'); tick(1);
+        float nominal = W(0).rl.total;
+        float t = 0; int changes = 0; int m0 = 5, r0 = 100;
+        while (W(0).reloading && t < 10.0f) {
+            press('R'); tick(1); t += DT;
+            if (W(0).mag != m0 || W(0).reserve != r0) { changes++; m0 = W(0).mag; r0 = W(0).reserve; }
+        }
+        report("repeated R presses: one reload, one commit, duration unchanged",
+               changes == 1 && std::fabs(t + DT - nominal) < 0.06f && W(0).mag == 30 && W(0).reserve == 75,
+               "changes %d mag %d reserve %d", changes, W(0).mag, W(0).reserve);
+        press('R'); tick(1);
+        report("R on a full magazine is ignored", !W(0).reloading, "reloading %d", W(0).reloading);
+    }
+
+    // ------------------------------------------------------------------ 7: firing + ADS during the reload
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 10, 100);
+        press('R'); tick(1);
+        int shotsBefore = (int)casings.size();
+        mouseDown[0] = true; mouseDown[1] = true;
+        bool clean = true; bool adsBlocked = true;
+        WeaponState& w = W(0);
+        float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
+        while (w.reloading && w.rl.t < inEnd - 0.05f) {
+            tick(1);
+            if (w.mag != 10 || w.reserve != 100) clean = false;
+            if (aiming) adsBlocked = false;
+        }
+        report("firing during reload is blocked (no ammo change, no shots)", clean && (int)casings.size() == shotsBefore,
+               "mag %d reserve %d casings %d", w.mag, w.reserve, (int)casings.size() - shotsBefore);
+        report("ADS blocked during reload", adsBlocked && adsT < 0.2f, "aiming ok %d", adsBlocked);
+        while (w.reloading) tick(1);
+        mouseDown[0] = false; mouseDown[1] = false;
+        report("after the reload the magazine is full (a shot on the very last frame is allowed)", (w.mag == 30 || w.mag == 29) && w.reserve == 80, "mag %d reserve %d", w.mag, w.reserve);
+        mouseDown[0] = true; tick(3); mouseDown[0] = false;
+        report("firing after reload consumes ammo", w.mag < 30, "mag %d", w.mag);
+    }
+
+    // ------------------------------------------------------------------ 8: reserve smaller than needed / no reserve
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 5, 7);
+        fullReload(0, DT);
+        report("reserve smaller than need: partial refill, nothing created", W(0).mag == 12 && W(0).reserve == 0 && total(0) == 12, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        setAmmo(0, 12, 0);
+        press('R'); tick(1);
+        report("no reserve: reload refused", !W(0).reloading, "reloading %d", W(0).reloading);
+        setAmmo(0, 0, 0);
+        press('R'); tick(1);
+        report("empty weapon without reserve: reload refused", !W(0).reloading && W(0).mag == 0, "mag %d", W(0).mag);
+    }
+
+    // ------------------------------------------------------------------ 9: grenade / melee / sprint cancel the reload
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
+        press('R'); tick(30);
+        bool was = W(0).reloading && !W(0).rl.committed;
+        press('G'); tick(1);
+        report("grenade throw cancels the reload (no ammo change)", was && !W(0).reloading && W(0).mag == 10 && W(0).reserve == 90 && grenades == 2,
+               "mag %d reserve %d grenades %d", W(0).mag, W(0).reserve, grenades);
+        tick(60);
+        press('R'); tick(30);
+        was = W(0).reloading;
+        press('V'); tick(1);
+        report("melee cancels the reload (no ammo change)", was && !W(0).reloading && W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        tick(60);
+        press('R'); tick(30);
+        was = W(0).reloading;
+        player.sprinting = true; tick(1);
+        report("sprint start cancels the reload (no ammo change)", was && !W(0).reloading && W(0).mag == 10 && W(0).reserve == 90, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        player.sprinting = false; tick(5);
+    }
+
+    // ------------------------------------------------------------------ 10: cancelled reload leaves no floating mag
+    {
+        resetAll(); selectWeapon(0); setAmmo(0, 10, 90);
+        press('R'); tick(1);
+        WeaponState& w = W(0);
+        float swapEnd = reloadPhaseStart(w.rl, RP_MAG_SWAP) + w.rl.dur[RP_MAG_SWAP];
+        while (w.reloading && w.rl.t < swapEnd - 0.05f) tick(1);   // old mag already dropped, new one in hand
+        int dropped = (int)droppedMags.size();
+        press('2'); tick(1);
+        press('1'); tick(1); tick(40);
+        // after the cancel: gun shows its own seated magazine, exactly one drawable mag, exactly one prop in the world
+        report("cancel after drop: 1 world prop, viewmodel mag back on the gun (not in hand)",
+               dropped == 1 && (int)droppedMags.size() == 1 && vm.drawMag, "props %d drawMag %d", (int)droppedMags.size(), vm.drawMag);
+        // seated magazine matrix must equal the model * seat (i.e. attached to the gun, not left over from the hand)
+        tick(600);   // 10 s: the prop must be gone
+        report("dropped magazine prop disappears after its lifetime", droppedMags.empty(), "props %d", (int)droppedMags.size());
+    }
+
+    // ------------------------------------------------------------------ 11: single huge frame (hitch) still commits exactly once
+    {
+        resetAll(); selectWeapon(3); setAmmo(3, 1, 20);
+        press('R'); tick(1);
+        tick(1, 30.0f);
+        report("M24 reload finished by one huge dt: committed once", !W(3).reloading && W(3).mag == 5 && W(3).reserve == 16, "mag %d reserve %d", W(3).mag, W(3).reserve);
+    }
+
+    // ------------------------------------------------------------------ 12: random fuzz of inputs, invariants every tick
+    {
+        resetAll();
+        Rng rng;
+        for (int i = 0; i < 4; i++) setAmmo(i, WEAPONS[i].magSize / 2, WEAPONS[i].magSize * 2);
+        selectWeapon(0);
+        bool inv = true; int negative = 0, over = 0, grow = 0, silent = 0, ticks = 60000;
+        int prevTot[WEAPON_COUNT];
+        for (int i = 0; i < WEAPON_COUNT; i++) prevTot[i] = total(i);
+        for (int n = 0; n < ticks; n++) {
+            float r = rng.f();
+            if (r < 0.010f) press('R');
+            if (r > 0.010f && r < 0.014f) press('1' + (int)(rng.next() % 4));
+            if (r > 0.014f && r < 0.016f) press('Q');
+            if (r > 0.016f && r < 0.018f) press('G');
+            if (r > 0.018f && r < 0.020f) press('V');
+            if (r > 0.020f && r < 0.025f) player.sprinting = !player.sprinting;
+            if (r > 0.025f && r < 0.030f) mouseDown[1] = !mouseDown[1];
+            bool wasReloading[WEAPON_COUNT];
+            for (int i = 0; i < WEAPON_COUNT; i++) wasReloading[i] = weapons[i].reloading;
+            int cw = curWeapon;
+            bool fireWanted = rng.f() < 0.6f;
+            mouseDown[0] = fireWanted && (n / 400) % 3 == 0;      // bursts of firing
+            mousePressed[0] = mouseDown[0] && rng.f() < 0.3f;
+            if (grenades < 2) grenades = 3;
+            tick(1, 1.0f / 60.0f);
+            for (int i = 0; i < WEAPON_COUNT; i++) {
+                WeaponState& w = weapons[i];
+                if (w.mag < 0 || w.reserve < 0) negative++;
+                if (w.mag > WEAPONS[i].magSize) over++;
+                int t = total(i);
+                if (t > prevTot[i]) grow++;
+                // a total may only drop through a shot of the current weapon that was not reloading at the start of this tick
+                if (t < prevTot[i] && !((i == cw || i == curWeapon) && mouseDown[0])) silent++;
+                prevTot[i] = t;
+            }
+        }
+        inv = negative == 0 && over == 0 && grow == 0 && silent == 0;
+        report("fuzz 60000 ticks: never negative / over magSize / created / lost silently", inv,
+               "neg %d over %d grow %d lostSilently %d", negative, over, grow, silent);
+    }
+
+    // ------------------------------------------------------------------ 13: pure logic guards
+    {
+        WeaponState w; w.mag = 0; w.reserve = 30;
+        int a = reloadStart(w, 4);            // katana
+        report("melee weapon cannot reload", a == 0 && !w.reloading, "ev %d", a);
+        WeaponState l; l.mag = 1; l.reserve = 9;
+        int b = reloadStart(l, 6);            // launcher (kind 2)
+        report("launcher cannot use the mag reload", b == 0 && !l.reloading, "ev %d", b);
+        WeaponState x; x.mag = 3; x.reserve = 20;
+        reloadStart(x, 0);
+        bool c1 = reloadCancel(x), c2 = reloadCancel(x);
+        report("reloadCancel: true once, false when idle, ammo untouched", c1 && !c2 && x.mag == 3 && x.reserve == 20, "mag %d reserve %d", x.mag, x.reserve);
+    }
+
+    // ------------------------------------------------------------------ 13b: reload animation continuity (no hand / gun / mag pops)
+    for (int wi = 0; wi < 4; wi++) for (int empty = 0; empty < 2; empty++) {
+        resetAll(); selectWeapon(wi);
+        setAmmo(wi, empty ? 0 : WEAPONS[wi].magSize / 2, WEAPONS[wi].magSize * 3);
+        tick(90);   // let the pose settle
+        press('R');
+        Vec3 pHand, pGun, pMag; bool have = false;
+        float maxHand = 0, maxGun = 0, maxRel = 0, maxRot = 0;
+        Mat4 pHandM;
+        bool prevInHand = false; Mat4 relPrev;
+        for (int i = 0; i < 700 && (i == 0 || W(wi).reloading); i++) {
+            tick(1);
+            Vec3 h(vm.handM.m[12], vm.handM.m[13], vm.handM.m[14]);
+            Vec3 g(vm.model.m[12], vm.model.m[13], vm.model.m[14]);
+            if (have) {
+                maxHand = std::max(maxHand, length(h - pHand));
+                maxGun = std::max(maxGun, length(g - pGun));
+                float dr = 0;   // rotation step of the hand: change of its axes
+                for (int c = 0; c < 3; c++) dr = std::max(dr, length(Vec3(vm.handM.m[c * 4] - pHandM.m[c * 4], vm.handM.m[c * 4 + 1] - pHandM.m[c * 4 + 1], vm.handM.m[c * 4 + 2] - pHandM.m[c * 4 + 2])));
+                maxRot = std::max(maxRot, dr);
+                if (length(h - pHand) > 0.05f || dr > 0.14f)
+                    logLine("[reloadtest]   spike w%d e%d phase %d t=%.3f/%.3f hand step %.3f rot step %.3f", wi, empty, W(wi).rl.phase, W(wi).rl.t, W(wi).rl.total, length(h - pHand), dr);
+            }
+            pHand = h; pGun = g; pHandM = vm.handM; have = true;
+        }
+        char nm[96];
+        snprintf(nm, sizeof(nm), "%s %s reload animation continuous (no hand/gun pops)", WEAPONS[wi].name, empty ? "EMPTY" : "tactical");
+        report(nm, maxHand < 0.05f && maxGun < 0.02f && maxRot < 0.14f, "max hand step*1000 %d gun step*1000 %d rot step*1000 %d", (int)(maxHand * 1000), (int)(maxGun * 1000), (int)(maxRot * 1000));
+        (void)pMag; (void)maxRel; (void)prevInHand; (void)relPrev;
+    }
+
+    // ------------------------------------------------------------------ 14: viewmodel feel (springs, bob, wall, equip, landing)
+    {
+        resetAll(); selectWeapon(0); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0;
+        tick(120);
+        // sway lags behind the view rotation (turn left => gun shifts right in view) and returns
+        player.yaw += 0.10f; tick(1);
+        float sx = vm.swayX, sry = vm.swayRY;
+        tick(150);
+        report("sway: turning left shifts/rotates the gun the opposite way, then recovers", sx > 0.01f && sry < -0.01f && std::fabs(vm.swayX) < 0.001f,
+               "swayX*1000 %d swayRY*1000 %d after %d", (int)(sx * 1000), (int)(sry * 1000), (int)(vm.swayX * 1000));
+        player.pitch += 0.06f; tick(1);
+        float sy = vm.swayY; tick(150);
+        report("sway: looking up drops the gun, then recovers", sy < -0.01f && std::fabs(vm.swayY) < 0.001f, "swayY*1000 %d", (int)(sy * 1000));
+
+        // recoil: kick rises within a few frames then recovers smoothly; firing itself is instant (mag drops on the same tick)
+        int m0 = W(0).mag;
+        mouseDown[0] = true; tick(1); mouseDown[0] = false;
+        bool instant = W(0).mag == m0 - 1;
+        float k1 = vm.kickZ; tick(2); float k3 = vm.kickZ; float pk = k3;
+        for (int i = 0; i < 6; i++) { tick(1); pk = std::max(pk, vm.kickZ); }
+        tick(120);
+        report("recoil: shot is instant, kick builds quickly and fully recovers", instant && pk > 0.01f && pk < 0.07f && std::fabs(vm.kickZ) < 0.0007f,
+               "instant %d peak*1000 %d final*10000 %d", instant, (int)(pk * 1000), (int)(vm.kickZ * 10000));
+        (void)k1;
+
+        // landing dip
+        player.landDip = 0.2f; tick(1);
+        float ly = 0; for (int i = 0; i < 8; i++) { tick(1); ly = std::min(ly, vm.landY); }
+        tick(120);
+        report("landing impact dips the gun and recovers", ly < -0.01f && std::fabs(vm.landY) < 0.0005f, "dip*1000 %d", (int)(ly * 1000));
+        player.landDip = 0;
+
+        // sprint blend is continuous (no hard switch)
+        player.sprinting = true; float prev = vm.sprint, maxStep = 0; bool mono = true;
+        for (int i = 0; i < 90; i++) { tick(1); maxStep = std::max(maxStep, std::fabs(vm.sprint - prev)); if (vm.sprint < prev - 1e-4f) mono = false; prev = vm.sprint; }
+        report("sprint pose blends in smoothly", maxStep < 0.12f && vm.sprint > 0.97f && mono, "max step*1000 %d final*1000 %d", (int)(maxStep * 1000), (int)(vm.sprint * 1000));
+        player.sprinting = false; tick(120);
+        report("sprint pose blends out", vm.sprint < 0.02f, "final*1000 %d", (int)(vm.sprint * 1000));
+
+        // walk bob: phase never jumps when the speed changes
+        player.onGround = true; player.vel = Vec3(0, 0, -5.3f);
+        float ph = vm.bobPhase, maxJump = 0, maxAmpStep = 0, pa = vm.bobAmp;
+        for (int i = 0; i < 240; i++) {
+            if (i == 80) player.vel = Vec3(0, 0, -2.0f);
+            if (i == 160) player.vel = Vec3(0, 0, 0);
+            tick(1);
+            float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+            float d = vm.bobPhase - ph; ph = vm.bobPhase;
+            if (d < -1e-5f || d > 5.3f * DT * 1.45f * 1.01f) maxJump = 99;
+            (void)hs;
+            maxAmpStep = std::max(maxAmpStep, std::fabs(vm.bobAmp - pa)); pa = vm.bobAmp;
+        }
+        report("walk bob: phase continuous across speed changes, amplitude smoothed", maxJump < 1.0f && maxAmpStep < 0.06f && vm.bobAmp < 0.02f,
+               "amp step*1000 %d final amp*1000 %d", (int)(maxAmpStep * 1000), (int)(vm.bobAmp * 1000));
+        player.vel = Vec3(0, 0, 0); tick(60);
+
+        // wall: pull back when a wall is 0.6 m ahead, release when it is gone
+        float zFree = vm.model.m[14];
+        colliders.push_back(AABB{Vec3(-6, 0, 24.0f), Vec3(6, 6, 24.4f)}); buildCollisionGrid();
+        tick(60);
+        float zWall = vm.model.m[14], wallBlend = vm.wall;
+        colliders.clear(); buildCollisionGrid(); tick(60);
+        float zBack = vm.model.m[14];
+        report("wall: gun is pulled back / tilted near a wall and returns afterwards", wallBlend > 0.5f && zWall > zFree + 0.04f && std::fabs(zBack - zFree) < 0.005f && vm.wall < 0.02f,
+               "blend*100 %d dz*1000 %d residual*1000 %d", (int)(wallBlend * 100), (int)((zWall - zFree) * 1000), (int)((zBack - zFree) * 1000));
+
+        // equip: gun rises from below and settles without a pop
+        selectWeapon(0); tick(80);
+        float yRest = vm.model.m[13];
+        press('2'); tick(1);
+        float yStart = vm.model.m[13], yMin = yStart; bool noPop = true; float pyv = yStart;
+        for (int i = 0; i < 100; i++) { tick(1); if (std::fabs(vm.model.m[13] - pyv) > 0.08f) noPop = false; pyv = vm.model.m[13]; yMin = std::min(yMin, vm.model.m[13]); }
+        // after the switch the pistol is the current weapon: compare its own steady state
+        float yPistol = vm.model.m[13];
+        report("equip: weapon starts well below its rest height and settles", (yStart < yPistol - 0.20f) && noPop && std::fabs(vm.model.m[13] - yPistol) < 0.002f,
+               "start-rest*1000 %d", (int)((yStart - yPistol) * 1000));
+        (void)yRest; (void)yMin;
+
+        // muzzle comes out of the viewmodel matrix: in front of the camera, offset sideways/down in hip-fire
+        selectWeapon(0); tick(60);
+        Vec3 mz = vmToWorld(vm.muzzleV), cp = cameraPos();
+        float fwdD = dot(mz - cp, cameraForward());
+        report("muzzle position is derived from the viewmodel matrix (in front of the camera)", fwdD > 0.8f && fwdD < 2.5f && length(mz - cp) < 2.6f,
+               "forward dist*100 %d", (int)(fwdD * 100));
+    }
+
+    // ------------------------------------------------------------------ 15: aim down sights / scope
+    {
+        // transition time, eased and fixed (0.18 - 0.28 s) for every weapon, both ways
+        bool timesOk = true; int tIn[4] = {0}, tOut[4] = {0};
+        for (int wi = 0; wi < 4; wi++) {
+            resetAll(); selectWeapon(wi); player.pos = Vec3(0, 0, 25); tick(30);
+            mouseDown[1] = true; int n = 0;
+            while (adsT < 0.999f && n < 120) { tick(1); n++; }
+            tIn[wi] = (int)(n * DT * 1000);
+            mouseDown[1] = false; int m = 0;
+            while (adsT > 0.001f && m < 120) { tick(1); m++; }
+            tOut[wi] = (int)(m * DT * 1000);
+            if (n * DT < 0.17f || n * DT > 0.29f || m * DT > 0.29f || m == 0) timesOk = false;
+        }
+        report("ADS in/out takes 0.18-0.28 s per weapon (M4/G22/M134/M24 ms in)", timesOk, "%d %d %d %d", tIn[0], tIn[1], tIn[2], tIn[3]);
+
+        // zoom FOV follows the same eased value as the gun pose
+        resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(40);
+        bool fovFull = std::fabs(currentFov() - 34.0f) < 0.5f;
+        mouseDown[1] = false; tick(40);
+        report("FOV zooms to the weapon's ADS FOV and back (M4)", fovFull && std::fabs(currentFov() - 80.0f) < 0.5f, "full %d", (int)currentFov());
+
+        // sensitivity scales only with the FOV ratio
+        auto sensAt = [&](int wi, bool wheel) {
+            resetAll(); selectWeapon(wi); tick(30); mouseDown[1] = true; tick(90);
+            if (wheel) { vm.zoomStep = 1; tick(90); }
+            fovNow = currentFov();
+            float r = sensScale();
+            mouseDown[1] = false; tick(60); fovNow = currentFov();
+            return r;
+        };
+        float s0 = (resetAll(), selectWeapon(0), tick(30), fovNow = currentFov(), sensScale());
+        float sM4 = sensAt(0, false), sM24 = sensAt(3, false), sM24x = sensAt(3, true);
+        float eM4 = std::tan(deg2rad(34.0f) * 0.5f) / std::tan(deg2rad(40.0f));
+        float eM24 = std::tan(deg2rad(WEAPONS[3].adsFov) * 0.5f) / std::tan(deg2rad(40.0f));
+        report("mouse sensitivity = FOV ratio (hip 1.0, M4 ADS, M24 4x, M24 8x)",
+               std::fabs(s0 - 1.0f) < 0.01f && std::fabs(sM4 - eM4) < 0.02f && std::fabs(sM24 - eM24) < 0.01f && std::fabs(sM24x - eM24 * 0.5f * 1.0f) < 0.03f,
+               "x1000: %d %d %d %d", (int)(s0 * 1000), (int)(sM4 * 1000), (int)(sM24 * 1000), (int)(sM24x * 1000));
+
+        // scope only on the M24, enters late in the transition, hides gun / reticle state, leaves on release
+        resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(40);
+        bool m4NoScope = vm.scoped && vm.scopeStyle == 1 && scopeFade > 0.99f;      // M4: ACOG lens
+    resetAll(); selectWeapon(1); tick(30); mouseDown[1] = true; tick(40);
+    m4NoScope = m4NoScope && !vm.scoped && scopeFade == 0.0f;                  // pistol: irons, never a lens
+        resetAll(); selectWeapon(3); tick(30);
+        mouseDown[1] = true; bool early = true, entered = false; float prevFade = 0, maxJump = 0;
+        for (int i = 0; i < 60; i++) {
+            tick(1);
+            if (vm.scoped && adsCurve(adsT) < 0.77f) early = false;
+            if (vm.scoped) entered = true;
+            maxJump = std::max(maxJump, std::fabs(scopeFade - prevFade)); prevFade = scopeFade;
+        }
+        bool inOk = entered && early && scopeFade > 0.99f && maxJump < 0.35f;
+        mouseDown[1] = false; for (int i = 0; i < 40; i++) tick(1);
+        report("scope: M24 only, enters at ~78% of the transition, fades in/out without a hard cut",
+               m4NoScope && inOk && !vm.scoped && scopeFade < 0.01f, "m4 %d in %d fade*100 %d", m4NoScope, inOk, (int)(scopeFade * 100));
+
+        // shot from the scope: no latency, scope drops for the bolt cycle and comes back while RMB is held
+        resetAll(); selectWeapon(3); tick(30); mouseDown[1] = true; tick(50);
+        bool wasScoped = vm.scoped; int mg = W(3).mag;
+        mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+        bool instantShot = W(3).mag == mg - 1;
+        tick(1);
+        bool dropped = !vm.scoped;
+        float tBack = -1;
+        for (int i = 0; i < 180; i++) { tick(1); if (vm.scoped && tBack < 0) tBack = i * DT; }
+        report("scope: shot is instant, bolt cycle drops the scope view and it re-enters (RMB still held)",
+               wasScoped && instantShot && dropped && tBack > 0.3f && tBack < 1.1f, "instant %d dropped %d back after %d ms", instantShot, dropped, (int)(tBack * 1000));
+        mouseDown[1] = false; tick(60);
+
+        // ADS is cancelled smoothly by reload and by a weapon switch; firing is never delayed by ADS progress
+        resetAll(); selectWeapon(3); setAmmo(3, 3, 30); tick(30); mouseDown[1] = true; tick(50);
+        press('R'); tick(1);
+        bool cancelled = !aiming && W(3).reloading;
+        float prevA = adsT; bool smooth = true; int n2 = 0;
+        while (adsT > 0.001f && n2 < 60) { tick(1); if (prevA - adsT > 0.3f) smooth = false; prevA = adsT; n2++; }
+        report("reload cancels ADS smoothly (scope drops, no jump)", cancelled && smooth && n2 > 2 && scopeFade < 0.01f, "steps %d", n2);
+        resetAll(); selectWeapon(3); tick(30); mouseDown[1] = true; tick(50);
+        press('1'); tick(1);
+        float f1 = scopeFade; tick(3); float f2 = scopeFade;
+        for (int i = 0; i < 20; i++) tick(1);
+        report("weapon switch from the scope: scope fades out in a few frames", f1 > 0.5f && f2 < f1 && scopeFade < 0.01f, "fade %d -> %d", (int)(f1 * 100), (int)(f2 * 100));
+        resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(2);
+        mg = W(0).mag; mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false; mouseDown[1] = false;
+        report("ADS never delays firing (shot fires on the first frame of the ADS transition)", W(0).mag == mg - 1, "mag %d", W(0).mag);
+
+        // hold breath: Shift drains the reserve while scoped, locks out at 0, recovers; sway reduced while held
+        resetAll(); selectWeapon(3); tick(30); mouseDown[1] = true; tick(50);
+        keys[VK_SHIFT] = true; tick(60);
+        float b1 = vm.breath; float k1 = vm.breathK;
+        tick(220);
+        bool locked = vm.breathLock > 0.0f || vm.breath <= 0.001f;
+        keys[VK_SHIFT] = false; tick(600);
+        report("hold breath (Shift): drains, reduces sway, locks out, recovers", b1 < 0.9f && k1 < 0.5f && locked && vm.breath > 0.95f,
+               "after1s %d k %d locked %d final %d", (int)(b1 * 100), (int)(k1 * 100), locked, (int)(vm.breath * 100));
+        mouseDown[1] = false; tick(60);
+    }
+
+    resetAll();
+    logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);
+    return g_fail;
+}

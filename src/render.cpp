@@ -1,0 +1,1486 @@
+#include "render.h"
+#include "game_shaders.h"
+#include <windows.h>
+#include <gdiplus.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cmath>
+#include <algorithm>
+
+// ------------------------------------------------------------------ shaders / mesh
+
+bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
+    GLuint vs = glCreateShader(GL_VERTEX_SHADER);
+    glShaderSource(vs, 1, &vsSrc, nullptr);
+    glCompileShader(vs);
+    GLint ok = 0;
+    glGetShaderiv(vs, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[4096] = {0};
+        glGetShaderInfoLog(vs, 4095, nullptr, log);
+        err = std::string("Vertex shader:\n") + log;
+        glDeleteShader(vs);
+        return false;
+    }
+    GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
+    glShaderSource(fs, 1, &fsSrc, nullptr);
+    glCompileShader(fs);
+    glGetShaderiv(fs, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[4096] = {0};
+        glGetShaderInfoLog(fs, 4095, nullptr, log);
+        err = std::string("Fragment shader:\n") + log;
+        glDeleteShader(fs);
+        glDeleteShader(vs);
+        return false;
+    }
+    prog = glCreateProgram();
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+    glLinkProgram(prog);
+    glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[4096] = {0};
+        glGetProgramInfoLog(prog, 4095, nullptr, log);
+        err = std::string("Link:\n") + log;
+        glDeleteProgram(prog);
+        prog = 0;
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        return false;
+    }
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    return true;
+}
+
+void Shader::destroy() {
+    if (prog) glDeleteProgram(prog);
+    prog = 0;
+    cache.clear();
+}
+
+void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx) {
+    if (!vao) glGenVertexArrays(1, &vao);
+    if (!vbo) glGenBuffers(1, &vbo);
+    if (!ebo) glGenBuffers(1, &ebo);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(v.size() * sizeof(Vertex)), v.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(idx.size() * sizeof(uint32_t)), idx.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, pos));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, normal));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, uv));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
+    glBindVertexArray(0);
+    indexCount = (int)idx.size();
+}
+
+void Mesh::draw() const {
+    if (!vao || !indexCount) return;
+    glBindVertexArray(vao);
+    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+}
+
+void Mesh::destroy() {
+    if (ebo) glDeleteBuffers(1, &ebo);
+    if (vbo) glDeleteBuffers(1, &vbo);
+    if (vao) glDeleteVertexArrays(1, &vao);
+    vao = vbo = ebo = 0;
+    indexCount = 0;
+}
+
+void MeshBuilder::addQuad(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d,
+                          const Vec3& n, const Vec2& u0, const Vec2& u1, const Vec2& u2,
+                          const Vec2& u3, const Vec3& color) {
+    uint32_t base = (uint32_t)vertices.size();
+    vertices.push_back({a, n, u0, color});
+    vertices.push_back({b, n, u1, color});
+    vertices.push_back({c, n, u2, color});
+    vertices.push_back({d, n, u3, color});
+    indices.push_back(base + 0); indices.push_back(base + 1); indices.push_back(base + 2);
+    indices.push_back(base + 0); indices.push_back(base + 2); indices.push_back(base + 3);
+}
+
+void MeshBuilder::addBox(const Vec3& center, const Vec3& size, const Vec3& color, float uvWorld) {
+    Vec3 h = size * 0.5f;
+    float wx = size.x / uvWorld, wy = size.y / uvWorld, wz = size.z / uvWorld;
+    Vec2 z0(0, 0), z1(wx, 0), z2(wx, wy), z3(0, wy);
+    Vec2 x0(0, 0), x1(wz, 0), x2(wz, wy), x3(0, wy);
+    Vec2 y0(0, 0), y1(wx, 0), y2(wx, wz), y3(0, wz);
+    Vec3 c = center;
+    addQuad({c.x-h.x,c.y-h.y,c.z+h.z},{c.x+h.x,c.y-h.y,c.z+h.z},{c.x+h.x,c.y+h.y,c.z+h.z},{c.x-h.x,c.y+h.y,c.z+h.z},
+            {0,0,1}, z0,z1,z2,z3, color);
+    addQuad({c.x+h.x,c.y-h.y,c.z-h.z},{c.x-h.x,c.y-h.y,c.z-h.z},{c.x-h.x,c.y+h.y,c.z-h.z},{c.x+h.x,c.y+h.y,c.z-h.z},
+            {0,0,-1}, z0,z1,z2,z3, color);
+    addQuad({c.x+h.x,c.y-h.y,c.z+h.z},{c.x+h.x,c.y-h.y,c.z-h.z},{c.x+h.x,c.y+h.y,c.z-h.z},{c.x+h.x,c.y+h.y,c.z+h.z},
+            {1,0,0}, x0,x1,x2,x3, color);
+    addQuad({c.x-h.x,c.y-h.y,c.z-h.z},{c.x-h.x,c.y-h.y,c.z+h.z},{c.x-h.x,c.y+h.y,c.z+h.z},{c.x-h.x,c.y+h.y,c.z-h.z},
+            {-1,0,0}, x0,x1,x2,x3, color);
+    addQuad({c.x-h.x,c.y+h.y,c.z+h.z},{c.x+h.x,c.y+h.y,c.z+h.z},{c.x+h.x,c.y+h.y,c.z-h.z},{c.x-h.x,c.y+h.y,c.z-h.z},
+            {0,1,0}, y0,y1,y2,y3, color);
+    addQuad({c.x-h.x,c.y-h.y,c.z-h.z},{c.x+h.x,c.y-h.y,c.z-h.z},{c.x+h.x,c.y-h.y,c.z+h.z},{c.x-h.x,c.y-h.y,c.z+h.z},
+            {0,-1,0}, y0,y1,y2,y3, color);
+}
+
+void MeshBuilder::addBoxMat(const Mat4& m, const Vec3& size, const Vec3& color, float uvWorld) {
+    Vec3 h = size * 0.5f;
+    Vec3 p[8] = {
+        {-h.x,-h.y,-h.z},{ h.x,-h.y,-h.z},{ h.x, h.y,-h.z},{-h.x, h.y,-h.z},
+        {-h.x,-h.y, h.z},{ h.x,-h.y, h.z},{ h.x, h.y, h.z},{-h.x, h.y, h.z}
+    };
+    Vec3 wp[8];
+    for (int i = 0; i < 8; i++) wp[i] = m.transformPoint(p[i]);
+    float wx = size.x / uvWorld, wy = size.y / uvWorld, wz = size.z / uvWorld;
+    Vec2 z0(0,0), z1(wx,0), z2(wx,wy), z3(0,wy);
+    Vec2 x0(0,0), x1(wz,0), x2(wz,wy), x3(0,wy);
+    Vec2 y0(0,0), y1(wx,0), y2(wx,wz), y3(0,wz);
+    Vec3 nx = normalize(m.transformDir({1,0,0}));
+    Vec3 ny = normalize(m.transformDir({0,1,0}));
+    Vec3 nz = normalize(m.transformDir({0,0,1}));
+    addQuad(wp[4], wp[5], wp[6], wp[7], nz, z0,z1,z2,z3, color);
+    addQuad(wp[1], wp[0], wp[3], wp[2], -nz, z0,z1,z2,z3, color);
+    addQuad(wp[5], wp[1], wp[2], wp[6], nx, x0,x1,x2,x3, color);
+    addQuad(wp[0], wp[4], wp[7], wp[3], -nx, x0,x1,x2,x3, color);
+    addQuad(wp[7], wp[6], wp[2], wp[3], ny, y0,y1,y2,y3, color);
+    addQuad(wp[0], wp[1], wp[5], wp[4], -ny, y0,y1,y2,y3, color);
+}
+
+// ---- smooth / rounded primitives -------------------------------------------------
+// Appends a (rows x cols) grid of vertices as triangles; winding is auto-corrected so
+// the geometric normal agrees with the vertex normals (outward-facing CCW).
+void MeshBuilder::addGrid(const std::vector<Vertex>& g, int rows, int cols) {
+    if (rows < 2 || cols < 2) return;
+    float agree = 0.0f;
+    for (int r = 0; r + 1 < rows; r++)
+        for (int c = 0; c + 1 < cols; c++) {
+            const Vertex& a = g[r * cols + c];
+            const Vertex& b = g[r * cols + c + 1];
+            const Vertex& d = g[(r + 1) * cols + c];
+            Vec3 gn = cross(b.pos - a.pos, d.pos - a.pos);
+            agree += dot(gn, a.normal + b.normal + d.normal);
+        }
+    bool flip = agree < 0.0f;
+    uint32_t base = (uint32_t)vertices.size();
+    vertices.insert(vertices.end(), g.begin(), g.end());
+    for (int r = 0; r + 1 < rows; r++)
+        for (int c = 0; c + 1 < cols; c++) {
+            uint32_t i0 = base + r * cols + c, i1 = i0 + 1;
+            uint32_t i2 = base + (r + 1) * cols + c + 1, i3 = i2 - 1;
+            if (!flip) { indices.push_back(i0); indices.push_back(i1); indices.push_back(i2);
+                         indices.push_back(i0); indices.push_back(i2); indices.push_back(i3); }
+            else       { indices.push_back(i0); indices.push_back(i2); indices.push_back(i1);
+                         indices.push_back(i0); indices.push_back(i3); indices.push_back(i2); }
+        }
+}
+
+// Revolve a run of (radial, axial) points around the frame axis (ey). Shared smooth vertices.
+void MeshBuilder::revolveRun(const Vec3& origin, const Vec3& ex, const Vec3& ey, const Vec3& ez,
+                             const std::vector<Vec2>& pts, const std::vector<Vec2>& nrm,
+                             int segs, const Vec3& color, float uvWorld) {
+    int n = (int)pts.size();
+    if (n < 2) return;
+    segs = std::max(segs, 3);
+    float rMax = 0.0f;
+    for (auto& p : pts) rMax = std::max(rMax, p.x);
+    float circ = 2.0f * PI * std::max(rMax, 0.01f) / uvWorld;
+    std::vector<float> arc(n, 0.0f);
+    for (int i = 1; i < n; i++) {
+        float dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
+        arc[i] = arc[i - 1] + std::sqrt(dx * dx + dy * dy) / uvWorld;
+    }
+    std::vector<Vertex> g((size_t)n * (segs + 1));
+    for (int j = 0; j <= segs; j++) {
+        float a = (float)j / segs * 2.0f * PI;
+        Vec3 rad = ex * std::cos(a) + ez * std::sin(a);
+        for (int i = 0; i < n; i++) {
+            Vertex v;
+            v.pos = origin + rad * pts[i].x + ey * pts[i].y;
+            v.normal = normalize(rad * nrm[i].x + ey * nrm[i].y);
+            v.uv = Vec2((float)j / segs * circ, arc[i]);
+            v.color = color;
+            g[(size_t)i * (segs + 1) + j] = v;
+        }
+    }
+    addGrid(g, n, segs + 1);
+}
+
+void MeshBuilder::addDisc(const Vec3& center, const Vec3& n, const Vec3& ex, const Vec3& ez, float radius,
+                          int segs, const Vec3& color, float uvWorld) {
+    if (radius <= 1e-5f) return;
+    uint32_t base = (uint32_t)vertices.size();
+    vertices.push_back({center, n, Vec2(0.5f, 0.5f) * (radius * 2.0f / uvWorld), color});
+    for (int j = 0; j <= segs; j++) {
+        float a = (float)j / segs * 2.0f * PI;
+        float c = std::cos(a), s = std::sin(a);
+        vertices.push_back({center + (ex * c + ez * s) * radius, n,
+                            Vec2(0.5f + 0.5f * c, 0.5f + 0.5f * s) * (radius * 2.0f / uvWorld), color});
+    }
+    // choose winding so the triangle faces along n
+    Vec3 gn = cross(vertices[base + 1].pos - center, vertices[base + 2].pos - center);
+    bool flip = dot(gn, n) < 0.0f;
+    for (int j = 0; j < segs; j++) {
+        indices.push_back(base);
+        if (!flip) { indices.push_back(base + 1 + j); indices.push_back(base + 2 + j); }
+        else       { indices.push_back(base + 2 + j); indices.push_back(base + 1 + j); }
+    }
+}
+
+void MeshBuilder::addCylinderSmooth(const Vec3& base, float radius, float height, int seg, const Vec3& color, float uvWorld) {
+    seg = std::max(seg, 14);
+    std::vector<Vec2> pts = { Vec2(radius, 0.0f), Vec2(radius, height) };
+    std::vector<Vec2> nrm = { Vec2(1, 0), Vec2(1, 0) };
+    revolveRun(base, Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1), pts, nrm, seg, color, uvWorld);
+    addDisc(base + Vec3(0, height, 0), Vec3(0, 1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1), radius, seg, color, uvWorld);
+    addDisc(base, Vec3(0, -1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1), radius, seg, color, uvWorld);
+}
+
+void MeshBuilder::addCylinder(const Vec3& base, float radius, float height, int seg, const Vec3& color, float uvWorld) {
+    addCylinderSmooth(base, radius, height, seg, color, uvWorld);
+}
+
+void MeshBuilder::addCylinderMat(const Mat4& m, float radius, float height, int seg, const Vec3& color, float uvWorld) {
+    size_t v0 = vertices.size();
+    addCylinderSmooth(Vec3(0, 0, 0), radius, height, seg, color, uvWorld);
+    for (size_t i = v0; i < vertices.size(); i++) {
+        vertices[i].pos = m.transformPoint(vertices[i].pos);
+        vertices[i].normal = normalize(m.transformDir(vertices[i].normal));
+    }
+}
+
+void MeshBuilder::addSphere(const Vec3& center, const Vec3& radii, const Vec3& color, int segs, int rings) {
+    segs = std::max(segs, 6);
+    rings = std::max(rings, 4);
+    Vec3 ir2(1.0f / (radii.x * radii.x), 1.0f / (radii.y * radii.y), 1.0f / (radii.z * radii.z));
+    float circ = PI * (radii.x + radii.z) / 2.0f;
+    std::vector<Vertex> g((size_t)(rings + 1) * (segs + 1));
+    for (int r = 0; r <= rings; r++) {
+        float t = (float)r / rings * PI;
+        float st = std::sin(t), ct = std::cos(t);
+        for (int j = 0; j <= segs; j++) {
+            float p = (float)j / segs * 2.0f * PI;
+            Vec3 d(st * std::cos(p), ct, st * std::sin(p));
+            Vertex v;
+            v.pos = center + Vec3(d.x * radii.x, d.y * radii.y, d.z * radii.z);
+            v.normal = normalize(Vec3(d.x * radii.x * ir2.x, d.y * radii.y * ir2.y, d.z * radii.z * ir2.z));
+            v.uv = Vec2((float)j / segs * circ / 2.0f, (1.0f - (float)r / rings) * radii.y * PI / 2.0f);
+            v.color = color;
+            g[(size_t)r * (segs + 1) + j] = v;
+        }
+    }
+    addGrid(g, rings + 1, segs + 1);
+}
+
+void MeshBuilder::addCapsule(const Vec3& base, const Vec3& top, float radius, int segs, const Vec3& color) {
+    Vec3 axis = top - base;
+    float L = length(axis);
+    Vec3 ey = L > 1e-6f ? axis / L : Vec3(0, 1, 0);
+    Vec3 ref = std::fabs(ey.y) < 0.95f ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+    Vec3 ex = normalize(cross(ref, ey));
+    Vec3 ez = cross(ey, ex);
+    segs = std::max(segs, 8);
+    int hr = std::max(3, segs / 3);
+    std::vector<Vec2> pts, nrm;
+    for (int i = 0; i <= hr; i++) {   // bottom hemisphere: pole -> equator
+        float p = (float)i / hr * (PI * 0.5f);
+        Vec2 nn(std::sin(p), -std::cos(p));
+        pts.push_back(Vec2(nn.x * radius, nn.y * radius));
+        nrm.push_back(nn);
+    }
+    for (int i = 0; i <= hr; i++) {   // top hemisphere: equator -> pole
+        float p = (float)i / hr * (PI * 0.5f);
+        Vec2 nn(std::cos(p), std::sin(p));
+        pts.push_back(Vec2(nn.x * radius, L + nn.y * radius));
+        nrm.push_back(nn);
+    }
+    revolveRun(base, ex, ey, ez, pts, nrm, segs, color, 1.0f);
+}
+
+void MeshBuilder::addRoundedBox(const Vec3& center, const Vec3& size, float radius, const Vec3& color, int segs, float uvWorld) {
+    Vec3 h = size * 0.5f;
+    float r = std::min(radius, std::min(h.x, std::min(h.y, h.z)) * 0.999f);
+    if (r <= 1e-5f) { addBox(center, size, color, uvWorld); return; }
+    Vec3 hi(h.x - r, h.y - r, h.z - r);
+    int half = std::max(1, (segs + 1) / 2);
+    // 1D sample lists per axis: offsets from -H..-hi (rounded zone), -hi..hi (flat), hi..H
+    auto samples = [&](float hiA) {
+        std::vector<float> s;
+        for (int i = 0; i <= half; i++) {                 // -H .. -hi, angle 45deg .. 0
+            float a = (1.0f - (float)i / half) * (PI * 0.25f);
+            s.push_back(-hiA - r * std::tan(a));
+        }
+        for (int i = 0; i <= half; i++) {                 // hi .. H
+            float a = ((float)i / half) * (PI * 0.25f);
+            s.push_back(hiA + r * std::tan(a));
+        }
+        return s;
+    };
+    // face axes (n, t1, t2) with t1 x t2 = n
+    const int faces[6][3] = { {0, 1, 2}, {0, 2, 1}, {1, 2, 0}, {1, 0, 2}, {2, 0, 1}, {2, 1, 0} };
+    const float sgn[6] = { 1, -1, 1, -1, 1, -1 };
+    for (int f = 0; f < 6; f++) {
+        int an = faces[f][0], a1 = faces[f][1], a2 = faces[f][2];
+        float H[3] = { h.x, h.y, h.z }, HI[3] = { hi.x, hi.y, hi.z };
+        std::vector<float> s1 = samples(HI[a1]), s2 = samples(HI[a2]);
+        int cols = (int)s1.size(), rows = (int)s2.size();
+        std::vector<Vertex> g((size_t)rows * cols);
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < cols; i++) {
+                float pc[3], in[3];
+                pc[an] = sgn[f] * H[an];
+                pc[a1] = s1[i];
+                pc[a2] = s2[j];
+                for (int k = 0; k < 3; k++) in[k] = clampf(pc[k], -HI[k], HI[k]);
+                Vec3 d(pc[0] - in[0], pc[1] - in[1], pc[2] - in[2]);
+                Vec3 n = normalize(d);
+                if (length2(n) < 0.5f) { float tn[3] = {0, 0, 0}; tn[an] = sgn[f]; n = Vec3(tn[0], tn[1], tn[2]); }
+                Vec3 p = center + Vec3(in[0], in[1], in[2]) + n * r;
+                Vertex v;
+                v.pos = p;
+                v.normal = n;
+                v.uv = Vec2(((&p.x)[a1] - (&center.x)[a1]) / uvWorld + 0.5f, ((&p.x)[a2] - (&center.x)[a2]) / uvWorld + 0.5f);
+                v.color = color;
+                g[(size_t)j * cols + i] = v;
+            }
+        addGrid(g, rows, cols);
+    }
+}
+
+void MeshBuilder::addLathe(const std::vector<Vec2>& profile, int segs, const Vec3& color, const Vec3& origin, bool capEnds, float uvWorld) {
+    int n = (int)profile.size();
+    if (n < 2) return;
+    segs = std::max(segs, 8);
+    // per-segment outward normals (profile runs bottom -> top, outside is +radius side)
+    std::vector<Vec2> sn(n - 1);
+    std::vector<bool> ok(n - 1, false);
+    for (int i = 0; i + 1 < n; i++) {
+        float dr = profile[i + 1].x - profile[i].x, dy = profile[i + 1].y - profile[i].y;
+        float l = std::sqrt(dr * dr + dy * dy);
+        if (l > 1e-6f) { sn[i] = Vec2(dy / l, -dr / l); ok[i] = true; }
+    }
+    const float creaseCos = std::cos(deg2rad(48.0f));
+    auto smoothN = [&](int seg, int nb) {   // normal of `seg` at the shared point with neighbour `nb`
+        Vec2 a = sn[seg];
+        if (nb < 0 || nb >= n - 1 || !ok[nb]) return a;
+        Vec2 b = sn[nb];
+        if (a.x * b.x + a.y * b.y < creaseCos) return a;
+        Vec2 s(a.x + b.x, a.y + b.y);
+        float l = std::sqrt(s.x * s.x + s.y * s.y);
+        return l > 1e-6f ? Vec2(s.x / l, s.y / l) : a;
+    };
+    float vbase = 0.0f;
+    for (int i = 0; i + 1 < n; i++) {
+        if (!ok[i]) continue;
+        // find previous / next valid segment (skipping zero-length duplicates)
+        int prev = i - 1; while (prev >= 0 && !ok[prev]) prev--;
+        int next = i + 1; while (next < n - 1 && !ok[next]) next++;
+        std::vector<Vec2> pts = { profile[i], profile[i + 1] };
+        std::vector<Vec2> nrm = { smoothN(i, prev), smoothN(i, next) };
+        revolveRun(origin, Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1), pts, nrm, segs, color, uvWorld);
+        (void)vbase;
+    }
+    if (capEnds) {
+        if (profile[0].x > 1e-5f)
+            addDisc(origin + Vec3(0, profile[0].y, 0), Vec3(0, -1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1), profile[0].x, segs, color, uvWorld);
+        if (profile[n - 1].x > 1e-5f)
+            addDisc(origin + Vec3(0, profile[n - 1].y, 0), Vec3(0, 1, 0), Vec3(1, 0, 0), Vec3(0, 0, 1), profile[n - 1].x, segs, color, uvWorld);
+    }
+}
+
+void MeshBuilder::addPlaneXZ(const Vec3& center, float sx, float sz, const Vec3& color, float uvWorld, float y) {
+    float ux = sx / uvWorld, uz = sz / uvWorld;
+    addQuad({center.x-sx*0.5f, y, center.z+sz*0.5f}, {center.x+sx*0.5f, y, center.z+sz*0.5f},
+            {center.x+sx*0.5f, y, center.z-sz*0.5f}, {center.x-sx*0.5f, y, center.z-sz*0.5f},
+            {0,1,0}, {0,0}, {ux,0}, {ux,uz}, {0,uz}, color);
+}
+
+Mesh MeshBuilder::build() const {
+    Mesh m;
+    if (!vertices.empty()) m.upload(vertices, indices);
+    return m;
+}
+
+// ------------------------------------------------------------------ textures
+
+static float hash2(int x, int y, int seed) {
+    unsigned int h = hashU((unsigned int)(x * 374761393 + y * 668265263 + seed * 1442695041));
+    return (h & 0xffffff) / 16777215.0f;
+}
+
+static float vnoise(float x, float y, int period, int seed) {
+    int xi = (int)std::floor(x), yi = (int)std::floor(y);
+    float xf = x - xi, yf = y - yi;
+    float u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    int x0 = ((xi % period) + period) % period;
+    int y0 = ((yi % period) + period) % period;
+    int x1 = (x0 + 1) % period, y1 = (y0 + 1) % period;
+    float a = hash2(x0, y0, seed), b = hash2(x1, y0, seed);
+    float c = hash2(x0, y1, seed), d = hash2(x1, y1, seed);
+    return lerpf(lerpf(a, b, u), lerpf(c, d, u), v);
+}
+
+static float fbm(float x, float y, int period, int seed, int oct = 4) {
+    float sum = 0, amp = 0.5f, norm = 0;
+    for (int i = 0; i < oct; i++) {
+        sum += vnoise(x, y, period, seed + i * 17) * amp;
+        norm += amp;
+        x *= 2; y *= 2; period *= 2; amp *= 0.5f;
+    }
+    return sum / norm;
+}
+
+#ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
+#define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
+#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
+#endif
+#ifndef GL_TEXTURE_COMPARE_MODE
+#define GL_TEXTURE_COMPARE_MODE 0x884C
+#endif
+#ifndef GL_TEXTURE_COMPARE_FUNC
+#define GL_TEXTURE_COMPARE_FUNC 0x884D
+#endif
+#ifndef GL_COMPARE_REF_TO_TEXTURE
+#define GL_COMPARE_REF_TO_TEXTURE 0x884E
+#endif
+#ifndef GL_TEXTURE_LOD_BIAS
+#define GL_TEXTURE_LOD_BIAS 0x8501
+#endif
+
+// max anisotropy supported by the driver (0 = unsupported); queried once
+static float maxAnisotropy() {
+    static float cached = -1.0f;
+    if (cached >= 0.0f) return cached;
+    cached = 0.0f;
+    const char* ext = (const char*)glGetString(GL_EXTENSIONS);
+    if (ext && std::strstr(ext, "GL_EXT_texture_filter_anisotropic")) {
+        float m = 0.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &m);
+        glGetError();
+        if (m > 1.0f) cached = std::min(m, 4.0f);   // 4x is plenty and much cheaper on integrated GPUs
+    }
+    return cached;
+}
+
+GLuint createTextureRGBA(int w, int h, const unsigned char* rgba, bool repeat, bool mip) {
+    GLuint id = 0;
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    if (mip) glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mip ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
+    if (mip) {
+        float an = maxAnisotropy();
+        if (an > 1.0f) glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, an);
+    }
+    return id;
+}
+
+// channels: 1 = single-channel R8 (roughness), 4 = RGBA8, or sRGB8_ALPHA8 when srgb (hardware linearises on sample)
+GLuint createTextureEx(int w, int h, const unsigned char* data, int channels, bool srgb) {
+    GLuint id = 0;
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (channels == 1) glTexImage2D(GL_TEXTURE_2D, 0, 0x8229 /*GL_R8*/, w, h, 0, 0x1903 /*GL_RED*/, GL_UNSIGNED_BYTE, data);
+    else glTexImage2D(GL_TEXTURE_2D, 0, srgb ? 0x8C43 /*GL_SRGB8_ALPHA8*/ : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    float an = maxAnisotropy();
+    if (an > 1.0f) glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, an);
+    return id;
+}
+
+Texture makeWhiteTexture() {
+    unsigned char px[4] = {255, 255, 255, 255};
+    Texture t;
+    t.id = createTextureRGBA(1, 1, px, true, false);
+    t.w = t.h = 1;
+    return t;
+}
+
+static Texture makeTex(int size, const std::vector<unsigned char>& data) {
+    Texture t;
+    t.id = createTextureRGBA(size, size, data.data(), true, true);
+    t.w = t.h = size;
+    return t;
+}
+
+Texture makeTexBytes(int size, const std::vector<unsigned char>& data) {
+    return makeTex(size, data);
+}
+
+void MatMaps::destroy() {
+    if (albedo.id) glDeleteTextures(1, &albedo.id);
+    if (normal.id) glDeleteTextures(1, &normal.id);
+    if (rough.id) glDeleteTextures(1, &rough.id);
+    albedo.id = normal.id = rough.id = 0;
+}
+
+Texture texGround(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float fx = (float)x / size, fy = (float)y / size;
+            float n = fbm(fx * 16, fy * 16, 16, 3, 5);
+            float n2 = fbm(fx * 64, fy * 64, 64, 9, 3);
+            float patch = smoothstepf(0.52f, 0.7f, fbm(fx * 4, fy * 4, 4, 21, 3));
+            float r = 0.37f + n * 0.18f + n2 * 0.06f;
+            float g = 0.32f + n * 0.15f + n2 * 0.05f;
+            float b = 0.23f + n * 0.11f + n2 * 0.03f;
+            r = lerpf(r, 0.25f, patch * 0.5f);
+            g = lerpf(g, 0.27f, patch * 0.5f);
+            b = lerpf(b, 0.18f, patch * 0.5f);
+            float stone = hashf((unsigned)(x * 73856093 ^ y * 19349663));
+            if (stone > 0.994f) { r += 0.16f; g += 0.15f; b += 0.13f; }
+            if (stone < 0.008f) { r *= 0.65f; g *= 0.65f; b *= 0.65f; }
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(clampf(r,0,1) * 255);
+            d[i+1] = (unsigned char)(clampf(g,0,1) * 255);
+            d[i+2] = (unsigned char)(clampf(b,0,1) * 255);
+            d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texConcrete(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float fx = (float)x / size, fy = (float)y / size;
+            float n = fbm(fx * 32, fy * 32, 32, 5, 4);
+            float stain = smoothstepf(0.55f, 0.8f, fbm(fx * 6, fy * 6, 6, 31, 4));
+            float base = 0.44f + n * 0.13f - stain * 0.12f;
+            float r = base * 1.02f, g = base, b = base * 0.95f;
+            int seamX = x % (size / 4), seamY = y % (size / 4);
+            if (seamX < 2 || seamY < 2) { r *= 0.62f; g *= 0.62f; b *= 0.62f; }
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(clampf(r,0,1) * 255);
+            d[i+1] = (unsigned char)(clampf(g,0,1) * 255);
+            d[i+2] = (unsigned char)(clampf(b,0,1) * 255);
+            d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texMetal(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float fx = (float)x / size, fy = (float)y / size;
+            float brush = vnoise(fx * 256, fy * 8, 256, 7);
+            float n = fbm(fx * 16, fy * 16, 16, 11, 4);
+            float rust = smoothstepf(0.58f, 0.78f, fbm(fx * 5, fy * 5, 5, 41, 4));
+            float base = 0.27f + brush * 0.07f + n * 0.05f;
+            float r = base + rust * 0.24f, g = base + rust * 0.10f, b = base * 0.96f;
+            float scratch = hashf((unsigned)(x * 92837111 ^ y * 689287499));
+            if (scratch > 0.9968f) { r += 0.22f; g += 0.22f; b += 0.22f; }
+            if (scratch < 0.0025f) { r *= 0.6f; g *= 0.6f; b *= 0.6f; }
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(clampf(r,0,1) * 255);
+            d[i+1] = (unsigned char)(clampf(g,0,1) * 255);
+            d[i+2] = (unsigned char)(clampf(b,0,1) * 255);
+            d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texWood(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    int plankH = size / 5;
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            int row = y / plankH;
+            float offset = hashf((unsigned)row * 991) * 37.0f;
+            float fx = (float)x / size, fy = (float)y / size;
+            float grain = std::sin((fx * 18.0f + offset) * 6.2831f + vnoise(fx * 8, fy * 64, 8, 51) * 5.0f);
+            float n = fbm(fx * 24, fy * 24, 24, 19, 3);
+            float base = 0.37f + grain * 0.035f + n * 0.09f + hashf((unsigned)row * 77) * 0.06f;
+            float gap = (y % plankH);
+            if (gap < 2) base *= 0.45f;
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(clampf(base * 1.35f,0,1) * 255);
+            d[i+1] = (unsigned char)(clampf(base * 0.95f,0,1) * 255);
+            d[i+2] = (unsigned char)(clampf(base * 0.6f,0,1) * 255);
+            d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texSandbag(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    int bagH = size / 5;
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            int row = y / bagH;
+            float offset = hashf((unsigned)row * 313) * 40.0f;
+            float fx = (float)x / size, fy = (float)y / size;
+            float n = fbm((fx * size + offset) / 48.0f, (fy * size) / 48.0f, 16, 23, 4);
+            float base = 0.47f + n * 0.13f;
+            float v = (float)(y % bagH) / bagH;
+            base *= 0.82f + 0.18f * std::sin(v * PI);
+            int seam = (y % bagH);
+            if (seam < 2) base *= 0.55f;
+            if ((x + (int)offset) % 24 < 2) base *= 0.86f;
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(clampf(base * 1.08f,0,1) * 255);
+            d[i+1] = (unsigned char)(clampf(base * 0.98f,0,1) * 255);
+            d[i+2] = (unsigned char)(clampf(base * 0.62f,0,1) * 255);
+            d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texAsphalt(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float fx = (float)x / size, fy = (float)y / size;
+            float n = fbm(fx * 32, fy * 32, 32, 29, 4);
+            float base = 0.115f + n * 0.055f;
+            float grit = hashf((unsigned)(x * 83492791 ^ y * 283749283));
+            if (grit > 0.972f) base += 0.12f;
+            if (grit < 0.02f) base *= 0.7f;
+            int i = (y * size + x) * 4;
+            unsigned char v = (unsigned char)(clampf(base,0,1) * 255);
+            d[i+0] = v; d[i+1] = v; d[i+2] = (unsigned char)(v * 0.97f); d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texCamo(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    Vec3 cols[4] = {{0.20f,0.21f,0.15f},{0.31f,0.30f,0.21f},{0.12f,0.14f,0.11f},{0.38f,0.35f,0.25f}};
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float fx = (float)x / size, fy = (float)y / size;
+            float n = fbm(fx * 6, fy * 6, 6, 61, 4);
+            int idx = (int)(n * 4.99f); idx = std::min(idx, 3);
+            float detail = fbm(fx * 64, fy * 64, 64, 67, 2) * 0.16f;
+            Vec3 c = cols[idx];
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(clampf(c.x + detail,0,1) * 255);
+            d[i+1] = (unsigned char)(clampf(c.y + detail,0,1) * 255);
+            d[i+2] = (unsigned char)(clampf(c.z + detail,0,1) * 255);
+            d[i+3] = 255;
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texSoftParticle(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        float dx = (x + 0.5f) / size * 2 - 1, dy = (y + 0.5f) / size * 2 - 1;
+        float r = std::sqrt(dx*dx + dy*dy);
+        float a = clampf(1.0f - r, 0.0f, 1.0f);
+        a = a * a * (3 - 2 * a);
+        a = std::pow(a, 1.35f);
+        int i = (y * size + x) * 4;
+        d[i+0] = 255; d[i+1] = 255; d[i+2] = 255;
+        d[i+3] = (unsigned char)(a * 255);
+    }
+    return makeTex(size, d);
+}
+
+Texture texMuzzle(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        float dx = (x + 0.5f) / size * 2 - 1, dy = (y + 0.5f) / size * 2 - 1;
+        float r = std::sqrt(dx*dx + dy*dy);
+        float ang = std::atan2(dy, dx);
+        float spikes = std::pow(std::fabs(std::cos(ang * 2.5f)), 6.0f) * 0.85f;
+        float core = clampf(1.0f - r * 1.7f, 0, 1);
+        float streak = spikes * clampf(1.0f - r, 0, 1);
+        float a = clampf(core * core + streak, 0, 1);
+        int i = (y * size + x) * 4;
+        d[i+0] = 255;
+        d[i+1] = (unsigned char)(210 + 45 * core);
+        d[i+2] = (unsigned char)(110 + 145 * core * core);
+        d[i+3] = (unsigned char)(clampf(a,0,1) * 255);
+    }
+    return makeTex(size, d);
+}
+
+Texture texFlashBurst(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        float dx = (x + 0.5f) / size * 2 - 1, dy = (y + 0.5f) / size * 2 - 1;
+        float r = std::sqrt(dx*dx + dy*dy);
+        float ang = std::atan2(dy, dx);
+        float rays = 0.5f + 0.5f * std::sin(ang * 9.0f + hashf((unsigned)(ang * 1000)));
+        float a = clampf(1.0f - r * (0.75f + 0.3f * rays), 0, 1);
+        a = std::pow(a, 2.0f);
+        int i = (y * size + x) * 4;
+        d[i+0] = 255;
+        d[i+1] = (unsigned char)(150 + 105 * a);
+        d[i+2] = (unsigned char)(70 + 100 * a);
+        d[i+3] = (unsigned char)(a * 255);
+    }
+    return makeTex(size, d);
+}
+
+Texture texBulletHole(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    float cx = size * 0.5f, cy = size * 0.5f;
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            float dx = x - cx, dy = y - cy;
+            float r = std::sqrt(dx*dx + dy*dy) / (size * 0.5f);
+            float ang = std::atan2(dy, dx);
+            float crack = 0;
+            for (int k = 0; k < 7; k++) {
+                float aa = hashf((unsigned)(k * 131 + 7)) * 6.2831f;
+                float da = std::fabs(std::atan2(std::sin(ang - aa), std::cos(ang - aa)));
+                crack = std::max(crack, std::exp(-da * da * 900.0f) * (1.0f - smoothstepf(0.1f, 0.9f, r)) * 0.6f);
+            }
+            float core = 1.0f - smoothstepf(0.11f, 0.30f, r);
+            float ring = (1.0f - smoothstepf(0.16f, 0.48f, r)) * 0.35f;
+            float a = clampf(core + ring * 0.5f + crack, 0, 1);
+            int i = (y * size + x) * 4;
+            d[i+0] = (unsigned char)(38 + 20 * crack);
+            d[i+1] = (unsigned char)(30 + 15 * crack);
+            d[i+2] = (unsigned char)(24 + 10 * crack);
+            d[i+3] = (unsigned char)(a * 235);
+        }
+    }
+    return makeTex(size, d);
+}
+
+Texture texVignette(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        float nx = (x + 0.5f) / size * 2 - 1;
+        float ny = (y + 0.5f) / size * 2 - 1;
+        float r = std::sqrt(nx*nx + ny*ny);
+        float a = smoothstepf(0.55f, 1.35f, r);
+        int i = (y * size + x) * 4;
+        unsigned char g = (unsigned char)(a * 255);
+        d[i+0] = g; d[i+1] = g; d[i+2] = g;
+        d[i+3] = 255;
+    }
+    return makeTex(size, d);
+}
+
+Texture texScope(int size) {
+    std::vector<unsigned char> d(size * size * 4);
+    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        float nx = (x + 0.5f) / size * 2 - 1;
+        float ny = (y + 0.5f) / size * 2 - 1;
+        float r = std::sqrt(nx * nx + ny * ny);
+        // opaque black outside the tube, clear inside the aperture, thin dark rim just inside it
+        float a = smoothstepf(0.452f, 0.472f, r);
+        float rim = (1.0f - smoothstepf(0.400f, 0.452f, r)) * smoothstepf(0.345f, 0.400f, r);
+        a = std::max(a, rim * 0.55f);
+        int i = (y * size + x) * 4;
+        d[i + 0] = 0; d[i + 1] = 0; d[i + 2] = 0;
+        d[i + 3] = (unsigned char)(a * 255.0f);
+    }
+    return makeTex(size, d);
+}
+
+// ------------------------------------------------------------------ font (GDI)
+
+bool Font::create(const char* face, int pixelHeight) {
+    texW = texH = 1024;
+    HDC screen = GetDC(nullptr);
+    HDC dc = CreateCompatibleDC(screen);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = texW;
+    bi.bmiHeader.biHeight = texH;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp) { DeleteDC(dc); ReleaseDC(nullptr, screen); return false; }
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    memset(bits, 0, (size_t)texW * texH * 4);
+    HFONT font = CreateFontA(-pixelHeight, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
+                             DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                             ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face);
+    HGDIOBJ oldFont = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+    int penX = 2, penY = 2;
+    int rowH = pixelHeight + 10;
+    for (int i = 0; i < 95; i++) {
+        char c = (char)(32 + i);
+        SIZE sz = {};
+        GetTextExtentPoint32A(dc, &c, 1, &sz);
+        int cw = sz.cx + 4;
+        if (penX + cw >= texW - 2) { penX = 2; penY += rowH; }
+        if (penY + rowH >= texH) break;
+        TextOutA(dc, penX, penY, &c, 1);
+        glyphs[i].x = (float)penX;
+        glyphs[i].y = (float)penY;
+        glyphs[i].w = (float)cw;
+        glyphs[i].h = (float)rowH;
+        glyphs[i].advance = (float)(sz.cx + 2);
+        penX += cw;
+    }
+    SelectObject(dc, oldFont);
+    DeleteObject(font);
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texW, texH, 0, GL_BGRA, GL_UNSIGNED_BYTE, bits);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    ReleaseDC(nullptr, screen);
+    return true;
+}
+
+float Font::measure(const std::string& text, float scale) const {
+    float w = 0;
+    for (char c : text) {
+        if (c < 32 || c > 126) continue;
+        w += glyphs[c - 32].advance * scale;
+    }
+    return w;
+}
+
+// ------------------------------------------------------------------ HUD
+
+static const char* HUD_VS = R"(#version 330 core
+layout(location=0) in vec2 aPos;
+layout(location=1) in vec2 aUV;
+layout(location=2) in vec4 aColor;
+uniform mat4 uProj;
+out vec2 vUV; out vec4 vColor;
+void main(){ vUV=aUV; vColor=aColor; gl_Position=uProj*vec4(aPos,0,1); }
+)";
+
+static const char* HUD_FS = R"(#version 330 core
+in vec2 vUV; in vec4 vColor;
+uniform sampler2D uTex;
+uniform int uUseTex;
+out vec4 frag;
+void main(){
+  if(uUseTex==2){ vec4 t=texture(uTex,vUV); if(t.a<0.004) discard; frag=vec4(t.rgb*vColor.rgb, t.a*vColor.a); }
+  else if(uUseTex==1){ float a=texture(uTex,vUV).r; if(a<0.004) discard; frag=vec4(vColor.rgb, vColor.a*a); }
+  else frag=vColor;
+}
+)";
+
+bool HUD::init() {
+    std::string err;
+    if (!shader.compile(HUD_VS, HUD_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(HudVertex), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(HudVertex), (void*)8);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(HudVertex), (void*)16);
+    glBindVertexArray(0);
+    whiteTex = makeWhiteTexture().id;
+    currentTex = whiteTex;
+    initialized = true;
+    return true;
+}
+
+void HUD::begin(int w, int h) {
+    width = w; height = h;
+    verts.clear();
+    currentTex = whiteTex;
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    shader.use();
+    Mat4 p = Mat4::ortho(0, (float)w, (float)h, 0, -1, 1);
+    shader.setMat4("uProj", p);
+    glUniform1i(shader.u("uTex"), 0);
+}
+
+void HUD::setTexture(GLuint tex) {
+    if (tex == currentTex && !colorTex) return;
+    flush();
+    currentTex = tex;
+    colorTex = false;
+}
+
+// full-colour RGBA texture (logos); setTexture() switches back to mask mode
+void HUD::setTextureRGBA(GLuint tex) {
+    if (tex == currentTex && colorTex) return;
+    flush();
+    currentTex = tex;
+    colorTex = true;
+}
+
+void HUD::rect(float x, float y, float w, float h, const Vec4& c) {
+    setTexture(whiteTex);
+    uint32_t b = (uint32_t)verts.size();
+    verts.push_back({x, y, 0, 0, c.x, c.y, c.z, c.w});
+    verts.push_back({x+w, y, 0, 0, c.x, c.y, c.z, c.w});
+    verts.push_back({x+w, y+h, 0, 0, c.x, c.y, c.z, c.w});
+    verts.push_back({x, y+h, 0, 0, c.x, c.y, c.z, c.w});
+    (void)b;
+}
+
+void HUD::rectTex(float x, float y, float w, float h, float u0, float v0, float u1, float v1, const Vec4& c) {
+    uint32_t b = (uint32_t)verts.size();
+    verts.push_back({x, y, u0, v0, c.x, c.y, c.z, c.w});
+    verts.push_back({x+w, y, u1, v0, c.x, c.y, c.z, c.w});
+    verts.push_back({x+w, y+h, u1, v1, c.x, c.y, c.z, c.w});
+    verts.push_back({x, y+h, u0, v1, c.x, c.y, c.z, c.w});
+    (void)b;
+}
+
+void HUD::text(const Font& f, float x, float y, float scale, const Vec4& color, const std::string& s, bool shadow) {
+    if (!f.tex) return;
+    setTexture(f.tex);
+    if (shadow) {
+        Vec4 sc(0, 0, 0, color.w * 0.72f);
+        float px = x + 2.0f * scale;
+        float py = y + 2.0f * scale;
+        for (char ch : s) {
+            if (ch < 32 || ch > 126) { px += 8 * scale; continue; }
+            const Font::Glyph& g = f.glyphs[ch - 32];
+            float gw = g.w * scale, gh = g.h * scale;
+            float u0 = g.x / f.texW, u1 = (g.x + g.w) / f.texW;
+            float v0 = 1.0f - g.y / f.texH, v1 = 1.0f - (g.y + g.h) / f.texH;
+            uint32_t b = (uint32_t)verts.size();
+            verts.push_back({px, py, u0, v0, sc.x, sc.y, sc.z, sc.w});
+            verts.push_back({px+gw, py, u1, v0, sc.x, sc.y, sc.z, sc.w});
+            verts.push_back({px+gw, py+gh, u1, v1, sc.x, sc.y, sc.z, sc.w});
+            verts.push_back({px, py+gh, u0, v1, sc.x, sc.y, sc.z, sc.w});
+            (void)b;
+            px += g.advance * scale;
+        }
+    }
+    for (char ch : s) {
+        if (ch < 32 || ch > 126) { continue; }
+        const Font::Glyph& g = f.glyphs[ch - 32];
+        float gw = g.w * scale, gh = g.h * scale;
+        float u0 = g.x / f.texW, u1 = (g.x + g.w) / f.texW;
+        float v0 = 1.0f - g.y / f.texH, v1 = 1.0f - (g.y + g.h) / f.texH;
+        uint32_t b = (uint32_t)verts.size();
+        verts.push_back({x, y, u0, v0, color.x, color.y, color.z, color.w});
+        verts.push_back({x+gw, y, u1, v0, color.x, color.y, color.z, color.w});
+        verts.push_back({x+gw, y+gh, u1, v1, color.x, color.y, color.z, color.w});
+        verts.push_back({x, y+gh, u0, v1, color.x, color.y, color.z, color.w});
+        (void)b;
+        x += g.advance * scale;
+    }
+}
+
+void HUD::centered(const Font& f, float cx, float y, float scale, const Vec4& color, const std::string& s, bool shadow) {
+    float w = f.measure(s, scale);
+    text(f, cx - w * 0.5f, y, scale, color, s, shadow);
+}
+
+void HUD::line(float x0, float y0, float x1, float y1, float th, const Vec4& c) {
+    setTexture(whiteTex);
+    float dx = x1 - x0, dy = y1 - y0;
+    float len = std::sqrt(dx*dx + dy*dy);
+    if (len < 0.001f) return;
+    float nx = -dy / len * th * 0.5f, ny = dx / len * th * 0.5f;
+    uint32_t b = (uint32_t)verts.size();
+    verts.push_back({x0+nx, y0+ny, 0,0, c.x,c.y,c.z,c.w});
+    verts.push_back({x1+nx, y1+ny, 0,0, c.x,c.y,c.z,c.w});
+    verts.push_back({x1-nx, y1-ny, 0,0, c.x,c.y,c.z,c.w});
+    verts.push_back({x0-nx, y0-ny, 0,0, c.x,c.y,c.z,c.w});
+    (void)b;
+}
+
+void HUD::flush() {
+    if (verts.empty()) return;
+    std::vector<HudVertex> tris;
+    tris.reserve(verts.size() / 4 * 6);
+    for (size_t i = 0; i + 3 < verts.size(); i += 4) {
+        tris.push_back(verts[i + 0]);
+        tris.push_back(verts[i + 1]);
+        tris.push_back(verts[i + 2]);
+        tris.push_back(verts[i + 0]);
+        tris.push_back(verts[i + 2]);
+        tris.push_back(verts[i + 3]);
+    }
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(tris.size() * sizeof(HudVertex)), tris.data(), GL_DYNAMIC_DRAW);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, currentTex);
+    shader.set1i("uUseTex", currentTex == whiteTex ? 0 : (colorTex ? 2 : 1));
+    glDrawArrays(GL_TRIANGLES, 0, (GLsizei)tris.size());
+    verts.clear();
+}
+
+void HUD::end() {
+    flush();
+    glBindVertexArray(0);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
+}
+
+// ------------------------------------------------------------------ particles
+
+static const char* PART_VS = R"(#version 330 core
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec2 aUV;
+layout(location=2) in vec4 aColor;
+uniform mat4 uVP;
+out vec2 vUV; out vec4 vColor;
+void main(){ vUV=aUV; vColor=aColor; gl_Position=uVP*vec4(aPos,1); }
+)";
+
+static const char* PART_FS = R"(#version 330 core
+in vec2 vUV; in vec4 vColor;
+uniform sampler2D uTex;
+out vec4 frag;
+void main(){ vec4 t=texture(uTex,vUV); frag=vec4(vColor.rgb, vColor.a*t.a); }
+)";
+
+bool ParticleSystem::init() {
+    std::string err;
+    if (!shader.compile(PART_VS, PART_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(5 * sizeof(float)));
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBindVertexArray(0);
+    return true;
+}
+
+void ParticleSystem::update(float dt) {
+    for (auto& p : ps) {
+        if (p.life <= 0) continue;
+        p.life -= dt;
+        p.vel.y -= p.gravity * dt;
+        p.vel *= (1.0f - p.drag * dt);
+        p.pos += p.vel * dt;
+        p.rot += p.rotVel * dt;
+        if (p.pos.y < 0.02f && p.gravity > 0) {
+            p.pos.y = 0.02f;
+            p.vel.y *= -0.25f;
+            p.vel.x *= 0.62f;
+            p.vel.z *= 0.62f;
+        }
+    }
+    ps.erase(std::remove_if(ps.begin(), ps.end(), [](const Particle& p){ return p.life <= 0; }), ps.end());
+    if (ps.size() > 3000) ps.erase(ps.begin(), ps.begin() + (ps.size() - 3000));
+}
+
+void ParticleSystem::draw(const Mat4& vp, const Vec3& camRight, const Vec3& camUp,
+                          GLuint softTex, GLuint muzzleTex, GLuint flashTex, GLuint whiteTex) {
+    if (ps.empty()) return;
+    shader.use();
+    shader.setMat4("uVP", vp);
+    shader.set1i("uTex", 0);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+
+    for (int pass = 0; pass < 2; pass++) {
+        bool additive = pass == 1;
+        std::vector<float> vv;
+        vv.reserve(ps.size() * 36);
+        for (auto& p : ps) {
+            if ((p.additive == 1) != additive) continue;
+            float t = 1.0f - clampf(p.life / p.maxLife, 0, 1);
+            float s = lerpf(p.size0, p.size1, t);
+            float a = p.alpha * (1.0f - t) * (1.0f - t * 0.25f);
+            float cr = std::cos(p.rot), sr = std::sin(p.rot);
+            Vec3 r = camRight * s * 0.5f, u = camUp * s * 0.5f;
+            Vec3 rx = r * cr + u * sr;
+            Vec3 uy = u * cr - r * sr;
+            Vec3 p0 = p.pos - rx - uy, p1 = p.pos + rx - uy, p2 = p.pos + rx + uy, p3 = p.pos - rx + uy;
+            Vec3 pp[4] = {p0, p1, p2, p3};
+            Vec2 uvs[4] = {{0,0},{1,0},{1,1},{0,1}};
+            for (int k = 0; k < 4; k++) {
+                vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
+                vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
+                vv.push_back(p.color.x); vv.push_back(p.color.y); vv.push_back(p.color.z); vv.push_back(a);
+            }
+        }
+        if (vv.empty()) continue;
+        GLuint tex = additive ? (flashTex ? flashTex : softTex) : softTex;
+        size_t vertCount = vv.size() / 9;
+        std::vector<uint32_t> ii(vertCount / 4 * 6);
+        for (size_t i = 0, j = 0; i + 3 < vertCount; i += 4, j += 6) {
+            ii[j]=(uint32_t)i; ii[j+1]=(uint32_t)i+1; ii[j+2]=(uint32_t)i+2;
+            ii[j+3]=(uint32_t)i; ii[j+4]=(uint32_t)i+2; ii[j+5]=(uint32_t)i+3;
+        }
+        glBindVertexArray(vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vv.size() * sizeof(float)), vv.data(), GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(ii.size() * sizeof(uint32_t)), ii.data(), GL_DYNAMIC_DRAW);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glBlendFunc(GL_SRC_ALPHA, additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+        glDrawElements(GL_TRIANGLES, (GLsizei)ii.size(), GL_UNSIGNED_INT, nullptr);
+    }
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glEnable(GL_CULL_FACE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+
+void ParticleSystem::updateDecals(float dt) {
+    for (auto& d : decals) d.life -= dt;
+    decals.erase(std::remove_if(decals.begin(), decals.end(), [](const Decal& d){ return d.life <= 0; }), decals.end());
+    if (decals.size() > 400) decals.erase(decals.begin(), decals.begin() + (decals.size() - 400));
+}
+
+void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
+    if (decals.empty()) return;
+    shader.use();
+    shader.setMat4("uVP", vp);
+    shader.set1i("uTex", 0);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_CULL_FACE);
+    std::vector<float> vv;
+    vv.reserve(decals.size() * 36);
+    for (auto& d : decals) {
+        float a = clampf(d.life / d.maxLife * 3.0f, 0, 1);
+        Vec3 n = normalize(d.normal);
+        Vec3 up = std::fabs(n.y) > 0.9f ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
+        Vec3 t = normalize(cross(up, n));
+        Vec3 b = cross(n, t);
+        float cr = std::cos(d.rot), sr = std::sin(d.rot);
+        Vec3 tt = t * cr + b * sr, bb = b * cr - t * sr;
+        Vec3 c = d.pos + n * 0.015f;
+        Vec3 p0 = c - tt * d.size * 0.5f - bb * d.size * 0.5f;
+        Vec3 p1 = c + tt * d.size * 0.5f - bb * d.size * 0.5f;
+        Vec3 p2 = c + tt * d.size * 0.5f + bb * d.size * 0.5f;
+        Vec3 p3 = c - tt * d.size * 0.5f + bb * d.size * 0.5f;
+        Vec3 pp[4] = {p0, p1, p2, p3};
+        Vec2 uvs[4] = {{0,0},{1,0},{1,1},{0,1}};
+        for (int k = 0; k < 4; k++) {
+            vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
+            vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
+            vv.push_back(d.color.x); vv.push_back(d.color.y); vv.push_back(d.color.z); vv.push_back(a);
+        }
+    }
+    std::vector<uint32_t> ii(vv.size() / 9 / 4 * 6);
+    size_t vertCount = vv.size() / 9;
+    for (size_t i = 0, j = 0; i + 3 < vertCount; i += 4, j += 6) {
+        ii[j]=(uint32_t)i; ii[j+1]=(uint32_t)i+1; ii[j+2]=(uint32_t)i+2;
+        ii[j+3]=(uint32_t)i; ii[j+4]=(uint32_t)i+2; ii[j+5]=(uint32_t)i+3;
+    }
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vv.size() * sizeof(float)), vv.data(), GL_DYNAMIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(ii.size() * sizeof(uint32_t)), ii.data(), GL_DYNAMIC_DRAW);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glDrawElements(GL_TRIANGLES, (GLsizei)ii.size(), GL_UNSIGNED_INT, nullptr);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glEnable(GL_CULL_FACE);
+}
+
+// ------------------------------------------------------------------ shadow map
+
+bool ShadowMap::create(int sz) {
+    if (fbo) { glDeleteFramebuffers(1, &fbo); fbo = 0; }
+    if (tex) { glDeleteTextures(1, &tex); tex = 0; }
+    size = sz;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    float border[4] = {1, 1, 1, 1};
+    glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, border);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, tex, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return st == GL_FRAMEBUFFER_COMPLETE;
+}
+
+void ShadowMap::begin() const {
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glViewport(0, 0, size, size);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glCullFace(GL_FRONT);
+}
+
+void ShadowMap::end(int screenW, int screenH) const {
+    glCullFace(GL_BACK);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, screenW, screenH);
+}
+
+
+Texture loadTextureFile(const char* path, bool repeat, bool mip) {
+    Texture t;
+    Gdiplus::GdiplusStartupInput si;
+    ULONG_PTR tok = 0;
+    if (Gdiplus::GdiplusStartup(&tok, &si, nullptr) != Gdiplus::Ok) return t;
+
+    WCHAR wpath[512];
+    if (MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, 512) <= 0) { Gdiplus::GdiplusShutdown(tok); return t; }
+
+    {
+        Gdiplus::Bitmap bmp(wpath);
+        if (bmp.GetLastStatus() == Gdiplus::Ok && bmp.GetWidth() > 0) {
+            int w = (int)bmp.GetWidth(), h = (int)bmp.GetHeight();
+            Gdiplus::Rect r(0, 0, w, h);
+            Gdiplus::BitmapData bd;
+            if (bmp.LockBits(&r, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &bd) == Gdiplus::Ok) {
+                std::vector<unsigned char> px((size_t)w * h * 4);
+                const unsigned char* src = (const unsigned char*)bd.Scan0;
+                for (int y = 0; y < h; y++) {
+                    const unsigned char* row = src + (size_t)y * bd.Stride;
+                    unsigned char* dst = px.data() + (size_t)y * w * 4;
+                    for (int x = 0; x < w; x++) {
+                        dst[x * 4 + 0] = row[x * 4 + 2];
+                        dst[x * 4 + 1] = row[x * 4 + 1];
+                        dst[x * 4 + 2] = row[x * 4 + 0];
+                        dst[x * 4 + 3] = row[x * 4 + 3];
+                    }
+                }
+                bmp.UnlockBits(&bd);
+                t.id = createTextureRGBA(w, h, px.data(), repeat, mip);
+                t.w = w;
+                t.h = h;
+            }
+        }
+    }
+    Gdiplus::GdiplusShutdown(tok);
+    return t;
+}
+
+void checkGLError(const char* where) {
+    GLenum e = glGetError();
+    if (e != GL_NO_ERROR) {
+        char buf[256];
+        sprintf(buf, "GL error 0x%x at %s\n", e, where);
+        OutputDebugStringA(buf);
+    }
+}
+
+// ------------------------------------------------------------------ post pipeline
+static GLuint makeColorTarget(int w, int h, bool hdr) {
+    GLuint tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    // R11F_G11F_B10F: HDR range at half the memory bandwidth of RGBA16F (no alpha needed)
+    glTexImage2D(GL_TEXTURE_2D, 0, hdr ? GL_R11F_G11F_B10F : GL_RGBA8, w, h, 0, GL_RGBA,
+                 hdr ? GL_FLOAT : GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return tex;
+}
+
+bool PostPipeline::init(int width, int height) {
+    std::string err;
+    if (std::getenv("MW4_NOVSYNC")) {   // benchmarking aid: MW4_NOVSYNC=1 disables vsync
+        typedef BOOL (WINAPI *SwapIntFn)(int);
+        SwapIntFn fn = (SwapIntFn)wglGetProcAddress("wglSwapIntervalEXT");
+        if (fn) fn(0);
+    }
+    if (!brightShader.compile(FULLSCREEN_VS, BRIGHT_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    if (!blurShader.compile(FULLSCREEN_VS, BLUR_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    if (!compositeShader.compile(FULLSCREEN_VS, COMPOSITE_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+
+    float quad[] = {-1, -1, 1, -1, 1, 1, -1, 1};
+    glGenVertexArrays(1, &quadVao);
+    GLuint vbo = 0;
+    glGenBuffers(1, &vbo);
+    glBindVertexArray(quadVao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    glBindVertexArray(0);
+    glDeleteBuffers(1, &vbo);
+
+    if (!resize(width, height)) return false;
+    enabled = true;
+    return true;
+}
+
+bool PostPipeline::resize(int width, int height) {
+    int bdivNew = quality >= 2 ? 2 : 4;
+    if (w == width && h == height && sceneFbo && bw == std::max(1, width / bdivNew)) return true;
+    w = width;
+    h = height;
+    int bdiv = quality >= 2 ? 2 : 4;   // bloom resolution divisor
+    bw = std::max(1, width / bdiv);
+    bh = std::max(1, height / bdiv);
+
+    if (sceneColor) glDeleteTextures(1, &sceneColor);
+    if (sceneDepth) glDeleteTextures(1, &sceneDepth);
+    if (sceneFbo) glDeleteFramebuffers(1, &sceneFbo);
+    if (bloomTex[0]) glDeleteTextures(1, &bloomTex[0]);
+    if (bloomTex[1]) glDeleteTextures(1, &bloomTex[1]);
+    if (bloomFbo[0]) glDeleteFramebuffers(1, &bloomFbo[0]);
+    if (bloomFbo[1]) glDeleteFramebuffers(1, &bloomFbo[1]);
+
+    sceneColor = makeColorTarget(w, h, true);
+    glGenTextures(1, &sceneDepth);
+    glBindTexture(GL_TEXTURE_2D, sceneDepth);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, w, h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    glGenFramebuffers(1, &sceneFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneColor, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return false;
+    }
+
+    for (int i = 0; i < 2; i++) {
+        bloomTex[i] = makeColorTarget(bw, bh, true);
+        glGenFramebuffers(1, &bloomFbo[i]);
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTex[i], 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            return false;
+        }
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return true;
+}
+
+void PostPipeline::begin() {
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+    glViewport(0, 0, w, h);
+}
+
+void PostPipeline::end(const Vec4& grade, const Vec3& vignetteColor, float vignetteAmt, float time, float exposure) {
+    (void)vignetteColor;
+    static int dbg = std::getenv("MW4_DBG") ? std::atoi(std::getenv("MW4_DBG")) : 0;
+    bool doBloom = quality >= 1 && !(dbg & 2);
+    if (doBloom) {
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        glBindVertexArray(quadVao);
+
+        // bright pass -> bloomFbo[0]
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[0]);
+        glViewport(0, 0, bw, bh);
+        brightShader.use();
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, sceneColor);
+        brightShader.set1i("uScene", 0);
+        brightShader.set1f("uThreshold", quality >= 2 ? 1.20f : 1.40f);
+        brightShader.set1f("uKnee", 0.50f);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+
+        // separable blur
+        int passes = quality >= 2 ? 2 : 1;
+        blurShader.use();
+        blurShader.set1i("uTex", 0);
+        for (int p = 0; p < passes; p++) {
+            float spread = 1.0f + p * 1.6f;
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[1]);
+            glBindTexture(GL_TEXTURE_2D, bloomTex[0]);
+            blurShader.set2f("uDir", spread / (float)bw, 0.0f);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[0]);
+            glBindTexture(GL_TEXTURE_2D, bloomTex[1]);
+            blurShader.set2f("uDir", 0.0f, spread / (float)bh);
+            glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+        }
+    }
+
+    // composite to the screen
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, outW > 0 ? outW : w, outH > 0 ? outH : h);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    compositeShader.use();
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, sceneColor);
+    compositeShader.set1i("uScene", 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, bloomTex[0]);
+    compositeShader.set1i("uBloom", 1);
+    compositeShader.set1f("uBloomAmount", doBloom ? bloomAmt : 0.0f);
+    compositeShader.set1f("uExposure", exposure);
+    compositeShader.set1f("uTime", time);
+    compositeShader.set1f("uVignette", vignetteAmt);
+    compositeShader.set1f("uGrain", 0.0f);
+    compositeShader.set1f("uSat", 1.14f);
+    compositeShader.set1f("uContrast", 0.30f);
+    compositeShader.set1f("uFxaa", (quality >= 1 && !(dbg & 1)) ? 1.0f : 0.0f);
+    compositeShader.set3f("uGradeTint", Vec3(grade.x, grade.y, grade.z));
+    compositeShader.set2f("uTexel", 1.0f / (float)w, 1.0f / (float)h);
+    glBindVertexArray(quadVao);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE0);
+    glEnable(GL_DEPTH_TEST);
+}
+
+void PostPipeline::destroy() {
+    if (sceneColor) glDeleteTextures(1, &sceneColor);
+    if (sceneDepth) glDeleteTextures(1, &sceneDepth);
+    if (sceneFbo) glDeleteFramebuffers(1, &sceneFbo);
+    for (int i = 0; i < 2; i++) {
+        if (bloomTex[i]) glDeleteTextures(1, &bloomTex[i]);
+        if (bloomFbo[i]) glDeleteFramebuffers(1, &bloomFbo[i]);
+    }
+    if (quadVao) glDeleteVertexArrays(1, &quadVao);
+    brightShader.destroy();
+    blurShader.destroy();
+    compositeShader.destroy();
+    sceneColor = sceneDepth = sceneFbo = quadVao = 0;
+    bloomTex[0] = bloomTex[1] = bloomFbo[0] = bloomFbo[1] = 0;
+    enabled = false;
+}
