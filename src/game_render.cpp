@@ -604,8 +604,10 @@ void Game::drawHUD(const Mat4& vp) {
     float len = 9.0f;
     float adsE = adsCurve(adsT);
     float chA = 0.92f * (1.0f - adsCurve(adsE / 0.55f)) * (1.0f - scopeFade);   // hip crosshair fades out during the transition
+    if (curWeapon == 2) chA = std::max(chA, 0.75f);   // M134 braced ADS pose: irons no longer line up, keep the crosshair visible
     {   // style / color / size come from the settings (menu.cpp)
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
+        if (curWeapon == 2) chDotA = std::max(chDotA, 0.75f);
         drawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);
     }
 
