@@ -7,6 +7,11 @@
 #include <algorithm>
 #include <string>
 
+static const float SNIPER_HEAD_DAMAGE = 599.0f;   // M24 headshot (replaces 115 * 2.6 = 299)
+static const float LAUNCHER_DMG = 210.0f;         // M320 blast damage (+40%)
+static const float LAUNCHER_RADIUS = 7.2f;
+static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
+
 void Game::resetGame() {
     enemies.clear();
     casings.clear();
@@ -688,7 +693,9 @@ void Game::tryFire() {
             hudFxBulletHit();
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
-            damageEnemy(enemies[ei], def.damage * mult * falloff(et), mult > 2.0f, end);
+            float hitDmg = def.damage * mult * falloff(et);
+            if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 599 instead of 299
+            damageEnemy(enemies[ei], hitDmg, mult > 2.0f, end);
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;
             hudFxBulletHit();
@@ -717,8 +724,9 @@ void Game::tryFire() {
         g.vel = dirv * speed + Vec3(0.0f, 0.5f * grav * (dist / speed), 0.0f) + player.vel * 0.3f;   // lob so the arc lands on the crosshair
         g.fuse = 4.0f;
         g.impact = true;
-        g.radius = 5.5f;
-        g.dmg = 150.0f;
+        g.radius = LAUNCHER_RADIUS;
+        g.dmg = LAUNCHER_DMG;
+        g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
         grenadesList.push_back(g);
         if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
         for (int i = 0; i < 6; i++) {       // breech smoke
@@ -1246,7 +1254,7 @@ void Game::spawnSupplyDrop() {
     audio.play(SND_UI, 0.4f, -0.2f);
 }
 
-void Game::explode(const Vec3& pos, float radius, float maxDmg) {
+void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxDmg) {
     audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 1.0f);
     alertEnemies(pos, 60.0f);
 
@@ -1264,7 +1272,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg) {
     if (pd < 8.0f && state == ST_PLAY) audio.playTinnitus(1.0f + 2.0f * (1.0f - pd / 8.0f));   // ear ringing after a close blast
     { float sk = clampf(1.0f - pd / 32.0f, 0.0f, 1.0f); player.shake = std::min(1.3f, player.shake + sk * (0.45f + 0.75f * sk)); }   // camera shake falls off with distance
 
-    hfx.srcTag = radius < 6.5f ? "M320" : "FRAG";     // kill feed label
+    hfx.srcTag = explodeIsLauncher ? "M320" : "FRAG";     // kill feed label
     for (auto& e : enemies) {
         if (!e.alive || !explodeHurtEnemies) continue;     // (boss rockets / acid do not hurt their own side)
         float d = length(e.pos - pos);
@@ -1276,7 +1284,8 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg) {
     hfx.srcTag = nullptr;
     float pr = radius * (7.0f / 8.0f);
     if (pd < pr && state == ST_PLAY) {
-        damagePlayer(maxDmg * (58.0f / 165.0f) * (1.0f - pd / pr), pos);
+        float pm = playerMaxDmg >= 0.0f ? playerMaxDmg : maxDmg * (58.0f / 165.0f);
+        damagePlayer(pm * (1.0f - pd / pr), pos);
     }
 }
 
@@ -1372,7 +1381,9 @@ void Game::updateGrenades(float dt) {
             }
             if (boom || g.fuse <= 0.0f) {
                 g.alive = false;
-                explode(boom ? at : g.pos, g.radius, g.dmg);
+                explodeIsLauncher = true;
+                explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
+                explodeIsLauncher = false;
                 continue;
             }
             Particle p;     // smoke trail
@@ -1417,7 +1428,7 @@ void Game::updateGrenades(float dt) {
 
         if (g.fuse <= 0) {
             g.alive = false;
-            explode(g.pos, g.radius, g.dmg);
+            explode(g.pos, g.radius, g.dmg, g.selfDmg);
         }
         (void)prev;
     }

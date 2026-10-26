@@ -77,12 +77,12 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "M4A1 CARBINE", 30, 180, 300, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1 },
     { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0 },
     { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 68.0f, 0, 1, 0 },
-    { "M24 SNIPER",    5,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
+    { "M24 SNIPER",    3,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0 },
     // 12 gauge: 9 pellets, each 13 dmg, so a point-blank blast is 117 but the pattern falls apart fast
     { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0 },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 1,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 },
+    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
     { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1 },
     // 7.62x39: heavy hitter, heavy climb, irons
@@ -286,6 +286,7 @@ struct Grenade {
     bool alive = true;
     bool impact = false;           // detonate on contact (40mm launcher) instead of on a fuse
     float radius = 8.0f, dmg = 165.0f;
+    float selfDmg = -1.0f;         // player self damage at the centre (negative = old maxDmg * 58/165 formula)
 };
 
 struct Pickup {
@@ -422,7 +423,7 @@ private:
     float adsDuration(int w) const;   // seconds for a full hip -> ADS transition
     void throwGrenade();
     void melee();
-    void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f);
+    void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
     void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos);
     void damagePlayer(float dmg, const Vec3& source);
     void killPlayer();
@@ -723,6 +724,7 @@ private:
     std::vector<PowerupDrop> powerupDrops;
     std::vector<ActivePowerup> activePowerups;
     bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
+    bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
