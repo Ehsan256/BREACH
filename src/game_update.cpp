@@ -175,7 +175,8 @@ void Game::startWave() {
     wave++;
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
-        toSpawn = std::min(6 + wave * 2, 26);
+        toSpawn = std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 60))));
+        toSpawn = std::min(toSpawn, 600);
         spawnTimer = 0.15f;
         bannerTimer = 4.2f;
         waveClear = false;
@@ -1578,7 +1579,7 @@ void Game::updateWaves(float dt) {
         if (wave <= 0) return;
         if (toSpawn > 0) {
             spawnTimer -= dt;
-            int cap = std::min(9 + wave * 2, 26);
+            int cap = std::min(9 + wave * 2, ZOMBIE_ALIVE_CAP_MAX);
             if (spawnTimer <= 0 && aliveEnemies() < cap) {
                 spawnZombie();
                 toSpawn--;

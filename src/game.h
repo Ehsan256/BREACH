@@ -132,6 +132,12 @@ enum EnemyType { ET_RIFLEMAN = 0, ET_HEAVY, ET_SNIPER, ET_RUSHER, ET_MEDIC, ET_B
 // zombie kinds (Enemy::zKind). 0-2 are the original shambler / runner / brute, 3-5 the specials (zombie.cpp)
 enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER, ZK_COUNT };
 
+// zombie tuning constants (defined in zombie_ext.cpp)
+extern const float ZOMBIE_HP_GROWTH;
+extern const float ZOMBIE_COUNT_GROWTH;
+extern const int MAX_ZOMBIES_ALIVE;
+extern const int ZOMBIE_ALIVE_CAP_MAX;
+
 struct Enemy {
     Vec3 pos;
     Vec3 lastSeen;
@@ -384,6 +390,7 @@ private:
     void enemyThink(Enemy& e, float dt);
     void enemyShoot(Enemy& e);
     void zombieThink(Enemy& e, float dt);
+    float zombieHpBase(int wave) const;   // base health of a wave-1 shambler, grown by ZOMBIE_HP_GROWTH per wave
     void spawnZombie();
     void spawnEnemy();
     void buildNavGrid();

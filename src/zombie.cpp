@@ -10,6 +10,10 @@
 // claw at them when in reach and soak damage. Round difficulty comes from wave.
 // Special zombies (plan 5.3): SPITTER (ranged acid glob), TANK (charges, shrugs body shots), EXPLODER (swells, blows up).
 // Unlock schedule (zombie rounds):  runner 3, brute 5 (unchanged) | spitter 4 | exploder 6 | tank 8
+float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then +20% of the current health every wave
+    return 355.0f * std::pow(ZOMBIE_HP_GROWTH, (float)std::min(std::max(w, 1) - 1, 60));
+}
+
 void Game::spawnZombie() {
     Vec3 p = aiPickSpawn(16.0f);
 
@@ -48,9 +52,8 @@ void Game::spawnZombie() {
     e.zKind = kind;
     e.scale = enemyScaleFor(0, true, kind);
 
-    // zombies are 5x tougher than the base values below
-    const float ZOMBIE_HP_MULT = 5.0f;
-    const float hpBase = (62.0f + std::min(wave * 9.0f, 240.0f)) * ZOMBIE_HP_MULT;
+    // zombie base health grows +20% per wave (zombieHpBase); the per-kind multipliers below sit on top of it
+    const float hpBase = zombieHpBase(wave);
     if (kind == ZK_TANK) {
         e.health = e.maxHealth = hpBase * 5.0f * difficultyHealth;
         e.speed = 1.7f * difficultySpeed;
@@ -62,8 +65,8 @@ void Game::spawnZombie() {
         e.health = e.maxHealth = hpBase * 0.75f * difficultyHealth;
         e.speed = (2.1f + std::min(wave * 0.04f, 0.5f)) * difficultySpeed;
     } else if (kind == 2) {
-        e.health = e.maxHealth = hpBase * 3.4f * difficultyHealth;
-        e.speed = 1.45f * difficultySpeed;
+        e.health = e.maxHealth = hpBase * 1.6f * difficultyHealth;
+        e.speed = 2.7f * difficultySpeed;
     } else if (kind == 1) {
         e.health = e.maxHealth = hpBase * 0.8f * difficultyHealth;
         e.speed = (4.35f + std::min(wave * 0.05f, 0.7f)) * difficultySpeed;
@@ -137,7 +140,7 @@ void Game::zombieThink(Enemy& e, float dt) {
             e.attackT = e.zKind == 2 ? 1.5f : (e.zKind == 1 ? 0.95f : 1.15f);
             e.swingT = 0.3f;
             if (!e.passive) {
-                float dmg = (e.zKind == 2 ? 30.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * difficultyDamage;
+                float dmg = (e.zKind == 2 ? 40.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * difficultyDamage;
                 if (localTarget) {
                     damagePlayer(dmg, e.pos);
                 } else if (net.active() && net.isHost()) {
