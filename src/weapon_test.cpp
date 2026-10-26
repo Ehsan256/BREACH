@@ -547,6 +547,246 @@ int Game::runReloadTests() {
         mouseDown[1] = false; tick(60);
     }
 
+    // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
+    {
+        report("weapon table: 10 weapons, new ones present", WEAPON_COUNT == 10 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+               WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
+
+        // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
+        bool finite = true; int badW = -1;
+        for (int wi = 0; wi < WEAPON_COUNT && finite; wi++) {
+            for (int mode = 0; mode < 3 && finite; mode++) {
+                resetAll(); selectWeapon(wi); setAmmo(wi, mode == 1 ? 0 : WEAPONS[wi].magSize / 2, 200); tick(20);
+                if (mode == 0) mouseDown[1] = true;
+                if (mode == 1) press('R');
+                if (mode == 2) player.sprinting = true;
+                for (int i = 0; i < 400; i++) {
+                    tick(1);
+                    for (int k = 0; k < 16; k++) if (!std::isfinite(vm.model.m[k]) || !std::isfinite(vm.handM.m[k]) || !std::isfinite(vm.magM.m[k])) finite = false;
+                }
+                if (!finite) badW = wi;
+                mouseDown[1] = false; player.sprinting = false;
+            }
+        }
+        report("all 10 weapons: viewmodel matrices finite in idle / ADS / reload / sprint", finite, "bad weapon %d", badW);
+
+        // number keys: 1..9 and 0 select every weapon
+        bool keysOk = true;
+        for (int i = 0; i < WEAPON_COUNT; i++) {
+            resetAll(); selectWeapon(i == 0 ? 1 : 0);
+            press(i < 9 ? (char)('1' + i) : '0'); tick(1);
+            if (curWeapon != i) keysOk = false;
+        }
+        report("keys 1-9 and 0 select all weapons", keysOk, "last cur %d", curWeapon);
+
+        // ---- auto reload
+        resetAll(); selectWeapon(0); setAmmo(0, 2, 60); tick(30);
+        int starts = 0; bool prevR = false; int tot0 = total(0);
+        mousePressed[0] = true; mouseDown[0] = true; tick(1);            // bang 1
+        mouseDown[0] = false;
+        for (int i = 0; i < 200; i++) {
+            if (i == 6) { mousePressed[0] = true; mouseDown[0] = true; }   // bang 2 empties the magazine
+            else if (i == 7) { mouseDown[0] = false; }
+            tick(1);
+            if (W(0).reloading && !prevR) starts++;
+            prevR = W(0).reloading;
+        }
+        report("auto reload: starts once after the last shot, mag full, ammo conserved",
+               starts == 1 && W(0).mag == 30 && !W(0).reloading && total(0) == tot0 - 2, "starts %d mag %d total %d", starts, W(0).mag, total(0));
+
+        resetAll(); selectWeapon(0); setAmmo(0, 1, 0); tick(30);
+        mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(90);
+        report("auto reload: no reserve = no reload (gun stays empty)", !W(0).reloading && W(0).mag == 0 && W(0).reserve == 0, "mag %d", W(0).mag);
+
+        {   // delay of ~0.25 s
+            resetAll(); selectWeapon(0); setAmmo(0, 1, 60); tick(30);
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            float t = 0; while (!W(0).reloading && t < 2.0f) { tick(1); t += DT; }
+            report("auto reload: waits about 0.25 s after the empty shot", t > 0.2f && t < 0.45f, "ms %d", (int)(t * 1000));
+        }
+        {   // switch cancels it cleanly, switching back reloads again, ammo conserved
+            resetAll(); selectWeapon(0); setAmmo(0, 1, 60); tick(30);
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            while (!W(0).reloading) tick(1);
+            tick(20);
+            press('2'); tick(1);
+            bool cancelled = !W(0).reloading && W(0).mag == 0 && W(0).reserve == 60;
+            tick(60);
+            bool stayed = !W(0).reloading && W(0).mag == 0;       // not reloading in the background
+            press('1'); tick(1);
+            float t = 0; while (!W(0).reloading && t < 2.0f) { tick(1); t += DT; }
+            while (W(0).reloading) tick(1);
+            report("auto reload: weapon switch cancels it; switching back reloads again, no ammo lost",
+                   cancelled && stayed && t < 1.0f && W(0).mag == 30 && W(0).reserve == 30, "cancelled %d stayed %d mag %d res %d", cancelled, stayed, W(0).mag, W(0).reserve);
+        }
+        {   // sprinting does not start it (no flicker), it starts when the sprint ends
+            resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(60);
+            bool held = !W(0).reloading;
+            player.sprinting = false; tick(30);
+            report("auto reload: not while sprinting, starts afterwards", held && W(0).reloading, "held %d", held);
+        }
+        {   // fire pressed on an empty gun: one dry click, reload begins at once
+            resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(2); player.sprinting = false;
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            report("fire on an empty gun with reserve: dry click, then the reload starts immediately", W(0).reloading, "reloading %d", W(0).reloading);
+        }
+
+        // ---- shotgun: shell-by-shell reload
+        {
+            resetAll(); selectWeapon(5); setAmmo(5, 0, 30); tick(20);
+            press('R'); tick(1);
+            int prev = W(5).mag, steps = 0; float firstT = -1, t = 0; bool mono = true;
+            while (W(5).reloading && t < 12.0f) {
+                tick(1); t += DT;
+                if (W(5).mag != prev) { if (W(5).mag != prev + 1) mono = false; steps++; if (firstT < 0) firstT = t; prev = W(5).mag; }
+            }
+            report("SPAS reload: 7 shells one at a time (+1 each), total conserved, ~0.5 s per shell",
+                   steps == 7 && mono && W(5).mag == 7 && W(5).reserve == 23 && firstT > 0.65f && firstT < 0.95f && t > 4.0f && t < 5.0f,
+                   "steps %d first %d ms total %d ms", steps, (int)(firstT * 1000), (int)(t * 1000));
+            // fire interrupts it and keeps the loaded shells
+            resetAll(); selectWeapon(5); setAmmo(5, 1, 30); tick(20);
+            press('R'); tick(1);
+            float t2 = 0; while (W(5).mag < 4 && t2 < 6.0f) { tick(1); t2 += DT; }
+            int loaded = W(5).mag, resBefore = W(5).reserve;
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            report("SPAS: firing interrupts shell loading, loaded shells are kept",
+                   !W(5).reloading && loaded >= 4 && W(5).mag == loaded - 1 && W(5).reserve == resBefore, "loaded %d mag %d res %d", loaded, W(5).mag, W(5).reserve);
+            // switch interrupts it too
+            resetAll(); selectWeapon(5); setAmmo(5, 0, 30); tick(20);
+            press('R'); tick(1);
+            t2 = 0; while (W(5).mag < 2 && t2 < 4.0f) { tick(1); t2 += DT; }
+            press('1'); tick(1);
+            report("SPAS: weapon switch interrupts shell loading, shells kept, total conserved",
+                   !W(5).reloading && W(5).mag >= 2 && W(5).mag + W(5).reserve == 30, "mag %d res %d", W(5).mag, W(5).reserve);
+            // pump: no second shot before the rack finished
+            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); tick(20);
+            mousePressed[0] = true; mouseDown[0] = true; tick(1);
+            int m1 = W(5).mag; bool blocked = true;
+            for (int i = 0; i < 40; i++) { mousePressed[0] = true; mouseDown[0] = true; tick(1); if (W(5).mag != m1) blocked = false; }
+            mouseDown[0] = false;
+            report("SPAS: cannot fire again during the pump rack", blocked && m1 == 6, "mag %d", W(5).mag);
+            // pellets: an enemy at 6 m takes several pellets
+            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 19); e.passive = true; e.health = e.maxHealth = 400; enemies.push_back(e);
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            float dmg = 400.0f - enemies[0].health;
+            report("SPAS: pellet spread hits an enemy at 6 m for several pellets (13 dmg each)", dmg >= 3 * 13.0f * 0.6f && dmg <= 9 * 13.0f + 1.0f, "damage %d", (int)dmg);
+            enemies.clear();
+        }
+
+        // ---- M320 launcher
+        {
+            resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            enemies.clear(); Enemy e; e.pos = Vec3(0, 0, -5); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e);
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            bool spawned = grenadesList.size() == 1 && grenadesList[0].impact && W(6).mag == 0;
+            int n = 0;
+            while (!grenadesList.empty() && n < 400) { updateGrenades(DT); n++; }
+            float hurt = 1000.0f - enemies[0].health;
+            report("M320: fires an arcing impact grenade that detonates and hurts an enemy at 30 m",
+                   spawned && grenadesList.empty() && hurt > 50.0f && n < 200, "spawned %d dmg %d frames %d", spawned, (int)hurt, n);
+            enemies.clear();
+            int st = 0; bool pr = false;
+            for (int i = 0; i < 400; i++) { tick(1); if (W(6).reloading && !pr) st++; pr = W(6).reloading; }
+            report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 1 && W(6).reserve == 8 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
+            // close wall: explosion near the player hurts the player
+            resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 21), Vec3(8, 6, 22)}); buildCollisionGrid();
+            float hp0 = player.health;
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            n = 0; while (!grenadesList.empty() && n < 200) { updateGrenades(DT); n++; }
+            colliders.clear(); buildCollisionGrid();
+            report("M320: explosion at a wall 3 m away hurts the player (self damage)", player.health < hp0 - 10.0f, "hp %d -> %d", (int)hp0, (int)player.health);
+        }
+
+        // ---- ammo pickups / start loadout cover the new weapons
+        {
+            resetAll();
+            for (int i = 0; i < WEAPON_COUNT; i++) W(i).reserve = 0;
+            Pickup pk; pk.pos = player.pos; pk.type = 0; pk.life = 10.0f; pickups.clear(); pickups.push_back(pk);
+            updatePickups(DT);
+            bool ok = true;
+            for (int i = 0; i < WEAPON_COUNT; i++) if (WEAPONS[i].magSize > 0 && W(i).reserve <= 0) ok = false;
+            report("ammo pickup refills reserves of all weapons incl. SPAS, M320, MP7, AK-47, Deagle", ok, "spas %d m320 %d mp7 %d ak %d", W(5).reserve, W(6).reserve, W(7).reserve, W(8).reserve);
+            bool start = true;
+            resetAll();
+            for (int i = 0; i < WEAPON_COUNT; i++) if (W(i).mag != WEAPONS[i].magSize || W(i).reserve != WEAPONS[i].startReserve) start = false;
+            report("start loadout covers all weapons", start, "ok %d", start);
+        }
+    }
+
+    // ---- combat feedback (hud_fx.cpp): armor, regen rule, combo, damage numbers, kill feed, accuracy
+    {
+        resetAll(); gameMode = MODE_SURVIVAL; enemies.clear(); hfx.dbg = 0;
+        // armor soaks 60% of a hit until it runs out
+        player.armor = 100.0f; player.health = 100.0f;
+        damagePlayer(50.0f, player.pos + Vec3(0, 0, -5));
+        report("armor: 50 dmg hit with a full vest costs 20 HP and 30 vest points", std::fabs(player.health - 80.0f) < 0.01f && std::fabs(player.armor - 70.0f) < 0.01f, "hp %d armor %d", (int)player.health, (int)player.armor);
+        player.armor = 10.0f; player.health = 100.0f;
+        damagePlayer(50.0f, player.pos + Vec3(0, 0, -5));
+        report("armor: a nearly empty vest absorbs only what it has left (10 pts), the rest hurts", std::fabs(player.health - 60.0f) < 0.01f && player.armor <= 0.01f, "hp %d armor %d", (int)player.health, (int)player.armor);
+        player.armor = 0.0f; player.health = 100.0f;
+        damagePlayer(25.0f, player.pos + Vec3(0, 0, -5));
+        report("armor: without a vest the full damage lands", std::fabs(player.health - 75.0f) < 0.01f, "hp %d", (int)player.health);
+        report("damage direction arcs are recorded and merge when the attacker stays in the same direction", dmgInds.size() == 1, "arcs %d", (int)dmgInds.size());
+        // regen rule per mode
+        resetAll(); gameMode = MODE_SURVIVAL; player.health = 30.0f; player.lastDamage = 6.0f;
+        for (int i = 0; i < 60; i++) updateHealthRegen(DT);
+        report("regen: survival keeps the legacy rule (5 s delay, fast, up to 100)", player.health > 40.0f, "hp %d", (int)player.health);
+        for (int i = 0; i < 60 * 8; i++) updateHealthRegen(DT);
+        report("regen: legacy rule reaches full health", player.health >= 99.9f, "hp %d", (int)player.health);
+        resetAll(); gameMode = MODE_ZOMBIE; player.health = 30.0f; player.lastDamage = 6.0f;
+        for (int i = 0; i < 60; i++) updateHealthRegen(DT);
+        report("regen: zombie waits 10 s after the last hit", std::fabs(player.health - 30.0f) < 0.01f, "hp %d", (int)player.health);
+        player.lastDamage = 11.0f;
+        for (int i = 0; i < 60 * 3; i++) updateHealthRegen(DT);
+        report("regen: zombie regenerates slowly after the delay", player.health > 35.0f && player.health < 50.0f, "hp %d", (int)player.health);
+        for (int i = 0; i < 60 * 30; i++) updateHealthRegen(DT);
+        report("regen: zombie regen stops at 60%", std::fabs(player.health - 60.0f) < 0.01f, "hp %d", (int)player.health);
+        gameMode = MODE_SURVIVAL;
+        // damage numbers stack, kill feed, combo multiplier, accuracy
+        resetAll(); enemies.clear();
+        Enemy a; a.pos = Vec3(0, 0, 10); a.passive = true; a.health = a.maxHealth = 1000; a.netId = 901; a.armorMul = 1.0f; enemies.push_back(a);
+        creditKill = true;
+        damageEnemy(enemies[0], 20.0f, false, Vec3(0, 1.4f, 10));
+        damageEnemy(enemies[0], 20.0f, false, Vec3(0, 1.4f, 10));
+        report("damage numbers: two quick hits on one target stack into one number", hfx.nums.size() == 1 && std::fabs(hfx.nums[0].amount - 40.0f) < 0.5f, "numbers %d amount %d", (int)hfx.nums.size(), hfx.nums.empty() ? 0 : (int)hfx.nums[0].amount);
+        report("hit marker pops on a hit", hfx.hmT > 0.0f && !hfx.hmKill, "t %d", (int)(hfx.hmT * 100));
+        enemies.clear();
+        wave = 1; score = 0; hfx.combo = 0; hfx.streak = 0; hfx.lastKillTime = -99.0f;
+        // (lethal damageEnemy builds GL meshes, so the kill bookkeeping is driven directly here)
+        Enemy b; b.pos = Vec3(0, 0, 10); b.netId = 902; b.faceId = 6;
+        float t0 = gameTime;
+        int g1 = hudFxKillScore(false);
+        hudFxEnemyHit(b, 50.0f, false, Vec3(0, 1.4f, 10), true, true);
+        gameTime = t0 + 1.0f;
+        int g2 = hudFxKillScore(false);
+        hudFxEnemyHit(b, 50.0f, true, Vec3(0, 1.4f, 10), true, true);
+        report("combo: first kill 105 points, second kill inside 4 s is x1.1 (115.5 rounds to 116)", g1 == 105 && g2 == 116, "first %d second %d", g1, g2);
+        report("combo: a double kill banner is queued", !hfx.banners.empty() && hfx.banners[0].text == "DOUBLE KILL", "banners %d", (int)hfx.banners.size());
+        report("kill feed records both kills, newest first, with the headshot flag", hfx.killFeed.size() == 2 && hfx.killFeed[0].byYou && hfx.killFeed[0].head && !hfx.killFeed[1].head, "entries %d", (int)hfx.killFeed.size());
+        report("kill hit marker is the red kill variant", hfx.hmKill && hfx.hmT > 0.3f, "kill %d", hfx.hmKill);
+        gameTime = t0 + 10.0f;
+        int g3 = hudFxKillScore(true);
+        report("combo resets after the 4 s window (headshot kill = 150 + wave bonus 5)", g3 == 155 && hfx.combo == 1, "gain %d combo %d", g3, hfx.combo);
+        hfx.streak = 0; hfx.banners.clear();
+        for (int i = 0; i < 5; i++) { gameTime += 1.0f; hudFxKillScore(false); }
+        report("kill streak 5 raises a KILLING SPREE banner", hfx.streak == 5 && hfx.banners[0].text == "KILLING SPREE", "streak %d", hfx.streak);
+        enemies.clear();
+        hfx.stats.shotsFired = 1; hfx.stats.shotsHit = 0; hfx.lastHitShot = -1;
+        hudFxBulletHit(); hudFxBulletHit(); hudFxBulletHit();
+        report("accuracy: nine pellets of one blast count as one hit", hfx.stats.shotsHit == 1 && accuracyPct() == 100, "hits %d acc %d", hfx.stats.shotsHit, accuracyPct());
+        // pickups: vest grants armor, full vest does not waste the pickup
+        resetAll(); pickups.clear();
+        Pickup v; v.pos = player.pos; v.type = 3; v.armor = ARMOR_VEST; v.life = 10.0f; pickups.push_back(v);
+        updatePickups(DT);
+        report("armor vest pickup grants vest points", std::fabs(player.armor - ARMOR_VEST) < 0.01f && pickups.empty(), "armor %d left %d", (int)player.armor, (int)pickups.size());
+        player.armor = 100.0f; pickups.push_back(v);
+        updatePickups(DT);
+        report("armor vest is left on the ground when the vest is already full", pickups.size() == 1, "left %d", (int)pickups.size());
+        pickups.clear();
+    }
+
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

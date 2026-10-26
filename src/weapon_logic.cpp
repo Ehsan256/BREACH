@@ -11,15 +11,31 @@ const ReloadProfile PROF_G22    = {0.22f, 0.30f, 0.28f, 0.20f, 0.34f, false, 0.2
 const ReloadProfile PROF_M134   = {0.26f, 0.36f, 0.26f, 0.12f, 0.00f, false, 0.20f, 0.64f, 0.50f, false, 0};
 // bolt action: open bolt, grab rounds, load them, close bolt (0.14 of the time is always spent on the bolt)
 const ReloadProfile PROF_M24    = {0.20f, 0.24f, 0.34f, 0.08f, 0.14f, true,  0.20f, 0.60f, 0.45f, true,  1};
-// pump shotgun: shells in hand, pump at the end
-const ReloadProfile PROF_PUMP   = {0.15f, 0.25f, 0.45f, 0.05f, 0.10f, true,  0.20f, 0.60f, 0.45f, true,  1};
+// pump shotgun: open the loading port, one shell per SHELL_TIME (see computeDurations), pump when it was empty
+const ReloadProfile PROF_PUMP   = {0.0f, 0.0f, 0.0f, 0.0f, 0.35f, false, 0.0f, 0.0f, 0.30f, false, 1, true};
+// break-open launcher: open + eject casing, take a round, load it, close the breech (always)
+const ReloadProfile PROF_M320   = {0.30f, 0.25f, 0.25f, 0.08f, 0.12f, true,  0.0f, 0.55f, 0.50f, false, 1};
+const ReloadProfile PROF_MP7    = {0.22f, 0.30f, 0.26f, 0.20f, 0.26f, false, 0.22f, 0.62f, 0.42f, false, 0};
+const ReloadProfile PROF_AK     = {0.24f, 0.30f, 0.26f, 0.20f, 0.40f, false, 0.22f, 0.62f, 0.42f, false, 0};
+const ReloadProfile PROF_DEAGLE = {0.22f, 0.30f, 0.28f, 0.20f, 0.30f, false, 0.22f, 0.62f, 0.40f, false, 0};
+const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
 
 float baseTime(int wi) { return WEAPONS[wi].reloadTime; }
 
-void computeDurations(ReloadState& r, int wi) {
+void computeDurations(ReloadState& r, int wi, int mag = 0, int reserve = 1 << 20) {
     const ReloadProfile& p = reloadProfile(wi);
     float T = baseTime(wi);
     for (int i = 0; i < RP_COUNT; i++) r.dur[i] = 0;
+    if (p.shell) {
+        r.shellN = std::max(1, std::min(WEAPONS[wi].magSize - mag, reserve));
+        r.dur[RP_MAG_OUT] = SHELL_OPEN;
+        r.dur[RP_MAG_SWAP] = r.shellN * SHELL_TIME;
+        r.dur[RP_CHARGE] = r.empty ? p.charge : 0.0f;
+        r.dur[RP_RETURN] = SHELL_RET;
+        r.total = 0;
+        for (int i = RP_MAG_OUT; i <= RP_RETURN; i++) r.total += r.dur[i];
+        return;
+    }
     r.dur[RP_MAG_OUT]  = p.out * T;
     r.dur[RP_MAG_SWAP] = p.swap * T;
     r.dur[RP_MAG_IN]   = p.in * T;
@@ -60,6 +76,21 @@ int collectEvents(WeaponState& w, int wi) {
     if (!p.boltOpenSnd) fire(RE_MAG_CLEAR, tSwap);
     if (p.magKind == 0) fire(RE_DROP_MAG, tSwap + p.dropAt * r.dur[RP_MAG_SWAP]);
     float tInEnd = reloadPhaseStart(r, RP_MAG_IN) + r.dur[RP_MAG_IN];
+    if (p.shell) {
+        // one shell at a time: each is committed (ammo +1) when it is pushed in; COMMIT = the last one
+        float t0 = r.dur[RP_MAG_OUT];
+        while (r.shellDone < r.shellN && r.t >= t0 + (r.shellDone + 1) * SHELL_TIME - 1e-5f) {
+            if (!r.dbgFrozen && w.reserve > 0 && w.mag < WEAPONS[wi].magSize) { w.mag++; w.reserve--; }
+            r.shellDone++;
+            ev |= RE_SHELL;
+        }
+        if (r.shellDone >= r.shellN && !(r.fired & RE_COMMIT)) {
+            r.fired |= RE_COMMIT; ev |= RE_COMMIT;
+            if (!r.dbgFrozen) { r.committed = true; r.commitCount = 1; }
+        }
+        if (r.dur[RP_CHARGE] > 0) fire(RE_CHARGE, reloadPhaseStart(r, RP_CHARGE) + p.chargeSndAt * r.dur[RP_CHARGE]);
+        return ev;
+    }
     if (!(r.fired & RE_COMMIT) && r.t >= tInEnd) {
         r.fired |= RE_COMMIT;
         ev |= RE_COMMIT;
@@ -85,7 +116,12 @@ const ReloadProfile& reloadProfile(int wi) {
         case 1: return PROF_G22;
         case 2: return PROF_M134;
         case 3: return PROF_M24;
-        default: return PROF_PUMP;
+        case 5: return PROF_PUMP;
+        case 6: return PROF_M320;
+        case 7: return PROF_MP7;
+        case 8: return PROF_AK;
+        case 9: return PROF_DEAGLE;
+        default: return PROF_M4;
     }
 }
 
@@ -98,11 +134,11 @@ float reloadPhaseStart(const ReloadState& r, int phase) {
 int reloadStart(WeaponState& w, int wi) {
     if (wi < 0 || wi >= WEAPON_COUNT) return 0;
     const WeaponDef& d = WEAPONS[wi];
-    if (d.kind != 0 || d.magSize <= 0) return 0;
+    if ((d.kind != 0 && d.kind != 2) || d.magSize <= 0) return 0;
     if (w.reloading || w.mag >= d.magSize || w.reserve <= 0) return 0;
     w.rl = ReloadState();
     w.rl.empty = (w.mag <= 0);
-    computeDurations(w.rl, wi);
+    computeDurations(w.rl, wi, w.mag, w.reserve);
     w.rl.phase = RP_MAG_OUT;
     w.reloading = true;
     w.reloadTimer = w.rl.total;

@@ -64,39 +64,48 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYDOWN: {
             int vk = (int)wp;
             bool was = keys[vk] != 0;
-            keys[vk] = true;
-            if (!was || !(lp & 0x40000000)) pressed[vk] = true;
+            inputKey(vk, true, was && (lp & 0x40000000) != 0);   // routes fire / aim bindings to mouseDown[] (menu.cpp)
             if (vk == VK_F11) toggleFullscreen();
             if (vk == VK_ESCAPE) {
-                if (state == ST_PLAY) { state = ST_PAUSE; captureMouse(false); audio.play(SND_UI, 0.5f); }
-                else if (state == ST_PAUSE) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }
+                if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
+                else if (state == ST_PAUSE && mu.pausePage == 0) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
             }
             return 0;
         }
         case WM_KEYUP:
-            keys[(int)wp] = false;
+            inputKey((int)wp, false, false);
             return 0;
         case WM_LBUTTONDOWN:
-            mouseDown[0] = true;
-            mousePressed[0] = true;
+            inputKey(VK_LBUTTON, true, false);
             clicked = true;
             SetCapture(hwnd);
             return 0;
         case WM_LBUTTONUP:
-            mouseDown[0] = false;
+            inputKey(VK_LBUTTON, false, false);
             ReleaseCapture();
             return 0;
         case WM_RBUTTONDOWN:
-            mouseDown[1] = true;
-            mousePressed[1] = true;
+            inputKey(VK_RBUTTON, true, false);
             return 0;
         case WM_RBUTTONUP:
-            mouseDown[1] = false;
+            inputKey(VK_RBUTTON, false, false);
             return 0;
+        case WM_MBUTTONDOWN:
+            inputKey(VK_MBUTTON, true, false);
+            return 0;
+        case WM_MBUTTONUP:
+            inputKey(VK_MBUTTON, false, false);
+            return 0;
+        case WM_XBUTTONDOWN:
+            inputKey(HIWORD(wp) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2, true, false);
+            return TRUE;
+        case WM_XBUTTONUP:
+            inputKey(HIWORD(wp) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2, false, false);
+            return TRUE;
         case WM_MOUSEWHEEL:
             if (state == ST_PLAY) {
                 if (curWeapon == 3 && vm.scoped) vm.zoomStep = ((short)HIWORD(wp) > 0) ? 1 : 0;   // sniper scope: wheel = 4x / 8x
-                else switchWeapon((curWeapon + 1) % 5);
+                else switchWeapon((curWeapon + 1) % WEAPON_COUNT);
             }
             return 0;
         case WM_INPUT: {
@@ -118,7 +127,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
-                if (state == ST_PLAY) { state = ST_PAUSE; captureMouse(false); }
+                if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); }
                 for (int i = 0; i < 256; i++) keys[i] = false;
                 mouseDown[0] = mouseDown[1] = false;
             }
@@ -345,10 +354,10 @@ bool Game::initResources() {
     shadowVP = lightProj * lightView;
     applyGfxQuality();
 
-    if (!hud.init()) { logLine("HUD init failed"); return false; }
+    if (!hud.initialized && !hud.init()) { logLine("HUD init failed"); return false; }
     if (!fx.init()) { logLine("FX init failed"); return false; }
     if (!vmFx.init()) { logLine("VM FX init failed"); return false; }
-    setupFonts();
+    if (!fontBig.tex) setupFonts();
 
     float quad[] = {-1, -1, 1, -1, 1, 1, -1, 1};
     glGenVertexArrays(1, &skyVao);
@@ -369,13 +378,22 @@ bool Game::initResources() {
 
     if (!mute) {
         if (!audio.init()) logLine("Audio init failed (continuing silent)");
-        else audio.setAmbientVolume(0.09f);
+        else { audio.setAmbientVolume(0.09f); applyAudioSettings(); }
     }
     return true;
 }
 
 bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     hInst = inst;
+    {   // started from another folder (shortcut, zip): make the relative asset paths resolve next to the exe
+        char ep[MAX_PATH] = {0};
+        GetModuleFileNameA(nullptr, ep, MAX_PATH);
+        char* sl = strrchr(ep, '\\');
+        if (sl && GetFileAttributesA("assets") == INVALID_FILE_ATTRIBUTES && GetFileAttributesA("..\\assets") == INVALID_FILE_ATTRIBUTES) {
+            *sl = 0;
+            SetCurrentDirectoryA(ep);
+        }
+    }
     std::string cmd = cmdline ? cmdline : "";
     bool menuShot = cmd.find("--menu") != std::string::npos;
     if (cmd.find("--demo") != std::string::npos) demo = true;
@@ -397,6 +415,10 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     p = cmd.find("--frames ");
     if (p != std::string::npos) shotFrame = atoi(cmd.c_str() + p + 9);
     if (!shotPath.empty() && shotFrame <= 0) shotFrame = demo ? 100 : 40;
+
+    settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
+    gfxQuality = g_set.quality;
+    autoScale = g_set.autoScale;
 
     auto numArg = [&](const char* key, int def) -> int {
         size_t q = cmd.find(key);
@@ -437,11 +459,13 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (!createNativeWindow()) return false;
     if (!createGLContext()) return false;
     if (!compileShaders()) return false;
+    if (hud.init()) { setupFonts(); showLoading("STARTING UP"); }   // first frame: a loading card instead of a black window while textures load
     if (!initResources()) return false;
     if (colTest) { runCollisionTests(); if (shotPath.empty()) running = false; }
 
     resetGame();
     state = ST_MENU;
+    if (netChoice != 0) mu.page = 2;                       // --net host|join starts on the Multiplayer page
     player.pos = Vec3(0, 0, 25);
     player.yaw = 0;
     player.pitch = 0;
@@ -459,7 +483,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.pitch = 0.0f;
         weapons[0].mag = 30;
         weapons[0].reserve = 120;
-        if (startWeapon >= 0 && startWeapon < 5) {
+        if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) {
             curWeapon = startWeapon;
             weapons[curWeapon].switchTimer = 0.0f;
             weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;
@@ -501,8 +525,15 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
             e.lastSeen = player.pos;
             enemies.push_back(e);
         }
-        mouseDown[0] = true;
+        enemyDebugPowerups();
+        enemyDebugLineup();      // MW4_LINEUP="0,1,z3,..." replaces the demo enemies by a row of enemy types (screenshots; enemy_types.cpp)
+        mouseDown[0] = !demoStatic;
         logLine("Demo mode active, screenshot frame %d", shotFrame);
+    }
+    if (getenv("MW4_PAUSE") && !menuShot) {                // screenshot hook: MW4_PAUSE=1 pause menu, =2 pause > settings, MW4_MENUPAGE sets the tab,row
+        state = ST_PAUSE; captureMouse(false);
+        mu.pausePage = atoi(getenv("MW4_PAUSE")) >= 2 ? 1 : 0;
+        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
     }
     return true;
 }
@@ -546,13 +577,14 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     cubeMesh.destroy();
     cylMesh.destroy();
     sphereMesh.destroy();
-    for (int w = 0; w < 5; w++) for (int i = 0; i < VMM_COUNT; i++) vmGun[w][i].destroy();
+    for (int w = 0; w < WEAPON_COUNT; w++) for (int i = 0; i < VMM_COUNT; i++) vmGun[w][i].destroy();
     vmHandMesh.destroy();
     vmMagMesh.destroy();
     for (int w = 0; w < WEAPON_COUNT; w++) vmMag[w].destroy();
@@ -576,6 +608,7 @@ void Game::shutdown() {
 Game::~Game() {}
 
 int Game::run(HINSTANCE inst, const char* cmdline) {
+    if (cmdline && strstr(cmdline, "--settingstest")) return runSettingsTests() ? 1 : 0;   // headless settings test (settings_test.cpp)
     if (cmdline && strstr(cmdline, "--reloadtest")) {   // headless weapon / reload logic test (weapon_test.cpp), results in mw4.log
         return runReloadTests() ? 1 : 0;
     }

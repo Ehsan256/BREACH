@@ -100,6 +100,18 @@ int main(int argc, char** argv) {
         }
     }
     printf("bank size: %.1f MB (mono s16)\n", totalSamples * 2 / 1048576.0);
+    if (getenv("AUDIO_TEST_LOUDNESS")) {   // mean rms over the first 250 ms of every variation (used to match sampled sounds to the synthesized loudness)
+        for (int id = 0; id < SND_COUNT; id++) {
+            double acc = 0; int nv = a.variationCount((SoundId)id);
+            for (int v = 0; v < nv; v++) {
+                const std::vector<short>& r = a.variationData((SoundId)id, v);
+                size_t n = std::min<size_t>(r.size(), (size_t)(0.25 * g_sr)); double e = 0;
+                for (size_t i = 0; i < n; i++) e += (double)r[i] * r[i] / (32768.0 * 32768.0);
+                acc += std::sqrt(e / std::max<size_t>(1, (size_t)(0.25 * g_sr)));
+            }
+            printf("LOUD %-18s %.4f\n", Audio::soundName((SoundId)id), acc / std::max(1, nv));
+        }
+    }
 
     printf("\n== variation selection: 600 plays per sound, immediate repeats (must be 0) ==\n");
     int repeatFail = 0;
@@ -204,6 +216,120 @@ int main(int argc, char** argv) {
         }
         printf("  ambient level during/after a rifle shot: %.0f%% of un-ducked\n", 100.0 * std::sqrt(ea / std::max(eb, 1e-12)));
         a.shutdown(); b.shutdown(); c.shutdown(); d.shutdown(); e1.shutdown(); e2.shutdown(); e3.shutdown();
+    }
+
+    printf("\n== procedural music: 32 s per mode (music only), step = max sample-to-sample jump (click detector) ==\n");
+    {
+        struct MC { const char* name; int mode; float inten; };
+        MC mcs[] = {{"menu", 0, 0}, {"game i=0.0", 1, 0.0f}, {"game i=0.4", 1, 0.4f}, {"game i=0.8", 1, 0.8f}, {"game i=1.0", 1, 1.0f}, {"calm", 2, 0}, {"boss", 3, 1.0f}};
+        int mi = 0;
+        for (auto& mc : mcs) {
+            Audio m; m.initOffline(false);
+            m.setMusicMode(mc.mode); m.setMusicIntensity(mc.inten);
+            int frames = 32 * g_sr;
+            std::vector<short> out(frames * 2);
+            LARGE_INTEGER f0, t0, t1; QueryPerformanceFrequency(&f0); QueryPerformanceCounter(&t0);
+            for (int pos = 0; pos < frames; pos += 512) m.renderOffline(&out[pos * 2], std::min(512, frames - pos));
+            QueryPerformanceCounter(&t1);
+            double cpu = (double)(t1.QuadPart - t0.QuadPart) / f0.QuadPart / 32.0 * 100.0;
+            // analyse after the fade-in (first 4 s skipped)
+            float pk = 0, step = 0; double e = 0; size_t n = 0;
+            for (int i = 4 * g_sr; i < frames; i++) {
+                float l = out[i * 2] / 32768.0f, r = out[i * 2 + 1] / 32768.0f;
+                pk = std::max(pk, std::max(std::fabs(l), std::fabs(r)));
+                step = std::max(step, std::fabs(l - out[(i - 1) * 2] / 32768.0f));
+                e += 0.5 * (l * l + r * r); n++;
+            }
+            float rms = (float)std::sqrt(e / n);
+            std::string fl;
+            if (pk > 0.35f) fl += "LOUD ";
+            if (rms < 0.004f) fl += "SILENT ";
+            if (step > 0.12f) fl += "CLICK? ";
+            if (cpu > 3.0) fl += "CPU ";
+            if (!fl.empty()) g_flags++;
+            printf("  %-12s peak %.3f  rms %.4f  maxstep %.3f  cpu %.2f%% of a core  %s\n", mc.name, pk, rms, step, cpu, fl.c_str());
+            writeWav(dir + "\\zz_music_" + std::to_string(mi++) + ".wav", out);
+            m.shutdown();
+        }
+        // mode / intensity transitions: menu -> game (ramping) -> boss -> calm -> off, check for clicks
+        Audio m; m.initOffline(false);
+        int total = 80 * g_sr;
+        std::vector<short> out(total * 2);
+        for (int pos = 0; pos < total; pos += 512) {
+            float t = (float)pos / g_sr;
+            m.setMusicMode(t < 12 ? 0 : t < 40 ? 1 : t < 56 ? 3 : t < 72 ? 2 : -1);
+            m.setMusicIntensity(t < 12 ? 0 : t < 40 ? (t - 12) / 28.0f : 1.0f);
+            m.renderOffline(&out[pos * 2], std::min(512, total - pos));
+        }
+        float pk = 0, step = 0;
+        for (int i = 1; i < total; i++) {
+            pk = std::max(pk, std::fabs(out[i * 2] / 32768.0f));
+            step = std::max(step, std::fabs((out[i * 2] - out[(i - 1) * 2]) / 32768.0f));
+        }
+        printf("  transitions (80 s, menu>game ramp>boss>calm>off): peak %.3f  maxstep %.3f  %s\n", pk, step, (pk > 0.35f || step > 0.12f) ? "FLAG" : "ok");
+        if (pk > 0.35f || step > 0.12f) g_flags++;
+        writeWav(dir + "\\zz_music_transitions.wav", out);
+        m.shutdown();
+    }
+
+    printf("\n== volume API, reverb, tinnitus ==\n");
+    {
+        auto energy = [&](Audio& x, SoundId id, float secs, float from = 0.0f) {
+            x.resetVoices(); x.playVariation(id, 0, 1.0f, 0.0f, 1.0f);
+            int fr = (int)(secs * g_sr); std::vector<short> o(fr * 2);
+            for (int p = 0; p < fr; p += 512) x.renderOffline(&o[p * 2], std::min(512, fr - p));
+            double e = 0; for (int i = (int)(from * g_sr); i < fr; i++) e += (double)o[i * 2] * o[i * 2] / (32768.0 * 32768.0);
+            return std::sqrt(e / std::max(1, fr - (int)(from * g_sr)));
+        };
+        Audio v; v.initOffline(false);
+        double base = energy(v, SND_RIFLE, 0.6f);
+        v.setSfxVolume(0.0f); for (int k = 0; k < 8; k++) v.renderOffline(&burst[0], 512);
+        double sfx0 = energy(v, SND_RIFLE, 0.6f), voiceStill = energy(v, SND_ENEMY_PAIN, 0.6f);
+        v.setSfxVolume(1.0f); v.setVoiceVolume(0.0f);
+        double voice0 = energy(v, SND_ENEMY_PAIN, 0.6f), rifleStill = energy(v, SND_RIFLE, 0.6f);
+        v.setVoiceVolume(1.0f); v.setMasterVolume(0.5f);
+        double half = energy(v, SND_RIFLE, 0.6f);
+        printf("  rifle rms: full %.4f | sfx=0 -> %.5f | voice=0 -> rifle %.4f, enemy_pain %.5f (sfx=0 pain %.4f) | master 0.5 -> %.4f (x%.2f)\n", base, sfx0, rifleStill, voice0, voiceStill, half, half / base);
+        bool okv = sfx0 < base * 0.02 && voice0 < 0.0005 && rifleStill > base * 0.8 && voiceStill > 0.005 && half > base * 0.4 && half < base * 0.6;
+        if (!okv) { printf("  FAIL: volume categories\n"); g_flags++; }
+        // reverb: tail energy 120..600 ms after a pistol shot
+        Audio r; r.initOffline(false);
+        r.setReverbAmount(0.0f); for (int k = 0; k < 400; k++) r.renderOffline(&burst[0], 512);
+        double dry = energy(r, SND_HIT, 0.8f, 0.30f);
+        r.setReverbAmount(0.6f); for (int k = 0; k < 400; k++) r.renderOffline(&burst[0], 512);
+        double wet = energy(r, SND_HIT, 0.8f, 0.30f);
+        printf("  reverb tail rms (0.3-0.8 s after a short tick): dry %.5f  wet(0.6) %.5f  (x%.1f)\n", dry, wet, wet / std::max(dry, 1e-9));
+        if (wet < dry * 1.3) { printf("  FAIL: reverb has no audible effect\n"); g_flags++; }
+        // tinnitus: silent engine + 2 s ringing -> quiet tone that decays; rifle during ringing is muffled
+        Audio t; t.initOffline(false);
+        t.playTinnitus(2.0f);
+        int fr = 3 * g_sr; std::vector<short> o(fr * 2);
+        for (int p = 0; p < fr; p += 512) t.renderOffline(&o[p * 2], std::min(512, fr - p));
+        float pk0 = 0, pkEnd = 0; for (int i = 0; i < g_sr / 2; i++) pk0 = std::max(pk0, std::fabs(o[i * 2] / 32768.0f));
+        for (int i = (int)(2.2f * g_sr); i < fr; i++) pkEnd = std::max(pkEnd, std::fabs(o[i * 2] / 32768.0f));
+        Audio t2; t2.initOffline(false); t2.playTinnitus(2.0f);
+        auto bright = [&](Audio& x) {   // high-frequency share of a rifle shot (first difference energy / energy)
+            { std::vector<short> w(2 * 8820); for (int p = 0; p < 8820; p += 512) x.renderOffline(&w[p * 2], std::min(512, 8820 - p)); }   // let the ringing start
+            x.playVariation(SND_RIFLE, 0, 1.0f, 0.0f, 1.0f);
+            int n2 = g_sr / 2; std::vector<short> q(n2 * 2);
+            for (int p = 0; p < n2; p += 512) x.renderOffline(&q[p * 2], std::min(512, n2 - p));
+            double e = 1e-12, d = 0; for (int i = 1; i < n2; i++) { double c = q[i * 2] / 32768.0, pr = q[(i - 1) * 2] / 32768.0; e += c * c; d += (c - pr) * (c - pr); }
+            return d / e;
+        };
+        Audio t3; t3.initOffline(false);
+        t2.resetVoices(); t2.playTinnitus(2.0f);   // fresh ringing
+        double brTin = bright(t2), brClean = bright(t3);
+        printf("  tinnitus: tone peak first 0.5 s %.3f, after end %.4f | rifle brightness during ringing %.3f vs clean %.3f\n", pk0, pkEnd, brTin, brClean);
+        if (pk0 < 0.005f || pk0 > 0.08f || pkEnd > 0.0005f || brTin > brClean * 0.8) { printf("  FAIL: tinnitus levels\n"); g_flags++; }
+        t3.shutdown();
+        v.shutdown(); r.shutdown(); t.shutdown(); t2.shutdown();
+    }
+
+    printf("\n== sampled sounds (assets/sfx/<name>_N.wav replace the synthesized bank) ==\n");
+    {
+        int n = 0; std::string list;
+        for (int id = 0; id < SND_COUNT; id++) if (a.isSampled((SoundId)id)) { n++; list += std::string(Audio::soundName((SoundId)id)) + "(" + std::to_string(a.variationCount((SoundId)id)) + ") "; }
+        printf("  %d sounds use recorded samples: %s\n", n, list.empty() ? "(none)" : list.c_str());
     }
 
     printf("\nTOTAL FLAGGED ITEMS: %d\n", g_flags);

@@ -323,6 +323,22 @@ void Game::runCollisionTests() {
         report("enemy hitboxes + multipliers", headOk && chestOk && abdOk && shinOk && thighOk && miss && miss2 && armOk && dead && hHigh, buf);
     }
 
+    // L: hit volumes of a scaled enemy (boss / heavy / tank) scale with the model
+    {
+        scene({}, {});
+        enemies.clear();
+        Enemy e; e.pos = Vec3(0, 0, 0); e.yaw = 0; e.alive = true; e.scale = 1.55f;
+        enemies.push_back(e);
+        float t, mult; int idx;
+        bool head = rayEnemy(Vec3(0, 1.72f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 2.6f) < 0.001f && std::fabs(t - (5.0f - 0.03f * 1.55f - std::sqrt(0.25f * 0.25f * 1.55f * 1.55f - 0.0f))) < 0.05f;
+        bool chest = rayEnemy(Vec3(0, 1.30f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 1.0f) < 0.001f;
+        bool belowHead = rayEnemy(Vec3(0, 1.72f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 1.0f) < 0.001f;   // 1.72 m is chest height on a 1.55x body
+        bool above = !rayEnemy(Vec3(0, 3.4f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
+        bool wide = rayEnemy(Vec3(0.30f * 1.55f + 0.2f, 1.2f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) == false;       // outside the body
+        snprintf(buf, sizeof buf, "head %d chest %d 1.72m=chest %d above %d outside %d", head, chest, belowHead, above, wide);
+        report("scaled enemy hitboxes (boss / heavy)", head && chest && belowHead && above && wide, buf);
+    }
+
     // restore
     colliders = savedColliders;
     ramps = savedRamps;

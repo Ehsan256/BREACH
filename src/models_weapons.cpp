@@ -424,6 +424,237 @@ void buildKatana(MeshBuilder* b) {
     addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.30f, -0.80f, 0.50f)), 1.05f);
 }
 
+// ================================================================ additional weapons (5..9)
+const Vec3 WOOD(0.34f, 0.18f, 0.085f), OLIVE(0.30f, 0.33f, 0.20f), SHELLRED(0.62f, 0.10f, 0.08f);
+
+// ---------------------------------------------------------------- SPAS-12 (pump; fore-end slide is vmExtra[5], muzzle z -1.10)
+void buildSPAS(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    Vec3 steel = STEEL, metal = METAL, black = BLACK;
+    // folding skeleton stock: butt plate, cheek tube, strut
+    exz(BK, {Sec(0.02f, .030f, .066f, 0, -0.014f, 3.0f), Sec(0.06f, .024f, .052f, 0, -0.010f, 3.0f), Sec(0.14f, .018f, .036f, 0, 0.0f, 3.0f),
+             Sec(0.22f, .020f, .040f, 0, 0.0f, 3.0f)}, black, 20);
+    pil(BK, Vec3(0, -0.014f, -0.014f), Vec3(0.060f, 0.118f, 0.018f), black, 0.008f, 3.4f);
+    tube(BK, {Vec3(0, -0.030f, -0.04f), Vec3(0, -0.050f, -0.13f), Vec3(0, -0.040f, -0.22f)}, {0.011f, 0.010f, 0.010f}, black, 10);
+    // receiver, heat shield, barrel, tube magazine
+    exz(BK, {Sec(0.20f, .034f, .046f, 0, 0.010f, 3.2f), Sec(0.23f, .038f, .050f, 0, 0.010f, 3.2f), Sec(0.56f, .038f, .050f, 0, 0.010f, 3.2f),
+             Sec(0.60f, .034f, .044f, 0, 0.010f, 3.2f)}, black, 22);
+    pil(MT, Vec3(0.0385f, 0.028f, -0.42f), Vec3(0.008f, 0.030f, 0.090f), metal, 0.003f, 3.4f);       // ejection port
+    pil(BK, Vec3(0, -0.044f, -0.42f), Vec3(0.032f, 0.012f, 0.090f), DARK, 0.004f, 3.2f);               // loading port
+    cylz(MT, 0, 0.034f, -0.58f, -1.05f, 0.0160f, steel, 16);
+    cylz(BK, 0, 0.034f, -0.60f, -0.90f, 0.0205f, black, 18, 0.004f);                                    // vented heat shield
+    for (int i = 0; i < 8; i++) pil(MT, Vec3(0, 0.0545f, -0.64f - i * 0.034f), Vec3(0.020f, 0.004f, 0.016f), metal * 0.5f, 0.001f, 3.0f);
+    cylz(MT, 0, -0.006f, -0.60f, -1.00f, 0.0155f, metal, 16);                                           // tube magazine
+    cylz(BK, 0, -0.006f, -0.99f, -1.015f, 0.0185f, black, 16, 0.002f);
+    cylz(BK, 0, 0.034f, -1.05f, -1.10f, 0.0215f, black, 18, 0.004f);                                    // muzzle
+    // iron sights: ghost ring rear, post front (top y 0.082)
+    pil(BK, Vec3(0, 0.074f, -0.28f), Vec3(0.030f, 0.020f, 0.030f), black, 0.004f, 3.2f);
+    pil(BK, Vec3(0, 0.067f, -1.03f), Vec3(0.010f, 0.030f, 0.014f), black, 0.003f, 3.0f);
+    // pistol grip + trigger guard
+    pil(BK, Vec3(0, -0.100f, -0.405f), Vec3(0.040f, 0.140f, 0.062f), black, 0.014f, 3.2f, RX(-0.28f));
+    pil(BK, Vec3(0, -0.060f, -0.45f), Vec3(0.036f, 0.030f, 0.12f), black, 0.008f, 3.2f);
+    tube(BK, {Vec3(0, -0.060f, -0.52f), Vec3(0, -0.098f, -0.505f), Vec3(0, -0.104f, -0.462f), Vec3(0, -0.070f, -0.43f)},
+         {0.0045f, 0.0045f, 0.0045f, 0.0045f}, black, 8);
+    // right hand on the grip, index on the trigger
+    Vec3 hole(0.002f, -0.110f, -0.395f);
+    Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
+    float s = 1.22f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.28f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
+}
+
+// pump fore-end, origin at its rear end; slides back (+Z) when racked
+void buildSPASForend(MeshBuilder& m) {
+    Vec3 black = BLACK;
+    exz(m, {Sec(0.0f, .034f, .033f, 0, -0.012f, 2.8f), Sec(0.01f, .0385f, .0375f, 0, -0.012f, 2.8f), Sec(0.22f, .0385f, .0375f, 0, -0.012f, 2.8f),
+            Sec(0.235f, .034f, .033f, 0, -0.012f, 2.8f)}, black, 22);
+    for (int i = 0; i < 9; i++) cylz(m, 0, -0.012f, -(0.025f + i * 0.020f), -(0.032f + i * 0.020f), 0.0398f, BLACK * 0.55f, 22);   // grip ribs
+    cylz(m, 0, -0.012f, -0.0f, -0.012f, 0.0405f, METAL * 0.8f, 22);
+}
+
+// ---------------------------------------------------------------- M320 launcher (break-open barrel is vmExtra[6], hinge at z -0.52)
+void buildM320(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    Vec3 black = BLACK, metal = METAL;
+    // stock + receiver
+    exz(TN, {Sec(0.02f, .030f, .070f, 0, -0.012f, 3.0f), Sec(0.10f, .030f, .060f, 0, -0.008f, 3.0f), Sec(0.22f, .028f, .048f, 0, -0.002f, 3.0f),
+             Sec(0.32f, .028f, .044f, 0, 0.0f, 3.0f)}, TANC * 0.85f, 20);
+    pil(BK, Vec3(0, -0.010f, -0.012f), Vec3(0.064f, 0.130f, 0.020f), black, 0.008f, 3.4f);
+    exz(BK, {Sec(0.30f, .036f, .050f, 0, 0.004f, 3.2f), Sec(0.33f, .040f, .054f, 0, 0.004f, 3.2f), Sec(0.50f, .040f, .054f, 0, 0.004f, 3.2f),
+             Sec(0.535f, .036f, .050f, 0, 0.004f, 3.2f)}, black, 22);
+    pil(MT, Vec3(0.041f, 0.010f, -0.43f), Vec3(0.008f, 0.040f, 0.060f), metal, 0.003f, 3.2f);          // latch
+    // hinge block at the front of the receiver
+    cylX(MT, 0.004f, -0.52f, -0.045f, 0.045f, 0.012f, metal, 14, 0.002f);
+    // pistol grip + guard
+    pil(BK, Vec3(0, -0.110f, -0.385f), Vec3(0.042f, 0.150f, 0.064f), black, 0.014f, 3.2f, RX(-0.28f));
+    pil(BK, Vec3(0, -0.062f, -0.43f), Vec3(0.038f, 0.034f, 0.12f), black, 0.008f, 3.2f);
+    tube(BK, {Vec3(0, -0.064f, -0.50f), Vec3(0, -0.100f, -0.488f), Vec3(0, -0.108f, -0.440f), Vec3(0, -0.074f, -0.412f)},
+         {0.0045f, 0.0045f, 0.0045f, 0.0045f}, black, 8);
+    // flip-up leaf sight on the receiver (rear of the sight line, top y 0.082)
+    pil(BK, Vec3(0, 0.060f, -0.36f), Vec3(0.030f, 0.012f, 0.050f), black, 0.003f, 3.2f);
+    pil(BK, Vec3(0.011f, 0.073f, -0.36f), Vec3(0.007f, 0.030f, 0.012f), black, 0.002f, 3.0f);
+    pil(BK, Vec3(-0.011f, 0.073f, -0.36f), Vec3(0.007f, 0.030f, 0.012f), black, 0.002f, 3.0f);
+    // right hand on the pistol grip
+    Vec3 hole(0.002f, -0.112f, -0.380f);
+    Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
+    float s = 1.22f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.28f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
+}
+
+// break-open barrel assembly, origin at the hinge (0, 0.004, -0.52); extends toward -Z, muzzle at -0.40 (world z -0.92)
+void buildM320Barrel(MeshBuilder& m) {
+    Vec3 black = BLACK, metal = METAL, steel = STEEL;
+    cylz(m, 0, 0.006f, -0.01f, -0.40f, 0.0285f, steel * 0.8f, 24, 0.004f);                    // 40mm tube
+    cylz(m, 0, 0.006f, -0.01f, -0.06f, 0.0345f, metal, 24, 0.004f);                           // breech block
+    cylz(m, 0, 0.006f, -0.395f, -0.42f, 0.0320f, black, 24, 0.004f);                           // muzzle collar
+    pil(m, Vec3(0, 0.036f, -0.20f), Vec3(0.016f, 0.010f, 0.30f), black, 0.003f, 3.4f);        // top rail
+    pil(m, Vec3(0, 0.058f, -0.385f), Vec3(0.010f, 0.044f, 0.014f), black, 0.003f, 3.0f);      // front post (top y ~0.082)
+    // vertical foregrip under the barrel (the left hand holds it)
+    pil(m, Vec3(0, -0.062f, -0.20f), Vec3(0.034f, 0.090f, 0.040f), black, 0.010f, 3.2f);
+    pil(m, Vec3(0, -0.020f, -0.20f), Vec3(0.030f, 0.020f, 0.07f), metal, 0.005f, 3.2f);
+}
+
+// ---------------------------------------------------------------- MP7 (red dot, folded stock, suppressed; muzzle z -0.76)
+void buildMP7(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    Vec3 black = BLACK, metal = METAL, steel = STEEL;
+    // retracted stock
+    tube(BK, {Vec3(0, 0.014f, -0.02f), Vec3(0, 0.014f, -0.12f), Vec3(0, 0.014f, -0.19f)}, {0.0085f, 0.0085f, 0.0085f}, black, 10);
+    pil(BK, Vec3(0, -0.004f, -0.014f), Vec3(0.034f, 0.074f, 0.016f), black, 0.006f, 3.4f);
+    // body (top rail + slab sides)
+    exz(BK, {Sec(0.19f, .024f, .034f, 0, 0.004f, 3.4f), Sec(0.22f, .030f, .040f, 0, 0.004f, 3.4f), Sec(0.52f, .030f, .040f, 0, 0.004f, 3.4f),
+             Sec(0.55f, .025f, .034f, 0, 0.004f, 3.4f)}, black, 20);
+    pil(BK, Vec3(0, 0.048f, -0.37f), Vec3(0.032f, 0.010f, 0.34f), black, 0.003f, 4.0f);
+    for (int i = 0; i < 12; i++) pil(MT, Vec3(0, 0.056f, -0.22f - i * 0.026f), Vec3(0.034f, 0.005f, 0.011f), metal * 0.5f, 0.001f, 3.0f);
+    pil(MT, Vec3(0.0305f, 0.020f, -0.30f), Vec3(0.005f, 0.014f, 0.040f), metal, 0.002f, 3.0f);        // ejection port
+    // grip, trigger guard, foregrip
+    pil(BK, Vec3(0, -0.090f, -0.285f), Vec3(0.038f, 0.130f, 0.056f), black, 0.012f, 3.2f, RX(-0.20f));
+    pil(BK, Vec3(0, -0.032f, -0.31f), Vec3(0.034f, 0.026f, 0.10f), black, 0.006f, 3.2f);
+    tube(BK, {Vec3(0, -0.034f, -0.37f), Vec3(0, -0.066f, -0.358f), Vec3(0, -0.070f, -0.325f), Vec3(0, -0.046f, -0.305f)},
+         {0.0040f, 0.0040f, 0.0040f, 0.0040f}, black, 8);
+    pil(BK, Vec3(0, -0.062f, -0.50f), Vec3(0.028f, 0.090f, 0.034f), black, 0.010f, 3.2f);
+    // barrel + suppressor
+    cylz(MT, 0, 0.010f, -0.55f, -0.62f, 0.0105f, steel, 14);
+    cylz(BK, 0, 0.010f, -0.60f, -0.76f, 0.0205f, black, 18, 0.004f);
+    // red-dot sight (lens centre y 0.082, rear lens z -0.215)
+    pil(BK, Vec3(0, 0.060f, -0.30f), Vec3(0.036f, 0.016f, 0.10f), black, 0.005f, 3.4f);
+    exz(BK, {Sec(0.205f, .0215f, .0225f, 0, 0.082f, 3.0f), Sec(0.222f, .0255f, .0265f, 0, 0.082f, 3.0f), Sec(0.360f, .0255f, .0265f, 0, 0.082f, 3.0f),
+             Sec(0.378f, .0215f, .0225f, 0, 0.082f, 3.0f)}, black, 22);
+    cylz(TN, 0, 0.082f, -0.376f, -0.380f, 0.0195f, LENS, 20);
+    cylz(TN, 0, 0.082f, -0.2065f, -0.210f, 0.0175f, LENS * 0.4f, 20);
+    // right hand
+    Vec3 hole(0.002f, -0.082f, -0.282f);
+    Vec3 armD = normalize(Vec3(0.38f, -0.34f, 0.86f));
+    float s = 1.14f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.20f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
+}
+
+// ---------------------------------------------------------------- AK-47 (wood furniture, irons; muzzle z -1.21)
+void buildAK(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    Vec3 black = BLACK, metal = METAL, steel = STEEL;
+    // wood stock + butt plate
+    exz(TN, {Sec(0.02f, .028f, .064f, 0, -0.016f, 3.0f), Sec(0.10f, .028f, .058f, 0, -0.014f, 3.0f), Sec(0.22f, .026f, .046f, 0, -0.008f, 3.0f),
+             Sec(0.30f, .027f, .040f, 0, 0.0f, 3.0f)}, WOOD, 22);
+    pil(BK, Vec3(0, -0.016f, -0.012f), Vec3(0.058f, 0.128f, 0.018f), black, 0.008f, 3.4f);
+    // stamped receiver with dust cover ribs
+    exz(BK, {Sec(0.29f, .034f, .040f, 0, 0.022f, 3.3f), Sec(0.32f, .0375f, .043f, 0, 0.022f, 3.3f), Sec(0.67f, .0375f, .043f, 0, 0.022f, 3.3f),
+             Sec(0.70f, .034f, .040f, 0, 0.022f, 3.3f)}, black, 22);
+    for (int i = 0; i < 3; i++) pil(MT, Vec3(0, 0.0655f, -0.40f - i * 0.10f), Vec3(0.050f, 0.004f, 0.012f), metal, 0.001f, 3.0f);
+    pil(BK, Vec3(0, -0.030f, -0.47f), Vec3(0.070f, 0.054f, 0.34f), black, 0.010f, 3.6f);          // lower receiver
+    pil(BK, Vec3(0, -0.078f, -0.575f), Vec3(0.062f, 0.062f, 0.100f), black, 0.010f, 3.6f);        // magwell
+    pil(TN, Vec3(0, -0.118f, -0.455f), Vec3(0.040f, 0.135f, 0.058f), WOOD, 0.014f, 3.2f, RX(-0.30f));   // grip
+    tube(BK, {Vec3(0, -0.060f, -0.535f), Vec3(0, -0.098f, -0.52f), Vec3(0, -0.104f, -0.49f), Vec3(0, -0.076f, -0.465f)},
+         {0.0045f, 0.0045f, 0.0045f, 0.0045f}, black, 8);
+    pil(MT, Vec3(0.0405f, 0.020f, -0.46f), Vec3(0.008f, 0.040f, 0.100f), metal, 0.003f, 3.4f);    // ejection port / charging slot
+    cylX(MT, 0.030f, -0.50f, 0.040f, 0.058f, 0.0085f, metal, 10, 0.002f);                          // charging handle
+    // handguards (wood), gas tube, barrel
+    exz(TN, {Sec(0.70f, .034f, .029f, 0, -0.004f, 3.2f), Sec(0.99f, .031f, .026f, 0, -0.004f, 3.2f)}, WOOD, 20);
+    pil(TN, Vec3(0, 0.040f, -0.855f), Vec3(0.054f, 0.020f, 0.29f), WOOD, 0.008f, 3.2f);
+    cylz(MT, 0, 0.050f, -0.70f, -1.02f, 0.0115f, metal, 14);
+    cylz(MT, 0, 0.012f, -0.97f, -1.15f, 0.0128f, steel, 14);
+    pil(BK, Vec3(0, 0.034f, -1.00f), Vec3(0.030f, 0.030f, 0.040f), black, 0.004f, 3.2f);         // gas block
+    pil(BK, Vec3(0, 0.066f, -1.015f), Vec3(0.009f, 0.052f, 0.012f), black, 0.003f, 3.0f);        // front post (top y 0.092)
+    cylz(BK, 0, 0.012f, -1.15f, -1.21f, 0.0185f, black, 18, 0.004f);                              // muzzle brake
+    // rear tangent sight with ears (top y ~0.090)
+    pil(BK, Vec3(0, 0.068f, -0.62f), Vec3(0.036f, 0.020f, 0.070f), black, 0.004f, 3.2f);
+    pil(BK, Vec3(0.012f, 0.082f, -0.64f), Vec3(0.008f, 0.016f, 0.014f), black, 0.002f, 3.0f);
+    pil(BK, Vec3(-0.012f, 0.082f, -0.64f), Vec3(0.008f, 0.016f, 0.014f), black, 0.002f, 3.0f);
+    // right hand
+    Vec3 hole(0.002f, -0.125f, -0.452f);
+    Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
+    float s = 1.22f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.28f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
+}
+
+// ---------------------------------------------------------------- Desert Eagle (slide is vmExtra[9], muzzle z -0.56)
+void buildDeagle(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    Vec3 black = BLACK;
+    pil(BK, Vec3(0, -0.004f, -0.32f), Vec3(0.050f, 0.040f, 0.32f), black, 0.011f, 3.4f);
+    pil(BK, Vec3(0, -0.0728f, -0.1915f), Vec3(0.046f, 0.105f, 0.076f), black, 0.014f, 3.2f, RX(-0.34f));
+    pil(BK, Vec3(0, -0.018f, -0.16f), Vec3(0.050f, 0.045f, 0.064f), black, 0.010f, 3.2f);
+    tube(BK, {Vec3(0, -0.022f, -0.30f), Vec3(0, -0.052f, -0.286f), Vec3(0, -0.058f, -0.246f), Vec3(0, -0.036f, -0.218f)},
+         {0.0042f, 0.0042f, 0.0042f, 0.0042f}, black, 8);
+    pil(BK, Vec3(0, -0.036f, -0.252f), Vec3(0.008f, 0.024f, 0.009f), black, 0.003f, 3.0f, RX(0.3f));
+    pil(MT, Vec3(0.024f, -0.002f, -0.27f), Vec3(0.004f, 0.012f, 0.044f), METAL, 0.002f, 3.0f);
+    Vec3 hole(0.002f, -0.092f, -0.182f);
+    Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
+    float s = 1.14f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.95f, -0.34f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true, false, true);
+}
+
+void buildDeagleSlide(MeshBuilder& m) {
+    Vec3 steel(0.34f, 0.35f, 0.37f), dk(0.13f, 0.135f, 0.14f);
+    exz(m, {Sec(0.14f, .0255f, .0265f, 0, 0.0425f, 3.8f), Sec(0.158f, .0295f, .0295f, 0, 0.0425f, 3.8f), Sec(0.44f, .0295f, .0295f, 0, 0.0425f, 3.8f),
+            Sec(0.48f, .0275f, .0285f, 0, 0.0425f, 3.8f), Sec(0.56f, .0255f, .0255f, 0, 0.0425f, 3.8f)}, steel, 22);
+    pil(m, Vec3(0, 0.0800f, -0.33f), Vec3(0.012f, 0.009f, 0.36f), dk, 0.002f, 3.4f);                // top rib
+    for (int i = 0; i < 6; i++) {
+        float z = -0.165f - i * 0.013f;
+        pil(m, Vec3(0.0298f, 0.042f, z), Vec3(0.004f, 0.040f, 0.0058f), dk, 0.001f, 3.0f);
+        pil(m, Vec3(-0.0298f, 0.042f, z), Vec3(0.004f, 0.040f, 0.0058f), dk, 0.001f, 3.0f);
+    }
+    pil(m, Vec3(0, 0.0875f, -0.50f), Vec3(0.010f, 0.012f, 0.014f), dk, 0.003f, 3.0f);               // front sight (top 0.0935)
+    pil(m, Vec3(0, 0.0875f, -0.165f), Vec3(0.024f, 0.012f, 0.014f), dk, 0.003f, 3.0f);              // rear sight
+    cylz(m, 0, 0.0425f, -0.56f, -0.575f, 0.0125f, Vec3(0.9f, 0.95f, 1.0f), 14);
+}
+
+// ---------------------------------------------------------------- magazines / rounds for the new weapons
+void buildNewMag(MeshBuilder& m, int which) {
+    if (which == 5) {              // 12 gauge shell, tip toward +Z (the hand's ring axis), brass head at -Z
+        cylz(m, 0, 0, -0.030f, -0.004f, 0.0125f, BRASS * 0.9f, 14, 0.001f);
+        cylz(m, 0, 0, -0.004f, 0.034f, 0.0120f, SHELLRED, 14, 0.002f);
+        cylz(m, 0, 0, 0.034f, 0.038f, 0.0105f, SHELLRED * 0.8f, 12);
+    } else if (which == 6) {       // 40mm round, projectile tip toward -Z (inserted forward), brass case behind
+        cylz(m, 0, 0, 0.004f, 0.062f, 0.0200f, BRASS * 0.85f, 16, 0.002f);
+        cylz(m, 0, 0, -0.030f, 0.004f, 0.0188f, OLIVE, 16, 0.002f);
+        ellipsoid(m, Vec3(0, 0, -0.034f), Vec3(0.0186f, 0.0186f, 0.026f), OLIVE * 0.9f, 14, 9);
+    } else if (which == 7) {       // MP7: long straight 40 round box, origin at its seated centre (tilt as the grip)
+        Vec3 dk(0.12f, 0.125f, 0.13f);
+        pil(m, Vec3(0, 0, 0), Vec3(0.032f, 0.205f, 0.050f), dk, 0.008f, 3.2f);
+        pil(m, Vec3(0, -0.108f, 0), Vec3(0.038f, 0.012f, 0.058f), METAL, 0.004f, 3.2f);
+        pil(m, Vec3(0.0165f, 0.0f, 0), Vec3(0.002f, 0.14f, 0.010f), METAL * 1.2f, 0.001f, 3.0f);
+    } else if (which == 8) {       // AK: strongly curved steel magazine, origin at the middle of the straight part
+        Vec3 steel(0.22f, 0.22f, 0.24f);
+        std::vector<Vec3> p; std::vector<float> a, h;
+        int N = 10;
+        for (int i = 0; i <= N; i++) {
+            float f = (float)i / N;
+            p.push_back(Vec3(0, lerpf(0.090f, -0.110f, f), -0.075f * f * f));
+            a.push_back(0.0235f); h.push_back(0.0450f - 0.004f * f);
+        }
+        loftPath(m, p, a, h, steel, 3.4f, 16, true);
+        for (int i = 0; i < 3; i++) {
+            float f = 0.20f + 0.22f * i;
+            pil(m, Vec3(0, lerpf(0.090f, -0.110f, f), -0.075f * f * f), Vec3(0.050f, 0.005f, 0.092f), METAL * 0.7f, 0.002f, 3.0f);
+        }
+        pil(m, Vec3(0, -0.113f, -0.080f), Vec3(0.052f, 0.012f, 0.096f), METAL * 0.8f, 0.004f, 3.4f);
+    } else if (which == 9) {       // Desert Eagle magazine (same axes as the G22 one)
+        Vec3 dk(0.12f, 0.125f, 0.13f);
+        pil(m, Vec3(0, 0, 0), Vec3(0.0415f, 0.122f, 0.066f), dk, 0.010f, 3.2f);
+        pil(m, Vec3(0, -0.0655f, 0), Vec3(0.049f, 0.014f, 0.082f), METAL, 0.005f, 3.2f);
+    }
+}
+
 } // namespace
 
 void buildWeaponModel(int which, MeshBuilder* b) {
@@ -432,6 +663,11 @@ void buildWeaponModel(int which, MeshBuilder* b) {
         case 1: buildG22(b); break;
         case 2: buildM134(b); break;
         case 3: buildM24(b); break;
+        case 5: buildSPAS(b); break;
+        case 6: buildM320(b); break;
+        case 7: buildMP7(b); break;
+        case 8: buildAK(b); break;
+        case 9: buildDeagle(b); break;
         default: buildKatana(b); break;
     }
 }
@@ -470,6 +706,12 @@ void buildViewMag(MeshBuilder& m, int which) {
         buildM134Barrels(m);
     } else if (which == 3) {
         buildM24Bolt(m);
+    } else if (which == 5) {
+        buildSPASForend(m);
+    } else if (which == 6) {
+        buildM320Barrel(m);
+    } else if (which == 9) {
+        buildDeagleSlide(m);
     }
 }
 
@@ -483,6 +725,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if (which >= 5) { buildNewMag(m, which); return; }
     if (which == 0) {
         buildViewMag(m, 0);
     } else if (which == 1) {

@@ -7,6 +7,8 @@
 #include "collision.h"
 #include "nav.h"
 #include "weapon_logic.h"
+#include "settings.h"
+#include "hud_fx.h"
 
 #include <windows.h>
 #include <string>
@@ -21,7 +23,7 @@ enum GameState { ST_MENU, ST_PLAY, ST_PAUSE, ST_DEAD };
 enum VmMat { VMM_METAL = 0, VMM_TAN, VMM_BLACK, VMM_GLOVE, VMM_SLEEVE, VMM_COUNT };
 enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_COUNT };
 enum Difficulty { DIFF_RECRUIT = 0, DIFF_REGULAR, DIFF_VETERAN, DIFF_ELITE, DIFF_COUNT };
-enum MapId { MAP_STREET = 0, MAP_DOCK, MAP_DESERT, MAP_COUNT };
+enum MapId { MAP_STREET = 0, MAP_DOCK, MAP_DESERT, MAP_NIGHT, MAP_TOWER, MAP_COUNT };
 
 static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE" };
 static const char* MODE_DESC[MODE_COUNT] = {
@@ -31,9 +33,9 @@ static const char* MODE_DESC[MODE_COUNT] = {
     "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES"
 };
 static const char* DIFF_NAMES[DIFF_COUNT] = { "RECRUIT", "REGULAR", "VETERAN", "ELITE" };
-static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST" };
-static const int WEAPON_COUNT = 7;
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320" };
+static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };
+static const int WEAPON_COUNT = 10;
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -80,7 +82,13 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     // 12 gauge: 9 pellets, each 13 dmg, so a point-blank blast is 117 but the pattern falls apart fast
     { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0 },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 1,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 }
+    { "M320 LAUNCHER", 1,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 },
+    // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
+    { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1 },
+    // 7.62x39: heavy hitter, heavy climb, irons
+    { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0 },
+    // .50 AE hand cannon: semi-auto, strong kick, quick to raise
+    { "DEAGLE .50",    7,  35,  70, 62.0f, 260.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
 };
 
 struct PlayerState {
@@ -91,6 +99,7 @@ struct PlayerState {
     float eye = 1.7f, eyeTarget = 1.7f;
     bool onGround = true, crouched = false, sprinting = false;
     float health = 100, lastDamage = 99;
+    float armor = 0;                   // 0..100 vest points: absorbs ARMOR_ABSORB of every hit until depleted (damagePlayer)
     float stamina = 1, staminaDelay = 0;
     float bobPhase = 0, bobAmt = 0;
     float stepDist = 0;
@@ -111,8 +120,17 @@ struct WeaponState {
     float cooldown = 0, reloadTimer = 0;
     bool reloading = false;
     float switchTimer = 0;
+    float emptyT = 0;               // seconds the magazine has been empty while a reload would be possible (auto reload)
     ReloadState rl;                 // reload phase machine (weapon_logic.h); reloading/reloadTimer mirror it
 };
+
+// AI states of the enemy state machine (game_ai.cpp; the type hooks in enemy_types.cpp read them too)
+enum AiState { AI_PATROL = 0, AI_INVESTIGATE, AI_CHASE, AI_ENGAGE, AI_TAKE_COVER, AI_HIDE, AI_FLANK, AI_RETREAT, AI_COUNT };
+
+// ---- enemy types (enemy_types.cpp: stats, behaviour hooks, boss, projectiles; models.cpp: looks + guns) ----
+enum EnemyType { ET_RIFLEMAN = 0, ET_HEAVY, ET_SNIPER, ET_RUSHER, ET_MEDIC, ET_BOSS, ET_COUNT };
+// zombie kinds (Enemy::zKind). 0-2 are the original shambler / runner / brute, 3-5 the specials (zombie.cpp)
+enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER, ZK_COUNT };
 
 struct Enemy {
     Vec3 pos;
@@ -172,13 +190,39 @@ struct Enemy {
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
     int animStepsHeard = 0;      // footsteps already turned into sound
+    // --- enemy types / specials (enemy_types.cpp) ---
+    int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
+    float scale = 1.0f;          // model + hit volume scale (heavy 1.1, boss 1.6, tank 1.4 ...), set by applyEnemyType / zombie spawn
+    float armorMul = 1.0f;       // damage multiplier for non-head hits (heavy / boss armor, tank shrugs bullets)
+    float atkT = 0;              // telegraph timer of the charging special attack (sniper laser, boss wind-up, spit, charge, swell)
+    int atkKind = 0;             // which special attack is charging (type specific)
+    float atkCd = 0;             // cooldown before the next special attack
+    float tele = 0;              // 0..1 telegraph progress (replicated to LAN clients: laser line, wind-up glow)
+    Vec3 atkAim;                 // aim point locked at the start of the last 0.35 s of a telegraph (sniper shot / boss rocket)
+    float healCd = 0, swell = 0, spinT = 0, spinV = 0;   // medic heal tick, exploder swell 0..1, minigun barrel angle / speed
+    bool exploded = false;       // exploder already detonated (no double blast)
+    int allyBlock = 0;           // consecutive stuck checks explained by a squad mate in the way (aiMoveTo)
+    bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
 };
 
 struct Casing {
     Vec3 pos, vel;
     Vec3 rot, rotVel;
     float life = 9.0f;
+    int kind = 0;            // CAS_* mesh / sound type (fx code in game_update.cpp, drawn by game_render.cpp)
+    int bounces = 0;
+    bool rest = false;       // came to rest on the ground: lies flat, no more simulation
 };
+enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
+inline int casingKindFor(int weapon) {   // weapon index -> casing type (0 M4, 1 G22, 2 M134, 3 M24, 5 SPAS, 6 M320, 7 MP7, 8 AK, 9 DEAGLE)
+    switch (weapon) {
+        case 1: case 7: return CAS_PISTOL;
+        case 5: return CAS_SHOTGUN;
+        case 6: return CAS_40MM;
+        case 3: case 9: return CAS_HEAVY;
+        default: return CAS_RIFLE;
+    }
+}
 
 // dropped magazine / ammo box: world prop that falls with gravity and shrinks away (viewmodel.cpp)
 struct DropMag {
@@ -228,6 +272,8 @@ struct ViewmodelState {
     unsigned scopeTex = 0;                    // hard-edged lens mask (sniper)
     unsigned acogTex = 0, ringTex = 0, dotTex = 0, discTex = 0;   // M4 ACOG lens: dim surround, rim, lit dot, glass
     int   scopeStyle = 0;                     // 1 = ACOG (M4), 2 = full-screen sniper scope; kept while it fades out
+    float pumpBack = 0;                       // SPAS fore-end travel (0..1), driven by the shot cooldown / reload
+    bool  pumpSnd1 = false, pumpSnd2 = false; // pump sounds already played for this shot
     float dbgAds = -1;                        // MW4_ADS=0..1 forces the ADS progress (screenshots)
 };
 
@@ -244,16 +290,34 @@ struct Grenade {
 
 struct Pickup {
     Vec3 pos;
-    int type = 0;
+    int type = 0;                  // 0 ammo, 1 medkit, 2 supply crate, 3 armor vest
     float life = 30.0f;
     float phase = 0;
+    float armor = 0;               // armor points granted on pickup (vest, or an armored supply crate)
 };
 
-struct DamageInd { float angle = 0; float t = 0; };
+// damage direction indicator: stores the attacker's world position so the arc keeps pointing at it while the view turns
+struct DamageInd { float angle = 0; float t = 0; Vec3 src; float dmg = 0; };
 struct FeedEntry { std::string text; Vec4 color; float t = 0; };
 struct LightFx { Vec3 pos, color; float radius = 0; float t = 0, maxT = 1; };
 struct Lamp { Vec3 pos, color; };
+struct MapPickup { Vec3 pos; int type; };      // static pickups a map starts with (type as Pickup::type); filled by the level builder
 struct PlayerHit { bool hit = false; float t = 0; float mult = 1; };
+
+// ---- enemy specials: projectiles, acid pools, zombie power-ups (enemy_types.cpp) ----
+enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_COUNT };
+struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; };   // kind 0 = acid glob, 1 = boss rocket
+struct AcidPool { Vec3 pos; float life = 4.0f, radius = 1.5f; };
+struct PowerupDrop { Vec3 pos; int type = 0; float life = 30.0f, phase = 0; };
+struct ActivePowerup { int type = 0; float t = 0, maxT = 1; };   // HUD: draw one icon + bar per entry (drawBossBar draws a minimal set itself)
+// per-tick context handed to Game::enemyTypeThink (game_ai.cpp builds it from the perception code)
+struct EnemyCtx {
+    bool los = false, canAct = false, localTarget = true;
+    float dist = 0, chestH = 1.4f;
+    Vec3 ppos, peye, to;
+    bool allowFire = false, lookAtTarget = false;     // outputs
+    float fireMul = 1.0f;
+};
 
 void logLine(const char* fmt, ...);
 float rnd01();
@@ -281,6 +345,9 @@ private:
     void buildLevelStreet();
     void buildLevelDock();
     void buildLevelDesert();
+    void buildLevelNight();              // level_night.cpp: NIGHT DEPOT (outdoor rail depot at night)
+    void buildLevelTower();              // level_indoor.cpp: BREACH TOWER (two-floor indoor CQB complex)
+    void toggleFlashlight();             // key F (game_update.cpp)
     void buildPropMeshes();
     void buildWeaponMeshes();
     void buildWeaponMesh(int which);
@@ -346,6 +413,7 @@ private:
     Vec3 vmToWorld(const Vec3& viewPos) const;
     Vec3 vmDirToWorld(const Vec3& viewDir) const;
     void spawnDroppedMag();
+    void ejectCasing();               // spent case / shell out of the current weapon's ejection port
     void updateDroppedMags(float dt);
     void drawDroppedMags();
     void updateAds(float dt);         // ADS progress, scope state, FOV, breathing sway
@@ -358,12 +426,58 @@ private:
     void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos);
     void damagePlayer(float dmg, const Vec3& source);
     void killPlayer();
-    void addImpact(const Vec3& pos, const Vec3& normal, bool flesh);
+    void addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg = 0.0f, bool head = false);   // dmg/head scale the blood burst (flesh only)
     void addTracer(const Vec3& a, const Vec3& b, float spread = 0.0f);
     void addMuzzleFlash(const Vec3& pos, const Vec3& dir);
+    // --- fx (game_update.cpp): weapon-specific flash + smoke, casings with floor collision, per-surface impacts, explosion visuals
+    void addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon);
+    void spawnCasing(const Vec3& pos, const Vec3& vel, int weapon);
+    void addBlood(const Vec3& pos, const Vec3& normal, float dmg, bool head);
+    void explodeFx(const Vec3& pos, float radius);
+    int fxCount(int n) const;          // particle count scaled by the graphics preset (LOW 40%, MEDIUM 70%)
+    bool fxRoom(int margin = 0) const; // false when the particle budget is spent (optional puffs are skipped)
+    float casingSoundT = 0;
     void addFeed(const std::string& label, const Vec3& color);
     void spawnPickup(const Vec3& pos, int forceType = -1);
     void spawnSupplyDrop();
+    // --- enemy_types.cpp: soldier types, boss, zombie specials, power-ups
+    void applyEnemyType(Enemy& e, int type);               // stats + scale for a freshly spawned soldier (RIFLEMAN = unchanged)
+    int pickEnemyType();                                    // wave based type mix (survival only)
+    void spawnBoss();
+    bool enemyTypeThink(Enemy& e, float dt, EnemyCtx& c);  // type specific movement / attacks; true = movement handled
+    void enemyTypeShoot(Enemy& e);                          // telegraphed / special shots (sniper, boss) fired from the shooting code
+    float enemyIncomingDamage(Enemy& e, float dmg, bool head);   // armor, tank shrug, insta-kill (called first in damageEnemy)
+    void enemyKilledHook(Enemy& e, bool head);              // exploder blast, boss drops, power-up drops, double points
+    void updateSpecials(float dt);                          // projectiles, acid pools, power-ups, boss tracking
+    void drawSpecialsWorld();                               // 3D: sniper lasers, projectiles, acid pools, power-up pickups
+    void drawBossBar();                                     // HUD: boss health bar (top) + active power-up icons / timers
+    void spawnPowerup(const Vec3& pos, int type);
+    void fireEnemyProj(const Vec3& from, const Vec3& to, int kind, float dmg, float speed);
+    void enemyDebugPowerups();                              // MW4_PUDROP / MW4_PUACT staging
+    void enemyDebugLineup();                                // MW4_LINEUP="0,1,z3,..." staging for screenshots (game_setup demo)
+    bool powerupActive(int type) const;
+    void activatePowerupImpl(int type);
+    void zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, float dist);   // zombie.cpp: spitter / tank / exploder
+    void enemyExplosion(const Vec3& pos, float radius, float playerDmg, bool hurtEnemies);
+
+    // --- hud_fx.cpp: combat feedback (damage numbers, hitmarker, kill feed, streaks, low health, scoreboard)
+    void hudFxReset();
+    void hudFxUpdate(float dt);                                   // from updateTimers
+    void hudFxEnemyHit(const Enemy& e, float dmg, bool head, const Vec3& hitPos, bool killed, bool mine);   // from damageEnemy
+    int hudFxKillScore(bool head);                                // combo multiplier, streak banners, score pops; returns the score to award
+    void hudFxBulletHit();                                      // a bullet of the current shot hit something (accuracy, one per trigger pull)
+    void hudFxHitmarker(bool head, bool kill);
+    void hudFxPlayerHurt(float dmg, const Vec3& src);             // from damagePlayer
+    void hudFxPlayerDied(const std::string& by);                  // from killPlayer
+    void hudFxWaveStart();
+    void hudFxWaveClear();
+    void hudFxPickup(int type);
+    void addKillFeed(const std::string& killer, const std::string& victim, const std::string& weapon, bool head, bool byYou, bool victimYou);
+    void updateHealthRegen(float dt);                             // per-mode regen rule (tunables at the top of hud_fx.cpp)
+    void drawHudFx(const Mat4& vp);                               // damage numbers, hitmarker, indicators, kill feed, banners, summary card
+    void drawLowHealthFx();                                       // red vignette (desaturation is applied in the post pass)
+    float lowHealthDesat() const;                                 // 0..1, used for the post-process saturation
+    int accuracyPct() const;                                      // -1 when no shots were fired
 
     bool rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
@@ -383,6 +497,7 @@ private:
     bool rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
     bool rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit) const;
     void runCollisionTests();
+    int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
     bool circleBlocked(float x, float z, float y, float radius, float height, float stepH) const;   // moveCircle's overlap test (nav edge validation)
     int surfaceKindAt(const Vec3& p) const;      // SurfKind (collision.h) of the surface at / under p
@@ -408,6 +523,32 @@ private:
     void drawViewmodel(const Mat4& proj);
     void drawHUD(const Mat4& vp);
     void drawMenu();
+    // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
+    void menuBuildRows(std::vector<MenuRow>& rows);
+    void menuAdjust(int rowId, int dir);
+    void menuActivate(int rowId);
+    void menuSetRole(int role);
+    void menuFrame(float dt, bool pauseCtx);
+    void menuDraw(bool pauseCtx);
+    void menuGo(int page);
+    void applyAudioSettings();
+    void applyVideoSettings();
+    void showLoading(const char* what);
+    void drawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA);
+    void drawFps();
+    void inputKey(int vk, bool down, bool repeat);
+    bool actDown(int a) const {
+        int k = g_set.key[a];
+        if (keys[k]) return true;
+        int alt = settingsAltKey(a);
+        return alt && k == settingsDefaultKey(a) && keys[alt];
+    }
+    bool actPressed(int a) const {
+        int k = g_set.key[a];
+        if (pressed[k]) return true;
+        int alt = settingsAltKey(a);
+        return alt && k == settingsDefaultKey(a) && pressed[alt];
+    }
     void drawMinimap();
     void drawCompass();
     void projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bool& visible) const;
@@ -460,6 +601,7 @@ private:
     int mapIndex = MAP_STREET;
     bool hostilesEnabled = true;
     int menuRow = 0;
+    MenuUi mu;                  // menu / settings UI state (menu.cpp)
     int killGoal = 30;
     bool matchWon = false, matchOver = false;
     float supplyTimer = 12.0f;
@@ -487,6 +629,7 @@ private:
     std::vector<Pickup> pickups;
     std::vector<DamageInd> dmgInds;
     std::vector<FeedEntry> feeds;
+    HudFx hfx;                         // combat feedback state (hud_fx.h)
     std::vector<LightFx> lightFx;
     std::vector<Lamp> lamps;
 
@@ -541,8 +684,20 @@ private:
     float pointPos[12 * 4]{};
     float pointColor[12 * 3]{};
     int pointCount = 0;
+    // ---- per-map lighting set by applyMapSettings (game_level.cpp); the day maps keep the defaults
+    Mesh glowMesh;                      // additive unlit geometry: light pools, beams, cones (LevelKit::glow*), drawn after the level
+    float skyNight = 0;                 // 1 = night sky shader variant (stars + moon at sunDir)
+    bool noSun = false;                 // indoor map: no directional light, shadow pass and shadow lookups are skipped
+    int pointLimit = 0;                 // how many of the 12 point lights are uploaded to the scene shader (0 = none: day maps)
+    float vmLightScale = 1.0f;          // viewmodel lighting multiplier (dark maps dim the gun)
+    bool flashOn = false;               // flashlight toggled on (key F)
+    float flashLevel = 0;               // smoothed 0..1 flashlight intensity
+    float lampRadius = 9.0f;            // reach of a lamp point light (metres)
+    float lampGain = 1.0f;              // brightness multiplier of lamp point lights
+    std::vector<MapPickup> mapPickups;  // initial pickups of the night / indoor maps (deploy() spawns them after resetGame)
     float muzzleLightT = 0;
     Vec3 muzzleLightPos;
+    float muzzleLightGain = 1.0f, muzzleLightRadius = 7.0f;   // per-weapon flash light (suppressed = dim, shotgun = big)
 
     Net net;
     int netChoice = 0;          // 0 OFF, 1 HOST, 2 JOIN
@@ -558,6 +713,19 @@ private:
     bool creditKill = true;
     bool netAutoDeploy = false;
     int nextEnemyNetId = 1;
+    // enemy specials (enemy_types.cpp)
+    float bossHp = 0, bossMaxHp = 0;          // current boss health (0 = no boss alive); HUD may read these
+    std::string bossName;
+    bool bossPending = false;                 // a boss wave is waiting for its boss to spawn
+    int bossDeadWave = 0;
+    std::vector<EnemyProj> eProjs;
+    std::vector<AcidPool> acidPools;
+    std::vector<PowerupDrop> powerupDrops;
+    std::vector<ActivePowerup> activePowerups;
+    bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
+    int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
+    int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
+    int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 
     Vec3 spawnPoints[9] = {
         {-26, 0, -25}, {26, 0, -25}, {-30, 0, 5}, {30, 0, 3},

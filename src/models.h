@@ -9,7 +9,9 @@ struct Enemy;
 // Material slots of the soldier model. Each part mesh is split per slot so the renderer can
 // give every slot its own colour (EnemyLook) without textures.
 enum EnemySlot {
-    SL_SKIN = 0, SL_UNI, SL_UNI2, SL_VEST, SL_HELM, SL_BOOT, SL_GEAR, SL_GLOVE, SL_GUN, SL_METAL, SL_COUNT
+    SL_SKIN = 0, SL_UNI, SL_UNI2, SL_VEST, SL_HELM, SL_BOOT, SL_GEAR, SL_GLOVE, SL_GUN, SL_METAL,
+    SL_ACCENT,      // type markings: medic cross, rusher bandana, heavy / boss lights, spitter sacs, exploder charges (values > 1 glow)
+    SL_COUNT
 };
 static const int ENEMY_FLASH_ID = 100000;   // muzzle flash blob (drawn with the engine sphere mesh)
 
@@ -19,6 +21,14 @@ struct EnemyLook {
     int pack = 0;
 };
 EnemyLook enemyLookFor(int faceId, float seed);
+// Look of a concrete enemy: soldier type colours (heavy / sniper / rusher / medic / boss) and special zombie skins.
+EnemyLook enemyLookForEnemy(const Enemy& e);
+// Model scale of an enemy by type / zombie kind (the spawners and LAN clients use the same table).
+float enemyScaleFor(int type, bool zombie, int zKind);
+// World position of the gun muzzle in the current pose (visual tracer / flash origin).
+Vec3 enemyMuzzleWorld(const Enemy& e, float time);
+float enemyRestSink(const Enemy& e);   // metres the resting corpse pokes under the ground plane (added to Enemy::deathLift on death)
+void enemyPoseGroundTest();     // MW4_GROUNDTEST=1: logs lowest body point for walk / death poses (floating / sunk check)
 
 // Per-frame animation state update (call once per rendered frame per enemy).
 void enemyAnimUpdate(Enemy& e, float dt, float time);

@@ -112,6 +112,35 @@ struct LevelKit {
 
     void perimeter(int mat, float half, float h, float thick, Vec3 color, Vec3 trim, float pilasterEvery);
 
+    // ---------- additive "fake light" geometry (level_night.cpp): drawn in an unlit additive pass after the level.
+    // Colours are HDR radiance multipliers baked into the vertices (falloff to black at the edges = no alpha needed).
+    MeshBuilder glowMb;
+    void glowPool(Vec3 c, float radius, Vec3 color, int segs = 18);                    // soft round light pool on a horizontal surface (c.y = surface + 0.02)
+    void glowRect(Vec3 c, float sx, float sz, Vec3 color);                              // soft rectangular pool (fluorescent strip)
+    void glowCone(Vec3 apex, float height, float radius, Vec3 color, int segs = 14);    // faint light cone from a lamp down to the ground (3 nested shells)
+    void glowHalo(Vec3 c, float radius, Vec3 color);                                    // glow orb round a bulb (3 crossed radial discs)
+    void glowShaft(Vec3 top, Vec3 bottom, float rTop, float rBot, Vec3 color, int segs = 14);   // volumetric-looking beam (skylight, spotlight)
+    void finishGlow(Mesh& out) { out.destroy(); out = glowMb.build(); }
+
+    // ---------- night depot / indoor props (level_night.cpp, level_indoor.cpp)
+    void depotLamp(Vec3 base, float yaw, float h, Vec3 color, float poolR = 5.5f);       // street lamp + registered light + pool + cone + halo
+    void floodMast(Vec3 base, float h, float yaw, Vec3 color);                           // tall mast with a bank of flood panels
+    void boxcar(Vec3 base, float yaw, Vec3 color);                                       // 12 m freight boxcar on a track (base = track centre at ground)
+    void flatcar(Vec3 base, float yaw, Vec3 color);                                      // 12 m flat wagon, deck 1.1 m
+    void tankcar(Vec3 base, float yaw, Vec3 color);                                      // 12 m tank wagon (solid)
+    void railTrack(float x, float z0, float z1, bool alongZ = true);                     // two rails + sleepers + ballast strip
+    void signalMast(Vec3 base, float h, bool red);                                       // trackside signal with red/green emissive heads
+    void fireBarrel(Vec3 base);                                                          // burning barrel: orange glow, pool, halo
+    void fluoStrip(Vec3 c, float len, bool alongX, float floorY, bool lit = true, bool registerLight = false, float poolW = 3.2f);   // ceiling fluorescent fixture at c (emissive when lit) + soft floor pool at floorY
+    void desk(Vec3 base, float yaw, bool monitor = true);
+    void chair(Vec3 base, float yaw);
+    void serverRack(Vec3 base, float yaw);                                               // 0.8 x 2.0 x 1.0 rack with blinking-look LEDs
+    void ventGrille(Vec3 c, int facing, float w, float h);                               // decorative wall vent (axis facing like poster)
+    void ductRun(Vec3 a, Vec3 b, float w, float h, Vec3 color);                          // rectangular HVAC duct under a ceiling (visual)
+    void plantPot(Vec3 base, float s);
+    void column(Vec3 base, float h, float w, Vec3 color);                                // square concrete column with collider
+    void slabWithHoles(int mat, float x0, float x1, float z0, float z1, float yTop, float thick, const std::vector<Vec4>& holes, Vec3 color, float uv = 3.0f);   // holes: x0,z0,x1,z1
+
     // ---------- debug: flood-fill reachability from spawn (logs result)
     void validate(const char* name, const Vec3& spawn, const Vec3* enemySpawns, int enemyCount);
 };

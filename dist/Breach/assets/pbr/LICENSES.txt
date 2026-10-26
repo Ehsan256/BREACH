@@ -1,0 +1,14 @@
+Physically based material textures used by the game (1K JPG, color / normal (OpenGL) / roughness / ambient occlusion).
+All sets are from ambientCG (https://ambientcg.com) and released under CC0 1.0 Universal (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/  - no attribution required, listed here for provenance.
+Files were only re-encoded to smaller JPEG sizes (and converted to grayscale for roughness/AO); content is unchanged.
+
+folder     asset id        source URL                                    license
+ground     Ground079S      https://ambientcg.com/a/Ground079S            CC0 1.0
+asphalt    Asphalt026C     https://ambientcg.com/a/Asphalt026C           CC0 1.0
+concrete   Concrete036     https://ambientcg.com/a/Concrete036           CC0 1.0
+metal      MetalPlates001  https://ambientcg.com/a/MetalPlates001        CC0 1.0
+wood       Planks023A      https://ambientcg.com/a/Planks023A            CC0 1.0
+sand       Fabric066       https://ambientcg.com/a/Fabric066             CC0 1.0 (used for sandbag / canvas)
+
+stb_image.h (src/) is by Sean Barrett, public domain / MIT (https://github.com/nothings/stb).

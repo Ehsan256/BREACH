@@ -395,12 +395,13 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         const Enemy& e = enemies[i];
         if (!e.alive) continue;
 
+        const float sc = e.scale > 0.05f ? e.scale : 1.0f;      // big enemies (heavy / boss / tank) have scaled hit volumes
         // cheap world-space reject: bounding sphere
-        Vec3 mid = e.pos + Vec3(0, 1.0f, 0);
+        Vec3 mid = e.pos + Vec3(0, 1.0f * sc, 0);
         {
             Vec3 oc = ro - mid;
             float bq = dot(oc, rd);
-            float cq = dot(oc, oc) - 1.35f * 1.35f;
+            float cq = dot(oc, oc) - 1.35f * 1.35f * sc * sc;
             if (cq > 0.0f && (bq > 0.0f || bq * bq - cq < 0.0f)) continue;
         }
 
@@ -408,24 +409,25 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         Vec3 d = ro - e.pos;
         Vec3 lo(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
         Vec3 ld(c * rd.x - s * rd.z, rd.y, s * rd.x + c * rd.z);
+        lo = lo * (1.0f / sc);          // local space is unscaled: a distance t found there is t * sc in the world
 
         float t0, t1;
-        if (!rayAABB(lo, ld, localBounds, t0, t1) || t0 >= best) continue;
+        if (!rayAABB(lo, ld, localBounds, t0, t1) || t0 * sc >= best) continue;
 
         float th = 0;
-        if (raySphere(lo, ld, HB_HEAD_C, HB_HEAD_R, th) && th > 0.001f && th < best) {
-            best = th; bestIdx = i; bestMult = HB_HEAD_MULT;
+        if (raySphere(lo, ld, HB_HEAD_C, HB_HEAD_R, th) && th * sc > 0.001f && th * sc < best) {
+            best = th * sc; bestIdx = i; bestMult = HB_HEAD_MULT;
         }
         for (const HitBox& hb : HB_BOXES) {
             AABB bx{ hb.mn, hb.mx };
-            if (rayAABB(lo, ld, bx, t0, t1) && t0 > 0.001f && t0 < best) {
-                best = t0; bestIdx = i; bestMult = hb.mult;
+            if (rayAABB(lo, ld, bx, t0, t1) && t0 * sc > 0.001f && t0 * sc < best) {
+                best = t0 * sc; bestIdx = i; bestMult = hb.mult;
             }
         }
         for (const HitCapsule& cp : HB_CAPS) {
             float t;
-            if (rayCapsule(lo, ld, cp.a, cp.b, cp.r, t) && t > 0.001f && t < best) {
-                best = t; bestIdx = i; bestMult = cp.mult;
+            if (rayCapsule(lo, ld, cp.a, cp.b, cp.r, t) && t * sc > 0.001f && t * sc < best) {
+                best = t * sc; bestIdx = i; bestMult = cp.mult;
             }
         }
     }
@@ -635,7 +637,7 @@ int Game::surfaceKindAt(const Vec3& p) const {
             if (p.x >= z.x0 && p.x <= z.x1 && p.z >= z.z0 && p.z <= z.z1) return matToSurf(z.mat, mapIndex);
         }
     }
-    return mapIndex == MAP_DOCK ? SURF_CONCRETE : (mapIndex == MAP_DESERT ? SURF_SAND : SURF_GROUND);
+    return (mapIndex == MAP_DOCK || mapIndex == MAP_TOWER) ? SURF_CONCRETE : (mapIndex == MAP_DESERT ? SURF_SAND : SURF_GROUND);
 }
 
 int Game::surfaceAt(const Vec3& hitPos) const {

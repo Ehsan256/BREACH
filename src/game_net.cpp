@@ -16,6 +16,10 @@ static std::string num(int v) {
 
 void Game::respawnPlayer() {
     player.health = 100;
+    player.armor = 0;
+    player.lastDamage = 99;
+    hfx.streak = 0;
+    hfx.combo = 0;
     player.damageFlash = 0;
     player.deathTimer = 0;
     player.eye = 1.7f;
@@ -25,9 +29,9 @@ void Game::respawnPlayer() {
     player.pos = playerSpawn;
     if (net.active() && !net.coop()) {
         int t = net.myTeam();
-        player.pos = t == 0 ? Vec3(-26, 0, -25) : Vec3(26, 0, -25);
+        player.pos = t == 0 ? spawnPoints[0] : spawnPoints[1];       // per-map team spawns (applyMapSettings fills spawnPoints)
     }
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < WEAPON_COUNT; i++) {
         weapons[i].mag = WEAPONS[i].magSize;
         weapons[i].reserve = WEAPONS[i].startReserve;
         weapons[i].reloading = false;
@@ -43,6 +47,7 @@ void Game::netPushLocal() {
     if (!net.active()) return;
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
                   player.health, player.health > 0.0f, curWeapon, netKills, netDeaths);
+    net.setLocalStats(headshots, hfx.stats.shotsFired, hfx.stats.shotsHit, score);   // scoreboard columns for the other players
 }
 
 void Game::netHandleEvents() {
@@ -58,7 +63,12 @@ void Game::netHandleEvents() {
             bool wasAlive = enemies[idx].alive;
             bool mine = hb.shooter == net.myId();
             creditKill = mine;
+            NetPlayer* shooterP = net.findById(hb.shooter);
+            hfx.shooter = shooterP ? shooterP->name : std::string();       // kill feed credit (hud_fx.cpp)
+            hfx.shooterWeapon = shooterP ? shooterP->weapon : -1;
             damageEnemy(enemies[idx], hb.dmg, hb.head, hp);
+            hfx.shooter.clear();
+            hfx.shooterWeapon = -1;
             creditKill = true;
             if (wasAlive && !enemies[idx].alive && !mine) {
                 NetPlayer* sp = net.findById(hb.shooter);
@@ -96,6 +106,8 @@ void Game::netSendBots() {
         b.alive = e.alive;
         b.muzzle = e.muzzleFlash;
         b.zkind = e.zombie ? e.zKind : -1;
+        b.type = e.zombie ? 0 : e.type;
+        b.tele = e.tele;
         bs.push_back(b);
     }
     net.sendBots(bs);
@@ -125,8 +137,11 @@ void Game::syncNetBots() {
             e.seed = (float)(b.id % 7);
             e.passive = true;
             e.zombie = b.zkind >= 0;
-            e.zKind = b.zkind >= 0 ? b.zkind : 0;
+            e.zKind = b.zkind >= 0 ? clampInt(b.zkind, 0, ZK_COUNT - 1) : 0;
+            e.type = (!e.zombie && b.type >= 0 && b.type < ET_COUNT) ? b.type : ET_RIFLEMAN;     // unknown type from a newer host -> rifleman
+            e.scale = enemyScaleFor(e.type, e.zombie, e.zKind);
             e.reaction = 99.0f;
+            logLine("net client: replicated bot %d type=%d zkind=%d scale=%.2f hp=%.0f", e.netId, e.type, b.zkind, e.scale, e.health);
             enemies.push_back(e);
             idx = (int)enemies.size() - 1;
         }
@@ -143,7 +158,9 @@ void Game::syncNetBots() {
         while (dy < -PI) dy += 2.0f * PI;
         e.yaw += dy * 0.45f;
         e.health = b.hp;
-        if (e.alive && !b.alive) e.deathTime = 0.0f;
+        e.maxHealth = std::max(e.maxHealth, b.hp);           // (boss bar on clients: highest health seen)
+        e.tele = b.tele;
+        if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
         e.alive = b.alive;
         e.faceId = b.face;
         e.muzzleFlash = b.muzzle;
@@ -157,92 +174,7 @@ void Game::syncNetBots() {
     }
 }
 
-void Game::updatePause(float dt) {
-    (void)dt;
-    if (pressed[VK_DOWN] || pressed['S']) { pauseRow = (pauseRow + 1) % 3; audio.play(SND_UI, 0.3f); }
-    if (pressed[VK_UP] || pressed['W']) { pauseRow = (pauseRow + 2) % 3; audio.play(SND_UI, 0.3f); }
-    bool go = pressed[VK_RETURN] || pressed[VK_SPACE] || clicked;
-    if (go) {
-        if (pauseRow == 0) {
-            state = ST_PLAY;
-            captureMouse(true);
-            audio.play(SND_UI, 0.5f);
-        } else if (pauseRow == 1) {
-            net.leave();
-            state = ST_MENU;
-            menuRow = 0;
-            pauseRow = 0;
-            netChoice = 0;
-            audio.play(SND_UI, 0.5f);
-        } else {
-            running = false;
-        }
-    }
-}
-
-void Game::drawPause() {
-    float W = (float)width, H = (float)height;
-    float cx = W * 0.5f;
-    hud.rect(0, 0, W, H, Vec4(0.01f, 0.015f, 0.015f, 0.62f));
-    hud.centered(fontBig, cx, H * 0.20f, 1.15f, Vec4(0.96f, 0.94f, 0.88f, 1), "PAUSED");
-    if (net.active()) {
-        std::string s = net.isHost() ? "LAN HOST  " : "LAN CLIENT  ";
-        s += (net.coop() ? "CO-OP" : "TEAM DEATHMATCH");
-        char b[64];
-        sprintf(b, "  %d PLAYERS", net.peerCount());
-        s += b;
-        hud.centered(fontSmall, cx, H * 0.20f + 74, 0.52f, Vec4(0.55f, 0.85f, 1.0f, 1), s);
-    }
-    const char* opts[3] = { "RESUME", "RETURN TO MAIN MENU", "QUIT TO DESKTOP" };
-    float rowH = 52.0f;
-    float py = H * 0.36f;
-    float panelW = std::min(560.0f, W * 0.5f);
-    float px = cx - panelW * 0.5f;
-    hud.rect(px - 18, py - 22, panelW + 36, rowH * 3 + 44, Vec4(0.02f, 0.025f, 0.025f, 0.7f));
-    hud.rect(px - 18, py - 22, 3, rowH * 3 + 44, Vec4(0.95f, 0.62f, 0.24f, 0.85f));
-    for (int i = 0; i < 3; i++) {
-        float ry = py + i * rowH;
-        bool sel = pauseRow == i;
-        if (sel) hud.rect(px - 10, ry - 5, panelW + 20, rowH - 8, Vec4(0.95f, 0.62f, 0.24f, 0.18f));
-        hud.centered(fontSmall, cx, ry, 0.72f,
-                     sel ? Vec4(1.0f, 0.86f, 0.5f, 1) : Vec4(0.78f, 0.82f, 0.80f, 1), opts[i]);
-    }
-    hud.centered(fontSmall, cx, H * 0.80f, 0.46f, C_DIM, "TAB SCORES    ESC RESUME    UP/DOWN SELECT    ENTER CONFIRM");
-}
-
-void Game::drawScoreboard() {
-    float W = (float)width, H = (float)height;
-    float cx = W * 0.5f;
-    int rows = net.peerCount() + 1;
-    float rowH = 30.0f;
-    float panelW = std::min(680.0f, W * 0.6f);
-    float px = cx - panelW * 0.5f;
-    float py = H * 0.22f;
-    hud.rect(px - 14, py - 44, panelW + 28, rowH * rows + 68, Vec4(0.02f, 0.03f, 0.03f, 0.72f));
-    hud.rect(px - 14, py - 44, panelW + 28, 3, Vec4(0.95f, 0.62f, 0.24f, 0.9f));
-    hud.text(fontSmall, px, py - 36, 0.62f, C_WHITE, net.coop() ? "CO-OP SCORES" : "TEAM DEATHMATCH");
-    hud.text(fontSmall, px + panelW - 200, py - 36, 0.5f, C_DIM, net.isHost() ? "HOST" : "CLIENT");
-    hud.text(fontSmall, px, py - 4, 0.48f, C_DIM, "PLAYER");
-    hud.text(fontSmall, px + panelW * 0.55f, py - 4, 0.48f, C_DIM, "TEAM");
-    hud.text(fontSmall, px + panelW * 0.72f, py - 4, 0.48f, C_DIM, "K");
-    hud.text(fontSmall, px + panelW * 0.84f, py - 4, 0.48f, C_DIM, "D");
-
-    std::vector<NetPlayer*> list;
-    for (auto& p : net.players()) list.push_back(&p);
-    std::sort(list.begin(), list.end(), [](const NetPlayer* a, const NetPlayer* b) { return a->kills > b->kills; });
-    float y = py + 20;
-    for (auto* p : list) {
-        Vec4 c = p->team == 0 ? Vec4(0.55f, 0.72f, 1.0f, 1) : Vec4(1.0f, 0.78f, 0.42f, 1);
-        if (p->local) c = Vec4(0.98f, 0.94f, 0.8f, 1);
-        std::string nm = p->name + (p->local ? " (YOU)" : "");
-        if (!p->alive) nm += " *";
-        hud.text(fontSmall, px, y, 0.52f, c, nm);
-        hud.text(fontSmall, px + panelW * 0.55f, y, 0.52f, c, p->team == 0 ? "ALPHA" : "BRAVO");
-        hud.text(fontSmall, px + panelW * 0.72f, y, 0.52f, c, num(p->kills));
-        hud.text(fontSmall, px + panelW * 0.84f, y, 0.52f, c, num(p->deaths));
-        y += rowH;
-    }
-}
+// drawScoreboard lives in hud_fx.cpp
 
 void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bool& visible) const {
     Vec4 clip = vp * Vec4(p.x, p.y, p.z, 1.0f);

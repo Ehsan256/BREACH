@@ -28,8 +28,18 @@ enum SoundId {
     SND_IMPACT_CONCRETE, SND_IMPACT_METAL, SND_IMPACT_SAND, SND_IMPACT_WOOD, SND_IMPACT_GROUND,
     // ---- body / voices
     SND_JUMP, SND_LAND, SND_ENEMY_PAIN, SND_ENEMY_DEATH, SND_ENEMY_ALERT,
+    // ---- feedback / UI / pickups / extra world sounds
+    SND_HITMARKER, SND_HITMARKER_HEAD, SND_KILL, SND_HEARTBEAT, SND_WHIZ,
+    SND_UI_CLICK, SND_UI_HOVER, SND_PICKUP_HEALTH, SND_PICKUP_ARMOR, SND_POWERUP,
+    SND_EXPLODE_TAIL, SND_SHELL_RIFLE, SND_SHELL_SHOTGUN, SND_SHELL_PISTOL,
+    SND_SPITTER, SND_ZOMBIE_GROWL, SND_BOSS_ROAR, SND_WAVE_START, SND_WAVE_CLEAR,
+    // ---- dedicated gun sounds (sampled when assets/sfx has them, synthesized otherwise)
+    SND_SHOTGUN, SND_SMG,
     SND_COUNT
 };
+
+struct MusicGen;
+struct Reverb;
 
 class Audio {
 public:
@@ -38,6 +48,17 @@ public:
     void play(SoundId id, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
     void playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume = 1.0f, float pitch = 1.0f);
     void setAmbientVolume(float v);
+    // ---- volume API (0..1, thread-safe). Ambient + music follow the music volume; enemy/zombie/boss voices follow the voice volume.
+    void setMasterVolume(float v);
+    void setSfxVolume(float v);
+    void setMusicVolume(float v);
+    void setVoiceVolume(float v);
+    // ---- 3D extras
+    void setReverbAmount(float v);        // 0..1 wet mix of a short room reverb on all effects (game: 0.15 outdoor, 0.6 indoor)
+    void playTinnitus(float seconds);     // ear ringing: quiet high tone + muffled lowpass on everything else, fades out
+    // ---- procedural music (synthesized in the mixer, no files). Default: off until a mode is set.
+    void setMusicMode(int mode);          // 0 menu, 1 game, 2 calm (between waves), 3 boss, -1 off; cross-fades
+    void setMusicIntensity(float v);      // 0..1: how many tension layers play in game/boss mode (wave number / combat)
     bool ready() const { return initialized; }
 
     // ---- offline / test API (no sound device needed; used by audio_test.cpp) ----
@@ -51,6 +72,7 @@ public:
     int  activeVoiceCount();
     static const char* soundName(SoundId id);
     int  lastVariation(SoundId id) const { return lastVar[id]; }
+    bool isSampled(SoundId id) const;                           // true if assets/sfx/<name>_N.wav replaced the synthesized bank
 
 private:
     struct Voice {
@@ -62,6 +84,7 @@ private:
         float lp1 = 0, lp2 = 0;    // two cascaded one-pole states
         float fade = 1.0f;         // used while being stolen
         int id = -1;
+        int cat = 0;               // 0 sfx, 1 voice (see catOf in audio.cpp)
         unsigned long long order = 0;
         bool killing = false;
         bool active = false;
@@ -72,6 +95,7 @@ private:
     bool lockInit = false;
     std::vector<std::vector<std::vector<short>>> bank;   // bank[id][variation] (mono)
     std::vector<int> lastVar;
+    std::vector<char> sampledFlag;
     std::vector<short> ambient;
     size_t ambientPos = 0;
     bool ambientOn = false;
@@ -80,6 +104,11 @@ private:
     static const int LOOK = 64;               // limiter lookahead (frames)
     float dlyL[LOOK] = {}, dlyR[LOOK] = {}, tgtRing[LOOK];
     int dlyPos = 0;
+    float vMaster = 1.0f, vSfx = 1.0f, vMusic = 1.0f, vVoice = 1.0f;   // user volumes (under lock)
+    float gCur[3] = {1.0f, 1.0f, 1.0f};                                  // smoothed category gains: sfx, voice, music
+    MusicGen* mus = nullptr;
+    Reverb* rev = nullptr;
+    float tinT = 0, tinDur = 1, tinPh[2] = {0, 0}, tinLp[2] = {0, 0};
     unsigned long long voiceOrder = 0;
     unsigned int rngState = 0xC0FFEE11u;
     HWAVEOUT waveOut = nullptr;

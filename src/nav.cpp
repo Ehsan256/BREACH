@@ -91,17 +91,27 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
 
     // ---- 3. drop layers whose body volume is blocked (box inflated by the walker radius + margin)
     std::vector<unsigned char> okL((size_t)NC * MAXL, 1);
+    // An OVERHEAD obstacle (parapet / beam / slab edge whose underside is above step height) only ever hits the walker's head, and the
+    // hull's head clearance is where walkers actually jam (a ramp passing under a parapet: the hull's top touches it as soon as the lane
+    // is 0.1 m too narrow). Keep those lanes wider: such boxes block a little further out than wall-like obstacles.
+    const float OVERHEAD_EXTRA = 0.16f;
     for (const AABB& b : boxes) {
         if (b.mx.y < 0.05f) continue;
         int cx0, cx1, cz0, cz1;
-        crange(b.mn.x - inflate, b.mx.x + inflate, cx0, cx1);
-        crange(b.mn.z - inflate, b.mx.z + inflate, cz0, cz1);
+        crange(b.mn.x - inflate - OVERHEAD_EXTRA, b.mx.x + inflate + OVERHEAD_EXTRA, cx0, cx1);
+        crange(b.mn.z - inflate - OVERHEAD_EXTRA, b.mx.z + inflate + OVERHEAD_EXTRA, cz0, cz1);
         for (int cz = cz0; cz <= cz1; cz++)
             for (int cx = cx0; cx <= cx1; cx++) {
                 int c = idx(cx, cz);
+                float px = cellX(cx), pz = cellX(cz);
+                float dx = std::max(b.mn.x - px, std::max(0.0f, px - b.mx.x));       // distance from the cell centre to the box (0 inside)
+                float dz = std::max(b.mn.z - pz, std::max(0.0f, pz - b.mx.z));
                 for (int l = 0; l < nLay[c]; l++) {
                     float h = lay[(size_t)c * MAXL + l];
-                    if (b.mx.y > h + stepHeight + 1e-3f && b.mn.y < h + bodyHeight) okL[(size_t)c * MAXL + l] = 0;
+                    if (b.mx.y > h + stepHeight + 1e-3f && b.mn.y < h + bodyHeight) {
+                        float inf = b.mn.y > h + stepHeight + 1e-3f ? inflate + OVERHEAD_EXTRA : inflate;
+                        if (dx <= inf && dz <= inf) okL[(size_t)c * MAXL + l] = 0;
+                    }
                 }
             }
     }
@@ -119,6 +129,18 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
                     if (surf > h + stepHeight + 1e-3f && r.lowY < h + bodyHeight) okL[(size_t)c * MAXL + l] = 0;
                 }
             }
+    }
+    // 3b. the physical hull must really fit at the node: a walker standing on a cell centre may not overlap the world (slab edge over a
+    // stair landing, rail post ...). The box tests above are conservative approximations; this is the same test moveCircle uses.
+    if (blockFn) {
+        int dropped = 0;
+        for (int c = 0; c < NC; c++)
+            for (int l = 0; l < nLay[c]; l++) {
+                size_t li = (size_t)c * MAXL + l;
+                if (!okL[li]) continue;
+                if (blockFn(cellX(c % DIM), cellX(c / DIM), lay[li])) { okL[li] = 0; dropped++; }
+            }
+        logLine("NavGrid: %d nodes dropped because the physical hull does not fit there", dropped);
     }
     // compact
     for (int c = 0; c < NC; c++) {
@@ -321,7 +343,7 @@ bool NavGrid::losRaw(const Vec3& a, const Vec3& b, bool* heightChanged) const {
         if (std::fabs(nh - curH) > 0.02f && heightChanged) *heightChanged = true;
         curH = nh;
     }
-    return true;
+    return std::fabs(curH - b.y) < 0.75f;     // the sweep must END on b's surface (a goal on a deck above open ground is not "straight ahead")
 }
 
 bool NavGrid::los(const Vec3& a, const Vec3& b) const {

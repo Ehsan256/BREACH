@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cstring>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 
 static const float TAU = 6.2831853f;
 typedef std::vector<float> Buf;
@@ -59,7 +62,36 @@ static const SndParam PARAMS[] = {
     {"enemy_pain",     4, 4, 0.050f, 0.06f, 0.80f},
     {"enemy_death",    4, 4, 0.040f, 0.05f, 0.75f},
     {"enemy_alert",    4, 3, 0.040f, 0.05f, 0.70f},
+    {"hitmarker",      3, 3, 0.030f, 0.04f, 1.00f},
+    {"hitmarker_head", 3, 3, 0.030f, 0.04f, 1.00f},
+    {"kill",           3, 2, 0.020f, 0.03f, 1.00f},
+    {"heartbeat",      2, 2, 0.010f, 0.02f, 1.00f},
+    {"whiz",           5, 3, 0.080f, 0.10f, 1.00f},
+    {"ui_click",       3, 3, 0.000f, 0.00f, 1.00f},
+    {"ui_hover",       2, 2, 0.000f, 0.00f, 1.00f},
+    {"pickup_health",  2, 2, 0.010f, 0.02f, 1.00f},
+    {"pickup_armor",   2, 2, 0.010f, 0.02f, 1.00f},
+    {"powerup",        2, 2, 0.000f, 0.00f, 1.00f},
+    {"explode_tail",   3, 3, 0.030f, 0.03f, 0.30f},
+    {"shell_rifle",    5, 4, 0.050f, 0.10f, 1.80f},
+    {"shell_shotgun",  4, 4, 0.050f, 0.10f, 1.80f},
+    {"shell_pistol",   5, 4, 0.050f, 0.10f, 1.80f},
+    {"spitter",        4, 3, 0.040f, 0.05f, 0.80f},
+    {"zombie_growl",   5, 4, 0.060f, 0.06f, 0.70f},
+    {"boss_roar",      3, 1, 0.020f, 0.03f, 0.25f},
+    {"wave_start",     2, 1, 0.000f, 0.00f, 1.00f},
+    {"wave_clear",     2, 1, 0.000f, 0.00f, 1.00f},
+    {"shotgun",        4, 3, 0.030f, 0.05f, 0.45f},
+    {"smg",            4, 6, 0.030f, 0.05f, 0.55f},
 };
+// volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
+static int catOf(int id) {
+    switch (id) {
+    case SND_ENEMY_PAIN: case SND_ENEMY_DEATH: case SND_ENEMY_ALERT:
+    case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: return 1;
+    default: return 0;
+    }
+}
 static_assert(sizeof(PARAMS) / sizeof(PARAMS[0]) == SND_COUNT, "PARAMS must match SoundId");
 
 // ---------------------------------------------------------------------------------------
@@ -681,6 +713,296 @@ static Buf synthAlert(int sr, int var) {
     return b;
 }
 
+// ---------------------------------------------------------------------------------------
+// feedback / UI / pickups / extra world sounds
+// ---------------------------------------------------------------------------------------
+// additive "horn / pad" note: harmonic stack with slow attack, gentle vibrato
+static void hornNote(Buf& b, int sr, float at, float dur, float f, float amp, float attack, float decay, int harm, float rolloff) {
+    int s = (int)(at * sr), n = (int)(dur * sr);
+    for (int i = 0; i < n && s + i < (int)b.size(); i++) {
+        float t = (float)i / sr;
+        float env = std::min(1.0f, t / attack);
+        env = env * env * std::exp(-t * decay);
+        float rem = dur - t;
+        if (rem < 0.06f) env *= rem / 0.06f;
+        float vs = std::sin(TAU * 5.0f * t);
+        float v = 0;
+        for (int h = 1; h <= harm; h++) {
+            float fh = f * h;
+            if (fh > sr * 0.45f) break;
+            v += std::sin(TAU * fh * t + 0.004f * fh / 5.0f * vs) / std::pow((float)h, rolloff);   // 0.4% vibrato
+        }
+        b[s + i] += v * env * amp;
+    }
+}
+
+static Buf synthHitmarker(int sr, int var) {
+    Rng R(11000 + var * 31);
+    Buf b = mk(sr, 0.09f);
+    float f = R.r(2700, 3300);
+    noiseHP(b, sr, R, 0, 0.012f, 0.5f, 3500, 420);
+    tone(b, sr, 0, 0.05f, 0.65f, f * 1.12f, f, 60, 75, 0.0003f);
+    tone(b, sr, 0, 0.03f, 0.25f, 1300, 950, 50, 100, 0.0003f);
+    return b;
+}
+static Buf synthHitmarkerHead(int sr, int var) {
+    Rng R(11100 + var * 31);
+    Buf b = mk(sr, 0.4f);
+    float f = R.r(3500, 4000);
+    float rr[3] = {1.0f, 2.01f, 3.02f}, dd[3] = {14, 26, 45}, gg[3] = {1.0f, 0.35f, 0.15f};
+    modes(b, sr, 0, 0.6f, f, rr, dd, gg, 3);
+    tone(b, sr, 0, 0.04f, 0.35f, f * 1.3f, f, 60, 90, 0.0003f);
+    noiseHP(b, sr, R, 0, 0.01f, 0.4f, 4500, 450);
+    tone(b, sr, 0, 0.06f, 0.2f, 900, 600, 40, 60);
+    return b;
+}
+static Buf synthKill(int sr, int var) {
+    Rng R(11200 + var * 31);
+    Buf b = mk(sr, 0.5f);
+    float base = R.r(190, 225);
+    tone(b, sr, 0, 0.3f, 0.8f, base * 0.9f, base * 0.35f, 22, 12);               // low thump
+    noiseLP(b, sr, R, 0, 0.1f, 0.35f, 1500, 300, 40, 30);
+    tone(b, sr, 0.015f, 0.32f, 0.35f, base * 2.0f, base * 2.0f, 1, 11);          // confirm: fifth
+    tone(b, sr, 0.04f, 0.28f, 0.28f, base * 3.0f, base * 3.0f, 1, 13);
+    noiseHP(b, sr, R, 0, 0.01f, 0.25f, 2500, 500);
+    return b;
+}
+static Buf synthHeartbeat(int sr, int var) {
+    Rng R(11300 + var * 31);
+    Buf b = mk(sr, 0.92f);
+    for (int k = 0; k < 2; k++) {
+        float at = k ? R.r(0.27f, 0.30f) : 0.0f, a = k ? 0.65f : 1.0f;
+        float f = (k ? 52.0f : 62.0f) * R.r(0.95f, 1.05f);
+        tone(b, sr, at, 0.22f, a, f * 1.7f, f * 0.62f, 28, 15, 0.006f);          // pressure pulse
+        noiseLP(b, sr, R, at, 0.15f, 0.35f * a, 220, 90, 20, 22, 0.006f);       // soft chest thud
+    }
+    return b;
+}
+static Buf synthWhiz(int sr, int var) {
+    Rng R(11400 + var * 31);
+    Buf b = mk(sr, 0.3f);
+    float f0 = R.r(3200, 4400), f1 = R.r(900, 1500);
+    float dur = R.r(0.16f, 0.24f);
+    noiseSweep(b, sr, R, 0.0f, dur, 0.9f, f0 * 1.2f, f1 * 1.1f, 2.2f, 0.7f);    // air crack passing
+    // doppler-like swept sine, swelling in then out
+    int s = 0, n = (int)(dur * sr);
+    float ph = 0;
+    for (int i = 0; i < n; i++) {
+        float x = (float)i / n;
+        float f = f1 + (f0 - f1) * std::exp(-x * 4.0f);
+        ph += TAU * f / sr;
+        float env = std::pow(std::sin(PI * std::pow(x, 0.6f)), 1.5f);
+        b[s + i] += std::sin(ph) * env * 0.35f;
+    }
+    return b;
+}
+static Buf synthUIClick(int sr, int var) {
+    Rng R(11500 + var * 31);
+    Buf b = mk(sr, 0.07f);
+    float f = R.r(1250, 1500) * std::pow(2.0f, (var - 1) / 12.0f);
+    tone(b, sr, 0, 0.05f, 0.6f, f * 1.3f, f, 80, 70, 0.0003f);
+    noiseHP(b, sr, R, 0, 0.008f, 0.4f, 3000, 600);
+    tone(b, sr, 0, 0.03f, 0.2f, f * 0.5f, f * 0.5f, 1, 90);
+    return b;
+}
+static Buf synthUIHover(int sr, int var) {
+    Rng R(11600 + var * 31);
+    Buf b = mk(sr, 0.05f);
+    float f = R.r(1900, 2150);
+    tone(b, sr, 0, 0.04f, 0.5f, f, f, 1, 85, 0.002f);
+    tone(b, sr, 0, 0.02f, 0.1f, f * 2, f * 2, 1, 120, 0.002f);
+    return b;
+}
+static Buf synthPickupHealth(int sr, int var) {
+    Rng R(11700 + var * 31);
+    Buf b = mk(sr, 0.6f);
+    float base = 523.25f * R.r(0.99f, 1.01f);                                    // warm rising pair, C5 -> G5
+    for (int k = 0; k < 2; k++) {
+        float at = k * 0.11f, f = base * (k ? 1.5f : 1.0f);
+        tone(b, sr, at, 0.45f, 0.5f, f, f, 1, 7.5f, 0.004f);
+        tone(b, sr, at, 0.3f, 0.12f, f * 2.0f, f * 2.0f, 1, 12, 0.004f);
+        tone(b, sr, at, 0.2f, 0.05f, f * 3.01f, f * 3.01f, 1, 20, 0.004f);
+    }
+    tone(b, sr, 0.15f, 0.4f, 0.12f, base * 0.5f, base * 0.5f, 1, 7, 0.01f);
+    return b;
+}
+static Buf synthPickupArmor(int sr, int var) {
+    Rng R(11800 + var * 31);
+    Buf b = mk(sr, 0.5f);
+    clack(b, sr, R, 0, 0.7f, R.r(1100, 1500), 1.4f);                             // plates clacking
+    clack(b, sr, R, 0.045f, 0.45f, R.r(1700, 2300), 1.2f);
+    noiseSweep(b, sr, R, 0, 0.1f, 0.2f, 700, 1800, 1.0f);
+    tone(b, sr, 0.06f, 0.35f, 0.35f, 220, 330, 6, 8, 0.01f);                     // low rising confirm
+    tone(b, sr, 0.06f, 0.3f, 0.12f, 440, 660, 6, 10, 0.01f);
+    return b;
+}
+static Buf synthPowerup(int sr, int var) {
+    Rng R(11900 + var * 31);
+    Buf b = mk(sr, 1.15f);
+    float root = (var ? 440.0f : 392.0f) * R.r(0.995f, 1.005f);
+    const float ratio[6] = {1.0f, 1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
+    for (int k = 0; k < 6; k++) {
+        float at = k * 0.075f, f = root * ratio[k];
+        float last = (k == 5) ? 1.0f : 0.0f;
+        tone(b, sr, at, 0.4f + 0.3f * last, 0.4f, f, f, 1, 9 - 4 * last, 0.003f);
+        tone(b, sr, at, 0.25f, 0.12f, f * 2.0f, f * 2.0f, 1, 14, 0.003f);
+        tone(b, sr, at, 0.12f, 0.06f, f * 4.0f, f * 4.0f, 1, 30, 0.003f);
+    }
+    noiseHP(b, sr, R, 0, 0.3f, 0.025f, 6000, 10);                               // sparkle
+    return b;
+}
+static Buf synthExplodeTail(int sr, int var) {
+    Rng R(12000 + var * 31);
+    Buf b = mk(sr, 3.0f);
+    noiseLP(b, sr, R, 0.0f, 2.8f, 1.0f, 520, 80, 1.4f, 1.15f, 0.12f);           // rumble, cutoff falling
+    tone(b, sr, 0, 2.2f, 0.45f, R.r(48, 58), 30, 1.2f, 1.3f, 0.08f);
+    for (int k = 0; k < 14; k++) {                                              // distant debris
+        float t = 0.3f + 2.0f * std::pow(R.u(), 1.3f);
+        noiseBand(b, sr, R, t, 0.06f, 0.12f * std::exp(-t * 0.8f), R.r(300, 1400), 1.0f, 60, 0.004f);
+    }
+    lpFilter(b, sr, 1800, 2);
+    return b;
+}
+// brass / hull landing on the ground: a few decaying bounces
+static void shellBounces(Buf& b, int sr, Rng& R, float f0, float decayScale, float amp, int bounces) {
+    float rr[4] = {1.0f, 2.32f, 3.9f, 5.7f}, dd[4] = {70, 95, 140, 200}, gg[4] = {1.0f, 0.55f, 0.35f, 0.2f};
+    float t = R.r(0.0f, 0.01f), a = amp;
+    float gap = R.r(0.09f, 0.14f);
+    for (int k = 0; k < bounces; k++) {
+        modes(b, sr, t, a, f0 * R.r(0.97f, 1.04f), rr, dd, gg, 4, decayScale);
+        noiseHP(b, sr, R, t, 0.006f, a * 0.35f, 3500, 600);
+        t += gap; gap *= R.r(0.5f, 0.7f); a *= R.r(0.45f, 0.6f);
+    }
+}
+static Buf synthShellRifle(int sr, int var) {
+    Rng R(12100 + var * 31);
+    Buf b = mk(sr, 0.55f);
+    shellBounces(b, sr, R, R.r(3800, 4800), 1.0f, 0.8f, 3 + (var & 1));
+    return b;
+}
+static Buf synthShellPistol(int sr, int var) {
+    Rng R(12200 + var * 31);
+    Buf b = mk(sr, 0.45f);
+    shellBounces(b, sr, R, R.r(5200, 6400), 1.3f, 0.7f, 3);
+    return b;
+}
+static Buf synthShellShotgun(int sr, int var) {
+    Rng R(12300 + var * 31);
+    Buf b = mk(sr, 0.6f);
+    float t = R.r(0.0f, 0.01f), a = 0.8f, gap = R.r(0.1f, 0.14f);
+    for (int k = 0; k < 3; k++) {                                               // plastic hull: dull knock + brass-head ping
+        float f = R.r(520, 760);
+        float rr[3] = {1.0f, 1.9f, 3.1f}, dd[3] = {55, 80, 120}, gg[3] = {1.0f, 0.5f, 0.25f};
+        modes(b, sr, t, a * 0.8f, f, rr, dd, gg, 3);
+        noiseBand(b, sr, R, t, 0.02f, a * 0.5f, 1200, 1.2f, 150);
+        float rr2[2] = {1.0f, 2.4f}, dd2[2] = {60, 110}, gg2[2] = {1.0f, 0.4f};
+        modes(b, sr, t, a * 0.35f, R.r(2600, 3200), rr2, dd2, gg2, 2);
+        t += gap; gap *= R.r(0.5f, 0.7f); a *= R.r(0.4f, 0.55f);
+    }
+    return b;
+}
+static Buf synthSpitter(int sr, int var) {
+    Rng R(12400 + var * 31);
+    Buf b = mk(sr, 0.8f);
+    noiseHP(b, sr, R, 0, 0.35f, 0.3f, 3500, 8);                                 // hiss
+    noiseSweep(b, sr, R, 0.05f, 0.4f, 0.5f, 900, 3200, 1.0f, 1.0f);              // wet spray
+    float base = R.r(95, 125);
+    voice(b, sr, R, 0.0f, 0.5f, base * 1.2f, base * 0.8f, V_AE, V_UH, 0.55f, 0.5f, 0.02f, 0.18f, 0.16f, R.r(24, 32), 2.0f);   // gargle
+    for (int k = 0; k < 7; k++) {                                               // bubbles
+        float t = R.r(0.04f, 0.5f), f0 = R.r(250, 500);
+        tone(b, sr, t, 0.04f, 0.18f, f0, f0 * 2.4f, 90, 55, 0.001f);
+    }
+    saturate(b, 1.5f);
+    lpFilter(b, sr, 6000, 1);
+    return b;
+}
+static Buf synthZombieGrowl(int sr, int var) {
+    Rng R(12500 + var * 31);
+    float dur = R.r(0.85f, 1.35f);
+    Buf b = mk(sr, dur + 0.25f);
+    float base = R.r(70, 92);
+    voice(b, sr, R, 0.0f, dur, base * 1.15f, base * 0.8f, (var & 1) ? V_UH : V_A, V_O, 1.0f, 0.55f, 0.18f, 0.25f, 0.035f, R.r(6, 9));
+    voice(b, sr, R, 0.05f, dur * 0.9f, base * 1.62f, base * 1.1f, V_O, V_UH, 0.4f, 0.5f, 0.2f, 0.25f, 0.05f, 7.5f);
+    noiseBand(b, sr, R, 0.0f, dur, 0.18f, 420, 0.8f, 2.0f, 0.2f);              // throat rasp
+    int n = (int)(b.size());
+    for (int i = 0; i < n; i++) b[i] *= 0.75f + 0.25f * std::sin(TAU * R.r(13, 17) * (float)i / sr);   // rattle
+    saturate(b, 2.0f);
+    lpFilter(b, sr, 5200, 1);
+    return b;
+}
+static Buf synthBossRoar(int sr, int var) {
+    Rng R(12600 + var * 31);
+    Buf b = mk(sr, 2.4f);
+    float base = R.r(44, 56);
+    float dur = 1.9f;
+    voice(b, sr, R, 0.0f, dur, base * 1.4f, base * 0.8f, V_A, V_O, 1.0f, 0.45f, 0.25f, 0.5f, 0.03f, 5.5f);
+    voice(b, sr, R, 0.03f, dur * 0.95f, base * 2.03f, base * 1.2f, V_AE, V_UH, 0.5f, 0.5f, 0.3f, 0.5f, 0.04f, 6.2f);
+    noiseLP(b, sr, R, 0.0f, 2.2f, 0.45f, 900, 150, 1.2f, 1.1f, 0.2f);
+    tone(b, sr, 0, 1.8f, 0.5f, base * 1.0f, base * 0.7f, 1.0f, 1.3f, 0.15f);
+    saturate(b, 2.4f);
+    lpFilter(b, sr, 4200, 1);
+    return b;
+}
+// pitch / speed change by linear resampling (ratio > 1 = higher and shorter)
+static Buf resampleBuf(const Buf& in, float ratio) {
+    size_t n = (size_t)(in.size() / ratio);
+    Buf out(n, 0.0f);
+    for (size_t i = 0; i < n; i++) {
+        float pos = i * ratio; size_t i0 = (size_t)pos; float fr = pos - i0;
+        float a = in[std::min(i0, in.size() - 1)], b = in[std::min(i0 + 1, in.size() - 1)];
+        out[i] = a + (b - a) * fr;
+    }
+    return out;
+}
+// synthesized fallbacks for the dedicated gun sounds (used when no assets/sfx/shotgun_N.wav / smg_N.wav exist)
+static Buf synthShotgun(int sr, int var) {
+    Rng R(13000 + var * 31);
+    Buf b = resampleBuf(synthRifle(sr, 20 + var), 0.72f);                       // deeper, longer boom
+    noiseLP(b, sr, R, 0, 0.5f, 0.5f, 1800, 250, 10, 7.0f);                        // wide gas blast
+    tone(b, sr, 0, 0.3f, 0.6f, 120, 45, 18, 10);
+    saturate(b, 1.3f);
+    return b;
+}
+static Buf synthSmg(int sr, int var) {
+    Buf b = resampleBuf(synthPistol(sr, 20 + var), 1.2f);                         // lighter, snappier
+    b.resize((size_t)(0.35f * sr));
+    return b;
+}
+
+static Buf synthWaveStart(int sr, int var) {
+    Rng R(12700 + var * 31);
+    Buf b = mk(sr, 2.6f);
+    noiseSweep(b, sr, R, 0.0f, 0.65f, 0.4f, 200, 2800, 0.9f, 2.0f);              // riser
+    float root = var ? 73.4f : 82.4f;                                           // D2 / E2: dark open fifth + minor third
+    float hit = 0.62f;
+    tone(b, sr, hit, 0.6f, 1.0f, 95, 32, 8, 5);
+    noiseLP(b, sr, R, hit, 0.5f, 0.7f, 1800, 150, 8, 7);
+    hornNote(b, sr, hit - 0.2f, 1.9f, root * 2.0f, 0.5f, 0.2f, 1.6f, 9, 1.15f);
+    hornNote(b, sr, hit - 0.2f, 1.9f, root * 3.0f, 0.38f, 0.22f, 1.7f, 7, 1.2f);
+    hornNote(b, sr, hit - 0.2f, 1.9f, root * 2.0f * 1.189f, 0.25f, 0.24f, 1.9f, 6, 1.3f);
+    lpFilter(b, sr, 3800, 1);
+    saturate(b, 1.25f);
+    return b;
+}
+static Buf synthWaveClear(int sr, int var) {
+    Rng R(12800 + var * 31);
+    Buf b = mk(sr, 2.0f);
+    float root = var ? 261.6f : 293.7f;                                          // C4 / D4 major arpeggio, then open chord
+    const float ratio[4] = {1.0f, 1.25f, 1.5f, 2.0f};
+    for (int k = 0; k < 4; k++) {
+        float at = k * 0.13f, f = root * ratio[k];
+        hornNote(b, sr, at, 0.9f, f, 0.35f, 0.02f, 3.5f, 4, 1.8f);
+        tone(b, sr, at, 0.5f, 0.2f, f * 2.0f, f * 2.0f, 1, 6, 0.002f);
+    }
+    float at = 0.55f;
+    hornNote(b, sr, at, 1.4f, root, 0.35f, 0.08f, 2.2f, 5, 1.6f);
+    hornNote(b, sr, at, 1.4f, root * 1.5f, 0.28f, 0.1f, 2.4f, 5, 1.6f);
+    hornNote(b, sr, at, 1.4f, root * 2.0f, 0.22f, 0.12f, 2.6f, 4, 1.7f);
+    tone(b, sr, at, 0.8f, 0.25f, root * 4.0f, root * 4.0f, 1, 5, 0.002f);
+    lpFilter(b, sr, 5500, 1);
+    return b;
+}
+
 static Buf synthAmbientBuf(int sr) {
     Rng R(777);
     int loopLen = 8 * sr;
@@ -710,49 +1032,428 @@ static Buf synthAmbientBuf(int sr) {
     return out;
 }
 
+// ---------------------------------------------------------------------------------------
+// procedural music (runs inside the mixer, per sample, under the audio lock)
+// modes: 0 menu (dark pad + slow pulse), 1 game (tension layers follow intensity),
+//        2 calm (pad + sparse bells), 3 boss (low drone, driving bass + percussion)
+// ---------------------------------------------------------------------------------------
+static inline float fsin(float ph) {          // sine of 2*pi*ph, ph in cycles (any range), ~0.1% error
+    ph -= (float)(int)ph;
+    if (ph < 0) ph += 1.0f;
+    float x = ph < 0.5f ? ph : ph - 1.0f;     // [-0.5, 0.5)
+    float y = 8.0f * x - 16.0f * x * std::fabs(x);
+    return 0.225f * (y * std::fabs(y) - y) + y;
+}
+static inline float sstep(float x, float a, float b) { float t = clampf((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
+
+struct MusicGen {
+    enum { L_PAD, L_BASS, L_STR, L_PERC, L_BELL, NL };
+    int sr = 44100;
+    // control (written under the audio lock)
+    int mode = -1;               // -1 = off
+    float intensity = 0.0f;
+    // smoothed state
+    float iSm = 0, master = 0, tempo = 60.0f, lay[NL] = {};
+    double beat = 0;
+    long long lastStep = -1;
+    int chord = 0;
+    float rootS = 73.42f, thirdS = 1.189f;
+    uint32_t rs = 0x9E3779B1u;
+    // pad / strings
+    float ph[16] = {};
+    float padLP[4] = {}, strLP[4] = {};
+    float padCut = 600, strCut = 900;
+    float lfo1 = 0, lfo2 = 0;
+    // bass
+    float bPh = 0, bEnv = 0, bFreq = 73.42f, bLP = 0, bAcc = 0;
+    // percussion
+    float kPh = 0, kEnv = 0, kPitch = 0;
+    float hEnv = 0, hPrev = 0, hLP = 0, sEnv = 0, sLP = 0, sLP2 = 0, sPh = 0;
+    // bells
+    struct Bell { float f = 0, ph = 0, ph2 = 0, env = 0, pan = 0; bool on = false; } bells[4];
+    // feedback delay (music space)
+    std::vector<float> dlL, dlR;
+    int dPosL = 0, dPosR = 0, dLenL = 0, dLenR = 0;
+    float dLpL = 0, dLpR = 0;
+    int ctr = 0;
+    float pc = 0.05f, sc = 0.05f, bc = 0.02f;
+    float kLay = 0, kMUp = 0, kMDn = 0, kIUp = 0, kIDn = 0, kTempo = 0, kChord = 0;   // per-sample smoothing coefficients
+
+    static constexpr float ROOT[4] = {73.42f, 58.27f, 98.0f, 55.0f};      // Dm, Bb, Gm, Am
+    static constexpr float THIRD[4] = {1.1892f, 1.2599f, 1.1892f, 1.1892f};
+
+    void init(int rate) {
+        sr = rate;
+        dLenL = (int)(0.37f * sr); dLenR = (int)(0.51f * sr);
+        dlL.assign(dLenL, 0.0f); dlR.assign(dLenR, 0.0f);
+        float dt = 1.0f / sr;
+        kLay = 1.0f - std::exp(-dt / 1.6f); kMUp = 1.0f - std::exp(-dt / 2.0f); kMDn = 1.0f - std::exp(-dt / 1.2f);
+        kIUp = 1.0f - std::exp(-dt / 1.0f); kIDn = 1.0f - std::exp(-dt / 4.0f); kTempo = 1.0f - std::exp(-dt / 0.6f); kChord = 1.0f - std::exp(-dt / 0.7f);
+    }
+    float rnd() { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return (rs & 0xffffff) / 16777216.0f; }
+    float rndf() { return rnd() * 2.0f - 1.0f; }
+
+    void reset() {
+        master = 0; iSm = 0; for (int i = 0; i < NL; i++) lay[i] = 0;
+        beat = 0; lastStep = -1; chord = 0;
+        kEnv = bEnv = hEnv = sEnv = 0;
+        for (auto& b : bells) b.on = false;
+        std::fill(dlL.begin(), dlL.end(), 0.0f); std::fill(dlR.begin(), dlR.end(), 0.0f);
+        for (int i = 0; i < 4; i++) padLP[i] = strLP[i] = 0;
+        dLpL = dLpR = 0; dPosL = dPosR = 0;
+    }
+    bool silent() const { return mode < 0 && master < 0.0005f; }
+
+    void onStep(long long n) {
+        int s8 = (int)(n & 7);
+        if ((n & 15) == 0) chord = (int)((n >> 4) & 3);
+        float root = ROOT[chord], I = iSm;
+        // ---- bass / pulse
+        bool bt = false; float bdec = 5.0f, bAmp = 1.0f;
+        static const float gameThr[8] = {0.02f, 9.0f, 0.30f, 9.0f, 0.12f, 0.55f, 9.0f, 0.75f};
+        if (mode == 0) { bt = (s8 & 1) == 0; bdec = 2.2f; bAmp = (s8 & 3) ? 0.45f : 0.8f; }
+        else if (mode == 1) { bt = I >= gameThr[s8]; bdec = 6.5f; bAmp = (s8 == 0) ? 1.0f : 0.7f; }
+        else if (mode == 3) { bt = true; bdec = 8.0f; bAmp = (s8 & 1) ? 0.55f : 0.95f; }
+        if (bt) {
+            bFreq = root * ((mode == 3 && (s8 == 5)) ? 1.0595f : 1.0f);   // boss: a minor-second lurch
+            bEnv = bAmp; bAcc = bdec;
+        }
+        // ---- percussion
+        if (mode == 1 || mode == 3) {
+            bool boss = mode == 3;
+            if ((s8 == 0 || s8 == 4) && (boss || I > 0.55f)) { kEnv = 1.0f; kPitch = 1.0f; kPh = 0; }
+            if (boss && (s8 == 2 || s8 == 6)) { kEnv = 0.55f; kPitch = 1.0f; kPh = 0; }
+            if (I > (boss ? 0.2f : 0.7f)) hEnv = (s8 & 1) ? 0.55f : 0.3f;
+            if ((s8 == 2 || s8 == 6) && I > (boss ? 0.3f : 0.82f)) { sEnv = 0.8f; sPh = 0; }
+        }
+        // ---- bells
+        float prob = mode == 2 ? 0.30f : (mode == 0 ? 0.14f : 0.0f);
+        if (prob > 0 && rnd() < prob) {
+            static const float scale[7] = {587.3f, 698.5f, 784.0f, 880.0f, 1046.5f, 1174.7f, 440.0f};
+            for (auto& b : bells) if (!b.on) {
+                b.f = scale[(int)(rnd() * 7) % 7]; b.ph = b.ph2 = 0; b.env = 0.5f + 0.5f * rnd(); b.pan = rndf() * 0.6f; b.on = true; break;
+            }
+        }
+    }
+
+    void render(float& oL, float& oR) {
+        const float dt = 1.0f / sr;
+        // ---- targets by mode
+        float tgt[NL] = {}, mTgt = 0, tmpo = 60.0f;
+        if (mode >= 0) {
+            mTgt = 1.0f;
+            float I = iSm;
+            switch (mode) {
+            case 0: tmpo = 60;  tgt[L_PAD] = 1.0f;  tgt[L_BASS] = 0.55f; tgt[L_BELL] = 0.35f; break;
+            case 1: tmpo = 84 + 30 * I; tgt[L_PAD] = 0.55f + 0.2f * I; tgt[L_BASS] = 0.9f * sstep(I, 0.03f, 0.35f);
+                    tgt[L_STR] = 0.8f * sstep(I, 0.3f, 0.75f); tgt[L_PERC] = sstep(I, 0.5f, 0.85f); break;
+            case 2: tmpo = 54;  tgt[L_PAD] = 0.9f;  tgt[L_BELL] = 0.6f; break;
+            default: tmpo = 128; tgt[L_PAD] = 0.65f; tgt[L_BASS] = 1.0f; tgt[L_STR] = 0.8f; tgt[L_PERC] = 0.55f + 0.45f * sstep(I, 0.2f, 0.8f); break;
+            }
+        }
+        for (int i = 0; i < NL; i++) lay[i] += (tgt[i] - lay[i]) * kLay;
+        master += (mTgt - master) * (mTgt > master ? kMUp : kMDn);
+        iSm += (intensity - iSm) * (intensity > iSm ? kIUp : kIDn);
+        tempo += (tmpo - tempo) * kTempo;
+        beat += tempo / 60.0 * dt;
+        long long step = (long long)(beat * 2.0);
+        if (step != lastStep) { lastStep = step; onStep(step); }
+        rootS += (ROOT[chord] - rootS) * kChord;
+        thirdS += (THIRD[chord] - thirdS) * kChord;
+
+        // slow modulators + filter coefficients (every 32 samples)
+        lfo1 += dt * 0.07f; lfo2 += dt * 0.13f;
+        if ((ctr++ & 31) == 0) {
+            padCut = 330.0f + 220.0f * fsin(lfo1) + 700.0f * iSm;
+            strCut = 800.0f + 500.0f * fsin(lfo2 + 0.3f) + 1300.0f * iSm;
+            pc = rcoef(padCut, sr); sc = rcoef(strCut, sr); bc = rcoef(mode == 0 ? 200.0f : 320.0f + 600.0f * iSm, sr);
+        }
+
+        float mL = 0, mR = 0, sendL = 0, sendR = 0;
+
+        // ---- pad: 4 notes x 3 detuned saws
+        if (lay[L_PAD] > 0.0005f) {
+            float f[4] = {rootS * 2.0f, rootS * 3.0f, rootS * 4.0f * thirdS, rootS * 4.0f};
+            static const float det[3] = {1.0f, 1.0035f, 0.9966f};
+            float aL = 0, aR = 0;
+            for (int n = 0; n < 4; n++) for (int d = 0; d < 3; d++) {
+                float& p = ph[n * 3 + d];
+                p += f[n] * det[d] * dt; p -= (float)(int)p;
+                float saw = p * 2.0f - 1.0f;
+                if (d == 0) { aL += saw; aR += saw; } else if (d == 1) { aL += saw * 1.3f; aR += saw * 0.5f; } else { aL += saw * 0.5f; aR += saw * 1.3f; }
+            }
+            padLP[0] += (aL - padLP[0]) * pc; padLP[1] += (padLP[0] - padLP[1]) * pc;
+            padLP[2] += (aR - padLP[2]) * pc; padLP[3] += (padLP[2] - padLP[3]) * pc;
+            float g = lay[L_PAD] * 0.06f * (0.8f + 0.2f * fsin(lfo2 * 0.5f));
+            mL += padLP[1] * g; mR += padLP[3] * g;
+            sendL += padLP[1] * g * 0.5f; sendR += padLP[3] * g * 0.5f;
+        }
+
+        // ---- bass / pulse
+        if (bEnv > 0.0005f) {
+            bEnv -= bEnv * bAcc * dt;
+            bPh += bFreq * dt; bPh -= (float)(int)bPh;
+            float o = fsin(bPh) + 0.4f * (bPh * 2.0f - 1.0f);
+            bLP += (o - bLP) * bc;
+            float e = bEnv * std::min(1.0f, (1.0f - bEnv) * 40.0f + 0.2f);    // soft attack
+            float v = bLP * e * lay[L_BASS] * 0.22f;
+            mL += v; mR += v; sendL += v * 0.25f; sendR += v * 0.25f;
+        }
+
+        // ---- strings / tension drone: minor second rub over the root
+        if (lay[L_STR] > 0.0005f) {
+            float f[3] = {rootS * 4.0f, rootS * 4.0f * 1.0595f, rootS * 6.0f};
+            float aL = 0, aR = 0;
+            for (int n = 0; n < 3; n++) {
+                float& p = ph[12 + n];
+                p += f[n] * (1.0f + 0.002f * fsin(lfo2 * 3.0f + n)) * dt; p -= (float)(int)p;
+                float saw = p * 2.0f - 1.0f;
+                aL += saw * (n == 1 ? 0.5f : 1.0f); aR += saw * (n == 1 ? 1.0f : 0.5f);
+            }
+            strLP[0] += (aL - strLP[0]) * sc; strLP[1] += (strLP[0] - strLP[1]) * sc;
+            strLP[2] += (aR - strLP[2]) * sc; strLP[3] += (strLP[2] - strLP[3]) * sc;
+            float swell = 0.55f + 0.45f * fsin(lfo1 * 1.7f + 0.2f);
+            float g = lay[L_STR] * 0.05f * swell;
+            mL += strLP[1] * g; mR += strLP[3] * g;
+            sendL += strLP[1] * g * 0.6f; sendR += strLP[3] * g * 0.6f;
+        }
+
+        // ---- percussion
+        if (lay[L_PERC] > 0.0005f) {
+            float o = 0;
+            if (kEnv > 0.0005f) {
+                kPitch -= kPitch * 28.0f * dt; kEnv -= kEnv * 7.5f * dt;
+                kPh += (46.0f + 70.0f * kPitch) * dt; kPh -= (float)(int)kPh;
+                o += fsin(kPh) * kEnv * 0.30f;
+            }
+            if (hEnv > 0.0005f) {
+                hEnv -= hEnv * 55.0f * dt;
+                float n = rndf(); hLP += (n - hLP) * 0.5f; float hp = hLP - hPrev; hPrev = hLP;
+                o += hp * hEnv * 0.05f;
+            }
+            if (sEnv > 0.0005f) {
+                sEnv -= sEnv * 16.0f * dt;
+                float n = rndf(); sLP += (n - sLP) * 0.2f; sLP2 += (sLP - sLP2) * 0.5f;
+                sPh += 190.0f * dt; sPh -= (float)(int)sPh;
+                o += ((sLP - sLP2) * 1.6f + fsin(sPh) * 0.35f) * sEnv * 0.11f;
+            }
+            o *= lay[L_PERC];
+            mL += o; mR += o; sendL += o * 0.3f; sendR += o * 0.3f;
+        }
+
+        // ---- bells (plucks into the delay)
+        if (lay[L_BELL] > 0.0005f) {
+            for (auto& b : bells) {
+                if (!b.on) continue;
+                b.env -= b.env * 2.6f * dt;
+                if (b.env < 0.0008f) { b.on = false; continue; }
+                b.ph += b.f * dt; b.ph2 += b.f * 2.76f * dt;
+                float v = (fsin(b.ph) + 0.25f * fsin(b.ph2) * b.env) * b.env * 0.07f * lay[L_BELL];
+                mL += v * (1.0f - b.pan * 0.5f); mR += v * (1.0f + b.pan * 0.5f);
+                sendL += v * 0.9f; sendR += v * 0.9f;
+            }
+        }
+
+        // ---- space: cross-fed feedback delay with darkening
+        if (dlL.size()) {
+            float wl = dlL[dPosL], wr = dlR[dPosR];
+            dLpL += (wl - dLpL) * 0.28f; dLpR += (wr - dLpR) * 0.28f;
+            dlL[dPosL] = sendL + dLpR * 0.42f;
+            dlR[dPosR] = sendR + dLpL * 0.42f;
+            if (++dPosL >= dLenL) dPosL = 0;
+            if (++dPosR >= dLenR) dPosR = 0;
+            mL += wl * 0.8f; mR += wr * 0.8f;
+        }
+        oL = mL * master; oR = mR * master;
+    }
+};
+
+// ---------------------------------------------------------------------------------------
+// short stereo room reverb (4 damped combs + 2 allpasses per side), wet level = setReverbAmount
+// ---------------------------------------------------------------------------------------
+struct Reverb {
+    static const int NC = 4, NA = 2;
+    std::vector<float> comb[2][NC], ap[2][NA];
+    int cp[2][NC] = {}, ap_[2][NA] = {};
+    float damp[2][NC] = {};
+    float amt = 0.15f, amtTarget = 0.15f;
+    void init(int sr) {
+        static const int cl[NC] = {1307, 1559, 1747, 1951}, al[NA] = {551, 443};
+        float k = sr / 44100.0f;
+        for (int c = 0; c < 2; c++) {
+            for (int i = 0; i < NC; i++) comb[c][i].assign((int)((cl[i] + c * 37) * k), 0.0f);
+            for (int i = 0; i < NA; i++) ap[c][i].assign((int)((al[i] + c * 11) * k), 0.0f);
+        }
+    }
+    void reset() {
+        for (int c = 0; c < 2; c++) {
+            for (int i = 0; i < NC; i++) { std::fill(comb[c][i].begin(), comb[c][i].end(), 0.0f); cp[c][i] = 0; damp[c][i] = 0; }
+            for (int i = 0; i < NA; i++) { std::fill(ap[c][i].begin(), ap[c][i].end(), 0.0f); ap_[c][i] = 0; }
+        }
+        amt = amtTarget;
+    }
+    // in: mono send; out: wet stereo (already scaled by the wet level)
+    inline void process(float in, float smooth, float& oL, float& oR) {
+        amt += (amtTarget - amt) * smooth;
+        float fb = 0.70f + 0.18f * amt, wet = amt * 0.32f;
+        float o[2];
+        for (int c = 0; c < 2; c++) {
+            float acc = 0;
+            for (int i = 0; i < NC; i++) {
+                std::vector<float>& b = comb[c][i];
+                int& p = cp[c][i];
+                float y = b[p];
+                damp[c][i] += (y - damp[c][i]) * 0.62f;       // high-frequency damping
+                b[p] = in + damp[c][i] * fb;
+                if (++p >= (int)b.size()) p = 0;
+                acc += y;
+            }
+            acc *= 0.25f;
+            for (int i = 0; i < NA; i++) {
+                std::vector<float>& b = ap[c][i];
+                int& p = ap_[c][i];
+                float v = b[p];
+                float y = -acc + v;
+                b[p] = acc + v * 0.5f;
+                if (++p >= (int)b.size()) p = 0;
+                acc = y;
+            }
+            o[c] = acc * wet;
+        }
+        oL = o[0]; oR = o[1];
+    }
+};
+
 // returns sample data (mono s16) for one variation of one sound
+// output peak (0..1) and end fade (ms) per sound; shared by the synthesized and the sampled (WAV) banks
+static void soundTuning(int id, float& peak, float& fade) {
+    peak = 0.6f; fade = 12.0f;
+    switch (id) {
+    case SND_RIFLE: peak = 0.92f; fade = 40; break;
+    case SND_PISTOL: peak = 0.82f; fade = 30; break;
+    case SND_ENEMY_SHOT: peak = 0.80f; fade = 40; break;
+    case SND_EXPLOSION: peak = 0.98f; fade = 80; break;
+    case SND_HIT: peak = 0.55f; break;
+    case SND_HEADSHOT: peak = 0.6f; break;
+    case SND_RELOAD: peak = 0.65f; break;
+    case SND_FOOTSTEP: peak = 0.5f; break;
+    case SND_EMPTY: peak = 0.5f; break;
+    case SND_HURT: peak = 0.65f; break;
+    case SND_UI: peak = 0.4f; break;
+    case SND_BOUNCE: peak = 0.5f; break;
+    case SND_PICKUP: peak = 0.4f; break;
+    case SND_KNIFE: peak = 0.5f; break;
+    case SND_MAG_OUT: peak = 0.5f; break;
+    case SND_MAG_IN: peak = 0.55f; break;
+    case SND_BOLT: peak = 0.6f; break;
+    case SND_SLIDE: peak = 0.5f; break;
+    case SND_EQUIP: peak = 0.4f; break;
+    case SND_RIFLE_TAIL: peak = 0.5f; fade = 150; break;
+    case SND_STEP_CONCRETE: peak = 0.5f; break;
+    case SND_STEP_METAL: peak = 0.55f; fade = 60; break;
+    case SND_STEP_SAND: peak = 0.42f; break;
+    case SND_STEP_WOOD: peak = 0.5f; break;
+    case SND_STEP_GROUND: peak = 0.46f; break;
+    case SND_STEP_ASPHALT: peak = 0.48f; break;
+    case SND_ENEMY_STEP: peak = 0.52f; break;
+    case SND_IMPACT_CONCRETE: peak = 0.62f; break;
+    case SND_IMPACT_METAL: peak = 0.62f; fade = 60; break;
+    case SND_IMPACT_SAND: peak = 0.5f; break;
+    case SND_IMPACT_WOOD: peak = 0.6f; break;
+    case SND_IMPACT_GROUND: peak = 0.55f; break;
+    case SND_JUMP: peak = 0.36f; break;
+    case SND_LAND: peak = 0.6f; break;
+    case SND_ENEMY_PAIN: peak = 0.6f; break;
+    case SND_ENEMY_DEATH: peak = 0.68f; fade = 60; break;
+    case SND_ENEMY_ALERT: peak = 0.66f; break;
+    case SND_HITMARKER: peak = 0.50f; break;
+    case SND_HITMARKER_HEAD: peak = 0.55f; fade = 40; break;
+    case SND_KILL: peak = 0.60f; fade = 40; break;
+    case SND_HEARTBEAT: peak = 0.60f; fade = 30; break;
+    case SND_WHIZ: peak = 0.55f; fade = 30; break;
+    case SND_UI_CLICK: peak = 0.40f; break;
+    case SND_UI_HOVER: peak = 0.25f; break;
+    case SND_PICKUP_HEALTH: peak = 0.42f; fade = 40; break;
+    case SND_PICKUP_ARMOR: peak = 0.50f; fade = 40; break;
+    case SND_POWERUP: peak = 0.45f; fade = 80; break;
+    case SND_EXPLODE_TAIL: peak = 0.55f; fade = 200; break;
+    case SND_SHELL_RIFLE: peak = 0.35f; fade = 30; break;
+    case SND_SHELL_SHOTGUN: peak = 0.35f; fade = 30; break;
+    case SND_SHELL_PISTOL: peak = 0.30f; fade = 30; break;
+    case SND_SPITTER: peak = 0.62f; fade = 50; break;
+    case SND_ZOMBIE_GROWL: peak = 0.66f; fade = 80; break;
+    case SND_BOSS_ROAR: peak = 0.85f; fade = 150; break;
+    case SND_WAVE_START: peak = 0.70f; fade = 200; break;
+    case SND_WAVE_CLEAR: peak = 0.55f; fade = 200; break;
+    case SND_SHOTGUN: peak = 0.95f; fade = 80; break;
+    case SND_SMG: peak = 0.80f; fade = 40; break;
+    default: break;
+    }
+}
+
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
-    float peak = 0.6f;
-    float fade = 12.0f;
+    float peak, fade;
+    soundTuning(id, peak, fade);
     switch (id) {
-    case SND_RIFLE:      b = synthRifle(sr, var); peak = 0.92f; fade = 40; break;
-    case SND_PISTOL:     b = synthPistol(sr, var); peak = 0.82f; fade = 30; break;
-    case SND_ENEMY_SHOT: b = synthEnemyShot(sr, var); peak = 0.80f; fade = 40; break;
-    case SND_EXPLOSION:  b = synthExplosion(sr, var); peak = 0.98f; fade = 80; break;
-    case SND_HIT:        b = synthHit(sr, var); peak = 0.55f; break;
-    case SND_HEADSHOT:   b = synthHeadshot(sr, var); peak = 0.6f; break;
-    case SND_RELOAD:     b = synthReload(sr, var); peak = 0.65f; break;
-    case SND_FOOTSTEP:   b = synthStep(sr, S_CONCRETE, var + 20); peak = 0.5f; break;
-    case SND_EMPTY:      b = synthEmpty(sr, var); peak = 0.5f; break;
-    case SND_HURT:       b = synthHurt(sr, var); peak = 0.65f; break;
-    case SND_UI:         b = synthUI(sr, var); peak = 0.4f; break;
-    case SND_BOUNCE:     b = synthBounce(sr, var); peak = 0.5f; break;
-    case SND_PICKUP:     b = synthPickup(sr, var); peak = 0.4f; break;
-    case SND_KNIFE:      b = synthKnife(sr, var); peak = 0.5f; break;
-    case SND_MAG_OUT:    b = synthMagOut(sr, var); peak = 0.5f; break;
-    case SND_MAG_IN:     b = synthMagIn(sr, var); peak = 0.55f; break;
-    case SND_BOLT:       b = synthBolt(sr, var); peak = 0.6f; break;
-    case SND_SLIDE:      b = synthSlide(sr, var); peak = 0.5f; break;
-    case SND_EQUIP:      b = synthEquip(sr, var); peak = 0.4f; break;
-    case SND_RIFLE_TAIL: b = synthRifleTail(sr, var); peak = 0.5f; fade = 150; break;
-    case SND_STEP_CONCRETE: b = synthStep(sr, S_CONCRETE, var); peak = 0.5f; break;
-    case SND_STEP_METAL:    b = synthStep(sr, S_METAL, var); peak = 0.55f; fade = 60; break;
-    case SND_STEP_SAND:     b = synthStep(sr, S_SAND, var); peak = 0.42f; break;
-    case SND_STEP_WOOD:     b = synthStep(sr, S_WOOD, var); peak = 0.5f; break;
-    case SND_STEP_GROUND:   b = synthStep(sr, S_GROUND, var); peak = 0.46f; break;
-    case SND_STEP_ASPHALT:  b = synthStep(sr, S_ASPHALT, var); peak = 0.48f; break;
-    case SND_ENEMY_STEP:    b = synthEnemyStep(sr, var); peak = 0.52f; break;
-    case SND_IMPACT_CONCRETE: b = synthImpact(sr, S_CONCRETE, var); peak = 0.62f; break;
-    case SND_IMPACT_METAL:    b = synthImpact(sr, S_METAL, var); peak = 0.62f; fade = 60; break;
-    case SND_IMPACT_SAND:     b = synthImpact(sr, S_SAND, var); peak = 0.5f; break;
-    case SND_IMPACT_WOOD:     b = synthImpact(sr, S_WOOD, var); peak = 0.6f; break;
-    case SND_IMPACT_GROUND:   b = synthImpact(sr, S_GROUND, var); peak = 0.55f; break;
-    case SND_JUMP:       b = synthJump(sr, var); peak = 0.36f; break;
-    case SND_LAND:       b = synthLand(sr, var); peak = 0.6f; break;
-    case SND_ENEMY_PAIN: b = synthPain(sr, var); peak = 0.6f; break;
-    case SND_ENEMY_DEATH:b = synthDeath(sr, var); peak = 0.68f; fade = 60; break;
-    case SND_ENEMY_ALERT:b = synthAlert(sr, var); peak = 0.66f; break;
+    case SND_RIFLE:      b = synthRifle(sr, var); break;
+    case SND_PISTOL:     b = synthPistol(sr, var); break;
+    case SND_ENEMY_SHOT: b = synthEnemyShot(sr, var); break;
+    case SND_EXPLOSION:  b = synthExplosion(sr, var); break;
+    case SND_HIT:        b = synthHit(sr, var); break;
+    case SND_HEADSHOT:   b = synthHeadshot(sr, var); break;
+    case SND_RELOAD:     b = synthReload(sr, var); break;
+    case SND_FOOTSTEP:   b = synthStep(sr, S_CONCRETE, var + 20); break;
+    case SND_EMPTY:      b = synthEmpty(sr, var); break;
+    case SND_HURT:       b = synthHurt(sr, var); break;
+    case SND_UI:         b = synthUI(sr, var); break;
+    case SND_BOUNCE:     b = synthBounce(sr, var); break;
+    case SND_PICKUP:     b = synthPickup(sr, var); break;
+    case SND_KNIFE:      b = synthKnife(sr, var); break;
+    case SND_MAG_OUT:    b = synthMagOut(sr, var); break;
+    case SND_MAG_IN:     b = synthMagIn(sr, var); break;
+    case SND_BOLT:       b = synthBolt(sr, var); break;
+    case SND_SLIDE:      b = synthSlide(sr, var); break;
+    case SND_EQUIP:      b = synthEquip(sr, var); break;
+    case SND_RIFLE_TAIL: b = synthRifleTail(sr, var); break;
+    case SND_STEP_CONCRETE: b = synthStep(sr, S_CONCRETE, var); break;
+    case SND_STEP_METAL:    b = synthStep(sr, S_METAL, var); break;
+    case SND_STEP_SAND:     b = synthStep(sr, S_SAND, var); break;
+    case SND_STEP_WOOD:     b = synthStep(sr, S_WOOD, var); break;
+    case SND_STEP_GROUND:   b = synthStep(sr, S_GROUND, var); break;
+    case SND_STEP_ASPHALT:  b = synthStep(sr, S_ASPHALT, var); break;
+    case SND_ENEMY_STEP:    b = synthEnemyStep(sr, var); break;
+    case SND_IMPACT_CONCRETE: b = synthImpact(sr, S_CONCRETE, var); break;
+    case SND_IMPACT_METAL:    b = synthImpact(sr, S_METAL, var); break;
+    case SND_IMPACT_SAND:     b = synthImpact(sr, S_SAND, var); break;
+    case SND_IMPACT_WOOD:     b = synthImpact(sr, S_WOOD, var); break;
+    case SND_IMPACT_GROUND:   b = synthImpact(sr, S_GROUND, var); break;
+    case SND_JUMP:       b = synthJump(sr, var); break;
+    case SND_LAND:       b = synthLand(sr, var); break;
+    case SND_ENEMY_PAIN: b = synthPain(sr, var); break;
+    case SND_ENEMY_DEATH:b = synthDeath(sr, var); break;
+    case SND_ENEMY_ALERT:b = synthAlert(sr, var); break;
+    case SND_HITMARKER:      b = synthHitmarker(sr, var); break;
+    case SND_HITMARKER_HEAD: b = synthHitmarkerHead(sr, var); break;
+    case SND_KILL:           b = synthKill(sr, var); break;
+    case SND_HEARTBEAT:      b = synthHeartbeat(sr, var); break;
+    case SND_WHIZ:           b = synthWhiz(sr, var); break;
+    case SND_UI_CLICK:       b = synthUIClick(sr, var); break;
+    case SND_UI_HOVER:       b = synthUIHover(sr, var); break;
+    case SND_PICKUP_HEALTH:  b = synthPickupHealth(sr, var); break;
+    case SND_PICKUP_ARMOR:   b = synthPickupArmor(sr, var); break;
+    case SND_POWERUP:        b = synthPowerup(sr, var); break;
+    case SND_EXPLODE_TAIL:   b = synthExplodeTail(sr, var); break;
+    case SND_SHELL_RIFLE:    b = synthShellRifle(sr, var); break;
+    case SND_SHELL_SHOTGUN:  b = synthShellShotgun(sr, var); break;
+    case SND_SHELL_PISTOL:   b = synthShellPistol(sr, var); break;
+    case SND_SPITTER:        b = synthSpitter(sr, var); break;
+    case SND_ZOMBIE_GROWL:   b = synthZombieGrowl(sr, var); break;
+    case SND_BOSS_ROAR:      b = synthBossRoar(sr, var); break;
+    case SND_WAVE_START:     b = synthWaveStart(sr, var); break;
+    case SND_WAVE_CLEAR:     b = synthWaveClear(sr, var); break;
+    case SND_SHOTGUN:        b = synthShotgun(sr, var); break;
+    case SND_SMG:            b = synthSmg(sr, var); break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -761,6 +1462,136 @@ static std::vector<short> synthSound(int id, int var, int sr) {
 // ---------------------------------------------------------------------------------------
 // Audio class
 // ---------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------
+// optional recorded samples: assets/sfx/<soundname>_<N>.wav (N = 0,1,2,...) replace the synthesized
+// variations of that sound. PCM 8/16/24/32-bit or float32, mono or stereo (mixed down), any rate
+// (linearly resampled). Missing files / bad files fall back to the synthesized bank.
+// ---------------------------------------------------------------------------------------
+static bool dirExists(const std::string& d) { DWORD a = GetFileAttributesA(d.c_str()); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY); }
+static const std::string& sfxRoot() {
+    static std::string root;
+    static bool done = false;
+    if (done) return root;
+    done = true;
+    if (getenv("MW4_NOSAMPLES")) return root;     // A/B switch: force the synthesized bank
+    char buf[MAX_PATH] = {0};
+    std::string exeDir;
+    if (GetModuleFileNameA(nullptr, buf, MAX_PATH)) {
+        exeDir = buf;
+        size_t sl = exeDir.find_last_of("\\/");
+        exeDir = (sl == std::string::npos) ? "" : exeDir.substr(0, sl + 1);
+    }
+    const std::string cands[] = { exeDir + "assets\\sfx\\", exeDir + "..\\assets\\sfx\\", "assets\\sfx\\", "..\\assets\\sfx\\" };
+    for (const auto& c : cands) if (dirExists(c)) { root = c; break; }
+    return root;
+}
+static bool loadWavFile(const std::string& path, Buf& out, int targetSr) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
+    if (len < 44 || len > 24 * 1024 * 1024) { fclose(f); return false; }
+    std::vector<unsigned char> d((size_t)len);
+    size_t rd = fread(d.data(), 1, d.size(), f);
+    fclose(f);
+    if (rd != d.size() || memcmp(d.data(), "RIFF", 4) || memcmp(d.data() + 8, "WAVE", 4)) return false;
+    auto u16 = [&](size_t o) { return (int)(d[o] | (d[o + 1] << 8)); };
+    auto u32 = [&](size_t o) { return (uint32_t)(d[o] | (d[o + 1] << 8) | (d[o + 2] << 16) | ((uint32_t)d[o + 3] << 24)); };
+    int fmtTag = 0, ch = 0, bits = 0, rate = 0;
+    size_t dataOff = 0, dataLen = 0;
+    for (size_t p = 12; p + 8 <= d.size();) {
+        uint32_t cl = u32(p + 4);
+        if (!memcmp(&d[p], "fmt ", 4) && p + 8 + 16 <= d.size()) {
+            fmtTag = u16(p + 8); ch = u16(p + 10); rate = (int)u32(p + 12); bits = u16(p + 22);
+            if (fmtTag == 0xFFFE && cl >= 26 && p + 8 + 26 <= d.size()) fmtTag = u16(p + 8 + 24);   // WAVE_FORMAT_EXTENSIBLE sub-format
+        } else if (!memcmp(&d[p], "data", 4)) {
+            dataOff = p + 8; dataLen = std::min<size_t>(cl, d.size() - dataOff); break;
+        }
+        p += 8 + (size_t)cl + (cl & 1);
+    }
+    if (!dataLen || ch < 1 || ch > 2 || rate < 4000 || rate > 192000) return false;
+    bool isFloat = fmtTag == 3 && bits == 32;
+    if (!(fmtTag == 1 && (bits == 8 || bits == 16 || bits == 24 || bits == 32)) && !isFloat) return false;
+    int bps = bits / 8;
+    size_t frames = dataLen / ((size_t)bps * ch);
+    Buf mono(frames);
+    for (size_t i = 0; i < frames; i++) {
+        float acc = 0;
+        for (int c = 0; c < ch; c++) {
+            const unsigned char* q = &d[dataOff + (i * ch + c) * bps];
+            float v;
+            if (isFloat) { float fv; memcpy(&fv, q, 4); v = fv; }
+            else if (bits == 8) v = ((int)q[0] - 128) / 128.0f;
+            else if (bits == 16) v = (short)(q[0] | (q[1] << 8)) / 32768.0f;
+            else if (bits == 24) v = (int)((q[0] << 8) | (q[1] << 16) | ((uint32_t)q[2] << 24)) / 2147483648.0f;
+            else v = (int)(q[0] | (q[1] << 8) | (q[2] << 16) | ((uint32_t)q[3] << 24)) / 2147483648.0f;
+            acc += v;
+        }
+        mono[i] = acc / ch;
+    }
+    if (rate == targetSr) { out.swap(mono); return !out.empty(); }
+    // resample (linear; lowpass first when downsampling)
+    if (rate > targetSr) lpFilter(mono, rate, targetSr * 0.42f, 2);
+    size_t n = (size_t)((double)frames * targetSr / rate);
+    out.assign(n, 0.0f);
+    for (size_t i = 0; i < n; i++) {
+        double pos = (double)i * rate / targetSr; size_t i0 = (size_t)pos; float fr = (float)(pos - i0);
+        float a = mono[std::min(i0, frames - 1)], b = mono[std::min(i0 + 1, frames - 1)];
+        out[i] = a + (b - a) * fr;
+    }
+    return !out.empty();
+}
+// loudness of the synthesized bank per sound (mean rms over the first 250 ms, measured with audio_test: AUDIO_TEST_LOUDNESS=1 MW4_NOSAMPLES=1).
+// Recorded gunshots are very impulsive (high crest factor) and would sit 8-12 dB below the synthesized ones at the same peak,
+// so a sampled variation is brought to the same short-term loudness by a soft-clipped gain (peak stays at the sound's peak target).
+static const float kSynthLoud[] = {
+    0.2614f, 0.1460f, 0.2512f, 0.5057f, 0.0566f, 0.0807f,
+    0.0353f, 0.0590f, 0.0288f, 0.1914f, 0.0674f, 0.0351f,
+    0.1147f, 0.0904f, 0.0589f, 0.0678f, 0.0407f, 0.0342f,
+    0.0694f, 0.0999f, 0.0534f, 0.0739f, 0.0588f, 0.0648f,
+    0.0834f, 0.0634f, 0.0950f, 0.0374f, 0.0769f, 0.0654f,
+    0.0522f, 0.0860f, 0.0820f, 0.1209f, 0.2407f, 0.2277f,
+    0.2758f, 0.0374f, 0.0673f, 0.1525f, 0.1567f, 0.1114f,
+    0.0351f, 0.0277f, 0.1447f, 0.0690f, 0.1490f, 0.1715f,
+    0.0320f, 0.0407f, 0.0257f, 0.1964f, 0.1441f, 0.2967f,
+    0.0483f, 0.1404f, 0.3446f, 0.1287f,
+};
+static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
+static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {
+    if (d.empty() || target <= 0.0f) return;
+    size_t nR = std::min(d.size(), (size_t)(0.25f * sr)), nP = std::min(d.size(), (size_t)(0.6f * sr));
+    auto soft = [](float x) { return x / (1.0f + std::fabs(x)); };
+    auto measure = [&](float g, float& pk) {      // rms over the first 250 ms (normalised by 250 ms) after gain + soft clip, peak-normalised
+        pk = 1e-6f;
+        for (size_t i = 0; i < nP; i++) pk = std::max(pk, std::fabs(soft(g * d[i] / 32768.0f)));
+        double e = 0;
+        for (size_t i = 0; i < nR; i++) { float y = soft(g * d[i] / 32768.0f) * (peak / pk); e += (double)y * y; }
+        return (float)std::sqrt(e / (0.25f * sr));
+    };
+    float lo = 0.3f, hi = 4.0f, pk = 0;      // gain capped at +12 dB: more would lift the room tail too much
+    if (measure(lo, pk) >= target) hi = lo;
+    else for (int it = 0; it < 12; it++) { float mid = std::sqrt(lo * hi); if (measure(mid, pk) < target) lo = mid; else hi = mid; }
+    float g = std::sqrt(lo * hi);
+    float rms = measure(g, pk);
+    float norm = peak / pk;
+    if (rms > target * 1.05f) norm *= target / rms;    // dense / low-crest sounds (bolt, slide...) are simply attenuated
+    for (size_t i = 0; i < d.size(); i++) d[i] = (short)(clampf(soft(g * d[i] / 32768.0f) * norm, -1.0f, 1.0f) * 32700.0f);
+}
+// returns the number of sampled variations found for sound `id` (bank filled), 0 = use synthesis
+static int loadSampledBank(int id, int sr, std::vector<std::vector<short>>& dst) {
+    const std::string& root = sfxRoot();
+    if (root.empty()) return 0;
+    float peak, fade;
+    soundTuning(id, peak, fade);
+    dst.clear();
+    for (int n = 0; n < 32; n++) {
+        Buf b;
+        if (!loadWavFile(root + PARAMS[id].name + "_" + std::to_string(n) + ".wav", b, sr)) break;
+        dst.push_back(finish(b, sr, peak, fade));
+        matchLoudness(dst.back(), sr, peak, kSynthLoud[id]);
+    }
+    return (int)dst.size();
+}
+
 struct GenJob { int id, var; std::vector<short>* dst; };
 struct GenShared { std::vector<GenJob> jobs; volatile LONG next = 0; int sr = 44100; };
 static DWORD WINAPI genWorker(LPVOID p) {
@@ -779,7 +1610,10 @@ void Audio::generateSounds() {
     lastVar.assign(SND_COUNT, -1);
     GenShared g;
     g.sr = sampleRate;
+    int sampled = 0;
+    sampledFlag.assign(SND_COUNT, 0);
     for (int id = 0; id < SND_COUNT; id++) {
+        if (loadSampledBank(id, sampleRate, bank[id]) > 0) { sampled++; sampledFlag[id] = 1; continue; }   // recorded version found in assets/sfx
         bank[id].resize(PARAMS[id].vars);
         for (int v = 0; v < PARAMS[id].vars; v++) g.jobs.push_back({id, v, &bank[id][v]});
     }
@@ -848,6 +1682,7 @@ void Audio::trigger(SoundId id, int variation, float volume, float pan, float pi
     v.volR = g * (p < 0 ? 1.0f + p * 0.7f : 1.0f);
     v.lpCoef = lpCoef;
     v.id = (int)id;
+    v.cat = catOf((int)id);
     v.order = ++voiceOrder;
     v.active = true;
     addVoice(v);
@@ -897,6 +1732,40 @@ void Audio::setAmbientVolume(float v) {
     LeaveCriticalSection(&lock);
 }
 
+void Audio::setMasterVolume(float v) { if (!lockInit) return; EnterCriticalSection(&lock); vMaster = clampf(v, 0.0f, 1.0f); LeaveCriticalSection(&lock); }
+void Audio::setSfxVolume(float v)    { if (!lockInit) return; EnterCriticalSection(&lock); vSfx = clampf(v, 0.0f, 1.0f); LeaveCriticalSection(&lock); }
+void Audio::setMusicVolume(float v)  { if (!lockInit) return; EnterCriticalSection(&lock); vMusic = clampf(v, 0.0f, 1.0f); LeaveCriticalSection(&lock); }
+void Audio::setVoiceVolume(float v)  { if (!lockInit) return; EnterCriticalSection(&lock); vVoice = clampf(v, 0.0f, 1.0f); LeaveCriticalSection(&lock); }
+
+void Audio::setMusicMode(int mode) {      // 0 menu, 1 game, 2 calm, 3 boss, -1 off
+    if (!lockInit || !mus) return;
+    EnterCriticalSection(&lock);
+    mus->mode = mode < 0 ? -1 : std::min(mode, 3);
+    LeaveCriticalSection(&lock);
+}
+void Audio::setMusicIntensity(float v) {  // 0..1, smoothed in the generator
+    if (!lockInit || !mus) return;
+    EnterCriticalSection(&lock);
+    mus->intensity = clampf(v, 0.0f, 1.0f);
+    LeaveCriticalSection(&lock);
+}
+
+bool Audio::isSampled(SoundId id) const { return id >= 0 && id < (int)sampledFlag.size() && sampledFlag[id]; }
+
+void Audio::setReverbAmount(float v) {    // 0..1 wet mix of the room reverb on effects (smoothed); 0.15 outdoor, 0.6 indoor
+    if (!lockInit || !rev) return;
+    EnterCriticalSection(&lock);
+    rev->amtTarget = clampf(v, 0.0f, 1.0f);
+    LeaveCriticalSection(&lock);
+}
+void Audio::playTinnitus(float seconds) { // short ear ringing after a close explosion
+    if (!lockInit || !initialized) return;
+    EnterCriticalSection(&lock);
+    seconds = clampf(seconds, 0.2f, 6.0f);
+    if (tinT <= 0.0f || seconds > tinT) { tinDur = seconds; tinT = seconds; }
+    LeaveCriticalSection(&lock);
+}
+
 const char* Audio::soundName(SoundId id) { return (id >= 0 && id < SND_COUNT) ? PARAMS[id].name : "?"; }
 
 int Audio::variationCount(SoundId id) const { return (id >= 0 && id < (int)bank.size()) ? (int)bank[id].size() : 0; }
@@ -914,6 +1783,10 @@ void Audio::resetVoices() {
     EnterCriticalSection(&lock);
     for (int i = 0; i < MAX_VOICES; i++) voices[i] = Voice();
     duckEnv = 0; limGain = 1.0f; ambientPos = 0; ambientVol = ambientTarget;
+    if (mus) mus->reset();
+    if (rev) rev->reset();
+    tinT = 0; tinLp[0] = tinLp[1] = 0;
+    gCur[0] = vMaster * vSfx; gCur[1] = vMaster * vVoice; gCur[2] = vMaster * vMusic;
     for (int i = 0; i < LOOK; i++) { dlyL[i] = dlyR[i] = 0; tgtRing[i] = 1.0f; }
     dlyPos = 0;
     LeaveCriticalSection(&lock);
@@ -934,8 +1807,14 @@ void Audio::mix(short* out, int frames) {
     const float inv = 1.0f / 32768.0f;
     const size_t ambN = ambient.size();
 
+    const float gTgt[3] = {vMaster * vSfx, vMaster * vVoice, vMaster * vMusic};
+    const float gSmooth = 1.0f - std::exp(-1.0f / (0.02f * sr));
+    const float revSmooth = 1.0f - std::exp(-1.0f / (0.35f * sr));
+    const float invSr = 1.0f / sr;   // 20 ms: no zipper noise on slider moves
+
     for (int f = 0; f < frames; f++) {
         float l = 0, r = 0;
+        for (int c = 0; c < 3; c++) gCur[c] += (gTgt[c] - gCur[c]) * gSmooth;
         for (int v = 0; v < MAX_VOICES; v++) {
             Voice& vo = voices[v];
             if (!vo.active || !vo.data) continue;
@@ -955,9 +1834,16 @@ void Audio::mix(short* out, int frames) {
                 if (vo.fade <= 0.0f) { vo.active = false; continue; }
                 s *= vo.fade;
             }
+            s *= gCur[vo.cat];
             l += s * vo.volL;
             r += s * vo.volR;
             vo.pos += vo.step;
+        }
+
+        if (rev) {     // room reverb on the effects bus (voices only: ambient / music have their own space)
+            float wl, wr;
+            rev->process((l + r) * 0.5f, revSmooth, wl, wr);
+            l += wl; r += wr;
         }
 
         // ambient bed ducks while loud sounds play
@@ -966,9 +1852,29 @@ void Audio::mix(short* out, int frames) {
         float duck = 1.0f - 0.65f * clampf(duckEnv * 2.2f, 0.0f, 1.0f);
         if (ambientOn && ambN) {
             ambientVol += (ambientTarget - ambientVol) * ambSmooth;
-            float a = ambient[ambientPos] * inv * ambientVol * duck;
+            float a = ambient[ambientPos] * inv * ambientVol * duck * gCur[2];
             if (++ambientPos >= ambN) ambientPos = 0;
             l += a; r += a;
+        }
+        if (mus && gCur[2] > 0.0005f && !mus->silent()) {     // procedural music, ducked a little under loud effects
+            float ml, mr;
+            mus->render(ml, mr);
+            float mg = gCur[2] * 0.5f * (1.0f - 0.45f * clampf(duckEnv * 2.2f, 0.0f, 1.0f));
+            l += ml * mg; r += mr * mg;
+        }
+        if (tinT > 0.0f) {     // ear ringing: everything else is muffled by a lowpass, a quiet high tone fades out
+            float a = clampf(tinT / tinDur, 0.0f, 1.0f);
+            float env = a * a * std::min(1.0f, (tinDur - tinT) / 0.04f + 0.3f);
+            float fc = 18000.0f - (18000.0f - 1100.0f) * std::min(1.0f, env * 1.6f);
+            float c = std::min(1.0f, TAU * fc * invSr);
+            tinLp[0] += (l - tinLp[0]) * c; tinLp[1] += (r - tinLp[1]) * c;
+            float mixv = std::min(1.0f, env * 1.4f);
+            l += (tinLp[0] - l) * mixv; r += (tinLp[1] - r) * mixv;
+            tinPh[0] += 4300.0f * invSr; tinPh[0] -= (float)(int)tinPh[0];
+            tinPh[1] += 6800.0f * invSr; tinPh[1] -= (float)(int)tinPh[1];
+            float tone = (fsin(tinPh[0]) + 0.5f * fsin(tinPh[1])) * 0.028f * env * gTgt[0];
+            l += tone; r += tone;
+            tinT -= invSr;
         }
 
         // master: feed-forward limiter with smooth release, then soft knee clip
@@ -1015,6 +1921,10 @@ void Audio::setupCommon() {
     lockInit = true;
     for (int i = 0; i < MAX_VOICES; i++) voices[i] = Voice();
     generateSounds();
+    mus = new MusicGen();
+    mus->init(sampleRate);
+    rev = new Reverb();
+    rev->init(sampleRate);
     duckEnv = 0; limGain = 1.0f; ambientPos = 0;
     for (int i = 0; i < LOOK; i++) { dlyL[i] = dlyR[i] = 0; tgtRing[i] = 1.0f; }
     dlyPos = 0;
@@ -1072,4 +1982,6 @@ void Audio::shutdown() {
     }
     initialized = false;
     if (lockInit) { DeleteCriticalSection(&lock); lockInit = false; }
+    delete mus; mus = nullptr;
+    delete rev; rev = nullptr;
 }

@@ -174,7 +174,12 @@ struct Particle {
     float gravity = 0.0f, drag = 0.0f;
     float rot = 0.0f, rotVel = 0.0f;
     int additive = 1;
-    int texKind = 0; // 0 soft, 1 muzzle, 2 flash
+    // sprite shape (alpha only; colour comes from `color`): 0 soft, 1 star flare, 2 flash burst, 3 smoke puff, 4 ring, 5 fire blob, 6 cross flare
+    int texKind = 0;
+    float delay = 0.0f;   // seconds before the particle starts (staggered explosions); not drawn / not simulated while > 0
+    float streak = 0.0f;  // > 0: stretched sprite along its velocity, head at pos, this long (sparks, splinters, flame tongues)
+    int orient = 0;       // 0 camera-facing, 1 flat on the XZ plane (shock ring)
+    int bounce = 0;       // 1: collide with the real ground height (debris, chips, casings-like bits) instead of y = 0
     bool alive() const { return life > 0.0f; }
 };
 
@@ -184,6 +189,8 @@ struct Decal {
     float rot = 0.0f;
     float life = 25.0f, maxLife = 25.0f;
     Vec3 color = {0.05f, 0.045f, 0.04f};
+    int kind = 0;         // 0 bullet hole, 1 scorch, 2 blood splat
+    float alpha = 1.0f;
 };
 
 struct ParticleSystem {
@@ -191,6 +198,11 @@ struct ParticleSystem {
     std::vector<Decal> decals;
     GLuint vao = 0, vbo = 0, ebo = 0;
     Shader shader;
+    GLuint puffTex = 0, ringTex = 0, fireTex = 0, crossTex = 0, scorchTex = 0, splatTex = 0;   // own procedural sprites (init)
+    Vec3 camPos;                                                    // set before draw(): near-fade for big smoke sprites
+    float (*groundFn)(void* ctx, float x, float z, float y) = nullptr;   // real ground height for bounce==1 particles
+    void* groundCtx = nullptr;
+    std::vector<float> vbuf[14];                                    // per (blend, sprite kind) scratch batches
     bool init();
     void update(float dt);
     void updateDecals(float dt);

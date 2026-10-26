@@ -1,0 +1,964 @@
+// Menus: main menu (Play / Multiplayer / Settings / Quit), pause menu, settings pages, loading screen, crosshair + FPS overlay.
+// One row model (MenuRow) drives input and drawing for every page so keyboard, mouse and drawing can never disagree.
+#include "game.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+#include <string>
+#include <vector>
+
+enum RowId {
+    RID_NONE = 0,
+    RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT,
+    RID_MODE, RID_MAP, RID_WEAPON, RID_DIFF, RID_HOSTILES, RID_DEPLOY, RID_BACK,
+    RID_ROLE, RID_ADDR, RID_LANMODE,
+    RID_SENS, RID_INVERT, RID_RESETKEYS,
+    RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
+    RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_FPS,
+    RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD,
+    RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
+    RID_KEY0 = 100
+};
+enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3 };
+enum { KIND_BUTTON = 0, KIND_CHOICE = 1, KIND_SLIDER = 2, KIND_TOGGLE = 3, KIND_KEY = 4, KIND_TEXT = 5 };
+
+static const Vec4 C_DIM2(0.62f, 0.68f, 0.66f, 0.9f);
+static const Vec4 AMBER(0.95f, 0.62f, 0.24f, 1.0f);
+static const char* TAB_NAMES[4] = { "CONTROLS", "AUDIO", "VIDEO", "GAMEPLAY" };
+static const char* CH_STYLES[5] = { "CROSS", "DOT", "CIRCLE", "T-SHAPE", "CROSS + DOT" };
+static const char* CH_COLORS[6] = { "WHITE", "GREEN", "CYAN", "YELLOW", "RED", "MAGENTA" };
+static const Vec3 CH_RGB[6] = {
+    Vec3(0.90f, 0.93f, 0.92f), Vec3(0.30f, 1.00f, 0.38f), Vec3(0.25f, 0.95f, 1.00f),
+    Vec3(1.00f, 0.92f, 0.20f), Vec3(1.00f, 0.22f, 0.18f), Vec3(1.00f, 0.30f, 0.90f)
+};
+
+static const char* TIPS[] = {
+    "HEADSHOTS DEAL MORE THAN DOUBLE DAMAGE - AIM HIGH.",
+    "RELOAD BEHIND COVER. A RELOAD IS CANCELLED WHEN YOU START SPRINTING.",
+    "HOLD SHIFT WHILE SCOPED ON THE M24 TO HOLD YOUR BREATH.",
+    "THE MOUSE WHEEL SWITCHES THE SNIPER SCOPE BETWEEN 4X AND 8X.",
+    "FRAG GRENADES CLEAR ROOMS - COOK YOUR THROWS FROM COVER.",
+    "STAMINA REFILLS WHEN YOU STOP SPRINTING - DON'T RUN DRY IN THE OPEN.",
+    "CROUCH TO TIGHTEN YOUR SPREAD AND SHRINK YOUR SILHOUETTE.",
+    "SUPPLY DROPS ARRIVE EVERY FEW SECONDS - WATCH THE FEED FOR AMMO AND MEDKITS.",
+    "THE SPAS-12 IS DEVASTATING UP CLOSE AND USELESS AT RANGE.",
+    "ENEMIES HEAR GUNFIRE. FIRE IN SHORT BURSTS TO STAY QUIET.",
+    "PRESS V TO KNIFE - IT NEVER RUNS OUT OF AMMO.",
+    "HOSTING A LAN GAME? ALLOW BREACH.EXE THROUGH THE WINDOWS FIREWALL (UDP 25900).",
+    "ADS SLOWS YOUR MOVEMENT BUT MAKES THE FIRST SHOT COUNT.",
+    "YOU CAN REBIND EVERY KEY IN SETTINGS - CONTROLS.",
+};
+static const int TIP_COUNT = (int)(sizeof(TIPS) / sizeof(TIPS[0]));
+
+// ------------------------------------------------------------------ layout
+struct MLayout { float px, py, pw, rh, cx, tabY, tabH, valX, trackX0, trackX1; int style; };
+
+// style 0 = big centered buttons (main / pause), 1 = setup list (play / multiplayer), 2 = settings
+static MLayout makeLayout(int style, float W, float H) {
+    MLayout L;
+    L.style = style;
+    L.cx = W * 0.5f;
+    float s = clampf(H / 900.0f, 0.7f, 1.5f);
+    if (style == 0) { L.rh = 58.0f * s; L.pw = std::min(440.0f * s, W * 0.8f); L.py = H * 0.40f; }
+    else if (style == 1) { L.rh = 44.0f * s; L.pw = std::min(760.0f * s, W * 0.7f); L.py = H * 0.285f; }
+    else { L.rh = 33.5f * s; L.pw = std::min(840.0f * s, W * 0.86f); L.py = H * 0.225f; }
+    L.px = L.cx - L.pw * 0.5f;
+    L.tabY = H * 0.155f;
+    L.tabH = 34.0f * s;
+    L.valX = L.px + L.pw * 0.70f;
+    L.trackX0 = L.px + L.pw * 0.46f;
+    L.trackX1 = L.px + L.pw * 0.80f;
+    return L;
+}
+
+static Texture& logoTexture() {
+    static Texture logoTex;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        static const char* cands[] = { "assets/brand/breach_logo.png", "../assets/brand/breach_logo.png" };
+        for (int i = 0; i < 2 && !logoTex.id; i++) logoTex = loadTextureFile(cands[i], false, true);
+    }
+    return logoTex;
+}
+
+// slider helpers (pure settings access)
+static void sliderRange(int id, float& lo, float& hi, float& step) {
+    switch (id) {
+        case RID_SENS: lo = 0.1f; hi = 3.0f; step = 0.05f; break;
+        case RID_FOV: lo = 60.0f; hi = 110.0f; step = 1.0f; break;
+        case RID_CHSIZE: lo = 0.5f; hi = 2.0f; step = 0.1f; break;
+        default: lo = 0.0f; hi = 1.0f; step = 0.05f; break;   // volumes
+    }
+}
+static float* sliderPtr(int id) {
+    switch (id) {
+        case RID_SENS: return &g_set.sens;
+        case RID_FOV: return &g_set.fov;
+        case RID_CHSIZE: return &g_set.chSize;
+        case RID_MASTER: return &g_set.master;
+        case RID_SFX: return &g_set.sfx;
+        case RID_MUSIC: return &g_set.music;
+        case RID_VOICE: return &g_set.voice;
+        default: return nullptr;
+    }
+}
+static void sliderSet(int id, float t) {
+    float lo, hi, step;
+    float* p = sliderPtr(id);
+    if (!p) return;
+    sliderRange(id, lo, hi, step);
+    float v = lo + clampf(t, 0.0f, 1.0f) * (hi - lo);
+    v = std::floor(v / step + 0.5f) * step;
+    v = clampf(v, lo, hi);
+    if (std::fabs(v - *p) > 1e-4f) { *p = v; g_setDirty = true; }
+}
+
+// ------------------------------------------------------------------ rows
+void Game::menuBuildRows(std::vector<MenuRow>& rows) {
+    rows.clear();
+    auto add = [&](int id, const char* label, const std::string& value, int kind, float frac = 0.0f, bool en = true) {
+        MenuRow r; r.id = id; r.label = label; r.value = value; r.kind = kind; r.frac = frac; r.enabled = en;
+        rows.push_back(r);
+    };
+    auto pct = [](float v) { char b[16]; sprintf(b, "%d%%", (int)std::floor(v * 100.0f + 0.5f)); return std::string(b); };
+    auto onoff = [](bool b) { return std::string(b ? "ON" : "OFF"); };
+    auto frac = [](int id) { float lo, hi, st; sliderRange(id, lo, hi, st); float* p = sliderPtr(id); return p ? (*p - lo) / (hi - lo) : 0.0f; };
+    const bool pauseCtx = (state == ST_PAUSE);
+
+    bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
+    if (settingsView) {
+        char b[32];
+        switch (mu.tab) {
+            case 0:
+                sprintf(b, "%.2f", g_set.sens);
+                add(RID_SENS, "MOUSE SENSITIVITY", b, KIND_SLIDER, frac(RID_SENS));
+                add(RID_INVERT, "INVERT Y AXIS", onoff(g_set.invertY), KIND_TOGGLE);
+                for (int a = 0; a < ACT_COUNT; a++)
+                    add(RID_KEY0 + a, actionName(a), (mu.capturing && mu.capRow == RID_KEY0 + a) ? "PRESS A KEY..." : keyName(g_set.key[a]), KIND_KEY);
+                add(RID_RESETKEYS, "RESET KEY BINDINGS", "", KIND_BUTTON);
+                break;
+            case 1:
+                add(RID_MASTER, "MASTER VOLUME", pct(g_set.master), KIND_SLIDER, frac(RID_MASTER));
+                add(RID_SFX, "EFFECTS VOLUME", pct(g_set.sfx), KIND_SLIDER, frac(RID_SFX));
+                add(RID_MUSIC, "MUSIC / AMBIENT VOLUME", pct(g_set.music), KIND_SLIDER, frac(RID_MUSIC));
+                add(RID_VOICE, "VOICE VOLUME", pct(g_set.voice), KIND_SLIDER, frac(RID_VOICE));
+                break;
+            case 2:
+                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.quality >= 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW"), KIND_CHOICE);
+                add(RID_AUTOSCALE, "DYNAMIC RESOLUTION", onoff(g_set.autoScale), KIND_TOGGLE);
+                sprintf(b, "%d", (int)std::floor(g_set.fov + 0.5f));
+                add(RID_FOV, "FIELD OF VIEW", b, KIND_SLIDER, frac(RID_FOV));
+                add(RID_FPS, "SHOW FPS COUNTER", onoff(g_set.showFps), KIND_TOGGLE);
+                break;
+            default:
+                add(RID_CHSTYLE, "CROSSHAIR STYLE", CH_STYLES[g_set.chStyle], KIND_CHOICE);
+                add(RID_CHCOLOR, "CROSSHAIR COLOR", CH_COLORS[g_set.chColor], KIND_CHOICE);
+                sprintf(b, "%.1fX", g_set.chSize);
+                add(RID_CHSIZE, "CROSSHAIR SIZE", b, KIND_SLIDER, frac(RID_CHSIZE));
+                add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
+                add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
+                break;
+        }
+        add(RID_BACK, "BACK", "", KIND_BUTTON);
+        return;
+    }
+    if (pauseCtx) {
+        add(RID_RESUME, "RESUME", "", KIND_BUTTON);
+        add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
+        add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
+        add(RID_TOMENU, "RETURN TO MAIN MENU", "", KIND_BUTTON);
+        add(RID_QUITDESK, "QUIT TO DESKTOP", "", KIND_BUTTON);
+        return;
+    }
+    switch (mu.page) {
+        case PG_PLAY:
+            add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
+            add(RID_MAP, "MAP", MAP_NAMES[(int)mapIndex], KIND_CHOICE);
+            add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
+            add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
+            add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE);
+            add(RID_DEPLOY, "", "", KIND_BUTTON);
+            add(RID_BACK, "BACK", "", KIND_BUTTON);
+            break;
+        case PG_MULTI: {
+            add(RID_ROLE, "ROLE", netChoice == 2 ? "JOIN" : "HOST", KIND_CHOICE);
+            std::string av = "-";
+            if (netChoice == 2) av = joinIp.empty() ? "AUTO - SEARCH THE LAN" : joinIp + (((int)(gameTime * 2.0f) % 2) && mu.row == 1 ? "_" : "");
+            add(RID_ADDR, "HOST ADDRESS", av, KIND_TEXT, 0, netChoice == 2);
+            add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
+            add(RID_MAP, "MAP", MAP_NAMES[(int)mapIndex], KIND_CHOICE);
+            add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
+            add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
+            add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH", KIND_CHOICE);
+            add(RID_DEPLOY, "", "", KIND_BUTTON);
+            add(RID_BACK, "BACK", "", KIND_BUTTON);
+            break;
+        }
+        case PG_SETTINGS:
+            break;   // handled above
+        default:
+            add(RID_PLAY, "PLAY", "", KIND_BUTTON);
+            add(RID_MULTI, "MULTIPLAYER", "", KIND_BUTTON);
+            add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
+            add(RID_QUIT, "QUIT", "", KIND_BUTTON);
+            break;
+    }
+}
+
+void Game::menuGo(int page) {
+    mu.rowMem[std::min(3, std::max(0, mu.page))] = mu.row;
+    mu.page = page;
+    mu.row = 0;
+    mu.capturing = false;
+    mu.drag = -1;
+    mu.pageT = 0;
+    mu.selY = -1;
+}
+
+void Game::menuSetRole(int role) {
+    netChoice = role;
+    net.leave();
+    netAutoDeploy = false;
+    if (role == 1) {
+        net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
+        net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
+        menuNotice = "HOSTING ON UDP 25900 - PRESS ENTER OR DEPLOY WHEN READY";
+        menuNoticeT = 6.0f;
+    } else if (role == 2) {
+        net.beginJoin(25900, joinIp.c_str(), playerName);
+        netAutoDeploy = true;
+        menuNotice = "SEARCHING THE LAN FOR A HOST...";
+        menuNoticeT = 6.0f;
+    }
+}
+
+void Game::applyAudioSettings() {
+    if (!audio.ready()) return;
+    audio.setMasterVolume(g_set.master);
+    audio.setSfxVolume(g_set.sfx);
+    audio.setMusicVolume(g_set.music);
+    audio.setVoiceVolume(g_set.voice);
+}
+
+void Game::applyVideoSettings() {
+    gfxQuality = clampInt(g_set.quality, 0, 2);
+    autoScale = g_set.autoScale;
+    renderScale = 1.0f;
+    govFail = 1.1f;
+    if (hdc && glrc) applyGfxQuality();
+}
+
+void Game::menuAdjust(int id, int dir) {
+    if (dir == 0) return;
+    auto rehost = [&]() {
+        if (net.isHost()) {
+            net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);
+            net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
+        }
+    };
+    bool click = true;
+    switch (id) {
+        case RID_MODE: gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT); rehost(); break;
+        case RID_MAP:
+            mapIndex = (MapId)(((int)mapIndex + dir + MAP_COUNT) % MAP_COUNT);
+            buildLevel();
+            rehost();
+            break;
+        case RID_WEAPON: startWeapon = ((startWeapon + 1 + dir + WEAPON_COUNT + 1) % (WEAPON_COUNT + 1)) - 1; break;
+        case RID_DIFF: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
+        case RID_HOSTILES: hostilesEnabled = !hostilesEnabled; break;
+        case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
+        case RID_LANMODE: netMode = 1 - netMode; rehost(); break;
+        case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
+        case RID_QUALITY: g_set.quality = (g_set.quality + dir + 3) % 3; g_setDirty = true; applyVideoSettings(); break;
+        case RID_AUTOSCALE: g_set.autoScale = !g_set.autoScale; g_setDirty = true; applyVideoSettings(); break;
+        case RID_FPS: g_set.showFps = !g_set.showFps; g_setDirty = true; break;
+        case RID_CHSTYLE: g_set.chStyle = (g_set.chStyle + dir + 5) % 5; g_setDirty = true; break;
+        case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
+        case RID_DMGNUM: g_set.showDamageNumbers = !g_set.showDamageNumbers; g_setDirty = true; break;
+        case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
+        default: {
+            float* p = sliderPtr(id);
+            if (p) {
+                float lo, hi, st;
+                sliderRange(id, lo, hi, st);
+                sliderSet(id, (*p + dir * st - lo) / (hi - lo));
+                if (id >= RID_MASTER && id <= RID_VOICE) applyAudioSettings();
+                click = false;
+            } else click = false;
+            break;
+        }
+    }
+    if (click && !mute) audio.play(SND_UI_CLICK, 0.5f);
+}
+
+void Game::menuActivate(int id) {
+    auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
+    if (id >= RID_KEY0 && id < RID_KEY0 + ACT_COUNT) {
+        mu.capturing = true;
+        mu.capRow = id;
+        snd(SND_UI_CLICK, 0.5f);
+        return;
+    }
+    switch (id) {
+        case RID_PLAY:
+            netChoice = 0; net.leave(); netAutoDeploy = false;
+            menuGo(PG_PLAY);
+            snd(SND_UI_CLICK, 0.6f);
+            break;
+        case RID_MULTI:
+            menuGo(PG_MULTI);
+            if (netChoice == 0) menuSetRole(1);
+            snd(SND_UI_CLICK, 0.6f);
+            break;
+        case RID_SETTINGS:
+            if (state == ST_PAUSE) { mu.pausePage = 1; mu.row = 0; mu.pageT = 0; mu.selY = -1; }
+            else menuGo(PG_SETTINGS);
+            snd(SND_UI_CLICK, 0.6f);
+            break;
+        case RID_QUIT:
+        case RID_QUITDESK:
+            running = false;
+            break;
+        case RID_DEPLOY:
+            if (mu.page == PG_MULTI && netChoice == 2 && net.status() != NET_READY) {
+                // (re)start the join with whatever address is typed now: empty = LAN auto-discovery
+                net.leave();
+                net.beginJoin(25900, joinIp.c_str(), playerName);
+                netAutoDeploy = true;
+                menuNotice = joinIp.empty() ? "SEARCHING THE LAN FOR A HOST..." : "CONNECTING TO " + joinIp + "...";
+                menuNoticeT = 6.0f;
+                snd(SND_UI_CLICK, 0.6f);
+                break;
+            }
+            if (mu.page == PG_PLAY) { netChoice = 0; if (net.active()) net.leave(); }
+            deploy();
+            break;
+        case RID_BACK:
+            if (g_setDirty) settingsSave();
+            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 2; mu.pageT = 0; mu.selY = -1; mu.capturing = false; }
+            else {
+                if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
+                int from = mu.page;
+                menuGo(PG_MAIN);
+                mu.row = from == PG_PLAY ? 0 : (from == PG_MULTI ? 1 : 2);
+            }
+            snd(SND_UI_CLICK, 0.5f);
+            break;
+        case RID_RESUME:
+            state = ST_PLAY;
+            captureMouse(true);
+            snd(SND_UI_CLICK, 0.5f);
+            break;
+        case RID_RESTART:
+            if (!net.active()) {
+                state = ST_PLAY;
+                deploy();       // rebuilds the level, runs resetGame() and the mode setup, then captures the mouse
+            }
+            break;
+        case RID_TOMENU:
+            net.leave();
+            resetGame();
+            state = ST_MENU;
+            netChoice = 0;
+            netAutoDeploy = false;
+            mu.page = PG_MAIN; mu.pausePage = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1;
+            audio.setAmbientVolume(0.09f);
+            snd(SND_UI_CLICK, 0.5f);
+            break;
+        case RID_RESETKEYS:
+            settingsDefaultKeys();
+            g_setDirty = true;
+            menuNotice = "KEY BINDINGS RESET TO DEFAULTS";
+            menuNoticeT = 3.0f;
+            snd(SND_UI_CLICK, 0.5f);
+            break;
+        default:
+            menuAdjust(id, 1);   // choices and toggles
+            break;
+    }
+}
+
+// ------------------------------------------------------------------ update
+void Game::updateMenu(float dt) {
+    static bool envDone = false;
+    if (!envDone) {   // debug hooks for screenshots: MW4_MENUANG = background sweep angle, MW4_MENUPAGE = "page,tab,row"
+        envDone = true;
+        const char* a = getenv("MW4_MENUANG");
+        if (a && *a) menuAngle = (float)atof(a);
+        const char* p = getenv("MW4_MENUPAGE");
+        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, 3); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
+    }
+    menuAngle += dt * 0.055f;
+
+    // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
+    if (net.active()) net.update(gameTime);
+    if (netAutoDeploy && net.status() == NET_READY) {
+        netAutoDeploy = false;
+        deploy();
+        return;
+    }
+    if (net.active() && net.status() == NET_FAILED) {
+        menuNotice = net.statusText();
+        menuNoticeT = 6.0f;
+        netAutoDeploy = false;
+        net.leave();
+        if (mu.page != PG_MULTI) netChoice = 0;
+    }
+    if (net.isHost() && net.peerCount() > 1) {   // a friend joined while we sat in the menu: drop in together
+        deploy();
+        return;
+    }
+    menuFrame(dt, false);
+}
+
+void Game::updatePause(float dt) {
+    menuFrame(dt, true);
+}
+
+void Game::menuFrame(float dt, bool pauseCtx) {
+    const float W = (float)width, H = (float)height;
+    auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
+
+    POINT pt;
+    if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
+    bool moved = mu.pmx >= 0 && (std::fabs(mu.mx - mu.pmx) > 0.5f || std::fabs(mu.my - mu.pmy) > 0.5f);   // (first frame: no hover-select)
+    mu.pmx = mu.mx; mu.pmy = mu.my;
+    mu.pageT += dt;
+    mu.flash = std::max(0.0f, mu.flash - dt);
+    if (menuNoticeT > 0) menuNoticeT -= dt;
+
+    const bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
+    const int style = settingsView ? 2 : ((!pauseCtx && (mu.page == PG_PLAY || mu.page == PG_MULTI)) ? 1 : 0);
+    MLayout L = makeLayout(style, W, H);
+    const int minRow = settingsView ? -1 : 0;
+
+    std::vector<MenuRow> rows;
+    menuBuildRows(rows);
+    auto rebuild = [&]() { menuBuildRows(rows); };
+    int n = (int)rows.size();
+    if (mu.row >= n) mu.row = n - 1;
+    if (mu.row < minRow) mu.row = minRow;
+
+    // ---- waiting for a key to bind (modal)
+    if (mu.capturing) {
+        int act = mu.capRow - RID_KEY0;
+        if (pressed[VK_ESCAPE]) { mu.capturing = false; return; }
+        for (int vk = 1; vk < 255; vk++) {
+            if (!pressed[vk]) continue;
+            if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_APPS || vk == VK_SNAPSHOT || vk == VK_F10 || vk == VK_SCROLL || vk == VK_NUMLOCK) continue;
+            if (act < 0 || act >= ACT_COUNT) { mu.capturing = false; return; }
+            if (keyReserved(vk)) {
+                menuNotice = keyName(vk) + " IS RESERVED - CHOOSE ANOTHER KEY";
+                menuNoticeT = 3.0f;
+                snd(SND_UI, 0.3f);
+                return;
+            }
+            for (int o = 0; o < ACT_COUNT; o++)
+                if (o != act && g_set.key[o] == vk) { g_set.key[o] = g_set.key[act]; break; }   // swap with the action that had it
+            g_set.key[act] = vk;
+            g_setDirty = true;
+            mu.capturing = false;
+            snd(SND_UI_CLICK, 0.6f);
+            settingsSave();
+            return;
+        }
+        return;
+    }
+
+    // ---- mouse drag on a slider
+    if (mu.drag >= 0) {
+        if (keys[VK_LBUTTON] && mu.drag < n && rows[mu.drag].kind == KIND_SLIDER) {
+            sliderSet(rows[mu.drag].id, (mu.mx - L.trackX0) / (L.trackX1 - L.trackX0));
+            if (rows[mu.drag].id >= RID_MASTER && rows[mu.drag].id <= RID_VOICE) applyAudioSettings();
+        } else { mu.drag = -1; snd(SND_UI_CLICK, 0.4f); }
+    }
+
+    MenuRow* cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
+    const bool typing = cur && cur->kind == KIND_TEXT && cur->enabled;
+
+    // ---- keyboard navigation
+    auto moveSel = [&](int d) {
+        int r = mu.row;
+        for (int k = 0; k < n + 2; k++) {
+            r += d;
+            if (r > n - 1) r = minRow;
+            if (r < minRow) r = n - 1;
+            if (r == -1 || rows[r].enabled) break;
+        }
+        if (r != mu.row) { mu.row = r; snd(SND_UI_HOVER, 0.5f); }
+    };
+    auto setTab = [&](int t) {
+        mu.tab = (t + 4) % 4;
+        mu.capturing = false;
+        rebuild(); n = (int)rows.size();
+        if (mu.row >= n) mu.row = n - 1;
+        mu.pageT = 0.1f;
+        snd(SND_UI_HOVER, 0.6f);
+    };
+    if (pressed[VK_DOWN] || pressed['S']) moveSel(1);
+    if (pressed[VK_UP] || pressed['W']) moveSel(-1);
+    cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
+
+    if (settingsView) {
+        int td = (pressed['E'] || pressed[VK_NEXT] || pressed[VK_TAB]) ? 1 : ((pressed['Q'] || pressed[VK_PRIOR]) ? -1 : 0);
+        if (td) { setTab(mu.tab + td); cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr; }
+    }
+
+    if (typing) {   // direct-join address entry (leave empty for LAN auto-discovery)
+        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)vk;
+        for (int vk = VK_NUMPAD0; vk <= VK_NUMPAD9; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)('0' + (vk - VK_NUMPAD0));
+        if ((pressed[VK_OEM_PERIOD] || pressed[VK_DECIMAL]) && joinIp.size() < 15) joinIp += '.';
+        if (pressed[VK_BACK] && !joinIp.empty()) joinIp.pop_back();
+    }
+
+    // left / right: change values (sliders repeat while held), switch tabs when the tab bar is selected
+    {
+        int dp = 0;
+        if (pressed[VK_LEFT] || pressed['A']) dp = -1;
+        else if (pressed[VK_RIGHT] || pressed['D']) dp = 1;
+        bool lh = keys[VK_LEFT] || keys['A'], rh = keys[VK_RIGHT] || keys['D'];
+        if (settingsView && mu.row == -1) {
+            if (dp) setTab(mu.tab + dp);
+        } else if (cur && cur->enabled) {
+            if (dp && (cur->kind == KIND_CHOICE || cur->kind == KIND_SLIDER || cur->kind == KIND_TOGGLE)) {
+                menuAdjust(cur->id, dp);
+                mu.repT = 0.35f;
+            } else if (cur->kind == KIND_SLIDER && (lh != rh)) {
+                mu.repT -= dt;
+                if (mu.repT <= 0) { menuAdjust(cur->id, lh ? -1 : 1); mu.repT = 0.045f; }
+            } else mu.repT = 0.35f;
+        }
+    }
+
+    // enter / space
+    {
+        bool enter = pressed[VK_RETURN], space = pressed[VK_SPACE];
+        cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
+        if (cur && cur->enabled && (enter || space)) {
+            int id = cur->id;
+            mu.flash = 0.22f; mu.flashY = L.py + mu.row * L.rh;
+            if (style == 1 && enter) menuActivate(id == RID_BACK ? RID_BACK : RID_DEPLOY);   // fast deploy like before
+            else if (cur->kind == KIND_SLIDER || cur->kind == KIND_TEXT) {}
+            else menuActivate(id);
+            return;
+        }
+    }
+
+    // escape: back one level (the pause menu's top level is handled by the window procedure)
+    if (pressed[VK_ESCAPE]) {
+        if (pauseCtx ? mu.pausePage == 1 : mu.page != PG_MAIN) { menuActivate(RID_BACK); return; }
+    }
+
+    // ---- mouse: hover selects, click activates
+    {
+        int hover = -2;
+        if (settingsView && mu.my >= L.tabY && mu.my < L.tabY + L.tabH && mu.mx >= L.px && mu.mx < L.px + L.pw) hover = -1;
+        for (int i = 0; i < n && hover == -2; i++) {
+            float ry = L.py + i * L.rh;
+            if (mu.mx >= L.px - 12 && mu.mx < L.px + L.pw + 12 && mu.my >= ry - 3 && mu.my < ry + L.rh - 3) hover = i;
+        }
+        if (moved && hover != -2 && hover != mu.row && (hover == -1 || rows[hover].enabled)) { mu.row = hover; snd(SND_UI_HOVER, 0.5f); }
+        if (clicked && hover != -2) {
+            if (hover == -1) {
+                int t = (int)((mu.mx - L.px) / (L.pw / 4.0f));
+                if (t != mu.tab) setTab(t);
+                snd(SND_UI_CLICK, 0.5f);
+            } else if (rows[hover].enabled) {
+                mu.row = hover;
+                MenuRow& r = rows[hover];
+                mu.flash = 0.22f; mu.flashY = L.py + hover * L.rh;
+                if (r.kind == KIND_SLIDER) {
+                    if (mu.mx >= L.trackX0 - 14 && mu.mx <= L.trackX1 + 14) {
+                        mu.drag = hover;
+                        sliderSet(r.id, (mu.mx - L.trackX0) / (L.trackX1 - L.trackX0));
+                        if (r.id >= RID_MASTER && r.id <= RID_VOICE) applyAudioSettings();
+                    }
+                } else if (r.kind == KIND_CHOICE) menuAdjust(r.id, mu.mx < L.valX ? -1 : 1);
+                else if (r.kind == KIND_TEXT) {}
+                else menuActivate(r.id);
+            }
+            return;
+        }
+        if (pressed[VK_RBUTTON] && hover >= 0 && rows[hover].enabled && rows[hover].kind == KIND_CHOICE) menuAdjust(rows[hover].id, -1);
+    }
+
+    // persist once the user stopped dragging / holding (so a held slider writes the file once)
+    if (g_setDirty && mu.drag < 0 && !keys[VK_LBUTTON] && !keys[VK_LEFT] && !keys[VK_RIGHT] && !keys['A'] && !keys['D']) settingsSave();
+}
+
+// ------------------------------------------------------------------ draw
+void Game::drawMenu() { menuDraw(false); }
+void Game::drawPause() { menuDraw(true); }
+
+void Game::menuDraw(bool pauseCtx) {
+    const float W = (float)width, H = (float)height;
+    const float cx = W * 0.5f, t = gameTime;
+    const bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
+    const int style = settingsView ? 2 : ((!pauseCtx && (mu.page == PG_PLAY || mu.page == PG_MULTI)) ? 1 : 0);
+    MLayout L = makeLayout(style, W, H);
+    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    std::vector<MenuRow> rows;
+    menuBuildRows(rows);
+    const int n = (int)rows.size();
+    float fade = clampf(mu.pageT / 0.22f, 0.0f, 1.0f);
+    fade = fade * fade * (3.0f - 2.0f * fade);
+    auto F = [&](Vec4 c) { c.w *= fade; return c; };
+    const Vec4 selTxt(0.98f, 0.94f, 0.86f, 1), idleTxt(0.72f, 0.75f, 0.72f, 1), selVal(1.0f, 0.82f, 0.42f, 1), idleVal(0.80f, 0.84f, 0.82f, 1);
+
+    // ---- backdrop
+    if (pauseCtx) hud.rect(0, 0, W, H, Vec4(0.01f, 0.015f, 0.015f, 0.62f));
+    else {
+        hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.50f));
+        hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
+    }
+
+    // ---- header
+    if (!pauseCtx && !settingsView) {
+        Texture& logo = logoTexture();
+        float pulse = 0.5f + 0.5f * std::sin(t * 1.7f);
+        float tw = fontBig.measure("BREACH", 1.75f);
+        float ls = H * 0.125f * (1.0f + 0.025f * pulse);
+        float lx = cx - tw * 0.5f - (H * 0.125f + 18.0f) * 0.5f - (ls - H * 0.125f) * 0.5f;
+        float ly = H * 0.028f - (ls - H * 0.125f) * 0.5f;
+        // soft amber glow behind the emblem and the word mark
+        hud.setTextureRGBA(texSoft.id);
+        float gs = ls * (2.1f + 0.25f * pulse);
+        hud.rectTex(lx + ls * 0.5f - gs * 0.5f, ly + ls * 0.5f - gs * 0.5f, gs, gs, 0, 0, 1, 1, Vec4(0.95f, 0.55f, 0.18f, 0.20f + 0.14f * pulse));
+        hud.rectTex(cx - tw * 0.62f, H * 0.075f - ls * 0.5f, tw * 1.24f, ls * 1.0f, 0, 0, 1, 1, Vec4(0.95f, 0.50f, 0.16f, 0.07f + 0.05f * pulse));
+        hud.setTexture(hud.whiteTex);
+        if (logo.id) {
+            hud.setTextureRGBA(logo.id);
+            hud.rectTex(lx, ly, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
+            hud.setTexture(hud.whiteTex);
+        }
+        float bright = 0.90f + 0.10f * pulse;
+        hud.centered(fontBig, cx + (logo.id ? (H * 0.125f + 18.0f) * 0.5f : 0.0f), H * 0.040f, 1.75f, Vec4(0.96f * bright, 0.94f * bright, 0.88f * bright, 1), "BREACH");
+        hud.centered(fontSmall, cx, H * 0.186f, 0.80f, Vec4(0.86f, 0.12f, 0.20f, 1), "TACTICAL SHOOTER");
+        hud.centered(fontSmall, cx, H * 0.226f, 0.42f, C_DIM2, "NATIVE ENGINE  //  LAN CO-OP & SOLO");
+    } else if (settingsView) {
+        hud.centered(fontBig, cx, H * 0.045f, 0.95f, Vec4(0.96f, 0.94f, 0.88f, 1), "SETTINGS");
+        hud.rect(cx - 60, H * 0.125f, 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f));
+    } else {
+        hud.centered(fontBig, cx, H * 0.17f, 1.15f, Vec4(0.96f, 0.94f, 0.88f, 1), "PAUSED");
+        if (net.active()) {
+            std::string s = net.isHost() ? "LAN HOST  " : "LAN CLIENT  ";
+            s += (net.coop() ? "CO-OP" : "TEAM DEATHMATCH");
+            char b[64];
+            sprintf(b, "  %d PLAYERS", net.peerCount());
+            s += b;
+            hud.centered(fontSmall, cx, H * 0.17f + 74, 0.52f, Vec4(0.55f, 0.85f, 1.0f, 1), s);
+        }
+    }
+
+    // ---- tabs (settings)
+    if (settingsView) {
+        float tabW = L.pw / 4.0f;
+        hud.rect(L.px - 12, L.tabY - 6, L.pw + 24, L.tabH + 12, F(Vec4(0.02f, 0.025f, 0.025f, 0.62f)));
+        if (mu.row == -1) hud.rect(L.px - 12, L.tabY - 6, L.pw + 24, L.tabH + 12, F(Vec4(0.95f, 0.62f, 0.24f, 0.10f)));
+        for (int i = 0; i < 4; i++) {
+            bool on = (i == mu.tab);
+            float x = L.px + i * tabW;
+            if (on) {
+                hud.rect(x + 4, L.tabY, tabW - 8, L.tabH, F(Vec4(0.95f, 0.62f, 0.24f, 0.20f)));
+                hud.rect(x + 4, L.tabY + L.tabH - 3, tabW - 8, 3, F(AMBER));
+            }
+            hud.centered(fontSmall, x + tabW * 0.5f, L.tabY + L.tabH * 0.5f - 11.0f * 0.6f * us, 0.60f * us, F(on ? Vec4(1.0f, 0.88f, 0.55f, 1) : Vec4(0.66f, 0.70f, 0.68f, 1)), TAB_NAMES[i]);
+        }
+        hud.text(fontSmall, L.px - 12 - 34, L.tabY + 4, 0.5f, F(C_DIM2), "Q");
+        hud.text(fontSmall, L.px + L.pw + 12 + 14, L.tabY + 4, 0.5f, F(C_DIM2), "E");
+    }
+
+    // ---- panel
+    float panelH = n * L.rh;
+    hud.rect(L.px - 18, L.py - 14, L.pw + 36, panelH + 24, F(Vec4(0.02f, 0.025f, 0.025f, 0.64f)));
+    hud.rect(L.px - 18, L.py - 14, 3, panelH + 24, F(Vec4(0.95f, 0.62f, 0.24f, 0.85f)));
+    hud.rect(L.px - 18, L.py - 14, L.pw + 36, 1, F(Vec4(0.95f, 0.62f, 0.24f, 0.35f)));
+
+    // animated selection bar
+    if (mu.row >= 0) {
+        float target = L.py + mu.row * L.rh;
+        if (mu.selY < 0) mu.selY = target;
+        mu.selY += (target - mu.selY) * std::min(1.0f, frameTime * 20.0f);
+        hud.rect(L.px - 12, mu.selY - 3, L.pw + 24, L.rh - 4, F(Vec4(0.95f, 0.62f, 0.24f, 0.16f)));
+        hud.rect(L.px - 12, mu.selY - 3, 3, L.rh - 4, F(Vec4(0.98f, 0.72f, 0.28f, 0.95f)));
+    }
+    if (mu.flash > 0) hud.rect(L.px - 12, mu.flashY - 3, L.pw + 24, L.rh - 4, Vec4(1.0f, 0.95f, 0.8f, mu.flash / 0.22f * 0.28f));
+
+    const float ts = style == 0 ? 0.84f : (style == 1 ? 0.55f : 0.50f * us);
+    const float vs = style == 1 ? 0.62f : 0.55f * us;
+    for (int i = 0; i < n; i++) {
+        const MenuRow& r = rows[i];
+        float ry = L.py + i * L.rh;
+        bool sel = (mu.row == i);
+        float ty = ry + (L.rh - 4.0f - 30.0f * ts) * 0.5f - 1.0f;
+        Vec4 lc = !r.enabled ? Vec4(0.38f, 0.40f, 0.40f, 0.8f) : (sel ? selTxt : idleTxt);
+        if (style == 0) {
+            float sc = ts * (sel ? 1.06f : 1.0f);
+            float ty0 = ry + (L.rh - 4.0f - 30.0f * sc) * 0.5f - 1.0f;
+            hud.centered(fontSmall, cx, ty0, sc, F(lc), r.label);
+            if (sel) {
+                float fr = 0.5f + 0.5f * std::sin(t * 5.0f);
+                float hw = fontSmall.measure(r.label, sc) * 0.5f + 26.0f;
+                hud.centered(fontSmall, cx - hw, ty0, sc, F(Vec4(0.95f, 0.62f, 0.24f, fr)), ">");
+                hud.centered(fontSmall, cx + hw, ty0, sc, F(Vec4(0.95f, 0.62f, 0.24f, fr)), "<");
+            }
+            continue;
+        }
+        if (r.id == RID_DEPLOY) {
+            float a = 0.55f + 0.45f * std::sin(t * 3.0f);
+            const char* dl = (mu.page == PG_MULTI && netChoice == 2) ? (net.status() == NET_READY ? ">>>  DEPLOY  <<<" : ">>>  CONNECT  <<<") : ">>>  DEPLOY  <<<";
+            hud.centered(fontSmall, cx, ty - 2, 0.78f, F(Vec4(1.0f, 0.86f, 0.52f, sel ? 1.0f : a)), dl);
+            continue;
+        }
+        if (r.id == RID_BACK || (r.kind == KIND_BUTTON && r.value.empty() && r.id != RID_NONE)) {
+            hud.centered(fontSmall, cx, ty, ts * 1.05f, F(r.id == RID_BACK ? (sel ? selTxt : Vec4(0.62f, 0.66f, 0.64f, 1)) : lc), r.label);
+            continue;
+        }
+        hud.text(fontSmall, L.px + 10, ty, ts, F(lc), r.label);
+        Vec4 vc = !r.enabled ? Vec4(0.38f, 0.40f, 0.40f, 0.8f) : (sel ? selVal : idleVal);
+        switch (r.kind) {
+            case KIND_SLIDER: {
+                float ty2 = ry + L.rh * 0.5f - 5.0f;
+                float tw = L.trackX1 - L.trackX0;
+                hud.rect(L.trackX0, ty2, tw, 6, F(Vec4(0.10f, 0.12f, 0.12f, 0.95f)));
+                hud.rect(L.trackX0, ty2, tw * clampf(r.frac, 0, 1), 6, F(sel ? Vec4(0.98f, 0.70f, 0.26f, 1) : Vec4(0.72f, 0.50f, 0.22f, 1)));
+                float kx = L.trackX0 + tw * clampf(r.frac, 0, 1);
+                hud.rect(kx - 4, ty2 - 5, 8, 16, F(sel ? Vec4(1.0f, 0.90f, 0.62f, 1) : Vec4(0.86f, 0.84f, 0.78f, 1)));
+                hud.text(fontSmall, L.trackX1 + 18, ty, vs, F(vc), r.value);
+                break;
+            }
+            case KIND_TOGGLE: {
+                bool on = r.value == "ON";
+                Vec4 tc = on ? Vec4(0.55f, 0.95f, 0.55f, 1) : Vec4(0.70f, 0.40f, 0.36f, 1);
+                if (!sel) tc.w = 0.85f;
+                float bw = 74.0f * us;
+                hud.rect(L.valX - bw * 0.5f, ry + 2, bw, L.rh - 10, F(Vec4(0.07f, 0.08f, 0.08f, 0.9f)));
+                hud.rect(L.valX - bw * 0.5f, ry + 2, 3, L.rh - 10, F(tc));
+                hud.centered(fontSmall, L.valX, ty, vs, F(tc), r.value);
+                break;
+            }
+            case KIND_KEY: {
+                bool cap = mu.capturing && mu.capRow == r.id;
+                float kw = std::max(110.0f * us, fontSmall.measure(r.value, vs) + 28.0f);
+                float a = cap ? (0.5f + 0.5f * std::sin(t * 9.0f)) : 1.0f;
+                hud.rect(L.valX - kw * 0.5f, ry + 1, kw, L.rh - 8, F(Vec4(0.07f, 0.08f, 0.08f, 0.95f)));
+                Vec4 bc = (sel || cap) ? Vec4(0.95f, 0.62f, 0.24f, 0.9f) : Vec4(0.35f, 0.38f, 0.37f, 0.8f);
+                hud.rect(L.valX - kw * 0.5f, ry + 1, kw, 1.5f, F(bc));
+                hud.rect(L.valX - kw * 0.5f, ry + L.rh - 9.5f, kw, 1.5f, F(bc));
+                hud.rect(L.valX - kw * 0.5f, ry + 1, 1.5f, L.rh - 8, F(bc));
+                hud.rect(L.valX + kw * 0.5f - 1.5f, ry + 1, 1.5f, L.rh - 8, F(bc));
+                hud.centered(fontSmall, L.valX, ty, vs, F(cap ? Vec4(1.0f, 0.78f, 0.30f, a) : vc), r.value);
+                break;
+            }
+            default: {   // choice / text
+                hud.centered(fontSmall, L.valX, ty, vs, F(vc), r.value);
+                if (sel && r.enabled && r.kind == KIND_CHOICE) {
+                    float fr = 0.5f + 0.5f * std::sin(t * 5.0f);
+                    float hw = fontSmall.measure(r.value, vs) * 0.5f;
+                    hud.centered(fontSmall, L.valX - hw - 26, ty, vs, F(Vec4(0.95f, 0.62f, 0.24f, fr)), "<");
+                    hud.centered(fontSmall, L.valX + hw + 26, ty, vs, F(Vec4(0.95f, 0.62f, 0.24f, fr)), ">");
+                }
+                break;
+            }
+        }
+    }
+
+    // ---- crosshair preview (settings, gameplay tab)
+    if (settingsView && mu.tab == 3) {
+        float bw = std::min(240.0f * us, std::max(120.0f, W - (L.px + L.pw + 56.0f) - 20.0f));
+        float bh = bw * 0.75f;
+        float bx = L.px + L.pw + 44.0f;
+        float by = L.py;
+        if (bx + bw > W - 10.0f) { bx = cx - bw * 0.5f; by = L.py + panelH + 70.0f; }   // narrow window: below the panel
+        hud.rect(bx, by, bw, bh, F(Vec4(0.10f, 0.13f, 0.12f, 0.9f)));
+        hud.rect(bx, by, bw, 1.5f, F(Vec4(0.95f, 0.62f, 0.24f, 0.6f)));
+        hud.text(fontSmall, bx + 8, by + 6, 0.4f * us, F(C_DIM2), "PREVIEW");
+        drawCrosshair(bx + bw * 0.5f, by + bh * 0.58f, 6.0f, 9.0f, fade, fade * 0.9f);
+    }
+
+    // ---- description + notices
+    float by0 = L.py + panelH + 24.0f;
+    const MenuRow* sr = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
+    int sid = sr ? sr->id : RID_NONE;
+    const char* desc = "";
+    if (settingsView && mu.row == -1) desc = "LEFT / RIGHT OR Q / E SWITCHES THE SECTION";
+    switch (sid) {
+        case RID_PLAY: desc = "SOLO MATCH AGAINST BOTS - CHOOSE MODE, MAP AND LOADOUT"; break;
+        case RID_MULTI: desc = "HOST OR JOIN A LAN MATCH"; break;
+        case RID_SETTINGS: desc = "CONTROLS, AUDIO, VIDEO AND GAMEPLAY OPTIONS"; break;
+        case RID_QUIT: desc = "EXIT TO DESKTOP"; break;
+        case RID_MODE: desc = MODE_DESC[(int)gameMode]; break;
+        case RID_MAP: desc = "SELECT THE BATTLEFIELD - CLIMATE AND COVER CHANGE"; break;
+        case RID_WEAPON: desc = "YOUR PRIMARY WEAPON ON DEPLOY (KEYS 1-9 AND 0 IN MATCH, Q / WHEEL CYCLES)"; break;
+        case RID_DIFF: desc = "HIGHER DIFFICULTY MEANS TOUGHER, FASTER, DEADLIER HOSTILES"; break;
+        case RID_HOSTILES: desc = hostilesEnabled ? "HOSTILE FORCES ACTIVE" : "EMPTY COMPOUND - SHOOT RANGE ONLY"; break;
+        case RID_ROLE: desc = "HOST A LAN MATCH OR JOIN ONE FOUND ON YOUR NETWORK"; break;
+        case RID_ADDR: desc = "TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY - LEAVE EMPTY TO AUTO-FIND A LAN HOST"; break;
+        case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF"; break;
+        case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
+        case RID_SENS: desc = "MOUSE LOOK SPEED - AIMING DOWN SIGHTS SCALES IT AUTOMATICALLY"; break;
+        case RID_INVERT: desc = "PUSH THE MOUSE FORWARD TO LOOK DOWN"; break;
+        case RID_RESETKEYS: desc = "RESTORE THE DEFAULT KEYS (WASD, SPACE, CTRL, SHIFT, R, G, V, MOUSE)"; break;
+        case RID_MASTER: desc = "OVERALL VOLUME"; break;
+        case RID_SFX: desc = "GUNSHOTS, FOOTSTEPS, IMPACTS AND INTERFACE SOUNDS"; break;
+        case RID_MUSIC: desc = "AMBIENT BED AND MUSIC"; break;
+        case RID_VOICE: desc = "ENEMY AND ZOMBIE VOICES"; break;
+        case RID_QUALITY: desc = "SHADOW RESOLUTION, BLOOM AND ANTI-ALIASING COST FRAMERATE"; break;
+        case RID_AUTOSCALE: desc = "LOWERS THE INTERNAL RESOLUTION AUTOMATICALLY WHEN THE FRAMERATE DROPS"; break;
+        case RID_FOV: desc = "HIP-FIRE FIELD OF VIEW (60 - 110). ZOOM LEVELS WHILE AIMING STAY THE SAME"; break;
+        case RID_FPS: desc = "SHOW A FRAMES-PER-SECOND COUNTER IN THE CORNER"; break;
+        case RID_CHSTYLE: desc = "SHAPE OF THE HIP-FIRE CROSSHAIR"; break;
+        case RID_CHCOLOR: desc = "CROSSHAIR COLOR"; break;
+        case RID_CHSIZE: desc = "CROSSHAIR SIZE"; break;
+        case RID_DMGNUM: desc = "FLOATING DAMAGE NUMBERS WHEN YOU HIT AN ENEMY"; break;
+        case RID_AUTORELOAD: desc = "RELOAD AUTOMATICALLY WHEN THE MAGAZINE RUNS DRY"; break;
+        case RID_RESTART: desc = net.active() ? "NOT AVAILABLE IN A LAN MATCH" : "START THE MATCH OVER ON THE SAME MAP"; break;
+        case RID_TOMENU: desc = "LEAVE THE MATCH"; break;
+        case RID_BACK: desc = settingsView ? "SAVED AUTOMATICALLY" : ""; break;
+        default: break;
+    }
+    if (sid >= RID_KEY0 && sid < RID_KEY0 + ACT_COUNT) desc = mu.capturing ? "PRESS THE NEW KEY OR MOUSE BUTTON - ESC CANCELS" : "ENTER OR CLICK, THEN PRESS A KEY. A KEY ALREADY IN USE SWAPS PLACES";
+    hud.centered(fontSmall, cx, by0 + 4, 0.44f * us, F(Vec4(0.86f, 0.88f, 0.86f, 0.9f)), desc);
+    if (menuNoticeT > 0 && !menuNotice.empty())
+        hud.centered(fontSmall, cx, by0 + 4 + 26 * us, 0.46f * us, Vec4(1.0f, 0.42f, 0.30f, 1), menuNotice);
+    if (!pauseCtx && mu.page == PG_MULTI && netChoice != 0) {
+        std::string st;
+        if (netChoice == 1) {
+            st = net.isHost() ? "HOSTING ON UDP 25900" : "HOST FAILED - PORT 25900 BUSY";
+            if (net.isHost()) {
+                int peers = net.peerCount() - 1;
+                st += peers > 0 ? (" - " + std::to_string(peers) + " CONNECTED") : " - WAITING FOR PLAYERS";
+            }
+        } else if (net.status() == NET_SEARCHING) {
+            st = "SEARCHING LAN FOR A HOST...  (TYPE THE HOST IP TO JOIN DIRECTLY)";
+        } else if (net.status() == NET_READY) {
+            st = "CONNECTED - DEPLOYING";
+        } else {
+            st = "SELECT JOIN, TYPE THE HOST IP, THEN PRESS ENTER";
+        }
+        hud.centered(fontSmall, cx, by0 + 4 + 52 * us, 0.40f * us, Vec4(0.52f, 0.84f, 1.0f, 0.92f), st);
+        hud.centered(fontSmall, cx, by0 + 4 + 74 * us, 0.35f * us, Vec4(0.55f, 0.60f, 0.62f, 0.9f),
+                     "NO CONNECTION? ALLOW BREACH.EXE THROUGH WINDOWS FIREWALL ON BOTH PCS");
+    }
+
+    // ---- footer
+    const char* foot = "UP/DOWN SELECT     ENTER OR CLICK CONFIRM";
+    if (style == 1) foot = "UP/DOWN SELECT     LEFT/RIGHT CHANGE     ENTER DEPLOY     ESC BACK";
+    else if (style == 2) foot = "UP/DOWN SELECT     LEFT/RIGHT CHANGE     Q / E SECTION     ENTER REBIND     ESC BACK";
+    else if (pauseCtx) foot = "UP/DOWN SELECT     ENTER CONFIRM     ESC RESUME";
+    hud.centered(fontSmall, cx, H * 0.915f, 0.40f * us, C_DIM2, foot);
+    if (!pauseCtx && !settingsView) {
+        char kb[200];
+        sprintf(kb, "%s MOVE   %s SPRINT   %s CROUCH   AIM %s   FIRE %s   %s RELOAD   %s FRAG   F11 FULLSCREEN",
+                (keyName(g_set.key[ACT_FORWARD]) + keyName(g_set.key[ACT_LEFT]) + keyName(g_set.key[ACT_BACK]) + keyName(g_set.key[ACT_RIGHT])).c_str(),
+                keyName(g_set.key[ACT_SPRINT]).c_str(), keyName(g_set.key[ACT_CROUCH]).c_str(),
+                keyName(g_set.key[ACT_AIM]).c_str(), keyName(g_set.key[ACT_FIRE]).c_str(),
+                keyName(g_set.key[ACT_RELOAD]).c_str(), keyName(g_set.key[ACT_GRENADE]).c_str());
+        hud.centered(fontSmall, cx, H * 0.945f, 0.34f * us, Vec4(0.5f, 0.53f, 0.5f, 0.75f), kb);
+        hud.centered(fontSmall, cx, H * 0.972f, 0.30f * us, Vec4(0.45f, 0.48f, 0.46f, 0.7f),
+                     "ENEMY EMOTIONS TAKEN FROM THE RAYAN NPC REFERENCE SHEET - 20 FACES");
+    }
+}
+
+// ------------------------------------------------------------------ loading screen
+void Game::showLoading(const char* what) {
+    if (!hdc || !glrc || !hud.initialized || !fontBig.tex) return;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, width, height);
+    glClearColor(0.018f, 0.022f, 0.026f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    const float W = (float)width, H = (float)height, cx = W * 0.5f;
+    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    hud.begin(width, height);
+    hud.rect(0, H * 0.34f, W, H * 0.30f, Vec4(0.03f, 0.04f, 0.04f, 1.0f));
+    hud.rect(0, H * 0.34f, W, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f));
+    hud.rect(0, H * 0.64f - 2, W, 2, Vec4(0.95f, 0.62f, 0.24f, 0.35f));
+    Texture& logo = logoTexture();
+    if (logo.id) {
+        float ls = H * 0.12f;
+        hud.setTextureRGBA(logo.id);
+        hud.rectTex(cx - ls * 0.5f, H * 0.14f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
+        hud.setTexture(hud.whiteTex);
+    }
+    hud.centered(fontBig, cx, H * 0.375f, 1.1f * us, Vec4(0.96f, 0.94f, 0.88f, 1), "LOADING");
+    if (what && *what) hud.centered(fontSmall, cx, H * 0.375f + 86 * us, 0.62f * us, Vec4(0.95f, 0.62f, 0.24f, 1), what);
+    int tip = (int)((GetTickCount() / 3 + (unsigned)frameNo * 7u) % (unsigned)TIP_COUNT);
+    hud.centered(fontSmall, cx, H * 0.375f + 142 * us, 0.38f * us, C_DIM2, "TIP");
+    hud.centered(fontSmall, cx, H * 0.375f + 170 * us, 0.50f * us, Vec4(0.86f, 0.88f, 0.86f, 1), TIPS[tip]);
+    float bw = std::min(520.0f * us, W * 0.5f);
+    hud.rect(cx - bw * 0.5f, H * 0.64f + 30, bw, 4, Vec4(0.10f, 0.12f, 0.12f, 1));
+    hud.rect(cx - bw * 0.5f, H * 0.64f + 30, bw * 0.55f, 4, Vec4(0.95f, 0.62f, 0.24f, 0.9f));
+    hud.end();
+    static int shotN = 0;
+    if (getenv("MW4_SHOTLOAD") && !shotPath.empty()) saveScreenshot((shotPath + ".load" + std::to_string(shotN++) + ".png").c_str());   // screenshot hook for the loading card
+    SwapBuffers(hdc);
+}
+
+// ------------------------------------------------------------------ HUD pieces driven by settings
+void Game::drawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA) {
+    Vec3 rgb = CH_RGB[clampInt(g_set.chColor, 0, 5)];
+    float sz = g_set.chSize;
+    float l = len * sz;
+    float th = 1.6f * (0.7f + 0.3f * sz);
+    Vec4 c(rgb.x, rgb.y, rgb.z, lineA);
+    Vec4 d(rgb.x, rgb.y, rgb.z, dotA);
+    switch (g_set.chStyle) {
+        case 1:    // DOT
+            if (std::max(lineA, dotA) > 0.03f) { float r = 2.0f * sz; hud.rect(cx - r, cy - r, r * 2, r * 2, Vec4(rgb.x, rgb.y, rgb.z, std::max(lineA, dotA))); }
+            return;
+        case 2: {  // CIRCLE
+            if (lineA > 0.03f) {
+                float r = std::max(7.0f, gap * 0.55f) + 3.0f * sz;   // the ring breathes with the spread, but stays tighter than the 4-bar cross
+                const int SEG = 28;
+                for (int i = 0; i < SEG; i++) {
+                    float a0 = i * 6.2831853f / SEG, a1 = (i + 1) * 6.2831853f / SEG;
+                    hud.line(cx + std::cos(a0) * r, cy + std::sin(a0) * r, cx + std::cos(a1) * r, cy + std::sin(a1) * r, th, c);
+                }
+            }
+            break;
+        }
+        case 3:    // T-SHAPE (no top bar)
+            if (lineA > 0.03f) {
+                hud.line(cx, cy + gap, cx, cy + gap + l, th, c);
+                hud.line(cx - gap - l, cy, cx - gap, cy, th, c);
+                hud.line(cx + gap, cy, cx + gap + l, cy, th, c);
+            }
+            break;
+        default:   // CROSS / CROSS + DOT
+            if (lineA > 0.03f) {
+                hud.line(cx, cy - gap - l, cx, cy - gap, th, c);
+                hud.line(cx, cy + gap, cx, cy + gap + l, th, c);
+                hud.line(cx - gap - l, cy, cx - gap, cy, th, c);
+                hud.line(cx + gap, cy, cx + gap + l, cy, th, c);
+            }
+            break;
+    }
+    if (dotA > 0.02f) {
+        float r = (g_set.chStyle == 4 ? 1.6f : 1.0f) * std::max(1.0f, sz);
+        hud.rect(cx - r, cy - r, r * 2, r * 2, d);
+    }
+}
+
+void Game::drawFps() {
+    mu.fpsAcc += frameTime; mu.fpsN++;
+    if (mu.fpsAcc >= 0.5f) { mu.fpsShown = mu.fpsN / mu.fpsAcc; mu.fpsAcc = 0; mu.fpsN = 0; }
+    if (!g_set.showFps) return;
+    char b[48];
+    sprintf(b, "%d FPS  %.1f MS", (int)(mu.fpsShown + 0.5f), mu.fpsShown > 0 ? 1000.0f / mu.fpsShown : 0.0f);
+    float H = (float)height;
+    hud.text(fontSmall, 14.0f, H - 28.0f, 0.42f, Vec4(0.75f, 0.95f, 0.75f, 0.9f), b);
+}
+
+// ------------------------------------------------------------------ input routing (window procedure)
+void Game::inputKey(int vk, bool down, bool repeat) {
+    if (vk <= 0 || vk >= 256) return;
+    keys[vk] = down;
+    if (down && !repeat) pressed[vk] = true;
+    if (vk == g_set.key[ACT_FIRE]) { mouseDown[0] = down; if (down && !repeat) mousePressed[0] = true; }
+    if (vk == g_set.key[ACT_AIM]) { mouseDown[1] = down; if (down && !repeat) mousePressed[1] = true; }
+}

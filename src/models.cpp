@@ -15,13 +15,20 @@ namespace {
 
 enum Part {
     P_PELVIS = 0, P_TORSO, P_HEAD, P_FACEFALL, P_UARM, P_FARM, P_THIGH, P_SHIN, P_BOOT,
-    P_FIST, P_RIFLE, P_PACK1, P_PACK2, P_COUNT
+    P_FIST, P_RIFLE, P_PACK1, P_PACK2,
+    // ---- enemy type variants (enemy_types.cpp decides which are emitted)
+    P_SMG, P_SHOTGUN, P_SNIPER, P_MINIGUN, P_MGBARRELS, P_KNIFE,                       // guns / knife (origin = grip, muzzle toward -Z)
+    P_PLATES, P_THIGHPLATE, P_SHINPLATE,                                               // heavy / boss / tank armor (torso / thigh / shin space)
+    P_HG_HEAVY, P_HG_BOSS, P_HG_SNIPER, P_HG_RUSHER, P_HG_MEDIC,                       // head gear (head space)
+    P_BODY_SNIPER, P_BODY_MEDIC, P_BODY_RUSHER, P_BODY_BOSS, P_ZSPIT, P_ZEXPL,         // torso extras
+    P_COUNT
 };
 
 const float THIGH = 0.43f, SHIN = 0.415f, ANKLE = 0.085f;
 const float UARM = 0.29f, FARM = 0.265f;
 
 Mesh g_parts[P_COUNT][SL_COUNT];
+std::vector<Vec3> g_pv[P_COUNT][SL_COUNT];     // CPU copy of the vertices (every 2nd) for the ground-contact self test
 bool g_built = false;
 
 void buildEnemyMeshes() {
@@ -175,12 +182,242 @@ void buildEnemyMeshes() {
         ellipsoid(mb[P_FACEFALL][SL_SKIN], T(0, 0.15f, -0.176f), Vec3(0.022f, 0.032f, 0.030f), W, 10, 7);
     }
 
+    // ================================================================ enemy type variants
+    // ---------------------------------------------------------------- SMG (medic): short body, straight mag, folded stock, red dot
+    {
+        auto& GN = mb[P_SMG][SL_GUN];
+        auto& GR = mb[P_SMG][SL_GEAR];
+        auto& MT = mb[P_SMG][SL_METAL];
+        pillow(GN, T(0, 0.012f, -0.08f), Vec3(0.040f, 0.082f, 0.30f), W, 0.010f, 4.0f);
+        cyl(GN, T(0, 0.036f, 0), -0.23f, -0.40f, 0.022f, W, 14, 0.004f);
+        cyl(MT, T(0, 0.036f, 0), -0.40f, -0.47f, 0.0105f, W, 10);
+        pillow(MT, T(0, 0.088f, -0.08f), Vec3(0.020f, 0.010f, 0.24f), W, 0.004f, 4.0f);
+        pillow(GR, T(0, -0.060f, 0.012f) * RX(-0.30f), Vec3(0.032f, 0.115f, 0.040f), W, 0.012f, 3.6f);
+        pillow(GR, T(0, -0.105f, -0.075f) * RX(-0.04f), Vec3(0.030f, 0.20f, 0.045f), W, 0.010f, 3.6f);
+        pillow(GR, T(0, -0.045f, -0.23f), Vec3(0.030f, 0.085f, 0.034f), W, 0.010f, 3.6f);
+        pillow(GR, T(0, 0.022f, 0.15f), Vec3(0.030f, 0.050f, 0.18f), W, 0.008f, 3.6f);
+        pillow(GR, T(0, 0.108f, -0.10f), Vec3(0.028f, 0.034f, 0.06f), W, 0.008f, 4.0f);
+    }
+    // ---------------------------------------------------------------- pump shotgun (boss): long barrel, tube magazine, forend
+    {
+        auto& GN = mb[P_SHOTGUN][SL_GUN];
+        auto& GR = mb[P_SHOTGUN][SL_GEAR];
+        auto& MT = mb[P_SHOTGUN][SL_METAL];
+        pillow(GN, T(0, 0.010f, -0.09f), Vec3(0.046f, 0.095f, 0.28f), W, 0.010f, 4.0f);
+        cyl(MT, T(0, 0.046f, 0), -0.22f, -0.82f, 0.0215f, W, 14, 0.003f);
+        cyl(MT, T(0, 0.004f, 0), -0.22f, -0.72f, 0.0185f, W, 12, 0.003f);
+        cyl(GR, T(0, -0.012f, 0), -0.33f, -0.56f, 0.034f, W, 14, 0.006f);
+        pillow(GR, T(0, 0.0f, 0.22f) * RX(0.08f), Vec3(0.040f, 0.095f, 0.28f), W, 0.012f, 3.4f);
+        pillow(GR, T(0, -0.060f, 0.012f) * RX(-0.30f), Vec3(0.032f, 0.115f, 0.040f), W, 0.012f, 3.6f);
+        pillow(GR, T(0, 0.080f, -0.78f), Vec3(0.010f, 0.022f, 0.010f), W, 0.003f, 4.0f);
+        pillow(MT, T(0, 0.070f, -0.10f), Vec3(0.014f, 0.012f, 0.20f), W, 0.004f, 4.0f);
+    }
+    // ---------------------------------------------------------------- sniper rifle: long barrel, big scope, bipod, laser module
+    {
+        auto& GN = mb[P_SNIPER][SL_GUN];
+        auto& GR = mb[P_SNIPER][SL_GEAR];
+        auto& MT = mb[P_SNIPER][SL_METAL];
+        auto& AC = mb[P_SNIPER][SL_ACCENT];
+        pillow(GN, T(0, 0.015f, -0.10f), Vec3(0.042f, 0.095f, 0.34f), W, 0.010f, 4.0f);
+        cyl(MT, T(0, 0.040f, 0), -0.27f, -1.00f, 0.0135f, W, 12, 0.002f);
+        cyl(GR, T(0, 0.040f, 0), -0.95f, -1.05f, 0.0205f, W, 12, 0.004f);
+        cyl(GN, T(0, 0.036f, 0), -0.27f, -0.62f, 0.027f, W, 14, 0.004f);
+        pillow(GR, T(0, 0.0f, 0.24f) * RX(0.06f), Vec3(0.040f, 0.110f, 0.30f), W, 0.012f, 3.4f);
+        pillow(GR, T(0, 0.066f, 0.22f), Vec3(0.034f, 0.030f, 0.20f), W, 0.008f, 3.4f);
+        pillow(GR, T(0, -0.060f, 0.012f) * RX(-0.30f), Vec3(0.032f, 0.115f, 0.040f), W, 0.012f, 3.6f);
+        pillow(GR, T(0, -0.060f, -0.12f), Vec3(0.030f, 0.08f, 0.06f), W, 0.010f, 3.6f);
+        cyl(GN, T(0, 0.128f, 0), -0.34f, 0.02f, 0.030f, W, 14, 0.004f);               // scope tube
+        cyl(GN, T(0, 0.128f, 0), -0.46f, -0.34f, 0.040f, W, 14, 0.005f);              // objective bell
+        cyl(GN, T(0, 0.128f, 0), 0.02f, 0.10f, 0.036f, W, 14, 0.005f);                // eyepiece
+        pillow(GR, T(0, 0.092f, -0.05f), Vec3(0.020f, 0.040f, 0.04f), W, 0.006f, 4.0f);
+        pillow(GR, T(0, 0.092f, -0.24f), Vec3(0.020f, 0.040f, 0.04f), W, 0.006f, 4.0f);
+        pillow(AC, T(0, 0.0f, -0.30f), Vec3(0.026f, 0.026f, 0.06f), W, 0.006f, 3.0f); // laser emitter
+        for (int sgn = -1; sgn <= 1; sgn += 2)                                          // folded bipod
+            tube(MT, {Vec3(sgn * 0.02f, 0.01f, -0.58f), Vec3(sgn * 0.05f, -0.07f, -0.64f), Vec3(sgn * 0.06f, -0.14f, -0.70f)},
+                 {0.006f, 0.006f, 0.005f}, W, 6);
+    }
+    // ---------------------------------------------------------------- minigun (heavy): housing, handle, belt feed. Barrels spin as their own part.
+    {
+        auto& GN = mb[P_MINIGUN][SL_GUN];
+        auto& GR = mb[P_MINIGUN][SL_GEAR];
+        auto& MT = mb[P_MINIGUN][SL_METAL];
+        pillow(GN, T(0, 0.020f, 0.0f), Vec3(0.12f, 0.15f, 0.22f), W, 0.020f, 3.2f);
+        cyl(GN, T(0, 0.030f, 0), -0.12f, -0.50f, 0.070f, W, 18, 0.010f);
+        cyl(MT, T(0, 0.030f, 0), -0.50f, -0.56f, 0.066f, W, 18, 0.004f);
+        pillow(GR, T(0, 0.125f, -0.20f), Vec3(0.030f, 0.040f, 0.16f), W, 0.010f, 3.6f);
+        pillow(GR, T(0, 0.085f, -0.14f), Vec3(0.025f, 0.05f, 0.02f), W, 0.006f, 4.0f);
+        pillow(GR, T(0, 0.085f, -0.26f), Vec3(0.025f, 0.05f, 0.02f), W, 0.006f, 4.0f);
+        pillow(GR, T(0, -0.060f, 0.012f) * RX(-0.30f), Vec3(0.032f, 0.115f, 0.040f), W, 0.012f, 3.6f);
+        pillow(GR, T(0, -0.065f, -0.30f), Vec3(0.034f, 0.11f, 0.04f), W, 0.010f, 3.6f);
+        tube(GR, {Vec3(-0.07f, 0.0f, 0.02f), Vec3(-0.14f, -0.18f, 0.08f), Vec3(-0.17f, -0.40f, 0.12f)}, {0.020f, 0.020f, 0.020f}, W, 8);
+        pillow(GR, T(-0.19f, -0.50f, 0.13f), Vec3(0.15f, 0.20f, 0.12f), W, 0.015f, 3.4f);
+        auto& B = mb[P_MGBARRELS][SL_METAL];            // rotating barrel cluster, axis = local Z through the origin
+        for (int i = 0; i < 6; i++) {
+            float a = i * (PI * 2.0f / 6.0f);
+            cyl(B, T(0.040f * std::cos(a), 0.040f * std::sin(a), 0), -0.56f, -1.02f, 0.0125f, W, 8, 0.002f);
+        }
+        cyl(B, Mat4(), -0.60f, -0.64f, 0.055f, W, 12, 0.003f);
+        cyl(B, Mat4(), -0.80f, -0.83f, 0.055f, W, 12, 0.003f);
+        cyl(B, Mat4(), -0.98f, -1.02f, 0.057f, W, 12, 0.003f);
+    }
+    // ---------------------------------------------------------------- combat knife (rusher): handle axis = local Y like a pistol grip, blade toward -Z
+    {
+        auto& MT = mb[P_KNIFE][SL_METAL];
+        auto& GR = mb[P_KNIFE][SL_GEAR];
+        extrudeAxis(MT, Vec3(0, 0.05f, -0.02f), Vec3(0, 0, -1), X, Y, {
+            Sec(0.0f, .0045f, .020f, 0, 0), Sec(0.12f, .0045f, .021f, 0, 0.002f), Sec(0.20f, .0035f, .017f, 0, 0.006f),
+            Sec(0.255f, .0015f, .006f, 0, 0.012f), Sec(0.27f, .0004f, .0008f, 0, 0.016f)}, 8, W, 0.3f, true, true);
+        cyl(GR, T(0, -0.02f, 0) * RX(PI * 0.5f), -0.065f, 0.065f, 0.0165f, W, 10, 0.004f);
+        pillow(MT, T(0, 0.047f, -0.01f), Vec3(0.050f, 0.012f, 0.035f), W, 0.004f, 3.6f);
+        pillow(GR, T(0, -0.085f, 0.0f), Vec3(0.036f, 0.016f, 0.036f), W, 0.005f, 3.6f);
+    }
+
+    // ---------------------------------------------------------------- heavy armor (torso / thigh / shin space): also boss and tank
+    {
+        auto& V = mb[P_PLATES][SL_VEST];
+        auto& MT = mb[P_PLATES][SL_METAL];
+        auto& AC = mb[P_PLATES][SL_ACCENT];
+        auto& G = mb[P_PLATES][SL_GEAR];
+        pillow(V, T(0, 0.27f, -0.212f), Vec3(0.34f, 0.31f, 0.060f), W, 0.025f, 3.2f);
+        pillow(V, T(0, 0.28f, 0.212f), Vec3(0.34f, 0.33f, 0.060f), W, 0.025f, 3.2f);
+        pillow(V, T(0, 0.055f, -0.192f), Vec3(0.30f, 0.12f, 0.050f), W, 0.020f, 3.2f);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            ellipsoid(V, T(sgn * 0.300f, 0.430f, 0.0f), Vec3(0.118f, 0.082f, 0.135f), W, 16, 10);
+            pillow(MT, T(sgn * 0.330f, 0.385f, 0.0f), Vec3(0.040f, 0.090f, 0.20f), W, 0.010f, 3.4f);
+            pillow(G, T(sgn * 0.17f, 0.0f, -0.145f), Vec3(0.10f, 0.12f, 0.07f), W, 0.014f, 3.6f);
+        }
+        ellipsoid(V, T(0, 0.455f, 0.02f), Vec3(0.17f, 0.050f, 0.145f), W, 16, 8);
+        pillow(AC, T(0, 0.335f, -0.246f), Vec3(0.21f, 0.022f, 0.012f), W, 0.005f, 4.0f);
+        pillow(AC, T(0, 0.215f, -0.246f), Vec3(0.21f, 0.014f, 0.012f), W, 0.004f, 4.0f);
+        auto& TV = mb[P_THIGHPLATE][SL_VEST];
+        pillow(TV, T(0, -0.205f, -0.084f), Vec3(0.135f, 0.27f, 0.042f), W, 0.016f, 3.4f);
+        pillow(TV, T(0.075f, -0.19f, 0.0f), Vec3(0.03f, 0.22f, 0.12f), W, 0.010f, 3.4f);
+        auto& SV = mb[P_SHINPLATE][SL_VEST];
+        pillow(SV, T(0, 0.005f, -0.078f), Vec3(0.125f, 0.115f, 0.060f), W, 0.020f, 3.2f);
+        pillow(SV, T(0, -0.20f, -0.070f), Vec3(0.110f, 0.24f, 0.040f), W, 0.014f, 3.4f);
+    }
+    // ---------------------------------------------------------------- head gear
+    {
+        auto& V = mb[P_HG_HEAVY][SL_VEST];
+        auto& AC = mb[P_HG_HEAVY][SL_ACCENT];
+        for (int sgn = -1; sgn <= 1; sgn += 2) pillow(V, T(sgn * 0.218f, 0.135f, -0.02f), Vec3(0.036f, 0.16f, 0.19f), W, 0.012f, 3.4f);
+        pillow(V, T(0, 0.475f, -0.02f), Vec3(0.06f, 0.040f, 0.34f), W, 0.012f, 3.4f);
+        pillow(V, T(0, 0.19f, 0.245f), Vec3(0.30f, 0.21f, 0.050f), W, 0.016f, 3.2f);
+        pillow(AC, T(0, 0.492f, -0.16f), Vec3(0.04f, 0.016f, 0.05f), W, 0.004f, 4.0f);
+
+        auto& MH = mb[P_HG_BOSS][SL_METAL];
+        auto& VB = mb[P_HG_BOSS][SL_VEST];
+        auto& AB = mb[P_HG_BOSS][SL_ACCENT];
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            tube(MH, {Vec3(sgn * 0.17f, 0.36f, -0.02f), Vec3(sgn * 0.29f, 0.46f, -0.04f), Vec3(sgn * 0.33f, 0.62f, -0.10f), Vec3(sgn * 0.30f, 0.76f, -0.16f)},
+                 {0.034f, 0.030f, 0.020f, 0.004f}, W, 8);
+            pillow(VB, T(sgn * 0.218f, 0.135f, -0.02f), Vec3(0.040f, 0.17f, 0.20f), W, 0.012f, 3.4f);
+        }
+        pillow(VB, T(0, 0.19f, 0.25f), Vec3(0.32f, 0.23f, 0.055f), W, 0.016f, 3.2f);
+        pillow(AB, T(0, 0.50f, -0.10f), Vec3(0.06f, 0.014f, 0.12f), W, 0.004f, 4.0f);   // glowing crest
+
+        auto& H = mb[P_HG_SNIPER][SL_HELM];
+        extrudeAxis(H, Vec3(0, 0, 0), Y, X, Z, {
+            Sec(0.245f, .205f, .220f, 0, 0.018f, 2.0f, 0.8f), Sec(0.285f, .27f, .285f, 0, 0.012f), Sec(0.300f, .275f, .290f, 0, 0.012f),
+            Sec(0.318f, .205f, .220f, 0, 0.016f), Sec(0.400f, .195f, .210f, 0, 0.016f), Sec(0.455f, .150f, .165f, 0, 0.014f),
+            Sec(0.470f, .005f, .005f, 0, 0.014f)}, 24, W, 0.3f, false, false);
+        auto& SC = mb[P_HG_SNIPER][SL_UNI2];
+        std::vector<Vec3> ring;
+        std::vector<float> rr;
+        for (int i = 0; i <= 12; i++) { float a = i * (PI * 2.0f / 12.0f); ring.push_back(Vec3(0.088f * std::sin(a), -0.045f, 0.082f * std::cos(a) + 0.01f)); rr.push_back(0.034f); }
+        tube(SC, ring, rr, W, 8);
+        tube(SC, {Vec3(0.05f, -0.05f, -0.07f), Vec3(0.10f, -0.20f, -0.10f), Vec3(0.12f, -0.38f, -0.09f)}, {0.03f, 0.028f, 0.012f}, W, 6);
+
+        auto& AR = mb[P_HG_RUSHER][SL_ACCENT];
+        auto& HR = mb[P_HG_RUSHER][SL_GLOVE];
+        std::vector<Vec3> band;
+        std::vector<float> br;
+        for (int i = 0; i <= 18; i++) { float a = i * (PI * 2.0f / 18.0f); band.push_back(Vec3(0.236f * std::sin(a), 0.315f, 0.240f * std::cos(a) - 0.004f)); br.push_back(0.021f); }
+        tube(AR, band, br, W, 8);
+        tube(AR, {Vec3(0.0f, 0.315f, 0.245f), Vec3(0.05f, 0.24f, 0.32f), Vec3(0.09f, 0.12f, 0.34f)}, {0.022f, 0.020f, 0.006f}, W, 6);
+        tube(AR, {Vec3(0.0f, 0.315f, 0.245f), Vec3(-0.04f, 0.22f, 0.33f), Vec3(-0.07f, 0.09f, 0.35f)}, {0.022f, 0.020f, 0.006f}, W, 6);
+        ellipsoid(HR, T(0, 0.375f, 0.010f), Vec3(0.176f, 0.105f, 0.185f), W, 16, 8);
+
+        auto& AM = mb[P_HG_MEDIC][SL_ACCENT];
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            pillow(AM, T(sgn * 0.2125f, 0.275f, -0.01f), Vec3(0.012f, 0.078f, 0.024f), W, 0.003f, 4.0f);
+            pillow(AM, T(sgn * 0.2125f, 0.275f, -0.01f), Vec3(0.012f, 0.024f, 0.078f), W, 0.003f, 4.0f);
+        }
+        pillow(AM, T(0, 0.462f, -0.02f), Vec3(0.078f, 0.012f, 0.024f), W, 0.003f, 4.0f);
+        pillow(AM, T(0, 0.462f, -0.02f), Vec3(0.024f, 0.012f, 0.078f), W, 0.003f, 4.0f);
+    }
+    // ---------------------------------------------------------------- torso extras
+    {
+        auto& U2 = mb[P_BODY_SNIPER][SL_UNI2];
+        auto& HL = mb[P_BODY_SNIPER][SL_HELM];
+        pillow(U2, T(0, 0.28f, 0.205f), Vec3(0.36f, 0.34f, 0.035f), W, 0.014f, 3.0f);
+        for (int i = 0; i < 12; i++) {
+            float fx = -0.26f + 0.52f * (float)i / 11.0f;
+            float z0 = (i % 3 - 1) * 0.07f + 0.02f;
+            auto& dst = (i & 1) ? U2 : HL;
+            tube(dst, {Vec3(fx, 0.45f, z0), Vec3(fx * 1.08f, 0.31f, z0 + 0.03f), Vec3(fx * 1.14f, 0.15f - 0.03f * (i % 4), z0 + 0.05f)},
+                 {0.016f, 0.015f, 0.004f}, W, 6);
+        }
+        ellipsoid(HL, T(-0.20f, 0.46f, 0.0f), Vec3(0.09f, 0.04f, 0.11f), W, 10, 6);
+
+        auto& AM = mb[P_BODY_MEDIC][SL_ACCENT];
+        pillow(AM, T(0, 0.275f, -0.2155f), Vec3(0.150f, 0.046f, 0.014f), W, 0.004f, 4.0f);
+        pillow(AM, T(0, 0.275f, -0.2155f), Vec3(0.046f, 0.150f, 0.014f), W, 0.004f, 4.0f);
+        pillow(AM, T(0, 0.255f, 0.4045f), Vec3(0.160f, 0.050f, 0.014f), W, 0.004f, 4.0f);
+        pillow(AM, T(0, 0.255f, 0.4045f), Vec3(0.050f, 0.160f, 0.014f), W, 0.004f, 4.0f);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            pillow(AM, T(sgn * 0.3115f, 0.33f, 0.0f), Vec3(0.014f, 0.040f, 0.12f), W, 0.004f, 4.0f);        // arm band
+        }
+
+        auto& GR = mb[P_BODY_RUSHER][SL_GEAR];
+        auto& MT = mb[P_BODY_RUSHER][SL_METAL];
+        tube(GR, {Vec3(0.14f, 0.42f, -0.03f), Vec3(0.15f, 0.40f, -0.17f), Vec3(0.02f, 0.26f, -0.205f), Vec3(-0.13f, 0.11f, -0.185f), Vec3(-0.20f, 0.04f, -0.06f)},
+             {0.020f, 0.020f, 0.020f, 0.020f, 0.020f}, W, 8);
+        for (int i = 0; i < 6; i++) {
+            float f = 0.12f + 0.14f * i;
+            pillow(MT, T(0.14f - 0.34f * f, 0.40f - 0.34f * f * 1.1f, -0.185f - 0.02f * std::sin(f * 3.14f)), Vec3(0.022f, 0.042f, 0.022f), W, 0.004f, 3.6f);
+        }
+        pillow(GR, T(0, 0.0f, -0.17f), Vec3(0.08f, 0.05f, 0.03f), W, 0.008f, 3.6f);
+
+        auto& MB = mb[P_BODY_BOSS][SL_METAL];
+        auto& AB = mb[P_BODY_BOSS][SL_ACCENT];
+        for (int sgn = -1; sgn <= 1; sgn += 2)
+            tube(MB, {Vec3(sgn * 0.33f, 0.47f, 0.0f), Vec3(sgn * 0.39f, 0.62f, 0.0f), Vec3(sgn * 0.41f, 0.84f, -0.04f)}, {0.045f, 0.032f, 0.004f}, W, 8);
+        for (int i = 0; i < 3; i++)
+            tube(MB, {Vec3(0, 0.40f - 0.12f * i, 0.24f), Vec3(0, 0.46f - 0.12f * i, 0.34f)}, {0.03f, 0.004f}, W, 6);
+        ellipsoid(AB, T(0, 0.25f, 0.27f), Vec3(0.085f, 0.11f, 0.05f), W, 12, 8);       // reactor glow on the back
+        pillow(AB, T(0, 0.275f, -0.246f), Vec3(0.07f, 0.07f, 0.012f), W, 0.004f, 3.0f);   // chest core
+
+        auto& AS = mb[P_ZSPIT][SL_ACCENT];
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            ellipsoid(AS, T(sgn * 0.14f, 0.50f, -0.04f), Vec3(0.070f, 0.060f, 0.070f), W, 10, 7);
+            ellipsoid(AS, T(sgn * 0.23f, 0.12f, -0.12f), Vec3(0.055f, 0.070f, 0.055f), W, 10, 7);
+        }
+        ellipsoid(AS, T(0, 0.24f, -0.16f), Vec3(0.10f, 0.12f, 0.06f), W, 12, 8);
+        ellipsoid(AS, T(0, 0.30f, 0.17f), Vec3(0.12f, 0.14f, 0.07f), W, 12, 8);
+
+        auto& SK = mb[P_ZEXPL][SL_SKIN];
+        auto& GX = mb[P_ZEXPL][SL_GEAR];
+        auto& AX = mb[P_ZEXPL][SL_ACCENT];
+        ellipsoid(SK, T(0, 0.10f, -0.07f), Vec3(0.27f, 0.25f, 0.23f), W, 18, 10);
+        for (int i = -1; i <= 1; i++) {
+            pillow(GX, T(i * 0.11f, 0.30f, -0.215f), Vec3(0.085f, 0.13f, 0.05f), W, 0.010f, 3.6f);
+            pillow(AX, T(i * 0.11f, 0.35f, -0.246f), Vec3(0.030f, 0.018f, 0.012f), W, 0.003f, 4.0f);
+        }
+        tube(GX, {Vec3(-0.25f, 0.34f, -0.05f), Vec3(-0.1f, 0.26f, -0.225f), Vec3(0.1f, 0.26f, -0.225f), Vec3(0.25f, 0.34f, -0.05f)},
+             {0.012f, 0.012f, 0.012f, 0.012f}, W, 6);
+        ellipsoid(AX, T(0, 0.12f, -0.285f), Vec3(0.065f, 0.065f, 0.035f), W, 12, 8);
+    }
+
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
-            if (!mb[p][s].indices.empty()) g_parts[p][s] = mb[p][s].build();
+            if (!mb[p][s].indices.empty()) {
+                g_parts[p][s] = mb[p][s].build();
+                for (size_t k = 0; k < mb[p][s].vertices.size(); k += 2) g_pv[p][s].push_back(mb[p][s].vertices[k].pos);
+            }
     mp::g_detail = 1.0f;
     {
-        int mult[P_COUNT] = {1, 1, 1, 0, 2, 2, 2, 2, 2, 2, 1, 0, 0};
+        int mult[P_COUNT] = {1, 1, 1, 0, 2, 2, 2, 2, 2, 2, 1, 0, 0};   // (type variants are not counted)
         int tris = 0, draws = 0;
         for (int p = 0; p < P_COUNT; p++)
             for (int s = 0; s < SL_COUNT; s++) {
@@ -234,6 +471,10 @@ struct Ctl {
     float hitAmt = 0, hitBx = 0, hitBz = 0;   // flinch amount and local push direction (x right, z back)
     float headSnap = 0, limp = 0, alert = 0;
     float dLift = 0, dTilt = 0, sink = 0;
+    // enemy type
+    int type = 0, zk = -1;
+    bool zombie = false;
+    float S = 1.0f, swingT = 0, spin = 0;
 };
 
 Ctl makeCtl(const Enemy& e, float time) {
@@ -256,6 +497,10 @@ Ctl makeCtl(const Enemy& e, float time) {
     c.dLift = e.deathLift; c.dTilt = e.deathTilt;
     if (e.alive == false && e.deathTime > 26.0f) c.sink = smoothstepf(26.0f, 39.0f, e.deathTime) * 0.95f;
     c.flash = e.muzzleFlash;
+    c.type = e.type; c.zombie = e.zombie; c.zk = e.zombie ? e.zKind : -1;
+    c.S = e.scale > 0.05f ? e.scale : 1.0f;
+    if (e.zombie && e.zKind == ZK_EXPLODER) c.S *= 1.0f + 0.30f * clampf(e.swell, 0.0f, 1.0f);   // swells before the blast
+    c.swingT = e.swingT; c.spin = e.spinT;
     c.pos = e.pos; c.yaw = e.yaw;
     c.pos.y -= c.sink;
     DebugPose& d = dbg();
@@ -296,17 +541,57 @@ void solveArm(const Vec3& S, const Vec3& target, float L1, float L2, const Vec3&
     E = S + dir * a + pp * h;
 }
 
+struct GunDef {
+    int part = 0;
+    Vec3 lgrip;                    // support hand position in the gun frame
+    bool lcurlY = false;           // support hand wraps a vertical foregrip (else the barrel axis)
+    float flashY = 0, flashZ = 0, flashS = 1.0f;   // muzzle position in the gun frame, flash size factor
+    Vec3 aimOff, lowOff;           // held-pose offsets (minigun rides lower)
+    bool knife = false;
+};
+// gun held by each enemy type (grip frame: origin = pistol grip, muzzle toward -Z)
+GunDef gunFor(int type, bool zombie) {
+    GunDef g;
+    g.part = P_RIFLE; g.lgrip = Vec3(-0.002f, 0.032f, -0.305f); g.lcurlY = false; g.flashY = 0.040f; g.flashZ = -0.74f;
+    if (zombie) return g;
+    switch (type) {
+    case ET_HEAVY:
+        g.part = P_MINIGUN; g.lgrip = Vec3(0.0f, -0.065f, -0.30f); g.lcurlY = true; g.flashY = 0.030f; g.flashZ = -1.07f; g.flashS = 1.6f;
+        g.aimOff = Vec3(-0.05f, -0.11f, 0.0f); g.lowOff = Vec3(0.0f, -0.06f, 0.0f);
+        break;
+    case ET_SNIPER:
+        g.part = P_SNIPER; g.lgrip = Vec3(0.0f, 0.036f, -0.42f); g.lcurlY = false; g.flashY = 0.040f; g.flashZ = -1.10f; g.flashS = 1.2f;
+        break;
+    case ET_MEDIC:
+        g.part = P_SMG; g.lgrip = Vec3(0.0f, -0.045f, -0.23f); g.lcurlY = true; g.flashY = 0.036f; g.flashZ = -0.52f; g.flashS = 0.8f;
+        break;
+    case ET_RUSHER:
+        g.part = P_KNIFE; g.knife = true; g.flashZ = -0.3f;
+        break;
+    case ET_BOSS:
+        g.part = P_SHOTGUN; g.lgrip = Vec3(0.0f, -0.012f, -0.45f); g.lcurlY = false; g.flashY = 0.046f; g.flashZ = -0.88f; g.flashS = 1.7f;
+        break;
+    default: break;
+    }
+    return g;
+}
+
 void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function<void(const Mat4&, int)>* cb,
-              Mat4* headOut) {
+              Mat4* headOut, Vec3* muzzleOut = nullptr) {
     buildEnemyMeshes();
     Ctl c = makeCtl(e, time);
-    EnemyLook L = enemyLookFor(e.faceId, e.seed);
+    EnemyLook L = enemyLookForEnemy(e);
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
+    const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
+    const GunDef gd = gunFor(c.type, c.zombie);
+    const bool plates = (!c.zombie && (c.type == ET_HEAVY || c.type == ET_BOSS)) || (c.zombie && c.zk == ZK_TANK);
+    // knife swing progress 0..1 (rusher melee), -1 = not swinging
+    const float knifeSw = (gd.knife && c.swingT > 0.0f && !c.dead) ? 1.0f - clampf(c.swingT / 0.50f, 0.0f, 1.0f) : -1.0f;
 
-    auto emit = [&](const Mat4& m, int part) {
+    auto emit = [&](const Mat4& m, int part, int skipSlots = 0) {
         if (!cb) return;
         for (int s = 0; s < SL_COUNT; s++)
-            if (g_parts[part][s].indexCount) (*cb)(m, part * SL_COUNT + s);
+            if (g_parts[part][s].indexCount && !(skipSlots & (1 << s))) (*cb)(m, part * SL_COUNT + s);
     };
 
     // ---------------- root (death: pivot about the feet)
@@ -337,7 +622,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             deathXf = T(0, lift, 0) * RY(sgnRoll * 1.1f * ease(u)) * RZ(sgnRoll * th);
         }
     }
-    Mat4 body = rootBase * deathXf * scaleM(L.bulk, 1.0f, L.bulk);
+    Mat4 body = rootBase * deathXf * scaleM(L.bulk * SC, SC, L.bulk * SC);
 
     // ---------------- locomotion parameters
     float amp = c.dead ? 0.0f : c.amp;
@@ -383,9 +668,42 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         splayL = 0.10f * settle; splayR = -0.12f * settle;
     }
 
-    float dL = THIGH * std::cos(thL) + SHIN * std::cos(thL - kL);
-    float dR = THIGH * std::cos(thR) + SHIN * std::cos(thR - kR);
-    float pelvisY = ANKLE + std::max(dL, dR);
+    // Pelvis height + leg pose. Walking uses a stance / swing split with 2-bone IK: the leg that carries the body (left when co < 0) is straight
+    // with its foot flat on the floor, the swinging leg follows the same foot-x path (thL / thR below) while its foot rises in an arch and
+    // lands exactly at the end of the swing, with the thigh lifting and the knee bending to get there. (The old rule "pelvis follows the longer
+    // leg" let the front foot touch the floor ~0.2 m early and slide into its plant position, and the flexed trailing leg lifted early.)
+    float pelvisY;
+    {
+        const float LMAX = THIGH + SHIN;
+        float wb = c.dead ? 0.0f : smoothstepf(0.05f, 0.25f, amp);
+        float dLo = THIGH * std::cos(thL) + SHIN * std::cos(thL - kL);
+        float dRo = THIGH * std::cos(thR) + SHIN * std::cos(thR - kR);
+        float Dold = std::max(dLo, dRo);
+        if (wb > 0.0f) {
+            float w = smoothstepf(-0.2f, 0.2f, co);                    // 0: left leg carries, 1: right leg carries
+            float Dn = lerpf(LMAX * std::cos(thL), LMAX * std::cos(thR), w);
+            float H = 0.085f + 0.040f * amp;                           // peak foot lift of the swing leg
+            auto legIK = [&](float th0, float lift, float drag, float& th, float& k) {
+                float X = LMAX * std::sin(th0);
+                float Dy = Dn - H * lift * (1.0f - 0.5f * drag);
+                float L = clampf(std::sqrt(X * X + Dy * Dy), 0.2f, LMAX - 1e-4f);
+                float phi = std::atan2(X, Dy);
+                float al = std::acos(clampf((THIGH * THIGH + L * L - SHIN * SHIN) / (2.0f * THIGH * L), -1.0f, 1.0f));
+                float be = std::acos(clampf((SHIN * SHIN + L * L - THIGH * THIGH) / (2.0f * SHIN * L), -1.0f, 1.0f));
+                th = phi + al;
+                k = al + be;
+            };
+            bool limpL = limpSide < 0.0f;
+            float thLn, kLn, thRn, kRn;
+            legIK(thL, std::max(0.0f, co), limpL ? limp : 0.0f, thLn, kLn);
+            legIK(thR, std::max(0.0f, -co), limpL ? 0.0f : limp, thRn, kRn);
+            thL = lerpf(thL, thLn, wb); kL = lerpf(kL, kLn, wb);
+            thR = lerpf(thR, thRn, wb); kR = lerpf(kR, kRn, wb);
+            pelvisY = ANKLE + lerpf(Dold, Dn, wb);
+        } else {
+            pelvisY = ANKLE + Dold;
+        }
+    }
     float sway = 0.022f * amp * s;
     float pyaw = 0.11f * amp * s * swingSign;
     float proll = 0.035f * amp * co * swingSign + 0.07f * limp * limpSide;
@@ -407,12 +725,13 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         Mat4 knee = th * T(0, -THIGH, 0) * RX(-lg.k);
         float shinFwd = lg.th - lg.k;
         float toe = shinFwd * 0.0f;
-        float tl = lg.th;
+        float tl = shinFwd;      // heel strike / toe-off follow the shin, which equals the thigh for a straight stance leg
         if (tl > 0) toe = tl * 0.30f * amp; else toe = tl * 0.55f * amp;
         if (c.dead) toe = -0.4f * ease(tD / 0.9f);
         Mat4 ankle = knee * T(0, -SHIN, 0) * RX(-shinFwd + toe);
         emit(th, P_THIGH);
         emit(knee, P_SHIN);
+        if (plates) { emit(th, P_THIGHPLATE); emit(knee, P_SHINPLATE); }
         emit(ankle, P_BOOT);
     }
     emit(pelvisM, P_PELVIS);
@@ -428,10 +747,29 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         twist += 0.5f * sgnRoll * sb;
         rollT += 0.20f * sgnRoll * ease(tD / 0.7f);
     }
+    if (knifeSw >= 0.0f) {          // rusher slash: coil the torso back, then lunge forward
+        float wnd = knifeSw < 0.5f ? ease(knifeSw / 0.5f) : (knifeSw < 0.75f ? 1.0f - ease((knifeSw - 0.5f) / 0.25f) : 0.0f);
+        float stk = knifeSw >= 0.5f && knifeSw < 0.9f ? std::sin((knifeSw - 0.5f) / 0.4f * PI) : 0.0f;
+        twist += 0.45f * wnd - 0.35f * stk;
+        pitchT += 0.34f * stk - 0.10f * wnd;
+    }
     Mat4 torsoM = pelvisM * T(0, 0.02f, 0) * RY(twist) * RX(pitchT) * RZ(rollT);
-    emit(torsoM, P_TORSO);
+    emit(torsoM, P_TORSO, (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0);
     if (L.pack == 1) emit(torsoM, P_PACK1);
     else if (L.pack == 2) emit(torsoM, P_PACK2);
+    if (plates) emit(torsoM, P_PLATES);
+    if (c.zombie) {
+        if (c.zk == ZK_SPITTER) emit(torsoM, P_ZSPIT);
+        else if (c.zk == ZK_EXPLODER) emit(torsoM, P_ZEXPL);
+    } else {
+        switch (c.type) {
+        case ET_SNIPER: emit(torsoM, P_BODY_SNIPER); break;
+        case ET_MEDIC:  emit(torsoM, P_BODY_MEDIC); break;
+        case ET_RUSHER: emit(torsoM, P_BODY_RUSHER); break;
+        case ET_BOSS:   emit(torsoM, P_BODY_BOSS); break;
+        default: break;
+        }
+    }
 
     // head
     float hp = -pitchT * 0.8f + 0.015f * std::sin(time2 * 0.9f + c.seed) + hitK * 0.30f * hbz
@@ -443,22 +781,47 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         hp += (c.dk == 1 ? -0.5f : 0.55f) * lb; hr += 0.3f * sgnRoll * lb; hy += 0.35f * sgnRoll * lb;
     }
     Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr);
-    emit(headM, P_HEAD);
+    {
+        int skip = 0;           // soft cap / bandana types drop the helmet
+        if (!c.zombie && (c.type == ET_SNIPER || c.type == ET_RUSHER)) skip = (1 << SL_HELM) | (1 << SL_GEAR);
+        emit(headM, P_HEAD, skip);
+        if (!c.zombie) {
+            switch (c.type) {
+            case ET_HEAVY:  emit(headM, P_HG_HEAVY); break;
+            case ET_BOSS:   emit(headM, P_HG_BOSS); break;
+            case ET_SNIPER: emit(headM, P_HG_SNIPER); break;
+            case ET_RUSHER: emit(headM, P_HG_RUSHER); break;
+            case ET_MEDIC:  emit(headM, P_HG_MEDIC); break;
+            default: break;
+            }
+        }
+    }
     if (faceFallback) emit(headM, P_FACEFALL);
     if (headOut) *headOut = headM;
-    if (!cb) return;
+    if (!cb && !muzzleOut) return;
 
-    // ---------------- rifle
+    // ---------------- weapon: rifle / SMG / shotgun / sniper rifle / minigun / knife by enemy type
     Mat4 rifleM;
     {
         Vec3 posA(0.168f, 0.355f, -0.295f), posL(0.085f, 0.175f, -0.225f);
         float yawA = 0.22f, yawL = 0.50f, pitA = 0.0f, pitL = -0.78f, rollA = 0.0f, rollL = 0.12f;
+        posA += gd.aimOff;
+        posL += gd.lowOff;
         float k = ease(aim);
         Vec3 rp = lerp(posL, posA, k);
         float ry = lerpf(yawL, yawA, k), rpit = lerpf(pitL, pitA, k), rrol = lerpf(rollL, rollA, k);
+        if (gd.knife) {            // knife: always held forward; the swing (rusher melee) winds up, slashes and recovers
+            Vec3 idle(0.20f, 0.20f, -0.27f), wind(0.30f, 0.54f, -0.04f), strike(0.03f, 0.12f, -0.64f);
+            rp = idle; ry = 0.12f; rpit = 0.10f; rrol = 0.0f;
+            if (knifeSw >= 0.0f) {
+                if (knifeSw < 0.5f)       { float u = ease(knifeSw / 0.5f);          rp = lerp(idle, wind, u);   rpit = lerpf(0.10f, 1.25f, u);  ry = lerpf(0.12f, 0.55f, u); }
+                else if (knifeSw < 0.75f) { float u = ease((knifeSw - 0.5f) / 0.25f); rp = lerp(wind, strike, u); rpit = lerpf(1.25f, -0.90f, u); ry = lerpf(0.55f, -0.25f, u); }
+                else                      { float u = ease((knifeSw - 0.75f) / 0.25f); rp = lerp(strike, idle, u); rpit = lerpf(-0.90f, 0.10f, u); ry = lerpf(-0.25f, 0.12f, u); }
+            }
+        }
         rp.y += 0.010f * amp * std::sin(2 * ph + 0.5f) + 0.003f * breath;
         rp.x += 0.008f * amp * s;
-        rp.z += 0.045f * c.kick;
+        rp.z += 0.045f * c.kick * (gd.part == P_MINIGUN ? 0.3f : 1.0f);
         rpit += 0.07f * c.kick + hitK * 0.15f;
         Mat4 heldM = torsoM * T(rp) * RY(ry) * RX(rpit) * RZ(rrol);
         rifleM = heldM;
@@ -466,19 +829,22 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             Vec3 p0 = heldM.transformPoint(Vec3(0, 0, 0));
             float u = ease((tD - 0.10f) / 0.65f);
             float g = clampf((tD - 0.10f) / 0.5f, 0.0f, 1.0f);
-            Vec3 rest = rootBase.transformPoint(Vec3(0.5f + 0.15f * c.roll, 0.04f, -0.35f - 0.2f * (float)c.dk));
+            Vec3 rest = rootBase.transformPoint(Vec3((0.5f + 0.15f * c.roll) * SC, 0.04f, (-0.35f - 0.2f * (float)c.dk) * SC));
             Vec3 pp = lerp(p0, rest, u);
             pp.y = lerpf(p0.y, 0.04f, g * g) + 0.10f * std::sin(PI * u);
-            rifleM = T(pp) * RY(c.yaw + 0.5f * u + c.roll) * RX(0.2f * (1.0f - u)) * RZ(sgnRoll * 1.55f * u);
+            rifleM = T(pp) * RY(c.yaw + 0.5f * u + c.roll) * RX(0.2f * (1.0f - u)) * RZ(sgnRoll * 1.55f * u) * scaleM(SC, SC, SC);
         }
     }
-    emit(rifleM, P_RIFLE);
-    if (c.flash > 0.0f && !c.dead && cb) {
-        Mat4 fm = rifleM * T(0, 0.040f, -0.74f) * scaleM(0.13f, 0.13f, 0.34f);
+    if (muzzleOut) *muzzleOut = rifleM.transformPoint(Vec3(0, gd.flashY, gd.flashZ));
+    if (!cb) return;
+    emit(rifleM, gd.part);
+    if (gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
+    if (c.flash > 0.0f && !c.dead && !gd.knife) {
+        Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
         (*cb)(fm, ENEMY_FLASH_ID);
     }
 
-    // ---------------- arms (2-bone IK onto the rifle; flung limp on death)
+    // ---------------- arms (2-bone IK onto the weapon; flung limp on death)
     for (int side = 0; side < 2; side++) {
         float sg = side == 0 ? 1.0f : -1.0f;   // +X = right
         Vec3 S = torsoM.transformPoint(Vec3(sg * 0.245f, 0.40f, 0.0f));
@@ -487,29 +853,36 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         if (side == 0) {
             grip = rifleM.transformPoint(Vec3(0.0f, -0.050f, 0.0f));
             curlAxis = rifleM.transformDir(Vec3(0, 1, 0));
+        } else if (gd.knife) {                 // free hand: guard position, comes forward on the slash
+            float fwd = knifeSw >= 0.0f ? std::sin(clampf(knifeSw, 0.0f, 1.0f) * PI) : 0.0f;
+            grip = torsoM.transformPoint(Vec3(-0.17f, 0.20f + 0.05f * fwd, -0.21f - 0.12f * fwd));
+            curlAxis = torsoM.transformDir(Vec3(1, 0, 0));
         } else {
-            grip = rifleM.transformPoint(Vec3(-0.002f, 0.032f, -0.305f));
-            curlAxis = rifleM.transformDir(Vec3(0, 0, 1));
+            grip = rifleM.transformPoint(gd.lgrip);
+            curlAxis = rifleM.transformDir(gd.lcurlY ? Vec3(0, 1, 0) : Vec3(0, 0, 1));
         }
         Vec3 target = grip;
         if (c.dead) {
             float w = ease(tD / 0.5f);
-            Vec3 fling = torsoM.transformPoint(Vec3(sg * (0.30f + 0.28f * w), 0.40f - 0.34f - 0.08f * w, -0.10f - 0.30f * w * (c.dk == 1 ? -0.5f : 1.0f) + 0.1f * bump));
-            fling.y += 0.10f * bump;
+            Vec3 flingL(sg * (0.30f + 0.28f * w), 0.40f - 0.34f - 0.08f * w, -0.10f - 0.30f * w * (c.dk == 1 ? -0.5f : 1.0f) + 0.1f * bump);
+            if (c.dk == 2 && sg * sgnRoll < 0.0f)       // lying on the side: the lower arm folds under the chest instead of reaching into the ground
+                flingL = lerp(flingL, Vec3(sg * 0.17f, 0.13f, -0.24f), w);
+            Vec3 fling = torsoM.transformPoint(flingL);
+            fling.y += 0.10f * bump * SC;
             target = lerp(grip, fling, w);
             curlAxis = torsoM.transformDir(Vec3(1, 0, 0));
         }
         Vec3 E, Wp, pp;
         Vec3 aim0 = normalize(target - S);
-        Vec3 w0 = target - aim0 * 0.075f;
-        solveArm(S, w0, UARM, FARM, pole, E, Wp, pp);
+        Vec3 w0 = target - aim0 * (0.075f * SC);
+        solveArm(S, w0, UARM * SC, FARM * SC, pole, E, Wp, pp);
         Vec3 fdir = normalize(Wp - E);
         // refine: put the fist centre on the grip
-        Vec3 w1 = target - fdir * 0.075f;
-        solveArm(S, w1, UARM, FARM, pole, E, Wp, pp);
+        Vec3 w1 = target - fdir * (0.075f * SC);
+        solveArm(S, w1, UARM * SC, FARM * SC, pole, E, Wp, pp);
         fdir = normalize(Wp - E);
-        Mat4 ua = basisBone(S, E - S, pp);
-        Mat4 fa = basisBone(E, Wp - E, pp);
+        Mat4 ua = basisBone(S, E - S, pp) * scaleM(SC, SC, SC);
+        Mat4 fa = basisBone(E, Wp - E, pp) * scaleM(SC, SC, SC);
         emit(ua, P_UARM);
         emit(fa, P_FARM);
         Vec3 ax = curlAxis - fdir * dot(curlAxis, fdir);
@@ -518,7 +891,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         Vec3 yH = -fdir;
         Vec3 zH = cross(ax, yH);
         // keep the palm side toward the body-facing normal consistently
-        Mat4 hm = fromAxes(ax, yH, zH, Wp);
+        Mat4 hm = fromAxes(ax, yH, zH, Wp) * scaleM(SC, SC, SC);
         emit(hm, P_FIST);
     }
 }
@@ -545,6 +918,97 @@ EnemyLook enemyLookFor(int faceId, float seed) {
     L.bulk = 0.95f + 0.10f * hashf(h * 5 + 2);
     L.pack = (int)((h >> 8) % 3);
     return L;
+}
+
+float enemyScaleFor(int type, bool zombie, int zKind) {
+    if (zombie) {
+        switch (zKind) {
+        case ZK_SPITTER: return 0.97f;
+        case ZK_TANK: return 1.42f;
+        case ZK_EXPLODER: return 1.10f;
+        default: return 1.0f;
+        }
+    }
+    switch (type) {
+    case ET_HEAVY: return 1.10f;
+    case ET_BOSS: return 1.55f;
+    case ET_RUSHER: return 0.97f;
+    default: return 1.0f;
+    }
+}
+
+// Type colours: soldiers keep the random camo of their face / seed unless the type has its own uniform.
+EnemyLook enemyLookForEnemy(const Enemy& e) {
+    EnemyLook L = enemyLookFor(e.faceId, e.seed);
+    L.col[SL_ACCENT] = Vec3(0.80f, 0.20f, 0.10f);
+    if (e.zombie) {
+        switch (e.zKind) {
+        case ZK_SPITTER:
+            L.col[SL_SKIN] = Vec3(0.44f, 0.58f, 0.18f);
+            L.col[SL_UNI] = Vec3(0.17f, 0.20f, 0.12f);
+            L.col[SL_ACCENT] = Vec3(0.45f, 1.55f, 0.12f);
+            break;
+        case ZK_TANK:
+            L.col[SL_SKIN] = Vec3(0.34f, 0.35f, 0.30f);
+            L.col[SL_UNI] = Vec3(0.17f, 0.14f, 0.12f);
+            L.col[SL_VEST] = Vec3(0.22f, 0.17f, 0.13f);      // rusted plates
+            L.col[SL_METAL] = Vec3(0.30f, 0.22f, 0.16f);
+            L.col[SL_ACCENT] = Vec3(1.4f, 0.35f, 0.08f);
+            L.bulk = 1.12f;
+            break;
+        case ZK_EXPLODER:
+            L.col[SL_SKIN] = Vec3(0.62f, 0.50f, 0.20f);
+            L.col[SL_UNI] = Vec3(0.24f, 0.19f, 0.10f);
+            L.col[SL_ACCENT] = Vec3(2.0f, 0.62f, 0.08f);
+            L.col[SL_GEAR] = Vec3(0.20f, 0.14f, 0.08f);
+            break;
+        default: break;
+        }
+        return L;
+    }
+    switch (e.type) {
+    case ET_HEAVY:
+        L.col[SL_UNI] = Vec3(0.13f, 0.14f, 0.16f); L.col[SL_UNI2] = Vec3(0.10f, 0.105f, 0.12f);
+        L.col[SL_VEST] = Vec3(0.20f, 0.21f, 0.23f); L.col[SL_HELM] = Vec3(0.12f, 0.125f, 0.14f);
+        L.col[SL_BOOT] = Vec3(0.05f, 0.05f, 0.055f); L.col[SL_GEAR] = Vec3(0.09f, 0.085f, 0.08f);
+        L.col[SL_METAL] = Vec3(0.34f, 0.35f, 0.37f); L.col[SL_ACCENT] = Vec3(1.7f, 0.80f, 0.12f);
+        L.bulk = 1.10f; L.pack = 0;
+        break;
+    case ET_SNIPER:
+        L.col[SL_UNI] = Vec3(0.20f, 0.22f, 0.12f); L.col[SL_UNI2] = Vec3(0.17f, 0.17f, 0.09f);
+        L.col[SL_VEST] = Vec3(0.16f, 0.15f, 0.09f); L.col[SL_HELM] = Vec3(0.23f, 0.22f, 0.11f);
+        L.col[SL_BOOT] = Vec3(0.10f, 0.08f, 0.05f); L.col[SL_ACCENT] = Vec3(3.0f, 0.15f, 0.08f);
+        L.bulk = 0.96f; L.pack = 0;
+        break;
+    case ET_RUSHER:
+        L.col[SL_UNI] = Vec3(0.30f, 0.14f, 0.11f); L.col[SL_UNI2] = Vec3(0.12f, 0.12f, 0.13f);
+        L.col[SL_VEST] = Vec3(0.30f, 0.14f, 0.11f); L.col[SL_BOOT] = Vec3(0.05f, 0.05f, 0.05f);
+        L.col[SL_ACCENT] = Vec3(0.85f, 0.07f, 0.05f); L.col[SL_GLOVE] = Vec3(0.045f, 0.04f, 0.04f);
+        L.bulk = 0.93f; L.pack = 0;
+        break;
+    case ET_MEDIC:
+        L.col[SL_UNI] = Vec3(0.58f, 0.60f, 0.58f); L.col[SL_UNI2] = Vec3(0.45f, 0.47f, 0.46f);
+        L.col[SL_VEST] = Vec3(0.78f, 0.79f, 0.77f); L.col[SL_HELM] = Vec3(0.80f, 0.80f, 0.78f);
+        L.col[SL_BOOT] = Vec3(0.13f, 0.12f, 0.11f); L.col[SL_GEAR] = Vec3(0.26f, 0.30f, 0.24f);
+        L.col[SL_ACCENT] = Vec3(0.88f, 0.05f, 0.04f);
+        L.pack = 2;
+        break;
+    case ET_BOSS:
+        L.col[SL_UNI] = Vec3(0.14f, 0.055f, 0.05f); L.col[SL_UNI2] = Vec3(0.09f, 0.04f, 0.04f);
+        L.col[SL_VEST] = Vec3(0.09f, 0.085f, 0.09f); L.col[SL_HELM] = Vec3(0.07f, 0.065f, 0.07f);
+        L.col[SL_BOOT] = Vec3(0.04f, 0.04f, 0.04f); L.col[SL_GEAR] = Vec3(0.06f, 0.05f, 0.05f);
+        L.col[SL_METAL] = Vec3(0.40f, 0.36f, 0.34f); L.col[SL_ACCENT] = Vec3(3.2f, 0.28f, 0.10f);
+        L.bulk = 1.12f; L.pack = 0;
+        break;
+    default: break;
+    }
+    return L;
+}
+
+Vec3 enemyMuzzleWorld(const Enemy& e, float time) {
+    Vec3 m = e.pos + Vec3(0, 1.3f, 0);
+    poseEmit(e, time, false, nullptr, nullptr, &m);
+    return m;
 }
 
 void enemyAnimUpdate(Enemy& e, float dt, float time) {
@@ -587,7 +1051,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
         float p0 = e.animPhase;
         float ampS = std::max(e.animSpd, 0.3f);
         const float STRIDE_FUDGE = 0.97f;
-        float stride = 2.0f * (THIGH + SHIN) * std::sin(0.60f * ampS) * STRIDE_FUDGE;
+        float stride = 2.0f * (THIGH + SHIN) * std::sin(0.60f * ampS) * STRIDE_FUDGE * (e.scale > 0.05f ? e.scale : 1.0f);
         e.animPhase += dist * PI / stride;
         if (speed < 0.7f) e.animPhase += std::fabs(dyaw) * 1.7f * (1.0f - smoothstepf(0.3f, 0.7f, speed));
         int i0 = (int)std::floor((p0 - PI * 0.5f) / PI), i1 = (int)std::floor((e.animPhase - PI * 0.5f) / PI);
@@ -621,6 +1085,13 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     e.animHitPrev = e.hitFlash;
     e.animHit = std::max(0.0f, e.animHit - dt * 3.2f);
     e.headSnap = std::max(0.0f, e.headSnap - dt * 4.5f);
+    // minigun barrels: spin up while firing, wind down afterwards
+    {
+        float want = (e.type == ET_HEAVY && e.alive && (e.burstLeft > 0 || e.muzzleFlash > 0.0f)) ? 38.0f : 0.0f;
+        e.spinV += (want - e.spinV) * std::min(1.0f, dt * (want > e.spinV ? 7.0f : 2.2f));
+        e.spinT += e.spinV * dt;
+        if (e.spinT > 6283.0f) e.spinT -= 6283.185f;
+    }
 }
 
 void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
@@ -639,6 +1110,111 @@ void enemyDrawMesh(int id) {
     g_parts[id / SL_COUNT][id % SL_COUNT].draw();
 }
 int enemyMeshSlot(int id) { return id % SL_COUNT; }
+
+// How far the resting corpse of `e` (final pose of its death animation) pokes below the ground plane through its feet
+// (backpack / flung limbs). enemyDeathReact adds it to deathLift so the body lies on its gear instead of sinking in.
+float enemyRestSink(const Enemy& e) {
+    buildEnemyMeshes();
+    Enemy t = e;
+    t.alive = false;
+    t.deathTime = 2.0f;
+    t.deathLift = 0.0f;
+    t.deathTilt = 0.0f;
+    t.pos = Vec3(0, 0, 0);
+    float lo = 1e9f;
+    std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
+        int part = id / SL_COUNT, slot = id % SL_COUNT;
+        if (id >= P_COUNT * SL_COUNT || part == P_RIFLE || part == P_SMG || part == P_SHOTGUN || part == P_SNIPER || part == P_MINIGUN || part == P_MGBARRELS || part == P_KNIFE) return;
+        for (const Vec3& v : g_pv[part][slot]) lo = std::min(lo, m.transformPoint(v).y);
+    };
+    poseEmit(t, 0.0f, false, &cb, nullptr);
+    return lo < 0.0f ? -lo : 0.0f;
+}
+
+// Ground contact self test (MW4_GROUNDTEST=1, runs in enemyDebugLineup): lowest mesh point of the body (without guns) over a walk
+// cycle and for the three death poses at rest, on flat ground at y = 0. Positive = floating, negative = sunk into the floor.
+void enemyPoseGroundTest() {
+    buildEnemyMeshes();
+    auto lowest = [&](const Enemy& e, float time) {
+        float lo = 1e9f, hi = -1e9f;
+        std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
+            int part = id / SL_COUNT, slot = id % SL_COUNT;
+            if (id >= P_COUNT * SL_COUNT || part == P_RIFLE || part == P_SMG || part == P_SHOTGUN || part == P_SNIPER || part == P_MINIGUN || part == P_MGBARRELS || part == P_KNIFE) return;
+            for (const Vec3& v : g_pv[part][slot]) { float y = m.transformPoint(v).y; lo = std::min(lo, y); hi = std::max(hi, y); }
+        };
+        poseEmit(e, time, false, &cb, nullptr);
+        return std::make_pair(lo, hi);
+    };
+    // foot skating: walk a body at constant speed through enemyAnimUpdate and measure how fast a planted ankle (y near the floor) moves in the world
+    for (int ti = 0; ti < 3; ti++) {
+        int tt = ti == 0 ? ET_RIFLEMAN : (ti == 1 ? ET_HEAVY : ET_BOSS);
+        for (float v : {1.2f, 2.5f, 4.0f}) {
+            Enemy e;
+            e.type = tt;
+            e.scale = enemyScaleFor(tt, false, 0);
+            e.seed = 2.1f;
+            e.pos = Vec3(0, 0, 0);
+            e.yaw = 0;
+            e.alive = true;
+            const float dt = 1.0f / 60.0f;
+            Vec3 prevA[2], curA[2];
+            bool havePrev = false;
+            float sumSlide = 0, maxSlide = 0;
+            int cnt = 0;
+            for (int f = 0; f < 240; f++) {
+                e.pos.z -= v * dt;                                   // walks along -Z = its own forward
+                enemyAnimUpdate(e, dt, f * dt);
+                int bi = 0;
+                std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
+                    if (id >= P_COUNT * SL_COUNT || id / SL_COUNT != P_BOOT || id % SL_COUNT != SL_BOOT || bi > 1) return;
+                    curA[bi++] = m.transformPoint(Vec3(0, 0, 0));
+                };
+                poseEmit(e, f * dt, false, &cb, nullptr);
+                if (havePrev && f > 60)
+                    for (int k = 0; k < 2; k++)
+                        if (std::fabs(curA[k].y - ANKLE * e.scale) < 0.008f * e.scale && std::fabs(prevA[k].y - ANKLE * e.scale) < 0.008f * e.scale) {      // flat on the floor in both frames
+                            float sl = std::sqrt((curA[k].x - prevA[k].x) * (curA[k].x - prevA[k].x) + (curA[k].z - prevA[k].z) * (curA[k].z - prevA[k].z)) / dt;
+                            sumSlide += sl; maxSlide = std::max(maxSlide, sl); cnt++;
+                        }
+                prevA[0] = curA[0]; prevA[1] = curA[1]; havePrev = true;
+            }
+            logLine("FOOTSLIDE type %d walking %.1f m/s: planted ankle moves %.2f m/s on average (max %.2f) over %d samples", tt, v, cnt ? sumSlide / cnt : 0.0f, maxSlide, cnt);
+        }
+    }
+    int types[4] = {ET_RIFLEMAN, ET_HEAVY, ET_RUSHER, ET_BOSS};
+    for (int ti = 0; ti < 4; ti++) {
+        Enemy e;
+        e.type = types[ti];
+        e.scale = enemyScaleFor(e.type, false, 0);
+        e.seed = 1.3f;
+        e.pos = Vec3(0, 0, 0);
+        e.animInit = true;
+        // walk cycle: lowest point per phase
+        float wmin = 1e9f, wmax = -1e9f;
+        for (int i = 0; i < 24; i++) {
+            e.animSpd = 0.8f; e.animPhase = i * (PI * 2.0f / 24.0f);
+            auto lh = lowest(e, 0.0f);
+            wmin = std::min(wmin, lh.first); wmax = std::max(wmax, lh.first);
+        }
+        logLine("GROUNDTEST type %d walk: lowest point over the cycle %.3f .. %.3f (0 = on the floor)", e.type, wmin, wmax);
+        e.animSpd = 0; e.animPhase = 0;
+        auto st = lowest(e, 0.0f);
+        logLine("GROUNDTEST type %d stand: lowest %.3f height %.2f", e.type, st.first, st.second);
+        e.alive = false;
+        for (int k = 0; k < 3; k++) {
+            e.deathKind = k;
+            for (int side = 0; side < 2; side++) {
+                e.deathRoll = side ? -0.25f : 0.25f;
+                e.deathTime = 2.0f;
+                e.deathLift = 0.0f;
+                auto r0 = lowest(e, 0.0f);
+                e.deathLift = enemyRestSink(e);            // what enemyDeathReact applies
+                auto r = lowest(e, 0.0f);
+                logLine("GROUNDTEST type %d death%d roll %+.2f at rest: lowest %.3f (without fit %.3f) highest %.3f", e.type, k, e.deathRoll, r.first, r0.first, r.second);
+            }
+        }
+    }
+}
 
 // ====================================================================== face patch
 void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {

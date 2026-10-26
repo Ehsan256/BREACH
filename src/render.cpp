@@ -752,9 +752,9 @@ Texture texBulletHole(int size) {
                 float da = std::fabs(std::atan2(std::sin(ang - aa), std::cos(ang - aa)));
                 crack = std::max(crack, std::exp(-da * da * 900.0f) * (1.0f - smoothstepf(0.1f, 0.9f, r)) * 0.6f);
             }
-            float core = 1.0f - smoothstepf(0.11f, 0.30f, r);
-            float ring = (1.0f - smoothstepf(0.16f, 0.48f, r)) * 0.35f;
-            float a = clampf(core + ring * 0.5f + crack, 0, 1);
+            float core = 1.0f - smoothstepf(0.15f, 0.27f, r);                    // dark centre (about a quarter of the quad)
+            float ring = (1.0f - smoothstepf(0.24f, 0.80f, r)) * 0.50f;          // soft scorch / chipped halo around it
+            float a = clampf(core + ring + crack, 0, 1);
             int i = (y * size + x) * 4;
             d[i+0] = (unsigned char)(38 + 20 * crack);
             d[i+1] = (unsigned char)(30 + 15 * crack);
@@ -1060,9 +1060,95 @@ out vec4 frag;
 void main(){ vec4 t=texture(uTex,vUV); frag=vec4(vColor.rgb, vColor.a*t.a); }
 )";
 
+// ---- small procedural sprites (alpha only; the particle colour does the tinting)
+static float fxNoise(float x, float y, unsigned seed) {
+    int ix = (int)std::floor(x), iy = (int)std::floor(y);
+    float fx = x - ix, fy = y - iy;
+    auto h = [&](int a, int b) { return hashf((unsigned)(a * 73856093) ^ (unsigned)(b * 19349663) ^ (seed * 83492791u)); };
+    float sx = fx * fx * (3.0f - 2.0f * fx), sy = fy * fy * (3.0f - 2.0f * fy);
+    return lerpf(lerpf(h(ix, iy), h(ix + 1, iy), sx), lerpf(h(ix, iy + 1), h(ix + 1, iy + 1), sx), sy);
+}
+static float fxFbm(float x, float y, unsigned seed) {
+    return fxNoise(x, y, seed) * 0.5f + fxNoise(x * 2.0f, y * 2.0f, seed + 1) * 0.3f + fxNoise(x * 4.0f, y * 4.0f, seed + 2) * 0.2f;
+}
+
+template <class F>
+static GLuint fxSprite(int size, F alphaFn) {
+    std::vector<unsigned char> d((size_t)size * size * 4);
+    for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        float u = (x + 0.5f) / size * 2.0f - 1.0f, v = (y + 0.5f) / size * 2.0f - 1.0f;
+        float a = clampf(alphaFn(u, v), 0.0f, 1.0f);
+        size_t i = ((size_t)y * size + x) * 4;
+        d[i] = d[i + 1] = d[i + 2] = 255;
+        d[i + 3] = (unsigned char)(a * 255.0f);
+    }
+    return createTextureRGBA(size, size, d.data(), false, true);
+}
+
 bool ParticleSystem::init() {
     std::string err;
     if (!shader.compile(PART_VS, PART_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+
+    // soft billowy smoke / dust puff
+    puffTex = fxSprite(64, [](float u, float v) {
+        float r = std::sqrt(u * u + v * v);
+        float n = fxFbm(u * 2.6f + 5.0f, v * 2.6f + 9.0f, 11);
+        float e = r + (n - 0.5f) * 0.62f;
+        float a = 1.0f - smoothstepf(0.32f, 1.00f, e);
+        return a;
+    });
+    // fireball blob: dense core, ragged edge
+    fireTex = fxSprite(64, [](float u, float v) {
+        float r = std::sqrt(u * u + v * v);
+        float n = fxFbm(u * 3.2f + 17.0f, v * 3.2f + 3.0f, 23);
+        float e = r + (n - 0.5f) * 0.55f;
+        float a = 1.0f - smoothstepf(0.0f, 0.95f, e);
+        return std::pow(a, 0.75f);
+    });
+    // shockwave ring (drawn flat on the ground)
+    ringTex = fxSprite(128, [](float u, float v) {
+        float r = std::sqrt(u * u + v * v);
+        float ang = std::atan2(v, u);
+        float d = (r - 0.80f) / 0.085f;
+        float n = 0.65f + 0.35f * fxNoise(ang * 3.0f + 20.0f, 1.0f, 5);
+        return std::exp(-d * d) * n + 0.10f * (1.0f - smoothstepf(0.0f, 0.80f, r)) * (r < 0.82f ? 1.0f : 0.0f);
+    });
+    // cross flare: hot core + horizontal / vertical rays + faint diagonals (muzzle flash)
+    crossTex = fxSprite(128, [](float u, float v) {
+        float r2 = u * u + v * v;
+        float core = std::exp(-r2 * 26.0f);
+        float rx = std::exp(-v * v * 900.0f) * std::exp(-std::fabs(u) * 2.4f);
+        float ry = std::exp(-u * u * 900.0f) * std::exp(-std::fabs(v) * 2.4f);
+        float du = (u + v) * 0.7071f, dv = (u - v) * 0.7071f;
+        float d1 = std::exp(-dv * dv * 700.0f) * std::exp(-std::fabs(du) * 5.0f) * 0.45f;
+        float d2 = std::exp(-du * du * 700.0f) * std::exp(-std::fabs(dv) * 5.0f) * 0.45f;
+        float halo = std::exp(-r2 * 7.0f) * 0.14f;
+        return core + rx + ry + d1 + d2 + halo;
+    });
+    // scorch mark: ragged dark blob
+    scorchTex = fxSprite(128, [](float u, float v) {
+        float r = std::sqrt(u * u + v * v);
+        float n = fxFbm(u * 2.4f + 31.0f, v * 2.4f + 7.0f, 41);
+        float e = r + (n - 0.5f) * 0.75f;
+        float a = (1.0f - smoothstepf(0.30f, 0.95f, e)) * (0.45f + 0.55f * (1.0f - r));
+        return a * 0.92f;
+    });
+    // blood splat: blob with spiky arms and a few satellite drops
+    splatTex = fxSprite(128, [](float u, float v) {
+        float r = std::sqrt(u * u + v * v);
+        float ang = std::atan2(v, u);
+        float arm = fxNoise(ang * 2.2f + 40.0f, 3.0f, 9);
+        arm = arm * arm;
+        float rad = 0.22f + arm * 0.55f;
+        float a = 1.0f - smoothstepf(rad - 0.07f, rad, r);
+        for (int k = 0; k < 9; k++) {
+            float ka = hashf(k * 977 + 13) * 6.2832f, kd = 0.42f + hashf(k * 331 + 7) * 0.5f, kr = 0.025f + hashf(k * 71 + 3) * 0.06f;
+            float dx = u - std::cos(ka) * kd, dy = v - std::sin(ka) * kd;
+            a = std::max(a, 1.0f - smoothstepf(kr * 0.6f, kr, std::sqrt(dx * dx + dy * dy)));
+        }
+        return a;
+    });
+
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vbo);
     glGenBuffers(1, &ebo);
@@ -1075,6 +1161,16 @@ bool ParticleSystem::init() {
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(5 * sizeof(float)));
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    {   // static quad index buffer: only vertices are re-uploaded per frame
+        const int MAXQ = 6144;
+        std::vector<uint32_t> ii((size_t)MAXQ * 6);
+        for (int q = 0; q < MAXQ; q++) {
+            uint32_t b = (uint32_t)q * 4, j = (uint32_t)q * 6;
+            ii[j] = b; ii[j + 1] = b + 1; ii[j + 2] = b + 2;
+            ii[j + 3] = b; ii[j + 4] = b + 2; ii[j + 5] = b + 3;
+        }
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(ii.size() * sizeof(uint32_t)), ii.data(), GL_STATIC_DRAW);
+    }
     glBindVertexArray(0);
     return true;
 }
@@ -1082,25 +1178,94 @@ bool ParticleSystem::init() {
 void ParticleSystem::update(float dt) {
     for (auto& p : ps) {
         if (p.life <= 0) continue;
+        if (p.delay > 0) { p.delay -= dt; continue; }
         p.life -= dt;
         p.vel.y -= p.gravity * dt;
         p.vel *= (1.0f - p.drag * dt);
         p.pos += p.vel * dt;
         p.rot += p.rotVel * dt;
-        if (p.pos.y < 0.02f && p.gravity > 0) {
-            p.pos.y = 0.02f;
-            p.vel.y *= -0.25f;
-            p.vel.x *= 0.62f;
-            p.vel.z *= 0.62f;
+        if (p.gravity > 0) {
+            float gy = 0.0f;
+            if (p.bounce == 1 && groundFn) gy = groundFn(groundCtx, p.pos.x, p.pos.z, p.pos.y);
+            if (p.pos.y < gy + 0.02f && p.vel.y < 0.0f) {
+                p.pos.y = gy + 0.02f;
+                p.vel.y *= -0.25f;
+                p.vel.x *= 0.62f;
+                p.vel.z *= 0.62f;
+            }
         }
     }
     ps.erase(std::remove_if(ps.begin(), ps.end(), [](const Particle& p){ return p.life <= 0; }), ps.end());
-    if (ps.size() > 3000) ps.erase(ps.begin(), ps.begin() + (ps.size() - 3000));
+    if (ps.size() > 2000) ps.erase(ps.begin(), ps.begin() + (ps.size() - 2000));
 }
 
 void ParticleSystem::draw(const Mat4& vp, const Vec3& camRight, const Vec3& camUp,
                           GLuint softTex, GLuint muzzleTex, GLuint flashTex, GLuint whiteTex) {
+    (void)whiteTex;
     if (ps.empty()) return;
+    GLuint texs[7] = {
+        softTex, muzzleTex ? muzzleTex : softTex, flashTex ? flashTex : softTex, puffTex ? puffTex : softTex,
+        ringTex ? ringTex : softTex, fireTex ? fireTex : softTex, crossTex ? crossTex : softTex };
+
+    for (auto& b : vbuf) b.clear();
+    const Vec2 uvs[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (auto& p : ps) {
+        if (p.life <= 0 || p.delay > 0) continue;
+        bool additive = p.additive == 1;
+        float t = 1.0f - clampf(p.life / p.maxLife, 0, 1);
+        float s = lerpf(p.size0, p.size1, t);
+        float a = p.alpha * (1.0f - t) * (1.0f - t * 0.25f);
+        if (p.texKind == 3 || p.texKind == 5) a *= clampf(t * 14.0f, 0.0f, 1.0f);   // smoke / fire billow in instead of popping
+        if (p.streak <= 0.0f && s > (additive ? 1.0f : 0.25f)) {   // big soft sprites fade out when the camera is inside them (fill-rate and clarity)
+            float d = length(p.pos - camPos);
+            a *= smoothstepf(0.25f, 1.6f, d - s * 0.30f);
+        }
+        if (a < 0.004f) continue;
+        Vec3 pp[4];
+        float va[4] = {a, a, a, a};          // per-vertex alpha (streaks fade out toward the tail)
+        if (p.streak > 0.0f) {
+            float sp = length(p.vel);
+            Vec3 ax = sp > 1e-3f ? p.vel / sp : camUp;
+            Vec3 side = cross(ax, camPos - p.pos);
+            float sl = length(side);
+            side = sl > 1e-5f ? side / sl : camRight;
+            float L = p.streak * (1.0f - 0.5f * t);
+            Vec3 head = p.pos, tail = p.pos - ax * L;
+            side = side * (s * 0.5f);
+            pp[0] = tail - side; pp[1] = head - side; pp[2] = head + side; pp[3] = tail + side;
+            float ta = additive ? 0.0f : 0.5f;
+            va[0] = va[3] = a * ta;
+        } else {
+            float cr = std::cos(p.rot), sr = std::sin(p.rot);
+            Vec3 r = (p.orient == 1 ? Vec3(1, 0, 0) : camRight) * s * 0.5f;
+            Vec3 u = (p.orient == 1 ? Vec3(0, 0, 1) : camUp) * s * 0.5f;
+            Vec3 rx = r * cr + u * sr;
+            Vec3 uy = u * cr - r * sr;
+            pp[0] = p.pos - rx - uy; pp[1] = p.pos + rx - uy; pp[2] = p.pos + rx + uy; pp[3] = p.pos - rx + uy;
+        }
+        int kind = clampInt(p.texKind, 0, 6);
+        std::vector<float>& vv = vbuf[(additive ? 7 : 0) + kind];
+        for (int k = 0; k < 4; k++) {
+            vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
+            vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
+            vv.push_back(p.color.x); vv.push_back(p.color.y); vv.push_back(p.color.z); vv.push_back(va[k]);
+        }
+    }
+
+    static std::vector<float> all;
+    all.clear();
+    size_t quadStart[14], quadCount[14];
+    size_t q = 0;
+    for (int i = 0; i < 14; i++) {
+        quadStart[i] = q;
+        size_t n = vbuf[i].size() / 36;
+        if (q + n > 6144) n = 6144 - q;
+        quadCount[i] = n;
+        all.insert(all.end(), vbuf[i].begin(), vbuf[i].begin() + n * 36);
+        q += n;
+    }
+    if (q == 0) return;
+
     shader.use();
     shader.setMat4("uVP", vp);
     shader.set1i("uTex", 0);
@@ -1108,46 +1273,19 @@ void ParticleSystem::draw(const Mat4& vp, const Vec3& camRight, const Vec3& camU
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
-
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(all.size() * sizeof(float)), nullptr, GL_DYNAMIC_DRAW);   // orphan
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(all.size() * sizeof(float)), all.data(), GL_DYNAMIC_DRAW);
+    glActiveTexture(GL_TEXTURE0);
     for (int pass = 0; pass < 2; pass++) {
-        bool additive = pass == 1;
-        std::vector<float> vv;
-        vv.reserve(ps.size() * 36);
-        for (auto& p : ps) {
-            if ((p.additive == 1) != additive) continue;
-            float t = 1.0f - clampf(p.life / p.maxLife, 0, 1);
-            float s = lerpf(p.size0, p.size1, t);
-            float a = p.alpha * (1.0f - t) * (1.0f - t * 0.25f);
-            float cr = std::cos(p.rot), sr = std::sin(p.rot);
-            Vec3 r = camRight * s * 0.5f, u = camUp * s * 0.5f;
-            Vec3 rx = r * cr + u * sr;
-            Vec3 uy = u * cr - r * sr;
-            Vec3 p0 = p.pos - rx - uy, p1 = p.pos + rx - uy, p2 = p.pos + rx + uy, p3 = p.pos - rx + uy;
-            Vec3 pp[4] = {p0, p1, p2, p3};
-            Vec2 uvs[4] = {{0,0},{1,0},{1,1},{0,1}};
-            for (int k = 0; k < 4; k++) {
-                vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
-                vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
-                vv.push_back(p.color.x); vv.push_back(p.color.y); vv.push_back(p.color.z); vv.push_back(a);
-            }
+        glBlendFunc(GL_SRC_ALPHA, pass == 1 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+        for (int kind = 0; kind < 7; kind++) {
+            int i = pass * 7 + kind;
+            if (!quadCount[i]) continue;
+            glBindTexture(GL_TEXTURE_2D, texs[kind]);
+            glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t)));
         }
-        if (vv.empty()) continue;
-        GLuint tex = additive ? (flashTex ? flashTex : softTex) : softTex;
-        size_t vertCount = vv.size() / 9;
-        std::vector<uint32_t> ii(vertCount / 4 * 6);
-        for (size_t i = 0, j = 0; i + 3 < vertCount; i += 4, j += 6) {
-            ii[j]=(uint32_t)i; ii[j+1]=(uint32_t)i+1; ii[j+2]=(uint32_t)i+2;
-            ii[j+3]=(uint32_t)i; ii[j+4]=(uint32_t)i+2; ii[j+5]=(uint32_t)i+3;
-        }
-        glBindVertexArray(vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vv.size() * sizeof(float)), vv.data(), GL_DYNAMIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(ii.size() * sizeof(uint32_t)), ii.data(), GL_DYNAMIC_DRAW);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, tex);
-        glBlendFunc(GL_SRC_ALPHA, additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
-        glDrawElements(GL_TRIANGLES, (GLsizei)ii.size(), GL_UNSIGNED_INT, nullptr);
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
@@ -1158,11 +1296,60 @@ void ParticleSystem::draw(const Mat4& vp, const Vec3& camRight, const Vec3& camU
 void ParticleSystem::updateDecals(float dt) {
     for (auto& d : decals) d.life -= dt;
     decals.erase(std::remove_if(decals.begin(), decals.end(), [](const Decal& d){ return d.life <= 0; }), decals.end());
-    if (decals.size() > 400) decals.erase(decals.begin(), decals.begin() + (decals.size() - 400));
+    // per-kind caps (oldest dropped first): bullet holes 120, scorch 10, blood 48
+    int cap[3] = {120, 10, 48}, cnt[3] = {0, 0, 0};
+    for (auto& d : decals) cnt[clampInt(d.kind, 0, 2)]++;
+    for (int k = 0; k < 3; k++) {
+        int extra = cnt[k] - cap[k];
+        if (extra <= 0) continue;
+        decals.erase(std::remove_if(decals.begin(), decals.end(), [&](const Decal& d) {
+            if (clampInt(d.kind, 0, 2) != k || extra <= 0) return false;
+            extra--;
+            return true;
+        }), decals.end());
+    }
 }
 
 void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
     if (decals.empty()) return;
+    GLuint texs[3] = {tex, scorchTex ? scorchTex : tex, splatTex ? splatTex : tex};
+    std::vector<float> bat[3];
+    const Vec2 uvs[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (auto& d : decals) {
+        float a = d.alpha * clampf(d.life / d.maxLife * 3.0f, 0, 1);
+        if (a < 0.004f) continue;
+        Vec3 n = normalize(d.normal);
+        Vec3 up = std::fabs(n.y) > 0.9f ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
+        Vec3 t = normalize(cross(up, n));
+        Vec3 b = cross(n, t);
+        float cr = std::cos(d.rot), sr = std::sin(d.rot);
+        Vec3 tt = t * cr + b * sr, bb = b * cr - t * sr;
+        float dist = length(d.pos - camPos);
+        Vec3 c = d.pos + n * (0.010f + dist * 0.0009f + (d.kind == 0 ? 0.0f : 0.003f));   // lift grows with distance (depth precision)
+        Vec3 p0 = c - tt * d.size * 0.5f - bb * d.size * 0.5f;
+        Vec3 p1 = c + tt * d.size * 0.5f - bb * d.size * 0.5f;
+        Vec3 p2 = c + tt * d.size * 0.5f + bb * d.size * 0.5f;
+        Vec3 p3 = c - tt * d.size * 0.5f + bb * d.size * 0.5f;
+        Vec3 pp[4] = {p0, p1, p2, p3};
+        std::vector<float>& vv = bat[clampInt(d.kind, 0, 2)];
+        for (int k = 0; k < 4; k++) {
+            vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
+            vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
+            vv.push_back(d.color.x); vv.push_back(d.color.y); vv.push_back(d.color.z); vv.push_back(a);
+        }
+    }
+    static std::vector<float> all;
+    all.clear();
+    size_t quadStart[3], quadCount[3], q = 0;
+    for (int i = 0; i < 3; i++) {
+        quadStart[i] = q;
+        size_t n = bat[i].size() / 36;
+        if (q + n > 6144) n = 6144 - q;
+        quadCount[i] = n;
+        all.insert(all.end(), bat[i].begin(), bat[i].begin() + n * 36);
+        q += n;
+    }
+    if (q == 0) return;
     shader.use();
     shader.setMat4("uVP", vp);
     shader.set1i("uTex", 0);
@@ -1171,43 +1358,16 @@ void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDisable(GL_CULL_FACE);
-    std::vector<float> vv;
-    vv.reserve(decals.size() * 36);
-    for (auto& d : decals) {
-        float a = clampf(d.life / d.maxLife * 3.0f, 0, 1);
-        Vec3 n = normalize(d.normal);
-        Vec3 up = std::fabs(n.y) > 0.9f ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
-        Vec3 t = normalize(cross(up, n));
-        Vec3 b = cross(n, t);
-        float cr = std::cos(d.rot), sr = std::sin(d.rot);
-        Vec3 tt = t * cr + b * sr, bb = b * cr - t * sr;
-        Vec3 c = d.pos + n * 0.015f;
-        Vec3 p0 = c - tt * d.size * 0.5f - bb * d.size * 0.5f;
-        Vec3 p1 = c + tt * d.size * 0.5f - bb * d.size * 0.5f;
-        Vec3 p2 = c + tt * d.size * 0.5f + bb * d.size * 0.5f;
-        Vec3 p3 = c - tt * d.size * 0.5f + bb * d.size * 0.5f;
-        Vec3 pp[4] = {p0, p1, p2, p3};
-        Vec2 uvs[4] = {{0,0},{1,0},{1,1},{0,1}};
-        for (int k = 0; k < 4; k++) {
-            vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
-            vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
-            vv.push_back(d.color.x); vv.push_back(d.color.y); vv.push_back(d.color.z); vv.push_back(a);
-        }
-    }
-    std::vector<uint32_t> ii(vv.size() / 9 / 4 * 6);
-    size_t vertCount = vv.size() / 9;
-    for (size_t i = 0, j = 0; i + 3 < vertCount; i += 4, j += 6) {
-        ii[j]=(uint32_t)i; ii[j+1]=(uint32_t)i+1; ii[j+2]=(uint32_t)i+2;
-        ii[j+3]=(uint32_t)i; ii[j+4]=(uint32_t)i+2; ii[j+5]=(uint32_t)i+3;
-    }
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vv.size() * sizeof(float)), vv.data(), GL_DYNAMIC_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(ii.size() * sizeof(uint32_t)), ii.data(), GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(all.size() * sizeof(float)), nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(all.size() * sizeof(float)), all.data(), GL_DYNAMIC_DRAW);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, tex);
-    glDrawElements(GL_TRIANGLES, (GLsizei)ii.size(), GL_UNSIGNED_INT, nullptr);
+    for (int i = 0; i < 3; i++) {
+        if (!quadCount[i]) continue;
+        glBindTexture(GL_TEXTURE_2D, texs[i]);
+        glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t)));
+    }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
     glEnable(GL_CULL_FACE);
@@ -1456,7 +1616,7 @@ void PostPipeline::end(const Vec4& grade, const Vec3& vignetteColor, float vigne
     compositeShader.set1f("uTime", time);
     compositeShader.set1f("uVignette", vignetteAmt);
     compositeShader.set1f("uGrain", 0.0f);
-    compositeShader.set1f("uSat", 1.14f);
+    compositeShader.set1f("uSat", 1.14f * grade.w);   // grade.w = saturation weight (1 = normal; the low-health effect lowers it)
     compositeShader.set1f("uContrast", 0.30f);
     compositeShader.set1f("uFxaa", (quality >= 1 && !(dbg & 1)) ? 1.0f : 0.0f);
     compositeShader.set3f("uGradeTint", Vec3(grade.x, grade.y, grade.z));

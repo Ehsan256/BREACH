@@ -80,6 +80,11 @@ Tune tuneFor(int w) {
     else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(-0.0306f, -0.1030f, 0.142f), 1.02f, 0.26f, -0.03f, 0.0f};
     else if (w == 3) t = {Vec3(0.35f, -0.30f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
     else if (w == 4) t = {Vec3(0.30f, -0.36f, -0.58f), Vec3(0.30f, -0.36f, -0.58f), 1.0f, 0.55f, 1.55f, 0.55f};
+    else if (w == 5) t = {Vec3(0.35f, -0.30f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
+    else if (w == 6) t = {Vec3(0.35f, -0.30f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
+    else if (w == 7) t = {Vec3(0.30f, -0.27f, -0.50f), Vec3(0.0f, -0.0820f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: red dot axis y 0.082
+    else if (w == 8) t = {Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
+    else if (w == 9) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
     return t;
 }
 
@@ -90,6 +95,10 @@ struct Geo {
     Vec3 seat; float seatTilt;  // magazine seated transform (gun space)
     Vec3 grabP, grabR;          // left-hand pose that holds the magazine when it is seated
     float reach;                // wall probe length
+    Vec3 restR;                 // left-hand rest rotation (vertical grips need the ring axis vertical)
+    Vec3 chargeP;               // charging handle / bolt spot the left hand reaches for
+    float slideTravel = 0.0f;   // pistols: slide travel (gun units); slideP = where the support hand racks it
+    Vec3 slideP;
     float cuffT = 0.0f;         // distance from the wrist to the rolled cuff along sleeveLocal (hand-space units)
     Vec3 wristLocal, sleeveLocal;   // hand mesh frame (see buildViewHand / buildViewHandPistol)
 };
@@ -150,6 +159,50 @@ const Geo& geoFor(int w) {
         // katana
         g[4].gripL = Vec3(0.0f, 0.0f, 0.066f);
         g[4].reach = 0.95f;
+        // (M4 charging handle, G22 slide)
+        g[0].chargeP = Vec3(0.0f, 0.105f, -0.33f);
+        g[1].slideTravel = 0.036f; g[1].slideP = Vec3(-0.05f, 0.03f, -0.19f);
+        // SPAS-12: left hand pumps the fore-end; shells (vmMag[5]) are loaded through the port under the receiver
+        g[5].gripL = Vec3(0.0f, -0.005f, -0.735f);
+        g[5].muzzle = Vec3(0.0f, 0.034f, -1.10f);
+        g[5].eject = Vec3(0.0385f, 0.028f, -0.42f);
+        g[5].hasMag = true; g[5].roundsMag = true;
+        g[5].reach = 1.15f;
+        // M320: foregrip on the break-open barrel, rounds go into the chamber just behind the hinge
+        g[6].gripL = Vec3(0.0f, -0.095f, -0.72f); g[6].restR = Vec3(-1.5708f, 0, 0);
+        g[6].muzzle = Vec3(0.0f, 0.006f, -0.92f);
+        g[6].eject = Vec3(0.0f, 0.02f, -0.50f);
+        g[6].hasMag = true; g[6].roundsMag = true;
+        g[6].grabP = Vec3(0.0f, 0.03f, -0.47f); g[6].grabR = Vec3(0, 0, 0);
+        g[6].reach = 1.15f;
+        // MP7: vertical foregrip, mag in the grip
+        g[7].gripL = Vec3(0.0f, -0.075f, -0.50f); g[7].restR = Vec3(-1.5708f, 0, 0);
+        g[7].muzzle = Vec3(0.0f, 0.010f, -0.76f);
+        g[7].eject = Vec3(0.031f, 0.020f, -0.30f);
+        g[7].hasMag = true;
+        g[7].seat = Vec3(0.0f, -0.205f, -0.292f); g[7].seatTilt = -0.20f;
+        g[7].grabP = Vec3(0.0f, -0.249f, -0.283f); g[7].grabR = Vec3(-1.7708f, 0, 0);
+        g[7].chargeP = Vec3(0.0f, 0.075f, -0.23f);
+        g[7].reach = 0.80f;
+        // AK-47
+        g[8].gripL = Vec3(0.0f, 0.0f, -0.85f);
+        g[8].muzzle = Vec3(0.0f, 0.012f, -1.21f);
+        g[8].eject = Vec3(0.0405f, 0.020f, -0.46f);
+        g[8].hasMag = true;
+        g[8].seat = Vec3(0.0f, -0.165f, -0.580f);
+        g[8].grabP = Vec3(0.0f, -0.185f, -0.580f); g[8].grabR = Vec3(-1.5708f, 0, 0);
+        g[8].chargeP = Vec3(0.02f, 0.10f, -0.45f);
+        g[8].reach = 1.10f;
+        // Desert Eagle (same hand rig as the G22)
+        g[9].gripL = g[1].gripL;
+        g[9].muzzle = Vec3(0.0f, 0.0425f, -0.575f);
+        g[9].eject = Vec3(0.030f, 0.045f, -0.30f);
+        g[9].pistolHand = true; g[9].hasMag = true;
+        g[9].seat = g[1].seat; g[9].seatTilt = g[1].seatTilt;
+        g[9].grabP = g[1].grabP; g[9].grabR = g[1].grabR;
+        g[9].reach = 0.75f;
+        g[9].wristLocal = g[1].wristLocal; g[9].sleeveLocal = g[1].sleeveLocal; g[9].cuffT = g[1].cuffT;
+        g[9].slideTravel = 0.05f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
     }
     return g[clampInt(w, 0, WEAPON_COUNT - 1)];
 }
@@ -165,6 +218,7 @@ Pose restPose(int wi) {
     for (int i = 0; i < NP; i++) p.v[i] = 0;
     const Geo& g = geoFor(wi);
     p.v[HPX] = g.gripL.x; p.v[HPY] = g.gripL.y; p.v[HPZ] = g.gripL.z;
+    p.v[HRX] = g.restR.x; p.v[HRY] = g.restR.y; p.v[HRZ] = g.restR.z;
     return p;
 }
 
@@ -189,31 +243,34 @@ Track buildTrack(int wi, bool empty) {
     auto add = [&](const KB& k) { T.push_back(k.k); };
     auto K = [&](int ph, float u) { return KB(ph, u, R); };
 
-    if (wi == 0) {
-        // ---------------- M4A1: STANAG mag, charging handle on empty
+    if (wi == 0 || wi == 7 || wi == 8) {
+        // ---------------- magazine rifles / SMG: mag out of the well, swap from the belt, charging handle on empty
         Vec3 grabP = G.grabP, grabR = G.grabR;
+        Vec3 pulled = grabP + Vec3(0.0f, -0.17f, 0.0f);
+        Vec3 appr = lerp(G.gripL, grabP, 0.45f) + Vec3(0.01f, 0.0f, -0.03f);
+        Vec3 chP = G.chargeP;
         add(K(RP_MAG_OUT, 0.0f));
-        add(K(RP_MAG_OUT, 0.30f).g(-0.02f, -0.04f, 0.02f).gr(0.03f, -0.06f, -0.12f).h(0.01f, -0.07f, -0.74f).hr(-0.75f, 0, 0));
+        add(K(RP_MAG_OUT, 0.30f).g(-0.02f, -0.04f, 0.02f).gr(0.03f, -0.06f, -0.12f).h(appr).hr(-0.75f, 0, 0));
         add(K(RP_MAG_OUT, GRAB_U).g(-0.04f, -0.07f, 0.03f).gr(0.05f, -0.10f, -0.20f).h(grabP).hr(grabR));
-        add(K(RP_MAG_OUT, 1.0f).g(-0.05f, -0.09f, 0.04f).gr(0.07f, -0.14f, -0.25f).h(0.0f, -0.345f, -0.60f).hr(grabR));
-        add(K(RP_MAG_SWAP, 0.22f).g(-0.055f, -0.10f, 0.045f).gr(0.08f, -0.17f, -0.28f).h(-0.05f, -0.43f, -0.55f).hr(-1.50f, 0.2f, 0));
-        add(K(RP_MAG_SWAP, 0.62f).g(-0.06f, -0.11f, 0.05f).gr(0.09f, -0.18f, -0.30f).h(-0.20f, -0.62f, -0.30f).hr(-1.30f, 0.5f, 0.2f));
-        add(K(RP_MAG_SWAP, 1.0f).g(-0.055f, -0.10f, 0.045f).gr(0.08f, -0.16f, -0.28f).h(-0.01f, -0.42f, -0.60f).hr(-1.5708f, 0.05f, 0));
-        add(K(RP_MAG_IN, 0.55f).g(-0.05f, -0.095f, 0.04f).gr(0.075f, -0.15f, -0.26f).h(0.0f, -0.30f, -0.60f).hr(grabR));
+        add(K(RP_MAG_OUT, 1.0f).g(-0.05f, -0.09f, 0.04f).gr(0.07f, -0.14f, -0.25f).h(pulled).hr(grabR));
+        add(K(RP_MAG_SWAP, 0.22f).g(-0.055f, -0.10f, 0.045f).gr(0.08f, -0.17f, -0.28f).h(grabP + Vec3(-0.05f, -0.255f, 0.05f)).hr(-1.50f, 0.2f, 0));
+        add(K(RP_MAG_SWAP, 0.62f).g(-0.06f, -0.11f, 0.05f).gr(0.09f, -0.18f, -0.30f).h(Vec3(-0.20f, grabP.y - 0.445f, grabP.z + 0.30f)).hr(-1.30f, 0.5f, 0.2f));
+        add(K(RP_MAG_SWAP, 1.0f).g(-0.055f, -0.10f, 0.045f).gr(0.08f, -0.16f, -0.28f).h(grabP + Vec3(-0.01f, -0.245f, 0.0f)).hr(grabR.x, 0.05f, 0));
+        add(K(RP_MAG_IN, 0.55f).g(-0.05f, -0.095f, 0.04f).gr(0.075f, -0.15f, -0.26f).h(grabP + Vec3(0.0f, -0.125f, 0.0f)).hr(grabR));
         add(K(RP_MAG_IN, 0.88f).g(-0.05f, -0.09f, 0.045f).gr(0.07f, -0.14f, -0.25f).h(grabP).hr(grabR));
         add(K(RP_MAG_IN, 1.0f).g(-0.05f, -0.09f, 0.045f).gr(0.07f, -0.14f, -0.25f).h(grabP).hr(grabR));
         if (empty) {
             add(K(RP_CHARGE, 0.0f).g(-0.05f, -0.09f, 0.045f).gr(0.07f, -0.14f, -0.25f).h(grabP).hr(grabR));
-            add(K(RP_CHARGE, 0.40f).g(-0.03f, -0.05f, 0.03f).gr(0.08f, -0.08f, -0.12f).h(0.02f, 0.06f, -0.47f).hr(-0.5f, 0, 0));
-            add(K(RP_CHARGE, 0.58f).g(-0.02f, -0.04f, 0.03f).gr(0.08f, -0.06f, -0.08f).h(0.0f, 0.105f, -0.33f).hr(-0.15f, 0, 0));
-            add(K(RP_CHARGE, 0.74f).g(-0.02f, -0.04f, 0.045f).gr(0.09f, -0.06f, -0.08f).h(0.0f, 0.105f, -0.24f).hr(-0.15f, 0, 0));
-            add(K(RP_CHARGE, 0.88f).g(-0.02f, -0.04f, 0.02f).gr(0.06f, -0.06f, -0.08f).h(0.0f, 0.105f, -0.31f).hr(-0.15f, 0, 0));
-            add(K(RP_CHARGE, 1.0f).g(-0.015f, -0.03f, 0.015f).gr(0.04f, -0.05f, -0.06f).h(0.0f, 0.075f, -0.42f).hr(-0.25f, 0, 0));
+            add(K(RP_CHARGE, 0.40f).g(-0.03f, -0.05f, 0.03f).gr(0.08f, -0.08f, -0.12f).h(chP + Vec3(0.02f, -0.045f, -0.14f)).hr(-0.5f, 0, 0));
+            add(K(RP_CHARGE, 0.58f).g(-0.02f, -0.04f, 0.03f).gr(0.08f, -0.06f, -0.08f).h(chP).hr(-0.15f, 0, 0));
+            add(K(RP_CHARGE, 0.74f).g(-0.02f, -0.04f, 0.045f).gr(0.09f, -0.06f, -0.08f).h(chP + Vec3(0.0f, 0.0f, 0.09f)).hr(-0.15f, 0, 0));
+            add(K(RP_CHARGE, 0.88f).g(-0.02f, -0.04f, 0.02f).gr(0.06f, -0.06f, -0.08f).h(chP + Vec3(0.0f, 0.0f, 0.02f)).hr(-0.15f, 0, 0));
+            add(K(RP_CHARGE, 1.0f).g(-0.015f, -0.03f, 0.015f).gr(0.04f, -0.05f, -0.06f).h(chP + Vec3(0.0f, -0.03f, -0.09f)).hr(-0.25f, 0, 0));
         }
-        add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(0.0f, 0.03f, -0.66f).hr(-0.12f, 0, 0));
+        add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(G.gripL + Vec3(0.0f, 0.02f, 0.14f)).hr(-0.12f, 0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == 1) {
-        // ---------------- G22: support hand pulls the mag from the base of the grip, racks the slide when empty
+    } else if (wi == 1 || wi == 9) {
+        // ---------------- pistols (G22, Deagle): support hand pulls the mag from the base of the grip, racks the slide when empty
         Vec3 down(0.0f, -0.943f, 0.333f);
         Vec3 grabP = G.grabP;
         float s0 = empty ? 1.0f : 0.0f;      // slide locked back on an empty pistol
@@ -229,10 +286,10 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_MAG_IN, 1.0f).g(0.0f, 0.045f, 0.05f).gr(0.22f, -0.08f, -0.26f).h(grabP).b(s0, 0));
         if (empty) {
             add(K(RP_CHARGE, 0.0f).g(0.0f, 0.045f, 0.05f).gr(0.22f, -0.08f, -0.26f).h(grabP).b(1, 0));
-            add(K(RP_CHARGE, 0.45f).g(0.0f, 0.04f, 0.045f).gr(0.20f, -0.06f, -0.22f).h(-0.05f, 0.03f, -0.19f).hr(0.8f, 0, 0).b(1, 0));
-            add(K(RP_CHARGE, 0.62f).g(0.0f, 0.04f, 0.05f).gr(0.20f, -0.06f, -0.22f).h(-0.05f, 0.03f, -0.15f).hr(0.8f, 0, 0).b(1.25f, 0));
-            add(K(RP_CHARGE, 0.76f).g(0.0f, 0.04f, 0.04f).gr(0.19f, -0.06f, -0.2f).h(-0.05f, 0.03f, -0.19f).hr(0.8f, 0, 0).b(0, 0));
-            add(K(RP_CHARGE, 1.0f).g(0.0f, 0.035f, 0.035f).gr(0.15f, -0.05f, -0.15f).h(-0.04f, -0.05f, -0.2f).hr(0.6f, 0, 0).b(0, 0));
+            add(K(RP_CHARGE, 0.45f).g(0.0f, 0.04f, 0.045f).gr(0.20f, -0.06f, -0.22f).h(G.slideP).hr(0.8f, 0, 0).b(1, 0));
+            add(K(RP_CHARGE, 0.62f).g(0.0f, 0.04f, 0.05f).gr(0.20f, -0.06f, -0.22f).h(G.slideP + Vec3(0, 0, 0.04f)).hr(0.8f, 0, 0).b(1.25f, 0));
+            add(K(RP_CHARGE, 0.76f).g(0.0f, 0.04f, 0.04f).gr(0.19f, -0.06f, -0.2f).h(G.slideP).hr(0.8f, 0, 0).b(0, 0));
+            add(K(RP_CHARGE, 1.0f).g(0.0f, 0.035f, 0.035f).gr(0.15f, -0.05f, -0.15f).h(G.slideP + Vec3(0.01f, -0.08f, -0.01f)).hr(0.6f, 0, 0).b(0, 0));
         }
         add(K(RP_RETURN, 0.5f).g(0.0f, 0.02f, 0.02f).gr(0.08f, -0.03f, -0.08f).h(G.gripL + Vec3(0.0f, 0.02f, 0.0f)).b(0, 0));
         add(K(RP_RETURN, 1.0f));
@@ -266,6 +323,23 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_CHARGE, 0.0f).g(-0.02f, -0.05f, 0.03f).gr(0.04f, -0.09f, -0.20f).h(grabP).hr(grabR).b(1, 1));
         add(K(RP_CHARGE, 0.40f).g(-0.015f, -0.04f, 0.025f).gr(0.03f, -0.07f, -0.14f).h(-0.15f, -0.04f, -0.64f).hr(-0.2f, 0.8f, 0).b(0.6f, 1));
         add(K(RP_CHARGE, 1.0f).g(-0.01f, -0.03f, 0.02f).gr(0.02f, -0.05f, -0.08f).h(-0.04f, -0.05f, -0.74f).hr(0, 0.2f, 0).b(0, 0));
+        add(K(RP_RETURN, 1.0f));
+    } else if (wi == 6) {
+        // ---------------- M320: break the barrel open (hand on the foregrip rides down with it), take a round, load, close
+        Vec3 grabP = G.grabP, grabR = G.grabR;
+        add(K(RP_MAG_OUT, 0.0f).b(0, 0));
+        add(K(RP_MAG_OUT, 0.55f).g(-0.01f, -0.02f, 0.015f).gr(0.03f, -0.04f, -0.10f).h(0.0f, -0.15f, -0.72f).b(0, 0.55f));
+        add(K(RP_MAG_OUT, 1.0f).g(-0.02f, -0.03f, 0.02f).gr(0.04f, -0.06f, -0.14f).h(0.0f, -0.205f, -0.71f).b(0, 1));
+        add(K(RP_MAG_SWAP, 0.30f).g(-0.03f, -0.05f, 0.025f).gr(0.05f, -0.08f, -0.18f).h(-0.12f, -0.34f, -0.55f).hr(-0.9f, 0.3f, 0).b(0, 1));
+        add(K(RP_MAG_SWAP, 0.60f).g(-0.03f, -0.06f, 0.03f).gr(0.05f, -0.09f, -0.20f).h(-0.24f, -0.50f, -0.30f).hr(-0.5f, 0.5f, 0.2f).b(0, 1));
+        add(K(RP_MAG_SWAP, 1.0f).g(-0.03f, -0.05f, 0.03f).gr(0.05f, -0.09f, -0.20f).h(grabP + Vec3(0.01f, -0.14f, 0.12f)).hr(-0.15f, 0, 0).b(0, 1));
+        add(K(RP_MAG_IN, 0.60f).g(-0.03f, -0.05f, 0.03f).gr(0.05f, -0.09f, -0.20f).h(grabP + Vec3(0.0f, -0.04f, 0.07f)).hr(0, 0, 0).b(0, 1));
+        add(K(RP_MAG_IN, 0.90f).g(-0.03f, -0.05f, 0.03f).gr(0.05f, -0.09f, -0.20f).h(grabP).hr(grabR).b(0, 1));
+        add(K(RP_MAG_IN, 1.0f).g(-0.03f, -0.05f, 0.03f).gr(0.05f, -0.09f, -0.20f).h(grabP).hr(grabR).b(0, 1));
+        add(K(RP_CHARGE, 0.0f).g(-0.03f, -0.05f, 0.03f).gr(0.05f, -0.09f, -0.20f).h(grabP).hr(grabR).b(0, 1));
+        add(K(RP_CHARGE, 0.45f).g(-0.02f, -0.04f, 0.025f).gr(0.04f, -0.07f, -0.14f).h(0.0f, -0.17f, -0.66f).hr(-0.9f, 0, 0).b(0, 0.6f));
+        add(K(RP_CHARGE, 0.80f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.06f).h(0.0f, -0.10f, -0.72f).hr(G.restR).b(0, 0));
+        add(K(RP_CHARGE, 1.0f).h(G.gripL).hr(G.restR).b(0, 0));
         add(K(RP_RETURN, 1.0f));
     } else {
         add(K(RP_MAG_OUT, 0.0f));
@@ -314,6 +388,56 @@ Pose evalTrack(const Track& tr, const ReloadState& r, int wi) {
     return out;
 }
 
+// Shell loading: hand goes to the loading port, then each 0.5 s cycle = pouch -> port (the shell is committed when it reaches the port).
+const float SHELL_CYC = 0.5f;
+bool shellCycle(const ReloadState& r, float& c) {
+    float t0 = r.dur[RP_MAG_OUT], t1 = t0 + r.dur[RP_MAG_SWAP];
+    if (r.t < t0 || r.t >= t1) return false;
+    c = (r.t - t0) / SHELL_CYC;
+    c -= std::floor(c);
+    return true;
+}
+
+Pose evalShell(const ReloadState& r, int wi) {
+    Pose p = restPose(wi);
+    const Geo& G = geoFor(wi);
+    Vec3 port(0.01f, -0.10f, -0.42f), pouch(-0.22f, -0.46f, -0.25f), foreEnd = G.gripL;
+    float tOut = r.dur[RP_MAG_OUT], tSw = tOut + r.dur[RP_MAG_SWAP], tCh = tSw + r.dur[RP_CHARGE];
+    float k = 0;                       // 0 = rest pose, 1 = full loading pose (gun tilt)
+    Vec3 hp = foreEnd, hr(0, 0, 0);
+    float pump = 0;
+    if (r.t < tOut) {
+        float u = sm01(r.t / std::max(tOut, 1e-4f));
+        k = u; hp = lerp(foreEnd, port, u); hr = Vec3(-1.2f * u, 0, 0);
+    } else if (r.t < tSw) {
+        k = 1;
+        float c; shellCycle(r, c);
+        float d = 0.5f - 0.5f * std::cos(2.0f * PI * c);                   // 0 at the port, 1 at the pouch
+        hp = lerp(port, pouch, d); hr = Vec3(-1.2f + 0.6f * d, 0.4f * d, 0.2f * d);
+    } else if (r.t < tCh) {            // rack the pump (empty reloads)
+        float u = clampf((r.t - tSw) / std::max(r.dur[RP_CHARGE], 1e-4f), 0.0f, 1.0f);
+        float mv = sm01(u / 0.35f);                                         // hand travels from the port to the fore-end
+        k = 1.0f - 0.6f * mv;
+        pump = sm01((u - 0.35f) / 0.25f) * (1.0f - sm01((u - 0.65f) / 0.25f));
+        hp = lerp(port, foreEnd, mv); hp.z += pump * 0.14f; hr = Vec3(-1.2f * (1.0f - mv), 0, 0);
+    } else {
+        float tot = r.total;
+        float u = clampf((r.t - tCh) / std::max(tot - tCh, 1e-4f), 0.0f, 1.0f);
+        float e = sm01(u);
+        bool afterRack = r.dur[RP_CHARGE] > 0;
+        Vec3 from = afterRack ? foreEnd : port;
+        k = afterRack ? 0.4f * (1.0f - e) : 1.0f - e;
+        hp = lerp(from, foreEnd, e); hr = Vec3(afterRack ? 0.0f : -1.2f * (1.0f - e), 0, 0);
+    }
+    float kk = sm01(k);
+    p.v[GPX] = -0.05f * kk; p.v[GPY] = -0.07f * kk; p.v[GPZ] = 0.04f * kk;
+    p.v[GRX] = 0.12f * kk; p.v[GRY] = -0.12f * kk; p.v[GRZ] = -0.42f * kk;     // gun canted so the port faces the camera
+    p.v[HPX] = hp.x; p.v[HPY] = hp.y; p.v[HPZ] = hp.z;
+    p.v[HRX] = hr.x; p.v[HRY] = hr.y; p.v[HRZ] = hr.z;
+    p.v[B0] = pump;
+    return p;
+}
+
 enum { MM_SEATED = 0, MM_HAND, MM_HIDDEN };
 
 int magMode(int wi, const WeaponState& w) {
@@ -322,6 +446,10 @@ int magMode(int wi, const WeaponState& w) {
     if (!w.reloading) return seated;
     const ReloadProfile& p = reloadProfile(wi);
     const ReloadState& r = w.rl;
+    if (p.shell) {                      // a shell is in the hand on the way from the pouch to the port
+        float c;
+        return (shellCycle(r, c) && c >= 0.5f) ? MM_HAND : MM_HIDDEN;
+    }
     switch (r.phase) {
         case RP_MAG_OUT: {
             if (g.roundsMag) return MM_HIDDEN;
@@ -366,7 +494,7 @@ Vec3 Game::vmDirToWorld(const Vec3& d) const {
 void Game::buildViewmodelExtras() {
     if (vm.extrasBuilt) return;
     vm.extrasBuilt = true;
-    for (int w = 0; w < 4; w++) {
+    for (int w = 0; w < WEAPON_COUNT; w++) {
         MeshBuilder m;
         buildViewMagazine(m, w);
         vmMag[w] = m.build();
@@ -383,20 +511,33 @@ void Game::cancelReload() {
         if (weapons[i].reloading || weapons[i].rl.phase != RP_NONE) reloadCancel(weapons[i]);
 }
 
+void Game::ejectCasing() {
+    if (!vm.poseValid) return;
+    Vec3 gr = normalize(vmDirToWorld(vm.model.transformDir(Vec3(1, 0, 0))));
+    Vec3 gu = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 1, 0))));
+    spawnCasing(vmToWorld(vm.ejectV), gr * rndRange(2.0f, 3.6f) + gu * rndRange(1.3f, 2.4f) + player.vel * 0.5f, curWeapon);   // fx code, game_update.cpp
+}
+
 void Game::handleReloadEvents(int ev) {
     if (!ev) return;
     int wi = curWeapon;
-    float pitch = 1.0f;
+    bool shell = reloadProfile(wi).shell;
     if (ev & RE_BOLT_OPEN) audio.play(SND_BOLT, 0.55f, 0.0f, 0.95f);
-    if (ev & RE_MAG_CLEAR) audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, wi == 2 ? 0.8f : 1.0f);
+    if (ev & RE_MAG_CLEAR) {
+        audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, (wi == 2 || wi == 6) ? 0.8f : (shell ? 1.2f : 1.0f));
+        if (wi == 6) ejectCasing();            // break-open: the spent 40mm case pops out
+    }
     if (ev & RE_DROP_MAG) spawnDroppedMag();
+    if (ev & RE_SHELL) audio.play(SND_MAG_IN, 0.45f, 0.0f, 1.35f);
     if (ev & RE_COMMIT) {
-        if (reloadProfile(wi).magKind == 1) { audio.play(SND_MAG_IN, 0.5f, 0.0f, 1.25f); }
-        else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : pitch);
+        if (shell) {}
+        else if (reloadProfile(wi).magKind == 1) audio.play(SND_MAG_IN, 0.5f, 0.0f, wi == 6 ? 0.8f : 1.25f);
+        else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : (wi == 7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
-        if (wi == 1) audio.play(SND_SLIDE, 0.55f);
-        else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : 1.05f);
+        if (wi == 1 || wi == 9 || wi == 6) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : (wi == 6 ? 0.7f : 1.0f));
+        else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : (shell ? 0.75f : 1.05f));
+        if (shell) ejectCasing();
     }
 }
 
@@ -611,8 +752,9 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- reload track
     Pose P = restPose(wi);
-    if (w.reloading && def.kind == 0 && w.rl.phase != RP_NONE)
-        P = evalTrack(trackFor(wi, w.rl.empty), w.rl, wi);
+    bool shellRl = reloadProfile(wi).shell;
+    if (w.reloading && (def.kind == 0 || def.kind == 2) && w.rl.phase != RP_NONE)
+        P = shellRl ? evalShell(w.rl, wi) : evalTrack(trackFor(wi, w.rl.empty), w.rl, wi);
     pos.x += P.v[GPX]; pos.y += P.v[GPY]; pos.z += P.v[GPZ];
     rotX += P.v[GRX]; rotY += P.v[GRY]; rotZ += P.v[GRZ];
 
@@ -639,11 +781,25 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- extras: slide / bolt
     vm.slideBack = 0; vm.boltBack = 0; vm.boltRot = 0;
-    bool trackOn = w.reloading && def.kind == 0;
-    if (wi == 1) {
-        if (trackOn) vm.slideBack = P.v[B0] * 0.036f;
-        else if (w.mag == 0) vm.slideBack = 0.036f;
-        else vm.slideBack = clampf(vmKick * 0.06f, 0.0f, 0.04f);
+    bool trackOn = w.reloading && (def.kind == 0 || def.kind == 2);
+    vm.pumpBack = 0;
+    if (geo.slideTravel > 0.0f) {
+        if (trackOn) vm.slideBack = P.v[B0] * geo.slideTravel;
+        else if (w.mag == 0) vm.slideBack = geo.slideTravel;
+        else vm.slideBack = clampf(vmKick * 0.06f, 0.0f, geo.slideTravel + 0.004f);
+    } else if (wi == 5) {
+        if (trackOn) vm.pumpBack = P.v[B0];
+        else if (w.cooldown > 0.0f && !w.reloading) {          // pump rack after every shot: back, eject the shell, forward
+            float total = 60.0f / std::max(def.rpm, 1.0f);
+            float u = clampf(1.0f - w.cooldown / total, 0.0f, 1.0f);
+            vm.pumpBack = smoothstepf(0.12f, 0.32f, u) * (1.0f - smoothstepf(0.40f, 0.62f, u));
+            if (!vm.pumpSnd1 && u > 0.24f) { vm.pumpSnd1 = true; audio.play(SND_BOLT, 0.6f, 0.0f, 0.72f); ejectCasing(); }
+            if (!vm.pumpSnd2 && u > 0.52f) { vm.pumpSnd2 = true; audio.play(SND_SLIDE, 0.55f, 0.0f, 0.78f); }
+        }
+        if (w.cooldown <= 0.0f) { vm.pumpSnd1 = vm.pumpSnd2 = false; }
+        if (!trackOn) P.v[HPZ] += vm.pumpBack * 0.14f;          // the left hand rides the fore-end
+    } else if (wi == 6) {
+        if (trackOn) vm.boltRot = P.v[B1];
     } else if (wi == 3) {
         if (trackOn) { vm.boltBack = P.v[B0]; vm.boltRot = P.v[B1]; }
         else if (w.cooldown > 0.0f) {
@@ -672,7 +828,8 @@ void Game::updateViewmodel(float dtIn) {
         Vec3 wrist = vm.handM.transformPoint(cuffLocal);
         Vec3 dRigid = normalize(vm.handM.transformDir(geo.sleeveLocal));
         Vec3 dAnch = normalize(anchor - wrist);
-        Vec3 dFin = normalize(lerp(dRigid, dAnch, 0.60f));
+        float hrMag = std::sqrt(hrot.x * hrot.x + hrot.y * hrot.y + hrot.z * hrot.z);
+        Vec3 dFin = normalize(lerp(dRigid, dAnch, lerpf(0.60f, 0.90f, clampf(hrMag / 1.4f, 0.0f, 1.0f))));
         Vec3 ax = cross(dRigid, dFin);
         float sn = length(ax), cs = clampf(dot(dRigid, dFin), -1.0f, 1.0f);
         Mat4 Rsl;
@@ -743,6 +900,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set3f("uFlashPos", vm.muzzleV);
     vmShader.set3f("uFlashColor", Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
+    vmShader.set1f("uLightScale", vmLightScale + flashLevel * 0.30f);      // dark maps (night / indoor) dim the gun; the flashlight lights it back up
 
     Texture* vmTex[VMM_COUNT] = {&texMetal, &texMetal, &texMetal, &texWhite, &texCamo};   // hands/gloves/skin use a flat albedo
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
@@ -781,8 +939,12 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
-    if (wi == 1) {
-        drawPart(vmExtra[1], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, 0.35f);
+    if (geo.slideTravel > 0.0f) {
+        drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, 0.35f);
+    } else if (wi == 5) {
+        drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), texMetal.id, 0.55f);
+    } else if (wi == 6) {
+        drawPart(vmExtra[6], model * Mat4::translation(Vec3(0, 0.004f, -0.52f)) * Mat4::rotationX(-vm.boltRot * 0.55f), texMetal.id, 0.35f);
     } else if (wi == 2) {
         static float spin = 0.0f, spinSpeed = 0.0f;
         bool firing = mouseDown[0] && weapons[2].mag > 0 && !weapons[2].reloading && state == ST_PLAY;
@@ -807,6 +969,10 @@ float Game::adsDuration(int w) const {
         case 1: return 0.18f;     // pistol
         case 2: return 0.28f;     // minigun
         case 3: return 0.28f;     // sniper
+        case 5: return 0.26f;     // shotgun
+        case 6: return 0.30f;     // launcher
+        case 7: return 0.17f;     // SMG
+        case 9: return 0.14f;     // hand cannon: quick to raise
         default: return 0.22f;
     }
 }
@@ -828,7 +994,7 @@ void Game::updateAds(float dt) {
     float step = dt / adsDuration(curWeapon);
     if (adsT < target) adsT = std::min(target, adsT + step);
     else adsT = std::max(target, adsT - step * 1.25f);
-    bool dbg = vm.dbgAds >= 0.0f && def.kind == 0;
+    bool dbg = vm.dbgAds >= 0.0f && (def.kind == 0 || def.kind == 2);
     if (dbg) { adsT = vm.dbgAds; aiming = adsT > 0.001f; }
     float adsE = adsCurve(adsT);
 
@@ -845,7 +1011,7 @@ void Game::updateAds(float dt) {
     if (adsT <= 0.001f && !aiming) vm.zoomStep = 0;
 
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
-    float baseT = 80.0f + (player.sprinting ? 4.0f : 0.0f);
+    float baseT = g_set.fov + (player.sprinting ? 4.0f : 0.0f);   // hip FOV from the settings
     float zt = def.adsFov;
     if (curWeapon == 0) zt = 34.0f;                         // M4 ACOG: ~2.5x narrower than hip
     if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
@@ -857,7 +1023,7 @@ void Game::updateAds(float dt) {
 
     // breathing sway of the aim through the scope (applied to the real view, so the reticle stays honest); Shift holds breath
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    bool hold = vm.scoped && style == 2 && keys[VK_SHIFT] && vm.breath > 0.0f && vm.breathLock <= 0.0f;
+    bool hold = vm.scoped && style == 2 && actDown(ACT_SPRINT) && vm.breath > 0.0f && vm.breathLock <= 0.0f;
     if (hold) {
         vm.breath -= dt / 4.0f;
         if (vm.breath <= 0.0f) { vm.breath = 0.0f; vm.breathLock = 2.0f; hold = false; }
@@ -895,6 +1061,20 @@ void Game::drawAdsOverlay() {
     if (adsE > 0.01f) {
         hud.setTexture(texVignette.id);
         hud.rectTex(0, 0, W, H, 0, 0, 1, 1, Vec4(0.01f, 0.015f, 0.02f, adsE * 0.24f * (1.0f - scopeFade)));
+    }
+    if (!vm.dotTex) {
+        vm.dotTex = makeMaskTex(64, [](float nx, float ny) {
+            float r = std::sqrt(nx * nx + ny * ny);
+            float core = 1.0f - smoothstepf(0.10f, 0.16f, r);
+            float glow = std::exp(-(r * r) / (0.20f * 0.20f)) * 0.55f;
+            return std::max(core, glow) * (1.0f - smoothstepf(0.85f, 1.0f, r));
+        });
+    }
+    // red-dot optic on the MP7: lit dot at the exact view centre (the sight axis is on the view axis)
+    if (WEAPONS[curWeapon].optic == 1 && curWeapon != 0 && adsE > 0.5f && scopeFade < 0.01f) {
+        float a = adsCurve((adsE - 0.5f) / 0.4f);
+        hud.setTexture(vm.dotTex);
+        hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
     }
     if (scopeFade <= 0.001f) return;
     float f = scopeFade;

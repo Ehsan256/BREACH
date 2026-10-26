@@ -26,7 +26,7 @@ void Game::render() {
     static int dbg = -1;   // MW4_DBG bits for profiling: 4 = skip shadow pass, 8 = skip level, 16 = skip enemies
     if (dbg < 0) { const char* d = getenv("MW4_DBG"); dbg = d ? atoi(d) : 0; }
     shadow.begin();
-    if (!(dbg & 4)) drawShadowCasters();
+    if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
     shadow.end(width, height);
 
     if (usePost) {
@@ -49,9 +49,12 @@ void Game::render() {
     Vec3 fwd;
 
     if (state == ST_MENU) {
-        camPos = Vec3(-8.0f, 3.9f, 30.0f);
+        // slow pendulum sweep around the compound (menuAngle advances 0.055 rad/s)
         float a = menuAngle;
-        fwd = normalize(Vec3(-0.30f + std::sin(a) * 0.22f, -0.075f, -1.0f));
+        float th = 0.12f + 0.43f * (0.5f - 0.5f * std::cos(a * 1.3f));   // 0.12 .. 0.55 rad, one-sided (the other side runs into a building)
+        camPos = Vec3(-8.0f + std::sin(th) * 26.0f, 3.9f + 0.9f * (0.5f - 0.5f * std::cos(th * 2.0f)) + 0.25f * std::sin(a * 0.9f), 30.0f - (1.0f - std::cos(th)) * 14.0f);
+        Vec3 look(-20.0f - std::sin(th) * 34.0f, 0.9f, -10.0f);
+        fwd = normalize(look - camPos);
         proj = Mat4::perspective(deg2rad(62.0f), (float)width / height, 0.08f, 400.0f);
     } else {
         camPos = cameraPos();
@@ -81,8 +84,23 @@ void Game::render() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     if (!(dbg & 128)) {
+        fx.camPos = camPos;
+        static int fxTime = -1;      // MW4_FXTIME=1: log the cost of the decal + particle pass (glFinish-bracketed, so it is GPU+CPU wall time)
+        if (fxTime < 0) fxTime = getenv("MW4_FXTIME") ? 1 : 0;
+        LARGE_INTEGER t0, t1;
+        if (fxTime) { glFinish(); QueryPerformanceCounter(&t0); }
         fx.drawDecals(vp, texHole.id);
         fx.draw(vp, right, up, texSoft.id, texMuzzle.id, texFlash.id, texWhite.id);
+        if (fxTime) {
+            glFinish(); QueryPerformanceCounter(&t1);
+            static double acc = 0; static int cnt = 0, pMax = 0;
+            acc += (double)(t1.QuadPart - t0.QuadPart) / (double)perfFreq.QuadPart;
+            pMax = std::max(pMax, (int)fx.ps.size());
+            if (++cnt == 240) {
+                logLine("fxtime: decal+particle pass avg %.3f ms over %d frames (max particles %d, decals now %d)", acc / cnt * 1000.0, cnt, pMax, (int)fx.decals.size());
+                acc = 0; cnt = 0; pMax = 0;
+            }
+        }
     }
 
     // ---- viewmodel
@@ -91,7 +109,7 @@ void Game::render() {
     if (usePost) {
         post.quality = gfxQuality;
         post.bloomAmt = gfxBloom;
-        post.end(Vec4(1.0f, 1.0f, 1.0f, 1.0f), Vec3(0.02f, 0.02f, 0.03f), gfxVignette, gameTime, gfxExposure);
+        post.end(Vec4(1.0f, 1.0f, 1.0f, 1.0f - lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), gfxVignette, gameTime, gfxExposure);   // grade.w = saturation weight (low-health desaturation)
         glViewport(0, 0, width, height);
         glEnable(GL_DEPTH_TEST);
     }
@@ -100,6 +118,8 @@ void Game::render() {
     if (!(dbg & 64)) {
         hud.begin(width, height);
         drawHUD(vp);
+        drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
+        drawFps();               // menu.cpp: optional FPS counter (settings)
         hud.end();
     }
 }
@@ -123,6 +143,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set1f("uTime", gameTime);
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
+    skyShader.set1f("uNight", skyNight);
     glBindVertexArray(skyVao);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
     glBindVertexArray(0);
@@ -162,7 +183,24 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.set3f("uFogColor", fogColor);
     sceneShader.set1f("uFogDensity", fogDensity);
     sceneShader.setMat4("uShadowVP", shadowVP);
-    sceneShader.set1i("uShadowOn", shadow.tex ? 1 : 0);
+    sceneShader.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
+    sceneShader.set1f("uEmissive", 0.0f);
+    {   // dark maps: nearest lamps / muzzle flashes as real point lights (pointLimit = 0 on the day maps: unchanged), plus the flashlight cone
+        int pc = std::min(pointCount, pointLimit);
+        sceneShader.set1i("uPointCount", pc);
+        if (pc > 0) {
+            glUniform4fv(sceneShader.u("uPointPos"), pc, pointPos);
+            glUniform3fv(sceneShader.u("uPointColor"), pc, pointColor);
+        }
+        if (flashLevel > 0.01f && state != ST_MENU) {
+            Vec3 f = cameraForward(), r = cameraRight(), u = cross(r, f);
+            sceneShader.set3f("uSpotPos", camPos + r * 0.16f - u * 0.14f + f * 0.25f);
+            sceneShader.set3f("uSpotDir", f);
+            sceneShader.set1f("uSpotI", flashLevel);
+        } else {
+            sceneShader.set1f("uSpotI", 0.0f);
+        }
+    }
     sceneShader.set1i("uShadowTaps", gfxQuality >= 2 ? 8 : (gfxQuality == 1 ? 4 : 1));
     sceneShader.set1i("uTonemap", postEnabled ? 0 : 1);
     sceneShader.set1i("uFaceMask", 0);
@@ -232,29 +270,64 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
             drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.32f, 0.24f, 0.28f), Vec3(0.82f, 0.84f, 0.80f), spin);
             drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.24f, 0.09f, 0.30f), Vec3(0.78f, 0.12f, 0.10f), spin);
             drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.09f, 0.24f, 0.30f), Vec3(0.78f, 0.12f, 0.10f), spin);
+        } else if (p.type == 3) {          // armor vest: dark plate carrier with a blue trim
+            drawCube(p.pos + Vec3(0, bob + 0.06f, 0), Vec3(0.42f, 0.40f, 0.20f), Vec3(0.16f, 0.22f, 0.34f), spin);
+            drawCube(p.pos + Vec3(0, bob + 0.08f, 0), Vec3(0.30f, 0.26f, 0.24f), Vec3(0.30f, 0.52f, 0.95f), spin);
+            drawCube(p.pos + Vec3(0, bob + 0.28f, 0), Vec3(0.36f, 0.04f, 0.22f), Vec3(0.55f, 0.78f, 1.0f), spin);
         } else {
             drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.46f, 0.30f, 0.38f), Vec3(0.24f, 0.32f, 0.22f), spin);
             drawCube(p.pos + Vec3(0, bob + 0.16f, 0), Vec3(0.30f, 0.03f, 0.22f), Vec3(0.96f, 0.74f, 0.18f), spin);
             drawCube(p.pos + Vec3(0, bob, 0), Vec3(0.10f, 0.30f, 0.38f), Vec3(0.90f, 0.68f, 0.15f), spin);
+            if (p.armor > 0.0f) drawCube(p.pos + Vec3(0, bob + 0.22f, 0), Vec3(0.20f, 0.07f, 0.16f), Vec3(0.40f, 0.65f, 1.0f), spin);   // blue plate = armor inside
         }
     }
 
     for (auto& g : grenadesList) {
-        Mat4 m = Mat4::translation(g.pos) * Mat4::scaling(Vec3(0.11f, 0.13f, 0.11f));
+        Mat4 m = Mat4::translation(g.pos) * (g.impact ? Mat4::scaling(Vec3(0.055f, 0.055f, 0.10f)) : Mat4::scaling(Vec3(0.11f, 0.13f, 0.11f)));
         sceneShader.setMat4("uModel", m);
         sceneShader.set3f("uBaseColor", Vec3(0.20f, 0.24f, 0.16f));
         sphereMesh.draw();
     }
 
+    if (!casings.empty()) {
+        // per-weapon spent-case meshes (lathes about +Y, vertex-coloured brass / red hull), built once on first use
+        static Mesh casMesh[CAS_COUNT];
+        static bool casBuilt = false;
+        if (!casBuilt) {
+            casBuilt = true;
+            const Vec3 brass(1.0f, 0.74f, 0.28f), brassDk(0.80f, 0.55f, 0.18f), red(0.78f, 0.07f, 0.05f);
+            auto lathe = [](MeshBuilder& mb, const std::vector<Vec2>& prof, const Vec3& col) { mb.addLathe(prof, 10, col, Vec3(0, 0, 0), true, 0.05f); };
+            { MeshBuilder mb;   // rifle brass: rimmed base, tapered neck, bullet-less mouth
+                lathe(mb, {Vec2(0.0f, -0.026f), Vec2(0.0072f, -0.026f), Vec2(0.0072f, -0.024f), Vec2(0.0062f, -0.0235f), Vec2(0.0062f, 0.008f), Vec2(0.0042f, 0.020f), Vec2(0.0042f, 0.026f), Vec2(0.0034f, 0.026f), Vec2(0.0034f, 0.021f), Vec2(0.0f, 0.021f)}, brass);
+                casMesh[CAS_RIFLE] = mb.build(); }
+            { MeshBuilder mb;   // pistol brass: short straight case
+                lathe(mb, {Vec2(0.0f, -0.0105f), Vec2(0.0068f, -0.0105f), Vec2(0.0068f, -0.0095f), Vec2(0.0060f, -0.009f), Vec2(0.0060f, 0.0105f), Vec2(0.0052f, 0.0105f), Vec2(0.0052f, 0.0085f), Vec2(0.0f, 0.0085f)}, brass);
+                casMesh[CAS_PISTOL] = mb.build(); }
+            { MeshBuilder mb;   // 12 gauge: brass base cup + red plastic hull
+                lathe(mb, {Vec2(0.0f, -0.035f), Vec2(0.0150f, -0.035f), Vec2(0.0150f, -0.032f), Vec2(0.0132f, -0.031f), Vec2(0.0132f, -0.006f), Vec2(0.0f, -0.006f)}, brass);
+                lathe(mb, {Vec2(0.0f, -0.006f), Vec2(0.0130f, -0.006f), Vec2(0.0130f, 0.033f), Vec2(0.0118f, 0.035f), Vec2(0.0f, 0.035f)}, red);
+                casMesh[CAS_SHOTGUN] = mb.build(); }
+            { MeshBuilder mb;   // 40mm launcher case: wide and stubby
+                lathe(mb, {Vec2(0.0f, -0.030f), Vec2(0.0230f, -0.030f), Vec2(0.0230f, -0.027f), Vec2(0.0205f, -0.026f), Vec2(0.0205f, 0.028f), Vec2(0.0185f, 0.030f), Vec2(0.0185f, 0.026f), Vec2(0.0f, 0.026f)}, brassDk);
+                casMesh[CAS_40MM] = mb.build(); }
+            { MeshBuilder mb;   // heavy pistol / sniper case: thicker, longer
+                lathe(mb, {Vec2(0.0f, -0.030f), Vec2(0.0115f, -0.030f), Vec2(0.0115f, -0.028f), Vec2(0.0100f, -0.0275f), Vec2(0.0100f, 0.012f), Vec2(0.0072f, 0.024f), Vec2(0.0072f, 0.030f), Vec2(0.0060f, 0.030f), Vec2(0.0060f, 0.025f), Vec2(0.0f, 0.025f)}, brass);
+                casMesh[CAS_HEAVY] = mb.build(); }
+        }
+        sceneShader.set1i("uUseTex", 0);
+        sceneShader.set3f("uBaseColor", Vec3(1.0f, 1.0f, 1.0f));
+        sceneShader.set1f("uSpecular", 0.55f);
+        for (auto& c : casings) {
+            Mat4 m;
+            if (c.rest) m = Mat4::translation(c.pos) * Mat4::rotationY(c.rot.y) * Mat4::rotationX(1.5708f);   // lying flat
+            else m = Mat4::translation(c.pos) * Mat4::rotationX(c.rot.x) * Mat4::rotationY(c.rot.y) * Mat4::rotationZ(c.rot.z);
+            sceneShader.setMat4("uModel", m);
+            casMesh[clampInt(c.kind, 0, CAS_COUNT - 1)].draw();
+        }
+        sceneShader.set1f("uSpecular", 0.02f);
+    }
     glBindTexture(GL_TEXTURE_2D, texMetal.id);
     sceneShader.set1i("uUseTex", 1);
-    for (auto& c : casings) {
-        Mat4 m = Mat4::translation(c.pos) * Mat4::rotationX(c.rot.x) * Mat4::rotationY(c.rot.y) *
-                 Mat4::rotationZ(c.rot.z) * Mat4::scaling(Vec3(0.030f, 0.030f, 0.075f));
-        sceneShader.setMat4("uModel", m);
-        sceneShader.set3f("uBaseColor", Vec3(1.65f, 1.25f, 0.50f));
-        cubeMesh.draw();
-    }
     drawDroppedMags();      // viewmodel.cpp
 
     sceneShader.set1i("uUseTex", 0);
@@ -263,6 +336,25 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         sceneShader.setMat4("uModel", m);
         sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f));
         cubeMesh.draw();
+    }
+
+    // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
+    if (glowMesh.indexCount) {
+        sceneShader.set1f("uEmissive", 1.0f);
+        sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
+        sceneShader.setMat4("uModel", Mat4());
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(-1.0f, -2.0f);
+        glowMesh.draw();
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glEnable(GL_CULL_FACE);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        sceneShader.set1f("uEmissive", 0.0f);
     }
 }
 
@@ -277,16 +369,23 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
 
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
     for (auto& e : enemies) {
-        EnemyLook look = enemyLookFor(e.faceId, e.seed);
+        EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
         if (e.zombie) {
             bool brute = e.zKind == 2;
-            look.col[SL_SKIN] = brute ? Vec3(0.30f, 0.33f, 0.26f) : Vec3(0.33f, 0.42f, 0.30f);
-            look.col[SL_UNI] = brute ? Vec3(0.22f, 0.16f, 0.14f) : Vec3(0.20f, 0.21f, 0.17f);
+            if (e.zKind <= ZK_BRUTE) {
+                look.col[SL_SKIN] = brute ? Vec3(0.30f, 0.33f, 0.26f) : Vec3(0.33f, 0.42f, 0.30f);
+                look.col[SL_UNI] = brute ? Vec3(0.22f, 0.16f, 0.14f) : Vec3(0.20f, 0.21f, 0.17f);
+            }
             look.col[SL_UNI2] = Vec3(0.15f, 0.16f, 0.13f);
             look.col[SL_VEST] = Vec3(0.13f, 0.13f, 0.12f);
             look.col[SL_BOOT] = Vec3(0.09f, 0.08f, 0.07f);
             look.col[SL_GEAR] = Vec3(0.12f, 0.11f, 0.10f);
             look.col[SL_GLOVE] = look.col[SL_SKIN];
+        }
+        if (!e.alive) look.col[SL_ACCENT] = look.col[SL_ACCENT] * 0.12f;                 // lights go out
+        else if (e.tele > 0.0f || e.swell > 0.0f) {                                       // telegraphs: markings flare (boss wind-up, sniper laser, exploder swell)
+            float pulse = 0.5f + 0.5f * std::sin(gameTime * (e.swell > 0.0f ? 26.0f : 34.0f));
+            look.col[SL_ACCENT] = look.col[SL_ACCENT] * (1.0f + 1.6f * std::max(e.tele, e.swell) * (0.5f + pulse));
         }
         float flash = e.hitFlash > 0.0f ? clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.75f : 0.0f;
         bool dead = !e.alive;
@@ -309,6 +408,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     }
 
     drawNetPlayers();
+    drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
     if (faceSheetOk) {
         glActiveTexture(GL_TEXTURE0);
@@ -327,7 +427,11 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             if (!faceMeshes[fid].indexCount) continue;
             Mat4 m = enemyHeadMatrix(e, gameTime);
             Vec3 tint(1.02f, 1.0f, 0.97f);
-            if (e.zombie) tint = e.zKind == 2 ? Vec3(0.62f, 0.70f, 0.54f) : Vec3(0.72f, 0.86f, 0.64f);
+            if (e.zombie) {
+                static const Vec3 zt[ZK_COUNT] = { Vec3(0.72f, 0.86f, 0.64f), Vec3(0.72f, 0.86f, 0.64f), Vec3(0.62f, 0.70f, 0.54f),
+                                                   Vec3(0.78f, 1.00f, 0.50f), Vec3(0.60f, 0.62f, 0.56f), Vec3(1.00f, 0.82f, 0.48f) };
+                tint = zt[clampInt(e.zKind, 0, ZK_COUNT - 1)];
+            }
             if (e.hitFlash > 0.0f)
                 tint = lerp(tint, Vec3(1.0f, 0.30f, 0.22f), clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.85f);
             if (!e.alive) tint *= 0.6f;
@@ -359,6 +463,7 @@ void Game::drawHUD(const Mat4& vp) {
     }
     if (state == ST_PAUSE) {
         drawPause();
+        if (keys[VK_TAB]) drawScoreboard();
         return;
     }
 
@@ -366,14 +471,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (player.damageFlash > 0.001f) {
         hud.rect(0, 0, W, H, Vec4(0.55f, 0.04f, 0.02f, player.damageFlash * 0.30f));
     }
-    if (player.health < 35.0f && state == ST_PLAY) {
-        float p = (35.0f - player.health) / 35.0f;
-        float a = p * (0.16f + 0.07f * std::sin(gameTime * 5.0f));
-        hud.rect(0, 0, W, H * 0.10f, Vec4(0.45f, 0.02f, 0.01f, a));
-        hud.rect(0, H * 0.90f, W, H * 0.10f, Vec4(0.45f, 0.02f, 0.01f, a));
-        hud.rect(0, 0, W * 0.08f, H, Vec4(0.45f, 0.02f, 0.01f, a));
-        hud.rect(W * 0.92f, 0, W * 0.08f, H, Vec4(0.45f, 0.02f, 0.01f, a));
-    }
+    drawLowHealthFx();      // hud_fx.cpp: pulsing red vignette (heartbeat), pickup flashes
 
     drawAdsOverlay();       // viewmodel.cpp: ADS vignette, red dot, scope mask + reticle
     drawCompass();
@@ -393,7 +491,6 @@ void Game::drawHUD(const Mat4& vp) {
             hud.rect(sx - 26, sy + 19, 52, 4, Vec4(0, 0, 0, 0.6f));
             hud.rect(sx - 26, sy + 19, 52 * hf, 4, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
         }
-        if (keys[VK_TAB]) drawScoreboard();
     }
 
     // score block
@@ -434,6 +531,16 @@ void Game::drawHUD(const Mat4& vp) {
     hud.rect(hx, hy + 16, hbw, 4, Vec4(0, 0, 0, 0.45f));
     hud.rect(hx, hy + 16, hbw * player.stamina, 4, Vec4(0.55f, 0.72f, 0.88f, 0.75f));
 
+    // armor (vest): bar under the health bar, only while a vest is worn
+    if (player.armor > 0.5f) {
+        float ar = clampf(player.armor / ARMOR_MAX, 0.0f, 1.0f);
+        float ay0 = hy + 24.0f;
+        hud.rect(hx - 2, ay0 - 2, hbw + 4, 12, Vec4(0, 0, 0, 0.55f));
+        hud.rect(hx, ay0, hbw * ar, 8, Vec4(0.38f, 0.66f, 1.0f, 0.95f));
+        for (int i = 0; i < 8; i++) hud.rect(hx + hbw * (i / 8.0f), ay0, 1.5f, 8, Vec4(0, 0, 0, 0.45f));
+        hud.text(fontSmall, hx + hbw + 16, ay0 - 8, 0.46f, Vec4(0.55f, 0.76f, 1.0f, 1), "ARMOR " + num((int)std::ceil(player.armor)));
+    }
+
     // weapon / ammo
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
@@ -448,7 +555,9 @@ void Game::drawHUD(const Mat4& vp) {
         float rw = fontSmall.measure(rest, 0.72f);
         float total = mw + rw;
         float axx = ax - total;
-        Vec4 magCol = w.mag <= std::max(1, def.magSize / 6) ? C_RED : C_WHITE;
+        Vec4 magCol = C_WHITE;
+        if (w.mag == 0) magCol = Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.35f);       // empty: red, blinking
+        else if (w.mag < def.magSize * 0.30f) magCol = Vec4(1.0f, 0.72f, 0.18f, 1.0f);                                 // under 30%: amber
         hud.text(fontBig, axx, ay, 0.78f, magCol, mags);
         hud.text(fontSmall, axx + mw + 6, ay + 30, 0.72f, C_DIM, rest);
         if (w.mag == 0 && w.reserve == 0)
@@ -462,10 +571,23 @@ void Game::drawHUD(const Mat4& vp) {
         hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
     }
 
-    std::string slots = "[1] M4A1   [2] G22   [3] M134   [4] M24   [5] KATANA   [G] FRAG";
+    std::string slots;
+    for (int i = 0; i < WEAPON_COUNT; i++) slots += std::string("[") + (i < 9 ? char('1' + i) : '0') + "] " + WEAPON_SHORT[i] + "  ";
+    slots += "[G] FRAG";
     hud.text(fontSmall, W - 44 - fontSmall.measure(slots, 0.48f), H - 168, 0.48f, C_DIM, slots);
     (void)def;
 
+    if (w.reloading && scopeFade < 0.5f) {
+        hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, Vec4(0.98f, 0.72f, 0.24f, 0.9f), "RELOADING");
+    } else if (!w.reloading && def.kind != 1 && def.magSize > 1 && w.mag < def.magSize * 0.30f && scopeFade < 0.5f && state == ST_PLAY) {
+        bool empty = w.mag == 0;
+        float blink = empty ? (std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.3f) : 0.9f;
+        if (w.reserve > 0)
+            hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, empty ? Vec4(C_RED.x, C_RED.y, C_RED.z, blink) : Vec4(1.0f, 0.72f, 0.18f, blink),
+                         std::string(empty ? "RELOAD  [" : "LOW AMMO  -  RELOAD  [") + keyName(g_set.key[ACT_RELOAD]) + "]");
+        else if (!empty)
+            hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, Vec4(1.0f, 0.72f, 0.18f, blink), "LOW AMMO");
+    }
     if (w.reloading) {
         float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
         hud.rect(W - 244, H - 52, 200, 7, Vec4(0, 0, 0, 0.6f));
@@ -482,46 +604,12 @@ void Game::drawHUD(const Mat4& vp) {
     float len = 9.0f;
     float adsE = adsCurve(adsT);
     float chA = 0.92f * (1.0f - adsCurve(adsE / 0.55f)) * (1.0f - scopeFade);   // hip crosshair fades out during the transition
-    Vec4 chc(0.90f, 0.93f, 0.92f, chA);
-    if (chA > 0.03f) {
-        hud.line(cx, cy - gap - len, cx, cy - gap, 1.6f, chc);
-        hud.line(cx, cy + gap, cx, cy + gap + len, 1.6f, chc);
-        hud.line(cx - gap - len, cy, cx - gap, cy, 1.6f, chc);
-        hud.line(cx + gap, cy, cx + gap + len, cy, 1.6f, chc);
-    }
-    if (scopeFade < 0.01f && adsE < 0.5f)
-        hud.rect(cx - 1, cy - 1, 2, 2, Vec4(0.95f, 0.95f, 0.92f, (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f)));
-
-    if (hitmarker > 0.0f) {
-        float a = clampf(hitmarker / 0.18f, 0.0f, 1.0f);
-        Vec4 hc2 = hitmarkerHead ? Vec4(1.0f, 0.78f, 0.22f, a) : Vec4(1.0f, 1.0f, 1.0f, a);
-        float g = 5, l = 8;
-        hud.line(cx - g - l, cy - g - l, cx - g, cy - g, 2.0f, hc2);
-        hud.line(cx + g + l, cy - g - l, cx + g, cy - g, 2.0f, hc2);
-        hud.line(cx - g - l, cy + g + l, cx - g, cy + g, 2.0f, hc2);
-        hud.line(cx + g + l, cy + g + l, cx + g, cy + g, 2.0f, hc2);
+    {   // style / color / size come from the settings (menu.cpp)
+        float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
+        drawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);
     }
 
-    // damage direction indicators
-    for (auto& d : dmgInds) {
-        float a = clampf(d.t / 1.4f, 0.0f, 1.0f);
-        float ang = d.angle;
-        float r = 86.0f;
-        float ux = cx + std::sin(ang) * r;
-        float uy = cy - std::cos(ang) * r;
-        float tx = std::cos(ang) * 13.0f;
-        float ty = std::sin(ang) * 13.0f;
-        hud.line(ux - tx, uy - ty, ux + tx, uy + ty, 4.0f, Vec4(0.95f, 0.12f, 0.08f, a * 0.9f));
-    }
-
-    // kill feed
-    float fy = 30.0f;
-    for (auto& f : feeds) {
-        float a = clampf(f.t / 1.2f, 0.0f, 1.0f);
-        Vec4 c(f.color.x, f.color.y, f.color.z, a);
-        hud.text(fontSmall, W - 30 - fontSmall.measure(f.text, 0.50f), fy, 0.50f, c, f.text);
-        fy += 25.0f;
-    }
+    drawHudFx(vp);          // hud_fx.cpp: damage numbers, hitmarker, direction arcs, kill feed, banners, wave summary card
 
     // wave banner
     if (bannerTimer > 0.0f && state == ST_PLAY) {
@@ -569,122 +657,8 @@ void Game::drawHUD(const Mat4& vp) {
             hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), "CLICK TO REDEPLOY");
         }
     }
-}
 
-void Game::drawMenu() {
-    float W = (float)width, H = (float)height;
-    float cx = W * 0.5f;
-    hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.50f));
-    hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
-
-    {
-        static Texture logoTex;
-        static bool logoTried = false;
-        if (!logoTried) {
-            logoTried = true;
-            static const char* cands[] = { "assets/brand/breach_logo.png", "../assets/brand/breach_logo.png" };
-            for (int i = 0; i < 2 && !logoTex.id; i++) logoTex = loadTextureFile(cands[i], false, true);
-        }
-        float tw = fontBig.measure("BREACH", 1.75f);
-        float ls = H * 0.125f;
-        if (logoTex.id) {
-            hud.setTextureRGBA(logoTex.id);
-            hud.rectTex(cx - tw * 0.5f - (ls + 18.0f) * 0.5f, H * 0.028f, ls, ls, 0, 0, 1, 1, Vec4(1, 1, 1, 1));
-            hud.setTexture(hud.whiteTex);
-        }
-        hud.centered(fontBig, cx + (logoTex.id ? (ls + 18.0f) * 0.5f : 0.0f), H * 0.040f, 1.75f, Vec4(0.96f, 0.94f, 0.88f, 1), "BREACH");
-    }
-    hud.centered(fontSmall, cx, H * 0.186f, 0.80f, Vec4(0.86f, 0.12f, 0.20f, 1), "TACTICAL SHOOTER");
-    hud.centered(fontSmall, cx, H * 0.226f, 0.42f, C_DIM, "NATIVE ENGINE  //  LAN CO-OP & SOLO");
-
-    const char* labels[9] = { "MODE", "MAP", "START WEAPON", "DIFFICULTY", "HOSTILES", "NETWORK", "LAN MODE", "GFX QUALITY", "" };
-    auto valueOf = [&](int row) -> std::string {
-        switch (row) {
-            case 0: return MODE_NAMES[(int)gameMode];
-            case 1: return MAP_NAMES[(int)mapIndex];
-            case 2: return startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM");
-            case 3: return DIFF_NAMES[(int)difficulty];
-            case 4: return hostilesEnabled ? "ON" : "OFF";
-            case 5: return netChoice == 0 ? "OFF" : (netChoice == 1 ? "HOST" : (joinIp.empty() ? "JOIN LAN (AUTO)" : "JOIN " + joinIp + ((int)(gameTime * 2.0f) % 2 && menuRow == 5 ? "_" : "")));
-            case 6: return netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH";
-            case 7: return gfxQuality >= 2 ? "HIGH" : (gfxQuality == 1 ? "MEDIUM" : "LOW");
-            default: return "";
-        }
-    };
-    auto descOf = [&](int row) -> const char* {
-        switch (row) {
-            case 0: return MODE_DESC[(int)gameMode];
-            case 1: return "SELECT THE BATTLEFIELD - CLIMATE AND COVER CHANGE";
-            case 2: return "YOUR PRIMARY WEAPON ON DEPLOY (1-5 IN MATCH)";
-            case 3: return "HIGHER DIFFICULTY MEANS TOUGHER, FASTER, DEADLIER HOSTILES";
-            case 4: return hostilesEnabled ? "HOSTILE FORCES ACTIVE" : "EMPTY COMPOUND - SHOOT RANGE ONLY";
-            case 5: return netChoice == 2 ? "AUTO-FINDS A LAN HOST - OR TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY"
-                                          : "HOST A LAN MATCH OR JOIN ONE FOUND ON YOUR NETWORK";
-            case 6: return netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER"
-                                        : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF";
-            case 7: return "SHADOW RESOLUTION, BLOOM AND ANTI-ALIASING COST FRAMERATE";
-            default: return netChoice == 0 ? "ENTER TO DEPLOY" : "ENTER TO CONNECT AND DEPLOY";
-        }
-    };
-
-    float rowH = 44.0f;
-    float panelW = std::min(760.0f, W * 0.62f);
-    float px = cx - panelW * 0.5f;
-    float py = H * 0.285f;
-    float panelH = rowH * 9.0f;
-    hud.rect(px - 18, py - 18, panelW + 36, panelH + 36, Vec4(0.02f, 0.025f, 0.025f, 0.62f));
-    hud.rect(px - 18, py - 18, 3, panelH + 36, Vec4(0.95f, 0.62f, 0.24f, 0.85f));
-    hud.rect(px - 18, py - 18, panelW + 36, 1, Vec4(0.95f, 0.62f, 0.24f, 0.35f));
-
-    for (int i = 0; i < 9; i++) {
-        float ry = py + i * rowH;
-        bool sel = (menuRow == i);
-        if (sel) hud.rect(px - 10, ry - 5, panelW + 20, rowH - 6, Vec4(0.95f, 0.62f, 0.24f, 0.16f));
-        if (i == 8) {
-            float a = 0.55f + 0.45f * std::sin(gameTime * 3.0f);
-            hud.centered(fontSmall, cx, ry, 0.78f, Vec4(1.0f, 0.86f, 0.52f, sel ? 1.0f : a), ">>>  DEPLOY  <<<");
-            continue;
-        }
-        hud.text(fontSmall, px + 10, ry, 0.55f, sel ? Vec4(0.98f, 0.94f, 0.86f, 1) : Vec4(0.72f, 0.75f, 0.72f, 1), labels[i]);
-        std::string v = valueOf(i);
-        Vec4 vc = sel ? Vec4(1.0f, 0.82f, 0.42f, 1) : Vec4(0.80f, 0.84f, 0.82f, 1);
-        hud.centered(fontSmall, cx + panelW * 0.22f, ry, 0.62f, vc, v);
-        if (sel) {
-            float fr = 0.5f + 0.5f * std::sin(gameTime * 5.0f);
-            float vx = cx + panelW * 0.22f;
-            hud.centered(fontSmall, vx - fontSmall.measure(v, 0.62f) * 0.5f - 26, ry, 0.62f, Vec4(0.95f, 0.62f, 0.24f, fr), "<");
-            hud.centered(fontSmall, vx + fontSmall.measure(v, 0.62f) * 0.5f + 26, ry, 0.62f, Vec4(0.95f, 0.62f, 0.24f, fr), ">");
-        }
-    }
-
-    hud.centered(fontSmall, cx, py + panelH + 34, 0.44f, Vec4(0.86f, 0.88f, 0.86f, 0.9f), descOf(menuRow));
-    if (menuNoticeT > 0 && !menuNotice.empty())
-        hud.centered(fontSmall, cx, py + panelH + 60, 0.46f, Vec4(1.0f, 0.42f, 0.30f, 1), menuNotice);
-    if (netChoice != 0) {
-        std::string st;
-        if (netChoice == 1) {
-            st = net.isHost() ? "HOSTING ON UDP 25900" : "HOST FAILED - PORT 25900 BUSY";
-            if (net.isHost()) {
-                int peers = net.peerCount() - 1;
-                st += peers > 0 ? (" - " + std::to_string(peers) + " CONNECTED") : " - WAITING FOR PLAYERS";
-            }
-        } else if (net.status() == NET_SEARCHING) {
-            st = "SEARCHING LAN FOR A HOST...  (TYPE THE HOST IP TO JOIN DIRECTLY)";
-        } else if (net.status() == NET_READY) {
-            st = "CONNECTED - DEPLOYING";
-        } else {
-            st = "SELECT JOIN, TYPE THE HOST IP, THEN PRESS ENTER";
-        }
-        hud.centered(fontSmall, cx, py + panelH + 86, 0.40f, Vec4(0.52f, 0.84f, 1.0f, 0.92f), st);
-        hud.centered(fontSmall, cx, py + panelH + 108, 0.35f, Vec4(0.55f, 0.60f, 0.62f, 0.9f),
-                     "NO CONNECTION? ALLOW BREACH.EXE THROUGH WINDOWS FIREWALL ON BOTH PCS");
-    }
-    hud.centered(fontSmall, cx, H * 0.90f, 0.40f, C_DIM,
-                 "UP/DOWN SELECT     LEFT/RIGHT CHANGE     ENTER DEPLOY     ESC QUIT");
-    hud.centered(fontSmall, cx, H * 0.935f, 0.36f, Vec4(0.5f, 0.53f, 0.5f, 0.75f),
-                 "WASD MOVE   SHIFT SPRINT   CTRL CROUCH   RMB AIM   LMB FIRE   R RELOAD   1-5 WEAPONS   G FRAG   F11 FULLSCREEN");
-    hud.centered(fontSmall, cx, H * 0.965f, 0.34f, Vec4(0.45f, 0.48f, 0.46f, 0.7f),
-                 "ENEMY EMOTIONS TAKEN FROM THE RAYAN NPC REFERENCE SHEET - 20 FACES");
+    if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
 
 void Game::drawCompass() {

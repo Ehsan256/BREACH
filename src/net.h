@@ -18,12 +18,16 @@ struct NetPlayer {
     float rx = 0, ry = 0, rz = 0, rYaw = 0;
     float anim = 0;
     float lastHeard = 0;
+    int headshots = 0, shots = 0, hits = 0, score = 0;   // scoreboard stats ("S" messages)
+    int ping = -1;                                         // round trip to the host in ms (0 for the host itself, -1 unknown)
     sockaddr_in addr{};      // host side: where this remote player's packets come from
 };
 
 struct NetBot {
     int id = 0, face = 0;
-    int zkind = -1;             // -1 soldier, 0 shambler, 1 runner, 2 brute
+    int zkind = -1;             // -1 soldier, 0 shambler, 1 runner, 2 brute, 3 spitter, 4 tank, 5 exploder
+    int type = 0;               // soldier type (EnemyType in game.h: 0 rifleman, 1 heavy, 2 sniper, 3 rusher, 4 medic, 5 boss); unknown -> rifleman
+    float tele = 0;             // special attack telegraph progress 0..1 (sniper laser, boss wind-up, spit, charge)
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100;
     bool alive = true;
     float muzzle = 0;
@@ -38,6 +42,7 @@ public:
 
     void pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
                    bool alive, int weapon, int kills, int deaths);
+    void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
     void sendBots(const std::vector<NetBot>& b);
     void hitBot(int botId, float dmg, bool head);
     NetPlayer* findById(int id) { return find(id); }
@@ -103,6 +108,9 @@ private:
     float m_localHp = 100;
     bool m_localAlive = true;
     int m_localWeapon = 0, m_localKills = 0, m_localDeaths = 0;
+    int m_localStats[4] = {0, 0, 0, 0};
+    int m_ping = -1;                  // client: smoothed round trip to the host (ms)
+    float m_statT = 0, m_pingT = 0;
     std::vector<NetPlayer> m_players;
     std::vector<NetBot> m_repBots;
     bool m_repFresh = false;

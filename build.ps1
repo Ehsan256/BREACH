@@ -29,7 +29,7 @@ foreach ($s in $sources) {
     $stale = !(Test-Path $obj) -or ((Get-Item $obj).LastWriteTime -lt $s.LastWriteTime) -or ((Get-Item $obj).LastWriteTime -lt $newestHeader)
     if ($stale) {
         Write-Host "CC $($s.Name)"
-        while (@($jobs | Where-Object { $_.State -eq 'Running' }).Count -ge 5) { Start-Sleep -Milliseconds 200 }
+        while (@($jobs | Where-Object { $_.State -eq 'Running' }).Count -ge 3) { Start-Sleep -Milliseconds 200 }
         $jobs += Start-Job -ArgumentList $gpp, $common, $s.FullName, $obj -ScriptBlock {
             param($gpp, $common, $f, $o)
             $o2 = & $gpp @common "-c" $f "-o" $o 2>&1

@@ -18,7 +18,8 @@ enum ReloadEvent {
     RE_DROP_MAG  = 8,     // old magazine leaves the hand and falls
     RE_COMMIT    = 16,    // ammo committed + magazine seated / rounds loaded
     RE_CHARGE    = 32,    // bolt / slide rack sound moment
-    RE_DONE      = 64
+    RE_DONE      = 64,
+    RE_SHELL     = 128    // shell-by-shell guns: one shell was loaded (ammo +1)
 };
 
 struct ReloadState {
@@ -30,6 +31,7 @@ struct ReloadState {
     bool  committed = false;       // one-shot: ammo already applied
     bool  dbgFrozen = false;       // viewmodel debug freeze (never touches ammo)
     int   fired = 0;               // ReloadEvent bits that already fired (each fires once)
+    int   shellN = 0, shellDone = 0;   // shell mode: shells to load / already loaded
     int   commitCount = 0;         // how many times ammo was committed during this reload (must stay <= 1)
 };
 
@@ -41,6 +43,7 @@ struct ReloadProfile {
     float chargeSndAt;             // fraction of CHARGE at which the rack sound plays
     bool  boltOpenSnd;             // bolt guns: sound at t=0 instead of a mag-out sound
     int   magKind;                 // 0 = detachable box mag / ammo box, 1 = rounds in hand
+    bool  shell = false;           // tube-fed: one shell per 0.5 s, each committed on its own (ammo + 1)
 };
 
 struct WeaponState;

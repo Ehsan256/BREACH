@@ -29,15 +29,62 @@ void Game::buildLevel() {
     lamps.clear();
     applyMapSettings();
     if (!matMaps[MAT_WHITE].albedo.id) matMaps[MAT_WHITE].albedo = texWhite;   // flat-colour/emissive material needs a white albedo
+    glowMesh.destroy();      // additive fake-light geometry is built only by the night / indoor maps
     if (mapIndex == MAP_DOCK) buildLevelDock();
     else if (mapIndex == MAP_DESERT) buildLevelDesert();
+    else if (mapIndex == MAP_NIGHT) buildLevelNight();
+    else if (mapIndex == MAP_TOWER) buildLevelTower();
     else buildLevelStreet();
     buildCollisionGrid();
     buildNavGrid();
 }
 
 void Game::applyMapSettings() {
-    if (mapIndex == MAP_DOCK) {
+    // lighting model defaults (the three day maps); the night / indoor maps override them below
+    skyNight = 0.0f; noSun = false; pointLimit = 0; vmLightScale = 1.0f; lampRadius = 9.0f; lampGain = 1.0f;
+    mapPickups.clear();
+    {   // co-op / team spawns of the LAN modes (spawnPoints[0] = team ALPHA, [1] = team BRAVO, [idx] = co-op player idx)
+        static const Vec3 def[9] = { {-26, 0, -25}, {26, 0, -25}, {-30, 0, 5}, {30, 0, 3}, {0, 0, -31}, {-24, 0, 21}, {24, 0, 23}, {-15, 0, -31}, {15, 0, -31} };
+        for (int i = 0; i < 9; i++) spawnPoints[i] = def[i];
+    }
+    if (mapIndex == MAP_NIGHT) {
+        // NIGHT DEPOT: moonlight is the only directional light (dim, blue); lamp posts are real point lights (nearest 6) + additive pools
+        fogColor = Vec3(0.040f, 0.062f, 0.112f);
+        fogDensity = 0.0160f;
+        sunDir = normalize(Vec3(-0.38f, 0.52f, 0.46f));
+        sunColor = Vec3(0.15f, 0.21f, 0.38f);
+        ambient = Vec3(0.090f, 0.115f, 0.200f);
+        skyNight = 1.0f; pointLimit = 3; vmLightScale = 0.48f; lampRadius = 11.0f; lampGain = 0.75f;
+        playerSpawn = Vec3(0, 0, 28);
+        Vec3 pts[] = {
+            {-30, 0, -33}, {-6, 0, -33}, {33, 0, -33}, {33, 0, 6},
+            {32, 0, 18}, {-24, 0, 6.5f}, {-33, 0, 30}, {32, 0, 26},
+            {-14, 0, 14}, {17, 0, 31}, {-4, 0, -14}, {-20, 0, -18}
+        };
+        enemySpawnCount = 12;
+        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
+        Vec3 sp[9] = { {-22, 0, 28}, {22, 0, 28}, {-6, 0, 30}, {6, 0, 30}, {0, 0, 24}, {-14, 0, 24}, {14, 0, 24}, {-30, 0, 24}, {30, 0, 24} };
+        for (int i = 0; i < 9; i++) spawnPoints[i] = sp[i];
+    } else if (mapIndex == MAP_TOWER) {
+        // BREACH TOWER: indoors. No sun (no shadow pass), flat dark ambient, fluorescent strips as emissive geometry + additive floor pools,
+        // the nearest lights as real point lights
+        fogColor = Vec3(0.020f, 0.024f, 0.032f);
+        fogDensity = 0.0100f;
+        sunDir = normalize(Vec3(0.0f, 1.0f, 0.0f));
+        sunColor = Vec3(0.0f, 0.0f, 0.0f);
+        ambient = Vec3(0.105f, 0.108f, 0.118f);
+        noSun = true; pointLimit = 6; vmLightScale = 0.55f; lampRadius = 8.0f;
+        playerSpawn = Vec3(0, 0, 3.2f);
+        Vec3 pts[] = {
+            {0, 0, -30}, {0, 0, 30}, {-30, 0, 0}, {30, 0, 0},
+            {-22.7f, 0, -24.2f}, {21.4f, 0, 18}, {25.5f, 0, -21}, {-20, 0, 20},
+            {-16, 4, -22}, {16, 4, 22}, {22, 4, -16}, {-22, 4, 16}
+        };
+        enemySpawnCount = 12;
+        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
+        Vec3 sp[9] = { {0, 0, -18}, {0, 0, 18}, {-1.8f, 0, 3.5f}, {1.8f, 0, 3.5f}, {-2, 0, -3}, {2, 0, -3}, {-1.5f, 0, 0}, {1.5f, 0, 0}, {0, 0, -5.5f} };
+        for (int i = 0; i < 9; i++) spawnPoints[i] = sp[i];
+    } else if (mapIndex == MAP_DOCK) {
         fogColor = Vec3(0.58f, 0.64f, 0.72f);
         fogDensity = 0.0135f;
         sunDir = normalize(Vec3(-0.45f, 0.66f, 0.35f));
@@ -80,6 +127,7 @@ void Game::applyMapSettings() {
         enemySpawnCount = 12;
         for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
     }
+    if (const char* pl = getenv("MW4_PLIM")) pointLimit = std::max(0, std::min(12, atoi(pl)));      // tuning aid: how many point lights the dark maps upload
     Mat4 lightView = Mat4::lookAt(Vec3(0, 0, -4) + sunDir * 90.0f, Vec3(0, 0, -4), Vec3(0, 1, 0));
     Mat4 lightProj = Mat4::ortho(-58, 58, -58, 58, 1.0f, 220.0f);
     shadowVP = lightProj * lightView;
@@ -448,7 +496,7 @@ void Game::buildHandMeshes() {
         vmHandMesh = g.build();
         vmHandSleeve = s.build();
     }
-    for (int w = 0; w < 4; w++) {     // moving parts: M4 mag, G22 slide, M134 barrels, M24 bolt
+    for (int w = 0; w < WEAPON_COUNT; w++) {     // moving parts: M4 mag, G22 slide, M134 barrels, M24 bolt
         MeshBuilder m;
         buildViewMag(m, w);
         vmExtra[w] = m.build();
@@ -485,7 +533,7 @@ void Game::buildEnemyFaceAssets() {
 }
 
 void Game::buildWeaponMeshes() {
-    for (int i = 0; i < 5; i++) buildWeaponMesh(i);
+    for (int i = 0; i < WEAPON_COUNT; i++) buildWeaponMesh(i);
 }
 
 void Game::buildWeaponMesh(int which) {

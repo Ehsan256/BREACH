@@ -1,0 +1,59 @@
+BREACH - recorded sound effects (assets/sfx)
+=============================================
+
+Every file here is CC0 / public domain (no attribution required; credits are given anyway).
+Files were cut, mixed to mono, resampled to 44.1 kHz, trimmed, faded and peak-normalized, then stored as 16-bit PCM WAV.
+The engine loads assets/sfx/<soundname>_<N>.wav (N = 0,1,2,...) and REPLACES the synthesized variations of that sound;
+delete the files (or set env MW4_NOSAMPLES=1) to fall back to the built-in synthesis. Final loudness is set in audio.cpp (soundTuning).
+
+Sources (all verified as "License(s): CC0" on the OpenGameArt page when downloaded, 2026-10-25):
+
+1. The Free Firearm Sound Library (Prepared SFX Library) - uploaded to OpenGameArt by "bart" (library by the Free Firearm Sound Library team, released CC0)
+   https://opengameart.org/content/the-free-firearm-sound-library   License: CC0
+   Used for: rifle_*, pistol_*, shotgun_*, smg_*, enemy_shot_* (near / mid distance single shots, AR-15, AK-47, SKS, 1911, Walther PPQ,
+   Bersa, S&W 642, Benelli Nova, Winchester Model 12, Mossberg 190, Charles Daly, PPSh)
+
+2. OpenGameArt "Handgun Reload Sound Effect" by zer0_sol
+   used for: mag_out_0, mag_in_0, slide_0
+
+3. OpenGameArt "Gun reload sounds" by Joaken
+   used for: mag_out_1, mag_out_2, mag_in_1, slide_1, bolt_0, bolt_2
+
+4. OpenGameArt "2 Gun Reloads" by StarNinjas
+   used for: mag_out_3, mag_in_4, slide_2, bolt_3
+
+5. OpenGameArt "Gun Reload Sound Effects" by BMacZero
+   used for: mag_in_2, mag_in_3
+
+6. OpenGameArt "Shotgun Reload Sound effects" by zer0_sol
+   used for: bolt_1
+
+7. OpenGameArt "Explosion" by number99
+   used for: explosion_0, explosion_2
+
+8. OpenGameArt "Chunky Explosion" by looneybits
+   used for: explosion_1, explosion_3
+
+9. OpenGameArt "Muffled Distant Explosion" by Cokabear
+   used for: explode_tail_0, explode_tail_2
+
+10. OpenGameArt "Explosion somewhere far" by ripple182
+   used for: explode_tail_1
+
+11. OpenGameArt "Fantozzi's Footsteps (Grass/Sand & Stone)" by qubodup/Fantozzi
+   used for: step_concrete_0, step_concrete_1, step_concrete_2, step_concrete_3, step_concrete_4, step_concrete_5, step_sand_0, step_sand_1, step_sand_2, step_sand_3, step_sand_4, step_sand_5
+
+12. OpenGameArt "Metal footsteps on concrete" by Thimras
+   used for: step_metal_0, step_metal_1, step_metal_2, step_metal_3, step_metal_4, step_metal_5, step_metal_6, step_metal_7, step_metal_8, step_metal_9, step_metal_10, step_metal_11
+
+13. OpenGameArt "Footsteps Leather, Cloth, Armor" by HaelDB (uploader names listed on the page: HaelDB, bart, Clint Bellanger)
+   used for: enemy_step_0, enemy_step_1, enemy_step_2, enemy_step_3, enemy_step_4, enemy_step_5
+
+14. OpenGameArt "Metal Impact Sounds" by Hazmat Harry
+   used for: impact_metal_0, impact_metal_1, impact_metal_2
+
+15. OpenGameArt "75 CC0 breaking / falling / hit sfx" by frances
+   used for: impact_metal_3, impact_metal_4, impact_wood_0, impact_wood_1, impact_wood_2, impact_wood_3, impact_concrete_0, impact_concrete_1, impact_concrete_2, impact_concrete_3
+
+Not sampled (still synthesized in code): hits, UI, pickups, jump/land, voices, wave stingers, whiz, heartbeat, shells, tinnitus, music, wood/ground/asphalt footsteps, sand/ground impacts.
+Everything above was verified only by waveform statistics (peak, decay, spectral centroid, duration), not by ear.

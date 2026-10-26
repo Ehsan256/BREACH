@@ -54,6 +54,10 @@ uniform int uShadowTaps;
 uniform int uPointCount;
 uniform vec4 uPointPos[12];
 uniform vec3 uPointColor[12];
+uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / cones baked in the vertex colour), fog-faded
+uniform vec3 uSpotPos;       // flashlight: one cheap cone light (no shadow); uSpotI = 0 means off
+uniform vec3 uSpotDir;
+uniform float uSpotI;
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -115,6 +119,13 @@ vec3 acesTM(vec3 x){
 }
 
 void main(){
+    if(uEmissive > 0.0){
+        float ed = length(uViewPos - vWorld);
+        float efd = ed * uFogDensity * 0.60;
+        float efog = clamp(1.0 - exp(-efd * efd), 0.0, 0.88);
+        frag = vec4(uBaseColor * vColor * (uEmissive * (1.0 - efog)), 1.0);
+        return;
+    }
     vec2 uv = vUV;
     float ao = 1.0;
     float rough = 0.72;
@@ -183,6 +194,22 @@ void main(){
     vec3 env = mix(grdAmb * 1.6, skyAmb * 1.9 + uFogColor * 0.35, rs) + uLightColor * sunGlint * 0.45 * sh;
     col += env * Fv * gloss * gloss * ao * 1.2 * (0.4 + 1.2 * uSpecular);
 
+    if(uSpotI > 0.0){      // flashlight cone: soft edge, hot centre, inverse-square-ish falloff
+        vec3 sdv = uSpotPos - vWorld;
+        float sdist = length(sdv);
+        vec3 Ls = sdv / max(sdist, 0.001);
+        float cd = dot(-Ls, uSpotDir);
+        float cone = smoothstep(0.84, 0.955, cd);
+        if(cone > 0.0){
+            float satt = clamp(1.6 - sdist / 28.0, 0.0, 1.0) / (1.0 + 0.045 * sdist * sdist);
+            float nlS = max(dot(N, Ls), 0.0);
+            vec3 fc = vec3(1.0, 0.93, 0.78);
+            float core = 1.0 + 0.7 * smoothstep(0.972, 0.996, cd);
+            col += albedo * fc * (nlS * 0.85 + 0.15) * cone * core * satt * uSpotI * 4.2 * ao;
+            vec3 Hs = normalize(Ls + V);
+            col += fc * pow(max(dot(N, Hs), 0.0), mix(80.0, 10.0, rough)) * cone * satt * uSpotI * (0.3 + gloss * 0.5);
+        }
+    }
     for(int i=0; i<uPointCount; i++){
         vec3 d = uPointPos[i].xyz - vWorld;
         float dist = length(d);
@@ -248,6 +275,7 @@ uniform vec3 uBaseColor;
 uniform vec3 uFlashPos;
 uniform vec3 uFlashColor;
 uniform float uFlashIntensity;
+uniform float uLightScale;
 uniform int uTonemap;
 out vec4 frag;
 
@@ -280,7 +308,7 @@ void main(){
     float ndl = max(dot(N,L), 0.0);
     vec3 skyA = vec3(0.20, 0.23, 0.31);
     vec3 grdA = vec3(0.14, 0.12, 0.10);
-    vec3 col = albedo * (mix(grdA, skyA, N.y * 0.5 + 0.5) + vec3(1.10,0.94,0.76) * ndl * 1.0);
+    vec3 col = albedo * (mix(grdA, skyA, N.y * 0.5 + 0.5) + vec3(1.10,0.94,0.76) * ndl * 1.0) * uLightScale;   // uLightScale: 1 by day, low at night / indoors
     vec3 H = normalize(L + V);
     float rough = uRough;
     float expo = mix(220.0, 10.0, rough);
@@ -482,6 +510,7 @@ uniform float uAspect;
 uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
+uniform float uNight;
 out vec4 frag;
 
 float hash21(vec2 p){
@@ -520,8 +549,60 @@ void palette(float e, out vec3 hor, out vec3 mid, out vec3 zen, out vec3 sunTint
     sunTint = mix(mix(sA, sB, kb), sC, kc);
 }
 
+// ---- night variant (uNight > 0.5): dark blue gradient, stars, a moon at uSunDir, thin moonlit clouds
+float hash31(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+vec3 nightSky(vec3 ray){
+    vec3 horN = vec3(0.050, 0.072, 0.130), midN = vec3(0.018, 0.032, 0.078), zenN = vec3(0.004, 0.009, 0.032);
+    float h = max(ray.y, 0.0);
+    vec3 col = mix(horN, midN, smoothstep(0.0, 0.30, h));
+    col = mix(col, zenN, smoothstep(0.18, 0.95, pow(h, 0.8)));
+    float md = max(dot(ray, uSunDir), 0.0);
+    col += vec3(0.10, 0.15, 0.28) * pow(md, 8.0) * 0.5 + vec3(0.30, 0.38, 0.55) * pow(md, 120.0) * 0.45;   // moon glow
+    // stars: jittered point per cell of a 3D grid over the sphere, twinkling
+    vec3 q = ray * 72.0;
+    vec3 id = floor(q);
+    vec3 f = fract(q) - 0.5;
+    float hs = hash31(id);
+    if(hs > 0.962){
+        vec3 jit = vec3(hash31(id + 3.1), hash31(id + 7.7), hash31(id + 11.3)) - 0.5;
+        float d = length(f - jit * 0.55);
+        float tw = 0.65 + 0.35 * sin(uTime * (1.5 + 3.0 * hash31(id + 5.0)) + hs * 60.0);
+        float br = 0.5 + 2.4 * pow((hs - 0.962) / 0.038, 3.0);
+        vec3 sc = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.92, 0.80), hash31(id + 9.0));
+        col += sc * br * tw * smoothstep(0.13, 0.0, d) * smoothstep(0.02, 0.28, ray.y);
+    }
+    // thin clouds, lit from the moon side
+    if(ray.y > 0.015){
+        vec2 cp = ray.xz / (ray.y + 0.20) * 1.15 + vec2(uTime * 0.010, uTime * 0.003);
+        float d = fb2(cp * 1.25);
+        float cov = smoothstep(0.56, 0.80, d);
+        float d2 = fb2((cp + uSunDir.xz * 0.12) * 1.25);
+        float light = clamp(0.55 + (d - d2) * 5.0, 0.0, 1.0);
+        vec3 cc = mix(vec3(0.020, 0.030, 0.062), vec3(0.14, 0.18, 0.30), light) + vec3(0.25, 0.30, 0.45) * pow(md, 14.0) * 0.5;
+        col = mix(col, cc, cov * smoothstep(0.015, 0.22, ray.y) * 0.85);
+    }
+    // moon disc with faint maria (HDR so bloom lifts it)
+    if(md > 0.99890){
+        vec3 up0 = abs(uSunDir.y) > 0.95 ? vec3(1, 0, 0) : vec3(0, 1, 0);
+        vec3 mx = normalize(cross(uSunDir, up0));
+        vec3 my = cross(mx, uSunDir);
+        vec2 mp = vec2(dot(ray, mx), dot(ray, my)) * 380.0;
+        float mar = fb2(mp * 1.6 + 4.0);
+        float disc = smoothstep(0.99890, 0.99915, md);
+        vec3 mc = mix(vec3(0.62, 0.68, 0.80), vec3(1.0, 0.98, 0.92), smoothstep(0.35, 0.65, mar)) * 2.6;
+        col = mix(col, mc, disc);
+    }
+    return mix(horN, col, smoothstep(-0.02, 0.025, ray.y));
+}
+
 void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
+    if(uNight > 0.5){
+        vec3 nc = nightSky(ray);
+        if(uTonemap == 1) nc = acesTM(nc * 1.15);
+        frag = vec4(pow(max(nc, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), 1.0);
+        return;
+    }
     vec3 hor, mid, zen, sunTint;
     palette(clamp(uSunDir.y, 0.0, 1.0), hor, mid, zen, sunTint);
 

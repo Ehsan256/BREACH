@@ -18,6 +18,8 @@ void Game::resetGame() {
     }
     grenadesList.clear();
     pickups.clear();
+    eProjs.clear(); acidPools.clear(); powerupDrops.clear(); activePowerups.clear();      // enemy specials (enemy_types.cpp)
+    bossPending = false; bossHp = bossMaxHp = 0; bossName.clear();
     dmgInds.clear();
     feeds.clear();
     lightFx.clear();
@@ -57,6 +59,7 @@ void Game::resetGame() {
     matchWon = false;
     matchOver = false;
     supplyTimer = 10.0f;
+    hudFxReset();       // hud_fx.cpp: kill feed, damage numbers, combo, stats (player.armor is reset with PlayerState above)
 }
 
 void Game::applyDifficulty() {
@@ -108,19 +111,23 @@ void Game::deploy() {
         hostilesEnabled = net.coop();
     }
     applyDifficulty();
+    showLoading(MAP_NAMES[(int)mapIndex]);   // menu.cpp: draw one frame (tip card) before the heavy level build
     buildLevel();
     resetGame();
+    flashOn = getenv("MW4_FLASH") != nullptr;          // flashlight starts off (MW4_FLASH=1: on, for screenshots)
+    flashLevel = flashOn ? 1.0f : 0.0f;
+    for (auto& mp : mapPickups) { spawnPickup(mp.pos, mp.type); pickups.back().life = 900.0f; }       // map-placed ammo / medkits / armor (night + indoor maps)
     if (net.active()) {
         int idx = (net.myId() - 1) % 9;
         if (!net.coop()) {
             int t = net.myTeam();
-            playerSpawn = t == 0 ? Vec3(-26, 0, -25) : Vec3(26, 0, -25);
+            playerSpawn = t == 0 ? spawnPoints[0] : spawnPoints[1];       // per-map team spawns (applyMapSettings fills spawnPoints)
         } else {
             playerSpawn = spawnPoints[clampInt(idx, 0, 8)];
         }
         player.pos = playerSpawn;
     }
-    if (startWeapon >= 0 && startWeapon < 5) curWeapon = startWeapon;
+    if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) curWeapon = startWeapon;
     state = ST_PLAY;
     if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -154,7 +161,14 @@ void Game::deploy() {
 }
 
 void Game::startWave() {
+    {   // MW4_WAVE=n: start at wave n (testing the boss wave / unlock schedule)
+        static bool first = true;
+        char b[16] = {0};
+        if (first && GetEnvironmentVariableA("MW4_WAVE", b, sizeof(b)) > 0) wave = std::max(0, atoi(b) - 1);
+        first = false;
+    }
     wave++;
+    hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
         toSpawn = std::min(6 + wave * 2, 26);
         spawnTimer = 0.15f;
@@ -171,10 +185,38 @@ void Game::startWave() {
     waveClear = false;
     waveClearTimer = 0;
     audio.play(SND_UI, 0.45f);
+    bossPending = false;
+    if (gameMode == MODE_SURVIVAL && hostilesEnabled && wave % 5 == 0) {     // boss wave (every 5th): the boss first, plus 60% of the usual escorts
+        bossPending = true;
+        toSpawn = std::max(2, toSpawn * 6 / 10);
+        spawnTimer = 2.5f;
+        bannerTimer = 4.4f;
+    }
 }
 
 void Game::update(float dt) {
     gameTime += dt;
+
+    if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
+        static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
+        int m; float ti = 0.0f;
+        if (state == ST_MENU) m = 0;
+        else if (state == ST_DEAD || gameMode == MODE_PRACTICE || waveClear) m = 2;
+        else {
+            m = 1;
+            // tension: grows with the wave number, enemies alive and recent damage taken
+            ti = 0.08f + 0.30f * std::min(wave, 10) / 10.0f + 0.45f * std::min(aliveEnemies(), 8) / 8.0f + (player.lastDamage < 2.5f ? 0.15f : 0.0f);
+            if (state == ST_PAUSE) ti *= 0.3f;
+        }
+        if (m != s_mode) { s_mode = m; audio.setMusicMode(m); }
+        ti = std::min(ti, 1.0f);
+        if (std::fabs(ti - s_int) > 0.01f) { s_int = ti; audio.setMusicIntensity(ti); }
+        if (state == ST_PLAY) {
+            if (wave > s_wave && wave > 0) audio.play(SND_WAVE_START, 0.55f);
+            if (waveClear && !s_clear) audio.play(SND_WAVE_CLEAR, 0.5f);
+        }
+        s_wave = wave; s_clear = waveClear;
+    }
 
     if (state == ST_MENU) {
         updateMenu(dt);
@@ -210,7 +252,7 @@ void Game::update(float dt) {
 
     // playing
     if (demo && !demoStatic) {
-        keys['W'] = true;
+        keys[g_set.key[ACT_FORWARD]] = true;
         mouseDown[0] = true;
         if (demoAds) mouseDown[1] = true;
     }
@@ -229,6 +271,7 @@ void Game::update(float dt) {
         else syncNetBots();
     }
     updateEnemies(dt);
+    updateSpecials(dt);          // enemy projectiles, acid pools, zombie power-ups, boss tracking (enemy_types.cpp)
     updateGrenades(dt);
     updateCasings(dt);
     updatePickups(dt);
@@ -257,101 +300,29 @@ void Game::update(float dt) {
             vmFlash = 0.5f;
             muzzleLightT = 0.16f;
             muzzleLightPos = mpos;
-            addMuzzleFlash(mpos, mdir);
+            addWeaponFlash(mpos, mdir, curWeapon);
             addTracer(mpos, mpos + cameraForward() * 30.0f);
         }
     }
 }
 
-void Game::updateMenu(float dt) {
-    menuAngle += dt * 0.055f;
-
-    // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
-    if (net.active()) net.update(gameTime);
-    if (netAutoDeploy && net.status() == NET_READY) {
-        netAutoDeploy = false;
-        deploy();
-        return;
-    }
-    if (net.active() && net.status() == NET_FAILED) {
-        menuNotice = net.statusText();
-        menuNoticeT = 6.0f;
-        netAutoDeploy = false;
-        net.leave();
-        netChoice = 0;
-    }
-    if (net.isHost() && net.peerCount() > 1) {   // a friend joined while we sat in the menu: drop in together
-        deploy();
-        return;
-    }
-
-    // rows: 0 MODE 1 MAP 2 WEAPON 3 DIFFICULTY 4 HOSTILES 5 NETWORK 6 LAN MODE 7 GFX QUALITY 8 DEPLOY
-    const bool typingIp = (menuRow == 5 && netChoice == 2);
-    if (pressed[VK_DOWN] || (!typingIp && pressed['S'])) menuRow = (menuRow + 1) % 9;
-    if (pressed[VK_UP] || (!typingIp && pressed['W'])) menuRow = (menuRow + 8) % 9;
-
-    if (typingIp) {   // direct-join address entry (leave empty for LAN auto-discovery)
-        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)vk;
-        for (int vk = VK_NUMPAD0; vk <= VK_NUMPAD9; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)('0' + (vk - VK_NUMPAD0));
-        if ((pressed[VK_OEM_PERIOD] || pressed[VK_DECIMAL]) && joinIp.size() < 15) joinIp += '.';
-        if (pressed[VK_BACK] && !joinIp.empty()) joinIp.pop_back();
-    }
-
-    if (menuRow < 8) {
-        int dir = 0;
-        if (pressed[VK_LEFT] || pressed['A']) dir = -1;
-        if (pressed[VK_RIGHT] || pressed['D']) dir = 1;
-        if (dir != 0) {
-            switch (menuRow) {
-                case 0: gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT); break;
-                case 1:
-                    mapIndex = (MapId)(((int)mapIndex + dir + MAP_COUNT) % MAP_COUNT);
-                    buildLevel();
-                    if (net.isHost()) {
-                        net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);
-                        net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
-                    }
-                    break;
-                case 2: startWeapon = ((startWeapon + 1 + dir + 6) % 6) - 1; break;
-                case 3: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
-                case 4: hostilesEnabled = !hostilesEnabled; break;
-                case 5:
-                    netChoice = (netChoice + dir + 3) % 3;
-                    net.leave();
-                    netAutoDeploy = false;
-                    if (netChoice == 1) {
-                        net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
-                        net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
-                        menuNotice = "HOSTING ON UDP 25900 - PRESS ENTER OR DEPLOY WHEN READY";
-                        menuNoticeT = 6.0f;
-                    } else if (netChoice == 2) {
-                        net.beginJoin(25900, joinIp.c_str(), playerName);
-                        netAutoDeploy = true;
-                        menuNotice = "SEARCHING THE LAN FOR A HOST...";
-                        menuNoticeT = 6.0f;
-                    }
-                    break;
-                case 6:
-                    netMode = 1 - netMode;
-                    if (net.isHost()) {
-                        net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);
-                        net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
-                    }
-                    break;
-                case 7: gfxQuality = (gfxQuality + dir + 3) % 3; renderScale = 1.0f; govFail = 1.1f; applyGfxQuality(); break;
-                default: break;
-            }
-            audio.play(SND_UI, 0.35f);
+void Game::updatePlayer(float dt) {
+    if (audio.ready()) {   // indoor / outdoor reverb: roof within 6 m and walls around -> indoor wet mix, else outdoor (checked 4x per second)
+        static float rvT = 0.0f;
+        rvT -= dt;
+        if (rvT <= 0.0f) {
+            rvT = 0.25f;
+            Vec3 eyeP = player.pos + Vec3(0, 1.2f, 0), nn; float tt = 0;
+            bool roof = rayWorld(eyeP, Vec3(0, 1, 0), 6.0f, tt, nn);
+            int walls = 0;
+            static const Vec3 dirs[4] = { Vec3(1, 0, 0), Vec3(-1, 0, 0), Vec3(0, 0, 1), Vec3(0, 0, -1) };
+            for (int i = 0; i < 4; i++) if (rayWorld(eyeP, dirs[i], 7.0f, tt, nn)) walls++;
+            audio.setReverbAmount(roof && walls >= 2 ? 0.6f : (roof ? 0.35f : 0.15f));
         }
     }
-
-    if (pressed[VK_RETURN] || pressed[VK_SPACE] || clicked) deploy();
-}
-
-void Game::updatePlayer(float dt) {
-    float sens = 0.0022f * sensScale();       // scaled by the FOV ratio only (viewmodel.cpp)
+    float sens = 0.0022f * sensScale() * g_set.sens;       // FOV ratio (viewmodel.cpp, ADS stays multiplicative) x user sensitivity (settings)
     player.yaw -= mouseDX * sens;
-    player.pitch -= mouseDY * sens;
+    player.pitch -= mouseDY * sens * (g_set.invertY ? -1.0f : 1.0f);
     player.pitch = clampf(player.pitch, -1.52f, 1.52f);
 
     float swayTX = clampf(-mouseDX * 0.0011f, -0.055f, 0.055f);
@@ -363,7 +334,7 @@ void Game::updatePlayer(float dt) {
 
     const float PR = 0.36f;                                  // player collision radius
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
-    bool wantCrouch = keys[VK_CONTROL] || keys['C'];
+    bool wantCrouch = actDown(ACT_CROUCH);
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
         float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -382,17 +353,17 @@ void Game::updatePlayer(float dt) {
     }
 
     float ix = 0, iz = 0;
-    if (keys['W']) iz += 1.0f;
-    if (keys['S']) iz -= 1.0f;
-    if (keys['D']) ix += 1.0f;
-    if (keys['A']) ix -= 1.0f;
+    if (actDown(ACT_FORWARD)) iz += 1.0f;
+    if (actDown(ACT_BACK)) iz -= 1.0f;
+    if (actDown(ACT_RIGHT)) ix += 1.0f;
+    if (actDown(ACT_LEFT)) ix -= 1.0f;
 
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
     Vec3 wish = fwd * iz + right * ix;
     if (length2(wish) > 1.0f) wish = normalize(wish);
 
-    bool wantSprint = keys[VK_SHIFT] && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f;
+    bool wantSprint = actDown(ACT_SPRINT) && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
     if (player.sprinting) {
@@ -404,7 +375,7 @@ void Game::updatePlayer(float dt) {
     }
 
     // ---- Source/CS-style movement (metres, seconds) ----
-    bool walk = (keys[VK_MENU] || (keys[VK_SHIFT] && iz <= 0.1f)) && !wantCrouch && !player.sprinting;
+    bool walk = (keys[VK_MENU] || (actDown(ACT_SPRINT) && iz <= 0.1f)) && !wantCrouch && !player.sprinting;
     player.walking = walk;
     float maxSpeed = 5.3f;
     if (wantCrouch) maxSpeed = 2.6f;
@@ -422,7 +393,7 @@ void Game::updatePlayer(float dt) {
     float wishSpeed = wishLen * maxSpeed;
 
     // jump (before friction so chained hops keep their speed, like Source)
-    if (keys[VK_SPACE] && player.onGround) {
+    if (actDown(ACT_JUMP) && player.onGround) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
         float cap = std::max(maxSpeed, 5.3f) * 1.12f;   // take-off speed cap (anti-bhop runaway)
         if (hs > cap) { player.vel.x *= cap / hs; player.vel.z *= cap / hs; }
@@ -555,9 +526,7 @@ void Game::updatePlayer(float dt) {
         player.camRoll += (rt - player.camRoll) * std::min(1.0f, dt * 9.0f);
     }
 
-    if (player.health < 100 && player.lastDamage > 5.0f) {
-        player.health = std::min(100.0f, player.health + dt * 16.0f);
-    }
+    updateHealthRegen(dt);      // hud_fx.cpp: per-mode regen rule (legacy 5 s / 16 HP/s everywhere, slow 60% cap in ZOMBIE)
 }
 
 void Game::updateWeapons(float dt) {
@@ -577,11 +546,13 @@ void Game::updateWeapons(float dt) {
             if (strstr(f, "nofire")) vm.dbgFlags |= 1;
             if (strstr(f, "sprint")) vm.dbgFlags |= 2;
             if (strstr(f, "wall")) vm.dbgFlags |= 4;
+            if (strstr(f, "pull")) vm.dbgFlags |= 8;     // demo: also pull the trigger on semi-auto weapons
         }
     }
     if (vm.dbgFlags & 1) mouseDown[0] = false;
+    if (vm.dbgFlags & 8) mousePressed[0] = true;
     if (vm.dbgFlags & 2) player.sprinting = true;
-    if (vm.dbgReload >= 0.0f && def.kind == 0) reloadDebugFreeze(w, curWeapon, w.mag <= 0, vm.dbgReload);
+    if (vm.dbgReload >= 0.0f && (def.kind == 0 || def.kind == 2)) reloadDebugFreeze(w, curWeapon, w.mag <= 0, vm.dbgReload);
 
     w.cooldown = std::max(0.0f, w.cooldown - dt);
     w.switchTimer = std::max(0.0f, w.switchTimer - dt);
@@ -595,7 +566,7 @@ void Game::updateWeapons(float dt) {
     if (w.reloading) handleReloadEvents(reloadAdvance(w, curWeapon, dt));
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
 
-    aiming = mouseDown[1] && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && def.kind == 0;
+    aiming = mouseDown[1] && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
     player.recoilPitch *= std::exp(-dt * 9.0f);
@@ -603,15 +574,27 @@ void Game::updateWeapons(float dt) {
     vmKick *= std::exp(-dt * 13.0f);
     if (vmKick < 0.001f) vmKick = 0;
 
-    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed['1' + i]) switchWeapon(i);
+    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
     if (pressed['Q']) switchWeapon((curWeapon + 1) % WEAPON_COUNT);
-    if (pressed['R']) startReload();          // ignored while a reload is running / mag full / no reserve
-    if (pressed['G']) throwGrenade();
-    if (pressed['V']) melee();
+    if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
+    if (actPressed(ACT_GRENADE)) throwGrenade();
+    if (actPressed(ACT_KNIFE)) melee();
+    if (pressed['F'] && state == ST_PLAY) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
     bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
+    // shell-by-shell guns: pulling the trigger stops the loading (shells already in the tube stay)
+    if (wantFire && cw.reloading && reloadProfile(curWeapon).shell && cw.mag > 0 && !cw.rl.dbgFrozen && cw.switchTimer <= 0.0f) reloadCancel(cw);
+    // AUTO RELOAD: an empty magazine with ammo in reserve starts a reload 0.25 s later, once per empty event
+    {
+        bool can = g_set.autoReload && vm.dbgReload < 0.0f && (cdef.kind == 0 || cdef.kind == 2) && cdef.magSize > 0 && cw.mag <= 0 && cw.reserve > 0 &&
+                   !cw.reloading && cw.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f && !player.sprinting && state == ST_PLAY;
+        if (can) {
+            cw.emptyT += dt;
+            if (cw.emptyT >= 0.25f) { cw.emptyT = 0.0f; startReload(); }
+        } else cw.emptyT = 0.0f;
+    }
     if (wantFire && cw.cooldown <= 0 && !cw.reloading && cw.switchTimer <= 0 &&
         meleeTimer <= 0 && throwTimer <= 0 && state == ST_PLAY) {
         if (cdef.kind == 1) {
@@ -629,10 +612,10 @@ void Game::tryFire() {
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
 
-    if (w.mag <= 0) {
+    if (w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
         audio.play(SND_EMPTY, 0.55f);
         w.cooldown = 0.25f;
-        if (w.reserve > 0) startReload();
+        if (w.reserve > 0 && g_set.autoReload) startReload();
         return;
     }
 
@@ -645,59 +628,15 @@ void Game::tryFire() {
     Vec3 f = cameraForward();
     Vec3 r = cameraRight();
     Vec3 u = normalize(cross(r, f));
-    float ang = rnd01() * 2.0f * PI;
-    float rad = std::sqrt(rnd01()) * spread;
-    Vec3 dir = normalize(f + r * (std::cos(ang) * rad) + u * (std::sin(ang) * rad));
+    auto randomDir = [&]() {
+        float ang = rnd01() * 2.0f * PI;
+        float rad = std::sqrt(rnd01()) * spread;
+        return normalize(f + r * (std::cos(ang) * rad) + u * (std::sin(ang) * rad));
+    };
 
-    alertEnemies(ro, curWeapon == 3 ? 70.0f : 52.0f);
-    float worldT = 0;
-    Vec3 worldN;
-    bool wh = rayWorld(ro, dir, def.range, worldT, worldN);
-    float maxT = wh ? worldT : def.range;
+    alertEnemies(ro, curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f)));
 
-    float et = 0;
-    int ei = -1;
-    float mult = 1;
-    bool eh = rayEnemy(ro, dir, maxT, et, ei, mult);
-
-    int pi = -1;
-    float pt = 1.0e9f;
-    bool phead = false;
-    if (net.active() && !net.coop()) {
-        for (auto& np : net.players()) {
-            if (np.local || !np.alive || np.team == net.myTeam()) continue;
-            Vec3 base(np.rx, np.ry, np.rz);
-            AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f)};
-            AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
-            float t0 = 0, t1 = 0;
-            if (rayAABB(ro, dir, body, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = false; }
-            if (rayAABB(ro, dir, head, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = true; }
-        }
-    }
-
-    Vec3 end;
-    bool playerHit = pi >= 0 && pt < maxT && pt < (eh ? et : 1.0e9f) && pt < (wh ? worldT : 1.0e9f);
-    if (playerHit) {
-        end = ro + dir * pt;
-        float dmg = def.damage * (phead ? 2.6f : 1.0f);
-        net.hitPlayer(pi, dmg, phead);
-        addImpact(end, normalize(ro - end), true);
-        hitmarker = 0.18f;
-        hitmarkerHead = phead;
-    } else if (eh && ei >= 0) {
-        end = ro + dir * et;
-        damageEnemy(enemies[ei], def.damage * mult, mult > 2.0f, end);
-        hitmarker = 0.18f;
-        hitmarkerHead = mult > 2.0f;
-    } else if (wh) {
-        end = ro + dir * worldT;
-        addImpact(end, worldN, false);
-        audio.playAt((SoundId)surfaceAt(end), end, cameraPos(), cameraRight(), 0.55f);
-    } else {
-        end = ro + dir * def.range;
-    }
-
-    // flash + tracer start at the real muzzle (viewmodel matrix); the bullet itself was traced from the camera centre above
+    // flash + tracer start at the real muzzle (viewmodel matrix); the bullets themselves are traced from the camera centre
     Vec3 muzzle, mdir = f;
     if (vm.poseValid) {
         muzzle = vmToWorld(vm.muzzleV);
@@ -707,11 +646,100 @@ void Game::tryFire() {
     } else {
         muzzle = ro + f * 0.58f + r * 0.16f - u * 0.11f;
     }
-    if (scopeFade < 0.5f) {         // nothing at the muzzle while looking through the scope lens
-        addMuzzleFlash(muzzle, mdir);
-        addTracer(muzzle, end, 0.02f);
+    bool scoped = scopeFade >= 0.5f;       // nothing at the muzzle while looking through a scope lens
+
+    // one hitscan ray (bullet or pellet): applies the hit, returns the end point
+    auto shootRay = [&](const Vec3& dir) -> Vec3 {
+        float worldT = 0;
+        Vec3 worldN;
+        bool wh = rayWorld(ro, dir, def.range, worldT, worldN);
+        float maxT = wh ? worldT : def.range;
+
+        float et = 0;
+        int ei = -1;
+        float mult = 1;
+        bool eh = rayEnemy(ro, dir, maxT, et, ei, mult);
+
+        int pi = -1;
+        float pt = 1.0e9f;
+        bool phead = false;
+        if (net.active() && !net.coop()) {
+            for (auto& np : net.players()) {
+                if (np.local || !np.alive || np.team == net.myTeam()) continue;
+                Vec3 base(np.rx, np.ry, np.rz);
+                AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f)};
+                AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
+                float t0 = 0, t1 = 0;
+                if (rayAABB(ro, dir, body, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = false; }
+                if (rayAABB(ro, dir, head, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = true; }
+            }
+        }
+        auto falloff = [&](float d) { return def.pellets > 1 ? lerpf(1.0f, 0.35f, clampf(d / def.range, 0.0f, 1.0f)) : 1.0f; };
+
+        Vec3 end;
+        bool playerHit = pi >= 0 && pt < maxT && pt < (eh ? et : 1.0e9f) && pt < (wh ? worldT : 1.0e9f);
+        if (playerHit) {
+            end = ro + dir * pt;
+            float dmg = def.damage * (phead ? 2.6f : 1.0f) * falloff(pt);
+            net.hitPlayer(pi, dmg, phead);
+            addImpact(end, normalize(ro - end), true);
+            hitmarker = 0.18f;
+            hitmarkerHead = phead;
+            hudFxBulletHit();
+        } else if (eh && ei >= 0) {
+            end = ro + dir * et;
+            damageEnemy(enemies[ei], def.damage * mult * falloff(et), mult > 2.0f, end);
+            hitmarker = 0.18f;
+            hitmarkerHead = mult > 2.0f;
+            hudFxBulletHit();
+        } else if (wh) {
+            end = ro + dir * worldT;
+            addImpact(end, worldN, false);
+            if (def.pellets <= 1) audio.playAt((SoundId)surfaceAt(end), end, cameraPos(), cameraRight(), 0.55f);
+        } else {
+            end = ro + dir * def.range;
+        }
+        return end;
+    };
+
+    if (def.kind == 2) {
+        // ---- 40mm grenade: leaves the muzzle toward the point under the crosshair and arcs with gravity, detonating on contact
+        float tHit = 0; Vec3 n;
+        bool wh = rayWorld(ro, f, 90.0f, tHit, n);
+        float dist = wh ? tHit : 70.0f;
+        float et = 0, mult = 1; int ei = -1;
+        if (rayEnemy(ro, f, dist, et, ei, mult)) dist = et;
+        const float speed = 58.0f, grav = 11.0f;
+        Vec3 target = ro + f * dist;
+        Vec3 dirv = normalize(target - muzzle);
+        Grenade g;
+        g.pos = muzzle;
+        g.vel = dirv * speed + Vec3(0.0f, 0.5f * grav * (dist / speed), 0.0f) + player.vel * 0.3f;   // lob so the arc lands on the crosshair
+        g.fuse = 4.0f;
+        g.impact = true;
+        g.radius = 5.5f;
+        g.dmg = 150.0f;
+        grenadesList.push_back(g);
+        if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
+        for (int i = 0; i < 6; i++) {       // breech smoke
+            Particle p;
+            p.pos = muzzle; p.vel = mdir * rndRange(1.0f, 3.0f) + Vec3(rndRange(-0.6f, 0.6f), rndRange(0.2f, 1.0f), rndRange(-0.6f, 0.6f));
+            p.color = Vec3(0.6f, 0.6f, 0.6f);
+            p.life = p.maxLife = rndRange(0.5f, 1.0f);
+            p.size0 = 0.12f; p.size1 = 0.5f; p.alpha = 0.4f; p.additive = 0;
+            fx.ps.push_back(p);
+        }
+    } else {
+        int n = std::max(1, def.pellets);
+        hfx.stats.shotsFired++;         // one per trigger pull (accuracy counts a shotgun blast once)
+        for (int i = 0; i < n; i++) {
+            Vec3 end = shootRay(randomDir());
+            if (!scoped) addTracer(muzzle, end, 0.02f);
+        }
+        if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
     }
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
+    if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     w.mag--;
     w.cooldown = 60.0f / def.rpm;
@@ -721,24 +749,28 @@ void Game::tryFire() {
     float kick = def.recoil * 0.012f;
     player.recoilPitch += kick + rndRange(0.0f, kick * 0.35f);
     player.recoilYaw += rndRange(-kick * 0.4f, kick * 0.4f);
-    player.shake = std::min(1.0f, player.shake + 0.045f);
+    player.shake = std::min(1.0f, player.shake + (def.kind == 2 ? 0.20f : (def.pellets > 1 ? 0.12f : 0.045f)));
 
-    Vec3 casPos = ro + f * 0.32f + r * 0.20f - u * 0.05f, gr = r, gu = u;
-    if (vm.poseValid) {      // eject from the weapon's ejection port, relative to the gun's own axes
-        casPos = vmToWorld(vm.ejectV);
-        gr = normalize(vmDirToWorld(vm.model.transformDir(Vec3(1, 0, 0))));
-        gu = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 1, 0))));
+    if (curWeapon != 5 && curWeapon != 6) {          // (the pump gun ejects when it is racked, the launcher when it is opened)
+        Vec3 casPos = ro + f * 0.32f + r * 0.20f - u * 0.05f, gr = r, gu = u;
+        if (vm.poseValid) {      // eject from the weapon's ejection port, relative to the gun's own axes
+            casPos = vmToWorld(vm.ejectV);
+            gr = normalize(vmDirToWorld(vm.model.transformDir(Vec3(1, 0, 0))));
+            gu = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 1, 0))));
+        }
+        spawnCasing(casPos, gr * rndRange(2.0f, 4.0f) + gu * rndRange(1.3f, 2.6f) + f * rndRange(-0.3f, 0.4f) + player.vel * 0.5f, curWeapon);
     }
-    Casing c;
-    c.pos = casPos;
-    c.vel = gr * rndRange(2.0f, 4.0f) + gu * rndRange(1.3f, 2.6f) + f * rndRange(-0.3f, 0.4f) + player.vel * 0.5f;
-    c.rot = Vec3(rnd01() * 6, rnd01() * 6, rnd01() * 6);
-    c.rotVel = Vec3(rndRange(-14, 14), rndRange(-14, 14), rndRange(-14, 14));
-    c.life = 7.0f;
-    if (casings.size() > 90) casings.erase(casings.begin());
-    casings.push_back(c);
 
-    audio.play(curWeapon == 1 ? SND_PISTOL : SND_RIFLE, curWeapon == 2 ? 0.58f : 0.72f, 0.04f);
+    switch (curWeapon) {
+        case 1: audio.play(SND_PISTOL, 0.72f, 0.04f); break;
+        case 2: audio.play(SND_RIFLE, 0.58f, 0.04f); break;
+        case 5: audio.play(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
+        case 6: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
+        case 7: audio.play(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
+        case 8: audio.play(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
+        case 9: audio.play(SND_PISTOL, 1.00f, 0.04f, 0.70f); break;                // hand cannon
+        default: audio.play(SND_RIFLE, 0.72f, 0.04f); break;
+    }
 }
 
 // startReload / finishReload / switchWeapon / cancelReload live in viewmodel.cpp (reload phase machine in weapon_logic.cpp)
@@ -779,42 +811,135 @@ void Game::melee() {
     }
     audio.play(SND_KNIFE, 0.65f);
     if (best >= 0) {
+        hfx.srcTag = katana ? "KATANA" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
         damageEnemy(enemies[best], katana ? 200.0f : 220.0f, false, enemies[best].pos + Vec3(0, 1.2f, 0));
+        hfx.srcTag = nullptr;
         hitmarker = 0.22f;
         hitmarkerHead = false;
     }
 }
 
-void Game::addMuzzleFlash(const Vec3& pos, const Vec3& dir) {
-    for (int i = 0; i < 2; i++) {
-        Particle p;
-        p.pos = pos + dir * rndRange(0.0f, 0.12f);
-        p.vel = dir * rndRange(0.4f, 1.6f);
-        p.color = Vec3(1.0f, rndRange(0.55f, 0.78f), 0.25f);
-        p.life = p.maxLife = rndRange(0.045f, 0.085f);
-        p.size0 = rndRange(0.16f, 0.26f);
-        p.size1 = p.size0 * 1.4f;
-        p.alpha = 0.95f;
-        p.additive = 1;
-        p.rot = rnd01() * 6.28f;
-        p.rotVel = rndRange(-6, 6);
-        fx.ps.push_back(p);
+// effects use their own random stream so particles never change the gameplay sequence (pellet spread, AI) - keeps tests and netplay deterministic
+static unsigned g_fxSeed = 0x9E3779B9u;
+static float fxRnd01() { g_fxSeed ^= g_fxSeed << 13; g_fxSeed ^= g_fxSeed >> 17; g_fxSeed ^= g_fxSeed << 5; return (g_fxSeed & 0xFFFFFFu) / 16777216.0f; }
+static float fxRndRange(float a, float b) { return a + (b - a) * fxRnd01(); }
+
+// ===================================================================================================
+//  Visual effects: muzzle flash + smoke, casings, per-surface impacts, blood, explosions
+//  (sprites are alpha-only, tinted by Particle::color; texKind: 0 soft 1 star 2 flash 3 puff 4 ring 5 fire 6 cross)
+// ===================================================================================================
+static Particle fxP(const Vec3& pos, const Vec3& vel, const Vec3& col, float life, float s0, float s1, float alpha, int additive, int tex) {
+    Particle p;
+    p.pos = pos; p.vel = vel; p.color = col;
+    p.life = p.maxLife = life;
+    p.size0 = s0; p.size1 = s1; p.alpha = alpha;
+    p.additive = additive; p.texKind = tex;
+    return p;
+}
+
+static int g_fxForceSurf = -1;     // debug (MW4_FXTEST=impacts): force the surface kind used by addImpact
+
+int Game::fxCount(int n) const {
+    float k = gfxQuality <= 0 ? 0.4f : (gfxQuality == 1 ? 0.7f : 1.0f);
+    return std::max(1, (int)(n * k + 0.5f));
+}
+
+bool Game::fxRoom(int margin) const {
+    int cap = gfxQuality <= 0 ? 150 : (gfxQuality == 1 ? 220 : 280);     // optional puffs are skipped above this
+    return (int)fx.ps.size() + margin < cap;
+}
+
+void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
+    const bool enemy = weapon < 0;
+    const bool supp = weapon == 7;                  // MP7 is the suppressed gun: dim flash, no cross
+    float big = 1.0f;
+    switch (weapon) {
+        case 5: big = 1.7f; break;                  // 12 gauge: big flash
+        case 3: big = 1.6f; break;                  // sniper
+        case 9: big = 1.5f; break;                  // hand cannon
+        case 6: big = 1.5f; break;                  // launcher
+        case 8: big = 1.15f; break;
+        case 1: big = 0.8f; break;
+        case 2: big = 0.85f; break;                 // minigun strobes fast, keep each flash smaller
+        case 7: big = 0.4f; break;
+        default: break;
     }
-    for (int i = 0; i < 5; i++) {
-        Particle p;
-        p.pos = pos;
-        p.vel = dir * rndRange(3.0f, 9.0f) + Vec3(rndRange(-2, 2), rndRange(-1, 2), rndRange(-2, 2));
-        p.color = Vec3(1.0f, rndRange(0.5f, 0.8f), 0.2f);
-        p.life = p.maxLife = rndRange(0.10f, 0.22f);
-        p.size0 = 0.035f;
-        p.size1 = 0.01f;
-        p.alpha = 1.0f;
-        p.gravity = 5.0f;
-        p.additive = 1;
-        fx.ps.push_back(p);
+    if (enemy) big = 0.8f;
+    else big *= lerpf(1.0f, 0.55f, adsT);          // keep the sight picture readable when aiming
+    Vec3 up0 = std::fabs(dir.y) > 0.95f ? Vec3(1, 0, 0) : Vec3(0, 1, 0);
+    Vec3 side = normalize(cross(dir, up0));
+    Vec3 up2 = cross(side, dir);
+
+    if (supp) {
+        fx.ps.push_back(fxP(pos + dir * 0.04f, dir * 0.3f, Vec3(1.0f, 0.72f, 0.42f), 0.05f, 0.14f, 0.20f, 0.6f, 1, 0));
+        Particle q = fxP(pos + dir * 0.03f, Vec3(), Vec3(1.0f, 0.78f, 0.5f), 0.04f, 0.20f, 0.28f, 0.45f, 1, 6);
+        q.rot = fxRnd01() * 6.28f;
+        fx.ps.push_back(q);
+    } else {
+        fx.ps.push_back(fxP(pos + dir * 0.04f, dir * 0.6f, Vec3(1.0f, 0.95f, 0.75f), 0.045f, 0.10f * big, 0.15f * big, 0.9f, 1, 0));   // hot core
+        Particle a = fxP(pos + dir * 0.07f, dir * 0.4f, Vec3(1.0f, 0.78f, 0.38f), fxRndRange(0.045f, 0.06f), 0.40f * big, 0.52f * big, 0.9f, 1, 6);
+        a.rot = fxRnd01() * 6.28f; a.rotVel = fxRndRange(-5.0f, 5.0f);
+        fx.ps.push_back(a);
+        Particle b = fxP(pos + dir * 0.10f, dir * 1.0f, Vec3(1.0f, 0.60f, 0.22f), fxRndRange(0.05f, 0.065f), 0.26f * big, 0.40f * big, 0.65f, 1, 1);
+        b.rot = fxRnd01() * 6.28f; b.rotVel = fxRndRange(-8.0f, 8.0f);
+        fx.ps.push_back(b);
+        int tongues = (weapon == 5) ? 3 : 1;           // flame tongue(s) along the barrel (stretched sprite)
+        for (int i = 0; i < tongues; i++) {
+            float L = (0.30f + fxRnd01() * 0.14f) * big;
+            Vec3 d = dir;
+            if (tongues > 1) d = normalize(dir + side * fxRndRange(-0.14f, 0.14f) + up2 * fxRndRange(-0.14f, 0.14f));
+            Particle t = fxP(pos + d * (L + 0.02f), d * 2.0f, Vec3(1.0f, 0.58f, 0.18f), 0.05f, 0.07f * big, 0.04f * big, 0.8f, 1, 0);
+            t.streak = L;
+            fx.ps.push_back(t);
+        }
     }
-    muzzleLightT = 0.065f;
+
+    // burning-powder sparks
+    int ns = fxCount(supp ? 1 : (weapon == 5 ? 7 : 4));
+    for (int i = 0; i < ns; i++) {
+        Vec3 v = dir * fxRndRange(6.0f, 16.0f) + side * fxRndRange(-2.5f, 2.5f) + up2 * fxRndRange(-2.5f, 2.5f);
+        Particle s = fxP(pos + dir * 0.05f, v, Vec3(1.0f, fxRndRange(0.55f, 0.85f), 0.22f), fxRndRange(0.09f, 0.2f), 0.018f, 0.012f, 1.0f, 1, 0);
+        s.streak = 0.16f; s.gravity = 4.0f;
+        fx.ps.push_back(s);
+    }
+
+    // barrel smoke: a few slow rising wisps (more from the big guns); skipped when the particle budget is spent
+    if (fxRoom(30)) {
+        bool heavy = weapon == 5 || weapon == 3 || weapon == 9 || weapon == 6;
+        int nw = supp ? (fxRnd01() < 0.6f ? 1 : 0) : (heavy ? 3 : (enemy ? (fxRnd01() < 0.25f ? 1 : 0) : (fxRnd01() < 0.55f ? 1 : 0)));
+        nw = (int)(nw * (gfxQuality <= 0 ? 0.5f : 1.0f) + 0.5f);
+        for (int i = 0; i < nw; i++) {
+            Vec3 v = dir * fxRndRange(0.7f, 2.0f) + Vec3(0, fxRndRange(0.25f, 0.6f), 0) + side * fxRndRange(-0.18f, 0.18f);
+            float g = fxRndRange(0.62f, 0.78f);
+            Particle w = fxP(pos + dir * fxRndRange(0.02f, 0.14f), v, Vec3(g, g, g), fxRndRange(0.7f, 1.4f) * (heavy ? 1.3f : 1.0f),
+                             0.05f, (heavy ? 0.42f : 0.26f), supp ? 0.10f : 0.15f, 0, 3);
+            w.drag = 1.7f; w.gravity = -0.12f; w.rot = fxRnd01() * 6.28f; w.rotVel = fxRndRange(-1.0f, 1.0f);
+            fx.ps.push_back(w);
+        }
+    }
+
+    // short light pulse at the muzzle (point light slot 0)
+    muzzleLightT = supp ? 0.04f : (weapon == 5 ? 0.09f : 0.065f);
+    muzzleLightGain = supp ? 0.28f : (weapon == 5 ? 1.15f : (enemy ? 0.7f : (weapon == 9 || weapon == 3 ? 1.1f : 1.0f)));
+    muzzleLightRadius = supp ? 4.0f : (weapon == 5 ? 9.0f : 7.0f);
     muzzleLightPos = pos + dir * 0.15f;
+}
+
+// generic flash (enemy rifles, scripted shots)
+void Game::addMuzzleFlash(const Vec3& pos, const Vec3& dir) {
+    addWeaponFlash(pos, dir, -1);
+}
+
+void Game::spawnCasing(const Vec3& pos, const Vec3& vel, int weapon) {
+    Casing c;
+    c.pos = pos;
+    c.vel = vel;
+    c.kind = casingKindFor(weapon);
+    c.rot = Vec3(fxRnd01() * 6, fxRnd01() * 6, fxRnd01() * 6);
+    c.rotVel = Vec3(fxRndRange(-20, 20), fxRndRange(-20, 20), fxRndRange(-20, 20));
+    c.life = c.kind == CAS_SHOTGUN ? 12.0f : 8.0f;
+    if (casings.size() > 90) casings.erase(casings.begin());
+    casings.push_back(c);
 }
 
 void Game::addTracer(const Vec3& a, const Vec3& b, float spread) {
@@ -838,69 +963,257 @@ void Game::addTracer(const Vec3& a, const Vec3& b, float spread) {
     }
 }
 
-void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh) {
+// surface impact: particles + bullet-hole decal keyed by what was hit (concrete / metal / sand / wood / ground). flesh -> addBlood
+void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg, bool head) {
     Vec3 n = normalize(normal);
+    if (flesh) { addBlood(pos, n, dmg, head); return; }
     Vec3 up = std::fabs(n.y) > 0.9f ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
     Vec3 t = normalize(cross(up, n));
     Vec3 b = cross(n, t);
-
-    if (flesh) {
-        for (int i = 0; i < 12; i++) {
-            Particle p;
-            p.pos = pos;
-            p.vel = n * rndRange(0.6f, 3.4f) + t * rndRange(-1.4f, 1.4f) + b * rndRange(-1.4f, 1.4f);
-            p.color = Vec3(rndRange(0.35f, 0.6f), 0.02f, 0.02f);
-            p.life = p.maxLife = rndRange(0.25f, 0.7f);
-            p.size0 = rndRange(0.04f, 0.09f);
-            p.size1 = 0.02f;
-            p.alpha = 1.0f;
-            p.gravity = 9.0f;
-            p.drag = 1.2f;
-            p.additive = 0;
-            fx.ps.push_back(p);
-        }
-        return;
-    }
-
-    for (int i = 0; i < 8; i++) {
-        Particle p;
-        p.pos = pos;
-        p.vel = n * rndRange(1.4f, 5.2f) + t * rndRange(-2, 2) + b * rndRange(-2, 2);
-        p.color = Vec3(1.0f, rndRange(0.55f, 0.85f), 0.25f);
-        p.life = p.maxLife = rndRange(0.12f, 0.32f);
-        p.size0 = 0.035f;
-        p.size1 = 0.012f;
-        p.alpha = 1.0f;
-        p.gravity = 6.5f;
-        p.additive = 1;
+    Vec3 inc = normalize(pos - cameraPos());                 // approximate incoming direction (player shots; good enough for enemy shots)
+    Vec3 refl = inc - n * (2.0f * dot(inc, n));
+    int sk = g_fxForceSurf >= 0 ? g_fxForceSurf : surfaceKindAt(pos);
+    bool room = fxRoom(12);
+    auto tang = [&](float a) { return t * fxRndRange(-a, a) + b * fxRndRange(-a, a); };
+    auto puff = [&](const Vec3& col, float alpha, float s0, float s1, float life, float speed) {
+        Particle p = fxP(pos + n * 0.04f, n * fxRndRange(0.2f, 1.0f) * speed + tang(0.5f * speed), col, fxRndRange(life * 0.6f, life), s0, s1, alpha, 0, 3);
+        p.drag = 2.4f; p.rot = fxRnd01() * 6.28f; p.rotVel = fxRndRange(-1.5f, 1.5f);
         fx.ps.push_back(p);
-    }
-    for (int i = 0; i < 5; i++) {
-        Particle p;
-        p.pos = pos + n * 0.04f;
-        p.vel = n * rndRange(0.2f, 0.9f) + t * rndRange(-0.7f, 0.7f) + b * rndRange(-0.7f, 0.7f);
-        p.color = Vec3(0.52f, 0.47f, 0.38f);
-        p.life = p.maxLife = rndRange(0.45f, 1.1f);
-        p.size0 = rndRange(0.10f, 0.20f);
-        p.size1 = rndRange(0.35f, 0.6f);
-        p.alpha = 0.42f;
-        p.gravity = -0.3f;
-        p.drag = 2.2f;
-        p.additive = 0;
+    };
+    auto grain = [&](const Vec3& col, float size, float speed, float life, int bounce) {      // small solid chip / clod / splinter
+        Particle p = fxP(pos + n * 0.02f, n * fxRndRange(0.4f, 1.0f) * speed + tang(0.6f * speed), col, fxRndRange(life * 0.6f, life), size, size * 0.8f, 1.0f, 0, 0);
+        p.gravity = 12.0f; p.bounce = bounce; p.rot = fxRnd01() * 6.28f; p.rotVel = fxRndRange(-12.0f, 12.0f);
         fx.ps.push_back(p);
-    }
+    };
+    auto spark = [&](const Vec3& dirv, float speed, float streak, float life, float grav) {
+        Particle p = fxP(pos + n * 0.02f, dirv * speed, Vec3(1.0f, fxRndRange(0.78f, 0.95f), 0.5f), fxRndRange(life * 0.6f, life), 0.02f, 0.014f, 1.0f, 1, 0);
+        p.streak = streak; p.gravity = grav;
+        fx.ps.push_back(p);
+    };
+
     Decal d;
-    d.pos = pos;
-    d.normal = n;
-    d.size = rndRange(0.12f, 0.22f);
-    d.rot = rnd01() * 6.28f;
+    d.pos = pos; d.normal = n; d.rot = fxRnd01() * 6.28f;
     d.life = d.maxLife = 25.0f;
+    switch (sk) {
+        case SURF_METAL: {
+            if (room) {
+                int ns = fxCount(7);
+                for (int i = 0; i < ns; i++) spark(normalize(n * fxRndRange(0.3f, 1.0f) + tang(0.9f) + refl * fxRndRange(0.0f, 0.8f)), fxRndRange(3.0f, 9.0f), 0.2f, 0.3f, 7.0f);
+                int nr = fxCount(2);
+                for (int i = 0; i < nr; i++) {           // ricochet streak: fast, thin, short-lived
+                    Particle p = fxP(pos + n * 0.03f, normalize(refl + tang(0.18f)) * fxRndRange(16.0f, 28.0f), Vec3(1.0f, 0.92f, 0.70f), fxRndRange(0.10f, 0.17f), 0.012f, 0.008f, 1.0f, 1, 0);
+                    p.streak = 0.55f;
+                    fx.ps.push_back(p);
+                }
+                puff(Vec3(0.55f, 0.55f, 0.56f), 0.12f, 0.06f, 0.22f, 0.5f, 0.6f);
+            }
+            fx.ps.push_back(fxP(pos + n * 0.03f, Vec3(), Vec3(1.0f, 0.78f, 0.45f), 0.06f, 0.10f, 0.20f, 0.85f, 1, 0));   // hot glint
+            d.color = Vec3(0.06f, 0.06f, 0.07f); d.size = fxRndRange(0.08f, 0.12f);
+            break;
+        }
+        case SURF_WOOD: {
+            if (room) {
+                int ns = fxCount(6);
+                for (int i = 0; i < ns; i++) {           // splinters: thin light-brown slivers
+                    Particle p = fxP(pos + n * 0.02f, normalize(n * fxRndRange(0.4f, 1.0f) + tang(0.8f)) * fxRndRange(1.5f, 4.2f),
+                                     Vec3(0.60f, 0.42f, 0.22f) * fxRndRange(0.7f, 1.1f), fxRndRange(0.3f, 0.6f), 0.014f, 0.01f, 1.0f, 0, 0);
+                    p.streak = fxRndRange(0.08f, 0.16f); p.gravity = 9.0f; p.bounce = (i < 2) ? 1 : 0;
+                    fx.ps.push_back(p);
+                }
+                puff(Vec3(0.52f, 0.40f, 0.27f), 0.22f, 0.08f, 0.32f, 0.7f, 0.7f);
+            }
+            d.color = Vec3(0.07f, 0.04f, 0.022f); d.size = fxRndRange(0.10f, 0.16f);
+            break;
+        }
+        case SURF_SAND: {
+            if (room) {
+                int np = fxCount(3);
+                for (int i = 0; i < np; i++) puff(Vec3(0.78f, 0.66f, 0.45f), 0.36f, 0.12f, fxRndRange(0.4f, 0.65f), 1.1f, 1.0f);
+                int ng = fxCount(4);
+                for (int i = 0; i < ng; i++) grain(Vec3(0.72f, 0.60f, 0.40f), 0.02f, 3.0f, 0.6f, i < 2 ? 1 : 0);
+            }
+            d.color = Vec3(0.30f, 0.24f, 0.16f); d.size = fxRndRange(0.12f, 0.20f);
+            break;
+        }
+        case SURF_GROUND: {
+            if (room) {
+                int np = fxCount(2);
+                for (int i = 0; i < np; i++) puff(Vec3(0.36f, 0.29f, 0.21f), 0.40f, 0.12f, fxRndRange(0.4f, 0.6f), 1.0f, 0.9f);
+                int ng = fxCount(4);
+                for (int i = 0; i < ng; i++) grain(Vec3(0.20f, 0.15f, 0.10f), fxRndRange(0.03f, 0.05f), 3.0f, 0.7f, i < 2 ? 1 : 0);
+            }
+            d.color = Vec3(0.08f, 0.06f, 0.04f); d.size = fxRndRange(0.14f, 0.22f);
+            break;
+        }
+        default: {   // concrete / asphalt: grey dust, pale chips, a couple of weak sparks
+            if (room) {
+                int np = fxCount(2);
+                for (int i = 0; i < np; i++) puff(Vec3(0.64f, 0.62f, 0.59f), 0.32f, 0.10f, fxRndRange(0.38f, 0.6f), 0.9f, 0.9f);
+                int ng = fxCount(4);
+                for (int i = 0; i < ng; i++) grain(Vec3(0.52f, 0.51f, 0.48f) * fxRndRange(0.7f, 1.1f), fxRndRange(0.018f, 0.03f), 3.5f, 0.55f, i < 2 ? 1 : 0);
+                int ns = fxCount(2);
+                for (int i = 0; i < ns; i++) spark(normalize(n + tang(0.9f)), fxRndRange(2.0f, 6.0f), 0.12f, 0.2f, 8.0f);
+            }
+            d.color = Vec3(0.045f, 0.045f, 0.045f); d.size = fxRndRange(0.12f, 0.20f);
+            break;
+        }
+    }
     fx.decals.push_back(d);
+}
+
+// blood on an enemy hit: red mist + droplets scaled by damage (headshots bigger), a few short-lived splats on the ground / wall behind
+void Game::addBlood(const Vec3& pos, const Vec3& normal, float dmg, bool head) {
+    Vec3 camP = cameraPos();
+    if (length(pos - camP) < 1.2f) return;                   // being hit yourself: no blood floating at the camera
+    Vec3 n = normalize(normal);
+    if (dot(n, camP - pos) < 0.0f) n = n * -1.0f;            // n faces the shooter (callers pass either sign)
+    Vec3 bd = n * -1.0f;                                     // bullet direction
+    Vec3 up = std::fabs(n.y) > 0.9f ? Vec3(0, 0, 1) : Vec3(0, 1, 0);
+    Vec3 t = normalize(cross(up, n));
+    Vec3 b = cross(n, t);
+    float k = dmg > 0.0f ? clampf(dmg / 40.0f, 0.5f, 2.0f) : 0.8f;
+    if (head) k *= 1.4f;
+
+    int mist = fxCount(head ? 4 : 2);
+    for (int i = 0; i < mist; i++) {
+        Particle p = fxP(pos + n * 0.03f, n * fxRndRange(0.3f, 1.2f) + t * fxRndRange(-0.5f, 0.5f) + b * fxRndRange(-0.5f, 0.5f), Vec3(0.40f, 0.02f, 0.02f),
+                         fxRndRange(0.25f, 0.5f), 0.05f * k, fxRndRange(0.18f, 0.26f) * k, 0.36f, 0, 3);
+        p.drag = 3.0f; p.rot = fxRnd01() * 6.28f;
+        fx.ps.push_back(p);
+    }
+    int nd = fxCount((int)(5.0f + 5.0f * k));
+    for (int i = 0; i < nd; i++) {
+        Vec3 v = n * fxRndRange(0.6f, 3.6f) * (0.7f + 0.4f * k) + t * fxRndRange(-1.6f, 1.6f) + b * fxRndRange(-1.2f, 1.8f) + bd * fxRndRange(0.0f, 0.8f);
+        Particle p = fxP(pos, v, Vec3(fxRndRange(0.32f, 0.5f), 0.02f, 0.02f), fxRndRange(0.3f, 0.75f), fxRndRange(0.016f, 0.03f), 0.012f, 1.0f, 0, 0);
+        p.streak = fxRndRange(0.06f, 0.13f); p.gravity = 10.0f; p.bounce = (i & 1) ? 1 : 0;
+        fx.ps.push_back(p);
+    }
+
+    // splats: where the bullet would have carried on (wall / floor behind) and on the floor below
+    float tt = 0; Vec3 wn;
+    if (fxRnd01() < (head ? 0.9f : 0.55f) && rayWorld(pos, bd, 3.5f, tt, wn)) {
+        Decal d; d.kind = 2; d.pos = pos + bd * tt; d.normal = wn; d.rot = fxRnd01() * 6.28f;
+        d.size = fxRndRange(0.22f, 0.40f) * (0.8f + 0.3f * k); d.color = Vec3(0.30f, 0.02f, 0.02f); d.alpha = 0.85f;
+        d.life = d.maxLife = 14.0f;
+        fx.decals.push_back(d);
+    }
+    if (fxRnd01() < (head ? 0.8f : 0.45f) && rayWorld(pos, Vec3(0, -1, 0), 3.0f, tt, wn)) {
+        Decal d; d.kind = 2; d.pos = pos + Vec3(0, -tt, 0); d.normal = wn; d.rot = fxRnd01() * 6.28f;
+        d.size = fxRndRange(0.2f, 0.36f) * (0.8f + 0.3f * k); d.color = Vec3(0.26f, 0.015f, 0.015f); d.alpha = 0.8f;
+        d.life = d.maxLife = 14.0f;
+        fx.decals.push_back(d);
+    }
+}
+
+// grenade / M320 explosion visuals: fireball, dark smoke column, dust, debris, sparks, shock ring, scorch marks, light flash.
+// (damage, sound and camera shake stay in explode())
+void Game::explodeFx(const Vec3& pos, float radius) {
+    float sc = clampf(radius / 5.5f, 0.7f, 1.6f);
+    float tt = 0; Vec3 gn(0, 1, 0);
+    Vec3 base = pos;
+    bool onGround = false;
+    if (rayWorld(pos + Vec3(0, 0.3f, 0), Vec3(0, -1, 0), 3.5f, tt, gn)) {
+        base = pos + Vec3(0, 0.3f - tt, 0);
+        onGround = true;
+    }
+
+    // --- fireball: bright core + staggered orange blobs
+    fx.ps.push_back(fxP(pos + Vec3(0, 0.3f, 0), Vec3(0, 0.8f, 0), Vec3(1.0f, 0.90f, 0.62f), 0.40f, 1.3f * sc, 4.4f * sc, 1.0f, 1, 5));
+    Particle fl = fxP(pos + Vec3(0, 0.4f, 0), Vec3(), Vec3(1.0f, 0.86f, 0.6f), 0.10f, 5.0f * sc, 8.0f * sc, 0.85f, 1, 2);
+    fx.ps.push_back(fl);
+    int nf = fxCount(10);
+    for (int i = 0; i < nf; i++) {
+        Vec3 d = normalize(Vec3(fxRndRange(-1, 1), fxRndRange(-0.1f, 1.0f), fxRndRange(-1, 1)));
+        Particle p = fxP(pos + Vec3(0, 0.3f, 0) + d * fxRndRange(0.0f, 0.9f * sc), d * fxRndRange(2.0f, 5.5f) + Vec3(0, 1.2f, 0),
+                         Vec3(1.0f, fxRndRange(0.34f, 0.58f), 0.08f), fxRndRange(0.45f, 0.85f), fxRndRange(0.8f, 1.3f) * sc, fxRndRange(2.2f, 3.4f) * sc, 0.85f, 1, 5);
+        p.drag = 3.0f; p.delay = fxRndRange(0.0f, 0.14f); p.rot = fxRnd01() * 6.28f; p.rotVel = fxRndRange(-2.0f, 2.0f);
+        fx.ps.push_back(p);
+    }
+    int na = fxCount(4);
+    for (int i = 0; i < na; i++) {       // afterglow: dim red blobs that rise
+        Particle p = fxP(pos + Vec3(fxRndRange(-0.7f, 0.7f), fxRndRange(0.3f, 1.2f), fxRndRange(-0.7f, 0.7f)), Vec3(fxRndRange(-0.5f, 0.5f), fxRndRange(1.0f, 2.2f), fxRndRange(-0.5f, 0.5f)),
+                         Vec3(0.62f, 0.20f, 0.05f), fxRndRange(0.9f, 1.3f), 2.0f * sc, 4.0f * sc, 0.5f, 1, 5);
+        p.delay = 0.12f + fxRnd01() * 0.1f; p.drag = 1.5f; p.rot = fxRnd01() * 6.28f;
+        fx.ps.push_back(p);
+    }
+
+    // --- dark smoke column rising from the blast
+    int ns = fxCount(12);
+    for (int i = 0; i < ns; i++) {
+        float g = fxRndRange(0.05f, 0.11f);
+        Particle p = fxP(base + Vec3(fxRndRange(-0.5f, 0.5f), fxRndRange(0.3f, 1.0f), fxRndRange(-0.5f, 0.5f)), Vec3(fxRndRange(-0.8f, 0.8f), fxRndRange(2.0f, 4.6f), fxRndRange(-0.8f, 0.8f)),
+                         Vec3(g, g, g * 0.95f), fxRndRange(2.6f, 4.4f), fxRndRange(1.0f, 1.5f) * sc, fxRndRange(3.2f, 4.6f) * sc, 0.92f, 0, 3);
+        p.drag = 0.9f; p.gravity = -0.25f; p.delay = fxRndRange(0.0f, 0.5f); p.rot = fxRnd01() * 6.28f; p.rotVel = fxRndRange(-0.6f, 0.6f);
+        fx.ps.push_back(p);
+    }
+    // ground dust cloud rolling outward
+    int nd = fxCount(8);
+    for (int i = 0; i < nd; i++) {
+        float a = fxRnd01() * 6.2832f, sp = fxRndRange(3.0f, 7.0f);
+        Particle p = fxP(base + Vec3(0, 0.4f, 0), Vec3(std::cos(a) * sp, fxRndRange(0.2f, 1.0f), std::sin(a) * sp), Vec3(0.36f, 0.31f, 0.26f),
+                         fxRndRange(1.2f, 2.2f), 0.9f * sc, fxRndRange(2.4f, 3.4f) * sc, 0.40f, 0, 3);
+        p.drag = 2.2f; p.delay = fxRndRange(0.0f, 0.1f); p.rot = fxRnd01() * 6.28f;
+        fx.ps.push_back(p);
+    }
+    // --- debris chunks (collide with the real floor) and hot sparks
+    int nc = fxCount(14);
+    for (int i = 0; i < nc; i++) {
+        float a = fxRnd01() * 6.2832f, sp = fxRndRange(4.0f, 12.0f);
+        float g = fxRndRange(0.10f, 0.26f);
+        Particle p = fxP(pos + Vec3(0, 0.3f, 0), Vec3(std::cos(a) * sp, fxRndRange(4.0f, 12.0f), std::sin(a) * sp), Vec3(g, g * 0.95f, g * 0.88f),
+                         fxRndRange(1.2f, 2.2f), fxRndRange(0.07f, 0.13f), fxRndRange(0.06f, 0.10f), 1.0f, 0, 0);
+        p.gravity = 16.0f; p.bounce = 1; p.rot = fxRnd01() * 6.28f; p.rotVel = fxRndRange(-10.0f, 10.0f);
+        fx.ps.push_back(p);
+    }
+    int nsp = fxCount(18);
+    for (int i = 0; i < nsp; i++) {
+        Vec3 d = normalize(Vec3(fxRndRange(-1, 1), fxRndRange(-0.1f, 1.2f), fxRndRange(-1, 1)));
+        Particle p = fxP(pos + Vec3(0, 0.3f, 0), d * fxRndRange(6.0f, 16.0f), Vec3(1.0f, fxRndRange(0.55f, 0.85f), 0.3f), fxRndRange(0.4f, 0.9f), 0.025f, 0.015f, 1.0f, 1, 0);
+        p.streak = 0.35f; p.gravity = 9.0f;
+        fx.ps.push_back(p);
+    }
+    // --- shock rings on the ground
+    Vec3 rp = base + Vec3(0, 0.07f, 0);
+    Particle r1 = fxP(rp, Vec3(), Vec3(0.88f, 0.82f, 0.72f), 0.55f, 0.6f, radius * 2.6f, 0.55f, 0, 4);
+    r1.orient = 1; r1.rot = fxRnd01() * 6.28f;
+    fx.ps.push_back(r1);
+    Particle r2 = fxP(rp + Vec3(0, 0.02f, 0), Vec3(), Vec3(1.0f, 0.62f, 0.26f), 0.30f, 0.4f, radius * 1.6f, 0.7f, 1, 4);
+    r2.orient = 1; r2.rot = fxRnd01() * 6.28f;
+    fx.ps.push_back(r2);
+
+    // --- scorch marks: ground below + the nearest wall within reach
+    if (onGround) {
+        Decal d; d.kind = 1; d.pos = base; d.normal = gn; d.rot = fxRnd01() * 6.28f;
+        d.size = 2.6f * sc; d.color = Vec3(0.03f, 0.028f, 0.026f); d.alpha = 0.9f;
+        d.life = d.maxLife = 45.0f;
+        fx.decals.push_back(d);
+    }
+    float bestT = radius * 0.5f; Vec3 wn, bestN, bestDir; bool wall = false;
+    static const Vec3 dirs[4] = {Vec3(1, 0, 0), Vec3(-1, 0, 0), Vec3(0, 0, 1), Vec3(0, 0, -1)};
+    Vec3 wc = pos + Vec3(0, 0.4f, 0);
+    for (int i = 0; i < 4; i++) {
+        float t2 = 0;
+        if (rayWorld(wc, dirs[i], bestT, t2, wn) && t2 < bestT && std::fabs(wn.y) < 0.5f) { bestT = t2; bestN = wn; bestDir = dirs[i]; wall = true; }
+    }
+    if (wall) {
+        Decal d; d.kind = 1; d.pos = wc + bestDir * bestT; d.normal = bestN; d.rot = fxRnd01() * 6.28f;
+        d.size = 1.9f * sc * (1.0f - bestT / radius * 0.6f); d.color = Vec3(0.03f, 0.028f, 0.026f); d.alpha = 0.85f;
+        d.life = d.maxLife = 45.0f;
+        fx.decals.push_back(d);
+    }
+
+    // --- light: an intense short flash on top of the lingering glow
+    LightFx lf;
+    lf.pos = pos + Vec3(0, 0.6f, 0);
+    lf.color = Vec3(1.0f, 0.85f, 0.6f);
+    lf.radius = 26.0f;
+    lf.t = lf.maxT = 0.12f;
+    lightFx.push_back(lf);
 }
 
 void Game::addFeed(const std::string& label, const Vec3& color) {
     FeedEntry f;
-    f.text = std::string("YOU  [") + WEAPONS[curWeapon].name + "]  " + label;
+    f.text = label;       // notices only; kills use addKillFeed (hud_fx.cpp)
     f.color = Vec4(color, 1.0f);
     f.t = 6.0f;
     feeds.insert(feeds.begin(), f);
@@ -909,9 +1222,10 @@ void Game::addFeed(const std::string& label, const Vec3& color) {
 
 void Game::spawnPickup(const Vec3& pos, int forceType) {
     Pickup p;
-    p.pos = Vec3(pos.x, 0.28f, pos.z);
+    p.pos = Vec3(pos.x, pos.y + 0.28f, pos.z);       // pos.y = the floor it drops on (upper floors / roofs on the multi-level maps)
     float r = rnd01();
     p.type = forceType >= 0 ? forceType : (r < 0.55f ? 0 : 1);
+    if (p.type == 3) p.armor = ARMOR_VEST;          // armor vest
     p.life = 45.0f;
     p.phase = rnd01() * 6.28f;
     pickups.push_back(p);
@@ -923,8 +1237,12 @@ void Game::spawnSupplyDrop() {
     Vec3 p = player.pos + f * rndRange(5.0f, 10.0f) + r * rndRange(-5.0f, 5.0f);
     p.x = clampf(p.x, -32.0f, 32.0f);
     p.z = clampf(p.z, -32.0f, 32.0f);
+    p.y = player.pos.y;
+    if (nav.ready()) { Vec3 s; if (nav.nearestFree(p, s, 10)) p = s; }       // never inside a wall / crate / below a floor (indoor map)
     spawnPickup(p, 2);
-    addFeed("SUPPLY DROP INBOUND", Vec3(0.55f, 0.85f, 1.0f));
+    bool withArmor = rnd01() < 0.40f;              // supply drops sometimes carry a vest
+    if (withArmor) pickups.back().armor = ARMOR_SUPPLY;
+    addFeed(withArmor ? "SUPPLY DROP INBOUND - ARMOR INCLUDED" : "SUPPLY DROP INBOUND", Vec3(0.55f, 0.85f, 1.0f));
     audio.play(SND_UI, 0.4f, -0.2f);
 }
 
@@ -932,50 +1250,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg) {
     audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 1.0f);
     alertEnemies(pos, 60.0f);
 
-    for (int i = 0; i < 34; i++) {
-        Particle p;
-        p.pos = pos + Vec3(rndRange(-0.3f, 0.3f), rndRange(-0.2f, 0.4f), rndRange(-0.3f, 0.3f));
-        Vec3 d = normalize(Vec3(rndRange(-1, 1), rndRange(-0.1f, 1.2f), rndRange(-1, 1)));
-        p.vel = d * rndRange(2.0f, 13.0f);
-        p.color = Vec3(1.0f, rndRange(0.25f, 0.7f), 0.10f);
-        p.life = p.maxLife = rndRange(0.25f, 0.9f);
-        p.size0 = rndRange(0.4f, 0.9f);
-        p.size1 = rndRange(1.0f, 2.0f);
-        p.alpha = 1.0f;
-        p.gravity = 2.0f;
-        p.drag = 2.4f;
-        p.additive = 1;
-        fx.ps.push_back(p);
-    }
-    for (int i = 0; i < 26; i++) {
-        Particle p;
-        p.pos = pos + Vec3(rndRange(-0.6f, 0.6f), rndRange(0.0f, 1.0f), rndRange(-0.6f, 0.6f));
-        p.vel = Vec3(rndRange(-2, 2), rndRange(0.5f, 4.0f), rndRange(-2, 2));
-        p.color = Vec3(rndRange(0.08f, 0.16f), rndRange(0.07f, 0.14f), rndRange(0.06f, 0.12f));
-        p.life = p.maxLife = rndRange(1.4f, 3.2f);
-        p.size0 = rndRange(0.6f, 1.2f);
-        p.size1 = rndRange(2.2f, 3.6f);
-        p.alpha = 0.5f;
-        p.gravity = -0.35f;
-        p.drag = 1.3f;
-        p.additive = 0;
-        p.rot = rnd01() * 6.28f;
-        p.rotVel = rndRange(-1, 1);
-        fx.ps.push_back(p);
-    }
-    for (int i = 0; i < 22; i++) {
-        Particle p;
-        p.pos = pos;
-        p.vel = Vec3(rndRange(-9, 9), rndRange(2, 12), rndRange(-9, 9));
-        p.color = Vec3(1.0f, 0.8f, 0.45f);
-        p.life = p.maxLife = rndRange(0.3f, 0.8f);
-        p.size0 = 0.04f;
-        p.size1 = 0.02f;
-        p.alpha = 1.0f;
-        p.gravity = 10.0f;
-        p.additive = 1;
-        fx.ps.push_back(p);
-    }
+    explodeFx(pos, radius);       // fireball, smoke column, debris, shock ring, scorch decals (see above)
 
     LightFx lf;
     lf.pos = pos;
@@ -985,16 +1260,20 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg) {
     lightFx.push_back(lf);
 
     float pd = length(player.pos - pos);
-    player.shake = std::min(1.2f, player.shake + clampf(1.0f - pd / 24.0f, 0.0f, 1.0f) * 0.9f);
+    audio.playAt(SND_EXPLODE_TAIL, pos, cameraPos(), cameraRight(), 0.55f);     // low rumble tail
+    if (pd < 8.0f && state == ST_PLAY) audio.playTinnitus(1.0f + 2.0f * (1.0f - pd / 8.0f));   // ear ringing after a close blast
+    { float sk = clampf(1.0f - pd / 32.0f, 0.0f, 1.0f); player.shake = std::min(1.3f, player.shake + sk * (0.45f + 0.75f * sk)); }   // camera shake falls off with distance
 
+    hfx.srcTag = radius < 6.5f ? "M320" : "FRAG";     // kill feed label
     for (auto& e : enemies) {
-        if (!e.alive) continue;
+        if (!e.alive || !explodeHurtEnemies) continue;     // (boss rockets / acid do not hurt their own side)
         float d = length(e.pos - pos);
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
             damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0));
         }
     }
+    hfx.srcTag = nullptr;
     float pr = radius * (7.0f / 8.0f);
     if (pd < pr && state == ST_PLAY) {
         damagePlayer(maxDmg * (58.0f / 165.0f) * (1.0f - pd / pr), pos);
@@ -1004,9 +1283,10 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg) {
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos) {
     if (!e.alive) return;
     if (net.active() && !net.isHost()) net.hitBot(e.netId, dmg, head);
+    dmg = enemyIncomingDamage(e, dmg, head);             // armor / tank shrug / insta-kill (enemy_types.cpp; the host applies it to the raw LAN hit)
     e.health -= dmg;
     e.hitFlash = 0.12f;
-    addImpact(hitPos, normalize(hitPos - cameraPos()), true);
+    addImpact(hitPos, normalize(hitPos - cameraPos()), true, dmg, head);
     enemyHitReact(e, dmg, head, hitPos);                 // flinch direction / leg limp / headshot snap / pain voice (game_ai.cpp)
     if (e.health <= 0.0f) {
         e.alive = false;
@@ -1017,34 +1297,40 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos) {
             kills++;
             netKills++;
             if (head) headshots++;
-            score += (head ? 150 : 100) + wave * 5;
+            score += hudFxKillScore(head);       // original kill score x combo multiplier (hud_fx.cpp)
         }
+        hudFxEnemyHit(e, dmg, head, hitPos, true, creditKill);     // number, hitmarker, kill feed, kill sound (before the corpse face is swapped)
         static const int deadFaces[6] = {7, 8, 9, 10, 16, 19};
         e.faceId = deadFaces[(int)(rnd01() * 6.0f) % 6];
-        addFeed((head ? std::string("HEADSHOT - ") : std::string("HOSTILE DOWN - ")) + FACE_NAMES[e.faceId],
-                head ? Vec3(1.0f, 0.75f, 0.2f) : Vec3(0.85f, 0.9f, 0.95f));
         audio.playAt(head ? SND_HEADSHOT : SND_HIT, e.pos, cameraPos(), cameraRight(), 0.75f);
+        // pickup drops (unchanged rates) + a rarer armor vest
         float drop = rnd01();
         if (drop < 0.32f) spawnPickup(e.pos, 0);
         else if (drop < 0.42f) spawnPickup(e.pos, 1);
         else if (drop < 0.50f) spawnPickup(e.pos, 2);
+        else if (drop < 0.55f) spawnPickup(e.pos, 3);
+        enemyKilledHook(e, head);                        // exploder blast, boss drops, zombie power-ups, double points (enemy_types.cpp)
     } else {
+        hudFxEnemyHit(e, dmg, head, hitPos, false, creditKill);
         audio.playAt(head ? SND_HEADSHOT : SND_HIT, e.pos, cameraPos(), cameraRight(), 0.55f);
     }
 }
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
     if (state != ST_PLAY || player.health <= 0) return;
+    const float raw = dmg;
+    if (player.armor > 0.0f) {          // armor vest: soaks ARMOR_ABSORB of the hit, 1 vest point per damage point, until depleted
+        float soak = std::min(player.armor, dmg * ARMOR_ABSORB);
+        player.armor -= soak;
+        dmg -= soak;
+        hfx.armorFlash = std::max(hfx.armorFlash, 0.5f);
+    }
     player.health -= dmg;
     player.lastDamage = 0;
     player.damageFlash = std::min(1.0f, player.damageFlash + 0.65f);
     player.shake = std::min(1.0f, player.shake + 0.24f);
     audio.play(SND_HURT, 0.55f);
-    Vec3 d = normalize(source - cameraPos());
-    Vec3 f = cameraForward(false);
-    Vec3 r = cameraRight();
-    float ang = std::atan2(dot(d, r), dot(d, f));
-    dmgInds.push_back({ang, 1.4f});
+    hudFxPlayerHurt(raw, source);       // direction arc + attacker bookkeeping (hud_fx.cpp)
     if (player.health <= 0) killPlayer();
 }
 
@@ -1052,6 +1338,7 @@ void Game::killPlayer() {
     if (state == ST_DEAD) return;
     player.health = 0;
     netDeaths++;
+    hudFxPlayerDied(std::string());     // kill feed line + streak reset
     player.deathTimer = 0;
     state = ST_DEAD;
     captureMouse(false);
@@ -1064,8 +1351,38 @@ void Game::updateGrenades(float dt) {
         if (!g.alive) continue;
         g.fuse -= dt;
         Vec3 prev = g.pos;
-        g.vel.y -= 15.0f * dt;
+        g.vel.y -= (g.impact ? 11.0f : 15.0f) * dt;
         g.pos += g.vel * dt;
+
+        if (g.impact) {      // 40mm launcher round: explodes on the first thing it touches (world, enemy, or its fuse)
+            Vec3 d = g.pos - prev;
+            float len = length(d);
+            bool boom = false;
+            Vec3 at = g.pos;
+            if (len > 1e-5f) {
+                float tHit = 0; Vec3 n;
+                if (rayWorld(prev, d / len, len + 0.06f, tHit, n)) { boom = true; at = prev + (d / len) * std::max(0.0f, tHit - 0.08f); }
+            }
+            if (!boom) {
+                for (auto& e : enemies) {
+                    if (!e.alive) continue;
+                    float dx = e.pos.x - g.pos.x, dz = e.pos.z - g.pos.z;
+                    if (dx * dx + dz * dz < 0.55f * 0.55f && g.pos.y > e.pos.y - 0.1f && g.pos.y < e.pos.y + 1.95f) { boom = true; break; }
+                }
+            }
+            if (boom || g.fuse <= 0.0f) {
+                g.alive = false;
+                explode(boom ? at : g.pos, g.radius, g.dmg);
+                continue;
+            }
+            Particle p;     // smoke trail
+            p.pos = g.pos; p.vel = Vec3(rndRange(-0.2f, 0.2f), rndRange(0.0f, 0.4f), rndRange(-0.2f, 0.2f));
+            p.color = Vec3(0.55f, 0.55f, 0.55f);
+            p.life = p.maxLife = rndRange(0.35f, 0.7f);
+            p.size0 = 0.10f; p.size1 = 0.35f; p.alpha = 0.35f; p.additive = 0;
+            fx.ps.push_back(p);
+            continue;
+        }
 
         if (g.pos.y < 0.12f) {
             g.pos.y = 0.12f;
@@ -1100,7 +1417,7 @@ void Game::updateGrenades(float dt) {
 
         if (g.fuse <= 0) {
             g.alive = false;
-            explode(g.pos);
+            explode(g.pos, g.radius, g.dmg);
         }
         (void)prev;
     }
@@ -1109,22 +1426,36 @@ void Game::updateGrenades(float dt) {
 }
 
 void Game::updateCasings(float dt) {
+    // resting radius per CAS_* kind (half the case diameter): the case lies on the REAL floor height (stairs, crates, ramps), not y = 0
+    static const float kRad[CAS_COUNT] = {0.0085f, 0.0075f, 0.0150f, 0.0270f, 0.0120f};
+    casingSoundT = std::max(0.0f, casingSoundT - dt);
     for (auto& c : casings) {
         c.life -= dt;
+        if (c.rest) continue;
         c.vel.y -= 12.0f * dt;
         c.pos += c.vel * dt;
-        if (c.pos.y < 0.02f) {
-            c.pos.y = 0.02f;
-            if (c.vel.y < -0.5f) {
-                c.vel.y *= -0.35f;
-                c.vel.x *= 0.65f;
-                c.vel.z *= 0.65f;
-                c.rotVel *= 0.7f;
+        float rad = kRad[clampInt(c.kind, 0, CAS_COUNT - 1)];
+        float gy = c.pos.y < 3.0f ? groundHeightAt(c.pos.x, c.pos.z, 0.03f, c.pos.y, 0.25f) : 0.0f;
+        if (c.pos.y < gy + rad) {
+            c.pos.y = gy + rad;
+            if (c.vel.y < -0.8f) {
+                c.vel.y *= -0.38f;
+                c.vel.x *= 0.62f;
+                c.vel.z *= 0.62f;
+                c.rotVel = c.rotVel * 0.6f;
+                c.bounces++;
+                if (casingSoundT <= 0.0f && c.bounces <= 2 && length2(c.pos - cameraPos()) < 22.0f * 22.0f) {
+                    SoundId id = c.kind == CAS_SHOTGUN ? SND_SHELL_SHOTGUN : ((c.kind == CAS_PISTOL || c.kind == CAS_HEAVY) ? SND_SHELL_PISTOL : SND_SHELL_RIFLE);
+                    audio.playAt(id, c.pos, cameraPos(), cameraRight(), c.bounces == 1 ? 0.5f : 0.3f, fxRndRange(0.9f, 1.15f));
+                    casingSoundT = 0.045f;
+                }
             } else {
                 c.vel.y = 0;
-                c.vel.x *= 0.85f;
-                c.vel.z *= 0.85f;
-                c.rotVel *= 0.8f;
+                float f = std::max(0.0f, 1.0f - 9.0f * dt);
+                c.vel.x *= f;
+                c.vel.z *= f;
+                c.rotVel = c.rotVel * f;
+                if (c.vel.x * c.vel.x + c.vel.z * c.vel.z < 0.03f) { c.rest = true; c.vel = Vec3(0, 0, 0); }
             }
         }
         c.rot += c.rotVel * dt;
@@ -1136,8 +1467,10 @@ void Game::updatePickups(float dt) {
     for (auto& p : pickups) {
         p.life -= dt;
         p.phase += dt * 2.0f;
-        if (length(player.pos - p.pos) < 1.5f && state == ST_PLAY) {
-            if (p.type == 0) {
+        if (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= ARMOR_MAX - 0.5f)) {
+            if (p.type == 3) {
+                player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
+            } else if (p.type == 0) {
                 for (int i = 0; i < WEAPON_COUNT; i++)
                     weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].magSize * 3);
             } else if (p.type == 1) {
@@ -1146,16 +1479,67 @@ void Game::updatePickups(float dt) {
                 for (int i = 0; i < WEAPON_COUNT; i++)
                     weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].startReserve / 2);
                 player.health = std::min(100.0f, player.health + 25.0f);
+                if (p.armor > 0.0f) player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             }
             p.life = 0;
-            audio.play(SND_PICKUP, 0.6f);
-            addFeed(p.type == 0 ? "AMMO ACQUIRED" : (p.type == 1 ? "MEDKIT ACQUIRED" : "SUPPLIES ACQUIRED"), Vec3(0.5f, 1.0f, 0.65f));
+            hudFxPickup(p.type);
+            addFeed(p.type == 0 ? "AMMO ACQUIRED" : (p.type == 1 ? "MEDKIT ACQUIRED" : (p.type == 3 ? "ARMOR VEST EQUIPPED" : (p.armor > 0.0f ? "SUPPLIES + ARMOR ACQUIRED" : "SUPPLIES ACQUIRED"))), Vec3(0.5f, 1.0f, 0.65f));
         }
     }
     pickups.erase(std::remove_if(pickups.begin(), pickups.end(), [](const Pickup& p) { return p.life <= 0; }), pickups.end());
 }
 
 void Game::updateFX(float dt) {
+    if (!fx.groundFn) {      // debris / chips bounce on the real floor height (stairs, crates), not y = 0
+        fx.groundCtx = this;
+        fx.groundFn = [](void* c, float x, float z, float y) { return ((Game*)c)->groundHeightAt(x, z, 0.05f, y, 0.4f); };
+    }
+    // debug scenes for screenshots: MW4_FXTEST=impacts|explode|casings|fire|flash  (+ MW4_FXAT=n frames before the shot frame)
+    static const char* fxTest = getenv("MW4_FXTEST");
+    if (fxTest && demo && state == ST_PLAY) {
+        static const char* atS = getenv("MW4_FXAT");
+        int at = shotFrame - (atS ? atoi(atS) : 0);
+        std::string ft = fxTest;
+        if (ft == "fire" && frameNo >= 10) mouseDown[0] = true;
+        if (ft == "explodeloop" && frameNo >= 20 && frameNo % 25 == 0) {      // perf test: a blast every 25 frames, ~9 m ahead
+            float th2 = 0; Vec3 hn2, f2 = cameraForward();
+            if (rayWorld(cameraPos(), f2, 80.0f, th2, hn2)) explode(cameraPos() + f2 * th2 + hn2 * 0.3f, 5.5f, 150.0f);
+        }
+        if (frameNo == shotFrame + 5) { int big = 0; for (auto& q : fx.ps) if (q.texKind == 3 && q.size1 > 2.0f) big++; logLine("FXTEST state: t=%.2f dt=%.4f particles=%d bigSmoke=%d decals=%d casings=%d", gameTime, dt, (int)fx.ps.size(), big, (int)fx.decals.size(), (int)casings.size()); }
+        if (frameNo == at && ft != "fire") {
+            Vec3 ro = cameraPos(), f = cameraForward(), r = cameraRight(), u = cameraUp();
+            float th = 0; Vec3 hn;
+            bool hit = rayWorld(ro, f, 80.0f, th, hn);
+            Vec3 hp = ro + f * th;
+            logLine("FXTEST %s hit=%d t=%.2f at (%.2f %.2f %.2f) n=(%.2f %.2f %.2f) surf=%d", fxTest, (int)hit, th, hp.x, hp.y, hp.z, hn.x, hn.y, hn.z, hit ? surfaceKindAt(hp) : -1);
+            Vec3 tg = std::fabs(hn.y) > 0.9f ? Vec3(1, 0, 0) : normalize(cross(Vec3(0, 1, 0), hn));
+            Vec3 bt = cross(hn, tg);
+            if (ft == "impacts" && hit) {
+                static const int surf[5] = {SURF_CONCRETE, SURF_METAL, SURF_SAND, SURF_WOOD, SURF_GROUND};
+                for (int s = 0; s < 5; s++) for (int rep = 0; rep < 3; rep++) {
+                    g_fxForceSurf = surf[s];
+                    addImpact(hp + tg * ((s - 2) * 0.55f) + bt * (rep * 0.28f - 0.28f), hn, false);
+                }
+                g_fxForceSurf = -1;
+            } else if (ft == "explode" && hit) {
+                explode(hp + hn * 0.3f, 5.5f, 150.0f);
+            } else if (ft == "blood") {
+                Vec3 c = ro + f * 2.0f - u * 0.2f;
+                addImpact(c + r * -0.9f, f * -1.0f, true, 20.0f, false);
+                addImpact(c, f * -1.0f, true, 45.0f, false);
+                addImpact(c + r * 0.9f, f * -1.0f, true, 110.0f, true);
+            } else if (ft == "casings") {
+                static const int ws[6] = {0, 1, 5, 6, 9, 3};
+                for (int i = 0; i < 6; i++) for (int k = 0; k < 3; k++)
+                    spawnCasing(ro + f * 1.4f + r * ((i - 2.5f) * 0.22f) + u * (0.45f + 0.1f * k), f * 0.6f + r * rndRange(-0.4f, 0.4f) + u * rndRange(0.0f, 0.5f), ws[i]);
+            } else if (ft == "flash") {
+                Vec3 mp = ro + f * 0.9f + r * 0.13f - u * 0.08f, md = f;
+                if (vm.poseValid) { mp = vmToWorld(vm.muzzleV); md = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 0, -1)))); }
+                vmFlash = 0.055f;
+                addWeaponFlash(mp, md, curWeapon);
+            }
+        }
+    }
     fx.update(dt);
     vmFx.update(dt);
     fx.updateDecals(dt);
@@ -1199,7 +1583,8 @@ void Game::updateWaves(float dt) {
                     weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].startReserve / 3);
                 player.health = std::min(100.0f, player.health + 25.0f);
                 addFeed("ROUND SURVIVED - RESUPPLIED", Vec3(0.55f, 0.95f, 0.55f));
-                audio.play(SND_PICKUP, 0.6f);
+                audio.play(SND_WAVE_CLEAR, 0.8f);
+                hudFxWaveClear();       // summary card data (after the clear bonus so it is included)
             }
             waveClearTimer -= dt;
             if (waveClearTimer <= 0) startWave();
@@ -1208,7 +1593,10 @@ void Game::updateWaves(float dt) {
     }
 
     if (wave <= 0) return;
-    if (toSpawn > 0) {
+    if (bossPending) {                           // boss wave: the boss walks in first (enemy_types.cpp)
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) { spawnBoss(); bossPending = false; spawnTimer = 1.5f; }
+    } else if (toSpawn > 0) {
         spawnTimer -= dt;
         int cap = std::min(4 + wave, 10);
         if (spawnTimer <= 0 && aliveEnemies() < cap) {
@@ -1226,7 +1614,8 @@ void Game::updateWaves(float dt) {
                 weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].startReserve / 4);
             player.health = std::min(100.0f, player.health + 20.0f);
             addFeed("SECTOR CLEARED - RESUPPLIED", Vec3(0.45f, 0.9f, 1.0f));
-            audio.play(SND_PICKUP, 0.6f);
+            audio.play(SND_WAVE_CLEAR, 0.8f);
+            hudFxWaveClear();
         }
         waveClearTimer -= dt;
         if (waveClearTimer <= 0) startWave();
@@ -1239,8 +1628,10 @@ void Game::updateTimers(float dt) {
     player.shake = std::max(0.0f, player.shake - dt * 1.35f);
     vmFlash = std::max(0.0f, vmFlash - dt);
     muzzleLightT = std::max(0.0f, muzzleLightT - dt);
+    flashLevel += ((flashOn ? 1.0f : 0.0f) - flashLevel) * std::min(1.0f, dt * 22.0f);       // flashlight fades in / out in ~0.1 s
     hitmarker = std::max(0.0f, hitmarker - dt);
     bannerTimer = std::max(0.0f, bannerTimer - dt);
+    hudFxUpdate(dt);        // hud_fx.cpp: damage numbers, kill feed, banners, low-health, heartbeat
 
     for (auto& f : feeds) f.t -= dt;
     feeds.erase(std::remove_if(feeds.begin(), feeds.end(), [](const FeedEntry& f) { return f.t <= 0; }), feeds.end());
@@ -1310,16 +1701,35 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 1] = c.y;
         pointColor[i * 3 + 2] = c.z;
     };
-    for (size_t i = 0; i < lamps.size(); i++) {
-        float flicker = 0.82f + 0.18f * std::sin(gameTime * 6.0f + (float)i * 2.7f);
-        add(lamps[i].pos, lamps[i].color * flicker, 9.0f);
-    }
+    // transient lights first (muzzle flash, explosions), then the lamps nearest to the camera fill the remaining slots
     if (muzzleLightT > 0) {
-        float k = muzzleLightT / 0.065f;
-        add(muzzleLightPos, Vec3(1.0f, 0.62f, 0.22f) * (0.95f * k), 7.0f);
+        float k = clampf(muzzleLightT / 0.065f, 0.0f, 1.5f) * muzzleLightGain;
+        add(muzzleLightPos, Vec3(1.0f, 0.62f, 0.22f) * (0.95f * k), muzzleLightRadius);
     }
     for (auto& l : lightFx) {
         float k = clampf(l.t / l.maxT, 0.0f, 1.0f);
         add(l.pos, l.color * k, l.radius);
     }
+    if (pointLimit > 0) {
+        Vec3 cp = cameraPos();
+        int free = std::min(pointLimit, 12) - pointCount;
+        if (free > 0 && !lamps.empty()) {
+            std::vector<std::pair<float, int>> byDist;
+            byDist.reserve(lamps.size());
+            for (size_t i = 0; i < lamps.size(); i++) byDist.push_back({length2(lamps[i].pos - cp), (int)i});
+            int take = std::min(free, (int)byDist.size());
+            std::partial_sort(byDist.begin(), byDist.begin() + take, byDist.end());
+            for (int k = 0; k < take; k++) {
+                int i = byDist[k].second;
+                float flicker = 0.90f + 0.10f * std::sin(gameTime * 5.0f + (float)i * 2.7f);
+                add(lamps[i].pos, lamps[i].color * (flicker * lampGain), lampRadius);
+            }
+        }
+    }
+}
+
+void Game::toggleFlashlight() {
+    flashOn = !flashOn;
+    audio.play(SND_UI_CLICK, 0.55f, flashOn ? 0.15f : -0.1f);       // battery-free: just a switch click
+    addFeed(flashOn ? "FLASHLIGHT ON" : "FLASHLIGHT OFF", Vec3(1.0f, 0.92f, 0.65f));
 }

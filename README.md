@@ -14,9 +14,18 @@ Run `build\Breach.exe` (keep `assets\` next to or one level above the exe).
 
 ## Useful flags
 
-`--demo --mute --shot <png> --frames N --map 0-2 --weapon 0-4 --quality 0-2 --net host|join --ip <addr> --coltest --reloadtest`
+`--demo --mute --shot <png> --frames N --map 0-4 --weapon 0-4 --quality 0-2 --net host|join --ip <addr> --coltest --reloadtest`
 
 LAN: allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
+
+`--settingstest` runs the headless settings / key-binding test (results in `mw4.log`). Screenshot hooks: `MW4_MENUPAGE=page,tab,row`
+(page 0 main, 1 play, 2 multiplayer, 3 settings), `MW4_MENUANG=<rad>` (menu camera sweep), `MW4_PAUSE=1|2` (pause menu / pause settings), `MW4_SHOTLOAD=1` (loading card).
+
+## Settings and release package
+
+Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage numbers, auto reload) live in `breach.cfg` next to the exe
+(`key=value`, saved from the in-game Settings menu; delete it to reset). Code reads them through the global `g_set` (`src/settings.h`).
+`powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, firewall script).
 
 ## Assets and licences
 

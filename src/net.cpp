@@ -389,11 +389,37 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         addPlayerLine(line, now);
         return;
     }
+    if (strncmp(line, "PI ", 3) == 0 && m_role == NET_HOST) {      // ping probe from a client: bounce it straight back
+        char msg[48];
+        snprintf(msg, sizeof(msg), "PO %s", line + 3);
+        sendTo(from, msg);
+        return;
+    }
+    if (strncmp(line, "PO ", 3) == 0 && m_role == NET_CLIENT) {
+        unsigned long long t0 = 0;
+        if (sscanf(line, "PO %llu", &t0) == 1) {
+            int rtt = (int)(GetTickCount64() - t0);
+            if (rtt < 0) rtt = 0;
+            m_ping = m_ping < 0 ? rtt : (int)(m_ping * 0.6f + rtt * 0.4f + 0.5f);
+        }
+        return;
+    }
+    if (strncmp(line, "S ", 2) == 0) {                           // scoreboard stats: S id headshots shots hits score ping
+        int id = 0, hs = 0, sh = 0, hi = 0, sc = 0, pg = -1;
+        if (sscanf(line, "S %d %d %d %d %d %d", &id, &hs, &sh, &hi, &sc, &pg) < 5) return;
+        NetPlayer* p = find(id);
+        if (!p || p->local) return;
+        p->headshots = hs; p->shots = sh; p->hits = hi; p->score = sc;
+        p->ping = pg;
+        return;
+    }
     if (strncmp(line, "B ", 2) == 0 && m_role == NET_CLIENT) {
         int id = 0, face = 0, alive = 1;
         float x = 0, y = 0, z = 0, yaw = 0, hp = 100, muz = 0;
-        int zkind = -1;
-        if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind) < 9) return;
+        int zkind = -1, btype = 0;
+        float btele = 0;
+        // fields after `muz` (zkind, type, tele) are optional: an older host sends fewer
+        if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele) < 9) return;
         NetBot* found = nullptr;
         for (auto& b : m_repBots) if (b.id == id) { found = &b; break; }
         if (!found) {
@@ -413,6 +439,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         found->alive = alive != 0;
         found->muzzle = muz;
         found->zkind = zkind;
+        found->type = (btype >= 0 && btype < 6) ? btype : 0;       // unknown type -> rifleman
+        found->tele = btele;
         m_repFresh = true;
         return;
     }
@@ -533,12 +561,21 @@ void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
     }
 }
 
+void Net::setLocalStats(int headshots, int shots, int hits, int score) {
+    m_localStats[0] = headshots; m_localStats[1] = shots; m_localStats[2] = hits; m_localStats[3] = score;
+    NetPlayer* me = find(m_id);
+    if (me) {
+        me->headshots = headshots; me->shots = shots; me->hits = hits; me->score = score;
+        me->ping = m_role == NET_HOST ? 0 : m_ping;
+    }
+}
+
 void Net::sendBots(const std::vector<NetBot>& b) {
     if (m_role != NET_HOST || m_peers.empty()) return;
-    char msg[128];
+    char msg[192];
     for (auto& bot : b) {
-        snprintf(msg, sizeof(msg), "B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f",
-                 bot.id, bot.face, bot.x, bot.y, bot.z, bot.yaw, bot.hp, bot.alive ? 1 : 0, bot.muzzle);
+        snprintf(msg, sizeof(msg), "B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f",
+                 bot.id, bot.face, bot.x, bot.y, bot.z, bot.yaw, bot.hp, bot.alive ? 1 : 0, bot.muzzle, bot.zkind, bot.type, bot.tele);
         sendAllPeers(msg);
     }
 }
@@ -608,6 +645,29 @@ void Net::update(float) {
                      m_name.c_str());
             sendTo(m_hostAddr, pl);
         }
+    }
+
+    // scoreboard stats + ping (separate messages so the P format stays untouched; older peers just ignore them)
+    m_statT += dt;
+    m_pingT += dt;
+    if (m_statT >= 0.5f) {
+        m_statT = 0;
+        char sl[96];
+        if (m_role == NET_HOST) {
+            for (auto& p : m_players) {
+                snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d", p.id, p.headshots, p.shots, p.hits, p.score, p.local ? 0 : p.ping);
+                sendAllPeers(sl);
+            }
+        } else {
+            snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d", m_id, m_localStats[0], m_localStats[1], m_localStats[2], m_localStats[3], m_ping);
+            sendTo(m_hostAddr, sl);
+        }
+    }
+    if (m_role == NET_CLIENT && m_pingT >= 1.0f) {
+        m_pingT = 0;
+        char pi[48];
+        snprintf(pi, sizeof(pi), "PI %llu", (unsigned long long)GetTickCount64());
+        sendTo(m_hostAddr, pi);
     }
 
     if (m_role == NET_HOST) {

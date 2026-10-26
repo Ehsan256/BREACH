@@ -1,5 +1,7 @@
 #include "game.h"
 #include "models.h"
+#include "enemy_types.h"
+float enemyDebugHealTotal();
 
 #include <cmath>
 #include <cstdio>
@@ -17,7 +19,7 @@
 //   FLANK       path to a point offset to the side of the player
 //   RETREAT     low health: break contact to a covered cell far from the player
 // ---------------------------------------------------------------------------
-enum AiState { AI_PATROL = 0, AI_INVESTIGATE, AI_CHASE, AI_ENGAGE, AI_TAKE_COVER, AI_HIDE, AI_FLANK, AI_RETREAT, AI_COUNT };
+// (enum AiState is declared in game.h)
 static const char* AI_NAMES[AI_COUNT] = { "PATROL", "INVESTIGATE", "CHASE", "ENGAGE", "COVER", "HIDE", "FLANK", "RETREAT" };
 
 static inline float flatDist(const Vec3& a, const Vec3& b) {
@@ -30,6 +32,16 @@ static inline Vec3 flatNorm(Vec3 v) {
     return normalize(v);
 }
 
+// A noisy position estimate that is still standable at the target's height. A point that lands over the void beside a roof
+// edge would send the enemy to the ground below it (it can never "arrive" there: wrong level) - so try a few offsets, then fall back.
+static Vec3 snapNoisy(const NavGrid& nav, const Vec3& base, float errX, float errZ) {
+    for (int i = 0; i < 6; i++) {
+        Vec3 p(base.x + rndRange(-errX, errX), base.y, base.z + rndRange(-errZ, errZ));
+        if (!nav.ready() || !nav.blockedAt(p.x, p.z, p.y)) return p;
+    }
+    return base;
+}
+
 // Foot-plant sounds: enemyAnimUpdate counts plants (animSteps); play one sound per new plant, near listeners only.
 void Game::enemyFootsteps(Enemy& e) {
     if (e.animSteps == e.animStepsHeard) return;
@@ -39,7 +51,8 @@ void Game::enemyFootsteps(Enemy& e) {
     if (dx * dx + dz * dz > 25.0f * 25.0f) return;
     float spd = std::min(1.0f, e.animSpd);
     float vol = (e.zombie ? 0.10f : 0.13f) + 0.12f * spd;
-    audio.playAt(SND_ENEMY_STEP, e.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), vol, 0.92f + 0.16f * hashf((unsigned)(e.animSteps * 31 + e.netId)));
+    float sc = e.scale > 0.05f ? e.scale : 1.0f;      // big bodies stomp louder and deeper
+    audio.playAt(SND_ENEMY_STEP, e.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), vol * std::min(1.6f, sc), (0.92f + 0.16f * hashf((unsigned)(e.animSteps * 31 + e.netId))) / std::sqrt(sc));
 }
 
 void Game::updateEnemies(float dt) {
@@ -58,6 +71,9 @@ void Game::updateEnemies(float dt) {
     for (auto& e : enemies) {
         if (!e.alive) {
             e.deathTime += dt;
+            e.hitFlash = std::max(0.0f, e.hitFlash - dt);       // (corpses used to keep the red hit tint forever)
+            e.muzzleFlash = 0.0f;
+            e.tele = 0.0f;
             continue;
         }
         e.painCd = std::max(0.0f, e.painCd - dt);
@@ -69,7 +85,7 @@ void Game::updateEnemies(float dt) {
 
         if ((e.passive || (demo && !aiDebug)) && !e.zombie) {
             Vec3 to = player.pos - e.pos;
-            if (length2(to) > 0.01f) {
+            if (length2(to) > 0.01f && e.targetId != -2) {          // (targetId -2 = MW4_LINEUP staging: keeps its own yaw)
                 float desired = std::atan2(-to.x, -to.z);
                 e.yaw = desired;
             }
@@ -188,6 +204,33 @@ void Game::aiAccelerate(Enemy& e, const Vec3& wish, float dt) {
             // an enemy step is a few cm, so undo anything absurd and let the stuck logic re-plan
             e.pos = before;
             e.vel = Vec3(0, 0, 0);
+            // the hull overlaps something (a slab edge / parapet over the stairs): slide to the nearest spot where it physically fits,
+            // preferring the way we wanted to go (the same overlap test moveCircle applies, so the next step is no longer an eject)
+            {
+                Vec3 want = length2(step) > 1e-10f ? normalize(Vec3(step.x, 0, step.z)) : Vec3(0, 0, 0);
+                float bestScore = 1e9f;
+                Vec3 bestP;
+                bool found = false;
+                for (int k = 0; k < 12; k++) {
+                    float a = (float)k * (PI / 6.0f);
+                    Vec3 dir(std::cos(a), 0, std::sin(a));
+                    for (int ri = 0; ri < 3; ri++) {
+                        float r = 0.30f + 0.30f * (float)ri;
+                        Vec3 p = before + dir * r;
+                        float g = groundHeightAt(p.x, p.z, 0.34f, before.y, STEP_HEIGHT);
+                        if (std::fabs(g - before.y) > 0.6f || circleBlocked(p.x, p.z, g, 0.34f, 1.82f, STEP_HEIGHT)) continue;
+                        float sc = r - 0.35f * dot(dir, want);
+                        if (sc < bestScore) { bestScore = sc; bestP = p; found = true; }
+                    }
+                }
+                if (found) {
+                    Vec3 d = bestP - before;
+                    d.y = 0;
+                    float dl = length(d);
+                    float mv = std::min(dl, 0.12f);
+                    if (dl > 1e-4f) { e.pos.x = before.x + d.x / dl * mv; e.pos.z = before.z + d.z / dl * mv; }
+                }
+            }
         } else if (length2(got) < length2(step) * 0.55f) e.vel = got / std::max(dt, 1e-4f);
     }
     e.walkPhase += length(e.vel) * dt * 2.4f;     // legacy counter (render phase is distance-driven in enemyAnimUpdate)
@@ -222,8 +265,15 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
         std::vector<Vec3> np;
         int expanded = 0;
         bool ok = nav.ready() && nav.findPath(e.pos, goal, np, &expanded);
+        // the goal's own surface is not part of our walkable area (over a roof edge / unreachable level): the path only leads to the nearest
+        // reachable spot. Remember it, reaching that spot then counts as arrival instead of an endless "stuck" loop under the target
+        e.goalLevelMiss = ok && !np.empty() && (nav.lastPathPartial() || std::fabs(np.back().y - goal.y) > 1.4f);
         if (ok) e.path.swap(np);
-        else { e.path.clear(); e.path.push_back(goal); }
+        else {
+            e.path.clear();
+            if (std::fabs(goal.y - e.pos.y) > 1.2f) { e.path.push_back(e.pos); e.goalLevelMiss = true; }     // no route to another level: do not walk blindly into the wall below it
+            else { e.path.push_back(goal); e.goalLevelMiss = false; }
+        }
         e.pathIdx = 0;
         e.pathGoal = goal;
         e.repathT = rndRange(0.4f, 0.8f);
@@ -239,6 +289,11 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
     }
 
     int n = (int)e.path.size();
+    if (e.goalLevelMiss && n > 0 && e.pathIdx >= n - 1 && flatDist(e.pos, e.path[n - 1]) < 0.7f) {
+        e.stuckT = 0;
+        e.stuckRef = e.pos;
+        return true;
+    }
     while (e.pathIdx < n) {
         float thr = (e.pathIdx == n - 1) ? 0.35f : 0.5f;
         // a waypoint on a higher step only counts once the enemy has actually climbed to it (it must not skip a tread
@@ -251,6 +306,7 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
     Vec3 wp = e.pathIdx < n ? e.path[e.pathIdx] : goal;
     Vec3 dir = flatNorm(wp - e.pos);
 
+    const float cmdSpeed = speed;       // the speed we were asked for (the corner / stop easing below must not make the stuck test stricter)
     // ease off before sharp corners and before the final stop (smooth start/stop instead of constant speed)
     {
         float dWp = flatDist(e.pos, wp);
@@ -292,13 +348,33 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
     e.stuckT += dt;
     if (e.stuckT >= 1.0f) {
         float moved = flatDist(e.pos, e.stuckRef);
-        if (moved < speed * 0.22f) {
+        if (moved < cmdSpeed * 0.17f) {
+            Vec3 perp(-dir.z, 0, dir.x);
+            float sgn = rnd01() < 0.5f ? 1.0f : -1.0f;
+            if (nav.ready()) {          // sidestep toward the side that is open (not into the wall / railing that probably stopped us)
+                bool a = nav.blockedAt(e.pos.x + perp.x * 0.7f * sgn, e.pos.z + perp.z * 0.7f * sgn, e.pos.y);
+                bool b = nav.blockedAt(e.pos.x - perp.x * 0.7f * sgn, e.pos.z - perp.z * 0.7f * sgn, e.pos.y);
+                if (a && !b) sgn = -sgn;
+            }
+            // squeezed by a squad mate on a narrow stair / doorway: that is traffic, not a stuck walker (the first two times)
+            bool traffic = false;
+            for (const Enemy& o : enemies) {
+                if (&o == &e || !o.alive || std::fabs(o.pos.y - e.pos.y) > 1.0f) continue;
+                Vec3 od(o.pos.x - e.pos.x, 0, o.pos.z - e.pos.z);
+                float ol = length(od);
+                if (ol < 1.15f && ol > 1e-4f && dot(od / ol, dir) > 0.3f) { traffic = true; break; }
+            }
+            if (traffic && e.allyBlock < 2) {
+                e.allyBlock++;
+                e.jitterDir = perp * sgn;
+                e.jitterT = 0.5f;
+                e.repathT = 0;
+            } else {
+            e.allyBlock = 0;
             e.stuckCount++;
             e.stuckRun++;
             e.repathT = 0;
-            e.path.clear();
-            Vec3 perp(-dir.z, 0, dir.x);
-            e.jitterDir = perp * (rnd01() < 0.5f ? 1.0f : -1.0f);
+            e.jitterDir = perp * sgn;
             e.jitterT = 0.6f;
             if (nav.ready() && nav.blockedAt(e.pos.x, e.pos.z, e.pos.y)) {
                 Vec3 f;
@@ -311,8 +387,11 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
                 for (int pi = std::max(0, e.pathIdx - 1); pi < std::min(n, e.pathIdx + 3); pi++)
                     logLine("     path[%d] = (%.2f, %.2f, y%.2f)", pi, e.path[pi].x, e.path[pi].z, e.path[pi].y);
             }
-        } else if (moved > speed * 0.5f) {
+            e.path.clear();
+            }
+        } else if (moved > cmdSpeed * 0.4f) {
             e.stuckRun = 0;
+            e.allyBlock = 0;
         }
         e.stuckRef = e.pos;
         e.stuckT = 0;
@@ -353,7 +432,7 @@ bool Game::aiFindCover(Enemy& e, const Vec3& threatPos, const Vec3& threatEye, b
     }
     for (int i = 0; i < nb; i++) {
         std::vector<Vec3> np;
-        if (!nav.findPath(e.pos, best[i].p, np)) continue;
+        if (!nav.findPath(e.pos, best[i].p, np) || nav.lastPathPartial()) continue;      // (a partial path ends somewhere else: e.g. a room that is walled off from these stairs)
         float L = nav.pathLength(e.pos, np);
         if (L > best[i].dE * 2.2f + 6.0f) continue;
         e.coverPos = best[i].p;
@@ -381,7 +460,7 @@ void Game::alertEnemies(const Vec3& pos, float radius) {
             float err = 1.5f + dist * 0.08f;
             // surface height of the noise: the player's feet when the shot came from the player, else the sound's own height
             float fy = flatDist(pos, player.pos) < 0.6f ? player.pos.y : std::max(0.0f, pos.y - 0.2f);
-            e.lastSeen = Vec3(pos.x + rndRange(-err, err), fy, pos.z + rndRange(-err, err));
+            e.lastSeen = snapNoisy(nav, Vec3(pos.x, fy, pos.z), err, err);
             if (e.ai == AI_PATROL || (e.ai == AI_INVESTIGATE && e.aiT > 1.0f)) {
                 aiSetState(e, AI_INVESTIGATE);
             }
@@ -397,7 +476,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         if (!e.stepped) aiAccelerate(e, Vec3(0, 0, 0), dt);       // coast to a stop instead of freezing
         return;
     }
-    Vec3 eye = e.pos + Vec3(0, 1.55f, 0);
+    Vec3 eye = e.pos + Vec3(0, 1.55f * (e.scale > 0.05f ? e.scale : 1.0f), 0);
     Vec3 ppos = player.pos;
     Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
     Vec3 pvel = player.vel;
@@ -434,7 +513,7 @@ void Game::enemyThink(Enemy& e, float dt) {
     e.hurtT = std::max(0.0f, e.hurtT - dt);
     e.curSpd = 0;
 
-    bool los = dist < 75.0f && lineOfSight(eye, peye);
+    bool los = dist < (e.type == ET_SNIPER ? 130.0f : 75.0f) && lineOfSight(eye, peye);
 
     // --- damage reaction ---
     if (e.lastHp > e.maxHealth + 0.5f || e.lastHp <= 0.0f) e.lastHp = e.health;
@@ -442,7 +521,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         e.hurtT = 1.2f;
         e.hearT = 3.0f;
         e.coverCheckT = 0.0f;
-        if (!los) e.lastSeen = Vec3(ppos.x + rndRange(-2.5f, 2.5f), ppos.y, ppos.z + rndRange(-2.5f, 2.5f));
+        if (!los) e.lastSeen = snapNoisy(nav, ppos, 2.5f, 2.5f);
         if (e.ai == AI_PATROL) aiSetState(e, AI_INVESTIGATE);
     }
     e.lastHp = e.health;
@@ -488,7 +567,7 @@ void Game::enemyThink(Enemy& e, float dt) {
     if (!los && localTarget && playing) {
         bool loud = (player.sprinting && dist < 16.0f) || (hspeed > 3.5f && !player.crouched && dist < 8.0f);
         if (loud) {
-            e.lastSeen = Vec3(ppos.x + rndRange(-1.5f, 1.5f), ppos.y, ppos.z + rndRange(-1.5f, 1.5f));
+            e.lastSeen = snapNoisy(nav, ppos, 1.5f, 1.5f);
             e.hearT = std::max(e.hearT, 1.0f);
             if (e.ai == AI_PATROL) aiSetState(e, AI_INVESTIGATE);
         }
@@ -498,7 +577,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         e.intelT += dt;
         if (e.intelT > 8.0f + e.seed * 0.4f) {
             e.intelT = 0;
-            e.lastSeen = Vec3(ppos.x + rndRange(-6.0f, 6.0f), ppos.y, ppos.z + rndRange(-6.0f, 6.0f));
+            e.lastSeen = snapNoisy(nav, ppos, 6.0f, 6.0f);
             if (e.ai == AI_PATROL) aiSetState(e, AI_INVESTIGATE);
         }
     } else if (los) {
@@ -523,7 +602,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         Vec3 snapped;
         if (!nav.nearestFree(fp, snapped, 8)) return false;
         std::vector<Vec3> np;
-        if (!nav.findPath(e.pos, snapped, np)) return false;
+        if (!nav.findPath(e.pos, snapped, np) || nav.lastPathPartial()) return false;
         if (nav.pathLength(e.pos, np) > dist * 2.6f + 20.0f) return false;
         aiSetState(e, AI_FLANK);
         e.flankPos = snapped;
@@ -541,7 +620,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         aiSetState(e, dist <= e.pref * 1.1f ? AI_ENGAGE : AI_CHASE);
     };
     auto takeCover = [&](bool retreat) -> bool {
-        if (!aiFindCover(e, ppos, peye, retreat)) return false;
+        if (e.type == ET_BOSS || !aiFindCover(e, ppos, peye, retreat)) return false;
         Vec3 keep = e.coverPos;
         std::vector<Vec3> kp; kp.swap(e.path);
         int ki = e.pathIdx;
@@ -555,13 +634,25 @@ void Game::enemyThink(Enemy& e, float dt) {
         return true;
     };
     auto tryRetreat = [&]() -> bool {
-        if (e.retreats >= 2 || healthFrac >= 0.3f) return false;
+        if (e.type == ET_BOSS || e.retreats >= 2 || healthFrac >= 0.3f) return false;
         e.retreats++;
         if (rnd01() > clampf(0.35f + 0.5f * difficultyTactics, 0.0f, 1.0f)) return false;
         return takeCover(true);
     };
 
-    switch (e.ai) {
+    // type behaviour (sniper laser, rusher knife, medic, boss attacks): may take over the movement of this tick
+    bool typeHandled = false;
+    if (e.type != ET_RIFLEMAN) {
+        EnemyCtx ctx;
+        ctx.los = los; ctx.canAct = canAct; ctx.localTarget = localTarget; ctx.dist = dist; ctx.chestH = chestH;
+        ctx.ppos = ppos; ctx.peye = peye; ctx.to = to;
+        ctx.allowFire = allowFire; ctx.fireMul = fireMul; ctx.lookAtTarget = lookAtTarget;
+        typeHandled = enemyTypeThink(e, dt, ctx);
+        if (typeHandled) { allowFire = ctx.allowFire; fireMul = ctx.fireMul; lookAtTarget = ctx.lookAtTarget; }
+        else if (ctx.lookAtTarget) lookAtTarget = true;
+    }
+
+    if (!typeHandled) switch (e.ai) {
     case AI_PATROL: {
         if (canAct) { commit(); break; }
         e.wanderT -= dt;
@@ -673,7 +764,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         e.hideT -= dt;
         if (e.hideT <= 0.0f) {                     // pop out
             e.peekT = rndRange(2.2f, 3.8f);
-            e.lastSeen = Vec3(ppos.x + rndRange(-3.0f, 3.0f), 0, ppos.z + rndRange(-3.0f, 3.0f));
+            e.lastSeen = snapNoisy(nav, ppos, 3.0f, 3.0f);      // (y used to be 0: a player on a roof sent the pop-out to the ground below)
             aiSetState(e, AI_CHASE);
         }
         break;
@@ -711,21 +802,23 @@ void Game::enemyThink(Enemy& e, float dt) {
 
     // --- shooting ---
     e.spreadMul = fireMul;
-    if (allowFire && los && dist < 48.0f && e.reaction <= 0.0f && playing) {
+    const EnemyTypeDef& td = enemyTypeDef(e.type);          // per type burst / range numbers (RIFLEMAN = the original 2-4 rounds, 0.10 s apart, 1.0-1.9 s pause, 48 m)
+    const bool bursts = e.type != ET_SNIPER && e.type != ET_BOSS && e.type != ET_RUSHER;   // those three only use telegraphed attacks / melee
+    if (bursts && allowFire && los && dist < td.range && e.reaction <= 0.0f && playing) {
         if (e.burstLeft > 0) {
             e.burstTimer -= dt;
             if (e.burstTimer <= 0.0f) {
                 enemyShoot(e);
                 e.burstLeft--;
-                e.burstTimer = 0.10f;
+                e.burstTimer = td.burstGap;
                 e.sinceFire = 0;
             }
         } else {
             e.fireTimer -= dt;
             if (e.fireTimer <= 0.0f) {
-                e.burstLeft = 2 + (int)(rnd01() * 3.0f);
+                e.burstLeft = td.burstMin + (int)(rnd01() * (float)td.burstVar);
                 e.burstTimer = 0.0f;
-                e.fireTimer = rndRange(1.0f, 1.9f) * difficultyReaction * (fireMul > 1.2f ? 1.4f : 1.0f);
+                e.fireTimer = rndRange(td.fireMin, td.fireMax) * difficultyReaction * (fireMul > 1.2f ? 1.4f : 1.0f);
             }
         }
     } else {
@@ -740,7 +833,11 @@ void Game::enemyThink(Enemy& e, float dt) {
 void Game::enemyShoot(Enemy& e) {
     Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
     Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
-    Vec3 muzzle = e.pos + Vec3(0, 1.30f, 0) + f * 0.48f + r * 0.16f;
+    const EnemyTypeDef& td = enemyTypeDef(e.type);
+    const float sc = e.scale > 0.05f ? e.scale : 1.0f;
+    Vec3 muzzle = e.pos + Vec3(0, 1.30f * sc, 0) + f * (0.48f * sc) + r * (0.16f * sc);     // where the bullet starts (inside the body envelope: no shots through corners)
+    Vec3 visMuzzle = enemyMuzzleWorld(e, gameTime);                                          // where the gun barrel really is (tracer / flash)
+    if (length2(visMuzzle - muzzle) > 4.0f) visMuzzle = muzzle;
     Vec3 ppos = player.pos;
     float eyeH = player.eye * 0.82f;
     if (e.targetId >= 0) {
@@ -755,20 +852,24 @@ void Game::enemyShoot(Enemy& e) {
 
     // accuracy: difficulty, state (run-and-gun), time on target, player stance / distance
     float m = e.spreadMul;
-    if (e.losT < 0.8f) m *= 1.6f;
-    if (e.targetId < 0) {
-        if (player.sprinting) m *= 1.3f;
-        if (player.crouched) m *= 1.25f;
-        if (adsT > 0.5f) m *= 1.15f;
+    if (e.type == ET_SNIPER) {
+        m = 0.08f;                                  // laser shot: it goes exactly where the line was frozen
+    } else {
+        if (e.losT < 0.8f) m *= 1.6f;
+        if (e.targetId < 0) {
+            if (player.sprinting) m *= 1.3f;
+            if (player.crouched) m *= 1.25f;
+            if (adsT > 0.5f) m *= 1.15f;
+        }
+        m *= 1.0f + aimDist / 80.0f;
     }
-    m *= 1.0f + aimDist / 80.0f;
-    float spread = deg2rad(1.4f) * m * difficultySpread / std::max(0.5f, e.accuracy);
+    float spread = deg2rad(1.4f) * m * td.spread * difficultySpread / std::max(0.5f, e.accuracy);
     float a = rnd01() * 2.0f * PI;
     float rad = std::sqrt(rnd01()) * spread;
     Vec3 up = normalize(cross(r, f));
     dir = normalize(dir + r * (std::cos(a) * rad) + up * (std::sin(a) * rad));
 
-    float range = 90.0f;
+    float range = std::max(90.0f, td.range + 10.0f);
     float wt = 0;
     Vec3 wn;
     bool wh = rayWorld(muzzle, dir, range, wt, wn);
@@ -778,7 +879,7 @@ void Game::enemyShoot(Enemy& e) {
     if (e.targetId < 0) ph = rayPlayer(muzzle, dir, maxT);
     Vec3 end;
     if (e.targetId >= 0) {
-        float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage;
+        float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage * td.dmg;
         NetPlayer* tp = net.findById(e.targetId);
         if (tp && lineOfSight(muzzle, ppos + Vec3(0, 1.0f, 0))) {
             net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
@@ -789,7 +890,7 @@ void Game::enemyShoot(Enemy& e) {
         }
     } else if (ph.hit) {
         end = muzzle + dir * ph.t;
-        float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage;
+        float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage * td.dmg;
         damagePlayer(dmg, e.pos);
         addImpact(end, normalize(muzzle - end), true);
     } else if (wh) {
@@ -799,10 +900,21 @@ void Game::enemyShoot(Enemy& e) {
         end = muzzle + dir * range;
     }
 
-    addMuzzleFlash(muzzle, dir);
-    addTracer(muzzle, end, 0.012f);
-    e.muzzleFlash = 0.07f;
-    audio.playAt(SND_ENEMY_SHOT, muzzle, cameraPos(), cameraRight(), 0.62f);
+    addMuzzleFlash(visMuzzle, dir);
+    addTracer(visMuzzle, end, 0.012f);
+    e.muzzleFlash = e.type == ET_SNIPER ? 0.12f : 0.07f;
+    audio.playAt(td.shotSnd, muzzle, cameraPos(), cameraRight(), td.shotVol, td.shotPitch);
+    if (e.targetId < 0 && !ph.hit) {      // near miss: bullet whiz at the closest point to the player's head (rate limited)
+        static float lastWhizT = -9.0f;
+        Vec3 head = cameraPos(), sd = end - muzzle;
+        float sl2 = length2(sd), tw = sl2 > 1e-4f ? clampf(dot(head - muzzle, sd) / sl2, 0.0f, 1.0f) : 0.0f;
+        Vec3 cp = muzzle + sd * tw;
+        float cd = length(cp - head);
+        if (cd < 2.5f && tw > 0.03f && tw < 0.999f && gameTime - lastWhizT > 0.12f) {
+            lastWhizT = gameTime;
+            audio.playAt(SND_WHIZ, cp, head, cameraRight(), 0.95f * (1.0f - cd / 3.0f), 0.92f + 0.2f * rnd01());
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -825,13 +937,15 @@ void Game::enemyHitReact(Enemy& e, float dmg, bool head, const Vec3& hitPos) {
     localPushDir(e, cameraPos(), hitPos, bx, bz);
     e.flinchDir = std::atan2(bx, bz);
     e.flinch = head ? 1.0f : clampf(0.45f + dmg / 70.0f, 0.45f, 1.0f);
+    const float heft = e.scale > 1.3f ? 0.30f : (e.scale > 1.05f ? 0.60f : 1.0f);      // big bodies barely flinch
+    e.flinch *= heft;
     float hy = hitPos.y - e.pos.y;
     if (head) e.headSnap = 1.0f;
     else if (hy < 0.85f) e.legHitT = std::max(e.legHitT, 1.5f);          // leg hit: slowed + limp
     // small stagger impulse along the bullet direction
     Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
     Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
-    float push = clampf(dmg / 40.0f, 0.3f, 1.2f);
+    float push = clampf(dmg / 40.0f, 0.3f, 1.2f) * heft;
     e.vel += (r * bx - f * bz) * push;
     e.vel.y = 0;
     if (e.painCd <= 0.0f && !e.passive) {
@@ -872,6 +986,7 @@ void Game::enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos) {
     for (int i = 0; i < 4; i++) lift = std::max(lift, g[i] - sd[i] * std::tan(tilt));
     e.deathTilt = tilt;
     e.deathLift = clampf(lift, 0.0f, 0.9f);
+    e.deathLift = clampf(e.deathLift + enemyRestSink(e), 0.0f, 1.3f);     // lie ON the backpack / limbs, not in the floor (models.cpp)
     audio.playAt(SND_ENEMY_DEATH, e.pos + Vec3(0, 1.2f, 0), cameraPos(), cameraRight(), 0.8f, 0.92f + 0.16f * rnd01());
 }
 
@@ -919,7 +1034,7 @@ void Game::spawnEnemy() {
     e.faceId = liveFaces[(int)(rnd01() * 12.0f) % 12];
     e.seed = rnd01() * 10.0f;
     e.passive = demo && !aiDebug;
-    e.lastSeen = player.pos + Vec3(rndRange(-5.0f, 5.0f), 0, rndRange(-5.0f, 5.0f));
+    e.lastSeen = snapNoisy(nav, player.pos, 5.0f, 5.0f);
 
     // tactical personality
     float flankP = clampf(0.12f + wave * 0.04f, 0.0f, 0.4f) * difficultyTactics;
@@ -935,6 +1050,7 @@ void Game::spawnEnemy() {
     e.aimPos = player.pos + Vec3(0, 1.4f, 0);
     e.heading = Vec3(-std::sin(e.yaw), 0, -std::cos(e.yaw));
     e.stuckRef = e.pos;
+    applyEnemyType(e, pickEnemyType());          // heavy / sniper / rusher / medic / boss: stats, scale, preferred range (enemy_types.cpp; RIFLEMAN = unchanged)
     enemies.push_back(e);
 }
 
@@ -946,7 +1062,7 @@ void Game::aiDebugTick(float dt) {
     if (!aiDbgInit) {
         aiDbgInit = true;
         demoStatic = true;
-        keys['W'] = false;
+        keys[g_set.key[ACT_FORWARD]] = false;
         mouseDown[0] = mouseDown[1] = false;
         enemies.clear();
         char buf[64] = {0};
@@ -959,15 +1075,20 @@ void Game::aiDebugTick(float dt) {
         player.health = 100;
         reached.assign(256, -1.0f);
         int n = std::max(enemySpawnCount, 1);
+        pickEnemyType();                            // (parses MW4_ETYPE: "mix" gives every spawn point a different soldier type, 0..5 forces one type)
         for (int i = 0; i < n; i++) {
-            spawnEnemy();
+            int savedType = dbgEnemyType;
+            if (dbgMixWave) dbgEnemyType = i % ET_COUNT;
+            if (gameMode == MODE_ZOMBIE) spawnZombie(); else spawnEnemy();
+            dbgEnemyType = savedType;
             Enemy& e = enemies.back();
+            if (dbgMixWave && i % 2 == 0) { e.health = e.maxHealth * 0.5f; e.lastHp = e.health; }     // (mix test: wounded squad mates for the medics to find)
             Vec3 p = enemySpawns[i];
             Vec3 s;
             if (nav.ready() && nav.nearestFree(p, s, 6)) p = s;
             e.pos = p;
             e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
-            e.lastSeen = player.pos + Vec3(rndRange(-4.0f, 4.0f), 0, rndRange(-4.0f, 4.0f));
+            e.lastSeen = snapNoisy(nav, player.pos, 4.0f, 4.0f);
             e.stuckRef = e.pos;
             e.vel = Vec3(0, 0, 0);
         }
@@ -1068,15 +1189,15 @@ void Game::aiDebugTick(float dt) {
         if (e.hadLos) losN++;
         maxD = std::max(maxD, flatDist(e.pos, player.pos));
     }
-    logLine("AIDEBUG t=%.1f alive=%d reached=%d los=%d stuckTotal=%d maxDist=%.1f dmgIfHit=%.0f | P%d I%d C%d E%d T%d H%d F%d R%d",
-            gameTime, alive, reachedN, losN, stuckTotal, maxD, dmgTaken,
+    logLine("AIDEBUG t=%.1f alive=%d reached=%d los=%d stuckTotal=%d maxDist=%.1f dmgIfHit=%.0f healed=%.0f | P%d I%d C%d E%d T%d H%d F%d R%d",
+            gameTime, alive, reachedN, losN, stuckTotal, maxD, dmgTaken, enemyDebugHealTotal(),
             counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], counts[6], counts[7]);
     if (gameTime >= nextDetail) {
         nextDetail += 6.0f;
         for (auto& e : enemies) {
             if (!e.alive) continue;
-            logLine("  e%d role=%d st=%-11s pos=(%5.1f,%5.1f,y%4.1f) dist=%5.1f los=%d pathLen=%5.1f wp=%d/%d plans=%d stuck=%d hp=%.0f",
-                    e.netId, e.role, AI_NAMES[e.ai], e.pos.x, e.pos.z, e.pos.y, flatDist(e.pos, player.pos), e.hadLos ? 1 : 0, e.lastPathLen,
+            logLine("  e%d ty=%d role=%d st=%-11s pos=(%5.1f,%5.1f,y%4.1f) dist=%5.1f los=%d pathLen=%5.1f wp=%d/%d plans=%d stuck=%d hp=%.0f",
+                    e.netId, e.type, e.role, AI_NAMES[e.ai], e.pos.x, e.pos.z, e.pos.y, flatDist(e.pos, player.pos), e.hadLos ? 1 : 0, e.lastPathLen,
                     e.pathIdx, (int)e.path.size(), e.plans, e.stuckCount, e.health);
         }
     }
