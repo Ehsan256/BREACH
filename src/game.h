@@ -410,6 +410,7 @@ private:
     void queueZombie(int kind, const Vec3& pos, float delay = 0.0f);   // safe at any time, even inside an enemies loop
     void flushPendingSpawns(float dt);                                  // top of updateEnemies only (host / offline)
     Vec3 ringPoint(const Vec3& center, float rMin, float rMax) const;   // random free point on a ring around center
+    void volatileBlast(Enemy& e);                                       // bomb-vest detonation (Phase 5b)
     float gunDamageMul() const;                                         // Phase 7: 10000-score gun upgrade
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();

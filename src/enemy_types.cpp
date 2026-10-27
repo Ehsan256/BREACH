@@ -178,6 +178,7 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
             e.exploded = true;
             enemyExplosion(e.pos + Vec3(0, 1.0f, 0), 6.6f, 44.0f, true);
         }
+        if (e.zKind == ZK_VOLATILE && !e.exploded) volatileBlast(e);   // shot from afar: bomb vest goes off
         if (e.zKind == ZK_HOST && !e.burstDead) {       // corpse host death burst: queue only, never push into enemies here [D1]
             e.burstDead = true;
             int n = HOST_BURST_DEATH_N + wave / 10;
@@ -667,7 +668,7 @@ void Game::activatePowerupImpl(int type) {
                 damageEnemy(e, e.maxHealth * 0.25f, false, e.pos + Vec3(0, 1.4f, 0));
                 continue;
             }
-            e.exploded = e.exploded || (e.zombie && e.zKind == ZK_EXPLODER);   // no chain blasts from a nuke
+            e.exploded = e.exploded || (e.zombie && (e.zKind == ZK_EXPLODER || e.zKind == ZK_VOLATILE));   // no chain blasts from a nuke
             e.burstDead = e.burstDead || (e.zombie && e.zKind == ZK_HOST);      // a nuke leaves no crawlers behind
             damageEnemy(e, e.health + 1.0f, false, e.pos + Vec3(0, 1.2f, 0));
         }

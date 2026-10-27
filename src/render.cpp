@@ -62,6 +62,7 @@ void Shader::destroy() {
 }
 
 void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx) {
+    if (!glGenVertexArrays) return;      // headless (--zombietest / --reloadtest): no GL context, nothing to upload
     if (!vao) glGenVertexArrays(1, &vao);
     if (!vbo) glGenBuffers(1, &vbo);
     if (!ebo) glGenBuffers(1, &ebo);

@@ -13,6 +13,10 @@ const int ZOMBIE_ALIVE_CAP_MAX = 40;         // wave spawner stops adding while 
 const int HOST_MAX_PERIODIC_SPAWNS = 10;     // corpse host lifetime spawn limit (score farming guard)
 const int HOST_BURST_DMG_N = 4;              // crawlers released at 66% and 33% health
 const int HOST_BURST_DEATH_N = 7;            // crawlers released on death (plus wave/10)
+const float VOLATILE_RADIUS = 5.0f;          // blast radius that damages other enemies
+const float VOLATILE_PLAYER_RADIUS = 4.4f;   // flat player damage radius (no falloff)
+const float VOLATILE_PLAYER_DMG = 10.0f;     // exactly 10 on REGULAR
+const float VOLATILE_ENEMY_FRAC = 0.30f;     // collateral damage as a fraction of the victim's max health
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Random free point on a ring around center (host bursts, escorts, volatile / anchor / teleporter placement)
@@ -50,5 +54,50 @@ void Game::flushPendingSpawns(float dt) {
         }
         pendingSpawns.erase(pendingSpawns.begin() + i);
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Volatile / bomb-vest detonation: fx + collateral + flat player damage, exactly once per zombie [D7]
+// ---------------------------------------------------------------------------------------------------------------------
+void Game::volatileBlast(Enemy& e) {
+    if (e.exploded) return;
+    e.exploded = true;
+    Vec3 pos = e.pos + Vec3(0, 1.0f, 0);
+
+    // fx, sound, light, shake and alert only: no 0-damage hit reactions on anyone from explode() itself
+    bool hurtEnemies = explodeHurtEnemies, hurtPlayer = explodeHurtPlayer;
+    explodeHurtEnemies = false;
+    explodeHurtPlayer = false;
+    explode(pos, VOLATILE_RADIUS, 0.0f);
+    explodeHurtEnemies = hurtEnemies;
+    explodeHurtPlayer = hurtPlayer;
+
+    hfx.srcTag = "FRAG";                       // collateral kills in the feed
+    for (auto& o : enemies) {
+        if (&o == &e || !o.alive) continue;
+        float d = length(o.pos - pos);
+        if (d < VOLATILE_RADIUS) damageEnemy(o, VOLATILE_ENEMY_FRAC * o.maxHealth * (1.0f - d / VOLATILE_RADIUS), false, o.pos + Vec3(0, 1.0f, 0));
+    }
+    hfx.srcTag = nullptr;
+
+    // player: flat 10 * difficulty inside 4.4 m, no distance falloff
+    Vec3 flat = player.pos - e.pos;
+    flat.y = 0;
+    if (state == ST_PLAY && length(flat) < VOLATILE_PLAYER_RADIUS && std::fabs(player.pos.y - e.pos.y) < 2.2f)
+        damagePlayer(VOLATILE_PLAYER_DMG * difficultyDamage, pos);
+
+    if (net.active() && net.isHost()) {         // LAN teammates in range (same flat damage)
+        for (auto& np : net.players()) {
+            if (np.local || !np.alive) continue;
+            float dx = np.x - e.pos.x, dz = np.z - e.pos.z;
+            if (dx * dx + dz * dz < VOLATILE_PLAYER_RADIUS * VOLATILE_PLAYER_RADIUS)
+                net.damageClient(np.id, VOLATILE_PLAYER_DMG * difficultyDamage, pos.x, pos.z);
+        }
+    }
+
+    // contact detonation kills the volatile itself; when called from enemyKilledHook it is already dead
+    creditKill = false;
+    damageEnemy(e, 1.0e9f, false, pos);
+    creditKill = true;
 }
 

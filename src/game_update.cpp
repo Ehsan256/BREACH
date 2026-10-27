@@ -1286,7 +1286,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     hfx.srcTag = nullptr;
     float pr = radius * (7.0f / 8.0f);
-    if (pd < pr && state == ST_PLAY) {
+    if (pd < pr && state == ST_PLAY && explodeHurtPlayer) {
         float pm = playerMaxDmg >= 0.0f ? playerMaxDmg : maxDmg * (58.0f / 165.0f);
         damagePlayer(pm * (1.0f - pd / pr), pos);
     }

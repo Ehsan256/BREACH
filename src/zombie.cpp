@@ -100,10 +100,11 @@ void Game::spawnZombie() {
     }
     // new kinds: their own roll, only when the shambler / runner / brute / special roll did not pick a special
     if (kind <= ZK_BRUTE) {
-        int nHost = 0;
-        for (auto& o : enemies) if (o.alive && o.zombie) nHost += o.zKind == ZK_HOST;
+        int nHost = 0, nVol = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) { nHost += o.zKind == ZK_HOST; nVol += o.zKind == ZK_VOLATILE; }
         float rn = rnd01();
         if (wave >= 4 && rn < 0.05f && nHost < 2) kind = ZK_HOST;
+        else if (wave >= 5 && rn >= 0.05f && rn < 0.11f && nVol < 4) kind = ZK_VOLATILE;
     }
     {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all kinds (testing the specials without waiting for the unlock wave)
         static int forced = -3, cycle = 0;
@@ -384,6 +385,25 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         }
         if (dist > reach * 0.92f) aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
         else if (e.attackT <= 0.0f) meleeHit(18.0f, 1.6f, 0.4f);
+        break;
+    }
+    // ---------------------------------------------------------------- VOLATILE: sprints at you and detonates on contact (or when shot)
+    case ZK_VOLATILE: {
+        float swellTarget = clampf((10.0f - dist) / 10.0f, 0.0f, 1.0f) * 0.5f;
+        e.swell += (swellTarget - e.swell) * std::min(1.0f, dt * 3.0f);
+        if (e.atkT > 0.0f) {                                           // short impact fuse
+            e.atkT -= dt;
+            e.swell = 1.0f;
+            if (e.atkT <= 0.0f) volatileBlast(e);
+            return;
+        }
+        if (dist < 1.7f && !e.passive) {
+            e.atkT = 0.12f;
+            audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.4f, 0), cameraPos(), cameraRight(), 0.6f, 1.9f);
+            return;
+        }
+        float sp = speed * (e.hurtT > 0.0f ? 0.7f : 1.0f) * (1.0f + 0.12f * std::sin(gameTime * 9.0f + e.seed));
+        aiMoveTo(e, tpos, sp, dt, 1.2f);
         break;
     }
     default: break;

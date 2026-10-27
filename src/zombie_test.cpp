@@ -288,6 +288,109 @@ int Game::runZombieTests() {
                "last size %d", (int)enemies.size());
     }
 
+    // ------------------------------------------------------------------ T6: volatile / bomb-vest
+    {
+        bool faster = true;
+        int badD = 0, badW = 0;
+        for (int d = 0; d < DIFF_COUNT && faster; d++) {
+            difficulty = d;
+            applyDifficulty();
+            for (int w = 1; w <= 40; w++) {
+                wave = w;
+                Enemy v = makeZombie(ZK_VOLATILE, Vec3(0, 0, 10));
+                Enemy r = makeZombie(ZK_RUNNER, Vec3(0, 0, 10));
+                if (!(v.speed > r.speed)) { faster = false; badD = d; badW = w; break; }
+            }
+        }
+        report("T6 volatile is faster than the runner on waves 1..40, all difficulties", faster,
+               "difficulty %d wave %d", badD, badW);
+
+        // flat 10 on REGULAR inside 4.4 m, 0 outside
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy vNear = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(vNear);
+        volatileBlast(enemies[0]);
+        float dmgNear = 100.0f - player.health;
+
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy vFar = makeZombie(ZK_VOLATILE, Vec3(0, 0, 6.0f));
+        enemies.clear();
+        enemies.push_back(vFar);
+        volatileBlast(enemies[0]);
+        float dmgFar = 100.0f - player.health;
+
+        resetAll();
+        wave = 5;
+        difficulty = DIFF_VETERAN;
+        applyDifficulty();
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy vet = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(vet);
+        volatileBlast(enemies[0]);
+        float dmgVet = 100.0f - player.health;
+
+        report("T6 volatile deals exactly 10 (REGULAR, 3 m), 0 at 6 m, 13.5 on VETERAN",
+               std::fabs(dmgNear - 10.0f) < 0.01f && dmgFar < 0.01f && std::fabs(dmgVet - 13.5f) < 0.01f,
+               "near %d far %d vet %d", (int)(dmgNear * 10), (int)(dmgFar * 10), (int)(dmgVet * 10));
+
+        // exactly one explosion per volatile: fuse and shot in the same frame, both orders
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy one = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(one);
+        volatileBlast(enemies[0]);
+        enemyKilledHook(enemies[0], false);
+        float onceA = 100.0f - player.health;
+
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy one2 = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(one2);
+        enemyKilledHook(enemies[0], false);          // shot first
+        volatileBlast(enemies[0]);                   // fuse in the same frame
+        float onceB = 100.0f - player.health;
+
+        report("T6 volatile explodes exactly once (fuse+shot, both orders)", std::fabs(onceA - 10.0f) < 0.01f && std::fabs(onceB - 10.0f) < 0.01f,
+               "blast then shot %d, shot then blast %d", (int)(onceA * 10), (int)(onceB * 10));
+
+        // chain: two volatiles 3 m apart both explode, each only once
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy a = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        Enemy b = makeZombie(ZK_VOLATILE, Vec3(0, 0, 6.0f));
+        b.health = 1.0f;
+        b.maxHealth = 100.0f;                        // collateral from a is lethal, so b chains
+        enemies.clear();
+        enemies.push_back(a);
+        enemies.push_back(b);
+        volatileBlast(enemies[0]);
+        bool both = enemies[0].exploded && enemies[1].exploded;
+        float chainDmg = 100.0f - player.health;
+        volatileBlast(enemies[0]);
+        volatileBlast(enemies[1]);
+        float after = 100.0f - player.health;
+        report("T6 chain: both volatiles explode once, only the near one hurts the player",
+               both && std::fabs(chainDmg - 10.0f) < 0.01f && std::fabs(after - 10.0f) < 0.01f,
+               "both %d dmg %d after repeat %d", both, (int)(chainDmg * 10), (int)(after * 10));
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;
