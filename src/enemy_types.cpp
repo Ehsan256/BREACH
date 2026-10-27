@@ -2,6 +2,7 @@
 // Everything the types change is decided here: stats (table below), spawn mix, behaviour hook used by game_ai.cpp,
 // telegraphed attacks, boss bar and power-up HUD. Models / looks / guns: models.cpp. Zombie specials: zombie.cpp.
 #include "game.h"
+#include "hud_layout.h"
 #include "models.h"
 #include "enemy_types.h"
 
@@ -441,7 +442,7 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
         if (e.chargeT > 0.0f) {                                               // mid-charge: bulldozes along the locked line, one hit per charge
             e.chargeT -= dt;
             aiStep(e, e.chargeDir, e.speed * 3.4f, dt);
-            if (!e.chargeHit && c.dist < 2.6f) {
+            if (!e.chargeHit && c.dist < 2.6f && std::fabs(c.ppos.y - e.pos.y) < 1.35f) {   // same storey only
                 e.chargeHit = true;
                 float dmg = BOSS_CHARGE_DMG * pw * difficultyDamage;
                 if (c.localTarget) damagePlayer(dmg, e.pos);
@@ -470,7 +471,9 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                 } else if (e.atkKind == 3) {
                     // ground slam: shockwave around the boss, hurts whoever is still close
                     float dmg = BOSS_SLAM_DMG * pw * difficultyDamage;
-                    if (c.localTarget && c.dist < BOSS_SLAM_RADIUS) damagePlayer(dmg * (1.0f - 0.6f * c.dist / BOSS_SLAM_RADIUS), e.pos);
+                    if (std::fabs(c.ppos.y - e.pos.y) > 1.6f) dmg = 0.0f;       // shockwave does not climb onto a roof / block
+                    if (dmg <= 0.0f) {}
+                    else if (c.localTarget && c.dist < BOSS_SLAM_RADIUS) damagePlayer(dmg * (1.0f - 0.6f * c.dist / BOSS_SLAM_RADIUS), e.pos);
                     else if (!c.localTarget && net.active() && net.isHost() && c.dist < BOSS_SLAM_RADIUS) net.damageClient(e.targetId, dmg * (1.0f - 0.6f * c.dist / BOSS_SLAM_RADIUS), e.pos.x, e.pos.z);
                     audio.playAt(SND_EXPLODE_TAIL, e.pos, cameraPos(), cameraRight(), 0.9f, 0.6f);
                     audio.playAt(SND_BOSS_ROAR, e.pos + Vec3(0, 2.2f, 0), cameraPos(), cameraRight(), 0.7f, 0.8f);
@@ -827,7 +830,7 @@ void enemyResetStatics() {     // new run: the power-up drop counter and the nuk
 
 float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
 float Game::gunDamageMul() const {
-    return (gameMode == MODE_ZOMBIE && gunsUpgraded ? GUN_UPGRADE_MUL : 1.0f) * powerupDamageMul();   // 1.4 x 2.0 = 2.8 together
+    return (gameMode == MODE_ZOMBIE && gunsUpgraded ? GUN_UPGRADE_MUL : 1.0f) * powerupDamageMul() * upgDamageMul(curWeapon);   // 1.4 x 2.0 = 2.8 together
 }
 
 bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {
@@ -895,13 +898,25 @@ void Game::puNetUpdate(float dt) {
                 NetProj q; q.id = p.id; q.kind = p.kind; q.x = p.pos.x; q.y = p.pos.y; q.z = p.pos.z; q.vx = p.vel.x; q.vy = p.vel.y; q.vz = p.vel.z;
                 v.push_back(q);
             }
-            if (!v.empty() || lastNonEmpty) net.sendProjs(v);
+            // the empty "last one landed" snapshot is repeated 3x: if it were the one packet lost, the client kept a phantom projectile
+            static int emptyLeft = 0;
+            if (!v.empty()) emptyLeft = 3;
+            if (!v.empty() || emptyLeft > 0) { net.sendProjs(v); if (v.empty()) emptyLeft--; }
             lastNonEmpty = !v.empty();
         }
         return;
     }
     // ---- client
+    static std::vector<std::pair<int, float>> s_goneDrops;      // (drop id, gameTime it was removed): a late / reordered refresh must not bring it back
+    for (size_t i = 0; i < s_goneDrops.size();) { if (gameTime - s_goneDrops[i].second > 4.0f || gameTime < s_goneDrops[i].second) s_goneDrops.erase(s_goneDrops.begin() + i); else i++; }
     for (auto& nd : net.evDrops) {
+        if (nd.life > 0 && nd.life != NET_DROP_PICKED) {
+            bool gone = false;
+            for (auto& g : s_goneDrops) if (g.first == nd.id) gone = true;
+            if (gone) continue;
+        } else {
+            s_goneDrops.emplace_back(nd.id, gameTime);
+        }
         size_t idx = powerupDrops.size();
         for (size_t i = 0; i < powerupDrops.size(); i++) if (powerupDrops[i].id == nd.id) { idx = i; break; }
         if (nd.life == NET_DROP_PICKED) {
@@ -952,13 +967,13 @@ void Game::projNetApply() {
         EnemyProj* p = nullptr;
         for (auto& e : eProjs) if (e.id == q.id) { p = &e; break; }
         if (!p) {
-            EnemyProj e; e.id = q.id; e.kind = q.kind; e.life = 8.0f;
+            EnemyProj e; e.id = q.id; e.kind = q.kind; e.life = 2.0f;
             eProjs.push_back(e);
             p = &eProjs.back();
         }
         p->pos = Vec3(q.x, q.y, q.z);
         p->vel = Vec3(q.vx, q.vy, q.vz);
-        p->life = 8.0f;
+        p->life = 2.0f;                              // refreshed at 10 Hz: silence for 2 s means it is gone (no phantom globs)
     }
     for (auto& e : eProjs) {                         // gone from the snapshot = it landed on the host
         if (e.life <= 0.0f) continue;
@@ -1021,8 +1036,8 @@ void Game::activatePowerupImpl(int type, int picker, bool remote) {
     }
     case PU_MAX_AMMO:
         for (int i = 0; i < WEAPON_COUNT; i++) {
-            weapons[i].reserve = WEAPONS[i].maxReserve;
-            if (WEAPONS[i].magSize > 0 && !weapons[i].reloading) weapons[i].mag = WEAPONS[i].magSize;
+            weapons[i].reserve = upgMaxReserve(i);
+            if (WEAPONS[i].magSize > 0 && !weapons[i].reloading) weapons[i].mag = upgMagSize(i);
         }
         grenades = std::max(grenades, 5);
         break;
@@ -1197,47 +1212,56 @@ void Game::drawSpecialsWorld() {
 void Game::drawBossBar() {
     if (state != ST_PLAY && state != ST_DEAD) return;
     float W = (float)width, H = (float)height;
+    const HudLayout HL = hudLayout(W, H);
+    const float ui = HL.ui;
     if (bossMaxHp > 0.0f && bossHp > 0.0f) {
-        float bw = std::min(W * 0.46f, 640.0f), bh = 16.0f;
-        float x = W * 0.5f - bw * 0.5f, y = 92.0f;      // (below the compass strip)
+        const HudRect& BZ = HL[HE_BOSS];                // top-centre stack: below compass / status / objective
+        float bw = BZ.w - 10.0f * ui, bh = 16.0f * ui;
+        float x = BZ.x + 5.0f * ui, y = BZ.y + 28.0f * ui;
         float f = clampf(bossHp / bossMaxHp, 0.0f, 1.0f);
-        hud.rect(x - 4, y - 24, bw + 8, bh + 32, Vec4(0.02f, 0.02f, 0.02f, 0.62f));
-        hud.rect(x - 4, y - 24, bw + 8, 2, Vec4(0.95f, 0.22f, 0.12f, 0.9f));
-        hud.centered(fontSmall, W * 0.5f, y - 22, 0.60f, Vec4(1.0f, 0.78f, 0.62f, 1.0f), bossName.empty() ? std::string("BOSS") : bossName);
+        hud.rect(BZ.x, BZ.y, BZ.w, BZ.h, Vec4(0.02f, 0.02f, 0.02f, 0.62f));
+        hud.rect(BZ.x, BZ.y, BZ.w, 2 * ui, Vec4(0.95f, 0.22f, 0.12f, 0.9f));
+        hud.centered(fontSmall, W * 0.5f, y - 25 * ui, 0.55f * ui, Vec4(1.0f, 0.78f, 0.62f, 1.0f), bossName.empty() ? std::string("BOSS") : bossName);
         hud.rect(x, y, bw, bh, Vec4(0.10f, 0.02f, 0.02f, 0.95f));
         float flash = 0.0f;
         for (auto& e : enemies) if (e.alive && !e.zombie && e.type == ET_BOSS) { flash = e.hitFlash > 0.0f ? 0.35f : 0.0f; break; }
         hud.rect(x, y, bw * f, bh, Vec4(0.80f + flash, 0.12f + flash, 0.08f + flash, 1.0f));
-        hud.rect(x, y, bw * f, 4, Vec4(1.0f, 0.5f, 0.35f, 0.55f));
+        hud.rect(x, y, bw * f, 4 * ui, Vec4(1.0f, 0.5f, 0.35f, 0.55f));
         hud.rect(x + bw * 0.5f - 1, y, 2, bh, Vec4(0, 0, 0, 0.6f));          // half-health marker (phase 2: faster attacks)
         char b[48];
         snprintf(b, sizeof(b), "%d", (int)std::ceil(bossHp));
-        hud.centered(fontSmall, W * 0.5f, y + 1, 0.42f, Vec4(1, 1, 1, 0.9f), b);
+        hud.centered(fontSmall, W * 0.5f, y + 1 * ui, 0.40f * ui, Vec4(1, 1, 1, 0.9f), b);
     }
     // active power-ups: icon, name and a shrinking timer bar
-    float px = 28.0f, py = H * 0.46f - 46.0f * (float)std::max(0, (int)activePowerups.size() - 3);   // 4-5 rows grow upwards so they clear the vitals
+    // bottom-left zone above the vitals: rows stack upward from the vitals, newest at the top (max 5 rows)
+    const HudRect& PZ = HL[HE_POWERUPS];
+    int nPu = std::min(5, (int)activePowerups.size());
+    float px = PZ.x, py = PZ.b() - 46.0f * ui * nPu + 6.0f * ui;
+    if (wpnMenuOpen) nPu = 0;
+    int puRow = 0;
     for (auto& a : activePowerups) {
+        if (puRow++ >= nPu) break;
         Vec3 c = PU_COL[a.type];
         float f = clampf(a.t / std::max(0.01f, a.maxT), 0.0f, 1.0f);
         bool blink = a.t < 4.0f && std::fmod(gameTime * 6.0f, 1.0f) < 0.5f;
-        hud.rect(px, py, 190, 40, Vec4(0.03f, 0.04f, 0.04f, 0.62f));
-        hud.rect(px, py, 40, 40, Vec4(c.x, c.y, c.z, blink ? 0.35f : 0.9f));
-        hud.centered(fontSmall, px + 20, py + 12, 0.50f, Vec4(0.05f, 0.05f, 0.05f, 1), PU_SHORT[a.type]);
-        hud.text(fontSmall, px + 48, py + 3, 0.46f, Vec4(0.95f, 0.95f, 0.92f, 1), PU_NAMES[a.type]);
-        if (net.active()) hud.text(fontSmall, px + 150, py + 4, 0.34f, Vec4(1.0f, 0.82f, 0.30f, 0.95f), "TEAM");     // shared by the whole LAN team
-        hud.rect(px + 48, py + 26, 134, 6, Vec4(0, 0, 0, 0.6f));
-        hud.rect(px + 48, py + 26, 134 * f, 6, Vec4(c.x, c.y, c.z, 0.95f));
-        py += 46.0f;
+        hud.rect(px, py, 190 * ui, 40 * ui, Vec4(0.03f, 0.04f, 0.04f, 0.62f));
+        hud.rect(px, py, 40 * ui, 40 * ui, Vec4(c.x, c.y, c.z, blink ? 0.35f : 0.9f));
+        hud.centered(fontSmall, px + 20 * ui, py + 12 * ui, 0.50f * ui, Vec4(0.05f, 0.05f, 0.05f, 1), PU_SHORT[a.type]);
+        hud.text(fontSmall, px + 48 * ui, py + 3 * ui, 0.46f * ui, Vec4(0.95f, 0.95f, 0.92f, 1), PU_NAMES[a.type]);
+        if (net.active()) hud.text(fontSmall, px + 150 * ui, py + 4 * ui, 0.34f * ui, Vec4(1.0f, 0.82f, 0.30f, 0.95f), "TEAM");     // shared by the whole LAN team
+        hud.rect(px + 48 * ui, py + 26 * ui, 134 * ui, 6 * ui, Vec4(0, 0, 0, 0.6f));
+        hud.rect(px + 48 * ui, py + 26 * ui, 134 * ui * f, 6 * ui, Vec4(c.x, c.y, c.z, 0.95f));
+        py += 46.0f * ui;
     }
     if (s_puBannerT > 0.0f) {
         float k = clampf(s_puBannerT / 0.5f, 0.0f, 1.0f);
-        hud.centered(fontBig, W * 0.5f, H * 0.40f, 0.70f, Vec4(1.0f, 0.88f, 0.35f, k), s_puBannerText);
+        hud.centered(fontBig, W * 0.5f, HL[HE_BANNER].y + 2.0f * ui, 0.62f * ui, Vec4(1.0f, 0.88f, 0.35f, k), s_puBannerText);     // banner zone
     }
     if (player.rootT > 0.0f) {                       // anchor root: banner + shrinking timer bar (zombie_ext.cpp)
         float f = clampf(player.rootT / ANCHOR_ROOT_TIME, 0.0f, 1.0f);
-        float bw = 300.0f, bh = 8.0f, bx = W * 0.5f - bw * 0.5f, by = H * 0.52f;
-        hud.centered(fontSmall, W * 0.5f, by - 26.0f, 0.62f, Vec4(0.80f, 0.55f, 1.0f, 1.0f), "ROOTED - SHOOT THE ANCHOR");
-        hud.rect(bx - 2, by - 2, bw + 4, bh + 4, Vec4(0.03f, 0.02f, 0.05f, 0.65f));
+        float bw = 300.0f * ui, bh = 8.0f * ui, bx = W * 0.5f - bw * 0.5f, by = HL[HE_PROMPT].y + 16.0f * ui;     // prompt zone under the crosshair
+        hud.centered(fontSmall, W * 0.5f, HL[HE_PROMPT].y, 0.5f * ui, Vec4(0.80f, 0.55f, 1.0f, 1.0f), "ROOTED - SHOOT THE ANCHOR");
+        hud.rect(bx - 2, by - 1, bw + 4, bh + 2, Vec4(0.03f, 0.02f, 0.05f, 0.65f));
         hud.rect(bx, by, bw * f, bh, Vec4(0.62f, 0.22f, 1.0f, 0.95f));
     }
 }

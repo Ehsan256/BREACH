@@ -37,6 +37,7 @@ struct Settings {
     int chColor = 0;                // 0 WHITE, 1 GREEN, 2 CYAN, 3 YELLOW, 4 RED, 5 MAGENTA
     float chSize = 1.0f;            // crosshair size multiplier (0.5..2)
     bool showDamageNumbers = true;  // read by the hit-feedback code
+    bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // ARSENAL: weapon you deploy with (0..9), -1 = default; --weapon N overrides it for one run
     // character

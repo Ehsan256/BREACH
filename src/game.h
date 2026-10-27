@@ -11,7 +11,9 @@
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "upgrade.h"
 #include "traversal.h"
+#include "lobby.h"
 
 #include <windows.h>
 #include <string>
@@ -494,6 +496,8 @@ private:
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     void syncNetBots();
+    void netMatchHost();     // game_net.cpp: host-authoritative wave / score / clock state
+    void netMatchClient();
     void netPushLocal();
     void netHandleEvents();
     void netSendBots();
@@ -522,6 +526,17 @@ private:
     Vec3 ringPoint(const Vec3& center, float rMin, float rMax) const;   // random free point on a ring around center
     void volatileBlast(Enemy& e);                                       // bomb-vest detonation (Phase 5b)
     void updatePlayerRoot(float dt);                                    // anchor root countdown / early break / grace (Phase 5c)
+    // weapon level upgrades (upgrade.cpp): menu between waves, purchases, host/client sync
+    UpgUi upg;
+    bool upgActive() const;
+    void upgReset();
+    void upgUpdate(float dt);
+    void upgDraw();
+    void upgNetPump();
+    bool upgBuy(int w, int kind);
+    void upgApplyLevels(const UpgLevels& nl);
+    void upgGrant(int kind);
+    void upgMessage(const std::string& m, bool ok);
     float gunDamageMul() const;                                         // Phase 7: 7500-score gun upgrade
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
@@ -805,6 +820,17 @@ private:
     void  updateWeaponMenu(float dt);     // updateWeapons helper
     void  arsenalFrame(float dt);         // main-menu ARSENAL page
     void  arsenalDraw();
+    // LAN lobby browser (lobby.cpp): the JOIN page, and the host-side info advertised to it
+    LobbyBrowser lobby;
+    std::string lobbyName, lobbySel, lobbyAddr;     // host: player-chosen lobby name (empty = "<NAME>'S GAME"); join page: selected host key, typed IP
+    bool lobbyAddrFocus = false, lobbyNameSel = false;   // lobbyNameSel: the host-page LOBBY NAME row is selected (typing)
+    int lobbyScroll = 0;
+    double lobbyClickT = -10;
+    void  lobbyOpen();
+    void  lobbyFrame(float dt);
+    void  lobbyDraw();
+    void  lobbyJoin(const std::string& ip, int port);
+    void  lobbyHostSync();
     void  cycleOptic();                   // B
     void  toggleSuppressor();             // N
     void  toggleGrip();                   // H

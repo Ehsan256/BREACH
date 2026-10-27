@@ -1428,6 +1428,26 @@ int Game::runZombieTests() {
                "map %d dead %d frozen %d worst %d us", m, maxDead, frozen, (int)(worstMs * 1000));
     }
 
+    // ------------------------------------------------------------------ T47-T49: melee gate vs elevated players (block, same level, stairs-adjacent)
+    {
+        resetAll(); gameMode = MODE_ZOMBIE;
+        colliders.clear(); ramps.clear();
+        colliders.push_back(AABB{Vec3(-3, 0, -3), Vec3(3, 3.0f, 3)});       // 3 m block
+        buildCollisionGrid();
+        Vec3 onBlock(0, 3.0f, 0);
+        bool below = canMelee(Vec3(0, -1.0f, 0.5f), 1.0f, onBlock, 2.0f);      // 4 m under the player
+        bool base  = canMelee(Vec3(3.5f, 0.0f, 0), 1.0f, Vec3(2.9f, 3.0f, 0), 2.0f);   // at the foot of the wall
+        report("T47 zombie 4 m below / at the foot of a 3 m block cannot melee a player on it", !below && !base, "below %d base %d", below, base);
+
+        colliders.clear(); buildCollisionGrid();
+        bool same = canMelee(Vec3(0, 3.0f, 1.2f), 1.0f, Vec3(0, 3.0f, 0), 2.0f);
+        report("T48 zombie on the same level still melees", same, "same %d", same);
+
+        ramps.clear();
+        bool stairs = canMelee(Vec3(0, 0.0f, 1.2f), 1.0f, Vec3(0, 0.7f, 0), 2.0f);   // player one stair-flight step up
+        report("T49 stairs-adjacent (0.7 m up) melee still works", stairs, "stairs %d", stairs);
+    }
+
     // ------------------------------------------------------------------ T25: DEAGLE table
     report("T25 DEAGLE does 250 body damage at 325 rpm",
            std::fabs(WEAPONS[9].damage - 250.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,

@@ -1,6 +1,7 @@
 // Menus: main menu (Play / Multiplayer / Settings / Quit), pause menu, settings pages, loading screen, crosshair + FPS overlay.
 // One row model (MenuRow) drives input and drawing for every page so keyboard, mouse and drawing can never disagree.
 #include "game.h"
+#include "hud_layout.h"
 #include "models.h"
 
 #include <cmath>
@@ -15,17 +16,17 @@ enum RowId {
     RID_NONE = 0,
     RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT, RID_ARSENAL,
     RID_MODE, RID_MAP, RID_WEAPON, RID_DIFF, RID_HOSTILES, RID_DEPLOY, RID_BACK,
-    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE,
+    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE, RID_LOBBYNAME,
     RID_SENS, RID_INVERT, RID_RESETKEYS,
     RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
     RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_FPS,
-    RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD, RID_SKIN,
+    RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD, RID_AUTOUPGRADE, RID_SKIN,
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET,   // C10 C12 C13 I6 G14 G15
     RID_CONFIRM_YES, RID_CONFIRM_NO,   // I10
     RID_KEY0 = 100
 };
-enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3, PG_ARSENAL = 4 };
+enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3, PG_ARSENAL = 4, PG_LOBBY = 5 };   // PG_LOBBY: lobby browser (lobby.cpp)
 enum { KIND_BUTTON = 0, KIND_CHOICE = 1, KIND_SLIDER = 2, KIND_TOGGLE = 3, KIND_KEY = 4, KIND_TEXT = 5 };
 
 static const Vec4 C_DIM2(0.62f, 0.68f, 0.66f, 0.9f);
@@ -203,6 +204,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_CHSIZE, "CROSSHAIR SIZE", b, KIND_SLIDER, frac(RID_CHSIZE));
                 add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
+                add(RID_AUTOUPGRADE, "AUTO-UPGRADE WEAPON", onoff(g_set.autoUpgrade), KIND_TOGGLE);
                 add(RID_SKIN, "MULTIPLAYER CHARACTER", skinName(g_set.skin), KIND_BUTTON);
                 sprintf(b, "%.2fX", g_set.scopeSens);
                 add(RID_SCOPESENS, "AIMED SENSITIVITY", b, KIND_SLIDER, frac(RID_SCOPESENS));
@@ -249,6 +251,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH", KIND_CHOICE);
+            add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
@@ -286,10 +289,7 @@ void Game::menuSetRole(int role) {
         menuNotice = "HOSTING ON UDP 25900 - PRESS ENTER OR DEPLOY WHEN READY";
         menuNoticeT = 6.0f;
     } else if (role == 2) {
-        net.beginJoin(25900, joinIp.c_str(), playerName);
-        netAutoDeploy = true;
-        menuNotice = "SEARCHING THE LAN FOR A HOST...";
-        menuNoticeT = 6.0f;
+        lobbyOpen();   // lobby.cpp: pick a host from the list; nothing is joined until the player selects one
     }
 }
 
@@ -354,6 +354,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
         case RID_DMGNUM: g_set.showDamageNumbers = !g_set.showDamageNumbers; g_setDirty = true; break;
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
+        case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:
             g_set.skin = (g_set.skin + dir + SKIN_COUNT) % SKIN_COUNT;
             g_setDirty = true;
@@ -432,11 +433,11 @@ void Game::menuActivate(int id) {
             break;
         case RID_DEPLOY:
             if (mu.page == PG_MULTI && netChoice == 2 && net.status() != NET_READY) {
-                // (re)start the join with whatever address is typed now: empty = LAN auto-discovery
+                if (joinIp.empty()) { lobbyOpen(); snd(SND_UI_CLICK, 0.6f); break; }   // no auto-join: choose a host in the lobby browser
                 net.leave();
-                net.beginJoin(25900, joinIp.c_str(), playerName);
+                net.beginJoin(25900, joinIp.c_str(), playerName);   // a typed address (--ip) is an explicit choice
                 netAutoDeploy = true;
-                menuNotice = joinIp.empty() ? "SEARCHING THE LAN FOR A HOST..." : "CONNECTING TO " + joinIp + "...";
+                menuNotice = "CONNECTING TO " + joinIp + "...";
                 menuNoticeT = 6.0f;
                 snd(SND_UI_CLICK, 0.6f);
                 break;
@@ -503,6 +504,7 @@ void Game::updateMenu(float dt) {
 
     // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
     if (net.active()) net.update(gameTime);
+    lobbyHostSync();   // lobby.cpp: keep the advertised lobby info current
     if (netAutoDeploy && net.status() == NET_READY && !mu.operatorChoosing) {
         netAutoDeploy = false;
         deploy();
@@ -513,7 +515,7 @@ void Game::updateMenu(float dt) {
         menuNoticeT = 6.0f;
         netAutoDeploy = false;
         net.leave();
-        if (mu.page != PG_MULTI) netChoice = 0;
+        if (mu.page != PG_MULTI && mu.page != PG_LOBBY) netChoice = 0;
     }
     if (net.isHost() && net.peerCount() > 1 && !mu.operatorChoosing) {   // finish operator selection before deploying
         deploy();
@@ -528,6 +530,7 @@ void Game::updatePause(float dt) {
 
 void Game::menuFrame(float dt, bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalFrame(dt); return; }
+    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyFrame(dt); return; }
     const float W = (float)width, H = (float)height;
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
 
@@ -618,6 +621,8 @@ void Game::menuFrame(float dt, bool pauseCtx) {
 
     MenuRow* cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
     const bool typing = cur && cur->kind == KIND_TEXT && cur->enabled;
+    const bool nameEdit = typing && cur->id == RID_LOBBYNAME;
+    lobbyNameSel = nameEdit;
 
     // ---- keyboard navigation
     auto moveSel = [&](int d) {
@@ -638,8 +643,8 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         mu.pageT = 0.1f;
         snd(SND_UI_HOVER, 0.6f);
     };
-    if (pressed[VK_DOWN] || pressed['S']) moveSel(1);
-    if (pressed[VK_UP] || pressed['W']) moveSel(-1);
+    if (pressed[VK_DOWN] || (!nameEdit && pressed['S'])) moveSel(1);
+    if (pressed[VK_UP] || (!nameEdit && pressed['W'])) moveSel(-1);
     if (pressed[VK_HOME]) { mu.row = minRow; if (mu.row >= 0 && !rows[mu.row].enabled) moveSel(1); else snd(SND_UI_HOVER, 0.5f); }          // I2: Home / End jump to the first / last enabled row
     if (pressed[VK_END]) { mu.row = n - 1; if (!rows[mu.row].enabled) moveSel(-1); else snd(SND_UI_HOVER, 0.5f); }
     cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
@@ -649,7 +654,13 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         if (td) { setTab(mu.tab + td); cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr; }
     }
 
-    if (typing) {   // direct-join address entry (leave empty for LAN auto-discovery)
+    if (nameEdit) {   // lobby name entry (host): letters, digits, space and a few symbols
+        for (int vk = 'A'; vk <= 'Z'; vk++) if (pressed[vk] && lobbyName.size() < 24) lobbyName += (char)vk;
+        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && lobbyName.size() < 24) lobbyName += (char)vk;
+        if (pressed[VK_SPACE] && lobbyName.size() < 24 && !lobbyName.empty() && lobbyName.back() != ' ') lobbyName += ' ';
+        if (pressed[VK_OEM_MINUS] && lobbyName.size() < 24) lobbyName += '-';
+        if (pressed[VK_BACK] && !lobbyName.empty()) lobbyName.pop_back();
+    } else if (typing) {   // direct-join address entry
         for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)vk;
         for (int vk = VK_NUMPAD0; vk <= VK_NUMPAD9; vk++) if (pressed[vk] && joinIp.size() < 15) joinIp += (char)('0' + (vk - VK_NUMPAD0));
         if ((pressed[VK_OEM_PERIOD] || pressed[VK_DECIMAL]) && joinIp.size() < 15) joinIp += '.';
@@ -738,6 +749,7 @@ void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalDraw(); return; }
+    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
         OperatorLayout cards(W,H);
@@ -973,7 +985,8 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_DIFF: desc = "HIGHER DIFFICULTY MEANS TOUGHER, FASTER, DEADLIER HOSTILES"; break;
         case RID_HOSTILES: desc = hostilesEnabled ? "HOSTILE FORCES ACTIVE" : "EMPTY COMPOUND - SHOOT RANGE ONLY"; break;
         case RID_ROLE: desc = "HOST A LAN MATCH OR JOIN ONE FOUND ON YOUR NETWORK"; break;
-        case RID_ADDR: desc = "TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY - LEAVE EMPTY TO AUTO-FIND A LAN HOST"; break;
+        case RID_ADDR: desc = "TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY - OR LEAVE EMPTY AND PICK A HOST FROM THE LOBBY LIST"; break;
+        case RID_LOBBYNAME: desc = "THE NAME PLAYERS SEE IN THE LOBBY BROWSER - TYPE TO CHANGE IT"; break;
         case RID_PVPMODE: desc = PVP_MODE_DESC[clampInt(pvpSel, 0, PVP_COUNT - 1)]; break;
         case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF"; break;
         case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
@@ -993,6 +1006,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_CHSIZE: desc = "CROSSHAIR SIZE"; break;
         case RID_DMGNUM: desc = "FLOATING DAMAGE NUMBERS WHEN YOU HIT AN ENEMY"; break;
         case RID_AUTORELOAD: desc = "RELOAD AUTOMATICALLY WHEN THE MAGAZINE RUNS DRY"; break;
+        case RID_AUTOUPGRADE: desc = "WAVE MODES: LEVEL UP THE WEAPON YOU HOLD AS SOON AS YOU HAVE THE POINTS (MENU: U)"; break;
         case RID_RESTART: desc = net.active() ? "NOT AVAILABLE IN A LAN MATCH" : "START THE MATCH OVER ON THE SAME MAP"; break;
         case RID_TOMENU: desc = "LEAVE THE MATCH"; break;
         case RID_BACK: desc = settingsView ? "SAVED AUTOMATICALLY" : ""; break;
@@ -1126,8 +1140,14 @@ void Game::drawFps() {
     if (!g_set.showFps) return;
     char b[48];
     sprintf(b, "%d FPS  %.1f MS", (int)(mu.fpsShown + 0.5f), mu.fpsShown > 0 ? 1000.0f / mu.fpsShown : 0.0f);
-    float H = (float)height;
-    hud.text(fontSmall, 14.0f, H - 28.0f, 0.42f, Vec4(0.75f, 0.95f, 0.75f, 0.9f), b);
+    if (state == ST_MENU) { hud.text(fontSmall, 14.0f, (float)height - 28.0f, 0.42f, Vec4(0.75f, 0.95f, 0.75f, 0.9f), b); return; }
+    // in game: top-right stats zone (under the notices), together with the LAN ping
+    const HudLayout HL = hudLayout((float)width, (float)height);
+    const HudRect& ST = HL[HE_STATS];
+    std::string line = b;
+    if (net.active()) for (auto& p : net.players()) if (p.local) { line += p.ping >= 0 ? "   PING " + std::to_string(p.ping) : std::string("   PING --"); break; }
+    float s = hudFit(0.38f * HL.ui, fontSmall.measure(line, 0.38f * HL.ui), ST.w);
+    hud.text(fontSmall, ST.r() - fontSmall.measure(line, s), ST.y + 1.0f * HL.ui, s, Vec4(0.75f, 0.95f, 0.75f, 0.9f), line);
 }
 
 // ------------------------------------------------------------------ input routing (window procedure)
@@ -1294,9 +1314,10 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
 // in-match X menu: the panel on the left of the screen, hints underneath
 void Game::drawWeaponMenu() {
     const float W = (float)width, H = (float)height;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
-    float pw = std::min(W * 0.60f, 820.0f * us), ph = std::min(H * 0.70f, 600.0f * us);
-    float px = 40.0f, py = (H - ph) * 0.5f;
+    const HudLayout HL = hudLayout(W, H);                      // X menu zone: left of the ammo stack, below the top-centre stack, above the vitals
+    const float us = std::min(HL.ui, 1.5f);
+    float pw = HL.weaponMenu.w, ph = HL.weaponMenu.h;
+    float px = HL.weaponMenu.x, py = HL.weaponMenu.y;
     hud.rect(0, 0, W, H, Vec4(0.0f, 0.0f, 0.0f, 0.28f));
     drawWeaponPanel(px, py, pw, ph, wpnMenuSel, curWeapon, 1.0f, true);
     hud.text(fontSmall, px, py + ph + 10, 0.38f * us, Vec4(0.78f, 0.82f, 0.80f, 0.95f),

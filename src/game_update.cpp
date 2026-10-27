@@ -16,6 +16,7 @@ void Game::resetGame() {
     enemies.clear();
     pendingSpawns.clear();
     gunsUpgraded = false;
+    upgReset();                       // weapon levels (upgrade.cpp) start again at 0 with every run
     acidTickT = 0.0f;
     enemyResetStatics();
     casings.clear();
@@ -110,11 +111,12 @@ void Game::deploy() {
             }
             net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
         } else {
-            net.beginJoin(25900, joinIp.c_str(), playerName);
-            netAutoDeploy = true;
-            menuNotice = "SEARCHING THE LAN FOR A HOST...";
-            menuNoticeT = 6.0f;
             state = ST_MENU;
+            if (joinIp.empty()) { lobbyOpen(); return; }   // never auto-join: the player picks a host in the lobby browser
+            net.beginJoin(25900, joinIp.c_str(), playerName);   // an explicit address (--ip)
+            netAutoDeploy = true;
+            menuNotice = "CONNECTING TO " + joinIp + "...";
+            menuNoticeT = 6.0f;
             audio.play(SND_UI, 0.3f);
             return;
         }
@@ -250,7 +252,10 @@ void Game::update(float dt) {
     }
     if (state == ST_PAUSE) {
         updatePause(dt);
-        if (net.active()) net.update(gameTime);
+        if (net.active()) {
+            net.update(gameTime);
+            if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
+        }
         return;
     }
     if (state == ST_DEAD) {
@@ -674,6 +679,7 @@ void Game::updateWeapons(float dt) {
     if (vmKick < 0.001f) vmKick = 0;
 
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
+    upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
     for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
     if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
@@ -707,7 +713,7 @@ void Game::updateWeapons(float dt) {
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
     bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
-    if (wpnMenuOpen) wantFire = false;       // the menu owns the mouse buttons
+    if (wpnMenuOpen || upg.open) wantFire = false;       // the menus own the mouse buttons
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
     if (cdef.kind == 0 || cdef.kind == 2) {
@@ -734,7 +740,7 @@ void Game::updateWeapons(float dt) {
         meleeTimer <= 0 && throwTimer <= 0 && state == ST_PLAY) {
         if (cdef.kind == 1) {
             melee();
-            cw.cooldown = 60.0f / cdef.rpm;
+            cw.cooldown = 60.0f / (cdef.rpm * upgRpmMul(curWeapon));
         } else {
             tryFire();
         }
@@ -794,7 +800,7 @@ void Game::tryFire() {
         return;
     }
 
-    float spread = lerpf(def.spreadHip, def.spreadAds, adsT);
+    float spread = lerpf(def.spreadHip, def.spreadAds, adsT) * upgSpreadMul(curWeapon);
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     spread *= 1.0f + hspeed * 0.025f + player.bobAmt * 0.28f;
     spread += bloom * bloomAdsScale(adsCurve(adsT));            // B7: hip bloom from the last shots, gone when aimed
@@ -964,13 +970,13 @@ void Game::tryFire() {
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     w.mag--;
-    w.cooldown = 60.0f / def.rpm;
+    w.cooldown = 60.0f / (def.rpm * upgRpmMul(curWeapon));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
-    vmFire(def.recoil);
+    vmFire(def.recoil * upgRecoilMul(curWeapon));
     // learnable recoil pattern (weapon_logic.cpp): 4 vertical shots, then left / right drift. ADS keeps 65 %, a foregrip takes off 20 %
     {
-        float kick = def.recoil * 0.012f, pm = 1.0f, ym = 0.0f;
+        float kick = def.recoil * upgRecoilMul(curWeapon) * 0.012f, pm = 1.0f, ym = 0.0f;
         if (recoilIdleT >= RECOIL_RESET_T) recoilShot = 0;
         recoilPatternStep(curWeapon, recoilShot, pm, ym);
         float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
@@ -1320,7 +1326,7 @@ void Game::meleeStrike() {
             float dmg = baseDmg * dmgMul * fall;
             const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST || (e.type == ET_BOSS && !e.zombie);
             if (katana && big) dmg *= 1.5f;                       // the blade is the answer to the big ones
-            damageEnemy(e, dmg * powerupDamageMul(), false, e.pos + Vec3(0, 1.2f, 0), true);
+            damageEnemy(e, dmg * powerupDamageMul() * (katana ? upgDamageMul(4) : 1.0f), false, e.pos + Vec3(0, 1.2f, 0), true);
             if (katana && stage == 2 && e.alive) {
                 e.hurtT = std::max(e.hurtT, 0.35f);               // finisher stagger
                 if (e.zKind == ZK_TANK && e.atkKind == 2) { e.atkKind = 3; e.atkT = 1.1f; e.tele = 0; }   // stop the charge
@@ -2057,12 +2063,12 @@ void Game::updatePickups(float dt) {
                 player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             } else if (p.type == 0) {
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].magSize * 3);
+                    weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].magSize * 3);
             } else if (p.type == 1) {
                 player.health = std::min(100.0f, player.health + 35.0f);
             } else {
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].startReserve / 2);
+                    weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
                 player.health = std::min(100.0f, player.health + 25.0f);
                 if (p.armor > 0.0f) player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             }
@@ -2170,7 +2176,7 @@ void Game::updateWaves(float dt) {
                 bannerTimer = 4.0f;
                 score += 300 + wave * 100;
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].startReserve / 3);
+                    weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 3);
                 player.health = std::min(100.0f, player.health + 25.0f);
                 addFeed("ROUND SURVIVED - RESUPPLIED", Vec3(0.55f, 0.95f, 0.55f));
                 audio.play(SND_WAVE_CLEAR, 0.8f);
@@ -2201,7 +2207,7 @@ void Game::updateWaves(float dt) {
             bannerTimer = 3.0f;
             score += 150 + wave * 50;
             for (int i = 0; i < 4; i++)
-                weapons[i].reserve = std::min(WEAPONS[i].maxReserve, weapons[i].reserve + WEAPONS[i].startReserve / 4);
+                weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 4);
             player.health = std::min(100.0f, player.health + 20.0f);
             addFeed("SECTOR CLEARED - RESUPPLIED", Vec3(0.45f, 0.9f, 1.0f));
             audio.play(SND_WAVE_CLEAR, 0.8f);

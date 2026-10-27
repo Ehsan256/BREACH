@@ -68,6 +68,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             bool was = keys[vk] != 0;
             inputKey(vk, true, was && (lp & 0x40000000) != 0);   // routes fire / aim bindings to mouseDown[] (menu.cpp)
             if (vk == VK_F11) toggleFullscreen();
+            if (vk == VK_ESCAPE && state == ST_PLAY && upg.open) { upg.open = false; upg.autoOpened = false; return 0; }   // Esc closes the upgrade menu first
             if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
             if (vk == VK_ESCAPE) {
                 if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
@@ -634,6 +635,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--nettest")) return runNetTests() ? 1 : 0;   // headless network test (net_test.cpp)
+    if (cmdline && strstr(cmdline, "--lobbytest")) return runLobbyTests() ? 1 : 0;   // headless lobby browser test (lobby_test.cpp)
     if (cmdline && strstr(cmdline, "--settingstest")) return runSettingsTests() ? 1 : 0;   // headless settings test (settings_test.cpp)
     if (cmdline && strstr(cmdline, "--reloadtest")) {   // headless weapon / reload logic test (weapon_test.cpp), results in mw4.log
         return runReloadTests() ? 1 : 0;
@@ -650,6 +652,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--traveltest")) {   // headless ladder / kill volume / collider flag / water / debris test (traversal.cpp)
         return runTraversalTests() ? 1 : 0;
     }
+    if (cmdline && strstr(cmdline, "--hudtest")) { extern int runHudTests(); return runHudTests() ? 1 : 0; }   // headless HUD layout test (hud_layout_test.cpp)
+    if (cmdline && strstr(cmdline, "--upgradetest")) return runUpgradeTests(*this) ? 1 : 0;   // headless weapon upgrade test (upgrade_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--nuketowntest")) { extern int runNuketownTests(Game&); return runNuketownTests(*this) ? 1 : 0; }   // ELM COURT checks (nuketown_test.cpp)
     if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)

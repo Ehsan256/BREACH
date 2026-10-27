@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hud_layout.h"
 #include "models.h"
 
 #include <cmath>
@@ -119,11 +120,12 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        hud.userScale = g_set.hudScale; hud.userAlpha = g_set.hudOpacity;   // I6
+        hud.userScale = std::min(1.0f, g_set.hudScale); hud.userAlpha = g_set.hudOpacity;   // I6 (shrink: HUD::flush; grow: hud_layout.h ui boost)
+        g_hudBoost = g_set.hudScale > 1.0f ? g_set.hudScale : 1.0f;
         drawHUD(vp);
         drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
-        hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f;
-        drawFps();               // menu.cpp: optional FPS counter (settings)
+        drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
+        hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f; g_hudBoost = 1.0f;
         hud.end();
     }
 }
@@ -501,7 +503,7 @@ void Game::drawHUD(const Mat4& vp) {
     const bool lens = scopeFade > 0.5f;
     if (!lens) {
         drawCompass();
-        drawMinimap();
+        if (!wpnMenuOpen) drawMinimap();      // the X menu owns the left column
     }
 
     if (net.active()) {
@@ -520,148 +522,184 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
-    // score block
-    float sx = 28, sy = 226;
-    if (!lens) {
-    hud.rect(sx, sy, 190, 86, C_PANEL);
-    hud.text(fontSmall, sx + 10, sy + 4, 0.55f, C_DIM, "SCORE");
-    hud.text(fontBig, sx + 10, sy + 18, 0.48f, C_WHITE, num(score));
-    hud.text(fontSmall, sx + 10, sy + 56, 0.46f, C_DIM, "KILLS " + num(kills) + "   HS " + num(headshots));
+    // ------------------------------------------------------------------------------------------------------------------
+    //  Anchored HUD (hud_layout.h): every element below draws inside its named zone, nothing floats at a hard-coded pixel.
+    // ------------------------------------------------------------------------------------------------------------------
+    const HudLayout HL = hudLayout(W, H);
+    const float ui = HL.ui;
+    auto T = [&](const Font& f, float x, float y, float s, const Vec4& c, const std::string& t) { hud.text(f, x, y, s * ui, c, t); };
+    auto TR_ = [&](const Font& f, float xr, float y, float s, const Vec4& c, const std::string& t) { hud.text(f, xr - f.measure(t, s * ui), y, s * ui, c, t); };
+    auto TC_ = [&](const Font& f, float xc, float y, float s, const Vec4& c, const std::string& t) { hud.text(f, xc - f.measure(t, s * ui) * 0.5f, y, s * ui, c, t); };
 
-    // match settings readout
-    {
-        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + mapDisplayName((int)mapIndex) +
-                           "   " + DIFF_NAMES[(int)difficulty];
-        if (!hostilesEnabled) info += "   NO HOSTILES";
-        hud.text(fontSmall, sx, sy + 94, 0.44f, Vec4(0.62f, 0.66f, 0.62f, 0.9f), info);
-        if (gameMode == MODE_DEATHMATCH) {
-            hud.text(fontSmall, sx, sy + 112, 0.44f, C_ACCENT,
-                     "TARGET " + num(kills) + "/" + num(killGoal));
+    // ---- TOP RIGHT: score / kills
+    if (!lens) {
+        const HudRect& S = HL[HE_SCORE];
+        hud.rect(S.x, S.y, S.w, S.h, C_PANEL);
+        T(fontSmall, S.x + 10 * ui, S.y + 4 * ui, 0.50f, C_DIM, "SCORE");
+        T(fontBig, S.x + 10 * ui, S.y + 16 * ui, 0.44f, C_WHITE, num(score));
+        T(fontSmall, S.x + 128 * ui, S.y + 8 * ui, 0.42f, C_DIM, "KILLS " + num(kills));
+        T(fontSmall, S.x + 128 * ui, S.y + 28 * ui, 0.42f, C_DIM, "HS " + num(headshots));
+    }
+
+    // ---- TOP CENTRE: wave / hostiles remaining / mode (PvP draws its own strip into the same zone: pvpDrawHud)
+    if (!lens && !pvpOn()) {
+        const HudRect& S = HL[HE_STATUS];
+        hud.rect(S.x, S.y, S.w, S.h, C_PANEL);
+        hud.rect(S.x, S.b() - 1.5f * ui, S.w, 1.5f * ui, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
+        int alive = 0;
+        for (auto& e : enemies) if (e.alive) alive++;
+        const bool waves = gameMode == MODE_SURVIVAL || gameMode == MODE_ZOMBIE;
+        float c1 = S.x + S.w * 0.27f, c2 = S.x + S.w * 0.73f;
+        if (waves) {
+            TC_(fontSmall, c1, S.y + 3 * ui, 0.42f, C_DIM, gameMode == MODE_ZOMBIE ? "ROUND" : "WAVE");
+            TC_(fontBig, c1, S.y + 13 * ui, 0.40f, C_ACCENT, num(wave));
+            TC_(fontSmall, c2, S.y + 3 * ui, 0.42f, C_DIM, gameMode == MODE_ZOMBIE ? "ZOMBIES LEFT" : "HOSTILES LEFT");
+            TC_(fontBig, c2, S.y + 13 * ui, 0.40f, C_WHITE, num(alive + std::max(0, toSpawn)));
+        } else if (gameMode == MODE_DEATHMATCH) {
+            TC_(fontSmall, c1, S.y + 3 * ui, 0.42f, C_DIM, "TARGET");
+            TC_(fontBig, c1, S.y + 13 * ui, 0.40f, C_ACCENT, num(kills) + "/" + num(killGoal));
+            TC_(fontSmall, c2, S.y + 3 * ui, 0.42f, C_DIM, "HOSTILES");
+            TC_(fontBig, c2, S.y + 13 * ui, 0.40f, C_WHITE, num(alive));
+        } else {
+            TC_(fontSmall, S.cx(), S.y + 3 * ui, 0.42f, C_DIM, "FREE ROAM");
+            TC_(fontBig, S.cx(), S.y + 13 * ui, 0.40f, C_WHITE, hostilesEnabled ? num(alive) + " HOSTILES" : std::string("NO HOSTILES"));
+        }
+        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
+        float is = hudFit(0.36f * ui, fontSmall.measure(info, 0.36f * ui), S.w - 16 * ui);
+        hud.text(fontSmall, S.cx() - fontSmall.measure(info, is) * 0.5f, S.y + 46 * ui, is, Vec4(0.66f, 0.70f, 0.66f, 0.95f), info);
+    }
+
+    // ---- LEFT-MID: teammates (LAN). Hidden while the X menu covers this column.
+    if (!lens && net.active() && !wpnMenuOpen) {
+        const HudRect& TM = HL[HE_TEAMMATES];
+        int row = 0;
+        for (auto& p : net.players()) {
+            if (p.local || p.team != net.myTeam()) continue;
+            if (row == 0) T(fontSmall, TM.x, TM.y, 0.40f, C_DIM, "TEAM");
+            if (row >= 6) break;
+            float ry = TM.y + 16 * ui + row * 20 * ui;
+            hud.rect(TM.x, ry - 1 * ui, TM.w, 18 * ui, C_PANEL);
+            float nm = hudFit(0.40f * ui, fontSmall.measure(p.name, 0.40f * ui), 100 * ui);
+            hud.text(fontSmall, TM.x + 6 * ui, ry + 2 * ui, nm, p.alive ? Vec4(0.55f, 0.85f, 1.0f, 1) : Vec4(0.6f, 0.6f, 0.6f, 0.8f), p.name);
+            float hf = p.alive ? clampf(p.health / 100.0f, 0.0f, 1.0f) : 0.0f;
+            hud.rect(TM.x + 112 * ui, ry + 6 * ui, 70 * ui, 6 * ui, Vec4(0, 0, 0, 0.6f));
+            hud.rect(TM.x + 112 * ui, ry + 6 * ui, 70 * ui * hf, 6 * ui, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
+            row++;
         }
     }
 
-    // wave
-    hud.text(fontSmall, sx + 120, sy + 4, 0.55f, C_DIM, gameMode == MODE_ZOMBIE ? "ROUND" : "WAVE");
-    hud.text(fontBig, sx + 120, sy + 18, 0.48f, C_ACCENT, num(wave));
-
-    // health
-    float hbw = 230.0f;
-    float hx = 38.0f, hy = H - 74.0f;
-    hud.text(fontSmall, hx, hy - 20, 0.52f, C_DIM, "VITALS");
-    hud.rect(hx - 2, hy - 2, hbw + 4, 16, Vec4(0, 0, 0, 0.55f));
-    float hr = clampf(player.health / 100.0f, 0.0f, 1.0f);
-    Vec4 hc = hr > 0.6f ? Vec4(0.42f, 0.86f, 0.52f, 1) : (hr > 0.3f ? Vec4(0.95f, 0.72f, 0.20f, 1) : Vec4(0.95f, 0.22f, 0.16f, 1));
-    hud.rect(hx, hy, hbw * hr, 12, hc);
-    for (int i = 0; i < 8; i++) hud.rect(hx + hbw * (i / 8.0f), hy, 1.5f, 12, Vec4(0, 0, 0, 0.45f));
-    hud.text(fontBig, hx + hbw + 16, hy - 16, 0.52f, hr > 0.3f ? C_WHITE : C_RED, num((int)std::ceil(player.health)));
-
-    // stamina
-    hud.rect(hx, hy + 16, hbw, 4, Vec4(0, 0, 0, 0.45f));
-    hud.rect(hx, hy + 16, hbw * player.stamina, 4, Vec4(0.55f, 0.72f, 0.88f, 0.75f));
-
-    // armor (vest): bar under the health bar, only while a vest is worn
-    if (player.armor > 0.5f) {
-        float ar = clampf(player.armor / ARMOR_MAX, 0.0f, 1.0f);
-        float ay0 = hy + 24.0f;
-        hud.rect(hx - 2, ay0 - 2, hbw + 4, 12, Vec4(0, 0, 0, 0.55f));
-        hud.rect(hx, ay0, hbw * ar, 8, Vec4(0.38f, 0.66f, 1.0f, 0.95f));
-        for (int i = 0; i < 8; i++) hud.rect(hx + hbw * (i / 8.0f), ay0, 1.5f, 8, Vec4(0, 0, 0, 0.45f));
-        hud.text(fontSmall, hx + hbw + 16, ay0 - 8, 0.46f, Vec4(0.55f, 0.76f, 1.0f, 1), "ARMOR " + num((int)std::ceil(player.armor)));
+    // ---- BOTTOM LEFT: vitals (health number + bar, armor, stamina)
+    if (!lens) {
+        const HudRect& V = HL[HE_VITALS];
+        hud.rect(V.x, V.y, V.w, V.h, C_PANEL);
+        float hr = clampf(player.health / 100.0f, 0.0f, 1.0f);
+        Vec4 hc = hr > 0.6f ? Vec4(0.42f, 0.86f, 0.52f, 1) : (hr > 0.3f ? Vec4(0.95f, 0.72f, 0.20f, 1) : Vec4(0.95f, 0.22f, 0.16f, 1));
+        T(fontSmall, V.x + 8 * ui, V.y + 1 * ui, 0.36f, C_DIM, "HEALTH");
+        T(fontBig, V.x + 8 * ui, V.y + 10 * ui, 0.46f, hr > 0.3f ? C_WHITE : C_RED, num((int)std::ceil(player.health)));
+        if (player.armor > 0.5f)
+            T(fontSmall, V.x + 8 * ui, V.y + 48 * ui, 0.38f, Vec4(0.55f, 0.76f, 1.0f, 1), "ARMOR " + num((int)std::ceil(player.armor)));
+        float bx = V.x + 92 * ui, bw = V.w - 92 * ui - 10 * ui;
+        hud.rect(bx - 2 * ui, V.y + 8 * ui, bw + 4 * ui, 20 * ui, Vec4(0, 0, 0, 0.55f));
+        hud.rect(bx, V.y + 10 * ui, bw * hr, 16 * ui, hc);
+        for (int i = 1; i < 8; i++) hud.rect(bx + bw * (i / 8.0f), V.y + 10 * ui, 1.5f, 16 * ui, Vec4(0, 0, 0, 0.45f));
+        if (player.armor > 0.5f) {
+            float ar = clampf(player.armor / ARMOR_MAX, 0.0f, 1.0f);
+            hud.rect(bx - 2 * ui, V.y + 31 * ui, bw + 4 * ui, 14 * ui, Vec4(0, 0, 0, 0.55f));
+            hud.rect(bx, V.y + 33 * ui, bw * ar, 10 * ui, Vec4(0.38f, 0.66f, 1.0f, 0.95f));
+            for (int i = 1; i < 8; i++) hud.rect(bx + bw * (i / 8.0f), V.y + 33 * ui, 1.5f, 10 * ui, Vec4(0, 0, 0, 0.45f));
+        }
+        hud.rect(bx, V.y + 50 * ui, bw, 5 * ui, Vec4(0, 0, 0, 0.45f));
+        hud.rect(bx, V.y + 50 * ui, bw * clampf(player.stamina, 0.0f, 1.0f), 5 * ui, Vec4(0.55f, 0.72f, 0.88f, 0.75f));
     }
 
-    }   // !lens (score / vitals)
-
-    // weapon / ammo
+    // ---- BOTTOM RIGHT: slot bar / ammo panel / grenade selector (stacked, separated, never overlapping)
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
-    float ax = W - 44.0f, ay = H - 112.0f;
-    if (lens) {}
-    else if (def.kind == 1) {
-        hud.text(fontBig, ax - fontBig.measure("MELEE", 0.78f), ay, 0.78f, C_WHITE, "MELEE");
-        hud.text(fontSmall, ax - fontSmall.measure("UNLIMITED", 0.62f), ay + 30, 0.62f, C_DIM, "UNLIMITED");
-    } else {
-        std::string mags = num(w.mag);
-        std::string rest = " / " + num(w.reserve);
-        float mw = fontBig.measure(mags, 0.78f);
-        float rw = fontSmall.measure(rest, 0.72f);
-        float total = mw + rw;
-        float axx = ax - total;
-        Vec4 magCol = gunsUpgraded ? Vec4(1.0f, 0.84f, 0.32f, 1.0f) : C_WHITE;                                         // upgraded guns: gold ammo count
-        if (w.mag == 0) magCol = Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.35f);       // empty: red, blinking
-        else if (def.magSize > 1 && w.mag < def.magSize * 0.25f) {                                                     // under 25%: amber -> red pulse
-            float pulse = 0.5f + 0.5f * std::sin(lowAmmoPulse * 7.5f);
-            magCol = Vec4(lerpf(1.0f, C_RED.x, pulse), lerpf(0.72f, C_RED.y, pulse), lerpf(0.18f, C_RED.z, pulse), 1.0f);
-            hud.rect(axx - 12.0f, ay - 6.0f, total + 22.0f, 56.0f, Vec4(1.0f, 0.45f, 0.10f, 0.05f + 0.13f * pulse));
-        }
-        hud.text(fontBig, axx, ay, 0.78f, magCol, mags);
-        hud.text(fontSmall, axx + mw + 6, ay + 30, 0.72f, C_DIM, rest);
-        if (w.mag == 0 && w.reserve == 0)
-            hud.text(fontSmall, ax - fontSmall.measure("OUT OF AMMO - FIND SUPPLIES", 0.46f), ay - 44, 0.46f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
-    }
     if (!lens) {
-        hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, gunsUpgraded ? Vec4(1.0f, 0.84f, 0.32f, 1.0f) : C_DIM, def.name);
-        if (gunsUpgraded && def.kind != 1) {        // persistent reminder that the 7500-score upgrade is active
-            const char* badge = "UPGRADED  +40% DAMAGE";
-            float pulse = 0.75f + 0.25f * std::sin(gameTime * 3.0f);
-            hud.text(fontSmall, ax - fontSmall.measure(badge, 0.42f), ay - 44, 0.42f, Vec4(1.0f, 0.84f * pulse, 0.32f * pulse, 1.0f), badge);
-        }
-        {   // attachment tags under the gun name: optic / suppressor / grip (only what is mounted)
-            std::string at;
-            static const char* ON[OPT_COUNT] = {"IRON", "RED DOT", "ACOG", "SCOPE"};
-            if (def.kind == 0 && weaponOpticMask(curWeapon)) at += std::string(ON[opticNow()]);
-            if (w.suppressor && weaponCanSuppress(curWeapon)) at += at.empty() ? "SUPP" : "  SUPP";
-            if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
-            if (!at.empty()) hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f) - fontSmall.measure(at, 0.40f) - 18.0f, ay - 22, 0.40f, Vec4(0.55f, 0.80f, 0.95f, 0.85f), at);
-        }
-        hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, std::string(grenadeName(grenadeType)) + " [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "]");   // B10: selected type
-        for (int i = 0; i < 3; i++) {
-            Vec4 gc = i < grenadeCount(grenadeType) ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
-            hud.rect(ax - 78 + i * 22, ay + 80, 10, 18, gc);
-            hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
-        }
-    }
-
-    if (!lens) {
-        // slot bar: the equipped slot is bright, with a 0.6 s flash after any switch
-        std::string parts[WEAPON_COUNT + 1];
-        float totalW = 0.0f;
+        // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
+        const HudRect& SL = HL[HE_SLOTS];
+        float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / WEAPON_COUNT;
         for (int i = 0; i < WEAPON_COUNT; i++) {
-            parts[i] = std::string("[") + (i < 9 ? char('1' + i) : '0') + "] " + WEAPON_SHORT[i] + "  ";
-            totalW += fontSmall.measure(parts[i], 0.48f);
+            float x = SL.x + i * cw;
+            bool cur = i == curWeapon;
+            hud.rect(x + 1 * ui, SL.y, cw - 2 * ui, SL.h, cur ? Vec4(0.95f, 0.62f, 0.24f, 0.30f + 0.30f * fl) : C_PANEL);
+            if (cur) hud.rect(x + 1 * ui, SL.b() - 2 * ui, cw - 2 * ui, 2 * ui, Vec4(0.98f, 0.74f, 0.30f, 1));
+            std::string d(1, i < 9 ? char('1' + i) : '0');
+            TC_(fontSmall, x + cw * 0.5f, SL.y + 4 * ui, 0.50f, cur ? Vec4(1.0f, 0.95f, 0.70f, 1) : C_DIM, d);
         }
-        parts[WEAPON_COUNT] = std::string("[G] ") + grenadeName(grenadeType) + "   [" + keyName(g_set.key[ACT_WEAPON_MENU]) + "] MENU";
-        totalW += fontSmall.measure(parts[WEAPON_COUNT], 0.48f);
-        float sxp = W - 44 - totalW;
-        float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f);
-        for (int i = 0; i <= WEAPON_COUNT; i++) {
-            Vec4 c = C_DIM;
-            if (i == curWeapon) {
-                c = Vec4(lerpf(0.98f, 1.0f, fl), lerpf(0.74f, 0.95f, fl), lerpf(0.30f, 0.70f, fl), 1.0f);
-                float mw = fontSmall.measure(parts[i], 0.48f);
-                hud.rect(sxp - 4.0f, H - 171.0f, mw, 22.0f, Vec4(0.95f, 0.62f, 0.24f, 0.12f + 0.30f * fl));
+
+        // ammo panel
+        const HudRect& A = HL[HE_AMMO];
+        float ar = A.r() - 10 * ui;
+        hud.rect(A.x, A.y, A.w, A.h, C_PANEL);
+        Vec4 gold(1.0f, 0.84f, 0.32f, 1.0f);
+        std::string at;
+        static const char* ON[OPT_COUNT] = {"IRON", "RED DOT", "ACOG", "SCOPE"};
+        if (def.kind == 0 && weaponOpticMask(curWeapon)) at += std::string(ON[opticNow()]);
+        if (w.suppressor && weaponCanSuppress(curWeapon)) at += at.empty() ? "SUPP" : "  SUPP";
+        if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
+        float nameS = hudFit(0.55f * ui, fontSmall.measure(upgWeaponName(curWeapon), 0.55f * ui), A.w * 0.55f);
+        hud.text(fontSmall, ar - fontSmall.measure(upgWeaponName(curWeapon), nameS), A.y + 22 * ui, nameS, (gunsUpgraded || upgIsMax(curWeapon)) ? gold : C_WHITE, upgWeaponName(curWeapon));
+        if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, 0.38f * ui, Vec4(0.55f, 0.80f, 0.95f, 0.9f), at);
+        if (def.kind == 1) {
+            TR_(fontBig, ar, A.y + 44 * ui, 0.62f, C_WHITE, "MELEE");
+            TR_(fontSmall, ar, A.y + 88 * ui, 0.42f, C_DIM, "UNLIMITED");
+        } else {
+            std::string mags = num(w.mag), rest = " / " + num(w.reserve);
+            float ms = 0.78f * ui, rs = 0.72f * ui;
+            float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);
+            float axx = ar - mw - rw;
+            Vec4 magCol = gunsUpgraded ? gold : C_WHITE;
+            if (w.mag == 0) magCol = Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.35f);
+            else if (def.magSize > 1 && w.mag < def.magSize * 0.25f) {
+                float pulse = 0.5f + 0.5f * std::sin(lowAmmoPulse * 7.5f);
+                magCol = Vec4(lerpf(1.0f, C_RED.x, pulse), lerpf(0.72f, C_RED.y, pulse), lerpf(0.18f, C_RED.z, pulse), 1.0f);
+                hud.rect(A.x, A.y, A.w, A.h, Vec4(1.0f, 0.45f, 0.10f, 0.05f + 0.13f * pulse));
             }
-            hud.text(fontSmall, sxp, H - 168, 0.48f, c, parts[i]);
-            sxp += fontSmall.measure(parts[i], 0.48f);
+            hud.text(fontBig, axx, A.y + 38 * ui, ms, magCol, mags);
+            hud.text(fontSmall, axx + mw + 6 * ui, A.y + 70 * ui, rs, C_DIM, rest);
+            if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
+        }
+        if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading)
+            T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.40f, Vec4(1.0f, 0.84f * (0.75f + 0.25f * std::sin(gameTime * 3.0f)), 0.32f, 1.0f), "UPGRADED  +40% DAMAGE");
+        if (w.reloading) {          // reload progress = bottom strip of the ammo panel
+            float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
+            hud.rect(A.x, A.b() - 7 * ui, A.w, 7 * ui, Vec4(0, 0, 0, 0.6f));
+            hud.rect(A.x, A.b() - 7 * ui, A.w * clampf(p, 0, 1), 7 * ui, C_ACCENT);
+        }
+
+        // grenade selector: three labelled cells (frag / flash / smoke); the selected one is outlined. Its own box, below the ammo panel.
+        const HudRect& G = HL[HE_GRENADE];
+        T(fontSmall, G.x, G.y, 0.36f, C_DIM, "GRENADES   [" + keyName(g_set.key[ACT_GRENADE]) + "] THROW   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH TYPE");
+        float gcw = (G.w - 2 * 6 * ui) / 3.0f, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
+        for (int t = 0; t < GT_COUNT; t++) {
+            float x = G.x + t * (gcw + 6 * ui);
+            bool sel = t == grenadeType;
+            int n = grenadeCount(t);
+            hud.rect(x, cy0, gcw, ch, sel ? Vec4(0.10f, 0.14f, 0.09f, 0.82f) : C_PANEL);
+            if (sel) {
+                Vec4 oc(0.98f, 0.74f, 0.30f, 1);
+                hud.rect(x, cy0, gcw, 2 * ui, oc); hud.rect(x, cy0 + ch - 2 * ui, gcw, 2 * ui, oc);
+                hud.rect(x, cy0, 2 * ui, ch, oc); hud.rect(x + gcw - 2 * ui, cy0, 2 * ui, ch, oc);
+            }
+            Vec4 nc = sel ? C_WHITE : C_DIM;
+            if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
+            hud.text(fontSmall, x + 8 * ui, cy0 + 3 * ui, 0.40f * ui, nc, grenadeName(t));
+            hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
         }
     }
     (void)def;
 
     if (w.reloading && scopeFade < 0.5f) {
-        hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, Vec4(0.98f, 0.72f, 0.24f, 0.9f), "RELOADING");
+        hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, Vec4(0.98f, 0.72f, 0.24f, 0.9f), "RELOADING");
     } else if (!w.reloading && def.kind != 1 && def.magSize > 1 && w.mag < def.magSize * 0.25f && scopeFade < 0.5f && state == ST_PLAY) {
         bool empty = w.mag == 0;
         float blink = empty ? (std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.3f) : 0.9f;
         if (w.reserve > 0)
-            hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, empty ? Vec4(C_RED.x, C_RED.y, C_RED.z, blink) : Vec4(1.0f, 0.72f, 0.18f, blink),
+            hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, empty ? Vec4(C_RED.x, C_RED.y, C_RED.z, blink) : Vec4(1.0f, 0.72f, 0.18f, blink),
                          std::string(empty ? "RELOAD  [" : "LOW AMMO  -  RELOAD  [") + keyName(g_set.key[ACT_RELOAD]) + "]");
         else if (!empty)
-            hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, Vec4(1.0f, 0.72f, 0.18f, blink), "LOW AMMO");
-    }
-    if (w.reloading && !lens) {
-        float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
-        hud.rect(W - 244, H - 52, 200, 7, Vec4(0, 0, 0, 0.6f));
-        hud.rect(W - 244, H - 52, 200 * clampf(p, 0, 1), 7, C_ACCENT);
-        hud.text(fontSmall, W - 244, H - 82, 0.50f, C_ACCENT, "RELOADING");
+            hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, Vec4(1.0f, 0.72f, 0.18f, blink), "LOW AMMO");
     }
 
     // crosshair
@@ -685,14 +723,15 @@ void Game::drawHUD(const Mat4& vp) {
         float a = clampf(katanaChainT / 0.75f, 0.0f, 1.0f);
         const char* label = katanaChain >= 2 ? "FINISHER READY" : (katanaChain == 1 ? "COMBO x2" : "COMBO x1");
         Vec4 col = katanaChain >= 2 ? Vec4(1.0f, 0.86f, 0.42f, a) : Vec4(0.95f, 0.95f, 0.95f, a * 0.85f);
-        hud.centered(fontSmall, cx, cy + 44, 0.52f, col, label);
+        hud.centered(fontSmall, cx, cy + 40.0f * ui, 0.52f * ui, col, label);
     }
 
     drawHudFx(vp);          // hud_fx.cpp: damage numbers, hitmarker, direction arcs, kill feed, banners, wave summary card
     if (wpnMenuOpen && !lens) drawWeaponMenu();     // X quick menu (menu.cpp panel)
+    if (!lens) upgDraw();                           // weapon upgrade menu / intermission prompt (upgrade.cpp)
 
     // wave banner
-    if (bannerTimer > 0.0f && state == ST_PLAY) {
+    if (bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen) {
         float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
         std::string title, sub;
         if (gameMode == MODE_PRACTICE) {
@@ -705,17 +744,34 @@ void Game::drawHUD(const Mat4& vp) {
             title = waveClear ? (gameMode == MODE_ZOMBIE ? "ROUND CLEARED" : "SECTOR CLEARED") : ((gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave));
             sub = waveClear ? "REGROUP - NEXT WAVE INBOUND" : "HOSTILES INBOUND";
         }
-        hud.centered(fontBig, cx, 156, 1.05f, Vec4(0.96f, 0.90f, 0.78f, a), title);
-        hud.centered(fontSmall, cx, 240, 0.62f, Vec4(0.95f, 0.62f, 0.24f, a), sub);
-        hud.rect(cx - 180, 238, 150, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
-        hud.rect(cx + 30, 238, 150, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        const HudRect& BN = HL[HE_BANNER];       // title 58 ui + sub line inside the banner zone (below the compass / status / boss stack)
+        float ts = hudFit(0.78f * ui, fontBig.measure(title, 0.78f * ui), BN.w);
+        hud.centered(fontBig, BN.cx(), BN.y + 2 * ui, ts, Vec4(0.96f, 0.90f, 0.78f, a), title);
+        hud.centered(fontSmall, BN.cx(), BN.y + 64 * ui, 0.55f * ui, Vec4(0.95f, 0.62f, 0.24f, a), sub);
+        hud.rect(BN.x, BN.y + 72 * ui, 150 * ui, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
+        hud.rect(BN.r() - 150 * ui, BN.y + 72 * ui, 150 * ui, 1.5f, Vec4(0.95f, 0.62f, 0.24f, a * 0.7f));
     }
 
-    // hint line
-    if (wave <= 1 && gameTime < 22.0f && state == ST_PLAY) {
-        float a = clampf((22.0f - gameTime) / 3.0f, 0.0f, 0.7f);
-        hud.centered(fontSmall, cx, H - 30, 0.44f, Vec4(0.75f, 0.80f, 0.78f, a),
-                     "WASD MOVE   SHIFT SPRINT   CTRL CROUCH   RMB AIM   R RELOAD   G FRAG   V KNIFE   ESC PAUSE");
+    // ---- BOTTOM CENTRE: help row. Collapsed to a one-word hint; F1 toggles the key list (H is the foregrip key). Shown for the first 22 s.
+    {
+        static bool s_helpOpen = false, s_helpPrev = false, s_helpSeen = false;
+        bool f1 = keys[VK_F1];
+        if (f1 && !s_helpPrev) { s_helpOpen = !s_helpOpen; s_helpSeen = true; }
+        s_helpPrev = f1;
+        bool intro = !s_helpSeen && wave <= 1 && gameTime < 22.0f;
+        if (state == ST_PLAY && !lens && !wpnMenuOpen) {
+            const HudRect& HP = HL[HE_HELP];
+            if (s_helpOpen || intro) {
+                std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
+                                keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
+                                " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   TAB SCORES   F1 HIDE";
+                float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
+                hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
+                hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);
+            } else {
+                hud.centered(fontSmall, HP.cx(), HP.y + 3 * ui, 0.36f * ui, Vec4(0.70f, 0.76f, 0.74f, 0.75f), "F1 HELP");
+            }
+        }
     }
 
     if (state == ST_PAUSE) {
@@ -743,10 +799,12 @@ void Game::drawHUD(const Mat4& vp) {
 }
 
 void Game::drawCompass() {
-    float W = (float)width;
-    float cx = W * 0.5f;
-    float y = 22.0f;
-    float w = 430.0f, h = 30.0f;
+    const HudLayout HL = hudLayout((float)width, (float)height);
+    const HudRect& CR = HL[HE_COMPASS];
+    const float ui = HL.ui;
+    float cx = CR.cx();
+    float y = CR.y;
+    float w = CR.w, h = CR.h;
     hud.rect(cx - w * 0.5f, y, w, h, Vec4(0.02f, 0.03f, 0.03f, 0.48f));
     hud.rect(cx - w * 0.5f, y + h - 1, w, 1, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
     hud.rect(cx - 1, y + 2, 2, h - 4, Vec4(0.98f, 0.78f, 0.34f, 0.9f));
@@ -755,14 +813,14 @@ void Game::drawCompass() {
     const char* names[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
     for (int d = -70; d <= 70; d += 5) {
         float deg = std::fmod(heading + d + 720.0f, 360.0f);
-        float px = cx + d * 2.7f;
+        float px = cx + d * 2.7f * ui;
         bool major = ((int)std::round(deg) % 45) == 0;
         float tickH = major ? 8.0f : 4.0f;
         hud.rect(px - 0.75f, y + h - 3 - tickH, 1.5f, tickH, major ? Vec4(0.95f, 0.92f, 0.82f, 0.85f) : Vec4(0.6f, 0.64f, 0.6f, 0.65f));
         int idx = (int)std::round(deg / 45.0f) % 8;
-        if (major && std::fabs(d) < 65) {
+        if (major && std::fabs(d) < 60) {
             Vec4 tc = (idx == 0) ? C_ACCENT : C_WHITE;
-            hud.centered(fontSmall, px, y + 3, 0.48f, tc, names[idx]);
+            hud.centered(fontSmall, px, y + 3 * ui, 0.48f * ui, tc, names[idx]);
         }
     }
 
@@ -775,17 +833,18 @@ void Game::drawCompass() {
         if (length2(to) > 70.0f * 70.0f) continue;
         float ang = rad2deg(std::atan2(dot(to, right), dot(to, fwd)));
         if (std::fabs(ang) > 70.0f) continue;
-        float px = cx + ang * 2.7f;
+        float px = cx + ang * 2.7f * ui;
         hud.rect(px - 2.0f, y + h - 12.0f, 4.0f, 4.0f, Vec4(0.95f, 0.2f, 0.12f, 0.95f));
     }
 
     char buf[32];
     sprintf(buf, "%03d", (int)std::round(heading) % 360);
-    hud.text(fontSmall, cx - w * 0.5f - 48, y + 2, 0.46f, C_DIM, buf);
+    hud.text(fontSmall, CR.r() - fontSmall.measure(buf, 0.42f * ui) - 4 * ui, y + 2 * ui, 0.42f * ui, C_DIM, buf);   // heading readout inside the compass zone
 }
 
 void Game::drawMinimap() {
-    float mx = 26.0f, my = 26.0f, ms = 190.0f;
+    const HudLayout HL = hudLayout((float)width, (float)height);
+    float mx = HL[HE_MINIMAP].x, my = HL[HE_MINIMAP].y, ms = HL[HE_MINIMAP].w;
     hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
     hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
 

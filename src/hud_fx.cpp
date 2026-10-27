@@ -2,6 +2,7 @@
 // low-health effects, health regen rule, armor, end-of-wave summary card, live scoreboard (Tab).
 // Everything here is Game member functions (declared in game.h, state in hud_fx.h).
 #include "game.h"
+#include "hud_layout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -548,7 +549,8 @@ void Game::drawHudFx(const Mat4& vp) {
     HudFx& h = hfx;
     float W = (float)width, H = (float)height;
     float cx = W * 0.5f, cy = H * 0.5f;
-    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    const HudLayout HL = hudLayout(W, H);
+    const float ui = HL.ui;
     std::vector<HfxText> small, big;
 
     // looking through a scope lens: only the hit feedback stays (hit marker, damage numbers, damage arcs); the kill feed, notices,
@@ -621,12 +623,24 @@ void Game::drawHudFx(const Mat4& vp) {
     }
 
     // kill feed backgrounds (top right) + system notices below it
-    float feedR = W - 30.0f;
-    float fy = 26.0f * ui;
+    const HudRect& KF = HL[HE_KILLFEED];
+    float feedR = KF.r() - 8.0f * ui;
+    float fy = KF.y + 3.0f * ui;
     float rowH = 27.0f * ui;
     struct FeedLayout { float x0, y, wK, wW, wHS, wV; };
     std::vector<FeedLayout> lay;
-    const float fs = 0.46f * ui;
+    float fs = 0.46f * ui;
+    {   // shrink the whole feed so the widest row fits the kill feed zone
+        float widest = 0.0f;
+        for (auto& k : h.killFeed) {
+            std::string wk = k.weapon.empty() ? "" : "[" + k.weapon + "]";
+            float t = fontSmall.measure(k.killer, fs) + 10.0f * ui + (wk.empty() ? 0.0f : fontSmall.measure(wk, fs) + 10.0f * ui) +
+                      (k.head ? fontSmall.measure("HS", fs) + 10.0f * ui : 0.0f) + fontSmall.measure(k.victim, fs) + 16.0f * ui + 28.0f * ui;
+            widest = std::max(widest, t);
+        }
+        fs = hudFit(fs, widest, KF.w);
+    }
+    if (h.killFeed.size() > 5) h.killFeed.resize(5);
     for (auto& k : h.killFeed) {
         float a = clampf(k.t / 1.0f, 0.0f, 1.0f);
         std::string wk = k.weapon.empty() ? "" : "[" + k.weapon + "]";
@@ -645,10 +659,10 @@ void Game::drawHudFx(const Mat4& vp) {
         fy += rowH;
     }
     // notices (pickups, wave messages): small, no background
-    float noticeY0 = fy + (h.killFeed.empty() ? 0.0f : 6.0f * ui);
+    float noticeY0 = HL[HE_NOTICES].y;
 
     // wave summary card geometry
-    float cardX = cx - 190.0f * ui, cardY = H * 0.335f, cardW = 380.0f * ui, cardH = 0;
+    float cardX = HL.summary.x, cardY = HL.summary.y, cardW = HL.summary.w, cardH = 0;
     float cardA = 0;
     if (h.sum.t > 0.0f && (gameMode == MODE_SURVIVAL || gameMode == MODE_ZOMBIE) && state == ST_PLAY) {
         cardA = clampf(h.sum.t / 0.5f, 0.0f, 1.0f) * clampf((h.sum.maxT - h.sum.t) / 0.25f + 0.0f, 0.0f, 1.0f);
@@ -671,10 +685,11 @@ void Game::drawHudFx(const Mat4& vp) {
     // combo meter under the score block
     float comboLeft = COMBO_WINDOW - (gameTime - h.lastKillTime);
     bool comboOn = h.combo >= 2 && comboLeft > 0.0f && state == ST_PLAY && !scopeHide;
-    float scx = 28.0f, scy = 226.0f + (gameMode == MODE_DEATHMATCH ? 136.0f : 118.0f);
+    const HudRect& SC = HL[HE_SCORE];
+    float scx = SC.x + 10.0f * ui, scy = SC.y + 2.0f * ui;      // combo meter = bottom strip of the score panel
     if (comboOn) {
-        hud.rect(scx, scy + 24.0f, 190.0f, 4.0f, Vec4(0, 0, 0, 0.5f));
-        hud.rect(scx, scy + 24.0f, 190.0f * clampf(comboLeft / COMBO_WINDOW, 0.0f, 1.0f), 4.0f, Vec4(1.0f, 0.62f, 0.22f, 0.95f));
+        hud.rect(SC.x, SC.b() - 4.0f * ui, SC.w, 4.0f * ui, Vec4(0, 0, 0, 0.5f));
+        hud.rect(SC.x, SC.b() - 4.0f * ui, SC.w * clampf(comboLeft / COMBO_WINDOW, 0.0f, 1.0f), 4.0f * ui, Vec4(1.0f, 0.62f, 0.22f, 0.95f));
     }
 
     // ---------------- B. queue text ----------------
@@ -721,10 +736,12 @@ void Game::drawHudFx(const Mat4& vp) {
     // notices
     {
         float ny = noticeY0;
+        int nn = 0;
         for (auto& f : feeds) {
+            if (nn++ >= 3) break;                                  // three notice lines; the fourth is reserved for the combo label
             float a = clampf(f.t / 1.2f, 0.0f, 1.0f);
-            float ns = 0.42f * ui;
-            small.push_back({&fontSmall, W - 30.0f - fontSmall.measure(f.text, ns), ny, ns, Vec4(f.color.x, f.color.y, f.color.z, a), f.text});
+            float ns = hudFit(0.42f * ui, fontSmall.measure(f.text, 0.42f * ui), HL[HE_NOTICES].w);
+            small.push_back({&fontSmall, HL[HE_NOTICES].r() - fontSmall.measure(f.text, ns), ny, ns, Vec4(f.color.x, f.color.y, f.color.z, a), f.text});
             ny += 22.0f * ui;
         }
     }
@@ -741,7 +758,7 @@ void Game::drawHudFx(const Mat4& vp) {
         float mult = std::min(COMBO_MULT_MAX, 1.0f + COMBO_MULT_STEP * (h.combo - 1));
         char b[48];
         snprintf(b, sizeof(b), "COMBO X%d   SCORE X%.1f", h.combo, mult);
-        small.push_back({&fontSmall, scx, scy, 0.44f, Vec4(1.0f, 0.70f, 0.30f, 1.0f), b});
+        small.push_back({&fontSmall, HL[HE_NOTICES].r() - fontSmall.measure(b, 0.42f * ui), HL[HE_NOTICES].b() - 22.0f * ui, 0.42f * ui, Vec4(1.0f, 0.70f, 0.30f, 1.0f), b});   // last line of the notice zone
     }
     // wave summary text
     if (cardA > 0.0f) {
@@ -791,7 +808,7 @@ void Game::drawScoreboard() {
     HudFx& h = hfx;
     float W = (float)width, H = (float)height;
     float cx = W * 0.5f;
-    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    float ui = hudUi(W, H);
 
     struct Row { std::string name; int team = 0; bool local = false, alive = true; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1; };
     std::vector<Row> rows;
@@ -914,7 +931,7 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
     const WeaponDef& d = WEAPONS[clampInt(curWeapon, 0, WEAPON_COUNT - 1)];
     if (d.kind == 1) { drawCrosshair(cx, cy, gap, len, lineA, dotA); return; }
     // the real spread of THIS weapon (same formula as tryFire: hip -> ADS, movement, bob, plus the hip bloom)
-    float spread = lerpf(d.spreadHip, d.spreadAds, adsT);
+    float spread = lerpf(d.spreadHip, d.spreadAds, adsT) * upgSpreadMul(curWeapon);
     float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     spread *= 1.0f + hsp * 0.025f + player.bobAmt * 0.28f;
     spread += bloom * bloomAdsScale(adsCurve(adsT));
@@ -936,7 +953,7 @@ void Game::hudFxDrawFlash() {
 void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
     if (!cooking || state != ST_PLAY) return;
     float W = (float)width, H = (float)height;
-    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    float ui = hudUi(W, H);
     // cook bar under the crosshair (frag: fuse burning down; flash / smoke: just the type name)
     const float fuse = grenadeFuse(grenadeType);
     float left = grenadeCookable(grenadeType) ? clampf(1.0f - cookT / std::min(fuse, GRENADE_COOK_MAX), 0.0f, 1.0f) : 1.0f;
@@ -967,10 +984,11 @@ void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
 void Game::pvpDrawHud() {
     if (!pvpm.active) return;
     float W = (float)width, H = (float)height, cx = W * 0.5f;
-    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    float ui = hudUi(W, H);
     std::vector<HfxText> small;
     auto C = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x - fontSmall.measure(t, s) * 0.5f, y, s, c, t}); };
-    float y0 = 14.0f * ui;
+    const HudLayout HL = hudLayout(W, H);
+    float y0 = HL[HE_STATUS].y;
     int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
     if (pvpm.teamMode()) {
         hud.rect(cx - 130.0f * ui, y0, 260.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
@@ -990,9 +1008,9 @@ void Game::pvpDrawHud() {
     if (pvpm.mode == PVP_DOM) {
         for (size_t i = 0; i < pvpm.pts.size(); i++) {
             const PvpPointState& s = pvpm.pts[i];
-            float px = cx + ((float)i - 1.0f) * 54.0f * ui, py = y0 + 66.0f * ui;
+            float px = cx + ((float)i - 1.0f) * 54.0f * ui, py = HL[HE_OBJECTIVE].y + 2.0f * ui;
             Vec4 c = s.owner >= 0 ? pvpTeamColor(s.owner) : Vec4(0.7f, 0.7f, 0.7f, 1);
-            hud.rect(px - 20.0f * ui, py, 40.0f * ui, 28.0f * ui, Vec4(0, 0, 0, 0.5f));
+            hud.rect(px - 20.0f * ui, py, 40.0f * ui, 28.0f * ui, Vec4(0, 0, 0, 0.5f));      // inside HE_OBJECTIVE (32 ui tall)
             float f = std::fabs(s.progress);
             Vec4 pc = s.progress >= 0 ? pvpTeamColor(0) : pvpTeamColor(1);
             hud.rect(px - 20.0f * ui, py + 24.0f * ui, 40.0f * ui * f, 4.0f * ui, pc);
@@ -1002,9 +1020,9 @@ void Game::pvpDrawHud() {
     // spawn protection / respawn countdown for the local player
     if (const PvpPlayer* me = pvpm.find(pvpLocalId())) {
         if (!me->alive && me->respawnAt >= 0 && !pvpm.over)
-            C(cx, H * 0.70f, 0.6f * ui, H_WHITE, "RESPAWN IN " + numS((int)std::ceil(std::max(0.0f, me->respawnAt - pvpm.t))));
+            C(cx, HL[HE_PROMPT].y + 2.0f * ui, 0.6f * ui, H_WHITE, "RESPAWN IN " + numS((int)std::ceil(std::max(0.0f, me->respawnAt - pvpm.t))));
         else if (pvpm.isProtected(me->id))
-            C(cx, H * 0.78f, 0.42f * ui, Vec4(0.5f, 0.85f, 1.0f, 1.0f), "SPAWN PROTECTION");
+            C(cx, HL[HE_PROMPT].y + 4.0f * ui, 0.42f * ui, Vec4(0.5f, 0.85f, 1.0f, 1.0f), "SPAWN PROTECTION");
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
 }
@@ -1013,7 +1031,7 @@ void Game::pvpDrawSummary() {
     if (!pvpm.active || !pvpm.over) return;
     PvpSummary s = pvpm.summary();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
-    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    float ui = hudUi(W, H);
     float panelW = std::min(W * 0.9f, 980.0f * ui), rowH = 30.0f * ui, headH = 120.0f * ui;
     float panelH = headH + rowH * (float)s.rows.size() + 24.0f * ui;
     float px = cx - panelW * 0.5f, py = std::max(20.0f, H * 0.5f - panelH * 0.5f);

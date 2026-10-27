@@ -7,6 +7,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <cmath>
 
 void logLine(const char* fmt, ...);
 
@@ -80,6 +81,123 @@ SimResult simulate(int count, float loss, float jitter, float dup, float seconds
     r.exact = r.exact && r.delivered == count;
     r.resends = tx.resends; r.dropped = tx.dropped; r.pendingEnd = tx.pending();
     return r;
+}
+
+// ---- ghost-entity simulation: a host with a changing bot list talks to clients over a lossy / reordering / duplicating link
+std::vector<std::string> splitLines(const std::string& d) {
+    std::vector<std::string> v; size_t i = 0;
+    while (i < d.size()) { size_t j = d.find('\n', i); if (j == std::string::npos) j = d.size(); if (j > i) v.push_back(d.substr(i, j - i)); i = j + 1; }
+    return v;
+}
+struct HBot { int id; bool alive; float deathT; };
+struct SimClient {
+    NetBotRepl repl; NetRelRx rx; NetRelTx tx; Link dn, up;
+    float joinAt = 0; bool joined = false;
+    std::vector<std::pair<int, float>> ghost;        // (bot id, seconds the client kept showing it alive after the host did not)
+    float worstGhost = 0;
+    int maxDatagram = 0;
+};
+struct GhostResult { bool endClean = true, steadyMatch = true; float worstGhost = 0; int maxDatagram = 0, datagramsPerSnap = 0, stale = 0, pruned = 0; };
+
+GhostResult ghostSim(float loss, float jitter, float dup, bool reliableKills, bool lateJoiner) {
+    std::vector<HBot> bots;
+    int tick = 0;
+    SimClient cl[2];
+    cl[0].joinAt = 0; cl[1].joinAt = lateJoiner ? 12.0f : 0.0f;
+    for (int i = 0; i < 2; i++) {
+        cl[i].dn.loss = cl[i].up.loss = loss; cl[i].dn.jitter = cl[i].up.jitter = jitter; cl[i].dn.dup = cl[i].up.dup = dup;
+        cl[i].dn.rng.s = 100 + i; cl[i].up.rng.s = 900 + i;
+    }
+    GhostResult R;
+    bool killedMark = false, despawnMark = false, wave2Mark = false, clearMark = false, checked = false;
+    int step = 0;
+    for (float t = 0; t < 30.0f; t += 0.01f, step++) {
+        // host world events
+        if (step == 0) for (int id = 1; id <= 40; id++) bots.push_back({id, true, 0});
+        if (!killedMark && t >= 5.0f) {
+            killedMark = true;
+            for (auto& b : bots) if (b.id <= 20) {
+                b.alive = false; b.deathT = 0;
+                if (reliableKills) for (auto& c : cl) if (c.joined) c.tx.push("BD " + std::to_string(b.id));
+            }
+        }
+        if (!despawnMark && t >= 8.0f) { despawnMark = true; bots.erase(std::remove_if(bots.begin(), bots.end(), [](const HBot& b) { return b.id >= 21 && b.id <= 30; }), bots.end()); }   // silent: no packet says so
+        if (!wave2Mark && t >= 10.0f) { wave2Mark = true; for (int id = 41; id <= 80; id++) bots.push_back({id, true, 0}); }              // wave transition: new ids
+        if (!clearMark && t >= 20.0f) { clearMark = true; bots.clear(); }                                                            // run restart / map change
+        for (auto& b : bots) if (!b.alive) b.deathT += 0.01f;
+        bots.erase(std::remove_if(bots.begin(), bots.end(), [](const HBot& b) { return !b.alive && b.deathT > 10.0f; }), bots.end());   // corpse removal (host: 10 s)
+        for (auto& c : cl) if (!c.joined && t >= c.joinAt) { c.joined = true; }
+
+        // 10 Hz snapshot
+        if (step % 10 == 0) {
+            std::vector<std::string> lines;
+            for (auto& b : bots) {
+                if (!b.alive && b.deathT > 3.0f) continue;
+                NetBot nb; nb.id = b.id; nb.x = (float)b.id; nb.alive = b.alive; nb.hp = b.alive ? 100.0f : 0.0f; nb.zkind = 0;
+                lines.push_back(netEncodeB(nb));
+            }
+            std::vector<std::string> dg = netPackLines(lines, "T " + std::to_string(++tick));
+            if (!dg.empty()) R.datagramsPerSnap = std::max(R.datagramsPerSnap, (int)dg.size());
+            for (auto& c : cl) if (c.joined) for (auto& d : dg) { c.dn.send(t, d); c.maxDatagram = std::max(c.maxDatagram, (int)d.size()); }
+        }
+        for (auto& c : cl) {
+            if (!c.joined) continue;
+            std::vector<std::string> wire; c.tx.due(t, wire);
+            for (auto& w : wire) c.dn.send(t, w);
+            std::vector<std::string> in; c.dn.deliver(t, in);
+            for (auto& d : in) {
+                for (auto& ln : splitLines(d)) {
+                    if (ln[0] == 'T' && ln[1] == ' ') { if (!c.repl.acceptTick(atoi(ln.c_str() + 2))) break; continue; }
+                    if (ln[0] == 'R') {
+                        int seq, base; std::string pl;
+                        if (!netDecodeR(ln.c_str(), seq, base, pl)) continue;
+                        std::vector<std::string> out; c.rx.onData(seq, base, pl, out);
+                        int cum; unsigned mask; c.rx.ackFields(cum, mask); c.up.send(t, netEncodeK(cum, mask));
+                        for (auto& o : out) { int id = 0; if (sscanf(o.c_str(), "BD %d", &id) == 1) c.repl.markDead(id, t); }
+                        continue;
+                    }
+                    c.repl.onLine(ln.c_str(), t);
+                }
+            }
+            std::vector<std::string> acks; c.up.deliver(t, acks);
+            for (auto& a : acks) { int cum; unsigned mask; if (netDecodeK(a.c_str(), cum, mask)) c.tx.onAck(cum, mask); }
+            c.repl.prune(t, NET_BOT_TIMEOUT);
+            // ghost bookkeeping: client shows it alive but the host has no live bot with that id
+            for (auto& cb : c.repl.bots) {
+                if (!cb.alive) continue;
+                bool hostAlive = false;
+                for (auto& hb : bots) if (hb.id == cb.id && hb.alive) hostAlive = true;
+                if (hostAlive) continue;
+                bool f = false;
+                for (auto& g : c.ghost) if (g.first == cb.id) { g.second += 0.01f; c.worstGhost = std::max(c.worstGhost, g.second); f = true; }
+                if (!f) c.ghost.emplace_back(cb.id, 0.01f);
+            }
+        }
+        if (!checked && t >= 18.0f) {                      // steady state between the wave transition and the restart: client == host
+            checked = true;
+            for (auto& c : cl) {
+                if (!c.joined) continue;
+                std::vector<int> hs, cs;
+                for (auto& hb : bots) if (hb.alive) hs.push_back(hb.id);
+                for (auto& cb : c.repl.bots) if (cb.alive) cs.push_back(cb.id);
+                std::sort(hs.begin(), hs.end()); std::sort(cs.begin(), cs.end());
+                if (hs != cs) R.steadyMatch = false;
+            }
+        }
+    }
+    for (auto& c : cl) {
+        if (!c.repl.bots.empty()) R.endClean = false;
+        R.worstGhost = std::max(R.worstGhost, c.worstGhost);
+        R.maxDatagram = std::max(R.maxDatagram, c.maxDatagram);
+        R.stale += c.repl.staleDropped; R.pruned += c.repl.ghostsPruned;
+    }
+    return R;
+}
+
+// ---- real UDP loopback: Net host + clients in this process, with loss / duplication injected into every outgoing datagram
+void pump(Net& host, Net& a, Net* b, float seconds) {
+    DWORD t0 = GetTickCount();
+    while ((GetTickCount() - t0) < (DWORD)(seconds * 1000.0f)) { host.update(0); a.update(0); if (b) b->update(0); Sleep(4); }
 }
 }
 
@@ -211,8 +329,141 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO == 4;
-        report("HELLO with the current protocol passes, protocol 3 / unversioned are refused", v, "");
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO == 5;
+        report("HELLO with the current protocol passes, protocol 4 / 3 / unversioned are refused", v, "");
+    }
+
+    // ---- batching: bot snapshots are packed into few datagrams, all under the receive buffer
+    {
+        std::vector<std::string> lines;
+        for (int i = 1; i <= 100; i++) { NetBot b; b.id = i; b.x = 123.45f * i; b.y = 0.5f; b.z = -987.65f; b.hp = 100; b.zkind = 3; b.type = 2; b.tele = 0.5f; lines.push_back(netEncodeB(b)); }
+        std::vector<std::string> dg = netPackLines(lines, "T 7");
+        size_t mx = 0; int total = 0; bool hdr = true;
+        NetBotRepl r;
+        for (auto& d : dg) {
+            mx = std::max(mx, d.size());
+            std::vector<std::string> ls = splitLines(d);
+            hdr = hdr && ls[0] == "T 7";
+            for (size_t i = 1; i < ls.size(); i++) if (r.onLine(ls[i].c_str(), 1.0f)) total++;
+        }
+        snprintf(buf, sizeof(buf), "100 bots -> %d datagrams (was 100), largest %d bytes, %d parsed", (int)dg.size(), (int)mx, total);
+        report("100-bot snapshot is batched into a few datagrams <= 1000 bytes, every line parses", mx <= 1000 && dg.size() <= 12 && total == 100 && hdr && r.bots.size() == 100, buf);
+        report("netPackLines: empty input gives nothing, a lone oversized line is still sent", netPackLines({}, "T 1").empty() && netPackLines({std::string(1200, 'x')}, "").size() == 1, "");
+    }
+    {
+        NetBotRepl r;
+        bool a = r.acceptTick(10) && r.acceptTick(10) && r.acceptTick(11) && !r.acceptTick(9) && r.staleDropped == 1;
+        r.lastTick = 2147483647;
+        bool wrap = r.acceptTick(-2147483647 - 1);
+        report("snapshot ticks: older datagram refused, same / newer accepted, wrap-around safe", a && wrap, "");
+        NetBotRepl t2; t2.onLine("B 5 0 1 1 1 0 100 1 0", 1.0f); t2.markDead(5, 1.1f);
+        bool stay = !t2.onLine("B 5 0 2 2 2 0 100 1 0", 1.2f) && t2.bots[0].alive == false;           // a late "alive" snapshot cannot resurrect it
+        bool deadOk = t2.onLine("B 5 0 2 2 2 0 0 0 0", 1.3f);
+        report("tombstone: reordered 'alive' snapshot cannot resurrect a bot announced dead", stay && deadOk && !t2.bots[0].alive, "");
+    }
+
+    // ---- ghost entities (zombie desync): clients clean up whatever the host no longer has
+    {
+        GhostResult r = ghostSim(0.0f, 0.0f, 0.0f, true, true);
+        snprintf(buf, sizeof(buf), "worst ghost %.2fs, datagrams/snapshot %d, largest %d B", r.worstGhost, r.datagramsPerSnap, r.maxDatagram);
+        report("clean link: kills, silent despawns, wave change, late joiner, restart - client always converges, no ghosts", r.steadyMatch && r.endClean && r.worstGhost < NET_BOT_TIMEOUT + 0.3f, buf);
+    }
+    {
+        GhostResult r = ghostSim(0.35f, 0.25f, 0.30f, true, true);
+        snprintf(buf, sizeof(buf), "worst ghost %.2fs, stale datagrams dropped %d, ghosts pruned %d", r.worstGhost, r.stale, r.pruned);
+        report("35% loss + 250 ms reorder + 30% dup: both clients (one late joiner) match the host, ghosts gone within the timeout", r.steadyMatch && r.endClean && r.worstGhost < NET_BOT_TIMEOUT + 0.5f && r.stale > 0, buf);
+    }
+    {
+        GhostResult r = ghostSim(0.60f, 0.25f, 0.30f, false, true);       // brutal: 60% loss and the reliable kill notice is not even sent
+        snprintf(buf, sizeof(buf), "worst ghost %.2fs", r.worstGhost);
+        report("60% loss without any kill notice: the timeout alone still removes every ghost (even the stale ones)", r.endClean && r.worstGhost < NET_BOT_TIMEOUT + 1.0f, buf);
+    }
+    {
+        GhostResult r = ghostSim(0.35f, 0.25f, 0.30f, true, true);
+        GhostResult r2 = ghostSim(0.35f, 0.25f, 0.30f, false, true);
+        report("reliable kill notice never makes the worst ghost life longer (loss run: BD on vs off)", r.worstGhost <= r2.worstGhost + 0.01f, "");
+    }
+
+    {
+        NetMatch m; m.seq = 9; m.wave = 5; m.toSpawn = 17; m.score = 12345; m.kills = 88; m.clear = 1; m.clearT = 42; m.diff = 2; m.mode = 1; m.killGoal = 30; m.elapsed = 6543; m.alive = 11; m.boss = 1; m.over = 0;
+        NetMatch o;
+        bool ok = netDecodeM(netEncodeM(m).c_str(), o) && o.wave == 5 && o.toSpawn == 17 && o.score == 12345 && o.kills == 88 && o.clear == 1 && o.clearT == 42
+               && o.diff == 2 && o.elapsed == 6543 && o.alive == 11 && o.boss == 1 && !netDecodeM("M 1 2 3", o) && !netDecodeM("M 1 -4 0 0 0 0 0 0 0 0 0 0 0 0", o);
+        report("M (match state) packet round-trips, bad input rejected", ok, "");
+    }
+
+    // ---- real sockets on loopback: host + 2 clients, 25% loss and 25% duplication on every outgoing datagram
+    {
+        const int PORT = 25977;
+        Net host, c1, c2;
+        bool hosted = host.host(PORT, true, 0, "HOSTT");
+        if (!hosted) {
+            report("loopback: port busy, socket tests skipped", true, "skipped");
+        } else {
+            host.setTestImpairment(0.25f, 0.25f, 11); c1.setTestImpairment(0.25f, 0.25f, 22); c2.setTestImpairment(0.25f, 0.25f, 33);
+            c1.beginJoin(PORT, "127.0.0.1", "ONE");
+            pump(host, c1, nullptr, 3.0f);
+            bool joined = c1.status() == NET_READY && c1.myId() >= 2;
+            report("loopback: client joins through 25% loss / 25% dup", joined, c1.statusText().c_str());
+            if (joined) {
+                // 40 bots at 10 Hz; then 1..10 die (reliable notice) and 11..20 vanish silently while a late joiner arrives
+                std::vector<NetBot> world;
+                for (int i = 1; i <= 40; i++) { NetBot b; b.id = i; b.x = (float)i; b.hp = 100; b.alive = true; b.zkind = 0; world.push_back(b); }
+                for (int k = 0; k < 20; k++) { host.sendBots(world); pump(host, c1, nullptr, 0.1f); }
+                bool all40 = (int)c1.replBots().size() == 40;
+                snprintf(buf, sizeof(buf), "client has %d/40", (int)c1.replBots().size());
+                report("loopback: client mirrors all 40 zombies", all40, buf);
+                for (int i = 1; i <= 10; i++) host.sendBotDead(i);
+                world.erase(world.begin(), world.begin() + 20);        // ids 1..20 gone from the host's list, 11..20 without any notice
+                c2.beginJoin(PORT, "127.0.0.1", "TWO");                // late joiner
+                float t = 0;
+                for (int k = 0; k < 42; k++) { host.sendBots(world); pump(host, c1, &c2, 0.1f); t += 0.1f; }
+                int a1 = 0, a2 = 0, ghosts1 = 0, ghosts2 = 0;
+                for (auto& b : c1.replBots()) { if (b.alive) { a1++; if (b.id <= 20) ghosts1++; } }
+                for (auto& b : c2.replBots()) { if (b.alive) { a2++; if (b.id <= 20) ghosts2++; } }
+                snprintf(buf, sizeof(buf), "after %.1fs: c1 alive %d (ghosts %d), late joiner c2 alive %d (ghosts %d), c1 pruned %d", t, a1, ghosts1, a2, ghosts2, c1.botRepl().ghostsPruned);
+                report("loopback: killed + silently despawned zombies are gone on the client, late joiner sees exactly the live 20", a1 == 20 && a2 == 20 && ghosts1 == 0 && ghosts2 == 0, buf);
+
+                // match state: the host is at wave 5; the joiners must show wave 5, not their local wave 1
+                NetMatch m; m.wave = 5; m.toSpawn = 23; m.score = 4200; m.kills = 61; m.diff = 1; m.mode = 1; m.elapsed = 3000; m.alive = 9;
+                host.sendMatch(m, true);
+                for (int k = 0; k < 30; k++) { host.sendMatch(m, false); pump(host, c1, &c2, 0.1f); }
+                NetMatch first = c2.repMatch;
+                bool lateOk = c2.status() == NET_READY && c2.repMatch.wave == 5 && first.toSpawn == 23 && first.score == 4200 && first.kills == 61 && first.elapsed == 3000 && c1.repMatch.wave == 5;
+                m.wave = 6; m.toSpawn = 30; host.sendMatch(m, true);
+                pump(host, c1, &c2, 1.5f);
+                bool upd = c1.repMatch.wave == 6 && c2.repMatch.wave == 6 && c2.repMatch.toSpawn == 30;
+                snprintf(buf, sizeof(buf), "late joiner sees wave %d (%d left, score %d), after the next wave c1=%d c2=%d", first.wave, first.toSpawn, first.score, c1.repMatch.wave, c2.repMatch.wave);
+                report("loopback: joiners show the host's wave 5 / score / zombies left / clock, then follow wave 6", lateOk && upd, buf);
+
+                // exactly-once hits: 20 reliable HB through loss + duplication
+                host.evHitBots.clear();
+                for (int k = 0; k < 20; k++) { c1.hitBot(30, 10.0f, false); pump(host, c1, &c2, 0.05f); }
+                pump(host, c1, &c2, 2.5f);
+                snprintf(buf, sizeof(buf), "host got %d hits for 20 sent", (int)host.evHitBots.size());
+                report("loopback: client hits arrive exactly once (no lost kill, no double damage)", host.evHitBots.size() == 20, buf);
+
+                // forged packets from a stranger socket are ignored
+                int peersBefore = host.peerCount();
+                SOCKET raw = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+                sockaddr_in to{}; to.sin_family = AF_INET; to.sin_port = htons(PORT); to.sin_addr.s_addr = inet_addr("127.0.0.1");
+                const char* forged[] = { "BYE 2", "BYE 3", "P 2 0 9 9 9 0 0 100 1 0 0 0 EVIL 0", "P 77 0 1 1 1 0 0 100 1 0 0 0 GHOST 0", "HB 2 5 500 1" };
+                for (auto f : forged) sendto(raw, f, (int)strlen(f), 0, (sockaddr*)&to, sizeof(to));
+                closesocket(raw);
+                pump(host, c1, &c2, 0.5f);
+                bool noGhostPlayer = true;
+                for (auto& p : host.players()) if (p.id == 77 || p.name == "EVIL" || p.name == "GHOST") noGhostPlayer = false;
+                report("loopback: forged BYE / P / HB from an unknown address change nothing", host.peerCount() == peersBefore && noGhostPlayer && host.evHitBots.size() == 20, "");
+
+                // a client leaves: the others drop it right away (reliable PX), no ghost player
+                int before = (int)c1.players().size();
+                c2.leave();
+                pump(host, c1, nullptr, 2.0f);
+                snprintf(buf, sizeof(buf), "c1 players %d -> %d, host players %d", before, (int)c1.players().size(), host.peerCount());
+                report("loopback: a leaving client is removed from the host and from the other clients' roster", (int)c1.players().size() == before - 1 && host.peerCount() == 2, buf);
+            }
+            c1.leave(); c2.leave(); host.leave();
+        }
     }
 
     logLine("[nettest] ---- %d pass, %d fail ----", s_pass, s_fail);

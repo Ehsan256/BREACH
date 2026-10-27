@@ -21,14 +21,14 @@ const ReloadProfile PROF_AK     = {0.24f, 0.30f, 0.26f, 0.20f, 0.40f, false, 0.2
 const ReloadProfile PROF_DEAGLE = {0.22f, 0.30f, 0.28f, 0.20f, 0.30f, false, 0.22f, 0.62f, 0.40f, false, 0};
 const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
 
-float baseTime(int wi) { return WEAPONS[wi].reloadTime; }
+float baseTime(int wi) { return WEAPONS[wi].reloadTime * upgReloadMul(wi); }       // upgrade.cpp: level shortens the reload
 
 void computeDurations(ReloadState& r, int wi, int mag = 0, int reserve = 1 << 20) {
     const ReloadProfile& p = reloadProfile(wi);
     float T = baseTime(wi);
     for (int i = 0; i < RP_COUNT; i++) r.dur[i] = 0;
     if (p.shell) {
-        r.shellN = std::max(1, std::min(WEAPONS[wi].magSize - mag, reserve));
+        r.shellN = std::max(1, std::min(upgMagSize(wi) - mag, reserve));
         r.dur[RP_MAG_OUT] = SHELL_OPEN;
         r.dur[RP_MAG_SWAP] = r.shellN * SHELL_TIME;
         r.dur[RP_CHARGE] = r.empty ? p.charge : 0.0f;
@@ -81,7 +81,7 @@ int collectEvents(WeaponState& w, int wi) {
         // one shell at a time: each is committed (ammo +1) when it is pushed in; COMMIT = the last one
         float t0 = r.dur[RP_MAG_OUT];
         while (r.shellDone < r.shellN && r.t >= t0 + (r.shellDone + 1) * SHELL_TIME - 1e-5f) {
-            if (!r.dbgFrozen && w.reserve > 0 && w.mag < WEAPONS[wi].magSize) { w.mag++; w.reserve--; }
+            if (!r.dbgFrozen && w.reserve > 0 && w.mag < upgMagSize(wi)) { w.mag++; w.reserve--; }
             r.shellDone++;
             ev |= RE_SHELL;
         }
@@ -97,7 +97,7 @@ int collectEvents(WeaponState& w, int wi) {
         ev |= RE_COMMIT;
         if (!r.dbgFrozen && !r.committed) {
             // ---- the ONE place where ammo changes ----
-            int need = WEAPONS[wi].magSize - w.mag;
+            int need = upgMagSize(wi) - w.mag;
             int take = std::max(0, std::min(need, w.reserve));
             w.mag += take;
             w.reserve -= take;
@@ -136,7 +136,7 @@ int reloadStart(WeaponState& w, int wi) {
     if (wi < 0 || wi >= WEAPON_COUNT) return 0;
     const WeaponDef& d = WEAPONS[wi];
     if ((d.kind != 0 && d.kind != 2) || d.magSize <= 0) return 0;
-    if (w.reloading || w.mag >= d.magSize || w.reserve <= 0) return 0;
+    if (w.reloading || w.mag >= upgMagSize(wi) || w.reserve <= 0) return 0;
     w.rl = ReloadState();
     w.rl.empty = (w.mag <= 0);
     computeDurations(w.rl, wi, w.mag, w.reserve);

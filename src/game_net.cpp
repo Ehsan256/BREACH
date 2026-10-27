@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <unordered_set>
 
 static const Vec4 C_WHITE(0.94f, 0.95f, 0.92f, 1.0f);
 static const Vec4 C_DIM(0.60f, 0.66f, 0.62f, 1.0f);
@@ -61,6 +62,7 @@ void Game::netPushLocal() {
 
 void Game::netHandleEvents() {
     if (!net.active()) return;
+    upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
 
     for (auto& hb : net.evHitBots) {
         int idx = -1;
@@ -192,15 +194,61 @@ void Game::netPickupClient() {
     net.evPickupGone.clear();
 }
 
+// Kill notices ride the reliable channel: the 10 Hz snapshots are lossy, and a corpse is only listed for ~3 s, so a client could otherwise
+// keep a zombie it never learned was dead (ghost / frozen zombie). Each death is announced exactly once.
+static std::unordered_set<int> s_deadAnnounced;
+
+// ---- host-authoritative match state (wave, remaining zombies, score, kills, clock, difficulty, intermission)
+static int s_mxLastWave = -1, s_mxLastClear = -1, s_mxLastOver = -1, s_mxJoined = -1;
+static float s_mxT = 0;
+void Game::netMatchHost() {
+    lobbyHostSync();   // lobby.cpp: keep the info answered to the lobby browser current (throttled inside)
+    s_mxT -= frameTime;
+    bool change = wave != s_mxLastWave || (int)waveClear != s_mxLastClear || (int)matchOver != s_mxLastOver || net.peersJoinedCount() != s_mxJoined;
+    if (!change && s_mxT > 0.0f) return;
+    s_mxT = 0.25f;
+    NetMatch m;
+    m.wave = wave; m.toSpawn = toSpawn; m.score = score; m.kills = kills;
+    m.clear = waveClear ? 1 : 0; m.clearT = (int)(std::max(0.0f, waveClearTimer) * 10.0f);
+    m.diff = (int)difficulty; m.mode = (int)gameMode; m.killGoal = killGoal;
+    m.elapsed = (int)(std::max(0.0f, gameTime - hfx.runT0) * 10.0f);
+    m.alive = aliveEnemies(); m.boss = bossPending ? 1 : 0; m.over = matchOver ? 1 : 0;
+    net.sendMatch(m, change);              // reliable on a wave / intermission / join change, plain 4 Hz refresh otherwise (loss, late joiners)
+    s_mxLastWave = wave; s_mxLastClear = waveClear ? 1 : 0; s_mxLastOver = matchOver ? 1 : 0; s_mxJoined = net.peersJoinedCount();
+}
+
+void Game::netMatchClient() {
+    static int prevWave = -1, prevClear = -1;
+    if (!net.repMatchFresh) return;
+    net.repMatchFresh = false;
+    const NetMatch& m = net.repMatch;
+    if (m.mode != (int)gameMode) gameMode = m.mode;
+    if (m.diff != (int)difficulty) { difficulty = m.diff; applyDifficulty(); }
+    wave = m.wave; toSpawn = m.toSpawn; waveClear = m.clear != 0; waveClearTimer = m.clearT / 10.0f;
+    bossPending = m.boss != 0; matchOver = m.over != 0; killGoal = m.killGoal;
+    if (net.coop()) { score = m.score; kills = m.kills; }          // team totals belong to the host
+    hfx.runT0 = gameTime - m.elapsed / 10.0f;
+    if (m.wave != prevWave && prevWave >= 0 && m.wave > 0) bannerTimer = 4.0f;
+    if (m.clear && prevClear == 0) bannerTimer = 4.0f;
+    prevWave = m.wave; prevClear = m.clear;
+}
+
 void Game::netSendBots() {
-    if (!net.active() || !net.isHost()) return;
+    if (!net.active() || !net.isHost()) { s_deadAnnounced.clear(); return; }
     netPickupHost();
+    netMatchHost();
+    for (auto& e : enemies) {
+        if (e.alive) s_deadAnnounced.erase(e.netId);
+        else if (s_deadAnnounced.insert(e.netId).second) net.sendBotDead(e.netId);
+    }
+    if (s_deadAnnounced.size() > 512) s_deadAnnounced.clear();
     netBotT -= frameTime;
     if (netBotT > 0.0f) return;
     netBotT = 0.1f;
     std::vector<NetBot> bs;
     bs.reserve(enemies.size());
     for (auto& e : enemies) {
+        if (!e.alive && e.deathTime > 3.0f) continue;       // old corpses are no longer listed (clients age them out themselves)
         NetBot b;
         b.id = e.netId;
         b.face = e.faceId;
@@ -222,18 +270,16 @@ void Game::netSendBots() {
 void Game::syncNetBots() {
     if (!net.active() || net.isHost()) return;
     netPickupClient();
-    auto& rb = net.replBots();
-    if (rb.empty() && !enemies.empty()) {
-        bool anyLive = false;
-        for (auto& e : enemies) if (e.alive) { anyLive = true; break; }
-        if (!anyLive) { enemies.clear(); return; }
-    }
+    netMatchClient();
+    auto& rb = net.replBots();                      // the replica already dropped bots the host stopped mentioning (Net: NET_BOT_TIMEOUT)
+    const float follow = 1.0f - std::exp(-std::min(frameTime, 0.1f) * 14.0f);     // frame-rate independent smoothing between 10 Hz snapshots
     for (auto& b : rb) {
         int idx = -1;
         for (size_t i = 0; i < enemies.size(); i++) {
             if (enemies[i].netId == b.id) { idx = (int)i; break; }
         }
         if (idx < 0) {
+            if (!b.alive) continue;                 // never saw it alive (late joiner / pruned corpse): nothing to show
             Enemy e;
             e.netId = b.id;
             e.pos = Vec3(b.x, b.y, b.z);
@@ -248,7 +294,6 @@ void Game::syncNetBots() {
             e.type = (!e.zombie && b.type >= 0 && b.type < ET_COUNT) ? b.type : ET_RIFLEMAN;     // unknown type from a newer host -> rifleman
             e.scale = enemyScaleFor(e.type, e.zombie, e.zKind);
             e.reaction = 99.0f;
-            logLine("net client: replicated bot %d type=%d zkind=%d scale=%.2f hp=%.0f", e.netId, e.type, b.zkind, e.scale, e.health);
             enemies.push_back(e);
             idx = (int)enemies.size() - 1;
         }
@@ -256,14 +301,14 @@ void Game::syncNetBots() {
         float dx = b.x - e.pos.x, dz = b.z - e.pos.z;
         if (dx * dx + dz * dz > 9.0f) e.pos = Vec3(b.x, b.y, b.z);
         else {
-            e.pos.x += dx * 0.5f;
-            e.pos.z += dz * 0.5f;
+            e.pos.x += dx * follow;
+            e.pos.z += dz * follow;
             e.pos.y = b.y;
         }
         float dy = b.yaw - e.yaw;
         while (dy > PI) dy -= 2.0f * PI;
         while (dy < -PI) dy += 2.0f * PI;
-        e.yaw += dy * 0.45f;
+        e.yaw += dy * std::min(1.0f, follow * 1.4f);
         e.health = b.hp;
         e.maxHealth = std::max(e.maxHealth, b.hp);           // (boss bar on clients: highest health seen)
         e.tele = b.tele;
@@ -273,10 +318,13 @@ void Game::syncNetBots() {
         e.muzzleFlash = b.muzzle;
         if (e.alive) e.walkPhase += 0.35f;
     }
+    // Ghost cleanup. A live zombie the host no longer lists is gone there (killed + despawned while the snapshots saying so were lost):
+    // remove it. Corpses are no longer listed after ~3 s, so they age out locally like on the host (10 s).
     for (size_t i = 0; i < enemies.size();) {
         bool found = false;
         for (auto& b : rb) if (b.id == enemies[i].netId) { found = true; break; }
-        if (!found) enemies.erase(enemies.begin() + i);
+        bool drop = (!found && enemies[i].alive) || (!enemies[i].alive && enemies[i].deathTime > 10.0f);
+        if (drop) enemies.erase(enemies.begin() + i);
         else i++;
     }
 }

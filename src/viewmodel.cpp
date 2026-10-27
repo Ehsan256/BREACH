@@ -1150,7 +1150,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
     static const float vmRough[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
     const Mesh* meshes = vmGun[wi];
-    const Vec3 gunTint = (gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1);   // upgraded guns look warm gold
+    const Vec3 gunTint = upgIsMax(wi) ? Vec3(1.30f, 0.80f, 0.40f) : ((gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1));   // upgraded guns look warm gold
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount) continue;
         vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour

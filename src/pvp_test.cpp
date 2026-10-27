@@ -350,7 +350,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO unchanged (new lines are additive; older peers ignore them)", NET_PROTO == 4);
+        report("NET_PROTO is 5 (batched datagrams + BD/PX; protocol 4 peers are refused at HELLO)", NET_PROTO == 5);
     }
 
     // ---- real engine line of sight (map 0 geometry)

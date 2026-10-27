@@ -9,6 +9,9 @@
 
 int runStairTests(Game& g);
 int runPvpTests(Game& g);
+int runUpgradeTests(Game& g);
+int runHudTests();
+int runLobbyTests();
 
 namespace {
 std::string logPath() {
@@ -42,9 +45,9 @@ void scan(long from, const char* tag, int& pass, int& fail) {
 
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
-    Suite s[7] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0} };
+    Suite s[10] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0} };
     logLine("[alltests] ---- begin ----");
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 10; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
         switch (i) {
@@ -55,15 +58,18 @@ int Game::runAllTests() {
             case 4: s[i].rc = runStairTests(*this); break;
             case 5: s[i].rc = runTraversalTests(); break;
             case 6: s[i].rc = runPvpTests(*this); break;
+            case 7: s[i].rc = runHudTests(); break;
+            case 8: s[i].rc = runUpgradeTests(*this); break;
+            case 9: s[i].rc = runLobbyTests(); break;
         }
         scan(from, s[i].name, s[i].pass, s[i].fail);
     }
     int bad = 0;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 10; i++) {
         bool ok = s[i].rc == 0 && s[i].fail == 0 && s[i].pass > 0;   // a suite that logged no PASS lines did not really run
         if (!ok) bad++;
         logLine("[alltests] %-13s %s  (%d pass, %d fail, rc=%d)", s[i].name, ok ? "OK  " : "FAIL", s[i].pass, s[i].fail, s[i].rc);
     }
-    logLine("[alltests] ---- %s: %d of 7 suites failed ----", bad ? "FAILED" : "ALL PASSED", bad);
+    logLine("[alltests] ---- %s: %d of 10 suites failed ----", bad ? "FAILED" : "ALL PASSED", bad);
     return bad;
 }

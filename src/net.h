@@ -7,13 +7,15 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 4;     // 4: reliable channel ("R"/"K" wrappers, drops/pickups ride it), "U*" pickup sync, trailing attachment field on "P"
+static const int NET_PROTO = 5;     // 5: batched datagrams (newline-separated lines, "T <tick>" bot snapshot header), "BD"/"PX" reliable, hits/damage reliable. 4: reliable channel, "U*" pickups, "P" attachment
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
-// Bandwidth is NOT capped: the host sends one "B" line per replicated bot to every peer 10x/s (~85 bytes), see netEstimateHostBytesPerSec.
+// Bandwidth is NOT capped: the host sends one "B" line per replicated bot to every peer 10x/s (~85 bytes, ~11 lines per datagram), see netEstimateHostBytesPerSec.
 static const int NET_MAX_PLAYERS = 8;
 static const int NET_REL_MAX = 48;
+static const float NET_BOT_TIMEOUT = 3.0f;   // client: a bot absent from the snapshots this long is a ghost and is removed
+static const float NET_PLAYER_TIMEOUT = 6.0f; // client: a remote player the host stopped reporting
 
 // Team power-ups (Q / D / G) and replicated enemy projectiles (E). Plain structs + pure encode/decode helpers so they can be unit tested.
 struct NetPU   { int type = 0, t = 0, max = 0; };                       // t / max in deciseconds
@@ -62,6 +64,17 @@ std::string netEncodeU(const NetPickup& p);
 bool netDecodeU(const char* line, NetPickup& out);
 
 // ---- J4: critical events carried on the reliable channel
+// ---- host-authoritative match state (wave, zombies left, score, kills, round clock, difficulty, intermission). Wire: "M <seq> ..."
+struct NetMatch {
+    int seq = 0, wave = 0, toSpawn = 0, score = 0, kills = 0;
+    int clear = 0, clearT = 0;            // intermission: wave cleared flag, countdown in deciseconds
+    int diff = 0, mode = 0, killGoal = 0;
+    int elapsed = 0;                      // round clock, deciseconds since the run started
+    int alive = 0, boss = 0, over = 0;    // live enemies, boss pending, match over
+};
+std::string netEncodeM(const NetMatch& m);
+bool netDecodeM(const char* line, NetMatch& out);
+
 enum NetEvType { NETEV_NUKE = 1, NETEV_DEATH = 2, NETEV_WAVE = 3 };
 struct NetEvent { int type = 0, a = 0, b = 0; };
 std::string netEncodeEV(const NetEvent& e);
@@ -76,6 +89,7 @@ struct NetStats {
     int relPending = 0, relResent = 0, relDropped = 0;           // reliable queue depth / total resends / messages given up
 };
 std::string netStatsLine(const NetStats& s);
+void netBroadcastTargets(int port, std::vector<sockaddr_in>& out);   // directed broadcast address of every real IPv4 adapter (lobby browser)
 float netLossFromProbes(const std::vector<std::pair<float, bool>>& probes, float now);   // (sentAt, answered); probes younger than 2 s are not counted
 float netEstimateHostBytesPerSec(int players, int bots);        // J12: coarse bandwidth model of the host's send load
 int runNetTests();                                              // headless: Breach.exe --nettest --mute  (net_test.cpp), returns failures
@@ -109,7 +123,26 @@ struct NetBot {
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100;
     bool alive = true;
     float muzzle = 0;
+    float seen = 0;             // client: realNow() of the last snapshot line that mentioned this bot (ghost cleanup, NetBotRepl::prune)
 };
+
+// ---- client side replica of the host's bot list. Pure (no sockets) so the ghost-cleanup rules are unit tested.
+// Snapshots are unreliable: any bot missing from them for `timeout` seconds is gone (killed + despawned on the host while the packets
+// that said so were lost). Kills are also sent reliably ("BD"); a tombstone keeps a late / reordered "alive" snapshot from resurrecting it.
+struct NetBotRepl {
+    std::vector<NetBot> bots;
+    std::vector<std::pair<int, float>> tomb;      // (bot id, time of death notice)
+    bool fresh = false, haveTick = false;
+    int lastTick = 0, ghostsPruned = 0, staleDropped = 0;
+    bool acceptTick(int tick);                    // false = the whole datagram is older than one already applied (reordered / duplicated late)
+    bool onLine(const char* line, float now);     // "B ..." line; false if malformed / tombstoned
+    void markDead(int id, float now);             // "BD id"
+    int prune(float now, float timeout, float tombKeep = 20.0f);   // returns the number of bots dropped
+    void clear() { bots.clear(); tomb.clear(); fresh = haveTick = false; lastTick = 0; }
+};
+std::string netEncodeB(const NetBot& b);
+// Packs `lines` into datagrams of at most maxBytes, each starting with `header` (if any), lines separated by newlines.
+std::vector<std::string> netPackLines(const std::vector<std::string>& lines, const std::string& header, size_t maxBytes = 1000);
 
 class Net {
 public:
@@ -124,6 +157,10 @@ public:
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
     void sendBots(const std::vector<NetBot>& b);
+    void sendMatch(NetMatch m, bool reliable);                         // host -> clients; stamps m.seq
+    int peersJoinedCount() const { return m_joinedTotal; }              // host: grows with every new client (send the match state at once)
+    void sendBotDead(int botId);                                       // host -> all clients, reliable: this bot died (snapshots are lossy)
+    void setTestImpairment(float loss, float dup, unsigned seed = 1);  // tests only: drop / duplicate outgoing datagrams
     void hitBot(int botId, float dmg, bool head);
     NetPlayer* findById(int id) { return find(id); }
     void hitPlayer(int targetId, float dmg, bool head);
@@ -142,6 +179,8 @@ public:
     void sendPickupGrant(int playerId, int id);                      // host -> one client, reliable
     void claimPickup(int id);                                        // client -> host, reliable
     NetStats stats() const;
+    // lobby browser (lobby.h): the host keeps the body of its "LI" info packet here and answers "LQ <proto> <token>" with "LI <token> <body>"
+    void setLobbyBody(const std::string& b) { m_lobbyBody = b; }
 
     int role() const { return m_role; }
     bool active() const { return m_role != NET_OFF; }
@@ -156,9 +195,12 @@ public:
     int peerCount() const { return (int)m_players.size(); }
     const std::string& statusText() const { return m_statusText; }
     std::vector<NetPlayer>& players() { return m_players; }
-    std::vector<NetBot>& replBots() { return m_repBots; }
-    bool replFresh() const { return m_repFresh; }
-    void clearReplFresh() { m_repFresh = false; }
+    std::vector<NetBot>& replBots() { return m_bots.bots; }
+    bool replFresh() const { return m_bots.fresh; }
+    void clearReplFresh() { m_bots.fresh = false; }
+    const NetBotRepl& botRepl() const { return m_bots; }
+    NetMatch repMatch;                                // client: newest host match state (older / duplicate datagrams are ignored)
+    bool repMatchFresh = false;
 
     struct EvHitBot { int bot = 0; int shooter = 0; float dmg = 0; bool head = false; };
     struct EvHitPlayer { int shooter = 0, target = 0; float dmg = 0; bool head = false; };
@@ -175,6 +217,11 @@ public:
     // PvP (pvp.h): the host vetoes / credits hits through these hooks; "PV" state, "PS" spawn and "PK" kill lines ride to the clients
     std::function<bool(int shooter, int target, float dmg, bool head)> hitGate;   // host: return false to ignore the hit (protection, friendly)
     std::function<void(int killer, int victim, bool head)> killHook;              // host: a player died to another player's hit
+    // weapon upgrades (upgrade.h): "UP ..." lines on the reliable channel. Host: requests (player = sender id). Client: host answers / level tables (player = 0)
+    struct EvUpg { int player = 0; std::string line; };
+    std::vector<EvUpg> evUpg;
+    void sendUpg(int playerId, const std::string& line);   // host -> one client (playerId > 0) or every client (0), reliable
+    void requestUpg(const std::string& line);              // client -> host, reliable
     std::vector<std::string> evPvp;                  // client: PvP lines from the host (bounded)
     void sendPvp(const std::string& line, bool reliable);   // host -> all clients
     void setFfa(bool on) { m_ffa = on; }             // free-for-all: team tags do not protect from friendly hits
@@ -199,8 +246,13 @@ private:
     void relTick(float now);
     void noteDeath(int id);
     void sendAllPeers(const std::string& s);
+    void sendLinesAllPeers(const std::vector<std::string>& lines, const std::string& header = std::string());
+    void sendLinesTo(const sockaddr_in& a, const std::vector<std::string>& lines, const std::string& header = std::string());
+    bool isPeer(const sockaddr_in& a) const;
+    NetPlayer* findByAddr(const sockaddr_in& a);
+    void removePlayerByIndex(size_t i, const char* why);
     void handle(const char* line, const sockaddr_in& from, float now);
-    void addPlayerLine(const std::string& line, float now);
+    void addPlayerLine(const std::string& line, float now, const sockaddr_in* from);
     NetPlayer* find(int id);
     void hostPlayerState();
     void joinTick();
@@ -233,8 +285,10 @@ private:
     int m_ping = -1;                  // client: smoothed round trip to the host (ms)
     float m_statT = 0, m_pingT = 0;
     std::vector<NetPlayer> m_players;
-    std::vector<NetBot> m_repBots;
-    bool m_repFresh = false;
+    NetBotRepl m_bots;
+    bool m_haveMatch = false;
+    int m_botTick = 0, m_matchSeq = 0, m_joinedTotal = 0;
+    float m_tLoss = 0, m_tDup = 0; unsigned m_tSeed = 1;
     std::vector<sockaddr_in> m_peers;
     sockaddr_in m_hostAddr{};
     bool m_haveHost = false;
@@ -248,5 +302,6 @@ private:
     long long m_winTxB = 0, m_winRxB = 0, m_winTxP = 0, m_winRxP = 0;
     float m_winT = 0;
     NetStats m_stats;
+    std::string m_lobbyBody;
     std::vector<sockaddr_in> m_bcastExtra;   // per-adapter subnet broadcasts (a.b.c.255)
 };
