@@ -12,7 +12,7 @@ const int MAX_ZOMBIES_ALIVE = 70;            // hard ceiling for every zombie sp
 const int ZOMBIE_ALIVE_CAP_MAX = 40;         // wave spawner stops adding while this many are alive
 const int GUN_UPGRADE_SCORE = 7500;          // zombie mode score that permanently upgrades the guns
 const float GUN_UPGRADE_MUL = 1.4f;          // permanent gun damage multiplier after the 7500-score upgrade
-const float ZOMBIE_BOSS_HP_X = 12.0f;        // zombie boss health = zombieHpBase(wave) x this
+const float ZOMBIE_BOSS_HP_X = 18.0f;        // zombie boss health = zombieHpBase(wave) x this
 const int BOSS_ESCORTS_BASE = 6;             // escort zombies around the boss
 const int BOSS_ESCORTS_PER_5_WAVES = 2;      // +2 escorts per 5 waves
 const int HOST_MAX_PERIODIC_SPAWNS = 10;     // corpse host lifetime spawn limit (score farming guard)

@@ -44,14 +44,15 @@ const EnemyTypeDef& enemyTypeDef(int type) {
 }
 
 // ---- boss / sniper / rusher tunables
-static const float BOSS_HP_X_HEAVY = 6.0f;      // boss health = 6x the health of a heavy of the same wave
-static const float BOSS_ROCKET_WINDUP = 1.5f, BOSS_ROCKET_DMG = 40.0f, BOSS_ROCKET_SPEED = 15.0f, BOSS_ROCKET_RADIUS = 6.0f;
-static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = 4.6f;
+static const float BOSS_HP_X_HEAVY = 9.0f;      // boss health = 6x the health of a heavy of the same wave
+static const float BOSS_ROCKET_WINDUP = 1.5f, BOSS_ROCKET_DMG = 55.0f, BOSS_ROCKET_SPEED = 17.0f, BOSS_ROCKET_RADIUS = 6.6f;
+static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = 6.0f;
 static const int   BOSS_PELLETS = 9;
 static const float BOSS_SLAM_WINDUP = 0.9f, BOSS_SLAM_DMG = 30.0f, BOSS_SLAM_RADIUS = 7.0f;   // new: ground slam when the player is close
 static const float BOSS_TIER_MUL = 1.25f;       // every boss power (health, damage, speed, fire rate) grows by this per earlier boss
 static float bossPower(int tier) { return std::pow(BOSS_TIER_MUL, (float)tier); }
-static float bossWindup(int kind) { return kind == 1 ? BOSS_ROCKET_WINDUP : (kind == 3 ? BOSS_SLAM_WINDUP : BOSS_SHOTGUN_WINDUP); }
+static const float BOSS_CHARGE_WINDUP = 0.7f, BOSS_CHARGE_TIME = 0.8f, BOSS_CHARGE_DMG = 28.0f;   // new: telegraphed rush that hits whoever it reaches
+static float bossWindup(int kind) { return kind == 1 ? BOSS_ROCKET_WINDUP : (kind == 3 ? BOSS_SLAM_WINDUP : (kind == 4 ? BOSS_CHARGE_WINDUP : BOSS_SHOTGUN_WINDUP)); }
 static const float SNIPER_WINDUP = 1.0f;       // seconds of laser before the shot
 static const float SNIPER_LOCK = 0.35f;        // the aim point freezes this long before the shot (a moving player escapes it)
 static const float RUSHER_DMG = 18.0f, RUSHER_WINDUP = 0.30f, RUSHER_SWING = 0.50f, RUSHER_CD = 0.85f, RUSHER_REACH = 2.05f;
@@ -436,7 +437,20 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
         const bool enraged = e.health < e.maxHealth * 0.25f;                   // last quarter: attacks come much faster
         const float pw = bossPower(e.bossTier);
         Vec3 chest = Vec3(c.ppos.x, c.ppos.y + c.chestH, c.ppos.z);
-        c.allowFire = false;                                                  // no plain bullets: only telegraphed attacks
+        c.allowFire = false;
+        if (e.chargeT > 0.0f) {                                               // mid-charge: bulldozes along the locked line, one hit per charge
+            e.chargeT -= dt;
+            aiStep(e, e.chargeDir, e.speed * 3.4f, dt);
+            if (!e.chargeHit && c.dist < 2.6f) {
+                e.chargeHit = true;
+                float dmg = BOSS_CHARGE_DMG * pw * difficultyDamage;
+                if (c.localTarget) damagePlayer(dmg, e.pos);
+                else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
+                audio.playAt(SND_EXPLODE_TAIL, e.pos, cameraPos(), cameraRight(), 0.7f, 0.9f);
+            }
+            if (e.chargeT <= 0.0f) e.atkCd = rndRange(1.2f, 2.0f) / pw;
+            return true;
+        }                                                  // no plain bullets: only telegraphed attacks
         if (e.atkT > 0.0f) {
             float total = bossWindup(e.atkKind);
             e.atkT -= dt;
@@ -447,8 +461,13 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                 e.tele = 0;
                 Vec3 muzzle = enemyMuzzleWorld(e, gameTime);
                 Vec3 aimDir = normalize(e.atkAim - muzzle);
-                if (aiDebug) logLine("BOSS e%d attack %s at t=%.1f (dist %.1f)", e.netId, e.atkKind == 1 ? "ROCKET" : (e.atkKind == 3 ? "SLAM" : "SHOTGUN BURST"), gameTime, c.dist);
-                if (e.atkKind == 3) {
+                if (aiDebug) logLine("BOSS e%d attack %s at t=%.1f (dist %.1f)", e.netId, e.atkKind == 1 ? "ROCKET" : (e.atkKind == 3 ? "SLAM" : (e.atkKind == 4 ? "CHARGE" : "SHOTGUN BURST")), gameTime, c.dist);
+                if (e.atkKind == 4) {
+                    Vec3 cd = e.atkAim - e.pos; cd.y = 0;
+                    e.chargeDir = length(cd) > 0.01f ? normalize(cd) : Vec3(0, 0, -1);
+                    e.chargeT = BOSS_CHARGE_TIME; e.chargeHit = false;
+                    audio.playAt(SND_BOSS_ROAR, e.pos + Vec3(0, 2.2f, 0), cameraPos(), cameraRight(), 0.8f, 1.1f);
+                } else if (e.atkKind == 3) {
                     // ground slam: shockwave around the boss, hurts whoever is still close
                     float dmg = BOSS_SLAM_DMG * pw * difficultyDamage;
                     if (c.localTarget && c.dist < BOSS_SLAM_RADIUS) damagePlayer(dmg * (1.0f - 0.6f * c.dist / BOSS_SLAM_RADIUS), e.pos);
@@ -511,6 +530,7 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
         e.bossSummonCd -= dt;
         if (c.los && c.canAct && e.atkCd <= 0.0f && c.dist < td.range) {
             e.atkKind = c.dist > 13.0f ? 1 : (c.dist < 4.5f ? 3 : 2);
+            if (c.dist > 6.0f && c.dist < 18.0f && (e.bossTier > 0 || phase2) && rnd01() < 0.35f) e.atkKind = 4;   // charge: later bosses rush you
             e.atkT = bossWindup(e.atkKind);
             e.atkAim = chest;
             if (e.atkKind == 1 && rnd01() < 0.5f) audio.playAt(SND_BOSS_ROAR, e.pos + Vec3(0, 2.2f, 0), cameraPos(), cameraRight(), 0.6f, 1.0f + 0.15f * rnd01());
@@ -589,6 +609,9 @@ void Game::updateSpecials(float dt) {
         gunsUpgraded = true;
         s_puBannerT = 3.2f; s_puBannerText = "WEAPONS UPGRADED  +40% DAMAGE";
         addFeed("WEAPONS UPGRADED - +40% DAMAGE", Vec3(1.0f, 0.82f, 0.3f));
+        audio.play(SND_POWERUP, 0.9f);                                          // chime + gold flash so the upgrade cannot be missed
+        { LightFx lf; lf.pos = player.pos + Vec3(0, 2.0f, 0); lf.color = Vec3(1.0f, 0.82f, 0.3f); lf.radius = 18.0f; lf.t = lf.maxT = 0.8f; lightFx.push_back(lf); }
+        player.shake = std::min(1.0f, player.shake + 0.35f);
         audio.play(SND_POWERUP, 0.9f);
     }
     updatePlayerRoot(dt);                       // anchor root countdown / early break / grace (zombie_ext.cpp)

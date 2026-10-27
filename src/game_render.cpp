@@ -586,7 +586,7 @@ void Game::drawHUD(const Mat4& vp) {
         float rw = fontSmall.measure(rest, 0.72f);
         float total = mw + rw;
         float axx = ax - total;
-        Vec4 magCol = C_WHITE;
+        Vec4 magCol = gunsUpgraded ? Vec4(1.0f, 0.84f, 0.32f, 1.0f) : C_WHITE;                                         // upgraded guns: gold ammo count
         if (w.mag == 0) magCol = Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.35f);       // empty: red, blinking
         else if (def.magSize > 1 && w.mag < def.magSize * 0.25f) {                                                     // under 25%: amber -> red pulse
             float pulse = 0.5f + 0.5f * std::sin(lowAmmoPulse * 7.5f);
@@ -599,7 +599,12 @@ void Game::drawHUD(const Mat4& vp) {
             hud.text(fontSmall, ax - fontSmall.measure("OUT OF AMMO - FIND SUPPLIES", 0.46f), ay - 44, 0.46f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
     }
     if (!lens) {
-        hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, C_DIM, def.name);
+        hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, gunsUpgraded ? Vec4(1.0f, 0.84f, 0.32f, 1.0f) : C_DIM, def.name);
+        if (gunsUpgraded && def.kind != 1) {        // persistent reminder that the 7500-score upgrade is active
+            const char* badge = "UPGRADED  +40% DAMAGE";
+            float pulse = 0.75f + 0.25f * std::sin(gameTime * 3.0f);
+            hud.text(fontSmall, ax - fontSmall.measure(badge, 0.42f), ay - 44, 0.42f, Vec4(1.0f, 0.84f * pulse, 0.32f * pulse, 1.0f), badge);
+        }
         {   // attachment tags under the gun name: optic / suppressor / grip (only what is mounted)
             std::string at;
             static const char* ON[OPT_COUNT] = {"IRON", "RED DOT", "ACOG", "SCOPE"};

@@ -255,8 +255,8 @@ void Game::updateEnemies(float dt) {
     }
 
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
-        [](const Enemy& e) { return !e.alive && e.deathTime > (e.zombie ? 14.0f : 40.0f); }), enemies.end());   // zombie bodies go after 14 s (sink from 7 s)
-    {   // corpse cap: big waves leave a lot of bodies, drop the oldest beyond 40 (20 in zombie mode, where hordes pile up fast)
+        [](const Enemy& e) { return !e.alive && e.deathTime > 10.0f; }), enemies.end());   // every corpse is removed after 10 s (it sinks from 5 s, models.cpp)
+    {   // corpse cap: big waves leave a lot of bodies, drop the oldest beyond 40 (20 in zombie mode)
         const size_t corpseCap = gameMode == MODE_ZOMBIE ? 20 : 40;
         std::vector<int> dead;
         for (size_t i = 0; i < enemies.size(); i++) if (!enemies[i].alive) dead.push_back((int)i);

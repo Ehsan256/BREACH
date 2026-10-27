@@ -1313,9 +1313,9 @@ int Game::runZombieTests() {
         }
         updateEnemies(DT);
         int capped = 0; for (auto& e : enemies) capped += e.alive ? 0 : 1;
-        for (int i = 0; i < 16 * 60; i++) { gameTime += DT; updateEnemies(DT); }
+        for (int i = 0; i < 11 * 60; i++) { gameTime += DT; updateEnemies(DT); }
         int left = 0; for (auto& e : enemies) left += e.alive ? 0 : 1;
-        report("T42 zombie corpses: capped at 20 in zombie mode and all gone after 14 s", capped <= 20 && left == 0, "capped %d left %d", capped, left);
+        report("T42 zombie corpses: capped at 20 in zombie mode and all gone after 10 s", capped <= 20 && left == 0, "capped %d left %d", capped, left);
 
         resetAll(); gameMode = MODE_ZOMBIE; wave = 12; hostilesEnabled = true;
         colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
@@ -1340,6 +1340,53 @@ int Game::runZombieTests() {
         activatePowerupImpl(PU_NUKE);
         int alive = 0; for (auto& e : enemies) alive += e.alive ? 1 : 0;
         report("T43 nuke kills every zombie including the armored tank", alive == 0, "alive %d", alive);
+    }
+
+    // ------------------------------------------------------------------ T44: horde audit on every real map: a wave-12 horde chases a stationary player; nobody may stand frozen far away
+    for (int m = 0; m < MAP_COUNT; m++) {
+        resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 12; hostilesEnabled = true; difficultyHealth = 1.0f;
+        player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear();
+        for (int i = 0; i < 40; i++) spawnZombie();
+        std::vector<Vec3> ref; std::vector<int> frozen;
+        const float dt = 1.0f / 30.0f; int frozenNow = 0, aliveNow = 0, farNow = 0;
+        for (int step = 0; step < 90 * 30; step++) {
+            gameTime += dt; player.health = 100.0f; player.pos = playerSpawn;
+            flushPendingSpawns(dt); updateEnemies(dt);
+            if (step % 300 == 299) {                                   // every 10 s: who has not moved 1.5 m and is not already at the player?
+                if (ref.size() != enemies.size()) { ref.clear(); for (auto& e : enemies) ref.push_back(e.pos); continue; }
+                frozenNow = 0; aliveNow = 0; farNow = 0;
+                for (size_t i = 0; i < enemies.size(); i++) {
+                    const Enemy& e = enemies[i];
+                    if (!e.alive) continue;
+                    aliveNow++;
+                    float dp = std::sqrt((e.pos.x - player.pos.x) * (e.pos.x - player.pos.x) + (e.pos.z - player.pos.z) * (e.pos.z - player.pos.z));
+                    float mv = std::sqrt((e.pos.x - ref[i].x) * (e.pos.x - ref[i].x) + (e.pos.z - ref[i].z) * (e.pos.z - ref[i].z));
+                    if (dp > 4.0f) farNow++;
+                    const bool holder = e.zKind == ZK_SPITTER || e.zKind == ZK_ANCHOR || e.zKind == ZK_HOST || e.zKind == ZK_TELEPORTER || e.zKind == ZK_VOLATILE;   // hold range on purpose
+                    if (dp > 4.0f && mv < 1.5f && !holder) { frozenNow++; if (step >= 90 * 30 - 1) logLine("[T44-diag] map %d kind %d dist %.1f stuckRun %d state %d path %d atkKind %d pos (%.1f,%.1f,%.1f)", m, e.zKind, dp, e.stuckRun, (int)e.ai, (int)e.path.size(), e.atkKind, e.pos.x, e.pos.y, e.pos.z); }
+                }
+                ref.clear(); for (auto& e : enemies) ref.push_back(e.pos);
+            }
+        }
+        report("T44 map horde audit: no chasing zombie is left standing frozen after 90 s", frozenNow == 0,
+               "map %d alive %d far %d frozen %d", m, aliveNow, farNow, frozenNow);
+    }
+
+    // ------------------------------------------------------------------ T45: a player on a roof is hit at roof height, not at the ground below
+    {
+        resetAll(); gameMode = MODE_ZOMBIE;
+        colliders.clear(); ramps.clear();
+        AABB roof; roof.mn = Vec3(-6, 0, -6); roof.mx = Vec3(6, 6.0f, 6); colliders.push_back(roof);
+        buildCollisionGrid(); buildNavGrid(); enemies.clear();
+        player.pos = Vec3(0, 6.0f, 0); player.eye = 1.66f;
+        PlayerHit up = rayPlayer(Vec3(0, 7.2f, 5.0f), Vec3(0, 0, -1), 20.0f);            // level with the roof player's chest
+        PlayerHit low = rayPlayer(Vec3(0, 1.2f, 5.0f), Vec3(0, 0, -1), 20.0f);           // level with the ground below: must miss
+        float hp0 = player.health;
+        Enemy z = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 7.0f)); enemies.push_back(z);
+        Enemy z2 = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 6.5f)); z2.pos.x = 0.6f; enemies.push_back(z2);
+        for (int i = 0; i < 300; i++) { gameTime += DT; player.pos = Vec3(0, 6.0f, 0); updateEnemies(DT); }
+        report("T45 roof player: hit box sits at roof height and zombies on the ground below cannot hurt them", up.hit && !low.hit && player.health >= hp0 - 0.01f,
+               "roof hit %d ground-level hit %d hp %d", up.hit, low.hit, (int)player.health);
     }
 
     // ------------------------------------------------------------------ T25: DEAGLE table

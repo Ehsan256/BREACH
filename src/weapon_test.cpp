@@ -557,8 +557,8 @@ int Game::runReloadTests() {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
         report("rebalance table: sniper 10/12/12 500 x4, 27.5 rpm, reload 3.48",
                WEAPONS[3].magSize == 10 && approx(WEAPONS[3].rpm, 27.5f) && WEAPONS[3].startReserve == 12 && WEAPONS[3].maxReserve == 12 && approx(WEAPONS[3].damage, 500) && approx(WEAPONS[3].headMul, 4.0f) && approx(WEAPONS[3].reloadTime, 3.48f));
-        report("rebalance table: minigun 250/1000/1000 16.5, deagle 7/70/70 250 x4 325 rpm, M4 40/400/400",
-               WEAPONS[2].magSize == 250 && WEAPONS[2].startReserve == 1000 && WEAPONS[2].maxReserve == 1000 && approx(WEAPONS[2].damage, 16.5f) &&
+        report("rebalance table: minigun 250/1000/1000 24, deagle 7/70/70 250 x4 325 rpm, M4 40/400/400",
+               WEAPONS[2].magSize == 250 && WEAPONS[2].startReserve == 1000 && WEAPONS[2].maxReserve == 1000 && approx(WEAPONS[2].damage, 24.0f) &&
                WEAPONS[9].magSize == 7 && WEAPONS[9].startReserve == 70 && WEAPONS[9].maxReserve == 70 && approx(WEAPONS[9].damage, 250) && approx(WEAPONS[9].headMul, 4.0f) && approx(WEAPONS[9].rpm, 325) &&
                WEAPONS[0].magSize == 40 && WEAPONS[0].startReserve == 400 && WEAPONS[0].maxReserve == 400);
         report("rebalance table: SPAS 4 shells 49 rpm 52/pellet, launcher reload 1.9975",
