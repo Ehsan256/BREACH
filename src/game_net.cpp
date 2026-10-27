@@ -63,6 +63,7 @@ void Game::netPushLocal() {
 void Game::netHandleEvents() {
     if (!net.active()) return;
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
+    if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
 
     for (auto& hb : net.evHitBots) {
         int idx = -1;
@@ -317,6 +318,12 @@ void Game::syncNetBots() {
         e.faceId = b.face;
         e.muzzleFlash = b.muzzle;
         if (e.alive) e.walkPhase += 0.35f;
+        if (e.alive && e.zombie) {           // melee strikes are not in the 10 Hz snapshot: derive them from the synced position (close to the local player = swinging at the host cadence)
+            e.attackT -= std::min(frameTime, 0.1f);
+            e.swingT = std::max(0.0f, e.swingT - std::min(frameTime, 0.1f));
+            float px = player.pos.x - e.pos.x, pz = player.pos.z - e.pos.z;
+            if (e.attackT <= 0.0f && e.swingT <= 0.0f && px * px + pz * pz < 1.8f * 1.8f && std::fabs(player.pos.y - e.pos.y) < 1.6f) { e.swingT = 0.3f; e.attackT = 1.15f; }
+        }
     }
     // Ghost cleanup. A live zombie the host no longer lists is gone there (killed + despawned while the snapshots saying so were lost):
     // remove it. Corpses are no longer listed after ~3 s, so they age out locally like on the host (10 s).

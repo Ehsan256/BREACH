@@ -29,7 +29,8 @@ struct Settings {
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)
-    int quality = 2;                // 0 LOW, 1 MEDIUM, 2 HIGH
+    float vmFov = 60.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV
+    int quality = 2;                // 0 LOW, 1 MEDIUM, 2 HIGH, 3 ULTRA
     bool autoScale = true;          // automatic render-scale governor
     bool showFps = false;
     // gameplay / HUD

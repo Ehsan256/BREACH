@@ -162,7 +162,7 @@ void Game::upgReset() {
 }
 
 bool Game::upgActive() const {
-    if (demo || !hostilesEnabled) return false;
+    if ((demo && !getenv("MW4_UPGMENU")) || !hostilesEnabled) return false;
     if (gameMode != MODE_SURVIVAL && gameMode != MODE_ZOMBIE) return false;
     if (net.active() && !net.coop()) return false;
     return true;
@@ -269,6 +269,7 @@ void Game::upgUpdate(float dt) {
     upg.msgT = std::max(0.0f, upg.msgT - dt);
     upg.pendingT = std::max(0.0f, upg.pendingT - dt);
     upg.flash = std::max(0.0f, upg.flash - dt);
+    if (getenv("MW4_UPGMENU") && state == ST_PLAY) { upg.open = true; upg.sel = clampInt(atoi(getenv("MW4_UPGMENU")), 0, WEAPON_COUNT + 1); score = 3000; g_upgLocal.lvl[0] = 2; g_upgLocal.lvl[4] = UPG_MAX_LEVEL; }   // screenshot hook
     if (!upgActive() || state != ST_PLAY) { upg.open = false; upg.autoOpened = false; upg.prevClear = false; return; }
 
     // the break between waves opens the menu on its own; the next wave closes it again unless the player reopened it by hand
@@ -331,9 +332,9 @@ void Game::upgDraw() {
     hud.rect(0, 0, W, H, Vec4(0, 0, 0, 0.30f));
     hud.rect(px, py, pw, ph, Vec4(0.03f, 0.04f, 0.04f, 0.90f));
     hud.rect(px, py, pw, 3.0f, Vec4(0.95f, 0.62f, 0.24f, 0.9f));
-    hud.text(fontBig, px + 18 * us, py + 12 * us, 0.62f * us, Vec4(0.96f, 0.94f, 0.88f, 1), "UPGRADES");
+    hud.text(fontBig, px + 18 * us, py + 10 * us, 0.56f * us, Vec4(0.96f, 0.94f, 0.88f, 1), "UPGRADES");
     snprintf(b, sizeof(b), "POINTS  %d", score);
-    hud.text(fontSmall, px + 18 * us, py + 52 * us, 0.58f * us, cGold, b);
+    hud.text(fontSmall, px + 20 * us, py + 60 * us, 0.54f * us, cGold, b);
     if (waveClear) snprintf(b, sizeof(b), "NEXT WAVE IN  %.1fs", std::max(0.0f, waveClearTimer));
     else snprintf(b, sizeof(b), "WAVE %d IN PROGRESS", wave);
     hud.text(fontSmall, px + pw - 18 * us - fontSmall.measure(b, 0.58f * us), py + 20 * us, 0.58f * us, waveClear ? Vec4(1.0f, 0.88f, 0.5f, 1) : cDim, b);
@@ -341,7 +342,7 @@ void Game::upgDraw() {
     hud.text(fontSmall, px + pw - 18 * us - fontSmall.measure(b, 0.46f * us), py + 54 * us, 0.46f * us, g_set.autoUpgrade ? cGreen : cDim, b);
 
     const int ROWS = WEAPON_COUNT + 2;
-    const float top = py + 88 * us, listW = pw * 0.46f, rh = (ph - 88 * us - 50 * us) / (float)ROWS;
+    const float top = py + 96 * us, listW = pw * 0.46f, rh = (ph - 96 * us - 50 * us) / (float)ROWS;
     for (int i = 0; i < ROWS; i++) {
         float y = top + i * rh;
         bool sel = i == upg.sel;
@@ -370,7 +371,7 @@ void Game::upgDraw() {
     float y = top;
     if (upg.sel < WEAPON_COUNT) {
         const int w = upg.sel; const WeaponDef& d = WEAPONS[w]; const int L = g_upgLocal.lvl[w], N = std::min(UPG_MAX_LEVEL, L + 1);
-        hud.text(fontBig, dx, y, 0.50f * us, cWhite, d.name); y += 34 * us;
+        hud.text(fontBig, dx, y, 0.50f * us, cWhite, d.name); y += 44 * us;
         snprintf(b, sizeof(b), "LEVEL %d / %d%s", L, UPG_MAX_LEVEL, L >= UPG_MAX_LEVEL ? "   MAX - GOLDEN FINISH" : "");
         hud.text(fontSmall, dx, y, 0.48f * us, L >= UPG_MAX_LEVEL ? cGold : cWhite, b); y += 30 * us;
         UpgEffect c = upgEffect(L, d.kind), n = upgEffect(N, d.kind), mx = upgEffect(UPG_MAX_LEVEL, d.kind);

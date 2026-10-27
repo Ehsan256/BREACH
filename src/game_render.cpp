@@ -1,6 +1,7 @@
 #include "game.h"
 #include "hud_layout.h"
 #include "models.h"
+#include "gfx_perf.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -20,32 +21,137 @@ static std::string num(int v) {
     return std::string(b);
 }
 
+// ---- view-frustum culling (enemy bounding spheres in the colour pass and in the shadow pass)
+struct Frustum {
+    float p[6][4];
+    void set(const Mat4& v) {       // Gribb-Hartmann planes from a column-major view-projection matrix
+        const float* m = v.m;
+        auto row = [&](int r, float* o) { o[0] = m[r]; o[1] = m[4 + r]; o[2] = m[8 + r]; o[3] = m[12 + r]; };
+        float r3[4], rr[4];
+        row(3, r3);
+        for (int k = 0; k < 3; k++) {
+            row(k, rr);
+            for (int j = 0; j < 4; j++) { p[k * 2][j] = r3[j] + rr[j]; p[k * 2 + 1][j] = r3[j] - rr[j]; }
+        }
+        for (int i = 0; i < 6; i++) {
+            float l = std::sqrt(p[i][0] * p[i][0] + p[i][1] * p[i][1] + p[i][2] * p[i][2]);
+            if (l > 1e-8f) for (int j = 0; j < 4; j++) p[i][j] /= l;
+        }
+    }
+    bool sphere(const Vec3& c, float r) const {
+        for (int i = 0; i < 6; i++) if (p[i][0] * c.x + p[i][1] * c.y + p[i][2] * c.z + p[i][3] < -r) return false;
+        return true;
+    }
+};
+static Frustum g_camFrustum, g_shadowFrustum;
+
+// conservative enemy bounds: feet position + a body-sized sphere (covers death rolls and swinging limbs), scaled for heavies / bosses
+static bool enemyInFrustum(const Frustum& f, const Enemy& e) {
+    float s = e.scale > 0.1f ? e.scale : 1.0f;
+    return f.sphere(e.pos + Vec3(0, 0.95f * s, 0), 2.2f * s + 0.3f);
+}
+
+// camera-fit sun shadow box: a (2R)^2 ortho box around the player, shifted a little forward, snapped to whole shadow texels in light
+// space so the shadow map content never swims when the camera moves. Small maps (box already <= 2R) keep the static fit.
+void Game::fitShadowToCamera(const Vec3& cam, const Vec3& fwd) {
+    float R = shadowFitRadius;
+    static int noFit = getenv("MW4_NOFIT") ? 1 : 0;          // A/B aid: keep the static map-wide box
+    if (noFit || !shadow.tex || shadow.size <= 0 || 2.0f * R >= shadowSpanM - 1.0f) {
+        shadowFitOn = false; shadowFitSpan = shadowSpanM;
+        return;
+    }
+    Vec3 sd = normalize(sunDir);
+    Vec3 fh(fwd.x, 0, fwd.z);
+    float fl = std::sqrt(fh.x * fh.x + fh.z * fh.z);
+    if (fl > 1e-4f) fh = fh * (1.0f / fl); else fh = Vec3(0, 0, 0);
+    Vec3 c(cam.x + fh.x * 0.30f * R, std::max(0.0f, cam.y - 1.6f), cam.z + fh.z * 0.30f * R);
+    const float dist = 90.0f;
+    Mat4 lv0 = Mat4::lookAt(sd * dist, Vec3(0, 0, 0), Vec3(0, 1, 0));
+    float texel = 2.0f * R / (float)shadow.size;
+    float cx = lv0.m[0] * c.x + lv0.m[4] * c.y + lv0.m[8] * c.z;      // light-space x / y of the centre (translation-free)
+    float cy = lv0.m[1] * c.x + lv0.m[5] * c.y + lv0.m[9] * c.z;
+    float sx = std::floor(cx / texel + 0.5f) * texel, sy = std::floor(cy / texel + 0.5f) * texel;
+    Vec3 rgt(lv0.m[0], lv0.m[4], lv0.m[8]), upv(lv0.m[1], lv0.m[5], lv0.m[9]);
+    c = c + rgt * (sx - cx) + upv * (sy - cy);
+    Mat4 lv = Mat4::lookAt(c + sd * dist, c, Vec3(0, 1, 0));
+    Mat4 lp = Mat4::ortho(-R, R, -R, R, 1.0f, 220.0f);
+    shadowVP = lp * lv;
+    shadowFitOn = true;
+    shadowFitSpan = 2.0f * R;
+    shadowTexelCm = texel * 100.0f;
+}
+
+void Game::sceneSelect(int v) {
+    if (v == sceneVarCur || !sceneVar[v].prog) return;
+    std::swap(sceneShader, sceneVar[sceneVarCur]);       // park the current program (with its uniform-location cache)
+    std::swap(sceneShader, sceneVar[v]);                 // check the wanted one out
+    sceneVarCur = v;
+}
+
+// everything the scene shader needs once per frame; re-sent whenever the variant (a different program) is switched in
+void Game::sceneUploadFrame() {
+    Shader& S = sceneShader;
+    const Vec3 L = normalize(sunDir);
+    const int tier = clampInt(gfxQuality, 0, 3);
+    static const float nrmD[4] = {24.0f, 32.0f, 38.0f, 50.0f}, detD[4] = {16.0f, 24.0f, 30.0f, 40.0f};
+    static const float lodA[4] = {22.0f, 22.0f, 28.0f, 34.0f}, lodB[4] = {45.0f, 45.0f, 55.0f, 70.0f};
+    S.setMat4("uVP", sceneFrame.vp);
+    S.setMat4("uModel", Mat4());
+    S.set1i("uTex", 0);
+    S.set3f("uLightDir", L);
+    S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
+    S.set3f("uLightColor", sunColor);
+    S.set3f("uAmbient", ambient);
+    S.set3f("uViewPos", sceneFrame.camPos);
+    S.set3f("uFogColor", fogColor);
+    S.set1f("uFogDensity", fogDensity);
+    S.setMat4("uShadowVP", shadowVP);
+    S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
+    S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
+    S.set1f("uShadowSpan", shadowFitSpan);
+    S.set1f("uShadowFit", shadowFitOn ? 1.0f : 0.0f);
+    S.set2f("uShadowLod", lodA[tier], lodB[tier]);
+    S.set1f("uNormalDist", nrmD[tier]);
+    S.set1f("uDetailDist", detD[tier]);
+    S.set1f("uEmissive", 0.0f);
+    S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
+    S.set1i("uTonemap", postEnabled ? 0 : 1);
+    S.set1i("uFaceMask", 0);
+    if (sceneVarCur == 0 || sceneVarCur == 2) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
+        int pc = sceneFrame.pc;
+        S.set1i("uPointCount", pc);
+        if (pc > 0) {
+            glUniform4fv(S.u("uPointPos"), pc, pointPos);
+            glUniform3fv(S.u("uPointColor"), pc, pointColor);
+        }
+        if (flashLevel > 0.01f && state != ST_MENU) {
+            Vec3 f = cameraForward(), r = cameraRight(), u = cross(r, f);
+            S.set3f("uSpotPos", sceneFrame.camPos + r * 0.16f - u * 0.14f + f * 0.25f);
+            S.set3f("uSpotDir", f);
+            S.set1f("uSpotI", flashLevel);
+        } else {
+            S.set1f("uSpotI", 0.0f);
+        }
+    }
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadow.tex);
+    S.set1i("uShadowMap", 1);
+    glActiveTexture(GL_TEXTURE2);
+    S.set1i("uNormalMap", 2);
+    glActiveTexture(GL_TEXTURE3);
+    S.set1i("uRoughMap", 3);
+    glActiveTexture(GL_TEXTURE0);
+}
+
 void Game::render() {
+    gfxperf::frameBegin();
     sceneShader.use();
     sceneShader.set1i("uOperatorSurface", 0);
     bool usePost = postEnabled && post.enabled;
-
-    // ---- shadow pass (renders into its own target)
     static int dbg = -1;   // MW4_DBG bits for profiling: 4 = skip shadow pass, 8 = skip level, 16 = skip enemies
     if (dbg < 0) { const char* d = getenv("MW4_DBG"); dbg = d ? atoi(d) : 0; }
-    shadow.begin();
-    if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
-    shadow.end(width, height);
 
-    if (usePost) {
-        int rw = std::max(320, (int)(width * renderScale + 0.5f));
-        int rh = std::max(180, (int)(height * renderScale + 0.5f));
-        post.outW = width;
-        post.outH = height;
-        post.quality = gfxQuality;
-        if (post.w != rw || post.h != rh) post.resize(rw, rh);
-        post.begin();
-    } else {
-        glViewport(0, 0, width, height);
-    }
-    glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
+    // ---- camera (first: the camera-fit shadow box and the frustum culling need it)
     Mat4 proj;
     Mat4 view;
     Vec3 camPos;
@@ -71,12 +177,46 @@ void Game::render() {
     }
     view = Mat4::lookAt(camPos, camPos + fwd, camUp);
     Mat4 vp = proj * view;
+    g_camFrustum.set(vp);
+    if (!noSun) fitShadowToCamera(camPos, fwd);        // camera-fit sun shadow box (texel snapped)
+    g_shadowFrustum.set(shadowVP);
+
+    // ---- shadow pass (renders into its own target)
+    gfxperf::passBegin(GP_SHADOW);
+    shadow.begin();
+    if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
+    shadow.end(width, height);
+    gfxperf::passEnd(GP_SHADOW);
+
+    if (usePost) {
+        // dynamic resolution = a sub-viewport of targets allocated once at the window size (no FBO re-creation per governor step)
+        int rw = std::max(320, (int)(width * renderScale + 0.5f));
+        int rh = std::max(180, (int)(height * renderScale + 0.5f));
+        post.outW = width;
+        post.outH = height;
+        post.quality = gfxQuality;
+        if (post.w != width || post.h != height) post.resize(width, height);
+        post.setRect(rw, rh);
+        post.begin();
+        if (post.rw < post.w || post.rh < post.h) { glEnable(GL_SCISSOR_TEST); glScissor(0, 0, post.rw, post.rh); }   // clear only the used rect
+    } else {
+        glViewport(0, 0, width, height);
+    }
+    glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
 
     // ---- world (sky is drawn last, only where nothing covers it: saves a full-screen cloud shader)
     updatePointLights();
+    gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
+    gfxperf::passEnd(GP_WORLD);
+    gfxperf::passBegin(GP_ENEMY);
     if (!(dbg & 16)) drawEnemies(vp, false);
+    gfxperf::passEnd(GP_ENEMY);
+    gfxperf::passBegin(GP_SKY);
     drawSky(fwd);
+    gfxperf::passEnd(GP_SKY);
 
     Vec3 right = cameraRight();
     Vec3 up = normalize(cross(right, fwd));
@@ -86,6 +226,7 @@ void Game::render() {
     }
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gfxperf::passBegin(GP_FX);
     if (!(dbg & 128)) {
         fx.camPos = camPos;
         static int fxTime = -1;      // MW4_FXTIME=1: log the cost of the decal + particle pass (glFinish-bracketed, so it is GPU+CPU wall time)
@@ -106,15 +247,21 @@ void Game::render() {
         }
     }
 
+    gfxperf::passEnd(GP_FX);
+
     // ---- viewmodel
+    gfxperf::passBegin(GP_VM);
     if ((state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) drawViewmodel(proj);
+    gfxperf::passEnd(GP_VM);
 
     if (usePost) {
+        gfxperf::passBegin(GP_POST);
         post.quality = gfxQuality;
         post.bloomAmt = gfxBloom;
         post.end(Vec4(1.0f, 1.0f, 1.0f, 1.0f - lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), gfxVignette, gameTime, gfxExposure);   // grade.w = saturation weight (low-health desaturation)
         glViewport(0, 0, width, height);
         glEnable(GL_DEPTH_TEST);
+        gfxperf::passEnd(GP_POST);
     }
 
     // ---- hud
@@ -125,6 +272,7 @@ void Game::render() {
         drawHUD(vp);
         drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
+        drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
         hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f; g_hudBoost = 1.0f;
         hud.end();
     }
@@ -167,10 +315,17 @@ void Game::drawShadowCasters() {
         shadowShader.setMat4("uModel", id);
         levelMeshes[i].draw();
     }
+    const Vec3 cp = cameraPos();
     for (auto& e : enemies) {
+        if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
+        const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
+        const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
         drawEnemyParts(e, [&](const Mat4& m, int mat) {
+            if (mat == ENEMY_FLASH_ID) return;
+            int sl = enemyMeshSlot(mat);
+            if (sl == SL_GEAR || sl == SL_GLOVE || sl == SL_METAL) return;   // cheap shadows
+            if (farCaster && (sl == SL_BOOT || sl == SL_ACCENT || sl == SL_GUN)) return;
             shadowShader.setMat4("uModel", m);
-            if (mat == ENEMY_FLASH_ID || enemyMeshSlot(mat) == SL_GEAR || enemyMeshSlot(mat) == SL_GLOVE || enemyMeshSlot(mat) == SL_METAL) return;   // cheap shadows
             enemyDrawMesh(mat);
         });
     }
@@ -178,46 +333,13 @@ void Game::drawShadowCasters() {
 
 void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     (void)view;
+    const int pc = std::min(pointCount, pointLimit);
+    const bool flash = flashLevel > 0.01f && state != ST_MENU;
+    const bool lite = pc == 0 && !flash;          // day maps: the point-light / flashlight code is compiled out of the shader variant
+    sceneFrame.vp = vp; sceneFrame.camPos = camPos; sceneFrame.pc = pc;
+    sceneSelect(lite ? 1 : 0);                    // level variant: normal / roughness maps + micro detail
     sceneShader.use();
-    sceneShader.setMat4("uVP", vp);
-    sceneShader.setMat4("uModel", Mat4());
-    sceneShader.set1i("uTex", 0);
-    sceneShader.set3f("uLightDir", sunDir);
-    sceneShader.set3f("uLightColor", sunColor);
-    sceneShader.set3f("uAmbient", ambient);
-    sceneShader.set3f("uViewPos", camPos);
-    sceneShader.set3f("uFogColor", fogColor);
-    sceneShader.set1f("uFogDensity", fogDensity);
-    sceneShader.setMat4("uShadowVP", shadowVP);
-    sceneShader.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
-    sceneShader.set1f("uEmissive", 0.0f);
-    {   // dark maps: nearest lamps / muzzle flashes as real point lights (pointLimit = 0 on the day maps: unchanged), plus the flashlight cone
-        int pc = std::min(pointCount, pointLimit);
-        sceneShader.set1i("uPointCount", pc);
-        if (pc > 0) {
-            glUniform4fv(sceneShader.u("uPointPos"), pc, pointPos);
-            glUniform3fv(sceneShader.u("uPointColor"), pc, pointColor);
-        }
-        if (flashLevel > 0.01f && state != ST_MENU) {
-            Vec3 f = cameraForward(), r = cameraRight(), u = cross(r, f);
-            sceneShader.set3f("uSpotPos", camPos + r * 0.16f - u * 0.14f + f * 0.25f);
-            sceneShader.set3f("uSpotDir", f);
-            sceneShader.set1f("uSpotI", flashLevel);
-        } else {
-            sceneShader.set1f("uSpotI", 0.0f);
-        }
-    }
-    sceneShader.set1i("uShadowTaps", gfxQuality >= 2 ? 8 : (gfxQuality == 1 ? 4 : 1));
-    sceneShader.set1i("uTonemap", postEnabled ? 0 : 1);
-    sceneShader.set1i("uFaceMask", 0);
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, shadow.tex);
-    sceneShader.set1i("uShadowMap", 1);
-    glActiveTexture(GL_TEXTURE2);
-    sceneShader.set1i("uNormalMap", 2);
-    glActiveTexture(GL_TEXTURE3);
-    sceneShader.set1i("uRoughMap", 3);
-    glActiveTexture(GL_TEXTURE0);
+    sceneUploadFrame();
 
     // depth pre-pass: the expensive fragment shader then runs once per visible pixel instead of once per overlapping surface
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
@@ -255,6 +377,9 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     glDepthFunc(GL_LESS);
+    sceneSelect(lite ? 3 : 2);                    // actor variant for props / enemies / net players: skin + fabric break-up, no bump mapping
+    sceneShader.use();
+    sceneUploadFrame();
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
@@ -377,7 +502,11 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1f("uDetail", 0.0f);
 
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
+    const Vec3 ecam = cameraPos();
     for (auto& e : enemies) {
+        if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
+        const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
+        const bool farE = edx * edx + edz * edz > 45.0f * 45.0f;
         EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
         if (e.zombie) {
             bool brute = e.zKind == 2;
@@ -398,31 +527,38 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         }
         float flash = e.hitFlash > 0.0f ? clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.75f : 0.0f;
         bool dead = !e.alive;
+        int lastSlot = -1;      // the per-slot material uniforms are only re-sent when the part's slot changes
         drawEnemyParts(e, [&](const Mat4& m, int id) {
-            sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
+                sceneShader.setMat4("uModel", m);
                 sceneShader.set3f("uBaseColor", Vec3(4.0f, 2.8f, 1.2f));
                 sphereMesh.draw();
+                lastSlot = -1;
                 return;
             }
             int slot = enemyMeshSlot(id);
-            // procedural skin grain / cloth weave: operators keep their existing slots, NPCs get the same subtle
-            // material break-up on skin and on the uniform / vest cloth (gear and metal stay flat-shaded)
-            int surf = 0;
-            if (slot == SL_SKIN) surf = 1;
-            else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
-            if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
-            sceneShader.set1i("uOperatorSurface", surf);
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
+            if (farE && (slot == SL_GLOVE || slot == SL_METAL || slot == SL_GEAR)) return;      // sub-pixel bits of a far enemy
+            sceneShader.setMat4("uModel", m);
+            if (slot != lastSlot) {
+                lastSlot = slot;
+                // procedural skin grain / cloth weave: operators keep their existing slots, NPCs get the same subtle
+                // material break-up on skin and on the uniform / vest cloth (gear and metal stay flat-shaded)
+                int surf = 0;
+                if (slot == SL_SKIN) surf = 1;
+                else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
+                if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
+                sceneShader.set1i("uOperatorSurface", surf);
 
-            EnemySurface surface = enemySurfaceForSlot(slot);
-            sceneShader.set1f("uRoughness", surface.roughness);
-            sceneShader.set1f("uSpecular", surface.specular);
+                EnemySurface surface = enemySurfaceForSlot(slot);
+                sceneShader.set1f("uRoughness", surface.roughness);
+                sceneShader.set1f("uSpecular", surface.specular);
 
-            Vec3 col = look.col[slot];
-            if (dead) col = col * 0.72f;
-            if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
-            sceneShader.set3f("uBaseColor", col);
+                Vec3 col = look.col[slot];
+                if (dead) col = col * 0.72f;
+                if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
+                sceneShader.set3f("uBaseColor", col);
+            }
             enemyDrawMesh(id);
         });
     }
@@ -447,7 +583,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
             if (e.operatorId >= 0) continue;
-            int fid = clampInt(e.faceId, 0, FACE_COUNT - 1);
+            if (!enemyInFrustum(g_camFrustum, e)) continue;
+            int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
             if (!faceMeshes[fid].indexCount) continue;
             Mat4 m = enemyHeadMatrix(e, gameTime);
             Vec3 tint(1.02f, 1.0f, 0.97f);
@@ -642,8 +779,8 @@ void Game::drawHUD(const Mat4& vp) {
         hud.text(fontSmall, ar - fontSmall.measure(upgWeaponName(curWeapon), nameS), A.y + 22 * ui, nameS, (gunsUpgraded || upgIsMax(curWeapon)) ? gold : C_WHITE, upgWeaponName(curWeapon));
         if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, 0.38f * ui, Vec4(0.55f, 0.80f, 0.95f, 0.9f), at);
         if (def.kind == 1) {
-            TR_(fontBig, ar, A.y + 44 * ui, 0.62f, C_WHITE, "MELEE");
-            TR_(fontSmall, ar, A.y + 88 * ui, 0.42f, C_DIM, "UNLIMITED");
+            TR_(fontBig, ar, A.y + 40 * ui, 0.56f, C_WHITE, "MELEE");
+            TR_(fontSmall, ar, A.y + 88 * ui, 0.40f, C_DIM, "UNLIMITED");
         } else {
             std::string mags = num(w.mag), rest = " / " + num(w.reserve);
             float ms = 0.78f * ui, rs = 0.72f * ui;
@@ -731,7 +868,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) upgDraw();                           // weapon upgrade menu / intermission prompt (upgrade.cpp)
 
     // wave banner
-    if (bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen) {
+    if (bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
         float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
         std::string title, sub;
         if (gameMode == MODE_PRACTICE) {

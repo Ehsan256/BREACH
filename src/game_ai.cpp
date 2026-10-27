@@ -154,11 +154,24 @@ void Game::enemyFootsteps(Enemy& e) {
 }
 
 void Game::updateEnemies(float dt) {
+    // ground slope along each enemy's facing (two cheap grid lookups, every third tick, near the player only): feeds the leg IK foot plant in models.cpp
+    static unsigned slopeTick = 0;
+    slopeTick++;
+    auto sampleSlope = [&](Enemy& e) {
+        if (!e.alive || e.passive || (e.netId + slopeTick) % 3u != 0u) return;
+        float dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z;
+        if (dx * dx + dz * dz > 40.0f * 40.0f) { e.animSlopeT = 0.0f; return; }
+        float fx = -std::sin(e.yaw) * 0.30f, fz = -std::cos(e.yaw) * 0.30f;
+        float hf = groundHeightAt(e.pos.x + fx, e.pos.z + fz, 0.12f, e.pos.y + 0.5f, 0.5f);
+        float hb = groundHeightAt(e.pos.x - fx, e.pos.z - fz, 0.12f, e.pos.y + 0.5f, 0.5f);
+        e.animSlopeT = (hf - hb) / 0.60f;
+    };
     if (net.active() && !net.isHost()) {
         for (auto& e : enemies) {
             if (!e.alive) e.deathTime += dt;
             e.hitFlash = std::max(0.0f, e.hitFlash - dt);
             e.muzzleFlash = std::max(0.0f, e.muzzleFlash - dt);
+            sampleSlope(e);
             enemyAnimUpdate(e, dt, gameTime);
             enemyFootsteps(e);
         }
@@ -269,6 +282,7 @@ void Game::updateEnemies(float dt) {
     }
 
     for (auto& e : enemies) {
+        sampleSlope(e);
         enemyAnimUpdate(e, dt, gameTime);
         enemyFootsteps(e);
     }
@@ -950,7 +964,7 @@ void Game::enemyThink(Enemy& e, float dt) {
                 e.burstLeft--;
                 e.burstTimer = td.burstGap;
                 e.sinceFire = 0;
-                if (e.burstLeft == 0 && rnd01() < 0.15f) enemyBark(e, BARK_RELOAD);      // (guess) flavor only, enemies have no magazines
+                if (e.burstLeft == 0 && rnd01() < 0.15f) { enemyBark(e, BARK_RELOAD); if (e.animReloadT <= 0.0f && e.type != ET_RUSHER) e.animReloadT = 1.5f; }      // (guess) flavor only, enemies have no magazines
             }
         } else {
             e.fireTimer -= dt;

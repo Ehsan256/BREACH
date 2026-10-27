@@ -510,7 +510,7 @@ void Net::leave() {
     evDamage.clear();
     evPickups.clear();
     evDrops.clear();
-    evPickupClaims.clear(); evPickupStates.clear(); evPickupGone.clear(); evPickupGrants.clear(); evReliable.clear(); evUpg.clear();
+    evPickupClaims.clear(); evPickupStates.clear(); evPickupGone.clear(); evPickupGrants.clear(); evReliable.clear(); evUpg.clear(); evRevive.clear(); evReviveHold.clear();
     m_rel.clear(); m_probes.clear();
     repPU.clear();
     repProjs.clear();
@@ -594,6 +594,13 @@ NetStats Net::stats() const { return m_stats; }
 void Net::sendPvp(const std::string& line, bool reliable) {
     if (m_role != NET_HOST || m_peers.empty()) return;
     if (reliable) sendRelAll(line); else sendAllPeers(line);
+}
+void Net::sendRevive(const std::string& line, bool reliable) {
+    if (m_role != NET_HOST || m_peers.empty()) return;
+    if (reliable) sendRelAll(line); else sendAllPeers(line);
+}
+void Net::sendReviveHold(int target, bool on) {
+    if (m_role == NET_CLIENT && m_haveHost) sendTo(m_hostAddr, "VH " + std::to_string(target) + (on ? " 1" : " 0"));
 }
 void Net::sendMatch(NetMatch m, bool reliable) {
     if (m_role != NET_HOST || m_peers.empty()) return;
@@ -839,6 +846,23 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if ((strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0) && m_role == NET_CLIENT) {
         if (evPvp.size() >= 48) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);
+        return;
+    }
+    if (strncmp(line, "VR ", 3) == 0 && m_role == NET_CLIENT && strlen(line) <= 200) {        // revive state from the host
+        if (m_haveHost && from.sin_addr.s_addr == m_hostAddr.sin_addr.s_addr && from.sin_port == m_hostAddr.sin_port) {
+            if (evRevive.size() >= 48) evRevive.erase(evRevive.begin());
+            evRevive.push_back(line);
+        }
+        return;
+    }
+    if (strncmp(line, "VH ", 3) == 0 && m_role == NET_HOST) {                                  // a client holds / releases F on a downed player
+        int tgt = 0, on = 0;
+        if (sscanf(line, "VH %d %d", &tgt, &on) != 2) return;
+        for (auto& p : m_players)
+            if (!p.local && p.addr.sin_addr.s_addr == from.sin_addr.s_addr && p.addr.sin_port == from.sin_port) {
+                if (evReviveHold.size() < 32) { EvReviveHold h; h.player = p.id; h.target = tgt; h.on = on != 0; evReviveHold.push_back(h); }
+                break;
+            }
         return;
     }
     if (strncmp(line, "EV ", 3) == 0 && m_role == NET_CLIENT) {

@@ -1455,6 +1455,187 @@ int Game::runZombieTests() {
 
     runAiTests(*this, g_pass, g_fail);
 
+    // (these run after the AI suite on purpose: they consume RNG, and a few AI checks are statistical)
+    auto flatDist = [](const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); };
+    // ------------------------------------------------------------------ T50: zombies reach a player on a block via a ladder (shambler/runner, optional), others gather at the base and spread out
+    {
+        auto scene = [&](bool withLadder) {
+            resetAll();
+            wave = 3;
+            colliders.clear(); ramps.clear(); trav.clear();
+            colliders.push_back(AABB{Vec3(-4, 0, -4), Vec3(4, 3.0f, 4)});          // 8 m square, 3 m high, no stairs
+            if (withLadder) trav.addLadder(Vec3(4.0f, 0, 0), 3.0f, 1, 0.9f, 0.3f);   // east face, climber faces -X
+            buildCollisionGrid(); buildNavGrid();
+            player.pos = Vec3(0, 3.0f, 0); player.health = 100.0f;
+            enemies.clear();
+        };
+        auto mk = [&](int kind, Vec3 p, float seed) { Enemy z = makeZombie(kind, p); z.passive = false; z.seed = seed; z.attackT = 0.0f; z.wdT = 0.0f; enemies.push_back(z); };
+        auto run = [&](float secs) { for (int i = 0; i < (int)(secs * 60); i++) { gameTime += DT; player.health = std::max(player.health, 1.0f); for (auto& e : enemies) zombieThink(e, DT); } };
+
+        scene(true);
+        mk(ZK_SHAMBLER, Vec3(10, 0, 0), 1.0f);        // 977 % 3 != 0: ladder user
+        mk(ZK_SHAMBLER, Vec3(10, 0, 3), 3.0f);        // 2931 % 3 == 0: never uses ladders
+        mk(ZK_BRUTE, Vec3(10, 0, -3), 1.0f);
+        mk(ZK_TANK, Vec3(11, 0, 6), 1.0f);
+        float maxY[4] = {0, 0, 0, 0};
+        for (int i = 0; i < 25 * 60; i++) { run(1.0f / 60.0f); for (int k = 0; k < 4; k++) maxY[k] = std::max(maxY[k], enemies[k].pos.y); }
+        float hp = player.health;
+        report("T50 ladder: the shambler climbs onto the 3 m block and attacks the player there", maxY[0] > 2.8f && enemies[0].pos.y > 2.8f && hp < 100.0f, "maxY %d y %d hp %d", (int)(maxY[0] * 10), (int)(enemies[0].pos.y * 10), (int)hp);
+        report("T50 ladders are optional per zombie, and brutes / tanks never climb them", maxY[1] < 0.6f && maxY[2] < 0.6f && maxY[3] < 0.6f, "%d %d %d", (int)(maxY[1] * 10), (int)(maxY[2] * 10), (int)(maxY[3] * 10));
+
+        scene(false);
+        for (int k = 0; k < 6; k++) mk(ZK_SHAMBLER, Vec3(10.0f + k, 0, -5.0f + 2 * k), 1.0f + k);
+        mk(ZK_SPITTER, Vec3(14, 0, 8), 1.0f);
+        run(40.0f);
+        float minD = 1e9f, maxZ = 0.0f, nearBase = 0;
+        for (int a = 0; a < 6; a++) {
+            maxZ = std::max(maxZ, enemies[a].pos.y);
+            if (flatDist(enemies[a].pos, Vec3(0, 0, 0)) < 9.0f) nearBase++;
+            for (int b = a + 1; b < 6; b++) minD = std::min(minD, flatDist(enemies[a].pos, enemies[b].pos));
+        }
+        report("T50 no climbable route: the horde gathers at the foot of the block (nobody clips up or wanders off) and spreads out, player untouched",
+               maxZ < 0.6f && nearBase == 6 && minD > 0.6f && player.health >= 99.0f, "maxY %d near %d minDist %d hp %d", (int)(maxZ * 10), (int)nearBase, (int)(minD * 100), (int)player.health);
+        trav.clear(); colliders.clear(); buildCollisionGrid(); buildNavGrid(); enemies.clear();
+    }
+
+    // ------------------------------------------------------------------ T51: revive over the network, host side (real UDP loopback, a bare Net plays the client)
+    {
+        const int PORT = 25981;
+        resetAll();
+        colliders.clear(); ramps.clear(); trav.clear(); buildCollisionGrid();
+        enemies.clear();
+        player.pos = Vec3(0, 0, 0); player.health = 100.0f;
+        net.leave();
+        bool hosted = net.host(PORT, true, 0, "HOSTT");
+        if (!hosted) {
+            report("T51 revive host: port busy, skipped", true, "skipped");
+        } else {
+            Net c1, c2;
+            c1.beginJoin(PORT, "127.0.0.1", "ONE");
+            float now = 0;
+            std::vector<ReviveWire> got1, got2;
+            auto last = [](std::vector<ReviveWire>& v, int id) { for (int i = (int)v.size() - 1; i >= 0; i--) if (v[i].id == id) return i; return -1; };
+            bool c1Alive = true; Vec3 c1Pos(1.0f, 0, 0);
+            auto step = [&](float dt, bool hostHold, bool clientHold, int holdTarget) {
+                now += dt; gameTime += dt; frameTime = dt;
+                if (c1.status() == NET_READY) c1.pushLocal(c1Pos.x, c1Pos.y, c1Pos.z, 0, 0, c1Alive ? 100.0f : 0.0f, c1Alive, 0, 0, 0);
+                if (c1.status() == NET_READY && clientHold) c1.sendReviveHold(holdTarget, true);
+                keys['F'] = hostHold; pressed['F'] = false;
+                net.update(now); c1.update(now); if (c2.status() != NET_IDLE) c2.update(now);
+                updateRevive(dt);
+                netHandleEvents();
+                for (auto& l : c1.evRevive) { ReviveWire w; if (reviveDecode(l.c_str(), w)) got1.push_back(w); }
+                c1.evRevive.clear();
+                for (auto& l : c2.evRevive) { ReviveWire w; if (reviveDecode(l.c_str(), w)) got2.push_back(w); }
+                c2.evRevive.clear();
+                Sleep(1);
+            };
+            for (int i = 0; i < 400 && c1.status() != NET_READY; i++) step(0.02f, false, false, 0);
+            const int cid = c1.myId();
+            bool joined = c1.status() == NET_READY && cid >= 2 && cid < REVIVE_SLOTS;
+            for (int i = 0; i < 40; i++) step(0.05f, false, false, 0);
+            report("T51 revive host: client joined, nobody is downed while everyone lives", joined && !revive[cid].downed, "id %d", cid);
+
+            // A. the client dies with the host alive: downed on the host, replicated to the client
+            c1Alive = false;
+            for (int i = 0; i < 60; i++) step(0.05f, false, false, 0);
+            int la = last(got1, cid);
+            report("T51 revive host: a teammate's death makes them downed (host state) and every client is told", joined && revive[cid].downed && la >= 0 && got1[la].downed == 1 && std::fabs(got1[la].x - 1.0f) < 0.2f,
+                   "host downed %d lines %d bleed %d", revive[cid].downed, (int)got1.size(), la >= 0 ? got1[la].bleedDs : -1);
+
+            // B. a late joiner gets the downed slot in the join burst
+            c2.beginJoin(PORT, "127.0.0.1", "TWO");
+            for (int i = 0; i < 120; i++) step(0.05f, false, false, 0);
+            int lb = last(got2, cid);
+            report("T51 revive host: a late joiner is told who is downed", c2.status() == NET_READY && lb >= 0 && got2[lb].downed == 1, "c2 status %d lines %d", c2.status(), (int)got2.size());
+
+            // C. the host holds F next to them: progress rises, 4 s later they are up, with the revived notice on the wire
+            float midProg = 0;
+            for (int i = 0; i < 60; i++) step(1.0f / 30.0f, true, false, 0);
+            midProg = revive[cid].progress;
+            for (int i = 0; i < 90; i++) step(1.0f / 30.0f, true, false, 0);
+            bool sawRevived = false, c2Revived = false;
+            for (int i = 0; i < 20; i++) step(0.05f, false, false, 0);
+            for (auto& w : got1) if (w.id == cid && w.revived == 1 && w.downed == 0) sawRevived = true;
+            for (auto& w : got2) if (w.id == cid && w.revived == 1 && w.downed == 0) c2Revived = true;
+            report("T51 revive host: holding F revives in ~4 s (progress shown on the way), the notice reaches clients", midProg > 0.35f && midProg < 0.65f && !revive[cid].downed && sawRevived && c2Revived,
+                   "mid %d%% downed %d notice %d/%d", (int)(midProg * 100), revive[cid].downed, sawRevived, c2Revived);
+
+            // D. nobody helps: bleed-out ends it
+            c1Alive = true; for (int i = 0; i < 20; i++) step(0.05f, false, false, 0);
+            c1Alive = false; for (int i = 0; i < 10; i++) step(0.05f, false, false, 0);
+            bool downedAgain = revive[cid].downed;
+            got1.clear();
+            for (int i = 0; i < 130; i++) step(0.25f, false, false, 0);
+            int ld = last(got1, cid);
+            report("T51 revive host: left alone, the downed player bleeds out after 30 s and every client sees them cleared", downedAgain && !revive[cid].downed && ld >= 0 && got1[ld].downed == 0 && got1[ld].revived == 0, "again %d now %d", downedAgain, revive[cid].downed);
+
+            // E. the host goes down; the client (in range, alive) holds F and the host is revived at 40 hp
+            c1Alive = true; for (int i = 0; i < 20; i++) step(0.05f, false, false, 0);
+            player.health = 0.0f; state = ST_DEAD;
+            for (int i = 0; i < 10; i++) step(0.05f, false, false, 0);
+            bool hostDowned = revive[net.myId()].downed;
+            bool blocked = reviveBlocksRespawn();
+            for (int i = 0; i < 160 && state == ST_DEAD; i++) step(1.0f / 30.0f, false, true, net.myId());
+            report("T51 revive host: a client holding F (VH) revives the downed host; respawn is blocked while bleeding", hostDowned && blocked && state == ST_PLAY && std::fabs(player.health - REVIVE_HEALTH) < 0.5f,
+                   "downed %d blocked %d state %d hp %d", hostDowned, blocked, (int)state, (int)player.health);
+            net.leave(); c1.leave(); c2.leave();
+            for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]);
+            reviveNet.reset();
+            state = ST_PLAY; player.health = 100.0f; keys['F'] = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ T52: revive over the network, client side (a bare Net plays the host)
+    {
+        const int PORT = 25983;
+        resetAll();
+        enemies.clear(); player.pos = Vec3(0, 0, 0); player.health = 100.0f;
+        net.leave();
+        Net h;
+        bool hosted = h.host(PORT, true, 0, "HOSTT");
+        if (!hosted) {
+            report("T52 revive client: port busy, skipped", true, "skipped");
+        } else {
+            net.beginJoin(PORT, "127.0.0.1", "CLI");
+            float now = 0;
+            auto step = [&](float dt) { now += dt; h.update(now); net.update(now); reviveNetClient(); Sleep(1); };
+            for (int i = 0; i < 400 && net.status() != NET_READY; i++) step(0.02f);
+            const int me = net.myId();
+            int other = me == 2 ? 3 : 2;
+            ReviveWire w; w.id = other; w.rev = 5; w.downed = 1; w.bleedDs = 250; w.progPct = 25; w.reviver = 1; w.x = 0.8f; w.y = 0; w.z = 0.0f;
+            h.sendRevive(reviveEncode(w), true);
+            for (int i = 0; i < 40; i++) step(0.05f);
+            bool applied = net.status() == NET_READY && revive[other].downed && std::fabs(revive[other].bleed - 25.0f) < 0.2f && std::fabs(revive[other].progress - 0.25f) < 0.02f;
+            w.rev = 4; w.downed = 0; h.sendRevive(reviveEncode(w), false);                   // an older datagram arriving late must not clear it
+            for (int i = 0; i < 30; i++) step(0.05f);
+            bool stale = revive[other].downed;
+            keys['F'] = true; h.evReviveHold.clear();
+            for (int i = 0; i < 20; i++) { updateRevive(0.05f); step(0.05f); }
+            bool reported = false;
+            for (auto& hh : h.evReviveHold) if (hh.player == me && hh.target == other && hh.on) reported = true;
+            keys['F'] = false; pressed['F'] = false;
+            report("T52 revive client: VR state is mirrored, a stale one is ignored, holding F near a downed teammate is reported to the host", applied && stale && reported, "applied %d stale %d reported %d", applied, stale, reported);
+
+            state = ST_DEAD; player.health = 0.0f;
+            ReviveWire self; self.id = me; self.rev = 6; self.downed = 1; self.bleedDs = 200; self.x = 3.0f; self.y = 0; self.z = 4.0f;
+            h.sendRevive(reviveEncode(self), true);
+            for (int i = 0; i < 30; i++) step(0.05f);
+            bool down = revive[me].downed && reviveBlocksRespawn();
+            self.rev = 7; self.downed = 0; self.revived = 1;
+            h.sendRevive(reviveEncode(self), true);
+            for (int i = 0; i < 40; i++) step(0.05f);
+            report("T52 revive client: own downed state blocks the respawn click; the host's revive notice stands the player up at that spot with 40 hp",
+                   down && state == ST_PLAY && std::fabs(player.health - REVIVE_HEALTH) < 0.5f && std::fabs(player.pos.x - 3.0f) < 0.1f && std::fabs(player.pos.z - 4.0f) < 0.1f && !reviveBlocksRespawn(),
+                   "down %d state %d hp %d posx %d", down, (int)state, (int)player.health, (int)player.pos.x);
+            net.leave(); h.leave();
+            for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]);
+            reviveNet.reset();
+            state = ST_PLAY; player.health = 100.0f;
+        }
+    }
+
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

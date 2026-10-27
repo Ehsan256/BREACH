@@ -77,6 +77,7 @@ void settingsLoadFrom(const std::string& p) {
         if (!strcmp(k, "sensitivity")) g_set.sens = clampF(fv, 0.1f, 3.0f);
         else if (!strcmp(k, "invert_y")) g_set.invertY = iv != 0;
         else if (!strcmp(k, "fov")) g_set.fov = clampF(fv, 60.0f, 110.0f);
+        else if (!strcmp(k, "viewmodel_fov")) g_set.vmFov = clampF(fv, 50.0f, 90.0f);
         else if (!strcmp(k, "raw_input")) g_set.rawInput = iv != 0;
         else if (!strcmp(k, "scope_sensitivity")) g_set.scopeSens = clampF(fv, 0.25f, 2.0f);
         else if (!strcmp(k, "ads_toggle")) g_set.adsToggle = iv != 0;
@@ -90,7 +91,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_music")) g_set.music = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_voice")) g_set.voice = clampF(fv, 0.0f, 1.0f);
-        else if (!strcmp(k, "quality")) g_set.quality = clampI(iv, 0, 2);
+        else if (!strcmp(k, "quality")) g_set.quality = clampI(iv, 0, 3);
         else if (!strcmp(k, "auto_scale")) g_set.autoScale = iv != 0;
         else if (!strcmp(k, "show_fps")) g_set.showFps = iv != 0;
         else if (!strcmp(k, "crosshair_style")) g_set.chStyle = clampI(iv, 0, 4);
@@ -122,6 +123,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "sensitivity=%.3f\r\n", g_set.sens);
     fprintf(f, "invert_y=%d\r\n", g_set.invertY ? 1 : 0);
     fprintf(f, "fov=%.1f\r\n", g_set.fov);
+    fprintf(f, "viewmodel_fov=%.1f\r\n", g_set.vmFov);
     fprintf(f, "raw_input=%d\r\n", g_set.rawInput ? 1 : 0);
     fprintf(f, "scope_sensitivity=%.2f\r\n", g_set.scopeSens);
     fprintf(f, "ads_toggle=%d\r\n", g_set.adsToggle ? 1 : 0);
@@ -234,7 +236,7 @@ const char* presetName(int p) {
 
 void settingsApplyPreset(int p) {
     if (p < 0 || p >= PRESET_COUNT) return;
-    static const int   q[PRESET_COUNT]  = {0, 1, 2, 2};            // quality tier (shadow taps + size, AO, bloom, vignette, particles)
+    static const int   q[PRESET_COUNT]  = {0, 1, 2, 3};            // quality tier (shadow taps + size, AO, bloom, vignette, particles); 3 = ULTRA: 4096 shadows, wider fit, sharpened native output
     static const bool  as[PRESET_COUNT] = {true, true, true, false};   // dynamic resolution governor (ULTRA = native, never lowered)
     static const float rs[PRESET_COUNT] = {0.75f, 0.9f, 1.0f, 1.0f};   // base render scale
     g_set.quality = q[p]; g_set.autoScale = as[p]; g_set.renderScale = rs[p];

@@ -455,8 +455,8 @@ DebugPose& dbg() {
         d.init = true;
         const char* p = getenv("MW4_POSE");
         if (p) {
-            static const char* names[] = {"walk", "aim", "low", "hit", "strafe", "back", "death", "death1", "death2", "run"};
-            for (int i = 0; i < 10; i++) if (!strcmp(p, names[i])) d.mode = i;
+            static const char* names[] = {"walk", "aim", "low", "hit", "strafe", "back", "death", "death1", "death2", "run", "attack", "rise", "crouch", "reload"};
+            for (int i = 0; i < 14; i++) if (!strcmp(p, names[i])) d.mode = i;
         }
         const char* t = getenv("MW4_POSE_T");
         if (t) d.t = (float)atof(t);
@@ -481,6 +481,8 @@ struct Ctl {
     int type = 0, zk = -1;
     bool zombie = false;
     float S = 1.0f, swingT = 0, spin = 0;
+    float slope = 0, crouch = 0, reload = -1.0f;   // ground slope (rise/run), soldier crouch 0..1, reload progress 0..1 (-1 = none)
+    float reach = 0, hdY = 0, hdP = 0, spY = 0, swP = -1.0f, rise = 1.0f;   // spring-smoothed zombie arm raise, head / spine lag, melee swing progress (-1 = none), rise-from-ground 0..1
 };
 
 Ctl makeCtl(const Enemy& e, float time) {
@@ -488,7 +490,7 @@ Ctl makeCtl(const Enemy& e, float time) {
     c.dead = !e.alive;
     c.t = e.deathTime;
     c.amp = e.animSpd; c.phase = e.animPhase; c.dirA = e.animDir;
-    c.lean = e.animLean; c.leanF = e.animLeanF; c.aim = e.animAim; c.kick = e.animKick; c.hit = e.animHit;
+    c.lean = e.animLean; c.leanF = e.animLeanF; c.aim = e.animAim; c.kick = e.animKick; c.hit = e.animHitS;
     c.time = time; c.seed = e.seed; c.roll = e.deathRoll;
     if (e.deathKind >= 0) {
         c.dk = e.deathKind % 3;
@@ -497,7 +499,7 @@ Ctl makeCtl(const Enemy& e, float time) {
         if (c.dk < 0) c.dk = -c.dk;
     }
     c.hitAmt = e.flinch; c.hitBx = std::sin(e.flinchDir); c.hitBz = std::cos(e.flinchDir);
-    c.headSnap = e.headSnap;
+    c.headSnap = e.animSnapS;
     c.limp = clampf(e.legHitT * 2.2f, 0.0f, 1.0f);
     c.alert = clampf(e.alertT / 0.34f, 0.0f, 1.0f);
     c.dLift = e.deathLift; c.dTilt = e.deathTilt;
@@ -510,19 +512,28 @@ Ctl makeCtl(const Enemy& e, float time) {
     c.S = e.scale > 0.05f ? e.scale : 1.0f;
     if (e.zombie && (e.zKind == ZK_EXPLODER || e.zKind == ZK_VOLATILE)) c.S *= 1.0f + 0.30f * clampf(e.swell, 0.0f, 1.0f);   // swells before the blast
     c.swingT = e.swingT; c.spin = e.spinT;
+    c.slope = e.animSlope; c.crouch = e.animCrouch; c.reload = e.animReloadT > 0.0f ? clampf(1.0f - e.animReloadT / 1.5f, 0.0f, 1.0f) : -1.0f;
+    c.reach = e.animReach; c.hdY = e.animHdY; c.hdP = e.animHdP; c.spY = e.animSpY;
+    c.swP = (e.swingT > 0.0f && e.animSwMax > 0.01f) ? clampf(1.0f - e.swingT / e.animSwMax, 0.0f, 1.0f) : -1.0f;
+    if (e.zombie && e.alive && (!e.passive || e.reaction > 90.0f) && e.animAge < 1.1f) c.rise = clampf(e.animAge / 1.1f, 0.0f, 1.0f);
     c.pos = e.pos; c.yaw = e.yaw;
     c.pos.y -= c.sink;
+    if (c.rise < 1.0f) { float u = 1.0f - c.rise; c.pos.y -= u * u * (3.0f - 2.0f * u) * 0.95f * c.S; }   // zombie claws out of the ground
     DebugPose& d = dbg();
     if (d.mode >= 0) {
         c.dead = false;
         switch (d.mode) {
-            case 0: c.amp = 0.8f; c.phase = time * 6.0f + e.seed * 2.0f; c.aim = 0.0f; break;   // walk
-            case 9: c.amp = 1.0f; c.phase = time * 8.0f + e.seed * 2.0f; c.aim = 1.0f; break;   // run + aim
+            case 0: c.amp = 0.8f; c.phase = time * 6.0f + e.seed * 2.0f; c.aim = 0.0f; c.reach = 0.9f; break;   // walk
+            case 9: c.amp = 1.0f; c.phase = time * 8.0f + e.seed * 2.0f; c.aim = 1.0f; c.reach = 0.9f; break;   // run + aim
             case 1: c.amp = 0.0f; c.aim = 1.0f; break;
             case 2: c.amp = 0.0f; c.aim = 0.0f; break;
             case 3: c.amp = 0.0f; c.aim = 1.0f; c.hit = d.t; c.hitAmt = 1.0f; c.hitBz = 1.0f; break;
             case 4: c.amp = 0.7f; c.phase = time * 6.0f; c.dirA = 1.5f; c.lean = 0.14f; c.aim = 1.0f; break;
             case 5: c.amp = 0.7f; c.phase = time * 6.0f; c.dirA = 3.14f; c.aim = 1.0f; c.leanF = -0.1f; break;
+            case 10: c.amp = 0.0f; c.aim = 1.0f; c.reach = 0.9f; c.swP = clampf(d.t, 0.0f, 1.0f); break;   // zombie melee frame at progress t
+            case 11: c.amp = 0.0f; c.rise = clampf(d.t, 0.0f, 1.0f); c.reach = 0.9f; if (c.rise < 1.0f) { float u = 1.0f - c.rise; c.pos.y -= u * u * (3.0f - 2.0f * u) * 0.95f * c.S; } break;
+            case 12: c.amp = 0.0f; c.aim = 1.0f; c.crouch = 1.0f; break;
+            case 13: c.amp = 0.0f; c.aim = 1.0f; c.reload = clampf(d.t, 0.0f, 1.0f); break;
             default: c.dead = true; c.t = d.t; c.dk = d.mode - 6; break;
         }
     }
@@ -532,6 +543,7 @@ Ctl makeCtl(const Enemy& e, float time) {
 Mat4 scaleM(float x, float y, float z) { return Mat4::scaling(Vec3(x, y, z)); }
 
 struct Fn { const std::function<void(const Mat4&, int)>* cb; };
+bool g_armDbg = false;
 
 float ease(float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); }
 
@@ -598,6 +610,31 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // knife swing progress 0..1 (rusher melee), -1 = not swinging
     const float knifeSw = (gd.knife && c.swingT > 0.0f && !c.dead) ? 1.0f - clampf(c.swingT / 0.50f, 0.0f, 1.0f) : -1.0f;
 
+    // ---- zombie body language: per kind table + per body personality from the seed (arm heights, head tilt, shuffle side)
+    //                          reach hand  splay swing hunch sway  headDrop lurch
+    struct ZPose { float reach, hand, splay, swing, hunch, sway, headDrop, lurch; };
+    static const ZPose ZP[ZK_COUNT] = {
+        {0.90f, 0.00f, 0.15f, 0.07f, 0.24f, 1.0f, 0.30f, 0.060f},   // shambler: arms out in front, hunched, head lolling
+        {0.30f, 0.00f, 0.10f, 0.34f, 0.40f, 0.8f, 0.10f, 0.030f},   // runner: arms pump, torso dives forward
+        {0.55f, -0.04f, 0.38f, 0.12f, 0.26f, 1.7f, 0.18f, 0.050f}, // brute: wide heavy arms, big sway
+        {0.50f, 0.10f, 0.05f, 0.05f, 0.30f, 0.9f, 0.34f, 0.040f},  // spitter: hands to the chest, neck craned
+        {0.35f, -0.06f, 0.45f, 0.08f, 0.12f, 1.4f, 0.10f, 0.030f}, // tank: arms hang wide
+        {0.75f, 0.05f, 0.10f, 0.14f, 0.18f, 1.0f, 0.15f, 0.080f},  // exploder: frantic, jerky
+        {0.00f, 0.00f, 0.20f, 0.00f, 0.00f, 1.0f, 0.00f, 0.000f},  // crawler: own pose
+        {0.60f, 0.00f, 0.42f, 0.10f, 0.20f, 1.5f, 0.22f, 0.050f},  // host: bulky, arms open
+        {0.45f, 0.00f, 0.12f, 0.30f, 0.34f, 0.9f, 0.14f, 0.070f},  // volatile
+        {0.95f, 0.04f, 0.20f, 0.05f, 0.18f, 1.0f, 0.20f, 0.040f},  // anchor: reaches
+        {0.65f, 0.00f, 0.15f, 0.12f, 0.22f, 1.0f, 0.22f, 0.050f}}; // teleporter
+    const ZPose& zp = ZP[c.zombie ? clampInt(c.zk, 0, ZK_COUNT - 1) : 0];
+    const bool zb = c.zombie && !c.dead;
+    const bool crawl = zb && c.zk == ZK_CRAWLER;
+    float zr0 = 0.5f, zr1 = 0.5f, zr2 = 0.5f, zr3 = 0.5f;
+    if (c.zombie) {
+        unsigned zh = hashU((unsigned)(c.seed * 997.0f) + 12345u);
+        zr0 = (zh & 255) / 255.0f; zr1 = ((zh >> 8) & 255) / 255.0f; zr2 = ((zh >> 16) & 255) / 255.0f; zr3 = ((zh >> 24) & 255) / 255.0f;
+    }
+    const float riseU = c.rise < 1.0f ? 1.0f - c.rise : 0.0f;       // 1 at the start of the rise, 0 when upright
+
     auto emit = [&](const Mat4& m, int part, int skipSlots = 0) {
         if (!cb) return;
         Mat4 model = m;
@@ -654,6 +691,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // ---------------- locomotion parameters
     float amp = c.dead ? 0.0f : c.amp;
     float aim = c.dead ? 0.0f : c.aim;
+    float reloadW = 0.0f;                  // reload gesture: weapon drops a little, the support hand goes to the belt for a fresh magazine and returns
+    if (!c.dead && !c.zombie && c.reload >= 0.0f) { float r = c.reload; reloadW = r < 0.25f ? ease(r / 0.25f) : (r < 0.70f ? 1.0f : 1.0f - ease((r - 0.70f) / 0.30f)); aim *= 1.0f - 0.55f * reloadW; }
     float ph = c.phase;
     float s = std::sin(ph), co = std::cos(ph);
     float time2 = c.time;
@@ -683,9 +722,26 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         if (limpSide > 0) { thL *= f; kL *= 1.0f - 0.5f * limp; } else { thR *= f; kR *= 1.0f - 0.5f * limp; }
     }
 
+    // zombie shuffle: one foot barely lifts (drags), the side and amount are part of the body's personality; only the foot lift changes, never the
+    // foot path, so a planted foot still does not skate
+    float zDragL = 0.0f, zDragR = 0.0f;
+    if (zb && !crawl) {
+        float dg = (0.25f + 0.65f * zr2) * (1.0f - smoothstepf(0.5f, 1.0f, amp)) * (c.zk == ZK_RUNNER || c.zk == ZK_VOLATILE ? 0.3f : 1.0f);
+        if (zr3 < 0.5f) zDragL = dg; else zDragR = dg;
+    }
+    if (crawl) {            // crawler: hips low, thighs trailing, knees folded; the legs only paddle
+        float cs = 0.32f * amp * sw;
+        thL = -0.50f + cs; thR = -0.50f - cs;
+        kL = 1.15f + 0.45f * amp * std::max(0.0f, co) + 0.10f * std::sin(c.time * 1.3f + c.seed);
+        kR = 1.15f + 0.45f * amp * std::max(0.0f, -co) + 0.10f * std::sin(c.time * 1.3f + c.seed + 2.0f);
+    }
+
+    // soldier crouch (cover / hiding): thighs forward, knees folded, the pelvis drops through the leg lengths below
+    const float crE = (c.dead || c.zombie) ? 0.0f : c.crouch * (1.0f - smoothstepf(0.10f, 0.40f, amp));
+    if (crE > 0.0f) { thL += 0.85f * crE; thR += 0.85f * crE; kL += 1.70f * crE; kR += 1.70f * crE; }
     float bump = 0.0f;
     if (c.dead) {
-        bump = std::sin(PI * clampf(tD / 0.95f, 0.0f, 1.0f));
+        bump =std::sin(PI * clampf(tD / 0.95f, 0.0f, 1.0f));
         float settle = ease(tD / 1.0f);
         thL = (0.55f + 0.2f * (float)(c.dk == 1)) * bump - 0.10f * settle;
         thR = -0.25f * bump + 0.05f * settle * sgnRoll;
@@ -702,17 +758,17 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float pelvisY;
     {
         const float LMAX = THIGH + SHIN;
-        float wb = c.dead ? 0.0f : smoothstepf(0.05f, 0.25f, amp);
+        float wb = (c.dead || crawl) ? 0.0f : smoothstepf(0.05f, 0.25f, amp);
         float dLo = THIGH * std::cos(thL) + SHIN * std::cos(thL - kL);
         float dRo = THIGH * std::cos(thR) + SHIN * std::cos(thR - kR);
         float Dold = std::max(dLo, dRo);
         if (wb > 0.0f) {
             float w = smoothstepf(-0.2f, 0.2f, co);                    // 0: left leg carries, 1: right leg carries
-            float Dn = lerpf(LMAX * std::cos(thL), LMAX * std::cos(thR), w);
+            float Dn = lerpf(LMAX * std::cos(thL), LMAX * std::cos(thR), w) - c.slope * lerpf(LMAX * std::sin(thL), LMAX * std::sin(thR), w);   // (slope: the stance foot stands on ground that rises / falls with its forward offset)
             float H = 0.085f + 0.040f * amp;                           // peak foot lift of the swing leg
             auto legIK = [&](float th0, float lift, float drag, float& th, float& k) {
                 float X = LMAX * std::sin(th0);
-                float Dy = Dn - H * lift * (1.0f - 0.5f * drag);
+                float Dy = Dn - c.slope * X - H * lift * (1.0f - 0.5f * drag);
                 float L = clampf(std::sqrt(X * X + Dy * Dy), 0.2f, LMAX - 1e-4f);
                 float phi = std::atan2(X, Dy);
                 float al = std::acos(clampf((THIGH * THIGH + L * L - SHIN * SHIN) / (2.0f * THIGH * L), -1.0f, 1.0f));
@@ -722,8 +778,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             };
             bool limpL = limpSide < 0.0f;
             float thLn, kLn, thRn, kRn;
-            legIK(thL, std::max(0.0f, co), limpL ? limp : 0.0f, thLn, kLn);
-            legIK(thR, std::max(0.0f, -co), limpL ? 0.0f : limp, thRn, kRn);
+            legIK(thL, std::max(0.0f, co), std::max(limpL ? limp : 0.0f, zDragL), thLn, kLn);
+            legIK(thR, std::max(0.0f, -co), std::max(limpL ? 0.0f : limp, zDragR), thRn, kRn);
             thL = lerpf(thL, thLn, wb); kL = lerpf(kL, kLn, wb);
             thR = lerpf(thR, thRn, wb); kR = lerpf(kR, kRn, wb);
             pelvisY = ANKLE + lerpf(Dold, Dn, wb);
@@ -731,7 +787,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             pelvisY = ANKLE + Dold;
         }
     }
-    float sway = 0.022f * amp * s;
+    const float zsw = c.zombie ? (crawl ? 1.6f : zp.sway) : 1.0f;      // hip sway scale (brutes / tanks lumber)
+    float sway = 0.022f * amp * s;                  // (pelvis translation / roll stay unscaled: the stance foot is attached to it and must not skate)
     float pyaw = 0.11f * amp * s * swingSign;
     float proll = 0.035f * amp * co * swingSign + 0.07f * limp * limpSide;
     float hitK = c.hit * (c.hitAmt > 0.0f ? c.hitAmt : 0.6f);          // flinch strength (damage dependent)
@@ -754,6 +811,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         float toe = shinFwd * 0.0f;
         float tl = shinFwd;      // heel strike / toe-off follow the shin, which equals the thigh for a straight stance leg
         if (tl > 0) toe = tl * 0.30f * amp; else toe = tl * 0.55f * amp;
+        toe += clampf(c.slope, -0.5f, 0.5f) * (c.dead ? 0.0f : 1.0f);      // foot lies flat on the slope
         if (c.dead) toe = -0.4f * ease(tD / 0.9f);
         Mat4 ankle = knee * T(0, -SHIN, 0) * RX(-shinFwd + toe);
         emit(th, P_THIGH);
@@ -765,9 +823,25 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
 
     // torso
     float twist = -1.5f * pyaw - 0.20f * aim + hitK * 0.38f * hbx;
-    float pitchT = -c.leanF * 0.9f + 0.012f * breath - c.kick * 0.04f + hitK * 0.34f * hbz + 0.04f * amp * std::cos(2 * ph + 0.4f)
+    float pitchT = -0.22f * crE - c.leanF * 0.9f + 0.012f * breath - c.kick * 0.04f + hitK * 0.34f * hbz + 0.04f * amp * std::cos(2 * ph + 0.4f)
                    + 0.12f * startle;
     float rollT = -c.lean + 0.012f * std::sin(time2 * 1.1f + c.seed) - proll * 0.8f - hitK * 0.26f * hbx;
+    twist += c.spY;                                                    // spine counter-rotation lag on turns (spring)
+    if (zb) {
+        twist += 0.20f * aim;                                          // (zombies do not shoulder a rifle)
+        float hunch = zp.hunch * (0.75f + 0.5f * zr0);
+        pitchT -= hunch + zp.lurch * amp * std::sin(2.0f * ph + 6.0f * zr1) + 0.9f * riseU * riseU;   // lumbering forward / back surge on every step
+        rollT += (zr1 - 0.5f) * 0.14f + zp.lurch * 1.2f * amp * std::sin(ph + 2.0f * zr0);
+        twist += zp.lurch * 2.0f * amp * std::sin(ph + 1.0f);
+        if (crawl) pitchT = -1.30f + 0.06f * std::sin(ph * 2.0f);
+        if (c.swP >= 0.0f) {        // melee: rear back, slam forward, recover (same timing as the arms)
+            float p = c.swP;
+            float wnd = p < 0.35f ? ease(p / 0.35f) : (p < 0.60f ? 1.0f - ease((p - 0.35f) / 0.25f) : 0.0f);
+            float stk = p >= 0.35f && p < 0.85f ? std::sin((p - 0.35f) / 0.50f * PI) : 0.0f;
+            pitchT += 0.30f * wnd - 0.45f * stk;
+            twist += 0.25f * wnd - 0.30f * stk;
+        }
+    }
     if (c.dead) {
         float sb = ease(tD / 0.35f);
         pitchT += 0.45f * sb * (c.dk == 1 ? -1.0f : 1.0f) * 0.0f + (c.dk == 1 ? 0.55f : -0.45f) * ease(tD / 0.5f);
@@ -780,7 +854,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         twist += 0.45f * wnd - 0.35f * stk;
         pitchT += 0.34f * stk - 0.10f * wnd;
     }
-    Mat4 torsoM = pelvisM * T(0, 0.02f, 0) * RY(twist) * RX(pitchT) * RZ(rollT);
+    const Mat4 torsoL = T(0, 0.02f, 0) * RY(twist) * RX(pitchT) * RZ(rollT);   // torso frame relative to the pelvis
+    Mat4 torsoM = pelvisM * torsoL;
     emit(torsoM, P_TORSO, (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0);
     if (L.pack == 1) emit(torsoM, P_PACK1);
     else if (L.pack == 2) emit(torsoM, P_PACK2);
@@ -803,9 +878,18 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
                + c.headSnap * 0.75f * clampf(hbz * 1.6f, -1.0f, 1.0f) - 0.10f * startle;
     float hy = -twist * 0.55f + 0.14f * std::sin(time2 * 0.65f + c.seed * 3.0f) * (1.0f - 0.8f * aim);
     float hr = -rollT * 0.7f - 0.06f * aim;
+    if (!c.dead) { hy += c.hdY; hp += c.hdP; }                          // head look-ahead / follow-through springs
+    if (zb) {                                                           // zombie head: lolls to one side, hangs forward, bobs with the stride
+        hp += 0.35f * pitchT - zp.headDrop * (0.4f + 0.9f * zr1);       // (undo most of the level-head compensation above, then droop)
+        hr += (zr2 - 0.5f) * 0.55f + 0.08f * amp * std::sin(ph + zr3 * 6.0f);
+        hy += (zr0 - 0.5f) * 0.35f;
+        if (crawl) hp = -pitchT * 0.85f + 0.08f * std::sin(c.time * 2.0f + c.seed);   // crawler keeps its face up toward the prey
+        if (c.swP >= 0.0f && c.swP > 0.4f && c.swP < 0.8f) hp -= 0.25f;   // head follows the strike
+    }
     if (c.dead) {
         float lb = ease(tD / 0.6f);
         hp += (c.dk == 1 ? -0.5f : 0.55f) * lb; hr += 0.3f * sgnRoll * lb; hy += 0.35f * sgnRoll * lb;
+        if (tD > 0.80f) { float sv = std::exp(-5.5f * (tD - 0.80f)) * std::sin(20.0f * (tD - 0.80f)); hp += 0.16f * sv; hr += 0.10f * sv * sgnRoll; }   // head rebounds off the ground (damped spring)
     }
     // Scale the head, helmet, type gear and face together about the neck attachment.
     Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
@@ -866,8 +950,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    emit(rifleM, gd.part);
-    if (gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
+    if (!c.zombie) emit(rifleM, gd.part);
+    if (!c.zombie && gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
     if (c.flash > 0.0f && !c.dead && !gd.knife) {
         Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
         (*cb)(fm, ENEMY_FLASH_ID);
@@ -877,7 +961,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     for (int side = 0; side < 2; side++) {
         float sg = side == 0 ? 1.0f : -1.0f;   // +X = right
         Vec3 S = torsoM.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
-        Vec3 pole = torsoM.transformDir(Vec3(sg * 0.55f, -1.0f, 0.35f));
+        Vec3 pole = c.zombie ? torsoM.transformDir(Vec3(sg * 0.50f, -0.60f, 0.60f)) : torsoM.transformDir(Vec3(sg * 0.55f, -1.0f, 0.35f));   // (zombie elbows flare out and back: stable for overhead wind-ups and forward reaches)
         Vec3 grip, curlAxis;
         if (side == 0) {
             grip = rifleM.transformPoint(Vec3(0.0f, -0.050f, 0.0f));
@@ -890,6 +974,41 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             grip = rifleM.transformPoint(gd.lgrip);
             curlAxis = rifleM.transformDir(gd.lcurlY ? Vec3(0, 1, 0) : Vec3(0, 0, 1));
         }
+        if (c.zombie) {        // zombie arms: no rifle, the hand target lives in the pelvis frame (independent of the hunch)
+            const float R = clampf(c.reach, 0.0f, 1.0f);
+            const float ps = side == 0 ? 0.0f : PI;                    // arms counter-swing against each other
+            float rr = clampf(R + ((side == 0 ? zr0 : zr1) - 0.5f) * 0.45f, 0.0f, 1.0f);   // each arm sits at its own height
+            if (c.zk == ZK_ANCHOR || c.zk == ZK_SHAMBLER) rr = side == 0 ? rr : clampf(rr * (0.55f + 0.45f * zr2), 0.0f, 1.0f);
+            // all targets are offsets from the shoulder (pelvis-frame axes): the arm never folds into the shoulder, so the 2-bone IK stays well conditioned and the elbow never flips
+            const Vec3 shL = torsoL.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
+            float dx = sg * (0.02f + 0.10f * zp.splay + 0.03f * (side == 0 ? zr1 : zr0));
+            Vec3 hang = shL + Vec3(dx, -0.46f - 0.03f * zr2, 0.03f + 0.10f * zp.swing * amp * std::sin(ph + ps));
+            Vec3 reachP = shL + Vec3(dx * 0.4f - sg * 0.04f, zp.hand + 0.06f * (zr3 - 0.5f), -0.50f - 0.04f * zr2);
+            Vec3 hp3 = lerp(hang, reachP, rr);
+            hp3.z += zp.swing * amp * 0.9f * std::sin(ph + ps) * (1.0f - 0.7f * rr);       // arm swing
+            hp3.y += 0.10f * zp.swing * amp * std::max(0.0f, std::cos(ph + ps)) + 0.012f * std::sin(c.time * 3.1f + c.seed * 5.0f + ps);
+            hp3.x += sg * 0.03f * std::sin(c.time * 1.9f + c.seed * 3.0f + ps);                    // loose, grasping wobble
+            if (c.zk == ZK_EXPLODER || c.zk == ZK_VOLATILE) hp3.y += 0.06f * std::sin(c.time * 17.0f + ps) * amp;   // frantic
+            if (crawl) {                // hands drag / claw the ground in front of the head, alternating with the stride
+                float lift = std::max(0.0f, std::cos(ph + ps));
+                hp3 = Vec3(sg * 0.30f, -pelvisY * 0.92f + 0.06f + 0.20f * lift * amp, -0.80f + 0.34f * std::sin(ph + ps) * (0.3f + 0.7f * amp));
+            }
+            if (c.swP >= 0.0f && !crawl) {                              // wind-up overhead, slam, recover
+                float p = c.swP;
+                Vec3 wind = shL + Vec3(-sg * 0.04f, 0.50f, -0.05f), strike = shL + Vec3(-sg * 0.04f, -0.08f, -0.52f);
+                if (p < 0.35f)      hp3 = lerp(hp3, wind, ease(p / 0.35f));
+                else if (p < 0.60f) hp3 = lerp(wind, strike, ease((p - 0.35f) / 0.25f));
+                else                hp3 = lerp(strike, lerp(hang, reachP, rr), ease((p - 0.60f) / 0.40f));
+            } else if (c.swP >= 0.0f && crawl) {
+                float p = c.swP, k = std::sin(p * PI);
+                hp3.z -= 0.30f * k; hp3.y += 0.30f * k * (p < 0.5f ? 1.0f : 0.4f);
+            }
+            if (riseU > 0.0f) { hp3.y = lerpf(hp3.y, 0.35f, riseU); hp3.z = lerpf(hp3.z, -0.55f, riseU); }   // clawing up out of the ground
+            grip = pelvisM.transformPoint(hp3);
+            curlAxis = torsoM.transformDir(Vec3(1, 0, 0));
+        }
+        if (reloadW > 0.0f && side == 1 && !gd.knife && !c.zombie)
+            grip = lerp(grip, torsoM.transformPoint(Vec3(-0.12f, 0.02f + 0.04f * std::sin(c.time * 14.0f) * reloadW, -0.20f)), reloadW);
         Vec3 target = grip;
         if (c.dead) {
             float w = ease(tD / 0.5f);
@@ -1097,8 +1216,20 @@ Vec3 enemyMuzzleWorld(const Enemy& e, float time) {
     return m;
 }
 
+// Critically damped (zeta = 1) or under-damped (zeta < 1) spring: implicit integration, unconditionally stable, C1 continuous, so a target that jumps never pops the pose.
+static inline void springCD(float& x, float& v, float target, float omega, float dt, float zeta = 1.0f) {
+    float f = 1.0f + 2.0f * dt * zeta * omega, oo = omega * omega, hoo = dt * oo, hhoo = dt * hoo;
+    float inv = 1.0f / (f + hhoo);
+    float nx = (f * x + dt * v + hhoo * target) * inv;
+    v = (v + hoo * (target - x)) * inv;
+    x = nx;
+}
+
 void enemyAnimUpdate(Enemy& e, float dt, float time) {
     dt = clampf(dt, 1.0f / 240.0f, 0.1f);
+    if (!(e.pos.x == e.pos.x) || !(e.pos.y == e.pos.y) || !(e.pos.z == e.pos.z)) e.pos = e.animPos;      // NaN guard: a bad position must never reach the pose
+    if (!(e.yaw == e.yaw)) e.yaw = e.animYaw;
+    e.animAge += dt;
     if (!e.animInit) {
         e.animInit = true;
         e.animPos = e.pos;
@@ -1162,16 +1293,50 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     }
     float leanT = clampf(sv * 0.045f, -0.16f, 0.16f);
     float leanFT = clampf(fv * 0.030f, -0.12f, 0.14f);
-    e.animLean += (leanT - e.animLean) * std::min(1.0f, dt * 6.0f);
-    e.animLeanF += (leanFT - e.animLeanF) * std::min(1.0f, dt * 6.0f);
+    springCD(e.animLean, e.animLeanV, leanT, 7.0f, dt);               // lean into strafing / acceleration: critically damped (no kink at the start / end of a move)
+    springCD(e.animLeanF, e.animLeanFV, leanFT, 7.0f, dt);
     float aimT = (e.alive && (e.passive || e.burstLeft > 0 || e.muzzleFlash > 0.0f || e.reaction <= 0.0f || e.alertT > 0.0f)) ? 1.0f : 0.0f;
-    e.animAim += (aimT - e.animAim) * std::min(1.0f, dt * 5.0f);
-    float kickT = e.muzzleFlash > 0.0f ? 1.0f : 0.0f;
-    if (kickT > e.animKick) e.animKick = kickT;
-    else e.animKick = std::max(0.0f, e.animKick - dt * 9.0f);
+    springCD(e.animAim, e.animAimV, aimT, 7.5f, dt);                   // weapon raise / lower blend
+    e.animAim = clampf(e.animAim, 0.0f, 1.0f);
+    float kickT = e.muzzleFlash > 0.0f ? 1.0f : 0.0f;                  // recoil: snaps up with the shot, then springs home with a small overshoot
+    if (kickT > e.animKick) { e.animKick = kickT; e.animKickV = 0.0f; }
+    else springCD(e.animKick, e.animKickV, 0.0f, 24.0f, dt, 0.55f);
+    e.animKick = clampf(e.animKick, -0.35f, 1.0f);
+    // melee swing length latch (progress = 1 - swingT / animSwMax)
+    if (e.swingT > e.animSwPrev + 0.001f) e.animSwMax = e.swingT;
+    e.animSwPrev = e.swingT;
+    // zombie arm raise: hang while idle, reach out as it moves / hunts; critically damped so a state change never snaps the arms
+    {
+        float reachT = 0.0f;
+        if (e.zombie && e.alive) {
+            static const float RB[ZK_COUNT] = {0.90f, 0.30f, 0.55f, 0.50f, 0.35f, 0.75f, 0.0f, 0.60f, 0.45f, 0.95f, 0.65f};
+            float base = RB[clampInt(e.zKind, 0, ZK_COUNT - 1)];
+            reachT = base * (0.45f + 0.55f * smoothstepf(0.05f, 0.5f, e.animSpd));
+            if (e.swingT > 0.0f || e.attackT > -0.6f) reachT = std::max(reachT, std::min(1.0f, base + 0.2f));
+            if (e.passive && e.reaction < 90.0f) reachT *= 0.6f;      // (network clients mark replicas passive with reaction 99: they still act like live zombies)
+        }
+        springCD(e.animReach, e.animReachV, reachT, 6.0f, dt);
+        e.animReach = clampf(e.animReach, -0.2f, 1.2f);
+    }
+    // head leads a turn, then settles (looks ahead of the body); the spine twists against it a little later (spring lag = secondary motion)
+    springCD(e.animHdY, e.animHdYV, clampf(e.animTurn * 0.14f, -0.55f, 0.55f), 11.0f, dt, 0.7f);
+    springCD(e.animSpY, e.animSpYV, clampf(-e.animTurn * 0.06f, -0.25f, 0.25f), 8.0f, dt, 0.8f);
+    springCD(e.animHdP, e.animHdPV, 0.0f, 13.0f, dt, 0.5f);           // head follow-through after a hit
+    // ground slope (sampled by the game) and soldier crouch / reload gesture
+    springCD(e.animSlope, e.animSlopeV, clampf(e.animSlopeT, -0.6f, 0.6f), 9.0f, dt);
+    {
+        bool coverT = e.alive && !e.zombie && !e.passive && (e.ai == AI_HIDE || (e.ai == AI_TAKE_COVER && e.animSpd < 0.25f)) && e.type != ET_HEAVY && e.type != ET_BOSS;
+        springCD(e.animCrouch, e.animCrouchV, coverT ? 1.0f : 0.0f, 8.0f, dt);
+        e.animCrouch = clampf(e.animCrouch, 0.0f, 1.0f);
+        e.animReloadT = std::max(0.0f, e.animReloadT - dt);
+    }
+    if (e.hitFlash > e.animHitPrev + 0.001f) { e.animHdPV += 3.2f; e.animSpYV += 0.9f * ((e.seed * 13.0f - std::floor(e.seed * 13.0f)) - 0.5f); }
+    e.animHdP = clampf(e.animHdP, -0.6f, 0.6f);
     if (e.hitFlash > e.animHitPrev + 0.001f) e.animHit = 1.0f;
     e.animHitPrev = e.hitFlash;
     e.animHit = std::max(0.0f, e.animHit - dt * 3.2f);
+    springCD(e.animHitS, e.animHitSV, e.animHit, 34.0f, dt);
+    springCD(e.animSnapS, e.animSnapSV, e.headSnap, 38.0f, dt);
     if (e.alive && e.staggerT > 0.0f) e.animHit = std::max(e.animHit, std::min(1.0f, e.staggerT * 2.5f));   // D2: stagger holds the flinch pose and fades it out smoothly
     e.headSnap = std::max(0.0f, e.headSnap - dt * 4.5f);
     // minigun barrels: spin up while firing, wind down afterwards
@@ -1222,12 +1387,26 @@ float enemyRestSink(const Enemy& e) {
 
 // Foot-slide metric (D1, headless): walks a body of `type` at constant `speed` through enemyAnimUpdate and returns the mean
 // world speed (m/s) of a flat-planted ankle; maxOut gets the worst sample, samplesOut the number of planted samples.
+static float footSlideImpl(Enemy e, float speed, float* maxOut, int* samplesOut);
 float enemyFootSlideMetric(int type, float speed, float* maxOut, int* samplesOut) {
-    buildEnemyMeshes();
     Enemy e;
     e.type = type;
     e.scale = enemyScaleFor(type, false, 0);
     e.seed = 2.1f;
+    return footSlideImpl(e, speed, maxOut, samplesOut);
+}
+// Same measurement for a zombie kind (every kind walks through the same stride-matched gait; arms / torso / head personality must not skate the feet)
+float enemyFootSlideMetricZ(int zKind, float speed, float seed, float* maxOut, int* samplesOut) {
+    Enemy e;
+    e.zombie = true;
+    e.zKind = zKind;
+    e.scale = enemyScaleFor(0, true, zKind);
+    e.seed = seed;
+    e.passive = true;
+    return footSlideImpl(e, speed, maxOut, samplesOut);
+}
+static float footSlideImpl(Enemy e, float speed, float* maxOut, int* samplesOut) {
+    buildEnemyMeshes();
     e.pos = Vec3(0, 0, 0);
     e.yaw = 0;
     e.alive = true;
@@ -1381,4 +1560,56 @@ void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {
             addTriFix(b, a, a + 1, a + NU + 2);
             addTriFix(b, a, a + NU + 2, a + NU + 1);
         }
+}
+
+// Expression of the enemy face sheet (assets/faces.png, ids 0..19: 0 taunt 1 shout 2 cool 3 confused 4 smile 5 aiming 6 shot 7/8/9 dead 10 rage
+// 11 surprised 12 sneaky 13 laugh 14 drinking 15 sleeping 16 insult 17 scared 18 sad 19 final boss). Pure function of locally derived animation state
+// plus the synced base face / health / alive flags, so host and clients pick the same face; e.faceId stays the seeded base look.
+int enemyFaceFor(const Enemy& e) {
+    int base = clampInt(e.faceId, 0, 19);
+    if (!e.alive) return (base >= 7 && base <= 9) || base == 10 || base == 16 || base == 19 ? base : 7 + (int)(hashU((unsigned)(e.seed * 331.0f)) % 3u);
+    if (!e.zombie && e.type == ET_BOSS) return e.animHit > 0.45f ? 6 : (e.alertT > 0.0f || e.atkT > 0.0f ? 10 : 19);
+    if (e.animHit > 0.45f) return 6;                                             // shot / hurt
+    if (e.zombie) {
+        if (e.swingT > 0.0f) return 1;                                           // shouting as it strikes
+        return base;
+    }
+    if (e.alertT > 0.0f) return 11;                                              // first sight: surprised
+    float hp = e.maxHealth > 0.0f ? e.health / e.maxHealth : 1.0f;
+    if (e.animKick > 0.15f) return hp < 0.3f ? 10 : 1;                           // firing: shout (rage when badly hurt)
+    if (e.animAim > 0.65f) return hp < 0.3f ? 17 : 5;                            // aiming (scared when nearly dead)
+    if (e.passive && e.animAim < 0.1f && e.animSpd < 0.1f) return 15 - 3 * (int)(hashU((unsigned)(e.seed * 77.0f)) & 1u);   // unaware idle: sleeping / sneaky
+    return base;
+}
+
+// Pose signature for headless tests: every emitted part's origin and a point 0.3 m down its local -Y (limb direction) in world space.
+// Two consecutive frames of a continuous animation differ by a bounded amount in every entry.
+void enemyPoseSignature(const Enemy& e, float time, std::vector<Vec3>& out, std::vector<int>* partIds) {
+    buildEnemyMeshes();
+    out.clear(); if (partIds) partIds->clear();
+    std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
+        if (id >= P_COUNT * SL_COUNT) return;
+        int part = id / SL_COUNT, slot = id % SL_COUNT;
+        if (slot != SL_UNI && slot != SL_SKIN && slot != SL_BOOT) return;       // one entry per limb part is enough (skip the extra material slots)
+        if (part == P_RIFLE || part == P_SMG || part == P_SHOTGUN || part == P_SNIPER || part == P_MINIGUN || part == P_MGBARRELS || part == P_KNIFE) return;
+        if (partIds) { partIds->push_back(part); partIds->push_back(part); }
+        out.push_back(m.transformPoint(Vec3(0, 0, 0)));
+        out.push_back(m.transformPoint(Vec3(0, -0.3f, 0)));
+    };
+    poseEmit(e, time, false, &cb, nullptr);
+}
+
+// Headless: lowest boot ankle above a plane that rises `slope` per metre along world -Z (the walk direction of the tests); ~0 when a foot is planted.
+float enemyAnkleGroundGap(const Enemy& e, float time, float slope) {
+    buildEnemyMeshes();
+    float lowest = 1e9f;
+    int bi = 0;
+    std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
+        if (id >= P_COUNT * SL_COUNT || id / SL_COUNT != P_BOOT || id % SL_COUNT != SL_BOOT || bi > 1) return;
+        bi++;
+        Vec3 a = m.transformPoint(Vec3(0, 0, 0));
+        lowest = std::min(lowest, a.y - ANKLE * (e.scale > 0.05f ? e.scale : 1.0f) - slope * -a.z);
+    };
+    poseEmit(e, time, false, &cb, nullptr);
+    return lowest;
 }

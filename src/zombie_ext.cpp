@@ -138,3 +138,83 @@ void Game::updatePlayerRoot(float dt) {
     }
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Climbing to a player on a block / roof. canMelee's vertical gate means a zombie at the foot of the wall cannot hit someone above it, so:
+//   1. the nav graph already routes over stairs / ramps / mantle-height steps (aiMoveTo): if that reaches the player's level nothing here runs;
+//   2. otherwise (aiMoveTo ended on the nearest reachable base point: e.goalLevelMiss) shamblers and runners (two thirds of them, ladders are
+//      optional) walk to a ladder from Game::trav whose top lands near the player and climb it; brutes, crawlers, tanks and the other
+//      specials never use ladders (they keep the stairs-only nav);
+//   3. with no such ladder they stay gathered at the base point and spread out (zombieSpread). Spitters keep lobbing (dy limit) and tanks charge.
+// A ladder climb is scripted (no physics): approach point at the wall, rise 1.7 m/s, step onto the landing behind the lip.
+// e.climbLad = ladder index (-1 none); e.climbT < 0: walking to the ladder (counts down to a timeout), >= 0: on the ladder.
+// ---------------------------------------------------------------------------------------------------------------------
+static float zFlatDist(const Vec3& a, const Vec3& b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z)); }
+static Vec3 ladderFwd(int d) { return d == 0 ? Vec3(1, 0, 0) : d == 1 ? Vec3(-1, 0, 0) : d == 2 ? Vec3(0, 0, 1) : Vec3(0, 0, -1); }
+
+bool Game::zombieClimbThink(Enemy& e, float dt, const Vec3& tpos) {
+    if (trav.ladders.empty() || e.passive) return false;
+    if (e.climbLad >= 0) {
+        if (e.climbLad >= (int)trav.ladders.size()) { e.climbLad = -1; return false; }
+        const Ladder& L = trav.ladders[e.climbLad];
+        const Vec3 f = ladderFwd(L.dir);
+        if (e.climbT < 0.0f) {                                        // walking to the foot of the ladder
+            e.climbT -= dt;
+            Vec3 foot(L.pos.x - f.x * 0.55f, L.pos.y, L.pos.z - f.z * 0.55f);
+            if (e.climbT < -25.0f || std::fabs(tpos.y - L.top) > 2.5f) { e.climbLad = -1; e.climbT = 0; e.ladderChkT = 3.0f; return false; }
+            if (zFlatDist(e.pos, foot) < 0.7f && std::fabs(e.pos.y - L.pos.y) < 0.9f) { e.climbT = 0.0f; e.path.clear(); }
+            else { aiMoveTo(e, foot, e.speed, dt, 0.35f); return true; }
+        }
+        e.climbT += dt;
+        e.pos.x = L.pos.x - f.x * 0.45f; e.pos.z = L.pos.z - f.z * 0.45f;
+        e.pos.y = std::min(L.top, e.pos.y + 1.7f * dt);
+        e.yaw = std::atan2(-f.x, -f.z);
+        e.vel = Vec3(0, 0, 0); e.curSpd = 1.4f; e.stepped = true;
+        if (e.pos.y >= L.top - 0.001f || e.climbT > 9.0f) {          // top: step onto the landing behind the lip
+            Vec3 p = L.pos + f * (L.lip + 0.55f);
+            e.pos = Vec3(p.x, L.top, p.z);
+            e.climbLad = -1; e.climbT = 0; e.ladderChkT = 2.0f;
+            e.path.clear(); e.repathT = 0; e.stuckT = 0; e.stuckRef = e.pos; e.goalLevelMiss = false;
+        }
+        return true;
+    }
+    if (e.zKind != ZK_SHAMBLER && e.zKind != ZK_RUNNER) return false;             // brutes, crawlers, exploders: stairs only (tanks / specials never get here)
+    if (((unsigned)(e.seed * 977.0f)) % 3u == 0u) return false;                                // ladders are optional: a third of the horde never uses them
+    if (tpos.y - e.pos.y < 1.2f || !e.goalLevelMiss) return false;                 // same level, or the nav (stairs) does reach the target
+    e.ladderChkT -= dt;
+    if (e.ladderChkT > 0.0f) return false;
+    e.ladderChkT = 1.0f;
+    int best = -1;
+    float bs = 1.0e9f;
+    for (int i = 0; i < (int)trav.ladders.size(); i++) {
+        const Ladder& L = trav.ladders[i];
+        const Vec3 f = ladderFwd(L.dir);
+        if (std::fabs(L.top - tpos.y) > 1.5f || L.pos.y > e.pos.y + 1.0f) continue;
+        Vec3 land = L.pos + f * (L.lip + 0.55f); land.y = L.top;
+        float dl = zFlatDist(land, tpos);
+        if (dl > 30.0f) continue;
+        Vec3 foot(L.pos.x - f.x * 0.55f, L.pos.y, L.pos.z - f.z * 0.55f);
+        float de = zFlatDist(e.pos, foot);
+        if (nav.ready()) {
+            std::vector<Vec3> tmp;
+            if (!nav.findPath(e.pos, foot, tmp) || nav.lastPathPartial()) continue;                 // the foot of the ladder must be reachable on foot
+            std::vector<Vec3> up;
+            if (!nav.findPath(land, tpos, up) || nav.lastPathPartial()) continue;                   // ...and the roof must lead on to the player
+        } else if (de > 40.0f || std::fabs(L.pos.y - e.pos.y) > 1.0f) continue;
+        float sc = de + dl;
+        if (sc < bs) { bs = sc; best = i; }
+    }
+    if (best < 0) return false;
+    e.climbLad = best; e.climbT = -0.001f;
+    return false;                                                                   // next tick starts walking to it
+}
+
+void Game::zombieSpread(Enemy& e, float dt) {
+    Vec3 push(0, 0, 0);
+    for (const Enemy& o : enemies) {
+        if (&o == &e || !o.alive || !o.zombie) continue;
+        float dx = e.pos.x - o.pos.x, dz = e.pos.z - o.pos.z, d2 = dx * dx + dz * dz;
+        if (d2 < 1.5f * 1.5f && d2 > 1e-6f && std::fabs(o.pos.y - e.pos.y) < 1.5f) { float d = std::sqrt(d2); push += Vec3(dx / d, 0, dz / d) * ((1.5f - d) / 1.5f); }
+    }
+    if (length2(push) > 1e-4f) aiStep(e, push, e.speed * 0.55f * std::min(1.0f, length(push)), dt);
+}

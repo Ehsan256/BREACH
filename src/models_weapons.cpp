@@ -66,9 +66,14 @@ Mat4 fistFrame(const Vec3& wrist, const Vec3& curl, const Vec3& armDir) {
 // Contact conventions unchanged: the finger ring is centred on `wrist - armDir * 0.075 * s`, its axis is the frame X axis.
 // The hand is scaled by HAND_Q about that ring centre (viewmodel.cpp uses the same constant for the sleeve pivot).
 static const float HAND_Q = 1.3f;
+// Forearm foreshortening: arm length along its axis is scaled by this (the profile is compressed, not cut) so the visible
+// sleeve reads as a short forearm instead of a full-length arm; the elbow stays off-screen.
+static const float ARM_FORE = 1.0f;
+static bool g_skipFist = false;     // viewmodel gun builders skip the baked right hand (the articulated viewhand.cpp hand replaces it)
 
 void addFist(MeshBuilder& G, MeshBuilder& S, const Vec3& wrist, const Vec3& curl, const Vec3& armDir, float s,
              const Vec3& sleeveDir, float sleeveLen, bool trigger = false, bool flipX = false, bool thumbFwd = false) {
+    if (g_skipFist) return;
     Mat4 F = fistFrame(wrist, curl, armDir);
     const float q = HAND_Q, qr = 1.12f, Cy = -0.075f, sx = flipX ? -1.0f : 1.0f;   // flipX: mirrored hand (thumb / index on the -X side)           // overall hand scale, finger-ring scale, ring centre (frame Y)
     auto PQ = [&](float x, float y, float z) { return F.transformPoint(Vec3(x * sx * q, Cy + (y - Cy) * q, z * q) * s); };
@@ -125,7 +130,7 @@ void addFist(MeshBuilder& G, MeshBuilder& S, const Vec3& wrist, const Vec3& curl
     auto ringAt = [&](float t, float a, float b, float shade = 1.0f, float n = 2.4f) {
         float u = t / ARM;
         Ring r;
-        r.c = base + sd * (t * k) - vz * (0.16f * u * u * k) + ux * (0.05f * u * u * k);     // gentle bend toward the elbow
+        r.c = base + sd * (t * k * ARM_FORE) - vz * (0.16f * u * u * k) + ux * (0.05f * u * u * k);     // gentle bend toward the elbow
         float th = lerpf(1.15f, 1.56f, smoothstepf(0.05f, 0.20f, t));      // slim wrist/gauntlet -> muscular forearm
         r.u = ux; r.v = vz; r.a = a * k * th; r.b = b * k * th; r.n = n; r.shade = shade;
         return r;
@@ -270,7 +275,7 @@ void buildM4(MeshBuilder* b) {
 // ---------------------------------------------------------------- G22 pistol (slide is in vmExtra[1])
 void buildG22(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
-    Vec3 black = BLACK;
+    Vec3 black(0.17f, 0.18f, 0.195f);      // polymer frame: dark grey, stippled by the texture (viewmodel.cpp handgun maps)
     // frame
     pil(BK, Vec3(0, -0.006f, -0.30f), Vec3(0.043f, 0.034f, 0.285f), black, 0.010f, 3.4f);
     // grip frame (its lower part is the separate magazine mesh, see buildViewMagazine)
@@ -281,6 +286,18 @@ void buildG22(MeshBuilder* b) {
     pil(BK, Vec3(0, -0.034f, -0.245f), Vec3(0.007f, 0.022f, 0.008f), black, 0.003f, 3.0f, RX(0.3f));
     pil(MT, Vec3(0.022f, -0.004f, -0.265f), Vec3(0.004f, 0.012f, 0.040f), METAL, 0.002f, 3.0f);   // slide stop
     pil(BK, Vec3(0, -0.012f, -0.43f), Vec3(0.030f, 0.020f, 0.080f), black, 0.006f, 3.4f);          // rail dust cover tip
+    {   // small parts: steel pins / takedown lever / mag release, rail grooves, magwell flare, beavertail
+        Vec3 pin(0.30f, 0.31f, 0.33f), groove(0.05f, 0.05f, 0.055f);
+        cylX(MT, -0.019f, -0.205f, -0.0232f, 0.0232f, 0.0022f, pin, 8);                // trigger pin
+        cylX(MT, -0.016f, -0.318f, -0.0226f, 0.0226f, 0.0022f, pin, 8);                // locking block pin
+        cylX(MT, -0.004f, -0.205f, 0.0, 0.0258f, 0.0030f, pin * 1.1f, 10);             // takedown lever
+        pil(MT, Vec3(0.0228f, -0.035f, -0.2175f), Vec3(0.004f, 0.010f, 0.011f), pin, 0.0012f, 3.0f);   // mag catch
+        for (int sd : {-1, 1}) for (int k = 0; k < 2; k++)                              // accessory rail grooves (dust cover)
+            pil(BK, Vec3(sd * 0.0216f, -0.0105f, -0.385f - k * 0.034f), Vec3(0.0016f, 0.0040f, 0.020f), groove, 0.0006f, 3.0f);
+        pil(BK, Vec3(0, -0.0125f, -0.346f), Vec3(0.0425f, 0.0035f, 0.036f), groove, 0.001f, 3.0f);   // trigger guard / frame seam shadow
+        pil(BK, Vec3(0, -0.123f, -0.215f), Vec3(0.050f, 0.012f, 0.082f), black * 1.15f, 0.005f, 3.0f, RX(-0.34f));   // magwell flare
+        pil(BK, Vec3(0, 0.000f, -0.120f), Vec3(0.040f, 0.020f, 0.040f), black, 0.008f, 3.2f);        // beavertail
+    }
     // right hand
     Vec3 hole(0.002f, -0.092f, -0.182f);
     Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
@@ -290,20 +307,40 @@ void buildG22(MeshBuilder* b) {
 }
 
 void buildG22Slide(MeshBuilder& m) {
-    Vec3 steel(0.30f, 0.31f, 0.33f);
+    Vec3 steel(0.165f, 0.175f, 0.195f);      // nitrided slide: dark grey, matte (the texture adds grain and edge wear)
     exz(m, {Sec(0.138f, .0225f, .0235f, 0, 0.0345f, 3.8f), Sec(0.152f, .0252f, .0268f, 0, 0.0345f, 3.8f),
             Sec(0.40f, .0252f, .0268f, 0, 0.0345f, 3.8f), Sec(0.44f, .0238f, .0255f, 0, 0.0345f, 3.8f),
             Sec(0.458f, .0185f, .0210f, 0, 0.0345f, 3.8f)}, steel, 22);
-    Vec3 dk(0.13f, 0.135f, 0.14f);
-    for (int i = 0; i < 6; i++) {
+    Vec3 dk(0.06f, 0.062f, 0.066f), mark(0.62f, 0.62f, 0.60f), wht(1.05f, 1.05f, 1.0f);
+    for (int i = 0; i < 6; i++) {          // rear serrations
         float z = -0.158f - i * 0.0125f;
         pil(m, Vec3(0.0252f, 0.034f, z), Vec3(0.004f, 0.036f, 0.0055f), dk, 0.001f, 3.0f);
         pil(m, Vec3(-0.0252f, 0.034f, z), Vec3(0.004f, 0.036f, 0.0055f), dk, 0.001f, 3.0f);
     }
-    pil(m, Vec3(0.0245f, 0.047f, -0.285f), Vec3(0.004f, 0.016f, 0.060f), dk * 0.5f, 0.001f, 3.0f);   // ejection port
+    for (int i = 0; i < 4; i++) {          // front serrations
+        float z = -0.372f - i * 0.0115f;
+        pil(m, Vec3(0.0252f, 0.034f, z), Vec3(0.004f, 0.030f, 0.0050f), dk, 0.001f, 3.0f);
+        pil(m, Vec3(-0.0252f, 0.034f, z), Vec3(0.004f, 0.030f, 0.0050f), dk, 0.001f, 3.0f);
+    }
+    pil(m, Vec3(0.0250f, 0.047f, -0.285f), Vec3(0.005f, 0.018f, 0.062f), dk * 0.45f, 0.001f, 3.0f);   // ejection port (dark recess)
+    pil(m, Vec3(0.0253f, 0.049f, -0.268f), Vec3(0.002f, 0.004f, 0.012f), Vec3(0.30f, 0.27f, 0.20f), 0.0006f, 3.0f);   // extractor / chamber hint
+    // engraved marking on the left flank (bars standing in for the maker's text)
+    const float lens[] = {0.030f, 0.018f, 0.024f, 0.012f};
+    for (int k = 0; k < 4; k++)
+        pil(m, Vec3(-0.0254f, 0.043f - 0.0045f * (k % 2), -0.205f - 0.040f * (k / 2)), Vec3(0.0012f, 0.0028f, lens[k]), mark, 0.0005f, 3.0f);
+    pil(m, Vec3(-0.0254f, 0.026f, -0.40f), Vec3(0.0012f, 0.0035f, 0.020f), mark, 0.0005f, 3.0f);
+    pil(m, Vec3(0, 0.0618f, -0.30f), Vec3(0.012f, 0.0016f, 0.30f), steel * 1.15f, 0.0005f, 3.0f);   // flat top strap
+    // sights: dovetailed posts with white dots, rear notch between two blocks
     pil(m, Vec3(0, 0.0655f, -0.436f), Vec3(0.009f, 0.012f, 0.014f), dk, 0.003f, 3.0f);             // front sight
-    pil(m, Vec3(0, 0.0655f, -0.150f), Vec3(0.022f, 0.012f, 0.014f), dk, 0.003f, 3.0f);             // rear sight
-    cylz(m, 0, 0.0345f, -0.455f, -0.470f, 0.0115f, Vec3(0.9f, 0.95f, 1.0f), 14);                    // barrel crown
+    pil(m, Vec3(0, 0.0675f, -0.4288f), Vec3(0.0042f, 0.0042f, 0.0016f), wht, 0.0006f, 3.0f);       // front dot (on the shooter-facing face)
+    for (int sd : {-1, 1}) {
+        pil(m, Vec3(sd * 0.0078f, 0.0655f, -0.150f), Vec3(0.0070f, 0.012f, 0.014f), dk, 0.002f, 3.0f);   // rear sight (notch between)
+        pil(m, Vec3(sd * 0.0078f, 0.0665f, -0.1425f), Vec3(0.0038f, 0.0038f, 0.0014f), wht, 0.0006f, 3.0f);   // rear dots
+    }
+    cylz(m, 0, 0.0345f, -0.1384f, -0.1368f, 0.0034f, Vec3(0.02f, 0.02f, 0.02f), 10);                    // firing pin hole in the rear plate
+    pil(m, Vec3(0, 0.0345f, -0.1378f), Vec3(0.030f, 0.0016f, 0.0016f), dk, 0.0004f, 3.0f);             // rear plate seam
+    cylz(m, 0, 0.0345f, -0.455f, -0.470f, 0.0115f, Vec3(0.55f, 0.57f, 0.60f), 14);                    // barrel crown (bare steel)
+    cylz(m, 0, 0.0345f, -0.4698f, -0.4705f, 0.0062f, Vec3(0.02f, 0.02f, 0.02f), 12);                   // bore
 }
 
 // ---------------------------------------------------------------- M134 minigun
@@ -651,14 +688,27 @@ void buildAK(MeshBuilder* b) {
 // ---------------------------------------------------------------- Desert Eagle (slide is vmExtra[9], muzzle z -0.56)
 void buildDeagle(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
-    Vec3 black = BLACK;
-    pil(BK, Vec3(0, -0.004f, -0.32f), Vec3(0.050f, 0.040f, 0.32f), black, 0.011f, 3.4f);
-    pil(BK, Vec3(0, -0.0728f, -0.1915f), Vec3(0.046f, 0.105f, 0.076f), black, 0.014f, 3.2f, RX(-0.34f));
-    pil(BK, Vec3(0, -0.018f, -0.16f), Vec3(0.050f, 0.045f, 0.064f), black, 0.010f, 3.2f);
-    tube(BK, {Vec3(0, -0.022f, -0.30f), Vec3(0, -0.052f, -0.286f), Vec3(0, -0.058f, -0.246f), Vec3(0, -0.036f, -0.218f)},
-         {0.0042f, 0.0042f, 0.0042f, 0.0042f}, black, 8);
-    pil(BK, Vec3(0, -0.036f, -0.252f), Vec3(0.008f, 0.024f, 0.009f), black, 0.003f, 3.0f, RX(0.3f));
-    pil(MT, Vec3(0.024f, -0.002f, -0.27f), Vec3(0.004f, 0.012f, 0.044f), METAL, 0.002f, 3.0f);
+    Vec3 poly(0.17f, 0.17f, 0.165f);                        // checkered polymer grip (texture)
+    Vec3 steel(0.25f, 0.26f, 0.28f), pin(0.36f, 0.37f, 0.39f), groove(0.07f, 0.07f, 0.075f);   // steel frame, same finish as the slide
+    pil(MT, Vec3(0, -0.004f, -0.32f), Vec3(0.050f, 0.040f, 0.32f), steel, 0.011f, 3.4f);          // frame (steel)
+    pil(BK, Vec3(0, -0.0728f, -0.1915f), Vec3(0.046f, 0.105f, 0.076f), poly, 0.014f, 3.2f, RX(-0.34f));
+    pil(MT, Vec3(0, -0.018f, -0.16f), Vec3(0.050f, 0.045f, 0.064f), steel, 0.010f, 3.2f);
+    tube(MT, {Vec3(0, -0.022f, -0.30f), Vec3(0, -0.052f, -0.286f), Vec3(0, -0.058f, -0.246f), Vec3(0, -0.036f, -0.218f)},
+         {0.0042f, 0.0042f, 0.0042f, 0.0042f}, steel * 0.95f, 8);                                  // trigger guard
+    pil(MT, Vec3(0, -0.036f, -0.252f), Vec3(0.008f, 0.024f, 0.009f), pin, 0.003f, 3.0f, RX(0.3f)); // trigger
+    pil(MT, Vec3(0.024f, -0.002f, -0.27f), Vec3(0.004f, 0.012f, 0.044f), pin, 0.002f, 3.0f);       // slide stop
+    // small parts: safety levers, mag catch, takedown pins, grip screws, muzzle-side wedge, grip plates
+    pil(MT, Vec3(0.0268f, 0.009f, -0.205f), Vec3(0.007f, 0.010f, 0.024f), pin, 0.002f, 3.0f);
+    pil(MT, Vec3(-0.0268f, 0.009f, -0.205f), Vec3(0.007f, 0.010f, 0.024f), pin, 0.002f, 3.0f);
+    pil(MT, Vec3(0.0258f, -0.031f, -0.232f), Vec3(0.005f, 0.012f, 0.012f), pin, 0.002f, 3.0f);
+    cylX(MT, -0.010f, -0.40f, -0.0255f, 0.0255f, 0.0022f, pin, 8);
+    cylX(MT, -0.014f, -0.545f, -0.0255f, 0.0255f, 0.0022f, pin, 8);
+    for (int sd : {-1, 1}) {
+        cylX(MT, -0.045f, -0.178f, sd * 0.0212f, sd * 0.0245f, 0.0042f, pin, 10);                // grip screws
+        for (int k = 0; k < 3; k++)                                                              // rail slots in the frame flanks
+            pil(MT, Vec3(sd * 0.0252f, -0.003f, -0.44f - k * 0.04f), Vec3(0.0016f, 0.0045f, 0.026f), groove, 0.0006f, 3.0f);
+    }
+    pil(BK, Vec3(0, -0.012f, -0.58f), Vec3(0.030f, 0.012f, 0.10f), poly * 0.6f, 0.004f, 3.2f);        // dark recoil-spring / barrel wedge under the muzzle
     Vec3 hole(0.002f, -0.092f, -0.182f);
     Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
     float s = 1.14f;
@@ -666,18 +716,31 @@ void buildDeagle(MeshBuilder* b) {
 }
 
 void buildDeagleSlide(MeshBuilder& m) {
-    Vec3 steel(0.34f, 0.35f, 0.37f), dk(0.13f, 0.135f, 0.14f);
+    Vec3 steel(0.29f, 0.30f, 0.32f), dk(0.05f, 0.052f, 0.056f), mark(0.12f, 0.16f, 0.17f), blk(0.03f, 0.03f, 0.032f);
     exz(m, {Sec(0.14f, .0255f, .0265f, 0, 0.0425f, 3.8f), Sec(0.158f, .0295f, .0295f, 0, 0.0425f, 3.8f), Sec(0.44f, .0295f, .0295f, 0, 0.0425f, 3.8f),
             Sec(0.48f, .0275f, .0285f, 0, 0.0425f, 3.8f), Sec(0.56f, .0255f, .0255f, 0, 0.0425f, 3.8f)}, steel, 22);
-    pil(m, Vec3(0, 0.0800f, -0.33f), Vec3(0.012f, 0.009f, 0.36f), dk, 0.002f, 3.4f);                // top rib
+    // top rail: raised bar with machined cross slots (Picatinny-like) along the whole slide
+    pil(m, Vec3(0, 0.0800f, -0.33f), Vec3(0.016f, 0.009f, 0.36f), steel * 0.92f, 0.002f, 3.4f);
+    for (int i = 0; i < 24; i++) pil(m, Vec3(0, 0.0846f, -0.172f - i * 0.0148f), Vec3(0.0175f, 0.0030f, 0.0058f), dk, 0.0008f, 3.0f);
     for (int i = 0; i < 6; i++) {
         float z = -0.165f - i * 0.013f;
         pil(m, Vec3(0.0298f, 0.042f, z), Vec3(0.004f, 0.040f, 0.0058f), dk, 0.001f, 3.0f);
         pil(m, Vec3(-0.0298f, 0.042f, z), Vec3(0.004f, 0.040f, 0.0058f), dk, 0.001f, 3.0f);
     }
+    pil(m, Vec3(0.0298f, 0.052f, -0.30f), Vec3(0.005f, 0.026f, 0.085f), blk, 0.001f, 3.0f);          // large ejection port (right side)
+    pil(m, Vec3(0.0300f, 0.040f, -0.30f), Vec3(0.003f, 0.007f, 0.070f), Vec3(0.30f, 0.26f, 0.18f), 0.0008f, 3.0f);   // brass glint of the chamber
+    // engraved markings on both flanks (bars standing in for text), plus a small crest block
+    const float lens[] = {0.045f, 0.028f, 0.036f, 0.020f, 0.032f}, zs[] = {-0.262f, -0.312f, -0.360f, -0.400f, -0.442f};
+    for (int sd : {-1, 1})
+        for (int k = (sd > 0 ? 3 : 0); k < 5; k++)        // right flank: only forward of the ejection port
+            pil(m, Vec3(sd * 0.0299f, 0.056f - 0.0055f * (k % 2), zs[k]), Vec3(0.0012f, 0.0030f, lens[k]), mark, 0.0005f, 3.0f);
+    pil(m, Vec3(-0.0299f, 0.032f, -0.40f), Vec3(0.0012f, 0.012f, 0.012f), mark, 0.0005f, 3.0f);
     pil(m, Vec3(0, 0.0875f, -0.50f), Vec3(0.010f, 0.012f, 0.014f), dk, 0.003f, 3.0f);               // front sight (top 0.0935)
     pil(m, Vec3(0, 0.0875f, -0.165f), Vec3(0.024f, 0.012f, 0.014f), dk, 0.003f, 3.0f);              // rear sight
-    cylz(m, 0, 0.0425f, -0.56f, -0.575f, 0.0125f, Vec3(0.9f, 0.95f, 1.0f), 14);
+    pil(m, Vec3(0, 0.0875f, -0.1585f), Vec3(0.004f, 0.007f, 0.0014f), Vec3(1.0f, 1.0f, 0.96f), 0.0005f, 3.0f);   // rear notch dot
+    cylz(m, 0, 0.0425f, -0.56f, -0.575f, 0.0125f, Vec3(0.42f, 0.43f, 0.45f), 14);
+    cylz(m, 0, 0.0425f, -0.1408f, -0.1392f, 0.0042f, Vec3(0.02f, 0.02f, 0.02f), 10);                  // firing pin hole
+    cylz(m, 0, 0.0425f, -0.5748f, -0.5756f, 0.0088f, Vec3(0.015f, 0.015f, 0.015f), 12);              // bore
 }
 
 // ---------------------------------------------------------------- magazines / rounds for the new weapons
@@ -724,7 +787,7 @@ void buildNewMag(MeshBuilder& m, int which) {
 // clip point and a ground fuller, a bright cutting edge, an oval crossguard, a stacked-leather ringed
 // grip and a steel butt cap. Blade toward -Z, grip toward +Z, origin at the guard. The right fist and
 // sleeve are baked in exactly like the katana viewmodel so one matrix animates hand + knife together.
-void buildViewKnife(MeshBuilder* b) {
+static void buildViewKnifeImpl(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     const Vec3 coat(0.24f, 0.26f, 0.30f), black(0.10f, 0.10f, 0.105f), leather(0.30f, 0.20f, 0.115f);
     // ---- blade: spine dips toward the clip point, the edge runs along the bottom flat
@@ -782,6 +845,7 @@ void buildViewKnife(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
+    g_skipFist = true;
     switch (which) {
         case 0: buildM4(b); break;
         case 1: buildG22(b); break;
@@ -794,6 +858,7 @@ void buildWeaponModel(int which, MeshBuilder* b) {
         case 9: buildDeagle(b); break;
         default: buildKatana(b); break;
     }
+    g_skipFist = false;
 }
 
 // left hand: hole centre at origin, curling around the Z axis (handguard / hilt); arm comes from the lower left
@@ -853,6 +918,9 @@ void buildViewMag(MeshBuilder& m, int which) {
         buildDeagleSlide(m);
     }
 }
+
+// the knife's baked fist is skipped: viewhand.cpp's articulated right hand grips the handle
+void buildViewKnife(MeshBuilder* b) { g_skipFist = true; buildViewKnifeImpl(b); g_skipFist = false; }
 
 // left (support) hand of the pistol: hole centre at the origin, same fist as the old baked one
 void buildViewHandKatanaR(MeshBuilder& glove, MeshBuilder& sleeve) { katanaRightHandImpl(glove, sleeve); }

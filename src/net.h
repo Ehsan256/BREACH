@@ -223,6 +223,12 @@ public:
     void sendUpg(int playerId, const std::string& line);   // host -> one client (playerId > 0) or every client (0), reliable
     void requestUpg(const std::string& line);              // client -> host, reliable
     std::vector<std::string> evPvp;                  // client: PvP lines from the host (bounded)
+    // co-op revive (revive.h): host -> clients "VR ..." state lines (reliable on change, unreliable refresh); client -> host "VH <target> <0|1>" hold reports
+    std::vector<std::string> evRevive;               // client: VR lines from the host (bounded)
+    struct EvReviveHold { int player = 0, target = 0; bool on = false; };
+    std::vector<EvReviveHold> evReviveHold;          // host: hold-F reports from clients (bounded)
+    void sendRevive(const std::string& line, bool reliable);
+    void sendReviveHold(int target, bool on);
     void sendPvp(const std::string& line, bool reliable);   // host -> all clients
     void setFfa(bool on) { m_ffa = on; }             // free-for-all: team tags do not protect from friendly hits
     std::vector<NetEvent> evReliable;                // client: nuke / death / wave events (bounded)

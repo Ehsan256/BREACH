@@ -26,6 +26,9 @@ void main(){
 )";
 
 static const char* SCENE_FS = R"(#version 330 core
+// Variants: compileShaders() inserts #defines after this line.
+//   F_NORMAL  world meshes: normal / roughness maps + micro detail      F_OPSURF  characters: skin / fabric break-up + face mask
+//   F_LIGHTS  point lights + flashlight cone (dark maps only)
 in vec3 vWorld;
 in vec3 vNormal;
 in vec2 vUV;
@@ -41,13 +44,20 @@ uniform int uShadowOn;
 uniform int uTonemap;
 uniform int uFaceMask;
 uniform vec3 uBaseColor;
-uniform vec3 uLightDir;
+uniform vec3 uLightDir;      // normalised on the CPU
+uniform vec3 uBounceDir;     // normalised on the CPU: normalize(-L.x, 0.15, -L.z)
 uniform vec3 uLightColor;
 uniform vec3 uAmbient;
 uniform vec3 uViewPos;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform mat4 uShadowVP;
+uniform float uShadowTexel;  // 1 / shadow map size
+uniform float uShadowSpan;   // world metres across the shadow map (116 default / camera-fit span)
+uniform float uShadowFit;    // 1: camera-fit shadow box (soften the box edge)
+uniform vec2 uShadowLod;     // distances where the tap count drops to 5 and 2
+uniform float uNormalDist;   // bump mapping only within this distance
+uniform float uDetailDist;   // micro detail only within this distance
 uniform float uSpecular;
 uniform float uRoughness;    // base roughness for untextured props and character material slots
 uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / leather
@@ -64,19 +74,24 @@ out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
-// 12-tap rotated poisson PCF on a hardware-compare shadow map (each tap is already a 2x2 bilinear PCF)
-float shadowCalc(vec3 wp, vec3 n){
+// rotated poisson PCF on a hardware-compare shadow map (each tap is already a 2x2 bilinear PCF).
+// NOTE: keep this exact structure (early returns, loop at function level, no temporaries around it): restructuring it into if/else with a
+// result variable made the Intel UHD compiler generate a ~20 % slower scene shader.
+float shadowCalc(vec3 wp, vec3 n, float camD){
     if(uShadowOn == 0) return 1.0;
     float ndl = clamp(dot(n, uLightDir), 0.0, 1.0);
     if(ndl <= 0.0) return 0.0;   // facing away from the sun: already unlit, skip the lookup
-    vec2 ts = 1.0 / vec2(textureSize(uShadowMap, 0));
-    float texelWorld = 116.0 * ts.x;
+    float ts = uShadowTexel;
+    float texelWorld = uShadowSpan * ts;
     // normal-offset bias: push the lookup off the surface in proportion to the texel footprint
     vec3 off = n * texelWorld * (1.1 + 2.4 * (1.0 - ndl));
     vec3 p = (uShadowVP * vec4(wp + off, 1.0)).xyz * 0.5 + 0.5;
     if(p.x < 0.002 || p.x > 0.998 || p.y < 0.002 || p.y > 0.998 || p.z > 1.0) return 1.0;
     float bias = 0.00018 + 0.00045 * (1.0 - ndl);
     float z = p.z - bias;
+    // camera-fit box: fade the shadow out towards the box edge instead of a hard cut
+    vec2 e2 = abs(p.xy * 2.0 - 1.0);
+    float edge = uShadowFit * smoothstep(0.80, 0.98, max(e2.x, e2.y));
     const vec2 pd[12] = vec2[](
         vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696,  0.457), vec2(-0.203,  0.621),
         vec2( 0.962, -0.195), vec2( 0.473, -0.480), vec2( 0.519,  0.767), vec2( 0.185, -0.893),
@@ -86,19 +101,19 @@ float shadowCalc(vec3 wp, vec3 n){
     mat2 rot = mat2(cs, sn, -sn, cs);
     float rad = 1.55;
     // fewer taps on lower quality and for distant pixels (shadow detail is invisible there)
-    float camD = length(uViewPos - wp);
     int taps = uShadowTaps;
-    if(camD > 55.0) taps = min(taps, 2);
-    else if(camD > 28.0) taps = min(taps, 5);
-    if(taps <= 1) return texture(uShadowMap, vec3(p.xy, z));
+    if(camD > uShadowLod.y) taps = min(taps, 2);
+    else if(camD > uShadowLod.x) taps = min(taps, 5);
+    if(taps <= 1) return mix(texture(uShadowMap, vec3(p.xy, z)), 1.0, edge);
     float sum = 0.0;
     for(int i = 0; i < taps; i++){
         vec2 o = rot * pd[i] * rad * ts;
         sum += texture(uShadowMap, vec3(p.xy + o, z));
     }
-    return sum / float(taps);
+    return mix(sum / float(taps), 1.0, edge);
 }
 
+#ifdef F_NORMAL
 // bump mapping without explicit tangents (uses screen-space derivatives)
 vec3 perturbNormal(vec3 N, vec2 uv){
     if(uUseNormal == 0) return N;
@@ -115,15 +130,17 @@ vec3 perturbNormal(vec3 N, vec2 uv){
     float invmax = inversesqrt(max(dot(T,T), dot(B,B)) + 1e-8);
     return normalize(mat3(T * invmax, B * invmax, N) * nm);
 }
+#endif
 
 vec3 acesTM(vec3 x){
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
 void main(){
+    vec3 vd = uViewPos - vWorld;
+    float camDist = length(vd);
     if(uEmissive > 0.0){
-        float ed = length(uViewPos - vWorld);
-        float efd = ed * uFogDensity * 0.60;
+        float efd = camDist * uFogDensity * 0.60;
         float efog = clamp(1.0 - exp(-efd * efd), 0.0, 0.88);
         frag = vec4(uBaseColor * vColor * (uEmissive * (1.0 - efog)), 1.0);
         return;
@@ -131,16 +148,19 @@ void main(){
     vec2 uv = vUV;
     float ao = 1.0;
     float rough = clamp(uRoughness, 0.08, 1.0);
+    vec3 Ng = normalize(vNormal);
+    vec3 N = Ng;
+#ifdef F_NORMAL
     if(uUseRough == 1){
         rough = clamp(texture(uRoughMap, uv).r, 0.08, 1.0);
     }
     if(uUseNormal == 1){
         ao = 0.45 + 0.55 * texture(uNormalMap, uv).a;
     }
-    vec3 Ng = normalize(vNormal);
-    float camDist = length(uViewPos - vWorld);
-    vec3 N = (camDist < 38.0) ? perturbNormal(Ng, uv) : Ng;
+    if(camDist < uNormalDist) N = perturbNormal(Ng, uv);
+#endif
     vec3 albedo = uBaseColor * vColor;
+#ifdef F_OPSURF
     if(uOperatorSurface > 0){
         // Fine material variation is shaded on the mesh, including its modeled facial planes.
         float grain = fract(sin(dot(floor(vWorld * 950.0), vec3(127.1,311.7,74.7))) * 43758.5453);
@@ -153,10 +173,12 @@ void main(){
             rough = 0.90;
         }
     }
+#endif
     if(uUseTex == 1){
         vec3 tx = texture(uTex, uv).rgb;
         albedo *= tx;
-        if(uDetail > 0.0 && camDist < 30.0){
+#ifdef F_NORMAL
+        if(uDetail > 0.0 && camDist < uDetailDist){
             // micro-detail break-up so large flat faces stop reading as plastic
             vec2 duv = uv * 27.0;
             float d = texture(uTex, duv).g + texture(uTex, duv * 2.13 + 0.37).r;
@@ -165,16 +187,17 @@ void main(){
             float lf = texture(uTex, uv * 0.071 + 0.13).g;
             albedo *= 0.88 + 0.24 * lf;
         }
+#endif
     }
     // fake contact occlusion: vertical surfaces darken toward the ground
     float vert = 1.0 - abs(Ng.y);
     albedo *= mix(1.0, mix(0.62, 1.0, smoothstep(0.0, 1.7, vWorld.y)), vert);
 
-    vec3 V = normalize(uViewPos - vWorld);
-    vec3 L = normalize(uLightDir);
+    vec3 V = vd / max(camDist, 1e-4);
+    vec3 L = uLightDir;
     float ndlRaw = dot(N, L);
     float ndl = max(ndlRaw, 0.0);
-    float sh = shadowCalc(vWorld, Ng);
+    float sh = shadowCalc(vWorld, Ng, camDist);
     // do not light faces that point away from the sun in geometry even if the bump normal disagrees
     float geoFacing = smoothstep(0.0, 0.12, dot(Ng, L));
     float sunTerm = ndl * sh * geoFacing;
@@ -185,8 +208,7 @@ void main(){
     vec3 grdAmb = uAmbient * vec3(1.04, 1.00, 0.93) * 0.55;
     vec3 hemi = mix(grdAmb, skyAmb, up);
     // warm sun bounce filling the side opposite the sun
-    vec3 Lb = normalize(vec3(-L.x, 0.15, -L.z));
-    hemi += uLightColor * 0.065 * max(dot(N, Lb), 0.0) * vec3(1.0, 0.95, 0.86);
+    hemi += uLightColor * 0.065 * max(dot(N, uBounceDir), 0.0) * vec3(1.0, 0.95, 0.86);
 
     vec3 col = albedo * (hemi * ao + uLightColor * sunTerm);
 
@@ -199,15 +221,20 @@ void main(){
     float ndv = max(dot(N, V), 0.0);
     float expo = mix(260.0, 6.0, rough);
     float D = pow(ndh, expo) * (expo + 8.0) * 0.0398;
-    float Fh = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
+    float f1 = 1.0 - vdh; float f2 = f1 * f1;
+    float Fh = F0 + (1.0 - F0) * (f2 * f2 * f1);
     col += uLightColor * D * Fh * 0.30 * sunTerm * (0.35 + gloss);
     vec3 R = reflect(-V, N);
-    float Fv = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
+    float g1 = 1.0 - ndv; float g2 = g1 * g1;
+    float Fv = F0 + (1.0 - F0) * (g2 * g2 * g1);
     float rs = smoothstep(-0.15, 0.55, R.y);
-    float sunGlint = pow(max(dot(R, L), 0.0), 24.0);
+    float rl = max(dot(R, L), 0.0);
+    float r2 = rl * rl, r4 = r2 * r2, r8 = r4 * r4, r16 = r8 * r8;
+    float sunGlint = r16 * r8;                       // ^24
     vec3 env = mix(grdAmb * 1.6, skyAmb * 1.9 + uFogColor * 0.35, rs) + uLightColor * sunGlint * 0.45 * sh;
     col += env * Fv * gloss * gloss * ao * 1.2 * (0.4 + 1.2 * uSpecular);
 
+#ifdef F_LIGHTS
     if(uSpotI > 0.0){      // flashlight cone: soft edge, hot centre, inverse-square-ish falloff
         vec3 sdv = uSpotPos - vWorld;
         float sdist = length(sdv);
@@ -237,27 +264,33 @@ void main(){
         vec3 Hp = normalize(Lp + V);
         col += uPointColor[i] * pow(max(dot(N,Hp),0.0), mix(90.0, 8.0, rough)) * att * F0 * (0.25 + gloss * 0.75);
     }
+#endif
 
     // ---- distance fog (light), with a little forward scatter toward the sun
-    vec3 vd = uViewPos - vWorld;
-    float dist = length(vd);
-    float fd = dist * uFogDensity * 0.60;
+    float fd = camDist * uFogDensity * 0.60;
     float fog = 1.0 - exp(-fd * fd);
-    float sunAmt = pow(max(dot(-vd / max(dist, 1e-4), L), 0.0), 5.0);
+    float sa = max(dot(-V, L), 0.0);
+    float sa2 = sa * sa;
+    float sunAmt = sa2 * sa2 * sa;                   // ^5
     vec3 fogCol = uFogColor + uLightColor * 0.10 * sunAmt;
     col = mix(col, fogCol, clamp(fog, 0.0, 0.88));
 
+    float fa = 1.0;
+#ifdef F_OPSURF
     if(uFaceMask == 1){
         vec2 lc = fract(uv * vec2(5.0, 4.0));
         float rr = length((lc - vec2(0.5)) * 2.0);
-        float a = 1.0 - smoothstep(0.70, 0.96, rr);
-        if(a < 0.02) discard;
-        if(uTonemap == 1) col = acesTM(col * 1.15);
-        frag = vec4(pow(max(col, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), a);
-        return;
+        fa = 1.0 - smoothstep(0.70, 0.96, rr);
+        if(fa < 0.02) discard;
     }
-    if(uTonemap == 1) col = acesTM(col * 1.15);
-    frag = vec4(pow(max(col, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), 1.0);
+#endif
+    if(uTonemap == 1){
+        col = acesTM(col * 1.15);
+        col = pow(max(col, 0.0), vec3(0.4545));
+    } else {
+        col = max(col, 0.0);
+    }
+    frag = vec4(col, fa);
 }
 )";
 
@@ -283,6 +316,7 @@ uniform sampler2D uNormalMap;
 uniform int uUseTex;
 uniform int uUseNormal;
 uniform float uRough;
+uniform float uMetal;     // 0 = no fake environment reflection (default); >0 = metal parts reflect a sky/ground gradient
 uniform vec3 uBaseColor;
 uniform vec3 uFlashPos;
 uniform vec3 uFlashColor;
@@ -323,7 +357,8 @@ void main(){
     vec3 N = perturbNormal(normalize(vNormal), vUV);
     vec3 V = normalize(-vWorld);
     vec3 albedo = uBaseColor * vColor;
-    if(uUseTex == 1) albedo *= texture(uTex, vUV).rgb;
+    float sm = 1.0;                       // specular / metal mask (albedo alpha of the handgun textures, 1 elsewhere)
+    if(uUseTex == 1){ vec4 tx = texture(uTex, vUV); albedo *= tx.rgb; sm = tx.a; }
     albedo *= mix(1.0, ao, 0.85);
     vec3 L = normalize(vec3(0.35, 0.80, 0.30));
     float ndl = max(dot(N,L), 0.0);
@@ -333,7 +368,16 @@ void main(){
     vec3 H = normalize(L + V);
     float rough = uRough;
     float expo = mix(220.0, 10.0, rough);
-    col += vec3(1.0,0.92,0.78) * pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough));
+    col += vec3(1.0,0.92,0.78) * pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
+    if(uMetal > 0.0){
+        vec3 R = reflect(-V, N);
+        float up = smoothstep(-0.25, 0.55, R.y);
+        vec3 env = mix(vec3(0.07,0.065,0.06), vec3(0.50,0.60,0.78), up);
+        env += vec3(0.55,0.48,0.38) * pow(max(dot(R, L), 0.0), 14.0 + 40.0 * (1.0 - rough));      // sun glint
+        float fres = 0.55 + 0.45 * pow(1.0 - max(dot(N,V),0.0), 3.0);
+        float mk = clamp(uMetal * sm * (1.0 - rough * 0.55), 0.0, 1.0);
+        col = mix(col, albedo * env * 1.25 * fres * uLightScale, mk * 0.75);
+    }
     float rim = pow(1.0 - max(dot(N,V),0.0), 3.0);
     col += vec3(0.32,0.40,0.58) * rim * 0.20;
     if(uFlashIntensity > 0.0){
@@ -344,8 +388,8 @@ void main(){
         col += albedo * uFlashColor * att * uFlashIntensity * 0.55;
         col += uFlashColor * att * uFlashIntensity * 0.10;
     }
-    if(uTonemap == 1) col = acesTM(col * 1.15);
-    frag = vec4(pow(max(col, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), 1.0);
+    if(uTonemap == 1) col = pow(acesTM(col * 1.15), vec3(0.4545));
+    frag = vec4(max(col, 0.0), 1.0);
 }
 )";
 
@@ -358,14 +402,18 @@ void main(){ vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }
 static const char* BRIGHT_FS = R"(#version 330 core
 in vec2 vUV;
 uniform sampler2D uScene;
+uniform vec2 uSrcScale;    // scene render rect / texture size (the scene target is allocated at the output size)
+uniform vec2 uSrcTexel;    // 1 / texture size
+uniform float uTap;        // tap offset in scene texels: 0.5 for a half-res target (2x2 box), 1.0 for quarter-res (4x4 box through bilinear)
 uniform float uThreshold;
 uniform float uKnee;
 out vec4 frag;
 void main(){
-    // 4-tap box downsample (scene is full res, bloom is half res) then soft-knee threshold
-    vec2 t = 0.5 / vec2(textureSize(uScene, 0));
-    vec3 c = texture(uScene, vUV + vec2(-t.x, -t.y)).rgb + texture(uScene, vUV + vec2(t.x, -t.y)).rgb
-           + texture(uScene, vUV + vec2(-t.x,  t.y)).rgb + texture(uScene, vUV + vec2(t.x,  t.y)).rgb;
+    // 4-tap box downsample (scene is full res, the first bloom level is half or quarter res) then soft-knee threshold
+    vec2 uv = vUV * uSrcScale;
+    vec2 t = uTap * uSrcTexel;
+    vec3 c = texture(uScene, uv + vec2(-t.x, -t.y)).rgb + texture(uScene, uv + vec2(t.x, -t.y)).rgb
+           + texture(uScene, uv + vec2(-t.x,  t.y)).rgb + texture(uScene, uv + vec2(t.x,  t.y)).rgb;
     c *= 0.25;
     c = min(c, vec3(24.0));
     float l = max(c.r, max(c.g, c.b));
@@ -376,20 +424,74 @@ void main(){
 }
 )";
 
-static const char* BLUR_FS = R"(#version 330 core
+// dual-filter bloom (Bjorge): 5-tap downsample, 8-tap tent upsample; sources are sub-rects of larger targets, so taps are clamped to the rect
+static const char* BLOOM_DOWN_FS = R"(#version 330 core
 in vec2 vUV;
 uniform sampler2D uTex;
-uniform vec2 uDir;      // texel-sized step direction
+uniform vec2 uSrcScale;    // source rect / source texture size
+uniform vec2 uSrcTexel;    // 1 / source texture size
+uniform vec2 uSrcMax;      // (rect - 0.5) / texture size
 out vec4 frag;
+vec3 tap(vec2 uv){ return texture(uTex, clamp(uv, 0.5 * uSrcTexel, uSrcMax)).rgb; }
 void main(){
-    float w[5] = float[](0.227027, 0.194594, 0.121621, 0.054054, 0.016216);
-    vec3 sum = texture(uTex, vUV).rgb * w[0];
-    for(int i=1;i<5;i++){
-        vec2 o = uDir * float(i) * 1.35;
-        sum += texture(uTex, vUV + o).rgb * w[i];
-        sum += texture(uTex, vUV - o).rgb * w[i];
-    }
-    frag = vec4(sum, 1.0);
+    vec2 uv = vUV * uSrcScale;
+    vec2 o = uSrcTexel;
+    vec3 s = tap(uv) * 4.0;
+    s += tap(uv + vec2(-o.x, -o.y));
+    s += tap(uv + vec2( o.x, -o.y));
+    s += tap(uv + vec2(-o.x,  o.y));
+    s += tap(uv + vec2( o.x,  o.y));
+    frag = vec4(s * 0.125, 1.0);
+}
+)";
+
+static const char* BLOOM_UP_FS = R"(#version 330 core
+in vec2 vUV;
+uniform sampler2D uTex;
+uniform vec2 uSrcScale;
+uniform vec2 uSrcTexel;
+uniform vec2 uSrcMax;
+uniform float uWeight;
+out vec4 frag;
+vec3 tap(vec2 uv){ return texture(uTex, clamp(uv, 0.5 * uSrcTexel, uSrcMax)).rgb; }
+void main(){
+    vec2 uv = vUV * uSrcScale;
+    vec2 h = 0.5 * uSrcTexel;
+    vec3 s = tap(uv + vec2(-2.0 * h.x, 0.0));
+    s += tap(uv + vec2(-h.x,  h.y)) * 2.0;
+    s += tap(uv + vec2(0.0,  2.0 * h.y));
+    s += tap(uv + vec2( h.x,  h.y)) * 2.0;
+    s += tap(uv + vec2( 2.0 * h.x, 0.0));
+    s += tap(uv + vec2( h.x, -h.y)) * 2.0;
+    s += tap(uv + vec2(0.0, -2.0 * h.y));
+    s += tap(uv + vec2(-h.x, -h.y)) * 2.0;
+    frag = vec4(s * (uWeight / 12.0), 1.0);
+}
+)";
+
+// final upscale: bilinear fetch + contrast-adaptive sharpening (CAS / FSR1-RCAS style) on the already tonemapped render-resolution image
+static const char* UPSCALE_FS = R"(#version 330 core
+in vec2 vUV;
+uniform sampler2D uTex;
+uniform vec2 uScale;       // render rect / texture size
+uniform vec2 uTexel;       // 1 / texture size
+uniform vec2 uMax;         // (rect - 0.5) / texture size
+uniform float uSharp;      // 0 = plain bilinear
+out vec4 frag;
+vec3 tap(vec2 uv){ return texture(uTex, clamp(uv, 0.5 * uTexel, uMax)).rgb; }
+void main(){
+    vec2 uv = vUV * uScale;
+    vec3 c = tap(uv);
+    vec3 n = tap(uv + vec2(0.0, -uTexel.y));
+    vec3 s = tap(uv + vec2(0.0,  uTexel.y));
+    vec3 w = tap(uv + vec2(-uTexel.x, 0.0));
+    vec3 e = tap(uv + vec2( uTexel.x, 0.0));
+    vec3 mn = min(min(min(n, s), min(w, e)), c);
+    vec3 mx = max(max(max(n, s), max(w, e)), c);
+    vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)), 0.0, 1.0));
+    vec3 wgt = -amp * uSharp;
+    vec3 col = (c + (n + s + w + e) * wgt) / (1.0 + 4.0 * wgt);
+    frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 )";
 
@@ -404,9 +506,13 @@ uniform float uVignette;
 uniform float uGrain;
 uniform float uFxaa;      // 1 = FXAA on
 uniform vec3 uGradeTint;
-uniform vec2 uTexel;
+uniform vec2 uTexel;      // one scene texel in render-rect uv units (1 / render size)
+uniform vec2 uSceneScale; // render rect / scene texture size (the scene target is allocated at the output size)
+uniform vec2 uSceneMax;   // (render rect - 0.5) / scene texture size: taps never leave the rendered area
+uniform vec2 uBloomScale; // bloom level-0 rect / texture size
 uniform float uSat;
 uniform float uContrast;
+uniform float uSharp;     // contrast-adaptive sharpening of the (upscaled) image, taken from the FXAA neighbourhood: no extra pass or fetch
 out vec4 frag;
 
 vec3 aces(vec3 x){
@@ -416,9 +522,11 @@ float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 
 vec3 gBloom;   // bloom contribution at the pixel centre (smooth, reused for every FXAA tap)
 
+vec3 sceneTap(vec2 uv){ return textureLod(uScene, min(uv * uSceneScale, uSceneMax), 0.0).rgb; }
+
 // HDR -> graded display-referred (gamma space) colour
 vec3 fetch(vec2 uv){
-    vec3 c = textureLod(uScene, uv, 0.0).rgb + gBloom;
+    vec3 c = sceneTap(uv) + gBloom;
     c *= uExposure * uGradeTint;
     c = aces(c);
     float l = luma(c);
@@ -431,7 +539,7 @@ vec3 fetch(vec2 uv){
 
 // cheap perceptual luma used only for edge detection / edge search (no colour grade, no pow)
 float lfetch(vec2 uv){
-    vec3 c = (textureLod(uScene, uv, 0.0).rgb + gBloom) * uExposure;
+    vec3 c = (sceneTap(uv) + gBloom) * uExposure;
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     l = l * (2.51 * l + 0.03) / (l * (2.43 * l + 0.59) + 0.14);
     return sqrt(clamp(l, 0.0, 1.0));
@@ -446,7 +554,8 @@ vec3 fxaa(vec2 uv){
     float lMin = min(lM, min(min(lN, lS), min(lW, lE)));
     float lMax = max(lM, max(max(lN, lS), max(lW, lE)));
     float range = lMax - lMin;
-    if(range < max(0.0312, lMax * 0.125)) return fetch(uv);
+    float sharpD = (lM - 0.25 * (lN + lS + lW + lE)) * uSharp * (1.0 - smoothstep(0.15, 0.50, range));
+    if(range < max(0.0312, lMax * 0.125)) return clamp(fetch(uv) + sharpD, 0.0, 1.0);
     float lNW = lfetch(uv + vec2(-1.0, -1.0) * uTexel);
     float lNE = lfetch(uv + vec2( 1.0, -1.0) * uTexel);
     float lSW = lfetch(uv + vec2(-1.0,  1.0) * uTexel);
@@ -498,11 +607,11 @@ vec3 fxaa(vec2 uv){
     finalOff = max(finalOff, sub2 * sub2 * 0.75);
     vec2 fuv = uv;
     if(horz) fuv.y += finalOff * stepLen; else fuv.x += finalOff * stepLen;
-    return fetch(fuv);
+    return clamp(fetch(fuv) + sharpD, 0.0, 1.0);
 }
 
 void main(){
-    gBloom = texture(uBloom, vUV).rgb * uBloomAmount;
+    gBloom = texture(uBloom, vUV * uBloomScale).rgb * uBloomAmount;
     vec3 c = (uFxaa > 0.5) ? fxaa(vUV) : fetch(vUV);
     float vig = smoothstep(1.28, 0.28, length(vUV - 0.5) * 1.55);
     c *= mix(1.0, vig, uVignette);
@@ -597,10 +706,12 @@ vec3 nightSky(vec3 ray){
         vec2 cp = ray.xz / (ray.y + 0.20) * 1.15 + vec2(uTime * 0.010, uTime * 0.003);
         float d = fb2(cp * 1.25);
         float cov = smoothstep(0.56, 0.80, d);
-        float d2 = fb2((cp + uSunDir.xz * 0.12) * 1.25);
-        float light = clamp(0.55 + (d - d2) * 5.0, 0.0, 1.0);
-        vec3 cc = mix(vec3(0.020, 0.030, 0.062), vec3(0.14, 0.18, 0.30), light) + vec3(0.25, 0.30, 0.45) * pow(md, 14.0) * 0.5;
-        col = mix(col, cc, cov * smoothstep(0.015, 0.22, ray.y) * 0.85);
+        {      // (a cov>0 branch here miscompiled on Intel UHD: polygonal cloud artefacts, so both noise evaluations stay unconditional)
+            float d2 = fb2((cp + uSunDir.xz * 0.12) * 1.25);
+            float light = clamp(0.55 + (d - d2) * 5.0, 0.0, 1.0);
+            vec3 cc = mix(vec3(0.020, 0.030, 0.062), vec3(0.14, 0.18, 0.30), light) + vec3(0.25, 0.30, 0.45) * pow(md, 14.0) * 0.5;
+            col = mix(col, cc, cov * smoothstep(0.015, 0.22, ray.y) * 0.85);
+        }
     }
     // moon disc with faint maria (HDR so bloom lifts it)
     if(md > 0.99890){
@@ -620,8 +731,8 @@ void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
     if(uNight > 0.5){
         vec3 nc = nightSky(ray);
-        if(uTonemap == 1) nc = acesTM(nc * 1.15);
-        frag = vec4(pow(max(nc, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), 1.0);
+        if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
+        frag = vec4(max(nc, 0.0), 1.0);
         return;
     }
     vec3 hor, mid, zen, sunTint;
@@ -639,25 +750,29 @@ void main(){
         vec2 cp = ray.xz / (ray.y + 0.20) * 1.15 + vec2(uTime * 0.012, uTime * 0.004);
         float d = fb2(cp * 1.25);
         float cov = smoothstep(0.50, 0.74, d);
-        float d2 = fb2((cp + uSunDir.xz * 0.12) * 1.25);
-        float light = clamp(0.62 + (d - d2) * 5.0, 0.0, 1.0);
-        vec3 cLit = mix(vec3(1.0), sunTint, 0.55) * 1.05;
-        vec3 cShade = mix(zen * 1.9 + vec3(0.18), hor, 0.35);
-        vec3 cc = mix(cShade, cLit, light);
-        cc += sunTint * pow(sd, 10.0) * 0.55 * (1.0 - cov * 0.5);   // silver lining near the sun
-        float fade = smoothstep(0.015, 0.22, ray.y);
-        col = mix(col, cc, cov * fade * 0.92);
+        {      // (a cov>0 branch here miscompiled on Intel UHD: polygonal cloud artefacts, so both noise evaluations stay unconditional)
+            float d2 = fb2((cp + uSunDir.xz * 0.12) * 1.25);
+            float light = clamp(0.62 + (d - d2) * 5.0, 0.0, 1.0);
+            vec3 cLit = mix(vec3(1.0), sunTint, 0.55) * 1.05;
+            vec3 cShade = mix(zen * 1.9 + vec3(0.18), hor, 0.35);
+            vec3 cc = mix(cShade, cLit, light);
+            cc += sunTint * pow(sd, 10.0) * 0.55 * (1.0 - cov * 0.5);   // silver lining near the sun
+            float fade = smoothstep(0.015, 0.22, ray.y);
+            col = mix(col, cc, cov * fade * 0.92);
+        }
     }
 
     // sun: soft halo + core + hard disc (HDR so bloom picks it up)
-    col += sunTint * pow(sd, 48.0) * 0.95;
-    col += sunTint * pow(sd, 700.0) * 2.4;
-    col += sunTint * 14.0 * smoothstep(0.99955, 0.99985, sd);
+    if(sd > 0.8){       // far from the sun these terms are < 1e-4: skip the transcendentals
+        col += sunTint * pow(sd, 48.0) * 0.95;
+        col += sunTint * pow(sd, 700.0) * 2.4;
+        col += sunTint * 14.0 * smoothstep(0.99955, 0.99985, sd);
+    }
 
     // below the horizon and the last sliver above it blend to the fog colour (== hor)
     col = mix(hor, col, smoothstep(-0.02, 0.025, ray.y));
 
-    if(uTonemap == 1) col = acesTM(col * 1.15);
-    frag = vec4(pow(max(col, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), 1.0);
+    if(uTonemap == 1) col = pow(acesTM(col * 1.15), vec3(0.4545));
+    frag = vec4(max(col, 0.0), 1.0);
 }
 )";

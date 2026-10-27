@@ -223,6 +223,7 @@ struct Enemy {
     bool zombie = false;
     int zKind = 0;                 // 0 shambler, 1 runner, 2 brute
     float attackT = 0, groanT = 0, swingT = 0;
+    int climbLad = -1; float climbT = 0, ladderChkT = 0, spreadT = 0; Vec3 climbPos;   // zombie ladder climb (zombie_ext.cpp) / base-gather spread
     // --- render-side animation state (maintained by enemyAnimUpdate in models.cpp) ---
     Vec3 animPos;
     float animSpd = 0, animPhase = 0, animDir = 0, animAim = 0, animKick = 0, animHit = 0;
@@ -260,6 +261,19 @@ struct Enemy {
     float animYaw = 0, animTurn = 0;
     int animSteps = 0;           // foot plants so far (audio triggers on change)
     int animStepsHeard = 0;      // footsteps already turned into sound
+    // --- spring-damper animation state (models.cpp enemyAnimUpdate; pose parameters are critically damped so states blend without popping) ---
+    float animAge = 0;           // seconds since the first anim update (zombie rise-from-ground)
+    float animReach = 0, animReachV = 0;       // zombie arm raise 0 (hanging) .. 1 (reaching), spring
+    float animHdY = 0, animHdYV = 0;           // head yaw lead / lag on turns (spring)
+    float animHdP = 0, animHdPV = 0;           // head pitch follow-through (spring, kicked by hits)
+    float animSpY = 0, animSpYV = 0;           // spine counter twist lag (spring)
+    float animLeanV = 0, animLeanFV = 0, animAimV = 0, animKickV = 0;   // spring velocities of animLean / animLeanF / animAim / animKick
+    float animSwMax = 0, animSwPrev = 0;       // melee swing length latch (progress = 1 - swingT / animSwMax)
+    float animHitS = 0, animHitSV = 0;         // animHit smoothed by a fast spring (the flinch eases in instead of snapping)
+    float animSnapS = 0, animSnapSV = 0;       // headSnap smoothed (headshot snap eases in)
+    float animSlopeT = 0, animSlope = 0, animSlopeV = 0;   // ground slope along the facing (rise / run) sampled by the game, spring smoothed: drives the leg IK plant on slopes / stairs
+    float animCrouch = 0, animCrouchV = 0;     // soldier crouch (hiding / taking cover), spring
+    float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
     float scale = 1.0f;          // model + hit volume scale (heavy 1.1, boss 1.6, tank 1.4 ...), set by applyEnemyType / zombie spawn
@@ -723,6 +737,9 @@ private:
     void showLoading(const char* what);
     void drawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA);
     void drawFps();
+    void drawPerfGraph();                 // gfx_perf.cpp: F3 frametime graph + per-pass GPU ms
+    void benchInit(const std::string& cmd);   // gfx_perf.cpp: --bench [maps]
+    bool benchTick(float dt);             // false = bench finished, quit
     void inputKey(int vk, bool down, bool repeat);
     bool actDown(int a) const {
         int k = g_set.key[a];
@@ -777,6 +794,16 @@ private:
     bool adsLatch = false, crouchLatch = false, sprintLatch = false;   // C12: toggle-mode latches (settings: adsToggle / crouchToggle / sprintToggle)
     ReviveState revive[REVIVE_SLOTS];   // C15: per net-player-id downed state (revive.h); filled by the net layer, TODO(net agent)
     Vec3 revivePos[REVIVE_SLOTS];
+    ReviveNet reviveNet;                // revive.cpp: network side (host-authoritative downed state, replicated via RV lines)
+    void reviveNetHost(float dt);       // host: detect downed players, tick remote holds, broadcast
+    void reviveNetClient();             // client: apply RV lines
+    void reviveLocalRevived(const Vec3& at);
+    int reviveNearIdx() const;          // downed teammate in reach of the local player, or -1
+    ReviveWire reviveWireOf(int i, bool revived) const;
+    bool reviveBlocksRespawn() const;   // downed and still bleeding: no respawn click
+    void reviveDrawPrompt(float W, float promptY, float ui);   // HUD prompt zone text (hook in enemy_types.cpp)
+    bool zombieClimbThink(Enemy& e, float dt, const Vec3& tpos);     // zombie_ext.cpp: ladder route to an elevated target
+    void zombieSpread(Enemy& e, float dt);                           // zombie_ext.cpp: gathered at a base point: do not stack
     void updateRevive(float dt);        // revive.cpp: hold F near a downed teammate
     bool findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const;   // collision.cpp (C2): mantle / vault target in front of the player
     int grenades = 3;                 // frag grenades (the original counter)
@@ -881,6 +908,11 @@ private:
     std::vector<Lamp> lamps;
 
     Shader sceneShader, shadowShader, vmShader, skyShader;
+    Shader sceneVar[4];                       // scene shader variants (render.cpp sceneSelect): [0] level full, [1] level lite, [2] actor full, [3] actor lite
+    int sceneVarCur = 2;                      // index currently checked out into sceneShader
+    void sceneSelect(int v);
+    void sceneUploadFrame();                  // per-frame uniforms of the scene shader, re-sent when the variant changes
+    struct SceneFrame { Mat4 vp; Vec3 camPos; int pc = 0; } sceneFrame;
     ShadowMap shadow;
     GLuint skyVao = 0, skyVbo = 0;
 
@@ -929,6 +961,10 @@ private:
     void setMapBounds(float minX, float maxX, float minZ, float maxZ);   // nav/clamp/minimap/shadow follow (game_level.cpp)
     void setPlayableBounds(float minX, float minZ, float maxX, float maxZ) { setMapBounds(minX - 1.0f, maxX + 1.0f, minZ - 1.0f, maxZ + 1.0f); }   // MapDef.bounds (walkable area; walls sit 1 m outside)
     void updateShadowVP();
+    void fitShadowToCamera(const Vec3& cam, const Vec3& fwd);   // per-frame camera-fit sun shadow box (texel snapped); game_render.cpp
+    float shadowFitSpan = 116.0f;      // world metres across the shadow map as the shader sees it
+    bool shadowFitOn = false;          // true while shadowVP is the camera-fit box (shader softens its edge)
+    float shadowFitRadius = 48.0f;     // half extent of the camera-fit box (per quality tier)
     bool aiDebug = false, aiDbgInit = false;
     float aiDbgT = 0;
     float difficultyAim = 1.0f, difficultyTactics = 1.0f;

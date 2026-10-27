@@ -19,7 +19,7 @@ enum RowId {
     RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE, RID_LOBBYNAME,
     RID_SENS, RID_INVERT, RID_RESETKEYS,
     RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
-    RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_FPS,
+    RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_VMFOV, RID_FPS,
     RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD, RID_AUTOUPGRADE, RID_SKIN,
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET,   // C10 C12 C13 I6 G14 G15
@@ -115,6 +115,7 @@ static void sliderRange(int id, float& lo, float& hi, float& step) {
     switch (id) {
         case RID_SENS: lo = 0.1f; hi = 3.0f; step = 0.05f; break;
         case RID_FOV: lo = 60.0f; hi = 110.0f; step = 1.0f; break;
+        case RID_VMFOV: lo = 50.0f; hi = 90.0f; step = 1.0f; break;
         case RID_CHSIZE: lo = 0.5f; hi = 2.0f; step = 0.1f; break;
         case RID_SCOPESENS: lo = 0.25f; hi = 2.0f; step = 0.05f; break;
         case RID_HUDSCALE: lo = 0.7f; hi = 1.3f; step = 0.05f; break;
@@ -127,6 +128,7 @@ static float* sliderPtr(int id) {
     switch (id) {
         case RID_SENS: return &g_set.sens;
         case RID_FOV: return &g_set.fov;
+        case RID_VMFOV: return &g_set.vmFov;
         case RID_CHSIZE: return &g_set.chSize;
         case RID_SCOPESENS: return &g_set.scopeSens;
         case RID_FX: return &g_set.fxScale;
@@ -189,12 +191,14 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 break;
             case 2:
                 add(RID_PRESET, "QUALITY PRESET", presetName(settingsPresetIndex()), KIND_CHOICE);
-                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.quality >= 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW"), KIND_CHOICE);
+                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.quality >= 3 ? "ULTRA" : (g_set.quality == 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW")), KIND_CHOICE);
                 add(RID_AUTOSCALE, "DYNAMIC RESOLUTION", onoff(g_set.autoScale), KIND_TOGGLE);
                 sprintf(b, "%d%%", (int)std::floor(g_set.renderScale * 100.0f + 0.5f));
                 add(RID_RSCALE, "RESOLUTION SCALE", b, KIND_SLIDER, frac(RID_RSCALE));
                 sprintf(b, "%d", (int)std::floor(g_set.fov + 0.5f));
                 add(RID_FOV, "FIELD OF VIEW", b, KIND_SLIDER, frac(RID_FOV));
+                sprintf(b, "%d", (int)std::floor(g_set.vmFov + 0.5f));
+                add(RID_VMFOV, "VIEWMODEL FOV", b, KIND_SLIDER, frac(RID_VMFOV));
                 add(RID_FPS, "SHOW FPS COUNTER", onoff(g_set.showFps), KIND_TOGGLE);
                 break;
             default:
@@ -302,7 +306,7 @@ void Game::applyAudioSettings() {
 }
 
 void Game::applyVideoSettings() {
-    gfxQuality = clampInt(g_set.quality, 0, 2);
+    gfxQuality = clampInt(g_set.quality, 0, 3);
     autoScale = g_set.autoScale;
     renderScale = g_set.renderScale;   // G14
     govFail = 1.1f;
@@ -498,7 +502,7 @@ void Game::updateMenu(float dt) {
         const char* a = getenv("MW4_MENUANG");
         if (a && *a) menuAngle = (float)atof(a);
         const char* p = getenv("MW4_MENUPAGE");
-        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, 3); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
+        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, 5); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
     }
     menuAngle += dt * 0.055f;
 
@@ -1000,6 +1004,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_QUALITY: desc = "SHADOW RESOLUTION, BLOOM AND ANTI-ALIASING COST FRAMERATE"; break;
         case RID_AUTOSCALE: desc = "LOWERS THE INTERNAL RESOLUTION AUTOMATICALLY WHEN THE FRAMERATE DROPS"; break;
         case RID_FOV: desc = "HIP-FIRE FIELD OF VIEW (60 - 110). ZOOM LEVELS WHILE AIMING STAY THE SAME"; break;
+        case RID_VMFOV: desc = "FIELD OF VIEW OF THE GUN AND HANDS ONLY (50 - 90). LOWER = BIGGER, CLOSER GUN"; break;
         case RID_FPS: desc = "SHOW A FRAMES-PER-SECOND COUNTER IN THE CORNER"; break;
         case RID_CHSTYLE: desc = "SHAPE OF THE HIP-FIRE CROSSHAIR"; break;
         case RID_CHCOLOR: desc = "CROSSHAIR COLOR"; break;
@@ -1041,7 +1046,7 @@ void Game::menuDraw(bool pauseCtx) {
     if (style == 1) foot = "UP/DOWN SELECT     LEFT/RIGHT CHANGE     ENTER DEPLOY     ESC BACK";
     else if (style == 2) foot = "UP/DOWN SELECT     LEFT/RIGHT CHANGE     Q / E SECTION     ENTER REBIND     ESC BACK";
     else if (pauseCtx) foot = "UP/DOWN SELECT     ENTER CONFIRM     ESC RESUME";
-    hud.centered(fontSmall, cx, H * (style == 2 ? 0.945f : 0.915f), 0.40f * us, C_DIM2, foot);
+    hud.centered(fontSmall, cx, style == 2 ? std::max(H * 0.945f, by0 + 4 + 26.0f * us) : H * 0.915f, 0.40f * us, C_DIM2, foot);   // settings: never under the row description
     if (!pauseCtx && !settingsView) {
         char kb[200];
         sprintf(kb, "%s MOVE   %s SPRINT   %s CROUCH   AIM %s   FIRE %s   %s RELOAD   %s FRAG   F11 FULLSCREEN",
@@ -1280,7 +1285,7 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
     icon(sel, L.rx + (L.rw - pw) * 0.5f, py0 + 3, pw, ph, alpha);
     float ty = py0 + ph + 14;
     hud.text(fontBig, L.rx, ty, 0.50f * us, A(Vec4(0.96f, 0.94f, 0.88f, 1)), WEAPONS[sel].name);
-    ty += 34.0f * us;
+    ty += 42.0f * us;
     if (!compact) {
         std::string d = WEAPON_DESC[sel], line;
         size_t p = 0;
@@ -1384,7 +1389,7 @@ void Game::arsenalDraw() {
     hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.58f));
     hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
     hud.centered(fontBig, cx, H * 0.045f, 0.95f, Vec4(0.96f, 0.94f, 0.88f, fade), "ARSENAL");
-    hud.rect(cx - 60, H * 0.125f, 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
+    hud.rect(cx - 60, std::max(H * 0.125f, H * 0.045f + 80.0f), 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
     float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
     float px = (W - pw) * 0.5f, py = H * 0.20f;
     WpLay L = wpLayout(px, py, pw, ph, false);

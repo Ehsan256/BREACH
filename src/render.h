@@ -113,6 +113,7 @@ struct MatMaps {
 };
 MatMaps genMaterialMaps(int kind, int size);
 Texture genCamoTexture(int size);
+Texture genGunMaps(int kind, int size, Texture* normalOut);   // handgun materials: 0 nitride slide, 1 brushed steel, 2 stippled polymer, 3 checkered grip
 
 // ---- procedural texture generators ----
 Texture texGround(int size = 512);
@@ -225,17 +226,28 @@ struct ShadowMap {
 
 // ---- post-processing (scene FBO -> bloom -> composite to screen) ----
 struct PostPipeline {
+    static const int BLOOM_MAX = 5;     // dual-filter bloom chain: level i is the output size >> (i + 1)
     GLuint sceneFbo = 0, sceneColor = 0, sceneDepth = 0;
-    GLuint bloomFbo[2] = {0, 0}, bloomTex[2] = {0, 0};
+    GLuint ldrFbo = 0, ldrTex = 0;      // render-resolution tonemapped image (source of the upscale pass)
+    GLuint bloomFbo[BLOOM_MAX] = {0}, bloomTex[BLOOM_MAX] = {0};
+    int bloomW[BLOOM_MAX] = {0}, bloomH[BLOOM_MAX] = {0};
     GLuint quadVao = 0;
-    int w = 0, h = 0, bw = 0, bh = 0;   // w,h = internal render size (window size x render scale)
-    int outW = 0, outH = 0;             // window size the composite is drawn at
-    Shader brightShader, blurShader, compositeShader;
+    int w = 0, h = 0;                   // allocated size of every target = window (output) size; only resize() changes it
+    int rw = 0, rh = 0;                 // render rect used this frame (window size x render scale): a sub-viewport, set per frame with setRect()
+    int outW = 0, outH = 0;             // window size the composite / upscale is drawn at
+    Shader brightShader, downShader, upShader, compositeShader, upscaleShader;
     bool enabled = false;
-    int quality = 2;   // 0 low, 1 medium, 2 high
+    int quality = 2;   // 0 low, 1 medium, 2 high, 3 ultra
     float bloomAmt = 0.6f;
+    float bloomUpW = 0.60f, bloomUpW0 = 0.60f;   // weight of each blurrier bloom level added back (tuned against the old 9-tap gaussian look)
+    float grain = 0.0f;                 // film grain amplitude (0..~0.02)
+    bool upscaleOn = false;             // separate bilinear + CAS upscale pass at output size (one extra full-screen pass, ~1 ms at 1080p on a UHD iGPU: off, the composite sharpens in place)
+    bool sharpenNative = false;         // ULTRA: run the CAS pass even at native resolution
+    float sharpen = 0.45f;              // sharpening strength (composite / upscale pass); applied when the image is upscaled and, halved, on ULTRA
     bool init(int width, int height);
-    bool resize(int width, int height);
+    bool resize(int width, int height); // (re)allocate all targets at the output size; no-op when unchanged
+    void setRect(int renderW, int renderH);
+    void releaseTargets();
     void begin();
     void end(const Vec4& grade, const Vec3& vignetteColor, float vignetteAmt, float time, float exposure);
     void destroy();

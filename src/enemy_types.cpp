@@ -1264,6 +1264,7 @@ void Game::drawBossBar() {
         hud.rect(bx - 2, by - 1, bw + 4, bh + 2, Vec4(0.03f, 0.02f, 0.05f, 0.65f));
         hud.rect(bx, by, bw * f, bh, Vec4(0.62f, 0.22f, 1.0f, 0.95f));
     }
+    reviveDrawPrompt(W, HL[HE_PROMPT].y, ui);          // co-op revive prompt (revive.cpp)
 }
 
 // =====================================================================================================================

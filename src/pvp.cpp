@@ -476,7 +476,7 @@ bool Game::pvpStart(int mode) {
         net.killHook = [this](int k, int v, bool head) { pvpHandleKill(k, v, head); };
     }
     pvpSyncT = 0;
-    logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], MAP_NAMES[mapIndex], r->scoreLimit[mode], r->timeLimit[mode]);
+    logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), r->scoreLimit[mode], r->timeLimit[mode]);
     pvpSpawnLocal();
     return true;
 }

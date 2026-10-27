@@ -698,6 +698,75 @@ MatMaps genMaterialMaps(int kind, int size) {
     return out;
 }
 
+
+// ---------------------------------------------------------------- handgun materials (viewmodel pistols)
+// kind: 0 nitrided slide (G22), 1 brushed steel (Deagle), 2 stippled polymer, 3 diamond-checkered rubber grip.
+// UV runs around (x) / along (y) the part. Albedo RGB is a ~0.9-centred tint (the mesh vertex colour sets the base colour);
+// albedo ALPHA is a specular/metal mask (worn, oily areas shinier), the normal map alpha is cavity AO.
+Texture genGunMaps(int kind, int size, Texture* normalOut) {
+    Surf s(size);
+    int n = size;
+    std::vector<float> alpha((size_t)n * n, 1.0f);
+    const int P = n / 128 < 4 ? 4 : n / 128;            // stipple / checker cell in texels
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x++) {
+            float fx = (float)x / n, fy = (float)y / n;
+            int i = s.idx(x, y);
+            float grain = hashCell(x, y, 91 + kind) - 0.5f;
+            float mott = pfbm(fx * 7, fy * 7, 7, 120 + kind, 4);
+            float scrA = sstep(0.90f, 0.985f, pnoise(fx * 360, fy * 5, 360, 131 + kind)) * (hashCell(x / 9, y / 70, 133) > 0.55f ? 1.0f : 0.0f);
+            float scrB = sstep(0.93f, 0.99f, pnoise(fx * 12, fy * 400, 12, 137)) * (hashCell(x / 80, y / 7, 139) > 0.7f ? 1.0f : 0.0f);
+            float scratch = scrA > scrB ? scrA : scrB;
+            float fleck = sstep(0.985f, 1.0f, hashCell(x / 2, y / 2, 141 + kind));
+            float v = 0.9f, a = 0.5f, h = 0.5f, ao = 1.0f;
+            if (kind == 0) {            // nitrided / parkerized: matte, fine grain, worn highlights
+                v = 0.86f + grain * 0.10f + (mott - 0.5f) * 0.18f;
+                a = 0.30f + (mott - 0.5f) * 0.25f + scratch * 0.55f + fleck * 0.4f;
+                v += scratch * 0.55f + fleck * 0.30f;
+                h = 0.5f + grain * 0.06f - scratch * 0.10f;
+            } else if (kind == 1) {     // brushed steel: long streaks, oil smears, faint tarnish
+                float streak = pnoise(fx * 420, fy * 7, 420, 151) - 0.5f;
+                float smear = pfbm(fx * 5, fy * 3, 5, 155, 3);
+                float tarn = sstep(0.60f, 0.80f, pfbm(fx * 9 + 3, fy * 9, 9, 157, 3));
+                v = 0.92f + streak * 0.20f + grain * 0.05f + (mott - 0.5f) * 0.14f - tarn * 0.12f + scratch * 0.22f;
+                a = 0.74f + streak * 0.30f + (smear - 0.5f) * 0.40f - tarn * 0.30f + scratch * 0.20f;
+                h = 0.5f + streak * 0.10f - scratch * 0.12f;
+            } else if (kind == 2) {     // stippled polymer
+                int cx = x / P, cy = y / P;
+                float jx = hashCell(cx, cy, 161) - 0.5f, jy = hashCell(cx, cy, 163) - 0.5f;
+                float dx = (x - cx * P) / (float)P - 0.5f - jx * 0.45f, dy = (y - cy * P) / (float)P - 0.5f - jy * 0.45f;
+                float d = std::sqrt(dx * dx + dy * dy);
+                float dot = sstep(0.46f, 0.12f, d) * (0.6f + 0.4f * hashCell(cx, cy, 165));
+                float dirt = pfbm(fx * 6, fy * 6, 6, 167, 4);
+                v = 0.80f + grain * 0.08f + dot * 0.07f - dirt * 0.14f + scratch * 0.18f;
+                a = 0.10f + dot * 0.10f + scratch * 0.35f + sstep(0.62f, 0.8f, dirt) * 0.12f;
+                h = 0.2f + dot * 0.8f; ao = 0.62f + 0.38f * dot;
+            } else {                    // diamond checkering
+                float a1 = std::fmod((x + y) / (float)P + 512.0f, 1.0f), b1 = std::fmod((x - y) / (float)P + 512.0f, 1.0f);
+                float ta = 1.0f - std::fabs(a1 * 2.0f - 1.0f), tb = 1.0f - std::fabs(b1 * 2.0f - 1.0f);
+                float pyr = std::min(ta, tb);
+                float dirt = pfbm(fx * 6, fy * 6, 6, 171, 4);
+                v = 0.78f + grain * 0.06f + pyr * 0.10f - dirt * 0.14f + scratch * 0.14f;
+                a = 0.12f + pyr * 0.14f + scratch * 0.25f;
+                h = 0.1f + pyr * 0.9f; ao = 0.58f + 0.42f * pyr;
+            }
+            v = sat(v);
+            float tintR = 1.0f, tintG = 1.0f, tintB = 1.0f;
+            if (kind == 1) { tintR = 0.99f; tintG = 1.0f; tintB = 1.03f; }
+            if (kind == 0) { tintR = 1.0f;  tintG = 1.0f; tintB = 1.02f; }
+            s.r[i] = sat(v * tintR); s.g[i] = sat(v * tintG); s.b[i] = sat(v * tintB);
+            s.h[i] = h; s.ao[i] = ao;
+            alpha[i] = sat(a);
+        }
+    }
+    std::vector<unsigned char> alb, nrm;
+    flushAlbedo(s, alb);
+    for (int i = 0; i < n * n; i++) alb[i * 4 + 3] = (unsigned char)(alpha[i] * 255.0f);
+    heightToNormal(s, kind >= 2 ? 5.0f : 2.6f, nrm);
+    if (normalOut) *normalOut = makeTexBytes(size, nrm);
+    return makeTexBytes(size, alb);
+}
+
 Texture genCamoTexture(int size) {
     Surf s(size);
     genCamo(s);

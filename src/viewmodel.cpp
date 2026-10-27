@@ -4,6 +4,7 @@
 #include "game.h"
 #include "models.h"
 #include "weapon_logic.h"
+#include "viewhand.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -85,6 +86,109 @@ VmPose lerpPose(const VmPose& a, const VmPose& b, float t) {
     return r;
 }
 
+// ------------------------------------------------------------------ articulated hands: sockets + IK
+Mat4 axesMat(const Vec3& x, const Vec3& y, const Vec3& z, const Vec3& p) {
+    Mat4 r;
+    r.m[0] = x.x; r.m[1] = x.y; r.m[2] = x.z;
+    r.m[4] = y.x; r.m[5] = y.y; r.m[6] = y.z;
+    r.m[8] = z.x; r.m[9] = z.y; r.m[10] = z.z;
+    r.m[12] = p.x; r.m[13] = p.y; r.m[14] = p.z;
+    return r;
+}
+
+// A hand socket: the grip bar axis `a` (= thumb direction, gun space), the palm normal hint `n0` (points from the palm to the bar),
+// a yaw of the palm about the bar, a wrist tilt about the palm normal and the hand scale. The finger direction follows from the
+// handedness (right: f = n x a, left: f = a x n) so palms always face the bar and fingers wrap around it.
+struct HandSock { Vec3 a, n0; float yaw, tilt, scale; int preset; };
+struct RightSock { Vec3 H; HandSock s; };     // H = point on the grip axis the fist closes around (gun space)
+
+const RightSock& rightSock(int w) {
+    static RightSock t[WEAPON_COUNT];
+    static bool init = false;
+    if (!init) {
+        init = true;
+        const Vec3 n0(-1, 0, 0);
+        for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0.002f, -0.115f, -0.505f), {normalize(Vec3(0, 0.96f, -0.28f)), n0, 0.0f, 0.0f, 1.3f, HP_PISTOL}};
+        t[0].H = Vec3(0.002f, -0.115f, -0.505f);
+        t[1].H = Vec3(0.002f, -0.092f, -0.182f); t[1].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[1].s.scale = 1.2f;
+        t[2].H = Vec3(0.014f, -0.178f, -0.495f); t[2].s.a = normalize(Vec3(0, 0.97f, -0.25f)); t[2].s.scale = 1.4f;
+        t[3].H = Vec3(0.002f, -0.098f, -0.438f); t[3].s.a = normalize(Vec3(0, 0.975f, -0.22f));
+        t[4].H = Vec3(0.0f, 0.0f, KATANA_RIGHT_Z); t[4].s = {Vec3(0, 0, -1), normalize(Vec3(0.78f, 0.55f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_KATANA};
+        t[5].H = Vec3(0.002f, -0.110f, -0.395f);
+        t[6].H = Vec3(0.002f, -0.112f, -0.380f);
+        t[7].H = Vec3(0.002f, -0.082f, -0.282f); t[7].s.a = normalize(Vec3(0, 0.96f, -0.20f)); t[7].s.scale = 1.2f;
+        t[8].H = Vec3(0.002f, -0.125f, -0.452f);
+        t[9].H = Vec3(0.002f, -0.092f, -0.182f); t[9].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[9].s.scale = 1.3f;
+    }
+    return t[clampInt(w, 0, WEAPON_COUNT - 1)];
+}
+
+const HandSock& leftSock(int w) {
+    static HandSock t[WEAPON_COUNT];
+    static bool init = false;
+    if (!init) {
+        init = true;
+        for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.3f, HP_WRAP};
+        t[1] = {normalize(Vec3(0, 0.95f, -0.34f)), Vec3(1, 0, 0), 0.0f, 0.0f, 1.2f, HP_CUP};
+        t[9] = t[1]; t[9].scale = 1.3f;
+        t[5].preset = HP_PUMP;
+        t[6] = {Vec3(0, 1, 0), Vec3(1, 0, 0), -0.35f, 0.0f, 1.3f, HP_VGRIP};
+        t[7] = t[6]; t[7].scale = 1.2f;
+        t[4] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_KATANA};
+    }
+    return t[clampInt(w, 0, WEAPON_COUNT - 1)];
+}
+
+// hand frame (mesh space -> gun space) with the grip-bar point `ring` mapped to the wrist-relative bar position; ring = origin when called with 0
+Mat4 handFrame(int side, const HandSock& k, const Vec3& ring) {
+    Vec3 a = normalize(k.a);
+    Vec3 n = k.n0 - a * dot(k.n0, a);
+    n = length2(n) < 1e-6f ? Vec3(0, 1, 0) : normalize(n);
+    if (k.yaw != 0.0f) n = rotAxisAngle(a, k.yaw).transformDir(n);
+    Vec3 f = side == 0 ? cross(n, a) : cross(a, n);
+    if (k.tilt != 0.0f) { Mat4 R = rotAxisAngle(n, k.tilt); a = R.transformDir(a); f = R.transformDir(f); }
+    Vec3 zd = side == 0 ? n : -n;
+    Vec3 W = ring - f * (HAND_BAR_Y * k.scale) - n * (HAND_BAR_Z * k.scale);
+    return axesMat(a * k.scale, f * k.scale, zd * k.scale, W);
+}
+
+struct HandDraw { bool on = false; Mat4 glove, sleeve; HandPose pose; };
+HandDraw g_hd[2];
+HandDraw g_throwHand, g_throwHandL, g_knifeHand; Mat4 g_grenM, g_pinM; bool g_grenOn = false, g_pinOn = false;
+float g_boltK = 0.0f;     // grenade throw: free right hand + the grenade
+float g_trig = 0.0f, g_inspK = 0.0f;                 // trigger-finger blend (smoothed)
+float g_dbgInspect = -2.0f, g_dbgThrow = -2.0f;   // MW4_VMDBG=inspect:0..1 / throw:0..1 freeze these states for screenshots
+
+// two-bone IK: shoulder fixed in view space, pole pointing down/out; only the forearm direction (elbow -> wrist) is needed because the
+// elbow is always off screen. Returns the sleeve matrix (sleeve mesh runs along -Y from the wrist).
+Mat4 forearmMat(int side, const Mat4& hand) {
+    const float sg = side == 0 ? 1.0f : -1.0f;
+    Vec3 S(sg * 0.22f, -0.62f, 0.40f), pole = normalize(Vec3(sg * 0.5f, -1.0f, 0.1f));
+    const float U = 0.62f, Lf = 0.60f;
+    Vec3 W = hand.transformPoint(Vec3(0, 0, 0));
+    Vec3 d = W - S;
+    float dist = std::max(length(d), 1e-3f);
+    Vec3 dn = d * (1.0f / dist);
+    float dc = clampf(dist, std::fabs(U - Lf) + 0.01f, U + Lf - 0.01f);
+    float aa = (U * U - Lf * Lf + dc * dc) / (2.0f * dc);
+    float h = std::sqrt(std::max(U * U - aa * aa, 0.0f));
+    Vec3 pp = pole - dn * dot(pole, dn);
+    pp = normalize(pp);
+    Vec3 E = S + dn * aa + pp * h;
+    Vec3 y = normalize(W - E);
+    {   // natural wrist: the forearm may deviate from the hand's finger axis by at most ~38 degrees
+        Vec3 fh = normalize(hand.transformDir(Vec3(0, 1, 0)));
+        float c = clampf(dot(y, fh), -1.0f, 1.0f), ang = std::acos(c), lim = 1.0f;
+        if (ang > lim) y = normalize(lerp(fh, y, lim / ang));
+    }
+    Vec3 zr = hand.transformDir(Vec3(0, 0, 1));
+    Vec3 z = zr - y * dot(zr, y);
+    z = length2(z) < 1e-6f ? Vec3(0, 0, 1) : normalize(z);
+    Vec3 x = cross(y, z);
+    float sc = length(hand.transformDir(Vec3(0, 1, 0)));
+    return axesMat(x * sc, y * sc, z * sc, W);
+}
+
 // ------------------------------------------------------------------ per weapon geometry
 struct Tune { Vec3 hip, ads; float scale, rotY, rotZ, rotX; };
 
@@ -92,18 +196,21 @@ Tune tuneFor(int w) {
     // ADS positions put the sight line on the view axis: x = 0, y = -(sight height * scale), z = eye relief - sight z * scale
     //   M4  3x ocular centre y 0.150, rear lens z -0.362        G22 top of front/rear sight y 0.0715, rear sight z -0.150
     //   M134 front blade (0.030, 0.101, -0.58)                      M24 scope axis y 0.125, ocular z -0.325
-    Tune t{Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.1320f, 0.105f), 0.88f, 0.30f, -0.045f, 0.0f};
-    if (w == 1) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
-    else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
-    else if (w == 3) t = {Vec3(0.35f, -0.30f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
+    Tune t{Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.1320f, 0.105f), 0.88f, 0.30f, -0.045f, 0.0f};
+    if (w == 1) t = {Vec3(0.27f, -0.285f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
+    else if (w == 2) t = {Vec3(0.40f, -0.39f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
+    else if (w == 3) t = {Vec3(0.35f, -0.33f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
     // katana: two-handed ready stance, blade angled up and forward (about 40 deg up, tip slightly left of centre), edge down.
     // The model origin sits between the hands; pos is chosen so the pommel hand is low right and the tip clears the crosshair.
     else if (w == 4) t = {Vec3(0.25f, -0.36f, -0.46f), Vec3(0.25f, -0.36f, -0.46f), 1.0f, 0.20f, 0.12f, 0.70f};   // (Tune order: scale, rotY, rotZ, rotX)
-    else if (w == 5) t = {Vec3(0.35f, -0.30f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
-    else if (w == 6) t = {Vec3(0.35f, -0.30f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
-    else if (w == 7) t = {Vec3(0.30f, -0.27f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
-    else if (w == 8) t = {Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
-    else if (w == 9) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
+    else if (w == 5) t = {Vec3(0.35f, -0.33f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
+    else if (w == 6) t = {Vec3(0.35f, -0.33f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
+    else if (w == 7) t = {Vec3(0.30f, -0.295f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
+    else if (w == 8) t = {Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
+    else if (w == 9) t = {Vec3(0.27f, -0.285f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
+    // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
+    if (w == 4) t.hip.z += 0.05f;
+    else t.hip += Vec3(-0.05f, (w == 1 || w == 9) ? 0.085f : 0.03f, 0.17f);
     return t;
 }
 
@@ -521,13 +628,37 @@ int magMode(int wi, const WeaponState& w) {
     }
 }
 
+
+// finger pose of the support (left) hand: the weapon's grip preset, opened / pinched / released per reload phase
+HandPose leftFingerPose(int wi, const WeaponState& w, bool trackOn, float relax) {
+    const HandPose base = handPreset(leftSock(wi).preset);
+    const HandPose open = handPreset(HP_OPEN), pinch = handPreset(HP_PINCH), bolt = handPreset(HP_BOLT);
+    if (!trackOn || w.rl.phase == RP_NONE) return handLerp(base, handPreset(HP_RELAXED), relax);
+    const ReloadProfile& pr = reloadProfile(wi);
+    const ReloadState& r = w.rl;
+    float u = (r.t - reloadPhaseStart(r, r.phase)) / std::max(r.dur[r.phase], 1e-4f);
+    u = clampf(u, 0.0f, 1.0f);
+    const int mm = magMode(wi, w);
+    if (pr.shell) return handLerp(mm == MM_HAND ? pinch : open, base, mm == MM_HAND ? 0.0f : 0.25f);
+    switch (r.phase) {
+        case RP_MAG_OUT:
+            if (u < 0.30f) return handLerp(base, open, sm01(u / 0.30f));
+            return handLerp(open, pinch, sm01((u - 0.30f) / std::max(GRAB_U - 0.30f, 0.05f)));
+        case RP_MAG_SWAP: return mm == MM_HAND ? pinch : open;
+        case RP_MAG_IN: return handLerp(pinch, open, sm01((u - 0.82f) / 0.18f));
+        case RP_CHARGE: return u < 0.55f ? handLerp(open, bolt, sm01((u - 0.35f) / 0.20f)) : handLerp(bolt, open, sm01((u - 0.78f) / 0.22f));
+        case RP_RETURN: return handLerp(open, base, sm01(u));
+        default: return base;
+    }
+}
+
 } // namespace
 
 // ====================================================================================================
 //  Game methods
 // ====================================================================================================
 
-static const float VM_FOV = 80.0f;   // fixed viewmodel FOV: zooming the world must not stretch the gun
+#define VM_FOV (g_set.vmFov)   // separate viewmodel FOV (settings): zooming the world must not stretch the gun
 
 Vec3 Game::vmToWorld(const Vec3& p) const {
     Vec3 eye = cameraPos(), f = cameraForward();
@@ -751,7 +882,12 @@ void Game::updateViewmodel(float dtIn) {
     const WeaponDef& def = WEAPONS[wi];
     WeaponState& w = weapons[wi];
     const Geo& geo = geoFor(wi);
-    const Tune tune = tuneFor(wi);
+    Tune tune = tuneFor(wi);
+    {   // MW4_VMTUNE="dx,dy,dz,scaleMul": global hip-pose experiment for composing the framing (screenshots only)
+        static float tv[4] = {0, 0, 0, 1}; static bool tin = false;
+        if (!tin) { tin = true; const char* e = getenv("MW4_VMTUNE"); if (e) sscanf(e, "%f,%f,%f,%f", &tv[0], &tv[1], &tv[2], &tv[3]); }
+        tune.hip.x += tv[0]; tune.hip.y += tv[1]; tune.hip.z += tv[2]; tune.scale *= tv[3];
+    }
 
     if (!vm.lastInit) {
         vm.lastInit = true;
@@ -802,6 +938,7 @@ void Game::updateViewmodel(float dtIn) {
     // ---- sprint blend
     bool sprintNow = player.sprinting && !w.reloading && !aiming && throwTimer <= 0 && meleeTimer <= 0;
     float sprintTarget = sprintNow ? smoothstepf(.6f, 4.5f, hspeed) * (player.onGround ? 1.0f : .25f) : 0.0f;
+    if ((vm.dbgFlags & 2) && !w.reloading && !aiming) sprintTarget = 1.0f;     // MW4_VMDBG=sprint: hold the full sprint pose without moving
     spring(vm.sprint, vm.sprintV, sprintTarget, sprintTarget > vm.sprint ? 9.0f : 14.0f, dt);
     vm.sprint = clampf(vm.sprint, -0.05f, 1.05f);
     float sp = sm01(vm.sprint) * (1.0f - adsE);
@@ -863,12 +1000,12 @@ void Game::updateViewmodel(float dtIn) {
     rotY += vm.kickRY; rotZ += vm.kickRZ;
 
     if (wi == 1 || wi == 7 || wi == 9) {  // compact weapons: compressed ready position
-        pos.y -= .085f * sp; pos.x -= .025f * sp; pos.z += .075f * sp;
+        pos.y -= .020f * sp; pos.x -= .030f * sp; pos.z += .040f * sp;
         rotX -= .12f * sp; rotY += .08f * sp; rotZ -= .30f * sp;
     } else if (wi == 4) {  // keep the blade angled clear of the centre of the view
         pos.y -= .10f * sp; pos.z += .05f * sp; rotZ -= .20f * sp;
     } else {  // rifles: stock tucked against the shoulder, muzzle lowered across the chest
-        pos.y -= .10f * sp; pos.x += .015f * sp; pos.z += .11f * sp;
+        pos.y -= .025f * sp; pos.x += .015f * sp; pos.z += .060f * sp;
         rotX -= .16f * sp; rotY += .10f * sp; rotZ -= (wi == 2 ? .22f : .42f) * sp;
     }
 
@@ -883,6 +1020,15 @@ void Game::updateViewmodel(float dtIn) {
     bool shellRl = reloadProfile(wi).shell;
     if (w.reloading && (def.kind == 0 || def.kind == 2) && w.rl.phase != RP_NONE)
         P = shellRl ? evalShell(w.rl, wi) : evalTrack(trackFor(wi, w.rl.empty), w.rl, wi);
+    {   // the weapon rises / pushes out while reloading so the magwell and the sweeping support hand stay inside the window
+        static float rb = 0.0f;
+        float tgt = (w.reloading && (def.kind == 0 || def.kind == 2) && wi != 4) ? 1.0f : 0.0f;
+        rb += (tgt - rb) * (1.0f - std::exp(-dt * 5.0f));
+        float k = sm01(rb);
+        bool compact = (wi == 1 || wi == 9);
+        pos.x -= 0.03f * k; pos.y += (compact ? 0.05f : 0.10f) * k; pos.z -= (compact ? 0.06f : 0.12f) * k;
+        rotX += 0.06f * k;
+    }
     pos.x += P.v[GPX]; pos.y += P.v[GPY]; pos.z += P.v[GPZ];
     rotX += P.v[GRX]; rotY += P.v[GRY]; rotZ += P.v[GRZ];
 
@@ -892,6 +1038,18 @@ void Game::updateViewmodel(float dtIn) {
         float u = clampf(1.0f - sw / 0.42f, 0.0f, 1.0f);
         float k = 1.0f - easeOutBack(u);
         pos.y -= k * 0.42f; pos.x += k * 0.10f; rotX += k * 0.80f; rotZ += k * 0.35f; rotY -= k * 0.20f;
+    }
+    {   // staging hooks: MW4_VMDBG=inspect:0..1 / throw:0..1 hold those states for screenshots
+        static bool dbgInit = false;
+        if (!dbgInit) {
+            dbgInit = true;
+            const char* f = getenv("MW4_VMDBG");
+            if (f) {
+                const char* q = strstr(f, "inspect:"); if (q) g_dbgInspect = (float)atof(q + 8);
+                q = strstr(f, "throw:"); if (q) g_dbgThrow = (float)atof(q + 6);
+            }
+        }
+        if (g_dbgThrow > -1.0f) throwTimer = 0.62f * (1.0f - clampf(g_dbgThrow, 0.0f, 0.999f));
     }
     if (throwTimer > 0.0f) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
@@ -965,9 +1123,12 @@ void Game::updateViewmodel(float dtIn) {
         if (busy) vm.inspectT = 0.0f;
         else { vm.inspectT += dt; if (vm.inspectT > INSPECT_TIME) vm.inspectT = 0.0f; }
     }
+    if (g_dbgInspect > -1.0f) vm.inspectT = std::max(0.001f, g_dbgInspect * INSPECT_TIME);
+    g_inspK = 0.0f;
     if (vm.inspectT > 0.0f) {
         float u = vm.inspectT / INSPECT_TIME;
         float k = sm01(u / 0.16f) * (1.0f - sm01((u - 0.84f) / 0.16f));        // blend in / out
+        g_inspK = k;
         float turn = std::sin(clampf((u - 0.16f) / 0.68f, 0.0f, 1.0f) * PI * 2.0f);   // slow rotate one way, back, ...
         pos.x -= 0.045f * k; pos.y += 0.025f * k; pos.z += 0.04f * k;
         rotY += k * (0.35f + 0.85f * turn);
@@ -1019,60 +1180,97 @@ void Game::updateViewmodel(float dtIn) {
         if (w.cooldown <= 0.0f) { vm.pumpSnd1 = vm.pumpSnd2 = false; }
     }
 
-    // ---- left hand + sleeve
-    vm.drawHand = geo.leftHand;      // (drawViewmodel skips weapons that have no model)
-    if (vm.drawHand) {
+    // ---- hands: articulated gloves on per-weapon sockets, forearms from two-bone IK (elbows are always off screen)
+    vm.drawHand = geo.leftHand; vm.drawHandR = (wi == 4);      // (flags only: the draw uses g_hd[])
+    {
+        const RightSock& rs = rightSock(wi);
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
-        Mat4 Hg = handMat(hp, hrot);
-        if (wi == 4) Hg = Hg * Mat4::scaling(Vec3(KATANA_LEFT_SCALE, KATANA_LEFT_SCALE, KATANA_LEFT_SCALE));
-        vm.handM = vm.model * Hg;
-        // elbow anchor: fixed in view space, derived from the rest pose, so the forearm bends toward it
-        Mat4 restModel = Mat4::translation(lerp(tune.hip, tune.ads, 0.0f)) * Mat4::rotationX(tune.rotX) *
-                         Mat4::rotationY(tune.rotY) * Mat4::rotationZ(tune.rotZ) * Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
-        Mat4 restHand = restModel * Mat4::translation(geo.gripL);
-        if (wi == 4) restHand = restHand * Mat4::scaling(Vec3(KATANA_LEFT_SCALE, KATANA_LEFT_SCALE, KATANA_LEFT_SCALE));
-        // the bare forearm is part of the (rigid) hand mesh; the camo sleeve bends at its rolled cuff, so pivot there
-        Vec3 cuffLocal = geo.wristLocal * 1.3f + geo.sleeveLocal * geo.cuffT;       // 1.3 = HAND_Q (models_weapons.cpp)
-        Vec3 restDir = normalize(restHand.transformDir(geo.sleeveLocal));
-        // anchor below-left and close to the camera: the arm enters from the lower screen corner and leaves the screen quickly
-        Vec3 anchor = restHand.transformPoint(cuffLocal) + restDir * 0.8f;
-        Vec3 wrist = vm.handM.transformPoint(cuffLocal);
-        Vec3 dRigid = normalize(vm.handM.transformDir(geo.sleeveLocal));
-        Vec3 dAnch = normalize(anchor - wrist);
-        float hrMag = std::sqrt(hrot.x * hrot.x + hrot.y * hrot.y + hrot.z * hrot.z);
-        Vec3 dFin = normalize(lerp(dRigid, dAnch, lerpf(0.60f, 0.90f, clampf(hrMag / 1.4f, 0.0f, 1.0f))));
-        Vec3 ax = cross(dRigid, dFin);
-        float sn = length(ax), cs = clampf(dot(dRigid, dFin), -1.0f, 1.0f);
-        Mat4 Rsl;
-        if (sn > 1e-5f) Rsl = rotAxisAngle(ax, std::atan2(sn, cs));
-        vm.sleeveM = Mat4::translation(wrist) * Rsl * Mat4::translation(-wrist) * vm.handM;
+        // right (shooting) hand rides the gun: wrist from the grip point, fingers wrap the grip, index on the frame until the shot
+        bool trigNow = (mouseDown[0] && !w.reloading) || w.cooldown > 0.0f || adsE > 0.6f;
+        g_trig += ((trigNow ? 1.0f : 0.0f) - g_trig) * (1.0f - std::exp(-dt * 16.0f));
+        HandDraw& R = g_hd[0];
+        R.on = true;
+        HandSock rsk = rs.s; if (wi == 1 || wi == 9) rsk.scale *= 1.0f - 0.28f * adsE;
+        // sniper: while the bolt cycles the right hand leaves the grip, grabs the bolt knob and rides it back and forward
+        Vec3 ringR = rs.H; float boltEase = 0.0f;
+        if (wi == 3) {
+            bool eng = vm.boltRot > 0.02f || vm.boltBack > 0.02f;
+            g_boltK += ((eng ? 1.0f : 0.0f) - g_boltK) * (1.0f - std::exp(-dt * 14.0f));
+            boltEase = sm01(g_boltK);
+            if (boltEase > 0.001f) {
+                Mat4 Bm = Mat4::translation(Vec3(0.0f, 0.022f, -0.50f + vm.boltBack * 0.10f)) * Mat4::rotationZ(vm.boltRot * 1.25f);
+                Vec3 knob = Bm.transformPoint(Vec3(0.090f, -0.050f, 0.022f));
+                Vec3 stem = Bm.transformDir(normalize(Vec3(0.082f, -0.040f, 0.020f)));
+                ringR = lerp(rs.H, knob, boltEase);
+                rsk.a = normalize(lerp(rs.s.a, stem, boltEase));
+                rsk.n0 = normalize(lerp(rs.s.n0, normalize(Vec3(0.2f, 0.9f, -0.1f)), boltEase));
+            }
+        } else g_boltK = 0.0f;
+        R.glove = vm.model * handFrame(0, rsk, ringR);
+        R.sleeve = forearmMat(0, R.glove);
+        if (wi == 4) R.pose = handPreset(HP_KATANA);
+        else R.pose = handLerp(handPreset(HP_PISTOL), handPreset(HP_TRIGGER), clampf(g_trig, 0.0f, 1.0f));
+        if (boltEase > 0.001f) R.pose = handLerp(R.pose, handPreset(HP_BOLT), boltEase);
+        // left (support) hand: socket at the rest grip, reload tracks move / rotate it about the grip point
+        HandDraw& L = g_hd[1];
+        L.on = geo.leftHand;
+        if (L.on) {
+            const HandSock& ls = leftSock(wi);
+            Mat4 Rd = handMat(Vec3(0, 0, 0), hrot) * rigidInv(handMat(Vec3(0, 0, 0), geo.restR));
+            HandSock lsk = ls; if (wi == 1 || wi == 9) lsk.scale *= 1.0f - 0.28f * adsE;
+            L.glove = vm.model * Mat4::translation(hp) * Rd * handFrame(1, lsk, Vec3(0, 0, 0));
+            L.sleeve = forearmMat(1, L.glove);
+            float relax = clampf(sp * 0.35f + g_inspK * 0.8f, 0.0f, 1.0f);
+            L.pose = leftFingerPose(wi, w, trackOn, relax);
+        }
+    }
+    // ---- commando knife: the same articulated right hand grips the knife handle
+    g_knifeHand.on = vm.knifeVis > 0.0f;
+    if (g_knifeHand.on) {
+        HandSock ks = {Vec3(0, 0, -1), normalize(Vec3(0.74f, 0.62f, 0.0f)), 0.0f, 0.0f, 1.05f, HP_KATANA};
+        g_knifeHand.glove = vm.knifeM * handFrame(0, ks, Vec3(0.0f, 0.002f, 0.052f));
+        g_knifeHand.sleeve = forearmMat(0, g_knifeHand.glove);
+        g_knifeHand.pose = handPreset(HP_KATANA);
+        g_hd[0].on = false;                      // the gun (and its hands) is lowered out of view while the knife is up
     }
 
-    // ---- katana guard hand: a second hand mesh with the same sleeve IK (the arm bends toward a fixed elbow anchor at the lower right)
-    vm.drawHandR = (wi == 4);
-    if (vm.drawHandR) {
-        const float s = KATANA_HAND_S;
-        Vec3 armDr = normalize(Vec3(0.55f, -0.78f, 0.0f)), slvDr = normalize(Vec3(0.30f, -0.80f, 0.50f));
-        Vec3 wristLocalR = armDr * (0.075f * s);
-        float cuffTR = 0.060f * (s / 1.22f);
-        Vec3 cuffLocal = wristLocalR * 1.3f + slvDr * cuffTR;
-        Mat4 Hr = Mat4::translation(Vec3(0.0f, 0.0f, KATANA_RIGHT_Z));
-        vm.handMR = vm.model * Hr;
-        Mat4 restModel = Mat4::translation(tune.hip) * Mat4::rotationX(tune.rotX) * Mat4::rotationY(tune.rotY) * Mat4::rotationZ(tune.rotZ) *
-                         Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
-        Mat4 restHand = restModel * Hr;
-        Vec3 restDir = normalize(restHand.transformDir(slvDr));
-        Vec3 anchor = restHand.transformPoint(cuffLocal) + restDir * 0.8f;
-        Vec3 wrist = vm.handMR.transformPoint(cuffLocal);
-        Vec3 dRigid = normalize(vm.handMR.transformDir(slvDr));
-        Vec3 dAnch = normalize(anchor - wrist);
-        float swing = clampf(vm.katanaStrike, 0.0f, 1.0f);
-        Vec3 dFin = normalize(lerp(dRigid, dAnch, lerpf(0.60f, 0.90f, swing)));
-        Vec3 ax = cross(dRigid, dFin);
-        float sn = length(ax), cs = clampf(dot(dRigid, dFin), -1.0f, 1.0f);
-        Mat4 Rsl;
-        if (sn > 1e-5f) Rsl = rotAxisAngle(ax, std::atan2(sn, cs));
-        vm.sleeveMR = Mat4::translation(wrist) * Rsl * Mat4::translation(-wrist) * vm.handMR;
+    // ---- grenade throw: the gun hand leaves the gun, takes the grenade (pin pulled), winds back, throws and opens
+    g_grenOn = false; g_throwHand.on = false; g_throwHandL.on = false; g_pinOn = false;
+    if (throwTimer > 0.0f) {
+        float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
+        struct K { float u; Vec3 p; };
+        static const K ks[] = {{0.0f, Vec3(0.40f, -0.66f, -0.30f)}, {0.20f, Vec3(0.28f, -0.34f, -0.44f)}, {0.50f, Vec3(0.38f, -0.20f, -0.24f)},
+                               {0.66f, Vec3(0.12f, -0.16f, -0.80f)}, {1.0f, Vec3(0.16f, -0.40f, -0.66f)}};
+        Vec3 ring = ks[4].p;
+        for (int i = 0; i < 4; i++) if (u <= ks[i + 1].u) { ring = lerp(ks[i].p, ks[i + 1].p, sm01((u - ks[i].u) / (ks[i + 1].u - ks[i].u))); break; }
+        HandSock hs = {Vec3(0, 1, 0), Vec3(-1, 0, 0), 0.0f, -0.45f + 0.9f * sm01((u - 0.5f) / 0.2f), 1.0f, HP_GRENADE};
+        g_throwHand.on = true;
+        g_throwHand.glove = handFrame(0, hs, ring);
+        g_throwHand.sleeve = forearmMat(0, g_throwHand.glove);
+        float rel = sm01((u - 0.62f) / 0.10f);
+        g_throwHand.pose = handLerp(handPreset(HP_GRENADE), handPreset(HP_OPEN), rel);
+        g_grenOn = u < 0.66f;
+        g_grenM = Mat4::translation(ring + Vec3(-0.004f, 0.004f, 0.0f));
+        g_hd[0].on = false; g_hd[1].on = false;
+        // pin pull: the other hand reaches the pin, pinches it and pulls it away before the wind-up
+        g_throwHandL.on = u < 0.62f; g_pinOn = false;
+        if (g_throwHandL.on) {
+            Vec3 pinP = ks[1].p + Vec3(-0.040f, 0.050f, 0.0f);
+            Vec3 from = pinP + Vec3(-0.34f, -0.30f, 0.14f), away = pinP + Vec3(-0.20f, 0.00f, 0.16f);
+            Vec3 lp = u < 0.20f ? lerp(from, pinP, sm01(u / 0.20f)) : (u < 0.40f ? lerp(pinP, away, sm01((u - 0.20f) / 0.20f)) : lerp(away, away + Vec3(-0.10f, -0.40f, 0.10f), sm01((u - 0.40f) / 0.22f)));
+            HandSock ls = {Vec3(0, 1, 0), Vec3(1, 0, 0), 0.25f, 0.0f, 1.0f, HP_PINCH};
+            g_throwHandL.glove = handFrame(1, ls, lp);
+            g_throwHandL.sleeve = forearmMat(1, g_throwHandL.glove);
+            g_throwHandL.pose = handLerp(handPreset(HP_OPEN), handPreset(HP_PINCH), sm01((u - 0.10f) / 0.10f));
+            if (u > 0.42f) g_throwHandL.pose = handLerp(handPreset(HP_PINCH), handPreset(HP_OPEN), sm01((u - 0.42f) / 0.08f));
+            if (u > 0.18f && u < 0.46f) { g_pinOn = true; g_pinM = Mat4::translation(lp + Vec3(0.012f, 0.0f, 0.0f)); }
+        }
+    }
+    {   // (kept for the headless tests: grip-point frames of the two hands, rigid with the gun / the reload tracks)
+        Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
+        vm.handM = vm.model * Mat4::translation(hp) * handMat(Vec3(0, 0, 0), hrot);
+        vm.handMR = vm.model * Mat4::translation(rightSock(wi).H);
+        vm.sleeveM = g_hd[1].sleeve; vm.sleeveMR = g_hd[0].sleeve;
     }
     if (meleeTimer <= 0.0f) vm.katanaStrike = 0.0f;
 
@@ -1121,6 +1319,9 @@ void Game::drawViewmodel(const Mat4& proj) {
     Mat4 DV;
     if (vm.dbgView) {
         Vec3 piv = vm.model.transformPoint(Vec3(0.0f, -0.05f, geo.muzzle.z * 0.5f));
+        static const char* pv = getenv("MW4_VMPIV");      // debug: orbit around the right grip ('r') or the support hand ('l') instead of the gun middle
+        if (pv && *pv == 'r') piv = vm.model.transformPoint(rightSock(wi).H);
+        else if (pv && *pv == 'l') piv = Vec3(g_hd[1].glove.m[12], g_hd[1].glove.m[13], g_hd[1].glove.m[14]);
         DV = Mat4::translation(Vec3(0.0f, 0.0f, -vm.dbgViewDist)) * Mat4::rotationY(vm.dbgViewAng) * Mat4::translation(-piv);
     }
     const Mat4 model = DV * vm.model;
@@ -1148,7 +1349,29 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     Texture* vmTex[VMM_COUNT] = {&texMetal, &texMetal, &texMetal, &texWhite, &texCamo};   // hands/gloves/skin use a flat albedo
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
-    static const float vmRough[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
+    static const float vmRoughBase[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
+    float vmRough[VMM_COUNT]; for (int i = 0; i < VMM_COUNT; i++) vmRough[i] = vmRoughBase[i];
+    // handguns (G22 / Deagle): own steel + polymer textures (generated once), slots: METAL = steel, BLACK = polymer grip / frame
+    struct GunTex { Texture steel, steelN, poly, polyN; bool ok = false; };
+    static GunTex gtex[2];
+    GLuint gunNormal[VMM_COUNT] = {0, 0, 0, 0, 0};
+    GLuint pistolSlideTex = 0, pistolMagTex = 0; float pistolSlideRough = 0.35f, pistolMagRough = 0.7f, pistolMetal = 0.0f;
+    if (wi == 1 || wi == 9) {
+        GunTex& g = gtex[wi == 9 ? 1 : 0];
+        if (!g.ok) {
+            g.steel = genGunMaps(wi == 9 ? 1 : 0, 512, &g.steelN);
+            g.poly = genGunMaps(wi == 9 ? 3 : 2, 512, &g.polyN);
+            g.ok = true;
+        }
+        vmTex[VMM_METAL] = &g.steel; vmTex[VMM_BLACK] = &g.poly;
+        gunNormal[VMM_METAL] = g.steelN.id; gunNormal[VMM_BLACK] = g.polyN.id;
+        vmRough[VMM_METAL] = wi == 9 ? 0.26f : 0.50f;
+        vmRough[VMM_BLACK] = 0.80f;
+        pistolSlideTex = g.steel.id; pistolMagTex = g.poly.id;
+        pistolSlideRough = vmRough[VMM_METAL]; pistolMagRough = 0.80f;
+        pistolMetal = wi == 9 ? 0.75f : 0.35f;
+        vmShader.set1f("uMetal", pistolMetal);
+    }
     const Mesh* meshes = vmGun[wi];
     const Vec3 gunTint = upgIsMax(wi) ? Vec3(1.30f, 0.80f, 0.40f) : ((gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1));   // upgraded guns look warm gold
     for (int i = 0; i < VMM_COUNT; i++) {
@@ -1157,38 +1380,71 @@ void Game::drawViewmodel(const Mat4& proj) {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, matMaps[vmMap[i]].normal.id);
-        vmShader.set1i("uUseNormal", matMaps[vmMap[i]].normal.id ? 1 : 0);
+        GLuint nid = gunNormal[i] ? gunNormal[i] : matMaps[vmMap[i]].normal.id;
+        glBindTexture(GL_TEXTURE_2D, nid);
+        vmShader.set1i("uUseNormal", nid ? 1 : 0);
         vmShader.set1f("uRough", vmRough[i]);
+        if (pistolMetal > 0.0f) vmShader.set1f("uMetal", i == VMM_METAL ? pistolMetal : (i == VMM_BLACK ? 0.0f : 0.0f));
         meshes[i].draw();
     }
 
     bool gunMeshOk = false;
     for (int i = 0; i < VMM_COUNT; i++) if (meshes[i].indexCount) gunMeshOk = true;
-    auto drawPart = [&](const Mesh& mesh, const Mat4& m, GLuint tex, float rough) {
+    auto drawPart = [&](const Mesh& mesh, const Mat4& m, GLuint tex, float rough, GLuint nrm = 0) {
         if (!mesh.indexCount) return;
         vmShader.setMat4("uModel", m);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, tex);
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, matMaps[MAT_METAL].normal.id);
-        vmShader.set1i("uUseNormal", 0);
+        glBindTexture(GL_TEXTURE_2D, nrm ? nrm : matMaps[MAT_METAL].normal.id);
+        vmShader.set1i("uUseNormal", nrm ? 1 : 0);
         vmShader.set1f("uRough", rough);
         mesh.draw();
     };
 
     vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
-    if (vm.drawHand && gunMeshOk) {
-        drawPart(geo.pistolHand ? vmHandG22 : vmHandMesh, handM, texWhite.id, 0.50f);
-        drawPart(geo.pistolHand ? vmHandG22Sleeve : vmHandSleeve, sleeveM, texCamo.id, 0.70f);
-    }
-    if (vm.drawHandR && gunMeshOk) {
-        drawPart(vmHandKR, DV * vm.handMR, texWhite.id, 0.50f);
-        drawPart(vmHandKRSleeve, DV * vm.sleeveMR, texCamo.id, 0.70f);
+    if (gunMeshOk) {          // articulated hands (skinned glove + forearm sleeve = 2 draws each)
+        g_viewHands.build();
+        auto drawHand = [&](int side, const HandDraw& h) {
+            if (!h.on) return;
+            g_viewHands.pose(side, h.pose);
+            drawPart(g_viewHands.glove(side), DV * h.glove, texWhite.id, 0.50f);
+            drawPart(g_viewHands.sleeve(), DV * h.sleeve, texCamo.id, 0.70f);
+        };
+        drawHand(0, g_hd[0]);
+        drawHand(1, g_hd[1]);
+        if (g_throwHand.on) drawHand(0, g_throwHand);
+        if (g_throwHandL.on) drawHand(1, g_throwHandL);
+        if (g_knifeHand.on) drawHand(0, g_knifeHand);
+        if (g_pinOn) {
+            static Mesh pm;
+            if (!pm.indexCount) {
+                MeshBuilder pb;
+                pb.addSphere(Vec3(0, 0, 0), Vec3(0.011f, 0.011f, 0.003f), Vec3(0.55f, 0.55f, 0.58f), 10, 6);
+                pb.addBox(Vec3(-0.016f, 0.0f, 0.0f), Vec3(0.022f, 0.003f, 0.003f), Vec3(0.55f, 0.55f, 0.58f));
+                pm = pb.build();
+            }
+            drawPart(pm, DV * g_pinM, texWhite.id, 0.35f);
+        }
+        if (g_grenOn) {
+            static Mesh gm;
+            if (!gm.indexCount) {
+                MeshBuilder gb;
+                gb.addSphere(Vec3(0, 0, 0), Vec3(0.030f, 0.040f, 0.030f), Vec3(0.20f, 0.26f, 0.15f), 14, 9);
+                gb.addCylinder(Vec3(0, 0.036f, 0), 0.010f, 0.016f, 10, Vec3(0.30f, 0.30f, 0.30f));
+                gb.addBox(Vec3(0.030f, 0.012f, 0), Vec3(0.006f, 0.060f, 0.014f), Vec3(0.35f, 0.33f, 0.25f));
+                gm = gb.build();
+            }
+            drawPart(gm, DV * g_grenM, texWhite.id, 0.45f);
+        }
     }
     drawAttachments(model);              // rail optic / suppressor can (WeaponState attachments)
     vmShader.set3f("uBaseColor", gunTint);
-    if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
+    if (pistolMetal > 0.0f) vmShader.set1f("uMetal", 0.0f);     // hands, mag: no fake metal reflection
+    if (vm.drawMag) {
+        if (pistolMagTex) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, gtex[wi == 9 ? 1 : 0].polyN.id);
+        else drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
+    }
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
     if (vm.knifeVis > 0.0f) {
@@ -1213,6 +1469,11 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (wi == 0) {
         drawPart(vmExtra[0], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, .38f);
     } else if (geo.slideTravel > 0.0f) {
+        if (pistolSlideTex) {
+            vmShader.set1f("uMetal", pistolMetal);
+            drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), pistolSlideTex, pistolSlideRough, gtex[wi == 9 ? 1 : 0].steelN.id);
+            vmShader.set1f("uMetal", 0.0f);
+        } else
         drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, 0.35f);
     } else if (wi == 5) {
         drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), texMetal.id, 0.55f);

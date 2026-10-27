@@ -674,6 +674,7 @@ void Game::drawHudFx(const Mat4& vp) {
 
     // banners underline
     float by = H * 0.30f;
+    if (bannerTimer > 0.0f && state == ST_PLAY) by = std::max(by, HL[HE_BANNER].y + HL[HE_BANNER].h + 6.0f * ui);   // wave / round banner on screen: streak banners stack underneath it
     for (size_t i = 0; i < h.banners.size(); i++) {
         auto& b = h.banners[i];
         float a = clampf(b.t / 0.5f, 0.0f, 1.0f) * clampf((b.maxT - b.t) / 0.10f, 0.0f, 1.0f);

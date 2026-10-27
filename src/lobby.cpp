@@ -435,7 +435,7 @@ void Game::lobbyDraw() {
     hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.62f));
     hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
     hud.centered(fontBig, cx, H * 0.045f, 0.95f, Vec4(0.96f, 0.94f, 0.88f, fade), "JOIN A LOBBY");
-    hud.rect(cx - 60, H * 0.125f, 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
+    hud.rect(cx - 60, std::max(H * 0.125f, H * 0.045f + 80.0f), 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
 
     std::vector<LobbyHost> rows = lobby.list.sorted(now);
     float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = H * 0.20f;

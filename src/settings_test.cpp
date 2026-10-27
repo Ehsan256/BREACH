@@ -1,6 +1,7 @@
 // Headless settings / key binding / input routing test.   Breach.exe --settingstest   (results in mw4.log, exit code = failures)
 #include "game.h"
 #include "level_kit.h"
+#include "gfx_perf.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,7 +50,7 @@ int Game::runSettingsTests() {
         settingsLoadFrom(tmp);
         snprintf(buf, sizeof buf, "sens %.2f fov %.0f master %.2f q %d style %d jump %d fwd %d left %d", g_set.sens, g_set.fov, g_set.master, g_set.quality, g_set.chStyle, g_set.key[ACT_JUMP], g_set.key[ACT_FORWARD], g_set.key[ACT_LEFT]);
         report("bad values are clamped, reserved / duplicate keys fall back to the defaults",
-               g_set.skin == SKIN_COUNT-1 && g_set.sens <= 3.0f && g_set.fov >= 60.0f && g_set.master == 0.0f && g_set.quality == 2 && g_set.chStyle == 4 &&
+               g_set.skin == SKIN_COUNT-1 && g_set.sens <= 3.0f && g_set.fov >= 60.0f && g_set.master == 0.0f && g_set.quality == 3 && g_set.chStyle == 4 &&
                g_set.key[ACT_JUMP] == ' ' && g_set.key[ACT_FORWARD] == 'W' && g_set.key[ACT_LEFT] == 'A',
                buf);
     }
@@ -273,10 +274,14 @@ int Game::runSettingsTests() {
         bool ok = true;
         for (int p = 0; p < PRESET_COUNT; p++) { settingsApplyPreset(p); ok = ok && settingsPresetIndex() == p; }
         settingsApplyPreset(0); bool low = g_set.quality == 0 && g_set.autoScale && g_set.renderScale < 0.8f;
-        settingsApplyPreset(3); bool ultra = g_set.quality == 2 && !g_set.autoScale && g_set.renderScale == 1.0f;
+        settingsApplyPreset(3); bool ultra = g_set.quality == 3 && !g_set.autoScale && g_set.renderScale == 1.0f;
         g_set.renderScale = 0.55f; bool custom = settingsPresetIndex() == -1;
         report("G15: four presets bundle quality + dynamic resolution + render scale, a hand edit reads as CUSTOM", ok && low && ultra && custom && std::string(presetName(-1)) == "CUSTOM");
         g_set = Settings();
+    }
+    {   // GFX: first-run GPU detection (GL_RENDERER) -> default preset, preset mapping, frametime ring
+        char d[200]; bool ok = gfxPerfSelfTest(d, sizeof d);
+        report((std::string("GFX: iGPU / discrete / software GL_RENDERER classification, MEDIUM-0.85 iGPU default, frametime ring (") + d + ")").c_str(), ok);
     }
     {   // C10: aimed sensitivity multiplier
         resetP(); mouseDX = 100; updatePlayer(DT); float y1 = -player.yaw;

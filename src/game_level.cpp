@@ -94,6 +94,7 @@ void Game::updateShadowVP() {
     if (shadowBaseSize > 0 && shadow.tex) {
         int want = (int)std::ceil(shadowBaseSize * std::max(1.0f, span / 116.0f) / 256.0f) * 256;
         want = std::min(want, shadowBaseSize >= 2048 ? 4096 : 2048);
+        if (2.0f * shadowFitRadius < span) want = shadowBaseSize;      // the per-frame camera-fit box (game_render.cpp) needs no growth
         if (want != shadow.size) shadow.create(want);
     }
     if (shadow.size > 0) shadowTexelCm = span * 100.0f / shadow.size;

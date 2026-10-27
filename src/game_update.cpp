@@ -12,7 +12,7 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
-    adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]);   // C12 / C15
+    adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]); reviveNet.reset();   // C12 / C15
     enemies.clear();
     pendingSpawns.clear();
     gunsUpgraded = false;
@@ -273,7 +273,7 @@ void Game::update(float dt) {
         }
         updateEnemies(dt);
         updateTimers(dt);
-        if (clicked && player.deathTimer > 1.3f) {
+        if (clicked && player.deathTimer > 1.3f && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) deploy();
         }

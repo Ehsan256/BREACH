@@ -64,6 +64,115 @@ void runAiTests(Game& g, int& pass, int& fail) {
             "worst %.1f%% of speed, mean %.0f mm/s, max %.0f mm/s", worstRatio * 100, worst * 1000, worstMax * 1000);
     }
 
+    // ---- animation polish: zombie gait foot slide, pose continuity across state transitions, finiteness, face expressions
+    {
+        float worst = 0, worstMax = 0; int minS = 1 << 30;
+        for (int k : {(int)ZK_SHAMBLER, (int)ZK_RUNNER, (int)ZK_BRUTE, (int)ZK_SPITTER, (int)ZK_TANK, (int)ZK_EXPLODER, (int)ZK_HOST, (int)ZK_VOLATILE})
+            for (float v : {1.2f, 2.5f, 4.0f}) {
+                float mx = 0; int n = 0;
+                float mean = enemyFootSlideMetricZ(k, v, 3.7f + k, &mx, &n);
+                worst = std::max(worst, mean / v); worstMax = std::max(worstMax, mx); minS = std::min(minS, n);
+                logLine("[zombietest]   anim zombie kind %d %.1f m/s: planted ankle mean %.3f max %.3f over %d samples", k, v, mean, mx, n);
+            }
+        rep("AN1 anim: zombie kinds keep the stance foot planted (under 12% of the walking speed at 1.2 / 2.5 / 4 m/s)", minS >= 8 && worst < 0.12f, "worst %.1f%%", worst * 100);
+    }
+    {
+        // pose continuity: walk a body through idle -> walk -> run -> stop -> alert -> melee swing -> hit; per-frame movement of every limb point (relative to the body) stays bounded
+        auto scenario = [&](bool zombie, int kind, float seed, float* worstOut, bool* finiteOut, bool strike = true) {
+            Enemy e;
+            e.zombie = zombie; if (zombie) e.zKind = kind; else e.type = kind;
+            e.scale = enemyScaleFor(zombie ? 0 : kind, zombie, kind);
+            e.seed = seed; e.alive = true; e.passive = false; e.pos = Vec3(0, 0, 0); e.yaw = 0; e.health = e.maxHealth = 100;
+            const float dt = 1.0f / 60.0f;
+            std::vector<Vec3> a, b; std::vector<int> ids;
+            float worst = 0; bool fin = true; float worstT = 0; int worstI = 0; Vec3 dA, dB; float dPh = 0, dAmp = 0;
+            float speed = 0;
+            for (int f = 0; f < 60 * 14; f++) {
+                float t = f * dt;
+                float want = t < 1.0f ? 0.0f : (t < 4.0f ? 1.6f : (t < 7.0f ? 4.5f : 0.0f));      // idle, walk, run, stop
+                speed += (want - speed) * std::min(1.0f, dt * 4.0f);                              // (the AI accelerates smoothly)
+                e.pos.z -= speed * dt;
+                if (std::fabs(t - 8.0f) < dt * 0.5f) { e.alertT = 0.34f; }
+                e.alertT = std::max(0.0f, e.alertT - dt);
+                if (strike && std::fabs(t - 9.0f) < dt * 0.5f) e.swingT = zombie ? 0.35f : 0.5f;
+                e.swingT = std::max(0.0f, e.swingT - dt);
+                if (std::fabs(t - 11.0f) < dt * 0.5f) { e.hitFlash = 0.12f; e.flinch = 0.8f; e.flinchDir = 0.5f; e.headSnap = 1.0f; }
+                e.hitFlash = std::max(0.0f, e.hitFlash - dt);
+                if (std::fabs(t - 12.5f) < dt * 0.5f) { e.yaw += 1.2f; }                          // sudden turn
+                e.muzzleFlash = (!zombie && f % 9 == 0 && t > 7.5f && t < 8.9f) ? 0.05f : 0.0f;
+                e.burstLeft = e.muzzleFlash > 0 ? 3 : 0;
+                enemyAnimUpdate(e, dt, t);
+                enemyPoseSignature(e, t, b, &ids);
+                const float cy = std::cos(e.yaw), sy = std::sin(e.yaw);
+                for (Vec3& v : b) { Vec3 d = v - e.pos; v = Vec3(cy * d.x - sy * d.z, d.y, sy * d.x + cy * d.z); if (!(v.x == v.x && v.y == v.y && v.z == v.z)) fin = false; }
+                if (f > 1 && a.size() == b.size()) for (size_t i = 0; i < a.size(); i++) { float dd = length(b[i] - a[i]); if (dd > worst) { worst = dd; worstT = t; worstI = (int)i; dA = a[i]; dB = b[i]; dPh = e.animPhase; dAmp = e.animSpd; } }
+                a = b;
+            }
+            *worstOut = worst; *finiteOut = fin; logLine("[zombietest]     worst at t=%.2f s entry %d part %d  a(%.2f %.2f %.2f) b(%.2f %.2f %.2f) phase %.2f amp %.2f", worstT, worstI, worstI < (int)ids.size() ? ids[worstI] : -1, dA.x, dA.y, dA.z, dB.x, dB.y, dB.z, dPh, dAmp);
+        };
+        float wS = 0, wZ = 0; bool finS = true, finZ = true;
+        for (int t : {(int)ET_RIFLEMAN, (int)ET_HEAVY, (int)ET_RUSHER, (int)ET_BOSS}) { float w; bool f; scenario(false, t, 1.3f + t, &w, &f); wS = std::max(wS, w); finS = finS && f; logLine("[zombietest]   anim continuity soldier %d: max per-frame limb point move %.3f m", t, w); }
+        for (int k = 0; k < ZK_COUNT; k++) { float w; bool f; scenario(true, k, 2.2f + k, &w, &f, false); wZ = std::max(wZ, w); finZ = finZ && f; logLine("[zombietest]   anim continuity zombie %d: max per-frame limb point move %.3f m", k, w); }
+        float wZs = 0; for (int k = 0; k < ZK_COUNT; k++) { float w; bool f; scenario(true, k, 2.2f + k, &w, &f, true); wZs = std::max(wZs, w); finZ = finZ && f; }
+        rep("AN2 anim: soldier pose continuity, no limb point moves more than 18 cm per 60 Hz frame (relative to the body) through idle/walk/run/alert/fire/hit/turn", wS < 0.18f && finS, "worst %.1f cm", wS * 100);
+        rep("AN3 anim: zombie pose continuity (all kinds, idle/walk/run/stop/alert/hit/turn): no limb point moves more than 25 cm per 60 Hz frame", wZ < 0.25f && finZ, "worst %.1f cm", wZ * 100);
+        rep("AN3b anim: zombie melee strike (fast on purpose) stays under 60 cm per frame", wZs < 0.60f, "worst %.1f cm", wZs * 100);
+    }
+    {
+        // never NaN / inf: random state soup including extreme scales, tiny and huge time steps, dead bodies
+        unsigned rs = 12345u; auto rf = [&](float lo, float hi) { rs = rs * 1664525u + 1013904223u; return lo + (hi - lo) * ((rs >> 8) / 16777216.0f); };
+        bool ok = true; std::vector<Vec3> sg;
+        for (int n = 0; n < 400 && ok; n++) {
+            Enemy e;
+            e.zombie = rf(0, 1) < 0.6f; e.zKind = (int)rf(0, ZK_COUNT - 0.01f); e.type = (int)rf(0, ET_COUNT - 0.01f);
+            e.scale = e.zombie ? enemyScaleFor(0, true, e.zKind) : enemyScaleFor(e.type, false, 0);
+            e.seed = rf(0, 10); e.alive = rf(0, 1) < 0.8f; e.deathTime = rf(0, 12); e.deathKind = (int)rf(-1, 3); e.deathRoll = rf(-1, 1);
+            e.pos = Vec3(rf(-50, 50), rf(-2, 8), rf(-50, 50)); e.yaw = rf(-20, 20);
+            e.passive = rf(0, 1) < 0.3f;
+            for (int f = 0; f < 40; f++) {
+                e.pos = e.pos + Vec3(rf(-1, 1) * (f % 11 == 0 ? 5.0f : 0.1f), 0, rf(-1, 1) * 0.1f);
+                e.yaw += rf(-1, 1) * 0.3f;
+                if (rf(0, 1) < 0.1f) { e.swingT = rf(0, 0.5f); e.hitFlash = rf(0, 0.2f); e.alertT = rf(0, 0.4f); e.legHitT = rf(0, 1); e.animSlopeT = rf(-1, 1); e.ai = (int)rf(0, AI_COUNT - 0.01f); e.animReloadT = rf(0, 1.5f); e.flinch = rf(0, 2); e.flinchDir = rf(-4, 4); e.staggerT = rf(0, 0.5f); e.swell = rf(0, 1); }
+                enemyAnimUpdate(e, rf(0.0001f, 0.2f), f * 0.016f);
+                enemyPoseSignature(e, f * 0.016f, sg);
+                for (const Vec3& v : sg) if (!(std::fabs(v.x) < 1e5f && std::fabs(v.y) < 1e5f && std::fabs(v.z) < 1e5f)) ok = false;
+            }
+        }
+        rep("AN4 anim: 400 random enemies x 40 random frames (extreme dt, scale, state) never produce NaN / inf limb points", ok, "%d", (int)ok);
+    }
+    {
+        bool ok = true;
+        for (int i = 0; i < 4000; i++) {
+            Enemy e; e.faceId = i % 20; e.seed = (float)(i % 97) * 0.37f; e.alive = (i & 1) == 0; e.zombie = (i & 6) == 2; e.type = (i / 7) % ET_COUNT;
+            e.animHit = (i % 3) * 0.4f; e.animAim = (i % 5) * 0.25f; e.animKick = (i % 4) * 0.2f; e.alertT = (i % 6 == 0) ? 0.2f : 0.0f; e.swingT = (i % 9 == 0) ? 0.2f : 0.0f;
+            e.health = (float)(i % 101); e.maxHealth = 100;
+            int f = enemyFaceFor(e);
+            if (f < 0 || f >= FACE_COUNT) ok = false;
+        }
+        Enemy boss; boss.type = ET_BOSS; boss.alive = true;
+        Enemy hit; hit.alive = true; hit.animHit = 0.9f;
+        Enemy aim; aim.alive = true; aim.animAim = 1.0f; aim.health = aim.maxHealth = 100;
+        Enemy dead; dead.alive = false; dead.faceId = 0;
+        int fd = enemyFaceFor(dead);
+        rep("AN5 anim: face expression follows the state (boss 20, hit 7, aiming 6, dead 8..10) and is always a valid sheet id",
+            ok && enemyFaceFor(boss) == 19 && enemyFaceFor(hit) == 6 && enemyFaceFor(aim) == 5 && fd >= 7 && fd <= 9, "boss %d hit %d aim %d dead %d", enemyFaceFor(boss), enemyFaceFor(hit), enemyFaceFor(aim), fd);
+    {
+        // foot IK on slopes: walking up a 0.30 (rise / run) ramp the lowest ankle must stay on the sloped ground (the stance foot plants on it, nothing sinks or floats)
+        float worstLo = 1e9f, worstHi = -1e9f;
+        for (float sl : {0.30f, -0.30f}) for (int zt : {0, 1}) {
+            Enemy e; e.zombie = zt == 1; e.type = ET_RIFLEMAN; e.scale = 1.0f; e.seed = 2.1f; e.alive = true; e.passive = false; e.health = e.maxHealth = 100;
+            const float dt = 1.0f / 60.0f;
+            for (int f = 0; f < 240; f++) {
+                e.pos.z -= 2.0f * dt; e.pos.y = sl * -e.pos.z; e.animSlopeT = sl;
+                enemyAnimUpdate(e, dt, f * dt);
+                if (f < 90) continue;
+                worstLo = std::min(worstLo, enemyAnkleGroundGap(e, f * dt, sl)); worstHi = std::max(worstHi, enemyAnkleGroundGap(e, f * dt, sl));
+            }
+        }
+        rep("AN6 anim: leg IK keeps the stance foot on a 30% slope (lowest ankle never sinks more than 5 cm and never floats more than 11 cm off the sloped ground, up and down)", worstLo > -0.05f && worstHi < 0.11f, "lowest %.1f cm .. %.1f cm", worstLo * 100, worstHi * 100);
+    }
+    }
+
     // ---- D9: presets scale reaction + accuracy monotonically (recruit < regular < veteran)
     {
         float rc[3], sp[3], aim[3];

@@ -1,4 +1,5 @@
 #include "render.h"
+#include "gfx_perf.h"
 #include "game_shaders.h"
 #include <windows.h>
 #include <gdiplus.h>
@@ -87,6 +88,7 @@ void Mesh::draw() const {
     if (!vao || !indexCount) return;
     glBindVertexArray(vao);
     glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+    gfxCount(indexCount);
 }
 
 void Mesh::destroy() {
@@ -1302,7 +1304,7 @@ void ParticleSystem::draw(const Mat4& vp, const Vec3& camRight, const Vec3& camU
             int i = pass * 7 + kind;
             if (!quadCount[i]) continue;
             glBindTexture(GL_TEXTURE_2D, texs[kind]);
-            glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t)));
+            glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t))); gfxCount(quadCount[i] * 6);
         }
     }
     glDepthMask(GL_TRUE);
@@ -1384,7 +1386,7 @@ void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
     for (int i = 0; i < 3; i++) {
         if (!quadCount[i]) continue;
         glBindTexture(GL_TEXTURE_2D, texs[i]);
-        glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t)));
+        glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t))); gfxCount(quadCount[i] * 6);
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
@@ -1490,6 +1492,8 @@ void checkGLError(const char* where) {
 }
 
 // ------------------------------------------------------------------ post pipeline
+// Scene colour / depth, the bloom chain and the LDR upscale source are allocated ONCE at the output size. The dynamic-resolution
+// governor only changes the render rect (rw x rh, a sub-viewport of those targets), so a scale step costs nothing: no FBO churn.
 static GLuint makeColorTarget(int w, int h, bool hdr) {
     GLuint tex = 0;
     glGenTextures(1, &tex);
@@ -1505,6 +1509,18 @@ static GLuint makeColorTarget(int w, int h, bool hdr) {
     return tex;
 }
 
+static GLuint makeFbo(GLuint colorTex, GLuint depthTex) {
+    GLuint f = 0;
+    glGenFramebuffers(1, &f);
+    glBindFramebuffer(GL_FRAMEBUFFER, f);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
+    if (depthTex) glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTex, 0);
+    GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (st != GL_FRAMEBUFFER_COMPLETE) { glDeleteFramebuffers(1, &f); return 0; }
+    return f;
+}
+
 bool PostPipeline::init(int width, int height) {
     std::string err;
     if (std::getenv("MW4_NOVSYNC")) {   // benchmarking aid: MW4_NOVSYNC=1 disables vsync
@@ -1513,8 +1529,12 @@ bool PostPipeline::init(int width, int height) {
         if (fn) fn(0);
     }
     if (!brightShader.compile(FULLSCREEN_VS, BRIGHT_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
-    if (!blurShader.compile(FULLSCREEN_VS, BLUR_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
-    if (!compositeShader.compile(FULLSCREEN_VS, COMPOSITE_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    if (!downShader.compile(FULLSCREEN_VS, BLOOM_DOWN_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    if (!upShader.compile(FULLSCREEN_VS, BLOOM_UP_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
+    std::string compSrc = COMPOSITE_FS;
+    if (const char* cf = std::getenv("MW4_COMPFS")) { FILE* f = fopen(cf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); compSrc = t; } }   // shader iteration aid
+    if (!compositeShader.compile(FULLSCREEN_VS, compSrc.c_str(), err)) { OutputDebugStringA(err.c_str()); return false; }
+    if (!upscaleShader.compile(FULLSCREEN_VS, UPSCALE_FS, err)) { OutputDebugStringA(err.c_str()); return false; }
 
     float quad[] = {-1, -1, 1, -1, 1, 1, -1, 1};
     glGenVertexArrays(1, &quadVao);
@@ -1533,22 +1553,27 @@ bool PostPipeline::init(int width, int height) {
     return true;
 }
 
-bool PostPipeline::resize(int width, int height) {
-    int bdivNew = quality >= 2 ? 2 : 4;
-    if (w == width && h == height && sceneFbo && bw == std::max(1, width / bdivNew)) return true;
-    w = width;
-    h = height;
-    int bdiv = quality >= 2 ? 2 : 4;   // bloom resolution divisor
-    bw = std::max(1, width / bdiv);
-    bh = std::max(1, height / bdiv);
-
+void PostPipeline::releaseTargets() {
     if (sceneColor) glDeleteTextures(1, &sceneColor);
     if (sceneDepth) glDeleteTextures(1, &sceneDepth);
     if (sceneFbo) glDeleteFramebuffers(1, &sceneFbo);
-    if (bloomTex[0]) glDeleteTextures(1, &bloomTex[0]);
-    if (bloomTex[1]) glDeleteTextures(1, &bloomTex[1]);
-    if (bloomFbo[0]) glDeleteFramebuffers(1, &bloomFbo[0]);
-    if (bloomFbo[1]) glDeleteFramebuffers(1, &bloomFbo[1]);
+    if (ldrTex) glDeleteTextures(1, &ldrTex);
+    if (ldrFbo) glDeleteFramebuffers(1, &ldrFbo);
+    for (int i = 0; i < BLOOM_MAX; i++) {
+        if (bloomTex[i]) glDeleteTextures(1, &bloomTex[i]);
+        if (bloomFbo[i]) glDeleteFramebuffers(1, &bloomFbo[i]);
+        bloomTex[i] = bloomFbo[i] = 0;
+    }
+    sceneColor = sceneDepth = sceneFbo = ldrTex = ldrFbo = 0;
+}
+
+// (re)allocate every target at the OUTPUT size; called on start and when the window size changes, never by the governor
+bool PostPipeline::resize(int width, int height) {
+    if (w == width && h == height && sceneFbo) return true;
+    releaseTargets();
+    w = width; h = height;
+    if (rw <= 0 || rw > w) rw = w;
+    if (rh <= 0 || rh > h) rh = h;
 
     sceneColor = makeColorTarget(w, h, true);
     glGenTextures(1, &sceneDepth);
@@ -1559,115 +1584,153 @@ bool PostPipeline::resize(int width, int height) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
+    sceneFbo = makeFbo(sceneColor, sceneDepth);
+    if (!sceneFbo) return false;
 
-    glGenFramebuffers(1, &sceneFbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneColor, 0);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, sceneDepth, 0);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        return false;
-    }
+    ldrTex = makeColorTarget(w, h, false);
+    ldrFbo = makeFbo(ldrTex, 0);
+    if (!ldrFbo) return false;
 
-    for (int i = 0; i < 2; i++) {
-        bloomTex[i] = makeColorTarget(bw, bh, true);
-        glGenFramebuffers(1, &bloomFbo[i]);
-        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[i]);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTex[i], 0);
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            return false;
-        }
+    for (int i = 0; i < BLOOM_MAX; i++) {          // dual-filter chain: level i is (w, h) >> (i + 1)
+        bloomW[i] = std::max(1, w >> (i + 1));
+        bloomH[i] = std::max(1, h >> (i + 1));
+        bloomTex[i] = makeColorTarget(bloomW[i], bloomH[i], true);
+        bloomFbo[i] = makeFbo(bloomTex[i], 0);
+        if (!bloomFbo[i]) return false;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     return true;
+}
+
+void PostPipeline::setRect(int renderW, int renderH) {
+    rw = std::max(16, std::min(renderW, w));
+    rh = std::max(16, std::min(renderH, h));
 }
 
 void PostPipeline::begin() {
     glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
-    glViewport(0, 0, w, h);
+    glViewport(0, 0, rw, rh);
+}
+
+static void postQuad(GLuint vao) {
+    glBindVertexArray(vao);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    gfxCount(6);
 }
 
 void PostPipeline::end(const Vec4& grade, const Vec3& vignetteColor, float vignetteAmt, float time, float exposure) {
     (void)vignetteColor;
     static int dbg = std::getenv("MW4_DBG") ? std::atoi(std::getenv("MW4_DBG")) : 0;
     bool doBloom = quality >= 1 && !(dbg & 2);
-    if (doBloom) {
-        glDisable(GL_DEPTH_TEST);
-        glDisable(GL_BLEND);
-        glBindVertexArray(quadVao);
-
-        // bright pass -> bloomFbo[0]
-        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[0]);
-        glViewport(0, 0, bw, bh);
-        brightShader.use();
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, sceneColor);
-        brightShader.set1i("uScene", 0);
-        brightShader.set1f("uThreshold", quality >= 2 ? 1.20f : 1.40f);
-        brightShader.set1f("uKnee", 0.50f);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-
-        // separable blur
-        int passes = quality >= 2 ? 2 : 1;
-        blurShader.use();
-        blurShader.set1i("uTex", 0);
-        for (int p = 0; p < passes; p++) {
-            float spread = 1.0f + p * 1.6f;
-            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[1]);
-            glBindTexture(GL_TEXTURE_2D, bloomTex[0]);
-            blurShader.set2f("uDir", spread / (float)bw, 0.0f);
-            glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-
-            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[0]);
-            glBindTexture(GL_TEXTURE_2D, bloomTex[1]);
-            blurShader.set2f("uDir", 0.0f, spread / (float)bh);
-            glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-        }
-    }
-
-    // composite to the screen
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, outW > 0 ? outW : w, outH > 0 ? outH : h);
+    const float fw = (float)w, fh = (float)h;
+    int rwL[BLOOM_MAX], rhL[BLOOM_MAX];                 // bloom rect per level
+    for (int i = 0; i < BLOOM_MAX; i++) { rwL[i] = std::max(1, rw >> (i + 1)); rhL[i] = std::max(1, rh >> (i + 1)); }
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
+    glActiveTexture(GL_TEXTURE0);
+    const int first = quality >= 2 ? 0 : 1;            // MEDIUM starts the chain at quarter res (cheaper, same look as the old 1/4-res blur)
+    if (doBloom) {
+        const int levels = quality >= 2 ? BLOOM_MAX : first + 3;   // chain = levels [first, levels): 5 levels on HIGH / ULTRA, 3 on MEDIUM
+
+        // prefilter + 4-tap box downsample: scene (rw x rh sub-rect) -> first level, soft-knee threshold
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[first]);
+        glViewport(0, 0, rwL[first], rhL[first]);
+        brightShader.use();
+        glBindTexture(GL_TEXTURE_2D, sceneColor);
+        brightShader.set1i("uScene", 0);
+        brightShader.set2f("uSrcScale", (float)rw / fw, (float)rh / fh);
+        brightShader.set2f("uSrcTexel", 1.0f / fw, 1.0f / fh);
+        brightShader.set1f("uTap", first == 0 ? 0.5f : 1.0f);
+        brightShader.set1f("uThreshold", quality >= 2 ? 1.20f : 1.40f);
+        brightShader.set1f("uKnee", 0.50f);
+        postQuad(quadVao);
+
+        // dual-filter downsample chain
+        downShader.use();
+        downShader.set1i("uTex", 0);
+        for (int i = first + 1; i < levels; i++) {
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[i]);
+            glViewport(0, 0, rwL[i], rhL[i]);
+            glBindTexture(GL_TEXTURE_2D, bloomTex[i - 1]);
+            float tw = (float)bloomW[i - 1], th = (float)bloomH[i - 1];
+            downShader.set2f("uSrcScale", rwL[i - 1] / tw, rhL[i - 1] / th);
+            downShader.set2f("uSrcTexel", 1.0f / tw, 1.0f / th);
+            downShader.set2f("uSrcMax", (rwL[i - 1] - 0.5f) / tw, (rhL[i - 1] - 0.5f) / th);
+            postQuad(quadVao);
+        }
+
+        // upsample: each level adds the blurrier one above it (tent filter, additive)
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        upShader.use();
+        upShader.set1i("uTex", 0);
+        for (int i = levels - 2; i >= first; i--) {
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[i]);
+            glViewport(0, 0, rwL[i], rhL[i]);
+            glBindTexture(GL_TEXTURE_2D, bloomTex[i + 1]);
+            float tw = (float)bloomW[i + 1], th = (float)bloomH[i + 1];
+            upShader.set2f("uSrcScale", rwL[i + 1] / tw, rhL[i + 1] / th);
+            upShader.set2f("uSrcTexel", 1.0f / tw, 1.0f / th);
+            upShader.set2f("uSrcMax", (rwL[i + 1] - 0.5f) / tw, (rhL[i + 1] - 0.5f) / th);
+            upShader.set1f("uWeight", i == first ? bloomUpW0 : bloomUpW);
+            postQuad(quadVao);
+        }
+        glDisable(GL_BLEND);
+    }
+
+    // composite (ACES + grade + FXAA + dither): to the screen, or to the render-res LDR target when the image is upscaled afterwards
+    const int ow = outW > 0 ? outW : w, oh = outH > 0 ? outH : h;
+    const bool upscale = upscaleOn && (rw < ow - 2 || rh < oh - 2 || sharpenNative);
+    if (upscale) { glBindFramebuffer(GL_FRAMEBUFFER, ldrFbo); glViewport(0, 0, rw, rh); }
+    else { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, ow, oh); }
     compositeShader.use();
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, sceneColor);
     compositeShader.set1i("uScene", 0);
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, bloomTex[0]);
+    glBindTexture(GL_TEXTURE_2D, bloomTex[first]);
     compositeShader.set1i("uBloom", 1);
     compositeShader.set1f("uBloomAmount", doBloom ? bloomAmt : 0.0f);
     compositeShader.set1f("uExposure", exposure);
     compositeShader.set1f("uTime", time);
     compositeShader.set1f("uVignette", vignetteAmt);
-    compositeShader.set1f("uGrain", 0.0f);
+    compositeShader.set1f("uGrain", grain);
     compositeShader.set1f("uSat", 1.14f * grade.w);   // grade.w = saturation weight (1 = normal; the low-health effect lowers it)
     compositeShader.set1f("uContrast", 0.30f);
     compositeShader.set1f("uFxaa", (quality >= 1 && !(dbg & 1)) ? 1.0f : 0.0f);
     compositeShader.set3f("uGradeTint", Vec3(grade.x, grade.y, grade.z));
-    compositeShader.set2f("uTexel", 1.0f / (float)w, 1.0f / (float)h);
-    glBindVertexArray(quadVao);
-    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    compositeShader.set2f("uTexel", 1.0f / (float)rw, 1.0f / (float)rh);          // one scene texel in render-rect uv units
+    compositeShader.set2f("uSceneScale", (float)rw / fw, (float)rh / fh);
+    compositeShader.set2f("uSceneMax", (rw - 0.5f) / fw, (rh - 0.5f) / fh);
+    compositeShader.set2f("uBloomScale", rwL[first] / (float)bloomW[first], rhL[first] / (float)bloomH[first]);
+    compositeShader.set1f("uSharp", (rw < ow - 2 || rh < oh - 2) ? sharpen : (sharpenNative ? sharpen * 0.5f : 0.0f));   // upscaled / ULTRA output is sharpened inside the composite
+    postQuad(quadVao);
+
+    if (upscale) {      // edge-adaptive upscale: bilinear + contrast-adaptive sharpening (FSR1-style, one cheap pass)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, ow, oh);
+        upscaleShader.use();
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, ldrTex);
+        upscaleShader.set1i("uTex", 0);
+        upscaleShader.set2f("uScale", (float)rw / fw, (float)rh / fh);
+        upscaleShader.set2f("uTexel", 1.0f / fw, 1.0f / fh);
+        upscaleShader.set2f("uMax", (rw - 0.5f) / fw, (rh - 0.5f) / fh);
+        upscaleShader.set1f("uSharp", sharpen);
+        postQuad(quadVao);
+    }
     glBindVertexArray(0);
     glActiveTexture(GL_TEXTURE0);
     glEnable(GL_DEPTH_TEST);
 }
 
 void PostPipeline::destroy() {
-    if (sceneColor) glDeleteTextures(1, &sceneColor);
-    if (sceneDepth) glDeleteTextures(1, &sceneDepth);
-    if (sceneFbo) glDeleteFramebuffers(1, &sceneFbo);
-    for (int i = 0; i < 2; i++) {
-        if (bloomTex[i]) glDeleteTextures(1, &bloomTex[i]);
-        if (bloomFbo[i]) glDeleteFramebuffers(1, &bloomFbo[i]);
-    }
+    releaseTargets();
     if (quadVao) glDeleteVertexArrays(1, &quadVao);
     brightShader.destroy();
-    blurShader.destroy();
+    downShader.destroy();
+    upShader.destroy();
     compositeShader.destroy();
-    sceneColor = sceneDepth = sceneFbo = quadVao = 0;
-    bloomTex[0] = bloomTex[1] = bloomFbo[0] = bloomFbo[1] = 0;
+    upscaleShader.destroy();
+    quadVao = 0;
     enabled = false;
 }

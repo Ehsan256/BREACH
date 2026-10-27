@@ -1,4 +1,5 @@
 #include "game.h"
+#include "gfx_perf.h"
 #include "game_shaders.h"
 
 #include <cstdarg>
@@ -175,14 +176,17 @@ bool Game::createNativeWindow() {
         return false;
     }
 
-    RECT r = {0, 0, DEFAULT_W, DEFAULT_H};
-    AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
+    int reqW = DEFAULT_W, reqH = DEFAULT_H;           // MW4_RES=WxH: screenshot hook (a size that fills the screen opens borderless)
+    if (const char* rs = getenv("MW4_RES")) { int a = 0, b = 0; if (sscanf(rs, "%dx%d", &a, &b) == 2 && a >= 320 && b >= 240) { reqW = a; reqH = b; } }
+    const bool fullPopup = reqW >= GetSystemMetrics(SM_CXSCREEN) || reqH >= GetSystemMetrics(SM_CYSCREEN);
+    RECT r = {0, 0, reqW, reqH};
+    if (!fullPopup) AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int ww = r.right - r.left, wh = r.bottom - r.top;
     int sx = (GetSystemMetrics(SM_CXSCREEN) - ww) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - wh) / 2;
     SetLastError(0);
     hwnd = CreateWindowExA(0, wc.lpszClassName, "BREACH",
-                           WS_OVERLAPPEDWINDOW, sx, sy, ww, wh, nullptr, nullptr, hInst, nullptr);
+                           fullPopup ? (WS_POPUP | WS_VISIBLE) : WS_OVERLAPPEDWINDOW, fullPopup ? 0 : sx, fullPopup ? 0 : sy, ww, wh, nullptr, nullptr, hInst, nullptr);
     if (!hwnd) {
         logLine("CreateWindowEx failed: %lu (inst=%p class=%s size=%dx%d)",
                 GetLastError(), (void*)hInst, wc.lpszClassName, ww, wh);
@@ -302,12 +306,29 @@ void Game::captureMouse(bool on) {
     }
 }
 
+// SCENE_FS is an uber shader with feature macros; the 4 variants drop the code a draw never needs (point lights on day maps, bump mapping on
+// characters, skin / fabric break-up on the world). Index: 0 level full, 1 level lite, 2 actor full, 3 actor lite.
+static std::string sceneFsVariant(const char* defs) {
+    std::string s = SCENE_FS;
+    if (const char* sf = getenv("MW4_SCENEFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); s = t; } }   // shader iteration aid
+    size_t nl = s.find('\n');
+    return s.substr(0, nl + 1) + defs + s.substr(nl + 1);
+}
+
 bool Game::compileShaders() {
     std::string err;
-    if (!sceneShader.compile(SCENE_VS, SCENE_FS, err)) { logLine("scene shader: %s", err.c_str()); return false; }
+    static const char* defs[4] = { "#define F_NORMAL\n#define F_LIGHTS\n", "#define F_NORMAL\n", "#define F_OPSURF\n#define F_LIGHTS\n", "#define F_OPSURF\n" };
+    const bool uber = getenv("MW4_UBER") != nullptr;          // A/B aid: every variant gets every feature (the old single shader)
+    for (int i = 0; i < 4; i++) {
+        std::string fs = sceneFsVariant(uber ? "#define F_NORMAL\n#define F_OPSURF\n#define F_LIGHTS\n" : defs[i]);
+        if (!sceneVar[i].compile(SCENE_VS, fs.c_str(), err)) { logLine("scene shader variant %d: %s", i, err.c_str()); return false; }
+    }
+    std::swap(sceneShader, sceneVar[2]); sceneVarCur = 2;      // sceneShader always holds the checked-out variant (Game::sceneSelect)
     if (!shadowShader.compile(SHADOW_VS, SHADOW_FS, err)) { logLine("shadow shader: %s", err.c_str()); return false; }
     if (!vmShader.compile(SCENE_VS, VM_FS, err)) { logLine("vm shader: %s", err.c_str()); return false; }
-    if (!skyShader.compile(SKY_VS, SKY_FS, err)) { logLine("sky shader: %s", err.c_str()); return false; }
+    std::string skySrc = SKY_FS;
+    if (const char* sf = getenv("MW4_SKYFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); skySrc = t; logLine("sky shader override: %s", sf); } }   // shader iteration aid
+    if (!skyShader.compile(SKY_VS, skySrc.c_str(), err)) { logLine("sky shader: %s", err.c_str()); return false; }
     return true;
 }
 
@@ -318,13 +339,16 @@ void Game::setupFonts() {
 
 void Game::applyGfxQuality() {
     if (gfxQuality < 0) gfxQuality = 0;
-    if (gfxQuality > 2) gfxQuality = 2;
+    if (gfxQuality > 3) gfxQuality = 3;      // 3 = ULTRA (a real tier: 4096 shadows, wider camera-fit box, sharpened native output)
     post.quality = gfxQuality;
-    gfxBloom = gfxQuality >= 2 ? 0.34f : (gfxQuality == 1 ? 0.26f : 0.0f);
+    post.sharpenNative = gfxQuality >= 3;
+    {   static const float fitR[4] = {36.0f, 40.0f, 48.0f, 58.0f};    // camera-fit shadow box half extent per tier (metres)
+        shadowFitRadius = fitR[gfxQuality]; }
+    gfxBloom = gfxQuality >= 3 ? 0.36f : (gfxQuality == 2 ? 0.34f : (gfxQuality == 1 ? 0.26f : 0.0f));
     gfxExposure = 1.08f;
     gfxVignette = gfxQuality >= 2 ? 0.26f : (gfxQuality == 1 ? 0.20f : 0.14f);
     postEnabled = gfxQuality > 0;
-    int sz = gfxQuality >= 2 ? 2048 : 1024;   // 4096 was 4x the fill cost for no visible gain at 116 m coverage
+    int sz = gfxQuality >= 3 ? 4096 : (gfxQuality == 2 ? 2048 : 1024);   // camera-fit box (+-36..58 m) makes the texels finer than the old fixed 116 m / 2048 at every tier
     if (!shadow.create(sz)) {
         if (!shadow.create(sz > 1024 ? sz / 2 : 512)) logLine("shadow map failed");
     }
@@ -431,6 +455,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (p != std::string::npos) shotFrame = atoi(cmd.c_str() + p + 9);
     if (!shotPath.empty() && shotFrame <= 0) shotFrame = demo ? 100 : 40;
 
+    const bool firstRun = GetFileAttributesA(settingsPath().c_str()) == INVALID_FILE_ATTRIBUTES;   // no breach.cfg yet: pick the default preset from the GPU below
     settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
     gfxQuality = g_set.quality;
     autoScale = g_set.autoScale;
@@ -445,11 +470,12 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     faceArg = numArg("--face ", -1);
-    gfxQuality = clampInt(numArg("--quality ", gfxQuality), 0, 2);
+    gfxQuality = clampInt(numArg("--quality ", gfxQuality), 0, 3);
     { size_t ip = cmd.find("--ip "); if (ip != std::string::npos) { netChoice = 2; joinIp = cmd.substr(ip + 5, cmd.find(' ', ip + 5) == std::string::npos ? std::string::npos : cmd.find(' ', ip + 5) - ip - 5); } }
     { char un[64] = {0}; DWORD unl = sizeof(un); if (GetUserNameA(un, &unl) && un[0]) playerName = un; }   // distinct default per PC
     if (cmd.find("--noscale") != std::string::npos) autoScale = false;
     { size_t sp = cmd.find("--scale "); if (sp != std::string::npos) { renderScale = clampf((float)atof(cmd.c_str() + sp + 8), 0.4f, 1.0f); autoScale = false; } }
+    if (cmd.find("--bench") != std::string::npos) benchInit(cmd);      // gfx_perf.cpp: fixed camera path on a few maps, avg / p95 frame ms + draw calls to mw4.log
     if (cmd.find("--net host") != std::string::npos) netChoice = 1;
     if (cmd.find("--net join") != std::string::npos) netChoice = 2;
     if (cmd.find("--team") != std::string::npos) netMode = 1;
@@ -457,6 +483,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (cmd.find("--noai") != std::string::npos) hostilesEnabled = false;
     if (cmd.find("--aidebug") != std::string::npos) aiDebug = true;
     if (cmd.find("--ads") != std::string::npos) demoAds = true;
+    if (cmd.find("--static") != std::string::npos) demoStatic = true;      // demo screenshots without the auto-fire (deterministic A/B frames)
     if (cmd.find("--reload") != std::string::npos) demoReload = true;
     if (cmd.find("--coltest") != std::string::npos) colTest = true;
     {
@@ -474,6 +501,20 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     if (!createNativeWindow()) return false;
     if (!createGLContext()) return false;
+    {   // first run on this PC: choose the default preset from GL_RENDERER (integrated GPU -> MEDIUM at 0.85 scale with the governor on)
+        const char* gr = (const char*)glGetString(GL_RENDERER);
+        int cls = gfxClassifyGpu(gr);
+        logLine("GPU class %d (%s)%s", cls, gr ? gr : "?", firstRun ? ", first run" : "");
+        const bool flagged = cmd.find("--quality ") != std::string::npos || cmd.find("--scale ") != std::string::npos || cmd.find("--noscale") != std::string::npos || benchActive();
+        if (firstRun && cls != 0 && !flagged) {
+            int q; float sc; bool gov;
+            gfxPresetForGpu(cls, q, sc, gov);
+            g_set.quality = q; g_set.renderScale = sc; g_set.autoScale = gov; g_setDirty = true;
+            gfxQuality = q; renderScale = sc; autoScale = gov;
+            settingsSave();
+            logLine("first-run GPU preset: quality %d, render scale %.2f, dynamic resolution %s", q, sc, gov ? "on" : "off");
+        }
+    }
     if (!compileShaders()) return false;
     if (hud.init()) { setupFonts(); showLoading("STARTING UP"); }   // first frame: a loading card instead of a black window while textures load
     if (!initResources()) return false;
@@ -692,10 +733,20 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         perfLast = now;
         if (dt < 0.0005f) dt = 0.0005f;
         if (dt > 0.1f) dt = 0.1f;
+        if (!shotPath.empty()) { static float sdt = getenv("MW4_SHOTDT") ? (float)atof(getenv("MW4_SHOTDT")) : (1.0f / 60.0f); dt = sdt; }   // screenshots: fixed time step = reproducible frames (clouds, animation) across builds
         frameTime = dt;
 
+        { static bool gEnv = getenv("MW4_GRAPH") != nullptr; if (gEnv) { gfxperf::graphOn = true; gEnv = false; } }   // start with the graph visible (screenshots)
+        if (pressed[VK_F3]) gfxperf::graphOn = !gfxperf::graphOn;          // frametime graph + per-pass GPU ms (gfx_perf.cpp)
+        {
+            static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
+            gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();
+        }
+        gfxperf::pushFrame(dt * 1000.0f);
+        if (!benchTick(dt)) { running = false; break; }
         update(dt);
         render();
+        gfxperf::frameEnd();
 
         // dynamic-resolution governor: keep ~60 fps by lowering the internal render scale when frames run long
         if (autoScale && postEnabled && post.enabled && state == ST_PLAY && dt < 0.09f) {
@@ -706,14 +757,14 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
                 if (govCool > 0) govCool -= 1.0f;
                 if (avg > 0.0185f && govCool <= 0 && renderScale > 0.61f) {
                     govFail = renderScale;
-                    renderScale = std::max(0.6f, renderScale - 0.1f);
-                    govCool = 3.0f; govGood = 0;
+                    renderScale = std::max(0.6f, renderScale - (avg > 0.024f ? 0.10f : 0.05f));   // a step only moves the render rect (no FBO re-creation)
+                    govCool = 2.0f; govGood = 0;
                     logLine("governor: %.1f ms avg -> render scale %.2f", avg * 1000.0f, renderScale);
                 } else if (avg < 0.0172f) {
                     govGood++;
                     if (govGood >= 60) govFail = 1.1f;   // retry full resolution after a minute of headroom
                     if (govGood >= 10 && renderScale < g_set.renderScale - 0.001f && renderScale + 0.05f < govFail) {
-                        renderScale = std::min(g_set.renderScale, renderScale + 0.1f);
+                        renderScale = std::min(g_set.renderScale, renderScale + 0.05f);
                         govGood = 0;
                         logLine("governor: headroom -> render scale %.2f", renderScale);
                     }
@@ -729,7 +780,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             if (perfOn) {
                 acc += dt; if (dt > worst) worst = dt; cnt++;
                 if (cnt >= 240) {
-                    logLine("perf: q=%d %dx%d avg %.2f ms (%.0f fps) worst %.1f ms", gfxQuality, width, height, acc / cnt * 1000.0, cnt / acc, worst * 1000.0);
+                    logLine("perf: q=%d %dx%d scale %.2f avg %.2f ms (%.0f fps) worst %.1f ms | draws %d tris %ldK | gpu %.2f [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f]", gfxQuality, width, height, renderScale, acc / cnt * 1000.0, cnt / acc, worst * 1000.0,
+                            gfxperf::lastDraws, gfxperf::lastTris / 1000, gfxperf::gpuTotalMs, gfxperf::gpuMs[0], gfxperf::gpuMs[1], gfxperf::gpuMs[2], gfxperf::gpuMs[3], gfxperf::gpuMs[4], gfxperf::gpuMs[5], gfxperf::gpuMs[6]);
                     acc = 0; worst = 0; cnt = 0;
                 }
             }

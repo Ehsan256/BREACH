@@ -164,7 +164,7 @@ void Game::zombieThink(Enemy& e, float dt) {
     if (!e.passive && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
         e.wdT += dt;
         if (e.wdT >= 8.0f) {
-            if (dist > 8.0f && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
+            if (dist > 8.0f && !(e.goalLevelMiss && tpos.y - e.pos.y > 1.2f) && e.climbLad < 0 && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
                 e.pos = aiPickSpawn(16.0f);
                 e.path.clear(); e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
                 aiSetState(e, AI_CHASE);
@@ -226,8 +226,12 @@ void Game::zombieThink(Enemy& e, float dt) {
         }
 
         const float reach = e.zKind == 2 ? 2.35f : 1.85f;
-        if (dist > reach * 0.92f) {
-            aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
+        if (zombieClimbThink(e, dt, tpos)) {
+            // on a ladder / walking to one: the target is on a roof the stairs do not reach (zombie_ext.cpp)
+        } else if (dist > reach * 0.92f) {
+            // gathered at the nearest base point under an unreachable level: spread out around it instead of stacking on one spot
+            if (e.goalLevelMiss && tpos.y - e.pos.y > 1.2f && !e.path.empty() && (e.repathT -= dt) > 0.0f && (tpos.x - e.pathGoal.x) * (tpos.x - e.pathGoal.x) + (tpos.z - e.pathGoal.z) * (tpos.z - e.pathGoal.z) < 9.0f && (e.path.back().x - e.pos.x) * (e.path.back().x - e.pos.x) + (e.path.back().z - e.pos.z) * (e.path.back().z - e.pos.z) < 1.6f * 1.6f) zombieSpread(e, dt);
+            else aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
             // shamblers drift side to side instead of walking a straight line
             if (e.zKind == 0 && e.curSpd > 0.1f) {
                 Vec3 side(-to.z, 0, to.x);
@@ -238,6 +242,7 @@ void Game::zombieThink(Enemy& e, float dt) {
         } else if (!canMelee(e.pos, e.scale, tpos, reach)) {
             // roof / wall between us: hold at the base instead of clawing through the slab, and groan up at the target
             e.attackT = 0.3f;
+            zombieSpread(e, dt);
             if (e.groanT > 2.4f) e.groanT = rndRange(0.5f, 2.4f);
         } else if (e.attackT <= 0.0f) {
             e.attackT = e.zKind == 2 ? 1.5f : (e.zKind == 1 ? 0.95f : 1.15f);

@@ -1,6 +1,7 @@
 // Headless network tests (J1/J4/J9/J10/J12).   Breach.exe --nettest --mute   (results in mw4.log, exit code = failures)
 // Pure functions only: the reliable layer is driven through a simulated lossy / delayed / reordering link, NO sockets.
 #include "net.h"
+#include "revive.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -435,6 +436,23 @@ int runNetTests() {
                 bool upd = c1.repMatch.wave == 6 && c2.repMatch.wave == 6 && c2.repMatch.toSpawn == 30;
                 snprintf(buf, sizeof(buf), "late joiner sees wave %d (%d left, score %d), after the next wave c1=%d c2=%d", first.wave, first.toSpawn, first.score, c1.repMatch.wave, c2.repMatch.wave);
                 report("loopback: joiners show the host's wave 5 / score / zombies left / clock, then follow wave 6", lateOk && upd, buf);
+
+                // co-op revive lines: host -> clients "VR" (reliable + a late joiner), client -> host "VH" hold reports, through the same loss
+                {
+                    ReviveWire w; w.id = 3; w.rev = 7; w.downed = 1; w.bleedDs = 212; w.progPct = 40; w.reviver = 2; w.x = 1.5f; w.y = 3.0f; w.z = -2.25f;
+                    std::string line = reviveEncode(w);
+                    ReviveWire back;
+                    bool wire = reviveDecode(line.c_str(), back) && back.id == 3 && back.rev == 7 && back.downed == 1 && back.bleedDs == 212 && back.progPct == 40 && back.reviver == 2 && std::fabs(back.y - 3.0f) < 0.01f && !reviveDecode("VR 99 1 1 0 0 0 -1 0 0 0", back);
+                    c1.evRevive.clear(); c2.evRevive.clear(); host.evReviveHold.clear();
+                    host.sendRevive(line, true);
+                    for (int k = 0; k < 20; k++) { c1.sendReviveHold(3, true); pump(host, c1, &c2, 0.05f); }
+                    pump(host, c1, &c2, 1.5f);
+                    auto got = [&](Net& c) { for (auto& l : c.evRevive) { ReviveWire x; if (reviveDecode(l.c_str(), x) && x.id == 3 && x.rev == 7 && x.downed == 1) return true; } return false; };
+                    bool holds = false;
+                    for (auto& h : host.evReviveHold) if (h.player == c1.myId() && h.target == 3 && h.on) holds = true;
+                    snprintf(buf, sizeof(buf), "wire %d, c1 %d, c2 %d, host holds %d (%d lines)", wire, got(c1), got(c2), holds, (int)host.evReviveHold.size());
+                    report("loopback: revive VR state reaches every client (reliable, 25% loss), VH hold reports reach the host", wire && got(c1) && got(c2) && holds, buf);
+                }
 
                 // exactly-once hits: 20 reliable HB through loss + duplication
                 host.evHitBots.clear();
