@@ -23,6 +23,9 @@
 #include <functional>
 #include <string>
 #include <cstdio>
+#include <cstdlib>
+
+int g_frTris = 0, g_frVerts = 0, g_frDraws = 0;      // builder stats for the self-test
 
 namespace {
 typedef Vec3 V3;
@@ -103,20 +106,21 @@ void buildLevelFiringRange(Game& g) {
     // ================================================================== WATCHTOWER (centre)
     {
         // ground room: footprint outer +-3.0, wall 3.0 high; doors west/east, slit windows north/south
-        auto* t = mk("tower", GC_WALL, GK_HOUSE, V3(0, 0, 0), 0, V3(5.7f, 3.0f, 5.7f), MAT_CONCRETE, concW);
+        auto* t = mk("tower", GC_WALL, GK_HOUSE, V3(0, 0, 0), 0, V3(6.3f, 3.0f, 6.3f), MAT_CONCRETE, concW);
         t->param = 0;
-        t->ops = { { 2.05f, 3.65f, 0, 2.2f, 2 }, { 2.05f, 3.65f, 0, 2.2f, 3 }, { 0.85f, 1.85f, 1.2f, 2.0f, 0 }, { 3.85f, 4.85f, 1.2f, 2.0f, 1 } };
-        t->notes = "tower ground room x,z +-3: doors W/E 1.6 m, slits N/S (sill 1.2); deck slab on top at y 3.3";
-        mk("tower_deck", GC_FLOOR, GK_SLAB, V3(0, 3.3f, 0), 0, V3(6.0f, 0.3f, 6.0f), MAT_CONCRETE, concD)->notes = "deck top y 3.3, ladder on the south face";
-        mk("tower_rack", GC_COVER, GK_BOX, V3(-1.4f, 0, 0), 0, V3(0.5f, 2.0f, 1.9f), MAT_METAL, steel)->notes = "equipment rack: blocks the door-to-door line, keeps the centre free";
-        mk("tower_crate1", GC_COVER, GK_CRATE, V3(1.6f, 0, -1.9f), 20, V3(1.0f, 1, 1), MAT_WOOD, plyC);
-        mk("tower_crate2", GC_COVER, GK_CRATE, V3(-1.9f, 0, 2.0f), -15, V3(0.9f, 1, 1), MAT_WOOD, plyC * 0.9f);
+        t->ops = { { 2.15f, 4.15f, 0, 2.3f, 2 }, { 2.15f, 4.15f, 0, 2.3f, 3 }, { 0.95f, 1.95f, 1.2f, 2.0f, 0 }, { 4.35f, 5.35f, 1.2f, 2.0f, 1 } };
+        t->notes = "tower ground room x,z +-3.3 (inner face 3.0): doors W/E 2.0 m, slits N/S (sill 1.2); deck slab on top at y 3.3";
+        mk("tower_deck", GC_FLOOR, GK_SLAB, V3(0, 3.3f, 0), 0, V3(6.6f, 0.3f, 6.6f), MAT_CONCRETE, concD)->notes = "deck top y 3.3, ladder on the south face";
+        mk("tower_rack", GC_COVER, GK_BOX, V3(-1.4f, 0, 0), 0, V3(0.5f, 2.0f, 2.2f), MAT_METAL, steel)->notes = "equipment rack: blocks the door-to-door line, keeps the centre free";
+        mk("tower_rack2", GC_COVER, GK_BOX, V3(1.4f, 0, 0), 0, V3(0.5f, 2.0f, 2.2f), MAT_METAL, steel * 0.9f)->notes = "second rack: keeps the room point-symmetric (equal travel time for both teams)";
+        mk("tower_crate1", GC_COVER, GK_CRATE, V3(1.9f, 0, -2.0f), 20, V3(1.0f, 1, 1), MAT_WOOD, plyC);
+        mk("tower_crate2", GC_COVER, GK_CRATE, V3(-1.9f, 0, 2.0f), 20, V3(1.0f, 1, 1), MAT_WOOD, plyC * 0.9f);
         // parapet (1.0 m) round the deck edge, open 1.4 m at the ladder head
-        mk("tp_n", GC_WALL, GK_WALL, V3(0, 3.3f, -2.9f), 0, V3(5.8f, 1.0f, 0.2f), MAT_CONCRETE, concW);
-        mk("tp_w", GC_WALL, GK_WALL, V3(-2.9f, 3.3f, 0), 90, V3(5.8f, 1.0f, 0.2f), MAT_CONCRETE, concW);
-        mk("tp_e", GC_WALL, GK_WALL, V3(2.9f, 3.3f, 0), 90, V3(5.8f, 1.0f, 0.2f), MAT_CONCRETE, concW);
-        mk("tp_s1", GC_WALL, GK_WALL, V3(-1.85f, 3.3f, 2.9f), 0, V3(2.1f, 1.0f, 0.2f), MAT_CONCRETE, concW);
-        mk("tp_s2", GC_WALL, GK_WALL, V3(1.85f, 3.3f, 2.9f), 0, V3(2.1f, 1.0f, 0.2f), MAT_CONCRETE, concW);
+        mk("tp_n", GC_WALL, GK_WALL, V3(0, 3.3f, -3.2f), 0, V3(6.4f, 1.0f, 0.2f), MAT_CONCRETE, concW);
+        mk("tp_w", GC_WALL, GK_WALL, V3(-3.2f, 3.3f, 0), 90, V3(6.4f, 1.0f, 0.2f), MAT_CONCRETE, concW);
+        mk("tp_e", GC_WALL, GK_WALL, V3(3.2f, 3.3f, 0), 90, V3(6.4f, 1.0f, 0.2f), MAT_CONCRETE, concW);
+        mk("tp_s1", GC_WALL, GK_WALL, V3(-2.0f, 3.3f, 3.2f), 0, V3(2.4f, 1.0f, 0.2f), MAT_CONCRETE, concW);
+        mk("tp_s2", GC_WALL, GK_WALL, V3(2.0f, 3.3f, 3.2f), 0, V3(2.4f, 1.0f, 0.2f), MAT_CONCRETE, concW);
         // lookout cabin 3.6 m square, 2.4 m walls, 1.0 m sills: limited windows, door south
         B.wx("tc_n", -1.9f, 1.9f, -1.7f, 3.3f, 2.4f, 0.2f, MAT_WOOD, olive, { BB::win(-1.0f, 0.2f) });
         B.wx("tc_s", -1.9f, 1.9f, 1.7f, 3.3f, 2.4f, 0.2f, MAT_WOOD, olive, { BB::door(-0.8f, 0.8f) });
@@ -124,20 +128,20 @@ void buildLevelFiringRange(Game& g) {
         B.wz("tc_e", -1.7f, 1.7f, 1.7f, 3.3f, 2.4f, 0.2f, MAT_WOOD, olive, { BB::win(-1.2f, 0.2f) });
         mk("tc_roof", GC_WALL, GK_SLAB, V3(0, 5.9f, 0), 0, V3(4.2f, 0.2f, 4.2f), MAT_METAL, steel);
         mk("tc_crate", GC_COVER, GK_BOX, V3(0.9f, 3.3f, -0.9f), 0, V3(0.8f, 0.9f, 0.8f), MAT_WOOD, plyC)->notes = "ammo box inside the cabin";
-        { auto* l = mk("tower_ladder", GC_PROP, GK_LADDER, V3(0, 0, 3.0f), 90, V3(0.5f, 3.3f, 0.1f), MAT_METAL, sandC); l->flags = 0; l->notes = "ladder to the deck, climber faces -z"; }
+        { auto* l = mk("tower_ladder", GC_PROP, GK_LADDER, V3(0, 0, 3.3f), 90, V3(0.5f, 3.3f, 0.1f), MAT_METAL, sandC); l->flags = 0; l->notes = "ladder to the deck, climber faces -z"; }
         { auto* v = mk("dom_b", GC_VOLUME, GK_VOL_DOM, V3(0, 1, 0), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; }
     }
     B.deco.push_back([=](LevelKit& k, int s) { (void)s;
         k.tube(MAT_METAL, V3(1.6f, 5.9f, 1.6f), V3(1.6f, 9.4f, 1.6f), 0.05f, V3(0.55f, 0.18f, 0.15f), false, 8);       // radio mast (landmark)
         k.box(MAT_WHITE, V3(1.6f, 9.0f, 1.6f), V3(0.9f, 0.14f, 0.05f), V3(0.85f, 0.2f, 0.12f), false, 1.0f);           // pennant
-        k.poster(V3(0.0f, 2.45f, 3.02f), 2, 2.4f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);                                 // ground-floor sign band over the ladder
-        k.poster(V3(0.0f, 2.45f, -3.02f), 3, 2.4f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);
-        k.poster(V3(3.02f, 2.6f, 0.0f), 0, 1.6f, 0.5f, V3(0.2f, 0.45f, 0.75f), 1.0f);
-        k.poster(V3(-3.02f, 2.6f, 0.0f), 1, 1.6f, 0.5f, V3(0.75f, 0.2f, 0.18f), 1.0f);
+        k.poster(V3(0.0f, 2.45f, 3.32f), 2, 2.4f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);                                 // ground-floor sign band over the ladder
+        k.poster(V3(0.0f, 2.45f, -3.32f), 3, 2.4f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);
+        k.poster(V3(3.32f, 2.6f, 0.0f), 0, 1.6f, 0.5f, V3(0.2f, 0.45f, 0.75f), 1.0f);
+        k.poster(V3(-3.32f, 2.6f, 0.0f), 1, 1.6f, 0.5f, V3(0.75f, 0.2f, 0.18f), 1.0f);
         for (int i = 0; i < 4; i++) {            // yellow-black hazard bands on the deck edge
             float a = -2.4f + i * 1.6f;
-            k.plane(MAT_WHITE, V3(a, 0, 2.55f), 0.8f, 0.14f, V3(1.1f, 0.85f, 0.15f), 1.0f, 3.31f);
-            k.plane(MAT_WHITE, V3(a, 0, -2.55f), 0.8f, 0.14f, V3(1.1f, 0.85f, 0.15f), 1.0f, 3.31f);
+            k.plane(MAT_WHITE, V3(a, 0, 2.95f), 0.8f, 0.14f, V3(1.1f, 0.85f, 0.15f), 1.0f, 3.31f);
+            k.plane(MAT_WHITE, V3(a, 0, -2.95f), 0.8f, 0.14f, V3(1.1f, 0.85f, 0.15f), 1.0f, 3.31f);
         }
     });
 
@@ -193,9 +197,9 @@ void buildLevelFiringRange(Game& g) {
         mk("cy3", GC_COVER, GK_CONTAINER, V3(-20.0f, 0, -12.0f), 90, V3(CL, CH, CW), MAT_METAL, cGreen);
         mk("cy4", GC_COVER, GK_CONTAINER, V3(-13.2f, 0, -10.6f), 0, V3(CL, CH, CW), MAT_METAL, cOrange);
         B.hollow(-25.2f, -9.0f, false, 1, -1, 1.2f, cTeal);
-        mk("cy_box1", GC_COVER, GK_BOX, V3(-16.6f, 0, -14.0f), 0, V3(1.8f, 1.1f, 0.9f), MAT_WOOD, plyC)->notes = "pallet stack, dom A cover";
+        mk("cy_box1", GC_COVER, GK_BOX, V3(-16.6f, 0, -16.6f), 0, V3(1.8f, 1.1f, 0.9f), MAT_WOOD, plyC)->notes = "pallet stack, dom A cover";
         mk("cy_crate", GC_COVER, GK_CRATE, V3(-17.4f, 0, -7.4f), 33, V3(1.2f, 1, 1), MAT_WOOD, plyC);
-        mk("cy_sand", GC_COVER, GK_SANDBAG_CLUSTER, V3(-10.0f, 0, -14.2f), 90, V3(3, 1, 3), MAT_WHITE, sandC)->param = 0;
+        mk("cy_sand", GC_COVER, GK_SANDBAG_CLUSTER, V3(-8.6f, 0, -8.4f), 90, V3(3, 1, 3), MAT_WHITE, sandC)->param = 0;
         mk("cy_jersey", GC_COVER, GK_JERSEY, V3(-22.0f, 0, -3.6f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, concW);
         { auto* v = mk("dom_a", GC_VOLUME, GK_VOL_DOM, V3(-17, 1, -13.5f), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; }
         B.deco.push_back([=](LevelKit& k, int s) {
@@ -224,15 +228,16 @@ void buildLevelFiringRange(Game& g) {
     }
     // ---------------------------------------------------------------- road (north half): APC wreck, plywood screens, nests, jersey, truck
     {
-        mk("rd_apc", GC_COVER, GK_CAR, V3(-3.6f, 0, -10.0f), 0, V3(5.4f, 2.4f, 2.6f), MAT_METAL, V3(0.34f, 0.38f, 0.30f))->param = 5;
+        mk("rd_apc", GC_COVER, GK_CAR, V3(-3.6f, 0, -10.0f), 90, V3(5.4f, 2.4f, 2.6f), MAT_METAL, V3(0.34f, 0.38f, 0.30f))->param = 5;
+        mk("rd_scr2", GC_COVER, GK_WALL, V3(-8.0f, 0, -14.8f), 0, V3(5.0f, 2.4f, 0.2f), MAT_WOOD, plyC * 0.92f)->notes = "west shoulder screen (its rot180 copy covers the east shoulder in the south half)";
         mk("rd_nest", GC_COVER, GK_SANDBAG_CLUSTER, V3(4.2f, 0, -13.4f), 90, V3(3, 1, 3), MAT_WHITE, sandC)->param = 1;
         mk("rd_jersey1", GC_COVER, GK_JERSEY, V3(-3.0f, 0, -17.5f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, concW);
         mk("rd_jersey2", GC_COVER, GK_JERSEY, V3(-3.0f, 0, -20.7f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, concW);
-        mk("rd_scr", GC_COVER, GK_WALL, V3(3.2f, 0, -20.0f), 0, V3(5.0f, 2.4f, 0.2f), MAT_WOOD, plyC)->notes = "tall plywood cover on the east half of the road";
-        mk("rd_truck", GC_COVER, GK_CAR, V3(2.4f, 0, -27.5f), 0, V3(6.5f, 2.8f, 2.5f), MAT_METAL, V3(0.36f, 0.40f, 0.30f))->param = 4;
+        mk("rd_scr", GC_COVER, GK_WALL, V3(5.2f, 0, -16.5f), 0, V3(9.6f, 2.4f, 0.2f), MAT_WOOD, plyC)->notes = "tall plywood cover on the east half of the road";
+        mk("rd_truck", GC_COVER, GK_CAR, V3(2.4f, 0, -27.5f), 90, V3(6.5f, 2.8f, 2.5f), MAT_METAL, V3(0.36f, 0.40f, 0.30f))->param = 4;
         // firing-line screens either side of the tower with target frames in front (rows -7..-3 get tall blockers on both sides)
-        mk("fl_w", GC_COVER, GK_WALL, V3(-11.0f, 0, -5.0f), 90, V3(4.0f, 2.4f, 0.25f), MAT_WOOD, plyC)->notes = "firing-line screen west";
-        mk("fl_e", GC_COVER, GK_WALL, V3(11.0f, 0, -5.0f), 90, V3(4.0f, 2.4f, 0.25f), MAT_WOOD, plyC)->notes = "firing-line screen east";
+        mk("fl_w", GC_COVER, GK_WALL, V3(-11.0f, 0, -5.0f), 90, V3(6.4f, 2.4f, 0.25f), MAT_WOOD, plyC)->notes = "firing-line screen west";
+        mk("fl_e", GC_COVER, GK_WALL, V3(11.0f, 0, -5.0f), 90, V3(6.4f, 2.4f, 0.25f), MAT_WOOD, plyC)->notes = "firing-line screen east";
         B.deco.push_back([=](LevelKit& k, int s) {
             // painted road markings
             k.plane(MAT_WHITE, R(V3(0, 0, -15.0f), s), 0.16f, 14.0f, V3(0.88f, 0.84f, 0.5f), 1.0f, 0.03f);
@@ -247,7 +252,7 @@ void buildLevelFiringRange(Game& g) {
             k.bollard(R(V3(6.6f, 0, -22.4f), s), 0.9f, V3(0.9f, 0.75f, 0.15f));
             // target frames on the firing line (thin collider, paper board + posts)
             for (int i = -1; i <= 1; i += 2) {
-                V3 c = R(V3(i * 11.0f, 0, -7.8f), s);
+                V3 c = R(V3(i * 11.0f, 0, -8.7f), s);
                 k.box(MAT_METAL, c + V3(-0.5f, 0.9f, 0), V3(0.08f, 1.8f, 0.08f), steel, false, 1.0f);
                 k.box(MAT_METAL, c + V3(0.5f, 0.9f, 0), V3(0.08f, 1.8f, 0.08f), steel, false, 1.0f);
                 k.box(MAT_WHITE, c + V3(0, 1.3f, 0), V3(1.0f, 1.3f, 0.05f), V3(0.9f, 0.88f, 0.78f), true, 1.0f);
@@ -261,10 +266,13 @@ void buildLevelFiringRange(Game& g) {
         B.wz("eb2", -10.5f, -2.0f, 34.0f, 0, 2.4f, 0.3f, MAT_METAL, corrC);
         mk("ts_nest", GC_COVER, GK_SANDBAG_CLUSTER, V3(8.8f, 0, -12.0f), 0, V3(3, 1, 3), MAT_WHITE, sandC)->param = 2;
         mk("ts_crate", GC_COVER, GK_CRATE, V3(13.2f, 0, -8.0f), 15, V3(1.1f, 1, 1), MAT_WOOD, plyC);
-        mk("ts_scr", GC_COVER, GK_WALL, V3(12.0f, 0, -16.0f), 90, V3(3.0f, 2.4f, 0.2f), MAT_WOOD, plyC);
+        mk("fl_c", GC_COVER, GK_WALL, V3(14.0f, 0, 0.0f), 90, V3(3.0f, 2.4f, 0.25f), MAT_WOOD, plyC)->notes = "centre berm screen east (rot180 copy west): breaks the z=0 row";
+        mk("ts_scr", GC_COVER, GK_WALL, V3(14.0f, 0, -16.0f), 90, V3(3.0f, 2.4f, 0.2f), MAT_WOOD, plyC);
         mk("el_cont", GC_COVER, GK_CONTAINER, V3(38.0f, 0, -8.0f), 90, V3(CL, CH, CW), MAT_METAL, cGrey)->notes = "single container in the east lane, 2.4 m passage beside it";
         mk("el_jersey", GC_COVER, GK_JERSEY, V3(36.5f, 0, -18.0f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, concW);
-        mk("el_nest", GC_COVER, GK_SANDBAG_CLUSTER, V3(39.0f, 0, -2.6f), 180, V3(3, 1, 3), MAT_WHITE, sandC)->param = 0;
+        mk("el_scr1", GC_COVER, GK_WALL, V3(40.0f, 0, -4.6f), 0, V3(2.6f, 2.4f, 0.2f), MAT_WOOD, plyC)->notes = "tall screen at the east edge of the lane";
+        mk("el_scr2", GC_COVER, GK_WALL, V3(35.8f, 0, -16.5f), 0, V3(3.4f, 2.4f, 0.2f), MAT_WOOD, plyC * 0.92f);
+        mk("el_nest", GC_COVER, GK_SANDBAG_CLUSTER, V3(37.6f, 0, -1.6f), 180, V3(3, 1, 3), MAT_WHITE, sandC)->param = 0;
         B.deco.push_back([=](LevelKit& k, int s) {
             k.barrelStack(R(V3(39.8f, 0, -22.4f), s), 3, 0.1f);
             k.tireStack(R(V3(35.6f, 0, -4.8f), s), 3);
@@ -283,12 +291,12 @@ void buildLevelFiringRange(Game& g) {
         B.wz("sh_p1", -20.85f, -9.15f, 22.0f, 0, 2.7f, 0.2f, MAT_CONCRETE, hd, { BB::door(-19.5f, -17.7f), BB::door(-13.5f, -11.8f) });
         B.wx("sh_p2", 22.1f, 31.85f, -15.0f, 0, 2.7f, 0.2f, MAT_CONCRETE, hd, { BB::door(26.5f, 28.5f) });
         B.wx("sh_p3", 16.15f, 21.9f, -15.0f, 0, 2.7f, 0.2f, MAT_CONCRETE, hd, { BB::door(18.4f, 20.2f) });
-        // upper floor slab with the stair hole x 23..27.2, z -11.2..-9.8 (stairs rise +x, foot x 23)
-        B.slab("sh_f1", 15.85f, 32.15f, -21.15f, -11.2f, 3.0f, 0.3f, MAT_CONCRETE, concD);
-        B.slab("sh_f2", 15.85f, 23.0f, -11.2f, -9.8f, 3.0f, 0.3f, MAT_CONCRETE, concD);
-        B.slab("sh_f3", 27.2f, 32.15f, -11.2f, -9.8f, 3.0f, 0.3f, MAT_CONCRETE, concD);
-        B.slab("sh_f4", 15.85f, 32.15f, -9.8f, -8.85f, 3.0f, 0.3f, MAT_CONCRETE, concD);
-        { auto* st = mk("sh_stair", GC_STAIRS, GK_STAIRS, V3(23.0f, 0, -10.5f), 0, V3(1.4f, 3.0f, 1.2f), MAT_CONCRETE, concW); st->notes = "10 risers, landing 1.2 m flush with floor 2"; }
+        // upper floor slab with the stair hole x 24..28.2, z -11.4..-9.6 (stairs rise +x, foot x 23)
+        B.slab("sh_f1", 15.85f, 32.15f, -21.15f, -11.4f, 3.0f, 0.3f, MAT_CONCRETE, concD);
+        B.slab("sh_f2", 15.85f, 24.0f, -11.4f, -9.6f, 3.0f, 0.3f, MAT_CONCRETE, concD);
+        B.slab("sh_f3", 28.2f, 32.15f, -11.4f, -9.6f, 3.0f, 0.3f, MAT_CONCRETE, concD);
+        B.slab("sh_f4", 15.85f, 32.15f, -9.6f, -8.85f, 3.0f, 0.3f, MAT_CONCRETE, concD);
+        { auto* st = mk("sh_stair", GC_STAIRS, GK_STAIRS, V3(24.0f, 0, -10.5f), 0, V3(1.8f, 3.0f, 1.2f), MAT_CONCRETE, concW); st->notes = "10 risers, landing 1.2 m flush with floor 2"; }
         // upper floor walls (base y 3.0, 2.7 high)
         B.wx("su_n", 15.85f, 32.15f, -21.0f, 3.0f, 2.7f, 0.3f, MAT_CONCRETE, hc * 0.97f, { BB::win(17.0f, 18.6f), BB::win(21.0f, 22.6f), BB::win(26.0f, 27.6f) });
         B.wx("su_s", 15.85f, 32.15f, -9.0f, 3.0f, 2.7f, 0.3f, MAT_CONCRETE, hc * 0.97f, { BB::win(17.0f, 18.6f), BB::win(24.0f, 25.6f), BB::win(29.0f, 30.6f) });
@@ -307,9 +315,9 @@ void buildLevelFiringRange(Game& g) {
         B.deco.push_back([=](LevelKit& k, int s) {
             const V3 rc(0.85f, 0.72f, 0.2f);
             // rails round the stair hole (open where the stair lands)
-            k.railing(R(V3(23.0f, 3.0f, -11.2f), s), R(V3(27.2f, 3.0f, -11.2f), s), 0.95f, rc, true);
-            k.railing(R(V3(23.0f, 3.0f, -9.8f), s), R(V3(27.2f, 3.0f, -9.8f), s), 0.95f, rc, true);
-            k.railing(R(V3(23.0f, 3.0f, -11.2f), s), R(V3(23.0f, 3.0f, -9.8f), s), 0.95f, rc, true);
+            k.railing(R(V3(24.0f, 3.0f, -11.4f), s), R(V3(28.2f, 3.0f, -11.4f), s), 0.95f, rc, true);
+            k.railing(R(V3(24.0f, 3.0f, -9.6f), s), R(V3(28.2f, 3.0f, -9.6f), s), 0.95f, rc, true);
+            k.railing(R(V3(24.0f, 3.0f, -11.4f), s), R(V3(24.0f, 3.0f, -9.6f), s), 0.95f, rc, true);
             k.sandbagCluster(R(V3(14.0f, 0, -18.4f), s), s > 0 ? 3.14159f : 0.0f, 0);      // door cover west entrance
             k.sandbagCluster(R(V3(24.0f, 0, -23.0f), s), 0.0f, 0);
             k.tireStack(R(V3(33.0f, 0, -9.4f), s), 3);
@@ -346,16 +354,29 @@ void buildLevelFiringRange(Game& g) {
     LevelKit k(g.colliders, g.lamps, g.ramps);
     k.rngState = 0x7E5A1Cu;
     g.trav.clear();
-    buildManifest(k, V);
+    GeoBuildResult br = buildManifest(k, V);
+    {   // manifest summary (documented in docs/maps/firingrange.md)
+        int cat[GC_COUNT] = {0}, doors = 0, wins = 0;
+        for (auto& it : V) { cat[it.cat]++; for (auto& o : it.ops) { if (o.y0 <= 0.01f) doors++; else wins++; } }
+        logLine("[firingrange] manifest items=%d walls=%d floors=%d cover=%d props=%d stairs=%d volumes=%d openings: doors=%d windows=%d", (int)V.size(), cat[GC_WALL], cat[GC_FLOOR], cat[GC_COVER], cat[GC_PROP], br.stairs, br.volumes, doors, wins);
+    }
     for (auto& d : B.deco) { d(k, 1); d(k, -1); }
-    // ladder: face -z, wall face z = 3.0, deck at 3.3, lip 0.3
-    g.trav.addLadder(V3(0, 0, 3.0f), 3.3f, 3, 0.9f, 0.3f);
+    // ladder: face -z, wall face z = 3.3, deck at 3.3, lip 0.3
+    g.trav.addLadder(V3(0, 0, 3.3f), 3.3f, 3, 0.9f, 0.3f);
     // safety floor outside the walls / beneath everything; kill volume under the map
     g.trav.addSafetyFloor(-48, -38, 48, 38, -0.8f);
+    g_frTris = g_frVerts = g_frDraws = 0;
+    for (int i = 0; i < MAT_COUNT; i++) if (!k.mb[i].indices.empty()) { g_frDraws++; g_frTris += (int)k.mb[i].indices.size() / 3; g_frVerts += (int)k.mb[i].vertices.size(); }
     k.finish(g.levelMeshes);
     Vec3 es[12];
     for (int i = 0; i < g.enemySpawnCount && i < 12; i++) es[i] = g.enemySpawns[i];
+    g.buildCollisionGrid();
     k.validate("firingrange", g.playerSpawn, es, g.enemySpawnCount);
+    {   // optional headless self-test (level_firingrange_test.cpp): MW4_FRTEST=1 with --maptest / --alltests
+        static bool ran = false;
+        extern int frSelfTest(Game&);
+        if (!ran && getenv("MW4_FRTEST")) { ran = true; g.buildCollisionGrid(); g.buildNavGrid(); frSelfTest(g); }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -366,7 +387,7 @@ void firingRangeDef(MapDef& d) {
     d.bounds = { -42, -32, 42, 32 };
     d.light = { V3(0.68f, 0.73f, 0.78f), 0.0062f, normalize(V3(-0.46f, 0.64f, 0.42f)), V3(1.20f, 1.14f, 1.04f), V3(0.30f, 0.31f, 0.33f), 0.0f, false, 0, 1.0f, 9.0f, 1.0f };
     d.modes = MM_COOP_ALL | MM_TDM | MM_FFA | MM_DOM;
-    const V3 a[6] = { {-38.0f, 0, -28.5f}, {-35.5f, 0, -28.6f}, {-39.0f, 0, -24.0f}, {-33.8f, 0, -22.0f}, {-37.5f, 0, -21.2f}, {-33.2f, 0, -28.2f} };
+    const V3 a[6] = { {-37.5f, 0, -28.5f}, {-35.5f, 0, -28.6f}, {-39.0f, 0, -24.0f}, {-33.8f, 0, -22.0f}, {-37.5f, 0, -21.2f}, {-33.2f, 0, -28.2f} };
     for (int i = 0; i < 6; i++) { d.teamA.push_back(a[i]); d.teamB.push_back(V3(-a[i].x, 0, -a[i].z)); }
     d.playerSpawn = d.teamA[0];
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0]; d.lanSpawns[2] = d.teamA[1]; d.lanSpawns[3] = d.teamB[1]; d.lanSpawns[4] = d.teamA[2];

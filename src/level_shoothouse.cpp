@@ -75,8 +75,8 @@ static std::vector<GeoItem> shoothouseManifest() {
     // dividers z = -9.5 / 9.5 (x -38..-2): pen exit gap, two cross-link gaps
     for (int s = -1; s <= 1; s += 2) {
         auto* g = mk(s < 0 ? "sh_div_n" : "sh_div_s", GC_WALL, GK_WALL, V3(-20, 0, 9.5f * s), 0, V3(36, 2.8f, 0.4f), MAT_CONCRETE, s < 0 ? cOrange : cOlive);
-        g->ops = { { 4.8f, 6.8f, 0, 2.8f }, { 12.5f, 15.5f, 0, 2.8f }, { 25.5f, 28.5f, 0, 2.8f } };
-        g->notes = "training wall: gates at x -33.2..-31.2 (pen exit), -25.5..-22.5, -12.5..-9.5";
+        g->ops = { s < 0 ? GeoOpening{ 4.8f, 6.8f, 0, 2.8f } : GeoOpening{ 0.7f, 2.7f, 0, 2.8f }, s < 0 ? GeoOpening{ 12.5f, 15.5f, 0, 2.8f } : GeoOpening{ 15.5f, 18.5f, 0, 2.8f }, { 25.5f, 28.5f, 0, 2.8f } };
+        g->notes = "training wall: gates at x -33.2..-31.2 (north pen exit) / -37.3..-35.3 (south pen exit, offset so no sightline runs through the pen), north -25.5..-22.5 / south -22.5..-19.5 (offset: no straight z sightline through both lanes), -12.5..-9.5";
     }
     // gate pen east wall (x = -30): one door-width exit to the centre lane
     { auto* g = mk("sh_pen_e", GC_WALL, GK_WALL, V3(-30, 0, 0), 90, V3(19, WH, 0.4f), MAT_CONCRETE, cConc); g->ops = { { 8.3f, 10.7f, 0, 2.6f } }; }
@@ -95,20 +95,22 @@ static std::vector<GeoItem> shoothouseManifest() {
     // observation block (catwalk end): solid training block 4 x 3.4 x 4, top y 3.4, ladder on the pocket side
     mk("sh_obs_block", GC_COVER, GK_BOX, V3(-18, 0, -23.5f), 0, V3(4, 3.4f, 4), MAT_CONCRETE, cOrangeD)->notes = "catwalk A end block, top y 3.4";
     mk("sh_office_door_w", GC_DOOR, GK_DOOR, V3(-8, 0, -23.5f), 90, V3(1.8f, 2.3f, 0.4f), MAT_METAL, cSteel);
-    mk("sh_office_stairs_w", GC_STAIRS, GK_STAIRS, V3(-7.5f, 0, -23.5f), 0, V3(1.4f, 3.4f, 1.2f), MAT_CONCRETE, cConc)->notes = "12 risers, enters from the end door";
+    mk("sh_office_stairs_w", GC_STAIRS, GK_STAIRS, V3(-6.2f, 0, -23.5f), 0, V3(2.0f, 3.4f, 0.9f), MAT_CONCRETE, cConc)->notes = "12 risers, enters from the end door";
 
     // ---- south lane: junkyard
     {
-        auto* g = mk("sh_shanty", GC_WALL, GK_HOUSE, V3(-17, 0, 19), 0, V3(7, 2.6f, 5), MAT_WOOD, V3(0.64f, 0.50f, 0.34f));
+        auto* g = mk("sh_shanty", GC_WALL, GK_HOUSE, V3(-17, 0, 19.5f), 0, V3(7, 2.6f, 6), MAT_WOOD, V3(0.64f, 0.50f, 0.34f));
         g->param = 1;
         g->ops = { { 0.9f, 2.4f, 0, 2.1f, 2 }, { 2.6f, 4.1f, 0, 2.1f, 3 }, { 2.0f, 3.6f, 1.0f, 2.0f, 0 }, { 3.6f, 5.2f, 1.0f, 2.0f, 1 } };
-        g->notes = "footprint x -20.5..-13.5, z 16.5..21.5: 2 doors, 2 windows, roof";
+        g->notes = "footprint x -20.5..-13.5, z 16.5..22.5: 2 doors, 2 windows, roof";
     }
     mk("sh_s_screen1", GC_COVER, GK_WALL, V3(-9.5f, 0, 13.15f), 90, V3(6.9f, 2.4f, 0.2f), MAT_METAL, cRust)->notes = "corrugated screen flush with the south divider";
     mk("sh_s_screen2", GC_COVER, GK_WALL, V3(-23.5f, 0, 24.7f), 90, V3(6.6f, 2.4f, 0.2f), MAT_METAL, V3(0.46f, 0.50f, 0.42f))->notes = "screen flush with the perimeter wall";
-    { auto* g = mk("sh_s_chain", GC_COVER, GK_CHAINLINK, V3(-34.05f, 0, 17), 0, V3(7.5f, 2.2f, 0.06f), MAT_METAL, cSteel); g->ops = { { 3.2f, 5.6f, 0, 2.2f } }; g->notes = "gate fence, 2.4 m gap"; }
+    mk("sh_s_screen3", GC_COVER, GK_WALL, V3(-6.0f, 0, 25.0f), 90, V3(6.0f, 2.4f, 0.2f), MAT_METAL, V3(0.50f, 0.46f, 0.36f))->notes = "screen beside the crusher, flush with the perimeter wall";
+    { auto* g = mk("sh_s_chain", GC_COVER, GK_CHAINLINK, V3(-34.05f, 0, 17), 0, V3(7.5f, 2.2f, 0.06f), MAT_METAL, cSteel); g->ops = { { 0.8f, 3.2f, 0, 2.2f } }; g->notes = "gate fence, 2.4 m gap"; }
 
     // ---- mid lane
+    mk("sh_c_wall", GC_COVER, GK_WALL, V3(-11.1f, 0, 0), 0, V3(2.8f, 2.4f, 0.18f), MAT_WOOD, cPly)->notes = "breaks the z-axis sightline through the link-2 gates";
     mk("sh_c_part1", GC_COVER, GK_WALL, V3(-9, 0, 7.5f), 90, V3(3.6f, 2.4f, 0.18f), MAT_WOOD, cPly)->notes = "plywood training wall flush with the south divider";
     mk("sh_c_part2", GC_COVER, GK_WALL, V3(-9, 0, -7.5f), 90, V3(3.6f, 2.4f, 0.18f), MAT_WOOD, cPly);
     mk("sh_c_jersey1", GC_COVER, GK_JERSEY, V3(-6.5f, 0, -4.2f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
@@ -132,19 +134,19 @@ void buildLevelShoothouse(Game& g) {
     std::vector<GeoItem> items = shoothouseManifest();
     buildManifest(k, items);
 
-    // ---------------- mirrored details: s = -1 west (ALPHA), +1 east (BRAVO). yaw args are matTY yaws (x mirror: -e - pi)
-    for (int s = -1; s <= 1; s += 2) {
+    // ---------------- mirrored details: +1 west (ALPHA, design coordinates), -1 east (BRAVO, mirrored). yaw args are matTY yaws (x mirror: -e - pi)
+    for (int s = 1; s >= -1; s -= 2) {
         auto X = [&](float x) { return s * x; };
         auto P = [&](float x, float y, float z) { return V3(s * x, y, z); };
-        auto Y = [&](float e) { return s < 0 ? e : -e - PI_F; };
-        const int fx = s < 0 ? 0 : 1;          // facing +x (west) / -x (east): axis index for poster / awning facing "towards the lane"
-        const int fxIn = s < 0 ? 1 : 0;
+        auto Y = [&](float e) { return s > 0 ? e : -e - PI_F; };
+        const int fx = s > 0 ? 0 : 1;          // facing +x (west) / -x (east): axis index for poster / awning facing "towards the lane"
+        const int fxIn = s > 0 ? 1 : 0;
         // ---- gate pen
         k.sandbagCluster(P(-35.6f, 0, -7.2f), Y(0.0f), 0);
-        k.crateStack(P(-36.4f, 0, 7.4f), 1.0f, 0.3f, 2);
-        k.awning(P(-29.8f, 0, 0), fx, 2.6f, 1.5f, 2.7f, s < 0 ? cBlue : V3(0.78f, 0.42f, 0.16f));
-        k.poster(P(-29.77f, 2.3f, -5.0f), fx, 2.6f, 0.9f, s < 0 ? V3(0.25f, 0.45f, 0.95f) : V3(0.95f, 0.50f, 0.18f), 1.0f);       // team banner
-        k.poster(P(-29.77f, 2.3f, 5.0f), fx, 2.6f, 0.9f, s < 0 ? V3(0.25f, 0.45f, 0.95f) : V3(0.95f, 0.50f, 0.18f), 1.0f);
+        k.crateStack(P(-36.4f, 0, 8.3f), 1.0f, 0.3f, 2);
+        k.awning(P(-29.8f, 0, 0), fx, 2.6f, 1.5f, 2.7f, s > 0 ? cBlue : V3(0.78f, 0.42f, 0.16f));
+        k.poster(P(-29.77f, 2.3f, -5.0f), fx, 2.6f, 0.9f, s > 0 ? V3(0.25f, 0.45f, 0.95f) : V3(0.95f, 0.50f, 0.18f), 1.0f);       // team banner
+        k.poster(P(-29.77f, 2.3f, 5.0f), fx, 2.6f, 0.9f, s > 0 ? V3(0.25f, 0.45f, 0.95f) : V3(0.95f, 0.50f, 0.18f), 1.0f);
         k.poster(P(-37.95f, 2.0f, 0), fxIn == 0 ? 1 : 0, 3.0f, 1.0f, cYellow * 0.9f, 1.0f);   // back wall lane arrows plate (inside the pen, facing the pen)
         // lane colour blocks on the dividers (north orange / centre blue / south olive), facing the lane they mark
         k.poster(P(-27.0f, 2.0f, -9.28f), 2, 3.0f, 0.7f, cOrange * 1.15f, 1.0f);
@@ -172,8 +174,8 @@ void buildLevelShoothouse(Game& g) {
         k.awning(P(-1.0f, 0, -19.3f), 2, 2.8f, 1.4f, 2.6f, V3(0.30f, 0.45f, 0.35f));
         // office upper floor (y 3.4): slab with the two stair holes, walls with sill windows, central divider, roof
         {
-            if (s < 0) {
-                k.slabWithHoles(MAT_CONCRETE, -7.85f, 7.85f, -26.35f, -19.65f, 3.4f, 0.3f, { Vec4(-7.6f, -24.25f, -2.4f, -22.75f), Vec4(2.4f, -24.25f, 7.6f, -22.75f) }, V3(0.70f, 0.66f, 0.58f), 2.4f);
+            if (s > 0) {
+                k.slabWithHoles(MAT_CONCRETE, -7.85f, 7.85f, -26.35f, -19.65f, 3.4f, 0.3f, { Vec4(-6.3f, -24.55f, -1.1f, -22.45f), Vec4(1.1f, -24.55f, 6.3f, -22.45f) }, V3(0.70f, 0.66f, 0.58f), 2.4f);
                 const V3 wc(0.84f, 0.74f, 0.58f);
                 k.wall(MAT_CONCRETE, true, -19.5f, -8.15f, 8.15f, 0.3f, 3.4f, 6.4f, wc, { {-5.6f, -3.8f, 4.4f, 5.6f}, {-1.0f, 1.0f, 4.4f, 5.6f}, {3.8f, 5.6f, 4.4f, 5.6f} }, 2.4f, true, wc * 0.8f);
                 k.wall(MAT_CONCRETE, true, -26.5f, -8.15f, 8.15f, 0.3f, 3.4f, 6.4f, wc, { {-5.6f, -3.8f, 4.4f, 5.6f}, {3.8f, 5.6f, 4.4f, 5.6f} }, 2.4f, true, wc * 0.8f);
@@ -183,17 +185,23 @@ void buildLevelShoothouse(Game& g) {
                 k.box(MAT_CONCRETE, V3(0, 6.55f, -23.0f), V3(16.5f, 0.3f, 7.5f), V3(0.50f, 0.50f, 0.52f), true, 3.0f);                 // roof
             }
         }
+        {   // stairwell guard rails on the upper floor (solid): the only way into the well is down the flight from its landing
+            const V3 rc(0.78f, 0.62f, 0.14f);
+            k.railing(P(-6.35f, 3.4f, -24.6f), P(-6.35f, 3.4f, -22.4f), 1.0f, rc, true);
+            k.railing(P(-6.4f, 3.4f, -24.6f), P(-1.9f, 3.4f, -24.6f), 1.0f, rc, true);
+            k.railing(P(-6.4f, 3.4f, -22.4f), P(-1.9f, 3.4f, -22.4f), 1.0f, rc, true);
+        }
         // catwalk (deck y 3.4) from the office end door to the observation block, view panels, platform rails, ladder down into the pocket
         {
             k.catwalk(P(-8.2f, 3.4f, -23.5f), P(-16.0f, 3.4f, -23.5f), 1.8f, V3(0.42f, 0.44f, 0.46f), true, true);
-            k.wall(MAT_WOOD, true, -22.62f, s < 0 ? -14.6f : 11.6f, s < 0 ? -11.6f : 14.6f, 0.12f, 3.4f, 5.7f, cPly, {}, 2.4f, false);     // catwalk view panel (south side)
+            k.wall(MAT_WOOD, true, -22.62f, s > 0 ? -14.6f : 11.6f, s > 0 ? -11.6f : 14.6f, 0.12f, 3.4f, 5.7f, cPly, {}, 2.4f, false);     // catwalk view panel (south side)
             k.railing(P(-20.0f, 3.4f, -25.4f), P(-16.0f, 3.4f, -25.4f), 1.05f, V3(0.78f, 0.62f, 0.14f), true);
             k.railing(P(-20.0f, 3.4f, -21.6f), P(-16.0f, 3.4f, -21.6f), 1.05f, V3(0.78f, 0.62f, 0.14f), true);
             k.railing(P(-19.9f, 3.4f, -25.4f), P(-19.9f, 3.4f, -24.2f), 1.05f, V3(0.78f, 0.62f, 0.14f), true);
             k.railing(P(-19.9f, 3.4f, -22.8f), P(-19.9f, 3.4f, -21.6f), 1.05f, V3(0.78f, 0.62f, 0.14f), true);
-            k.wall(MAT_WOOD, true, -21.7f, s < 0 ? -19.4f : 17.4f, s < 0 ? -17.4f : 19.4f, 0.14f, 3.4f, 5.6f, cPly, {}, 2.4f, false);      // platform south view panel
-            k.ladderVisual(P(-20.0f, 0, -23.5f), 3.4f, s < 0 ? 1 : 0);
-            g.trav.addLadder(P(-20.0f, 0, -23.5f), 3.4f, s < 0 ? 0 : 1, 0.9f, 0.4f);
+            k.wall(MAT_WOOD, true, -21.7f, s > 0 ? -19.4f : 17.4f, s > 0 ? -17.4f : 19.4f, 0.14f, 3.4f, 5.6f, cPly, {}, 2.4f, false);      // platform south view panel
+            k.ladderVisual(P(-20.0f, 0, -23.5f), 3.4f, s > 0 ? 1 : 0);
+            g.trav.addLadder(P(-20.0f, 0, -23.5f), 3.4f, s > 0 ? 0 : 1, 0.9f, 0.4f);
         }
         // ---- south lane (junkyard)
         k.car(P(-27.5f, 0, 20.0f), Y(0.0f), V3(0.52f, 0.36f, 0.22f), true, 4);        // truck wreck (cab +z)
@@ -207,7 +215,7 @@ void buildLevelShoothouse(Game& g) {
         k.pallet(P(-21.0f, 0, 22.6f), Y(1.2f));
         k.barrel(P(-30.0f, 0, 27.0f), 2, true);
         k.drumLying(P(-18.5f, 0.0f, 12.0f), Y(0.7f), cRust);
-        k.dumpster(P(-7.4f, 1.0f, 26.4f), Y(PI_F * 0.5f), V3(0.20f, 0.36f, 0.24f));
+        k.dumpster(P(-9.0f, 0.0f, 26.4f), Y(PI_F * 0.5f), V3(0.20f, 0.36f, 0.24f));
         k.tireStack(P(-5.5f, 0, 16.0f), 3);
         k.sign(P(-26.0f, 0, 11.0f), Y(0.0f), 1.9f, V3(0.4f, 0.5f, 0.15f), V3(1.0f, 1.0f, 1.0f));
         // sump alcove: dead-end between corrugated screens, partial jersey barrier, hazard stripes, instant-kill-free toxic sump
@@ -217,7 +225,7 @@ void buildLevelShoothouse(Game& g) {
         k.jersey(P(-32.0f, 0, 23.1f), Y(PI_F * 0.5f), 2.6f);
         k.plane(MAT_ASPHALT, P(-33.6f, 0, 25.6f), 5.4f, 4.4f, V3(0.10f, 0.16f, 0.06f), 3.0f, 0.03f);
         k.plane(MAT_WHITE, P(-33.6f, 0, 23.6f), 5.4f, 0.3f, cYellow, 1.0f, 0.045f);
-        g.trav.addKillVolume(AABB{ V3(s < 0 ? -36.4f : 30.8f, -3.0f, 23.4f), V3(s < 0 ? -30.8f : 36.4f, 0.6f, 27.8f) }, 45.0f);
+        g.trav.addKillVolume(AABB{ V3(s > 0 ? -36.4f : 30.8f, -3.0f, 23.4f), V3(s > 0 ? -30.8f : 36.4f, 0.6f, 27.8f) }, 45.0f);
         k.poster(P(-33.6f, 1.8f, 27.8f), 3, 3.0f, 0.5f, cYellow, 1.0f);
         // yard lights (visual only, no real light in daylight)
         k.lampPost(P(-31.5f, 0, -9.0f), 5.0f, V3(1.3f, 1.25f, 1.1f), false);
@@ -259,7 +267,7 @@ void shoothouseDefine(MapDef& d) {
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0]; d.lanSpawns[2] = d.teamA[1]; d.lanSpawns[3] = d.teamB[1]; d.lanSpawns[4] = d.teamA[2];
     d.lanSpawns[5] = d.teamB[2]; d.lanSpawns[6] = d.teamA[3]; d.lanSpawns[7] = d.teamB[3]; d.lanSpawns[8] = d.teamA[4];
     // FFA / survival-enemy candidates: lane ends and mid-lane pockets, mirrored
-    const V3 w[6] = { {-35.5f, 0, -16.5f}, {-33.5f, 0, -25.0f}, {-19.0f, 0, -5.5f}, {-19.0f, 0, 5.8f}, {-35.5f, 0, 14.8f}, {-34.5f, 0, 20.3f} };
+    const V3 w[6] = { {-35.5f, 0, -16.5f}, {-33.5f, 0, -25.0f}, {-19.0f, 0, -5.5f}, {-22.0f, 0, 2.6f}, {-35.5f, 0, 14.8f}, {-34.5f, 0, 20.3f} };
     for (int i = 0; i < 6; i++) d.ffaSpawns.push_back(w[i]);
     for (int i = 0; i < 6; i++) d.ffaSpawns.push_back(V3(-w[i].x, 0, w[i].z));
     d.domPoints = { V3(-19.0f, 0, -14.7f), V3(0.0f, 0, 8.2f), V3(19.0f, 0, -14.7f) };

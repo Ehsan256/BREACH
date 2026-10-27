@@ -94,11 +94,12 @@ void buildLevelShipment(ShipmentCtx& g) {
     mk("sh_bf_z", GC_COVER, GK_WALL, V3(-0.3f, 0, -9.2f), 0, V3(3.4f, 2.8f, 0.3f), MAT_METAL, V3(0.46f, 0.48f, 0.46f))->notes = "z-lane baffle, gap on the east side";
     mk("sh_bf_n1", GC_COVER, GK_WALL, V3(-3.5f, 0, -15.5f), 90, V3(3.0f, 2.8f, 0.3f), MAT_METAL, V3(0.50f, 0.46f, 0.40f))->notes = "north lane baffle at the wall, gap on the container side";
     mk("sh_bf_n2", GC_COVER, GK_WALL, V3(6.0f, 0, -13.75f), 90, V3(2.5f, 2.8f, 0.3f), MAT_METAL, V3(0.50f, 0.46f, 0.40f))->notes = "north lane baffle on the container side, gap along the wall";
+    mk("sh_bf_w", GC_COVER, GK_WALL, V3(13.15f, 0, -5.0f), 0, V3(2.0f, 2.8f, 0.3f), MAT_METAL, V3(0.50f, 0.46f, 0.40f))->notes = "side lane baffle on the container side (pairs with sh_bf_e / its rotation: zig-zag)";
     // chain-link corner pockets
     mk("sh_fence_nw", GC_COVER, GK_CHAINLINK, V3(-15.6f, 0, -12.4f), 0, V3(2.8f, 2.2f, 0.06f), MAT_METAL, steel)->notes = "NW corner pocket screen";
     mk("sh_fence_ne", GC_COVER, GK_CHAINLINK, V3(15.6f, 0, -12.4f), 0, V3(2.8f, 2.2f, 0.06f), MAT_METAL, steel)->notes = "NE corner pocket screen";
     // loose cover
-    mk("sh_jersey_e", GC_COVER, GK_JERSEY, V3(13.8f, 0, -8.4f), 0, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, conc)->notes = "east lane barrier, 2.0 m gap at the wall";
+    mk("sh_bf_e", GC_COVER, GK_WALL, V3(15.8f, 0, -8.4f), 0, V3(2.4f, 2.8f, 0.3f), MAT_METAL, V3(0.50f, 0.46f, 0.40f))->notes = "side lane baffle against the wall, 2.4 m gap on the container side; breaks the long N-S view";
     mk("sh_crate_c1", GC_COVER, GK_CRATE, V3(-10.5f, 0, 1.0f), 22, V3(1.1f, 1.1f, 1.1f), MAT_WOOD, wood);
     mk("sh_crate_z", GC_COVER, GK_CRATE, V3(-0.9f, 0, -5.0f), 14, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, wood);
     mk("sh_barrels_c", GC_PROP, GK_BARREL, V3(1.5f, 0, -1.4f), 0, V3(0.6f, 0.9f, 0.6f), MAT_METAL, cOrange)->param = 0;
@@ -107,9 +108,9 @@ void buildLevelShipment(ShipmentCtx& g) {
     mk("sh_barrel_n2", GC_PROP, GK_BARREL, V3(1.7f, 0, -16.0f), 0, V3(0.6f, 0.9f, 0.6f), MAT_METAL, cRust)->param = 0;
     mk("sh_crate_n", GC_COVER, GK_CRATE, V3(11.8f, 0, -15.9f), 30, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, wood);
     // loading dock east end of the x-lane (rot180 copy at the west end)
-    mk("sh_dock", GC_FLOOR, GK_SLAB, V3(15.8f, 1.2f, 0), 0, V3(2.4f, 1.2f, 4.8f), MAT_CONCRETE, V3(0.55f, 0.56f, 0.55f))->notes = "solid deck top y 1.2, x 14.6..17, z -2.4..2.4";
-    mk("sh_dock_st_n", GC_STAIRS, GK_STAIRS, V3(15.8f, 0, -4.08f), 90, V3(1.8f, 1.2f, 0.0f), MAT_CONCRETE, conc)->notes = "4 risers up to the deck from the north";
-    mk("sh_dock_st_s", GC_STAIRS, GK_STAIRS, V3(15.8f, 0, 4.08f), 270, V3(1.8f, 1.2f, 0.0f), MAT_CONCRETE, conc)->notes = "4 risers up to the deck from the south";
+    mk("sh_dock", GC_FLOOR, GK_SLAB, V3(16.0f, 1.2f, 0), 0, V3(2.0f, 1.2f, 4.0f), MAT_CONCRETE, V3(0.55f, 0.56f, 0.55f))->notes = "solid deck top y 1.2, x 15..17, z -2..2";
+    mk("sh_dock_st_n", GC_STAIRS, GK_STAIRS, V3(16.0f, 0, -3.68f), 90, V3(1.6f, 1.2f, 0.0f), MAT_CONCRETE, conc)->notes = "4 risers up to the deck from the north";
+    mk("sh_dock_st_s", GC_STAIRS, GK_STAIRS, V3(16.0f, 0, 3.68f), 270, V3(1.6f, 1.2f, 0.0f), MAT_CONCRETE, conc)->notes = "4 risers up to the deck from the south";
     size_t h1 = V.size();
     mirrorRange(V, h0, h1, ROT180, "_r");
 
@@ -138,6 +139,11 @@ void buildLevelShipment(ShipmentCtx& g) {
         int np = validateManifest(V, &probs);
         for (auto& p : probs) logLine("[shipment] manifest problem: %s", p.c_str());
         (void)np; }
+    {   int cnt[GC_COUNT] = {}, kinds[GK_COUNT] = {};
+        for (auto& it : V) { cnt[it.cat]++; kinds[it.kind]++; }
+        logLine("[shipment] manifest %d items: wall=%d floor=%d door=%d window=%d stairs=%d cover=%d prop=%d volume=%d | containers=%d fences=%d cars=%d barrels=%d crates=%d",
+                (int)V.size(), cnt[GC_WALL], cnt[GC_FLOOR], cnt[GC_DOOR], cnt[GC_WINDOW], cnt[GC_STAIRS], cnt[GC_COVER], cnt[GC_PROP], cnt[GC_VOLUME],
+                kinds[GK_CONTAINER], kinds[GK_CHAINLINK], kinds[GK_CAR], kinds[GK_BARREL], kinds[GK_CRATE]); }
     buildManifest(k, V);
     for (const Corr& c : B.corr) k.corrugated(MAT_METAL, c.origin, c.u, V3(0, 1, 0), c.outN, c.width, c.height, 0.4f, 0.06f, c.color, 1.6f);
     for (const V3& p : B.hollowLamps) k.lamps.push_back({ p, V3(0.95f, 0.88f, 0.70f) });
@@ -148,8 +154,8 @@ void buildLevelShipment(ShipmentCtx& g) {
 
     // dock rails on the lane side (stairs enter at both ends)
     const V3 railC(0.85f, 0.72f, 0.2f);
-    k.railing(V3(14.6f, 1.2f, -2.4f), V3(14.6f, 1.2f, 2.4f), 0.95f, railC, true);
-    k.railing(V3(-14.6f, 1.2f, 2.4f), V3(-14.6f, 1.2f, -2.4f), 0.95f, railC, true);
+    k.railing(V3(15.0f, 1.2f, -2.0f), V3(15.0f, 1.2f, 2.0f), 0.95f, railC, true);
+    k.railing(V3(-15.0f, 1.2f, 2.0f), V3(-15.0f, 1.2f, -2.0f), 0.95f, railC, true);
     // crates on the decks
     k.crate(V3(16.2f, 1.2f + 0.5f, 0.4f), 1.0f, 0.3f, true);
     k.crate(V3(-16.2f, 1.2f + 0.5f, -0.4f), 1.0f, 0.3f + PI, true);
@@ -176,11 +182,11 @@ void buildLevelShipment(ShipmentCtx& g) {
     for (int s = -1; s <= 1; s += 2) {
         line(s * 12.0f, 0, 0.15f, 12.0f, yellow * 0.9f); line(0, s * 12.0f, 12.0f, 0.15f, yellow * 0.9f);   // lane edge dashes along the wall lanes
         for (int i = 0; i < 4; i++) { line(s * 1.0f, s * (4.0f + i * 1.0f), 0.18f, 0.5f, V3(0.9f, 0.9f, 0.9f)); line(s * (4.0f + i * 1.0f), s * 1.0f, 0.5f, 0.18f, V3(0.9f, 0.9f, 0.9f)); }
-        line(s * 15.8f, 0, 2.4f, 0.12f, yellow); line(s * 15.8f, 0, 0.12f, 0.1f, yellow);                      // dock hazard edge
+        line(s * 15.0f, 0, 0.12f, 4.0f, yellow);                      // dock hazard edge
         k.plane(MAT_WHITE, V3(s * 8.0f, 0, s * 10.0f), 3.2f, 2.0f, V3(0.12f, 0.12f, 0.13f), 1.0f, 0.025f);    // oil stains
         k.plane(MAT_WHITE, V3(s * -13.0f, 0, s * 4.0f), 2.2f, 2.8f, V3(0.14f, 0.14f, 0.15f), 1.0f, 0.025f);
         k.plane(MAT_WHITE, V3(s * 2.0f, 0, s * 6.8f), 1.8f, 1.4f, V3(0.13f, 0.13f, 0.14f), 1.0f, 0.025f);
-        for (int i = 0; i < 6; i++) k.box(MAT_WHITE, V3(s * (14.6f - 0.0f), 1.205f, s * (-2.3f + i * 0.8f)), V3(0.1f, 0.01f, 0.4f), (i & 1) ? V3(0.1f, 0.1f, 0.1f) : yellow, false, 1.0f);   // deck edge stripes
+        for (int i = 0; i < 6; i++) k.box(MAT_WHITE, V3(s * 15.0f, 1.205f, s * (-1.8f + i * 0.72f)), V3(0.1f, 0.01f, 0.36f), (i & 1) ? V3(0.1f, 0.1f, 0.1f) : yellow, false, 1.0f);   // deck edge stripes
     }
     line(0, 0, 4.0f, 0.12f, yellow); line(0, 0, 0.12f, 4.0f, yellow);                                           // point B cross
 
@@ -233,6 +239,18 @@ void buildLevelShipment(ShipmentCtx& g) {
             }
             logLine("[shipdump] %s", row.c_str());
         }
+        for (int r = 0; r < 34; r++) {   // exact 1 m grid, the same cell centres the --maptest route search uses
+            std::string row;
+            float z = -17.0f + r + 0.5f;
+            for (int c = 0; c < 34; c++) {
+                float x = -17.0f + c + 0.5f;
+                char ch = '.';
+                for (auto& b : g.colliders)
+                    if (x > b.mn.x - 0.34f && x < b.mx.x + 0.34f && z > b.mn.z - 0.34f && z < b.mx.z + 0.34f && b.mx.y > 0.5f && b.mn.y < 1.8f) { ch = '#'; break; }
+                row += ch;
+            }
+            logLine("[shipgrid] %s", row.c_str());
+        }
     }
     // frame-time proxy (colliders + draw calls + triangles), logged on every build; compare with the "[level night]" line LevelKit::validate logs
     logLine("[shipment] perf: colliders=%d draw calls=%d triangles=%ld lamps=%d", (int)g.colliders.size(), drawCalls, triCount, (int)g.lamps.size());
@@ -251,7 +269,7 @@ void shipmentMapDef(MapDef& d, int id, void (*build)(Game&)) {
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0]; d.lanSpawns[2] = d.teamA[3]; d.lanSpawns[3] = d.teamB[3];
     d.lanSpawns[4] = d.teamA[1]; d.lanSpawns[5] = d.teamB[1]; d.lanSpawns[6] = d.teamA[4]; d.lanSpawns[7] = d.teamB[4]; d.lanSpawns[8] = d.teamA[2];
     d.ffaSpawns = { {-15.4f, 0, -15.0f}, {15.4f, 0, -15.0f}, {-15.4f, 0, 15.0f}, {15.4f, 0, 15.0f}, {-16.1f, 0, -8.4f}, {16.1f, 0, 8.4f},
-                    {-16.1f, 0, 8.4f}, {16.1f, 0, -8.4f}, {-1.4f, 0, -15.6f}, {1.4f, 0, 15.6f}, {9.5f, 0, -15.6f}, {-9.5f, 0, 15.6f} };
+                    {-13.5f, 0, 10.6f}, {13.5f, 0, -10.6f}, {-1.4f, 0, -15.6f}, {1.4f, 0, 15.6f}, {9.5f, 0, -15.6f}, {-9.5f, 0, 15.6f} };
     d.domPoints = { Vec3(-5, 0, 0), Vec3(0, 0, 0), Vec3(5, 0, 0) };
     d.meta = { "amb_shipment_port_gulls_cranes", "thumb_shipment", "Tiny walled container yard: crossing lanes, container banks and a tight perimeter loop.", "tiny|chaos|day" };
 
@@ -267,5 +285,6 @@ void shipmentMapDef(MapDef& d, int id, void (*build)(Game&)) {
     r.fallback = { { Vec3(-16.1f, 0, -8.4f), 0.0f }, { Vec3(16.1f, 0, 8.4f), 3.14159265f }, { Vec3(-1.4f, 0, -15.6f), 0.0f }, { Vec3(1.4f, 0, 15.6f), 0.0f } };
     const char nm[3] = { 'A', 'B', 'C' };
     for (int i = 0; i < 3; i++) { PvpPoint pt; pt.pos = d.domPoints[i]; pt.radius = 2.0f; pt.name = nm[i]; r.points.push_back(pt); }
+    { std::string err; if (!pvpValidateRules(r, err)) logLine("[shipment] PvpRules check FAILED: %s", err.c_str()); else logLine("[shipment] PvpRules check ok (id %d)", id); }
     pvpRegisterRules(id, r);
 }

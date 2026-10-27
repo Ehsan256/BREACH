@@ -7,6 +7,7 @@
 //   band 0  ground           y = 0.0
 //   band 1  mid deck         y = 3.3   (11 risers of 0.30), 10 x 10 m
 //   band 2  top deck         y = 6.6   (22 risers worth of height), 5.3 x 10 m on the west half of the tower
+// (top deck is x -5..-0.1)
 // Traversal: N/S ground stairs to the mid deck, mid->top stair, ladder from the ground to the top deck, ladder from the mid deck to
 // the top deck, and a bridge + gantry + stair pair on the west and east sides of the mid deck.
 #include "level_kit.h"
@@ -61,27 +62,32 @@ static std::vector<GeoItem> rustWestHalf() {
     mk("cont_n2", GC_COVER, GK_CONTAINER, Vec3(-14.0f, 0, -22.2f), 90, Vec3(6.1f, 2.6f, 2.44f), MAT_METAL, RUSTC)->notes = "pinches the outer north lane to a 1.5 m squeeze";
     mk("shed_n", GC_WALL, GK_HOUSE, Vec3(-14.5f, 0, -12.0f), 0, Vec3(5.0f, 2.8f, 4.0f), MAT_METAL, STEEL);
     g_items.back().param = 1;
-    g_items.back().ops = { { 1.0f, 2.2f, 0, 2.1f, 1 }, { 1.4f, 2.8f, 0, 2.1f, 2 }, { 1.2f, 2.6f, 1.0f, 2.0f, 3 } };
+    g_items.back().ops = { { 1.0f, 2.2f, 0, 2.1f, 1 }, { 1.4f, 2.8f, 0, 2.1f, 2 }, { 0.3f, 1.0f, 1.0f, 2.0f, 3 } };
     g_items.back().notes = "equipment shed x -17..-12, z -14..-10: south door, west door, east window";
     mk("fence_n", GC_COVER, GK_CHAINLINK, Vec3(-25.0f, 0, -14.0f), 0, Vec3(8.0f, 2.2f, 0.06f), MAT_METAL, STEEL)->ops = { { 3.0f, 5.0f, 0, 2.2f } };
     mk("jersey_n1", GC_COVER, GK_JERSEY, Vec3(-8.5f, 0, -14.5f), 90, Vec3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, CONC);
     mk("sand_n1", GC_COVER, GK_SANDBAG_CLUSTER, Vec3(-8.0f, 0, -9.0f), 180, Vec3(3, 1, 3), MAT_WHITE, Vec3(0.66f, 0.58f, 0.40f))->param = 0;
+    mk("cabinet_n1", GC_COVER, GK_BOX, Vec3(-19.0f, 0, -17.0f), 0, Vec3(3.0f, 2.4f, 1.4f), MAT_METAL, BLUE)->notes = "tall cover on the north lane";
     mk("crate_n1", GC_COVER, GK_CRATE, Vec3(-19.5f, 0, -8.0f), -20, Vec3(1.2f, 1.2f, 1.2f), MAT_WOOD, TAN);
 
     // ---- south-west: low walls and a second shed, wellhead area, re-entry toward the centre
-    mk("wall_s1", GC_COVER, GK_WALL, Vec3(-12.0f, 0, 17.5f), 0, Vec3(6.0f, 1.3f, 0.4f), MAT_CONCRETE, CONC)->notes = "low block wall (cover, not eye-level)";
+    mk("wall_s1", GC_COVER, GK_WALL, Vec3(-12.0f, 0, 17.5f), 0, Vec3(6.0f, 2.6f, 0.4f), MAT_CONCRETE, CONC)->notes = "block wall, blocks eye-level lines";
     mk("shed_s", GC_WALL, GK_HOUSE, Vec3(-9.5f, 0, 21.5f), 0, Vec3(5.0f, 2.8f, 4.0f), MAT_METAL, BLUE);
     g_items.back().param = 1;
     g_items.back().ops = { { 1.2f, 2.4f, 0, 2.1f, 0 }, { 1.0f, 2.2f, 0, 2.1f, 2 }, { 2.4f, 3.8f, 1.0f, 2.0f, 1 } };
     g_items.back().notes = "shed x -12..-7, z 19.5..23.5: north door, west door, south window";
-    mk("jersey_s1", GC_COVER, GK_JERSEY, Vec3(-17.5f, 0, 10.0f), 90, Vec3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, CONC);
+    mk("cabinet_s1", GC_COVER, GK_BOX, Vec3(-17.5f, 0, 10.0f), 0, Vec3(1.4f, 2.4f, 3.0f), MAT_METAL, TEAL)->notes = "switchgear cabinet, tall hard cover";
     mk("sand_s1", GC_COVER, GK_SANDBAG_CLUSTER, Vec3(-8.0f, 0, 10.5f), 0, Vec3(3, 1, 3), MAT_WHITE, Vec3(0.66f, 0.58f, 0.40f))->param = 1;
+    mk("gen_s1", GC_COVER, GK_BOX, Vec3(-6.0f, 0, 17.0f), 0, Vec3(2.2f, 2.2f, 1.6f), MAT_METAL, OXIDE)->notes = "generator housing";
     mk("crate_s1", GC_COVER, GK_CRATE, Vec3(-15.0f, 0, 22.5f), 30, Vec3(1.2f, 1.2f, 1.2f), MAT_WOOD, TAN);
     mk("fence_s", GC_COVER, GK_FENCE, Vec3(-24.5f, 0, 20.0f), 0, Vec3(9.0f, 1.8f, 0.1f), MAT_METAL, STEEL)->ops = { { 4.0f, 6.0f, 0, 1.8f } };
 
     // ---- inner ring chicanes around the tower
     mk("ring_j1", GC_COVER, GK_JERSEY, Vec3(-8.6f, 0, -4.6f), 90, Vec3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, CONC);
     mk("ring_j2", GC_COVER, GK_JERSEY, Vec3(-8.6f, 0, 4.6f), 90, Vec3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, CONC);
+    mk("skid_s", GC_COVER, GK_BOX, Vec3(-2.5f, 0, 12.8f), 0, Vec3(4.0f, 2.4f, 1.5f), MAT_METAL, BLUE)->notes = "pump skid, breaks the south-lane line (ROT180 twin in the north lane)";
+    mk("cabinet_n2", GC_COVER, GK_BOX, Vec3(-5.0f, 0, -15.5f), 0, Vec3(1.4f, 2.4f, 3.0f), MAT_METAL, RUSTC)->notes = "breaks the z=-15 lane";
+    mk("stack_s", GC_COVER, GK_BOX, Vec3(-4.5f, 0, 24.3f), 0, Vec3(2.4f, 2.4f, 1.6f), MAT_WOOD, TAN)->notes = "stacked crate bundle on the outer south lane (ROT180 twin on the north lane)";
     mk("ring_blk", GC_COVER, GK_BOX, Vec3(-6.5f, 0, 8.0f), 0, Vec3(1.6f, 1.2f, 1.6f), MAT_CONCRETE, CONC)->notes = "low concrete block";
     return g_items;
 }
@@ -93,28 +99,28 @@ std::vector<GeoItem> rustManifest() {
     // ---- tower items (centre, hand placed, not mirrored)
     g_items.clear();
     const Vec3 st = STEEL;
-    // ground pump room under the mid deck: x -3..3, z -3..3, four openings (W/E doors, N/S windows)
+    // ground pump room under the mid deck: x/z -4.3..4.3, doors on all four sides (W/E 1.8 m, N/S 1.8 m), four windows (sill 1.0)
     {
-        auto* g = mk("tower_room", GC_WALL, GK_HOUSE, Vec3(0, 0, 0), 0, Vec3(6, 3.05f, 6), MAT_CONCRETE, TAN);
-        g->ops = { { 2.2f, 3.8f, 0, 2.2f, 2 }, { 2.2f, 3.8f, 0, 2.2f, 3 }, { 0.8f, 2.2f, 1.0f, 2.2f, 0 }, { 3.8f, 5.2f, 1.0f, 2.2f, 0 },
-                   { 0.8f, 2.2f, 1.0f, 2.2f, 1 }, { 3.8f, 5.2f, 1.0f, 2.2f, 1 } };
-        g->notes = "pump room under the tower, ceiling = mid deck; W/E doors (1.6 m), N/S windows with sill 1.0";
+        auto* g = mk("tower_room", GC_WALL, GK_HOUSE, Vec3(0, 0, 0), 0, Vec3(8.6f, 3.05f, 8.6f), MAT_CONCRETE, TAN);
+        g->ops = { { 3.4f, 5.2f, 0, 2.2f, 2 }, { 3.4f, 5.2f, 0, 2.2f, 3 }, { 3.4f, 5.2f, 0, 2.2f, 0 }, { 3.4f, 5.2f, 0, 2.2f, 1 },
+                   { 0.7f, 2.1f, 1.0f, 2.2f, 0 }, { 6.5f, 7.9f, 1.0f, 2.2f, 0 }, { 0.7f, 2.1f, 1.0f, 2.2f, 1 }, { 6.5f, 7.9f, 1.0f, 2.2f, 1 } };
+        g->notes = "pump room under the tower, ceiling = mid deck; 4 doors (1.8 m), 4 windows with sill 1.0";
     }
     // main ground stairs to the mid deck (north face / south face, rotated pair)
     { auto* g = mk("tower_stair_n", GC_STAIRS, GK_STAIRS, Vec3(-3.0f, 0, -10.82f), 90, Vec3(1.7f, MID, 1.2f), MAT_METAL, DECK); g->notes = "11 risers of 0.30, ends flush at the mid deck north edge"; }
     { auto* g = mk("tower_stair_s", GC_STAIRS, GK_STAIRS, Vec3(3.0f, 0, 10.82f), 270, Vec3(1.7f, MID, 1.2f), MAT_METAL, DECK); g->notes = "ROT180 twin of tower_stair_n"; }
     // mid -> top stair on the mid deck (east side, climbs toward -x onto the top deck)
-    { auto* g = mk("tower_stair_top", GC_STAIRS, GK_STAIRS, Vec3(4.9f, MID, 3.2f), 180, Vec3(1.6f, TOP - MID, 1.2f), MAT_METAL, DECK); g->notes = "11 risers, lands on the top deck east edge"; }
+    { auto* g = mk("tower_stair_top", GC_STAIRS, GK_STAIRS, Vec3(3.9f, MID, 3.2f), 180, Vec3(1.6f, TOP - MID, 1.2f), MAT_METAL, DECK); g->notes = "11 risers, lands on the top deck east edge"; }
     // bridge + gantry + gantry stair pairs (west: z +, east: ROT180)
     { auto* g = mk("gantry_stair_w", GC_STAIRS, GK_STAIRS, Vec3(-13.5f, 0, 10.5f), 270, Vec3(1.8f, MID, 1.2f), MAT_METAL, DECK); g->notes = "west gantry to ground, descends to the south"; }
     { auto* g = mk("gantry_stair_e", GC_STAIRS, GK_STAIRS, Vec3(13.5f, 0, -10.5f), 90, Vec3(1.8f, MID, 1.2f), MAT_METAL, DECK); g->notes = "east gantry to ground, ROT180 twin"; }
     // ladder visuals + ladder volumes (climbable data registered separately on Game::trav)
     { auto* g = mk("ladder_ground_top", GC_PROP, GK_LADDER, Vec3(-5.2f, 0, -2.5f), 180, Vec3(0.5f, TOP, 0.1f), MAT_METAL, YELLOW); g->flags = 0; g->notes = "ground to top deck, west face; climber stands west"; }
-    { auto* g = mk("ladder_mid_top", GC_PROP, GK_LADDER, Vec3(0.5f, MID, -2.5f), 0, Vec3(0.5f, TOP - MID, 0.1f), MAT_METAL, YELLOW); g->flags = 0; g->notes = "mid deck to top deck, climber stands east of the fascia"; }
+    { auto* g = mk("ladder_mid_top", GC_PROP, GK_LADDER, Vec3(-0.1f, MID, -2.5f), 0, Vec3(0.5f, TOP - MID, 0.1f), MAT_METAL, YELLOW); g->flags = 0; g->notes = "mid deck to top deck, climber stands east of the fascia"; }
     // volumes: capture B, fall hazards
     { auto* g = mk("dom_b", GC_VOLUME, GK_VOL_DOM, Vec3(0, 1, 0), 0, Vec3(6, 2, 6), MAT_WHITE, Vec3(1, 1, 1)); g->flags = 0; }
-    { auto* g = mk("dom_a", GC_VOLUME, GK_VOL_DOM, Vec3(-17.5f, 1, 3.5f), 0, Vec3(9, 2, 9), MAT_WHITE, Vec3(1, 1, 1)); g->flags = 0; }
-    { auto* g = mk("dom_c", GC_VOLUME, GK_VOL_DOM, Vec3(17.5f, 1, -3.5f), 0, Vec3(9, 2, 9), MAT_WHITE, Vec3(1, 1, 1)); g->flags = 0; }
+    { auto* g = mk("dom_a", GC_VOLUME, GK_VOL_DOM, Vec3(-12.5f, 1, 0), 0, Vec3(9, 2, 9), MAT_WHITE, Vec3(1, 1, 1)); g->flags = 0; }
+    { auto* g = mk("dom_c", GC_VOLUME, GK_VOL_DOM, Vec3(12.5f, 1, 0), 0, Vec3(9, 2, 9), MAT_WHITE, Vec3(1, 1, 1)); g->flags = 0; }
     { auto* g = mk("sump_kill", GC_VOLUME, GK_VOL_KILL, Vec3(-1.3f, 0.15f, -17.0f), 0, Vec3(2.6f, 0.9f, 2.6f), MAT_WHITE, Vec3(1, 0, 0)); g->flags = 0; g->notes = "flare pit: low rim blocks walking in, instant kill"; }
     { auto* g = mk("sump_kill_m", GC_VOLUME, GK_VOL_KILL, Vec3(1.3f, 0.15f, 17.0f), 0, Vec3(2.6f, 0.9f, 2.6f), MAT_WHITE, Vec3(1, 0, 0)); g->flags = 0; g->notes = "ROT180 twin"; }
     for (auto& it : g_items) V.push_back(it);
@@ -197,7 +203,7 @@ void buildTower(LevelKit& k) {
     railWithGaps(k, Vec3(-4.95f, MID, -4.95f), Vec3(-4.95f, MID, 4.95f), { { 4.95f + 1.6f, 4.95f + 3.4f } }, safety * 0.9f);
     railWithGaps(k, Vec3(4.95f, MID, -4.95f), Vec3(4.95f, MID, 4.95f), { { 4.95f - 3.4f, 4.95f - 1.6f } }, safety * 0.9f);
     // ---- mid-deck equipment
-    k.box(MAT_METAL, Vec3(3.4f, MID + 0.9f, 0.9f), Vec3(1.7f, 1.8f, 1.5f), BLUE, true, 1.5f);                                      // compressor housing
+    k.box(MAT_METAL, Vec3(2.4f, MID + 0.9f, 0.0f), Vec3(1.7f, 1.8f, 1.5f), BLUE, true, 1.5f);                                      // compressor housing
     k.box(MAT_METAL, Vec3(-1.2f, MID + 0.95f, -3.9f), Vec3(1.3f, 1.9f, 0.8f), OXIDE, true, 1.5f);                                  // tool locker
     k.box(MAT_METAL, Vec3(-3.9f, MID + 0.55f, 1.2f), Vec3(0.8f, 1.1f, 1.8f), TEAL, true, 1.5f);                                    // valve manifold
     valveWheel(k, Vec3(-3.9f, MID + 1.2f, 1.2f), 0);
@@ -205,41 +211,43 @@ void buildTower(LevelKit& k) {
     k.poster(Vec3(-1.2f, MID + 1.4f, -3.49f), 2, 0.9f, 0.5f, YELLOW, 1.0f);
     // ---- fascia plates carrying the ladders (also solid cover)
     k.box(MAT_METAL, Vec3(-5.1f, TOP * 0.5f, -2.5f), Vec3(0.2f, TOP, 1.8f), STEELD, true, 1.5f);                                    // west: ground to top
-    k.box(MAT_METAL, Vec3(0.4f, (MID + TOP) * 0.5f, -2.5f), Vec3(0.2f, TOP - MID, 1.8f), STEELD, true, 1.5f);                      // top deck east face: mid to top
+    k.box(MAT_METAL, Vec3(-0.2f, (MID + TOP) * 0.5f, -2.5f), Vec3(0.2f, TOP - MID, 1.8f), STEELD, true, 1.5f);                      // top deck east face: mid to top
     // ---- top deck (x -5..0.3)
-    k.box(MAT_METAL, Vec3(-2.35f, TOP - 0.125f, 0), Vec3(5.3f, 0.25f, 10.0f), deck * 1.05f, true, 0.8f);
-    for (int s = -1; s <= 1; s += 2) k.boxM(MAT_WHITE, Mat4::translation(Vec3(-2.35f, TOP + 0.006f, s * 4.88f)), Vec3(5.3f, 0.012f, 0.22f), safety, 1.0f);
+    k.box(MAT_METAL, Vec3(-2.65f, TOP - 0.125f, 0), Vec3(4.7f, 0.25f, 10.0f), deck * 1.05f, true, 0.8f);
+    for (int s = -1; s <= 1; s += 2) k.boxM(MAT_WHITE, Mat4::translation(Vec3(-2.65f, TOP + 0.006f, s * 4.88f)), Vec3(4.7f, 0.012f, 0.22f), safety, 1.0f);
     // rails: west gap for the ladder (z -3.4..-1.6), east gap for the stair (z 2.4..4.0) and the east ladder (z -3.4..-1.6)
-    railWithGaps(k, Vec3(-4.95f, TOP, -4.95f), Vec3(0.25f, TOP, -4.95f), {}, safety * 0.9f);
-    railWithGaps(k, Vec3(-4.95f, TOP, 4.95f), Vec3(0.25f, TOP, 4.95f), {}, safety * 0.9f);
+    railWithGaps(k, Vec3(-4.95f, TOP, -4.95f), Vec3(-0.35f, TOP, -4.95f), {}, safety * 0.9f);
+    railWithGaps(k, Vec3(-4.95f, TOP, 4.95f), Vec3(-0.35f, TOP, 4.95f), {}, safety * 0.9f);
     railWithGaps(k, Vec3(-4.95f, TOP, -4.95f), Vec3(-4.95f, TOP, 4.95f), { { 4.95f - 3.4f, 4.95f - 1.6f } }, safety * 0.9f);
-    railWithGaps(k, Vec3(0.25f, TOP, -4.95f), Vec3(0.25f, TOP, 4.95f), { { 4.95f - 3.4f, 4.95f - 1.7f }, { 4.95f + 2.3f, 4.95f + 4.1f } }, safety * 0.9f);
+    railWithGaps(k, Vec3(-0.35f, TOP, -4.95f), Vec3(-0.35f, TOP, 4.95f), { { 4.95f - 3.4f, 4.95f - 1.7f }, { 4.95f + 2.3f, 4.95f + 4.1f } }, safety * 0.9f);
     // top-deck equipment: winch housing, pipe bench, derrick feet (the mast above them is a visual landmark)
     k.box(MAT_METAL, Vec3(-3.2f, TOP + 0.95f, 2.4f), Vec3(1.8f, 1.9f, 1.6f), OXIDE, true, 1.5f);
-    k.box(MAT_METAL, Vec3(-1.0f, TOP + 0.5f, -3.4f), Vec3(2.4f, 1.0f, 0.7f), TEAL, true, 1.5f);
+    k.box(MAT_METAL, Vec3(-1.9f, TOP + 0.5f, -3.4f), Vec3(2.4f, 1.0f, 0.7f), TEAL, true, 1.5f);
     k.box(MAT_METAL, Vec3(-4.2f, TOP + 0.6f, -4.0f), Vec3(1.0f, 1.2f, 1.0f), BLUE, true, 1.5f);
     for (int sx = 0; sx < 2; sx++) for (int sz = -1; sz <= 1; sz += 2) {
-        float x = sx ? -0.5f : -4.2f; float z = sz * 4.4f;
+        float x = sx ? -1.0f : -4.2f; float z = sz * 4.4f;
         k.box(MAT_METAL, Vec3(x, TOP + 1.1f, z), Vec3(0.34f, 2.2f, 0.34f), STEELD, true, 1.0f);
-        Vec3 apex(-2.35f, TOP + 10.0f, 0);
+        Vec3 apex(-2.65f, TOP + 10.0f, 0);
         k.tube(MAT_METAL, Vec3(x, TOP + 2.2f, z), apex, 0.07f, STEEL, false, 6);
     }
     for (float h = 3.0f; h < 9.0f; h += 2.0f) {          // derrick cross-ties
         float t = (h - 2.2f) / 7.8f, hw = 2.0f * (1.0f - t);
         float zz = 4.4f * (1.0f - t);
-        k.tube(MAT_METAL, Vec3(-2.35f - hw, TOP + h, -zz), Vec3(-2.35f + hw, TOP + h, -zz), 0.04f, STEELD, false, 5);
-        k.tube(MAT_METAL, Vec3(-2.35f - hw, TOP + h, zz), Vec3(-2.35f + hw, TOP + h, zz), 0.04f, STEELD, false, 5);
-        k.tube(MAT_METAL, Vec3(-2.35f, TOP + h, -zz), Vec3(-2.35f, TOP + h, zz), 0.04f, STEELD, false, 5);
+        k.tube(MAT_METAL, Vec3(-2.65f - hw, TOP + h, -zz), Vec3(-2.65f + hw, TOP + h, -zz), 0.04f, STEELD, false, 5);
+        k.tube(MAT_METAL, Vec3(-2.65f - hw, TOP + h, zz), Vec3(-2.65f + hw, TOP + h, zz), 0.04f, STEELD, false, 5);
+        k.tube(MAT_METAL, Vec3(-2.65f, TOP + h, -zz), Vec3(-2.65f, TOP + h, zz), 0.04f, STEELD, false, 5);
     }
-    k.boxM(MAT_WHITE, Mat4::translation(Vec3(-2.35f, TOP + 10.1f, 0)), Vec3(0.5f, 0.35f, 0.5f), Vec3(1.8f, 0.45f, 0.25f), 1.0f);       // red-orange beacon
-    // ---- ground pump room contents: two vertical vessels block the straight W-E line through the room
-    for (int s = -1; s <= 1; s += 2) k.tankV(Vec3(s * 1.4f, 0, 0), 0.8f, 2.1f, s < 0 ? TEAL : BLUE, false);
-    k.pipeRun(Vec3(-1.4f, 2.4f, 0), Vec3(1.4f, 2.4f, 0), 0.1f, RUSTC, 2);
-    k.box(MAT_METAL, Vec3(0, 0.5f, -2.5f), Vec3(1.6f, 1.0f, 0.5f), STEELD, true, 1.0f);          // control skid against the north wall
-    k.box(MAT_METAL, Vec3(-1.8f, 0.6f, 2.6f), Vec3(0.9f, 1.2f, 0.7f), OXIDE, true, 1.0f);
+    k.boxM(MAT_WHITE, Mat4::translation(Vec3(-2.65f, TOP + 10.1f, 0)), Vec3(0.5f, 0.35f, 0.5f), Vec3(1.8f, 0.45f, 0.25f), 1.0f);       // red-orange beacon
+    // ---- ground pump room contents: two vertical vessels block the straight W-E line through the room (they cover the whole door height range)
+    for (int s = -1; s <= 1; s += 2) k.tankV(Vec3(s * 1.7f, 0, 0), 1.0f, 2.2f, s < 0 ? TEAL : BLUE, false);
+    k.pipeRun(Vec3(-1.7f, 2.5f, 0), Vec3(1.7f, 2.5f, 0), 0.1f, RUSTC, 2);
+    k.box(MAT_METAL, Vec3(-1.0f, 0.5f, -3.55f), Vec3(1.6f, 1.0f, 0.5f), STEELD, true, 1.0f);          // control skids against the N / S walls
+    k.box(MAT_METAL, Vec3(1.0f, 0.5f, 3.55f), Vec3(1.6f, 1.0f, 0.5f), STEELD, true, 1.0f);
+    k.box(MAT_METAL, Vec3(-3.3f, 0.6f, 3.2f), Vec3(0.9f, 1.2f, 0.7f), OXIDE, true, 1.0f);              // corner lockers
+    k.box(MAT_METAL, Vec3(3.3f, 0.6f, -3.2f), Vec3(0.9f, 1.2f, 0.7f), OXIDE, true, 1.0f);
     // warning plates on the room: original hazard plaques
-    k.poster(Vec3(-3.17f, 1.9f, -2.0f), 1, 0.8f, 0.5f, YELLOW, 1.0f);
-    k.poster(Vec3(3.17f, 1.9f, 2.0f), 0, 0.8f, 0.5f, YELLOW, 1.0f);
+    k.poster(Vec3(-4.33f, 1.9f, -2.6f), 1, 0.8f, 0.5f, YELLOW, 1.0f);
+    k.poster(Vec3(4.33f, 1.9f, 2.6f), 0, 0.8f, 0.5f, YELLOW, 1.0f);
 }
 
 // west gantry + bridge, and its east ROT180 twin (s = +1 west, -1 east)
@@ -276,6 +284,7 @@ void westScenery(LevelKit& k, float s) {
     // tanks and vessels (hard cover with tight colliders)
     k.tankV(W(-11.0f, 0, -17.5f), 2.4f, 5.5f, Vec3(0.78f, 0.74f, 0.66f), true);
     k.tankV(W(-6.8f, 0, -22.0f), 1.6f, 4.0f, TEAL, true);
+    k.tankV(W(-15.5f, 0, 15.0f), 1.0f, 3.5f, Vec3(0.74f, 0.70f, 0.62f), true);
     k.tankH(W(-17.0f, 0, 19.5f), 1.2f, 6.0f, yw, Vec3(0.70f, 0.66f, 0.58f));
     // barrels / spools / crates
     k.barrelStack(W(-27.0f, 0, -12.5f), 4, yw);
@@ -371,7 +380,7 @@ void rustYardBuild(std::vector<AABB>& colliders, std::vector<Lamp>& lamps, std::
 
     // ---- traversal data: ladders (base on the wall face, top = deck height, dir = direction the climber faces)
     trav.addLadder(Vec3(-5.2f, 0.0f, -2.5f), TOP, 0, 0.9f, 0.2f);       // ground -> top deck, west face
-    trav.addLadder(Vec3(0.5f, MID, -2.5f), TOP, 1, 0.9f, 0.2f);         // mid deck -> top deck, east face of the top deck fascia
+    trav.addLadder(Vec3(-0.1f, MID, -2.5f), TOP, 1, 0.9f, 0.2f);         // mid deck -> top deck, east face of the top deck fascia
     // ---- kill volumes: flare pits (instant), anything below ground outside the walls (safety floor)
     for (const GeoVolume& v : geoVolumes())
         if (v.kind == GK_VOL_KILL) trav.addKillVolume(AABB{ v.mn, v.mx }, 0.0f);
@@ -392,7 +401,7 @@ MapDef rustMapDef(void (*build)(Game&), int id) {
     d.light = { Vec3(0.78f, 0.69f, 0.55f), 0.0042f, normalize(Vec3(-0.42f, 0.80f, 0.38f)), Vec3(1.45f, 1.30f, 1.05f), Vec3(0.30f, 0.30f, 0.32f), 0.0f, false, 0, 1.0f, 9.0f, 1.0f };
     d.modes = MM_COOP_ALL | MM_TDM | MM_FFA | MM_DOM;
     // ALPHA spawn candidates in the west yard; BRAVO = ROT180 mirror
-    d.teamA = { {-25.5f, 0, 2.0f}, {-25.5f, 0, 5.0f}, {-23.0f, 0, 1.0f}, {-23.5f, 0, 8.5f}, {-27.0f, 0, -2.0f}, {-24.0f, 0, -13.0f}, {-22.0f, 0, 19.5f}, {-26.0f, 0, 15.5f} };
+    d.teamA = { {-25.5f, 0, 2.0f}, {-25.5f, 0, 5.0f}, {-27.0f, 0, -2.0f}, {-24.5f, 0, 7.0f}, {-27.0f, 0, 0.5f}, {-24.0f, 0, -13.0f}, {-22.0f, 0, 19.5f}, {-24.0f, 0, 17.0f} };
     for (auto& p : d.teamA) d.teamB.push_back(Vec3(-p.x, p.y, -p.z));
     d.playerSpawn = d.teamA[0];
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0];
@@ -400,8 +409,8 @@ MapDef rustMapDef(void (*build)(Game&), int id) {
     d.lanSpawns[6] = d.teamA[3]; d.lanSpawns[7] = d.teamB[3]; d.lanSpawns[8] = d.teamA[4];
     // co-op / FFA / enemy candidates: all around the ring, none within 8 m of the player spawn
     d.ffaSpawns = { {-25.0f, 0, -17.0f}, {25.0f, 0, 17.0f}, {-14.0f, 0, 24.0f}, {14.0f, 0, -24.0f}, {-5.0f, 0, -22.0f}, {5.0f, 0, 22.0f},
-                    {-9.0f, 0, 14.0f}, {9.0f, 0, -14.0f}, {18.0f, 0, 17.0f}, {-18.0f, 0, -17.0f}, {-26.0f, 0, -8.0f}, {26.0f, 0, 8.0f} };
-    d.domPoints = { Vec3(-17.5f, 0, 3.5f), Vec3(0, 0, 0), Vec3(17.5f, 0, -3.5f) };
+                    {-5.5f, 0, 18.5f}, {5.5f, 0, -18.5f}, {16.0f, 0, 20.5f}, {-16.0f, 0, -20.5f}, {-26.0f, 0, -8.0f}, {26.0f, 0, 8.0f} };
+    d.domPoints = { Vec3(-12.5f, 0, 0), Vec3(0, 0, 0), Vec3(12.5f, 0, 0) };
     d.meta = { "amb_rust_wind_creak_pumps", "thumb_rust", "Desert oil yard around a three-level steel tower: ladders, stairs and a risky outer ring.", "small|vertical|day|desert" };
     return d;
 }

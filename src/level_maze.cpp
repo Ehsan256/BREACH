@@ -84,14 +84,14 @@ void buildLevelMaze(Game& g) {
     // ---------------- x = 0 column (self-symmetric): north pocket pair, hoardings, south shed
     mk("mz_npA", GC_COVER, GK_CONTAINER, V3(-2.22f, 0, -11.0f), 90, V3(CL, CH, CW), MAT_METAL, cRed)->notes = "north pocket, west module";
     mk("mz_npB", GC_COVER, GK_CONTAINER, V3(2.22f, 0, -11.0f), 90, V3(CL, CH, CW), MAT_METAL, cBlue)->notes = "north pocket, east module; 2.0 m passage x -1..1";
-    mk("mz_np_crate", GC_COVER, GK_CRATE, V3(0.35f, 0, -15.0f), 20, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, wood)->notes = "stagger at the passage's north mouth";
-    mk("mz_hoard_n", GC_WALL, GK_WALL, V3(0, 0, -18.25f), 90, V3(5.5f, 2.8f, 0.3f), MAT_METAL, V3(0.55f, 0.57f, 0.56f))->notes = "north hoarding z -21..-15.5, breaks the ring";
-    mk("mz_hoard_s", GC_WALL, GK_WALL, V3(0, 0, 17.95f), 90, V3(6.1f, 2.8f, 0.3f), MAT_METAL, V3(0.55f, 0.57f, 0.56f))->notes = "south hoarding z 14.9..21, abuts the shed";
+    mk("mz_np_crate", GC_COVER, GK_CRATE, V3(3.4f, 0, -15.6f), 20, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, wood)->notes = "stagger at the passage's north mouth";
+    mk("mz_hoard_n", GC_WALL, GK_WALL, V3(0, 0, -18.5f), 90, V3(5.0f, 2.8f, 0.4f), MAT_METAL, V3(0.55f, 0.57f, 0.56f))->notes = "north hoarding z -21..-16, breaks the ring";
+    mk("mz_hoard_s", GC_WALL, GK_WALL, V3(0, 0, 17.95f), 90, V3(6.1f, 2.8f, 0.4f), MAT_METAL, V3(0.55f, 0.57f, 0.56f))->notes = "south hoarding z 14.9..21, abuts the shed";
     { auto* s = mk("mz_shed", GC_WALL, GK_HOUSE, V3(0, 0, 11.5f), 0, V3(9, 3.2f, 7), MAT_CONCRETE, V3(0.58f, 0.57f, 0.52f)); s->param = 1;
       s->ops = { { 1.0f, 3.0f, 0, 2.3f, 0 }, { 6.0f, 8.0f, 0, 2.3f, 1 }, { 2.2f, 3.6f, 1.0f, 2.2f, 2 }, { 4.6f, 6.0f, 1.0f, 2.2f, 2 }, { 2.2f, 3.6f, 1.0f, 2.2f, 3 }, { 4.6f, 6.0f, 1.0f, 2.2f, 3 } };
       s->notes = "maintenance shed x -4.5..4.5, z 8..15; north door x -3.5..-1.5, south door x 1.5..3.5; 4 windows, sill 1.0"; }
     mk("mz_shed_c1", GC_COVER, GK_BOX, V3(-2.2f, 0, 10.0f), 0, V3(1.8f, 1.0f, 0.9f), MAT_WOOD, wood)->notes = "waist-high workbench";
-    mk("mz_shed_c2", GC_COVER, GK_BOX, V3(2.4f, 0, 12.8f), 0, V3(0.9f, 1.0f, 2.0f), MAT_METAL, steel)->notes = "waist-high tool cabinet";
+    mk("mz_shed_c2", GC_COVER, GK_BOX, V3(0.9f, 0, 12.8f), 0, V3(0.9f, 1.0f, 2.0f), MAT_METAL, steel)->notes = "waist-high tool cabinet";
     mk("mz_shed_c3", GC_COVER, GK_CRATE, V3(-2.6f, 0, 13.4f), 25, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, wood);
     mk("mz_shed_c4", GC_COVER, GK_BOX, V3(0.2f, 0, 9.4f), 0, V3(0.9f, 1.0f, 0.9f), MAT_WOOD, wood * 0.9f)->notes = "waist-high crate between the doors";
 
@@ -114,14 +114,13 @@ void buildLevelMaze(Game& g) {
     mk("mz_ctr_p1", GC_COVER, GK_CRATE, V3(-1.6f, 0, -1.6f), 18, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, wood);
     mk("mz_ctr_p2", GC_COVER, GK_CRATE, V3(-3.0f, 0, 3.6f), -14, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, wood * 0.92f);
     mk("mz_ctr_j2", GC_COVER, GK_JERSEY, V3(-1.2f, 0, 4.6f), 0, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, conc);
-    // ring chicanes (full-lane steel panels, run across the 3 m lane)
-    mk("mz_ch_n", GC_COVER, GK_WALL, V3(-8.0f, 0, -19.5f), 90, V3(3.0f, 2.6f, 0.25f), MAT_METAL, cGrey)->notes = "north ring chicane, 1.4 m kick to the container";
-    mk("mz_ch_s", GC_COVER, GK_WALL, V3(-8.0f, 0, 19.5f), 90, V3(3.0f, 2.6f, 0.25f), MAT_METAL, cGrey)->notes = "south ring chicane";
-    mk("mz_ch_w", GC_COVER, GK_WALL, V3(-19.5f, 0, -8.6f), 0, V3(3.0f, 2.6f, 0.25f), MAT_METAL, cGrey)->notes = "west ring chicane";
+    // ring chicanes (full-lane steel panels on the north and south lanes)
+    mk("mz_ch_n", GC_COVER, GK_WALL, V3(-8.5f, 0, -19.8f), 90, V3(2.4f, 2.6f, 0.25f), MAT_METAL, cGrey)->notes = "north ring chicane, 1.4 m kick to the container";
+    mk("mz_ch_s", GC_COVER, GK_WALL, V3(-8.5f, 0, 20.0f), 90, V3(2.0f, 2.6f, 0.25f), MAT_METAL, cGrey)->notes = "south ring chicane";
     // closed container modules
     mk("mz_w1", GC_COVER, GK_CONTAINER, V3(-16.9f, 0, -8.8f), 90, V3(CL, CH, CW), MAT_METAL, cRed);
     mk("mz_w2", GC_COVER, GK_CONTAINER, V3(-11.0f, 0, -15.4f), 0, V3(CL, CH, CW), MAT_METAL, cBlue);
-    mk("mz_w4", GC_COVER, GK_CONTAINER, V3(-7.2f, 0, 15.2f), 90, V3(CL, CH, CW), MAT_METAL, cGreen);
+    mk("mz_w4", GC_COVER, GK_CONTAINER, V3(-7.2f, 0, 14.2f), 90, V3(CL, CH, CW), MAT_METAL, cGreen);
     mk("mz_w5", GC_COVER, GK_CONTAINER, V3(-6.6f, 0, -6.0f), 0, V3(CL, CH, CW), MAT_METAL, cSand)->notes = "inner module west of the loading square";
     B.hollow("mz_h1", -10.2f, -10.8f, true, -1, 0, 0, cRust);                 // open west end
     B.hollow("mz_h2", -12.0f, 8.4f, false, 1, -1, 1.6f, cTeal);               // open south end + west side door
@@ -173,8 +172,8 @@ void buildLevelMaze(Game& g) {
     // double-stack landmarks: a second module sits on the first (solid column, no overhang)
     k.container(V3(15.0f, 1.35f + CH, 13.3f), 0, cOrange * 0.85f, true);
     k.container(V3(15.0f, 1.35f + CH, 16.1f), 0, cTeal * 0.85f, true);
-    k.container(V3(-7.2f, 1.35f + CH, 15.2f), -PI_F * 0.5f, cGreen * 0.85f, true);
-    k.container(V3(7.2f, 1.35f + CH, 15.2f), -PI_F * 0.5f, cGreen * 0.85f, true);
+    k.container(V3(-7.2f, 1.35f + CH, 14.2f), -PI_F * 0.5f, cGreen * 0.85f, true);
+    k.container(V3(7.2f, 1.35f + CH, 14.2f), -PI_F * 0.5f, cGreen * 0.85f, true);
 
     // dock rails on the two open sides (west / south); the yard-facing sides are walled
     const V3 railC(0.85f, 0.72f, 0.2f);
@@ -199,18 +198,18 @@ void buildLevelMaze(Game& g) {
     k.poster(V3(20.97f, 2.2f, 0.0f), 1, 2.2f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);
     k.poster(V3(-10.0f, 2.2f, -20.97f), 2, 2.2f, 0.5f, V3(0.75f, 0.2f, 0.18f), 1.0f);
     k.poster(V3(10.0f, 2.2f, 20.97f), 3, 2.2f, 0.5f, V3(0.2f, 0.45f, 0.75f), 1.0f);
-    k.poster(V3(0.17f, 2.2f, -18.2f), 0, 2.2f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);                  // hoarding plates (x faces of the centre panels)
-    k.poster(V3(0.17f, 2.2f, 18.0f), 0, 2.2f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);
+    k.poster(V3(0.21f, 2.2f, -18.5f), 0, 2.2f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);                  // hoarding plates (x faces of the centre panels)
+    k.poster(V3(0.21f, 2.2f, 18.0f), 0, 2.2f, 0.5f, V3(0.9f, 0.78f, 0.15f), 1.0f);
     k.sign(V3(-1.6f, 0, -6.4f), 0, 2.2f, V3(0.9f, 0.78f, 0.15f), V3(0.1f, 0.1f, 0.1f));
 
     // ---------------- loose props (own tight colliders)
     k.forklift(V3(16.2f, 0, 7.6f), 0.0f, V3(0.9f, 0.62f, 0.12f));
     k.pallet(V3(-1.8f, 0, -17.2f), 0.3f); k.pallet(V3(14.0f, 0, -18.4f), 1.2f);
     k.crateStack(V3(17.6f, 0, -9.0f), 1.0f, 0.2f, 2);
+    k.crateStack(V3(-19.5f, 0, -1.5f), 1.2f, 0.1f, 2); k.crateStack(V3(19.5f, 0, 1.5f), 1.2f, -0.1f, 2);   // tall lane breakers on the west / east ring
     k.barrelStack(V3(-19.3f, 0, -6.4f), 3, 0.0f);
     k.barrel(V3(18.6f, 0, 5.2f), 1, true); k.barrel(V3(19.6f, 0, 5.9f), 2, true);
     k.tireStack(V3(5.4f, 0, 18.4f), 3);
-    k.sandbagCluster(V3(5.6f, 0, -16.6f), 0.0f, 0);
     k.trashBin(V3(-19.8f, 0, 6.6f));
     k.hydrant(V3(20.2f, 0, -2.0f));
     // outside the wall: crane and light mast silhouettes (landmarks over the 3.4 m wall; colliders sit beyond the playable bounds)
@@ -226,10 +225,10 @@ void buildLevelMaze(Game& g) {
         for (int rz = 0; rz < N; rz++) {
             std::string row;
             for (int rx = 0; rx < N; rx++) {
-                float x = -22.0f + (rx + 0.5f) * 0.5f, z = -22.0f + (rz + 0.5f) * 0.5f;
+                float x = -22.0f + rx * 0.5f, z = -22.0f + rz * 0.5f;
                 char ch = '.';
                 for (const AABB& b : g.colliders) {
-                    if (x < b.mn.x || x > b.mx.x || z < b.mn.z || z > b.mx.z) continue;
+                    if (x + 0.5f <= b.mn.x || x >= b.mx.x || z + 0.5f <= b.mn.z || z >= b.mx.z) continue;
                     if (b.mx.y < 0.2f) continue;
                     if (b.mn.y >= 2.0f) { if (ch == '.') ch = '^'; continue; }
                     if (b.mn.y > 0.2f) { if (ch == '.') ch = 'p'; continue; }

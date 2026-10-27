@@ -26,8 +26,10 @@ float LevelKit::rnd() {
     return ((rngState >> 8) & 0xffffff) / 16777215.0f;
 }
 
+size_t g_kitLastIndices = 0, g_kitLastVerts = 0; int g_kitLastDraws = 0;   // perf proxy of the last finish() (rust_test.cpp)
 void LevelKit::finish(Mesh* out) {
-    for (int i = 0; i < MAT_COUNT; i++) out[i] = mb[i].build();
+    g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
+    for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }
 }
 
 void LevelKit::colYaw(const Vec3& c, const Vec3& s, float yaw) {

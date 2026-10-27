@@ -299,7 +299,7 @@ int runMapTests(Game& g) {
         auto cellX = [&](float x) { return std::max(0, std::min(NX - 1, (int)std::floor(x - B.minX))); };
         auto cellZ = [&](float z) { return std::max(0, std::min(NZ - 1, (int)std::floor(z - B.minZ))); };
         for (int cz = 0; cz < NZ; cz++) for (int cx = 0; cx < NX; cx++)
-            blk[(size_t)cz * NX + cx] = g.circleBlocked(B.minX + cx + 0.5f, B.minZ + cz + 0.5f, 0.0f, 0.34f, 1.8f, 0.5f) ? 1 : 0;
+            blk[(size_t)cz * NX + cx] = g.circleBlocked(B.minX + cx + 0.5f, B.minZ + cz + 0.5f, D.teamA[0].y, 0.34f, 1.8f, 0.5f) ? 1 : 0;
         // BFS path (4-neighbour); `extra` = additional blocked cells; returns cell path or empty
         auto bfs = [&](Vec3 a, Vec3 b, const std::vector<char>& extra) {
             std::vector<int> prev((size_t)NX * NZ, -2), path;
@@ -401,6 +401,7 @@ int runMapTests(Game& g) {
         snprintf(buf, sizeof buf, "longest east-west clear run %.1f m from (%.0f,%.0f)", worst, wx, wz);
         snprintf(nm, sizeof nm, "m%d no sightline over 40 m along x", m); report(nm, worst <= 40.0f, buf);
     }
+    { extern int runFoundryChecks(Game&); g_fail += runFoundryChecks(g); }   // foundry_test.cpp
     g.mapIndex = MAP_STREET; g.buildLevel();
     logLine("[maptest] %d passed, %d failed", g_pass, g_fail);
     return g_fail;

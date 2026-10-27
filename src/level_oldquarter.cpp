@@ -102,9 +102,10 @@ std::vector<GeoItem> oldQuarterManifest() {
     size_t q0 = V.size();
     b.wall("oq_per_w", -48.0f, -18.0f, false, 36.0f, 4.4f, 0.4f, slate);
     // N1 two-room shop: partition with a connecting doorway
-    b.house("oq_n1", -47.7f, -35.5f, -37.7f, -23.5f, WH, brickA, { {1, -45.6f, -44.2f, 0, DOORH}, {1, -41.0f, -39.6f, 0, DOORH}, {1, -43.4f, -42.0f, 1.0f, 2.4f}, {1, -39.0f, -38.2f, 1.0f, 2.4f} }, true);
+    b.house("oq_n1", -47.7f, -35.5f, -37.7f, -23.5f, WH, brickA, { {1, -41.0f, -39.6f, 0, DOORH}, {1, -39.4f, -38.0f, 1.0f, 2.4f} }, true);
     b.wall("oq_n1_part", -42.7f, -29.5f, false, 11.7f, WH, 0.2f, brickA * 0.9f, { {4.0f, 5.5f, 0, DOORH} });
     b.box("oq_n1_counter", GC_COVER, -40.6f, -30.0f, V3(0.8f, 1.05f, 3.0f), wood, MAT_WOOD);
+    b.box("oq_n1_display", GC_COVER, -38.7f, -26.0f, V3(1.8f, 2.1f, 0.5f), wood * 0.9f, MAT_WOOD)->notes = "display cabinet behind the shop window (also breaks the north-south line)";
     b.box("oq_n1_shelf", GC_COVER, -45.0f, -34.9f, V3(4.0f, 2.0f, 0.5f), wood * 0.9f, MAT_WOOD);
     // N2 corner store
     b.house("oq_n2", -37.4f, -35.5f, -27.9f, -23.5f, WH, plasterA, { {1, -35.7f, -34.3f, 0, DOORH}, {1, -31.6f, -30.2f, 0, DOORH}, {1, -33.7f, -32.2f, 1.0f, 2.4f} }, true);
@@ -117,10 +118,13 @@ std::vector<GeoItem> oldQuarterManifest() {
     // corner shop beside the plaza (door onto the plaza and onto the passage)
     b.house("oq_nw1", -47.7f, -23.2f, -41.5f, -11.2f, WH, plasterC, { {1, -46.2f, -44.8f, 0, DOORH}, {3, -17.6f, -16.2f, 0, DOORH}, {3, -21.8f, -20.0f, 1.0f, 2.4f}, {3, -14.6f, -13.2f, 1.0f, 2.4f} }, true);
     b.box("oq_nw1_counter", GC_COVER, -44.8f, -17.5f, V3(3.0f, 1.05f, 0.8f), wood, MAT_WOOD, 90);
+    // stock racks 2.8 m inside every storefront door: tall, narrow, break the long north-south lines through facing doors
+    for (auto rk : { std::make_pair("oq_rack_n1", -40.3f), std::make_pair("oq_rack_n2a", -35.0f), std::make_pair("oq_rack_n2b", -30.9f), std::make_pair("oq_rack_n3a", -24.9f), std::make_pair("oq_rack_n3b", -19.9f) })
+        b.box(rk.first, GC_COVER, rk.second, -26.3f, V3(1.6f, 2.0f, 0.4f), wood * 0.9f, MAT_WOOD)->notes = "stock rack behind the door";
     // plaza low masonry wall, north half (1.1 m: cover, you can fire over it)
     b.wall("oq_plaza_low", -35.5f, -6.0f, false, 7.0f, 1.1f, 0.5f, stoneG);
     b.box("oq_plaza_planter", GC_COVER, -38.5f, -4.5f, V3(2.4f, 0.9f, 0.9f), stoneG);
-    b.box("oq_passage_kiosk", GC_COVER, -38.5f, -15.5f, V3(2.0f, 2.5f, 2.0f), plasterB)->notes = "ticket booth: breaks the north-south line down the passage";
+    b.box("oq_passage_kiosk", GC_COVER, -40.3f, -15.5f, V3(2.0f, 2.5f, 2.0f), plasterB)->notes = "ticket booth: breaks the north-south line down the passage";
     b.box("oq_plaza_crate", GC_COVER, -40.0f, -9.0f, V3(1.1f, 1.1f, 1.1f), wood, MAT_WOOD, 18);
     size_t q1 = V.size();
     mirrorRange(V, q0, q1, MIR_Z, "_s");
@@ -138,7 +142,7 @@ std::vector<GeoItem> oldQuarterManifest() {
     // ---------------------------------------------------------------- WEST HALL (tram waiting hall); mirrored to the market arcade
     size_t h0 = V.size();
     b.house("oq_hall", -30.0f, -12.0f, -18.0f, 12.0f, 4.2f, hallW,
-            { {2, -1.4f, 1.4f, 0, 2.6f}, {2, -8.2f, -6.4f, 1.1f, 2.5f}, {2, 6.4f, 8.2f, 1.1f, 2.5f},
+            { {2, -1.4f, 1.4f, 0, 2.6f}, {2, -9.0f, -7.4f, 1.1f, 2.5f}, {2, 7.4f, 9.0f, 1.1f, 2.5f},
               {0, -25.6f, -23.4f, 0, 2.5f}, {1, -25.6f, -23.4f, 0, 2.5f}, {0, -29.0f, -27.2f, 1.0f, 2.6f}, {0, -20.8f, -19.2f, 1.0f, 2.6f},
               {1, -29.0f, -27.2f, 1.0f, 2.6f}, {1, -20.8f, -19.2f, 1.0f, 2.6f},
               {3, -1.4f, 1.4f, 0, 2.6f}, {3, 5.0f, 6.8f, 0, 2.5f}, {3, -6.8f, -5.0f, 0, 2.5f} }, true);
@@ -157,7 +161,7 @@ std::vector<GeoItem> oldQuarterManifest() {
     b.wall("oq_civ_front", 0, -23.5f, true, 2 * CW_, CH_, TH, civicC,
            { {9.7f, 11.9f, 0, 2.5f}, {15.1f, 17.3f, 0, 2.5f},                      // the two front doors (x -3.8..-1.6 and 1.6..3.8)
              {2.0f, 3.8f, 1.0f, 2.4f}, {5.0f, 6.8f, 1.0f, 2.4f}, {20.2f, 22.0f, 1.0f, 2.4f}, {23.2f, 25.0f, 1.0f, 2.4f},   // ground windows, side rooms
-             {0.9f, 2.3f, 4.7f, 6.1f}, {4.5f, 6.0f, 4.7f, 6.1f}, {9.5f, 11.0f, 4.7f, 6.1f}, {16.0f, 17.5f, 4.7f, 6.1f}, {21.0f, 22.5f, 4.7f, 6.1f}, {24.7f, 26.1f, 4.7f, 6.1f} });
+             {0.6f, 1.8f, 4.7f, 6.1f}, {3.9f, 4.9f, 4.7f, 6.1f}, {7.0f, 8.0f, 4.7f, 6.1f}, {12.4f, 14.6f, 4.7f, 6.1f}, {19.0f, 20.0f, 4.7f, 6.1f}, {22.1f, 23.1f, 4.7f, 6.1f}, {25.2f, 26.4f, 4.7f, 6.1f} });
     b.wall("oq_civ_back", 0, -35.5f, true, 2 * CW_, CH_, TH, civicC);
     b.wall("oq_civ_west", -CW_, -29.5f, false, 12.0f, CH_, TH, civicC, { {6.6f, 8.4f, 0, 2.4f}, {1.9f, 3.7f, UF, UF + 2.2f} });
     b.wall("oq_civ_east", CW_, -29.5f, false, 12.0f, CH_, TH, civicC, { {6.6f, 8.4f, 0, 2.4f} });
@@ -202,9 +206,11 @@ std::vector<GeoItem> oldQuarterManifest() {
     b.mk("oq_jersey_n", GC_COVER, GK_JERSEY, V3(-8.0f, 0, -16.0f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, concC);
     b.mk("oq_jersey_n2", GC_COVER, GK_JERSEY, V3(-30.0f, 0, -18.0f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, concC);
     b.mk("oq_sand_n", GC_COVER, GK_SANDBAG_CLUSTER, V3(-6.0f, 0, -13.5f), 0, V3(3, 1, 3), MAT_WHITE, V3(0.6f, 0.55f, 0.4f))->param = 0;
-    b.box("oq_crate_n", GC_COVER, -22.0f, -15.0f, V3(1.2f, 1.2f, 1.2f), wood, MAT_WOOD, 30);
+    b.box("oq_crate_n", GC_COVER, -23.5f, -14.6f, V3(1.2f, 1.2f, 1.2f), wood, MAT_WOOD, 30);
     b.mk("oq_barrel_n", GC_PROP, GK_BARREL, V3(-24.5f, 0, -13.2f), 0, V3(0.6f, 0.9f, 0.6f), MAT_METAL, V3(0.4f, 0.3f, 0.2f))->param = 1;
     // junction (west half): planters
+    b.box("oq_ticket_a", GC_COVER, -12.0f, -5.9f, V3(0.8f, 1.9f, 2.0f), V3(0.30f, 0.36f, 0.44f), MAT_METAL)->notes = "ticket machines: break the hall-door rows through the junction";
+    b.box("oq_ticket_b", GC_COVER, -12.0f, 5.9f, V3(0.8f, 1.9f, 2.0f), V3(0.30f, 0.36f, 0.44f), MAT_METAL);
     b.box("oq_planter_a", GC_COVER, -8.0f, -6.0f, V3(2.6f, 0.9f, 1.0f), stoneG)->notes = "planter, waist-high cover";
     b.box("oq_planter_b", GC_COVER, -9.5f, 7.0f, V3(1.0f, 0.9f, 2.6f), stoneG);
     b.box("oq_junc_crate", GC_COVER, -13.5f, 2.0f, V3(1.1f, 1.1f, 1.1f), wood, MAT_WOOD, 12);
@@ -223,6 +229,8 @@ std::vector<GeoItem> oldQuarterManifest() {
     b.wall("oq_alley_a", -26.0f, 20.6f, false, 2.9f, 2.8f, 0.25f, V3(0.50f, 0.52f, 0.54f), {}, 0, MAT_METAL, GC_COVER)->notes = "loading-dock screen, alley rows z 19.15..22.05";
     b.wall("oq_alley_b", -14.0f, 22.2f, false, 2.4f, 2.8f, 0.25f, V3(0.54f, 0.50f, 0.46f), {}, 0, MAT_METAL, GC_COVER)->notes = "loading-dock screen, alley rows z 21.0..23.4";
     { auto* g = b.mk("oq_pickup_s", GC_COVER, GK_CAR, V3(-20.0f, 0, 20.4f), 90, V3(4.9f, 1.6f, 1.95f), MAT_METAL, V3(0.30f, 0.42f, 0.34f)); g->param = 1; g->notes = "delivery pickup"; }
+    b.wall("oq_alley_c", -4.0f, 20.6f, false, 2.8f, 2.8f, 0.25f, V3(0.50f, 0.52f, 0.54f), {}, 0, MAT_METAL, GC_COVER)->notes = "loading-dock screen beside the newsagent door, alley rows z 19.2..22.0";
+    b.box("oq_substation", GC_COVER, -15.4f, 9.6f, V3(3.0f, 2.6f, 1.2f), V3(0.36f, 0.42f, 0.40f), MAT_METAL)->notes = "tram substation cabinet: breaks the passage-to-passage north-south line";
     b.box("oq_alley_pallets", GC_COVER, -9.0f, 20.4f, V3(1.4f, 1.1f, 1.4f), wood, MAT_WOOD, 25);
     b.mk("oq_alley_skip", GC_COVER, GK_BOX, V3(-33.0f, 0, 21.0f), 0, V3(1.9f, 1.2f, 1.2f), MAT_METAL, V3(0.46f, 0.28f, 0.20f))->notes = "builder's skip";
     size_t w1 = V.size();
@@ -249,12 +257,13 @@ std::vector<GeoItem> oldQuarterManifest() {
             { {0, -1.4f, 1.4f, 0, DOORH}, {1, -1.4f, 1.4f, 0, DOORH}, {0, -4.8f, -3.2f, 1.0f, 2.4f}, {0, 3.2f, 4.8f, 1.0f, 2.4f}, {2, 15.2f, 17.0f, 1.0f, 2.4f}, {3, 15.2f, 17.0f, 1.0f, 2.4f} }, true);
     b.box("oq_newsagent_rack", GC_COVER, -3.0f, 16.2f, V3(0.6f, 1.9f, 3.0f), wood * 0.9f, MAT_WOOD);
     b.box("oq_newsagent_rack_e", GC_COVER, 3.0f, 16.2f, V3(0.6f, 1.9f, 3.0f), wood * 0.9f, MAT_WOOD);
-    b.wall("oq_alley_c", 0, 20.4f, false, 2.9f, 2.8f, 0.25f, V3(0.50f, 0.52f, 0.54f), {}, 0, MAT_METAL, GC_COVER)->notes = "loading-dock screen in the centre of the alley";
     b.house("oq_depot", -13.5f, 23.5f, 13.5f, 35.5f, WH + 0.6f, V3(0.60f, 0.58f, 0.52f),
             { {0, -2.6f, 2.6f, 0, 3.0f}, {0, -10.4f, -9.0f, 0, DOORH}, {0, 9.0f, 10.4f, 0, DOORH}, {2, 28.0f, 29.8f, 0, DOORH}, {3, 28.0f, 29.8f, 0, DOORH},
               {0, -6.5f, -4.5f, 1.2f, 2.6f}, {0, 4.5f, 6.5f, 1.2f, 2.6f} }, true);
+    b.box("oq_depot_rack_w", GC_COVER, -9.7f, 26.4f, V3(1.6f, 2.0f, 0.4f), wood * 0.9f, MAT_WOOD);
+    b.box("oq_depot_rack_e", GC_COVER, 9.7f, 26.4f, V3(1.6f, 2.0f, 0.4f), wood * 0.9f, MAT_WOOD);
     b.box("oq_depot_crates_a", GC_COVER, -5.0f, 30.0f, V3(1.2f, 1.2f, 1.2f), wood, MAT_WOOD, 15);
-    b.box("oq_depot_crates_b", GC_COVER, 5.5f, 31.0f, V3(2.2f, 1.2f, 1.2f), wood, MAT_WOOD, 70);
+    b.box("oq_depot_crates_b", GC_COVER, 5.0f, 30.0f, V3(1.2f, 1.2f, 1.2f), wood, MAT_WOOD, -15);
     b.box("oq_depot_rack", GC_COVER, 0, 34.7f, V3(8.0f, 2.2f, 0.6f), wood * 0.85f, MAT_WOOD);
     b.box("oq_depot_pillar_a", GC_COVER, -8.5f, 29.5f, V3(0.7f, 4.0f, 0.7f), stoneG);
     b.box("oq_depot_pillar_b", GC_COVER, 8.5f, 29.5f, V3(0.7f, 4.0f, 0.7f), stoneG);
@@ -311,12 +320,12 @@ static void dressing(LevelKit& k) {
     auto P = [&](float x, float y, float z, int axis, float w, float h, V3 c, float e = 1.0f) { k.poster(V3(x, y, z), axis, w, h, c, e); };
     // ---- shop signs over the doors, north row (faces +z at z = -23.5 + 0.17), mirrored on the south row (faces -z)
     struct Sg { float x, w; V3 c; };
-    const Sg signs[] = { {-44.8f, 3.0f, V3(0.78f, 0.62f, 0.20f)}, {-39.8f, 2.4f, V3(0.22f, 0.40f, 0.52f)}, {-35.0f, 2.6f, V3(0.68f, 0.24f, 0.20f)}, {-30.9f, 2.4f, V3(0.24f, 0.46f, 0.34f)},
+    const Sg signs[] = { {-39.8f, 2.4f, V3(0.22f, 0.40f, 0.52f)}, {-35.0f, 2.6f, V3(0.68f, 0.24f, 0.20f)}, {-30.9f, 2.4f, V3(0.24f, 0.46f, 0.34f)},
                          {-24.9f, 2.6f, V3(0.84f, 0.74f, 0.52f)}, {-19.9f, 2.4f, V3(0.28f, 0.28f, 0.52f)} };
-    for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 6; i++) {
+    for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 5; i++) {
         float x = signs[i].x;
         // west and east use different colour order for the same footprints
-        V3 c = s < 0 ? signs[i].c : signs[(i + 3) % 6].c;
+        V3 c = s < 0 ? signs[i].c : signs[(i + 2) % 5].c;
         float xx = s * x;
         P(xx, 2.95f, -23.5f + 0.17f, 2, signs[i].w, 0.55f, c);
         P(xx, 2.95f, 23.5f - 0.17f, 3, signs[i].w, 0.55f, c * 0.92f);
@@ -356,7 +365,7 @@ static void dressing(LevelKit& k) {
     P(-0.17f, 1.4f, 0, 1, 3.6f, 0.8f, V3(0.86f, 0.84f, 0.76f));
     for (float x = -17.0f; x <= 17.0f; x += 1.2f) k.boxM(MAT_WOOD, Mat4::translation(V3(x, 0.025f, 5.0f)), V3(0.22f, 0.05f, 2.0f), V3(0.30f, 0.24f, 0.18f), 1.0f);
     // catenary poles (thin colliders, tight)
-    for (float x : { -14.0f, 14.0f }) { k.cyl(MAT_METAL, V3(x, 0, 8.5f), 0.12f, 6.0f, V3(0.30f, 0.32f, 0.34f), true, 8, 1.0f); k.tube(V3(x, 5.8f, 8.5f), V3(x, 5.8f, 5.0f), 0.04f, V3(0.28f, 0.3f, 0.32f), false, 6); }
+    for (float x : { -14.0f, 14.0f }) { k.cyl(MAT_METAL, V3(x, 0, 8.5f), 0.12f, 6.0f, V3(0.30f, 0.32f, 0.34f), true, 8, 1.0f); k.tube(MAT_METAL, V3(x, 5.8f, 8.5f), V3(x, 5.8f, 5.0f), 0.04f, V3(0.28f, 0.3f, 0.32f), false, 6); }
     // ---- plaza & market signs
     P(-47.74f, 2.4f, -3.0f, 0, 4.0f, 1.0f, V3(0.84f, 0.70f, 0.22f));           // HALDEN BUS STATION board on the west wall
     P(-47.74f, 2.4f, 3.0f, 0, 4.0f, 1.0f, V3(0.20f, 0.36f, 0.58f));
@@ -374,6 +383,8 @@ static void dressing(LevelKit& k) {
     for (float x = -40.0f; x <= 40.0f; x += 4.0f) k.plane(MAT_WHITE, V3(x, 0, -17.75f), 1.6f, 0.14f, V3(0.9f, 0.86f, 0.5f), 1.0f, 0.03f);
     for (float x = -40.0f; x <= 40.0f; x += 4.0f) k.plane(MAT_WHITE, V3(x, 0, 21.3f), 1.2f, 0.12f, V3(0.9f, 0.86f, 0.5f), 1.0f, 0.03f);
 }
+
+int g_oqTriangles = 0, g_oqDrawCalls = 0;
 
 void oldQuarterBuild(Game& g) {
     std::vector<GeoItem> items = oldQuarterManifest();
@@ -400,7 +411,9 @@ void oldQuarterBuild(Game& g) {
     for (Vec3 p : { V3(0, 3.0f, -29.5f), V3(-24, 3.7f, -8.0f), V3(24, 3.7f, -8.0f), V3(-24, 3.7f, 8.0f), V3(24, 3.7f, 8.0f), V3(0, 2.8f, 16.0f), V3(0, 3.8f, 29.5f), V3(-9, 2.8f, -30), V3(9, 2.8f, -30) }) g.lamps.push_back({ p, warm });
     g.trav.addSafetyFloor(-60.0f, -48.0f, 60.0f, 48.0f, -0.6f);
     k.finish(g.levelMeshes);
-    Vec3 es[12];
-    for (int i = 0; i < g.enemySpawnCount && i < 12; i++) es[i] = g.enemySpawns[i];
-    k.validate("oldquarter", g.playerSpawn, es, g.enemySpawnCount);
+    {   // LevelKit::validate assumes a +-37 m map, so connectivity is checked by --maptest / --oqtest on the real nav graph; log the frame-time proxy here
+        int tris = 0, calls = 0; for (int i = 0; i < MAT_COUNT; i++) { tris += (int)k.mb[i].indices.size() / 3; if (!k.mb[i].indices.empty()) calls++; }
+        g_oqTriangles = tris; g_oqDrawCalls = calls;
+        logLine("[level oldquarter] triangles=%d drawCalls=%d colliders=%d lamps=%d", tris, calls, (int)g.colliders.size(), (int)g.lamps.size());
+    }
 }

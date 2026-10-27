@@ -5,7 +5,7 @@
 // Plan (x east, z "north" = +z per the pack's Y axis; playable area x in [-27, 27], z in [-21, 21]; perimeter wall inner face on the bounds):
 //   * two house lots mirrored about x = 0: house footprint x +-(9..21), z -6.5..6.5, two storeys (ground 3.0 m, floor slab 3.2 m, roof 6.2 m)
 //   * ground floor: front door (street), back door (spawn yard), side doors N + S, interior wall with two doorways, back room partition
-//   * upper floor: stairs (11 risers, 1.2 m landing) from the back hall, street windows only (no rear window: nothing overlooks the own spawn)
+//   * upper floor: stairs (11 risers, 2 m wide, 1.2 m landing, ascending +z from the back door hall), street windows only (no rear window: nothing overlooks the own spawn)
 //   * spawn yards behind each house (x 21..27) closed by 1.9 m privacy fences with a 1.6 m gate each, plus a 1.3 m side alley along each house
 //   * central street x -5..5: sedan (z -6.5), pickup (z 6.6), jersey barrier (z 1.7), median planters (z +-16.5)
 //   * north band (z 8..21): garden shed with two doors, hedges, picnic table, brick wall; south band: two offset privacy fence lines with gaps
@@ -83,9 +83,12 @@ void buildManifestNuketown(Builder& B) {
     // ---------------- central / unique items
     mk("nt_perim_n", GC_WALL, GK_WALL, V3(0, 0, HZ + 0.3f), 0, V3(2 * HX + 1.2f, 3.0f, 0.6f), MAT_CONCRETE, blockWall)->notes = "boundary wall, inner face on the bounds";
     mk("nt_perim_s", GC_WALL, GK_WALL, V3(0, 0, -HZ - 0.3f), 0, V3(2 * HX + 1.2f, 3.0f, 0.6f), MAT_CONCRETE, blockWall * 0.96f);
-    mk("nt_jersey_mid", GC_COVER, GK_JERSEY, V3(0, 0, 1.7f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, conc)->notes = "central obstruction: breaks the street lane";
+    mk("nt_jersey_mid", GC_COVER, GK_JERSEY, V3(0, 0, 1.7f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, conc)->notes = "central obstruction: breaks the street lane";
     mk("nt_planter_n", GC_COVER, GK_BOX, V3(0, 0, 16.5f), 0, V3(2.4f, 0.8f, 1.2f), MAT_CONCRETE, conc * 0.9f)->notes = "median planter (north)";
     mk("nt_planter_s", GC_COVER, GK_BOX, V3(0, 0, -16.5f), 0, V3(2.4f, 0.8f, 1.2f), MAT_CONCRETE, conc * 0.9f)->notes = "median planter (south)";
+    mk("nt_hoarding", GC_COVER, GK_WALL, V3(-2.4f, 0, -2.6f), 0, V3(3.0f, 2.3f, 0.15f), MAT_METAL, V3(0.78f, 0.66f, 0.20f))->notes = "road-works hoarding: eye-height sightline breaker west of the centre line";
+    mk("nt_shelter_back", GC_COVER, GK_WALL, V3(2.8f, 0, 3.0f), 0, V3(3.0f, 2.2f, 0.12f), MAT_METAL, V3(0.40f, 0.50f, 0.55f))->notes = "bus shelter back panel: sightline breaker east of the centre line";
+    mk("nt_shelter_bench", GC_COVER, GK_BOX, V3(2.8f, 0, 2.55f), 0, V3(2.0f, 0.45f, 0.5f), MAT_WOOD, wood)->notes = "bus shelter bench (low cover)";
     { auto* v = mk("nt_dom_a", GC_VOLUME, GK_VOL_DOM, V3(-6.3f, 1, 0), 0, V3(6, 2, 6), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; }
     { auto* v = mk("nt_dom_b", GC_VOLUME, GK_VOL_DOM, V3(0, 1, 0), 0, V3(6, 2, 6), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; }
     { auto* v = mk("nt_dom_c", GC_VOLUME, GK_VOL_DOM, V3(6.3f, 1, 0), 0, V3(6, 2, 6), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; }
@@ -104,11 +107,11 @@ void buildManifestNuketown(Builder& B) {
         B.win(e, 9.15f, 10.95f, 0.9f, 2.2f);        // z 2.8..4.6, sill 0.9
         auto* w = mk("nt_hw_g_west", GC_WALL, GK_WALL, V3(-21, 0, 0), 90, V3(12.7f, 3.0f, 0.3f), MAT_WOOD, sidingW);
         B.door(w, 5.45f, 7.25f);                    // back door onto the spawn yard
-        B.win(w, 1.95f, 3.35f, 0.9f, 2.2f);         // z -4.4..-3.0
-        B.win(w, 9.35f, 10.75f, 1.2f, 2.2f);        // z 3.0..4.4
+        B.win(w, 1.95f, 3.35f, 2.0f, 2.6f);         // transom z -4.4..-3.0 (above eye height: no sight into the yard)
+        B.win(w, 9.35f, 10.75f, 2.0f, 2.6f);        // transom z 3.0..4.4
         auto* n = mk("nt_hw_g_north", GC_WALL, GK_WALL, V3(-15, 0, 6.5f), 0, V3(12.3f, 3.0f, 0.3f), MAT_WOOD, sidingW);
         B.door(n, 8.55f, 9.75f);                    // side door x -12.6..-11.4
-        B.win(n, 2.65f, 4.25f, 1.1f, 2.2f);         // x -18.5..-16.9
+        B.win(n, 10.65f, 11.85f, 1.1f, 2.2f);       // x -10.5..-9.3 (front room)
         auto* s = mk("nt_hw_g_south", GC_WALL, GK_WALL, V3(-15, 0, -6.5f), 0, V3(12.3f, 3.0f, 0.3f), MAT_WOOD, sidingW);
         B.door(s, 3.15f, 4.35f);                    // side door x -18.0..-16.8
         B.win(s, 8.35f, 9.95f, 0.9f, 2.2f);         // x -12.8..-11.2
@@ -118,11 +121,11 @@ void buildManifestNuketown(Builder& B) {
         auto* p2 = mk("nt_hw_g_part2", GC_WALL, GK_WALL, V3(-17.75f, 0, -2.2f), 0, V3(6.2f, 3.0f, 0.2f), MAT_CONCRETE, plaster);
         p2->ops.push_back({ 1.65f, 2.95f, 0, 2.2f });   // back-room doorway x -19.2..-17.9
         // floor slab / ceiling with the stairwell
-        mk("nt_hw_f1", GC_FLOOR, GK_SLAB, V3(-15, 3.2f, -1.225f), 0, V3(12.3f, 0.2f, 10.85f), MAT_CONCRETE, plaster * 0.9f);
-        mk("nt_hw_f2", GC_FLOOR, GK_SLAB, V3(-15, 3.2f, 6.025f), 0, V3(12.3f, 0.2f, 1.25f), MAT_CONCRETE, plaster * 0.9f);
-        mk("nt_hw_f3", GC_FLOOR, GK_SLAB, V3(-20.75f, 3.2f, 4.8f), 0, V3(0.8f, 0.2f, 1.2f), MAT_CONCRETE, plaster * 0.9f);
-        mk("nt_hw_f4", GC_FLOOR, GK_SLAB, V3(-12.29f, 3.2f, 4.8f), 0, V3(6.88f, 0.2f, 1.2f), MAT_CONCRETE, plaster * 0.9f);
-        mk("nt_hw_stairs", GC_STAIRS, GK_STAIRS, V3(-20.35f, 0, 4.8f), 0, V3(1.2f, 3.2f, 1.2f), MAT_WOOD, wood * 0.9f)->notes = "11 risers (0.291), tread 0.42, 1.2 m landing at the partition doorway";
+        mk("nt_hw_f1", GC_FLOOR, GK_SLAB, V3(-15, 3.2f, -3.125f), 0, V3(12.3f, 0.2f, 7.05f), MAT_CONCRETE, plaster * 0.9f);
+        mk("nt_hw_f2", GC_FLOOR, GK_SLAB, V3(-13.85f, 3.2f, 2.71f), 0, V3(10.0f, 0.2f, 4.62f), MAT_CONCRETE, plaster * 0.9f);
+        mk("nt_hw_f3", GC_FLOOR, GK_SLAB, V3(-21.0f, 3.2f, 2.71f), 0, V3(0.3f, 0.2f, 4.62f), MAT_CONCRETE, plaster * 0.9f);
+        mk("nt_hw_f4", GC_FLOOR, GK_SLAB, V3(-15, 3.2f, 5.835f), 0, V3(12.3f, 0.2f, 1.63f), MAT_CONCRETE, plaster * 0.9f);
+        mk("nt_hw_stairs", GC_STAIRS, GK_STAIRS, V3(-19.85f, 0, 0.4f), 90, V3(2.0f, 3.2f, 1.2f), MAT_WOOD, wood * 0.9f)->notes = "11 risers (0.291), tread 0.42, 2.0 m wide, 1.2 m landing; foot 2.5 m in front of the back door";
         // upper floor
         auto* ue = mk("nt_hw_u_east", GC_WALL, GK_WALL, V3(-9, 3.2f, 0), 90, V3(12.7f, 2.8f, 0.3f), MAT_WOOD, sidingW);
         B.win(ue, 1.75f, 3.75f, 0.9f, 2.0f); B.win(ue, 8.95f, 10.95f, 0.9f, 2.0f);
@@ -132,13 +135,13 @@ void buildManifestNuketown(Builder& B) {
         auto* us = mk("nt_hw_u_south", GC_WALL, GK_WALL, V3(-15, 3.2f, -6.5f), 0, V3(12.3f, 2.8f, 0.3f), MAT_WOOD, sidingW);
         B.win(us, 7.85f, 9.45f, 1.0f, 2.1f);
         auto* up = mk("nt_hw_u_part", GC_WALL, GK_WALL, V3(-14.5f, 3.2f, 0), 90, V3(12.4f, 2.8f, 0.2f), MAT_CONCRETE, plaster);
-        up->ops.push_back({ 10.0f, 12.0f, 0, 2.2f });   // doorway z 3.8..5.8 at the stair landing
+        up->ops.push_back({ 9.2f, 11.6f, 0, 2.2f });   // doorway z 3.0..5.4 at the stair landing
         mk("nt_hw_roof", GC_WALL, GK_SLAB, V3(-15, 6.2f, 0), 0, V3(12.7f, 0.2f, 13.7f), MAT_CONCRETE, V3(0.45f, 0.30f, 0.26f))->notes = "flat roof deck under the visual gable (not reachable)";
     }
     // ---- interior furniture (tight boxes)
     mk("nt_hw_sofa", GC_COVER, GK_BOX, V3(-10.3f, 0, -4.2f), 0, V3(1.0f, 0.85f, 2.2f), MAT_WOOD, V3(0.44f, 0.30f, 0.26f))->notes = "sofa below the front window (waist cover)";
     mk("nt_hw_console", GC_COVER, GK_BOX, V3(-14.05f, 0, 0), 0, V3(0.4f, 0.9f, 1.4f), MAT_WOOD, wood * 0.8f);
-    mk("nt_hw_table", GC_COVER, GK_BOX, V3(-18.0f, 0, 2.0f), 0, V3(1.4f, 0.8f, 1.3f), MAT_WOOD, wood);
+    mk("nt_hw_table", GC_COVER, GK_BOX, V3(-16.2f, 0, 1.6f), 0, V3(1.4f, 0.8f, 1.3f), MAT_WOOD, wood);
     mk("nt_hw_wardrobe", GC_COVER, GK_BOX, V3(-15.7f, 0, -5.9f), 0, V3(1.6f, 1.9f, 0.5f), MAT_WOOD, wood * 0.75f);
     mk("nt_hw_bed", GC_COVER, GK_BOX, V3(-20.0f, 0, -4.9f), 0, V3(1.0f, 0.5f, 2.0f), MAT_WOOD, V3(0.50f, 0.52f, 0.64f));
     mk("nt_hw_u_bed", GC_COVER, GK_BOX, V3(-12.6f, 3.2f, -4.2f), 0, V3(2.0f, 0.55f, 1.4f), MAT_WOOD, V3(0.52f, 0.46f, 0.60f));
@@ -151,18 +154,22 @@ void buildManifestNuketown(Builder& B) {
     mk("nt_hw_planter_a", GC_COVER, GK_BOX, V3(-8.3f, 0, 2.2f), 0, V3(0.8f, 0.6f, 0.9f), MAT_CONCRETE, brick);
     mk("nt_hw_planter_b", GC_COVER, GK_BOX, V3(-8.3f, 0, -2.2f), 0, V3(0.8f, 0.6f, 0.9f), MAT_CONCRETE, brick);
     // ---- front yard hedges and mailbox
-    mk("nt_hw_hedge_n1", GC_COVER, GK_BOX, V3(-7.2f, 0, 10.8f), 0, V3(0.9f, 0.9f, 3.6f), MAT_GROUND, hedge);
-    mk("nt_hw_hedge_n2", GC_COVER, GK_BOX, V3(-7.2f, 0, 17.2f), 0, V3(0.9f, 0.9f, 3.6f), MAT_GROUND, hedge * 1.05f);
+    mk("nt_hw_hedge_n1", GC_COVER, GK_BOX, V3(-7.2f, 0, 10.8f), 0, V3(0.9f, 1.8f, 3.6f), MAT_GROUND, hedge);
+    mk("nt_hw_hedge_n2", GC_COVER, GK_BOX, V3(-7.2f, 0, 17.0f), 0, V3(0.9f, 1.8f, 4.6f), MAT_GROUND, hedge * 1.05f);
     mk("nt_hw_hedge_s1", GC_COVER, GK_BOX, V3(-7.2f, 0, -10.8f), 0, V3(0.9f, 0.9f, 3.6f), MAT_GROUND, hedge);
     mk("nt_hw_hedge_s2", GC_COVER, GK_BOX, V3(-7.2f, 0, -17.2f), 0, V3(0.9f, 0.9f, 3.6f), MAT_GROUND, hedge * 1.05f);
     mk("nt_hw_mailbox", GC_PROP, GK_BOX, V3(-5.6f, 0, 7.6f), 0, V3(0.3f, 1.2f, 0.3f), MAT_METAL, V3(0.20f, 0.30f, 0.48f))->notes = "mailbox on a post";
     mk("nt_hw_utility", GC_COVER, GK_BOX, V3(-5.7f, 0, -7.6f), 0, V3(0.5f, 1.1f, 0.9f), MAT_METAL, V3(0.46f, 0.50f, 0.46f))->notes = "street utility box";
 
     // ---- spawn yard (x -27..-21): privacy fences with a gate each, side alleys via chainlink
-    { auto* f = mk("nt_hw_pf_n", GC_COVER, GK_WALL, V3(-24.075f, 0, 8), 0, V3(5.85f, 1.9f, 0.12f), MAT_WOOD, fenceW); B.gap(f, 1.4f, 3.0f); f->notes = "yard privacy fence, gate gap x -25.6..-24.0"; }
-    { auto* f = mk("nt_hw_pf_s", GC_COVER, GK_WALL, V3(-24.075f, 0, -8), 0, V3(5.85f, 1.9f, 0.12f), MAT_WOOD, fenceW * 0.96f); B.gap(f, 1.8f, 3.4f); f->notes = "yard privacy fence, gate gap x -25.2..-23.6"; }
-    { auto* c = mk("nt_hw_alley_n", GC_COVER, GK_CHAINLINK, V3(-15, 0, 8), 0, V3(12.0f, 1.8f, 0.06f), MAT_METAL, steel); c->ops = { { 1.6f, 3.2f, 0, 0 }, { 8.2f, 9.8f, 0, 0 } }; c->notes = "north side alley fence, two gaps"; }
-    { auto* c = mk("nt_hw_alley_s", GC_COVER, GK_CHAINLINK, V3(-15, 0, -8), 0, V3(12.0f, 1.8f, 0.06f), MAT_METAL, steel); c->ops = { { 3.4f, 5.0f, 0, 0 }, { 9.0f, 10.6f, 0, 0 } }; c->notes = "south side alley fence, two gaps"; }
+    { auto* f = mk("nt_hw_pf_n", GC_COVER, GK_WALL, V3(-24.075f, 0, 9), 0, V3(5.85f, 1.9f, 0.12f), MAT_WOOD, fenceW); B.gap(f, 1.4f, 3.0f); f->notes = "yard privacy fence, gate gap x -25.6..-24.0"; }
+    { auto* f = mk("nt_hw_pf_s", GC_COVER, GK_WALL, V3(-24.075f, 0, -9), 0, V3(5.85f, 1.9f, 0.12f), MAT_WOOD, fenceW * 0.96f); B.gap(f, 1.8f, 3.4f); f->notes = "yard privacy fence, gate gap x -25.2..-23.6"; }
+    { auto* c = mk("nt_hw_alley_n", GC_COVER, GK_CHAINLINK, V3(-15, 0, 9), 0, V3(12.0f, 1.8f, 0.06f), MAT_METAL, steel); c->ops = { { 1.6f, 3.2f, 0, 0 }, { 8.2f, 9.8f, 0, 0 } }; c->notes = "north side alley fence, two gaps"; }
+    { auto* c = mk("nt_hw_alley_s", GC_COVER, GK_CHAINLINK, V3(-15, 0, -9), 0, V3(12.0f, 1.8f, 0.06f), MAT_METAL, steel); c->ops = { { 3.4f, 5.0f, 0, 0 }, { 9.0f, 10.6f, 0, 0 } }; c->notes = "south side alley fence, two gaps"; }
+    mk("nt_hw_cab_n", GC_COVER, GK_BOX, V3(-15.0f, 0, 7.25f), 0, V3(0.8f, 1.9f, 1.2f), MAT_METAL, V3(0.42f, 0.46f, 0.44f))->notes = "alley storage locker: with the trellis it zig-zags the north alley (no straight sightline)";
+    mk("nt_hw_trellis_n", GC_COVER, GK_BOX, V3(-13.4f, 0, 8.4f), 0, V3(0.8f, 2.0f, 1.2f), MAT_WOOD, V3(0.30f, 0.40f, 0.26f))->notes = "vine trellis panel";
+    mk("nt_hw_cab_s", GC_COVER, GK_BOX, V3(-14.8f, 0, -7.25f), 0, V3(0.8f, 1.9f, 1.2f), MAT_METAL, V3(0.46f, 0.42f, 0.38f));
+    mk("nt_hw_trellis_s", GC_COVER, GK_BOX, V3(-13.2f, 0, -8.4f), 0, V3(0.8f, 2.0f, 1.2f), MAT_WOOD, V3(0.30f, 0.40f, 0.26f));
     mk("nt_hw_yard_shed", GC_COVER, GK_BOX, V3(-26.1f, 0, 6.3f), 0, V3(1.6f, 2.0f, 1.3f), MAT_METAL, V3(0.42f, 0.50f, 0.44f))->notes = "tool shed in the spawn yard corner";
     mk("nt_hw_yard_bench", GC_COVER, GK_BOX, V3(-26.4f, 0, -6.4f), 0, V3(0.7f, 0.5f, 1.8f), MAT_WOOD, wood);
     mk("nt_hw_yard_grill", GC_COVER, GK_BOX, V3(-22.6f, 0, 6.9f), 0, V3(0.9f, 1.0f, 0.6f), MAT_METAL, V3(0.18f, 0.18f, 0.2f));
@@ -173,14 +180,14 @@ void buildManifestNuketown(Builder& B) {
     mk("nt_hw_planter_box", GC_COVER, GK_BOX, V3(-25.6f, 0, 11.2f), 0, V3(1.6f, 0.8f, 0.8f), MAT_WOOD, wood * 0.9f);
     mk("nt_hw_table_pic", GC_COVER, GK_BOX, V3(-13.5f, 0, 11.0f), 90, V3(2.0f, 0.85f, 0.9f), MAT_WOOD, wood);
     mk("nt_hw_hedge_mid", GC_COVER, GK_BOX, V3(-12.0f, 0, 17.8f), 0, V3(4.5f, 0.9f, 0.9f), MAT_GROUND, hedge * 0.95f);
-    mk("nt_hw_brickwall", GC_COVER, GK_WALL, V3(-10.8f, 0, 19.5f), 90, V3(3.0f, 1.0f, 0.3f), MAT_CONCRETE, brick)->notes = "low garden wall";
+    mk("nt_hw_brickwall", GC_COVER, GK_WALL, V3(-10.8f, 0, 19.5f), 90, V3(3.0f, 1.9f, 0.3f), MAT_CONCRETE, brick)->notes = "brick garden wall";
     // ---- south band (z -8..-21): two offset privacy fence lines, gaps staggered so no straight line passes both
-    { auto* f = mk("nt_hw_fence_p1", GC_COVER, GK_WALL, V3(-17.5f, 0, -14.55f), 90, V3(12.7f, 1.9f, 0.14f), MAT_WOOD, fenceW); B.gap(f, 1.6f, 3.3f); B.gap(f, 7.0f, 8.7f); f->notes = "fence line 1: gaps z -19.3..-17.6 and -13.9..-12.2"; }
-    { auto* f = mk("nt_hw_fence_p2", GC_COVER, GK_WALL, V3(-10.5f, 0, -14.45f), 90, V3(12.5f, 1.9f, 0.14f), MAT_WOOD, fenceW * 0.95f); B.gap(f, 3.8f, 5.5f); B.gap(f, 9.3f, 10.9f); f->notes = "fence line 2: gaps z -16.9..-15.2 and -11.4..-9.8"; }
+    { auto* f = mk("nt_hw_fence_p1", GC_COVER, GK_WALL, V3(-17.5f, 0, -14.95f), 90, V3(11.9f, 1.9f, 0.14f), MAT_WOOD, fenceW); B.gap(f, 1.6f, 3.3f); B.gap(f, 7.0f, 8.7f); f->notes = "fence line 1: gaps z -19.3..-17.6 and -13.9..-12.2"; }
+    { auto* f = mk("nt_hw_fence_p2", GC_COVER, GK_WALL, V3(-10.5f, 0, -14.85f), 90, V3(11.7f, 1.9f, 0.14f), MAT_WOOD, fenceW * 0.95f); B.gap(f, 3.8f, 5.5f); B.gap(f, 9.3f, 10.9f); f->notes = "fence line 2: gaps z -16.9..-15.2 and -11.4..-9.8"; }
     mk("nt_hw_woodpile", GC_COVER, GK_BOX, V3(-23.6f, 0, -17.5f), 0, V3(2.2f, 1.1f, 0.8f), MAT_WOOD, wood * 0.8f);
     mk("nt_hw_garden_s", GC_COVER, GK_BOX, V3(-14.0f, 0, -17.0f), 0, V3(1.6f, 0.9f, 0.7f), MAT_METAL, V3(0.4f, 0.28f, 0.2f))->notes = "outdoor grill / smoker";
     mk("nt_hw_crate_s", GC_COVER, GK_CRATE, V3(-22.0f, 0, -12.2f), 18, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, wood);
-    { auto* v = mk("nt_safe_a", GC_VOLUME, GK_VOL_SAFE, V3(-24.2f, 1.2f, 0), 0, V3(5.6f, 2.4f, 15.6f), MAT_WHITE, V3(0, 1, 0)); v->flags = 0; }
+    { auto* v = mk("nt_safe_a", GC_VOLUME, GK_VOL_SAFE, V3(-24.2f, 1.2f, 0), 0, V3(5.6f, 2.4f, 17.6f), MAT_WHITE, V3(0, 1, 0)); v->flags = 0; }
     size_t h1 = V.size();
     size_t o1 = B.opn.size();
     mirrorRange(V, h0, h1, MIR_X, "_e");
@@ -230,7 +237,7 @@ void decorate(LevelKit& k, const std::vector<Opn>& opn) {
             for (int i = 0; i < 3; i++) k.ellipsoid(MAT_GROUND, Mat4::translation(tb + V3(0.5f * (i - 1), 3.5f + 0.4f * (i & 1), 0.35f * (i - 1))), V3(1.9f, 1.4f, 1.9f), V3(0.28f, 0.46f, 0.20f) * (0.9f + 0.1f * i), 14, 9, 0.2f, 31u + i + (zz > 0 ? 7u : 0u), 1.5f);
         }
         // hedge crowns (visual tufts over the box colliders)
-        for (float z : { 10.8f, 17.2f, -10.8f, -17.2f }) k.ellipsoid(MAT_GROUND, Mat4::translation(V3(s * 7.2f, 0.78f, z)), V3(0.55f, 0.28f, 1.7f), V3(0.24f, 0.42f, 0.2f), 12, 6, 0.15f, 5u, 1.5f);
+        for (float z : { -10.8f, -17.2f }) k.ellipsoid(MAT_GROUND, Mat4::translation(V3(s * 7.2f, 0.78f, z)), V3(0.55f, 0.28f, 1.7f), V3(0.24f, 0.42f, 0.2f), 12, 6, 0.15f, 5u, 1.5f);
         // lawn flowers at the porch (visual colour dots)
         for (int i = 0; i < 4; i++) k.box(MAT_WHITE, V3(s * 8.3f, 0.64f, (i & 1 ? 2.2f : -2.2f) + (i < 2 ? 0.2f : -0.2f)), V3(0.12f), V3(1.2f, 0.5f + 0.2f * i, 0.5f), false, 1.0f);
         // street furniture on the sidewalk
@@ -245,7 +252,7 @@ void decorate(LevelKit& k, const std::vector<Opn>& opn) {
         k.tire(V3(s * 25.5f, 0.0f, -3.4f), 0.34f, false, 0.4f);
         k.puddle(V3(s * 24.0f, 0, 2.0f), 1.0f, 0.7f, 0.5f);
         // yard / alley fence post caps and a sign on the fence (original warning plate)
-        k.poster(V3(s * 26.3f, 1.35f, 7.93f), 3, 0.5f, 0.35f, V3(0.9f, 0.55f, 0.15f), 1.0f);
+        k.poster(V3(s * 26.3f, 1.35f, 8.93f), 3, 0.5f, 0.35f, V3(0.9f, 0.55f, 0.15f), 1.0f);
     }
     // ---- street paint
     for (int i = 0; i < 10; i++) k.box(MAT_WHITE, V3(0, 0.02f, -18.9f + i * 4.2f), V3(0.14f, 0.01f, 1.9f), paint, false, 1.0f);
@@ -259,11 +266,16 @@ void decorate(LevelKit& k, const std::vector<Opn>& opn) {
     // ---- vehicles (colliders from the kit: tight chunks)
     k.car(V3(0, 0, -6.5f), PI * 0.5f, V3(0.56f, 0.12f, 0.12f), false, 0);     // sedan parked across the street (long axis x)
     k.car(V3(0.4f, 0, 6.6f), 0.0f, V3(0.18f, 0.32f, 0.50f), false, 1);        // pickup along the street (long axis z)
+    k.car(V3(3.2f, 0, 12.8f), 0.0f, V3(0.86f, 0.84f, 0.78f), false, 2);      // delivery van at the east kerb (long axis z)
+    k.car(V3(-3.3f, 0, -12.5f), 0.0f, V3(0.28f, 0.42f, 0.30f), false, 3);     // jeep at the west kerb
+    k.awning(V3(2.8f, 0, 3.0f), 3, 3.2f, 1.2f, 2.2f, V3(0.25f, 0.45f, 0.40f));   // bus shelter roof (visual)
+    k.poster(V3(-2.4f, 1.5f, -2.69f), 3, 2.2f, 0.7f, V3(1.2f, 0.4f, 0.1f), 1.0f);  // hoarding stripe panel
+    k.poster(V3(-2.4f, 1.5f, -2.51f), 2, 2.2f, 0.7f, V3(1.2f, 0.4f, 0.1f), 1.0f);
     // ---- sign panel at the north end + warning plate on the central barrier
     k.poster(V3(0, 0.55f, 2.02f), 2, 2.4f, 0.22f, V3(1.3f, 0.7f, 0.1f), 1.0f);
     k.poster(V3(0, 0.55f, 1.38f), 3, 2.4f, 0.22f, V3(1.3f, 0.7f, 0.1f), 1.0f);
-    k.sign(V3(-3.4f, 0, 18.8f), PI, 2.6f, V3(0.78f, 0.10f, 0.08f), V3(1.0f, 1.0f, 0.95f));     // dead-end style plate (original art)
-    k.sign(V3(3.4f, 0, -18.8f), 0.0f, 2.6f, V3(0.15f, 0.30f, 0.62f), V3(1.0f, 1.0f, 0.95f));
+    k.sign(V3(-4.4f, 0, 19.8f), PI, 2.6f, V3(0.78f, 0.10f, 0.08f), V3(1.0f, 1.0f, 0.95f));     // dead-end style plate (original art)
+    k.sign(V3(4.4f, 0, -19.8f), 0.0f, 2.6f, V3(0.15f, 0.30f, 0.62f), V3(1.0f, 1.0f, 0.95f));
     // ---- openings: frames, glass colliders (visual + shoot-through), door trim
     for (const Opn& o : opn) drawOpening(k, o);
     // ---- outside the boundary: skyline of neighbouring houses and trees (visual only, beyond the colliders)
@@ -310,10 +322,13 @@ void buildLevelNuketown(std::vector<AABB>& colliders, std::vector<Lamp>& lamps, 
     trav.clear();
     GeoBuildResult br = buildManifest(k, B.V);
     decorate(k, B.opn);
+    long tri = 0; int calls = 0;      // frame-time proxy (the headless build has no GL meshes): triangles + non-empty material meshes
+    for (int i = 0; i < MAT_COUNT; i++) { tri += (long)k.mb[i].indices.size() / 3; if (!k.mb[i].indices.empty()) calls++; }
     k.finish(levelMeshes);
     trav.addSafetyFloor(-HX - 8, -HZ - 8, HX + 8, HZ + 8, -0.6f);
-    (void)br;
-    k.validate("nuketown", playerSpawn, enemySpawns, enemyCount);
+    (void)br; (void)playerSpawn; (void)enemySpawns; (void)enemyCount;
+    // LevelKit::validate assumes a +-37 m map; connectivity is checked on the real nav graph by --maptest / --nuketowntest instead
+    logLine("[level nuketown] triangles=%ld draw calls=%d colliders=%d (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)", tri, calls, (int)colliders.size());
 }
 
 // manifest accessor for tests / docs

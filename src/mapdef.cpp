@@ -17,6 +17,12 @@ void nuketownFill(MapDef&);   // level_nuketown.cpp
 void foundryBuild(std::vector<AABB>&, std::vector<Lamp>&, std::vector<Ramp>&, Mesh*, Mesh&, Traversal&, std::vector<MapPickup>&, const Vec3&, const Vec3*, int);
 void foundryFillDef(MapDef&); PvpRules foundryRules(const MapDef&);   // level_foundry.cpp
 void oldQuarterBuild(Game&); void oldQuarterFillDef(MapDef&); void oldQuarterRegisterRules(int);   // level_oldquarter.cpp
+void relayDefine(MapDef&, int);   // level_relay.cpp
+void skyworksBuild(Game&); void skyworksFillDef(MapDef&); void skyworksRegisterRules(int);   // level_skyworks.cpp
+void highriseFillDef(MapDef&);   // level_highrise.cpp
+void terminalBuild(Game&); void terminalFillDef(MapDef&); void terminalRegisterRules(int);   // level_terminal.cpp
+void raidDefine(MapDef&, int);   // level_raid.cpp
+void summitBuild(Game&); void summitFillDef(MapDef&); void summitRegisterRules(int);   // level_summit.cpp
 
 // ============================================================================== registry
 struct MapDefAccess {
@@ -139,6 +145,24 @@ std::vector<MapDef>& registry() {
     }
     {   // HALDEN ROW (key "oldquarter"): level_oldquarter.cpp
         MapDef d; d.id = (int)R.size(); d.build = oldQuarterBuild; oldQuarterFillDef(d); R.push_back(d); oldQuarterRegisterRules(d.id);
+    }
+    {   // RELAY TOWER (key "relay"): level_relay.cpp
+        MapDef d; relayDefine(d, (int)R.size()); R.push_back(d);
+    }
+    {   // HALVERN GATES (key "terminal"): level_terminal.cpp
+        MapDef d; d.id = (int)R.size(); d.build = terminalBuild; terminalFillDef(d); R.push_back(d); terminalRegisterRules(d.id);
+    }
+    {   // SALTWIND VILLA (key "raid"): level_raid.cpp
+        MapDef d; raidDefine(d, (int)R.size()); R.push_back(d);
+    }
+    {   // SKYLINE SPAN (key "highrise"): level_highrise.cpp
+        MapDef d; d.id = (int)R.size(); highriseFillDef(d); R.push_back(d);
+    }
+    {   // GIRDERLINE (key "skyworks"): level_skyworks.cpp
+        MapDef d; d.id = (int)R.size(); d.build = skyworksBuild; skyworksFillDef(d); R.push_back(d); skyworksRegisterRules(d.id);
+    }
+    {   // HOARFROST STATION (key "summit"): level_summit.cpp
+        MapDef d; d.id = (int)R.size(); d.build = summitBuild; summitFillDef(d); R.push_back(d); summitRegisterRules(d.id);
     }
     return R;
 }

@@ -10,21 +10,22 @@
 //                     two stairs (south and north side, 13 risers + landing); 4 x 4 x 3 m equipment core with a ladder (west face)
 //                     to the 4 x 4 m upper platform at y 6.9 (opaque panels north / south: it overlooks the centre, not the spawns)
 //   * spawn halls     roofed 16 x 8 m maintenance (south) / generator (north) halls, two doors each (west + centre / east + centre),
-//                     interior baffles behind the doors; ROT180 pair
+//                     interior baffles behind the doors; MIR_Z pair (so both teams have identical exits and travel)
 //   * west route      two service sheds (offset doorways, windows with 1.0 m sills) + 3.4 m exterior passage
 //   * east route      inner broken wall (staggered gaps, one low ruin) + outer strip with staggered jersey barriers and the broken perimeter
-//   * domination      A west yard (-19, 4.8), B tower base (0, 0), C east yard (19, -4.8): A is team ALPHA's, C is team BRAVO's
-// Everything is built from a GeoItem manifest (south half + MIR_Z mirror, the ROT180 pieces separately).
+//   * domination      A west yard (-18.6, 4.8), B tower base (0, 0), C east yard (20.2, -5.4): A is team ALPHA's, C is team BRAVO's
+// Everything is built from a GeoItem manifest (south half + MIR_Z mirror; only the trench cabinets, bank ramps and under-deck cover are ROT180 pairs).
+#define private public     // the registry build function reaches Game internals (same trick as level_maptest.cpp)
 #include "level_kit.h"
 #include "mapdef.h"
 #include "pvp.h"
 #include "traversal.h"
+#undef private
+#include "level_relay.h"
 #include <cmath>
 #include <algorithm>
 
-struct RelayStats { int items = 0, colliders = 0, verts = 0, indices = 0, drawCalls = 0, stairFlights = 0, volumes = 0, ladders = 0; };
 RelayStats g_relayStats;
-std::vector<GeoItem> relayManifest();    // exposed for the relay test
 
 namespace {
 typedef Vec3 V3;
@@ -57,10 +58,10 @@ struct Builder {
         return mk(id, GC_FLOOR, GK_SLAB, V3(cx, topY, cz), 0, V3(sx, th, sz), mat, col);
     }
     GeoItem* door(const std::string& id, float x, float z, bool alongX, float w, float h, V3 col) {
-        return mk(id, GC_DOOR, GK_DOOR, V3(x, 0, z), alongX ? 0.0f : 90.0f, V3(w, h, 0.3f), MAT_METAL, col);
+        return mk(id, GC_DOOR, GK_DOOR, V3(x, 0, z), alongX ? 0.0f : 90.0f, V3(w, h, 0.4f), MAT_METAL, col);
     }
     GeoItem* window(const std::string& id, float x, float z, bool alongX, float w, float sill, float h, V3 col) {
-        GeoItem* g = mk(id, GC_WINDOW, GK_WINDOW, V3(x, sill, z), alongX ? 0.0f : 90.0f, V3(w, h, 0.3f), MAT_WHITE, col);
+        GeoItem* g = mk(id, GC_WINDOW, GK_WINDOW, V3(x, sill, z), alongX ? 0.0f : 90.0f, V3(w, h, 0.4f), MAT_WHITE, col);
         g->flags = 0;      // open frame: pane is decoration, the sill/lintel are in the wall openings
         return g;
     }
@@ -129,52 +130,51 @@ std::vector<GeoItem> relayManifest() {
 
     // ======================================================================== spawn halls (ROT180 pair)
     size_t h0 = V.size();
-    const float HW = 8.0f, HZ0 = 17.0f, HZ1 = 25.2f, HH = 3.3f, HT = 0.3f;
-    B.wallX("rl_hs_n", -HW - 0.15f, HW + 0.15f, HZ0, HH, HT, MAT_CONCRETE, cConc, { O{ 3.0f, 4.6f, 0, 2.3f } });
-    B.wallX("rl_hs_s", -HW - 0.15f, HW + 0.15f, HZ1, HH, HT, MAT_CONCRETE, cConc);
-    B.wallZ("rl_hs_w", HZ0 + 0.15f, HZ1 - 0.15f, -HW, HH, HT, MAT_CONCRETE, cConc, { O{ 19.4f, 21.0f, 0, 2.3f } });
-    B.wallZ("rl_hs_e", HZ0 + 0.15f, HZ1 - 0.15f, HW, HH, HT, MAT_CONCRETE, cConc);
+    const float HW = 8.0f, HZ0 = 17.0f, HZ1 = 25.2f, HH = 3.3f, HT = 0.4f;
+    B.wallX("rl_hs_n", -HW - 0.2f, HW + 0.2f, HZ0, HH, HT, MAT_CONCRETE, cConc, { O{ 3.0f, 4.8f, 0, 2.3f } });
+    B.wallX("rl_hs_s", -HW - 0.2f, HW + 0.2f, HZ1, HH, HT, MAT_CONCRETE, cConc);
+    B.wallZ("rl_hs_w", HZ0 + 0.2f, HZ1 - 0.2f, -HW, HH, HT, MAT_CONCRETE, cConc, { O{ 19.3f, 21.1f, 0, 2.3f } });
+    B.wallZ("rl_hs_e", HZ0 + 0.2f, HZ1 - 0.2f, HW, HH, HT, MAT_CONCRETE, cConc);
     B.slab("rl_hs_roof", 0, (HZ0 + HZ1) * 0.5f, 16.8f, 8.6f, HH + 0.3f, 0.3f, MAT_CONCRETE, cConcD)->notes = "solid roof: nothing on the tower sees into the hall";
-    B.wallZ("rl_hs_baf_w", 18.8f, 21.6f, -6.4f, 2.4f, 0.2f, MAT_METAL, cSteel)->notes = "baffle behind the west door";
-    B.wallX("rl_hs_baf_n", 2.6f, 5.0f, 18.7f, 2.4f, 0.2f, MAT_METAL, cSteel)->notes = "baffle behind the centre door";
-    B.door("rl_hs_door_w", -HW, 20.2f, false, 1.6f, 2.3f, cYellow);
-    B.door("rl_hs_door_n", 3.8f, HZ0, true, 1.6f, 2.3f, cYellow);
+    B.wallZ("rl_hs_baf_w", 18.8f, 21.6f, -5.9f, 2.4f, 0.4f, MAT_METAL, cSteel)->notes = "baffle behind the west door";
+    B.wallX("rl_hs_baf_n", 2.6f, 5.2f, 19.3f, 2.4f, 0.4f, MAT_METAL, cSteel)->notes = "baffle behind the centre door";
+    B.door("rl_hs_door_w", -HW, 20.2f, false, 1.8f, 2.3f, cYellow);
+    B.door("rl_hs_door_n", 3.9f, HZ0, true, 1.8f, 2.3f, cYellow);
     size_t h1 = V.size();
-    mirrorRange(V, h0, h1, ROT180, "_r");
+    mirrorRange(V, h0, h1, MIR_Z, "_n");
     // interior props: south = maintenance depot, north = generator room (same footprints so the halls play the same)
     B.box("rl_hs_lockers", -6.4f, 24.55f, 2.4f, 0.7f, 1.9f, MAT_METAL, cSteel)->notes = "locker row";
     B.box("rl_hs_bench", -1.8f, 24.1f, 2.4f, 0.9f, 1.0f, MAT_WOOD, cWood)->notes = "workbench";
     B.box("rl_hs_shelf", 6.4f, 24.55f, 2.4f, 0.7f, 1.9f, MAT_METAL, cRust);
     B.box("rl_hs_crate", 1.9f, 19.9f, 1.0f, 1.0f, 1.0f, MAT_WOOD, cWood)->notes = "low cover in the hall";
     B.box("rl_hn_gen1", 6.4f, -24.4f, 2.4f, 0.9f, 1.3f, MAT_METAL, cGreen)->notes = "generator set";
-    B.box("rl_hn_gen2", 1.8f, -24.1f, 2.4f, 0.9f, 1.3f, MAT_METAL, cGreen * 0.9f);
+    B.box("rl_hn_gen2", -1.8f, -24.1f, 2.4f, 0.9f, 1.3f, MAT_METAL, cGreen * 0.9f);
     B.box("rl_hn_rack", -6.4f, -24.55f, 2.4f, 0.7f, 1.9f, MAT_METAL, cSteel);
-    B.box("rl_hn_tank", -1.9f, -19.9f, 1.0f, 1.0f, 1.0f, MAT_METAL, cRust)->notes = "fuel drum crate, low cover";
+    B.box("rl_hn_tank", 1.9f, -19.9f, 1.0f, 1.0f, 1.0f, MAT_METAL, cRust)->notes = "fuel drum crate, low cover";
 
     // ======================================================================== west: service sheds (south shed, mirrored to the north)
     size_t w0 = V.size();
-    const float SX0 = -25.0f, SX1 = -19.0f, SZ0 = 9.0f, SZ1 = 14.5f, SH = 3.0f, ST = 0.3f;
-    B.wallX("rl_sh_n", SX0 - 0.15f, SX1 + 0.15f, SZ0, SH, ST, MAT_CONCRETE, cSand, { O{ -24.2f, -22.6f, 0, 2.2f } })->notes = "north door x -24.2..-22.6";
-    B.wallX("rl_sh_s", SX0 - 0.15f, SX1 + 0.15f, SZ1, SH, ST, MAT_CONCRETE, cSand, { O{ -21.4f, -19.8f, 0, 2.2f } })->notes = "south door x -21.4..-19.8 (offset from the north door)";
-    B.wallZ("rl_sh_w", SZ0 + 0.15f, SZ1 - 0.15f, SX0, SH, ST, MAT_CONCRETE, cSand, { O{ 11.0f, 12.4f, 1.0f, 2.1f } })->notes = "window sill 1.0";
-    B.wallZ("rl_sh_e", SZ0 + 0.15f, SZ1 - 0.15f, SX1, SH, ST, MAT_CONCRETE, cSand, { O{ 10.4f, 11.8f, 1.0f, 2.1f } })->notes = "window sill 1.0";
+    const float SX0 = -25.0f, SX1 = -19.0f, SZ0 = 9.0f, SZ1 = 14.5f, SH = 3.0f, ST = 0.4f;
+    B.wallX("rl_sh_n", SX0 - 0.2f, SX1 + 0.2f, SZ0, SH, ST, MAT_CONCRETE, cSand, { O{ -24.4f, -22.4f, 0, 2.2f } })->notes = "north door x -24.4..-22.4";
+    B.wallX("rl_sh_s", SX0 - 0.2f, SX1 + 0.2f, SZ1, SH, ST, MAT_CONCRETE, cSand, { O{ -21.6f, -19.6f, 0, 2.2f } })->notes = "south door x -21.6..-19.6 (offset from the north door)";
+    B.wallZ("rl_sh_w", SZ0 + 0.2f, SZ1 - 0.2f, SX0, SH, ST, MAT_CONCRETE, cSand, { O{ 11.0f, 12.4f, 1.0f, 2.1f } })->notes = "window sill 1.0";
+    B.wallZ("rl_sh_e", SZ0 + 0.2f, SZ1 - 0.2f, SX1, SH, ST, MAT_CONCRETE, cSand, { O{ 10.4f, 11.8f, 1.0f, 2.1f } })->notes = "window sill 1.0";
     B.slab("rl_sh_roof", (SX0 + SX1) * 0.5f, (SZ0 + SZ1) * 0.5f, 6.5f, 5.9f, SH + 0.3f, 0.3f, MAT_METAL, cRust * 0.8f)->notes = "corrugated roof (not reachable)";
-    B.door("rl_sh_door_n", -23.4f, SZ0, true, 1.6f, 2.2f, cYellow);
-    B.door("rl_sh_door_s", -20.6f, SZ1, true, 1.6f, 2.2f, cYellow);
+    B.door("rl_sh_door_n", -23.4f, SZ0, true, 2.0f, 2.2f, cYellow);
+    B.door("rl_sh_door_s", -20.6f, SZ1, true, 2.0f, 2.2f, cYellow);
     B.window("rl_sh_win_w", SX0, 11.7f, false, 1.4f, 1.0f, 1.1f, V3(0.55f, 0.75f, 0.85f));
     B.window("rl_sh_win_e", SX1, 11.1f, false, 1.4f, 1.0f, 1.1f, V3(0.55f, 0.75f, 0.85f));
     B.box("rl_sh_bench", -20.6f, 9.9f, 2.2f, 0.9f, 1.0f, MAT_WOOD, cWood)->notes = "workbench inside, east of the north door";
-    B.box("rl_sh_cab", -24.3f, 13.3f, 0.9f, 1.8f, 1.9f, MAT_METAL, cSteel)->notes = "tool cabinet, south-west corner";
-    B.box("rl_sh_crate", -22.0f, 12.3f, 0.9f, 0.9f, 0.9f, MAT_WOOD, cWood);
+    B.box("rl_sh_cab", -24.4f, 13.6f, 0.9f, 1.8f, 1.9f, MAT_METAL, cSteel)->notes = "tool cabinet, south-west corner";
+    B.box("rl_sh_crate", -19.9f, 12.9f, 0.8f, 0.8f, 0.9f, MAT_WOOD, cWood);
     // west yard (domination A) cover and passage cover
-    B.mk("rl_wy_sand", GC_COVER, GK_SANDBAG_CLUSTER, V3(-15.8f, 0, 6.6f), 0, V3(3, 1, 3), MAT_WHITE, V3(0.6f, 0.55f, 0.4f))->param = 0;
-    B.mk("rl_wy_crate1", GC_COVER, GK_CRATE, V3(-22.2f, 0, 5.6f), 20, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, cWood);
-    B.mk("rl_wy_crate2", GC_COVER, GK_CRATE, V3(-23.5f, 0, 6.9f), -10, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, cWood * 0.9f);
+    B.mk("rl_wy_sand", GC_COVER, GK_SANDBAG_CLUSTER, V3(-22.6f, 0, 3.4f), 0, V3(3, 1, 3), MAT_WHITE, V3(0.6f, 0.55f, 0.4f))->param = 0;
+    B.mk("rl_wy_crate1", GC_COVER, GK_CRATE, V3(-20.4f, 0, 5.8f), 20, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, cWood);
+    B.mk("rl_wy_crate2", GC_COVER, GK_CRATE, V3(-21.4f, 0, 7.2f), -10, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, cWood * 0.9f);
     B.mk("rl_wy_jersey", GC_COVER, GK_JERSEY, V3(-18.6f, 0, 2.9f), 90, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
-    B.mk("rl_wy_car", GC_COVER, GK_CAR, V3(-16.6f, 0, 11.4f), 90, V3(4.8f, 1.7f, 1.9f), MAT_METAL, V3(0.62f, 0.52f, 0.24f))->param = 1;
-    B.mk("rl_wy_barrel", GC_PROP, GK_BARREL, V3(-14.4f, 0, 9.6f), 0, V3(0.6f, 0.9f, 0.6f), MAT_METAL, cRust)->param = 1;
-    B.mk("rl_wp_crate1", GC_COVER, GK_CRATE, V3(-27.4f, 0, 7.4f), 15, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, cWood)->notes = "passage cover (passage 3.35 m wide)";
-    B.mk("rl_wp_crate2", GC_COVER, GK_CRATE, V3(-27.0f, 0, 15.6f), -20, V3(1.1f, 1.1f, 1.1f), MAT_WOOD, cWood);
+    B.mk("rl_wy_car", GC_COVER, GK_CAR, V3(-16.0f, 0, 11.4f), 0, V3(4.8f, 1.7f, 1.9f), MAT_METAL, V3(0.62f, 0.52f, 0.24f))->param = 1;
+    B.box("rl_wp_pan_a", -27.75f, 5.5f, 1.5f, 0.3f, 2.2f, MAT_METAL, cSteel, GC_COVER)->notes = "passage chicane: screen on the wall side, 1.85 m gap towards the shed";
+    B.box("rl_wp_pan_b", -25.9f, 17.0f, 1.5f, 0.3f, 2.2f, MAT_METAL, cTeal, GC_COVER)->notes = "passage chicane: screen on the shed side, gap towards the wall";
     // hall west yard (corner room west of the spawn hall)
     B.mk("rl_wh_cont", GC_COVER, GK_CONTAINER, V3(-18.0f, 0, 21.5f), 0, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cTeal)->notes = "closed container, 3.3 m lane north, 2.5 m south";
     B.mk("rl_wh_jersey", GC_COVER, GK_JERSEY, V3(-12.4f, 0, 19.0f), 0, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
@@ -192,28 +192,28 @@ std::vector<GeoItem> relayManifest() {
     B.wallZ("rl_ew_2", 12.5f, 14.5f, EW, 2.2f, ET, MAT_CONCRETE, cConcD)->notes = "stub";
     B.wallZ("rl_ew_3", 14.5f, 16.5f, EW, 1.1f, ET, MAT_CONCRETE, cConcD * 0.9f)->notes = "collapsed low ruin (cover, mantle height)";
     B.wallZ("rl_ew_4", 19.5f, 25.0f, EW, 2.6f, ET, MAT_CONCRETE, cConcD);
-    B.mk("rl_eb_j1", GC_COVER, GK_JERSEY, V3(23.4f, 0, 8.0f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc)->notes = "staggered barrier";
-    B.mk("rl_eb_j2", GC_COVER, GK_JERSEY, V3(26.4f, 0, 12.0f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
+    B.wallX("rl_eb_w1", 21.4f, 24.8f, 8.0f, 2.4f, 0.4f, MAT_CONCRETE, cConcD * 0.95f)->notes = "collapsed wall chunk, gap towards the outer wall";
+    B.wallX("rl_eb_w2", 24.9f, 28.4f, 12.0f, 2.4f, 0.4f, MAT_CONCRETE, cConcD * 0.9f)->notes = "collapsed wall chunk, gap towards the inner wall (staggered)";
+    B.wallX("rl_eb_w3", 21.4f, 25.0f, 21.0f, 2.4f, 0.4f, MAT_CONCRETE, cConcD * 0.95f)->notes = "collapsed wall chunk";
+    B.box("rl_ey_cab", 18.6f, 8.6f, 1.4f, 1.4f, 2.2f, MAT_METAL, cTeal)->notes = "relay cabinet: tall cover and a sightline break in the east yard";
     B.mk("rl_eb_j3", GC_COVER, GK_JERSEY, V3(23.4f, 0, 16.5f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
-    B.mk("rl_eb_j4", GC_COVER, GK_JERSEY, V3(26.4f, 0, 21.0f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
     B.mk("rl_eb_j5", GC_COVER, GK_JERSEY, V3(24.0f, 0, 3.4f), 90, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
     B.mk("rl_eb_sand", GC_COVER, GK_SANDBAG_CLUSTER, V3(25.8f, 0, 5.8f), 180, V3(3, 1, 3), MAT_WHITE, V3(0.6f, 0.55f, 0.4f))->param = 2;
     B.mk("rl_eb_cont", GC_COVER, GK_CONTAINER, V3(16.5f, 0, 14.0f), 90, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cRust)->notes = "east lane container, gaps 2.3 m west / 3 m east";
     B.mk("rl_ey_jersey", GC_COVER, GK_JERSEY, V3(16.2f, 0, 3.6f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc)->notes = "east yard (domination C) cover";
-    B.box("rl_ey_gen", 15.4f, 7.4f, 2.2f, 1.2f, 1.5f, MAT_METAL, cGreen)->notes = "diesel generator";
-    B.mk("rl_ey_crate1", GC_COVER, GK_CRATE, V3(18.6f, 0, 6.0f), 30, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, cWood);
-    B.mk("rl_ey_crate2", GC_COVER, GK_CRATE, V3(19.8f, 0, 7.1f), -5, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, cWood * 0.9f);
-    B.mk("rl_ey_barrel", GC_PROP, GK_BARREL, V3(14.2f, 0, 10.4f), 0, V3(0.6f, 0.9f, 0.6f), MAT_METAL, cRed)->param = 2;
+    B.mk("rl_ey_crate2", GC_COVER, GK_CRATE, V3(19.6f, 0, 6.8f), -5, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, cWood * 0.9f);
     B.box("rl_ey_spool", 12.0f, 21.4f, 1.3f, 1.3f, 0.8f, MAT_WOOD, cWood * 0.9f);
     B.mk("rl_eh_cont", GC_COVER, GK_CONTAINER, V3(14.0f, 0, 22.0f), 90, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cSteel)->notes = "south-east pocket container";
-    B.mk("rl_eh_jersey", GC_COVER, GK_JERSEY, V3(18.4f, 0, 19.2f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
     size_t x1 = V.size();
     mirrorRange(V, x0, x1, MIR_Z, "_n");
 
     // ======================================================================== forecourt cover between the halls and the pad (south half, mirrored)
     size_t f0 = V.size();
-    B.mk("rl_fc_cont1", GC_COVER, GK_CONTAINER, V3(-9.5f, 0, 14.6f), 0, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cGreen)->notes = "forecourt container, west of the stairs";
+    B.mk("rl_fc_cont1", GC_COVER, GK_CONTAINER, V3(-9.5f, 0, 15.2f), 0, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cGreen)->notes = "forecourt container, west of the stairs";
     B.box("rl_fc_gen", 4.2f, 11.4f, 2.4f, 1.6f, 2.0f, MAT_METAL, cTeal)->notes = "transformer cabinet east of the stairs";
+    B.box("rl_wl_tank", -13.5f, 5.0f, 1.4f, 1.4f, 2.2f, MAT_METAL, cSand * 0.9f)->notes = "storage tank, west lane";
+    B.box("rl_el_tank", 13.5f, 5.0f, 1.4f, 1.4f, 2.2f, MAT_METAL, cSand * 0.9f)->notes = "storage tank, east lane";
+    B.box("rl_fc_cab", 9.4f, 11.8f, 1.4f, 1.4f, 2.2f, MAT_METAL, cRust)->notes = "relay cabinet east of the spawn hall";
     B.mk("rl_fc_jersey1", GC_COVER, GK_JERSEY, V3(-3.8f, 0, 15.0f), 90, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
     B.mk("rl_fc_jersey2", GC_COVER, GK_JERSEY, V3(5.8f, 0, 15.4f), 90, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
     B.mk("rl_fc_crate", GC_COVER, GK_CRATE, V3(-2.4f, 0, 10.6f), 25, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, cWood);
@@ -222,9 +222,9 @@ std::vector<GeoItem> relayManifest() {
     mirrorRange(V, f0, f1, MIR_Z, "_n");
 
     // ======================================================================== volumes
-    { auto* v = B.mk("rl_dom_a", GC_VOLUME, GK_VOL_DOM, V3(-19.0f, 1.0f, 4.8f), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; v->notes = "domination A, west yard, ALPHA side"; }
+    { auto* v = B.mk("rl_dom_a", GC_VOLUME, GK_VOL_DOM, V3(-18.6f, 1.0f, 4.8f), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; v->notes = "domination A, west yard, ALPHA side"; }
     { auto* v = B.mk("rl_dom_b", GC_VOLUME, GK_VOL_DOM, V3(0, 1.0f, 0), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; v->notes = "domination B, tower base / trench"; }
-    { auto* v = B.mk("rl_dom_c", GC_VOLUME, GK_VOL_DOM, V3(19.0f, 1.0f, -4.8f), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; v->notes = "domination C, east yard, BRAVO side"; }
+    { auto* v = B.mk("rl_dom_c", GC_VOLUME, GK_VOL_DOM, V3(20.2f, 1.0f, -5.4f), 0, V3(9, 2, 9), MAT_WHITE, V3(1, 1, 1)); v->flags = 0; v->notes = "domination C, east yard, BRAVO side"; }
     { auto* v = B.mk("rl_safe_s", GC_VOLUME, GK_VOL_SAFE, V3(0, 1.6f, 21.1f), 0, V3(16, 3.2f, 8), MAT_WHITE, V3(0, 1, 0)); v->flags = 0; }
     { auto* v = B.mk("rl_safe_n", GC_VOLUME, GK_VOL_SAFE, V3(0, 1.6f, -21.1f), 0, V3(16, 3.2f, 8), MAT_WHITE, V3(0, 1, 0)); v->flags = 0; }
     // beyond the broken perimeter / outside the compound: the site sits on a ridge, anything past the wall falls
@@ -289,9 +289,11 @@ void buildLevelRelay(Game& g) {
     k.boxM(MAT_WHITE, Mat4::translation(V3(0, PLAT + MAST + 0.2f, 0)), V3(0.3f, 0.3f, 0.3f), V3(2.2f, 0.25f, 0.2f), 1.0f);   // red beacon
     k.boxM(MAT_WHITE, Mat4::translation(V3(1.55f, PLAT + 0.25f, 1.55f)), V3(0.15f, 0.15f, 0.15f), V3(2.0f, 0.3f, 0.2f), 1.0f);
     // tower base plates (original signage): hazard stripes on the columns, panel plates on the deck, number plate by each stair
+    for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
+        k.poster(V3(sx * 5.6f, 2.0f, sz * 5.28f), sz > 0 ? 3 : 2, 0.5f, 1.2f, V3(0.9f, 0.7f, 0.1f), 1.0f);      // hazard plate on every deck column
+        k.poster(V3(sx * 5.6f, 3.0f, sz * 5.28f), sz > 0 ? 3 : 2, 0.5f, 0.3f, V3(0.1f, 0.1f, 0.12f), 1.0f);
+    }
     for (int s = -1; s <= 1; s += 2) {
-        k.poster(V3(-0.95f, 2.6f, s * 7.92f), s > 0 ? 3 : 2, 0.6f, 1.6f, V3(0.9f, 0.7f, 0.1f), 1.0f);
-        k.poster(V3(0.95f, 2.6f, s * 7.92f), s > 0 ? 3 : 2, 0.6f, 1.6f, V3(0.1f, 0.1f, 0.12f), 1.0f);
         k.poster(V3(0, DECK - 0.15f, s * 6.16f), s > 0 ? 3 : 2, 4.0f, 0.3f, s > 0 ? V3(0.2f, 0.45f, 0.75f) : V3(0.9f, 0.45f, 0.12f), 1.0f);   // deck fascia, ALPHA blue / BRAVO orange
         k.poster(V3(0, DECK - 0.15f, -s * 6.16f), s > 0 ? 2 : 3, 4.0f, 0.3f, s > 0 ? V3(0.9f, 0.45f, 0.12f) : V3(0.2f, 0.45f, 0.75f), 1.0f);
     }
@@ -300,14 +302,14 @@ void buildLevelRelay(Game& g) {
         k.poster(V3(s * 5.58f, 1.9f, 0.0f), s > 0 ? 0 : 1, 3.0f, 0.4f, V3(0.9f, 0.78f, 0.15f), 1.0f);
     }
     // ---- hall + shed + yard signage (blocks of colour: no text)
-    k.poster(V3(0.0f, 2.55f, 16.84f), 3, 3.0f, 0.5f, V3(0.2f, 0.45f, 0.75f), 1.0f);       // ALPHA hall plate over the centre door side
-    k.poster(V3(0.0f, 2.55f, -16.84f), 2, 3.0f, 0.5f, V3(0.9f, 0.45f, 0.12f), 1.0f);      // BRAVO hall plate
-    k.poster(V3(-7.84f, 2.55f, 20.2f), 1, 1.8f, 0.4f, V3(0.9f, 0.78f, 0.15f), 1.0f);
-    k.poster(V3(7.84f, 2.55f, -20.2f), 0, 1.8f, 0.4f, V3(0.9f, 0.78f, 0.15f), 1.0f);
+    k.poster(V3(0.0f, 2.55f, 16.78f), 3, 3.0f, 0.5f, V3(0.2f, 0.45f, 0.75f), 1.0f);       // ALPHA hall plate over the centre door side
+    k.poster(V3(0.0f, 2.55f, -16.78f), 2, 3.0f, 0.5f, V3(0.9f, 0.45f, 0.12f), 1.0f);      // BRAVO hall plate
+    k.poster(V3(-8.23f, 2.55f, 20.2f), 1, 1.8f, 0.4f, V3(0.9f, 0.78f, 0.15f), 1.0f);
+    k.poster(V3(-8.23f, 2.55f, -20.2f), 1, 1.8f, 0.4f, V3(0.9f, 0.78f, 0.15f), 1.0f);
     for (int s = -1; s <= 1; s += 2) {
-        k.poster(V3(-22.0f, 2.45f, s * 8.84f), s > 0 ? 3 : 2, 2.4f, 0.45f, V3(0.9f, 0.78f, 0.15f), 1.0f);       // shed plate
-        k.poster(V3(-22.0f, 2.2f, s * 8.83f), s > 0 ? 3 : 2, 1.0f, 0.1f, V3(0.12f, 0.12f, 0.12f), 1.0f);
-        k.poster(V3(20.74f, 2.0f, s * 7.8f), 1, 2.4f, 0.5f, V3(0.75f, 0.2f, 0.18f), 1.0f);                         // east wall warning plate
+        k.poster(V3(-22.0f, 2.45f, s * 8.78f), s > 0 ? 3 : 2, 2.4f, 0.45f, V3(0.9f, 0.78f, 0.15f), 1.0f);       // shed plate
+        k.poster(V3(-22.0f, 2.2f, s * 8.77f), s > 0 ? 3 : 2, 1.0f, 0.1f, V3(0.12f, 0.12f, 0.12f), 1.0f);
+        k.poster(V3(20.72f, 2.0f, s * 7.8f), 1, 2.4f, 0.5f, V3(0.75f, 0.2f, 0.18f), 1.0f);                         // east wall warning plate
         k.sign(V3(-24.0f, 0, s * 3.4f), 0, 2.2f, V3(0.9f, 0.78f, 0.15f), V3(0.1f, 0.1f, 0.1f));                   // yard signs
         k.sign(V3(22.5f, 0, s * 1.2f), 1, 2.2f, V3(0.75f, 0.2f, 0.18f), V3(0.1f, 0.1f, 0.1f));
     }
@@ -315,8 +317,8 @@ void buildLevelRelay(Game& g) {
     auto line = [&](float x, float z, float sx, float sz, V3 c) { k.plane(MAT_WHITE, V3(x, 0, z), sx, sz, c, 1.0f, 0.03f); };
     for (int s = -1; s <= 1; s += 2) {
         line(0, s * 14.5f, 14.0f, 0.15f, V3(1.1f, 0.9f, 0.3f));
-        line(-19.0f, s * 4.8f, 7.0f, 0.15f, V3(1.1f, 0.9f, 0.3f)); line(-19.0f, s * 4.8f, 0.15f, 7.0f, V3(1.1f, 0.9f, 0.3f));   // A mark
-        line(19.0f, s * 4.8f, 7.0f, 0.15f, V3(1.1f, 0.9f, 0.3f)); line(19.0f, s * 4.8f, 0.15f, 7.0f, V3(1.1f, 0.9f, 0.3f));
+        line(-18.6f, s * 4.8f, 7.0f, 0.15f, V3(1.1f, 0.9f, 0.3f)); line(-18.6f, s * 4.8f, 0.15f, 7.0f, V3(1.1f, 0.9f, 0.3f));   // A mark
+        line(20.2f, s * 5.4f, 7.0f, 0.15f, V3(1.1f, 0.9f, 0.3f)); line(20.2f, s * 5.4f, 0.15f, 7.0f, V3(1.1f, 0.9f, 0.3f));
         k.plane(MAT_WHITE, V3(-8.0f * s, 0, 12.0f * s), 3.2f, 2.2f, V3(0.13f, 0.13f, 0.14f), 1.0f, 0.025f);
         k.plane(MAT_WHITE, V3(17.0f * s, 0, -9.0f * s), 2.6f, 1.8f, V3(0.14f, 0.14f, 0.15f), 1.0f, 0.025f);
     }
@@ -356,16 +358,16 @@ void relayDefine(MapDef& d, int id) {
     // hard dry daylight: high sun, warm white, light dusty haze
     d.light = { Vec3(0.74f, 0.70f, 0.62f), 0.0050f, normalize(Vec3(-0.32f, 0.80f, 0.50f)), Vec3(1.55f, 1.40f, 1.12f), Vec3(0.27f, 0.28f, 0.30f), 0.0f, false, 0, 1.0f, 9.0f, 1.0f };
     d.modes = MM_COOP_ALL | MM_TDM | MM_FFA | MM_DOM;
-    const Vec3 a[6] = { {-4.5f, 0, 22.6f}, {-2.2f, 0, 21.4f}, {0.4f, 0, 22.6f}, {3.0f, 0, 21.8f}, {5.6f, 0, 22.8f}, {-1.0f, 0, 19.9f} };
-    for (auto& p : a) { d.teamA.push_back(p); d.teamB.push_back(Vec3(-p.x, p.y, -p.z)); }
+    const Vec3 a[6] = { {-1.0f, 0, 19.9f}, {-2.2f, 0, 21.8f}, {0.4f, 0, 22.8f}, {3.0f, 0, 21.8f}, {5.6f, 0, 22.8f}, {-4.5f, 0, 22.6f} };
+    for (auto& p : a) { d.teamA.push_back(p); d.teamB.push_back(Vec3(p.x, p.y, -p.z)); }
     d.playerSpawn = d.teamA[0];
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0];
     d.lanSpawns[2] = d.teamA[1]; d.lanSpawns[3] = d.teamB[1]; d.lanSpawns[4] = d.teamA[2]; d.lanSpawns[5] = d.teamB[2];
     d.lanSpawns[6] = d.teamA[3]; d.lanSpawns[7] = d.teamB[3]; d.lanSpawns[8] = d.teamA[4];
     // free-for-all / co-op wave candidates: halls, both lanes, yards, forecourts, trench mouths
-    d.ffaSpawns = { {-4.5f, 0, -22.6f}, {4.5f, 0, 22.6f}, {-27.0f, 0, 3.0f}, {27.0f, 0, -3.0f}, {-24.0f, 0, -22.0f}, {26.0f, 0, 19.0f},
-                    {-14.0f, 0, -16.0f}, {19.0f, 0, 12.5f}, {-14.0f, 0, 3.0f}, {14.0f, 0, -3.0f}, {-22.0f, 0, -11.0f}, {-2.0f, 0, -14.0f} };
-    d.domPoints = { Vec3(-19.0f, 0, 4.8f), Vec3(0, 0, 0), Vec3(19.0f, 0, -4.8f) };
+    d.ffaSpawns = { {-4.5f, 0, -22.6f}, {11.0f, 0, 20.0f}, {-27.0f, 0, 3.0f}, {27.0f, 0, -3.0f}, {-24.0f, 0, -22.0f}, {26.0f, 0, 19.0f},
+                    {-14.0f, 0, -16.0f}, {19.0f, 0, 12.5f}, {-14.0f, 0, 3.0f}, {15.5f, 0, -0.2f}, {-23.0f, 0, -11.5f}, {-5.5f, 0, -13.0f} };
+    d.domPoints = { Vec3(-18.6f, 0, 4.8f), Vec3(0, 0, 0), Vec3(20.2f, 0, -5.4f) };
     d.meta = { "amb_relay_wind_hum", "thumb_relay", "Dry relay station: a trench through the pad, a climbable tower, sheds west and a broken wall east.", "small|vertical|day" };
     PvpRules r;
     r.modeMask = 7;

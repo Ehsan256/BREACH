@@ -644,13 +644,20 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         extern int runMapTests(Game&);
         return runMapTests(*this) ? 1 : 0;
     }
+    if (cmdline && strstr(cmdline, "--relaytest")) { extern int runRelayTests(Game&); return runRelayTests(*this) ? 1 : 0; }   // RELAY TOWER map test (level_relay_test.cpp)
+    if (cmdline && strstr(cmdline, "--raidtest")) { extern int runRaidTests(Game&); return runRaidTests(*this) ? 1 : 0; }   // SALTWIND VILLA map test (level_raid_test.cpp)
     if (cmdline && strstr(cmdline, "--traveltest")) {   // headless ladder / kill volume / collider flag / water / debris test (traversal.cpp)
         return runTraversalTests() ? 1 : 0;
     }
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
+    if (cmdline && strstr(cmdline, "--nuketowntest")) { extern int runNuketownTests(Game&); return runNuketownTests(*this) ? 1 : 0; }   // ELM COURT checks (nuketown_test.cpp)
     if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)
     if (cmdline && strstr(cmdline, "--standofftest")) { extern int runStandoffTests(Game&); return runStandoffTests(*this) ? 1 : 0; }   // ASHFORD JUNCTION checks (standoff_test.cpp)
+    if (cmdline && strstr(cmdline, "--sumtest")) { extern int runSummitTests(Game&); return runSummitTests(*this) ? 1 : 0; }   // HOARFROST STATION checks (level_summit_test.cpp)
+    if (cmdline && strstr(cmdline, "--swtest")) { extern int runSkyworksTests(Game&); return runSkyworksTests(*this) ? 1 : 0; }   // GIRDERLINE checks (level_skyworks_test.cpp)
     if (cmdline && strstr(cmdline, "--oqtest")) { extern int runOldQuarterTests(Game&); return runOldQuarterTests(*this) ? 1 : 0; }   // HALDEN ROW checks (level_oldquarter_test.cpp)
+    if (cmdline && strstr(cmdline, "--termtest")) { extern int runTerminalTests(Game&); return runTerminalTests(*this) ? 1 : 0; }   // HALVERN GATES checks (level_terminal_test.cpp)
+    if (cmdline && strstr(cmdline, "--shoothousetest")) { extern int runShoothouseTests(Game&); return runShoothouseTests(*this) ? 1 : 0; }   // THREE LANES YARD checks (level_shoothouse_test.cpp)
     if (cmdline && strstr(cmdline, "--stairtest")) {    // headless stair / landing test (stair_test.cpp), results in mw4.log
         extern int runStairTests(Game&);
         return runStairTests(*this) ? 1 : 0;

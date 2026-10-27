@@ -195,7 +195,7 @@ void westHalf(Builder& B, int v) {
     // ================================================================ NW: POST OFFICE (single storey) x -9..-2, z -21..-12
     {
         std::vector<Op> g = { { 1, -6.2f, -4.4f, 0, 2.3f }, { 1, -8.4f, -7.0f, 1.0f, 2.3f }, { 1, -3.6f, -2.6f, 1.0f, 2.3f },
-                              { 2, -17.6f, -15.8f, 0, 2.3f }, { 0, -5.9f, -4.3f, 0, 2.3f }, { 3, -17.2f, -15.4f, 0, 2.3f }, { 3, -20.0f, -19.0f, 1.0f, 2.2f } };
+                              { 2, -17.6f, -15.8f, 0, 2.3f }, { 0, -5.9f, -4.3f, 0, 2.3f }, { 3, -13.8f, -12.4f, 0, 2.3f }, { 3, -20.0f, -19.0f, 1.0f, 2.2f } };
         B.shell("so_post", -9, -21, -2, -12, 0, 3.4f, 0.35f, MAT_CONCRETE, w ? brickR : sage, trimW, g);
         B.slab("so_post_fl", -8.9f, -20.9f, -2.1f, -12.1f, 0.03f, 0.2f, MAT_WOOD, wood * 0.85f, true);
         B.slab("so_post_roof", -9.25f, -21.25f, -1.75f, -11.75f, 3.7f, 0.3f, MAT_CONCRETE, roofC);
@@ -227,6 +227,12 @@ void westHalf(Builder& B, int v) {
         B.box("so_house_bed1", -26.0f, 14.0f, 1.0f, 0.7f, 2.0f, MAT_WOOD, woodD, 3.2f);
         B.box("so_house_bed2", -19.0f, 13.5f, 1.0f, 0.7f, 2.0f, MAT_WOOD, woodD, 3.2f);
         B.box("so_house_dresser", -18.0f, 19.8f, 0.6f, 1.0f, 1.8f, MAT_WOOD, wood, 3.2f);
+        B.wall("so_house_part", true, 15.6f, -27.83f, -17.17f, 0, 3.2f, 0.2f, MAT_CONCRETE, houseC * 0.95f, trimW, { { 0, -27.4f, -25.9f, 0, 2.3f } });
+        B.box("so_garden_shed", -18.4f, 9.7f, 1.8f, 2.4f, 2.4f, MAT_WOOD, woodD)->notes = "tool shed in the front garden, solid";
+        B.box("so_hedge", -7.5f, 8.5f, 0.8f, 2.2f, 5.0f, MAT_GROUND, V3(0.26f, 0.40f, 0.22f))->notes = "tall clipped hedge, breaks the south sidewalk sightline";
+        B.box("so_kiosk", -15.2f, -9.2f, 2.4f, 2.6f, 4.8f, MAT_WOOD, V3(0.52f, 0.34f, 0.24f))->notes = "newspaper kiosk on the north sidewalk, solid; pedestrians pass on the road side";
+        B.box("so_stub_n", -18.0f, -26.9f, 0.4f, 2.4f, 3.3f, MAT_CONCRETE, wallBrick)->notes = "brick gate pillar wall, breaks the north lane sightline";
+        B.box("so_stub_s", -30.0f, 26.25f, 0.4f, 2.4f, 3.5f, MAT_CONCRETE, wallBrick)->notes = "brick gate pillar wall at the cemetery corridor";
         // front garden: low picket fence with a gate gap
         B.mk("so_house_fence", GC_COVER, GK_FENCE, V3(-22.5f, 0, 8.2f), 0, V3(11.0f, 1.0f, 0.1f), MAT_WOOD, trimW)->ops = { { 5.0f, 7.2f, 0, 1.0f } };
     }
@@ -310,7 +316,7 @@ void westHalf(Builder& B, int v) {
         B.box("so_ly_logs", -22.0f, -30.0f, 3.6f, 0.9f, 1.0f, MAT_WOOD, wood * 0.85f);
         M("so_ly_truck", GC_COVER, GK_CAR, V3(-8.0f, 0, -29.8f), 90, V3(7.6f, 2.6f, 2.5f), MAT_METAL, V3(0.40f, 0.44f, 0.34f))->param = 4;
         B.box("so_ly_hay1", -15.0f, -27.0f, 1.2f, 1.1f, 1.6f, MAT_SAND, hay); B.box("so_ly_hay2", -13.6f, -26.0f, 1.2f, 1.1f, 1.6f, MAT_SAND, hay * 0.93f);
-        B.box("so_ly_hay3", -16.5f, -33.2f, 1.2f, 2.2f, 1.6f, MAT_SAND, hay * 0.9f)->notes = "double-stacked hay";
+        B.box("so_ly_hay3", -16.5f, -32.8f, 1.2f, 2.2f, 2.6f, MAT_SAND, hay * 0.9f)->notes = "double-stacked hay";
         M("so_ly_jersey1", GC_COVER, GK_JERSEY, V3(-3.8f, 0, -27.0f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, conc);
         M("so_ly_jersey2", GC_COVER, GK_JERSEY, V3(-3.8f, 0, -32.0f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, conc);
         // east side of the feed lane / alley between store and post office
@@ -325,6 +331,9 @@ void westHalf(Builder& B, int v) {
         M("so_rd_truck", GC_COVER, GK_CAR, V3(-30.0f, 0, -2.4f), 0, V3(2.5f, 2.6f, 7.6f), MAT_METAL, V3(0.50f, 0.50f, 0.46f))->param = 4;
         M("so_rd_van", GC_COVER, GK_CAR, V3(-19.0f, 0, 2.2f), 0, V3(2.0f, 2.1f, 4.8f), MAT_METAL, V3(0.62f, 0.60f, 0.52f))->param = 2;
         M("so_rd_van2", GC_COVER, GK_CAR, V3(-12.0f, 0, -4.4f), 0, V3(2.0f, 2.1f, 4.8f), MAT_METAL, V3(0.36f, 0.42f, 0.50f))->param = 2;
+        B.box("so_rd_wagon", -9.8f, 0.9f, 2.2f, 0.8f, 5.4f, MAT_WOOD, woodD)->notes = "hay wagon bed (road cover)";
+        B.box("so_rd_wagon_hay", -9.8f, 0.9f, 2.0f, 1.4f, 5.0f, MAT_SAND, hay * 0.95f, 0.8f)->notes = "hay load, tall cover on the road";
+        for (int s = 0; s < 2; s++) for (int t = 0; t < 2; t++) { char id[24]; snprintf(id, sizeof id, "so_rd_wheel%d%d", s, t); B.deco(id, -9.8f + (s ? 1.2f : -1.2f), 0.0f, -1.2f + t * 4.2f, 0.2f, 0.9f, 0.9f, MAT_WOOD, woodD * 0.8f); }
         M("so_rd_jersey1", GC_COVER, GK_JERSEY, V3(-24.0f, 0, 0.2f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, conc);
         M("so_rd_jersey2", GC_COVER, GK_JERSEY, V3(-24.0f, 0, -4.8f), 0, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, conc);
         M("so_rd_sand", GC_COVER, GK_SANDBAG_CLUSTER, V3(-37.0f, 0, -4.2f), 180, V3(3, 1, 3), MAT_WHITE, V3(0.6f, 0.55f, 0.4f))->param = 0;
@@ -346,12 +355,12 @@ void westHalf(Builder& B, int v) {
         B.ex(X_LAMP, V3(-30.0f, 0, 5.0f), PI_, 6.0f); B.ex(X_LAMP, V3(-8.0f, 0, 5.0f), PI_, 6.0f);
         B.ex(X_PUDDLE, V3(-16.0f, 0, -2.0f), 0.4f, 1.8f, 1.0f); B.ex(X_PUDDLE, V3(-35.0f, 0, 1.0f), 1.0f, 1.4f, 0.9f);
         // posters / signage (original)
-        B.ex(X_POSTER, V3(-22.4f, 4.9f, -11.8f), 0, 7.0f, 0.9f, 2, w ? V3(0.20f, 0.46f, 0.56f) : V3(0.78f, 0.30f, 0.22f));
-        B.ex(X_POSTER, V3(-22.4f, 4.9f, -11.79f), 0, 5.2f, 0.3f, 2, V3(0.95f, 0.92f, 0.78f));
-        B.ex(X_POSTER, V3(-29.2f, 2.0f, -20.0f), 0, 3.0f, 2.0f, 1, V3(0.84f, 0.62f, 0.20f));
-        B.ex(X_POSTER, V3(-22.5f, 4.9f, 10.8f), 0, 6.0f, 0.8f, 3, w ? V3(0.52f, 0.30f, 0.22f) : V3(0.22f, 0.40f, 0.34f));
-        B.ex(X_POSTER, V3(-5.4f, 3.0f, -11.82f), 0, 3.6f, 0.6f, 2, V3(0.22f, 0.38f, 0.60f));
-        B.ex(X_POSTER, V3(-6.5f, 2.0f, 13.3f), 0, 2.0f, 1.2f, 2, V3(0.78f, 0.26f, 0.22f));
+        B.ex(X_POSTER, V3(-22.4f, 5.85f, -11.8f), 0, 7.0f, 0.5f, 2, w ? V3(0.20f, 0.46f, 0.56f) : V3(0.78f, 0.30f, 0.22f));
+        B.ex(X_POSTER, V3(-22.4f, 5.85f, -11.79f), 0, 4.6f, 0.2f, 2, V3(0.95f, 0.92f, 0.78f));
+        B.ex(X_POSTER, V3(-29.2f, 2.0f, -15.5f), 0, 2.6f, 1.8f, 1, V3(0.84f, 0.62f, 0.20f));
+        B.ex(X_POSTER, V3(-22.5f, 5.85f, 10.8f), 0, 6.0f, 0.5f, 3, w ? V3(0.52f, 0.30f, 0.22f) : V3(0.22f, 0.40f, 0.34f));
+        B.ex(X_POSTER, V3(-5.4f, 3.0f, -11.8f), 0, 3.6f, 0.5f, 2, V3(0.22f, 0.38f, 0.60f));
+        B.ex(X_POSTER, V3(-9.8f, 2.0f, 12.83f), 0, 1.8f, 1.2f, 3, V3(0.78f, 0.26f, 0.22f));
         B.ex(X_POSTER, V3(-42.0f, 1.9f, 11.8f), 0, 2.4f, 1.4f, 3, V3(0.30f, 0.50f, 0.30f));
         // hedges / bushes
         B.ex(X_BUSH, V3(-27.0f, 0, 9.0f), 0, 0.9f, 0, 0, V3(0.30f, 0.44f, 0.24f)); B.ex(X_BUSH, V3(-18.5f, 0, 9.2f), 0, 0.9f, 0, 0, V3(0.32f, 0.46f, 0.26f));
@@ -427,6 +436,9 @@ static void buildStandoffManifest(std::vector<GeoItem>& out, std::vector<Extra>&
     G.mk("so_per_s", GC_WALL, GK_WALL, V3(0, 0, 36.5f), 0, V3(96, 3.8f, 1.0f), MAT_CONCRETE, pw);
     G.mk("so_per_w", GC_WALL, GK_WALL, V3(-46.5f, 0, 0), 90, V3(72, 3.8f, 1.0f), MAT_CONCRETE, pw);
     G.mk("so_per_e", GC_WALL, GK_WALL, V3(46.5f, 0, 0), 90, V3(72, 3.8f, 1.0f), MAT_CONCRETE, pw);
+    // lane cross walls at the centre line (brick, 2.4 m, 2 m gate): the quiet lanes are never one 90 m corridor
+    G.wall("so_cw_n", false, 0, -35.8f, -24.2f, 0, 2.4f, 0.3f, MAT_CONCRETE, wallBrick, trimW, { { 0, -31.5f, -29.5f, 0, 2.3f } });
+    G.wall("so_cw_s", false, 0, 24.2f, 35.8f, 0, 2.4f, 0.3f, MAT_CONCRETE, wallBrick, trimW, { { 0, 29.5f, 31.5f, 0, 2.3f } });
     // central landmark: wrecked bus + town board + water-tower legs (tower itself built in buildLevelStandoff)
     G.mk("so_bus", GC_COVER, GK_BOX, V3(1.0f, 0, 5.2f), 0, V3(9.0f, 2.8f, 2.5f), MAT_METAL, V3(0.62f, 0.56f, 0.30f))->notes = "wrecked school bus, hard cover, blocks the road sightline";
     G.mk("so_bus2", GC_COVER, GK_BOX, V3(-1.0f, 0, -5.2f), 0, V3(9.0f, 2.8f, 2.5f), MAT_METAL, V3(0.40f, 0.52f, 0.36f))->notes = "second wreck (point-symmetric partner)";
@@ -448,8 +460,8 @@ static void buildStandoffManifest(std::vector<GeoItem>& out, std::vector<Extra>&
     }
     G.ex(X_POSTER, V3(1.0f, 1.8f, 5.2f - 1.26f), 0, 3.0f, 0.6f, 3, V3(0.8f, 0.2f, 0.2f));
     G.ex(X_POSTER, V3(-1.0f, 1.8f, -5.2f + 1.26f), 0, 3.0f, 0.6f, 2, V3(0.2f, 0.4f, 0.7f));
-    G.ex(X_POSTER, V3(6.0f, 1.8f, -1.6f), 0, 3.0f, 1.6f, 1, V3(0.9f, 0.85f, 0.7f));
-    G.ex(X_POSTER, V3(-6.0f, 1.8f, 1.6f), 0, 3.0f, 1.6f, 0, V3(0.9f, 0.85f, 0.7f));
+    G.ex(X_POSTER, V3(5.99f, 1.8f, -1.6f), 0, 3.0f, 1.6f, 1, V3(0.9f, 0.85f, 0.7f));
+    G.ex(X_POSTER, V3(-5.99f, 1.8f, 1.6f), 0, 3.0f, 1.6f, 0, V3(0.9f, 0.85f, 0.7f));
 
     Builder W; westHalf(W, 0);
     Builder E; westHalf(E, 1);
@@ -490,11 +502,14 @@ void buildLevelStandoff(Game& g) {
         k.box(MAT_CONCRETE, V3(x, 6.0f + (i % 3) * 2.0f, -50.0f), V3(10.0f, 12.0f + (i % 3) * 4.0f, 9.0f), V3(0.50f, 0.50f, 0.50f), false, 8.0f);
         k.box(MAT_CONCRETE, V3(x + 3.0f, 5.0f + (i % 2) * 2.0f, 50.0f), V3(11.0f, 10.0f + (i % 2) * 4.0f, 9.0f), V3(0.48f, 0.49f, 0.50f), false, 8.0f);
     }
+    {   // frame-time proxy, logged on every build (compare with the "[level night] triangles=" line)
+        int tris = 0, draws = 0;
+        for (int i = 0; i < MAT_COUNT; i++) { int n = (int)k.mb[i].indices.size() / 3; tris += n; if (n > 0) draws++; }
+        logLine("[level standoff] triangles=%d drawcalls=%d colliders=%d", tris, draws, (int)g.colliders.size());
+    }
     k.finish(g.levelMeshes);
     g.trav.addSafetyFloor(-60, -50, 60, 50, -0.6f);
-    Vec3 es[12];
-    for (int i = 0; i < g.enemySpawnCount && i < 12; i++) es[i] = g.enemySpawns[i];
-    k.validate("standoff", g.playerSpawn, es, g.enemySpawnCount);
+    // (LevelKit::validate assumes a +-37 m map; connectivity is checked by --maptest / --standofftest on the real nav graph instead)
 }
 
 // exposed for the colliders-only unit test (standoff_test.cpp) and docs: the manifest the level is built from
@@ -512,14 +527,15 @@ MapDef makeStandoffMapDef(int id) {
     d.light = { Vec3(0.64f, 0.66f, 0.68f), 0.0055f, normalize(Vec3(-0.40f, 0.52f, 0.40f)), Vec3(1.08f, 1.02f, 0.92f), Vec3(0.36f, 0.37f, 0.40f), 0.0f, false, 0, 1.0f, 9.0f, 1.0f };
     d.modes = MM_COOP_ALL | MM_TDM | MM_FFA | MM_DOM;
     const float yA = -1.5708f, yB = 1.5708f;
-    const Vec3 ta[6] = { {-41.5f, 0, -1.5f}, {-41.5f, 0, 2.5f}, {-43.5f, 0, 0.5f}, {-38.8f, 0, -7.2f}, {-39.2f, 0, 9.8f}, {-43.5f, 0, -4.5f} };
+    const Vec3 ta[6] = { {-41.5f, 0, -1.5f}, {-41.5f, 0, 2.5f}, {-43.5f, 0, 0.5f}, {-38.8f, 0, -7.2f}, {-41.0f, 0, 10.0f}, {-43.5f, 0, -4.5f} };
     for (int i = 0; i < 6; i++) { d.teamA.push_back(ta[i]); d.teamB.push_back(Vec3(-ta[i].x, 0, -ta[i].z)); }
     d.playerSpawn = d.teamA[0];
+    // [0] ALPHA, [1] BRAVO, [2..8] co-op players: all in the west yard so a co-op squad starts together
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0];
-    d.lanSpawns[2] = d.teamA[1]; d.lanSpawns[3] = d.teamB[1]; d.lanSpawns[4] = d.teamA[2]; d.lanSpawns[5] = d.teamB[2];
-    d.lanSpawns[6] = d.teamA[3]; d.lanSpawns[7] = d.teamB[3]; d.lanSpawns[8] = d.teamA[4];
+    d.lanSpawns[2] = d.teamA[1]; d.lanSpawns[3] = d.teamA[2]; d.lanSpawns[4] = d.teamA[3]; d.lanSpawns[5] = d.teamA[4]; d.lanSpawns[6] = d.teamA[5];
+    d.lanSpawns[7] = Vec3(-42.5f, 0, 3.6f); d.lanSpawns[8] = Vec3(-39.5f, 0, -3.5f);
     // free-for-all / co-op enemy candidates: the whole town, west half + rotated copies
-    const Vec3 f[6] = { {-36.0f, 0, -24.0f}, {-20.0f, 0, -29.5f}, {-12.0f, 0, -18.0f}, {-14.0f, 0, 5.2f}, {-30.0f, 0, 22.5f}, {-6.5f, 0, 18.5f} };
+    const Vec3 f[6] = { {-36.0f, 0, -24.0f}, {-17.5f, 0, -30.5f}, {-12.0f, 0, -18.0f}, {-14.0f, 0, 5.2f}, {-30.0f, 0, 22.5f}, {-8.5f, 0, 18.2f} };
     for (int i = 0; i < 6; i++) { d.ffaSpawns.push_back(f[i]); d.ffaSpawns.push_back(Vec3(-f[i].x, 0, -f[i].z)); }
     d.domPoints = { Vec3(-20, 0, -9.2f), Vec3(0, 0, 0), Vec3(20, 0, 9.2f) };
     d.meta = { "amb_standoff_town_wind_crows", "thumb_standoff", "Rural town crossroads: road fight, two-storey store and house, graveyard lane, backyard shortcut.", "medium|vertical|day" };
@@ -527,7 +543,7 @@ MapDef makeStandoffMapDef(int id) {
     PvpRules r;
     for (int i = 0; i < 6; i++) { PvpSpawn s; s.pos = d.teamA[i]; s.yaw = yA; r.team[0].push_back(s); PvpSpawn t; t.pos = d.teamB[i]; t.yaw = yB; r.team[1].push_back(t); }
     for (auto& p : d.ffaSpawns) { PvpSpawn s; s.pos = p; s.yaw = p.x < 0 ? yA : yB; r.ffa.push_back(s); }
-    const Vec3 fb[6] = { {-36.0f, 0, -11.0f}, {36.0f, 0, 11.0f}, {-31.0f, 0, -21.0f}, {31.0f, 0, 21.0f}, {-24.0f, 0, -29.0f}, {24.0f, 0, 29.0f} };
+    const Vec3 fb[6] = { {-35.2f, 0, -12.6f}, {35.2f, 0, 12.6f}, {-31.0f, 0, -21.0f}, {31.0f, 0, 21.0f}, {-24.5f, 0, -26.2f}, {24.5f, 0, 26.2f} };
     for (auto& p : fb) { PvpSpawn s; s.pos = p; s.yaw = p.x < 0 ? yA : yB; r.fallback.push_back(s); }
     for (int i = 0; i < 3; i++) { PvpPoint p; p.pos = d.domPoints[i]; p.radius = 4.5f; p.name = (char)('A' + i); r.points.push_back(p); }
     r.modeMask = 7;

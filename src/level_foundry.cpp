@@ -57,12 +57,10 @@ std::vector<GeoItem> foundryManifest() {
 
     // ---------------- centre (X-symmetric, unmirrored)
     mk("fx_furnace_core", GC_COVER, GK_BOX, V3(0, 0, 0), 0, V3(4.8f, 4.2f, 6.4f), MAT_CONCRETE, cBrick)->notes = "central furnace housing, tall opaque; fc_brick";
-    mk("fx_bridge_deck", GC_FLOOR, GK_SLAB, V3(0, 3.6f, -24), 0, V3(28.6f, 0.2f, 2.4f), MAT_METAL, cGrate)->notes = "raised service bridge, deck top y 3.6, central third only; fc_grated_floor";
+    mk("fx_bridge_deck", GC_FLOOR, GK_SLAB, V3(0, 3.6f, -24), 0, V3(28.6f, 0.2f, 3.0f), MAT_METAL, cGrate)->notes = "raised service bridge, 3.0 m wide, deck top y 3.6, central third only; fc_grated_floor";
     mk("fx_jersey_yard", GC_COVER, GK_JERSEY, V3(-29.8f, 0, 0), 90, V3(2.4f, 1.0f, 0.6f), MAT_CONCRETE, cConc)->notes = "baffles the yard's east opening";
-    mk("fx_bridge_crate_a", GC_COVER, GK_BOX, V3(-11, 3.6f, -24.55f), 0, V3(1.4f, 1.0f, 0.9f), MAT_WOOD, cPallet)->notes = "bridge west-end cover";
-    mk("fx_bridge_crate_b", GC_COVER, GK_BOX, V3(11, 3.6f, -23.45f), 0, V3(1.4f, 1.0f, 0.9f), MAT_WOOD, cPallet)->notes = "bridge east-end cover";
-    mk("fx_bridge_crate_c", GC_COVER, GK_BOX, V3(-3.5f, 3.6f, -23.45f), 0, V3(1.0f, 0.9f, 0.9f), MAT_METAL, cSteel)->notes = "mid-bridge hatch cover";
-    mk("fx_bridge_crate_d", GC_COVER, GK_BOX, V3(3.5f, 3.6f, -24.55f), 0, V3(1.0f, 0.9f, 0.9f), MAT_METAL, cSteel)->notes = "mid-bridge hatch cover";
+    mk("fx_bridge_crate_a", GC_COVER, GK_BOX, V3(-11, 3.6f, -25.0f), 0, V3(1.4f, 1.0f, 0.7f), MAT_WOOD, cPallet)->notes = "bridge west-end cover (ground counter-angle: container + press below)";
+    mk("fx_bridge_crate_b", GC_COVER, GK_BOX, V3(11, 3.6f, -23.0f), 0, V3(1.4f, 1.0f, 0.7f), MAT_WOOD, cPallet)->notes = "bridge east-end cover";
     // south-court container block (breaks the workshop-exit to workshop-exit line)
     mk("fx_court_s_cont", GC_COVER, GK_CONTAINER, V3(0, 0, 26.5f), 90, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cRust)->notes = "south court block";
     mk("fx_court_s_pallet_a", GC_COVER, GK_BOX, V3(0, 0, 20.0f), 0, V3(2.4f, 1.0f, 1.2f), MAT_WOOD, cPallet)->notes = "low pallet stack";
@@ -77,21 +75,21 @@ std::vector<GeoItem> foundryManifest() {
     size_t z0 = V.size();
     {   // one long wall z=-11.25 from x=-42.5 to -12: yard north wall (door at x -33.5..-30.5) + channel north wall (gap x -20..-17)
         auto* w = mk("fx_part_n", GC_WALL, GK_WALL, V3(-27.25f, 0, -11.25f), 0, V3(30.5f, WH, 0.5f), MAT_CONCRETE, cConc);
-        w->ops = { { 9.0f, 12.0f, 0, 2.6f }, { 22.5f, 25.5f, 0, 2.6f } };
-        w->notes = "yard north wall + channel north wall; 3 m yard door and 3 m channel gap";
+        w->ops = { { 2.5f, 5.5f, 0, 2.6f }, { 9.0f, 12.0f, 0, 2.6f }, { 22.5f, 25.5f, 0, 2.6f } };
+        w->notes = "yard north wall + channel north wall; two 3 m yard doors (x -40..-37, -33.5..-30.5) and a 3 m channel gap (x -20..-17)";
     }
+    mk("fx_door_yard_n2", GC_DOOR, GK_DOOR, V3(-38.5f, 0, -11.25f), 0, V3(3, 2.6f, 0.5f), MAT_METAL, cYellow * 0.8f);
     mk("fx_door_yard_n", GC_DOOR, GK_DOOR, V3(-32, 0, -11.25f), 0, V3(3, 2.6f, 0.5f), MAT_METAL, cYellow * 0.8f);
     mk("fx_door_chan_n", GC_DOOR, GK_DOOR, V3(-18.5f, 0, -11.25f), 0, V3(3, 2.6f, 0.5f), MAT_METAL, cYellow * 0.8f);
     mk("fx_yc_container", GC_COVER, GK_CONTAINER, V3(-35.5f, 0, -7.3f), 0, V3(6.1f, 2.6f, 2.44f), MAT_METAL, cSteel)->notes = "yard cover 1";
     mk("fx_yc_gen", GC_COVER, GK_BOX, V3(-39.2f, 0, -2.6f), 0, V3(1.8f, 1.6f, 2.4f), MAT_METAL, cRust)->notes = "yard cover 2: generator housing";
-    mk("fx_yc_crate", GC_COVER, GK_CRATE, V3(-31.0f, 0, -5.0f), 15, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, cPallet)->notes = "yard cover 3";
-    mk("fx_yc_pallets", GC_COVER, GK_BOX, V3(-28.7f, 0, -8.6f), 0, V3(1.6f, 0.9f, 1.2f), MAT_WOOD, cPallet);
+    mk("fx_yc_cabinet", GC_COVER, GK_BOX, V3(-32.0f, 0, -4.6f), 0, V3(3.4f, 2.1f, 0.8f), MAT_METAL, cSteel)->notes = "yard cover 3: tall switchgear cabinet, blocks the north-south line through the yard doors";
     size_t z1 = V.size();
     mirrorRange(V, z0, z1, MIR_Z, "_z");
 
     mk("fx_yard_e", GC_WALL, GK_WALL, V3(-26.75f, 0, 0), 90, V3(23, WH, 0.5f), MAT_CONCRETE, cConc)->ops = { { 9.0f, 14.0f, 0, 2.8f } };
     mk("fx_door_yard_e", GC_DOOR, GK_DOOR, V3(-26.75f, 0, 0), 90, V3(5, 2.8f, 0.5f), MAT_METAL, cYellow * 0.8f);
-    mk("fx_baffle", GC_WALL, GK_WALL, V3(-22.5f, 0, 0), 90, V3(9, 3.2f, 0.5f), MAT_CONCRETE, cConcD)->notes = "hard turn after the yard's east opening";
+    mk("fx_baffle", GC_WALL, GK_WALL, V3(-22.5f, 0, 0), 90, V3(17, 3.6f, 0.5f), MAT_CONCRETE, cConcD)->notes = "hard turn after the yard's east opening";
     mk("fx_yard_safe", GC_VOLUME, GK_VOL_SAFE, V3(-34.5f, 1.9f, 0), 0, V3(15, 3.8f, 22), MAT_WHITE, V3(0, 1, 0))->flags = 0;
 
     // NW apron (north of the yard) + north lane
@@ -105,7 +103,9 @@ std::vector<GeoItem> foundryManifest() {
     mk("fx_nw_pallet_b", GC_COVER, GK_BOX, V3(-30.0f, 0, -24.5f), 0, V3(1.2f, 1.0f, 2.4f), MAT_WOOD, cPallet);
     mk("fx_n_pallet_c", GC_COVER, GK_BOX, V3(-23.5f, 0, -15.5f), 0, V3(2.4f, 0.9f, 1.2f), MAT_WOOD, cPallet);
     mk("fx_n_jersey", GC_COVER, GK_JERSEY, V3(-23.8f, 0, -19.5f), 90, V3(3.2f, 1.0f, 0.6f), MAT_CONCRETE, cConc);
-    mk("fx_n_sandbags", GC_COVER, GK_SANDBAG_CLUSTER, V3(-3.0f, 0, -17.5f), 90, V3(3, 1, 3), MAT_WHITE, V3(0.62f, 0.56f, 0.42f))->param = 0;
+    mk("fx_n_sandbags", GC_COVER, GK_SANDBAG_CLUSTER, V3(-1.2f, 0, -19.5f), 90, V3(3, 1, 3), MAT_WHITE, V3(0.62f, 0.56f, 0.42f))->param = 0;
+    mk("fx_hopper_n", GC_COVER, GK_BOX, V3(-3.4f, 0, -17.0f), 0, V3(1.8f, 2.4f, 2.4f), MAT_METAL, cRust)->notes = "tall hopper: breaks the north-south line through the centre strip";
+    mk("fx_hopper_s", GC_COVER, GK_BOX, V3(-3.4f, 0, 17.0f), 0, V3(1.8f, 2.4f, 2.4f), MAT_METAL, cSteel)->notes = "tall hopper (south court)";
     mk("fx_n_cart", GC_COVER, GK_BOX, V3(-1.5f, 0, -12.8f), 0, V3(1.8f, 1.0f, 1.0f), MAT_METAL, cSteel);
 
     // channel + court (west half)
@@ -152,6 +152,7 @@ std::vector<GeoItem> foundryManifest() {
 }
 
 // ============================================================================== level builder
+int g_foundryTris = 0, g_foundryDraws = 0;       // frame-time proxy of the last build (read by foundry_test.cpp)
 void foundryBuild(std::vector<AABB>& col, std::vector<Lamp>& lamps, std::vector<Ramp>& ramps, Mesh* meshes, Mesh& glow, Traversal& trav,
                   std::vector<MapPickup>& pickups, const Vec3& playerSpawn, const Vec3* enemySpawns, int enemyCount) {
     LevelKit k(col, lamps, ramps);
@@ -162,13 +163,14 @@ void foundryBuild(std::vector<AABB>& col, std::vector<Lamp>& lamps, std::vector<
 
     // ---------------- bridge supports, rails, piers (X-symmetric centre)
     const V3 rail(0.82f, 0.66f, 0.14f);
-    k.railing(V3(-14.3f, 3.6f, -25.15f), V3(14.3f, 3.6f, -25.15f), 1.0f, rail, true);
-    k.railing(V3(-14.3f, 3.6f, -22.85f), V3(14.3f, 3.6f, -22.85f), 1.0f, rail, true);
+    k.railing(V3(-14.3f, 3.6f, -25.45f), V3(14.3f, 3.6f, -25.45f), 1.0f, rail, true);
+    k.railing(V3(-14.3f, 3.6f, -22.55f), V3(14.3f, 3.6f, -22.55f), 1.0f, rail, true);
     for (int sx = -1; sx <= 1; sx += 2) {
-        k.column(V3(sx * 8.0f, 0, -24.9f), 3.4f, 0.5f, cConc);
-        k.column(V3(sx * 8.0f, 0, -23.05f), 3.4f, 0.5f, cConc);
-        k.box(MAT_METAL, V3(sx * 8.0f, 3.33f, -23.98f), V3(0.4f, 0.14f, 2.3f), cSteelD, false, 1.0f);      // cross beam
-        k.box(MAT_METAL, V3(sx * 14.0f, 3.33f, -23.98f), V3(0.3f, 0.14f, 2.3f), cSteelD, false, 1.0f);
+        for (float px : { 3.0f, 13.0f }) {
+            k.column(V3(sx * px, 0, -25.8f), 3.4f, 0.5f, cConc);
+            k.column(V3(sx * px, 0, -22.2f), 3.4f, 0.5f, cConc);
+            k.box(MAT_METAL, V3(sx * px, 3.33f, -24.0f), V3(0.4f, 0.14f, 3.8f), cSteelD, false, 1.0f);      // cross beam
+        }
     }
     for (float x = -13.0f; x <= 13.0f; x += 2.6f) k.box(MAT_WHITE, V3(x, 3.61f, -23.98f), V3(0.9f, 0.012f, 0.18f), cYellow * 0.8f, false, 1.0f);   // deck chevrons
 
@@ -207,13 +209,12 @@ void foundryBuild(std::vector<AABB>& col, std::vector<Lamp>& lamps, std::vector<
         k.barrelStack(P(-30.5f, 0, 31.0f), 3, 0.4f);
         k.barrel(P(-26.0f, 0, 14.0f), 1, true);
         k.cableSpool(P(-33.0f, 0, 9.0f));
-        k.cableSpool(P(-32.0f, 0, -9.3f));
         k.crateStack(P(-28.8f, 0, 12.2f), 1.0f, 0.3f, 2);
         k.crateStack(P(-39.5f, 0, 11.4f), 1.1f, 0.1f, 1);
         k.crate(P(-33.0f, 0.55f, -21.0f), 1.1f, 0.3f, true);
         k.crateStack(P(-23.0f, 0, 12.7f), 1.0f, 0.2f, 1);
         k.sandbagCluster(P(-32.0f, 0, 28.5f), yw(0.6f), 1);
-        k.sandbagCluster(P(-3.0f, 0, 17.0f), yw(0.0f), 2);
+        k.sandbagCluster(P(-6.5f, 0, 18.5f), yw(0.0f), 2);
         k.pallet(P(-37.0f, 0, 4.2f), yw(0.3f));
         k.fireBarrel(P(-40.6f, 0, 8.0f));
         k.fireBarrel(P(-26.2f, 0, -14.5f));
@@ -266,7 +267,14 @@ void foundryBuild(std::vector<AABB>& col, std::vector<Lamp>& lamps, std::vector<
     k.finishGlow(glow);
     pickups = { { { -31.0f, 0, 6.5f }, 0 }, { { 31.0f, 0, 6.5f }, 0 }, { { -18.0f, 0, 12.8f }, 1 }, { { 18.0f, 0, 12.8f }, 1 }, { { 0, 0, -14.0f }, 0 },
                 { { 0, 0, 14.0f }, 1 }, { { -11.0f, 3.6f, -23.0f }, 3 }, { { 11.0f, 3.6f, -25.0f }, 3 }, { { -19.0f, 0, 31.0f }, 0 }, { { 19.0f, 0, 31.0f }, 0 } };
-    k.validate("foundry", playerSpawn, enemySpawns, enemyCount);
+    {   // LevelKit::validate assumes a +-37 m map, so connectivity is checked by --maptest / foundry_test.cpp on the real nav graph; log the triangle count here
+        int tris = 0; for (int i = 0; i < MAT_COUNT; i++) tris += (int)k.mb[i].indices.size() / 3;
+        int draws = 0, glowTris = (int)k.glowMb.indices.size() / 3;
+        for (int i = 0; i < MAT_COUNT; i++) if (!k.mb[i].indices.empty()) draws++;
+        g_foundryTris = tris; g_foundryDraws = draws + (glowTris > 0 ? 1 : 0);
+        logLine("[level foundry] triangles=%d glowTriangles=%d drawMeshes=%d colliders=%d lamps=%d", tris, glowTris, g_foundryDraws, (int)col.size(), (int)lamps.size());
+        (void)playerSpawn; (void)enemySpawns; (void)enemyCount;
+    }
 }
 
 // ============================================================================== MapDef data + PvP rules
@@ -299,7 +307,7 @@ void foundryFillDef(MapDef& d) {
     d.playerSpawn = d.teamA[0];
     d.lanSpawns[0] = d.teamA[0]; d.lanSpawns[1] = d.teamB[0]; d.lanSpawns[2] = d.teamA[1]; d.lanSpawns[3] = d.teamB[1]; d.lanSpawns[4] = d.teamA[2];
     d.lanSpawns[5] = d.teamB[2]; d.lanSpawns[6] = d.teamA[3]; d.lanSpawns[7] = d.teamB[3]; d.lanSpawns[8] = d.teamA[4];
-    d.ffaSpawns = { { -37, 0, -21 }, { -24, 0, -16 }, { -10, 0, -19 }, { 10, 0, -19 }, { 24, 0, -16 }, { 37, 0, -21 }, { 0, 0, 9 }, { -8, 0, 22 }, { 8, 0, 22 },
+    d.ffaSpawns = { { -34.5f, 0, -21 }, { -28, 0, -15 }, { -10, 0, -19 }, { 10, 0, -19 }, { 28, 0, -15 }, { 34.5f, 0, -21 }, { 0, 0, 10.5f }, { -8, 0, 22 }, { 8, 0, 22 },
                     { -36, 0, 27 }, { 36, 0, 27 }, { -19, 0, 6.5f } };
     d.domPoints = { Vec3(-33, 0, 22.5f), Vec3(0, 0, 5.2f), Vec3(33, 0, 22.5f) };
     d.meta = { "amb_foundry_furnace_hum_machinery", "thumb_foundry", "Active metalworks yard: three lanes, a raised service bridge and two workshops.", "medium|vertical|dusk" };
