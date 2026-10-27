@@ -52,6 +52,7 @@ void Game::resetGame() {
     aiming = false;
     vmKick = vmSwayX = vmSwayY = vmFlash = 0;
     throwTimer = meleeTimer = 0;
+    meleeStruck = false;
     wave = 0;
     toSpawn = 0;
     score = 0;
@@ -94,6 +95,7 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
         if (netChoice == 1) {
             bool coop = (gameMode == MODE_ZOMBIE) || netMode == 0;
@@ -571,6 +573,11 @@ void Game::updateWeapons(float dt) {
             if (strstr(f, "sprint")) vm.dbgFlags |= 2;
             if (strstr(f, "wall")) vm.dbgFlags |= 4;
             if (strstr(f, "pull")) vm.dbgFlags |= 8;     // demo: also pull the trigger on semi-auto weapons
+            if (strstr(f, "knife")) {
+                vm.dbgFlags |= strstr(f, "knife2") ? 32 : 16;
+                const char* c = strchr(strstr(f, "knife"), ':');
+                if (c) vm.dbgMeleeF = clampf((float)atof(c + 1), 0.0f, 0.999f);
+            }
         }
     }
     if (vm.dbgFlags & 1) mouseDown[0] = false;
@@ -581,7 +588,13 @@ void Game::updateWeapons(float dt) {
     w.cooldown = std::max(0.0f, w.cooldown - dt);
     w.switchTimer = std::max(0.0f, w.switchTimer - dt);
     if (throwTimer > 0) throwTimer = std::max(0.0f, throwTimer - dt);
-    if (meleeTimer > 0) meleeTimer = std::max(0.0f, meleeTimer - dt);
+    if (meleeTimer > 0) {
+        meleeTimer = std::max(0.0f, meleeTimer - dt);
+        if (!meleeStruck && meleeTimer <= MELEE_TIME * .50f) {
+            meleeStruck = true;
+            meleeStrike();
+        }
+    }
 
     // starting a sprint cancels the reload (ammo untouched unless it was already committed)
     if (player.sprinting && !vm.prevSprinting && w.reloading && !w.rl.dbgFrozen) reloadCancel(w);
@@ -804,6 +817,7 @@ void Game::tryFire() {
 // startReload / finishReload / switchWeapon / cancelReload live in viewmodel.cpp (reload phase machine in weapon_logic.cpp)
 
 void Game::throwGrenade() {
+    if (meleeTimer > 0) return;
     if (grenades <= 0 || throwTimer > 0) return;
     cancelReload();
     grenades--;
@@ -821,25 +835,48 @@ void Game::throwGrenade() {
 }
 
 void Game::melee() {
-    if (meleeTimer > 0) return;
+    if (meleeTimer > 0 || throwTimer > 0 || state != ST_PLAY || player.health <= 0) return;
     cancelReload();
-    meleeTimer = 0.5f;
+    meleeTimer = MELEE_TIME;
+    meleeStruck = false;
+    vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash
+    if (audio.ready()) audio.play(SND_KNIFE, 0.45f, 0.0f, 1.15f);
+}
+
+void Game::meleeStrike() {
+    if (player.health <= 0 || state != ST_PLAY) return;
+    if (audio.ready()) audio.play(SND_KNIFE, .60f, 0, 1.25f);
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
     bool katana = curWeapon == 4;
     int best = -1;
     float bestD = katana ? 3.3f : 2.7f;
+    auto reachable = [&](const Vec3& to) {
+        float d = length(to), wallT = 0; Vec3 normal;
+        return d > .001f && dot(to / d, f) > .65f && !rayWorld(ro, to / d, d, wallT, normal);
+    };
     for (int i = 0; i < (int)enemies.size(); i++) {
         Enemy& e = enemies[i];
         if (!e.alive) continue;
         Vec3 to = e.pos + Vec3(0, 1.05f, 0) - ro;
         float d = length(to);
-        if (d < bestD && dot(normalize(to), f) > 0.35f) {
+        if (d < bestD && reachable(to)) {
             bestD = d;
             best = i;
         }
     }
-    audio.play(SND_KNIFE, 0.65f);
+    int peer = -1;
+    if (net.active() && !net.coop()) for (auto& np : net.players()) {
+        if (np.local || !np.alive || np.team == net.myTeam()) continue;
+        Vec3 to = Vec3(np.rx, np.ry + 1.05f, np.rz) - ro;
+        float d = length(to);
+        if (d < bestD && reachable(to)) { bestD = d; peer = np.id; }
+    }
+    if (peer >= 0) {
+        net.hitPlayer(peer, katana ? 200.f : 220.f, false);
+        hitmarker = .22f; hitmarkerHead = false;
+        return;
+    }
     if (best >= 0) {
         hfx.srcTag = katana ? "KATANA" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
         damageEnemy(enemies[best], (katana ? 200.0f : 220.0f) * powerupDamageMul(), false, enemies[best].pos + Vec3(0, 1.2f, 0));

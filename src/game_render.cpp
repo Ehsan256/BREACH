@@ -20,6 +20,8 @@ static std::string num(int v) {
 }
 
 void Game::render() {
+    sceneShader.use();
+    sceneShader.set1i("uOperatorSurface", 0);
     bool usePost = postEnabled && post.enabled;
 
     // ---- shadow pass (renders into its own target)
@@ -400,6 +402,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
                 return;
             }
             int slot = enemyMeshSlot(id);
+            sceneShader.set1i("uOperatorSurface", e.operatorId < 0 || slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2));
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
 
             EnemySurface surface = enemySurfaceForSlot(slot);
@@ -414,6 +417,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         });
     }
 
+    sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
@@ -432,6 +436,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uSpecular", 0.025f);
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
+            if (e.operatorId >= 0) continue;
             int fid = clampInt(e.faceId, 0, FACE_COUNT - 1);
             if (!faceMeshes[fid].indexCount) continue;
             Mat4 m = enemyHeadMatrix(e, gameTime);

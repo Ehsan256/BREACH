@@ -50,6 +50,7 @@ uniform float uFogDensity;
 uniform mat4 uShadowVP;
 uniform float uSpecular;
 uniform float uRoughness;    // base roughness for untextured props and character material slots
+uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / leather
 uniform float uDetail;
 uniform int uShadowTaps;
 uniform int uPointCount;
@@ -140,6 +141,18 @@ void main(){
     float camDist = length(uViewPos - vWorld);
     vec3 N = (camDist < 38.0) ? perturbNormal(Ng, uv) : Ng;
     vec3 albedo = uBaseColor * vColor;
+    if(uOperatorSurface > 0){
+        // Fine material variation is shaded on the mesh, including its modeled facial planes.
+        float grain = fract(sin(dot(floor(vWorld * 950.0), vec3(127.1,311.7,74.7))) * 43758.5453);
+        if(uOperatorSurface == 1){
+            albedo *= 0.96 + 0.08 * grain;
+            rough = clamp(rough + (grain-0.5)*0.08, 0.5, 0.95);
+        } else {
+            float weave = sin(vUV.x*620.0)*sin(vUV.y*620.0);
+            albedo *= 0.91 + 0.07*grain + 0.035*weave;
+            rough = 0.90;
+        }
+    }
     if(uUseTex == 1){
         vec3 tx = texture(uTex, uv).rgb;
         // The UI face sheet is uploaded as RGBA8; world PBR albedo is already decoded by its sRGB texture.

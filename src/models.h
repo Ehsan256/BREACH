@@ -52,3 +52,7 @@ void buildViewHand(MeshBuilder& glove, MeshBuilder& sleeve);   // left hand fist
 void buildViewMag(MeshBuilder& b, int which);    // detachable magazine meshes (reload animation)
 void buildViewMagazine(MeshBuilder& b, int which);   // 0 M4 mag, 1 G22 mag, 2 M134 ammo box, 3 M24 rounds clip (each around its seated centre)
 void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve);   // G22 support hand (hole centre at origin)
+void buildViewKnife(MeshBuilder* b);   // commando knife + baked right fist (V melee), blade toward -Z, grip toward +Z
+
+// ---- multiplayer operators (count + names in settings.h)
+void applySkinLook(EnemyLook& look, int skin);   // apply the operator material palette

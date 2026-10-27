@@ -1,5 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include "net.h"
+#include "settings.h"
 
 #include <iphlpapi.h>
 
@@ -150,6 +151,7 @@ bool Net::host(int port, bool coop, int mapId, const std::string& name) {
     me.local = true;
     me.name = m_name;
     me.health = 100;
+    me.skin = m_skin;
     m_players.clear();
     m_players.push_back(me);
     m_peers.clear();
@@ -324,6 +326,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         me.local = true;
         me.name = m_name;
         me.health = 100;
+        me.skin = m_skin;
         me.rx = 0; me.ry = 0; me.rz = 25;
         m_players.push_back(me);
         m_status = NET_READY;
@@ -401,6 +404,23 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             int rtt = (int)(GetTickCount64() - t0);
             if (rtt < 0) rtt = 0;
             m_ping = m_ping < 0 ? rtt : (int)(m_ping * 0.6f + rtt * 0.4f + 0.5f);
+        }
+        return;
+    }
+    if (strncmp(line, "SK ", 3) == 0) {                          // operator skin: SK id skin (settings.h: SKIN_COUNT)
+        int id = 0, sk = 0;
+        if (sscanf(line, "SK %d %d", &id, &sk) != 2) return;
+        if (sk < 0 || sk >= SKIN_COUNT) return;
+        NetPlayer* p = find(id);
+        if (!p || p->local) return;
+        // A peer may only change its own operator. Clients accept the host's roster.
+        if (m_role == NET_HOST && (p->addr.sin_addr.s_addr != from.sin_addr.s_addr || p->addr.sin_port != from.sin_port)) return;
+        if (m_role == NET_CLIENT && (m_hostAddr.sin_addr.s_addr != from.sin_addr.s_addr || m_hostAddr.sin_port != from.sin_port)) return;
+        p->skin = sk;
+        if (m_role == NET_HOST) {                                // rebroadcast so every peer learns the skin
+            char msg[32];
+            snprintf(msg, sizeof(msg), "SK %d %d", id, sk);
+            sendAllPeers(msg);
         }
         return;
     }
@@ -570,6 +590,14 @@ void Net::setLocalStats(int headshots, int shots, int hits, int score) {
     }
 }
 
+void Net::setLocalSkin(int skin) {
+    m_skin = skin >= 0 && skin < SKIN_COUNT ? skin : 0;
+    if (active()) {
+        NetPlayer* me = find(m_id);
+        if (me) me->skin = m_skin;      // the host broadcasts its own skin with the SK messages below
+    }
+}
+
 void Net::sendBots(const std::vector<NetBot>& b) {
     if (m_role != NET_HOST || m_peers.empty()) return;
     char msg[192];
@@ -657,9 +685,13 @@ void Net::update(float) {
             for (auto& p : m_players) {
                 snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d", p.id, p.headshots, p.shots, p.hits, p.score, p.local ? 0 : p.ping);
                 sendAllPeers(sl);
+                snprintf(sl, sizeof(sl), "SK %d %d", p.id, p.skin);   // operator skins ride along with the stats
+                sendAllPeers(sl);
             }
         } else {
             snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d", m_id, m_localStats[0], m_localStats[1], m_localStats[2], m_localStats[3], m_ping);
+            sendTo(m_hostAddr, sl);
+            snprintf(sl, sizeof(sl), "SK %d %d", m_id, m_skin);
             sendTo(m_hostAddr, sl);
         }
     }

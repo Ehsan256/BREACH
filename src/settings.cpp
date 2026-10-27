@@ -86,6 +86,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "crosshair_size")) g_set.chSize = clampF(fv, 0.5f, 2.0f);
         else if (!strcmp(k, "damage_numbers")) g_set.showDamageNumbers = iv != 0;
         else if (!strcmp(k, "auto_reload")) g_set.autoReload = iv != 0;
+        else if (!strcmp(k, "character_skin")) g_set.skin = clampI(iv, 0, SKIN_COUNT - 1);
         else {
             for (int a = 0; a < ACT_COUNT; a++)
                 if (!strcmp(k, ACT_CFG[a]) && iv > 0 && iv < 256 && !keyReserved(iv)) g_set.key[a] = iv;
@@ -119,6 +120,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "crosshair_size=%.2f\r\n", g_set.chSize);
     fprintf(f, "damage_numbers=%d\r\n", g_set.showDamageNumbers ? 1 : 0);
     fprintf(f, "auto_reload=%d\r\n", g_set.autoReload ? 1 : 0);
+    fprintf(f, "character_skin=%d\r\n", g_set.skin);
     for (int a = 0; a < ACT_COUNT; a++) fprintf(f, "%s=%d\r\n", ACT_CFG[a], g_set.key[a]);
     fclose(f);
     g_setDirty = false;

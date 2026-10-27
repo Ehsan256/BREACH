@@ -47,6 +47,7 @@ void Game::respawnPlayer() {
 
 void Game::netPushLocal() {
     if (!net.active()) return;
+    net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
                   player.health, player.health > 0.0f, curWeapon, netKills, netDeaths);
     net.setLocalStats(headshots, hfx.stats.shotsFired, hfx.stats.shotsHit, score);   // scoreboard columns for the other players
@@ -206,6 +207,7 @@ void Game::drawNetPlayers() {
         tmp.deathTime = p.alive ? 0.0f : tmp.deathTime + frameTime;
         tmp.deathRoll = 1.0f;
         tmp.faceId = 0;
+        tmp.operatorId = p.skin;
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
@@ -214,16 +216,9 @@ void Game::drawNetPlayers() {
             if (p.alive && length2(tmp.pos - player.pos) < 25.0f * 25.0f)
                 audio.playAt(SND_ENEMY_STEP, tmp.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), 0.2f, 0.95f + 0.1f * hashf((unsigned)(tmp.animSteps * 17 + p.id)));
         }
-        bool mate = p.team == net.myTeam();
-        Vec3 uni = p.team == 0 ? Vec3(0.26f, 0.33f, 0.48f) : Vec3(0.28f, 0.36f, 0.24f);
-        if (!mate) uni = Vec3(0.46f, 0.30f, 0.22f);
         EnemyLook look = enemyLookFor(0, tmp.seed);
-        look.col[SL_UNI] = uni;
-        look.col[SL_UNI2] = uni * 0.78f;
-        look.col[SL_HELM] = uni * 0.65f;
-        look.col[SL_VEST] = uni * 0.45f;
-        look.pack = 0;
-        look.col[SL_SKIN] = Vec3(0.60f, 0.46f, 0.36f);
+        applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
+        // Keep operator identity; team labels and name markers identify friendlies.
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
@@ -232,6 +227,7 @@ void Game::drawNetPlayers() {
                 return;
             }
             int slot = enemyMeshSlot(id);
+            sceneShader.set1i("uOperatorSurface", slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2));
             EnemySurface surface = enemySurfaceForSlot(slot);
             sceneShader.set1f("uRoughness", surface.roughness);
             sceneShader.set1f("uSpecular", surface.specular);
@@ -239,5 +235,6 @@ void Game::drawNetPlayers() {
             enemyDrawMesh(id);
         });
     }
+    sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1i("uUseTex", 0);
 }

@@ -470,7 +470,7 @@ int Game::runReloadTests() {
 
         // zoom FOV follows the same eased value as the gun pose
         resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(40);
-        bool fovFull = std::fabs(currentFov() - 34.0f) < 0.5f;
+        bool fovFull = std::fabs(std::tan(deg2rad(currentFov())*.5f) / std::tan(deg2rad(80.f)*.5f) - 1.f/3.f) < 0.005f;
         mouseDown[1] = false; tick(40);
         report("FOV zooms to the weapon's ADS FOV and back (M4)", fovFull && std::fabs(currentFov() - 80.0f) < 0.5f, "full %d", (int)currentFov());
 
@@ -485,7 +485,7 @@ int Game::runReloadTests() {
         };
         float s0 = (resetAll(), selectWeapon(0), tick(30), fovNow = currentFov(), sensScale());
         float sM4 = sensAt(0, false), sM24 = sensAt(3, false), sM24x = sensAt(3, true);
-        float eM4 = std::tan(deg2rad(34.0f) * 0.5f) / std::tan(deg2rad(40.0f));
+        float eM4 = 1.0f / 3.0f;
         float eM24 = std::tan(deg2rad(WEAPONS[3].adsFov) * 0.5f) / std::tan(deg2rad(40.0f));
         report("mouse sensitivity = FOV ratio (hip 1.0, M4 ADS, M24 4x, M24 8x)",
                std::fabs(s0 - 1.0f) < 0.01f && std::fabs(sM4 - eM4) < 0.02f && std::fabs(sM24 - eM24) < 0.01f && std::fabs(sM24x - eM24 * 0.5f * 1.0f) < 0.03f,
@@ -493,7 +493,7 @@ int Game::runReloadTests() {
 
         // scope only on the M24, enters late in the transition, hides gun / reticle state, leaves on release
         resetAll(); selectWeapon(0); tick(30); mouseDown[1] = true; tick(40);
-        bool m4NoScope = vm.scoped && vm.scopeStyle == 1 && scopeFade > 0.99f;      // M4: ACOG lens
+        bool m4NoScope = !vm.scoped && scopeFade < .001f;      // M4: physical optic stays on the gun
     resetAll(); selectWeapon(1); tick(30); mouseDown[1] = true; tick(40);
     m4NoScope = m4NoScope && !vm.scoped && scopeFade == 0.0f;                  // pistol: irons, never a lens
         resetAll(); selectWeapon(3); tick(30);
@@ -668,8 +668,8 @@ int Game::runReloadTests() {
             for (int i = 0; i < 40; i++) { mousePressed[0] = true; mouseDown[0] = true; tick(1); if (W(5).mag != m1) blocked = false; }
             mouseDown[0] = false;
             report("SPAS: cannot fire again during the pump rack", blocked && m1 == 6, "mag %d", W(5).mag);
-            // pellets: an enemy at 6 m takes several pellets
-            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            // pellets: aim at the torso, so the check does not depend on a random head-height pellet grazing the skull
+            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -.09f; mouseDown[1] = true; tick(30);
             enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 19); e.passive = true; e.health = e.maxHealth = 400; enemies.push_back(e);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
             float dmg = 400.0f - enemies[0].health;
@@ -878,12 +878,12 @@ int Game::runReloadTests() {
                "maximum pose difference*100000 %d", (int)(poseDiff * 100000));
     }
 
-    // Aiming through the MP7 must see the world, not a solid mesh cap or mount.
-    {
+    // Mounted optics must have a clear aperture and align with the real aiming axis.
+    for (int opticWeapon : {0, 7}) {
         MeshBuilder mp7[VMM_COUNT];
-        buildWeaponModel(7, mp7);
+        buildWeaponModel(opticWeapon, mp7);
         auto blocked = [&](float x, float y) {
-            Vec3 origin(x, y, -.18f), direction(0, 0, -1);
+            Vec3 origin(x, y, opticWeapon == 0 ? -.34f : -.18f), direction(0, 0, -1);
             for (const MeshBuilder& mesh : mp7) for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
                 Vec3 a = mesh.vertices[mesh.indices[i]].pos;
                 Vec3 ab = mesh.vertices[mesh.indices[i + 1]].pos - a;
@@ -896,18 +896,73 @@ int Game::runReloadTests() {
                 if (u < 0 || u > 1) continue;
                 Vec3 q = cross(delta, ab);
                 float v = dot(direction, q) / det, t = dot(ac, q) / det;
-                if (v >= 0 && u + v <= 1 && t > 0 && t < .23f) return true;
+                if (v >= 0 && u + v <= 1 && t > 0 && t < (opticWeapon == 0 ? .35f : .23f)) return true;
             }
             return false;
         };
-        report("MP7 optic has an unobstructed centre and surrounding sight picture",
-               !blocked(0, .087f) && !blocked(.020f, .087f) && !blocked(-.020f, .087f) &&
-               !blocked(0, .107f) && !blocked(0, .067f));
-        resetAll(); selectWeapon(7); tick(30); mouseDown[1] = true; tick(60);
-        Vec3 sight = vm.model.transformPoint(Vec3(0, .087f, -.30f));
-        report("MP7 red-dot bore aligns with the aiming direction without a scope mask",
+        float axis=opticWeapon == 0 ? .150f : .087f;
+        float edge=opticWeapon == 0 ? .029f : .020f;
+        report(opticWeapon == 0 ? "M4 3x optic has a clear centre and surrounding sight picture" : "MP7 optic has an unobstructed centre and surrounding sight picture",
+               !blocked(0,axis) && !blocked(edge,axis) && !blocked(-edge,axis) && !blocked(0,axis+edge) && !blocked(0,axis-edge));
+        resetAll(); selectWeapon(opticWeapon); tick(30); mouseDown[1] = true; tick(60);
+        Vec3 sight = vm.model.transformPoint(Vec3(0,axis,opticWeapon == 0 ? -.5f : -.30f));
+        report(opticWeapon == 0 ? "M4 physical optic stays aligned with no full-screen scope mask" : "MP7 red-dot bore aligns with the aiming direction without a scope mask",
                adsT > .99f && !vm.scoped && scopeFade < .001f && std::fabs(sight.x) < .002f && std::fabs(sight.y) < .002f && sight.z < -.20f,
                "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
+    }
+
+    {
+        float savedFov=g_set.fov;
+        bool magnification=true;
+        for(float base : {60.f,80.f,110.f}) {
+            resetAll(); selectWeapon(0); g_set.fov=base; tick(90);
+            mouseDown[1]=true; tick(90);
+            float ratio=std::tan(deg2rad(base)*.5f)/std::tan(deg2rad(currentFov())*.5f);
+            magnification=magnification && std::fabs(ratio-3.f)<.015f && !vm.scoped && scopeFade<.001f;
+        }
+        g_set.fov=savedFov;
+        report("M4 mounted optic provides 3x magnification at 60 / 80 / 110 hip FOV",magnification);
+        setAmmo(0,14,90); startReload(); tick(30);
+        report("M4 leaves the optic smoothly for reload without entering a scope overlay",adsT<.001f && vm.knifeVis==0 && !vm.scoped && scopeFade<.001f, "ads %d reload %d melee %d scope %d",(int)(adsT*1000),W(0).reloading,(int)(meleeTimer*1000),(int)(scopeFade*1000));
+    }
+
+    // A V swing owns the hands, strikes once at the animation's contact frame,
+    // and checks the scene between the player and the target.
+    {
+        auto target = [&]() {
+            Enemy e; e.pos=player.pos+Vec3(0,0,-1.8f); e.health=e.maxHealth=1000;
+            e.alive=true; e.passive=true; enemies.push_back(e);
+        };
+        colliders.clear(); ramps.clear(); buildCollisionGrid();
+        resetAll(); selectWeapon(0); target();
+        setAmmo(0,15,60); startReload();
+        press('V'); tick(1);
+        report("knife: V cancels reload and begins a visible swing without early damage", !W(0).reloading && meleeTimer>0 && enemies[0].health==1000 && vm.knifeVis>0);
+        bool alternate=vm.knifeSlash;
+        switchWeapon(7); throwGrenade(); mouseDown[0]=true;
+        tick(12);
+        report("knife: wind-up blocks firing, grenade throws and weapon switching", curWeapon==0 && grenades==3 && W(0).mag==15 && enemies[0].health==1000);
+        mouseDown[0]=false; tick(5);
+        report("knife: damage lands at contact, once per swing", enemies[0].health==780 && meleeStruck);
+        tick(20);
+        report("knife: recovery restores the gun and does not repeat damage", enemies[0].health==780 && meleeTimer==0 && vm.knifeVis==0);
+        press('V'); tick(1);
+        report("knife: consecutive V presses alternate stab and diagonal slash", vm.knifeSlash!=alternate);
+        tick(40);
+        resetAll(); selectWeapon(0); target();
+        colliders.push_back(AABB{player.pos+Vec3(-1,0,-1.2f),player.pos+Vec3(1,2.5f,-1.f)}); buildCollisionGrid();
+        melee(); tick(40);
+        report("knife: a wall blocks melee damage", enemies[0].health==1000);
+        colliders.clear(); buildCollisionGrid();
+        bool consistent=true;
+        for(float dt : {1.f/30,1.f/60,1.f/144}) {
+            resetAll(); selectWeapon(0); target(); melee();
+            tick((int)std::ceil(.6f/dt),dt);
+            consistent=consistent && enemies[0].health==780 && meleeTimer==0 && vm.knifeVis==0;
+        }
+        report("knife: 30 / 60 / 144 FPS deliver one strike and complete recovery",consistent);
+        resetAll(); selectWeapon(4); target(); melee(); tick(40);
+        report("katana: uses its equipped blade and separate melee damage", enemies[0].health==800 && vm.knifeVis==0);
     }
 
     resetAll();

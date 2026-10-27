@@ -91,6 +91,8 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "DEAGLE .50",    7,  35,  70, 620.0f, 130.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
 };
 
+static const float MELEE_TIME = 0.5f;   // seconds the V-knife stab / katana slash takes (viewmodel + gameplay share it)
+
 struct PlayerState {
     Vec3 pos{0, 0, 25};
     Vec3 vel;
@@ -173,6 +175,7 @@ struct Enemy {
     bool passive = false;
     float muzzleFlash = 0;
     int faceId = 0;
+    int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
     int targetId = -1;
     int netId = 0;
     bool zombie = false;
@@ -301,9 +304,15 @@ struct ViewmodelState {
     float swayPX = 0, swayPY = 0;             // reticle sway already applied to the aim
     unsigned scopeTex = 0;                    // hard-edged lens mask (sniper)
     unsigned acogTex = 0, ringTex = 0, dotTex = 0, discTex = 0;   // M4 ACOG lens: dim surround, rim, lit dot, glass
-    int   scopeStyle = 0;                     // 1 = ACOG (M4), 2 = full-screen sniper scope; kept while it fades out
+    int   scopeStyle = 0;                     // 2 = full-screen M24 sniper scope; kept while it fades out
     float pumpBack = 0;                       // SPAS fore-end travel (0..1), driven by the shot cooldown / reload
     bool  pumpSnd1 = false, pumpSnd2 = false; // pump sounds already played for this shot
+    // ---- commando knife melee (V): the equipped gun lowers away, the knife hand slashes, everything recovers
+    Mat4  knifeM;                             // knife + baked right fist, view space
+    float knifeVis = 0;                       // 0..1 draw blend of the commando knife (1 while the swing is up)
+    bool  knifeSnd = false;                   // strike whoosh already played for this swing
+    bool  knifeSlash = false;                 // alternate straight stab / diagonal slash swings
+    float dbgMeleeF = -1;                     // MW4_VMDBG=knife:f frozen swing fraction override (screenshots)
     float dbgAds = -1;                        // MW4_ADS=0..1 forces the ADS progress (screenshots)
 };
 
@@ -466,6 +475,7 @@ private:
     float adsDuration(int w) const;   // seconds for a full hip -> ADS transition
     void throwGrenade();
     void melee();
+    void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
     void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos);
     void damagePlayer(float dmg, const Vec3& source);
@@ -636,6 +646,7 @@ private:
     bool aiming = false;
     float vmKick = 0, vmSwayX = 0, vmSwayY = 0, vmFlash = 0;
     float throwTimer = 0, meleeTimer = 0;
+    bool meleeStruck = false;
     float scopeFade = 0;     // 0..1 optic overlay fade (lags adsT for a smooth scope-in)
 
     int wave = 0, toSpawn = 0, score = 0, kills = 0, headshots = 0;
@@ -709,6 +720,8 @@ private:
     Mesh vmMag[WEAPON_COUNT];                  // detachable magazine / ammo box / rounds clip per weapon
     Mesh vmHandG22, vmHandG22Sleeve;           // pistol support hand
     Mesh vmHandSleeve, vmExtra[WEAPON_COUNT];   // left hand sleeve; per-weapon moving part (mag / slide / barrels / bolt)
+    Mesh vmM4Glass;                          // transparent ocular on the gun-mounted 3x optic
+    Mesh vmKnife[VMM_COUNT];                   // commando knife + baked right fist (V melee animation)
     Mesh faceMeshes[FACE_COUNT];
     Texture faceSheet;
     bool faceSheetOk = false;

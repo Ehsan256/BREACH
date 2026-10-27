@@ -233,18 +233,33 @@ void buildM4(MeshBuilder* b) {
     for (int i = 0; i < 3; i++)
         pil(BK, Vec3(0.0, 0.012f, -1.155f - i * 0.022f), Vec3(0.048f, 0.007f, 0.009f), rubber, 0.002f, 3.0f);
     cylz(BK, 0, .012f, -1.216f, -1.219f, .0145f, rubber * .20f, 16);
-    // Compact magnified optic: the ocular stays on the existing ADS axis and eye relief.
-    pil(BK, Vec3(0, 0.097f, -0.50f), Vec3(0.040f, 0.018f, 0.13f), black, 0.005f, 3.4f);
-    exz(BK, {Sec(0.425f, .0235f, .0245f, 0, 0.130f, 3.0f), Sec(0.44f, .0275f, .0285f, 0, 0.130f, 3.0f),
-             Sec(0.585f, .0275f, .0285f, 0, 0.130f, 3.0f), Sec(0.60f, .0235f, .0245f, 0, 0.130f, 3.0f)}, black, 22);
-    cylz(MT, 0, 0.130f, -0.598f, -0.606f, 0.0245f, metal, 20);
-    cylz(TN, 0, 0.130f, -0.604f, -0.607f, 0.0205f, LENS, 20);
-    cylz(TN, 0, 0.130f, -0.4225f, -0.426f, 0.0185f, LENS * 0.4f, 20);
-    cylY(BK, 0.0, -0.51f, 0.150f, 0.168f, 0.0055f, black, 10);
-    pil(BK, Vec3(0, .102f, -.535f), Vec3(.055f, .019f, .075f), black, .004f);
-    cylX(BK, .132f, -.510f, .024f, .042f, .010f, black, 14, .001f);
-    tube(TN, {Vec3(0, .161f, -.440f), Vec3(0, .169f, -.490f), Vec3(0, .164f, -.575f)},
-         {.0025f, .0025f, .0025f}, Vec3(.42f, .12f, .10f), 8);
+    // Rail-mounted 3x prism optic: a continuous hollow bore, annular rims and
+    // a large ocular. Glass is rendered separately so the world stays visible.
+    pil(BK, Vec3(0, .100f, -.510f), Vec3(.054f, .020f, .160f), black, .004f);
+    for (float z : {-.450f, -.570f}) {
+        pil(MT, Vec3(0, .112f, z), Vec3(.062f, .014f, .030f), parker, .003f);
+        cylX(MT, .101f, z, -.036f, .036f, .006f, metal, 12);
+    }
+    MeshBuilder housing;
+    housing.addLathe({Vec2(.046f,-.360f), Vec2(.049f,-.378f), Vec2(.049f,-.417f),
+        Vec2(.047f,-.447f), Vec2(.052f,-.495f), Vec2(.059f,-.525f), Vec2(.059f,-.550f),
+        Vec2(.050f,-.550f), Vec2(.044f,-.495f), Vec2(.038f,-.447f),
+        Vec2(.037f,-.417f), Vec2(.037f,-.360f), Vec2(.046f,-.360f)}, 48, black, Vec3(), false, .08f);
+    uint32_t base = (uint32_t)BK.vertices.size();
+    for (Vertex v : housing.vertices) {
+        v.pos = Vec3(v.pos.x, .150f-v.pos.z, v.pos.y);
+        v.normal = Vec3(v.normal.x, -v.normal.z, v.normal.y);
+        BK.vertices.push_back(v);
+    }
+    for (uint32_t index : housing.indices) BK.indices.push_back(base+index);
+    // Windage/elevation turrets and grip ribs stay outside the sight picture.
+    cylY(BK, 0, -.520f, .207f, .235f, .015f, black, 20, .002f);
+    cylX(BK, .150f, -.520f, .057f, .083f, .014f, black, 20, .002f);
+    for(int i=0;i<12;i++) {
+        float a=i*PI/6;
+        pil(MT,Vec3(std::cos(a)*.014f,.231f,-.520f+std::sin(a)*.014f),Vec3(.003f,.006f,.003f),parker,.001f);
+    }
+    tube(TN,{Vec3(0,.198f,-.445f),Vec3(0,.204f,-.485f)}, {.002f,.002f},Vec3(.45f,.12f,.08f),10);
     // right hand on the pistol grip + camo forearm
     Vec3 hole(0.002f, -0.115f, -0.505f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));
@@ -698,6 +713,68 @@ void buildNewMag(MeshBuilder& m, int which) {
 }
 
 } // namespace
+
+// ---------------------------------------------------------------- commando knife (V melee viewmodel)
+// Fighting knife in the style of the classic commando dagger: black-coated single-edge blade with a
+// clip point and a ground fuller, a bright cutting edge, an oval crossguard, a stacked-leather ringed
+// grip and a steel butt cap. Blade toward -Z, grip toward +Z, origin at the guard. The right fist and
+// sleeve are baked in exactly like the katana viewmodel so one matrix animates hand + knife together.
+void buildViewKnife(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    const Vec3 coat(0.24f, 0.26f, 0.30f), black(0.10f, 0.10f, 0.105f), leather(0.30f, 0.20f, 0.115f);
+    // ---- blade: spine dips toward the clip point, the edge runs along the bottom flat
+    {
+        struct BS { float z, th, ht, dy; };
+        const BS s[] = {
+            {-0.018f, 0.0054f, 0.0195f,  0.0000f},
+            {-0.090f, 0.0050f, 0.0175f,  0.0000f},
+            {-0.175f, 0.0046f, 0.0148f, -0.0005f},
+            {-0.260f, 0.0038f, 0.0102f, -0.0022f},
+            {-0.335f, 0.0026f, 0.0056f, -0.0042f},
+            {-0.398f, 0.0014f, 0.0020f, -0.0054f},
+            {-0.438f, 0.0005f, 0.0005f, -0.0059f},
+        };
+        int N = (int)(sizeof(s) / sizeof(s[0])) - 1;
+        std::vector<Vec3> pts; std::vector<float> a, h;
+        for (int i = 0; i <= N; i++) { pts.push_back(Vec3(0, s[i].dy, s[i].z)); a.push_back(s[i].th); h.push_back(s[i].ht); }
+        loftPath(MT, pts, a, h, coat, 2.2f, 12, true);
+        // bright cutting edge strip along the bottom flat
+        std::vector<Vec3> ep; std::vector<float> ea, eh;
+        for (int i = 0; i <= N - 1; i++) {
+            Vec3 q = pts[i]; q.y -= h[i] * 0.72f;
+            ep.push_back(q); ea.push_back(a[i] * 1.05f); eh.push_back(0.0035f);
+        }
+        loftPath(MT, ep, ea, eh, Vec3(1.25f, 1.30f, 1.38f), 1.6f, 8, true);
+        // ground fuller: darker inset strip on each flat, from the guard two thirds down the blade
+        for (int side : {-1, 1}) {
+            std::vector<Vec3> fp; std::vector<float> fa, fh;
+            for (int i = 0; i <= N - 2; i++) {
+                if (s[i].z < -0.30f) break;
+                Vec3 q = pts[i]; q.x = side * a[i] * 0.55f;
+                fp.push_back(q); fa.push_back(0.0012f); fh.push_back(h[i] * 0.42f);
+            }
+            loftPath(MT, fp, fa, fh, coat * 0.62f, 1.8f, 6, true);
+        }
+    }
+    // ---- oval crossguard
+    exz(BK, {Sec(0.020f, .0165f, .0125f, 0, -0.002f, 2.6f), Sec(0.014f, .0205f, .0135f, 0, -0.002f, 2.6f),
+             Sec(-0.020f, .0205f, .0135f, 0, -0.002f, 2.6f), Sec(-0.030f, .0165f, .0120f, 0, -0.002f, 2.6f)}, black, 18);
+    // ---- stacked-leather grip washers
+    exz(TN, {Sec(0.016f, .0128f, .0170f, 0, 0.001f, 2.4f), Sec(0.032f, .0148f, .0200f, 0, 0.001f, 2.4f),
+             Sec(0.096f, .0148f, .0200f, 0, 0.001f, 2.4f), Sec(0.114f, .0126f, .0172f, 0, 0.001f, 2.4f)}, leather, 16, true, true);
+    for (int i = 0; i < 6; i++) {           // leather washer ridges
+        float z = 0.030f + i * 0.0132f;
+        exz(BK, {Sec(z, .0150f, .0202f, 0, 0.001f, 2.4f), Sec(z - 0.0045f, .0138f, .0188f, 0, 0.001f, 2.4f)}, black, 16);
+    }
+    // ---- steel butt cap with a rounded pommel
+    exz(MT, {Sec(0.112f, .0134f, .0182f, 0, 0.001f, 2.4f), Sec(0.128f, .0128f, .0174f, 0, 0.001f, 2.4f),
+             Sec(0.140f, .0095f, .0130f, 0, 0.001f, 2.4f), Sec(0.148f, .0040f, .0058f, 0, 0.001f, 2.4f)}, STEEL, 14);
+    // ---- right fist gripping the handle, elbow down-right behind the hip
+    Vec3 hole(0.0f, 0.002f, 0.052f);
+    Vec3 armD = normalize(Vec3(0.62f, -0.74f, 0.26f));
+    float s = .86f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.34f, -0.80f, 0.48f)), 1.05f);
+}
 
 void buildWeaponModel(int which, MeshBuilder* b) {
     switch (which) {
