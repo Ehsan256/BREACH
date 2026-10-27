@@ -49,7 +49,7 @@ void buildEnemyMeshes() {
             Sec(0.50f, .066f, .066f)}, 24, W, 0.3f, true, true);
         // shoulder caps
         for (int sgn = -1; sgn <= 1; sgn += 2)
-            ellipsoid(U, T(sgn * 0.245f, 0.40f, 0), Vec3(0.072f, 0.078f, 0.072f), W, 16, 10);
+            ellipsoid(U, T(sgn * 0.245f, 0.40f, 0), Vec3(0.080f, 0.082f, 0.080f), W, 16, 10);
         // vest / plate carrier
         auto& V = mb[P_TORSO][SL_VEST];
         extrudeAxis(V, Vec3(0, 0, 0), Y, X, Z, {
@@ -88,9 +88,9 @@ void buildEnemyMeshes() {
     }
     // ---------------------------------------------------------------- legs
     {
-        capsule(mb[P_THIGH][SL_UNI2], Vec3(0, 0, 0), Vec3(0, -THIGH, 0), 0.090f, 0.062f, W, 16, 0.04f, 1.0f, 1.0f, Vec3(0, 0, 1));
+        capsule(mb[P_THIGH][SL_UNI2], Vec3(0, 0, 0), Vec3(0, -THIGH, 0), 0.104f, 0.076f, W, 16, 0.04f, 1.0f, 1.0f, Vec3(0, 0, 1));
         pillow(mb[P_THIGH][SL_UNI2], T(0, -0.19f, -0.07f), Vec3(0.085f, 0.11f, 0.04f), W, 0.012f, 4.0f);
-        capsule(mb[P_SHIN][SL_UNI2], Vec3(0, 0, 0), Vec3(0, -SHIN, 0), 0.064f, 0.052f, W, 16, 0.03f, 1.0f, 1.0f, Vec3(0, 0, 1));
+        capsule(mb[P_SHIN][SL_UNI2], Vec3(0, 0, 0), Vec3(0, -SHIN, 0), 0.079f, 0.058f, W, 16, 0.03f, 1.0f, 1.0f, Vec3(0, 0, 1));
         pillow(mb[P_SHIN][SL_GEAR], T(0, -0.005f, -0.062f), Vec3(0.08f, 0.095f, 0.04f), W, 0.014f, 3.6f);
         // boot: origin = ankle, toe toward -Z
         auto& B = mb[P_BOOT][SL_BOOT];
@@ -106,8 +106,8 @@ void buildEnemyMeshes() {
     }
     // ---------------------------------------------------------------- arms (origin = joint, hangs along -Y, Z = elbow bulge)
     {
-        capsule(mb[P_UARM][SL_UNI], Vec3(0, 0, 0), Vec3(0, -UARM, 0), 0.058f, 0.047f, W, 14, 0.05f, 1.0f, 1.0f, Vec3(0, 0, 1));
-        capsule(mb[P_FARM][SL_UNI], Vec3(0, 0, 0), Vec3(0, -FARM, 0), 0.048f, 0.037f, W, 14, 0.03f, 1.0f, 1.0f, Vec3(0, 0, 1));
+        capsule(mb[P_UARM][SL_UNI], Vec3(0, 0, 0), Vec3(0, -UARM, 0), 0.071f, 0.056f, W, 14, 0.05f, 1.0f, 1.0f, Vec3(0, 0, 1));
+        capsule(mb[P_FARM][SL_UNI], Vec3(0, 0, 0), Vec3(0, -FARM, 0), 0.059f, 0.043f, W, 14, 0.03f, 1.0f, 1.0f, Vec3(0, 0, 1));
         ellipsoid(mb[P_FARM][SL_GEAR], T(0, 0.0f, 0.040f), Vec3(0.040f, 0.042f, 0.032f), W, 12, 8);
     }
     // ---------------------------------------------------------------- fist (origin = wrist, hangs along -Y, curl axis = X)
@@ -780,7 +780,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         float lb = ease(tD / 0.6f);
         hp += (c.dk == 1 ? -0.5f : 0.55f) * lb; hr += 0.3f * sgnRoll * lb; hy += 0.35f * sgnRoll * lb;
     }
-    Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr);
+    // Scale the head, helmet, type gear and face together about the neck attachment.
+    Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
     {
         int skip = 0;           // soft cap / bandana types drop the helmet
         if (!c.zombie && (c.type == ET_SNIPER || c.type == ET_RUSHER)) skip = (1 << SL_HELM) | (1 << SL_GEAR);
@@ -899,6 +900,17 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
 } // namespace
 
 // ====================================================================== public API
+
+EnemySurface enemySurfaceForSlot(int slot) {
+    switch (slot) {
+    case SL_SKIN:  return {0.82f, 0.025f};
+    case SL_HELM:  return {0.68f, 0.08f};
+    case SL_GUN:   return {0.44f, 0.25f};
+    case SL_METAL: return {0.32f, 0.46f};
+    case SL_BOOT: case SL_GLOVE: return {0.90f, 0.015f};
+    default: return {0.94f, 0.02f};  // cloth, webbing and painted markings stay matte
+    }
+}
 
 EnemyLook enemyLookFor(int faceId, float seed) {
     EnemyLook L;
@@ -1218,9 +1230,10 @@ void enemyPoseGroundTest() {
 
 // ====================================================================== face patch
 void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {
-    const Vec3 center(0, 0.232f, -0.002f);
-    const Vec3 R(0.228f, 0.254f, 0.220f);
-    const float thMax = 1.00f, phMax = 0.90f;
+    // Keep the expressive face inside the helmet opening instead of wrapping across its sides.
+    const Vec3 center(0, 0.205f, -0.002f);
+    const Vec3 R(0.174f, 0.170f, 0.224f);
+    const float thMax = 0.88f, phMax = 0.75f;
     const int NU = 28, NV = 22;
     uint32_t base = (uint32_t)b.vertices.size();
     for (int j = 0; j <= NV; j++) {

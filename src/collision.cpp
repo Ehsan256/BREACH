@@ -359,14 +359,14 @@ static bool rayCapsule(const Vec3& ro, const Vec3& rd, const Vec3& a, const Vec3
 }
 
 // Humanoid hit volumes in enemy-local space (feet at origin, forward = -z, +x = right),
-// matching the geometry of drawEnemyParts (~1.9 m with head).
+// matching the geometry of drawEnemyParts (~1.82 m with the revised head proportions).
 namespace {
 struct HitCapsule { Vec3 a, b; float r; float mult; };
 struct HitBox { Vec3 mn, mx; float mult; };
 
 const float HB_HEAD_MULT = 2.6f, HB_NECK_MULT = 1.5f, HB_TORSO_MULT = 1.0f, HB_LIMB_MULT = 0.7f;
-const Vec3 HB_HEAD_C(0.0f, 1.70f, 0.03f);
-const float HB_HEAD_R = 0.25f;
+const Vec3 HB_HEAD_C(0.0f, 1.65f, 0.03f);
+const float HB_HEAD_R = 0.195f;
 
 const HitBox HB_BOXES[] = {
     { Vec3(-0.27f, 1.10f, -0.17f), Vec3(0.27f, 1.47f, 0.17f), HB_TORSO_MULT },   // chest
