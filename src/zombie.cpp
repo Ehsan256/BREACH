@@ -10,9 +10,11 @@
 // claw at them when in reach and soak damage. Round difficulty comes from wave.
 // Special zombies (plan 5.3): SPITTER (ranged acid glob), TANK (charges, shrugs body shots), EXPLODER (swells, blows up).
 // Unlock schedule (zombie rounds):  runner 3, brute 5 (unchanged) | spitter 4 | exploder 6 | tank 8
-void Game::spawnZombie() {
-    Vec3 p = aiPickSpawn(16.0f);
+float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then +20% of the current health every wave
+    return 355.0f * std::pow(ZOMBIE_HP_GROWTH, (float)std::min(std::max(w, 1) - 1, 60));
+}
 
+Enemy Game::makeZombie(int kind, const Vec3& p) {
     Enemy e;
     e.zombie = true;
     e.netId = nextEnemyNetId++;
@@ -21,36 +23,11 @@ void Game::spawnZombie() {
     e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
     e.heading = Vec3(-std::sin(e.yaw), 0, -std::cos(e.yaw));
 
-    // runners start showing up at round 3, brutes at round 5
-    float r = rnd01();
-    int kind = 0;
-    if (wave >= 5 && r < 0.14f) kind = 2;
-    else if (wave >= 3 && r < 0.45f) kind = 1;
-
-    // special zombies: their own roll, so the shambler / runner / brute mix above stays as it was
-    {
-        int nTank = 0, nSpit = 0, nExpl = 0;
-        for (auto& o : enemies) if (o.alive && o.zombie) { nTank += o.zKind == ZK_TANK; nSpit += o.zKind == ZK_SPITTER; nExpl += o.zKind == ZK_EXPLODER; }
-        float rs = rnd01();
-        if (wave >= 8 && rs < 0.05f && nTank < 2) kind = ZK_TANK;
-        else if (wave >= 6 && rs >= 0.05f && rs < 0.15f && nExpl < 3) kind = ZK_EXPLODER;
-        else if (wave >= 4 && rs >= 0.15f && rs < 0.27f && nSpit < 3) kind = ZK_SPITTER;
-    }
-    {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all six (testing the specials without waiting for round 8)
-        static int forced = -3, cycle = 0;
-        if (forced == -3) {
-            char b[16] = {0};
-            forced = GetEnvironmentVariableA("MW4_ZKIND", b, sizeof(b)) > 0 ? (strcmp(b, "mix") == 0 ? -1 : atoi(b)) : -2;
-        }
-        if (forced >= 0) kind = clampInt(forced, 0, ZK_COUNT - 1);
-        else if (forced == -1) kind = cycle++ % ZK_COUNT;
-    }
     e.zKind = kind;
     e.scale = enemyScaleFor(0, true, kind);
 
-    // zombies are 5x tougher than the base values below
-    const float ZOMBIE_HP_MULT = 5.0f;
-    const float hpBase = (62.0f + std::min(wave * 9.0f, 240.0f)) * ZOMBIE_HP_MULT;
+    // kind-specific stats: zombie base health grows +20% per wave (zombieHpBase); the per-kind multipliers sit on top of it
+    const float hpBase = zombieHpBase(wave);
     if (kind == ZK_TANK) {
         e.health = e.maxHealth = hpBase * 5.0f * difficultyHealth;
         e.speed = 1.7f * difficultySpeed;
@@ -61,9 +38,27 @@ void Game::spawnZombie() {
     } else if (kind == ZK_SPITTER) {
         e.health = e.maxHealth = hpBase * 0.75f * difficultyHealth;
         e.speed = (2.1f + std::min(wave * 0.04f, 0.5f)) * difficultySpeed;
+    } else if (kind == ZK_CRAWLER) {
+        e.health = e.maxHealth = hpBase * 0.10f * difficultyHealth;
+        e.speed = (4.6f + std::min(wave * 0.06f, 0.8f)) * difficultySpeed;
+    } else if (kind == ZK_HOST) {
+        e.health = e.maxHealth = hpBase * 2.4f * difficultyHealth;
+        e.speed = 1.30f * difficultySpeed;
+        e.spawnT = rndRange(3.0f, 5.0f);           // first periodic crawler spawn
+    } else if (kind == ZK_VOLATILE) {
+        e.health = e.maxHealth = hpBase * 0.45f * difficultyHealth;
+        e.speed = 1.30f * (4.35f + std::min(wave * 0.05f, 0.7f)) * difficultySpeed;   // always faster than a runner
+    } else if (kind == ZK_ANCHOR) {
+        e.health = e.maxHealth = hpBase * 0.9f * difficultyHealth;
+        e.speed = 2.0f * difficultySpeed;
+    } else if (kind == ZK_TELEPORTER) {
+        e.health = e.maxHealth = hpBase * 0.7f * difficultyHealth;
+        e.speed = 2.4f * difficultySpeed;
+        e.blinkT = rndRange(1.5f, 3.0f);           // first blink
     } else if (kind == 2) {
-        e.health = e.maxHealth = hpBase * 3.4f * difficultyHealth;
-        e.speed = 1.45f * difficultySpeed;
+        e.health = e.maxHealth = hpBase * 1.6f * difficultyHealth;
+        e.speed = 2.7f * difficultySpeed;
+        e.throwCd = rndRange(3.0f, 6.0f);          // first zombie throw
     } else if (kind == 1) {
         e.health = e.maxHealth = hpBase * 0.8f * difficultyHealth;
         e.speed = (4.35f + std::min(wave * 0.05f, 0.7f)) * difficultySpeed;
@@ -84,7 +79,50 @@ void Game::spawnZombie() {
     e.stuckRef = e.pos;
     e.lastSeen = player.pos;
     e.aimPos = player.pos + Vec3(0, 1.4f, 0);
-    enemies.push_back(e);
+    return e;
+}
+
+void Game::spawnZombie() {
+    Vec3 p = aiPickSpawn(16.0f);
+
+    // runners start showing up at round 3, brutes at round 5
+    float r = rnd01();
+    int kind = 0;
+    if (wave >= 5 && r < 0.14f) kind = 2;
+    else if (wave >= 3 && r < 0.45f) kind = 1;
+
+    // special zombies: their own roll, so the shambler / runner / brute mix above stays as it was
+    {
+        int nTank = 0, nSpit = 0, nExpl = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) { nTank += o.zKind == ZK_TANK; nSpit += o.zKind == ZK_SPITTER; nExpl += o.zKind == ZK_EXPLODER; }
+        float rs = rnd01();
+        if (wave >= 8 && rs < 0.05f && nTank < 2) kind = ZK_TANK;
+        else if (wave >= 6 && rs >= 0.05f && rs < 0.15f && nExpl < 3) kind = ZK_EXPLODER;
+        else if (wave >= 4 && rs >= 0.15f && rs < 0.27f && nSpit < 3) kind = ZK_SPITTER;
+    }
+    // new kinds: their own roll, only when the shambler / runner / brute / special roll did not pick a special
+    if (kind <= ZK_BRUTE) {
+        int nHost = 0, nVol = 0, nAnchor = 0, nTele = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) {
+            nHost += o.zKind == ZK_HOST; nVol += o.zKind == ZK_VOLATILE;
+            nAnchor += o.zKind == ZK_ANCHOR; nTele += o.zKind == ZK_TELEPORTER;
+        }
+        float rn = rnd01();
+        if (wave >= 4 && rn < 0.05f && nHost < 2) kind = ZK_HOST;
+        else if (wave >= 5 && rn >= 0.05f && rn < 0.11f && nVol < 4) kind = ZK_VOLATILE;
+        else if (wave >= 6 && rn >= 0.11f && rn < 0.15f && nAnchor < 2) kind = ZK_ANCHOR;
+        else if (wave >= 7 && rn >= 0.15f && rn < 0.20f && nTele < 3) kind = ZK_TELEPORTER;
+    }
+    {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all kinds (testing the specials without waiting for the unlock wave)
+        static int forced = -3, cycle = 0;
+        if (forced == -3) {
+            char b[16] = {0};
+            forced = GetEnvironmentVariableA("MW4_ZKIND", b, sizeof(b)) > 0 ? (strcmp(b, "mix") == 0 ? -1 : atoi(b)) : -2;
+        }
+        if (forced >= 0) kind = clampInt(forced, 0, ZK_COUNT - 1);
+        else if (forced == -1) kind = cycle++ % ZK_COUNT;
+    }
+    enemies.push_back(makeZombie(kind, p));
 }
 
 void Game::zombieThink(Enemy& e, float dt) {
@@ -123,6 +161,51 @@ void Game::zombieThink(Enemy& e, float dt) {
         if (e.hurtT > 0.0f) speed *= 0.45f;                                  // shots stagger them
         if (e.zKind == 1) speed *= 1.0f + 0.10f * std::sin(gameTime * 7.0f + e.seed);   // runners jitter
 
+        // BRUTE: picks up a nearby small zombie and throws it at you (5e)
+        if (e.zKind == ZK_BRUTE) {
+            e.throwCd = std::max(0.0f, e.throwCd - dt);
+            auto donorNear = [&]() -> Enemy* {                               // nearest living shambler / runner / crawler within 7 m
+                Enemy* best = nullptr;
+                float bd = 49.0f;
+                for (auto& o : enemies) {
+                    if (&o == &e || !o.alive || !o.zombie) continue;
+                    if (o.zKind != ZK_SHAMBLER && o.zKind != ZK_RUNNER && o.zKind != ZK_CRAWLER) continue;
+                    float d2 = length2(o.pos - e.pos);
+                    if (d2 < bd) { bd = d2; best = &o; }
+                }
+                return best;
+            };
+            if (e.atkKind == 1) {                                            // 0.9 s wind-up: stands still, faces you
+                e.atkT -= dt;
+                e.tele = clampf(1.0f - e.atkT / 0.9f, 0.0f, 1.0f);
+                if (dist > 0.001f) e.yaw = std::atan2(-to.x, -to.z);
+                if (e.atkT <= 0.0f) {
+                    e.atkKind = 0;
+                    e.tele = 0.0f;
+                    Enemy* donor = donorNear();
+                    if (donor) {
+                        donor->alive = false;                                // consumed: no score, no drops [D6]
+                        donor->deathTime = 41.0f;                            // erased by the cleanup at the end of this updateEnemies
+                        fireEnemyProj(e.pos + Vec3(0, 1.6f * e.scale, 0), tpos + Vec3(0, 1.0f, 0), 2,
+                                      14.0f * difficultyDamage, 16.0f);
+                        audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.8f * e.scale, 0), cameraPos(), cameraRight(), 0.8f, 0.7f);
+                        e.throwCd = rndRange(4.5f, 7.0f);
+                        e.swingT = 0.4f;
+                    } else {
+                        e.throwCd = rndRange(1.5f, 2.5f);                    // donor died mid-wind-up: try again later
+                    }
+                }
+                return;
+            }
+            if (!e.passive && localTarget && e.throwCd <= 0.0f && dist >= 5.0f && dist <= 30.0f &&
+                lineOfSight(e.pos + Vec3(0, 1.5f * e.scale, 0), tpos + Vec3(0, 1.3f, 0)) && donorNear()) {
+                e.atkKind = 1;
+                e.atkT = 0.9f;
+                audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f * e.scale, 0), cameraPos(), cameraRight(), 0.4f, 1.2f);
+                return;
+            }
+        }
+
         const float reach = e.zKind == 2 ? 2.35f : 1.85f;
         if (dist > reach * 0.92f) {
             aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
@@ -137,7 +220,7 @@ void Game::zombieThink(Enemy& e, float dt) {
             e.attackT = e.zKind == 2 ? 1.5f : (e.zKind == 1 ? 0.95f : 1.15f);
             e.swingT = 0.3f;
             if (!e.passive) {
-                float dmg = (e.zKind == 2 ? 30.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * difficultyDamage;
+                float dmg = (e.zKind == 2 ? 40.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * difficultyDamage;
                 if (localTarget) {
                     damagePlayer(dmg, e.pos);
                 } else if (net.active() && net.isHost()) {
@@ -296,6 +379,197 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         }
         float sp = speed * (e.hurtT > 0.0f ? 0.6f : 1.0f) * (1.0f + 0.12f * std::sin(gameTime * 9.0f + e.seed));
         aiMoveTo(e, tpos, sp, dt, 1.2f);
+        break;
+    }
+    // ---------------------------------------------------------------- CRAWLER: small, fast melee chaser (only from the Host)
+    case ZK_CRAWLER: {
+        if (e.hurtT > 0.0f) speed *= 0.45f;
+        speed *= 1.0f + 0.10f * std::sin(gameTime * 9.0f + e.seed);
+        const float reach = 1.5f;
+        if (dist > reach * 0.92f) {
+            aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
+            if (e.curSpd > 0.1f) {                                     // small lateral jitter, like the runner
+                Vec3 side(-to.z, 0, to.x);
+                float sl = length(side);
+                if (sl > 0.001f) side = side / sl;
+                moveCircle(e.pos, 0.22f, side * (0.45f * std::sin(gameTime * 6.0f + e.seed) * dt), 1.2f);
+            }
+        } else if (e.attackT <= 0.0f) {
+            meleeHit(4.0f, 0.9f, 0.25f);
+        }
+        break;
+    }
+    // ---------------------------------------------------------------- HOST: bulky corpse pile that keeps releasing crawlers
+    case ZK_HOST: {
+        const float reach = 2.2f;
+        if (!e.passive) {
+            auto hostBurst = [&](int n) {
+                for (int i = 0; i < n; i++) queueZombie(ZK_CRAWLER, ringPoint(e.pos, 1.0f, 2.2f), (float)i * 0.08f);
+                audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.6f, 0), cameraPos(), cameraRight(), 0.7f, 0.7f);
+                e.hurtT = 0.5f;
+            };
+            if (!e.burst66 && e.health <= 0.66f * e.maxHealth) { e.burst66 = true; hostBurst(HOST_BURST_DMG_N); }
+            if (!e.burst33 && e.health <= 0.33f * e.maxHealth) { e.burst33 = true; hostBurst(HOST_BURST_DMG_N); }
+            if (e.atkT > 0.0f) {                                       // 0.4 s telegraph, then the spawn happens
+                e.atkT -= dt;
+                e.tele = clampf(1.0f - e.atkT / 0.4f, 0.0f, 1.0f);
+                if (e.atkT <= 0.0f) {
+                    e.tele = 0.0f;
+                    if (e.spawnedCount < HOST_MAX_PERIODIC_SPAWNS && aliveEnemies() < MAX_ZOMBIES_ALIVE) {
+                        int n = 1 + (rnd01() < 0.5f ? 1 : 0);
+                        n = std::min(n, HOST_MAX_PERIODIC_SPAWNS - e.spawnedCount);
+                        for (int i = 0; i < n; i++) {
+                            float rr = rnd01();
+                            int k = rr < 0.35f ? ZK_SHAMBLER : (rr < 0.60f ? ZK_RUNNER : ZK_CRAWLER);
+                            queueZombie(k, ringPoint(e.pos, 1.0f, 2.2f), (float)i * 0.08f);
+                        }
+                        e.spawnedCount += n;
+                    }
+                    e.spawnT = rndRange(6.0f, 10.0f);
+                }
+                return;
+            }
+            e.spawnT -= dt;
+            if (e.spawnT <= 0.0f && e.spawnedCount < HOST_MAX_PERIODIC_SPAWNS && aliveEnemies() < MAX_ZOMBIES_ALIVE) {
+                e.atkT = 0.4f;
+                return;
+            }
+        }
+        if (dist > reach * 0.92f) aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
+        else if (e.attackT <= 0.0f) meleeHit(18.0f, 1.6f, 0.4f);
+        break;
+    }
+    // ---------------------------------------------------------------- VOLATILE: sprints at you and detonates on contact (or when shot)
+    case ZK_VOLATILE: {
+        float swellTarget = clampf((10.0f - dist) / 10.0f, 0.0f, 1.0f) * 0.5f;
+        e.swell += (swellTarget - e.swell) * std::min(1.0f, dt * 3.0f);
+        if (e.atkT > 0.0f) {                                           // short impact fuse
+            e.atkT -= dt;
+            e.swell = 1.0f;
+            if (e.atkT <= 0.0f) volatileBlast(e);
+            return;
+        }
+        if (dist < 1.7f && !e.passive) {
+            e.atkT = 0.12f;
+            audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.4f, 0), cameraPos(), cameraRight(), 0.6f, 1.9f);
+            return;
+        }
+        float sp = speed * (e.hurtT > 0.0f ? 0.7f : 1.0f) * (1.0f + 0.12f * std::sin(gameTime * 9.0f + e.seed));
+        aiMoveTo(e, tpos, sp, dt, 1.2f);
+        break;
+    }
+    // ---------------------------------------------------------------- ANCHOR: keeps its distance and roots you with a tendril
+    case ZK_ANCHOR: {
+        if (e.hurtT > 0.0f) speed *= 0.75f;
+        bool los = dist < 40.0f && lineOfSight(eye, teye);
+        if (e.atkT > 0.0f) {                                           // wind-up: then the tendril flies
+            e.atkT -= dt;
+            e.tele = clampf(1.0f - e.atkT / 0.8f, 0.0f, 1.0f);
+            if (e.atkT <= 0.0f) {
+                e.tele = 0.0f;
+                Vec3 mouth = e.pos + Vec3(0, 1.5f, 0) + Vec3(dir.x, 0, dir.z) * 0.35f;
+                fireEnemyProj(mouth, tpos + Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG * difficultyDamage, 30.0f);
+                if (!eProjs.empty()) eProjs.back().src = e.netId;
+                audio.playAt(SND_ZOMBIE_GROWL, mouth, cameraPos(), cameraRight(), 0.5f, 1.75f);
+                e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
+                e.swingT = 0.3f;
+            }
+            return;
+        }
+        e.tele = 0.0f;
+        bool canRoot = !localTarget || (player.rootT <= 0.0f && player.rootImmuneT <= 0.0f);
+        if (los && dist >= 8.0f && dist <= 30.0f && e.atkCd <= 0.0f && !e.passive && canRoot) {
+            if (!localTarget) {                                        // LAN client: damage only, no root (D12)
+                if (net.active() && net.isHost())
+                    net.damageClient(e.targetId, ANCHOR_TENDRIL_DMG * difficultyDamage, e.pos.x, e.pos.z);
+                e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
+                e.swingT = 0.3f;
+                audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.55f, 1.3f);
+            } else {
+                e.atkT = 0.8f;
+                audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f, 0), cameraPos(), cameraRight(), 0.35f, 1.5f);
+            }
+            return;
+        }
+        if (dist < 1.9f) {
+            if (e.attackT <= 0.0f) meleeHit(10.0f, 1.4f, 0.3f);
+        } else if (!los || dist > 18.0f) {
+            aiMoveTo(e, tpos, speed, dt, los ? 11.0f : 1.8f);
+        } else if (dist < 7.0f) {
+            aiStep(e, -dir, speed * 0.9f, dt);                         // too close: back off, keep the tendril range
+        } else {
+            Vec3 side(-dir.z, 0, dir.x);
+            aiStep(e, side * std::sin(gameTime * 0.9f + e.seed), speed * 0.45f, dt);
+        }
+        break;
+    }
+    // ---------------------------------------------------------------- TELEPORTER: blinks around you, then claws
+    case ZK_TELEPORTER: {
+        auto zap = [&](const Vec3& p) {
+            int n = fxCount(14);
+            for (int i = 0; i < n; i++) {
+                Particle sp;
+                sp.pos = p + Vec3(rndRange(-0.4f, 0.4f), rndRange(0.1f, 1.6f), rndRange(-0.4f, 0.4f));
+                sp.vel = Vec3(rndRange(-1.5f, 1.5f), rndRange(0.2f, 1.8f), rndRange(-1.5f, 1.5f));
+                sp.color = Vec3(0.7f, 0.4f, 1.4f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
+                sp.size0 = 0.10f; sp.size1 = 0.02f; sp.alpha = 0.9f; sp.additive = 1;
+                fx.ps.push_back(sp);
+            }
+            audio.playAt(SND_ZOMBIE_GROWL, p + Vec3(0, 1.2f, 0), cameraPos(), cameraRight(), 0.4f, 2.0f);
+        };
+        if (e.atkKind == 2) {                                          // materialising: 0.4 s, no attack
+            e.atkT -= dt;
+            e.tele = clampf(e.atkT / 0.4f, 0.0f, 1.0f);
+            if (e.atkT <= 0.0f) { e.atkKind = 0; e.tele = 0.0f; e.blinkT = rndRange(2.2f, 3.6f); }
+            break;
+        }
+        if (e.atkKind == 1) {                                          // 0.35 s wind-up, then vanish
+            e.atkT -= dt;
+            e.tele = clampf(1.0f - e.atkT / 0.35f, 0.0f, 1.0f);
+            if (e.atkT <= 0.0f) {
+                Vec3 dest;
+                bool ok = false;
+                for (int i = 0; i < 6 && !ok; i++) {
+                    dest = ringPoint(tpos, 2.6f, 6.0f);
+                    Vec3 fl = dest - tpos;
+                    fl.y = 0;
+                    float fd = length(fl);
+                    if (fd < 1.8f || fd > 8.0f) continue;
+                    if (nav.ready() && !nav.walkable(dest)) continue;
+                    ok = true;
+                }
+                if (!ok) {                                             // nowhere good: retry shortly, stay put
+                    e.atkKind = 0;
+                    e.tele = 0.0f;
+                    e.blinkT = 0.5f;
+                    break;
+                }
+                zap(e.pos);                                            // dissolve at the old spot
+                e.pos = dest;
+                e.path.clear();
+                e.pathIdx = 0;
+                e.stuckRef = e.pos;
+                e.stuckT = 0;
+                zap(e.pos);                                            // appear at the new one
+                e.atkKind = 2;
+                e.atkT = 0.4f;
+                e.tele = 1.0f;
+            }
+            return;
+        }
+        e.tele = 0.0f;
+        if (dist < 1.9f * 0.92f && e.attackT <= 0.0f) {
+            meleeHit(5.0f, 5.0f, 0.3f);
+            e.blinkT = 0.6f;                                           // hit and vanish
+            break;
+        }
+        e.blinkT -= dt;
+        if (e.blinkT <= 0.0f && dist > 2.0f && !e.passive) {
+            e.atkKind = 1;
+            e.atkT = 0.35f;
+            return;
+        }
+        aiMoveTo(e, tpos, speed, dt, 1.2f);
         break;
     }
     default: break;

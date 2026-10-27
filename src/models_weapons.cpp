@@ -757,7 +757,7 @@ void buildViewKnife(MeshBuilder* b) {
     // ---- right fist gripping the handle, elbow down-right behind the hip
     Vec3 hole(0.0f, 0.002f, 0.052f);
     Vec3 armD = normalize(Vec3(0.62f, -0.74f, 0.26f));
-    float s = 1.25f;
+    float s = .86f;
     addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.34f, -0.80f, 0.48f)), 1.05f);
 }
 

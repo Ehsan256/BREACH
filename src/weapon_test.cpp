@@ -275,7 +275,7 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(3); setAmmo(3, 1, 20);
         press('R'); tick(1);
         tick(1, 30.0f);
-        report("M24 reload finished by one huge dt: committed once", !W(3).reloading && W(3).mag == 5 && W(3).reserve == 16, "mag %d reserve %d", W(3).mag, W(3).reserve);
+        report("M24 reload finished by one huge dt: committed once", !W(3).reloading && W(3).mag == 3 && W(3).reserve == 18, "mag %d reserve %d", W(3).mag, W(3).reserve);
     }
 
     // ------------------------------------------------------------------ 12: random fuzz of inputs, invariants every tick
@@ -325,9 +325,9 @@ int Game::runReloadTests() {
         WeaponState w; w.mag = 0; w.reserve = 30;
         int a = reloadStart(w, 4);            // katana
         report("melee weapon cannot reload", a == 0 && !w.reloading, "ev %d", a);
-        WeaponState l; l.mag = 1; l.reserve = 9;
+        WeaponState l; l.mag = WEAPONS[6].magSize; l.reserve = 9;   // M320 holds 6 rounds now: the full-mag guard is the same rule
         int b = reloadStart(l, 6);            // launcher (kind 2)
-        report("launcher cannot use the mag reload", b == 0 && !l.reloading, "ev %d", b);
+        report("launcher cannot reload a full magazine", b == 0 && !l.reloading, "ev %d", b);
         WeaponState x; x.mag = 3; x.reserve = 20;
         reloadStart(x, 0);
         bool c1 = reloadCancel(x), c2 = reloadCancel(x);
@@ -523,7 +523,7 @@ int Game::runReloadTests() {
         mouseDown[1] = false; tick(60);
 
         // ADS is cancelled smoothly by reload and by a weapon switch; firing is never delayed by ADS progress
-        resetAll(); selectWeapon(3); setAmmo(3, 3, 30); tick(30); mouseDown[1] = true; tick(50);
+        resetAll(); selectWeapon(3); setAmmo(3, 1, 30); tick(30); mouseDown[1] = true; tick(50);   // M24 mag is 3 now: start below full
         press('R'); tick(1);
         bool cancelled = !aiming && W(3).reloading;
         float prevA = adsT; bool smooth = true; int n2 = 0;
@@ -691,7 +691,7 @@ int Game::runReloadTests() {
             enemies.clear();
             int st = 0; bool pr = false;
             for (int i = 0; i < 400; i++) { tick(1); if (W(6).reloading && !pr) st++; pr = W(6).reloading; }
-            report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 1 && W(6).reserve == 8 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
+            report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 6 && W(6).reserve == 3 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
             // close wall: explosion near the player hurts the player
             resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
             colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 21), Vec3(8, 6, 22)}); buildCollisionGrid();

@@ -25,6 +25,8 @@ void Game::respawnPlayer() {
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
     player.vel = Vec3(0, 0, 0);
+    player.rootT = 0.0f;
+    player.rootImmuneT = 0.0f;
     player.recoilPitch = player.recoilYaw = 0;
     player.pos = playerSpawn;
     if (net.active() && !net.coop()) {
@@ -63,6 +65,7 @@ void Game::netHandleEvents() {
             Vec3 hp = enemies[idx].pos + Vec3(0, 1.2f, 0);
             bool wasAlive = enemies[idx].alive;
             bool mine = hb.shooter == net.myId();
+            int scoreBefore = score;
             creditKill = mine;
             NetPlayer* shooterP = net.findById(hb.shooter);
             hfx.shooter = shooterP ? shooterP->name : std::string();       // kill feed credit (hud_fx.cpp)
@@ -71,12 +74,12 @@ void Game::netHandleEvents() {
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;
+            if (!mine) score = scoreBefore;                 // a client's kill never changes the host's score
             if (wasAlive && !enemies[idx].alive && !mine) {
                 NetPlayer* sp = net.findById(hb.shooter);
                 if (sp) sp->kills++;
                 kills--;  // local counters stay the host's own
                 if (hb.head && headshots > 0) headshots--;
-                score -= 100;
             }
         }
     }

@@ -88,7 +88,7 @@ Tune tuneFor(int w) {
     //   M134 front blade (0.030, 0.101, -0.58)                      M24 scope axis y 0.125, ocular z -0.325
     Tune t{Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.1144f, 0.072f), 0.88f, 0.30f, -0.045f, 0.0f};
     if (w == 1) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
-    else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(-0.0306f, -0.1030f, 0.142f), 1.02f, 0.26f, -0.03f, 0.0f};
+    else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
     else if (w == 3) t = {Vec3(0.35f, -0.30f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
     else if (w == 4) t = {Vec3(0.30f, -0.36f, -0.58f), Vec3(0.30f, -0.36f, -0.58f), 1.0f, 0.55f, 1.55f, 0.55f};
     else if (w == 5) t = {Vec3(0.35f, -0.30f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
@@ -902,7 +902,7 @@ void Game::updateViewmodel(float dtIn) {
             else                kp = lerpPose(follow, hide, sm01((k - 0.74f) / 0.26f));
             vm.knifeVis = 1.0f;
             vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) *
-                        Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.15f, 1.15f, 1.15f));
+                        Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.0f, 1.0f, 1.0f));
 
         }
     }
@@ -1045,8 +1045,10 @@ void Game::drawViewmodel(const Mat4& proj) {
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
     static const float vmRough[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
     const Mesh* meshes = vmGun[wi];
+    const Vec3 gunTint = (gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1);   // upgraded guns look warm gold
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount) continue;
+        vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
         glActiveTexture(GL_TEXTURE2);
@@ -1070,14 +1072,17 @@ void Game::drawViewmodel(const Mat4& proj) {
         mesh.draw();
     };
 
+    vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
     if (vm.drawHand && gunMeshOk) {
         drawPart(geo.pistolHand ? vmHandG22 : vmHandMesh, handM, texWhite.id, 0.50f);
         drawPart(geo.pistolHand ? vmHandG22Sleeve : vmHandSleeve, sleeveM, texCamo.id, 0.70f);
     }
+    vmShader.set3f("uBaseColor", gunTint);
     if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
     if (vm.knifeVis > 0.0f) {
+        vmShader.set3f("uBaseColor", 1, 1, 1);
         for (int i = 0; i < VMM_COUNT; i++) {
             if (!vmKnife[i].indexCount) continue;
             glActiveTexture(GL_TEXTURE0);
@@ -1090,6 +1095,8 @@ void Game::drawViewmodel(const Mat4& proj) {
             vmKnife[i].draw();
         }
     }
+
+    vmShader.set3f("uBaseColor", gunTint);
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);

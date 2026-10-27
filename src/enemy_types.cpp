@@ -54,16 +54,16 @@ static const float RUSHER_DMG = 18.0f, RUSHER_WINDUP = 0.30f, RUSHER_SWING = 0.5
 static const float MEDIC_HEAL_PER_S = 16.0f, MEDIC_HEAL_RANGE = 3.4f;
 
 // zombie power-ups
-static const float PU_DOUBLE_TIME = 20.0f, PU_INSTA_TIME = 15.0f;
+static const float PU_DOUBLE_TIME = 20.0f, PU_INSTA_TIME = 15.0f, PU_DAMAGE_TIME = 60.0f;
 static const float PU_DROP_CHANCE = 0.035f;     // per zombie kill
 static const int   PU_GUARANTEE_KILLS = 28;     // ... and at least one every N kills
 static const float PU_LIFE = 30.0f;
 
 static const char* BOSS_NAMES[5] = { "THE WARDEN", "JUGGERNAUT", "THE BREACHER", "OVERSEER", "THE EXECUTIONER" };
 
-static const char* PU_NAMES[PU_COUNT] = { "DOUBLE POINTS", "NUKE", "MAX AMMO", "INSTA-KILL" };
-static const char* PU_SHORT[PU_COUNT] = { "2X", "NUKE", "AMMO", "KILL" };
-static const Vec3 PU_COL[PU_COUNT] = { Vec3(1.0f, 0.82f, 0.18f), Vec3(1.0f, 0.38f, 0.10f), Vec3(0.30f, 0.95f, 0.35f), Vec3(0.95f, 0.18f, 0.20f) };
+static const char* PU_NAMES[PU_COUNT] = { "DOUBLE POINTS", "NUKE", "MAX AMMO", "INSTA-KILL", "2X DAMAGE" };
+static const char* PU_SHORT[PU_COUNT] = { "2X", "NUKE", "AMMO", "KILL", "2XD" };
+static const Vec3 PU_COL[PU_COUNT] = { Vec3(1.0f, 0.82f, 0.18f), Vec3(1.0f, 0.38f, 0.10f), Vec3(0.30f, 0.95f, 0.35f), Vec3(0.95f, 0.18f, 0.20f), Vec3(1.0f, 0.45f, 0.10f) };
 
 static float s_puBannerT = 0;
 static std::string s_puBannerText;
@@ -156,6 +156,26 @@ void Game::spawnBoss() {
     logLine("boss spawned: wave %d hp %.0f at (%.1f,%.1f)", wave, b.health, b.pos.x, b.pos.z);
 }
 
+void Game::spawnZombieBoss() {
+    spawnBoss();
+    if (enemies.empty()) return;
+    Enemy& b = enemies.back();
+    if (b.type != ET_BOSS) return;
+    b.health = b.maxHealth = zombieHpBase(wave) * ZOMBIE_BOSS_HP_X * difficultyHealth;
+    b.lastHp = b.health;
+    bossMaxHp = b.maxHealth;
+    bossHp = b.health;
+    Vec3 bp = b.pos;
+    int n = BOSS_ESCORTS_BASE + BOSS_ESCORTS_PER_5_WAVES * (wave / 5);
+    for (int i = 0; i < n; i++) {                   // ordinary mix only: shambler / runner / brute by the usual wave rules
+        float r = rnd01();
+        int kind = ZK_SHAMBLER;
+        if (wave >= 5 && r < 0.14f) kind = ZK_BRUTE;
+        else if (wave >= 3 && r < 0.45f) kind = ZK_RUNNER;
+        queueZombie(kind, ringPoint(bp, 3.0f, 6.0f), (float)i * 0.15f);
+    }
+}
+
 // =====================================================================================================================
 // damage hooks
 // =====================================================================================================================
@@ -178,11 +198,18 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
             e.exploded = true;
             enemyExplosion(e.pos + Vec3(0, 1.0f, 0), 6.6f, 44.0f, true);
         }
+        if (e.zKind == ZK_VOLATILE && !e.exploded) volatileBlast(e);   // shot from afar: bomb vest goes off
+        if (e.zKind == ZK_HOST && !e.burstDead) {       // corpse host death burst: queue only, never push into enemies here [D1]
+            e.burstDead = true;
+            int n = HOST_BURST_DEATH_N + wave / 10;
+            for (int i = 0; i < n; i++) queueZombie(ZK_CRAWLER, ringPoint(e.pos, 1.0f, 2.2f), (float)i * 0.08f);
+            audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.2f, 0), cameraPos(), cameraRight(), 0.8f, 0.65f);
+        }
         if (!s_noPUDrop) {
             s_killsSincePU++;
             if (rnd01() < PU_DROP_CHANCE || s_killsSincePU >= PU_GUARANTEE_KILLS) {
                 s_killsSincePU = 0;
-                spawnPowerup(e.pos, (int)(rnd01() * PU_COUNT) % PU_COUNT);
+                spawnPowerup(e.pos, (int)(rnd01() * PU_RANDOM_POOL) % PU_RANDOM_POOL);
             }
         }
         return;
@@ -195,6 +222,10 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
         spawnPickup(e.pos + Vec3(0.5f, 0, -0.8f), 0);
         spawnPickup(e.pos + Vec3(-0.6f, 0, -0.7f), 2);
         spawnPickup(e.pos + Vec3(0.1f, 0, 1.6f), 1);
+        if (gameMode == MODE_ZOMBIE) {                  // zombie boss round: 2x damage power-up, stays 60 s
+            spawnPowerup(e.pos, PU_DOUBLE_DAMAGE);
+            powerupDrops.back().life = 60.0f;
+        }
         score += 500 + wave * 50;
         addFeed(std::string(bossName) + " DOWN - ARMOR AND AMMO DROPPED", Vec3(1.0f, 0.8f, 0.3f));
         audio.play(SND_WAVE_CLEAR, 0.7f);
@@ -474,12 +505,13 @@ void Game::fireEnemyProj(const Vec3& from, const Vec3& to, int kind, float dmg, 
     p.life = 8.0f;
     Vec3 d = to - from;
     float dist = std::max(0.5f, length(d));
-    if (kind == 0) {            // acid glob: ballistic arc that lands on the target point
+    if (kind == 0 || kind == 2) {            // acid glob / flung zombie: ballistic arc that lands on the target point
         float T = clampf(dist / speed, 0.45f, 1.7f);
         p.vel = d / T + Vec3(0, 0.5f * 14.0f * T, 0);
-    } else {                    // rocket: straight, a touch of drop
+    } else {                    // rocket / tendril: straight, a touch of drop (none for the tendril)
         p.vel = d / dist * speed;
     }
+    if (kind == 3) p.life = 1.5f;     // anchor tendril: short-lived straight shot
     eProjs.push_back(p);
 }
 
@@ -501,6 +533,17 @@ void Game::spawnPowerup(const Vec3& pos, int type) {
 void Game::updateSpecials(float dt) {
     parseDebugEnv(this, dbgEnemyType, dbgMixWave);
     s_puBannerT = std::max(0.0f, s_puBannerT - dt);
+    {   // MW4_UPGRADED=1: start with the weapon upgrade (screenshots)
+        static bool envDone = false;
+        if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
+    }
+    if (gameMode == MODE_ZOMBIE && !gunsUpgraded && score >= GUN_UPGRADE_SCORE) {   // 10000 points: +40% gun damage, gold guns
+        gunsUpgraded = true;
+        s_puBannerT = 3.2f; s_puBannerText = "WEAPONS UPGRADED  +40% DAMAGE";
+        addFeed("WEAPONS UPGRADED - +40% DAMAGE", Vec3(1.0f, 0.82f, 0.3f));
+        audio.play(SND_POWERUP, 0.9f);
+    }
+    updatePlayerRoot(dt);                       // anchor root countdown / early break / grace (zombie_ext.cpp)
     const bool authority = !(net.active() && !net.isHost());
 
     // ---- boss tracking (also on LAN clients: the boss is a replicated enemy of type ET_BOSS)
@@ -521,11 +564,13 @@ void Game::updateSpecials(float dt) {
     for (auto& p : eProjs) {
         Vec3 prev = p.pos;
         p.life -= dt;
-        if (p.kind == 0) p.vel.y -= 14.0f * dt; else p.vel.y -= 1.5f * dt;
+        if (p.kind == 0 || p.kind == 2) p.vel.y -= 14.0f * dt;
+        else if (p.kind != 3) p.vel.y -= 1.5f * dt;      // the tendril flies dead straight
         p.pos += p.vel * dt;
         Vec3 d = p.pos - prev;
         float len = length(d);
         bool hit = false;
+        bool hitPlayer = false;
         Vec3 at = p.pos;
         Vec3 n(0, 1, 0);
         if (len > 1e-5f) {
@@ -538,7 +583,8 @@ void Game::updateSpecials(float dt) {
             Vec3 body = player.pos + Vec3(0, 0.95f * (player.crouched ? 0.7f : 1.0f), 0);
             Vec3 ab = p.pos - prev;
             float t = len > 1e-5f ? clampf(dot(body - prev, ab) / dot(ab, ab), 0.0f, 1.0f) : 0.0f;
-            if (length(prev + ab * t - body) < (p.kind == 1 ? 0.75f : 0.60f)) { hit = true; at = prev + ab * t; }
+            float rad = (p.kind == 1 || p.kind == 3) ? 0.75f : (p.kind == 2 ? 1.2f : 0.60f);
+            if (length(prev + ab * t - body) < rad) { hit = true; hitPlayer = true; at = prev + ab * t; }
         }
         if (p.kind == 1) {                                                   // rocket smoke trail
             Particle sp;
@@ -550,7 +596,15 @@ void Game::updateSpecials(float dt) {
             fp.pos = p.pos; fp.vel = Vec3(0, 0, 0); fp.color = Vec3(1.0f, 0.55f, 0.15f);
             fp.life = fp.maxLife = 0.12f; fp.size0 = 0.22f; fp.size1 = 0.05f; fp.alpha = 0.9f; fp.additive = 1;
             fx.ps.push_back(fp);
-        } else if (rnd01() < 0.6f) {                                         // acid drips
+        } else if (p.kind == 3) {                                            // tendril: violet wisp
+            if (rnd01() < 0.5f) {
+                Particle sp;
+                sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.3f, 0.3f), rndRange(-0.1f, 0.3f), rndRange(-0.3f, 0.3f));
+                sp.color = Vec3(0.7f, 0.35f, 1.3f); sp.life = sp.maxLife = rndRange(0.15f, 0.3f);
+                sp.size0 = 0.08f; sp.size1 = 0.01f; sp.alpha = 0.85f; sp.additive = 1;
+                fx.ps.push_back(sp);
+            }
+        } else if (p.kind == 0 && rnd01() < 0.6f) {                          // acid drips
             Particle sp;
             sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.4f, 0.4f), rndRange(-0.2f, 0.4f), rndRange(-0.4f, 0.4f));
             sp.color = Vec3(0.4f, 1.0f, 0.15f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
@@ -561,6 +615,47 @@ void Game::updateSpecials(float dt) {
             p.life = 0;
             if (p.kind == 1) {
                 enemyExplosion(at, BOSS_ROCKET_RADIUS, p.dmg, false);
+            } else if (p.kind == 3) {
+                // tendril: a body hit roots the player (unless already rooted / in the grace period), a world hit only puffs
+                if (hitPlayer && state == ST_PLAY) {
+                    const Enemy* src = nullptr;
+                    for (auto& e : enemies) if (e.alive && e.netId == p.src) { src = &e; break; }
+                    if (src && player.rootT <= 0.0f && player.rootImmuneT <= 0.0f) {
+                        player.rootT = ANCHOR_ROOT_TIME;
+                        player.rootSrc = p.src;
+                        player.rootAnchorHp0 = src->health;
+                    }
+                    damagePlayer(p.dmg, at);        // immune / anchor gone: damage only; a lethal hit clears the root again
+                }
+                for (int i = 0; i < 8; i++) {
+                    Particle sp;
+                    sp.pos = at;
+                    sp.vel = Vec3(rndRange(-2.0f, 2.0f), rndRange(0.4f, 2.6f), rndRange(-2.0f, 2.0f));
+                    sp.color = Vec3(0.6f, 0.15f, 1.2f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
+                    sp.size0 = 0.08f; sp.size1 = 0.01f; sp.alpha = 0.9f; sp.additive = 1; sp.gravity = 3.0f;
+                    fx.ps.push_back(sp);
+                }
+                audio.playAt(SND_BOUNCE, at, cameraPos(), cameraRight(), 0.35f, 0.55f);
+            } else if (p.kind == 2) {
+                // flung zombie: a heavy thud, dust, and a small shove if it lands on you
+                Vec3 body = player.pos + Vec3(0, 0.95f, 0);
+                if (state == ST_PLAY && length(at - body) < 1.2f) {
+                    damagePlayer(p.dmg, at);
+                    Vec3 shove = p.vel;
+                    shove.y = 0;
+                    float sl = length(shove);
+                    if (sl > 0.001f) player.vel += shove / sl * 5.0f;
+                    player.vel.y += 2.0f;
+                }
+                audio.playAt(SND_BOUNCE, at, cameraPos(), cameraRight(), 0.7f, 0.55f);
+                for (int i = 0; i < 12; i++) {
+                    Particle sp;
+                    sp.pos = at;
+                    sp.vel = Vec3(rndRange(-2.5f, 2.5f), rndRange(0.5f, 3.0f), rndRange(-2.5f, 2.5f));
+                    sp.color = Vec3(0.42f, 0.38f, 0.30f); sp.life = sp.maxLife = rndRange(0.3f, 0.6f);
+                    sp.size0 = 0.10f; sp.size1 = 0.03f; sp.alpha = 0.7f; sp.additive = 0;
+                    fx.ps.push_back(sp);
+                }
             } else {
                 // acid splash: direct damage within 1.6 m + a pool that keeps burning
                 float pd = length(Vec3(player.pos.x, player.pos.y + 0.5f, player.pos.z) - at);
@@ -589,15 +684,16 @@ void Game::updateSpecials(float dt) {
     }
     eProjs.erase(std::remove_if(eProjs.begin(), eProjs.end(), [](const EnemyProj& p) { return p.life <= 0.0f; }), eProjs.end());
 
-    // ---- acid pools: damage over time to whoever stands in them
+    // ---- acid pools: damage over time to whoever stands in them (one shared tick, so overlapping pools do not drain it faster)
+    acidTickT -= dt;
+    bool inPool = false;
     for (auto& a : acidPools) {
         a.life -= dt;
         if (state == ST_PLAY && player.health > 0.0f) {
             float dx = player.pos.x - a.pos.x, dz = player.pos.z - a.pos.z;
             if (dx * dx + dz * dz < a.radius * a.radius && std::fabs(player.pos.y - a.pos.y) < 1.3f) {
-                static float tick = 0;
-                tick -= dt;
-                if (tick <= 0.0f) { tick = 0.5f; damagePlayer(3.6f * difficultyDamage, a.pos); }
+                inPool = true;
+                if (acidTickT <= 0.0f) { acidTickT = 0.5f; damagePlayer(3.6f * difficultyDamage, a.pos); }
             }
         }
         if (rnd01() < dt * 6.0f) {
@@ -609,6 +705,7 @@ void Game::updateSpecials(float dt) {
             fx.ps.push_back(sp);
         }
     }
+    if (!inPool) acidTickT = 0.0f;
     acidPools.erase(std::remove_if(acidPools.begin(), acidPools.end(), [](const AcidPool& a) { return a.life <= 0.0f; }), acidPools.end());
 
     // ---- power-ups (zombie mode drops)
@@ -629,6 +726,16 @@ void Game::updateSpecials(float dt) {
     (void)authority;
 }
 
+void enemyResetStatics() {     // new run: the power-up drop counter and the nuke guard must not carry over
+    s_killsSincePU = 0;
+    s_noPUDrop = false;
+}
+
+float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
+float Game::gunDamageMul() const {
+    return (gameMode == MODE_ZOMBIE && gunsUpgraded ? GUN_UPGRADE_MUL : 1.0f) * powerupDamageMul();   // 1.4 x 2.0 = 2.8 together
+}
+
 void Game::activatePowerupImpl(int type) {
     s_puBannerT = 2.8f;
     s_puBannerText = PU_NAMES[type];
@@ -636,8 +743,9 @@ void Game::activatePowerupImpl(int type) {
     addFeed(std::string("POWER-UP - ") + PU_NAMES[type], PU_COL[type]);
     switch (type) {
     case PU_DOUBLE_POINTS:
-    case PU_INSTA_KILL: {
-        float T = type == PU_DOUBLE_POINTS ? PU_DOUBLE_TIME : PU_INSTA_TIME;
+    case PU_INSTA_KILL:
+    case PU_DOUBLE_DAMAGE: {
+        float T = type == PU_DOUBLE_POINTS ? PU_DOUBLE_TIME : (type == PU_INSTA_KILL ? PU_INSTA_TIME : PU_DAMAGE_TIME);
         for (auto& a : activePowerups) if (a.type == type) { a.t = a.maxT = T; return; }
         ActivePowerup a; a.type = type; a.t = a.maxT = T;
         activePowerups.push_back(a);
@@ -661,7 +769,8 @@ void Game::activatePowerupImpl(int type) {
                 damageEnemy(e, e.maxHealth * 0.25f, false, e.pos + Vec3(0, 1.4f, 0));
                 continue;
             }
-            e.exploded = e.exploded || (e.zombie && e.zKind == ZK_EXPLODER);   // no chain blasts from a nuke
+            e.exploded = e.exploded || (e.zombie && (e.zKind == ZK_EXPLODER || e.zKind == ZK_VOLATILE));   // no chain blasts from a nuke
+            e.burstDead = e.burstDead || (e.zombie && e.zKind == ZK_HOST);      // a nuke leaves no crawlers behind
             damageEnemy(e, e.health + 1.0f, false, e.pos + Vec3(0, 1.2f, 0));
         }
         s_noPUDrop = false;
@@ -695,7 +804,7 @@ static Mat4 alongDir(const Vec3& from, const Vec3& to, float thick, float lenSca
 }
 
 void Game::drawSpecialsWorld() {
-    bool any = !eProjs.empty() || !acidPools.empty() || !powerupDrops.empty();
+    bool any = !eProjs.empty() || !acidPools.empty() || !powerupDrops.empty() || player.rootT > 0.0f;
     for (auto& e : enemies) if (e.alive && e.tele > 0.0f && (e.type == ET_SNIPER || e.type == ET_BOSS) && !e.zombie) { any = true; break; }
     if (!any) return;
     sceneShader.use();
@@ -732,11 +841,34 @@ void Game::drawSpecialsWorld() {
         if (p.kind == 0) {
             sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.17f, 0.17f, 0.26f)));
             sceneShader.set3f("uBaseColor", Vec3(0.55f, 2.2f, 0.18f));
+        } else if (p.kind == 3) {                       // anchor tendril: dark violet streak
+            sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.12f, 0.12f, 0.5f)));
+            sceneShader.set3f("uBaseColor", Vec3(0.6f, 0.15f, 1.2f));
+        } else if (p.kind == 2) {                       // flung zombie: sack-shaped body + a small head
+            Mat4 rot = Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch);
+            sceneShader.setMat4("uModel", rot * Mat4::scaling(Vec3(0.35f, 0.28f, 0.55f)));
+            sceneShader.set3f("uBaseColor", Vec3(0.25f, 0.30f, 0.20f));
+            sphereMesh.draw();
+            sceneShader.setMat4("uModel", rot * Mat4::translation(Vec3(0, 0.10f, -0.28f)) * Mat4::scaling(Vec3(0.18f)));
+            sceneShader.set3f("uBaseColor", Vec3(0.34f, 0.38f, 0.26f));
+            sphereMesh.draw();
         } else {
             sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.16f, 0.16f, 0.55f)));
             sceneShader.set3f("uBaseColor", Vec3(2.6f, 1.2f, 0.35f));
         }
         sphereMesh.draw();
+    }
+    if (player.rootT > 0.0f) {                       // chain from the anchor's chest to the rooted player
+        for (auto& e : enemies) {
+            if (!e.alive || e.netId != player.rootSrc) continue;
+            Vec3 a = e.pos + Vec3(0, 1.5f * e.scale, 0);
+            Vec3 b = player.pos + Vec3(0, 1.2f, 0);
+            if (length2(b - a) < 0.01f) break;
+            sceneShader.setMat4("uModel", alongDir(a, b, 0.05f));
+            sceneShader.set3f("uBaseColor", Vec3(0.5f, 0.1f, 1.0f) * (0.7f + 0.3f * std::sin(gameTime * 14.0f)));
+            cubeMesh.draw();
+            break;
+        }
     }
     for (auto& a : acidPools) {
         float k = clampf(a.life / 1.2f, 0.0f, 1.0f);
@@ -769,6 +901,12 @@ void Game::drawSpecialsWorld() {
             sceneShader.set3f("uBaseColor", c); cubeMesh.draw();
             sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.12f, 0.30f, 0.30f)));
             sceneShader.set3f("uBaseColor", Vec3(1.8f, 1.5f, 0.3f) * fade); cubeMesh.draw();
+            break;
+        case PU_DOUBLE_DAMAGE:
+            sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.38f, 0.12f, 0.12f)));
+            sceneShader.set3f("uBaseColor", c); cubeMesh.draw();
+            sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.12f, 0.38f, 0.12f)));
+            sceneShader.set3f("uBaseColor", c); cubeMesh.draw();
             break;
         default:
             sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.34f, 0.40f, 0.34f)));
@@ -808,7 +946,7 @@ void Game::drawBossBar() {
         hud.centered(fontSmall, W * 0.5f, y + 1, 0.42f, Vec4(1, 1, 1, 0.9f), b);
     }
     // active power-ups: icon, name and a shrinking timer bar
-    float px = 28.0f, py = H * 0.46f;
+    float px = 28.0f, py = H * 0.46f - 46.0f * (float)std::max(0, (int)activePowerups.size() - 3);   // 4-5 rows grow upwards so they clear the vitals
     for (auto& a : activePowerups) {
         Vec3 c = PU_COL[a.type];
         float f = clampf(a.t / std::max(0.01f, a.maxT), 0.0f, 1.0f);
@@ -824,6 +962,13 @@ void Game::drawBossBar() {
     if (s_puBannerT > 0.0f) {
         float k = clampf(s_puBannerT / 0.5f, 0.0f, 1.0f);
         hud.centered(fontBig, W * 0.5f, H * 0.40f, 0.70f, Vec4(1.0f, 0.88f, 0.35f, k), s_puBannerText);
+    }
+    if (player.rootT > 0.0f) {                       // anchor root: banner + shrinking timer bar (zombie_ext.cpp)
+        float f = clampf(player.rootT / ANCHOR_ROOT_TIME, 0.0f, 1.0f);
+        float bw = 300.0f, bh = 8.0f, bx = W * 0.5f - bw * 0.5f, by = H * 0.52f;
+        hud.centered(fontSmall, W * 0.5f, by - 26.0f, 0.62f, Vec4(0.80f, 0.55f, 1.0f, 1.0f), "ROOTED - SHOOT THE ANCHOR");
+        hud.rect(bx - 2, by - 2, bw + 4, bh + 4, Vec4(0.03f, 0.02f, 0.05f, 0.65f));
+        hud.rect(bx, by, bw * f, bh, Vec4(0.62f, 0.22f, 1.0f, 0.95f));
     }
 }
 

@@ -1,0 +1,956 @@
+// Headless zombie mode test.   MW4.exe --zombietest   (results go to mw4.log, exit code = number of failures)
+// Drives the real Game zombie spawn / wave / queue code with synthetic state; tests are added phase by phase.
+#include "game.h"
+
+#include <cmath>
+#include <cstdio>
+#include <algorithm>
+#include <windows.h>
+
+namespace {
+
+int g_pass = 0, g_fail = 0;
+
+void report(const char* name, bool ok, const char* fmt = "", int a = 0, int b = 0, int c = 0, int d = 0) {
+    char detail[160];
+    snprintf(detail, sizeof(detail), fmt, a, b, c, d);
+    if (ok) g_pass++; else g_fail++;
+    logLine("[zombietest] %s  %s  (%s)", ok ? "PASS" : "FAIL", name, detail);
+}
+
+const float DT = 1.0f / 60.0f;
+
+} // namespace
+
+int Game::runZombieTests() {
+    g_pass = g_fail = 0;
+    logLine("[zombietest] ---- begin ----");
+
+    auto resetAll = [&]() {
+        resetGame();
+        state = ST_PLAY;
+        gameMode = MODE_ZOMBIE;
+        for (int i = 0; i < 256; i++) { keys[i] = false; pressed[i] = false; }
+        for (int i = 0; i < 3; i++) { mouseDown[i] = false; mousePressed[i] = false; }
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        player.armor = 0.0f;
+        difficulty = DIFF_REGULAR;
+        applyDifficulty();
+        wave = 0;
+        gameTime = 0.0f;
+    };
+    auto tickWorld = [&](int n, float dt = DT) {
+        for (int i = 0; i < n; i++) {
+            gameTime += dt;
+            updateEnemies(dt);
+            updateSpecials(dt);
+            updateGrenades(dt);
+            updateWaves(dt);
+            updateTimers(dt);
+        }
+    };
+
+    // ------------------------------------------------------------------ T1: wave health table
+    {
+        resetAll();
+        float h1 = zombieHpBase(1), h2 = zombieHpBase(2), h3 = zombieHpBase(3), h5 = zombieHpBase(5);
+        bool table = std::fabs(h1 - 355.0f) < 0.5f && std::fabs(h2 - 426.0f) < 0.5f &&
+                     std::fabs(h3 - 511.2f) < 0.5f && std::fabs(h5 - 736.1f) < 0.5f;
+        report("T1 wave health: 355 / 426 / 511.2 / 736.1", table, "%d %d %d %d (x10)",
+               (int)(h1 * 10), (int)(h2 * 10), (int)(h3 * 10), (int)(h5 * 10));
+
+        wave = 3;
+        difficultyHealth = 1.0f;
+        Enemy s = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10));
+        bool spawnOk = std::fabs(s.health - zombieHpBase(3)) < 0.5f && s.maxHealth == s.health;
+        difficultyHealth = 1.3f;
+        Enemy s2 = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10));
+        bool diffOk = std::fabs(s2.health - zombieHpBase(3) * 1.3f) < 0.5f;
+        report("T1 spawned shambler matches the table, difficulty still multiplies", spawnOk && diffOk,
+               "hp %d scaled %d", (int)s.health, (int)s2.health);
+    }
+
+    // ------------------------------------------------------------------ T2: wave spawn count table
+    {
+        resetAll();
+        static const int expect[12] = { 8, 9, 11, 12, 14, 16, 19, 21, 24, 28, 32, 37 };
+        bool ok = true;
+        int badWave = 0, badGot = 0;
+        for (int w = 1; w <= 12; w++) {
+            startWave();
+            int want = (w % 5 == 0 && hostilesEnabled) ? std::max(2, expect[w - 1] * 6 / 10) : expect[w - 1];   // boss rounds (Phase 6) spawn 60%
+            if (wave != w || toSpawn != want) {
+                ok = false;
+                badWave = w;
+                badGot = toSpawn;
+                break;
+            }
+        }
+        report("T2 wave count: round(8 * 1.15^(w-1)) over waves 1..12", ok, "bad wave %d got %d", badWave, badGot);
+    }
+
+    // ------------------------------------------------------------------ T5: brute rebalance
+    {
+        resetAll();
+        wave = 5;
+        Enemy b = makeZombie(ZK_BRUTE, Vec3(0, 0, 10));
+        bool stats = std::fabs(b.health - zombieHpBase(5) * 1.6f) < 0.5f && std::fabs(b.speed - 2.7f) < 0.01f;
+        report("T5 brute health x1.6, speed 2.7", stats, "hp %d speed %d", (int)b.health, (int)(b.speed * 100));
+
+        resetAll();
+        wave = 1;
+        Enemy brute = makeZombie(ZK_BRUTE, Vec3(0, 0, 1.0f));
+        brute.passive = false;
+        brute.attackT = 0.0f;
+        float hp0 = player.health;
+        zombieThink(brute, DT);
+        report("T5 brute melee deals 40 (REGULAR)", std::fabs((hp0 - player.health) - 40.0f) < 0.01f,
+               "damage %d", (int)(hp0 - player.health));
+
+        bool faster = true;
+        int badD = 0, badW = 0;
+        for (int d = 0; d < DIFF_COUNT && faster; d++) {
+            difficulty = d;
+            applyDifficulty();
+            for (int w = 5; w <= 30; w++) {
+                wave = w;
+                Enemy run = makeZombie(ZK_RUNNER, Vec3(0, 0, 10));
+                Enemy bru = makeZombie(ZK_BRUTE, Vec3(0, 0, 10));
+                if (!(run.speed > bru.speed)) { faster = false; badD = d; badW = w; break; }
+            }
+        }
+        report("T5 runner is faster than the brute on waves 5..30, all difficulties", faster, "difficulty %d wave %d", badD, badW);
+    }
+
+    // ------------------------------------------------------------------ T10: pending spawn queue [D1]
+    {
+        resetAll();
+        wave = 3;
+        enemies.clear();
+        for (int i = 0; i < 5; i++) {
+            Enemy e;
+            e.zombie = true;
+            e.alive = true;
+            e.health = e.maxHealth = 100.0f;
+            e.netId = 500 + i;
+            e.pos = Vec3((float)i * 2.0f, 0, 0);
+            enemies.push_back(e);
+        }
+        int before = (int)enemies.size();
+        for (auto& e : enemies) queueZombie(ZK_CRAWLER, e.pos + Vec3(0, 0, 1.0f));   // what enemyKilledHook does inside explode()
+        bool stable = (int)enemies.size() == before;
+        flushPendingSpawns(0.0f);
+        bool spawned = (int)enemies.size() == before + 5;
+        bool sane = true;
+        for (int i = before; i < (int)enemies.size(); i++) {
+            const Enemy& e = enemies[i];
+            if (!e.alive || !e.zombie || e.zKind != ZK_CRAWLER || !std::isfinite(e.pos.x) || !std::isfinite(e.pos.y) || !std::isfinite(e.pos.z)) sane = false;
+        }
+        report("T10 queue does not grow enemies mid-loop and flushes all on free cells", stable && spawned && sane,
+               "before %d after %d", before, (int)enemies.size());
+        queueZombie(ZK_CRAWLER, Vec3(0, 0, 0));
+        resetGame();
+        report("T10 resetGame clears the pending queue", pendingSpawns.empty(), "left %d", (int)pendingSpawns.size());
+    }
+
+    // ------------------------------------------------------------------ T12: every kind builds through makeZombie
+    {
+        resetAll();
+        wave = 6;
+        bool ok = ZK_COUNT == 11;
+        int badKind = -1;
+        for (int k = 0; k < ZK_COUNT; k++) {
+            Enemy e = makeZombie(k, Vec3(0, 0, 10));
+            bool sane = e.zombie && e.zKind == k && e.health > 0.0f && e.maxHealth == e.health &&
+                        e.scale > 0.0f && e.speed > 0.0f;
+            if (!sane) { ok = false; badKind = k; break; }
+        }
+        report("T12 all 11 kinds build with sane stats, ZK_COUNT == 11", ok, "bad kind %d", badKind);
+    }
+
+    // ------------------------------------------------------------------ T9: corpse host bursts, periodic cap, death burst
+    {
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        Enemy h = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        h.passive = false;
+        h.health = h.maxHealth = 1000.0f;
+        h.attackT = 999.0f;
+        h.spawnT = 999.0f;                      // keep the periodic spawn out of this check
+        enemies.clear();
+        enemies.push_back(h);
+
+        int before = (int)enemies.size();
+        enemies[0].health = 659.0f;
+        zombieThink(enemies[0], DT);
+        flushPendingSpawns(1.0f);
+        int after66 = (int)enemies.size() - before;
+
+        enemies[0].health = 329.0f;
+        zombieThink(enemies[0], DT);
+        flushPendingSpawns(1.0f);
+        int after33 = (int)enemies.size() - before - after66;
+
+        report("T9 host bursts exactly 4 crawlers at 66% and 33%", after66 == 4 && after33 == 4,
+               "at 66%% %d, at 33%% %d", after66, after33);
+
+        // periodic spawn: telegraph then 1-2 zombies, lifetime counter advances
+        resetAll();
+        wave = 5;
+        Enemy p = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        p.passive = false;
+        p.health = p.maxHealth = 1000.0f;
+        p.attackT = 999.0f;
+        p.spawnT = 0.0f;
+        p.atkT = 0.0f;
+        enemies.clear();
+        enemies.push_back(p);
+        zombieThink(enemies[0], DT);             // starts the 0.4 s telegraph
+        bool teleOk = pendingSpawns.empty() && enemies[0].atkT > 0.0f;
+        zombieThink(enemies[0], 0.5f);           // telegraph expires: queue 1-2
+        int queued = (int)pendingSpawns.size();
+        flushPendingSpawns(1.0f);
+        int spawned = enemies[0].spawnedCount;
+        report("T9 host telegraphs, then spawns 1-2 zombies and counts them", teleOk && queued >= 1 && queued <= 2 && spawned == queued,
+               "queued %d spawned %d", queued, spawned);
+
+        // lifetime cap
+        resetAll();
+        wave = 5;
+        Enemy cap = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        cap.passive = false;
+        cap.health = cap.maxHealth = 1000.0f;
+        cap.attackT = 999.0f;
+        cap.spawnT = 0.0f;
+        cap.atkT = 0.0f;
+        cap.spawnedCount = HOST_MAX_PERIODIC_SPAWNS;
+        enemies.clear();
+        enemies.push_back(cap);
+        zombieThink(enemies[0], DT);
+        bool capOk = pendingSpawns.empty();
+        report("T9 host never spawns past its lifetime limit", capOk, "queued %d", (int)pendingSpawns.size());
+
+        // hard alive cap
+        resetAll();
+        wave = 5;
+        enemies.clear();
+        for (int i = 0; i < MAX_ZOMBIES_ALIVE; i++) {
+            Enemy z;
+            z.zombie = true;
+            z.alive = true;
+            z.health = z.maxHealth = 100.0f;
+            z.pos = Vec3((float)(i % 10) * 1.5f, 0, (float)(i / 10) * 1.5f);
+            enemies.push_back(z);
+        }
+        Enemy capped = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        capped.passive = false;
+        capped.health = capped.maxHealth = 1000.0f;
+        capped.attackT = 999.0f;
+        capped.spawnT = 0.0f;
+        capped.atkT = 0.0f;
+        enemies.push_back(capped);
+        zombieThink(enemies.back(), DT);
+        bool hardCapOk = pendingSpawns.empty();
+        report("T9 host never spawns at the MAX_ZOMBIES_ALIVE ceiling", hardCapOk, "alive %d queued %d", aliveEnemies(), (int)pendingSpawns.size());
+
+        // death burst: exactly 7 crawlers at wave 5
+        resetAll();
+        wave = 5;
+        enemies.clear();
+        powerupDrops.clear();
+        Enemy d = makeZombie(ZK_HOST, Vec3(0, 0, 10));
+        d.burstDead = false;
+        enemies.push_back(d);
+        enemyKilledHook(enemies[0], false);
+        int deathQueued = (int)pendingSpawns.size();
+        flushPendingSpawns(1.0f);
+        int crawlers = 0;
+        for (auto& e : enemies) if (e.alive && e.zombie && e.zKind == ZK_CRAWLER) crawlers++;
+        report("T9 host death burst releases exactly 7 crawlers (wave < 10)", deathQueued == 7 && crawlers == 7,
+               "queued %d crawlers %d", deathQueued, crawlers);
+
+        // 200 randomised death bursts while iterating enemies: the queue must keep the vector stable
+        bool stable = true;
+        for (int it = 0; it < 200 && stable; it++) {
+            enemies.clear();
+            pendingSpawns.clear();
+            powerupDrops.clear();
+            Enemy hb = makeZombie(ZK_HOST, Vec3(0, 0, 10));
+            hb.burstDead = false;
+            enemies.push_back(hb);
+            size_t sz = enemies.size();
+            for (auto& e : enemies) if (e.alive && e.zKind == ZK_HOST) enemyKilledHook(e, false);
+            if (enemies.size() != sz) stable = false;
+            flushPendingSpawns(1.0f);
+            if ((int)enemies.size() != 1 + 7) stable = false;
+        }
+        report("T9 200 host death bursts inside an enemies loop do not invalidate it", stable,
+               "last size %d", (int)enemies.size());
+    }
+
+    // ------------------------------------------------------------------ T6: volatile / bomb-vest
+    {
+        bool faster = true;
+        int badD = 0, badW = 0;
+        for (int d = 0; d < DIFF_COUNT && faster; d++) {
+            difficulty = d;
+            applyDifficulty();
+            for (int w = 1; w <= 40; w++) {
+                wave = w;
+                Enemy v = makeZombie(ZK_VOLATILE, Vec3(0, 0, 10));
+                Enemy r = makeZombie(ZK_RUNNER, Vec3(0, 0, 10));
+                if (!(v.speed > r.speed)) { faster = false; badD = d; badW = w; break; }
+            }
+        }
+        report("T6 volatile is faster than the runner on waves 1..40, all difficulties", faster,
+               "difficulty %d wave %d", badD, badW);
+
+        // flat 10 on REGULAR inside 4.4 m, 0 outside
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy vNear = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(vNear);
+        volatileBlast(enemies[0]);
+        float dmgNear = 100.0f - player.health;
+
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy vFar = makeZombie(ZK_VOLATILE, Vec3(0, 0, 6.0f));
+        enemies.clear();
+        enemies.push_back(vFar);
+        volatileBlast(enemies[0]);
+        float dmgFar = 100.0f - player.health;
+
+        resetAll();
+        wave = 5;
+        difficulty = DIFF_VETERAN;
+        applyDifficulty();
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy vet = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(vet);
+        volatileBlast(enemies[0]);
+        float dmgVet = 100.0f - player.health;
+
+        report("T6 volatile deals exactly 10 (REGULAR, 3 m), 0 at 6 m, 13.5 on VETERAN",
+               std::fabs(dmgNear - 10.0f) < 0.01f && dmgFar < 0.01f && std::fabs(dmgVet - 13.5f) < 0.01f,
+               "near %d far %d vet %d", (int)(dmgNear * 10), (int)(dmgFar * 10), (int)(dmgVet * 10));
+
+        // exactly one explosion per volatile: fuse and shot in the same frame, both orders
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy one = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(one);
+        volatileBlast(enemies[0]);
+        enemyKilledHook(enemies[0], false);
+        float onceA = 100.0f - player.health;
+
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy one2 = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        enemies.clear();
+        enemies.push_back(one2);
+        enemyKilledHook(enemies[0], false);          // shot first
+        volatileBlast(enemies[0]);                   // fuse in the same frame
+        float onceB = 100.0f - player.health;
+
+        report("T6 volatile explodes exactly once (fuse+shot, both orders)", std::fabs(onceA - 10.0f) < 0.01f && std::fabs(onceB - 10.0f) < 0.01f,
+               "blast then shot %d, shot then blast %d", (int)(onceA * 10), (int)(onceB * 10));
+
+        // chain: two volatiles 3 m apart both explode, each only once
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy a = makeZombie(ZK_VOLATILE, Vec3(0, 0, 3.0f));
+        Enemy b = makeZombie(ZK_VOLATILE, Vec3(0, 0, 6.0f));
+        b.health = 1.0f;
+        b.maxHealth = 100.0f;                        // collateral from a is lethal, so b chains
+        enemies.clear();
+        enemies.push_back(a);
+        enemies.push_back(b);
+        volatileBlast(enemies[0]);
+        bool both = enemies[0].exploded && enemies[1].exploded;
+        float chainDmg = 100.0f - player.health;
+        volatileBlast(enemies[0]);
+        volatileBlast(enemies[1]);
+        float after = 100.0f - player.health;
+        report("T6 chain: both volatiles explode once, only the near one hurts the player",
+               both && std::fabs(chainDmg - 10.0f) < 0.01f && std::fabs(after - 10.0f) < 0.01f,
+               "both %d dmg %d after repeat %d", both, (int)(chainDmg * 10), (int)(after * 10));
+    }
+
+    // ------------------------------------------------------------------ T8: anchor / trapper root
+    {
+        resetAll();
+        wave = 6;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        player.onGround = true;
+        Enemy an = makeZombie(ZK_ANCHOR, Vec3(0, 0, 12.0f));
+        an.passive = false;
+        an.atkCd = 0.0f;
+        an.attackT = 999.0f;
+        enemies.clear();
+        enemies.push_back(an);
+
+        zombieThink(enemies[0], DT);                        // starts the 0.8 s wind-up
+        bool windup = enemies[0].atkT > 0.7f && eProjs.empty();
+        zombieThink(enemies[0], 0.9f);                      // wind-up expires: fire
+        bool fired = eProjs.size() == 1 && eProjs[0].kind == 3 && eProjs[0].src == enemies[0].netId;
+        report("T8 anchor winds up, then fires a straight tendril (kind 3, src = anchor netId)", windup && fired,
+               "windup %d projs %d", windup, (int)eProjs.size());
+
+        // a passive anchor never fires
+        resetAll();
+        wave = 6;
+        player.pos = Vec3(0, 0, 0);
+        Enemy pas = makeZombie(ZK_ANCHOR, Vec3(0, 0, 12.0f));
+        pas.passive = true;
+        pas.atkCd = 0.0f;
+        enemies.clear();
+        enemies.push_back(pas);
+        zombieThink(enemies[0], DT);
+        report("T8 passive anchor never winds up or fires", enemies[0].atkT <= 0.0f && eProjs.empty(),
+               "atkT %d projs %d", (int)(enemies[0].atkT * 100), (int)eProjs.size());
+
+        // tendril hit: root 2.5 s, 4 damage, source recorded
+        resetAll();
+        wave = 6;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        player.onGround = true;
+        Enemy a2 = makeZombie(ZK_ANCHOR, Vec3(0, 0, 12.0f));
+        a2.passive = false;
+        a2.atkCd = 999.0f;
+        a2.attackT = 999.0f;
+        enemies.clear();
+        enemies.push_back(a2);
+        fireEnemyProj(Vec3(0, 1.5f, 12.0f), Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG, 30.0f);
+        eProjs.back().src = enemies[0].netId;
+        int guard = 0;
+        while (!eProjs.empty() && guard++ < 180) updateSpecials(DT);
+        bool rooted = std::fabs(player.rootT - ANCHOR_ROOT_TIME) < 0.01f && std::fabs(player.health - 96.0f) < 0.01f &&
+                      player.rootSrc == enemies[0].netId;
+        report("T8 tendril hit roots for 2.5 s and deals exactly 4", rooted,
+               "root %d hp %d", (int)(player.rootT * 10), (int)(player.health * 10));
+
+        // movement + jump blocked, looking still works
+        keys[g_set.key[ACT_FORWARD]] = true;
+        keys[g_set.key[ACT_JUMP]] = true;
+        player.onGround = true;
+        Vec3 p0 = player.pos;
+        for (int i = 0; i < 12; i++) updatePlayer(DT);
+        float moved = std::sqrt((player.pos.x - p0.x) * (player.pos.x - p0.x) + (player.pos.z - p0.z) * (player.pos.z - p0.z));
+        bool frozen = moved < 0.001f && player.vel.y < 1.0f;
+        float yaw0 = player.yaw;
+        mouseDX = 0.5f;
+        updatePlayer(DT);
+        bool canLook = std::fabs(player.yaw - yaw0) > 0.0001f;
+        keys[g_set.key[ACT_FORWARD]] = false;
+        keys[g_set.key[ACT_JUMP]] = false;
+        report("T8 rooted player cannot walk or jump, but can still look", frozen && canLook,
+               "moved %d jumpV %d look %d", (int)(moved * 1000), (int)(player.vel.y * 10), canLook);
+
+        // the root runs out after 2.5 s and leaves a 1.5 s grace period
+        int frames = 0;
+        while (player.rootT > 0.0f && frames < 600) { updateSpecials(DT); frames++; }
+        float rootTime = (float)frames * DT;
+        bool timed = std::fabs(rootTime - ANCHOR_ROOT_TIME) < 0.05f && player.rootImmuneT > 1.4f;
+        report("T8 root ends at 2.5 s and starts the 1.5 s grace period", timed,
+               "time %d grace %d", (int)(rootTime * 100), (int)(player.rootImmuneT * 100));
+
+        // a second tendril during the grace period damages but does not root again
+        player.health = 100.0f;
+        fireEnemyProj(Vec3(0, 1.5f, 12.0f), Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG, 30.0f);
+        eProjs.back().src = enemies[0].netId;
+        guard = 0;
+        while (!eProjs.empty() && guard++ < 180) updateSpecials(DT);
+        bool immuneOk = player.rootT <= 0.0f && std::fabs(player.health - 96.0f) < 0.01f;
+        report("T8 tendril during the grace period damages but does not root", immuneOk,
+               "root %d hp %d", (int)(player.rootT * 10), (int)(player.health * 10));
+
+        // killing the anchor breaks the root immediately
+        auto rootAgain = [&]() {
+            player.rootImmuneT = 0.0f;
+            player.health = 100.0f;
+            fireEnemyProj(Vec3(0, 1.5f, 12.0f), Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG, 30.0f);
+            eProjs.back().src = enemies[0].netId;
+            int g2 = 0;
+            while (!eProjs.empty() && g2++ < 180) updateSpecials(DT);
+        };
+        rootAgain();
+        bool rootedAgain = player.rootT > 2.0f;
+        enemies[0].alive = false;
+        updateSpecials(DT);
+        bool killBreak = rootedAgain && player.rootT <= 0.0f && player.rootImmuneT > 1.4f;
+        report("T8 killing the anchor breaks the root immediately", killBreak,
+               "rooted %d root %d", rootedAgain, (int)(player.rootT * 10));
+
+        // 20% of the anchor's max health breaks it, 19% does not
+        enemies[0].alive = true;
+        enemies[0].health = enemies[0].maxHealth;
+        rootAgain();
+        float mh = enemies[0].maxHealth;
+        enemies[0].health = player.rootAnchorHp0 - 0.19f * mh;
+        updateSpecials(DT);
+        bool stillRooted = player.rootT > 0.0f;
+        enemies[0].health = player.rootAnchorHp0 - 0.21f * mh;
+        updateSpecials(DT);
+        bool dmgBreak = player.rootT <= 0.0f;
+        report("T8 20% anchor damage breaks the root, 19% does not", stillRooted && dmgBreak,
+               "at19 %d at21 %d", stillRooted, dmgBreak);
+
+        // death and respawn clear the root
+        enemies[0].health = enemies[0].maxHealth;
+        rootAgain();
+        bool wasRooted = player.rootT > 0.0f;
+        killPlayer();
+        bool deathClear = wasRooted && player.rootT <= 0.0f;
+        player.rootT = ANCHOR_ROOT_TIME;                    // stale root: respawn must clear it too
+        mouseCaptured = true;                               // no window in this test: keep captureMouse(true) from clipping the real cursor
+        respawnPlayer();
+        bool respawnClear = player.rootT <= 0.0f && player.rootImmuneT <= 0.0f;
+        report("T8 death and respawn clear the root", deathClear && respawnClear,
+               "death %d respawn %d", deathClear, respawnClear);
+    }
+
+    // ------------------------------------------------------------------ T7: teleporter
+    {
+        resetAll();
+        wave = 7;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        colliders.clear();                              // synthetic world: one pillar + a real nav grid, so the landing check means something
+        ramps.clear();
+        AABB pillar;
+        pillar.mn = Vec3(3.0f, 0.0f, 3.0f);
+        pillar.mx = Vec3(5.0f, 3.0f, 5.0f);
+        colliders.push_back(pillar);
+        buildCollisionGrid();
+        buildNavGrid();
+
+        Enemy tp = makeZombie(ZK_TELEPORTER, Vec3(0, 0, 12.0f));
+        tp.passive = false;
+        tp.blinkT = 0.2f;
+        tp.attackT = 999.0f;
+        enemies.clear();
+        enemies.push_back(tp);
+
+        Vec3 start = enemies[0].pos, prev = start;
+        float maxJump = 0.0f;
+        bool inCollider = false;
+        for (int i = 0; i < 480; i++) {                 // 8 s
+            zombieThink(enemies[0], DT);
+            if (length(enemies[0].pos - prev) > 1.0f) maxJump = std::max(maxJump, length(enemies[0].pos - start));
+            if (circleBlocked(enemies[0].pos.x, enemies[0].pos.z, enemies[0].pos.y, 0.34f, 1.82f, 0.5f)) inCollider = true;
+            prev = enemies[0].pos;
+        }
+        report("T7 teleporter blinks more than 2 m within 8 s and never lands in a collider", maxJump > 2.0f && !inCollider,
+               "jump %d inCollider %d", (int)(maxJump * 10), inCollider);
+
+        // melee: 5 damage, then not again before the 5.0 s cooldown
+        resetAll();
+        wave = 7;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy mt = makeZombie(ZK_TELEPORTER, Vec3(0, 0, 1.0f));
+        mt.passive = false;
+        mt.attackT = 0.0f;
+        mt.blinkT = 999.0f;                             // stay in melee range for this check
+        enemies.clear();
+        enemies.push_back(mt);
+        zombieThink(enemies[0], DT);
+        float dmg1 = 100.0f - player.health;
+        float el = 0.0f, t2 = -1.0f;
+        for (int i = 0; i < 330 && t2 < 0.0f; i++) {    // 5.5 s
+            zombieThink(enemies[0], DT);
+            el += DT;
+            if (100.0f - player.health > dmg1 + 0.01f) t2 = el;
+        }
+        report("T7 teleporter melees for exactly 5, then not again before 5.0 s",
+               std::fabs(dmg1 - 5.0f) < 0.01f && t2 >= 4.9f && t2 <= 5.1f,
+               "dmg %d second hit %d", (int)(dmg1 * 10), (int)(t2 * 10));
+    }
+
+    // ------------------------------------------------------------------ T11: brute throws a zombie
+    {
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        colliders.clear();
+        ramps.clear();
+        buildCollisionGrid();
+        buildNavGrid();
+
+        Enemy br = makeZombie(ZK_BRUTE, Vec3(0, 0, 12.0f));
+        br.passive = false;
+        br.throwCd = 0.0f;
+        Enemy donor = makeZombie(ZK_SHAMBLER, Vec3(2.0f, 0, 12.0f));
+        donor.passive = true;
+        enemies.clear();
+        enemies.push_back(br);
+        enemies.push_back(donor);
+        int kills0 = kills, score0 = score;
+
+        bool projSeen = false;
+        for (int i = 0; i < 90 && !projSeen; i++) {                  // wind-up is 0.9 s
+            zombieThink(enemies[0], DT);
+            for (auto& p : eProjs) if (p.kind == 2) projSeen = true;
+        }
+        bool donorGone = !enemies[1].alive;
+        bool unpaid = kills == kills0 && score == score0;
+        report("T11 brute consumes the donor without credit and fires a flung-zombie projectile",
+               projSeen && donorGone && unpaid, "proj %d donorGone %d unpaid %d", projSeen, donorGone, unpaid);
+
+        // the projectile hits for 14 (REGULAR) and shoves the player
+        player.health = 100.0f;
+        float hp0 = player.health;
+        for (int i = 0; i < 240 && player.health >= hp0; i++) updateSpecials(DT);
+        float flingDmg = hp0 - player.health;
+        report("T11 flung zombie deals 14 damage on a hit", std::fabs(flingDmg - 14.0f) < 0.5f, "dmg %d (x10)", (int)(flingDmg * 10));
+
+        // no donor available: the brute just melees for 40
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy mb = makeZombie(ZK_BRUTE, Vec3(0, 0, 1.2f));
+        mb.passive = false;
+        mb.attackT = 0.0f;
+        mb.throwCd = 0.0f;
+        enemies.clear();
+        enemies.push_back(mb);
+        bool noProj = true;
+        for (int i = 0; i < 60; i++) {
+            zombieThink(enemies[0], DT);
+            for (auto& p : eProjs) if (p.kind == 2) noProj = false;
+        }
+        float meleeDmg = 100.0f - player.health;
+        report("T11 brute without a donor melees for 40 and throws nothing", noProj && std::fabs(meleeDmg - 40.0f) < 0.5f,
+               "dmg %d (x10) noProj %d", (int)(meleeDmg * 10), noProj);
+    }
+
+    // ------------------------------------------------------------------ T13-T15: boss round
+    {
+        resetAll();
+        hostilesEnabled = true;
+        colliders.clear();
+        ramps.clear();
+        buildCollisionGrid();
+        buildNavGrid();
+        wave = 4;
+        startWave();                                    // -> wave 5
+        bool pend = bossPending && wave == 5;
+        int ts = toSpawn;
+        enemies.clear();
+        tickWorld(60);                                  // 1 s: boss not out yet, nothing spawns, wave cannot clear
+        bool held = bossPending && enemies.empty() && !waveClear && toSpawn == ts;
+        toSpawn = 0;                                    // only the boss and its escorts count below
+        tickWorld(120);                                 // boss spawns at 2.5 s
+        int bosses = 0;
+        for (auto& e : enemies) if (e.alive && e.type == ET_BOSS && !e.zombie) bosses++;
+        float expectHp = zombieHpBase(5) * ZOMBIE_BOSS_HP_X * difficultyHealth;
+        bool hpOk = bosses == 1 && std::fabs(enemies[0].maxHealth - expectHp) < 1.0f;
+        tickWorld(60);                                  // escorts flush (8 x 0.15 s)
+        Vec3 bp = enemies[0].pos;
+        int esc = 0;
+        bool ring = true;
+        for (auto& e : enemies) if (e.alive && e.zombie) {
+            esc++;
+            float d = length(Vec3(e.pos.x - bp.x, 0, e.pos.z - bp.z));
+            if (d < 1.5f || d > 8.0f) ring = false;     // placement snaps to free cells: allow a margin around 3..6 m
+        }
+        report("T13 wave 5: boss pending, wave held, exactly one boss with zombie-scale HP, 8 escorts around it",
+               pend && held && bosses == 1 && hpOk && esc == 8 && ring,
+               "pend %d held %d bosses %d esc %d", pend, held, bosses, hpOk ? esc : -1);
+
+        int bossWaves = 0, others = 0;
+        for (int w = 1; w <= 15; w++) {
+            resetAll();
+            hostilesEnabled = true;
+            wave = w - 1;
+            startWave();
+            if (bossPending) { if (w % 5 == 0) bossWaves++; else others++; }
+            else if (w % 5 == 0) others++;
+        }
+        resetAll();
+        gameMode = MODE_SURVIVAL;
+        hostilesEnabled = true;
+        wave = 4;
+        startWave();
+        bool survOk = bossPending && wave == 5;
+        report("T14 waves 5, 10, 15 are boss waves, all others are not; survival still boss-pends on wave 5",
+               bossWaves == 3 && others == 0 && survOk, "boss %d other %d surv %d", bossWaves, others, survOk);
+
+        // boss death in zombie mode drops exactly one 2x damage power-up with a 60 s life
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        spawnBoss();
+        powerupDrops.clear();
+        enemies[0].passive = true;
+        damageEnemy(enemies[0], 1e9f, false, enemies[0].pos);
+        int drops = 0;
+        float life = 0.0f;
+        for (auto& d : powerupDrops) if (d.type == PU_DOUBLE_DAMAGE) { drops++; life = d.life; }
+        report("T15 zombie boss death drops one 2x damage power-up lasting 60 s", drops == 1 && std::fabs(life - 60.0f) < 0.01f,
+               "drops %d life %d", drops, (int)life);
+    }
+
+    // ------------------------------------------------------------------ T16/T17: 2x damage power-up and damage multipliers
+    {
+        resetAll();
+        bool inactive = !powerupActive(PU_DOUBLE_DAMAGE) && powerupDamageMul() == 1.0f;
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        float t1 = 0.0f;
+        for (auto& a : activePowerups) if (a.type == PU_DOUBLE_DAMAGE) t1 = a.t;
+        tickWorld(120);                                 // 2 s, then pick up another: refresh, not stack
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        int count = 0;
+        float t2 = 0.0f;
+        for (auto& a : activePowerups) if (a.type == PU_DOUBLE_DAMAGE) { count++; t2 = a.t; }
+        report("T16 2x damage lasts 60 s and a second pickup refreshes instead of stacking",
+               inactive && powerupActive(PU_DOUBLE_DAMAGE) && std::fabs(t1 - 60.0f) < 0.1f && count == 1 && std::fabs(t2 - 60.0f) < 0.1f,
+               "t1 %d count %d t2 %d", (int)t1, count, (int)t2);
+
+        // hand grenade: damage doubled, self damage fixed at 58
+        grenades = 3;
+        throwTimer = 0.0f;
+        grenadesList.clear();
+        throwGrenade();
+        bool g2 = !grenadesList.empty() && std::fabs(grenadesList.back().dmg - 330.0f) < 0.01f && std::fabs(grenadesList.back().selfDmg - 58.0f) < 0.01f;
+        activePowerups.clear();
+        grenades = 3;
+        throwTimer = 0.0f;
+        grenadesList.clear();
+        throwGrenade();
+        bool g1 = !grenadesList.empty() && std::fabs(grenadesList.back().dmg - 165.0f) < 0.01f && std::fabs(grenadesList.back().selfDmg - 58.0f) < 0.01f;
+        report("T16 hand grenade deals 165 normally and 330 with 2x damage, self damage stays 58", g1 && g2, "g1 %d g2 %d", g1, g2);
+
+        // melee
+        auto meleeDmg = [&]() {
+            resetAll();
+            player.yaw = 0.0f; player.pitch = 0.0f;
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -1.6f));
+            t.passive = true;
+            t.health = t.maxHealth = 5000.0f;
+            enemies.clear();
+            enemies.push_back(t);
+            curWeapon = 0;
+            meleeTimer = 0.0f;
+            melee();
+            return 5000.0f - enemies[0].health;
+        };
+        float m1 = meleeDmg();
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        meleeTimer = 0.0f;
+        enemies[0].health = 5000.0f;
+        melee();
+        float m2 = 5000.0f - enemies[0].health;
+        report("T16 melee damage doubles with the power-up", m1 > 1.0f && std::fabs(m2 - 2.0f * m1) < 1.0f, "m1 %d m2 %d", (int)m1, (int)m2);
+
+        // random zombie drops never roll the 2x damage power-up
+        resetAll();
+        Enemy dz = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10.0f));
+        bool never4 = true;
+        int drops = 0;
+        for (int i = 0; i < 20000; i++) {
+            powerupDrops.clear();
+            enemyKilledHook(dz, false);
+            for (auto& d : powerupDrops) { drops++; if (d.type == PU_DOUBLE_DAMAGE) never4 = false; }
+        }
+        report("T16 random zombie drops never produce 2x damage", never4 && drops > 100, "drops %d never4 %d", drops, never4);
+
+        // multiplier math: 27 base
+        resetAll();
+        float base = 27.0f;
+        float m_none = base * gunDamageMul();
+        gunsUpgraded = true;
+        float m_up = base * gunDamageMul();
+        gunsUpgraded = false;
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        float m_pu = base * gunDamageMul();
+        gunsUpgraded = true;
+        float m_both = base * gunDamageMul();
+        gameMode = MODE_SURVIVAL;
+        float m_surv = base * gunDamageMul();           // survival: upgrade never applies, power-up still does
+        report("T17 multiplier: 27 -> 27 / 37.8 / 54 / 75.6, survival ignores the upgrade",
+               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 37.8f) < 0.01f && std::fabs(m_pu - 54.0f) < 0.01f &&
+               std::fabs(m_both - 75.6f) < 0.01f && std::fabs(m_surv - 54.0f) < 0.01f,
+               "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
+    }
+
+    // ------------------------------------------------------------------ T18: 10000-score weapon upgrade
+    {
+        resetAll();
+        score = 9999;
+        updateSpecials(DT);
+        bool at9999 = !gunsUpgraded;
+        score = 10000;
+        updateSpecials(DT);
+        bool at10000 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
+        size_t feeds0 = feeds.size();
+        updateSpecials(DT);
+        bool once = feeds.size() == feeds0;             // no second banner / feed entry
+        score = 20000;
+        updateSpecials(DT);
+        bool stays = gunsUpgraded;
+        resetGame();
+        bool cleared = !gunsUpgraded;
+        resetAll();
+        gameMode = MODE_SURVIVAL;
+        score = 12000;
+        updateSpecials(DT);
+        bool survivalNo = !gunsUpgraded;
+        report("T18 upgrade at 10000 (not 9999), once, kept until reset, never in survival",
+               at9999 && at10000 && once && stays && cleared && survivalNo,
+               "9999 %d 10000 %d once %d stays %d", at9999, at10000, once, stays);
+        report("T18 upgrade reset by resetGame and ignored in survival", cleared && survivalNo, "cleared %d surv %d", cleared, survivalNo);
+    }
+
+    // ------------------------------------------------------------------ T19: swept launcher hit
+    {
+        auto launch = [&](float scale) {
+            resetAll();
+            colliders.clear(); ramps.clear();
+            buildCollisionGrid(); buildNavGrid();
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -10.3f));
+            t.passive = true;
+            t.scale = scale;
+            t.health = t.maxHealth = 5000.0f;
+            enemies.clear();
+            enemies.push_back(t);
+            grenadesList.clear();
+            Grenade g;
+            g.pos = Vec3(0, 1.0f, 0);
+            g.vel = Vec3(0, 0, -58.0f);
+            g.impact = true;
+            g.fuse = 4.0f;
+            g.radius = 7.2f;
+            g.dmg = 210.0f;
+            g.selfDmg = 0.0f;
+            grenadesList.push_back(g);
+            for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(0.05f);
+            return enemies[0].health < 5000.0f && grenadesList.empty();
+        };
+        bool a = launch(1.0f), b = launch(1.6f);
+        report("T19 a 58 m/s launcher round at 20 fps detonates on a zombie in its path (scale 1.0 and 1.6)", a && b, "a %d b %d", a, b);
+    }
+
+    // ------------------------------------------------------------------ T20: hand grenade rests on a raised surface
+    {
+        resetAll();
+        colliders.clear(); ramps.clear();
+        AABB box;
+        box.mn = Vec3(5.0f, 0.0f, 5.0f);
+        box.mx = Vec3(8.0f, 1.0f, 8.0f);
+        colliders.push_back(box);
+        buildCollisionGrid();
+        grenadesList.clear();
+        Grenade g;
+        g.pos = Vec3(6.5f, 1.5f, 6.5f);
+        g.vel = Vec3(0, 0, 0);
+        g.fuse = 20.0f;
+        grenadesList.push_back(g);
+        for (int i = 0; i < 120; i++) updateGrenades(DT);
+        float y = grenadesList.empty() ? -1.0f : grenadesList[0].pos.y;
+        report("T20 hand grenade rests on top of a 1 m crate, not at y = 0.12", y > 1.0f && y < 1.3f, "y %d (x100)", (int)(y * 100));
+    }
+
+    // ------------------------------------------------------------------ T21: crowd cost and corpse cap
+    {
+        resetAll();
+        colliders.clear(); ramps.clear();
+        buildCollisionGrid(); buildNavGrid();
+        enemies.clear();
+        for (int i = 0; i < 80; i++) {
+            Enemy z = makeZombie(i % 3 == 0 ? ZK_CRAWLER : ZK_SHAMBLER, Vec3(-10.0f + (i % 10) * 0.8f, 0, -10.0f - (i / 10) * 0.8f));
+            z.passive = true;
+            enemies.push_back(z);
+        }
+        LARGE_INTEGER f, t0, t1;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&t0);
+        for (int i = 0; i < 200; i++) { gameTime += DT; updateEnemies(DT); }
+        QueryPerformanceCounter(&t1);
+        double ms = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart / 200.0;
+        resetAll();
+        enemies.clear();
+        for (int i = 0; i < 100; i++) {
+            Enemy z = makeZombie(ZK_SHAMBLER, Vec3(20.0f, 0, 20.0f + i));
+            z.alive = false;
+            z.deathTime = (float)(i % 39);
+            enemies.push_back(z);
+        }
+        updateEnemies(DT);
+        int dead = 0;
+        for (auto& e : enemies) dead += e.alive ? 0 : 1;
+        report("T21 80 zombies cost under 4 ms per updateEnemies and corpses are capped at 40", ms < 4.0 && dead <= 40,
+               "ms*100 %d dead %d", (int)(ms * 100), dead);
+    }
+
+    // ------------------------------------------------------------------ T23: overlapping acid pools share one tick
+    {
+        auto acidDmg = [&](int pools) {
+            resetAll();
+            acidPools.clear();
+            for (int i = 0; i < pools; i++) { AcidPool a; a.pos = Vec3(0, 0, 0); a.radius = 3.0f; a.life = 10.0f; acidPools.push_back(a); }
+            player.pos = Vec3(0, 0, 0);
+            player.health = 100.0f;
+            for (int i = 0; i < 120; i++) updateSpecials(DT);        // 2 s
+            return 100.0f - player.health;
+        };
+        float one = acidDmg(1), two = acidDmg(2);
+        report("T23 two overlapping acid pools deal the same damage as one (3.6 per 0.5 s)", one > 3.0f && std::fabs(one - two) < 0.01f,
+               "one %d two %d (x10)", (int)(one * 10), (int)(two * 10));
+    }
+
+    // ------------------------------------------------------------------ T24: soak
+    {
+        resetAll();
+        colliders.clear(); ramps.clear();
+        buildCollisionGrid(); buildNavGrid();
+        wave = 11;
+        startWave();                                    // wave 12
+        enemies.clear();
+        bool ok = true;
+        const float SDT = 1.0f / 30.0f;
+        for (int i = 0; i < 3600 && ok; i++) {          // 120 simulated seconds
+            player.health = 100.0f;
+            if (i % 5 == 0 && !enemies.empty()) {
+                Enemy& e = enemies[(size_t)(rnd01() * (float)enemies.size()) % enemies.size()];
+                if (e.alive) damageEnemy(e, rndRange(5.0f, 400.0f), false, e.pos + Vec3(0, 1.0f, 0));
+            }
+            tickWorld(1, SDT);
+            for (auto& e : enemies) {
+                if (!(std::isfinite(e.pos.x) && std::isfinite(e.pos.y) && std::isfinite(e.pos.z)) || std::fabs(e.pos.x) > 500.0f || std::fabs(e.pos.z) > 500.0f) ok = false;
+            }
+        }
+        report("T24 120 s soak at wave 12: no NaN, nobody outside the map", ok, "ok %d alive %d", ok, aliveEnemies());
+    }
+
+    // ------------------------------------------------------------------ T25: DEAGLE table
+    report("T25 DEAGLE does 620 damage (x10) at 130 rpm (half the old rate)",
+           std::fabs(WEAPONS[9].damage - 620.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 130.0f) < 0.01f,
+           "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
+
+    resetAll();
+    logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
+    return g_fail;
+}

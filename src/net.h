@@ -26,7 +26,7 @@ struct NetPlayer {
 
 struct NetBot {
     int id = 0, face = 0;
-    int zkind = -1;             // -1 soldier, 0 shambler, 1 runner, 2 brute, 3 spitter, 4 tank, 5 exploder
+    int zkind = -1;             // -1 soldier, 0 shambler, 1 runner, 2 brute, 3 spitter, 4 tank, 5 exploder, 6 crawler, 7 host, 8 volatile, 9 anchor, 10 teleporter
     int type = 0;               // soldier type (EnemyType in game.h: 0 rifleman, 1 heavy, 2 sniper, 3 rusher, 4 medic, 5 boss); unknown -> rifleman
     float tele = 0;             // special attack telegraph progress 0..1 (sniper laser, boss wind-up, spit, charge)
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100;

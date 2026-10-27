@@ -443,7 +443,9 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             Vec3 tint(1.02f, 1.0f, 0.97f);
             if (e.zombie) {
                 static const Vec3 zt[ZK_COUNT] = { Vec3(0.72f, 0.86f, 0.64f), Vec3(0.72f, 0.86f, 0.64f), Vec3(0.62f, 0.70f, 0.54f),
-                                                   Vec3(0.78f, 1.00f, 0.50f), Vec3(0.60f, 0.62f, 0.56f), Vec3(1.00f, 0.82f, 0.48f) };
+                                                   Vec3(0.78f, 1.00f, 0.50f), Vec3(0.60f, 0.62f, 0.56f), Vec3(1.00f, 0.82f, 0.48f),
+                                                   Vec3(0.78f, 0.84f, 0.62f), Vec3(0.70f, 0.78f, 0.55f), Vec3(1.00f, 0.70f, 0.40f),
+                                                   Vec3(0.55f, 0.50f, 0.70f), Vec3(0.70f, 0.55f, 1.00f) };
                 tint = zt[clampInt(e.zKind, 0, ZK_COUNT - 1)];
             }
             if (e.hitFlash > 0.0f)
@@ -617,8 +619,10 @@ void Game::drawHUD(const Mat4& vp) {
     float len = 9.0f;
     float adsE = adsCurve(adsT);
     float chA = 0.92f * (1.0f - adsCurve(adsE / 0.55f)) * (1.0f - scopeFade);   // hip crosshair fades out during the transition
+    if (curWeapon == 2) chA = std::max(chA, 0.75f);   // M134 braced ADS pose: irons no longer line up, keep the crosshair visible
     {   // style / color / size come from the settings (menu.cpp)
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
+        if (curWeapon == 2) chDotA = std::max(chDotA, 0.75f);
         drawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);
     }
 
