@@ -1183,6 +1183,108 @@ int Game::runZombieTests() {
         report("T40 waves 1-40: health, count and speed never decrease (late waves keep ramping)", mono, "first bad wave %d", badW);
     }
 
+    // ------------------------------------------------------------------ T41: spawn placement, alive cap, every kind dies, exploder blast, single kill credit
+    {
+        // Spawns must land on walkable ground, clear of props, and at least the requested distance from the player.
+        resetAll();
+        colliders.clear(); ramps.clear();
+        enemies.clear(); pendingSpawns.clear();
+        AABB prop;
+        prop.mn = Vec3(18.0f, 0.0f, 18.0f);
+        prop.mx = Vec3(22.0f, 3.0f, 22.0f);
+        colliders.push_back(prop);
+        buildCollisionGrid(); buildNavGrid();
+        player.pos = Vec3(0, 0, 0);
+        enemySpawnCount = 0;
+        for (int i = 0; i < 8; i++) {
+            float a = (float)i * 6.2831853f / 8.0f;
+            enemySpawns[enemySpawnCount++] = Vec3(std::cos(a) * 22.0f, 0, std::sin(a) * 22.0f);
+        }
+        enemySpawns[enemySpawnCount++] = Vec3(4.0f, 0, 4.0f);          // close to the player: must never be picked
+        bool farOk = true, walkOk = true, clearOk = true, built = true;
+        float nearest = 1.0e9f;
+        for (int i = 0; i < 200; i++) {
+            enemies.clear();
+            spawnZombie();
+            if (enemies.empty()) { built = false; break; }
+            Vec3 p = enemies[0].pos;
+            float d = std::sqrt((p.x - player.pos.x) * (p.x - player.pos.x) + (p.z - player.pos.z) * (p.z - player.pos.z));
+            nearest = std::min(nearest, d);
+            if (d < 15.5f) farOk = false;
+            if (nav.ready() && !nav.walkable(p)) walkOk = false;
+            if (circleBlocked(p.x, p.z, p.y, 0.42f, 1.7f, 0.5f)) clearOk = false;
+        }
+        report("T41 spawns are >= 16 m away, on walkable ground, and clear of props", built && farOk && walkOk && clearOk,
+               "built %d far %d walk %d clear %d", built, farOk, walkOk, clearOk);
+
+        // Wave spawner stops adding at the alive cap (min(9 + 2*wave, 40)) and leaves the queue untouched.
+        resetAll();
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemies.clear(); pendingSpawns.clear();
+        wave = 20; toSpawn = 5; spawnTimer = 0.0f; hostilesEnabled = true;
+        for (int i = 0; i < ZOMBIE_ALIVE_CAP_MAX; i++) {
+            Enemy z = makeZombie(ZK_SHAMBLER, Vec3(-12.0f + (i % 20) * 1.0f, 0, -10.0f - (i / 20) * 1.0f));
+            z.alive = true; z.health = z.maxHealth = 100000.0f;
+            enemies.push_back(z);
+        }
+        int capBefore = aliveEnemies(), queueBefore = toSpawn;
+        updateWaves(DT);
+        report("T41 wave spawner respects ZOMBIE_ALIVE_CAP_MAX", aliveEnemies() == capBefore && toSpawn == queueBefore && aliveEnemies() <= ZOMBIE_ALIVE_CAP_MAX,
+               "alive %d->%d queue %d->%d", capBefore, aliveEnemies(), queueBefore, toSpawn);
+
+        // Every kind can die by damage and leaves a finite corpse; nothing is appended while the enemies vector is iterated.
+        bool allDie = true, finite = true, noPush = true; int badKind = -1;
+        for (int k = 0; k < ZK_COUNT; k++) {
+            resetAll();
+            colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+            enemies.clear(); pendingSpawns.clear();
+            player.pos = Vec3(0, 0, 20.0f);
+            Enemy z = makeZombie(k, Vec3(0, 0, 0));
+            z.health = z.maxHealth = 100.0f;
+            enemies.push_back(z);
+            damageEnemy(enemies[0], 1000.0f, true, enemies[0].pos + Vec3(0, 1.2f, 0));
+            if (enemies[0].alive) { allDie = false; badKind = k; }
+            if (!(std::isfinite(enemies[0].pos.x) && std::isfinite(enemies[0].pos.y) && std::isfinite(enemies[0].pos.z) &&
+                  std::isfinite(enemies[0].deathTime) && std::isfinite(enemies[0].deathRoll) && std::isfinite(enemies[0].deathTilt))) { finite = false; badKind = k; }
+            if (enemies.size() != 1) noPush = false;
+            for (auto& p : pendingSpawns) if (!(std::isfinite(p.pos.x) && std::isfinite(p.pos.y) && std::isfinite(p.pos.z))) finite = false;
+        }
+        report("T41 all 11 kinds die from damage with finite corpse state and no in-loop pushes", allDie && finite && noPush,
+               "die %d finite %d noPush %d bad %d", allDie, finite, noPush, badKind);
+
+        // Exploder death blast: a neighbour 2 m away takes damage at the blast centre falloff, the player is unhurt.
+        resetAll();
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemies.clear(); pendingSpawns.clear(); grenadesList.clear();
+        player.pos = Vec3(0, 0, 30.0f); player.health = 100.0f;
+        Enemy ex = makeZombie(ZK_EXPLODER, Vec3(0, 0, 0));
+        ex.health = ex.maxHealth = 1.0f;
+        Enemy nbr = makeZombie(ZK_SHAMBLER, Vec3(2.0f, 0, 0));
+        nbr.health = nbr.maxHealth = 100000.0f;
+        nbr.passive = true;
+        enemies.push_back(ex); enemies.push_back(nbr);
+        damageEnemy(enemies[0], 10.0f, false, enemies[0].pos + Vec3(0, 1.0f, 0));
+        float blastDmg = enemies[1].maxHealth - enemies[1].health;
+        report("T41 exploder death blast hurts a nearby zombie, not the far player", blastDmg > 1.0f && player.health >= 99.99f,
+               "blast dmg %d player %d", (int)blastDmg, (int)player.health);
+
+        // Overkill counts one kill and one score award; a second hit on the corpse is ignored.
+        resetAll();
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemies.clear(); pendingSpawns.clear();
+        player.pos = Vec3(0, 0, 20.0f);
+        Enemy o = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 0));
+        o.health = o.maxHealth = 50.0f;
+        enemies.push_back(o);
+        int kills0 = kills, score0 = score;
+        damageEnemy(enemies[0], 5000.0f, false, enemies[0].pos + Vec3(0, 1.0f, 0));
+        int kills1 = kills, score1 = score;
+        damageEnemy(enemies[0], 5000.0f, false, enemies[0].pos + Vec3(0, 1.0f, 0));
+        report("T41 overkill credits exactly one kill and one score award",
+               kills1 - kills0 == 1 && score1 > score0 && kills == kills1 && score == score1,
+               "kills %d score %d", kills - kills0, score - score0);
+    }
+
     // ------------------------------------------------------------------ T25: DEAGLE table
     report("T25 DEAGLE does 500 body damage at 325 rpm",
            std::fabs(WEAPONS[9].damage - 500.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
