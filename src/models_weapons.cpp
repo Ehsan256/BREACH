@@ -233,18 +233,33 @@ void buildM4(MeshBuilder* b) {
     for (int i = 0; i < 3; i++)
         pil(BK, Vec3(0.0, 0.012f, -1.155f - i * 0.022f), Vec3(0.048f, 0.007f, 0.009f), rubber, 0.002f, 3.0f);
     cylz(BK, 0, .012f, -1.216f, -1.219f, .0145f, rubber * .20f, 16);
-    // Compact magnified optic: the ocular stays on the existing ADS axis and eye relief.
-    pil(BK, Vec3(0, 0.097f, -0.50f), Vec3(0.040f, 0.018f, 0.13f), black, 0.005f, 3.4f);
-    exz(BK, {Sec(0.425f, .0235f, .0245f, 0, 0.130f, 3.0f), Sec(0.44f, .0275f, .0285f, 0, 0.130f, 3.0f),
-             Sec(0.585f, .0275f, .0285f, 0, 0.130f, 3.0f), Sec(0.60f, .0235f, .0245f, 0, 0.130f, 3.0f)}, black, 22);
-    cylz(MT, 0, 0.130f, -0.598f, -0.606f, 0.0245f, metal, 20);
-    cylz(TN, 0, 0.130f, -0.604f, -0.607f, 0.0205f, LENS, 20);
-    cylz(TN, 0, 0.130f, -0.4225f, -0.426f, 0.0185f, LENS * 0.4f, 20);
-    cylY(BK, 0.0, -0.51f, 0.150f, 0.168f, 0.0055f, black, 10);
-    pil(BK, Vec3(0, .102f, -.535f), Vec3(.055f, .019f, .075f), black, .004f);
-    cylX(BK, .132f, -.510f, .024f, .042f, .010f, black, 14, .001f);
-    tube(TN, {Vec3(0, .161f, -.440f), Vec3(0, .169f, -.490f), Vec3(0, .164f, -.575f)},
-         {.0025f, .0025f, .0025f}, Vec3(.42f, .12f, .10f), 8);
+    // Rail-mounted 3x prism optic: a continuous hollow bore, annular rims and
+    // a large ocular. Glass is rendered separately so the world stays visible.
+    pil(BK, Vec3(0, .100f, -.510f), Vec3(.054f, .020f, .160f), black, .004f);
+    for (float z : {-.450f, -.570f}) {
+        pil(MT, Vec3(0, .112f, z), Vec3(.062f, .014f, .030f), parker, .003f);
+        cylX(MT, .101f, z, -.036f, .036f, .006f, metal, 12);
+    }
+    MeshBuilder housing;
+    housing.addLathe({Vec2(.046f,-.360f), Vec2(.049f,-.378f), Vec2(.049f,-.417f),
+        Vec2(.047f,-.447f), Vec2(.052f,-.495f), Vec2(.059f,-.525f), Vec2(.059f,-.550f),
+        Vec2(.050f,-.550f), Vec2(.044f,-.495f), Vec2(.038f,-.447f),
+        Vec2(.037f,-.417f), Vec2(.037f,-.360f), Vec2(.046f,-.360f)}, 48, black, Vec3(), false, .08f);
+    uint32_t base = (uint32_t)BK.vertices.size();
+    for (Vertex v : housing.vertices) {
+        v.pos = Vec3(v.pos.x, .150f-v.pos.z, v.pos.y);
+        v.normal = Vec3(v.normal.x, -v.normal.z, v.normal.y);
+        BK.vertices.push_back(v);
+    }
+    for (uint32_t index : housing.indices) BK.indices.push_back(base+index);
+    // Windage/elevation turrets and grip ribs stay outside the sight picture.
+    cylY(BK, 0, -.520f, .207f, .235f, .015f, black, 20, .002f);
+    cylX(BK, .150f, -.520f, .057f, .083f, .014f, black, 20, .002f);
+    for(int i=0;i<12;i++) {
+        float a=i*PI/6;
+        pil(MT,Vec3(std::cos(a)*.014f,.231f,-.520f+std::sin(a)*.014f),Vec3(.003f,.006f,.003f),parker,.001f);
+    }
+    tube(TN,{Vec3(0,.198f,-.445f),Vec3(0,.204f,-.485f)}, {.002f,.002f},Vec3(.45f,.12f,.08f),10);
     // right hand on the pistol grip + camo forearm
     Vec3 hole(0.002f, -0.115f, -0.505f);
     Vec3 armD = normalize(Vec3(0.40f, -0.36f, 0.84f));

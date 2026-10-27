@@ -304,7 +304,7 @@ struct ViewmodelState {
     float swayPX = 0, swayPY = 0;             // reticle sway already applied to the aim
     unsigned scopeTex = 0;                    // hard-edged lens mask (sniper)
     unsigned acogTex = 0, ringTex = 0, dotTex = 0, discTex = 0;   // M4 ACOG lens: dim surround, rim, lit dot, glass
-    int   scopeStyle = 0;                     // 1 = ACOG (M4), 2 = full-screen sniper scope; kept while it fades out
+    int   scopeStyle = 0;                     // 2 = full-screen M24 sniper scope; kept while it fades out
     float pumpBack = 0;                       // SPAS fore-end travel (0..1), driven by the shot cooldown / reload
     bool  pumpSnd1 = false, pumpSnd2 = false; // pump sounds already played for this shot
     // ---- commando knife melee (V): the equipped gun lowers away, the knife hand slashes, everything recovers
@@ -720,6 +720,7 @@ private:
     Mesh vmMag[WEAPON_COUNT];                  // detachable magazine / ammo box / rounds clip per weapon
     Mesh vmHandG22, vmHandG22Sleeve;           // pistol support hand
     Mesh vmHandSleeve, vmExtra[WEAPON_COUNT];   // left hand sleeve; per-weapon moving part (mag / slide / barrels / bolt)
+    Mesh vmM4Glass;                          // transparent ocular on the gun-mounted 3x optic
     Mesh vmKnife[VMM_COUNT];                   // commando knife + baked right fist (V melee animation)
     Mesh faceMeshes[FACE_COUNT];
     Texture faceSheet;

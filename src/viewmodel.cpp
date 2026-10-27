@@ -84,9 +84,9 @@ struct Tune { Vec3 hip, ads; float scale, rotY, rotZ, rotX; };
 
 Tune tuneFor(int w) {
     // ADS positions put the sight line on the view axis: x = 0, y = -(sight height * scale), z = eye relief - sight z * scale
-    //   M4  red dot lens centre y 0.130, rear lens z -0.4225        G22 top of front/rear sight y 0.0715, rear sight z -0.150
+    //   M4  3x ocular centre y 0.150, rear lens z -0.362        G22 top of front/rear sight y 0.0715, rear sight z -0.150
     //   M134 front blade (0.030, 0.101, -0.58)                      M24 scope axis y 0.125, ocular z -0.325
-    Tune t{Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.1144f, 0.072f), 0.88f, 0.30f, -0.045f, 0.0f};
+    Tune t{Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.1320f, 0.105f), 0.88f, 0.30f, -0.045f, 0.0f};
     if (w == 1) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
     else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
     else if (w == 3) t = {Vec3(0.35f, -0.30f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
@@ -545,6 +545,9 @@ void Game::buildViewmodelExtras() {
         buildViewMagazine(m, w);
         vmMag[w] = m.build();
     }
+    MeshBuilder glass;
+    glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0369f,48,Vec3(1,1,1),.05f);
+    vmM4Glass = glass.build();
     MeshBuilder g, s;
     buildViewHandPistol(g, s);
     vmHandG22 = g.build();
@@ -1119,7 +1122,8 @@ void Game::drawViewmodel(const Mat4& proj) {
         Mat4 bm = model * Mat4::translation(Vec3(0.0f, 0.022f, -0.50f + vm.boltBack * 0.10f)) * Mat4::rotationZ(vm.boltRot * 1.25f);
         drawPart(vmExtra[3], bm, texMetal.id, 0.30f);
     }
-    if (wi == 7 && vmExtra[7].indexCount) {
+    const Mesh& opticGlass = wi == 0 ? vmM4Glass : vmExtra[7];
+    if ((wi == 0 || wi == 7) && opticGlass.indexCount) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
         GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -1127,7 +1131,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         glDisable(GL_CULL_FACE);
         glDepthMask(GL_FALSE);
         vmShader.set1i("uGlass", 1);
-        drawPart(vmExtra[7], model, texWhite.id, .05f);
+        drawPart(opticGlass, model, texWhite.id, .05f);
         vmShader.set1i("uGlass", 0);
         glDepthMask(GL_TRUE);
         if (wasCull) glEnable(GL_CULL_FACE);
@@ -1177,7 +1181,7 @@ void Game::updateAds(float dt) {
 
     // scope view (sniper): enters at ~78 % of the transition, leaves below 60 %
     bool was = vm.scoped;
-    int style = (def.kind == 0 && curWeapon == 0) ? 1 : (def.kind == 0 && def.optic == 2 ? 2 : 0);   // M4 = 2.4x ACOG lens, M24 = sniper scope
+    int style = def.kind == 0 && def.optic == 2 ? 2 : 0;   // only the M24 uses a full-screen scope
     vm.scoped = style > 0 && aiming && !w.reloading && w.switchTimer <= 0.0f &&
                 vm.rechamberT <= 0.0f && adsE >= (was ? 0.60f : 0.78f);
     if (vm.scoped) vm.scopeStyle = style;
@@ -1190,7 +1194,7 @@ void Game::updateAds(float dt) {
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
     float baseT = g_set.fov + (player.sprinting ? 4.0f : 0.0f);   // hip FOV from the settings
     float zt = def.adsFov;
-    if (curWeapon == 0) zt = 34.0f;                         // M4 ACOG: ~2.5x narrower than hip
+    if (curWeapon == 0) zt = rad2deg(2.0f * std::atan(std::tan(deg2rad(g_set.fov)*.5f) / 3.0f)); // true 3x angular magnification
     if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
     if (dbg) { vm.fovBase = 80.0f; vm.zoomFov = zt; }
     else {
@@ -1253,71 +1257,20 @@ void Game::drawAdsOverlay() {
         hud.setTexture(vm.dotTex);
         hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
     }
+    // The M4 reticle sits inside its physical ocular; the receiver and optic remain visible.
+    if (curWeapon == 0 && adsE > .90f && scopeFade < .01f) {
+        float alpha=adsCurve((adsE-.90f)/.10f), r=H*.010f;
+        Vec4 red(1,.13f,.08f,alpha*.95f), ink(.025f,.025f,.025f,alpha*.8f);
+        hud.line(cx,cy,cx-r,cy+r,1.7f,red);
+        hud.line(cx,cy,cx+r,cy+r,1.7f,red);
+        for(int i=0;i<3;i++) {
+            float y=cy+r*(2.0f+i*1.3f), half=r*(.75f-i*.17f);
+            hud.line(cx-half,y,cx+half,y,1.1f,ink);
+        }
+        hud.line(cx,cy+r*1.8f,cx,cy+r*5.0f,1.1f,ink);
+    }
     if (scopeFade <= 0.001f) return;
     float f = scopeFade;
-
-    if (vm.scopeStyle == 1) {
-        // ---------------- M4: ACOG-style lens. Zoomed world stays visible, the surround is dimmed, rim + lit chevron reticle.
-        if (!vm.acogTex) {
-            vm.acogTex = makeMaskTex(1024, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                float edge = smoothstepf(0.992f, 0.998f, r);
-                float v = smoothstepf(0.70f, 0.99f, r);
-                return v * v * 0.30f + (1.0f - v * v * 0.30f) * edge;
-            });
-            vm.ringTex = makeMaskTex(1024, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                return smoothstepf(0.955f, 0.962f, r) * (1.0f - smoothstepf(0.992f, 0.998f, r));
-            });
-            vm.discTex = makeMaskTex(256, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                return 1.0f - smoothstepf(0.96f, 0.99f, r);
-            });
-            vm.dotTex = makeMaskTex(64, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                float core = 1.0f - smoothstepf(0.10f, 0.16f, r);
-                float glow = std::exp(-(r * r) / (0.20f * 0.20f)) * 0.55f;
-                return std::max(core, glow) * (1.0f - smoothstepf(0.85f, 1.0f, r));
-            });
-        }
-        float R = H * 0.40f;
-        Vec4 dim(0.0f, 0.0f, 0.0f, 0.58f * f);
-        hud.rect(0, 0, cx - R, H, dim);
-        hud.rect(cx + R, 0, W - cx - R, H, dim);
-        hud.rect(cx - R, 0, 2 * R, cy - R, dim);
-        hud.rect(cx - R, cy + R, 2 * R, H - cy - R, dim);
-        hud.setTexture(vm.acogTex);
-        hud.rectTex(cx - R, cy - R, 2 * R, 2 * R, 0, 0, 1, 1, dim);
-        // glass: faint cool tint + a soft reflection near the upper left of the lens
-        hud.setTexture(vm.discTex);
-        hud.rectTex(cx - R, cy - R, 2 * R, 2 * R, 0, 0, 1, 1, Vec4(0.35f, 0.62f, 0.60f, 0.05f * f));
-        hud.setTexture(texSoft.id);
-        hud.rectTex(cx - R * 0.72f, cy - R * 0.80f, R * 0.60f, R * 0.40f, 0, 0, 1, 1, Vec4(0.80f, 0.92f, 1.0f, 0.07f * f));
-        // metal rim
-        hud.setTexture(vm.ringTex);
-        hud.rectTex(cx - R, cy - R, 2 * R, 2 * R, 0, 0, 1, 1, Vec4(0.05f, 0.05f, 0.055f, 1.0f * f));
-
-        // reticle: thin black stadia, lit red chevron whose tip is the exact aim point, dot at the tip
-        Vec4 ink(0.02f, 0.02f, 0.02f, 0.80f * f);
-        float th = 1.3f, in0 = 0.09f * R, out0 = 0.93f * R;
-        hud.rect(cx - out0, cy - th * 0.5f, out0 - in0, th, ink);
-        hud.rect(cx + in0, cy - th * 0.5f, out0 - in0, th, ink);
-        hud.rect(cx - th * 0.5f, cy - out0, th, out0 - in0, ink);
-        hud.rect(cx - th * 0.5f, cy + 0.42f * R, th, out0 - 0.42f * R, ink);
-        for (int i = 0; i < 3; i++) {                                                // range ticks under the chevron
-            float yy = cy + (0.46f + i * 0.14f) * R, hw = (0.06f - i * 0.012f) * R;
-            hud.rect(cx - hw, yy - th * 0.5f, 2 * hw, th, ink);
-        }
-        Vec4 red(1.0f, 0.13f, 0.09f, 0.95f * f), glow(1.0f, 0.10f, 0.06f, 0.22f * f);
-        float lx = 0.13f * R, ly = 0.17f * R;
-        hud.line(cx, cy, cx - lx, cy + ly, 8.0f, glow);
-        hud.line(cx, cy, cx + lx, cy + ly, 8.0f, glow);
-        hud.line(cx, cy, cx - lx, cy + ly, 2.8f, red);
-        hud.line(cx, cy, cx + lx, cy + ly, 2.8f, red);
-        hud.setTexture(vm.dotTex);
-        hud.rectTex(cx - 8, cy - 8, 16, 16, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * f));
-        return;
-    }
 
     // ---------------- M24: full-screen sniper scope
     float R = H * 0.49f;                               // lens circle fitted to the screen height

@@ -28,6 +28,7 @@ Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage nu
 Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row.
 Use the arrow keys, 1-4, or the portrait cards, then confirm. The choice is saved as `character_skin` and shared with LAN players; it changes appearance only.
 Press V for an alternating knife stab/slash, or a katana cut while holding the katana. Damage lands during the strike and is blocked by walls.
+The M4 uses a large gun-mounted 3x optic with transparent glass and a chevron reticle. The rifle stays visible while aiming; the M24 keeps its full-screen sniper scope.
 `powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, firewall script).
 
 ## Assets and licences
