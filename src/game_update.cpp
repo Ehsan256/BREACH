@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <string>
 
-static const float SNIPER_HEAD_DAMAGE = 599.0f;   // M24 headshot (replaces 115 * 2.6 = 299)
+static const float SNIPER_HEAD_DAMAGE = 3200.0f;  // M24 headshot (replaces 115 * 2.6 = 299)
 static const float LAUNCHER_DMG = 210.0f;         // M320 blast damage (+40%)
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
@@ -708,7 +708,7 @@ void Game::tryFire() {
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
             float hitDmg = def.damage * mult * falloff(et);
-            if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 599 instead of 299
+            if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 3200 instead of 299
             damageEnemy(enemies[ei], hitDmg * gunDamageMul(), mult > 2.0f, end);
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;
