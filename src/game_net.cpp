@@ -216,9 +216,6 @@ void Game::drawNetPlayers() {
             if (p.alive && length2(tmp.pos - player.pos) < 25.0f * 25.0f)
                 audio.playAt(SND_ENEMY_STEP, tmp.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), 0.2f, 0.95f + 0.1f * hashf((unsigned)(tmp.animSteps * 17 + p.id)));
         }
-        bool mate = p.team == net.myTeam();
-        Vec3 uni = p.team == 0 ? Vec3(0.26f, 0.33f, 0.48f) : Vec3(0.28f, 0.36f, 0.24f);
-        if (!mate) uni = Vec3(0.46f, 0.30f, 0.22f);
         EnemyLook look = enemyLookFor(0, tmp.seed);
         applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.

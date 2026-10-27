@@ -668,8 +668,8 @@ int Game::runReloadTests() {
             for (int i = 0; i < 40; i++) { mousePressed[0] = true; mouseDown[0] = true; tick(1); if (W(5).mag != m1) blocked = false; }
             mouseDown[0] = false;
             report("SPAS: cannot fire again during the pump rack", blocked && m1 == 6, "mag %d", W(5).mag);
-            // pellets: an enemy at 6 m takes several pellets
-            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            // pellets: aim at the torso, so the check does not depend on a random head-height pellet grazing the skull
+            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -.09f; mouseDown[1] = true; tick(30);
             enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 19); e.passive = true; e.health = e.maxHealth = 400; enemies.push_back(e);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
             float dmg = 400.0f - enemies[0].health;

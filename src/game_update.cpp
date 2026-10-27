@@ -839,7 +839,6 @@ void Game::melee() {
     cancelReload();
     meleeTimer = MELEE_TIME;
     meleeStruck = false;
-    vm.knifeSnd = false;                    // the strike whoosh plays from updateViewmodel mid-swing
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash
     if (audio.ready()) audio.play(SND_KNIFE, 0.45f, 0.0f, 1.15f);
 }

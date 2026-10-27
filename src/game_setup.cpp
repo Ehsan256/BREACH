@@ -127,7 +127,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
-                if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); }
+                if (state == ST_PLAY && !(demo && !shotPath.empty())) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); }
                 for (int i = 0; i < 256; i++) keys[i] = false;
                 mouseDown[0] = mouseDown[1] = false;
             }

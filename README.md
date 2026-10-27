@@ -25,6 +25,9 @@ LAN: allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as
 
 Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage numbers, auto reload) live in `breach.cfg` next to the exe
 (`key=value`, saved from the in-game Settings menu; delete it to reset). Code reads them through the global `g_set` (`src/settings.h`).
+Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row.
+Use the arrow keys, 1-4, or the portrait cards, then confirm. The choice is saved as `character_skin` and shared with LAN players; it changes appearance only.
+Press V for an alternating knife stab/slash, or a katana cut while holding the katana. Damage lands during the strike and is blocked by walls.
 `powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, firewall script).
 
 ## Assets and licences

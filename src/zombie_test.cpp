@@ -755,6 +755,7 @@ int Game::runZombieTests() {
             curWeapon = 0;
             meleeTimer = 0.0f;
             melee();
+            updateWeapons(MELEE_TIME * .52f);
             return 5000.0f - enemies[0].health;
         };
         float m1 = meleeDmg();
@@ -762,6 +763,7 @@ int Game::runZombieTests() {
         meleeTimer = 0.0f;
         enemies[0].health = 5000.0f;
         melee();
+        updateWeapons(MELEE_TIME * .52f);
         float m2 = 5000.0f - enemies[0].health;
         report("T16 melee damage doubles with the power-up", m1 > 1.0f && std::fabs(m2 - 2.0f * m1) < 1.0f, "m1 %d m2 %d", (int)m1, (int)m2);
 

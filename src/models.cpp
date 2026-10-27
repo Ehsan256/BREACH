@@ -23,6 +23,7 @@ enum Part {
     P_HG_HEAVY, P_HG_BOSS, P_HG_SNIPER, P_HG_RUSHER, P_HG_MEDIC,                       // head gear (head space)
     P_BODY_SNIPER, P_BODY_MEDIC, P_BODY_RUSHER, P_BODY_BOSS, P_ZSPIT, P_ZEXPL,         // torso extras
     P_OP_GHOST, P_OP_PRICE, P_OP_SOAP, P_OP_FARAH,
+    P_OP_PELVIS, P_OP_TORSO, P_OP_UARM, P_OP_FARM, P_OP_THIGH, P_OP_SHIN, P_OP_BOOT,
     P_COUNT
 };
 
@@ -412,6 +413,7 @@ void buildEnemyMeshes() {
     }
 
     for (int op = 0; op < SKIN_COUNT; op++) buildOperatorHead(mb[P_OP_GHOST + op], op);
+    for (int part = 0; part < 7; part++) buildOperatorBody(mb[P_OP_PELVIS + part], part);
 
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
@@ -601,6 +603,16 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             if (part == P_TORSO || part == P_PELVIS) model = m * scaleM(op == 3 ? .79f : .88f, 1, .87f);
             if (part == P_UARM || part == P_FARM || part == P_THIGH || part == P_SHIN)
                 model = m * scaleM(op == 3 ? .82f : .92f, 1, .92f);
+            switch(part) {
+            case P_PELVIS: part=P_OP_PELVIS; break;
+            case P_TORSO: part=P_OP_TORSO; break;
+            case P_UARM: part=P_OP_UARM; break;
+            case P_FARM: part=P_OP_FARM; break;
+            case P_THIGH: part=P_OP_THIGH; break;
+            case P_SHIN: part=P_OP_SHIN; break;
+            case P_BOOT: part=P_OP_BOOT; break;
+            default: break;
+            }
         }
         for (int s = 0; s < SL_COUNT; s++)
             if (g_parts[part][s].indexCount && !(skipSlots & (1 << s))) (*cb)(model, part * SL_COUNT + s);
@@ -861,7 +873,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // ---------------- arms (2-bone IK onto the weapon; flung limp on death)
     for (int side = 0; side < 2; side++) {
         float sg = side == 0 ? 1.0f : -1.0f;   // +X = right
-        Vec3 S = torsoM.transformPoint(Vec3(sg * 0.245f, 0.40f, 0.0f));
+        Vec3 S = torsoM.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
         Vec3 pole = torsoM.transformDir(Vec3(sg * 0.55f, -1.0f, 0.35f));
         Vec3 grip, curlAxis;
         if (side == 0) {

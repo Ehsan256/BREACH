@@ -431,7 +431,7 @@ void Game::updateMenu(float dt) {
 
     // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
     if (net.active()) net.update(gameTime);
-    if (netAutoDeploy && net.status() == NET_READY) {
+    if (netAutoDeploy && net.status() == NET_READY && !mu.operatorChoosing) {
         netAutoDeploy = false;
         deploy();
         return;
@@ -443,7 +443,7 @@ void Game::updateMenu(float dt) {
         net.leave();
         if (mu.page != PG_MULTI) netChoice = 0;
     }
-    if (net.isHost() && net.peerCount() > 1) {   // a friend joined while we sat in the menu: drop in together
+    if (net.isHost() && net.peerCount() > 1 && !mu.operatorChoosing) {   // finish operator selection before deploying
         deploy();
         return;
     }
@@ -473,7 +473,8 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         for(int i=0;i<SKIN_COUNT;i++) if(pressed['1'+i]) mu.operatorChoice=i;
         int hit = cards.hit(mu.mx,mu.my);
         if (pressed[VK_LBUTTON] && hit >= 0) { mu.operatorChoice=hit; snd(SND_UI_CLICK,.5f); }
-        bool buttons = pressed[VK_LBUTTON] && mu.my >= H*.84f && mu.my <= H*.91f;
+        bool buttons = pressed[VK_LBUTTON] && mu.my >= H*.84f && mu.my <= H*.91f &&
+            ((mu.mx >= W*.20f && mu.mx <= W*.47f) || (mu.mx >= W*.53f && mu.mx <= W*.80f));
         if (pressed[VK_RETURN] || pressed[VK_SPACE] || (buttons && mu.mx >= W*.5f)) {
             g_set.skin = mu.operatorChoice; g_setDirty = true; settingsSave();
             net.setLocalSkin(g_set.skin);
