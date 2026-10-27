@@ -54,6 +54,7 @@ Enemy Game::makeZombie(int kind, const Vec3& p) {
     } else if (kind == ZK_TELEPORTER) {
         e.health = e.maxHealth = hpBase * 0.7f * difficultyHealth;
         e.speed = 2.4f * difficultySpeed;
+        e.blinkT = rndRange(1.5f, 3.0f);           // first blink
     } else if (kind == 2) {
         e.health = e.maxHealth = hpBase * 1.6f * difficultyHealth;
         e.speed = 2.7f * difficultySpeed;
@@ -100,12 +101,16 @@ void Game::spawnZombie() {
     }
     // new kinds: their own roll, only when the shambler / runner / brute / special roll did not pick a special
     if (kind <= ZK_BRUTE) {
-        int nHost = 0, nVol = 0, nAnchor = 0;
-        for (auto& o : enemies) if (o.alive && o.zombie) { nHost += o.zKind == ZK_HOST; nVol += o.zKind == ZK_VOLATILE; nAnchor += o.zKind == ZK_ANCHOR; }
+        int nHost = 0, nVol = 0, nAnchor = 0, nTele = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) {
+            nHost += o.zKind == ZK_HOST; nVol += o.zKind == ZK_VOLATILE;
+            nAnchor += o.zKind == ZK_ANCHOR; nTele += o.zKind == ZK_TELEPORTER;
+        }
         float rn = rnd01();
         if (wave >= 4 && rn < 0.05f && nHost < 2) kind = ZK_HOST;
         else if (wave >= 5 && rn >= 0.05f && rn < 0.11f && nVol < 4) kind = ZK_VOLATILE;
         else if (wave >= 6 && rn >= 0.11f && rn < 0.15f && nAnchor < 2) kind = ZK_ANCHOR;
+        else if (wave >= 7 && rn >= 0.15f && rn < 0.20f && nTele < 3) kind = ZK_TELEPORTER;
     }
     {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all kinds (testing the specials without waiting for the unlock wave)
         static int forced = -3, cycle = 0;
@@ -450,6 +455,75 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             Vec3 side(-dir.z, 0, dir.x);
             aiStep(e, side * std::sin(gameTime * 0.9f + e.seed), speed * 0.45f, dt);
         }
+        break;
+    }
+    // ---------------------------------------------------------------- TELEPORTER: blinks around you, then claws
+    case ZK_TELEPORTER: {
+        auto zap = [&](const Vec3& p) {
+            int n = fxCount(14);
+            for (int i = 0; i < n; i++) {
+                Particle sp;
+                sp.pos = p + Vec3(rndRange(-0.4f, 0.4f), rndRange(0.1f, 1.6f), rndRange(-0.4f, 0.4f));
+                sp.vel = Vec3(rndRange(-1.5f, 1.5f), rndRange(0.2f, 1.8f), rndRange(-1.5f, 1.5f));
+                sp.color = Vec3(0.7f, 0.4f, 1.4f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
+                sp.size0 = 0.10f; sp.size1 = 0.02f; sp.alpha = 0.9f; sp.additive = 1;
+                fx.ps.push_back(sp);
+            }
+            audio.playAt(SND_ZOMBIE_GROWL, p + Vec3(0, 1.2f, 0), cameraPos(), cameraRight(), 0.4f, 2.0f);
+        };
+        if (e.atkKind == 2) {                                          // materialising: 0.4 s, no attack
+            e.atkT -= dt;
+            e.tele = clampf(e.atkT / 0.4f, 0.0f, 1.0f);
+            if (e.atkT <= 0.0f) { e.atkKind = 0; e.tele = 0.0f; e.blinkT = rndRange(2.2f, 3.6f); }
+            break;
+        }
+        if (e.atkKind == 1) {                                          // 0.35 s wind-up, then vanish
+            e.atkT -= dt;
+            e.tele = clampf(1.0f - e.atkT / 0.35f, 0.0f, 1.0f);
+            if (e.atkT <= 0.0f) {
+                Vec3 dest;
+                bool ok = false;
+                for (int i = 0; i < 6 && !ok; i++) {
+                    dest = ringPoint(tpos, 2.6f, 6.0f);
+                    Vec3 fl = dest - tpos;
+                    fl.y = 0;
+                    float fd = length(fl);
+                    if (fd < 1.8f || fd > 8.0f) continue;
+                    if (nav.ready() && !nav.walkable(dest)) continue;
+                    ok = true;
+                }
+                if (!ok) {                                             // nowhere good: retry shortly, stay put
+                    e.atkKind = 0;
+                    e.tele = 0.0f;
+                    e.blinkT = 0.5f;
+                    break;
+                }
+                zap(e.pos);                                            // dissolve at the old spot
+                e.pos = dest;
+                e.path.clear();
+                e.pathIdx = 0;
+                e.stuckRef = e.pos;
+                e.stuckT = 0;
+                zap(e.pos);                                            // appear at the new one
+                e.atkKind = 2;
+                e.atkT = 0.4f;
+                e.tele = 1.0f;
+            }
+            return;
+        }
+        e.tele = 0.0f;
+        if (dist < 1.9f * 0.92f && e.attackT <= 0.0f) {
+            meleeHit(5.0f, 5.0f, 0.3f);
+            e.blinkT = 0.6f;                                           // hit and vanish
+            break;
+        }
+        e.blinkT -= dt;
+        if (e.blinkT <= 0.0f && dist > 2.0f && !e.passive) {
+            e.atkKind = 1;
+            e.atkT = 0.35f;
+            return;
+        }
+        aiMoveTo(e, tpos, speed, dt, 1.2f);
         break;
     }
     default: break;

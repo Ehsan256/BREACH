@@ -526,6 +526,64 @@ int Game::runZombieTests() {
                "death %d respawn %d", deathClear, respawnClear);
     }
 
+    // ------------------------------------------------------------------ T7: teleporter
+    {
+        resetAll();
+        wave = 7;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        colliders.clear();                              // synthetic world: one pillar + a real nav grid, so the landing check means something
+        ramps.clear();
+        AABB pillar;
+        pillar.mn = Vec3(3.0f, 0.0f, 3.0f);
+        pillar.mx = Vec3(5.0f, 3.0f, 5.0f);
+        colliders.push_back(pillar);
+        buildCollisionGrid();
+        buildNavGrid();
+
+        Enemy tp = makeZombie(ZK_TELEPORTER, Vec3(0, 0, 12.0f));
+        tp.passive = false;
+        tp.blinkT = 0.2f;
+        tp.attackT = 999.0f;
+        enemies.clear();
+        enemies.push_back(tp);
+
+        Vec3 start = enemies[0].pos, prev = start;
+        float maxJump = 0.0f;
+        bool inCollider = false;
+        for (int i = 0; i < 480; i++) {                 // 8 s
+            zombieThink(enemies[0], DT);
+            if (length(enemies[0].pos - prev) > 1.0f) maxJump = std::max(maxJump, length(enemies[0].pos - start));
+            if (circleBlocked(enemies[0].pos.x, enemies[0].pos.z, enemies[0].pos.y, 0.34f, 1.82f, 0.5f)) inCollider = true;
+            prev = enemies[0].pos;
+        }
+        report("T7 teleporter blinks more than 2 m within 8 s and never lands in a collider", maxJump > 2.0f && !inCollider,
+               "jump %d inCollider %d", (int)(maxJump * 10), inCollider);
+
+        // melee: 5 damage, then not again before the 5.0 s cooldown
+        resetAll();
+        wave = 7;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy mt = makeZombie(ZK_TELEPORTER, Vec3(0, 0, 1.0f));
+        mt.passive = false;
+        mt.attackT = 0.0f;
+        mt.blinkT = 999.0f;                             // stay in melee range for this check
+        enemies.clear();
+        enemies.push_back(mt);
+        zombieThink(enemies[0], DT);
+        float dmg1 = 100.0f - player.health;
+        float el = 0.0f, t2 = -1.0f;
+        for (int i = 0; i < 330 && t2 < 0.0f; i++) {    // 5.5 s
+            zombieThink(enemies[0], DT);
+            el += DT;
+            if (100.0f - player.health > dmg1 + 0.01f) t2 = el;
+        }
+        report("T7 teleporter melees for exactly 5, then not again before 5.0 s",
+               std::fabs(dmg1 - 5.0f) < 0.01f && t2 >= 4.9f && t2 <= 5.1f,
+               "dmg %d second hit %d", (int)(dmg1 * 10), (int)(t2 * 10));
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;
