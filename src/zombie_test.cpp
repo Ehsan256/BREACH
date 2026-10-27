@@ -584,6 +584,65 @@ int Game::runZombieTests() {
                "dmg %d second hit %d", (int)(dmg1 * 10), (int)(t2 * 10));
     }
 
+    // ------------------------------------------------------------------ T11: brute throws a zombie
+    {
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        colliders.clear();
+        ramps.clear();
+        buildCollisionGrid();
+        buildNavGrid();
+
+        Enemy br = makeZombie(ZK_BRUTE, Vec3(0, 0, 12.0f));
+        br.passive = false;
+        br.throwCd = 0.0f;
+        Enemy donor = makeZombie(ZK_SHAMBLER, Vec3(2.0f, 0, 12.0f));
+        donor.passive = true;
+        enemies.clear();
+        enemies.push_back(br);
+        enemies.push_back(donor);
+        int kills0 = kills, score0 = score;
+
+        bool projSeen = false;
+        for (int i = 0; i < 90 && !projSeen; i++) {                  // wind-up is 0.9 s
+            zombieThink(enemies[0], DT);
+            for (auto& p : eProjs) if (p.kind == 2) projSeen = true;
+        }
+        bool donorGone = !enemies[1].alive;
+        bool unpaid = kills == kills0 && score == score0;
+        report("T11 brute consumes the donor without credit and fires a flung-zombie projectile",
+               projSeen && donorGone && unpaid, "proj %d donorGone %d unpaid %d", projSeen, donorGone, unpaid);
+
+        // the projectile hits for 14 (REGULAR) and shoves the player
+        player.health = 100.0f;
+        float hp0 = player.health;
+        for (int i = 0; i < 240 && player.health >= hp0; i++) updateSpecials(DT);
+        float flingDmg = hp0 - player.health;
+        report("T11 flung zombie deals 14 damage on a hit", std::fabs(flingDmg - 14.0f) < 0.5f, "dmg %d (x10)", (int)(flingDmg * 10));
+
+        // no donor available: the brute just melees for 40
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        Enemy mb = makeZombie(ZK_BRUTE, Vec3(0, 0, 1.2f));
+        mb.passive = false;
+        mb.attackT = 0.0f;
+        mb.throwCd = 0.0f;
+        enemies.clear();
+        enemies.push_back(mb);
+        bool noProj = true;
+        for (int i = 0; i < 60; i++) {
+            zombieThink(enemies[0], DT);
+            for (auto& p : eProjs) if (p.kind == 2) noProj = false;
+        }
+        float meleeDmg = 100.0f - player.health;
+        report("T11 brute without a donor melees for 40 and throws nothing", noProj && std::fabs(meleeDmg - 40.0f) < 0.5f,
+               "dmg %d (x10) noProj %d", (int)(meleeDmg * 10), noProj);
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

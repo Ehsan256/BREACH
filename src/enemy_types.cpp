@@ -481,7 +481,7 @@ void Game::fireEnemyProj(const Vec3& from, const Vec3& to, int kind, float dmg, 
     p.life = 8.0f;
     Vec3 d = to - from;
     float dist = std::max(0.5f, length(d));
-    if (kind == 0) {            // acid glob: ballistic arc that lands on the target point
+    if (kind == 0 || kind == 2) {            // acid glob / flung zombie: ballistic arc that lands on the target point
         float T = clampf(dist / speed, 0.45f, 1.7f);
         p.vel = d / T + Vec3(0, 0.5f * 14.0f * T, 0);
     } else {                    // rocket / tendril: straight, a touch of drop (none for the tendril)
@@ -530,7 +530,7 @@ void Game::updateSpecials(float dt) {
     for (auto& p : eProjs) {
         Vec3 prev = p.pos;
         p.life -= dt;
-        if (p.kind == 0) p.vel.y -= 14.0f * dt;
+        if (p.kind == 0 || p.kind == 2) p.vel.y -= 14.0f * dt;
         else if (p.kind != 3) p.vel.y -= 1.5f * dt;      // the tendril flies dead straight
         p.pos += p.vel * dt;
         Vec3 d = p.pos - prev;
@@ -549,7 +549,7 @@ void Game::updateSpecials(float dt) {
             Vec3 body = player.pos + Vec3(0, 0.95f * (player.crouched ? 0.7f : 1.0f), 0);
             Vec3 ab = p.pos - prev;
             float t = len > 1e-5f ? clampf(dot(body - prev, ab) / dot(ab, ab), 0.0f, 1.0f) : 0.0f;
-            float rad = (p.kind == 1 || p.kind == 3) ? 0.75f : 0.60f;
+            float rad = (p.kind == 1 || p.kind == 3) ? 0.75f : (p.kind == 2 ? 1.2f : 0.60f);
             if (length(prev + ab * t - body) < rad) { hit = true; hitPlayer = true; at = prev + ab * t; }
         }
         if (p.kind == 1) {                                                   // rocket smoke trail
@@ -570,7 +570,7 @@ void Game::updateSpecials(float dt) {
                 sp.size0 = 0.08f; sp.size1 = 0.01f; sp.alpha = 0.85f; sp.additive = 1;
                 fx.ps.push_back(sp);
             }
-        } else if (rnd01() < 0.6f) {                                         // acid drips
+        } else if (p.kind == 0 && rnd01() < 0.6f) {                          // acid drips
             Particle sp;
             sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.4f, 0.4f), rndRange(-0.2f, 0.4f), rndRange(-0.4f, 0.4f));
             sp.color = Vec3(0.4f, 1.0f, 0.15f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
@@ -602,6 +602,26 @@ void Game::updateSpecials(float dt) {
                     fx.ps.push_back(sp);
                 }
                 audio.playAt(SND_BOUNCE, at, cameraPos(), cameraRight(), 0.35f, 0.55f);
+            } else if (p.kind == 2) {
+                // flung zombie: a heavy thud, dust, and a small shove if it lands on you
+                Vec3 body = player.pos + Vec3(0, 0.95f, 0);
+                if (state == ST_PLAY && length(at - body) < 1.2f) {
+                    damagePlayer(p.dmg, at);
+                    Vec3 shove = p.vel;
+                    shove.y = 0;
+                    float sl = length(shove);
+                    if (sl > 0.001f) player.vel += shove / sl * 5.0f;
+                    player.vel.y += 2.0f;
+                }
+                audio.playAt(SND_BOUNCE, at, cameraPos(), cameraRight(), 0.7f, 0.55f);
+                for (int i = 0; i < 12; i++) {
+                    Particle sp;
+                    sp.pos = at;
+                    sp.vel = Vec3(rndRange(-2.5f, 2.5f), rndRange(0.5f, 3.0f), rndRange(-2.5f, 2.5f));
+                    sp.color = Vec3(0.42f, 0.38f, 0.30f); sp.life = sp.maxLife = rndRange(0.3f, 0.6f);
+                    sp.size0 = 0.10f; sp.size1 = 0.03f; sp.alpha = 0.7f; sp.additive = 0;
+                    fx.ps.push_back(sp);
+                }
             } else {
                 // acid splash: direct damage within 1.6 m + a pool that keeps burning
                 float pd = length(Vec3(player.pos.x, player.pos.y + 0.5f, player.pos.z) - at);
@@ -777,6 +797,14 @@ void Game::drawSpecialsWorld() {
         } else if (p.kind == 3) {                       // anchor tendril: dark violet streak
             sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.12f, 0.12f, 0.5f)));
             sceneShader.set3f("uBaseColor", Vec3(0.6f, 0.15f, 1.2f));
+        } else if (p.kind == 2) {                       // flung zombie: sack-shaped body + a small head
+            Mat4 rot = Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch);
+            sceneShader.setMat4("uModel", rot * Mat4::scaling(Vec3(0.35f, 0.28f, 0.55f)));
+            sceneShader.set3f("uBaseColor", Vec3(0.25f, 0.30f, 0.20f));
+            sphereMesh.draw();
+            sceneShader.setMat4("uModel", rot * Mat4::translation(Vec3(0, 0.10f, -0.28f)) * Mat4::scaling(Vec3(0.18f)));
+            sceneShader.set3f("uBaseColor", Vec3(0.34f, 0.38f, 0.26f));
+            sphereMesh.draw();
         } else {
             sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.16f, 0.16f, 0.55f)));
             sceneShader.set3f("uBaseColor", Vec3(2.6f, 1.2f, 0.35f));

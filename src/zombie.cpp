@@ -58,6 +58,7 @@ Enemy Game::makeZombie(int kind, const Vec3& p) {
     } else if (kind == 2) {
         e.health = e.maxHealth = hpBase * 1.6f * difficultyHealth;
         e.speed = 2.7f * difficultySpeed;
+        e.throwCd = rndRange(3.0f, 6.0f);          // first zombie throw
     } else if (kind == 1) {
         e.health = e.maxHealth = hpBase * 0.8f * difficultyHealth;
         e.speed = (4.35f + std::min(wave * 0.05f, 0.7f)) * difficultySpeed;
@@ -159,6 +160,51 @@ void Game::zombieThink(Enemy& e, float dt) {
         float speed = e.speed;
         if (e.hurtT > 0.0f) speed *= 0.45f;                                  // shots stagger them
         if (e.zKind == 1) speed *= 1.0f + 0.10f * std::sin(gameTime * 7.0f + e.seed);   // runners jitter
+
+        // BRUTE: picks up a nearby small zombie and throws it at you (5e)
+        if (e.zKind == ZK_BRUTE) {
+            e.throwCd = std::max(0.0f, e.throwCd - dt);
+            auto donorNear = [&]() -> Enemy* {                               // nearest living shambler / runner / crawler within 7 m
+                Enemy* best = nullptr;
+                float bd = 49.0f;
+                for (auto& o : enemies) {
+                    if (&o == &e || !o.alive || !o.zombie) continue;
+                    if (o.zKind != ZK_SHAMBLER && o.zKind != ZK_RUNNER && o.zKind != ZK_CRAWLER) continue;
+                    float d2 = length2(o.pos - e.pos);
+                    if (d2 < bd) { bd = d2; best = &o; }
+                }
+                return best;
+            };
+            if (e.atkKind == 1) {                                            // 0.9 s wind-up: stands still, faces you
+                e.atkT -= dt;
+                e.tele = clampf(1.0f - e.atkT / 0.9f, 0.0f, 1.0f);
+                if (dist > 0.001f) e.yaw = std::atan2(-to.x, -to.z);
+                if (e.atkT <= 0.0f) {
+                    e.atkKind = 0;
+                    e.tele = 0.0f;
+                    Enemy* donor = donorNear();
+                    if (donor) {
+                        donor->alive = false;                                // consumed: no score, no drops [D6]
+                        donor->deathTime = 41.0f;                            // erased by the cleanup at the end of this updateEnemies
+                        fireEnemyProj(e.pos + Vec3(0, 1.6f * e.scale, 0), tpos + Vec3(0, 1.0f, 0), 2,
+                                      14.0f * difficultyDamage, 16.0f);
+                        audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.8f * e.scale, 0), cameraPos(), cameraRight(), 0.8f, 0.7f);
+                        e.throwCd = rndRange(4.5f, 7.0f);
+                        e.swingT = 0.4f;
+                    } else {
+                        e.throwCd = rndRange(1.5f, 2.5f);                    // donor died mid-wind-up: try again later
+                    }
+                }
+                return;
+            }
+            if (!e.passive && localTarget && e.throwCd <= 0.0f && dist >= 5.0f && dist <= 30.0f &&
+                lineOfSight(e.pos + Vec3(0, 1.5f * e.scale, 0), tpos + Vec3(0, 1.3f, 0)) && donorNear()) {
+                e.atkKind = 1;
+                e.atkT = 0.9f;
+                audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f * e.scale, 0), cameraPos(), cameraRight(), 0.4f, 1.2f);
+                return;
+            }
+        }
 
         const float reach = e.zKind == 2 ? 2.35f : 1.85f;
         if (dist > reach * 0.92f) {
