@@ -66,6 +66,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             bool was = keys[vk] != 0;
             inputKey(vk, true, was && (lp & 0x40000000) != 0);   // routes fire / aim bindings to mouseDown[] (menu.cpp)
             if (vk == VK_F11) toggleFullscreen();
+            if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
             if (vk == VK_ESCAPE) {
                 if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
                 else if (state == ST_PAUSE && mu.pausePage == 0) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
@@ -104,8 +105,9 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case WM_MOUSEWHEEL:
             if (state == ST_PLAY) {
-                if (curWeapon == 3 && vm.scoped) vm.zoomStep = ((short)HIWORD(wp) > 0) ? 1 : 0;   // sniper scope: wheel = 4x / 8x
-                else switchWeapon((curWeapon + 1) % WEAPON_COUNT);
+                int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
+                if (curWeapon == 3 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
+                else wheelQueue += dir;                               // applied in updateWeapons (one notch per frame)
             }
             return 0;
         case WM_INPUT: {
@@ -427,7 +429,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     gameMode = (GameMode)clampInt(numArg("--mode ", 0), 0, MODE_COUNT - 1);
     mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, MAP_COUNT - 1);
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
-    startWeapon = numArg("--weapon ", -1);
+    startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     faceArg = numArg("--face ", -1);
     gfxQuality = clampInt(numArg("--quality ", gfxQuality), 0, 2);
     { size_t ip = cmd.find("--ip "); if (ip != std::string::npos) { netChoice = 2; joinIp = cmd.substr(ip + 5, cmd.find(' ', ip + 5) == std::string::npos ? std::string::npos : cmd.find(' ', ip + 5) - ip - 5); } }
@@ -590,6 +592,8 @@ void Game::shutdown() {
     for (int w = 0; w < WEAPON_COUNT; w++) vmMag[w].destroy();
     vmHandG22.destroy();
     vmHandG22Sleeve.destroy();
+    vmHandKR.destroy();
+    vmHandKRSleeve.destroy();
     for (int i = 0; i < FACE_COUNT; i++) faceMeshes[i].destroy();
     if (faceSheet.id) glDeleteTextures(1, &faceSheet.id);
     if (skyVbo) glDeleteBuffers(1, &skyVbo);
@@ -614,6 +618,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     }
     if (cmdline && strstr(cmdline, "--zombietest")) {   // headless zombie mode test (zombie_test.cpp), results in mw4.log
         return runZombieTests() ? 1 : 0;
+    }
+    if (cmdline && strstr(cmdline, "--stairtest")) {    // headless stair / landing test (stair_test.cpp), results in mw4.log
+        extern int runStairTests(Game&);
+        return runStairTests(*this) ? 1 : 0;
     }
     if (!initApp(inst, cmdline)) {
         if (!demo) {

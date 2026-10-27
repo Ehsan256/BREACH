@@ -451,11 +451,16 @@ void buildKatana(MeshBuilder* b) {
     // kashira (pommel cap)
     exz(MT, {Sec(-0.088f, .0185f, .0225f, 0, 0, 2.4f), Sec(-0.098f, .0190f, .0228f, 0, 0, 2.4f), Sec(-0.108f, .0150f, .0185f, 0, 0, 2.4f),
              Sec(-0.113f, .0070f, .0090f, 0, 0, 2.4f)}, BRASS, 18);
-    // right hand on the tsuka (near the tsuba)
-    Vec3 hole(0.0f, 0.0f, -0.085f);
+    // (both hands are separate meshes now - buildViewHand for the pommel hand, buildViewHandKatanaR for the guard hand - so the arms follow with IK)
+    (void)GL; (void)SL;
+}
+
+// right hand of the katana: on the tsuka just behind the tsuba. Hole centre at the origin; viewmodel.cpp places it at KATANA_RIGHT_Z.
+// The fist is smaller than the rifle hand (s 0.82 instead of 1.22): the finger ring has to close around a ~4 cm handle, not a 10 cm handguard.
+void katanaRightHandImpl(MeshBuilder& glove, MeshBuilder& sleeve) {
+    float s = 0.82f;
     Vec3 armD = normalize(Vec3(0.55f, -0.78f, 0.0f));
-    float s = 1.25f;
-    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.30f, -0.80f, 0.50f)), 1.05f);
+    addFist(glove, sleeve, armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.30f, -0.80f, 0.50f)), 1.05f);
 }
 
 // ================================================================ additional weapons (5..9)
@@ -773,6 +778,8 @@ void buildViewMag(MeshBuilder& m, int which) {
 }
 
 // left (support) hand of the pistol: hole centre at the origin, same fist as the old baked one
+void buildViewHandKatanaR(MeshBuilder& glove, MeshBuilder& sleeve) { katanaRightHandImpl(glove, sleeve); }
+
 void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
     float s = 0.95f;       // support hand a bit smaller than the shooting hand (keeps the two-hand grip from becoming a blob)
     Vec3 armL = normalize(Vec3(-0.42f, -0.30f, 0.86f));
@@ -806,4 +813,103 @@ void buildViewMagazine(MeshBuilder& m, int which) {
         }
         pil(m, Vec3(0, 0.0f, -0.020f), Vec3(0.074f, 0.016f, 0.012f), METAL, 0.002f, 3.0f);            // stripper clip
     }
+}
+
+
+// ====================================================================================================
+//  Weapon thumbnails (plan 1.6): tiny z-buffered software rasteriser over the viewmodel meshes
+// ====================================================================================================
+int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
+    for (int i = 0; i < cw * ch * 4; i++) rgba[i] = 0;
+    MeshBuilder mb[VMM_COUNT];
+    buildWeaponModel(weapon, mb);
+    const int SS = 3, W = cw * SS, H = ch * SS;
+    struct Tri { Vec3 p[3]; Vec3 n[3]; Vec3 c[3]; };
+    std::vector<Tri> tris;
+    // camera: from the front-right and a bit above; the muzzle ends up on the right of the picture
+    const Vec3 eyeDir = normalize(Vec3(0.90f, 0.30f, -0.34f));
+    const Vec3 fwd = eyeDir * -1.0f;
+    const Vec3 sideV = normalize(cross(fwd, Vec3(0, 1, 0)));
+    const Vec3 upV = cross(sideV, fwd);
+    static const Vec3 slotTint[3] = {Vec3(1.00f, 1.02f, 1.06f), Vec3(1.15f, 1.00f, 0.80f), Vec3(0.90f, 0.92f, 0.95f)};
+    double lum = 0; long lumN = 0;
+    for (int s = 0; s < 3; s++) {                    // metal / tan / black only: the gloves and sleeves are not part of the picture
+        const MeshBuilder& m = mb[s];
+        for (const Vertex& v : m.vertices) { lum += (v.color.x + v.color.y + v.color.z) / 3.0; lumN++; }
+    }
+    float colK = lumN ? (float)clampf((float)(0.46 / std::max(lum / (double)lumN, 0.02)), 0.8f, 4.0f) : 1.0f;
+    float minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f;
+    for (int s = 0; s < 3; s++) {
+        const MeshBuilder& m = mb[s];
+        for (size_t i = 0; i + 2 < m.indices.size(); i += 3) {
+            Tri t;
+            for (int k = 0; k < 3; k++) {
+                const Vertex& v = m.vertices[m.indices[i + k]];
+                t.p[k] = v.pos; t.n[k] = v.normal;
+                Vec3 c = v.color * colK;
+                t.c[k] = Vec3(c.x * slotTint[s].x, c.y * slotTint[s].y, c.z * slotTint[s].z);
+                float sx = dot(v.pos, sideV), sy = dot(v.pos, upV);
+                minX = std::min(minX, sx); maxX = std::max(maxX, sx); minY = std::min(minY, sy); maxY = std::max(maxY, sy);
+            }
+            tris.push_back(t);
+        }
+    }
+    if (tris.empty() || maxX <= minX || maxY <= minY) return 0;
+    const float pad = 0.07f;
+    float sc = std::min(W * (1.0f - 2.0f * pad) / (maxX - minX), H * (1.0f - 2.0f * pad) / (maxY - minY));
+    float ox = W * 0.5f - 0.5f * (minX + maxX) * sc, oy = H * 0.5f + 0.5f * (minY + maxY) * sc;
+    std::vector<float> zbuf((size_t)W * H, -1e9f);
+    std::vector<float> col((size_t)W * H * 3, 0.0f);
+    std::vector<unsigned char> cov((size_t)W * H, 0);
+    const Vec3 keyL = normalize(Vec3(0.55f, 0.85f, 0.35f)), fillL = normalize(Vec3(-0.6f, 0.2f, -0.5f));
+    for (const Tri& t : tris) {
+        float sx[3], sy[3], sz[3];
+        for (int k = 0; k < 3; k++) {
+            sx[k] = ox + dot(t.p[k], sideV) * sc;
+            sy[k] = oy - dot(t.p[k], upV) * sc;
+            sz[k] = dot(t.p[k], eyeDir);              // bigger = closer to the camera
+        }
+        float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
+        if (std::fabs(area) < 1e-6f) continue;
+        int x0 = std::max(0, (int)std::floor(std::min(sx[0], std::min(sx[1], sx[2]))));
+        int x1 = std::min(W - 1, (int)std::ceil(std::max(sx[0], std::max(sx[1], sx[2]))));
+        int y0 = std::max(0, (int)std::floor(std::min(sy[0], std::min(sy[1], sy[2]))));
+        int y1 = std::min(H - 1, (int)std::ceil(std::max(sy[0], std::max(sy[1], sy[2]))));
+        float inv = 1.0f / area;
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+            float px = x + 0.5f, py = y + 0.5f;
+            float w0 = ((sx[1] - px) * (sy[2] - py) - (sx[2] - px) * (sy[1] - py)) * inv;
+            float w1 = ((sx[2] - px) * (sy[0] - py) - (sx[0] - px) * (sy[2] - py)) * inv;
+            float w2 = 1.0f - w0 - w1;
+            if (w0 < -0.001f || w1 < -0.001f || w2 < -0.001f) continue;
+            float z = w0 * sz[0] + w1 * sz[1] + w2 * sz[2];
+            size_t idx = (size_t)y * W + x;
+            if (z <= zbuf[idx]) continue;
+            zbuf[idx] = z;
+            Vec3 n = normalize(t.n[0] * w0 + t.n[1] * w1 + t.n[2] * w2);
+            if (dot(n, eyeDir) < 0.0f) n = n * -1.0f;           // double sided
+            Vec3 c = t.c[0] * w0 + t.c[1] * w1 + t.c[2] * w2;
+            float diff = 0.34f + 0.66f * std::max(0.0f, dot(n, keyL)) + 0.20f * std::max(0.0f, dot(n, fillL));
+            float rim = std::pow(1.0f - std::max(0.0f, dot(n, eyeDir)), 3.0f) * 0.22f;
+            col[idx * 3 + 0] = clampf(c.x * diff + rim, 0.0f, 1.0f);
+            col[idx * 3 + 1] = clampf(c.y * diff + rim, 0.0f, 1.0f);
+            col[idx * 3 + 2] = clampf(c.z * diff + rim, 0.0f, 1.0f);
+            cov[idx] = 1;
+        }
+    }
+    int covered = 0;
+    for (int y = 0; y < ch; y++) for (int x = 0; x < cw; x++) {
+        float r = 0, g = 0, b = 0; int n = 0;
+        for (int sy2 = 0; sy2 < SS; sy2++) for (int sx2 = 0; sx2 < SS; sx2++) {
+            size_t idx = (size_t)(y * SS + sy2) * W + (x * SS + sx2);
+            if (!cov[idx]) continue;
+            r += col[idx * 3]; g += col[idx * 3 + 1]; b += col[idx * 3 + 2]; n++;
+        }
+        if (!n) continue;
+        unsigned char* o = rgba + ((size_t)y * cw + x) * 4;
+        o[0] = (unsigned char)(255.0f * r / n); o[1] = (unsigned char)(255.0f * g / n); o[2] = (unsigned char)(255.0f * b / n);
+        o[3] = (unsigned char)(255.0f * n / (SS * SS));
+        if (n * 2 >= SS * SS) covered++;
+    }
+    return covered;
 }

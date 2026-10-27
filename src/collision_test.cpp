@@ -1,5 +1,6 @@
 // Self tests for collision.cpp / movement. Run with:  MW4.exe --coltest   (results go to mw4.log)
 #include "game.h"
+#include "level_kit.h"
 
 #include <cmath>
 #include <cstring>
@@ -350,6 +351,26 @@ void Game::runCollisionTests() {
         bool wide = rayEnemy(Vec3(0.30f * 1.55f + 0.2f, 1.2f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) == false;       // outside the body
         snprintf(buf, sizeof buf, "head %d chest %d 1.72m=chest %d above %d outside %d", head, chest, belowHead, above, wide);
         report("scaled enemy hitboxes (boss / heavy)", head && chest && belowHead && above && wide, buf);
+    }
+
+    // ---------------------------------------------------------------- car colliders: body height, not one brick
+    {
+        std::vector<AABB> c; std::vector<Lamp> l; std::vector<Ramp> r;
+        LevelKit kit(c, l, r);
+        kit.car(Vec3(0, 0, 0), 0.0f, Vec3(0.55f, 0.55f, 0.55f), false, 1);   // pickup: cab at z=-0.55, bed at z=-1.55
+        auto solid = [&](float x, float y, float z) {
+            for (auto& b : c)
+                if (x > b.mn.x + 1e-3f && x < b.mx.x - 1e-3f && y > b.mn.y + 1e-3f && y < b.mx.y - 1e-3f && z > b.mn.z + 1e-3f && z < b.mx.z - 1e-3f) return true;
+            return false;
+        };
+        bool deck = solid(0, 0.6f, -1.55f);              // bed floor is solid
+        bool bedAir = !solid(0, 1.40f, -1.55f);          // was solid to 1.64 before: invisible ceiling above the bed
+        bool cab = solid(0, 1.40f, -0.55f);              // the cab is still solid to the roof
+        bool hoodAir = !solid(0, 1.40f, 1.55f);
+        bool deckTop = false;
+        for (auto& b : c) if (std::fabs(b.mx.y - 1.12f) < 0.02f) deckTop = true;
+        snprintf(buf, sizeof buf, "deck %d bedAir %d cab %d hoodAir %d deckTop %d", deck, bedAir, cab, hoodAir, deckTop);
+        report("pickup: collider follows the deck, only the cab is solid to the roof", deck && bedAir && cab && hoodAir && deckTop, buf);
     }
 
     // restore

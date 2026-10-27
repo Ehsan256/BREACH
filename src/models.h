@@ -52,3 +52,9 @@ void buildViewHand(MeshBuilder& glove, MeshBuilder& sleeve);   // left hand fist
 void buildViewMag(MeshBuilder& b, int which);    // detachable magazine meshes (reload animation)
 void buildViewMagazine(MeshBuilder& b, int which);   // 0 M4 mag, 1 G22 mag, 2 M134 ammo box, 3 M24 rounds clip (each around its seated centre)
 void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve);   // G22 support hand (hole centre at origin)
+
+// Software-rendered weapon thumbnail (3/4 view, flat key light) for the ARSENAL page and the X quick menu: no GL state, no FBO,
+// deterministic, so the headless test can check that every icon is non-empty. rgba = cw*ch*4 straight-alpha bytes (transparent
+// background); returns the number of covered pixels.
+int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba);
+void buildViewHandKatanaR(MeshBuilder& glove, MeshBuilder& sleeve);   // katana guard hand (hole centre at origin, curls around Z)

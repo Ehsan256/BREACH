@@ -484,8 +484,12 @@ void Game::drawHUD(const Mat4& vp) {
     drawLowHealthFx();      // hud_fx.cpp: pulsing red vignette (heartbeat), pickup flashes
 
     drawAdsOverlay();       // viewmodel.cpp: ADS vignette, red dot, scope mask + reticle
-    drawCompass();
-    drawMinimap();
+    // through a scope lens the peripheral HUD (compass, minimap, vitals, ammo, slot bar, score) is hidden: it would sit on the black surround
+    const bool lens = scopeFade > 0.5f;
+    if (!lens) {
+        drawCompass();
+        drawMinimap();
+    }
 
     if (net.active()) {
         for (auto& p : net.players()) {
@@ -505,6 +509,7 @@ void Game::drawHUD(const Mat4& vp) {
 
     // score block
     float sx = 28, sy = 226;
+    if (!lens) {
     hud.rect(sx, sy, 190, 86, C_PANEL);
     hud.text(fontSmall, sx + 10, sy + 4, 0.55f, C_DIM, "SCORE");
     hud.text(fontBig, sx + 10, sy + 18, 0.48f, C_WHITE, num(score));
@@ -551,11 +556,14 @@ void Game::drawHUD(const Mat4& vp) {
         hud.text(fontSmall, hx + hbw + 16, ay0 - 8, 0.46f, Vec4(0.55f, 0.76f, 1.0f, 1), "ARMOR " + num((int)std::ceil(player.armor)));
     }
 
+    }   // !lens (score / vitals)
+
     // weapon / ammo
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
     float ax = W - 44.0f, ay = H - 112.0f;
-    if (def.kind == 1) {
+    if (lens) {}
+    else if (def.kind == 1) {
         hud.text(fontBig, ax - fontBig.measure("MELEE", 0.78f), ay, 0.78f, C_WHITE, "MELEE");
         hud.text(fontSmall, ax - fontSmall.measure("UNLIMITED", 0.62f), ay + 30, 0.62f, C_DIM, "UNLIMITED");
     } else {
@@ -567,29 +575,62 @@ void Game::drawHUD(const Mat4& vp) {
         float axx = ax - total;
         Vec4 magCol = C_WHITE;
         if (w.mag == 0) magCol = Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.35f);       // empty: red, blinking
-        else if (w.mag < def.magSize * 0.30f) magCol = Vec4(1.0f, 0.72f, 0.18f, 1.0f);                                 // under 30%: amber
+        else if (def.magSize > 1 && w.mag < def.magSize * 0.25f) {                                                     // under 25%: amber -> red pulse
+            float pulse = 0.5f + 0.5f * std::sin(lowAmmoPulse * 7.5f);
+            magCol = Vec4(lerpf(1.0f, C_RED.x, pulse), lerpf(0.72f, C_RED.y, pulse), lerpf(0.18f, C_RED.z, pulse), 1.0f);
+            hud.rect(axx - 12.0f, ay - 6.0f, total + 22.0f, 56.0f, Vec4(1.0f, 0.45f, 0.10f, 0.05f + 0.13f * pulse));
+        }
         hud.text(fontBig, axx, ay, 0.78f, magCol, mags);
         hud.text(fontSmall, axx + mw + 6, ay + 30, 0.72f, C_DIM, rest);
         if (w.mag == 0 && w.reserve == 0)
             hud.text(fontSmall, ax - fontSmall.measure("OUT OF AMMO - FIND SUPPLIES", 0.46f), ay - 44, 0.46f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
     }
-    hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, C_DIM, def.name);
-    hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, "GRENADES");
-    for (int i = 0; i < 3; i++) {
-        Vec4 gc = i < grenades ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
-        hud.rect(ax - 78 + i * 22, ay + 80, 10, 18, gc);
-        hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
+    if (!lens) {
+        hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, C_DIM, def.name);
+        {   // attachment tags under the gun name: optic / suppressor / grip (only what is mounted)
+            std::string at;
+            static const char* ON[OPT_COUNT] = {"IRON", "RED DOT", "ACOG", "SCOPE"};
+            if (def.kind == 0 && weaponOpticMask(curWeapon)) at += std::string(ON[opticNow()]);
+            if (w.suppressor && weaponCanSuppress(curWeapon)) at += at.empty() ? "SUPP" : "  SUPP";
+            if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
+            if (!at.empty()) hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f) - fontSmall.measure(at, 0.40f) - 18.0f, ay - 22, 0.40f, Vec4(0.55f, 0.80f, 0.95f, 0.85f), at);
+        }
+        hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, "GRENADES");
+        for (int i = 0; i < 3; i++) {
+            Vec4 gc = i < grenades ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
+            hud.rect(ax - 78 + i * 22, ay + 80, 10, 18, gc);
+            hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
+        }
     }
 
-    std::string slots;
-    for (int i = 0; i < WEAPON_COUNT; i++) slots += std::string("[") + (i < 9 ? char('1' + i) : '0') + "] " + WEAPON_SHORT[i] + "  ";
-    slots += "[G] FRAG";
-    hud.text(fontSmall, W - 44 - fontSmall.measure(slots, 0.48f), H - 168, 0.48f, C_DIM, slots);
+    if (!lens) {
+        // slot bar: the equipped slot is bright, with a 0.6 s flash after any switch
+        std::string parts[WEAPON_COUNT + 1];
+        float totalW = 0.0f;
+        for (int i = 0; i < WEAPON_COUNT; i++) {
+            parts[i] = std::string("[") + (i < 9 ? char('1' + i) : '0') + "] " + WEAPON_SHORT[i] + "  ";
+            totalW += fontSmall.measure(parts[i], 0.48f);
+        }
+        parts[WEAPON_COUNT] = "[G] FRAG   [" + keyName(g_set.key[ACT_WEAPON_MENU]) + "] MENU";
+        totalW += fontSmall.measure(parts[WEAPON_COUNT], 0.48f);
+        float sxp = W - 44 - totalW;
+        float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f);
+        for (int i = 0; i <= WEAPON_COUNT; i++) {
+            Vec4 c = C_DIM;
+            if (i == curWeapon) {
+                c = Vec4(lerpf(0.98f, 1.0f, fl), lerpf(0.74f, 0.95f, fl), lerpf(0.30f, 0.70f, fl), 1.0f);
+                float mw = fontSmall.measure(parts[i], 0.48f);
+                hud.rect(sxp - 4.0f, H - 171.0f, mw, 22.0f, Vec4(0.95f, 0.62f, 0.24f, 0.12f + 0.30f * fl));
+            }
+            hud.text(fontSmall, sxp, H - 168, 0.48f, c, parts[i]);
+            sxp += fontSmall.measure(parts[i], 0.48f);
+        }
+    }
     (void)def;
 
     if (w.reloading && scopeFade < 0.5f) {
         hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, Vec4(0.98f, 0.72f, 0.24f, 0.9f), "RELOADING");
-    } else if (!w.reloading && def.kind != 1 && def.magSize > 1 && w.mag < def.magSize * 0.30f && scopeFade < 0.5f && state == ST_PLAY) {
+    } else if (!w.reloading && def.kind != 1 && def.magSize > 1 && w.mag < def.magSize * 0.25f && scopeFade < 0.5f && state == ST_PLAY) {
         bool empty = w.mag == 0;
         float blink = empty ? (std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.3f) : 0.9f;
         if (w.reserve > 0)
@@ -598,7 +639,7 @@ void Game::drawHUD(const Mat4& vp) {
         else if (!empty)
             hud.centered(fontSmall, cx, cy + 74.0f, 0.55f, Vec4(1.0f, 0.72f, 0.18f, blink), "LOW AMMO");
     }
-    if (w.reloading) {
+    if (w.reloading && !lens) {
         float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
         hud.rect(W - 244, H - 52, 200, 7, Vec4(0, 0, 0, 0.6f));
         hud.rect(W - 244, H - 52, 200 * clampf(p, 0, 1), 7, C_ACCENT);
@@ -621,7 +662,16 @@ void Game::drawHUD(const Mat4& vp) {
         drawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);
     }
 
+    // katana chain: the next swing is a slash, a back-slash or the finisher. Fades with the combo window.
+    if (curWeapon == 4 && katanaChainT > 0.0f) {
+        float a = clampf(katanaChainT / 0.75f, 0.0f, 1.0f);
+        const char* label = katanaChain >= 2 ? "FINISHER READY" : (katanaChain == 1 ? "COMBO x2" : "COMBO x1");
+        Vec4 col = katanaChain >= 2 ? Vec4(1.0f, 0.86f, 0.42f, a) : Vec4(0.95f, 0.95f, 0.95f, a * 0.85f);
+        hud.centered(fontSmall, cx, cy + 44, 0.52f, col, label);
+    }
+
     drawHudFx(vp);          // hud_fx.cpp: damage numbers, hitmarker, direction arcs, kill feed, banners, wave summary card
+    if (wpnMenuOpen && !lens) drawWeaponMenu();     // X quick menu (menu.cpp panel)
 
     // wave banner
     if (bannerTimer > 0.0f && state == ST_PLAY) {

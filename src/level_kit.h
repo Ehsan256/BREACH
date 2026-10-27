@@ -12,6 +12,10 @@ struct LP {                 // lathe profile point
     LP(float r_, float y_, bool h = false, float s = 1.0f) : r(r_), y(y_), hard(h), shade(s) {}
 };
 
+// every flight built through LevelKit::stairs, in build order; cleared by each new LevelKit (stair_test.cpp reads it)
+struct StairRec { Vec3 foot; int dir; float width, rise, run, landing, landingBottom; int steps; float tread; };
+extern std::vector<StairRec> g_stairRecs;
+
 struct Opening { float a, b, y0, y1; };   // along-wall interval + vertical range
 
 struct LevelKit {
@@ -22,7 +26,7 @@ struct LevelKit {
     unsigned rngState = 0x1234567u;
     int tagMat = -1;          // material stamped on colliders added through colYaw / colYawChunks
 
-    LevelKit(std::vector<AABB>& c, std::vector<Lamp>& l, std::vector<Ramp>& r) : col(c), lamps(l), ramps(r) { surfZonesReset(); }
+    LevelKit(std::vector<AABB>& c, std::vector<Lamp>& l, std::vector<Ramp>& r) : col(c), lamps(l), ramps(r) { surfZonesReset(); g_stairRecs.clear(); }
 
     float rnd();
     float rr(float a, float b) { return a + (b - a) * rnd(); }
@@ -63,7 +67,10 @@ struct LevelKit {
     void wall(int mat, bool alongX, float fixed, float from, float to, float thick, float y0, float y1,
               Vec3 color, const std::vector<Opening>& ops, float uv = 2.4f, bool trim = true, Vec3 trimColor = Vec3(0.5f));
     // dir: 0:+x 1:-x 2:+z 3:-z (direction of ascent). foot = (x, baseY, z) at the START of the lowest step.
-    float stairs(int mat, Vec3 foot, int dir, float width, float rise, Vec3 color, bool rails = true, float tread = 0.42f, float maxRiser = 0.30f);
+    // landing: top landing depth (slab flush with the upper floor, rails continue across it with returns); 0 = bare flight.
+    // landingBottom: optional slab in front of the first step (flights that open onto a narrow sidewalk). Returns run + landing.
+    float stairs(int mat, Vec3 foot, int dir, float width, float rise, Vec3 color, bool rails = true, float tread = 0.42f, float maxRiser = 0.30f,
+                 float landing = 1.2f, float landingBottom = 0.0f);
     void railing(Vec3 a, Vec3 b, float h, Vec3 color, bool collide = true);   // a->b horizontal rail at floor y=a.y
     void catwalk(Vec3 a, Vec3 b, float width, Vec3 color, bool railA = true, bool railB = true);  // a,b centerline ends, floor top y=a.y
     void slabTrim(int mat, Vec3 c, Vec3 s, Vec3 color, Vec3 trimColor, float lip = 0.12f);  // collide box with a parapet lip on top

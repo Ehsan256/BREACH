@@ -583,12 +583,30 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
         boxM(MAT_METAL, m * Mat4::translation(Vec3(rr(-0.4f, 0.4f), yTop + 0.012f, s.L * 0.28f)), Vec3(0.8f, 0.012f, 0.9f), rust, 1.0f);
         boxM(MAT_METAL, m * Mat4::translation(Vec3(s.W * 0.4f, s.clear + s.bodyH * 0.5f, rr(-0.8f, 0.8f))), Vec3(0.012f, 0.3f, 0.9f), rust * 0.8f, 1.0f);
     }
-    // Collider top = the real visible roof of each kind. The old hand-derived height was up to
-    // 0.78 m too tall (truck/van), which put an invisible ceiling over the vehicle and let the
-    // player stand 0.8 m above the canvas. APC was too low, so its turret was shoot-through.
+    // Collider: per-part volumes, not one full-height brick. The hull follows the real body / bed /
+    // hood height, so a shot just above the trunk hits nothing and the deck is walkable; only the
+    // greenhouse / cargo shell is solid up to the roof.
     static const float carTop[6] = {1.41f, 1.64f, 2.376f, 1.71f, 2.99f, 2.94f};
-    float H = (kind >= 0 && kind < 6) ? carTop[kind] : s.clear + s.bodyH + s.cabH;
-    tagMat = MAT_METAL; colYawChunks(b + Vec3(0, H * 0.5f, 0), Vec3(s.W, H, s.L), yaw, 4); tagMat = -1;
+    const float roofH = (kind >= 0 && kind < 6) ? carTop[kind] : yTop + s.cabH;
+    const float deckH = yTop;                                       // hood / trunk / bed floor
+    tagMat = MAT_METAL;
+    if (kind == 2) {                                                // van: one tall box body, no separate cab
+        colYawChunks(b + Vec3(0, roofH * 0.5f, 0), Vec3(s.W, roofH, s.L), yaw, 4);
+    } else if (kind == 5) {                                         // APC: hull + upper hull + turret
+        const float upperH = 2.56f;
+        colYawChunks(b + Vec3(0, deckH * 0.5f, 0), Vec3(s.W, deckH, s.L), yaw, 4);
+        colYawChunks(b + Vec3(0, (deckH + upperH) * 0.5f, -0.4f), Vec3(s.W * 0.88f, upperH - deckH, s.L * 0.62f), yaw, 3);
+        colYaw(b + Vec3(0, (upperH + roofH) * 0.5f, -0.7f), Vec3(1.32f, roofH - upperH, 1.32f), yaw);
+    } else {
+        colYawChunks(b + Vec3(0, deckH * 0.5f, 0), Vec3(s.W, deckH, s.L), yaw, 4);
+        float cabW = s.W * (kind == 3 ? 0.9f : 0.86f);
+        float cabTop = (kind == 4) ? yTop + s.cabH - 0.1f : roofH;  // truck: cab roof, canvas is higher
+        if (cabTop > deckH + 0.05f)
+            colYaw(b + Vec3(0, (deckH + cabTop) * 0.5f, s.cabZ), Vec3(cabW, cabTop - deckH, s.cabL), yaw);
+        if (kind == 4)                                              // truck cargo canvas
+            colYawChunks(b + Vec3(0, (deckH + roofH) * 0.5f, -1.35f), Vec3(s.W * 0.92f, roofH - deckH, 4.5f), yaw, 3);
+    }
+    tagMat = -1;
 }
 
 // ------------------------------------------------------------------ structures

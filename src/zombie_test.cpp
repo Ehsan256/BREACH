@@ -945,6 +945,206 @@ int Game::runZombieTests() {
         report("T24 120 s soak at wave 12: no NaN, nobody outside the map", ok, "ok %d alive %d", ok, aliveEnemies());
     }
 
+    // ------------------------------------------------------------------ T26/T27: melee never reaches through a floor
+    {
+        resetAll(); gameMode = MODE_ZOMBIE;
+        colliders.clear(); ramps.clear();
+        colliders.push_back(AABB{Vec3(-6, 3.8f, -6), Vec3(6, 4.0f, 6)});    // 4 m roof slab
+        buildCollisionGrid();
+        player.pos = Vec3(0, 4.0f, 0);
+        player.health = 100.0f;
+        enemies.clear();
+        enemies.push_back(makeZombie(ZK_SHAMBLER, Vec3(0, 0, -1.2f)));      // right under the slab
+        enemies[0].attackT = 0.0f;
+        for (int i = 0; i < 60 * 8; i++) { gameTime += DT; zombieThink(enemies[0], DT); }
+        report("T26 a zombie at the foot of the building cannot melee a player on the roof", player.health >= 99.9f, "hp %d", (int)player.health);
+
+        enemies[0].pos = Vec3(1.0f, 4.0f, 0);                              // now both on the roof
+        enemies[0].attackT = 0.0f;
+        player.health = 100.0f;
+        for (int i = 0; i < 60 * 3; i++) { gameTime += DT; zombieThink(enemies[0], DT); }
+        report("T27 the same zombie on the roof still hits (reach is not broken)", player.health < 99.0f, "hp %d", (int)player.health);
+
+        colliders.clear(); ramps.clear(); buildCollisionGrid();            // low crate test
+        player.pos = Vec3(0, 1.2f, 0);
+        player.health = 100.0f;
+        enemies[0].pos = Vec3(1.2f, 0, 0);
+        enemies[0].attackT = 0.0f;
+        for (int i = 0; i < 60 * 3; i++) { gameTime += DT; zombieThink(enemies[0], DT); }
+        report("T28 a 1.2 m elevation difference is still inside melee reach", player.health < 99.0f, "hp %d", (int)player.health);
+        colliders.clear(); ramps.clear(); buildCollisionGrid();
+    }
+
+    // ------------------------------------------------------------------ T29: LAN packet codecs + protocol version
+    {
+        std::vector<NetPU> qi, qo;
+        NetPU a; a.type = PU_INSTA_KILL; a.t = 150; a.max = 150; qi.push_back(a);
+        NetPU b; b.type = PU_DOUBLE_DAMAGE; b.t = 599; b.max = 600; qi.push_back(b);
+        bool q1 = netDecodeQ(netEncodeQ(qi).c_str(), qo) && qo.size() == 2 && qo[1].type == PU_DOUBLE_DAMAGE && qo[1].t == 599 && qo[0].max == 150;
+        bool q0 = netDecodeQ(netEncodeQ(std::vector<NetPU>()).c_str(), qo) && qo.empty();            // an empty list is a valid "clear"
+        bool qbad = !netDecodeQ("Q 2 1 2 3", qo) && !netDecodeQ("Q 99", qo);
+        NetDrop di; di.id = 7; di.type = PU_NUKE; di.x = 1.5f; di.y = 0.9f; di.z = -4.25f; di.life = NET_DROP_PICKED; di.picker = 3;
+        NetDrop dout;
+        bool d1 = netDecodeD(netEncodeD(di).c_str(), dout) && dout.id == 7 && dout.type == PU_NUKE && std::fabs(dout.z + 4.25f) < 0.01f && dout.life == NET_DROP_PICKED && dout.picker == 3;
+        bool dbad = !netDecodeD("D 0 1 0 0 0 5 0", dout) && !netDecodeD("D 3", dout);
+        int gid = 0;
+        bool g1 = netDecodeG(netEncodeG(42).c_str(), gid) && gid == 42 && !netDecodeG("G 0", gid) && !netDecodeG("G x", gid);
+        std::vector<NetProj> pi, po;
+        NetProj p1; p1.id = 9; p1.kind = 1; p1.x = 3; p1.y = 1.5f; p1.z = -8; p1.vx = 1; p1.vy = -0.5f; p1.vz = 20; pi.push_back(p1);
+        bool e1 = netDecodeE(netEncodeE(pi).c_str(), po) && po.size() == 1 && po[0].id == 9 && po[0].kind == 1 && std::fabs(po[0].vz - 20.0f) < 0.05f;
+        bool e0 = netDecodeE(netEncodeE(std::vector<NetProj>()).c_str(), po) && po.empty();
+        char hello[64];
+        snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
+        bool hv = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && !netHelloVersionOk("HELLO PLAYER 1") && NET_PROTO >= 3;
+        report("T29 Q/D/G packets round-trip and bad input is rejected", q1 && q0 && qbad && d1 && dbad && g1,
+               "q %d%d%d d %d", q1 && q0, qbad, d1, dbad);
+        report("T29 E (projectile) packet round-trips; an old unversioned HELLO is refused", e1 && e0 && hv, "e %d%d hello %d", e1, e0, hv);
+    }
+
+    // ------------------------------------------------------------------ T30: host-authoritative pickup (net-free path): range, one-shot, ids, cap
+    {
+        resetAll();
+        powerupDrops.clear(); activePowerups.clear();
+        spawnPowerup(Vec3(10, 0, 0), PU_INSTA_KILL);
+        int id1 = powerupDrops.back().id;
+        bool farOk = !puHostPickup(id1, Vec3(10, 0.9f, 3.0f), -1);                         // 3 m away: refused
+        bool noEffect = !powerupActive(PU_INSTA_KILL) && powerupDrops.size() == 1 && powerupDrops[0].life > 0.0f;
+        bool nearOk = puHostPickup(id1, Vec3(10, 0.9f, 1.5f), -1);
+        bool active = powerupActive(PU_INSTA_KILL) && nearOk;
+        bool twice = !puHostPickup(id1, Vec3(10, 0.9f, 0.5f), -1);                       // a taken drop cannot be taken again
+        float t = 0; for (auto& a : activePowerups) if (a.type == PU_INSTA_KILL) t = a.t;
+        report("T30 pickup is validated by distance (<= 2.2 m), applied once, timer = 15 s", farOk && noEffect && nearOk && active && twice && std::fabs(t - 15.0f) < 0.1f,
+               "farOk %d nearOk %d active %d twice %d", farOk, nearOk, active, twice);
+        std::vector<NetPU> lst = puBuildList();
+        report("T30 host list carries the team timer (deciseconds)", lst.size() == 1 && lst[0].type == PU_INSTA_KILL && lst[0].t == 150 && lst[0].max == 150, "n %d t %d", (int)lst.size(), lst.empty() ? 0 : lst[0].t);
+        powerupDrops.clear();
+        for (int i = 0; i < 12; i++) spawnPowerup(Vec3((float)i, 0, 0), i % 4);
+        bool uniq = true;
+        for (size_t i = 0; i < powerupDrops.size(); i++) for (size_t j = i + 1; j < powerupDrops.size(); j++) if (powerupDrops[i].id == powerupDrops[j].id) uniq = false;
+        bool ids = true;
+        for (auto& d : powerupDrops) if (d.id < 1 || d.id > 255) ids = false;
+        report("T30 at most 8 drops with unique ids 1..255", powerupDrops.size() == 8 && uniq && ids, "n %d uniq %d ids %d", (int)powerupDrops.size(), uniq, ids);
+        powerupDrops.clear(); activePowerups.clear();
+    }
+
+    // ------------------------------------------------------------------ T31: client mirror: timers from the host list, nuke never kills on a client, max ammo is local
+    {
+        resetAll();
+        activePowerups.clear();
+        std::vector<NetPU> l; NetPU u; u.type = PU_DOUBLE_POINTS; u.t = 123; u.max = 200; l.push_back(u);
+        puApplyList(l);
+        bool adopted = powerupActive(PU_DOUBLE_POINTS) && activePowerups.size() == 1 && std::fabs(activePowerups[0].t - 12.3f) < 0.01f && std::fabs(activePowerups[0].maxT - 20.0f) < 0.01f;
+        puApplyList(std::vector<NetPU>());
+        bool cleared = activePowerups.empty();                                          // a new run: the host replicates an empty list
+        activatePowerupImpl(PU_INSTA_KILL, 2, true);                                    // mirror of a host pickup: no local timer
+        bool noTimer = !powerupActive(PU_INSTA_KILL);
+        enemies.clear();
+        for (int i = 0; i < 3; i++) { Enemy z = makeZombie(ZK_SHAMBLER, Vec3((float)i, 0, 12)); z.passive = true; enemies.push_back(z); }
+        activatePowerupImpl(PU_NUKE, 2, true);
+        int alive = 0; for (auto& e : enemies) if (e.alive) alive++;
+        bool noKill = alive == 3;
+        weapons[0].reserve = 0;
+        activatePowerupImpl(PU_MAX_AMMO, 2, true);
+        bool ammo = weapons[0].reserve == WEAPONS[0].maxReserve;
+        activatePowerupImpl(PU_NUKE);                                                   // host / offline: really kills, once
+        alive = 0; for (auto& e : enemies) if (e.alive) alive++;
+        report("T31 client mirror adopts the host timer list, a mirrored pickup adds no timer and the nuke only kills on the host",
+               adopted && cleared && noTimer && noKill && ammo && alive == 0, "adopt %d clr %d notimer %d nokill %d", adopted, cleared, noTimer, noKill);
+        report("T31 mirrored max ammo refills locally", ammo, "ammo %d", ammo);
+    }
+
+    // ------------------------------------------------------------------ T32: acid glob / rocket mirror on a LAN client
+    {
+        resetAll();
+        eProjs.clear(); acidPools.clear();
+        net.repProjs.clear();
+        NetProj q; q.id = 11; q.kind = 0; q.x = 0; q.y = 3; q.z = -6; q.vx = 0; q.vy = 2; q.vz = 10;
+        net.repProjs.push_back(q);
+        projNetApply();
+        bool spawned = eProjs.size() == 1 && eProjs[0].id == 11 && eProjs[0].kind == 0 && eProjs[0].life > 0.0f;
+        net.repProjs[0].z = -5; net.repProjs[0].y = 3.2f;
+        projNetApply();
+        bool updated = eProjs.size() == 1 && std::fabs(eProjs[0].pos.z + 5.0f) < 0.01f;
+        net.repProjs.clear();                                                           // landed on the host
+        projNetApply();
+        bool impact = acidPools.size() == 1 && !eProjs.empty() && eProjs[0].life <= 0.0f;
+        bool noDmg = player.health >= 99.9f;
+        report("T32 projectile snapshot spawns / updates a visual glob and the landing leaves an acid pool (no direct damage)",
+               spawned && updated && impact && noDmg, "spawn %d upd %d impact %d dmg %d", spawned, updated, impact, noDmg);
+        net.repProjs.clear(); eProjs.clear(); acidPools.clear();
+    }
+
+    // ------------------------------------------------------------------ T33: spitter dy limit
+    {
+        auto spits = [&](float playerY) {
+            resetAll();
+            colliders.clear(); ramps.clear(); buildCollisionGrid();
+            player.pos = Vec3(0, playerY, 0);
+            enemies.clear();
+            enemies.push_back(makeZombie(ZK_SPITTER, Vec3(0, 0, -12)));
+            enemies[0].atkCd = 0.0f;
+            eProjs.clear();
+            bool wind = false;
+            for (int i = 0; i < 60 * 5; i++) {
+                gameTime += DT;
+                enemies[0].pos.x = 0; enemies[0].pos.z = -12; enemies[0].pos.y = 0;     // hold the spitter in place (the test is about the decision)
+                zombieThink(enemies[0], DT);
+                if (enemies[0].atkT > 0.0f || !eProjs.empty()) wind = true;
+            }
+            return wind;
+        };
+        bool low = spits(3.0f), roof = spits(12.0f);
+        report("T33 a spitter spits at a target 3 m above but not at one 12 m above", low && !roof, "low %d roof %d", low, roof);
+    }
+
+    // ------------------------------------------------------------------ T34: tank charge stops when the target changes floor
+    {
+        auto tankState = [&](float y0, float y1, bool& charged) {
+            resetAll();
+            colliders.clear(); ramps.clear(); buildCollisionGrid();
+            player.pos = Vec3(0, y0, 0);
+            enemies.clear();
+            enemies.push_back(makeZombie(ZK_TANK, Vec3(0, 0, -14)));
+            enemies[0].atkCd = 0.0f;
+            charged = false;
+            int kindAfter = -1;
+            for (int i = 0; i < 60 * 6; i++) {
+                gameTime += DT;
+                zombieThink(enemies[0], DT);
+                if (!charged && enemies[0].atkKind == 2) { charged = true; player.pos.y = y1; continue; }   // the target climbs a floor during the charge
+                if (charged) { kindAfter = enemies[0].atkKind; break; }
+            }
+            return kindAfter;
+        };
+        bool ch1 = false, ch2 = false;
+        int after = tankState(0.0f, 4.0f, ch1);
+        tankState(4.0f, 4.0f, ch2);                                                      // target already on another floor: never charges
+        report("T34 tank charge ends (stun) when the target's floor changes > 1.5 m, and never starts against another floor", ch1 && after == 3 && !ch2, "charged %d after %d never %d", ch1, after, !ch2);
+    }
+
+    // ------------------------------------------------------------------ T35: roof edge groan; soldiers cannot shoot up through the slab (plan 0.3 audit)
+    {
+        resetAll(); gameMode = MODE_ZOMBIE;
+        colliders.clear(); ramps.clear();
+        colliders.push_back(AABB{Vec3(-6, 3.8f, -6), Vec3(6, 4.0f, 6)});
+        buildCollisionGrid();
+        player.pos = Vec3(0, 4.0f, 0);
+        player.health = 100.0f;
+        enemies.clear();
+        enemies.push_back(makeZombie(ZK_SHAMBLER, Vec3(0, 0, -1.2f)));
+        enemies[0].attackT = 0.0f;
+        enemies[0].groanT = 8.0f;
+        gameTime += DT; zombieThink(enemies[0], DT);
+        bool groan = enemies[0].groanT <= 2.5f && enemies[0].swingT <= 0.0f;
+        enemies.clear();
+        Enemy sol; sol.pos = Vec3(0, 0, -3); sol.yaw = PI; sol.alive = true; sol.aimPos = player.pos + Vec3(0, 1.4f, 0);
+        enemies.push_back(sol);
+        player.health = 100.0f;
+        for (int i = 0; i < 200; i++) enemyShoot(enemies[0]);
+        report("T35 a zombie under a roof groans instead of swinging; a soldier cannot shoot through the slab", groan && player.health >= 99.9f, "groan %d hp %d", groan, (int)player.health);
+        colliders.clear(); ramps.clear(); buildCollisionGrid();
+    }
+
     // ------------------------------------------------------------------ T25: DEAGLE table
     report("T25 DEAGLE does 620 damage (x10) at 130 rpm (half the old rate)",
            std::fabs(WEAPONS[9].damage - 620.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 130.0f) < 0.01f,

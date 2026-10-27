@@ -10,7 +10,7 @@ struct HfxDmgNum {                 // floating damage number anchored to a world
     float amount = 0;              // accumulated damage (stacks while the same target keeps getting hit)
     float t = 0, maxT = 1.15f;     // time left / lifetime
     float pop = 0;                 // 1 -> 0 scale pop right after (re)hit
-    bool head = false, crit = false, kill = false;
+    bool head = false, crit = false, kill = false, limb = false;   // head = orange number, limb = pale (weapon part multiplier, plan 1.1)
     int target = 0;                // enemy netId (0 = unknown, never stacks)
     float xo = 0;                  // sideways drift in pixels
     float age = 0;                 // seconds since the last hit that fed this number
@@ -90,6 +90,7 @@ struct HudFx {
 
     // weapon label override for damageEnemy callers that are not the equipped gun (grenade, launcher, knife)
     const char* srcTag = nullptr;
+    bool nextLimb = false;              // tryFire: the next damageEnemy hit a limb (damage number colour)
 
     // LAN: who is credited for the next damageEnemy call (set by netHandleEvents)
     std::string shooter;

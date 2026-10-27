@@ -46,6 +46,72 @@ static std::string cleanName(const std::string& n) {
     return out;
 }
 
+// ---- wire helpers (pure, unit tested) ----
+std::string netEncodeQ(const std::vector<NetPU>& v) {
+    std::string s = "Q " + std::to_string(std::min<int>((int)v.size(), 8));
+    for (size_t i = 0; i < v.size() && i < 8; i++) {
+        char b[48];
+        snprintf(b, sizeof(b), " %d %d %d", v[i].type, std::max(0, std::min(65535, v[i].t)), std::max(0, std::min(65535, v[i].max)));
+        s += b;
+    }
+    return s;
+}
+bool netDecodeQ(const char* line, std::vector<NetPU>& out) {
+    out.clear();
+    int n = 0, off = 0;
+    if (sscanf(line, "Q %d%n", &n, &off) < 1 || n < 0 || n > 8) return false;
+    const char* p = line + off;
+    for (int i = 0; i < n; i++) {
+        NetPU u; int used = 0;
+        if (sscanf(p, " %d %d %d%n", &u.type, &u.t, &u.max, &used) < 3) { out.clear(); return false; }
+        p += used;
+        out.push_back(u);
+    }
+    return true;
+}
+std::string netEncodeD(const NetDrop& d) {
+    char b[128];
+    snprintf(b, sizeof(b), "D %d %d %.2f %.2f %.2f %d %d", d.id, d.type, d.x, d.y, d.z, std::max(0, std::min(65535, d.life)), d.picker);
+    return b;
+}
+bool netDecodeD(const char* line, NetDrop& o) {
+    NetDrop d;
+    if (sscanf(line, "D %d %d %f %f %f %d %d", &d.id, &d.type, &d.x, &d.y, &d.z, &d.life, &d.picker) < 6) return false;
+    if (d.id <= 0 || d.id > 255 || d.type < 0 || d.type > 15) return false;
+    o = d;
+    return true;
+}
+std::string netEncodeG(int dropId) { return "G " + std::to_string(dropId); }
+bool netDecodeG(const char* line, int& dropId) { return sscanf(line, "G %d", &dropId) == 1 && dropId > 0 && dropId <= 255; }
+std::string netEncodeE(const std::vector<NetProj>& v) {
+    int n = std::min<int>((int)v.size(), NET_MAX_PROJ);
+    std::string s = "E " + std::to_string(n);
+    for (int i = 0; i < n; i++) {
+        char b[128];
+        snprintf(b, sizeof(b), " %d %d %.1f %.1f %.1f %.1f %.1f %.1f", v[i].id, v[i].kind, v[i].x, v[i].y, v[i].z, v[i].vx, v[i].vy, v[i].vz);
+        s += b;
+    }
+    return s;
+}
+bool netDecodeE(const char* line, std::vector<NetProj>& out) {
+    out.clear();
+    int n = 0, off = 0;
+    if (sscanf(line, "E %d%n", &n, &off) < 1 || n < 0 || n > NET_MAX_PROJ) return false;
+    const char* p = line + off;
+    for (int i = 0; i < n; i++) {
+        NetProj q; int used = 0;
+        if (sscanf(p, " %d %d %f %f %f %f %f %f%n", &q.id, &q.kind, &q.x, &q.y, &q.z, &q.vx, &q.vy, &q.vz, &used) < 8) { out.clear(); return false; }
+        p += used;
+        out.push_back(q);
+    }
+    return true;
+}
+bool netHelloVersionOk(const char* line) {
+    char nm[24] = {0};
+    int ver = -1;
+    return sscanf(line, "HELLO %23s %d", nm, &ver) == 2 && ver == NET_PROTO;
+}
+
 bool Net::openSocket(int port, bool exclusive) {
     ensureWsa();
     m_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -210,7 +276,7 @@ void Net::joinTick() {
             return;
         }
         m_joinNext = now + 0.35f;
-        snprintf(msg, sizeof(msg), "HELLO %s", m_name.c_str());
+        snprintf(msg, sizeof(msg), "HELLO %s %d", m_name.c_str(), NET_PROTO);
         sendTo(m_hostAddr, msg);
     }
 }
@@ -234,6 +300,11 @@ void Net::leave() {
     evHitBots.clear();
     evHitPlayers.clear();
     evDamage.clear();
+    evPickups.clear();
+    evDrops.clear();
+    repPU.clear();
+    repProjs.clear();
+    repPUFresh = repProjsFresh = false;
 }
 
 void Net::sendTo(const sockaddr_in& a, const std::string& s) {
@@ -309,10 +380,17 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "WELCOME", 7) == 0 && m_role == NET_CLIENT) {
-        int id = 0, team = 0, coop = 1, mapId = 0, zomb = 0;
-        int got = sscanf(line, "WELCOME %d %d %d %d %d", &id, &team, &coop, &mapId, &zomb);
+        int id = 0, team = 0, coop = 1, mapId = 0, zomb = 0, ver = -1;
+        int got = sscanf(line, "WELCOME %d %d %d %d %d %d", &id, &team, &coop, &mapId, &zomb, &ver);
         if (got < 4) return;
-        m_zombie = got >= 5 ? (zomb ? 1 : 0) : 0;
+        if (got < 6 || ver != NET_PROTO) {            // host without / with another protocol version
+            m_status = NET_FAILED;
+            m_statusText = "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS";
+            m_joinPhase = 0;
+            logLine("net: host protocol %d != %d, refusing", got >= 6 ? ver : 0, NET_PROTO);
+            return;
+        }
+        m_zombie = zomb ? 1 : 0;
         m_id = id;
         m_team = team;
         m_coop = coop != 0;
@@ -336,11 +414,16 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     }
     if (strncmp(line, "DENY", 4) == 0 && m_role == NET_CLIENT) {
         m_status = NET_FAILED;
-        m_statusText = "HOST REFUSED - SERVER FULL";
+        m_statusText = strstr(line, "version") ? "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS" : "HOST REFUSED - SERVER FULL";
         m_joinPhase = 0;
         return;
     }
     if (strncmp(line, "HELLO", 5) == 0 && m_role == NET_HOST) {
+        if (!netHelloVersionOk(line)) {               // old / unknown client: refuse before it joins the peer list
+            sendTo(from, "DENY version");
+            logLine("net: refused a client with a different protocol version (host is %d)", NET_PROTO);
+            return;
+        }
         bool known = false;
         for (auto& p : m_peers) if (p.sin_addr.s_addr == from.sin_addr.s_addr && p.sin_port == from.sin_port) known = true;
         if (!known && m_peers.size() >= 7) {
@@ -380,7 +463,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             team = np.team;
         }
         char msg[96];
-        snprintf(msg, sizeof(msg), "WELCOME %d %d %d %d %d", id, team, m_coop ? 1 : 0, m_map, m_zombie);
+        snprintf(msg, sizeof(msg), "WELCOME %d %d %d %d %d %d", id, team, m_coop ? 1 : 0, m_map, m_zombie, NET_PROTO);
         sendTo(from, msg);
         logLine("net: player %d (%s) joined team %d from port %d", id, find(id) ? find(id)->name.c_str() : nm, team, (int)ntohs(from.sin_port));
         return;
@@ -442,6 +525,32 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         found->type = (btype >= 0 && btype < 6) ? btype : 0;       // unknown type -> rifleman
         found->tele = btele;
         m_repFresh = true;
+        return;
+    }
+    if (strncmp(line, "Q ", 2) == 0 && m_role == NET_CLIENT) {
+        std::vector<NetPU> v;
+        if (netDecodeQ(line, v)) { repPU = v; repPUFresh = true; }
+        return;
+    }
+    if (strncmp(line, "D ", 2) == 0 && m_role == NET_CLIENT) {
+        NetDrop d;
+        if (netDecodeD(line, d) && evDrops.size() < 64) evDrops.push_back(d);
+        return;
+    }
+    if (strncmp(line, "G ", 2) == 0 && m_role == NET_HOST) {
+        int did = 0;
+        if (!netDecodeG(line, did)) return;
+        for (auto& p : m_players) {
+            if (!p.local && p.addr.sin_addr.s_addr == from.sin_addr.s_addr && p.addr.sin_port == from.sin_port) {
+                if (evPickups.size() < 32) { EvPickup e; e.player = p.id; e.drop = did; evPickups.push_back(e); }
+                break;
+            }
+        }
+        return;
+    }
+    if (strncmp(line, "E ", 2) == 0 && m_role == NET_CLIENT) {
+        std::vector<NetProj> v;
+        if (netDecodeE(line, v)) { repProjs = v; repProjsFresh = true; }
         return;
     }
     if (strncmp(line, "HB ", 3) == 0 && m_role == NET_HOST) {
@@ -578,6 +687,26 @@ void Net::sendBots(const std::vector<NetBot>& b) {
                  bot.id, bot.face, bot.x, bot.y, bot.z, bot.yaw, bot.hp, bot.alive ? 1 : 0, bot.muzzle, bot.zkind, bot.type, bot.tele);
         sendAllPeers(msg);
     }
+}
+
+void Net::sendPowerups(const std::vector<NetPU>& v) {
+    if (m_role != NET_HOST || m_peers.empty()) return;
+    sendAllPeers(netEncodeQ(v));
+}
+
+void Net::sendDrop(const NetDrop& d) {
+    if (m_role != NET_HOST || m_peers.empty()) return;
+    sendAllPeers(netEncodeD(d));
+}
+
+void Net::requestPickup(int dropId) {
+    if (m_role != NET_CLIENT) return;
+    sendTo(m_hostAddr, netEncodeG(dropId));
+}
+
+void Net::sendProjs(const std::vector<NetProj>& v) {
+    if (m_role != NET_HOST || m_peers.empty()) return;
+    sendAllPeers(netEncodeE(v));
 }
 
 void Net::hitBot(int botId, float dmg, bool head) {

@@ -181,3 +181,76 @@ void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
     w.reloading = true;
     w.reloadTimer = w.rl.total - w.rl.t;
 }
+
+// ====================================================================================================
+//  Weapon overhaul helpers (see weapon_logic.h)
+// ====================================================================================================
+void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) {
+    static const float vert[4] = {1.00f, 1.15f, 1.30f, 1.20f};
+    if (shot < 0) shot = 0;
+    if (shot < 4) { pitchMul = vert[shot]; yawMul = 0.0f; return; }
+    int k = shot - 4;
+    float side = (((k / 2) + weaponIdx) & 1) ? -1.0f : 1.0f;     // blocks of two shots to one side, then the other
+    pitchMul = 1.0f - 0.10f * (k > 6 ? 6 : k) / 6.0f;             // the climb eases off to 0.9 x
+    float grow = 0.45f + 0.05f * (k > 8 ? 8 : k);                 // 0.45 .. 0.85 x kick of sideways drift
+    yawMul = side * grow;
+}
+
+float sprintFireDelay(int weaponIdx) {
+    switch (weaponIdx) {
+        case 0: return 0.12f;     // M4 (rifle)
+        case 1: return 0.08f;     // G22
+        case 2: return 0.15f;     // minigun
+        case 3: return 0.30f;     // sniper
+        case 5: return 0.14f;     // SPAS
+        case 6: return 0.15f;     // launcher
+        case 7: return 0.08f;     // MP7 (SMG)
+        case 8: return 0.12f;     // AK (rifle)
+        case 9: return 0.10f;     // deagle
+        default: return 0.0f;
+    }
+}
+
+int weaponStockOptic(int w) {
+    switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 7: return OPT_REDDOT; default: return OPT_IRON; }
+}
+
+int weaponOpticMask(int w) {
+    switch (w) {
+        case 0: case 7: case 8: return (1 << OPT_IRON) | (1 << OPT_REDDOT) | (1 << OPT_ACOG);
+        case 1: case 5: case 9: return (1 << OPT_IRON) | (1 << OPT_REDDOT);
+        default: return 0;
+    }
+}
+
+int weaponOpticOf(int w, int stored) {
+    int stock = weaponStockOptic(w);
+    if (stored < 0 || stored >= OPT_COUNT) return stock;
+    if (weaponOpticMask(w) & (1 << stored)) return stored;
+    return stock;
+}
+
+int weaponNextOptic(int w, int cur) {
+    int mask = weaponOpticMask(w);
+    if (!mask) return weaponStockOptic(w);
+    for (int i = 1; i <= OPT_COUNT; i++) {
+        int o = (cur + i + OPT_COUNT) % OPT_COUNT;
+        if (mask & (1 << o)) return o;
+    }
+    return weaponStockOptic(w);
+}
+
+bool weaponCanSuppress(int w) { return w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
+bool weaponCanGrip(int w) { return w == 0 || w == 7 || w == 8 || w == 5; }
+
+int packAttach(int optic, bool suppressor, bool grip) {
+    int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;
+    return o | (suppressor ? 4 : 0) | (grip ? 8 : 0);
+}
+
+void unpackAttach(int packed, int w, int& optic, bool& suppressor, bool& grip) {
+    int o = (packed & 3) - 1;                  // -1 = stock
+    optic = (o >= 0 && (weaponOpticMask(w) & (1 << o))) ? o : -1;
+    suppressor = (packed & 4) && weaponCanSuppress(w);
+    grip = (packed & 8) && weaponCanGrip(w);
+}

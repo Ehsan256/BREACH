@@ -1,6 +1,7 @@
 // Menus: main menu (Play / Multiplayer / Settings / Quit), pause menu, settings pages, loading screen, crosshair + FPS overlay.
 // One row model (MenuRow) drives input and drawing for every page so keyboard, mouse and drawing can never disagree.
 #include "game.h"
+#include "models.h"
 
 #include <cmath>
 #include <cstdio>
@@ -12,7 +13,7 @@
 
 enum RowId {
     RID_NONE = 0,
-    RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT,
+    RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT, RID_ARSENAL,
     RID_MODE, RID_MAP, RID_WEAPON, RID_DIFF, RID_HOSTILES, RID_DEPLOY, RID_BACK,
     RID_ROLE, RID_ADDR, RID_LANMODE,
     RID_SENS, RID_INVERT, RID_RESETKEYS,
@@ -22,7 +23,7 @@ enum RowId {
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_KEY0 = 100
 };
-enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3 };
+enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3, PG_ARSENAL = 4 };
 enum { KIND_BUTTON = 0, KIND_CHOICE = 1, KIND_SLIDER = 2, KIND_TOGGLE = 3, KIND_KEY = 4, KIND_TEXT = 5 };
 
 static const Vec4 C_DIM2(0.62f, 0.68f, 0.66f, 0.9f);
@@ -64,7 +65,7 @@ static MLayout makeLayout(int style, float W, float H) {
     float s = clampf(H / 900.0f, 0.7f, 1.5f);
     if (style == 0) { L.rh = 58.0f * s; L.pw = std::min(440.0f * s, W * 0.8f); L.py = H * 0.40f; }
     else if (style == 1) { L.rh = 44.0f * s; L.pw = std::min(760.0f * s, W * 0.7f); L.py = H * 0.285f; }
-    else { L.rh = 33.5f * s; L.pw = std::min(840.0f * s, W * 0.86f); L.py = H * 0.225f; }
+    else { L.rh = 28.0f * s; L.pw = std::min(840.0f * s, W * 0.86f); L.py = H * 0.225f; }   // (21 key rows now: tighter rows)
     L.px = L.cx - L.pw * 0.5f;
     L.tabY = H * 0.155f;
     L.tabH = 34.0f * s;
@@ -202,6 +203,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;   // handled above
         default:
             add(RID_PLAY, "PLAY", "", KIND_BUTTON);
+            add(RID_ARSENAL, "ARSENAL", "", KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "", KIND_BUTTON);
             add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
             add(RID_QUIT, "QUIT", "", KIND_BUTTON);
@@ -210,7 +212,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
 }
 
 void Game::menuGo(int page) {
-    mu.rowMem[std::min(3, std::max(0, mu.page))] = mu.row;
+    mu.rowMem[std::min(4, std::max(0, mu.page))] = mu.row;
     mu.page = page;
     mu.row = 0;
     mu.capturing = false;
@@ -268,7 +270,7 @@ void Game::menuAdjust(int id, int dir) {
             buildLevel();
             rehost();
             break;
-        case RID_WEAPON: startWeapon = ((startWeapon + 1 + dir + WEAPON_COUNT + 1) % (WEAPON_COUNT + 1)) - 1; break;
+        case RID_WEAPON: startWeapon = ((startWeapon + 1 + dir + WEAPON_COUNT + 1) % (WEAPON_COUNT + 1)) - 1; g_set.primary = startWeapon; g_setDirty = true; break;
         case RID_DIFF: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
         case RID_HOSTILES: hostilesEnabled = !hostilesEnabled; break;
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
@@ -310,6 +312,11 @@ void Game::menuActivate(int id) {
             menuGo(PG_PLAY);
             snd(SND_UI_CLICK, 0.6f);
             break;
+        case RID_ARSENAL:
+            mu.arsSel = g_set.primary >= 0 ? g_set.primary : 0;
+            menuGo(PG_ARSENAL);
+            snd(SND_UI_CLICK, 0.6f);
+            break;
         case RID_MULTI:
             menuGo(PG_MULTI);
             if (netChoice == 0) menuSetRole(1);
@@ -345,7 +352,7 @@ void Game::menuActivate(int id) {
                 if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
                 int from = mu.page;
                 menuGo(PG_MAIN);
-                mu.row = from == PG_PLAY ? 0 : (from == PG_MULTI ? 1 : 2);
+                mu.row = from == PG_PLAY ? 0 : (from == PG_MULTI ? 2 : 3);
             }
             snd(SND_UI_CLICK, 0.5f);
             break;
@@ -421,6 +428,7 @@ void Game::updatePause(float dt) {
 }
 
 void Game::menuFrame(float dt, bool pauseCtx) {
+    if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalFrame(dt); return; }
     const float W = (float)width, H = (float)height;
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
 
@@ -596,6 +604,7 @@ void Game::drawMenu() { menuDraw(false); }
 void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
+    if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalDraw(); return; }
     const float W = (float)width, H = (float)height;
     const float cx = W * 0.5f, t = gameTime;
     const bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
@@ -791,6 +800,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_PLAY: desc = "SOLO MATCH AGAINST BOTS - CHOOSE MODE, MAP AND LOADOUT"; break;
         case RID_MULTI: desc = "HOST OR JOIN A LAN MATCH"; break;
         case RID_SETTINGS: desc = "CONTROLS, AUDIO, VIDEO AND GAMEPLAY OPTIONS"; break;
+        case RID_ARSENAL: desc = "BROWSE THE TEN WEAPONS AND CHOOSE WHAT YOU DEPLOY WITH"; break;
         case RID_QUIT: desc = "EXIT TO DESKTOP"; break;
         case RID_MODE: desc = MODE_DESC[(int)gameMode]; break;
         case RID_MAP: desc = "SELECT THE BATTLEFIELD - CLIMATE AND COVER CHANGE"; break;
@@ -851,7 +861,7 @@ void Game::menuDraw(bool pauseCtx) {
     if (style == 1) foot = "UP/DOWN SELECT     LEFT/RIGHT CHANGE     ENTER DEPLOY     ESC BACK";
     else if (style == 2) foot = "UP/DOWN SELECT     LEFT/RIGHT CHANGE     Q / E SECTION     ENTER REBIND     ESC BACK";
     else if (pauseCtx) foot = "UP/DOWN SELECT     ENTER CONFIRM     ESC RESUME";
-    hud.centered(fontSmall, cx, H * 0.915f, 0.40f * us, C_DIM2, foot);
+    hud.centered(fontSmall, cx, H * (style == 2 ? 0.945f : 0.915f), 0.40f * us, C_DIM2, foot);
     if (!pauseCtx && !settingsView) {
         char kb[200];
         sprintf(kb, "%s MOVE   %s SPRINT   %s CROUCH   AIM %s   FIRE %s   %s RELOAD   %s FRAG   F11 FULLSCREEN",
@@ -961,4 +971,245 @@ void Game::inputKey(int vk, bool down, bool repeat) {
     if (down && !repeat) pressed[vk] = true;
     if (vk == g_set.key[ACT_FIRE]) { mouseDown[0] = down; if (down && !repeat) mousePressed[0] = true; }
     if (vk == g_set.key[ACT_AIM]) { mouseDown[1] = down; if (down && !repeat) mousePressed[1] = true; }
+}
+
+
+// ====================================================================================================
+//  Weapon thumbnails + panel (plan 1.6): shared by the main-menu ARSENAL page and the in-match X quick menu
+// ====================================================================================================
+static const char* WEAPON_DESC[WEAPON_COUNT] = {
+    "ALL-ROUNDER CARBINE. CONTROLLABLE CLIMB, ACOG AS STANDARD. A SAFE CHOICE ON EVERY MAP.",
+    "LIGHT 9MM SIDEARM. QUICK TO RAISE, TIGHT WHEN AIMED, WEAK BEYOND MID RANGE.",
+    "ROTARY HEAVY. 1400 RPM AND A HUGE BELT, BUT SLOW TO TURN AND WIDE AT THE HIP.",
+    "BOLT-ACTION SNIPER. ONE SHOT TO THE HEAD ENDS ANYTHING. 4X / 8X SCOPE, NO FALLOFF.",
+    "BLADE. THREE-HIT COMBO, THE THIRD SWING CLEAVES. THE ANSWER TO BRUTES AND BOSSES.",
+    "PUMP SHOTGUN. NINE PELLETS, DEVASTATING UP CLOSE, FALLS OFF HARD PAST 12 M.",
+    "40MM LAUNCHER. EXPLODES ON IMPACT, ARMS AFTER 3 M - NOT FOR YOUR FEET.",
+    "COMPACT PDW. VERY FAST AND SMOOTH, RED DOT, LOSES PUNCH AT RANGE.",
+    "7.62 RIFLE. HEAVY HITTER WITH A HEAVY CLIMB - LEARN THE PATTERN. IRON SIGHTS.",
+    "HAND CANNON. ONE BODY SHOT IS BRUTAL, SEMI-AUTO, STRONG KICK.",
+};
+
+void Game::bakeWeaponIcons() {
+    if (texWeaponIcon || weaponIconsTried) return;
+    weaponIconsTried = true;
+    const int CW = 192, CH = 96, COLS = 5, ROWS = 2, AW = CW * COLS, AH = CH * ROWS;
+    std::vector<unsigned char> atlas((size_t)AW * AH * 4, 0), cell((size_t)CW * CH * 4);
+    int ok = 0;
+    for (int i = 0; i < WEAPON_COUNT; i++) {
+        int cx = (i % COLS) * CW, cy = (i / COLS) * CH;
+        if (renderWeaponIcon(i, CW, CH, cell.data()) > 0) ok++;
+        for (int y = 0; y < CH; y++) memcpy(&atlas[((size_t)(cy + y) * AW + cx) * 4], &cell[(size_t)y * CW * 4], (size_t)CW * 4);
+        weaponIconUV[i][0] = (float)cx / AW; weaponIconUV[i][1] = (float)cy / AH;
+        weaponIconUV[i][2] = (float)(cx + CW) / AW; weaponIconUV[i][3] = (float)(cy + CH) / AH;
+    }
+    if (hdc && glrc) texWeaponIcon = createTextureRGBA(AW, AH, atlas.data(), false, false);
+    logLine("weapon icon atlas: %d/%d icons, texture %u", ok, WEAPON_COUNT, texWeaponIcon);
+}
+
+namespace {
+struct WpLay { float x, y, w, h, listW, rowH, hdr, rx, rw; };
+WpLay wpLayout(float x, float y, float w, float h, bool compact) {
+    WpLay L;
+    L.x = x; L.y = y; L.w = w; L.h = h;
+    L.hdr = compact ? 30.0f : 0.0f;
+    L.listW = w * (compact ? 0.46f : 0.40f);
+    L.rowH = (h - L.hdr) / (float)WEAPON_COUNT;
+    L.rx = x + L.listW + 16.0f;
+    L.rw = w - L.listW - 16.0f - 12.0f;
+    return L;
+}
+struct WStat { const char* label; float frac; char val[40]; };
+int weaponStats(int i, WStat* out) {
+    const WeaponDef& d = WEAPONS[i];
+    int n = 0;
+    auto add = [&](const char* label, float frac, const char* fmt, float a = 0, float b = 0) {
+        WStat& s = out[n++]; s.label = label; s.frac = clampf(frac, 0.0f, 1.0f); snprintf(s.val, sizeof(s.val), fmt, a, b);
+    };
+    if (d.kind == 1) {
+        add("DAMAGE", 0.62f, "240 / 320 / 480");
+        add("REACH", 0.35f, "%.1f M", 3.3f);
+        add("SWING", 0.55f, "0.34 - 0.50 S");
+        add("ARMOR", 0.90f, "IGNORED");
+        return n;
+    }
+    float dmg = d.kind == 2 ? 210.0f : d.damage;
+    if (d.kind == 2) add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f BLAST", dmg);
+    else if (d.pellets > 1) add("DAMAGE", std::sqrt(dmg * d.pellets / 650.0f), "%.0f X%.0f", dmg, (float)d.pellets);
+    else add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f", dmg);
+    add("FIRE RATE", d.rpm / 1400.0f, "%.0f RPM", d.rpm);
+    add("MAGAZINE", std::sqrt((float)d.magSize / 200.0f), "%.0f", (float)d.magSize);
+    add("HIP SPREAD", 1.0f - d.spreadHip / deg2rad(7.0f), "%.1f DEG", rad2deg(d.spreadHip));
+    add("ADS SPREAD", 1.0f - d.spreadAds / deg2rad(4.5f), "%.2f DEG", rad2deg(d.spreadAds));
+    add("RANGE", d.range / 400.0f, "%.0f M", d.range);
+    add("RECOIL", 1.0f - d.recoil / 2.6f, "%.2f", d.recoil);
+    if (d.minMul < 0.999f) add("FALLOFF", d.minMul, "X%.2f AT %.0f M", d.minMul, d.falloffEnd);
+    else add("FALLOFF", 1.0f, "NONE");
+    add("HEAD / LIMB", clampf(d.headMul / 3.4f, 0, 1), "X%.1f / X%.2f", d.headMul, d.limbMul);
+    return n;
+}
+}
+
+// thumbnail strip on the left (slot chip, picture, name), details on the right (big picture, stat bars)
+void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equipped, float alpha, bool compact) {
+    bakeWeaponIcons();
+    const float us = clampf((float)height / 900.0f, 0.7f, 1.5f);
+    WpLay L = wpLayout(x, y, w, h, compact);
+    auto A = [&](Vec4 c) { c.w *= alpha; return c; };
+    hud.rect(x, y, w, h, A(Vec4(0.02f, 0.025f, 0.025f, 0.80f)));
+    hud.rect(x, y, w, 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.9f)));
+    hud.rect(x, y, 3, h, A(Vec4(0.95f, 0.62f, 0.24f, 0.8f)));
+    if (compact) hud.text(fontSmall, x + 14, y + 6, 0.42f * us, A(Vec4(0.95f, 0.62f, 0.24f, 1)), "WEAPONS");
+    auto icon = [&](int i, float ix, float iy, float iw, float ih, float a) {
+        if (texWeaponIcon) {
+            hud.setTextureRGBA(texWeaponIcon);
+            hud.rectTex(ix, iy, iw, ih, weaponIconUV[i][0], weaponIconUV[i][1], weaponIconUV[i][2], weaponIconUV[i][3], Vec4(1, 1, 1, a));
+            hud.setTexture(hud.whiteTex);
+        } else {
+            hud.rect(ix + iw * 0.1f, iy + ih * 0.4f, iw * 0.8f, ih * 0.2f, Vec4(0.5f, 0.52f, 0.55f, a));
+        }
+    };
+    for (int i = 0; i < WEAPON_COUNT; i++) {
+        float ry = L.y + L.hdr + i * L.rowH;
+        bool s = i == sel, e = i == equipped;
+        if (s) {
+            hud.rect(x + 6, ry + 1, L.listW, L.rowH - 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.20f)));
+            hud.rect(x + 6, ry + 1, 3, L.rowH - 2, A(Vec4(0.98f, 0.72f, 0.28f, 1.0f)));
+        }
+        const char chip[2] = { (char)(i < 9 ? '1' + i : '0'), 0 };
+        hud.text(fontSmall, x + 16, ry + (L.rowH - 30.0f * 0.40f * us) * 0.5f - 1, 0.40f * us, A(Vec4(0.62f, 0.66f, 0.64f, 1)), chip);
+        float th = L.rowH - 4.0f, tw = th * 2.0f;
+        icon(i, x + 34, ry + 2, tw, th, alpha * (s ? 1.0f : 0.80f));
+        hud.text(fontSmall, x + 34 + tw + 8, ry + (L.rowH - 30.0f * 0.46f * us) * 0.5f - 1, 0.46f * us,
+                 A(s ? Vec4(1.0f, 0.92f, 0.76f, 1) : Vec4(0.72f, 0.75f, 0.72f, 1)), WEAPONS[i].name);
+        if (e) hud.rect(x + L.listW - 2, ry + L.rowH * 0.5f - 4, 6, 8, A(Vec4(0.45f, 0.95f, 0.5f, 1)));
+    }
+    sel = clampInt(sel, 0, WEAPON_COUNT - 1);
+    float py0 = y + 12;
+    float ph = std::min(L.rw * 0.5f, h * (compact ? 0.30f : 0.36f));
+    float pw = ph * 2.0f;
+    hud.rect(L.rx, py0, L.rw, ph + 6, A(Vec4(0.07f, 0.085f, 0.09f, 0.9f)));
+    icon(sel, L.rx + (L.rw - pw) * 0.5f, py0 + 3, pw, ph, alpha);
+    float ty = py0 + ph + 14;
+    hud.text(fontBig, L.rx, ty, 0.50f * us, A(Vec4(0.96f, 0.94f, 0.88f, 1)), WEAPONS[sel].name);
+    ty += 34.0f * us;
+    if (!compact) {
+        std::string d = WEAPON_DESC[sel], line;
+        size_t p = 0;
+        while (p < d.size()) {
+            size_t sp = d.find(' ', p);
+            if (sp == std::string::npos) sp = d.size();
+            std::string word = d.substr(p, sp - p);
+            std::string test = line.empty() ? word : line + " " + word;
+            if (fontSmall.measure(test, 0.40f * us) > L.rw && !line.empty()) {
+                hud.text(fontSmall, L.rx, ty, 0.40f * us, A(Vec4(0.80f, 0.84f, 0.82f, 1)), line);
+                ty += 18.0f * us; line = word;
+            } else line = test;
+            p = sp + 1;
+        }
+        if (!line.empty()) { hud.text(fontSmall, L.rx, ty, 0.40f * us, A(Vec4(0.80f, 0.84f, 0.82f, 1)), line); ty += 18.0f * us; }
+        ty += 8.0f * us;
+    }
+    WStat st[12];
+    int n = weaponStats(sel, st);
+    float rowH = std::min(26.0f * us, (y + h - 60.0f * us - ty) / (float)std::max(1, n));
+    for (int k = 0; k < n; k++) {
+        float yy = ty + k * rowH;
+        hud.text(fontSmall, L.rx, yy, 0.38f * us, A(Vec4(0.62f, 0.67f, 0.65f, 1)), st[k].label);
+        float bx = L.rx + L.rw * 0.30f, bw = L.rw * 0.34f;
+        hud.rect(bx, yy + 5 * us, bw, 6 * us, A(Vec4(0.10f, 0.12f, 0.12f, 0.95f)));
+        hud.rect(bx, yy + 5 * us, bw * st[k].frac, 6 * us, A(Vec4(0.95f, 0.64f, 0.26f, 1)));
+        hud.text(fontSmall, bx + bw + 10, yy, 0.38f * us, A(Vec4(0.90f, 0.92f, 0.90f, 1)), st[k].val);
+    }
+}
+
+// in-match X menu: the panel on the left of the screen, hints underneath
+void Game::drawWeaponMenu() {
+    const float W = (float)width, H = (float)height;
+    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    float pw = std::min(W * 0.60f, 820.0f * us), ph = std::min(H * 0.70f, 600.0f * us);
+    float px = 40.0f, py = (H - ph) * 0.5f;
+    hud.rect(0, 0, W, H, Vec4(0.0f, 0.0f, 0.0f, 0.28f));
+    drawWeaponPanel(px, py, pw, ph, wpnMenuSel, curWeapon, 1.0f, true);
+    hud.text(fontSmall, px, py + ph + 10, 0.38f * us, Vec4(0.78f, 0.82f, 0.80f, 0.95f),
+             "WHEEL / W S MOVE   CLICK OR ENTER EQUIP   RELEASE " + keyName(g_set.key[ACT_WEAPON_MENU]) + " EQUIPS   ESC CLOSES");
+}
+
+// ====================================================================================================
+//  Main-menu ARSENAL page
+// ====================================================================================================
+void Game::arsenalFrame(float dt) {
+    POINT pt;
+    if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
+    mu.pageT += dt;
+    mu.flash = std::max(0.0f, mu.flash - dt);
+    if (menuNoticeT > 0) menuNoticeT -= dt;
+    const float W = (float)width, H = (float)height;
+    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
+    float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
+    float px = (W - pw) * 0.5f, py = H * 0.20f;
+    WpLay L = wpLayout(px, py, pw, ph, false);
+
+    int d = 0;
+    if (pressed[VK_DOWN] || pressed['S']) d = 1;
+    if (pressed[VK_UP] || pressed['W']) d = -1;
+    if (d) { mu.arsSel = ((mu.arsSel + d) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT; snd(SND_UI_HOVER, 0.5f); }
+    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) { mu.arsSel = i; snd(SND_UI_HOVER, 0.5f); }
+
+    bool equip = pressed[VK_RETURN] || pressed[VK_SPACE];
+    float btnW = 260.0f * us, btnH = 44.0f * us, btnX = L.rx + (L.rw - btnW) * 0.5f, btnY = py + ph - btnH - 10.0f;
+    float rstW = 200.0f * us, rstX = px + L.listW - rstW, rstY = py + ph + 14.0f;
+    if (clicked) {
+        for (int i = 0; i < WEAPON_COUNT; i++) {
+            float ry = py + i * L.rowH;
+            if (mu.mx >= px && mu.mx < px + L.listW && mu.my >= ry && mu.my < ry + L.rowH) { mu.arsSel = i; snd(SND_UI_CLICK, 0.5f); }
+        }
+        if (mu.mx >= btnX && mu.mx < btnX + btnW && mu.my >= btnY && mu.my < btnY + btnH) equip = true;
+        if (mu.mx >= rstX && mu.mx < rstX + rstW && mu.my >= rstY && mu.my < rstY + 30.0f * us) pressed['R'] = true;
+    }
+    if (equip) {
+        g_set.primary = mu.arsSel; startWeapon = mu.arsSel; g_setDirty = true; settingsSave();
+        menuNotice = std::string("EQUIPPED: ") + WEAPONS[mu.arsSel].name + " - YOU DEPLOY WITH IT";
+        menuNoticeT = 3.0f; mu.flash = 0.22f;
+        snd(SND_UI_CLICK, 0.7f);
+    }
+    if (pressed['R']) {
+        g_set.primary = -1; startWeapon = -1; g_setDirty = true; settingsSave();
+        menuNotice = "DEPLOY WEAPON RESET TO THE DEFAULT"; menuNoticeT = 3.0f;
+        snd(SND_UI_CLICK, 0.5f);
+    }
+    if (pressed[VK_ESCAPE] || pressed[VK_BACK]) {
+        if (g_setDirty) settingsSave();
+        menuGo(PG_MAIN);
+        mu.row = 1;
+        snd(SND_UI_CLICK, 0.5f);
+    }
+}
+
+void Game::arsenalDraw() {
+    const float W = (float)width, H = (float)height, cx = W * 0.5f;
+    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    float fade = clampf(mu.pageT / 0.22f, 0.0f, 1.0f);
+    fade = fade * fade * (3.0f - 2.0f * fade);
+    hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.58f));
+    hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
+    hud.centered(fontBig, cx, H * 0.045f, 0.95f, Vec4(0.96f, 0.94f, 0.88f, fade), "ARSENAL");
+    hud.rect(cx - 60, H * 0.125f, 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
+    float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
+    float px = (W - pw) * 0.5f, py = H * 0.20f;
+    WpLay L = wpLayout(px, py, pw, ph, false);
+    drawWeaponPanel(px, py, pw, ph, mu.arsSel, g_set.primary, fade, false);
+    float btnW = 260.0f * us, btnH = 44.0f * us, btnX = L.rx + (L.rw - btnW) * 0.5f, btnY = py + ph - btnH - 10.0f;
+    bool isEq = g_set.primary == mu.arsSel;
+    bool hov = mu.mx >= btnX && mu.mx < btnX + btnW && mu.my >= btnY && mu.my < btnY + btnH;
+    Vec4 bc = isEq ? Vec4(0.30f, 0.62f, 0.34f, 0.9f) : (hov ? Vec4(0.98f, 0.70f, 0.26f, 0.95f) : Vec4(0.80f, 0.52f, 0.20f, 0.90f));
+    hud.rect(btnX, btnY, btnW, btnH, Vec4(bc.x, bc.y, bc.z, bc.w * fade));
+    hud.centered(fontSmall, btnX + btnW * 0.5f, btnY + (btnH - 30.0f * 0.62f * us) * 0.5f - 1, 0.62f * us, Vec4(0.06f, 0.05f, 0.04f, fade),
+                 isEq ? "EQUIPPED" : "EQUIP");
+    hud.text(fontSmall, px + L.listW - 200.0f * us, py + ph + 14.0f, 0.40f * us, Vec4(0.62f, 0.68f, 0.66f, fade),
+             std::string("R - DEFAULT") + (g_set.primary < 0 ? "  (ACTIVE)" : ""));
+    if (menuNoticeT > 0 && !menuNotice.empty())
+        hud.centered(fontSmall, cx, py + ph + 46.0f * us, 0.48f * us, Vec4(1.0f, 0.82f, 0.40f, 1), menuNotice);
+    hud.centered(fontSmall, cx, H * 0.915f, 0.40f * us, C_DIM2, "UP/DOWN OR CLICK SELECT     ENTER OR EQUIP BUTTON TAKES IT TO THE FIELD     R DEFAULT     ESC BACK");
 }

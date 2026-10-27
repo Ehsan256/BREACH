@@ -69,8 +69,8 @@ void Game::buildLevelDesert() {
         k.wall(MAT_CONCRETE, false, x1 - 0.3f, z0, z1, 0.6f, 0, 5.8f, adobe, {{-11.5f, -9.0f, 0, 2.5f}, {-17.0f, -15.5f, 1.2f, 2.3f}, {-17.0f, -15.5f, 3.9f, 5.0f}, {-8.5f, -7.0f, 3.9f, 5.0f}}, 2.4f, true, adobeLight);
         // upper floor slab with stairwell, interior stairs (foot at the east wall, climbing north)
         k.box(MAT_CONCRETE, {-22.8f, 3.05f, -13.0f}, {10.4f, 0.3f, 13.0f}, adobeDark, true);
-        k.box(MAT_CONCRETE, {-15.1f, 3.05f, -15.35f}, {5.0f, 0.3f, 8.3f}, adobeDark, true);
-        k.stairs(MAT_CONCRETE, {-13.9f, 0, -6.6f}, 3, 1.5f, 3.2f, adobeDark, true);
+        k.box(MAT_CONCRETE, {-15.1f, 3.05f, -15.8f}, {5.0f, 0.3f, 7.4f}, adobeDark, true);
+        k.stairs(MAT_CONCRETE, {-13.9f, 0, -7.5f}, 3, 1.5f, 3.2f, adobeDark, true);
         // roof + parapet (gap on the west side where the exterior stairs land)
         const float rt = 6.1f, ph = 0.55f;
         k.box(MAT_CONCRETE, {-20.0f, 5.95f, -13.0f}, {16.4f, 0.3f, 14.4f}, adobeDark, true);

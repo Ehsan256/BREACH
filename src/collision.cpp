@@ -291,6 +291,20 @@ bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
     return !rayWorldGrid(a, d, lim, t, n, true);
 }
 
+// Melee gate. The AI used to compare only flat distances, so a zombie standing at the foot of a
+// building could claw a player on the roof "through" the slab, and a walker behind a thin wall
+// could hit through it. A melee hit needs: horizontal reach, a sane height band (one storey of
+// step/climb) and a clear chest-to-hip line.
+bool Game::canMelee(const Vec3& from, float fromScale, const Vec3& target, float reach) const {
+    float sc = fromScale > 0.05f ? fromScale : 1.0f;
+    float dx = target.x - from.x, dz = target.z - from.z;
+    if (std::sqrt(dx * dx + dz * dz) > reach) return false;
+    Vec3 chest = from + Vec3(0, 1.1f * sc, 0);
+    Vec3 aim = Vec3(target.x, target.y + 0.7f, target.z);
+    if (std::fabs(aim.y - chest.y) > 1.35f) return false;
+    return lineOfSight(chest, aim);
+}    
+
 Vec3 Game::hitNormal(const AABB& b, const Vec3& p) const {
     Vec3 c = b.center();
     Vec3 h = b.size() * 0.5f;

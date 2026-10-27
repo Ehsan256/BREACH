@@ -582,6 +582,13 @@ void Game::updateWeapons(float dt) {
     w.switchTimer = std::max(0.0f, w.switchTimer - dt);
     if (throwTimer > 0) throwTimer = std::max(0.0f, throwTimer - dt);
     if (meleeTimer > 0) meleeTimer = std::max(0.0f, meleeTimer - dt);
+    recoilIdleT += dt;
+    lowAmmoPulse += dt;
+    if (wpnSlotFlash > 0.0f) wpnSlotFlash = std::max(0.0f, wpnSlotFlash - dt);
+    if (katanaChainT > 0.0f) {
+        katanaChainT = std::max(0.0f, katanaChainT - dt);
+        if (katanaChainT <= 0.0f) katanaChain = 0;      // combo window closed: the next swing is a cold slash
+    }
 
     // starting a sprint cancels the reload (ammo untouched unless it was already committed)
     if (player.sprinting && !vm.prevSprinting && w.reloading && !w.rl.dbgFrozen) reloadCancel(w);
@@ -598,16 +605,47 @@ void Game::updateWeapons(float dt) {
     vmKick *= std::exp(-dt * 13.0f);
     if (vmKick < 0.001f) vmKick = 0;
 
+    updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
     for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
-    if (pressed['Q']) switchWeapon((curWeapon + 1) % WEAPON_COUNT);
+    if (pressed['Q']) switchWeapon(lastWeapon != curWeapon ? lastWeapon : (curWeapon + 1) % WEAPON_COUNT);   // quick swap back
+    // Mouse wheel: one notch per frame, queued in the WndProc so a fast flick lands on the right slot.
+    // Up = next, down = previous, wrapping. The scoreboard / a menu owns the wheel while open.
+    if (wheelQueue != 0 && wpnMenuOpen) {
+        wheelQueue = 0;                       // (updateWeaponMenu already took the notches)
+    } else if (wheelQueue != 0 && !keys[VK_TAB] && state == ST_PLAY) {
+        if (weapons[curWeapon].switchTimer <= 0.0f) {
+            int step = wheelQueue > 0 ? 1 : -1;
+            wheelQueue -= step;
+            switchWeapon((curWeapon + step + WEAPON_COUNT) % WEAPON_COUNT);
+        }
+    } else if (wheelQueue != 0 && state != ST_PLAY) {
+        wheelQueue = 0;
+    }
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     if (actPressed(ACT_GRENADE)) throwGrenade();
     if (actPressed(ACT_KNIFE)) melee();
+    if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
+        w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
+    if (actPressed(ACT_OPTIC)) cycleOptic();
+    if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
+    if (actPressed(ACT_GRIP)) toggleGrip();
     if (pressed['F'] && state == ST_PLAY) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
     bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
+    if (wpnMenuOpen) wantFire = false;       // the menu owns the mouse buttons
+    // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
+    // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
+    if (cdef.kind == 0 || cdef.kind == 2) {
+        const float sd = sprintFireDelay(curWeapon);
+        if (player.sprinting && !mouseDown[0]) sprintOutT = sd;
+        else sprintOutT = std::max(0.0f, sprintOutT - dt);
+        if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sd + 0.1f;      // semi-auto click during the delay is remembered
+        else fireBufT = std::max(0.0f, fireBufT - dt);
+        if (!cdef.automatic && fireBufT > 0.0f && sprintOutT <= 0.0f && !wpnMenuOpen) { wantFire = true; fireBufT = 0.0f; }
+        if (sprintOutT > 0.0f) wantFire = false;
+    } else sprintOutT = 0.0f;
     // shell-by-shell guns: pulling the trigger stops the loading (shells already in the tube stay)
     if (wantFire && cw.reloading && reloadProfile(curWeapon).shell && cw.mag > 0 && !cw.rl.dbgFrozen && cw.switchTimer <= 0.0f) reloadCancel(cw);
     // AUTO RELOAD: an empty magazine with ammo in reserve starts a reload 0.25 s later, once per empty event
@@ -630,6 +668,46 @@ void Game::updateWeapons(float dt) {
     }
 
     updateViewmodel(dt);
+}
+
+// X quick menu (plan 1.6). Hold X: the strip opens on the current gun, wheel / W S / arrows move the highlight, releasing X equips it.
+// A short tap keeps it open: click or Enter equips, X again equips, Esc (WndProc) closes. The game keeps running, equipping is a normal switchWeapon.
+void Game::updateWeaponMenu(float dt) {
+    if (state != ST_PLAY) { wpnMenuOpen = false; wpnMenuSticky = false; return; }
+    const bool xDown = actDown(ACT_WEAPON_MENU), xPress = actPressed(ACT_WEAPON_MENU);
+    if (!wpnMenuOpen) {
+        if (xPress && !keys[VK_TAB]) {
+            wpnMenuOpen = true; wpnMenuSticky = false; wpnMenuHold = 0.0f; wpnMenuSel = curWeapon;
+            wheelQueue = 0;
+            audio.play(SND_UI_HOVER, 0.35f);
+        }
+        return;
+    }
+    wpnMenuHold += dt;
+    int step = 0;
+    while (wheelQueue != 0) {                       // wheel up moves the highlight up the list, down moves it down
+        step += wheelQueue > 0 ? -1 : 1;
+        wheelQueue += wheelQueue > 0 ? -1 : 1;
+    }
+    if (pressed[VK_UP] || pressed['W']) step--;
+    if (pressed[VK_DOWN] || pressed['S']) step++;
+    if (step) {
+        wpnMenuSel = ((wpnMenuSel + step) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT;
+        audio.play(SND_UI_HOVER, 0.30f);
+    }
+    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = i;      // number keys pick a slot
+    bool equip = mousePressed[0] || pressed[VK_RETURN] || pressed[VK_SPACE];
+    if (!xDown && !wpnMenuSticky) {                 // X released
+        if (wpnMenuHold < 0.22f) wpnMenuSticky = true;      // a tap keeps the menu open
+        else equip = true;                                   // hold-and-release equips (wheel style)
+    } else if (wpnMenuSticky && xPress && wpnMenuHold > 0.1f) equip = true;
+    if (equip) {
+        mousePressed[0] = false;
+        if (wpnMenuSel != curWeapon) switchWeapon(wpnMenuSel);
+        else weapons[curWeapon].cooldown = std::max(weapons[curWeapon].cooldown, 0.15f);   // don't fire the closing click
+        wpnSlotFlash = 0.6f;
+        wpnMenuOpen = false; wpnMenuSticky = false;
+    }
 }
 
 void Game::tryFire() {
@@ -658,7 +736,9 @@ void Game::tryFire() {
         return normalize(f + r * (std::cos(ang) * rad) + u * (std::sin(ang) * rad));
     };
 
-    alertEnemies(ro, curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f)));
+    const bool supp = w.suppressor && weaponCanSuppress(curWeapon);
+    const float supMul = supp ? SUPPRESSOR_DMG_MUL : 1.0f;
+    alertEnemies(ro, (curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (supp ? 0.5f : 1.0f));
 
     // flash + tracer start at the real muzzle (viewmodel matrix); the bullets themselves are traced from the camera centre
     Vec3 muzzle, mdir = f;
@@ -698,13 +778,13 @@ void Game::tryFire() {
                 if (rayAABB(ro, dir, head, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = true; }
             }
         }
-        auto falloff = [&](float d) { return def.pellets > 1 ? lerpf(1.0f, 0.35f, clampf(d / def.range, 0.0f, 1.0f)) : 1.0f; };
+        auto falloff = [&](float d) { return weaponFalloff(def, d) * supMul; };     // per-weapon falloff table (game.h) + suppressor -8 %
 
         Vec3 end;
         bool playerHit = pi >= 0 && pt < maxT && pt < (eh ? et : 1.0e9f) && pt < (wh ? worldT : 1.0e9f);
         if (playerHit) {
             end = ro + dir * pt;
-            float dmg = def.damage * (phead ? 2.6f : 1.0f) * falloff(pt);
+            float dmg = def.damage * (phead ? def.headMul : 1.0f) * falloff(pt);
             net.hitPlayer(pi, dmg, phead);
             addImpact(end, normalize(ro - end), true);
             hitmarker = 0.18f;
@@ -712,10 +792,13 @@ void Game::tryFire() {
             hudFxBulletHit();
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
-            float hitDmg = def.damage * mult * falloff(et);
-            if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 3200 instead of 299
-            if (mult > 2.0f && enemies[ei].zombie) hitDmg *= 2.0f;                         // zombie headshots hit twice as hard
-            damageEnemy(enemies[ei], hitDmg * gunDamageMul(), mult > 2.0f, end);
+            const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
+            float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
+            if (curWeapon == 3 && isHead) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);       // 3200 instead of 299
+            if (isHead && enemies[ei].zombie) hitDmg *= 2.0f;                              // zombie headshots hit twice as hard
+            hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
+            damageEnemy(enemies[ei], hitDmg * gunDamageMul(), isHead, end);
+            hfx.nextLimb = false;
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;
             hudFxBulletHit();
@@ -746,9 +829,11 @@ void Game::tryFire() {
         g.impact = true;
         g.radius = LAUNCHER_RADIUS;
         g.dmg = LAUNCHER_DMG * gunDamageMul();
+        g.origin = muzzle;
+        g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
         grenadesList.push_back(g);
-        if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
+        if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
         for (int i = 0; i < 6; i++) {       // breech smoke
             Particle p;
             p.pos = muzzle; p.vel = mdir * rndRange(1.0f, 3.0f) + Vec3(rndRange(-0.6f, 0.6f), rndRange(0.2f, 1.0f), rndRange(-0.6f, 0.6f));
@@ -757,14 +842,29 @@ void Game::tryFire() {
             p.size0 = 0.12f; p.size1 = 0.5f; p.alpha = 0.4f; p.additive = 0;
             fx.ps.push_back(p);
         }
+        // backblast: a hot dust / smoke cloud thrown out behind the tube (stronger when a wall or the ground is close behind)
+        {
+            float tb = 0; Vec3 nb;
+            bool wallBehind = rayWorld(ro, -f, 3.0f, tb, nb);
+            int nd = fxCount(wallBehind ? 14 : 9);
+            for (int i = 0; i < nd; i++) {
+                Particle p;
+                p.pos = ro - f * 0.35f - u * 0.12f + r * 0.14f;
+                p.vel = -f * rndRange(2.0f, 6.5f) + Vec3(rndRange(-1.4f, 1.4f), rndRange(-0.2f, 1.1f), rndRange(-1.4f, 1.4f));
+                p.color = Vec3(0.68f, 0.64f, 0.56f);
+                p.life = p.maxLife = rndRange(0.5f, 1.1f);
+                p.size0 = 0.14f; p.size1 = 0.75f; p.alpha = 0.42f; p.additive = 0; p.texKind = 3;
+                fx.ps.push_back(p);
+            }
+        }
     } else {
         int n = std::max(1, def.pellets);
         hfx.stats.shotsFired++;         // one per trigger pull (accuracy counts a shotgun blast once)
         for (int i = 0; i < n; i++) {
             Vec3 end = shootRay(randomDir());
-            if (!scoped) addTracer(muzzle, end, 0.02f);
+            if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f);     // buckshot: the nine pellet lines stay for two frames
         }
-        if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
+        if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
     }
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
@@ -772,11 +872,19 @@ void Game::tryFire() {
     w.mag--;
     w.cooldown = 60.0f / def.rpm;
     vmKick = 1.0f;
-    vmFlash = 0.055f;
+    vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil);
-    float kick = def.recoil * 0.012f;
-    player.recoilPitch += kick + rndRange(0.0f, kick * 0.35f);
-    player.recoilYaw += rndRange(-kick * 0.4f, kick * 0.4f);
+    // learnable recoil pattern (weapon_logic.cpp): 4 vertical shots, then left / right drift. ADS keeps 65 %, a foregrip takes off 20 %
+    {
+        float kick = def.recoil * 0.012f, pm = 1.0f, ym = 0.0f;
+        if (recoilIdleT >= RECOIL_RESET_T) recoilShot = 0;
+        recoilPatternStep(curWeapon, recoilShot, pm, ym);
+        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
+        player.recoilPitch += k * pm;
+        player.recoilYaw += k * ym;
+        recoilShot++;
+        recoilIdleT = 0.0f;
+    }
     player.shake = std::min(1.0f, player.shake + (def.kind == 2 ? 0.20f : (def.pellets > 1 ? 0.12f : 0.045f)));
 
     if (curWeapon != 5 && curWeapon != 6) {          // (the pump gun ejects when it is racked, the launcher when it is opened)
@@ -789,15 +897,20 @@ void Game::tryFire() {
         spawnCasing(casPos, gr * rndRange(2.0f, 4.0f) + gu * rndRange(1.3f, 2.6f) + f * rndRange(-0.3f, 0.4f) + player.vel * 0.5f, curWeapon);
     }
 
+    // a suppressed shot is much quieter and a little duller / higher (a different "report": no crack, just the action and a hiss)
+    auto shot = [&](SoundId id, float vol, float pan, float pitch = 1.0f) {
+        if (supp) audio.play(id, vol * 0.40f, pan, pitch * 1.22f);
+        else audio.play(id, vol, pan, pitch);
+    };
     switch (curWeapon) {
-        case 1: audio.play(SND_PISTOL, 0.72f, 0.04f); break;
-        case 2: audio.play(SND_RIFLE, 0.58f, 0.04f); break;
-        case 5: audio.play(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
+        case 1: shot(SND_PISTOL, 0.72f, 0.04f); break;
+        case 2: shot(SND_RIFLE, 0.58f, 0.04f); break;
+        case 5: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
         case 6: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
-        case 7: audio.play(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
-        case 8: audio.play(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
-        case 9: audio.play(SND_PISTOL, 1.00f, 0.04f, 0.70f); break;                // hand cannon
-        default: audio.play(SND_RIFLE, 0.72f, 0.04f); break;
+        case 7: shot(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
+        case 8: shot(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
+        case 9: shot(SND_PISTOL, 1.00f, 0.04f, 0.70f); break;                // hand cannon
+        default: shot(SND_RIFLE, 0.72f, 0.04f); break;
     }
 }
 
@@ -823,29 +936,66 @@ void Game::throwGrenade() {
 void Game::melee() {
     if (meleeTimer > 0) return;
     cancelReload();
-    meleeTimer = 0.5f;
+    const bool katana = curWeapon == 4;
+    // Katana chain: 0 slash -> 1 back-slash -> 2 overhead finisher, if the next swing is inside
+    // KATANA_CHAIN_WIN and the previous one connected. Whiffing or waiting resets the chain.
+    const int stage = katana ? clampInt(katanaChain, 0, 2) : 3;
+    meleeStage = stage;
+    meleeDur = (katana && stage > 0) ? 0.34f : 0.50f;
+    meleeTimer = meleeDur;
+
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
-    bool katana = curWeapon == 4;
-    int best = -1;
-    float bestD = katana ? 3.3f : 2.7f;
+    const float reach = katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
+    const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
+    const float baseDmg = katana ? 240.0f : 220.0f;
+    const float halfCos = std::cos(deg2rad(stage == 2 ? 65.0f : 55.0f));
+
+    struct Hit { int idx; float dist; };
+    Hit hits[4];
+    int nHits = 0;
+    Vec3 feet(ro.x, player.pos.y, ro.z);
     for (int i = 0; i < (int)enemies.size(); i++) {
         Enemy& e = enemies[i];
         if (!e.alive) continue;
         Vec3 to = e.pos + Vec3(0, 1.05f, 0) - ro;
         float d = length(to);
-        if (d < bestD && dot(normalize(to), f) > 0.35f) {
-            bestD = d;
-            best = i;
-        }
+        if (d >= reach || dot(to / std::max(d, 0.001f), f) <= halfCos) continue;
+        if (!canMelee(feet, 1.0f, e.pos + Vec3(0, 1.05f, 0), reach + 0.6f)) continue;   // no cutting through a wall/floor
+        int slot = nHits;
+        for (int k = 0; k < nHits; k++) if (hits[k].dist > d) { slot = k; break; }
+        if (slot >= 4) continue;
+        for (int k = std::min(nHits, 3); k > slot; k--) hits[k] = hits[k - 1];
+        hits[slot] = { i, d };
+        nHits = std::min(nHits + 1, 4);
     }
-    audio.play(SND_KNIFE, 0.65f);
-    if (best >= 0) {
+
+    audio.play(SND_KNIFE, 0.65f, 0.0f, katana ? (stage == 2 ? 0.72f : (stage == 1 ? 1.10f : 1.0f)) : 1.0f);
+    if (nHits > 0) {
+        const int victims = stage == 2 ? nHits : 1;            // only the finisher cleaves
         hfx.srcTag = katana ? "KATANA" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
-        damageEnemy(enemies[best], (katana ? 200.0f : 220.0f) * powerupDamageMul(), false, enemies[best].pos + Vec3(0, 1.2f, 0));
+        for (int k = 0; k < victims; k++) {
+            Enemy& e = enemies[hits[k].idx];
+            float fall = stage == 2 ? (k == 0 ? 1.0f : (k == 1 ? 0.8f : 0.6f)) : 1.0f;
+            float dmg = baseDmg * dmgMul * fall;
+            const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST || (e.type == ET_BOSS && !e.zombie);
+            if (katana && big) dmg *= 1.5f;                       // the blade is the answer to the big ones
+            damageEnemy(e, dmg * powerupDamageMul(), false, e.pos + Vec3(0, 1.2f, 0), true);
+            if (katana && stage == 2 && e.alive) {
+                e.hurtT = std::max(e.hurtT, 0.35f);               // finisher stagger
+                if (e.zKind == ZK_TANK && e.atkKind == 2) { e.atkKind = 3; e.atkT = 1.1f; e.tele = 0; }   // stop the charge
+            }
+        }
         hfx.srcTag = nullptr;
         hitmarker = 0.22f;
         hitmarkerHead = false;
+        if (katana) {
+            katanaChain = (stage + 1) % 3;                        // finisher loops back to the first slash
+            katanaChainT = 0.75f;
+        }
+    } else if (katana) {
+        katanaChain = 0;
+        katanaChainT = 0;
     }
 }
 
@@ -1325,10 +1475,14 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
 }
 
-void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos) {
+void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee) {
     if (!e.alive) return;
-    if (net.active() && !net.isHost()) net.hitBot(e.netId, dmg, head);
-    dmg = enemyIncomingDamage(e, dmg, head);             // armor / tank shrug / insta-kill (enemy_types.cpp; the host applies it to the raw LAN hit)
+    // LAN: the host applies armor / insta-kill to the raw hit. Melee ignores armor, so send the
+    // pre-scaled number (armorMul is deterministic for a replicated enemy type) and the host's
+    // multiplication lands on the blade damage exactly.
+    float netDmg = (melee && e.armorMul > 0.001f) ? dmg / e.armorMul : dmg;
+    if (net.active() && !net.isHost()) net.hitBot(e.netId, netDmg, head);
+    dmg = enemyIncomingDamage(e, dmg, head, melee);      // armor / tank shrug / insta-kill (enemy_types.cpp; the host applies it to the raw LAN hit)
     e.health -= dmg;
     e.hitFlash = 0.12f;
     addImpact(hitPos, normalize(hitPos - cameraPos()), true, dmg, head);
@@ -1439,6 +1593,21 @@ void Game::updateGrenades(float dt) {
                     float rr = 0.55f * sc;
                     if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
                 }
+            }
+            if (boom && g.armDist > 0.0f && length(at - g.origin) < g.armDist) {
+                // not armed yet (M320: 3 m): the round thumps off and does nothing
+                g.alive = false;
+                audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f);
+                for (int i = 0; i < 4; i++) {
+                    Particle p;
+                    p.pos = at; p.vel = Vec3(rndRange(-0.8f, 0.8f), rndRange(0.2f, 1.2f), rndRange(-0.8f, 0.8f));
+                    p.color = Vec3(0.55f, 0.55f, 0.52f);
+                    p.life = p.maxLife = rndRange(0.4f, 0.8f);
+                    p.size0 = 0.10f; p.size1 = 0.38f; p.alpha = 0.40f; p.additive = 0;
+                    fx.ps.push_back(p);
+                }
+                addFeed("40MM DUD - NOT ARMED INSIDE 3 M", Vec3(1.0f, 0.78f, 0.35f));
+                continue;
             }
             if (boom || g.fuse <= 0.0f) {
                 g.alive = false;

@@ -126,11 +126,11 @@ void Game::buildLevelStreet() {
         k.wall(MAT_CONCRETE, false, 24.75f, -15.0f, -5.0f, 0.5f, 0, 5.5f, wc, {{-12.5f, -11.0f, 1.0f, 2.3f}, {-8.5f, -7.0f, 1.0f, 2.3f}, {-13.0f, -11.5f, 4.2f, 5.2f}, {-8.5f, -7.0f, 4.2f, 5.2f}}, 2.4f, true, {0.6f, 0.58f, 0.54f});
         // first-floor slab with stairwell hole
         k.box(MAT_CONCRETE, {16.9f, 3.05f, -10.0f}, {11.8f, 0.3f, 10.0f}, {0.62f, 0.60f, 0.57f}, true);
-        k.box(MAT_CONCRETE, {23.9f, 3.05f, -7.35f}, {2.2f, 0.3f, 4.7f}, {0.62f, 0.60f, 0.57f}, true);
-        k.stairs(MAT_CONCRETE, {23.7f, 0, -14.3f}, 2, 1.6f, 3.2f, {0.66f, 0.64f, 0.60f}, true);
+        k.box(MAT_CONCRETE, {23.9f, 3.05f, -6.94f}, {2.2f, 0.3f, 3.88f}, {0.62f, 0.60f, 0.57f}, true);
+        k.stairs(MAT_CONCRETE, {23.7f, 0, -13.5f}, 2, 1.6f, 3.2f, {0.66f, 0.64f, 0.60f}, true);
         // partitions
         k.wall(MAT_CONCRETE, false, 18.0f, -14.5f, -5.5f, 0.25f, 0, 2.9f, {0.78f, 0.74f, 0.66f}, {{-11.0f, -9.0f, 0, 2.3f}}, 2.0f, false);
-        k.wall(MAT_CONCRETE, true, -10.0f, 11.5f, 24.5f, 0.25f, 3.2f, 5.5f, {0.78f, 0.74f, 0.66f}, {{16.0f, 18.0f, 3.2f, 5.3f}}, 2.0f, false);
+        k.wall(MAT_CONCRETE, true, -10.0f, 11.5f, 22.6f, 0.25f, 3.2f, 5.5f, {0.78f, 0.74f, 0.66f}, {{16.0f, 18.0f, 3.2f, 5.3f}}, 2.0f, false);
         // roof slab + parapets with a gap for the stairs
         k.box(MAT_CONCRETE, {18.0f, 5.65f, -10.0f}, {14.5f, 0.3f, 10.5f}, {0.66f, 0.64f, 0.60f}, true);
         const float rt = 5.8f, ph = 0.5f;
@@ -252,13 +252,13 @@ void Game::buildLevelStreet() {
         k.sandbagWall({tx - 2.0f, 5.25f, tz - 2.0f}, {tx + 2.0f, 5.25f, tz - 2.0f}, 3);
         k.sandbagWall({tx - 2.0f, 5.25f, tz - 2.0f}, {tx - 2.0f, 5.25f, tz + 1.6f}, 3);
         k.sandbagWall({tx + 2.0f, 5.25f, tz - 2.0f}, {tx + 2.0f, 5.25f, tz + 1.0f}, 3);
-        k.box(MAT_METAL, {tx, 7.4f, tz}, {5.0f, 0.2f, 5.0f}, {0.48f, 0.5f, 0.52f}, true);
-        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) k.tube(MAT_METAL, {tx + sx * 2.1f, 5.3f, tz + sz * 2.1f}, {tx + sx * 2.1f, 7.4f, tz + sz * 2.1f}, 0.06f, {0.4f, 0.42f, 0.44f}, false, 6);
+        k.box(MAT_METAL, {tx, 7.55f, tz}, {5.0f, 0.2f, 5.0f}, {0.48f, 0.5f, 0.52f}, true);
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) k.tube(MAT_METAL, {tx + sx * 2.1f, 5.3f, tz + sz * 2.1f}, {tx + sx * 2.1f, 7.55f, tz + sz * 2.1f}, 0.06f, {0.4f, 0.42f, 0.44f}, false, 6);
         // searchlight
         k.lathe(MAT_METAL, Mat4::translation({tx + 1.0f, 5.4f, tz}) * Mat4::rotationX(-0.4f), {LP(0, 0, true), LP(0.3f, 0, true), LP(0.34f, 0.5f), LP(0.34f, 0.7f, true), LP(0, 0.7f, true)}, 14, {0.3f, 0.32f, 0.34f}, 1.0f);
         lamps.push_back({{tx, 6.9f, tz + 1.5f}, {0.9f, 0.85f, 0.7f}});
         // stairs from the south side (foot at z=-20.8 -> lands on the platform edge z=-27.9)
-        k.stairs(MAT_CONCRETE, {tx, 0, tz + 9.2f}, 3, 1.6f, 5.2f, {0.6f, 0.6f, 0.58f}, true, 0.40f, 0.31f);
+        k.stairs(MAT_CONCRETE, {tx, 0, tz + 9.2f}, 3, 1.6f, 5.25f, {0.6f, 0.6f, 0.58f}, true, 0.40f, 0.31f);
     }
 
     // ---------------------------------------------------------------- CONTAINER YARDS with stairs (2-high)
@@ -277,7 +277,7 @@ void Game::buildLevelStreet() {
         k.container({31.0f, 1.3f, 4.1f}, PI * 0.5f, cF);
         k.container({31.0f, 3.9f, -2.0f}, PI * 0.5f, cB);
         k.stairs(MAT_METAL, {26.0f, 0, 6.2f}, 0, 1.5f, 2.6f, {0.5f, 0.52f, 0.54f}, true);
-        k.stairs(MAT_METAL, {31.0f, 2.6f, 2.9f}, 3, 1.5f, 2.6f, {0.5f, 0.52f, 0.54f}, true);
+        k.stairs(MAT_METAL, {31.0f, 2.6f, 4.85f}, 3, 1.5f, 2.6f, {0.5f, 0.52f, 0.54f}, true);
         k.container({14.0f, 1.3f, -23.0f}, 0.0f, cD);
         k.container({14.0f, 3.9f, -23.0f}, 0.0f, cC);
         k.container({9.0f, 1.3f, 29.5f}, 0.3f, cA);

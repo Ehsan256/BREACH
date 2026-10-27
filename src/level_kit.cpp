@@ -1,5 +1,6 @@
 #include "level_kit.h"
 #include <cmath>
+#include <cstdlib>
 #include <algorithm>
 #include <functional>
 
@@ -431,22 +432,52 @@ void LevelKit::wall(int mat, bool alongX, float fixed, float from, float to, flo
     }
 }
 
-float LevelKit::stairs(int mat, Vec3 foot, int dir, float width, float rise, Vec3 color, bool rails, float tread, float maxRiser) {
+std::vector<StairRec> g_stairRecs;
+
+float LevelKit::stairs(int mat, Vec3 foot, int dir, float width, float rise, Vec3 color, bool rails, float tread, float maxRiser,
+                       float landing, float landingBottom) {
     int n = std::max(1, (int)std::ceil(rise / maxRiser - 1e-4f));
     float riser = rise / n;
     Vec3 along = dir == 0 ? Vec3(1, 0, 0) : dir == 1 ? Vec3(-1, 0, 0) : dir == 2 ? Vec3(0, 0, 1) : Vec3(0, 0, -1);
     Vec3 across(-along.z, 0, along.x);
+    bool alongX = dir <= 1;
     for (int k = 1; k <= n; k++) {
         float top = foot.y + riser * k;
         float bottom = foot.y;
         Vec3 cen = foot + along * (tread * (k - 0.5f));
-        Vec3 sz(dir <= 1 ? tread : width, top - bottom, dir <= 1 ? width : tread);
+        Vec3 sz(alongX ? tread : width, top - bottom, alongX ? width : tread);
         Vec3 shade = color * (0.92f + 0.08f * ((k & 1) ? 1.0f : 0.0f));
         box(mat, Vec3(cen.x, bottom + (top - bottom) * 0.5f, cen.z), sz, shade, true, 1.2f);
     }
     float run = tread * n;
+    float topY = foot.y + rise;
+    const float slabT = 0.3f, lip = 0.003f;       // landings sit a hair above the floor they meet (no z-fight), well under any step tolerance
+    // top landing: collider + visual slab, top flush with the upper floor
+    if (landing > 0.01f) {
+        Vec3 cen = foot + along * (run + landing * 0.5f);
+        Vec3 sz(alongX ? landing : width, slabT, alongX ? width : landing);
+        box(mat, Vec3(cen.x, topY + lip - slabT * 0.5f, cen.z), sz, color * 0.97f, true, 1.2f);
+    }
+    if (landingBottom > 0.01f && foot.y > 0.05f) {          // on the ground the floor itself is the landing
+        Vec3 cen = foot - along * (landingBottom * 0.5f);
+        Vec3 sz(alongX ? landingBottom : width, slabT, alongX ? width : landingBottom);
+        box(mat, Vec3(cen.x, foot.y + lip - slabT * 0.5f, cen.z), sz, color * 0.97f, true, 1.2f);
+    }
+    // readability: worn white nosing on the last tread (concrete), dark grating bands every 6 steps (metal)
+    if (mat == MAT_METAL) {
+        for (int k = 6; k < n; k += 6) {
+            Vec3 cen = foot + along * (tread * (k - 0.5f));
+            Vec3 sz(alongX ? tread * 0.7f : width * 0.9f, 0.012f, alongX ? width * 0.9f : tread * 0.7f);
+            box(MAT_WHITE, Vec3(cen.x, foot.y + riser * k + 0.006f, cen.z), sz, Vec3(0.14f, 0.15f, 0.16f), false, 1.0f);
+        }
+    } else {
+        Vec3 cen = foot + along * (tread * (n - 1) + 0.05f);
+        Vec3 sz(alongX ? 0.09f : width, 0.012f, alongX ? width : 0.09f);
+        box(MAT_WHITE, Vec3(cen.x, topY + 0.006f, cen.z), sz, Vec3(0.85f, 0.84f, 0.78f), false, 1.0f);
+    }
     if (rails) {
         Vec3 rc(0.36f, 0.38f, 0.40f);
+        float endRun = run + (landing > 0.01f ? landing - 0.04f : -tread * 0.5f);   // rail runs on across the landing
         for (int s = -1; s <= 1; s += 2) {
             Vec3 off = across * (s * (width * 0.5f - 0.04f));
             Vec3 a = foot + off + Vec3(0, 1.0f + riser * 0.5f, 0) + along * (tread * 0.5f);
@@ -457,9 +488,25 @@ float LevelKit::stairs(int mat, Vec3 foot, int dir, float width, float rise, Vec
                 float top = foot.y + riser * std::max(k, 1);
                 tube(MAT_METAL, Vec3(pb.x, top, pb.z), Vec3(pb.x, top + 1.0f, pb.z), 0.025f, rc, false, 6);
             }
+            if (landing > 0.01f) {
+                Vec3 p0 = foot + off + along * (run - tread * 0.5f) + Vec3(0, rise, 0);       // last tread rail post
+                Vec3 p1 = foot + off + along * endRun + Vec3(0, rise, 0);
+                float L = endRun - (run - tread * 0.5f);
+                tube(MAT_METAL, p0 + Vec3(0, 1.0f, 0), p1 + Vec3(0, 1.0f, 0), 0.03f, rc, false, 8);
+                int posts = std::max(1, (int)std::ceil(L / 1.4f));
+                for (int i = 1; i <= posts; i++) {
+                    Vec3 pp = p0 + (p1 - p0) * ((float)i / posts);
+                    tube(MAT_METAL, pp, pp + Vec3(0, 1.0f, 0), 0.025f, rc, false, 6);
+                }
+                // return: the rail turns 0.4 m inward at the far end of the landing (middle stays open to walk off)
+                Vec3 pr = p1 - across * (s * 0.4f);
+                tube(MAT_METAL, p1 + Vec3(0, 1.0f, 0), pr + Vec3(0, 1.0f, 0), 0.03f, rc, false, 8);
+                tube(MAT_METAL, pr, pr + Vec3(0, 1.0f, 0), 0.025f, rc, false, 6);
+            }
         }
     }
-    return run;
+    g_stairRecs.push_back({foot, dir, width, rise, run, landing, landingBottom, n, tread});
+    return run + std::max(0.0f, landing);
 }
 
 void LevelKit::railing(Vec3 a, Vec3 b, float h, Vec3 color, bool collide) {

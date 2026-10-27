@@ -5,14 +5,17 @@
 
 enum Action {
     ACT_FORWARD = 0, ACT_BACK, ACT_LEFT, ACT_RIGHT, ACT_JUMP, ACT_CROUCH, ACT_SPRINT,
-    ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_FIRE, ACT_AIM, ACT_COUNT
+    ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_FIRE, ACT_AIM,
+    ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP,   // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
+    ACT_COUNT
 };
 
 struct Settings {
     // controls
     float sens = 1.0f;              // mouse sensitivity multiplier (1.0 = the original 0.0022 rad / count); ADS scaling stays multiplicative
     bool invertY = false;
-    int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/};
+    int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
+                        'X', 'I', 'B', 'N', 'H'};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
@@ -26,6 +29,7 @@ struct Settings {
     float chSize = 1.0f;            // crosshair size multiplier (0.5..2)
     bool showDamageNumbers = true;  // read by the hit-feedback code
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
+    int primary = -1;               // ARSENAL: weapon you deploy with (0..9), -1 = default; --weapon N overrides it for one run
 };
 
 extern Settings g_set;
@@ -57,7 +61,8 @@ struct MenuUi {
     int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS
     int row = 0;                    // selected row (-1 = tab bar on the settings page)
     int tab = 0;                    // settings tab: 0 CONTROLS, 1 AUDIO, 2 VIDEO, 3 GAMEPLAY
-    int rowMem[4] = {0, 0, 0, 0};   // remembered row per page when going back
+    int arsSel = 0;                 // ARSENAL page: highlighted weapon
+    int rowMem[5] = {0, 0, 0, 0, 0};   // remembered row per page when going back
     bool capturing = false;         // waiting for a key to bind
     int capRow = -1;
     int drag = -1;                  // slider row being dragged

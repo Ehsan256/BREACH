@@ -23,7 +23,8 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'I'; g_set.key[ACT_RELOAD] = 'T'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'T'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
     g_set = Settings();
@@ -157,6 +158,22 @@ int Game::runSettingsTests() {
             report(on ? "auto reload ON: an empty magazine reloads by itself" : "auto reload OFF: an empty magazine stays empty until R", on ? reloaded : !reloaded);
         }
         g_set = Settings();
+    }
+
+    // new bindings + the ARSENAL primary weapon
+    {
+        Settings d;
+        report("new bindings default to X (weapon menu), I (inspect), B (optic), N (suppressor), H (grip); primary defaults to -1",
+               d.key[ACT_WEAPON_MENU] == 'X' && d.key[ACT_INSPECT] == 'I' && d.key[ACT_OPTIC] == 'B' && d.key[ACT_SUPPRESSOR] == 'N' && d.key[ACT_GRIP] == 'H' && d.primary == -1);
+        g_set = Settings();
+        g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7;
+        settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
+        bool rt = g_set.key[ACT_WEAPON_MENU] == 'Z' && g_set.key[ACT_OPTIC] == 'O' && g_set.primary == 7 && g_set.key[ACT_INSPECT] == 'I';
+        FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
+        settingsLoadFrom(tmp);
+        report("new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X",
+               rt && g_set.primary == 9 && g_set.key[ACT_WEAPON_MENU] == 'X');
+        DeleteFileA(tmp.c_str());
     }
 
     g_set = saved;

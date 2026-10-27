@@ -8,6 +8,9 @@
 
 // Zombie mode: shambling melee hostiles that only ever walk toward the nearest living player,
 // claw at them when in reach and soak damage. Round difficulty comes from wave.
+static const float SPITTER_MAX_DY = 8.0f;        // a spitter does not lob acid at a target more than ~8 m above / below it
+static const float TANK_CHARGE_MAX_DY = 1.5f;    // a tank charge stops when the target's feet differ by more than this (floor change)
+
 // Special zombies (plan 5.3): SPITTER (ranged acid glob), TANK (charges, shrugs body shots), EXPLODER (swells, blows up).
 // Unlock schedule (zombie rounds):  runner 3, brute 5 (unchanged) | spitter 4 | exploder 6 | tank 8
 float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then +20% of the current health every wave
@@ -216,6 +219,10 @@ void Game::zombieThink(Enemy& e, float dt) {
                 if (sl > 0.001f) side = side / sl;
                 moveCircle(e.pos, 0.34f, side * (0.6f * std::sin(gameTime * 2.1f + e.seed) * dt), 1.82f);
             }
+        } else if (!canMelee(e.pos, e.scale, tpos, reach)) {
+            // roof / wall between us: hold at the base instead of clawing through the slab, and groan up at the target
+            e.attackT = 0.3f;
+            if (e.groanT > 2.4f) e.groanT = rndRange(0.5f, 2.4f);
         } else if (e.attackT <= 0.0f) {
             e.attackT = e.zKind == 2 ? 1.5f : (e.zKind == 1 ? 0.95f : 1.15f);
             e.swingT = 0.3f;
@@ -254,6 +261,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         e.attackT = cd;
         e.swingT = swing;
         if (e.passive) return;
+        if (!canMelee(e.pos, e.scale, tpos, 2.45f)) return;      // never through a floor / wall (all specials share this)
         dmg *= difficultyDamage;
         if (localTarget) damagePlayer(dmg, e.pos);
         else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
@@ -280,7 +288,8 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             return;
         }
         e.tele = 0;
-        if (los && dist > 6.0f && dist < 26.0f && e.atkCd <= 0.0f && e.hurtT <= 0.25f && !e.passive) {
+        // dy limit: a street spitter cannot lob onto a 12 m roof (the arc would land short and the pool is wasted)
+        if (los && dist > 6.0f && dist < 26.0f && std::fabs(tpos.y - e.pos.y) < SPITTER_MAX_DY && e.atkCd <= 0.0f && e.hurtT <= 0.25f && !e.passive) {
             e.atkT = 0.75f;
             audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f, 0), cameraPos(), cameraRight(), 0.35f, 1.5f);
             return;
@@ -304,6 +313,10 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             e.atkT -= dt;
             e.tele = clampf(1.0f - e.atkT / WINDUP, 0.0f, 1.0f);
             if (e.atkT > 0.3f) e.atkAim = tpos;
+            if (std::fabs(tpos.y - e.pos.y) > TANK_CHARGE_MAX_DY) {         // target changed floor during the roar: cancel
+                e.atkKind = 0; e.atkT = 0; e.tele = 0; e.atkCd = rndRange(2.0f, 3.5f);
+                return;
+            }
             Vec3 lk = e.atkAim - e.pos; lk.y = 0;
             if (length2(lk) > 0.01f) e.yaw = std::atan2(-lk.x, -lk.z);
             if (e.atkT <= 0.0f) {
@@ -319,7 +332,11 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             aiAccelerate(e, ch * CHARGE_SPEED * difficultySpeed, dt);
             e.stepped = true;
             e.curSpd = CHARGE_SPEED;
-            if (e.healCd <= 0.0f && dist < 2.1f) {                         // slams into the target
+            if (std::fabs(tpos.y - e.pos.y) > TANK_CHARGE_MAX_DY) {         // target is on another floor now (stairs / roof): stop, do not run into the wall
+                e.atkKind = 3; e.atkT = 0.7f; e.tele = 0; e.atkCd = rndRange(3.0f, 5.0f);
+                return;
+            }
+            if (e.healCd <= 0.0f && dist < 2.1f && std::fabs(tpos.y - e.pos.y) < 1.35f) {   // same storey: no slamming through the slab
                 e.healCd = 1.0f;
                 if (!e.passive) {
                     float dmg = 36.0f * difficultyDamage;
@@ -345,7 +362,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         }
         // walking
         bool los = dist < 40.0f && lineOfSight(eye, teye);
-        if (los && dist > 7.0f && dist < 24.0f && e.atkCd <= 0.0f && !e.passive) {
+        if (los && dist > 7.0f && dist < 24.0f && e.atkCd <= 0.0f && !e.passive && std::fabs(tpos.y - e.pos.y) <= TANK_CHARGE_MAX_DY) {
             e.atkKind = 1; e.atkT = WINDUP; e.atkAim = tpos;
             audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 2.0f, 0), cameraPos(), cameraRight(), 1.0f, 0.55f);
             return;
@@ -449,7 +466,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             if (e.atkT <= 0.0f) volatileBlast(e);
             return;
         }
-        if (dist < 1.7f && !e.passive) {
+        if (dist < 1.7f && !e.passive && std::fabs(tpos.y - e.pos.y) < 1.35f) {   // no detonation against the roof underside
             e.atkT = 0.12f;
             audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.4f, 0), cameraPos(), cameraRight(), 0.6f, 1.9f);
             return;

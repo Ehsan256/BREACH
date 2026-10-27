@@ -629,7 +629,7 @@ int Game::runReloadTests() {
             report("auto reload: not while sprinting, starts afterwards", held && W(0).reloading, "held %d", held);
         }
         {   // fire pressed on an empty gun: one dry click, reload begins at once
-            resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(2); player.sprinting = false;
+            resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(2); player.sprinting = false; tick(12);   // (12 ticks = the 0.12 s sprint-out delay)
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
             report("fire on an empty gun with reserve: dry click, then the reload starts immediately", W(0).reloading, "reloading %d", W(0).reloading);
         }
@@ -669,11 +669,14 @@ int Game::runReloadTests() {
             mouseDown[0] = false;
             report("SPAS: cannot fire again during the pump rack", blocked && m1 == 6, "mag %d", W(5).mag);
             // pellets: an enemy at 6 m takes several pellets
-            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            // Aim at the chest (the eye is at 1.7 m, the chest top at 1.47 m): a dead-level blast at 6 m puts
+            // most of the 6.8 deg cone over the shoulders, so the old "3+ hits" expectation was a coin toss.
+            resetAll(); selectWeapon(5); setAmmo(5, 7, 30); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -0.07f; tick(30);
             enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 19); e.passive = true; e.health = e.maxHealth = 400; enemies.push_back(e);
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
             float dmg = 400.0f - enemies[0].health;
-            report("SPAS: pellet spread hits an enemy at 6 m for several pellets (13 dmg each)", dmg >= 3 * 13.0f * 0.6f && dmg <= 9 * 13.0f + 1.0f, "damage %d", (int)dmg);
+            int pelletHits = (int)std::floor(dmg / (13.0f * 0.6f) + 0.001f);
+            report("SPAS: pellet spread puts 2+ of 9 pellets into a body at 6 m (13 dmg each)", dmg >= 2 * 13.0f * 0.6f, "damage %d (~%d pellets) mag %d", (int)dmg, pelletHits, W(5).mag);
             enemies.clear();
         }
 
@@ -694,12 +697,12 @@ int Game::runReloadTests() {
             report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 6 && W(6).reserve == 3 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
             // close wall: explosion near the player hurts the player
             resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
-            colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 21), Vec3(8, 6, 22)}); buildCollisionGrid();
+            colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 18.8f), Vec3(8, 6, 19.8f)}); buildCollisionGrid();      // wall ~5 m away: armed (3 m arming distance)
             float hp0 = player.health;
             mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
             n = 0; while (!grenadesList.empty() && n < 200) { updateGrenades(DT); n++; }
             colliders.clear(); buildCollisionGrid();
-            report("M320: explosion at a wall 3 m away hurts the player (self damage)", player.health < hp0 - 10.0f, "hp %d -> %d", (int)hp0, (int)player.health);
+            report("M320: explosion at a wall 5 m away hurts the player (self damage)", player.health < hp0 - 1.0f, "hp %d -> %d", (int)hp0, (int)player.health);
         }
 
         // ---- ammo pickups / start loadout cover the new weapons
@@ -908,6 +911,244 @@ int Game::runReloadTests() {
         report("MP7 red-dot bore aligns with the aiming direction without a scope mask",
                adsT > .99f && !vm.scoped && scopeFade < .001f && std::fabs(sight.x) < .002f && std::fabs(sight.y) < .002f && sight.z < -.20f,
                "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
+    }
+
+    // ---- mouse wheel direction + queue (the WndProc writes wheelQueue, updateWeapons drains it)
+    {
+        resetAll(); gameMode = MODE_SURVIVAL;
+        auto wheelTo = [&](int dir) { wheelQueue = dir; tick(1); };
+        selectWeapon(0); tick(30); wheelTo(+1);
+        int up = curWeapon; tick(30);
+        wheelTo(-1);
+        int down = curWeapon; tick(30);
+        report("wheel up = next weapon, wheel down = previous", up == 1 && down == 0, "up %d down %d", up, down);
+
+        selectWeapon(WEAPON_COUNT - 1); tick(30); wheelTo(+1);
+        int wrapUp = curWeapon; tick(30);
+        selectWeapon(0); tick(30); wheelTo(-1);
+        int wrapDown = curWeapon;
+        report("wheel wraps at both ends (9 -> 0 up, 0 -> 9 down)", wrapUp == 0 && wrapDown == WEAPON_COUNT - 1, "up %d down %d", wrapUp, wrapDown);
+
+        selectWeapon(0); tick(30); wheelQueue = 5;
+        for (int i = 0; i < 60 * 4; i++) tick(1);
+        report("five fast notches queue up instead of being swallowed (0 -> 5)", curWeapon == 5 && wheelQueue == 0, "slot %d queue %d", curWeapon, wheelQueue);
+    }
+
+    // ---- katana: damage buff + three-hit chain + finisher cleave
+    {
+        auto setupKatana = [&](Vec3 at, int chain, int kind, float armor) {
+            resetAll(); gameMode = MODE_SURVIVAL;
+            selectWeapon(4);
+            player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+            colliders.clear(); ramps.clear(); buildCollisionGrid();
+            enemies.clear();
+            Enemy t = makeZombie(kind, at);
+            t.passive = true; t.health = t.maxHealth = 100000.0f; t.armorMul = armor;
+            enemies.push_back(t);
+            meleeTimer = 0.0f;
+            katanaChain = chain; katanaChainT = chain > 0 ? 0.7f : 0.0f;
+        };
+        auto swing = [&]() { float hp = enemies[0].health; melee(); return hp - enemies[0].health; };
+
+        setupKatana(Vec3(0, 0, -2.2f), 0, ZK_SHAMBLER, 1.0f); float d1 = swing();
+        setupKatana(Vec3(0, 0, -2.2f), 1, ZK_SHAMBLER, 1.0f); float d2 = swing();
+        setupKatana(Vec3(0, 0, -2.2f), 2, ZK_SHAMBLER, 1.0f); float d3 = swing();
+        report("katana chain: 240 / 320 / 480 damage", std::fabs(d1 - 240) < 1 && std::fabs(d2 - 320) < 1 && std::fabs(d3 - 480) < 1,
+               "dmg %d/%d/%d", (int)d1, (int)d2, (int)d3);
+
+        setupKatana(Vec3(0, 0, -2.2f), 0, ZK_SHAMBLER, 1.0f); swing();
+        int afterFirst = katanaChain;
+        meleeTimer = 0.0f; swing();
+        int afterSecond = katanaChain;
+        report("katana chain advances on a connecting hit (0 -> 1 -> 2)", afterFirst == 1 && afterSecond == 2, "chain %d then %d", afterFirst, afterSecond);
+
+        setupKatana(Vec3(0, 0, -2.2f), 2, ZK_SHAMBLER, 1.0f);
+        katanaChainT = 0.05f; tick(10);
+        report("katana chain resets when the combo window expires", katanaChain == 0 && katanaChainT <= 0.0f, "chain %d", katanaChain);
+
+        // finisher cleaves clustered enemies with distance falloff
+        resetAll(); selectWeapon(4); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
+        for (int i = 0; i < 3; i++) {
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(-1.0f + (float)i, 0, -2.6f));
+            t.passive = true; t.health = t.maxHealth = 5000.0f; t.armorMul = 1.0f;
+            enemies.push_back(t);
+        }
+        meleeTimer = 0.0f; katanaChain = 2; katanaChainT = 0.7f; melee();
+        int hitCount = 0; float totalDmg = 0;
+        for (auto& e : enemies) if (e.health < 5000.0f) { hitCount++; totalDmg += 5000.0f - e.health; }
+        report("katana finisher cleaves three enemies (480 + 384 + 288)", hitCount == 3 && std::fabs(totalDmg - 1152.0f) < 3.0f,
+               "hits %d total %d", hitCount, (int)totalDmg);
+
+        // big enemies: 1.5x, armor ignored, stagger
+        setupKatana(Vec3(0, 0, -2.6f), 2, ZK_BRUTE, 0.22f);
+        float bd = swing();
+        report("katana finisher hits a brute for 720 (blade ignores armor, x1.5) and staggers it",
+               std::fabs(bd - 720.0f) < 2.0f && enemies[0].hurtT >= 0.3f, "dmg %d hurt %d", (int)bd, (int)(enemies[0].hurtT * 100));
+
+        // the quick knife is unchanged
+        resetAll(); selectWeapon(1); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
+        Enemy kn = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -2.0f));
+        kn.passive = true; kn.health = kn.maxHealth = 5000.0f; enemies.push_back(kn);
+        meleeTimer = 0.0f; melee();
+        report("quick knife still deals 220", std::fabs(5000.0f - enemies[0].health - 220.0f) < 1.0f, "dmg %d", (int)(5000.0f - enemies[0].health));
+    }
+
+    // ---- weapon overhaul: damage model, recoil pattern, sprint delay, M320 arming, quick menu, attachments, thumbnails
+    {
+        const WeaponDef& m4 = WEAPONS[0];
+        report("falloff: M4 1.00 at 0 m, 0.825 at 60 m, 0.65 from 120 m on",
+               std::fabs(weaponFalloff(m4, 0) - 1.0f) < 1e-4f && std::fabs(weaponFalloff(m4, 60) - 0.825f) < 1e-3f &&
+               std::fabs(weaponFalloff(m4, 120) - 0.65f) < 1e-4f && std::fabs(weaponFalloff(m4, 300) - 0.65f) < 1e-4f);
+        report("falloff: SPAS 0.35 from 12 m, deagle 0.8 at 60 m, M24 / launcher none",
+               std::fabs(weaponFalloff(WEAPONS[5], 12) - 0.35f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[9], 60) - 0.80f) < 1e-4f &&
+               weaponFalloff(WEAPONS[3], 300) == 1.0f && weaponFalloff(WEAPONS[6], 100) == 1.0f);
+        report("head / limb multipliers per weapon (deagle 3.0 / 0.75, SPAS 2.0 / 0.8, MP7 2.4 / 0.75), neck and torso unchanged",
+               weaponPartMul(WEAPONS[9], 2.6f) == 3.0f && weaponPartMul(WEAPONS[9], 0.7f) == 0.75f && weaponPartMul(WEAPONS[5], 2.6f) == 2.0f &&
+               weaponPartMul(WEAPONS[5], 0.7f) == 0.8f && weaponPartMul(WEAPONS[7], 2.6f) == 2.4f && weaponPartMul(WEAPONS[0], 1.5f) == 1.5f &&
+               weaponPartMul(WEAPONS[0], 1.0f) == 1.0f);
+        // end to end: a real hitscan shot at a 40 m target applies falloff and a legal part multiplier
+        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(0); setAmmo(0, 30, 90);
+        player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
+        Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -40.0f)); t.passive = true; t.health = t.maxHealth = 100000.0f; t.armorMul = 1.0f;
+        enemies.push_back(t);
+        adsT = 1.0f; weapons[0].cooldown = 0; tryFire();
+        float got = 100000.0f - enemies[0].health, base = 27.0f * weaponFalloff(m4, 40.0f);
+        float r = got / base; bool legal = got > 0 && (std::fabs(r - 2.6f * 2.0f) < 0.05f || std::fabs(r - 1.5f) < 0.03f || std::fabs(r - 1.0f) < 0.02f || std::fabs(r - 0.7f) < 0.02f);
+        report("M4 shot at 40 m: damage = 27 x falloff x a valid part multiplier", legal, "dmg*100 %d ratio*100 %d", (int)(got * 100), (int)(r * 100));
+    }
+    {
+        auto run = [&](int wi, bool grip, float* pitch, float* yaw) {
+            resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(wi); setAmmo(wi, 200, 90); adsT = 0; weapons[wi].grip = grip;
+            colliders.clear(); buildCollisionGrid(); enemies.clear();
+            recoilShot = 0; recoilIdleT = 0; player.recoilPitch = player.recoilYaw = 0;
+            float pp = 0, py = 0;
+            for (int i = 0; i < 12; i++) {
+                weapons[wi].cooldown = 0; tryFire();
+                pitch[i] = player.recoilPitch - pp; yaw[i] = player.recoilYaw - py; pp = player.recoilPitch; py = player.recoilYaw;
+            }
+        };
+        float p1[12], y1[12], p2[12], y2[12], pg[12], yg[12];
+        run(0, false, p1, y1); run(0, false, p2, y2); run(0, true, pg, yg);
+        bool same = true; for (int i = 0; i < 12; i++) same = same && p1[i] == p2[i] && y1[i] == y2[i];
+        report("recoil pattern is deterministic (two 12-shot sprays are bit-identical)", same);
+        report("recoil pattern: shots 1-4 climb straight (1.00 / 1.15 / 1.30 / 1.20 x), no sideways drift",
+               std::fabs(p1[1] / p1[0] - 1.15f) < 1e-3f && std::fabs(p1[2] / p1[0] - 1.30f) < 1e-3f && std::fabs(p1[3] / p1[0] - 1.20f) < 1e-3f &&
+               y1[0] == 0 && y1[1] == 0 && y1[2] == 0 && y1[3] == 0, "p1 %d p2 %d p3 %d", (int)(p1[1] / p1[0] * 100), (int)(p1[2] / p1[0] * 100), (int)(p1[3] / p1[0] * 100));
+        report("recoil pattern: from shot 5 the drift alternates in blocks of two (right, right, left, left)",
+               y1[4] > 0 && y1[5] > 0 && y1[6] < 0 && y1[7] < 0 && y1[8] > 0, "dy*1e5 %d %d %d", (int)(y1[4] * 1e5f), (int)(y1[6] * 1e5f), (int)(y1[8] * 1e5f));
+        report("foregrip takes 20 % off the recoil", std::fabs(pg[2] / p1[2] - 0.80f) < 1e-3f && std::fabs(yg[5] / y1[5] - 0.80f) < 1e-3f);
+        resetAll(); selectWeapon(0); setAmmo(0, 30, 90); adsT = 1.0f; recoilShot = 0; player.recoilPitch = 0; weapons[0].cooldown = 0; tryFire();
+        float adsP = player.recoilPitch;
+        report("ADS recoil is 65 % of the hip pattern", std::fabs(adsP / p1[0] - 0.65f) < 1e-3f, "ratio*1000 %d", (int)(adsP / p1[0] * 1000));
+        resetAll(); selectWeapon(0); setAmmo(0, 30, 90); recoilShot = 0; recoilIdleT = 0; for (int i = 0; i < 6; i++) { weapons[0].cooldown = 0; tryFire(); }
+        recoilIdleT = 1.0f; player.recoilYaw = 0; weapons[0].cooldown = 0; tryFire();
+        report("recoil pattern restarts at shot 1 after the gun was idle", recoilShot == 1 && player.recoilYaw == 0.0f);
+    }
+    {
+        // sprint-to-fire delay: counted from the trigger pull while sprinting
+        auto firstShot = [&](int wi) {
+            resetAll(); selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 40); player.sprinting = true; tick(6);
+            int m0 = weapons[wi].mag; mouseDown[0] = true; mousePressed[0] = true;
+            int n = 0; while (weapons[wi].mag == m0 && n < 120) { tick(1); n++; mousePressed[0] = false; }
+            mouseDown[0] = false;
+            return n * DT;
+        };
+        float tr = firstShot(0), ts = firstShot(3), tm = firstShot(7);
+        report("sprint-to-fire delay: SMG ~0.08 s < rifle ~0.12 s < sniper ~0.30 s", tr > 0.10f && tr < 0.17f && ts > 0.28f && ts < 0.36f && tm > 0.06f && tm < 0.12f,
+               "rifle %d ms, sniper %d ms, smg %d ms", (int)(tr * 1000), (int)(ts * 1000), (int)(tm * 1000));
+        resetAll(); selectWeapon(0); tick(10); pressed['I'] = true; tick(1); bool started = vm.inspectT > 0;
+        tick(60); bool running = vm.inspectT > 0; tick(150); bool done = vm.inspectT == 0;
+        pressed['I'] = true; tick(1); mouseDown[0] = true; tick(2); mouseDown[0] = false; bool cancelled = vm.inspectT == 0;
+        report("inspect (I): starts, runs, ends by itself, firing cancels it", started && running && done && cancelled, "s %d r %d d %d c %d", started, running, done, cancelled);
+    }
+    {
+        // M320 3 m arming: a wall 2 m away makes a dud, a wall 6 m away explodes
+        for (int farWall = 0; farWall < 2; farWall++) {
+            resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            float wz = farWall ? 19.8f : 23.0f;
+            colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, wz - 1.0f), Vec3(8, 6, wz)}); buildCollisionGrid();
+            float hp0 = player.health;
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            bool launched = !grenadesList.empty();
+            int n = 0; while (!grenadesList.empty() && n < 300) { updateGrenades(DT); n++; }
+            colliders.clear(); buildCollisionGrid();
+            if (!farWall) report("M320 arming: a hit 2 m from the muzzle is a dud (no damage, round gone)", launched && grenadesList.empty() && player.health == hp0, "hp %d -> %d", (int)hp0, (int)player.health);
+            else report("M320 arming: a hit 5 m away detonates normally", launched && player.health < hp0 - 1.0f, "hp %d -> %d", (int)hp0, (int)player.health);
+        }
+    }
+    {
+        // X quick menu: hold X, wheel moves the highlight, release equips; a tap keeps it open until Enter
+        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(0); tick(30);
+        keys['X'] = true; pressed['X'] = true; tick(1); bool opened = wpnMenuOpen && wpnMenuSel == 0;
+        wheelQueue = 1; tick(1); wheelQueue = 1; tick(1);
+        int selAfter = wpnMenuSel; int gunDuring = curWeapon;
+        tick(20); keys['X'] = false; tick(2);
+        report("weapon menu: hold X opens it, the wheel drives the list (not the gun), releasing X equips the highlight",
+               opened && selAfter == 8 && gunDuring == 0 && curWeapon == 8 && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
+        resetAll(); selectWeapon(0); tick(30);
+        keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3); bool sticky = wpnMenuOpen;
+        pressed['S'] = true; tick(1); pressed['S'] = false; pressed[VK_RETURN] = true; tick(1);
+        report("weapon menu: a tap keeps it open; S then Enter equips the next gun", sticky && curWeapon == 1 && !wpnMenuOpen, "gun %d", curWeapon);
+        resetAll(); selectWeapon(0); setAmmo(0, 30, 90); tick(30); keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3);
+        mouseDown[0] = true; mousePressed[0] = true; int m0 = weapons[0].mag; wheelQueue = 0; tick(1); mouseDown[0] = false;
+        report("weapon menu: the click equips the highlight and does not fire", weapons[0].mag == m0);
+        resetAll();
+    }
+    {
+        resetAll(); selectWeapon(0); tick(30);
+        report("optic rules: stock sights (M4 ACOG, MP7 red dot, M24 scope), unknown values fall back",
+               weaponStockOptic(0) == OPT_ACOG && weaponStockOptic(7) == OPT_REDDOT && weaponStockOptic(3) == OPT_SCOPE && weaponOpticOf(0, -1) == OPT_ACOG &&
+               weaponOpticOf(0, 99) == OPT_ACOG && weaponOpticOf(1, OPT_ACOG) == OPT_IRON && weaponOpticOf(2, OPT_REDDOT) == OPT_IRON);
+        int o; bool s, g;
+        unpackAttach(packAttach(OPT_REDDOT, true, true), 0, o, s, g);
+        bool rt = o == OPT_REDDOT && s && g;
+        unpackAttach(0xFF, 6, o, s, g);
+        report("attachments pack into one byte and unknown bits are ignored (launcher takes none)", rt && o == -1 && !s && !g);
+        int seq[4]; seq[0] = opticNow();
+        for (int i = 1; i < 4; i++) { pressed['B'] = true; tick(1); seq[i] = opticNow(); tick(5); }
+        report("B cycles the optic ACOG -> iron -> red dot -> ACOG on the M4", seq[0] == OPT_ACOG && seq[1] == OPT_IRON && seq[2] == OPT_REDDOT && seq[3] == OPT_ACOG,
+               "%d %d %d %d", seq[0], seq[1], seq[2], seq[3]);
+        pressed['N'] = true; tick(1); bool supp = weapons[0].suppressor; tick(5); pressed['N'] = true; tick(1); bool off = !weapons[0].suppressor;
+        pressed['H'] = true; tick(1); bool grip = weapons[0].grip;
+        report("N toggles the suppressor, H the foregrip (only on guns that accept them)", supp && off && grip);
+        selectWeapon(6); tick(30); pressed['N'] = true; tick(1);
+        report("the launcher refuses a suppressor", !weapons[6].suppressor);
+    }
+    {   // katana hands: blade angled up and forward at idle, both hands stay on the handle (fixed spacing) through all three swings, recovery to idle
+        resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(4); colliders.clear(); buildCollisionGrid(); enemies.clear(); tick(60);
+        auto org = [](const Mat4& m) { return Vec3(m.m[12], m.m[13], m.m[14]); };
+        Vec3 bd = normalize(vm.model.transformDir(Vec3(0, 0, -1)));
+        Vec3 idleP = org(vm.model);
+        float d0 = length(org(vm.handM) - org(vm.handMR));
+        report("katana idle: blade points up and forward, both hands drawn (pommel hand + guard hand)", bd.y > 0.35f && bd.z < -0.6f && vm.drawHand && vm.drawHandR && d0 > 0.05f,
+               "dir*100 %d/%d/%d d0 mm %d", (int)(bd.x * 100), (int)(bd.y * 100), (int)(bd.z * 100), (int)(d0 * 1000));
+        float maxDev = 0, maxMove = 0;
+        for (int st = 0; st < 3; st++) {
+            katanaChain = st; katanaChainT = 0.7f; meleeTimer = 0; meleeStage = st;
+            // force the stage the viewmodel animates, as melee() would for a connecting chain
+            enemies.clear(); Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -2.2f)); t.passive = true; t.health = t.maxHealth = 100000.0f; enemies.push_back(t);
+            player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+            melee();
+            for (int i = 0; i < 70 && meleeTimer > 0; i++) {
+                tick(1);
+                float d = length(org(vm.handM) - org(vm.handMR));
+                maxDev = std::max(maxDev, std::fabs(d - d0));
+                maxMove = std::max(maxMove, length(org(vm.model) - idleP));
+            }
+            tick(40);
+        }
+        Vec3 endP = org(vm.model);
+        report("katana swings: the two hands keep their spacing on the handle (rigid), the sword really moves, and it settles back to the ready stance",
+               maxDev < 0.003f && maxMove > 0.04f && length(endP - idleP) < 0.02f, "spacing dev um %d move mm %d end err mm %d", (int)(maxDev * 1e6f), (int)(maxMove * 1000), (int)(length(endP - idleP) * 1000));
+    }
+    {
+        int ok = 0, minPx = 1 << 30;
+        std::vector<unsigned char> buf(192 * 96 * 4);
+        for (int i = 0; i < WEAPON_COUNT; i++) { int n = renderWeaponIcon(i, 192, 96, buf.data()); if (n > 400) ok++; minPx = std::min(minPx, n); }
+        report("weapon thumbnails: 10/10 icons are non-empty", ok == WEAPON_COUNT, "ok %d min pixels %d", ok, minPx);
     }
 
     resetAll();

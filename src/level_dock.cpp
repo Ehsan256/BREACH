@@ -116,8 +116,8 @@ void Game::buildLevelDock() {
         k.box(MAT_METAL, {-26.0f, rt + 0.5f, -20.0f}, {1.6f, 1.0f, 1.4f}, {0.42f, 0.46f, 0.48f}, true);
         k.sandbagWall({-30.0f, rt, -8.0f}, {-26.0f, rt, -8.0f}, 3);
         // interior mezzanine: stairs inside near the east door, catwalk along the east and north walls
-        k.stairs(MAT_METAL, {-11.5f, 0, -5.9f}, 3, 1.7f, 2.8f, {0.46f, 0.48f, 0.5f}, true);
-        k.catwalk({-11.5f, 2.8f, -10.2f}, {-11.5f, 2.8f, -21.5f}, 1.8f, {0.4f, 0.42f, 0.46f}, true, true);
+        k.stairs(MAT_METAL, {-11.5f, 0, -6.6f}, 3, 1.7f, 2.8f, {0.46f, 0.48f, 0.5f}, true);
+        k.catwalk({-11.5f, 2.8f, -10.8f}, {-11.5f, 2.8f, -21.5f}, 1.8f, {0.4f, 0.42f, 0.46f}, true, true);
         k.catwalk({-11.2f, 2.8f, -21.5f}, {-31.5f, 2.8f, -21.5f}, 1.7f, {0.4f, 0.42f, 0.46f}, true, true);
         for (float x = -14.0f; x > -32.0f; x -= 4.5f) k.box(MAT_METAL, {x, 1.4f, -21.5f}, {0.2f, 2.8f, 0.2f}, {0.38f, 0.4f, 0.44f}, true, 1.0f);
         // interior racks & stock
@@ -158,8 +158,8 @@ void Game::buildLevelDock() {
         k.container({-6.0f, 1.3f, 14.0f}, PI * 0.5f, cc[3]);
         k.container({-6.0f, 1.3f, 20.1f}, PI * 0.5f, cc[4]);
         k.container({-6.0f, 3.9f, 14.0f}, PI * 0.5f, cc[5]);
-        k.stairs(MAT_METAL, {-2.0f, 0, 21.8f}, 1, 1.5f, 2.6f, {0.5f, 0.52f, 0.55f}, true);
-        k.stairs(MAT_METAL, {-6.0f, 2.6f, 22.5f}, 3, 1.5f, 2.6f, {0.5f, 0.52f, 0.55f}, true);
+        k.stairs(MAT_METAL, {-1.0f, 0, 21.8f}, 1, 1.5f, 2.6f, {0.5f, 0.52f, 0.55f}, true);
+        k.stairs(MAT_METAL, {-6.0f, 2.6f, 20.85f}, 3, 1.5f, 2.6f, {0.5f, 0.52f, 0.55f}, true);
         // maze lanes
         k.container({17.0f, 1.3f, -2.0f}, 0.0f, cc[6]);
         k.container({17.0f, 3.9f, -2.0f}, 0.0f, cc[7]);
@@ -231,7 +231,7 @@ void Game::buildLevelDock() {
             k.box(MAT_WHITE, {sx - 1.6f + i * 0.8f + 0.2f, deck + 4.5f, 4.77f}, {0.6f, 0.6f, 0.04f}, {0.06f, 0.1f, 0.14f}, false, 1.0f);
         }
         k.box(MAT_WHITE, {sx + 0.2f, deck + 3.02f, 3.48f}, {6.6f, 0.12f, 0.04f}, {1.2f, 0.25f, 0.2f}, false, 1.0f);
-        k.stairs(MAT_METAL, {sx - 2.0f, deck, 0.0f}, 2, 1.6f, 3.0f, {0.5f, 0.52f, 0.54f}, true);
+        k.stairs(MAT_METAL, {sx - 2.0f, deck, -0.7f}, 2, 1.6f, 3.0f, {0.5f, 0.52f, 0.54f}, true);
         // funnel + mast
         k.lathe(MAT_METAL, Mat4::translation({sx + 0.2f, deck + 5.4f, 7.6f}), {LP(0, 0, true), LP(1.0f, 0, true), LP(0.9f, 1.6f), LP(0.95f, 2.0f, true, 0.4f), LP(0.0f, 2.0f, true, 0.4f)}, 16, {0.7f, 0.2f, 0.12f}, 2.0f);
         k.tube(MAT_METAL, {sx + 0.2f, deck + 5.4f, 5.6f}, {sx + 0.2f, deck + 9.5f, 5.6f}, 0.07f, {0.8f, 0.8f, 0.82f}, false, 6);

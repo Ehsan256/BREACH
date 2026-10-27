@@ -4,6 +4,26 @@
 #include <string>
 #include <vector>
 
+// Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
+// a client refuses a host whose WELCOME carries no / a different one.
+static const int NET_PROTO = 3;
+
+// Team power-ups (Q / D / G) and replicated enemy projectiles (E). Plain structs + pure encode/decode helpers so they can be unit tested.
+struct NetPU   { int type = 0, t = 0, max = 0; };                       // t / max in deciseconds
+struct NetDrop { int id = 0, type = 0; float x = 0, y = 0, z = 0; int life = 0; int picker = 0; };   // life in deciseconds; 0 = gone, NET_DROP_PICKED = picked up by `picker`
+struct NetProj { int id = 0, kind = 0; float x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0; };
+static const int NET_DROP_PICKED = 65535;
+static const int NET_MAX_PROJ = 16;
+std::string netEncodeQ(const std::vector<NetPU>& v);
+bool netDecodeQ(const char* line, std::vector<NetPU>& out);
+std::string netEncodeD(const NetDrop& d);
+bool netDecodeD(const char* line, NetDrop& out);
+std::string netEncodeG(int dropId);
+bool netDecodeG(const char* line, int& dropId);
+std::string netEncodeE(const std::vector<NetProj>& v);
+bool netDecodeE(const char* line, std::vector<NetProj>& out);
+bool netHelloVersionOk(const char* helloLine);                         // "HELLO <name> <proto>" carries exactly NET_PROTO
+
 enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
@@ -49,6 +69,12 @@ public:
     void hitPlayer(int targetId, float dmg, bool head);
     void damageClient(int targetId, float dmg, float sx, float sz);
 
+    // team power-ups / projectile replication (host sends, clients receive)
+    void sendPowerups(const std::vector<NetPU>& v);
+    void sendDrop(const NetDrop& d);
+    void requestPickup(int dropId);                  // client -> host ("G")
+    void sendProjs(const std::vector<NetProj>& v);
+
     int role() const { return m_role; }
     bool active() const { return m_role != NET_OFF; }
     bool isHost() const { return m_role == NET_HOST; }
@@ -72,6 +98,13 @@ public:
     std::vector<EvHitBot> evHitBots;
     std::vector<EvHitPlayer> evHitPlayers;
     std::vector<EvDamage> evDamage;
+    struct EvPickup { int player = 0, drop = 0; };
+    std::vector<EvPickup> evPickups;                 // host: pickup requests from clients
+    std::vector<NetDrop> evDrops;                    // client: drop spawn / refresh / remove / picked events
+    std::vector<NetPU> repPU;                        // client: latest team active list
+    bool repPUFresh = false;
+    std::vector<NetProj> repProjs;                   // client: latest enemy projectile snapshot
+    bool repProjsFresh = false;
 
 private:
     bool openSocket(int port, bool exclusive = false);

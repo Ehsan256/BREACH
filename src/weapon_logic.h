@@ -59,3 +59,39 @@ bool reloadCancel(WeaponState& w);
 void reloadDebugFreeze(WeaponState& w, int weaponIdx, bool empty, float f);
 // Phase start time inside the reload (seconds)
 float reloadPhaseStart(const ReloadState& r, int phase);
+
+// ====================================================================================================
+//  Weapon overhaul helpers (plan 1.2 / 1.3 / 1.5): pure functions shared by Game and the headless test
+// ====================================================================================================
+
+// ---- learnable recoil pattern ----
+// Shot n of a burst (n = 0 for the first bullet after RECOIL_RESET_T of silence). Returns the multiplier of the weapon's base kick
+// (pitch, always up) and the sideways drift in units of the base kick (+ = right). Fully deterministic: no random numbers.
+//   shots 0..3  : straight up, 1.00 / 1.15 / 1.30 / 1.20 x kick, no drift
+//   shot  4 on  : climb settles to ~1.0 x, drift alternates left / right in blocks of two, growing slightly; each gun starts on its own side
+static const float RECOIL_RESET_T = 0.38f;
+static const float RECOIL_ADS_MUL = 0.65f;       // ADS keeps 65 % of the pattern
+static const float RECOIL_GRIP_MUL = 0.80f;      // foregrip: -20 %
+void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul);
+
+// ---- sprint-to-fire delay (seconds between leaving the sprint pose and the first shot) ----
+float sprintFireDelay(int weaponIdx);
+
+// ---- optics ----
+enum Optic { OPT_IRON = 0, OPT_REDDOT = 1, OPT_ACOG = 2, OPT_SCOPE = 3, OPT_COUNT };
+int  weaponStockOptic(int weaponIdx);            // what the gun ships with (M4 ACOG, MP7 red dot, M24 scope, the rest irons)
+int  weaponOpticMask(int weaponIdx);             // bit i set = Optic i can be mounted (0 = none; the sniper keeps its scope and only changes zoom)
+int  weaponOpticOf(int weaponIdx, int stored);   // effective optic; -1 / out-of-range / not allowed values fall back to the stock sight
+int  weaponNextOptic(int weaponIdx, int current);// B: iron -> red dot -> ACOG (only the allowed ones), wrapping
+bool weaponCanSuppress(int weaponIdx);
+bool weaponCanGrip(int weaponIdx);
+static const float SUPPRESSOR_DMG_MUL = 0.92f;   // -8 %
+static const float SUPPRESSOR_CAN_LEN = 0.17f;   // metres the muzzle moves forward
+
+// ---- attachments on the wire: 3 small fields in one byte so old peers can simply mask them off ----
+//   bits 0-1 optic+1 (0 = stock, 1..3 = iron / red dot / ACOG), bit 2 suppressor, bit 3 grip. Anything else is ignored.
+int  packAttach(int optic, bool suppressor, bool grip);
+void unpackAttach(int packed, int weaponIdx, int& optic, bool& suppressor, bool& grip);
+
+// ---- M320 arming (plan 1.4): a 40mm round that touches anything closer than this to the muzzle is a dud ----
+static const float LAUNCHER_ARM_DIST = 3.0f;

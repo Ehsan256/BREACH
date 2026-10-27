@@ -179,12 +179,12 @@ void Game::spawnZombieBoss() {
 // =====================================================================================================================
 // damage hooks
 // =====================================================================================================================
-float Game::enemyIncomingDamage(Enemy& e, float dmg, bool head) {
+float Game::enemyIncomingDamage(Enemy& e, float dmg, bool head, bool melee) {
     scoreAtHit = score;
     if (!e.alive) return dmg;
     bool boss = e.type == ET_BOSS && !e.zombie;
     if (!boss && powerupActive(PU_INSTA_KILL)) return e.health + 1.0f;        // insta-kill: one hit of anything
-    if (!head) dmg *= e.armorMul;                                              // heavy / boss armor, tank shrugs bullets
+    if (!head && !melee) dmg *= e.armorMul;                                    // armor stops bullets, not a blade
     return dmg;
 }
 
@@ -512,6 +512,8 @@ void Game::fireEnemyProj(const Vec3& from, const Vec3& to, int kind, float dmg, 
         p.vel = d / dist * speed;
     }
     if (kind == 3) p.life = 1.5f;     // anchor tendril: short-lived straight shot
+    p.id = nextProjId;                // LAN replication id (acid / rockets are mirrored to clients)
+    nextProjId = nextProjId >= 60000 ? 1 : nextProjId + 1;
     eProjs.push_back(p);
 }
 
@@ -520,13 +522,28 @@ bool Game::powerupActive(int type) const {
     return false;
 }
 
+static std::vector<int> s_sentDrops;       // host: drop ids the clients currently know about (diffed to send removals)
+
 void Game::spawnPowerup(const Vec3& pos, int type) {
+    if (powerupDrops.size() >= 8) powerupDrops.erase(powerupDrops.begin());      // cap 8 (oldest goes; its removal is diffed to clients)
     PowerupDrop d;
+    for (int tries = 0; tries < 256; tries++) {                                    // host-assigned id 1..255, unused
+        int cand = nextDropId;
+        nextDropId = nextDropId >= 255 ? 1 : nextDropId + 1;
+        bool used = false;
+        for (auto& o : powerupDrops) if (o.id == cand) used = true;
+        if (!used) { d.id = cand; break; }
+    }
     d.pos = Vec3(pos.x, pos.y + 0.9f, pos.z);
     d.type = clampInt(type, 0, PU_COUNT - 1);
     d.life = PU_LIFE;
     d.phase = rnd01() * 6.28f;
     powerupDrops.push_back(d);
+    if (net.active() && net.isHost()) {
+        NetDrop nd; nd.id = d.id; nd.type = d.type; nd.x = d.pos.x; nd.y = d.pos.y; nd.z = d.pos.z; nd.life = (int)(d.life * 10.0f);
+        net.sendDrop(nd);
+        if (std::find(s_sentDrops.begin(), s_sentDrops.end(), d.id) == s_sentDrops.end()) s_sentDrops.push_back(d.id);
+    }
     audio.playAt(SND_POWERUP, pos, cameraPos(), cameraRight(), 0.35f, 1.6f);
 }
 
@@ -561,7 +578,28 @@ void Game::updateSpecials(float dt) {
     }
 
     // ---- enemy projectiles (host / offline only: clients do not see them, damage still reaches them through damageClient)
+    if (!authority) {                                   // LAN client: integrate the mirrored snapshot (visual only, no damage)
+        for (auto& p : eProjs) {
+            p.life -= dt;
+            if (p.kind == 0) p.vel.y -= 14.0f * dt; else p.vel.y -= 1.5f * dt;
+            p.pos += p.vel * dt;
+            if (p.kind == 1) {
+                Particle sp;
+                sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.2f, 0.2f), rndRange(0.0f, 0.3f), rndRange(-0.2f, 0.2f));
+                sp.color = Vec3(0.6f, 0.55f, 0.5f); sp.life = sp.maxLife = rndRange(0.4f, 0.8f);
+                sp.size0 = 0.12f; sp.size1 = 0.45f; sp.alpha = 0.4f; sp.additive = 0;
+                fx.ps.push_back(sp);
+            } else if (rnd01() < 0.6f) {
+                Particle sp;
+                sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.4f, 0.4f), rndRange(-0.2f, 0.4f), rndRange(-0.4f, 0.4f));
+                sp.color = Vec3(0.4f, 1.0f, 0.15f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
+                sp.size0 = 0.07f; sp.size1 = 0.02f; sp.alpha = 0.9f; sp.additive = 1; sp.gravity = 4.0f;
+                fx.ps.push_back(sp);
+            }
+        }
+    }
     for (auto& p : eProjs) {
+        if (!authority) break;
         Vec3 prev = p.pos;
         p.life -= dt;
         if (p.kind == 0 || p.kind == 2) p.vel.y -= 14.0f * dt;
@@ -708,15 +746,17 @@ void Game::updateSpecials(float dt) {
     if (!inPool) acidTickT = 0.0f;
     acidPools.erase(std::remove_if(acidPools.begin(), acidPools.end(), [](const AcidPool& a) { return a.life <= 0.0f; }), acidPools.end());
 
-    // ---- power-ups (zombie mode drops)
+    // ---- power-ups (zombie mode drops). Host / offline decide pickups; LAN clients only ask ("G") and wait for the host.
+    puNetUpdate(dt);
     for (auto& d : powerupDrops) {
         d.life -= dt;
         d.phase += dt * 2.4f;
+        d.reqT -= dt;
         if (state == ST_PLAY && player.health > 0.0f && d.life > 0.0f) {
             Vec3 pp = player.pos + Vec3(0, 0.9f, 0);
             if (length(pp - d.pos) < 1.7f) {
-                d.life = 0;
-                activatePowerupImpl(d.type);
+                if (authority) puHostPickup(d.id, pp, net.active() ? net.myId() : -1);
+                else if (d.reqT <= 0.0f) { d.reqT = 0.4f; net.requestPickup(d.id); }
             }
         }
     }
@@ -736,15 +776,189 @@ float Game::gunDamageMul() const {
     return (gameMode == MODE_ZOMBIE && gunsUpgraded ? GUN_UPGRADE_MUL : 1.0f) * powerupDamageMul();   // 1.4 x 2.0 = 2.8 together
 }
 
-void Game::activatePowerupImpl(int type) {
+bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {
+    for (auto& d : powerupDrops) {
+        if (d.id != dropId || d.life <= 0.0f) continue;
+        if (length(pickerPos - d.pos) > 2.2f) return false;              // validated against the picker's (replicated) position
+        d.life = 0;
+        int type = d.type;
+        if (net.active() && net.isHost()) {
+            NetDrop nd; nd.id = d.id; nd.type = type; nd.x = d.pos.x; nd.y = d.pos.y; nd.z = d.pos.z; nd.life = NET_DROP_PICKED; nd.picker = pickerId;
+            net.sendDrop(nd);
+            s_sentDrops.erase(std::remove(s_sentDrops.begin(), s_sentDrops.end(), d.id), s_sentDrops.end());
+        }
+        activatePowerupImpl(type, pickerId, false);                      // timers (whole team), max ammo, nuke: host only
+        puSendT = 0.0f;                                                  // push the new active list right now (activate -> damage ordering)
+        return true;
+    }
+    return false;
+}
+
+void Game::puNetUpdate(float dt) {
+    if (!net.active()) { s_sentDrops.clear(); return; }
+    if (net.isHost()) {
+        // pickup requests from clients
+        for (auto& rq : net.evPickups) {
+            NetPlayer* np = net.findById(rq.player);
+            if (!np || !np->alive) continue;
+            puHostPickup(rq.drop, Vec3(np->x, np->y + 0.9f, np->z), rq.player);
+        }
+        net.evPickups.clear();
+        // drop removals (expired, evicted, run reset) + a periodic refresh of the live list (UDP loss / late joiners)
+        for (size_t i = 0; i < s_sentDrops.size();) {
+            bool alive = false;
+            for (auto& d : powerupDrops) if (d.id == s_sentDrops[i] && d.life > 0.0f) alive = true;
+            if (!alive) {
+                NetDrop nd; nd.id = s_sentDrops[i]; nd.life = 0;
+                net.sendDrop(nd);
+                s_sentDrops.erase(s_sentDrops.begin() + i);
+            } else i++;
+        }
+        puDropT -= dt;
+        if (puDropT <= 0.0f) {
+            puDropT = 1.0f;
+            for (auto& d : powerupDrops) {
+                if (d.life <= 0.0f) continue;
+                NetDrop nd; nd.id = d.id; nd.type = d.type; nd.x = d.pos.x; nd.y = d.pos.y; nd.z = d.pos.z; nd.life = std::max(1, (int)(d.life * 10.0f));
+                net.sendDrop(nd);
+                if (std::find(s_sentDrops.begin(), s_sentDrops.end(), d.id) == s_sentDrops.end()) s_sentDrops.push_back(d.id);
+            }
+        }
+        // active list: on change (puSendT forced to 0) and every 0.5 s
+        puSendT -= dt;
+        if (puSendT <= 0.0f) {
+            puSendT = 0.5f;
+            net.sendPowerups(puBuildList());
+        }
+        // acid globs / rockets, 10 Hz (and one empty snapshot when the last one lands)
+        projSendT -= dt;
+        if (projSendT <= 0.0f) {
+            projSendT = 0.1f;
+            static bool lastNonEmpty = false;
+            std::vector<NetProj> v;
+            for (auto& p : eProjs) {
+                if ((p.kind != 0 && p.kind != 1) || p.life <= 0.0f || (int)v.size() >= NET_MAX_PROJ) continue;
+                NetProj q; q.id = p.id; q.kind = p.kind; q.x = p.pos.x; q.y = p.pos.y; q.z = p.pos.z; q.vx = p.vel.x; q.vy = p.vel.y; q.vz = p.vel.z;
+                v.push_back(q);
+            }
+            if (!v.empty() || lastNonEmpty) net.sendProjs(v);
+            lastNonEmpty = !v.empty();
+        }
+        return;
+    }
+    // ---- client
+    for (auto& nd : net.evDrops) {
+        size_t idx = powerupDrops.size();
+        for (size_t i = 0; i < powerupDrops.size(); i++) if (powerupDrops[i].id == nd.id) { idx = i; break; }
+        if (nd.life == NET_DROP_PICKED) {
+            if (idx < powerupDrops.size()) powerupDrops[idx].life = 0;
+            activatePowerupImpl(clampInt(nd.type, 0, PU_COUNT - 1), nd.picker, true);
+        } else if (nd.life <= 0) {
+            if (idx < powerupDrops.size()) powerupDrops[idx].life = 0;
+        } else {
+            if (idx == powerupDrops.size()) {
+                if (powerupDrops.size() >= 8) powerupDrops.erase(powerupDrops.begin());
+                PowerupDrop d; d.id = nd.id; d.phase = rnd01() * 6.28f;
+                powerupDrops.push_back(d);
+                idx = powerupDrops.size() - 1;
+                audio.playAt(SND_POWERUP, Vec3(nd.x, nd.y, nd.z), cameraPos(), cameraRight(), 0.35f, 1.6f);
+            }
+            PowerupDrop& d = powerupDrops[idx];
+            d.type = clampInt(nd.type, 0, PU_COUNT - 1);
+            d.pos = Vec3(nd.x, nd.y, nd.z);
+            d.life = (float)nd.life / 10.0f;
+        }
+    }
+    net.evDrops.clear();
+    if (net.repPUFresh) {                                       // the host's list is the truth for timers
+        net.repPUFresh = false;
+        puApplyList(net.repPU);
+    }
+    if (net.repProjsFresh) { net.repProjsFresh = false; projNetApply(); }
+}
+
+std::vector<NetPU> Game::puBuildList() const {
+    std::vector<NetPU> v;
+    for (auto& a : activePowerups) if (a.t > 0.0f) { NetPU u; u.type = a.type; u.t = (int)std::ceil(a.t * 10.0f); u.max = (int)std::ceil(a.maxT * 10.0f); v.push_back(u); }
+    return v;
+}
+
+void Game::puApplyList(const std::vector<NetPU>& v) {
+    activePowerups.clear();
+    for (auto& u : v) {
+        if (u.type < 0 || u.type >= PU_COUNT || u.t <= 0) continue;
+        ActivePowerup a; a.type = u.type; a.t = (float)u.t / 10.0f; a.maxT = std::max(a.t, (float)u.max / 10.0f);
+        activePowerups.push_back(a);
+    }
+}
+
+void Game::projNetApply() {
+    auto& snap = net.repProjs;
+    for (auto& q : snap) {
+        EnemyProj* p = nullptr;
+        for (auto& e : eProjs) if (e.id == q.id) { p = &e; break; }
+        if (!p) {
+            EnemyProj e; e.id = q.id; e.kind = q.kind; e.life = 8.0f;
+            eProjs.push_back(e);
+            p = &eProjs.back();
+        }
+        p->pos = Vec3(q.x, q.y, q.z);
+        p->vel = Vec3(q.vx, q.vy, q.vz);
+        p->life = 8.0f;
+    }
+    for (auto& e : eProjs) {                         // gone from the snapshot = it landed on the host
+        if (e.life <= 0.0f) continue;
+        bool in = false;
+        for (auto& q : snap) if (q.id == e.id) { in = true; break; }
+        if (!in) { projImpactFx(e); e.life = 0.0f; }
+    }
+}
+
+void Game::projImpactFx(const EnemyProj& p) {
+    Vec3 at = p.pos;
+    if (p.kind == 1) {
+        audio.playAt(SND_EXPLOSION, at, cameraPos(), cameraRight(), 0.8f, 1.0f);
+        for (int i = 0; i < 24; i++) {
+            Particle sp;
+            sp.pos = at + Vec3(rndRange(-0.5f, 0.5f), rndRange(0.0f, 0.8f), rndRange(-0.5f, 0.5f));
+            sp.vel = Vec3(rndRange(-3, 3), rndRange(0, 4), rndRange(-3, 3));
+            sp.color = Vec3(1.0f, 0.6f, 0.2f); sp.life = sp.maxLife = rndRange(0.4f, 0.9f);
+            sp.size0 = rndRange(0.3f, 0.7f); sp.size1 = sp.size0 * 2.0f; sp.alpha = 0.7f; sp.additive = 1;
+            fx.ps.push_back(sp);
+        }
+        LightFx lf; lf.pos = at + Vec3(0, 1, 0); lf.color = Vec3(1.0f, 0.7f, 0.35f); lf.radius = 14.0f; lf.t = lf.maxT = 0.35f;
+        lightFx.push_back(lf);
+        return;
+    }
+    AcidPool ap; ap.pos = at; ap.life = 4.5f; ap.radius = 1.5f;      // the host damages clients in the splash itself; the pool burns whoever stands in it
+    acidPools.push_back(ap);
+    audio.playAt(SND_BOUNCE, at, cameraPos(), cameraRight(), 0.4f, 0.6f);
+    for (int i = 0; i < 14; i++) {
+        Particle sp;
+        sp.pos = at + Vec3(0, 0.1f, 0);
+        sp.vel = Vec3(rndRange(-3, 3), rndRange(1.5f, 4.5f), rndRange(-3, 3));
+        sp.color = Vec3(0.4f, 1.0f, 0.15f); sp.life = sp.maxLife = rndRange(0.3f, 0.7f);
+        sp.size0 = 0.09f; sp.size1 = 0.03f; sp.alpha = 0.9f; sp.additive = 1; sp.gravity = 9.0f;
+        fx.ps.push_back(sp);
+    }
+}
+
+void Game::activatePowerupImpl(int type, int picker, bool remote) {
+    if (net.active() && !net.isHost()) remote = true;                    // only the host mutates the world / owns timers
     s_puBannerT = 2.8f;
     s_puBannerText = PU_NAMES[type];
     audio.play(SND_POWERUP, 0.9f);
-    addFeed(std::string("POWER-UP - ") + PU_NAMES[type], PU_COL[type]);
+    if (net.active()) {
+        NetPlayer* np = picker >= 0 ? net.findById(picker) : nullptr;
+        addFeed((np ? np->name : std::string("TEAM")) + " picked up " + PU_NAMES[type], PU_COL[type]);
+    } else {
+        addFeed(std::string("POWER-UP - ") + PU_NAMES[type], PU_COL[type]);
+    }
     switch (type) {
     case PU_DOUBLE_POINTS:
     case PU_INSTA_KILL:
     case PU_DOUBLE_DAMAGE: {
+        if (remote) break;                                               // timers arrive in the host's "Q" list
         float T = type == PU_DOUBLE_POINTS ? PU_DOUBLE_TIME : (type == PU_INSTA_KILL ? PU_INSTA_TIME : PU_DAMAGE_TIME);
         for (auto& a : activePowerups) if (a.type == type) { a.t = a.maxT = T; return; }
         ActivePowerup a; a.type = type; a.t = a.maxT = T;
@@ -762,7 +976,7 @@ void Game::activatePowerupImpl(int type) {
         audio.play(SND_EXPLOSION, 1.0f);
         player.shake = std::min(1.2f, player.shake + 0.9f);
         s_noPUDrop = true;
-        for (size_t i = 0; i < enemies.size(); i++) {
+        for (size_t i = 0; i < enemies.size() && !remote; i++) {          // enemies are host-simulated: clients only get the blast FX
             Enemy& e = enemies[i];
             if (!e.alive) continue;
             if (e.type == ET_BOSS && !e.zombie) {                              // a boss only loses a quarter
@@ -955,6 +1169,7 @@ void Game::drawBossBar() {
         hud.rect(px, py, 40, 40, Vec4(c.x, c.y, c.z, blink ? 0.35f : 0.9f));
         hud.centered(fontSmall, px + 20, py + 12, 0.50f, Vec4(0.05f, 0.05f, 0.05f, 1), PU_SHORT[a.type]);
         hud.text(fontSmall, px + 48, py + 3, 0.46f, Vec4(0.95f, 0.95f, 0.92f, 1), PU_NAMES[a.type]);
+        if (net.active()) hud.text(fontSmall, px + 150, py + 4, 0.34f, Vec4(1.0f, 0.82f, 0.30f, 0.95f), "TEAM");     // shared by the whole LAN team
         hud.rect(px + 48, py + 26, 134, 6, Vec4(0, 0, 0, 0.6f));
         hud.rect(px + 48, py + 26, 134 * f, 6, Vec4(c.x, c.y, c.z, 0.95f));
         py += 46.0f;

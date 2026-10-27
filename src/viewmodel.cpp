@@ -13,6 +13,12 @@
 
 namespace {
 
+const float INSPECT_TIME = 2.8f;   // weapon inspect (I) length in seconds
+// Katana hands (gun space, handle axis = Z, tsuba at z -0.15, kashira cap at z +0.09..+0.11). Fist width along the handle is ~5 cm.
+const float KATANA_LEFT_Z = 0.062f;      // pommel hand: covers z 0.035..0.09, flush with the cap
+const float KATANA_RIGHT_Z = -0.112f;    // guard hand: covers z -0.14..-0.085, a finger-width behind the tsuba
+const float KATANA_HAND_S = 0.82f;       // finger ring sized for the ~4 cm tsuka (rifle hands are 1.22)
+const float KATANA_LEFT_SCALE = 0.82f / 1.22f;   // the shared left-hand mesh is built at 1.22
 // ------------------------------------------------------------------ math helpers
 inline float sm01(float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); }
 
@@ -79,7 +85,9 @@ Tune tuneFor(int w) {
     if (w == 1) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
     else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
     else if (w == 3) t = {Vec3(0.35f, -0.30f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
-    else if (w == 4) t = {Vec3(0.30f, -0.36f, -0.58f), Vec3(0.30f, -0.36f, -0.58f), 1.0f, 0.55f, 1.55f, 0.55f};
+    // katana: two-handed ready stance, blade angled up and forward (about 40 deg up, tip slightly left of centre), edge down.
+    // The model origin sits between the hands; pos is chosen so the pommel hand is low right and the tip clears the crosshair.
+    else if (w == 4) t = {Vec3(0.25f, -0.36f, -0.46f), Vec3(0.25f, -0.36f, -0.46f), 1.0f, 0.20f, 0.12f, 0.70f};   // (Tune order: scale, rotY, rotZ, rotX)
     else if (w == 5) t = {Vec3(0.35f, -0.30f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
     else if (w == 6) t = {Vec3(0.35f, -0.30f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
     else if (w == 7) t = {Vec3(0.30f, -0.27f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
@@ -157,7 +165,7 @@ const Geo& geoFor(int w) {
         g[3].grabP = Vec3(-0.075f, 0.02f, -0.55f); g[3].grabR = Vec3(0.0f, 1.5708f, 0.0f);
         g[3].reach = 1.25f;
         // katana
-        g[4].gripL = Vec3(0.0f, 0.0f, 0.066f);
+        g[4].gripL = Vec3(0.0f, 0.0f, KATANA_LEFT_Z);      // pommel hand, snug against the kashira
         g[4].reach = 0.95f;
         // M4 bolt catch on the left receiver; G22 slide.
         g[0].chargeP = Vec3(-0.052f, 0.018f, -0.550f);
@@ -538,6 +546,10 @@ void Game::buildViewmodelExtras() {
     buildViewHandPistol(g, s);
     vmHandG22 = g.build();
     vmHandG22Sleeve = s.build();
+    MeshBuilder kg, ks;
+    buildViewHandKatanaR(kg, ks);
+    vmHandKR = kg.build();
+    vmHandKRSleeve = ks.build();
 }
 
 // ---------------------------------------------------------------- reload control
@@ -597,9 +609,16 @@ void Game::switchWeapon(int idx) {
     if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon) return;
     if (weapons[curWeapon].switchTimer > 0.28f) return;
     cancelReload();                     // ammo stays exactly as it was (or as committed)
+    lastWeapon = curWeapon;
     curWeapon = idx;
+    katanaChain = 0;                    // a weapon change drops the katana chain
+    katanaChainT = 0.0f;
     weapons[curWeapon].switchTimer = 0.42f;      // aiming turns false (switchTimer > 0): ADS and the scope ease out on their own
     vm.tailT = 0;
+    vm.inspectT = 0.0f;                          // an inspect ends with the gun
+    recoilShot = 0;                              // every gun starts its own pattern at shot 0
+    sprintOutT = 0.0f; fireBufT = 0.0f;
+    wpnSlotFlash = 0.6f;                         // slot bar highlight flash after any switch
     audio.play(SND_EQUIP, 0.5f);
 }
 
@@ -612,7 +631,7 @@ void Game::vmFire(float strength) {
     vm.kickRXv += (m4 ? 1.10f : 1.5f) * k * adsK;
     vm.kickRYv += rndRange(-1.0f, 1.0f) * (m4 ? .20f : .55f) * k;
     vm.kickRZv += rndRange(-1.0f, 1.0f) * (m4 ? .30f : .9f) * k;
-    if (curWeapon == 0 || curWeapon == 3) vm.tailT = 0.11f;
+    if ((curWeapon == 0 || curWeapon == 3) && !(weapons[curWeapon].suppressor && weaponCanSuppress(curWeapon))) vm.tailT = 0.11f;
 }
 
 // ---------------------------------------------------------------- dropped magazines
@@ -838,10 +857,55 @@ void Game::updateViewmodel(float dtIn) {
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
     }
-    if (meleeTimer > 0.0f) {
-        float k = 1.0f - meleeTimer / 0.5f;
+    if (meleeTimer > 0.0f && wi == 4 && meleeStage <= 2) {
+        // Katana swings: both hands ride the handle, so everything below moves the whole sword. Each swing = a short wind-up (blade
+        // goes back / up), the strike (peak at ~50 % of the swing) and a slow settle back to the ready stance (recovery).
+        float u = clampf(1.0f - meleeTimer / std::max(meleeDur, 0.01f), 0.0f, 1.0f);
+        float wind = u < 0.30f ? std::sin(clampf(u / 0.30f, 0.0f, 1.0f) * PI) : 0.0f;
+        float strike = sm01((u - 0.16f) / 0.34f) * (1.0f - sm01((u - 0.55f) / 0.45f));
+        float roll = 0.0f;
+        if (meleeStage == 0) {            // diagonal: from the upper right across to the lower left
+            pos.x += 0.07f * wind - 0.20f * strike; pos.y += 0.06f * wind - 0.03f * strike; pos.z += 0.04f * wind - 0.14f * strike;
+            rotX += 0.30f * wind - 1.45f * strike; rotY += -0.20f * wind + 0.85f * strike; rotZ += -0.50f * wind + 0.90f * strike;
+            roll = 1.0f;
+        } else if (meleeStage == 1) {     // reverse: from the lower left back up to the right
+            pos.x += -0.10f * wind + 0.24f * strike; pos.y += -0.04f * wind + 0.05f * strike; pos.z += 0.04f * wind - 0.12f * strike;
+            rotX += -0.30f * wind + 0.35f * strike; rotY += 0.55f * wind - 1.30f * strike; rotZ += 0.45f * wind - 0.95f * strike;
+            roll = -1.0f;
+        } else {                          // overhead finisher: the blade goes back over the shoulder, then chops straight down
+            pos.x += 0.0f; pos.y += 0.10f * wind - 0.16f * strike; pos.z += 0.09f * wind - 0.18f * strike;
+            rotX += 0.60f * wind - 1.95f * strike; rotZ += 0.04f * strike;
+            roll = 0.5f;
+        }
+        P.v[HRZ] += roll * 0.30f * strike;                    // wrist roll of the pommel hand (rotation about the handle axis keeps it on the tsuka)
+        vm.katanaStrike = strike; vm.katanaRoll = roll;
+    } else if (meleeTimer > 0.0f) {
+        float k = 1.0f - meleeTimer / std::max(meleeDur, 0.01f);
         float s = std::sin(clampf(k, 0.0f, 1.0f) * PI);
-        pos.x -= s * 0.18f; pos.y += s * 0.04f; rotZ += s * 1.15f; rotX -= s * 0.25f;
+        if (meleeStage == 1) {            // katana back-slash: opposite diagonal
+            pos.x += s * 0.20f; pos.y += s * 0.03f; rotZ -= s * 1.05f; rotX -= s * 0.32f; rotY += s * 0.22f;
+        } else if (meleeStage == 2) {     // overhead finisher
+            pos.y -= s * 0.17f; pos.z -= s * 0.12f; rotX -= s * 1.20f; rotZ += s * 0.18f;
+        } else {                          // cold slash / quick knife
+            pos.x -= s * 0.18f; pos.y += s * 0.04f; rotZ += s * 1.15f; rotX -= s * 0.25f;
+        }
+    }
+
+    // ---- weapon inspect (I): the gun turns in the hand, nothing else. Any action ends it.
+    if (vm.inspectT > 0.0f) {
+        bool busy = w.reloading || aiming || player.sprinting || throwTimer > 0.0f || meleeTimer > 0.0f || w.switchTimer > 0.0f ||
+                    mouseDown[0] || wpnMenuOpen || state != ST_PLAY;
+        if (busy) vm.inspectT = 0.0f;
+        else { vm.inspectT += dt; if (vm.inspectT > INSPECT_TIME) vm.inspectT = 0.0f; }
+    }
+    if (vm.inspectT > 0.0f) {
+        float u = vm.inspectT / INSPECT_TIME;
+        float k = sm01(u / 0.16f) * (1.0f - sm01((u - 0.84f) / 0.16f));        // blend in / out
+        float turn = std::sin(clampf((u - 0.16f) / 0.68f, 0.0f, 1.0f) * PI * 2.0f);   // slow rotate one way, back, ...
+        pos.x -= 0.045f * k; pos.y += 0.025f * k; pos.z += 0.04f * k;
+        rotY += k * (0.35f + 0.85f * turn);
+        rotX += k * 0.18f;
+        rotZ += k * (0.28f + 0.22f * turn);
     }
 
     vm.model = Mat4::translation(pos) * Mat4::rotationX(rotX) * Mat4::rotationY(rotY) * Mat4::rotationZ(rotZ) *
@@ -890,11 +954,13 @@ void Game::updateViewmodel(float dtIn) {
     if (vm.drawHand) {
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
         Mat4 Hg = handMat(hp, hrot);
+        if (wi == 4) Hg = Hg * Mat4::scaling(Vec3(KATANA_LEFT_SCALE, KATANA_LEFT_SCALE, KATANA_LEFT_SCALE));
         vm.handM = vm.model * Hg;
         // elbow anchor: fixed in view space, derived from the rest pose, so the forearm bends toward it
         Mat4 restModel = Mat4::translation(lerp(tune.hip, tune.ads, 0.0f)) * Mat4::rotationX(tune.rotX) *
                          Mat4::rotationY(tune.rotY) * Mat4::rotationZ(tune.rotZ) * Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
         Mat4 restHand = restModel * Mat4::translation(geo.gripL);
+        if (wi == 4) restHand = restHand * Mat4::scaling(Vec3(KATANA_LEFT_SCALE, KATANA_LEFT_SCALE, KATANA_LEFT_SCALE));
         // the bare forearm is part of the (rigid) hand mesh; the camo sleeve bends at its rolled cuff, so pivot there
         Vec3 cuffLocal = geo.wristLocal * 1.3f + geo.sleeveLocal * geo.cuffT;       // 1.3 = HAND_Q (models_weapons.cpp)
         Vec3 restDir = normalize(restHand.transformDir(geo.sleeveLocal));
@@ -911,6 +977,34 @@ void Game::updateViewmodel(float dtIn) {
         if (sn > 1e-5f) Rsl = rotAxisAngle(ax, std::atan2(sn, cs));
         vm.sleeveM = Mat4::translation(wrist) * Rsl * Mat4::translation(-wrist) * vm.handM;
     }
+
+    // ---- katana guard hand: a second hand mesh with the same sleeve IK (the arm bends toward a fixed elbow anchor at the lower right)
+    vm.drawHandR = (wi == 4);
+    if (vm.drawHandR) {
+        const float s = KATANA_HAND_S;
+        Vec3 armDr = normalize(Vec3(0.55f, -0.78f, 0.0f)), slvDr = normalize(Vec3(0.30f, -0.80f, 0.50f));
+        Vec3 wristLocalR = armDr * (0.075f * s);
+        float cuffTR = 0.060f * (s / 1.22f);
+        Vec3 cuffLocal = wristLocalR * 1.3f + slvDr * cuffTR;
+        Mat4 Hr = Mat4::translation(Vec3(0.0f, 0.0f, KATANA_RIGHT_Z));
+        vm.handMR = vm.model * Hr;
+        Mat4 restModel = Mat4::translation(tune.hip) * Mat4::rotationX(tune.rotX) * Mat4::rotationY(tune.rotY) * Mat4::rotationZ(tune.rotZ) *
+                         Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
+        Mat4 restHand = restModel * Hr;
+        Vec3 restDir = normalize(restHand.transformDir(slvDr));
+        Vec3 anchor = restHand.transformPoint(cuffLocal) + restDir * 0.8f;
+        Vec3 wrist = vm.handMR.transformPoint(cuffLocal);
+        Vec3 dRigid = normalize(vm.handMR.transformDir(slvDr));
+        Vec3 dAnch = normalize(anchor - wrist);
+        float swing = clampf(vm.katanaStrike, 0.0f, 1.0f);
+        Vec3 dFin = normalize(lerp(dRigid, dAnch, lerpf(0.60f, 0.90f, swing)));
+        Vec3 ax = cross(dRigid, dFin);
+        float sn = length(ax), cs = clampf(dot(dRigid, dFin), -1.0f, 1.0f);
+        Mat4 Rsl;
+        if (sn > 1e-5f) Rsl = rotAxisAngle(ax, std::atan2(sn, cs));
+        vm.sleeveMR = Mat4::translation(wrist) * Rsl * Mat4::translation(-wrist) * vm.handMR;
+    }
+    if (meleeTimer <= 0.0f) vm.katanaStrike = 0.0f;
 
     // ---- magazine
     vm.drawMag = false; vm.drawRounds = false;
@@ -930,7 +1024,11 @@ void Game::updateViewmodel(float dtIn) {
         }
     }
 
-    vm.muzzleV = vm.model.transformPoint(geo.muzzle);
+    {   // a suppressor moves the muzzle out by the can length (flash / tracer start there)
+        Vec3 mz = geo.muzzle;
+        if (w.suppressor && weaponCanSuppress(wi)) mz.z -= SUPPRESSOR_CAN_LEN;
+        vm.muzzleV = vm.model.transformPoint(mz);
+    }
     vm.ejectV = vm.model.transformPoint(geo.eject);
     vm.poseValid = true;
 
@@ -1014,6 +1112,11 @@ void Game::drawViewmodel(const Mat4& proj) {
         drawPart(geo.pistolHand ? vmHandG22 : vmHandMesh, handM, texWhite.id, 0.50f);
         drawPart(geo.pistolHand ? vmHandG22Sleeve : vmHandSleeve, sleeveM, texCamo.id, 0.70f);
     }
+    if (vm.drawHandR && gunMeshOk) {
+        drawPart(vmHandKR, DV * vm.handMR, texWhite.id, 0.50f);
+        drawPart(vmHandKRSleeve, DV * vm.sleeveMR, texCamo.id, 0.70f);
+    }
+    drawAttachments(model);              // rail optic / suppressor can (WeaponState attachments)
     vmShader.set3f("uBaseColor", gunTint);
     if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
 
@@ -1061,6 +1164,11 @@ void Game::drawViewmodel(const Mat4& proj) {
 // ====================================================================================================
 
 float Game::adsDuration(int w) const {
+    const float gripK = (weapons[w].grip && weaponCanGrip(w)) ? 1.15f : 1.0f;     // foregrip: +15 % ADS time
+    return gripK * adsDurationBase(w);
+}
+
+float Game::adsDurationBase(int w) const {
     switch (w) {
         case 1: return 0.18f;     // pistol
         case 2: return 0.28f;     // minigun
@@ -1096,7 +1204,8 @@ void Game::updateAds(float dt) {
 
     // scope view (sniper): enters at ~78 % of the transition, leaves below 60 %
     bool was = vm.scoped;
-    int style = (def.kind == 0 && curWeapon == 0) ? 1 : (def.kind == 0 && def.optic == 2 ? 2 : 0);   // M4 = 2.4x ACOG lens, M24 = sniper scope
+    const int optic = opticNow();
+    int style = def.kind == 0 ? (optic == OPT_ACOG ? 1 : (optic == OPT_SCOPE ? 2 : 0)) : 0;   // ACOG = 2.4x lens (M4 stock), scope = M24 sniper scope
     vm.scoped = style > 0 && aiming && !w.reloading && w.switchTimer <= 0.0f &&
                 vm.rechamberT <= 0.0f && adsE >= (was ? 0.60f : 0.78f);
     if (vm.scoped) vm.scopeStyle = style;
@@ -1109,7 +1218,7 @@ void Game::updateAds(float dt) {
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
     float baseT = g_set.fov + (player.sprinting ? 4.0f : 0.0f);   // hip FOV from the settings
     float zt = def.adsFov;
-    if (curWeapon == 0) zt = 34.0f;                         // M4 ACOG: ~2.5x narrower than hip
+    if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;     // ACOG: ~2.5x narrower than hip
     if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
     if (dbg) { vm.fovBase = 80.0f; vm.zoomFov = zt; }
     else {
@@ -1167,7 +1276,7 @@ void Game::drawAdsOverlay() {
         });
     }
     // red-dot optic on the MP7: lit dot at the exact view centre (the sight axis is on the view axis)
-    if (WEAPONS[curWeapon].optic == 1 && curWeapon != 0 && adsE > 0.5f && scopeFade < 0.01f) {
+    if (WEAPONS[curWeapon].kind == 0 && opticNow() == OPT_REDDOT && adsE > 0.5f && scopeFade < 0.01f) {
         float a = adsCurve((adsE - 0.5f) / 0.4f);
         hud.setTexture(vm.dotTex);
         hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
@@ -1285,4 +1394,113 @@ void Game::drawAdsOverlay() {
         hud.rect(cx - 60, cy + R * 0.80f, 120, 3, Vec4(0, 0, 0, 0.5f * f));
         hud.rect(cx - 60, cy + R * 0.80f, 120 * vm.breath, 3, Vec4(0.85f, 0.88f, 0.85f, 0.8f * f));
     }
+}
+
+
+// ====================================================================================================
+//  Attachments (plan 1.3): B cycles the optic, N the suppressor, H the foregrip. The state lives in WeaponState
+//  (optic / suppressor / grip); everything else is derived from it (weapon_logic.cpp has the rules).
+// ====================================================================================================
+int Game::opticNow() const {
+    return weaponOpticOf(curWeapon, weapons[curWeapon].optic);
+}
+
+void Game::cycleOptic() {
+    WeaponState& w = weapons[curWeapon];
+    const WeaponDef& def = WEAPONS[curWeapon];
+    if (state != ST_PLAY || def.kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
+    if (curWeapon == 3) {          // the sniper keeps its scope: B steps the magnification (4x / 8x), like the wheel
+        vm.zoomStep ^= 1;
+        addFeed(vm.zoomStep ? "SCOPE: 8X" : "SCOPE: 4X", Vec3(0.75f, 0.9f, 1.0f));
+        return;
+    }
+    if (!weaponOpticMask(curWeapon)) { addFeed("NO OPTIC RAIL ON THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
+    int nx = weaponNextOptic(curWeapon, opticNow());
+    w.optic = nx;
+    static const char* N[OPT_COUNT] = {"IRON SIGHTS", "RED DOT", "ACOG 2.4X", "SCOPE"};
+    addFeed(std::string("OPTIC: ") + N[nx], Vec3(0.75f, 0.9f, 1.0f));
+    audio.play(SND_EQUIP, 0.30f, 0.0f, 1.6f);
+}
+
+void Game::toggleSuppressor() {
+    WeaponState& w = weapons[curWeapon];
+    if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
+    if (!weaponCanSuppress(curWeapon)) { addFeed("NO SUPPRESSOR FOR THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
+    w.suppressor = !w.suppressor;
+    addFeed(w.suppressor ? "SUPPRESSOR ON  (-8% DAMAGE, QUIET)" : "SUPPRESSOR OFF", Vec3(0.75f, 0.9f, 1.0f));
+    audio.play(SND_EQUIP, 0.30f, 0.0f, 0.8f);
+}
+
+void Game::toggleGrip() {
+    WeaponState& w = weapons[curWeapon];
+    if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
+    if (!weaponCanGrip(curWeapon)) { addFeed("NO FOREGRIP FOR THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
+    w.grip = !w.grip;
+    addFeed(w.grip ? "FOREGRIP ON  (-20% RECOIL, SLOWER ADS)" : "FOREGRIP OFF", Vec3(0.75f, 0.9f, 1.0f));
+    audio.play(SND_EQUIP, 0.30f, 0.0f, 1.1f);
+}
+
+// small rail sights + a suppressor can, built once from the same gun models the viewmodel uses (mount points are measured on the meshes)
+void Game::buildAttachmentMeshes() {
+    if (vm.attBuilt) return;
+    vm.attBuilt = true;
+    const Vec3 dark(0.09f, 0.09f, 0.10f), glass(0.20f, 0.30f, 0.34f), metal(0.20f, 0.21f, 0.22f);
+    {   // red dot: a low hooded housing on a short riser (open front = nothing in the way of the sight picture)
+        MeshBuilder b;
+        b.addRoundedBox(Vec3(0, 0.012f, 0), Vec3(0.034f, 0.024f, 0.070f), 0.004f, dark, 3);
+        b.addRoundedBox(Vec3(0, 0.040f, 0.022f), Vec3(0.036f, 0.034f, 0.028f), 0.004f, dark, 3);
+        b.addBox(Vec3(0, 0.040f, -0.018f), Vec3(0.004f, 0.034f, 0.004f), dark);
+        b.addBox(Vec3(0, 0.044f, -0.0185f), Vec3(0.026f, 0.030f, 0.0015f), glass);
+        vm.attOptic[0] = b.build();
+    }
+    {   // ACOG-style: a longer prism body with an objective tube
+        MeshBuilder b;
+        b.addRoundedBox(Vec3(0, 0.014f, 0), Vec3(0.036f, 0.028f, 0.090f), 0.004f, dark, 3);
+        b.addRoundedBox(Vec3(0, 0.046f, 0), Vec3(0.044f, 0.040f, 0.130f), 0.008f, dark, 3);
+        b.addCapsule(Vec3(0, 0.046f, -0.062f), Vec3(0, 0.046f, -0.082f), 0.019f, 12, metal);
+        b.addBox(Vec3(0, 0.046f, -0.1015f), Vec3(0.030f, 0.030f, 0.002f), glass);
+        vm.attOptic[1] = b.build();
+    }
+    {   // suppressor can: a capsule from the muzzle forward (-Z)
+        MeshBuilder b;
+        b.addCapsule(Vec3(0, 0, -0.012f), Vec3(0, 0, -SUPPRESSOR_CAN_LEN + 0.020f), 0.0225f, 14, metal * 0.8f);
+        vm.attSupp = b.build();
+    }
+    for (int w = 0; w < WEAPON_COUNT; w++) {
+        vm.attOk[w] = false;
+        vm.attMuzzleP[w] = geoFor(w).muzzle;
+        if (!weaponOpticMask(w) && !weaponCanSuppress(w)) continue;
+        MeshBuilder mb[VMM_COUNT];
+        buildWeaponModel(w, mb);
+        float sightZ = geoFor(w).muzzle.z * 0.42f, top = -1e9f;
+        for (int k = 0; k < 3; k++)
+            for (const Vertex& v : mb[k].vertices)
+                if (std::fabs(v.pos.x) < 0.035f && std::fabs(v.pos.z - sightZ) < 0.06f && v.pos.y > top) top = v.pos.y;
+        if (top < -1e8f) continue;
+        vm.attMountP[w] = Vec3(0.0f, top - 0.004f, sightZ);
+        vm.attOk[w] = true;
+    }
+}
+
+void Game::drawAttachments(const Mat4& model) {
+    if (!vm.attBuilt) buildAttachmentMeshes();
+    const int wi = curWeapon;
+    if (WEAPONS[wi].kind != 0 || !vm.attOk[wi]) return;
+    const WeaponState& w = weapons[wi];
+    auto part = [&](const Mesh& m, const Mat4& mm, float rough) {
+        if (!m.indexCount) return;
+        vmShader.setMat4("uModel", mm);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, texMetal.id);
+        vmShader.set1i("uUseNormal", 0);
+        vmShader.set1f("uRough", rough);
+        vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
+        m.draw();
+    };
+    // optic on the rail: only when it differs from the sight the model already carries, and not while looking through it (it would fill the view)
+    int o = opticNow();
+    if (o != weaponStockOptic(wi) && (o == OPT_REDDOT || o == OPT_ACOG) && adsT < 0.12f)
+        part(vm.attOptic[o == OPT_REDDOT ? 0 : 1], model * Mat4::translation(vm.attMountP[wi]), 0.45f);
+    if (w.suppressor && weaponCanSuppress(wi))
+        part(vm.attSupp, model * Mat4::translation(vm.attMuzzleP[wi]), 0.40f);
 }

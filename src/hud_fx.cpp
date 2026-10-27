@@ -178,6 +178,7 @@ void Game::hudFxEnemyHit(const Enemy& e, float dmg, bool head, const Vec3& hitPo
     if (n) {
         n->amount += dmg;
         n->head = n->head || head;
+        n->limb = n->limb && !head && h.nextLimb;
         n->kill = n->kill || killed;
         n->pos = hitPos;
         n->t = n->maxT;
@@ -188,6 +189,7 @@ void Game::hudFxEnemyHit(const Enemy& e, float dmg, bool head, const Vec3& hitPo
         q.pos = hitPos;
         q.amount = dmg;
         q.head = head;
+        q.limb = !head && h.nextLimb;
         q.kill = killed;
         q.t = q.maxT;
         q.pop = 1.0f;
@@ -550,6 +552,16 @@ void Game::drawHudFx(const Mat4& vp) {
     float ui = clampf(H / 900.0f, 0.7f, 1.6f);
     std::vector<HfxText> small, big;
 
+    // looking through a scope lens: only the hit feedback stays (hit marker, damage numbers, damage arcs); the kill feed, notices,
+    // banners and summary card would sit on top of the black scope surround, so they are put aside for this frame
+    const bool scopeHide = scopeFade > 0.5f;
+    std::vector<HfxKillEntry> stashKF; std::vector<HfxBanner> stashBn; std::vector<HfxPop> stashPop; std::vector<FeedEntry> stashFeed;
+    float stashSumT = 0.0f;
+    if (scopeHide) {
+        stashKF.swap(h.killFeed); stashBn.swap(h.banners); stashPop.swap(h.pops); stashFeed.swap(feeds);
+        stashSumT = h.sum.t; h.sum.t = 0.0f;
+    }
+
     // ---------------- A. geometry (white texture) ----------------
     // damage direction arcs around the crosshair
     if (!dmgInds.empty()) {
@@ -659,7 +671,7 @@ void Game::drawHudFx(const Mat4& vp) {
 
     // combo meter under the score block
     float comboLeft = COMBO_WINDOW - (gameTime - h.lastKillTime);
-    bool comboOn = h.combo >= 2 && comboLeft > 0.0f && state == ST_PLAY;
+    bool comboOn = h.combo >= 2 && comboLeft > 0.0f && state == ST_PLAY && !scopeHide;
     float scx = 28.0f, scy = 226.0f + (gameMode == MODE_DEATHMATCH ? 136.0f : 118.0f);
     if (comboOn) {
         hud.rect(scx, scy + 24.0f, 190.0f, 4.0f, Vec4(0, 0, 0, 0.5f));
@@ -682,7 +694,8 @@ void Game::drawHudFx(const Mat4& vp) {
             else if (crit > 0.0f) sc *= 1.30f;
             sc *= 1.0f + 0.5f * n.pop;
             float a = n.t < 0.35f ? n.t / 0.35f : 1.0f;
-            Vec4 col = n.head ? Vec4(1.0f, 0.82f, 0.20f, a) : (crit > 0.0f ? Vec4(1.0f, 0.62f, 0.22f, a) : Vec4(0.97f, 0.98f, 0.96f, a));
+            // head = orange, heavy body hit = gold, limb = pale grey-blue, everything else white
+            Vec4 col = n.head ? Vec4(1.0f, 0.50f, 0.10f, a) : (crit > 0.0f ? Vec4(1.0f, 0.82f, 0.28f, a) : (n.limb ? Vec4(0.70f, 0.78f, 0.88f, a) : Vec4(0.97f, 0.98f, 0.96f, a)));
             std::string s = numS(std::max(1, (int)std::lround(n.amount)));
             float w = fontBig.measure(s, sc);
             big.push_back({&fontBig, sx + n.xo * life - w * 0.5f, sy - rise - 24.0f * ui, sc, col, s});
@@ -763,6 +776,10 @@ void Game::drawHudFx(const Mat4& vp) {
     // ---------------- C. emit text (one font at a time) ----------------
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     for (auto& t : big) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+    if (scopeHide) {         // give the queues back untouched (they keep ageing in hudFxUpdate)
+        h.killFeed.swap(stashKF); h.banners.swap(stashBn); h.pops.swap(stashPop); feeds.swap(stashFeed);
+        h.sum.t = stashSumT;
+    }
 }
 
 // =====================================================================================================

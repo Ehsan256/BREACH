@@ -71,25 +71,42 @@ struct WeaponDef {
     int kind;        // 0 firearm, 1 melee, 2 projectile launcher
     int pellets;     // shots per trigger pull (1 = single bullet)
     int optic;       // 0 irons, 1 red dot, 2 magnified scope
+    // damage model (plan 1.1): linear falloff from falloffStart to falloffEnd metres down to minMul, then flat (the ray ends at `range`)
+    float falloffStart, falloffEnd, minMul;
+    float headMul, limbMul;                 // per-weapon head / limb multipliers (torso 1.0, neck 1.5 stay global)
 };
 
 static const WeaponDef WEAPONS[WEAPON_COUNT] = {
-    { "M4A1 CARBINE", 30, 180, 300, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1 },
-    { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0 },
-    { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0 },
-    { "M24 SNIPER",    3,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
-    { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0 },
+    { "M4A1 CARBINE", 30, 180, 300, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
+    { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.6f, 0.70f },
+    { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
+    { "M24 SNIPER",    3,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 3.2f, 0.90f },
+    { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 12 gauge: 9 pellets, each 13 dmg, so a point-blank blast is 117 but the pattern falls apart fast
-    { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0 },
+    { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0, 0.0f, 12.0f, 0.35f, 2.0f, 0.80f },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 },
+    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
-    { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1 },
+    { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 2.4f, 0.75f },
     // 7.62x39: heavy hitter, heavy climb, irons
-    { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0 },
+    { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  35,  70, 620.0f, 130.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
+    { "DEAGLE .50",    7,  35,  70, 620.0f, 130.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 3.0f, 0.75f }
 };
+
+// ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
+static inline float weaponFalloff(const WeaponDef& d, float dist) {
+    if (d.minMul >= 0.9999f || d.falloffEnd <= d.falloffStart) return 1.0f;
+    float t = (dist - d.falloffStart) / (d.falloffEnd - d.falloffStart);
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    return 1.0f + (d.minMul - 1.0f) * t;
+}
+// rayEnemy reports the global part multiplier (head 2.6, neck 1.5, torso 1.0, limb 0.7); this maps it to the weapon's own head / limb scaling
+static inline float weaponPartMul(const WeaponDef& d, float rayMult) {
+    if (rayMult > 2.0f) return d.headMul;
+    if (rayMult < 0.9f) return d.limbMul;
+    return rayMult;
+}
 
 struct PlayerState {
     Vec3 pos{0, 0, 25};
@@ -125,6 +142,10 @@ struct WeaponState {
     float switchTimer = 0;
     float emptyT = 0;               // seconds the magazine has been empty while a reload would be possible (auto reload)
     ReloadState rl;                 // reload phase machine (weapon_logic.h); reloading/reloadTimer mirror it
+    // attachments (plan 1.3). Pure data, 3 small fields: optic -1 = the gun's stock sight, otherwise an Optic (weapon_logic.h).
+    // Unknown / not allowed values fall back to the stock optic (weaponOpticOf), so an old or corrupt value can never crash.
+    int  optic = -1;
+    bool suppressor = false, grip = false;
 };
 
 // AI states of the enemy state machine (game_ai.cpp; the type hooks in enemy_types.cpp read them too)
@@ -305,6 +326,16 @@ struct ViewmodelState {
     float pumpBack = 0;                       // SPAS fore-end travel (0..1), driven by the shot cooldown / reload
     bool  pumpSnd1 = false, pumpSnd2 = false; // pump sounds already played for this shot
     float dbgAds = -1;                        // MW4_ADS=0..1 forces the ADS progress (screenshots)
+    float inspectT = 0;                       // weapon inspect (I): seconds into the idle rotate, 0 = off
+    Mat4  handMR, sleeveMR;                   // katana guard-side (right) hand + sleeve, view space (separate meshes so the arm follows with IK)
+    bool  drawHandR = false;
+    float katanaStrike = 0, katanaRoll = 0;   // current swing strike weight (0..1) and wrist roll direction (viewmodel.cpp)
+    Mesh  attOptic[3], attSupp, attGrip;      // rail accessory meshes (red dot, ACOG, ..), suppressor can, foregrip (built lazily)
+    bool  attBuilt = false;
+    Vec3  attMountP[WEAPON_COUNT];          // per weapon: top-of-receiver mount point (x, y, z) in gun space
+    Vec3  attMuzzleP[WEAPON_COUNT];         // per weapon: muzzle in gun space (for the suppressor)
+    Vec3  attGripP[WEAPON_COUNT];           // per weapon: underside mount for the foregrip
+    bool  attOk[WEAPON_COUNT];
 };
 
 // ADS progress -> eased value used by pose, FOV and crosshair so they stay in sync
@@ -317,6 +348,8 @@ struct Grenade {
     bool impact = false;           // detonate on contact (40mm launcher) instead of on a fuse
     float radius = 8.0f, dmg = 165.0f;
     float selfDmg = -1.0f;         // player self damage at the centre (negative = old maxDmg * 58/165 formula)
+    Vec3 origin;                   // where it left the muzzle (launcher arming distance)
+    float armDist = 0.0f;          // > 0: an impact closer than this to `origin` is a dud (M320: 3 m)
 };
 
 struct Pickup {
@@ -339,9 +372,9 @@ struct PlayerHit { bool hit = false; float t = 0; float mult = 1; };
 enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_DOUBLE_DAMAGE, PU_COUNT };
 void enemyResetStatics();                 // enemy_types.cpp: reset file-static power-up drop state (resetGame)
 static const int PU_RANDOM_POOL = 4;      // random zombie drops only use the first four (the boss drops PU_DOUBLE_DAMAGE)
-struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; int src = 0; };   // kind 0 = acid glob, 1 = boss rocket, 3 = anchor tendril (src = anchor netId)
+struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; int src = 0; int id = 0; };   // (id: LAN replication) kind 0 = acid glob, 1 = boss rocket, 3 = anchor tendril (src = anchor netId)
 struct AcidPool { Vec3 pos; float life = 4.0f, radius = 1.5f; };
-struct PowerupDrop { Vec3 pos; int type = 0; float life = 30.0f, phase = 0; };
+struct PowerupDrop { Vec3 pos; int type = 0; float life = 30.0f, phase = 0; int id = 0; float reqT = 0; };   // id: host-assigned 1..255 (LAN)
 struct PendingZombie { int kind = 0; Vec3 pos; float delay = 0; bool fromHost = false; };   // queued spawn, flushed at the top of updateEnemies
 struct ActivePowerup { int type = 0; float t = 0, maxT = 1; };   // HUD: draw one icon + bar per entry (drawBossBar draws a minimal set itself)
 // per-tick context handed to Game::enemyTypeThink (game_ai.cpp builds it from the perception code)
@@ -464,10 +497,11 @@ private:
     void drawAdsOverlay();            // vignette, red dot, scope mask + reticle (HUD pass)
     float sensScale() const;          // mouse sensitivity factor = tan(fov/2) / tan(hipFov/2)
     float adsDuration(int w) const;   // seconds for a full hip -> ADS transition
+    float adsDurationBase(int w) const;
     void throwGrenade();
     void melee();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
-    void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos);
+    void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee = false);
     void damagePlayer(float dmg, const Vec3& source);
     void killPlayer();
     void addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg = 0.0f, bool head = false);   // dmg/head scale the blood burst (flesh only)
@@ -491,7 +525,7 @@ private:
     void spawnZombieBoss();                                             // zombie boss round: soldier boss with zombie-scale health + escort ring (Phase 6)
     bool enemyTypeThink(Enemy& e, float dt, EnemyCtx& c);  // type specific movement / attacks; true = movement handled
     void enemyTypeShoot(Enemy& e);                          // telegraphed / special shots (sniper, boss) fired from the shooting code
-    float enemyIncomingDamage(Enemy& e, float dmg, bool head);   // armor, tank shrug, insta-kill (called first in damageEnemy)
+    float enemyIncomingDamage(Enemy& e, float dmg, bool head, bool melee = false);   // armor, tank shrug, insta-kill (called first in damageEnemy)
     void enemyKilledHook(Enemy& e, bool head);              // exploder blast, boss drops, power-up drops, double points
     void updateSpecials(float dt);                          // projectiles, acid pools, power-ups, boss tracking
     void drawSpecialsWorld();                               // 3D: sniper lasers, projectiles, acid pools, power-up pickups
@@ -501,7 +535,13 @@ private:
     void enemyDebugPowerups();                              // MW4_PUDROP / MW4_PUACT staging
     void enemyDebugLineup();                                // MW4_LINEUP="0,1,z3,..." staging for screenshots (game_setup demo)
     bool powerupActive(int type) const;
-    void activatePowerupImpl(int type);
+    void activatePowerupImpl(int type, int picker = -1, bool remote = false);   // picker: net player id (-1 solo); remote: LAN client mirror of a host pickup (no timers / nuke kills)
+    bool puHostPickup(int dropId, const Vec3& pickerPos, int pickerId);         // host: validate (<= 2.2 m) + consume a drop + activate for the whole team
+    void puNetUpdate(float dt);                                                 // LAN power-up + projectile replication (host sends, client applies)
+    std::vector<NetPU> puBuildList() const;                                     // host: active timers as a "Q" list
+    void puApplyList(const std::vector<NetPU>& v);                              // client: adopt the host list
+    void projNetApply();                                                        // client: mirror the host's acid / rocket snapshot
+    void projImpactFx(const EnemyProj& p);                                      // client: visual-only impact
     void zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, float dist);   // zombie.cpp: spitter / tank / exploder
     void enemyExplosion(const Vec3& pos, float radius, float playerDmg, bool hurtEnemies);
 
@@ -528,6 +568,7 @@ private:
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
     bool lineOfSight(const Vec3& a, const Vec3& b) const;
+    bool canMelee(const Vec3& from, float fromScale, const Vec3& target, float reach) const;   // melee gate: reach + height band + LOS
     Vec3 hitNormal(const AABB& b, const Vec3& p) const;
     void moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH = STEP_HEIGHT) const;
     void clampToWorld(Vec3& p) const;
@@ -631,12 +672,41 @@ private:
     PlayerState player;
     WeaponState weapons[WEAPON_COUNT];
     int curWeapon = 0;
+    int lastWeapon = 0;               // Q: quick swap back to the gun used before the current one
     int grenades = 3;
     float adsT = 0;
     bool aiming = false;
     float vmKick = 0, vmSwayX = 0, vmSwayY = 0, vmFlash = 0;
     float throwTimer = 0, meleeTimer = 0;
+    float meleeDur = 0.5f;   // current swing length (katana chain swings are faster than a cold swing)
+    int   meleeStage = 0;    // 0 diagonal slash, 1 back-slash, 2 overhead finisher, 3 quick knife
+    int   katanaChain = 0;   // landed hits in the current chain (0 -> slash, 1 -> back-slash, 2 -> finisher)
+    float katanaChainT = 0;  // combo window; the chain resets when it reaches 0
+    int   wheelQueue = 0;    // mouse-wheel notches waiting to be applied (WndProc -> updateWeapons)
     float scopeFade = 0;     // 0..1 optic overlay fade (lags adsT for a smooth scope-in)
+    // ---- weapon overhaul (plan 1.2 / 1.5 / 1.6): recoil pattern, sprint-out delay, quick menu, arsenal thumbnails
+    int   recoilShot = 0;                 // shot index inside the current burst (recoil pattern step)
+    float recoilIdleT = 0;                // seconds since the last shot; the pattern restarts after RECOIL_RESET_T
+    float sprintOutT = 0, fireBufT = 0;   // sprint-to-fire delay left / buffered semi-auto click
+    float lowAmmoPulse = 0;               // HUD low-ammo pulse phase
+    bool  wpnMenuOpen = false, wpnMenuSticky = false;   // X quick menu: open / stays open after a tap
+    int   wpnMenuSel = 0;
+    float wpnMenuHold = 0, wpnSlotFlash = 0;
+    GLuint texWeaponIcon = 0;             // baked thumbnail atlas (menu.cpp bakeWeaponIcons)
+    float weaponIconUV[WEAPON_COUNT][4] = {};
+    bool  weaponIconsTried = false;
+    void  bakeWeaponIcons();              // menu.cpp: CPU-rendered 10-icon atlas (no FBO needed)
+    void  drawWeaponPanel(float x, float y, float w, float h, int sel, int equipped, float alpha, bool compact);
+    void  drawWeaponMenu();               // in-match quick menu (game_render.cpp -> drawHUD)
+    void  updateWeaponMenu(float dt);     // updateWeapons helper
+    void  arsenalFrame(float dt);         // main-menu ARSENAL page
+    void  arsenalDraw();
+    void  cycleOptic();                   // B
+    void  toggleSuppressor();             // N
+    void  toggleGrip();                   // H
+    void  buildAttachmentMeshes();        // viewmodel.cpp
+    void  drawAttachments(const Mat4& model);
+    int   opticNow() const;               // effective optic of the current gun
 
     int wave = 0, toSpawn = 0, score = 0, kills = 0, headshots = 0;
     float spawnTimer = 0, bannerTimer = 0, waveClearTimer = 0;
@@ -708,6 +778,7 @@ private:
     Mesh vmHandMesh, vmMagMesh;
     Mesh vmMag[WEAPON_COUNT];                  // detachable magazine / ammo box / rounds clip per weapon
     Mesh vmHandG22, vmHandG22Sleeve;           // pistol support hand
+    Mesh vmHandKR, vmHandKRSleeve;             // katana right hand (guard side)
     Mesh vmHandSleeve, vmExtra[WEAPON_COUNT];   // left hand sleeve; per-weapon moving part (mag / slide / barrels / bolt)
     Mesh faceMeshes[FACE_COUNT];
     Texture faceSheet;
@@ -769,6 +840,8 @@ private:
     std::vector<AcidPool> acidPools;
     std::vector<PowerupDrop> powerupDrops;
     std::vector<ActivePowerup> activePowerups;
+    int nextDropId = 1, nextProjId = 1;       // LAN ids (drops 1..255, projectiles wrap at 60000)
+    float puSendT = 0, puDropT = 0, projSendT = 0;
     bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
     float acidTickT = 0.0f;                   // shared acid pool damage tick (reset when the player is in no pool)
     bool explodeHurtPlayer = true;            // explode() skips the player's self damage when false (volatile blast)
