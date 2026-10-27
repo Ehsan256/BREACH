@@ -563,6 +563,9 @@ void Game::buildEnemyFaceAssets() {
         buildFacePatch(b, u0, v0, u1, v1);   // curved patch wrapped on the head ellipsoid (models.cpp)
         faceMeshes[id] = b.build();
     }
+    int built = 0;
+    for (int id = 0; id < FACE_COUNT; id++) built += faceMeshes[id].indexCount > 0 ? 1 : 0;
+    logLine("Face meshes built: %d/%d (sheet %s)", built, FACE_COUNT, faceSheetOk ? "ok" : "MISSING");
 }
 
 void Game::buildWeaponMeshes() {
