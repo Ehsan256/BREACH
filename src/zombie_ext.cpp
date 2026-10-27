@@ -10,6 +10,7 @@ const float ZOMBIE_HP_GROWTH = 1.20f;        // zombie base health +20% of the c
 const float ZOMBIE_COUNT_GROWTH = 1.15f;     // wave spawn count +15% per wave
 const int MAX_ZOMBIES_ALIVE = 70;            // hard ceiling for every zombie spawn, wave or special
 const int ZOMBIE_ALIVE_CAP_MAX = 40;         // wave spawner stops adding while this many are alive
+const int GUN_UPGRADE_SCORE = 10000;         // zombie mode score that permanently upgrades the guns
 const float GUN_UPGRADE_MUL = 1.4f;          // permanent gun damage multiplier after the 10000-score upgrade
 const float ZOMBIE_BOSS_HP_X = 12.0f;        // zombie boss health = zombieHpBase(wave) x this
 const int BOSS_ESCORTS_BASE = 6;             // escort zombies around the boss

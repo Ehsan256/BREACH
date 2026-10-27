@@ -142,6 +142,7 @@ extern const float ZOMBIE_HP_GROWTH;
 extern const float ZOMBIE_COUNT_GROWTH;
 extern const int MAX_ZOMBIES_ALIVE;
 extern const int ZOMBIE_ALIVE_CAP_MAX;
+extern const int GUN_UPGRADE_SCORE;
 extern const float GUN_UPGRADE_MUL;
 extern const float ZOMBIE_BOSS_HP_X;
 extern const int BOSS_ESCORTS_BASE;

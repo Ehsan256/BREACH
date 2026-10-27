@@ -906,8 +906,10 @@ void Game::drawViewmodel(const Mat4& proj) {
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
     static const float vmRough[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
     const Mesh* meshes = vmGun[wi];
+    const Vec3 gunTint = (gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1);   // upgraded guns look warm gold
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount) continue;
+        vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
         glActiveTexture(GL_TEXTURE2);
@@ -931,10 +933,12 @@ void Game::drawViewmodel(const Mat4& proj) {
         mesh.draw();
     };
 
+    vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
     if (vm.drawHand && gunMeshOk) {
         drawPart(geo.pistolHand ? vmHandG22 : vmHandMesh, handM, texWhite.id, 0.50f);
         drawPart(geo.pistolHand ? vmHandG22Sleeve : vmHandSleeve, sleeveM, texCamo.id, 0.70f);
     }
+    vmShader.set3f("uBaseColor", gunTint);
     if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
 
     // ---- moving weapon parts

@@ -533,6 +533,16 @@ void Game::spawnPowerup(const Vec3& pos, int type) {
 void Game::updateSpecials(float dt) {
     parseDebugEnv(this, dbgEnemyType, dbgMixWave);
     s_puBannerT = std::max(0.0f, s_puBannerT - dt);
+    {   // MW4_UPGRADED=1: start with the weapon upgrade (screenshots)
+        static bool envDone = false;
+        if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
+    }
+    if (gameMode == MODE_ZOMBIE && !gunsUpgraded && score >= GUN_UPGRADE_SCORE) {   // 10000 points: +40% gun damage, gold guns
+        gunsUpgraded = true;
+        s_puBannerT = 3.2f; s_puBannerText = "WEAPONS UPGRADED  +40% DAMAGE";
+        addFeed("WEAPONS UPGRADED - +40% DAMAGE", Vec3(1.0f, 0.82f, 0.3f));
+        audio.play(SND_POWERUP, 0.9f);
+    }
     updatePlayerRoot(dt);                       // anchor root countdown / early break / grace (zombie_ext.cpp)
     const bool authority = !(net.active() && !net.isHost());
 

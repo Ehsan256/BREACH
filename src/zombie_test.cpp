@@ -795,6 +795,34 @@ int Game::runZombieTests() {
                "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
     }
 
+    // ------------------------------------------------------------------ T18: 10000-score weapon upgrade
+    {
+        resetAll();
+        score = 9999;
+        updateSpecials(DT);
+        bool at9999 = !gunsUpgraded;
+        score = 10000;
+        updateSpecials(DT);
+        bool at10000 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
+        size_t feeds0 = feeds.size();
+        updateSpecials(DT);
+        bool once = feeds.size() == feeds0;             // no second banner / feed entry
+        score = 20000;
+        updateSpecials(DT);
+        bool stays = gunsUpgraded;
+        resetGame();
+        bool cleared = !gunsUpgraded;
+        resetAll();
+        gameMode = MODE_SURVIVAL;
+        score = 12000;
+        updateSpecials(DT);
+        bool survivalNo = !gunsUpgraded;
+        report("T18 upgrade at 10000 (not 9999), once, kept until reset, never in survival",
+               at9999 && at10000 && once && stays && cleared && survivalNo,
+               "9999 %d 10000 %d once %d stays %d", at9999, at10000, once, stays);
+        report("T18 upgrade reset by resetGame and ignored in survival", cleared && survivalNo, "cleared %d surv %d", cleared, survivalNo);
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;
