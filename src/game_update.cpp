@@ -12,6 +12,7 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]);   // C12 / C15
     enemies.clear();
     pendingSpawns.clear();
     gunsUpgraded = false;
@@ -47,6 +48,8 @@ void Game::resetGame() {
     }
     curWeapon = 0;
     grenades = 3;
+    flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
+    smokes.clear(); flashBlind = flashBlindTotal = 0; bloom = 0; actQueue = ActionQueue(); lungeT = lungeLeft = 0;
     adsT = 0;
     aiming = false;
     vmKick = vmSwayX = vmSwayY = vmFlash = 0;
@@ -121,7 +124,7 @@ void Game::deploy() {
         hostilesEnabled = net.coop();
     }
     applyDifficulty();
-    showLoading(MAP_NAMES[(int)mapIndex]);   // menu.cpp: draw one frame (tip card) before the heavy level build
+    showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
     buildLevel();
     resetGame();
     flashOn = getenv("MW4_FLASH") != nullptr;          // flashlight starts off (MW4_FLASH=1: on, for screenshots)
@@ -139,6 +142,8 @@ void Game::deploy() {
     }
     if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) curWeapon = startWeapon;
     state = ST_PLAY;
+    pvpStop();
+    if ((!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
         toSpawn = 0;
@@ -264,7 +269,7 @@ void Game::update(float dt) {
         updateTimers(dt);
         if (clicked && player.deathTimer > 1.3f) {
             if (net.active()) respawnPlayer();
-            else deploy();
+            else if (!pvpOn()) deploy();
         }
         return;
     }
@@ -340,7 +345,7 @@ void Game::updatePlayer(float dt) {
             audio.setReverbAmount(roof && walls >= 2 ? 0.6f : (roof ? 0.35f : 0.15f));
         }
     }
-    float sens = 0.0022f * sensScale() * g_set.sens;       // FOV ratio (viewmodel.cpp, ADS stays multiplicative) x user sensitivity (settings)
+    float sens = 0.0022f * sensScale() * g_set.sens * (aiming ? g_set.scopeSens : 1.0f);       // FOV ratio (viewmodel.cpp, ADS stays multiplicative) x user sensitivity (settings)
     player.yaw -= mouseDX * sens;
     player.pitch -= mouseDY * sens * (g_set.invertY ? -1.0f : 1.0f);
     player.pitch = clampf(player.pitch, -1.52f, 1.52f);
@@ -354,7 +359,7 @@ void Game::updatePlayer(float dt) {
 
     const float PR = 0.36f;                                  // player collision radius
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
-    bool wantCrouch = actDown(ACT_CROUCH);
+    bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
         float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -384,7 +389,11 @@ void Game::updatePlayer(float dt) {
     Vec3 wish = fwd * iz + right * ix;
     if (length2(wish) > 1.0f) wish = normalize(wish);
 
-    bool wantSprint = actDown(ACT_SPRINT) && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
+    bool sprintIn = inputToggled(g_set.sprintToggle, sprintLatch, actDown(ACT_SPRINT), actPressed(ACT_SPRINT));   // C12
+    if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
+    sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
+    bool wantSprint = sprintIn && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
+    if (g_set.sprintToggle && (aiming || wantCrouch || player.stamina <= 0.04f)) sprintLatch = false;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
     if (player.sprinting) {
@@ -404,10 +413,50 @@ void Game::updatePlayer(float dt) {
     else if (aiming) maxSpeed = 3.2f;
     else if (walk) maxSpeed = 2.9f;
 
+    maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
+    if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
+        updateLocomotion(dt);
+        updateHealthRegen(dt);
+        return;
+    }
+
+    // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
+    player.mantleCd = std::max(0.0f, player.mantleCd - dt);
+    if (player.mantleT <= 0.0f && player.mantleCd <= 0.0f && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
+        ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
+        Vec3 mTo; float mTop = 0.0f;
+        if (findMantle(player.pos, player.yaw, mTo, mTop)) {
+            player.mantleT = player.mantleDur = MANTLE_TIME;
+            player.mantleFrom = player.pos; player.mantleTo = mTo;
+            player.vel = Vec3(0, 0, 0); player.onGround = false;
+            audio.play(SND_JUMP, 0.30f, rndRange(-0.05f, 0.05f), rndRange(0.9f, 0.97f));
+        }
+    }
+    if (player.mantleT > 0.0f) {
+        player.mantleT = std::max(0.0f, player.mantleT - dt);
+        float t = 1.0f - player.mantleT / player.mantleDur;
+        auto sm = [](float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); };
+        float yv = sm(t / 0.6f), hv = sm((t - 0.35f) / 0.65f);       // climb first, then pull over
+        player.pos.x = lerpf(player.mantleFrom.x, player.mantleTo.x, hv);
+        player.pos.z = lerpf(player.mantleFrom.z, player.mantleTo.z, hv);
+        player.pos.y = lerpf(player.mantleFrom.y, player.mantleTo.y, yv);
+        player.vel = Vec3(0, 0, 0);
+        if (player.mantleT <= 0.0f) {
+            player.pos = player.mantleTo;
+            player.onGround = true;
+            player.mantleCd = 0.35f;
+            player.landDipV += 2.5f;
+            if (!mute) audio.play((SoundId)stepSoundAt(player.pos), 0.30f, 0.0f, rndRange(0.85f, 0.95f));
+        }
+        updateLocomotion(dt);
+        updateHealthRegen(dt);
+        return;
+    }
+
     const float GRAVITY = 20.0f, JUMP_SPEED = 7.0f;
     const float GROUND_ACCEL = 6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
     const float FRICTION = 6.0f, STOP_SPEED = 1.9f, MAX_AIR_SPEED = 11.5f;
-    const float FALL_SAFE_SPEED = 13.0f;   // ~4.2 m drop before damage
+    // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
     Vec3 wishDir = wishLen > 0.001f ? wish / length(wish) : Vec3(0, 0, 0);
@@ -496,7 +545,7 @@ void Game::updatePlayer(float dt) {
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
             if (impact > FALL_SAFE_SPEED)
-                damagePlayer((impact - FALL_SAFE_SPEED) * 8.0f, player.pos + Vec3(0, 0.1f, 0));
+                damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             newY = gA;
             player.vel.y = 0.0f;
             player.onGround = true;
@@ -550,6 +599,7 @@ void Game::updateLocomotion(float dt) {
         float lat = player.vel.x * rgt.x + player.vel.z * rgt.z;
         float rt = clampf(lat / 5.3f, -1.2f, 1.2f) * 0.017f * (1.0f - 0.75f * adsT) * (player.onGround ? 1.0f : 0.5f);
         rt += std::cos(player.bobPhase) * .0025f * player.camBob * (1.0f - adsCurve(adsT));
+        rt *= g_set.fxScale;                                                         // C13
         player.camRoll += (rt - player.camRoll) * (1.0f - std::exp(-dt * 9.0f));
     }
 }
@@ -595,6 +645,9 @@ void Game::updateWeapons(float dt) {
         }
     }
     recoilIdleT += dt;
+    bloom = bloomRelax(curWeapon, bloom, dt);            // B7 hip bloom settles
+    if (flashBlind > 0.0f) flashBlind = std::max(0.0f, flashBlind - dt);
+    updateMeleeLunge(dt);                                // B21
     lowAmmoPulse += dt;
     if (wpnSlotFlash > 0.0f) wpnSlotFlash = std::max(0.0f, wpnSlotFlash - dt);
     if (katanaChainT > 0.0f) {
@@ -609,7 +662,9 @@ void Game::updateWeapons(float dt) {
     if (w.reloading) handleReloadEvents(reloadAdvance(w, curWeapon, dt));
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
 
-    aiming = mouseDown[1] && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
+    bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
+    aiming = adsIn && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
+    if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
     player.recoilPitch *= std::exp(-dt * 9.0f);
@@ -617,9 +672,13 @@ void Game::updateWeapons(float dt) {
     vmKick *= std::exp(-dt * 13.0f);
     if (vmKick < 0.001f) vmKick = 0;
 
+    runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
     for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
-    if (pressed['Q']) switchWeapon(lastWeapon != curWeapon ? lastWeapon : (curWeapon + 1) % WEAPON_COUNT);   // quick swap back
+    if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
+        if (lastWeapon < 0 || lastWeapon >= WEAPON_COUNT) lastWeapon = curWeapon;
+        switchWeapon(lastWeapon != curWeapon ? lastWeapon : (curWeapon + 1) % WEAPON_COUNT);
+    }
     // Mouse wheel: one notch per frame, queued in the WndProc so a fast flick lands on the right slot.
     // Up = next, down = previous, wrapping. The scoreboard / a menu owns the wheel while open.
     if (wheelQueue != 0 && wpnMenuOpen) {
@@ -634,13 +693,14 @@ void Game::updateWeapons(float dt) {
         wheelQueue = 0;
     }
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
-    if (actPressed(ACT_GRENADE)) throwGrenade();
+    updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; T = grenade type (B10)
     if (actPressed(ACT_KNIFE)) melee();
     if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
         w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
     if (actPressed(ACT_OPTIC)) cycleOptic();
     if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
     if (actPressed(ACT_GRIP)) toggleGrip();
+    updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     if (pressed['F'] && state == ST_PLAY) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
@@ -736,6 +796,7 @@ void Game::tryFire() {
     float spread = lerpf(def.spreadHip, def.spreadAds, adsT);
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     spread *= 1.0f + hspeed * 0.025f + player.bobAmt * 0.28f;
+    spread += bloom * bloomAdsScale(adsCurve(adsT));            // B7: hip bloom from the last shots, gone when aimed
     spread = std::max(spread, deg2rad(0.05f));
 
     Vec3 ro = cameraPos();
@@ -918,14 +979,21 @@ void Game::tryFire() {
     }
     player.shake = std::min(1.0f, player.shake + (def.kind == 2 ? 0.20f : (def.pellets > 1 ? 0.12f : 0.045f)));
 
-    if (curWeapon != 5 && curWeapon != 6) {          // (the pump gun ejects when it is racked, the launcher when it is opened)
-        Vec3 casPos = ro + f * 0.32f + r * 0.20f - u * 0.05f, gr = r, gu = u;
-        if (vm.poseValid) {      // eject from the weapon's ejection port, relative to the gun's own axes
-            casPos = vmToWorld(vm.ejectV);
-            gr = normalize(vmDirToWorld(vm.model.transformDir(Vec3(1, 0, 0))));
-            gu = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 1, 0))));
+    {   // B23: per-weapon ejection (weapon_logic.cpp). Most guns throw the case as they fire; the bolt gun on the bolt cycle,
+        // the pump on the rack, the launcher when the breech opens (those are driven from viewmodel.cpp).
+        const EjectProfile ep = weaponEjectProfile(curWeapon);
+        if (ep.when == EJ_ON_FIRE) {
+            Vec3 casPos = ro + f * 0.32f + r * 0.20f - u * 0.05f, gr = r, gu = u;
+            if (vm.poseValid) {      // eject from the weapon's ejection port, relative to the gun's own axes
+                casPos = vmToWorld(vm.ejectV);
+                gr = normalize(vmDirToWorld(vm.model.transformDir(Vec3(1, 0, 0))));
+                gu = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 1, 0))));
+            }
+            Vec3 gf = normalize(cross(gu, gr)) ;
+            spawnCasing(casPos, gr * (ep.right * rndRange(0.7f, 1.3f)) + gu * (ep.up * rndRange(0.6f, 1.4f)) + (gf * ep.fwd + f * rndRange(-0.3f, 0.4f)) + player.vel * 0.5f, curWeapon);
         }
-        spawnCasing(casPos, gr * rndRange(2.0f, 4.0f) + gu * rndRange(1.3f, 2.6f) + f * rndRange(-0.3f, 0.4f) + player.vel * 0.5f, curWeapon);
+        if (curWeapon == 3) vm.pumpSnd1 = vm.pumpSnd2 = false;     // the bolt cycle that follows plays its own case eject + sounds
+        bloom = bloomAfterShot(curWeapon, bloom);                   // B7
     }
 
     // a suppressed shot is much quieter and a little duller / higher (a different "report": no crack, just the action and a hiss)
@@ -947,26 +1015,209 @@ void Game::tryFire() {
 
 // startReload / finishReload / switchWeapon / cancelReload live in viewmodel.cpp (reload phase machine in weapon_logic.cpp)
 
-void Game::throwGrenade() {
-    if (meleeTimer > 0) return;
-    if (grenades <= 0 || throwTimer > 0) return;
-    cancelReload();
-    grenades--;
-    throwTimer = 0.62f;
-    Grenade g;
+// where a hand grenade leaves the hand (shared by the throw and the arc preview so they cannot drift apart)
+void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
     Vec3 f = cameraForward();
     Vec3 r = cameraRight();
-    g.pos = cameraPos() + f * 0.55f + r * 0.22f - Vec3(0, 0.12f, 0);
-    g.vel = f * 13.5f + Vec3(0, 3.2f, 0) + player.vel * 0.35f;
-    g.fuse = 2.7f;
-    g.dmg *= powerupDamageMul();
-    g.selfDmg = 58.0f;                      // self damage stays un-boosted (old 165 * 58/165)
+    pos = cameraPos() + f * 0.55f + r * 0.22f - Vec3(0, 0.12f, 0);
+    vel = f * 13.5f + Vec3(0, 3.2f, 0) + player.vel * 0.35f;
+}
+
+int Game::grenadeCount(int type) const {
+    return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
+}
+
+void Game::cycleGrenadeType() {
+    grenadeType = (grenadeType + 1) % GT_COUNT;
+    audio.play(SND_UI_HOVER, 0.35f);
+    char b[48]; snprintf(b, sizeof b, "GRENADE: %s (%d)", grenadeName(grenadeType), grenadeCount(grenadeType));
+    addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
+}
+
+void Game::throwGrenade() {
+    if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
+    if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
+    const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
+    if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
+    cancelReload();
+    if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else grenades--;
+    throwTimer = 0.62f;
+    Grenade g;
+    grenadeThrowInit(g.pos, g.vel);
+    g.type = type;
+    g.fuse = grenadeFuseAfterCook(type, cookT);    // a cooked frag has less fuse left; 0 = it goes off in the hand
+    if (g.fuse <= 0.0f) { g.fuse = 0.001f; g.vel = player.vel * 0.35f; }
+    if (type == GT_FRAG) {
+        g.dmg *= powerupDamageMul();
+        g.selfDmg = 58.0f;                      // self damage stays un-boosted (old 165 * 58/165)
+    } else {
+        g.dmg = 0.0f; g.selfDmg = 0.0f;
+    }
     grenadesList.push_back(g);
+    cooking = false; cookT = 0;
     audio.play(SND_KNIFE, 0.42f, -0.25f);
 }
 
+// G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
+void Game::updateGrenadeInput(float dt) {
+    if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
+    const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
+    if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    if (press && !cooking) {
+        if (!down) { throwGrenade(); return; }
+        if (grenadeCount(grenadeType) > 0 && throwTimer <= 0.0f && meleeTimer <= 0.0f) { cooking = true; cookT = 0; audio.play(SND_SLIDE, 0.25f, 0.0f, 1.5f); }
+        else throwGrenade();                              // busy: queue it
+        return;
+    }
+    if (cooking) {
+        cookT += dt;
+        const float fuse = grenadeFuse(grenadeType);
+        if (!down || (grenadeCookable(grenadeType) && cookT >= std::min(fuse, GRENADE_COOK_MAX))) throwGrenade();
+        else if (!grenadeCookable(grenadeType)) cookT = 0.0f;       // flash / smoke keep their full fuse
+    }
+}
+
+int Game::grenadeArc(Vec3* out, int maxPts) const {
+    Vec3 p, v;
+    grenadeThrowInit(p, v);
+    int n = 0;
+    const float dt = 1.0f / 30.0f;
+    for (int i = 0; i < 90 && n < maxPts; i++) {
+        Vec3 prev = p;
+        v.y -= 15.0f * dt;
+        p += v * dt;
+        Vec3 d = p - prev;
+        float len = length(d), tHit = 0; Vec3 nrm;
+        if (len > 1e-5f && rayWorld(prev, d / len, len + 0.05f, tHit, nrm)) { out[n++] = prev + (d / len) * std::max(0.0f, tHit - 0.05f); break; }
+        float floorY = groundHeightAt(p.x, p.z, 0.12f, p.y + 0.3f, 0.6f) + 0.12f;
+        if (p.y < floorY) { p.y = floorY; out[n++] = p; break; }
+        out[n++] = p;
+    }
+    return n;
+}
+
+void Game::flashBang(const Vec3& pos) {
+    audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 0.55f);
+    audio.playAt(SND_HITMARKER_HEAD, pos, cameraPos(), cameraRight(), 0.6f, 0.45f);        // sharp crack on top of the bang
+    LightFx lf;
+    lf.pos = pos + Vec3(0, 0.3f, 0); lf.color = Vec3(1.0f, 1.0f, 1.0f); lf.radius = 26.0f; lf.t = lf.maxT = 0.35f;
+    lightFx.push_back(lf);
+    for (int i = 0; i < 10; i++) {
+        Particle p;
+        p.pos = pos + Vec3(0, 0.2f, 0); p.vel = Vec3(rndRange(-3, 3), rndRange(0.5f, 3.0f), rndRange(-3, 3));
+        p.color = Vec3(1, 1, 0.95f); p.life = p.maxLife = rndRange(0.15f, 0.35f);
+        p.size0 = 0.3f; p.size1 = 1.1f; p.alpha = 0.8f; p.additive = 1; p.texKind = 2;
+        fx.ps.push_back(p);
+    }
+    alertEnemies(pos, 40.0f);
+    // the player
+    Vec3 eye = cameraPos();
+    Vec3 to = eye - pos;
+    float d = length(to);
+    float facing = dot(normalize(pos - eye), cameraForward(false));
+    bool los = d < 0.6f || lineOfSight(pos + Vec3(0, 0.15f, 0), eye);
+    float blind = state == ST_PLAY ? flashPlayerBlind(d, facing, los) : 0.0f;
+    if (blind > 0.0f) {
+        if (blind > flashBlind) { flashBlind = blind; flashBlindTotal = blind; }
+        audio.playTinnitus(std::min(blind, 4.5f));
+    }
+    // the AI
+    for (auto& e : enemies) {
+        if (!e.alive) continue;
+        Vec3 head = e.pos + Vec3(0, 1.6f, 0);
+        float de = length(head - pos);
+        bool vis = de < 0.6f || lineOfSight(pos + Vec3(0, 0.15f, 0), head);
+        float b = flashEnemyBlind(de, vis);
+        if (b > e.blindT) e.blindT = b;
+    }
+}
+
+bool Game::smokeBlocks(const Vec3& a, const Vec3& b) const {
+    for (const auto& s : smokes) if (smokeBlocksSegment(s, a, b)) return true;
+    return false;
+}
+
+void Game::updateSmoke(float dt) {
+    for (auto& s : smokes) {
+        s.age += dt;
+        if (s.age < SMOKE_LIFE - SMOKE_FADE && fxRoom(40)) {      // lazy cloud: a few big grey puffs inside the volume
+            s.radius = SMOKE_RADIUS;
+            if (rnd01() < dt * 5.0f) {
+                float r = smokeRadiusAt(s) * 0.7f;
+                Particle p;
+                p.pos = s.pos + Vec3(rndRange(-r, r), rndRange(0.0f, r * 0.8f), rndRange(-r, r));
+                p.vel = Vec3(rndRange(-0.2f, 0.2f), rndRange(0.05f, 0.3f), rndRange(-0.2f, 0.2f));
+                p.color = Vec3(0.62f, 0.63f, 0.64f);
+                p.life = p.maxLife = rndRange(3.0f, 4.5f);
+                p.size0 = 2.2f; p.size1 = 3.6f; p.alpha = 0.34f; p.additive = 0; p.texKind = 3;
+                fx.ps.push_back(p);
+            }
+        }
+    }
+    smokes.erase(std::remove_if(smokes.begin(), smokes.end(), [](const SmokeVol& s) { return s.age >= SMOKE_LIFE; }), smokes.end());
+}
+
+void Game::detonateGrenade(Grenade& g) {
+    g.alive = false;
+    if (g.type == GT_FLASH) { flashBang(g.pos); return; }
+    if (g.type == GT_SMOKE) {
+        SmokeVol s; s.pos = g.pos + Vec3(0, 0.9f, 0); s.age = 0.0f;
+        smokes.push_back(s);
+        if (smokes.size() > 6) smokes.erase(smokes.begin());
+        audio.playAt(SND_EXPLODE_TAIL, g.pos, cameraPos(), cameraRight(), 0.35f, 1.6f);
+        audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.5f, 0.6f);
+        for (int i = 0; i < 14 && fxRoom(20); i++) {
+            Particle p;
+            p.pos = g.pos + Vec3(0, 0.4f, 0);
+            p.vel = Vec3(rndRange(-2.5f, 2.5f), rndRange(0.2f, 1.6f), rndRange(-2.5f, 2.5f));
+            p.color = Vec3(0.66f, 0.67f, 0.68f);
+            p.life = p.maxLife = rndRange(2.5f, 4.0f);
+            p.size0 = 0.8f; p.size1 = 3.2f; p.alpha = 0.40f; p.additive = 0; p.texKind = 3;
+            fx.ps.push_back(p);
+        }
+        return;
+    }
+    explode(g.pos, g.radius, g.dmg, g.selfDmg);
+}
+
+// B21: forward step + a small aim assist. Started by melee(); the step is eased over a short window and stops at walls.
+void Game::updateMeleeLunge(float dt) {
+    if (lungeLeft <= 0.0f || lungeT <= 0.0f) { lungeLeft = 0.0f; return; }
+    float speed = lungeLeft / std::max(lungeT, 0.016f);
+    float step = std::min(lungeLeft, speed * dt);
+    Vec3 before = player.pos;
+    moveCircle(player.pos, 0.36f, lungeDir * step, 1.8f, STEP_HEIGHT);
+    float moved = std::sqrt((player.pos.x - before.x) * (player.pos.x - before.x) + (player.pos.z - before.z) * (player.pos.z - before.z));
+    lungeLeft -= step;
+    lungeT -= dt;
+    if (moved < step * 0.5f) lungeLeft = 0.0f;                // blocked
+    if (lungeT <= 0.0f) lungeLeft = 0.0f;
+}
+
+// B6: a press that arrived while the hands were busy runs as soon as they are free
+void Game::runActionQueue(float dt) {
+    if (state != ST_PLAY) { actQueue = ActionQueue(); return; }
+    bool ready = false;
+    switch (actQueue.kind) {
+        case QA_SWITCH:  ready = meleeTimer <= 0.0f && weapons[curWeapon].switchTimer <= 0.28f; break;
+        case QA_GRENADE: ready = meleeTimer <= 0.0f && throwTimer <= 0.0f; break;
+        case QA_MELEE:   ready = meleeTimer <= 0.0f && throwTimer <= 0.0f; break;
+        case QA_RELOAD:  ready = weapons[curWeapon].switchTimer <= 0.2f && throwTimer <= 0.0f && meleeTimer <= 0.0f; break;
+        default: break;
+    }
+    int kind = 0, arg = 0;
+    if (!queueTick(actQueue, dt, ready, kind, arg)) return;
+    switch (kind) {
+        case QA_SWITCH:  switchWeapon(arg); break;
+        case QA_GRENADE: throwGrenade(); break;
+        case QA_MELEE:   melee(); break;
+        case QA_RELOAD:  startReload(); break;
+    }
+}
+
 void Game::melee() {
-    if (meleeTimer > 0 || throwTimer > 0 || state != ST_PLAY || player.health <= 0) return;
+    if (state != ST_PLAY || player.health <= 0) return;
+    if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
     cancelReload();
     const bool katana0 = curWeapon == 4;
     // Katana chain: 0 slash -> 1 back-slash -> 2 overhead finisher, if the next swing is inside
@@ -977,6 +1228,33 @@ void Game::melee() {
     meleeTimer = meleeDur;
 
     meleeStruck = false;
+    {   // B21: lunge + aim assist. A target inside a 10 degree cone pulls the swing onto it and the player steps toward it.
+        // Reach, damage and timings are untouched (katana numbers stay): the step just brings the target into the existing reach.
+        const float reach0 = katana0 ? (stage0 == 1 ? 3.9f : 3.3f) : 2.7f;
+        const float maxL = meleeLungeMax(curWeapon, stage0);
+        Vec3 ro = cameraPos(), fw = cameraForward(false);
+        std::vector<Vec3> cen; std::vector<int> ids;
+        for (int i = 0; i < (int)enemies.size(); i++) {
+            if (!enemies[i].alive) continue;
+            cen.push_back(enemies[i].pos + Vec3(0, 1.05f, 0)); ids.push_back(i);
+        }
+        int k = cen.empty() ? -1 : meleeAssistPick(ro, fw, cen.data(), (int)cen.size(), reach0 + maxL + 0.5f, MELEE_ASSIST_CONE_DEG);
+        lungeLeft = 0.0f; lungeT = 0.0f;
+        if (k >= 0 && canMelee(Vec3(ro.x, player.pos.y, ro.z), 1.0f, cen[k], reach0 + maxL + 0.6f)) {
+            Vec3 to = cen[k] - ro;
+            Vec3 flat(to.x, 0, to.z);
+            float fd = length(flat);
+            if (fd > 0.05f) {
+                float wantYaw = std::atan2(-to.x, -to.z);          // forward = (-sin yaw, -cos yaw)
+                float dy = wantYaw - player.yaw;
+                while (dy > PI) dy -= 2.0f * PI;
+                while (dy < -PI) dy += 2.0f * PI;
+                player.yaw += dy * 0.5f;                            // half way: a nudge, not a snap
+                float dist = meleeLungeDist(fd, reach0 * 0.45f, maxL);
+                if (dist > 0.05f && player.onGround) { lungeLeft = dist; lungeT = 0.14f; lungeDir = flat / fd; }
+            }
+        }
+    }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
     if (audio.ready()) audio.play(SND_KNIFE, 0.45f, 0.0f, 1.15f);
 }
@@ -1599,7 +1877,7 @@ void Game::killPlayer() {
     player.rootT = 0.0f;
     player.rootImmuneT = 0.0f;
     netDeaths++;
-    hudFxPlayerDied(std::string());     // kill feed line + streak reset
+    hudFxPlayerDied(trav.takeCause());     // kill feed line + streak reset ("FELL" from a kill volume, else empty)
     player.deathTimer = 0;
     state = ST_DEAD;
     captureMouse(false);
@@ -1630,6 +1908,8 @@ static float segSegDist2(const Vec3& p1, const Vec3& q1, const Vec3& p2, const V
 }
 
 void Game::updateGrenades(float dt) {
+    updateSmoke(dt);                                      // B12 smoke volumes age out
+    for (auto& e : enemies) if (e.blindT > 0.0f) e.blindT = std::max(0.0f, e.blindT - dt);   // B11 flash blindness
     for (auto& g : grenadesList) {
         if (!g.alive) continue;
         g.fuse -= dt;
@@ -1695,6 +1975,7 @@ void Game::updateGrenades(float dt) {
                 audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.55f);
             } else {
                 g.vel.y = 0;
+                g.vel.x *= std::exp(-2.2f * dt); g.vel.z *= std::exp(-2.2f * dt);      // rolls to a stop instead of skating
             }
         }
 
@@ -1719,7 +2000,7 @@ void Game::updateGrenades(float dt) {
 
         if (g.fuse <= 0) {
             g.alive = false;
-            explode(g.pos, g.radius, g.dmg, g.selfDmg);
+            detonateGrenade(g);                      // frag explodes, flash blinds, smoke deploys (B10)
         }
         (void)prev;
     }
@@ -1769,7 +2050,7 @@ void Game::updatePickups(float dt) {
     for (auto& p : pickups) {
         p.life -= dt;
         p.phase += dt * 2.0f;
-        if (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= ARMOR_MAX - 0.5f)) {
+        if ((p.granted && state == ST_PLAY) || (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= ARMOR_MAX - 0.5f) && pickupNetGate(p))) {
             if (p.type == 3) {
                 player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             } else if (p.type == 0) {
@@ -1930,6 +2211,7 @@ void Game::updateWaves(float dt) {
 }
 
 void Game::updateTimers(float dt) {
+    pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     player.lastDamage += dt;
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);
     player.shake = std::max(0.0f, player.shake - dt * 1.35f);
@@ -1952,16 +2234,17 @@ void Game::updateTimers(float dt) {
 
 Vec3 Game::cameraPos() const {
     if (freecam) return freecamPos;
-    float bob = (std::sin(player.bobPhase * 2.0f) * .016f - std::cos(player.bobPhase * 4.0f) * .002f) * player.camBob;
-    float side = std::cos(player.bobPhase) * .010f * player.camBob;
+    const float fx = g_set.fxScale;   // C13: camera effects slider (bob, shake, landing dip)
+    float bob = (std::sin(player.bobPhase * 2.0f) * .016f - std::cos(player.bobPhase * 4.0f) * .002f) * player.camBob * fx;
+    float side = std::cos(player.bobPhase) * .010f * player.camBob * fx;
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
     Vec3 p = player.pos;
-    p.y += player.eye + bob - player.landDip + player.camStep;
+    p.y += player.eye + bob - player.landDip * fx + player.camStep;
     p += right * side;
-    if (player.shake > 0.0f) {
-        p.x += std::sin(gameTime * 71.0f) * player.shake * 0.018f;
-        p.y += std::cos(gameTime * 83.0f) * player.shake * 0.014f;
-        p.z += std::sin(gameTime * 67.0f + 1.3f) * player.shake * 0.018f;
+    if (player.shake > 0.0f && fx > 0.0f) {
+        p.x += std::sin(gameTime * 71.0f) * player.shake * 0.018f * fx;
+        p.y += std::cos(gameTime * 83.0f) * player.shake * 0.014f * fx;
+        p.z += std::sin(gameTime * 67.0f + 1.3f) * player.shake * 0.018f * fx;
     }
     return p;
 }
@@ -1970,9 +2253,9 @@ Vec3 Game::cameraForward(bool includeShake) const {
     float yaw = player.yaw + player.recoilYaw;
     float pitch = player.pitch + player.recoilPitch;
     if (freecam) { yaw = freecamYaw; pitch = freecamPitch; }
-    if (includeShake && player.shake > 0.0f) {
-        yaw += std::sin(gameTime * 57.0f) * player.shake * 0.007f;
-        pitch += std::cos(gameTime * 63.0f) * player.shake * 0.006f;
+    if (includeShake && player.shake > 0.0f && g_set.fxScale > 0.0f) {
+        yaw += std::sin(gameTime * 57.0f) * player.shake * 0.007f * g_set.fxScale;
+        pitch += std::cos(gameTime * 63.0f) * player.shake * 0.006f * g_set.fxScale;
     }
     float cp = std::cos(pitch);
     return normalize(Vec3(-std::sin(yaw) * cp, std::sin(pitch), -std::cos(yaw) * cp));

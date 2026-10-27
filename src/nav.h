@@ -19,11 +19,26 @@ struct NavRamp {            // walkable wedge: low edge at lowY, rising `rise` a
     int dir = 0;
 };
 
+// Playfield extents: the centre line of the perimeter walls (default = the five shipped maps, +-36 m).
+// Everything world-sized derives from it: nav grid origin/dim (1 m margin), player/enemy clamp (bound - 1.1),
+// minimap, shadow ortho fit, maptest spawn bounds (bound - 1).
+struct WorldBounds {
+    float minX = -36.0f, maxX = 36.0f, minZ = -36.0f, maxZ = 36.0f;
+    float width() const { return maxX - minX; }
+    float depth() const { return maxZ - minZ; }
+    float cx() const { return 0.5f * (minX + maxX); }
+    float cz() const { return 0.5f * (minZ + maxZ); }
+    bool isDefault() const { return minX == -36.0f && maxX == 36.0f && minZ == -36.0f && maxZ == 36.0f; }
+};
+
 class NavGrid {
 public:
     static constexpr float CELL = 0.5f;
-    static constexpr float ORIGIN = -37.0f;   // world coordinate of the grid's min corner (x and z)
-    static constexpr int   DIM = 148;         // 74m / 0.5m
+    // grid size is per map (configure()): origin = bounds min - 1 m, dims cover bounds max + 1 m. Default = -37 / 148x148.
+    float originX = -37.0f, originZ = -37.0f;   // world coordinate of the grid's min corner
+    int   dimX = 148, dimZ = 148;
+    WorldBounds ext;
+    void configure(const WorldBounds& b);         // called by build() with `ext`; set ext first (Game::buildNavGrid does)
     static constexpr int   MAXL = 5;          // walkable layers per cell
     static constexpr float MAX_DROP = 1.2f;   // longest step down the pathfinder will plan
 
@@ -39,6 +54,7 @@ public:
     bool ready() const { return !blk.empty(); }
     int  blockedCount() const;          // cells with no ground-level surface (legacy meaning)
     int  nodeCount() const { return totalNodes; }
+    size_t memoryBytes() const;         // heap held by the grid (diagnostics)
     int  upperNodeCount() const;        // nodes above 1 m
     // number of nodes above 1 m reachable (via real edges) from the node under `from`
     int  reachableUpper(const Vec3& from) const;
@@ -84,7 +100,7 @@ private:
     mutable bool partialPath = false;       // last findPath ended at the closest reachable point (goal unreachable)
     int totalNodes = 0;
 
-    int idx(int cx, int cz) const { return cz * DIM + cx; }
+    int idx(int cx, int cz) const { return cz * dimX + cx; }
     int nodeOf(int cell, int l) const { return cell * MAXL + l; }
     // highest layer of cell with height <= y + 0.65 (or -1)
     int layerFor(int cell, float y) const;

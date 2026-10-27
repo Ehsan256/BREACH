@@ -20,6 +20,7 @@ struct HfxKillEntry {              // one line of the top-right kill feed
     std::string killer, victim, weapon;
     bool head = false, byYou = false, victimYou = false;
     float t = 0;
+    int kTeam = -1, vTeam = -1;    // PvP team tags (pvp.h) -> team coloured names, -1 = none
 };
 
 struct HfxBanner {                 // DOUBLE KILL / KILLING SPREE ...

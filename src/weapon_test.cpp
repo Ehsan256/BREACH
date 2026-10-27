@@ -33,6 +33,7 @@ const float DT = 1.0f / 60.0f;
 int Game::runReloadTests() {
     g_pass = g_fail = 0;
     logLine("[reloadtest] ---- begin ----");
+    rnd01Seed(0);      // gameplay RNG (pellet spread) starts from the default seed, whatever suite ran before
     state = ST_PLAY;
     mouseCaptured = false;
 
@@ -1314,6 +1315,346 @@ int Game::runReloadTests() {
         report("knife: 30 / 60 / 144 FPS deliver one strike and complete recovery",consistent);
         resetAll(); selectWeapon(4); target(); melee(); tick(40);
         report("katana: uses its equipped blade and separate melee damage (240 stage-0 slash)", enemies[0].health==760 && vm.knifeVis==0);
+    }
+
+    // ================================================================== PLAN 3 (B2 B6 B7 B10 B11 B12 B19 B20 B21 B23)
+    colliders.clear(); ramps.clear(); buildCollisionGrid();
+
+    // ------------------------------------------------------------------ B6: reload cancel never loses ammo, from any phase, by any action
+    {
+        const int ws[] = {0, 1, 2, 3, 5, 6, 7, 8, 9};
+        int bad = 0, runs = 0, refill = 0;
+        for (int wi : ws) {
+            for (int how = 0; how < 3; how++) {                      // 0 switch, 1 melee, 2 grenade
+                for (int k = 0; k < 14; k++) {
+                    resetAll(); enemies.clear(); selectWeapon(wi);
+                    const int magSize = WEAPONS[wi].magSize;
+                    int mag0 = std::max(0, magSize / 3 - 1), res0 = magSize * 2 + 3;
+                    setAmmo(wi, mag0, res0);
+                    int tot0 = total(wi);
+                    startReload();
+                    if (!W(wi).reloading) { bad++; continue; }
+                    float frac = (k + 0.5f) / 14.0f;
+                    tick(std::max(1, (int)(W(wi).rl.total * frac / DT)));
+                    bool wasCommitted = W(wi).rl.committed || W(wi).rl.shellDone > 0;
+                    if (how == 0) switchWeapon(wi == 1 ? 0 : 1);
+                    else if (how == 1) melee();
+                    else throwGrenade();
+                    tick(2);
+                    runs++;
+                    if (total(wi) != tot0) { bad++; logLine("[reloadtest] B6 loss: wi %d how %d k %d tot %d -> %d", wi, how, k, tot0, total(wi)); }
+                    if (W(wi).reloading) { bad++; }
+                    (void)wasCommitted;
+                    // coming back and reloading again still ends with a full magazine (or all the ammo there is)
+                    tick(60);
+                    selectWeapon(wi); aiming = false; meleeTimer = 0; throwTimer = 0;
+                    startReload();
+                    for (int s = 0; s < 900 && W(wi).reloading; s++) tick(1);
+                    if (W(wi).mag != std::min(magSize, tot0) || total(wi) != tot0) { refill++; logLine("[reloadtest] B6 refill: wi %d how %d k %d mag %d tot %d", wi, how, k, W(wi).mag, total(wi)); }
+                }
+            }
+        }
+        report("B6 reload cancel at 14 points x 9 guns x switch/melee/grenade: ammo total never changes, reload ends", bad == 0 && runs == 9 * 3 * 14, "bad %d runs %d", bad, runs);
+        report("B6 a cancelled reload can be restarted and still fills the magazine", refill == 0, "bad %d", refill);
+    }
+
+    // ------------------------------------------------------------------ B6: queued actions
+    {
+        resetAll(); enemies.clear(); selectWeapon(0);
+        melee(); tick(18);
+        switchWeapon(7);
+        bool still0 = curWeapon == 0 && actQueue.kind == QA_SWITCH;
+        tick(24);
+        report("B6 weapon switch pressed in the last part of a melee swing is buffered and runs when the swing ends", still0 && curWeapon == 7, "weapon %d", curWeapon);
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        melee(); tick(1);
+        switchWeapon(7);
+        tick(45);
+        report("B6 a buffered press that waits longer than the window is dropped (no surprise switch)", curWeapon == 0 && actQueue.kind == QA_NONE, "weapon %d kind %d", curWeapon, actQueue.kind);
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        switchWeapon(1);                                           // raise timer 0.42 s
+        setAmmo(1, 5, 60);
+        startReload();
+        bool refused = !W(1).reloading && actQueue.kind == QA_RELOAD;
+        tick(20);
+        report("B6 reload pressed during the weapon raise is buffered and starts when the hands are free", refused && W(1).reloading, "reloading %d", W(1).reloading);
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        melee(); tick(20);
+        throwGrenade();
+        bool q = actQueue.kind == QA_GRENADE && grenades == 3;
+        tick(14);
+        report("B6 grenade pressed during a melee swing is buffered and thrown right after", q && grenades == 2, "grenades %d", grenades);
+
+        ActionQueue aq; int kk = 0, aa = 0;
+        queuePush(aq, QA_SWITCH, 3); queuePush(aq, QA_MELEE);
+        bool newest = !queueTick(aq, 0.05f, false, kk, aa) && queueTick(aq, 0.01f, true, kk, aa) && kk == QA_MELEE && aq.kind == QA_NONE;
+        report("B6 queue keeps only the newest press and clears itself after use", newest);
+    }
+
+    // ------------------------------------------------------------------ B10: grenade types, cook, arc preview
+    {
+        resetAll(); enemies.clear(); selectWeapon(0);
+        press('Y'); tick(1);
+        bool t1 = grenadeType == GT_FLASH;
+        press('Y'); tick(1);
+        bool t2 = grenadeType == GT_SMOKE;
+        press('Y'); tick(1);
+        report("B10 Y cycles frag -> flash -> smoke -> frag", t1 && t2 && grenadeType == GT_FRAG, "type %d", grenadeType);
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        grenadeType = GT_FLASH; throwGrenade();
+        bool f1 = flashGren == 2 && grenades == 3 && grenadesList.size() == 1 && grenadesList[0].type == GT_FLASH && std::fabs(grenadesList[0].fuse - grenadeFuse(GT_FLASH)) < 0.01f;
+        tick(50);
+        grenadeType = GT_SMOKE; throwGrenade();
+        bool f2 = smokeGren == 2 && grenadesList.size() == 2 && grenadesList[1].type == GT_SMOKE;
+        report("B10 flash and smoke have their own counts (3 each) and fuses; frag count untouched", f1 && f2, "f1 %d f2 %d", f1, f2);
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        grenadeType = GT_FLASH; flashGren = 0; throwGrenade();
+        report("B10 an empty grenade type throws nothing", grenadesList.empty() && flashGren == 0);
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        keys['G'] = true; press('G'); tick(1);
+        bool started = cooking;
+        tick(60);
+        keys['G'] = false; tick(1);
+        float fuse = grenadesList.empty() ? -1.0f : grenadesList[0].fuse;
+        report("B10 holding G cooks the frag: fuse shortens by the cook time, release throws", started && !cooking && grenades == 2 && fuse > 1.5f && fuse < 1.75f, "fuse*100 %d", (int)(fuse * 100));
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        keys['G'] = true; press('G'); tick(1);
+        tick(200);
+        keys['G'] = false;
+        float fuse2 = grenadesList.empty() ? -1.0f : grenadesList[0].fuse;
+        report("B10 a frag cooked to the limit is thrown on its own with almost no fuse left", !cooking && grenades == 2 && fuse2 >= 0.0f && fuse2 < 0.45f, "fuse*100 %d", (int)(fuse2 * 100));
+
+        resetAll(); enemies.clear(); selectWeapon(0);
+        press('G'); tick(1);
+        report("B10 a quick tap still throws immediately (old behaviour, existing tests rely on it)", grenades == 2 && !cooking && grenadesList.size() == 1);
+
+        // arc preview matches the real flight to the first ground contact
+        resetAll(); enemies.clear(); selectWeapon(0);
+        player.pos = Vec3(0, 0, 25); player.yaw = 0.3f; player.pitch = -0.25f; tick(2);
+        Vec3 pts[96];
+        int np = grenadeArc(pts, 96);
+        throwGrenade();
+        Vec3 land; bool bounced = false; float prevVy = 0;
+        for (int i = 0; i < 120 && !grenadesList.empty(); i++) {
+            updateGrenades(1.0f / 30.0f);
+            if (grenadesList.empty()) break;
+            Grenade& g = grenadesList[0];
+            if (prevVy < -0.5f && g.vel.y > 0.0f) { land = g.pos; bounced = true; break; }
+            prevVy = g.vel.y;
+        }
+        float dx = land.x - pts[np - 1].x, dz = land.z - pts[np - 1].z;
+        float dd = std::sqrt(dx * dx + dz * dz);
+        report("B10 arc preview ends where the thrown grenade first hits the floor", np > 4 && bounced && dd < 0.45f, "points %d err*100 %d", np, (int)(dd * 100));
+
+        // bounce + roll: a thrown frag ends up resting, not sliding forever
+        resetAll(); enemies.clear(); selectWeapon(0);
+        player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = -0.1f;
+        throwGrenade();
+        if (!grenadesList.empty()) grenadesList[0].fuse = 99.0f;
+        for (int i = 0; i < 240 && !grenadesList.empty(); i++) updateGrenades(1.0f / 60.0f);
+        float sp = grenadesList.empty() ? 99.0f : length(grenadesList[0].vel);
+        report("B10 a thrown grenade bounces and rolls to a stop", !grenadesList.empty() && sp < 0.3f, "speed*100 %d", (int)(sp * 100));
+
+        // frag still damages like before
+        resetAll(); selectWeapon(0);
+        enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 20); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e);
+        Grenade g; g.pos = Vec3(0, 0.3f, 19.5f); g.vel = Vec3(); g.fuse = 0.01f; g.type = GT_FRAG; g.dmg = 165.0f; g.selfDmg = 58.0f; grenadesList.push_back(g);
+        updateGrenades(0.05f);
+        report("B10 frag type still explodes and hurts", enemies[0].health < 1000.0f && grenadesList.empty(), "hp %d", (int)enemies[0].health);
+        grenadesList.clear();
+    }
+
+    // ------------------------------------------------------------------ B11: flashbang
+    {
+        resetAll(); enemies.clear(); selectWeapon(0);
+        player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0;
+        Enemy e1; e1.pos = Vec3(0, 0, 14); e1.passive = true; e1.health = e1.maxHealth = 100; enemies.push_back(e1);
+        Grenade g; g.type = GT_FLASH; g.pos = Vec3(0, 1.5f, 19); g.fuse = 0.01f; g.dmg = 0; g.selfDmg = 0; grenadesList.push_back(g);
+        float hp0 = player.health;
+        updateGrenades(0.05f);
+        report("B11 flash in front: player is whited out for seconds and takes no damage", flashBlind > 2.0f && flashBlind < 5.1f && player.health == hp0 && flashBlindTotal >= flashBlind, "blind*100 %d", (int)(flashBlind * 100));
+        report("B11 flash blinds an AI with line of sight for 3 s", std::fabs(enemies[0].blindT - 3.0f) < 0.05f, "blind*100 %d", (int)(enemies[0].blindT * 100));
+        for (int i = 0; i < 100; i++) updateGrenades(0.05f);
+        report("B11 AI blindness wears off", enemies[0].blindT == 0.0f);
+        for (int i = 0; i < 400; i++) tick(1);
+        report("B11 white-out wears off with time (weapon update ticks it down)", flashBlind == 0.0f, "blind*100 %d", (int)(flashBlind * 100));
+
+        // facing away is milder than facing it
+        resetAll(); enemies.clear();
+        float facing = flashPlayerBlind(8.0f, 1.0f, true), away = flashPlayerBlind(8.0f, -1.0f, true);
+        report("B11 looking away from the flash is milder; no line of sight or out of range = unaffected",
+               facing > away && away > 0.5f && flashPlayerBlind(8.0f, 1.0f, false) == 0.0f && flashPlayerBlind(FLASH_RADIUS + 1, 1.0f, true) == 0.0f);
+        report("B11 white-out alpha is solid, then fades to 0", flashWhiteAlpha(4.0f, 4.0f) == 1.0f && flashWhiteAlpha(0.0f, 4.0f) == 0.0f && flashWhiteAlpha(1.0f, 4.0f) < 0.6f && flashWhiteAlpha(1.0f, 4.0f) > 0.0f);
+
+        // a wall blocks the flash for both player and AI
+        resetAll(); selectWeapon(0);
+        enemies.clear(); Enemy e2; e2.pos = Vec3(0, 0, 8); e2.passive = true; e2.health = e2.maxHealth = 100; enemies.push_back(e2);
+        colliders.push_back(AABB{Vec3(-6, 0, 12), Vec3(6, 4, 13)}); buildCollisionGrid();
+        player.pos = Vec3(0, 0, 25); player.yaw = 0;
+        Grenade g2; g2.type = GT_FLASH; g2.pos = Vec3(0, 1.5f, 16); g2.fuse = 0.01f; g2.dmg = 0; g2.selfDmg = 0; grenadesList.push_back(g2);
+        updateGrenades(0.05f);
+        Grenade g3; g3.type = GT_FLASH; g3.pos = Vec3(0, 1.5f, 17); g3.fuse = 0.01f; g3.dmg = 0; g3.selfDmg = 0; (void)g3;
+        report("B11 a wall between the flash and the enemy leaves the AI unaffected", enemies[0].blindT == 0.0f, "blind*100 %d", (int)(enemies[0].blindT * 100));
+        colliders.clear(); buildCollisionGrid();
+        flashBlind = 0;
+    }
+
+    // ------------------------------------------------------------------ B12: smoke volumes block line of sight
+    {
+        resetAll(); enemies.clear(); selectWeapon(0);
+        Vec3 a(0, 1.6f, 20), b(0, 1.6f, 0);
+        bool openBefore = lineOfSight(a, b);
+        Grenade g; g.type = GT_SMOKE; g.pos = Vec3(0, 0.12f, 10); g.fuse = 0.01f; g.dmg = 0; g.selfDmg = 0; grenadesList.push_back(g);
+        updateGrenades(0.05f);
+        bool made = smokes.size() == 1;
+        bool early = lineOfSight(a, b);                          // the cloud has not grown yet
+        for (int i = 0; i < 40; i++) updateGrenades(0.05f);      // 2 s later: full size
+        bool blocked = !lineOfSight(a, b);
+        bool sidePass = lineOfSight(Vec3(12, 1.6f, 20), Vec3(12, 1.6f, 0));
+        bool close = lineOfSight(Vec3(0, 1.6f, 11.0f), Vec3(0, 1.6f, 9.0f));
+        report("B12 smoke deploys and, once grown, blocks lineOfSight through it", openBefore && made && early && blocked, "before %d made %d early %d blocked %d", openBefore, made, early, blocked);
+        report("B12 smoke only blocks lines that cross it (side line and arm's-length stay clear)", sidePass && close);
+        // the AI uses lineOfSight to see the player: place a shooter behind the cloud
+        enemies.clear(); Enemy e; e.pos = Vec3(0, 0, 0); e.passive = true; e.health = e.maxHealth = 100; enemies.push_back(e);
+        bool seesThroughSmoke = lineOfSight(enemies[0].pos + Vec3(0, 1.55f, 0), Vec3(0, 1.6f, 20));
+        for (int i = 0; i < 280; i++) updateGrenades(0.05f);     // 14 s more: gone
+        bool gone = smokes.empty() && lineOfSight(a, b);
+        report("B12 an enemy behind the cloud cannot see the player; the cloud expires and sight returns", !seesThroughSmoke && gone, "sees %d gone %d", seesThroughSmoke, gone);
+        SmokeVol sv; sv.pos = Vec3(0, 1, 0); sv.age = 0.1f;
+        SmokeVol sv2 = sv; sv2.age = SMOKE_LIFE - 0.2f;
+        report("B12 young and dying smoke is too thin to hide anything", !smokeBlocksSegment(sv, Vec3(0, 1, 9), Vec3(0, 1, -9)) && !smokeBlocksSegment(sv2, Vec3(0, 1, 9), Vec3(0, 1, -9)));
+    }
+
+    // ------------------------------------------------------------------ B20: hit confirm layers
+    {
+        HitLayer L[4]; int var = 0;
+        int nb = hitConfirmLayers(false, false, false, 0, var, 7, L);
+        bool body = nb == 1 && L[0].snd == SND_HITMARKER;
+        int nh = hitConfirmLayers(true, false, false, 0, var, 11, L);
+        bool head = nh == 2 && L[0].snd == SND_HITMARKER_HEAD && L[1].snd == SND_IMPACT_METAL && L[1].pitch > 1.8f;
+        int na = hitConfirmLayers(false, false, true, 0, var, 3, L);
+        bool arm = na == 2 && L[0].snd == SND_HIT && L[0].pitch < 0.9f;
+        int nk0 = hitConfirmLayers(false, true, false, 0, var, 5, L); float p0 = L[0].pitch;
+        int nk6 = hitConfirmLayers(false, true, false, 6, var, 9, L); float p6 = L[0].pitch;
+        bool kill = nk0 == 1 && L[0].snd == SND_KILL && p6 > p0 + 0.05f;
+        int nkh = hitConfirmLayers(true, true, false, 0, var, 2, L);
+        bool killHead = nkh == 2 && L[1].snd == SND_IMPACT_METAL;
+        report("B20 hit layers: body tick, headshot tink, armour thud, rising kill ding, kill+head tink", body && head && arm && kill && killHead);
+        int prev = -1, repeats = 0, distinct = 0; bool seen[4] = {false, false, false, false};
+        Rng rr;
+        int v2 = 0;
+        for (int i = 0; i < 400; i++) {
+            hitConfirmLayers(false, false, false, 0, v2, rr.next() >> 3, L);
+            if (v2 == prev) repeats++;
+            prev = v2;
+            if (!seen[v2]) { seen[v2] = true; distinct++; }
+        }
+        report("B20 consecutive hits never use the same pitch slot (no repetition), all four slots are used", repeats == 0 && distinct == 4, "repeats %d distinct %d", repeats, distinct);
+    }
+
+    // ------------------------------------------------------------------ B19: crosshair per weapon
+    {
+        bool ok = true;
+        for (int i = 0; i < WEAPON_COUNT; i++) ok = ok && weaponCrosshairStyle(i) >= 0 && weaponCrosshairStyle(i) <= 4;
+        report("B19 crosshair styles: SMG ring, sniper fixed dot, shotgun ring, launcher T, rifles keep the cross",
+               ok && weaponCrosshairStyle(7) == 2 && weaponCrosshairStyle(3) == 1 && weaponCrosshairFixed(3) && !weaponCrosshairFixed(7) &&
+               weaponCrosshairStyle(5) == 2 && weaponCrosshairStyle(6) == 3 && weaponCrosshairStyle(0) == 0 && weaponCrosshairStyle(8) == 0);
+    }
+
+    // ------------------------------------------------------------------ B7: hip bloom
+    {
+        resetAll(); enemies.clear(); selectWeapon(0);
+        player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+        float b0 = bloom;
+        mouseDown[0] = true; tick(40); mouseDown[0] = false;
+        float bPeak = bloom;
+        tick(360);
+        bool hipOk = b0 == 0.0f && bPeak > weaponBloomPerShot(0) * 2 && bPeak <= weaponBloomMax(0) + 1e-6f && bloom == 0.0f;
+        report("B7 hip bloom builds with sustained fire (capped) and settles back to 0", hipOk, "peak*1000 %d now*1000 %d", (int)(bPeak * 1000), (int)(bloom * 1000));
+        bool allCap = true;
+        for (int i = 0; i < WEAPON_COUNT; i++) { float b = 0; for (int k = 0; k < 200; k++) b = bloomAfterShot(i, b); allCap = allCap && b <= weaponBloomMax(i) + 1e-6f; }
+        report("B7 bloom is capped for every weapon and aiming removes it", allCap && bloomAdsScale(1.0f) == 0.0f && bloomAdsScale(0.0f) == 1.0f && weaponBloomMax(4) == 0.0f);
+        bool same = true;
+        for (int i = 0; i < WEAPON_COUNT; i++) same = same && std::fabs(adsDurationBase(i) - weaponAdsSettleTime(i)) < 1e-6f;
+        report("B7 ADS settle time shown in the arsenal equals the game's ADS table", same);
+    }
+
+    // ------------------------------------------------------------------ B21: melee lunge + aim assist
+    {
+        int pick = -1;
+        Vec3 eye(0, 1.7f, 0), fwd(0, 0, -1);
+        Vec3 c[3] = { Vec3(std::tan(deg2rad(14.0f)) * 4, 1.7f, -4), Vec3(std::tan(deg2rad(8.0f)) * 5, 1.7f, -5), Vec3(0, 1.7f, -7) };
+        pick = meleeAssistPick(eye, fwd, c, 3, 6.0f, MELEE_ASSIST_CONE_DEG);
+        bool tooFar = meleeAssistPick(eye, fwd, c, 3, 3.0f, MELEE_ASSIST_CONE_DEG) == -1;
+        report("B21 aim assist picks the target inside the 10 degree cone and range, ignores 14 degrees and too far", pick == 1 && tooFar, "pick %d", pick);
+        report("B21 lunge distance stops short of the target and is capped (katana 1.1 m)", std::fabs(meleeLungeDist(4.0f, 1.5f, meleeLungeMax(4, 0)) - 1.1f) < 1e-4f && meleeLungeDist(1.0f, 1.5f, 1.1f) == 0.0f && meleeLungeMax(4, 2) > meleeLungeMax(4, 0));
+
+        resetAll(); selectWeapon(4); colliders.clear(); buildCollisionGrid();
+        player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);
+        enemies.clear(); { Enemy e; e.pos = Vec3(0, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
+        melee(); tick(40);
+        float moved = 25.0f - player.pos.z;
+        report("B21 katana slash on a target 4 m ahead: steps forward ~1 m and connects with the unchanged 240 damage", moved > 0.8f && moved < 1.25f && enemies[0].health == 760.0f, "moved*100 %d hp %d", (int)(moved * 100), (int)enemies[0].health);
+
+        resetAll(); selectWeapon(4);
+        player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);
+        enemies.clear(); { Enemy e; e.pos = Vec3(std::tan(deg2rad(14.0f)) * 4.0f, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
+        melee(); tick(40);
+        report("B21 a target outside the 10 degree cone gets no lunge", std::fabs(player.pos.z - 25.0f) < 0.01f && player.yaw == 0.0f);
+
+        resetAll(); selectWeapon(4);
+        player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);
+        enemies.clear(); { Enemy e; e.pos = Vec3(std::tan(deg2rad(8.0f)) * 4.0f, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
+        melee(); tick(2);
+        report("B21 aim assist turns the view part of the way toward a target 8 degrees off", player.yaw < -0.02f && player.yaw > -0.14f, "yaw*1000 %d", (int)(player.yaw * 1000));
+
+        resetAll(); selectWeapon(4);
+        colliders.push_back(AABB{player.pos + Vec3(-3, 0, -2.6f), player.pos + Vec3(3, 3, -2.2f)}); buildCollisionGrid();
+        enemies.clear(); { Enemy e; e.pos = player.pos + Vec3(0, 0, -4); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
+        melee(); tick(40);
+        report("B21 a wall between you and the target stops the lunge and the hit", enemies[0].health == 1000.0f && player.pos.z > 24.0f);
+        colliders.clear(); buildCollisionGrid();
+    }
+
+    // ------------------------------------------------------------------ B23: shell ejection per weapon
+    {
+        auto casingsAfterShot = [&](int wi, float wait, int& atFire) {
+            resetAll(); enemies.clear(); selectWeapon(wi);
+            player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
+            casings.clear();
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            atFire = (int)casings.size();
+            tick((int)(wait / DT));
+            return (int)casings.size();
+        };
+        int atFire = 0;
+        int m4 = casingsAfterShot(0, 0.1f, atFire); int m4f = atFire;
+        report("B23 M4 ejects as it fires", m4f == 1 && m4 >= 1, "at fire %d after %d", m4f, m4);
+        int m24 = casingsAfterShot(3, 1.2f, atFire);
+        report("B23 M24 keeps the case in until the bolt is worked, then ejects exactly one", atFire == 0 && m24 == 1, "at fire %d after %d", atFire, m24);
+        int spas = casingsAfterShot(5, 0.9f, atFire);
+        report("B23 SPAS ejects the hull on the pump, not at the shot", atFire == 0 && spas == 1, "at fire %d after %d", atFire, spas);
+        int g22 = casingsAfterShot(1, 0.1f, atFire);
+        report("B23 pistol ejects at the shot", atFire == 1 && g22 >= 1);
+        EjectProfile mp = weaponEjectProfile(7), ak = weaponEjectProfile(8), mg = weaponEjectProfile(2);
+        report("B23 eject profiles differ per weapon (SMG throws forward, AK harder to the right, minigun drops)", mp.fwd > 0.3f && ak.right > mp.right && mg.right < 2.0f && weaponEjectProfile(3).when == EJ_ON_CYCLE && weaponEjectProfile(5).when == EJ_ON_PUMP && weaponEjectProfile(6).when == EJ_ON_OPEN && weaponEjectProfile(4).when == EJ_NONE);
+    }
+
+    // ------------------------------------------------------------------ B2: shotgun shell in hand
+    {
+        report("B2 the loading hand carries a shell only on the way from the pouch to the port", shellInHandPhase(0.1f) == 0 && shellInHandPhase(0.6f) == 1 && shellInHandPhase(0.999f) == 1 && shellInHandPhase(-1) == 0);
+    }
+
+    // ------------------------------------------------------------------ settings: new key
+    {
+        report("B10 grenade-type key defaults to Y and has a name", settingsDefaultKey(ACT_GRENADE_TYPE) == 'Y' && std::string(actionName(ACT_GRENADE_TYPE)) == "GRENADE TYPE");
     }
 
     resetAll();

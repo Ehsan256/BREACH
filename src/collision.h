@@ -48,6 +48,8 @@
 
 static const float STEP_HEIGHT = 0.5f;        // max step-up for walking entities
 static const float AIR_STEP_HEIGHT = 0.12f;   // mantle tolerance while airborne
+static const float DEBRIS_MAX_H = 0.45f;      // CF_DEBRIS colliders up to this tall never block a walker, grounded or airborne (traversal.h)
+static const float DEBRIS_STEP = 0.46f;
 
 struct Ramp {
     Vec3 pos;            // x/z centre of the footprint, y = low edge height
@@ -99,3 +101,17 @@ struct CollisionGrid {
     mutable uint32_t stamp = 0;
     mutable std::vector<int> scratch;
 };
+
+// ---- C6: fall damage, tuned against the level geometry ----
+// Landing speed v = sqrt(2 * g * drop), g = 20 m/s^2 (game_update.cpp). Safe up to FALL_SAFE_SPEED = 13 m/s = 4.2 m drop, so:
+//   a full indoor floor (4.0 m), every stair flight (max rise 3.2 m) and a mezzanine / container jump (2.6-2.8 m) are free,
+//   a 5.2 m roof drop = 14.3 m/s = 10 hp, 6 m = 15.5 m/s = 20 hp, 8 m (indoor roof slab) = 17.9 m/s = 39 hp, 10 m = 56 hp, 12 m = 71 hp,
+//   and 100 hp needs 25.5 m/s = 16 m: no walkable spot in any map is that high, so a fall never kills outright from a roof.
+// Unchanged from the shipped values; the numbers above are asserted in settings_test.cpp against the real map geometry.
+static const float FALL_SAFE_SPEED = 13.0f;
+static const float FALL_DMG_PER_MS = 8.0f;
+inline float fallDamage(float impactSpeed) { return impactSpeed > FALL_SAFE_SPEED ? (impactSpeed - FALL_SAFE_SPEED) * FALL_DMG_PER_MS : 0.0f; }
+
+// ---- C2: mantle / vault ----
+static const float MANTLE_MAX_H = 1.25f;      // highest ledge (above the feet) that can be mantled: waist-high cover, car trunks / hoods (~1 m)
+static const float MANTLE_TIME = 0.50f;       // seconds the climb takes

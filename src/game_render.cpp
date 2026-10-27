@@ -119,8 +119,10 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
+        hud.userScale = g_set.hudScale; hud.userAlpha = g_set.hudOpacity;   // I6
         drawHUD(vp);
         drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
+        hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f;
         drawFps();               // menu.cpp: optional FPS counter (settings)
         hud.end();
     }
@@ -528,7 +530,7 @@ void Game::drawHUD(const Mat4& vp) {
 
     // match settings readout
     {
-        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + MAP_NAMES[(int)mapIndex] +
+        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + mapDisplayName((int)mapIndex) +
                            "   " + DIFF_NAMES[(int)difficulty];
         if (!hostilesEnabled) info += "   NO HOSTILES";
         hud.text(fontSmall, sx, sy + 94, 0.44f, Vec4(0.62f, 0.66f, 0.62f, 0.9f), info);
@@ -606,9 +608,9 @@ void Game::drawHUD(const Mat4& vp) {
             if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
             if (!at.empty()) hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f) - fontSmall.measure(at, 0.40f) - 18.0f, ay - 22, 0.40f, Vec4(0.55f, 0.80f, 0.95f, 0.85f), at);
         }
-        hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, "GRENADES");
+        hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, std::string(grenadeName(grenadeType)) + " [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "]");   // B10: selected type
         for (int i = 0; i < 3; i++) {
-            Vec4 gc = i < grenades ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
+            Vec4 gc = i < grenadeCount(grenadeType) ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
             hud.rect(ax - 78 + i * 22, ay + 80, 10, 18, gc);
             hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
         }
@@ -622,7 +624,7 @@ void Game::drawHUD(const Mat4& vp) {
             parts[i] = std::string("[") + (i < 9 ? char('1' + i) : '0') + "] " + WEAPON_SHORT[i] + "  ";
             totalW += fontSmall.measure(parts[i], 0.48f);
         }
-        parts[WEAPON_COUNT] = "[G] FRAG   [" + keyName(g_set.key[ACT_WEAPON_MENU]) + "] MENU";
+        parts[WEAPON_COUNT] = std::string("[G] ") + grenadeName(grenadeType) + "   [" + keyName(g_set.key[ACT_WEAPON_MENU]) + "] MENU";
         totalW += fontSmall.measure(parts[WEAPON_COUNT], 0.48f);
         float sxp = W - 44 - totalW;
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f);
@@ -670,7 +672,7 @@ void Game::drawHUD(const Mat4& vp) {
     {   // style / color / size come from the settings (menu.cpp)
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
         if (curWeapon == 2) chDotA = std::max(chDotA, 0.75f);
-        drawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);
+        hudFxDrawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);     // B19 per-weapon style (hud_fx.cpp)
     }
 
     // katana chain: the next swing is a slash, a back-slash or the finisher. Fades with the combo window.
@@ -731,6 +733,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
+    if (pvpOn()) { pvpDrawHud(); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
 
@@ -781,8 +784,10 @@ void Game::drawMinimap() {
     hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
     hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
 
+    const float mapSpan = std::max(bounds.width(), bounds.depth());      // square minimap, shorter axis centred (default 72 m)
+    const float padX = (mapSpan - bounds.width()) / mapSpan * ms * 0.5f, padZ = (mapSpan - bounds.depth()) / mapSpan * ms * 0.5f;
     auto M = [&](float wx, float wz) {
-        return Vec2(mx + (wx + 36.0f) / 72.0f * ms, my + (wz + 36.0f) / 72.0f * ms);
+        return Vec2(mx + (wx - bounds.minX) / mapSpan * ms + padX, my + (wz - bounds.minZ) / mapSpan * ms + padZ);
     };
 
     for (auto& b : colliders) {

@@ -166,8 +166,7 @@ void Game::hudFxEnemyHit(const Enemy& e, float dmg, bool head, const Vec3& hitPo
     hudFxHitmarker(head, killed);
     if (gameTime - h.lastHitSnd > 0.045f || killed) {      // one tick per volley, not one per pellet
         h.lastHitSnd = gameTime;
-        if (killed) audio.play(SND_KILL, 0.70f);
-        else audio.play(head ? SND_HITMARKER_HEAD : SND_HITMARKER, 0.55f);
+        hudFxHitConfirm(head, killed, e.armorMul < 0.95f && !head);          // B20 layered tink / thud / ding (weapon_logic.cpp)
     }
 
     // floating number: stack onto a recent number of the same target
@@ -710,12 +709,13 @@ void Game::drawHudFx(const Mat4& vp) {
             float x = L.x0;
             Vec4 kc = k.byYou ? withA(H_ACCENT, a) : Vec4(0.62f, 0.82f, 1.0f, a);
             if (k.killer == "EXPLOSION" || k.killer == "FALL") kc = Vec4(0.85f, 0.85f, 0.85f, a);
+            if (k.kTeam >= 0) kc = withA(pvpTeamColor(k.kTeam), a);      // PvP team colours
             small.push_back({&fontSmall, x, L.y, fs, kc, k.killer});
             x += L.wK + 10.0f * ui;
             if (L.wW > 0.0f) { small.push_back({&fontSmall, x, L.y, fs, Vec4(0.66f, 0.70f, 0.68f, a), "[" + k.weapon + "]"}); x += L.wW; }
             if (L.wHS > 0.0f) { small.push_back({&fontSmall, x, L.y, fs, Vec4(1.0f, 0.80f, 0.22f, a), "HS"}); x += L.wHS; }
             small.push_back({&fontSmall, x, L.y, fs, Vec4(0.6f, 0.62f, 0.6f, a), ">"});
-            small.push_back({&fontSmall, x + 16.0f * ui, L.y, fs, k.victimYou ? Vec4(1.0f, 0.42f, 0.36f, a) : Vec4(0.95f, 0.50f, 0.42f, a), k.victim});
+            small.push_back({&fontSmall, x + 16.0f * ui, L.y, fs, k.vTeam >= 0 ? withA(pvpTeamColor(k.vTeam), a) : (k.victimYou ? Vec4(1.0f, 0.42f, 0.36f, a) : Vec4(0.95f, 0.50f, 0.42f, a)), k.victim});
         }
     }
     // notices
@@ -776,6 +776,8 @@ void Game::drawHudFx(const Mat4& vp) {
     // ---------------- C. emit text (one font at a time) ----------------
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     for (auto& t : big) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+    hudFxDrawGrenadeHud(vp);        // B10 cook bar + arc preview
+    hudFxDrawFlash();               // B11 white-out on top of everything
     if (scopeHide) {         // give the queues back untouched (they keep ageing in hudFxUpdate)
         h.killFeed.swap(stashKF); h.banners.swap(stashBn); h.pops.swap(stashPop); feeds.swap(stashFeed);
         h.sum.t = stashSumT;
@@ -850,7 +852,7 @@ void Game::drawScoreboard() {
 
     std::string mode = net.active() ? (net.coop() ? (gameMode == MODE_ZOMBIE ? "ZOMBIE CO-OP" : "LAN CO-OP") : "LAN TEAM DEATHMATCH") : MODE_NAMES[(int)gameMode];
     L(cName, py + 14.0f * ui, 0.74f * ui, H_WHITE, "SCOREBOARD");
-    std::string sub = mode + "   " + MAP_NAMES[(int)mapIndex] + "   " + DIFF_NAMES[(int)difficulty];
+    std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
     L(cName, py + 14.0f * ui + 34.0f * ui, 0.44f * ui, H_DIM, sub);
     {
         std::string right = (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + numS(wave) + "   TIME " + clockS(gameTime - h.runT0);
@@ -894,6 +896,158 @@ void Game::drawScoreboard() {
         snprintf(b, sizeof(b), "SHOTS %d   HITS %d   BEST STREAK %d   BEST COMBO %d   DAMAGE TAKEN %d   HOSTILES ALIVE %d",
                  h.stats.shotsFired, h.stats.shotsHit, h.stats.bestStreak, h.stats.bestCombo, (int)h.stats.damageTaken, aliveEnemies());
         L(cName, fyy, 0.42f * ui, H_DIM, b);
+    }
+    for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+}
+
+// =====================================================================================================
+//  Plan 3: layered hit confirm (B20), per-weapon crosshair (B19), flashbang white-out (B11), grenade cook bar + arc (B10)
+// =====================================================================================================
+void Game::hudFxHitConfirm(bool head, bool kill, bool armored) {
+    HitLayer L[4];
+    unsigned rnd = (unsigned)(gameTime * 1000.0f) * 2654435761u + (unsigned)hfx.stats.shotsFired * 40503u;   // own hash: effects never touch the gameplay RNG stream
+    int n = hitConfirmLayers(head, kill, armored, hfx.streak, hitVariant, rnd >> 11, L);
+    for (int i = 0; i < n; i++) audio.play((SoundId)L[i].snd, L[i].vol, 0.0f, L[i].pitch);
+}
+
+void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA) {
+    const WeaponDef& d = WEAPONS[clampInt(curWeapon, 0, WEAPON_COUNT - 1)];
+    if (d.kind == 1) { drawCrosshair(cx, cy, gap, len, lineA, dotA); return; }
+    // the real spread of THIS weapon (same formula as tryFire: hip -> ADS, movement, bob, plus the hip bloom)
+    float spread = lerpf(d.spreadHip, d.spreadAds, adsT);
+    float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+    spread *= 1.0f + hsp * 0.025f + player.bobAmt * 0.28f;
+    spread += bloom * bloomAdsScale(adsCurve(adsT));
+    float g = 5.0f + rad2deg(spread) * 16.0f + hsp * 0.9f;
+    if (weaponCrosshairFixed(curWeapon)) g = 4.0f;               // sniper: a fixed dot, the scope is the real aid
+    g = std::min(g, 72.0f);
+    const int saved = g_set.chStyle;
+    if (saved == 0) g_set.chStyle = weaponCrosshairStyle(curWeapon);       // only while the user keeps the default CROSS
+    drawCrosshair(cx, cy, g, len, lineA, dotA);
+    g_set.chStyle = saved;
+}
+
+void Game::hudFxDrawFlash() {
+    float a = flashWhiteAlpha(flashBlind, flashBlindTotal);
+    if (a <= 0.01f) return;
+    hud.rect(0, 0, (float)width, (float)height, Vec4(1.0f, 1.0f, 0.97f, a));
+}
+
+void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
+    if (!cooking || state != ST_PLAY) return;
+    float W = (float)width, H = (float)height;
+    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    // cook bar under the crosshair (frag: fuse burning down; flash / smoke: just the type name)
+    const float fuse = grenadeFuse(grenadeType);
+    float left = grenadeCookable(grenadeType) ? clampf(1.0f - cookT / std::min(fuse, GRENADE_COOK_MAX), 0.0f, 1.0f) : 1.0f;
+    float bw = 120.0f * ui, bx = W * 0.5f - bw * 0.5f, by = H * 0.5f + 96.0f * ui;
+    hud.rect(bx, by, bw, 5.0f * ui, Vec4(0, 0, 0, 0.55f));
+    Vec4 col = left > 0.4f ? Vec4(0.85f, 0.9f, 0.55f, 0.95f) : Vec4(1.0f, 0.35f, 0.15f, 0.95f);
+    hud.rect(bx, by, bw * left, 5.0f * ui, col);
+    hud.centered(fontSmall, W * 0.5f, by + 9.0f * ui, 0.44f * ui, Vec4(0.9f, 0.95f, 0.85f, 0.9f), std::string(grenadeName(grenadeType)) + (grenadeCookable(grenadeType) ? "  COOKING" : "  READY"));
+    // arc preview: dots along the predicted flight, ring at the first impact
+    Vec3 pts[96];
+    int n = grenadeArc(pts, 96);
+    for (int i = 0; i < n; i++) {
+        float sx, sy; bool vis;
+        projectToScreen(vp, pts[i], sx, sy, vis);
+        if (!vis) continue;
+        bool last = i == n - 1;
+        if (!last && (i % 2)) continue;
+        float r = (last ? 5.0f : 2.0f) * ui;
+        float a = last ? 0.95f : 0.65f * (1.0f - 0.6f * (float)i / (float)std::max(n, 1));
+        hud.rect(sx - r, sy - r, r * 2.0f, r * 2.0f, Vec4(0.95f, 0.95f, 0.8f, a));
+    }
+}
+
+
+// =====================================================================================================
+//  PvP (pvp.h): score / timer strip, domination points, end-of-match summary card
+// =====================================================================================================
+void Game::pvpDrawHud() {
+    if (!pvpm.active) return;
+    float W = (float)width, H = (float)height, cx = W * 0.5f;
+    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    std::vector<HfxText> small;
+    auto C = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x - fontSmall.measure(t, s) * 0.5f, y, s, c, t}); };
+    float y0 = 14.0f * ui;
+    int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
+    if (pvpm.teamMode()) {
+        hud.rect(cx - 130.0f * ui, y0, 260.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
+        hud.rect(cx - 130.0f * ui, y0, 4.0f * ui, 40.0f * ui, pvpTeamColor(0));
+        hud.rect(cx + 126.0f * ui, y0, 4.0f * ui, 40.0f * ui, pvpTeamColor(1));
+        C(cx - 70.0f * ui, y0 + 6.0f * ui, 0.74f * ui, pvpTeamColor(0), numS(pvpm.teamScore[0]));
+        C(cx + 70.0f * ui, y0 + 6.0f * ui, 0.74f * ui, pvpTeamColor(1), numS(pvpm.teamScore[1]));
+    } else {
+        hud.rect(cx - 90.0f * ui, y0, 180.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
+        const PvpPlayer* me = pvpm.find(pvpLocalId());
+        C(cx - 40.0f * ui, y0 + 6.0f * ui, 0.74f * ui, H_ACCENT, numS(me ? me->score : 0));
+        C(cx + 45.0f * ui, y0 + 10.0f * ui, 0.5f * ui, H_DIM, "BEST " + numS(std::max(0, pvpm.leaderScore())));
+    }
+    C(cx, y0 + 12.0f * ui, 0.5f * ui, H_WHITE, pvpm.rules && pvpm.rules->timeLimit[pvpm.mode] > 0 ? clockS(pvpm.timeLeft) : std::string("--:--"));
+    C(cx, y0 + 44.0f * ui, 0.4f * ui, H_DIM, std::string(PVP_MODE_NAMES[pvpm.mode]) + (limit > 0 ? "   LIMIT " + numS(limit) : std::string()));
+    // domination points
+    if (pvpm.mode == PVP_DOM) {
+        for (size_t i = 0; i < pvpm.pts.size(); i++) {
+            const PvpPointState& s = pvpm.pts[i];
+            float px = cx + ((float)i - 1.0f) * 54.0f * ui, py = y0 + 66.0f * ui;
+            Vec4 c = s.owner >= 0 ? pvpTeamColor(s.owner) : Vec4(0.7f, 0.7f, 0.7f, 1);
+            hud.rect(px - 20.0f * ui, py, 40.0f * ui, 28.0f * ui, Vec4(0, 0, 0, 0.5f));
+            float f = std::fabs(s.progress);
+            Vec4 pc = s.progress >= 0 ? pvpTeamColor(0) : pvpTeamColor(1);
+            hud.rect(px - 20.0f * ui, py + 24.0f * ui, 40.0f * ui * f, 4.0f * ui, pc);
+            C(px, py + 3.0f * ui, 0.55f * ui, c, std::string(1, (char)('A' + i)));
+        }
+    }
+    // spawn protection / respawn countdown for the local player
+    if (const PvpPlayer* me = pvpm.find(pvpLocalId())) {
+        if (!me->alive && me->respawnAt >= 0 && !pvpm.over)
+            C(cx, H * 0.70f, 0.6f * ui, H_WHITE, "RESPAWN IN " + numS((int)std::ceil(std::max(0.0f, me->respawnAt - pvpm.t))));
+        else if (pvpm.isProtected(me->id))
+            C(cx, H * 0.78f, 0.42f * ui, Vec4(0.5f, 0.85f, 1.0f, 1.0f), "SPAWN PROTECTION");
+    }
+    for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+}
+
+void Game::pvpDrawSummary() {
+    if (!pvpm.active || !pvpm.over) return;
+    PvpSummary s = pvpm.summary();
+    float W = (float)width, H = (float)height, cx = W * 0.5f;
+    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    float panelW = std::min(W * 0.9f, 980.0f * ui), rowH = 30.0f * ui, headH = 120.0f * ui;
+    float panelH = headH + rowH * (float)s.rows.size() + 24.0f * ui;
+    float px = cx - panelW * 0.5f, py = std::max(20.0f, H * 0.5f - panelH * 0.5f);
+    hud.rect(0, 0, W, H, Vec4(0, 0, 0, 0.45f));
+    hud.rect(px, py, panelW, panelH, Vec4(0.02f, 0.03f, 0.03f, 0.9f));
+    Vec4 hc = s.draw ? H_WHITE : (s.mode == PVP_FFA ? H_ACCENT : pvpTeamColor(s.winnerTeam));
+    hud.rect(px, py, panelW, 3.0f * ui, hc);
+    std::vector<HfxText> small;
+    auto L = [&](float x, float y, float sc, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x, y, sc, c, t}); };
+    auto R = [&](float xr, float y, float sc, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, xr - fontSmall.measure(t, sc), y, sc, c, t}); };
+    float hw = fontSmall.measure(s.headline, 0.9f * ui);
+    L(cx - hw * 0.5f, py + 12.0f * ui, 0.9f * ui, hc, s.headline);
+    std::string sub = std::string(PVP_MODE_NAMES[s.mode]) + "   " + mapDisplayName((int)mapIndex) + "   " + clockS(s.duration);
+    if (s.mode != PVP_FFA) sub += "   " + numS(s.teamScore[0]) + " - " + numS(s.teamScore[1]);
+    L(cx - fontSmall.measure(sub, 0.44f * ui) * 0.5f, py + 52.0f * ui, 0.44f * ui, H_DIM, sub);
+    float cName = px + 22.0f * ui;
+    float cK = px + panelW * 0.46f, cD = cK + panelW * 0.08f, cAcc = cD + panelW * 0.10f, cHS = cAcc + panelW * 0.10f, cDmg = cHS + panelW * 0.12f, cObj = px + panelW - 22.0f * ui;
+    float hy = py + headH - 30.0f * ui, hs = 0.42f * ui;
+    L(cName, hy, hs, H_DIM, "PLAYER");
+    R(cK, hy, hs, H_DIM, "KILLS"); R(cD, hy, hs, H_DIM, "DEATHS"); R(cAcc, hy, hs, H_DIM, "ACC"); R(cHS, hy, hs, H_DIM, "HS %"); R(cDmg, hy, hs, H_DIM, "DAMAGE");
+    R(cObj, hy, hs, H_DIM, s.mode == PVP_DOM ? "CAPTURES" : "SCORE");
+    for (size_t i = 0; i < s.rows.size(); i++) {
+        const PvpRow& r = s.rows[i];
+        float y = py + headH + (float)i * rowH;
+        if (r.mvp) hud.rect(px + 8.0f * ui, y - 3.0f * ui, panelW - 16.0f * ui, rowH - 2.0f * ui, Vec4(1.0f, 0.8f, 0.24f, 0.16f));
+        else if (r.id == pvpLocalId()) hud.rect(px + 8.0f * ui, y - 3.0f * ui, panelW - 16.0f * ui, rowH - 2.0f * ui, Vec4(1, 1, 1, 0.07f));
+        Vec4 c = r.team >= 0 ? pvpTeamColor(r.team) : H_WHITE;
+        float sc = 0.5f * ui;
+        L(cName, y, sc, c, r.name + (r.id == pvpLocalId() ? " (YOU)" : "") + (r.mvp ? "  MVP" : ""));
+        R(cK, y, sc, c, numS(r.kills)); R(cD, y, sc, c, numS(r.deaths));
+        R(cAcc, y, sc, c, r.accuracy >= 0 ? numS(r.accuracy) + "%" : "-");
+        R(cHS, y, sc, c, r.headshotPct >= 0 ? numS(r.headshotPct) + "%" : "-");
+        R(cDmg, y, sc, c, numS(r.damage));
+        R(cObj, y, sc, c, s.mode == PVP_DOM ? numS(r.objective) : numS(r.score));
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
 }

@@ -1,5 +1,6 @@
 #include "game.h"
 #include "models.h"
+#include "mapdef.h"
 
 #include <cmath>
 #include <algorithm>
@@ -27,110 +28,76 @@ void Game::buildLevel() {
     colliders.clear();
     ramps.clear();
     lamps.clear();
+    bounds = WorldBounds();           // default +-36 m; the MapDef bounds (below) or a level builder's setMapBounds() enlarge it
     applyMapSettings();
     if (!matMaps[MAT_WHITE].albedo.id) matMaps[MAT_WHITE].albedo = texWhite;   // flat-colour/emissive material needs a white albedo
     glowMesh.destroy();      // additive fake-light geometry is built only by the night / indoor maps
-    if (mapIndex == MAP_DOCK) buildLevelDock();
-    else if (mapIndex == MAP_DESERT) buildLevelDesert();
-    else if (mapIndex == MAP_NIGHT) buildLevelNight();
-    else if (mapIndex == MAP_TOWER) buildLevelTower();
-    else buildLevelStreet();
+    const MapDef& md = mapDef(mapIndex);
+    if (g_setMapBoundsHook) g_setMapBoundsHook(*this, md.bounds.minX, md.bounds.minZ, md.bounds.maxX, md.bounds.maxZ);
+    setPlayableBounds(md.bounds.minX, md.bounds.minZ, md.bounds.maxX, md.bounds.maxZ);   // nav / clamp / minimap / shadow follow the MapDef (E1)
+    md.build(*this);
     buildCollisionGrid();
     buildNavGrid();
 }
 
 void Game::applyMapSettings() {
-    // lighting model defaults (the three day maps); the night / indoor maps override them below
-    skyNight = 0.0f; noSun = false; pointLimit = 0; vmLightScale = 1.0f; lampRadius = 9.0f; lampGain = 1.0f;
+    // everything comes from the MapDef registry (mapdef.cpp): lighting preset, player / LAN / enemy spawns
+    const MapDef& md = mapDef(mapIndex);
+    const MapLighting& L = md.light;
+    skyNight = L.skyNight; noSun = L.noSun; pointLimit = L.pointLimit; vmLightScale = L.vmLightScale; lampRadius = L.lampRadius; lampGain = L.lampGain;
     mapPickups.clear();
-    {   // co-op / team spawns of the LAN modes (spawnPoints[0] = team ALPHA, [1] = team BRAVO, [idx] = co-op player idx)
-        static const Vec3 def[9] = { {-26, 0, -25}, {26, 0, -25}, {-30, 0, 5}, {30, 0, 3}, {0, 0, -31}, {-24, 0, 21}, {24, 0, 23}, {-15, 0, -31}, {15, 0, -31} };
-        for (int i = 0; i < 9; i++) spawnPoints[i] = def[i];
-    }
-    if (mapIndex == MAP_NIGHT) {
-        // NIGHT DEPOT: moonlight is the only directional light (dim, blue); lamp posts are real point lights (nearest 6) + additive pools
-        fogColor = Vec3(0.045f, 0.058f, 0.080f);
-        fogDensity = 0.0130f;
-        sunDir = normalize(Vec3(-0.38f, 0.52f, 0.46f));
-        sunColor = Vec3(0.18f, 0.22f, 0.30f);
-        ambient = Vec3(0.105f, 0.115f, 0.140f);
-        skyNight = 1.0f; pointLimit = 3; vmLightScale = 0.48f; lampRadius = 11.0f; lampGain = 0.75f;
-        playerSpawn = Vec3(0, 0, 28);
-        Vec3 pts[] = {
-            {-30, 0, -33}, {-6, 0, -33}, {33, 0, -33}, {33, 0, 6},
-            {32, 0, 18}, {-24, 0, 6.5f}, {-33, 0, 30}, {32, 0, 26},
-            {-14, 0, 14}, {17, 0, 31}, {-4, 0, -14}, {-20, 0, -18}
-        };
-        enemySpawnCount = 12;
-        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
-        Vec3 sp[9] = { {-22, 0, 28}, {22, 0, 28}, {-6, 0, 30}, {6, 0, 30}, {0, 0, 24}, {-14, 0, 24}, {14, 0, 24}, {-30, 0, 24}, {30, 0, 24} };
-        for (int i = 0; i < 9; i++) spawnPoints[i] = sp[i];
-    } else if (mapIndex == MAP_TOWER) {
-        // BREACH TOWER: indoors. No sun (no shadow pass), flat dark ambient, fluorescent strips as emissive geometry + additive floor pools,
-        // the nearest lights as real point lights
-        fogColor = Vec3(0.020f, 0.024f, 0.032f);
-        fogDensity = 0.0100f;
-        sunDir = normalize(Vec3(0.0f, 1.0f, 0.0f));
-        sunColor = Vec3(0.0f, 0.0f, 0.0f);
-        ambient = Vec3(0.155f, 0.153f, 0.145f);
-        noSun = true; pointLimit = 6; vmLightScale = 0.55f; lampRadius = 8.0f;
-        playerSpawn = Vec3(0, 0, 3.2f);
-        Vec3 pts[] = {
-            {0, 0, -30}, {0, 0, 30}, {-30, 0, 0}, {30, 0, 0},
-            {-22.7f, 0, -24.2f}, {21.4f, 0, 18}, {25.5f, 0, -21}, {-20, 0, 20},
-            {-16, 4, -22}, {16, 4, 22}, {22, 4, -16}, {-22, 4, 16}
-        };
-        enemySpawnCount = 12;
-        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
-        Vec3 sp[9] = { {0, 0, -18}, {0, 0, 18}, {-1.8f, 0, 3.5f}, {1.8f, 0, 3.5f}, {-2, 0, -3}, {2, 0, -3}, {-1.5f, 0, 0}, {1.5f, 0, 0}, {0, 0, -5.5f} };
-        for (int i = 0; i < 9; i++) spawnPoints[i] = sp[i];
-    } else if (mapIndex == MAP_DOCK) {
-        fogColor = Vec3(0.57f, 0.63f, 0.67f);
-        fogDensity = 0.0105f;
-        sunDir = normalize(Vec3(-0.45f, 0.66f, 0.35f));
-        sunColor = Vec3(1.12f, 1.10f, 1.02f);
-        ambient = Vec3(0.22f, 0.24f, 0.27f);
-        playerSpawn = Vec3(0, 0, 27);
-        Vec3 pts[] = {
-            {-29, 0, -27}, {22, 0, -23}, {-31, 0, 8}, {22, 0, 4},
-            {0, 0, -33}, {-21, 0, 19}, {22, 0, 22}, {-14, 0, -30},
-            {3, 0, -30}, {-32, 0, -1}, {15, 0, 27}, {-8, 0, 29}
-        };
-        enemySpawnCount = 12;
-        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
-    } else if (mapIndex == MAP_DESERT) {
-        fogColor = Vec3(0.72f, 0.67f, 0.57f);
-        fogDensity = 0.0075f;
-        sunDir = normalize(Vec3(-0.52f, 0.62f, 0.58f));
-        sunColor = Vec3(1.38f, 1.26f, 1.04f);
-        ambient = Vec3(0.25f, 0.26f, 0.28f);
-        playerSpawn = Vec3(0, 0, 28);
-        Vec3 pts[] = {
-            {-28, 0, -25}, {27, 0, -24}, {-30, 0, 10}, {31, 0, 9},
-            {0, 0, -32}, {-20, 0, 28}, {24, 0, 23}, {-12, 0, -31},
-            {16, 0, -30}, {-33, 0, -3}, {31, 0, -5}, {0, 0, 30}
-        };
-        enemySpawnCount = 12;
-        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
-    } else {
-        fogColor = Vec3(0.59f, 0.63f, 0.67f);
-        fogDensity = 0.0085f;
-        sunDir = normalize(Vec3(-0.55f, 0.42f, 0.62f));
-        sunColor = Vec3(1.22f, 1.14f, 1.02f);
-        ambient = Vec3(0.23f, 0.25f, 0.28f);
-        playerSpawn = Vec3(0, 0, 25);
-        Vec3 pts[] = {
-            {-26, 0, -25}, {26, 0, -25}, {-30, 0, 0}, {29, 0, -8},
-            {0, 0, -31}, {-30, 0, 24}, {24, 0, 23}, {-15, 0, -31},
-            {15, 0, -31}, {-32, 0, -10}, {32, 0, -12}, {0, 0, 30}
-        };
-        enemySpawnCount = 12;
-        for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
-    }
+    fogColor = L.fog; fogDensity = L.fogDensity; sunDir = L.sunDir; sunColor = L.sunColor; ambient = L.ambient;
+    playerSpawn = md.playerSpawn;
+    for (int i = 0; i < 9; i++) spawnPoints[i] = md.lanSpawns[i];     // co-op / team spawns of the LAN modes ([0] ALPHA, [1] BRAVO, [idx] co-op player idx)
+    enemySpawnCount = (int)std::min<size_t>(12, md.ffaSpawns.size());
+    for (int i = 0; i < enemySpawnCount; i++) enemySpawns[i] = md.ffaSpawns[i];
+    { extern void applyLanSpawnOverrides(int, Vec3*, Vec3*); applyLanSpawnOverrides(mapIndex, spawnPoints, enemySpawns); }   // E13 spawn audit (level_kit.cpp)
     if (const char* pl = getenv("MW4_PLIM")) pointLimit = std::max(0, std::min(12, atoi(pl)));      // tuning aid: how many point lights the dark maps upload
-    Mat4 lightView = Mat4::lookAt(Vec3(0, 0, -4) + sunDir * 90.0f, Vec3(0, 0, -4), Vec3(0, 1, 0));
-    Mat4 lightProj = Mat4::ortho(-58, 58, -58, 58, 1.0f, 220.0f);
-    shadowVP = lightProj * lightView;
+    updateShadowVP();
+}
+
+void Game::setMapBounds(float minX, float maxX, float minZ, float maxZ) {
+    bounds.minX = std::min(minX, maxX); bounds.maxX = std::max(minX, maxX);
+    bounds.minZ = std::min(minZ, maxZ); bounds.maxZ = std::max(minZ, maxZ);
+    updateShadowVP();
+}
+
+// Sun shadow ortho fit. Default bounds keep the shipped +-58 m box exactly (old maps identical). Bigger maps fit the
+// bounds' light-space extent tightly and grow the shadow map so the texel size stays near the 116 m / base-size density.
+void Game::updateShadowVP() {
+    if (bounds.isDefault()) {
+        Mat4 lightView = Mat4::lookAt(Vec3(0, 0, -4) + sunDir * 90.0f, Vec3(0, 0, -4), Vec3(0, 1, 0));
+        Mat4 lightProj = Mat4::ortho(-58, 58, -58, 58, 1.0f, 220.0f);
+        shadowVP = lightProj * lightView;
+        if (shadowBaseSize > 0 && shadow.tex && shadow.size != shadowBaseSize) shadow.create(shadowBaseSize);
+        if (shadow.size > 0) shadowTexelCm = 11600.0f / shadow.size;
+        shadowSpanM = 116.0f;
+        return;
+    }
+    Vec3 c(bounds.cx(), 0, bounds.cz());
+    float R = 0.5f * std::sqrt(bounds.width() * bounds.width() + bounds.depth() * bounds.depth());
+    float dist = std::max(90.0f, R + 25.0f);
+    Mat4 lv = Mat4::lookAt(c + sunDir * dist, c, Vec3(0, 1, 0));
+    float lx0 = 1e30f, lx1 = -1e30f, ly0 = 1e30f, ly1 = -1e30f;
+    for (int i = 0; i < 8; i++) {
+        float x = (i & 1) ? bounds.maxX : bounds.minX, z = (i & 2) ? bounds.maxZ : bounds.minZ, y = (i & 4) ? 14.0f : 0.0f;
+        float vx = lv.m[0] * x + lv.m[4] * y + lv.m[8] * z + lv.m[12];
+        float vy = lv.m[1] * x + lv.m[5] * y + lv.m[9] * z + lv.m[13];
+        lx0 = std::min(lx0, vx); lx1 = std::max(lx1, vx); ly0 = std::min(ly0, vy); ly1 = std::max(ly1, vy);
+    }
+    const float M = 3.0f;
+    lx0 -= M; lx1 += M; ly0 -= M; ly1 += M;
+    float span = std::max(lx1 - lx0, ly1 - ly0);
+    float ex = 0.5f * (span - (lx1 - lx0)), ey = 0.5f * (span - (ly1 - ly0));   // square footprint: uniform texels
+    Mat4 lp = Mat4::ortho(lx0 - ex, lx1 + ex, ly0 - ey, ly1 + ey, 1.0f, dist + R + 30.0f);
+    shadowVP = lp * lv;
+    if (shadowBaseSize > 0 && shadow.tex) {
+        int want = (int)std::ceil(shadowBaseSize * std::max(1.0f, span / 116.0f) / 256.0f) * 256;
+        want = std::min(want, shadowBaseSize >= 2048 ? 4096 : 2048);
+        if (want != shadow.size) shadow.create(want);
+    }
+    if (shadow.size > 0) shadowTexelCm = span * 100.0f / shadow.size;
+    shadowSpanM = span;
 }
 
 #if 0   // legacy box-only levels, replaced by level_street.cpp / level_dock.cpp / level_desert.cpp

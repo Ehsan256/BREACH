@@ -1,5 +1,6 @@
 // Headless settings / key binding / input routing test.   Breach.exe --settingstest   (results in mw4.log, exit code = failures)
 #include "game.h"
+#include "level_kit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,7 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'T'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'K'; g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
@@ -37,7 +38,8 @@ int Game::runSettingsTests() {
                 g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload && g_set.skin == want.skin;
     bool keysSame = true;
     for (int a = 0; a < ACT_COUNT; a++) keysSame = keysSame && g_set.key[a] == want.key[a];
-    report("save then load keeps every value", wrote && same && keysSame);
+    snprintf(buf, sizeof buf, "wrote %d same %d keys %d", wrote, same, keysSame);
+    report("save then load keeps every value", wrote && same && keysSame, buf);
 
     // ---- hostile / hand-edited file: clamped values, reserved + duplicate keys fall back, garbage ignored
     {
@@ -218,6 +220,248 @@ int Game::runSettingsTests() {
             report("operators: reconnect republishes the selected operator",client.status()==NET_READY && matches(host,client.myId(),3) && matches(late,client.myId(),3));
         } else report("operators: test host can bind a local UDP port",false);
         late.leave(); client.leave(); host.leave();
+    }
+
+    // =================================================================== plan 3 (C9..C15, G14, G15, I6, I10)
+    g_set = Settings();
+    {   // new settings persist, are clamped, and a pre-existing cfg without them loads the defaults
+        g_set.rawInput = false; g_set.scopeSens = 0.6f; g_set.adsToggle = true; g_set.crouchToggle = true; g_set.sprintToggle = true;
+        g_set.fxScale = 0.25f; g_set.hudScale = 1.2f; g_set.hudOpacity = 0.5f; g_set.renderScale = 0.7f;
+        settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
+        bool rt = !g_set.rawInput && std::fabs(g_set.scopeSens - 0.6f) < 0.01f && g_set.adsToggle && g_set.crouchToggle && g_set.sprintToggle &&
+                  std::fabs(g_set.fxScale - 0.25f) < 0.01f && std::fabs(g_set.hudScale - 1.2f) < 0.01f && std::fabs(g_set.hudOpacity - 0.5f) < 0.01f && std::fabs(g_set.renderScale - 0.7f) < 0.01f;
+        FILE* f = fopen(tmp.c_str(), "wb"); fputs("scope_sensitivity=50\ncamera_effects=-4\nhud_scale=9\nhud_opacity=0\nrender_scale=0.1\n", f); fclose(f);
+        settingsLoadFrom(tmp);
+        bool cl = g_set.scopeSens == 2.0f && g_set.fxScale == 0.0f && g_set.hudScale == 1.3f && std::fabs(g_set.hudOpacity - 0.3f) < 1e-5f && g_set.renderScale == 0.5f;
+        f = fopen(tmp.c_str(), "wb"); fputs("sensitivity=1.5\n", f); fclose(f);
+        settingsLoadFrom(tmp);
+        bool df = g_set.rawInput && !g_set.adsToggle && !g_set.crouchToggle && !g_set.sprintToggle && g_set.fxScale == 1.0f && g_set.hudScale == 1.0f && g_set.renderScale == 1.0f && g_set.scopeSens == 1.0f;
+        DeleteFileA(tmp.c_str());
+        report("C10/C12/C13/I6/G14: new settings round-trip, clamp, and default when absent", rt && cl && df);
+        g_set = Settings();
+    }
+    {   // C9: conflict detection never swaps silently
+        g_set = Settings();
+        int c1 = settingsKeyConflict(ACT_RELOAD, 'W');                 // W = forward
+        int b1 = settingsBindKey(ACT_RELOAD, 'W', false);              // warn only
+        bool untouched = g_set.key[ACT_RELOAD] == 'R' && g_set.key[ACT_FORWARD] == 'W';
+        int b2 = settingsBindKey(ACT_RELOAD, 'W', true);               // confirmed swap
+        bool swapped = g_set.key[ACT_RELOAD] == 'W' && g_set.key[ACT_FORWARD] == 'R';
+        int b3 = settingsBindKey(ACT_JUMP, 'J', false);
+        int b4 = settingsBindKey(ACT_JUMP, VK_ESCAPE, true);
+        snprintf(buf, sizeof buf, "conflict %d, warn %d, swap %d, free %d, reserved %d", c1, b1, b2, b3, b4);
+        report("C9: a used key warns first (no change), swaps only when confirmed; free keys bind, reserved are refused",
+               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == 'J' && b4 == -2, buf);
+        g_set = Settings();
+        // through the real menu: first press warns, the same key again confirms (RID_KEY0 = 100 in menu.cpp). The menu saves breach.cfg: back it up and restore.
+        std::string cfgBackup;
+        { FILE* cf = fopen(settingsPath().c_str(), "rb"); if (cf) { char tb[512]; size_t n; while ((n = fread(tb, 1, sizeof tb, cf)) > 0) cfgBackup.append(tb, n); fclose(cf); } }
+        bool savedMute = mute; mute = true;
+        state = ST_MENU; mu.page = 3; mu.tab = 0; mu.confirm = 0; mu.capturing = true; mu.capRow = 100 + ACT_RELOAD; mu.pendingVk = 0;
+        std::memset(pressed, 0, sizeof(pressed)); pressed['W'] = true; menuFrame(DT, false);
+        bool warned = mu.capturing && mu.pendingVk == 'W' && g_set.key[ACT_RELOAD] == 'R' && g_set.key[ACT_FORWARD] == 'W';
+        std::memset(pressed, 0, sizeof(pressed)); pressed['W'] = true; menuFrame(DT, false);
+        bool done = !mu.capturing && g_set.key[ACT_RELOAD] == 'W' && g_set.key[ACT_FORWARD] == 'R';
+        std::memset(pressed, 0, sizeof(pressed)); mute = savedMute;
+        if (!cfgBackup.empty()) { FILE* cf = fopen(settingsPath().c_str(), "wb"); if (cf) { fwrite(cfgBackup.data(), 1, cfgBackup.size(), cf); fclose(cf); } }
+        else DeleteFileA(settingsPath().c_str());
+        report("C9: rebinding menu - first press warns, second press of the same key swaps", warned && done);
+        g_set = Settings();
+    }
+    {   // G15 presets
+        g_set = Settings();
+        bool ok = true;
+        for (int p = 0; p < PRESET_COUNT; p++) { settingsApplyPreset(p); ok = ok && settingsPresetIndex() == p; }
+        settingsApplyPreset(0); bool low = g_set.quality == 0 && g_set.autoScale && g_set.renderScale < 0.8f;
+        settingsApplyPreset(3); bool ultra = g_set.quality == 2 && !g_set.autoScale && g_set.renderScale == 1.0f;
+        g_set.renderScale = 0.55f; bool custom = settingsPresetIndex() == -1;
+        report("G15: four presets bundle quality + dynamic resolution + render scale, a hand edit reads as CUSTOM", ok && low && ultra && custom && std::string(presetName(-1)) == "CUSTOM");
+        g_set = Settings();
+    }
+    {   // C10: aimed sensitivity multiplier
+        resetP(); mouseDX = 100; updatePlayer(DT); float y1 = -player.yaw;
+        g_set.scopeSens = 0.5f;
+        resetP(); mouseDX = 100; updatePlayer(DT); float y2 = -player.yaw;           // not aiming: unchanged
+        resetP(); aiming = true; mouseDX = 100; updatePlayer(DT); float y3 = -player.yaw;
+        snprintf(buf, sizeof buf, "hip %.4f, hip with 0.5x %.4f, aimed %.4f", y1, y2, y3);
+        report("C10: aimed-sensitivity multiplier only applies while aiming", std::fabs(y2 - y1) < 1e-6f && std::fabs(y3 / y1 - 0.5f) < 0.01f, buf);
+        g_set = Settings();
+    }
+    {   // C12: toggle vs hold
+        for (int tog = 0; tog < 2; tog++) {
+            g_set = Settings(); g_set.adsToggle = tog != 0;
+            resetP();
+            for (int i = 0; i < 40; i++) updateWeapons(DT);
+            mouseDown[1] = true; mousePressed[1] = true; updateWeapons(DT);
+            bool on1 = aiming;
+            mouseDown[1] = false; mousePressed[1] = false; for (int i = 0; i < 5; i++) updateWeapons(DT);
+            bool afterRelease = aiming;
+            mouseDown[1] = true; mousePressed[1] = true; updateWeapons(DT);
+            mouseDown[1] = false; mousePressed[1] = false; updateWeapons(DT);
+            bool afterSecond = aiming;
+            report(tog ? "C12: ADS toggle - press holds the aim, second press releases" : "C12: ADS hold - releasing the button ends the aim",
+                   tog ? (on1 && afterRelease && !afterSecond) : (on1 && !afterRelease && !afterSecond));
+        }
+        g_set = Settings(); g_set.crouchToggle = true;
+        resetP();
+        keys[VK_CONTROL] = true; pressed[VK_CONTROL] = true; updatePlayer(DT); bool c1 = player.crouched;
+        keys[VK_CONTROL] = false; pressed[VK_CONTROL] = false; for (int i = 0; i < 20; i++) updatePlayer(DT); bool c2 = player.crouched;
+        keys[VK_CONTROL] = true; pressed[VK_CONTROL] = true; updatePlayer(DT); keys[VK_CONTROL] = false; pressed[VK_CONTROL] = false;
+        for (int i = 0; i < 20; i++) updatePlayer(DT); bool c3 = player.crouched;
+        report("C12: crouch toggle - stays crouched after release, second press stands up", c1 && c2 && !c3);
+        g_set = Settings(); g_set.sprintToggle = true;
+        resetP();
+        keys['W'] = true; keys[VK_SHIFT] = true; pressed[VK_SHIFT] = true; updatePlayer(DT); pressed[VK_SHIFT] = false; keys[VK_SHIFT] = false;
+        for (int i = 0; i < 30; i++) updatePlayer(DT);
+        bool s1 = player.sprinting;
+        keys['W'] = false; for (int i = 0; i < 90; i++) updatePlayer(DT);
+        keys['W'] = true; for (int i = 0; i < 10; i++) updatePlayer(DT);
+        bool s2 = player.sprinting;
+        keys['W'] = false;
+        report("C12: sprint toggle - keeps sprinting after the key is released, ends when you stop moving", s1 && !s2);
+        g_set = Settings();
+    }
+    {   // C13: camera effects slider (bob / shake)
+        resetP();
+        player.shake = 1.0f; player.camBob = 1.0f; player.bobPhase = 0.7f; gameTime = 3.3f;
+        g_set.fxScale = 1.0f; Vec3 p1 = cameraPos(); Vec3 f1 = cameraForward(true);
+        g_set.fxScale = 0.0f; Vec3 p0 = cameraPos(); Vec3 f0 = cameraForward(true);
+        player.shake = 0.0f; player.camBob = 0.0f; Vec3 pn = cameraPos(); Vec3 fn = cameraForward(true);
+        bool calm = length(p0 - pn) < 1e-5f && length(f0 - fn) < 1e-6f;
+        bool full = length(p1 - pn) > 0.01f && length(f1 - fn) > 1e-4f;
+        report("C13: camera effects 0 = no bob, no shake (position and aim); 1 = full", calm && full);
+        g_set = Settings();
+    }
+    {   // C11: Q last weapon, V never switches
+        resetP();
+        for (int i = 0; i < 10; i++) updateWeapons(DT);
+        curWeapon = 0; weapons[0].switchTimer = 0; lastWeapon = 0;
+        switchWeapon(2); weapons[curWeapon].switchTimer = 0; bool a = curWeapon == 2 && lastWeapon == 0;
+        pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false; weapons[curWeapon].switchTimer = 0; bool b = curWeapon == 0 && lastWeapon == 2;
+        pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false; weapons[curWeapon].switchTimer = 0; bool c = curWeapon == 2;
+        lastWeapon = 99; pressed['Q'] = true; updateWeapons(DT); pressed['Q'] = false;      // corrupt index: no crash, falls forward
+        bool d = curWeapon >= 0 && curWeapon < WEAPON_COUNT && lastWeapon >= 0 && lastWeapon < WEAPON_COUNT;
+        resetP(); for (int i = 0; i < 40; i++) updateWeapons(DT);
+        int before = curWeapon; pressed[g_set.key[ACT_KNIFE]] = true; updateWeapons(DT); pressed[g_set.key[ACT_KNIFE]] = false;
+        for (int i = 0; i < 60; i++) updateWeapons(DT);
+        snprintf(buf, sizeof buf, "a%d b%d c%d d%d cur %d before %d", a, b, c, d, curWeapon, before);
+        report("C11: Q swaps to the last weapon and back, a corrupt index is repaired, quick-melee V keeps the weapon", a && b && c && d && curWeapon == before, buf);
+        g_set = Settings();
+    }
+    {   // C6: fall damage numbers against the real stair / roof heights of every map
+        float v4 = std::sqrt(2.0f * 20.0f * 4.0f), v52 = std::sqrt(2.0f * 20.0f * 5.2f), v8 = std::sqrt(2.0f * 20.0f * 8.0f), v16 = std::sqrt(2.0f * 20.0f * 16.0f);
+        snprintf(buf, sizeof buf, "4.0m %.0f hp, 5.2m %.1f hp, 8m %.1f hp, 16m %.1f hp", fallDamage(v4), fallDamage(v52), fallDamage(v8), fallDamage(v16));
+        report("C6: fall damage - floor (4.0 m) is free, 5.2 m ~10 hp, 8 m ~39 hp, only ~16 m kills",
+               fallDamage(v4) == 0.0f && std::fabs(fallDamage(v52) - 10.0f) < 3.0f && std::fabs(fallDamage(v8) - 39.0f) < 3.0f && fallDamage(v16) >= 100.0f - 3.0f && fallDamage(v16) < 140.0f, buf);
+        float maxRise = 0.0f, maxTop = 0.0f;
+        for (int m = 0; m < MAP_COUNT; m++) {
+            mapIndex = (MapId)m; buildLevel();
+            for (const StairRec& r : g_stairRecs) maxRise = std::max(maxRise, r.foot.y + r.rise);
+            for (const AABB& b : colliders) if (b.mx.y < 30.0f && b.mx.x - b.mn.x < 60.0f) maxTop = std::max(maxTop, b.mx.y);
+        }
+        float fallMax = std::sqrt(2.0f * 20.0f * maxRise), fallTop = std::sqrt(2.0f * 20.0f * maxTop);
+        snprintf(buf, sizeof buf, "highest stair landing %.2f m (%.0f hp), highest collider top %.2f m (%.0f hp)", maxRise, fallDamage(fallMax), maxTop, fallDamage(fallTop));
+        report("C6: stair landings cost at most a few hp to drop from, and no spot in any map is lethal to fall from",
+               maxRise > 2.0f && fallDamage(fallMax) < 30.0f && fallDamage(fallTop) < 100.0f, buf);
+        colliders.clear(); ramps.clear(); buildCollisionGrid();
+    }
+    {   // C2: mantle / vault
+        struct Case { const char* name; float h; float thick; float ceilY; int kind; };   // kind 0 climb, 1 vault, 2 walk up, 3 blocked
+        const Case cases[] = {
+            {"car trunk 1.0 m", 1.0f, 3.0f, 0.0f, 0},
+            {"waist-high cover 1.2 m", 1.2f, 3.0f, 0.0f, 0},
+            {"thin wall 1.0 m (vault)", 1.0f, 0.2f, 0.0f, 1},
+            {"low step 0.4 m (walks, no mantle)", 0.4f, 3.0f, 0.0f, 2},
+            {"tall wall 1.6 m (blocked)", 1.6f, 3.0f, 0.0f, 3},
+            {"1.0 m under a 1.9 m ceiling (blocked)", 1.0f, 3.0f, 1.9f, 3},
+        };
+        for (const Case& cs : cases) {
+            resetP();
+            colliders.clear(); ramps.clear();
+            AABB box; box.mn = Vec3(-3, 0, -0.6f - cs.thick); box.mx = Vec3(3, cs.h, -0.6f); colliders.push_back(box);
+            if (cs.ceilY > 0.0f) { AABB ce; ce.mn = Vec3(-3, cs.ceilY, -8); ce.mx = Vec3(3, cs.ceilY + 0.3f, 2); colliders.push_back(ce); }
+            buildCollisionGrid();
+            player.pos = Vec3(0, 0, -0.1f); player.yaw = 0;
+            keys['W'] = true; keys[' '] = true; pressed[' '] = true;
+            bool sawMantle = false;
+            for (int i = 0; i < 100; i++) { updatePlayer(DT); pressed[' '] = false; if (player.mantleT > 0.0f) sawMantle = true; else if (sawMantle) keys['W'] = false; if (i > 60) keys[' '] = false; }
+            keys['W'] = false; keys[' '] = false;
+            for (int i = 0; i < 30; i++) updatePlayer(DT);
+            bool onTop = std::fabs(player.pos.y - cs.h) < 0.05f && player.pos.z < -0.6f && player.pos.z > -0.6f - cs.thick - 0.01f;
+            bool over = player.pos.y < 0.05f && player.pos.z < -0.6f - cs.thick;
+            snprintf(buf, sizeof buf, "mantle=%d pos (%.2f, %.2f, %.2f) grounded=%d", sawMantle, player.pos.x, player.pos.y, player.pos.z, player.onGround);
+            bool ok = false;
+            if (cs.kind == 0) ok = sawMantle && onTop && player.onGround;
+            else if (cs.kind == 1) ok = sawMantle && over && player.onGround;
+            else if (cs.kind == 2) ok = !sawMantle && std::fabs(player.pos.y - cs.h) < 0.05f && player.onGround;
+            else ok = !sawMantle && player.pos.z > -0.6f && player.pos.y < 0.3f;
+            report((std::string("C2: ") + cs.name).c_str(), ok, buf);
+        }
+        colliders.clear(); ramps.clear(); buildCollisionGrid();
+        g_set = Settings();
+    }
+    {   // C15: revive data model + local hold-F logic
+        ReviveState s; reviveDown(s);
+        bool down = s.downed && s.bleed == REVIVE_BLEED;
+        int ev = REV_NONE; float t = 0;
+        while (t < 3.9f) { ev = reviveTick(s, DT, true, 1); t += DT; }
+        bool notYet = ev == REV_NONE && s.downed;
+        reviveTick(s, DT, false, -1);                                   // letting go resets the hold
+        bool reset = s.progress == 0.0f;
+        t = 0; ev = REV_NONE;
+        while (t < 4.3f && ev != REV_REVIVED) { ev = reviveTick(s, DT, true, 1); t += DT; }
+        bool revived = ev == REV_REVIVED && !s.downed && t > 3.9f && t < 4.3f;
+        ReviveState b; reviveDown(b);
+        int bev = REV_NONE; t = 0;
+        while (t < REVIVE_BLEED + 1.0f && bev == REV_NONE) { bev = reviveTick(b, DT, false, -1); t += DT; }
+        bool bled = bev == REV_BLED_OUT && !b.downed && std::fabs(t - REVIVE_BLEED) < 0.1f;
+        ReviveState p; reviveDown(p); float bl0 = p.bleed; reviveTick(p, 1.0f, true, 1); bool paused = p.bleed == bl0;
+        report("C15: 4 s hold revives, release resets, bleed-out kills at 30 s, bleed pauses while being revived", down && notYet && reset && revived && bled && paused);
+        // local player next to a downed teammate: F revives and does not toggle the flashlight
+        resetP();
+        for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]);
+        revive[3].downed = true; revive[3].bleed = REVIVE_BLEED; revivePos[3] = player.pos + Vec3(1.0f, 0, 0);
+        revive[4].downed = true; revive[4].bleed = REVIVE_BLEED; revivePos[4] = player.pos + Vec3(9.0f, 0, 0);       // out of reach
+        keys['F'] = true; pressed['F'] = true;
+        updateRevive(DT); bool eaten = !pressed['F']; pressed['F'] = false;
+        for (int i = 0; i < 260; i++) updateRevive(DT);
+        keys['F'] = false;
+        bool nearOk = !revive[3].downed, farOk = revive[4].downed && revive[4].progress == 0.0f && revive[4].bleed < REVIVE_BLEED;
+        for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]);
+        report("C15: holding F next to a downed teammate revives them in ~4 s; one out of reach is untouched and keeps bleeding", eaten && nearOk && farOk);
+    }
+    {   // I10 confirm dialogs, I2 keyboard navigation (row ids come from the built rows: the RowId enum is private to menu.cpp)
+        bool savedMute = mute; mute = true;
+        resetP();
+        state = ST_PAUSE; mu.pausePage = 0; mu.confirm = 0; mu.row = 0;
+        std::vector<MenuRow> rows; menuBuildRows(rows);
+        auto idOf = [&](const char* label) { for (const MenuRow& r : rows) if (r.label == label) return r.id; return -1; };
+        int restartId = idOf("RESTART MATCH"), menuId = idOf("RETURN TO MAIN MENU");
+        menuActivate(menuId);
+        bool asked = state == ST_PAUSE && mu.confirm == menuId;
+        std::vector<MenuRow> cr; menuBuildRows(cr);
+        bool twoRows = cr.size() == 2 && cr[0].label.rfind("YES", 0) == 0 && cr[1].label.rfind("NO", 0) == 0 && mu.row == 1;
+        std::memset(pressed, 0, sizeof(pressed)); pressed[VK_ESCAPE] = true; menuFrame(DT, true); std::memset(pressed, 0, sizeof(pressed));
+        bool cancelled = state == ST_PAUSE && mu.confirm == 0;            // ESC = No
+        menuActivate(menuId); menuActivate(cr[1].id);
+        bool no = state == ST_PAUSE && mu.confirm == 0;
+        menuActivate(menuId);
+        menuActivate(cr[0].id);                                           // YES: now it really leaves
+        bool yes = state == ST_MENU && mu.confirm == 0;
+        // keyboard navigation: Home / End and Down wrap on the pause menu
+        state = ST_PAUSE; mu.pausePage = 0; mu.confirm = 0; mu.row = 2; menuBuildRows(rows);
+        std::memset(pressed, 0, sizeof(pressed)); pressed[VK_END] = true; menuFrame(DT, true);
+        int endRow = mu.row;
+        std::memset(pressed, 0, sizeof(pressed)); pressed[VK_HOME] = true; menuFrame(DT, true);
+        int homeRow = mu.row;
+        std::memset(pressed, 0, sizeof(pressed)); pressed[VK_UP] = true; menuFrame(DT, true);
+        int wrapRow = mu.row;
+        std::memset(pressed, 0, sizeof(pressed));
+        snprintf(buf, sizeof buf, "restart id %d, asked %d two %d cancel %d no %d yes %d, End row %d, Home row %d, Up-wrap row %d", restartId, asked, twoRows, cancelled, no, yes, endRow, homeRow, wrapRow);
+        report("I10: pause menu asks before leaving (ESC / NO cancel, YES leaves); I2: Home / End / Up-wrap keyboard navigation",
+               restartId > 0 && menuId > 0 && asked && twoRows && cancelled && no && yes && endRow == (int)rows.size() - 1 && homeRow == 0 && wrapRow == (int)rows.size() - 1, buf);
+        state = ST_PLAY; mu.confirm = 0; mute = savedMute;
+        resetP();
     }
 
     g_set = saved;

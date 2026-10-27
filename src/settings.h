@@ -6,7 +6,7 @@
 enum Action {
     ACT_FORWARD = 0, ACT_BACK, ACT_LEFT, ACT_RIGHT, ACT_JUMP, ACT_CROUCH, ACT_SPRINT,
     ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_FIRE, ACT_AIM,
-    ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP,   // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
+    ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP, ACT_GRENADE_TYPE,   // (Y = grenade type) // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
     ACT_COUNT
 };
 
@@ -14,8 +14,17 @@ struct Settings {
     // controls
     float sens = 1.0f;              // mouse sensitivity multiplier (1.0 = the original 0.0022 rad / count); ADS scaling stays multiplicative
     bool invertY = false;
+    bool rawInput = true;           // C10: true = WM_INPUT raw deltas (no OS acceleration / smoothing); false = pointer deltas. There is no smoothing filter at all (off by default, nothing to enable)
+    float scopeSens = 1.0f;         // C10: extra multiplier applied while aiming down sights / scoped, on top of the FOV ratio (0.25..2)
+    bool adsToggle = false;         // C12: aim down sights on press / press again instead of holding
+    bool crouchToggle = false;      // C12: crouch latches
+    bool sprintToggle = false;      // C12: sprint latches until you stop moving forward
+    float fxScale = 1.0f;           // C13: camera effects (head-bob, damage shake, FOV kick) 0 = none .. 1 = full
+    float hudScale = 1.0f;          // I6: HUD size (0.7..1.3), anchored to the screen edges
+    float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)
+    float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H'};
+                        'X', 'I', 'B', 'N', 'H', 'Y'};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
@@ -56,6 +65,27 @@ std::string keyName(int vk);        // "W", "SPACE", "MOUSE 1", ...
 bool keyReserved(int vk);           // keys that cannot be bound (ESC, F11, TAB, digits, Q)
 const char* actionName(int act);
 
+// C9: rebinding with a conflict warning (never a silent swap)
+int  settingsKeyConflict(int act, int vk);        // the OTHER action already using vk, or -1
+// Binds vk to act. When another action owns vk: swap=false leaves everything untouched and returns that action (the menu warns first);
+// swap=true gives the other action act's old key. Returns -1 when bound without conflict, -2 for a reserved key / bad args.
+int  settingsBindKey(int act, int vk, bool swap);
+
+// G15: quality presets bundle the existing settings (quality tier -> shadows / AO taps / bloom / vignette, dynamic resolution, base render scale)
+static const int PRESET_COUNT = 4;                // LOW, MEDIUM, HIGH, ULTRA
+const char* presetName(int p);                    // "CUSTOM" for -1
+void settingsApplyPreset(int p);
+int  settingsPresetIndex();                       // matching preset or -1
+
+// C12: toggle-vs-hold. latch flips on every fresh press when toggle mode is on; in hold mode it just follows the key.
+inline bool inputToggled(bool toggleMode, bool& latch, bool down, bool freshPress) {
+    if (!toggleMode) { latch = down; return down; }
+    if (freshPress) latch = !latch;
+    return latch;
+}
+// C13: camera effects scale used by bob / shake / FOV kick
+inline float fxMul() { return g_set.fxScale; }
+
 // ---- menu UI model (menu.cpp) ----
 struct MenuRow {
     int id = 0;                     // RowId (menu.cpp)
@@ -86,5 +116,7 @@ struct MenuUi {
     int lastPage = -1, lastTab = -1;
     float noticeT = 0;
     std::string notice;
+    int pendingVk = 0;              // C9: key waiting for a second press to confirm a swap (0 = none)
+    int confirm = 0;                // I10: pending confirm dialog: 0 none, otherwise the RowId it will run (restart / return to menu / quit)
     float fpsAcc = 0; int fpsN = 0; float fpsShown = 0;
 };

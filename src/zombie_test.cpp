@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <windows.h>
 
+void runAiTests(Game& g, int& pass, int& fail);   // ai_test.cpp (D1 D2 D3 D6 D8 D9 D14 D16)
+
 namespace {
 
 int g_pass = 0, g_fail = 0;
@@ -25,6 +27,7 @@ const float DT = 1.0f / 60.0f;
 int Game::runZombieTests() {
     g_pass = g_fail = 0;
     logLine("[zombietest] ---- begin ----");
+    rnd01Seed(0);      // same RNG stream standalone and inside --alltests
 
     auto resetAll = [&]() {
         resetGame();
@@ -1289,6 +1292,8 @@ int Game::runZombieTests() {
     report("T25 DEAGLE does 500 body damage at 325 rpm",
            std::fabs(WEAPONS[9].damage - 500.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
+
+    runAiTests(*this, g_pass, g_fail);
 
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);

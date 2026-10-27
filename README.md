@@ -1,7 +1,8 @@
 # BREACH
 
 Native C++17 / OpenGL 3.3 tactical shooter for Windows (Win32 + WGL, no engine dependency).
-Solo survival / deathmatch / zombie modes, plus LAN co-op over UDP (port 25900).
+Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (port 25900).
+Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 
 ## Build
 
@@ -11,29 +12,74 @@ Needs the w64devkit toolchain at `%USERPROFILE%\tools\w64devkit` (or `g++`/`wind
     powershell -File build.ps1 -Out mybuild
 
 Run `build\Breach.exe` (keep `assets\` next to or one level above the exe).
+CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--alltests`.
+
+## Game modes and maps
+
+- Modes: Survival, Deathmatch, Practice, Zombie (rounds with shambler / runner / brute and special zombies, boss waves).
+- Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
+- Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
+- LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
+  Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
+
+## Controls (defaults, rebindable in Settings > Controls)
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| W A S D | move | Mouse | look |
+| Shift | sprint | Left button | fire |
+| Ctrl / C | crouch | Right button | aim down sights |
+| Space | jump | R | reload |
+| G | frag grenade | V | knife stab / slash (katana cut) |
+| 1-9, 0 | select weapon | Q / wheel | quick swap / next weapon |
+| X | weapon quick menu | I | inspect weapon |
+| B | cycle optic | N | suppressor on / off |
+| H | foregrip on / off | F | flashlight (not rebindable) |
+| Esc | pause / back | F11 | fullscreen |
+| Tab | scoreboard (LAN) | | |
 
 ## Useful flags
 
-`--demo --mute --shot <png> --frames N --map 0-4 --weapon 0-4 --quality 0-2 --net host|join --ip <addr> --coltest --reloadtest`
+`--demo --mute --shot <png> --frames N --map 0-4 --weapon 0-9 --quality 0-2 --net host|join --ip <addr>`
 
-LAN: allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
+Screenshot hooks: `MW4_MENUPAGE=page,tab,row` (page 0 main, 1 play, 2 multiplayer, 3 settings), `MW4_MENUANG=<rad>` (menu camera sweep),
+`MW4_PAUSE=1|2` (pause menu / pause settings), `MW4_SHOTLOAD=1` (loading card).
 
-`--settingstest` runs the headless settings / key-binding test (results in `mw4.log`). Screenshot hooks: `MW4_MENUPAGE=page,tab,row`
-(page 0 main, 1 play, 2 multiplayer, 3 settings), `MW4_MENUANG=<rad>` (menu camera sweep), `MW4_PAUSE=1|2` (pause menu / pause settings), `MW4_SHOTLOAD=1` (loading card).
+## Tests
+
+Headless, no window, no GPU needed:
+
+    Breach.exe --alltests --mute          # all suites, one exit code (0 = pass); summary lines tagged [alltests] in mw4.log
+    Breach.exe --reloadtest --mute        # weapons / reload / ammo / attachments
+    Breach.exe --zombietest --mute        # zombie mode, power-ups, LAN encode / decode
+    Breach.exe --settingstest --mute      # breach.cfg and key bindings
+    Breach.exe --stairtest --mute         # stairs and landings on every map
+
+`--coltest` (collision) is included in `--alltests`; on its own it opens a window. Results go to `mw4.log` next to the exe.
+Breach.exe is a GUI program, so from PowerShell use `Start-Process -Wait -PassThru` to read the exit code.
+
+## Logs, crashes and memory
+
+`mw4.log` next to the exe holds the run log, including `[mem]` lines with working set / peak memory at start and exit.
+After a crash, `breach_crash.log` has the exception address and the last log lines; attach it to bug reports.
 
 ## Settings and release package
 
 Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage numbers, auto reload) live in `breach.cfg` next to the exe
 (`key=value`, saved from the in-game Settings menu; delete it to reset). Code reads them through the global `g_set` (`src/settings.h`).
-Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row.
-Use the arrow keys, 1-4, or the portrait cards, then confirm. The choice is saved as `character_skin` and shared with LAN players; it changes appearance only.
-Press V for an alternating knife stab/slash, or a katana cut while holding the katana. Damage lands during the strike and is blocked by walls.
-The M4 uses a large gun-mounted 3x optic with transparent glass and a chevron reticle. The rifle stays visible while aiming; the M24 keeps its full-screen sniper scope.
-`powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, firewall script).
+Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row;
+the choice is shared with LAN players and changes appearance only.
+`powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, CREDITS.md, firewall script).
+
+## Network protocol version
+
+Current `NET_PROTO` is 3 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Assets and licences
 
-- `assets/pbr/` - ambientCG textures, CC0 (see `assets/pbr/LICENSES.txt`).
+- `assets/sfx/` - recorded sound effects from OpenGameArt, all CC0 (`assets/sfx/LICENSES.txt`); the remaining sounds are synthesized at startup.
+- `assets/pbr/` - ambientCG textures, CC0 (`assets/pbr/LICENSES.txt`).
 - `src/stb_image.h` - public domain (Sean Barrett).
-- All sound effects are synthesized at startup; no sample files are used.
-- `assets/brand/` - Breach logo and icon.
+- `assets/brand/` - Breach logo and icon (original artwork).
+- `assets/faces.png`, `assets/operators/operators.png` - provenance still to be confirmed, see [CREDITS.md](CREDITS.md).

@@ -610,3 +610,25 @@ void LevelKit::ramp(int mat, Vec3 pos, Vec3 size, int dir, float rise, Vec3 colo
     ramps.push_back(Ramp{pos, size, dir, rise});
     ramps.back().mat = mat;
 }
+
+// E17 / E18: per-map ambience loop ids (not yet wired to audio: guess names) and map-select thumbnail keys + blurbs.
+// mapMeta() now lives in mapdef.cpp (MapDef registry)
+
+// E13 LAN spawn audit: per-map nudges of spawn points that sat inside colliders / in view of the other team / right next to the player.
+// Called at the end of Game::applyMapSettings. Guessed replacement coordinates, validated by --maptest (inside bounds, free, reachable).
+void applyLanSpawnOverrides(int map, Vec3* lan /*[9]*/, Vec3* enemy /*[12]*/) {
+    if (map == MAP_STREET) {
+        lan[2] = Vec3(-33, 0, -2); lan[3] = Vec3(33, 0, 12); lan[5] = Vec3(-29, 0, 27);
+        enemy[11] = Vec3(-14, 0, 31);
+    } else if (map == MAP_DOCK) {
+        lan[1] = Vec3(27, 0, -28); lan[3] = Vec3(30, 0, 14); lan[8] = Vec3(10, 0, -33);
+    } else if (map == MAP_DESERT) {
+        enemy[11] = Vec3(-14, 0, 31);
+    } else if (map == MAP_TOWER) {
+        lan[1] = Vec3(18, 0, 18);
+    }
+}
+
+void LevelKit::sightWall(bool alongX, float fixed, float a, float b, Vec3 color) {
+    wall(MAT_METAL, alongX, fixed, a, b, 0.3f, 0.0f, 2.8f, color, {}, 2.0f, true, Vec3(0.40f, 0.42f, 0.43f));
+}

@@ -28,8 +28,10 @@ void logLine(const char* fmt, ...) {
     if (f) { fputs(buf, f); fputc('\n', f); fclose(f); }
 }
 
+static unsigned int g_rnd01State = 0x8fa3c1d7u;
+void rnd01Seed(unsigned int s) { g_rnd01State = s ? s : 0x8fa3c1d7u; }   // tests reseed so results don't depend on earlier suites
 float rnd01() {
-    static unsigned int s = 0x8fa3c1d7u;
+    unsigned int& s = g_rnd01State;
     s ^= s << 13; s ^= s >> 17; s ^= s << 5;
     return (s & 0xffffff) / 16777215.0f;
 }
@@ -68,8 +70,8 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (vk == VK_F11) toggleFullscreen();
             if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
             if (vk == VK_ESCAPE) {
-                if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
-                else if (state == ST_PAUSE && mu.pausePage == 0 && !mu.operatorChoosing) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
+                if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
+                else if (state == ST_PAUSE && mu.pausePage == 0 && !mu.operatorChoosing && !mu.confirm) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
             }
             return 0;
         }
@@ -110,8 +112,19 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
                 else wheelQueue += dir;                               // applied in updateWeapons (one notch per frame)
             }
             return 0;
+        case WM_MOUSEMOVE:   // C10: raw input off = ordinary pointer deltas, re-centred every move
+            if (!g_set.rawInput && mouseCaptured && GetForegroundWindow() == hwnd) {
+                RECT rc; GetClientRect(hwnd, &rc);
+                POINT c = { (rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2 };
+                int mx = (short)LOWORD(lp), my = (short)HIWORD(lp);
+                if (mx != c.x || my != c.y) {
+                    mouseDX += (float)(mx - c.x); mouseDY += (float)(my - c.y);
+                    POINT sp = c; ClientToScreen(hwnd, &sp); SetCursorPos(sp.x, sp.y);
+                }
+            }
+            break;
         case WM_INPUT: {
-            if (mouseCaptured && GetForegroundWindow() == hwnd) {
+            if (g_set.rawInput && mouseCaptured && GetForegroundWindow() == hwnd) {   // C10: raw deltas (settings: raw_input)
                 UINT size = 0;
                 GetRawInputData((HRAWINPUT)lp, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER));
                 if (size > 0 && size < 256) {
@@ -129,7 +142,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
-                if (state == ST_PLAY && !(demo && !shotPath.empty())) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); }
+                if (state == ST_PLAY && !(demo && !shotPath.empty())) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); }
                 for (int i = 0; i < 256; i++) keys[i] = false;
                 mouseDown[0] = mouseDown[1] = false;
             }
@@ -314,6 +327,7 @@ void Game::applyGfxQuality() {
     if (!shadow.create(sz)) {
         if (!shadow.create(sz > 1024 ? sz / 2 : 512)) logLine("shadow map failed");
     }
+    shadowBaseSize = shadow.size; updateShadowVP();      // big maps grow the shadow map (game_level.cpp)
     if (postEnabled && post.sceneFbo == 0 && width > 0 && height > 0) {
         if (post.init(width, height)) post.enabled = true;
         else { postEnabled = false; logLine("post init failed"); }
@@ -351,9 +365,7 @@ bool Game::initResources() {
     buildEnemyFaceAssets();
 
 
-    Mat4 lightView = Mat4::lookAt(Vec3(0, 0, -4) + sunDir * 90.0f, Vec3(0, 0, -4), Vec3(0, 1, 0));
-    Mat4 lightProj = Mat4::ortho(-58, 58, -58, 58, 1.0f, 220.0f);
-    shadowVP = lightProj * lightView;
+    updateShadowVP();
     applyGfxQuality();
 
     if (!hud.initialized && !hud.init()) { logLine("HUD init failed"); return false; }
@@ -421,13 +433,14 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
     gfxQuality = g_set.quality;
     autoScale = g_set.autoScale;
+    renderScale = g_set.renderScale;                 // G14: base render scale from the settings (--scale N overrides below)
 
     auto numArg = [&](const char* key, int def) -> int {
         size_t q = cmd.find(key);
         return q == std::string::npos ? def : atoi(cmd.c_str() + q + strlen(key));
     };
     gameMode = (GameMode)clampInt(numArg("--mode ", 0), 0, MODE_COUNT - 1);
-    mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, MAP_COUNT - 1);
+    mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     faceArg = numArg("--face ", -1);
@@ -616,7 +629,11 @@ void Game::shutdown() {
 
 Game::~Game() {}
 
+struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handler + memory log
 int Game::run(HINSTANCE inst, const char* cmdline) {
+    CrashScope crashScope;
+    if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
+    if (cmdline && strstr(cmdline, "--nettest")) return runNetTests() ? 1 : 0;   // headless network test (net_test.cpp)
     if (cmdline && strstr(cmdline, "--settingstest")) return runSettingsTests() ? 1 : 0;   // headless settings test (settings_test.cpp)
     if (cmdline && strstr(cmdline, "--reloadtest")) {   // headless weapon / reload logic test (weapon_test.cpp), results in mw4.log
         return runReloadTests() ? 1 : 0;
@@ -624,6 +641,17 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--zombietest")) {   // headless zombie mode test (zombie_test.cpp), results in mw4.log
         return runZombieTests() ? 1 : 0;
     }
+    if (cmdline && strstr(cmdline, "--maptest")) {      // headless map sanity test (level_maptest.cpp), results in mw4.log
+        extern int runMapTests(Game&);
+        return runMapTests(*this) ? 1 : 0;
+    }
+    if (cmdline && strstr(cmdline, "--traveltest")) {   // headless ladder / kill volume / collider flag / water / debris test (traversal.cpp)
+        return runTraversalTests() ? 1 : 0;
+    }
+    if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
+    if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)
+    if (cmdline && strstr(cmdline, "--standofftest")) { extern int runStandoffTests(Game&); return runStandoffTests(*this) ? 1 : 0; }   // ASHFORD JUNCTION checks (standoff_test.cpp)
+    if (cmdline && strstr(cmdline, "--oqtest")) { extern int runOldQuarterTests(Game&); return runOldQuarterTests(*this) ? 1 : 0; }   // HALDEN ROW checks (level_oldquarter_test.cpp)
     if (cmdline && strstr(cmdline, "--stairtest")) {    // headless stair / landing test (stair_test.cpp), results in mw4.log
         extern int runStairTests(Game&);
         return runStairTests(*this) ? 1 : 0;
@@ -673,8 +701,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
                 } else if (avg < 0.0172f) {
                     govGood++;
                     if (govGood >= 60) govFail = 1.1f;   // retry full resolution after a minute of headroom
-                    if (govGood >= 10 && renderScale < 0.999f && renderScale + 0.05f < govFail) {
-                        renderScale = std::min(1.0f, renderScale + 0.1f);
+                    if (govGood >= 10 && renderScale < g_set.renderScale - 0.001f && renderScale + 0.05f < govFail) {
+                        renderScale = std::min(g_set.renderScale, renderScale + 0.1f);
                         govGood = 0;
                         logLine("governor: headroom -> render scale %.2f", renderScale);
                     }

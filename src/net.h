@@ -2,11 +2,18 @@
 
 #include <winsock2.h>
 #include <string>
+#include <functional>
 #include <vector>
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 3;
+static const int NET_PROTO = 4;     // 4: reliable channel ("R"/"K" wrappers, drops/pickups ride it), "U*" pickup sync, trailing attachment field on "P"
+
+// Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
+// "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
+// Bandwidth is NOT capped: the host sends one "B" line per replicated bot to every peer 10x/s (~85 bytes), see netEstimateHostBytesPerSec.
+static const int NET_MAX_PLAYERS = 8;
+static const int NET_REL_MAX = 48;
 
 // Team power-ups (Q / D / G) and replicated enemy projectiles (E). Plain structs + pure encode/decode helpers so they can be unit tested.
 struct NetPU   { int type = 0, t = 0, max = 0; };                       // t / max in deciseconds
@@ -24,6 +31,55 @@ std::string netEncodeE(const std::vector<NetProj>& v);
 bool netDecodeE(const char* line, std::vector<NetProj>& out);
 bool netHelloVersionOk(const char* helloLine);                         // "HELLO <name> <proto>" carries exactly NET_PROTO
 
+// ---- J4: reliable channel (pure, no sockets). Wire: "R <seq> <base> <payload>" and the ack "K <cum> <mask>".
+// Sender: numbered messages stay queued until acked and are resent with a growing timeout. `base` is the oldest seq still queued, so a receiver
+// can skip a gap left by an overflow / give-up instead of stalling. Receiver: delivers each message exactly once, in order.
+struct NetRelTx {
+    struct Item { int seq = 0; std::string payload; float sentAt = -1.0f; int tries = 0; };
+    std::vector<Item> q;
+    int nextSeq = 1;
+    int dropped = 0, resends = 0, sent = 0;
+    int push(const std::string& payload);                          // returns the seq; a full queue drops the oldest (dropped++)
+    void due(float now, std::vector<std::string>& wire);           // wire lines to (re)send now
+    void onAck(int cum, unsigned mask);                            // cumulative ack + bit i = seq cum+2+i received
+    int pending() const { return (int)q.size(); }
+};
+struct NetRelRx {
+    int expect = 1;
+    std::vector<std::pair<int, std::string>> buf;                  // out-of-order messages waiting for the gap to fill (max 32)
+    int dups = 0;
+    void onData(int seq, int base, const std::string& payload, std::vector<std::string>& deliver);
+    void ackFields(int& cum, unsigned& mask) const;
+};
+std::string netEncodeR(int seq, int base, const std::string& payload);
+bool netDecodeR(const char* line, int& seq, int& base, std::string& payload);
+std::string netEncodeK(int cum, unsigned mask);
+bool netDecodeK(const char* line, int& cum, unsigned& mask);
+
+// ---- J9: synced armor / health / ammo pickups (host owns them, ids 1..65000)
+struct NetPickup { int id = 0, type = 0; float x = 0, y = 0, z = 0; int life = 0; int armor = 0; };    // life in deciseconds, armor points
+std::string netEncodeU(const NetPickup& p);
+bool netDecodeU(const char* line, NetPickup& out);
+
+// ---- J4: critical events carried on the reliable channel
+enum NetEvType { NETEV_NUKE = 1, NETEV_DEATH = 2, NETEV_WAVE = 3 };
+struct NetEvent { int type = 0, a = 0, b = 0; };
+std::string netEncodeEV(const NetEvent& e);
+bool netDecodeEV(const char* line, NetEvent& out);
+
+// ---- J10: network statistics as plain data (an overlay can print netStatsLine)
+struct NetStats {
+    int ping = -1;                 // ms (client: smoothed round trip, host: 0, -1 unknown)
+    int jitter = 0;                // ms, smoothed |rtt - ping|
+    float lossPct = -1.0f;         // % of the last ping probes that never came back (client only, -1 unknown)
+    float txBytes = 0, rxBytes = 0, txPkts = 0, rxPkts = 0;      // per second, 1 s window
+    int relPending = 0, relResent = 0, relDropped = 0;           // reliable queue depth / total resends / messages given up
+};
+std::string netStatsLine(const NetStats& s);
+float netLossFromProbes(const std::vector<std::pair<float, bool>>& probes, float now);   // (sentAt, answered); probes younger than 2 s are not counted
+float netEstimateHostBytesPerSec(int players, int bots);        // J12: coarse bandwidth model of the host's send load
+int runNetTests();                                              // headless: Breach.exe --nettest --mute  (net_test.cpp), returns failures
+
 enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
@@ -40,6 +96,7 @@ struct NetPlayer {
     float lastHeard = 0;
     int headshots = 0, shots = 0, hits = 0, score = 0;   // scoreboard stats ("S" messages)
     int ping = -1;                                         // round trip to the host in ms (0 for the host itself, -1 unknown)
+    int attach = 0;                                        // packAttach() of the current weapon (weapon_logic.h), 0 from older peers
     int skin = 0;                                          // operator skin (settings.h: SKIN_COUNT), shared via "SK" messages
     sockaddr_in addr{};      // host side: where this remote player's packets come from
 };
@@ -64,6 +121,7 @@ public:
     void pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
                    bool alive, int weapon, int kills, int deaths);
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
+    void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
     void sendBots(const std::vector<NetBot>& b);
     void hitBot(int botId, float dmg, bool head);
@@ -76,6 +134,14 @@ public:
     void sendDrop(const NetDrop& d);
     void requestPickup(int dropId);                  // client -> host ("G")
     void sendProjs(const std::vector<NetProj>& v);
+
+    // reliable channel (J4) / pickup sync (J9) / events
+    void sendEvent(const NetEvent& e);                               // host -> all clients, reliable
+    void sendPickup(const NetPickup& p, bool reliable);              // host -> all clients (spawn reliable, refresh not)
+    void sendPickupGone(int id, int exceptPlayer);                   // host -> clients, reliable
+    void sendPickupGrant(int playerId, int id);                      // host -> one client, reliable
+    void claimPickup(int id);                                        // client -> host, reliable
+    NetStats stats() const;
 
     int role() const { return m_role; }
     bool active() const { return m_role != NET_OFF; }
@@ -102,6 +168,17 @@ public:
     std::vector<EvDamage> evDamage;
     struct EvPickup { int player = 0, drop = 0; };
     std::vector<EvPickup> evPickups;                 // host: pickup requests from clients
+    struct EvClaim { int player = 0, id = 0; };
+    std::vector<EvClaim> evPickupClaims;             // host: reliable pickup claims
+    std::vector<NetPickup> evPickupStates;           // client: spawn / refresh of host pickups
+    std::vector<int> evPickupGone, evPickupGrants;   // client: removals / "you may take it"
+    // PvP (pvp.h): the host vetoes / credits hits through these hooks; "PV" state, "PS" spawn and "PK" kill lines ride to the clients
+    std::function<bool(int shooter, int target, float dmg, bool head)> hitGate;   // host: return false to ignore the hit (protection, friendly)
+    std::function<void(int killer, int victim, bool head)> killHook;              // host: a player died to another player's hit
+    std::vector<std::string> evPvp;                  // client: PvP lines from the host (bounded)
+    void sendPvp(const std::string& line, bool reliable);   // host -> all clients
+    void setFfa(bool on) { m_ffa = on; }             // free-for-all: team tags do not protect from friendly hits
+    std::vector<NetEvent> evReliable;                // client: nuke / death / wave events (bounded)
     std::vector<NetDrop> evDrops;                    // client: drop spawn / refresh / remove / picked events
     std::vector<NetPU> repPU;                        // client: latest team active list
     bool repPUFresh = false;
@@ -114,6 +191,13 @@ private:
     void sendDiscovery(const std::string& s);
     void sendTo(const sockaddr_in& a, const std::string& s);
     void sendHost(const std::string& s);
+    void sendRel(const sockaddr_in& a, const std::string& payload);
+    void sendRelAll(const std::string& payload);
+    struct RelPeer { sockaddr_in addr{}; NetRelTx tx; NetRelRx rx; };
+    RelPeer* relFor(const sockaddr_in& a, bool create);
+    void relDrop(const sockaddr_in& a);
+    void relTick(float now);
+    void noteDeath(int id);
     void sendAllPeers(const std::string& s);
     void handle(const char* line, const sockaddr_in& from, float now);
     void addPlayerLine(const std::string& line, float now);
@@ -129,6 +213,7 @@ private:
     bool m_coop = true;
     int m_map = 0;
     int m_zombie = 0;
+    bool m_ffa = false;
     int m_status = NET_IDLE;
     std::string m_statusText;
     std::string m_name = "PLAYER";
@@ -154,5 +239,14 @@ private:
     sockaddr_in m_hostAddr{};
     bool m_haveHost = false;
     sockaddr_in m_bcast{};
+    std::vector<RelPeer> m_rel;              // host: one per peer; client: at most one (the host)
+    int m_localAttach = 0;
+    std::vector<std::pair<float, bool>> m_probes;   // client ping probes (sentAt, answered)
+    unsigned long long m_probeTicks[24] = {};
+    int m_jitter = 0;
+    long long m_txB = 0, m_rxB = 0, m_txP = 0, m_rxP = 0;
+    long long m_winTxB = 0, m_winRxB = 0, m_winTxP = 0, m_winRxP = 0;
+    float m_winT = 0;
+    NetStats m_stats;
     std::vector<sockaddr_in> m_bcastExtra;   // per-adapter subnet broadcasts (a.b.c.255)
 };

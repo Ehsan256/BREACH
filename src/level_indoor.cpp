@@ -149,17 +149,17 @@ void Game::buildLevelTower() {
 
     const float FH = 3.6f, F2 = 4.0f;                       // clear height per floor; floor-2 level
     const float E = 33.4f;                                  // inner face of the outer wall
-    const Vec3 wallA(0.92f, 0.92f, 0.88f), wallB(0.75f, 0.80f, 0.79f), wallC(0.95f, 0.87f, 0.73f), wallD(0.72f, 0.80f, 0.72f), trimC(0.27f, 0.30f, 0.30f);
+    const Vec3 wallA(0.92f, 0.92f, 0.88f), wallB(0.80f, 0.80f, 0.77f), wallC(0.95f, 0.87f, 0.73f), wallD(0.72f, 0.80f, 0.72f), trimC(0.27f, 0.30f, 0.30f);
     const Vec3 steel(0.34f, 0.37f, 0.42f);
     auto litChance = [&](unsigned s) { return hashf(s * 2654435761u + 77u) > 0.17f; };      // ~1 in 6 strips is dead
 
     // ---------------------------------------------------------------- shell: outer walls, floor slab with holes, roof slab with skylight
     {
         const float T = 0.6f, o = E + T * 0.5f, hgt = F2 + FH + 0.4f;
-        k.box(MAT_CONCRETE, {0, hgt * 0.5f, -o}, {2 * E + 2 * T, hgt, T}, V3(0.80f, 0.82f, 0.86f), true, 3.0f);
-        k.box(MAT_CONCRETE, {0, hgt * 0.5f, o}, {2 * E + 2 * T, hgt, T}, V3(0.80f, 0.82f, 0.86f), true, 3.0f);
-        k.box(MAT_CONCRETE, {-o, hgt * 0.5f, 0}, {T, hgt, 2 * E}, V3(0.80f, 0.82f, 0.86f), true, 3.0f);
-        k.box(MAT_CONCRETE, {o, hgt * 0.5f, 0}, {T, hgt, 2 * E}, V3(0.80f, 0.82f, 0.86f), true, 3.0f);
+        k.box(MAT_CONCRETE, {0, hgt * 0.5f, -o}, {2 * E + 2 * T, hgt, T}, V3(0.82f, 0.80f, 0.76f), true, 2.4f);
+        k.box(MAT_CONCRETE, {0, hgt * 0.5f, o}, {2 * E + 2 * T, hgt, T}, V3(0.82f, 0.80f, 0.76f), true, 2.4f);
+        k.box(MAT_CONCRETE, {-o, hgt * 0.5f, 0}, {T, hgt, 2 * E}, V3(0.82f, 0.80f, 0.76f), true, 2.4f);
+        k.box(MAT_CONCRETE, {o, hgt * 0.5f, 0}, {T, hgt, 2 * E}, V3(0.82f, 0.80f, 0.76f), true, 2.4f);
         // ground slab (visual only: y = 0 is the implicit ground) and the surface zones for footstep sounds
         k.box(MAT_CONCRETE, {0, -0.5f, 0}, {2 * E + 2 * T + 12.0f, 1.0f, 2 * E + 2 * T + 12.0f}, V3(0.40f, 0.42f, 0.45f), false, 6.0f);
         k.plane(MAT_CONCRETE, {0, 0, 0}, 2 * E, 2 * E, V3(0.58f, 0.60f, 0.58f), 3.0f, 0.004f);
@@ -167,9 +167,9 @@ void Game::buildLevelTower() {
         std::vector<Vec4> holes = {Vec4(-5.0f, -5.0f, 5.0f, 5.0f)};
         holes.push_back(Vec4(29.4f, -30.88f, 32.0f, -24.0f));   holes.push_back(Vec4(-32.0f, -30.88f, -29.4f, -24.0f));      // exactly the stair footprints
         holes.push_back(Vec4(29.4f, 24.0f, 32.0f, 30.88f));     holes.push_back(Vec4(-32.0f, 24.0f, -29.4f, 30.88f));
-        k.slabWithHoles(MAT_CONCRETE, -E, E, -E, E, F2, 0.4f, holes, V3(0.80f, 0.82f, 0.86f), 3.0f);
+        k.slabWithHoles(MAT_CONCRETE, -E, E, -E, E, F2, 0.4f, holes, V3(0.82f, 0.80f, 0.76f), 2.4f);
         // roof slab: skylight hole over the atrium
-        k.slabWithHoles(MAT_CONCRETE, -E, E, -E, E, F2 + FH + 0.4f, 0.4f, {Vec4(-4.0f, -4.0f, 4.0f, 4.0f)}, V3(0.72f, 0.74f, 0.78f), 3.0f);
+        k.slabWithHoles(MAT_CONCRETE, -E, E, -E, E, F2 + FH + 0.4f, 0.4f, {Vec4(-4.0f, -4.0f, 4.0f, 4.0f)}, V3(0.74f, 0.72f, 0.69f), 2.4f);
     }
 
     // ---------------------------------------------------------------- wall helpers

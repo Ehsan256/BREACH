@@ -30,6 +30,7 @@ float enemyScaleFor(int type, bool zombie, int zKind);
 // World position of the gun muzzle in the current pose (visual tracer / flash origin).
 Vec3 enemyMuzzleWorld(const Enemy& e, float time);
 float enemyRestSink(const Enemy& e);   // metres the resting corpse pokes under the ground plane (added to Enemy::deathLift on death)
+float enemyFootSlideMetric(int type, float speed, float* maxOut = nullptr, int* samplesOut = nullptr);   // D1 headless: mean world speed of a planted ankle (m/s)
 void enemyPoseGroundTest();     // MW4_GROUNDTEST=1: logs lowest body point for walk / death poses (floating / sunk check)
 
 // Per-frame animation state update (call once per rendered frame per enemy).

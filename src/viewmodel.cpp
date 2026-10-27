@@ -502,7 +502,7 @@ int magMode(int wi, const WeaponState& w) {
     const ReloadState& r = w.rl;
     if (p.shell) {                      // a shell is in the hand on the way from the pouch to the port
         float c;
-        return (shellCycle(r, c) && c >= 0.5f) ? MM_HAND : MM_HIDDEN;
+        return (shellCycle(r, c) && shellInHandPhase(c) == 1) ? MM_HAND : MM_HIDDEN;
     }
     switch (r.phase) {
         case RP_MAG_OUT: {
@@ -572,6 +572,18 @@ void Game::buildViewmodelExtras() {
 }
 
 // ---------------------------------------------------------------- reload control
+// B2: the pump "chunk": the fore-end slamming back / forward is a layered knock (bolt clack + low thud + a short body rattle)
+static void pumpChunkSnd(Audio& a, bool forward) {
+    if (!forward) {                                         // draw back: lighter clack
+        a.play(SND_BOLT, 0.60f, 0.0f, 0.72f);
+        a.play(SND_MAG_IN, 0.30f, 0.0f, 0.55f);
+    } else {                                                // push forward: the heavy "chunk"
+        a.play(SND_SLIDE, 0.62f, 0.0f, 0.74f);
+        a.play(SND_MAG_IN, 0.55f, 0.0f, 0.50f);
+        a.play(SND_BOUNCE, 0.22f, 0.0f, 0.45f);
+    }
+}
+
 void Game::cancelReload() {
     for (int i = 0; i < WEAPON_COUNT; i++)
         if (weapons[i].reloading || weapons[i].rl.phase != RP_NONE) reloadCancel(weapons[i]);
@@ -581,7 +593,9 @@ void Game::ejectCasing() {
     if (!vm.poseValid) return;
     Vec3 gr = normalize(vmDirToWorld(vm.model.transformDir(Vec3(1, 0, 0))));
     Vec3 gu = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 1, 0))));
-    spawnCasing(vmToWorld(vm.ejectV), gr * rndRange(2.0f, 3.6f) + gu * rndRange(1.3f, 2.4f) + player.vel * 0.5f, curWeapon);   // fx code, game_update.cpp
+    const EjectProfile ep = weaponEjectProfile(curWeapon);          // B23: per-weapon direction (weapon_logic.cpp)
+    Vec3 gf = normalize(cross(gu, gr));
+    spawnCasing(vmToWorld(vm.ejectV), gr * (ep.right * rndRange(0.75f, 1.25f)) + gu * (ep.up * rndRange(0.7f, 1.3f)) + gf * ep.fwd + player.vel * 0.5f, curWeapon);   // fx code, game_update.cpp
 }
 
 void Game::handleReloadEvents(int ev) {
@@ -603,14 +617,18 @@ void Game::handleReloadEvents(int ev) {
     if (ev & RE_CHARGE) {
         if (wi == 1 || wi == 9 || wi == 6) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : (wi == 6 ? 0.7f : 1.0f));
         else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : (shell ? 0.75f : 1.05f));
-        if (shell) ejectCasing();
+        if (shell) { pumpChunkSnd(audio, true); ejectCasing(); }
     }
 }
 
 void Game::startReload() {
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY) return;
-    if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) return;   // hands are busy
+    if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
+        const WeaponDef& d = WEAPONS[curWeapon];
+        if ((d.kind == 0 || d.kind == 2) && d.magSize > 0 && !w.reloading && w.mag < d.magSize && w.reserve > 0) queuePush(actQueue, QA_RELOAD);
+        return;
+    }
     int ev = reloadStart(w, curWeapon);
     if (!ev) return;                    // refused: already reloading, full mag, no reserve, melee/launcher
     aiming = false;
@@ -625,8 +643,12 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
-    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon || meleeTimer > 0) return;
-    if (weapons[curWeapon].switchTimer > 0.28f) return;
+    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon) return;
+    if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment
+        if (state == ST_PLAY) queuePush(actQueue, QA_SWITCH, idx);
+        return;
+    }
+    bloom = 0.0f;
     cancelReload();                     // ammo stays exactly as it was (or as committed)
     lastWeapon = curWeapon;
     curWeapon = idx;
@@ -977,8 +999,8 @@ void Game::updateViewmodel(float dtIn) {
             float total = 60.0f / std::max(def.rpm, 1.0f);
             float u = clampf(1.0f - w.cooldown / total, 0.0f, 1.0f);
             vm.pumpBack = smoothstepf(0.12f, 0.32f, u) * (1.0f - smoothstepf(0.40f, 0.62f, u));
-            if (!vm.pumpSnd1 && u > 0.24f) { vm.pumpSnd1 = true; audio.play(SND_BOLT, 0.6f, 0.0f, 0.72f); ejectCasing(); }
-            if (!vm.pumpSnd2 && u > 0.52f) { vm.pumpSnd2 = true; audio.play(SND_SLIDE, 0.55f, 0.0f, 0.78f); }
+            if (!vm.pumpSnd1 && u > 0.24f) { vm.pumpSnd1 = true; pumpChunkSnd(audio, false); ejectCasing(); }
+            if (!vm.pumpSnd2 && u > 0.52f) { vm.pumpSnd2 = true; pumpChunkSnd(audio, true); }
         }
         if (w.cooldown <= 0.0f) { vm.pumpSnd1 = vm.pumpSnd2 = false; }
         if (!trackOn) P.v[HPZ] += vm.pumpBack * 0.14f;          // the left hand rides the fore-end
@@ -991,7 +1013,10 @@ void Game::updateViewmodel(float dtIn) {
             float u = clampf(1.0f - w.cooldown / total, 0.0f, 1.0f);
             vm.boltRot = smoothstepf(0.10f, 0.22f, u) * (1.0f - smoothstepf(0.64f, 0.78f, u));
             vm.boltBack = smoothstepf(0.22f, 0.40f, u) * (1.0f - smoothstepf(0.46f, 0.64f, u));
+            if (!vm.pumpSnd1 && u > 0.30f) { vm.pumpSnd1 = true; audio.play(SND_BOLT, 0.50f, 0.0f, 1.0f); ejectCasing(); }     // B23: the case leaves when the bolt is drawn back
+            if (!vm.pumpSnd2 && u > 0.60f) { vm.pumpSnd2 = true; audio.play(SND_BOLT, 0.45f, 0.0f, 0.85f); }                // ... and the bolt closes
         }
+        if (w.cooldown <= 0.0f) { vm.pumpSnd1 = vm.pumpSnd2 = false; }
     }
 
     // ---- left hand + sleeve
@@ -1280,7 +1305,7 @@ void Game::updateAds(float dt) {
     if (adsT <= 0.001f && !aiming) vm.zoomStep = 0;
 
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
-    float baseT = g_set.fov + (player.sprinting ? 4.0f : 0.0f);   // hip FOV from the settings
+    float baseT = g_set.fov + (player.sprinting ? 4.0f * g_set.fxScale : 0.0f);   // C13: FOV kick scales with the camera effects slider   // hip FOV from the settings
     float zt = def.adsFov;
     if (def.kind == 0 && optic == OPT_ACOG && curWeapon == 0) zt = rad2deg(2.0f * std::atan(std::tan(deg2rad(g_set.fov)*.5f) / 3.0f)); // true 3x angular magnification (mounted optic)
     else if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;
