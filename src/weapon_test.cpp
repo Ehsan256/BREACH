@@ -949,7 +949,7 @@ int Game::runReloadTests() {
             meleeTimer = 0.0f;
             katanaChain = chain; katanaChainT = chain > 0 ? 0.7f : 0.0f;
         };
-        auto swing = [&]() { float hp = enemies[0].health; melee(); return hp - enemies[0].health; };
+        auto swing = [&]() { float hp = enemies[0].health; melee(); meleeStrike(); meleeStruck = true; return hp - enemies[0].health; };
 
         setupKatana(Vec3(0, 0, -2.2f), 0, ZK_SHAMBLER, 1.0f); float d1 = swing();
         setupKatana(Vec3(0, 0, -2.2f), 1, ZK_SHAMBLER, 1.0f); float d2 = swing();
@@ -975,7 +975,7 @@ int Game::runReloadTests() {
             t.passive = true; t.health = t.maxHealth = 5000.0f; t.armorMul = 1.0f;
             enemies.push_back(t);
         }
-        meleeTimer = 0.0f; katanaChain = 2; katanaChainT = 0.7f; melee();
+        meleeTimer = 0.0f; katanaChain = 2; katanaChainT = 0.7f; melee(); meleeStrike(); meleeStruck = true;
         int hitCount = 0; float totalDmg = 0;
         for (auto& e : enemies) if (e.health < 5000.0f) { hitCount++; totalDmg += 5000.0f - e.health; }
         report("katana finisher cleaves three enemies (480 + 384 + 288)", hitCount == 3 && std::fabs(totalDmg - 1152.0f) < 3.0f,
@@ -992,7 +992,7 @@ int Game::runReloadTests() {
         colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
         Enemy kn = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -2.0f));
         kn.passive = true; kn.health = kn.maxHealth = 5000.0f; enemies.push_back(kn);
-        meleeTimer = 0.0f; melee();
+        meleeTimer = 0.0f; melee(); meleeStrike(); meleeStruck = true;
         report("quick knife still deals 220", std::fabs(5000.0f - enemies[0].health - 220.0f) < 1.0f, "dmg %d", (int)(5000.0f - enemies[0].health));
     }
 
@@ -1202,7 +1202,7 @@ int Game::runReloadTests() {
         }
         report("knife: 30 / 60 / 144 FPS deliver one strike and complete recovery",consistent);
         resetAll(); selectWeapon(4); target(); melee(); tick(40);
-        report("katana: uses its equipped blade and separate melee damage", enemies[0].health==800 && vm.knifeVis==0);
+        report("katana: uses its equipped blade and separate melee damage (240 stage-0 slash)", enemies[0].health==760 && vm.knifeVis==0);
     }
 
     resetAll();
