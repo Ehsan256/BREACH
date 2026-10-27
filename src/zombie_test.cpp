@@ -78,7 +78,8 @@ int Game::runZombieTests() {
         int badWave = 0, badGot = 0;
         for (int w = 1; w <= 12; w++) {
             startWave();
-            if (wave != w || toSpawn != expect[w - 1]) {
+            int want = (w % 5 == 0 && hostilesEnabled) ? std::max(2, expect[w - 1] * 6 / 10) : expect[w - 1];   // boss rounds (Phase 6) spawn 60%
+            if (wave != w || toSpawn != want) {
                 ok = false;
                 badWave = w;
                 badGot = toSpawn;
@@ -641,6 +642,74 @@ int Game::runZombieTests() {
         float meleeDmg = 100.0f - player.health;
         report("T11 brute without a donor melees for 40 and throws nothing", noProj && std::fabs(meleeDmg - 40.0f) < 0.5f,
                "dmg %d (x10) noProj %d", (int)(meleeDmg * 10), noProj);
+    }
+
+    // ------------------------------------------------------------------ T13-T15: boss round
+    {
+        resetAll();
+        hostilesEnabled = true;
+        colliders.clear();
+        ramps.clear();
+        buildCollisionGrid();
+        buildNavGrid();
+        wave = 4;
+        startWave();                                    // -> wave 5
+        bool pend = bossPending && wave == 5;
+        int ts = toSpawn;
+        enemies.clear();
+        tickWorld(60);                                  // 1 s: boss not out yet, nothing spawns, wave cannot clear
+        bool held = bossPending && enemies.empty() && !waveClear && toSpawn == ts;
+        toSpawn = 0;                                    // only the boss and its escorts count below
+        tickWorld(120);                                 // boss spawns at 2.5 s
+        int bosses = 0;
+        for (auto& e : enemies) if (e.alive && e.type == ET_BOSS && !e.zombie) bosses++;
+        float expectHp = zombieHpBase(5) * ZOMBIE_BOSS_HP_X * difficultyHealth;
+        bool hpOk = bosses == 1 && std::fabs(enemies[0].maxHealth - expectHp) < 1.0f;
+        tickWorld(60);                                  // escorts flush (8 x 0.15 s)
+        Vec3 bp = enemies[0].pos;
+        int esc = 0;
+        bool ring = true;
+        for (auto& e : enemies) if (e.alive && e.zombie) {
+            esc++;
+            float d = length(Vec3(e.pos.x - bp.x, 0, e.pos.z - bp.z));
+            if (d < 1.5f || d > 8.0f) ring = false;     // placement snaps to free cells: allow a margin around 3..6 m
+        }
+        report("T13 wave 5: boss pending, wave held, exactly one boss with zombie-scale HP, 8 escorts around it",
+               pend && held && bosses == 1 && hpOk && esc == 8 && ring,
+               "pend %d held %d bosses %d esc %d", pend, held, bosses, hpOk ? esc : -1);
+
+        int bossWaves = 0, others = 0;
+        for (int w = 1; w <= 15; w++) {
+            resetAll();
+            hostilesEnabled = true;
+            wave = w - 1;
+            startWave();
+            if (bossPending) { if (w % 5 == 0) bossWaves++; else others++; }
+            else if (w % 5 == 0) others++;
+        }
+        resetAll();
+        gameMode = MODE_SURVIVAL;
+        hostilesEnabled = true;
+        wave = 4;
+        startWave();
+        bool survOk = bossPending && wave == 5;
+        report("T14 waves 5, 10, 15 are boss waves, all others are not; survival still boss-pends on wave 5",
+               bossWaves == 3 && others == 0 && survOk, "boss %d other %d surv %d", bossWaves, others, survOk);
+
+        // boss death in zombie mode drops exactly one 2x damage power-up with a 60 s life
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        spawnBoss();
+        powerupDrops.clear();
+        enemies[0].passive = true;
+        damageEnemy(enemies[0], 1e9f, false, enemies[0].pos);
+        int drops = 0;
+        float life = 0.0f;
+        for (auto& d : powerupDrops) if (d.type == PU_DOUBLE_DAMAGE) { drops++; life = d.life; }
+        report("T15 zombie boss death drops one 2x damage power-up lasting 60 s", drops == 1 && std::fabs(life - 60.0f) < 0.01f,
+               "drops %d life %d", drops, (int)life);
     }
 
     resetAll();

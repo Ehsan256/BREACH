@@ -156,6 +156,26 @@ void Game::spawnBoss() {
     logLine("boss spawned: wave %d hp %.0f at (%.1f,%.1f)", wave, b.health, b.pos.x, b.pos.z);
 }
 
+void Game::spawnZombieBoss() {
+    spawnBoss();
+    if (enemies.empty()) return;
+    Enemy& b = enemies.back();
+    if (b.type != ET_BOSS) return;
+    b.health = b.maxHealth = zombieHpBase(wave) * ZOMBIE_BOSS_HP_X * difficultyHealth;
+    b.lastHp = b.health;
+    bossMaxHp = b.maxHealth;
+    bossHp = b.health;
+    Vec3 bp = b.pos;
+    int n = BOSS_ESCORTS_BASE + BOSS_ESCORTS_PER_5_WAVES * (wave / 5);
+    for (int i = 0; i < n; i++) {                   // ordinary mix only: shambler / runner / brute by the usual wave rules
+        float r = rnd01();
+        int kind = ZK_SHAMBLER;
+        if (wave >= 5 && r < 0.14f) kind = ZK_BRUTE;
+        else if (wave >= 3 && r < 0.45f) kind = ZK_RUNNER;
+        queueZombie(kind, ringPoint(bp, 3.0f, 6.0f), (float)i * 0.15f);
+    }
+}
+
 // =====================================================================================================================
 // damage hooks
 // =====================================================================================================================
@@ -202,6 +222,10 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
         spawnPickup(e.pos + Vec3(0.5f, 0, -0.8f), 0);
         spawnPickup(e.pos + Vec3(-0.6f, 0, -0.7f), 2);
         spawnPickup(e.pos + Vec3(0.1f, 0, 1.6f), 1);
+        if (gameMode == MODE_ZOMBIE) {                  // zombie boss round: 2x damage power-up, stays 60 s
+            spawnPowerup(e.pos, PU_DOUBLE_DAMAGE);
+            powerupDrops.back().life = 60.0f;
+        }
         score += 500 + wave * 50;
         addFeed(std::string(bossName) + " DOWN - ARMOR AND AMMO DROPPED", Vec3(1.0f, 0.8f, 0.3f));
         audio.play(SND_WAVE_CLEAR, 0.7f);

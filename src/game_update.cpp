@@ -185,6 +185,14 @@ void Game::startWave() {
         waveClearTimer = 0;
         audio.play(SND_UI, 0.45f);
         addFeed(std::string("ROUND ") + std::to_string(wave) + " - HOLD THE LINE", Vec3(0.55f, 0.95f, 0.45f));
+        bossPending = false;
+        if (hostilesEnabled && wave % 5 == 0) {      // boss round: one slow boss with an escort ring, 60% of the normal zombies
+            bossPending = true;
+            toSpawn = std::max(2, toSpawn * 6 / 10);
+            spawnTimer = 2.5f;
+            bannerTimer = 4.8f;
+            addFeed("BOSS ROUND - STAY ALIVE", Vec3(1.0f, 0.35f, 0.25f));
+        }
         return;
     }
     toSpawn = std::min(3 + wave * 2, 30);
@@ -1582,6 +1590,11 @@ void Game::updateWaves(float dt) {
 
     if (gameMode == MODE_ZOMBIE) {
         if (wave <= 0) return;
+        if (bossPending) {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0.0f) { spawnZombieBoss(); bossPending = false; spawnTimer = 1.0f; }
+            return;                                   // the wave cannot clear and no normal zombie spawns before the boss is out
+        }
         if (toSpawn > 0) {
             spawnTimer -= dt;
             int cap = std::min(9 + wave * 2, ZOMBIE_ALIVE_CAP_MAX);

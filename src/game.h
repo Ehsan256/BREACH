@@ -142,6 +142,9 @@ extern const float ZOMBIE_HP_GROWTH;
 extern const float ZOMBIE_COUNT_GROWTH;
 extern const int MAX_ZOMBIES_ALIVE;
 extern const int ZOMBIE_ALIVE_CAP_MAX;
+extern const float ZOMBIE_BOSS_HP_X;
+extern const int BOSS_ESCORTS_BASE;
+extern const int BOSS_ESCORTS_PER_5_WAVES;
 extern const int HOST_MAX_PERIODIC_SPAWNS;
 extern const int HOST_BURST_DMG_N;
 extern const int HOST_BURST_DEATH_N;
@@ -480,6 +483,7 @@ private:
     void applyEnemyType(Enemy& e, int type);               // stats + scale for a freshly spawned soldier (RIFLEMAN = unchanged)
     int pickEnemyType();                                    // wave based type mix (survival only)
     void spawnBoss();
+    void spawnZombieBoss();                                             // zombie boss round: soldier boss with zombie-scale health + escort ring (Phase 6)
     bool enemyTypeThink(Enemy& e, float dt, EnemyCtx& c);  // type specific movement / attacks; true = movement handled
     void enemyTypeShoot(Enemy& e);                          // telegraphed / special shots (sniper, boss) fired from the shooting code
     float enemyIncomingDamage(Enemy& e, float dmg, bool head);   // armor, tank shrug, insta-kill (called first in damageEnemy)

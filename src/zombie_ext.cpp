@@ -10,6 +10,9 @@ const float ZOMBIE_HP_GROWTH = 1.20f;        // zombie base health +20% of the c
 const float ZOMBIE_COUNT_GROWTH = 1.15f;     // wave spawn count +15% per wave
 const int MAX_ZOMBIES_ALIVE = 70;            // hard ceiling for every zombie spawn, wave or special
 const int ZOMBIE_ALIVE_CAP_MAX = 40;         // wave spawner stops adding while this many are alive
+const float ZOMBIE_BOSS_HP_X = 12.0f;        // zombie boss health = zombieHpBase(wave) x this
+const int BOSS_ESCORTS_BASE = 6;             // escort zombies around the boss
+const int BOSS_ESCORTS_PER_5_WAVES = 2;      // +2 escorts per 5 waves
 const int HOST_MAX_PERIODIC_SPAWNS = 10;     // corpse host lifetime spawn limit (score farming guard)
 const int HOST_BURST_DMG_N = 4;              // crawlers released at 66% and 33% health
 const int HOST_BURST_DEATH_N = 7;            // crawlers released on death (plus wave/10)
