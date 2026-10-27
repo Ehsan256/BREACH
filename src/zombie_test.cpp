@@ -167,6 +167,127 @@ int Game::runZombieTests() {
         report("T12 all 11 kinds build with sane stats, ZK_COUNT == 11", ok, "bad kind %d", badKind);
     }
 
+    // ------------------------------------------------------------------ T9: corpse host bursts, periodic cap, death burst
+    {
+        resetAll();
+        wave = 5;
+        player.pos = Vec3(0, 0, 0);
+        Enemy h = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        h.passive = false;
+        h.health = h.maxHealth = 1000.0f;
+        h.attackT = 999.0f;
+        h.spawnT = 999.0f;                      // keep the periodic spawn out of this check
+        enemies.clear();
+        enemies.push_back(h);
+
+        int before = (int)enemies.size();
+        enemies[0].health = 659.0f;
+        zombieThink(enemies[0], DT);
+        flushPendingSpawns(1.0f);
+        int after66 = (int)enemies.size() - before;
+
+        enemies[0].health = 329.0f;
+        zombieThink(enemies[0], DT);
+        flushPendingSpawns(1.0f);
+        int after33 = (int)enemies.size() - before - after66;
+
+        report("T9 host bursts exactly 4 crawlers at 66% and 33%", after66 == 4 && after33 == 4,
+               "at 66%% %d, at 33%% %d", after66, after33);
+
+        // periodic spawn: telegraph then 1-2 zombies, lifetime counter advances
+        resetAll();
+        wave = 5;
+        Enemy p = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        p.passive = false;
+        p.health = p.maxHealth = 1000.0f;
+        p.attackT = 999.0f;
+        p.spawnT = 0.0f;
+        p.atkT = 0.0f;
+        enemies.clear();
+        enemies.push_back(p);
+        zombieThink(enemies[0], DT);             // starts the 0.4 s telegraph
+        bool teleOk = pendingSpawns.empty() && enemies[0].atkT > 0.0f;
+        zombieThink(enemies[0], 0.5f);           // telegraph expires: queue 1-2
+        int queued = (int)pendingSpawns.size();
+        flushPendingSpawns(1.0f);
+        int spawned = enemies[0].spawnedCount;
+        report("T9 host telegraphs, then spawns 1-2 zombies and counts them", teleOk && queued >= 1 && queued <= 2 && spawned == queued,
+               "queued %d spawned %d", queued, spawned);
+
+        // lifetime cap
+        resetAll();
+        wave = 5;
+        Enemy cap = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        cap.passive = false;
+        cap.health = cap.maxHealth = 1000.0f;
+        cap.attackT = 999.0f;
+        cap.spawnT = 0.0f;
+        cap.atkT = 0.0f;
+        cap.spawnedCount = HOST_MAX_PERIODIC_SPAWNS;
+        enemies.clear();
+        enemies.push_back(cap);
+        zombieThink(enemies[0], DT);
+        bool capOk = pendingSpawns.empty();
+        report("T9 host never spawns past its lifetime limit", capOk, "queued %d", (int)pendingSpawns.size());
+
+        // hard alive cap
+        resetAll();
+        wave = 5;
+        enemies.clear();
+        for (int i = 0; i < MAX_ZOMBIES_ALIVE; i++) {
+            Enemy z;
+            z.zombie = true;
+            z.alive = true;
+            z.health = z.maxHealth = 100.0f;
+            z.pos = Vec3((float)(i % 10) * 1.5f, 0, (float)(i / 10) * 1.5f);
+            enemies.push_back(z);
+        }
+        Enemy capped = makeZombie(ZK_HOST, Vec3(0, 0, 20));
+        capped.passive = false;
+        capped.health = capped.maxHealth = 1000.0f;
+        capped.attackT = 999.0f;
+        capped.spawnT = 0.0f;
+        capped.atkT = 0.0f;
+        enemies.push_back(capped);
+        zombieThink(enemies.back(), DT);
+        bool hardCapOk = pendingSpawns.empty();
+        report("T9 host never spawns at the MAX_ZOMBIES_ALIVE ceiling", hardCapOk, "alive %d queued %d", aliveEnemies(), (int)pendingSpawns.size());
+
+        // death burst: exactly 7 crawlers at wave 5
+        resetAll();
+        wave = 5;
+        enemies.clear();
+        powerupDrops.clear();
+        Enemy d = makeZombie(ZK_HOST, Vec3(0, 0, 10));
+        d.burstDead = false;
+        enemies.push_back(d);
+        enemyKilledHook(enemies[0], false);
+        int deathQueued = (int)pendingSpawns.size();
+        flushPendingSpawns(1.0f);
+        int crawlers = 0;
+        for (auto& e : enemies) if (e.alive && e.zombie && e.zKind == ZK_CRAWLER) crawlers++;
+        report("T9 host death burst releases exactly 7 crawlers (wave < 10)", deathQueued == 7 && crawlers == 7,
+               "queued %d crawlers %d", deathQueued, crawlers);
+
+        // 200 randomised death bursts while iterating enemies: the queue must keep the vector stable
+        bool stable = true;
+        for (int it = 0; it < 200 && stable; it++) {
+            enemies.clear();
+            pendingSpawns.clear();
+            powerupDrops.clear();
+            Enemy hb = makeZombie(ZK_HOST, Vec3(0, 0, 10));
+            hb.burstDead = false;
+            enemies.push_back(hb);
+            size_t sz = enemies.size();
+            for (auto& e : enemies) if (e.alive && e.zKind == ZK_HOST) enemyKilledHook(e, false);
+            if (enemies.size() != sz) stable = false;
+            flushPendingSpawns(1.0f);
+            if ((int)enemies.size() != 1 + 7) stable = false;
+        }
+        report("T9 200 host death bursts inside an enemies loop do not invalidate it", stable,
+               "last size %d", (int)enemies.size());
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

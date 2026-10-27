@@ -178,6 +178,12 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
             e.exploded = true;
             enemyExplosion(e.pos + Vec3(0, 1.0f, 0), 6.6f, 44.0f, true);
         }
+        if (e.zKind == ZK_HOST && !e.burstDead) {       // corpse host death burst: queue only, never push into enemies here [D1]
+            e.burstDead = true;
+            int n = HOST_BURST_DEATH_N + wave / 10;
+            for (int i = 0; i < n; i++) queueZombie(ZK_CRAWLER, ringPoint(e.pos, 1.0f, 2.2f), (float)i * 0.08f);
+            audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.2f, 0), cameraPos(), cameraRight(), 0.8f, 0.65f);
+        }
         if (!s_noPUDrop) {
             s_killsSincePU++;
             if (rnd01() < PU_DROP_CHANCE || s_killsSincePU >= PU_GUARANTEE_KILLS) {
@@ -662,6 +668,7 @@ void Game::activatePowerupImpl(int type) {
                 continue;
             }
             e.exploded = e.exploded || (e.zombie && e.zKind == ZK_EXPLODER);   // no chain blasts from a nuke
+            e.burstDead = e.burstDead || (e.zombie && e.zKind == ZK_HOST);      // a nuke leaves no crawlers behind
             damageEnemy(e, e.health + 1.0f, false, e.pos + Vec3(0, 1.2f, 0));
         }
         s_noPUDrop = false;

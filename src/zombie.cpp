@@ -44,6 +44,7 @@ Enemy Game::makeZombie(int kind, const Vec3& p) {
     } else if (kind == ZK_HOST) {
         e.health = e.maxHealth = hpBase * 2.4f * difficultyHealth;
         e.speed = 1.30f * difficultySpeed;
+        e.spawnT = rndRange(3.0f, 5.0f);           // first periodic crawler spawn
     } else if (kind == ZK_VOLATILE) {
         e.health = e.maxHealth = hpBase * 0.45f * difficultyHealth;
         e.speed = 1.30f * (4.35f + std::min(wave * 0.05f, 0.7f)) * difficultySpeed;   // always faster than a runner
@@ -96,6 +97,13 @@ void Game::spawnZombie() {
         if (wave >= 8 && rs < 0.05f && nTank < 2) kind = ZK_TANK;
         else if (wave >= 6 && rs >= 0.05f && rs < 0.15f && nExpl < 3) kind = ZK_EXPLODER;
         else if (wave >= 4 && rs >= 0.15f && rs < 0.27f && nSpit < 3) kind = ZK_SPITTER;
+    }
+    // new kinds: their own roll, only when the shambler / runner / brute / special roll did not pick a special
+    if (kind <= ZK_BRUTE) {
+        int nHost = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) nHost += o.zKind == ZK_HOST;
+        float rn = rnd01();
+        if (wave >= 4 && rn < 0.05f && nHost < 2) kind = ZK_HOST;
     }
     {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all kinds (testing the specials without waiting for the unlock wave)
         static int forced = -3, cycle = 0;
@@ -318,6 +326,64 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         }
         float sp = speed * (e.hurtT > 0.0f ? 0.6f : 1.0f) * (1.0f + 0.12f * std::sin(gameTime * 9.0f + e.seed));
         aiMoveTo(e, tpos, sp, dt, 1.2f);
+        break;
+    }
+    // ---------------------------------------------------------------- CRAWLER: small, fast melee chaser (only from the Host)
+    case ZK_CRAWLER: {
+        if (e.hurtT > 0.0f) speed *= 0.45f;
+        speed *= 1.0f + 0.10f * std::sin(gameTime * 9.0f + e.seed);
+        const float reach = 1.5f;
+        if (dist > reach * 0.92f) {
+            aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
+            if (e.curSpd > 0.1f) {                                     // small lateral jitter, like the runner
+                Vec3 side(-to.z, 0, to.x);
+                float sl = length(side);
+                if (sl > 0.001f) side = side / sl;
+                moveCircle(e.pos, 0.22f, side * (0.45f * std::sin(gameTime * 6.0f + e.seed) * dt), 1.2f);
+            }
+        } else if (e.attackT <= 0.0f) {
+            meleeHit(4.0f, 0.9f, 0.25f);
+        }
+        break;
+    }
+    // ---------------------------------------------------------------- HOST: bulky corpse pile that keeps releasing crawlers
+    case ZK_HOST: {
+        const float reach = 2.2f;
+        if (!e.passive) {
+            auto hostBurst = [&](int n) {
+                for (int i = 0; i < n; i++) queueZombie(ZK_CRAWLER, ringPoint(e.pos, 1.0f, 2.2f), (float)i * 0.08f);
+                audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.6f, 0), cameraPos(), cameraRight(), 0.7f, 0.7f);
+                e.hurtT = 0.5f;
+            };
+            if (!e.burst66 && e.health <= 0.66f * e.maxHealth) { e.burst66 = true; hostBurst(HOST_BURST_DMG_N); }
+            if (!e.burst33 && e.health <= 0.33f * e.maxHealth) { e.burst33 = true; hostBurst(HOST_BURST_DMG_N); }
+            if (e.atkT > 0.0f) {                                       // 0.4 s telegraph, then the spawn happens
+                e.atkT -= dt;
+                e.tele = clampf(1.0f - e.atkT / 0.4f, 0.0f, 1.0f);
+                if (e.atkT <= 0.0f) {
+                    e.tele = 0.0f;
+                    if (e.spawnedCount < HOST_MAX_PERIODIC_SPAWNS && aliveEnemies() < MAX_ZOMBIES_ALIVE) {
+                        int n = 1 + (rnd01() < 0.5f ? 1 : 0);
+                        n = std::min(n, HOST_MAX_PERIODIC_SPAWNS - e.spawnedCount);
+                        for (int i = 0; i < n; i++) {
+                            float rr = rnd01();
+                            int k = rr < 0.35f ? ZK_SHAMBLER : (rr < 0.60f ? ZK_RUNNER : ZK_CRAWLER);
+                            queueZombie(k, ringPoint(e.pos, 1.0f, 2.2f), (float)i * 0.08f);
+                        }
+                        e.spawnedCount += n;
+                    }
+                    e.spawnT = rndRange(6.0f, 10.0f);
+                }
+                return;
+            }
+            e.spawnT -= dt;
+            if (e.spawnT <= 0.0f && e.spawnedCount < HOST_MAX_PERIODIC_SPAWNS && aliveEnemies() < MAX_ZOMBIES_ALIVE) {
+                e.atkT = 0.4f;
+                return;
+            }
+        }
+        if (dist > reach * 0.92f) aiMoveTo(e, tpos, speed, dt, reach * 0.8f);
+        else if (e.attackT <= 0.0f) meleeHit(18.0f, 1.6f, 0.4f);
         break;
     }
     default: break;

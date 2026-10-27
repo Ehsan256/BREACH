@@ -142,6 +142,9 @@ extern const float ZOMBIE_HP_GROWTH;
 extern const float ZOMBIE_COUNT_GROWTH;
 extern const int MAX_ZOMBIES_ALIVE;
 extern const int ZOMBIE_ALIVE_CAP_MAX;
+extern const int HOST_MAX_PERIODIC_SPAWNS;
+extern const int HOST_BURST_DMG_N;
+extern const int HOST_BURST_DEATH_N;
 
 struct Enemy {
     Vec3 pos;
@@ -406,6 +409,7 @@ private:
     void spawnZombie();
     void queueZombie(int kind, const Vec3& pos, float delay = 0.0f);   // safe at any time, even inside an enemies loop
     void flushPendingSpawns(float dt);                                  // top of updateEnemies only (host / offline)
+    Vec3 ringPoint(const Vec3& center, float rMin, float rMax) const;   // random free point on a ring around center
     float gunDamageMul() const;                                         // Phase 7: 10000-score gun upgrade
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
