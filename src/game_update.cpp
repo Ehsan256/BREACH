@@ -707,7 +707,7 @@ void Game::tryFire() {
             end = ro + dir * et;
             float hitDmg = def.damage * mult * falloff(et);
             if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 599 instead of 299
-            damageEnemy(enemies[ei], hitDmg, mult > 2.0f, end);
+            damageEnemy(enemies[ei], hitDmg * gunDamageMul(), mult > 2.0f, end);
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;
             hudFxBulletHit();
@@ -737,7 +737,7 @@ void Game::tryFire() {
         g.fuse = 4.0f;
         g.impact = true;
         g.radius = LAUNCHER_RADIUS;
-        g.dmg = LAUNCHER_DMG;
+        g.dmg = LAUNCHER_DMG * gunDamageMul();
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
         grenadesList.push_back(g);
         if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
@@ -806,6 +806,8 @@ void Game::throwGrenade() {
     g.pos = cameraPos() + f * 0.55f + r * 0.22f - Vec3(0, 0.12f, 0);
     g.vel = f * 13.5f + Vec3(0, 3.2f, 0) + player.vel * 0.35f;
     g.fuse = 2.7f;
+    g.dmg *= powerupDamageMul();
+    g.selfDmg = 58.0f;                      // self damage stays un-boosted (old 165 * 58/165)
     grenadesList.push_back(g);
     audio.play(SND_KNIFE, 0.42f, -0.25f);
 }
@@ -832,7 +834,7 @@ void Game::melee() {
     audio.play(SND_KNIFE, 0.65f);
     if (best >= 0) {
         hfx.srcTag = katana ? "KATANA" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
-        damageEnemy(enemies[best], katana ? 200.0f : 220.0f, false, enemies[best].pos + Vec3(0, 1.2f, 0));
+        damageEnemy(enemies[best], (katana ? 200.0f : 220.0f) * powerupDamageMul(), false, enemies[best].pos + Vec3(0, 1.2f, 0));
         hfx.srcTag = nullptr;
         hitmarker = 0.22f;
         hitmarkerHead = false;

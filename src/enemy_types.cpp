@@ -54,7 +54,7 @@ static const float RUSHER_DMG = 18.0f, RUSHER_WINDUP = 0.30f, RUSHER_SWING = 0.5
 static const float MEDIC_HEAL_PER_S = 16.0f, MEDIC_HEAL_RANGE = 3.4f;
 
 // zombie power-ups
-static const float PU_DOUBLE_TIME = 20.0f, PU_INSTA_TIME = 15.0f;
+static const float PU_DOUBLE_TIME = 20.0f, PU_INSTA_TIME = 15.0f, PU_DAMAGE_TIME = 60.0f;
 static const float PU_DROP_CHANCE = 0.035f;     // per zombie kill
 static const int   PU_GUARANTEE_KILLS = 28;     // ... and at least one every N kills
 static const float PU_LIFE = 30.0f;
@@ -62,8 +62,8 @@ static const float PU_LIFE = 30.0f;
 static const char* BOSS_NAMES[5] = { "THE WARDEN", "JUGGERNAUT", "THE BREACHER", "OVERSEER", "THE EXECUTIONER" };
 
 static const char* PU_NAMES[PU_COUNT] = { "DOUBLE POINTS", "NUKE", "MAX AMMO", "INSTA-KILL", "2X DAMAGE" };
-static const char* PU_SHORT[PU_COUNT] = { "2X", "NUKE", "AMMO", "KILL", "2XDMG" };
-static const Vec3 PU_COL[PU_COUNT] = { Vec3(1.0f, 0.82f, 0.18f), Vec3(1.0f, 0.38f, 0.10f), Vec3(0.30f, 0.95f, 0.35f), Vec3(0.95f, 0.18f, 0.20f), Vec3(0.35f, 0.75f, 1.0f) };
+static const char* PU_SHORT[PU_COUNT] = { "2X", "NUKE", "AMMO", "KILL", "2XD" };
+static const Vec3 PU_COL[PU_COUNT] = { Vec3(1.0f, 0.82f, 0.18f), Vec3(1.0f, 0.38f, 0.10f), Vec3(0.30f, 0.95f, 0.35f), Vec3(0.95f, 0.18f, 0.20f), Vec3(1.0f, 0.45f, 0.10f) };
 
 static float s_puBannerT = 0;
 static std::string s_puBannerText;
@@ -714,6 +714,11 @@ void Game::updateSpecials(float dt) {
     (void)authority;
 }
 
+float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
+float Game::gunDamageMul() const {
+    return (gameMode == MODE_ZOMBIE && gunsUpgraded ? GUN_UPGRADE_MUL : 1.0f) * powerupDamageMul();   // 1.4 x 2.0 = 2.8 together
+}
+
 void Game::activatePowerupImpl(int type) {
     s_puBannerT = 2.8f;
     s_puBannerText = PU_NAMES[type];
@@ -721,8 +726,9 @@ void Game::activatePowerupImpl(int type) {
     addFeed(std::string("POWER-UP - ") + PU_NAMES[type], PU_COL[type]);
     switch (type) {
     case PU_DOUBLE_POINTS:
-    case PU_INSTA_KILL: {
-        float T = type == PU_DOUBLE_POINTS ? PU_DOUBLE_TIME : PU_INSTA_TIME;
+    case PU_INSTA_KILL:
+    case PU_DOUBLE_DAMAGE: {
+        float T = type == PU_DOUBLE_POINTS ? PU_DOUBLE_TIME : (type == PU_INSTA_KILL ? PU_INSTA_TIME : PU_DAMAGE_TIME);
         for (auto& a : activePowerups) if (a.type == type) { a.t = a.maxT = T; return; }
         ActivePowerup a; a.type = type; a.t = a.maxT = T;
         activePowerups.push_back(a);
@@ -879,6 +885,12 @@ void Game::drawSpecialsWorld() {
             sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.12f, 0.30f, 0.30f)));
             sceneShader.set3f("uBaseColor", Vec3(1.8f, 1.5f, 0.3f) * fade); cubeMesh.draw();
             break;
+        case PU_DOUBLE_DAMAGE:
+            sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.38f, 0.12f, 0.12f)));
+            sceneShader.set3f("uBaseColor", c); cubeMesh.draw();
+            sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.12f, 0.38f, 0.12f)));
+            sceneShader.set3f("uBaseColor", c); cubeMesh.draw();
+            break;
         default:
             sceneShader.setMat4("uModel", Mat4::translation(p) * spin * Mat4::scaling(Vec3(0.34f, 0.40f, 0.34f)));
             sceneShader.set3f("uBaseColor", c); sphereMesh.draw();
@@ -917,7 +929,7 @@ void Game::drawBossBar() {
         hud.centered(fontSmall, W * 0.5f, y + 1, 0.42f, Vec4(1, 1, 1, 0.9f), b);
     }
     // active power-ups: icon, name and a shrinking timer bar
-    float px = 28.0f, py = H * 0.46f;
+    float px = 28.0f, py = H * 0.46f - 46.0f * (float)std::max(0, (int)activePowerups.size() - 3);   // 4-5 rows grow upwards so they clear the vitals
     for (auto& a : activePowerups) {
         Vec3 c = PU_COL[a.type];
         float f = clampf(a.t / std::max(0.01f, a.maxT), 0.0f, 1.0f);

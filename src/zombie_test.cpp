@@ -712,6 +712,89 @@ int Game::runZombieTests() {
                "drops %d life %d", drops, (int)life);
     }
 
+    // ------------------------------------------------------------------ T16/T17: 2x damage power-up and damage multipliers
+    {
+        resetAll();
+        bool inactive = !powerupActive(PU_DOUBLE_DAMAGE) && powerupDamageMul() == 1.0f;
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        float t1 = 0.0f;
+        for (auto& a : activePowerups) if (a.type == PU_DOUBLE_DAMAGE) t1 = a.t;
+        tickWorld(120);                                 // 2 s, then pick up another: refresh, not stack
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        int count = 0;
+        float t2 = 0.0f;
+        for (auto& a : activePowerups) if (a.type == PU_DOUBLE_DAMAGE) { count++; t2 = a.t; }
+        report("T16 2x damage lasts 60 s and a second pickup refreshes instead of stacking",
+               inactive && powerupActive(PU_DOUBLE_DAMAGE) && std::fabs(t1 - 60.0f) < 0.1f && count == 1 && std::fabs(t2 - 60.0f) < 0.1f,
+               "t1 %d count %d t2 %d", (int)t1, count, (int)t2);
+
+        // hand grenade: damage doubled, self damage fixed at 58
+        grenades = 3;
+        throwTimer = 0.0f;
+        grenadesList.clear();
+        throwGrenade();
+        bool g2 = !grenadesList.empty() && std::fabs(grenadesList.back().dmg - 330.0f) < 0.01f && std::fabs(grenadesList.back().selfDmg - 58.0f) < 0.01f;
+        activePowerups.clear();
+        grenades = 3;
+        throwTimer = 0.0f;
+        grenadesList.clear();
+        throwGrenade();
+        bool g1 = !grenadesList.empty() && std::fabs(grenadesList.back().dmg - 165.0f) < 0.01f && std::fabs(grenadesList.back().selfDmg - 58.0f) < 0.01f;
+        report("T16 hand grenade deals 165 normally and 330 with 2x damage, self damage stays 58", g1 && g2, "g1 %d g2 %d", g1, g2);
+
+        // melee
+        auto meleeDmg = [&]() {
+            resetAll();
+            player.yaw = 0.0f; player.pitch = 0.0f;
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -1.6f));
+            t.passive = true;
+            t.health = t.maxHealth = 5000.0f;
+            enemies.clear();
+            enemies.push_back(t);
+            curWeapon = 0;
+            meleeTimer = 0.0f;
+            melee();
+            return 5000.0f - enemies[0].health;
+        };
+        float m1 = meleeDmg();
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        meleeTimer = 0.0f;
+        enemies[0].health = 5000.0f;
+        melee();
+        float m2 = 5000.0f - enemies[0].health;
+        report("T16 melee damage doubles with the power-up", m1 > 1.0f && std::fabs(m2 - 2.0f * m1) < 1.0f, "m1 %d m2 %d", (int)m1, (int)m2);
+
+        // random zombie drops never roll the 2x damage power-up
+        resetAll();
+        Enemy dz = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10.0f));
+        bool never4 = true;
+        int drops = 0;
+        for (int i = 0; i < 20000; i++) {
+            powerupDrops.clear();
+            enemyKilledHook(dz, false);
+            for (auto& d : powerupDrops) { drops++; if (d.type == PU_DOUBLE_DAMAGE) never4 = false; }
+        }
+        report("T16 random zombie drops never produce 2x damage", never4 && drops > 100, "drops %d never4 %d", drops, never4);
+
+        // multiplier math: 27 base
+        resetAll();
+        float base = 27.0f;
+        float m_none = base * gunDamageMul();
+        gunsUpgraded = true;
+        float m_up = base * gunDamageMul();
+        gunsUpgraded = false;
+        activatePowerupImpl(PU_DOUBLE_DAMAGE);
+        float m_pu = base * gunDamageMul();
+        gunsUpgraded = true;
+        float m_both = base * gunDamageMul();
+        gameMode = MODE_SURVIVAL;
+        float m_surv = base * gunDamageMul();           // survival: upgrade never applies, power-up still does
+        report("T17 multiplier: 27 -> 27 / 37.8 / 54 / 75.6, survival ignores the upgrade",
+               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 37.8f) < 0.01f && std::fabs(m_pu - 54.0f) < 0.01f &&
+               std::fabs(m_both - 75.6f) < 0.01f && std::fabs(m_surv - 54.0f) < 0.01f,
+               "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;
