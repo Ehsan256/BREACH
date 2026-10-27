@@ -25,6 +25,8 @@ void Game::respawnPlayer() {
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
     player.vel = Vec3(0, 0, 0);
+    player.rootT = 0.0f;
+    player.rootImmuneT = 0.0f;
     player.recoilPitch = player.recoilYaw = 0;
     player.pos = playerSpawn;
     if (net.active() && !net.coop()) {

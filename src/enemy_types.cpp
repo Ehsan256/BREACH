@@ -484,9 +484,10 @@ void Game::fireEnemyProj(const Vec3& from, const Vec3& to, int kind, float dmg, 
     if (kind == 0) {            // acid glob: ballistic arc that lands on the target point
         float T = clampf(dist / speed, 0.45f, 1.7f);
         p.vel = d / T + Vec3(0, 0.5f * 14.0f * T, 0);
-    } else {                    // rocket: straight, a touch of drop
+    } else {                    // rocket / tendril: straight, a touch of drop (none for the tendril)
         p.vel = d / dist * speed;
     }
+    if (kind == 3) p.life = 1.5f;     // anchor tendril: short-lived straight shot
     eProjs.push_back(p);
 }
 
@@ -508,6 +509,7 @@ void Game::spawnPowerup(const Vec3& pos, int type) {
 void Game::updateSpecials(float dt) {
     parseDebugEnv(this, dbgEnemyType, dbgMixWave);
     s_puBannerT = std::max(0.0f, s_puBannerT - dt);
+    updatePlayerRoot(dt);                       // anchor root countdown / early break / grace (zombie_ext.cpp)
     const bool authority = !(net.active() && !net.isHost());
 
     // ---- boss tracking (also on LAN clients: the boss is a replicated enemy of type ET_BOSS)
@@ -528,11 +530,13 @@ void Game::updateSpecials(float dt) {
     for (auto& p : eProjs) {
         Vec3 prev = p.pos;
         p.life -= dt;
-        if (p.kind == 0) p.vel.y -= 14.0f * dt; else p.vel.y -= 1.5f * dt;
+        if (p.kind == 0) p.vel.y -= 14.0f * dt;
+        else if (p.kind != 3) p.vel.y -= 1.5f * dt;      // the tendril flies dead straight
         p.pos += p.vel * dt;
         Vec3 d = p.pos - prev;
         float len = length(d);
         bool hit = false;
+        bool hitPlayer = false;
         Vec3 at = p.pos;
         Vec3 n(0, 1, 0);
         if (len > 1e-5f) {
@@ -545,7 +549,8 @@ void Game::updateSpecials(float dt) {
             Vec3 body = player.pos + Vec3(0, 0.95f * (player.crouched ? 0.7f : 1.0f), 0);
             Vec3 ab = p.pos - prev;
             float t = len > 1e-5f ? clampf(dot(body - prev, ab) / dot(ab, ab), 0.0f, 1.0f) : 0.0f;
-            if (length(prev + ab * t - body) < (p.kind == 1 ? 0.75f : 0.60f)) { hit = true; at = prev + ab * t; }
+            float rad = (p.kind == 1 || p.kind == 3) ? 0.75f : 0.60f;
+            if (length(prev + ab * t - body) < rad) { hit = true; hitPlayer = true; at = prev + ab * t; }
         }
         if (p.kind == 1) {                                                   // rocket smoke trail
             Particle sp;
@@ -557,6 +562,14 @@ void Game::updateSpecials(float dt) {
             fp.pos = p.pos; fp.vel = Vec3(0, 0, 0); fp.color = Vec3(1.0f, 0.55f, 0.15f);
             fp.life = fp.maxLife = 0.12f; fp.size0 = 0.22f; fp.size1 = 0.05f; fp.alpha = 0.9f; fp.additive = 1;
             fx.ps.push_back(fp);
+        } else if (p.kind == 3) {                                            // tendril: violet wisp
+            if (rnd01() < 0.5f) {
+                Particle sp;
+                sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.3f, 0.3f), rndRange(-0.1f, 0.3f), rndRange(-0.3f, 0.3f));
+                sp.color = Vec3(0.7f, 0.35f, 1.3f); sp.life = sp.maxLife = rndRange(0.15f, 0.3f);
+                sp.size0 = 0.08f; sp.size1 = 0.01f; sp.alpha = 0.85f; sp.additive = 1;
+                fx.ps.push_back(sp);
+            }
         } else if (rnd01() < 0.6f) {                                         // acid drips
             Particle sp;
             sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.4f, 0.4f), rndRange(-0.2f, 0.4f), rndRange(-0.4f, 0.4f));
@@ -568,6 +581,27 @@ void Game::updateSpecials(float dt) {
             p.life = 0;
             if (p.kind == 1) {
                 enemyExplosion(at, BOSS_ROCKET_RADIUS, p.dmg, false);
+            } else if (p.kind == 3) {
+                // tendril: a body hit roots the player (unless already rooted / in the grace period), a world hit only puffs
+                if (hitPlayer && state == ST_PLAY) {
+                    const Enemy* src = nullptr;
+                    for (auto& e : enemies) if (e.alive && e.netId == p.src) { src = &e; break; }
+                    if (src && player.rootT <= 0.0f && player.rootImmuneT <= 0.0f) {
+                        player.rootT = ANCHOR_ROOT_TIME;
+                        player.rootSrc = p.src;
+                        player.rootAnchorHp0 = src->health;
+                    }
+                    damagePlayer(p.dmg, at);        // immune / anchor gone: damage only; a lethal hit clears the root again
+                }
+                for (int i = 0; i < 8; i++) {
+                    Particle sp;
+                    sp.pos = at;
+                    sp.vel = Vec3(rndRange(-2.0f, 2.0f), rndRange(0.4f, 2.6f), rndRange(-2.0f, 2.0f));
+                    sp.color = Vec3(0.6f, 0.15f, 1.2f); sp.life = sp.maxLife = rndRange(0.25f, 0.5f);
+                    sp.size0 = 0.08f; sp.size1 = 0.01f; sp.alpha = 0.9f; sp.additive = 1; sp.gravity = 3.0f;
+                    fx.ps.push_back(sp);
+                }
+                audio.playAt(SND_BOUNCE, at, cameraPos(), cameraRight(), 0.35f, 0.55f);
             } else {
                 // acid splash: direct damage within 1.6 m + a pool that keeps burning
                 float pd = length(Vec3(player.pos.x, player.pos.y + 0.5f, player.pos.z) - at);
@@ -703,7 +737,7 @@ static Mat4 alongDir(const Vec3& from, const Vec3& to, float thick, float lenSca
 }
 
 void Game::drawSpecialsWorld() {
-    bool any = !eProjs.empty() || !acidPools.empty() || !powerupDrops.empty();
+    bool any = !eProjs.empty() || !acidPools.empty() || !powerupDrops.empty() || player.rootT > 0.0f;
     for (auto& e : enemies) if (e.alive && e.tele > 0.0f && (e.type == ET_SNIPER || e.type == ET_BOSS) && !e.zombie) { any = true; break; }
     if (!any) return;
     sceneShader.use();
@@ -740,11 +774,26 @@ void Game::drawSpecialsWorld() {
         if (p.kind == 0) {
             sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.17f, 0.17f, 0.26f)));
             sceneShader.set3f("uBaseColor", Vec3(0.55f, 2.2f, 0.18f));
+        } else if (p.kind == 3) {                       // anchor tendril: dark violet streak
+            sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.12f, 0.12f, 0.5f)));
+            sceneShader.set3f("uBaseColor", Vec3(0.6f, 0.15f, 1.2f));
         } else {
             sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::rotationY(yaw) * Mat4::rotationX(pitch) * Mat4::scaling(Vec3(0.16f, 0.16f, 0.55f)));
             sceneShader.set3f("uBaseColor", Vec3(2.6f, 1.2f, 0.35f));
         }
         sphereMesh.draw();
+    }
+    if (player.rootT > 0.0f) {                       // chain from the anchor's chest to the rooted player
+        for (auto& e : enemies) {
+            if (!e.alive || e.netId != player.rootSrc) continue;
+            Vec3 a = e.pos + Vec3(0, 1.5f * e.scale, 0);
+            Vec3 b = player.pos + Vec3(0, 1.2f, 0);
+            if (length2(b - a) < 0.01f) break;
+            sceneShader.setMat4("uModel", alongDir(a, b, 0.05f));
+            sceneShader.set3f("uBaseColor", Vec3(0.5f, 0.1f, 1.0f) * (0.7f + 0.3f * std::sin(gameTime * 14.0f)));
+            cubeMesh.draw();
+            break;
+        }
     }
     for (auto& a : acidPools) {
         float k = clampf(a.life / 1.2f, 0.0f, 1.0f);
@@ -832,6 +881,13 @@ void Game::drawBossBar() {
     if (s_puBannerT > 0.0f) {
         float k = clampf(s_puBannerT / 0.5f, 0.0f, 1.0f);
         hud.centered(fontBig, W * 0.5f, H * 0.40f, 0.70f, Vec4(1.0f, 0.88f, 0.35f, k), s_puBannerText);
+    }
+    if (player.rootT > 0.0f) {                       // anchor root: banner + shrinking timer bar (zombie_ext.cpp)
+        float f = clampf(player.rootT / ANCHOR_ROOT_TIME, 0.0f, 1.0f);
+        float bw = 300.0f, bh = 8.0f, bx = W * 0.5f - bw * 0.5f, by = H * 0.52f;
+        hud.centered(fontSmall, W * 0.5f, by - 26.0f, 0.62f, Vec4(0.80f, 0.55f, 1.0f, 1.0f), "ROOTED - SHOOT THE ANCHOR");
+        hud.rect(bx - 2, by - 2, bw + 4, bh + 4, Vec4(0.03f, 0.02f, 0.05f, 0.65f));
+        hud.rect(bx, by, bw * f, bh, Vec4(0.62f, 0.22f, 1.0f, 0.95f));
     }
 }
 

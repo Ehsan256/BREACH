@@ -365,13 +365,14 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
+    if (player.rootT > 0.0f) { ix = iz = 0; player.vel.x = player.vel.z = 0; }   // anchor root: can still look and shoot
 
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
     Vec3 wish = fwd * iz + right * ix;
     if (length2(wish) > 1.0f) wish = normalize(wish);
 
-    bool wantSprint = actDown(ACT_SPRINT) && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f;
+    bool wantSprint = actDown(ACT_SPRINT) && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
     if (player.sprinting) {
@@ -401,7 +402,7 @@ void Game::updatePlayer(float dt) {
     float wishSpeed = wishLen * maxSpeed;
 
     // jump (before friction so chained hops keep their speed, like Source)
-    if (actDown(ACT_JUMP) && player.onGround) {
+    if (actDown(ACT_JUMP) && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
         float cap = std::max(maxSpeed, 5.3f) * 1.12f;   // take-off speed cap (anti-bhop runaway)
         if (hs > cap) { player.vel.x *= cap / hs; player.vel.z *= cap / hs; }
@@ -1349,6 +1350,8 @@ void Game::damagePlayer(float dmg, const Vec3& source) {
 void Game::killPlayer() {
     if (state == ST_DEAD) return;
     player.health = 0;
+    player.rootT = 0.0f;
+    player.rootImmuneT = 0.0f;
     netDeaths++;
     hudFxPlayerDied(std::string());     // kill feed line + streak reset
     player.deathTimer = 0;

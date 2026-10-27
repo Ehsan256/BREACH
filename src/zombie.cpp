@@ -100,11 +100,12 @@ void Game::spawnZombie() {
     }
     // new kinds: their own roll, only when the shambler / runner / brute / special roll did not pick a special
     if (kind <= ZK_BRUTE) {
-        int nHost = 0, nVol = 0;
-        for (auto& o : enemies) if (o.alive && o.zombie) { nHost += o.zKind == ZK_HOST; nVol += o.zKind == ZK_VOLATILE; }
+        int nHost = 0, nVol = 0, nAnchor = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) { nHost += o.zKind == ZK_HOST; nVol += o.zKind == ZK_VOLATILE; nAnchor += o.zKind == ZK_ANCHOR; }
         float rn = rnd01();
         if (wave >= 4 && rn < 0.05f && nHost < 2) kind = ZK_HOST;
         else if (wave >= 5 && rn >= 0.05f && rn < 0.11f && nVol < 4) kind = ZK_VOLATILE;
+        else if (wave >= 6 && rn >= 0.11f && rn < 0.15f && nAnchor < 2) kind = ZK_ANCHOR;
     }
     {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all kinds (testing the specials without waiting for the unlock wave)
         static int forced = -3, cycle = 0;
@@ -404,6 +405,51 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         }
         float sp = speed * (e.hurtT > 0.0f ? 0.7f : 1.0f) * (1.0f + 0.12f * std::sin(gameTime * 9.0f + e.seed));
         aiMoveTo(e, tpos, sp, dt, 1.2f);
+        break;
+    }
+    // ---------------------------------------------------------------- ANCHOR: keeps its distance and roots you with a tendril
+    case ZK_ANCHOR: {
+        if (e.hurtT > 0.0f) speed *= 0.75f;
+        bool los = dist < 40.0f && lineOfSight(eye, teye);
+        if (e.atkT > 0.0f) {                                           // wind-up: then the tendril flies
+            e.atkT -= dt;
+            e.tele = clampf(1.0f - e.atkT / 0.8f, 0.0f, 1.0f);
+            if (e.atkT <= 0.0f) {
+                e.tele = 0.0f;
+                Vec3 mouth = e.pos + Vec3(0, 1.5f, 0) + Vec3(dir.x, 0, dir.z) * 0.35f;
+                fireEnemyProj(mouth, tpos + Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG * difficultyDamage, 30.0f);
+                if (!eProjs.empty()) eProjs.back().src = e.netId;
+                audio.playAt(SND_ZOMBIE_GROWL, mouth, cameraPos(), cameraRight(), 0.5f, 1.75f);
+                e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
+                e.swingT = 0.3f;
+            }
+            return;
+        }
+        e.tele = 0.0f;
+        bool canRoot = !localTarget || (player.rootT <= 0.0f && player.rootImmuneT <= 0.0f);
+        if (los && dist >= 8.0f && dist <= 30.0f && e.atkCd <= 0.0f && !e.passive && canRoot) {
+            if (!localTarget) {                                        // LAN client: damage only, no root (D12)
+                if (net.active() && net.isHost())
+                    net.damageClient(e.targetId, ANCHOR_TENDRIL_DMG * difficultyDamage, e.pos.x, e.pos.z);
+                e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
+                e.swingT = 0.3f;
+                audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.55f, 1.3f);
+            } else {
+                e.atkT = 0.8f;
+                audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.5f, 0), cameraPos(), cameraRight(), 0.35f, 1.5f);
+            }
+            return;
+        }
+        if (dist < 1.9f) {
+            if (e.attackT <= 0.0f) meleeHit(10.0f, 1.4f, 0.3f);
+        } else if (!los || dist > 18.0f) {
+            aiMoveTo(e, tpos, speed, dt, los ? 11.0f : 1.8f);
+        } else if (dist < 7.0f) {
+            aiStep(e, -dir, speed * 0.9f, dt);                         // too close: back off, keep the tendril range
+        } else {
+            Vec3 side(-dir.z, 0, dir.x);
+            aiStep(e, side * std::sin(gameTime * 0.9f + e.seed), speed * 0.45f, dt);
+        }
         break;
     }
     default: break;

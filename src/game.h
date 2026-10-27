@@ -145,6 +145,12 @@ extern const int ZOMBIE_ALIVE_CAP_MAX;
 extern const int HOST_MAX_PERIODIC_SPAWNS;
 extern const int HOST_BURST_DMG_N;
 extern const int HOST_BURST_DEATH_N;
+extern const float ANCHOR_ROOT_TIME;      // seconds the player stays rooted by a tendril
+extern const float ANCHOR_IMMUNE_TIME;    // grace after a root ends (no perma-lock)
+extern const float ANCHOR_BREAK_FRAC;     // damage fraction of the anchor's max health that breaks the root early
+extern const float ANCHOR_CD_MIN;
+extern const float ANCHOR_CD_MAX;
+extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
     Vec3 pos;
@@ -326,7 +332,7 @@ struct PlayerHit { bool hit = false; float t = 0; float mult = 1; };
 // ---- enemy specials: projectiles, acid pools, zombie power-ups (enemy_types.cpp) ----
 enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_DOUBLE_DAMAGE, PU_COUNT };
 static const int PU_RANDOM_POOL = 4;      // random zombie drops only use the first four (the boss drops PU_DOUBLE_DAMAGE)
-struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; };   // kind 0 = acid glob, 1 = boss rocket
+struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; int src = 0; };   // kind 0 = acid glob, 1 = boss rocket, 3 = anchor tendril (src = anchor netId)
 struct AcidPool { Vec3 pos; float life = 4.0f, radius = 1.5f; };
 struct PowerupDrop { Vec3 pos; int type = 0; float life = 30.0f, phase = 0; };
 struct PendingZombie { int kind = 0; Vec3 pos; float delay = 0; bool fromHost = false; };   // queued spawn, flushed at the top of updateEnemies
@@ -411,6 +417,7 @@ private:
     void flushPendingSpawns(float dt);                                  // top of updateEnemies only (host / offline)
     Vec3 ringPoint(const Vec3& center, float rMin, float rMax) const;   // random free point on a ring around center
     void volatileBlast(Enemy& e);                                       // bomb-vest detonation (Phase 5b)
+    void updatePlayerRoot(float dt);                                    // anchor root countdown / early break / grace (Phase 5c)
     float gunDamageMul() const;                                         // Phase 7: 10000-score gun upgrade
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();

@@ -391,6 +391,141 @@ int Game::runZombieTests() {
                "both %d dmg %d after repeat %d", both, (int)(chainDmg * 10), (int)(after * 10));
     }
 
+    // ------------------------------------------------------------------ T8: anchor / trapper root
+    {
+        resetAll();
+        wave = 6;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        player.onGround = true;
+        Enemy an = makeZombie(ZK_ANCHOR, Vec3(0, 0, 12.0f));
+        an.passive = false;
+        an.atkCd = 0.0f;
+        an.attackT = 999.0f;
+        enemies.clear();
+        enemies.push_back(an);
+
+        zombieThink(enemies[0], DT);                        // starts the 0.8 s wind-up
+        bool windup = enemies[0].atkT > 0.7f && eProjs.empty();
+        zombieThink(enemies[0], 0.9f);                      // wind-up expires: fire
+        bool fired = eProjs.size() == 1 && eProjs[0].kind == 3 && eProjs[0].src == enemies[0].netId;
+        report("T8 anchor winds up, then fires a straight tendril (kind 3, src = anchor netId)", windup && fired,
+               "windup %d projs %d", windup, (int)eProjs.size());
+
+        // a passive anchor never fires
+        resetAll();
+        wave = 6;
+        player.pos = Vec3(0, 0, 0);
+        Enemy pas = makeZombie(ZK_ANCHOR, Vec3(0, 0, 12.0f));
+        pas.passive = true;
+        pas.atkCd = 0.0f;
+        enemies.clear();
+        enemies.push_back(pas);
+        zombieThink(enemies[0], DT);
+        report("T8 passive anchor never winds up or fires", enemies[0].atkT <= 0.0f && eProjs.empty(),
+               "atkT %d projs %d", (int)(enemies[0].atkT * 100), (int)eProjs.size());
+
+        // tendril hit: root 2.5 s, 4 damage, source recorded
+        resetAll();
+        wave = 6;
+        player.pos = Vec3(0, 0, 0);
+        player.health = 100.0f;
+        player.onGround = true;
+        Enemy a2 = makeZombie(ZK_ANCHOR, Vec3(0, 0, 12.0f));
+        a2.passive = false;
+        a2.atkCd = 999.0f;
+        a2.attackT = 999.0f;
+        enemies.clear();
+        enemies.push_back(a2);
+        fireEnemyProj(Vec3(0, 1.5f, 12.0f), Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG, 30.0f);
+        eProjs.back().src = enemies[0].netId;
+        int guard = 0;
+        while (!eProjs.empty() && guard++ < 180) updateSpecials(DT);
+        bool rooted = std::fabs(player.rootT - ANCHOR_ROOT_TIME) < 0.01f && std::fabs(player.health - 96.0f) < 0.01f &&
+                      player.rootSrc == enemies[0].netId;
+        report("T8 tendril hit roots for 2.5 s and deals exactly 4", rooted,
+               "root %d hp %d", (int)(player.rootT * 10), (int)(player.health * 10));
+
+        // movement + jump blocked, looking still works
+        keys[g_set.key[ACT_FORWARD]] = true;
+        keys[g_set.key[ACT_JUMP]] = true;
+        player.onGround = true;
+        Vec3 p0 = player.pos;
+        for (int i = 0; i < 12; i++) updatePlayer(DT);
+        float moved = std::sqrt((player.pos.x - p0.x) * (player.pos.x - p0.x) + (player.pos.z - p0.z) * (player.pos.z - p0.z));
+        bool frozen = moved < 0.001f && player.vel.y < 1.0f;
+        float yaw0 = player.yaw;
+        mouseDX = 0.5f;
+        updatePlayer(DT);
+        bool canLook = std::fabs(player.yaw - yaw0) > 0.0001f;
+        keys[g_set.key[ACT_FORWARD]] = false;
+        keys[g_set.key[ACT_JUMP]] = false;
+        report("T8 rooted player cannot walk or jump, but can still look", frozen && canLook,
+               "moved %d jumpV %d look %d", (int)(moved * 1000), (int)(player.vel.y * 10), canLook);
+
+        // the root runs out after 2.5 s and leaves a 1.5 s grace period
+        int frames = 0;
+        while (player.rootT > 0.0f && frames < 600) { updateSpecials(DT); frames++; }
+        float rootTime = (float)frames * DT;
+        bool timed = std::fabs(rootTime - ANCHOR_ROOT_TIME) < 0.05f && player.rootImmuneT > 1.4f;
+        report("T8 root ends at 2.5 s and starts the 1.5 s grace period", timed,
+               "time %d grace %d", (int)(rootTime * 100), (int)(player.rootImmuneT * 100));
+
+        // a second tendril during the grace period damages but does not root again
+        player.health = 100.0f;
+        fireEnemyProj(Vec3(0, 1.5f, 12.0f), Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG, 30.0f);
+        eProjs.back().src = enemies[0].netId;
+        guard = 0;
+        while (!eProjs.empty() && guard++ < 180) updateSpecials(DT);
+        bool immuneOk = player.rootT <= 0.0f && std::fabs(player.health - 96.0f) < 0.01f;
+        report("T8 tendril during the grace period damages but does not root", immuneOk,
+               "root %d hp %d", (int)(player.rootT * 10), (int)(player.health * 10));
+
+        // killing the anchor breaks the root immediately
+        auto rootAgain = [&]() {
+            player.rootImmuneT = 0.0f;
+            player.health = 100.0f;
+            fireEnemyProj(Vec3(0, 1.5f, 12.0f), Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG, 30.0f);
+            eProjs.back().src = enemies[0].netId;
+            int g2 = 0;
+            while (!eProjs.empty() && g2++ < 180) updateSpecials(DT);
+        };
+        rootAgain();
+        bool rootedAgain = player.rootT > 2.0f;
+        enemies[0].alive = false;
+        updateSpecials(DT);
+        bool killBreak = rootedAgain && player.rootT <= 0.0f && player.rootImmuneT > 1.4f;
+        report("T8 killing the anchor breaks the root immediately", killBreak,
+               "rooted %d root %d", rootedAgain, (int)(player.rootT * 10));
+
+        // 20% of the anchor's max health breaks it, 19% does not
+        enemies[0].alive = true;
+        enemies[0].health = enemies[0].maxHealth;
+        rootAgain();
+        float mh = enemies[0].maxHealth;
+        enemies[0].health = player.rootAnchorHp0 - 0.19f * mh;
+        updateSpecials(DT);
+        bool stillRooted = player.rootT > 0.0f;
+        enemies[0].health = player.rootAnchorHp0 - 0.21f * mh;
+        updateSpecials(DT);
+        bool dmgBreak = player.rootT <= 0.0f;
+        report("T8 20% anchor damage breaks the root, 19% does not", stillRooted && dmgBreak,
+               "at19 %d at21 %d", stillRooted, dmgBreak);
+
+        // death and respawn clear the root
+        enemies[0].health = enemies[0].maxHealth;
+        rootAgain();
+        bool wasRooted = player.rootT > 0.0f;
+        killPlayer();
+        bool deathClear = wasRooted && player.rootT <= 0.0f;
+        player.rootT = ANCHOR_ROOT_TIME;                    // stale root: respawn must clear it too
+        mouseCaptured = true;                               // no window in this test: keep captureMouse(true) from clipping the real cursor
+        respawnPlayer();
+        bool respawnClear = player.rootT <= 0.0f && player.rootImmuneT <= 0.0f;
+        report("T8 death and respawn clear the root", deathClear && respawnClear,
+               "death %d respawn %d", deathClear, respawnClear);
+    }
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

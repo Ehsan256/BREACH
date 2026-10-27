@@ -17,6 +17,12 @@ const float VOLATILE_RADIUS = 5.0f;          // blast radius that damages other 
 const float VOLATILE_PLAYER_RADIUS = 4.4f;   // flat player damage radius (no falloff)
 const float VOLATILE_PLAYER_DMG = 10.0f;     // exactly 10 on REGULAR
 const float VOLATILE_ENEMY_FRAC = 0.30f;     // collateral damage as a fraction of the victim's max health
+const float ANCHOR_ROOT_TIME = 2.5f;         // tendril root duration
+const float ANCHOR_IMMUNE_TIME = 1.5f;       // grace after any root ends (prevents a perma-lock)
+const float ANCHOR_BREAK_FRAC = 0.20f;       // shooting 20% of the anchor's max health frees the player
+const float ANCHOR_CD_MIN = 6.0f;            // seconds between tendrils
+const float ANCHOR_CD_MAX = 9.0f;
+const float ANCHOR_TENDRIL_DMG = 4.0f;       // 4 on REGULAR (x difficultyDamage at fire time)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Random free point on a ring around center (host bursts, escorts, volatile / anchor / teleporter placement)
@@ -99,5 +105,31 @@ void Game::volatileBlast(Enemy& e) {
     creditKill = false;
     damageEnemy(e, 1.0e9f, false, pos);
     creditKill = true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Anchor root: countdown, early break (anchor dead / lost 20% of its max health), then the grace period [D12]
+// ---------------------------------------------------------------------------------------------------------------------
+void Game::updatePlayerRoot(float dt) {
+    if (player.rootImmuneT > 0.0f) player.rootImmuneT = std::max(0.0f, player.rootImmuneT - dt);
+    if (player.rootT <= 0.0f) return;
+
+    player.rootT -= dt;
+    const Enemy* src = nullptr;
+    for (auto& e : enemies) if (e.alive && e.netId == player.rootSrc) { src = &e; break; }
+    bool broke = !src || (player.rootAnchorHp0 - src->health >= ANCHOR_BREAK_FRAC * src->maxHealth);
+    if (broke) player.rootT = 0.0f;
+    if (player.rootT > 0.0f) return;
+
+    player.rootT = 0.0f;
+    player.rootImmuneT = ANCHOR_IMMUNE_TIME;
+    if (broke) {                                // shot free (or the anchor died): tell the player
+        audio.play(SND_UI, 0.6f, 0.0f, 1.35f);
+        HfxBanner b;
+        b.text = "BROKE FREE";
+        b.col = Vec4(0.72f, 0.45f, 1.0f, 1.0f);
+        b.t = b.maxT = 1.2f;
+        hfx.banners.push_back(b);
+    }
 }
 
