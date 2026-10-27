@@ -58,3 +58,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve);   // G22 supp
 // background); returns the number of covered pixels.
 int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba);
 void buildViewHandKatanaR(MeshBuilder& glove, MeshBuilder& sleeve);   // katana guard hand (hole centre at origin, curls around Z)
+void buildViewKnife(MeshBuilder* b);   // commando knife + baked right fist (V melee), blade toward -Z, grip toward +Z
+
+// ---- multiplayer operators (count + names in settings.h)
+void applySkinLook(EnemyLook& look, int skin);   // apply the operator material palette

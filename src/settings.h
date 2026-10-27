@@ -30,7 +30,16 @@ struct Settings {
     bool showDamageNumbers = true;  // read by the hit-feedback code
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
     int primary = -1;               // ARSENAL: weapon you deploy with (0..9), -1 = default; --weapon N overrides it for one run
+    // character
+    int skin = 0;                   // Ghost, Captain Price, Soap, Farah
 };
+
+// operator skins shared in LAN games (names for the menus, looks applied in models.cpp)
+static const int SKIN_COUNT = 4;
+inline const char* skinName(int skin) {
+    static const char* names[SKIN_COUNT] = {"GHOST", "CAPTAIN PRICE", "SOAP", "FARAH"};
+    return names[skin >= 0 && skin < SKIN_COUNT ? skin : 0];
+}
 
 extern Settings g_set;
 extern bool g_setDirty;             // true when something changed since the last save
@@ -57,6 +66,8 @@ struct MenuRow {
 };
 
 struct MenuUi {
+    bool operatorChoosing = false;
+    int operatorChoice = 0;
     int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY (solo setup), 2 MULTIPLAYER, 3 SETTINGS
     int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS
     int row = 0;                    // selected row (-1 = tab bar on the settings page)

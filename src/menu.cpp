@@ -19,7 +19,7 @@ enum RowId {
     RID_SENS, RID_INVERT, RID_RESETKEYS,
     RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
     RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_FPS,
-    RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD,
+    RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD, RID_SKIN,
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_KEY0 = 100
 };
@@ -85,6 +85,27 @@ static Texture& logoTexture() {
     }
     return logoTex;
 }
+
+// The reference portraits are selection artwork; in-match operators use sculpted meshes.
+static Texture& operatorTexture() {
+    static Texture tex;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        const char* paths[] = {"assets/operators/operators.png", "../assets/operators/operators.png"};
+        for (auto path : paths) if (!tex.id) tex = loadTextureFile(path, false, true);
+    }
+    return tex;
+}
+struct OperatorLayout {
+    float x, y, w, h, gap;
+    OperatorLayout(float W, float H) : x(W*.04f), y(H*.21f), w(W*.22f), h(H*.53f), gap(W*.0133333f) {}
+    int hit(float mx, float my) const {
+        if (my < y || my > y+h) return -1;
+        for(int i=0;i<SKIN_COUNT;i++) if(mx >= x+i*(w+gap) && mx < x+i*(w+gap)+w) return i;
+        return -1;
+    }
+};
 
 // slider helpers (pure settings access)
 static void sliderRange(int id, float& lo, float& hi, float& step) {
@@ -162,6 +183,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_CHSIZE, "CROSSHAIR SIZE", b, KIND_SLIDER, frac(RID_CHSIZE));
                 add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
+                add(RID_SKIN, "MULTIPLAYER CHARACTER", skinName(g_set.skin), KIND_BUTTON);
                 break;
         }
         add(RID_BACK, "BACK", "", KIND_BUTTON);
@@ -187,8 +209,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;
         case PG_MULTI: {
             add(RID_ROLE, "ROLE", netChoice == 2 ? "JOIN" : "HOST", KIND_CHOICE);
+            add(RID_SKIN, "CHARACTER", skinName(g_set.skin), KIND_BUTTON);
             std::string av = "-";
-            if (netChoice == 2) av = joinIp.empty() ? "AUTO - SEARCH THE LAN" : joinIp + (((int)(gameTime * 2.0f) % 2) && mu.row == 1 ? "_" : "");
+            if (netChoice == 2) av = joinIp.empty() ? "AUTO - SEARCH THE LAN" : joinIp + (((int)(gameTime * 2.0f) % 2) && mu.row == 2 ? "_" : "");
             add(RID_ADDR, "HOST ADDRESS", av, KIND_TEXT, 0, netChoice == 2);
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             add(RID_MAP, "MAP", MAP_NAMES[(int)mapIndex], KIND_CHOICE);
@@ -222,6 +245,7 @@ void Game::menuGo(int page) {
 }
 
 void Game::menuSetRole(int role) {
+    net.setLocalSkin(g_set.skin);
     netChoice = role;
     net.leave();
     netAutoDeploy = false;
@@ -283,6 +307,12 @@ void Game::menuAdjust(int id, int dir) {
         case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
         case RID_DMGNUM: g_set.showDamageNumbers = !g_set.showDamageNumbers; g_setDirty = true; break;
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
+        case RID_SKIN:
+            g_set.skin = (g_set.skin + dir + SKIN_COUNT) % SKIN_COUNT;
+            g_setDirty = true;
+            menuNotice = "CHARACTER: " + std::string(skinName(g_set.skin)) + " - OTHER PLAYERS SEE THIS LOOK";
+            menuNoticeT = 4.0f;
+            break;
         default: {
             float* p = sliderPtr(id);
             if (p) {
@@ -307,6 +337,10 @@ void Game::menuActivate(int id) {
         return;
     }
     switch (id) {
+        case RID_SKIN:
+            mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
+            snd(SND_UI_CLICK, .5f);
+            return;
         case RID_PLAY:
             netChoice = 0; net.leave(); netAutoDeploy = false;
             menuGo(PG_PLAY);
@@ -404,7 +438,7 @@ void Game::updateMenu(float dt) {
 
     // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
     if (net.active()) net.update(gameTime);
-    if (netAutoDeploy && net.status() == NET_READY) {
+    if (netAutoDeploy && net.status() == NET_READY && !mu.operatorChoosing) {
         netAutoDeploy = false;
         deploy();
         return;
@@ -416,7 +450,7 @@ void Game::updateMenu(float dt) {
         net.leave();
         if (mu.page != PG_MULTI) netChoice = 0;
     }
-    if (net.isHost() && net.peerCount() > 1) {   // a friend joined while we sat in the menu: drop in together
+    if (net.isHost() && net.peerCount() > 1 && !mu.operatorChoosing) {   // finish operator selection before deploying
         deploy();
         return;
     }
@@ -439,6 +473,27 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     mu.pageT += dt;
     mu.flash = std::max(0.0f, mu.flash - dt);
     if (menuNoticeT > 0) menuNoticeT -= dt;
+
+    if (mu.operatorChoosing) {
+        OperatorLayout cards(W,H);
+        if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + SKIN_COUNT - 1) % SKIN_COUNT;
+        if (pressed[VK_RIGHT] || pressed['D']) mu.operatorChoice = (mu.operatorChoice + 1) % SKIN_COUNT;
+        for(int i=0;i<SKIN_COUNT;i++) if(pressed['1'+i]) mu.operatorChoice=i;
+        int hit = cards.hit(mu.mx,mu.my);
+        if (pressed[VK_LBUTTON] && hit >= 0) { mu.operatorChoice=hit; snd(SND_UI_CLICK,.5f); }
+        bool buttons = pressed[VK_LBUTTON] && mu.my >= H*.84f && mu.my <= H*.91f &&
+            ((mu.mx >= W*.20f && mu.mx <= W*.47f) || (mu.mx >= W*.53f && mu.mx <= W*.80f));
+        if (pressed[VK_RETURN] || pressed[VK_SPACE] || (buttons && mu.mx >= W*.5f)) {
+            g_set.skin = mu.operatorChoice; g_setDirty = true; settingsSave();
+            net.setLocalSkin(g_set.skin);
+            mu.operatorChoosing = false; snd(SND_UI_CLICK,.6f);
+        } else if (pressed[VK_ESCAPE] || (buttons && mu.mx < W*.5f)) {
+            mu.operatorChoosing = false; snd(SND_UI_CLICK,.4f);
+        }
+        return;
+    }
+
+
 
     const bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
     const int style = settingsView ? 2 : ((!pauseCtx && (mu.page == PG_PLAY || mu.page == PG_MULTI)) ? 1 : 0);
@@ -550,7 +605,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         if (cur && cur->enabled && (enter || space)) {
             int id = cur->id;
             mu.flash = 0.22f; mu.flashY = L.py + mu.row * L.rh;
-            if (style == 1 && enter) menuActivate(id == RID_BACK ? RID_BACK : RID_DEPLOY);   // fast deploy like before
+            if (style == 1 && enter && id != RID_SKIN) menuActivate(id == RID_BACK ? RID_BACK : RID_DEPLOY);   // fast deploy like before
             else if (cur->kind == KIND_SLIDER || cur->kind == KIND_TEXT) {}
             else menuActivate(id);
             return;
@@ -606,6 +661,38 @@ void Game::drawPause() { menuDraw(true); }
 void Game::menuDraw(bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalDraw(); return; }
     const float W = (float)width, H = (float)height;
+    if (mu.operatorChoosing) {
+        OperatorLayout cards(W,H);
+        hud.rect(0,0,W,H,Vec4(.012f,.018f,.025f,.97f));
+        hud.centered(fontBig,W*.5f,H*.065f,.85f,Vec4(.93f,.96f,1,1),"CHOOSE YOUR OPERATOR");
+        hud.centered(fontSmall,W*.5f,H*.145f,.48f,Vec4(.57f,.70f,.77f,1),"MULTIPLAYER  /  APPEARANCE ONLY");
+        Texture& portraits = operatorTexture();
+        const float left[] = {20,401,779,1156}, right[] = {382,760,1137,1515};
+        const char* details[] = {"SKULL MASK / COMMS HEADSET", "BOONIE HAT / BEARD", "MOHAWK / ASSAULT GEAR", "HEAD WRAP / DESERT GEAR"};
+        for(int i=0;i<SKIN_COUNT;i++) {
+            float x=cards.x+i*(cards.w+cards.gap), y=cards.y;
+            bool on=i==mu.operatorChoice;
+            Vec4 line=on?Vec4(.25f,.78f,1,1):Vec4(.20f,.26f,.30f,1);
+            hud.rect(x-3,y-3,cards.w+6,cards.h+6,line);
+            hud.rect(x,y,cards.w,cards.h,Vec4(.025f,.035f,.045f,1));
+            if(portraits.id) {
+                hud.setTextureRGBA(portraits.id);
+                hud.rectTex(x,y,cards.w,cards.h*.77f,left[i]/1536.f,135.f/1024.f,right[i]/1536.f,650.f/1024.f,Vec4(1,1,1,on?1.f:.76f));
+                hud.setTexture(hud.whiteTex);
+            }
+            float scale=std::min(.62f, cards.w/(fontSmall.measure(skinName(i),1)+20));
+            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.81f,scale,Vec4(.94f,.96f,1,1),skinName(i));
+            float ds=std::min(.34f,cards.w/(fontSmall.measure(details[i],1)+16));
+            hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,ds,Vec4(.58f,.71f,.78f,1),details[i]);
+            if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
+        }
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),"ARROWS OR 1-4 TO CHOOSE  /  ENTER TO CONFIRM");
+        hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
+        hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
+        hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");
+        hud.centered(fontSmall,W*.665f,H*.857f,.52f,Vec4(.92f,.97f,1,1),"CONFIRM OPERATOR");
+        return;
+    }
     const float cx = W * 0.5f, t = gameTime;
     const bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
     const int style = settingsView ? 2 : ((!pauseCtx && (mu.page == PG_PLAY || mu.page == PG_MULTI)) ? 1 : 0);

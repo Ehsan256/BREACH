@@ -109,7 +109,7 @@ int Game::pickEnemyType() {
 }
 
 void Game::applyEnemyType(Enemy& e, int type) {
-    if (type <= 0 || type >= ET_COUNT) { e.type = ET_RIFLEMAN; return; }
+    if (type <= 0 || type >= ET_COUNT) { e.type = 0; return; }
     const EnemyTypeDef& d = TYPES[type];
     e.type = type;
     e.scale = enemyScaleFor(type, false, 0);
@@ -1196,12 +1196,13 @@ void Game::enemyDebugLineup() {
     if (GetEnvironmentVariableA("MW4_GROUNDTEST", buf, sizeof(buf)) > 0) enemyPoseGroundTest();
     if (GetEnvironmentVariableA("MW4_LINEUP", buf, sizeof(buf)) == 0) return;
     // tokens: "3" soldier type 3, "z4" zombie kind 4; optional "@x:z[:yawDeg]" explicit position, trailing "k" = kill it right away (corpse test)
-    struct Item { bool zombie = false; int kind = 0; bool at = false; float x = 0, z = 0, yaw = 0; bool kill = false, tele = false; int proj = -1; };
+    struct Item { bool zombie = false; int op = -1; int kind = 0; bool at = false; float x = 0, z = 0, yaw = 0; bool kill = false, tele = false; int proj = -1; };
     std::vector<Item> items;
     for (char* tok = strtok(buf, ","); tok; tok = strtok(nullptr, ",")) {
         Item it;
         char* p = tok;
         if (*p == 'z' || *p == 'Z') { it.zombie = true; p++; }
+        if (*p == 'o') { it.op = clampInt(atoi(p + 1), 0, SKIN_COUNT - 1); p++; }
         it.kind = atoi(p);
         char* a = strchr(p, '@');
         if (a) {
@@ -1261,6 +1262,7 @@ void Game::enemyDebugLineup() {
             static const int lf[6] = { 0, 1, 2, 3, 4, 5 };
             e.faceId = e.type == ET_BOSS ? 19 : lf[i % 6];
         }
+        if (items[i].op >= 0) { e.operatorId = items[i].op; e.type = 0; }
         if (items[i].tele) { e.tele = 0.85f; e.atkAim = (freecam ? freecamPos : player.pos) + Vec3(0.3f, -0.2f, 0); e.swell = items[i].zombie ? 0.8f : 0.0f; }
         enemies.push_back(e);
     }

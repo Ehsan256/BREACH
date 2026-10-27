@@ -10,6 +10,7 @@
 #include <algorithm>
 
 using namespace mp;
+#include "models_operators.h"
 
 namespace {
 
@@ -21,6 +22,8 @@ enum Part {
     P_PLATES, P_THIGHPLATE, P_SHINPLATE,                                               // heavy / boss / tank armor (torso / thigh / shin space)
     P_HG_HEAVY, P_HG_BOSS, P_HG_SNIPER, P_HG_RUSHER, P_HG_MEDIC,                       // head gear (head space)
     P_BODY_SNIPER, P_BODY_MEDIC, P_BODY_RUSHER, P_BODY_BOSS, P_ZSPIT, P_ZEXPL,         // torso extras
+    P_OP_GHOST, P_OP_PRICE, P_OP_SOAP, P_OP_FARAH,
+    P_OP_PELVIS, P_OP_TORSO, P_OP_UARM, P_OP_FARM, P_OP_THIGH, P_OP_SHIN, P_OP_BOOT,
     P_COUNT
 };
 
@@ -409,6 +412,9 @@ void buildEnemyMeshes() {
         ellipsoid(AX, T(0, 0.12f, -0.285f), Vec3(0.065f, 0.065f, 0.035f), W, 12, 8);
     }
 
+    for (int op = 0; op < SKIN_COUNT; op++) buildOperatorHead(mb[P_OP_GHOST + op], op);
+    for (int part = 0; part < 7; part++) buildOperatorBody(mb[P_OP_PELVIS + part], part);
+
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
             if (!mb[p][s].indices.empty()) {
@@ -581,6 +587,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     buildEnemyMeshes();
     Ctl c = makeCtl(e, time);
     EnemyLook L = enemyLookForEnemy(e);
+    const int op = e.operatorId;
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
     const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
     const GunDef gd = gunFor(c.type, c.zombie);
@@ -590,8 +597,25 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
 
     auto emit = [&](const Mat4& m, int part, int skipSlots = 0) {
         if (!cb) return;
+        Mat4 model = m;
+        if (op >= 0 && op < SKIN_COUNT) {
+            // Tailored armor and anatomically sized limbs keep the operators human in silhouette.
+            if (part == P_TORSO || part == P_PELVIS) model = m * scaleM(op == 3 ? .79f : .88f, 1, .87f);
+            if (part == P_UARM || part == P_FARM || part == P_THIGH || part == P_SHIN)
+                model = m * scaleM(op == 3 ? .82f : .92f, 1, .92f);
+            switch(part) {
+            case P_PELVIS: part=P_OP_PELVIS; break;
+            case P_TORSO: part=P_OP_TORSO; break;
+            case P_UARM: part=P_OP_UARM; break;
+            case P_FARM: part=P_OP_FARM; break;
+            case P_THIGH: part=P_OP_THIGH; break;
+            case P_SHIN: part=P_OP_SHIN; break;
+            case P_BOOT: part=P_OP_BOOT; break;
+            default: break;
+            }
+        }
         for (int s = 0; s < SL_COUNT; s++)
-            if (g_parts[part][s].indexCount && !(skipSlots & (1 << s))) (*cb)(m, part * SL_COUNT + s);
+            if (g_parts[part][s].indexCount && !(skipSlots & (1 << s))) (*cb)(model, part * SL_COUNT + s);
     };
 
     // ---------------- root (death: pivot about the feet)
@@ -782,7 +806,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     // Scale the head, helmet, type gear and face together about the neck attachment.
     Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
-    {
+    if (op >= 0 && op < SKIN_COUNT) emit(headM, P_OP_GHOST + op);
+    else {
         int skip = 0;           // soft cap / bandana types drop the helmet
         if (!c.zombie && (c.type == ET_SNIPER || c.type == ET_RUSHER)) skip = (1 << SL_HELM) | (1 << SL_GEAR);
         emit(headM, P_HEAD, skip);
@@ -797,7 +822,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             }
         }
     }
-    if (faceFallback) emit(headM, P_FACEFALL);
+    if (faceFallback && op < 0) emit(headM, P_FACEFALL);
     if (headOut) *headOut = headM;
     if (!cb && !muzzleOut) return;
 
@@ -848,7 +873,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // ---------------- arms (2-bone IK onto the weapon; flung limp on death)
     for (int side = 0; side < 2; side++) {
         float sg = side == 0 ? 1.0f : -1.0f;   // +X = right
-        Vec3 S = torsoM.transformPoint(Vec3(sg * 0.245f, 0.40f, 0.0f));
+        Vec3 S = torsoM.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
         Vec3 pole = torsoM.transformDir(Vec3(sg * 0.55f, -1.0f, 0.35f));
         Vec3 grip, curlAxis;
         if (side == 0) {
@@ -1046,7 +1071,21 @@ EnemyLook enemyLookForEnemy(const Enemy& e) {
         break;
     default: break;
     }
+    if (e.operatorId >= 0) applySkinLook(L, e.operatorId);
     return L;
+}
+
+// Four reference operators, with independent palettes and modeled head silhouettes.
+void applySkinLook(EnemyLook& L, int skin) {
+    const int id = skin >= 0 && skin < SKIN_COUNT ? skin : 0;
+    static const Vec3 uniform[4] = {Vec3(.12f,.14f,.16f), Vec3(.25f,.27f,.17f), Vec3(.19f,.23f,.27f), Vec3(.33f,.28f,.19f)};
+    static const Vec3 skinTone[4] = {Vec3(.57f,.43f,.33f), Vec3(.62f,.46f,.34f), Vec3(.60f,.43f,.31f), Vec3(.56f,.37f,.24f)};
+    L.col[SL_UNI] = uniform[id]; L.col[SL_UNI2] = uniform[id] * .85f;
+    L.col[SL_VEST] = uniform[id] * .60f; L.col[SL_HELM] = uniform[id] * 1.15f;
+    L.col[SL_SKIN] = skinTone[id] * .60f; L.col[SL_GEAR] = Vec3(.065f,.063f,.052f);
+    L.col[SL_BOOT] = Vec3(.075f,.064f,.050f); L.col[SL_GLOVE] = Vec3(.09f,.085f,.07f);
+    L.col[SL_ACCENT] = Vec3(1,1,1); // facial detail colors live in the modeled vertices
+    L.bulk = id == 3 ? .94f : 1.0f; L.pack = 0;
 }
 
 Vec3 enemyMuzzleWorld(const Enemy& e, float time) {

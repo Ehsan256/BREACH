@@ -74,14 +74,25 @@ float easeOutBack(float u) {
     return 1.0f + c3 * x * x * x + c1 * x * x;
 }
 
+// keyframed view pose (position + euler rotation), used by the melee knife animation
+struct VmPose { Vec3 p; float rx, ry, rz; };
+VmPose lerpPose(const VmPose& a, const VmPose& b, float t) {
+    VmPose r;
+    r.p = lerp(a.p, b.p, t);
+    r.rx = lerpf(a.rx, b.rx, t);
+    r.ry = lerpf(a.ry, b.ry, t);
+    r.rz = lerpf(a.rz, b.rz, t);
+    return r;
+}
+
 // ------------------------------------------------------------------ per weapon geometry
 struct Tune { Vec3 hip, ads; float scale, rotY, rotZ, rotX; };
 
 Tune tuneFor(int w) {
     // ADS positions put the sight line on the view axis: x = 0, y = -(sight height * scale), z = eye relief - sight z * scale
-    //   M4  red dot lens centre y 0.130, rear lens z -0.4225        G22 top of front/rear sight y 0.0715, rear sight z -0.150
+    //   M4  3x ocular centre y 0.150, rear lens z -0.362        G22 top of front/rear sight y 0.0715, rear sight z -0.150
     //   M134 front blade (0.030, 0.101, -0.58)                      M24 scope axis y 0.125, ocular z -0.325
-    Tune t{Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.1144f, 0.072f), 0.88f, 0.30f, -0.045f, 0.0f};
+    Tune t{Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.1320f, 0.105f), 0.88f, 0.30f, -0.045f, 0.0f};
     if (w == 1) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
     else if (w == 2) t = {Vec3(0.40f, -0.36f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
     else if (w == 3) t = {Vec3(0.35f, -0.30f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
@@ -542,6 +553,9 @@ void Game::buildViewmodelExtras() {
         buildViewMagazine(m, w);
         vmMag[w] = m.build();
     }
+    MeshBuilder glass;
+    glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0369f,48,Vec3(1,1,1),.05f);
+    vmM4Glass = glass.build();
     MeshBuilder g, s;
     buildViewHandPistol(g, s);
     vmHandG22 = g.build();
@@ -550,6 +564,11 @@ void Game::buildViewmodelExtras() {
     buildViewHandKatanaR(kg, ks);
     vmHandKR = kg.build();
     vmHandKRSleeve = ks.build();
+    {
+        MeshBuilder kb[VMM_COUNT];
+        buildViewKnife(kb);              // models_weapons.cpp: commando knife + baked right fist
+        for (int i = 0; i < VMM_COUNT; i++) vmKnife[i] = kb[i].build();
+    }
 }
 
 // ---------------------------------------------------------------- reload control
@@ -606,7 +625,7 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
-    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon) return;
+    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon || meleeTimer > 0) return;
     if (weapons[curWeapon].switchTimer > 0.28f) return;
     cancelReload();                     // ammo stays exactly as it was (or as committed)
     lastWeapon = curWeapon;
@@ -857,6 +876,13 @@ void Game::updateViewmodel(float dtIn) {
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
     }
+
+    vm.knifeVis = 0.0f;
+    if (vm.dbgFlags & (16 | 32)) vm.knifeSlash = (vm.dbgFlags & 32) != 0;
+    if (vm.dbgFlags & 16)                                   // frozen stab preview (MW4_VMDBG=knife[:0..1])
+        meleeTimer = MELEE_TIME * (1.0f - (vm.dbgMeleeF >= 0.0f ? vm.dbgMeleeF : 0.48f));
+    if (vm.dbgFlags & 32)                                   // frozen slash preview (MW4_VMDBG=knife2)
+        meleeTimer = MELEE_TIME * (1.0f - (vm.dbgMeleeF >= 0.0f ? vm.dbgMeleeF : 0.58f));
     if (meleeTimer > 0.0f && wi == 4 && meleeStage <= 2) {
         // Katana swings: both hands ride the handle, so everything below moves the whole sword. Each swing = a short wind-up (blade
         // goes back / up), the strike (peak at ~50 % of the swing) and a slow settle back to the ready stance (recovery).
@@ -880,15 +906,34 @@ void Game::updateViewmodel(float dtIn) {
         P.v[HRZ] += roll * 0.30f * strike;                    // wrist roll of the pommel hand (rotation about the handle axis keeps it on the tsuka)
         vm.katanaStrike = strike; vm.katanaRoll = roll;
     } else if (meleeTimer > 0.0f) {
-        float k = 1.0f - meleeTimer / std::max(meleeDur, 0.01f);
-        float s = std::sin(clampf(k, 0.0f, 1.0f) * PI);
-        if (meleeStage == 1) {            // katana back-slash: opposite diagonal
-            pos.x += s * 0.20f; pos.y += s * 0.03f; rotZ -= s * 1.05f; rotX -= s * 0.32f; rotY += s * 0.22f;
-        } else if (meleeStage == 2) {     // overhead finisher
-            pos.y -= s * 0.17f; pos.z -= s * 0.12f; rotX -= s * 1.20f; rotZ += s * 0.18f;
-        } else {                          // cold slash / quick knife
-            pos.x -= s * 0.18f; pos.y += s * 0.04f; rotZ += s * 1.15f; rotX -= s * 0.25f;
+        // commando knife: the equipped gun dips out of the way, the knife hand slashes / stabs
+        float k = clampf(1.0f - meleeTimer / MELEE_TIME, 0.0f, 1.0f);
+        // equipped gun lowered off screen while the knife is up
+        float drop = sm01(k / 0.16f) * (1.0f - sm01((k - 0.72f) / 0.26f));
+        pos.x += drop * 0.36f; pos.y -= drop * 0.68f; pos.z += drop * 0.20f;
+        rotZ += drop * 0.55f; rotX += drop * 0.75f; rotY += drop * 0.30f;
+        // knife keyframes: hide -> cocked -> strike -> follow-through -> hide
+        static const VmPose hide{Vec3(0.52f, -0.80f, -0.38f), 1.25f, -0.55f, -2.30f};
+        VmPose cock, strike, follow;
+        if (vm.knifeSlash) {     // diagonal slash: raised high right, sweeping down across to the left
+            cock   = {Vec3(0.40f, 0.06f, -0.34f), -0.55f, -0.45f, -0.55f};
+            strike = {Vec3(-0.14f, -0.26f, -0.48f), 0.30f, 0.15f, -2.05f};
+            follow = {Vec3(-0.22f, -0.34f, -0.42f), 0.44f, 0.24f, -2.45f};
+        } else {                 // straight stab: cocked at the shoulder, thrust into the centre
+            cock   = {Vec3(0.35f, -0.15f, -0.32f), 0.42f, -0.30f, -1.15f};
+            strike = {Vec3(0.05f, -0.13f, -0.56f), -0.12f, -0.16f, -1.35f};
+            follow = {Vec3(-0.03f, -0.19f, -0.50f), 0.02f, -0.28f, -1.52f};
         }
+        VmPose kp;
+        if (k < 0.26f)      kp = lerpPose(hide, cock, sm01(k / 0.26f));
+        else if (k < 0.42f) kp = cock;                                      // hold the wind-up
+        else if (k < 0.56f) kp = lerpPose(cock, strike, sm01((k - 0.42f) / 0.14f));
+        else if (k < 0.74f) kp = lerpPose(strike, follow, sm01((k - 0.56f) / 0.18f));
+        else                kp = lerpPose(follow, hide, sm01((k - 0.74f) / 0.26f));
+        vm.knifeVis = 1.0f;
+        vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) *
+                    Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.0f, 1.0f, 1.0f));
+
     }
 
     // ---- weapon inspect (I): the gun turns in the hand, nothing else. Any action ends it.
@@ -1120,6 +1165,24 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set3f("uBaseColor", gunTint);
     if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
 
+    // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
+    if (vm.knifeVis > 0.0f) {
+        vmShader.set3f("uBaseColor", 1, 1, 1);
+        for (int i = 0; i < VMM_COUNT; i++) {
+            if (!vmKnife[i].indexCount) continue;
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, matMaps[vmMap[i]].normal.id);
+            vmShader.set1i("uUseNormal", matMaps[vmMap[i]].normal.id ? 1 : 0);
+            vmShader.set1f("uRough", vmRough[i]);
+            vmShader.setMat4("uModel", DV * vm.knifeM);
+            vmKnife[i].draw();
+        }
+    }
+
+    vmShader.set3f("uBaseColor", gunTint);
+
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
     if (wi == 0) {
@@ -1141,7 +1204,8 @@ void Game::drawViewmodel(const Mat4& proj) {
         Mat4 bm = model * Mat4::translation(Vec3(0.0f, 0.022f, -0.50f + vm.boltBack * 0.10f)) * Mat4::rotationZ(vm.boltRot * 1.25f);
         drawPart(vmExtra[3], bm, texMetal.id, 0.30f);
     }
-    if (wi == 7 && vmExtra[7].indexCount) {
+    const Mesh& opticGlass = wi == 0 ? vmM4Glass : vmExtra[7];
+    if ((wi == 0 || wi == 7) && opticGlass.indexCount) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
         GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -1149,7 +1213,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         glDisable(GL_CULL_FACE);
         glDepthMask(GL_FALSE);
         vmShader.set1i("uGlass", 1);
-        drawPart(vmExtra[7], model, texWhite.id, .05f);
+        drawPart(opticGlass, model, texWhite.id, .05f);
         vmShader.set1i("uGlass", 0);
         glDepthMask(GL_TRUE);
         if (wasCull) glEnable(GL_CULL_FACE);
@@ -1205,7 +1269,7 @@ void Game::updateAds(float dt) {
     // scope view (sniper): enters at ~78 % of the transition, leaves below 60 %
     bool was = vm.scoped;
     const int optic = opticNow();
-    int style = def.kind == 0 ? (optic == OPT_ACOG ? 1 : (optic == OPT_SCOPE ? 2 : 0)) : 0;   // ACOG = 2.4x lens (M4 stock), scope = M24 sniper scope
+    int style = def.kind == 0 && optic == OPT_SCOPE ? 2 : 0;   // only the M24 scope is a full-screen overlay; the M4 ACOG is a mounted 3x optic
     vm.scoped = style > 0 && aiming && !w.reloading && w.switchTimer <= 0.0f &&
                 vm.rechamberT <= 0.0f && adsE >= (was ? 0.60f : 0.78f);
     if (vm.scoped) vm.scopeStyle = style;
@@ -1218,7 +1282,8 @@ void Game::updateAds(float dt) {
     // FOV: hip value keeps the sprint kick, zoom value is per weapon (8x step on the sniper)
     float baseT = g_set.fov + (player.sprinting ? 4.0f : 0.0f);   // hip FOV from the settings
     float zt = def.adsFov;
-    if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;     // ACOG: ~2.5x narrower than hip
+    if (def.kind == 0 && optic == OPT_ACOG && curWeapon == 0) zt = rad2deg(2.0f * std::atan(std::tan(deg2rad(g_set.fov)*.5f) / 3.0f)); // true 3x angular magnification (mounted optic)
+    else if (def.kind == 0 && optic == OPT_ACOG) zt = 34.0f;
     if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
     if (dbg) { vm.fovBase = 80.0f; vm.zoomFov = zt; }
     else {
@@ -1281,71 +1346,20 @@ void Game::drawAdsOverlay() {
         hud.setTexture(vm.dotTex);
         hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
     }
+    // The M4 reticle sits inside its physical ocular; the receiver and optic remain visible.
+    if (curWeapon == 0 && adsE > .90f && scopeFade < .01f) {
+        float alpha=adsCurve((adsE-.90f)/.10f), r=H*.010f;
+        Vec4 red(1,.13f,.08f,alpha*.95f), ink(.025f,.025f,.025f,alpha*.8f);
+        hud.line(cx,cy,cx-r,cy+r,1.7f,red);
+        hud.line(cx,cy,cx+r,cy+r,1.7f,red);
+        for(int i=0;i<3;i++) {
+            float y=cy+r*(2.0f+i*1.3f), half=r*(.75f-i*.17f);
+            hud.line(cx-half,y,cx+half,y,1.1f,ink);
+        }
+        hud.line(cx,cy+r*1.8f,cx,cy+r*5.0f,1.1f,ink);
+    }
     if (scopeFade <= 0.001f) return;
     float f = scopeFade;
-
-    if (vm.scopeStyle == 1) {
-        // ---------------- M4: ACOG-style lens. Zoomed world stays visible, the surround is dimmed, rim + lit chevron reticle.
-        if (!vm.acogTex) {
-            vm.acogTex = makeMaskTex(1024, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                float edge = smoothstepf(0.992f, 0.998f, r);
-                float v = smoothstepf(0.70f, 0.99f, r);
-                return v * v * 0.30f + (1.0f - v * v * 0.30f) * edge;
-            });
-            vm.ringTex = makeMaskTex(1024, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                return smoothstepf(0.955f, 0.962f, r) * (1.0f - smoothstepf(0.992f, 0.998f, r));
-            });
-            vm.discTex = makeMaskTex(256, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                return 1.0f - smoothstepf(0.96f, 0.99f, r);
-            });
-            vm.dotTex = makeMaskTex(64, [](float nx, float ny) {
-                float r = std::sqrt(nx * nx + ny * ny);
-                float core = 1.0f - smoothstepf(0.10f, 0.16f, r);
-                float glow = std::exp(-(r * r) / (0.20f * 0.20f)) * 0.55f;
-                return std::max(core, glow) * (1.0f - smoothstepf(0.85f, 1.0f, r));
-            });
-        }
-        float R = H * 0.40f;
-        Vec4 dim(0.0f, 0.0f, 0.0f, 0.58f * f);
-        hud.rect(0, 0, cx - R, H, dim);
-        hud.rect(cx + R, 0, W - cx - R, H, dim);
-        hud.rect(cx - R, 0, 2 * R, cy - R, dim);
-        hud.rect(cx - R, cy + R, 2 * R, H - cy - R, dim);
-        hud.setTexture(vm.acogTex);
-        hud.rectTex(cx - R, cy - R, 2 * R, 2 * R, 0, 0, 1, 1, dim);
-        // glass: faint cool tint + a soft reflection near the upper left of the lens
-        hud.setTexture(vm.discTex);
-        hud.rectTex(cx - R, cy - R, 2 * R, 2 * R, 0, 0, 1, 1, Vec4(0.35f, 0.62f, 0.60f, 0.05f * f));
-        hud.setTexture(texSoft.id);
-        hud.rectTex(cx - R * 0.72f, cy - R * 0.80f, R * 0.60f, R * 0.40f, 0, 0, 1, 1, Vec4(0.80f, 0.92f, 1.0f, 0.07f * f));
-        // metal rim
-        hud.setTexture(vm.ringTex);
-        hud.rectTex(cx - R, cy - R, 2 * R, 2 * R, 0, 0, 1, 1, Vec4(0.05f, 0.05f, 0.055f, 1.0f * f));
-
-        // reticle: thin black stadia, lit red chevron whose tip is the exact aim point, dot at the tip
-        Vec4 ink(0.02f, 0.02f, 0.02f, 0.80f * f);
-        float th = 1.3f, in0 = 0.09f * R, out0 = 0.93f * R;
-        hud.rect(cx - out0, cy - th * 0.5f, out0 - in0, th, ink);
-        hud.rect(cx + in0, cy - th * 0.5f, out0 - in0, th, ink);
-        hud.rect(cx - th * 0.5f, cy - out0, th, out0 - in0, ink);
-        hud.rect(cx - th * 0.5f, cy + 0.42f * R, th, out0 - 0.42f * R, ink);
-        for (int i = 0; i < 3; i++) {                                                // range ticks under the chevron
-            float yy = cy + (0.46f + i * 0.14f) * R, hw = (0.06f - i * 0.012f) * R;
-            hud.rect(cx - hw, yy - th * 0.5f, 2 * hw, th, ink);
-        }
-        Vec4 red(1.0f, 0.13f, 0.09f, 0.95f * f), glow(1.0f, 0.10f, 0.06f, 0.22f * f);
-        float lx = 0.13f * R, ly = 0.17f * R;
-        hud.line(cx, cy, cx - lx, cy + ly, 8.0f, glow);
-        hud.line(cx, cy, cx + lx, cy + ly, 8.0f, glow);
-        hud.line(cx, cy, cx - lx, cy + ly, 2.8f, red);
-        hud.line(cx, cy, cx + lx, cy + ly, 2.8f, red);
-        hud.setTexture(vm.dotTex);
-        hud.rectTex(cx - 8, cy - 8, 16, 16, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * f));
-        return;
-    }
 
     // ---------------- M24: full-screen sniper scope
     float R = H * 0.49f;                               // lens circle fitted to the screen height

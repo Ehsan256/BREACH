@@ -107,6 +107,7 @@ static inline float weaponPartMul(const WeaponDef& d, float rayMult) {
     if (rayMult < 0.9f) return d.limbMul;
     return rayMult;
 }
+static const float MELEE_TIME = 0.5f;   // seconds the V-knife stab / katana slash takes (viewmodel + gameplay share it)
 
 struct PlayerState {
     Vec3 pos{0, 0, 25};
@@ -194,6 +195,7 @@ struct Enemy {
     bool passive = false;
     float muzzleFlash = 0;
     int faceId = 0;
+    int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
     int targetId = -1;
     int netId = 0;
     bool zombie = false;
@@ -322,9 +324,15 @@ struct ViewmodelState {
     float swayPX = 0, swayPY = 0;             // reticle sway already applied to the aim
     unsigned scopeTex = 0;                    // hard-edged lens mask (sniper)
     unsigned acogTex = 0, ringTex = 0, dotTex = 0, discTex = 0;   // M4 ACOG lens: dim surround, rim, lit dot, glass
-    int   scopeStyle = 0;                     // 1 = ACOG (M4), 2 = full-screen sniper scope; kept while it fades out
+    int   scopeStyle = 0;                     // 2 = full-screen M24 sniper scope; kept while it fades out
     float pumpBack = 0;                       // SPAS fore-end travel (0..1), driven by the shot cooldown / reload
     bool  pumpSnd1 = false, pumpSnd2 = false; // pump sounds already played for this shot
+    // ---- commando knife melee (V): the equipped gun lowers away, the knife hand slashes, everything recovers
+    Mat4  knifeM;                             // knife + baked right fist, view space
+    float knifeVis = 0;                       // 0..1 draw blend of the commando knife (1 while the swing is up)
+    bool  knifeSnd = false;                   // strike whoosh already played for this swing
+    bool  knifeSlash = false;                 // alternate straight stab / diagonal slash swings
+    float dbgMeleeF = -1;                     // MW4_VMDBG=knife:f frozen swing fraction override (screenshots)
     float dbgAds = -1;                        // MW4_ADS=0..1 forces the ADS progress (screenshots)
     float inspectT = 0;                       // weapon inspect (I): seconds into the idle rotate, 0 = off
     Mat4  handMR, sleeveMR;                   // katana guard-side (right) hand + sleeve, view space (separate meshes so the arm follows with IK)
@@ -500,6 +508,7 @@ private:
     float adsDurationBase(int w) const;
     void throwGrenade();
     void melee();
+    void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
     void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee = false);
     void damagePlayer(float dmg, const Vec3& source);
@@ -683,6 +692,7 @@ private:
     int   katanaChain = 0;   // landed hits in the current chain (0 -> slash, 1 -> back-slash, 2 -> finisher)
     float katanaChainT = 0;  // combo window; the chain resets when it reaches 0
     int   wheelQueue = 0;    // mouse-wheel notches waiting to be applied (WndProc -> updateWeapons)
+    bool meleeStruck = false;
     float scopeFade = 0;     // 0..1 optic overlay fade (lags adsT for a smooth scope-in)
     // ---- weapon overhaul (plan 1.2 / 1.5 / 1.6): recoil pattern, sprint-out delay, quick menu, arsenal thumbnails
     int   recoilShot = 0;                 // shot index inside the current burst (recoil pattern step)
@@ -780,6 +790,8 @@ private:
     Mesh vmHandG22, vmHandG22Sleeve;           // pistol support hand
     Mesh vmHandKR, vmHandKRSleeve;             // katana right hand (guard side)
     Mesh vmHandSleeve, vmExtra[WEAPON_COUNT];   // left hand sleeve; per-weapon moving part (mag / slide / barrels / bolt)
+    Mesh vmM4Glass;                          // transparent ocular on the gun-mounted 3x optic
+    Mesh vmKnife[VMM_COUNT];                   // commando knife + baked right fist (V melee animation)
     Mesh faceMeshes[FACE_COUNT];
     Texture faceSheet;
     bool faceSheetOk = false;

@@ -52,6 +52,7 @@ void Game::resetGame() {
     aiming = false;
     vmKick = vmSwayX = vmSwayY = vmFlash = 0;
     throwTimer = meleeTimer = 0;
+    meleeStruck = false;
     wave = 0;
     toSpawn = 0;
     score = 0;
@@ -94,6 +95,7 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
         if (netChoice == 1) {
             bool coop = (gameMode == MODE_ZOMBIE) || netMode == 0;
@@ -571,6 +573,11 @@ void Game::updateWeapons(float dt) {
             if (strstr(f, "sprint")) vm.dbgFlags |= 2;
             if (strstr(f, "wall")) vm.dbgFlags |= 4;
             if (strstr(f, "pull")) vm.dbgFlags |= 8;     // demo: also pull the trigger on semi-auto weapons
+            if (strstr(f, "knife")) {
+                vm.dbgFlags |= strstr(f, "knife2") ? 32 : 16;
+                const char* c = strchr(strstr(f, "knife"), ':');
+                if (c) vm.dbgMeleeF = clampf((float)atof(c + 1), 0.0f, 0.999f);
+            }
         }
     }
     if (vm.dbgFlags & 1) mouseDown[0] = false;
@@ -581,7 +588,13 @@ void Game::updateWeapons(float dt) {
     w.cooldown = std::max(0.0f, w.cooldown - dt);
     w.switchTimer = std::max(0.0f, w.switchTimer - dt);
     if (throwTimer > 0) throwTimer = std::max(0.0f, throwTimer - dt);
-    if (meleeTimer > 0) meleeTimer = std::max(0.0f, meleeTimer - dt);
+    if (meleeTimer > 0) {
+        meleeTimer = std::max(0.0f, meleeTimer - dt);
+        if (!meleeStruck && meleeTimer <= meleeDur * 0.50f) {   // damage lands at the contact frame of the swing
+            meleeStruck = true;
+            meleeStrike();
+        }
+    }
     recoilIdleT += dt;
     lowAmmoPulse += dt;
     if (wpnSlotFlash > 0.0f) wpnSlotFlash = std::max(0.0f, wpnSlotFlash - dt);
@@ -917,6 +930,7 @@ void Game::tryFire() {
 // startReload / finishReload / switchWeapon / cancelReload live in viewmodel.cpp (reload phase machine in weapon_logic.cpp)
 
 void Game::throwGrenade() {
+    if (meleeTimer > 0) return;
     if (grenades <= 0 || throwTimer > 0) return;
     cancelReload();
     grenades--;
@@ -934,16 +948,25 @@ void Game::throwGrenade() {
 }
 
 void Game::melee() {
-    if (meleeTimer > 0) return;
+    if (meleeTimer > 0 || throwTimer > 0 || state != ST_PLAY || player.health <= 0) return;
     cancelReload();
-    const bool katana = curWeapon == 4;
+    const bool katana0 = curWeapon == 4;
     // Katana chain: 0 slash -> 1 back-slash -> 2 overhead finisher, if the next swing is inside
     // KATANA_CHAIN_WIN and the previous one connected. Whiffing or waiting resets the chain.
-    const int stage = katana ? clampInt(katanaChain, 0, 2) : 3;
-    meleeStage = stage;
-    meleeDur = (katana && stage > 0) ? 0.34f : 0.50f;
+    const int stage0 = katana0 ? clampInt(katanaChain, 0, 2) : 3;
+    meleeStage = stage0;
+    meleeDur = (katana0 && stage0 > 0) ? 0.34f : 0.50f;
     meleeTimer = meleeDur;
 
+    meleeStruck = false;
+    vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
+    if (audio.ready()) audio.play(SND_KNIFE, 0.45f, 0.0f, 1.15f);
+}
+
+void Game::meleeStrike() {
+    if (player.health <= 0 || state != ST_PLAY) return;
+    const bool katana = curWeapon == 4;
+    const int stage = meleeStage;
     Vec3 f = cameraForward();
     Vec3 ro = cameraPos();
     const float reach = katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
@@ -968,6 +991,25 @@ void Game::melee() {
         for (int k = std::min(nHits, 3); k > slot; k--) hits[k] = hits[k - 1];
         hits[slot] = { i, d };
         nHits = std::min(nHits + 1, 4);
+    }
+
+    if (net.active() && !net.coop()) {      // PvP: a melee swing also hurts the nearest enemy-team player in reach
+        int peer = -1; float pd = reach;
+        for (auto& np : net.players()) {
+            if (np.local || !np.alive || np.team == net.myTeam()) continue;
+            Vec3 pp(np.rx, np.ry + 1.05f, np.rz), to = pp - ro;
+            float d = length(to);
+            if (d >= pd || dot(to / std::max(d, 0.001f), f) <= halfCos) continue;
+            if (!canMelee(feet, 1.0f, pp, reach + 0.6f)) continue;
+            pd = d; peer = np.id;
+        }
+        if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)) {
+            net.hitPlayer(peer, baseDmg * dmgMul, false);
+            audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
+            hitmarker = 0.22f; hitmarkerHead = false;
+            if (katana) { katanaChain = (stage + 1) % 3; katanaChainT = 0.75f; }
+            return;
+        }
     }
 
     audio.play(SND_KNIFE, 0.65f, 0.0f, katana ? (stage == 2 ? 0.72f : (stage == 1 ? 1.10f : 1.0f)) : 1.0f);

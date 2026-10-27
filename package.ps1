@@ -31,10 +31,10 @@ if (Test-Path $strip) {
     & $strip --strip-unneeded (Join-Path $pkg "Breach.exe")
 }
 
-# assets: brand (logo + icon), pbr (textures + LICENSES.txt), faces.png, sfx (only if present); nothing else
+# Runtime artwork, materials and sound.
 $assetsOut = Join-Path $pkg "assets"
 New-Item -ItemType Directory -Force -Path $assetsOut | Out-Null
-foreach ($d in @("brand", "pbr", "sfx")) {
+foreach ($d in @("brand", "pbr", "sfx", "operators")) {
     $src = Join-Path $root "assets\$d"
     if (Test-Path $src) { Copy-Item $src (Join-Path $assetsOut $d) -Recurse }
 }

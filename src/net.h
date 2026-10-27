@@ -40,6 +40,7 @@ struct NetPlayer {
     float lastHeard = 0;
     int headshots = 0, shots = 0, hits = 0, score = 0;   // scoreboard stats ("S" messages)
     int ping = -1;                                         // round trip to the host in ms (0 for the host itself, -1 unknown)
+    int skin = 0;                                          // operator skin (settings.h: SKIN_COUNT), shared via "SK" messages
     sockaddr_in addr{};      // host side: where this remote player's packets come from
 };
 
@@ -63,6 +64,7 @@ public:
     void pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
                    bool alive, int weapon, int kills, int deaths);
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
+    void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
     void sendBots(const std::vector<NetBot>& b);
     void hitBot(int botId, float dmg, bool head);
     NetPlayer* findById(int id) { return find(id); }
@@ -142,6 +144,7 @@ private:
     bool m_localAlive = true;
     int m_localWeapon = 0, m_localKills = 0, m_localDeaths = 0;
     int m_localStats[4] = {0, 0, 0, 0};
+    int m_skin = 0;                   // operator skin pushed with the "SK" messages (settings.h: SKIN_COUNT)
     int m_ping = -1;                  // client: smoothed round trip to the host (ms)
     float m_statT = 0, m_pingT = 0;
     std::vector<NetPlayer> m_players;
