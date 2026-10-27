@@ -81,7 +81,7 @@ Enemy Game::makeZombie(int kind, const Vec3& p) {
     e.repathT = rndRange(0.0f, 0.5f);
     e.stuckRef = e.pos;
     e.lastSeen = player.pos;
-    e.speed *= 1.0f + std::min(std::max(wave - 12, 0) * 0.01f, 0.25f);      // the per-kind speed caps are reached by wave ~12: keep the ramp going (max +25 %)
+    e.speed *= 1.0f + std::min(std::max(wave - 12, 0) * 0.01f, 0.30f);      // the per-kind speed caps are reached by wave ~12: keep the ramp going (+1 %/wave, max +30 %)
     e.aimPos = player.pos + Vec3(0, 1.4f, 0);
     return e;
 }
