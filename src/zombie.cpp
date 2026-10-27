@@ -14,9 +14,7 @@ float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then +20%
     return 355.0f * std::pow(ZOMBIE_HP_GROWTH, (float)std::min(std::max(w, 1) - 1, 60));
 }
 
-void Game::spawnZombie() {
-    Vec3 p = aiPickSpawn(16.0f);
-
+Enemy Game::makeZombie(int kind, const Vec3& p) {
     Enemy e;
     e.zombie = true;
     e.netId = nextEnemyNetId++;
@@ -25,34 +23,10 @@ void Game::spawnZombie() {
     e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
     e.heading = Vec3(-std::sin(e.yaw), 0, -std::cos(e.yaw));
 
-    // runners start showing up at round 3, brutes at round 5
-    float r = rnd01();
-    int kind = 0;
-    if (wave >= 5 && r < 0.14f) kind = 2;
-    else if (wave >= 3 && r < 0.45f) kind = 1;
-
-    // special zombies: their own roll, so the shambler / runner / brute mix above stays as it was
-    {
-        int nTank = 0, nSpit = 0, nExpl = 0;
-        for (auto& o : enemies) if (o.alive && o.zombie) { nTank += o.zKind == ZK_TANK; nSpit += o.zKind == ZK_SPITTER; nExpl += o.zKind == ZK_EXPLODER; }
-        float rs = rnd01();
-        if (wave >= 8 && rs < 0.05f && nTank < 2) kind = ZK_TANK;
-        else if (wave >= 6 && rs >= 0.05f && rs < 0.15f && nExpl < 3) kind = ZK_EXPLODER;
-        else if (wave >= 4 && rs >= 0.15f && rs < 0.27f && nSpit < 3) kind = ZK_SPITTER;
-    }
-    {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all six (testing the specials without waiting for round 8)
-        static int forced = -3, cycle = 0;
-        if (forced == -3) {
-            char b[16] = {0};
-            forced = GetEnvironmentVariableA("MW4_ZKIND", b, sizeof(b)) > 0 ? (strcmp(b, "mix") == 0 ? -1 : atoi(b)) : -2;
-        }
-        if (forced >= 0) kind = clampInt(forced, 0, ZK_COUNT - 1);
-        else if (forced == -1) kind = cycle++ % ZK_COUNT;
-    }
     e.zKind = kind;
     e.scale = enemyScaleFor(0, true, kind);
 
-    // zombie base health grows +20% per wave (zombieHpBase); the per-kind multipliers below sit on top of it
+    // kind-specific stats: zombie base health grows +20% per wave (zombieHpBase); the per-kind multipliers sit on top of it
     const float hpBase = zombieHpBase(wave);
     if (kind == ZK_TANK) {
         e.health = e.maxHealth = hpBase * 5.0f * difficultyHealth;
@@ -64,6 +38,21 @@ void Game::spawnZombie() {
     } else if (kind == ZK_SPITTER) {
         e.health = e.maxHealth = hpBase * 0.75f * difficultyHealth;
         e.speed = (2.1f + std::min(wave * 0.04f, 0.5f)) * difficultySpeed;
+    } else if (kind == ZK_CRAWLER) {
+        e.health = e.maxHealth = hpBase * 0.10f * difficultyHealth;
+        e.speed = (4.6f + std::min(wave * 0.06f, 0.8f)) * difficultySpeed;
+    } else if (kind == ZK_HOST) {
+        e.health = e.maxHealth = hpBase * 2.4f * difficultyHealth;
+        e.speed = 1.30f * difficultySpeed;
+    } else if (kind == ZK_VOLATILE) {
+        e.health = e.maxHealth = hpBase * 0.45f * difficultyHealth;
+        e.speed = 1.30f * (4.35f + std::min(wave * 0.05f, 0.7f)) * difficultySpeed;   // always faster than a runner
+    } else if (kind == ZK_ANCHOR) {
+        e.health = e.maxHealth = hpBase * 0.9f * difficultyHealth;
+        e.speed = 2.0f * difficultySpeed;
+    } else if (kind == ZK_TELEPORTER) {
+        e.health = e.maxHealth = hpBase * 0.7f * difficultyHealth;
+        e.speed = 2.4f * difficultySpeed;
     } else if (kind == 2) {
         e.health = e.maxHealth = hpBase * 1.6f * difficultyHealth;
         e.speed = 2.7f * difficultySpeed;
@@ -87,7 +76,37 @@ void Game::spawnZombie() {
     e.stuckRef = e.pos;
     e.lastSeen = player.pos;
     e.aimPos = player.pos + Vec3(0, 1.4f, 0);
-    enemies.push_back(e);
+    return e;
+}
+
+void Game::spawnZombie() {
+    Vec3 p = aiPickSpawn(16.0f);
+
+    // runners start showing up at round 3, brutes at round 5
+    float r = rnd01();
+    int kind = 0;
+    if (wave >= 5 && r < 0.14f) kind = 2;
+    else if (wave >= 3 && r < 0.45f) kind = 1;
+
+    // special zombies: their own roll, so the shambler / runner / brute mix above stays as it was
+    {
+        int nTank = 0, nSpit = 0, nExpl = 0;
+        for (auto& o : enemies) if (o.alive && o.zombie) { nTank += o.zKind == ZK_TANK; nSpit += o.zKind == ZK_SPITTER; nExpl += o.zKind == ZK_EXPLODER; }
+        float rs = rnd01();
+        if (wave >= 8 && rs < 0.05f && nTank < 2) kind = ZK_TANK;
+        else if (wave >= 6 && rs >= 0.05f && rs < 0.15f && nExpl < 3) kind = ZK_EXPLODER;
+        else if (wave >= 4 && rs >= 0.15f && rs < 0.27f && nSpit < 3) kind = ZK_SPITTER;
+    }
+    {   // MW4_ZKIND=n forces the kind of every zombie, "mix" cycles through all kinds (testing the specials without waiting for the unlock wave)
+        static int forced = -3, cycle = 0;
+        if (forced == -3) {
+            char b[16] = {0};
+            forced = GetEnvironmentVariableA("MW4_ZKIND", b, sizeof(b)) > 0 ? (strcmp(b, "mix") == 0 ? -1 : atoi(b)) : -2;
+        }
+        if (forced >= 0) kind = clampInt(forced, 0, ZK_COUNT - 1);
+        else if (forced == -1) kind = cycle++ % ZK_COUNT;
+    }
+    enemies.push_back(makeZombie(kind, p));
 }
 
 void Game::zombieThink(Enemy& e, float dt) {

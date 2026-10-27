@@ -61,9 +61,9 @@ static const float PU_LIFE = 30.0f;
 
 static const char* BOSS_NAMES[5] = { "THE WARDEN", "JUGGERNAUT", "THE BREACHER", "OVERSEER", "THE EXECUTIONER" };
 
-static const char* PU_NAMES[PU_COUNT] = { "DOUBLE POINTS", "NUKE", "MAX AMMO", "INSTA-KILL" };
-static const char* PU_SHORT[PU_COUNT] = { "2X", "NUKE", "AMMO", "KILL" };
-static const Vec3 PU_COL[PU_COUNT] = { Vec3(1.0f, 0.82f, 0.18f), Vec3(1.0f, 0.38f, 0.10f), Vec3(0.30f, 0.95f, 0.35f), Vec3(0.95f, 0.18f, 0.20f) };
+static const char* PU_NAMES[PU_COUNT] = { "DOUBLE POINTS", "NUKE", "MAX AMMO", "INSTA-KILL", "2X DAMAGE" };
+static const char* PU_SHORT[PU_COUNT] = { "2X", "NUKE", "AMMO", "KILL", "2XDMG" };
+static const Vec3 PU_COL[PU_COUNT] = { Vec3(1.0f, 0.82f, 0.18f), Vec3(1.0f, 0.38f, 0.10f), Vec3(0.30f, 0.95f, 0.35f), Vec3(0.95f, 0.18f, 0.20f), Vec3(0.35f, 0.75f, 1.0f) };
 
 static float s_puBannerT = 0;
 static std::string s_puBannerText;
@@ -182,7 +182,7 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
             s_killsSincePU++;
             if (rnd01() < PU_DROP_CHANCE || s_killsSincePU >= PU_GUARANTEE_KILLS) {
                 s_killsSincePU = 0;
-                spawnPowerup(e.pos, (int)(rnd01() * PU_COUNT) % PU_COUNT);
+                spawnPowerup(e.pos, (int)(rnd01() * PU_RANDOM_POOL) % PU_RANDOM_POOL);
             }
         }
         return;

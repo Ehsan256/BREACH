@@ -66,6 +66,7 @@ void Game::updateEnemies(float dt) {
         }
         return;
     }
+    flushPendingSpawns(dt);   // queued zombie spawns, before any loop over enemies [D1]
     if (aiDebug && !aiDbgInit) aiDebugTick(dt);
 
     for (auto& e : enemies) {

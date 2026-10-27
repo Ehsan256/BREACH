@@ -7,3 +7,30 @@ const float ZOMBIE_HP_GROWTH = 1.20f;        // zombie base health +20% of the c
 const float ZOMBIE_COUNT_GROWTH = 1.15f;     // wave spawn count +15% per wave
 const int MAX_ZOMBIES_ALIVE = 70;            // hard ceiling for every zombie spawn, wave or special
 const int ZOMBIE_ALIVE_CAP_MAX = 40;         // wave spawner stops adding while this many are alive
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Pending spawn queue [D1]: gameplay code that may run inside an enemies loop (host bursts, escorts) only queues here.
+// ---------------------------------------------------------------------------------------------------------------------
+void Game::queueZombie(int kind, const Vec3& pos, float delay) {
+    if (net.active() && !net.isHost()) return;      // LAN clients never spawn; the host replicates them
+    pendingSpawns.push_back(PendingZombie{kind, pos, delay, false});
+}
+
+void Game::flushPendingSpawns(float dt) {
+    // called at the top of updateEnemies (host / offline), so enemies stays stable while loops run
+    int alive = aliveEnemies();
+    for (size_t i = 0; i < pendingSpawns.size();) {
+        PendingZombie& p = pendingSpawns[i];
+        p.delay -= dt;
+        if (p.delay > 0.0f) { i++; continue; }
+        if (alive < MAX_ZOMBIES_ALIVE) {
+            Vec3 pos = p.pos;
+            if (nav.ready()) { Vec3 s; if (nav.nearestFree(pos, s, 4)) pos = s; }
+            clampToWorld(pos);
+            enemies.push_back(makeZombie(p.kind, pos));      // makeZombie assigns the netId
+            alive++;
+        }
+        pendingSpawns.erase(pendingSpawns.begin() + i);
+    }
+}
+

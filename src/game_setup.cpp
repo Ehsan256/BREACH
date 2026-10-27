@@ -612,6 +612,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--reloadtest")) {   // headless weapon / reload logic test (weapon_test.cpp), results in mw4.log
         return runReloadTests() ? 1 : 0;
     }
+    if (cmdline && strstr(cmdline, "--zombietest")) {   // headless zombie mode test (zombie_test.cpp), results in mw4.log
+        return runZombieTests() ? 1 : 0;
+    }
     if (!initApp(inst, cmdline)) {
         if (!demo) {
             MessageBoxA(nullptr, "MW4 native engine failed to start.\nCheck mw4.log next to the executable.",

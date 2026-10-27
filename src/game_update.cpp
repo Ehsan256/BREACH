@@ -14,6 +14,8 @@ static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast d
 
 void Game::resetGame() {
     enemies.clear();
+    pendingSpawns.clear();
+    gunsUpgraded = false;
     casings.clear();
     droppedMags.clear();
     {   // viewmodel springs back to rest (keep the debug flags / built meshes)

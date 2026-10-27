@@ -113,6 +113,9 @@ struct PlayerState {
     int bobStepIdx = 0;                // footstep counter locked to bobPhase
     float camStep = 0;       // smoothed camera offset after stair steps (added to eye height)
     bool walking = false;    // slow/quiet walk (Alt, or Shift without forward input)
+    // --- anchor / trapper root effect (zombie_ext.cpp): seconds left, grace after it ends, source anchor ---
+    float rootT = 0, rootImmuneT = 0, rootAnchorHp0 = 0;
+    int rootSrc = 0;
 };
 
 struct WeaponState {
@@ -130,7 +133,9 @@ enum AiState { AI_PATROL = 0, AI_INVESTIGATE, AI_CHASE, AI_ENGAGE, AI_TAKE_COVER
 // ---- enemy types (enemy_types.cpp: stats, behaviour hooks, boss, projectiles; models.cpp: looks + guns) ----
 enum EnemyType { ET_RIFLEMAN = 0, ET_HEAVY, ET_SNIPER, ET_RUSHER, ET_MEDIC, ET_BOSS, ET_COUNT };
 // zombie kinds (Enemy::zKind). 0-2 are the original shambler / runner / brute, 3-5 the specials (zombie.cpp)
-enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER, ZK_COUNT };
+// append only, never reorder: the kind is part of the LAN snapshot
+enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER,
+                  ZK_CRAWLER, ZK_HOST, ZK_VOLATILE, ZK_ANCHOR, ZK_TELEPORTER, ZK_COUNT };
 
 // zombie tuning constants (defined in zombie_ext.cpp)
 extern const float ZOMBIE_HP_GROWTH;
@@ -206,7 +211,11 @@ struct Enemy {
     float tele = 0;              // 0..1 telegraph progress (replicated to LAN clients: laser line, wind-up glow)
     Vec3 atkAim;                 // aim point locked at the start of the last 0.35 s of a telegraph (sniper shot / boss rocket)
     float healCd = 0, swell = 0, spinT = 0, spinV = 0;   // medic heal tick, exploder swell 0..1, minigun barrel angle / speed
-    bool exploded = false;       // exploder already detonated (no double blast)
+    bool exploded = false;       // exploder / volatile already detonated (no double blast)
+    // --- new zombie kinds (zombie_ext.cpp): timers + one-shot burst guards ---
+    float blinkT = 0, spawnT = 0, throwCd = 0;
+    int spawnedCount = 0;
+    bool burst66 = false, burst33 = false, burstDead = false;
     int allyBlock = 0;           // consecutive stuck checks explained by a squad mate in the way (aiMoveTo)
     bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
 };
@@ -312,10 +321,12 @@ struct MapPickup { Vec3 pos; int type; };      // static pickups a map starts wi
 struct PlayerHit { bool hit = false; float t = 0; float mult = 1; };
 
 // ---- enemy specials: projectiles, acid pools, zombie power-ups (enemy_types.cpp) ----
-enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_COUNT };
+enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_DOUBLE_DAMAGE, PU_COUNT };
+static const int PU_RANDOM_POOL = 4;      // random zombie drops only use the first four (the boss drops PU_DOUBLE_DAMAGE)
 struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; };   // kind 0 = acid glob, 1 = boss rocket
 struct AcidPool { Vec3 pos; float life = 4.0f, radius = 1.5f; };
 struct PowerupDrop { Vec3 pos; int type = 0; float life = 30.0f, phase = 0; };
+struct PendingZombie { int kind = 0; Vec3 pos; float delay = 0; bool fromHost = false; };   // queued spawn, flushed at the top of updateEnemies
 struct ActivePowerup { int type = 0; float t = 0, maxT = 1; };   // HUD: draw one icon + bar per entry (drawBossBar draws a minimal set itself)
 // per-tick context handed to Game::enemyTypeThink (game_ai.cpp builds it from the perception code)
 struct EnemyCtx {
@@ -391,7 +402,12 @@ private:
     void enemyShoot(Enemy& e);
     void zombieThink(Enemy& e, float dt);
     float zombieHpBase(int wave) const;   // base health of a wave-1 shambler, grown by ZOMBIE_HP_GROWTH per wave
+    Enemy makeZombie(int kind, const Vec3& pos);   // kind-specific stats
     void spawnZombie();
+    void queueZombie(int kind, const Vec3& pos, float delay = 0.0f);   // safe at any time, even inside an enemies loop
+    void flushPendingSpawns(float dt);                                  // top of updateEnemies only (host / offline)
+    float gunDamageMul() const;                                         // Phase 7: 10000-score gun upgrade
+    float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
     void buildNavGrid();
     void alertEnemies(const Vec3& pos, float radius);
@@ -507,6 +523,7 @@ private:
     void runCollisionTests();
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
+    int runZombieTests();             // zombie_test.cpp: headless zombie mode test (--zombietest), returns #failures
     bool circleBlocked(float x, float z, float y, float radius, float height, float stepH) const;   // moveCircle's overlap test (nav edge validation)
     int surfaceKindAt(const Vec3& p) const;      // SurfKind (collision.h) of the surface at / under p
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
@@ -630,6 +647,7 @@ private:
     float freecamYaw = 0, freecamPitch = 0;
 
     std::vector<Enemy> enemies;
+    std::vector<PendingZombie> pendingSpawns;   // zombie spawns requested from inside enemies loops (never push_back while iterating)
     std::vector<Casing> casings;
     std::vector<DropMag> droppedMags;
     ViewmodelState vm;
@@ -731,9 +749,11 @@ private:
     std::vector<PowerupDrop> powerupDrops;
     std::vector<ActivePowerup> activePowerups;
     bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
+    bool explodeHurtPlayer = true;            // explode() skips the player's self damage when false (volatile blast)
     bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
+    bool gunsUpgraded = false;                // zombie mode: permanent +40% gun damage once score reaches 10000
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 
     Vec3 spawnPoints[9] = {
