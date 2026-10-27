@@ -787,6 +787,50 @@ int Game::runReloadTests() {
         pickups.clear();
     }
 
+    // M4 action: last-round hold-open, timed bolt-release tap, and a separate tactical reload.
+    {
+        bool savedAutoReload = g_set.autoReload;
+        g_set.autoReload = false;
+        resetAll(); selectWeapon(0); setAmmo(0, 0, 90); tick(30);
+        report("M4 empty magazine holds the bolt carrier open", vm.slideBack > .060f,
+               "carrier travel mm %d", (int)(vm.slideBack * 1000));
+        press('R'); tick(1);
+        bool openBeforeRelease = true, seatedBeforeRelease = false, sawRelease = false;
+        int releases = 0; bool wasOpen = vm.slideBack > .020f;
+        for (int i = 0; i < 300 && W(0).reloading; i++) {
+            tick(1);
+            const ReloadState& r = W(0).rl;
+            if (W(0).reloading && r.phase < RP_CHARGE && vm.slideBack < .060f) openBeforeRelease = false;
+            if (W(0).mag == 30 && vm.slideBack > .060f) seatedBeforeRelease = true;
+            bool open = vm.slideBack > .020f;
+            if (wasOpen && !open) { releases++; sawRelease = r.phase == RP_CHARGE; }
+            wasOpen = open;
+        }
+        report("M4 empty reload seats the magazine before one bolt-release tap",
+               openBeforeRelease && seatedBeforeRelease && sawRelease && releases == 1 && vm.slideBack < .001f && W(0).mag == 30 && total(0) == 90,
+               "held %d seated %d releases %d magazine %d", openBeforeRelease, seatedBeforeRelease, releases, W(0).mag);
+
+        resetAll(); selectWeapon(0); setAmmo(0, 12, 60); tick(30); press('R'); tick(1);
+        bool stayedClosed = vm.slideBack < .001f;
+        for (int i = 0; i < 300 && W(0).reloading; i++) { tick(1); stayedClosed = stayedClosed && vm.slideBack < .001f; }
+        report("M4 tactical reload leaves the action closed", stayedClosed && W(0).mag == 30 && total(0) == 72,
+               "closed %d magazine %d", stayedClosed, W(0).mag);
+
+        resetAll(); selectWeapon(0); setAmmo(0, 3, 0); tick(30);
+        mouseDown[0] = true; tick(1); mouseDown[0] = false;
+        float cycleMax = 0;
+        for (int i = 0; i < 8; i++) { tick(1); cycleMax = std::max(cycleMax, vm.slideBack); }
+        report("M4 bolt carrier cycles after firing and returns closed", cycleMax > .040f && vm.slideBack < .001f && W(0).mag == 2,
+               "peak travel mm %d magazine %d", (int)(cycleMax * 1000), W(0).mag);
+        setAmmo(0, 1, 0); mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(8);
+        report("M4 final shot locks the action open", W(0).mag == 0 && vm.slideBack > .060f,
+               "magazine %d carrier travel mm %d", W(0).mag, (int)(vm.slideBack * 1000));
+        selectWeapon(7); tick(30);
+        report("M4 bolt animation does not carry over to another weapon", vm.slideBack < .001f,
+               "carrier travel mm %d", (int)(vm.slideBack * 1000));
+        g_set.autoReload = savedAutoReload;
+    }
+
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

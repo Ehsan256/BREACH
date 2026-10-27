@@ -496,12 +496,11 @@ void Game::buildHandMeshes() {
         vmHandMesh = g.build();
         vmHandSleeve = s.build();
     }
-    for (int w = 0; w < WEAPON_COUNT; w++) {     // moving parts: M4 mag, G22 slide, M134 barrels, M24 bolt
+    for (int w = 0; w < WEAPON_COUNT; w++) {     // moving parts: M4 carrier, G22 slide, M134 barrels, M24 bolt
         MeshBuilder m;
         buildViewMag(m, w);
         vmExtra[w] = m.build();
     }
-    vmMagMesh = vmExtra[0];
 }
 
 void Game::buildEnemyFaceAssets() {

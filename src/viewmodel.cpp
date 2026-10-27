@@ -159,8 +159,8 @@ const Geo& geoFor(int w) {
         // katana
         g[4].gripL = Vec3(0.0f, 0.0f, 0.066f);
         g[4].reach = 0.95f;
-        // (M4 charging handle, G22 slide)
-        g[0].chargeP = Vec3(0.0f, 0.105f, -0.33f);
+        // M4 bolt catch on the left receiver; G22 slide.
+        g[0].chargeP = Vec3(-0.052f, 0.018f, -0.550f);
         g[1].slideTravel = 0.036f; g[1].slideP = Vec3(-0.05f, 0.03f, -0.19f);
         // SPAS-12: left hand pumps the fore-end; shells (vmMag[5]) are loaded through the port under the receiver
         g[5].gripL = Vec3(0.0f, -0.005f, -0.735f);
@@ -243,7 +243,42 @@ Track buildTrack(int wi, bool empty) {
     auto add = [&](const KB& k) { T.push_back(k.k); };
     auto K = [&](int ph, float u) { return KB(ph, u, R); };
 
-    if (wi == 0 || wi == 7 || wi == 8) {
+    if (wi == 0) {
+        // M4: cant the magwell into view, strip the STANAG, seat it firmly, then tap the bolt catch only when empty.
+        const float locked = empty ? 1.0f : 0.0f;
+        const ReloadProfile& profile = reloadProfile(wi);
+        auto M = [&](int ph, float u) { KB k(ph, u, R); k.b(locked, 0); return k; };
+        const Vec3 grab = G.grabP, hold = G.grabR;
+        const Vec3 belt(-.18f, -.58f, -.35f);
+        add(M(RP_MAG_OUT, 0));
+        add(M(RP_MAG_OUT, .28f).g(-.015f, .012f, .025f).gr(.02f, -.06f, .10f)
+            .h(lerp(G.gripL, grab, .40f)).hr(-.62f, 0, 0));
+        add(M(RP_MAG_OUT, GRAB_U).g(-.040f, .025f, .060f).gr(.05f, -.15f, .25f).h(grab).hr(hold));
+        add(M(RP_MAG_OUT, 1).g(-.055f, .030f, .080f).gr(.07f, -.21f, .34f).h(grab + Vec3(-.012f, -.17f, .015f)).hr(hold));
+        add(M(RP_MAG_SWAP, profile.dropAt).g(-.060f, .025f, .090f).gr(.08f, -.23f, .37f)
+            .h(grab + Vec3(-.055f, -.25f, .035f)).hr(-1.48f, .12f, -.08f));
+        add(M(RP_MAG_SWAP, profile.grabAt).g(-.060f, .025f, .090f).gr(.08f, -.23f, .37f).h(belt).hr(-1.25f, .22f, -.10f));
+        add(M(RP_MAG_SWAP, 1).g(-.055f, .030f, .080f).gr(.07f, -.21f, .34f)
+            .h(grab + Vec3(-.018f, -.21f, .025f)).hr(hold));
+        add(M(RP_MAG_IN, .56f).g(-.050f, .032f, .075f).gr(.06f, -.20f, .32f)
+            .h(grab + Vec3(0, -.09f, 0)).hr(hold));
+        add(M(RP_MAG_IN, .88f).g(-.045f, .040f, .070f).gr(.055f, -.18f, .30f).h(grab).hr(hold));
+        add(M(RP_MAG_IN, 1).g(-.045f, .032f, .070f).gr(.055f, -.18f, .30f).h(grab).hr(hold));
+        if (empty) {
+            add(M(RP_CHARGE, 0).g(-.045f, .032f, .070f).gr(.055f, -.18f, .30f).h(grab).hr(hold));
+            add(M(RP_CHARGE, .48f).g(-.040f, .025f, .065f).gr(.05f, -.17f, .28f)
+                .h(G.chargeP + Vec3(-.040f, -.015f, .005f)).hr(-.62f, -.08f, .18f));
+            add(M(RP_CHARGE, .60f).g(-.040f, .025f, .065f).gr(.05f, -.17f, .28f)
+                .h(G.chargeP).hr(-.55f, -.08f, .18f));
+            add(M(RP_CHARGE, .76f).g(-.038f, .022f, .060f).gr(.045f, -.16f, .26f)
+                .h(G.chargeP + Vec3(.008f, 0, 0)).hr(-.55f, -.08f, .18f).b(0, 0));
+            add(M(RP_CHARGE, 1).g(-.030f, .018f, .045f).gr(.035f, -.12f, .20f)
+                .h(G.chargeP + Vec3(-.025f, -.018f, -.020f)).hr(-.45f, 0, .10f).b(0, 0));
+        }
+        add(K(RP_RETURN, .50f).g(-.012f, .008f, .018f).gr(.015f, -.05f, .08f)
+            .h(G.gripL + Vec3(-.025f, -.015f, .075f)).hr(-.14f, 0, .035f));
+        add(K(RP_RETURN, 1));
+    } else if (wi == 7 || wi == 8) {
         // ---------------- magazine rifles / SMG: mag out of the well, swap from the belt, charging handle on empty
         Vec3 grabP = G.grabP, grabR = G.grabR;
         Vec3 pulled = grabP + Vec3(0.0f, -0.17f, 0.0f);
@@ -572,10 +607,11 @@ void Game::switchWeapon(int idx) {
 void Game::vmFire(float strength) {
     float k = 0.55f + 0.45f * strength;
     float adsK = 1.0f - 0.45f * adsT;
-    vm.kickZv += 1.9f * k * adsK;
-    vm.kickRXv += 1.5f * k * adsK;
-    vm.kickRYv += rndRange(-1.0f, 1.0f) * 0.55f * k;
-    vm.kickRZv += rndRange(-1.0f, 1.0f) * 0.9f * k;
+    const bool m4 = curWeapon == 0;
+    vm.kickZv += (m4 ? 2.15f : 1.9f) * k * adsK;
+    vm.kickRXv += (m4 ? 1.10f : 1.5f) * k * adsK;
+    vm.kickRYv += rndRange(-1.0f, 1.0f) * (m4 ? .20f : .55f) * k;
+    vm.kickRZv += rndRange(-1.0f, 1.0f) * (m4 ? .30f : .9f) * k;
     if (curWeapon == 0 || curWeapon == 3) vm.tailT = 0.11f;
 }
 
@@ -680,8 +716,8 @@ void Game::updateViewmodel(float dtIn) {
     spring(vm.swayRX, vm.swayRXv, 0.0f, 9.0f, dt);
 
     // ---- recoil springs
-    spring(vm.kickZ, vm.kickZv, 0.0f, 22.0f, dt);
-    spring(vm.kickRX, vm.kickRXv, 0.0f, 20.0f, dt);
+    spring(vm.kickZ, vm.kickZv, 0.0f, wi == 0 ? 28.0f : 22.0f, dt);
+    spring(vm.kickRX, vm.kickRXv, 0.0f, wi == 0 ? 24.0f : 20.0f, dt);
     spring(vm.kickRY, vm.kickRYv, 0.0f, 16.0f, dt);
     spring(vm.kickRZ, vm.kickRZv, 0.0f, 16.0f, dt);
     vm.kickZ = clampf(vm.kickZ, -0.02f, 0.07f);
@@ -742,7 +778,12 @@ void Game::updateViewmodel(float dtIn) {
     rotX += vm.kickRX + player.recoilPitch * 0.10f * (1.0f - adsE);
     rotY += vm.kickRY; rotZ += vm.kickRZ;
 
-    pos.y -= 0.16f * sp; pos.z += 0.05f * sp; rotX += 0.42f * sp; rotZ += -0.34f * sp;
+    if (wi == 0) {  // Carbine low-ready: tuck the stock in and keep the muzzle below the sight line.
+        pos.y -= .13f * sp; pos.x -= .025f * sp; pos.z += .075f * sp;
+        rotX += .30f * sp; rotY -= .12f * sp; rotZ -= .24f * sp;
+    } else {
+        pos.y -= 0.16f * sp; pos.z += 0.05f * sp; rotX += 0.42f * sp; rotZ += -0.34f * sp;
+    }
 
     {   // wall pull-back
         float k = vm.wall * (1.0f - 0.5f * adsE);
@@ -783,7 +824,14 @@ void Game::updateViewmodel(float dtIn) {
     vm.slideBack = 0; vm.boltBack = 0; vm.boltRot = 0;
     bool trackOn = w.reloading && (def.kind == 0 || def.kind == 2);
     vm.pumpBack = 0;
-    if (geo.slideTravel > 0.0f) {
+    if (wi == 0) {
+        if (trackOn) vm.slideBack = P.v[B0] * .066f;
+        else if (w.mag == 0) vm.slideBack = .066f;
+        else if (w.cooldown > 0.0f) {
+            float sinceShot = 60.0f / def.rpm - w.cooldown;
+            vm.slideBack = .066f * std::sin(PI * clampf(sinceShot / .045f, 0.0f, 1.0f));
+        }
+    } else if (geo.slideTravel > 0.0f) {
         if (trackOn) vm.slideBack = P.v[B0] * geo.slideTravel;
         else if (w.mag == 0) vm.slideBack = geo.slideTravel;
         else vm.slideBack = clampf(vmKick * 0.06f, 0.0f, geo.slideTravel + 0.004f);
@@ -939,7 +987,9 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
-    if (geo.slideTravel > 0.0f) {
+    if (wi == 0) {
+        drawPart(vmExtra[0], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, .38f);
+    } else if (geo.slideTravel > 0.0f) {
         drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, 0.35f);
     } else if (wi == 5) {
         drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), texMetal.id, 0.55f);
