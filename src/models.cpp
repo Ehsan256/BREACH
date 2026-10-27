@@ -35,7 +35,7 @@ std::vector<Vec3> g_pv[P_COUNT][SL_COUNT];     // CPU copy of the vertices (ever
 bool g_built = false;
 
 void buildEnemyMeshes() {
-    mp::g_detail = 0.6f;
+    mp::g_detail = 1.3f;
     if (g_built) return;
     g_built = true;
     MeshBuilder mb[P_COUNT][SL_COUNT];
@@ -501,7 +501,10 @@ Ctl makeCtl(const Enemy& e, float time) {
     c.limp = clampf(e.legHitT * 2.2f, 0.0f, 1.0f);
     c.alert = clampf(e.alertT / 0.34f, 0.0f, 1.0f);
     c.dLift = e.deathLift; c.dTilt = e.deathTilt;
-    if (e.alive == false && e.deathTime > 26.0f) c.sink = smoothstepf(26.0f, 39.0f, e.deathTime) * 0.95f;
+    if (e.alive == false) {            // corpses are cleared after 10 s so late-wave hordes never leave a pile
+        const float s0 = 5.0f, s1 = 9.5f;                    // every corpse sinks from 5 s and is gone at 10 s (game_ai.cpp)
+        if (e.deathTime > s0) c.sink = smoothstepf(s0, s1, e.deathTime) * 0.95f;
+    }
     c.flash = e.muzzleFlash;
     c.type = e.type; c.zombie = e.zombie; c.zk = e.zombie ? e.zKind : -1;
     c.S = e.scale > 0.05f ? e.scale : 1.0f;
@@ -1354,7 +1357,7 @@ void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {
     const Vec3 center(0, 0.205f, -0.002f);
     const Vec3 R(0.174f, 0.170f, 0.224f);
     const float thMax = 0.88f, phMax = 0.75f;
-    const int NU = 28, NV = 22;
+    const int NU = 40, NV = 30;
     uint32_t base = (uint32_t)b.vertices.size();
     for (int j = 0; j <= NV; j++) {
         float fv = (float)j / NV;

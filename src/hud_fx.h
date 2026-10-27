@@ -37,9 +37,9 @@ struct HfxPop {                    // small score text rising next to the crossh
 
 // armor vest: absorbs ARMOR_ABSORB of every incoming hit until the vest points run out (plan 4.2)
 static const float ARMOR_ABSORB = 0.60f;
-static const float ARMOR_MAX = 100.0f;
-static const float ARMOR_VEST = 50.0f;      // points from a vest pickup
-static const float ARMOR_SUPPLY = 30.0f;    // points from an armored supply crate
+static const float ARMOR_MAX = 250.0f;
+static const float ARMOR_VEST = 100.0f;      // points from a vest pickup
+static const float ARMOR_SUPPLY = 60.0f;    // points from an armored supply crate
 
 struct HfxStats {                  // per run (reset by resetGame)
     int shotsFired = 0, shotsHit = 0, deaths = 0, bestStreak = 0, bestCombo = 0;

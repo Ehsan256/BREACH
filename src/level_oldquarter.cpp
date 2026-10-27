@@ -356,7 +356,7 @@ static void dressing(LevelKit& k) {
     P(-0.17f, 1.4f, 0, 1, 3.6f, 0.8f, V3(0.86f, 0.84f, 0.76f));
     for (float x = -17.0f; x <= 17.0f; x += 1.2f) k.boxM(MAT_WOOD, Mat4::translation(V3(x, 0.025f, 5.0f)), V3(0.22f, 0.05f, 2.0f), V3(0.30f, 0.24f, 0.18f), 1.0f);
     // catenary poles (thin colliders, tight)
-    for (float x : { -14.0f, 14.0f }) { k.cyl(MAT_METAL, V3(x, 0, 8.5f), 0.12f, 6.0f, V3(0.30f, 0.32f, 0.34f), true, 8, 1.0f); k.tube(V3(x, 5.8f, 8.5f), V3(x, 5.8f, 5.0f), 0.04f, V3(0.28f, 0.3f, 0.32f), false, 6); }
+    for (float x : { -14.0f, 14.0f }) { k.cyl(MAT_METAL, V3(x, 0, 8.5f), 0.12f, 6.0f, V3(0.30f, 0.32f, 0.34f), true, 8, 1.0f); k.tube(MAT_METAL, V3(x, 5.8f, 8.5f), V3(x, 5.8f, 5.0f), 0.04f, V3(0.28f, 0.3f, 0.32f), false, 6); }
     // ---- plaza & market signs
     P(-47.74f, 2.4f, -3.0f, 0, 4.0f, 1.0f, V3(0.84f, 0.70f, 0.22f));           // HALDEN BUS STATION board on the west wall
     P(-47.74f, 2.4f, 3.0f, 0, 4.0f, 1.0f, V3(0.20f, 0.36f, 0.58f));

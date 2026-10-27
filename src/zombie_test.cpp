@@ -1,5 +1,6 @@
 // Headless zombie mode test.   MW4.exe --zombietest   (results go to mw4.log, exit code = number of failures)
 // Drives the real Game zombie spawn / wave / queue code with synthetic state; tests are added phase by phase.
+#include <unordered_map>
 #include "game.h"
 
 #include <cmath>
@@ -700,6 +701,19 @@ int Game::runZombieTests() {
         report("T14 waves 5, 10, 15 are boss waves, all others are not; survival still boss-pends on wave 5",
                bossWaves == 3 && others == 0 && survOk, "boss %d other %d surv %d", bossWaves, others, survOk);
 
+        // every boss spawn is 25% stronger than the one before (health, speed), restarting at tier 0 on a new run
+        resetAll();
+        wave = 5; difficultyHealth = 1.0f;
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        spawnBoss(); spawnBoss(); spawnBoss();
+        bool tiers = enemies.size() >= 3 && enemies[0].bossTier == 0 && enemies[1].bossTier == 1 && enemies[2].bossTier == 2;
+        float h0 = enemies[0].maxHealth, h1 = enemies[1].maxHealth, h2 = enemies[2].maxHealth;
+        bool grow = std::fabs(h1 / h0 - 1.25f) < 0.01f && std::fabs(h2 / h1 - 1.25f) < 0.01f && enemies[1].speed > enemies[0].speed;
+        resetAll(); enemies.clear(); wave = 5; spawnBoss();
+        report("T14b each boss spawn is 25% stronger (health, speed); tier restarts after a reset", tiers && grow && enemies[0].bossTier == 0,
+               "tiers %d hp %d %d %d", tiers, (int)h0, (int)h1, (int)h2);
+
         // boss death in zombie mode drops exactly one 2x damage power-up with a 60 s life
         resetAll();
         wave = 5;
@@ -801,15 +815,15 @@ int Game::runZombieTests() {
                "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
     }
 
-    // ------------------------------------------------------------------ T18: 10000-score weapon upgrade
+    // ------------------------------------------------------------------ T18: 7500-score weapon upgrade
     {
         resetAll();
-        score = 9999;
+        score = 7499;
         updateSpecials(DT);
-        bool at9999 = !gunsUpgraded;
-        score = 10000;
+        bool at7499 = !gunsUpgraded;
+        score = 7500;
         updateSpecials(DT);
-        bool at10000 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
+        bool at7500 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
         size_t feeds0 = feeds.size();
         updateSpecials(DT);
         bool once = feeds.size() == feeds0;             // no second banner / feed entry
@@ -823,9 +837,9 @@ int Game::runZombieTests() {
         score = 12000;
         updateSpecials(DT);
         bool survivalNo = !gunsUpgraded;
-        report("T18 upgrade at 10000 (not 9999), once, kept until reset, never in survival",
-               at9999 && at10000 && once && stays && cleared && survivalNo,
-               "9999 %d 10000 %d once %d stays %d", at9999, at10000, once, stays);
+        report("T18 upgrade at 7500 (not 7499), once, kept until reset, never in survival",
+               at7499 && at7500 && once && stays && cleared && survivalNo,
+               "7499 %d 7500 %d once %d stays %d", at7499, at7500, once, stays);
         report("T18 upgrade reset by resetGame and ignored in survival", cleared && survivalNo, "cleared %d surv %d", cleared, survivalNo);
     }
 
@@ -1150,9 +1164,273 @@ int Game::runZombieTests() {
         colliders.clear(); ramps.clear(); buildCollisionGrid();
     }
 
+    // ------------------------------------------------------------------ T40: every kind spawns after its unlock wave, never before; waves only get harder
+    {
+        struct Unlock { int kind, wave; };
+        static const Unlock U[] = { {ZK_RUNNER, 3}, {ZK_BRUTE, 5}, {ZK_SPITTER, 4}, {ZK_EXPLODER, 6}, {ZK_TANK, 8}, {ZK_HOST, 4}, {ZK_VOLATILE, 5}, {ZK_ANCHOR, 6}, {ZK_TELEPORTER, 7} };
+        bool allSeen = true, noneEarly = true; int missing = -1, early = -1;
+        for (const Unlock& u : U) {
+            resetAll(); gameMode = MODE_ZOMBIE; hostilesEnabled = true;
+            bool seenAt = false, seenBefore = false;
+            for (int pass = 0; pass < 2; pass++) {
+                wave = pass == 0 ? u.wave - 1 : u.wave + 4;
+                for (int i = 0; i < 4000; i++) {
+                    enemies.clear();
+                    spawnZombie();
+                    for (auto& e : enemies) if (e.zKind == u.kind) { if (pass == 0) seenBefore = true; else seenAt = true; }
+                    if (pass == 1 && seenAt) break;
+                }
+            }
+            if (!seenAt) { allSeen = false; missing = u.kind; }
+            if (seenBefore) { noneEarly = false; early = u.kind; }
+        }
+        report("T40 every zombie kind spawns after its unlock wave and never before", allSeen && noneEarly, "missing kind %d early kind %d", missing, early);
+
+        resetAll(); difficultyHealth = 1.0f; difficultySpeed = 1.0f;
+        bool mono = true; int badW = 0;
+        float prevHp = 0, prevSp[3] = {0, 0, 0}; int prevCount = 0;
+        for (int w = 1; w <= 40; w++) {
+            wave = w;
+            float hp = zombieHpBase(w);
+            int cnt = std::min(600, std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(w - 1, 60)))));
+            float sp[3] = { makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10)).speed, makeZombie(ZK_RUNNER, Vec3(0, 0, 10)).speed, makeZombie(ZK_BRUTE, Vec3(0, 0, 10)).speed };
+            if (w > 1 && (hp < prevHp || cnt < prevCount || sp[0] < prevSp[0] - 1e-4f || sp[1] < prevSp[1] - 1e-4f || sp[2] < prevSp[2] - 1e-4f)) { mono = false; badW = w; }
+            prevHp = hp; prevCount = cnt; for (int k = 0; k < 3; k++) prevSp[k] = sp[k];
+        }
+        report("T40 waves 1-40: health, count and speed never decrease (late waves keep ramping)", mono, "first bad wave %d", badW);
+    }
+
+    // ------------------------------------------------------------------ T41: spawn placement, alive cap, every kind dies, exploder blast, single kill credit
+    {
+        // Spawns must land on walkable ground, clear of props, and at least the requested distance from the player.
+        resetAll();
+        colliders.clear(); ramps.clear();
+        enemies.clear(); pendingSpawns.clear();
+        AABB prop;
+        prop.mn = Vec3(18.0f, 0.0f, 18.0f);
+        prop.mx = Vec3(22.0f, 3.0f, 22.0f);
+        colliders.push_back(prop);
+        buildCollisionGrid(); buildNavGrid();
+        player.pos = Vec3(0, 0, 0);
+        enemySpawnCount = 0;
+        for (int i = 0; i < 8; i++) {
+            float a = (float)i * 6.2831853f / 8.0f;
+            enemySpawns[enemySpawnCount++] = Vec3(std::cos(a) * 22.0f, 0, std::sin(a) * 22.0f);
+        }
+        enemySpawns[enemySpawnCount++] = Vec3(4.0f, 0, 4.0f);          // close to the player: must never be picked
+        bool farOk = true, walkOk = true, clearOk = true, built = true;
+        float nearest = 1.0e9f;
+        for (int i = 0; i < 200; i++) {
+            enemies.clear();
+            spawnZombie();
+            if (enemies.empty()) { built = false; break; }
+            Vec3 p = enemies[0].pos;
+            float d = std::sqrt((p.x - player.pos.x) * (p.x - player.pos.x) + (p.z - player.pos.z) * (p.z - player.pos.z));
+            nearest = std::min(nearest, d);
+            if (d < 15.5f) farOk = false;
+            if (nav.ready() && !nav.walkable(p)) walkOk = false;
+            if (circleBlocked(p.x, p.z, p.y, 0.42f, 1.7f, 0.5f)) clearOk = false;
+        }
+        report("T41 spawns are >= 16 m away, on walkable ground, and clear of props", built && farOk && walkOk && clearOk,
+               "built %d far %d walk %d clear %d", built, farOk, walkOk, clearOk);
+
+        // Wave spawner stops adding at the alive cap (min(9 + 2*wave, 40)) and leaves the queue untouched.
+        resetAll();
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemies.clear(); pendingSpawns.clear();
+        wave = 20; toSpawn = 5; spawnTimer = 0.0f; hostilesEnabled = true;
+        for (int i = 0; i < ZOMBIE_ALIVE_CAP_MAX; i++) {
+            Enemy z = makeZombie(ZK_SHAMBLER, Vec3(-12.0f + (i % 20) * 1.0f, 0, -10.0f - (i / 20) * 1.0f));
+            z.alive = true; z.health = z.maxHealth = 100000.0f;
+            enemies.push_back(z);
+        }
+        int capBefore = aliveEnemies(), queueBefore = toSpawn;
+        updateWaves(DT);
+        report("T41 wave spawner respects ZOMBIE_ALIVE_CAP_MAX", aliveEnemies() == capBefore && toSpawn == queueBefore && aliveEnemies() <= ZOMBIE_ALIVE_CAP_MAX,
+               "alive %d->%d queue %d->%d", capBefore, aliveEnemies(), queueBefore, toSpawn);
+
+        // Every kind can die by damage and leaves a finite corpse; nothing is appended while the enemies vector is iterated.
+        bool allDie = true, finite = true, noPush = true; int badKind = -1;
+        for (int k = 0; k < ZK_COUNT; k++) {
+            resetAll();
+            colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+            enemies.clear(); pendingSpawns.clear();
+            player.pos = Vec3(0, 0, 20.0f);
+            Enemy z = makeZombie(k, Vec3(0, 0, 0));
+            z.health = z.maxHealth = 100.0f;
+            enemies.push_back(z);
+            damageEnemy(enemies[0], 1000.0f, true, enemies[0].pos + Vec3(0, 1.2f, 0));
+            if (enemies[0].alive) { allDie = false; badKind = k; }
+            if (!(std::isfinite(enemies[0].pos.x) && std::isfinite(enemies[0].pos.y) && std::isfinite(enemies[0].pos.z) &&
+                  std::isfinite(enemies[0].deathTime) && std::isfinite(enemies[0].deathRoll) && std::isfinite(enemies[0].deathTilt))) { finite = false; badKind = k; }
+            if (enemies.size() != 1) noPush = false;
+            for (auto& p : pendingSpawns) if (!(std::isfinite(p.pos.x) && std::isfinite(p.pos.y) && std::isfinite(p.pos.z))) finite = false;
+        }
+        report("T41 all 11 kinds die from damage with finite corpse state and no in-loop pushes", allDie && finite && noPush,
+               "die %d finite %d noPush %d bad %d", allDie, finite, noPush, badKind);
+
+        // Exploder death blast: a neighbour 2 m away takes damage at the blast centre falloff, the player is unhurt.
+        resetAll();
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemies.clear(); pendingSpawns.clear(); grenadesList.clear();
+        player.pos = Vec3(0, 0, 30.0f); player.health = 100.0f;
+        Enemy ex = makeZombie(ZK_EXPLODER, Vec3(0, 0, 0));
+        ex.health = ex.maxHealth = 1.0f;
+        Enemy nbr = makeZombie(ZK_SHAMBLER, Vec3(2.0f, 0, 0));
+        nbr.health = nbr.maxHealth = 100000.0f;
+        nbr.passive = true;
+        enemies.push_back(ex); enemies.push_back(nbr);
+        damageEnemy(enemies[0], 10.0f, false, enemies[0].pos + Vec3(0, 1.0f, 0));
+        float blastDmg = enemies[1].maxHealth - enemies[1].health;
+        report("T41 exploder death blast hurts a nearby zombie, not the far player", blastDmg > 1.0f && player.health >= 99.99f,
+               "blast dmg %d player %d", (int)blastDmg, (int)player.health);
+
+        // Overkill counts one kill and one score award; a second hit on the corpse is ignored.
+        resetAll();
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemies.clear(); pendingSpawns.clear();
+        player.pos = Vec3(0, 0, 20.0f);
+        Enemy o = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 0));
+        o.health = o.maxHealth = 50.0f;
+        enemies.push_back(o);
+        int kills0 = kills, score0 = score;
+        damageEnemy(enemies[0], 5000.0f, false, enemies[0].pos + Vec3(0, 1.0f, 0));
+        int kills1 = kills, score1 = score;
+        damageEnemy(enemies[0], 5000.0f, false, enemies[0].pos + Vec3(0, 1.0f, 0));
+        report("T41 overkill credits exactly one kill and one score award",
+               kills1 - kills0 == 1 && score1 > score0 && kills == kills1 && score == score1,
+               "kills %d score %d", kills - kills0, score - score0);
+    }
+
+    // ------------------------------------------------------------------ T42: late-wave hordes: corpses clear within 14 s, a zombie frozen in plain sight is moved
+    {
+        resetAll(); gameMode = MODE_ZOMBIE; wave = 12;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        for (int i = 0; i < 60; i++) {                       // 60 fresh bodies: the cap keeps 20, the rest go at 14 s
+            Enemy z = makeZombie(ZK_SHAMBLER, Vec3(30.0f + (i % 10), 0, 30.0f + (i / 10)));
+            z.alive = false; z.deathTime = 0.0f; enemies.push_back(z);
+        }
+        updateEnemies(DT);
+        int capped = 0; for (auto& e : enemies) capped += e.alive ? 0 : 1;
+        for (int i = 0; i < 11 * 60; i++) { gameTime += DT; updateEnemies(DT); }
+        int left = 0; for (auto& e : enemies) left += e.alive ? 0 : 1;
+        report("T42 zombie corpses: capped at 20 in zombie mode and all gone after 10 s", capped <= 20 && left == 0, "capped %d left %d", capped, left);
+
+        resetAll(); gameMode = MODE_ZOMBIE; wave = 12; hostilesEnabled = true;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemySpawnCount = 0;
+        for (int i = 0; i < 8; i++) { float a = (float)i * 6.2831853f / 8.0f; enemySpawns[enemySpawnCount++] = Vec3(std::cos(a) * 25.0f, 0, std::sin(a) * 25.0f); }
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        Enemy z = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); z.stuckRun = 6; enemies.push_back(z);
+        Vec3 p0 = enemies[0].pos;
+        updateEnemies(DT);
+        float moved = std::sqrt((enemies[0].pos.x - p0.x) * (enemies[0].pos.x - p0.x) + (enemies[0].pos.z - p0.z) * (enemies[0].pos.z - p0.z));
+        report("T42 a zombie stuck 6x in plain sight (12 m away) is relocated instead of standing still", moved > 3.0f, "moved %d dm", (int)(moved * 10));
+    }
+
+    // ------------------------------------------------------------------ T43: the nuke kills armored zombies too (tank body armor used to leave them alive)
+    {
+        resetAll(); gameMode = MODE_ZOMBIE; wave = 12;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        player.pos = Vec3(0, 0, 0); enemies.clear(); pendingSpawns.clear();
+        enemies.push_back(makeZombie(ZK_TANK, Vec3(0, 0, -8.0f)));
+        enemies.push_back(makeZombie(ZK_SHAMBLER, Vec3(3.0f, 0, -8.0f)));
+        activatePowerupImpl(PU_NUKE);
+        int alive = 0; for (auto& e : enemies) alive += e.alive ? 1 : 0;
+        report("T43 nuke kills every zombie including the armored tank", alive == 0, "alive %d", alive);
+    }
+
+    // ------------------------------------------------------------------ T44: horde audit on every real map: a wave-12 horde chases a stationary player; nobody may stand frozen far away
+    for (int m = 0; m < MAP_COUNT; m++) {
+        resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 12; hostilesEnabled = true; difficultyHealth = 1.0f;
+        player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear();
+        for (int i = 0; i < 40; i++) spawnZombie();
+        std::vector<Vec3> ref; std::vector<int> frozen;
+        const float dt = 1.0f / 30.0f; int frozenNow = 0, aliveNow = 0, farNow = 0;
+        for (int step = 0; step < 90 * 30; step++) {
+            gameTime += dt; player.health = 100.0f; player.pos = playerSpawn;
+            flushPendingSpawns(dt); updateEnemies(dt);
+            if (step % 300 == 299) {                                   // every 10 s: who has not moved 1.5 m and is not already at the player?
+                if (ref.size() != enemies.size()) { ref.clear(); for (auto& e : enemies) ref.push_back(e.pos); continue; }
+                frozenNow = 0; aliveNow = 0; farNow = 0;
+                for (size_t i = 0; i < enemies.size(); i++) {
+                    const Enemy& e = enemies[i];
+                    if (!e.alive) continue;
+                    aliveNow++;
+                    float dp = std::sqrt((e.pos.x - player.pos.x) * (e.pos.x - player.pos.x) + (e.pos.z - player.pos.z) * (e.pos.z - player.pos.z));
+                    float mv = std::sqrt((e.pos.x - ref[i].x) * (e.pos.x - ref[i].x) + (e.pos.z - ref[i].z) * (e.pos.z - ref[i].z));
+                    if (dp > 4.0f) farNow++;
+                    const bool holder = e.zKind == ZK_SPITTER || e.zKind == ZK_ANCHOR || e.zKind == ZK_HOST || e.zKind == ZK_TELEPORTER || e.zKind == ZK_VOLATILE;   // hold range on purpose
+                    if (dp > 4.0f && mv < 1.5f && !holder) { frozenNow++; if (step >= 90 * 30 - 1) logLine("[T44-diag] map %d kind %d dist %.1f stuckRun %d state %d path %d atkKind %d pos (%.1f,%.1f,%.1f)", m, e.zKind, dp, e.stuckRun, (int)e.ai, (int)e.path.size(), e.atkKind, e.pos.x, e.pos.y, e.pos.z); }
+                }
+                ref.clear(); for (auto& e : enemies) ref.push_back(e.pos);
+            }
+        }
+        report("T44 map horde audit: no chasing zombie is left standing frozen after 90 s", frozenNow == 0,
+               "map %d alive %d far %d frozen %d", m, aliveNow, farNow, frozenNow);
+    }
+
+    // ------------------------------------------------------------------ T45: a player on a roof is hit at roof height, not at the ground below
+    {
+        resetAll(); gameMode = MODE_ZOMBIE;
+        colliders.clear(); ramps.clear();
+        AABB roof; roof.mn = Vec3(-6, 0, -6); roof.mx = Vec3(6, 6.0f, 6); colliders.push_back(roof);
+        buildCollisionGrid(); buildNavGrid(); enemies.clear();
+        player.pos = Vec3(0, 6.0f, 0); player.eye = 1.66f;
+        PlayerHit up = rayPlayer(Vec3(0, 7.2f, 5.0f), Vec3(0, 0, -1), 20.0f);            // level with the roof player's chest
+        PlayerHit low = rayPlayer(Vec3(0, 1.2f, 5.0f), Vec3(0, 0, -1), 20.0f);           // level with the ground below: must miss
+        float hp0 = player.health;
+        Enemy z = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 7.0f)); enemies.push_back(z);
+        Enemy z2 = makeZombie(ZK_SHAMBLER, Vec3(0, 0, 6.5f)); z2.pos.x = 0.6f; enemies.push_back(z2);
+        for (int i = 0; i < 300; i++) { gameTime += DT; player.pos = Vec3(0, 6.0f, 0); updateEnemies(DT); }
+        report("T45 roof player: hit box sits at roof height and zombies on the ground below cannot hurt them", up.hit && !low.hit && player.health >= hp0 - 0.01f,
+               "roof hit %d ground-level hit %d hp %d", up.hit, low.hit, (int)player.health);
+    }
+
+    // ------------------------------------------------------------------ T46: long high-wave soak: real wave spawner, a player who keeps killing, 5 simulated minutes per map
+    for (int m = 0; m < MAP_COUNT; m += 2) {
+        resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 25; hostilesEnabled = true; difficultyHealth = 1.0f;
+        player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear(); toSpawn = 400; spawnTimer = 0.0f;
+        const float dt = 1.0f / 30.0f; size_t maxTotal = 0; int maxDead = 0, maxAlive = 0, frozen = 0, farN = 0, kills0 = kills;
+        std::unordered_map<float, Vec3> ref; double worstMs = 0.0;
+        LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq);
+        for (int step = 0; step < 300 * 30; step++) {
+            gameTime += dt; player.health = 100.0f; player.pos = playerSpawn;
+            QueryPerformanceCounter(&t0);
+            updateWaves(dt); flushPendingSpawns(dt); updateEnemies(dt);
+            QueryPerformanceCounter(&t1);
+            worstMs = std::max(worstMs, (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fq.QuadPart);
+            if (step % 15 == 14) {                                    // the simulated player kills the nearest living zombie twice a second
+                int best = -1; float bd = 1.0e9f;
+                for (size_t i = 0; i < enemies.size(); i++) if (enemies[i].alive) { float d = length(enemies[i].pos - player.pos); if (d < bd) { bd = d; best = (int)i; } }
+                if (best >= 0 && bd < 25.0f) damageEnemy(enemies[best], 1.0e9f, false, enemies[best].pos + Vec3(0, 1.2f, 0));
+            }
+            int dead = 0, alive = 0; for (auto& e : enemies) (e.alive ? alive : dead)++;
+            maxTotal = std::max(maxTotal, enemies.size()); maxDead = std::max(maxDead, dead); maxAlive = std::max(maxAlive, alive);
+            if (step % 300 == 299) {
+                frozen = 0; farN = 0;
+                for (size_t i = 0; i < enemies.size(); i++) {
+                    const Enemy& e = enemies[i]; if (!e.alive) continue;
+                    auto it = ref.find(e.seed); if (it == ref.end()) continue;         // spawned inside this window
+                    const bool holder = e.zKind == ZK_SPITTER || e.zKind == ZK_ANCHOR || e.zKind == ZK_HOST || e.zKind == ZK_TELEPORTER || e.zKind == ZK_VOLATILE;
+                    float dp = length(Vec3(e.pos.x - player.pos.x, 0, e.pos.z - player.pos.z)); float mv = length(Vec3(e.pos.x - it->second.x, 0, e.pos.z - it->second.z));
+                    if (dp > 4.0f && !holder) { farN++; if (mv < 1.5f) { frozen++; logLine("[T46-diag] t %d map %d kind %d dist %.1f stuckRun %d wdT %.1f pos (%.1f,%.1f,%.1f)", step / 30, m, e.zKind, dp, e.stuckRun, e.wdT, e.pos.x, e.pos.y, e.pos.z); } }
+                }
+                ref.clear(); for (auto& e : enemies) if (e.alive) ref[e.seed] = e.pos;
+            }
+        }
+        logLine("[T46-stat] map %d kills %d maxTotal %d maxDead %d maxAlive %d far %d frozen %d worst %d us pending %d", m, kills - kills0, (int)maxTotal, maxDead, maxAlive, farN, frozen, (int)(worstMs * 1000), (int)pendingSpawns.size());
+        report("T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap",
+               maxDead <= 21 && frozen == 0 && worstMs < 25.0 && pendingSpawns.size() < 200,
+               "map %d dead %d frozen %d worst %d us", m, maxDead, frozen, (int)(worstMs * 1000));
+    }
+
     // ------------------------------------------------------------------ T25: DEAGLE table
-    report("T25 DEAGLE does 620 damage (x10) at 130 rpm (half the old rate)",
-           std::fabs(WEAPONS[9].damage - 620.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 130.0f) < 0.01f,
+    report("T25 DEAGLE does 250 body damage at 325 rpm",
+           std::fabs(WEAPONS[9].damage - 250.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
 
     runAiTests(*this, g_pass, g_fail);

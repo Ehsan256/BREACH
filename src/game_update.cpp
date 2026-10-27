@@ -7,8 +7,7 @@
 #include <algorithm>
 #include <string>
 
-static const float SNIPER_HEAD_DAMAGE = 3200.0f;  // M24 headshot (replaces 115 * 2.6 = 299)
-static const float LAUNCHER_DMG = 210.0f;         // M320 blast damage (+40%)
+static const float LAUNCHER_DMG = 252.0f;         // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
@@ -61,6 +60,7 @@ void Game::resetGame() {
     score = 0;
     kills = 0;
     headshots = 0;
+    bossSpawns = 0;
     spawnTimer = 0;
     bannerTimer = 0;
     waveClearTimer = 0;
@@ -826,6 +826,7 @@ void Game::tryFire() {
     }
     bool scoped = scopeFade >= 0.5f;       // nothing at the muzzle while looking through a scope lens
 
+    bool splashDone = false; float splashR = 0.0f, splashF = 0.0f; int splashBudget = 40;     // SPAS-12 splash state for this trigger pull
     // one hitscan ray (bullet or pellet): applies the hit, returns the end point
     auto shootRay = [&](const Vec3& dir) -> Vec3 {
         float worldT = 0;
@@ -867,12 +868,31 @@ void Game::tryFire() {
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
             const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
-            float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
-            if (curWeapon == 3 && isHead) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);       // 3200 instead of 299
-            if (isHead && enemies[ei].zombie) hitDmg *= 2.0f;                              // zombie headshots hit twice as hard
+            const bool bossHit = enemies[ei].type == ET_BOSS;                              // bosses take no headshot bonus: a head hit does body damage
+            float hitDmg = def.damage * weaponPartMul(def, bossHit && isHead ? 1.0f : mult) * falloff(et);   // head / limb scaling is per weapon (game.h table)
+            if (isHead && !bossHit && enemies[ei].zombie && curWeapon != 3 && curWeapon != 9) hitDmg *= 2.0f;   // zombie headshots hit twice as hard (sniper / deagle heads are exact: 1500 / 1000)
+            if (curWeapon == 0 && adsT > 0.9f && opticNow() == OPT_ACOG) hitDmg *= scopedRifleMul(isHead);   // M4 through its 3x optic
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
             damageEnemy(enemies[ei], hitDmg * gunDamageMul(), isHead, end);
             hfx.nextLimb = false;
+            if (curWeapon == 5 && !splashDone) {                                           // SPAS-12: splash on crowded close / mid targets
+                splashDone = true;
+                int crowd = 0;
+                for (auto& o : enemies) if (o.alive && length(o.pos - end) < 6.0f) crowd++;
+                float sr, sf;
+                shotgunSplash(crowd, et, sr, sf);
+                if (sr > 0.0f) splashR = sr, splashF = sf;
+            }
+            if (curWeapon == 5 && splashR > 0.0f && splashBudget > 0) {
+                for (int k = 0; k < (int)enemies.size() && splashBudget > 0; k++) {
+                    Enemy& o = enemies[k];
+                    if (k == ei || !o.alive) continue;
+                    float d = length((o.pos + Vec3(0, 1.0f, 0)) - end);
+                    if (d >= splashR) continue;
+                    splashBudget--;
+                    damageEnemy(o, def.damage * falloff(et) * splashF * (1.0f - d / splashR) * gunDamageMul(), false, o.pos + Vec3(0, 1.0f, 0));
+                }
+            }
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;
             hudFxBulletHit();
@@ -1827,7 +1847,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         if (drop < 0.32f) spawnPickup(e.pos, 0);
         else if (drop < 0.42f) spawnPickup(e.pos, 1);
         else if (drop < 0.50f) spawnPickup(e.pos, 2);
-        else if (drop < 0.55f) spawnPickup(e.pos, 3);
+        else if (drop < 0.62f) spawnPickup(e.pos, 3);   // armor vests drop more often (7%, was 5%)
         enemyKilledHook(e, head);                        // exploder blast, boss drops, zombie power-ups, double points (enemy_types.cpp)
     } else {
         hudFxEnemyHit(e, dmg, head, hitPos, false, creditKill);
