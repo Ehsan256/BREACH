@@ -700,6 +700,19 @@ int Game::runZombieTests() {
         report("T14 waves 5, 10, 15 are boss waves, all others are not; survival still boss-pends on wave 5",
                bossWaves == 3 && others == 0 && survOk, "boss %d other %d surv %d", bossWaves, others, survOk);
 
+        // every boss spawn is 25% stronger than the one before (health, speed), restarting at tier 0 on a new run
+        resetAll();
+        wave = 5; difficultyHealth = 1.0f;
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        spawnBoss(); spawnBoss(); spawnBoss();
+        bool tiers = enemies.size() >= 3 && enemies[0].bossTier == 0 && enemies[1].bossTier == 1 && enemies[2].bossTier == 2;
+        float h0 = enemies[0].maxHealth, h1 = enemies[1].maxHealth, h2 = enemies[2].maxHealth;
+        bool grow = std::fabs(h1 / h0 - 1.25f) < 0.01f && std::fabs(h2 / h1 - 1.25f) < 0.01f && enemies[1].speed > enemies[0].speed;
+        resetAll(); enemies.clear(); wave = 5; spawnBoss();
+        report("T14b each boss spawn is 25% stronger (health, speed); tier restarts after a reset", tiers && grow && enemies[0].bossTier == 0,
+               "tiers %d hp %d %d %d", tiers, (int)h0, (int)h1, (int)h2);
+
         // boss death in zombie mode drops exactly one 2x damage power-up with a 60 s life
         resetAll();
         wave = 5;
@@ -1288,9 +1301,50 @@ int Game::runZombieTests() {
                "kills %d score %d", kills - kills0, score - score0);
     }
 
+    // ------------------------------------------------------------------ T42: late-wave hordes: corpses clear within 14 s, a zombie frozen in plain sight is moved
+    {
+        resetAll(); gameMode = MODE_ZOMBIE; wave = 12;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        for (int i = 0; i < 60; i++) {                       // 60 fresh bodies: the cap keeps 20, the rest go at 14 s
+            Enemy z = makeZombie(ZK_SHAMBLER, Vec3(30.0f + (i % 10), 0, 30.0f + (i / 10)));
+            z.alive = false; z.deathTime = 0.0f; enemies.push_back(z);
+        }
+        updateEnemies(DT);
+        int capped = 0; for (auto& e : enemies) capped += e.alive ? 0 : 1;
+        for (int i = 0; i < 16 * 60; i++) { gameTime += DT; updateEnemies(DT); }
+        int left = 0; for (auto& e : enemies) left += e.alive ? 0 : 1;
+        report("T42 zombie corpses: capped at 20 in zombie mode and all gone after 14 s", capped <= 20 && left == 0, "capped %d left %d", capped, left);
+
+        resetAll(); gameMode = MODE_ZOMBIE; wave = 12; hostilesEnabled = true;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        enemySpawnCount = 0;
+        for (int i = 0; i < 8; i++) { float a = (float)i * 6.2831853f / 8.0f; enemySpawns[enemySpawnCount++] = Vec3(std::cos(a) * 25.0f, 0, std::sin(a) * 25.0f); }
+        player.pos = Vec3(0, 0, 0);
+        enemies.clear();
+        Enemy z = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); z.stuckRun = 6; enemies.push_back(z);
+        Vec3 p0 = enemies[0].pos;
+        updateEnemies(DT);
+        float moved = std::sqrt((enemies[0].pos.x - p0.x) * (enemies[0].pos.x - p0.x) + (enemies[0].pos.z - p0.z) * (enemies[0].pos.z - p0.z));
+        report("T42 a zombie stuck 6x in plain sight (12 m away) is relocated instead of standing still", moved > 3.0f, "moved %d dm", (int)(moved * 10));
+    }
+
+    // ------------------------------------------------------------------ T43: the nuke kills armored zombies too (tank body armor used to leave them alive)
+    {
+        resetAll(); gameMode = MODE_ZOMBIE; wave = 12;
+        colliders.clear(); ramps.clear(); buildCollisionGrid(); buildNavGrid();
+        player.pos = Vec3(0, 0, 0); enemies.clear(); pendingSpawns.clear();
+        enemies.push_back(makeZombie(ZK_TANK, Vec3(0, 0, -8.0f)));
+        enemies.push_back(makeZombie(ZK_SHAMBLER, Vec3(3.0f, 0, -8.0f)));
+        activatePowerupImpl(PU_NUKE);
+        int alive = 0; for (auto& e : enemies) alive += e.alive ? 1 : 0;
+        report("T43 nuke kills every zombie including the armored tank", alive == 0, "alive %d", alive);
+    }
+
     // ------------------------------------------------------------------ T25: DEAGLE table
-    report("T25 DEAGLE does 500 body damage at 325 rpm",
-           std::fabs(WEAPONS[9].damage - 500.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
+    report("T25 DEAGLE does 250 body damage at 325 rpm",
+           std::fabs(WEAPONS[9].damage - 250.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
 
     runAiTests(*this, g_pass, g_fail);

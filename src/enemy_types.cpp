@@ -48,6 +48,10 @@ static const float BOSS_HP_X_HEAVY = 6.0f;      // boss health = 6x the health o
 static const float BOSS_ROCKET_WINDUP = 1.5f, BOSS_ROCKET_DMG = 40.0f, BOSS_ROCKET_SPEED = 15.0f, BOSS_ROCKET_RADIUS = 6.0f;
 static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = 4.6f;
 static const int   BOSS_PELLETS = 9;
+static const float BOSS_SLAM_WINDUP = 0.9f, BOSS_SLAM_DMG = 30.0f, BOSS_SLAM_RADIUS = 7.0f;   // new: ground slam when the player is close
+static const float BOSS_TIER_MUL = 1.25f;       // every boss power (health, damage, speed, fire rate) grows by this per earlier boss
+static float bossPower(int tier) { return std::pow(BOSS_TIER_MUL, (float)tier); }
+static float bossWindup(int kind) { return kind == 1 ? BOSS_ROCKET_WINDUP : (kind == 3 ? BOSS_SLAM_WINDUP : BOSS_SHOTGUN_WINDUP); }
 static const float SNIPER_WINDUP = 1.0f;       // seconds of laser before the shot
 static const float SNIPER_LOCK = 0.35f;        // the aim point freezes this long before the shot (a moving player escapes it)
 static const float RUSHER_DMG = 18.0f, RUSHER_WINDUP = 0.30f, RUSHER_SWING = 0.50f, RUSHER_CD = 0.85f, RUSHER_REACH = 2.05f;
@@ -146,6 +150,12 @@ void Game::spawnBoss() {
     Enemy& b = enemies.back();
     if (b.type != ET_BOSS) return;
     bossName = BOSS_NAMES[((std::max(wave, 5) / 5) - 1 + 5) % 5];
+    b.bossTier = bossSpawns++;
+    const float pw = bossPower(b.bossTier);
+    b.health = b.maxHealth = b.maxHealth * pw;                   // stronger every time one spawns
+    b.lastHp = b.health;
+    b.speed *= std::min(pw, 1.8f);
+    if (b.bossTier > 0) bossName += " MK" + std::to_string(b.bossTier + 1);
     bossMaxHp = b.maxHealth;
     bossHp = b.health;
     b.alerted = true;
@@ -161,7 +171,7 @@ void Game::spawnZombieBoss() {
     if (enemies.empty()) return;
     Enemy& b = enemies.back();
     if (b.type != ET_BOSS) return;
-    b.health = b.maxHealth = zombieHpBase(wave) * ZOMBIE_BOSS_HP_X * difficultyHealth;
+    b.health = b.maxHealth = zombieHpBase(wave) * ZOMBIE_BOSS_HP_X * difficultyHealth * bossPower(b.bossTier);
     b.lastHp = b.health;
     bossMaxHp = b.maxHealth;
     bossHp = b.health;
@@ -218,6 +228,7 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
         bossDeadWave = wave;
         spawnPickup(e.pos + Vec3(0.8f, 0, 0), 3);       // armor vest
         spawnPickup(e.pos + Vec3(-0.8f, 0, 0.4f), 3);
+        spawnPickup(e.pos + Vec3(0.2f, 0, -1.2f), 3);
         spawnPickup(e.pos + Vec3(0, 0, 0.9f), 0);       // ammo x2, supplies, medkit
         spawnPickup(e.pos + Vec3(0.5f, 0, -0.8f), 0);
         spawnPickup(e.pos + Vec3(-0.6f, 0, -0.7f), 2);
@@ -422,10 +433,12 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
     // ------------------------------------------------------------------------------------------------ BOSS
     case ET_BOSS: {
         bool phase2 = e.health < e.maxHealth * 0.5f;
+        const bool enraged = e.health < e.maxHealth * 0.25f;                   // last quarter: attacks come much faster
+        const float pw = bossPower(e.bossTier);
         Vec3 chest = Vec3(c.ppos.x, c.ppos.y + c.chestH, c.ppos.z);
         c.allowFire = false;                                                  // no plain bullets: only telegraphed attacks
         if (e.atkT > 0.0f) {
-            float total = e.atkKind == 1 ? BOSS_ROCKET_WINDUP : BOSS_SHOTGUN_WINDUP;
+            float total = bossWindup(e.atkKind);
             e.atkT -= dt;
             e.tele = clampf(1.0f - e.atkT / total, 0.0f, 1.0f);
             if (e.atkT > 0.3f) e.atkAim = chest;
@@ -434,9 +447,20 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                 e.tele = 0;
                 Vec3 muzzle = enemyMuzzleWorld(e, gameTime);
                 Vec3 aimDir = normalize(e.atkAim - muzzle);
-                if (aiDebug) logLine("BOSS e%d attack %s at t=%.1f (dist %.1f)", e.netId, e.atkKind == 1 ? "ROCKET" : "SHOTGUN BURST", gameTime, c.dist);
-                if (e.atkKind == 1) {
-                    fireEnemyProj(muzzle, e.atkAim, 1, BOSS_ROCKET_DMG * difficultyDamage, BOSS_ROCKET_SPEED);
+                if (aiDebug) logLine("BOSS e%d attack %s at t=%.1f (dist %.1f)", e.netId, e.atkKind == 1 ? "ROCKET" : (e.atkKind == 3 ? "SLAM" : "SHOTGUN BURST"), gameTime, c.dist);
+                if (e.atkKind == 3) {
+                    // ground slam: shockwave around the boss, hurts whoever is still close
+                    float dmg = BOSS_SLAM_DMG * pw * difficultyDamage;
+                    if (c.localTarget && c.dist < BOSS_SLAM_RADIUS) damagePlayer(dmg * (1.0f - 0.6f * c.dist / BOSS_SLAM_RADIUS), e.pos);
+                    else if (!c.localTarget && net.active() && net.isHost() && c.dist < BOSS_SLAM_RADIUS) net.damageClient(e.targetId, dmg * (1.0f - 0.6f * c.dist / BOSS_SLAM_RADIUS), e.pos.x, e.pos.z);
+                    audio.playAt(SND_EXPLODE_TAIL, e.pos, cameraPos(), cameraRight(), 0.9f, 0.6f);
+                    audio.playAt(SND_BOSS_ROAR, e.pos + Vec3(0, 2.2f, 0), cameraPos(), cameraRight(), 0.7f, 0.8f);
+                } else if (e.atkKind == 1) {
+                    const int salvo = 1 + std::min(e.bossTier, 2) + (phase2 ? 1 : 0);   // later bosses fire a fan of rockets
+                    for (int k = 0; k < salvo; k++) {
+                        Vec3 aim = e.atkAim + Vec3((float)k * 1.6f - (float)(salvo - 1) * 0.8f, 0, 0);
+                        fireEnemyProj(muzzle, aim, 1, BOSS_ROCKET_DMG * pw * difficultyDamage, BOSS_ROCKET_SPEED * std::min(pw, 2.0f));
+                    }
                     audio.playAt(SND_RIFLE, muzzle, cameraPos(), cameraRight(), 0.8f, 0.45f);
                     audio.playAt(SND_BOUNCE, muzzle, cameraPos(), cameraRight(), 0.4f, 0.7f);
                 } else {
@@ -464,7 +488,7 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                         if (wh && !(c.localTarget && hits)) addImpact(muzzle + pd * wt, wn, false);
                     }
                     if (hits > 0) {
-                        float dmg = BOSS_PELLET_DMG * (float)hits * difficultyDamage;
+                        float dmg = BOSS_PELLET_DMG * pw * (float)hits * difficultyDamage;
                         if (c.localTarget) damagePlayer(dmg, e.pos);
                         else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
                     }
@@ -473,14 +497,21 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                     audio.playAt(SND_RIFLE, muzzle, cameraPos(), cameraRight(), 1.0f, 0.55f);
                     audio.playAt(SND_EXPLODE_TAIL, muzzle, cameraPos(), cameraRight(), 0.35f, 1.3f);
                 }
-                e.atkCd = phase2 ? rndRange(1.6f, 2.6f) : rndRange(2.8f, 4.2f);
+                e.atkCd = (phase2 ? rndRange(1.6f, 2.6f) : rndRange(2.8f, 4.2f)) / pw * (enraged ? 0.6f : 1.0f);
+                if (gameMode == MODE_ZOMBIE && phase2 && e.bossSummonCd <= 0.0f) {   // new: calls an escort of zombies once hurt
+                    e.bossSummonCd = 18.0f;
+                    int n = 3 + e.bossTier * 2;
+                    for (int i = 0; i < n; i++) queueZombie(i % 3 == 2 ? ZK_RUNNER : ZK_SHAMBLER, ringPoint(e.pos, 3.0f, 6.0f), (float)i * 0.2f);
+                    addFeed(std::string(bossName) + " SUMMONS REINFORCEMENTS", Vec3(1.0f, 0.35f, 0.25f));
+                }
             }
             return true;                                                      // plants its feet while charging an attack
         }
         e.tele = 0;
+        e.bossSummonCd -= dt;
         if (c.los && c.canAct && e.atkCd <= 0.0f && c.dist < td.range) {
-            e.atkKind = c.dist > 13.0f ? 1 : 2;
-            e.atkT = e.atkKind == 1 ? BOSS_ROCKET_WINDUP : BOSS_SHOTGUN_WINDUP;
+            e.atkKind = c.dist > 13.0f ? 1 : (c.dist < 4.5f ? 3 : 2);
+            e.atkT = bossWindup(e.atkKind);
             e.atkAim = chest;
             if (e.atkKind == 1 && rnd01() < 0.5f) audio.playAt(SND_BOSS_ROAR, e.pos + Vec3(0, 2.2f, 0), cameraPos(), cameraRight(), 0.6f, 1.0f + 0.15f * rnd01());
             return true;
@@ -985,6 +1016,7 @@ void Game::activatePowerupImpl(int type, int picker, bool remote) {
             }
             e.exploded = e.exploded || (e.zombie && (e.zKind == ZK_EXPLODER || e.zKind == ZK_VOLATILE));   // no chain blasts from a nuke
             e.burstDead = e.burstDead || (e.zombie && e.zKind == ZK_HOST);      // a nuke leaves no crawlers behind
+            e.armorMul = 1.0f;                                                  // body armor (tank 0.22) would shrug the lethal hit and leave it alive
             damageEnemy(e, e.health + 1.0f, false, e.pos + Vec3(0, 1.2f, 0));
         }
         s_noPUDrop = false;

@@ -501,7 +501,10 @@ Ctl makeCtl(const Enemy& e, float time) {
     c.limp = clampf(e.legHitT * 2.2f, 0.0f, 1.0f);
     c.alert = clampf(e.alertT / 0.34f, 0.0f, 1.0f);
     c.dLift = e.deathLift; c.dTilt = e.deathTilt;
-    if (e.alive == false && e.deathTime > 26.0f) c.sink = smoothstepf(26.0f, 39.0f, e.deathTime) * 0.95f;
+    if (e.alive == false) {            // zombie corpses are cleared early (game_ai.cpp ZOMBIE_CORPSE_LIFE) so late-wave hordes never leave a pile
+        const float s0 = e.zombie ? 7.0f : 26.0f, s1 = e.zombie ? 13.0f : 39.0f;
+        if (e.deathTime > s0) c.sink = smoothstepf(s0, s1, e.deathTime) * 0.95f;
+    }
     c.flash = e.muzzleFlash;
     c.type = e.type; c.zombie = e.zombie; c.zk = e.zombie ? e.zKind : -1;
     c.S = e.scale > 0.05f ? e.scale : 1.0f;
