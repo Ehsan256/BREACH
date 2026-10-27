@@ -228,7 +228,11 @@ void Game::drawNetPlayers() {
                 sphereMesh.draw();
                 return;
             }
-            sceneShader.set3f("uBaseColor", look.col[enemyMeshSlot(id)]);
+            int slot = enemyMeshSlot(id);
+            EnemySurface surface = enemySurfaceForSlot(slot);
+            sceneShader.set1f("uRoughness", surface.roughness);
+            sceneShader.set1f("uSpecular", surface.specular);
+            sceneShader.set3f("uBaseColor", look.col[slot]);
             enemyDrawMesh(id);
         });
     }

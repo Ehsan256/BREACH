@@ -77,7 +77,7 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "M4A1 CARBINE", 30, 180, 300, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1 },
     { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0 },
     { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 68.0f, 0, 1, 0 },
-    { "M24 SNIPER",    5,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
+    { "M24 SNIPER",    5,  30,  60, 1150.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0 },
     // 12 gauge: 9 pellets, each 13 dmg, so a point-blank blast is 117 but the pattern falls apart fast
     { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0 },
@@ -243,6 +243,7 @@ struct ViewmodelState {
     float landY = 0, landYv = 0, prevLandDip = 0;               // landing impact dip
     float bobPhase = 0, bobAmp = 0, bobAmpV = 0;                // smoothed walk bob (phase-continuous)
     float sprint = 0, sprintV = 0;                              // sprint pose blend
+    float moveForward = 0, moveForwardV = 0, moveSide = 0, moveSideV = 0;  // smoothed movement in the player's frame
     float wall = 0, wallV = 0;                                  // near-wall pull back blend
     float lastYaw = 0, lastPitch = 0;
     bool  lastInit = false, prevSprinting = false;
@@ -372,6 +373,7 @@ private:
     void netSendBots();
     void drawNetPlayers();
     void updatePlayer(float dt);
+    void updateLocomotion(float dt);  // shared footfall phase, camera motion and footstep timing
     void updateWeapons(float dt);
     void updateEnemies(float dt);
     void updateGrenades(float dt);

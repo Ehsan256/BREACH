@@ -20,6 +20,8 @@ struct EnemyLook {
     float bulk = 1.0f;
     int pack = 0;
 };
+struct EnemySurface { float roughness, specular; };
+EnemySurface enemySurfaceForSlot(int slot);
 EnemyLook enemyLookFor(int faceId, float seed);
 // Look of a concrete enemy: soldier type colours (heavy / sniper / rusher / medic / boss) and special zombie skins.
 EnemyLook enemyLookForEnemy(const Enemy& e);

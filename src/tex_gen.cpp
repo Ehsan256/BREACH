@@ -505,12 +505,12 @@ struct PbrDef {
     float desat;       // 0..1 pull of the albedo toward grey (tames strongly tinted photo sets)
 };
 static const PbrDef kPbr[6] = {
-    {"ground",   0.36f, 1.00f, 1.00f},
-    {"asphalt",  0.12f, 1.00f, 1.00f},
-    {"concrete", 0.42f, 1.00f, 1.00f, 0.35f},
-    {"metal",    0.28f, 1.00f, 1.00f},
-    {"wood",     0.36f, 1.00f, 1.00f},
-    {"sand",     0.42f, 0.80f, 1.00f},
+    {"ground",   0.30f, 0.85f, 1.08f, 0.25f},
+    {"asphalt",  0.11f, 0.80f, 1.05f, 0.45f},
+    {"concrete", 0.40f, 0.65f, 1.12f, 0.78f},
+    {"metal",    0.25f, 0.75f, 0.72f, 0.55f},
+    {"wood",     0.32f, 0.85f, 1.05f, 0.12f},
+    {"sand",     0.40f, 0.65f, 1.08f, 0.12f},
 };
 
 static bool fileExists(const std::string& p) {

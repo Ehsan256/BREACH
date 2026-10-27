@@ -308,6 +308,11 @@ void Game::runCollisionTests() {
         bool thighOk = h5 && std::fabs(mult - 0.7f) < 0.001f;
         bool miss = !rayEnemy(Vec3(1.0f, 1.3f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
         bool miss2 = !rayEnemy(Vec3(0, 2.3f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
+        bool faceHit = rayEnemy(Vec3(0, 1.62f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 2.6f) < 0.001f;
+        bool aboveHelmet = !rayEnemy(Vec3(0, 1.88f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
+        bool besideHelmet = !rayEnemy(Vec3(0.22f, 1.70f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
+        report("headshots follow the smaller visible head", faceHit && aboveHelmet && besideHelmet,
+               "face hits; shots above and beside the helmet miss");
         // rotated enemy: right arm ends up at world z=-0.34 when yaw = 90 deg
         enemies[0].yaw = PI * 0.5f;
         bool h6 = rayEnemy(Vec3(5, 1.15f, -0.34f), Vec3(-1, 0, 0), 50, t, idx, mult);
@@ -330,7 +335,15 @@ void Game::runCollisionTests() {
         Enemy e; e.pos = Vec3(0, 0, 0); e.yaw = 0; e.alive = true; e.scale = 1.55f;
         enemies.push_back(e);
         float t, mult; int idx;
-        bool head = rayEnemy(Vec3(0, 1.72f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 2.6f) < 0.001f && std::fabs(t - (5.0f - 0.03f * 1.55f - std::sqrt(0.25f * 0.25f * 1.55f * 1.55f - 0.0f))) < 0.05f;
+        enemies[0].scale = 1.0f;
+        bool normalHead = rayEnemy(Vec3(0, 1.72f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 2.6f) < 0.001f;
+        float normalDepth = normalHead ? 5.0f - t : 0.0f;
+        enemies[0].scale = 1.55f;
+        bool head = normalHead && rayEnemy(Vec3(0, 1.72f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 2.6f) < 0.001f && std::fabs((5.0f - t) - normalDepth * 1.55f) < 0.001f;
+        bool aboveHelmet = !rayEnemy(Vec3(0, 1.88f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
+        bool besideHelmet = !rayEnemy(Vec3(0.22f * 1.55f, 1.70f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult);
+        report("scaled heads keep the revised silhouette", head && aboveHelmet && besideHelmet,
+               "head depth scales; shots above and beside the helmet miss");
         bool chest = rayEnemy(Vec3(0, 1.30f * 1.55f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 1.0f) < 0.001f;
         bool belowHead = rayEnemy(Vec3(0, 1.72f, 5), Vec3(0, 0, -1), 50, t, idx, mult) && std::fabs(mult - 1.0f) < 0.001f;   // 1.72 m is chest height on a 1.55x body
         bool above = !rayEnemy(Vec3(0, 3.4f, 5), Vec3(0, 0, -1), 50, t, idx, mult);

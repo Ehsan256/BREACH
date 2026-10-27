@@ -10,11 +10,11 @@ void Game::buildLevelStreet() {
     LevelKit k(colliders, lamps, ramps);
     k.rngState = 0xB1ACC0u;
 
-    const Vec3 concrete(0.80f, 0.78f, 0.74f), concreteDark(0.58f, 0.57f, 0.55f), trim(0.66f, 0.64f, 0.60f);
+    const Vec3 concrete(0.76f, 0.78f, 0.77f), concreteDark(0.48f, 0.51f, 0.52f), trim(0.57f, 0.60f, 0.60f);
     const Vec3 paintY(1.25f, 1.05f, 0.55f), paintW(1.0f, 0.98f, 0.9f);
 
     // ---------------------------------------------------------------- ground & road
-    k.plane(MAT_GROUND, {0, 0, 0}, 150, 150, {0.95f, 0.93f, 0.88f}, 4.0f, 0.0f);
+    k.plane(MAT_GROUND, {0, 0, 0}, 150, 150, {0.72f, 0.76f, 0.70f}, 4.0f, 0.0f);
     k.plane(MAT_ASPHALT, {0, 0, 0}, 14.4f, 76, {1, 1, 1}, 4.0f, 0.012f);
     // sidewalks + kerbs (steppable, no collider)
     for (int s = -1; s <= 1; s += 2) {
@@ -51,7 +51,7 @@ void Game::buildLevelStreet() {
                  {{46, 15, -58}, {16, 30, 14}}, {{68, 8, -48}, {18, 16, 12}}, {{-60, 7, 18}, {14, 14, 18}}, {{62, 9, 20}, {16, 18, 20}}};
     unsigned sd = 3;
     for (auto& s : sky) {
-        k.box(MAT_CONCRETE, s.c, s.s, {0.37f, 0.35f, 0.36f}, false, 8.0f);
+        k.box(MAT_CONCRETE, s.c, s.s, {0.33f, 0.38f, 0.41f}, false, 8.0f);
         int cols = (int)(s.s.x / 2.6f), rows = (int)(s.s.y / 3.0f);
         if (s.c.z < -40) k.windowGrid({s.c.x - s.s.x * 0.5f + 1.3f, s.c.y - s.s.y * 0.5f + 2.0f, s.c.z + s.s.z * 0.5f + 0.03f}, 2, cols, rows, 2.6f, 3.0f, sd++, 0.22f, {1.3f, 0.95f, 0.5f});
         else if (s.c.x < 0) k.windowGrid({s.c.x + s.s.x * 0.5f + 0.03f, s.c.y - s.s.y * 0.5f + 2.0f, s.c.z - s.s.z * 0.5f + 1.3f}, 0, (int)(s.s.z / 2.6f), rows, 2.6f, 3.0f, sd++, 0.2f, {1.3f, 0.95f, 0.5f});
@@ -63,7 +63,7 @@ void Game::buildLevelStreet() {
 
     // ---------------------------------------------------------------- HANGAR (west) with mezzanine
     {
-        Vec3 wc(0.70f, 0.74f, 0.76f);
+        Vec3 wc(0.48f, 0.59f, 0.62f);
         const float H = 6.9f;
         k.plane(MAT_CONCRETE, {-17.0f, 0, -12.0f}, 15.2f, 13.4f, {0.52f, 0.52f, 0.5f}, 3.0f, 0.02f);
         k.plane(MAT_METAL, {-14.5f, 0, -9.0f}, 2.6f, 1.8f, {0.10f, 0.10f, 0.11f}, 2.0f, 0.025f);
@@ -111,7 +111,7 @@ void Game::buildLevelStreet() {
 
     // ---------------------------------------------------------------- BARRACKS (east): 2 floors + roof access
     {
-        Vec3 wc(0.88f, 0.84f, 0.76f);
+        Vec3 wc(0.78f, 0.79f, 0.74f);
         k.plane(MAT_CONCRETE, {18.0f, 0, -10.0f}, 13.4f, 9.4f, {0.55f, 0.54f, 0.52f}, 3.0f, 0.02f);
         auto wins = [&](float a, float b, float c, float d) { return std::vector<Opening>{{a, b, 1.0f, 2.3f}, {c, d, 4.2f, 5.2f}}; };
         // south wall with door + windows

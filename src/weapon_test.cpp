@@ -2,6 +2,7 @@
 // Drives the real Game::updateWeapons / startReload / switchWeapon / throwGrenade / melee code with synthetic input.
 #include "game.h"
 #include "weapon_logic.h"
+#include "models.h"
 
 #include <cmath>
 #include <cstdio>
@@ -47,6 +48,7 @@ int Game::runReloadTests() {
     auto tick = [&](int n = 1, float dt = DT) {
         for (int i = 0; i < n; i++) {
             gameTime += dt;
+            updateLocomotion(dt);
             updateWeapons(dt);
             for (int k = 0; k < 256; k++) pressed[k] = false;
             mousePressed[0] = mousePressed[1] = mousePressed[2] = false;
@@ -396,7 +398,8 @@ int Game::runReloadTests() {
         player.landDip = 0;
 
         // sprint blend is continuous (no hard switch)
-        player.sprinting = true; float prev = vm.sprint, maxStep = 0; bool mono = true;
+        player.sprinting = true; player.vel = Vec3(0, 0, -7.9f);
+        float prev = vm.sprint, maxStep = 0; bool mono = true;
         for (int i = 0; i < 90; i++) { tick(1); maxStep = std::max(maxStep, std::fabs(vm.sprint - prev)); if (vm.sprint < prev - 1e-4f) mono = false; prev = vm.sprint; }
         report("sprint pose blends in smoothly", maxStep < 0.12f && vm.sprint > 0.97f && mono, "max step*1000 %d final*1000 %d", (int)(maxStep * 1000), (int)(vm.sprint * 1000));
         player.sprinting = false; tick(120);
@@ -559,7 +562,7 @@ int Game::runReloadTests() {
                 resetAll(); selectWeapon(wi); setAmmo(wi, mode == 1 ? 0 : WEAPONS[wi].magSize / 2, 200); tick(20);
                 if (mode == 0) mouseDown[1] = true;
                 if (mode == 1) press('R');
-                if (mode == 2) player.sprinting = true;
+                if (mode == 2) { player.sprinting = true; player.vel = Vec3(0, 0, -7.9f); }
                 for (int i = 0; i < 400; i++) {
                     tick(1);
                     for (int k = 0; k < 16; k++) if (!std::isfinite(vm.model.m[k]) || !std::isfinite(vm.handM.m[k]) || !std::isfinite(vm.magM.m[k])) finite = false;
@@ -785,6 +788,126 @@ int Game::runReloadTests() {
         updatePickups(DT);
         report("armor vest is left on the ground when the vest is already full", pickups.size() == 1, "left %d", (int)pickups.size());
         pickups.clear();
+    }
+
+    // M4 action: last-round hold-open, timed bolt-release tap, and a separate tactical reload.
+    {
+        bool savedAutoReload = g_set.autoReload;
+        g_set.autoReload = false;
+        resetAll(); selectWeapon(0); setAmmo(0, 0, 90); tick(30);
+        report("M4 empty magazine holds the bolt carrier open", vm.slideBack > .060f,
+               "carrier travel mm %d", (int)(vm.slideBack * 1000));
+        press('R'); tick(1);
+        bool openBeforeRelease = true, seatedBeforeRelease = false, sawRelease = false;
+        int releases = 0; bool wasOpen = vm.slideBack > .020f;
+        for (int i = 0; i < 300 && W(0).reloading; i++) {
+            tick(1);
+            const ReloadState& r = W(0).rl;
+            if (W(0).reloading && r.phase < RP_CHARGE && vm.slideBack < .060f) openBeforeRelease = false;
+            if (W(0).mag == 30 && vm.slideBack > .060f) seatedBeforeRelease = true;
+            bool open = vm.slideBack > .020f;
+            if (wasOpen && !open) { releases++; sawRelease = r.phase == RP_CHARGE; }
+            wasOpen = open;
+        }
+        report("M4 empty reload seats the magazine before one bolt-release tap",
+               openBeforeRelease && seatedBeforeRelease && sawRelease && releases == 1 && vm.slideBack < .001f && W(0).mag == 30 && total(0) == 90,
+               "held %d seated %d releases %d magazine %d", openBeforeRelease, seatedBeforeRelease, releases, W(0).mag);
+
+        resetAll(); selectWeapon(0); setAmmo(0, 12, 60); tick(30); press('R'); tick(1);
+        bool stayedClosed = vm.slideBack < .001f;
+        for (int i = 0; i < 300 && W(0).reloading; i++) { tick(1); stayedClosed = stayedClosed && vm.slideBack < .001f; }
+        report("M4 tactical reload leaves the action closed", stayedClosed && W(0).mag == 30 && total(0) == 72,
+               "closed %d magazine %d", stayedClosed, W(0).mag);
+
+        resetAll(); selectWeapon(0); setAmmo(0, 3, 0); tick(30);
+        mouseDown[0] = true; tick(1); mouseDown[0] = false;
+        float cycleMax = 0;
+        for (int i = 0; i < 8; i++) { tick(1); cycleMax = std::max(cycleMax, vm.slideBack); }
+        report("M4 bolt carrier cycles after firing and returns closed", cycleMax > .040f && vm.slideBack < .001f && W(0).mag == 2,
+               "peak travel mm %d magazine %d", (int)(cycleMax * 1000), W(0).mag);
+        setAmmo(0, 1, 0); mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(8);
+        report("M4 final shot locks the action open", W(0).mag == 0 && vm.slideBack > .060f,
+               "magazine %d carrier travel mm %d", W(0).mag, (int)(vm.slideBack * 1000));
+        selectWeapon(7); tick(30);
+        report("M4 bolt animation does not carry over to another weapon", vm.slideBack < .001f,
+               "carrier travel mm %d", (int)(vm.slideBack * 1000));
+        g_set.autoReload = savedAutoReload;
+    }
+
+    // Running stays tied to footfalls and actual movement, with a calm camera and smooth exits.
+    {
+        resetAll(); selectWeapon(0); gameTime = 0;
+        player.sprinting = true; player.vel = Vec3(0, 0, -7.9f); tick(90);
+        float minX = 99, maxX = -99, minY = 99, maxY = -99, cameraMotion = 0;
+        bool synced = true; Vec3 aim = cameraForward(false);
+        for (int i = 0; i < 120; i++) {
+            tick(1);
+            minX = std::min(minX, vm.model.m[12]); maxX = std::max(maxX, vm.model.m[12]);
+            minY = std::min(minY, vm.model.m[13]); maxY = std::max(maxY, vm.model.m[13]);
+            cameraMotion = std::max(cameraMotion, length(cameraPos() - player.pos - Vec3(0, player.eye, 0)));
+            synced = synced && std::fabs(vm.bobPhase - player.bobPhase) < .0001f;
+        }
+        report("running: weapon stride shares the footstep phase", synced && maxX - minX > .035f && maxY - minY > .020f,
+               "side travel mm %d vertical travel mm %d", (int)((maxX - minX) * 1000), (int)((maxY - minY) * 1000));
+        report("running: camera motion is bounded and aiming direction is unchanged", cameraMotion < .04f && length(cameraForward(false) - aim) < .0001f,
+               "maximum camera travel mm %d", (int)(cameraMotion * 1000));
+        player.vel = Vec3(0, 0, 0); tick(90);
+        report("running: holding sprint against a wall does not pump the arms", vm.sprint < .001f && vm.bobAmp < .002f && player.camBob < .001f,
+               "sprint blend*1000 %d camera bob*1000 %d", (int)(vm.sprint * 1000), (int)(player.camBob * 1000));
+
+        player.vel = Vec3(0, 0, -7.9f); tick(60);
+        player.onGround = false; float takeoffPhase = player.bobPhase; tick(60);
+        report("running: airborne movement fades the stride without advancing footsteps", std::fabs(player.bobPhase - takeoffPhase) < .0001f && vm.bobAmp < .02f && player.camBob < .001f,
+               "arm amplitude*1000 %d", (int)(vm.bobAmp * 1000));
+        player.onGround = true; tick(30);
+        report("running: landing resumes the existing stride", player.bobPhase > takeoffPhase && vm.sprint > .8f && vm.bobAmp > 1.0f);
+        player.sprinting = false; mouseDown[1] = true; tick(45);
+        report("running: aiming returns the weapon to its sight line", vm.sprint < .001f && adsT > .99f);
+
+        struct RunSample { Mat4 pose; float phase, cameraBob; };
+        auto sampleRun = [&](float dt) {
+            resetAll(); selectWeapon(0); gameTime = 0;
+            player.sprinting = true; player.vel = Vec3(0, 0, -7.9f);
+            tick((int)std::lround(2.0f / dt), dt);
+            return RunSample{vm.model, player.bobPhase, player.camBob};
+        };
+        RunSample a = sampleRun(1.0f / 30.0f), b = sampleRun(1.0f / 60.0f), c = sampleRun(1.0f / 144.0f);
+        float poseDiff = 0;
+        for (int k = 0; k < 16; k++) poseDiff = std::max(poseDiff, std::max(std::fabs(a.pose.m[k] - b.pose.m[k]), std::fabs(c.pose.m[k] - b.pose.m[k])));
+        report("running: 30 / 60 / 144 FPS keep matching stride and pose", poseDiff < .004f && std::fabs(a.phase - c.phase) < .001f && std::fabs(a.cameraBob - c.cameraBob) < .001f,
+               "maximum pose difference*100000 %d", (int)(poseDiff * 100000));
+    }
+
+    // Aiming through the MP7 must see the world, not a solid mesh cap or mount.
+    {
+        MeshBuilder mp7[VMM_COUNT];
+        buildWeaponModel(7, mp7);
+        auto blocked = [&](float x, float y) {
+            Vec3 origin(x, y, -.18f), direction(0, 0, -1);
+            for (const MeshBuilder& mesh : mp7) for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+                Vec3 a = mesh.vertices[mesh.indices[i]].pos;
+                Vec3 ab = mesh.vertices[mesh.indices[i + 1]].pos - a;
+                Vec3 ac = mesh.vertices[mesh.indices[i + 2]].pos - a;
+                Vec3 p = cross(direction, ac);
+                float det = dot(ab, p);
+                if (std::fabs(det) < 1e-9f) continue;
+                Vec3 delta = origin - a;
+                float u = dot(delta, p) / det;
+                if (u < 0 || u > 1) continue;
+                Vec3 q = cross(delta, ab);
+                float v = dot(direction, q) / det, t = dot(ac, q) / det;
+                if (v >= 0 && u + v <= 1 && t > 0 && t < .23f) return true;
+            }
+            return false;
+        };
+        report("MP7 optic has an unobstructed centre and surrounding sight picture",
+               !blocked(0, .087f) && !blocked(.020f, .087f) && !blocked(-.020f, .087f) &&
+               !blocked(0, .107f) && !blocked(0, .067f));
+        resetAll(); selectWeapon(7); tick(30); mouseDown[1] = true; tick(60);
+        Vec3 sight = vm.model.transformPoint(Vec3(0, .087f, -.30f));
+        report("MP7 red-dot bore aligns with the aiming direction without a scope mask",
+               adsT > .99f && !vm.scoped && scopeFade < .001f && std::fabs(sight.x) < .002f && std::fabs(sight.y) < .002f && sight.z < -.20f,
+               "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
     }
 
     resetAll();
