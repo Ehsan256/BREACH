@@ -243,6 +243,7 @@ struct ViewmodelState {
     float landY = 0, landYv = 0, prevLandDip = 0;               // landing impact dip
     float bobPhase = 0, bobAmp = 0, bobAmpV = 0;                // smoothed walk bob (phase-continuous)
     float sprint = 0, sprintV = 0;                              // sprint pose blend
+    float moveForward = 0, moveForwardV = 0, moveSide = 0, moveSideV = 0;  // smoothed movement in the player's frame
     float wall = 0, wallV = 0;                                  // near-wall pull back blend
     float lastYaw = 0, lastPitch = 0;
     bool  lastInit = false, prevSprinting = false;
@@ -372,6 +373,7 @@ private:
     void netSendBots();
     void drawNetPlayers();
     void updatePlayer(float dt);
+    void updateLocomotion(float dt);  // shared footfall phase, camera motion and footstep timing
     void updateWeapons(float dt);
     void updateEnemies(float dt);
     void updateGrenades(float dt);

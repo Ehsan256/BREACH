@@ -733,13 +733,18 @@ void Game::updateViewmodel(float dtIn) {
     bool moving = player.onGround && hspeed > 0.6f;
     float ampT = moving ? clampf(hspeed / 5.3f, 0.25f, 1.5f) : 0.0f;
     spring(vm.bobAmp, vm.bobAmpV, ampT, 7.0f, dt);
-    if (moving) vm.bobPhase += hspeed * dt * 1.45f;
+    vm.bobPhase = player.bobPhase;   // camera, arms and footsteps share one distance-driven stride
+    Vec3 forward(-std::sin(player.yaw), 0, -std::cos(player.yaw));
+    Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
+    spring(vm.moveForward, vm.moveForwardV, clampf(dot(player.vel, forward) / 7.9f, -1.0f, 1.0f), 10.0f, dt);
+    spring(vm.moveSide, vm.moveSideV, clampf(dot(player.vel, right) / 5.3f, -1.0f, 1.0f), 10.0f, dt);
 
     // ---- sprint blend
-    bool sprintNow = player.sprinting && !w.reloading;
-    spring(vm.sprint, vm.sprintV, sprintNow ? 1.0f : 0.0f, 9.0f, dt);
+    bool sprintNow = player.sprinting && !w.reloading && !aiming && throwTimer <= 0 && meleeTimer <= 0;
+    float sprintTarget = sprintNow ? smoothstepf(.6f, 4.5f, hspeed) * (player.onGround ? 1.0f : .25f) : 0.0f;
+    spring(vm.sprint, vm.sprintV, sprintTarget, sprintTarget > vm.sprint ? 9.0f : 14.0f, dt);
     vm.sprint = clampf(vm.sprint, -0.05f, 1.05f);
-    float sp = sm01(vm.sprint);
+    float sp = sm01(vm.sprint) * (1.0f - adsE);
 
     // ---- wall avoidance: probe along the view direction, pull the gun back / down smoothly
     {
@@ -770,6 +775,25 @@ void Game::updateViewmodel(float dtIn) {
     rotZ += std::cos(vm.bobPhase) * 0.012f * bobK;
     rotX += std::sin(vm.bobPhase * 2.0f) * 0.008f * bobK;
 
+    // A figure-eight shoulder swing, with a smaller recoil of the arms at each planted foot.
+    // Heavy weapons stay closer to the chest; pistols and the SMG move more freely.
+    float weight = wi == 2 ? .55f : ((wi == 1 || wi == 7 || wi == 9) ? 1.10f : .85f);
+    float run = sp * vm.bobAmp * (w.reloading ? 0.0f : 1.0f) * weight;
+    float stride = vm.bobPhase;
+    float sway = std::cos(stride), bounce = std::sin(stride * 2.0f);
+    float plant = std::pow(.5f - .5f * std::sin(stride * 2.0f), 3.0f);
+    pos.x += sway * .022f * run;
+    pos.y += (bounce * .016f - plant * .008f) * run;
+    pos.z += (std::sin(stride * 2.0f + .55f) * .014f + plant * .006f) * run;
+    rotX += (bounce * .018f - plant * .012f) * run;
+    rotY += sway * .026f * run;
+    rotZ += std::sin(stride) * .035f * run;
+    // Momentum lags into a turn and tips forward slightly when braking, without moving the aim.
+    float travel = (1.0f - adsE) * (w.reloading ? .15f : 1.0f);
+    pos.z += clampf(vm.moveForwardV, -3.0f, 3.0f) * .004f * travel;
+    rotX -= vm.moveForward * .025f * travel;
+    rotZ -= vm.moveSide * .035f * travel;
+
     pos.x += vm.swayX; pos.y += vm.swayY + vm.landY;
     rotY += vm.swayRY; rotX += vm.swayRX + vm.landYv * -0.004f;
     rotZ += -vm.swayX * 1.2f;
@@ -778,11 +802,14 @@ void Game::updateViewmodel(float dtIn) {
     rotX += vm.kickRX + player.recoilPitch * 0.10f * (1.0f - adsE);
     rotY += vm.kickRY; rotZ += vm.kickRZ;
 
-    if (wi == 0) {  // Carbine low-ready: tuck the stock in and keep the muzzle below the sight line.
-        pos.y -= .13f * sp; pos.x -= .025f * sp; pos.z += .075f * sp;
-        rotX += .30f * sp; rotY -= .12f * sp; rotZ -= .24f * sp;
-    } else {
-        pos.y -= 0.16f * sp; pos.z += 0.05f * sp; rotX += 0.42f * sp; rotZ += -0.34f * sp;
+    if (wi == 1 || wi == 7 || wi == 9) {  // compact weapons: compressed ready position
+        pos.y -= .085f * sp; pos.x -= .025f * sp; pos.z += .075f * sp;
+        rotX -= .12f * sp; rotY += .08f * sp; rotZ -= .30f * sp;
+    } else if (wi == 4) {  // keep the blade angled clear of the centre of the view
+        pos.y -= .10f * sp; pos.z += .05f * sp; rotZ -= .20f * sp;
+    } else {  // rifles: stock tucked against the shoulder, muzzle lowered across the chest
+        pos.y -= .10f * sp; pos.x += .015f * sp; pos.z += .11f * sp;
+        rotX -= .16f * sp; rotY += .10f * sp; rotZ -= (wi == 2 ? .22f : .42f) * sp;
     }
 
     {   // wall pull-back
