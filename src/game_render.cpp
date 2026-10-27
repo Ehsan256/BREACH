@@ -226,6 +226,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     glDepthFunc(GL_LEQUAL);
 
     static const float specs[MAT_COUNT] = {0.02f, 0.10f, 0.03f, 0.46f, 0.02f, 0.01f, 0.34f};
+    static const float roughness[MAT_COUNT] = {0.94f, 0.90f, 0.92f, 0.44f, 0.88f, 0.96f, 0.72f};
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
         glActiveTexture(GL_TEXTURE0);
@@ -242,6 +243,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
         sceneShader.set1f("uSpecular", specs[i]);
+        sceneShader.set1f("uRoughness", roughness[i]);
         sceneShader.setMat4("uModel", Mat4());
         levelMeshes[i].draw();
     }
@@ -252,6 +254,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.set1i("uUseRough", 0);
     sceneShader.set1f("uDetail", 0.0f);
     sceneShader.set1f("uSpecular", 0.02f);
+    sceneShader.set1f("uRoughness", 0.88f);
 
     auto drawCube = [&](const Vec3& c, const Vec3& s, const Vec3& col, float ry = 0.0f) {
         Mat4 m = Mat4::translation(c) * Mat4::rotationY(ry) * Mat4::scaling(s);
@@ -399,6 +402,10 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             int slot = enemyMeshSlot(id);
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
 
+            EnemySurface surface = enemySurfaceForSlot(slot);
+            sceneShader.set1f("uRoughness", surface.roughness);
+            sceneShader.set1f("uSpecular", surface.specular);
+
             Vec3 col = look.col[slot];
             if (dead) col = col * 0.72f;
             if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
@@ -408,6 +415,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     }
 
     drawNetPlayers();
+    sceneShader.set1f("uRoughness", 0.88f);
+    sceneShader.set1f("uSpecular", 0.02f);
     drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
     if (faceSheetOk) {
@@ -419,8 +428,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uDetail", 0.0f);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        const Vec3 savedAmb = ambient;
-        sceneShader.set3f("uAmbient", Vec3(0.62f, 0.63f, 0.66f));
+        sceneShader.set1f("uRoughness", 0.82f);
+        sceneShader.set1f("uSpecular", 0.025f);
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
             int fid = clampInt(e.faceId, 0, FACE_COUNT - 1);
@@ -443,7 +452,6 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         }
         sceneShader.set1i("uFaceMask", 0);
         glDisable(GL_BLEND);
-        sceneShader.set3f("uAmbient", savedAmb);
         sceneShader.set1i("uUseTex", 0);
     }
 }

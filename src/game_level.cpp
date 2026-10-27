@@ -49,11 +49,11 @@ void Game::applyMapSettings() {
     }
     if (mapIndex == MAP_NIGHT) {
         // NIGHT DEPOT: moonlight is the only directional light (dim, blue); lamp posts are real point lights (nearest 6) + additive pools
-        fogColor = Vec3(0.040f, 0.062f, 0.112f);
-        fogDensity = 0.0160f;
+        fogColor = Vec3(0.045f, 0.058f, 0.080f);
+        fogDensity = 0.0130f;
         sunDir = normalize(Vec3(-0.38f, 0.52f, 0.46f));
-        sunColor = Vec3(0.15f, 0.21f, 0.38f);
-        ambient = Vec3(0.090f, 0.115f, 0.200f);
+        sunColor = Vec3(0.18f, 0.22f, 0.30f);
+        ambient = Vec3(0.105f, 0.115f, 0.140f);
         skyNight = 1.0f; pointLimit = 3; vmLightScale = 0.48f; lampRadius = 11.0f; lampGain = 0.75f;
         playerSpawn = Vec3(0, 0, 28);
         Vec3 pts[] = {
@@ -72,7 +72,7 @@ void Game::applyMapSettings() {
         fogDensity = 0.0100f;
         sunDir = normalize(Vec3(0.0f, 1.0f, 0.0f));
         sunColor = Vec3(0.0f, 0.0f, 0.0f);
-        ambient = Vec3(0.105f, 0.108f, 0.118f);
+        ambient = Vec3(0.155f, 0.153f, 0.145f);
         noSun = true; pointLimit = 6; vmLightScale = 0.55f; lampRadius = 8.0f;
         playerSpawn = Vec3(0, 0, 3.2f);
         Vec3 pts[] = {
@@ -85,11 +85,11 @@ void Game::applyMapSettings() {
         Vec3 sp[9] = { {0, 0, -18}, {0, 0, 18}, {-1.8f, 0, 3.5f}, {1.8f, 0, 3.5f}, {-2, 0, -3}, {2, 0, -3}, {-1.5f, 0, 0}, {1.5f, 0, 0}, {0, 0, -5.5f} };
         for (int i = 0; i < 9; i++) spawnPoints[i] = sp[i];
     } else if (mapIndex == MAP_DOCK) {
-        fogColor = Vec3(0.58f, 0.64f, 0.72f);
-        fogDensity = 0.0135f;
+        fogColor = Vec3(0.57f, 0.63f, 0.67f);
+        fogDensity = 0.0105f;
         sunDir = normalize(Vec3(-0.45f, 0.66f, 0.35f));
-        sunColor = Vec3(1.20f, 1.14f, 1.04f);
-        ambient = Vec3(0.19f, 0.23f, 0.30f);
+        sunColor = Vec3(1.12f, 1.10f, 1.02f);
+        ambient = Vec3(0.22f, 0.24f, 0.27f);
         playerSpawn = Vec3(0, 0, 27);
         Vec3 pts[] = {
             {-29, 0, -27}, {22, 0, -23}, {-31, 0, 8}, {22, 0, 4},
@@ -99,11 +99,11 @@ void Game::applyMapSettings() {
         enemySpawnCount = 12;
         for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
     } else if (mapIndex == MAP_DESERT) {
-        fogColor = Vec3(0.80f, 0.68f, 0.50f);
-        fogDensity = 0.0090f;
+        fogColor = Vec3(0.72f, 0.67f, 0.57f);
+        fogDensity = 0.0075f;
         sunDir = normalize(Vec3(-0.52f, 0.62f, 0.58f));
-        sunColor = Vec3(1.55f, 1.22f, 0.82f);
-        ambient = Vec3(0.26f, 0.26f, 0.29f);
+        sunColor = Vec3(1.38f, 1.26f, 1.04f);
+        ambient = Vec3(0.25f, 0.26f, 0.28f);
         playerSpawn = Vec3(0, 0, 28);
         Vec3 pts[] = {
             {-28, 0, -25}, {27, 0, -24}, {-30, 0, 10}, {31, 0, 9},
@@ -113,11 +113,11 @@ void Game::applyMapSettings() {
         enemySpawnCount = 12;
         for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
     } else {
-        fogColor = Vec3(0.80f, 0.60f, 0.43f);
-        fogDensity = 0.0120f;
+        fogColor = Vec3(0.59f, 0.63f, 0.67f);
+        fogDensity = 0.0085f;
         sunDir = normalize(Vec3(-0.55f, 0.42f, 0.62f));
-        sunColor = Vec3(1.50f, 1.12f, 0.74f);
-        ambient = Vec3(0.20f, 0.23f, 0.30f);
+        sunColor = Vec3(1.22f, 1.14f, 1.02f);
+        ambient = Vec3(0.23f, 0.25f, 0.28f);
         playerSpawn = Vec3(0, 0, 25);
         Vec3 pts[] = {
             {-26, 0, -25}, {26, 0, -25}, {-30, 0, 0}, {29, 0, -8},
@@ -496,12 +496,11 @@ void Game::buildHandMeshes() {
         vmHandMesh = g.build();
         vmHandSleeve = s.build();
     }
-    for (int w = 0; w < WEAPON_COUNT; w++) {     // moving parts: M4 mag, G22 slide, M134 barrels, M24 bolt
+    for (int w = 0; w < WEAPON_COUNT; w++) {     // moving parts: M4 carrier, G22 slide, M134 barrels, M24 bolt
         MeshBuilder m;
         buildViewMag(m, w);
         vmExtra[w] = m.build();
     }
-    vmMagMesh = vmExtra[0];
 }
 
 void Game::buildEnemyFaceAssets() {

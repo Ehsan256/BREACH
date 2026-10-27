@@ -49,6 +49,7 @@ uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform mat4 uShadowVP;
 uniform float uSpecular;
+uniform float uRoughness;    // base roughness for untextured props and character material slots
 uniform float uDetail;
 uniform int uShadowTaps;
 uniform int uPointCount;
@@ -128,9 +129,9 @@ void main(){
     }
     vec2 uv = vUV;
     float ao = 1.0;
-    float rough = 0.72;
+    float rough = clamp(uRoughness, 0.08, 1.0);
     if(uUseRough == 1){
-        rough = texture(uRoughMap, uv).r;
+        rough = clamp(texture(uRoughMap, uv).r, 0.08, 1.0);
     }
     if(uUseNormal == 1){
         ao = 0.45 + 0.55 * texture(uNormalMap, uv).a;
@@ -141,6 +142,8 @@ void main(){
     vec3 albedo = uBaseColor * vColor;
     if(uUseTex == 1){
         vec3 tx = texture(uTex, uv).rgb;
+        // The UI face sheet is uploaded as RGBA8; world PBR albedo is already decoded by its sRGB texture.
+        if(uFaceMask == 1) tx = pow(tx, vec3(2.2));
         albedo *= tx;
         if(uDetail > 0.0 && camDist < 30.0){
             // micro-detail break-up so large flat faces stop reading as plastic
@@ -167,12 +170,12 @@ void main(){
 
     // hemisphere ambient: cool sky from above, warm ground bounce from below
     float up = N.y * 0.5 + 0.5;
-    vec3 skyAmb = uAmbient * vec3(0.98, 1.06, 1.22) * 1.10;
-    vec3 grdAmb = uAmbient * vec3(1.15, 0.95, 0.72) * 0.50;
+    vec3 skyAmb = uAmbient * vec3(0.98, 1.01, 1.06) * 1.10;
+    vec3 grdAmb = uAmbient * vec3(1.04, 1.00, 0.93) * 0.55;
     vec3 hemi = mix(grdAmb, skyAmb, up);
     // warm sun bounce filling the side opposite the sun
     vec3 Lb = normalize(vec3(-L.x, 0.15, -L.z));
-    hemi += uLightColor * 0.085 * max(dot(N, Lb), 0.0) * vec3(1.0, 0.85, 0.65);
+    hemi += uLightColor * 0.065 * max(dot(N, Lb), 0.0) * vec3(1.0, 0.95, 0.86);
 
     vec3 col = albedo * (hemi * ao + uLightColor * sunTerm);
 
@@ -221,7 +224,7 @@ void main(){
         float nl = max(dot(N, Lp), 0.0);
         col += albedo * uPointColor[i] * nl * att * 1.5 * ao;
         vec3 Hp = normalize(Lp + V);
-        col += uPointColor[i] * pow(max(dot(N,Hp),0.0), mix(90.0, 8.0, rough)) * att * (0.35 + gloss * 0.5);
+        col += uPointColor[i] * pow(max(dot(N,Hp),0.0), mix(90.0, 8.0, rough)) * att * F0 * (0.25 + gloss * 0.75);
     }
 
     // ---- distance fog (light), with a little forward scatter toward the sun
@@ -236,8 +239,8 @@ void main(){
     if(uFaceMask == 1){
         vec2 lc = fract(uv * vec2(5.0, 4.0));
         vec2 t = (lc - vec2(0.085, 0.040)) / vec2(0.860, 0.725);
-        float ex = smoothstep(0.0, 0.16, t.x) * smoothstep(1.0, 0.84, t.x);
-        float ey = smoothstep(0.0, 0.12, t.y) * smoothstep(1.0, 0.88, t.y);
+        float ex = smoothstep(0.0, 0.16, t.x) * (1.0 - smoothstep(0.84, 1.0, t.x));
+        float ey = smoothstep(0.0, 0.12, t.y) * (1.0 - smoothstep(0.88, 1.0, t.y));
         float a = ex * ey;
         if(a < 0.02) discard;
         if(uTonemap == 1) col = acesTM(col * 1.15);
@@ -277,6 +280,7 @@ uniform vec3 uFlashColor;
 uniform float uFlashIntensity;
 uniform float uLightScale;
 uniform int uTonemap;
+uniform int uGlass;
 out vec4 frag;
 
 vec3 perturbNormal(vec3 N, vec2 uv){
@@ -297,6 +301,14 @@ vec3 acesTM(vec3 x){
 }
 
 void main(){
+    if(uGlass == 1){
+        float facing = abs(dot(normalize(vNormal), normalize(-vWorld)));
+        float edge = pow(1.0 - facing, 4.0);
+        vec3 glass = mix(vec3(0.20, 0.48, 0.54), vec3(0.65, 0.82, 0.88), edge);
+        if(uTonemap == 1) glass = pow(glass, vec3(0.4545));
+        frag = vec4(glass, 0.045 + edge * 0.12);
+        return;
+    }
     float ao = 1.0;
     if(uUseNormal == 1) ao = 0.55 + 0.45 * texture(uNormalMap, vUV).a;
     vec3 N = perturbNormal(normalize(vNormal), vUV);

@@ -271,6 +271,7 @@ void Game::update(float dt) {
     // playing
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
+        if (vm.dbgFlags & 2) keys[g_set.key[ACT_SPRINT]] = true;
         mouseDown[0] = true;
         if (demoAds) mouseDown[1] = true;
     }
@@ -512,14 +513,19 @@ void Game::updatePlayer(float dt) {
         if (std::fabs(player.landDip) < 0.0004f && std::fabs(player.landDipV) < 0.01f) { player.landDip = 0.0f; player.landDipV = 0.0f; }
     }
 
-    float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+    updateLocomotion(dt);
+    updateHealthRegen(dt);      // hud_fx.cpp: per-mode regen rule
+}
+
+void Game::updateLocomotion(float dt) {
+    const float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     if (player.onGround && hspeed > 0.6f) {
         player.bobPhase += hspeed * dt * 1.45f;
         player.bobAmt = lerpf(player.bobAmt, player.sprinting ? 1.5f : 1.0f, std::min(1.0f, dt * 8.0f));
         // footsteps are locked to the bob: the head is lowest (foot plant) at bobPhase = 3pi/4 + k*pi
         int stepIdx = (int)std::floor((player.bobPhase - 2.3562f) / PI);
         if (stepIdx != player.bobStepIdx) {
-            if (stepIdx > player.bobStepIdx && state == ST_PLAY) {
+            if (stepIdx > player.bobStepIdx && state == ST_PLAY && audio.ready()) {
                 bool quiet = player.crouched || player.walking;
                 float vol = quiet ? 0.17f : (player.sprinting ? 0.50f : 0.36f);
                 float pan = ((stepIdx & 1) ? 0.07f : -0.07f);                          // alternate feet
@@ -532,20 +538,19 @@ void Game::updatePlayer(float dt) {
         player.bobAmt = lerpf(player.bobAmt, 0.0f, std::min(1.0f, dt * (player.onGround ? 6.0f : 12.0f)));
     }
     {   // camera-only bob amplitude: follows speed smoothly, nothing in the air, calmer when aiming down sights / crouched
-        float target = player.onGround ? clampf(hspeed / 5.3f, 0.0f, 1.5f) * (player.sprinting ? 1.25f : 1.0f) : 0.0f;
+        float target = player.onGround ? clampf(hspeed / 5.3f, 0.0f, 1.3f) : 0.0f;
         if (hspeed < 0.6f) target = 0.0f;
         if (player.crouched) target *= 0.7f;
         target *= 1.0f - 0.65f * adsT;
-        player.camBob += (target - player.camBob) * std::min(1.0f, dt * (target > player.camBob ? 7.0f : 10.0f));
+        player.camBob += (target - player.camBob) * (1.0f - std::exp(-dt * (target > player.camBob ? 7.0f : 12.0f)));
     }
     {   // subtle roll into strafing (zero while aiming / airborne ramps down)
         Vec3 rgt(std::cos(player.yaw), 0, -std::sin(player.yaw));
         float lat = player.vel.x * rgt.x + player.vel.z * rgt.z;
         float rt = clampf(lat / 5.3f, -1.2f, 1.2f) * 0.017f * (1.0f - 0.75f * adsT) * (player.onGround ? 1.0f : 0.5f);
-        player.camRoll += (rt - player.camRoll) * std::min(1.0f, dt * 9.0f);
+        rt += std::cos(player.bobPhase) * .0025f * player.camBob * (1.0f - adsCurve(adsT));
+        player.camRoll += (rt - player.camRoll) * (1.0f - std::exp(-dt * 9.0f));
     }
-
-    updateHealthRegen(dt);      // hud_fx.cpp: per-mode regen rule (legacy 5 s / 16 HP/s everywhere, slow 60% cap in ZOMBIE)
 }
 
 void Game::updateWeapons(float dt) {
@@ -1718,8 +1723,8 @@ void Game::updateTimers(float dt) {
 
 Vec3 Game::cameraPos() const {
     if (freecam) return freecamPos;
-    float bob = std::sin(player.bobPhase * 2.0f) * 0.022f * player.camBob;
-    float side = std::cos(player.bobPhase) * 0.014f * player.camBob;
+    float bob = (std::sin(player.bobPhase * 2.0f) * .016f - std::cos(player.bobPhase * 4.0f) * .002f) * player.camBob;
+    float side = std::cos(player.bobPhase) * .010f * player.camBob;
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
     Vec3 p = player.pos;
     p.y += player.eye + bob - player.landDip + player.camStep;

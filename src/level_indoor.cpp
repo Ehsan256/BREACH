@@ -18,7 +18,7 @@ static Vec3 emis(Vec3 c, float peak = 3.0f) { return c * (peak / std::max(0.2f, 
 void LevelKit::fluoStrip(Vec3 c, float len, bool alongX, float floorY, bool lit, bool reg, float poolW) {
     Vec3 hs = alongX ? Vec3(len + 0.12f, 0.06f, 0.30f) : Vec3(0.30f, 0.06f, len + 0.12f);
     boxM(MAT_METAL, Mat4::translation(c + Vec3(0, 0.03f, 0)), hs, V3(0.30f, 0.32f, 0.34f), 1.0f);
-    Vec3 lc(0.86f, 0.95f, 1.0f);
+    Vec3 lc(1.0f, 0.94f, 0.82f);
     boxM(MAT_WHITE, Mat4::translation(c + Vec3(0, -0.012f, 0)), alongX ? Vec3(len, 0.03f, 0.17f) : Vec3(0.17f, 0.03f, len),
          lit ? emis(lc, 3.8f) : V3(0.13f, 0.14f, 0.15f), 1.0f);
     if (!lit) return;
@@ -149,7 +149,7 @@ void Game::buildLevelTower() {
 
     const float FH = 3.6f, F2 = 4.0f;                       // clear height per floor; floor-2 level
     const float E = 33.4f;                                  // inner face of the outer wall
-    const Vec3 wallA(1.00f, 1.00f, 1.02f), wallB(0.86f, 0.93f, 1.00f), wallC(1.02f, 0.92f, 0.80f), wallD(0.80f, 0.95f, 0.88f), trimC(0.30f, 0.32f, 0.35f);
+    const Vec3 wallA(0.92f, 0.92f, 0.88f), wallB(0.75f, 0.80f, 0.79f), wallC(0.95f, 0.87f, 0.73f), wallD(0.72f, 0.80f, 0.72f), trimC(0.27f, 0.30f, 0.30f);
     const Vec3 steel(0.34f, 0.37f, 0.42f);
     auto litChance = [&](unsigned s) { return hashf(s * 2654435761u + 77u) > 0.17f; };      // ~1 in 6 strips is dead
 
@@ -162,7 +162,7 @@ void Game::buildLevelTower() {
         k.box(MAT_CONCRETE, {o, hgt * 0.5f, 0}, {T, hgt, 2 * E}, V3(0.80f, 0.82f, 0.86f), true, 3.0f);
         // ground slab (visual only: y = 0 is the implicit ground) and the surface zones for footstep sounds
         k.box(MAT_CONCRETE, {0, -0.5f, 0}, {2 * E + 2 * T + 12.0f, 1.0f, 2 * E + 2 * T + 12.0f}, V3(0.40f, 0.42f, 0.45f), false, 6.0f);
-        k.plane(MAT_CONCRETE, {0, 0, 0}, 2 * E, 2 * E, V3(0.78f, 0.80f, 0.84f), 3.0f, 0.004f);
+        k.plane(MAT_CONCRETE, {0, 0, 0}, 2 * E, 2 * E, V3(0.58f, 0.60f, 0.58f), 3.0f, 0.004f);
         // floor 2 slab: holes = atrium void and the four stairwells
         std::vector<Vec4> holes = {Vec4(-5.0f, -5.0f, 5.0f, 5.0f)};
         holes.push_back(Vec4(29.4f, -30.88f, 32.0f, -24.0f));   holes.push_back(Vec4(-32.0f, -30.88f, -29.4f, -24.0f));      // exactly the stair footprints
@@ -289,13 +289,13 @@ void Game::buildLevelTower() {
         const Vec3 rl(0.78f, 0.62f, 0.14f);
         k.railing({-5.0f, F2, -5.0f}, {5.0f, F2, -5.0f}, 1.05f, rl, true); k.railing({5.0f, F2, -5.0f}, {5.0f, F2, 5.0f}, 1.05f, rl, true);
         k.railing({5.0f, F2, 5.0f}, {-5.0f, F2, 5.0f}, 1.05f, rl, true);   k.railing({-5.0f, F2, 5.0f}, {-5.0f, F2, -5.0f}, 1.05f, rl, true);
-        // skylight: bluish emissive glass in the roof hole, a light shaft and a pool on the atrium floor
-        k.box(MAT_WHITE, {0, F2 + FH + 0.30f, 0}, {8.0f, 0.06f, 8.0f}, V3(0.30f, 0.50f, 1.05f) * 1.5f, false, 1.0f);
+        // Cool daylight stays local to the skylight; interior fixtures provide a warmer contrast.
+        k.box(MAT_WHITE, {0, F2 + FH + 0.30f, 0}, {8.0f, 0.06f, 8.0f}, V3(0.65f, 0.78f, 0.90f) * 1.5f, false, 1.0f);
         for (int i = -1; i <= 1; i++) { k.box(MAT_METAL, {i * 2.7f, F2 + FH + 0.26f, 0}, {0.14f, 0.1f, 8.0f}, V3(0.15f, 0.16f, 0.18f), false, 1.0f); k.box(MAT_METAL, {0, F2 + FH + 0.26f, i * 2.7f}, {8.0f, 0.1f, 0.14f}, V3(0.15f, 0.16f, 0.18f), false, 1.0f); }
-        k.glowShaft({0, F2 + FH + 0.2f, 0}, {0, 0.05f, 0}, 3.9f, 5.6f, V3(0.010f, 0.018f, 0.036f), 16);
-        k.glowPool({0, 0.04f, 0}, 8.0f, V3(0.085f, 0.115f, 0.170f), 24);
-        lamps.push_back({{0, F2 + FH - 0.5f, 0}, V3(0.45f, 0.62f, 1.0f)});
-        lamps.push_back({{0, 2.0f, 0}, V3(0.40f, 0.55f, 0.95f)});
+        k.glowShaft({0, F2 + FH + 0.2f, 0}, {0, 0.05f, 0}, 3.9f, 5.6f, V3(0.006f, 0.008f, 0.011f), 16);
+        k.glowPool({0, 0.04f, 0}, 8.0f, V3(0.040f, 0.048f, 0.060f), 24);
+        lamps.push_back({{0, F2 + FH - 0.5f, 0}, V3(0.62f, 0.72f, 0.82f)});
+        lamps.push_back({{0, 2.0f, 0}, V3(0.48f, 0.54f, 0.62f)});
         lamps.push_back({{0, 2.6f, 4.0f}, V3(0.9f, 0.85f, 0.7f)}); lamps.push_back({{0, 2.6f, -4.0f}, V3(0.9f, 0.85f, 0.7f)});
         // pendant lamps over the balcony corners
         for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {

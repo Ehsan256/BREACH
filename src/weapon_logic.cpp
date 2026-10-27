@@ -6,7 +6,7 @@
 namespace {
 
 // out, swap, in, ret (fractions of reloadTime), charge, chargeAlways, dropAt, grabAt, chargeSndAt, boltOpenSnd, magKind
-const ReloadProfile PROF_M4     = {0.24f, 0.30f, 0.26f, 0.20f, 0.38f, false, 0.22f, 0.62f, 0.42f, false, 0};
+const ReloadProfile PROF_M4     = {0.22f, 0.32f, 0.26f, 0.20f, 0.38f, false, 0.18f, 0.56f, 0.68f, false, 0};
 const ReloadProfile PROF_G22    = {0.22f, 0.30f, 0.28f, 0.20f, 0.34f, false, 0.22f, 0.62f, 0.40f, false, 0};
 const ReloadProfile PROF_M134   = {0.26f, 0.36f, 0.26f, 0.12f, 0.00f, false, 0.20f, 0.64f, 0.50f, false, 0};
 // bolt action: open bolt, grab rounds, load them, close bolt (0.14 of the time is always spent on the bolt)
