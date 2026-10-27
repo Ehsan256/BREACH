@@ -1432,23 +1432,23 @@ void ShadowMap::end(int screenW, int screenH) const {
 }
 
 
-Texture loadTextureFile(const char* path, bool repeat, bool mip) {
-    Texture t;
+bool loadImagePixels(const char* path, std::vector<unsigned char>& px, int& w, int& h) {
+    bool ok = false;
     Gdiplus::GdiplusStartupInput si;
     ULONG_PTR tok = 0;
-    if (Gdiplus::GdiplusStartup(&tok, &si, nullptr) != Gdiplus::Ok) return t;
+    if (Gdiplus::GdiplusStartup(&tok, &si, nullptr) != Gdiplus::Ok) return false;
 
     WCHAR wpath[512];
-    if (MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, 512) <= 0) { Gdiplus::GdiplusShutdown(tok); return t; }
+    if (MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, 512) <= 0) { Gdiplus::GdiplusShutdown(tok); return false; }
 
     {
         Gdiplus::Bitmap bmp(wpath);
         if (bmp.GetLastStatus() == Gdiplus::Ok && bmp.GetWidth() > 0) {
-            int w = (int)bmp.GetWidth(), h = (int)bmp.GetHeight();
+            w = (int)bmp.GetWidth(); h = (int)bmp.GetHeight();
             Gdiplus::Rect r(0, 0, w, h);
             Gdiplus::BitmapData bd;
             if (bmp.LockBits(&r, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &bd) == Gdiplus::Ok) {
-                std::vector<unsigned char> px((size_t)w * h * 4);
+                px.assign((size_t)w * h * 4, 0);
                 const unsigned char* src = (const unsigned char*)bd.Scan0;
                 for (int y = 0; y < h; y++) {
                     const unsigned char* row = src + (size_t)y * bd.Stride;
@@ -1461,13 +1461,22 @@ Texture loadTextureFile(const char* path, bool repeat, bool mip) {
                     }
                 }
                 bmp.UnlockBits(&bd);
-                t.id = createTextureRGBA(w, h, px.data(), repeat, mip);
-                t.w = w;
-                t.h = h;
+                ok = true;
             }
         }
     }
     Gdiplus::GdiplusShutdown(tok);
+    return ok;
+}
+
+Texture loadTextureFile(const char* path, bool repeat, bool mip) {
+    Texture t;
+    std::vector<unsigned char> px;
+    int w = 0, h = 0;
+    if (!loadImagePixels(path, px, w, h)) return t;
+    t.id = createTextureRGBA(w, h, px.data(), repeat, mip);
+    t.w = w;
+    t.h = h;
     return t;
 }
 

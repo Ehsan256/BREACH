@@ -404,7 +404,13 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
                 return;
             }
             int slot = enemyMeshSlot(id);
-            sceneShader.set1i("uOperatorSurface", e.operatorId < 0 || slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2));
+            // procedural skin grain / cloth weave: operators keep their existing slots, NPCs get the same subtle
+            // material break-up on skin and on the uniform / vest cloth (gear and metal stay flat-shaded)
+            int surf = 0;
+            if (slot == SL_SKIN) surf = 1;
+            else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
+            if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
+            sceneShader.set1i("uOperatorSurface", surf);
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
 
             EnemySurface surface = enemySurfaceForSlot(slot);
@@ -580,7 +586,7 @@ void Game::drawHUD(const Mat4& vp) {
         float rw = fontSmall.measure(rest, 0.72f);
         float total = mw + rw;
         float axx = ax - total;
-        Vec4 magCol = C_WHITE;
+        Vec4 magCol = gunsUpgraded ? Vec4(1.0f, 0.84f, 0.32f, 1.0f) : C_WHITE;                                         // upgraded guns: gold ammo count
         if (w.mag == 0) magCol = Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.7f) < 0.4f ? 1.0f : 0.35f);       // empty: red, blinking
         else if (def.magSize > 1 && w.mag < def.magSize * 0.25f) {                                                     // under 25%: amber -> red pulse
             float pulse = 0.5f + 0.5f * std::sin(lowAmmoPulse * 7.5f);
@@ -593,7 +599,12 @@ void Game::drawHUD(const Mat4& vp) {
             hud.text(fontSmall, ax - fontSmall.measure("OUT OF AMMO - FIND SUPPLIES", 0.46f), ay - 44, 0.46f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
     }
     if (!lens) {
-        hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, C_DIM, def.name);
+        hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f), ay - 24, 0.55f, gunsUpgraded ? Vec4(1.0f, 0.84f, 0.32f, 1.0f) : C_DIM, def.name);
+        if (gunsUpgraded && def.kind != 1) {        // persistent reminder that the 7500-score upgrade is active
+            const char* badge = "UPGRADED  +40% DAMAGE";
+            float pulse = 0.75f + 0.25f * std::sin(gameTime * 3.0f);
+            hud.text(fontSmall, ax - fontSmall.measure(badge, 0.42f), ay - 44, 0.42f, Vec4(1.0f, 0.84f * pulse, 0.32f * pulse, 1.0f), badge);
+        }
         {   // attachment tags under the gun name: optic / suppressor / grip (only what is mounted)
             std::string at;
             static const char* ON[OPT_COUNT] = {"IRON", "RED DOT", "ACOG", "SCOPE"};

@@ -515,14 +515,15 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
             enemies.clear();
             for (int i = 0; i < 3; i++) {
                 Enemy e;
-                e.pos = Vec3((float)(i - 1) * 0.66f, 0, -6.0f);
+                if (const char* zk = getenv("MW4_ZFACE")) e = makeZombie(clampInt(atoi(zk) + i, 0, ZK_COUNT - 1), Vec3(0, 0, 0));   // debug: zombie kinds instead of soldiers
+                e.pos = Vec3((float)(i - 1) * 0.9f, 0, -6.0f);
                 e.faceId = clampInt(faceArg + i, 0, FACE_COUNT - 1);
                 e.yaw = 3.14159265f;
                 e.walkPhase = (float)i * 1.3f;
                 e.passive = true;
                 enemies.push_back(e);
             }
-            player.pos = Vec3(0, 0, -4.5f);
+            player.pos = Vec3(0, 0, -6.0f + (getenv("MW4_FACEDIST") ? (float)atof(getenv("MW4_FACEDIST")) : 1.5f));   // MW4_FACEDIST=metres: debug viewing distance
             player.eye = player.eyeTarget = 1.66f;
             player.yaw = 0.0f;
             player.pitch = 0.0f;

@@ -80,7 +80,9 @@ Enemy Game::makeZombie(int kind, const Vec3& p) {
     e.ai = 2;   // AI_CHASE
     e.repathT = rndRange(0.0f, 0.5f);
     e.stuckRef = e.pos;
+    e.wdPos = e.pos;
     e.lastSeen = player.pos;
+    e.speed *= 1.0f + std::min(std::max(wave - 12, 0) * 0.01f, 0.30f);      // the per-kind speed caps are reached by wave ~12: keep the ramp going (+1 %/wave, max +30 %)
     e.aimPos = player.pos + Vec3(0, 1.4f, 0);
     return e;
 }
@@ -156,6 +158,20 @@ void Game::zombieThink(Enemy& e, float dt) {
     e.swingT = std::max(0.0f, e.swingT - dt);
     e.curSpd = 0;
     e.aiT += dt;
+
+    // progress watchdog: a chaser that has covered under 3 m net in 8 s (a walker does ~10 m) while far from its target is jammed (geometry, a horde pile-up or a
+    // side-to-side loop that the per-second stuck check never sees): put it on a fresh spawn point. Range-holders (spitter, anchor ...) stand still on purpose.
+    if (!e.passive && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
+        e.wdT += dt;
+        if (e.wdT >= 8.0f) {
+            if (dist > 8.0f && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
+                e.pos = aiPickSpawn(16.0f);
+                e.path.clear(); e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
+                aiSetState(e, AI_CHASE);
+            }
+            e.wdPos = e.pos; e.wdT = 0.0f;
+        }
+    }
 
     if (e.zKind >= ZK_SPITTER) {
         zombieSpecialThink(e, dt, tpos, localTarget, dist);

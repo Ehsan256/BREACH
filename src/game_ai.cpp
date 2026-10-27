@@ -243,7 +243,8 @@ void Game::updateEnemies(float dt) {
         // an enemy that is hopelessly stuck out of sight gets relocated to a fresh spawn point
         if (!e.passive && e.stuckRun >= 6 && !(demo && !aiDebug)) {
             Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
-            if (!lineOfSight(e.pos + Vec3(0, 1.55f, 0), peye) || flatDist(e.pos, player.pos) > 30.0f) {
+            // zombies frozen in a horde jam are moved even in plain sight, as long as they are not part of the melee ring around the player
+            if (!lineOfSight(e.pos + Vec3(0, 1.55f, 0), peye) || flatDist(e.pos, player.pos) > 30.0f || (e.zombie && flatDist(e.pos, player.pos) > 7.0f)) {
                 if (aiDebug) logLine("AI relocate e%d from (%.1f,%.1f) after %d stuck events", e.netId, e.pos.x, e.pos.z, e.stuckRun);
                 e.pos = aiPickSpawn(16.0f);
                 e.path.clear();
@@ -254,13 +255,14 @@ void Game::updateEnemies(float dt) {
     }
 
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
-        [](const Enemy& e) { return !e.alive && e.deathTime > 40.0f; }), enemies.end());
-    {   // corpse cap: big waves leave a lot of bodies, drop the oldest beyond 40
+        [](const Enemy& e) { return !e.alive && e.deathTime > 10.0f; }), enemies.end());   // every corpse is removed after 10 s (it sinks from 5 s, models.cpp)
+    {   // corpse cap: big waves leave a lot of bodies, drop the oldest beyond 40 (20 in zombie mode)
+        const size_t corpseCap = gameMode == MODE_ZOMBIE ? 20 : 40;
         std::vector<int> dead;
         for (size_t i = 0; i < enemies.size(); i++) if (!enemies[i].alive) dead.push_back((int)i);
-        if (dead.size() > 40) {
+        if (dead.size() > corpseCap) {
             std::sort(dead.begin(), dead.end(), [&](int a, int b) { return enemies[a].deathTime > enemies[b].deathTime; });   // oldest first
-            dead.resize(dead.size() - 40);
+            dead.resize(dead.size() - corpseCap);
             std::sort(dead.begin(), dead.end(), std::greater<int>());
             for (int i : dead) enemies.erase(enemies.begin() + i);                                                           // highest index first
         }
