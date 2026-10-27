@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <windows.h>
 
+void runAiTests(Game& g, int& pass, int& fail);   // ai_test.cpp (D1 D2 D3 D6 D8 D9 D14 D16)
+
 namespace {
 
 int g_pass = 0, g_fail = 0;
@@ -1151,6 +1153,8 @@ int Game::runZombieTests() {
     report("T25 DEAGLE does 620 damage (x10) at 130 rpm (half the old rate)",
            std::fabs(WEAPONS[9].damage - 620.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 130.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
+
+    runAiTests(*this, g_pass, g_fail);
 
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);

@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <cmath>
 
 void logLine(const char* fmt, ...);
 
@@ -14,12 +15,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type"
 };
 
 const char* actionName(int act) { return (act >= 0 && act < ACT_COUNT) ? ACT_NAMES[act] : "?"; }
@@ -76,6 +77,15 @@ void settingsLoadFrom(const std::string& p) {
         if (!strcmp(k, "sensitivity")) g_set.sens = clampF(fv, 0.1f, 3.0f);
         else if (!strcmp(k, "invert_y")) g_set.invertY = iv != 0;
         else if (!strcmp(k, "fov")) g_set.fov = clampF(fv, 60.0f, 110.0f);
+        else if (!strcmp(k, "raw_input")) g_set.rawInput = iv != 0;
+        else if (!strcmp(k, "scope_sensitivity")) g_set.scopeSens = clampF(fv, 0.25f, 2.0f);
+        else if (!strcmp(k, "ads_toggle")) g_set.adsToggle = iv != 0;
+        else if (!strcmp(k, "crouch_toggle")) g_set.crouchToggle = iv != 0;
+        else if (!strcmp(k, "sprint_toggle")) g_set.sprintToggle = iv != 0;
+        else if (!strcmp(k, "camera_effects")) g_set.fxScale = clampF(fv, 0.0f, 1.0f);
+        else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
+        else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
+        else if (!strcmp(k, "render_scale")) g_set.renderScale = clampF(fv, 0.5f, 1.0f);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_music")) g_set.music = clampF(fv, 0.0f, 1.0f);
@@ -111,6 +121,15 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "sensitivity=%.3f\r\n", g_set.sens);
     fprintf(f, "invert_y=%d\r\n", g_set.invertY ? 1 : 0);
     fprintf(f, "fov=%.1f\r\n", g_set.fov);
+    fprintf(f, "raw_input=%d\r\n", g_set.rawInput ? 1 : 0);
+    fprintf(f, "scope_sensitivity=%.2f\r\n", g_set.scopeSens);
+    fprintf(f, "ads_toggle=%d\r\n", g_set.adsToggle ? 1 : 0);
+    fprintf(f, "crouch_toggle=%d\r\n", g_set.crouchToggle ? 1 : 0);
+    fprintf(f, "sprint_toggle=%d\r\n", g_set.sprintToggle ? 1 : 0);
+    fprintf(f, "camera_effects=%.2f\r\n", g_set.fxScale);
+    fprintf(f, "hud_scale=%.2f\r\n", g_set.hudScale);
+    fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);
+    fprintf(f, "render_scale=%.2f\r\n", g_set.renderScale);
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);
     fprintf(f, "volume_music=%.3f\r\n", g_set.music);
@@ -184,4 +203,49 @@ std::string keyName(int vk) {
         return s;
     }
     return "KEY " + std::to_string(vk);
+}
+
+// ---- C9: conflict-aware binding
+int settingsKeyConflict(int act, int vk) {
+    for (int o = 0; o < ACT_COUNT; o++)
+        if (o != act && g_set.key[o] == vk) return o;
+    return -1;
+}
+
+int settingsBindKey(int act, int vk, bool swap) {
+    if (act < 0 || act >= ACT_COUNT || vk <= 0 || vk >= 256 || keyReserved(vk)) return -2;
+    int o = settingsKeyConflict(act, vk);
+    if (o >= 0) {
+        if (!swap) return o;
+        g_set.key[o] = g_set.key[act];
+    }
+    g_set.key[act] = vk;
+    g_setDirty = true;
+    return o;
+}
+
+// ---- G15: presets
+const char* presetName(int p) {
+    static const char* n[PRESET_COUNT] = {"LOW", "MEDIUM", "HIGH", "ULTRA"};
+    return (p >= 0 && p < PRESET_COUNT) ? n[p] : "CUSTOM";
+}
+
+void settingsApplyPreset(int p) {
+    if (p < 0 || p >= PRESET_COUNT) return;
+    static const int   q[PRESET_COUNT]  = {0, 1, 2, 2};            // quality tier (shadow taps + size, AO, bloom, vignette, particles)
+    static const bool  as[PRESET_COUNT] = {true, true, true, false};   // dynamic resolution governor (ULTRA = native, never lowered)
+    static const float rs[PRESET_COUNT] = {0.75f, 0.9f, 1.0f, 1.0f};   // base render scale
+    g_set.quality = q[p]; g_set.autoScale = as[p]; g_set.renderScale = rs[p];
+    g_setDirty = true;
+}
+
+int settingsPresetIndex() {
+    for (int p = 0; p < PRESET_COUNT; p++) {
+        Settings keep = g_set; bool d = g_setDirty;
+        settingsApplyPreset(p);
+        bool m = g_set.quality == keep.quality && g_set.autoScale == keep.autoScale && std::fabs(g_set.renderScale - keep.renderScale) < 0.005f;
+        g_set = keep; g_setDirty = d;
+        if (m) return p;
+    }
+    return -1;
 }

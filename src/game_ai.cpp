@@ -44,6 +44,102 @@ static Vec3 snapNoisy(const NavGrid& nav, const Vec3& base, float errX, float er
     return base;
 }
 
+// ---------------------------------------------------------------------------------------------
+// D6 hearing model
+// ---------------------------------------------------------------------------------------------
+float aiNoiseRadius(int k, bool suppressed) {
+    float r = 0.0f;
+    bool gun = true;
+    switch (k) {
+    case NOISE_RIFLE: case NOISE_SMG: case NOISE_PISTOL: r = 52.0f; break;
+    case NOISE_SHOTGUN: r = 62.0f; break;
+    case NOISE_SNIPER: r = 70.0f; break;
+    case NOISE_HEAVY: r = 85.0f; break;
+    case NOISE_KNIFE: r = 6.0f; gun = false; break;            // (guess) a blade swing is only heard next to you
+    case NOISE_EXPLOSION: r = 60.0f; gun = false; break;
+    case NOISE_FOOT_WALK: r = 8.0f; gun = false; break;
+    case NOISE_FOOT_SPRINT: r = 16.0f; gun = false; break;
+    case NOISE_FOOT_CROUCH: r = 0.0f; gun = false; break;
+    default: break;
+    }
+    return (gun && suppressed) ? r * 0.5f : r;
+}
+
+float aiFootstepNoise(bool sprinting, bool crouched, float hspeed) {
+    if (sprinting) return aiNoiseRadius(NOISE_FOOT_SPRINT, false);
+    if (crouched) return aiNoiseRadius(NOISE_FOOT_CROUCH, false);
+    if (hspeed > 3.5f) return aiNoiseRadius(NOISE_FOOT_WALK, false);
+    return 0.0f;
+}
+
+// ---------------------------------------------------------------------------------------------
+// D14 stuck bookkeeping (process wide so --aidebug and the tests can read it)
+// ---------------------------------------------------------------------------------------------
+static int g_stuckEvents = 0, g_stuckRecoveries = 0;
+struct StuckSpot { int cx, cz, n; };
+static std::vector<StuckSpot> g_stuckSpots;
+void aiStuckStats(int& events, int& recoveries) { events = g_stuckEvents; recoveries = g_stuckRecoveries; }
+static void noteStuck(const Vec3& p) {
+    g_stuckEvents++;
+    int cx = (int)std::floor(p.x / 2.0f), cz = (int)std::floor(p.z / 2.0f);
+    for (auto& s : g_stuckSpots) if (s.cx == cx && s.cz == cz) { s.n++; return; }
+    if (g_stuckSpots.size() < 64) g_stuckSpots.push_back({cx, cz, 1});
+}
+
+// Escalating recovery for an enemy that keeps failing the progress check (e.stuckRun counts consecutive failures).
+//  run 3..4: hop to the nearest free nav cell on the enemy's own level (probe a little along the travel direction)
+//  run >= 5: give up on this route: wander to a random free spot nearby (INVESTIGATE) so the next plan starts elsewhere
+// Returns true when it moved or re-targeted the enemy.
+bool Game::aiUnstick(Enemy& e, const Vec3& dir) {
+    if (!nav.ready() || e.stuckRun < 3) return false;
+    bool did = false;
+    if (e.stuckRun >= 5) {
+        Vec3 w;
+        if (nav.randomFreeNear(e.pos, 4.0f, w) && std::fabs(w.y - e.pos.y) < 0.7f) {
+            e.lastSeen = w;
+            e.path.clear();
+            e.repathT = 0;
+            e.jitterT = 0;
+            aiSetState(e, AI_INVESTIGATE);
+            did = true;
+        }
+    } else {
+        Vec3 f;
+        Vec3 probe = e.pos + flatNorm(dir) * 0.9f;
+        if (nav.nearestFree(probe, f, 3) && std::fabs(f.y - e.pos.y) < 0.7f &&
+            !circleBlocked(f.x, f.z, f.y, 0.34f, 1.82f, 0.5f)) {
+            e.pos.x = f.x; e.pos.z = f.z;
+            e.vel = Vec3(0, 0, 0);
+            e.path.clear();
+            e.repathT = 0;
+            did = true;
+        }
+    }
+    if (did) {
+        g_stuckRecoveries++;
+        if (aiDebug) logLine("AI UNSTICK e%d run=%d -> (%.2f,%.2f,y%.2f) state=%s", e.netId, e.stuckRun, e.pos.x, e.pos.z, e.pos.y, AI_NAMES[e.ai]);
+    }
+    return did;
+}
+
+// ---------------------------------------------------------------------------------------------
+// D8 callouts: one existing voice id, per kind pitch / volume; per-enemy and global rate limit
+// ---------------------------------------------------------------------------------------------
+void Game::enemyBark(Enemy& e, int kind) {
+    static float lastAny = -9.0f;
+    if (!e.alive || e.passive || e.zombie || kind < 0 || kind >= BARK_COUNT) return;
+    if (gameTime < lastAny) lastAny = -9.0f;                       // game restarted
+    if (e.barkCd > 0.0f || gameTime - lastAny < 0.35f) return;
+    //                                     alert  reload grenade manDown flank
+    static const float vol[BARK_COUNT]   = {0.70f, 0.42f, 0.85f, 0.65f, 0.50f};
+    static const float pitch[BARK_COUNT] = {0.94f, 1.12f, 0.80f, 0.86f, 1.02f};
+    static const float cd[BARK_COUNT]    = {12.0f, 8.0f, 6.0f, 5.0f, 9.0f};     // (guess) per enemy cooldown, seconds
+    float var = 0.88f + 0.24f * hashf((unsigned)(e.netId * 7 + kind * 13 + (int)(gameTime * 3.0f)));
+    e.barkCd = cd[kind];
+    lastAny = gameTime;
+    audio.playAt(SND_ENEMY_ALERT, e.pos + Vec3(0, 1.6f, 0), cameraPos(), cameraRight(), vol[kind], pitch[kind] * var);
+}
+
 // Foot-plant sounds: enemyAnimUpdate counts plants (animSteps); play one sound per new plant, near listeners only.
 void Game::enemyFootsteps(Enemy& e) {
     if (e.animSteps == e.animStepsHeard) return;
@@ -81,6 +177,8 @@ void Game::updateEnemies(float dt) {
         }
         e.painCd = std::max(0.0f, e.painCd - dt);
         e.legHitT = std::max(0.0f, e.legHitT - dt);
+        e.staggerT = std::max(0.0f, e.staggerT - dt);
+        e.barkCd = std::max(0.0f, e.barkCd - dt);
         e.alertT = std::max(0.0f, e.alertT - dt);
         e.alertCd = std::max(0.0f, e.alertCd - dt);
         e.hitFlash = std::max(0.0f, e.hitFlash - dt);
@@ -199,8 +297,9 @@ void Game::aiAlert(Enemy& e) {
     if (e.alerted || e.alertCd > 0.0f || e.passive || e.zombie) return;
     e.alerted = true;
     e.alertCd = 12.0f;
-    e.alertT = 0.34f;
+    e.alertT = 0.34f * clampf(difficultyReaction, 0.6f, 1.6f);       // D9: startled pause scales with the preset (REGULAR = 1.0 = unchanged)
     audio.playAt(SND_ENEMY_ALERT, e.pos + Vec3(0, 1.6f, 0), cameraPos(), cameraRight(), 0.7f, 0.94f + 0.12f * hashf((unsigned)e.netId));
+    e.barkCd = std::max(e.barkCd, 4.0f);
 }
 
 // Accelerate toward the wish velocity (flat) and move through the collision world.
@@ -276,6 +375,7 @@ void Game::aiStep(Enemy& e, const Vec3& dirIn, float speed, float dt) {
     float sp = speed;
     if (e.alertT > 0.0f) sp = 0.0f;           // startled: freeze and look at the player
     if (e.legHitT > 0.0f) sp *= 0.62f;        // limping after a leg hit
+    if (e.staggerT > 0.0f) sp *= 0.55f;       // (guess) staggering after a torso / arm hit
     e.stepped = true;
     aiAccelerate(e, dir * sp, dt);
     e.heading = dir;
@@ -406,6 +506,7 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
             e.allyBlock = 0;
             e.stuckCount++;
             e.stuckRun++;
+            noteStuck(e.pos);
             e.repathT = 0;
             e.jitterDir = perp * sgn;
             e.jitterT = 0.6f;
@@ -413,6 +514,7 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
                 Vec3 f;
                 if (nav.nearestFree(e.pos, f, 4)) { e.pos.x = f.x; e.pos.z = f.z; }
             }
+            aiUnstick(e, dir);
             if (aiDebug) {
                 logLine("AI STUCK e%d state=%s at (%.2f,%.2f) y=%.2f goal (%.1f,%.1f,y%.1f) count=%d run=%d wp=(%.2f,%.2f,y%.2f) %d/%d moved=%.2f", e.netId, AI_NAMES[e.ai],
                         e.pos.x, e.pos.z, e.pos.y, goal.x, goal.z, goal.y, e.stuckCount, e.stuckRun, wp.x, wp.z, wp.y, e.pathIdx, n, moved);
@@ -546,7 +648,7 @@ void Game::enemyThink(Enemy& e, float dt) {
     e.hurtT = std::max(0.0f, e.hurtT - dt);
     e.curSpd = 0;
 
-    bool los = dist < (e.type == ET_SNIPER ? 130.0f : 75.0f) && lineOfSight(eye, peye);
+    bool los = dist < (e.type == ET_SNIPER ? 130.0f : 75.0f) && e.blindT <= 0.0f && lineOfSight(eye, peye);     // blindT: flashbang (B11)
 
     // --- damage reaction ---
     if (e.lastHp > e.maxHealth + 0.5f || e.lastHp <= 0.0f) e.lastHp = e.health;
@@ -598,7 +700,7 @@ void Game::enemyThink(Enemy& e, float dt) {
 
     // --- hearing: footsteps ---
     if (!los && localTarget && playing) {
-        bool loud = (player.sprinting && dist < 16.0f) || (hspeed > 3.5f && !player.crouched && dist < 8.0f);
+        bool loud = dist < aiFootstepNoise(player.sprinting, player.crouched, hspeed);      // D6 (same numbers as before: 16 m sprinting, 8 m fast walk)
         if (loud) {
             e.lastSeen = snapNoisy(nav, ppos, 1.5f, 1.5f);
             e.hearT = std::max(e.hearT, 1.0f);
@@ -638,6 +740,7 @@ void Game::enemyThink(Enemy& e, float dt) {
         if (!nav.findPath(e.pos, snapped, np) || nav.lastPathPartial()) return false;
         if (nav.pathLength(e.pos, np) > dist * 2.6f + 20.0f) return false;
         aiSetState(e, AI_FLANK);
+        enemyBark(e, BARK_FLANK);
         e.flankPos = snapped;
         e.path.swap(np);
         e.pathIdx = 0;
@@ -845,6 +948,7 @@ void Game::enemyThink(Enemy& e, float dt) {
                 e.burstLeft--;
                 e.burstTimer = td.burstGap;
                 e.sinceFire = 0;
+                if (e.burstLeft == 0 && rnd01() < 0.15f) enemyBark(e, BARK_RELOAD);      // (guess) flavor only, enemies have no magazines
             }
         } else {
             e.fireTimer -= dt;
@@ -973,8 +1077,16 @@ void Game::enemyHitReact(Enemy& e, float dmg, bool head, const Vec3& hitPos) {
     const float heft = e.scale > 1.3f ? 0.30f : (e.scale > 1.05f ? 0.60f : 1.0f);      // big bodies barely flinch
     e.flinch *= heft;
     float hy = hitPos.y - e.pos.y;
-    if (head) e.headSnap = 1.0f;
-    else if (hy < 0.85f) e.legHitT = std::max(e.legHitT, 1.5f);          // leg hit: slowed + limp
+    // D2 body part: head / leg / arm (outside the torso width) / torso; each has its own reaction
+    const float sc = e.scale > 0.05f ? e.scale : 1.0f;
+    Vec3 rgt(std::cos(e.yaw), 0, -std::sin(e.yaw));
+    float lat = std::fabs(dot(hitPos - e.pos, rgt));
+    int part = head ? 1 : (hy < 0.85f * sc ? 4 : (lat > 0.27f * sc ? 3 : 2));
+    e.hitPart = part;
+    if (part == 1) e.headSnap = 1.0f;
+    else if (part == 4) e.legHitT = std::max(e.legHitT, 1.5f);           // leg hit: slowed + limp
+    else if (part == 2) e.staggerT = std::max(e.staggerT, 0.40f * heft); // torso: stagger (slow + deeper flinch blend)
+    else e.staggerT = std::max(e.staggerT, 0.20f * heft);                // arm: brief stagger
     // small stagger impulse along the bullet direction
     Vec3 f(-std::sin(e.yaw), 0, -std::cos(e.yaw));
     Vec3 r(std::cos(e.yaw), 0, -std::sin(e.yaw));
@@ -991,6 +1103,29 @@ void Game::enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos) {
     float bx, bz;
     localPushDir(e, cameraPos(), hitPos, bx, bz);
     bool frontal = bz > 0.35f, rear = bz < -0.35f;
+    // D3: the body is thrown a little along the killing blow (more for a shotgun), only into free space
+    {
+        Vec3 bd = hitPos - cameraPos();
+        bd.y = 0;
+        if (length2(bd) > 1e-4f && !e.zombie) {
+            bd = normalize(bd);
+            float slide = (curWeapon == 5 ? 0.6f : 0.3f) / std::max(1.0f, e.scale * e.scale);     // (guess) metres
+            Vec3 np = e.pos + bd * slide;
+            if (!circleBlocked(np.x, np.z, e.pos.y, 0.34f, 1.82f, 0.5f) &&
+                std::fabs(groundHeightAt(np.x, np.z, 0.22f, e.pos.y, 1.4f) - e.pos.y) < 0.15f) {
+                e.pos.x = np.x; e.pos.z = np.z;
+            }
+        }
+    }
+    // D8 / D6: a squad mate close by hears the body drop, calls it out and looks toward it
+    for (Enemy& o : enemies) {
+        if (&o == &e || !o.alive || o.passive || o.zombie) continue;
+        if (flatDist(o.pos, e.pos) > 14.0f) continue;
+        o.hearT = std::max(o.hearT, 2.0f);
+        if (!o.hadLos && o.ai == AI_PATROL) { o.lastSeen = snapNoisy(nav, e.pos, 2.0f, 2.0f); aiSetState(o, AI_INVESTIGATE); }
+        enemyBark(o, BARK_MAN_DOWN);
+        break;                                                              // one callout is enough
+    }
     int kind;
     if (frontal) kind = 0;                                                // shot from the front: thrown backwards
     else if (rear) kind = 1;                                              // shot in the back: pitches onto the face
@@ -1221,6 +1356,20 @@ void Game::aiDebugTick(float dt) {
         if (e.netId >= 0 && e.netId < 256 && reached[e.netId] >= 0) reachedN++;
         if (e.hadLos) losN++;
         maxD = std::max(maxD, flatDist(e.pos, player.pos));
+    }
+    {   // D14: process-wide stuck events / recoveries + the worst 2 m cells
+        int ev, rc;
+        aiStuckStats(ev, rc);
+        if (ev > 0 && !g_stuckSpots.empty()) {
+            int b0 = 0, b1 = -1;
+            for (int i = 1; i < (int)g_stuckSpots.size(); i++) {
+                if (g_stuckSpots[i].n > g_stuckSpots[b0].n) { b1 = b0; b0 = i; }
+                else if (b1 < 0 || g_stuckSpots[i].n > g_stuckSpots[b1].n) b1 = i;
+            }
+            logLine("AIDEBUG stuckEvents=%d recoveries=%d hot=(%d,%d)x%d (%d,%d)x%d", ev, rc,
+                    g_stuckSpots[b0].cx * 2, g_stuckSpots[b0].cz * 2, g_stuckSpots[b0].n,
+                    b1 >= 0 ? g_stuckSpots[b1].cx * 2 : 0, b1 >= 0 ? g_stuckSpots[b1].cz * 2 : 0, b1 >= 0 ? g_stuckSpots[b1].n : 0);
+        }
     }
     logLine("AIDEBUG t=%.1f alive=%d reached=%d los=%d stuckTotal=%d maxDist=%.1f dmgIfHit=%.0f healed=%.0f | P%d I%d C%d E%d T%d H%d F%d R%d",
             gameTime, alive, reachedN, losN, stuckTotal, maxD, dmgTaken, enemyDebugHealTotal(),

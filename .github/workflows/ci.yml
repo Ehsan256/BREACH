@@ -1,0 +1,40 @@
+name: build-and-test
+on:
+  push:
+  pull_request:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64 g++ (MSYS2 UCRT64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Put g++ and windres on PATH (build.ps1 falls back to PATH when w64devkit is absent)
+        shell: pwsh
+        run: |
+          "C:\msys64\ucrt64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Build
+        shell: pwsh
+        run: |
+          g++ --version
+          powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
+          if (!(Test-Path build\Breach.exe)) { throw "build produced no Breach.exe" }
+      - name: Headless tests (--alltests)
+        shell: pwsh
+        run: |
+          Remove-Item build\mw4.log -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath build\Breach.exe -ArgumentList "--alltests","--mute" -Wait -PassThru
+          if (Test-Path build\mw4.log) { Select-String -Path build\mw4.log -Pattern "\[alltests\]|FAIL" | ForEach-Object { $_.Line } }
+          if ($p.ExitCode -ne 0) { throw "alltests failed (exit code $($p.ExitCode))" }
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mw4-log
+          path: build/mw4.log
+          if-no-files-found: ignore

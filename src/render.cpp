@@ -1015,6 +1015,23 @@ void HUD::line(float x0, float y0, float x1, float y1, float th, const Vec4& c) 
 
 void HUD::flush() {
     if (verts.empty()) return;
+    if (userScale != 1.0f || userAlpha != 1.0f) {   // I6: per quad, skip full-screen overlays (damage flash, vignette)
+        const float W = (float)width, H = (float)height, s = userScale;
+        for (size_t i = 0; i + 3 < verts.size(); i += 4) {
+            float x0 = verts[i].x, x1 = verts[i].x, y0 = verts[i].y, y1 = verts[i].y;
+            for (int k = 1; k < 4; k++) { x0 = std::min(x0, verts[i + k].x); x1 = std::max(x1, verts[i + k].x); y0 = std::min(y0, verts[i + k].y); y1 = std::max(y1, verts[i + k].y); }
+            if (x1 - x0 >= W * 0.9f && y1 - y0 >= H * 0.9f) continue;
+            float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            float tx = cx / W, ty = cy / H;                                   // 0 = left / top edge, 1 = right / bottom edge
+            float ncx = (1 - tx) * (cx * s) + tx * (W - (W - cx) * s);
+            float ncy = (1 - ty) * (cy * s) + ty * (H - (H - cy) * s);
+            for (int k = 0; k < 4; k++) {
+                verts[i + k].x = ncx + (verts[i + k].x - cx) * s;
+                verts[i + k].y = ncy + (verts[i + k].y - cy) * s;
+                verts[i + k].a *= userAlpha;
+            }
+        }
+    }
     std::vector<HudVertex> tris;
     tris.reserve(verts.size() / 4 * 6);
     for (size_t i = 0; i + 3 < verts.size(); i += 4) {

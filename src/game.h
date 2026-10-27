@@ -8,6 +8,7 @@
 #include "nav.h"
 #include "weapon_logic.h"
 #include "settings.h"
+#include "revive.h"
 #include "hud_fx.h"
 
 #include <windows.h>
@@ -134,6 +135,8 @@ struct PlayerState {
     // --- anchor / trapper root effect (zombie_ext.cpp): seconds left, grace after it ends, source anchor ---
     float rootT = 0, rootImmuneT = 0, rootAnchorHp0 = 0;
     int rootSrc = 0;
+    float mantleT = 0, mantleDur = 0.5f, mantleCd = 0;   // C2: seconds left in a mantle / vault, its duration, re-trigger cooldown
+    Vec3 mantleFrom, mantleTo;
 };
 
 struct WeaponState {
@@ -241,6 +244,7 @@ struct Enemy {
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
     float scale = 1.0f;          // model + hit volume scale (heavy 1.1, boss 1.6, tank 1.4 ...), set by applyEnemyType / zombie spawn
+    float blindT = 0;            // flashbang: seconds the AI cannot see the player (game_ai.cpp reads it, updateGrenades counts it down)
     float armorMul = 1.0f;       // damage multiplier for non-head hits (heavy / boss armor, tank shrugs bullets)
     float atkT = 0;              // telegraph timer of the charging special attack (sniper laser, boss wind-up, spit, charge, swell)
     int atkKind = 0;             // which special attack is charging (type specific)
@@ -255,6 +259,8 @@ struct Enemy {
     bool burst66 = false, burst33 = false, burstDead = false;
     int allyBlock = 0;           // consecutive stuck checks explained by a squad mate in the way (aiMoveTo)
     bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
+    int hitPart = 0;             // last body part hit: 0 none, 1 head, 2 torso, 3 arm, 4 leg (enemyHitReact, D2)
+    float staggerT = 0, barkCd = 0;   // torso/arm hit stagger (slows + blends the flinch), per-enemy bark cooldown (D2 / D8)
 };
 
 struct Casing {
@@ -358,6 +364,7 @@ struct Grenade {
     float selfDmg = -1.0f;         // player self damage at the centre (negative = old maxDmg * 58/165 formula)
     Vec3 origin;                   // where it left the muzzle (launcher arming distance)
     float armDist = 0.0f;          // > 0: an impact closer than this to `origin` is a dud (M320: 3 m)
+    int   type = 0;                // GrenadeType (weapon_logic.h): 0 frag, 1 flash, 2 smoke
 };
 
 struct Pickup {
@@ -366,6 +373,9 @@ struct Pickup {
     float life = 30.0f;
     float phase = 0;
     float armor = 0;               // armor points granted on pickup (vest, or an armored supply crate)
+    int netId = 0;                 // LAN: host-assigned id (game_net.cpp); 0 = local only
+    bool granted = false;          // LAN client: the host confirmed our claim
+    float claimT = 0;              // LAN client: seconds until the next claim request
 };
 
 // damage direction indicator: stores the attacker's world position so the arc keeps pointing at it while the view turns
@@ -445,6 +455,9 @@ private:
     void netPushLocal();
     void netHandleEvents();
     void netSendBots();
+    void netPickupHost();                 // game_net.cpp: host side of the synced armor / health / ammo pickups
+    void netPickupClient();
+    bool pickupNetGate(Pickup& p);        // true when this pickup may be taken now (LAN clients must be granted by the host)
     void drawNetPlayers();
     void updatePlayer(float dt);
     void updateLocomotion(float dt);  // shared footfall phase, camera motion and footstep timing
@@ -482,6 +495,8 @@ private:
     void enemyFootsteps(Enemy& e);
     void enemyHitReact(Enemy& e, float dmg, bool head, const Vec3& hitPos);   // flinch / limp / pain sound (called by damageEnemy)
     void enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos);            // death variant from hit direction + ground fit
+    void enemyBark(Enemy& e, int kind);                                       // D8: voice callout (BARK_*), rate limited, existing audio ids
+    bool aiUnstick(Enemy& e, const Vec3& dir);                                // D14: escalating stuck recovery (stuckRun), true if it moved / re-targeted the enemy
     Vec3 aiPickSpawn(float minDist);
     int aliveEnemies() const;
 
@@ -507,6 +522,22 @@ private:
     float adsDuration(int w) const;   // seconds for a full hip -> ADS transition
     float adsDurationBase(int w) const;
     void throwGrenade();
+    // ---- plan 3 (B6 B10 B11 B12 B19 B21), implemented in game_update.cpp / hud_fx.cpp
+    void cycleGrenadeType();                         // Y: frag -> flash -> smoke
+    int  grenadeCount(int type) const;               // carried grenades of a type
+    void updateGrenadeInput(float dt);               // G held = cook, released = throw; also the T key and the arc preview
+    void grenadeThrowInit(Vec3& pos, Vec3& vel) const;   // hand position + velocity of a throw right now
+    int  grenadeArc(Vec3* out, int maxPts) const;    // predicted flight of a throw right now (arc preview), returns points written
+    void detonateGrenade(Grenade& g);                // type dispatch at the end of the fuse (frag / flash / smoke)
+    void flashBang(const Vec3& pos);                 // white-out + tinnitus for the player, blind AI
+    bool smokeBlocks(const Vec3& a, const Vec3& b) const;   // some smoke volume hides the segment (lineOfSight hook)
+    void updateSmoke(float dt);
+    void updateMeleeLunge(float dt);                 // B21 forward step + aim assist
+    void runActionQueue(float dt);                   // B6 buffered switch / grenade / melee / reload
+    void hudFxDrawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA);   // B19 (hud_fx.cpp)
+    void hudFxDrawFlash();                           // B11 white-out overlay
+    void hudFxDrawGrenadeHud(const Mat4& vp);        // B10 cook bar + arc preview + type tag
+    void hudFxHitConfirm(bool head, bool kill, bool armored);   // B20 layered sounds
     void melee();
     void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
@@ -592,6 +623,7 @@ private:
     bool rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
     bool rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit) const;
     void runCollisionTests();
+    int runAllTests();                // alltests.cpp: --alltests runs every headless suite, returns #failed suites
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
     int runZombieTests();             // zombie_test.cpp: headless zombie mode test (--zombietest), returns #failures
@@ -682,7 +714,25 @@ private:
     WeaponState weapons[WEAPON_COUNT];
     int curWeapon = 0;
     int lastWeapon = 0;               // Q: quick swap back to the gun used before the current one
-    int grenades = 3;
+    float sprintAge = 0;
+    bool adsLatch = false, crouchLatch = false, sprintLatch = false;   // C12: toggle-mode latches (settings: adsToggle / crouchToggle / sprintToggle)
+    ReviveState revive[REVIVE_SLOTS];   // C15: per net-player-id downed state (revive.h); filled by the net layer, TODO(net agent)
+    Vec3 revivePos[REVIVE_SLOTS];
+    void updateRevive(float dt);        // revive.cpp: hold F near a downed teammate
+    bool findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const;   // collision.cpp (C2): mantle / vault target in front of the player
+    int grenades = 3;                 // frag grenades (the original counter)
+    // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
+    int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
+    int   grenadeType = 0;            // selected GrenadeType (Y cycles)
+    bool  cooking = false;            // G held: the pin is out
+    float cookT = 0;                  // seconds cooked so far
+    std::vector<SmokeVol> smokes;
+    float flashBlind = 0, flashBlindTotal = 0;     // player white-out seconds left / at start
+    float bloom = 0;                  // B7 hip spread bloom (radians), added to the hip spread, scaled away by ADS
+    int   hitVariant = 0;             // B20 anti-repeat slot
+    ActionQueue actQueue;             // B6
+    float lungeT = 0, lungeLeft = 0;  // B21 lunge: time left, metres still to travel
+    Vec3  lungeDir;
     float adsT = 0;
     bool aiming = false;
     float vmKick = 0, vmSwayX = 0, vmSwayY = 0, vmFlash = 0;

@@ -21,6 +21,8 @@ enum RowId {
     RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_FPS,
     RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD, RID_SKIN,
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
+    RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET,   // C10 C12 C13 I6 G14 G15
+    RID_CONFIRM_YES, RID_CONFIRM_NO,   // I10
     RID_KEY0 = 100
 };
 enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3, PG_ARSENAL = 4 };
@@ -113,7 +115,11 @@ static void sliderRange(int id, float& lo, float& hi, float& step) {
         case RID_SENS: lo = 0.1f; hi = 3.0f; step = 0.05f; break;
         case RID_FOV: lo = 60.0f; hi = 110.0f; step = 1.0f; break;
         case RID_CHSIZE: lo = 0.5f; hi = 2.0f; step = 0.1f; break;
-        default: lo = 0.0f; hi = 1.0f; step = 0.05f; break;   // volumes
+        case RID_SCOPESENS: lo = 0.25f; hi = 2.0f; step = 0.05f; break;
+        case RID_HUDSCALE: lo = 0.7f; hi = 1.3f; step = 0.05f; break;
+        case RID_HUDOPAC: lo = 0.3f; hi = 1.0f; step = 0.05f; break;
+        case RID_RSCALE: lo = 0.5f; hi = 1.0f; step = 0.05f; break;
+        default: lo = 0.0f; hi = 1.0f; step = 0.05f; break;   // volumes, camera effects
     }
 }
 static float* sliderPtr(int id) {
@@ -121,6 +127,11 @@ static float* sliderPtr(int id) {
         case RID_SENS: return &g_set.sens;
         case RID_FOV: return &g_set.fov;
         case RID_CHSIZE: return &g_set.chSize;
+        case RID_SCOPESENS: return &g_set.scopeSens;
+        case RID_FX: return &g_set.fxScale;
+        case RID_HUDSCALE: return &g_set.hudScale;
+        case RID_HUDOPAC: return &g_set.hudOpacity;
+        case RID_RSCALE: return &g_set.renderScale;
         case RID_MASTER: return &g_set.master;
         case RID_SFX: return &g_set.sfx;
         case RID_MUSIC: return &g_set.music;
@@ -151,7 +162,13 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     auto frac = [](int id) { float lo, hi, st; sliderRange(id, lo, hi, st); float* p = sliderPtr(id); return p ? (*p - lo) / (hi - lo) : 0.0f; };
     const bool pauseCtx = (state == ST_PAUSE);
 
-    bool settingsView = pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS;
+    if (pauseCtx && mu.confirm) {   // I10: confirm dialog (default selection is NO)
+        const char* what = mu.confirm == RID_RESTART ? "RESTART THE MATCH" : (mu.confirm == RID_TOMENU ? "LEAVE TO THE MAIN MENU" : "QUIT TO DESKTOP");
+        add(RID_CONFIRM_YES, (std::string("YES - ") + what).c_str(), "", KIND_BUTTON);
+        add(RID_CONFIRM_NO, "NO - GO BACK", "", KIND_BUTTON);
+        return;
+    }
+    bool settingsView = pauseCtx ? (mu.pausePage == 1 && !mu.confirm) : mu.page == PG_SETTINGS;
     if (settingsView) {
         char b[32];
         switch (mu.tab) {
@@ -170,8 +187,11 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_VOICE, "VOICE VOLUME", pct(g_set.voice), KIND_SLIDER, frac(RID_VOICE));
                 break;
             case 2:
+                add(RID_PRESET, "QUALITY PRESET", presetName(settingsPresetIndex()), KIND_CHOICE);
                 add(RID_QUALITY, "GRAPHICS QUALITY", g_set.quality >= 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW"), KIND_CHOICE);
                 add(RID_AUTOSCALE, "DYNAMIC RESOLUTION", onoff(g_set.autoScale), KIND_TOGGLE);
+                sprintf(b, "%d%%", (int)std::floor(g_set.renderScale * 100.0f + 0.5f));
+                add(RID_RSCALE, "RESOLUTION SCALE", b, KIND_SLIDER, frac(RID_RSCALE));
                 sprintf(b, "%d", (int)std::floor(g_set.fov + 0.5f));
                 add(RID_FOV, "FIELD OF VIEW", b, KIND_SLIDER, frac(RID_FOV));
                 add(RID_FPS, "SHOW FPS COUNTER", onoff(g_set.showFps), KIND_TOGGLE);
@@ -184,6 +204,15 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
                 add(RID_SKIN, "MULTIPLAYER CHARACTER", skinName(g_set.skin), KIND_BUTTON);
+                sprintf(b, "%.2fX", g_set.scopeSens);
+                add(RID_SCOPESENS, "AIMED SENSITIVITY", b, KIND_SLIDER, frac(RID_SCOPESENS));
+                add(RID_RAWINPUT, "RAW MOUSE INPUT", onoff(g_set.rawInput), KIND_TOGGLE);
+                add(RID_ADSTOG, "AIM DOWN SIGHTS", g_set.adsToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                add(RID_CROUCHTOG, "CROUCH", g_set.crouchToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                add(RID_SPRINTTOG, "SPRINT", g_set.sprintToggle ? "TOGGLE" : "HOLD", KIND_CHOICE);
+                add(RID_FX, "CAMERA EFFECTS", pct(g_set.fxScale), KIND_SLIDER, frac(RID_FX));
+                add(RID_HUDSCALE, "HUD SCALE", pct(g_set.hudScale), KIND_SLIDER, frac(RID_HUDSCALE));
+                add(RID_HUDOPAC, "HUD OPACITY", pct(g_set.hudOpacity), KIND_SLIDER, frac(RID_HUDOPAC));
                 break;
         }
         add(RID_BACK, "BACK", "", KIND_BUTTON);
@@ -273,7 +302,7 @@ void Game::applyAudioSettings() {
 void Game::applyVideoSettings() {
     gfxQuality = clampInt(g_set.quality, 0, 2);
     autoScale = g_set.autoScale;
-    renderScale = 1.0f;
+    renderScale = g_set.renderScale;   // G14
     govFail = 1.1f;
     if (hdc && glrc) applyGfxQuality();
 }
@@ -302,6 +331,17 @@ void Game::menuAdjust(int id, int dir) {
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
         case RID_QUALITY: g_set.quality = (g_set.quality + dir + 3) % 3; g_setDirty = true; applyVideoSettings(); break;
         case RID_AUTOSCALE: g_set.autoScale = !g_set.autoScale; g_setDirty = true; applyVideoSettings(); break;
+        case RID_RAWINPUT: g_set.rawInput = !g_set.rawInput; g_setDirty = true; break;
+        case RID_ADSTOG: g_set.adsToggle = !g_set.adsToggle; g_setDirty = true; adsLatch = false; break;
+        case RID_CROUCHTOG: g_set.crouchToggle = !g_set.crouchToggle; g_setDirty = true; crouchLatch = false; break;
+        case RID_SPRINTTOG: g_set.sprintToggle = !g_set.sprintToggle; g_setDirty = true; sprintLatch = false; break;
+        case RID_PRESET: {   // G15: from CUSTOM, a step right starts at LOW / a step left at ULTRA
+            int cur = settingsPresetIndex();
+            int next = cur < 0 ? (dir > 0 ? 0 : PRESET_COUNT - 1) : (cur + dir + PRESET_COUNT) % PRESET_COUNT;
+            settingsApplyPreset(next);
+            applyVideoSettings();
+            break;
+        }
         case RID_FPS: g_set.showFps = !g_set.showFps; g_setDirty = true; break;
         case RID_CHSTYLE: g_set.chStyle = (g_set.chStyle + dir + 5) % 5; g_setDirty = true; break;
         case RID_CHCOLOR: g_set.chColor = (g_set.chColor + dir + 6) % 6; g_setDirty = true; break;
@@ -320,6 +360,7 @@ void Game::menuAdjust(int id, int dir) {
                 sliderRange(id, lo, hi, st);
                 sliderSet(id, (*p + dir * st - lo) / (hi - lo));
                 if (id >= RID_MASTER && id <= RID_VOICE) applyAudioSettings();
+                if (id == RID_RSCALE) { renderScale = g_set.renderScale; govFail = 1.1f; }   // cheap: no GPU resource rebuild
                 click = false;
             } else click = false;
             break;
@@ -332,10 +373,27 @@ void Game::menuActivate(int id) {
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
     if (id >= RID_KEY0 && id < RID_KEY0 + ACT_COUNT) {
         mu.capturing = true;
+        mu.pendingVk = 0;
         mu.capRow = id;
         snd(SND_UI_CLICK, 0.5f);
         return;
     }
+    // I10: the pause menu asks before anything destructive
+    static bool s_confirmed = false;   // set while the YES button re-runs the action
+    if (state == ST_PAUSE && !mu.confirm && !s_confirmed && (id == RID_RESTART || id == RID_TOMENU || id == RID_QUITDESK)) {
+        mu.confirm = id; mu.row = 1; mu.pageT = 0; mu.selY = -1;
+        menuNotice = id == RID_RESTART ? "RESTART? THE CURRENT MATCH IS LOST" : (id == RID_TOMENU ? "LEAVE? THE CURRENT MATCH IS LOST" : "QUIT? THE CURRENT MATCH IS LOST");
+        menuNoticeT = 6.0f;
+        snd(SND_UI_CLICK, 0.5f);
+        return;
+    }
+    if (id == RID_CONFIRM_NO) {
+        int c = mu.confirm; mu.confirm = 0; mu.row = c == RID_RESTART ? 1 : (c == RID_TOMENU ? 3 : 4); mu.pageT = 0; mu.selY = -1;
+        menuNoticeT = 0.0f;
+        snd(SND_UI_CLICK, 0.5f);
+        return;
+    }
+    if (id == RID_CONFIRM_YES) { int c = mu.confirm; mu.confirm = 0; s_confirmed = true; menuActivate(c); s_confirmed = false; return; }
     switch (id) {
         case RID_SKIN:
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
@@ -510,7 +568,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     // ---- waiting for a key to bind (modal)
     if (mu.capturing) {
         int act = mu.capRow - RID_KEY0;
-        if (pressed[VK_ESCAPE]) { mu.capturing = false; return; }
+        if (pressed[VK_ESCAPE]) { mu.capturing = false; mu.pendingVk = 0; return; }
         for (int vk = 1; vk < 255; vk++) {
             if (!pressed[vk]) continue;
             if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_APPS || vk == VK_SNAPSHOT || vk == VK_F10 || vk == VK_SCROLL || vk == VK_NUMLOCK) continue;
@@ -521,10 +579,19 @@ void Game::menuFrame(float dt, bool pauseCtx) {
                 snd(SND_UI, 0.3f);
                 return;
             }
-            for (int o = 0; o < ACT_COUNT; o++)
-                if (o != act && g_set.key[o] == vk) { g_set.key[o] = g_set.key[act]; break; }   // swap with the action that had it
-            g_set.key[act] = vk;
-            g_setDirty = true;
+            {   // C9: a key that another action already uses is never swapped silently: warn first, a second press of the same key confirms
+                int other = settingsKeyConflict(act, vk);
+                if (other >= 0 && mu.pendingVk != vk) {
+                    mu.pendingVk = vk;
+                    menuNotice = keyName(vk) + " IS USED BY " + actionName(other) + " - PRESS IT AGAIN TO SWAP, OR ANOTHER KEY";
+                    menuNoticeT = 5.0f;
+                    snd(SND_UI, 0.4f);
+                    return;
+                }
+                settingsBindKey(act, vk, true);
+                mu.pendingVk = 0;
+                if (other >= 0) { menuNotice = std::string(actionName(other)) + " NOW USES " + keyName(g_set.key[other]); menuNoticeT = 4.0f; }
+            }
             mu.capturing = false;
             snd(SND_UI_CLICK, 0.6f);
             settingsSave();
@@ -538,6 +605,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         if (keys[VK_LBUTTON] && mu.drag < n && rows[mu.drag].kind == KIND_SLIDER) {
             sliderSet(rows[mu.drag].id, (mu.mx - L.trackX0) / (L.trackX1 - L.trackX0));
             if (rows[mu.drag].id >= RID_MASTER && rows[mu.drag].id <= RID_VOICE) applyAudioSettings();
+            if (rows[mu.drag].id == RID_RSCALE) { renderScale = g_set.renderScale; govFail = 1.1f; }
         } else { mu.drag = -1; snd(SND_UI_CLICK, 0.4f); }
     }
 
@@ -565,6 +633,8 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     };
     if (pressed[VK_DOWN] || pressed['S']) moveSel(1);
     if (pressed[VK_UP] || pressed['W']) moveSel(-1);
+    if (pressed[VK_HOME]) { mu.row = minRow; if (mu.row >= 0 && !rows[mu.row].enabled) moveSel(1); else snd(SND_UI_HOVER, 0.5f); }          // I2: Home / End jump to the first / last enabled row
+    if (pressed[VK_END]) { mu.row = n - 1; if (!rows[mu.row].enabled) moveSel(-1); else snd(SND_UI_HOVER, 0.5f); }
     cur = (mu.row >= 0 && mu.row < n) ? &rows[mu.row] : nullptr;
 
     if (settingsView) {
@@ -613,6 +683,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     }
 
     // escape: back one level (the pause menu's top level is handled by the window procedure)
+    if (pauseCtx && mu.confirm && pressed[VK_ESCAPE]) { menuActivate(RID_CONFIRM_NO); return; }   // I10
     if (pressed[VK_ESCAPE]) {
         if (pauseCtx ? mu.pausePage == 1 : mu.page != PG_MAIN) { menuActivate(RID_BACK); return; }
     }
@@ -919,7 +990,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_BACK: desc = settingsView ? "SAVED AUTOMATICALLY" : ""; break;
         default: break;
     }
-    if (sid >= RID_KEY0 && sid < RID_KEY0 + ACT_COUNT) desc = mu.capturing ? "PRESS THE NEW KEY OR MOUSE BUTTON - ESC CANCELS" : "ENTER OR CLICK, THEN PRESS A KEY. A KEY ALREADY IN USE SWAPS PLACES";
+    if (sid >= RID_KEY0 && sid < RID_KEY0 + ACT_COUNT) desc = mu.capturing ? "PRESS THE NEW KEY OR MOUSE BUTTON - ESC CANCELS" : "ENTER OR CLICK, THEN PRESS A KEY. A KEY ALREADY IN USE ASKS BEFORE SWAPPING";
     hud.centered(fontSmall, cx, by0 + 4, 0.44f * us, F(Vec4(0.86f, 0.88f, 0.86f, 0.9f)), desc);
     if (menuNoticeT > 0 && !menuNotice.empty())
         hud.centered(fontSmall, cx, by0 + 4 + 26 * us, 0.46f * us, Vec4(1.0f, 0.42f, 0.30f, 1), menuNotice);
@@ -1128,6 +1199,8 @@ int weaponStats(int i, WStat* out) {
     add("MAGAZINE", std::sqrt((float)d.magSize / 200.0f), "%.0f", (float)d.magSize);
     add("HIP SPREAD", 1.0f - d.spreadHip / deg2rad(7.0f), "%.1f DEG", rad2deg(d.spreadHip));
     add("ADS SPREAD", 1.0f - d.spreadAds / deg2rad(4.5f), "%.2f DEG", rad2deg(d.spreadAds));
+    add("HIP BLOOM", 1.0f - weaponBloomMax(i) / deg2rad(2.6f), "+%.1f DEG MAX", rad2deg(weaponBloomMax(i)));            // B7: grows per shot while hip-firing
+    add("ADS TIME", 1.0f - weaponAdsSettleTime(i) / 0.40f, "%.2f S", weaponAdsSettleTime(i));
     add("RANGE", d.range / 400.0f, "%.0f M", d.range);
     add("RECOIL", 1.0f - d.recoil / 2.6f, "%.2f", d.recoil);
     if (d.minMul < 0.999f) add("FALLOFF", d.minMul, "X%.2f AT %.0f M", d.minMul, d.falloffEnd);

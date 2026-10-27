@@ -2,6 +2,7 @@
 #include "weapon_logic.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -253,4 +254,185 @@ void unpackAttach(int packed, int w, int& optic, bool& suppressor, bool& grip) {
     optic = (o >= 0 && (weaponOpticMask(w) & (1 << o))) ? o : -1;
     suppressor = (packed & 4) && weaponCanSuppress(w);
     grip = (packed & 8) && weaponCanGrip(w);
+}
+
+// ====================================================================================================
+//  Plan 3 helpers (see weapon_logic.h)
+// ====================================================================================================
+void queuePush(ActionQueue& q, int kind, int arg) {
+    q.kind = kind; q.arg = arg; q.ttl = ACTION_QUEUE_TTL;      // a newer press replaces the older one
+}
+
+bool queueTick(ActionQueue& q, float dt, bool ready, int& kind, int& arg) {
+    if (q.kind == QA_NONE) return false;
+    if (ready) { kind = q.kind; arg = q.arg; q = ActionQueue(); return true; }
+    q.ttl -= std::max(0.0f, dt);
+    if (q.ttl <= 0.0f) q = ActionQueue();
+    return false;
+}
+
+namespace {
+struct BloomRow { float perShot, maxB, decay; };      // degrees, degrees, degrees / s  (GUESSES, plan 3 B7 gives no numbers)
+BloomRow bloomRow(int w) {
+    switch (w) {
+        case 0: return {0.18f, 1.00f, 1.2f};      // M4
+        case 1: return {0.45f, 1.60f, 2.0f};      // G22
+        case 2: return {0.10f, 1.50f, 1.0f};      // M134
+        case 3: return {1.20f, 2.40f, 1.5f};      // M24: hip-firing a sniper punishes
+        case 5: return {0.60f, 1.20f, 1.0f};      // SPAS
+        case 6: return {0.30f, 0.60f, 0.5f};      // M320
+        case 7: return {0.22f, 1.40f, 1.5f};      // MP7
+        case 8: return {0.28f, 1.30f, 1.2f};      // AK
+        case 9: return {0.70f, 1.80f, 1.5f};      // Deagle
+        default: return {0, 0, 1.0f};
+    }
+}
+const float D2R = 3.14159265f / 180.0f;
+}
+
+float weaponBloomPerShot(int w) { return bloomRow(w).perShot * D2R; }
+float weaponBloomMax(int w)     { return bloomRow(w).maxB * D2R; }
+float weaponBloomDecay(int w)   { return bloomRow(w).decay * D2R; }
+float bloomAfterShot(int w, float b) { return std::min(weaponBloomMax(w), std::max(0.0f, b) + weaponBloomPerShot(w)); }
+float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBloomDecay(w) * std::max(0.0f, dt)); }
+float weaponAdsSettleTime(int w) {
+    switch (w) {
+        case 1: return 0.18f; case 2: return 0.28f; case 3: return 0.28f; case 5: return 0.26f;
+        case 6: return 0.30f; case 7: return 0.17f; case 9: return 0.14f; default: return 0.22f;
+    }
+}
+float bloomAdsScale(float e) { e = std::min(1.0f, std::max(0.0f, e)); return 1.0f - e; }
+
+const char* grenadeName(int t) {
+    switch (t) { case GT_FLASH: return "FLASH"; case GT_SMOKE: return "SMOKE"; default: return "FRAG"; }
+}
+float grenadeFuse(int t) {
+    switch (t) { case GT_FLASH: return 1.6f; case GT_SMOKE: return 1.4f; default: return 2.7f; }   // frag keeps its old 2.7 s
+}
+float grenadeFuseAfterCook(int t, float cook) { return std::max(0.0f, grenadeFuse(t) - std::max(0.0f, cook)); }
+bool grenadeCookable(int t) { return t == GT_FRAG; }
+
+float flashPlayerBlind(float dist, float facingDot, bool los) {
+    if (!los || dist >= FLASH_RADIUS) return 0.0f;
+    float strength = 1.0f - dist / FLASH_RADIUS;
+    float facing = 0.25f + 0.75f * std::min(1.0f, std::max(0.0f, facingDot));
+    return 0.8f + 4.2f * strength * facing;
+}
+float flashEnemyBlind(float dist, bool los) {
+    if (!los || dist >= FLASH_RADIUS) return 0.0f;
+    float nearD = FLASH_RADIUS * 0.75f;
+    if (dist <= nearD) return FLASH_BLIND_AI;
+    return 1.0f + (FLASH_BLIND_AI - 1.0f) * (1.0f - (dist - nearD) / (FLASH_RADIUS - nearD));
+}
+float flashWhiteAlpha(float left, float total) {
+    if (left <= 0.0f || total <= 0.0f) return 0.0f;
+    float f = std::min(1.0f, left / total);
+    if (f > 0.66f) return 1.0f;
+    float k = f / 0.66f;
+    return k * k * (3.0f - 2.0f * k);
+}
+
+float smokeRadiusAt(const SmokeVol& s) {
+    if (s.age < 0.0f || s.age >= SMOKE_LIFE) return 0.0f;
+    float g = std::min(1.0f, s.age / SMOKE_GROW);
+    g = g * g * (3.0f - 2.0f * g);
+    float rem = SMOKE_LIFE - s.age;
+    float fade = rem >= SMOKE_FADE ? 1.0f : rem / SMOKE_FADE;
+    return s.radius * g * fade;
+}
+
+bool smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b) {
+    float r = smokeRadiusAt(s);
+    if (r < 0.8f) return false;                 // a thin wisp does not hide anyone
+    Vec3 ab = b - a;
+    float l2 = ab.x * ab.x + ab.y * ab.y + ab.z * ab.z;
+    float t = 0.0f;
+    if (l2 > 1e-8f) t = ((s.pos.x - a.x) * ab.x + (s.pos.y - a.y) * ab.y + (s.pos.z - a.z) * ab.z) / l2;
+    t = std::min(1.0f, std::max(0.0f, t));
+    Vec3 c = a + ab * t - s.pos;
+    float rr = r * 0.8f;
+    return c.x * c.x + c.y * c.y + c.z * c.z < rr * rr;
+}
+
+int weaponCrosshairStyle(int w) {
+    switch (w) {
+        case 2: case 7: return 2;      // M134 / MP7: dynamic spread ring
+        case 3: return 1;              // sniper: fixed dot
+        case 5: return 2;              // shotgun: ring that shows the pellet cone
+        case 6: return 3;              // launcher: T-shape, nothing covers the target
+        default: return 0;             // rifles and pistols keep the classic cross (the user's own style applies)
+    }
+}
+bool weaponCrosshairFixed(int w) { return w == 3; }
+
+int hitConfirmLayers(bool head, bool kill, bool armored, int streak, int& variant, unsigned rnd, HitLayer out[4]) {
+    static const float pitches[4] = {0.94f, 1.00f, 1.07f, 1.13f};
+    variant = (variant + 1 + (int)(rnd % 3u)) & 3;            // always a different slot than the last hit
+    float p = pitches[variant];
+    int n = 0;
+    if (kill) {
+        float sp = 1.0f + 0.03f * (float)std::min(std::max(streak, 0), 6);      // the ding climbs with the streak
+        out[n++] = { SND_KILL, 0.70f, sp * (0.98f + 0.04f * (float)(variant & 1)) };
+        if (head) out[n++] = { SND_IMPACT_METAL, 0.20f, 2.0f * p };            // tink under the ding
+        return n;
+    }
+    if (armored) {
+        out[n++] = { SND_HIT, 0.50f, 0.70f * p };             // dull thud: the vest ate it
+        out[n++] = { SND_HITMARKER, 0.28f, 0.80f * p };
+        return n;
+    }
+    if (head) {
+        out[n++] = { SND_HITMARKER_HEAD, 0.55f, p };
+        out[n++] = { SND_IMPACT_METAL, 0.22f, 2.2f * p };      // the tink
+        return n;
+    }
+    out[n++] = { SND_HITMARKER, 0.55f, p };
+    return n;
+}
+
+float meleeLungeMax(int w, int stage) {
+    if (w == 4) return stage == 2 ? 1.5f : 1.1f;      // katana
+    return 0.7f;                                       // knife
+}
+
+int meleeAssistPick(const Vec3& eye, const Vec3& fwd, const Vec3* c, int n, float maxDist, float coneDeg) {
+    // the cone is horizontal: eye height versus chest height must not eat the 10 degrees
+    float fl = std::sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
+    if (fl < 1e-4f) return -1;
+    float fx = fwd.x / fl, fz = fwd.z / fl;
+    float cosMin = std::cos(coneDeg * D2R);
+    int best = -1; float bd = 1e9f;
+    for (int i = 0; i < n; i++) {
+        float tx = c[i].x - eye.x, tz = c[i].z - eye.z;
+        float d = std::sqrt(tx * tx + tz * tz);
+        if (d < 0.01f || d > maxDist) continue;
+        float cs = (tx * fx + tz * fz) / d;
+        if (cs < cosMin) continue;
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
+
+float meleeLungeDist(float dist, float gap, float maxLunge) {
+    return std::min(std::max(0.0f, dist - gap), maxLunge);
+}
+
+EjectProfile weaponEjectProfile(int w) {
+    switch (w) {
+        case 0: return {EJ_ON_FIRE, 3.0f, 1.8f, 0.0f, 9.0f};
+        case 1: return {EJ_ON_FIRE, 2.6f, 2.0f, 0.0f, 12.0f};
+        case 2: return {EJ_ON_FIRE, 1.3f, 0.5f, 0.0f, 6.0f};      // minigun: cases fall almost straight out
+        case 3: return {EJ_ON_CYCLE, 2.3f, 2.4f, -0.2f, 10.0f};   // bolt action: the case leaves when the bolt is worked
+        case 5: return {EJ_ON_PUMP, 2.6f, 2.0f, -0.2f, 7.0f};
+        case 6: return {EJ_ON_OPEN, 0.7f, 0.5f, 0.0f, 3.0f};      // break-open: the 40mm case drops when the breech opens
+        case 7: return {EJ_ON_FIRE, 2.4f, 1.4f, 0.5f, 14.0f};     // SMG throws cases forward-right
+        case 8: return {EJ_ON_FIRE, 3.6f, 2.2f, 0.0f, 9.0f};
+        case 9: return {EJ_ON_FIRE, 3.4f, 2.6f, 0.0f, 12.0f};
+        default: return {EJ_NONE, 0, 0, 0, 0};
+    }
+}
+
+int shellInHandPhase(float c) {
+    if (c < 0.0f || c >= 1.0f) return 0;
+    return c >= 0.5f ? 1 : 0;       // first half: the hand travels to the pouch (empty), second half: the shell rides to the port
 }

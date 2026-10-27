@@ -127,6 +127,7 @@ void Game::applyMapSettings() {
         enemySpawnCount = 12;
         for (int i = 0; i < 12; i++) enemySpawns[i] = pts[i];
     }
+    { extern void applyLanSpawnOverrides(int, Vec3*, Vec3*); applyLanSpawnOverrides(mapIndex, spawnPoints, enemySpawns); }   // E13 spawn audit (level_kit.cpp)
     if (const char* pl = getenv("MW4_PLIM")) pointLimit = std::max(0, std::min(12, atoi(pl)));      // tuning aid: how many point lights the dark maps upload
     Mat4 lightView = Mat4::lookAt(Vec3(0, 0, -4) + sunDir * 90.0f, Vec3(0, 0, -4), Vec3(0, 1, 0));
     Mat4 lightProj = Mat4::ortho(-58, 58, -58, 58, 1.0f, 220.0f);

@@ -282,6 +282,7 @@ bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
     Vec3 d = b - a;
     float dist = length(d);
     if (dist < 0.001f) return true;
+    if (dist > 2.5f && !smokes.empty() && smokeBlocks(a, b)) return false;     // B12: a smoke volume on the line hides the target (melee range stays clear)
     d = d / dist;
     // old behaviour: nearest hit t < dist blocks only if t < dist - 0.15  <=>  any hit in (0.001, dist-0.15)
     float lim = dist - 0.15f;
@@ -698,6 +699,51 @@ bool Game::circleBlocked(float x, float z, float y, float radius, float height, 
         if (top <= y + stepH || bottom >= y + height) continue;
         float dx = x - clampf(x, mnx, mxx), dz = z - clampf(z, mnz, mxz);
         if (dx * dx + dz * dz < radius * radius) return true;
+    }
+    return false;
+}
+
+// ===========================================================================
+// Mantle / vault (C2)
+// ===========================================================================
+// Looks ahead of a player standing at `pos` facing `yaw` for a ledge between STEP_HEIGHT and MANTLE_MAX_H above the feet that plain walking
+// cannot climb. Returns the landing point (feet) and the ledge height. Prefers standing on top; thin cover (a low wall, a car body seen edge-on)
+// that is too narrow to stand on is vaulted to the far side instead.
+bool Game::findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const {
+    const float PR = 0.36f, HULL = 1.8f;
+    Vec3 fwd(-std::sin(yaw), 0.0f, -std::cos(yaw));
+    // the ledge directly in front of the body
+    float ax = pos.x + fwd.x * (PR + 0.12f), az = pos.z + fwd.z * (PR + 0.12f);
+    float ledge = groundHeightAt(ax, az, 0.1f, pos.y, MANTLE_MAX_H);
+    float rise = ledge - pos.y;
+    if (rise <= STEP_HEIGHT + 0.02f || rise > MANTLE_MAX_H + 0.001f) return false;
+    // a jump never lifts the reach: the ledge may be at most MANTLE_MAX_H above the surface the player is standing on / jumped from
+    float base = groundHeightAt(pos.x, pos.z, PR, pos.y, 0.02f);
+    if (ledge - base > MANTLE_MAX_H + 0.001f) return false;
+    // something that tall must really be in the way, and the ledge must be hand-reachable: nothing above it at hull height right at the lip
+    float c = ceilingHeightAt(ax, az, 0.1f, ledge);
+    if (c - ledge < HULL - 0.02f) return false;
+    // landing on top: a full body circle must fit on the same ledge height
+    for (float d = PR + 0.30f; d <= PR + 0.62f; d += 0.16f) {
+        float lx = pos.x + fwd.x * d, lz = pos.z + fwd.z * d;
+        float g = groundHeightAt(lx, lz, PR, pos.y, MANTLE_MAX_H);
+        if (std::fabs(g - ledge) > 0.05f) continue;
+        if (std::fabs(groundHeightAt(lx, lz, 0.05f, pos.y, MANTLE_MAX_H) - ledge) > 0.05f) continue;   // the body centre must really be over the ledge (thin cover is vaulted instead)
+        if (std::fabs(groundHeightAt(lx + fwd.x * 0.3f, lz + fwd.z * 0.3f, 0.05f, pos.y, MANTLE_MAX_H) - ledge) > 0.05f) continue;   // and keep going 0.3 m further: a ledge too narrow to stand on is vaulted
+        if (!hasHeadroom(lx, lz, PR, g, HULL, 0.05f)) continue;
+        if (circleBlocked(lx, lz, g, PR, HULL, STEP_HEIGHT)) continue;
+        to = Vec3(lx, g, lz); top = ledge;
+        return true;
+    }
+    // vault: land on the walkable ground behind it (about 1.3 m past the lip)
+    for (float d = PR + 0.9f; d <= PR + 1.5f; d += 0.2f) {
+        float lx = pos.x + fwd.x * d, lz = pos.z + fwd.z * d;
+        float g = groundHeightAt(lx, lz, PR, pos.y, STEP_HEIGHT);
+        if (g > pos.y + STEP_HEIGHT || g < pos.y - STEP_HEIGHT) continue;
+        if (!hasHeadroom(lx, lz, PR, g, HULL, 0.05f)) continue;
+        if (circleBlocked(lx, lz, g, PR, HULL, STEP_HEIGHT)) continue;
+        to = Vec3(lx, g, lz); top = ledge;
+        return true;
     }
     return false;
 }

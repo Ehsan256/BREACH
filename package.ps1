@@ -40,6 +40,7 @@ foreach ($d in @("brand", "pbr", "sfx", "operators")) {
 }
 $faces = Join-Path $root "assets\faces.png"
 if (Test-Path $faces) { Copy-Item $faces $assetsOut }
+foreach ($doc in @("CREDITS.md")) { $dp = Join-Path $root $doc; if (Test-Path $dp) { Copy-Item $dp $pkg } }
 
 # one-time firewall helper that points at THIS folder's Breach.exe
 $fw = @'
@@ -77,6 +78,8 @@ DEFAULT CONTROLS (all rebindable in Settings > Controls)
   1-9, 0         select weapon        Q / wheel     next weapon
   Esc            pause menu           F11           fullscreen
   Tab            scoreboard (LAN)
+  X              weapon quick menu    I  inspect weapon      B  cycle optic
+  N              suppressor           H  foregrip            F  flashlight
   M24 sniper: wheel switches 4x / 8x, hold Shift to hold your breath.
 
 MENU
@@ -97,7 +100,8 @@ COMMAND LINE (optional)
 THIRD-PARTY CONTENT AND LICENSES
   assets\pbr\      ambientCG textures, CC0 1.0 public domain (see assets\pbr\LICENSES.txt)
   stb_image        public domain (Sean Barrett), compiled into the engine
-  Sounds           synthesized by the game at startup; no sample files are shipped
+  assets\sfx\      gun / footstep / explosion recordings from OpenGameArt, all CC0 (see assets\sfx\LICENSES.txt);
+                   remaining sounds are synthesized at startup. Full list: CREDITS.md
   Enemy faces      emotion reference sheet (RAYAN NPC), assets\faces.png
   Breach logo and icon (assets\brand) are original artwork for this project.
 '@

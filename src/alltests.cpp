@@ -1,0 +1,66 @@
+// Unified headless test runner (L5):  Breach.exe --alltests --mute
+// Runs coltest, reloadtest, zombietest, settingstest and stairtest in one process, prints a summary to mw4.log and returns
+// 0 only when every suite ran and reported zero failures. Each suite also still works on its own flag.
+#include "game.h"
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <windows.h>
+
+int runStairTests(Game& g);
+
+namespace {
+std::string logPath() {
+    char p[MAX_PATH] = {0};
+    GetModuleFileNameA(nullptr, p, MAX_PATH);
+    char* s = strrchr(p, 92);
+    if (s) s[1] = 0;
+    return std::string(p) + "mw4.log";
+}
+long logSize() {
+    FILE* f = fopen(logPath().c_str(), "rb");
+    if (!f) return 0;
+    fseek(f, 0, SEEK_END); long n = ftell(f); fclose(f); return n;
+}
+// Count PASS / FAIL lines for a "[tag]" written after byte offset `from`.
+void scan(long from, const char* tag, int& pass, int& fail) {
+    pass = fail = 0;
+    FILE* f = fopen(logPath().c_str(), "rb");
+    if (!f) return;
+    fseek(f, from, SEEK_SET);
+    char line[2300];
+    std::string t = std::string("[") + tag + "]";
+    while (fgets(line, sizeof(line), f)) {
+        if (!strstr(line, t.c_str())) continue;
+        if (strstr(line, "PASS ")) pass++;
+        else if (strstr(line, " FAIL ")) fail++;
+    }
+    fclose(f);
+}
+}
+
+int Game::runAllTests() {
+    struct Suite { const char* name; int rc; int pass, fail; };
+    Suite s[5] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0} };
+    logLine("[alltests] ---- begin ----");
+    for (int i = 0; i < 5; i++) {
+        long from = logSize();
+        logLine("[alltests] running %s", s[i].name);
+        switch (i) {
+            case 0: runCollisionTests(); s[i].rc = 0; break;   // returns void: judged by its logged PASS/FAIL lines
+            case 1: s[i].rc = runReloadTests(); break;
+            case 2: s[i].rc = runZombieTests(); break;
+            case 3: s[i].rc = runSettingsTests(); break;
+            case 4: s[i].rc = runStairTests(*this); break;
+        }
+        scan(from, s[i].name, s[i].pass, s[i].fail);
+    }
+    int bad = 0;
+    for (int i = 0; i < 5; i++) {
+        bool ok = s[i].rc == 0 && s[i].fail == 0 && s[i].pass > 0;   // a suite that logged no PASS lines did not really run
+        if (!ok) bad++;
+        logLine("[alltests] %-13s %s  (%d pass, %d fail, rc=%d)", s[i].name, ok ? "OK  " : "FAIL", s[i].pass, s[i].fail, s[i].rc);
+    }
+    logLine("[alltests] ---- %s: %d of 5 suites failed ----", bad ? "FAILED" : "ALL PASSED", bad);
+    return bad;
+}

@@ -166,8 +166,7 @@ void Game::hudFxEnemyHit(const Enemy& e, float dmg, bool head, const Vec3& hitPo
     hudFxHitmarker(head, killed);
     if (gameTime - h.lastHitSnd > 0.045f || killed) {      // one tick per volley, not one per pellet
         h.lastHitSnd = gameTime;
-        if (killed) audio.play(SND_KILL, 0.70f);
-        else audio.play(head ? SND_HITMARKER_HEAD : SND_HITMARKER, 0.55f);
+        hudFxHitConfirm(head, killed, e.armorMul < 0.95f && !head);          // B20 layered tink / thud / ding (weapon_logic.cpp)
     }
 
     // floating number: stack onto a recent number of the same target
@@ -776,6 +775,8 @@ void Game::drawHudFx(const Mat4& vp) {
     // ---------------- C. emit text (one font at a time) ----------------
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     for (auto& t : big) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+    hudFxDrawGrenadeHud(vp);        // B10 cook bar + arc preview
+    hudFxDrawFlash();               // B11 white-out on top of everything
     if (scopeHide) {         // give the queues back untouched (they keep ageing in hudFxUpdate)
         h.killFeed.swap(stashKF); h.banners.swap(stashBn); h.pops.swap(stashPop); feeds.swap(stashFeed);
         h.sum.t = stashSumT;
@@ -896,4 +897,64 @@ void Game::drawScoreboard() {
         L(cName, fyy, 0.42f * ui, H_DIM, b);
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+}
+
+// =====================================================================================================
+//  Plan 3: layered hit confirm (B20), per-weapon crosshair (B19), flashbang white-out (B11), grenade cook bar + arc (B10)
+// =====================================================================================================
+void Game::hudFxHitConfirm(bool head, bool kill, bool armored) {
+    HitLayer L[4];
+    unsigned rnd = (unsigned)(gameTime * 1000.0f) * 2654435761u + (unsigned)hfx.stats.shotsFired * 40503u;   // own hash: effects never touch the gameplay RNG stream
+    int n = hitConfirmLayers(head, kill, armored, hfx.streak, hitVariant, rnd >> 11, L);
+    for (int i = 0; i < n; i++) audio.play((SoundId)L[i].snd, L[i].vol, 0.0f, L[i].pitch);
+}
+
+void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float lineA, float dotA) {
+    const WeaponDef& d = WEAPONS[clampInt(curWeapon, 0, WEAPON_COUNT - 1)];
+    if (d.kind == 1) { drawCrosshair(cx, cy, gap, len, lineA, dotA); return; }
+    // the real spread of THIS weapon (same formula as tryFire: hip -> ADS, movement, bob, plus the hip bloom)
+    float spread = lerpf(d.spreadHip, d.spreadAds, adsT);
+    float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+    spread *= 1.0f + hsp * 0.025f + player.bobAmt * 0.28f;
+    spread += bloom * bloomAdsScale(adsCurve(adsT));
+    float g = 5.0f + rad2deg(spread) * 16.0f + hsp * 0.9f;
+    if (weaponCrosshairFixed(curWeapon)) g = 4.0f;               // sniper: a fixed dot, the scope is the real aid
+    g = std::min(g, 72.0f);
+    const int saved = g_set.chStyle;
+    if (saved == 0) g_set.chStyle = weaponCrosshairStyle(curWeapon);       // only while the user keeps the default CROSS
+    drawCrosshair(cx, cy, g, len, lineA, dotA);
+    g_set.chStyle = saved;
+}
+
+void Game::hudFxDrawFlash() {
+    float a = flashWhiteAlpha(flashBlind, flashBlindTotal);
+    if (a <= 0.01f) return;
+    hud.rect(0, 0, (float)width, (float)height, Vec4(1.0f, 1.0f, 0.97f, a));
+}
+
+void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
+    if (!cooking || state != ST_PLAY) return;
+    float W = (float)width, H = (float)height;
+    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    // cook bar under the crosshair (frag: fuse burning down; flash / smoke: just the type name)
+    const float fuse = grenadeFuse(grenadeType);
+    float left = grenadeCookable(grenadeType) ? clampf(1.0f - cookT / std::min(fuse, GRENADE_COOK_MAX), 0.0f, 1.0f) : 1.0f;
+    float bw = 120.0f * ui, bx = W * 0.5f - bw * 0.5f, by = H * 0.5f + 96.0f * ui;
+    hud.rect(bx, by, bw, 5.0f * ui, Vec4(0, 0, 0, 0.55f));
+    Vec4 col = left > 0.4f ? Vec4(0.85f, 0.9f, 0.55f, 0.95f) : Vec4(1.0f, 0.35f, 0.15f, 0.95f);
+    hud.rect(bx, by, bw * left, 5.0f * ui, col);
+    hud.centered(fontSmall, W * 0.5f, by + 9.0f * ui, 0.44f * ui, Vec4(0.9f, 0.95f, 0.85f, 0.9f), std::string(grenadeName(grenadeType)) + (grenadeCookable(grenadeType) ? "  COOKING" : "  READY"));
+    // arc preview: dots along the predicted flight, ring at the first impact
+    Vec3 pts[96];
+    int n = grenadeArc(pts, 96);
+    for (int i = 0; i < n; i++) {
+        float sx, sy; bool vis;
+        projectToScreen(vp, pts[i], sx, sy, vis);
+        if (!vis) continue;
+        bool last = i == n - 1;
+        if (!last && (i % 2)) continue;
+        float r = (last ? 5.0f : 2.0f) * ui;
+        float a = last ? 0.95f : 0.65f * (1.0f - 0.6f * (float)i / (float)std::max(n, 1));
+        hud.rect(sx - r, sy - r, r * 2.0f, r * 2.0f, Vec4(0.95f, 0.95f, 0.8f, a));
+    }
 }

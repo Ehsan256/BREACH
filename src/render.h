@@ -153,6 +153,7 @@ struct HUD {
     bool init();
     void begin(int w, int h);
     bool colorTex = false;
+    float userScale = 1.0f, userAlpha = 1.0f;   // I6: HUD scale (anchored to the screen edges) / opacity, applied in flush(); set by drawHUD around the gameplay HUD only
     void setTexture(GLuint tex);
     void setTextureRGBA(GLuint tex);
     void rect(float x, float y, float w, float h, const Vec4& color);

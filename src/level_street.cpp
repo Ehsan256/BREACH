@@ -293,6 +293,13 @@ void Game::buildLevelStreet() {
     k.car({4.6f, 0, -15.5f}, -0.5f, {0.42f, 0.2f, 0.16f}, true, 2);
     k.car({-9.5f, 0, 26.0f}, 1.4f, {0.3f, 0.36f, 0.42f}, true, 1);
     k.car({10.5f, 0, 14.0f}, 0.2f, {0.5f, 0.5f, 0.46f}, true, 3);
+    // E2 sightline breakers (guess positions, checked by --maptest): chicane pieces across the lanes so no axis run exceeds 60 m
+    k.jersey({1.2f, 0, 19.5f}, 0.0f, 3.2f);
+    k.sightWall(true, -20.5f, -8.5f, -4.8f); k.sightWall(true, -20.5f, 0.8f, 4.5f); k.sightWall(true, -12.5f, -4.0f, 0.0f); k.sightWall(true, -23.0f, 3.5f, 10.0f);          // road, staggered (walkable zig-zag)
+    k.sightWall(true, 9.0f, 23.5f, 34.5f); k.sightWall(true, -7.0f, -34.5f, -27.0f);          // east / west belts
+    k.sightWall(false, -9.0f, -2.0f, 4.0f); k.sightWall(false, 9.0f, -4.0f, 2.0f);            // cross lanes at the road
+    k.sightWall(false, -9.0f, 7.0f, 12.0f); k.sightWall(false, 9.0f, 8.0f, 12.0f);
+    k.sightWall(false, -11.5f, -34.5f, -19.8f); k.sightWall(false, -10.5f, 25.5f, 34.5f);   // north / south strips
     k.sandbagWall({-7.0f, 0, 13.0f}, {-2.0f, 0, 13.0f}, 3);
     k.sandbagWall({2.5f, 0, 10.5f}, {7.5f, 0, 10.5f}, 3);
     k.sandbagWall({-10.5f, 0, -1.0f}, {-10.5f, 0, 3.5f}, 3);

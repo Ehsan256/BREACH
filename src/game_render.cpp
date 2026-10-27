@@ -119,8 +119,10 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
+        hud.userScale = g_set.hudScale; hud.userAlpha = g_set.hudOpacity;   // I6
         drawHUD(vp);
         drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
+        hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f;
         drawFps();               // menu.cpp: optional FPS counter (settings)
         hud.end();
     }
@@ -600,9 +602,9 @@ void Game::drawHUD(const Mat4& vp) {
             if (w.grip && weaponCanGrip(curWeapon)) at += at.empty() ? "GRIP" : "  GRIP";
             if (!at.empty()) hud.text(fontSmall, ax - fontSmall.measure(def.name, 0.55f) - fontSmall.measure(at, 0.40f) - 18.0f, ay - 22, 0.40f, Vec4(0.55f, 0.80f, 0.95f, 0.85f), at);
         }
-        hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, "GRENADES");
+        hud.centered(fontSmall, ax - 44, ay + 62, 0.50f, C_DIM, std::string(grenadeName(grenadeType)) + " [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "]");   // B10: selected type
         for (int i = 0; i < 3; i++) {
-            Vec4 gc = i < grenades ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
+            Vec4 gc = i < grenadeCount(grenadeType) ? Vec4(0.62f, 0.75f, 0.55f, 1) : Vec4(0.2f, 0.22f, 0.2f, 0.7f);
             hud.rect(ax - 78 + i * 22, ay + 80, 10, 18, gc);
             hud.rect(ax - 80 + i * 22, ay + 78, 14, 5, gc);
         }
@@ -616,7 +618,7 @@ void Game::drawHUD(const Mat4& vp) {
             parts[i] = std::string("[") + (i < 9 ? char('1' + i) : '0') + "] " + WEAPON_SHORT[i] + "  ";
             totalW += fontSmall.measure(parts[i], 0.48f);
         }
-        parts[WEAPON_COUNT] = "[G] FRAG   [" + keyName(g_set.key[ACT_WEAPON_MENU]) + "] MENU";
+        parts[WEAPON_COUNT] = std::string("[G] ") + grenadeName(grenadeType) + "   [" + keyName(g_set.key[ACT_WEAPON_MENU]) + "] MENU";
         totalW += fontSmall.measure(parts[WEAPON_COUNT], 0.48f);
         float sxp = W - 44 - totalW;
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f);
@@ -664,7 +666,7 @@ void Game::drawHUD(const Mat4& vp) {
     {   // style / color / size come from the settings (menu.cpp)
         float chDotA = (scopeFade < 0.01f && adsE < 0.5f) ? (0.25f + chA * 0.7f) * (1.0f - adsE * 2.0f) : 0.0f;
         if (curWeapon == 2) chDotA = std::max(chDotA, 0.75f);
-        drawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);
+        hudFxDrawCrosshair(cx, cy, gap, len, chA > 0.03f ? chA : 0.0f, chDotA);     // B19 per-weapon style (hud_fx.cpp)
     }
 
     // katana chain: the next swing is a slash, a back-slash or the finisher. Fades with the combo window.

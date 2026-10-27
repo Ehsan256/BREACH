@@ -117,6 +117,9 @@ struct LevelKit {
     void shelf(Vec3 base, float yaw, float w, float h, float d);
     void cableSpool(Vec3 base);
 
+    // E2 sightline breaker: 2.8 m painted hoarding / barrier wall (collider) that blocks eye-height lines of sight (guess dimensions)
+    void sightWall(bool alongX, float fixed, float a, float b, Vec3 color = Vec3(0.55f, 0.57f, 0.56f));
+
     void perimeter(int mat, float half, float h, float thick, Vec3 color, Vec3 trim, float pilasterEvery);
 
     // ---------- additive "fake light" geometry (level_night.cpp): drawn in an unlit additive pass after the level.
@@ -154,3 +157,7 @@ struct LevelKit {
 
 Mat4 matTY(const Vec3& t, float yaw);                    // translation * rotationY
 float lvNoise3(float x, float y, float z, unsigned seed);
+
+// Per-map metadata (E17 ambience ids, E18 map-select data). Ids only: the audio / menu code maps them to sounds and thumbnails.
+struct MapMeta { const char* ambienceId; const char* thumbKey; const char* blurb; const char* tags; };
+const MapMeta& mapMeta(int mapIndex);

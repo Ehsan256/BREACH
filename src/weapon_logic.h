@@ -9,6 +9,8 @@
 //
 // Cancelling (weapon switch, grenade, melee, sprint start) before COMMIT leaves ammo untouched.
 
+#include "math.h"
+
 enum ReloadPhase { RP_NONE = 0, RP_MAG_OUT, RP_MAG_SWAP, RP_MAG_IN, RP_CHARGE, RP_RETURN, RP_COUNT };
 
 enum ReloadEvent {
@@ -95,3 +97,81 @@ void unpackAttach(int packed, int weaponIdx, int& optic, bool& suppressor, bool&
 
 // ---- M320 arming (plan 1.4): a 40mm round that touches anything closer than this to the muzzle is a dud ----
 static const float LAUNCHER_ARM_DIST = 3.0f;
+
+// ====================================================================================================
+//  Plan 3 (B6 B7 B10 B11 B12 B19 B20 B21 B23): pure helpers, shared by Game and the headless test
+// ====================================================================================================
+
+// ---- B6: one buffered action. A press that arrives while the hands are busy (raise, melee, throw) is remembered for a short time
+//          and runs the moment the hands are free; a newer press replaces it. Reload cancels never touch ammo (reloadCancel).
+enum QueuedAction { QA_NONE = 0, QA_SWITCH, QA_GRENADE, QA_MELEE, QA_RELOAD };
+static const float ACTION_QUEUE_TTL = 0.25f;       // GUESS: 0.25 s feels like a buffered input, long enough for the last quarter of a raise
+struct ActionQueue {
+    int   kind = QA_NONE;
+    int   arg = 0;                                 // QA_SWITCH: weapon index
+    float ttl = 0;
+};
+void queuePush(ActionQueue& q, int kind, int arg = 0);
+// Advances the timer. Returns true once (and clears the queue) when an action is pending and `ready` is true.
+bool queueTick(ActionQueue& q, float dt, bool ready, int& kind, int& arg);
+
+// ---- B7: hip-fire bloom. Each hip shot adds `bloomPerShot` (radians, on top of spreadHip), capped at `bloomMax`,
+//          and it relaxes at `bloomDecay` rad/s. Aiming scales the bloom away. All values are GUESSES (plan gives none).
+float weaponBloomPerShot(int weaponIdx);           // rad
+float weaponBloomMax(int weaponIdx);               // rad
+float weaponBloomDecay(int weaponIdx);             // rad / s
+float bloomAfterShot(int weaponIdx, float bloom);
+float bloomRelax(int weaponIdx, float bloom, float dt);
+float bloomAdsScale(float adsE);                   // 1 at the hip -> 0 fully aimed
+float weaponAdsSettleTime(int weaponIdx);            // seconds to settle into the sights (same table as Game::adsDurationBase, shown in the arsenal)
+
+// ---- B10: grenade types (G throws the selected one, Y cycles; 3 of each are carried)
+enum GrenadeType { GT_FRAG = 0, GT_FLASH, GT_SMOKE, GT_COUNT };
+static const int   GRENADE_START_COUNT = 3;
+static const float GRENADE_COOK_MAX = 2.4f;        // a frag held longer than its fuse goes off in the hand
+const char* grenadeName(int type);
+float grenadeFuse(int type);                       // seconds from the pin to the bang
+float grenadeFuseAfterCook(int type, float cook);  // what is left after cooking `cook` seconds (>= 0)
+bool  grenadeCookable(int type);                   // only the frag has a meaningful cook; flash / smoke start their fuse on release too
+
+// ---- B11: flashbang
+static const float FLASH_RADIUS = 18.0f;
+static const float FLASH_BLIND_AI = 3.0f;          // plan: AI blind for 3 s
+float flashPlayerBlind(float dist, float facingDot, bool los);   // seconds of white-out (0 = unaffected)
+float flashEnemyBlind(float dist, bool los);                      // seconds the AI cannot see (0 = unaffected)
+float flashWhiteAlpha(float blindLeft, float blindTotal);         // screen alpha: solid for the first third, then fades
+
+// ---- B12: smoke volume
+static const float SMOKE_RADIUS = 4.5f;            // GUESS
+static const float SMOKE_LIFE = 14.0f;             // GUESS
+static const float SMOKE_GROW = 1.4f;              // seconds to reach the full radius
+static const float SMOKE_FADE = 3.0f;              // seconds at the end during which it thins out and stops blocking
+struct SmokeVol { Vec3 pos; float age = 0; float radius = SMOKE_RADIUS; };
+float smokeRadiusAt(const SmokeVol& s);            // 0 when expired; grows in, holds, then collapses
+bool  smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b);
+
+// ---- B19: crosshair per weapon. Returns a style (settings.h chStyle values) used while the user's style is the default CROSS.
+//          0 CROSS, 1 DOT, 2 CIRCLE, 3 T-SHAPE, 4 CROSS + DOT
+int   weaponCrosshairStyle(int weaponIdx);
+bool  weaponCrosshairFixed(int weaponIdx);         // true: the marker does not widen with spread (sniper dot)
+
+// ---- B20: layered hit confirm (headshot tink, armour thud, kill ding). The caller plays every returned layer.
+struct HitLayer { int snd; float vol, pitch; };
+// variant: caller keeps it (starts at 0) so two hits in a row never use the same pitch slot
+int hitConfirmLayers(bool head, bool kill, bool armored, int streak, int& variant, unsigned rnd, HitLayer out[4]);
+
+// ---- B21: melee assist
+static const float MELEE_ASSIST_CONE_DEG = 10.0f;  // plan: auto-target assist radius 10 degrees
+float meleeLungeMax(int weaponIdx, int stage);     // metres of forward step (katana 1.1 / finisher 1.5, knife 0.7)
+// Picks the target whose centre is inside the cone and within maxDist; returns its index or -1 (nearest wins)
+int   meleeAssistPick(const Vec3& eye, const Vec3& fwd, const Vec3* centres, int n, float maxDist, float coneDeg);
+// Distance to travel toward a target at `dist` (stop `gap` short of it), capped by the weapon's lunge
+float meleeLungeDist(float dist, float gap, float maxLunge);
+
+// ---- B23: shell ejection profile per weapon
+enum EjectWhen { EJ_ON_FIRE = 0, EJ_ON_CYCLE, EJ_ON_PUMP, EJ_ON_OPEN, EJ_NONE };
+struct EjectProfile { int when; float right, up, fwd, spin; };      // speeds in m/s along the gun's axes
+EjectProfile weaponEjectProfile(int weaponIdx);
+
+// ---- B2: shotgun reload shell in hand. c = fraction (0..1) of one 0.5 s shell cycle (pouch -> port). 1 = the shell is in the hand, 0 = hand empty.
+int  shellInHandPhase(float c);

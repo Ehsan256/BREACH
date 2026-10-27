@@ -615,7 +615,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             }
         }
         for (int s = 0; s < SL_COUNT; s++)
-            if (g_parts[part][s].indexCount && !(skipSlots & (1 << s))) (*cb)(model, part * SL_COUNT + s);
+            if ((g_parts[part][s].indexCount || !g_pv[part][s].empty()) && !(skipSlots & (1 << s))) (*cb)(model, part * SL_COUNT + s);   // (headless: no GL index buffers, the CPU vertex copy stands in so the pose tests can run)
     };
 
     // ---------------- root (death: pivot about the feet)
@@ -1133,8 +1133,10 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
         if (e.animPhase > 6283.0f) e.animPhase -= 6283.185f;
         float p0 = e.animPhase;
         float ampS = std::max(e.animSpd, 0.3f);
-        const float STRIDE_FUDGE = 0.97f;
-        float stride = 2.0f * (THIGH + SHIN) * std::sin(0.60f * ampS) * STRIDE_FUDGE * (e.scale > 0.05f ? e.scale : 1.0f);
+        const float STRIDE_FUDGE = 1.12f;     // D1: re-tuned from 0.97 with enemyFootSlideMetric (stance-foot world speed fell from ~15% to ~8% of walking speed)
+        // the body mesh is also widened / lengthened by the look's bulk in the walking plane (scaleM(bulk*SC, SC, bulk*SC)), so the foot travels bulk x further per step
+        const float bulk = enemyLookForEnemy(e).bulk;
+        float stride = 2.0f * (THIGH + SHIN) * std::sin(0.60f * ampS) * STRIDE_FUDGE * (e.scale > 0.05f ? e.scale : 1.0f) * (bulk > 0.5f ? bulk : 1.0f);   // D1
         e.animPhase += dist * PI / stride;
         if (speed < 0.7f) e.animPhase += std::fabs(dyaw) * 1.7f * (1.0f - smoothstepf(0.3f, 0.7f, speed));
         int i0 = (int)std::floor((p0 - PI * 0.5f) / PI), i1 = (int)std::floor((e.animPhase - PI * 0.5f) / PI);
@@ -1167,6 +1169,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     if (e.hitFlash > e.animHitPrev + 0.001f) e.animHit = 1.0f;
     e.animHitPrev = e.hitFlash;
     e.animHit = std::max(0.0f, e.animHit - dt * 3.2f);
+    if (e.alive && e.staggerT > 0.0f) e.animHit = std::max(e.animHit, std::min(1.0f, e.staggerT * 2.5f));   // D2: stagger holds the flinch pose and fades it out smoothly
     e.headSnap = std::max(0.0f, e.headSnap - dt * 4.5f);
     // minigun barrels: spin up while firing, wind down afterwards
     {
@@ -1212,6 +1215,52 @@ float enemyRestSink(const Enemy& e) {
     };
     poseEmit(t, 0.0f, false, &cb, nullptr);
     return lo < 0.0f ? -lo : 0.0f;
+}
+
+// Foot-slide metric (D1, headless): walks a body of `type` at constant `speed` through enemyAnimUpdate and returns the mean
+// world speed (m/s) of a flat-planted ankle; maxOut gets the worst sample, samplesOut the number of planted samples.
+float enemyFootSlideMetric(int type, float speed, float* maxOut, int* samplesOut) {
+    buildEnemyMeshes();
+    Enemy e;
+    e.type = type;
+    e.scale = enemyScaleFor(type, false, 0);
+    e.seed = 2.1f;
+    e.pos = Vec3(0, 0, 0);
+    e.yaw = 0;
+    e.alive = true;
+    const float dt = 1.0f / 60.0f;
+    // record the two ankle positions (world space) every frame
+    std::vector<Vec3> ank[2];
+    for (int f = 0; f < 240; f++) {
+        e.pos.z -= speed * dt;
+        enemyAnimUpdate(e, dt, f * dt);
+        int bi = 0;
+        Vec3 cur[2];
+        std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
+            if (id >= P_COUNT * SL_COUNT || id / SL_COUNT != P_BOOT || id % SL_COUNT != SL_BOOT || bi > 1) return;
+            cur[bi++] = m.transformPoint(Vec3(0, 0, 0));
+        };
+        poseEmit(e, f * dt, false, &cb, nullptr);
+        if (bi == 2) { ank[0].push_back(cur[0]); ank[1].push_back(cur[1]); }
+    }
+    float sum = 0, mx = 0;
+    int cnt = 0;
+    for (int k = 0; k < 2; k++) {
+        if (ank[k].size() < 120) continue;
+        // a walking foot is on the ground about half the time: the slowest 35% of frames of each foot are its stance phase,
+        // and its world speed there is the slide (a perfectly planted foot reads 0)
+        std::vector<float> sp;
+        for (size_t i = 61; i < ank[k].size(); i++) {
+            float dx = ank[k][i].x - ank[k][i - 1].x, dz = ank[k][i].z - ank[k][i - 1].z;
+            sp.push_back(std::sqrt(dx * dx + dz * dz) / dt);
+        }
+        std::sort(sp.begin(), sp.end());
+        size_t n = (size_t)(sp.size() * 0.35f);
+        for (size_t i = 0; i < n; i++) { sum += sp[i]; mx = std::max(mx, sp[i]); cnt++; }
+    }
+    if (maxOut) *maxOut = mx;
+    if (samplesOut) *samplesOut = cnt;
+    return cnt ? sum / cnt : 0.0f;
 }
 
 // Ground contact self test (MW4_GROUNDTEST=1, runs in enemyDebugLineup): lowest mesh point of the body (without guns) over a walk

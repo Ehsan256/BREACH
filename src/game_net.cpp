@@ -48,6 +48,10 @@ void Game::respawnPlayer() {
 void Game::netPushLocal() {
     if (!net.active()) return;
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
+    {   // B3: attachments of the current weapon ride on the P packet (optic / suppressor / grip, weapon_logic.h)
+        const WeaponState& ws = weapons[curWeapon];
+        net.setLocalAttach(packAttach(ws.optic, ws.suppressor, ws.grip));
+    }
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
                   player.health, player.health > 0.0f, curWeapon, netKills, netDeaths);
     net.setLocalStats(headshots, hfx.stats.shotsFired, hfx.stats.shotsHit, score);   // scoreboard columns for the other players
@@ -83,6 +87,12 @@ void Game::netHandleEvents() {
             }
         }
     }
+    for (auto& ev : net.evReliable) {          // J4: reliable events (clients). Consumers can read net.evReliable before this; here we only log + drain
+        if (ev.type == NETEV_WAVE) logLine("net: reliable event wave %d", ev.a);
+        else if (ev.type == NETEV_DEATH) logLine("net: reliable event player %d died", ev.a);
+        else logLine("net: reliable event %d", ev.type);
+    }
+    net.evReliable.clear();
     net.evHitBots.clear();
     net.evHitPlayers.clear();
     for (auto& d : net.evDamage) {
@@ -91,8 +101,98 @@ void Game::netHandleEvents() {
     net.evDamage.clear();
 }
 
+// ---- J9: armor / health / ammo pickups are host-owned. The host numbers them, sends spawn + removal reliably and a 1 Hz refresh;
+// clients mirror them, ask the host before taking one (pickupNetGate) and apply the effect only after the grant.
+static int s_pkNext = 1;
+static std::vector<int> s_pkKnown;
+static float s_pkT = 0;
+static int s_lastWaveSent = -1;
+
+bool Game::pickupNetGate(Pickup& p) {
+    if (!net.active() || net.isHost() || p.netId <= 0) return true;      // offline / host / local-only pickup: take it directly
+    if (p.claimT <= 0.0f) { p.claimT = 0.4f; net.claimPickup(p.netId); }
+    return false;
+}
+
+void Game::netPickupHost() {
+    if (!net.active() || !net.isHost()) { s_pkKnown.clear(); return; }
+    for (auto& p : pickups) p.claimT = std::max(0.0f, p.claimT - frameTime);
+    // claims from clients: validated against the replicated position
+    for (auto& c : net.evPickupClaims) {
+        NetPlayer* np = net.findById(c.player);
+        bool found = false;
+        for (auto& p : pickups) {
+            if (p.netId != c.id || p.life <= 0.0f) continue;
+            found = true;
+            if (!np || !np->alive || length(Vec3(np->x, np->y + 0.9f, np->z) - p.pos) > 3.2f) break;
+            p.life = 0.0f;
+            s_pkKnown.erase(std::remove(s_pkKnown.begin(), s_pkKnown.end(), p.netId), s_pkKnown.end());
+            net.sendPickupGrant(c.player, p.netId);
+            net.sendPickupGone(p.netId, c.player);
+            break;
+        }
+        if (!found) net.sendPickupGone(c.id, -1);     // already gone: tell everyone (reliable) so the claimer drops it
+    }
+    net.evPickupClaims.clear();
+    s_pkT -= frameTime;
+    bool refresh = s_pkT <= 0.0f;
+    if (refresh) s_pkT = 1.0f;
+    for (auto& p : pickups) {
+        if (p.life <= 0.0f) continue;
+        bool isNew = p.netId == 0;
+        if (isNew) {
+            p.netId = s_pkNext;
+            s_pkNext = s_pkNext >= 60000 ? 1 : s_pkNext + 1;
+            s_pkKnown.push_back(p.netId);
+        }
+        if (isNew || refresh) {
+            NetPickup np; np.id = p.netId; np.type = p.type; np.x = p.pos.x; np.y = p.pos.y; np.z = p.pos.z;
+            np.life = std::max(1, (int)(p.life * 10.0f)); np.armor = (int)p.armor;
+            net.sendPickup(np, isNew);
+        }
+    }
+    for (size_t i = 0; i < s_pkKnown.size();) {      // taken by the host / expired / run reset
+        bool alive = false;
+        for (auto& p : pickups) if (p.netId == s_pkKnown[i] && p.life > 0.0f) { alive = true; break; }
+        if (!alive) { net.sendPickupGone(s_pkKnown[i], -1); s_pkKnown.erase(s_pkKnown.begin() + i); }
+        else i++;
+    }
+    if (gameMode == MODE_ZOMBIE || wave > 0) {      // J4: wave start as a reliable event
+        if (wave != s_lastWaveSent) {
+            if (s_lastWaveSent >= 0 && wave > 0) { NetEvent e; e.type = NETEV_WAVE; e.a = wave; net.sendEvent(e); }
+            s_lastWaveSent = wave;
+        }
+    }
+}
+
+void Game::netPickupClient() {
+    if (!net.active() || net.isHost()) return;
+    for (auto& p : pickups) p.claimT = std::max(0.0f, p.claimT - frameTime);
+    pickups.erase(std::remove_if(pickups.begin(), pickups.end(), [](const Pickup& p) { return p.netId == 0; }), pickups.end());   // only the host spawns drops
+    for (auto& st : net.evPickupStates) {
+        Pickup* f = nullptr;
+        for (auto& p : pickups) if (p.netId == st.id) { f = &p; break; }
+        if (!f) {
+            if (pickups.size() >= 64) continue;
+            Pickup np; np.netId = st.id; np.phase = rnd01() * 6.28f;
+            pickups.push_back(np);
+            f = &pickups.back();
+        }
+        f->type = clampInt(st.type, 0, 3);
+        f->pos = Vec3(st.x, st.y, st.z);
+        f->life = (float)st.life / 10.0f;
+        f->armor = (float)st.armor;
+    }
+    net.evPickupStates.clear();
+    for (int id : net.evPickupGrants) for (auto& p : pickups) if (p.netId == id) p.granted = true;
+    net.evPickupGrants.clear();
+    for (int id : net.evPickupGone) for (auto& p : pickups) if (p.netId == id && !p.granted) p.life = 0.0f;
+    net.evPickupGone.clear();
+}
+
 void Game::netSendBots() {
     if (!net.active() || !net.isHost()) return;
+    netPickupHost();
     netBotT -= frameTime;
     if (netBotT > 0.0f) return;
     netBotT = 0.1f;
@@ -119,6 +219,7 @@ void Game::netSendBots() {
 
 void Game::syncNetBots() {
     if (!net.active() || net.isHost()) return;
+    netPickupClient();
     auto& rb = net.replBots();
     if (rb.empty() && !enemies.empty()) {
         bool anyLive = false;

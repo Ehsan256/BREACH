@@ -255,6 +255,7 @@ void Game::buildLevelDock() {
     k.streetLamp({-4.0f, 0, -20.0f}, PI * 0.5f, 6.0f, {0.95f, 0.78f, 0.5f});
     k.streetLamp({22.0f, 0, -24.0f}, -PI * 0.5f, 6.0f, {0.95f, 0.78f, 0.5f});
     // cover: jersey barriers, low walls, crates, barrels, tires
+    k.sightWall(true, -9.5f, -1.0f, 12.5f); k.sightWall(true, -8.0f, 21.5f, 29.5f);   // E2 sightline breakers (guess)
     k.jersey({-6.0f, 0, 4.0f}, 0.0f, 4.0f); k.jersey({12.0f, 0, -8.0f}, PI * 0.5f, 4.0f); k.jersey({-16.0f, 0, 22.0f}, 0.0f, 4.0f);
     k.jersey({20.0f, 0, 30.0f}, 0.0f, 3.2f); k.jersey({-2.0f, 0, -26.0f}, 0.1f, 3.2f);
     k.jersey({-12.0f, 0, 5.0f}, 0.0f, 3.2f);

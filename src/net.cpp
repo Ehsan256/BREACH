@@ -113,6 +113,117 @@ bool netHelloVersionOk(const char* line) {
     return sscanf(line, "HELLO %23s %d", nm, &ver) == 2 && ver == NET_PROTO;
 }
 
+// ---- J4 reliable layer (pure) ----
+int NetRelTx::push(const std::string& payload) {
+    if ((int)q.size() >= NET_REL_MAX) { q.erase(q.begin()); dropped++; }
+    Item it; it.seq = nextSeq++; it.payload = payload;
+    q.push_back(it);
+    return it.seq;
+}
+void NetRelTx::due(float now, std::vector<std::string>& wire) {
+    for (size_t i = 0; i < q.size();) {
+        Item& it = q[i];
+        if (it.tries >= 30) { q.erase(q.begin() + i); dropped++; continue; }      // peer is gone: give up, receiver skips via `base`
+        float rto = std::min(0.8f, 0.15f * (1.0f + 0.5f * it.tries));
+        if (it.sentAt < 0.0f || now - it.sentAt >= rto) {
+            if (it.sentAt < 0.0f) sent++; else resends++;
+            it.sentAt = now; it.tries++;
+            wire.push_back(netEncodeR(it.seq, q.front().seq, it.payload));
+        }
+        i++;
+    }
+}
+void NetRelTx::onAck(int cum, unsigned mask) {
+    for (size_t i = 0; i < q.size();) {
+        int d = q[i].seq - (cum + 2);
+        bool acked = q[i].seq <= cum || (d >= 0 && d < 32 && ((mask >> d) & 1u));
+        if (acked) q.erase(q.begin() + i); else i++;
+    }
+}
+void NetRelRx::onData(int seq, int base, const std::string& payload, std::vector<std::string>& deliver) {
+    if (base > expect) {                                   // sender gave up on [expect, base): deliver what we already buffered below base, skip the gap
+        std::sort(buf.begin(), buf.end(), [](const std::pair<int, std::string>& a, const std::pair<int, std::string>& b) { return a.first < b.first; });
+        std::vector<std::pair<int, std::string>> keep;
+        for (auto& b : buf) { if (b.first < base) deliver.push_back(b.second); else keep.push_back(b); }
+        buf.swap(keep);
+        expect = base;
+    }
+    if (seq < expect) { dups++; return; }
+    if (seq - expect >= 64) return;                        // too far ahead: the sender resends it later
+    if (seq == expect) {
+        deliver.push_back(payload);
+        expect++;
+    } else {
+        for (auto& b : buf) if (b.first == seq) { dups++; return; }
+        buf.emplace_back(seq, payload);
+        return;
+    }
+    for (bool again = true; again;) {
+        again = false;
+        for (size_t i = 0; i < buf.size(); i++) {
+            if (buf[i].first < expect) { buf.erase(buf.begin() + i); again = true; break; }
+            if (buf[i].first == expect) { deliver.push_back(buf[i].second); expect++; buf.erase(buf.begin() + i); again = true; break; }
+        }
+    }
+}
+void NetRelRx::ackFields(int& cum, unsigned& mask) const {
+    cum = expect - 1; mask = 0;
+    for (auto& b : buf) { int d = b.first - (cum + 2); if (d >= 0 && d < 32) mask |= 1u << d; }
+}
+std::string netEncodeR(int seq, int base, const std::string& payload) { return "R " + std::to_string(seq) + " " + std::to_string(base) + " " + payload; }
+bool netDecodeR(const char* line, int& seq, int& base, std::string& payload) {
+    int off = 0;
+    if (sscanf(line, "R %d %d %n", &seq, &base, &off) < 2 || off <= 0 || seq <= 0 || base <= 0 || base > seq) return false;
+    payload = line + off;
+    return !payload.empty() && payload[0] != 'R' && payload[0] != 'K';
+}
+std::string netEncodeK(int cum, unsigned mask) { return "K " + std::to_string(cum) + " " + std::to_string(mask); }
+bool netDecodeK(const char* line, int& cum, unsigned& mask) {
+    unsigned m = 0;
+    if (sscanf(line, "K %d %u", &cum, &m) != 2 || cum < 0) return false;
+    mask = m;
+    return true;
+}
+std::string netEncodeU(const NetPickup& p) {
+    char b[128];
+    snprintf(b, sizeof(b), "U %d %d %.2f %.2f %.2f %d %d", p.id, p.type, p.x, p.y, p.z, std::max(0, std::min(65535, p.life)), p.armor);
+    return b;
+}
+bool netDecodeU(const char* line, NetPickup& o) {
+    NetPickup p;
+    if (sscanf(line, "U %d %d %f %f %f %d %d", &p.id, &p.type, &p.x, &p.y, &p.z, &p.life, &p.armor) < 7) return false;
+    if (p.id <= 0 || p.id > 65000 || p.type < 0 || p.type > 3 || p.life < 0) return false;
+    o = p;
+    return true;
+}
+std::string netEncodeEV(const NetEvent& e) { return "EV " + std::to_string(e.type) + " " + std::to_string(e.a) + " " + std::to_string(e.b); }
+bool netDecodeEV(const char* line, NetEvent& o) {
+    NetEvent e;
+    if (sscanf(line, "EV %d %d %d", &e.type, &e.a, &e.b) != 3 || e.type < NETEV_NUKE || e.type > NETEV_WAVE) return false;
+    o = e;
+    return true;
+}
+float netLossFromProbes(const std::vector<std::pair<float, bool>>& probes, float now) {
+    int n = 0, lost = 0;
+    for (auto& p : probes) { if (now - p.first < 2.0f) continue; n++; if (!p.second) lost++; }
+    return n > 0 ? 100.0f * lost / n : -1.0f;
+}
+float netEstimateHostBytesPerSec(int players, int bots) {
+    int peers = std::max(0, players - 1);
+    float perPeer = bots * 85.0f * 10.0f                      // B lines, 10 Hz
+                  + players * 100.0f * 20.0f                  // P lines, 20 Hz
+                  + players * (30.0f + 14.0f) * 2.0f          // S + SK, 2 Hz
+                  + 60.0f;                                    // Q/E/U refreshes
+    return perPeer * peers;
+}
+std::string netStatsLine(const NetStats& s) {
+    char b[200];
+    std::string loss = s.lossPct < 0 ? std::string("-") : (std::to_string((int)(s.lossPct + 0.5f)) + "%");
+    snprintf(b, sizeof(b), "PING %d MS  JIT %d  LOSS %s  TX %.0f B/S %.0f P/S  RX %.0f B/S  REL %d (RESENT %d, LOST %d)",
+             s.ping, s.jitter, loss.c_str(), s.txBytes, s.txPkts, s.rxBytes, s.relPending, s.relResent, s.relDropped);
+    return b;
+}
+
 bool Net::openSocket(int port, bool exclusive) {
     ensureWsa();
     m_sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -304,6 +415,8 @@ void Net::leave() {
     evDamage.clear();
     evPickups.clear();
     evDrops.clear();
+    evPickupClaims.clear(); evPickupStates.clear(); evPickupGone.clear(); evPickupGrants.clear(); evReliable.clear();
+    m_rel.clear(); m_probes.clear();
     repPU.clear();
     repProjs.clear();
     repPUFresh = repProjsFresh = false;
@@ -312,6 +425,63 @@ void Net::leave() {
 void Net::sendTo(const sockaddr_in& a, const std::string& s) {
     if (m_sock == INVALID_SOCKET) return;
     sendto(m_sock, s.c_str(), (int)s.size(), 0, (const sockaddr*)&a, sizeof(a));
+    m_winTxB += (long long)s.size() + 28; m_winTxP++;
+}
+
+Net::RelPeer* Net::relFor(const sockaddr_in& a, bool create) {
+    for (auto& r : m_rel) if (r.addr.sin_addr.s_addr == a.sin_addr.s_addr && r.addr.sin_port == a.sin_port) return &r;
+    if (!create || m_rel.size() >= 8) return nullptr;
+    m_rel.push_back(RelPeer());
+    m_rel.back().addr = a;
+    return &m_rel.back();
+}
+void Net::relDrop(const sockaddr_in& a) {
+    for (size_t i = 0; i < m_rel.size(); i++)
+        if (m_rel[i].addr.sin_addr.s_addr == a.sin_addr.s_addr && m_rel[i].addr.sin_port == a.sin_port) { m_rel.erase(m_rel.begin() + i); return; }
+}
+void Net::sendRel(const sockaddr_in& a, const std::string& payload) {
+    RelPeer* r = relFor(a, true);
+    if (!r) return;
+    r->tx.push(payload);
+    std::vector<std::string> wire;
+    r->tx.due(realNow(), wire);
+    for (auto& w : wire) sendTo(a, w);
+}
+void Net::sendRelAll(const std::string& payload) {
+    for (auto& p : m_peers) sendRel(p, payload);
+}
+void Net::relTick(float now) {
+    for (auto& r : m_rel) {
+        std::vector<std::string> wire;
+        r.tx.due(now, wire);
+        for (auto& w : wire) sendTo(r.addr, w);
+    }
+}
+void Net::noteDeath(int id) {
+    if (m_role != NET_HOST) return;
+    NetEvent e; e.type = NETEV_DEATH; e.a = id;
+    sendRelAll(netEncodeEV(e));
+}
+NetStats Net::stats() const { return m_stats; }
+void Net::sendEvent(const NetEvent& e) { if (m_role == NET_HOST) sendRelAll(netEncodeEV(e)); }
+void Net::sendPickup(const NetPickup& p, bool reliable) {
+    if (m_role != NET_HOST || m_peers.empty()) return;
+    if (reliable) sendRelAll(netEncodeU(p)); else sendAllPeers(netEncodeU(p));
+}
+void Net::sendPickupGone(int id, int exceptPlayer) {
+    if (m_role != NET_HOST) return;
+    for (auto& p : m_players) {
+        if (p.local || p.id == exceptPlayer) continue;
+        sendRel(p.addr, "UX " + std::to_string(id));
+    }
+}
+void Net::sendPickupGrant(int playerId, int id) {
+    if (m_role != NET_HOST) return;
+    NetPlayer* p = find(playerId);
+    if (p && !p->local) sendRel(p->addr, "UG " + std::to_string(id));
+}
+void Net::claimPickup(int id) {
+    if (m_role == NET_CLIENT && m_haveHost) sendRel(m_hostAddr, "UC " + std::to_string(id));
 }
 
 void Net::sendAllPeers(const std::string& s) {
@@ -327,8 +497,9 @@ void Net::addPlayerLine(const std::string& line, float now) {
     int id = 0, team = 0, alive = 1, wpn = 0, k = 0, d = 0;
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, hp = 100;
     char nm[24] = {0};
-    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s",
-                   &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm);
+    int att = 0;
+    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d",
+                   &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att);
     if (n < 12 || id <= 0) return;
     NetPlayer* p = find(id);
     if (!p) {
@@ -340,6 +511,8 @@ void Net::addPlayerLine(const std::string& line, float now) {
         m_players.push_back(np);
         p = &m_players.back();
     }
+    bool wasAlive = p->alive;
+    p->attach = n >= 14 ? (att & 15) : 0;                   // older peers send no field: stock gun
     p->team = team;
     p->x = x; p->y = y; p->z = z;
     p->yaw = yaw; p->pitch = pitch;
@@ -350,6 +523,7 @@ void Net::addPlayerLine(const std::string& line, float now) {
     p->deaths = d;
     if (nm[0] && m_role != NET_HOST) p->name = nm;   // host is the authority on (unique) names
     p->lastHeard = now;
+    if (m_role == NET_HOST && wasAlive && !p->alive && !p->local) noteDeath(p->id);
     if (!p->local) {
         float k2 = 0.35f;
         p->rx += (x - p->rx) * k2;
@@ -471,6 +645,59 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: player %d (%s) joined team %d from port %d", id, find(id) ? find(id)->name.c_str() : nm, team, (int)ntohs(from.sin_port));
         return;
     }
+    if (strncmp(line, "R ", 2) == 0) {                          // reliable wrapper: dedupe + in-order, always acked
+        bool fromHost = m_role == NET_CLIENT && m_hostAddr.sin_addr.s_addr == from.sin_addr.s_addr && m_hostAddr.sin_port == from.sin_port;
+        bool fromPeer = false;
+        if (m_role == NET_HOST) for (auto& p : m_peers) if (p.sin_addr.s_addr == from.sin_addr.s_addr && p.sin_port == from.sin_port) fromPeer = true;
+        if (!fromHost && !fromPeer) return;
+        int seq = 0, base = 0; std::string payload;
+        if (!netDecodeR(line, seq, base, payload)) return;
+        RelPeer* r = relFor(from, true);
+        if (!r) return;
+        std::vector<std::string> out;
+        r->rx.onData(seq, base, payload, out);
+        int cum; unsigned mask;
+        r->rx.ackFields(cum, mask);
+        sendTo(from, netEncodeK(cum, mask));
+        for (auto& pl : out) handle(pl.c_str(), from, now);
+        return;
+    }
+    if (strncmp(line, "K ", 2) == 0) {
+        int cum; unsigned mask;
+        RelPeer* r = relFor(from, false);
+        if (r && netDecodeK(line, cum, mask)) r->tx.onAck(cum, mask);
+        return;
+    }
+    if (strncmp(line, "EV ", 3) == 0 && m_role == NET_CLIENT) {
+        NetEvent e;
+        if (netDecodeEV(line, e)) { if (evReliable.size() >= 32) evReliable.erase(evReliable.begin()); evReliable.push_back(e); }
+        return;
+    }
+    if (strncmp(line, "UX ", 3) == 0 && m_role == NET_CLIENT) {
+        int id = 0;
+        if (sscanf(line, "UX %d", &id) == 1 && evPickupGone.size() < 64) evPickupGone.push_back(id);
+        return;
+    }
+    if (strncmp(line, "UG ", 3) == 0 && m_role == NET_CLIENT) {
+        int id = 0;
+        if (sscanf(line, "UG %d", &id) == 1 && evPickupGrants.size() < 64) evPickupGrants.push_back(id);
+        return;
+    }
+    if (strncmp(line, "UC ", 3) == 0 && m_role == NET_HOST) {
+        int id = 0;
+        if (sscanf(line, "UC %d", &id) != 1 || id <= 0) return;
+        for (auto& p : m_players)
+            if (!p.local && p.addr.sin_addr.s_addr == from.sin_addr.s_addr && p.addr.sin_port == from.sin_port) {
+                if (evPickupClaims.size() < 32) { EvClaim c; c.player = p.id; c.id = id; evPickupClaims.push_back(c); }
+                break;
+            }
+        return;
+    }
+    if (strncmp(line, "U ", 2) == 0 && m_role == NET_CLIENT) {
+        NetPickup pk;
+        if (netDecodeU(line, pk) && evPickupStates.size() < 128) evPickupStates.push_back(pk);
+        return;
+    }
     if (strncmp(line, "P ", 2) == 0) {
         addPlayerLine(line, now);
         return;
@@ -486,6 +713,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (sscanf(line, "PO %llu", &t0) == 1) {
             int rtt = (int)(GetTickCount64() - t0);
             if (rtt < 0) rtt = 0;
+            if (m_ping >= 0) m_jitter = (int)(m_jitter * 0.7f + std::abs(rtt - m_ping) * 0.3f + 0.5f);
+            for (size_t i = 0; i < m_probes.size() && i < 24; i++) if (m_probeTicks[i] == t0) m_probes[i].second = true;
             m_ping = m_ping < 0 ? rtt : (int)(m_ping * 0.6f + rtt * 0.4f + 0.5f);
         }
         return;
@@ -599,6 +828,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if (me) {
                 me->health = std::max(0.0f, me->health - dmg);
                 if (me->health <= 0.0f) {
+                    if (me->alive) noteDeath(me->id);
                     me->health = 0;
                     me->alive = false;
                 }
@@ -615,14 +845,15 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             tp->alive = false;
             tp->deaths++;
             if (sp) sp->kills++;
+            noteDeath(tp->id);
         }
         char msg[64];
         snprintf(msg, sizeof(msg), "DMG %d %f", target, dmg);
         sendAllPeers(msg);
         char pl[160];
-        snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s",
+        snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s %d",
                  tp->id, tp->team, tp->x, tp->y, tp->z, tp->yaw, tp->pitch,
-                 tp->health, tp->alive ? 1 : 0, tp->weapon, tp->kills, tp->deaths, tp->name.c_str());
+                 tp->health, tp->alive ? 1 : 0, tp->weapon, tp->kills, tp->deaths, tp->name.c_str(), tp->attach);
         sendAllPeers(pl);
         return;
     }
@@ -645,6 +876,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         for (size_t i = 0; i < m_peers.size(); i++) {
             if (m_peers[i].sin_addr.s_addr == from.sin_addr.s_addr && m_peers[i].sin_port == from.sin_port) { m_peers.erase(m_peers.begin() + i); break; }
         }
+        relDrop(from);
         return;
     }
 }
@@ -659,12 +891,13 @@ void Net::hostPlayerState() {
         me->weapon = m_localWeapon;
         me->kills = m_localKills;
         me->deaths = m_localDeaths;
+        me->attach = m_localAttach;
     }
-    char pl[160];
+    char pl[200];
     for (auto& p : m_players) {
-        snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s",
+        snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s %d",
                  p.id, p.team, p.x, p.y, p.z, p.yaw, p.pitch, p.health,
-                 p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str());
+                 p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach);
         sendAllPeers(pl);
     }
 }
@@ -679,7 +912,9 @@ void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
     m_localKills = kills;
     m_localDeaths = deaths;
     NetPlayer* me = find(m_id);
+    if (me && m_role == NET_HOST && me->alive && !alive) noteDeath(me->id);
     if (me) {
+        me->attach = m_localAttach;
         me->x = x; me->y = y; me->z = z;
         me->yaw = yaw; me->pitch = pitch;
         me->health = hp;
@@ -724,12 +959,13 @@ void Net::sendPowerups(const std::vector<NetPU>& v) {
 
 void Net::sendDrop(const NetDrop& d) {
     if (m_role != NET_HOST || m_peers.empty()) return;
-    sendAllPeers(netEncodeD(d));
+    if (d.life == NET_DROP_PICKED || d.life <= 0) sendRelAll(netEncodeD(d));      // pickup / activation / removal must arrive (nuke rides here)
+    else sendAllPeers(netEncodeD(d));
 }
 
 void Net::requestPickup(int dropId) {
     if (m_role != NET_CLIENT) return;
-    sendTo(m_hostAddr, netEncodeG(dropId));
+    sendRel(m_hostAddr, netEncodeG(dropId));
 }
 
 void Net::sendProjs(const std::vector<NetProj>& v) {
@@ -783,11 +1019,25 @@ void Net::update(float) {
         int n = recvfrom(m_sock, buf, sizeof(buf) - 1, 0, (sockaddr*)&from, &fl);
         if (n <= 0) break;
         buf[n] = 0;
+        m_winRxB += n + 28; m_winRxP++;
         if (m_role == NET_CLIENT) m_lastHost = now;
         handle(buf, from, now);
     }
 
     if (m_status != NET_READY) return;
+
+    relTick(now);
+    m_winT += dt;
+    if (m_winT >= 1.0f) {
+        float k = 1.0f / m_winT;
+        m_stats.txBytes = m_winTxB * k; m_stats.rxBytes = m_winRxB * k; m_stats.txPkts = m_winTxP * k; m_stats.rxPkts = m_winRxP * k;
+        m_winTxB = m_winRxB = m_winTxP = m_winRxP = 0; m_winT = 0;
+        m_stats.ping = m_role == NET_HOST ? 0 : m_ping;
+        m_stats.jitter = m_jitter;
+        m_stats.lossPct = m_role == NET_CLIENT ? netLossFromProbes(m_probes, now) : -1.0f;
+        m_stats.relPending = m_stats.relResent = m_stats.relDropped = 0;
+        for (auto& r : m_rel) { m_stats.relPending += r.tx.pending(); m_stats.relResent += r.tx.resends; m_stats.relDropped += r.tx.dropped; }
+    }
 
     m_sendT += dt;
     if (m_sendT >= 0.05f) {
@@ -795,11 +1045,11 @@ void Net::update(float) {
         if (m_role == NET_HOST) {
             hostPlayerState();
         } else {
-            char pl[160];
-            snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s",
+            char pl[200];
+            snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s %d",
                      m_id, m_team, m_local[0], m_local[1], m_local[2], m_local[3], m_local[4],
                      m_localHp, m_localAlive ? 1 : 0, m_localWeapon, m_localKills, m_localDeaths,
-                     m_name.c_str());
+                     m_name.c_str(), m_localAttach);
             sendTo(m_hostAddr, pl);
         }
     }
@@ -827,8 +1077,12 @@ void Net::update(float) {
     if (m_role == NET_CLIENT && m_pingT >= 1.0f) {
         m_pingT = 0;
         char pi[48];
-        snprintf(pi, sizeof(pi), "PI %llu", (unsigned long long)GetTickCount64());
+        unsigned long long tk = (unsigned long long)GetTickCount64();
+        snprintf(pi, sizeof(pi), "PI %llu", tk);
         sendTo(m_hostAddr, pi);
+        if (m_probes.size() >= 20) { m_probes.erase(m_probes.begin()); for (int i = 0; i < 23; i++) m_probeTicks[i] = m_probeTicks[i + 1]; }
+        m_probes.emplace_back(now, false);
+        m_probeTicks[m_probes.size() - 1] = tk;
     }
 
     if (m_role == NET_HOST) {
@@ -842,6 +1096,7 @@ void Net::update(float) {
                         break;
                     }
                 }
+                relDrop(p.addr);
                 logLine("net: player %d (%s) timed out", p.id, p.name.c_str());
                 m_players.erase(m_players.begin() + i);
             } else i++;
