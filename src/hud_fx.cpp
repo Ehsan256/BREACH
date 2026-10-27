@@ -55,7 +55,21 @@ static std::string clockS(float t) {
 }
 
 static std::string victimName(const Enemy& e) {
-    if (e.zombie) return e.zKind == 2 ? "BRUTE" : (e.zKind == 1 ? "RUNNER" : "SHAMBLER");
+    if (e.zombie) {
+        switch (e.zKind) {
+            case ZK_RUNNER: return "RUNNER";
+            case ZK_BRUTE: return "BRUTE";
+            case ZK_SPITTER: return "SPITTER";
+            case ZK_TANK: return "TANK";
+            case ZK_EXPLODER: return "EXPLODER";
+            case ZK_CRAWLER: return "CRAWLER";
+            case ZK_HOST: return "HOST";
+            case ZK_VOLATILE: return "VOLATILE";
+            case ZK_ANCHOR: return "ANCHOR";
+            case ZK_TELEPORTER: return "TELEPORTER";
+            default: return "SHAMBLER";
+        }
+    }
     char b[32];
     snprintf(b, sizeof(b), "HOSTILE %02d", (clampInt(e.faceId, 0, 19) + 1));
     return std::string(b);

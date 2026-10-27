@@ -499,7 +499,7 @@ Ctl makeCtl(const Enemy& e, float time) {
     c.flash = e.muzzleFlash;
     c.type = e.type; c.zombie = e.zombie; c.zk = e.zombie ? e.zKind : -1;
     c.S = e.scale > 0.05f ? e.scale : 1.0f;
-    if (e.zombie && e.zKind == ZK_EXPLODER) c.S *= 1.0f + 0.30f * clampf(e.swell, 0.0f, 1.0f);   // swells before the blast
+    if (e.zombie && (e.zKind == ZK_EXPLODER || e.zKind == ZK_VOLATILE)) c.S *= 1.0f + 0.30f * clampf(e.swell, 0.0f, 1.0f);   // swells before the blast
     c.swingT = e.swingT; c.spin = e.spinT;
     c.pos = e.pos; c.yaw = e.yaw;
     c.pos.y -= c.sink;
@@ -760,7 +760,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if (plates) emit(torsoM, P_PLATES);
     if (c.zombie) {
         if (c.zk == ZK_SPITTER) emit(torsoM, P_ZSPIT);
-        else if (c.zk == ZK_EXPLODER) emit(torsoM, P_ZEXPL);
+        else if (c.zk == ZK_EXPLODER || c.zk == ZK_VOLATILE) emit(torsoM, P_ZEXPL);
     } else {
         switch (c.type) {
         case ET_SNIPER: emit(torsoM, P_BODY_SNIPER); break;
@@ -938,6 +938,11 @@ float enemyScaleFor(int type, bool zombie, int zKind) {
         case ZK_SPITTER: return 0.97f;
         case ZK_TANK: return 1.42f;
         case ZK_EXPLODER: return 1.10f;
+        case ZK_CRAWLER: return 0.62f;
+        case ZK_HOST: return 1.38f;
+        case ZK_VOLATILE: return 1.05f;
+        case ZK_ANCHOR: return 1.05f;
+        case ZK_TELEPORTER: return 1.0f;
         default: return 1.0f;
         }
     }
@@ -973,6 +978,33 @@ EnemyLook enemyLookForEnemy(const Enemy& e) {
             L.col[SL_UNI] = Vec3(0.24f, 0.19f, 0.10f);
             L.col[SL_ACCENT] = Vec3(2.0f, 0.62f, 0.08f);
             L.col[SL_GEAR] = Vec3(0.20f, 0.14f, 0.08f);
+            break;
+        case ZK_CRAWLER:
+            L.col[SL_SKIN] = Vec3(0.40f, 0.36f, 0.30f);      // dark, dirt-caked skin
+            L.col[SL_UNI] = Vec3(0.18f, 0.15f, 0.12f);
+            L.col[SL_ACCENT] = Vec3(0.90f, 0.30f, 0.10f);
+            break;
+        case ZK_HOST:
+            L.col[SL_SKIN] = Vec3(0.55f, 0.50f, 0.35f);      // pale swollen skin
+            L.col[SL_UNI] = Vec3(0.22f, 0.20f, 0.14f);
+            L.col[SL_ACCENT] = Vec3(1.60f, 0.90f, 0.20f);
+            L.bulk = 1.10f;
+            break;
+        case ZK_VOLATILE:
+            L.col[SL_SKIN] = Vec3(0.55f, 0.35f, 0.15f);
+            L.col[SL_UNI] = Vec3(0.24f, 0.16f, 0.08f);
+            L.col[SL_ACCENT] = Vec3(2.20f, 0.35f, 0.05f);    // redder than the exploder
+            L.col[SL_GEAR] = Vec3(0.20f, 0.14f, 0.08f);
+            break;
+        case ZK_ANCHOR:
+            L.col[SL_SKIN] = Vec3(0.30f, 0.26f, 0.36f);
+            L.col[SL_UNI] = Vec3(0.12f, 0.10f, 0.16f);       // dark violet
+            L.col[SL_ACCENT] = Vec3(0.80f, 0.20f, 1.60f);
+            break;
+        case ZK_TELEPORTER:
+            L.col[SL_SKIN] = Vec3(0.45f, 0.40f, 0.62f);
+            L.col[SL_UNI] = Vec3(0.20f, 0.18f, 0.28f);
+            L.col[SL_ACCENT] = Vec3(1.20f, 0.50f, 2.20f);
             break;
         default: break;
         }

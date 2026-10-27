@@ -76,19 +76,19 @@ struct WeaponDef {
 static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "M4A1 CARBINE", 30, 180, 300, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1 },
     { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0 },
-    { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 68.0f, 0, 1, 0 },
-    { "M24 SNIPER",    5,  30,  60, 1150.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
+    { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0 },
+    { "M24 SNIPER",    3,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2 },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0 },
     // 12 gauge: 9 pellets, each 13 dmg, so a point-blank blast is 117 but the pattern falls apart fast
     { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0 },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 1,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 },
+    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0 },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
     { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1 },
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0 },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  35,  70, 62.0f, 260.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
+    { "DEAGLE .50",    7,  35,  70, 620.0f, 130.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
 };
 
 struct PlayerState {
@@ -113,6 +113,9 @@ struct PlayerState {
     int bobStepIdx = 0;                // footstep counter locked to bobPhase
     float camStep = 0;       // smoothed camera offset after stair steps (added to eye height)
     bool walking = false;    // slow/quiet walk (Alt, or Shift without forward input)
+    // --- anchor / trapper root effect (zombie_ext.cpp): seconds left, grace after it ends, source anchor ---
+    float rootT = 0, rootImmuneT = 0, rootAnchorHp0 = 0;
+    int rootSrc = 0;
 };
 
 struct WeaponState {
@@ -130,7 +133,29 @@ enum AiState { AI_PATROL = 0, AI_INVESTIGATE, AI_CHASE, AI_ENGAGE, AI_TAKE_COVER
 // ---- enemy types (enemy_types.cpp: stats, behaviour hooks, boss, projectiles; models.cpp: looks + guns) ----
 enum EnemyType { ET_RIFLEMAN = 0, ET_HEAVY, ET_SNIPER, ET_RUSHER, ET_MEDIC, ET_BOSS, ET_COUNT };
 // zombie kinds (Enemy::zKind). 0-2 are the original shambler / runner / brute, 3-5 the specials (zombie.cpp)
-enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER, ZK_COUNT };
+// append only, never reorder: the kind is part of the LAN snapshot
+enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER,
+                  ZK_CRAWLER, ZK_HOST, ZK_VOLATILE, ZK_ANCHOR, ZK_TELEPORTER, ZK_COUNT };
+
+// zombie tuning constants (defined in zombie_ext.cpp)
+extern const float ZOMBIE_HP_GROWTH;
+extern const float ZOMBIE_COUNT_GROWTH;
+extern const int MAX_ZOMBIES_ALIVE;
+extern const int ZOMBIE_ALIVE_CAP_MAX;
+extern const int GUN_UPGRADE_SCORE;
+extern const float GUN_UPGRADE_MUL;
+extern const float ZOMBIE_BOSS_HP_X;
+extern const int BOSS_ESCORTS_BASE;
+extern const int BOSS_ESCORTS_PER_5_WAVES;
+extern const int HOST_MAX_PERIODIC_SPAWNS;
+extern const int HOST_BURST_DMG_N;
+extern const int HOST_BURST_DEATH_N;
+extern const float ANCHOR_ROOT_TIME;      // seconds the player stays rooted by a tendril
+extern const float ANCHOR_IMMUNE_TIME;    // grace after a root ends (no perma-lock)
+extern const float ANCHOR_BREAK_FRAC;     // damage fraction of the anchor's max health that breaks the root early
+extern const float ANCHOR_CD_MIN;
+extern const float ANCHOR_CD_MAX;
+extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
     Vec3 pos;
@@ -200,7 +225,11 @@ struct Enemy {
     float tele = 0;              // 0..1 telegraph progress (replicated to LAN clients: laser line, wind-up glow)
     Vec3 atkAim;                 // aim point locked at the start of the last 0.35 s of a telegraph (sniper shot / boss rocket)
     float healCd = 0, swell = 0, spinT = 0, spinV = 0;   // medic heal tick, exploder swell 0..1, minigun barrel angle / speed
-    bool exploded = false;       // exploder already detonated (no double blast)
+    bool exploded = false;       // exploder / volatile already detonated (no double blast)
+    // --- new zombie kinds (zombie_ext.cpp): timers + one-shot burst guards ---
+    float blinkT = 0, spawnT = 0, throwCd = 0;
+    int spawnedCount = 0;
+    bool burst66 = false, burst33 = false, burstDead = false;
     int allyBlock = 0;           // consecutive stuck checks explained by a squad mate in the way (aiMoveTo)
     bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
 };
@@ -287,6 +316,7 @@ struct Grenade {
     bool alive = true;
     bool impact = false;           // detonate on contact (40mm launcher) instead of on a fuse
     float radius = 8.0f, dmg = 165.0f;
+    float selfDmg = -1.0f;         // player self damage at the centre (negative = old maxDmg * 58/165 formula)
 };
 
 struct Pickup {
@@ -306,10 +336,13 @@ struct MapPickup { Vec3 pos; int type; };      // static pickups a map starts wi
 struct PlayerHit { bool hit = false; float t = 0; float mult = 1; };
 
 // ---- enemy specials: projectiles, acid pools, zombie power-ups (enemy_types.cpp) ----
-enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_COUNT };
-struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; };   // kind 0 = acid glob, 1 = boss rocket
+enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_DOUBLE_DAMAGE, PU_COUNT };
+void enemyResetStatics();                 // enemy_types.cpp: reset file-static power-up drop state (resetGame)
+static const int PU_RANDOM_POOL = 4;      // random zombie drops only use the first four (the boss drops PU_DOUBLE_DAMAGE)
+struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; int src = 0; };   // kind 0 = acid glob, 1 = boss rocket, 3 = anchor tendril (src = anchor netId)
 struct AcidPool { Vec3 pos; float life = 4.0f, radius = 1.5f; };
 struct PowerupDrop { Vec3 pos; int type = 0; float life = 30.0f, phase = 0; };
+struct PendingZombie { int kind = 0; Vec3 pos; float delay = 0; bool fromHost = false; };   // queued spawn, flushed at the top of updateEnemies
 struct ActivePowerup { int type = 0; float t = 0, maxT = 1; };   // HUD: draw one icon + bar per entry (drawBossBar draws a minimal set itself)
 // per-tick context handed to Game::enemyTypeThink (game_ai.cpp builds it from the perception code)
 struct EnemyCtx {
@@ -385,7 +418,16 @@ private:
     void enemyThink(Enemy& e, float dt);
     void enemyShoot(Enemy& e);
     void zombieThink(Enemy& e, float dt);
+    float zombieHpBase(int wave) const;   // base health of a wave-1 shambler, grown by ZOMBIE_HP_GROWTH per wave
+    Enemy makeZombie(int kind, const Vec3& pos);   // kind-specific stats
     void spawnZombie();
+    void queueZombie(int kind, const Vec3& pos, float delay = 0.0f);   // safe at any time, even inside an enemies loop
+    void flushPendingSpawns(float dt);                                  // top of updateEnemies only (host / offline)
+    Vec3 ringPoint(const Vec3& center, float rMin, float rMax) const;   // random free point on a ring around center
+    void volatileBlast(Enemy& e);                                       // bomb-vest detonation (Phase 5b)
+    void updatePlayerRoot(float dt);                                    // anchor root countdown / early break / grace (Phase 5c)
+    float gunDamageMul() const;                                         // Phase 7: 10000-score gun upgrade
+    float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
     void buildNavGrid();
     void alertEnemies(const Vec3& pos, float radius);
@@ -424,7 +466,7 @@ private:
     float adsDuration(int w) const;   // seconds for a full hip -> ADS transition
     void throwGrenade();
     void melee();
-    void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f);
+    void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
     void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos);
     void damagePlayer(float dmg, const Vec3& source);
     void killPlayer();
@@ -446,6 +488,7 @@ private:
     void applyEnemyType(Enemy& e, int type);               // stats + scale for a freshly spawned soldier (RIFLEMAN = unchanged)
     int pickEnemyType();                                    // wave based type mix (survival only)
     void spawnBoss();
+    void spawnZombieBoss();                                             // zombie boss round: soldier boss with zombie-scale health + escort ring (Phase 6)
     bool enemyTypeThink(Enemy& e, float dt, EnemyCtx& c);  // type specific movement / attacks; true = movement handled
     void enemyTypeShoot(Enemy& e);                          // telegraphed / special shots (sniper, boss) fired from the shooting code
     float enemyIncomingDamage(Enemy& e, float dmg, bool head);   // armor, tank shrug, insta-kill (called first in damageEnemy)
@@ -501,6 +544,7 @@ private:
     void runCollisionTests();
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
+    int runZombieTests();             // zombie_test.cpp: headless zombie mode test (--zombietest), returns #failures
     bool circleBlocked(float x, float z, float y, float radius, float height, float stepH) const;   // moveCircle's overlap test (nav edge validation)
     int surfaceKindAt(const Vec3& p) const;      // SurfKind (collision.h) of the surface at / under p
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
@@ -624,6 +668,7 @@ private:
     float freecamYaw = 0, freecamPitch = 0;
 
     std::vector<Enemy> enemies;
+    std::vector<PendingZombie> pendingSpawns;   // zombie spawns requested from inside enemies loops (never push_back while iterating)
     std::vector<Casing> casings;
     std::vector<DropMag> droppedMags;
     ViewmodelState vm;
@@ -725,8 +770,12 @@ private:
     std::vector<PowerupDrop> powerupDrops;
     std::vector<ActivePowerup> activePowerups;
     bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
+    float acidTickT = 0.0f;                   // shared acid pool damage tick (reset when the player is in no pool)
+    bool explodeHurtPlayer = true;            // explode() skips the player's self damage when false (volatile blast)
+    bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
+    bool gunsUpgraded = false;                // zombie mode: permanent +40% gun damage once score reaches 10000
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 
     Vec3 spawnPoints[9] = {

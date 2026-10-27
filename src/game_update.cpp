@@ -7,8 +7,17 @@
 #include <algorithm>
 #include <string>
 
+static const float SNIPER_HEAD_DAMAGE = 3200.0f;  // M24 headshot (replaces 115 * 2.6 = 299)
+static const float LAUNCHER_DMG = 210.0f;         // M320 blast damage (+40%)
+static const float LAUNCHER_RADIUS = 7.2f;
+static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
+
 void Game::resetGame() {
     enemies.clear();
+    pendingSpawns.clear();
+    gunsUpgraded = false;
+    acidTickT = 0.0f;
+    enemyResetStatics();
     casings.clear();
     droppedMags.clear();
     {   // viewmodel springs back to rest (keep the debug flags / built meshes)
@@ -170,13 +179,22 @@ void Game::startWave() {
     wave++;
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
-        toSpawn = std::min(6 + wave * 2, 26);
+        toSpawn = std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 60))));
+        toSpawn = std::min(toSpawn, 600);
         spawnTimer = 0.15f;
         bannerTimer = 4.2f;
         waveClear = false;
         waveClearTimer = 0;
         audio.play(SND_UI, 0.45f);
         addFeed(std::string("ROUND ") + std::to_string(wave) + " - HOLD THE LINE", Vec3(0.55f, 0.95f, 0.45f));
+        bossPending = false;
+        if (hostilesEnabled && wave % 5 == 0) {      // boss round: one slow boss with an escort ring, 60% of the normal zombies
+            bossPending = true;
+            toSpawn = std::max(2, toSpawn * 6 / 10);
+            spawnTimer = 2.5f;
+            bannerTimer = 4.8f;
+            addFeed("BOSS ROUND - STAY ALIVE", Vec3(1.0f, 0.35f, 0.25f));
+        }
         return;
     }
     toSpawn = std::min(3 + wave * 2, 30);
@@ -358,13 +376,14 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
+    if (player.rootT > 0.0f) { ix = iz = 0; player.vel.x = player.vel.z = 0; }   // anchor root: can still look and shoot
 
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
     Vec3 wish = fwd * iz + right * ix;
     if (length2(wish) > 1.0f) wish = normalize(wish);
 
-    bool wantSprint = actDown(ACT_SPRINT) && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f;
+    bool wantSprint = actDown(ACT_SPRINT) && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
     if (player.sprinting) {
@@ -394,7 +413,7 @@ void Game::updatePlayer(float dt) {
     float wishSpeed = wishLen * maxSpeed;
 
     // jump (before friction so chained hops keep their speed, like Source)
-    if (actDown(ACT_JUMP) && player.onGround) {
+    if (actDown(ACT_JUMP) && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
         float cap = std::max(maxSpeed, 5.3f) * 1.12f;   // take-off speed cap (anti-bhop runaway)
         if (hs > cap) { player.vel.x *= cap / hs; player.vel.z *= cap / hs; }
@@ -693,7 +712,10 @@ void Game::tryFire() {
             hudFxBulletHit();
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
-            damageEnemy(enemies[ei], def.damage * mult * falloff(et), mult > 2.0f, end);
+            float hitDmg = def.damage * mult * falloff(et);
+            if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 3200 instead of 299
+            if (mult > 2.0f && enemies[ei].zombie) hitDmg *= 2.0f;                         // zombie headshots hit twice as hard
+            damageEnemy(enemies[ei], hitDmg * gunDamageMul(), mult > 2.0f, end);
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;
             hudFxBulletHit();
@@ -722,8 +744,9 @@ void Game::tryFire() {
         g.vel = dirv * speed + Vec3(0.0f, 0.5f * grav * (dist / speed), 0.0f) + player.vel * 0.3f;   // lob so the arc lands on the crosshair
         g.fuse = 4.0f;
         g.impact = true;
-        g.radius = 5.5f;
-        g.dmg = 150.0f;
+        g.radius = LAUNCHER_RADIUS;
+        g.dmg = LAUNCHER_DMG * gunDamageMul();
+        g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
         grenadesList.push_back(g);
         if (!scoped) addWeaponFlash(muzzle, mdir, curWeapon);
         for (int i = 0; i < 6; i++) {       // breech smoke
@@ -791,6 +814,8 @@ void Game::throwGrenade() {
     g.pos = cameraPos() + f * 0.55f + r * 0.22f - Vec3(0, 0.12f, 0);
     g.vel = f * 13.5f + Vec3(0, 3.2f, 0) + player.vel * 0.35f;
     g.fuse = 2.7f;
+    g.dmg *= powerupDamageMul();
+    g.selfDmg = 58.0f;                      // self damage stays un-boosted (old 165 * 58/165)
     grenadesList.push_back(g);
     audio.play(SND_KNIFE, 0.42f, -0.25f);
 }
@@ -817,7 +842,7 @@ void Game::melee() {
     audio.play(SND_KNIFE, 0.65f);
     if (best >= 0) {
         hfx.srcTag = katana ? "KATANA" : "KNIFE";        // kill feed label (the equipped gun is not what killed it)
-        damageEnemy(enemies[best], katana ? 200.0f : 220.0f, false, enemies[best].pos + Vec3(0, 1.2f, 0));
+        damageEnemy(enemies[best], (katana ? 200.0f : 220.0f) * powerupDamageMul(), false, enemies[best].pos + Vec3(0, 1.2f, 0));
         hfx.srcTag = nullptr;
         hitmarker = 0.22f;
         hitmarkerHead = false;
@@ -1251,7 +1276,7 @@ void Game::spawnSupplyDrop() {
     audio.play(SND_UI, 0.4f, -0.2f);
 }
 
-void Game::explode(const Vec3& pos, float radius, float maxDmg) {
+void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxDmg) {
     audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 1.0f);
     alertEnemies(pos, 60.0f);
 
@@ -1269,19 +1294,34 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg) {
     if (pd < 8.0f && state == ST_PLAY) audio.playTinnitus(1.0f + 2.0f * (1.0f - pd / 8.0f));   // ear ringing after a close blast
     { float sk = clampf(1.0f - pd / 32.0f, 0.0f, 1.0f); player.shake = std::min(1.3f, player.shake + sk * (0.45f + 0.75f * sk)); }   // camera shake falls off with distance
 
-    hfx.srcTag = radius < 6.5f ? "M320" : "FRAG";     // kill feed label
+    hfx.srcTag = explodeIsLauncher ? "M320" : "FRAG";     // kill feed label
     for (auto& e : enemies) {
         if (!e.alive || !explodeHurtEnemies) continue;     // (boss rockets / acid do not hurt their own side)
         float d = length(e.pos - pos);
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
             damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0));
+            if (e.alive) e.hurtT = std::max(e.hurtT, 0.5f);          // blast stagger (45% speed)
         }
     }
     hfx.srcTag = nullptr;
     float pr = radius * (7.0f / 8.0f);
-    if (pd < pr && state == ST_PLAY) {
-        damagePlayer(maxDmg * (58.0f / 165.0f) * (1.0f - pd / pr), pos);
+    if (pd < pr && state == ST_PLAY && explodeHurtPlayer) {
+        float pm = playerMaxDmg >= 0.0f ? playerMaxDmg : maxDmg * (58.0f / 165.0f);
+        damagePlayer(pm * (1.0f - pd / pr), pos);
+    }
+    if (pd < pr && pd > 0.5f && state == ST_PLAY) {                  // blast shove: away from the centre, a little up
+        float k = 1.0f - pd / pr;
+        Vec3 away = player.pos - pos;
+        away.y = 0.0f;
+        float al = length(away);
+        if (al > 0.001f) {
+            player.vel.x += away.x / al * 6.0f * k;
+            player.vel.z += away.z / al * 6.0f * k;
+            float sp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+            if (sp > 9.0f) { player.vel.x *= 9.0f / sp; player.vel.z *= 9.0f / sp; }
+        }
+        player.vel.y += 2.0f * k;
     }
 }
 
@@ -1342,6 +1382,8 @@ void Game::damagePlayer(float dmg, const Vec3& source) {
 void Game::killPlayer() {
     if (state == ST_DEAD) return;
     player.health = 0;
+    player.rootT = 0.0f;
+    player.rootImmuneT = 0.0f;
     netDeaths++;
     hudFxPlayerDied(std::string());     // kill feed line + streak reset
     player.deathTimer = 0;
@@ -1349,6 +1391,28 @@ void Game::killPlayer() {
     captureMouse(false);
     audio.play(SND_HURT, 0.9f);
     logLine("Player killed on wave %d, score %d", wave, score);
+}
+
+// squared distance between segments p1-q1 and p2-q2 (launcher swept hit test)
+static float segSegDist2(const Vec3& p1, const Vec3& q1, const Vec3& p2, const Vec3& q2) {
+    Vec3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+    float a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+    float s, t;
+    if (a <= 1e-8f && e <= 1e-8f) return dot(r, r);
+    if (a <= 1e-8f) { s = 0.0f; t = clampf(f / e, 0.0f, 1.0f); }
+    else {
+        float c = dot(d1, r);
+        if (e <= 1e-8f) { t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f); }
+        else {
+            float b = dot(d1, d2), denom = a * e - b * b;
+            s = denom > 1e-8f ? clampf((b * f - c * e) / denom, 0.0f, 1.0f) : 0.0f;
+            t = (b * s + f) / e;
+            if (t < 0.0f) { t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f); }
+            else if (t > 1.0f) { t = 1.0f; s = clampf((b - c) / a, 0.0f, 1.0f); }
+        }
+    }
+    Vec3 c1 = p1 + d1 * s, c2 = p2 + d2 * t;
+    return length2(c1 - c2);
 }
 
 void Game::updateGrenades(float dt) {
@@ -1371,13 +1435,16 @@ void Game::updateGrenades(float dt) {
             if (!boom) {
                 for (auto& e : enemies) {
                     if (!e.alive) continue;
-                    float dx = e.pos.x - g.pos.x, dz = e.pos.z - g.pos.z;
-                    if (dx * dx + dz * dz < 0.55f * 0.55f && g.pos.y > e.pos.y - 0.1f && g.pos.y < e.pos.y + 1.95f) { boom = true; break; }
+                    float sc = e.scale > 0.0f ? e.scale : 1.0f;                  // swept: the round covers up to ~1 m per frame at 58 m/s
+                    float rr = 0.55f * sc;
+                    if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
                 }
             }
             if (boom || g.fuse <= 0.0f) {
                 g.alive = false;
-                explode(boom ? at : g.pos, g.radius, g.dmg);
+                explodeIsLauncher = true;
+                explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
+                explodeIsLauncher = false;
                 continue;
             }
             Particle p;     // smoke trail
@@ -1389,8 +1456,9 @@ void Game::updateGrenades(float dt) {
             continue;
         }
 
-        if (g.pos.y < 0.12f) {
-            g.pos.y = 0.12f;
+        float floorY = groundHeightAt(g.pos.x, g.pos.z, 0.12f, g.pos.y + 0.3f, 0.6f) + 0.12f;     // stairs, ramps and upper floors, not just y = 0
+        if (g.pos.y < floorY) {
+            g.pos.y = floorY;
             if (g.vel.y < -0.6f) {
                 g.vel.y *= -0.38f;
                 g.vel.x *= 0.62f;
@@ -1422,7 +1490,7 @@ void Game::updateGrenades(float dt) {
 
         if (g.fuse <= 0) {
             g.alive = false;
-            explode(g.pos, g.radius, g.dmg);
+            explode(g.pos, g.radius, g.dmg, g.selfDmg);
         }
         (void)prev;
     }
@@ -1570,9 +1638,14 @@ void Game::updateWaves(float dt) {
 
     if (gameMode == MODE_ZOMBIE) {
         if (wave <= 0) return;
+        if (bossPending) {
+            spawnTimer -= dt;
+            if (spawnTimer <= 0.0f) { spawnZombieBoss(); bossPending = false; spawnTimer = 1.0f; }
+            return;                                   // the wave cannot clear and no normal zombie spawns before the boss is out
+        }
         if (toSpawn > 0) {
             spawnTimer -= dt;
-            int cap = std::min(9 + wave * 2, 26);
+            int cap = std::min(9 + wave * 2, ZOMBIE_ALIVE_CAP_MAX);
             if (spawnTimer <= 0 && aliveEnemies() < cap) {
                 spawnZombie();
                 toSpawn--;
