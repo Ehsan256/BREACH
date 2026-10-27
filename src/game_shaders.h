@@ -280,6 +280,7 @@ uniform vec3 uFlashColor;
 uniform float uFlashIntensity;
 uniform float uLightScale;
 uniform int uTonemap;
+uniform int uGlass;
 out vec4 frag;
 
 vec3 perturbNormal(vec3 N, vec2 uv){
@@ -300,6 +301,14 @@ vec3 acesTM(vec3 x){
 }
 
 void main(){
+    if(uGlass == 1){
+        float facing = abs(dot(normalize(vNormal), normalize(-vWorld)));
+        float edge = pow(1.0 - facing, 4.0);
+        vec3 glass = mix(vec3(0.20, 0.48, 0.54), vec3(0.65, 0.82, 0.88), edge);
+        if(uTonemap == 1) glass = pow(glass, vec3(0.4545));
+        frag = vec4(glass, 0.045 + edge * 0.12);
+        return;
+    }
     float ao = 1.0;
     if(uUseNormal == 1) ao = 0.55 + 0.45 * texture(uNormalMap, vUV).a;
     vec3 N = perturbNormal(normalize(vNormal), vUV);

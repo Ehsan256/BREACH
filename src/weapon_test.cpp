@@ -2,6 +2,7 @@
 // Drives the real Game::updateWeapons / startReload / switchWeapon / throwGrenade / melee code with synthetic input.
 #include "game.h"
 #include "weapon_logic.h"
+#include "models.h"
 
 #include <cmath>
 #include <cstdio>
@@ -875,6 +876,38 @@ int Game::runReloadTests() {
         for (int k = 0; k < 16; k++) poseDiff = std::max(poseDiff, std::max(std::fabs(a.pose.m[k] - b.pose.m[k]), std::fabs(c.pose.m[k] - b.pose.m[k])));
         report("running: 30 / 60 / 144 FPS keep matching stride and pose", poseDiff < .004f && std::fabs(a.phase - c.phase) < .001f && std::fabs(a.cameraBob - c.cameraBob) < .001f,
                "maximum pose difference*100000 %d", (int)(poseDiff * 100000));
+    }
+
+    // Aiming through the MP7 must see the world, not a solid mesh cap or mount.
+    {
+        MeshBuilder mp7[VMM_COUNT];
+        buildWeaponModel(7, mp7);
+        auto blocked = [&](float x, float y) {
+            Vec3 origin(x, y, -.18f), direction(0, 0, -1);
+            for (const MeshBuilder& mesh : mp7) for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+                Vec3 a = mesh.vertices[mesh.indices[i]].pos;
+                Vec3 ab = mesh.vertices[mesh.indices[i + 1]].pos - a;
+                Vec3 ac = mesh.vertices[mesh.indices[i + 2]].pos - a;
+                Vec3 p = cross(direction, ac);
+                float det = dot(ab, p);
+                if (std::fabs(det) < 1e-9f) continue;
+                Vec3 delta = origin - a;
+                float u = dot(delta, p) / det;
+                if (u < 0 || u > 1) continue;
+                Vec3 q = cross(delta, ab);
+                float v = dot(direction, q) / det, t = dot(ac, q) / det;
+                if (v >= 0 && u + v <= 1 && t > 0 && t < .23f) return true;
+            }
+            return false;
+        };
+        report("MP7 optic has an unobstructed centre and surrounding sight picture",
+               !blocked(0, .082f) && !blocked(.008f, .082f) && !blocked(-.008f, .082f) &&
+               !blocked(0, .090f) && !blocked(0, .074f));
+        resetAll(); selectWeapon(7); tick(30); mouseDown[1] = true; tick(60);
+        Vec3 sight = vm.model.transformPoint(Vec3(0, .082f, -.30f));
+        report("MP7 red-dot bore aligns with the aiming direction without a scope mask",
+               adsT > .99f && !vm.scoped && scopeFade < .001f && std::fabs(sight.x) < .002f && std::fabs(sight.y) < .002f && sight.z < -.20f,
+               "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
     }
 
     resetAll();

@@ -569,12 +569,20 @@ void buildMP7(MeshBuilder* b) {
     // barrel + suppressor
     cylz(MT, 0, 0.010f, -0.55f, -0.62f, 0.0105f, steel, 14);
     cylz(BK, 0, 0.010f, -0.60f, -0.76f, 0.0205f, black, 18, 0.004f);
-    // red-dot sight (lens centre y 0.082, rear lens z -0.215)
-    pil(BK, Vec3(0, 0.060f, -0.30f), Vec3(0.036f, 0.016f, 0.10f), black, 0.005f, 3.4f);
-    exz(BK, {Sec(0.205f, .0215f, .0225f, 0, 0.082f, 3.0f), Sec(0.222f, .0255f, .0265f, 0, 0.082f, 3.0f), Sec(0.360f, .0255f, .0265f, 0, 0.082f, 3.0f),
-             Sec(0.378f, .0215f, .0225f, 0, 0.082f, 3.0f)}, black, 22);
-    cylz(TN, 0, 0.082f, -0.376f, -0.380f, 0.0195f, LENS, 20);
-    cylz(TN, 0, 0.082f, -0.2065f, -0.210f, 0.0175f, LENS * 0.4f, 20);
+    // Hollow red-dot housing: continuous outer wall, annular lips and an inward-facing bore.
+    // The mount stays below the opening; glass is drawn separately from vmExtra[7].
+    pil(BK, Vec3(0, 0.057f, -0.30f), Vec3(0.036f, 0.008f, 0.10f), black, 0.003f, 3.4f);
+    MeshBuilder housing;
+    housing.addLathe({Vec2(.024f, -.378f), Vec2(.0265f, -.364f), Vec2(.0265f, -.222f),
+                      Vec2(.024f, -.205f), Vec2(.0195f, -.205f), Vec2(.0195f, -.378f), Vec2(.024f, -.378f)},
+                     32, black, Vec3(), false, .08f);
+    uint32_t base = (uint32_t)BK.vertices.size();
+    for (Vertex v : housing.vertices) {
+        v.pos = Vec3(v.pos.x, .082f - v.pos.z, v.pos.y);
+        v.normal = Vec3(v.normal.x, -v.normal.z, v.normal.y);
+        BK.vertices.push_back(v);
+    }
+    for (uint32_t index : housing.indices) BK.indices.push_back(base + index);
     // right hand
     Vec3 hole(0.002f, -0.082f, -0.282f);
     Vec3 armD = normalize(Vec3(0.38f, -0.34f, 0.86f));
@@ -755,6 +763,10 @@ void buildViewMag(MeshBuilder& m, int which) {
         buildSPASForend(m);
     } else if (which == 6) {
         buildM320Barrel(m);
+    } else if (which == 7) {
+        // One thin glass surface avoids double-darkening the world through two overlapping lenses.
+        m.addDisc(Vec3(0, .082f, -.207f), Vec3(0, 0, 1), Vec3(1, 0, 0), Vec3(0, 1, 0),
+                  .0194f, 32, Vec3(1, 1, 1), .04f);
     } else if (which == 9) {
         buildDeagleSlide(m);
     }

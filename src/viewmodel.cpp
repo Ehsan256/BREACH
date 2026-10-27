@@ -972,6 +972,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1i("uUseNormal", 0);
     vmShader.set1f("uRough", 0.4f);
     vmShader.set1i("uTonemap", postEnabled ? 0 : 1);
+    vmShader.set1i("uGlass", 0);
     vmShader.set3f("uFlashPos", vm.muzzleV);
     vmShader.set3f("uFlashColor", Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
@@ -1032,6 +1033,20 @@ void Game::drawViewmodel(const Mat4& proj) {
     } else if (wi == 3) {
         Mat4 bm = model * Mat4::translation(Vec3(0.0f, 0.022f, -0.50f + vm.boltBack * 0.10f)) * Mat4::rotationZ(vm.boltRot * 1.25f);
         drawPart(vmExtra[3], bm, texMetal.id, 0.30f);
+    }
+    if (wi == 7 && vmExtra[7].indexCount) {
+        // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
+        GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDisable(GL_CULL_FACE);
+        glDepthMask(GL_FALSE);
+        vmShader.set1i("uGlass", 1);
+        drawPart(vmExtra[7], model, texWhite.id, .05f);
+        vmShader.set1i("uGlass", 0);
+        glDepthMask(GL_TRUE);
+        if (wasCull) glEnable(GL_CULL_FACE);
+        if (!wasBlend) glDisable(GL_BLEND);
     }
     (void)def;
 }
