@@ -88,7 +88,7 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0 },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  35,  70, 62.0f, 260.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
+    { "DEAGLE .50",    7,  35,  70, 620.0f, 130.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0 }
 };
 
 struct PlayerState {

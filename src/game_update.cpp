@@ -709,6 +709,7 @@ void Game::tryFire() {
             end = ro + dir * et;
             float hitDmg = def.damage * mult * falloff(et);
             if (curWeapon == 3 && mult > 2.0f) hitDmg = SNIPER_HEAD_DAMAGE * falloff(et);   // 3200 instead of 299
+            if (mult > 2.0f && enemies[ei].zombie) hitDmg *= 2.0f;                         // zombie headshots hit twice as hard
             damageEnemy(enemies[ei], hitDmg * gunDamageMul(), mult > 2.0f, end);
             hitmarker = 0.18f;
             hitmarkerHead = mult > 2.0f;

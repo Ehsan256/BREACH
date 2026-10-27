@@ -945,6 +945,11 @@ int Game::runZombieTests() {
         report("T24 120 s soak at wave 12: no NaN, nobody outside the map", ok, "ok %d alive %d", ok, aliveEnemies());
     }
 
+    // ------------------------------------------------------------------ T25: DEAGLE table
+    report("T25 DEAGLE does 620 damage (x10) at 130 rpm (half the old rate)",
+           std::fabs(WEAPONS[9].damage - 620.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 130.0f) < 0.01f,
+           "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
+
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;
