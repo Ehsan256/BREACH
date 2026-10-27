@@ -27,6 +27,7 @@ const float DT = 1.0f / 60.0f;
 int Game::runZombieTests() {
     g_pass = g_fail = 0;
     logLine("[zombietest] ---- begin ----");
+    rnd01Seed(0);      // same RNG stream standalone and inside --alltests
 
     auto resetAll = [&]() {
         resetGame();

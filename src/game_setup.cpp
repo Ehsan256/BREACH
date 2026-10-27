@@ -28,8 +28,10 @@ void logLine(const char* fmt, ...) {
     if (f) { fputs(buf, f); fputc('\n', f); fclose(f); }
 }
 
+static unsigned int g_rnd01State = 0x8fa3c1d7u;
+void rnd01Seed(unsigned int s) { g_rnd01State = s ? s : 0x8fa3c1d7u; }   // tests reseed so results don't depend on earlier suites
 float rnd01() {
-    static unsigned int s = 0x8fa3c1d7u;
+    unsigned int& s = g_rnd01State;
     s ^= s << 13; s ^= s >> 17; s ^= s << 5;
     return (s & 0xffffff) / 16777215.0f;
 }

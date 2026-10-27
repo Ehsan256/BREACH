@@ -33,6 +33,7 @@ const float DT = 1.0f / 60.0f;
 int Game::runReloadTests() {
     g_pass = g_fail = 0;
     logLine("[reloadtest] ---- begin ----");
+    rnd01Seed(0);      // gameplay RNG (pellet spread) starts from the default seed, whatever suite ran before
     state = ST_PLAY;
     mouseCaptured = false;
 

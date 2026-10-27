@@ -406,6 +406,7 @@ struct EnemyCtx {
 
 void logLine(const char* fmt, ...);
 float rnd01();
+void rnd01Seed(unsigned int s);      // 0 = default seed
 float rndRange(float a, float b);
 
 class Game {
