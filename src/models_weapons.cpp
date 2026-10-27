@@ -699,6 +699,68 @@ void buildNewMag(MeshBuilder& m, int which) {
 
 } // namespace
 
+// ---------------------------------------------------------------- commando knife (V melee viewmodel)
+// Fighting knife in the style of the classic commando dagger: black-coated single-edge blade with a
+// clip point and a ground fuller, a bright cutting edge, an oval crossguard, a stacked-leather ringed
+// grip and a steel butt cap. Blade toward -Z, grip toward +Z, origin at the guard. The right fist and
+// sleeve are baked in exactly like the katana viewmodel so one matrix animates hand + knife together.
+void buildViewKnife(MeshBuilder* b) {
+    auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
+    const Vec3 coat(0.24f, 0.26f, 0.30f), black(0.10f, 0.10f, 0.105f), leather(0.30f, 0.20f, 0.115f);
+    // ---- blade: spine dips toward the clip point, the edge runs along the bottom flat
+    {
+        struct BS { float z, th, ht, dy; };
+        const BS s[] = {
+            {-0.018f, 0.0054f, 0.0195f,  0.0000f},
+            {-0.090f, 0.0050f, 0.0175f,  0.0000f},
+            {-0.175f, 0.0046f, 0.0148f, -0.0005f},
+            {-0.260f, 0.0038f, 0.0102f, -0.0022f},
+            {-0.335f, 0.0026f, 0.0056f, -0.0042f},
+            {-0.398f, 0.0014f, 0.0020f, -0.0054f},
+            {-0.438f, 0.0005f, 0.0005f, -0.0059f},
+        };
+        int N = (int)(sizeof(s) / sizeof(s[0])) - 1;
+        std::vector<Vec3> pts; std::vector<float> a, h;
+        for (int i = 0; i <= N; i++) { pts.push_back(Vec3(0, s[i].dy, s[i].z)); a.push_back(s[i].th); h.push_back(s[i].ht); }
+        loftPath(MT, pts, a, h, coat, 2.2f, 12, true);
+        // bright cutting edge strip along the bottom flat
+        std::vector<Vec3> ep; std::vector<float> ea, eh;
+        for (int i = 0; i <= N - 1; i++) {
+            Vec3 q = pts[i]; q.y -= h[i] * 0.72f;
+            ep.push_back(q); ea.push_back(a[i] * 1.05f); eh.push_back(0.0035f);
+        }
+        loftPath(MT, ep, ea, eh, Vec3(1.25f, 1.30f, 1.38f), 1.6f, 8, true);
+        // ground fuller: darker inset strip on each flat, from the guard two thirds down the blade
+        for (int side : {-1, 1}) {
+            std::vector<Vec3> fp; std::vector<float> fa, fh;
+            for (int i = 0; i <= N - 2; i++) {
+                if (s[i].z < -0.30f) break;
+                Vec3 q = pts[i]; q.x = side * a[i] * 0.55f;
+                fp.push_back(q); fa.push_back(0.0012f); fh.push_back(h[i] * 0.42f);
+            }
+            loftPath(MT, fp, fa, fh, coat * 0.62f, 1.8f, 6, true);
+        }
+    }
+    // ---- oval crossguard
+    exz(BK, {Sec(0.020f, .0165f, .0125f, 0, -0.002f, 2.6f), Sec(0.014f, .0205f, .0135f, 0, -0.002f, 2.6f),
+             Sec(-0.020f, .0205f, .0135f, 0, -0.002f, 2.6f), Sec(-0.030f, .0165f, .0120f, 0, -0.002f, 2.6f)}, black, 18);
+    // ---- stacked-leather grip washers
+    exz(TN, {Sec(0.016f, .0128f, .0170f, 0, 0.001f, 2.4f), Sec(0.032f, .0148f, .0200f, 0, 0.001f, 2.4f),
+             Sec(0.096f, .0148f, .0200f, 0, 0.001f, 2.4f), Sec(0.114f, .0126f, .0172f, 0, 0.001f, 2.4f)}, leather, 16, true, true);
+    for (int i = 0; i < 6; i++) {           // leather washer ridges
+        float z = 0.030f + i * 0.0132f;
+        exz(BK, {Sec(z, .0150f, .0202f, 0, 0.001f, 2.4f), Sec(z - 0.0045f, .0138f, .0188f, 0, 0.001f, 2.4f)}, black, 16);
+    }
+    // ---- steel butt cap with a rounded pommel
+    exz(MT, {Sec(0.112f, .0134f, .0182f, 0, 0.001f, 2.4f), Sec(0.128f, .0128f, .0174f, 0, 0.001f, 2.4f),
+             Sec(0.140f, .0095f, .0130f, 0, 0.001f, 2.4f), Sec(0.148f, .0040f, .0058f, 0, 0.001f, 2.4f)}, STEEL, 14);
+    // ---- right fist gripping the handle, elbow down-right behind the hip
+    Vec3 hole(0.0f, 0.002f, 0.052f);
+    Vec3 armD = normalize(Vec3(0.62f, -0.74f, 0.26f));
+    float s = 1.25f;
+    addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.34f, -0.80f, 0.48f)), 1.05f);
+}
+
 void buildWeaponModel(int which, MeshBuilder* b) {
     switch (which) {
         case 0: buildM4(b); break;

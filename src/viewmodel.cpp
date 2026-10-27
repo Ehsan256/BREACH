@@ -68,6 +68,17 @@ float easeOutBack(float u) {
     return 1.0f + c3 * x * x * x + c1 * x * x;
 }
 
+// keyframed view pose (position + euler rotation), used by the melee knife animation
+struct VmPose { Vec3 p; float rx, ry, rz; };
+VmPose lerpPose(const VmPose& a, const VmPose& b, float t) {
+    VmPose r;
+    r.p = lerp(a.p, b.p, t);
+    r.rx = lerpf(a.rx, b.rx, t);
+    r.ry = lerpf(a.ry, b.ry, t);
+    r.rz = lerpf(a.rz, b.rz, t);
+    return r;
+}
+
 // ------------------------------------------------------------------ per weapon geometry
 struct Tune { Vec3 hip, ads; float scale, rotY, rotZ, rotX; };
 
@@ -538,6 +549,11 @@ void Game::buildViewmodelExtras() {
     buildViewHandPistol(g, s);
     vmHandG22 = g.build();
     vmHandG22Sleeve = s.build();
+    {
+        MeshBuilder kb[VMM_COUNT];
+        buildViewKnife(kb);              // models_weapons.cpp: commando knife + baked right fist
+        for (int i = 0; i < VMM_COUNT; i++) vmKnife[i] = kb[i].build();
+    }
 }
 
 // ---------------------------------------------------------------- reload control
@@ -594,7 +610,7 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
-    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon) return;
+    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon || meleeTimer > 0) return;
     if (weapons[curWeapon].switchTimer > 0.28f) return;
     cancelReload();                     // ammo stays exactly as it was (or as committed)
     curWeapon = idx;
@@ -838,10 +854,57 @@ void Game::updateViewmodel(float dtIn) {
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
     }
+
+    // ---- melee: the equipped gun dips down-right out of the way, the commando knife hand comes up and
+    // slashes / stabs, then everything recovers. The katana swings with its own blade instead.
+    vm.knifeVis = 0.0f;
+    if (vm.dbgFlags & (16 | 32)) vm.knifeSlash = (vm.dbgFlags & 32) != 0;
+    if (vm.dbgFlags & 16)                                   // frozen stab preview (MW4_VMDBG=knife[:0..1])
+        meleeTimer = MELEE_TIME * (1.0f - (vm.dbgMeleeF >= 0.0f ? vm.dbgMeleeF : 0.48f));
+    if (vm.dbgFlags & 32)                                   // frozen slash preview (MW4_VMDBG=knife2)
+        meleeTimer = MELEE_TIME * (1.0f - (vm.dbgMeleeF >= 0.0f ? vm.dbgMeleeF : 0.58f));
     if (meleeTimer > 0.0f) {
-        float k = 1.0f - meleeTimer / 0.5f;
-        float s = std::sin(clampf(k, 0.0f, 1.0f) * PI);
-        pos.x -= s * 0.18f; pos.y += s * 0.04f; rotZ += s * 1.15f; rotX -= s * 0.25f;
+        float k = clampf(1.0f - meleeTimer / MELEE_TIME, 0.0f, 1.0f);
+        if (curWeapon == 4) {
+            // katana: wound up high right, then a diagonal cut sweeps across the view and settles
+            static const VmPose idle{Vec3(0, 0, 0), 0, 0, 0};
+            static const VmPose wind{Vec3(0.16f, 0.10f, 0.07f), -0.50f, -0.50f, 0.80f};
+            static const VmPose cut{Vec3(-0.36f, -0.32f, 0.12f), 0.80f, -1.30f, -1.90f};
+            static const VmPose settle{Vec3(-0.12f, -0.08f, 0.04f), 0.12f, -0.24f, -0.34f};
+            VmPose kp;
+            if (k < 0.32f)      kp = lerpPose(idle, wind, sm01(k / 0.32f));
+            else if (k < 0.54f) kp = lerpPose(wind, cut, sm01((k - 0.32f) / 0.22f));
+            else if (k < 0.74f) kp = lerpPose(cut, settle, sm01((k - 0.54f) / 0.20f));
+            else                kp = lerpPose(settle, idle, sm01((k - 0.74f) / 0.26f));
+            pos += kp.p; rotX += kp.rx; rotY += kp.ry; rotZ += kp.rz;
+        } else {
+            // equipped gun lowered off screen while the knife is up
+            float drop = sm01(k / 0.16f) * (1.0f - sm01((k - 0.72f) / 0.26f));
+            pos.x += drop * 0.36f; pos.y -= drop * 0.68f; pos.z += drop * 0.20f;
+            rotZ += drop * 0.55f; rotX += drop * 0.75f; rotY += drop * 0.30f;
+            // knife keyframes: hide -> cocked -> strike -> follow-through -> hide
+            static const VmPose hide{Vec3(0.52f, -0.80f, -0.38f), 1.25f, -0.55f, -2.30f};
+            VmPose cock, strike, follow;
+            if (vm.knifeSlash) {     // diagonal slash: raised high right, sweeping down across to the left
+                cock   = {Vec3(0.40f, 0.06f, -0.34f), -0.55f, -0.45f, -0.55f};
+                strike = {Vec3(-0.14f, -0.26f, -0.48f), 0.30f, 0.15f, -2.05f};
+                follow = {Vec3(-0.22f, -0.34f, -0.42f), 0.44f, 0.24f, -2.45f};
+            } else {                 // straight stab: cocked at the shoulder, thrust into the centre
+                cock   = {Vec3(0.35f, -0.15f, -0.32f), 0.42f, -0.30f, -1.15f};
+                strike = {Vec3(0.05f, -0.13f, -0.56f), -0.12f, -0.16f, -1.35f};
+                follow = {Vec3(-0.03f, -0.19f, -0.50f), 0.02f, -0.28f, -1.52f};
+            }
+            VmPose kp;
+            if (k < 0.26f)      kp = lerpPose(hide, cock, sm01(k / 0.26f));
+            else if (k < 0.42f) kp = cock;                                      // hold the wind-up
+            else if (k < 0.56f) kp = lerpPose(cock, strike, sm01((k - 0.42f) / 0.14f));
+            else if (k < 0.74f) kp = lerpPose(strike, follow, sm01((k - 0.56f) / 0.18f));
+            else                kp = lerpPose(follow, hide, sm01((k - 0.74f) / 0.26f));
+            vm.knifeVis = 1.0f;
+            vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) *
+                        Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.15f, 1.15f, 1.15f));
+
+        }
     }
 
     vm.model = Mat4::translation(pos) * Mat4::rotationX(rotX) * Mat4::rotationY(rotY) * Mat4::rotationZ(rotZ) *
@@ -1012,6 +1075,21 @@ void Game::drawViewmodel(const Mat4& proj) {
         drawPart(geo.pistolHand ? vmHandG22Sleeve : vmHandSleeve, sleeveM, texCamo.id, 0.70f);
     }
     if (vm.drawMag) drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
+
+    // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
+    if (vm.knifeVis > 0.0f) {
+        for (int i = 0; i < VMM_COUNT; i++) {
+            if (!vmKnife[i].indexCount) continue;
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, matMaps[vmMap[i]].normal.id);
+            vmShader.set1i("uUseNormal", matMaps[vmMap[i]].normal.id ? 1 : 0);
+            vmShader.set1f("uRough", vmRough[i]);
+            vmShader.setMat4("uModel", DV * vm.knifeM);
+            vmKnife[i].draw();
+        }
+    }
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);

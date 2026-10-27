@@ -910,6 +910,45 @@ int Game::runReloadTests() {
                "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
     }
 
+    // A V swing owns the hands, strikes once at the animation's contact frame,
+    // and checks the scene between the player and the target.
+    {
+        auto target = [&]() {
+            Enemy e; e.pos=player.pos+Vec3(0,0,-1.8f); e.health=e.maxHealth=1000;
+            e.alive=true; e.passive=true; enemies.push_back(e);
+        };
+        colliders.clear(); ramps.clear(); buildCollisionGrid();
+        resetAll(); selectWeapon(0); target();
+        setAmmo(0,15,60); startReload();
+        press('V'); tick(1);
+        report("knife: V cancels reload and begins a visible swing without early damage", !W(0).reloading && meleeTimer>0 && enemies[0].health==1000 && vm.knifeVis>0);
+        bool alternate=vm.knifeSlash;
+        switchWeapon(7); throwGrenade(); mouseDown[0]=true;
+        tick(12);
+        report("knife: wind-up blocks firing, grenade throws and weapon switching", curWeapon==0 && grenades==3 && W(0).mag==15 && enemies[0].health==1000);
+        mouseDown[0]=false; tick(5);
+        report("knife: damage lands at contact, once per swing", enemies[0].health==780 && meleeStruck);
+        tick(20);
+        report("knife: recovery restores the gun and does not repeat damage", enemies[0].health==780 && meleeTimer==0 && vm.knifeVis==0);
+        press('V'); tick(1);
+        report("knife: consecutive V presses alternate stab and diagonal slash", vm.knifeSlash!=alternate);
+        tick(40);
+        resetAll(); selectWeapon(0); target();
+        colliders.push_back(AABB{player.pos+Vec3(-1,0,-1.2f),player.pos+Vec3(1,2.5f,-1.f)}); buildCollisionGrid();
+        melee(); tick(40);
+        report("knife: a wall blocks melee damage", enemies[0].health==1000);
+        colliders.clear(); buildCollisionGrid();
+        bool consistent=true;
+        for(float dt : {1.f/30,1.f/60,1.f/144}) {
+            resetAll(); selectWeapon(0); target(); melee();
+            tick((int)std::ceil(.6f/dt),dt);
+            consistent=consistent && enemies[0].health==780 && meleeTimer==0 && vm.knifeVis==0;
+        }
+        report("knife: 30 / 60 / 144 FPS deliver one strike and complete recovery",consistent);
+        resetAll(); selectWeapon(4); target(); melee(); tick(40);
+        report("katana: uses its equipped blade and separate melee damage", enemies[0].health==800 && vm.knifeVis==0);
+    }
+
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

@@ -68,7 +68,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (vk == VK_F11) toggleFullscreen();
             if (vk == VK_ESCAPE) {
                 if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
-                else if (state == ST_PAUSE && mu.pausePage == 0) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
+                else if (state == ST_PAUSE && mu.pausePage == 0 && !mu.operatorChoosing) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
             }
             return 0;
         }
@@ -534,6 +534,10 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         state = ST_PAUSE; captureMouse(false);
         mu.pausePage = atoi(getenv("MW4_PAUSE")) >= 2 ? 1 : 0;
         if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
+    }
+    if (getenv("MW4_OPERATOR_MENU")) {
+        mu.operatorChoosing = true;
+        mu.operatorChoice = clampInt(atoi(getenv("MW4_OPERATOR_MENU")), 0, SKIN_COUNT-1);
     }
     return true;
 }

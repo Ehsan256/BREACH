@@ -1,6 +1,7 @@
 // Headless settings / key binding / input routing test.   Breach.exe --settingstest   (results in mw4.log, exit code = failures)
 #include "game.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -23,7 +24,7 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'I'; g_set.key[ACT_RELOAD] = 'T'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.skin = 3; g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'I'; g_set.key[ACT_RELOAD] = 'T'; g_set.key[ACT_FIRE] = VK_MBUTTON;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
     g_set = Settings();
@@ -32,7 +33,7 @@ int Game::runSettingsTests() {
                 std::fabs(g_set.master - want.master) < 1e-3f && std::fabs(g_set.sfx - want.sfx) < 1e-3f && std::fabs(g_set.music - want.music) < 1e-3f &&
                 std::fabs(g_set.voice - want.voice) < 1e-3f && g_set.quality == want.quality && g_set.autoScale == want.autoScale &&
                 g_set.showFps == want.showFps && g_set.chStyle == want.chStyle && g_set.chColor == want.chColor && std::fabs(g_set.chSize - want.chSize) < 0.01f &&
-                g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload;
+                g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload && g_set.skin == want.skin;
     bool keysSame = true;
     for (int a = 0; a < ACT_COUNT; a++) keysSame = keysSame && g_set.key[a] == want.key[a];
     report("save then load keeps every value", wrote && same && keysSame);
@@ -40,12 +41,12 @@ int Game::runSettingsTests() {
     // ---- hostile / hand-edited file: clamped values, reserved + duplicate keys fall back, garbage ignored
     {
         FILE* f = fopen(tmp.c_str(), "wb");
-        fputs("sensitivity=99\nfov=5\nvolume_master=-3\nquality=9\ncrosshair_style=77\nkey_jump=27\nkey_forward=65\nkey_left=65\nnonsense\n=\nkey_aim=abc\n# comment\n", f);
+        fputs("character_skin=999\nsensitivity=99\nfov=5\nvolume_master=-3\nquality=9\ncrosshair_style=77\nkey_jump=27\nkey_forward=65\nkey_left=65\nnonsense\n=\nkey_aim=abc\n# comment\n", f);
         fclose(f);
         settingsLoadFrom(tmp);
         snprintf(buf, sizeof buf, "sens %.2f fov %.0f master %.2f q %d style %d jump %d fwd %d left %d", g_set.sens, g_set.fov, g_set.master, g_set.quality, g_set.chStyle, g_set.key[ACT_JUMP], g_set.key[ACT_FORWARD], g_set.key[ACT_LEFT]);
         report("bad values are clamped, reserved / duplicate keys fall back to the defaults",
-               g_set.sens <= 3.0f && g_set.fov >= 60.0f && g_set.master == 0.0f && g_set.quality == 2 && g_set.chStyle == 4 &&
+               g_set.skin == SKIN_COUNT-1 && g_set.sens <= 3.0f && g_set.fov >= 60.0f && g_set.master == 0.0f && g_set.quality == 2 && g_set.chStyle == 4 &&
                g_set.key[ACT_JUMP] == ' ' && g_set.key[ACT_FORWARD] == 'W' && g_set.key[ACT_LEFT] == 'A',
                buf);
     }
@@ -157,6 +158,49 @@ int Game::runSettingsTests() {
             report(on ? "auto reload ON: an empty magazine reloads by itself" : "auto reload OFF: an empty magazine stays empty until R", on ? reloaded : !reloaded);
         }
         g_set = Settings();
+    }
+
+    {
+        bool savedMute=mute; mute=true;
+        g_set.skin=2; state=ST_MENU; mu.page=3; mu.tab=3;
+        std::vector<MenuRow> rows; menuBuildRows(rows);
+        auto row=std::find_if(rows.begin(),rows.end(),[](const MenuRow& r){return r.label=="MULTIPLAYER CHARACTER";});
+        bool opened=row!=rows.end();
+        if(opened) menuActivate(row->id);
+        opened=opened && mu.operatorChoosing && mu.operatorChoice==2;
+        std::memset(pressed,0,sizeof(pressed)); pressed[VK_RIGHT]=true; menuFrame(DT,false);
+        bool moved=mu.operatorChoice==3;
+        std::memset(pressed,0,sizeof(pressed)); pressed[VK_ESCAPE]=true; menuFrame(DT,false);
+        report("operators: settings picker navigates and cancel keeps the saved choice",opened && moved && !mu.operatorChoosing && g_set.skin==2);
+        std::memset(pressed,0,sizeof(pressed)); mute=savedMute;
+    }
+
+    {
+        Net host, client, late;
+        int port = 28600;
+        bool bound = false;
+        for (; port < 28632; port++) if (host.host(port, true, 0, "HOST")) { bound = true; break; }
+        auto pump = [&](int ms) {
+            ULONGLONG end = GetTickCount64() + ms;
+            do { host.update(0); client.update(0); late.update(0); Sleep(5); } while (GetTickCount64() < end);
+        };
+        if (bound) {
+            host.setLocalSkin(1); client.setLocalSkin(3);
+            client.beginJoin(port, "127.0.0.1", "CLIENT"); pump(1700);
+            auto matches = [](Net& n, int id, int skin) { auto p=n.findById(id); return p && p->skin==skin; };
+            report("operators: saved host and client choices reach both rosters", client.status()==NET_READY && matches(client,host.myId(),1) && matches(host,client.myId(),3));
+            late.setLocalSkin(2); late.beginJoin(port,"127.0.0.1","LATE"); pump(1700);
+            report("operators: late join receives all existing choices", late.status()==NET_READY && matches(late,host.myId(),1) && matches(late,client.myId(),3) && matches(client,late.myId(),2));
+            bool all=true;
+            for(int op=0;op<SKIN_COUNT;op++) {
+                client.setLocalSkin(op); pump(650);
+                all = all && matches(host,client.myId(),op) && matches(late,client.myId(),op) && matches(client,client.myId(),op);
+            }
+            report("operators: every choice synchronizes during a connected match", all);
+            client.leave(); pump(100); client.setLocalSkin(3); client.beginJoin(port,"127.0.0.1","CLIENT"); pump(1700);
+            report("operators: reconnect republishes the selected operator",client.status()==NET_READY && matches(host,client.myId(),3) && matches(late,client.myId(),3));
+        } else report("operators: test host can bind a local UDP port",false);
+        late.leave(); client.leave(); host.leave();
     }
 
     g_set = saved;
