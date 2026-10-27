@@ -77,21 +77,21 @@ struct WeaponDef {
 };
 
 static const WeaponDef WEAPONS[WEAPON_COUNT] = {
-    { "M4A1 CARBINE", 30, 180, 300, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
+    { "M4A1 CARBINE", 40, 400, 400, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
     { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.6f, 0.70f },
-    { "M134 MINIGUN", 200, 600, 900, 15.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
-    { "M24 SNIPER",    3,  30,  60, 115.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 2.90f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 3.2f, 0.90f },
+    { "M134 MINIGUN", 250, 1000, 1000, 16.5f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
+    { "M24 SNIPER",    1,  12,  12, 1000.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 5.0f, 0.90f },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
-    // 12 gauge: 9 pellets, each 13 dmg, so a point-blank blast is 117 but the pattern falls apart fast
-    { "SPAS-12",       7,  42,  56, 13.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 55.0f, 60.0f, 0, 9, 0, 0.0f, 12.0f, 0.35f, 2.0f, 0.80f },
+    // 12 gauge: 9 pellets, each 52 dmg, so a point-blank blast is 468 but the pattern falls apart fast
+    { "SPAS-12",       4,  40,  56, 52.0f, 49.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 2.0f, 0.80f },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 2.35f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
+    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
     { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 2.4f, 0.75f },
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  35,  70, 620.0f, 130.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 3.0f, 0.75f }
+    { "DEAGLE .50",    7,  70,  70, 500.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -101,6 +101,16 @@ static inline float weaponFalloff(const WeaponDef& d, float dist) {
     t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
     return 1.0f + (d.minMul - 1.0f) * t;
 }
+// SPAS-12 splash: neighbours of a hit enemy take a share of the pellet damage. Grows with the crowd around the impact, shrinks with distance, none past 18 m.
+static inline void shotgunSplash(int crowd, float dist, float& radius, float& frac) {
+    if (dist > 18.0f) { radius = 0.0f; frac = 0.0f; return; }
+    float t = (dist - 4.0f) / 14.0f; t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    float distF = 1.0f - t;
+    radius = (0.7f + 0.12f * (float)(crowd < 10 ? crowd : 10)) * (0.4f + 0.6f * distF);
+    frac = 0.30f * distF;
+}
+// M4A1 aimed through its 3x optic: +30 % on head hits, +20 % elsewhere
+static inline float scopedRifleMul(bool head) { return head ? 1.30f : 1.20f; }
 // rayEnemy reports the global part multiplier (head 2.6, neck 1.5, torso 1.0, limb 0.7); this maps it to the weapon's own head / limb scaling
 static inline float weaponPartMul(const WeaponDef& d, float rayMult) {
     if (rayMult > 2.0f) return d.headMul;
@@ -467,7 +477,7 @@ private:
     Vec3 ringPoint(const Vec3& center, float rMin, float rMax) const;   // random free point on a ring around center
     void volatileBlast(Enemy& e);                                       // bomb-vest detonation (Phase 5b)
     void updatePlayerRoot(float dt);                                    // anchor root countdown / early break / grace (Phase 5c)
-    float gunDamageMul() const;                                         // Phase 7: 10000-score gun upgrade
+    float gunDamageMul() const;                                         // Phase 7: 7500-score gun upgrade
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
     void buildNavGrid();
@@ -860,7 +870,7 @@ private:
     bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
-    bool gunsUpgraded = false;                // zombie mode: permanent +40% gun damage once score reaches 10000
+    bool gunsUpgraded = false;                // zombie mode: permanent +40% gun damage once score reaches 7500
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 
     Vec3 spawnPoints[9] = {

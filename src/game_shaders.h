@@ -155,8 +155,6 @@ void main(){
     }
     if(uUseTex == 1){
         vec3 tx = texture(uTex, uv).rgb;
-        // The UI face sheet is uploaded as RGBA8; world PBR albedo is already decoded by its sRGB texture.
-        if(uFaceMask == 1) tx = pow(tx, vec3(2.2));
         albedo *= tx;
         if(uDetail > 0.0 && camDist < 30.0){
             // micro-detail break-up so large flat faces stop reading as plastic
@@ -251,10 +249,8 @@ void main(){
 
     if(uFaceMask == 1){
         vec2 lc = fract(uv * vec2(5.0, 4.0));
-        vec2 t = (lc - vec2(0.085, 0.040)) / vec2(0.860, 0.725);
-        float ex = smoothstep(0.0, 0.16, t.x) * (1.0 - smoothstep(0.84, 1.0, t.x));
-        float ey = smoothstep(0.0, 0.12, t.y) * (1.0 - smoothstep(0.88, 1.0, t.y));
-        float a = ex * ey;
+        float rr = length((lc - vec2(0.5)) * 2.0);
+        float a = 1.0 - smoothstep(0.70, 0.96, rr);
         if(a < 0.02) discard;
         if(uTonemap == 1) col = acesTM(col * 1.15);
         frag = vec4(pow(max(col, 0.0), vec3(uTonemap == 1 ? 0.4545 : 1.0)), a);

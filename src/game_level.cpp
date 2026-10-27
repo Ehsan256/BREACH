@@ -509,21 +509,55 @@ void Game::buildEnemyFaceAssets() {
         "..\\assets\\faces.png",
         "C:\\Users\\CNE\\Downloads\\Telegram Desktop\\Rayan NPC.PNG"
     };
+    // The sheet is cut into one padded 256x256 tile per face. Everything outside the face ellipse is filled with the nearest edge colour,
+    // so mip-mapping at a distance never averages in the dark card background / red brackets (which turned far faces into dark red blobs).
+    const int cols = 5, rows = 4, TILE = 256;
     for (int i = 0; i < 3 && !faceSheetOk; i++) {
-        Texture t = loadTextureFile(candidates[i], false, true);
-        if (t.id != 0) {
-            faceSheet = t;
-            faceSheetOk = true;
-            logLine("Face sheet loaded: %s (%dx%d)", candidates[i], t.w, t.h);
+        std::vector<unsigned char> src;
+        int sw = 0, sh = 0;
+        if (!loadImagePixels(candidates[i], src, sw, sh) || sw < cols * 16 || sh < rows * 16) continue;
+        std::vector<unsigned char> atlas((size_t)cols * TILE * rows * TILE * 4);
+        const float cw = (float)sw / cols, ch = (float)sh / rows;
+        const float ER = 0.94f;                                   // ellipse radius (fraction of the tile half-size) that stays untouched
+        auto sample = [&](float x, float y, float* o) {
+            x = clampf(x, 0.0f, (float)sw - 1.001f); y = clampf(y, 0.0f, (float)sh - 1.001f);
+            int x0 = (int)x, y0 = (int)y; float fx = x - x0, fy = y - y0;
+            for (int k = 0; k < 3; k++) {
+                float a = src[((size_t)y0 * sw + x0) * 4 + k], b = src[((size_t)y0 * sw + x0 + 1) * 4 + k];
+                float c = src[((size_t)(y0 + 1) * sw + x0) * 4 + k], d = src[((size_t)(y0 + 1) * sw + x0 + 1) * 4 + k];
+                o[k] = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+            }
+        };
+        for (int id = 0; id < FACE_COUNT; id++) {
+            int c = id % cols, r = id / cols;
+            float sx0 = (c + 0.085f) * cw, sx1 = (c + 0.945f) * cw, sy0 = (r + 0.040f) * ch, sy1 = (r + 0.765f) * ch;
+            for (int ty = 0; ty < TILE; ty++)
+                for (int tx = 0; tx < TILE; tx++) {
+                    float ex = ((tx + 0.5f) / TILE - 0.5f) * 2.0f, ey = ((ty + 0.5f) / TILE - 0.5f) * 2.0f;
+                    float rr = std::sqrt(ex * ex + ey * ey);
+                    if (rr > ER) { ex *= ER / rr; ey *= ER / rr; }
+                    float col[3];
+                    sample(lerpf(sx0, sx1, ex * 0.5f + 0.5f), lerpf(sy0, sy1, ey * 0.5f + 0.5f), col);
+                    unsigned char* d = &atlas[(((size_t)(r * TILE + ty)) * cols * TILE + (size_t)c * TILE + tx) * 4];
+                    d[0] = (unsigned char)col[0]; d[1] = (unsigned char)col[1]; d[2] = (unsigned char)col[2]; d[3] = 255;
+                }
         }
+        faceSheet.id = createTextureEx(cols * TILE, rows * TILE, atlas.data(), 4, true);       // sRGB: filtering / mip-mapping happens in linear light
+        if (faceSheet.id) {
+            glBindTexture(GL_TEXTURE_2D, faceSheet.id);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        faceSheet.w = cols * TILE; faceSheet.h = rows * TILE;
+        faceSheetOk = faceSheet.id != 0;
+        if (faceSheetOk) logLine("Face sheet loaded: %s (%dx%d) -> %dx%d padded atlas", candidates[i], sw, sh, faceSheet.w, faceSheet.h);
     }
     if (!faceSheetOk) logLine("Face sheet NOT found - falling back to block heads");
 
-    const int cols = 5, rows = 4;
     for (int id = 0; id < FACE_COUNT; id++) {
         int c = id % cols, r = id / cols;
-        float u0 = (c + 0.085f) / cols, u1 = (c + 0.945f) / cols;
-        float v0 = (r + 0.040f) / rows, v1 = (r + 0.765f) / rows;
+        float u0 = (c + 0.004f) / cols, u1 = (c + 0.996f) / cols;     // whole tile (the shader's ellipse trims it); tiny inset keeps fract() inside the tile
+        float v0 = (r + 0.004f) / rows, v1 = (r + 0.996f) / rows;
 
         MeshBuilder b;
         buildFacePatch(b, u0, v0, u1, v1);   // curved patch wrapped on the head ellipsoid (models.cpp)

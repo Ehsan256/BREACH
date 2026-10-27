@@ -35,7 +35,7 @@ std::vector<Vec3> g_pv[P_COUNT][SL_COUNT];     // CPU copy of the vertices (ever
 bool g_built = false;
 
 void buildEnemyMeshes() {
-    mp::g_detail = 0.6f;
+    mp::g_detail = 1.3f;
     if (g_built) return;
     g_built = true;
     MeshBuilder mb[P_COUNT][SL_COUNT];
@@ -1305,7 +1305,7 @@ void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {
     const Vec3 center(0, 0.205f, -0.002f);
     const Vec3 R(0.174f, 0.170f, 0.224f);
     const float thMax = 0.88f, phMax = 0.75f;
-    const int NU = 28, NV = 22;
+    const int NU = 40, NV = 30;
     uint32_t base = (uint32_t)b.vertices.size();
     for (int j = 0; j <= NV; j++) {
         float fv = (float)j / NV;

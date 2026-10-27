@@ -798,15 +798,15 @@ int Game::runZombieTests() {
                "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
     }
 
-    // ------------------------------------------------------------------ T18: 10000-score weapon upgrade
+    // ------------------------------------------------------------------ T18: 7500-score weapon upgrade
     {
         resetAll();
-        score = 9999;
+        score = 7499;
         updateSpecials(DT);
-        bool at9999 = !gunsUpgraded;
-        score = 10000;
+        bool at7499 = !gunsUpgraded;
+        score = 7500;
         updateSpecials(DT);
-        bool at10000 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
+        bool at7500 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
         size_t feeds0 = feeds.size();
         updateSpecials(DT);
         bool once = feeds.size() == feeds0;             // no second banner / feed entry
@@ -820,9 +820,9 @@ int Game::runZombieTests() {
         score = 12000;
         updateSpecials(DT);
         bool survivalNo = !gunsUpgraded;
-        report("T18 upgrade at 10000 (not 9999), once, kept until reset, never in survival",
-               at9999 && at10000 && once && stays && cleared && survivalNo,
-               "9999 %d 10000 %d once %d stays %d", at9999, at10000, once, stays);
+        report("T18 upgrade at 7500 (not 7499), once, kept until reset, never in survival",
+               at7499 && at7500 && once && stays && cleared && survivalNo,
+               "7499 %d 7500 %d once %d stays %d", at7499, at7500, once, stays);
         report("T18 upgrade reset by resetGame and ignored in survival", cleared && survivalNo, "cleared %d surv %d", cleared, survivalNo);
     }
 
@@ -1147,9 +1147,45 @@ int Game::runZombieTests() {
         colliders.clear(); ramps.clear(); buildCollisionGrid();
     }
 
+    // ------------------------------------------------------------------ T40: every kind spawns after its unlock wave, never before; waves only get harder
+    {
+        struct Unlock { int kind, wave; };
+        static const Unlock U[] = { {ZK_RUNNER, 3}, {ZK_BRUTE, 5}, {ZK_SPITTER, 4}, {ZK_EXPLODER, 6}, {ZK_TANK, 8}, {ZK_HOST, 4}, {ZK_VOLATILE, 5}, {ZK_ANCHOR, 6}, {ZK_TELEPORTER, 7} };
+        bool allSeen = true, noneEarly = true; int missing = -1, early = -1;
+        for (const Unlock& u : U) {
+            resetAll(); gameMode = MODE_ZOMBIE; hostilesEnabled = true;
+            bool seenAt = false, seenBefore = false;
+            for (int pass = 0; pass < 2; pass++) {
+                wave = pass == 0 ? u.wave - 1 : u.wave + 4;
+                for (int i = 0; i < 4000; i++) {
+                    enemies.clear();
+                    spawnZombie();
+                    for (auto& e : enemies) if (e.zKind == u.kind) { if (pass == 0) seenBefore = true; else seenAt = true; }
+                    if (pass == 1 && seenAt) break;
+                }
+            }
+            if (!seenAt) { allSeen = false; missing = u.kind; }
+            if (seenBefore) { noneEarly = false; early = u.kind; }
+        }
+        report("T40 every zombie kind spawns after its unlock wave and never before", allSeen && noneEarly, "missing kind %d early kind %d", missing, early);
+
+        resetAll(); difficultyHealth = 1.0f; difficultySpeed = 1.0f;
+        bool mono = true; int badW = 0;
+        float prevHp = 0, prevSp[3] = {0, 0, 0}; int prevCount = 0;
+        for (int w = 1; w <= 40; w++) {
+            wave = w;
+            float hp = zombieHpBase(w);
+            int cnt = std::min(600, std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(w - 1, 60)))));
+            float sp[3] = { makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10)).speed, makeZombie(ZK_RUNNER, Vec3(0, 0, 10)).speed, makeZombie(ZK_BRUTE, Vec3(0, 0, 10)).speed };
+            if (w > 1 && (hp < prevHp || cnt < prevCount || sp[0] < prevSp[0] - 1e-4f || sp[1] < prevSp[1] - 1e-4f || sp[2] < prevSp[2] - 1e-4f)) { mono = false; badW = w; }
+            prevHp = hp; prevCount = cnt; for (int k = 0; k < 3; k++) prevSp[k] = sp[k];
+        }
+        report("T40 waves 1-40: health, count and speed never decrease (late waves keep ramping)", mono, "first bad wave %d", badW);
+    }
+
     // ------------------------------------------------------------------ T25: DEAGLE table
-    report("T25 DEAGLE does 620 damage (x10) at 130 rpm (half the old rate)",
-           std::fabs(WEAPONS[9].damage - 620.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 130.0f) < 0.01f,
+    report("T25 DEAGLE does 500 body damage at 325 rpm",
+           std::fabs(WEAPONS[9].damage - 500.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
 
     resetAll();

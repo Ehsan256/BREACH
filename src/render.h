@@ -103,6 +103,7 @@ GLuint createTextureRGBA(int w, int h, const unsigned char* rgba, bool repeat = 
 GLuint createTextureEx(int w, int h, const unsigned char* data, int channels, bool srgb);   // PBR maps: R8 or sRGB RGBA8, mipmapped + anisotropic
 Texture makeWhiteTexture();
 Texture makeTexBytes(int size, const std::vector<unsigned char>& data);
+bool loadImagePixels(const char* path, std::vector<unsigned char>& px, int& w, int& h);   // decoded RGBA8, top row first
 Texture loadTextureFile(const char* path, bool repeat = false, bool mip = true);
 
 // ---- material map set (albedo + normal + roughness/AO) ----

@@ -554,7 +554,7 @@ void Game::updateSpecials(float dt) {
         static bool envDone = false;
         if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
     }
-    if (gameMode == MODE_ZOMBIE && !gunsUpgraded && score >= GUN_UPGRADE_SCORE) {   // 10000 points: +40% gun damage, gold guns
+    if (gameMode == MODE_ZOMBIE && !gunsUpgraded && score >= GUN_UPGRADE_SCORE) {   // 7500 points: +40% gun damage, gold guns
         gunsUpgraded = true;
         s_puBannerT = 3.2f; s_puBannerText = "WEAPONS UPGRADED  +40% DAMAGE";
         addFeed("WEAPONS UPGRADED - +40% DAMAGE", Vec3(1.0f, 0.82f, 0.3f));
