@@ -1120,7 +1120,7 @@ int weaponStats(int i, WStat* out) {
         add("ARMOR", 0.90f, "IGNORED");
         return n;
     }
-    float dmg = d.kind == 2 ? 210.0f : d.damage;
+    float dmg = d.kind == 2 ? 252.0f : d.damage;
     if (d.kind == 2) add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f BLAST", dmg);
     else if (d.pellets > 1) add("DAMAGE", std::sqrt(dmg * d.pellets / 650.0f), "%.0f X%.0f", dmg, (float)d.pellets);
     else add("DAMAGE", std::sqrt(dmg / 650.0f), "%.0f", dmg);
