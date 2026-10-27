@@ -1,12 +1,22 @@
 // MapDef registry, geometry-manifest builder, mirror helpers and the TEST_GREYBOX map.
 #include "level_kit.h"
 #include "mapdef.h"
+#include "level_shipment.h"
 #include <cmath>
 #include <cstring>
 #include <algorithm>
 #include <set>
 
+void buildLevelFiringRange(Game&); void firingRangeDef(MapDef&);   // level_firingrange.cpp
+MapDef rustMapDef(void (*)(Game&), int); void rustRegisterPvp(int, const MapDef&);   // level_rust.cpp
 void (*g_setMapBoundsHook)(Game&, float, float, float, float) = nullptr;
+MapDef makeStandoffMapDef(int);   // level_standoff.cpp
+void shoothouseDefine(MapDef&);   // level_shoothouse.cpp
+void mazeFillMapDef(MapDef&);   // level_maze.cpp
+void nuketownFill(MapDef&);   // level_nuketown.cpp
+void foundryBuild(std::vector<AABB>&, std::vector<Lamp>&, std::vector<Ramp>&, Mesh*, Mesh&, Traversal&, std::vector<MapPickup>&, const Vec3&, const Vec3*, int);
+void foundryFillDef(MapDef&); PvpRules foundryRules(const MapDef&);   // level_foundry.cpp
+void oldQuarterBuild(Game&); void oldQuarterFillDef(MapDef&); void oldQuarterRegisterRules(int);   // level_oldquarter.cpp
 
 // ============================================================================== registry
 struct MapDefAccess {
@@ -15,6 +25,15 @@ struct MapDefAccess {
     static void desert(Game& g) { g.buildLevelDesert(); }
     static void night(Game& g) { g.buildLevelNight(); }
     static void tower(Game& g) { g.buildLevelTower(); }
+    static void nuketown(Game& g) { extern void buildLevelNuketown(std::vector<AABB>&, std::vector<Lamp>&, std::vector<Ramp>&, Traversal&, Mesh*, const Vec3&, const Vec3*, int); buildLevelNuketown(g.colliders, g.lamps, g.ramps, g.trav, g.levelMeshes, g.playerSpawn, g.enemySpawns, g.enemySpawnCount); }
+    static void rust(Game& g) { extern void rustYardBuild(std::vector<AABB>&, std::vector<Lamp>&, std::vector<Ramp>&, Mesh*, Traversal&); rustYardBuild(g.colliders, g.lamps, g.ramps, g.levelMeshes, g.trav); }
+    static void foundry(Game& g) { foundryBuild(g.colliders, g.lamps, g.ramps, g.levelMeshes, g.glowMesh, g.trav, g.mapPickups, g.playerSpawn, g.enemySpawns, g.enemySpawnCount); }
+    static void shipment(Game& g) {
+        ShipmentCtx c{ g.colliders, g.lamps, g.ramps, g.levelMeshes, g.trav, g.playerSpawn, g.enemySpawns, g.enemySpawnCount, nullptr };
+        const int self = g.mapIndex;
+        c.rebuild = [&g, self](int m) { g.mapIndex = m < 0 ? self : m; g.buildLevel(); };
+        buildLevelShipment(c);
+    }
     static void greybox(Game& g) {
         LevelKit k(g.colliders, g.lamps, g.ramps);
         k.rngState = 0x6A3B0u;
@@ -93,6 +112,33 @@ std::vector<MapDef>& registry() {
         d.domPoints = { Vec3(-15, 0, 0), Vec3(0, 0, 9), Vec3(15, 0, 0) };
         d.meta = { "amb_greybox_none", "thumb_greybox", "Manifest-builder test arena (greybox).", "test|greybox|tdm" };
         R.push_back(d);
+    }
+    {   // CARGO KNOT (key "maze"): level_maze.cpp
+        MapDef d; d.id = (int)R.size(); mazeFillMapDef(d); R.push_back(d);
+    }
+    {   // CLAMP YARD (key "shipment"): level_shipment.cpp
+        MapDef d; shipmentMapDef(d, (int)R.size(), MapDefAccess::shipment); R.push_back(d);
+    }
+    {   // SALT FLAT DERRICK (key "rust"): level_rust.cpp
+        MapDef d = rustMapDef(MapDefAccess::rust, (int)R.size()); R.push_back(d); rustRegisterPvp(d.id, d);
+    }
+    {   // THREE LANES YARD (key "shoothouse"): level_shoothouse.cpp
+        MapDef d; d.id = (int)R.size(); shoothouseDefine(d); R.push_back(d);
+    }
+    {   // DUSTLINE RANGE (key "firingrange"): level_firingrange.cpp
+        MapDef d; d.id = (int)R.size(); d.key = "firingrange"; d.build = buildLevelFiringRange; firingRangeDef(d); R.push_back(d);
+    }
+    {   // FOUNDRY CROSSING (key "foundry"): level_foundry.cpp
+        MapDef d; d.id = (int)R.size(); d.build = MapDefAccess::foundry; foundryFillDef(d); R.push_back(d); pvpRegisterRules(d.id, foundryRules(d));
+    }
+    {   // ELM COURT (key "nuketown"): level_nuketown.cpp
+        MapDef d; d.id = (int)R.size(); d.build = MapDefAccess::nuketown; nuketownFill(d); R.push_back(d);
+    }
+    {   // ASHFORD JUNCTION (key "standoff"): level_standoff.cpp
+        R.push_back(makeStandoffMapDef((int)R.size()));
+    }
+    {   // HALDEN ROW (key "oldquarter"): level_oldquarter.cpp
+        MapDef d; d.id = (int)R.size(); d.build = oldQuarterBuild; oldQuarterFillDef(d); R.push_back(d); oldQuarterRegisterRules(d.id);
     }
     return R;
 }

@@ -648,6 +648,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         return runTraversalTests() ? 1 : 0;
     }
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
+    if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)
+    if (cmdline && strstr(cmdline, "--standofftest")) { extern int runStandoffTests(Game&); return runStandoffTests(*this) ? 1 : 0; }   // ASHFORD JUNCTION checks (standoff_test.cpp)
+    if (cmdline && strstr(cmdline, "--oqtest")) { extern int runOldQuarterTests(Game&); return runOldQuarterTests(*this) ? 1 : 0; }   // HALDEN ROW checks (level_oldquarter_test.cpp)
     if (cmdline && strstr(cmdline, "--stairtest")) {    // headless stair / landing test (stair_test.cpp), results in mw4.log
         extern int runStairTests(Game&);
         return runStairTests(*this) ? 1 : 0;
