@@ -1,5 +1,6 @@
 // Headless zombie mode test.   MW4.exe --zombietest   (results go to mw4.log, exit code = number of failures)
 // Drives the real Game zombie spawn / wave / queue code with synthetic state; tests are added phase by phase.
+#include <unordered_map>
 #include "game.h"
 
 #include <cmath>
@@ -1387,6 +1388,44 @@ int Game::runZombieTests() {
         for (int i = 0; i < 300; i++) { gameTime += DT; player.pos = Vec3(0, 6.0f, 0); updateEnemies(DT); }
         report("T45 roof player: hit box sits at roof height and zombies on the ground below cannot hurt them", up.hit && !low.hit && player.health >= hp0 - 0.01f,
                "roof hit %d ground-level hit %d hp %d", up.hit, low.hit, (int)player.health);
+    }
+
+    // ------------------------------------------------------------------ T46: long high-wave soak: real wave spawner, a player who keeps killing, 5 simulated minutes per map
+    for (int m = 0; m < MAP_COUNT; m += 2) {
+        resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 25; hostilesEnabled = true; difficultyHealth = 1.0f;
+        player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear(); toSpawn = 400; spawnTimer = 0.0f;
+        const float dt = 1.0f / 30.0f; size_t maxTotal = 0; int maxDead = 0, maxAlive = 0, frozen = 0, farN = 0, kills0 = kills;
+        std::unordered_map<float, Vec3> ref; double worstMs = 0.0;
+        LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq);
+        for (int step = 0; step < 300 * 30; step++) {
+            gameTime += dt; player.health = 100.0f; player.pos = playerSpawn;
+            QueryPerformanceCounter(&t0);
+            updateWaves(dt); flushPendingSpawns(dt); updateEnemies(dt);
+            QueryPerformanceCounter(&t1);
+            worstMs = std::max(worstMs, (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fq.QuadPart);
+            if (step % 15 == 14) {                                    // the simulated player kills the nearest living zombie twice a second
+                int best = -1; float bd = 1.0e9f;
+                for (size_t i = 0; i < enemies.size(); i++) if (enemies[i].alive) { float d = length(enemies[i].pos - player.pos); if (d < bd) { bd = d; best = (int)i; } }
+                if (best >= 0 && bd < 25.0f) damageEnemy(enemies[best], 1.0e9f, false, enemies[best].pos + Vec3(0, 1.2f, 0));
+            }
+            int dead = 0, alive = 0; for (auto& e : enemies) (e.alive ? alive : dead)++;
+            maxTotal = std::max(maxTotal, enemies.size()); maxDead = std::max(maxDead, dead); maxAlive = std::max(maxAlive, alive);
+            if (step % 300 == 299) {
+                frozen = 0; farN = 0;
+                for (size_t i = 0; i < enemies.size(); i++) {
+                    const Enemy& e = enemies[i]; if (!e.alive) continue;
+                    auto it = ref.find(e.seed); if (it == ref.end()) continue;         // spawned inside this window
+                    const bool holder = e.zKind == ZK_SPITTER || e.zKind == ZK_ANCHOR || e.zKind == ZK_HOST || e.zKind == ZK_TELEPORTER || e.zKind == ZK_VOLATILE;
+                    float dp = length(Vec3(e.pos.x - player.pos.x, 0, e.pos.z - player.pos.z)); float mv = length(Vec3(e.pos.x - it->second.x, 0, e.pos.z - it->second.z));
+                    if (dp > 4.0f && !holder) { farN++; if (mv < 1.5f) { frozen++; logLine("[T46-diag] t %d map %d kind %d dist %.1f stuckRun %d wdT %.1f pos (%.1f,%.1f,%.1f)", step / 30, m, e.zKind, dp, e.stuckRun, e.wdT, e.pos.x, e.pos.y, e.pos.z); } }
+                }
+                ref.clear(); for (auto& e : enemies) if (e.alive) ref[e.seed] = e.pos;
+            }
+        }
+        logLine("[T46-stat] map %d kills %d maxTotal %d maxDead %d maxAlive %d far %d frozen %d worst %d us pending %d", m, kills - kills0, (int)maxTotal, maxDead, maxAlive, farN, frozen, (int)(worstMs * 1000), (int)pendingSpawns.size());
+        report("T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap",
+               maxDead <= 21 && frozen == 0 && worstMs < 25.0 && pendingSpawns.size() < 200,
+               "map %d dead %d frozen %d worst %d us", m, maxDead, frozen, (int)(worstMs * 1000));
     }
 
     // ------------------------------------------------------------------ T25: DEAGLE table

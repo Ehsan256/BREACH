@@ -159,12 +159,12 @@ void Game::zombieThink(Enemy& e, float dt) {
     e.curSpd = 0;
     e.aiT += dt;
 
-    // progress watchdog: a chaser that has not made 1 m of net progress in 6 s while far from its target is jammed (geometry, a horde pile-up or a
+    // progress watchdog: a chaser that has covered under 3 m net in 8 s (a walker does ~10 m) while far from its target is jammed (geometry, a horde pile-up or a
     // side-to-side loop that the per-second stuck check never sees): put it on a fresh spawn point. Range-holders (spitter, anchor ...) stand still on purpose.
     if (!e.passive && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
         e.wdT += dt;
-        if (e.wdT >= 6.0f) {
-            if (dist > 8.0f && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 1.0f && e.atkKind == 0) {
+        if (e.wdT >= 8.0f) {
+            if (dist > 8.0f && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
                 e.pos = aiPickSpawn(16.0f);
                 e.path.clear(); e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
                 aiSetState(e, AI_CHASE);
