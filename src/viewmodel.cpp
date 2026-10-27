@@ -82,7 +82,7 @@ Tune tuneFor(int w) {
     else if (w == 4) t = {Vec3(0.30f, -0.36f, -0.58f), Vec3(0.30f, -0.36f, -0.58f), 1.0f, 0.55f, 1.55f, 0.55f};
     else if (w == 5) t = {Vec3(0.35f, -0.30f, -0.62f), Vec3(0.0f, -0.0730f, -0.054f), 0.88f, 0.30f, -0.04f, 0.0f};     // SPAS-12: post top y 0.082
     else if (w == 6) t = {Vec3(0.35f, -0.30f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
-    else if (w == 7) t = {Vec3(0.30f, -0.27f, -0.50f), Vec3(0.0f, -0.0820f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: red dot axis y 0.082
+    else if (w == 7) t = {Vec3(0.30f, -0.27f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
     else if (w == 8) t = {Vec3(0.345f, -0.30f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
     else if (w == 9) t = {Vec3(0.27f, -0.26f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
     return t;

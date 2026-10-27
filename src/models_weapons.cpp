@@ -573,12 +573,12 @@ void buildMP7(MeshBuilder* b) {
     // The mount stays below the opening; glass is drawn separately from vmExtra[7].
     pil(BK, Vec3(0, 0.057f, -0.30f), Vec3(0.036f, 0.008f, 0.10f), black, 0.003f, 3.4f);
     MeshBuilder housing;
-    housing.addLathe({Vec2(.024f, -.378f), Vec2(.0265f, -.364f), Vec2(.0265f, -.222f),
-                      Vec2(.024f, -.205f), Vec2(.0195f, -.205f), Vec2(.0195f, -.378f), Vec2(.024f, -.378f)},
+    housing.addLathe({Vec2(.028f, -.378f), Vec2(.0305f, -.364f), Vec2(.0305f, -.222f),
+                      Vec2(.028f, -.205f), Vec2(.0245f, -.205f), Vec2(.0245f, -.378f), Vec2(.028f, -.378f)},
                      32, black, Vec3(), false, .08f);
     uint32_t base = (uint32_t)BK.vertices.size();
     for (Vertex v : housing.vertices) {
-        v.pos = Vec3(v.pos.x, .082f - v.pos.z, v.pos.y);
+        v.pos = Vec3(v.pos.x, .087f - v.pos.z, v.pos.y);
         v.normal = Vec3(v.normal.x, -v.normal.z, v.normal.y);
         BK.vertices.push_back(v);
     }
@@ -765,8 +765,8 @@ void buildViewMag(MeshBuilder& m, int which) {
         buildM320Barrel(m);
     } else if (which == 7) {
         // One thin glass surface avoids double-darkening the world through two overlapping lenses.
-        m.addDisc(Vec3(0, .082f, -.207f), Vec3(0, 0, 1), Vec3(1, 0, 0), Vec3(0, 1, 0),
-                  .0194f, 32, Vec3(1, 1, 1), .04f);
+        m.addDisc(Vec3(0, .087f, -.207f), Vec3(0, 0, 1), Vec3(1, 0, 0), Vec3(0, 1, 0),
+                  .0244f, 32, Vec3(1, 1, 1), .05f);
     } else if (which == 9) {
         buildDeagleSlide(m);
     }

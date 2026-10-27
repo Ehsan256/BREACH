@@ -901,10 +901,10 @@ int Game::runReloadTests() {
             return false;
         };
         report("MP7 optic has an unobstructed centre and surrounding sight picture",
-               !blocked(0, .082f) && !blocked(.008f, .082f) && !blocked(-.008f, .082f) &&
-               !blocked(0, .090f) && !blocked(0, .074f));
+               !blocked(0, .087f) && !blocked(.020f, .087f) && !blocked(-.020f, .087f) &&
+               !blocked(0, .107f) && !blocked(0, .067f));
         resetAll(); selectWeapon(7); tick(30); mouseDown[1] = true; tick(60);
-        Vec3 sight = vm.model.transformPoint(Vec3(0, .082f, -.30f));
+        Vec3 sight = vm.model.transformPoint(Vec3(0, .087f, -.30f));
         report("MP7 red-dot bore aligns with the aiming direction without a scope mask",
                adsT > .99f && !vm.scoped && scopeFade < .001f && std::fabs(sight.x) < .002f && std::fabs(sight.y) < .002f && sight.z < -.20f,
                "sight offset x/y mm %d/%d", (int)(sight.x * 1000), (int)(sight.y * 1000));
