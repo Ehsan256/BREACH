@@ -60,6 +60,7 @@ void Game::resetGame() {
     score = 0;
     kills = 0;
     headshots = 0;
+    bossSpawns = 0;
     spawnTimer = 0;
     bannerTimer = 0;
     waveClearTimer = 0;
@@ -867,8 +868,9 @@ void Game::tryFire() {
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
             const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
-            float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
-            if (isHead && enemies[ei].zombie && curWeapon != 3 && curWeapon != 9) hitDmg *= 2.0f;   // zombie headshots hit twice as hard (sniper / deagle heads are exact: 5000 / 2000)
+            const bool bossHit = enemies[ei].type == ET_BOSS;                              // bosses take no headshot bonus: a head hit does body damage
+            float hitDmg = def.damage * weaponPartMul(def, bossHit && isHead ? 1.0f : mult) * falloff(et);   // head / limb scaling is per weapon (game.h table)
+            if (isHead && !bossHit && enemies[ei].zombie && curWeapon != 3 && curWeapon != 9) hitDmg *= 2.0f;   // zombie headshots hit twice as hard (sniper / deagle heads are exact: 1500 / 1000)
             if (curWeapon == 0 && adsT > 0.9f && opticNow() == OPT_ACOG) hitDmg *= scopedRifleMul(isHead);   // M4 through its 3x optic
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
             damageEnemy(enemies[ei], hitDmg * gunDamageMul(), isHead, end);
@@ -1845,7 +1847,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         if (drop < 0.32f) spawnPickup(e.pos, 0);
         else if (drop < 0.42f) spawnPickup(e.pos, 1);
         else if (drop < 0.50f) spawnPickup(e.pos, 2);
-        else if (drop < 0.55f) spawnPickup(e.pos, 3);
+        else if (drop < 0.62f) spawnPickup(e.pos, 3);   // armor vests drop more often (7%, was 5%)
         enemyKilledHook(e, head);                        // exploder blast, boss drops, zombie power-ups, double points (enemy_types.cpp)
     } else {
         hudFxEnemyHit(e, dmg, head, hitPos, false, creditKill);

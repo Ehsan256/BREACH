@@ -88,7 +88,7 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "M4A1 CARBINE", 40, 400, 400, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
     { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.6f, 0.70f },
     { "M134 MINIGUN", 250, 1000, 1000, 16.5f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
-    { "M24 SNIPER",    1,  12,  12, 1000.0f, 55.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 5.0f, 0.90f },
+    { "M24 SNIPER",   10,  12,  12, 500.0f, 27.5f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 4.0f, 0.90f },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 12 gauge: 9 pellets, each 52 dmg, so a point-blank blast is 468 but the pattern falls apart fast
     { "SPAS-12",       4,  40,  56, 52.0f, 49.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 2.0f, 0.80f },
@@ -99,7 +99,7 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  70,  70, 500.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f }
+    { "DEAGLE .50",    7,  70,  70, 250.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -135,7 +135,7 @@ struct PlayerState {
     float eye = 1.7f, eyeTarget = 1.7f;
     bool onGround = true, crouched = false, sprinting = false;
     float health = 100, lastDamage = 99;
-    float armor = 0;                   // 0..100 vest points: absorbs ARMOR_ABSORB of every hit until depleted (damagePlayer)
+    float armor = 0;                   // 0..ARMOR_MAX vest points: absorbs ARMOR_ABSORB of every hit until depleted (damagePlayer)
     float stamina = 1, staminaDelay = 0;
     float bobPhase = 0, bobAmt = 0;
     float stepDist = 0;
@@ -264,6 +264,8 @@ struct Enemy {
     float blindT = 0;            // flashbang: seconds the AI cannot see the player (game_ai.cpp reads it, updateGrenades counts it down)
     float armorMul = 1.0f;       // damage multiplier for non-head hits (heavy / boss armor, tank shrugs bullets)
     float atkT = 0;              // telegraph timer of the charging special attack (sniper laser, boss wind-up, spit, charge, swell)
+    float bossSummonCd = 0;      // boss only: cooldown of the zombie summon
+    int bossTier = 0;            // boss only: how many bosses spawned before this one this run (every power x1.25 per tier)
     int atkKind = 0;             // which special attack is charging (type specific)
     float atkCd = 0;             // cooldown before the next special attack
     float tele = 0;              // 0..1 telegraph progress (replicated to LAN clients: laser line, wind-up glow)
@@ -427,6 +429,7 @@ void rnd01Seed(unsigned int s);      // 0 = default seed
 float rndRange(float a, float b);
 
 class Game {
+    friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
 public:
     friend struct MapDefAccess;            // mapdef.cpp / game_level.cpp: registry build functions reach the private level builders
     int run(HINSTANCE hInst, const char* cmdline);
@@ -945,6 +948,7 @@ private:
     std::string bossName;
     bool bossPending = false;                 // a boss wave is waiting for its boss to spawn
     int bossDeadWave = 0;
+    int bossSpawns = 0;                       // bosses spawned this run: each new boss is 25% stronger in every power than the last
     std::vector<EnemyProj> eProjs;
     std::vector<AcidPool> acidPools;
     std::vector<PowerupDrop> powerupDrops;
