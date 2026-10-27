@@ -612,16 +612,7 @@ void LevelKit::ramp(int mat, Vec3 pos, Vec3 size, int dir, float rise, Vec3 colo
 }
 
 // E17 / E18: per-map ambience loop ids (not yet wired to audio: guess names) and map-select thumbnail keys + blurbs.
-const MapMeta& mapMeta(int m) {
-    static const MapMeta T[MAP_COUNT] = {
-        { "amb_street_wind_distant_fire", "thumb_street", "Dusk compound: hangar, barracks, garage and a long road.", "medium|vertical|day" },
-        { "amb_dock_water_gulls_cranes",  "thumb_dock",   "Container yard on the water with cranes and warehouses.",   "large|vertical|day" },
-        { "amb_desert_wind_sand",         "thumb_desert", "Open outpost with walls, towers and long sightlines.",       "large|open|day" },
-        { "amb_depot_hum_rail_wind",      "thumb_night",  "Night rail depot lit by lamps and fires.",                   "medium|vertical|night" },
-        { "amb_tower_hvac_hum",           "thumb_tower",  "Two-floor indoor close-quarters tower.",                     "small|indoor|cqb" },
-    };
-    return T[m < 0 ? 0 : m >= MAP_COUNT ? MAP_COUNT - 1 : m];
-}
+// mapMeta() now lives in mapdef.cpp (MapDef registry)
 
 // E13 LAN spawn audit: per-map nudges of spawn points that sat inside colliders / in view of the other team / right next to the player.
 // Called at the end of Game::applyMapSettings. Guessed replacement coordinates, validated by --maptest (inside bounds, free, reachable).

@@ -125,7 +125,7 @@ void Game::deploy() {
         hostilesEnabled = net.coop();
     }
     applyDifficulty();
-    showLoading(MAP_NAMES[(int)mapIndex]);   // menu.cpp: draw one frame (tip card) before the heavy level build
+    showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
     buildLevel();
     resetGame();
     flashOn = getenv("MW4_FLASH") != nullptr;          // flashlight starts off (MW4_FLASH=1: on, for screenshots)
@@ -143,6 +143,8 @@ void Game::deploy() {
     }
     if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) curWeapon = startWeapon;
     state = ST_PLAY;
+    pvpStop();
+    if ((!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
         toSpawn = 0;
@@ -268,7 +270,7 @@ void Game::update(float dt) {
         updateTimers(dt);
         if (clicked && player.deathTimer > 1.3f) {
             if (net.active()) respawnPlayer();
-            else deploy();
+            else if (!pvpOn()) deploy();
         }
         return;
     }
@@ -411,6 +413,13 @@ void Game::updatePlayer(float dt) {
     else if (player.sprinting) maxSpeed = 7.9f;
     else if (aiming) maxSpeed = 3.2f;
     else if (walk) maxSpeed = 2.9f;
+
+    maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
+    if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
+        updateLocomotion(dt);
+        updateHealthRegen(dt);
+        return;
+    }
 
     // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
@@ -1850,7 +1859,7 @@ void Game::killPlayer() {
     player.rootT = 0.0f;
     player.rootImmuneT = 0.0f;
     netDeaths++;
-    hudFxPlayerDied(std::string());     // kill feed line + streak reset
+    hudFxPlayerDied(trav.takeCause());     // kill feed line + streak reset ("FELL" from a kill volume, else empty)
     player.deathTimer = 0;
     state = ST_DEAD;
     captureMouse(false);
@@ -2184,6 +2193,7 @@ void Game::updateWaves(float dt) {
 }
 
 void Game::updateTimers(float dt) {
+    pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     player.lastDamage += dt;
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);
     player.shake = std::max(0.0f, player.shake - dt * 1.35f);

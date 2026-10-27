@@ -155,7 +155,7 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
     bool hit = false;
     for (auto& b : colliders) {
         float t0, t1;
-        if (rayAABB(ro, rd, b, t0, t1)) {
+        if (!(b.flags & CF_NO_BULLET) && rayAABB(ro, rd, b, t0, t1)) {
             if (t0 > 0.001f && t0 < best) {
                 best = t0;
                 hit = true;
@@ -181,7 +181,7 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
     return hit;
 }
 
-bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit) const {
+bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit, unsigned char skip) const {
     const CollisionGrid& g = colGrid;
     float best = maxT;
     bool hit = false;
@@ -190,6 +190,7 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
     auto testItem = [&](int id) {
         if (id < nb) {
             const AABB& b = colliders[id];
+            if (b.flags & skip) return;
             float t0, t1;
             if (rayAABB(ro, rd, b, t0, t1) && t0 > 0.001f && t0 < best) {
                 best = t0;
@@ -289,7 +290,7 @@ bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
     if (lim <= 0.001f) return true;
     float t;
     Vec3 n;
-    return !rayWorldGrid(a, d, lim, t, n, true);
+    return !rayWorldGrid(a, d, lim, t, n, true, CF_NO_VISION);
 }
 
 // Melee gate. The AI used to compare only flat distances, so a zombie standing at the foot of a
@@ -485,9 +486,10 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, 
         coord += d;
         for (int k = 0; k < n; k++) {
             int id = ids[k];
-            float mnx, mxx, mnz, mxz, top, bottom;
+            float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
             if (id < nb) {
                 const AABB& b = colliders[id];
+                if (b.flags) { if (b.flags & CF_NO_PLAYER) continue; if ((b.flags & CF_DEBRIS) && b.mx.y - b.mn.y <= DEBRIS_MAX_H) sh = std::max(stepH, DEBRIS_STEP); }
                 mnx = b.mn.x; mxx = b.mx.x; mnz = b.mn.z; mxz = b.mx.z; top = b.mx.y; bottom = b.mn.y;
             } else {
                 const Ramp& r = ramps[id - nb];
@@ -497,7 +499,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, 
                 if (!rampSurface(r, pos.x, pos.z, radius, hHi, hLo)) continue;
                 top = hHi;
             }
-            if (top <= pos.y + stepH || bottom >= pos.y + height) continue;
+            if (top <= pos.y + sh || bottom >= pos.y + height) continue;
             float cx = clampf(pos.x, mnx, mxx);
             float cz = clampf(pos.z, mnz, mxz);
             float dx = pos.x - cx;
@@ -522,8 +524,8 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, 
 }
 
 void Game::clampToWorld(Vec3& p) const {
-    p.x = clampf(p.x, -34.9f, 34.9f);
-    p.z = clampf(p.z, -34.9f, 34.9f);
+    p.x = clampf(p.x, bounds.minX + 1.1f, bounds.maxX - 1.1f);   // default bounds +-36 -> +-34.9
+    p.z = clampf(p.z, bounds.minZ + 1.1f, bounds.maxZ - 1.1f);
 }
 
 float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH) const {
@@ -537,6 +539,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
         int id = ids[k];
         if (id < nb) {
             const AABB& b = colliders[id];
+            if (b.flags & CF_NO_PLAYER) continue;
             if (b.mx.y <= best || b.mx.y > limit) continue;
             float dx = x - clampf(x, b.mn.x, b.mx.x);
             float dz = z - clampf(z, b.mn.z, b.mx.z);
@@ -566,6 +569,7 @@ float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
         int id = ids[k];
         if (id >= nb) continue;   // ramps have no underside
         const AABB& b = colliders[id];
+        if (b.flags & CF_NO_PLAYER) continue;
         if (b.mn.y < y + 0.02f || b.mn.y >= best) continue;
         float dx = x - clampf(x, b.mn.x, b.mx.x);
         float dz = z - clampf(z, b.mn.z, b.mx.z);
@@ -666,6 +670,7 @@ int Game::surfaceAt(const Vec3& hitPos) const {
 }
 
 int Game::stepSoundAt(const Vec3& feet) const {
+    { int ws; if (!trav.waters.empty() && trav.waterStepSound(feet, ws)) return ws; }   // traversal.h water plane with its own step sound
     switch (surfaceKindAt(feet)) {
         case SURF_METAL:    return SND_STEP_METAL;
         case SURF_WOOD:     return SND_STEP_WOOD;
@@ -684,9 +689,10 @@ bool Game::circleBlocked(float x, float z, float y, float radius, float height, 
     const int nb = colGrid.nBoxes;
     for (int k = 0; k < n; k++) {
         int id = ids[k];
-        float mnx, mxx, mnz, mxz, top, bottom;
+        float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
         if (id < nb) {
             const AABB& b = colliders[id];
+            if (b.flags) { if (b.flags & CF_NO_PLAYER) continue; if ((b.flags & CF_DEBRIS) && b.mx.y - b.mn.y <= DEBRIS_MAX_H) sh = std::max(stepH, DEBRIS_STEP); }
             mnx = b.mn.x; mxx = b.mx.x; mnz = b.mn.z; mxz = b.mx.z; top = b.mx.y; bottom = b.mn.y;
         } else {
             const Ramp& r = ramps[id - nb];
@@ -696,7 +702,7 @@ bool Game::circleBlocked(float x, float z, float y, float radius, float height, 
             if (!rampSurface(r, x, z, radius, hHi, hLo)) continue;
             top = hHi;
         }
-        if (top <= y + stepH || bottom >= y + height) continue;
+        if (top <= y + sh || bottom >= y + height) continue;
         float dx = x - clampf(x, mnx, mxx), dz = z - clampf(z, mnz, mxz);
         if (dx * dx + dz * dz < radius * radius) return true;
     }

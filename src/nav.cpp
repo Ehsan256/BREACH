@@ -5,15 +5,23 @@
 #include <queue>
 #include <algorithm>
 
-constexpr int NavGrid::DIM;
 constexpr int NavGrid::MAXL;
 
 static const int NDX[8] = {1, -1, 0, 0, 1, 1, -1, -1};
 static const int NDZ[8] = {0, 0, 1, -1, 1, -1, 1, -1};
 
+void NavGrid::configure(const WorldBounds& b) {
+    ext = b;
+    originX = std::floor((b.minX - 1.0f) / CELL) * CELL;
+    originZ = std::floor((b.minZ - 1.0f) / CELL) * CELL;
+    dimX = std::max(8, (int)std::ceil((b.maxX + 1.0f - originX) / CELL - 1e-4f));
+    dimZ = std::max(8, (int)std::ceil((b.maxZ + 1.0f - originZ) / CELL - 1e-4f));
+}
+
 void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& rampList, float inflate, float stepHeight,
                     float bodyHeight, GroundFn groundFn, BlockFn blockFn) {
-    const int NC = DIM * DIM;
+    configure(ext);
+    const int NC = dimX * dimZ;
     blk.assign((size_t)NC, 1);
     nLay.assign((size_t)NC, 0);
     lay.assign((size_t)NC * MAXL, 0.0f);
@@ -28,16 +36,23 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
     gfn = groundFn;
     bfn = blockFn;
 
-    auto cellX = [](int cx) { return ORIGIN + (cx + 0.5f) * CELL; };
+    auto cellX = [&](int cx) { return originX + (cx + 0.5f) * CELL; };
+    auto cellZ = [&](int cz) { return originZ + (cz + 0.5f) * CELL; };
     // center-in-rect cell range
-    auto crange = [](float lo, float hi, int& c0, int& c1) {
-        c0 = std::max(0, (int)std::ceil((lo - ORIGIN) / CELL - 0.5f));
-        c1 = std::min(DIM - 1, (int)std::floor((hi - ORIGIN) / CELL - 0.5f));
+    auto crange = [&](float lo, float hi, int& c0, int& c1) {
+        c0 = std::max(0, (int)std::ceil((lo - originX) / CELL - 0.5f));
+        c1 = std::min(dimX - 1, (int)std::floor((hi - originX) / CELL - 0.5f));
     };
-    std::vector<unsigned char> outer((size_t)NC, 0);   // keep clear of the ring clampToWorld forbids (world is +-34.9)
-    for (int cz = 0; cz < DIM; cz++)
-        for (int cx = 0; cx < DIM; cx++)
-            if (std::fabs(cellX(cx)) > 34.6f || std::fabs(cellX(cz)) > 34.6f) outer[idx(cx, cz)] = 1;
+    auto crangeZ = [&](float lo, float hi, int& c0, int& c1) {
+        c0 = std::max(0, (int)std::ceil((lo - originZ) / CELL - 0.5f));
+        c1 = std::min(dimZ - 1, (int)std::floor((hi - originZ) / CELL - 0.5f));
+    };
+    std::vector<unsigned char> outer((size_t)NC, 0);   // keep clear of the ring clampToWorld forbids (world is bounds -1.1)
+    for (int cz = 0; cz < dimZ; cz++)
+        for (int cx = 0; cx < dimX; cx++) {
+            float x = cellX(cx), z = cellZ(cz);
+            if (x < ext.minX + 1.4f || x > ext.maxX - 1.4f || z < ext.minZ + 1.4f || z > ext.maxZ - 1.4f) outer[idx(cx, cz)] = 1;
+        }
 
     // ---- 1. candidate surface heights per cell: ground, box tops under the cell centre, ramp surfaces
     const int CAND = 12;
@@ -53,7 +68,7 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
         // walker standing on the node is really over the tread, not hanging off its side
         float shx = (b.mx.x - b.mn.x) >= 0.9f ? SUPPORT_SHRINK : 0.0f, shz = (b.mx.z - b.mn.z) >= 0.9f ? SUPPORT_SHRINK : 0.0f;
         crange(b.mn.x + shx, b.mx.x - shx, cx0, cx1);
-        crange(b.mn.z + shz, b.mx.z - shz, cz0, cz1);
+        crangeZ(b.mn.z + shz, b.mx.z - shz, cz0, cz1);
         for (int cz = cz0; cz <= cz1; cz++)
             for (int cx = cx0; cx <= cx1; cx++) if (!outer[idx(cx, cz)]) addCand(idx(cx, cz), b.mx.y);
     }
@@ -66,9 +81,9 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
         int cx0, cx1, cz0, cz1;
         float rsx = (r.dir < 2) ? 0.0f : SUPPORT_SHRINK, rsz = (r.dir < 2) ? SUPPORT_SHRINK : 0.0f;       // keep ramp nodes off the side walls (across axis only)
         crange(r.bounds.mn.x + rsx, r.bounds.mx.x - rsx, cx0, cx1);
-        crange(r.bounds.mn.z + rsz, r.bounds.mx.z - rsz, cz0, cz1);
+        crangeZ(r.bounds.mn.z + rsz, r.bounds.mx.z - rsz, cz0, cz1);
         for (int cz = cz0; cz <= cz1; cz++)
-            for (int cx = cx0; cx <= cx1; cx++) if (!outer[idx(cx, cz)]) addCand(idx(cx, cz), rampSurf(r, cellX(cx), cellX(cz)));
+            for (int cx = cx0; cx <= cx1; cx++) if (!outer[idx(cx, cz)]) addCand(idx(cx, cz), rampSurf(r, cellX(cx), cellZ(cz)));
     }
 
     // ---- 2. merge candidates within one step of each other (a walker takes the highest reachable) and store ascending
@@ -99,11 +114,11 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
         if (b.mx.y < 0.05f) continue;
         int cx0, cx1, cz0, cz1;
         crange(b.mn.x - inflate - OVERHEAD_EXTRA, b.mx.x + inflate + OVERHEAD_EXTRA, cx0, cx1);
-        crange(b.mn.z - inflate - OVERHEAD_EXTRA, b.mx.z + inflate + OVERHEAD_EXTRA, cz0, cz1);
+        crangeZ(b.mn.z - inflate - OVERHEAD_EXTRA, b.mx.z + inflate + OVERHEAD_EXTRA, cz0, cz1);
         for (int cz = cz0; cz <= cz1; cz++)
             for (int cx = cx0; cx <= cx1; cx++) {
                 int c = idx(cx, cz);
-                float px = cellX(cx), pz = cellX(cz);
+                float px = cellX(cx), pz = cellZ(cz);
                 float dx = std::max(b.mn.x - px, std::max(0.0f, px - b.mx.x));       // distance from the cell centre to the box (0 inside)
                 float dz = std::max(b.mn.z - pz, std::max(0.0f, pz - b.mx.z));
                 for (int l = 0; l < nLay[c]; l++) {
@@ -118,11 +133,11 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
     for (const NavRamp& r : rampList) {
         int cx0, cx1, cz0, cz1;
         crange(r.bounds.mn.x - inflate, r.bounds.mx.x + inflate, cx0, cx1);
-        crange(r.bounds.mn.z - inflate, r.bounds.mx.z + inflate, cz0, cz1);
+        crangeZ(r.bounds.mn.z - inflate, r.bounds.mx.z + inflate, cz0, cz1);
         for (int cz = cz0; cz <= cz1; cz++)
             for (int cx = cx0; cx <= cx1; cx++) {
                 int c = idx(cx, cz);
-                float px = clampf(cellX(cx), r.bounds.mn.x, r.bounds.mx.x), pz = clampf(cellX(cz), r.bounds.mn.z, r.bounds.mx.z);
+                float px = clampf(cellX(cx), r.bounds.mn.x, r.bounds.mx.x), pz = clampf(cellZ(cz), r.bounds.mn.z, r.bounds.mx.z);
                 float surf = rampSurf(r, px, pz);
                 for (int l = 0; l < nLay[c]; l++) {
                     float h = lay[(size_t)c * MAXL + l];
@@ -138,7 +153,7 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
             for (int l = 0; l < nLay[c]; l++) {
                 size_t li = (size_t)c * MAXL + l;
                 if (!okL[li]) continue;
-                if (blockFn(cellX(c % DIM), cellX(c / DIM), lay[li])) { okL[li] = 0; dropped++; }
+                if (blockFn(cellX(c % dimX), cellZ(c / dimX), lay[li])) { okL[li] = 0; dropped++; }
             }
         logLine("NavGrid: %d nodes dropped because the physical hull does not fit there", dropped);
     }
@@ -155,9 +170,9 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
 
     // ---- 4. edges
     auto computeEdge = [&](int cell, int l, int k) -> unsigned char {
-        int cx = cell % DIM, cz = cell / DIM;
+        int cx = cell % dimX, cz = cell / dimX;
         int nx = cx + NDX[k], nz = cz + NDZ[k];
-        if (nx < 0 || nz < 0 || nx >= DIM || nz >= DIM) return 255;
+        if (nx < 0 || nz < 0 || nx >= dimX || nz >= dimZ) return 255;
         int nc2 = idx(nx, nz);
         int cnt = nLay[nc2];
         if (!cnt) return 255;
@@ -175,7 +190,7 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
             // slopes / steps: replay the walk with the real collision tests (blocked by a tall tread beside the path,
             // a stair side wall, ... is exactly what stalls an enemy); flat moves between free cells need no check
             float y = h;
-            float ax = cellX(cx), az = cellX(cz), bx = cellX(nx), bz = cellX(nz);
+            float ax = cellX(cx), az = cellZ(cz), bx = cellX(nx), bz = cellZ(nz);
             int ns = (NDX[k] != 0 && NDZ[k] != 0) ? 9 : 6;           // ~8 cm steps, like a few frames of walking
             for (int s = 1; s <= ns; s++) {
                 float t = (float)s / ns;
@@ -212,7 +227,7 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
                 for (int k = 0; k < 8; k++) {
                     unsigned char d = eDest[(size_t)n * 8 + k];
                     if (d == 255) continue;
-                    int m = nodeOf(idx(cell % DIM + NDX[k], cell / DIM + NDZ[k]), d);
+                    int m = nodeOf(idx(cell % dimX + NDX[k], cell / dimX + NDZ[k]), d);
                     int a = find(n), b = find(m);
                     if (a != b) uf[a] = b;
                 }
@@ -228,6 +243,12 @@ int NavGrid::blockedCount() const {
     return n;
 }
 
+size_t NavGrid::memoryBytes() const {
+    return blk.capacity() + nLay.capacity() + lay.capacity() * sizeof(float) + eDest.capacity() + nearWall.capacity() +
+           gScore.capacity() * sizeof(float) + parent.capacity() * sizeof(int) + stamp.capacity() * sizeof(unsigned) +
+           closedV.capacity() + comp.capacity() * sizeof(int);
+}
+
 int NavGrid::upperNodeCount() const {
     int n = 0;
     for (size_t c = 0; c < nLay.size(); c++)
@@ -236,17 +257,17 @@ int NavGrid::upperNodeCount() const {
 }
 
 bool NavGrid::cellOf(float x, float z, int& cx, int& cz) const {
-    cx = (int)std::floor((x - ORIGIN) / CELL);
-    cz = (int)std::floor((z - ORIGIN) / CELL);
-    return cx >= 0 && cz >= 0 && cx < DIM && cz < DIM;
+    cx = (int)std::floor((x - originX) / CELL);
+    cz = (int)std::floor((z - originZ) / CELL);
+    return cx >= 0 && cz >= 0 && cx < dimX && cz < dimZ;
 }
 
 Vec3 NavGrid::cellCenter(int cx, int cz) const {
-    return Vec3(ORIGIN + (cx + 0.5f) * CELL, 0, ORIGIN + (cz + 0.5f) * CELL);
+    return Vec3(originX + (cx + 0.5f) * CELL, 0, originZ + (cz + 0.5f) * CELL);
 }
 
 bool NavGrid::blockedCell(int cx, int cz) const {
-    if (cx < 0 || cz < 0 || cx >= DIM || cz >= DIM) return true;
+    if (cx < 0 || cz < 0 || cx >= dimX || cz >= dimZ) return true;
     return blk[idx(cx, cz)] != 0;
 }
 
@@ -283,8 +304,8 @@ bool NavGrid::blockedAt(float x, float z, float y) const {
 bool NavGrid::nearestFree(const Vec3& p, Vec3& out, int maxRing) const {
     int cx, cz;
     if (!cellOf(p.x, p.z, cx, cz)) {
-        cx = clampInt((int)std::floor((p.x - ORIGIN) / CELL), 0, DIM - 1);
-        cz = clampInt((int)std::floor((p.z - ORIGIN) / CELL), 0, DIM - 1);
+        cx = clampInt((int)std::floor((p.x - originX) / CELL), 0, dimX - 1);
+        cz = clampInt((int)std::floor((p.z - originZ) / CELL), 0, dimZ - 1);
     }
     if (!blk.empty()) {
         int l = layerNear(idx(cx, cz), p.y, 1.3f);
@@ -297,7 +318,7 @@ bool NavGrid::nearestFree(const Vec3& p, Vec3& out, int maxRing) const {
             for (int dx = -r; dx <= r; dx++) {
                 if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
                 int x = cx + dx, z = cz + dz;
-                if (x < 0 || z < 0 || x >= DIM || z >= DIM) continue;
+                if (x < 0 || z < 0 || x >= dimX || z >= dimZ) continue;
                 int l = layerNear(idx(x, z), p.y, 1.3f);
                 if (l < 0) continue;
                 Vec3 c = cellCenter(x, z);
@@ -390,8 +411,8 @@ bool NavGrid::resolve(const Vec3& p, int maxRing, int& node, Vec3& pt, int wantC
     int cx, cz;
     bool inside = cellOf(p.x, p.z, cx, cz);
     if (!inside) {
-        cx = clampInt((int)std::floor((p.x - ORIGIN) / CELL), 0, DIM - 1);
-        cz = clampInt((int)std::floor((p.z - ORIGIN) / CELL), 0, DIM - 1);
+        cx = clampInt((int)std::floor((p.x - originX) / CELL), 0, dimX - 1);
+        cz = clampInt((int)std::floor((p.z - originZ) / CELL), 0, dimZ - 1);
     }
     for (int pass = 0; pass < (wantComp >= 0 ? 2 : 1); pass++) {
         bool useComp = wantComp >= 0 && pass == 0;
@@ -411,7 +432,7 @@ bool NavGrid::resolve(const Vec3& p, int maxRing, int& node, Vec3& pt, int wantC
                 for (int dx = -r; dx <= r; dx++) {
                     if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
                     int x = cx + dx, z = cz + dz;
-                    if (x < 0 || z < 0 || x >= DIM || z >= DIM) continue;
+                    if (x < 0 || z < 0 || x >= dimX || z >= dimZ) continue;
                     int c = idx(x, z);
                     int l = -1;
                     float bd = 1.3f;
@@ -435,7 +456,7 @@ int NavGrid::reachableUpper(const Vec3& from) const {
     int s;
     Vec3 pt;
     if (!resolve(from, 10, s, pt)) return 0;
-    std::vector<unsigned char> seen((size_t)DIM * DIM * MAXL, 0);
+    std::vector<unsigned char> seen((size_t)dimX * dimZ * MAXL, 0);
     std::vector<int> stack;
     stack.push_back(s);
     seen[s] = 1;
@@ -445,7 +466,7 @@ int NavGrid::reachableUpper(const Vec3& from) const {
         stack.pop_back();
         int cell = n / MAXL;
         if (lay[n] > 1.0f) upper++;
-        int cx = cell % DIM, cz = cell / DIM;
+        int cx = cell % dimX, cz = cell / dimX;
         for (int k = 0; k < 8; k++) {
             unsigned char d = eDest[(size_t)n * 8 + k];
             if (d == 255) continue;
@@ -463,21 +484,21 @@ std::vector<NavGrid::Spot> NavGrid::reachableSpots(const Vec3& from) const {
     int s;
     Vec3 pt;
     if (!resolve(from, 10, s, pt)) return res;
-    std::vector<unsigned char> seen((size_t)DIM * DIM * MAXL, 0);
+    std::vector<unsigned char> seen((size_t)dimX * dimZ * MAXL, 0);
     std::vector<int> stack;
     stack.push_back(s);
     seen[s] = 1;
     struct Acc { float x = 0, y = 0, z = 0; int n = 0; };
-    std::vector<Acc> acc((size_t)(DIM / 8 + 1) * (DIM / 8 + 1) * 24);
+    std::vector<Acc> acc((size_t)(dimX / 8 + 1) * (dimZ / 8 + 1) * 24);
     while (!stack.empty()) {
         int n = stack.back();
         stack.pop_back();
         int cell = n / MAXL;
-        int cx = cell % DIM, cz = cell / DIM;
+        int cx = cell % dimX, cz = cell / dimX;
         float h = lay[n];
         if (h > 1.0f) {
             int hb = std::min(23, (int)(h * 2.0f));
-            Acc& a = acc[((size_t)(cz / 8) * (DIM / 8 + 1) + (cx / 8)) * 24 + hb];
+            Acc& a = acc[((size_t)(cz / 8) * (dimX / 8 + 1) + (cx / 8)) * 24 + hb];
             Vec3 c = cellCenter(cx, cz);
             a.x += c.x; a.z += c.z; a.y += h; a.n++;
         }
@@ -516,7 +537,7 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
     }
 
     int gcell = goalI / MAXL;
-    int gx = gcell % DIM, gz = gcell / DIM;
+    int gx = gcell % dimX, gz = gcell / dimX;
 
     curStamp++;
     if (curStamp == 0xFFFFFFFFu) { std::fill(stamp.begin(), stamp.end(), 0u); curStamp = 1; }
@@ -532,7 +553,7 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
     };
 
     int scell = startI / MAXL;
-    int sx = scell % DIM, sz = scell / DIM;
+    int sx = scell % dimX, sz = scell / dimX;
     gScore[startI] = 0;
     parent[startI] = -1;
     stamp[startI] = curStamp;
@@ -555,12 +576,12 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
         if (cur == goalI) { found = true; break; }
         {
             int cc0 = cur / MAXL;
-            float sc = heur(cc0 % DIM, cc0 / DIM) + 0.5f * std::fabs(lay[cur] - goalH);
+            float sc = heur(cc0 % dimX, cc0 / dimX) + 0.5f * std::fabs(lay[cur] - goalH);
             if (sc < bestScore) { bestScore = sc; bestNode = cur; }
         }
         if (expanded > LIMIT) break;
         int cell = cur / MAXL;
-        int cx = cell % DIM, cz = cell / DIM;
+        int cx = cell % dimX, cz = cell / dimX;
         float ch = lay[cur];
         for (int k = 0; k < 8; k++) {
             unsigned char d = eDest[(size_t)cur * 8 + k];
@@ -587,7 +608,7 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
         if (bestNode < 0 || bestNode == startI) return false;
         goalI = bestNode;                              // unreachable goal: walk to the closest reachable point instead
         int bc = goalI / MAXL;
-        Vec3 cc = cellCenter(bc % DIM, bc / DIM);
+        Vec3 cc = cellCenter(bc % dimX, bc / dimX);
         endPt = Vec3(cc.x, lay[goalI], cc.z);
         partialPath = true;
     }
@@ -596,7 +617,7 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
     std::vector<Vec3> pts;
     for (int c = goalI; c != -1; c = parent[c]) {
         int cell = c / MAXL;
-        Vec3 cc = cellCenter(cell % DIM, cell / DIM);
+        Vec3 cc = cellCenter(cell % dimX, cell / dimX);
         pts.push_back(Vec3(cc.x, lay[c], cc.z));
     }
     std::reverse(pts.begin(), pts.end());
@@ -621,12 +642,16 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
 void Game::buildNavGrid() {
     std::vector<NavRamp> rb;
     for (const Ramp& r : ramps) rb.push_back(NavRamp{r.bounds(), r.pos.y, r.rise, r.dir});
-    nav.build(colliders, rb, 0.42f, 0.5f, 2.1f,       // body height 2.1: hull 1.82 + margin for the next riser / ramp slope under the circle
+    nav.ext = bounds;
+    const std::vector<AABB>* navBoxes = &colliders;
+    std::vector<AABB> navFiltered;
+    for (const AABB& b : colliders) if (b.flags & CF_NO_NAV) { for (const AABB& c : colliders) if (!(c.flags & CF_NO_NAV)) navFiltered.push_back(c); navBoxes = &navFiltered; break; }   // traversal.h: CF_NO_NAV colliders are invisible to the planner (zero cost when none is flagged)
+    nav.build(*navBoxes, rb, 0.42f, 0.5f, 2.1f,       // body height 2.1: hull 1.82 + margin for the next riser / ramp slope under the circle
               [this](float x, float z, float y) { return groundHeightAt(x, z, 0.34f, y, 0.5f); },
               [this](float x, float z, float y) { return circleBlocked(x, z, y, 0.34f, 1.82f, 0.5f); });
     int upReach = nav.reachableUpper(playerSpawn);
     logLine("NavGrid built: %dx%d cells (%.2fm), %d ground-blocked, %d nodes (%d above 1m, %d reachable from spawn), %d colliders",
-            NavGrid::DIM, NavGrid::DIM, NavGrid::CELL, nav.blockedCount(), nav.nodeCount(), nav.upperNodeCount(), upReach,
+            nav.dimX, nav.dimZ, NavGrid::CELL, nav.blockedCount(), nav.nodeCount(), nav.upperNodeCount(), upReach,
             (int)colliders.size());
 }
 

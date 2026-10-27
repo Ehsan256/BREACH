@@ -48,6 +48,8 @@
 
 static const float STEP_HEIGHT = 0.5f;        // max step-up for walking entities
 static const float AIR_STEP_HEIGHT = 0.12f;   // mantle tolerance while airborne
+static const float DEBRIS_MAX_H = 0.45f;      // CF_DEBRIS colliders up to this tall never block a walker, grounded or airborne (traversal.h)
+static const float DEBRIS_STEP = 0.46f;
 
 struct Ramp {
     Vec3 pos;            // x/z centre of the footprint, y = low edge height

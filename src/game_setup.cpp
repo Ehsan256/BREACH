@@ -327,6 +327,7 @@ void Game::applyGfxQuality() {
     if (!shadow.create(sz)) {
         if (!shadow.create(sz > 1024 ? sz / 2 : 512)) logLine("shadow map failed");
     }
+    shadowBaseSize = shadow.size; updateShadowVP();      // big maps grow the shadow map (game_level.cpp)
     if (postEnabled && post.sceneFbo == 0 && width > 0 && height > 0) {
         if (post.init(width, height)) post.enabled = true;
         else { postEnabled = false; logLine("post init failed"); }
@@ -364,9 +365,7 @@ bool Game::initResources() {
     buildEnemyFaceAssets();
 
 
-    Mat4 lightView = Mat4::lookAt(Vec3(0, 0, -4) + sunDir * 90.0f, Vec3(0, 0, -4), Vec3(0, 1, 0));
-    Mat4 lightProj = Mat4::ortho(-58, 58, -58, 58, 1.0f, 220.0f);
-    shadowVP = lightProj * lightView;
+    updateShadowVP();
     applyGfxQuality();
 
     if (!hud.initialized && !hud.init()) { logLine("HUD init failed"); return false; }
@@ -441,7 +440,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         return q == std::string::npos ? def : atoi(cmd.c_str() + q + strlen(key));
     };
     gameMode = (GameMode)clampInt(numArg("--mode ", 0), 0, MODE_COUNT - 1);
-    mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, MAP_COUNT - 1);
+    mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     faceArg = numArg("--face ", -1);
@@ -645,6 +644,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         extern int runMapTests(Game&);
         return runMapTests(*this) ? 1 : 0;
     }
+    if (cmdline && strstr(cmdline, "--traveltest")) {   // headless ladder / kill volume / collider flag / water / debris test (traversal.cpp)
+        return runTraversalTests() ? 1 : 0;
+    }
+    if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--stairtest")) {    // headless stair / landing test (stair_test.cpp), results in mw4.log
         extern int runStairTests(Game&);
         return runStairTests(*this) ? 1 : 0;

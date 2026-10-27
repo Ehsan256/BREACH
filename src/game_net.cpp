@@ -15,6 +15,7 @@ static std::string num(int v) {
 }
 
 void Game::respawnPlayer() {
+    if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     player.health = 100;
     player.armor = 0;
     player.lastDamage = 99;
@@ -33,6 +34,7 @@ void Game::respawnPlayer() {
         int t = net.myTeam();
         player.pos = t == 0 ? spawnPoints[0] : spawnPoints[1];       // per-map team spawns (applyMapSettings fills spawnPoints)
     }
+    if (pvpOn()) pvpApplyLocalSpawn();
     for (int i = 0; i < WEAPON_COUNT; i++) {
         weapons[i].mag = WEAPONS[i].magSize;
         weapons[i].reserve = WEAPONS[i].startReserve;

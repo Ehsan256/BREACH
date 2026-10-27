@@ -463,6 +463,10 @@ void Net::noteDeath(int id) {
     sendRelAll(netEncodeEV(e));
 }
 NetStats Net::stats() const { return m_stats; }
+void Net::sendPvp(const std::string& line, bool reliable) {
+    if (m_role != NET_HOST || m_peers.empty()) return;
+    if (reliable) sendRelAll(line); else sendAllPeers(line);
+}
 void Net::sendEvent(const NetEvent& e) { if (m_role == NET_HOST) sendRelAll(netEncodeEV(e)); }
 void Net::sendPickup(const NetPickup& p, bool reliable) {
     if (m_role != NET_HOST || m_peers.empty()) return;
@@ -668,6 +672,11 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (r && netDecodeK(line, cum, mask)) r->tx.onAck(cum, mask);
         return;
     }
+    if ((strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0) && m_role == NET_CLIENT) {
+        if (evPvp.size() >= 48) evPvp.erase(evPvp.begin());
+        evPvp.push_back(line);
+        return;
+    }
     if (strncmp(line, "EV ", 3) == 0 && m_role == NET_CLIENT) {
         NetEvent e;
         if (netDecodeEV(line, e)) { if (evReliable.size() >= 32) evReliable.erase(evReliable.begin()); evReliable.push_back(e); }
@@ -819,6 +828,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         int shooter = 0, target = 0, head = 0;
         float dmg = 0;
         if (sscanf(line, "HP %d %d %f %d", &shooter, &target, &dmg, &head) != 4) return;
+        if (hitGate && !hitGate(shooter, target, dmg, head != 0)) return;     // PvP: spawn protection / friendly fire
         if (target == m_id) {
             EvDamage ed;
             ed.dmg = dmg;
@@ -828,7 +838,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if (me) {
                 me->health = std::max(0.0f, me->health - dmg);
                 if (me->health <= 0.0f) {
-                    if (me->alive) noteDeath(me->id);
+                    if (me->alive) { noteDeath(me->id); if (killHook) killHook(shooter, me->id, head != 0); }
                     me->health = 0;
                     me->alive = false;
                 }
@@ -838,7 +848,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (sp && sp->team == tp->team) return;
+        if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
             tp->health = 0;
@@ -846,6 +856,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             tp->deaths++;
             if (sp) sp->kills++;
             noteDeath(tp->id);
+            if (killHook) killHook(shooter, tp->id, head != 0);
         }
         char msg[64];
         snprintf(msg, sizeof(msg), "DMG %d %f", target, dmg);

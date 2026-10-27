@@ -1,0 +1,159 @@
+#pragma once
+// PvP game modes (Team Deathmatch, Free-for-All, Domination): pure match logic, no GL / sockets / Game dependency, so it is unit testable.
+//
+//   * PvpRules  - the mode data of ONE map (spawn candidate lists, domination points, score / time limits, protection times).
+//                 A map's definition registers it with pvpRegisterRules(mapIndex, rules); pvpRulesForMap(mapIndex) returns nullptr for maps
+//                 without PvP data (all five current maps), which keeps their behaviour identical.
+//   * PvpMatch  - scores, kill credit, spawn protection, respawn queue, domination capture math, end of match, summary card.
+//   * pvpPickSpawn - spawn selection per the map pack ("Spawn selection"): reject enemy line of sight and the danger radius, score the rest
+//                 by distance to enemies / recent history, rotate between near-equal candidates, log + fall back when nothing is safe.
+//   * pvpEncode*/pvpDecode* - host-authoritative LAN sync lines ("PV" state snapshot, "PS" spawn assignment).
+// World coordinates are the engine's: X / Z ground plane, Y up (the map pack's X / Y top-down maps to X / Z).
+// Game glue (Game::pvp*) lives at the bottom of pvp.cpp.
+#include "math.h"
+#include <functional>
+#include <string>
+#include <vector>
+
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_COUNT };
+extern const char* const PVP_MODE_NAMES[PVP_COUNT];
+extern const char* const PVP_MODE_DESC[PVP_COUNT];
+static const int PVP_MAX_PLAYERS = 16;
+
+struct PvpSpawn { Vec3 pos; float yaw = 0; };
+struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
+
+struct PvpRules {
+    unsigned modeMask = 7;                          // bit per PvpMode this map supports (domination needs 3 points)
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200 };  // TDM team kills, FFA player kills, DOM team points
+    float timeLimit[PVP_COUNT] = { 600, 600, 600 };  // seconds, <= 0 = no limit
+    float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
+    float respawnDelay = 3.0f;
+    float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
+    float losRange = 70.0f;                         // enemy line of sight is only checked inside this distance
+    float eyeHeight = 1.6f;
+    float captureTime = 8.0f;                       // seconds for one player to swing a point from one team's side to the other's
+    float domTickSec = 5.0f; int domTickScore = 1;  // every owned point gives domTickScore each domTickSec
+    float domVertical = 3.5f;                       // |dy| allowed between a player and a capture volume's centre
+    std::vector<PvpSpawn> team[2];                  // spawn candidates per team
+    std::vector<PvpSpawn> ffa;                      // free-for-all candidates
+    std::vector<PvpSpawn> fallback;                 // used when no primary candidate is safe
+    std::vector<PvpPoint> points;                   // domination A / B / C
+    bool supports(int mode) const {
+        if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
+        if (mode == PVP_DOM && points.size() != 3) return false;
+        return true;
+    }
+};
+void pvpRegisterRules(int mapIndex, const PvpRules& r);
+void pvpClearRules(int mapIndex);
+const PvpRules* pvpRulesForMap(int mapIndex);        // nullptr = this map has no PvP data
+// Authoring check for a map's rules (counts, domination placement, mirrored travel times). pathTime(a, b) returns seconds of real travel
+// (default: straight line at 5 m/s); returns false and fills `err` on the first problem.
+bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<float(const Vec3&, const Vec3&)>& pathTime = nullptr);
+
+// ---- teams
+const char* pvpTeamName(int team);                   // "ALPHA" / "BRAVO" / "FFA"
+Vec4 pvpTeamColor(int team);                         // blue / orange / white
+
+// ---- spawn selection
+typedef std::function<bool(const Vec3&, const Vec3&)> PvpLosFn;   // true when the two points see each other
+struct PvpSpawnHistory { std::vector<Vec3> recent; unsigned rot = 0; };   // newest last, kept at 4 entries
+struct PvpSpawnResult {
+    int index = -1;            // index inside the list it came from (-1 = nothing to spawn at)
+    PvpSpawn spawn;
+    bool safe = false;         // no enemy LOS and outside the danger radius
+    bool fallback = false;     // taken from the fallback tier
+    float score = 0;
+    std::string note;          // non-empty when something was logged
+};
+PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::vector<Vec3>& enemies, const std::vector<Vec3>& friends,
+                            const PvpLosFn& los, PvpSpawnHistory& hist);
+
+// ---- match
+struct PvpPlayer {
+    int id = 0, team = 0;
+    std::string name;
+    bool alive = true, present = true;
+    int kills = 0, deaths = 0, score = 0, headshots = 0, shots = 0, hits = 0, objective = 0, teamKills = 0;
+    float damage = 0;
+    float protectUntil = 0;     // match time
+    float respawnAt = -1;       // match time when dead
+    Vec3 pos;
+};
+struct PvpPointState { int owner = -1; float progress = 0; int present[2] = { 0, 0 }; };   // progress +1 = team 0 side, -1 = team 1 side
+struct PvpEvent { enum { KILL, CAPTURE, NEUTRAL, RESPAWN, END } type = KILL; int a = 0, b = 0; bool head = false; };
+struct PvpRespawn { int id = 0; PvpSpawnResult spawn; };
+
+struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false; int killerScore = 0; };
+
+struct PvpRow {
+    int id = 0, team = 0, kills = 0, deaths = 0, score = 0, accuracy = -1, headshotPct = -1, damage = 0, objective = 0;
+    std::string name;
+    bool mvp = false, winnerSide = false;
+};
+struct PvpSummary {
+    int mode = 0, winnerTeam = -1, winnerPlayer = -1, mvpId = -1;
+    bool draw = false;
+    int teamScore[2] = { 0, 0 };
+    float duration = 0;
+    std::vector<PvpRow> rows;                  // sorted: winning side first, then score, kills, fewer deaths
+    std::string headline;                      // "ALPHA WINS" / "DRAW" / "<name> WINS"
+};
+
+struct PvpSnapshot {                           // what the host broadcasts ("PV")
+    int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
+    float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
+    struct Pt { int owner = -1; float progress = 0; };
+    std::vector<Pt> pts;
+    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0; };
+    std::vector<Pl> pl;
+};
+
+struct PvpMatch {
+    const PvpRules* rules = nullptr;
+    int mode = PVP_TDM;
+    bool active = false, over = false;
+    int winnerTeam = -1, winnerPlayer = -1;    // -1 = none / draw
+    float t = 0, timeLeft = 0;
+    int teamScore[2] = { 0, 0 };
+    std::vector<PvpPlayer> pl;
+    std::vector<PvpPointState> pts;
+    PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
+    std::vector<PvpEvent> events;              // drained by the caller
+    float domAcc = 0;
+
+    bool start(const PvpRules& r, int mode);   // false when the map does not support the mode
+    PvpPlayer* find(int id);
+    const PvpPlayer* find(int id) const;
+    PvpPlayer& addPlayer(int id, int team, const std::string& name);   // team < 0 = balance (ignored in FFA)
+    void removePlayer(int id);
+    bool teamMode() const { return mode != PVP_FFA; }
+    bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const { return a.id == b.id || (teamMode() && a.team == b.team); }
+    bool isProtected(int id) const;
+    bool canDamage(int attacker, int victim) const;       // alive, not friendly, victim not under spawn protection
+    void noteFire(int id, bool hit, bool head);           // shots / hits / headshots; the first shot ends spawn protection
+    void noteDamage(int id, float dmg) { if (PvpPlayer* p = find(id)) p->damage += dmg; }
+    void setStats(int id, int shots, int hits, int headshots);   // absolute (LAN peers report running totals)
+    void setPos(int id, const Vec3& p) { if (PvpPlayer* q = find(id)) q->pos = p; }
+    PvpKillResult kill(int killer, int victim, bool head);   // killer < 0 or == victim = suicide / world
+    std::vector<PvpRespawn> tick(float dt, const PvpLosFn& los);   // time limit, domination, respawn queue
+    void tickDomination(float dt);
+    void checkEnd();
+    PvpRespawn spawnNow(int id, const PvpLosFn& los);     // choose a spawn, grant protection, mark alive
+    PvpSummary summary() const;
+    PvpSnapshot snapshot() const;
+    void apply(const PvpSnapshot& s);                     // client side
+    int leaderScore() const;
+};
+
+std::string pvpEncodeState(const PvpSnapshot& s);                               // "PV ..."
+bool pvpDecodeState(const char* line, PvpSnapshot& out);
+std::string pvpEncodeSpawn(int playerId, const PvpSpawn& sp, float protect);   // "PS id x y z yaw protectDeci"
+bool pvpDecodeSpawn(const char* line, int& playerId, PvpSpawn& sp, float& protect);
+
+std::string pvpEncodeKill(int killer, int victim, bool head);                  // "PK killer victim head" (kill feed on clients)
+bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head);
+
+class Game;
+int runPvpTests(Game& g);                                                // pvp_test.cpp, Breach.exe --pvptest --mute

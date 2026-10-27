@@ -147,9 +147,12 @@ struct Mat4 {
     }
 };
 
+// Per-collider pass-through flags (traversal.h): a set bit means "this collider does NOT stop that thing". 0 = solid for everything (default).
+enum ColFlag : unsigned char { CF_NO_PLAYER = 1, CF_NO_BULLET = 2, CF_NO_VISION = 4, CF_NO_NAV = 8, CF_DEBRIS = 16 };
 struct AABB {
     Vec3 mn, mx;
     int mat = -1;        // surface material (MatId) tag for footstep / impact sounds; -1 = unknown
+    unsigned char flags = 0;   // ColFlag bits (0 = blocks walkers, bullets, vision and nav)
     Vec3 center() const { return (mn + mx) * 0.5f; }
     Vec3 size() const { return mx - mn; }
     bool contains(const Vec3& p) const {

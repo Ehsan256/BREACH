@@ -1274,8 +1274,8 @@ void Game::aiDebugTick(float dt) {
         if (GetEnvironmentVariableA("MW4_NAVDUMP", buf, sizeof(buf)) > 0) {
             FILE* f = fopen("navdump.txt", "w");
             if (f) {
-                for (int cz = 0; cz < NavGrid::DIM; cz++) {
-                    for (int cx = 0; cx < NavGrid::DIM; cx++) {
+                for (int cz = 0; cz < nav.dimZ; cz++) {
+                    for (int cx = 0; cx < nav.dimX; cx++) {
                         Vec3 c = nav.cellCenter(cx, cz);
                         char ch = nav.blockedCell(cx, cz) ? '#' : '.';
                         for (auto& e : enemies) if (flatDist(e.pos, c) < 0.36f) ch = 'E';

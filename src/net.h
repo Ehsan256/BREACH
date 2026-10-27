@@ -2,6 +2,7 @@
 
 #include <winsock2.h>
 #include <string>
+#include <functional>
 #include <vector>
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
@@ -171,6 +172,12 @@ public:
     std::vector<EvClaim> evPickupClaims;             // host: reliable pickup claims
     std::vector<NetPickup> evPickupStates;           // client: spawn / refresh of host pickups
     std::vector<int> evPickupGone, evPickupGrants;   // client: removals / "you may take it"
+    // PvP (pvp.h): the host vetoes / credits hits through these hooks; "PV" state, "PS" spawn and "PK" kill lines ride to the clients
+    std::function<bool(int shooter, int target, float dmg, bool head)> hitGate;   // host: return false to ignore the hit (protection, friendly)
+    std::function<void(int killer, int victim, bool head)> killHook;              // host: a player died to another player's hit
+    std::vector<std::string> evPvp;                  // client: PvP lines from the host (bounded)
+    void sendPvp(const std::string& line, bool reliable);   // host -> all clients
+    void setFfa(bool on) { m_ffa = on; }             // free-for-all: team tags do not protect from friendly hits
     std::vector<NetEvent> evReliable;                // client: nuke / death / wave events (bounded)
     std::vector<NetDrop> evDrops;                    // client: drop spawn / refresh / remove / picked events
     std::vector<NetPU> repPU;                        // client: latest team active list
@@ -206,6 +213,7 @@ private:
     bool m_coop = true;
     int m_map = 0;
     int m_zombie = 0;
+    bool m_ffa = false;
     int m_status = NET_IDLE;
     std::string m_statusText;
     std::string m_name = "PLAYER";

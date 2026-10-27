@@ -15,7 +15,7 @@ enum RowId {
     RID_NONE = 0,
     RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT, RID_ARSENAL,
     RID_MODE, RID_MAP, RID_WEAPON, RID_DIFF, RID_HOSTILES, RID_DEPLOY, RID_BACK,
-    RID_ROLE, RID_ADDR, RID_LANMODE,
+    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE,
     RID_SENS, RID_INVERT, RID_RESETKEYS,
     RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
     RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_FPS,
@@ -229,7 +229,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     switch (mu.page) {
         case PG_PLAY:
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
-            add(RID_MAP, "MAP", MAP_NAMES[(int)mapIndex], KIND_CHOICE);
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE);
+            if (pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE);
@@ -243,7 +244,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if (netChoice == 2) av = joinIp.empty() ? "AUTO - SEARCH THE LAN" : joinIp + (((int)(gameTime * 2.0f) % 2) && mu.row == 2 ? "_" : "");
             add(RID_ADDR, "HOST ADDRESS", av, KIND_TEXT, 0, netChoice == 2);
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
-            add(RID_MAP, "MAP", MAP_NAMES[(int)mapIndex], KIND_CHOICE);
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE);
+            if (pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH", KIND_CHOICE);
@@ -319,7 +321,7 @@ void Game::menuAdjust(int id, int dir) {
     switch (id) {
         case RID_MODE: gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT); rehost(); break;
         case RID_MAP:
-            mapIndex = (MapId)(((int)mapIndex + dir + MAP_COUNT) % MAP_COUNT);
+            mapIndex = (MapId)mapMenuStep((int)mapIndex, dir);
             buildLevel();
             rehost();
             break;
@@ -328,6 +330,11 @@ void Game::menuAdjust(int id, int dir) {
         case RID_HOSTILES: hostilesEnabled = !hostilesEnabled; break;
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE: netMode = 1 - netMode; rehost(); break;
+        case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
+            const PvpRules* pr = pvpRulesForMap(mapIndex);
+            for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
+            break;
+        }
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
         case RID_QUALITY: g_set.quality = (g_set.quality + dir + 3) % 3; g_setDirty = true; applyVideoSettings(); break;
         case RID_AUTOSCALE: g_set.autoScale = !g_set.autoScale; g_setDirty = true; applyVideoSettings(); break;
@@ -967,6 +974,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_HOSTILES: desc = hostilesEnabled ? "HOSTILE FORCES ACTIVE" : "EMPTY COMPOUND - SHOOT RANGE ONLY"; break;
         case RID_ROLE: desc = "HOST A LAN MATCH OR JOIN ONE FOUND ON YOUR NETWORK"; break;
         case RID_ADDR: desc = "TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY - LEAVE EMPTY TO AUTO-FIND A LAN HOST"; break;
+        case RID_PVPMODE: desc = PVP_MODE_DESC[clampInt(pvpSel, 0, PVP_COUNT - 1)]; break;
         case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF"; break;
         case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
         case RID_SENS: desc = "MOUSE LOOK SPEED - AIMING DOWN SIGHTS SCALES IT AUTOMATICALLY"; break;

@@ -3,6 +3,7 @@
 // structural helpers (walls with openings, stairs, catwalks) and a library of rounded props.
 // Used by buildLevelStreet / buildLevelDock / buildLevelDesert.
 #include "game.h"
+#include "mapdef.h"
 #include <vector>
 
 struct LP {                 // lathe profile point
@@ -151,6 +152,18 @@ struct LevelKit {
     void column(Vec3 base, float h, float w, Vec3 color);                                // square concrete column with collider
     void slabWithHoles(int mat, float x0, float x1, float z0, float z1, float yTop, float thick, const std::vector<Vec4>& holes, Vec3 color, float uv = 3.0f);   // holes: x0,z0,x1,z1
 
+    // ---------- pack helpers (level_kit_ext.cpp). Yaw args use the matTY convention (same as crate / container / car).
+    struct Gap { float a, b; };                                   // run interval in metres from the start point
+    struct ShellOpening { int side; float a, b, y0, y1; };        // side 0:z0 edge 1:z1 edge 2:x0 edge 3:x1 edge; a,b = world coords along the edge
+    void fenceLine(Vec3 a, Vec3 b, float h, Vec3 color, const std::vector<Gap>& gaps = {}, bool collide = true);   // posts + rails (see-through look, solid collider per segment)
+    void chainlink(Vec3 a, Vec3 b, float h, const std::vector<Gap>& gaps = {}, bool collide = true);               // posts + top rail + wire lattice
+    void houseShell(float x0, float z0, float x1, float z1, float h, float thick, Vec3 color, const std::vector<ShellOpening>& ops, bool roof = false);
+    void awning(Vec3 base, int facing /*0:+x 1:-x 2:+z 3:-z, away from the wall*/, float w, float depth, float h, Vec3 color);   // visual only
+    void fuselage(Vec3 base, float yaw, float len, float dia, Vec3 color);                                          // hard-cover mass: several boxes, tight colliders
+    void scaffoldWalk(Vec3 a, Vec3 b, float width, Vec3 color);                                                     // a.y = deck top; poles to the ground, deck, rails
+    void sandbagCluster(Vec3 c, float yaw, int preset /*0 L-corner 1 U-nest 2 double straight*/);
+    void ladderVisual(Vec3 base, float height, int facing /*0:+x 1:-x 2:+z 3:-z: side the climber stands*/);        // rails + rungs, no collider
+
     // ---------- debug: flood-fill reachability from spawn (logs result)
     void validate(const char* name, const Vec3& spawn, const Vec3* enemySpawns, int enemyCount);
 };
@@ -159,5 +172,4 @@ Mat4 matTY(const Vec3& t, float yaw);                    // translation * rotati
 float lvNoise3(float x, float y, float z, unsigned seed);
 
 // Per-map metadata (E17 ambience ids, E18 map-select data). Ids only: the audio / menu code maps them to sounds and thumbnails.
-struct MapMeta { const char* ambienceId; const char* thumbKey; const char* blurb; const char* tags; };
 const MapMeta& mapMeta(int mapIndex);

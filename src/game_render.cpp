@@ -524,7 +524,7 @@ void Game::drawHUD(const Mat4& vp) {
 
     // match settings readout
     {
-        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + MAP_NAMES[(int)mapIndex] +
+        std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + mapDisplayName((int)mapIndex) +
                            "   " + DIFF_NAMES[(int)difficulty];
         if (!hostilesEnabled) info += "   NO HOSTILES";
         hud.text(fontSmall, sx, sy + 94, 0.44f, Vec4(0.62f, 0.66f, 0.62f, 0.9f), info);
@@ -727,6 +727,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
+    if (pvpOn()) { pvpDrawHud(); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
 
@@ -777,8 +778,10 @@ void Game::drawMinimap() {
     hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
     hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
 
+    const float mapSpan = std::max(bounds.width(), bounds.depth());      // square minimap, shorter axis centred (default 72 m)
+    const float padX = (mapSpan - bounds.width()) / mapSpan * ms * 0.5f, padZ = (mapSpan - bounds.depth()) / mapSpan * ms * 0.5f;
     auto M = [&](float wx, float wz) {
-        return Vec2(mx + (wx + 36.0f) / 72.0f * ms, my + (wz + 36.0f) / 72.0f * ms);
+        return Vec2(mx + (wx - bounds.minX) / mapSpan * ms + padX, my + (wz - bounds.minZ) / mapSpan * ms + padZ);
     };
 
     for (auto& b : colliders) {

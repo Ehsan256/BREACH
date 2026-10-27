@@ -10,6 +10,8 @@
 #include "settings.h"
 #include "revive.h"
 #include "hud_fx.h"
+#include "pvp.h"
+#include "traversal.h"
 
 #include <windows.h>
 #include <string>
@@ -34,7 +36,12 @@ static const char* MODE_DESC[MODE_COUNT] = {
     "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES"
 };
 static const char* DIFF_NAMES[DIFF_COUNT] = { "RECRUIT", "REGULAR", "VETERAN", "ELITE" };
-static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };
+static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };   // legacy; use mapDisplayName()
+// MapDef registry (mapdef.cpp). MAP_COUNT = the 5 shipped maps (menu cycle); the registry also holds hidden maps (MAP_GREYBOX = --map 5).
+enum { MAP_GREYBOX = MAP_COUNT };
+const char* mapDisplayName(int id);
+int mapDefCount();                         // all registered maps incl. hidden
+int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 static const int WEAPON_COUNT = 10;
 static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE" };
 
@@ -411,6 +418,7 @@ float rndRange(float a, float b);
 
 class Game {
 public:
+    friend struct MapDefAccess;            // mapdef.cpp / game_level.cpp: registry build functions reach the private level builders
     int run(HINSTANCE hInst, const char* cmdline);
     ~Game();
 
@@ -452,6 +460,24 @@ private:
     void updatePause(float dt);
     void drawPause();
     void drawScoreboard();
+    // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
+    PvpMatch pvpm;
+    PvpSpawn pvpSpawn;                     // spawn the match granted the local player
+    bool pvpGrant = false, pvpLastEnd = false;
+    float pvpSyncT = 0;
+    int pvpSel = 0;                        // menu: PvpMode to start on maps that have PvpRules
+    bool pvpOn() const { return pvpm.active; }
+    int  pvpLocalId() const;
+    bool pvpStart(int mode);               // false when the map has no PvpRules / does not support the mode
+    void pvpStop();
+    void pvpUpdate(float dt);              // per frame while playing (host / solo ticks the match, clients mirror it)
+    void pvpHandleKill(int killer, int victim, bool head);
+    void pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou);
+    void pvpSpawnLocal();
+    void pvpApplyLocalSpawn();             // from respawnPlayer
+    bool pvpLocalMayRespawn() const;
+    void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
+    void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     void syncNetBots();
     void netPushLocal();
     void netHandleEvents();
@@ -622,7 +648,9 @@ private:
     bool hasHeadroom(float x, float z, float radius, float feetY, float height, float stepH) const;
     void settleOnGround(Vec3& p, float radius, float dt) const;
     bool rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
-    bool rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit) const;
+    bool rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit, unsigned char skip = CF_NO_BULLET) const;   // skip: ColFlag bits a collider must NOT have to count
+    bool updateTraversal(float dt, float iz, bool crouch, bool jumpPressed);   // traversal.cpp: ladders, kill volumes, water (true = on a ladder this frame)
+    int runTraversalTests();          // traversal.cpp: --traversaltest
     void runCollisionTests();
     int runAllTests();                // alltests.cpp: --alltests runs every headless suite, returns #failed suites
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
@@ -849,9 +877,17 @@ private:
 
     std::vector<AABB> colliders;
     std::vector<Ramp> ramps;          // sloped wedges, see collision.h
+    Traversal trav;                   // ladders / kill volumes / water planes (traversal.h)
     CollisionGrid colGrid;
     bool colTest = false;             // --coltest
     NavGrid nav;
+    WorldBounds bounds;                 // playfield extents (default +-36 m); level builders call setMapBounds() to enlarge
+    int shadowBaseSize = 0;           // quality-chosen shadow map size; updateShadowVP scales it up for big maps
+    float shadowSpanM = 116.0f;
+    float shadowTexelCm = 0;          // shadow texel size in cm at the current fit (diagnostics)
+    void setMapBounds(float minX, float maxX, float minZ, float maxZ);   // nav/clamp/minimap/shadow follow (game_level.cpp)
+    void setPlayableBounds(float minX, float minZ, float maxX, float maxZ) { setMapBounds(minX - 1.0f, maxX + 1.0f, minZ - 1.0f, maxZ + 1.0f); }   // MapDef.bounds (walkable area; walls sit 1 m outside)
+    void updateShadowVP();
     bool aiDebug = false, aiDbgInit = false;
     float aiDbgT = 0;
     float difficultyAim = 1.0f, difficultyTactics = 1.0f;

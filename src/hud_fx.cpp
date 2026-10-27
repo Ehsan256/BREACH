@@ -709,12 +709,13 @@ void Game::drawHudFx(const Mat4& vp) {
             float x = L.x0;
             Vec4 kc = k.byYou ? withA(H_ACCENT, a) : Vec4(0.62f, 0.82f, 1.0f, a);
             if (k.killer == "EXPLOSION" || k.killer == "FALL") kc = Vec4(0.85f, 0.85f, 0.85f, a);
+            if (k.kTeam >= 0) kc = withA(pvpTeamColor(k.kTeam), a);      // PvP team colours
             small.push_back({&fontSmall, x, L.y, fs, kc, k.killer});
             x += L.wK + 10.0f * ui;
             if (L.wW > 0.0f) { small.push_back({&fontSmall, x, L.y, fs, Vec4(0.66f, 0.70f, 0.68f, a), "[" + k.weapon + "]"}); x += L.wW; }
             if (L.wHS > 0.0f) { small.push_back({&fontSmall, x, L.y, fs, Vec4(1.0f, 0.80f, 0.22f, a), "HS"}); x += L.wHS; }
             small.push_back({&fontSmall, x, L.y, fs, Vec4(0.6f, 0.62f, 0.6f, a), ">"});
-            small.push_back({&fontSmall, x + 16.0f * ui, L.y, fs, k.victimYou ? Vec4(1.0f, 0.42f, 0.36f, a) : Vec4(0.95f, 0.50f, 0.42f, a), k.victim});
+            small.push_back({&fontSmall, x + 16.0f * ui, L.y, fs, k.vTeam >= 0 ? withA(pvpTeamColor(k.vTeam), a) : (k.victimYou ? Vec4(1.0f, 0.42f, 0.36f, a) : Vec4(0.95f, 0.50f, 0.42f, a)), k.victim});
         }
     }
     // notices
@@ -851,7 +852,7 @@ void Game::drawScoreboard() {
 
     std::string mode = net.active() ? (net.coop() ? (gameMode == MODE_ZOMBIE ? "ZOMBIE CO-OP" : "LAN CO-OP") : "LAN TEAM DEATHMATCH") : MODE_NAMES[(int)gameMode];
     L(cName, py + 14.0f * ui, 0.74f * ui, H_WHITE, "SCOREBOARD");
-    std::string sub = mode + "   " + MAP_NAMES[(int)mapIndex] + "   " + DIFF_NAMES[(int)difficulty];
+    std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
     L(cName, py + 14.0f * ui + 34.0f * ui, 0.44f * ui, H_DIM, sub);
     {
         std::string right = (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + numS(wave) + "   TIME " + clockS(gameTime - h.runT0);
@@ -957,4 +958,96 @@ void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
         float a = last ? 0.95f : 0.65f * (1.0f - 0.6f * (float)i / (float)std::max(n, 1));
         hud.rect(sx - r, sy - r, r * 2.0f, r * 2.0f, Vec4(0.95f, 0.95f, 0.8f, a));
     }
+}
+
+
+// =====================================================================================================
+//  PvP (pvp.h): score / timer strip, domination points, end-of-match summary card
+// =====================================================================================================
+void Game::pvpDrawHud() {
+    if (!pvpm.active) return;
+    float W = (float)width, H = (float)height, cx = W * 0.5f;
+    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    std::vector<HfxText> small;
+    auto C = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x - fontSmall.measure(t, s) * 0.5f, y, s, c, t}); };
+    float y0 = 14.0f * ui;
+    int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
+    if (pvpm.teamMode()) {
+        hud.rect(cx - 130.0f * ui, y0, 260.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
+        hud.rect(cx - 130.0f * ui, y0, 4.0f * ui, 40.0f * ui, pvpTeamColor(0));
+        hud.rect(cx + 126.0f * ui, y0, 4.0f * ui, 40.0f * ui, pvpTeamColor(1));
+        C(cx - 70.0f * ui, y0 + 6.0f * ui, 0.74f * ui, pvpTeamColor(0), numS(pvpm.teamScore[0]));
+        C(cx + 70.0f * ui, y0 + 6.0f * ui, 0.74f * ui, pvpTeamColor(1), numS(pvpm.teamScore[1]));
+    } else {
+        hud.rect(cx - 90.0f * ui, y0, 180.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
+        const PvpPlayer* me = pvpm.find(pvpLocalId());
+        C(cx - 40.0f * ui, y0 + 6.0f * ui, 0.74f * ui, H_ACCENT, numS(me ? me->score : 0));
+        C(cx + 45.0f * ui, y0 + 10.0f * ui, 0.5f * ui, H_DIM, "BEST " + numS(std::max(0, pvpm.leaderScore())));
+    }
+    C(cx, y0 + 12.0f * ui, 0.5f * ui, H_WHITE, pvpm.rules && pvpm.rules->timeLimit[pvpm.mode] > 0 ? clockS(pvpm.timeLeft) : std::string("--:--"));
+    C(cx, y0 + 44.0f * ui, 0.4f * ui, H_DIM, std::string(PVP_MODE_NAMES[pvpm.mode]) + (limit > 0 ? "   LIMIT " + numS(limit) : std::string()));
+    // domination points
+    if (pvpm.mode == PVP_DOM) {
+        for (size_t i = 0; i < pvpm.pts.size(); i++) {
+            const PvpPointState& s = pvpm.pts[i];
+            float px = cx + ((float)i - 1.0f) * 54.0f * ui, py = y0 + 66.0f * ui;
+            Vec4 c = s.owner >= 0 ? pvpTeamColor(s.owner) : Vec4(0.7f, 0.7f, 0.7f, 1);
+            hud.rect(px - 20.0f * ui, py, 40.0f * ui, 28.0f * ui, Vec4(0, 0, 0, 0.5f));
+            float f = std::fabs(s.progress);
+            Vec4 pc = s.progress >= 0 ? pvpTeamColor(0) : pvpTeamColor(1);
+            hud.rect(px - 20.0f * ui, py + 24.0f * ui, 40.0f * ui * f, 4.0f * ui, pc);
+            C(px, py + 3.0f * ui, 0.55f * ui, c, std::string(1, (char)('A' + i)));
+        }
+    }
+    // spawn protection / respawn countdown for the local player
+    if (const PvpPlayer* me = pvpm.find(pvpLocalId())) {
+        if (!me->alive && me->respawnAt >= 0 && !pvpm.over)
+            C(cx, H * 0.70f, 0.6f * ui, H_WHITE, "RESPAWN IN " + numS((int)std::ceil(std::max(0.0f, me->respawnAt - pvpm.t))));
+        else if (pvpm.isProtected(me->id))
+            C(cx, H * 0.78f, 0.42f * ui, Vec4(0.5f, 0.85f, 1.0f, 1.0f), "SPAWN PROTECTION");
+    }
+    for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+}
+
+void Game::pvpDrawSummary() {
+    if (!pvpm.active || !pvpm.over) return;
+    PvpSummary s = pvpm.summary();
+    float W = (float)width, H = (float)height, cx = W * 0.5f;
+    float ui = clampf(H / 900.0f, 0.7f, 1.6f);
+    float panelW = std::min(W * 0.9f, 980.0f * ui), rowH = 30.0f * ui, headH = 120.0f * ui;
+    float panelH = headH + rowH * (float)s.rows.size() + 24.0f * ui;
+    float px = cx - panelW * 0.5f, py = std::max(20.0f, H * 0.5f - panelH * 0.5f);
+    hud.rect(0, 0, W, H, Vec4(0, 0, 0, 0.45f));
+    hud.rect(px, py, panelW, panelH, Vec4(0.02f, 0.03f, 0.03f, 0.9f));
+    Vec4 hc = s.draw ? H_WHITE : (s.mode == PVP_FFA ? H_ACCENT : pvpTeamColor(s.winnerTeam));
+    hud.rect(px, py, panelW, 3.0f * ui, hc);
+    std::vector<HfxText> small;
+    auto L = [&](float x, float y, float sc, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x, y, sc, c, t}); };
+    auto R = [&](float xr, float y, float sc, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, xr - fontSmall.measure(t, sc), y, sc, c, t}); };
+    float hw = fontSmall.measure(s.headline, 0.9f * ui);
+    L(cx - hw * 0.5f, py + 12.0f * ui, 0.9f * ui, hc, s.headline);
+    std::string sub = std::string(PVP_MODE_NAMES[s.mode]) + "   " + mapDisplayName((int)mapIndex) + "   " + clockS(s.duration);
+    if (s.mode != PVP_FFA) sub += "   " + numS(s.teamScore[0]) + " - " + numS(s.teamScore[1]);
+    L(cx - fontSmall.measure(sub, 0.44f * ui) * 0.5f, py + 52.0f * ui, 0.44f * ui, H_DIM, sub);
+    float cName = px + 22.0f * ui;
+    float cK = px + panelW * 0.46f, cD = cK + panelW * 0.08f, cAcc = cD + panelW * 0.10f, cHS = cAcc + panelW * 0.10f, cDmg = cHS + panelW * 0.12f, cObj = px + panelW - 22.0f * ui;
+    float hy = py + headH - 30.0f * ui, hs = 0.42f * ui;
+    L(cName, hy, hs, H_DIM, "PLAYER");
+    R(cK, hy, hs, H_DIM, "KILLS"); R(cD, hy, hs, H_DIM, "DEATHS"); R(cAcc, hy, hs, H_DIM, "ACC"); R(cHS, hy, hs, H_DIM, "HS %"); R(cDmg, hy, hs, H_DIM, "DAMAGE");
+    R(cObj, hy, hs, H_DIM, s.mode == PVP_DOM ? "CAPTURES" : "SCORE");
+    for (size_t i = 0; i < s.rows.size(); i++) {
+        const PvpRow& r = s.rows[i];
+        float y = py + headH + (float)i * rowH;
+        if (r.mvp) hud.rect(px + 8.0f * ui, y - 3.0f * ui, panelW - 16.0f * ui, rowH - 2.0f * ui, Vec4(1.0f, 0.8f, 0.24f, 0.16f));
+        else if (r.id == pvpLocalId()) hud.rect(px + 8.0f * ui, y - 3.0f * ui, panelW - 16.0f * ui, rowH - 2.0f * ui, Vec4(1, 1, 1, 0.07f));
+        Vec4 c = r.team >= 0 ? pvpTeamColor(r.team) : H_WHITE;
+        float sc = 0.5f * ui;
+        L(cName, y, sc, c, r.name + (r.id == pvpLocalId() ? " (YOU)" : "") + (r.mvp ? "  MVP" : ""));
+        R(cK, y, sc, c, numS(r.kills)); R(cD, y, sc, c, numS(r.deaths));
+        R(cAcc, y, sc, c, r.accuracy >= 0 ? numS(r.accuracy) + "%" : "-");
+        R(cHS, y, sc, c, r.headshotPct >= 0 ? numS(r.headshotPct) + "%" : "-");
+        R(cDmg, y, sc, c, numS(r.damage));
+        R(cObj, y, sc, c, s.mode == PVP_DOM ? numS(r.objective) : numS(r.score));
+    }
+    for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
 }
