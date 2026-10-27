@@ -336,6 +336,7 @@ struct PlayerHit { bool hit = false; float t = 0; float mult = 1; };
 
 // ---- enemy specials: projectiles, acid pools, zombie power-ups (enemy_types.cpp) ----
 enum PowerupType { PU_DOUBLE_POINTS = 0, PU_NUKE, PU_MAX_AMMO, PU_INSTA_KILL, PU_DOUBLE_DAMAGE, PU_COUNT };
+void enemyResetStatics();                 // enemy_types.cpp: reset file-static power-up drop state (resetGame)
 static const int PU_RANDOM_POOL = 4;      // random zombie drops only use the first four (the boss drops PU_DOUBLE_DAMAGE)
 struct EnemyProj { Vec3 pos, vel; int kind = 0; float life = 6.0f; float dmg = 0; int src = 0; };   // kind 0 = acid glob, 1 = boss rocket, 3 = anchor tendril (src = anchor netId)
 struct AcidPool { Vec3 pos; float life = 4.0f, radius = 1.5f; };
@@ -767,6 +768,7 @@ private:
     std::vector<PowerupDrop> powerupDrops;
     std::vector<ActivePowerup> activePowerups;
     bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
+    float acidTickT = 0.0f;                   // shared acid pool damage tick (reset when the player is in no pool)
     bool explodeHurtPlayer = true;            // explode() skips the player's self damage when false (volatile blast)
     bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)

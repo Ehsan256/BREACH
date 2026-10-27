@@ -684,15 +684,16 @@ void Game::updateSpecials(float dt) {
     }
     eProjs.erase(std::remove_if(eProjs.begin(), eProjs.end(), [](const EnemyProj& p) { return p.life <= 0.0f; }), eProjs.end());
 
-    // ---- acid pools: damage over time to whoever stands in them
+    // ---- acid pools: damage over time to whoever stands in them (one shared tick, so overlapping pools do not drain it faster)
+    acidTickT -= dt;
+    bool inPool = false;
     for (auto& a : acidPools) {
         a.life -= dt;
         if (state == ST_PLAY && player.health > 0.0f) {
             float dx = player.pos.x - a.pos.x, dz = player.pos.z - a.pos.z;
             if (dx * dx + dz * dz < a.radius * a.radius && std::fabs(player.pos.y - a.pos.y) < 1.3f) {
-                static float tick = 0;
-                tick -= dt;
-                if (tick <= 0.0f) { tick = 0.5f; damagePlayer(3.6f * difficultyDamage, a.pos); }
+                inPool = true;
+                if (acidTickT <= 0.0f) { acidTickT = 0.5f; damagePlayer(3.6f * difficultyDamage, a.pos); }
             }
         }
         if (rnd01() < dt * 6.0f) {
@@ -704,6 +705,7 @@ void Game::updateSpecials(float dt) {
             fx.ps.push_back(sp);
         }
     }
+    if (!inPool) acidTickT = 0.0f;
     acidPools.erase(std::remove_if(acidPools.begin(), acidPools.end(), [](const AcidPool& a) { return a.life <= 0.0f; }), acidPools.end());
 
     // ---- power-ups (zombie mode drops)
@@ -722,6 +724,11 @@ void Game::updateSpecials(float dt) {
     for (auto& a : activePowerups) a.t -= dt;
     activePowerups.erase(std::remove_if(activePowerups.begin(), activePowerups.end(), [](const ActivePowerup& a) { return a.t <= 0.0f; }), activePowerups.end());
     (void)authority;
+}
+
+void enemyResetStatics() {     // new run: the power-up drop counter and the nuke guard must not carry over
+    s_killsSincePU = 0;
+    s_noPUDrop = false;
 }
 
 float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
+#include <windows.h>
 
 namespace {
 
@@ -821,6 +822,127 @@ int Game::runZombieTests() {
                at9999 && at10000 && once && stays && cleared && survivalNo,
                "9999 %d 10000 %d once %d stays %d", at9999, at10000, once, stays);
         report("T18 upgrade reset by resetGame and ignored in survival", cleared && survivalNo, "cleared %d surv %d", cleared, survivalNo);
+    }
+
+    // ------------------------------------------------------------------ T19: swept launcher hit
+    {
+        auto launch = [&](float scale) {
+            resetAll();
+            colliders.clear(); ramps.clear();
+            buildCollisionGrid(); buildNavGrid();
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -10.3f));
+            t.passive = true;
+            t.scale = scale;
+            t.health = t.maxHealth = 5000.0f;
+            enemies.clear();
+            enemies.push_back(t);
+            grenadesList.clear();
+            Grenade g;
+            g.pos = Vec3(0, 1.0f, 0);
+            g.vel = Vec3(0, 0, -58.0f);
+            g.impact = true;
+            g.fuse = 4.0f;
+            g.radius = 7.2f;
+            g.dmg = 210.0f;
+            g.selfDmg = 0.0f;
+            grenadesList.push_back(g);
+            for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(0.05f);
+            return enemies[0].health < 5000.0f && grenadesList.empty();
+        };
+        bool a = launch(1.0f), b = launch(1.6f);
+        report("T19 a 58 m/s launcher round at 20 fps detonates on a zombie in its path (scale 1.0 and 1.6)", a && b, "a %d b %d", a, b);
+    }
+
+    // ------------------------------------------------------------------ T20: hand grenade rests on a raised surface
+    {
+        resetAll();
+        colliders.clear(); ramps.clear();
+        AABB box;
+        box.mn = Vec3(5.0f, 0.0f, 5.0f);
+        box.mx = Vec3(8.0f, 1.0f, 8.0f);
+        colliders.push_back(box);
+        buildCollisionGrid();
+        grenadesList.clear();
+        Grenade g;
+        g.pos = Vec3(6.5f, 1.5f, 6.5f);
+        g.vel = Vec3(0, 0, 0);
+        g.fuse = 20.0f;
+        grenadesList.push_back(g);
+        for (int i = 0; i < 120; i++) updateGrenades(DT);
+        float y = grenadesList.empty() ? -1.0f : grenadesList[0].pos.y;
+        report("T20 hand grenade rests on top of a 1 m crate, not at y = 0.12", y > 1.0f && y < 1.3f, "y %d (x100)", (int)(y * 100));
+    }
+
+    // ------------------------------------------------------------------ T21: crowd cost and corpse cap
+    {
+        resetAll();
+        colliders.clear(); ramps.clear();
+        buildCollisionGrid(); buildNavGrid();
+        enemies.clear();
+        for (int i = 0; i < 80; i++) {
+            Enemy z = makeZombie(i % 3 == 0 ? ZK_CRAWLER : ZK_SHAMBLER, Vec3(-10.0f + (i % 10) * 0.8f, 0, -10.0f - (i / 10) * 0.8f));
+            z.passive = true;
+            enemies.push_back(z);
+        }
+        LARGE_INTEGER f, t0, t1;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&t0);
+        for (int i = 0; i < 200; i++) { gameTime += DT; updateEnemies(DT); }
+        QueryPerformanceCounter(&t1);
+        double ms = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart / 200.0;
+        resetAll();
+        enemies.clear();
+        for (int i = 0; i < 100; i++) {
+            Enemy z = makeZombie(ZK_SHAMBLER, Vec3(20.0f, 0, 20.0f + i));
+            z.alive = false;
+            z.deathTime = (float)(i % 39);
+            enemies.push_back(z);
+        }
+        updateEnemies(DT);
+        int dead = 0;
+        for (auto& e : enemies) dead += e.alive ? 0 : 1;
+        report("T21 80 zombies cost under 4 ms per updateEnemies and corpses are capped at 40", ms < 4.0 && dead <= 40,
+               "ms*100 %d dead %d", (int)(ms * 100), dead);
+    }
+
+    // ------------------------------------------------------------------ T23: overlapping acid pools share one tick
+    {
+        auto acidDmg = [&](int pools) {
+            resetAll();
+            acidPools.clear();
+            for (int i = 0; i < pools; i++) { AcidPool a; a.pos = Vec3(0, 0, 0); a.radius = 3.0f; a.life = 10.0f; acidPools.push_back(a); }
+            player.pos = Vec3(0, 0, 0);
+            player.health = 100.0f;
+            for (int i = 0; i < 120; i++) updateSpecials(DT);        // 2 s
+            return 100.0f - player.health;
+        };
+        float one = acidDmg(1), two = acidDmg(2);
+        report("T23 two overlapping acid pools deal the same damage as one (3.6 per 0.5 s)", one > 3.0f && std::fabs(one - two) < 0.01f,
+               "one %d two %d (x10)", (int)(one * 10), (int)(two * 10));
+    }
+
+    // ------------------------------------------------------------------ T24: soak
+    {
+        resetAll();
+        colliders.clear(); ramps.clear();
+        buildCollisionGrid(); buildNavGrid();
+        wave = 11;
+        startWave();                                    // wave 12
+        enemies.clear();
+        bool ok = true;
+        const float SDT = 1.0f / 30.0f;
+        for (int i = 0; i < 3600 && ok; i++) {          // 120 simulated seconds
+            player.health = 100.0f;
+            if (i % 5 == 0 && !enemies.empty()) {
+                Enemy& e = enemies[(size_t)(rnd01() * (float)enemies.size()) % enemies.size()];
+                if (e.alive) damageEnemy(e, rndRange(5.0f, 400.0f), false, e.pos + Vec3(0, 1.0f, 0));
+            }
+            tickWorld(1, SDT);
+            for (auto& e : enemies) {
+                if (!(std::isfinite(e.pos.x) && std::isfinite(e.pos.y) && std::isfinite(e.pos.z)) || std::fabs(e.pos.x) > 500.0f || std::fabs(e.pos.z) > 500.0f) ok = false;
+            }
+        }
+        report("T24 120 s soak at wave 12: no NaN, nobody outside the map", ok, "ok %d alive %d", ok, aliveEnemies());
     }
 
     resetAll();

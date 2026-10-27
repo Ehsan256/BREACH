@@ -16,6 +16,8 @@ void Game::resetGame() {
     enemies.clear();
     pendingSpawns.clear();
     gunsUpgraded = false;
+    acidTickT = 0.0f;
+    enemyResetStatics();
     casings.clear();
     droppedMags.clear();
     {   // viewmodel springs back to rest (keep the debug flags / built meshes)
@@ -1293,6 +1295,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
             damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0));
+            if (e.alive) e.hurtT = std::max(e.hurtT, 0.5f);          // blast stagger (45% speed)
         }
     }
     hfx.srcTag = nullptr;
@@ -1300,6 +1303,19 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     if (pd < pr && state == ST_PLAY && explodeHurtPlayer) {
         float pm = playerMaxDmg >= 0.0f ? playerMaxDmg : maxDmg * (58.0f / 165.0f);
         damagePlayer(pm * (1.0f - pd / pr), pos);
+    }
+    if (pd < pr && pd > 0.5f && state == ST_PLAY) {                  // blast shove: away from the centre, a little up
+        float k = 1.0f - pd / pr;
+        Vec3 away = player.pos - pos;
+        away.y = 0.0f;
+        float al = length(away);
+        if (al > 0.001f) {
+            player.vel.x += away.x / al * 6.0f * k;
+            player.vel.z += away.z / al * 6.0f * k;
+            float sp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
+            if (sp > 9.0f) { player.vel.x *= 9.0f / sp; player.vel.z *= 9.0f / sp; }
+        }
+        player.vel.y += 2.0f * k;
     }
 }
 
@@ -1371,6 +1387,28 @@ void Game::killPlayer() {
     logLine("Player killed on wave %d, score %d", wave, score);
 }
 
+// squared distance between segments p1-q1 and p2-q2 (launcher swept hit test)
+static float segSegDist2(const Vec3& p1, const Vec3& q1, const Vec3& p2, const Vec3& q2) {
+    Vec3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+    float a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+    float s, t;
+    if (a <= 1e-8f && e <= 1e-8f) return dot(r, r);
+    if (a <= 1e-8f) { s = 0.0f; t = clampf(f / e, 0.0f, 1.0f); }
+    else {
+        float c = dot(d1, r);
+        if (e <= 1e-8f) { t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f); }
+        else {
+            float b = dot(d1, d2), denom = a * e - b * b;
+            s = denom > 1e-8f ? clampf((b * f - c * e) / denom, 0.0f, 1.0f) : 0.0f;
+            t = (b * s + f) / e;
+            if (t < 0.0f) { t = 0.0f; s = clampf(-c / a, 0.0f, 1.0f); }
+            else if (t > 1.0f) { t = 1.0f; s = clampf((b - c) / a, 0.0f, 1.0f); }
+        }
+    }
+    Vec3 c1 = p1 + d1 * s, c2 = p2 + d2 * t;
+    return length2(c1 - c2);
+}
+
 void Game::updateGrenades(float dt) {
     for (auto& g : grenadesList) {
         if (!g.alive) continue;
@@ -1391,8 +1429,9 @@ void Game::updateGrenades(float dt) {
             if (!boom) {
                 for (auto& e : enemies) {
                     if (!e.alive) continue;
-                    float dx = e.pos.x - g.pos.x, dz = e.pos.z - g.pos.z;
-                    if (dx * dx + dz * dz < 0.55f * 0.55f && g.pos.y > e.pos.y - 0.1f && g.pos.y < e.pos.y + 1.95f) { boom = true; break; }
+                    float sc = e.scale > 0.0f ? e.scale : 1.0f;                  // swept: the round covers up to ~1 m per frame at 58 m/s
+                    float rr = 0.55f * sc;
+                    if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
                 }
             }
             if (boom || g.fuse <= 0.0f) {
@@ -1411,8 +1450,9 @@ void Game::updateGrenades(float dt) {
             continue;
         }
 
-        if (g.pos.y < 0.12f) {
-            g.pos.y = 0.12f;
+        float floorY = groundHeightAt(g.pos.x, g.pos.z, 0.12f, g.pos.y + 0.3f, 0.6f) + 0.12f;     // stairs, ramps and upper floors, not just y = 0
+        if (g.pos.y < floorY) {
+            g.pos.y = floorY;
             if (g.vel.y < -0.6f) {
                 g.vel.y *= -0.38f;
                 g.vel.x *= 0.62f;

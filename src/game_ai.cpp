@@ -7,6 +7,8 @@ float enemyDebugHealTotal();
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <unordered_map>
+#include <functional>
 
 // ---------------------------------------------------------------------------
 // Enemy AI: nav-grid pathfinding + small state machine (see nav.h / nav.cpp).
@@ -96,18 +98,38 @@ void Game::updateEnemies(float dt) {
         enemyThink(e, dt);
     }
 
-    // soft separation (resolved through moveCircle so nobody is pushed into a wall)
-    for (size_t i = 0; i < enemies.size(); i++) {
-        if (!enemies[i].alive) continue;
-        for (size_t j = i + 1; j < enemies.size(); j++) {
-            if (!enemies[j].alive) continue;
-            Vec3 d = enemies[j].pos - enemies[i].pos;
-            d.y = 0;
-            float l = length(d);
-            if (l > 0.001f && l < 0.95f) {
-                Vec3 push = d / l * ((0.95f - l) * 0.5f);
-                moveCircle(enemies[i].pos, 0.34f, -push, 1.82f);
-                moveCircle(enemies[j].pos, 0.34f, push, 1.82f);
+    // soft separation (resolved through moveCircle so nobody is pushed into a wall); the push distance follows the body size,
+    // and a coarse 2 m grid keeps big waves from going O(n^2)
+    auto separate = [&](size_t i, size_t j) {
+        Vec3 d = enemies[j].pos - enemies[i].pos;
+        d.y = 0;
+        float l = length(d);
+        float minDist = clampf(0.95f * 0.5f * (enemies[i].scale + enemies[j].scale), 0.45f, 1.8f);
+        if (l > 0.001f && l < minDist) {
+            Vec3 push = d / l * ((minDist - l) * 0.5f);
+            moveCircle(enemies[i].pos, 0.34f, -push, 1.82f);
+            moveCircle(enemies[j].pos, 0.34f, push, 1.82f);
+        }
+    };
+    int aliveN = 0;
+    for (auto& e : enemies) aliveN += e.alive ? 1 : 0;
+    if (aliveN <= 40) {
+        for (size_t i = 0; i < enemies.size(); i++) {
+            if (!enemies[i].alive) continue;
+            for (size_t j = i + 1; j < enemies.size(); j++) if (enemies[j].alive) separate(i, j);
+        }
+    } else {
+        std::unordered_map<long long, std::vector<int>> cells;
+        auto key = [](int cx, int cz) { return ((long long)cx << 32) ^ (long long)(unsigned)cz; };
+        for (size_t i = 0; i < enemies.size(); i++)
+            if (enemies[i].alive) cells[key((int)std::floor(enemies[i].pos.x * 0.5f), (int)std::floor(enemies[i].pos.z * 0.5f))].push_back((int)i);
+        for (size_t i = 0; i < enemies.size(); i++) {
+            if (!enemies[i].alive) continue;
+            int cx = (int)std::floor(enemies[i].pos.x * 0.5f), cz = (int)std::floor(enemies[i].pos.z * 0.5f);
+            for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) {
+                auto it = cells.find(key(cx + ox, cz + oz));
+                if (it == cells.end()) continue;
+                for (int j : it->second) if ((size_t)j > i) separate(i, (size_t)j);
             }
         }
     }
@@ -135,6 +157,16 @@ void Game::updateEnemies(float dt) {
 
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
         [](const Enemy& e) { return !e.alive && e.deathTime > 40.0f; }), enemies.end());
+    {   // corpse cap: big waves leave a lot of bodies, drop the oldest beyond 40
+        std::vector<int> dead;
+        for (size_t i = 0; i < enemies.size(); i++) if (!enemies[i].alive) dead.push_back((int)i);
+        if (dead.size() > 40) {
+            std::sort(dead.begin(), dead.end(), [&](int a, int b) { return enemies[a].deathTime > enemies[b].deathTime; });   // oldest first
+            dead.resize(dead.size() - 40);
+            std::sort(dead.begin(), dead.end(), std::greater<int>());
+            for (int i : dead) enemies.erase(enemies.begin() + i);                                                           // highest index first
+        }
+    }
 
     for (auto& e : enemies) {
         enemyAnimUpdate(e, dt, gameTime);
