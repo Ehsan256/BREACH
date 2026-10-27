@@ -585,6 +585,67 @@ int Game::runReloadTests() {
         float r0, f0; shotgunSplash(5, 18.5f, r0, f0);
         report("shotgun splash: grows with crowd, shrinks with distance, none past 18 m", crowdUp && rn > rf && fn > ff && r0 == 0.0f && f0 == 0.0f && sf <= 0.30f + 1e-4f, "r %d %d", (int)(sr * 100), (int)(sr2 * 100));
         report("scoped rifle multipliers: head 1.30, body 1.20", approx(scopedRifleMul(true), 1.30f) && approx(scopedRifleMul(false), 1.20f));
+        // reload-time ratio against the old table values (sniper 2.90 -> 3.48, launcher 2.35 -> 1.9975)
+        report("rebalance reload ratios: sniper x1.20, launcher x0.85",
+               approx(WEAPONS[3].reloadTime / 2.90f, 1.20f) && approx(WEAPONS[6].reloadTime / 2.35f, 0.85f));
+        // M24: one round, bolt cycle, auto reload commits exactly one and takes it from the reserve
+        {
+            resetAll(); selectWeapon(3); setAmmo(3, 1, 12); tick(30);
+            mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false;
+            bool fired = W(3).mag == 0;
+            bool started = false;
+            for (int i = 0; i < 60 && !started; i++) { tick(1); started = W(3).reloading; }
+            int guard = 0;
+            while (W(3).reloading && guard++ < 400) tick(1);
+            report("M24 1-round cycle: fire empties, bolt/auto reload commits 1 (reserve 12 -> 11)",
+                   fired && started && W(3).mag == 1 && W(3).reserve == 11,
+                   "fired %d started %d mag %d reserve %d", fired, started, W(3).mag, W(3).reserve);
+        }
+        // minigun: a full 250-round reload from empty
+        {
+            resetAll(); selectWeapon(2); setAmmo(2, 0, 500); tick(30);
+            Run rr = fullReload(2, DT);
+            report("M134 250-round magazine reloads from empty in ~5.5 s",
+                   W(2).mag == 250 && W(2).reserve == 250 && rr.time > 5.2f && rr.time < 5.8f,
+                   "mag %d reserve %d time %d ms", W(2).mag, W(2).reserve, (int)(rr.time * 1000));
+        }
+        // cadence through the real fire path: cooldown = 60 / rpm; semi-auto needs a fresh click for every shot
+        {
+            auto cadence = [&](int wi, float lo, float hi, const char* name) {
+                resetAll(); selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 100);
+                player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
+                int m0 = W(wi).mag; float t = 0, t1 = -1, t2 = -1; int shots = 0;
+                for (int i = 0; i < 400 && shots < 2; i++) {
+                    mousePressed[0] = true; mouseDown[0] = true;
+                    tick(1); t += DT;
+                    if (W(wi).mag < m0) { m0 = W(wi).mag; shots++; if (shots == 1) t1 = t; else t2 = t; }
+                }
+                mouseDown[0] = false;
+                float gap = t2 - t1;
+                report(name, shots == 2 && gap > lo && gap < hi, "gap %d ms (want %d..%d)",
+                       (int)(gap * 1000), (int)(lo * 1000), (int)(hi * 1000));
+            };
+            cadence(9, 0.17f, 0.22f, "DEAGLE 325 rpm: 60/325 = 0.185 s between semi-auto shots");
+            cadence(5, 1.17f, 1.30f, "SPAS-12 49 rpm: ~1.22 s between shots");
+        }
+        // launcher: 252 at the blast centre (dmg carried by the round, radius 7.2)
+        {
+            resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(6); setAmmo(6, 1, 5);
+            player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0; player.eye = 1.2f; player.eyeTarget = 1.2f;
+            colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
+            enemies.push_back(t);
+            adsT = 0.0f; weapons[6].cooldown = 0; tryFire();
+            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 252.0f) && approx(grenadesList.back().radius, 7.2f);
+            if (round) {
+                enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
+                Grenade& g = grenadesList.back();
+                g.pos = enemies[0].pos; g.vel = Vec3(0, 0, 0); g.fuse = 0.001f; g.impact = false;
+                for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(DT);
+            }
+            float d = 1.0e6f - enemies[0].health;
+            report("M320 blast centre deals 252 (round dmg), radius 7.2", round && d > 250.5f && d <= 252.5f, "round %d dmg %d", round, (int)d);
+        }
         // splash end to end: a pellet that hits enemy A also hurts a crowd standing next to it, never the player
         {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(5); setAmmo(5, 4, 40);
