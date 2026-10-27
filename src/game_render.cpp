@@ -402,7 +402,13 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
                 return;
             }
             int slot = enemyMeshSlot(id);
-            sceneShader.set1i("uOperatorSurface", e.operatorId < 0 || slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2));
+            // procedural skin grain / cloth weave: operators keep their existing slots, NPCs get the same subtle
+            // material break-up on skin and on the uniform / vest cloth (gear and metal stay flat-shaded)
+            int surf = 0;
+            if (slot == SL_SKIN) surf = 1;
+            else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
+            if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
+            sceneShader.set1i("uOperatorSurface", surf);
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
 
             EnemySurface surface = enemySurfaceForSlot(slot);
