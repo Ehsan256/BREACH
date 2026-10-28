@@ -8,11 +8,12 @@
 // if you run at once; a sprinter (7.9 m/s) gets 7.1 m. That is intended: slam punishes standing still, not sprinting.
 namespace zbal {
 constexpr int   BOSS_EVERY = 5;
-constexpr float BOSS_HP_X = 18.0f;            // boss hp = zombieHpBase(wave) x this x tier power
-constexpr float BOSS_TIER_MUL = 1.25f;        // every later boss is 25 % stronger in every power
-constexpr float SLAM_WINDUP = 0.9f, SLAM_DMG = 30.0f, SLAM_RADIUS = 7.0f, SLAM_EDGE_FALLOFF = 0.6f;   // damage falls to (1 - falloff) at the rim
-constexpr float CHARGE_WINDUP = 0.7f, CHARGE_TIME = 0.8f, CHARGE_DMG = 28.0f, CHARGE_SPEED_X = 3.4f, CHARGE_LANE_W = 2.6f;
-constexpr float ROCKET_WINDUP = 1.5f, ROCKET_DMG = 55.0f;
+constexpr float BOSS_BASE_HP = 10000.0f;      // the first boss of a run has exactly this health (no wave scaling)
+constexpr float BOSS_HIT_DMG = 25.0f;         // the first boss of a run deals exactly this per connecting attack
+constexpr float BOSS_TIER_MUL = 1.25f;        // every later boss: +25 % health, hit damage, speed and fire rate (compounding)
+constexpr float SLAM_WINDUP = 0.9f, SLAM_DMG = BOSS_HIT_DMG, SLAM_RADIUS = 7.0f, SLAM_EDGE_FALLOFF = 0.6f;   // damage falls to (1 - falloff) at the rim
+constexpr float CHARGE_WINDUP = 0.7f, CHARGE_TIME = 0.8f, CHARGE_DMG = BOSS_HIT_DMG, CHARGE_SPEED_X = 3.4f, CHARGE_LANE_W = 2.6f;
+constexpr float ROCKET_WINDUP = 1.5f, ROCKET_DMG = BOSS_HIT_DMG;
 
 // SCREAMER (zombie variant 1): thin, fast-ish, keeps its distance, screams every SCREAM_CD s (SCREAM_WIND s telegraph). The scream
 //   * enrages every zombie within SCREAM_RADIUS: speed x RAGE_SPEED_X for RAGE_TIME s and they stop wandering (full tracking),

@@ -189,7 +189,6 @@ extern const int MAX_ZOMBIES_ALIVE;
 extern const int ZOMBIE_ALIVE_CAP_MAX;
 extern const int GUN_UPGRADE_SCORE;
 extern const float GUN_UPGRADE_MUL;
-extern const float ZOMBIE_BOSS_HP_X;
 extern const int BOSS_ESCORTS_BASE;
 extern const int BOSS_ESCORTS_PER_5_WAVES;
 extern const int HOST_MAX_PERIODIC_SPAWNS;
@@ -583,7 +582,7 @@ private:
     void upgApplyLevels(const UpgLevels& nl);
     void upgGrant(int kind);
     void upgMessage(const std::string& m, bool ok);
-    float gunDamageMul() const;                                         // Phase 7: 7500-score gun upgrade
+    float gunDamageMul() const;                                         // Phase 7: score-milestone gun upgrade (5k, 10k, 15k, ... +30 % each)
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
     void buildNavGrid();
@@ -1077,7 +1076,8 @@ private:
     bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
-    bool gunsUpgraded = false;                // zombie mode: permanent +40% gun damage once score reaches 7500
+    bool gunsUpgraded = false;                // wave modes: true once the first 5000-score gun upgrade is reached (gold guns)
+    int gunUpgradeTier = 0;                   // wave modes: how many 5000-score milestones this run has passed (each +30 % damage)
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 
     Vec3 spawnPoints[9] = {
