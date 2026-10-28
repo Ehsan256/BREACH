@@ -189,13 +189,13 @@ enum EnemyType { ET_RIFLEMAN = 0, ET_HEAVY, ET_SNIPER, ET_RUSHER, ET_MEDIC, ET_B
 enum ZombieKind { ZK_SHAMBLER = 0, ZK_RUNNER, ZK_BRUTE, ZK_SPITTER, ZK_TANK, ZK_EXPLODER,
                   ZK_CRAWLER, ZK_HOST, ZK_VOLATILE, ZK_ANCHOR, ZK_TELEPORTER, ZK_COUNT };
 
+#include "zombie_balance.h"
 // zombie tuning constants (defined in zombie_ext.cpp)
 extern const float ZOMBIE_HP_GROWTH;
 extern const float ZOMBIE_COUNT_GROWTH;
 extern const int MAX_ZOMBIES_ALIVE;
 extern const int ZOMBIE_ALIVE_CAP_MAX;
-extern const int GUN_UPGRADE_SCORE;
-extern const float GUN_UPGRADE_MUL;
+extern const int GUN_TIER_CAP;               // score tiers: see zbal::tierScore / zbal::tierDamageMul (zombie_balance.h)
 extern const int BOSS_ESCORTS_BASE;
 extern const int BOSS_ESCORTS_PER_5_WAVES;
 extern const int HOST_MAX_PERIODIC_SPAWNS;
@@ -598,9 +598,9 @@ private:
     bool upgShopEnabled = false;                                        // the paid weapon-upgrade menu / pack-a-punch are gone: guns upgrade automatically (score milestones + waves)
     int gunScoreCarry = 0;                                              // score banked from earlier lives of this run (milestones count the run total)
     bool keepGunTier = false;                                           // set by the death -> redeploy path so resetGame keeps the earned gun tier
-    bool waveScaling = true;                                            // zombie damage +5 % and gun damage +10 % per wave (tests switch it off to check the base numbers)
+    bool waveScaling = true;                                            // zombie damage +5 % per wave and gun damage tracking the enemy HP curve (zbal::gunWaveScale; tests switch it off to check the base numbers)
     float zombieDmgMul() const;                                         // difficulty damage x 1.05^(wave-1): zombie hits grow 5 % per wave (zombie mode)
-    float gunDamageMul() const;                                         // Phase 7: score-milestone gun upgrade (5k, 10k, 15k, ... +30 % each)
+    float gunDamageMul() const;                                         // Phase 7: wave scale x score tiers (+5 % each, zbal::tierScore) x difficulty x shop level
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
     void buildNavGrid();
@@ -950,6 +950,7 @@ private:
     bool matchWon = false, matchOver = false;
     float supplyTimer = 12.0f;
     float difficultyHealth = 1.0f, difficultyDamage = 1.0f, difficultySpread = 1.0f;
+    float difficultyGun = 1.0f, difficultyTierPace = 1.0f;   // gun damage multiplier and score-tier threshold multiplier per difficulty
     float difficultyReaction = 1.0f, difficultySpeed = 1.0f;
     Vec3 playerSpawn{0, 0, 25};
     Vec3 enemySpawns[12];
@@ -1099,7 +1100,7 @@ private:
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
     bool gunsUpgraded = false;                // wave modes: true once the first 5000-score gun upgrade is reached (gold guns)
     float spawnShield = 0.0f;                 // seconds of spawn immunity left (5 s after every spawn / respawn): damagePlayer ignores hits
-    int gunUpgradeTier = 0;                   // wave modes: how many 5000-score milestones this run has passed (each +30 % damage)
+    int gunUpgradeTier = 0;                   // wave modes: how many score tiers this run has passed (zbal::tierScore, each +5 % damage)
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 
     Vec3 spawnPoints[9] = {

@@ -13,8 +13,8 @@ static const float TANK_CHARGE_MAX_DY = 1.5f;    // a tank charge stops when the
 
 // Special zombies (plan 5.3): SPITTER (ranged acid glob), TANK (charges, shrugs body shots), EXPLODER (swells, blows up).
 // Unlock schedule (zombie rounds):  runner 3, brute 5 (unchanged) | spitter 4 | exploder 6 | tank 8
-float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then +20% of the current health every wave
-    return 355.0f * std::pow(ZOMBIE_HP_GROWTH, (float)std::min(std::max(w, 1) - 1, 60));
+float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then zbal::enemyHpScale (x1.15 to wave 15, x1.07 to 50, x1.03 beyond)
+    return 355.0f * zbal::enemyHpScale(w);
 }
 
 Enemy Game::makeZombie(int kind, const Vec3& p) {

@@ -61,9 +61,9 @@ int Game::runZombieTests() {
     {
         resetAll();
         float h1 = zombieHpBase(1), h2 = zombieHpBase(2), h3 = zombieHpBase(3), h5 = zombieHpBase(5);
-        bool table = std::fabs(h1 - 355.0f) < 0.5f && std::fabs(h2 - 426.0f) < 0.5f &&
-                     std::fabs(h3 - 511.2f) < 0.5f && std::fabs(h5 - 736.1f) < 0.5f;
-        report("T1 wave health: 355 / 426 / 511.2 / 736.1", table, "%d %d %d %d (x10)",
+        bool table = std::fabs(h1 - 355.0f) < 0.5f && std::fabs(h2 - 408.25f) < 0.5f &&
+                     std::fabs(h3 - 469.5f) < 0.5f && std::fabs(h5 - 620.9f) < 0.5f;
+        report("T1 wave health: 355 / 408.3 / 469.5 / 620.9 (x1.15 a wave)", table, "%d %d %d %d (x10)",
                (int)(h1 * 10), (int)(h2 * 10), (int)(h3 * 10), (int)(h5 * 10));
 
         wave = 3;
@@ -670,7 +670,7 @@ int Game::runZombieTests() {
         tickWorld(120);                                 // boss spawns at 2.5 s
         int bosses = 0;
         for (auto& e : enemies) if (e.alive && e.type == ET_BOSS && !e.zombie) bosses++;
-        float expectHp = zbal::BOSS_BASE_HP * difficultyHealth;
+        float expectHp = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth;
         bool hpOk = bosses == 1 && std::fabs(enemies[0].maxHealth - expectHp) < 1.0f;
         tickWorld(60);                                  // escorts flush (8 x 0.15 s)
         Vec3 bp = enemies[0].pos;
@@ -814,41 +814,44 @@ int Game::runZombieTests() {
         gameMode = MODE_SURVIVAL;
         activePowerups.clear();
         float m_surv = base * gunDamageMul();           // survival uses the same score milestones
-        report("T17 multiplier: 27 -> 27 / 33.75 (t1) / 42.19 (t2) / 54 (2x) / 67.5 (t1+2x) / 33.75 (survival)",
-               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 33.75f) < 0.01f && std::fabs(m_up2 - 42.1875f) < 0.01f &&
-               std::fabs(m_pu - 54.0f) < 0.01f && std::fabs(m_both - 67.5f) < 0.01f && std::fabs(m_surv - 33.75f) < 0.01f,
+        report("T17 multiplier: 27 -> 27 / 28.35 (t1) / 29.7 (t2) / 54 (2x) / 56.7 (t1+2x) / 28.35 (survival)",
+               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 28.35f) < 0.01f && std::fabs(m_up2 - 29.7f) < 0.01f &&
+               std::fabs(m_pu - 54.0f) < 0.01f && std::fabs(m_both - 56.7f) < 0.01f && std::fabs(m_surv - 28.35f) < 0.01f,
                "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
     }
 
     // ------------------------------------------------------------------ T18: gun upgrade every 5000 score
     {
         resetAll();
-        score = 4999;
+        const int t1 = zbal::tierScore(1, 1.0f), t2 = zbal::tierScore(2, 1.0f), t3 = zbal::tierScore(3, 1.0f), t4 = zbal::tierScore(4, 1.0f);   // 4000 * n^1.35
+        score = t1 - 1;
         updateSpecials(DT);
         bool at4999 = gunUpgradeTier == 0 && !gunsUpgraded;
-        score = 5000;
+        score = t1;
         updateSpecials(DT);
-        bool at5000 = gunUpgradeTier == 1 && gunsUpgraded && std::fabs(gunDamageMul() - 1.25f) < 0.001f;
+        bool at5000 = gunUpgradeTier == 1 && gunsUpgraded && std::fabs(gunDamageMul() - 1.05f) < 0.001f;
         size_t feeds0 = feeds.size();
         updateSpecials(DT);
-        bool once = feeds.size() == feeds0 && gunUpgradeTier == 1;   // no second banner / feed entry for the same milestone
-        score = 9999; updateSpecials(DT);
+        bool once = feeds.size() == feeds0 && gunUpgradeTier == 1;   // no second banner / feed entry for the same tier
+        score = t2 - 1; updateSpecials(DT);
         bool before10 = gunUpgradeTier == 1;
-        score = 10000; updateSpecials(DT);
-        bool at10000 = gunUpgradeTier == 2 && std::fabs(gunDamageMul() - 1.5625f) < 0.001f;
-        score = 15000; updateSpecials(DT);
-        bool at15000 = gunUpgradeTier == 3 && std::fabs(gunDamageMul() - 1.953125f) < 0.001f;
-        score = 20000; updateSpecials(DT);
-        bool at20000 = gunUpgradeTier == 4 && std::fabs(gunDamageMul() - 2.44140625f) < 0.001f;
-        score = 30000; updateSpecials(DT);               // several thresholds at once: every one of them counts
+        score = t2; updateSpecials(DT);
+        bool at10000 = gunUpgradeTier == 2 && std::fabs(gunDamageMul() - 1.10f) < 0.001f;
+        score = t3; updateSpecials(DT);
+        bool at15000 = gunUpgradeTier == 3 && std::fabs(gunDamageMul() - 1.15f) < 0.001f;
+        score = t4; updateSpecials(DT);
+        bool at20000 = gunUpgradeTier == 4 && std::fabs(gunDamageMul() - 1.20f) < 0.001f;
+        score = zbal::tierScore(6, 1.0f); updateSpecials(DT);               // several thresholds at once: every one of them counts
         bool jumped = gunUpgradeTier == 6;
+        score = 100000000; updateSpecials(DT);                              // the cap: +100 % of base, never more
+        bool capped = gunUpgradeTier == GUN_TIER_CAP && std::fabs(gunDamageMul() - 2.0f) < 0.001f;
         resetGame();
         {   // dying keeps the earned tier and banks the score; a fresh run clears both
-            resetAll(); gameMode = MODE_ZOMBIE; score = 5000; updateSpecials(DT);
+            resetAll(); gameMode = MODE_ZOMBIE; score = t1; updateSpecials(DT);
             gunScoreCarry += score; keepGunTier = true; resetGame();
-            bool kept = gunUpgradeTier == 1 && gunsUpgraded && score == 0 && std::fabs(gunDamageMul() - 1.25f) < 0.001f;
-            score = 4999; updateSpecials(DT); bool notYet = gunUpgradeTier == 1;      // run total 9999
-            score = 5000; updateSpecials(DT); bool next = gunUpgradeTier == 2;        // run total 10000
+            bool kept = gunUpgradeTier == 1 && gunsUpgraded && score == 0 && std::fabs(gunDamageMul() - 1.05f) < 0.001f;
+            score = t2 - t1 - 1; updateSpecials(DT); bool notYet = gunUpgradeTier == 1;      // run total one short of tier 2
+            score = t2 - t1; updateSpecials(DT); bool next = gunUpgradeTier == 2;            // run total exactly tier 2
             resetGame();
             report("gun tier survives death (score banked), clears on a new run", kept && notYet && next && gunUpgradeTier == 0 && gunScoreCarry == 0);
         }
@@ -861,13 +864,73 @@ int Game::runZombieTests() {
         bool cleared = !gunsUpgraded && gunUpgradeTier == 0 && std::fabs(gunDamageMul() - 1.0f) < 0.001f;
         resetAll();
         gameMode = MODE_SURVIVAL;
-        score = 5000;
+        score = t1;
         updateSpecials(DT);
-        bool survivalYes = gunUpgradeTier == 1 && std::fabs(gunDamageMul() - 1.25f) < 0.001f;
-        report("T18 upgrade every 5000 points (5k, 10k, 15k, ...), +30 % compounding, once per milestone",
-               at4999 && at5000 && once && before10 && at10000 && at15000 && at20000 && jumped,
+        bool survivalYes = gunUpgradeTier == 1 && std::fabs(gunDamageMul() - 1.05f) < 0.001f;
+        report("T18 score tiers at 4000 * n^1.35, +5 % of base each (additive), capped at 20, once per tier",
+               at4999 && at5000 && once && before10 && at10000 && at15000 && at20000 && jumped && capped,
                "4999 %d 5000 %d 10k %d 20k %d", at4999, at5000, at10000, at20000);
         report("T18 upgrade resets to tier 0 on a new run and also applies in survival", cleared && survivalYes, "cleared %d surv %d", cleared, survivalYes);
+    }
+
+    // ------------------------------------------------------------------ T18b: balance table - body shots to kill (STK) per wave and difficulty
+    {
+        static const float hpD[4] = {0.80f, 1.00f, 1.30f, 1.45f}, gunD[4] = {1.10f, 1.00f, 0.95f, 0.90f};
+        static const float lo[4] = {5, 8, 11, 14}, hi[4] = {9, 14, 19, 24};
+        static const int waves[] = {1, 5, 10, 15, 20, 30, 40, 50, 75, 100};
+        bool inBand = true, monoHp = true, smooth = true;
+        int badD = 0, badW = 0;
+        float badV = 0.0f;
+        for (int d = 0; d < 4; d++) {
+            std::string row;
+            for (int w : waves) {
+                const int tier = std::min(GUN_TIER_CAP, w * 2 / 3), lvl = std::min(5, w / 4);    // what a normal run has by wave w
+                const float dmg = WEAPONS[0].damage * zbal::tierDamageMul(tier) * zbal::gunWaveScale(w) * gunD[d] * (1.0f + 0.10f * (float)lvl);
+                const float stk = 355.0f * zbal::enemyHpScale(w) * hpD[d] / dmg;                   // M4A1 body shots on a shambler
+                if (stk < lo[d] || stk > hi[d]) { inBand = false; badD = d; badW = w; badV = stk; }
+                char c[24]; snprintf(c, sizeof c, " w%d:%.1f", w, stk); row += c;
+            }
+            fprintf(stderr, "[zombietest] STK diff %d%s\n", d, row.c_str());
+        }
+        for (int w = 1; w < 200; w++) {
+            if (zbal::enemyHpScale(w + 1) < zbal::enemyHpScale(w)) monoHp = false;
+            if (zbal::enemyHpScale(w + 1) / zbal::enemyHpScale(w) > 1.151f || zbal::gunWaveScale(w + 1) / zbal::gunWaveScale(w) > 1.15f) smooth = false;   // the old +1000 % wave-10 jump would fail this
+        }
+        report("T18b M4 body shots to kill stay in the band for every difficulty, waves 1-100", inBand, "diff %d wave %d stk x10 %d", badD, badW, (int)(badV * 10.0f));
+        report("T18b enemy HP and gun scale are monotonic with no step above 15 % a wave", monoHp && smooth);
+
+        // zbal::capBodyShot: the guard the real bullet-hit path applies (game_update.cpp); nukes, explosions and debug kills never call it
+        bool never = true; bool headUnaffected = true; bool heavyUnaffected = true; bool bossUnaffected = true; bool nonWaveUnaffected = true;
+        for (float maxHp : {100.0f, 5000.0f, 1.0e6f}) {
+            const float huge = 1.0e9f;
+            if (zbal::capBodyShot(huge, maxHp, false, false, false, true) >= maxHp) never = false;
+            if (zbal::capBodyShot(huge, maxHp, true, false, false, true) != huge) headUnaffected = false;       // headshots: unguarded
+            if (zbal::capBodyShot(huge, maxHp, false, true, false, true) != huge) heavyUnaffected = false;      // M24/launcher/.50: unguarded
+            if (zbal::capBodyShot(huge, maxHp, false, false, true, true) != huge) bossUnaffected = false;       // boss: unguarded
+            if (zbal::capBodyShot(huge, maxHp, false, false, false, false) != huge) nonWaveUnaffected = false;  // pvp/deathmatch: unguarded
+        }
+        report("T18b no stacked body shot one-shots a full-health enemy, headshots/heavy guns/boss/non-wave-modes stay unguarded",
+               never && headUnaffected && heavyUnaffected && bossUnaffected && nonWaveUnaffected);
+
+        // boss stays a bit harder than trash at every wave the boss round can occur, and gets harder still with every later boss this run
+        resetAll(); wave = 5; difficultyHealth = 1.0f; enemies.clear();
+        spawnBoss(); spawnBoss(); spawnBoss();
+        bool haveBosses = enemies.size() >= 3;
+        float ratioLo = 1.0e9f, ratioHi = 0.0f;
+        bool ratioGrows = true;
+        float prevRatio = 0.0f;
+        for (int w = 5; w <= 100; w += 5) {
+            const float trashHp = 355.0f * zbal::enemyHpScale(w);
+            for (int tier = 0; tier <= 3; tier++) {
+                const float bossHp = zbal::BOSS_BASE_HP * zbal::enemyHpScale(w) * std::pow(zbal::BOSS_TIER_MUL, (float)tier);
+                const float ratio = bossHp / trashHp;
+                ratioLo = std::min(ratioLo, ratio); ratioHi = std::max(ratioHi, ratio);
+                if (tier == 0) { if (w > 5 && ratio < prevRatio - 0.01f) ratioGrows = false; prevRatio = ratio; }
+            }
+        }
+        report("T13c boss spawns and scales (sanity before the ratio check)", haveBosses);
+        report("T13c boss stays at least 20x a trash zombie's health at every boss wave, every tier, and the first-boss ratio never drops with wave",
+               ratioLo >= 20.0f && ratioGrows, "ratio lo x10 %d hi x10 %d grows %d", (int)(ratioLo * 10.0f), (int)(ratioHi * 10.0f), (int)ratioGrows);
     }
 
     // ------------------------------------------------------------------ T19: swept launcher hit
@@ -1219,7 +1282,8 @@ int Game::runZombieTests() {
         for (int w = 1; w <= 40; w++) {
             wave = w;
             float hp = zombieHpBase(w);
-            int cnt = std::min(600, std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(w - 1, 60)))));
+            wave = w - 1; startWave();                                         // the real spawn count (x1.15 to wave 12, then +3 a wave, cap 100)
+            int cnt = (w % 5 == 0 && hostilesEnabled) ? prevCount : toSpawn;   // boss rounds spawn only 60 %, skip them in the monotonic check
             float sp[3] = { makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10)).speed, makeZombie(ZK_RUNNER, Vec3(0, 0, 10)).speed, makeZombie(ZK_BRUTE, Vec3(0, 0, 10)).speed };
             if (w > 1 && (hp < prevHp || cnt < prevCount || sp[0] < prevSp[0] - 1e-4f || sp[1] < prevSp[1] - 1e-4f || sp[2] < prevSp[2] - 1e-4f)) { mono = false; badW = w; }
             prevHp = hp; prevCount = cnt; for (int k = 0; k < 3; k++) prevSp[k] = sp[k];

@@ -156,7 +156,7 @@ void Game::spawnBoss() {
     bossName = BOSS_NAMES[((std::max(wave, 5) / 5) - 1 + 5) % 5];
     b.bossTier = bossSpawns++;
     const float pw = bossPower(b.bossTier);
-    b.health = b.maxHealth = zbal::BOSS_BASE_HP * difficultyHealth * pw;   // 10000 on the first spawn, +25 % every later spawn
+    b.health = b.maxHealth = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth * pw;   // tracks the shared enemy HP curve so the boss cannot fall behind trash as guns scale, +25 % every later spawn on top
     b.lastHp = b.health;
     b.speed *= std::min(pw, 1.8f);
     if (b.bossTier > 0) bossName += " MK" + std::to_string(b.bossTier + 1);
@@ -175,7 +175,7 @@ void Game::spawnZombieBoss() {
     if (enemies.empty()) return;
     Enemy& b = enemies.back();
     if (b.type != ET_BOSS) return;
-    b.health = b.maxHealth = zbal::BOSS_BASE_HP * difficultyHealth * bossPower(b.bossTier);   // flat base, no wave scaling
+    b.health = b.maxHealth = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth * bossPower(b.bossTier);   // same shared curve as spawnBoss, so the zombie-mode boss stays ahead of trash too
     b.lastHp = b.health;
     bossMaxHp = b.maxHealth;
     bossHp = b.health;
@@ -611,10 +611,10 @@ void Game::updateSpecials(float dt) {
         if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
     }
     if ((gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL) &&
-        score + gunScoreCarry >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) {   // 5000, 10000, 15000, ... of the run total: +25 % of the current gun damage each time
-        while (score + gunScoreCarry >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) gunUpgradeTier++;
+        gunUpgradeTier < GUN_TIER_CAP && score + gunScoreCarry >= zbal::tierScore(gunUpgradeTier + 1, difficultyTierPace)) {   // 4000 * n^1.35 of the run total: +5 % of the base gun damage each tier (capped)
+        while (gunUpgradeTier < GUN_TIER_CAP && score + gunScoreCarry >= zbal::tierScore(gunUpgradeTier + 1, difficultyTierPace)) gunUpgradeTier++;
         gunsUpgraded = true;
-        const float mul = std::pow(GUN_UPGRADE_MUL, (float)gunUpgradeTier);
+        const float mul = zbal::tierDamageMul(gunUpgradeTier);
         char ub[96];
         snprintf(ub, sizeof ub, "WEAPONS UPGRADED  +%d%% DAMAGE", (int)std::lround((mul - 1.0f) * 100.0f));
         s_puBannerT = 3.2f; s_puBannerText = ub;
@@ -839,13 +839,15 @@ void enemyResetStatics() {     // new run: the power-up drop counter and the nuk
 
 float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
 float Game::zombieDmgMul() const {
-    return difficultyDamage * (gameMode == MODE_ZOMBIE && waveScaling ? std::pow(1.05f, (float)std::max(0, wave - 1)) : 1.0f);
+    const float ramp = std::pow(1.05f, (float)std::min(std::max(0, wave - 1), 24)) * (1.0f + 0.01f * (float)std::max(0, wave - 25));   // +5 % a wave to wave 25 (~3.2x), then +1 % a wave
+    return difficultyDamage * (gameMode == MODE_ZOMBIE && waveScaling ? ramp : 1.0f);
 }
 float Game::gunDamageMul() const {
     const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
-    const float scoreMul = waveMode ? std::pow(GUN_UPGRADE_MUL, (float)gunUpgradeTier) : 1.0f;   // 1.3 ^ milestones (5k, 10k, 15k, ...)
-    const float waveMul = waveMode && waveScaling ? std::pow(1.05f, (float)std::max(0, wave - 1)) : 1.0f;   // every gun +5 % per wave (compounding)
-    return scoreMul * waveMul * powerupDamageMul() * upgDamageMul(curWeapon);
+    const float scoreMul = waveMode ? zbal::tierDamageMul(gunUpgradeTier) : 1.0f;                // +5 % of base per score tier, capped
+    const int scaleWave = gameMode == MODE_SURVIVAL ? std::max(wave - 10, 0) + 1 : wave;          // survival soldiers only start scaling after wave 10 (game_ai.cpp)
+    const float waveMul = waveMode && waveScaling ? zbal::gunWaveScale(scaleWave) : 1.0f;          // S(w) / D(w): tracks the enemy health curve
+    return scoreMul * waveMul * difficultyGun * powerupDamageMul() * upgDamageMul(curWeapon);
 }
 
 bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {

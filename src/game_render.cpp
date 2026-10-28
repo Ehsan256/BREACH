@@ -839,8 +839,11 @@ void Game::drawHUD(const Mat4& vp) {
             hud.text(fontSmall, axx + mw + 6 * ui, A.y + 70 * ui, rs, C_DIM, rest);
             if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
         }
-        if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading)
-            T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.40f, Vec4(1.0f, 0.84f * (0.75f + 0.25f * std::sin(gameTime * 3.0f)), 0.32f, 1.0f), "UPGRADED  +40% DAMAGE");
+        if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading) {
+            char upTxt[48];
+            snprintf(upTxt, sizeof upTxt, "UPGRADED  +%d%% DAMAGE", (int)std::lround((zbal::tierDamageMul(gunUpgradeTier) - 1.0f) * 100.0f));
+            T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.40f, Vec4(1.0f, 0.84f * (0.75f + 0.25f * std::sin(gameTime * 3.0f)), 0.32f, 1.0f), upTxt);
+        }
         if (w.reloading) {          // reload progress = bottom strip of the ammo panel
             float p = 1.0f - w.reloadTimer / (w.rl.total > 0.0f ? w.rl.total : def.reloadTime);
             hud.rect(A.x, A.b() - 7 * ui, A.w, 7 * ui, Vec4(0, 0, 0, 0.6f));

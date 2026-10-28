@@ -1229,7 +1229,7 @@ void Game::spawnEnemy() {
     e.targetId = -1;
     e.pos = p;
     e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
-    e.health = e.maxHealth = (100.0f + std::min(wave * 12.0f, 120.0f)) * difficultyHealth;
+    e.health = e.maxHealth = (100.0f + std::min(wave * 12.0f, 120.0f)) * zbal::enemyHpScale(std::max(wave - 10, 0) + 1) * difficultyHealth;   // the 100..220 ramp covers waves 1-10, then the shared enemy HP scale takes over
     e.lastHp = e.health;
     e.speed = (2.5f + std::min(wave * 0.12f, 1.3f)) * difficultySpeed;
     e.reaction = rndRange(0.35f, 0.8f) * difficultyReaction;

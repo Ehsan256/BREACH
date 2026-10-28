@@ -79,7 +79,9 @@ void Game::resetGame() {
 }
 
 void Game::applyDifficulty() {
-    static const float hp[4] = {0.80f, 1.00f, 1.30f, 1.60f};
+    static const float hp[4] = {0.80f, 1.00f, 1.30f, 1.45f};
+    static const float gun[4] = {1.10f, 1.00f, 0.95f, 0.90f};    // gun damage
+    static const float tierPace[4] = {0.85f, 1.00f, 1.10f, 1.20f};   // score needed per upgrade tier (x)
     static const float dm[4] = {0.60f, 1.00f, 1.35f, 1.75f};
     static const float sp[4] = {1.50f, 1.00f, 0.72f, 0.52f};
     static const float rc[4] = {1.70f, 1.00f, 0.68f, 0.48f};
@@ -91,6 +93,8 @@ void Game::applyDifficulty() {
     if (d < 0) d = 0;
     if (d > 3) d = 3;
     difficultyHealth = hp[d];
+    difficultyGun = gun[d];
+    difficultyTierPace = tierPace[d];
     difficultyDamage = dm[d];
     difficultySpread = sp[d];
     difficultyReaction = rc[d];
@@ -192,7 +196,8 @@ void Game::startWave() {
     wave++;
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
-        toSpawn = std::min(200, std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 60)))));   // never more than 200 zombies in one wave
+        toSpawn = 8 + (int)std::lround(8.0 * (std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 11)) - 1.0)) + 3 * std::max(0, wave - 12);   // x1.15 a wave to wave 12 (~37), then +3 a wave
+        toSpawn = std::min(100, std::max(8, toSpawn));   // never more than 100 zombies in one wave
         toSpawn = std::min(toSpawn, 600);
         spawnTimer = 0.15f;
         bannerTimer = 4.2f;
@@ -899,7 +904,10 @@ void Game::tryFire() {
             }
             if (curWeapon == 0 && adsT > 0.9f && opticNow() == OPT_ACOG) hitDmg *= scopedRifleMul(isHead);   // M4 through its 3x optic
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
-            damageEnemy(enemies[ei], hitDmg * gunDamageMul(), isHead, end);
+            const bool heavyShot = curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
+            const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
+            float shotDmg = zbal::capBodyShot(hitDmg * gunDamageMul(), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
+            damageEnemy(enemies[ei], shotDmg, isHead, end);
             hfx.nextLimb = false;
             if (curWeapon == 5 && !splashDone) {                                           // SPAS-12: splash on crowded close / mid targets
                 splashDone = true;
