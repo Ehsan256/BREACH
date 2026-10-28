@@ -15,8 +15,13 @@ inline void buildOperatorHead(MeshBuilder* b, int id) {
     }
     if (id == 0) {
         // Over-ear comms and a curved padded headband, actual geometry.
-        tube(gear,{Vec3(-.157f,.207f,.015f),Vec3(-.153f,.330f,.015f),Vec3(-.080f,.405f,.018f),Vec3(.080f,.405f,.018f),Vec3(.153f,.330f,.015f),Vec3(.157f,.207f,.015f)},
-             {.013f,.013f,.015f,.015f,.013f,.013f},white,14);
+        std::vector<Vec3> band; std::vector<float> padding;
+        for(int i=0;i<=24;i++) {
+            float angle=PI*i/24.f;
+            band.push_back(Vec3(-std::cos(angle)*.157f,.207f+std::sin(angle)*.202f,.015f));
+            padding.push_back(.012f);
+        }
+        tube(gear,band,padding,white,16);
         for(int s:{-1,1}) pillow(gear,T(s*.164f,.205f,.015f),Vec3(.052f,.112f,.084f),white,.016f,3);
         tube(gear,{Vec3(-.173f,.185f,-.010f),Vec3(-.145f,.115f,-.132f),Vec3(-.064f,.100f,-.181f)}, {.004f,.004f,.004f},white,10);
     } else if (id == 1) {
@@ -35,7 +40,7 @@ inline void buildOperatorHead(MeshBuilder* b, int id) {
         for(int i=0;i<40;i++) {
             float z=-.085f+i*.0045f;
             for(int side : {-1,1}) {
-                float x=side*(.004f+.006f*std::sin(i*1.7f));
+                float x=side*(.008f+.012f*std::sin(i*1.7f));
                 float top=.404f+.036f*std::sin((i+1)*PI/41.f);
                 tube(b[SL_ACCENT],{Vec3(x,.375f,z),Vec3(x*.7f,top-.008f,z+.004f),Vec3(x*.35f,top,z+.009f)},
                      {.0025f,.0018f,.0004f},hair*(.75f+.25f*std::sin(i*2.1f)),8);

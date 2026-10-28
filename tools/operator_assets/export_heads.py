@@ -191,6 +191,9 @@ def main():
         for face in faces:
             for k in range(1, len(face)-1):
                 tri = (face[0], face[k+1], face[k])  # +Z -> -Z reflection reverses winding
+                # Trim the ragged cropped back-neck boundary; the fitted bridge replaces it.
+                if any(positions[indices[i]-1][1]<.145 and positions[indices[i]-1][2]>-.05 for i in tri):
+                    continue
                 out.append("f " + " ".join(f"{indices[i]}/{indices[i]}" for i in tri))
         for tri in neck_faces:
             out.append("f "+" ".join(f"{i+1}/{i+1}" for i in tri))
@@ -220,7 +223,7 @@ def main():
                     if max(t[0] for t in uv)-min(t[0] for t in uv) < .5:
                         guide_faces.append({"uv":uv,"p":[positions[i] for i in ids]})
             args.guide.write_text(json.dumps(guide_faces))
-        print(name, len(positions), "vertices,", sum(len(f)-2 for f in faces)+len(neck_faces), "triangles")
+        print(name, len(positions), "vertices,", sum(row.startswith("f ") for row in out), "triangles")
 
 
 if __name__ == "__main__":
