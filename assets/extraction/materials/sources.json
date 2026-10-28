@@ -1,0 +1,62 @@
+[
+  {
+    "file": "assets/extraction/materials/concrete_floor_albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor/concrete_floor_diff_1k.jpg",
+    "sha256": "5e06d0fb226f671470f59bf7798954b6965c9ed56dd45084dfd012e15737e444",
+    "asset_page": "https://polyhaven.com/a/concrete_floor",
+    "license": "CC0-1.0",
+    "authors": {
+      "eye-candy.xyz": "All"
+    }
+  },
+  {
+    "file": "assets/extraction/materials/concrete_floor_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor/concrete_floor_nor_gl_1k.jpg",
+    "sha256": "5a403c176361193b785198ab363d3dc3755773ca5b023f19e05874e50caea302",
+    "asset_page": "https://polyhaven.com/a/concrete_floor",
+    "license": "CC0-1.0",
+    "authors": {
+      "eye-candy.xyz": "All"
+    }
+  },
+  {
+    "file": "assets/extraction/materials/concrete_floor_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor/concrete_floor_rough_1k.jpg",
+    "sha256": "342110e685c07af2c56194662a796b2ab4f2a4d992a9745b8fc55943414faead",
+    "asset_page": "https://polyhaven.com/a/concrete_floor",
+    "license": "CC0-1.0",
+    "authors": {
+      "eye-candy.xyz": "All"
+    }
+  },
+  {
+    "file": "assets/extraction/materials/rusty_painted_metal_albedo.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_diff_1k.jpg",
+    "sha256": "b086937b45c3628116a838363364a29bd3c5d2542cff906ec1d92d681ee80e15",
+    "asset_page": "https://polyhaven.com/a/rusty_painted_metal",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  },
+  {
+    "file": "assets/extraction/materials/rusty_painted_metal_normal.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_nor_gl_1k.jpg",
+    "sha256": "f3372e2f60517df2d0e02c1472eb24071d95182d771c30b7ecd8e1b5142768bb",
+    "asset_page": "https://polyhaven.com/a/rusty_painted_metal",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  },
+  {
+    "file": "assets/extraction/materials/rusty_painted_metal_rough.jpg",
+    "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_rough_1k.jpg",
+    "sha256": "2d1c355c793c5886ef9dcecfc06da354e30218a84a9fe28de37741d2f2ed5aaa",
+    "asset_page": "https://polyhaven.com/a/rusty_painted_metal",
+    "license": "CC0-1.0",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  }
+]

@@ -83,12 +83,16 @@ static const SndParam PARAMS[] = {
     {"wave_clear",     2, 1, 0.000f, 0.00f, 1.00f},
     {"shotgun",        4, 3, 0.030f, 0.05f, 0.45f},
     {"smg",            4, 6, 0.030f, 0.05f, 0.55f},
+    {"ex_stalker",     4, 4, .045f, .05f, .65f},
+    {"ex_choir",       3, 2, .02f, .04f, .3f},
+    {"ex_rotors",      2, 2, .005f, .02f, .15f},
+    {"ex_ambience",    3, 1, .02f, .03f, .25f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
     switch (id) {
     case SND_ENEMY_PAIN: case SND_ENEMY_DEATH: case SND_ENEMY_ALERT:
-    case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: return 1;
+    case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: return 1;
     default: return 0;
     }
 }
@@ -1391,6 +1395,21 @@ static void soundTuning(int id, float& peak, float& fade) {
     }
 }
 
+// Blackwater's sound palette is synthesized independently of the zombie bank.
+static Buf synthExtraction(int sr,int var,int kind) {
+    Rng R(814221+var*71+kind*503);float dur=kind==2?1.1f:kind==3?2.8f:kind==1?2.7f:1.25f;
+    Buf b=mk(sr,dur);float lp=0,phase=0;
+    for(size_t i=0;i<b.size();i++) {
+        float t=(float)i/sr,env=std::min(1.f,t/.04f)*std::min(1.f,(dur-t)/.15f);
+        lp+=(R.f()-lp)*.055f;float v=0;
+        if(kind==2){float blade=std::pow(.5f+.5f*std::sin(TAU*19*t),6);v=(lp*.7f+std::sin(TAU*61*t)*.23f)*(.25f+blade*1.7f);}
+        else if(kind==1){phase+=TAU*(145+var*7+23*std::sin(t*3))/sr;v=(std::sin(phase)+.48f*std::sin(phase*1.498f)+.3f*std::sin(phase*2.09f))*.30f*(.6f+.4f*std::sin(t*8))+lp*.2f;}
+        else if(kind==3){v=.24f*std::sin(TAU*43*t)*std::sin(t*.7f)+lp*.55f;v+=.11f*std::sin(TAU*(410*t+8*std::sin(t*2)))*std::pow(std::max(0.f,std::sin(t*1.4f)),8);}
+        else {phase+=TAU*(95+60*std::sin(t*9)+var*9)/sr;v=.30f*std::sin(phase)*std::exp(-t*2)+lp*(.8f+.5f*std::sin(t*31));}
+        b[i]=v*env;
+    }return b;
+}
+
 static std::vector<short> synthSound(int id, int var, int sr) {
     Buf b;
     float peak, fade;
@@ -1454,6 +1473,10 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_WAVE_CLEAR:     b = synthWaveClear(sr, var); break;
     case SND_SHOTGUN:        b = synthShotgun(sr, var); break;
     case SND_SMG:            b = synthSmg(sr, var); break;
+    case SND_EX_STALKER: b=synthExtraction(sr,var,0);break;
+    case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
+    case SND_EX_ROTORS: b=synthExtraction(sr,var,2);break;
+    case SND_EX_AMBIENCE: b=synthExtraction(sr,var,3);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1554,6 +1577,7 @@ static const float kSynthLoud[] = {
     0.0351f, 0.0277f, 0.1447f, 0.0690f, 0.1490f, 0.1715f,
     0.0320f, 0.0407f, 0.0257f, 0.1964f, 0.1441f, 0.2967f,
     0.0483f, 0.1404f, 0.3446f, 0.1287f,
+    0.12f, 0.20f, 0.16f, 0.10f, // extraction fallback targets (no imported samples)
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {

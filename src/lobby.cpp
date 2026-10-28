@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION" };
 
 double lobbyClock() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
@@ -269,6 +269,7 @@ void Game::lobbyHostSync() {
     const bool pvpOn = pvpm.active;
     const bool zombie = gameMode == MODE_ZOMBIE;
     if (zombie) i.mode = LM_ZOMBIE;
+    else if (gameMode==MODE_EXTRACTION) i.mode=LM_EXTRACTION;
     else if (net.coop()) i.mode = LM_COOP;
     else {
         int pm = pvpOn ? pvpm.mode : clampInt(pvpSel, 0, PVP_COUNT - 1);

@@ -381,14 +381,15 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, matMaps[i].albedo.id);
+        MatMaps& maps=(gameMode==MODE_EXTRACTION && (i==MAT_CONCRETE||i==MAT_METAL) && exMaterials[i==MAT_METAL?1:0].albedo.id)?exMaterials[i==MAT_METAL?1:0]:matMaps[i];
+        glBindTexture(GL_TEXTURE_2D, maps.albedo.id);
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, matMaps[i].normal.id);
+        glBindTexture(GL_TEXTURE_2D, maps.normal.id);
         glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_2D, matMaps[i].rough.id);
+        glBindTexture(GL_TEXTURE_2D, maps.rough.id);
         glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uUseTex", 1);
-        int hasMaps = (i != MAT_WHITE) && matMaps[i].normal.id && matMaps[i].rough.id;
+        int hasMaps = (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
         sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
@@ -591,7 +592,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
                 sceneShader.set1f("uRoughness", surface.roughness);
                 sceneShader.set1f("uSpecular", surface.specular);
 
-                Vec3 col = (headTex || (id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)) ? Vec3(1,1,1) : look.col[slot];
+                Vec3 col = (e.creature>=0 || headTex || (id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)) ? Vec3(1,1,1) : look.col[slot];
                 if (dead) col = col * 0.72f;
                 if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
                 sceneShader.set3f("uBaseColor", col);
@@ -606,6 +607,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     drawNetPlayers();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
+    if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
     drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
     if (faceSheetOk) {
@@ -621,7 +623,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         sceneShader.set1f("uSpecular", 0.025f);
         sceneShader.set1i("uFaceMask", 1);
         for (auto& e : enemies) {
-            if (e.operatorId >= 0) continue;
+            if (e.operatorId >= 0 || e.creature>=0) continue;
             if (!enemyInFrustum(g_camFrustum, e)) continue;
             int fid = clampInt(enemyFaceFor(e), 0, FACE_COUNT - 1);
             if (!faceMeshes[fid].indexCount) continue;
@@ -662,7 +664,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if (state == ST_PAUSE) {
+    if (state == ST_PAUSE && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
         return;
@@ -690,7 +692,7 @@ void Game::drawHUD(const Mat4& vp) {
             bool vis = false;
             projectToScreen(vp, Vec3(p.rx, 2.02f, p.rz), sx, sy, vis);
             if (!vis) continue;
-            bool mate = p.team == net.myTeam();
+            bool mate = gameMode == MODE_EXTRACTION || p.team == net.myTeam();
             Vec4 tag = mate ? Vec4(0.55f, 0.85f, 1.0f, 0.95f) : Vec4(1.0f, 0.55f, 0.42f, 0.95f);
             hud.centered(fontSmall, sx, sy, 0.40f, tag, p.name);
             float hf = clampf(p.health / 100.0f, 0.0f, 1.0f);
@@ -738,7 +740,7 @@ void Game::drawHUD(const Mat4& vp) {
             TC_(fontSmall, c2, S.y + 3 * ui, 0.42f, C_DIM, "HOSTILES");
             TC_(fontBig, c2, S.y + 13 * ui, 0.40f, C_WHITE, num(alive));
         } else {
-            TC_(fontSmall, S.cx(), S.y + 3 * ui, 0.42f, C_DIM, "FREE ROAM");
+            TC_(fontSmall, S.cx(), S.y + 3 * ui, 0.42f, C_DIM, gameMode==MODE_EXTRACTION?"CONTAINMENT STATUS":"FREE ROAM");
             TC_(fontBig, S.cx(), S.y + 13 * ui, 0.40f, C_WHITE, hostilesEnabled ? num(alive) + " HOSTILES" : std::string("NO HOSTILES"));
         }
         std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
@@ -751,7 +753,7 @@ void Game::drawHUD(const Mat4& vp) {
         const HudRect& TM = HL[HE_TEAMMATES];
         int row = 0;
         for (auto& p : net.players()) {
-            if (p.local || p.team != net.myTeam()) continue;
+            if (p.local || (gameMode != MODE_EXTRACTION && p.team != net.myTeam())) continue;
             if (row == 0) T(fontSmall, TM.x, TM.y, 0.40f, C_DIM, "TEAM");
             if (row >= 6) break;
             float ry = TM.y + 16 * ui + row * 20 * ui;
@@ -913,7 +915,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) upgDraw();                           // weapon upgrade menu / intermission prompt (upgrade.cpp)
 
     // wave banner
-    if (bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
+    if (gameMode!=MODE_EXTRACTION && bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
         float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
         std::string title, sub;
         if (gameMode == MODE_PRACTICE) {
@@ -964,8 +966,9 @@ void Game::drawHUD(const Mat4& vp) {
         hud.centered(fontSmall, cx, H * 0.63f, 0.44f, C_DIM, "WASD MOVE   SHIFT SPRINT   RMB AIM   R RELOAD   G FRAG   V KNIFE");
     }
 
-    if (state == ST_DEAD && prt.camOn) progOverlayDraw();        // spectate / killcam banners instead of the K.I.A. card (prog_game.cpp)
-    else if (state == ST_DEAD) {
+    if (gameMode==MODE_EXTRACTION) extractionDrawHud(vp);
+    if (gameMode!=MODE_EXTRACTION && state == ST_DEAD && prt.camOn) progOverlayDraw();        // spectate / killcam banners instead of the K.I.A. card (prog_game.cpp)
+    else if (gameMode!=MODE_EXTRACTION && state == ST_DEAD) {
         hud.rect(0, 0, W, H, Vec4(0.16f, 0.01f, 0.01f, 0.55f));
         hud.centered(fontBig, cx, H * 0.24f, 1.6f, Vec4(0.95f, 0.22f, 0.16f, 1), "K.I.A.");
         hud.centered(fontSmall, cx, H * 0.43f, 0.64f, C_WHITE, (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave) + "   SCORE " + num(score));

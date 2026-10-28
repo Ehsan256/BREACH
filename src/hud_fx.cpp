@@ -56,6 +56,7 @@ static std::string clockS(float t) {
 }
 
 static std::string victimName(const Enemy& e) {
+    if (e.creature >= 0 && e.creature < XC_COUNT) return EX_CREATURES[e.creature].name;
     if (e.zombie) {
         switch (e.zKind) {
             case ZK_RUNNER: return "RUNNER";
@@ -354,6 +355,7 @@ void Game::hudFxPickup(int type) {
 
 // ---- per-mode regen rule (see tunables). Called every frame from updatePlayer while playing.
 void Game::updateHealthRegen(float dt) {
+    if(gameMode==MODE_EXTRACTION) { if(player.health<35 && player.lastDamage>12) player.health=std::min(35.f,player.health+dt*1.5f); return; }
     bool slow = (gameMode == MODE_ZOMBIE && REGEN_SLOW_ZOMBIE) || (gameMode == MODE_SURVIVAL && REGEN_SLOW_SURVIVAL);
     if (slow) {
         if (player.health < REGEN_SLOW_CAP && player.lastDamage > REGEN_SLOW_DELAY)
@@ -868,13 +870,14 @@ void Game::drawScoreboard() {
     auto L = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x, y, s, c, t}); };
     auto R = [&](float xr, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, xr - fontSmall.measure(t, s), y, s, c, t}); };
 
-    std::string mode = net.active() ? (net.coop() ? (gameMode == MODE_ZOMBIE ? "ZOMBIE CO-OP" : "LAN CO-OP") : "LAN TEAM DEATHMATCH") : MODE_NAMES[(int)gameMode];
+    std::string mode = gameMode==MODE_EXTRACTION?"EXTRACTION CO-OP":net.active() ? (net.coop() ? (gameMode == MODE_ZOMBIE ? "ZOMBIE CO-OP" : "LAN CO-OP") : "LAN TEAM DEATHMATCH") : MODE_NAMES[(int)gameMode];
     L(cName, py + 14.0f * ui, 0.74f * ui, H_WHITE, "SCOREBOARD");
     std::string sub = mode + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
     L(cName, py + 14.0f * ui + 34.0f * ui, 0.44f * ui, H_DIM, sub);
     {
         std::string right = (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + numS(wave) + "   TIME " + clockS(gameTime - h.runT0);
-        if (gameMode == MODE_PRACTICE || !hostilesEnabled) right = "TIME " + clockS(gameTime - h.runT0);
+        if(gameMode==MODE_EXTRACTION)right="CHAPTER "+numS(ex.stage+1)+"   TIME "+clockS(ex.elapsed);
+        else if (gameMode == MODE_PRACTICE || !hostilesEnabled) right = "TIME " + clockS(gameTime - h.runT0);
         else if (gameMode == MODE_DEATHMATCH) right = "TARGET " + numS(kills) + "/" + numS(killGoal) + "   TIME " + clockS(gameTime - h.runT0);
         R(px + panelW - 22.0f * ui, py + 16.0f * ui, 0.50f * ui, H_ACCENT, right);
     }

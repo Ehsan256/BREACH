@@ -26,6 +26,7 @@ void summitBuild(Game&); void summitFillDef(MapDef&); void summitRegisterRules(i
 
 // ============================================================================== registry
 struct MapDefAccess {
+    static void extraction(Game& g) { g.buildExtractionLevel(); }
     static void street(Game& g) { g.buildLevelStreet(); }
     static void dock(Game& g) { g.buildLevelDock(); }
     static void desert(Game& g) { g.buildLevelDesert(); }
@@ -172,6 +173,7 @@ std::vector<MapDef>& registry() {
         MapDef d; d.id = (int)R.size(); d.key = "tutorial"; d.build = buildLevelFiringRange; firingRangeDef(d); d.key = "tutorial"; d.name = "TRAINING GROUNDS";
         d.hidden = true; d.modes = MM_PRACTICE; R.push_back(d);
     }
+    { MapDef d; d.id=(int)R.size(); extractionMapDef(d); d.build=MapDefAccess::extraction; R.push_back(d); }
     return R;
 }
 }

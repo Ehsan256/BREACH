@@ -350,7 +350,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 6 (signature arsenal and expanded upgrade tables; older peers are refused)", NET_PROTO == 6);
+        report("NET_PROTO is 7 (extraction creature snapshots; older peers are refused)", NET_PROTO == 7);
     }
 
     // ---- real engine line of sight (map 0 geometry)

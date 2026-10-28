@@ -131,9 +131,13 @@ bool netDecodeM(const char* line, NetMatch& o) {
     return true;
 }
 std::string netEncodeB(const NetBot& bot) {
-    char msg[192];
-    snprintf(msg, sizeof(msg), "B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f",
-             bot.id, bot.face, bot.x, bot.y, bot.z, bot.yaw, bot.hp, bot.alive ? 1 : 0, bot.muzzle, bot.zkind, bot.type, bot.tele);
+    char msg[320];
+    if(bot.creature<0) {
+        snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.zkind,bot.type,bot.tele);
+        return msg;
+    }
+    snprintf(msg, sizeof(msg), "B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f %d %d %d %.1f %.2f %.2f %.2f %.1f %.2f",
+             bot.id, bot.face, bot.x, bot.y, bot.z, bot.yaw, bot.hp, bot.alive ? 1 : 0, bot.muzzle, bot.zkind, bot.type, bot.tele, bot.creature,bot.phase,bot.attack,bot.maxhp,bot.tx,bot.tz,bot.recover,bot.armor,bot.charge);
     return msg;
 }
 std::vector<std::string> netPackLines(const std::vector<std::string>& lines, const std::string& header, size_t maxBytes) {
@@ -161,9 +165,11 @@ bool NetBotRepl::onLine(const char* line, float now) {
     int id = 0, face = 0, alive = 1;
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100, muz = 0;
     int zkind = -1, btype = 0;
-    float btele = 0;
+    float btele = 0; int creature=-1,phase=0,attack=0;float maxhp=0,tx=0,tz=0,recover=0,armor=0,charge=0;
     // fields after `muz` (zkind, type, tele) are optional: an older host sends fewer
-    if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele) < 9) return false;
+    if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f %d %d %d %f %f %f %f %f %f", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele,&creature,&phase,&attack,&maxhp,&tx,&tz,&recover,&armor,&charge) < 9) return false;
+    for(float value:{x,y,z,yaw,hp,muz,btele,maxhp,tx,tz,recover,armor,charge})if(!std::isfinite(value))return false;
+    if(std::fabs(x)>1000000||std::fabs(y)>1000000||std::fabs(z)>1000000||maxhp<0||recover<0||armor<0||charge<0)return false;
     if (alive) for (auto& t : tomb) if (t.first == id) return false;           // already announced dead: a late "alive" snapshot must not resurrect it
     NetBot* found = nullptr;
     for (auto& b : bots) if (b.id == id) { found = &b; break; }
@@ -182,6 +188,8 @@ bool NetBotRepl::onLine(const char* line, float now) {
     found->zkind = zkind;
     found->type = (btype >= 0 && btype < 6) ? btype : 0;       // unknown type -> rifleman
     found->tele = btele;
+    found->creature=creature>=0&&creature<9?creature:-1;found->phase=phase>=0&&phase<=2?phase:0;found->attack=attack>=0&&attack<=6?attack:0;
+    found->maxhp=maxhp;found->tx=tx;found->tz=tz;found->recover=recover;found->armor=armor;found->charge=charge;
     found->seen = now;
     fresh = true;
     return true;
@@ -594,6 +602,7 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    evExtraction.clear();
     if (m_sock != INVALID_SOCKET) {
         if (m_role == NET_CLIENT && m_haveHost) {
             char msg[64];
@@ -701,6 +710,10 @@ NetStats Net::stats() const { return m_stats; }
 void Net::sendPvp(const std::string& line, bool reliable) {
     if (m_role != NET_HOST || m_peers.empty()) return;
     if (reliable) sendRelAll(line); else sendAllPeers(line);
+}
+void Net::sendExtraction(const std::string& line,bool reliable) {
+    if(m_role!=NET_HOST || line.size()>1000) return;
+    if(reliable)sendRelAll(line);else sendAllPeers(line);
 }
 void Net::sendModeInput(const std::string& line) {
     if (m_role == NET_CLIENT && m_haveHost) sendRel(m_hostAddr, line);
@@ -877,7 +890,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             logLine("net: host protocol %d != %d, refusing", got >= 6 ? ver : 0, NET_PROTO);
             return;
         }
-        m_zombie = zomb ? 1 : 0;
+        m_zombie = zomb>=0 && zomb<=2 ? zomb : 0;
         m_bots.clear();
         m_haveMatch = false; repMatchFresh = false;
         m_id = id;
@@ -1039,6 +1052,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "NM ", 3) == 0 && m_role == NET_CLIENT) { evNextMap = atoi(line + 3); return; }
+    if((strncmp(line,"XR ",3)==0 || strncmp(line,"XH ",3)==0) && m_role==NET_CLIENT) {
+        if(m_haveHost && from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr && from.sin_port==m_hostAddr.sin_port && strlen(line)<=1000) {
+            if(evExtraction.size()>=32)evExtraction.erase(evExtraction.begin());evExtraction.push_back(line);
+        }
+        return;
+    }
     if ((strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0) && m_role == NET_CLIENT) {
         if (evPvp.size() >= 48) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);
@@ -1233,6 +1252,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         if (sscanf(line, "HB %d %d %f %d", &shooter, &bot, &dmg, &head) == 4) {
             EvHitBot e;
+            if(m_zombie==2) {NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||!std::isfinite(dmg)||dmg<=0||dmg>50000)return;}
             e.bot = bot;
             e.shooter = shooter;
             e.dmg = dmg;

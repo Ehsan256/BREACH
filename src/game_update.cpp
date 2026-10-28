@@ -105,17 +105,18 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    if(gameMode==MODE_EXTRACTION && (!net.active() || net.isHost())) { extern int extractionMapId(); mapIndex=extractionMapId(); hostilesEnabled=true; netMode=0; }
     net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
         if (netChoice == 1) {
-            bool coop = (gameMode == MODE_ZOMBIE) || netMode == 0;
+            bool coop = (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0;
             if (!net.host(25900, coop, mapIndex, playerName)) {
                 menuNotice = net.statusText();
                 menuNoticeT = 4.0f;
                 audio.play(SND_UI, 0.3f);
                 return;
             }
-            net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
+            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
         } else {
             state = ST_MENU;
             if (joinIp.empty()) { lobbyOpen(); return; }   // never auto-join: the player picks a host in the lobby browser
@@ -128,8 +129,8 @@ void Game::deploy() {
         }
     }
     if (net.active()) {
-        gameMode = net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
-        mapIndex = (MapId)clampInt(net.netMap(), 0, MAP_COUNT - 1);
+        gameMode = net.zombieMode()==2 ? MODE_EXTRACTION : net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
+        mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
     applyDifficulty();
@@ -154,8 +155,9 @@ void Game::deploy() {
     progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
-    if ((!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
-    if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
+    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
+    if (gameMode == MODE_EXTRACTION) { extractionStart(); }
+    else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
         toSpawn = 0;
         bannerTimer = 4.0f;
@@ -241,6 +243,7 @@ void Game::update(float dt) {
         else if (state == ST_DEAD || gameMode == MODE_PRACTICE || waveClear) m = 2;
         else {
             m = 1;
+            if(gameMode==MODE_EXTRACTION && bossHp>0) m=3;
             // tension: grows with the wave number, enemies alive and recent damage taken
             ti = 0.08f + 0.30f * std::min(wave, 10) / 10.0f + 0.45f * std::min(aliveEnemies(), 8) / 8.0f + (player.lastDamage < 2.5f ? 0.15f : 0.0f);
             if (state == ST_PAUSE) ti *= 0.3f;
@@ -260,10 +263,17 @@ void Game::update(float dt) {
         updateFX(dt);
         return;
     }
+    if(gameMode==MODE_EXTRACTION && ex.result) {
+        if(net.active()) { netPushLocal(); net.update(gameTime); netHandleEvents(); if(!net.isHost()) syncNetBots(); }
+        extractionUpdate(dt); updateFX(dt);
+        if(pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
+        return;
+    }
     if (state == ST_PAUSE) {
         updatePause(dt);
         if (net.active()) {
             net.update(gameTime);
+            if(gameMode==MODE_EXTRACTION) { netPushLocal(); netHandleEvents(); if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
             if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
         }
         return;
@@ -282,9 +292,10 @@ void Game::update(float dt) {
             if (net.isHost()) netSendBots();
             else syncNetBots();
         }
+        if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
-        if (clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if (gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -312,8 +323,9 @@ void Game::update(float dt) {
         if (net.isHost()) netSendBots();
         else syncNetBots();
     }
+    if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
     updateEnemies(dt);
-    updateSpecials(dt);          // enemy projectiles, acid pools, zombie power-ups, boss tracking (enemy_types.cpp)
+    if(gameMode!=MODE_EXTRACTION) updateSpecials(dt);          // enemy projectiles, acid pools, zombie power-ups, boss tracking (enemy_types.cpp)
     updateGrenades(dt);
     updateCasings(dt);
     updatePickups(dt);
@@ -323,7 +335,7 @@ void Game::update(float dt) {
 
     fovNow = currentFov();      // already smoothed in updateAds so zoom stays in sync with the gun
 
-    if (!net.active() || net.isHost()) {
+    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost())) {
         supplyTimer -= dt;
         if (supplyTimer <= 0.0f) {
             spawnSupplyDrop();
@@ -810,6 +822,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!operatorCanUseWeapon(curWeapon, g_set.skin)) return;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
@@ -1257,6 +1270,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
+    if(gameMode==MODE_EXTRACTION && ex.result) return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
     cancelReload();
@@ -1856,6 +1870,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee) {
+    if(e.creature>=0) { extractionDamage(e,dmg,head,hitPos); return; }
     if (!e.alive) return;
     // LAN: the host applies armor / insta-kill to the raw hit. Melee ignores armor, so send the
     // pre-scaled number (armorMul is deterministic for a replicated enemy type) and the host's
@@ -1897,7 +1912,8 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 }
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
-    if (state != ST_PLAY || player.health <= 0) return;
+    if(gameMode==MODE_EXTRACTION && ex.result) return;
+    if ((state != ST_PLAY && !(gameMode==MODE_EXTRACTION && state==ST_PAUSE && net.active())) || player.health <= 0) return;
     if (spawnShield > 0.0f) return;     // 5 s spawn immunity
     const float raw = dmg;
     if (player.armor > 0.0f) {          // armor vest: soaks ARMOR_ABSORB of the hit, 1 vest point per damage point, until depleted
@@ -2174,6 +2190,7 @@ void Game::updateFX(float dt) {
 }
 
 void Game::updateWaves(float dt) {
+    if(gameMode==MODE_EXTRACTION) return;
     if ((demo && gameMode != MODE_ZOMBIE) || !hostilesEnabled || gameMode == MODE_PRACTICE) return;
     if (net.active() && !net.isHost()) return;
 

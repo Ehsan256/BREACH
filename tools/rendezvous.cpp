@@ -1,5 +1,5 @@
 // Breach rendezvous server: a tiny UDP matchmaker that lets two PCs behind NAT find each other and punch a hole between them.
-//   rendezvous.exe [--port 25901] [--proto 5]            run it on any machine with a public UDP port (a VPS, or a PC with a forwarded port)
+//   rendezvous.exe [--port 25901] [--proto N]            defaults to the game's current protocol
 //
 // What it does (see src/rdv_proto.h for the wire format):
 //   * hosts send "RVREG ..." every ~10 s from the socket they play on; the server remembers the ip:port it SEES (the NAT mapping), for 30 s
@@ -10,6 +10,7 @@
 // port per destination, so the port the server sees is not the port the other player can reach: those players need port forwarding or a VPN (see README).
 // The game traffic itself is NOT relayed; if hole punching fails there is no fallback relay.
 #include "../src/rdv_proto.h"
+#include "../src/net.h"
 #include <winsock2.h>
 #include <cstdio>
 #include <cstdlib>
@@ -19,7 +20,7 @@ static volatile bool g_stop = false;
 static BOOL WINAPI onCtrl(DWORD) { g_stop = true; return TRUE; }
 
 int main(int argc, char** argv) {
-    int port = RDV_DEFAULT_PORT, proto = 5;
+    int port = RDV_DEFAULT_PORT, proto = NET_PROTO;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--port") && i + 1 < argc) port = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--proto") && i + 1 < argc) proto = atoi(argv[++i]);

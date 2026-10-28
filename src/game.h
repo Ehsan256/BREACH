@@ -15,6 +15,7 @@
 #include "traversal.h"
 #include "lobby.h"
 #include "progression.h"
+#include "extraction.h"
 
 #include <windows.h>
 #include <string>
@@ -27,16 +28,17 @@ static const int DEFAULT_H = 900;
 enum MatId { MAT_GROUND = 0, MAT_ASPHALT, MAT_CONCRETE, MAT_METAL, MAT_WOOD, MAT_SAND, MAT_WHITE, MAT_COUNT };
 enum GameState { ST_MENU, ST_PLAY, ST_PAUSE, ST_DEAD };
 enum VmMat { VMM_METAL = 0, VMM_TAN, VMM_BLACK, VMM_GLOVE, VMM_SLEEVE, VMM_COUNT };
-enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_COUNT };
+enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_COUNT };
 enum Difficulty { DIFF_RECRUIT = 0, DIFF_REGULAR, DIFF_VETERAN, DIFF_ELITE, DIFF_COUNT };
 enum MapId { MAP_STREET = 0, MAP_DOCK, MAP_DESERT, MAP_NIGHT, MAP_TOWER, MAP_COUNT };
 
-static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE" };
+static const char* MODE_NAMES[MODE_COUNT] = { "SURVIVAL", "DEATHMATCH", "PRACTICE", "ZOMBIE", "EXTRACTION MODE" };
 static const char* MODE_DESC[MODE_COUNT] = {
     "HOLD THE COMPOUND AGAINST ESCALATING WAVES",
     "FRAG RACE - REACH THE KILL TARGET BEFORE YOU FALL",
     "FREE ROAM - NO WAVES, NO PRESSURE",
-    "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES"
+    "ZOMBIE ROUNDS - SHAMBLERS, RUNNERS AND BRUTES IN EVER HARDER WAVES",
+    "BLACKWATER QUARANTINE - A HORROR CAMPAIGN FOR SOLO OR LAN CO-OP"
 };
 static const char* DIFF_NAMES[DIFF_COUNT] = { "RECRUIT", "REGULAR", "VETERAN", "ELITE" };
 static const char* MAP_NAMES[MAP_COUNT] = { "BLACKOUT STREET", "DOCKYARD", "DESERT OUTPOST", "NIGHT DEPOT", "BREACH TOWER" };   // legacy; use mapDisplayName()
@@ -210,6 +212,8 @@ extern const float ANCHOR_CD_MAX;
 extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
+    int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
+    float exArmor=0, exRecover=0, exWindup=0;
     Vec3 pos;
     Vec3 lastSeen;
     float yaw = 0;
@@ -475,6 +479,8 @@ bool netxVoiceTalking();
 int netxVoiceChannel();
 
 class Game {
+    friend int runExtractionTests(Game&);
+    friend int runExtractionNetTests(Game&);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
     friend void serverInit(Game&);        // server.cpp: dedicated server
@@ -487,6 +493,28 @@ public:
     ~Game();
 
 private:
+    ExtractionState ex;
+    std::vector<ExtractHazard> exHazards;
+    MatMaps exMaterials[2];
+    Mesh exHeli, exRotor, exRing;
+    int exSeenStage=-1, exBudget=0, exHazardId=1, exHazardSeq=0, exJoined=0;
+    unsigned exLootSeen=0;
+    float exSpawnT=0, exSyncT=0, exInputT=0, exAmbienceT=0, exRotorT=0, exEndT=0;
+    float exUseLease[32]={}, exFlashLease[32]={};
+    bool exReceived=false, exRewarded=false;
+    void buildExtractionLevel();
+    void extractionStart();
+    void extractionUpdate(float dt);
+    void extractionEnemies(float dt);
+    void extractionSpawn(int kind,const Vec3& at);
+    void extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit);
+    void extractionHitTeam(const Vec3& at,float radius,float dmg,bool los=true);
+    void extractionHazard(const Vec3& at,float radius,float damage,float delay,float life,int kind);
+    void extractionGrant(unsigned mask);
+    void extractionLoadMaterials();
+    void extractionDrawWorld();
+    void extractionDrawHud(const Mat4& vp);
+    std::vector<ExtractParticipant> extractionTeam();
     static Game* s_self;
     static LRESULT CALLBACK wndProc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle(UINT, WPARAM, LPARAM);

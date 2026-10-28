@@ -1,0 +1,21 @@
+BLACKWATER ENVIRONMENT MATERIALS
+
+Concrete Floor — eye-candy.xyz / Poly Haven
+https://polyhaven.com/a/concrete_floor
+
+Rusty Painted Metal — Amal Kumar / Poly Haven
+https://polyhaven.com/a/rusty_painted_metal
+
+Both assets are dedicated to the public domain under CC0 1.0 Universal.
+License: https://creativecommons.org/publicdomain/zero/1.0/
+Publisher's license statement: https://polyhaven.com/license
+Downloaded using the public Poly Haven asset API on 2026-10-28.
+The publisher explicitly permits use, modification and redistribution of its assets.
+
+Included: unmodified 1K JPG albedo, OpenGL normal and roughness maps.
+Exact source URLs, author information and SHA-256 hashes are recorded in
+materials/sources.json. These materials are used only by Extraction Mode.
+
+New creature, helicopter and map geometry is implemented in src/extraction_models.cpp,
+src/extraction_render.cpp and src/level_extraction.cpp. New sound synthesis is in
+src/audio.cpp. These files follow the project's source license.

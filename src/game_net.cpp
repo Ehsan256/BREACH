@@ -229,11 +229,11 @@ void Game::netMatchClient() {
     if (!net.repMatchFresh) return;
     net.repMatchFresh = false;
     const NetMatch& m = net.repMatch;
-    if (m.mode != (int)gameMode) gameMode = m.mode;
+    if (m.mode>=0 && m.mode<MODE_COUNT && m.mode != (int)gameMode) gameMode = m.mode;
     if (m.diff != (int)difficulty) { difficulty = m.diff; applyDifficulty(); }
     wave = m.wave; toSpawn = m.toSpawn; waveClear = m.clear != 0; waveClearTimer = m.clearT / 10.0f;
     bossPending = m.boss != 0; matchOver = m.over != 0; killGoal = m.killGoal;
-    if (net.coop()) { score = m.score; kills = m.kills; }          // team totals belong to the host
+    if (net.coop() && gameMode!=MODE_EXTRACTION) { score = m.score; kills = m.kills; }          // team totals belong to the host
     hfx.runT0 = gameTime - m.elapsed / 10.0f;
     if (m.wave != prevWave && prevWave >= 0 && m.wave > 0) bannerTimer = 4.0f;
     if (m.clear && prevClear == 0) bannerTimer = 4.0f;
@@ -257,6 +257,7 @@ void Game::netSendBots() {
     for (auto& e : enemies) {
         if (!e.alive && e.deathTime > 3.0f) continue;       // old corpses are no longer listed (clients age them out themselves)
         NetBot b;
+        b.creature=e.creature;b.phase=e.exPhase;b.attack=e.atkKind;b.maxhp=e.maxHealth;b.tx=e.atkAim.x;b.tz=e.atkAim.z;b.recover=e.exRecover;b.armor=e.exArmor;b.charge=e.chargeT;
         b.id = e.netId;
         b.face = e.faceId;
         b.x = e.pos.x;
@@ -306,6 +307,8 @@ void Game::syncNetBots() {
             idx = (int)enemies.size() - 1;
         }
         Enemy& e = enemies[idx];
+        e.creature=b.creature;
+        if(e.creature>=0) {e.exPhase=b.phase;e.atkKind=b.attack;e.maxHealth=b.maxhp;e.atkAim={b.tx,0,b.tz};e.exRecover=b.recover;e.exArmor=b.armor;e.chargeT=b.charge;e.scale=EX_CREATURES[e.creature].scale;}
         float dx = b.x - e.pos.x, dz = b.z - e.pos.z;
         if (dx * dx + dz * dz > 9.0f) e.pos = Vec3(b.x, b.y, b.z);
         else {
@@ -322,11 +325,11 @@ void Game::syncNetBots() {
         if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
         else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
         if (!e.zombie && (e.type == ET_RIFLEMAN || e.type == ET_HEAVY || e.type == ET_MEDIC)) e.animThrowT = e.tele > 0.0f ? 0.95f * (1.0f - e.tele * 0.78f) : std::max(0.0f, e.animThrowT - std::min(frameTime, 0.1f));   // grenade throw pose (enemy_grenade.cpp): tele is the wind-up progress
-        if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
+        if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = e.creature>=0 ? 0 : enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
         e.alive = b.alive;
         e.faceId = b.face;
         e.muzzleFlash = b.muzzle;
-        if (e.alive) e.walkPhase += 0.35f;
+        if (e.alive && e.creature<0) e.walkPhase += 0.35f;
         if (e.alive && e.zombie) {           // melee strikes are not in the 10 Hz snapshot: derive them from the synced position (close to the local player = swinging at the host cadence)
             e.attackT -= std::min(frameTime, 0.1f);
             e.swingT = std::max(0.0f, e.swingT - std::min(frameTime, 0.1f));

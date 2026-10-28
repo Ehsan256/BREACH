@@ -1379,6 +1379,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
 
 void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
                     const std::function<void(const Mat4&, int)>& part) {
+    if(e.creature>=0) {extractionEmitParts(e,time,part);return;}
     poseEmit(e, time, faceFallback, &part, nullptr);
 }
 
@@ -1389,11 +1390,12 @@ Mat4 enemyHeadMatrix(const Enemy& e, float time) {
 }
 
 void enemyDrawMesh(int id) {
+    if(id>=EXTRACTION_MESH_ID && id<EXTRACTION_MESH_ID+XC_COUNT*8) {extractionDrawMesh(id);return;}
     if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) { drawSignatureWorldMesh((id-SIGNATURE_WORLD_ID)/3,(id-SIGNATURE_WORLD_ID)%3); return; }
     if (id < 0 || id >= P_COUNT * SL_COUNT) return;
     g_parts[id / SL_COUNT][id % SL_COUNT].draw();
 }
-int enemyMeshSlot(int id) { return id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? SL_GUN : id % SL_COUNT; }
+int enemyMeshSlot(int id) { if(id>=EXTRACTION_MESH_ID && id<EXTRACTION_MESH_ID+XC_COUNT*8) return (id-EXTRACTION_MESH_ID)%8==5?SL_ACCENT:SL_SKIN; return id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? SL_GUN : id % SL_COUNT; }
 GLuint operatorHeadTextureForMesh(int id) {
     int part=id/SL_COUNT;
     if(id>=0 && part==P_OP_FARAH && id%SL_COUNT==SL_HELM) return operatorHeadTexture(4);

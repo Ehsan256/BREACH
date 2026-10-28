@@ -52,7 +52,9 @@ bool Game::reviveBlocksRespawn() const {
 }
 
 void Game::reviveLocalRevived(const Vec3& at) {
+    WeaponState kept[WEAPON_COUNT];for(int i=0;i<WEAPON_COUNT;i++)kept[i]=weapons[i];int keptGrenades=grenades;
     respawnPlayer();
+    if(gameMode==MODE_EXTRACTION) {for(int i=0;i<WEAPON_COUNT;i++){weapons[i]=kept[i];weapons[i].reloading=false;}grenades=keptGrenades;}
     player.pos = at;
     player.health = REVIVE_HEALTH;
     player.vel = Vec3(0, 0, 0);

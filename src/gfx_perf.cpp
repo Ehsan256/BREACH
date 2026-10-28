@@ -173,10 +173,19 @@ bool Game::benchTick(float dt) {
         deploy();
         enemies.clear();
         mouseDown[0] = false;
+        if(gameMode==MODE_EXTRACTION) {
+            int sector=getenv("MW4_EX_SCENE")?clampInt(atoi(getenv("MW4_EX_SCENE")),0,6):3;
+            ex.stage=sector;playerSpawn=EX_CHAPTERS[sector].terminal+Vec3(0,0,15);player.pos=playerSpawn;
+        }
         Vec3 c = playerSpawn;
         for (int i = 0; i < 14; i++) {
             Enemy e;
             float a = i * 0.449f, r = 5.0f + (i % 5) * 2.6f;
+            if(gameMode==MODE_EXTRACTION) {
+                size_t count=enemies.size();extractionSpawn(i%XC_COUNT,{c.x+std::cos(a)*r,c.y,c.z+std::sin(a)*r});
+                if(enemies.size()>count)enemies.back().passive=true;
+                continue;
+            }
             e.pos = Vec3(c.x + std::cos(a) * r, c.y, c.z + std::sin(a) * r);
             e.maxHealth = e.health = 100; e.passive = true; e.yaw = a + 3.14159f; e.walkPhase = i * 1.7f; e.lastSeen = c;
             enemies.push_back(e);

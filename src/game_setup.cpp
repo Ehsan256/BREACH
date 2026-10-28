@@ -71,6 +71,9 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (vk == VK_F11) toggleFullscreen();
             if (vk == VK_ESCAPE && state == ST_PLAY && upg.open) { upg.open = false; upg.autoOpened = false; return 0; }   // Esc closes the upgrade menu first
             if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
+            if (vk == VK_ESCAPE && gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
+                net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return 0;
+            }
             if (vk == VK_ESCAPE) {
                 if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
                 else if (state == ST_PAUSE && mu.pausePage == 0 && !mu.operatorChoosing && !mu.confirm) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
@@ -469,6 +472,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     };
     gameMode = (GameMode)clampInt(numArg("--mode ", 0), 0, MODE_COUNT - 1);
     mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
+    if(cmd.find("--extraction")!=std::string::npos || gameMode==MODE_EXTRACTION) {gameMode=MODE_EXTRACTION;extern int extractionMapId();mapIndex=extractionMapId();}
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     g_set.skin = clampInt(numArg("--operator ",g_set.skin),0,SKIN_COUNT-1);
@@ -584,6 +588,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
             player.pitch = 0.0f;
             mouseDown[0] = false;
         }
+        if(gameMode==MODE_EXTRACTION) {mouseDown[0]=false;enemies.clear();return true;}
         int spots[3][2] = {{0, -8}, {-4, -13}, {5, -16}};
         if (faceArg >= 0) { mouseDown[0] = false; logLine("Demo face mode active, frame %d", shotFrame); return true; }
         for (int i = 0; i < 3; i++) {
@@ -665,6 +670,7 @@ void Game::shutdown() {
     for (int w = 0; w < WEAPON_COUNT; w++) vmMag[w].destroy();
     for(int i=0;i<SIGNATURE_COUNT;i++) { vmSignatureGlass[i].destroy(); if(signatureArt[i].id) glDeleteTextures(1,&signatureArt[i].id); }
     vmBastionCover.destroy();
+    for(auto& m:exMaterials)m.destroy(); exHeli.destroy(); exRotor.destroy(); exRing.destroy(); extractionDestroyMeshes();
     vmHandG22.destroy();
     vmHandG22Sleeve.destroy();
     vmHandKR.destroy();
@@ -690,6 +696,8 @@ struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handle
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
+    if(cmdline && strstr(cmdline,"--extraction-nettest")) return runExtractionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)

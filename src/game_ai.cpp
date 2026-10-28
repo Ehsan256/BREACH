@@ -154,6 +154,7 @@ void Game::enemyFootsteps(Enemy& e) {
 }
 
 void Game::updateEnemies(float dt) {
+    if(gameMode==MODE_EXTRACTION) { extractionEnemies(dt); return; }
     // ground slope along each enemy's facing (two cheap grid lookups, every third tick, near the player only): feeds the leg IK foot plant in models.cpp
     static unsigned slopeTick = 0;
     slopeTick++;

@@ -12,7 +12,7 @@
 struct MapMeta { const char* ambienceId; const char* thumbKey; const char* blurb; const char* tags; };
 
 enum MapModeBits { MM_SURVIVAL = 1, MM_DEATHMATCH = 2, MM_PRACTICE = 4, MM_ZOMBIE = 8, MM_TDM = 16, MM_FFA = 32, MM_DOM = 64,
-                   MM_COOP_ALL = 15 };
+                   MM_EXTRACTION = 256, MM_COOP_ALL = 15 };
 
 struct MapLighting {
     Vec3 fog; float fogDensity; Vec3 sunDir; Vec3 sunColor; Vec3 ambient;
