@@ -209,6 +209,10 @@ Tune tuneFor(int w) {
     else if (w == 7) t = {Vec3(0.30f, -0.295f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
     else if (w == 8) t = {Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
     else if (w == 9) t = {Vec3(0.27f, -0.285f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
+    else if (w == W_SPECTRE) t = {Vec3(.34f,-.33f,-.66f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
+    else if (w == W_BASTION) t = {Vec3(.39f,-.36f,-.73f),Vec3(0,-.1305f,.110f),.90f,.28f,-.045f,0};
+    else if (w == W_THUNDER) t = {Vec3(.36f,-.34f,-.65f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
+    else if (w == W_SANDSTORM) t = {Vec3(.38f,-.35f,-.74f),Vec3(0,-.1326f,.110f),.78f,.27f,-.04f,0};
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == 4) t.hip.z += 0.05f;
     else t.hip += Vec3(-0.05f, (w == 1 || w == 9) ? 0.085f : 0.03f, 0.17f);
@@ -329,6 +333,16 @@ const Geo& geoFor(int w) {
         g[9].grabP = g[1].grabP; g[9].grabR = g[1].grabR;
         g[9].reach = 0.75f;
         g[9].wristLocal = g[1].wristLocal; g[9].sleeveLocal = g[1].sleeveLocal; g[9].cuffT = g[1].cuffT;
+        for (int w = W_SPECTRE; w < WEAPON_COUNT; w++) {
+            g[w] = g[0]; g[w].seat = signatureMagazineSeat(w);
+            g[w].grabP = g[w].seat + Vec3(0,-.018f,0); g[w].grabR = Vec3(-1.5708f,0,0);
+            g[w].chargeP = Vec3(.079f,.019f,-.54f);
+            g[w].eject = Vec3(w==W_SPECTRE?.045f:.057f,.024f,-.54f);
+        }
+        g[W_SPECTRE].muzzle = Vec3(0,.010f,-1.393f); g[W_SPECTRE].reach = 1.20f;
+        g[W_BASTION].muzzle = Vec3(0,.010f,-1.455f); g[W_BASTION].gripL = Vec3(0,-.018f,-.89f); g[W_BASTION].reach = 1.35f;
+        g[W_THUNDER].muzzle = Vec3(0,.010f,-1.205f); g[W_THUNDER].gripL = Vec3(0,-.09f,-.90f); g[W_THUNDER].reach = 1.15f;
+        g[W_SANDSTORM].muzzle = Vec3(0,.010f,-1.855f); g[W_SANDSTORM].gripL = Vec3(0,-.018f,-.98f); g[W_SANDSTORM].reach = 1.55f;
         g[9].slideTravel = 0.05f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
     }
     return g[clampInt(w, 0, WEAPON_COUNT - 1)];
@@ -405,7 +419,7 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_RETURN, .50f).g(-.012f, .008f, .018f).gr(.015f, -.05f, .08f)
             .h(G.gripL + Vec3(-.025f, -.015f, .075f)).hr(-.14f, 0, .035f));
         add(K(RP_RETURN, 1));
-    } else if (wi == 7 || wi == 8) {
+    } else if (wi == 7 || wi == 8 || wi == W_SPECTRE || wi == W_THUNDER || wi == W_SANDSTORM) {
         // ---------------- magazine rifles / SMG: mag out of the well, swap from the belt, charging handle on empty
         Vec3 grabP = G.grabP, grabR = G.grabR;
         Vec3 pulled = grabP + Vec3(0.0f, -0.17f, 0.0f);
@@ -455,6 +469,26 @@ Track buildTrack(int wi, bool empty) {
         }
         add(K(RP_RETURN, 0.5f).g(0.0f, 0.02f, 0.02f).gr(0.08f, -0.03f, -0.08f).h(G.gripL + Vec3(0.0f, 0.02f, 0.0f)).b(0, 0));
         add(K(RP_RETURN, 1.0f));
+    } else if (wi == W_BASTION) {
+        // Support gun: unlatch cover, lower the box, feed a fresh belt, shut cover and rack the action.
+        Vec3 grab=G.grabP, top(-.055f,.12f,-.58f);
+        add(K(RP_MAG_OUT,0));
+        add(K(RP_MAG_OUT,.22f).g(-.025f,-.025f,.04f).gr(.08f,-.12f,.20f).h(top).hr(-.3f,.2f,0));
+        add(K(RP_MAG_OUT,.42f).g(-.04f,-.03f,.05f).gr(.10f,-.14f,.25f).h(top+Vec3(0,.08f,0)).b(0,1));
+        add(K(RP_MAG_OUT,GRAB_U).g(-.04f,-.03f,.05f).gr(.10f,-.14f,.25f).h(grab).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_OUT,1).g(-.04f,-.03f,.05f).gr(.10f,-.14f,.25f).h(grab+Vec3(-.03f,-.20f,.03f)).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_SWAP,.20f).g(-.05f,-.04f,.06f).gr(.12f,-.15f,.28f).h(grab+Vec3(-.10f,-.32f,.08f)).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_SWAP,.62f).g(-.05f,-.04f,.06f).gr(.12f,-.15f,.28f).h(-.32f,-.65f,-.28f).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_SWAP,1).g(-.05f,-.04f,.06f).gr(.12f,-.15f,.28f).h(grab+Vec3(0,-.22f,0)).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_IN,.55f).g(-.04f,-.03f,.05f).gr(.10f,-.14f,.25f).h(grab+Vec3(0,-.10f,0)).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_IN,.88f).g(-.04f,-.03f,.05f).gr(.10f,-.14f,.25f).h(grab).hr(G.grabR).b(0,1));
+        add(K(RP_MAG_IN,1).g(-.04f,-.03f,.05f).gr(.10f,-.14f,.25f).h(top).hr(-.3f,0,0).b(0,1));
+        add(K(RP_CHARGE,.20f).h(top).b(0,0));
+        add(K(RP_CHARGE,.45f).h(G.chargeP).b(0,0));
+        add(K(RP_CHARGE,.65f).h(G.chargeP+Vec3(0,0,.09f)).b(1,0));
+        add(K(RP_CHARGE,1).h(G.chargeP).b(0,0));
+        add(K(RP_RETURN,.50f).h(G.gripL+Vec3(0,-.04f,.08f)));
+        add(K(RP_RETURN,1));
     } else if (wi == 2) {
         // ---------------- M134: ammo box with a side handle is swapped
         Vec3 grabP = G.grabP;
@@ -685,6 +719,8 @@ void Game::buildViewmodelExtras() {
         buildViewMagazine(m, w);
         vmMag[w] = m.build();
     }
+    for(int w=W_SPECTRE;w<WEAPON_COUNT;w++) { MeshBuilder b; buildSignatureGlass(b,w); vmSignatureGlass[w-W_SPECTRE]=b.build(); }
+    { MeshBuilder lid; lid.addRoundedBox(Vec3(0,.012f,-.09f),Vec3(.105f,.022f,.19f),.006f,Vec3(.20f,.22f,.23f),3); vmBastionCover=lid.build(); }
     MeshBuilder glass;
     glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0369f,48,Vec3(1,1,1),.05f);
     vmM4Glass = glass.build();
@@ -775,7 +811,7 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
-    if (idx < 0 || idx >= WEAPON_COUNT || idx == curWeapon) return;
+    if (!operatorCanUseWeapon(idx, g_set.skin) || idx == curWeapon) return;
     if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment
         if (state == ST_PLAY) queuePush(actQueue, QA_SWITCH, idx);
         return;
@@ -984,7 +1020,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // A figure-eight shoulder swing, with a smaller recoil of the arms at each planted foot.
     // Heavy weapons stay closer to the chest; pistols and the SMG move more freely.
-    float weight = wi == 2 ? .55f : ((wi == 1 || wi == 7 || wi == 9) ? 1.10f : .85f);
+    float weight = (wi == 2 || wi == W_BASTION || wi == W_SANDSTORM) ? .55f : ((wi == 1 || wi == 7 || wi == 9) ? 1.10f : .85f);
     float run = sp * vm.bobAmp * (w.reloading ? 0.0f : 1.0f) * weight;
     float stride = vm.bobPhase;
     float sway = std::cos(stride), bounce = std::sin(stride * 2.0f);
@@ -1153,7 +1189,14 @@ void Game::updateViewmodel(float dtIn) {
     vm.slideBack = 0; vm.boltBack = 0; vm.boltRot = 0;
     bool trackOn = w.reloading && (def.kind == 0 || def.kind == 2);
     vm.pumpBack = 0;
-    if (wi == 0) {
+    if (isSignatureWeapon(wi)) {
+        if(trackOn) { vm.slideBack=P.v[B0]*.075f; vm.boltRot=P.v[B1]; }
+        else if(w.mag==0) vm.slideBack=.075f;
+        else if(w.cooldown>0) {
+            float since=60.0f/def.rpm-w.cooldown;
+            vm.slideBack=.075f*std::sin(PI*clampf(since/.065f,0,1));
+        }
+    } else if (wi == 0) {
         if (trackOn) vm.slideBack = P.v[B0] * .066f;
         else if (w.mag == 0) vm.slideBack = .066f;
         else if (w.cooldown > 0.0f) {
@@ -1378,6 +1421,10 @@ void Game::drawViewmodel(const Mat4& proj) {
         /*MP7   */ {{0, .46f, .30f}, {2, .78f, 0}, {2, .76f, 0}},
         /*AK47  */ {{5, .32f, .55f}, {6, .35f, 0}, {0, .55f, .20f}},
         /*DEAGLE*/ {{5, .24f, .85f}, {3, .85f, 0}, {3, .80f, 0}},
+        /*SPECTRE*/ {{4,.40f,.60f},{2,.78f,0},{0,.55f,.25f}},
+        /*BASTION*/ {{0,.48f,.50f},{2,.80f,0},{0,.55f,.25f}},
+        /*THUNDER*/ {{5,.37f,.55f},{2,.78f,0},{0,.55f,.25f}},
+        /*SANDSTORM*/ {{4,.44f,.55f},{2,.80f,0},{0,.50f,.35f}},
     };
     float slotMetal[VMM_COUNT] = {0, 0, 0, 0, 0};
     GLuint gunNormal[VMM_COUNT] = {0, 0, 0, 0, 0};
@@ -1496,7 +1543,11 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
-    if (wi == 0) {
+    if (isSignatureWeapon(wi)) {
+        vmShader.set1f("uMetal",pistolSlideMetal);
+        drawPart(vmExtra[wi],model*Mat4::translation(Vec3(0,0,vm.slideBack)),pistolSlideTex,pistolSlideRough,pistolSlideN);
+        if(wi==W_BASTION) drawPart(vmBastionCover,model*Mat4::translation(Vec3(0,.062f,-.47f))*Mat4::rotationX(-vm.boltRot*1.25f),pistolSlideTex,.50f,pistolSlideN);
+    } else if (wi == 0) {
         vmShader.set1f("uMetal", pistolSlideMetal);
         drawPart(vmExtra[0], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (geo.slideTravel > 0.0f) {
@@ -1522,8 +1573,8 @@ void Game::drawViewmodel(const Mat4& proj) {
         drawPart(vmExtra[3], bm, pistolSlideTex, pistolSlideRough, pistolSlideN);
     }
     vmShader.set1f("uMetal", 0.0f);
-    const Mesh& opticGlass = wi == 0 ? vmM4Glass : vmExtra[7];
-    if ((wi == 0 || wi == 7) && opticGlass.indexCount) {
+    const Mesh& opticGlass = isSignatureWeapon(wi) ? vmSignatureGlass[wi-W_SPECTRE] : (wi == 0 ? vmM4Glass : vmExtra[7]);
+    if ((wi == 0 || wi == 7 || isSignatureWeapon(wi)) && opticGlass.indexCount) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
         GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -1558,6 +1609,7 @@ float Game::adsDurationBase(int w) const {
         case 5: return 0.26f;     // shotgun
         case 6: return 0.30f;     // launcher
         case 7: return 0.17f;     // SMG
+        case W_SPECTRE: return .20f; case W_BASTION: return .32f; case W_THUNDER: return .25f; case W_SANDSTORM: return .35f;
         case 9: return 0.14f;     // hand cannon: quick to raise
         default: return 0.22f;
     }
@@ -1741,9 +1793,11 @@ void Game::cycleOptic() {
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
     if (state != ST_PLAY || def.kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
-    if (curWeapon == 3) {          // the sniper keeps its scope: B steps the magnification (4x / 8x), like the wheel
+    if (curWeapon == 3 || curWeapon == W_SANDSTORM) {          // the sniper keeps its scope: B steps the magnification (4x / 8x), like the wheel
         vm.zoomStep ^= 1;
-        addFeed(vm.zoomStep ? "SCOPE: 8X" : "SCOPE: 4X", Vec3(0.75f, 0.9f, 1.0f));
+        float z=def.adsFov*(vm.zoomStep?.5f:1.0f);
+        int zoom=(int)(std::tan(deg2rad(g_set.fov)*.5f)/std::tan(deg2rad(z)*.5f)+.5f);
+        addFeed("SCOPE: "+std::to_string(zoom)+"X", Vec3(0.75f, 0.9f, 1.0f));
         return;
     }
     if (!weaponOpticMask(curWeapon)) { addFeed("NO OPTIC RAIL ON THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
@@ -1755,6 +1809,7 @@ void Game::cycleOptic() {
 }
 
 void Game::toggleSuppressor() {
+    if(curWeapon==W_SPECTRE) { addFeed("INTEGRAL SUPPRESSOR - ALWAYS QUIET",Vec3(.75f,.9f,1)); return; }
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
     if (!weaponCanSuppress(curWeapon)) { addFeed("NO SUPPRESSOR FOR THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }

@@ -45,8 +45,8 @@ enum { MAP_GREYBOX = MAP_COUNT };
 const char* mapDisplayName(int id);
 int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
-static const int WEAPON_COUNT = 10;
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE" };
+#include "weapon_roster.h"
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -102,7 +102,12 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47",        30, 150, 270, 46.8f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  70,  70, 325.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f }
+    { "DEAGLE .50",    7,  70,  70, 325.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f },
+    // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
+    { "SPECTRE .300",   30,  90, 180, 140.0f, 720.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 3.0f, 0.85f },
+    { "BASTION 7.62",  100, 200, 400, 125.0f, 800.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 3.0f, 0.90f },
+    { "THUNDER-12",     20,  60, 120,  90.0f, 240.0f, true, deg2rad(5.20f), deg2rad(3.20f), 3.65f, 2.30f,  45.0f, 60.0f, 0, 10, 1, 12.0f, 32.0f, 0.18f, 2.0f, 0.90f },
+    { "SANDSTORM .50",   8,  16,  32, 1800.0f, 90.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 4.0f, 1.00f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -220,6 +225,7 @@ struct Enemy {
     bool passive = false;
     float muzzleFlash = 0;
     int faceId = 0;
+    int operatorWeapon = -1;      // replicated held weapon; only operators use this
     int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
     int targetId = -1;
     int netId = 0;
@@ -316,7 +322,10 @@ struct Casing {
     bool rest = false;       // came to rest on the ground: lies flat, no more simulation
 };
 enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
-inline int casingKindFor(int weapon) {   // weapon index -> casing type (0 M4, 1 G22, 2 M134, 3 M24, 5 SPAS, 6 M320, 7 MP7, 8 AK, 9 DEAGLE)
+inline int casingKindFor(int weapon) {
+    if (weapon == W_SPECTRE || weapon == W_BASTION) return CAS_RIFLE;
+    if (weapon == W_THUNDER) return CAS_SHOTGUN;
+    if (weapon == W_SANDSTORM) return CAS_HEAVY;   // weapon index -> casing type (0 M4, 1 G22, 2 M134, 3 M24, 5 SPAS, 6 M320, 7 MP7, 8 AK, 9 DEAGLE)
     switch (weapon) {
         case 1: case 7: return CAS_PISTOL;
         case 5: return CAS_SHOTGUN;
@@ -878,6 +887,8 @@ private:
     bool  wpnMenuOpen = false, wpnMenuSticky = false;   // X quick menu: open / stays open after a tap
     int   wpnMenuSel = 0;
     float wpnMenuHold = 0, wpnSlotFlash = 0;
+    Texture signatureArt[SIGNATURE_COUNT];
+    bool signatureArtTried[SIGNATURE_COUNT] = {};
     GLuint texWeaponIcon = 0;             // baked thumbnail atlas (menu.cpp bakeWeaponIcons)
     float weaponIconUV[WEAPON_COUNT][4] = {};
     bool  weaponIconsTried = false;
@@ -1002,6 +1013,7 @@ private:
     Mesh vmHandG22, vmHandG22Sleeve;           // pistol support hand
     Mesh vmHandKR, vmHandKRSleeve;             // katana right hand (guard side)
     Mesh vmHandSleeve, vmExtra[WEAPON_COUNT];   // left hand sleeve; per-weapon moving part (mag / slide / barrels / bolt)
+    Mesh vmSignatureGlass[SIGNATURE_COUNT], vmBastionCover;
     Mesh vmM4Glass;                          // transparent ocular on the gun-mounted 3x optic
     Mesh vmKnife[VMM_COUNT];                   // commando knife + baked right fist (V melee animation)
     Mesh faceMeshes[FACE_COUNT];

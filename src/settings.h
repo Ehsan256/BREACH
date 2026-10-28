@@ -6,7 +6,7 @@
 enum Action {
     ACT_FORWARD = 0, ACT_BACK, ACT_LEFT, ACT_RIGHT, ACT_JUMP, ACT_CROUCH, ACT_SPRINT,
     ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_FIRE, ACT_AIM,
-    ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP, ACT_GRENADE_TYPE,   // (Y = grenade type) // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
+    ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP, ACT_GRENADE_TYPE, ACT_SIGNATURE,   // (Y = grenade type) // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
     ACT_COUNT
 };
 
@@ -24,7 +24,7 @@ struct Settings {
     float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y'};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J'};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
@@ -42,7 +42,7 @@ struct Settings {
     bool showDamageNumbers = true;  // read by the hit-feedback code
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
-    int primary = -1;               // ARSENAL: weapon you deploy with (0..9), -1 = default; --weapon N overrides it for one run
+    int primary = -1;               // ARSENAL: weapon you deploy with (0..13), -1 = default; --weapon N overrides it for one run
     // character
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah
 };

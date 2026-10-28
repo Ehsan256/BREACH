@@ -32,7 +32,7 @@ Texture& opTex() {
 int nextGun(int cur, int dir, int avoid) {
     for (int k = 1; k <= WEAPON_COUNT; k++) {
         int w = ((cur + dir * k) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT;
-        if (WEAPONS[w].kind != 1 && w != avoid) return w;
+        if (operatorCanUseWeapon(w, g_set.skin) && WEAPONS[w].kind != 1 && w != avoid) return w;
     }
     return cur;
 }

@@ -28,12 +28,13 @@ void Game::progSpawnApply() {
     const int gun[2] = {c.primary, c.secondary};
     for (int g = 0; g < 2; g++) {
         int w = gun[g];
-        if (w < 0 || w >= WEAPON_COUNT) continue;
+        if (!operatorCanUseWeapon(w, g_set.skin)) continue;
         weapons[w].optic = c.optic[g];
         weapons[w].suppressor = c.supp[g];
         weapons[w].grip = c.grip[g];
     }
     curWeapon = (gameMode == MODE_ZOMBIE) ? c.secondary : c.primary;   // zombie mode starts on the sidearm
+    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     weapons[curWeapon].switchTimer = 0.0f;
     grenadeType = c.grenade;
     prt.spawnApplied = true;

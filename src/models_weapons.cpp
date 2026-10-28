@@ -864,6 +864,7 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
+    if (isSignatureWeapon(which)) { buildSignatureWeapon(which,b); return; }
     g_skipFist = true;
     switch (which) {
         case 0: buildM4(b); break;
@@ -914,6 +915,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
+    if (isSignatureWeapon(which)) { buildSignatureAction(m,which); return; }
     if (which == 0) {
         const Vec3 carrier(.30f, .32f, .34f);
         cylz(m, .019f, .033f, -.538f, -.425f, .017f, carrier, 14);
@@ -953,6 +955,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if (isSignatureWeapon(which)) { buildSignatureMagazine(m,which); return; }
     if (which >= 5) { buildNewMag(m, which); return; }
     if (which == 0) {
         buildM4Magazine(m);
@@ -986,7 +989,7 @@ void buildViewMagazine(MeshBuilder& m, int which) {
 int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
     for (int i = 0; i < cw * ch * 4; i++) rgba[i] = 0;
     MeshBuilder mb[VMM_COUNT];
-    buildWeaponModel(weapon, mb);
+    if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
     const int SS = 3, W = cw * SS, H = ch * SS;
     struct Tri { Vec3 p[3]; Vec3 n[3]; Vec3 c[3]; };
     std::vector<Tri> tris;

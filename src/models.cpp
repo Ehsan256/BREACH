@@ -412,7 +412,11 @@ void buildEnemyMeshes() {
         ellipsoid(AX, T(0, 0.12f, -0.285f), Vec3(0.065f, 0.065f, 0.035f), W, 12, 8);
     }
 
-    for (int op = 0; op < SKIN_COUNT; op++) buildOperatorHead(mb[P_OP_GHOST + op], op);
+    for (int op = 0; op < SKIN_COUNT; op++) {
+        buildOperatorHead(mb[P_OP_GHOST + op], op);
+        if (!loadOperatorHead(mb[P_OP_GHOST + op][SL_SKIN], op))
+            ellipsoid(mb[P_OP_GHOST + op][SL_SKIN], T(0,.21f,0), Vec3(.135f,.18f,.15f), W,32,24);
+    }
     for (int part = 0; part < 7; part++) buildOperatorBody(mb[P_OP_PELVIS + part], part);
 
     for (int p = 0; p < P_COUNT; p++)
@@ -607,7 +611,18 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     const int op = e.operatorId;
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
     const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
-    const GunDef gd = gunFor(c.type, c.zombie);
+    GunDef gd = gunFor(c.type, c.zombie);
+    int held = e.operatorWeapon >= 0 ? e.operatorWeapon : signatureWeapon(op);
+    bool signature = op >= 0 && op < SKIN_COUNT && operatorCanUseWeapon(held,op) && isSignatureWeapon(held);
+    float signatureScale=held==W_SANDSTORM?.78f:.90f;
+    if(signature) {
+        gd.knife=false; gd.lcurlY=false;
+        gd.lgrip=Vec3(0,.115f,held==W_SANDSTORM?-.475f:(held==W_BASTION?-.385f:-.295f));
+        if(held==W_THUNDER) gd.lgrip=Vec3(0,.025f,-.395f);
+        gd.flashY=.125f;
+        gd.flashZ=held==W_SANDSTORM?-1.35f:(held==W_BASTION?-.95f:(held==W_THUNDER?-.70f:-.888f));
+        gd.lgrip=gd.lgrip*signatureScale; gd.flashY*=signatureScale; gd.flashZ*=signatureScale;
+    }
     const bool plates = (!c.zombie && (c.type == ET_HEAVY || c.type == ET_BOSS)) || (c.zombie && c.zk == ZK_TANK);
     // knife swing progress 0..1 (rusher melee), -1 = not swinging
     const float knifeSw = (gd.knife && c.swingT > 0.0f && !c.dead) ? 1.0f - clampf(c.swingT / 0.50f, 0.0f, 1.0f) : -1.0f;
@@ -954,7 +969,9 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    if (!c.zombie) emit(rifleM, gd.part);
+    if (!c.zombie && signature) {
+        for(int slot=0;slot<3;slot++) (*cb)(rifleM*scaleM(signatureScale,signatureScale,signatureScale)*T(0,.115f,.505f),SIGNATURE_WORLD_ID+(held-W_SPECTRE)*3+slot);
+    } else if (!c.zombie) emit(rifleM, gd.part);
     if (!c.zombie && gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
     if (c.flash > 0.0f && !c.dead && !gd.knife) {
         Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
@@ -1212,7 +1229,7 @@ EnemyLook enemyLookForEnemy(const Enemy& e) {
 // Four reference operators, with independent palettes and modeled head silhouettes.
 void applySkinLook(EnemyLook& L, int skin) {
     const int id = skin >= 0 && skin < SKIN_COUNT ? skin : 0;
-    static const Vec3 uniform[4] = {Vec3(.12f,.14f,.16f), Vec3(.25f,.27f,.17f), Vec3(.19f,.23f,.27f), Vec3(.33f,.28f,.19f)};
+    static const Vec3 uniform[4] = {Vec3(.035f,.040f,.045f), Vec3(.085f,.090f,.052f), Vec3(.045f,.055f,.062f), Vec3(.145f,.120f,.075f)};
     static const Vec3 skinTone[4] = {Vec3(.57f,.43f,.33f), Vec3(.62f,.46f,.34f), Vec3(.60f,.43f,.31f), Vec3(.56f,.37f,.24f)};
     L.col[SL_UNI] = uniform[id]; L.col[SL_UNI2] = uniform[id] * .85f;
     L.col[SL_VEST] = uniform[id] * .60f; L.col[SL_HELM] = uniform[id] * 1.15f;
@@ -1372,10 +1389,17 @@ Mat4 enemyHeadMatrix(const Enemy& e, float time) {
 }
 
 void enemyDrawMesh(int id) {
+    if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) { drawSignatureWorldMesh((id-SIGNATURE_WORLD_ID)/3,(id-SIGNATURE_WORLD_ID)%3); return; }
     if (id < 0 || id >= P_COUNT * SL_COUNT) return;
     g_parts[id / SL_COUNT][id % SL_COUNT].draw();
 }
-int enemyMeshSlot(int id) { return id % SL_COUNT; }
+int enemyMeshSlot(int id) { return id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? SL_GUN : id % SL_COUNT; }
+GLuint operatorHeadTextureForMesh(int id) {
+    int part=id/SL_COUNT;
+    if(id>=0 && part==P_OP_FARAH && id%SL_COUNT==SL_HELM) return operatorHeadTexture(4);
+    return id >= 0 && id%SL_COUNT == SL_SKIN && part >= P_OP_GHOST && part <= P_OP_FARAH
+        ? operatorHeadTexture(part-P_OP_GHOST) : 0;
+}
 
 // How far the resting corpse of `e` (final pose of its death animation) pokes below the ground plane through its feet
 // (backpack / flung limbs). enemyDeathReact adds it to deathLift so the body lies on its gear instead of sinking in.

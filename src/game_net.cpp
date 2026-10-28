@@ -43,6 +43,7 @@ void Game::respawnPlayer() {
         weapons[i].reloading = false;
         weapons[i].reloadTimer = 0;
     }
+    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
     progSpawnApply();        // active class loadout (prog_game.cpp)
     prt.camOn = false;
@@ -374,6 +375,7 @@ void Game::drawNetPlayers() {
         tmp.deathRoll = 1.0f;
         tmp.faceId = 0;
         tmp.operatorId = p.skin;
+        tmp.operatorWeapon = p.weapon;
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
@@ -393,14 +395,23 @@ void Game::drawNetPlayers() {
                 return;
             }
             int slot = enemyMeshSlot(id);
-            sceneShader.set1i("uOperatorSurface", slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2));
+            GLuint headTex = operatorHeadTextureForMesh(id);
+            bool cloth = slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM;
+            GLuint surfaceTex=headTex ? headTex : (cloth ? texCamo.id : 0);
+            sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
+            if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
+            sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
+            if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
+
+            sceneShader.set1i("uOperatorSurface", id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? 0 : headTex && slot==SL_HELM ? 3 : (slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2)));
             EnemySurface surface = enemySurfaceForSlot(slot);
             sceneShader.set1f("uRoughness", surface.roughness);
             sceneShader.set1f("uSpecular", surface.specular);
-            sceneShader.set3f("uBaseColor", look.col[slot]);
+            sceneShader.set3f("uBaseColor", (headTex || (id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)) ? Vec3(1,1,1) : look.col[slot]);
             enemyDrawMesh(id);
         });
     }
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1i("uUseTex", 0);
+    sceneShader.set1i("uUseNormal", 0);
 }

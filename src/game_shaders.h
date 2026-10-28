@@ -176,6 +176,9 @@ void main(){
 #endif
     if(uUseTex == 1){
         vec3 tx = texture(uTex, uv).rgb;
+#ifdef F_OPSURF
+        if(uOperatorSurface == 2) tx=vec3(0.50+dot(tx,vec3(.2126,.7152,.0722))*.95);
+#endif
         albedo *= tx;
 #ifdef F_NORMAL
         if(uDetail > 0.0 && camDist < uDetailDist){

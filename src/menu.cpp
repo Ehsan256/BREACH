@@ -342,7 +342,11 @@ void Game::menuAdjust(int id, int dir) {
             buildLevel();
             rehost();
             break;
-        case RID_WEAPON: startWeapon = ((startWeapon + 1 + dir + WEAPON_COUNT + 1) % (WEAPON_COUNT + 1)) - 1; g_set.primary = startWeapon; g_setDirty = true; break;
+        case RID_WEAPON:
+            if (startWeapon >= 0 && !operatorCanUseWeapon(startWeapon,g_set.skin)) startWeapon=-1;
+            if(dir>0) startWeapon=startWeapon<0 ? 0 : (startWeapon==signatureWeapon(g_set.skin)?-1:nextOperatorWeapon(startWeapon,1,g_set.skin));
+            else startWeapon=startWeapon<0 ? signatureWeapon(g_set.skin) : (startWeapon==0?-1:nextOperatorWeapon(startWeapon,-1,g_set.skin));
+            g_set.primary=startWeapon; g_setDirty=true; break;
         case RID_DIFF: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
         case RID_HOSTILES: hostilesEnabled = !hostilesEnabled; break;
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
@@ -784,7 +788,7 @@ void Game::menuDraw(bool pauseCtx) {
         hud.centered(fontSmall,W*.5f,H*.145f,.48f,Vec4(.57f,.70f,.77f,1),"MULTIPLAYER  /  APPEARANCE ONLY");
         Texture& portraits = operatorTexture();
         const float left[] = {20,401,779,1156}, right[] = {382,760,1137,1515};
-        const char* details[] = {"SKULL MASK / COMMS HEADSET", "BOONIE HAT / BEARD", "MOHAWK / ASSAULT GEAR", "HEAD WRAP / DESERT GEAR"};
+        const char* details[] = {"SIGNATURE: SPECTRE .300", "SIGNATURE: BASTION 7.62", "SIGNATURE: THUNDER-12", "SIGNATURE: SANDSTORM .50"};
         for(int i=0;i<SKIN_COUNT;i++) {
             float x=cards.x+i*(cards.w+cards.gap), y=cards.y;
             bool on=i==mu.operatorChoice;
@@ -802,7 +806,7 @@ void Game::menuDraw(bool pauseCtx) {
             hud.centered(fontSmall,x+cards.w*.5f,y+cards.h*.91f,ds,Vec4(.58f,.71f,.78f,1),details[i]);
             if(on) hud.rect(x,y+cards.h-3,cards.w,3,line);
         }
-        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),"ARROWS OR 1-4 TO CHOOSE  /  ENTER TO CONFIRM");
+        hud.centered(fontSmall,W*.5f,H*.78f,.42f,Vec4(.64f,.74f,.80f,1),"ARROWS OR 1-4 TO CHOOSE / ENTER TO CONFIRM / " + keyName(g_set.key[ACT_SIGNATURE]) + " EQUIPS YOUR SIGNATURE IN GAME");
         hud.rect(W*.20f,H*.84f,W*.27f,H*.07f,Vec4(.10f,.14f,.18f,1));
         hud.rect(W*.53f,H*.84f,W*.27f,H*.07f,Vec4(.08f,.33f,.45f,1));
         hud.centered(fontSmall,W*.335f,H*.857f,.52f,Vec4(.8f,.86f,.90f,1),"ESC  /  BACK");
@@ -1207,12 +1211,16 @@ static const char* WEAPON_DESC[WEAPON_COUNT] = {
     "COMPACT PDW. VERY FAST AND SMOOTH, RED DOT, LOSES PUNCH AT RANGE.",
     "7.62 RIFLE. HEAVY HITTER WITH A HEAVY CLIMB - LEARN THE PATTERN. IRON SIGHTS.",
     "HAND CANNON. ONE BODY SHOT IS BRUTAL, SEMI-AUTO, STRONG KICK.",
+    "GHOST SIGNATURE. INTEGRALLY SUPPRESSED .300 RIFLE. HIGH PRECISION DAMAGE WITH A SMALL SOUND FOOTPRINT. 30 ROUNDS.",
+    "PRICE SIGNATURE. BELT-FED 7.62 SUPPORT GUN. SUSTAINED HEAVY FIRE, 100-ROUND BOX, SLOW COVER-AND-BELT RELOAD.",
+    "SOAP SIGNATURE. AUTOMATIC 12-GAUGE SHOTGUN. TEN PELLETS PER SHOT, 20-ROUND DRUM. DEVASTATING AT CLOSE RANGE.",
+    "FARAH SIGNATURE. SEMI-AUTO .50 PRECISION RIFLE. EXTREME DAMAGE, LONG RANGE AND MAGNIFIED OPTIC. EIGHT ROUNDS, HEAVY RECOIL.",
 };
 
 void Game::bakeWeaponIcons() {
     if (texWeaponIcon || weaponIconsTried) return;
     weaponIconsTried = true;
-    const int CW = 192, CH = 96, COLS = 5, ROWS = 2, AW = CW * COLS, AH = CH * ROWS;
+    const int CW = 192, CH = 96, COLS = 5, ROWS = (WEAPON_COUNT + COLS - 1) / COLS, AW = CW * COLS, AH = CH * ROWS;
     std::vector<unsigned char> atlas((size_t)AW * AH * 4, 0), cell((size_t)CW * CH * 4);
     int ok = 0;
     for (int i = 0; i < WEAPON_COUNT; i++) {
@@ -1233,7 +1241,7 @@ WpLay wpLayout(float x, float y, float w, float h, bool compact) {
     L.x = x; L.y = y; L.w = w; L.h = h;
     L.hdr = compact ? 30.0f : 0.0f;
     L.listW = w * (compact ? 0.46f : 0.40f);
-    L.rowH = (h - L.hdr) / (float)WEAPON_COUNT;
+    L.rowH = (h - L.hdr) / (float)(STANDARD_WEAPON_COUNT + 1);
     L.rx = x + L.listW + 16.0f;
     L.rw = w - L.listW - 16.0f - 12.0f;
     return L;
@@ -1290,14 +1298,15 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
             hud.rect(ix + iw * 0.1f, iy + ih * 0.4f, iw * 0.8f, ih * 0.2f, Vec4(0.5f, 0.52f, 0.55f, a));
         }
     };
-    for (int i = 0; i < WEAPON_COUNT; i++) {
-        float ry = L.y + L.hdr + i * L.rowH;
+    for (int row = 0; row <= STANDARD_WEAPON_COUNT; row++) {
+        int i=operatorWeaponRow(row,g_set.skin);
+        float ry = L.y + L.hdr + row * L.rowH;
         bool s = i == sel, e = i == equipped;
         if (s) {
             hud.rect(x + 6, ry + 1, L.listW, L.rowH - 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.20f)));
             hud.rect(x + 6, ry + 1, 3, L.rowH - 2, A(Vec4(0.98f, 0.72f, 0.28f, 1.0f)));
         }
-        const char chip[2] = { (char)(i < 9 ? '1' + i : '0'), 0 };
+        std::string chip = isSignatureWeapon(i) ? keyName(g_set.key[ACT_SIGNATURE]) : std::string(1,(char)(i<9?'1'+i:'0'));
         hud.text(fontSmall, x + 16, ry + (L.rowH - 30.0f * 0.40f * us) * 0.5f - 1, 0.40f * us, A(Vec4(0.62f, 0.66f, 0.64f, 1)), chip);
         float th = L.rowH - 4.0f, tw = th * 2.0f;
         icon(i, x + 34, ry + 2, tw, th, alpha * (s ? 1.0f : 0.80f));
@@ -1310,7 +1319,21 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
     float ph = std::min(L.rw * 0.5f, h * (compact ? 0.30f : 0.36f));
     float pw = ph * 2.0f;
     hud.rect(L.rx, py0, L.rw, ph + 6, A(Vec4(0.07f, 0.085f, 0.09f, 0.9f)));
-    icon(sel, L.rx + (L.rw - pw) * 0.5f, py0 + 3, pw, ph, alpha);
+    if(isSignatureWeapon(sel)) {
+        int op=sel-W_SPECTRE;
+        if(!signatureArtTried[op]) {
+            signatureArtTried[op]=true;
+            static const char* names[]={"ghost","price","soap","farah"};
+            std::string path=std::string("assets/operators/weapons/")+names[op]+".png";
+            signatureArt[op]=loadTextureFile(path.c_str(),false,true);
+            if(!signatureArt[op].id) signatureArt[op]=loadTextureFile(("../"+path).c_str(),false,true);
+        }
+        const Texture& t=signatureArt[op];
+        if(t.id) {
+            float iw=std::min(L.rw,ph*(float)t.w/std::max(t.h,1)), ih=iw*t.h/std::max(t.w,1);
+            hud.setTextureRGBA(t.id); hud.rectTex(L.rx+(L.rw-iw)*.5f,py0+3+(ph-ih)*.5f,iw,ih,0,0,1,1,Vec4(1,1,1,alpha)); hud.setTexture(hud.whiteTex);
+        } else icon(sel,L.rx+(L.rw-pw)*.5f,py0+3,pw,ph,alpha);
+    } else icon(sel, L.rx + (L.rw - pw) * 0.5f, py0 + 3, pw, ph, alpha);
     float ty = py0 + ph + 14;
     hud.text(fontBig, L.rx, ty, 0.50f * us, A(Vec4(0.96f, 0.94f, 0.88f, 1)), WEAPONS[sel].name);
     ty += 42.0f * us;
@@ -1372,25 +1395,28 @@ void Game::arsenalFrame(float dt) {
     float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
     float px = (W - pw) * 0.5f, py = H * 0.20f;
     WpLay L = wpLayout(px, py, pw, ph, false);
+    if(!operatorCanUseWeapon(mu.arsSel,g_set.skin)) mu.arsSel=signatureWeapon(g_set.skin);
 
     int d = 0;
     if (pressed[VK_DOWN] || pressed['S']) d = 1;
     if (pressed[VK_UP] || pressed['W']) d = -1;
-    if (d) { mu.arsSel = ((mu.arsSel + d) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT; snd(SND_UI_HOVER, 0.5f); }
-    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) { mu.arsSel = i; snd(SND_UI_HOVER, 0.5f); }
+    if (d) { mu.arsSel = nextOperatorWeapon(mu.arsSel,d,g_set.skin); snd(SND_UI_HOVER, 0.5f); }
+    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) { mu.arsSel = i; snd(SND_UI_HOVER, 0.5f); }
 
+    if(actPressed(ACT_SIGNATURE)) mu.arsSel=signatureWeapon(g_set.skin);
     bool equip = pressed[VK_RETURN] || pressed[VK_SPACE];
     float btnW = 260.0f * us, btnH = 44.0f * us, btnX = L.rx + (L.rw - btnW) * 0.5f, btnY = py + ph - btnH - 10.0f;
     float rstW = 200.0f * us, rstX = px + L.listW - rstW, rstY = py + ph + 14.0f;
     if (clicked) {
-        for (int i = 0; i < WEAPON_COUNT; i++) {
-            float ry = py + i * L.rowH;
+        for (int row = 0; row <= STANDARD_WEAPON_COUNT; row++) {
+            int i=operatorWeaponRow(row,g_set.skin);
+            float ry = py + row * L.rowH;
             if (mu.mx >= px && mu.mx < px + L.listW && mu.my >= ry && mu.my < ry + L.rowH) { mu.arsSel = i; snd(SND_UI_CLICK, 0.5f); }
         }
         if (mu.mx >= btnX && mu.mx < btnX + btnW && mu.my >= btnY && mu.my < btnY + btnH) equip = true;
         if (mu.mx >= rstX && mu.mx < rstX + rstW && mu.my >= rstY && mu.my < rstY + 30.0f * us) pressed['R'] = true;
     }
-    if (equip) {
+    if (equip && operatorCanUseWeapon(mu.arsSel,g_set.skin)) {
         g_set.primary = mu.arsSel; startWeapon = mu.arsSel; g_setDirty = true; settingsSave();
         menuNotice = std::string("EQUIPPED: ") + WEAPONS[mu.arsSel].name + " - YOU DEPLOY WITH IT";
         menuNoticeT = 3.0f; mu.flash = 0.22f;
@@ -1421,6 +1447,7 @@ void Game::arsenalDraw() {
     float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
     float px = (W - pw) * 0.5f, py = H * 0.20f;
     WpLay L = wpLayout(px, py, pw, ph, false);
+    if(!operatorCanUseWeapon(mu.arsSel,g_set.skin)) mu.arsSel=signatureWeapon(g_set.skin);
     drawWeaponPanel(px, py, pw, ph, mu.arsSel, g_set.primary, fade, false);
     float btnW = 260.0f * us, btnH = 44.0f * us, btnX = L.rx + (L.rw - btnW) * 0.5f, btnY = py + ph - btnH - 10.0f;
     bool isEq = g_set.primary == mu.arsSel;
