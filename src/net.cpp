@@ -20,9 +20,10 @@ bool g_netNeedPassword = false;   // set when a host answered with AUTH and no j
 // real wall-clock seconds: net timers must not depend on game time (frozen in pause) or on the frame rate
 static float realNow() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
+    static LARGE_INTEGER origin = [] { LARGE_INTEGER x; QueryPerformanceCounter(&x); return x; }();
     LARGE_INTEGER c;
     QueryPerformanceCounter(&c);
-    return (float)((double)c.QuadPart / (double)f.QuadPart);
+    return 1.0f+(float)((double)(c.QuadPart-origin.QuadPart) / (double)f.QuadPart);
 }
 
 static void ensureWsa() {
@@ -602,6 +603,11 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
+    m_ffa=false;
+    m_stats=NetStats();m_ping=-1;m_jitter=0;m_statT=m_pingT=m_winT=0;
+    m_winTxB=m_winRxB=m_winTxP=m_winRxP=0;
+    evModeIn.clear();
     evExtraction.clear();
     if (m_sock != INVALID_SOCKET) {
         if (m_role == NET_CLIENT && m_haveHost) {
@@ -716,7 +722,10 @@ void Net::sendExtraction(const std::string& line,bool reliable) {
     if(reliable)sendRelAll(line);else sendAllPeers(line);
 }
 void Net::sendModeInput(const std::string& line) {
-    if (m_role == NET_CLIENT && m_haveHost) sendRel(m_hostAddr, line);
+    if (m_role == NET_CLIENT && m_haveHost) {
+        if(line.compare(0,5,"MI X ")==0)sendTo(m_hostAddr,line); // repeating short leases; stale input must not block combat events
+        else sendRel(m_hostAddr, line);
+    }
 }
 void Net::hostInjectHit(int shooter, int target, float dmg) {
     if (m_role != NET_HOST) return;
@@ -781,10 +790,10 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     int id = 0, team = 0, alive = 1, wpn = 0, k = 0, d = 0;
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, hp = 100;
     char nm[24] = {0};
-    int att = 0;
-    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d",
-                   &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att);
-    if (n < 12 || id <= 0) return;
+    int att = 0; unsigned seq=0; double stamp=0;
+    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf",
+                   &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att,&seq,&stamp);
+    if (n != 16 || id <= 0 || !std::isfinite(hp) || hp<0 || hp>10000 || !std::isfinite(x+y+z+yaw+pitch) || std::fabs(x)+std::fabs(y)+std::fabs(z)>100000 || !std::isfinite(stamp)) return;
     NetPlayer* p = find(id);
     if (m_role == NET_HOST) {                               // clients may only report themselves, and never create players (a late "P" after BYE made ghosts)
         if (!from) return;
@@ -793,7 +802,9 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         p = own;
         team = p->team;                                     // host is the authority on teams
     }
+    if(p && p->local)return;
     if (!p) {
+        if(m_players.size()>=NET_MAX_PLAYERS)return;
         NetPlayer np;
         np.id = id;
         np.team = team;
@@ -802,6 +813,10 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         m_players.push_back(np);
         p = &m_players.back();
     }
+    NetMotion::Sample sample; sample.seq=seq;sample.time=stamp;sample.arrival=now;sample.pos=Vec3(x,y,z);sample.yaw=yaw;sample.pitch=pitch;sample.alive=alive!=0;
+    p->lastHeard=now; // relays can repeat an owner's last sample while it is in flight
+    if(!p->motion.push(sample))return;
+    p->moveSeq=seq;p->moveTime=stamp;
     bool wasAlive = p->alive;
     p->attach = n >= 14 ? (att & 15) : 0;                   // older peers send no field: stock gun
     p->team = team;
@@ -815,18 +830,6 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     if (nm[0] && m_role != NET_HOST) p->name = nm;   // host is the authority on (unique) names
     p->lastHeard = now;
     if (m_role == NET_HOST && wasAlive && !p->alive && !p->local) noteDeath(p->id);
-    if (!p->local) {
-        float k2 = 0.35f;
-        p->rx += (x - p->rx) * k2;
-        p->ry += (y - p->ry) * k2;
-        p->rz += (z - p->rz) * k2;
-        float dy = yaw - p->rYaw;
-        while (dy > 3.14159f) dy -= 6.28318f;
-        while (dy < -3.14159f) dy += 6.28318f;
-        p->rYaw += dy * 0.35f;
-        float moved = std::sqrt((x - p->rx) * (x - p->rx) + (z - p->rz) * (z - p->rz));
-        p->anim += moved * 3.0f;
-    }
 }
 
 void Net::handle(const char* line, const sockaddr_in& from, float now) {
@@ -872,6 +875,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "OFFER", 5) == 0 && m_role == NET_CLIENT) {
+        if(m_status==NET_READY || (m_joinDirect && (from.sin_addr.s_addr!=m_joinTarget.sin_addr.s_addr || from.sin_port!=m_joinTarget.sin_port)))return;
         if (!m_haveHost) logLine("net: host found, handshaking");
         m_hostAddr = from;
         m_haveHost = true;
@@ -880,6 +884,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "WELCOME", 7) == 0 && m_role == NET_CLIENT) {
+        if(m_status==NET_READY || !m_haveHost || from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr || from.sin_port!=m_hostAddr.sin_port)return;
         int id = 0, team = 0, coop = 1, mapId = 0, zomb = 0, ver = -1;
         int got = sscanf(line, "WELCOME %d %d %d %d %d %d", &id, &team, &coop, &mapId, &zomb, &ver);
         if (got < 4) return;
@@ -917,6 +922,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "DENY", 4) == 0 && m_role == NET_CLIENT) {
+        if(m_status==NET_READY || !m_haveHost || from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr || from.sin_port!=m_hostAddr.sin_port)return;
         m_status = NET_FAILED;
         m_statusText = strstr(line, "version") ? "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS" : (strstr(line, "password") ? "WRONG PASSWORD" : (strstr(line, "banned") ? "YOU ARE BANNED FROM THIS SERVER" : "HOST REFUSED - SERVER FULL"));
         m_joinPhase = 0;
@@ -993,6 +999,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         kickedText += strlen(line) > 7 ? line + 7 : "";
         m_status = NET_LOST; m_statusText = kickedText;
         logLine("net: %s", kickedText.c_str());
+        return;
+    }
+    if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJB",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        if(evThrowable.size()<256 && ((m_role==NET_HOST && sender && line[1]=='R') || (m_role==NET_CLIENT && line[1]!='R')))
+            evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
     if (strncmp(line, "VC ", 3) == 0) {
@@ -1252,7 +1264,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         if (sscanf(line, "HB %d %d %f %d", &shooter, &bot, &dmg, &head) == 4) {
             EvHitBot e;
-            if(m_zombie==2) {NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||!std::isfinite(dmg)||dmg<=0||dmg>50000)return;}
+            NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
             e.bot = bot;
             e.shooter = shooter;
             e.dmg = dmg;
@@ -1265,6 +1277,9 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         int shooter = 0, target = 0, head = 0;
         float dmg = 0;
         if (sscanf(line, "HP %d %d %f %d", &shooter, &target, &dmg, &head) != 4) return;
+        if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
+        if(from.sin_family){NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive)return;}
+        if(!blastEligible(shooter,target) || shooter==target)return;
         if (hitGate && !hitGate(shooter, target, dmg, head != 0)) return;     // PvP: spawn protection / friendly fire
         if (target == m_id) {
             EvDamage ed;
@@ -1299,19 +1314,15 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         char msg[64];
         snprintf(msg, sizeof(msg), "DMG %d %.1f", target, dmg);
         if (!tp->local) sendRel(tp->addr, msg);
-        char pl[160];
-        snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s %d",
-                 tp->id, tp->team, tp->x, tp->y, tp->z, tp->yaw, tp->pitch,
-                 tp->health, tp->alive ? 1 : 0, tp->weapon, tp->kills, tp->deaths, tp->name.c_str(), tp->attach);
-        sendAllPeers(pl);
         return;
     }
     if (strncmp(line, "DMG ", 4) == 0 && m_role == NET_CLIENT) {
         int target = 0;
-        float dmg = 0;
-        if (sscanf(line, "DMG %d %f", &target, &dmg) == 2 && target == m_id) {
+        float dmg = 0,sx=0,sz=0;
+        if (sscanf(line, "DMG %d %f %f %f", &target, &dmg,&sx,&sz) >= 2 && target == m_id && std::isfinite(dmg+sx+sz) && dmg>0 && dmg<=50000 && evDamage.size()<256) {
             EvDamage ed;
             ed.dmg = dmg;
+            ed.sx=sx;ed.sz=sz;
             evDamage.push_back(ed);
         }
         return;
@@ -1335,13 +1346,14 @@ void Net::hostPlayerState() {
         me->kills = m_localKills;
         me->deaths = m_localDeaths;
         me->attach = m_localAttach;
+        me->moveSeq=++m_moveSeq;me->moveTime=realNow();
     }
     char pl[200];
     std::vector<std::string> lines;
     for (auto& p : m_players) {
-        snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s %d",
+        snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f",
                  p.id, p.team, p.x, p.y, p.z, p.yaw, p.pitch, p.health,
-                 p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach);
+                 p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach,p.moveSeq,p.moveTime);
         lines.push_back(pl);
     }
     sendLinesAllPeers(lines);          // one datagram for the whole roster instead of players x peers tiny ones
@@ -1461,7 +1473,7 @@ void Net::damageClient(int targetId, float dmg, float sx, float sz) {
     NetPlayer* tp = find(targetId);
     if (!tp || tp->local) return;
     char msg[64];
-    snprintf(msg, sizeof(msg), "DMG %d %.1f", targetId, dmg);
+    snprintf(msg, sizeof(msg), "DMG %d %.1f %.2f %.2f", targetId, dmg,sx,sz);
     sendRel(tp->addr, msg);
 }
 
@@ -1487,6 +1499,7 @@ void Net::update(float) {
             if (nl) *nl = 0;
             if (*ln) {
                 if (ln[0] == 'T' && ln[1] == ' ') {
+                    if(!m_haveHost || from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr || from.sin_port!=m_hostAddr.sin_port)break;
                     if (m_role != NET_CLIENT || !m_bots.acceptTick(atoi(ln + 2))) break;      // stale / duplicate-late snapshot: ignore the rest of it
                 } else handle(ln, from, now);
             }
@@ -1495,6 +1508,11 @@ void Net::update(float) {
     }
 
     if (m_status != NET_READY) return;
+
+    for(auto& p:m_players)if(!p.local){
+        Vec3 prev(p.rx,p.ry,p.rz);p.motion.render(now);
+        if(!p.motion.samples.empty()){p.rx=p.motion.pos.x;p.ry=p.motion.pos.y;p.rz=p.motion.pos.z;p.rYaw=p.motion.yaw;p.anim+=std::min(1.0f,length(p.motion.pos-prev))*3;}
+    }
 
     relTick(now);
     if (m_role == NET_HOST) {
@@ -1526,15 +1544,15 @@ void Net::update(float) {
 
     m_sendT += dt;
     if (m_sendT >= 0.05f) {
-        m_sendT = 0;
+        m_sendT = std::fmod(m_sendT,.05f);
         if (m_role == NET_HOST) {
             hostPlayerState();
         } else {
             char pl[200];
-            snprintf(pl, sizeof(pl), "P %d %d %.2f %.2f %.2f %.3f %.3f %.1f %d %d %d %d %s %d",
+            snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f",
                      m_id, m_team, m_local[0], m_local[1], m_local[2], m_local[3], m_local[4],
                      m_localHp, m_localAlive ? 1 : 0, m_localWeapon, m_localKills, m_localDeaths,
-                     m_name.c_str(), m_localAttach);
+                     m_name.c_str(), m_localAttach,++m_moveSeq,(double)now);
             sendTo(m_hostAddr, pl);
         }
     }

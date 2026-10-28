@@ -487,6 +487,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (cmd.find("--net join") != std::string::npos) netChoice = 2;
     if (cmd.find("--team") != std::string::npos) netMode = 1;
     if (cmd.find("--coop") != std::string::npos) netMode = 0;
+    netOverlay=getenv("MW4_NETDBG")!=nullptr;
     if (cmd.find("--noai") != std::string::npos) hostilesEnabled = false;
     if (cmd.find("--aidebug") != std::string::npos) aiDebug = true;
     if (cmd.find("--ads") != std::string::npos) demoAds = true;
@@ -697,6 +698,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--extraction-nettest")) return runExtractionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
@@ -775,6 +777,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
 
         { static bool gEnv = getenv("MW4_GRAPH") != nullptr; if (gEnv) { gfxperf::graphOn = true; gEnv = false; } }   // start with the graph visible (screenshots)
         if (pressed[VK_F3]) gfxperf::graphOn = !gfxperf::graphOn;          // frametime graph + per-pass GPU ms (gfx_perf.cpp)
+        if (pressed[VK_F4]) netOverlay = !netOverlay;
         {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
             gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();

@@ -69,6 +69,7 @@ void Game::netHandleEvents() {
     netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
+    throwPump();
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
 
     for (auto& hb : net.evHitBots) {
@@ -367,10 +368,12 @@ void Game::drawNetPlayers() {
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
-    static std::unordered_map<int, Enemy> animState;
+    if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first))it=remoteAnimations.erase(it);else ++it;
     for (auto& p : net.players()) {
         if (p.local) continue;
-        Enemy& tmp = animState[p.id];
+        Enemy& tmp = remoteAnimations[p.id];
+        if(length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8)tmp=Enemy();
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;

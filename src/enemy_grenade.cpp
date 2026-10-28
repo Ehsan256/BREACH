@@ -240,6 +240,7 @@ void enemyGrenadeImpactFx(Game& g, const EnemyProj& p) {
 
 // host: grenades for the projectile snapshot (called from the enemy_types.cpp send block)
 int enemyGrenadeSnapshot(const Game& g, std::vector<NetProj>& v, int maxN) {
+    if(g.net.active())return 0; // reliable throwable lifecycle owns LAN soldier grenades too
     int n = 0;
     for (const Grenade& gr : g.grenadesList) {
         if (!gr.alive || gr.owner != 1 || (int)v.size() >= maxN) continue;

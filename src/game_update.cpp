@@ -12,6 +12,7 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    throwReset();
     adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]); reviveNet.reset();   // C12 / C15
     enemies.clear();
     pendingSpawns.clear();
@@ -272,8 +273,11 @@ void Game::update(float dt) {
     if (state == ST_PAUSE) {
         updatePause(dt);
         if (net.active()) {
+            netPushLocal();
             net.update(gameTime);
-            if(gameMode==MODE_EXTRACTION) { netPushLocal(); netHandleEvents(); if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
+            spawnShield=std::max(0.0f,spawnShield-dt);
+            netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
+            if(gameMode==MODE_EXTRACTION) { if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
             if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
         }
         return;
@@ -289,6 +293,7 @@ void Game::update(float dt) {
             netPushLocal();
             net.update(gameTime);
             netHandleEvents();
+            updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);
             if (net.isHost()) netSendBots();
             else syncNetBots();
         }
@@ -973,6 +978,7 @@ void Game::tryFire() {
         g.origin = muzzle;
         g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
+        throwSubmit(g);
         grenadesList.push_back(g);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
         for (int i = 0; i < 6; i++) {       // breech smoke
@@ -1106,6 +1112,7 @@ void Game::throwGrenade() {
     } else {
         g.dmg = 0.0f; g.selfDmg = 0.0f;
     }
+    throwSubmit(g);
     grenadesList.push_back(g);
     cooking = false; cookT = 0;
     audio.play(SND_KNIFE, 0.42f, -0.25f);
@@ -1163,6 +1170,7 @@ void Game::flashBang(const Vec3& pos) {
         fx.ps.push_back(p);
     }
     alertEnemies(pos, 40.0f);
+    if(throwEffectsOnly)return; // exposure and AI blindness are resolved once by the host
     // the player
     Vec3 eye = cameraPos();
     Vec3 to = eye - pos;
@@ -1211,6 +1219,7 @@ void Game::updateSmoke(float dt) {
 }
 
 void Game::detonateGrenade(Grenade& g) {
+    if(net.active() && !throwEffectsOnly){throwDetonate(g);return;}
     g.alive = false;
     if (g.owner == 1) { extern void enemyGrenadeDetonate(Game&, Grenade&); enemyGrenadeDetonate(*this, g); return; }   // soldier grenade (enemy_grenade.cpp)
     if (g.type == GT_FLASH) { flashBang(g.pos); return; }
@@ -1854,7 +1863,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
         float pm = playerMaxDmg >= 0.0f ? playerMaxDmg : maxDmg * (58.0f / 165.0f);
         damagePlayer(pm * (1.0f - pd / pr), pos);
     }
-    if (pd < pr && pd > 0.5f && state == ST_PLAY) {                  // blast shove: away from the centre, a little up
+    if (pd < pr && pd > 0.5f && state == ST_PLAY && !throwEffectsOnly) {                  // blast shove: away from the centre, a little up
         float k = 1.0f - pd / pr;
         Vec3 away = player.pos - pos;
         away.y = 0.0f;
@@ -1913,7 +1922,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
     if(gameMode==MODE_EXTRACTION && ex.result) return;
-    if ((state != ST_PLAY && !(gameMode==MODE_EXTRACTION && state==ST_PAUSE && net.active())) || player.health <= 0) return;
+    if ((state != ST_PLAY && !(state==ST_PAUSE && net.active())) || player.health <= 0) return;
     if (spawnShield > 0.0f) return;     // 5 s spawn immunity
     const float raw = dmg;
     if (player.armor > 0.0f) {          // armor vest: soaks ARMOR_ABSORB of the hit, 1 vest point per damage point, until depleted
@@ -1968,11 +1977,15 @@ static float segSegDist2(const Vec3& p1, const Vec3& q1, const Vec3& p2, const V
     return length2(c1 - c2);
 }
 
-void Game::updateGrenades(float dt) {
-    updateSmoke(dt);                                      // B12 smoke volumes age out
-    for (auto& e : enemies) if (e.blindT > 0.0f) e.blindT = std::max(0.0f, e.blindT - dt);   // B11 flash blindness
+void Game::updateGrenadesStep(float dt) {
     for (auto& g : grenadesList) {
         if (!g.alive) continue;
+        g.netAge+=dt;
+        auto bounce=[&](float gain){
+            if(net.active() && g.netAge<.10f)return;g.netAge=0;
+            audio.playAt(SND_BOUNCE,g.pos,cameraPos(),cameraRight(),gain);
+            if(net.isHost()){char b[144];snprintf(b,sizeof b,"TB %d %d %d %.3f %.3f %.3f",throwEpoch,g.throwId,++g.throwSeq,g.pos.x,g.pos.y,g.pos.z);net.sendThrowable(b,false);}
+        };
         g.fuse -= dt;
         Vec3 prev = g.pos;
         g.vel.y -= (g.impact ? 11.0f : 15.0f) * dt;
@@ -1995,7 +2008,11 @@ void Game::updateGrenades(float dt) {
                     if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
                 }
             }
+            if(!boom && net.active())for(auto& p:net.players())if(p.alive && p.id!=g.throwOwner && net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
+                Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,1.8f,0))<.3f){boom=true;at=g.pos;break;}
+            }
             if (boom && g.armDist > 0.0f && length(at - g.origin) < g.armDist) {
+                if(net.active()){g.pos=at;throwDetonate(g,true);continue;}
                 // not armed yet (M320: 3 m): the round thumps off and does nothing
                 g.alive = false;
                 audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f);
@@ -2011,12 +2028,14 @@ void Game::updateGrenades(float dt) {
                 continue;
             }
             if (boom || g.fuse <= 0.0f) {
+                if(net.active()){g.pos=boom?at:g.pos;throwDetonate(g);continue;}
                 g.alive = false;
                 explodeIsLauncher = true;
                 explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
                 explodeIsLauncher = false;
                 continue;
             }
+            if(net.active() && rnd01()>dt*60)continue; // keep LAN trail density independent of physics substeps
             Particle p;     // smoke trail
             p.pos = g.pos; p.vel = Vec3(rndRange(-0.2f, 0.2f), rndRange(0.0f, 0.4f), rndRange(-0.2f, 0.2f));
             p.color = Vec3(0.55f, 0.55f, 0.55f);
@@ -2026,6 +2045,11 @@ void Game::updateGrenades(float dt) {
             continue;
         }
 
+        Vec3 sweep=g.pos-prev;float travel=length(sweep),hit=0;Vec3 normal;
+        if(net.active() && travel>.001f && rayWorld(prev,sweep/travel,travel+.12f,hit,normal) && dot(g.vel,normal)<-.1f) {
+            g.pos=prev+sweep/travel*std::max(0.0f,hit-.13f);g.vel=(g.vel-normal*(1.45f*dot(g.vel,normal)))*.72f;
+            if(length2(g.vel)>1)bounce(.35f);
+        }
         float floorY = groundHeightAt(g.pos.x, g.pos.z, 0.12f, g.pos.y + 0.3f, 0.6f) + 0.12f;     // stairs, ramps and upper floors, not just y = 0
         if (g.pos.y < floorY) {
             g.pos.y = floorY;
@@ -2033,7 +2057,7 @@ void Game::updateGrenades(float dt) {
                 g.vel.y *= -0.38f;
                 g.vel.x *= 0.62f;
                 g.vel.z *= 0.62f;
-                audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.55f);
+                bounce(.55f);
             } else {
                 g.vel.y = 0;
                 g.vel.x *= std::exp(-2.2f * dt); g.vel.z *= std::exp(-2.2f * dt);      // rolls to a stop instead of skating
@@ -2055,7 +2079,7 @@ void Game::updateGrenades(float dt) {
                 else if (m == pz1) { g.pos.z = b.mn.z - 0.12f; g.vel.z *= -0.45f; }
                 else { g.pos.z = b.mx.z + 0.12f; g.vel.z *= -0.45f; }
                 g.vel *= 0.72f;
-                if (length2(g.vel) > 1.0f) audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.35f);
+                if (length2(g.vel) > 1.0f) bounce(.35f);
             }
         }
 

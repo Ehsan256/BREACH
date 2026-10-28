@@ -95,6 +95,7 @@ void Game::extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit) {
 
 void Game::extractionUpdate(float dt) {
     if(gameMode!=MODE_EXTRACTION)return;dt=std::min(dt,.1f);
+    int beforeStage=exSeenStage,beforeResult=ex.result;unsigned beforeLoot=ex.lootMask;
     bool authority=!net.active()||net.isHost();
     if(demo && authority && exSeenStage<0) {
         if(const char* p=getenv("MW4_EX_SCENE")) {ex.stage=clampInt(atoi(p),0,8);player.pos=ex.objective()+Vec3(0,0,15);ex.timer=ex.stage==7?12:45;}
@@ -174,7 +175,7 @@ void Game::extractionUpdate(float dt) {
     for(auto& e:enemies)if(e.alive&&e.creature>=XC_WARDEN){bossHp=e.health;bossMaxHp=e.maxHealth;bossName=std::string(EX_CREATURES[e.creature].name)+" / PHASE "+std::to_string(e.exPhase+1)+(e.exRecover>0?" / CORE EXPOSED":"");break;}
     if(authority&&net.active()) {
         exSyncT-=dt;bool joined=exJoined!=net.peersJoinedCount();exJoined=net.peersJoinedCount();
-        if(exSyncT<=0||joined){ex.seq++;net.sendExtraction(extractionEncode(ex),true);net.sendExtraction(extractionHazardsEncode(ex.epoch,ex.seq,exHazards),false);exSyncT=.25f;}
+        if(exSyncT<=0||joined){ex.seq++;bool critical=joined || ex.stage!=beforeStage || ex.result!=beforeResult || ex.lootMask!=beforeLoot || ex.seq%4==0;net.sendExtraction(extractionEncode(ex),critical);net.sendExtraction(extractionHazardsEncode(ex.epoch,ex.seq,exHazards),false);exSyncT=.25f;}
     }
     if(ex.result) {
         matchOver=true;matchWon=ex.result==1;exEndT+=dt;

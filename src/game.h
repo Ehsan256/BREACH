@@ -413,6 +413,10 @@ struct ViewmodelState {
 static inline float adsCurve(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3.0f - 2.0f * t); }
 
 struct Grenade {
+    int throwId=0,throwOwner=0,throwTeam=-1,requestId=0,throwSeq=0;
+    bool mirror=false;
+    float netAge=0;
+    Vec3 netPos,netVel;
     Vec3 pos, vel;
     float fuse = 2.7f;
     bool alive = true;
@@ -481,6 +485,7 @@ int netxVoiceChannel();
 class Game {
     friend int runExtractionTests(Game&);
     friend int runExtractionNetTests(Game&);
+    friend int runLanOverhaulTests(Game&);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
     friend void serverInit(Game&);        // server.cpp: dedicated server
@@ -493,6 +498,22 @@ public:
     ~Game();
 
 private:
+    int throwEpoch=0,throwNext=1,throwRequest=0,throwJoined=-1,throwDetonations=0;
+    float throwSync=0;
+    bool throwEffectsOnly=false,netOverlay=false;
+    std::map<int,int> throwDead,throwRequests;
+    std::map<int,float> throwRate;
+    std::map<int,std::pair<Grenade,float>> throwSmoke;
+    std::map<int,Enemy> remoteAnimations;
+    unsigned remoteGeneration=0;
+    void throwReset();
+    void throwSubmit(Grenade& g);
+    void throwPump();
+    void throwSyncState(float dt);
+    void throwDetonate(Grenade& g,bool dud=false);
+    void throwPresent(const Grenade& g,bool dud,float smokeAge=0);
+    void updateGrenadesStep(float dt);
+    void drawNetDiagnostics();
     ExtractionState ex;
     std::vector<ExtractHazard> exHazards;
     MatMaps exMaterials[2];

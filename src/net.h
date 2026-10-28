@@ -7,10 +7,11 @@
 #include <map>
 #include <cstdint>
 #include "netx.h"
+#include "net_motion.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 7;     // 6: operator signature arsenal and 16-slot upgrade tables.     // 5: batched datagrams (newline-separated lines, "T <tick>" bot snapshot header), "BD"/"PX" reliable, hits/damage reliable. 4: reliable channel, "U*" pickups, "P" attachment
+static const int NET_PROTO = 8;     // Sequenced player snapshots and host-owned throwables; 7 added Extraction Mode.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -101,6 +102,8 @@ enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
 struct NetPlayer {
+    NetMotion motion;
+    uint32_t moveSeq=0; double moveTime=0;
     int id = 0, team = 0;
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0;
     float health = 100;
@@ -176,6 +179,12 @@ public:
     NetPlayer* findById(int id) { return find(id); }
     void hitPlayer(int targetId, float dmg, bool head);
     void damageClient(int targetId, float dmg, float sx, float sz);
+    bool blastEligible(int owner, int target,int ownerTeam=-1) const;
+    void blastHit(int owner,int target,float damage,float x,float z,int ownerTeam=-1);
+    struct ThrowableEvent { int sender=0; std::string line; };
+    std::vector<ThrowableEvent> evThrowable;
+    void sendThrowable(const std::string& line,bool reliable=true,int recipient=0);
+    unsigned generation=0;
 
     // team power-ups / projectile replication (host sends, clients receive)
     void sendPowerups(const std::vector<NetPU>& v);
@@ -327,6 +336,7 @@ private:
     std::string m_statusText;
     std::string m_name = "PLAYER";
     float m_sendT = 0, m_botT = 0, m_lastHost = 0, m_lastNow = 0;
+    uint32_t m_moveSeq=0;
     int m_joinPhase = 0;
     float m_joinStart = 0, m_joinNext = 0;
     int m_joinPort = 25900;

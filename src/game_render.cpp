@@ -291,6 +291,7 @@ void Game::render() {
         drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
         drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
+        drawNetDiagnostics();
         hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f; g_hudBoost = 1.0f;
         hud.end();
     }
