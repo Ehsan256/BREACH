@@ -35,7 +35,7 @@ static const EnemyTypeDef TYPES[ET_COUNT] = {
     { "RUSHER",   0.60f,1.60f, 1.0f, 1.0f,   0, 0, 0.10f,       9.0f, 9.0f,    1.0f,    0.5f, 0.5f,     3.0f,  SND_ENEMY_SHOT, 0.0f,  1.00f,        2, 0.16f, 5 },
     // MEDIC: SMG, heals wounded allies, avoids the player
     { "MEDIC",    0.80f,1.10f, 0.60f,1.0f,   3, 3, 0.07f,       1.6f, 2.8f,    1.3f,   16.0f,24.0f,    30.0f,  SND_PISTOL,      0.50f, 1.30f,        6, 0.09f, 2 },
-    // BOSS: big armored brute; health = 6x a heavy (set in applyEnemyType), only telegraphed attacks (rocket / shotgun burst)
+    // BOSS: big armored brute; health is the flat boss base (set in applyEnemyType and scaled per spawn in spawnBoss)
     { "BOSS",     1.0f, 0.60f, 1.0f, 0.82f,  0, 0, 0.10f,       9.0f, 9.0f,    1.0f,   14.0f,20.0f,    70.0f,  SND_RIFLE,       0.95f, 0.60f,       99, 0.00f, 1 },
 };
 
@@ -46,10 +46,9 @@ const EnemyTypeDef& enemyTypeDef(int type) {
 
 // ---- boss / sniper / rusher tunables
 #include "zombie_balance.h"
-static const float BOSS_HP_X_HEAVY = 9.0f;      // boss health = 6x the health of a heavy of the same wave
 static const float BOSS_ROCKET_WINDUP = zbal::ROCKET_WINDUP, BOSS_ROCKET_DMG = zbal::ROCKET_DMG, BOSS_ROCKET_SPEED = 17.0f, BOSS_ROCKET_RADIUS = 6.6f;
-static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = 6.0f;
 static const int   BOSS_PELLETS = 9;
+static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = zbal::BOSS_HIT_DMG / (float)BOSS_PELLETS;   // a full burst connects for BOSS_HIT_DMG
 static const float BOSS_SLAM_WINDUP = zbal::SLAM_WINDUP, BOSS_SLAM_DMG = zbal::SLAM_DMG, BOSS_SLAM_RADIUS = zbal::SLAM_RADIUS;   // new: ground slam when the player is close
 static const float BOSS_TIER_MUL = zbal::BOSS_TIER_MUL;       // every boss power (health, damage, speed, fire rate) grows by this per earlier boss
 static float bossPower(int tier) { return std::pow(BOSS_TIER_MUL, (float)tier); }
@@ -133,8 +132,7 @@ void Game::applyEnemyType(Enemy& e, int type) {
     case ET_MEDIC:  e.role = 2; break;
     case ET_BOSS: {
         e.role = 0;
-        float heavyHp = (100.0f + std::min(wave * 12.0f, 120.0f)) * TYPES[ET_HEAVY].hp * difficultyHealth;
-        e.health = e.maxHealth = heavyHp * BOSS_HP_X_HEAVY;
+        e.health = e.maxHealth = zbal::BOSS_BASE_HP;            // spawnBoss scales this by the tier power
         e.lastHp = e.health;
         e.faceId = 19;                                           // "FINAL BOSS"
         e.reaction = 0.3f;
@@ -155,7 +153,7 @@ void Game::spawnBoss() {
     bossName = BOSS_NAMES[((std::max(wave, 5) / 5) - 1 + 5) % 5];
     b.bossTier = bossSpawns++;
     const float pw = bossPower(b.bossTier);
-    b.health = b.maxHealth = b.maxHealth * pw;                   // stronger every time one spawns
+    b.health = b.maxHealth = zbal::BOSS_BASE_HP * difficultyHealth * pw;   // 10000 on the first spawn, +25 % every later spawn
     b.lastHp = b.health;
     b.speed *= std::min(pw, 1.8f);
     if (b.bossTier > 0) bossName += " MK" + std::to_string(b.bossTier + 1);
@@ -174,7 +172,7 @@ void Game::spawnZombieBoss() {
     if (enemies.empty()) return;
     Enemy& b = enemies.back();
     if (b.type != ET_BOSS) return;
-    b.health = b.maxHealth = zombieHpBase(wave) * ZOMBIE_BOSS_HP_X * difficultyHealth * bossPower(b.bossTier);
+    b.health = b.maxHealth = zbal::BOSS_BASE_HP * difficultyHealth * bossPower(b.bossTier);   // flat base, no wave scaling
     b.lastHp = b.health;
     bossMaxHp = b.maxHealth;
     bossHp = b.health;
@@ -609,10 +607,15 @@ void Game::updateSpecials(float dt) {
         static bool envDone = false;
         if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
     }
-    if (gameMode == MODE_ZOMBIE && !gunsUpgraded && score >= GUN_UPGRADE_SCORE) {   // 7500 points: +40% gun damage, gold guns
+    if ((gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL) &&
+        score >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) {   // 5000, 10000, 15000, ...: +30 % of the current gun damage each time
+        while (score >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) gunUpgradeTier++;
         gunsUpgraded = true;
-        s_puBannerT = 3.2f; s_puBannerText = "WEAPONS UPGRADED  +40% DAMAGE";
-        addFeed("WEAPONS UPGRADED - +40% DAMAGE", Vec3(1.0f, 0.82f, 0.3f));
+        const float mul = std::pow(GUN_UPGRADE_MUL, (float)gunUpgradeTier);
+        char ub[96];
+        snprintf(ub, sizeof ub, "WEAPONS UPGRADED  +%d%% DAMAGE", (int)std::lround((mul - 1.0f) * 100.0f));
+        s_puBannerT = 3.2f; s_puBannerText = ub;
+        addFeed(std::string(ub) + " (TIER " + std::to_string(gunUpgradeTier) + ")", Vec3(1.0f, 0.82f, 0.3f));
         audio.play(SND_POWERUP, 0.9f);                                          // chime + gold flash so the upgrade cannot be missed
         { LightFx lf; lf.pos = player.pos + Vec3(0, 2.0f, 0); lf.color = Vec3(1.0f, 0.82f, 0.3f); lf.radius = 18.0f; lf.t = lf.maxT = 0.8f; lightFx.push_back(lf); }
         player.shake = std::min(1.0f, player.shake + 0.35f);
@@ -832,7 +835,9 @@ void enemyResetStatics() {     // new run: the power-up drop counter and the nuk
 
 float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
 float Game::gunDamageMul() const {
-    return (gameMode == MODE_ZOMBIE && gunsUpgraded ? GUN_UPGRADE_MUL : 1.0f) * powerupDamageMul() * upgDamageMul(curWeapon);   // 1.4 x 2.0 = 2.8 together
+    const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
+    const float scoreMul = waveMode ? std::pow(GUN_UPGRADE_MUL, (float)gunUpgradeTier) : 1.0f;   // 1.3 ^ milestones (5k, 10k, 15k, ...)
+    return scoreMul * powerupDamageMul() * upgDamageMul(curWeapon);
 }
 
 bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {

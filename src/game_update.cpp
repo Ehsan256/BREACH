@@ -16,6 +16,7 @@ void Game::resetGame() {
     enemies.clear();
     pendingSpawns.clear();
     gunsUpgraded = false;
+    gunUpgradeTier = 0;
     upgReset();                       // weapon levels (upgrade.cpp) start again at 0 with every run
     acidTickT = 0.0f;
     enemyResetStatics();

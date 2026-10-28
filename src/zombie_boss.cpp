@@ -24,7 +24,8 @@
 #undef private
 #include "zombie_balance.h"
 
-static_assert(zbal::BOSS_HP_X == 18.0f, "ZOMBIE_BOSS_HP_X in zombie_ext.cpp must equal zbal::BOSS_HP_X");
+static_assert(zbal::BOSS_BASE_HP == 10000.0f, "the first boss must have exactly 10000 health");
+static_assert(zbal::BOSS_HIT_DMG == 25.0f, "the first boss must hit for exactly 25");
 
 static int g_screamCount = 0;      // test counter
 int zombieScreamCount() { return g_screamCount; }
@@ -124,19 +125,19 @@ int runZombieVarietyChecks(Game& g) {
     // ---- boss table: relations that keep the boss wave fair (numbers are in zombie_balance.h)
     {
         using namespace zbal;
-        bool ok = SLAM_DMG <= 35.0f && CHARGE_DMG <= 35.0f && ROCKET_DMG <= 60.0f;                       // no single boss hit takes more than ~a third (rocket: 60 %) of 100 hp
+        bool ok = SLAM_DMG <= BOSS_HIT_DMG + 0.01f && CHARGE_DMG <= BOSS_HIT_DMG + 0.01f && ROCKET_DMG <= BOSS_HIT_DMG + 0.01f;   // every attack starts at 25 dmg
         ok = ok && SLAM_WINDUP >= 0.6f && CHARGE_WINDUP >= 0.6f && ROCKET_WINDUP >= 1.0f;               // readable telegraphs: >= human reaction + a step
         ok = ok && 7.9f * SLAM_WINDUP >= SLAM_RADIUS * 0.95f;                                            // a sprinter that reacts at once leaves the circle from the centre
         ok = ok && 5.3f * SLAM_WINDUP < SLAM_RADIUS;                                                      // a walker standing at the centre cannot (slam punishes camping)
         ok = ok && SLAM_EDGE_FALLOFF > 0.0f && SLAM_EDGE_FALLOFF < 1.0f;
         float tier3 = std::pow(BOSS_TIER_MUL, 3.0f);
-        ok = ok && tier3 < 2.1f && BOSS_EVERY == 5 && ZOMBIE_BOSS_HP_X == BOSS_HP_X;
+        ok = ok && tier3 < 2.1f && BOSS_EVERY == 5 && BOSS_BASE_HP == 10000.0f && BOSS_HIT_DMG == 25.0f;
         snprintf(buf, sizeof buf, "slam %.0f/%.1fs r%.1f charge %.0f/%.1fs rocket %.0f/%.1fs tier3 x%.2f", SLAM_DMG, SLAM_WINDUP, SLAM_RADIUS, CHARGE_DMG, CHARGE_WINDUP, ROCKET_DMG, ROCKET_WINDUP, tier3);
-        rep("boss table: hits <= 35 dmg (rocket 60), telegraphs >= 0.6 s, sprint escapes the slam circle, tiers grow 1.25x", ok, buf);
-        // time to kill with a squad doing 400 dps: wave 5 / 10 / 15 bosses (tier 0 / 1 / 2)
-        float t5 = g.zombieHpBase(5) * BOSS_HP_X / 400.0f, t10 = g.zombieHpBase(10) * BOSS_HP_X * BOSS_TIER_MUL / 400.0f, t15 = g.zombieHpBase(15) * BOSS_HP_X * BOSS_TIER_MUL * BOSS_TIER_MUL / 400.0f;
-        snprintf(buf, sizeof buf, "ttk@400dps w5 %.0fs w10 %.0fs w15 %.0fs", t5, t10, t15);
-        rep("boss table: time to kill rises with the wave but stays inside 20 s .. 8 min", t5 > 20.0f && t5 < t10 && t10 < t15 && t15 < 480.0f, buf);
+        rep("boss table: first boss 10000 hp / 25 dmg, telegraphs >= 0.6 s, sprint escapes the slam circle, tiers grow 1.25x", ok, buf);
+        // time to kill with a squad doing 400 dps: tier 0 / 1 / 2
+        float t5 = BOSS_BASE_HP / 400.0f, t10 = BOSS_BASE_HP * BOSS_TIER_MUL / 400.0f, t15 = BOSS_BASE_HP * BOSS_TIER_MUL * BOSS_TIER_MUL / 400.0f;
+        snprintf(buf, sizeof buf, "ttk@400dps t0 %.0fs t1 %.0fs t2 %.0fs", t5, t10, t15);
+        rep("boss table: time to kill rises with the tier but stays inside 20 s .. 8 min", t5 > 20.0f && t5 < t10 && t10 < t15 && t15 < 480.0f, buf);
     }
 
     // ---- screamer: spawn rule

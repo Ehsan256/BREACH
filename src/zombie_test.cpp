@@ -2,6 +2,7 @@
 // Drives the real Game zombie spawn / wave / queue code with synthetic state; tests are added phase by phase.
 #include <unordered_map>
 #include "game.h"
+#include "zombie_balance.h"
 
 #include <cmath>
 #include <cstdio>
@@ -668,7 +669,7 @@ int Game::runZombieTests() {
         tickWorld(120);                                 // boss spawns at 2.5 s
         int bosses = 0;
         for (auto& e : enemies) if (e.alive && e.type == ET_BOSS && !e.zombie) bosses++;
-        float expectHp = zombieHpBase(5) * ZOMBIE_BOSS_HP_X * difficultyHealth;
+        float expectHp = zbal::BOSS_BASE_HP * difficultyHealth;
         bool hpOk = bosses == 1 && std::fabs(enemies[0].maxHealth - expectHp) < 1.0f;
         tickWorld(60);                                  // escorts flush (8 x 0.15 s)
         Vec3 bp = enemies[0].pos;
@@ -800,47 +801,57 @@ int Game::runZombieTests() {
         resetAll();
         float base = 27.0f;
         float m_none = base * gunDamageMul();
-        gunsUpgraded = true;
+        gunUpgradeTier = 1; gunsUpgraded = true;
         float m_up = base * gunDamageMul();
-        gunsUpgraded = false;
+        gunUpgradeTier = 2;
+        float m_up2 = base * gunDamageMul();
+        gunUpgradeTier = 0; gunsUpgraded = false;
         activatePowerupImpl(PU_DOUBLE_DAMAGE);
         float m_pu = base * gunDamageMul();
-        gunsUpgraded = true;
+        gunUpgradeTier = 1; gunsUpgraded = true;
         float m_both = base * gunDamageMul();
         gameMode = MODE_SURVIVAL;
-        float m_surv = base * gunDamageMul();           // survival: upgrade never applies, power-up still does
-        report("T17 multiplier: 27 -> 27 / 37.8 / 54 / 75.6, survival ignores the upgrade",
-               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 37.8f) < 0.01f && std::fabs(m_pu - 54.0f) < 0.01f &&
-               std::fabs(m_both - 75.6f) < 0.01f && std::fabs(m_surv - 54.0f) < 0.01f,
+        activePowerups.clear();
+        float m_surv = base * gunDamageMul();           // survival uses the same score milestones
+        report("T17 multiplier: 27 -> 27 / 35.1 (t1) / 45.6 (t2) / 54 (2x) / 70.2 (t1+2x) / 35.1 (survival)",
+               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 35.1f) < 0.01f && std::fabs(m_up2 - 45.63f) < 0.01f &&
+               std::fabs(m_pu - 54.0f) < 0.01f && std::fabs(m_both - 70.2f) < 0.01f && std::fabs(m_surv - 35.1f) < 0.01f,
                "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
     }
 
-    // ------------------------------------------------------------------ T18: 7500-score weapon upgrade
+    // ------------------------------------------------------------------ T18: gun upgrade every 5000 score
     {
         resetAll();
-        score = 7499;
+        score = 4999;
         updateSpecials(DT);
-        bool at7499 = !gunsUpgraded;
-        score = 7500;
+        bool at4999 = gunUpgradeTier == 0 && !gunsUpgraded;
+        score = 5000;
         updateSpecials(DT);
-        bool at7500 = gunsUpgraded && std::fabs(gunDamageMul() - 1.4f) < 0.001f;
+        bool at5000 = gunUpgradeTier == 1 && gunsUpgraded && std::fabs(gunDamageMul() - 1.3f) < 0.001f;
         size_t feeds0 = feeds.size();
         updateSpecials(DT);
-        bool once = feeds.size() == feeds0;             // no second banner / feed entry
-        score = 20000;
-        updateSpecials(DT);
-        bool stays = gunsUpgraded;
+        bool once = feeds.size() == feeds0 && gunUpgradeTier == 1;   // no second banner / feed entry for the same milestone
+        score = 9999; updateSpecials(DT);
+        bool before10 = gunUpgradeTier == 1;
+        score = 10000; updateSpecials(DT);
+        bool at10000 = gunUpgradeTier == 2 && std::fabs(gunDamageMul() - 1.69f) < 0.001f;
+        score = 15000; updateSpecials(DT);
+        bool at15000 = gunUpgradeTier == 3 && std::fabs(gunDamageMul() - 2.197f) < 0.001f;
+        score = 20000; updateSpecials(DT);
+        bool at20000 = gunUpgradeTier == 4 && std::fabs(gunDamageMul() - 2.8561f) < 0.001f;
+        score = 30000; updateSpecials(DT);               // several thresholds at once: every one of them counts
+        bool jumped = gunUpgradeTier == 6;
         resetGame();
-        bool cleared = !gunsUpgraded;
+        bool cleared = !gunsUpgraded && gunUpgradeTier == 0 && std::fabs(gunDamageMul() - 1.0f) < 0.001f;
         resetAll();
         gameMode = MODE_SURVIVAL;
-        score = 12000;
+        score = 5000;
         updateSpecials(DT);
-        bool survivalNo = !gunsUpgraded;
-        report("T18 upgrade at 7500 (not 7499), once, kept until reset, never in survival",
-               at7499 && at7500 && once && stays && cleared && survivalNo,
-               "7499 %d 7500 %d once %d stays %d", at7499, at7500, once, stays);
-        report("T18 upgrade reset by resetGame and ignored in survival", cleared && survivalNo, "cleared %d surv %d", cleared, survivalNo);
+        bool survivalYes = gunUpgradeTier == 1 && std::fabs(gunDamageMul() - 1.3f) < 0.001f;
+        report("T18 upgrade every 5000 points (5k, 10k, 15k, ...), +30 % compounding, once per milestone",
+               at4999 && at5000 && once && before10 && at10000 && at15000 && at20000 && jumped,
+               "4999 %d 5000 %d 10k %d 20k %d", at4999, at5000, at10000, at20000);
+        report("T18 upgrade resets to tier 0 on a new run and also applies in survival", cleared && survivalYes, "cleared %d surv %d", cleared, survivalYes);
     }
 
     // ------------------------------------------------------------------ T19: swept launcher hit
