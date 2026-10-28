@@ -5,7 +5,8 @@
 // Game::updateRevive (revive.cpp) drives the local player's side. TODO(net agent): broadcast downed / revived / bled-out per player id
 // (Game::revive[id] is indexed by net player id) and set revive[id].downed + revivePos[id] from remote snapshots; no packet format is touched here.
 static const float REVIVE_HOLD = 4.0f;       // seconds F must be held   (plan C15)
-static const float REVIVE_BLEED = 30.0f;     // seconds until a downed player dies  (GUESS: plan only says "bleed-out timer")
+static const float REVIVE_RESPAWN_LOCK = 3.0f;   // seconds after going down before the downed player may give up and respawn
+static const float REVIVE_BLEED = 10.0f;     // seconds until a downed player dies  (GUESS: plan only says "bleed-out timer")
 static const float REVIVE_RANGE = 1.8f;      // metres, feet to feet     (GUESS)
 static const float REVIVE_HEALTH = 40.0f;    // hp after a revive        (GUESS)
 static const int   REVIVE_SLOTS = 8;

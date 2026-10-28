@@ -1395,7 +1395,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     const Mesh* meshes = vmGun[wi];
     Texture camoTex; camoTex.id = progCamoTexture(wi);       // selected weapon camo (camo_gen.cpp), replaces the metal textures
     if (camoTex.id) for (int i = 0; i < 3; i++) vmTex[i] = &camoTex;
-    const Vec3 gunTint = upgIsMax(wi) ? Vec3(1.30f, 0.80f, 0.40f) : ((gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1));   // upgraded guns look warm gold
+    const Vec3 gunTint(1, 1, 1);   // guns never change colour (upgrades included)
     static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount || (hideGun && i < 3)) continue;

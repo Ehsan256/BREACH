@@ -97,7 +97,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "camera_effects")) g_set.fxScale = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
-        else if (!strcmp(k, "render_scale")) g_set.renderScale = clampF(fv, 0.5f, 1.0f);
+        else if (!strcmp(k, "render_scale")) g_set.renderScale = clampF(fv, 0.9f, 1.0f);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_music")) g_set.music = clampF(fv, 0.0f, 1.0f);
@@ -251,7 +251,7 @@ void settingsApplyPreset(int p) {
     if (p < 0 || p >= PRESET_COUNT) return;
     static const int   q[PRESET_COUNT]  = {0, 1, 2, 3};            // quality tier (shadow taps + size, AO, bloom, vignette, particles); 3 = ULTRA: 4096 shadows, wider fit, sharpened native output
     static const bool  as[PRESET_COUNT] = {true, true, true, false};   // dynamic resolution governor (ULTRA = native, never lowered)
-    static const float rs[PRESET_COUNT] = {0.75f, 0.9f, 1.0f, 1.0f};   // base render scale
+    static const float rs[PRESET_COUNT] = {0.9f, 1.0f, 1.0f, 1.0f};   // base render scale
     g_set.quality = q[p]; g_set.autoScale = as[p]; g_set.renderScale = rs[p];
     g_setDirty = true;
 }

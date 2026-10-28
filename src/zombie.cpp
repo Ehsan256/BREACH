@@ -215,7 +215,7 @@ void Game::zombieThink(Enemy& e, float dt) {
                         donor->alive = false;                                // consumed: no score, no drops [D6]
                         donor->deathTime = 41.0f;                            // erased by the cleanup at the end of this updateEnemies
                         fireEnemyProj(e.pos + Vec3(0, 1.6f * e.scale, 0), tpos + Vec3(0, 1.0f, 0), 2,
-                                      14.0f * difficultyDamage, 16.0f);
+                                      14.0f * zombieDmgMul(), 16.0f);
                         audio.playAt(SND_ZOMBIE_GROWL, e.pos + Vec3(0, 1.8f * e.scale, 0), cameraPos(), cameraRight(), 0.8f, 0.7f);
                         e.throwCd = rndRange(4.5f, 7.0f);
                         e.swingT = 0.4f;
@@ -257,7 +257,7 @@ void Game::zombieThink(Enemy& e, float dt) {
             e.attackT = e.zKind == 2 ? 1.5f : (e.zKind == 1 ? 0.95f : 1.15f);
             e.swingT = 0.3f;
             if (!e.passive) {
-                float dmg = (e.zKind == 2 ? 40.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * difficultyDamage;
+                float dmg = (e.zKind == 2 ? 40.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * zombieDmgMul();
                 if (localTarget) {
                     damagePlayer(dmg, e.pos);
                 } else if (net.active() && net.isHost()) {
@@ -292,7 +292,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         e.swingT = swing;
         if (e.passive) return;
         if (!canMelee(e.pos, e.scale, tpos, 2.45f)) return;      // never through a floor / wall (all specials share this)
-        dmg *= difficultyDamage;
+        dmg *= zombieDmgMul();
         if (localTarget) damagePlayer(dmg, e.pos);
         else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
         audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.6f, 0.85f);
@@ -310,7 +310,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
                 e.tele = 0;
                 Vec3 mouth = e.pos + Vec3(0, 1.55f, 0) + Vec3(dir.x, 0, dir.z) * 0.35f;
                 Vec3 aim = tpos + Vec3(0, 0.8f, 0);
-                fireEnemyProj(mouth, aim, 0, 13.0f * difficultyDamage, 17.0f);
+                fireEnemyProj(mouth, aim, 0, 13.0f * zombieDmgMul(), 17.0f);
                 audio.playAt(SND_SPITTER, mouth, cameraPos(), cameraRight(), 0.8f, rndRange(0.92f, 1.08f));
                 e.atkCd = rndRange(2.6f, 4.0f);
                 e.swingT = 0.3f;
@@ -369,7 +369,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             if (e.healCd <= 0.0f && dist < 2.1f && std::fabs(tpos.y - e.pos.y) < 1.35f) {   // same storey: no slamming through the slab
                 e.healCd = 1.0f;
                 if (!e.passive) {
-                    float dmg = 36.0f * difficultyDamage;
+                    float dmg = 36.0f * zombieDmgMul();
                     if (localTarget) { damagePlayer(dmg, e.pos); player.vel += ch * 9.0f + Vec3(0, 3.5f, 0); }
                     else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
                     audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.8f, 0.6f);
@@ -515,7 +515,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
             if (e.atkT <= 0.0f) {
                 e.tele = 0.0f;
                 Vec3 mouth = e.pos + Vec3(0, 1.5f, 0) + Vec3(dir.x, 0, dir.z) * 0.35f;
-                fireEnemyProj(mouth, tpos + Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG * difficultyDamage, 30.0f);
+                fireEnemyProj(mouth, tpos + Vec3(0, 1.0f, 0), 3, ANCHOR_TENDRIL_DMG * zombieDmgMul(), 30.0f);
                 if (!eProjs.empty()) eProjs.back().src = e.netId;
                 audio.playAt(SND_ZOMBIE_GROWL, mouth, cameraPos(), cameraRight(), 0.5f, 1.75f);
                 e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
@@ -528,7 +528,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         if (los && dist >= 8.0f && dist <= 30.0f && e.atkCd <= 0.0f && !e.passive && canRoot) {
             if (!localTarget) {                                        // LAN client: damage only, no root (D12)
                 if (net.active() && net.isHost())
-                    net.damageClient(e.targetId, ANCHOR_TENDRIL_DMG * difficultyDamage, e.pos.x, e.pos.z);
+                    net.damageClient(e.targetId, ANCHOR_TENDRIL_DMG * zombieDmgMul(), e.pos.x, e.pos.z);
                 e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
                 e.swingT = 0.3f;
                 audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.55f, 1.3f);

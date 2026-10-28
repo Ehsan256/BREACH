@@ -243,13 +243,13 @@ int Game::runSettingsTests() {
     g_set = Settings();
     {   // new settings persist, are clamped, and a pre-existing cfg without them loads the defaults
         g_set.rawInput = false; g_set.scopeSens = 0.6f; g_set.adsToggle = true; g_set.crouchToggle = true; g_set.sprintToggle = true;
-        g_set.fxScale = 0.25f; g_set.hudScale = 1.2f; g_set.hudOpacity = 0.5f; g_set.renderScale = 0.7f;
+        g_set.fxScale = 0.25f; g_set.hudScale = 1.2f; g_set.hudOpacity = 0.5f; g_set.renderScale = 0.95f;
         settingsSaveTo(tmp); g_set = Settings(); settingsLoadFrom(tmp);
         bool rt = !g_set.rawInput && std::fabs(g_set.scopeSens - 0.6f) < 0.01f && g_set.adsToggle && g_set.crouchToggle && g_set.sprintToggle &&
-                  std::fabs(g_set.fxScale - 0.25f) < 0.01f && std::fabs(g_set.hudScale - 1.2f) < 0.01f && std::fabs(g_set.hudOpacity - 0.5f) < 0.01f && std::fabs(g_set.renderScale - 0.7f) < 0.01f;
+                  std::fabs(g_set.fxScale - 0.25f) < 0.01f && std::fabs(g_set.hudScale - 1.2f) < 0.01f && std::fabs(g_set.hudOpacity - 0.5f) < 0.01f && std::fabs(g_set.renderScale - 0.95f) < 0.01f;
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("scope_sensitivity=50\ncamera_effects=-4\nhud_scale=9\nhud_opacity=0\nrender_scale=0.1\n", f); fclose(f);
         settingsLoadFrom(tmp);
-        bool cl = g_set.scopeSens == 2.0f && g_set.fxScale == 0.0f && g_set.hudScale == 1.3f && std::fabs(g_set.hudOpacity - 0.3f) < 1e-5f && g_set.renderScale == 0.5f;
+        bool cl = g_set.scopeSens == 2.0f && g_set.fxScale == 0.0f && g_set.hudScale == 1.3f && std::fabs(g_set.hudOpacity - 0.3f) < 1e-5f && g_set.renderScale == 0.9f;
         f = fopen(tmp.c_str(), "wb"); fputs("sensitivity=1.5\n", f); fclose(f);
         settingsLoadFrom(tmp);
         bool df = g_set.rawInput && !g_set.adsToggle && !g_set.crouchToggle && !g_set.sprintToggle && g_set.fxScale == 1.0f && g_set.hudScale == 1.0f && g_set.renderScale == 1.0f && g_set.scopeSens == 1.0f;
@@ -289,7 +289,7 @@ int Game::runSettingsTests() {
         g_set = Settings();
         bool ok = true;
         for (int p = 0; p < PRESET_COUNT; p++) { settingsApplyPreset(p); ok = ok && settingsPresetIndex() == p; }
-        settingsApplyPreset(0); bool low = g_set.quality == 0 && g_set.autoScale && g_set.renderScale < 0.8f;
+        settingsApplyPreset(0); bool low = g_set.quality == 0 && g_set.autoScale && g_set.renderScale < 0.95f;
         settingsApplyPreset(3); bool ultra = g_set.quality == 3 && !g_set.autoScale && g_set.renderScale == 1.0f;
         g_set.renderScale = 0.55f; bool custom = settingsPresetIndex() == -1;
         report("G15: four presets bundle quality + dynamic resolution + render scale, a hand edit reads as CUSTOM", ok && low && ultra && custom && std::string(presetName(-1)) == "CUSTOM");

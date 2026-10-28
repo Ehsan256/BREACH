@@ -11,7 +11,7 @@ const float ZOMBIE_COUNT_GROWTH = 1.15f;     // wave spawn count +15% per wave
 const int MAX_ZOMBIES_ALIVE = 70;            // hard ceiling for every zombie spawn, wave or special
 const int ZOMBIE_ALIVE_CAP_MAX = 40;         // wave spawner stops adding while this many are alive
 const int GUN_UPGRADE_SCORE = 5000;          // wave modes: every 5000 score the guns get a damage upgrade (5k, 10k, 15k, ...)
-const float GUN_UPGRADE_MUL = 1.30f;         // each milestone: +30 % of the current gun damage (compounds)
+const float GUN_UPGRADE_MUL = 1.25f;         // each milestone: +25 % of the current gun damage (compounds)
 const int BOSS_ESCORTS_BASE = 6;             // escort zombies around the boss
 const int BOSS_ESCORTS_PER_5_WAVES = 2;      // +2 escorts per 5 waves
 const int HOST_MAX_PERIODIC_SPAWNS = 10;     // corpse host lifetime spawn limit (score farming guard)
@@ -94,14 +94,14 @@ void Game::volatileBlast(Enemy& e) {
     Vec3 flat = player.pos - e.pos;
     flat.y = 0;
     if (state == ST_PLAY && length(flat) < VOLATILE_PLAYER_RADIUS && std::fabs(player.pos.y - e.pos.y) < 2.2f)
-        damagePlayer(VOLATILE_PLAYER_DMG * difficultyDamage, pos);
+        damagePlayer(VOLATILE_PLAYER_DMG * zombieDmgMul(), pos);
 
     if (net.active() && net.isHost()) {         // LAN teammates in range (same flat damage)
         for (auto& np : net.players()) {
             if (np.local || !np.alive) continue;
             float dx = np.x - e.pos.x, dz = np.z - e.pos.z;
             if (dx * dx + dz * dz < VOLATILE_PLAYER_RADIUS * VOLATILE_PLAYER_RADIUS)
-                net.damageClient(np.id, VOLATILE_PLAYER_DMG * difficultyDamage, pos.x, pos.z);
+                net.damageClient(np.id, VOLATILE_PLAYER_DMG * zombieDmgMul(), pos.x, pos.z);
         }
     }
 

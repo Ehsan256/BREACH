@@ -35,8 +35,8 @@ static const EnemyTypeDef TYPES[ET_COUNT] = {
     { "RUSHER",   0.60f,1.60f, 1.0f, 1.0f,   0, 0, 0.10f,       9.0f, 9.0f,    1.0f,    0.5f, 0.5f,     3.0f,  SND_ENEMY_SHOT, 0.0f,  1.00f,        2, 0.16f, 5 },
     // MEDIC: SMG, heals wounded allies, avoids the player
     { "MEDIC",    0.80f,1.10f, 0.60f,1.0f,   3, 3, 0.07f,       1.6f, 2.8f,    1.3f,   16.0f,24.0f,    30.0f,  SND_PISTOL,      0.50f, 1.30f,        6, 0.09f, 2 },
-    // BOSS: big armored brute; health is the flat boss base (set in applyEnemyType and scaled per spawn in spawnBoss)
-    { "BOSS",     1.0f, 0.60f, 1.0f, 0.82f,  0, 0, 0.10f,       9.0f, 9.0f,    1.0f,   14.0f,20.0f,    70.0f,  SND_RIFLE,       0.95f, 0.60f,       99, 0.00f, 1 },
+    // BOSS: big brute, no body armor (takes damage exactly like a zombie); health is the flat boss base (set in applyEnemyType and scaled per spawn in spawnBoss)
+    { "BOSS",     1.0f, 0.60f, 1.0f, 1.0f,   0, 0, 0.10f,       9.0f, 9.0f,    1.0f,   14.0f,20.0f,    70.0f,  SND_RIFLE,       0.95f, 0.60f,       99, 0.00f, 1 },
 };
 
 const EnemyTypeDef& enemyTypeDef(int type) {
@@ -108,7 +108,10 @@ int Game::pickEnemyType() {
         const EnemyTypeDef& d = TYPES[order[i]];
         if (w < d.unlockWave || alive[order[i]] >= d.maxAlive) continue;
         // chance grows a little with the wave (+1% per wave after unlock, capped at +8%)
-        acc += d.chance + std::min(0.08f, 0.01f * (float)(w - d.unlockWave));
+        float ch = d.chance + std::min(0.08f, 0.01f * (float)(w - d.unlockWave));
+        if (order[i] == ET_HEAVY) ch *= 0.5f;      // survival: the minigun soldier spawns half as often
+        else if (order[i] == ET_SNIPER) ch *= 0.7f; // and the sniper 30 % less
+        acc += ch;
         if (r < acc) return order[i];
     }
     return ET_RIFLEMAN;
@@ -608,8 +611,8 @@ void Game::updateSpecials(float dt) {
         if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
     }
     if ((gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL) &&
-        score >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) {   // 5000, 10000, 15000, ...: +30 % of the current gun damage each time
-        while (score >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) gunUpgradeTier++;
+        score + gunScoreCarry >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) {   // 5000, 10000, 15000, ... of the run total: +25 % of the current gun damage each time
+        while (score + gunScoreCarry >= GUN_UPGRADE_SCORE * (gunUpgradeTier + 1)) gunUpgradeTier++;
         gunsUpgraded = true;
         const float mul = std::pow(GUN_UPGRADE_MUL, (float)gunUpgradeTier);
         char ub[96];
@@ -621,6 +624,7 @@ void Game::updateSpecials(float dt) {
         player.shake = std::min(1.0f, player.shake + 0.35f);
         audio.play(SND_POWERUP, 0.9f);
     }
+    if (state == ST_PLAY) spawnShield = std::max(0.0f, spawnShield - dt);
     updatePlayerRoot(dt);                       // anchor root countdown / early break / grace (zombie_ext.cpp)
     const bool authority = !(net.active() && !net.isHost());
 
@@ -834,10 +838,14 @@ void enemyResetStatics() {     // new run: the power-up drop counter and the nuk
 }
 
 float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
+float Game::zombieDmgMul() const {
+    return difficultyDamage * (gameMode == MODE_ZOMBIE && waveScaling ? std::pow(1.05f, (float)std::max(0, wave - 1)) : 1.0f);
+}
 float Game::gunDamageMul() const {
     const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
     const float scoreMul = waveMode ? std::pow(GUN_UPGRADE_MUL, (float)gunUpgradeTier) : 1.0f;   // 1.3 ^ milestones (5k, 10k, 15k, ...)
-    return scoreMul * powerupDamageMul() * upgDamageMul(curWeapon);
+    const float waveMul = waveMode && waveScaling ? std::pow(1.05f, (float)std::max(0, wave - 1)) : 1.0f;   // every gun +5 % per wave (compounding)
+    return scoreMul * waveMul * powerupDamageMul() * upgDamageMul(curWeapon);
 }
 
 bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {

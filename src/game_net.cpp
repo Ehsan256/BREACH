@@ -18,6 +18,7 @@ static std::string num(int v) {
 void Game::respawnPlayer() {
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     player.health = 100;
+    spawnShield = 5.0f;
     player.armor = 0;
     player.lastDamage = 99;
     hfx.streak = 0;

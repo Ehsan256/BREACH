@@ -48,7 +48,7 @@ void Game::updateRevive(float dt) {
 bool Game::reviveBlocksRespawn() const {
     if (!net.active() || !net.coop()) return false;
     int me = net.myId();
-    return me >= 0 && me < REVIVE_SLOTS && revive[me].downed;
+    return me >= 0 && me < REVIVE_SLOTS && revive[me].downed && revive[me].bleed > REVIVE_BLEED - REVIVE_RESPAWN_LOCK;   // respawn unlocks 3 s after going down
 }
 
 void Game::reviveLocalRevived(const Vec3& at) {

@@ -15,8 +15,9 @@ void Game::resetGame() {
     adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]); reviveNet.reset();   // C12 / C15
     enemies.clear();
     pendingSpawns.clear();
-    gunsUpgraded = false;
-    gunUpgradeTier = 0;
+    if (!keepGunTier) { gunsUpgraded = false; gunUpgradeTier = 0; gunScoreCarry = 0; }   // dying keeps the earned gun upgrades for the rest of the run
+    keepGunTier = false;
+    spawnShield = 0.0f;
     upgReset();                       // weapon levels (upgrade.cpp) start again at 0 with every run
     acidTickT = 0.0f;
     enemyResetStatics();
@@ -131,6 +132,7 @@ void Game::deploy() {
     showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
     buildLevel();
     resetGame();
+    spawnShield = 5.0f;                                // 5 s spawn immunity at the start of every run
     flashOn = getenv("MW4_FLASH") != nullptr;          // flashlight starts off (MW4_FLASH=1: on, for screenshots)
     flashLevel = flashOn ? 1.0f : 0.0f;
     for (auto& mp : mapPickups) { spawnPickup(mp.pos, mp.type); pickups.back().life = 900.0f; }       // map-placed ammo / medkits / armor (night + indoor maps)
@@ -190,7 +192,7 @@ void Game::startWave() {
     wave++;
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
-        toSpawn = std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 60))));
+        toSpawn = std::min(200, std::max(8, (int)std::lround(8.0 * std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 60)))));   // never more than 200 zombies in one wave
         toSpawn = std::min(toSpawn, 600);
         spawnTimer = 0.15f;
         bannerTimer = 4.2f;
@@ -279,7 +281,7 @@ void Game::update(float dt) {
         updateTimers(dt);
         if (clicked && player.deathTimer > 1.3f && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
-            else if (!pvpOn()) deploy();
+            else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
         return;
     }
@@ -879,9 +881,13 @@ void Game::tryFire() {
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
             const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
-            const bool bossHit = enemies[ei].type == ET_BOSS;                              // bosses take no headshot bonus: a head hit does body damage
-            float hitDmg = def.damage * weaponPartMul(def, bossHit && isHead ? 1.0f : mult) * falloff(et);   // head / limb scaling is per weapon (game.h table)
-            if (isHead && !bossHit && enemies[ei].zombie && curWeapon != 3 && curWeapon != 9) hitDmg *= 2.0f;   // zombie headshots hit twice as hard (sniper / deagle heads are exact: 1500 / 1000)
+            const bool zombieHit = enemies[ei].zombie || enemies[ei].type == ET_BOSS;     // the boss takes damage exactly like any other zombie
+            float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
+            if (isHead && zombieHit) {
+                if (curWeapon == 3) hitDmg = ZOMBIE_HEAD_SNIPER;             // sniper / deagle zombie heads are exact: 3000 / 1500
+                else if (curWeapon == 9) hitDmg = ZOMBIE_HEAD_DEAGLE;
+                else hitDmg *= 2.0f;                                                       // other guns: zombie headshots hit twice as hard
+            }
             if (curWeapon == 0 && adsT > 0.9f && opticNow() == OPT_ACOG) hitDmg *= scopedRifleMul(isHead);   // M4 through its 3x optic
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
             damageEnemy(enemies[ei], hitDmg * gunDamageMul(), isHead, end);
@@ -933,7 +939,7 @@ void Game::tryFire() {
         g.fuse = 4.0f;
         g.impact = true;
         g.radius = LAUNCHER_RADIUS;
-        g.dmg = LAUNCHER_DMG * gunDamageMul();
+        g.dmg = LAUNCHER_DMG * 1.3f * 20.0f * gunDamageMul();      // +30 % base gun damage, then x20 launcher buff (6552)
         g.origin = muzzle;
         g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
@@ -1871,6 +1877,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
     if (state != ST_PLAY || player.health <= 0) return;
+    if (spawnShield > 0.0f) return;     // 5 s spawn immunity
     const float raw = dmg;
     if (player.armor > 0.0f) {          // armor vest: soaks ARMOR_ABSORB of the hit, 1 vest point per damage point, until depleted
         float soak = std::min(player.armor, dmg * ARMOR_ABSORB);

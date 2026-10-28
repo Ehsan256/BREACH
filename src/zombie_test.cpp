@@ -33,6 +33,7 @@ int Game::runZombieTests() {
 
     auto resetAll = [&]() {
         resetGame();
+        waveScaling = false;
         state = ST_PLAY;
         gameMode = MODE_ZOMBIE;
         for (int i = 0; i < 256; i++) { keys[i] = false; pressed[i] = false; }
@@ -813,9 +814,9 @@ int Game::runZombieTests() {
         gameMode = MODE_SURVIVAL;
         activePowerups.clear();
         float m_surv = base * gunDamageMul();           // survival uses the same score milestones
-        report("T17 multiplier: 27 -> 27 / 35.1 (t1) / 45.6 (t2) / 54 (2x) / 70.2 (t1+2x) / 35.1 (survival)",
-               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 35.1f) < 0.01f && std::fabs(m_up2 - 45.63f) < 0.01f &&
-               std::fabs(m_pu - 54.0f) < 0.01f && std::fabs(m_both - 70.2f) < 0.01f && std::fabs(m_surv - 35.1f) < 0.01f,
+        report("T17 multiplier: 27 -> 27 / 33.75 (t1) / 42.19 (t2) / 54 (2x) / 67.5 (t1+2x) / 33.75 (survival)",
+               std::fabs(m_none - 27.0f) < 0.01f && std::fabs(m_up - 33.75f) < 0.01f && std::fabs(m_up2 - 42.1875f) < 0.01f &&
+               std::fabs(m_pu - 54.0f) < 0.01f && std::fabs(m_both - 67.5f) < 0.01f && std::fabs(m_surv - 33.75f) < 0.01f,
                "%d %d %d %d (x10)", (int)(m_none * 10), (int)(m_up * 10), (int)(m_pu * 10), (int)(m_both * 10));
     }
 
@@ -827,27 +828,36 @@ int Game::runZombieTests() {
         bool at4999 = gunUpgradeTier == 0 && !gunsUpgraded;
         score = 5000;
         updateSpecials(DT);
-        bool at5000 = gunUpgradeTier == 1 && gunsUpgraded && std::fabs(gunDamageMul() - 1.3f) < 0.001f;
+        bool at5000 = gunUpgradeTier == 1 && gunsUpgraded && std::fabs(gunDamageMul() - 1.25f) < 0.001f;
         size_t feeds0 = feeds.size();
         updateSpecials(DT);
         bool once = feeds.size() == feeds0 && gunUpgradeTier == 1;   // no second banner / feed entry for the same milestone
         score = 9999; updateSpecials(DT);
         bool before10 = gunUpgradeTier == 1;
         score = 10000; updateSpecials(DT);
-        bool at10000 = gunUpgradeTier == 2 && std::fabs(gunDamageMul() - 1.69f) < 0.001f;
+        bool at10000 = gunUpgradeTier == 2 && std::fabs(gunDamageMul() - 1.5625f) < 0.001f;
         score = 15000; updateSpecials(DT);
-        bool at15000 = gunUpgradeTier == 3 && std::fabs(gunDamageMul() - 2.197f) < 0.001f;
+        bool at15000 = gunUpgradeTier == 3 && std::fabs(gunDamageMul() - 1.953125f) < 0.001f;
         score = 20000; updateSpecials(DT);
-        bool at20000 = gunUpgradeTier == 4 && std::fabs(gunDamageMul() - 2.8561f) < 0.001f;
+        bool at20000 = gunUpgradeTier == 4 && std::fabs(gunDamageMul() - 2.44140625f) < 0.001f;
         score = 30000; updateSpecials(DT);               // several thresholds at once: every one of them counts
         bool jumped = gunUpgradeTier == 6;
         resetGame();
+        {   // dying keeps the earned tier and banks the score; a fresh run clears both
+            resetAll(); gameMode = MODE_ZOMBIE; score = 5000; updateSpecials(DT);
+            gunScoreCarry += score; keepGunTier = true; resetGame();
+            bool kept = gunUpgradeTier == 1 && gunsUpgraded && score == 0 && std::fabs(gunDamageMul() - 1.25f) < 0.001f;
+            score = 4999; updateSpecials(DT); bool notYet = gunUpgradeTier == 1;      // run total 9999
+            score = 5000; updateSpecials(DT); bool next = gunUpgradeTier == 2;        // run total 10000
+            resetGame();
+            report("gun tier survives death (score banked), clears on a new run", kept && notYet && next && gunUpgradeTier == 0 && gunScoreCarry == 0);
+        }
         bool cleared = !gunsUpgraded && gunUpgradeTier == 0 && std::fabs(gunDamageMul() - 1.0f) < 0.001f;
         resetAll();
         gameMode = MODE_SURVIVAL;
         score = 5000;
         updateSpecials(DT);
-        bool survivalYes = gunUpgradeTier == 1 && std::fabs(gunDamageMul() - 1.3f) < 0.001f;
+        bool survivalYes = gunUpgradeTier == 1 && std::fabs(gunDamageMul() - 1.25f) < 0.001f;
         report("T18 upgrade every 5000 points (5k, 10k, 15k, ...), +30 % compounding, once per milestone",
                at4999 && at5000 && once && before10 && at10000 && at15000 && at20000 && jumped,
                "4999 %d 5000 %d 10k %d 20k %d", at4999, at5000, at10000, at20000);
@@ -1460,8 +1470,8 @@ int Game::runZombieTests() {
     }
 
     // ------------------------------------------------------------------ T25: DEAGLE table
-    report("T25 DEAGLE does 250 body damage at 325 rpm",
-           std::fabs(WEAPONS[9].damage - 250.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
+    report("T25 DEAGLE does 325 body damage at 325 rpm",
+           std::fabs(WEAPONS[9].damage - 325.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 325.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
 
     runAiTests(*this, g_pass, g_fail);
