@@ -73,12 +73,12 @@ static void doScream(Game& g, Enemy& e, const Vec3& tpos) {
     // the pulse: hurts and rattles whoever is close
     float ddx = g.player.pos.x - e.pos.x, ddz = g.player.pos.z - e.pos.z;
     if (g.player.health > 0 && ddx * ddx + ddz * ddz < zbal::PULSE_RADIUS * zbal::PULSE_RADIUS && std::fabs(g.player.pos.y - e.pos.y) < 2.5f)
-        g.damagePlayer(zbal::PULSE_DMG * g.difficultyDamage, e.pos);
+        g.damagePlayer(zbal::PULSE_DMG * g.zombieDmgMul(), e.pos);
     if (g.net.active() && g.net.isHost())
         for (auto& np : g.net.players()) {
             if (np.local || !np.alive) continue;
             float dx = np.x - e.pos.x, dz = np.z - e.pos.z;
-            if (dx * dx + dz * dz < zbal::PULSE_RADIUS * zbal::PULSE_RADIUS) g.net.damageClient(np.id, zbal::PULSE_DMG * g.difficultyDamage, e.pos.x, e.pos.z);
+            if (dx * dx + dz * dz < zbal::PULSE_RADIUS * zbal::PULSE_RADIUS) g.net.damageClient(np.id, zbal::PULSE_DMG * g.zombieDmgMul(), e.pos.x, e.pos.z);
         }
 }
 

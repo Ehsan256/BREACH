@@ -162,6 +162,7 @@ void Game::upgReset() {
 }
 
 bool Game::upgActive() const {
+    if (!upgShopEnabled) return false;
     if ((demo && !getenv("MW4_UPGMENU")) || !hostilesEnabled) return false;
     if (gameMode != MODE_SURVIVAL && gameMode != MODE_ZOMBIE) return false;
     if (net.active() && !net.coop()) return false;

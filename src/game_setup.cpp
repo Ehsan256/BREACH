@@ -362,7 +362,7 @@ void Game::applyGfxQuality() {
 
 bool Game::initResources() {
     // real PBR sets (assets\pbr) are 1K; low/medium quality sample them at 512 to save bandwidth (procedural fallback is always 512)
-    const int matSize = gfxQuality >= 2 ? 1024 : 512;
+    const int matSize = 1024;
     matMaps[MAT_GROUND]   = genMaterialMaps(MAT_GROUND, matSize);
     matMaps[MAT_ASPHALT]  = genMaterialMaps(MAT_ASPHALT, matSize);
     matMaps[MAT_CONCRETE] = genMaterialMaps(MAT_CONCRETE, matSize);
@@ -785,7 +785,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
                 if (govCool > 0) govCool -= 1.0f;
                 if (avg > 0.0185f && govCool <= 0 && renderScale > 0.61f) {
                     govFail = renderScale;
-                    renderScale = std::max(0.6f, renderScale - (avg > 0.024f ? 0.10f : 0.05f));   // a step only moves the render rect (no FBO re-creation)
+                    renderScale = std::max(0.9f, renderScale - (avg > 0.024f ? 0.10f : 0.05f));   // a step only moves the render rect (no FBO re-creation)
                     govCool = 2.0f; govGood = 0;
                     logLine("governor: %.1f ms avg -> render scale %.2f", avg * 1000.0f, renderScale);
                 } else if (avg < 0.0172f) {

@@ -953,7 +953,7 @@ void Game::drawHUD(const Mat4& vp) {
         hud.centered(fontSmall, cx, H * 0.43f, 0.64f, C_WHITE, (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave) + "   SCORE " + num(score));
         hud.centered(fontSmall, cx, H * 0.50f, 0.54f, C_DIM,
                      "KILLS " + num(kills) + "   HEADSHOTS " + num(headshots));
-        if (player.deathTimer > 1.3f) {
+        if (player.deathTimer > RESPAWN_WAIT) {
             float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
             hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), "CLICK TO REDEPLOY");
         }

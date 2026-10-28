@@ -251,6 +251,7 @@ static bool tryBuy(Game& g, int objId) {
 static int nearestObj(const Game& g, float& dist) {
     int best = -1; dist = 1e9f;
     for (const ShopObj& o : S.objs) {
+        if (o.kind == SH_PAP && !g.upgShopEnabled) continue;      // pack-a-punch is gone: guns upgrade automatically
         if (!inRange(o, g.player.pos, 0.0f)) continue;
         float dx = g.player.pos.x - o.pos.x, dz = g.player.pos.z - o.pos.z, d = std::sqrt(dx * dx + dz * dz);
         if (d < dist) { dist = d; best = o.id; }
@@ -403,7 +404,7 @@ int runShopChecks(Game& g) {
     int boxId = -1, papId = -1; for (const ShopObj& o : S.objs) { if (o.kind == SH_BOX) boxId = o.id; if (o.kind == SH_PAP) papId = o.id; }
     bool glue = boxId >= 0 && papId >= 0;
     if (glue) {
-        bool muteSaved = g.mute; g.mute = true;
+        bool muteSaved = g.mute; g.mute = true; g.upgShopEnabled = true;
         g.player.pos = S.objs[boxId].pos; g.score = 3000; g.curWeapon = 1;
         for (int w = 0; w < WEAPON_COUNT; w++) g.weapons[w].mag = g.weapons[w].reserve = 0;
         tryBuy(g, boxId);
