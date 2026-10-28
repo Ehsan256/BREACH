@@ -1,0 +1,259 @@
+// Game glue for progression.h: class loadout at spawn, XP awards, dead-player spectating, killcam, HUD banners.
+// Rules (spectate / killcam) are pure and tested in prog_test.cpp; this file only feeds them live data.
+#include "game.h"
+#include "hud_layout.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+using namespace prog;
+
+static const Vec3 kToastCol(0.95f, 0.78f, 0.30f);
+
+void Game::progInit(bool readOnly) {
+    profileLoad();
+    g_profReadOnly = readOnly;
+    prt = Runtime();
+    net.setLocalIdent(g_prof.level(), g_prof.title, g_prof.emblem, g_prof.charm);
+}
+
+// ---------------------------------------------------------------------------------------------------- loadout
+void Game::progSpawnApply() {
+    int ac = g_prof.activeClass;
+    prt.spawnApplied = false;
+    if (ac < 0 || ac >= CLASS_SLOTS || !g_prof.cls[ac].used) return;
+    if (startWeapon != g_set.primary) return;                   // --weapon N on the command line wins for this run
+    Class c = g_prof.cls[ac];
+    classValidate(c, g_prof);                                    // unlocks may have changed since it was saved
+    const int gun[2] = {c.primary, c.secondary};
+    for (int g = 0; g < 2; g++) {
+        int w = gun[g];
+        if (w < 0 || w >= WEAPON_COUNT) continue;
+        weapons[w].optic = c.optic[g];
+        weapons[w].suppressor = c.supp[g];
+        weapons[w].grip = c.grip[g];
+    }
+    curWeapon = (gameMode == MODE_ZOMBIE) ? c.secondary : c.primary;   // zombie mode starts on the sidearm
+    weapons[curWeapon].switchTimer = 0.0f;
+    grenadeType = c.grenade;
+    prt.spawnApplied = true;
+    if (c.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(c.perk);
+    prt.kcOffered = false;
+    prt.spec = SpecState();
+    prt.freeInit = false;
+}
+
+// ---------------------------------------------------------------------------------------------------- XP
+struct ProgGameAccess {
+static void levelToast(Game& g, const AwardResult& r) {
+    if (r.levelAfter > r.levelBefore) {
+        char b[64]; snprintf(b, sizeof b, "LEVEL UP - %d", r.levelAfter);
+        g.addFeed(b, kToastCol);
+    }
+    if (r.challengesDone > 0) g.addFeed("CHALLENGE COMPLETE", kToastCol);
+}
+static std::string nameOfPlayer(Game& g, int id) {
+    for (auto& p : g.net.players()) if (p.id == id) return p.name;
+    return "PLAYER";
+}
+};
+void Game::progKill(bool head, bool pvp) {
+    int w = curWeapon;
+    AwardResult a = award(g_prof, pvp ? XPE_PVP_KILL : XPE_KILL, w, wave, todayDay());
+    AwardResult b;
+    if (head) b = award(g_prof, XPE_HEADSHOT, w, wave, todayDay());
+    g_profDirty = true;
+    ProgGameAccess::levelToast(*this, a);
+    if (head) ProgGameAccess::levelToast(*this, b);
+}
+void Game::progWaveClear() {
+    AwardResult a = award(g_prof, XPE_WAVE, curWeapon, wave, todayDay());
+    g_profDirty = true;
+    ProgGameAccess::levelToast(*this, a);
+}
+void Game::progObjective() {
+    AwardResult a = award(g_prof, XPE_OBJECTIVE, curWeapon, wave, todayDay());
+    g_profDirty = true;
+    ProgGameAccess::levelToast(*this, a);
+}
+void Game::progDeath() {
+    noteDeath(g_prof);
+    g_profDirty = true;
+    prt.deadT = 0;
+    prt.kcOffered = false;
+    prt.spec = SpecState();
+    prt.freeInit = false;
+}
+
+void Game::progTick(float dt) {
+    prt.clock += dt;
+    if (state == ST_MENU) { prt.camOn = false; }
+    // killcam lines from the host: keep the newest one for the death (it can arrive a moment before the client notices it died)
+    if (!net.evKc.empty()) {
+        for (auto& ln : net.evKc) {
+            int k, v; std::vector<KcSample> s;
+            if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
+        }
+        net.evKc.clear();
+    }
+    if (state == ST_PLAY) {
+        prt.playAcc += dt;
+        if (prt.playAcc >= 1.0f) { int s = (int)prt.playAcc; g_prof.playSec += s; prt.playAcc -= (float)s; g_profDirty = true; }
+        prt.camOn = false;
+    }
+    bool clr = waveClear && state == ST_PLAY && hostilesEnabled && gameMode != MODE_PRACTICE && !pvpOn();
+    if (clr && !prt.lastClear) progWaveClear();
+    prt.lastClear = clr || (waveClear && state != ST_PLAY && prt.lastClear);
+    if (pvpm.active && pvpm.over && !prt.matchAwarded) {
+        prt.matchAwarded = true;
+        const PvpPlayer* me = pvpm.find(pvpLocalId());
+        bool won = me && ((pvpm.teamMode() && pvpm.winnerTeam == me->team && pvpm.winnerTeam >= 0) || (!pvpm.teamMode() && pvpm.winnerPlayer == me->id));
+        AwardResult a = award(g_prof, XPE_MATCH_END, curWeapon, 0, todayDay());
+        ProgGameAccess::levelToast(*this, a);
+        if (won) ProgGameAccess::levelToast(*this, award(g_prof, XPE_MATCH_WIN, curWeapon, 0, todayDay()));
+        g_profDirty = true;
+    }
+    if (!pvpm.active || !pvpm.over) prt.matchAwarded = false;
+    prt.identT -= dt;
+    if (prt.identT <= 0) {
+        prt.identT = 1.0f;
+        net.setLocalIdent(g_prof.level(), g_prof.title, g_prof.emblem, g_prof.charm);
+    }
+    prt.saveT += dt;
+    if (g_profDirty && (prt.saveT > 20.0f || state != ST_PLAY)) { prt.saveT = 0; profileSave(); }
+}
+
+// ---------------------------------------------------------------------------------------------------- killcam (host side)
+void Game::progHostKillcam(float dt) {
+    if (!net.active() || !net.isHost() || !pvpm.active || gameMode == MODE_ZOMBIE) return;
+    KcSample k;
+    k.t = prt.clock;
+    if (state == ST_PLAY) {
+        k.x = player.pos.x; k.y = player.pos.y; k.z = player.pos.z; k.yaw = player.yaw; k.pitch = player.pitch;
+        prt.rings[pvpLocalId()].push(k);
+    }
+    for (auto& p : net.players()) {
+        if (p.local || !p.alive) continue;
+        k.x = p.x; k.y = p.y; k.z = p.z; k.yaw = p.yaw; k.pitch = p.pitch;
+        prt.rings[p.id].push(k);
+    }
+}
+void Game::progKillcamOnKill(int killer, int victim) {
+    if (!net.active() || !net.isHost() || !pvpm.active || gameMode == MODE_ZOMBIE) return;
+    if (killer < 0 || killer == victim) return;
+    auto it = prt.rings.find(killer);
+    if (it == prt.rings.end()) return;
+    std::vector<KcSample> s = it->second.extract(prt.clock, KC_DURATION);
+    if (s.size() < 4) return;
+    if (victim == pvpLocalId()) { prt.kcPending = s; prt.kcKiller = killer; prt.kcRecvT = prt.clock; }
+    else net.sendToPlayer(victim, kcEncode(killer, victim, s));
+}
+
+// ---------------------------------------------------------------------------------------------------- dead: killcam, spectate, free cam
+void Game::progDeadUpdate(float dt) {
+    prt.camOn = false;
+    if (!net.active()) return;                                   // solo keeps the plain death screen
+    prt.deadT += dt;
+    const int me = pvpLocalId();
+    const bool pvp = pvpm.active && gameMode != MODE_ZOMBIE;
+    // ---- killcam (PvP only, never in zombie mode)
+    if (pvp && !prt.kcOffered && prt.deadT < 3.0f && !prt.kcPending.empty() && prt.clock - prt.kcRecvT < 8.0f) {
+        prt.kc.start(prt.kcPending);
+        prt.kcPending.clear();
+        prt.kcOffered = true;
+        prt.kcKillerName = ProgGameAccess::nameOfPlayer(*this, prt.kcKiller);
+    }
+    if (prt.kc.active) {
+        if (pressed[VK_SPACE] || pressed[VK_RETURN] || pressed[VK_ESCAPE]) prt.kc.skip();
+        else prt.kc.advance(dt);
+        KcSample s;
+        if (prt.kc.active && prt.kc.pose(s)) {
+            prt.camOn = true; prt.camX = s.x; prt.camY = s.y + 1.6f; prt.camZ = s.z; prt.camYaw = s.yaw; prt.camPitch = s.pitch;
+            return;
+        }
+    }
+    // ---- spectate
+    std::vector<SpecPlayer> all;
+    for (auto& p : net.players()) {
+        if (p.local) continue;
+        SpecPlayer sp; sp.id = p.id; sp.team = p.team; sp.alive = p.alive;
+        all.push_back(sp);
+    }
+    int mode = net.coop() ? SPM_COOP : ((pvpm.active && pvpm.mode == PVP_FFA) ? SPM_FFA : SPM_TEAM);
+    std::vector<int> targets = specTargets(mode, me, net.myTeam(), all);
+    bool over = pvpm.active && pvpm.over;
+    if (pressed['Q']) { prt.spec.target = specCycle(targets, prt.spec.target, -1); prt.spec.free = false; }
+    if (pressed['E']) { prt.spec.target = specCycle(targets, prt.spec.target, +1); prt.spec.free = false; }
+    if (pressed['C']) specToggleFree(prt.spec, mode, over, targets);
+    specUpdate(prt.spec, mode, over, targets);
+    if (!prt.freeInit) {
+        prt.freeInit = true;
+        prt.freeX = player.pos.x; prt.freeY = player.pos.y + 1.7f; prt.freeZ = player.pos.z; prt.freeYaw = player.yaw; prt.freePitch = -0.1f;
+    }
+    if (prt.spec.free || prt.spec.target < 0) {
+        // keyboard free cam (the mouse is released while dead): WASD fly, arrows look, SHIFT fast
+        float turn = 1.6f * dt;
+        if (keys[VK_LEFT]) prt.freeYaw += turn;
+        if (keys[VK_RIGHT]) prt.freeYaw -= turn;
+        if (keys[VK_UP]) prt.freePitch += turn;
+        if (keys[VK_DOWN]) prt.freePitch -= turn;
+        prt.freePitch = clampf(prt.freePitch, -1.4f, 1.4f);
+        float cp = std::cos(prt.freePitch);
+        Vec3 f(-std::sin(prt.freeYaw) * cp, std::sin(prt.freePitch), -std::cos(prt.freeYaw) * cp);
+        Vec3 r(std::cos(prt.freeYaw), 0, -std::sin(prt.freeYaw));
+        float sp = (keys[VK_SHIFT] ? 16.0f : 7.0f) * dt;
+        Vec3 mv(0, 0, 0);
+        if (keys[g_set.key[ACT_FORWARD]]) mv += f;
+        if (keys[g_set.key[ACT_BACK]]) mv -= f;
+        if (keys[g_set.key[ACT_RIGHT]]) mv += r;
+        if (keys[g_set.key[ACT_LEFT]]) mv -= r;
+        prt.freeX += mv.x * sp; prt.freeY += mv.y * sp; prt.freeZ += mv.z * sp;
+        prt.camOn = true; prt.camX = prt.freeX; prt.camY = prt.freeY; prt.camZ = prt.freeZ; prt.camYaw = prt.freeYaw; prt.camPitch = prt.freePitch;
+        return;
+    }
+    for (auto& p : net.players()) {
+        if (p.id != prt.spec.target) continue;
+        Vec3 eye(p.rx, p.ry + 1.6f, p.rz);
+        float pitch = clampf(p.pitch, -0.6f, 0.6f);
+        float cp = std::cos(pitch);
+        Vec3 f(-std::sin(p.rYaw) * cp, std::sin(pitch), -std::cos(p.rYaw) * cp);
+        float d = 2.6f;
+        Vec3 cam = eye - f * d + Vec3(0, 0.35f, 0);
+        while (d > 0.3f && !lineOfSight(eye, cam)) { d -= 0.4f; cam = eye - f * d + Vec3(0, 0.35f, 0); }   // pull the chase camera in front of walls
+        prt.camOn = true; prt.camX = cam.x; prt.camY = cam.y; prt.camZ = cam.z; prt.camYaw = p.rYaw; prt.camPitch = pitch * 0.8f;
+        return;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------- HUD (zones from hud_layout.h)
+void Game::progOverlayDraw() {
+    const HudLayout HL = hudLayout((float)width, (float)height);
+    const float ui = HL.ui;
+    if (state == ST_DEAD && prt.camOn) {
+        const HudRect& BN = HL[HE_BANNER];
+        const HudRect& HP = HL[HE_HELP];
+        const HudRect& PR = HL[HE_PROMPT];
+        std::string title, sub, help;
+        if (prt.kc.active) {
+            title = "KILLCAM";
+            sub = prt.kcKillerName;
+            help = "SPACE  SKIP";
+        } else {
+            title = prt.spec.free || prt.spec.target < 0 ? "FREE CAMERA" : "SPECTATING";
+            sub = (prt.spec.free || prt.spec.target < 0) ? std::string("WASD FLY   ARROWS LOOK   SHIFT FAST") : ProgGameAccess::nameOfPlayer(*this, prt.spec.target);
+            help = "Q / E  CYCLE PLAYER     C  FREE CAMERA / FOLLOW";
+        }
+        hud.rect(BN.x, BN.y, BN.w, 62 * ui, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
+        hud.rect(BN.x, BN.y, BN.w, 2.5f * ui, Vec4(0.95f, 0.62f, 0.24f, 0.9f));
+        hud.centered(fontBig, BN.cx(), BN.y + 4 * ui, 0.45f * ui, Vec4(0.96f, 0.94f, 0.88f, 1), title);
+        float sc = hudFit(0.5f * ui, fontSmall.measure(sub, 0.5f * ui), BN.w - 16 * ui);
+        hud.centered(fontSmall, BN.cx(), BN.y + 38 * ui, sc, Vec4(0.95f, 0.62f, 0.24f, 1), sub);
+        float hs = hudFit(0.40f * ui, fontSmall.measure(help, 0.40f * ui), HP.w - 16 * ui);
+        hud.rect(HP.cx() - fontSmall.measure(help, hs) * 0.5f - 8 * ui, HP.y, fontSmall.measure(help, hs) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
+        hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, hs, Vec4(0.86f, 0.90f, 0.88f, 1), help);
+        if (!prt.kc.active && player.deathTimer > 1.3f && !(pvpOn() && !pvpm.over)) {
+            float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
+            hud.centered(fontSmall, PR.cx(), PR.y, 0.5f * ui, Vec4(0.98f, 0.78f, 0.32f, a), "CLICK TO REDEPLOY");
+        }
+    }
+}

@@ -27,6 +27,8 @@ static bool ladderLanding(const Game& g, const Ladder& L, Vec3& out) {
     return false;
 }
 
+extern bool waterSwim(Game& g, float dt, float iz, bool crouch, bool jumpPressed);   // water.cpp
+
 bool Game::updateTraversal(float dt, float iz, bool crouch, bool jumpPressed) {
     Traversal& T = trav;
     T.speedMul = 1.0f;
@@ -65,7 +67,7 @@ bool Game::updateTraversal(float dt, float iz, bool crouch, bool jumpPressed) {
     // ---- ladders
     T.mountCd = std::max(0.0f, T.mountCd - dt);
     T.forceDown = std::max(0.0f, T.forceDown - dt);
-    if (T.ladders.empty()) return false;
+    if (T.ladders.empty()) return waterSwim(*this, dt, iz, crouch, jumpPressed);
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
 
     if (T.onLadder >= 0) {
@@ -109,7 +111,7 @@ bool Game::updateTraversal(float dt, float iz, bool crouch, bool jumpPressed) {
         return true;
     }
 
-    if (T.mountCd > 0.0f || player.rootT > 0.0f || player.mantleT > 0.0f || (std::fabs(iz) < 0.1f)) return false;
+    if (T.mountCd > 0.0f || player.rootT > 0.0f || player.mantleT > 0.0f || (std::fabs(iz) < 0.1f)) return waterSwim(*this, dt, iz, crouch, jumpPressed);
     for (int i = 0; i < (int)T.ladders.size(); i++) {
         const Ladder& L = T.ladders[i];
         Vec3 f = dirVec(L.dir);
@@ -135,7 +137,7 @@ bool Game::updateTraversal(float dt, float iz, bool crouch, bool jumpPressed) {
             return true;
         }
     }
-    return false;
+    return waterSwim(*this, dt, iz, crouch, jumpPressed);
 }
 
 // ===========================================================================
@@ -478,6 +480,8 @@ int Game::runTraversalTests() {
         report("D5 a debris field does not hold the capsule", player.pos.z < -4.2f, "z=%.2f", player.pos.z);
     }
 
+    { extern int runWaterChecks(Game&); g_fail += runWaterChecks(*this); }   // water.cpp: swimming
+    { extern int runMantleChecks(Game&); g_fail += runMantleChecks(*this); }   // mantle_check.cpp
     mute = savedMute;
     mapIndex = savedMap;
     freshScene();

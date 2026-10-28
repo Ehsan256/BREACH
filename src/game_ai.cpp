@@ -804,6 +804,10 @@ void Game::enemyThink(Enemy& e, float dt) {
         else if (ctx.lookAtTarget) lookAtTarget = true;
     }
 
+    if (!typeHandled && !e.zombie) {      // soldier grenade throws + stand-still-in-the-open rule (enemy_grenade.cpp)
+        extern bool enemyGrenadeThink(Game&, Enemy&, float, bool, bool, float, const Vec3&, const Vec3&);
+        if (enemyGrenadeThink(*this, e, dt, los, localTarget, dist, ppos, peye)) { typeHandled = true; lookAtTarget = true; }
+    }
     if (!typeHandled) switch (e.ai) {
     case AI_PATROL: {
         if (canAct) { commit(); break; }
@@ -1176,29 +1180,43 @@ void Game::enemyDeathReact(Enemy& e, bool head, const Vec3& hitPos) {
 
 // Pick a spawn point (from the map's enemySpawns) away from the player, preferably out of sight.
 Vec3 Game::aiPickSpawn(float minDist) {
-    Vec3 best = enemySpawnCount > 0 ? enemySpawns[0] : Vec3(0, 0, -20);
-    float bestScore = -1.0e9f;
+    Vec3 first = enemySpawnCount > 0 ? enemySpawns[0] : Vec3(0, 0, -20);
     Vec3 peye = player.pos + Vec3(0, player.eye * 0.92f, 0);
-    for (int tries = 0; tries < 24; tries++) {
-        Vec3 base = enemySpawnCount > 0 ? enemySpawns[(int)(rnd01() * enemySpawnCount) % enemySpawnCount]
-                                        : Vec3(rndRange(-28.0f, 28.0f), 0, rndRange(-28.0f, 28.0f));
-        Vec3 p = base + Vec3(rndRange(-1.6f, 1.6f), 0, rndRange(-1.6f, 1.6f));
-        if (nav.ready()) {
-            Vec3 s;
-            if (!nav.nearestFree(p, s, 4)) continue;
-            p = s;
+    std::vector<Vec3> bad;      // bot-match finding: a few spawn spots sit in pockets with no complete nav path to the player (zombies there stand still)
+    for (int attempt = 0; attempt < 3; attempt++) {
+        Vec3 best = first;
+        float bestScore = -1.0e9f;
+        bool found = false;
+        for (int tries = 0; tries < 24; tries++) {
+            Vec3 base = enemySpawnCount > 0 ? enemySpawns[(int)(rnd01() * enemySpawnCount) % enemySpawnCount]
+                                            : Vec3(rndRange(-28.0f, 28.0f), 0, rndRange(-28.0f, 28.0f));
+            Vec3 p = base + Vec3(rndRange(-1.6f, 1.6f), 0, rndRange(-1.6f, 1.6f));
+            if (nav.ready()) {
+                Vec3 s;
+                if (!nav.nearestFree(p, s, 4)) continue;
+                p = s;
+            }
+            if (!nav.ready()) p.y = 0;
+            float d = flatDist(p, player.pos);
+            if (d < minDist) continue;
+            bool skip = false;
+            for (auto& b : bad) if (flatDist(p, b) < 3.0f) { skip = true; break; }
+            if (skip) continue;
+            bool crowded = false;
+            for (auto& o : enemies) if (o.alive && length2(o.pos - p) < 2.25f) { crowded = true; break; }
+            if (crowded) continue;
+            bool seen = lineOfSight(peye, p + Vec3(0, 1.5f, 0));
+            float score = (seen ? -20.0f : 0.0f) + std::min(d, 40.0f) * 0.2f + rnd01() * 3.0f;
+            if (score > bestScore) { bestScore = score; best = p; found = true; }
         }
-        if (!nav.ready()) p.y = 0;
-        float d = flatDist(p, player.pos);
-        if (d < minDist) continue;
-        bool crowded = false;
-        for (auto& o : enemies) if (o.alive && length2(o.pos - p) < 2.25f) { crowded = true; break; }
-        if (crowded) continue;
-        bool seen = lineOfSight(peye, p + Vec3(0, 1.5f, 0));
-        float score = (seen ? -20.0f : 0.0f) + std::min(d, 40.0f) * 0.2f + rnd01() * 3.0f;
-        if (score > bestScore) { bestScore = score; best = p; }
+        if (attempt == 0) first = best;
+        if (!found || !nav.ready()) return best;
+        std::vector<Vec3> pth;   // one path check per pick; a sealed pocket is rejected and the next best spot is tried
+        if (nav.findPath(best, player.pos, pth) && !nav.lastPathPartial()) return best;
+        bad.push_back(best);
+        if (attempt == 0) first = best;
     }
-    return best;
+    return first;   // player off the nav mesh (or every spot rejected): behave as before
 }
 
 void Game::spawnEnemy() {

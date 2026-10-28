@@ -44,6 +44,10 @@ struct MapDefAccess {
         LevelKit k(g.colliders, g.lamps, g.ramps);
         k.rngState = 0x6A3B0u;
         buildManifest(k, greyboxManifest());
+        for (const GeoVolume& gv : geoVolumes()) if (gv.kind == GK_VOL_WATER) {      // test pool: wading volume + a flat surface quad (water.cpp / traversal.h)
+            g.trav.addWater(gv.mn.x, gv.mn.z, gv.mx.x, gv.mx.z, gv.mx.y, 0.0f, 0.7f, -1);
+            k.plane(MAT_METAL, Vec3((gv.mn.x + gv.mx.x) * 0.5f, 0, (gv.mn.z + gv.mx.z) * 0.5f), gv.mx.x - gv.mn.x, gv.mx.z - gv.mn.z, Vec3(0.18f, 0.40f, 0.55f), 4.0f, gv.mx.y - 0.04f);
+        }
         k.finish(g.levelMeshes);
         Vec3 es[12];
         for (int i = 0; i < g.enemySpawnCount && i < 12; i++) es[i] = g.enemySpawns[i];
@@ -163,6 +167,10 @@ std::vector<MapDef>& registry() {
     }
     {   // HOARFROST STATION (key "summit"): level_summit.cpp
         MapDef d; d.id = (int)R.size(); d.build = summitBuild; summitFillDef(d); R.push_back(d); summitRegisterRules(d.id);
+    }
+    {   // TRAINING GROUNDS (key "tutorial", hidden): the DUSTLINE RANGE geometry with the guided tutorial (tutorial.cpp); start with --map <id> (practice)
+        MapDef d; d.id = (int)R.size(); d.key = "tutorial"; d.build = buildLevelFiringRange; firingRangeDef(d); d.key = "tutorial"; d.name = "TRAINING GROUNDS";
+        d.hidden = true; d.modes = MM_PRACTICE; R.push_back(d);
     }
     return R;
 }
@@ -397,6 +405,7 @@ std::vector<GeoItem> greyboxManifest() {
     mk("gb_door_n", GC_DOOR, GK_DOOR, Vec3(-21, 0, -4), 90, Vec3(2, 2.4f, 0.4f), MAT_METAL, steel);
     mk("gb_door_s", GC_DOOR, GK_DOOR, Vec3(-21, 0, 4), 90, Vec3(2, 2.4f, 0.4f), MAT_METAL, steel);
     mk("gb_safe_a", GC_VOLUME, GK_VOL_SAFE, Vec3(-25.5f, 1.6f, 0), 0, Vec3(9, 3.2f, 14), MAT_WHITE, Vec3(0, 1, 0))->flags = 0;
+    mk("gb_water", GC_VOLUME, GK_VOL_WATER, Vec3(-3, 0.25f, 21), 0, Vec3(8, 0.5f, 6), MAT_WHITE, Vec3(0.2f, 0.5f, 0.8f))->flags = 0;   // test pool: 0.5 m wading depth
     mk("gb_dom_a", GC_VOLUME, GK_VOL_DOM, Vec3(-15, 1, 0), 0, Vec3(4, 2, 4), MAT_WHITE, Vec3(1, 1, 1))->flags = 0;
     mk("gb_container_n", GC_COVER, GK_CONTAINER, Vec3(-14, 0, -10), 0, Vec3(6.1f, 2.6f, 2.44f), MAT_METAL, rust);
     mk("gb_container_s", GC_COVER, GK_CONTAINER, Vec3(-14, 0, 10), 0, Vec3(6.1f, 2.6f, 2.44f), MAT_METAL, steel);

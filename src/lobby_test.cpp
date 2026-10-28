@@ -142,7 +142,7 @@ int runLobbyTests() {
         LobbyInfo full = sample("FULL", "M", LM_COOP, 8), lock = sample("LOCK", "M", LM_COOP, 2); lock.flags = LF_LOCKED;
         LobbyHost hf, hl; hf.haveInfo = hl.haveInfo = true; hf.info = full; hl.info = lock;
         std::string w1, w2;
-        report("full and locked lobbies are not joinable and say why", !lobbyJoinable(hf, &w1) && w1 == "LOBBY FULL" && !lobbyJoinable(hl, &w2) && w2.find("PASSWORD") != std::string::npos);
+        report("full lobbies are not joinable and say why; locked ones are joinable (the join asks for the password)", !lobbyJoinable(hf, &w1) && w1 == "LOBBY FULL" && lobbyJoinable(hl, &w2));
 
         // older build: answers only the old OFFER
         LobbyList O;

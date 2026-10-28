@@ -60,6 +60,7 @@ public:
     void setMusicMode(int mode);          // 0 menu, 1 game, 2 calm (between waves), 3 boss, -1 off; cross-fades
     void setMusicIntensity(float v);      // 0..1: how many tension layers play in game/boss mode (wave number / combat)
     bool ready() const { return initialized; }
+    void pushVoiceChat(const short* pcm8k, int n);   // voice chat (voice.h): mono 8 kHz s16, queued (max ~1 s) and mixed on the voice bus; thread-safe
 
     // ---- offline / test API (no sound device needed; used by audio_test.cpp) ----
     bool initOffline(bool withAmbient = false);                 // synthesize bank + mixer state only
@@ -104,6 +105,8 @@ private:
     static const int LOOK = 64;               // limiter lookahead (frames)
     float dlyL[LOOK] = {}, dlyR[LOOK] = {}, tgtRing[LOOK];
     int dlyPos = 0;
+    std::vector<short> vcRing = std::vector<short>(8192);   // voice chat ring (8 kHz mono), under lock
+    unsigned vcR = 0, vcW = 0; double vcFrac = 0;
     float vMaster = 1.0f, vSfx = 1.0f, vMusic = 1.0f, vVoice = 1.0f;   // user volumes (under lock)
     float gCur[3] = {1.0f, 1.0f, 1.0f};                                  // smoothed category gains: sfx, voice, music
     MusicGen* mus = nullptr;

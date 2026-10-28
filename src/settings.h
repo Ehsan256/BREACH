@@ -29,7 +29,9 @@ struct Settings {
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
     float fov = 80.0f;              // hip field of view in degrees (60..110)
-    float vmFov = 60.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV
+    float vmFov = 62.0f;            // viewmodel (gun + hands) vertical field of view in degrees (50..90), independent of the world FOV
+    int vmPreset = 0;               // viewmodel framing preset: 0 CLASSIC (gun mid-size), 1 WIDE, 2 CLOSE (big, CoD-like); see vmPresetDef()
+    float vmOffX = 0.0f, vmOffY = 0.0f, vmOffZ = 0.0f;   // viewmodel offset sliders on top of the preset (view units, +x right, +y up, +z toward the eye)
     int quality = 2;                // 0 LOW, 1 MEDIUM, 2 HIGH, 3 ULTRA
     bool autoScale = true;          // automatic render-scale governor
     bool showFps = false;
@@ -51,6 +53,19 @@ inline const char* skinName(int skin) {
     static const char* names[SKIN_COUNT] = {"GHOST", "CAPTAIN PRICE", "SOAP", "FARAH"};
     return names[skin >= 0 && skin < SKIN_COUNT ? skin : 0];
 }
+
+// viewmodel framing presets: a hip-position delta and a size multiplier relative to the per-weapon base pose, and the viewmodel FOV the preset selects
+static const int VMPRESET_COUNT = 3;
+struct VmPresetDef { const char* name; float dx, dy, dz, scale, fov; };
+inline const VmPresetDef& vmPresetDef(int i) {
+    static const VmPresetDef t[VMPRESET_COUNT] = {
+        {"CLASSIC", -0.070f, -0.015f, -0.085f, 1.00f, 62.0f},    // mid-size gun, clear of the ammo panel
+        {"WIDE",   -0.050f, -0.030f, -0.170f, 1.00f, 72.0f},    // small gun, wide field of view
+        {"CLOSE",  -0.060f,  0.000f,  0.000f, 1.04f, 58.0f},    // big, close, CoD-like
+    };
+    return t[i < 0 ? 0 : (i >= VMPRESET_COUNT ? VMPRESET_COUNT - 1 : i)];
+}
+void settingsSetVmPreset(int p);                  // selects the preset: sets vmPreset + vmFov and clears the X/Y/Z offsets
 
 extern Settings g_set;
 extern bool g_setDirty;             // true when something changed since the last save

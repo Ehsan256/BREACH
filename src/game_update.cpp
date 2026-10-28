@@ -144,6 +144,7 @@ void Game::deploy() {
         player.pos = playerSpawn;
     }
     if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) curWeapon = startWeapon;
+    progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
     if ((!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
@@ -223,6 +224,7 @@ void Game::startWave() {
 
 void Game::update(float dt) {
     gameTime += dt;
+    progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -263,6 +265,7 @@ void Game::update(float dt) {
         player.eye = lerpf(player.eye, 0.35f, std::min(1.0f, dt * 3.0f));
         player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
+        progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
@@ -415,7 +418,7 @@ void Game::updatePlayer(float dt) {
     player.walking = walk;
     float maxSpeed = 5.3f;
     if (wantCrouch) maxSpeed = 2.6f;
-    else if (player.sprinting) maxSpeed = 7.9f;
+    else if (player.sprinting) maxSpeed = 7.9f * modesSprintMul();
     else if (aiming) maxSpeed = 3.2f;
     else if (walk) maxSpeed = 2.9f;
 
@@ -432,7 +435,7 @@ void Game::updatePlayer(float dt) {
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
         if (findMantle(player.pos, player.yaw, mTo, mTop)) {
-            player.mantleT = player.mantleDur = MANTLE_TIME;
+            player.mantleT = player.mantleDur = mantleDuration(mTop - player.pos.y);     // 0.36 s for a low ledge .. 0.52 s for a 1.25 m one
             player.mantleFrom = player.pos; player.mantleTo = mTo;
             player.vel = Vec3(0, 0, 0); player.onGround = false;
             audio.play(SND_JUMP, 0.30f, rndRange(-0.05f, 0.05f), rndRange(0.9f, 0.97f));
@@ -441,8 +444,8 @@ void Game::updatePlayer(float dt) {
     if (player.mantleT > 0.0f) {
         player.mantleT = std::max(0.0f, player.mantleT - dt);
         float t = 1.0f - player.mantleT / player.mantleDur;
-        auto sm = [](float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); };
-        float yv = sm(t / 0.6f), hv = sm((t - 0.35f) / 0.65f);       // climb first, then pull over
+        auto sm = [](float x) { x = clampf(x, 0.0f, 1.0f); return x * x * x * (x * (x * 6.0f - 15.0f) + 10.0f); };   // smootherstep: no velocity jump at either end
+        float yv = sm(t / 0.62f), hv = sm((t - 0.30f) / 0.70f);      // climb first, then pull over
         player.pos.x = lerpf(player.mantleFrom.x, player.mantleTo.x, hv);
         player.pos.z = lerpf(player.mantleFrom.z, player.mantleTo.z, hv);
         player.pos.y = lerpf(player.mantleFrom.y, player.mantleTo.y, yv);
@@ -583,7 +586,7 @@ void Game::updateLocomotion(float dt) {
         if (stepIdx != player.bobStepIdx) {
             if (stepIdx > player.bobStepIdx && state == ST_PLAY && audio.ready()) {
                 bool quiet = player.crouched || player.walking;
-                float vol = quiet ? 0.17f : (player.sprinting ? 0.50f : 0.36f);
+                float vol = (quiet ? 0.17f : (player.sprinting ? 0.50f : 0.36f)) * modesStepMul();
                 float pan = ((stepIdx & 1) ? 0.07f : -0.07f);                          // alternate feet
                 audio.play((SoundId)stepSoundAt(player.pos), vol, pan, rndRange(0.94f, 1.06f));
             }
@@ -665,7 +668,7 @@ void Game::updateWeapons(float dt) {
     if (player.sprinting && !vm.prevSprinting && w.reloading && !w.rl.dbgFrozen) reloadCancel(w);
     vm.prevSprinting = player.sprinting;
 
-    if (w.reloading) handleReloadEvents(reloadAdvance(w, curWeapon, dt));
+    if (w.reloading) handleReloadEvents(reloadAdvance(w, curWeapon, dt * modesReloadMul()));
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
@@ -708,6 +711,7 @@ void Game::updateWeapons(float dt) {
     if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
     if (actPressed(ACT_GRIP)) toggleGrip();
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
+    { extern void shopUpdate(Game&, float); shopUpdate(*this, dt); }   // zombie shop (shop.cpp): wall buys / mystery box / pack-a-punch on E
     if (pressed['F'] && state == ST_PLAY) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
@@ -1167,6 +1171,7 @@ void Game::updateSmoke(float dt) {
 
 void Game::detonateGrenade(Grenade& g) {
     g.alive = false;
+    if (g.owner == 1) { extern void enemyGrenadeDetonate(Game&, Grenade&); enemyGrenadeDetonate(*this, g); return; }   // soldier grenade (enemy_grenade.cpp)
     if (g.type == GT_FLASH) { flashBang(g.pos); return; }
     if (g.type == GT_SMOKE) {
         SmokeVol s; s.pos = g.pos + Vec3(0, 0.9f, 0); s.age = 0.0f;
@@ -1842,6 +1847,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
             kills++;
             netKills++;
             if (head) headshots++;
+            progKill(head, false);   // XP + weapon XP + challenges (prog_game.cpp)
             score += hudFxKillScore(head);       // original kill score x combo multiplier (hud_fx.cpp)
         }
         hudFxEnemyHit(e, dmg, head, hitPos, true, creditKill);     // number, hitmarker, kill feed, kill sound (before the corpse face is swapped)
@@ -1885,6 +1891,7 @@ void Game::killPlayer() {
     player.rootT = 0.0f;
     player.rootImmuneT = 0.0f;
     netDeaths++;
+    progDeath();
     hudFxPlayerDied(trav.takeCause());     // kill feed line + streak reset ("FELL" from a kill volume, else empty)
     player.deathTimer = 0;
     state = ST_DEAD;
@@ -2242,6 +2249,7 @@ void Game::updateTimers(float dt) {
 
 Vec3 Game::cameraPos() const {
     if (freecam) return freecamPos;
+    if (prt.camOn) return Vec3(prt.camX, prt.camY, prt.camZ);     // spectate / killcam (prog_game.cpp)
     const float fx = g_set.fxScale;   // C13: camera effects slider (bob, shake, landing dip)
     float bob = (std::sin(player.bobPhase * 2.0f) * .016f - std::cos(player.bobPhase * 4.0f) * .002f) * player.camBob * fx;
     float side = std::cos(player.bobPhase) * .010f * player.camBob * fx;
@@ -2261,6 +2269,7 @@ Vec3 Game::cameraForward(bool includeShake) const {
     float yaw = player.yaw + player.recoilYaw;
     float pitch = player.pitch + player.recoilPitch;
     if (freecam) { yaw = freecamYaw; pitch = freecamPitch; }
+    if (prt.camOn) { yaw = prt.camYaw; pitch = prt.camPitch; }
     if (includeShake && player.shake > 0.0f && g_set.fxScale > 0.0f) {
         yaw += std::sin(gameTime * 57.0f) * player.shake * 0.007f * g_set.fxScale;
         pitch += std::cos(gameTime * 63.0f) * player.shake * 0.006f * g_set.fxScale;
@@ -2272,6 +2281,7 @@ Vec3 Game::cameraForward(bool includeShake) const {
 Vec3 Game::cameraRight() const {
     float yaw = player.yaw + player.recoilYaw;
     if (freecam) yaw = freecamYaw;
+    if (prt.camOn) yaw = prt.camYaw;
     return Vec3(std::cos(yaw), 0, -std::sin(yaw));
 }
 

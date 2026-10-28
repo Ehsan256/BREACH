@@ -113,7 +113,7 @@ struct MatMaps {
 };
 MatMaps genMaterialMaps(int kind, int size);
 Texture genCamoTexture(int size);
-Texture genGunMaps(int kind, int size, Texture* normalOut);   // handgun materials: 0 nitride slide, 1 brushed steel, 2 stippled polymer, 3 checkered grip
+Texture genGunMaps(int kind, int size, Texture* normalOut);   // handgun materials: 0 nitride/parkerised, 1 brushed steel, 2 stippled polymer, 3 checkered, 4 anodised alu, 5 blued steel, 6 wood, 7 katana blade
 
 // ---- procedural texture generators ----
 Texture texGround(int size = 512);

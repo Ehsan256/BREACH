@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT" };
 
 double lobbyClock() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
@@ -140,7 +140,6 @@ bool lobbyJoinable(const LobbyHost& h, std::string* why) {
     if (!h.haveInfo) return no("OLDER BREACH BUILD (NO LOBBY INFO) - UPDATE BREACH ON BOTH PCS");
     if (h.info.proto != NET_PROTO) return no("PROTOCOL " + std::to_string(h.info.proto) + " VS YOURS " + std::to_string(NET_PROTO) + " - UPDATE BREACH ON BOTH PCS");
     if (h.info.players >= h.info.maxPlayers) return no("LOBBY FULL");
-    if (h.info.flags & LF_LOCKED) return no("PASSWORD PROTECTED");
     return true;
 }
 
@@ -273,15 +272,15 @@ void Game::lobbyHostSync() {
     else if (net.coop()) i.mode = LM_COOP;
     else {
         int pm = pvpOn ? pvpm.mode : clampInt(pvpSel, 0, PVP_COUNT - 1);
-        i.mode = pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : LM_TDM);
+        i.mode = pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM))));
     }
     i.diff = (int)difficulty;
     i.mapId = (int)mapIndex;
     i.mapName = mapDisplayName((int)mapIndex);
     i.name = lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName;
-    i.flags = LF_JIP;
-    i.maxPlayers = NET_MAX_PLAYERS;
-    for (auto& p : net.players()) i.names.push_back(p.name);
+    i.flags = LF_JIP | (net.locked() ? LF_LOCKED : 0);
+    i.maxPlayers = net.maxPlayers();
+    for (auto& p : net.players()) i.names.push_back("L" + std::to_string(p.level) + " " + p.name);   // profile level (progression.h)
     i.players = std::min((int)i.names.size(), i.maxPlayers);
     if (state == ST_MENU) i.state = LS_LOBBY;
     else if (matchOver || (pvpOn && pvpm.over)) i.state = LS_OVER;
@@ -314,7 +313,7 @@ static std::string fitText(const Font& f, const std::string& s, float scale, flo
 static std::string statusText(const LobbyHost& h) {
     const LobbyInfo& i = h.info;
     char b[96];
-    bool team = i.mode == LM_TDM || i.mode == LM_FFA || i.mode == LM_DOM;
+    bool team = i.mode >= LM_TDM;
     switch (i.state) {
         case LS_LOBBY: return "IN LOBBY";
         case LS_OVER: return "MATCH OVER";
@@ -326,8 +325,14 @@ static std::string statusText(const LobbyHost& h) {
     }
 }
 
+static bool s_pwOpen = false;                 // password prompt for locked hosts (typed with the keyboard, shown in the notice line)
+static std::string s_pwText, s_pwIp;
+static int s_pwPort = LOBBY_PORT;
+
 void Game::lobbyJoin(const std::string& ip, int port) {
     net.leave();
+    if (!s_pwText.empty()) net.setJoinPassword(s_pwText);   // from the prompt (a --pw value stays when the prompt was not used)
+    s_pwIp = ip; s_pwPort = port;
     net.setLocalSkin(g_set.skin);
     netChoice = 2; joinIp = ip;
     net.beginJoin(port, ip.c_str(), playerName);
@@ -364,6 +369,16 @@ void Game::lobbyFrame(float dt) {
     float refX = px + pw - 3 * bw - 2 * gap, joinX = px + pw - 2 * bw - gap, backX = px + pw - bw;
     auto inRect = [&](float x, float y, float w, float h) { return mu.mx >= x && mu.mx < x + w && mu.my >= y && mu.my < y + h; };
 
+    if (g_netNeedPassword && !s_pwOpen && !connecting) { g_netNeedPassword = false; s_pwOpen = true; s_pwText.clear(); }   // the host answered AUTH and we had no password
+    if (s_pwOpen) {
+        for (int vk = 'A'; vk <= 'Z'; vk++) if (pressed[vk] && s_pwText.size() < 24) s_pwText += (char)vk;
+        for (int vk = '0'; vk <= '9'; vk++) if (pressed[vk] && s_pwText.size() < 24) s_pwText += (char)vk;
+        if (pressed[VK_BACK] && !s_pwText.empty()) s_pwText.pop_back();
+        menuNotice = "PASSWORD: " + std::string(s_pwText.size(), '*') + "_    ENTER = JOIN   ESC = CANCEL"; menuNoticeT = 0.5f;
+        if (pressed[VK_ESCAPE]) { s_pwOpen = false; s_pwText.clear(); menuNotice.clear(); }
+        else if (pressed[VK_RETURN] && !s_pwText.empty()) { s_pwOpen = false; lobbyJoin(s_pwIp, s_pwPort); s_pwText.clear(); }
+        return;
+    }
     if (pressed[VK_ESCAPE]) {
         if (lobbyAddrFocus) lobbyAddrFocus = false;
         else if (connecting) { net.leave(); netAutoDeploy = false; menuNotice = "JOIN CANCELLED"; menuNoticeT = 3.0f; }
@@ -419,7 +434,10 @@ void Game::lobbyFrame(float dt) {
         if (sel < 0) { menuNotice = "SELECT A HOST FIRST"; menuNoticeT = 3.0f; }
         else {
             std::string why;
-            if (lobbyJoinable(rows[sel], &why)) lobbyJoin(rows[sel].ip, rows[sel].port);
+            if (lobbyJoinable(rows[sel], &why)) {
+                if (rows[sel].info.flags & LF_LOCKED) { s_pwOpen = true; s_pwText.clear(); s_pwIp = rows[sel].ip; s_pwPort = rows[sel].port; snd(SND_UI_CLICK, 0.5f); }
+                else lobbyJoin(rows[sel].ip, rows[sel].port);
+            }
             else { menuNotice = "CANNOT JOIN: " + why; menuNoticeT = 6.0f; snd(SND_UI, 0.3f); }
         }
     }

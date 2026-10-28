@@ -1798,6 +1798,14 @@ void Audio::renderOffline(short* out, int frames) {
     LeaveCriticalSection(&lock);
 }
 
+void Audio::pushVoiceChat(const short* pcm, int n) {
+    if (!lockInit || !initialized || n <= 0) return;
+    EnterCriticalSection(&lock);
+    if (vcW - vcR > 6000) vcR = vcW - 2000;          // listener fell behind: drop the oldest
+    for (int i = 0; i < n; i++) vcRing[vcW++ & 8191] = pcm[i];
+    LeaveCriticalSection(&lock);
+}
+
 void Audio::mix(short* out, int frames) {
     const float sr = (float)sampleRate;
     const float duckAtk = 1.0f - std::exp(-1.0f / (0.004f * sr)), duckRel = 1.0f - std::exp(-1.0f / (0.45f * sr));
@@ -1839,6 +1847,14 @@ void Audio::mix(short* out, int frames) {
             r += s * vo.volR;
             vo.pos += vo.step;
         }
+
+        if (vcW - vcR > 1) {   // voice chat (8 kHz) resampled to the output rate on the voice bus
+            float s0 = vcRing[vcR & 8191], s1 = vcRing[(vcR + 1) & 8191];
+            float vs = (s0 + (s1 - s0) * (float)vcFrac) * inv * gCur[1];
+            l += vs; r += vs;
+            vcFrac += 8000.0 / sr;
+            while (vcFrac >= 1.0 && vcW - vcR > 1) { vcFrac -= 1.0; vcR++; }
+        } else vcFrac = 0;
 
         if (rev) {     // room reverb on the effects bus (voices only: ambient / music have their own space)
             float wl, wr;

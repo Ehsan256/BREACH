@@ -43,6 +43,8 @@ void Game::respawnPlayer() {
         weapons[i].reloadTimer = 0;
     }
     grenades = 3;
+    progSpawnApply();        // active class loadout (prog_game.cpp)
+    prt.camOn = false;
     state = ST_PLAY;
     captureMouse(true);
     audio.play(SND_UI, 0.5f);
@@ -61,6 +63,8 @@ void Game::netPushLocal() {
 }
 
 void Game::netHandleEvents() {
+    if (!net.active()) return;
+    netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
@@ -261,8 +265,8 @@ void Game::netSendBots() {
         b.alive = e.alive;
         b.muzzle = e.muzzleFlash;
         b.zkind = e.zombie ? e.zKind : -1;
-        b.type = e.zombie ? 0 : e.type;
-        b.tele = e.tele;
+        b.type = e.zombie ? e.zVariant : e.type;          // zombies: the variant (screamer); soldiers: EnemyType
+        b.tele = e.tele + ((!e.zombie && e.type == ET_BOSS && e.tele > 0.0f) ? (e.atkKind == 3 ? 2.0f : (e.atkKind == 4 ? 4.0f : 0.0f)) : 0.0f);   // boss floor telegraphs: +2 slam, +4 charge (old clients just see a bigger glow)
         bs.push_back(b);
     }
     net.sendBots(bs);
@@ -294,6 +298,7 @@ void Game::syncNetBots() {
             e.zKind = b.zkind >= 0 ? clampInt(b.zkind, 0, ZK_COUNT - 1) : 0;
             e.type = (!e.zombie && b.type >= 0 && b.type < ET_COUNT) ? b.type : ET_RIFLEMAN;     // unknown type from a newer host -> rifleman
             e.scale = enemyScaleFor(e.type, e.zombie, e.zKind);
+            if (e.zombie) { e.zVariant = (b.type >= 0 && b.type <= 1) ? b.type : 0; extern void zombieVariantApply(Enemy&); zombieVariantApply(e); }
             e.reaction = 99.0f;
             enemies.push_back(e);
             idx = (int)enemies.size() - 1;
@@ -312,7 +317,9 @@ void Game::syncNetBots() {
         e.yaw += dy * std::min(1.0f, follow * 1.4f);
         e.health = b.hp;
         e.maxHealth = std::max(e.maxHealth, b.hp);           // (boss bar on clients: highest health seen)
-        e.tele = b.tele;
+        if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
+        else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
+        if (!e.zombie && (e.type == ET_RIFLEMAN || e.type == ET_HEAVY || e.type == ET_MEDIC)) e.animThrowT = e.tele > 0.0f ? 0.95f * (1.0f - e.tele * 0.78f) : std::max(0.0f, e.animThrowT - std::min(frameTime, 0.1f));   // grenade throw pose (enemy_grenade.cpp): tele is the wind-up progress
         if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
         e.alive = b.alive;
         e.faceId = b.face;

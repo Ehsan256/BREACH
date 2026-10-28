@@ -228,6 +228,7 @@ bool Game::upgBuy(int w, int kind) {
 
 // Host: serve client requests, broadcast level tables (on change and whenever somebody joined). Client: apply the host's answers.
 void Game::upgNetPump() {
+    { extern void shopNetPump(Game&); shopNetPump(*this); }   // shop.cpp consumes the "UP S ..." lines first
     if (!net.active()) { net.evUpg.clear(); return; }
     if (net.isHost()) {
         upg.table[net.myId()] = g_upgLocal;

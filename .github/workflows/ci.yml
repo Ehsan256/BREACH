@@ -13,6 +13,7 @@ jobs:
         with:
           msystem: UCRT64
           update: false
+          cache: true
           install: mingw-w64-ucrt-x86_64-gcc
       - name: Put g++ and windres on PATH (build.ps1 falls back to PATH when w64devkit is absent)
         shell: pwsh
@@ -24,12 +25,13 @@ jobs:
           g++ --version
           powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
           if (!(Test-Path build\Breach.exe)) { throw "build produced no Breach.exe" }
-      - name: Headless tests (--alltests)
+      - name: Headless tests (--alltests: every suite incl. padtest, tutorialtest, bottest)
         shell: pwsh
         run: |
           Remove-Item build\mw4.log -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath build\Breach.exe -ArgumentList "--alltests","--mute" -Wait -PassThru
           if (Test-Path build\mw4.log) { Select-String -Path build\mw4.log -Pattern "\[alltests\]|FAIL" | ForEach-Object { $_.Line } }
+          if (!(Select-String -Path build\mw4.log -Pattern "\[alltests\] bottest\s+OK" -Quiet)) { throw "bottest suite did not report OK" }
           if ($p.ExitCode -ne 0) { throw "alltests failed (exit code $($p.ExitCode))" }
       - name: Upload log
         if: always()

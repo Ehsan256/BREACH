@@ -485,5 +485,5 @@ int runNetTests() {
     }
 
     logLine("[nettest] ---- %d pass, %d fail ----", s_pass, s_fail);
-    return s_fail;
+    return s_fail + runNetxTests();   // netx_test.cpp: password / kick / ban / voice / prediction / lag comp / rendezvous
 }

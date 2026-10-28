@@ -530,7 +530,7 @@ void Game::clampToWorld(Vec3& p) const {
 
 float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH) const {
     float limit = currentY + stepH;
-    float best = 0.0f;   // ground plane
+    float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
     const int nb = colGrid.nBoxes;
@@ -729,6 +729,11 @@ bool Game::findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const {
     // something that tall must really be in the way, and the ledge must be hand-reachable: nothing above it at hull height right at the lip
     float c = ceilingHeightAt(ax, az, 0.1f, ledge);
     if (c - ledge < HULL - 0.02f) return false;
+    // the body rises to the ledge height over its own spot first: a low ceiling / shelf above the player stops the climb (no mantling through ceilings)
+    float c0 = ceilingHeightAt(pos.x, pos.z, PR, pos.y + 0.05f);
+    if (c0 - ledge < HULL - 0.02f) return false;
+    float cm = ceilingHeightAt(pos.x + fwd.x * (PR + 0.30f), pos.z + fwd.z * (PR + 0.30f), PR, ledge - 0.02f);   // ... and over the lip while it pulls itself over
+    if (cm - ledge < HULL - 0.02f) return false;
     // landing on top: a full body circle must fit on the same ledge height
     for (float d = PR + 0.30f; d <= PR + 0.62f; d += 0.16f) {
         float lx = pos.x + fwd.x * d, lz = pos.z + fwd.z * d;

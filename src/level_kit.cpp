@@ -29,7 +29,10 @@ float LevelKit::rnd() {
 size_t g_kitLastIndices = 0, g_kitLastVerts = 0; int g_kitLastDraws = 0;   // perf proxy of the last finish() (rust_test.cpp)
 void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
-    for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }
+    for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
+    levelBakeAO(mb, col);          // then a split + AO-shaded copy for the depth pre-pass and colour pass (g_levelChunks)
+    levelBuildChunks(mb);
+    logLine("bake: ao %.0f ms (verts %zu -> %zu), chunks %zu in %.0f ms", g_bakeAoMs, g_bakeAoVertsBefore, g_bakeAoVertsAfter, g_levelChunks.size(), g_bakeChunkMs);
 }
 
 void LevelKit::colYaw(const Vec3& c, const Vec3& s, float yaw) {

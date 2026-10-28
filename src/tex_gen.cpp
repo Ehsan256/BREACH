@@ -741,6 +741,31 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
                 v = 0.80f + grain * 0.08f + dot * 0.07f - dirt * 0.14f + scratch * 0.18f;
                 a = 0.10f + dot * 0.10f + scratch * 0.35f + sstep(0.62f, 0.8f, dirt) * 0.12f;
                 h = 0.2f + dot * 0.8f; ao = 0.62f + 0.38f * dot;
+            } else if (kind == 4) {     // anodised aluminium: bead-blast grain, bare-alloy wear on edges
+                v = 0.84f + grain * 0.09f + (mott - 0.5f) * 0.12f + scratch * 0.50f + fleck * 0.35f;
+                a = 0.55f + grain * 0.10f + scratch * 0.40f + fleck * 0.3f;
+                h = 0.5f + grain * 0.14f - scratch * 0.10f;
+            } else if (kind == 5) {     // blued steel: deep dark, fine polish lines, oily highlights
+                float streak = pnoise(fx * 380, fy * 6, 380, 181) - 0.5f;
+                float oil = pfbm(fx * 4, fy * 4, 4, 183, 3);
+                v = 0.78f + streak * 0.16f + (oil - 0.5f) * 0.20f + scratch * 0.60f + fleck * 0.2f;
+                a = 0.80f + streak * 0.25f + (oil - 0.5f) * 0.30f + scratch * 0.15f;
+                h = 0.5f + streak * 0.08f - scratch * 0.10f;
+            } else if (kind == 6) {     // wood: long grain, growth rings, oil sheen
+                float warp = pfbm(fx * 3, fy * 2, 3, 191, 3);
+                float ring = std::fabs(std::fmod(fx * 22.0f + warp * 5.0f + 64.0f, 1.0f) * 2.0f - 1.0f);
+                float fiber = pnoise(fx * 260, fy * 9, 260, 193) - 0.5f;
+                v = 0.80f + ring * 0.22f + fiber * 0.14f + (mott - 0.5f) * 0.14f + scratch * 0.2f;
+                a = 0.22f + ring * 0.08f + (warp - 0.5f) * 0.18f + scratch * 0.2f;
+                h = 0.5f + fiber * 0.12f + ring * 0.05f;
+            } else if (kind == 7) {     // katana blade: polished steel, hazy hamon temper line, tiny fold lines
+                float wob = pfbm(fx * 10, fy * 2, 10, 201, 3);
+                float edge = fy - (0.30f + (wob - 0.5f) * 0.10f);
+                float ham = sstep(-0.035f, 0.0f, edge) * (1.0f - sstep(0.0f, 0.05f, edge));
+                float fold = pnoise(fx * 8, fy * 300, 8, 203) - 0.5f;
+                v = 0.84f + ham * 0.20f + fold * 0.10f + scratch * 0.25f;
+                a = 0.92f - ham * 0.25f + fold * 0.10f;
+                h = 0.5f + fold * 0.05f;
             } else {                    // diamond checkering
                 float a1 = std::fmod((x + y) / (float)P + 512.0f, 1.0f), b1 = std::fmod((x - y) / (float)P + 512.0f, 1.0f);
                 float ta = 1.0f - std::fabs(a1 * 2.0f - 1.0f), tb = 1.0f - std::fabs(b1 * 2.0f - 1.0f);
@@ -754,6 +779,9 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
             float tintR = 1.0f, tintG = 1.0f, tintB = 1.0f;
             if (kind == 1) { tintR = 0.99f; tintG = 1.0f; tintB = 1.03f; }
             if (kind == 0) { tintR = 1.0f;  tintG = 1.0f; tintB = 1.02f; }
+            if (kind == 4) { tintR = 0.97f; tintG = 1.0f; tintB = 1.05f; }
+            if (kind == 5) { tintR = 0.93f; tintG = 0.98f; tintB = 1.10f; }
+            if (kind == 6) { tintR = 1.10f; tintG = 0.98f; tintB = 0.80f; }
             s.r[i] = sat(v * tintR); s.g[i] = sat(v * tintG); s.b[i] = sat(v * tintB);
             s.h[i] = h; s.ao[i] = ao;
             alpha[i] = sat(a);
@@ -762,7 +790,7 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
     std::vector<unsigned char> alb, nrm;
     flushAlbedo(s, alb);
     for (int i = 0; i < n * n; i++) alb[i * 4 + 3] = (unsigned char)(alpha[i] * 255.0f);
-    heightToNormal(s, kind >= 2 ? 5.0f : 2.6f, nrm);
+    heightToNormal(s, (kind == 2 || kind == 3) ? 5.0f : (kind == 6 ? 3.5f : 2.6f), nrm);
     if (normalOut) *normalOut = makeTexBytes(size, nrm);
     return makeTexBytes(size, alb);
 }

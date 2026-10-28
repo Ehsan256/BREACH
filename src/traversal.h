@@ -27,6 +27,8 @@
 //   lip, checked with the real capsule) so there is nothing to snag on; with no valid landing the climber just stops at the top.
 // KILL VOLUMES: addKillVolume(box, dps) dps <= 0 kills instantly; death cause "FELL" (kill feed). Players and enemies.
 //   addSafetyFloor(region, y): kills anything whose feet are below y inside the xz region (open edge / void under catwalks).
+// SWIMMING (water.cpp): water deeper than SWIM_DEPTH (surfaceY - floorY >= 1.3) is swum: buoyancy holds the head above the surface, jump = up, crouch = dive,
+//   sprint drains stamina, 20 s of air under the surface, then drowning damage. Splash on entry / exit. Nav treats deep cells as blocked.
 // WATER: addWater(x0,z0,x1,z1, surfaceY, floorY, slow, stepSnd) - visual-only plane (never collides, rays ignore it).
 //   Feet below surfaceY: walk speed * slow (1 = off), footsteps use stepSnd (SoundId, -1 = normal surface sound).
 //   Renderers read Traversal::waters to draw the surface.
@@ -99,6 +101,20 @@ struct Traversal {
         for (const WaterPlane& w : waters)
             if (feet.x >= w.x0 && feet.x <= w.x1 && feet.z >= w.z0 && feet.z <= w.z1 && feet.y < w.surfaceY - 0.02f && feet.y >= w.floorY - 0.5f) return &w;
         return nullptr;
+    }
+    // deep water volume (surface - floor >= 1.3 m): swimming territory, the nav planner treats every level below surface + 0.6 m inside it as blocked
+    static constexpr float SWIM_DEPTH = 1.0f;
+    bool deepAt(float x, float z, float feetY) const {
+        for (const WaterPlane& w : waters)
+            if (x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && feetY < w.surfaceY + 0.6f && w.surfaceY - w.floorY >= SWIM_DEPTH + 0.3f) return true;   // any walkable level up to the surface (the nav grid assumes a y = 0 ground plane everywhere)
+        return false;
+    }
+    // the ground under a deep water volume is its floorY (groundHeightAt's base plane is y = 0 everywhere else)
+    float sunkenFloorAt(float x, float z) const {
+        float f = 0.0f;
+        for (const WaterPlane& w : waters)
+            if (x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && w.surfaceY - w.floorY >= SWIM_DEPTH + 0.3f) f = std::min(f, w.floorY);
+        return f;
     }
     bool waterStepSound(const Vec3& feet, int& snd) const {
         const WaterPlane* w = waterAt(feet);

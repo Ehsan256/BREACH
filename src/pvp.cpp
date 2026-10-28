@@ -1,6 +1,7 @@
 // PvP match logic (see pvp.h). Pure functions first, Game glue at the bottom.
 #include "pvp.h"
 #include "game.h"
+#include "modes.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,18 +10,25 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT" };
 const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "TWO TEAMS - THE FIRST TEAM TO THE KILL LIMIT WINS",
     "EVERY PLAYER FOR THEMSELVES - FIRST TO THE KILL LIMIT WINS",
-    "HOLD POINTS A, B AND C - OWNED POINTS TICK YOUR TEAM SCORE"
+    "HOLD POINTS A, B AND C - OWNED POINTS TICK YOUR TEAM SCORE",
+    "ATTACK OR DEFEND - PLANT THE BOMB AT A OR B, ONE LIFE PER ROUND",
+    "COLLECT DOG TAGS FROM FALLEN ENEMIES TO SCORE - DENY YOUR OWN",
+    "HOLD THE ROTATING ZONE - ONLY ONE TEAM INSIDE SCORES"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // rules registry
 // ---------------------------------------------------------------------------------------------------------------------
 static std::map<int, PvpRules>& rulesTable() { static std::map<int, PvpRules> t; return t; }
-void pvpRegisterRules(int mapIndex, const PvpRules& r) { rulesTable()[mapIndex] = r; }
+void pvpRegisterRules(int mapIndex, const PvpRules& r) {
+    PvpRules c = r;
+    c.modeMask |= (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
+    rulesTable()[mapIndex] = c;
+}
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
 const PvpRules* pvpRulesForMap(int mapIndex) {
     auto it = rulesTable().find(mapIndex);
@@ -156,6 +164,7 @@ bool PvpMatch::start(const PvpRules& r, int m) {
     for (auto& h : hist) h = PvpSpawnHistory();
     events.clear();
     domAcc = 0;
+    ms.reset(r, m);
     return true;
 }
 PvpPlayer* PvpMatch::find(int id) { for (auto& p : pl) if (p.id == id && p.present) return &p; return nullptr; }
@@ -208,7 +217,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head) {
     if (!v || !v->alive) return kr;
     kr.valid = true;
     PvpPlayer* k = killer == victim ? nullptr : find(killer);
-    v->alive = false; v->deaths++; v->respawnAt = t + (rules ? rules->respawnDelay : 3.0f); v->protectUntil = 0;
+    v->alive = false; v->deaths++; v->respawnAt = mode == PVP_SND ? -1.0f : t + (rules ? rules->respawnDelay : 3.0f); v->protectUntil = 0;
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
     if (!k) {
         kr.suicide = true;
@@ -221,8 +230,9 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head) {
         if (head) k->headshots++;
         if (mode == PVP_TDM) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
         else if (mode == PVP_FFA) { k->score++; kr.killerScore = 1; }
-        else { k->score += 10; kr.killerScore = 10; }          // domination: kills only feed the player's own score
+        else { k->score += 10; kr.killerScore = 10; }          // domination / KC / HP / S&D: kills only feed the player's own score
     }
+    if (kr.suicide || kr.teamKill || kr.credited) ms.onKill(*this, kr.credited ? killer : -1, victim);
     events.push_back(ev);
     checkEnd();
     return kr;
@@ -327,10 +337,12 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     t += dt;
     if (rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
+    std::vector<int> mr = ms.tickMode(*this, dt, los);
+    for (int id : mr) { out.push_back(spawnNow(id, los)); if (PvpPlayer* q = find(id)) q->protectUntil = t + rules->sndFreeze; }
     checkEnd();
     if (over) return out;
     for (auto& p : pl)
-        if (p.present && !p.alive && p.respawnAt >= 0 && t >= p.respawnAt) out.push_back(spawnNow(p.id, los));
+        if (p.present && !p.alive && p.respawnAt >= 0 && t >= p.respawnAt && mode != PVP_SND) out.push_back(spawnNow(p.id, los));
     return out;
 }
 
@@ -493,9 +505,11 @@ void Game::pvpHandleKill(int killer, int victim, bool head) {
     const PvpPlayer* k = pvpm.find(killer); const PvpPlayer* v = pvpm.find(victim);
     int me = pvpLocalId();
     pvpFeedKill(k ? k->name : std::string("WORLD"), v ? v->name : std::string("PLAYER"), k ? k->team : -1, v ? v->team : -1, head, killer == me, victim == me);
-    if (net.isHost()) net.sendPvp(pvpEncodeKill(killer, victim, head), true);
+    if (killer == me && killer != victim && !kr.teamKill) progKill(head, true);     // XP (prog_game.cpp)
+    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head), true); progKillcamOnKill(killer, victim); }
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
+    if (byYou) modesScavenge();
     addKillFeed(killer, victimYou ? std::string("YOU") : victim, "", head, byYou, victimYou);
     if (!hfx.killFeed.empty() && pvpm.teamMode()) { hfx.killFeed.front().kTeam = kTeam; hfx.killFeed.front().vTeam = vTeam; }
 }
@@ -526,6 +540,7 @@ void Game::pvpUpdate(float dt) {
     }
     int me = pvpLocalId();
     bool authority = !net.active() || net.isHost();
+    progHostKillcam(dt);                                       // host: ring buffer of every player's view (prog_game.cpp)
     // roster + positions + stats
     if (PvpPlayer* lp = pvpm.find(me)) {
         lp->pos = player.pos;
@@ -556,6 +571,7 @@ void Game::pvpUpdate(float dt) {
         pvpSyncT -= dt;
         if (net.active() && (pvpSyncT <= 0 || (pvpm.over && !pvpLastEnd))) { pvpSyncT = 0.5f; net.sendPvp(pvpEncodeState(pvpm.snapshot()), false); }
         for (auto& e : pvpm.events) {
+            if (e.type == PvpEvent::CAPTURE) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->team == e.b) progObjective(); }
             if (e.type == PvpEvent::CAPTURE) addFeed(std::string("POINT ") + (char)('A' + e.a) + " CAPTURED BY " + pvpTeamName(e.b), Vec3(0.9f, 0.9f, 0.4f));
             else if (e.type == PvpEvent::NEUTRAL) addFeed(std::string("POINT ") + (char)('A' + e.a) + " NEUTRALISED", Vec3(0.8f, 0.8f, 0.8f));
         }
@@ -566,15 +582,18 @@ void Game::pvpUpdate(float dt) {
     }
     // client side: consume sync lines
     for (auto& ln : net.evPvp) {
-        PvpSnapshot s; int id, k, v; bool h; PvpSpawn sp; float pr;
+        PvpSnapshot s; int id, k, v; bool h; PvpSpawn sp; float pr; ModeEvent mev;
         if (!authority && pvpDecodeState(ln.c_str(), s)) pvpm.apply(s);
         else if (!authority && pvpDecodeSpawn(ln.c_str(), id, sp, pr)) { if (id == me) { pvpSpawn = sp; pvpGrant = true; } }
+        else if (!authority && modeDecode(ln.c_str(), pvpm)) {}
+        else if (!authority && modeDecodeEvent(ln.c_str(), mev)) modesOnEvent(mev);
         else if (!authority && pvpDecodeKill(ln.c_str(), k, v, h)) {
             const PvpPlayer* kp = pvpm.find(k); const PvpPlayer* vp = pvpm.find(v);
             pvpFeedKill(kp ? kp->name : std::string("WORLD"), vp ? vp->name : std::string("PLAYER"), kp ? kp->team : -1, vp ? vp->team : -1, h, k == me, v == me);
         }
     }
     net.evPvp.clear();
+    modesUpdate(dt, authority);                                // streaks / S&D / KC / HP glue (modes_glue.cpp)
     if (pvpm.over) pvpLastEnd = true;
     // let a dead local player back in once the match granted a spawn
     if (state == ST_DEAD && pvpGrant && !pvpm.over) respawnPlayer();

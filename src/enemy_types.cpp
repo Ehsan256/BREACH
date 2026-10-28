@@ -45,14 +45,15 @@ const EnemyTypeDef& enemyTypeDef(int type) {
 }
 
 // ---- boss / sniper / rusher tunables
+#include "zombie_balance.h"
 static const float BOSS_HP_X_HEAVY = 9.0f;      // boss health = 6x the health of a heavy of the same wave
-static const float BOSS_ROCKET_WINDUP = 1.5f, BOSS_ROCKET_DMG = 55.0f, BOSS_ROCKET_SPEED = 17.0f, BOSS_ROCKET_RADIUS = 6.6f;
+static const float BOSS_ROCKET_WINDUP = zbal::ROCKET_WINDUP, BOSS_ROCKET_DMG = zbal::ROCKET_DMG, BOSS_ROCKET_SPEED = 17.0f, BOSS_ROCKET_RADIUS = 6.6f;
 static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = 6.0f;
 static const int   BOSS_PELLETS = 9;
-static const float BOSS_SLAM_WINDUP = 0.9f, BOSS_SLAM_DMG = 30.0f, BOSS_SLAM_RADIUS = 7.0f;   // new: ground slam when the player is close
-static const float BOSS_TIER_MUL = 1.25f;       // every boss power (health, damage, speed, fire rate) grows by this per earlier boss
+static const float BOSS_SLAM_WINDUP = zbal::SLAM_WINDUP, BOSS_SLAM_DMG = zbal::SLAM_DMG, BOSS_SLAM_RADIUS = zbal::SLAM_RADIUS;   // new: ground slam when the player is close
+static const float BOSS_TIER_MUL = zbal::BOSS_TIER_MUL;       // every boss power (health, damage, speed, fire rate) grows by this per earlier boss
 static float bossPower(int tier) { return std::pow(BOSS_TIER_MUL, (float)tier); }
-static const float BOSS_CHARGE_WINDUP = 0.7f, BOSS_CHARGE_TIME = 0.8f, BOSS_CHARGE_DMG = 28.0f;   // new: telegraphed rush that hits whoever it reaches
+static const float BOSS_CHARGE_WINDUP = zbal::CHARGE_WINDUP, BOSS_CHARGE_TIME = zbal::CHARGE_TIME, BOSS_CHARGE_DMG = zbal::CHARGE_DMG;   // new: telegraphed rush that hits whoever it reaches
 static float bossWindup(int kind) { return kind == 1 ? BOSS_ROCKET_WINDUP : (kind == 3 ? BOSS_SLAM_WINDUP : (kind == 4 ? BOSS_CHARGE_WINDUP : BOSS_SHOTGUN_WINDUP)); }
 static const float SNIPER_WINDUP = 1.0f;       // seconds of laser before the shot
 static const float SNIPER_LOCK = 0.35f;        // the aim point freezes this long before the shot (a moving player escapes it)
@@ -638,9 +639,10 @@ void Game::updateSpecials(float dt) {
     if (!authority) {                                   // LAN client: integrate the mirrored snapshot (visual only, no damage)
         for (auto& p : eProjs) {
             p.life -= dt;
-            if (p.kind == 0) p.vel.y -= 14.0f * dt; else p.vel.y -= 1.5f * dt;
+            if (p.kind == 0) p.vel.y -= 14.0f * dt; else if (p.kind >= 4) p.vel.y -= 15.0f * dt; else p.vel.y -= 1.5f * dt;
             p.pos += p.vel * dt;
-            if (p.kind == 1) {
+            if (p.kind >= 4) {}   // soldier grenade mirror: no trail
+            else if (p.kind == 1) {
                 Particle sp;
                 sp.pos = p.pos; sp.vel = Vec3(rndRange(-0.2f, 0.2f), rndRange(0.0f, 0.3f), rndRange(-0.2f, 0.2f));
                 sp.color = Vec3(0.6f, 0.55f, 0.5f); sp.life = sp.maxLife = rndRange(0.4f, 0.8f);
@@ -898,6 +900,7 @@ void Game::puNetUpdate(float dt) {
                 NetProj q; q.id = p.id; q.kind = p.kind; q.x = p.pos.x; q.y = p.pos.y; q.z = p.pos.z; q.vx = p.vel.x; q.vy = p.vel.y; q.vz = p.vel.z;
                 v.push_back(q);
             }
+            { extern int enemyGrenadeSnapshot(const Game&, std::vector<NetProj>&, int); enemyGrenadeSnapshot(*this, v, NET_MAX_PROJ); }   // soldier grenades (kind 4 + type)
             // the empty "last one landed" snapshot is repeated 3x: if it were the one packet lost, the client kept a phantom projectile
             static int emptyLeft = 0;
             if (!v.empty()) emptyLeft = 3;
@@ -985,6 +988,7 @@ void Game::projNetApply() {
 
 void Game::projImpactFx(const EnemyProj& p) {
     Vec3 at = p.pos;
+    if (p.kind >= 4) { extern void enemyGrenadeImpactFx(Game&, const EnemyProj&); enemyGrenadeImpactFx(*this, p); return; }   // soldier grenade went off on the host
     if (p.kind == 1) {
         audio.playAt(SND_EXPLOSION, at, cameraPos(), cameraRight(), 0.8f, 1.0f);
         for (int i = 0; i < 24; i++) {
@@ -1119,7 +1123,52 @@ void Game::drawSpecialsWorld() {
         sceneShader.set3f("uBaseColor", col * (0.7f + 0.8f * e.tele));
         sphereMesh.draw();
     }
+    // boss floor telegraphs: GROUND SLAM = circle on the floor (outline at the full radius, a second ring fills outwards as the wind-up runs), CHARGE = a lane
+    for (auto& e : enemies) {
+        if (!e.alive || e.zombie || e.type != ET_BOSS || e.tele <= 0.0f || (e.atkKind != 3 && e.atkKind != 4)) continue;
+        const float fy = e.pos.y + 0.07f;
+        const float pulse = 0.75f + 0.25f * std::sin(gameTime * 18.0f);
+        if (e.atkKind == 3) {
+            const int N = 40;
+            for (int ring = 0; ring < 2; ring++) {
+                float R = ring == 0 ? BOSS_SLAM_RADIUS : BOSS_SLAM_RADIUS * e.tele;
+                Vec3 col = ring == 0 ? Vec3(2.4f, 0.35f, 0.06f) * (0.45f + 0.5f * e.tele) : Vec3(3.4f, 0.9f, 0.1f) * pulse;
+                for (int i = 0; i < N; i++) {
+                    float a0 = (float)i / N * 2.0f * PI, a1 = (float)(i + 1) / N * 2.0f * PI;
+                    Vec3 p0 = e.pos + Vec3(std::cos(a0) * R, 0, std::sin(a0) * R), p1 = e.pos + Vec3(std::cos(a1) * R, 0, std::sin(a1) * R);
+                    p0.y = p1.y = fy;
+                    sceneShader.setMat4("uModel", alongDir(p0, p1, ring == 0 ? 0.10f : 0.07f));
+                    sceneShader.set3f("uBaseColor", col);
+                    cubeMesh.draw();
+                }
+            }
+        } else {
+            Vec3 aim = (net.active() && !net.isHost()) ? player.pos : e.atkAim;
+            Vec3 d = aim - e.pos; d.y = 0;
+            if (length2(d) < 0.01f) continue;
+            d = normalize(d);
+            Vec3 side(-d.z, 0, d.x);
+            const float laneL = 12.0f, hw = zbal::CHARGE_LANE_W * 0.5f;
+            Vec3 col = Vec3(3.2f, 0.2f, 0.08f) * (0.35f + 0.6f * e.tele) * pulse;
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 a = e.pos + side * (hw * s), b = a + d * laneL; a.y = b.y = fy;
+                sceneShader.setMat4("uModel", alongDir(a, b, 0.08f));
+                sceneShader.set3f("uBaseColor", col);
+                cubeMesh.draw();
+            }
+            Vec3 a = e.pos + d * (laneL * e.tele) - side * hw, b = a + side * (hw * 2.0f); a.y = b.y = fy;     // crossbar sweeping down the lane
+            sceneShader.setMat4("uModel", alongDir(a, b, 0.08f));
+            sceneShader.set3f("uBaseColor", col);
+            cubeMesh.draw();
+        }
+    }
     for (auto& p : eProjs) {
+        if (p.kind >= 4) {                                  // mirrored soldier grenade: frag olive, flash white, smoke grey
+            sceneShader.setMat4("uModel", Mat4::translation(p.pos) * Mat4::scaling(Vec3(0.08f, 0.10f, 0.08f)));
+            sceneShader.set3f("uBaseColor", p.kind == 4 ? Vec3(0.30f, 0.38f, 0.18f) : (p.kind == 5 ? Vec3(1.6f, 1.6f, 1.5f) : Vec3(0.55f, 0.57f, 0.58f)));
+            sphereMesh.draw();
+            continue;
+        }
         Vec3 d = length2(p.vel) > 1e-6f ? normalize(p.vel) : Vec3(0, 0, -1);
         float yaw = std::atan2(-d.x, -d.z), pitch = std::asin(clampf(d.y, -1.0f, 1.0f));
         if (p.kind == 0) {
@@ -1265,6 +1314,7 @@ void Game::drawBossBar() {
         hud.rect(bx, by, bw * f, bh, Vec4(0.62f, 0.22f, 1.0f, 0.95f));
     }
     reviveDrawPrompt(W, HL[HE_PROMPT].y, ui);          // co-op revive prompt (revive.cpp)
+    { extern void shopDrawPrompt(Game&, float, float, float); shopDrawPrompt(*this, W, HL[HE_PROMPT].y, ui); }   // zombie shop prompt (shop.cpp)
 }
 
 // =====================================================================================================================

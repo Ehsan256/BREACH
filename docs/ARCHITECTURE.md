@@ -84,3 +84,34 @@ Older numbers predate the version check in git history and are not supported. Ad
 `crash.cpp`: `Game::run` creates a `CrashScope` that installs `SetUnhandledExceptionFilter`. On a crash `breach_crash.log` (next to the
 exe) gets the exception code, module + offset, memory use and the last 40 lines of `mw4.log`. It also logs `[mem] start` / `[mem] exit`
 lines (working set and peaks) to `mw4.log`; compare them after a long run to spot leaks. No minidump is written (kept dependency free).
+
+## Dedicated server, internet play, voice, lobby control (netx.*, voice.*, server.cpp, tools/rendezvous.cpp)
+
+No `NET_PROTO` bump: every addition is a new message name that older peers ignore (`AUTH`, `KICK`, `LRDY`, `LVOT`, `LSTA`, `NM`, `VC`, `RV*`, `PUNCH`)
+or an optional third token on `HELLO`. Tests: `Breach.exe --netxtest --mute` (also run at the end of `--nettest`).
+
+**Dedicated server** `Breach.exe --server [--port N --map K --mode M --name X --maxplayers N --password P --rotation 0,3,5 --matchtime S --votetime S --rdv ip:port --pvp]`.
+It runs the normal game simulation with a minimised window and no drawing (`render()` / `SwapBuffers` skipped, loop sleeps), so it still needs an
+OpenGL driver but no monitor. The host seat is an idle player that respawns by itself. Console: status line every 30 s, commands on stdin
+(`help`, `status`, `players`, `kick`, `ban`, `unban`, `bans`, `map`, `password`, `maxplayers`, `quit`). Config `server.cfg` (key=value, written with defaults on the
+first run; CLI wins). Bans persist in `bans.txt`. After `matchtime` seconds a vote opens (clients: NumPad 1..9 pick a map of the rotation), then the host sends
+`NM <map>` and rebuilds on the winner; clients rejoin automatically. `--console` gives a normal (listen) game the same admin commands from the terminal.
+
+**Lobby control** (`NetLobbyCtl`, host side): password (`HELLO name proto [proof]`; a locked host answers `AUTH <nonce>`, the client answers with
+`sha256(nonce:PASSWORD)` truncated to 128 bit; wrong proofs get `DENY password`, 8 wrong per minute per IP are ignored; passwords are case-insensitive),
+`kick` / `ban` (`KICK K|B reason`, IP ban list), `LRDY` ready flags + countdown, `LVOT` votes, `LSTA` state broadcast 4x/s, team auto-balance on join, case-insensitive
+unique names, host side `maxplayers`. The password is only a join gate: game packets are not encrypted.
+
+**Prediction / lag compensation** (`NetPredict`, `NetLagHist`): `NetPredict` is the reusable client side predict + reconcile + smoothing module, validated by the
+tests. The shipped game still uses client authoritative positions ("P" messages), so it is not wired to player movement yet. Lag compensation IS live: the host keeps 1 s of
+position history per player and every client reported hit (`HP`) must lie near the shooter's aim line at the target's position rewound by RTT/2 + 100 ms (max 250 ms)
+or at its current position; only blatant misses are refused.
+
+**Internet play**: `tools/rendezvous.cpp` (built to `rendezvous.exe` by build.ps1) is a stateless UDP matchmaker: hosts `RVREG` every 10 s from their game socket,
+clients `RVLIST` / `RVCON ip:port`, both get `RVPUNCH` and punch the NAT. Host: `--rdv ip:port` (or `rdv=` in server.cfg). Direct IP join works with the join page's address
+box, `--ip A.B.C.D`. Port forwarding: forward UDP 25900 (or your `--port`) to the host PC, allow Breach in the firewall (`allow-lan-firewall.ps1`), give players your public IP.
+Limits: hole punching needs full/restricted cone NAT; symmetric NAT (many mobile and corporate networks) will not work and there is no relay fallback, game traffic is never relayed.
+
+**Voice** (`voice.*`): hold T (V is the knife), F8 toggles ALL / TEAM, F9 mutes the last speaker. 8 kHz mono, IMA ADPCM, 40 ms frames of 163 bytes (~4.1 kB/s per talker),
+`VC <ch> <seq> <base64> [src]` through the host, which rate limits to 25 frames/s (burst 8) and relays (team channel only to the speaker's team). Receive: per speaker
+jitter buffer (2 frame prefill, reorder, duplicates, concealment) -> mixer -> `Audio::pushVoiceChat`.

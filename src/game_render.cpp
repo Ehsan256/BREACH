@@ -2,6 +2,9 @@
 #include "hud_layout.h"
 #include "models.h"
 #include "gfx_perf.h"
+#include "level_kit.h"
+float weatherWet(int mapIdx, int quality);
+void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& ambient);
 
 #include <cmath>
 #include <cstdlib>
@@ -40,6 +43,13 @@ struct Frustum {
     }
     bool sphere(const Vec3& c, float r) const {
         for (int i = 0; i < 6; i++) if (p[i][0] * c.x + p[i][1] * c.y + p[i][2] * c.z + p[i][3] < -r) return false;
+        return true;
+    }
+    bool box(const Vec3& mn, const Vec3& mx) const {      // AABB vs planes (positive-vertex test)
+        for (int i = 0; i < 6; i++) {
+            float x = p[i][0] > 0 ? mx.x : mn.x, y = p[i][1] > 0 ? mx.y : mn.y, z = p[i][2] > 0 ? mx.z : mn.z;
+            if (p[i][0] * x + p[i][1] * y + p[i][2] * z + p[i][3] < 0) return false;
+        }
         return true;
     }
 };
@@ -196,6 +206,12 @@ void Game::render() {
         post.outH = height;
         post.quality = gfxQuality;
         if (post.w != width || post.h != height) post.resize(width, height);
+        {   // item 28: the separate FSR1-style upscale pass only where the governor / settings dropped the scale below 0.85 (hysteresis); MW4_FSR=0/1 forces it
+            static int force = getenv("MW4_FSR") ? atoi(getenv("MW4_FSR")) : -1;
+            static bool on = false;
+            if (renderScale < 0.84f) on = true; else if (renderScale > 0.87f) on = false;
+            post.upscaleOn = force >= 0 ? force != 0 : on;
+        }
         post.setRect(rw, rh);
         post.begin();
         if (post.rw < post.w || post.rh < post.h) { glEnable(GL_SCISSOR_TEST); glScissor(0, 0, post.rw, post.rh); }   // clear only the used rect
@@ -247,6 +263,7 @@ void Game::render() {
         }
     }
 
+    if (state != ST_MENU) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient);
     gfxperf::passEnd(GP_FX);
 
     // ---- viewmodel
@@ -310,6 +327,7 @@ void Game::drawShadowCasters() {
     shadowShader.use();
     shadowShader.setMat4("uVP", shadowVP);
     Mat4 id;
+    // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
         shadowShader.setMat4("uModel", id);
@@ -346,6 +364,9 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     shadowShader.use();
     shadowShader.setMat4("uVP", vp);
     shadowShader.setMat4("uModel", Mat4());
+    const bool chunked = !g_levelChunks.empty();
+    if (chunked) { for (auto& c : g_levelChunks) if (c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) c.m.draw(); }
+    else
     for (int i = 0; i < MAT_COUNT; i++) {
         if (levelMeshes[i].indexCount) levelMeshes[i].draw();
     }
@@ -354,6 +375,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     glDepthFunc(GL_LEQUAL);
 
     static const float specs[MAT_COUNT] = {0.02f, 0.10f, 0.03f, 0.46f, 0.02f, 0.01f, 0.34f};
+    const float wet = weatherWet(mapIndex, gfxQuality);
     static const float roughness[MAT_COUNT] = {0.94f, 0.90f, 0.92f, 0.44f, 0.88f, 0.96f, 0.72f};
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
@@ -370,10 +392,11 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
-        sceneShader.set1f("uSpecular", specs[i]);
-        sceneShader.set1f("uRoughness", roughness[i]);
+        sceneShader.set1f("uSpecular", specs[i] + wet * (i == MAT_ASPHALT ? 0.30f : i == MAT_GROUND || i == MAT_CONCRETE || i == MAT_SAND ? 0.16f : 0.08f));
+        sceneShader.set1f("uRoughness", roughness[i] * (1.0f - 0.45f * wet));
         sceneShader.setMat4("uModel", Mat4());
-        levelMeshes[i].draw();
+        if (chunked) { for (auto& c : g_levelChunks) if (c.mat == i && c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) c.m.draw(); }
+        else levelMeshes[i].draw();
     }
 
     glDepthFunc(GL_LESS);
@@ -471,6 +494,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f));
         cubeMesh.draw();
     }
+
+    modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
 
     // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
     if (glowMesh.indexCount) {
@@ -634,6 +659,7 @@ void Game::drawHUD(const Mat4& vp) {
         hud.rect(0, 0, W, H, Vec4(0.55f, 0.04f, 0.02f, player.damageFlash * 0.30f));
     }
     drawLowHealthFx();      // hud_fx.cpp: pulsing red vignette (heartbeat), pickup flashes
+    { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
 
     drawAdsOverlay();       // viewmodel.cpp: ADS vignette, red dot, scope mask + reticle
     // through a scope lens the peripheral HUD (compass, minimap, vitals, ammo, slot bar, score) is hidden: it would sit on the black surround
@@ -919,7 +945,8 @@ void Game::drawHUD(const Mat4& vp) {
         hud.centered(fontSmall, cx, H * 0.63f, 0.44f, C_DIM, "WASD MOVE   SHIFT SPRINT   RMB AIM   R RELOAD   G FRAG   V KNIFE");
     }
 
-    if (state == ST_DEAD) {
+    if (state == ST_DEAD && prt.camOn) progOverlayDraw();        // spectate / killcam banners instead of the K.I.A. card (prog_game.cpp)
+    else if (state == ST_DEAD) {
         hud.rect(0, 0, W, H, Vec4(0.16f, 0.01f, 0.01f, 0.55f));
         hud.centered(fontBig, cx, H * 0.24f, 1.6f, Vec4(0.95f, 0.22f, 0.16f, 1), "K.I.A.");
         hud.centered(fontSmall, cx, H * 0.43f, 0.64f, C_WHITE, (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave) + "   SCORE " + num(score));
@@ -1013,6 +1040,8 @@ void Game::drawMinimap() {
         Vec2 p = M(e.pos.x, e.pos.z);
         hud.rect(p.x - 2.5f, p.y - 2.5f, 5, 5, Vec4(0.95f, 0.18f, 0.12f, 0.95f));
     }
+
+    modesMinimap(mx, my, ms, mapSpan, padX, padZ);      // modes_glue.cpp: UAV reveal, tags, crates, sentries, bomb sites, hill
 
     hud.rect(mx, my, 2, ms, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
     hud.rect(mx, my + ms - 2, ms, 2, Vec4(0.95f, 0.62f, 0.24f, 0.55f));

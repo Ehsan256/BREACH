@@ -68,6 +68,14 @@ if ($hostStale) {
     & $gpp @common "-mwindows" "-o" $exe (Join-Path $src "host.cpp") $res
     if ($LASTEXITCODE -ne 0) { throw "host link failed" }
 }
+# rendezvous server (tools/rendezvous.cpp): small console program for internet play, built next to the game
+$rdvExe = Join-Path $out "rendezvous.exe"
+$rdvSrc = Join-Path $root "tools/rendezvous.cpp"
+if ((Test-Path $rdvSrc) -and (!(Test-Path $rdvExe) -or ((Get-Item $rdvExe).LastWriteTime -lt (Get-Item $rdvSrc).LastWriteTime) -or ((Get-Item $rdvExe).LastWriteTime -lt (Get-Item (Join-Path $src "netx.cpp")).LastWriteTime) -or ((Get-Item $rdvExe).LastWriteTime -lt (Get-Item (Join-Path $src "rdv_proto.h")).LastWriteTime))) {
+    Write-Host "Building rendezvous.exe..."
+    & $gpp @common "-o" $rdvExe $rdvSrc (Join-Path $src "netx.cpp") "-lws2_32"
+    if ($LASTEXITCODE -ne 0) { Write-Host "rendezvous build failed" }
+}
 # legacy alias so older scripts that call MW4.exe keep working
 Copy-Item $exe (Join-Path $out "MW4.exe") -Force -ErrorAction SilentlyContinue
 Write-Host "Build complete: $out"

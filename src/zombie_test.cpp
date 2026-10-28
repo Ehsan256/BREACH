@@ -1635,6 +1635,9 @@ int Game::runZombieTests() {
         }
     }
 
+    { extern int runEnemyGrenadeChecks(Game&); g_fail += runEnemyGrenadeChecks(*this); }   // enemy_grenade.cpp: soldier grenades
+    { extern int runShopChecks(Game&); g_fail += runShopChecks(*this); }   // shop.cpp: wall buys, mystery box, pack-a-punch
+    { extern int runZombieVarietyChecks(Game&); g_fail += runZombieVarietyChecks(*this); }   // zombie_boss.cpp: screamer + boss wave
 
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);

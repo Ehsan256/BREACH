@@ -1,0 +1,589 @@
+#include "progression.h"
+#include "game.h"
+#include "weapon_logic.h"
+#include <windows.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+
+void logLine(const char* fmt, ...);
+
+namespace prog {
+
+Profile g_prof;
+bool g_profDirty = false;
+bool g_profReadOnly = true;     // stays true for headless test flows (they never reach progInit); a normal run clears it in Game::progInit
+std::function<void(int)> progPerkSpawnHook;
+static std::vector<std::pair<std::string, int>> s_perks;
+static std::vector<PerkInfo> s_perkInfo;
+
+// ------------------------------------------------------------------ XP
+long xpForLevel(int level) {
+    if (level <= 1) return 0;
+    if (level > MAX_LEVEL) level = MAX_LEVEL;
+    double l = level - 1;
+    return (long)std::llround(60.0 * std::pow(l, 1.75) + 40.0 * l);
+}
+int levelForXp(long xp) {
+    if (xp < 0) xp = 0;
+    int lv = 1;
+    while (lv < MAX_LEVEL && xp >= xpForLevel(lv + 1)) lv++;
+    return lv;
+}
+float levelProgress(long xp) {
+    int lv = levelForXp(xp);
+    if (lv >= MAX_LEVEL) return 1.0f;
+    long a = xpForLevel(lv), b = xpForLevel(lv + 1);
+    return b > a ? (float)(xp - a) / (float)(b - a) : 0.0f;
+}
+int xpValue(int ev, int wave) {
+    switch (ev) {
+        case XPE_KILL: return 20;
+        case XPE_HEADSHOT: return 10;
+        case XPE_OBJECTIVE: return 60;
+        case XPE_WAVE: return 40 + 5 * std::max(0, std::min(wave, 20));
+        case XPE_PVP_KILL: return 25;
+        case XPE_MATCH_END: return 50;
+        case XPE_MATCH_WIN: return 150;
+    }
+    return 0;
+}
+int weaponXpValue(int ev) {
+    if (ev == XPE_KILL || ev == XPE_PVP_KILL) return 10;
+    if (ev == XPE_HEADSHOT) return 5;
+    return 0;
+}
+
+// ------------------------------------------------------------------ unlocks
+long attXpNeeded(int k, int v) {
+    if (k == ATT_GRIP) return 200;
+    if (k == ATT_SUPP) return 600;
+    if (k == ATT_OPTIC) { if (v == OPT_REDDOT) return 400; if (v == OPT_ACOG) return 1000; if (v == OPT_SCOPE) return 1800; }
+    return 0;
+}
+static bool wOk(int w) { return w >= 0 && w < WPN_MAX && w < WEAPON_COUNT; }
+bool attUnlocked(const Profile& p, int w, int k, int v) {
+    if (!wOk(w)) return false;
+    if (k == ATT_OPTIC && (v < 0 || v == weaponStockOptic(w) || v == OPT_IRON)) return true;
+    return p.wxp[w] >= attXpNeeded(k, v);
+}
+long camoXpNeeded(int c) { return (c >= 1 && c <= 9) ? 250L * c : 0; }
+int camoLevelNeeded(int c) { return c == 10 ? 25 : (c == 11 ? 50 : 1); }
+bool camoUnlocked(const Profile& p, int w, int c) {
+    if (c == 0) return true;
+    if (c < 0 || c >= CAMO_COUNT || !wOk(w)) return false;
+    if (c >= 10) return p.level() >= camoLevelNeeded(c);
+    return p.wxp[w] >= camoXpNeeded(c);
+}
+int charmLevel(int i) { return i <= 0 ? 2 : 2 + i * 5; }
+int emblemLevel(int i) { return i <= 0 ? 1 : 1 + i * 5; }
+int titleLevel(int i) { return i <= 0 ? 1 : 1 + i * 5; }
+bool charmUnlocked(const Profile& p, int i) { return i >= 0 && i < CHARM_COUNT && p.level() >= charmLevel(i); }
+bool emblemUnlocked(const Profile& p, int i) { return i >= 0 && i < EMBLEM_COUNT && p.level() >= emblemLevel(i); }
+bool titleUnlocked(const Profile& p, int i) { return i >= 0 && i < TITLE_COUNT && p.level() >= titleLevel(i); }
+const char* camoName(int i) {
+    static const char* n[CAMO_COUNT] = {"NONE", "WOODLAND", "DESERT", "URBAN", "TIGER", "ARCTIC", "DIGITAL", "BLOOD", "NEON", "OCEAN", "GOLD", "DIAMOND"};
+    return i >= 0 && i < CAMO_COUNT ? n[i] : "NONE";
+}
+const char* charmName(int i) {
+    static const char* n[CHARM_COUNT] = {"DOG TAG", "BULLET", "SKULL", "CLOVER", "STAR", "FLAME", "CROWN", "REAPER"};
+    return i >= 0 && i < CHARM_COUNT ? n[i] : "NONE";
+}
+const char* emblemName(int i) {
+    static const char* n[EMBLEM_COUNT] = {"CHEVRON", "SHIELD", "WINGS", "CROSSHAIR", "WOLF", "DIAMOND", "LIGHTNING", "SUNBURST"};
+    return i >= 0 && i < EMBLEM_COUNT ? n[i] : "CHEVRON";
+}
+const char* titleName(int i) {
+    static const char* n[TITLE_COUNT] = {"RECRUIT", "OPERATIVE", "MARKSMAN", "VETERAN", "SPECIALIST", "ENFORCER", "GHOST", "WARDEN", "LEGEND", "BREACHER"};
+    return i >= 0 && i < TITLE_COUNT ? n[i] : "RECRUIT";
+}
+
+// ------------------------------------------------------------------ perk slot
+void progRegisterPerks(const PerkInfo* list, int n) {
+    s_perks.clear(); s_perkInfo.clear();
+    for (int i = 0; i < n && list; i++) { s_perks.push_back({list[i].name ? list[i].name : "PERK", list[i].minLevel}); }
+    for (auto& p : s_perks) s_perkInfo.push_back({p.first.c_str(), p.second});
+}
+int progPerkCount() { return (int)s_perks.size(); }
+const PerkInfo* progPerk(int id) { return id >= 1 && id <= (int)s_perkInfo.size() ? &s_perkInfo[id - 1] : nullptr; }
+
+// ------------------------------------------------------------------ classes
+std::string classSanitizeName(const std::string& s) {
+    std::string o;
+    for (char ch : s) {
+        if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == ' ') o += ch;
+        if ((int)o.size() >= NAME_MAX) break;
+    }
+    while (!o.empty() && o.back() == ' ') o.pop_back();
+    while (!o.empty() && o[0] == ' ') o.erase(0, 1);
+    return o.empty() ? std::string("CLASS") : o;
+}
+static bool gunOk(int w) { return wOk(w) && WEAPONS[w].kind != 1; }
+Class classDefault(int slot) {
+    Class c;
+    c.name = std::string("CLASS ") + (char)('1' + std::max(0, std::min(slot, CLASS_SLOTS - 1)));
+    c.primary = 0; c.secondary = 1; c.melee = 0; c.grenade = 0; c.used = false;
+    return c;
+}
+int classValidate(Class& c, const Profile& p) {
+    int fixes = 0;
+    std::string nm = classSanitizeName(c.name);
+    if (nm != c.name) { c.name = nm; fixes++; }
+    if (!gunOk(c.primary)) { c.primary = 0; fixes++; }
+    if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == 1) ? 9 : 1; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, WEAPON_COUNT); fixes++; }
+    if (c.melee < 0 || c.melee > 1) { c.melee = 0; fixes++; }
+    if (c.grenade < 0 || c.grenade >= GT_COUNT) { c.grenade = 0; fixes++; }
+    int w[2] = {c.primary, c.secondary};
+    for (int g = 0; g < 2; g++) {
+        int o = c.optic[g];
+        if (o != -1) {
+            bool ok = o >= 0 && o < OPT_COUNT && (weaponOpticMask(w[g]) & (1 << o)) && attUnlocked(p, w[g], ATT_OPTIC, o);
+            if (!ok) { c.optic[g] = -1; fixes++; }
+        }
+        if (c.supp[g] && !(weaponCanSuppress(w[g]) && attUnlocked(p, w[g], ATT_SUPP, 0))) { c.supp[g] = false; fixes++; }
+        if (c.grip[g] && !(weaponCanGrip(w[g]) && attUnlocked(p, w[g], ATT_GRIP, 0))) { c.grip[g] = false; fixes++; }
+    }
+    if (c.perk != 0) {
+        const PerkInfo* pk = progPerk(c.perk);
+        if (!pk || p.level() < pk->minLevel) { c.perk = 0; fixes++; }
+    }
+    return fixes;
+}
+bool classIsValid(const Class& c, const Profile& p) { Class t = c; return classValidate(t, p) == 0; }
+
+// ------------------------------------------------------------------ calendar + challenges
+static int daysFromCivil(int y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const int era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = (unsigned)(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int)doe - 719468;
+}
+int dayNumber(long long t, int tz) {
+    long long s = t + tz;
+    long long d = s / 86400;
+    if (s % 86400 < 0) d--;
+    return (int)d;
+}
+int weekNumber(int day) { return (day + 3) / 7; }
+int todayDay() {
+    time_t now = time(nullptr);
+    struct tm lt = {};
+    localtime_s(&lt, &now);
+    return daysFromCivil(lt.tm_year + 1900, (unsigned)lt.tm_mon + 1, (unsigned)lt.tm_mday);
+}
+static unsigned lcg(unsigned& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
+static int pick(unsigned& s, int lo, int hi, int step) { int n = (hi - lo) / step + 1; return lo + (int)(lcg(s) % (unsigned)n) * step; }
+static void makeChallenges(unsigned seed, bool weekly, ChallengeDef out[3]) {
+    unsigned s = seed * 2654435761u + 977u;
+    lcg(s); lcg(s);
+    const float m = weekly ? 5.0f : 1.0f;
+    // slot 0: kills (any, or with one gun); slot 1: headshots or wave clears; slot 2: objectives or XP
+    {
+        ChallengeDef c;
+        if (lcg(s) % 2 == 0) { c.kind = CH_KILLS; c.target = (int)(pick(s, 30, 80, 10) * m); }
+        else {
+            c.kind = CH_WEAPON_KILLS;
+            int guns[16], n = 0;
+            for (int i = 0; i < WEAPON_COUNT && n < 16; i++) if (WEAPONS[i].kind != 1) guns[n++] = i;
+            c.param = guns[lcg(s) % (unsigned)n];
+            c.target = (int)(pick(s, 15, 35, 5) * m);
+        }
+        c.reward = weekly ? 1500 : 300;
+        out[0] = c;
+    }
+    {
+        ChallengeDef c;
+        if (lcg(s) % 2 == 0) { c.kind = CH_HEADSHOTS; c.target = (int)(pick(s, 8, 20, 4) * m); }
+        else { c.kind = CH_WAVES; c.target = (int)(pick(s, 3, 6, 1) * m); }
+        c.reward = weekly ? 1800 : 350;
+        out[1] = c;
+    }
+    {
+        ChallengeDef c;
+        if (lcg(s) % 2 == 0) { c.kind = CH_OBJECTIVES; c.target = (int)(pick(s, 2, 5, 1) * m); }
+        else { c.kind = CH_XP; c.target = (int)(pick(s, 600, 1200, 200) * m); }
+        c.reward = weekly ? 2200 : 450;
+        out[2] = c;
+    }
+}
+void dailyChallenges(int day, ChallengeDef out[3]) { makeChallenges((unsigned)day, false, out); }
+void weeklyChallenges(int week, ChallengeDef out[3]) { makeChallenges((unsigned)week + 100000u, true, out); }
+std::string challengeText(const ChallengeDef& c) {
+    char b[96];
+    switch (c.kind) {
+        case CH_KILLS: snprintf(b, sizeof b, "GET %d KILLS", c.target); break;
+        case CH_HEADSHOTS: snprintf(b, sizeof b, "LAND %d HEADSHOTS", c.target); break;
+        case CH_WAVES: snprintf(b, sizeof b, "CLEAR %d WAVES", c.target); break;
+        case CH_OBJECTIVES: snprintf(b, sizeof b, "COMPLETE %d OBJECTIVES", c.target); break;
+        case CH_WEAPON_KILLS: snprintf(b, sizeof b, "GET %d KILLS WITH %s", c.target, wOk(c.param) ? WEAPONS[c.param].name : "A GUN"); break;
+        case CH_XP: snprintf(b, sizeof b, "EARN %d XP", c.target); break;
+        default: snprintf(b, sizeof b, "?"); break;
+    }
+    return b;
+}
+void rollover(Profile& p, int day) {
+    int wk = weekNumber(day);
+    if (p.dayStamp != day) { p.dayStamp = day; for (int i = 0; i < 3; i++) { p.dprog[i] = 0; p.ddone[i] = false; } }
+    if (p.weekStamp != wk) { p.weekStamp = wk; for (int i = 0; i < 3; i++) { p.wprog[i] = 0; p.wdone[i] = false; } }
+}
+static int chNote(Profile& p, int kind, int weapon, int amount, int day) {
+    ChallengeDef d[3], w[3];
+    dailyChallenges(day, d); weeklyChallenges(weekNumber(day), w);
+    int bonus = 0;
+    for (int i = 0; i < 3; i++) {
+        if (!p.ddone[i] && d[i].kind == kind && (kind != CH_WEAPON_KILLS || d[i].param == weapon)) {
+            p.dprog[i] += amount;
+            if (p.dprog[i] >= d[i].target) { p.dprog[i] = d[i].target; p.ddone[i] = true; bonus += d[i].reward; }
+        }
+        if (!p.wdone[i] && w[i].kind == kind && (kind != CH_WEAPON_KILLS || w[i].param == weapon)) {
+            p.wprog[i] += amount;
+            if (p.wprog[i] >= w[i].target) { p.wprog[i] = w[i].target; p.wdone[i] = true; bonus += w[i].reward; }
+        }
+    }
+    return bonus;
+}
+AwardResult award(Profile& p, int ev, int weapon, int wave, int day) {
+    AwardResult r;
+    rollover(p, day);
+    r.levelBefore = p.level();
+    int xp = xpValue(ev, wave);
+    p.xp += xp;
+    r.xp = xp;
+    int bonus = 0, done = 0;
+    auto cnt = [&](int b) { if (b > 0) done++; return b; };
+    if (ev == XPE_KILL || ev == XPE_PVP_KILL) {
+        p.kills++;
+        bonus += cnt(chNote(p, CH_KILLS, weapon, 1, day));
+        if (wOk(weapon)) bonus += cnt(chNote(p, CH_WEAPON_KILLS, weapon, 1, day));
+    } else if (ev == XPE_HEADSHOT) { p.headshots++; bonus += cnt(chNote(p, CH_HEADSHOTS, weapon, 1, day)); }
+    else if (ev == XPE_OBJECTIVE) { p.objectives++; bonus += cnt(chNote(p, CH_OBJECTIVES, weapon, 1, day)); }
+    else if (ev == XPE_WAVE) { p.waves++; bonus += cnt(chNote(p, CH_WAVES, weapon, 1, day)); }
+    else if (ev == XPE_MATCH_END) p.matches++;
+    else if (ev == XPE_MATCH_WIN) p.wins++;
+    int wx = weaponXpValue(ev);
+    if (wx > 0 && wOk(weapon)) p.wxp[weapon] += wx;
+    bonus += cnt(chNote(p, CH_XP, weapon, xp, day));
+    p.xp += bonus;
+    r.bonusXp = bonus; r.challengesDone = done;
+    r.levelAfter = p.level();
+    return r;
+}
+void noteDeath(Profile& p) { p.deaths++; }
+
+// ------------------------------------------------------------------ save / load
+static unsigned fnv(const char* s, size_t n) {
+    unsigned h = 2166136261u;
+    for (size_t i = 0; i < n; i++) { h ^= (unsigned char)s[i]; h *= 16777619u; }
+    return h;
+}
+std::string serialize(const Profile& p) {
+    std::string o;
+    char b[256];
+    snprintf(b, sizeof b, "BREACHPROF %d\n", VERSION); o += b;
+    snprintf(b, sizeof b, "xp %ld\nstats %d %d %d %d %d %d %d %ld\n", p.xp, p.kills, p.headshots, p.deaths, p.waves, p.objectives, p.matches, p.wins, p.playSec); o += b;
+    snprintf(b, sizeof b, "cosm %d %d %d %d\n", p.charm, p.emblem, p.title, p.activeClass); o += b;
+    snprintf(b, sizeof b, "chal %d %d\n", p.dayStamp, p.weekStamp); o += b;
+    snprintf(b, sizeof b, "dprog %d %d %d %d %d %d\n", p.dprog[0], p.dprog[1], p.dprog[2], p.ddone[0], p.ddone[1], p.ddone[2]); o += b;
+    snprintf(b, sizeof b, "wprog %d %d %d %d %d %d\n", p.wprog[0], p.wprog[1], p.wprog[2], p.wdone[0], p.wdone[1], p.wdone[2]); o += b;
+    for (int i = 0; i < WPN_MAX; i++) if (p.wxp[i] || p.camo[i]) { snprintf(b, sizeof b, "w %d %ld %d\n", i, p.wxp[i], p.camo[i]); o += b; }
+    for (int i = 0; i < CLASS_SLOTS; i++) {
+        const Class& c = p.cls[i];
+        snprintf(b, sizeof b, "cn %d %s\n", i, c.name.c_str()); o += b;
+        snprintf(b, sizeof b, "cl %d %d %d %d %d %d %d %d %d %d %d %d %d\n", i, c.primary, c.secondary, c.melee, c.grenade, c.optic[0], c.supp[0], c.grip[0], c.optic[1], c.supp[1], c.grip[1], c.perk, c.used);
+        o += b;
+    }
+    unsigned h = fnv(o.data(), o.size());
+    snprintf(b, sizeof b, "crc %08x\n", h); o += b;
+    return o;
+}
+bool parse(const std::string& text, Profile& out) {
+    if (text.size() < 16 || text.size() > 65536) return false;
+    size_t cp = text.rfind("crc ");
+    if (cp == std::string::npos || (cp != 0 && text[cp - 1] != '\n')) return false;
+    unsigned want = 0;
+    if (sscanf(text.c_str() + cp, "crc %x", &want) != 1) return false;
+    if (fnv(text.data(), cp) != want) return false;
+    int ver = 0;
+    if (sscanf(text.c_str(), "BREACHPROF %d", &ver) != 1 || ver < 1) return false;
+    Profile p;
+    size_t pos = 0;
+    while (pos < cp) {
+        size_t e = text.find('\n', pos);
+        if (e == std::string::npos || e > cp) e = cp;
+        std::string ln = text.substr(pos, e - pos);
+        pos = e + 1;
+        const char* l = ln.c_str();
+        int a[14] = {}; long lx[2] = {};
+        if (strncmp(l, "xp ", 3) == 0) { sscanf(l, "xp %ld", &p.xp); }
+        else if (strncmp(l, "stats ", 6) == 0) sscanf(l, "stats %d %d %d %d %d %d %d %ld", &p.kills, &p.headshots, &p.deaths, &p.waves, &p.objectives, &p.matches, &p.wins, &p.playSec);
+        else if (strncmp(l, "cosm ", 5) == 0) sscanf(l, "cosm %d %d %d %d", &p.charm, &p.emblem, &p.title, &p.activeClass);
+        else if (strncmp(l, "chal ", 5) == 0) sscanf(l, "chal %d %d", &p.dayStamp, &p.weekStamp);
+        else if (strncmp(l, "dprog ", 6) == 0) { sscanf(l, "dprog %d %d %d %d %d %d", &p.dprog[0], &p.dprog[1], &p.dprog[2], &a[0], &a[1], &a[2]); for (int i = 0; i < 3; i++) p.ddone[i] = a[i] != 0; }
+        else if (strncmp(l, "wprog ", 6) == 0) { sscanf(l, "wprog %d %d %d %d %d %d", &p.wprog[0], &p.wprog[1], &p.wprog[2], &a[0], &a[1], &a[2]); for (int i = 0; i < 3; i++) p.wdone[i] = a[i] != 0; }
+        else if (strncmp(l, "w ", 2) == 0) { if (sscanf(l, "w %d %ld %d", &a[0], &lx[0], &a[1]) == 3 && a[0] >= 0 && a[0] < WPN_MAX) { p.wxp[a[0]] = lx[0]; p.camo[a[0]] = a[1]; } }
+        else if (strncmp(l, "cn ", 3) == 0) { int i = -1; int off = 0; if (sscanf(l, "cn %d %n", &i, &off) >= 1 && i >= 0 && i < CLASS_SLOTS) p.cls[i].name = classSanitizeName(l + off); }
+        else if (strncmp(l, "cl ", 3) == 0) {
+            int i = -1, v[12] = {};
+            if (sscanf(l, "cl %d %d %d %d %d %d %d %d %d %d %d %d %d", &i, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11]) == 13 && i >= 0 && i < CLASS_SLOTS) {
+                Class& c = p.cls[i];
+                c.primary = v[0]; c.secondary = v[1]; c.melee = v[2]; c.grenade = v[3];
+                c.optic[0] = v[4]; c.supp[0] = v[5] != 0; c.grip[0] = v[6] != 0;
+                c.optic[1] = v[7]; c.supp[1] = v[8] != 0; c.grip[1] = v[9] != 0;
+                c.perk = v[10]; c.used = v[11] != 0;
+            }
+        }
+        // unknown keys (newer file versions) are ignored
+    }
+    sanitize(p);
+    out = p;
+    return true;
+}
+void sanitize(Profile& p) {
+    p.xp = std::max(0L, std::min(p.xp, 100000000L));
+    auto cl = [](int& v, int hi) { v = std::max(0, std::min(v, hi)); };
+    cl(p.kills, 100000000); cl(p.headshots, 100000000); cl(p.deaths, 100000000); cl(p.waves, 100000000);
+    cl(p.objectives, 100000000); cl(p.matches, 100000000); cl(p.wins, 100000000);
+    p.playSec = std::max(0L, std::min(p.playSec, 1000000000L));
+    for (int i = 0; i < 3; i++) { cl(p.dprog[i], 100000); cl(p.wprog[i], 100000); }
+    for (int i = 0; i < WPN_MAX; i++) { p.wxp[i] = std::max(0L, std::min(p.wxp[i], 100000000L)); if (p.camo[i] < 0 || p.camo[i] >= CAMO_COUNT) p.camo[i] = 0; }
+    if (p.charm < -1 || p.charm >= CHARM_COUNT) p.charm = -1;
+    if (p.emblem < 0 || p.emblem >= EMBLEM_COUNT) p.emblem = 0;
+    if (p.title < 0 || p.title >= TITLE_COUNT) p.title = 0;
+    if (p.activeClass < -1 || p.activeClass >= CLASS_SLOTS) p.activeClass = -1;
+    // cosmetics must be unlocked; camos too (a hand edited file cannot grant them)
+    if (p.charm >= 0 && !charmUnlocked(p, p.charm)) p.charm = -1;
+    if (!emblemUnlocked(p, p.emblem)) p.emblem = 0;
+    if (!titleUnlocked(p, p.title)) p.title = 0;
+    for (int i = 0; i < WPN_MAX; i++) if (p.camo[i] && !camoUnlocked(p, i, p.camo[i])) p.camo[i] = 0;
+    for (int i = 0; i < CLASS_SLOTS; i++) classValidate(p.cls[i], p);
+    if (p.activeClass >= 0 && !p.cls[p.activeClass].used) p.activeClass = -1;
+}
+static std::string readAll(const std::string& path, bool& ok) {
+    ok = false;
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return "";
+    std::string s;
+    char buf[4096]; size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) { s.append(buf, n); if (s.size() > 70000) break; }
+    fclose(f);
+    ok = true;
+    return s;
+}
+bool saveTo(const Profile& p, const std::string& path) {
+    std::string tmp = path + ".tmp", data = serialize(p);
+    FILE* f = fopen(tmp.c_str(), "wb");
+    if (!f) { logLine("profile: cannot write %s", tmp.c_str()); return false; }
+    bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
+    ok = (fflush(f) == 0) && ok;
+    fclose(f);
+    if (!ok) { DeleteFileA(tmp.c_str()); return false; }
+    if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) CopyFileA(path.c_str(), (path + ".bak").c_str(), FALSE);
+    if (!MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        logLine("profile: rename failed (%lu)", GetLastError());
+        DeleteFileA(tmp.c_str());
+        return false;
+    }
+    return true;
+}
+int loadFrom(const std::string& path, Profile& out) {
+    Profile tmp;
+    bool ok;
+    std::string s = readAll(path, ok);
+    if (ok) {
+        if (parse(s, tmp)) { out = tmp; return PL_OK; }
+        logLine("profile: %s is corrupt, trying the backup", path.c_str());
+        CopyFileA(path.c_str(), (path + ".corrupt").c_str(), FALSE);
+        std::string b = readAll(path + ".bak", ok);
+        if (ok && parse(b, tmp)) { out = tmp; return PL_RECOVERED_BAK; }
+        out = Profile(); sanitize(out);
+        return PL_CORRUPT_DEFAULTS;
+    }
+    std::string b = readAll(path + ".bak", ok);
+    if (ok && parse(b, tmp)) { out = tmp; return PL_RECOVERED_BAK; }
+    out = Profile();
+    for (int i = 0; i < CLASS_SLOTS; i++) out.cls[i] = classDefault(i);
+    sanitize(out);
+    return PL_MISSING;
+}
+std::string profilePath() {
+    char path[MAX_PATH] = {0};
+    GetModuleFileNameA(nullptr, path, MAX_PATH);
+    char* slash = strrchr(path, '\\');
+    if (slash) slash[1] = 0; else path[0] = 0;
+    return std::string(path) + "profile.dat";
+}
+void profileLoad() {
+    int st = loadFrom(profilePath(), g_prof);
+    g_profDirty = false;
+    logLine("profile: loaded (status %d) level %d xp %ld", st, g_prof.level(), g_prof.xp);
+}
+void profileSave() {
+    if (g_profReadOnly) { g_profDirty = false; return; }
+    if (saveTo(g_prof, profilePath())) g_profDirty = false;
+}
+
+// ------------------------------------------------------------------ LAN identity
+std::string encodeIdent(int id, const Profile& p) {
+    char b[64];
+    snprintf(b, sizeof b, "LV %d %d %d %d %d", id, p.level(), p.title, p.emblem, p.charm);
+    return b;
+}
+bool decodeIdent(const char* line, int& id, int& level, int& title, int& emblem, int& charm) {
+    if (!line || strncmp(line, "LV ", 3) != 0) return false;
+    if (sscanf(line, "LV %d %d %d %d %d", &id, &level, &title, &emblem, &charm) != 5) return false;
+    if (level < 1 || level > MAX_LEVEL || title < 0 || title >= TITLE_COUNT || emblem < 0 || emblem >= EMBLEM_COUNT || charm < -1 || charm >= CHARM_COUNT) return false;
+    return true;
+}
+
+// ------------------------------------------------------------------ spectating
+SpecRules specRules(int mode, bool matchOver, bool anyTarget) {
+    SpecRules r;
+    r.follow = anyTarget;
+    // team PvP with living teammates: follow only (a free camera would scout for the team); everything else may free-fly
+    r.freecam = (mode != SPM_TEAM) || matchOver || !anyTarget;
+    return r;
+}
+std::vector<int> specTargets(int mode, int myId, int myTeam, const std::vector<SpecPlayer>& all) {
+    std::vector<int> t;
+    for (auto& p : all) {
+        if (p.id == myId || !p.alive) continue;
+        if (mode != SPM_FFA && p.team != myTeam) continue;
+        t.push_back(p.id);
+    }
+    std::sort(t.begin(), t.end());
+    return t;
+}
+int specCycle(const std::vector<int>& t, int cur, int dir) {
+    if (t.empty()) return -1;
+    int idx = -1;
+    for (size_t i = 0; i < t.size(); i++) if (t[i] == cur) idx = (int)i;
+    int n = (int)t.size();
+    if (idx < 0) return dir >= 0 ? t[0] : t[n - 1];
+    return t[((idx + (dir >= 0 ? 1 : -1)) % n + n) % n];
+}
+void specUpdate(SpecState& s, int mode, bool over, const std::vector<int>& t) {
+    SpecRules r = specRules(mode, over, !t.empty());
+    bool valid = false;
+    for (int id : t) if (id == s.target) valid = true;
+    if (!r.freecam) s.free = false;
+    if (s.free) { if (!valid) s.target = -1; return; }
+    if (!valid) s.target = t.empty() ? -1 : t[0];
+    if (s.target < 0 && r.freecam) s.free = true;
+}
+void specToggleFree(SpecState& s, int mode, bool over, const std::vector<int>& t) {
+    SpecRules r = specRules(mode, over, !t.empty());
+    if (s.free) { s.free = false; s.target = t.empty() ? -1 : t[0]; if (s.target < 0 && r.freecam) s.free = true; }
+    else if (r.freecam) s.free = true;
+}
+
+// ------------------------------------------------------------------ killcam
+void KcRing::push(const KcSample& k) {
+    if (n > 0 && k.t - last < 0.095f && k.t >= last) return;
+    if (n > 0 && k.t < last - 0.5f) clear();      // clock restarted
+    s[head] = k; head = (head + 1) % CAP; if (n < CAP) n++;
+    last = k.t;
+}
+std::vector<KcSample> KcRing::extract(float tEnd, float dur) const {
+    std::vector<KcSample> o;
+    for (int i = 0; i < n; i++) {
+        const KcSample& k = s[((head - n + i) % CAP + CAP) % CAP];
+        if (k.t >= tEnd - dur - 1e-4f && k.t <= tEnd + 1e-4f) o.push_back(k);
+    }
+    return o;
+}
+static const char* KC_FIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
+static const char* KC_CON = "ghijklmnopqrstuvwxyz0123456789+-";
+static void putVar(std::string& o, int v) {
+    unsigned z = ((unsigned)v << 1) ^ (unsigned)(v >> 31);
+    for (;;) {
+        unsigned bits = z & 31u; z >>= 5;
+        if (z) o += KC_CON[bits]; else { o += KC_FIN[bits]; break; }
+    }
+}
+static bool getVar(const char*& p, int& v) {
+    unsigned z = 0; int sh = 0;
+    for (int i = 0; i < 7; i++) {
+        char ch = *p++;
+        const char* f = ch ? strchr(KC_FIN, ch) : nullptr;
+        const char* c = ch ? strchr(KC_CON, ch) : nullptr;
+        if (!f && !c) return false;
+        unsigned bits = (unsigned)(f ? f - KC_FIN : c - KC_CON);
+        z |= bits << sh; sh += 5;
+        if (f) { v = (int)(z >> 1) ^ -(int)(z & 1); return true; }
+    }
+    return false;
+}
+static float wrapPi(float a) { while (a > 3.14159265f) a -= 6.2831853f; while (a < -3.14159265f) a += 6.2831853f; return a; }
+std::string kcEncode(int killer, int victim, const std::vector<KcSample>& s) {
+    char h[64];
+    int n = (int)std::min<size_t>(s.size(), 80);
+    snprintf(h, sizeof h, "CAM %d %d %d ", killer, victim, n);   // not "K...": reliable payloads starting with K are refused (netDecodeR)
+    std::string o = h;
+    int px = 0, py = 0, pz = 0, pyaw = 0, ppit = 0, pt = 0;
+    for (int i = 0; i < n; i++) {
+        int t = (int)std::lround(s[i].t * 100.0f), x = (int)std::lround(s[i].x * 100.0f), y = (int)std::lround(s[i].y * 100.0f), z = (int)std::lround(s[i].z * 100.0f);
+        int yw = (int)std::lround(s[i].yaw * 100.0f), pt2 = (int)std::lround(s[i].pitch * 100.0f);
+        int dyaw = yw - pyaw;
+        const int turn = 628;                                  // 2*pi in 1/100 rad: encode the shortest difference
+        while (dyaw > turn / 2) dyaw -= turn;
+        while (dyaw < -turn / 2) dyaw += turn;
+        putVar(o, i == 0 ? 0 : t - pt);
+        putVar(o, x - px); putVar(o, y - py); putVar(o, z - pz);
+        putVar(o, i == 0 ? yw : dyaw); putVar(o, pt2 - ppit);
+        pt = t; px = x; py = y; pz = z; pyaw = i == 0 ? yw : pyaw + dyaw; ppit = pt2;
+    }
+    return o;
+}
+bool kcDecode(const char* line, int& killer, int& victim, std::vector<KcSample>& out) {
+    if (!line || strncmp(line, "CAM ", 4) != 0) return false;
+    int n = 0, off = 0;
+    if (sscanf(line, "CAM %d %d %d %n", &killer, &victim, &n, &off) < 3 || n < 0 || n > 80 || off <= 0) return false;
+    const char* p = line + off;
+    std::vector<KcSample> o;
+    int px = 0, py = 0, pz = 0, pyaw = 0, ppit = 0, t = 0;
+    for (int i = 0; i < n; i++) {
+        int d[6];
+        for (int k = 0; k < 6; k++) if (!getVar(p, d[k])) return false;
+        t += d[0]; px += d[1]; py += d[2]; pz += d[3]; pyaw = i == 0 ? d[4] : pyaw + d[4]; ppit += d[5];
+        KcSample k;
+        k.t = t / 100.0f; k.x = px / 100.0f; k.y = py / 100.0f; k.z = pz / 100.0f; k.yaw = pyaw / 100.0f; k.pitch = ppit / 100.0f;
+        o.push_back(k);
+    }
+    if (!o.empty()) { float t0 = o[0].t; for (auto& k : o) k.t -= t0; }
+    out = o;
+    return true;
+}
+void KcPlayer::start(const std::vector<KcSample>& samples) {
+    s = samples; t = 0; skipped = false;
+    if (!s.empty()) { float t0 = s[0].t; for (auto& k : s) k.t -= t0; }
+    active = s.size() >= 2;
+}
+void KcPlayer::advance(float dt) {
+    if (!active) return;
+    t += dt;
+    if (t >= duration() + 0.6f) active = false;       // short hold on the last frame, then back to the death view
+}
+bool KcPlayer::pose(KcSample& o) const {
+    if (s.empty()) return false;
+    if (t <= s.front().t) { o = s.front(); return true; }
+    if (t >= s.back().t) { o = s.back(); return true; }
+    for (size_t i = 1; i < s.size(); i++) {
+        if (t <= s[i].t) {
+            const KcSample &a = s[i - 1], &b = s[i];
+            float u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0.0f;
+            o.t = t; o.x = a.x + (b.x - a.x) * u; o.y = a.y + (b.y - a.y) * u; o.z = a.z + (b.z - a.z) * u;
+            o.yaw = a.yaw + wrapPi(b.yaw - a.yaw) * u; o.pitch = a.pitch + (b.pitch - a.pitch) * u;
+            return true;
+        }
+    }
+    o = s.back();
+    return true;
+}
+
+} // namespace prog

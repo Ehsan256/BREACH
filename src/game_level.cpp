@@ -1,6 +1,8 @@
 #include "game.h"
 #include "models.h"
 #include "mapdef.h"
+#include "level_kit.h"
+float weatherFogMul(int mapIdx, int quality);
 
 #include <cmath>
 #include <algorithm>
@@ -25,8 +27,10 @@ void Game::buildPropMeshes() {
 
 void Game::buildLevel() {
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
+    levelChunksClear();
     colliders.clear();
     ramps.clear();
+    trav.clear();                     // ladders / kill volumes / water of the previous map (traversal.h); builders that use them refill it
     lamps.clear();
     bounds = WorldBounds();           // default +-36 m; the MapDef bounds (below) or a level builder's setMapBounds() enlarge it
     applyMapSettings();
@@ -46,7 +50,7 @@ void Game::applyMapSettings() {
     const MapLighting& L = md.light;
     skyNight = L.skyNight; noSun = L.noSun; pointLimit = L.pointLimit; vmLightScale = L.vmLightScale; lampRadius = L.lampRadius; lampGain = L.lampGain;
     mapPickups.clear();
-    fogColor = L.fog; fogDensity = L.fogDensity; sunDir = L.sunDir; sunColor = L.sunColor; ambient = L.ambient;
+    fogColor = L.fog; fogDensity = L.fogDensity * weatherFogMul(mapIndex, gfxQuality); sunDir = L.sunDir; sunColor = L.sunColor; ambient = L.ambient;
     playerSpawn = md.playerSpawn;
     for (int i = 0; i < 9; i++) spawnPoints[i] = md.lanSpawns[i];     // co-op / team spawns of the LAN modes ([0] ALPHA, [1] BRAVO, [idx] co-op player idx)
     enemySpawnCount = (int)std::min<size_t>(12, md.ffaSpawns.size());

@@ -14,6 +14,7 @@
 #include "upgrade.h"
 #include "traversal.h"
 #include "lobby.h"
+#include "progression.h"
 
 #include <windows.h>
 #include <string>
@@ -284,6 +285,10 @@ struct Enemy {
     Vec3 chargeDir; float chargeT = 0; bool chargeHit = false;   // boss charge attack
     float bossSummonCd = 0;      // boss only: cooldown of the zombie summon
     int bossTier = 0;            // boss only: how many bosses spawned before this one this run (every power x1.25 per tier)
+    int zVariant = 0;            // zombie variant (zombie_boss.cpp): 0 none, 1 screamer. Replicated through NetBot::type of zombies (no protocol change)
+    float screamCd = 0, rageT = 0;   // screamer: seconds to the next scream; any zombie: seconds of scream-induced rage left
+    // soldier grenades (enemy_grenade.cpp): throwPhase 1 = winding up (tele 0..1 is the replicated progress), animThrowT = pose time left (models.cpp)
+    int throwPhase = 0, throwType = 0; float throwT = 0, animThrowT = 0, tgtStillT = 0, openStillT = 0; Vec3 throwTarget, tgtPos;
     int atkKind = 0;             // which special attack is charging (type specific)
     float atkCd = 0;             // cooldown before the next special attack
     float tele = 0;              // 0..1 telegraph progress (replicated to LAN clients: laser line, wind-up glow)
@@ -402,6 +407,8 @@ struct Grenade {
     Vec3 origin;                   // where it left the muzzle (launcher arming distance)
     float armDist = 0.0f;          // > 0: an impact closer than this to `origin` is a dud (M320: 3 m)
     int   type = 0;                // GrenadeType (weapon_logic.h): 0 frag, 1 flash, 2 smoke
+    int   owner = 0;               // 0 the player's, 1 a soldier's (enemy_grenade.cpp: hurts players only, replicated as NetProj kind 4 + type)
+    int   netId = 0;               // owner 1: projectile snapshot id
 };
 
 struct Pickup {
@@ -446,8 +453,23 @@ float rnd01();
 void rnd01Seed(unsigned int s);      // 0 = default seed
 float rndRange(float a, float b);
 
+class Game;
+void netxGamePump(Game&);       // netx_game.cpp
+void serverInit(Game&);         // server.cpp (dedicated server)
+void serverTick(Game&, float);
+void serverSetup(const char* cmdline);
+void serverConsolePump(Game&);
+bool serverEnabled();
+bool netxVoiceTalking();
+int netxVoiceChannel();
+
 class Game {
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
+    friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
+    friend void serverInit(Game&);        // server.cpp: dedicated server
+    friend void serverTick(Game&, float);
+    friend void serverConsolePump(Game&);
+    friend struct ServerImpl;
 public:
     friend struct MapDefAccess;            // mapdef.cpp / game_level.cpp: registry build functions reach the private level builders
     int run(HINSTANCE hInst, const char* cmdline);
@@ -509,6 +531,16 @@ private:
     bool pvpLocalMayRespawn() const;
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
+    // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
+    int perk = 0; float modeSyncT = 0; bool modeUseSent = false; size_t modePlayers = 0;
+    void modesUpdate(float dt, bool authority);
+    void modesOnEvent(const ModeEvent& e);
+    void modesHostHit(const ModeHit& h);
+    void modesDrawHud();
+    void modesDrawWorld();
+    void modesMinimap(float mx, float my, float msz, float span, float padX, float padZ);
+    void modesScavenge();
+    float modesReloadMul() const; float modesSprintMul() const; float modesRegenMul() const; float modesStepMul() const;
     void syncNetBots();
     void netMatchHost();     // game_net.cpp: host-authoritative wave / score / clock state
     void netMatchClient();
@@ -847,6 +879,26 @@ private:
     void  updateWeaponMenu(float dt);     // updateWeapons helper
     void  arsenalFrame(float dt);         // main-menu ARSENAL page
     void  arsenalDraw();
+public:
+    friend struct ProgUi;                  // prog_ui.cpp
+    friend struct ProgGameAccess;          // prog_game.cpp
+    // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)
+    prog::Runtime prt;
+    void  progInit(bool readOnly = false);     // load profile.dat (readOnly: tests / screenshots never write it), announce level / title to the lobby
+    void  progSpawnApply();                    // deploy / respawn: apply the active class (zombie mode: secondary first)
+    void  progKill(bool head, bool pvp);       // XP for a kill by the held weapon (+ headshot bonus)
+    void  progWaveClear();
+    void  progObjective();
+    void  progDeath();
+    void  progTick(float dt);                  // periodic save, level-up toast, wave-clear detection, ident sync
+    void  progDeadUpdate(float dt);            // dead in a LAN game: killcam, then spectate / free cam (sets prt.camOn)
+    void  progHostKillcam(float dt);           // host: record every player's recent view
+    void  progKillcamOnKill(int killer, int victim);   // host: send the killcam to the victim
+    void  progOverlayDraw();                   // toasts, spectate + killcam banners (HUD zones)
+    GLuint progCamoTexture(int weapon);        // 0 = no camo selected for this weapon
+    void  progProfileFrame(float dt);          // main menu PROFILE page
+    void  progProfileDraw();
+private:
     // LAN lobby browser (lobby.cpp): the JOIN page, and the host-side info advertised to it
     LobbyBrowser lobby;
     std::string lobbyName, lobbySel, lobbyAddr;     // host: player-chosen lobby name (empty = "<NAME>'S GAME"); join page: selected host key, typed IP

@@ -28,6 +28,7 @@ int Game::runSettingsTests() {
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
     g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'K'; g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3;
+    g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
     Settings want = g_set;
     g_set = Settings();
@@ -36,7 +37,9 @@ int Game::runSettingsTests() {
                 std::fabs(g_set.master - want.master) < 1e-3f && std::fabs(g_set.sfx - want.sfx) < 1e-3f && std::fabs(g_set.music - want.music) < 1e-3f &&
                 std::fabs(g_set.voice - want.voice) < 1e-3f && g_set.quality == want.quality && g_set.autoScale == want.autoScale &&
                 g_set.showFps == want.showFps && g_set.chStyle == want.chStyle && g_set.chColor == want.chColor && std::fabs(g_set.chSize - want.chSize) < 0.01f &&
-                g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload && g_set.skin == want.skin;
+                g_set.showDamageNumbers == want.showDamageNumbers && g_set.autoReload == want.autoReload && g_set.skin == want.skin &&
+                g_set.vmPreset == want.vmPreset && std::fabs(g_set.vmOffX - want.vmOffX) < 1e-3f && std::fabs(g_set.vmOffY - want.vmOffY) < 1e-3f &&
+                std::fabs(g_set.vmOffZ - want.vmOffZ) < 1e-3f && std::fabs(g_set.vmFov - want.vmFov) < 0.05f;
     bool keysSame = true;
     for (int a = 0; a < ACT_COUNT; a++) keysSame = keysSame && g_set.key[a] == want.key[a];
     snprintf(buf, sizeof buf, "wrote %d same %d keys %d", wrote, same, keysSame);
@@ -53,6 +56,19 @@ int Game::runSettingsTests() {
                g_set.skin == SKIN_COUNT-1 && g_set.sens <= 3.0f && g_set.fov >= 60.0f && g_set.master == 0.0f && g_set.quality == 3 && g_set.chStyle == 4 &&
                g_set.key[ACT_JUMP] == ' ' && g_set.key[ACT_FORWARD] == 'W' && g_set.key[ACT_LEFT] == 'A',
                buf);
+    }
+    {   // viewmodel presets: out-of-range values clamp, selecting a preset sets the FOV and clears the offsets
+        FILE* f = fopen(tmp.c_str(), "wb");
+        fputs("viewmodel_preset=9\nviewmodel_x=5\nviewmodel_y=-5\nviewmodel_z=0.5\n", f);
+        fclose(f);
+        settingsLoadFrom(tmp);
+        bool clampOk = g_set.vmPreset == VMPRESET_COUNT - 1 && g_set.vmOffX == 0.15f && g_set.vmOffY == -0.15f && g_set.vmOffZ == 0.20f;
+        settingsSetVmPreset(1);
+        bool selOk = g_set.vmPreset == 1 && g_set.vmFov == vmPresetDef(1).fov && g_set.vmOffX == 0.0f && g_set.vmOffZ == 0.0f;
+        Settings dd;
+        bool defOk = dd.vmPreset == 0 && dd.vmOffX == 0.0f && dd.vmFov == vmPresetDef(0).fov;
+        snprintf(buf, sizeof buf, "clamp %d select %d default %d", clampOk, selOk, defOk);
+        report("viewmodel preset + X/Y/Z offsets: clamped on load, preset select sets FOV and clears offsets", clampOk && selOk && defOk, buf);
     }
     DeleteFileA(tmp.c_str());
     {

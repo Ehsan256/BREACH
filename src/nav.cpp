@@ -648,7 +648,7 @@ void Game::buildNavGrid() {
     for (const AABB& b : colliders) if (b.flags & CF_NO_NAV) { for (const AABB& c : colliders) if (!(c.flags & CF_NO_NAV)) navFiltered.push_back(c); navBoxes = &navFiltered; break; }   // traversal.h: CF_NO_NAV colliders are invisible to the planner (zero cost when none is flagged)
     nav.build(*navBoxes, rb, 0.42f, 0.5f, 2.1f,       // body height 2.1: hull 1.82 + margin for the next riser / ramp slope under the circle
               [this](float x, float z, float y) { return groundHeightAt(x, z, 0.34f, y, 0.5f); },
-              [this](float x, float z, float y) { return circleBlocked(x, z, y, 0.34f, 1.82f, 0.5f); });
+              [this](float x, float z, float y) { return circleBlocked(x, z, y, 0.34f, 1.82f, 0.5f) || (!trav.waters.empty() && trav.deepAt(x, z, y)); });
     int upReach = nav.reachableUpper(playerSpawn);
     logLine("NavGrid built: %dx%d cells (%.2fm), %d ground-blocked, %d nodes (%d above 1m, %d reachable from spawn), %d colliders",
             nav.dimX, nav.dimZ, NavGrid::CELL, nav.blockedCount(), nav.nodeCount(), nav.upperNodeCount(), upReach,

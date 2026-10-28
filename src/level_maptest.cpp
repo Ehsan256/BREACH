@@ -401,6 +401,7 @@ int runMapTests(Game& g) {
         snprintf(buf, sizeof buf, "longest east-west clear run %.1f m from (%.0f,%.0f)", worst, wx, wz);
         snprintf(nm, sizeof nm, "m%d no sightline over 40 m along x", m); report(nm, worst <= 40.0f, buf);
     }
+    { extern int runLadderChecks(Game&); g_fail += runLadderChecks(g); }   // ladder_check.cpp
     { extern int runFoundryChecks(Game&); g_fail += runFoundryChecks(g); }   // foundry_test.cpp
     g.mapIndex = MAP_STREET; g.buildLevel();
     logLine("[maptest] %d passed, %d failed", g_pass, g_fail);

@@ -11,11 +11,12 @@
 // World coordinates are the engine's: X / Z ground plane, Y up (the map pack's X / Y top-down maps to X / Z).
 // Game glue (Game::pvp*) lives at the bottom of pvp.cpp.
 #include "math.h"
+#include "modes.h"
 #include <functional>
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_COUNT };
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_COUNT };   // SND / KC / HP: modes.h
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -24,9 +25,9 @@ struct PvpSpawn { Vec3 pos; float yaw = 0; };
 struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
-    unsigned modeMask = 7;                          // bit per PvpMode this map supports (domination needs 3 points)
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200 };  // TDM team kills, FFA player kills, DOM team points
-    float timeLimit[PVP_COUNT] = { 600, 600, 600 };  // seconds, <= 0 = no limit
+    unsigned modeMask = 63;                         // bit per PvpMode this map supports (domination needs 3 points, S&D 2 sites, hardpoint 2 zones)
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250 };  // TDM team kills, FFA player kills, DOM team points, SND rounds to win, KC confirms, HP seconds held
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600 };  // seconds, <= 0 = no limit
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 3.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -39,9 +40,15 @@ struct PvpRules {
     std::vector<PvpSpawn> ffa;                      // free-for-all candidates
     std::vector<PvpSpawn> fallback;                 // used when no primary candidate is safe
     std::vector<PvpPoint> points;                   // domination A / B / C
+    std::vector<PvpPoint> sites;                    // optional authored bomb sites (default: points A and B)
+    std::vector<int> hpOrder;                       // optional hardpoint rotation (indices into points)
+    float sndRound = 100, sndFreeze = 5, sndPlant = 4, sndDefuse = 7, sndBomb = 40, sndInter = 5;
+    float hpRotate = 60, tagLife = 30, tagRadius = 1.6f;
     bool supports(int mode) const {
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
+        if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
+        if (mode == PVP_HP && points.size() < 2) return false;
         return true;
     }
 };
@@ -122,6 +129,7 @@ struct PvpMatch {
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
     std::vector<PvpEvent> events;              // drained by the caller
     float domAcc = 0;
+    ModeState ms;                              // S&D / KC / HP / streak state (modes.cpp)
 
     bool start(const PvpRules& r, int mode);   // false when the map does not support the mode
     PvpPlayer* find(int id);

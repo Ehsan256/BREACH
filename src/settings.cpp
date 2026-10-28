@@ -23,6 +23,13 @@ static const char* ACT_CFG[ACT_COUNT] = {
     "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type"
 };
 
+void settingsSetVmPreset(int p) {
+    g_set.vmPreset = p < 0 ? 0 : (p >= VMPRESET_COUNT ? VMPRESET_COUNT - 1 : p);
+    g_set.vmFov = vmPresetDef(g_set.vmPreset).fov;
+    g_set.vmOffX = g_set.vmOffY = g_set.vmOffZ = 0.0f;
+    g_setDirty = true;
+}
+
 const char* actionName(int act) { return (act >= 0 && act < ACT_COUNT) ? ACT_NAMES[act] : "?"; }
 
 int settingsDefaultKey(int act) {
@@ -78,6 +85,10 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "invert_y")) g_set.invertY = iv != 0;
         else if (!strcmp(k, "fov")) g_set.fov = clampF(fv, 60.0f, 110.0f);
         else if (!strcmp(k, "viewmodel_fov")) g_set.vmFov = clampF(fv, 50.0f, 90.0f);
+        else if (!strcmp(k, "viewmodel_preset")) g_set.vmPreset = clampI(iv, 0, VMPRESET_COUNT - 1);
+        else if (!strcmp(k, "viewmodel_x")) g_set.vmOffX = clampF(fv, -0.15f, 0.15f);
+        else if (!strcmp(k, "viewmodel_y")) g_set.vmOffY = clampF(fv, -0.15f, 0.15f);
+        else if (!strcmp(k, "viewmodel_z")) g_set.vmOffZ = clampF(fv, -0.20f, 0.20f);
         else if (!strcmp(k, "raw_input")) g_set.rawInput = iv != 0;
         else if (!strcmp(k, "scope_sensitivity")) g_set.scopeSens = clampF(fv, 0.25f, 2.0f);
         else if (!strcmp(k, "ads_toggle")) g_set.adsToggle = iv != 0;
@@ -124,6 +135,8 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "invert_y=%d\r\n", g_set.invertY ? 1 : 0);
     fprintf(f, "fov=%.1f\r\n", g_set.fov);
     fprintf(f, "viewmodel_fov=%.1f\r\n", g_set.vmFov);
+    fprintf(f, "viewmodel_preset=%d\r\n", g_set.vmPreset);
+    fprintf(f, "viewmodel_x=%.3f\r\nviewmodel_y=%.3f\r\nviewmodel_z=%.3f\r\n", g_set.vmOffX, g_set.vmOffY, g_set.vmOffZ);
     fprintf(f, "raw_input=%d\r\n", g_set.rawInput ? 1 : 0);
     fprintf(f, "scope_sensitivity=%.2f\r\n", g_set.scopeSens);
     fprintf(f, "ads_toggle=%d\r\n", g_set.adsToggle ? 1 : 0);

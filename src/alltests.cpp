@@ -12,6 +12,11 @@ int runPvpTests(Game& g);
 int runUpgradeTests(Game& g);
 int runHudTests();
 int runLobbyTests();
+int runPadTests();
+int runTutorialTests();
+int runBotTests(Game& g);
+int runModeTests(Game& g);
+int runProgTests();
 
 namespace {
 std::string logPath() {
@@ -43,11 +48,12 @@ void scan(long from, const char* tag, int& pass, int& fail) {
 }
 }
 
+static const int NSUITES = 15;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
-    Suite s[10] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0} };
+    Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0} };
     logLine("[alltests] ---- begin ----");
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
         switch (i) {
@@ -61,15 +67,20 @@ int Game::runAllTests() {
             case 7: s[i].rc = runHudTests(); break;
             case 8: s[i].rc = runUpgradeTests(*this); break;
             case 9: s[i].rc = runLobbyTests(); break;
+            case 10: s[i].rc = runPadTests(); break;
+            case 11: s[i].rc = runTutorialTests(); break;
+            case 12: s[i].rc = runBotTests(*this); break;
+            case 13: s[i].rc = runModeTests(*this); break;
+            case 14: s[i].rc = runProgTests(); break;
         }
         scan(from, s[i].name, s[i].pass, s[i].fail);
     }
     int bad = 0;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < NSUITES; i++) {
         bool ok = s[i].rc == 0 && s[i].fail == 0 && s[i].pass > 0;   // a suite that logged no PASS lines did not really run
         if (!ok) bad++;
         logLine("[alltests] %-13s %s  (%d pass, %d fail, rc=%d)", s[i].name, ok ? "OK  " : "FAIL", s[i].pass, s[i].fail, s[i].rc);
     }
-    logLine("[alltests] ---- %s: %d of 10 suites failed ----", bad ? "FAILED" : "ALL PASSED", bad);
+    logLine("[alltests] ---- %s: %d of %d suites failed ----", bad ? "FAILED" : "ALL PASSED", bad, NSUITES);
     return bad;
 }

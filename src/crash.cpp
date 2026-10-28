@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "firstrun.h"
 void logLine(const char* fmt, ...);
 
 namespace {
@@ -31,6 +32,8 @@ bool procMem(SIZE_T& workingSet, SIZE_T& peakWorkingSet, SIZE_T& pagefile, SIZE_
     return true;
 }
 
+char g_gpuVendor[128], g_gpuRenderer[160], g_gpuVersion[160];
+
 LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
     static volatile LONG busy = 0;
     if (InterlockedExchange(&busy, 1)) return EXCEPTION_CONTINUE_SEARCH;
@@ -48,6 +51,18 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
                 GetModuleFileNameA(mod, mp, MAX_PATH);
                 fprintf(f, "module: %s base %p (offset 0x%llX)\n", mp, (void*)mod, (unsigned long long)((char*)addr - (char*)mod));
             }
+        }
+        fprintf(f, "build: Breach %s (%s %s)\n", BREACH_VERSION_STR, __DATE__, __TIME__);
+        fprintf(f, "gpu: %s | %s | GL %s\n", g_gpuVendor[0] ? g_gpuVendor : "?", g_gpuRenderer[0] ? g_gpuRenderer : "?", g_gpuVersion[0] ? g_gpuVersion : "?");
+        {
+            typedef LONG (WINAPI *RtlGetVer)(OSVERSIONINFOW*);
+            HMODULE nt = GetModuleHandleA("ntdll.dll");
+            RtlGetVer rv = nt ? (RtlGetVer)GetProcAddress(nt, "RtlGetVersion") : nullptr;
+            OSVERSIONINFOW vi; memset(&vi, 0, sizeof(vi)); vi.dwOSVersionInfoSize = sizeof(vi);
+            if (rv && rv(&vi) == 0) fprintf(f, "os: Windows %lu.%lu build %lu\n", vi.dwMajorVersion, vi.dwMinorVersion, vi.dwBuildNumber);
+            MEMORYSTATUSEX ms; memset(&ms, 0, sizeof(ms)); ms.dwLength = sizeof(ms);
+            SYSTEM_INFO si; GetSystemInfo(&si);
+            if (GlobalMemoryStatusEx(&ms)) fprintf(f, "system: %lu logical CPUs, %llu MB RAM (%llu MB free)\n", si.dwNumberOfProcessors, ms.ullTotalPhys >> 20, ms.ullAvailPhys >> 20);
         }
         SIZE_T a, b, c, d;
         if (procMem(a, b, c, d)) fprintf(f, "memory: working set %zu MB, peak %zu MB, commit %zu MB\n", a >> 20, b >> 20, c >> 20);
@@ -72,6 +87,24 @@ LONG WINAPI crashFilter(EXCEPTION_POINTERS* ep) {
     }
     return EXCEPTION_CONTINUE_SEARCH;   // let Windows still show its dialog / terminate
 }
+}
+
+void crashSetGpuInfo(const char* vendor, const char* renderer, const char* version) {
+    snprintf(g_gpuVendor, sizeof(g_gpuVendor), "%s", vendor ? vendor : "");
+    snprintf(g_gpuRenderer, sizeof(g_gpuRenderer), "%s", renderer ? renderer : "");
+    snprintf(g_gpuVersion, sizeof(g_gpuVersion), "%s", version ? version : "");
+}
+
+// First start after a crash: true once, with the exception line; the report moves to breach_crash_prev.log so the notice never repeats.
+bool crashPreviousRunCrashed(std::string& summary) {
+    std::string a = exeDir() + "breach_crash.log", b = exeDir() + "breach_crash_prev.log";
+    FILE* f = fopen(a.c_str(), "r");
+    if (!f) return false;
+    char line[300]; summary.clear();
+    while (fgets(line, sizeof(line), f)) if (!strncmp(line, "exception code", 14)) { summary = line; break; }
+    fclose(f);
+    MoveFileExA(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING);
+    return true;
 }
 
 void crashInstall() { SetUnhandledExceptionFilter(crashFilter); }

@@ -888,6 +888,15 @@ void Game::updateViewmodel(float dtIn) {
         if (!tin) { tin = true; const char* e = getenv("MW4_VMTUNE"); if (e) sscanf(e, "%f,%f,%f,%f", &tv[0], &tv[1], &tv[2], &tv[3]); }
         tune.hip.x += tv[0]; tune.hip.y += tv[1]; tune.hip.z += tv[2]; tune.scale *= tv[3];
     }
+    {   // settings: framing preset + X/Y/Z offsets (hip pose only: the ADS sight line stays on the view axis)
+        const VmPresetDef& pr = vmPresetDef(g_set.vmPreset);
+        tune.hip += Vec3(pr.dx + g_set.vmOffX, pr.dy + g_set.vmOffY, pr.dz + g_set.vmOffZ);
+        tune.scale *= pr.scale;
+        // the projection keeps a fixed vertical FOV, so the same view-space x lands at a different screen fraction per aspect ratio:
+        // scale the hip x with the aspect (16:9 = 1) and keep the gun at the same place across 4:3, 16:10 and 21:9
+        float asp = height > 0 ? (float)width / (float)height : 16.0f / 9.0f;
+        tune.hip.x *= clampf(asp / (16.0f / 9.0f), 0.6f, 1.6f);
+    }
 
     if (!vm.lastInit) {
         vm.lastInit = true;
@@ -1351,28 +1360,39 @@ void Game::drawViewmodel(const Mat4& proj) {
     static const int vmMap[VMM_COUNT] = {MAT_METAL, MAT_METAL, MAT_METAL, MAT_WOOD, MAT_WHITE};
     static const float vmRoughBase[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
     float vmRough[VMM_COUNT]; for (int i = 0; i < VMM_COUNT; i++) vmRough[i] = vmRoughBase[i];
-    // handguns (G22 / Deagle): own steel + polymer textures (generated once), slots: METAL = steel, BLACK = polymer grip / frame
-    struct GunTex { Texture steel, steelN, poly, polyN; bool ok = false; };
-    static GunTex gtex[2];
+    // every gun: own generated materials per slot (METAL / TAN / BLACK), textures generated once per kind and shared
+    static Texture kTex[8], kNrm[8]; static bool kOk[8] = {};
+    auto matK = [&](int k) { if (!kOk[k]) { kTex[k] = genGunMaps(k, 512, &kNrm[k]); kOk[k] = true; } return k; };
+    struct SlotDef { int k; float rough, metal; };
+    // kinds: 0 parkerised/nitride, 1 brushed steel, 2 stippled polymer, 3 checkered, 4 anodised alu, 5 blued steel, 6 wood, 7 katana blade
+    static const SlotDef GM[WEAPON_COUNT][3] = {
+        /*M4A1  */ {{0, .48f, .30f}, {2, .78f, 0}, {4, .40f, .55f}},
+        /*G22   */ {{0, .50f, .35f}, {2, .80f, 0}, {2, .80f, 0}},
+        /*M134  */ {{5, .34f, .55f}, {0, .55f, .25f}, {4, .42f, .50f}},
+        /*M24   */ {{5, .30f, .60f}, {2, .78f, 0}, {0, .50f, .25f}},
+        /*KATANA*/ {{7, .16f, .85f}, {3, .85f, 0}, {0, .45f, .15f}},
+        /*SPAS  */ {{5, .34f, .55f}, {2, .78f, 0}, {0, .55f, .20f}},
+        /*M320  */ {{0, .50f, .30f}, {2, .78f, 0}, {4, .42f, .45f}},
+        /*MP7   */ {{0, .46f, .30f}, {2, .78f, 0}, {2, .76f, 0}},
+        /*AK47  */ {{5, .32f, .55f}, {6, .35f, 0}, {0, .55f, .20f}},
+        /*DEAGLE*/ {{5, .24f, .85f}, {3, .85f, 0}, {3, .80f, 0}},
+    };
+    float slotMetal[VMM_COUNT] = {0, 0, 0, 0, 0};
     GLuint gunNormal[VMM_COUNT] = {0, 0, 0, 0, 0};
-    GLuint pistolSlideTex = 0, pistolMagTex = 0; float pistolSlideRough = 0.35f, pistolMagRough = 0.7f, pistolMetal = 0.0f;
-    if (wi == 1 || wi == 9) {
-        GunTex& g = gtex[wi == 9 ? 1 : 0];
-        if (!g.ok) {
-            g.steel = genGunMaps(wi == 9 ? 1 : 0, 512, &g.steelN);
-            g.poly = genGunMaps(wi == 9 ? 3 : 2, 512, &g.polyN);
-            g.ok = true;
-        }
-        vmTex[VMM_METAL] = &g.steel; vmTex[VMM_BLACK] = &g.poly;
-        gunNormal[VMM_METAL] = g.steelN.id; gunNormal[VMM_BLACK] = g.polyN.id;
-        vmRough[VMM_METAL] = wi == 9 ? 0.26f : 0.50f;
-        vmRough[VMM_BLACK] = 0.80f;
-        pistolSlideTex = g.steel.id; pistolMagTex = g.poly.id;
-        pistolSlideRough = vmRough[VMM_METAL]; pistolMagRough = 0.80f;
-        pistolMetal = wi == 9 ? 0.75f : 0.35f;
-        vmShader.set1f("uMetal", pistolMetal);
+    for (int i = 0; i < 3; i++) {
+        const SlotDef& d = GM[wi][i];
+        matK(d.k);
+        vmTex[i] = &kTex[d.k]; gunNormal[i] = kNrm[d.k].id; vmRough[i] = d.rough; slotMetal[i] = d.metal;
     }
+    // moving parts: slide / bolt / pump / barrels use the METAL-slot steel (pistol slides keep their own finish: G22 nitride, Deagle brushed silver = two-tone)
+    int slideK = wi == 9 ? 1 : (wi == 1 ? 0 : GM[wi][0].k); matK(slideK);
+    GLuint pistolSlideTex = kTex[slideK].id, pistolSlideN = kNrm[slideK].id;
+    float pistolSlideRough = wi == 9 ? 0.22f : GM[wi][0].rough, pistolSlideMetal = wi == 9 ? 0.85f : GM[wi][0].metal;
+    GLuint pistolMagTex = vmTex[VMM_BLACK]->id, pistolMagN = gunNormal[VMM_BLACK]; float pistolMagRough = vmRough[VMM_BLACK];
+    vmShader.set1f("uMetal", 0.0f);
     const Mesh* meshes = vmGun[wi];
+    Texture camoTex; camoTex.id = progCamoTexture(wi);       // selected weapon camo (camo_gen.cpp), replaces the metal textures
+    if (camoTex.id) for (int i = 0; i < 3; i++) vmTex[i] = &camoTex;
     const Vec3 gunTint = upgIsMax(wi) ? Vec3(1.30f, 0.80f, 0.40f) : ((gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1));   // upgraded guns look warm gold
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount) continue;
@@ -1384,7 +1404,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         glBindTexture(GL_TEXTURE_2D, nid);
         vmShader.set1i("uUseNormal", nid ? 1 : 0);
         vmShader.set1f("uRough", vmRough[i]);
-        if (pistolMetal > 0.0f) vmShader.set1f("uMetal", i == VMM_METAL ? pistolMetal : (i == VMM_BLACK ? 0.0f : 0.0f));
+        vmShader.set1f("uMetal", slotMetal[i]);
         meshes[i].draw();
     }
 
@@ -1420,8 +1440,16 @@ void Game::drawViewmodel(const Mat4& proj) {
             static Mesh pm;
             if (!pm.indexCount) {
                 MeshBuilder pb;
-                pb.addSphere(Vec3(0, 0, 0), Vec3(0.011f, 0.011f, 0.003f), Vec3(0.55f, 0.55f, 0.58f), 10, 6);
-                pb.addBox(Vec3(-0.016f, 0.0f, 0.0f), Vec3(0.022f, 0.003f, 0.003f), Vec3(0.55f, 0.55f, 0.58f));
+                // pull ring (a loop of short capsules, 16 segments) + the cotter pin it hangs off (two parallel shafts and a bent tip)
+                const Vec3 mc(0.62f, 0.62f, 0.66f);
+                const float rr = 0.0135f, th = 0.0017f;
+                for (int i = 0; i < 16; i++) {
+                    float a0 = i * (2.0f * PI / 16.0f), a1 = (i + 1) * (2.0f * PI / 16.0f);
+                    pb.addCapsule(Vec3(std::cos(a0) * rr, std::sin(a0) * rr, 0.0f), Vec3(std::cos(a1) * rr, std::sin(a1) * rr, 0.0f), th, 6, mc);
+                }
+                pb.addCapsule(Vec3(-rr, 0.0015f, 0.0f), Vec3(-rr - 0.040f, 0.0015f, 0.0f), 0.0015f, 6, mc);
+                pb.addCapsule(Vec3(-rr, -0.0015f, 0.0f), Vec3(-rr - 0.036f, -0.0015f, 0.0f), 0.0015f, 6, mc);
+                pb.addCapsule(Vec3(-rr - 0.036f, -0.0015f, 0.0f), Vec3(-rr - 0.046f, -0.0075f, 0.0f), 0.0013f, 6, mc);
                 pm = pb.build();
             }
             drawPart(pm, DV * g_pinM, texWhite.id, 0.35f);
@@ -1440,11 +1468,8 @@ void Game::drawViewmodel(const Mat4& proj) {
     }
     drawAttachments(model);              // rail optic / suppressor can (WeaponState attachments)
     vmShader.set3f("uBaseColor", gunTint);
-    if (pistolMetal > 0.0f) vmShader.set1f("uMetal", 0.0f);     // hands, mag: no fake metal reflection
-    if (vm.drawMag) {
-        if (pistolMagTex) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, gtex[wi == 9 ? 1 : 0].polyN.id);
-        else drawPart(vmMag[wi], magM, texMetal.id, 0.55f);
-    }
+    vmShader.set1f("uMetal", 0.0f);     // hands, mag: no fake metal reflection
+    if (vm.drawMag) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, pistolMagN);
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
     if (vm.knifeVis > 0.0f) {
@@ -1452,11 +1477,11 @@ void Game::drawViewmodel(const Mat4& proj) {
         for (int i = 0; i < VMM_COUNT; i++) {
             if (!vmKnife[i].indexCount) continue;
             glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
+            glBindTexture(GL_TEXTURE_2D, i < 3 ? texMetal.id : vmTex[i]->id);
             glActiveTexture(GL_TEXTURE2);
             glBindTexture(GL_TEXTURE_2D, matMaps[vmMap[i]].normal.id);
             vmShader.set1i("uUseNormal", matMaps[vmMap[i]].normal.id ? 1 : 0);
-            vmShader.set1f("uRough", vmRough[i]);
+            vmShader.set1f("uRough", vmRoughBase[i]);
             vmShader.setMat4("uModel", DV * vm.knifeM);
             vmKnife[i].draw();
         }
@@ -1467,29 +1492,31 @@ void Game::drawViewmodel(const Mat4& proj) {
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
     if (wi == 0) {
-        drawPart(vmExtra[0], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, .38f);
+        vmShader.set1f("uMetal", pistolSlideMetal);
+        drawPart(vmExtra[0], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (geo.slideTravel > 0.0f) {
-        if (pistolSlideTex) {
-            vmShader.set1f("uMetal", pistolMetal);
-            drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), pistolSlideTex, pistolSlideRough, gtex[wi == 9 ? 1 : 0].steelN.id);
-            vmShader.set1f("uMetal", 0.0f);
-        } else
-        drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), texMetal.id, 0.35f);
+        vmShader.set1f("uMetal", pistolSlideMetal);
+        drawPart(vmExtra[wi], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (wi == 5) {
-        drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), texMetal.id, 0.55f);
+        vmShader.set1f("uMetal", pistolSlideMetal);
+        drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (wi == 6) {
-        drawPart(vmExtra[6], model * Mat4::translation(Vec3(0, 0.004f, -0.52f)) * Mat4::rotationX(-vm.boltRot * 0.55f), texMetal.id, 0.35f);
+        vmShader.set1f("uMetal", pistolSlideMetal);
+        drawPart(vmExtra[6], model * Mat4::translation(Vec3(0, 0.004f, -0.52f)) * Mat4::rotationX(-vm.boltRot * 0.55f), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (wi == 2) {
         static float spin = 0.0f, spinSpeed = 0.0f;
         bool firing = mouseDown[0] && weapons[2].mag > 0 && !weapons[2].reloading && state == ST_PLAY;
         float target = firing ? 62.0f : 0.0f;
         spinSpeed += (target - spinSpeed) * std::min(1.0f, dtf * (target > spinSpeed ? 3.5f : 1.1f));
         spin += spinSpeed * dtf;
-        drawPart(vmExtra[2], model * Mat4::translation(Vec3(0, 0, -0.70f)) * Mat4::rotationZ(spin), texMetal.id, 0.30f);
+        vmShader.set1f("uMetal", pistolSlideMetal);
+        drawPart(vmExtra[2], model * Mat4::translation(Vec3(0, 0, -0.70f)) * Mat4::rotationZ(spin), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (wi == 3) {
+        vmShader.set1f("uMetal", pistolSlideMetal);
         Mat4 bm = model * Mat4::translation(Vec3(0.0f, 0.022f, -0.50f + vm.boltBack * 0.10f)) * Mat4::rotationZ(vm.boltRot * 1.25f);
-        drawPart(vmExtra[3], bm, texMetal.id, 0.30f);
+        drawPart(vmExtra[3], bm, pistolSlideTex, pistolSlideRough, pistolSlideN);
     }
+    vmShader.set1f("uMetal", 0.0f);
     const Mesh& opticGlass = wi == 0 ? vmM4Glass : vmExtra[7];
     if ((wi == 0 || wi == 7) && opticGlass.indexCount) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.

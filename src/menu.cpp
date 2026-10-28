@@ -16,17 +16,18 @@ enum RowId {
     RID_NONE = 0,
     RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT, RID_ARSENAL,
     RID_MODE, RID_MAP, RID_WEAPON, RID_DIFF, RID_HOSTILES, RID_DEPLOY, RID_BACK,
-    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE, RID_LOBBYNAME,
+    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE, RID_PERK, RID_LOBBYNAME,
     RID_SENS, RID_INVERT, RID_RESETKEYS,
     RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
     RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_VMFOV, RID_FPS,
     RID_CHSTYLE, RID_CHCOLOR, RID_CHSIZE, RID_DMGNUM, RID_AUTORELOAD, RID_AUTOUPGRADE, RID_SKIN,
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
-    RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET,   // C10 C12 C13 I6 G14 G15
+    RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET, RID_VMPRESET, RID_VMOFFX, RID_VMOFFY, RID_VMOFFZ,   // C10 C12 C13 I6 G14 G15
     RID_CONFIRM_YES, RID_CONFIRM_NO,   // I10
+    RID_PROFILE,                       // main menu PROFILE page (prog_ui.cpp)
     RID_KEY0 = 100
 };
-enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3, PG_ARSENAL = 4, PG_LOBBY = 5 };   // PG_LOBBY: lobby browser (lobby.cpp)
+enum { PG_MAIN = 0, PG_PLAY = 1, PG_MULTI = 2, PG_SETTINGS = 3, PG_ARSENAL = 4, PG_LOBBY = 5, PG_PROFILE = 7 };   // PG_LOBBY: lobby browser (lobby.cpp)
 enum { KIND_BUTTON = 0, KIND_CHOICE = 1, KIND_SLIDER = 2, KIND_TOGGLE = 3, KIND_KEY = 4, KIND_TEXT = 5 };
 
 static const Vec4 C_DIM2(0.62f, 0.68f, 0.66f, 0.9f);
@@ -116,6 +117,8 @@ static void sliderRange(int id, float& lo, float& hi, float& step) {
         case RID_SENS: lo = 0.1f; hi = 3.0f; step = 0.05f; break;
         case RID_FOV: lo = 60.0f; hi = 110.0f; step = 1.0f; break;
         case RID_VMFOV: lo = 50.0f; hi = 90.0f; step = 1.0f; break;
+        case RID_VMOFFX: case RID_VMOFFY: lo = -0.15f; hi = 0.15f; step = 0.01f; break;
+        case RID_VMOFFZ: lo = -0.20f; hi = 0.20f; step = 0.01f; break;
         case RID_CHSIZE: lo = 0.5f; hi = 2.0f; step = 0.1f; break;
         case RID_SCOPESENS: lo = 0.25f; hi = 2.0f; step = 0.05f; break;
         case RID_HUDSCALE: lo = 0.7f; hi = 1.3f; step = 0.05f; break;
@@ -129,6 +132,9 @@ static float* sliderPtr(int id) {
         case RID_SENS: return &g_set.sens;
         case RID_FOV: return &g_set.fov;
         case RID_VMFOV: return &g_set.vmFov;
+        case RID_VMOFFX: return &g_set.vmOffX;
+        case RID_VMOFFY: return &g_set.vmOffY;
+        case RID_VMOFFZ: return &g_set.vmOffZ;
         case RID_CHSIZE: return &g_set.chSize;
         case RID_SCOPESENS: return &g_set.scopeSens;
         case RID_FX: return &g_set.fxScale;
@@ -199,6 +205,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_FOV, "FIELD OF VIEW", b, KIND_SLIDER, frac(RID_FOV));
                 sprintf(b, "%d", (int)std::floor(g_set.vmFov + 0.5f));
                 add(RID_VMFOV, "VIEWMODEL FOV", b, KIND_SLIDER, frac(RID_VMFOV));
+                add(RID_VMPRESET, "VIEWMODEL PRESET", vmPresetDef(g_set.vmPreset).name, KIND_CHOICE);
+                sprintf(b, "%+.2f", g_set.vmOffX); add(RID_VMOFFX, "VIEWMODEL OFFSET X", b, KIND_SLIDER, frac(RID_VMOFFX));
+                sprintf(b, "%+.2f", g_set.vmOffY); add(RID_VMOFFY, "VIEWMODEL OFFSET Y", b, KIND_SLIDER, frac(RID_VMOFFY));
+                sprintf(b, "%+.2f", g_set.vmOffZ); add(RID_VMOFFZ, "VIEWMODEL OFFSET Z", b, KIND_SLIDER, frac(RID_VMOFFZ));
                 add(RID_FPS, "SHOW FPS COUNTER", onoff(g_set.showFps), KIND_TOGGLE);
                 break;
             default:
@@ -237,6 +247,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE);
             if (pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
+            if (pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE);
@@ -252,6 +263,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE);
             if (pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
+            if (pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH", KIND_CHOICE);
@@ -265,6 +277,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         default:
             add(RID_PLAY, "PLAY", "", KIND_BUTTON);
             add(RID_ARSENAL, "ARSENAL", "", KIND_BUTTON);
+            add(RID_PROFILE, "PROFILE", "", KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "", KIND_BUTTON);
             add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
             add(RID_QUIT, "QUIT", "", KIND_BUTTON);
@@ -334,6 +347,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_HOSTILES: hostilesEnabled = !hostilesEnabled; break;
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE: netMode = 1 - netMode; rehost(); break;
+        case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
@@ -341,6 +355,7 @@ void Game::menuAdjust(int id, int dir) {
         }
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
         case RID_QUALITY: g_set.quality = (g_set.quality + dir + 3) % 3; g_setDirty = true; applyVideoSettings(); break;
+        case RID_VMPRESET: settingsSetVmPreset((g_set.vmPreset + dir + VMPRESET_COUNT) % VMPRESET_COUNT); break;
         case RID_AUTOSCALE: g_set.autoScale = !g_set.autoScale; g_setDirty = true; applyVideoSettings(); break;
         case RID_RAWINPUT: g_set.rawInput = !g_set.rawInput; g_setDirty = true; break;
         case RID_ADSTOG: g_set.adsToggle = !g_set.adsToggle; g_setDirty = true; adsLatch = false; break;
@@ -419,6 +434,11 @@ void Game::menuActivate(int id) {
         case RID_ARSENAL:
             mu.arsSel = g_set.primary >= 0 ? g_set.primary : 0;
             menuGo(PG_ARSENAL);
+            snd(SND_UI_CLICK, 0.6f);
+            break;
+        case RID_PROFILE:
+            menuGo(PG_PROFILE);
+            prt.uiTab = 0; prt.uiRow = 0; prt.editName = false;
             snd(SND_UI_CLICK, 0.6f);
             break;
         case RID_MULTI:
@@ -502,7 +522,7 @@ void Game::updateMenu(float dt) {
         const char* a = getenv("MW4_MENUANG");
         if (a && *a) menuAngle = (float)atof(a);
         const char* p = getenv("MW4_MENUPAGE");
-        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, 5); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
+        if (p && *p) { int pg = 0, tb = 0, rw = 0; sscanf(p, "%d,%d,%d", &pg, &tb, &rw); mu.page = clampInt(pg, 0, 7); if (mu.page > 5) mu.page = PG_PROFILE; mu.tab = clampInt(tb, 0, 3); mu.row = rw; prt.uiTab = mu.tab; prt.uiRow = rw; if (const char* cm = getenv("MW4_CAMO")) prt.browse[0] = clampInt(atoi(cm), 0, prog::CAMO_COUNT - 1); }   // page 7 = PROFILE (prog_ui.cpp): tab, row
     }
     menuAngle += dt * 0.055f;
 
@@ -534,6 +554,7 @@ void Game::updatePause(float dt) {
 
 void Game::menuFrame(float dt, bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalFrame(dt); return; }
+    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyFrame(dt); return; }
     const float W = (float)width, H = (float)height;
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
@@ -753,6 +774,7 @@ void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
     if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalDraw(); return; }
+    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
@@ -981,6 +1003,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_PLAY: desc = "SOLO MATCH AGAINST BOTS - CHOOSE MODE, MAP AND LOADOUT"; break;
         case RID_MULTI: desc = "HOST OR JOIN A LAN MATCH"; break;
         case RID_SETTINGS: desc = "CONTROLS, AUDIO, VIDEO AND GAMEPLAY OPTIONS"; break;
+        case RID_PROFILE: desc = "LEVEL, STATS, CHALLENGES, CUSTOM CLASSES AND COSMETICS"; break;
         case RID_ARSENAL: desc = "BROWSE THE TEN WEAPONS AND CHOOSE WHAT YOU DEPLOY WITH"; break;
         case RID_QUIT: desc = "EXIT TO DESKTOP"; break;
         case RID_MODE: desc = MODE_DESC[(int)gameMode]; break;
@@ -992,6 +1015,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_ADDR: desc = "TYPE THE HOST'S IP ADDRESS TO JOIN DIRECTLY - OR LEAVE EMPTY AND PICK A HOST FROM THE LOBBY LIST"; break;
         case RID_LOBBYNAME: desc = "THE NAME PLAYERS SEE IN THE LOBBY BROWSER - TYPE TO CHANGE IT"; break;
         case RID_PVPMODE: desc = PVP_MODE_DESC[clampInt(pvpSel, 0, PVP_COUNT - 1)]; break;
+        case RID_PERK: desc = "ONE PERK FOR PVP MATCHES: QUICK RELOAD, FAST SPRINT, EXTRA HEALTH REGEN, SILENT STEPS OR SCAVENGER (AMMO ON KILLS)"; break;
         case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF"; break;
         case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
         case RID_SENS: desc = "MOUSE LOOK SPEED - AIMING DOWN SIGHTS SCALES IT AUTOMATICALLY"; break;
@@ -1005,6 +1029,10 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_AUTOSCALE: desc = "LOWERS THE INTERNAL RESOLUTION AUTOMATICALLY WHEN THE FRAMERATE DROPS"; break;
         case RID_FOV: desc = "HIP-FIRE FIELD OF VIEW (60 - 110). ZOOM LEVELS WHILE AIMING STAY THE SAME"; break;
         case RID_VMFOV: desc = "FIELD OF VIEW OF THE GUN AND HANDS ONLY (50 - 90). LOWER = BIGGER, CLOSER GUN"; break;
+        case RID_VMPRESET: desc = "GUN FRAMING: CLASSIC (MID-SIZE), WIDE (SMALL, WIDE FOV) OR CLOSE (BIG, CALL-OF-DUTY STYLE). RESETS THE OFFSETS AND THE VIEWMODEL FOV"; break;
+        case RID_VMOFFX: desc = "MOVE THE GUN LEFT / RIGHT ON TOP OF THE PRESET"; break;
+        case RID_VMOFFY: desc = "MOVE THE GUN DOWN / UP ON TOP OF THE PRESET"; break;
+        case RID_VMOFFZ: desc = "MOVE THE GUN AWAY FROM / TOWARD THE CAMERA ON TOP OF THE PRESET"; break;
         case RID_FPS: desc = "SHOW A FRAMES-PER-SECOND COUNTER IN THE CORNER"; break;
         case RID_CHSTYLE: desc = "SHAPE OF THE HIP-FIRE CROSSHAIR"; break;
         case RID_CHCOLOR: desc = "CROSSHAIR COLOR"; break;

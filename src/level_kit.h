@@ -17,6 +17,15 @@ struct LP {                 // lathe profile point
 struct StairRec { Vec3 foot; int dir; float width, rise, run, landing, landingBottom; int steps; float tread; };
 extern std::vector<StairRec> g_stairRecs;
 
+// spatial chunks of the level meshes (level_bake.cpp): one Mesh per (material, 28 m cell) with bounds, frustum-culled by the renderer.
+// Filled by LevelKit::finish; empty when a map builds its meshes another way (the renderer then falls back to Game::levelMeshes).
+struct LevelChunk { Mesh m; Vec3 mn, mx; int mat = 0; };
+extern std::vector<LevelChunk> g_levelChunks;
+extern double g_bakeAoMs, g_bakeChunkMs; extern size_t g_bakeAoVertsBefore, g_bakeAoVertsAfter;
+void levelChunksClear();
+void levelBakeAO(MeshBuilder* mb, const std::vector<AABB>& cols);
+void levelBuildChunks(MeshBuilder* mb);
+
 struct Opening { float a, b, y0, y1; };   // along-wall interval + vertical range
 
 struct LevelKit {

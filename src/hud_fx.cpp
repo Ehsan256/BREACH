@@ -357,10 +357,10 @@ void Game::updateHealthRegen(float dt) {
     bool slow = (gameMode == MODE_ZOMBIE && REGEN_SLOW_ZOMBIE) || (gameMode == MODE_SURVIVAL && REGEN_SLOW_SURVIVAL);
     if (slow) {
         if (player.health < REGEN_SLOW_CAP && player.lastDamage > REGEN_SLOW_DELAY)
-            player.health = std::min(REGEN_SLOW_CAP, player.health + dt * REGEN_SLOW_RATE);
+            player.health = std::min(REGEN_SLOW_CAP, player.health + dt * REGEN_SLOW_RATE * modesRegenMul());
     } else {
         if (player.health < 100 && player.lastDamage > REGEN_LEGACY_DELAY)
-            player.health = std::min(100.0f, player.health + dt * REGEN_LEGACY_RATE);
+            player.health = std::min(100.0f, player.health + dt * REGEN_LEGACY_RATE * modesRegenMul());
     }
 }
 
@@ -817,7 +817,7 @@ void Game::drawScoreboard() {
     if (net.active()) {
         for (auto& p : net.players()) {
             Row r;
-            r.name = p.name; r.team = p.team; r.local = p.local; r.alive = p.alive;
+            r.name = "L" + std::to_string(p.level) + " " + p.name; r.team = p.team; r.local = p.local; r.alive = p.alive;   // profile level (progression.h)
             if (p.local) {
                 r.kills = netKills; r.deaths = netDeaths; r.hs = headshots; r.acc = myAcc; r.score = score;
                 r.ping = net.isHost() ? 0 : p.ping;
@@ -1026,6 +1026,7 @@ void Game::pvpDrawHud() {
             C(cx, HL[HE_PROMPT].y + 4.0f * ui, 0.42f * ui, Vec4(0.5f, 0.85f, 1.0f, 1.0f), "SPAWN PROTECTION");
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+    modesDrawHud();      // modes_glue.cpp: S&D / KC / HP strip, streaks, perk
 }
 
 void Game::pvpDrawSummary() {

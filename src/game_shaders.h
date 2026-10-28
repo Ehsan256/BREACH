@@ -374,6 +374,8 @@ void main(){
         float up = smoothstep(-0.25, 0.55, R.y);
         vec3 env = mix(vec3(0.07,0.065,0.06), vec3(0.50,0.60,0.78), up);
         env += vec3(0.55,0.48,0.38) * pow(max(dot(R, L), 0.0), 14.0 + 40.0 * (1.0 - rough));      // sun glint
+        env *= 0.75 + 0.5 * smoothstep(0.0, 0.18, abs(R.y - 0.06));                                  // dark horizon band: gives flat panels contrast
+        env += vec3(0.80,0.84,0.92) * smoothstep(0.55, 0.9, R.x * 0.8 + R.y * 0.5) * smoothstep(0.1, 0.5, R.y + 0.3) * (1.0 - rough);   // soft-box strip
         float fres = 0.55 + 0.45 * pow(1.0 - max(dot(N,V),0.0), 3.0);
         float mk = clamp(uMetal * sm * (1.0 - rough * 0.55), 0.0, 1.0);
         col = mix(col, albedo * env * 1.25 * fres * uLightScale, mk * 0.75);

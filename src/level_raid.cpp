@@ -470,6 +470,9 @@ void buildLevelRaid(Game& g) {
         if (gv.kind == GK_VOL_KILL) g.trav.addKillVolume(AABB{ gv.mn, gv.mx }, 0.0f);
         if (gv.kind == GK_VOL_WATER) g.trav.addWater(gv.mn.x, gv.mn.z, gv.mx.x, gv.mx.z, 0.42f, 0.0f, 0.7f, -1);
     }
+    // ---- roof access: ladder on the east strip face of the villa up to the flat roof (blank wall section between the windows, z -4)
+    k.ladderVisual(V3(MX1 + WT * 0.5f + 0.04f, 0, -4.0f), ROOF, 0);
+    g.trav.addLadder(V3(MX1 + WT * 0.5f, 0, -4.0f), ROOF, 1, 0.9f, 0.3f);
     g_raidStats = RaidStats();
     g_raidStats.items = (int)V.size();
     g_raidStats.stairFlights = br.stairs;

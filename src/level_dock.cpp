@@ -30,9 +30,18 @@ void Game::buildLevelDock() {
         k.bollard({quayX - 0.6f, 0, z + 1.9f}, 0.55f, {0.1f, 0.1f, 0.12f});
     }
     // guard chain along the water edge, gap at the gangway
-    for (int seg = 0; seg < 2; seg++) {
-        float z0 = seg == 0 ? -35.0f : 1.2f, z1 = seg == 0 ? -1.2f : 35.0f;
-        k.railing({quayX - 0.1f, 0, z0}, {quayX - 0.1f, 0, z1}, 1.15f, {0.95f, 0.8f, 0.15f}, true);
+    const float ladZ[2] = {-24.0f, 24.0f};     // quay ladders out of the harbour (swim water below, 1.8 m gaps in the chain)
+    {
+        float zs[8] = {-35.0f, ladZ[0] - 0.9f, ladZ[0] + 0.9f, -1.2f, 1.2f, ladZ[1] - 0.9f, ladZ[1] + 0.9f, 35.0f};
+        for (int seg = 0; seg < 4; seg++)
+            k.railing({quayX - 0.1f, 0, zs[seg * 2]}, {quayX - 0.1f, 0, zs[seg * 2 + 1]}, 1.15f, {0.95f, 0.8f, 0.15f}, true);
+    }
+    // deep harbour: sea bed 3.5 m down (Traversal::waters sinks the ground plane there), quay wall, swim water, ladders back onto the quay
+    k.col.push_back({{quayX - 0.3f, -3.6f, -100.0f}, {quayX, 0.0f, 100.0f}});
+    trav.addWater(quayX, -100.0f, 120.0f, 100.0f, -0.45f, -3.5f, 0.5f, -1);
+    for (float lz : ladZ) {
+        k.ladderVisual({quayX + 0.04f, -3.5f, lz}, 4.3f, 0);
+        trav.addLadder(Vec3(quayX, -3.5f, lz), 0.0f, 1, 0.9f, 0.3f);
     }
     // asphalt strips and rail tracks
     k.plane(MAT_ASPHALT, {0, 0, -2}, 26, 72, {0.78f, 0.8f, 0.84f}, 5.0f, 0.012f);

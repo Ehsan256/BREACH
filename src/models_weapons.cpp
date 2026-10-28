@@ -311,7 +311,7 @@ void buildG22Slide(MeshBuilder& m) {
     exz(m, {Sec(0.138f, .0225f, .0235f, 0, 0.0345f, 3.8f), Sec(0.152f, .0252f, .0268f, 0, 0.0345f, 3.8f),
             Sec(0.40f, .0252f, .0268f, 0, 0.0345f, 3.8f), Sec(0.44f, .0238f, .0255f, 0, 0.0345f, 3.8f),
             Sec(0.458f, .0185f, .0210f, 0, 0.0345f, 3.8f)}, steel, 22);
-    Vec3 dk(0.06f, 0.062f, 0.066f), mark(0.62f, 0.62f, 0.60f), wht(1.05f, 1.05f, 1.0f);
+    Vec3 dk(0.06f, 0.062f, 0.066f), mark(1.0f, 1.0f, 0.96f), wht(1.05f, 1.05f, 1.0f);
     for (int i = 0; i < 6; i++) {          // rear serrations
         float z = -0.158f - i * 0.0125f;
         pil(m, Vec3(0.0252f, 0.034f, z), Vec3(0.004f, 0.036f, 0.0055f), dk, 0.001f, 3.0f);
@@ -327,8 +327,8 @@ void buildG22Slide(MeshBuilder& m) {
     // engraved marking on the left flank (bars standing in for the maker's text)
     const float lens[] = {0.030f, 0.018f, 0.024f, 0.012f};
     for (int k = 0; k < 4; k++)
-        pil(m, Vec3(-0.0254f, 0.043f - 0.0045f * (k % 2), -0.205f - 0.040f * (k / 2)), Vec3(0.0012f, 0.0028f, lens[k]), mark, 0.0005f, 3.0f);
-    pil(m, Vec3(-0.0254f, 0.026f, -0.40f), Vec3(0.0012f, 0.0035f, 0.020f), mark, 0.0005f, 3.0f);
+        pil(m, Vec3(-0.0256f, 0.043f - 0.0045f * (k % 2), -0.205f - 0.040f * (k / 2)), Vec3(0.0020f, 0.0036f, lens[k]), mark, 0.0005f, 3.0f);
+    pil(m, Vec3(-0.0256f, 0.026f, -0.40f), Vec3(0.0020f, 0.0042f, 0.020f), mark, 0.0005f, 3.0f);
     pil(m, Vec3(0, 0.0618f, -0.30f), Vec3(0.012f, 0.0016f, 0.30f), steel * 1.15f, 0.0005f, 3.0f);   // flat top strap
     // sights: dovetailed posts with white dots, rear notch between two blocks
     pil(m, Vec3(0, 0.0655f, -0.436f), Vec3(0.009f, 0.012f, 0.014f), dk, 0.003f, 3.0f);             // front sight

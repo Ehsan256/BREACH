@@ -1,0 +1,23 @@
+// Headless controller math tests. "[padtest]" lines; run from --alltests.
+#include <cmath>
+#include <cstdio>
+void logLine(const char* fmt, ...);
+#include "pad.h"
+static int p_, f_;
+static void rep(const char* n, bool ok) { if (ok) p_++; else f_++; logLine("[padtest] %s  %s", ok ? "PASS" : "FAIL", n); }
+int runPadTests() {
+    p_ = f_ = 0;
+    float x, y, lin;
+    padShapeStick(0.1f, 0.1f, 0.2f, 1.6f, x, y); rep("inside deadzone = 0", x == 0 && y == 0);
+    padShapeStick(1, 0, 0.2f, 1.6f, x, y); rep("full deflection = 1", std::fabs(x - 1) < 1e-4f && y == 0);
+    padShapeStick(0.21f, 0, 0.2f, 1.6f, x, y); rep("no jump just above deadzone", x > 0 && x < 0.01f);
+    padShapeStick(0.6f, 0.0f, 0.2f, 2.0f, x, y); padShapeStick(0.6f, 0.0f, 0.2f, 1.0f, lin, y); rep("curve slows mid deflection", x < lin);
+    padShapeStick(0.5f, 0.5f, 0.2f, 1.6f, x, y); rep("diagonal symmetric", std::fabs(x - y) < 1e-5f && x > 0);
+    padShapeStick(NAN, 0, 0.2f, 1.6f, x, y); rep("NaN input is safe", x == 0 && y == 0);
+    padShapeStick(-1, 1, 0.2f, 1.6f, x, y); rep("clamped to unit range", std::fabs(x) <= 1 && std::fabs(y) <= 1);
+    rep("trigger below dead = 0", padShapeTrigger(0.1f, 0.12f) == 0);
+    rep("trigger full = 1", std::fabs(padShapeTrigger(1.0f, 0.12f) - 1) < 1e-5f);
+    rep("trigger monotonic", padShapeTrigger(0.5f, 0.12f) < padShapeTrigger(0.7f, 0.12f));
+    padConfigLoad(); rep("config values sane", g_pad.stickDead >= 0 && g_pad.stickDead <= 0.5f && g_pad.curve >= 1);
+    return f_;
+}

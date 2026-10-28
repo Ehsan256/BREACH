@@ -193,7 +193,7 @@ bool Game::createNativeWindow() {
         return false;
     }
     hdc = GetDC(hwnd);
-    ShowWindow(hwnd, SW_SHOW);
+    ShowWindow(hwnd, serverEnabled() ? SW_SHOWMINNOACTIVE : SW_SHOW);   // dedicated server: minimised, never drawn to
     UpdateWindow(hwnd);
     SetForegroundWindow(hwnd);
 
@@ -248,6 +248,7 @@ bool Game::createGLContext() {
     const char* ren = (const char*)glGetString(GL_RENDERER);
     logLine("GL_VERSION: %s", ver ? ver : "?");
     logLine("GL_RENDERER: %s", ren ? ren : "?");
+    { extern void crashSetGpuInfo(const char*, const char*, const char*); crashSetGpuInfo((const char*)glGetString(GL_VENDOR), ren, ver); }   // crash report: GPU / driver (crash.cpp)
     return true;
 }
 
@@ -457,6 +458,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     const bool firstRun = GetFileAttributesA(settingsPath().c_str()) == INVALID_FILE_ATTRIBUTES;   // no breach.cfg yet: pick the default preset from the GPU below
     settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
+    progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
     gfxQuality = g_set.quality;
     autoScale = g_set.autoScale;
     renderScale = g_set.renderScale;                 // G14: base render scale from the settings (--scale N overrides below)
@@ -514,6 +516,16 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
             settingsSave();
             logLine("first-run GPU preset: quality %d, render scale %.2f, dynamic resolution %s", q, sc, gov ? "on" : "off");
         }
+    }
+    if (!mute && !demo && shotPath.empty() && !menuShot && !benchActive()) {   // first-run consent box, crash notice, opt-in update check (firstrun.cpp, crash.cpp)
+        extern void firstRunFlow(bool, int, int, int, const char*); extern bool crashPreviousRunCrashed(std::string&); extern int updateCheckRun();
+        std::string cs;
+        if (crashPreviousRunCrashed(cs)) {
+            logLine("[crash] previous run crashed: %s", cs.c_str());
+            MessageBoxA(nullptr, "Breach closed unexpectedly last time.\nA report with GPU, driver and the last log lines was saved as breach_crash_prev.log next to the game. Please send it along if you report the problem.", "Breach", MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
+        }
+        firstRunFlow(firstRun, width, height, g_set.quality, (const char*)glGetString(GL_RENDERER));
+        updateCheckRun();   // returns immediately unless breach_update.cfg has enabled=1
     }
     if (!compileShaders()) return false;
     if (hud.init()) { setupFonts(); showLoading("STARTING UP"); }   // first frame: a loading card instead of a black window while textures load
@@ -674,9 +686,15 @@ Game::~Game() {}
 struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handler + memory log
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
+    serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
+    if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
+    if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
+    if (cmdline && strstr(cmdline, "--tutorialtest")) { extern int runTutorialTests(); return runTutorialTests() ? 1 : 0; }   // tutorial step engine (tutorial.cpp)
+    if (cmdline && strstr(cmdline, "--netxtest")) return runNetxTests() ? 1 : 0;   // headless network extras test (netx_test.cpp)
     if (cmdline && strstr(cmdline, "--nettest")) return runNetTests() ? 1 : 0;   // headless network test (net_test.cpp)
     if (cmdline && strstr(cmdline, "--lobbytest")) return runLobbyTests() ? 1 : 0;   // headless lobby browser test (lobby_test.cpp)
+    if (cmdline && strstr(cmdline, "--progtest")) { extern int runProgTests(); return runProgTests() ? 1 : 0; }   // headless progression test (prog_test.cpp)
     if (cmdline && strstr(cmdline, "--settingstest")) return runSettingsTests() ? 1 : 0;   // headless settings test (settings_test.cpp)
     if (cmdline && strstr(cmdline, "--reloadtest")) {   // headless weapon / reload logic test (weapon_test.cpp), results in mw4.log
         return runReloadTests() ? 1 : 0;
@@ -695,6 +713,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     }
     if (cmdline && strstr(cmdline, "--hudtest")) { extern int runHudTests(); return runHudTests() ? 1 : 0; }   // headless HUD layout test (hud_layout_test.cpp)
     if (cmdline && strstr(cmdline, "--upgradetest")) return runUpgradeTests(*this) ? 1 : 0;   // headless weapon upgrade test (upgrade_test.cpp)
+    if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--nuketowntest")) { extern int runNuketownTests(Game&); return runNuketownTests(*this) ? 1 : 0; }   // ELM COURT checks (nuketown_test.cpp)
     if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)
@@ -717,6 +736,13 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         return 1;
     }
     logLine("MW4 engine running %dx%d", width, height);
+    if (serverEnabled()) serverInit(*this);                      // dedicated server: host + deploy right away
+    if (cmdline) {                                               // internet play helpers: --pw <join password>, --password <host password>, --rdv ip:port
+        std::string c2 = cmdline;
+        auto val = [&](const char* k) { size_t p = c2.find(k); if (p == std::string::npos) return std::string(); size_t s0 = p + strlen(k), e = c2.find(' ', s0); return c2.substr(s0, e == std::string::npos ? std::string::npos : e - s0); };
+        if (!val("--pw ").empty()) net.setJoinPassword(val("--pw "));
+        if (!serverEnabled() && !val("--password ").empty()) net.setPassword(val("--password "));
+    }
 
     while (running) {
         MSG msg;
@@ -744,8 +770,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         }
         gfxperf::pushFrame(dt * 1000.0f);
         if (!benchTick(dt)) { running = false; break; }
+        { extern void padFrame(Game&, float); padFrame(*this, dt); }   // XInput controller -> inputKey / mouse deltas (pad.cpp)
         update(dt);
-        render();
+        { extern void tutorialFrame(Game&, float); tutorialFrame(*this, dt); }   // guided tutorial steps + target dummies (tutorial_game.cpp), only on the TRAINING GROUNDS map
+        if (serverEnabled()) { serverTick(*this, dt); Sleep(4); } else render();   // dedicated server (server.cpp): simulate only, never draw
         gfxperf::frameEnd();
 
         // dynamic-resolution governor: keep ~60 fps by lowering the internal render scale when frames run long
@@ -792,7 +820,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             running = false;
         }
 
-        SwapBuffers(hdc);
+        if (!serverEnabled()) SwapBuffers(hdc);
         frameNo++;
 
         for (int i = 0; i < 256; i++) pressed[i] = false;

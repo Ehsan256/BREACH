@@ -4,6 +4,9 @@
 #include <string>
 #include <functional>
 #include <vector>
+#include <map>
+#include <cstdint>
+#include "netx.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
@@ -112,6 +115,7 @@ struct NetPlayer {
     int ping = -1;                                         // round trip to the host in ms (0 for the host itself, -1 unknown)
     int attach = 0;                                        // packAttach() of the current weapon (weapon_logic.h), 0 from older peers
     int skin = 0;                                          // operator skin (settings.h: SKIN_COUNT), shared via "SK" messages
+    int level = 1, title = 0, emblem = 0, charm = -1;      // profile identity (progression.h), shared via "LV" messages
     sockaddr_in addr{};      // host side: where this remote player's packets come from
 };
 
@@ -144,6 +148,8 @@ std::string netEncodeB(const NetBot& b);
 // Packs `lines` into datagrams of at most maxBytes, each starting with `header` (if any), lines separated by newlines.
 std::vector<std::string> netPackLines(const std::vector<std::string>& lines, const std::string& header, size_t maxBytes = 1000);
 
+extern bool g_netNeedPassword;   // net.cpp: the last join was refused with AUTH and no password was set
+
 class Net {
 public:
     bool host(int port, bool coop, int mapId, const std::string& name);
@@ -156,6 +162,9 @@ public:
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
+    void setLocalIdent(int level, int title, int emblem, int charm);    // shared via "LV" messages (level / title in lobby + scoreboard)
+    void sendToPlayer(int id, const std::string& line);                 // host -> one client, reliable (killcam data)
+    std::vector<std::string> evKc;                                      // client: "KC" killcam lines from the host (bounded)
     void sendBots(const std::vector<NetBot>& b);
     void sendMatch(NetMatch m, bool reliable);                         // host -> clients; stamps m.seq
     int peersJoinedCount() const { return m_joinedTotal; }              // host: grows with every new client (send the match state at once)
@@ -178,6 +187,39 @@ public:
     void sendPickupGone(int id, int exceptPlayer);                   // host -> clients, reliable
     void sendPickupGrant(int playerId, int id);                      // host -> one client, reliable
     void claimPickup(int id);                                        // client -> host, reliable
+    // ---- extras (netx.h): password / kick / ban / ready-up / vote / rendezvous / lag compensation / voice / map rotation
+    void setPassword(const std::string& pw) { m_password = upperPw(pw); }       // host: "" = open lobby. Clients prove knowledge via sha256(nonce:pw), the password never travels in clear
+    bool locked() const { return !m_password.empty(); }
+    void setJoinPassword(const std::string& pw) { m_joinPw = upperPw(pw); }     // client: used when the host answers HELLO with AUTH
+    void setMaxPlayers(int n) { m_maxPlayers = n < 2 ? 2 : (n > NET_MAX_PLAYERS ? NET_MAX_PLAYERS : n); }
+    int maxPlayers() const { return m_maxPlayers; }
+    bool kick(int playerId, bool ban, const std::string& reason);      // host: tell the client, drop it (ban = also refuse its IP). false = no such remote player
+    NetBanList bans;                                                   // host: banned IPv4 addresses
+    NetLobbyCtl lobbyCtl;                                              // host: ready flags, countdown, votes (synced from the roster every update)
+    struct LobbyRep { int countdownDs = -1, winner = -1, ready = 0, total = 0; std::vector<int> votes; bool fresh = false; } repLobby;   // client: newest "LSTA"
+    void lobbySetReady(bool r);                                        // local player: host sets it directly, client sends "LRDY"
+    void lobbyVote(int mapIdx);                                        // local player votes for lobbyCtl.maps[mapIdx]
+    void announceNextMap(int mapId);                                   // host -> clients (reliable "NM"): the server is switching maps, rejoin
+    int evNextMap = -1;                                                // client: map id announced by the host (-1 none), consumed by game_net.cpp
+    std::string kickedText;                                            // client: set when the host kicked / banned us
+    std::string hostAddrText() const;                                  // client: "a.b.c.d" of the host (for the automatic rejoin)
+    int hostPort() const;
+    // rendezvous (tools/rendezvous.cpp): a host registers itself; a client joins through the server and both punch the NAT
+    void setRendezvous(const std::string& ip, int port) { m_rdvOn = !ip.empty(); if (m_rdvOn) { m_rdvAddr = rdvAddrOf(ip, port); } m_rdvT = 0; }
+    void beginJoinRdv(const std::string& rdvIp, int rdvPort, const std::string& hostAddr, const std::string& name);
+    int rdvRegistrations() const { return m_rdvSent; }
+    // lag compensation (host): per player position history, hitscan hits get a plausibility check against the rewound position
+    void setLagComp(bool on) { m_lagComp = on; }
+    bool rewindPos(int playerId, float secondsAgo, float& x, float& y, float& z) const;
+    int lagCompChecked = 0, lagCompRejected = 0;
+    // voice chat relay (voice.h): client -> host "VC ch seq b64", host -> clients "VC ch seq b64 src". Frames land in evVoice.
+    struct EvVoice { int src = 0, ch = 0; uint32_t seq = 0; std::vector<uint8_t> frame; };
+    std::vector<EvVoice> evVoice;                                      // bounded
+    void sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame);   // local talker
+    int voiceDropped = 0, voiceRelayed = 0;                            // host counters (rate limit / relay)
+    static std::string upperPw(std::string s) { for (auto& c : s) if (c >= 'a' && c <= 'z') c = (char)(c - 32); return s; }   // passwords are case-insensitive (the menu keyboard only types capitals)
+    static sockaddr_in rdvAddrOf(const std::string& ip, int port);
+
     NetStats stats() const;
     // lobby browser (lobby.h): the host keeps the body of its "LI" info packet here and answers "LQ <proto> <token>" with "LI <token> <body>"
     void setLobbyBody(const std::string& b) { m_lobbyBody = b; }
@@ -230,6 +272,11 @@ public:
     void sendRevive(const std::string& line, bool reliable);
     void sendReviveHold(int target, bool on);
     void sendPvp(const std::string& line, bool reliable);   // host -> all clients
+    // extra modes (modes.h): client -> host "MI ..." input lines (hold E, streak key); host: hit on a player from a sentry
+    struct EvModeIn { int player = 0; std::string line; };
+    std::vector<EvModeIn> evModeIn;                  // host: MI lines from clients (bounded)
+    void sendModeInput(const std::string& line);     // client -> host, reliable
+    void hostInjectHit(int shooter, int target, float dmg);   // host: apply a server-side hit through the normal HP path
     void setFfa(bool on) { m_ffa = on; }             // free-for-all: team tags do not protect from friendly hits
     std::vector<NetEvent> evReliable;                // client: nuke / death / wave events (bounded)
     std::vector<NetDrop> evDrops;                    // client: drop spawn / refresh / remove / picked events
@@ -288,6 +335,7 @@ private:
     int m_localWeapon = 0, m_localKills = 0, m_localDeaths = 0;
     int m_localStats[4] = {0, 0, 0, 0};
     int m_skin = 0;                   // operator skin pushed with the "SK" messages (settings.h: SKIN_COUNT)
+    int m_ident[4] = {1, 0, 0, -1};   // level, title, emblem, charm pushed with the "LV" messages
     int m_ping = -1;                  // client: smoothed round trip to the host (ms)
     float m_statT = 0, m_pingT = 0;
     std::vector<NetPlayer> m_players;
@@ -309,5 +357,19 @@ private:
     float m_winT = 0;
     NetStats m_stats;
     std::string m_lobbyBody;
+    // extras state
+    std::string m_password, m_joinPw, m_secret = "breach", m_authNonce;
+    int m_maxPlayers = NET_MAX_PLAYERS;
+    std::map<unsigned, std::pair<float, int>> m_pwFail;      // host: ip -> (window start, failed attempts)
+    float m_lobbyT = 0;
+    bool m_rdvOn = false; sockaddr_in m_rdvAddr{}; float m_rdvT = 0; int m_rdvSent = 0;
+    std::string m_rdvHostTarget;                             // client phase 3: "ip:port" asked of the rendezvous server
+    bool m_lagComp = true;
+    std::map<int, NetLagHist> m_hist;
+    struct VoiceRate { float tokens = 8, last = -1; };
+    std::map<int, VoiceRate> m_voiceRate;
+    void recordHistory(float now);
+    bool lagCompAccept(NetPlayer* sp, NetPlayer* tp, float now);
+    void relayVoice(const std::string& line, int srcId, int ch, const sockaddr_in* except);
     std::vector<sockaddr_in> m_bcastExtra;   // per-adapter subnet broadcasts (a.b.c.255)
 };

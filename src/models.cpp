@@ -482,6 +482,7 @@ struct Ctl {
     bool zombie = false;
     float S = 1.0f, swingT = 0, spin = 0;
     float slope = 0, crouch = 0, reload = -1.0f;   // ground slope (rise/run), soldier crouch 0..1, reload progress 0..1 (-1 = none)
+    float thr = -1.0f;   /* soldier grenade throw progress 0..1 (-1 none; enemy_grenade.cpp) */
     float reach = 0, hdY = 0, hdP = 0, spY = 0, swP = -1.0f, rise = 1.0f;   // spring-smoothed zombie arm raise, head / spine lag, melee swing progress (-1 = none), rise-from-ground 0..1
 };
 
@@ -513,6 +514,7 @@ Ctl makeCtl(const Enemy& e, float time) {
     if (e.zombie && (e.zKind == ZK_EXPLODER || e.zKind == ZK_VOLATILE)) c.S *= 1.0f + 0.30f * clampf(e.swell, 0.0f, 1.0f);   // swells before the blast
     c.swingT = e.swingT; c.spin = e.spinT;
     c.slope = e.animSlope; c.crouch = e.animCrouch; c.reload = e.animReloadT > 0.0f ? clampf(1.0f - e.animReloadT / 1.5f, 0.0f, 1.0f) : -1.0f;
+    c.thr = (e.animThrowT > 0.0f && !e.zombie) ? clampf(1.0f - e.animThrowT / 0.95f, 0.0f, 1.0f) : -1.0f;
     c.reach = e.animReach; c.hdY = e.animHdY; c.hdP = e.animHdP; c.spY = e.animSpY;
     c.swP = (e.swingT > 0.0f && e.animSwMax > 0.01f) ? clampf(1.0f - e.swingT / e.animSwMax, 0.0f, 1.0f) : -1.0f;
     if (e.zombie && e.alive && (!e.passive || e.reaction > 90.0f) && e.animAge < 1.1f) c.rise = clampf(e.animAge / 1.1f, 0.0f, 1.0f);
@@ -693,6 +695,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float aim = c.dead ? 0.0f : c.aim;
     float reloadW = 0.0f;                  // reload gesture: weapon drops a little, the support hand goes to the belt for a fresh magazine and returns
     if (!c.dead && !c.zombie && c.reload >= 0.0f) { float r = c.reload; reloadW = r < 0.25f ? ease(r / 0.25f) : (r < 0.70f ? 1.0f : 1.0f - ease((r - 0.70f) / 0.30f)); aim *= 1.0f - 0.55f * reloadW; }
+    float throwW = 0.0f;                   // grenade throw: weapon lowers, the support hand pulls the pin, winds up overhead and lobs
+    if (!c.dead && !c.zombie && c.thr >= 0.0f) { float r = c.thr; throwW = r < 0.15f ? ease(r / 0.15f) : (r < 0.80f ? 1.0f : 1.0f - ease((r - 0.80f) / 0.20f)); aim *= 1.0f - 0.5f * throwW; }
     float ph = c.phase;
     float s = std::sin(ph), co = std::cos(ph);
     float time2 = c.time;
@@ -981,9 +985,9 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             if (c.zk == ZK_ANCHOR || c.zk == ZK_SHAMBLER) rr = side == 0 ? rr : clampf(rr * (0.55f + 0.45f * zr2), 0.0f, 1.0f);
             // all targets are offsets from the shoulder (pelvis-frame axes): the arm never folds into the shoulder, so the 2-bone IK stays well conditioned and the elbow never flips
             const Vec3 shL = torsoL.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
-            float dx = sg * (0.02f + 0.10f * zp.splay + 0.03f * (side == 0 ? zr1 : zr0));
-            Vec3 hang = shL + Vec3(dx, -0.46f - 0.03f * zr2, 0.03f + 0.10f * zp.swing * amp * std::sin(ph + ps));
-            Vec3 reachP = shL + Vec3(dx * 0.4f - sg * 0.04f, zp.hand + 0.06f * (zr3 - 0.5f), -0.50f - 0.04f * zr2);
+            float dx = sg * (0.015f + 0.045f * zp.splay + 0.03f * (side == 0 ? zr1 : zr0));
+            Vec3 hang = shL + Vec3(dx, -0.43f - 0.03f * zr2, 0.03f + 0.10f * zp.swing * amp * std::sin(ph + ps));
+            Vec3 reachP = shL + Vec3(dx * 0.25f - sg * 0.10f, zp.hand + 0.06f * (zr3 - 0.5f), -0.44f - 0.04f * zr2);   // hands forward and IN (elbows stay bent, the pair reads narrow from the front)
             Vec3 hp3 = lerp(hang, reachP, rr);
             hp3.z += zp.swing * amp * 0.9f * std::sin(ph + ps) * (1.0f - 0.7f * rr);       // arm swing
             hp3.y += 0.10f * zp.swing * amp * std::max(0.0f, std::cos(ph + ps)) + 0.012f * std::sin(c.time * 3.1f + c.seed * 5.0f + ps);
@@ -1009,6 +1013,14 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         }
         if (reloadW > 0.0f && side == 1 && !gd.knife && !c.zombie)
             grip = lerp(grip, torsoM.transformPoint(Vec3(-0.12f, 0.02f + 0.04f * std::sin(c.time * 14.0f) * reloadW, -0.20f)), reloadW);
+        if (throwW > 0.0f && side == 1 && !gd.knife && !c.zombie) {
+            float r = c.thr; Vec3 tp;
+            if (r < 0.30f)      tp = Vec3(-0.10f, 0.10f, -0.22f);                                                       // pin at the chest
+            else if (r < 0.55f) tp = lerp(Vec3(-0.10f, 0.10f, -0.22f), Vec3(-0.16f, 0.52f, 0.20f), ease((r - 0.30f) / 0.25f));   // wind back overhead
+            else if (r < 0.72f) tp = lerp(Vec3(-0.16f, 0.52f, 0.20f), Vec3(-0.06f, 0.36f, -0.62f), ease((r - 0.55f) / 0.17f));   // lob forward
+            else                tp = lerp(Vec3(-0.06f, 0.36f, -0.62f), Vec3(-0.10f, 0.10f, -0.22f), ease((r - 0.72f) / 0.28f));
+            grip = lerp(grip, torsoM.transformPoint(tp), throwW);
+        }
         Vec3 target = grip;
         if (c.dead) {
             float w = ease(tD / 0.5f);

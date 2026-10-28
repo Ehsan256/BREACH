@@ -127,7 +127,12 @@ void Game::spawnZombie() {
         if (forced >= 0) kind = clampInt(forced, 0, ZK_COUNT - 1);
         else if (forced == -1) kind = cycle++ % ZK_COUNT;
     }
-    enemies.push_back(makeZombie(kind, p));
+    {
+        Enemy z = makeZombie(kind, p);
+        extern bool zombieMaybeScreamer(Game&, Enemy&);
+        zombieMaybeScreamer(*this, z);               // zombie_boss.cpp: wave 4+, ~4.5 % of plain shamblers become screamers
+        enemies.push_back(z);
+    }
 }
 
 void Game::zombieThink(Enemy& e, float dt) {
@@ -172,6 +177,10 @@ void Game::zombieThink(Enemy& e, float dt) {
             e.wdPos = e.pos; e.wdT = 0.0f;
         }
     }
+
+    struct RageScope { Enemy& en; float sp; ~RageScope() { en.speed = sp; } } rageScope{e, e.speed};   // scream rage (zombie_boss.cpp): speed x1.35 for this tick only
+    if (e.rageT > 0.0f) { e.rageT -= dt; e.speed *= 1.35f; }
+    { extern bool zombieVariantThink(Game&, Enemy&, float, const Vec3&, float); if (e.zVariant && zombieVariantThink(*this, e, dt, tpos, dist)) return; }   // screamer
 
     if (e.zKind >= ZK_SPITTER) {
         zombieSpecialThink(e, dt, tpos, localTarget, dist);

@@ -79,3 +79,12 @@ Fixed-pose screenshots (`--demo --static --freecam ... --shot`, 1280x720, 5 maps
 ## Not done in this pass
 
 Items of the plan that were out of reach for a measured pass: GPU skinning / enemy merge (draw count per enemy is still 31, only culled), level chunk culling, UBO of per-frame constants, static shadow cache, texture compression, particle atlas, baked AO. The point-light cap per tier, matcap / gun materials and the other visual items of sections C-E are untouched.
+
+## Wave 2 (gfx agent): baked AO, weather, FSR gate, chunking experiment
+
+Measured on a busy shared PC (other agents building/running), 1080p MEDIUM 0.85, `--bench` maps 0-4; **wall ms were too noisy to compare (p95 12 -> 40 ms between identical runs), GPU pass ms are the usable signal**.
+
+- **Baked contact AO** (`level_bake.cpp`, called from `LevelKit::finish`): triangles longer than 3 m that lie within 1.4 m of a collider (or a wall near the ground) are split (max 3 levels), then every vertex colour is multiplied by an analytic box-distance occlusion (max -42 %, skips its own surface, MAT_WHITE/emissive untouched). Render uses the split+AO copy for the depth pre-pass and colour pass; the **shadow pass keeps the plain meshes**. Bake cost per map 10-70 ms (typ. 30-60), verts 250K -> 450K on street. Triangles +18-24 % (677K -> 800K street). World pass GPU +0.0 to +1.3 ms (noisy; map 0 3.40 -> 3.90 best-of-2). `MW4_NOAO=1` disables for A/B. The PCF loop was NOT reduced (no baked sun visibility yet).
+- **Chunk culling**: implemented (28 m cells per material, AABB frustum test, `MW4_CHUNK=1`) but **measured worse on the bench maps** (draws 517 -> 708, no triangle reduction, shadow pass 0.87 -> 1.24 ms), so it is **off by default**. Enemy draw merge (31 -> 12) was not attempted.
+- **Weather** (`weather.cpp`, keyed by `MapDef::key`): rain (street, dock, oldquarter), snow (night, summit), dust (desert, rust, nuketown), wet-surface specular up / roughness down, fog multiplier per map. Screen-space additive overlay, 1/2/3 layers for MEDIUM/HIGH/ULTRA, off on LOW or when render scale < 0.7. Cost about +0.4 ms (fx pass 0.08 -> 0.5 ms) on weather maps. `MW4_WEATHER=0` off, `=1` forces rain.
+- **Upscale pass**: `post.upscaleOn` now turns on automatically when render scale < 0.84 (off again above 0.87); the composite sharpening is skipped while it is on (no double sharpen). `MW4_FSR=0/1` forces. Cost not separately measured (previous estimate about 1 ms at 1080p).

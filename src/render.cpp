@@ -1702,7 +1702,7 @@ void PostPipeline::end(const Vec4& grade, const Vec3& vignetteColor, float vigne
     compositeShader.set2f("uSceneScale", (float)rw / fw, (float)rh / fh);
     compositeShader.set2f("uSceneMax", (rw - 0.5f) / fw, (rh - 0.5f) / fh);
     compositeShader.set2f("uBloomScale", rwL[first] / (float)bloomW[first], rhL[first] / (float)bloomH[first]);
-    compositeShader.set1f("uSharp", (rw < ow - 2 || rh < oh - 2) ? sharpen : (sharpenNative ? sharpen * 0.5f : 0.0f));   // upscaled / ULTRA output is sharpened inside the composite
+    compositeShader.set1f("uSharp", upscale ? 0.0f : ((rw < ow - 2 || rh < oh - 2) ? sharpen : (sharpenNative ? sharpen * 0.5f : 0.0f)));   // upscaled / ULTRA output is sharpened inside the composite
     postQuad(quadVao);
 
     if (upscale) {      // edge-adaptive upscale: bilinear + contrast-adaptive sharpening (FSR1-style, one cheap pass)
