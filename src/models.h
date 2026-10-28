@@ -1,5 +1,5 @@
 #pragma once
-// Procedural character + weapon models (smooth, organic shapes). See models.cpp / models_weapons.cpp.
+// Articulated character and weapon models, including imported operator anatomy.
 #include "render.h"
 #include "math.h"
 #include <functional>
@@ -48,6 +48,10 @@ void enemyEmitParts(const Enemy& e, float time, bool faceFallback,
 Mat4 enemyHeadMatrix(const Enemy& e, float time);   // transform for curved face meshes (head-local space)
 void enemyDrawMesh(int id);
 int enemyMeshSlot(int id);
+bool loadOperatorHead(MeshBuilder& mesh, int operatorId); // CPU import; also usable by headless asset checks
+bool loadOperatorUniformLimb(MeshBuilder& mesh, int bodyPart);
+GLuint operatorHeadTexture(int operatorId);
+GLuint operatorHeadTextureForMesh(int meshId);
 
 // Curved face patch wrapped on the head ellipsoid (head-local space), uv = given cell crop of the face sheet.
 void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1);

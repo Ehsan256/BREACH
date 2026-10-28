@@ -65,6 +65,8 @@ After a crash, `breach_crash.log` has the exception address and the last log lin
 
 ## Settings and release package
 
+Operators use anatomical 3D head and limb meshes, character-specific surface textures, and separate modeled headgear. Runtime assets live under `assets/operators/`; keep that directory in the package. Asset provenance and the export workflow are documented in `assets/operators/ASSET_SOURCES.md`.
+
 Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage numbers, auto reload) live in `breach.cfg` next to the exe
 (`key=value`, saved from the in-game Settings menu; delete it to reset). Code reads them through the global `g_set` (`src/settings.h`).
 Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row;

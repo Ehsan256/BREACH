@@ -1,9 +1,12 @@
 // Headless settings / key binding / input routing test.   Breach.exe --settingstest   (results in mw4.log, exit code = failures)
 #include "game.h"
+#include "models.h"
 #include "level_kit.h"
 #include "gfx_perf.h"
 
 #include <algorithm>
+#include <array>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -483,6 +486,59 @@ int Game::runSettingsTests() {
                restartId > 0 && menuId > 0 && asked && twoRows && cancelled && no && yes && endRow == (int)rows.size() - 1 && homeRow == 0 && wrapRow == (int)rows.size() - 1, buf);
         state = ST_PLAY; mu.confirm = 0; mute = savedMute;
         resetP();
+    }
+
+    {
+        bool imported=true, anatomical=true, unique=true;
+        std::vector<Vec3> first;
+        for(int op=0;op<SKIN_COUNT;op++) {
+            MeshBuilder mesh; bool ok=loadOperatorHead(mesh,op);
+            imported=imported && ok && mesh.vertices.size()>4000 && mesh.indices.size()>24000;
+            if(!ok) continue;
+            Vec3 lo(10,10,10),hi(-10,-10,-10);
+            float diff=0;
+            for(size_t i=0;i<mesh.vertices.size();i++) {
+                const auto& v=mesh.vertices[i];
+                lo.x=std::min(lo.x,v.pos.x); lo.y=std::min(lo.y,v.pos.y); lo.z=std::min(lo.z,v.pos.z);
+                hi.x=std::max(hi.x,v.pos.x); hi.y=std::max(hi.y,v.pos.y); hi.z=std::max(hi.z,v.pos.z);
+                anatomical=anatomical && std::isfinite(v.normal.x) && length2(v.normal)>.9f && v.uv.x>=0 && v.uv.x<=1 && v.uv.y>=0 && v.uv.y<=1;
+                if(op==0) first.push_back(v.pos);
+                else if(i<first.size()) diff+=length2(v.pos-first[i]);
+            }
+            anatomical=anatomical && hi.y-lo.y>.35f && hi.y-lo.y<.45f && hi.z-lo.z>.25f && hi.x-lo.x>.22f;
+            if(op>0) unique=unique && diff>.0001f;
+        }
+        report("operators: all four anatomical head assets load with full geometry",imported);
+        report("operators: head anatomy has finite normals, wrapped UVs and real facial depth",anatomical);
+        report("operators: four choices have distinct head geometry",unique);
+        bool clothes=true, closed=true;
+        const float lengths[]={.290f,.265f,.430f,.415f};
+        for(int part=2;part<=5;part++) {
+            MeshBuilder mesh; bool ok=loadOperatorUniformLimb(mesh,part);
+            clothes=clothes && ok && mesh.vertices.size()>100 && mesh.indices.size()>600;
+            if(!ok) continue;
+            float lo=1,hi=-1;
+            for(const auto& v:mesh.vertices){lo=std::min(lo,v.pos.y);hi=std::max(hi,v.pos.y);}
+            clothes=clothes && hi-lo>lengths[part-2]*.8f && hi-lo<lengths[part-2]*1.3f;
+            std::map<std::array<int,3>,int> welded;
+            std::vector<int> vertexIds;
+            for(const auto& v:mesh.vertices) {
+                std::array<int,3> key={(int)std::lround(v.pos.x*100000),(int)std::lround(v.pos.y*100000),(int)std::lround(v.pos.z*100000)};
+                auto found=welded.find(key);
+                if(found==welded.end()) found=welded.emplace(key,(int)welded.size()).first;
+                vertexIds.push_back(found->second);
+            }
+            std::map<std::pair<int,int>,int> edges;
+            for(size_t k=0;k<mesh.indices.size();k+=3) for(int j=0;j<3;j++) {
+                int a=vertexIds[mesh.indices[k+j]],b=vertexIds[mesh.indices[k+(j+1)%3]];
+                if(a>b) std::swap(a,b);
+                if(a!=b) edges[{a,b}]++;
+            }
+            for(const auto& edge:edges) closed=closed && edge.second==2;
+
+        }
+        report("operators: anatomical uniform segments fit the existing animated bone lengths",clothes);
+        report("operators: uniform surfaces have closed joints and no open seams",closed);
     }
 
     g_set = saved;

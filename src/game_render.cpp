@@ -553,7 +553,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         }
         float flash = e.hitFlash > 0.0f ? clampf(e.hitFlash / 0.12f, 0.0f, 1.0f) * 0.75f : 0.0f;
         bool dead = !e.alive;
-        int lastSlot = -1;      // the per-slot material uniforms are only re-sent when the part's slot changes
+        int lastSlot = -1;      // cache material and imported surface together
+        GLuint lastSurfaceTex = 0;
         drawEnemyParts(e, [&](const Mat4& m, int id) {
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.setMat4("uModel", m);
@@ -566,21 +567,30 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             if (e.zombie && (slot == SL_GUN || slot == SL_METAL || slot == SL_HELM)) return;   // no weapons or helmets on the dead
             if (farE && (slot == SL_GLOVE || slot == SL_METAL || slot == SL_GEAR)) return;      // sub-pixel bits of a far enemy
             sceneShader.setMat4("uModel", m);
-            if (slot != lastSlot) {
-                lastSlot = slot;
+            GLuint headTex = operatorHeadTextureForMesh(id);
+            bool cloth = e.operatorId >= 0 && (slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM);
+            GLuint surfaceTex = headTex ? headTex : (cloth ? texCamo.id : 0);
+            if (slot != lastSlot || surfaceTex != lastSurfaceTex) {
+                lastSlot = slot; lastSurfaceTex = surfaceTex;
+                sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
+                if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
+                sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
+                if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
+
                 // procedural skin grain / cloth weave: operators keep their existing slots, NPCs get the same subtle
                 // material break-up on skin and on the uniform / vest cloth (gear and metal stay flat-shaded)
                 int surf = 0;
                 if (slot == SL_SKIN) surf = 1;
                 else if (slot == SL_UNI || slot == SL_UNI2 || slot == SL_VEST) surf = 2;
                 if (e.operatorId >= 0 && slot != SL_ACCENT && slot != SL_SKIN) surf = 2;
+                if(headTex && slot==SL_HELM) surf=3;
                 sceneShader.set1i("uOperatorSurface", surf);
 
                 EnemySurface surface = enemySurfaceForSlot(slot);
                 sceneShader.set1f("uRoughness", surface.roughness);
                 sceneShader.set1f("uSpecular", surface.specular);
 
-                Vec3 col = look.col[slot];
+                Vec3 col = headTex ? Vec3(1,1,1) : look.col[slot];
                 if (dead) col = col * 0.72f;
                 if (flash > 0.0f && slot != SL_METAL && slot != SL_GUN) col = lerp(col, Vec3(0.95f, 0.22f, 0.16f), flash);
                 sceneShader.set3f("uBaseColor", col);
@@ -589,6 +599,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         });
     }
 
+    sceneShader.set1i("uUseTex",0);
+    sceneShader.set1i("uUseNormal",0);
     sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
     sceneShader.set1f("uRoughness", 0.88f);

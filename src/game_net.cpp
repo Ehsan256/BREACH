@@ -392,14 +392,23 @@ void Game::drawNetPlayers() {
                 return;
             }
             int slot = enemyMeshSlot(id);
-            sceneShader.set1i("uOperatorSurface", slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2));
+            GLuint headTex = operatorHeadTextureForMesh(id);
+            bool cloth = slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM;
+            GLuint surfaceTex=headTex ? headTex : (cloth ? texCamo.id : 0);
+            sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
+            if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
+            sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
+            if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
+
+            sceneShader.set1i("uOperatorSurface", headTex && slot==SL_HELM ? 3 : (slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2)));
             EnemySurface surface = enemySurfaceForSlot(slot);
             sceneShader.set1f("uRoughness", surface.roughness);
             sceneShader.set1f("uSpecular", surface.specular);
-            sceneShader.set3f("uBaseColor", look.col[slot]);
+            sceneShader.set3f("uBaseColor", headTex ? Vec3(1,1,1) : look.col[slot]);
             enemyDrawMesh(id);
         });
     }
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1i("uUseTex", 0);
+    sceneShader.set1i("uUseNormal", 0);
 }
