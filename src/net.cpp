@@ -1,3 +1,4 @@
+#include "weapon_roster.h"
 #define WIN32_LEAN_AND_MEAN
 #include "net.h"
 #include "settings.h"
@@ -795,7 +796,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     p->yaw = yaw; p->pitch = pitch;
     p->health = hp;
     p->alive = alive != 0;
-    p->weapon = wpn;
+    p->weapon = wpn >= 0 && wpn < WEAPON_COUNT ? wpn : 0;
     p->kills = k;
     p->deaths = d;
     if (nm[0] && m_role != NET_HOST) p->name = nm;   // host is the authority on (unique) names

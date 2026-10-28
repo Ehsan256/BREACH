@@ -196,7 +196,7 @@ int Game::runSettingsTests() {
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
         settingsLoadFrom(tmp);
         report("new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X",
-               rt && g_set.primary == 9 && g_set.key[ACT_WEAPON_MENU] == 'X');
+               rt && g_set.primary == WEAPON_COUNT - 1 && g_set.key[ACT_WEAPON_MENU] == 'X');
         DeleteFileA(tmp.c_str());
     }
 
@@ -268,11 +268,11 @@ int Game::runSettingsTests() {
         bool untouched = g_set.key[ACT_RELOAD] == 'R' && g_set.key[ACT_FORWARD] == 'W';
         int b2 = settingsBindKey(ACT_RELOAD, 'W', true);               // confirmed swap
         bool swapped = g_set.key[ACT_RELOAD] == 'W' && g_set.key[ACT_FORWARD] == 'R';
-        int b3 = settingsBindKey(ACT_JUMP, 'J', false);
+        int b3 = settingsBindKey(ACT_JUMP, 'K', false);
         int b4 = settingsBindKey(ACT_JUMP, VK_ESCAPE, true);
         snprintf(buf, sizeof buf, "conflict %d, warn %d, swap %d, free %d, reserved %d", c1, b1, b2, b3, b4);
         report("C9: a used key warns first (no change), swaps only when confirmed; free keys bind, reserved are refused",
-               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == 'J' && b4 == -2, buf);
+               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == 'K' && b4 == -2, buf);
         g_set = Settings();
         // through the real menu: first press warns, the same key again confirms (RID_KEY0 = 100 in menu.cpp). The menu saves breach.cfg: back it up and restore.
         std::string cfgBackup;

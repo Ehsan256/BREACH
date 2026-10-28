@@ -19,6 +19,10 @@ const ReloadProfile PROF_M320   = {0.30f, 0.25f, 0.25f, 0.08f, 0.12f, true,  0.0
 const ReloadProfile PROF_MP7    = {0.22f, 0.30f, 0.26f, 0.20f, 0.26f, false, 0.22f, 0.62f, 0.42f, false, 0};
 const ReloadProfile PROF_AK     = {0.24f, 0.30f, 0.26f, 0.20f, 0.40f, false, 0.22f, 0.62f, 0.42f, false, 0};
 const ReloadProfile PROF_DEAGLE = {0.22f, 0.30f, 0.28f, 0.20f, 0.30f, false, 0.22f, 0.62f, 0.40f, false, 0};
+const ReloadProfile PROF_SPECTRE = {0.18f, 0.30f, 0.30f, 0.22f, 0.32f, false, 0.18f, 0.56f, 0.62f, false, 0};
+const ReloadProfile PROF_BASTION = {0.26f, 0.28f, 0.26f, 0.10f, 0.10f, true, 0.20f, 0.62f, 0.65f, false, 0};
+const ReloadProfile PROF_THUNDER = {0.26f, 0.30f, 0.28f, 0.16f, 0.42f, false, 0.22f, 0.62f, 0.50f, false, 0};
+const ReloadProfile PROF_SANDSTORM = {0.24f, 0.30f, 0.26f, 0.20f, 0.48f, false, 0.22f, 0.62f, 0.50f, false, 0};
 const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
 
 float baseTime(int wi) { return WEAPONS[wi].reloadTime * upgReloadMul(wi); }       // upgrade.cpp: level shortens the reload
@@ -122,6 +126,10 @@ const ReloadProfile& reloadProfile(int wi) {
         case 7: return PROF_MP7;
         case 8: return PROF_AK;
         case 9: return PROF_DEAGLE;
+        case W_SPECTRE: return PROF_SPECTRE;
+        case W_BASTION: return PROF_BASTION;
+        case W_THUNDER: return PROF_THUNDER;
+        case W_SANDSTORM: return PROF_SANDSTORM;
         default: return PROF_M4;
     }
 }
@@ -207,13 +215,14 @@ float sprintFireDelay(int weaponIdx) {
         case 6: return 0.15f;     // launcher
         case 7: return 0.08f;     // MP7 (SMG)
         case 8: return 0.12f;     // AK (rifle)
+        case W_SPECTRE: return 0.10f; case W_BASTION: return 0.24f; case W_THUNDER: return 0.16f; case W_SANDSTORM: return 0.32f;
         case 9: return 0.10f;     // deagle
         default: return 0.0f;
     }
 }
 
 int weaponStockOptic(int w) {
-    switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 7: return OPT_REDDOT; default: return OPT_IRON; }
+    switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
 }
 
 int weaponOpticMask(int w) {
@@ -283,6 +292,10 @@ BloomRow bloomRow(int w) {
         case 6: return {0.30f, 0.60f, 0.5f};      // M320
         case 7: return {0.22f, 1.40f, 1.5f};      // MP7
         case 8: return {0.28f, 1.30f, 1.2f};      // AK
+        case W_SPECTRE: return {0.16f, 0.90f, 1.6f};
+        case W_BASTION: return {0.28f, 1.90f, 1.0f};
+        case W_THUNDER: return {0.65f, 1.60f, 1.2f};
+        case W_SANDSTORM: return {1.50f, 2.80f, 1.0f};
         case 9: return {0.70f, 1.80f, 1.5f};      // Deagle
         default: return {0, 0, 1.0f};
     }
@@ -298,6 +311,7 @@ float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBlo
 float weaponAdsSettleTime(int w) {
     switch (w) {
         case 1: return 0.18f; case 2: return 0.28f; case 3: return 0.28f; case 5: return 0.26f;
+        case W_SPECTRE: return 0.20f; case W_BASTION: return 0.32f; case W_THUNDER: return 0.25f; case W_SANDSTORM: return 0.35f;
         case 6: return 0.30f; case 7: return 0.17f; case 9: return 0.14f; default: return 0.22f;
     }
 }
@@ -427,6 +441,10 @@ EjectProfile weaponEjectProfile(int w) {
         case 6: return {EJ_ON_OPEN, 0.7f, 0.5f, 0.0f, 3.0f};      // break-open: the 40mm case drops when the breech opens
         case 7: return {EJ_ON_FIRE, 2.4f, 1.4f, 0.5f, 14.0f};     // SMG throws cases forward-right
         case 8: return {EJ_ON_FIRE, 3.6f, 2.2f, 0.0f, 9.0f};
+        case W_SPECTRE: return {EJ_ON_FIRE, 2.4f, 1.6f, 0.0f, 10.0f};
+        case W_BASTION: return {EJ_ON_FIRE, 3.2f, 1.2f, 0.0f, 8.0f};
+        case W_THUNDER: return {EJ_ON_FIRE, 2.8f, 2.2f, 0.0f, 8.0f};
+        case W_SANDSTORM: return {EJ_ON_FIRE, 3.5f, 2.4f, 0.0f, 7.0f};
         case 9: return {EJ_ON_FIRE, 3.4f, 2.6f, 0.0f, 12.0f};
         default: return {EJ_NONE, 0, 0, 0, 0};
     }

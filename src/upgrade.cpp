@@ -197,6 +197,7 @@ void Game::upgMessage(const std::string& m, bool ok) { upg.msg = m; upg.msgOk = 
 
 // Buy from the menu / auto-upgrade. Solo and host spend at once; a client sends a reliable request and waits for the host's reply.
 bool Game::upgBuy(int w, int kind) {
+    if(kind==UK_LEVEL && !operatorCanUseWeapon(w,g_set.skin)) { upgMessage("THIS SIGNATURE BELONGS TO ANOTHER OPERATOR",false); return false; }
     if (!upgActive()) { upgMessage("UPGRADES ARE ONLY AVAILABLE IN WAVE MODES", false); return false; }
     const bool armorFull = player.armor >= ARMOR_MAX - 0.5f;
     if (net.active() && !net.isHost()) {
@@ -292,8 +293,13 @@ void Game::upgUpdate(float dt) {
     while (wheelQueue != 0) { step += wheelQueue > 0 ? -1 : 1; wheelQueue += wheelQueue > 0 ? -1 : 1; }
     if (pressed[VK_UP]) step--;
     if (pressed[VK_DOWN]) step++;
-    if (step) { upg.sel = ((upg.sel + step) % ROWS + ROWS) % ROWS; audio.play(SND_UI_HOVER, 0.30f); }
-    for (int i = 0; i < WEAPON_COUNT; i++) {              // number keys pick a weapon row and never switch the gun while the menu is open
+    if (step) {
+        for(int n=0;n<std::abs(step);n++) do { upg.sel=(upg.sel+(step<0?-1:1)+ROWS)%ROWS; }
+            while(upg.sel<WEAPON_COUNT && !operatorCanUseWeapon(upg.sel,g_set.skin));
+        audio.play(SND_UI_HOVER,.30f);
+    }
+    if(actPressed(ACT_SIGNATURE)) { upg.sel=signatureWeapon(g_set.skin); pressed[g_set.key[ACT_SIGNATURE]]=false; }
+    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) {              // number keys pick a weapon row and never switch the gun while the menu is open
         int vk = i < 9 ? '1' + i : '0';
         if (pressed[vk]) { upg.sel = i; pressed[vk] = false; audio.play(SND_UI_HOVER, 0.30f); }
     }
@@ -343,16 +349,17 @@ void Game::upgDraw() {
     snprintf(b, sizeof(b), "[O] AUTO-UPGRADE: %s", g_set.autoUpgrade ? "ON" : "OFF");
     hud.text(fontSmall, px + pw - 18 * us - fontSmall.measure(b, 0.46f * us), py + 54 * us, 0.46f * us, g_set.autoUpgrade ? cGreen : cDim, b);
 
-    const int ROWS = WEAPON_COUNT + 2;
+    const int ROWS = STANDARD_WEAPON_COUNT + 3;
     const float top = py + 96 * us, listW = pw * 0.46f, rh = (ph - 96 * us - 50 * us) / (float)ROWS;
-    for (int i = 0; i < ROWS; i++) {
-        float y = top + i * rh;
+    for (int row=0;row<ROWS;row++) {
+        int i=row<=STANDARD_WEAPON_COUNT ? operatorWeaponRow(row,g_set.skin) : WEAPON_COUNT+row-STANDARD_WEAPON_COUNT-1;
+        float y=top+row*rh;
         bool sel = i == upg.sel;
         if (sel) hud.rect(px + 8 * us, y, listW, rh - 2, Vec4(0.95f, 0.62f, 0.24f, 0.22f));
         std::string name; int cost = 0; bool isMax = false; int L = 0; bool afford;
         if (i < WEAPON_COUNT) {
             name = WEAPONS[i].name; L = g_upgLocal.lvl[i]; isMax = L >= UPG_MAX_LEVEL; cost = isMax ? 0 : upgCost(i, L + 1);
-            snprintf(b, sizeof(b), "%d", (i + 1) % 10);
+            if(isSignatureWeapon(i)) snprintf(b,sizeof(b),"%s",keyName(g_set.key[ACT_SIGNATURE]).c_str()); else snprintf(b, sizeof(b), "%d", (i + 1) % 10);
             hud.text(fontSmall, px + 14 * us, y + 2 * us, 0.40f * us, cDim, b);
         } else if (i == WEAPON_COUNT) { name = "AMMO REFILL (ALL GUNS)"; cost = upgAmmoCost(); }
         else { name = "ARMOR +50"; cost = upgArmorCost(); }

@@ -146,7 +146,7 @@ void Game::deploy() {
         }
         player.pos = playerSpawn;
     }
-    if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) curWeapon = startWeapon;
+    if (operatorCanUseWeapon(startWeapon, g_set.skin)) curWeapon = startWeapon;
     progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
@@ -617,6 +617,12 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
+    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) {
+        if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
+        curWeapon = 0; lastWeapon = 0; actQueue = ActionQueue();
+        aiming = false; adsT = scopeFade = 0; vm.poseValid = false;
+    }
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
 
@@ -687,10 +693,11 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
+    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
+    if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
-        if (lastWeapon < 0 || lastWeapon >= WEAPON_COUNT) lastWeapon = curWeapon;
-        switchWeapon(lastWeapon != curWeapon ? lastWeapon : (curWeapon + 1) % WEAPON_COUNT);
+        if (!operatorCanUseWeapon(lastWeapon, g_set.skin)) lastWeapon = curWeapon;
+        switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextOperatorWeapon(curWeapon, 1, g_set.skin));
     }
     // Mouse wheel: one notch per frame, queued in the WndProc so a fast flick lands on the right slot.
     // Up = next, down = previous, wrapping. The scoreboard / a menu owns the wheel while open.
@@ -700,7 +707,7 @@ void Game::updateWeapons(float dt) {
         if (weapons[curWeapon].switchTimer <= 0.0f) {
             int step = wheelQueue > 0 ? 1 : -1;
             wheelQueue -= step;
-            switchWeapon((curWeapon + step + WEAPON_COUNT) % WEAPON_COUNT);
+            switchWeapon(nextOperatorWeapon(curWeapon, step, g_set.skin));
         }
     } else if (wheelQueue != 0 && state != ST_PLAY) {
         wheelQueue = 0;
@@ -778,10 +785,11 @@ void Game::updateWeaponMenu(float dt) {
     if (pressed[VK_UP] || pressed['W']) step--;
     if (pressed[VK_DOWN] || pressed['S']) step++;
     if (step) {
-        wpnMenuSel = ((wpnMenuSel + step) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT;
+        for (int n = 0; n < std::abs(step); ++n) wpnMenuSel = nextOperatorWeapon(wpnMenuSel, step, g_set.skin);
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = i;      // number keys pick a slot
+    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = i;      // number keys pick a slot
+    if (actPressed(ACT_SIGNATURE)) wpnMenuSel = signatureWeapon(g_set.skin);
     bool equip = mousePressed[0] || pressed[VK_RETURN] || pressed[VK_SPACE];
     if (!xDown && !wpnMenuSticky) {                 // X released
         if (wpnMenuHold < 0.22f) wpnMenuSticky = true;      // a tap keeps the menu open
@@ -797,6 +805,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) return;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
 
@@ -823,9 +832,9 @@ void Game::tryFire() {
         return normalize(f + r * (std::cos(ang) * rad) + u * (std::sin(ang) * rad));
     };
 
-    const bool supp = w.suppressor && weaponCanSuppress(curWeapon);
-    const float supMul = supp ? SUPPRESSOR_DMG_MUL : 1.0f;
-    alertEnemies(ro, (curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (supp ? 0.5f : 1.0f));
+    const bool supp = curWeapon == W_SPECTRE || (w.suppressor && weaponCanSuppress(curWeapon));
+    const float supMul = supp && curWeapon != W_SPECTRE ? SUPPRESSOR_DMG_MUL : 1.0f;
+    alertEnemies(ro, (curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : (supp ? 0.5f : 1.0f)));
 
     // flash + tracer start at the real muzzle (viewmodel matrix); the bullets themselves are traced from the camera centre
     Vec3 muzzle, mdir = f;
@@ -1021,6 +1030,10 @@ void Game::tryFire() {
         else audio.play(id, vol, pan, pitch);
     };
     switch (curWeapon) {
+        case W_SPECTRE: shot(SND_RIFLE,.64f,.04f,.94f); break;
+        case W_BASTION: shot(SND_RIFLE,.92f,.04f,.72f); break;
+        case W_THUNDER: shot(SND_SHOTGUN,.95f,.04f,.86f); break;
+        case W_SANDSTORM: shot(SND_RIFLE,1.0f,.04f,.54f); audio.play(SND_BOUNCE,.24f,0,.65f); break;
         case 1: shot(SND_PISTOL, 0.72f, 0.04f); break;
         case 2: shot(SND_RIFLE, 0.58f, 0.04f); break;
         case 5: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
@@ -1390,7 +1403,7 @@ bool Game::fxRoom(int margin) const {
 
 void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
     const bool enemy = weapon < 0;
-    const bool supp = weapon == 7;                  // MP7 is the suppressed gun: dim flash, no cross
+    const bool supp = weapon == 7 || weapon == W_SPECTRE;                  // MP7 is the suppressed gun: dim flash, no cross
     float big = 1.0f;
     switch (weapon) {
         case 5: big = 1.7f; break;                  // 12 gauge: big flash

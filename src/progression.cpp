@@ -190,7 +190,7 @@ static void makeChallenges(unsigned seed, bool weekly, ChallengeDef out[3]) {
         else {
             c.kind = CH_WEAPON_KILLS;
             int guns[16], n = 0;
-            for (int i = 0; i < WEAPON_COUNT && n < 16; i++) if (WEAPONS[i].kind != 1) guns[n++] = i;
+            for (int i = 0; i < STANDARD_WEAPON_COUNT && n < 16; i++) if (WEAPONS[i].kind != 1) guns[n++] = i;
             c.param = guns[lcg(s) % (unsigned)n];
             c.target = (int)(pick(s, 15, 35, 5) * m);
         }

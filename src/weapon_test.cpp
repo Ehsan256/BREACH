@@ -671,12 +671,12 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: 10 weapons, new ones present", WEAPON_COUNT == 10 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: standard and signature weapons present", WEAPON_COUNT == 14 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
         bool finite = true; int badW = -1;
-        for (int wi = 0; wi < WEAPON_COUNT && finite; wi++) {
+        for (int wi = 0; wi < STANDARD_WEAPON_COUNT && finite; wi++) {
             for (int mode = 0; mode < 3 && finite; mode++) {
                 resetAll(); selectWeapon(wi); setAmmo(wi, mode == 1 ? 0 : WEAPONS[wi].magSize / 2, 200); tick(20);
                 if (mode == 0) mouseDown[1] = true;
@@ -692,9 +692,9 @@ int Game::runReloadTests() {
         }
         report("all 10 weapons: viewmodel matrices finite in idle / ADS / reload / sprint", finite, "bad weapon %d", badW);
 
-        // number keys: 1..9 and 0 select every weapon
+        // number keys: 1..9 and 0 keep the original ten slots
         bool keysOk = true;
-        for (int i = 0; i < WEAPON_COUNT; i++) {
+        for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) {
             resetAll(); selectWeapon(i == 0 ? 1 : 0);
             press(i < 9 ? (char)('1' + i) : '0'); tick(1);
             if (curWeapon != i) keysOk = false;
@@ -1046,11 +1046,11 @@ int Game::runReloadTests() {
         int down = curWeapon; tick(30);
         report("wheel up = next weapon, wheel down = previous", up == 1 && down == 0, "up %d down %d", up, down);
 
-        selectWeapon(WEAPON_COUNT - 1); tick(30); wheelTo(+1);
+        selectWeapon(signatureWeapon(g_set.skin)); tick(30); wheelTo(+1);
         int wrapUp = curWeapon; tick(30);
         selectWeapon(0); tick(30); wheelTo(-1);
         int wrapDown = curWeapon;
-        report("wheel wraps at both ends (9 -> 0 up, 0 -> 9 down)", wrapUp == 0 && wrapDown == WEAPON_COUNT - 1, "up %d down %d", wrapUp, wrapDown);
+        report("wheel wraps between the owned signature and slot 0", wrapUp == 0 && wrapDown == signatureWeapon(g_set.skin), "up %d down %d", wrapUp, wrapDown);
 
         selectWeapon(0); tick(30); wheelQueue = 5;
         for (int i = 0; i < 60 * 4; i++) tick(1);
@@ -1210,7 +1210,7 @@ int Game::runReloadTests() {
         int selAfter = wpnMenuSel; int gunDuring = curWeapon;
         tick(20); keys['X'] = false; tick(2);
         report("weapon menu: hold X opens it, the wheel drives the list (not the gun), releasing X equips the highlight",
-               opened && selAfter == 8 && gunDuring == 0 && curWeapon == 8 && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
+               opened && selAfter == 9 && gunDuring == 0 && curWeapon == 9 && !wpnMenuOpen, "sel %d gun %d now %d open %d", selAfter, gunDuring, curWeapon, wpnMenuOpen);
         resetAll(); selectWeapon(0); tick(30);
         keys['X'] = true; pressed['X'] = true; tick(1); keys['X'] = false; tick(3); bool sticky = wpnMenuOpen;
         pressed['S'] = true; tick(1); pressed['S'] = false; pressed[VK_RETURN] = true; tick(1);
@@ -1667,6 +1667,85 @@ int Game::runReloadTests() {
         report("B10 grenade-type key defaults to Y and has a name", settingsDefaultKey(ACT_GRENADE_TYPE) == 'Y' && std::string(actionName(ACT_GRENADE_TYPE)) == "GRENADE TYPE");
     }
 
+    // Signature regressions exercise the live input, reload, sight and firing paths.
+    // Keep these after the original firing tests so their seeded spread stays stable.
+    {
+        int savedSkin=g_set.skin, savedEnemyNetId=nextEnemyNetId;
+        bool owners=true,cycle=true;
+        for(int skin=0;skin<SKIN_COUNT;skin++) {
+            int seen[WEAPON_COUNT]={}, w=0;
+            for(int n=0;n<STANDARD_WEAPON_COUNT+1;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
+            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==signatureWeapon(skin);
+            for(int i=0;i<WEAPON_COUNT;i++) {
+                bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin);
+                owners &= operatorCanUseWeapon(i,skin)==allowed;
+                cycle &= seen[i]==(allowed?1:0);
+            }
+        }
+        report("signature: every operator exclusively owns one extra gun",owners);
+        report("signature: wheel cycles all ten standard guns and only the owner's signature",cycle);
+        report("signature: rebindable J action has a label",settingsDefaultKey(ACT_SIGNATURE)=='J' && std::string(actionName(ACT_SIGNATURE))=="SIGNATURE WEAPON");
+        for(int skin=0;skin<SKIN_COUNT;skin++) {
+            resetAll(); g_set.skin=skin; int wi=signatureWeapon(skin);
+            selectWeapon(0); tick(30); pressed[g_set.key[ACT_SIGNATURE]]=true; tick(30);
+            report("signature: action equips the selected operator's gun",curWeapon==wi,"operator %d weapon %d",skin,curWeapon);
+            int foreign=signatureWeapon((skin+1)%SKIN_COUNT); switchWeapon(foreign); tick(30);
+            report("signature: direct or queued foreign gun selection is refused",curWeapon==wi,"operator %d weapon %d",skin,curWeapon);
+            setAmmo(wi,0,WEAPONS[wi].magSize+7);
+            Run rr=fullReload(wi,DT);
+            report("signature: empty reload commits once and conserves ammunition",rr.changes==1 && rr.commitAfterIn && W(wi).mag==WEAPONS[wi].magSize && W(wi).reserve==7 && !W(wi).reloading,"weapon %d changes %d",wi,rr.changes);
+            setAmmo(wi,0,WEAPONS[wi].magSize+7); startReload(); tick(3); switchWeapon(1); tick(120);
+            report("signature: cancelled reload never creates ammunition",W(wi).mag==0 && W(wi).reserve==WEAPONS[wi].magSize+7,"weapon %d mag %d",wi,W(wi).mag);
+            selectWeapon(wi); setAmmo(wi,WEAPONS[wi].magSize,20); tick(30);
+            mouseDown[1]=true; tick(90);
+            float axis=wi==W_SANDSTORM?.170f:.145f;
+            Vec3 sight=vm.model.transformPoint(Vec3(0,axis,-.445f));
+            bool aligned=adsT>.99f && std::fabs(sight.x)<.003f && std::fabs(sight.y)<.003f;
+            report("signature: aim follows the modeled optic axis",aligned,"weapon %d offset x/y mm %d/%d",wi,(int)(sight.x*1000),(int)(sight.y*1000));
+            bool finite=true;
+            mouseDown[1]=false; setAmmo(wi,0,100); startReload();
+            for(int n=0;n<450;n++) { tick(1); for(int k=0;k<16;k++) finite &= std::isfinite(vm.model.m[k]) && std::isfinite(vm.handM.m[k]) && std::isfinite(vm.magM.m[k]); }
+            report("signature: animated gun, support hand and magazine remain finite",finite,"weapon %d",wi);
+            MeshBuilder mesh[VMM_COUNT]; buildSignatureComplete(wi,mesh); bool valid=true; size_t verts=0;
+            for(const auto& part:mesh) { verts+=part.vertices.size(); for(auto idx:part.indices) valid &= idx<part.vertices.size();
+                for(const auto& v:part.vertices) valid &= std::isfinite(v.pos.x) && std::isfinite(v.normal.x); }
+            report("signature: complete 3D model has valid body, magazine and action geometry",valid && verts>3000,"weapon %d vertices %d",wi,(int)verts);
+            auto blocked=[&](float x,float y) {
+                Vec3 origin(x,y,wi==W_SANDSTORM?-.30f:-.38f), dir(0,0,-1);
+                for(const auto& part:mesh) for(size_t i=0;i+2<part.indices.size();i+=3) {
+                    Vec3 a=part.vertices[part.indices[i]].pos, ab=part.vertices[part.indices[i+1]].pos-a, ac=part.vertices[part.indices[i+2]].pos-a;
+                    Vec3 p=cross(dir,ac); float d=dot(ab,p); if(std::fabs(d)<1e-9f) continue;
+                    Vec3 delta=origin-a; float u=dot(delta,p)/d; if(u<0||u>1) continue;
+                    Vec3 q=cross(delta,ab); float v=dot(dir,q)/d, t=dot(ac,q)/d;
+                    if(v>=0&&u+v<=1&&t>0&&t<.80f) return true;
+                } return false;
+            };
+            report("signature: optic aperture is open through centre and surrounding glass",!blocked(0,axis)&&!blocked(.018f,axis)&&!blocked(-.018f,axis)&&!blocked(0,axis+.018f)&&!blocked(0,axis-.018f),"weapon %d",wi);
+            std::vector<unsigned char> icon(192*96*4); report("signature: 3D arsenal thumbnail includes the new weapon",renderWeaponIcon(wi,192,96,icon.data())>300,"weapon %d",wi);
+            Enemy operatorModel; operatorModel.operatorId=skin;operatorModel.operatorWeapon=wi; operatorModel.passive=true;
+            int weaponParts=0; Mat4 worldGun;
+            enemyEmitParts(operatorModel,0,false,[&](const Mat4& m,int id) {
+                if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) {
+                    if((id-SIGNATURE_WORLD_ID)/3==skin) weaponParts++; worldGun=m;
+                }
+            });
+            Vec3 localMuzzle(0,.010f,wi==W_SANDSTORM?-1.855f:(wi==W_BASTION?-1.455f:(wi==W_THUNDER?-1.205f:-1.393f)));
+            float worldScale=length(worldGun.transformDir(Vec3(1,0,0)));
+            float expectedScale=(wi==W_SANDSTORM?.78f:.90f)*enemyLookForEnemy(operatorModel).bulk;
+            report("signature: operator emits the assigned gun with matching world muzzle and scale",weaponParts==3 && std::fabs(worldScale-expectedScale)<.001f && length(worldGun.transformPoint(localMuzzle)-enemyMuzzleWorld(operatorModel,0))<.006f,"weapon %d parts %d",wi,weaponParts);
+            // Real raycast into a durable target: pellet / rifle output and a single cartridge consumed.
+            resetAll(); g_set.skin=skin; selectWeapon(wi); colliders.clear();buildCollisionGrid();enemies.clear();
+            player.pos=Vec3(0,0,0);player.yaw=player.pitch=0; tick(60); mouseDown[1]=true; tick(90);
+            Enemy target=makeZombie(ZK_SHAMBLER,Vec3(0,0,-3));target.passive=true;target.health=target.maxHealth=100000;enemies.push_back(target);
+            int before=W(wi).mag; tryFire(); float dealt=100000-enemies[0].health;
+            report("signature: live shot damages a target and spends one round",dealt>=WEAPONS[wi].damage*.7f && W(wi).mag==before-1,"weapon %d damage %d",wi,(int)dealt);
+            g_set.skin=(skin+1)%SKIN_COUNT; tick(1);
+            report("signature: changing operator releases the previous signature",curWeapon==0 && operatorCanUseWeapon(curWeapon,g_set.skin),"operator %d weapon %d",g_set.skin,curWeapon);
+        }
+        UpgLevels lv, decoded; lv.lvl[W_SPECTRE]=2; lv.lvl[W_SANDSTORM]=5; int pid=0;
+        report("signature: extended upgrade table round-trips all new slots",upgDecodeLevels(upgEncodeLevels(3,lv).c_str(),pid,decoded) && pid==3 && decoded.lvl[W_SPECTRE]==2 && decoded.lvl[W_SANDSTORM]==5);
+        g_set.skin=savedSkin; nextEnemyNetId=savedEnemyNetId;
+    }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);
     return g_fail;

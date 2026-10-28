@@ -10,7 +10,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 5;     // 5: batched datagrams (newline-separated lines, "T <tick>" bot snapshot header), "BD"/"PX" reliable, hits/damage reliable. 4: reliable channel, "U*" pickups, "P" attachment
+static const int NET_PROTO = 6;     // 6: operator signature arsenal and 16-slot upgrade tables.     // 5: batched datagrams (newline-separated lines, "T <tick>" bot snapshot header), "BD"/"PX" reliable, hits/damage reliable. 4: reliable channel, "U*" pickups, "P" attachment
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.

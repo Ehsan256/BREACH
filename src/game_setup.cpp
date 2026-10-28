@@ -471,6 +471,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
+    g_set.skin = clampInt(numArg("--operator ",g_set.skin),0,SKIN_COUNT-1);
     faceArg = numArg("--face ", -1);
     gfxQuality = clampInt(numArg("--quality ", gfxQuality), 0, 3);
     { size_t ip = cmd.find("--ip "); if (ip != std::string::npos) { netChoice = 2; joinIp = cmd.substr(ip + 5, cmd.find(' ', ip + 5) == std::string::npos ? std::string::npos : cmd.find(' ', ip + 5) - ip - 5); } }
@@ -552,7 +553,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.pitch = 0.0f;
         weapons[0].mag = 30;
         weapons[0].reserve = 120;
-        if (startWeapon >= 0 && startWeapon < WEAPON_COUNT) {
+        if (operatorCanUseWeapon(startWeapon, g_set.skin)) {
             curWeapon = startWeapon;
             weapons[curWeapon].switchTimer = 0.0f;
             weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;
@@ -662,6 +663,8 @@ void Game::shutdown() {
     vmHandMesh.destroy();
     vmMagMesh.destroy();
     for (int w = 0; w < WEAPON_COUNT; w++) vmMag[w].destroy();
+    for(int i=0;i<SIGNATURE_COUNT;i++) { vmSignatureGlass[i].destroy(); if(signatureArt[i].id) glDeleteTextures(1,&signatureArt[i].id); }
+    vmBastionCover.destroy();
     vmHandG22.destroy();
     vmHandG22Sleeve.destroy();
     vmHandKR.destroy();

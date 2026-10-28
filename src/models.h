@@ -58,6 +58,14 @@ void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1);
 
 // Viewmodel pieces. b[] has VMM_COUNT builders (METAL, TAN, BLACK, GLOVE, SLEEVE).
 void buildWeaponModel(int which, MeshBuilder* b);
+void buildSignatureWeapon(int weapon, MeshBuilder* b);
+void buildSignatureMagazine(MeshBuilder& b, int weapon);
+void buildSignatureAction(MeshBuilder& b, int weapon);
+void buildSignatureGlass(MeshBuilder& b, int weapon);
+Vec3 signatureMagazineSeat(int weapon);
+void buildSignatureComplete(int weapon, MeshBuilder* b);
+void drawSignatureWorldMesh(int operatorId, int slot);
+static const int SIGNATURE_WORLD_ID = 80000;
 void buildViewHand(MeshBuilder& glove, MeshBuilder& sleeve);   // left hand fist (hole centre at origin, curls around Z) + camo sleeve
 void buildViewMag(MeshBuilder& b, int which);    // detachable magazine meshes (reload animation)
 void buildViewMagazine(MeshBuilder& b, int which);   // 0 M4 mag, 1 G22 mag, 2 M134 ammo box, 3 M24 rounds clip (each around its seated centre)

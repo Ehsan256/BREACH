@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "weapon_roster.h"
 
 #include <windows.h>
 #include <cstdio>
@@ -15,12 +16,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature"
 };
 
 void settingsSetVmPreset(int p) {
@@ -111,7 +112,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "damage_numbers")) g_set.showDamageNumbers = iv != 0;
         else if (!strcmp(k, "auto_reload")) g_set.autoReload = iv != 0;
         else if (!strcmp(k, "auto_upgrade")) g_set.autoUpgrade = iv != 0;
-        else if (!strcmp(k, "primary_weapon")) g_set.primary = clampI(iv, -1, 9);
+        else if (!strcmp(k, "primary_weapon")) g_set.primary = clampI(iv, -1, WEAPON_COUNT - 1);
         else if (!strcmp(k, "character_skin")) g_set.skin = clampI(iv, 0, SKIN_COUNT - 1);
         else {
             for (int a = 0; a < ACT_COUNT; a++)

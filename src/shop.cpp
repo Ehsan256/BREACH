@@ -32,11 +32,11 @@ int shopWallPrice(int w) {
         case 9: return 1800;   // Deagle
         default: break;        // minigun / katana / launcher: box only
     }
-    if (w >= 10 && w < WEAPON_COUNT && WEAPONS[w].kind == 0) return 1500;   // weapons added later: sold at a flat price
+    if (isSignatureWeapon(w)) return 0;   // signatures are issued by operator selection
     return 0;
 }
 int shopWallAmmoPrice(int w) { int p = shopWallPrice(w); return p > 0 ? std::max(50, (p / 2 / 50) * 50) : 0; }
-bool shopBoxEligible(int w) { return w >= 0 && w < WEAPON_COUNT && WEAPONS[w].kind != 1; }
+bool shopBoxEligible(int w) { return w >= 0 && w < STANDARD_WEAPON_COUNT && WEAPONS[w].kind != 1; }
 static uint32_t rngNext(uint32_t& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
 int shopBoxRoll(uint32_t& rng, int held, uint32_t owned) {
     int pool[32], n = 0;
