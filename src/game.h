@@ -197,6 +197,7 @@ extern const int HOST_MAX_PERIODIC_SPAWNS;
 extern const int HOST_BURST_DMG_N;
 extern const int HOST_BURST_DEATH_N;
 extern const float ANCHOR_ROOT_TIME;      // seconds the player stays rooted by a tendril
+static const float RESPAWN_WAIT = 3.0f;      // seconds of death screen before the respawn click unlocks (every mode)
 extern const float ANCHOR_IMMUNE_TIME;    // grace after a root ends (no perma-lock)
 extern const float ANCHOR_BREAK_FRAC;     // damage fraction of the anchor's max health that breaks the root early
 extern const float ANCHOR_CD_MIN;
@@ -584,6 +585,7 @@ private:
     void upgApplyLevels(const UpgLevels& nl);
     void upgGrant(int kind);
     void upgMessage(const std::string& m, bool ok);
+    bool reviveEnabled = false;                                         // no bleed-out / downed state: a death just waits RESPAWN_WAIT and respawns (tests switch the revive system back on)
     bool upgShopEnabled = false;                                        // the paid weapon-upgrade menu / pack-a-punch are gone: guns upgrade automatically (score milestones + waves)
     int gunScoreCarry = 0;                                              // score banked from earlier lives of this run (milestones count the run total)
     bool keepGunTier = false;                                           // set by the death -> redeploy path so resetGame keeps the earned gun tier

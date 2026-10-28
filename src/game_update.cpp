@@ -279,7 +279,7 @@ void Game::update(float dt) {
         }
         updateEnemies(dt);
         updateTimers(dt);
-        if (clicked && player.deathTimer > 1.3f && !reviveBlocksRespawn()) {
+        if (clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }

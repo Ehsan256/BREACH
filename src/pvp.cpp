@@ -524,6 +524,7 @@ void Game::pvpSpawnLocal() {
 void Game::pvpApplyLocalSpawn() {
     if (!pvpm.active || !pvpGrant) return;
     pvpGrant = false;
+    spawnShield = 5.0f;                 // 5 s spawn immunity in PvP too
     player.pos = pvpSpawn.pos;
     player.yaw = pvpSpawn.yaw;
 }

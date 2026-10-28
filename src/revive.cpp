@@ -87,7 +87,7 @@ void Game::reviveNetHost(float dt) {
         if (!p.alive) {
             if (!R.died[p.id]) {
                 R.died[p.id] = true;
-                if (net.coop() && othersAlive(p.id) > 0 && !revive[p.id].downed) {
+                if (reviveEnabled && net.coop() && othersAlive(p.id) > 0 && !revive[p.id].downed) {
                     reviveDown(revive[p.id]); revivePos[p.id] = p.pos; R.revivedFlag[p.id] = false; R.rev[p.id]++; changed[p.id] = true;
                     logLine("revive: player %d is down (bleeds out in %.0f s)", p.id, REVIVE_BLEED);
                 }

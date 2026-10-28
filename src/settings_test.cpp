@@ -85,6 +85,7 @@ int Game::runSettingsTests() {
     colliders.clear(); ramps.clear();
     buildCollisionGrid();
     auto resetP = [&]() {
+        reviveEnabled = true;
         std::memset(keys, 0, sizeof(keys)); std::memset(pressed, 0, sizeof(pressed));
         mouseDown[0] = mouseDown[1] = mouseDown[2] = false;
         mouseDX = mouseDY = 0;

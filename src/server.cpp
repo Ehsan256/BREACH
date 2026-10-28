@@ -244,7 +244,7 @@ void serverTick(Game& G, float dt) {
         LeaveCriticalSection(&s_cs);
         ServerImpl::runCommand(G, l);
     }
-    if (G.state == ST_DEAD && G.player.deathTimer > 2.0f) G.respawnPlayer();     // the host seat is idle: never block the match on it
+    if (G.state == ST_DEAD && G.player.deathTimer > RESPAWN_WAIT) G.respawnPlayer();     // the host seat is idle: never block the match on it
     G.net.lobbyCtl.setReady(1, true);
     s_phaseT += dt;
     if (s_phase == PH_PLAY && C.matchTime > 0 && s_phaseT >= (float)C.matchTime) {

@@ -33,7 +33,7 @@ int Game::runZombieTests() {
 
     auto resetAll = [&]() {
         resetGame();
-        waveScaling = false;
+        waveScaling = false; reviveEnabled = true;
         state = ST_PLAY;
         gameMode = MODE_ZOMBIE;
         for (int i = 0; i < 256; i++) { keys[i] = false; pressed[i] = false; }
@@ -851,6 +851,12 @@ int Game::runZombieTests() {
             score = 5000; updateSpecials(DT); bool next = gunUpgradeTier == 2;        // run total 10000
             resetGame();
             report("gun tier survives death (score banked), clears on a new run", kept && notYet && next && gunUpgradeTier == 0 && gunScoreCarry == 0);
+        }
+        {   // spawn immunity: respawn grants 5 s during which damagePlayer does nothing; 3 s death wait in every mode
+            resetAll(); player.health = 100; spawnShield = 0; respawnPlayer();
+            damagePlayer(50.0f, Vec3(0, 0, 5)); bool blocked = player.health == 100.0f && spawnShield > 4.9f;
+            spawnShield = 0.0f; damagePlayer(50.0f, Vec3(0, 0, 5)); bool hurt = player.health == 50.0f;
+            report("5 s spawn immunity blocks damage; 3 s respawn wait", blocked && hurt && RESPAWN_WAIT == 3.0f && !(reviveEnabled = false));
         }
         bool cleared = !gunsUpgraded && gunUpgradeTier == 0 && std::fabs(gunDamageMul() - 1.0f) < 0.001f;
         resetAll();
