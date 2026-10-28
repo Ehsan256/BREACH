@@ -326,7 +326,7 @@ int runModeTests(Game& g) {
         g.pvpm.ms.hits.clear();
         ModeHit h; h.attacker = 2; h.victim = me; h.dmg = 5; h.sentry = true;
         g.pvpm.find(me)->protectUntil = 0; g.pvpm.find(2)->protectUntil = 0;
-        g.state = ST_PLAY; g.player.health = 100; g.player.armor = 0;
+        g.state = ST_PLAY; g.spawnShield = 0.0f; g.player.health = 100; g.player.armor = 0;
         float hp0 = g.player.health;
         g.modesHostHit(h);
         snprintf(buf, sizeof buf, "me=%d team=%d over=%d alive=%d/%d canDmg=%d hp=%.1f netActive=%d", me, g.pvpm.find(me)->team, (int)g.pvpm.over, (int)g.pvpm.find(me)->alive, (int)g.pvpm.find(2)->alive, (int)g.pvpm.canDamage(2, me), g.player.health, (int)g.net.active());

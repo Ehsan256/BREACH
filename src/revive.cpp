@@ -48,7 +48,7 @@ void Game::updateRevive(float dt) {
 bool Game::reviveBlocksRespawn() const {
     if (!net.active() || !net.coop()) return false;
     int me = net.myId();
-    return me >= 0 && me < REVIVE_SLOTS && revive[me].downed;
+    return me >= 0 && me < REVIVE_SLOTS && revive[me].downed && revive[me].bleed > REVIVE_BLEED - REVIVE_RESPAWN_LOCK;   // respawn unlocks 3 s after going down
 }
 
 void Game::reviveLocalRevived(const Vec3& at) {
@@ -87,7 +87,7 @@ void Game::reviveNetHost(float dt) {
         if (!p.alive) {
             if (!R.died[p.id]) {
                 R.died[p.id] = true;
-                if (net.coop() && othersAlive(p.id) > 0 && !revive[p.id].downed) {
+                if (reviveEnabled && net.coop() && othersAlive(p.id) > 0 && !revive[p.id].downed) {
                     reviveDown(revive[p.id]); revivePos[p.id] = p.pos; R.revivedFlag[p.id] = false; R.rev[p.id]++; changed[p.id] = true;
                     logLine("revive: player %d is down (bleeds out in %.0f s)", p.id, REVIVE_BLEED);
                 }

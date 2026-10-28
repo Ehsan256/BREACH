@@ -39,6 +39,7 @@ int Game::runReloadTests() {
 
     auto resetAll = [&]() {
         resetGame();
+        waveScaling = false;
         state = ST_PLAY;
         for (int i = 0; i < 256; i++) { keys[i] = false; pressed[i] = false; }
         for (int i = 0; i < 3; i++) { mouseDown[i] = false; mousePressed[i] = false; }
@@ -555,14 +556,14 @@ int Game::runReloadTests() {
     // ------------------------------------------------------------------ requested rebalance: table, real-path damage, splash, scoped rifle
     {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
-        report("rebalance table: sniper 10/12/12 500 x4, 27.5 rpm, reload 3.48",
-               WEAPONS[3].magSize == 10 && approx(WEAPONS[3].rpm, 27.5f) && WEAPONS[3].startReserve == 12 && WEAPONS[3].maxReserve == 12 && approx(WEAPONS[3].damage, 500) && approx(WEAPONS[3].headMul, 4.0f) && approx(WEAPONS[3].reloadTime, 3.48f));
+        report("rebalance table: sniper 10/12/12 650 x4, 120 rpm, reload 3.48",
+               WEAPONS[3].magSize == 10 && approx(WEAPONS[3].rpm, 120.0f) && WEAPONS[3].startReserve == 12 && WEAPONS[3].maxReserve == 12 && approx(WEAPONS[3].damage, 650) && approx(WEAPONS[3].headMul, 4.0f) && approx(WEAPONS[3].reloadTime, 3.48f));
         report("rebalance table: minigun 250/1000/1000 24, deagle 7/70/70 250 x4 325 rpm, M4 40/400/400",
-               WEAPONS[2].magSize == 250 && WEAPONS[2].startReserve == 1000 && WEAPONS[2].maxReserve == 1000 && approx(WEAPONS[2].damage, 24.0f) &&
-               WEAPONS[9].magSize == 7 && WEAPONS[9].startReserve == 70 && WEAPONS[9].maxReserve == 70 && approx(WEAPONS[9].damage, 250) && approx(WEAPONS[9].headMul, 4.0f) && approx(WEAPONS[9].rpm, 325) &&
+               WEAPONS[2].magSize == 250 && WEAPONS[2].startReserve == 1000 && WEAPONS[2].maxReserve == 1000 && approx(WEAPONS[2].damage, 31.2f) &&
+               WEAPONS[9].magSize == 7 && WEAPONS[9].startReserve == 70 && WEAPONS[9].maxReserve == 70 && approx(WEAPONS[9].damage, 325) && approx(WEAPONS[9].headMul, 4.0f) && approx(WEAPONS[9].rpm, 325) &&
                WEAPONS[0].magSize == 40 && WEAPONS[0].startReserve == 400 && WEAPONS[0].maxReserve == 400);
         report("rebalance table: SPAS 4 shells 49 rpm 52/pellet, launcher reload 1.9975",
-               WEAPONS[5].magSize == 4 && approx(WEAPONS[5].rpm, 49) && approx(WEAPONS[5].damage, 52) && approx(WEAPONS[6].reloadTime, 1.9975f));
+               WEAPONS[5].magSize == 4 && approx(WEAPONS[5].rpm, 49) && approx(WEAPONS[5].damage, 67.6f) && approx(WEAPONS[6].reloadTime, 1.9975f));
         // end to end through tryFire against a passive 100000 HP target at 20 m (inside every falloff)
         auto shotDmg = [&](int wi, float aimY, bool ads, bool boss = false) {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 50);
@@ -576,11 +577,13 @@ int Game::runReloadTests() {
             return 1.0e6f - enemies[0].health;
         };
         float body = shotDmg(3, 1.2f, true), head = shotDmg(3, 1.75f, true);
-        report("sniper through tryFire: body 500 / head 2000 (zombie)", approx(body, 500.0f) && approx(head, 2000.0f), "body %d head %d", (int)body, (int)head);
+        report("sniper through tryFire: body 650 / head 3000 (zombie)", approx(body, 650.0f) && approx(head, 3000.0f), "body %d head %d", (int)body, (int)head);
         float dBody = shotDmg(9, 1.2f, true), dHead = shotDmg(9, 1.75f, true);
-        {   // a boss takes no headshot bonus: a head hit deals the same as a body hit
+        {   // the boss takes damage exactly like a zombie
             float bb = shotDmg(3, 1.2f, true, true), bh = shotDmg(3, 1.75f, true, true);
-            report("boss: headshot deals body damage (no head bonus)", approx(bb, 500.0f) && approx(bh, 500.0f), "body %d head %d", (int)bb, (int)bh);
+            float db = shotDmg(9, 1.2f, true, true), dh = shotDmg(9, 1.75f, true, true);
+            report("boss: same damage as a zombie (sniper 650 / 3000, deagle head 1500)", approx(bb, body) && approx(bh, 3000.0f) && approx(db, dBody) && approx(dh, dHead) && approx(dHead, 1500.0f),
+                   "body %d head %d deagle %d/%d", (int)bb, (int)bh, (int)db, (int)dh);
         }
         float sr, sf, sr2, sf2;
         shotgunSplash(0, 5.0f, sr, sf); shotgunSplash(8, 5.0f, sr2, sf2);
@@ -641,7 +644,7 @@ int Game::runReloadTests() {
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             enemies.push_back(t);
             adsT = 0.0f; weapons[6].cooldown = 0; tryFire();
-            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 252.0f) && approx(grenadesList.back().radius, 7.2f);
+            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 6552.0f) && approx(grenadesList.back().radius, 7.2f);
             if (round) {
                 enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
                 Grenade& g = grenadesList.back();
@@ -649,7 +652,7 @@ int Game::runReloadTests() {
                 for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(DT);
             }
             float d = 1.0e6f - enemies[0].health;
-            report("M320 blast centre deals 252 (round dmg), radius 7.2", round && d > 250.5f && d <= 252.5f, "round %d dmg %d", round, (int)d);
+            report("M320 blast centre deals 6552 (252 +30% x20), radius 7.2", round && d > 6500.0f && d <= 6554.0f, "round %d dmg %d", round, (int)d);
         }
         // splash end to end: a pellet that hits enemy A also hurts a crowd standing next to it, never the player
         {
@@ -1135,9 +1138,9 @@ int Game::runReloadTests() {
         Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -40.0f)); t.passive = true; t.health = t.maxHealth = 100000.0f; t.armorMul = 1.0f;
         enemies.push_back(t);
         adsT = 1.0f; weapons[0].cooldown = 0; tryFire();
-        float got = 100000.0f - enemies[0].health, base = 27.0f * weaponFalloff(m4, 40.0f);
+        float got = 100000.0f - enemies[0].health, base = 35.1f * weaponFalloff(m4, 40.0f);
         float r = got / base; bool legal = got > 0 && (std::fabs(r - 2.6f * 2.0f * 1.3f) < 0.06f || std::fabs(r - 1.5f * 1.2f) < 0.04f || std::fabs(r - 1.2f) < 0.03f || std::fabs(r - 0.7f * 1.2f) < 0.03f || std::fabs(r - 2.6f * 2.0f) < 0.05f || std::fabs(r - 1.5f) < 0.03f || std::fabs(r - 1.0f) < 0.02f || std::fabs(r - 0.7f) < 0.02f);
-        report("M4 shot at 40 m: damage = 27 x falloff x a valid part multiplier", legal, "dmg*100 %d ratio*100 %d", (int)(got * 100), (int)(r * 100));
+        report("M4 shot at 40 m: damage = 35.1 x falloff x a valid part multiplier", legal, "dmg*100 %d ratio*100 %d", (int)(got * 100), (int)(r * 100));
     }
     {
         auto run = [&](int wi, bool grip, float* pitch, float* yaw) {

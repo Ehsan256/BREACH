@@ -88,21 +88,21 @@ struct WeaponDef {
 };
 
 static const WeaponDef WEAPONS[WEAPON_COUNT] = {
-    { "M4A1 CARBINE", 40, 400, 400, 27.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
-    { "G22 SIDEARM",  15,  60, 120, 34.0f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.6f, 0.70f },
-    { "M134 MINIGUN", 250, 1000, 1000, 24.0f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
-    { "M24 SNIPER",   10,  12,  12, 500.0f, 27.5f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 4.0f, 0.90f },
+    { "M4A1 CARBINE", 40, 400, 400, 35.1f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
+    { "G22 SIDEARM",  15,  60, 120, 44.2f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.6f, 0.70f },
+    { "M134 MINIGUN", 250, 1000, 1000, 31.2f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
+    { "M24 SNIPER",   10,  12,  12, 650.0f, 120.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 4.0f, 0.90f },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 12 gauge: 9 pellets, each 52 dmg, so a point-blank blast is 468 but the pattern falls apart fast
-    { "SPAS-12",       4,  40,  56, 52.0f, 49.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 2.0f, 0.80f },
+    { "SPAS-12",       4,  40,  56, 67.6f, 49.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 2.0f, 0.80f },
     // 40mm launcher: no direct damage, the projectile itself detonates
     { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
-    { "MP7 SMG",      40, 200, 400, 19.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 2.4f, 0.75f },
+    { "MP7 SMG",      40, 200, 400, 24.7f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 2.4f, 0.75f },
     // 7.62x39: heavy hitter, heavy climb, irons
-    { "AK-47",        30, 150, 270, 36.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
+    { "AK-47",        30, 150, 270, 46.8f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  70,  70, 250.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f }
+    { "DEAGLE .50",    7,  70,  70, 325.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -120,6 +120,8 @@ static inline void shotgunSplash(int crowd, float dist, float& radius, float& fr
     radius = (0.7f + 0.12f * (float)(crowd < 10 ? crowd : 10)) * (0.4f + 0.6f * distF);
     frac = 0.30f * distF;
 }
+// zombie (and boss) headshots with the M24 / Deagle deal these flat amounts before falloff and score upgrades
+static const float ZOMBIE_HEAD_SNIPER = 3000.0f, ZOMBIE_HEAD_DEAGLE = 1500.0f;
 // M4A1 aimed through its 3x optic: +30 % on head hits, +20 % elsewhere
 static inline float scopedRifleMul(bool head) { return head ? 1.30f : 1.20f; }
 // rayEnemy reports the global part multiplier (head 2.6, neck 1.5, torso 1.0, limb 0.7); this maps it to the weapon's own head / limb scaling
@@ -195,6 +197,7 @@ extern const int HOST_MAX_PERIODIC_SPAWNS;
 extern const int HOST_BURST_DMG_N;
 extern const int HOST_BURST_DEATH_N;
 extern const float ANCHOR_ROOT_TIME;      // seconds the player stays rooted by a tendril
+static const float RESPAWN_WAIT = 3.0f;      // seconds of death screen before the respawn click unlocks (every mode)
 extern const float ANCHOR_IMMUNE_TIME;    // grace after a root ends (no perma-lock)
 extern const float ANCHOR_BREAK_FRAC;     // damage fraction of the anchor's max health that breaks the root early
 extern const float ANCHOR_CD_MIN;
@@ -582,6 +585,12 @@ private:
     void upgApplyLevels(const UpgLevels& nl);
     void upgGrant(int kind);
     void upgMessage(const std::string& m, bool ok);
+    bool reviveEnabled = false;                                         // no bleed-out / downed state: a death just waits RESPAWN_WAIT and respawns (tests switch the revive system back on)
+    bool upgShopEnabled = false;                                        // the paid weapon-upgrade menu / pack-a-punch are gone: guns upgrade automatically (score milestones + waves)
+    int gunScoreCarry = 0;                                              // score banked from earlier lives of this run (milestones count the run total)
+    bool keepGunTier = false;                                           // set by the death -> redeploy path so resetGame keeps the earned gun tier
+    bool waveScaling = true;                                            // zombie damage +5 % and gun damage +10 % per wave (tests switch it off to check the base numbers)
+    float zombieDmgMul() const;                                         // difficulty damage x 1.05^(wave-1): zombie hits grow 5 % per wave (zombie mode)
     float gunDamageMul() const;                                         // Phase 7: score-milestone gun upgrade (5k, 10k, 15k, ... +30 % each)
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
@@ -1077,6 +1086,7 @@ private:
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)
     bool gunsUpgraded = false;                // wave modes: true once the first 5000-score gun upgrade is reached (gold guns)
+    float spawnShield = 0.0f;                 // seconds of spawn immunity left (5 s after every spawn / respawn): damagePlayer ignores hits
     int gunUpgradeTier = 0;                   // wave modes: how many 5000-score milestones this run has passed (each +30 % damage)
     int dbgMixWave = 0;                       // MW4_ETYPE=mix: use the wave-12 type mix in --aidebug
 

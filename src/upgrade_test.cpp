@@ -36,7 +36,7 @@ int runUpgradeTests(Game& g) {
     s_pass = s_fail = 0;
     logLine("[upgradetest] ---- begin ----");
     auto fresh = [&]() {
-        g.resetGame();
+        g.resetGame(); g.upgShopEnabled = true;
         g.state = ST_PLAY; g.gameMode = MODE_ZOMBIE; g.hostilesEnabled = true; g.demo = false;
         for (int i = 0; i < 256; i++) { g.keys[i] = false; g.pressed[i] = false; }
         g.mousePressed[0] = g.mouseDown[0] = false;
