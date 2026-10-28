@@ -249,6 +249,7 @@ void Game::render() {
         if (fxTime < 0) fxTime = getenv("MW4_FXTIME") ? 1 : 0;
         LARGE_INTEGER t0, t1;
         if (fxTime) { glFinish(); QueryPerformanceCounter(&t0); }
+        { static const int capQ[4] = {48, 128, 256, 256}; fx.decalCap = capQ[clampInt(gfxQuality, 0, 3)]; }   // decal ring size per quality preset
         fx.drawDecals(vp, texHole.id);
         fx.draw(vp, right, up, texSoft.id, texMuzzle.id, texFlash.id, texWhite.id);
         if (fxTime) {

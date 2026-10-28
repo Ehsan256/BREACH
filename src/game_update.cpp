@@ -1372,6 +1372,7 @@ static int g_fxForceSurf = -1;     // debug (MW4_FXTEST=impacts): force the surf
 
 int Game::fxCount(int n) const {
     float k = gfxQuality <= 0 ? 0.4f : (gfxQuality == 1 ? 0.7f : 1.0f);
+    k *= 0.5f + 0.5f * g_set.fxScale;                 // camera-effects slider also thins impact / flash particles (down to half)
     return std::max(1, (int)(n * k + 0.5f));
 }
 
@@ -1539,7 +1540,7 @@ void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg,
                 puff(Vec3(0.55f, 0.55f, 0.56f), 0.12f, 0.06f, 0.22f, 0.5f, 0.6f);
             }
             fx.ps.push_back(fxP(pos + n * 0.03f, Vec3(), Vec3(1.0f, 0.78f, 0.45f), 0.06f, 0.10f, 0.20f, 0.85f, 1, 0));   // hot glint
-            d.color = Vec3(0.06f, 0.06f, 0.07f); d.size = fxRndRange(0.08f, 0.12f);
+            d.color = Vec3(0.06f, 0.06f, 0.07f); d.size = fxRndRange(0.08f, 0.12f); d.sub = 1;
             break;
         }
         case SURF_WOOD: {
@@ -1553,7 +1554,7 @@ void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg,
                 }
                 puff(Vec3(0.52f, 0.40f, 0.27f), 0.22f, 0.08f, 0.32f, 0.7f, 0.7f);
             }
-            d.color = Vec3(0.07f, 0.04f, 0.022f); d.size = fxRndRange(0.10f, 0.16f);
+            d.color = Vec3(0.07f, 0.04f, 0.022f); d.size = fxRndRange(0.10f, 0.16f); d.sub = 2;
             break;
         }
         case SURF_SAND: {
@@ -1563,7 +1564,7 @@ void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg,
                 int ng = fxCount(4);
                 for (int i = 0; i < ng; i++) grain(Vec3(0.72f, 0.60f, 0.40f), 0.02f, 3.0f, 0.6f, i < 2 ? 1 : 0);
             }
-            d.color = Vec3(0.30f, 0.24f, 0.16f); d.size = fxRndRange(0.12f, 0.20f);
+            d.color = Vec3(0.30f, 0.24f, 0.16f); d.size = fxRndRange(0.12f, 0.20f); d.sub = 3;
             break;
         }
         case SURF_GROUND: {
@@ -1573,7 +1574,7 @@ void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg,
                 int ng = fxCount(4);
                 for (int i = 0; i < ng; i++) grain(Vec3(0.20f, 0.15f, 0.10f), fxRndRange(0.03f, 0.05f), 3.0f, 0.7f, i < 2 ? 1 : 0);
             }
-            d.color = Vec3(0.08f, 0.06f, 0.04f); d.size = fxRndRange(0.14f, 0.22f);
+            d.color = Vec3(0.08f, 0.06f, 0.04f); d.size = fxRndRange(0.14f, 0.22f); d.sub = 3;
             break;
         }
         default: {   // concrete / asphalt: grey dust, pale chips, a couple of weak sparks
@@ -1585,7 +1586,7 @@ void Game::addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg,
                 int ns = fxCount(2);
                 for (int i = 0; i < ns; i++) spark(normalize(n + tang(0.9f)), fxRndRange(2.0f, 6.0f), 0.12f, 0.2f, 8.0f);
             }
-            d.color = Vec3(0.045f, 0.045f, 0.045f); d.size = fxRndRange(0.12f, 0.20f);
+            d.color = Vec3(0.045f, 0.045f, 0.045f); d.size = fxRndRange(0.12f, 0.20f); d.sub = 0;
             break;
         }
     }

@@ -1153,6 +1153,35 @@ bool ParticleSystem::init() {
         float a = (1.0f - smoothstepf(0.30f, 0.95f, e)) * (0.45f + 0.55f * (1.0f - r));
         return a * 0.92f;
     });
+    // material bullet-hole atlas (2x2 cells, alpha only): 0 concrete crater with radial chips, 1 metal dent (tight hole + ring), 2 wood splinter star, 3 dirt puff
+    holeAtlasTex = fxSprite(256, [](float U, float V) {
+        int cx = U > 0 ? 1 : 0, cy = V > 0 ? 1 : 0;
+        float u = (U - (cx ? 0.5f : -0.5f)) * 2.0f, v = (V - (cy ? 0.5f : -0.5f)) * 2.0f;
+        float r = std::sqrt(u * u + v * v), ang = std::atan2(v, u);
+        int s = cy * 2 + cx;
+        if (s == 0) {
+            float n = fxNoise(ang * 3.0f + 3.0f, 1.0f, 17);
+            float crater = 1.0f - smoothstepf(0.22f + n * 0.30f, 0.30f + n * 0.34f, r);
+            float spokes = std::pow(std::fabs(std::sin(ang * 5.0f + n * 4.0f)), 6.0f) * (1.0f - smoothstepf(0.35f, 0.95f, r)) * 0.45f;
+            float halo = (1.0f - smoothstepf(0.30f, 0.90f, r)) * 0.25f * fxFbm(u * 4.0f, v * 4.0f, 5);
+            return std::max(crater, std::max(spokes, halo));
+        } else if (s == 1) {
+            float hole = 1.0f - smoothstepf(0.10f, 0.16f, r);
+            float ring = std::exp(-std::pow((r - 0.30f) / 0.07f, 2.0f)) * 0.55;
+            float smear = (1.0f - smoothstepf(0.25f, 0.8f, r)) * 0.18f;
+            return std::max(hole, std::max(ring, smear));
+        } else if (s == 2) {
+            float n = fxNoise(ang * 4.0f + 9.0f, 2.0f, 7);
+            float core = 1.0f - smoothstepf(0.10f, 0.16f, r);
+            float spl = std::pow(std::fabs(std::cos(ang * 3.0f + n * 3.0f)), 10.0f) * (1.0f - smoothstepf(0.25f, 0.95f, r)) * 0.85f;
+            return std::max(core, spl);
+        } else {
+            float n = fxFbm(u * 3.0f + 9.0f, v * 3.0f + 2.0f, 29);
+            float e = r + (n - 0.5f) * 0.5f;
+            return std::max((1.0f - smoothstepf(0.08f, 0.14f, r)), (1.0f - smoothstepf(0.25f, 0.85f, e)) * 0.55f);
+        }
+    });
+
     // blood splat: blob with spiky arms and a few satellite drops
     splatTex = fxSprite(128, [](float u, float v) {
         float r = std::sqrt(u * u + v * v);
@@ -1316,10 +1345,10 @@ void ParticleSystem::draw(const Mat4& vp, const Vec3& camRight, const Vec3& camU
 void ParticleSystem::updateDecals(float dt) {
     for (auto& d : decals) d.life -= dt;
     decals.erase(std::remove_if(decals.begin(), decals.end(), [](const Decal& d){ return d.life <= 0; }), decals.end());
-    // per-kind caps (oldest dropped first): bullet holes 120, scorch 10, blood 48
-    int cap[3] = {120, 10, 48}, cnt[3] = {0, 0, 0};
+    // ring buffer: total cap = decalCap (oldest first), plus per-kind sub-caps so blood / scorch cannot starve the bullet holes
+    int cap[3] = {decalCap, std::max(4, decalCap / 24), std::max(8, decalCap / 5)}, cnt[3] = {0, 0, 0};
     for (auto& d : decals) cnt[clampInt(d.kind, 0, 2)]++;
-    for (int k = 0; k < 3; k++) {
+    for (int k = 1; k < 3; k++) {
         int extra = cnt[k] - cap[k];
         if (extra <= 0) continue;
         decals.erase(std::remove_if(decals.begin(), decals.end(), [&](const Decal& d) {
@@ -1328,12 +1357,13 @@ void ParticleSystem::updateDecals(float dt) {
             return true;
         }), decals.end());
     }
+    if ((int)decals.size() > decalCap) decals.erase(decals.begin(), decals.begin() + (decals.size() - decalCap));
 }
 
 void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
     if (decals.empty()) return;
-    GLuint texs[3] = {tex, scorchTex ? scorchTex : tex, splatTex ? splatTex : tex};
-    std::vector<float> bat[3];
+    GLuint texs[4] = {tex, scorchTex ? scorchTex : tex, splatTex ? splatTex : tex, holeAtlasTex ? holeAtlasTex : tex};
+    std::vector<float> bat[4];
     const Vec2 uvs[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
     for (auto& d : decals) {
         float a = d.alpha * clampf(d.life / d.maxLife * 3.0f, 0, 1);
@@ -1351,17 +1381,19 @@ void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
         Vec3 p2 = c + tt * d.size * 0.5f + bb * d.size * 0.5f;
         Vec3 p3 = c - tt * d.size * 0.5f + bb * d.size * 0.5f;
         Vec3 pp[4] = {p0, p1, p2, p3};
-        std::vector<float>& vv = bat[clampInt(d.kind, 0, 2)];
+        bool atl = d.kind == 0 && d.sub >= 0 && holeAtlasTex;
+        std::vector<float>& vv = bat[atl ? 3 : clampInt(d.kind, 0, 2)];
         for (int k = 0; k < 4; k++) {
             vv.push_back(pp[k].x); vv.push_back(pp[k].y); vv.push_back(pp[k].z);
-            vv.push_back(uvs[k].x); vv.push_back(uvs[k].y);
+            if (atl) { vv.push_back((uvs[k].x + (d.sub & 1)) * 0.5f); vv.push_back((uvs[k].y + (d.sub >> 1)) * 0.5f); }
+            else { vv.push_back(uvs[k].x); vv.push_back(uvs[k].y); }
             vv.push_back(d.color.x); vv.push_back(d.color.y); vv.push_back(d.color.z); vv.push_back(a);
         }
     }
     static std::vector<float> all;
     all.clear();
-    size_t quadStart[3], quadCount[3], q = 0;
-    for (int i = 0; i < 3; i++) {
+    size_t quadStart[4], quadCount[4], q = 0;
+    for (int i = 0; i < 4; i++) {
         quadStart[i] = q;
         size_t n = bat[i].size() / 36;
         if (q + n > 6144) n = 6144 - q;
@@ -1383,7 +1415,7 @@ void ParticleSystem::drawDecals(const Mat4& vp, GLuint tex) {
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(all.size() * sizeof(float)), nullptr, GL_DYNAMIC_DRAW);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(all.size() * sizeof(float)), all.data(), GL_DYNAMIC_DRAW);
     glActiveTexture(GL_TEXTURE0);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         if (!quadCount[i]) continue;
         glBindTexture(GL_TEXTURE_2D, texs[i]);
         glDrawElements(GL_TRIANGLES, (GLsizei)(quadCount[i] * 6), GL_UNSIGNED_INT, (void*)(quadStart[i] * 6 * sizeof(uint32_t))); gfxCount(quadCount[i] * 6);

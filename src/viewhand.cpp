@@ -1,7 +1,7 @@
-// Articulated first-person hands (see viewhand.h). The glove is built once per side in its rest pose (fingers straight), every vertex
-// belongs to one bone (palm / 3 thumb bones / 3 bones per finger); each frame the 16 bone matrices come from a curl table and the
-// vertices are re-skinned on the CPU into a dynamic buffer. Segment tubes have rounded caps that overlap at the joints, which hides
-// the cracks a rigid-per-bone skin would otherwise leave.
+// Articulated first-person hands (see viewhand.h). The glove is built once per side in a neutral rest pose; every vertex is skinned to one or
+// two of the 16 bones (palm / 3 thumb bones / 3 bones per finger). Each digit is ONE continuous loft (rounded 10-vertex cross-section, tapering to a
+// rounded tip) with extra rings concentrated at the joints, weighted with a smooth 2-bone blend so knuckles bend without candy-wrapper collapse.
+// Each frame the bone matrices come from the curl table (with joint limits) and the vertices are re-skinned on the CPU into a dynamic buffer.
 #include "viewhand.h"
 #include "models_prims.h"
 #include "gl_loader.h"
@@ -9,6 +9,8 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+
+void logLine(const char* fmt, ...);
 
 using namespace mp;
 
@@ -18,82 +20,59 @@ namespace {
 
 enum { B_PALM = 0, B_THUMB = 1, B_INDEX = 4, B_MIDDLE = 7, B_RING = 10, B_PINKY = 13, NBONES = 16 };
 
-struct Digit { Vec3 base; float splay; float len[3]; float rad[3]; };
-// right-hand layout (thumb side = +X). Heights are along +Y from the wrist.
+struct Digit { Vec3 base; float splay; float len[3]; float rad; };
+// right-hand layout (thumb side = +X). Heights are along +Y from the wrist. rad = proximal half-width of the finger.
 const Digit DIGITS[4] = {
-    {Vec3(0.031f, 0.097f, 0), -0.07f, {0.044f, 0.026f, 0.021f}, {0.0105f, 0.0095f, 0.0085f}},   // index
-    {Vec3(0.011f, 0.100f, 0), -0.01f, {0.048f, 0.029f, 0.022f}, {0.0108f, 0.0098f, 0.0088f}},   // middle
-    {Vec3(-0.010f, 0.097f, 0), 0.05f, {0.044f, 0.027f, 0.021f}, {0.0104f, 0.0094f, 0.0084f}},   // ring
-    {Vec3(-0.029f, 0.090f, 0), 0.13f, {0.035f, 0.021f, 0.018f}, {0.0095f, 0.0085f, 0.0078f}}};  // pinky
-const float THUMB_LEN[3] = {0.040f, 0.034f, 0.028f};
-const float THUMB_RAD[3] = {0.0135f, 0.0120f, 0.0105f};
+    {Vec3(0.031f, 0.097f, 0), -0.07f, {0.042f, 0.024f, 0.020f}, 0.0088f},   // index
+    {Vec3(0.011f, 0.100f, 0), -0.01f, {0.046f, 0.027f, 0.021f}, 0.0092f},   // middle (longest)
+    {Vec3(-0.010f, 0.097f, 0), 0.05f, {0.042f, 0.025f, 0.020f}, 0.0086f},   // ring
+    {Vec3(-0.029f, 0.090f, 0), 0.13f, {0.033f, 0.019f, 0.017f}, 0.0078f}};  // pinky (shortest)
+const float THUMB_LEN[3] = {0.040f, 0.034f, 0.028f};     // metacarpal, proximal phalanx, distal phalanx
 const Vec3 THUMB_BASE(0.036f, 0.014f, 0.0f);
 
 struct SideData {
     std::vector<Vertex> rest;
-    std::vector<uint8_t> bone;
+    std::vector<uint8_t> b0, b1;
+    std::vector<float> w1;          // weight of the second bone (the first gets 1 - w1)
     std::vector<Vertex> out;
     Mesh mesh;
 };
 SideData g_side[2];
 Mesh g_sleeve;
-
-void buildSide(int side) {
-    SideData& S = g_side[side];
-    const float sz = side == 0 ? 1.0f : -1.0f;      // palm side of the mesh
-    MeshBuilder mb;
-    std::vector<uint8_t> bone;
-    auto mark = [&](int b, size_t start) { for (size_t i = start; i < mb.vertices.size(); i++) bone.push_back((uint8_t)b); };
-    const Vec3 glove(0.105f, 0.105f, 0.110f), pads(0.17f, 0.165f, 0.16f), guard(0.40f, 0.31f, 0.20f), dark(0.06f, 0.06f, 0.065f);
-
-    // palm bone: back of the hand, knuckle guard, thenar and palm pads, gauntlet
-    size_t s0 = mb.vertices.size();
-    pillow(mb, T(0.002f, 0.050f, 0.0f), Vec3(0.084f, 0.104f, 0.030f), glove, 0.012f, 3.0f);
-    pillow(mb, T(0.004f, 0.084f, -sz * 0.0135f), Vec3(0.068f, 0.030f, 0.010f), guard, 0.004f, 3.0f);              // knuckle guard on the back
-    ellipsoid(mb, T(0.026f, 0.036f, sz * 0.012f), Vec3(0.019f, 0.030f, 0.011f), glove * 1.1f, 10, 8);              // thenar
-    ellipsoid(mb, T(-0.006f, 0.040f, sz * 0.013f), Vec3(0.030f, 0.030f, 0.008f), pads, 10, 8);                      // palm pad
-    {
-        std::vector<Ring> R;
-        const float t[5] = {0.0f, 0.016f, 0.040f, 0.050f, 0.056f}, a[5] = {0.0300f, 0.0345f, 0.0345f, 0.0300f, 0.0f}, b[5] = {0.0235f, 0.0270f, 0.0270f, 0.0235f, 0.0f};
-        for (int i = 0; i < 5; i++) { Ring r; r.c = Vec3(0.002f, -t[i], 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = a[i]; r.b = b[i]; r.n = 2.4f; R.push_back(r); }
-        loftRings(mb, R, 14, glove * 0.9f, 0.3f, true, false);
-        pillow(mb, T(0.002f, -0.024f, -sz * 0.0275f), Vec3(0.050f, 0.020f, 0.007f), dark, 0.002f, 3.0f);            // strap on the back
-    }
-    mark(B_PALM, s0);
-
-    for (int d = 0; d < 4; d++) {
-        for (int k = 0; k < 3; k++) {
-            size_t st = mb.vertices.size();
-            float r0 = DIGITS[d].rad[k], r1 = k < 2 ? DIGITS[d].rad[k + 1] : DIGITS[d].rad[k] * 0.88f;
-            tube(mb, {Vec3(0, 0, 0), Vec3(0, DIGITS[d].len[k], 0)}, {r0, r1}, (d & 1) ? glove * 1.08f : glove, 8);
-            if (k == 0) ellipsoid(mb, T(0.0f, 0.0f, -sz * r0 * 0.8f), Vec3(r0 * 1.0f, r0 * 0.8f, r0 * 0.7f), guard * 0.8f, 8, 6);    // knuckle bump on the back
-            mark(B_INDEX + d * 3 + k, st);
-        }
-    }
-    for (int k = 0; k < 3; k++) {
-        size_t st = mb.vertices.size();
-        float r0 = THUMB_RAD[k], r1 = k < 2 ? THUMB_RAD[k + 1] : THUMB_RAD[k] * 0.88f;
-        tube(mb, {Vec3(0, 0, 0), Vec3(0, THUMB_LEN[k], 0)}, {r0, r1}, glove * 1.1f, 8);
-        mark(B_THUMB + k, st);
-    }
-    S.rest = mb.vertices;
-    S.bone = bone;
-    S.out = mb.vertices;
-    S.mesh = mb.build();            // indices are static; the vertex buffer is rewritten every frame
-    // the topology comes from MeshBuilder; keep a copy of the index buffer count only (mesh already holds it)
-}
+GLuint g_gloveTex = 0;
+Mat4 g_invBind[2][NBONES];
 
 Mat4 Rz(float a) { return Mat4::rotationZ(a); }
 Mat4 Rx(float a) { return Mat4::rotationX(a); }
 Mat4 Ry(float a) { return Mat4::rotationY(a); }
+
+float sstep(float a, float b, float x) { float t = clampf((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
+float hash1(int x, int y) { unsigned h = (unsigned)x * 374761393u + (unsigned)y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return (float)((h ^ (h >> 16)) & 1023) / 1023.0f; }
+
+// rigid (rotation + translation) inverse
+Mat4 rigidInv(const Mat4& a) {
+    Mat4 r;
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r.m[j * 4 + i] = a.m[i * 4 + j];
+    r.m[3] = r.m[7] = r.m[11] = 0.0f; r.m[15] = 1.0f;
+    Vec3 t(a.m[12], a.m[13], a.m[14]);
+    r.m[12] = -(r.m[0] * t.x + r.m[4] * t.y + r.m[8] * t.z);
+    r.m[13] = -(r.m[1] * t.x + r.m[5] * t.y + r.m[9] * t.z);
+    r.m[14] = -(r.m[2] * t.x + r.m[6] * t.y + r.m[10] * t.z);
+    return r;
+}
+
+// Joint limits (radians): finger MCP / PIP / DIP flexion with a little hyperextension; thumb CMC (opposition) / MCP / IP.
+const float FLEX_LO[3] = {-0.30f, 0.0f, 0.0f}, FLEX_HI[3] = {1.50f, 1.85f, 1.25f};
+const float TFLEX_LO[3] = {-0.10f, -0.05f, -0.05f}, TFLEX_HI[3] = {0.80f, 1.05f, 1.15f};
 
 void computeBones(int side, const HandPose& p, Mat4* B) {
     const float sz = side == 0 ? 1.0f : -1.0f;
     B[B_PALM] = Mat4();
     const float curl[4] = {p.index, p.middle, p.ring, p.pinky};
     for (int d = 0; d < 4; d++) {
-        float c = clampf(curl[d], -0.2f, 1.1f);
+        float c = clampf(curl[d], -0.3f, 1.1f);
         float th[3] = {1.45f * c, 1.70f * c, 1.10f * c};
+        for (int k = 0; k < 3; k++) th[k] = clampf(th[k], FLEX_LO[k], FLEX_HI[k]);
         float spl = DIGITS[d].splay * (0.6f + 1.6f * p.spread);
         Mat4 m = T(DIGITS[d].base) * Rz(spl) * Rx(sz * th[0]);
         B[B_INDEX + d * 3] = m;
@@ -104,8 +83,9 @@ void computeBones(int side, const HandPose& p, Mat4* B) {
     }
     {
         float c = clampf(p.thumb, -0.2f, 1.1f);
-        float yaw = 0.22f + 0.60f * p.thumbOut;
+        float yaw = 0.44f + 0.60f * p.thumbOut;
         float th[3] = {0.55f * c, 0.95f * c, 0.95f * c};
+        for (int k = 0; k < 3; k++) th[k] = clampf(th[k], TFLEX_LO[k], TFLEX_HI[k]);
         Mat4 m = T(THUMB_BASE.x, THUMB_BASE.y, sz * 0.004f) * Rz(-yaw) * Ry(-sz * 0.95f) * Rx(sz * th[0]);
         B[B_THUMB] = m;
         for (int k = 1; k < 3; k++) {
@@ -113,6 +93,164 @@ void computeBones(int side, const HandPose& p, Mat4* B) {
             B[B_THUMB + k] = m;
         }
     }
+}
+
+// Glove texture atlas (multiplies the vertex colour): left half = knit with stitched side seams (digits), right half = coarser knit (palm / cuff).
+GLuint makeGloveTex() {
+    const int W = 256, H = 128;
+    std::vector<unsigned char> px((size_t)W * H * 4);
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            bool palmHalf = x >= 128;
+            int lx = x & 127;
+            float cols = palmHalf ? 24.0f : 16.0f;
+            float fx = lx / 128.0f * cols, fy = y / 128.0f * (palmHalf ? 12.0f : 8.0f);
+            float tri = std::fabs((fx - std::floor(fx)) - 0.5f) * 2.0f;                 // chevron rib
+            float ph = fy - std::floor(fy) + tri * 0.55f;
+            float knit = 0.82f + 0.16f * (0.5f + 0.5f * std::sin(ph * 6.2832f));
+            knit += (hash1(x, y) - 0.5f) * 0.07f;
+            if (hash1(x / 6, y / 6) > 0.93f) knit *= 0.82f;                              // subtle wear patches
+            float v = knit;
+            if (!palmHalf) {                      // thread along the two side seams (u = 0 / 0.5 of the digit half)
+                int dd = std::min(std::min(lx, 128 - lx), std::abs(lx - 64));
+                if (dd <= 2) v = (y % 8 < 5) ? 1.25f : 0.50f;
+                else if (dd <= 4) v *= 0.80f;
+            }
+            unsigned char c = (unsigned char)clampf(v * 205.0f, 0.0f, 255.0f);
+            unsigned char* q = &px[((size_t)y * W + x) * 4];
+            q[0] = q[1] = q[2] = c; q[3] = 255;
+        }
+    return createTextureRGBA(W, H, px.data(), true, true);
+}
+
+void buildSide(int side) {
+    SideData& S = g_side[side];
+    const float sz = side == 0 ? 1.0f : -1.0f;      // palm side of the mesh
+    MeshBuilder mb;
+    S.b0.clear(); S.b1.clear(); S.w1.clear();
+    const HandPose rp = {0, 0, 0, 0, 0, 0.45f, 0.30f};
+    Mat4 Brest[NBONES];
+    computeBones(side, rp, Brest);
+    for (int b = 0; b < NBONES; b++) g_invBind[side][b] = rigidInv(Brest[b]);
+
+    const Vec3 knit(0.205f, 0.21f, 0.22f), palmCol(0.15f, 0.14f, 0.13f), guard(0.42f, 0.33f, 0.22f), dark(0.075f, 0.075f, 0.08f), tab(0.30f, 0.30f, 0.29f);
+    auto mark = [&](size_t start, int b0, int b1 = 0, float w = 0.0f) {
+        for (size_t i = start; i < mb.vertices.size(); i++) { S.b0.push_back((uint8_t)b0); S.b1.push_back((uint8_t)b1); S.w1.push_back(w); }
+    };
+    auto planarUV = [&](size_t start) {     // palm half of the texture atlas
+        for (size_t i = start; i < mb.vertices.size(); i++) {
+            Vertex& v = mb.vertices[i];
+            v.uv = Vec2(0.5f + 0.5f * (v.pos.x / 0.08f + 0.5f), v.pos.y / 0.06f + (v.pos.z * sz) * 3.0f);
+        }
+    };
+
+    // ---- palm body (bone palm): flat-ish squircle loft; back plate, knuckle ridges, grip panel, thenar, cuff, strap
+    {
+        size_t s0 = mb.vertices.size();
+        std::vector<Ring> R;
+        const float y[5] = {0.000f, 0.020f, 0.050f, 0.076f, 0.100f}, a[5] = {0.027f, 0.034f, 0.0375f, 0.0390f, 0.0385f}, b[5] = {0.0190f, 0.0205f, 0.0205f, 0.0190f, 0.0165f};
+        for (int i = 0; i < 5; i++) { Ring r; r.c = Vec3(0.002f, y[i], 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = a[i]; r.b = b[i]; r.n = 2.7f; R.push_back(r); }
+        loftRings(mb, R, 12, knit, 0.055f, false, true);
+        for (size_t i = s0; i < mb.vertices.size(); i++) {      // palmar side = leather colour, blended to knit on the flanks
+            Vertex& v = mb.vertices[i];
+            float pz = clampf(v.pos.z * sz / 0.016f, 0.0f, 1.0f);
+            v.color = knit * (1.0f - pz) + palmCol * pz;
+        }
+        planarUV(s0); mark(s0, B_PALM);
+    }
+    {   // back-of-hand protective plate + knuckle ridges (coyote TPR)
+        size_t s0 = mb.vertices.size();
+        pillow(mb, T(0.003f, 0.072f, -sz * 0.0200f), Vec3(0.056f, 0.032f, 0.0055f), guard * 0.78f, 0.003f, 4.5f, 10);
+        mark(s0, B_PALM);
+        for (int d = 0; d < 4; d++) {
+            s0 = mb.vertices.size();
+            ellipsoid(mb, Vec3(DIGITS[d].base.x, DIGITS[d].base.y - 0.002f, -sz * 0.0148f), Vec3(DIGITS[d].rad * 0.95f, 0.0070f, 0.0042f), guard * 0.85f, 6, 3);
+            mark(s0, B_PALM, B_INDEX + d * 3, 0.45f);
+        }
+    }
+    {   // grip panel on the palm + thenar pad
+        size_t s0 = mb.vertices.size();
+        pillow(mb, T(-0.003f, 0.056f, sz * 0.0225f), Vec3(0.050f, 0.050f, 0.0055f), Vec3(0.09f, 0.085f, 0.08f), 0.003f, 3.2f, 10);
+        planarUV(s0); mark(s0, B_PALM);
+        s0 = mb.vertices.size();
+        ellipsoid(mb, T(0.026f, 0.034f, sz * 0.0125f), Vec3(0.019f, 0.030f, 0.0105f), palmCol * 1.15f, 8, 5);
+        planarUV(s0); mark(s0, B_PALM);
+    }
+    {   // cuff (gauntlet) that overlaps the sleeve end, binding edge, velcro strap + tab
+        size_t s0 = mb.vertices.size();
+        struct CR { float y, a, b, sh; };
+        const CR cr[] = {{0.000f, 0.029f, 0.0205f, 1.0f}, {-0.010f, 0.0360f, 0.0290f, 1.0f}, {-0.040f, 0.0378f, 0.0312f, 1.0f}, {-0.050f, 0.0375f, 0.0310f, 0.55f}, {-0.056f, 0.0355f, 0.0290f, 0.55f}};
+        std::vector<Ring> R;
+        for (const CR& c : cr) { Ring r; r.c = Vec3(0.002f, c.y, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = c.a; r.b = c.b; r.n = 2.5f; r.shade = c.sh; R.push_back(r); }
+        loftRings(mb, R, 12, knit * 0.8f, 0.055f, false, true);
+        planarUV(s0); mark(s0, B_PALM);
+        s0 = mb.vertices.size();
+        std::vector<Ring> Q;
+        for (float yy : {-0.017f, -0.033f}) { Ring r; r.c = Vec3(0.002f, yy, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = 0.0385f; r.b = 0.0320f; r.n = 2.5f; Q.push_back(r); }
+        loftRings(mb, Q, 12, dark, 0.055f, true, true);
+        planarUV(s0); mark(s0, B_PALM);
+        s0 = mb.vertices.size();
+        pillow(mb, T(0.010f, -0.025f, -sz * 0.0325f), Vec3(0.036f, 0.020f, 0.004f), tab, 0.002f, 5.0f, 8);
+        mark(s0, B_PALM);
+    }
+
+    // ---- digits: one continuous loft per digit, rings concentrated around the joints, 2-bone smooth skin blend
+    const float ZONE = 0.0065f;
+    auto digitLoft = [&](int bone0, const float* len, float rad, const Mat4& rest, float ca, float cb, float tipR) {
+        const float J1 = len[0], J2 = len[0] + len[1], L = J2 + len[2];
+        struct RR { float y, r; };
+        std::vector<RR> rr;
+        rr.push_back({-0.005f, 1.00f});
+        rr.push_back({len[0] * 0.45f, 0.96f});
+        rr.push_back({J1 - ZONE, 1.00f}); rr.push_back({J1, 1.07f}); rr.push_back({J1 + ZONE, 1.00f});   // knuckle ridge at the joints
+        rr.push_back({J1 + len[1] * 0.5f, 0.93f});
+        rr.push_back({J2 - ZONE, 0.95f}); rr.push_back({J2, 1.01f}); rr.push_back({J2 + ZONE, 0.93f});
+        rr.push_back({J2 + len[2] * 0.5f, 0.90f});
+        const int nTip = 3;
+        const float rTip = rad * 0.80f * tipR;                       // fingertip radius (after taper)
+        for (int t = 1; t <= nTip; t++) {                           // rounded fingertip: quarter ellipse
+            float ang = (float)t / nTip * 1.5708f;
+            rr.push_back({L - rTip + rTip * std::sin(ang), 0.80f * tipR * (t == nTip ? 0.0f : std::cos(ang))});
+        }
+        std::vector<Ring> R;
+        for (size_t i = 0; i < rr.size(); i++) {
+            Ring r; r.c = Vec3(0, rr[i].y, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1);
+            float taper = 1.0f - 0.20f * clampf(rr[i].y / L, 0.0f, 1.0f);
+            r.a = rad * ca * rr[i].r * taper; r.b = rad * cb * rr[i].r * taper; r.n = 2.5f;
+            R.push_back(r);
+        }
+        const int segs = 8;
+        size_t s0 = mb.vertices.size();
+        loftRings(mb, R, segs, knit, 0.02f, false, false);
+        const int Wd = mp::dseg(segs) + 1, nseg = Wd - 1;
+        for (size_t i = s0; i < mb.vertices.size(); i++) {
+            int k = (int)((i - s0) / Wd), j = (int)((i - s0) % Wd);
+            Vertex& v = mb.vertices[i];
+            float y = rr[k].y;
+            float w1 = sstep(J1 - ZONE, J1 + ZONE, y), w2 = sstep(J2 - ZONE, J2 + ZONE, y);
+            if (y < J1 + ZONE) { S.b0.push_back((uint8_t)bone0); S.b1.push_back((uint8_t)(bone0 + 1)); S.w1.push_back(w1); }
+            else { S.b0.push_back((uint8_t)(bone0 + 1)); S.b1.push_back((uint8_t)(bone0 + 2)); S.w1.push_back(w2); }
+            float wpalm = 0.55f * (1.0f - sstep(-0.005f, len[0] * 0.45f, y));
+            if (wpalm > 0.001f) { S.b0.back() = (uint8_t)B_PALM; S.b1.back() = (uint8_t)bone0; S.w1.back() = 1.0f - wpalm; }   // digit base follows the palm partly
+            // colour: palmar half = leather pad, dorsal = knit, darker flanks = seam, lighter worn tip pad, slight per-vertex variation
+            float th = 6.2832f * (float)j / nseg;
+            float zc = std::sin(th) * sz;
+            float pal = sstep(0.15f, 0.55f, zc);
+            Vec3 col = knit * (1.0f - pal) + palmCol * pal;
+            col = col * (1.0f - 0.45f * (1.0f - sstep(0.0f, 0.30f, std::fabs(zc))));
+            if (y > L - 0.012f && pal > 0.0f) col = col * (1.0f + 0.35f * pal);
+            v.color = col * (0.94f + 0.12f * hash1(k * 7 + j, bone0));
+            v.uv = Vec2(0.5f * (float)j / nseg, y / 0.03f);
+            v.pos = rest.transformPoint(v.pos); v.normal = rest.transformDir(v.normal);
+        }
+    };
+    for (int d = 0; d < 4; d++) digitLoft(B_INDEX + d * 3, DIGITS[d].len, DIGITS[d].rad, Brest[B_INDEX + d * 3], 1.0f, 0.93f, 1.0f);
+    digitLoft(B_THUMB, THUMB_LEN, 0.0115f, Brest[B_THUMB], 1.05f, 1.0f, 1.0f);
+
+    S.rest = mb.vertices;
+    S.out = mb.vertices;
+    logLine("hand glove side %d: %d verts, %d tris", side, (int)mb.vertices.size(), (int)mb.indices.size() / 3);
+    S.mesh = mb.build();            // indices are static; the vertex buffer is rewritten every frame
 }
 
 } // namespace
@@ -153,19 +291,19 @@ void ViewHands::build() {
     MeshBuilder mb;
     const Vec3 cam(0.62f, 0.66f, 0.58f);
     struct SR { float t, a, sh; };
-    const SR sr[] = {{0.006f, 0.0260f, 0.40f}, {0.020f, 0.0385f, 0.40f}, {0.040f, 0.0398f, 0.40f}, {0.052f, 0.0392f, 1.0f}, {0.110f, 0.0420f, 0.95f}, {0.170f, 0.0455f, 1.0f},
-                     {0.250f, 0.0480f, 0.85f}, {0.360f, 0.0500f, 1.0f}, {0.500f, 0.0520f, 0.9f}, {0.700f, 0.0540f, 1.0f}, {0.900f, 0.0560f, 1.0f}};
+    const SR sr[] = {{0.006f, 0.0250f, 0.40f}, {0.020f, 0.0305f, 0.40f}, {0.040f, 0.0335f, 0.40f}, {0.052f, 0.0345f, 1.0f}, {0.110f, 0.0400f, 0.95f}, {0.170f, 0.0455f, 1.0f},
+                     {0.250f, 0.0480f, 0.85f}, {0.360f, 0.0500f, 1.0f}, {0.500f, 0.0520f, 0.9f}};
     std::vector<Ring> R;
     for (const SR& s : sr) {
         Ring r; r.c = Vec3(0.002f, -s.t, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = s.a; r.b = s.a * 0.88f; r.n = 2.3f; r.shade = s.sh;
         R.push_back(r);
     }
-    loftRings(mb, R, 16, cam, 0.35f, true, false);
+    loftRings(mb, R, 16, cam, 0.35f, true, true);
     g_sleeve = mb.build();
 }
 
 void ViewHands::destroy() {
-    for (int s = 0; s < 2; s++) { g_side[s].mesh.destroy(); g_side[s].rest.clear(); g_side[s].out.clear(); g_side[s].bone.clear(); }
+    for (int s = 0; s < 2; s++) { g_side[s].mesh.destroy(); g_side[s].rest.clear(); g_side[s].out.clear(); g_side[s].b0.clear(); g_side[s].b1.clear(); g_side[s].w1.clear(); }
     g_sleeve.destroy();
     built = false;
 }
@@ -174,13 +312,23 @@ void ViewHands::pose(int side, const HandPose& p) {
     if (!built) build();
     SideData& S = g_side[side];
     if (!S.mesh.vbo) return;
-    Mat4 B[NBONES];
+    Mat4 B[NBONES], K[NBONES];
     computeBones(side, p, B);
+    for (int b = 0; b < NBONES; b++) K[b] = B[b] * g_invBind[side][b];
     const size_t n = S.rest.size();
     for (size_t i = 0; i < n; i++) {
-        const Mat4& m = B[S.bone[i]];
-        S.out[i].pos = m.transformPoint(S.rest[i].pos);
-        S.out[i].normal = m.transformDir(S.rest[i].normal);
+        const Vec3& rp = S.rest[i].pos;
+        const Vec3& rn = S.rest[i].normal;
+        const Mat4& m0 = K[S.b0[i]];
+        const float w = S.w1[i];
+        Vec3 pp = m0.transformPoint(rp), nn = m0.transformDir(rn);
+        if (w > 0.0f) {
+            const Mat4& m1 = K[S.b1[i]];
+            pp = pp * (1.0f - w) + m1.transformPoint(rp) * w;
+            nn = normalize(nn * (1.0f - w) + m1.transformDir(rn) * w);
+        }
+        S.out[i].pos = pp;
+        S.out[i].normal = nn;
         S.out[i].uv = S.rest[i].uv;
         S.out[i].color = S.rest[i].color;
     }
@@ -190,3 +338,4 @@ void ViewHands::pose(int side, const HandPose& p) {
 
 const Mesh& ViewHands::glove(int side) const { return g_side[side].mesh; }
 const Mesh& ViewHands::sleeve() const { return g_sleeve; }
+GLuint viewHandGloveTex() { if (!g_gloveTex) g_gloveTex = makeGloveTex(); return g_gloveTex; }

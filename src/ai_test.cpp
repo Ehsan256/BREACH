@@ -244,7 +244,7 @@ void runAiTests(Game& g, int& pass, int& fail) {
     // ---- D3: directional death + D8 man-down callout
     {
         fresh();
-        g.curWeapon = 0;
+        g.curWeapon = 5;                                 // shotgun: no random torso-kill spin variation, so the shot-direction check is deterministic
         g.player.pos = Vec3(0, 0, 0);
         auto die = [&](float yaw) {
             g.enemies.clear();
@@ -254,11 +254,13 @@ void runAiTests(Game& g, int& pass, int& fail) {
             g.enemyDeathReact(g.enemies[0], false, before + Vec3(0, 1.2f, 0));
             return std::make_pair(g.enemies[0].deathKind, g.enemies[0].pos);
         };
+        g.freecam = false; g.prt.camOn = false;          // a spectate / free camera left on by an earlier suite would move the shot origin
+        rnd01Seed(7);                                    // the torso-kill spin variation is random: fixed stream so this check is deterministic
         auto front = die(PI), rear = die(0.0f), side = die(PI * 0.5f);
         bool kinds = front.first == 0 && rear.first == 1 && side.first == 2;
         float s = front.second.z - (-5.0f);
         rep("A8 D3 death fall follows the shot direction (front -> thrown back, back -> face down, side -> spins) and the body slides 0.1-0.7 m away from the shooter",
-            kinds && s < -0.1f && s > -0.7f, "kinds %.0f slide %.0f mm", kinds, -s * 1000);
+            kinds && s < -0.1f && s > -0.7f, "kinds %.0f/%.0f/%.0f slide %.0f mm", (double)front.first, (double)rear.first, (double)side.first, (double)(-s * 1000));
 
         // a wall behind the corpse stops the slide
         g.colliders.clear();

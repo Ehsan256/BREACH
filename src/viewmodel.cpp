@@ -5,6 +5,7 @@
 #include "models.h"
 #include "weapon_logic.h"
 #include "viewhand.h"
+GLuint viewHandGloveTex();
 
 #include <cmath>
 #include <cstdlib>
@@ -108,17 +109,17 @@ const RightSock& rightSock(int w) {
     if (!init) {
         init = true;
         const Vec3 n0(-1, 0, 0);
-        for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0.002f, -0.115f, -0.505f), {normalize(Vec3(0, 0.96f, -0.28f)), n0, 0.0f, 0.0f, 1.3f, HP_PISTOL}};
+        for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0.002f, -0.115f, -0.505f), {normalize(Vec3(0, 0.96f, -0.28f)), n0, 0.0f, 0.0f, 1.1f, HP_PISTOL}};
         t[0].H = Vec3(0.002f, -0.115f, -0.505f);
-        t[1].H = Vec3(0.002f, -0.092f, -0.182f); t[1].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[1].s.scale = 1.2f;
-        t[2].H = Vec3(0.014f, -0.178f, -0.495f); t[2].s.a = normalize(Vec3(0, 0.97f, -0.25f)); t[2].s.scale = 1.4f;
+        t[1].H = Vec3(0.002f, -0.092f, -0.182f); t[1].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[1].s.scale = 1.0f;
+        t[2].H = Vec3(0.014f, -0.178f, -0.495f); t[2].s.a = normalize(Vec3(0, 0.97f, -0.25f)); t[2].s.scale = 1.25f;
         t[3].H = Vec3(0.002f, -0.098f, -0.438f); t[3].s.a = normalize(Vec3(0, 0.975f, -0.22f));
         t[4].H = Vec3(0.0f, 0.0f, KATANA_RIGHT_Z); t[4].s = {Vec3(0, 0, -1), normalize(Vec3(0.78f, 0.55f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_KATANA};
         t[5].H = Vec3(0.002f, -0.110f, -0.395f);
         t[6].H = Vec3(0.002f, -0.112f, -0.380f);
-        t[7].H = Vec3(0.002f, -0.082f, -0.282f); t[7].s.a = normalize(Vec3(0, 0.96f, -0.20f)); t[7].s.scale = 1.2f;
+        t[7].H = Vec3(0.002f, -0.082f, -0.282f); t[7].s.a = normalize(Vec3(0, 0.96f, -0.20f)); t[7].s.scale = 1.0f;
         t[8].H = Vec3(0.002f, -0.125f, -0.452f);
-        t[9].H = Vec3(0.002f, -0.092f, -0.182f); t[9].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[9].s.scale = 1.3f;
+        t[9].H = Vec3(0.002f, -0.092f, -0.182f); t[9].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[9].s.scale = 1.1f;
     }
     return t[clampInt(w, 0, WEAPON_COUNT - 1)];
 }
@@ -128,12 +129,12 @@ const HandSock& leftSock(int w) {
     static bool init = false;
     if (!init) {
         init = true;
-        for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.3f, HP_WRAP};
-        t[1] = {normalize(Vec3(0, 0.95f, -0.34f)), Vec3(1, 0, 0), 0.0f, 0.0f, 1.2f, HP_CUP};
-        t[9] = t[1]; t[9].scale = 1.3f;
+        for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_WRAP};
+        t[1] = {normalize(Vec3(0, 0.95f, -0.34f)), Vec3(1, 0, 0), 0.0f, 0.0f, 1.0f, HP_CUP};
+        t[9] = t[1]; t[9].scale = 1.1f;
         t[5].preset = HP_PUMP;
-        t[6] = {Vec3(0, 1, 0), Vec3(1, 0, 0), -0.35f, 0.0f, 1.3f, HP_VGRIP};
-        t[7] = t[6]; t[7].scale = 1.2f;
+        t[6] = {Vec3(0, 1, 0), Vec3(1, 0, 0), -0.35f, 0.0f, 1.1f, HP_VGRIP};
+        t[7] = t[6]; t[7].scale = 1.0f;
         t[4] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_KATANA};
     }
     return t[clampInt(w, 0, WEAPON_COUNT - 1)];
@@ -1196,6 +1197,7 @@ void Game::updateViewmodel(float dtIn) {
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
         // right (shooting) hand rides the gun: wrist from the grip point, fingers wrap the grip, index on the frame until the shot
         bool trigNow = (mouseDown[0] && !w.reloading) || w.cooldown > 0.0f || adsE > 0.6f;
+        { static const bool ft = getenv("MW4_VMTRIG") != nullptr; if (ft) trigNow = true; }     // debug: hold the trigger finger on the trigger
         g_trig += ((trigNow ? 1.0f : 0.0f) - g_trig) * (1.0f - std::exp(-dt * 16.0f));
         HandDraw& R = g_hd[0];
         R.on = true;
@@ -1248,8 +1250,8 @@ void Game::updateViewmodel(float dtIn) {
     if (throwTimer > 0.0f) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         struct K { float u; Vec3 p; };
-        static const K ks[] = {{0.0f, Vec3(0.40f, -0.66f, -0.30f)}, {0.20f, Vec3(0.28f, -0.34f, -0.44f)}, {0.50f, Vec3(0.38f, -0.20f, -0.24f)},
-                               {0.66f, Vec3(0.12f, -0.16f, -0.80f)}, {1.0f, Vec3(0.16f, -0.40f, -0.66f)}};
+        static const K ks[] = {{0.0f, Vec3(0.32f, -0.42f, -0.34f)}, {0.20f, Vec3(0.20f, -0.17f, -0.45f)}, {0.50f, Vec3(0.30f, -0.10f, -0.28f)},
+                               {0.66f, Vec3(0.08f, -0.06f, -0.75f)}, {1.0f, Vec3(0.14f, -0.30f, -0.60f)}};
         Vec3 ring = ks[4].p;
         for (int i = 0; i < 4; i++) if (u <= ks[i + 1].u) { ring = lerp(ks[i].p, ks[i + 1].p, sm01((u - ks[i].u) / (ks[i + 1].u - ks[i].u))); break; }
         HandSock hs = {Vec3(0, 1, 0), Vec3(-1, 0, 0), 0.0f, -0.45f + 0.9f * sm01((u - 0.5f) / 0.2f), 1.0f, HP_GRENADE};
@@ -1394,8 +1396,9 @@ void Game::drawViewmodel(const Mat4& proj) {
     Texture camoTex; camoTex.id = progCamoTexture(wi);       // selected weapon camo (camo_gen.cpp), replaces the metal textures
     if (camoTex.id) for (int i = 0; i < 3; i++) vmTex[i] = &camoTex;
     const Vec3 gunTint = upgIsMax(wi) ? Vec3(1.30f, 0.80f, 0.40f) : ((gameMode == MODE_ZOMBIE && gunsUpgraded) ? Vec3(1.18f, 0.92f, 0.52f) : Vec3(1, 1, 1));   // upgraded guns look warm gold
+    static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
     for (int i = 0; i < VMM_COUNT; i++) {
-        if (!meshes[i].indexCount) continue;
+        if (!meshes[i].indexCount || (hideGun && i < 3)) continue;
         vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
@@ -1427,9 +1430,11 @@ void Game::drawViewmodel(const Mat4& proj) {
         g_viewHands.build();
         auto drawHand = [&](int side, const HandDraw& h) {
             if (!h.on) return;
+            { static const char* hv2 = getenv("MW4_VMHIDE"); if (hv2 && ((side == 1 && strstr(hv2, "left")) || (side == 0 && strstr(hv2, "right")))) return; }     // debug: hide one hand
             g_viewHands.pose(side, h.pose);
-            drawPart(g_viewHands.glove(side), DV * h.glove, texWhite.id, 0.50f);
-            drawPart(g_viewHands.sleeve(), DV * h.sleeve, texCamo.id, 0.70f);
+            drawPart(g_viewHands.glove(side), DV * h.glove, viewHandGloveTex(), 0.55f);
+            static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
+            if (!(hv && strstr(hv, "sleeve"))) drawPart(g_viewHands.sleeve(), DV * h.sleeve, texCamo.id, 0.70f);
         };
         drawHand(0, g_hd[0]);
         drawHand(1, g_hd[1]);

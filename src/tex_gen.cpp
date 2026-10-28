@@ -753,18 +753,26 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
                 h = 0.5f + streak * 0.08f - scratch * 0.10f;
             } else if (kind == 6) {     // wood: long grain, growth rings, oil sheen
                 float warp = pfbm(fx * 3, fy * 2, 3, 191, 3);
-                float ring = std::fabs(std::fmod(fx * 22.0f + warp * 5.0f + 64.0f, 1.0f) * 2.0f - 1.0f);
+                float ring = std::fabs(std::fmod(fx * 38.0f + warp * 7.0f + 64.0f, 1.0f) * 2.0f - 1.0f);
                 float fiber = pnoise(fx * 260, fy * 9, 260, 193) - 0.5f;
-                v = 0.80f + ring * 0.22f + fiber * 0.14f + (mott - 0.5f) * 0.14f + scratch * 0.2f;
+                v = 0.62f + ring * 0.40f + fiber * 0.20f + (mott - 0.5f) * 0.22f + scratch * 0.2f;
                 a = 0.22f + ring * 0.08f + (warp - 0.5f) * 0.18f + scratch * 0.2f;
                 h = 0.5f + fiber * 0.12f + ring * 0.05f;
             } else if (kind == 7) {     // katana blade: polished steel, hazy hamon temper line, tiny fold lines
-                float wob = pfbm(fx * 10, fy * 2, 10, 201, 3);
-                float edge = fy - (0.30f + (wob - 0.5f) * 0.10f);
-                float ham = sstep(-0.035f, 0.0f, edge) * (1.0f - sstep(0.0f, 0.05f, edge));
+                // ring UV: x runs around the blade section, y along its length; the cutting edge sits at x ~ 0.75 (spine 0.25)
+                float wob = pfbm(fy * 10, 1.0f, 10, 201, 3);
+                float ex = fx - (0.64f + (wob - 0.5f) * 0.05f);            // distance from the hamon line on the edge-side face
+                float exm = (1.0f - fx) - (0.64f + (wob - 0.5f) * 0.05f);  // same on the other face (mirror)
+                float e = std::min(std::fabs(ex), std::fabs(exm));
+                bool edgeSide = (fx > 0.64f - 0.03f && fx < 0.75f) || (fx > 0.25f && fx < 0.36f + 0.03f);
+                float ham = edgeSide ? 0.0f : 0.0f;
+                float band = sstep(0.06f, 0.0f, e);                          // thin bright temper line
+                float misty = (fx > 0.5f ? (fx < 0.75f ? 1.0f : 0.0f) : (fx > 0.25f ? 1.0f : 0.0f)) * 0.0f;
+                float hard = ((fx > 0.64f && fx < 0.86f) || (fx < 0.36f && fx > 0.14f)) ? 1.0f : 0.0f;   // hardened edge zone: brighter, slightly matte
                 float fold = pnoise(fx * 8, fy * 300, 8, 203) - 0.5f;
-                v = 0.84f + ham * 0.20f + fold * 0.10f + scratch * 0.25f;
-                a = 0.92f - ham * 0.25f + fold * 0.10f;
+                (void)ham; (void)misty;
+                v = 0.80f + hard * 0.16f + band * 0.18f + fold * 0.10f + scratch * 0.25f;
+                a = 0.92f - hard * 0.28f + band * 0.06f + fold * 0.10f;
                 h = 0.5f + fold * 0.05f;
             } else {                    // diamond checkering
                 float a1 = std::fmod((x + y) / (float)P + 512.0f, 1.0f), b1 = std::fmod((x - y) / (float)P + 512.0f, 1.0f);
@@ -781,7 +789,7 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
             if (kind == 0) { tintR = 1.0f;  tintG = 1.0f; tintB = 1.02f; }
             if (kind == 4) { tintR = 0.97f; tintG = 1.0f; tintB = 1.05f; }
             if (kind == 5) { tintR = 0.93f; tintG = 0.98f; tintB = 1.10f; }
-            if (kind == 6) { tintR = 1.10f; tintG = 0.98f; tintB = 0.80f; }
+            if (kind == 6) { tintR = 1.02f; tintG = 0.92f; tintB = 0.80f; }
             s.r[i] = sat(v * tintR); s.g[i] = sat(v * tintG); s.b[i] = sat(v * tintB);
             s.h[i] = h; s.ao[i] = ao;
             alpha[i] = sat(a);

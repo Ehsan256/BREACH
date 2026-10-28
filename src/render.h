@@ -193,6 +193,7 @@ struct Decal {
     float life = 25.0f, maxLife = 25.0f;
     Vec3 color = {0.05f, 0.045f, 0.04f};
     int kind = 0;         // 0 bullet hole, 1 scorch, 2 blood splat
+    int sub = -1;         // kind 0 only: material look from the hole atlas (0 concrete chips, 1 metal dent, 2 wood splinters, 3 dirt puff); -1 = the generic hole texture
     float alpha = 1.0f;
 };
 
@@ -201,6 +202,8 @@ struct ParticleSystem {
     std::vector<Decal> decals;
     GLuint vao = 0, vbo = 0, ebo = 0;
     Shader shader;
+    GLuint holeAtlasTex = 0;                                         // 2x2 material bullet-hole atlas (init)
+    int decalCap = 256;                                              // decal ring size (oldest dropped first); set per quality preset by the game
     GLuint puffTex = 0, ringTex = 0, fireTex = 0, crossTex = 0, scorchTex = 0, splatTex = 0;   // own procedural sprites (init)
     Vec3 camPos;                                                    // set before draw(): near-fade for big smoke sprites
     float (*groundFn)(void* ctx, float x, float z, float y) = nullptr;   // real ground height for bounce==1 particles

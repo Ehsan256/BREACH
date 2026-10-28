@@ -484,7 +484,7 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
             sep += Vec3(dx / d, 0, dz / d) * w;
         }
     }
-    dir = flatNorm(dir + sep * 0.9f);
+    dir = flatNorm(dir + sep * (e.zombie && e.stuckRun >= 1 && flatDist(e.pos, goal) < 8.0f ? 0.25f : 0.9f));   // a jostled horde walker near its target presses in instead of being steered back out of the queue
     if (e.jitterT > 0.0f) {
         e.jitterT -= dt;
         dir = flatNorm(dir * 0.5f + e.jitterDir);
@@ -497,6 +497,8 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
     e.stuckT += dt;
     if (e.stuckT >= 1.0f) {
         float moved = flatDist(e.pos, e.stuckRef);
+        // a walker on a straight run that only jostles inside a crowd (many small moves, no net progress toward the goal) is stuck too
+        if (n <= 1 && moved >= cmdSpeed * 0.17f && flatDist(e.stuckRef, goal) > 3.5f && flatDist(e.stuckRef, goal) - flatDist(e.pos, goal) < cmdSpeed * 0.1f) moved = 0.0f;
         if (moved < cmdSpeed * 0.17f) {
             Vec3 perp(-dir.z, 0, dir.x);
             float sgn = rnd01() < 0.5f ? 1.0f : -1.0f;

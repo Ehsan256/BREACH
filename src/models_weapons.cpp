@@ -419,6 +419,9 @@ void buildM24(MeshBuilder* b) {
     cylz(MT, 0, 0.022f, -0.66f, -0.90f, 0.0185f, steel, 18);
     cylz(MT, 0, 0.022f, -0.90f, -1.25f, 0.0150f, steel, 16);
     cylz(BK, 0, 0.022f, -1.225f, -1.270f, 0.0215f, black, 18, 0.004f);
+    for (int i = 0; i < 4; i++)                                                                          // muzzle brake ports + barrel fluting
+        for (int sd : {-1, 1}) pil(BK, Vec3(sd * 0.0212f, 0.022f, -1.234f - i * 0.010f), Vec3(0.004f, 0.012f, 0.005f), Vec3(0.02f, 0.02f, 0.02f), 0.0005f, 3.0f);
+    for (int i = 0; i < 5; i++) pil(MT, Vec3(0, 0.0402f, -0.70f - i * 0.04f), Vec3(0.004f, 0.003f, 0.025f), steel * 0.6f, 0.0005f, 3.0f);
     pil(BK, Vec3(0, 0.040f, -0.36f), Vec3(0.054f, 0.020f, 0.06f), black, 0.006f, 3.2f);               // rear bridge
     pil(MT, Vec3(0.032f, 0.024f, -0.49f), Vec3(0.010f, 0.020f, 0.09f), metal * 0.7f, 0.004f, 3.2f);    // ejection port
     // trigger guard, trigger, wrist grip
@@ -538,6 +541,10 @@ void buildSPAS(MeshBuilder* b) {
     cylz(MT, 0, -0.006f, -0.60f, -1.00f, 0.0155f, metal, 16);                                           // tube magazine
     cylz(BK, 0, -0.006f, -0.99f, -1.015f, 0.0185f, black, 16, 0.002f);
     cylz(BK, 0, 0.034f, -1.05f, -1.10f, 0.0215f, black, 18, 0.004f);                                    // muzzle
+    for (int i = 0; i < 4; i++)                                                                          // muzzle teeth + heat-shield side vents
+        pil(BK, Vec3(0, 0.0545f, -1.055f - i * 0.011f), Vec3(0.012f, 0.004f, 0.005f), Vec3(0.02f, 0.02f, 0.02f), 0.0004f, 3.0f);
+    for (int i = 0; i < 6; i++) for (int sd : {-1, 1})
+        pil(MT, Vec3(sd * 0.0208f, 0.034f, -0.64f - i * 0.04f), Vec3(0.003f, 0.012f, 0.020f), metal * 0.4f, 0.0006f, 3.0f);
     // iron sights: ghost ring rear, post front (top y 0.082)
     pil(BK, Vec3(0, 0.074f, -0.28f), Vec3(0.030f, 0.020f, 0.030f), black, 0.004f, 3.2f);
     pil(BK, Vec3(0, 0.067f, -1.03f), Vec3(0.010f, 0.030f, 0.014f), black, 0.003f, 3.0f);
@@ -626,6 +633,8 @@ void buildMP7(MeshBuilder* b) {
     // barrel + suppressor
     cylz(MT, 0, 0.010f, -0.55f, -0.62f, 0.0105f, steel, 14);
     cylz(BK, 0, 0.010f, -0.60f, -0.76f, 0.0205f, black, 18, 0.004f);
+    for (int i = 0; i < 4; i++) pil(MT, Vec3(0, 0.010f, -0.625f - i * 0.036f), Vec3(0.043f, 0.043f, 0.004f), metal * 0.8f, 0.001f, 3.0f);   // suppressor baffle bands
+    for (int i = 0; i < 4; i++) pil(BK, Vec3(0, -0.078f, -0.510f + i * 0.0 - 0.0f + (i - 1.5f) * 0.012f), Vec3(0.030f, 0.004f, 0.005f), Vec3(0.05f, 0.05f, 0.055f), 0.0008f, 3.0f);   // foregrip ribs
     // Hollow red-dot housing: continuous outer wall, annular lips and an inward-facing bore.
     // The mount stays below the opening; glass is drawn separately from vmExtra[7].
     pil(BK, Vec3(0, 0.057f, -0.30f), Vec3(0.036f, 0.008f, 0.10f), black, 0.003f, 3.4f);
@@ -674,6 +683,15 @@ void buildAK(MeshBuilder* b) {
     pil(BK, Vec3(0, 0.034f, -1.00f), Vec3(0.030f, 0.030f, 0.040f), black, 0.004f, 3.2f);         // gas block
     pil(BK, Vec3(0, 0.066f, -1.015f), Vec3(0.009f, 0.052f, 0.012f), black, 0.003f, 3.0f);        // front post (top y 0.092)
     cylz(BK, 0, 0.012f, -1.15f, -1.21f, 0.0185f, black, 18, 0.004f);                              // muzzle brake
+    for (int i = 0; i < 7; i++) {                       // handguard cooling slots (dark recesses on both flanks) + muzzle brake ports
+        float z = -0.74f - i * 0.036f;
+        for (int sd : {-1, 1}) pil(BK, Vec3(sd * 0.0285f, -0.004f, z), Vec3(0.003f, 0.016f, 0.020f), black * 0.5f, 0.0008f, 3.0f);
+    }
+    for (int i = 0; i < 3; i++) {
+        float z = -1.163f - i * 0.016f;
+        for (int sd : {-1, 1}) pil(BK, Vec3(sd * 0.0188f, 0.012f, z), Vec3(0.003f, 0.016f, 0.006f), Vec3(0.02f, 0.02f, 0.02f), 0.0005f, 3.0f);
+    }
+    pil(MT, Vec3(0, 0.0455f, -1.00f), Vec3(0.012f, 0.004f, 0.030f), metal, 0.001f, 3.0f);                // gas block sight base
     // rear tangent sight with ears (top y ~0.090)
     pil(BK, Vec3(0, 0.068f, -0.62f), Vec3(0.036f, 0.020f, 0.070f), black, 0.004f, 3.2f);
     pil(BK, Vec3(0.012f, 0.082f, -0.64f), Vec3(0.008f, 0.016f, 0.014f), black, 0.002f, 3.0f);
@@ -756,6 +774,7 @@ void buildNewMag(MeshBuilder& m, int which) {
     } else if (which == 7) {       // MP7: long straight 40 round box, origin at its seated centre (tilt as the grip)
         Vec3 dk(0.12f, 0.125f, 0.13f);
         pil(m, Vec3(0, 0, 0), Vec3(0.032f, 0.205f, 0.050f), dk, 0.008f, 3.2f);
+        for (int i = 0; i < 6; i++) pil(m, Vec3(0, 0.07f - i * 0.026f, 0), Vec3(0.034f, 0.004f, 0.052f), dk * 0.55f, 0.001f, 3.0f);   // mag ribs
         pil(m, Vec3(0, -0.108f, 0), Vec3(0.038f, 0.012f, 0.058f), METAL, 0.004f, 3.2f);
         pil(m, Vec3(0.0165f, 0.0f, 0), Vec3(0.002f, 0.14f, 0.010f), METAL * 1.2f, 0.001f, 3.0f);
     } else if (which == 8) {       // AK: strongly curved steel magazine, origin at the middle of the straight part
