@@ -4,6 +4,7 @@
 #include "viewhand.h"
 #include "weapon_logic.h"
 #include "extraction_animation.h"
+#include "extraction_assets.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -168,6 +169,7 @@ int runExtractionTests(Game& g) {
         check("articulated creature pose is finite",parts>=15&&poseOk);
     }
     check("creature animation continuity and grounded limbs",runExtractionAnimationTests()==0);
+    check("authored creature assets validate and animate across the full roster",runExtractionAssetTests()==0);
     int oldMode=g.gameMode,oldMap=g.mapIndex;g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;
     g.demo=false;g.state=ST_PLAY;g.difficulty=DIFF_REGULAR;g.applyDifficulty();g.pvpStop();g.buildLevel();g.resetGame();g.curWeapon=0;g.extractionStart();g.spawnShield=0;
     check("campaign world is substantially longer than arena maps",g.bounds.depth()>=380&&g.colliders.size()>250);

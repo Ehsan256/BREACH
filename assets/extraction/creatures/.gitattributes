@@ -1,0 +1,6 @@
+# Preserve reproducible provenance hashes across platforms and Git settings.
+.gitattributes text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.bwm binary
+*.png binary

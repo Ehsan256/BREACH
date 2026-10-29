@@ -112,6 +112,14 @@ void Game::extractionUpdate(float dt) {
             extractionSpawn(kind,player.pos+Vec3(0,0,kind==XC_SPITTER?-12.f:-1.8f));
             logLine("[combat-probe] start kind=%d health=%.1f spawnShield=%.2f",kind,player.health,spawnShield);
         }
+        if(!shotPath.empty())if(const char* preview=getenv("MW4_EX_MODEL_PREVIEW")) {
+            int kind=0;float angle=0,distance=6;sscanf(preview,"%d,%f,%f",&kind,&angle,&distance);
+            kind=clampInt(kind,0,XC_COUNT-1);distance=clampf(distance,2.5f,15.f);
+            player.pos={0,0,25};player.yaw=0;player.pitch=kind>=XC_WARDEN?.08f:-.10f;
+            enemies.clear();extractionSpawn(kind,player.pos+Vec3(0,0,-distance));
+            if(!enemies.empty()){auto& e=enemies.back();e.passive=true;e.yaw=PI+deg2rad(angle);}
+            logLine("[model-preview] kind=%d angle=%.1f distance=%.1f",kind,angle,distance);
+        }
         // Native render fixture uses the same operator rig and rescue pose controls.
         if(const char* preview=getenv("MW4_EX_AID_PREVIEW")) {
             int mode=atoi(preview);
@@ -141,6 +149,13 @@ void Game::extractionUpdate(float dt) {
         if(frameNo==125)startReload();
         if(frameNo==220){int before=weapons[curWeapon].mag;tryFire();logLine("[ammo-probe] weapon=%s fire mag=%d->%d reserve=%d",WEAPONS[curWeapon].name,before,weapons[curWeapon].mag,weapons[curWeapon].reserve);}
         if(frameNo==100)for(int w=0;w<WEAPON_COUNT;w++)logLine("[ammo-probe] collected weapon=%s mag=%d reserve=%d",WEAPONS[w].name,weapons[w].mag,weapons[w].reserve);
+    }
+    if(demo&&!shotPath.empty()&&getenv("MW4_EX_MODEL_PREVIEW"))if(const char* pose=getenv("MW4_EX_MODEL_POSE"))for(auto& e:enemies) {
+        std::string p=pose;
+        if(p=="walk"){e.animSpd=2;e.walkPhase=gameTime*3.7f;}
+        else if(p=="attack"){e.exWindup=EX_CREATURES[e.creature].windup;e.tele=std::fmod(gameTime,2.f)/2.f;e.atkT=e.exWindup*(1-e.tele);e.atkKind=1;}
+        else if(p=="exposed")e.exRecover=2;
+        else if(p=="dead"){e.alive=false;e.deathTime=std::min(gameTime,6.f);}
     }
     if(!authority) {
         if(net.status()==NET_LOST){ex.fail(3);}

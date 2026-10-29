@@ -1,0 +1,49 @@
+BLACKWATER CREATURE ASSET CREDITS AND LICENSES
+Verified against the creators' OpenGameArt pages on 2026-10-29.
+Archive URLs, original SHA-256 hashes, converted-file hashes and conversion
+details are recorded in sources.json beside this file.
+
+3D Horror Game Monster
+Creator: City Building Game Art / HorrorGameMaker.com
+Credit: HorrorGameMaker.com
+Source: https://opengameart.org/content/3d-horror-game-monster
+License: Creative Commons CC0 1.0 Universal
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+Full terms: licenses/CC0-1.0.txt
+Original files: Colors.zip and Poses.zip, linked from the source page.
+Runtime files: horror.bwm and textures/horror_*_{albedo,normal,rough}.png
+The creator requests optional credit to HorrorGameMaker.com, reproduced above.
+Changes: source mesh and native idle/walk/run clips converted for the game's
+coordinate system and baked animation format. Additional combat and death
+motion is adapted on the source rig/pose library. Source red, blue and green
+skin artwork is retained as the red, pale and olive variants. Textures are
+reduced from 2048 to 1024 pixels; albedo is averaged in linear light and
+re-encoded as sRGB. A soft red-wound mask reduces saturation by up to 45%
+and brightness by up to 15%; skin detail outside the mask is unchanged.
+Normal vectors are averaged and normalized. Their green
+channel is inverted to compensate for the exported mesh's flipped UV V axis.
+Roughness is extracted as one minus the supplied smoothness alpha channel;
+the source metalness channels are zero. No new source maps are claimed.
+
+Thin Zombie [ Awake Zombie Asset ]
+Copyright and attribution: Rosswet Mobile
+Submitted to OpenGameArt by dogchicken.
+Source: https://opengameart.org/node/14826
+Author's homepage as supplied with the release: http://rosswet.com
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+License URL: https://creativecommons.org/licenses/by/3.0/
+Full terms: licenses/CC-BY-3.0.txt
+Original file: new_thin_zom.zip, linked from the source page.
+Runtime files: thin.bwm, crawler.bwm and textures/thin_albedo.png
+Changes: mesh and native animation clips converted from the original Blender
+file to the game's coordinate system and baked animation format. A crawling
+variant adapts joint postures on the supplied rig. The diffuse atlas has been
+renamed; its original PNG bytes are preserved. The source supplies no normal
+or roughness texture, so those textures are not included for this model.
+Keep this attribution, source link, license reference and modification notice
+with redistributed copies of these assets. No endorsement by Rosswet Mobile
+is implied.
+
+The licenses above apply to the identified artwork, not to unrelated game
+code or assets. Only the two listed asset sources are included here. Original
+download archives and external authoring applications are not runtime files.

@@ -55,9 +55,23 @@ int runLanOverhaulTests(Game& host) {
     }};
     pump(700);check("two clients join and receive current throwable epoch",a.net.status()==NET_READY && b.net.status()==NET_READY && a.throwEpoch==host.throwEpoch && b.throwEpoch==host.throwEpoch);
     if(a.net.status()!=NET_READY||b.net.status()!=NET_READY){for(auto g:games)g->net.leave();return failed;}
+    bool checkedJoinProtection=false;
     auto recover=[&](){for(auto g:games){g->player.health=100;g->player.armor=0;g->spawnShield=0;g->state=ST_PLAY;g->flashBlind=g->flashBlindTotal=0;g->player.pos=Vec3();g->player.yaw=0;g->grenadesList.clear();g->enemies.clear();g->colliders.clear();g->buildCollisionGrid();
         if(g->gameMode==MODE_EXTRACTION){g->ex.reset(500);g->exReceived=true;g->extractionLifeReset();for(auto& slot:g->exLife.slots)slot.armor=0;}
-    }pump(250);};
+    }pump(250);
+        // These are isolated blast tests, so recover() disables protection.
+        // The bootstrap above also creates the host-owned remote life slots;
+        // clear their join shields as well as the legacy local timer. Natural
+        // deployment expiry is covered by the full Extraction update tests.
+        if(host.gameMode==MODE_EXTRACTION) {
+            if(!checkedJoinProtection) {
+                check("new Extraction remote slots receive join protection before isolated blast setup clears it",
+                    host.exLife.slots[host.net.myId()].shield==0&&host.exLife.slots[a.net.myId()].present&&host.exLife.slots[a.net.myId()].shield>4&&host.exLife.slots[b.net.myId()].present&&host.exLife.slots[b.net.myId()].shield>4);
+                checkedJoinProtection=true;
+            }
+            for(auto& slot:host.exLife.slots)if(slot.present)slot.shield=0;
+        }
+    };
     auto toss=[&](Game& g,int type,float fuse=.25f){Grenade gr;gr.type=type;gr.pos=g.player.pos+Vec3(0,1,-2);gr.vel=Vec3();gr.fuse=fuse;if(type!=GT_FRAG)gr.dmg=gr.selfDmg=0;g.throwSubmit(gr);g.grenadesList.push_back(gr);};
     int seen=0,between=0;float prior=-100;
     for(int i=0;i<60;i++){a.player.pos.x=i*.06f;pump(12);auto p=b.net.findById(a.net.myId());if(p){if(std::fabs(p->rx-prior)>.001f)seen++;if(std::fabs(p->rx-p->x)>.005f)between++;prior=p->rx;}}
@@ -72,7 +86,10 @@ int runLanOverhaulTests(Game& host) {
         check("host frag detonates once everywhere, self damage on / co-op friendly damage off",host.throwDetonations==h+1 && a.throwDetonations==ca+1 && b.throwDetonations==cb+1 && host.player.health<100 && a.player.health==100 && b.player.health==100);
         recover();h=host.throwDetonations;ca=a.throwDetonations;
         toss(a,GT_FRAG,.45f);pump(150);check("client request creates one host entity and reconciles predicted visual",host.grenadesList.size()==1 && a.grenadesList.size()==1 && b.grenadesList.size()==1 && a.grenadesList[0].throwId>0);
-        pump(650);check("client frag damage occurs only after host detonation",host.throwDetonations==h+1 && a.throwDetonations==ca+1 && a.player.health<100 && host.player.health==100 && b.player.health==100);
+        pump(650);
+        if(mode==MODE_EXTRACTION)logLine("[lantest] isolated Extraction client blast health=%.3f/%.3f/%.3f host slot shields=%.3f/%.3f/%.3f",host.player.health,a.player.health,b.player.health,
+            host.exLife.slots[host.net.myId()].shield,host.exLife.slots[a.net.myId()].shield,host.exLife.slots[b.net.myId()].shield);
+        check("client frag damage occurs only after host detonation",host.throwDetonations==h+1 && a.throwDetonations==ca+1 && a.player.health<100 && host.player.health==100 && b.player.health==100);
     }
     recover();b.player.yaw=PI;pump(200);toss(a,GT_FLASH);pump(550);
     check("client flash affects host and teammate despite friendly-fire protection",host.flashBlind>0 && b.flashBlind>0 && host.player.health==100 && b.player.health==100);
@@ -92,6 +109,7 @@ int runLanOverhaulTests(Game& host) {
     b.throwReset();b.smokes.clear();b.net.beginJoin(port,"127.0.0.1","LAN_REJOIN");pump(800);
     check("late join/rejoin receives active smoke with elapsed lifetime",b.net.status()==NET_READY && b.net.myId()!=oldId && b.smokes.size()==1 && b.smokes[0].age>1);
     recover();Grenade soldier;soldier.owner=1;soldier.pos=Vec3(0,1,-2);soldier.fuse=.3f;soldier.dmg=52;soldier.radius=6;host.grenadesList.push_back(soldier);pump(650);
+    logLine("[lantest] isolated soldier blast health=%.3f/%.3f/%.3f",host.player.health,a.player.health,b.player.health);
     check("soldier grenade uses shared lifecycle and damages all participants",host.player.health<100 && a.player.health<100 && b.player.health<100);
     recover();int launcher=0;for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){launcher=i;break;}a.curWeapon=launcher;pump(150);
     Grenade round;round.impact=true;round.pos=Vec3(0,.2f,-.5f);round.vel=Vec3(0,-20,0);round.fuse=4;round.origin=round.pos;round.armDist=3;round.radius=7.2f;round.dmg=6552;

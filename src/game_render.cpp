@@ -1,6 +1,7 @@
 #include "game.h"
 #include "hud_layout.h"
 #include "models.h"
+#include "extraction_assets.h"
 #include "gfx_perf.h"
 #include "level_kit.h"
 float weatherWet(int mapIdx, int quality);
@@ -342,6 +343,7 @@ void Game::drawShadowCasters() {
     const Vec3 cp = cameraPos();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
+        if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
         drawEnemyParts(e, [&](const Mat4& m, int mat) {
@@ -526,6 +528,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
 void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     if (shadowPass) return;
+    const int actorVariant=sceneVarCur;
+    auto actorShader=[&](int variant){if(sceneVarCur!=variant){sceneSelect(variant);sceneShader.use();sceneUploadFrame();}};
     sceneShader.use();
     sceneShader.setMat4("uVP", vp);
     sceneShader.set1i("uUseTex", 0);
@@ -537,6 +541,15 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     const Vec3 ecam = cameraPos();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
+        if(e.creature>=0) {
+            // Imported UV surfaces need the normal/roughness material variant.
+            // Existing soldiers retain their original lightweight actor shader.
+            actorShader(actorVariant==3?1:0);
+            if(extractionDrawImported(e,gameTime,sceneShader,false))continue;
+        }
+        actorShader(actorVariant);
+        sceneShader.set1i("uUseRough",0);
+        sceneShader.set1f("uDetail",0.f);
         const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
         const bool farE = edx * edx + edz * edz > 45.0f * 45.0f;
         EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
@@ -606,8 +619,10 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         });
     }
 
+    actorShader(actorVariant);
     sceneShader.set1i("uUseTex",0);
     sceneShader.set1i("uUseNormal",0);
+    sceneShader.set1i("uUseRough",0);
     sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
     sceneShader.set1f("uRoughness", 0.88f);

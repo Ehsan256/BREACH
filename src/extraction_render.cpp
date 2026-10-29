@@ -62,6 +62,27 @@ void Game::extractionDrawWorld() {
             ring(e.pos,radius,c);ring(e.pos+d*len,radius,c);
         } else ring(e.atkKind==5?e.pos:e.atkAim,r,c);
     }
+    // A restrained aim cue retains the exposed-core mechanic on the textured
+    // anatomical meshes. Ordinary depth testing hides it behind the creature
+    // and solid cover; no additional body geometry or through-wall marker.
+    const Vec3 eye=cameraPos();
+    for(const auto& e:enemies)if(e.creature>=0&&e.alive) {
+        bool armored=e.creature==XC_BRUTE||e.creature==XC_WARDEN||e.creature==XC_HARROW;
+        if(e.exRecover<=0&&!(armored&&e.exArmor<=0))continue;
+        if(length2(eye-e.pos)>26.f*26.f)continue;
+        Vec3 front(-std::sin(e.yaw),0,-std::cos(e.yaw));
+        if(dot(front,normalize(eye-e.pos))<.2f)continue;
+        bool low=e.creature==XC_STALKER||e.creature==XC_LURKER;
+        Vec3 center(0,low?.69f:1.16f,low?-.46f:-.27f);
+        float pulse=.78f+.12f*std::sin(gameTime*5+e.seed);
+        sceneShader.set1f("uEmissive",pulse);
+        sceneShader.set3f("uBaseColor",Vec3(.85f,.36f,.13f));
+        sceneShader.setMat4("uModel",Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*
+            Mat4::scaling(Vec3(e.scale))*Mat4::translation(center)*
+            Mat4::rotationX(-PI*.5f)*Mat4::scaling({.13f,1,.18f}));
+        exRing.draw();
+    }
+    sceneShader.set1f("uEmissive",0);
     for(auto& h:exHazards) {
         Vec3 c=h.delay>0?Vec3(1.4f,.5f,.04f):h.kind==0?Vec3(.25f,.8f,.09f):Vec3(.25f,.65f,.95f);
         ring(h.pos,h.radius,c);

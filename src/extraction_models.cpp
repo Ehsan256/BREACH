@@ -2,6 +2,7 @@
 #include "models.h"
 #include "extraction.h"
 #include "extraction_animation.h"
+#include "extraction_assets.h"
 #include <cmath>
 #include <algorithm>
 
@@ -47,7 +48,8 @@ void extractionAnimate(Enemy& e,float dt) {
     auto follow=[&](float& x,float target,float rate){x+=(target-x)*(1-std::exp(-rate*dt));};
     // Extraction owns these otherwise-unused render channels. No combat state,
     // hit volume or network data depends on them.
-    float travel=e.alive&&!e.passive?smoothstepf(.08f,2.5f,std::max(0.f,e.animSpd)):0;
+    // LAN actors are passive to local AI, but still animate their replicated travel.
+    float travel=e.alive?smoothstepf(.08f,2.5f,std::max(0.f,e.animSpd)):0;
     follow(e.animReach,travel,10);
     follow(e.animAim,e.alive?ease(e.tele):0,18);
     follow(e.animLean,e.alive?ease(e.exRecover/.45f):0,9);
@@ -210,7 +212,7 @@ void extractionDrawMesh(int id) {
     if(!built){for(int k=0;k<XC_COUNT;k++)for(int p=0;p<8;p++){MeshBuilder b;extractionBuildMesh(k,p,b);meshes[k][p]=b.build();}built=true;}
     meshes[n/8][n%8].draw();
 }
-void extractionDestroyMeshes(){for(auto& m:meshes)for(auto& p:m)p.destroy();built=false;}
+void extractionDestroyMeshes(){for(auto& m:meshes)for(auto& p:m)p.destroy();built=false;extractionDestroyAssets();}
 bool extractionRay(const Enemy& e,const Vec3& ro,const Vec3& rd,float maxT,float& t,float& mult) {
     float s=std::sin(e.yaw),c=std::cos(e.yaw);Vec3 q=ro-e.pos;
     Vec3 o(c*q.x-s*q.z,q.y,s*q.x+c*q.z),d(c*rd.x-s*rd.z,rd.y,s*rd.x+c*rd.z);
