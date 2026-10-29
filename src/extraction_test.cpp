@@ -16,6 +16,21 @@ void advance(ExtractionState& s,std::vector<ExtractParticipant>& team,float seco
 }
 int runExtractionTests(Game& g) {
     passed=failed=0;logLine("[extractiontest] begin");
+    ExLifeRules lifeRules;ExLifeSlot injured;injured.present=true;injured.status=XL_DOWN;injured.deadline=20;injured.bleed=20;
+    auto initial=injured;
+    check("downed remains recoverable just before twenty seconds",exLifeTick(injured,lifeRules,19.999,.01f,-1)==0&&injured.status==XL_DOWN);
+    check("permanent elimination happens at exactly twenty seconds",exLifeTick(injured,lifeRules,20,0,-1)==2&&injured.status==XL_ELIMINATED);
+    check("elimination is idempotent and cannot be revived",exLifeTick(injured,lifeRules,21,4,2)==0&&injured.status==XL_ELIMINATED);
+    injured=initial;for(int i=1;i<=80;i++)exLifeTick(injured,lifeRules,i*.05,.05f,2);
+    check("four-second rescue restores configured health and increments the life generation",injured.status==XL_ACTIVE&&injured.health==40&&injured.life==2&&injured.shield<=1);
+    injured=initial;exLifeTick(injured,lifeRules,2,2,2);exLifeTick(injured,lifeRules,2.1,.1f,-1);
+    check("interrupted rescue clears progress but never resets the deadline",injured.progress==0&&injured.deadline==20&&injured.bleed<18);
+    exLifeTick(injured,lifeRules,4,1.9f,2);exLifeTick(injured,lifeRules,4.1,.1f,3);
+    check("switching rescuers cannot inherit another player's progress",injured.progress<.03f&&injured.reviver==3);
+    injured=initial;injured.progress=.99f;
+    check("expiry wins a simultaneous revive completion",exLifeTick(injured,lifeRules,20,.1f,2)==2);
+    injured=initial;exLifeTick(injured,lifeRules,19,1,2);
+    check("actively reviving never pauses bleed-out",injured.bleed==1&&injured.status==XL_DOWN);
     ExAmmoAccount account;exAmmoIssue(account,0,10);
     check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[0]==90&&account.total[1]==45&&account.total[10]==12&&account.total[3]==0&&account.total[6]==0);
     auto totals=account.total;totals[0]-=30;
@@ -124,6 +139,17 @@ int runExtractionTests(Game& g) {
     auto supplyCount=g.exAmmo.supplies.size();for(int n=0;n<200;n++){g.exAmmo.rollT=0;g.extractionAmmoUpdate(.05f);}
     check("an outstanding cache blocks further low-ammo rolls",g.exAmmo.supplies.size()==supplyCount);
     g.applyDifficulty();g.gunUpgradeTier=0;
+    g.extractionStart();g.state=ST_PLAY;g.spawnShield=0;g.player.pos=g.playerSpawn;g.damagePlayer(1000,g.player.pos);
+    for(int n=0;n<199;n++)g.extractionUpdate(.1f);
+    check("solo downing keeps the actual campaign alive until the deadline",g.state==ST_DEAD&&!g.ex.result&&g.exLife.slots[1].status==XL_DOWN);
+    g.extractionUpdate(.1f);g.respawnPlayer();
+    check("solo expires at twenty seconds and cannot respawn",g.ex.result==2&&g.exLife.slots[1].status==XL_ELIMINATED&&g.state==ST_DEAD);
+    bool poseFinite=true;
+    for(int op=0;op<4;op++)for(int frame=0;frame<=20;frame++) {
+        Enemy actor;actor.operatorId=op;actor.rescuePose=frame/20.f;actor.rescueHelp=1-actor.rescuePose;actor.animCrouch=actor.rescueHelp;
+        int parts=0;enemyEmitParts(actor,1,true,[&](const Mat4& m,int){parts++;for(float f:m.m)poseFinite&=std::isfinite(f);});poseFinite&=parts>15;
+    }
+    check("collapse recovery and helping poses remain finite across all four rigs",poseFinite);
 
     g.enemies.clear();g.exHazards.clear();g.extractionStart();g.state=ST_PLAY;g.keys['E']=true;
     // Assisted combat exercises the real director through the entire mission.
@@ -143,21 +169,21 @@ int runExtractionTests(Game& g) {
 
 int runExtractionNetTests(Game& g) {
     passed=failed=0;logLine("[extractiontest] real UDP loopback host/client begin");
-    auto client=std::make_unique<Game>();Game& c=*client;
+    auto client=std::make_unique<Game>();Game& c=*client;auto third=std::make_unique<Game>();Game& d=*third;
     g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;g.difficulty=DIFF_REGULAR;g.demo=false;
     g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.extractionStart();
     constexpr int port=25938;
     if(!g.net.host(port,true,g.mapIndex,"EX_HOST")){check("bind extraction loopback host",false);return failed;}
     g.net.setZombieMode(2);c.net.beginJoin(port,"127.0.0.1","EX_CLIENT");
-    auto pump=[&](int ms){DWORD until=GetTickCount()+ms;while((int)(until-GetTickCount())>0){g.net.update(0);c.net.update(0);Sleep(2);}};
+    auto pump=[&](int ms){DWORD until=GetTickCount()+ms;while((int)(until-GetTickCount())>0){g.net.update(0);c.net.update(0);if(d.net.active())d.net.update(0);Sleep(2);}};
     pump(700);check("LAN handshake preserves extraction mode and registry map",c.net.status()==NET_READY&&c.net.zombieMode()==2&&c.net.netMap()==g.mapIndex);
     if(c.net.status()!=NET_READY){g.net.leave();c.net.leave();return failed;}
     c.gameMode=MODE_EXTRACTION;c.mapIndex=g.mapIndex;c.state=ST_PLAY;c.resetGame();c.curWeapon=0;c.extractionStart();
     g.frameTime=c.frameTime=.05f;g.netPushLocal();c.netPushLocal();
     auto tick=[&](){
-        g.gameTime+=.05f;c.gameTime+=.05f;g.netPushLocal();c.netPushLocal();pump(6);
+        g.gameTime+=.05f;c.gameTime+=.05f;g.netPushLocal();c.netPushLocal();if(d.net.active())d.netPushLocal();pump(6);
         g.netHandleEvents();c.netHandleEvents();g.extractionUpdate(.05f);g.extractionEnemies(.05f);g.netSendBots();
-        pump(3);c.syncNetBots();c.extractionUpdate(.05f);c.extractionEnemies(.05f);
+        pump(3);c.syncNetBots();c.extractionUpdate(.05f);c.extractionEnemies(.05f);if(d.net.active()){d.netHandleEvents();d.extractionUpdate(.05f);}
     };
     for(int i=0;i<25;i++)tick();check("client applies initial host campaign snapshot",c.exReceived&&c.ex.epoch==g.ex.epoch);
     g.ex.stage=3;g.exSeenStage=3;g.exBudget=0;g.player.pos={0,0,-129};c.player.pos={2,0,-129};g.extractionSpawn(XC_WARDEN,{0,0,-138});
@@ -205,7 +231,7 @@ int runExtractionNetTests(Game& g) {
     int chapters=0;float sim=0;
     while(!g.ex.result&&sim<260) {
         Vec3 at=g.ex.objective()+Vec3(0,0,1.8f);g.player.pos=at;c.player.pos=at+Vec3(1,0,0);
-        g.player.health=c.player.health=100;g.state=c.state=ST_PLAY;g.spawnShield=c.spawnShield=1;
+        g.player.health=c.player.health=100;g.state=c.state=ST_PLAY;g.spawnShield=c.spawnShield=1;g.exLife.slots[g.net.myId()].health=g.exLife.slots[c.net.myId()].health=100;g.exLife.slots[c.net.myId()].shield=1;
         tick();for(auto& e:g.enemies)if(e.alive)g.extractionDamage(e,700,false,e.pos);
         chapters|=1<<g.ex.stage;sim+=.05f;
     }
@@ -217,6 +243,7 @@ int runExtractionNetTests(Game& g) {
     // Dead players cannot use free respawn; the existing F revive can restore them.
     g.extractionStart();c.exReceived=false;g.keys['E']=c.keys['E']=false;g.player.pos={0,0,25};c.player.pos={1,0,25};g.state=c.state=ST_PLAY;g.player.health=c.player.health=100;
     for(int i=0;i<30;i++)tick();
+    g.net.setTestImpairment(.12f,.06f,145);c.net.setTestImpairment(.12f,.06f,146);
     c.weapons[0].mag=3;c.weapons[0].reserve=5;
     c.spawnShield=0;c.player.armor=0;c.damagePlayer(500,c.player.pos);for(int i=0;i<30;i++)tick();
     int cid=c.net.myId();check("co-op death creates an authoritative downed slot",cid<REVIVE_SLOTS&&g.revive[cid].downed&&c.state==ST_DEAD);
@@ -224,12 +251,71 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<140;i++){g.updateRevive(.05f);tick();}
     check("existing teammate revive restores the remote operator",c.player.health>0&&c.state==ST_PLAY);
     check("co-op revive preserves scarce ammunition",c.weapons[0].mag==3&&c.weapons[0].reserve==5);
+    float revivedHp=c.player.health;
+    c.net.sendModeInput("MI D "+std::to_string(g.ex.epoch)+" 1 999999 1000");for(int i=0;i<15;i++)tick();
+    check("stale damage from an earlier life cannot re-down a revived client",c.player.health==revivedHp&&g.exLife.slots[cid].status==XL_ACTIVE);
+    g.net.setTestImpairment(0,0);c.net.setTestImpairment(0,0);
+    g.keys['F']=false;
+    auto restart=[&](){g.player.pos={0,0,25};c.player.pos={1,0,25};g.keys['F']=c.keys['F']=g.keys['H']=c.keys['H']=g.keys['E']=c.keys['E']=false;g.extractionStart();g.exSpawnT=999;g.exBudget=0;g.spawnShield=c.spawnShield=0;for(int i=0;i<30;i++)tick();};
+    restart();int hid=g.net.myId();
+    d.gameMode=MODE_EXTRACTION;d.mapIndex=g.mapIndex;d.state=ST_PLAY;d.resetGame();d.net.beginJoin(port,"127.0.0.1","EX_HELPER");pump(700);d.extractionStart();d.frameTime=.05f;
+    for(int i=0;i<35;i++)tick();int did=d.net.myId();
+    check("third operator joins the existing LAN campaign",did>0&&d.exReceived&&g.exLife.slots[did].present);
+    g.extractionLifeDamage(cid,1000,c.player.pos);g.player.pos=c.player.pos+Vec3(.8f,0,0);d.player.pos=c.player.pos+Vec3(0,0,.8f);g.keys['F']=d.keys['F']=true;
+    for(int i=0;i<30;i++)tick();
+    check("two simultaneous rescuers produce one stable owner",g.exLife.slots[cid].reviver==hid&&c.exLife.slots[cid].reviver==hid&&d.exLife.slots[cid].reviver==hid);
+    g.keys['F']=false;g.player.pos+=Vec3(5,0,0);for(int i=0;i<10;i++)tick();
+    check("replacement rescuer starts a new hold rather than inheriting progress",g.exLife.slots[cid].reviver==did&&g.exLife.slots[cid].progress<.2f);
+    d.net.leave();for(int i=0;i<20;i++)tick();
+    check("rescuer disconnect cancels rescue and removes markers",g.exLife.slots[cid].progress==0&&!g.exLife.slots[did].present&&!c.exLife.slots[did].present);
+    restart();g.extractionLifeDamage(cid,1000,c.player.pos);g.keys['F']=true;for(int i=0;i<20;i++)tick();g.damagePlayer(1000,g.player.pos);for(int i=0;i<8;i++)tick();
+    check("rescuer becoming downed cancels the active rescue",g.exLife.slots[cid].progress==0&&g.exLife.slots[hid].status==XL_DOWN);
+    restart();g.net.blastHit(0,cid,1000,c.player.pos.x,c.player.pos.z);for(int i=0;i<12;i++)tick();
+    check("host-owned explosive damage enters the same downed lifecycle",g.exLife.slots[cid].status==XL_DOWN&&c.exLife.slots[cid].status==XL_DOWN);
+    restart();g.player.pos=c.player.pos;g.extractionHitTeam(c.player.pos,2,1000,false);for(int i=0;i<12;i++)tick();
+    check("boss area damage downs all hit operators consistently",g.exLife.slots[hid].status==XL_DOWN&&g.exLife.slots[cid].status==XL_DOWN&&c.exLife.slots[hid].status==XL_DOWN);
+    restart();
+    g.damagePlayer(1000,g.player.pos);for(int i=0;i<10;i++)tick();
+    check("host lethal damage is downed on both peers",g.exLife.slots[hid].status==XL_DOWN&&c.exLife.slots[hid].status==XL_DOWN&&g.state==ST_DEAD);
+    c.player.pos=g.player.pos+Vec3(.8f,0,0);c.keys['F']=true;for(int i=0;i<25;i++)tick();
+    check("client rescue progress is visible on host and client",g.exLife.slots[hid].progress>.1f&&c.exLife.slots[hid].progress>.1f);
+    c.player.pos+=Vec3(5,0,0);for(int i=0;i<15;i++)tick();
+    check("moving out of rescue range cancels the attempt",g.exLife.slots[hid].progress==0);
+    c.player.pos=g.player.pos+Vec3(.8f,0,0);for(int i=0;i<105;i++)tick();c.keys['F']=false;
+    check("client can revive the host and all peers converge",g.exLife.slots[hid].status==XL_ACTIVE&&g.state==ST_PLAY&&c.exLife.slots[hid].life==g.exLife.slots[hid].life);
+    restart();g.extractionLifeDamage(cid,1000,c.player.pos);for(int i=0;i<370;i++)tick();
+    check("remote operator remains downed before deadline",g.exLife.slots[cid].status==XL_DOWN&&!g.ex.result);
+    g.player.pos=c.player.pos+Vec3(.8f,0,0);g.keys['F']=true;for(int i=0;i<45;i++)tick();g.keys['F']=false;c.extractionLifeCamera(.05f);
+    check("twenty-second expiration eliminates remote operator and activates spectator",g.exLife.slots[cid].status==XL_ELIMINATED&&c.exLife.slots[cid].status==XL_ELIMINATED&&c.prt.camOn);
+    c.respawnPlayer();c.net.sendReviveHold(cid,true);for(int i=0;i<15;i++)tick();
+    check("respawn and legacy revive cannot resurrect an eliminated operator",c.state==ST_DEAD&&c.player.health==0&&g.exLife.slots[cid].status==XL_ELIMINATED);
+    g.extractionSpawn(XC_STALKER,g.player.pos+Vec3(0,0,-15));
+    if(!g.enemies.empty()){g.enemies.back().passive=true;float hp=g.enemies.back().health;c.net.hitBot(g.enemies.back().netId,100,true);for(int i=0;i<10;i++)tick();check("spectator hit requests cannot damage enemies",g.enemies.back().health==hp);}
+    restart();g.ex.stage=1;g.exSeenStage=1;g.exBudget=0;g.exSpawnT=999;
+    g.player.pos=c.player.pos=EX_MEDICINE[1];g.exLife.medicine[1]=1;g.exLife.dirty=true;g.keys['E']=c.keys['E']=true;
+    for(int i=0;i<30;i++)tick();g.keys['E']=c.keys['E']=false;
+    check("simultaneous medical pickup grants exactly one remaining pack",g.exLife.medicine[1]==0&&g.exLife.slots[hid].kits+g.exLife.slots[cid].kits==1&&c.exLife.medicine[1]==0);
+    int owner=g.exLife.slots[hid].kits?hid:cid;Game& patient=owner==hid?g:c;
+    g.exLife.slots[owner].health=40;g.exLife.slots[owner].quiet=1;g.exLife.dirty=true;
+    for(int i=0;i<10;i++)tick();patient.keys['H']=true;for(int i=0;i<15;i++)tick();patient.keys['H']=false;for(int i=0;i<12;i++)tick();
+    check("interrupted treatment preserves the medical pack",g.exLife.slots[owner].kits==1&&g.exLife.slots[owner].health==40&&g.exLife.slots[owner].heal==0);
+    patient.keys['H']=true;for(int i=0;i<15;i++)tick();g.extractionLifeDamage(owner,5,patient.player.pos);tick();
+    check("incoming damage cancels treatment without consuming a pack",g.exLife.slots[owner].kits==1&&g.exLife.slots[owner].heal==0);
+    g.exLife.slots[owner].health=40;g.exLife.slots[owner].quiet=1;
+    patient.keys['H']=true;for(int i=0;i<65;i++)tick();patient.keys['H']=false;
+    check("completed treatment consumes one pack for configured health",g.exLife.slots[owner].kits==0&&g.exLife.slots[owner].health==75);
+    for(int i=0;i<25;i++)tick();check("healing health and inventory converge on the recipient",patient.player.health==75&&patient.exLife.slots[owner].kits==0);
+    restart();g.damagePlayer(1000,g.player.pos);g.extractionLifeDamage(cid,1000,c.player.pos);
+    for(int i=0;i<80;i++)tick();check("simultaneous downings retain the full rescue window",!g.ex.result&&g.exLife.slots[hid].status==XL_DOWN&&g.exLife.slots[cid].status==XL_DOWN);
+    for(int i=0;i<345;i++)tick();check("all eliminated operators produce one shared team defeat",g.ex.result==2&&c.ex.result==2&&g.ex.reason==1&&c.ex.reason==1);
+    restart();
+    g.extractionLifeDamage(cid,1000,c.player.pos);for(int i=0;i<10;i++)tick();
     g.keys['F']=false;c.net.leave();for(int i=0;i<30;i++){g.net.update(0);g.extractionUpdate(.05f);Sleep(2);}
-    check("disconnect updates campaign participant count",g.ex.participants==1);
+    check("downed disconnect updates participant count and clears revive markers",g.ex.participants==1&&!g.exLife.slots[cid].present&&!g.revive[cid].downed);
     g.ex.stage=4;g.exSeenStage=4;g.exBudget=0;g.ex.lootMask=1;g.ex.caches=1;g.player.pos={0,0,-190};
     c.net.beginJoin(port,"127.0.0.1","EX_REJOIN");pump(700);c.exReceived=false;c.ex.epoch=0;
     for(int i=0;i<30;i++)tick();
-    check("late join enters the current campaign checkpoint",c.exReceived&&c.ex.stage==4&&c.ex.epoch==g.ex.epoch&&c.player.pos.z<-130);
+    check("rejoining a used slot cannot bypass permanent elimination",c.exReceived&&c.ex.stage==4&&c.ex.epoch==g.ex.epoch&&c.exLife.slots[c.net.myId()].status==XL_ELIMINATED);
     check("late join preserves claimed cache state without duplicate reward",c.ex.lootMask==1&&c.exLootSeen==1&&c.weapons[0].reserve==EX_AMMO[0].reserve);
     g.ex.stage=8;g.ex.timer=.1f;g.ex.hold=0;g.player.pos={0,0,-290};c.player.pos=g.player.pos;
     for(int i=0;i<25;i++)tick();

@@ -355,7 +355,7 @@ void Game::hudFxPickup(int type) {
 
 // ---- per-mode regen rule (see tunables). Called every frame from updatePlayer while playing.
 void Game::updateHealthRegen(float dt) {
-    if(gameMode==MODE_EXTRACTION) { if(player.health<35 && player.lastDamage>12) player.health=std::min(35.f,player.health+dt*1.5f); return; }
+    if(gameMode==MODE_EXTRACTION)return; // host-owned health, including limited recovery
     bool slow = (gameMode == MODE_ZOMBIE && REGEN_SLOW_ZOMBIE) || (gameMode == MODE_SURVIVAL && REGEN_SLOW_SURVIVAL);
     if (slow) {
         if (player.health < REGEN_SLOW_CAP && player.lastDamage > REGEN_SLOW_DELAY)

@@ -17,6 +17,7 @@
 #include "progression.h"
 #include "extraction.h"
 #include "extraction_ammo.h"
+#include "extraction_life.h"
 
 #include <windows.h>
 #include <string>
@@ -231,6 +232,7 @@ struct Enemy {
     float muzzleFlash = 0;
     int faceId = 0;
     int operatorWeapon = -1;      // replicated held weapon; only operators use this
+    float rescuePose=0, rescueHelp=0; // Blackwater local articulated recovery / helping blend
     int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
     int targetId = -1;
     int netId = 0;
@@ -360,6 +362,7 @@ struct ViewmodelState {
     float bobPhase = 0, bobAmp = 0, bobAmpV = 0;                // smoothed walk bob (phase-continuous)
     float sprint = 0, sprintV = 0;                              // sprint pose blend
     float moveForward = 0, moveForwardV = 0, moveSide = 0, moveSideV = 0;  // smoothed movement in the player's frame
+    float aidBlend=0, aidVelocity=0; // local first-person treatment transition
     float wall = 0, wallV = 0;                                  // near-wall pull back blend
     float lastYaw = 0, lastPitch = 0;
     bool  lastInit = false, prevSprinting = false;
@@ -517,6 +520,16 @@ private:
     void drawNetDiagnostics();
     ExtractionState ex;
     ExAmmoState exAmmo;
+    ExLifeState exLife;
+    unsigned long long exSessionToken=0; // retained across reconnects in this game process
+    int extractionLocalId() const;
+    bool extractionActive(int id) const;
+    void extractionLifeReset();
+    void extractionLifeUpdate(float dt);
+    void extractionLifeDamage(int id,float damage,const Vec3& source);
+    void extractionLifeApply();
+    void extractionLifeLine(const std::string& line);
+    void extractionLifeCamera(float dt);
     void extractionAmmoReset();
     void extractionAmmoUpdate(float dt);
     void extractionAmmoGrant(int pid,int weapon,int amount);

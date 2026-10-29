@@ -35,7 +35,7 @@ Ordinary rifles carry roughly two spare magazines at insertion. Snipers start wi
 
 The support director evaluates total ordinary ammunition, not the selected gun. It requires consumed ammunition, at least two kills, and mission progress. It rolls every 20�40 seconds with a 40% chance, rising to 65% during a live boss encounter. Low-ammo thresholds rise for later stages. It places only one outstanding cache, at most one per stage and eight per campaign, with a 90-second cooldown and two additional kills between opportunities. Candidate positions are beside abandoned lockers in accessible optional rooms, 12�55 metres from the operator, outside every living player's line of sight. Spawning uses a separate random stream so it cannot perturb combat randomness. No guaranteed refill occurs on an empty magazine.
 
-The host owns cache availability, grants and the campaign budget. Sequenced reports may only decrease a player's issued totals; reloading preserves the total. Cumulative grant snapshots are idempotent and retransmitted until acknowledged, so a dropped grant cannot permanently block later grants. Old epochs, duplicate reports, manufactured rounds and stale grants are rejected. Reports cannot spend a grant before acknowledging it. Support-cache tombstones cannot be resurrected by delayed packets. Protocol 9 requires all peers to use this build. Consumption remains locally predicted using the existing combat architecture; this is a finite supply ledger, not a replacement anti-cheat system.
+The host owns cache availability, grants and the campaign budget. Sequenced reports may only decrease a player's issued totals; reloading preserves the total. Cumulative grant snapshots are idempotent and retransmitted until acknowledged, so a dropped grant cannot permanently block later grants. Old epochs, duplicate reports, manufactured rounds and stale grants are rejected. Reports cannot spend a grant before acknowledging it. Support-cache tombstones cannot be resurrected by delayed packets. Protocol 10 requires all peers to use this build. Consumption remains locally predicted using the existing combat architecture; this is a finite supply ledger, not a replacement anti-cheat system.
 
 ## First-person arms
 
@@ -64,3 +64,4 @@ Executed on 2026-10-29:
 | Native OpenGL visual captures | All 14 weapons; ADS, sprint, reload, fire, knife, throw and Blackwater ready poses |
 
 The final Blackwater native capture confirms the M4 issue loadout displays 30 loaded rounds and 60 reserve rounds. Validation logs and captures accompany the local review build.
+The subsequent [rescue update](blackwater-rescue.md) adds host-owned health and permanent elimination; latest full regression count is 1,326, with 128 Extraction solo and 48 Extraction UDP checks.

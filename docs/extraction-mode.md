@@ -38,7 +38,7 @@ These are new articulated procedural meshes, not the existing zombie models or f
 
 Boss phases change at 66% and 33% health. Attacks lock their aim when the windup starts. Floor markings and sound cues precede damage; solid cover blocks blasts and hazard damage. Boss armor is a separate breakable budget. Their plates open while recovering. Ordinary health scales by 18% per additional player, boss health by 60%, damage by only 2.5%; encounter sizes and live counts are capped. Scaling is chosen when a creature spawns, so disconnecting does not heal or abruptly resize an existing boss. Future spawns use the current roster.
 
-Starting ammunition is limited, signature weapons start without spare magazines, automatic supply rain and random trash drops are disabled, and passive healing only returns a player to 35 health after twelve safe seconds. Each boss defeat grants a finite ordinary-ammunition allocation to living operators. A revive preserves the operator's ammunition instead of granting the normal respawn loadout. There are no free respawns during a live campaign. Dead teammates can still be revived through the existing co-op system; living survivors can extract if a teammate cannot be rescued.
+Starting ammunition is limited, signature weapons start without spare magazines, automatic supply rain and random trash drops are disabled, and passive healing only returns a player to 35 health after twelve safe seconds. Each boss defeat grants a finite ordinary-ammunition allocation to living operators. A revive preserves the operator's ammunition instead of granting the normal respawn loadout. There are no free respawns during a live campaign. Lethal damage starts a fixed twenty-second downed window. A teammate must complete a four-second rescue before expiry; otherwise the casualty is permanently eliminated and spectates. Living survivors can extract if a teammate cannot be rescued. Hold H to use scarce medical packs. See [rescue and healing](blackwater-rescue.md).
 
 ## Implementation boundaries
 
@@ -74,9 +74,9 @@ The campaign regression drives the actual director and AI with assisted combat a
 | Check | Result |
 | --- | --- |
 | Fresh MinGW C++17 engine build | Passed |
-| Full regression runner | 1,315 checks passed across all 16 suites |
-| Extraction solo suite | 117 passed; campaign completed through the real update loop with assisted combat |
-| Extraction UDP integration | 25 passed; two Game instances, real loopback sockets, campaign completion under packet loss/duplication |
+| Full regression runner | 1,326 checks passed across all 16 suites |
+| Extraction solo suite | 128 passed; campaign completed through the real update loop with assisted combat |
+| Extraction UDP integration | 48 passed; host and two client Game instances, real loopback sockets, campaign completion under packet loss/duplication |
 | Existing network transport / network extras | 34 + 37 passed, including real socket sessions |
 | Offline audio bank and mixer | Zero flagged items, including every new sound variation |
 | Native OpenGL captures | Menu, village, furnace, nine-creature lineup and landed helicopter inspected |
@@ -96,4 +96,4 @@ The Quaternius Ultimate Monsters pack was inspected as a possible source. Its st
 
 ## Combat and supply update
 
-The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 9 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.
+The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 10 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.

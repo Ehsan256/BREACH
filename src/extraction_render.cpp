@@ -60,11 +60,22 @@ void Game::extractionDrawWorld() {
         ring(h.pos,h.radius,c);
         if(h.delay<=0){sceneShader.set3f("uBaseColor",c*.7f);sceneShader.setMat4("uModel",Mat4::translation(h.pos+Vec3(0,.035f,0))*Mat4::scaling({h.radius*1.8f,.07f,h.radius*1.8f}));sphereMesh.draw();}
     }
-    for(int i=0;i<10;i++)if(!(ex.lootMask&(1u<<i)))ring(EX_CACHES[i].pos,.8f,{.95f,.58f,.12f});
+    for(int i=0;i<10;i++)if(EX_CACHES[i].kind!=1&&!(ex.lootMask&(1u<<i)))ring(EX_CACHES[i].pos,.8f,{.95f,.58f,.12f});
     for(auto& c:exAmmo.supplies)if(c.active) {
         box(c.pos+Vec3(0,.3f,0),{.9f,.6f,.65f},{.21f,.28f,.17f});
         box(c.pos+Vec3(0,.53f,0),{.95f,.08f,.7f},{.33f,.36f,.22f});
         ring(c.pos,.65f,{.65f,.7f,.25f});
+    }
+    for(int i=0;i<4;i++)if(exLife.medicine[i]>0) {
+        Vec3 p=EX_MEDICINE[i]+Vec3(0,.28f,0);
+        box(p,{.65f,.48f,.45f},{.73f,.72f,.61f});
+        box(p+Vec3(0,0,.235f),{.32f,.085f,.02f},{.12f,.55f,.4f});
+        box(p+Vec3(0,0,.24f),{.085f,.32f,.02f},{.12f,.55f,.4f});
+        ring(EX_MEDICINE[i],.55f,{.24f,.65f,.5f});
+    }
+    for(auto& s:exLife.slots)if(s.present&&s.status==XL_DOWN&&!ex.result) {
+        Vec3 p=s.pos+Vec3(0,1.05f,0);
+        box(p,{.28f,.055f,.055f},{1.1f,.18f,.08f});box(p,{.055f,.28f,.055f},{1.1f,.18f,.08f});
     }
     if(ex.stage>=7) {
         ring({0,0,-326},6,{.18f,1.25f,.7f});
@@ -107,8 +118,9 @@ void Game::extractionDrawHud(const Mat4& vp) {
     if(!ex.result&&player.health>0&&!wpnMenuOpen) {
         Vec3 dest=ex.objective();float d=length(player.pos-dest);std::string prompt;
         if(d<3.2f && ex.stage<7)prompt=ex.stage>=3&&ex.stage<=5&&!ex.bossDefeated?"THE TERMINAL IS LOCKED / ELIMINATE THE BOSS":"HOLD E / "+std::string(ex.stage==0?"BEGIN MISSION":ex.stage==6?"SIGNAL RESCUE":"OPERATE TERMINAL");
-        for(int i=0;i<10;i++)if(!(ex.lootMask&(1u<<i))&&length(player.pos-EX_CACHES[i].pos)<3)prompt=std::string("HOLD E / ")+EX_CACHES[i].name+" / TEAM REWARD";
+        for(int i=0;i<10;i++)if(EX_CACHES[i].kind!=1&&!(ex.lootMask&(1u<<i))&&length(player.pos-EX_CACHES[i].pos)<3)prompt=std::string("HOLD E / ")+EX_CACHES[i].name+" / TEAM REWARD";
         for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3)prompt="HOLD E / "+std::string(WEAPONS[c.weapon].name)+" / +"+std::to_string(c.amount)+" ROUNDS";
+        for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f)prompt="HOLD E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
         if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);
         if(ex.hold>0&&ex.stage<7) {
             float total=ex.stage==0?2:ex.stage==6?5:3;
@@ -129,9 +141,37 @@ void Game::extractionDrawHud(const Mat4& vp) {
     hud.text(fontSmall,x,y+17*ui,.38f*ui,white,"RECORDS "+std::to_string(ex.intel)+"/3   CACHES "+std::to_string(ex.caches)+"/10");
     hud.text(fontSmall,x,y+33*ui,.36f*ui,white,"BOSSES "+std::to_string(ex.bosses)+"/3   KILLS "+std::to_string(ex.slain));
     hud.text(fontSmall,x,y+49*ui,.34f*ui,amber,EX_AMMO[curWeapon].rare?"RARE AMMUNITION / FIXED WEAPON STATS":"LIMITED RESERVES / FIXED WEAPON STATS");
-    if(state==ST_DEAD&&!ex.result) {
-        centered(H*.38f,.9f,{1,.45f,.3f,1},"OPERATOR DOWN");
-        centered(H*.44f,.5f,white,"TEAMMATES CAN HOLD F TO REVIVE / NO FREE RESPAWNS");
+    const auto& self=exLife.slots[extractionLocalId()];
+    if(!ex.result) {
+        hud.text(fontSmall,x,y+65*ui,.34f*ui,teal,"MEDICAL PACKS "+std::to_string(self.kits)+" / HOLD H TO TREAT");
+        for(int id=1;id<32;id++) {
+            const auto& s=exLife.slots[id];if(!s.present||s.status!=XL_DOWN)continue;
+            float sx,sy;bool visible;projectToScreen(vp,s.pos+Vec3(0,1.35f,0),sx,sy,visible);
+            if(visible&&id!=extractionLocalId()) {
+                std::string name="OPERATOR "+std::to_string(id);if(auto* p=net.findById(id))name=p->name;
+                hud.centered(fontSmall,sx,sy,.40f*ui,{1,.4f,.25f,1},"+ "+name+" / "+std::to_string((int)std::ceil(s.bleed))+"s");
+            }
+        }
+        int nearest=reviveNearIdx();
+        if(self.status==XL_ACTIVE&&nearest>=0) {
+            const auto& s=exLife.slots[nearest];
+            centered(L[HE_PROMPT].y,.48f,teal,s.reviver>=0&&s.reviver!=extractionLocalId()?"TEAMMATE IS PROVIDING AID":"HOLD F / REVIVE / KEEP STILL");
+            hud.rect(cx-110*ui,L[HE_PROMPT].y+20*ui,220*ui,7*ui,{.04f,.08f,.07f,.85f});
+            hud.rect(cx-110*ui,L[HE_PROMPT].y+20*ui,220*ui*s.progress,7*ui,teal);
+        }
+        if(self.heal>0)centered(H*.62f,.5f,teal,"TREATING WOUNDS / "+std::to_string((int)(self.heal*100))+"% / KEEP STILL");
+        if(self.status==XL_DOWN) {
+            // Restrained static tint and edge shade; no flashing or unreadable blur.
+            hud.rect(0,0,W,H,{.12f,.015f,.01f,.10f});
+            hud.rect(0,H*.88f,W,H*.12f,{.06f,.005f,.005f,.3f});
+            centered(H*.38f,.8f,{1,.45f,.3f,1},"YOU'RE DOWNED / CALL FOR HELP!");
+            centered(H*.44f,.65f,white,std::to_string((int)std::ceil(self.bleed))+" SECONDS / TEAMMATE MUST HOLD F");
+            centered(H*.49f,.45f,teal,self.reviver>=0?"BEING REVIVED / "+std::to_string((int)(self.progress*100))+"%":"NO SELF-REVIVE / NO RESPAWNS");
+        } else if(self.status==XL_ELIMINATED) {
+            centered(H*.33f,.75f,{1,.45f,.3f,1},"PERMANENTLY ELIMINATED");
+            std::string name="WAITING FOR SURVIVORS";if(auto* p=net.findById(prt.spec.target))name="SPECTATING "+p->name;
+            centered(H*.39f,.5f,white,name);centered(H*.44f,.42f,teal,"Q / E  CHANGE TEAMMATE / NEXT LIFE AT NEW ATTEMPT");
+        }
     }
     if(ex.result) {
         hud.rect(0,0,W,H,{.008f,.018f,.022f,.83f});

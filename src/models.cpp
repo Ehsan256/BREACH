@@ -512,6 +512,7 @@ Ctl makeCtl(const Enemy& e, float time) {
         const float s0 = 5.0f, s1 = 9.5f;                    // every corpse sinks from 5 s and is gone at 10 s (game_ai.cpp)
         if (e.deathTime > s0) c.sink = smoothstepf(s0, s1, e.deathTime) * 0.95f;
     }
+    if(e.rescuePose>0) {c.dead=true;c.t=e.rescuePose*.8f;c.sink=0;c.dk=0;c.roll=.35f;c.amp=0;}
     c.flash = e.muzzleFlash;
     c.type = e.type; c.zombie = e.zombie; c.zk = e.zombie ? e.zKind : -1;
     c.S = e.scale > 0.05f ? e.scale : 1.0f;
@@ -758,6 +759,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // soldier crouch (cover / hiding): thighs forward, knees folded, the pelvis drops through the leg lengths below
     const float crE = (c.dead || c.zombie) ? 0.0f : c.crouch * (1.0f - smoothstepf(0.10f, 0.40f, amp));
     if (crE > 0.0f) { thL += 0.85f * crE; thR += 0.85f * crE; kL += 1.70f * crE; kR += 1.70f * crE; }
+    if(e.rescueHelp>0) {float h=e.rescueHelp;thL=lerpf(thL,1.20f,h);kL=lerpf(kL,2.15f,h);thR=lerpf(thR,.40f,h);kR=lerpf(kR,1.65f,h);}
     float bump = 0.0f;
     if (c.dead) {
         bump =std::sin(PI * clampf(tD / 0.95f, 0.0f, 1.0f));
@@ -967,6 +969,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             rifleM = T(pp) * RY(c.yaw + 0.5f * u + c.roll) * RX(0.2f * (1.0f - u)) * RZ(sgnRoll * 1.55f * u) * scaleM(SC, SC, SC);
         }
     }
+    // Rescue leaves the weapon slung against the torso, not floating under free hands.
+    if(e.rescuePose>0 || e.rescueHelp>0)rifleM=torsoM*T(.22f,.13f,.08f)*RX(-.35f)*RZ(.18f)*scaleM(SC,SC,SC);
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
     if (!c.zombie && signature) {
@@ -1038,6 +1042,10 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             else                tp = lerp(Vec3(-0.06f, 0.36f, -0.62f), Vec3(-0.10f, 0.10f, -0.22f), ease((r - 0.72f) / 0.28f));
             grip = lerp(grip, torsoM.transformPoint(tp), throwW);
         }
+        if(e.rescueHelp>0) {
+            Vec3 aid=torsoM.transformPoint(Vec3(sg*.16f,-.18f+.035f*std::sin(time*3.5f+side),-.43f));
+            grip=lerp(grip,aid,e.rescueHelp);curlAxis=torsoM.transformDir(Vec3(1,0,0));
+        }
         Vec3 target = grip;
         if (c.dead) {
             float w = ease(tD / 0.5f);
@@ -1048,6 +1056,11 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             fling.y += 0.10f * bump * SC;
             target = lerp(grip, fling, w);
             curlAxis = torsoM.transformDir(Vec3(1, 0, 0));
+        }
+        if(e.rescuePose>0) {
+            // One hand guards the injury; the other braces as the body settles.
+            Vec3 guarded=torsoM.transformPoint(Vec3(sg*.17f,side==0?.20f:.08f,-.18f));
+            target=lerp(target,guarded,smoothstepf(.35f,1,e.rescuePose));
         }
         Vec3 E, Wp, pp;
         Vec3 aim0 = normalize(target - S);

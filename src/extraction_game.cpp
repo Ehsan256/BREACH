@@ -8,8 +8,8 @@
 int extractionMapId(){const MapDef* d=mapDefByKey("blackwater");return d?d->id:0;}
 std::vector<ExtractParticipant> Game::extractionTeam() {
     std::vector<ExtractParticipant> team;
-    if(!serverEnabled())team.push_back({net.active()?net.myId():1,player.pos,player.health>0,state==ST_PLAY && keys['E'] && !wpnMenuOpen && !upg.open});
-    if(net.active())for(auto& p:net.players())if(!p.local)team.push_back({p.id,{p.x,p.y,p.z},p.alive&&p.health>0,p.id>=0&&p.id<32&&exUseLease[p.id]>0});
+    if(!serverEnabled())team.push_back({net.active()?net.myId():1,player.pos,extractionActive(extractionLocalId()),state==ST_PLAY && keys['E'] && !wpnMenuOpen && !upg.open});
+    if(net.active())for(auto& p:net.players())if(!p.local)team.push_back({p.id,{p.x,p.y,p.z},extractionActive(p.id),p.id>=0&&p.id<32&&exUseLease[p.id]>0});
     return team;
 }
 void Game::extractionStart() {
@@ -24,6 +24,7 @@ void Game::extractionStart() {
     matchWon=matchOver=false;gunsUpgraded=false;gunUpgradeTier=0;
     wave=0;toSpawn=0;bannerTimer=0;hostilesEnabled=true;reviveEnabled=true;
     extractionAmmoReset();
+    extractionLifeReset();
     grenades=2;player.armor=25;flashOn=true;flashLevel=1;
     addFeed("BLACKWATER / HOLD E TO INTERACT / F FLASHLIGHT / F TO REVIVE NEAR A TEAMMATE",{.65f,.83f,.79f});
 }
@@ -31,8 +32,8 @@ void Game::extractionGrant(unsigned mask) {
     unsigned gained=mask & ~exLootSeen;exLootSeen=mask;
     for(int i=0;i<10;i++)if(gained&(1u<<i)) {
         int kind=EX_CACHES[i].kind;
-        if(kind==1 && player.health>0) {player.health=std::min(100.f,player.health+65);player.armor=std::min(100.f,player.armor+30);}
-        if(kind==3) {player.armor=std::min(100.f,player.armor+40);grenades=std::min(5,grenades+1);}
+        // Medical lockers are finite inventory supplies owned by extraction_life.cpp.
+        if(kind==3 && player.health>0) {grenades=std::min(5,grenades+1);}
         addFeed(std::string("TEAM CACHE / ")+EX_CACHES[i].name,Vec3(.75f,.86f,.48f));
         audio.play(SND_PICKUP,.5f);
     }
@@ -88,6 +89,14 @@ void Game::extractionUpdate(float dt) {
     int beforeStage=exSeenStage,beforeResult=ex.result;unsigned beforeLoot=ex.lootMask;
     bool authority=!net.active()||net.isHost();
     if(demo && authority && exSeenStage<0) {
+        // Native render fixture uses the same operator rig and rescue pose controls.
+        if(const char* preview=getenv("MW4_EX_AID_PREVIEW")) {
+            int mode=atoi(preview);
+            if(mode==1){spawnShield=0;extractionLifeDamage(extractionLocalId(),1000,player.pos);}
+            else {
+                for(int i=0;i<4;i++){Enemy e;e.operatorId=i;e.operatorWeapon=10+i;e.pos=player.pos+Vec3((i-1.5f)*2.2f,0,-5);e.yaw=PI;e.passive=true;e.rescuePose=i==0?.35f:i==1?.75f:i==2?1.f:0;e.rescueHelp=i==3?1.f:0;e.animCrouch=e.rescueHelp;enemies.push_back(e);}
+            }
+        }
         if(const char* p=getenv("MW4_EX_SCENE")) {ex.stage=clampInt(atoi(p),0,8);player.pos=ex.objective()+Vec3(0,0,15);ex.timer=ex.stage==7?12:45;}
         if(getenv("MW4_EX_ROSTER"))for(int i=0;i<XC_COUNT;i++){size_t n=enemies.size();extractionSpawn(i,{(i-4)*4.f,0,player.pos.z-13});if(enemies.size()>n)enemies.back().passive=true;}
     }
@@ -106,10 +115,12 @@ void Game::extractionUpdate(float dt) {
                     playerSpawn=player.pos;state=ST_PLAY;spawnShield=5;
                 }
                 ex=next;extractionGrant(ex.lootMask);
-            } else if(line.rfind("XG ",0)==0||line.rfind("XC ",0)==0||line.rfind("XS ",0)==0)extractionAmmoLine(line);
+            } else if(line.rfind("XV ",0)==0||line.rfind("XM ",0)==0)extractionLifeLine(line);
+            else if(line.rfind("XG ",0)==0||line.rfind("XC ",0)==0||line.rfind("XS ",0)==0)extractionAmmoLine(line);
             else extractionHazardsDecode(line.c_str(),ex.epoch,exHazardSeq,exHazards);
         }
         net.evExtraction.clear();
+        extractionLifeUpdate(dt);
         extractionAmmoUpdate(dt);
         exInputT-=dt;if(exInputT<=0) {
             bool use=state==ST_PLAY&&keys['E']&&!wpnMenuOpen&&!upg.open;
@@ -118,18 +129,22 @@ void Game::extractionUpdate(float dt) {
     } else if(!ex.result) {
         for(float& t:exUseLease)t=std::max(0.f,t-dt);for(float& t:exFlashLease)t=std::max(0.f,t-dt);
         for(auto& in:net.evModeIn){int run,on;if(sscanf(in.line.c_str(),"MI X %d %d",&run,&on)==2&&run==ex.epoch&&in.player>0&&in.player<32&&on>=0&&on<=3){exUseLease[in.player]=(on&1)?.45f:0;exFlashLease[in.player]=(on&2)?.45f:0;}}
+        extractionLifeUpdate(dt);
         extractionAmmoUpdate(dt);
         net.evModeIn.clear();
         auto team=extractionTeam();
         for(auto& p:team)if(p.alive&&p.use)for(int i=0;i<10;i++) {
-            if(ex.lootMask&(1u<<i))continue;
+            if(ex.lootMask&(1u<<i) || EX_CACHES[i].kind==1)continue;
             if(length(p.pos-EX_CACHES[i].pos)<3 && p.pos.z>=ex.gate() && lineOfSight(p.pos+Vec3(0,1,0),EX_CACHES[i].pos+Vec3(0,1,0))) {
                 ex.lootMask|=1u<<i;ex.caches++;if(EX_CACHES[i].kind==2)ex.intel++;
                 exSyncT=0;exBudget+=2; // noise from the locker draws an optional encounter
             }
         }
         extractionGrant(ex.lootMask);
+        bool down=false;for(auto& s:exLife.slots)if(s.present&&s.status==XL_DOWN)down=true;
+        if(down)ex.wipe=-20; // wait for every authoritative deadline, including a solo downing
         if(!team.empty())ex.tick(dt,team);
+        if(!down&&!team.empty()&&std::none_of(team.begin(),team.end(),[](const ExtractParticipant& p){return p.alive;}))ex.fail(1);
         float front=player.pos.z;for(auto& p:team)if(p.alive)front=std::min(front,p.pos.z);
         if(ex.stage>=3&&ex.stage<=5&&!ex.bossStarted&&front<EX_CHAPTERS[ex.stage].terminal.z+21)extractionSpawn(EX_CHAPTERS[ex.stage].boss,{0,0,EX_CHAPTERS[ex.stage].terminal.z-5});
         exSpawnT-=dt;

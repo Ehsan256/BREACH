@@ -41,9 +41,9 @@ Remaining architecture limits: players still own their movement and report their
 | --- | --- |
 | Fresh MinGW C++17 build, followed by incremental builds after fixes | Passed |
 | LAN overhaul suite | 57 passed, 0 failed |
-| Existing complete regression runner | 1,315 checks passed, all 16 suites passed |
+| Existing complete regression runner | 1,326 checks passed, all 16 suites passed |
 | Existing transport and network extras | 34 + 37 passed, 0 failed |
-| Extraction UDP integration | 25 passed, 0 failed; full campaign, shared result, revival, late join, restart, host loss |
+| Extraction UDP integration | 48 passed, 0 failed; full campaign, shared result, revival, late join, restart, host loss |
 | Native OpenGL host capture | Passed; F4 overlay inspected at 1600×900 |
 | Separate graphical host/client processes on localhost | Joined successfully and continued running; physical LAN not tested |
 
@@ -53,4 +53,4 @@ The LAN suite covers 30/60/144 FPS presentation, yaw wrapping, stale/invalid sam
 
 The first expanded test run found a bystander inside the armed-launcher test's muzzle area; the fixture now leaves that area clear, while the separate dud test remains. The first full regression run exposed changes to solo simulation/RNG cadence and a 25.35 ms soak scheduling spike. Restoring the original offline grenade path made all 16 suites pass with their original assertions and timing limits. An earlier network test also caught FFA's explicit override of lobby team protection; that rule is preserved. Initial failing logs are retained with the local build alongside the passing logs.
 
-Protocol 9 also adds finite Extraction ammo accounts, cumulative pickup grants, reserve correction and optional support-cache replication. See [combat balance](combat-balance.md).
+Protocol 10 also adds finite Extraction ammo accounts, cumulative pickup grants, reserve correction and optional support-cache replication. See [combat balance](combat-balance.md).

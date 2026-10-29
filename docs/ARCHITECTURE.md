@@ -78,7 +78,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 3 | Plan 2 commit `7b5179b` | team power-ups (Q), drops (D), replicated enemy projectiles (E); HELLO/WELCOME carry the version |
 | 7 | Blackwater Quarantine | campaign, creature and hazard snapshots |
 | 8 | LAN synchronization | sequenced player motion and host-owned throwables |
-| 9 | Combat and supply update (current) | finite campaign ammo accounts, cumulative grants, corrections and support caches |
+| 9 | Combat and supply update | finite campaign ammo accounts, cumulative grants, corrections and support caches |
+| 10 | Blackwater rescue (current) | authoritative vitals, twenty-second rescue deadlines and finite medicine |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

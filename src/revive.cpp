@@ -4,6 +4,12 @@
 #include "game.h"
 
 int Game::reviveNearIdx() const {
+    if(gameMode==MODE_EXTRACTION) {
+        int best=-1;float distance=2.2f;
+        for(int id=1;id<32;id++){const auto& s=exLife.slots[id];if(!s.present||s.status!=XL_DOWN||id==extractionLocalId())continue;
+            float d=length(s.pos-player.pos);if(d<distance&&const_cast<Game*>(this)->lineOfSight(player.pos+Vec3(0,.6f,0),s.pos+Vec3(0,.4f,0))){best=id;distance=d;}}
+        return best;
+    }
     const Game& g = *this;
     int nearIdx = -1;
     float best = REVIVE_RANGE * REVIVE_RANGE;
@@ -18,6 +24,7 @@ int Game::reviveNearIdx() const {
 }
 
 void Game::updateRevive(float dt) {
+    if(gameMode==MODE_EXTRACTION){if(reviveNearIdx()>=0)pressed['F']=false;return;}
     const bool netOn = net.active();
     const bool canRevive = state == ST_PLAY && player.health > 0.0f && !wpnMenuOpen;
     int nearIdx = reviveNearIdx();
@@ -46,12 +53,14 @@ void Game::updateRevive(float dt) {
 }
 
 bool Game::reviveBlocksRespawn() const {
+    if(gameMode==MODE_EXTRACTION)return true;
     if (!net.active() || !net.coop()) return false;
     int me = net.myId();
     return me >= 0 && me < REVIVE_SLOTS && revive[me].downed && revive[me].bleed > REVIVE_BLEED - REVIVE_RESPAWN_LOCK;   // respawn unlocks 3 s after going down
 }
 
 void Game::reviveLocalRevived(const Vec3& at) {
+    if(gameMode==MODE_EXTRACTION)return;
     WeaponState kept[WEAPON_COUNT];for(int i=0;i<WEAPON_COUNT;i++)kept[i]=weapons[i];int keptGrenades=grenades;
     respawnPlayer();
     if(gameMode==MODE_EXTRACTION) {for(int i=0;i<WEAPON_COUNT;i++){weapons[i]=kept[i];weapons[i].reloading=false;}grenades=keptGrenades;}
@@ -73,6 +82,7 @@ ReviveWire Game::reviveWireOf(int i, bool revived) const {
 }
 
 void Game::reviveNetHost(float dt) {
+    if(gameMode==MODE_EXTRACTION){net.evReviveHold.clear();return;}
     if (!net.active() || !net.isHost()) return;
     ReviveNet& R = reviveNet;
     const int me = net.myId();
@@ -138,6 +148,7 @@ void Game::reviveNetHost(float dt) {
 }
 
 void Game::reviveNetClient() {
+    if(gameMode==MODE_EXTRACTION){net.evRevive.clear();return;}
     if (!net.active() || net.isHost()) return;
     ReviveNet& R = reviveNet;
     for (auto& l : net.evRevive) {
@@ -158,6 +169,7 @@ void Game::reviveNetClient() {
 }
 
 void Game::reviveDrawPrompt(float W, float promptY, float ui) {
+    if(gameMode==MODE_EXTRACTION)return;
     if (!net.active()) return;
     char b[96];
     const int me = net.myId();

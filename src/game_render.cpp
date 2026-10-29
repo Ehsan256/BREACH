@@ -1064,6 +1064,12 @@ void Game::drawMinimap() {
         hud.rect(p.x - 2.5f, p.y - 2.5f, 5, 5, Vec4(0.95f, 0.18f, 0.12f, 0.95f));
     }
 
+    if(gameMode==MODE_EXTRACTION&&!ex.result)for(int id=1;id<32;id++) {
+        const auto& s=exLife.slots[id];if(!s.present||s.status>=XL_ELIMINATED)continue;
+        Vec2 p=M(s.pos.x,s.pos.z);Vec4 c=s.status==XL_DOWN?Vec4(1,.24f,.12f,1):Vec4(.3f,.85f,.7f,1);
+        hud.rect(p.x-3,p.y-3,6,6,c);
+        if(s.status==XL_DOWN){hud.rect(p.x-6,p.y-1,12,2,c);hud.rect(p.x-1,p.y-6,2,12,c);}
+    }
     modesMinimap(mx, my, ms, mapSpan, padX, padZ);      // modes_glue.cpp: UAV reveal, tags, crates, sentries, bomb sites, hill
 
     hud.rect(mx, my, 2, ms, Vec4(0.95f, 0.62f, 0.24f, 0.55f));

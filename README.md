@@ -89,3 +89,5 @@ The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 - `src/stb_image.h` - public domain (Sean Barrett).
 - `assets/brand/` - Breach logo and icon (original artwork).
 - `assets/faces.png`, `assets/operators/operators.png` - provenance still to be confirmed, see [CREDITS.md](CREDITS.md).
+
+Blackwater rescue rules, controls and configurable medical supplies: [rescue and healing](docs/blackwater-rescue.md).

@@ -287,10 +287,12 @@ void Game::update(float dt) {
     }
     if (state == ST_DEAD) {
         player.deathTimer += dt;
-        player.eye = lerpf(player.eye, 0.35f, std::min(1.0f, dt * 3.0f));
-        player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
+        if(gameMode!=MODE_EXTRACTION) {
+            player.eye = lerpf(player.eye, 0.35f, std::min(1.0f, dt * 3.0f));
+            player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
+        }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
-        progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
+        if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
@@ -419,6 +421,7 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
+    if(gameMode==MODE_EXTRACTION)player.rootT=std::max(player.rootT,exLife.slots[extractionLocalId()].recovery);
     if (player.rootT > 0.0f) { ix = iz = 0; player.vel.x = player.vel.z = 0; }   // anchor root: can still look and shoot
 
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
@@ -642,6 +645,12 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(gameMode==MODE_EXTRACTION) {
+        if(!extractionActive(extractionLocalId())||exLife.slots[extractionLocalId()].recovery>0)return;
+        if((keys['H']&&exLife.slots[extractionLocalId()].kits>0)||(keys['F']&&reviveNearIdx()>=0)) {
+            aiming=false;updateViewmodel(dt);return;
+        }
+    }
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
     if (!operatorCanUseWeapon(curWeapon, g_set.skin)) {
@@ -1277,7 +1286,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
-    if(gameMode==MODE_EXTRACTION && ex.result) return;
+    if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
     cancelReload();
@@ -1919,7 +1928,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 }
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
-    if(gameMode==MODE_EXTRACTION && ex.result) return;
+    if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),dmg,source);return;}
     if ((state != ST_PLAY && !(state==ST_PAUSE && net.active())) || player.health <= 0) return;
     if (spawnShield > 0.0f) return;     // 5 s spawn immunity
     const float raw = dmg;
@@ -1939,6 +1948,7 @@ void Game::damagePlayer(float dmg, const Vec3& source) {
 }
 
 void Game::killPlayer() {
+    if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),1000,player.pos);return;}
     if (state == ST_DEAD) return;
     player.health = 0;
     player.rootT = 0.0f;

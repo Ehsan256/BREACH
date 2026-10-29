@@ -47,17 +47,24 @@ int runLanOverhaulTests(Game& host) {
     auto pump=[&](int ms){ULONGLONG end=GetTickCount64()+ms,prev=GetTickCount64();while(GetTickCount64()<end){Sleep(2);auto now=GetTickCount64();float dt=(now-prev)*.001f;prev=now;
         for(auto g:games){g->frameTime=dt;g->gameTime+=dt;g->netPushLocal();g->net.update(0);}
         for(auto g:games){g->netHandleEvents();g->updateGrenades(dt);g->updateFX(dt);}
+        // Extraction's real health owner must run even in this flat transport fixture.
+        for(auto g:games)if(g->gameMode==MODE_EXTRACTION) {
+            if(!g->net.isHost()){for(auto& line:g->net.evExtraction)g->extractionLifeLine(line);g->net.evExtraction.clear();}
+            g->extractionLifeUpdate(dt);g->net.evModeIn.clear();
+        }
     }};
     pump(700);check("two clients join and receive current throwable epoch",a.net.status()==NET_READY && b.net.status()==NET_READY && a.throwEpoch==host.throwEpoch && b.throwEpoch==host.throwEpoch);
     if(a.net.status()!=NET_READY||b.net.status()!=NET_READY){for(auto g:games)g->net.leave();return failed;}
-    auto recover=[&](){for(auto g:games){g->player.health=100;g->player.armor=0;g->spawnShield=0;g->state=ST_PLAY;g->flashBlind=g->flashBlindTotal=0;g->player.pos=Vec3();g->player.yaw=0;g->grenadesList.clear();g->enemies.clear();g->colliders.clear();g->buildCollisionGrid();}pump(250);};
+    auto recover=[&](){for(auto g:games){g->player.health=100;g->player.armor=0;g->spawnShield=0;g->state=ST_PLAY;g->flashBlind=g->flashBlindTotal=0;g->player.pos=Vec3();g->player.yaw=0;g->grenadesList.clear();g->enemies.clear();g->colliders.clear();g->buildCollisionGrid();
+        if(g->gameMode==MODE_EXTRACTION){g->ex.reset(500);g->exReceived=true;g->extractionLifeReset();for(auto& slot:g->exLife.slots)slot.armor=0;}
+    }pump(250);};
     auto toss=[&](Game& g,int type,float fuse=.25f){Grenade gr;gr.type=type;gr.pos=g.player.pos+Vec3(0,1,-2);gr.vel=Vec3();gr.fuse=fuse;if(type!=GT_FRAG)gr.dmg=gr.selfDmg=0;g.throwSubmit(gr);g.grenadesList.push_back(gr);};
     int seen=0,between=0;float prior=-100;
     for(int i=0;i<60;i++){a.player.pos.x=i*.06f;pump(12);auto p=b.net.findById(a.net.myId());if(p){if(std::fabs(p->rx-prior)>.001f)seen++;if(std::fabs(p->rx-p->x)>.005f)between++;prior=p->rx;}}
     check("actual client-to-host-to-client motion advances between incoming poses",seen>35 && between>30);
     pump(350);auto p=b.net.findById(a.net.myId());check("remote stop converges without modifying local position",p && std::fabs(p->rx-a.player.pos.x)<.025f && std::fabs(a.player.pos.x-3.54f)<.01f);
     for(int mode:{MODE_SURVIVAL,MODE_ZOMBIE,MODE_DEATHMATCH,MODE_EXTRACTION}) {
-        recover();for(auto g:games)g->gameMode=(GameMode)mode;
+        for(auto g:games)g->gameMode=(GameMode)mode;recover();
         int h=host.throwDetonations,ca=a.throwDetonations,cb=b.throwDetonations;
         toss(host,GT_FRAG,.45f);pump(150);
         check("host grenade exists once on both clients before detonation",a.grenadesList.size()==1 && b.grenadesList.size()==1);

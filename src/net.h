@@ -11,7 +11,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 9;     // Version 9 adds finite campaign ammunition grants and support caches.
+static const int NET_PROTO = 10;     // Version 10 adds authoritative Blackwater vitals and medicine.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -178,6 +178,7 @@ public:
     void hitBot(int botId, float dmg, bool head);
     NetPlayer* findById(int id) { return find(id); }
     void hitPlayer(int targetId, float dmg, bool head);
+    std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution
     void damageClient(int targetId, float dmg, float sx, float sz);
     bool blastEligible(int owner, int target,int ownerTeam=-1) const;
     void blastHit(int owner,int target,float damage,float x,float z,int ownerTeam=-1);

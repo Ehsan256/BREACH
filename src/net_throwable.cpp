@@ -131,7 +131,7 @@ void Game::throwPump() {
         if(net.isHost()) {
             NetPlayer* p=net.findById(ev.sender);
             auto reject=[&](){net.sendThrowable("TJ "+std::to_string(throwEpoch)+" "+std::to_string(g.requestId),true,ev.sender);};
-            if(!p || !p->alive || epoch!=throwEpoch){reject();continue;}
+            if(!p || !p->alive || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
             if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG)) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}

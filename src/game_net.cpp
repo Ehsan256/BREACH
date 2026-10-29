@@ -16,6 +16,7 @@ static std::string num(int v) {
 }
 
 void Game::respawnPlayer() {
+    if(gameMode==MODE_EXTRACTION)return;
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     player.health = 100;
     spawnShield = 5.0f;
@@ -73,6 +74,7 @@ void Game::netHandleEvents() {
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
 
     for (auto& hb : net.evHitBots) {
+        if(gameMode==MODE_EXTRACTION&&!extractionActive(hb.shooter))continue;
         int idx = -1;
         for (size_t i = 0; i < enemies.size(); i++) {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
@@ -117,7 +119,7 @@ void Game::netHandleEvents() {
     net.evHitBots.clear();
     net.evHitPlayers.clear();
     for (auto& d : net.evDamage) {
-        damagePlayer(d.dmg, Vec3(d.sx, 0, d.sz));
+        if(gameMode!=MODE_EXTRACTION)damagePlayer(d.dmg, Vec3(d.sx, 0, d.sz));
     }
     net.evDamage.clear();
 }
@@ -398,6 +400,16 @@ void Game::drawNetPlayers() {
             tmp.animStepsHeard = tmp.animSteps;
             if (p.alive && length2(tmp.pos - player.pos) < 25.0f * 25.0f)
                 audio.playAt(SND_ENEMY_STEP, tmp.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), 0.2f, 0.95f + 0.1f * hashf((unsigned)(tmp.animSteps * 17 + p.id)));
+        }
+        if(gameMode==MODE_EXTRACTION&&p.id>0&&p.id<32) {
+            auto& life=exLife.slots[p.id];if(!life.present)continue;
+            tmp.rescuePose=life.status==XL_DOWN||life.status==XL_ELIMINATED?smoothstepf(0,1.15f,life.age):smoothstepf(0,1.1f,life.recovery);
+            if(tmp.rescuePose>0){tmp.pos=life.pos;tmp.yaw=p.rYaw+std::atan2(std::sin(life.yaw-p.rYaw),std::cos(life.yaw-p.rYaw))*tmp.rescuePose;tmp.deathKind=0;tmp.deathTilt=life.tilt;tmp.deathLift=life.lift;}
+            bool helping=false;Vec3 target;
+            for(auto& other:exLife.slots)if(other.present&&other.status==XL_DOWN&&other.reviver==p.id){helping=true;target=other.pos;}
+            tmp.rescueHelp=lerpf(tmp.rescueHelp,helping?1.f:0.f,1-std::exp(-frameTime*7));
+            if(helping){tmp.atkAim=target+Vec3(0,.35f,0);Vec3 d=target-tmp.pos;float yaw=std::atan2(-d.x,-d.z);tmp.yaw+=std::atan2(std::sin(yaw-tmp.yaw),std::cos(yaw-tmp.yaw))*tmp.rescueHelp;}
+            tmp.animCrouch=std::max(tmp.animCrouch,tmp.rescueHelp);tmp.animAim*=1-tmp.rescueHelp;
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);
         applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin

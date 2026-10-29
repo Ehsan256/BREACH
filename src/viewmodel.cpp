@@ -1153,6 +1153,12 @@ void Game::updateViewmodel(float dtIn) {
         rotZ += k * (0.28f + 0.22f * turn);
     }
 
+    if(gameMode==MODE_EXTRACTION) {
+        const auto& s=exLife.slots[extractionLocalId()];
+        bool aid=(keys['F']&&reviveNearIdx()>=0)||(keys['H']&&s.kits>0);
+        spring(vm.aidBlend,vm.aidVelocity,aid?1.f:0.f,12,dt);
+        pos.y-=.20f*vm.aidBlend;rotX-=.35f*vm.aidBlend;
+    }
     vm.model = Mat4::translation(pos) * Mat4::rotationX(rotX) * Mat4::rotationY(rotY) * Mat4::rotationZ(rotZ) *
                Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
 
