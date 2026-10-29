@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <memory>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -159,6 +160,80 @@ int Game::runSettingsTests() {
         report("fire = F, aim = mouse 4: routed to mouseDown[], old buttons no longer fire", lmbIgnored && fireOn && noRepeatPress && fireOff && aimOn && !mouseDown[1]);
         g_set = Settings();
         resetP();
+    }
+
+    // Exercise focus/menu transitions on a separate headless game. Keep globals
+    // and the user's profile intact; none of these checks needs a window/device.
+    {
+        const Settings beforeSettings=g_set;const bool beforeDirty=g_setDirty;
+        const UpgLevels beforeUpgrades=g_upgLocal;
+        const auto beforeProfile=prog::g_prof;const bool beforeProfileDirty=prog::g_profDirty,beforeReadOnly=prog::g_profReadOnly;
+        prog::g_profReadOnly=true;prog::g_profDirty=false;g_set=Settings();
+        auto fixture=std::make_unique<Game>();Game& t=*fixture;
+        t.mute=true;t.gameMode=MODE_PRACTICE;t.resetGame();t.state=ST_PAUSE;t.mouseCaptured=false;
+        t.vm.dbgInit=true;t.vm.dbgFlags=0;t.vm.dbgReload=t.vm.dbgAds=-1;
+        t.inputKey(VK_LBUTTON,true,false);t.inputKey(VK_RBUTTON,true,false);t.inputKey('W',true,false);
+        t.mouseDown[2]=t.mousePressed[2]=true;t.mouseDX=90;t.mouseDY=-40;t.wheelQueue=4;t.clicked=true;
+        t.adsLatch=t.sprintLatch=true;t.fireBufT=.2f;queuePush(t.actQueue,QA_GRENADE);
+        std::vector<MenuRow> rows;t.menuBuildRows(rows);
+        int resume=-1;for(const auto& r:rows)if(r.label=="RESUME")resume=r.id;
+        const int magazine=t.weapons[0].mag,frags=t.grenades;
+        if(resume>=0)t.menuActivate(resume);
+        bool cleared=!t.clicked&&t.wheelQueue==0&&t.mouseDX==0&&t.mouseDY==0&&!t.adsLatch&&!t.sprintLatch&&t.fireBufT==0&&t.actQueue.kind==QA_NONE;
+        for(bool key:t.keys)cleared&=!key;for(bool key:t.pressed)cleared&=!key;
+        for(int i=0;i<3;i++)cleared&=!t.mouseDown[i]&&!t.mousePressed[i];
+        t.updateWeapons(DT);
+        report("polish: resuming consumes menu input without firing, switching or throwing",resume>=0&&t.state==ST_PLAY&&t.mouseCaptured&&cleared&&t.curWeapon==0&&t.weapons[0].mag==magazine&&t.grenades==frags);
+        t.inputKey(VK_LBUTTON,true,false);t.inputKey('W',true,false);t.wheelQueue=3;t.clicked=true;
+        t.handle(WM_ACTIVATE,WA_INACTIVE,0);
+        bool focusClear=t.state==ST_PAUSE&&!t.mouseCaptured&&!t.clicked&&t.wheelQueue==0&&!t.mouseDown[0]&&!t.mousePressed[0]&&!t.keys['W']&&!t.pressed['W'];
+        report("polish: losing focus clears held and pending gameplay input",focusClear);
+        t.state=ST_PLAY;t.captureMouse(true);t.handle(WM_KEYDOWN,VK_ESCAPE,0);
+        bool pausedOnce=t.state==ST_PAUSE;
+        for(int n=0;n<10;n++)t.handle(WM_KEYDOWN,VK_ESCAPE,LPARAM(0x40000000));
+        bool stayedPaused=t.state==ST_PAUSE;
+        t.handle(WM_KEYUP,VK_ESCAPE,0);t.handle(WM_KEYDOWN,VK_ESCAPE,0);
+        bool resumed=t.state==ST_PLAY;
+        bool fullscreenBefore=t.fullscreen;t.handle(WM_KEYDOWN,VK_F11,LPARAM(0x40000000));
+        report("polish: held Escape does not toggle repeatedly and F11 repeats are ignored",pausedOnce&&stayedPaused&&resumed&&t.fullscreen==fullscreenBefore);
+
+        t.clearGameplayInput();t.gameMode=MODE_EXTRACTION;t.state=ST_PAUSE;t.mu=MenuUi();t.mu.pausePage=1;t.mu.tab=3;g_set.skin=1;
+        t.menuBuildRows(rows);int operatorId=-1;bool disabled=false;
+        for(const auto& r:rows)if(r.label=="MULTIPLAYER CHARACTER"){operatorId=r.id;disabled=!r.enabled&&r.value=="LOCKED FOR THIS OPERATION";}
+        if(operatorId>=0){t.menuActivate(operatorId);t.menuAdjust(operatorId,1);}
+        report("polish: a deployed Blackwater operator cannot invalidate the issued loadout",operatorId>=0&&disabled&&!t.mu.operatorChoosing&&g_set.skin==1);
+        t.state=ST_MENU;t.mu.page=3;t.mu.tab=3;t.menuBuildRows(rows);bool selectable=false;
+        for(const auto& r:rows)if(r.id==operatorId)selectable=r.enabled;
+        if(operatorId>=0){t.menuActivate(operatorId);t.menuAdjust(operatorId,1);}
+        report("polish: operator choice remains available before deployment",selectable&&t.mu.operatorChoosing&&g_set.skin==2);
+
+        t.mu=MenuUi();t.resetGame();t.state=ST_PLAY;t.curWeapon=3;t.extractionStart();t.clearGameplayInput();
+        t.vm.dbgInit=true;t.vm.dbgFlags=0;t.vm.dbgReload=t.vm.dbgAds=-1;
+        auto& life=t.exLife.slots[1];life.health=t.player.health=50;life.kits=1;
+        auto scopeIn=[&](){t.aiming=true;t.adsLatch=true;for(int n=0;n<50;n++)t.updateAds(DT);};
+        auto scopeOut=[&](){return !t.aiming&&!t.adsLatch&&!t.vm.scoped&&t.adsT<.001f&&t.scopeFade<.001f&&t.currentFov()>g_set.fov-.2f;};
+        scopeIn();bool enteredScope=t.vm.scoped&&t.scopeFade>.99f;
+        t.keys['H']=true;t.mouseDown[0]=t.mousePressed[0]=true;int rounds=t.weapons[3].mag;
+        for(int n=0;n<40;n++)t.updateWeapons(DT);
+        report("polish: medical treatment leaves sniper zoom smoothly without firing",enteredScope&&scopeOut()&&t.weapons[3].mag==rounds);
+        t.clearGameplayInput();scopeIn();life.recovery=.6f;
+        for(int n=0;n<40;n++)t.updateWeapons(DT);
+        report("polish: recovery also clears an active scope",scopeOut());
+        life.recovery=0;t.clearGameplayInput();scopeIn();
+        auto& teammate=t.exLife.slots[2];teammate.present=true;teammate.status=XL_DOWN;teammate.pos=t.player.pos+Vec3(1,0,0);
+        t.keys['F']=true;for(int n=0;n<40;n++)t.updateWeapons(DT);
+        report("polish: rescuing a teammate releases the scope overlay",scopeOut());
+        teammate=ExLifeSlot();t.clearGameplayInput();scopeIn();
+        life.status=XL_DOWN;life.health=0;life.bleed=20;life.deadline=t.exLife.clock+20;t.player.health=0;t.state=ST_DEAD;
+        for(int n=0;n<40;n++)t.update(DT);
+        report("polish: downed update removes scope zoom while retaining the rescue window",scopeOut()&&t.state==ST_DEAD&&life.status==XL_DOWN&&!t.ex.result);
+        t.clearGameplayInput();life.status=XL_ACTIVE;life.health=t.player.health=100;life.kits=1;life.recovery=0;t.state=ST_PLAY;t.curWeapon=0;
+        t.weapons[0].cooldown=t.weapons[0].switchTimer=0;t.keys['H']=true;t.mouseDown[0]=t.mousePressed[0]=true;
+        rounds=t.weapons[0].mag;t.updateWeapons(DT);
+        report("polish: holding treatment at full health does not block the trigger",t.weapons[0].mag==rounds-1&&life.kits==1);
+        t.clearGameplayInput();t.net.leave();
+        g_set=beforeSettings;g_setDirty=beforeDirty;g_upgLocal=beforeUpgrades;
+        prog::g_prof=beforeProfile;prog::g_profDirty=beforeProfileDirty;prog::g_profReadOnly=beforeReadOnly;
     }
 
     // reload key + auto reload toggle

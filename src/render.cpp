@@ -824,22 +824,28 @@ bool Font::create(const char* face, int pixelHeight) {
     HGDIOBJ oldFont = SelectObject(dc, font);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, RGB(255, 255, 255));
+    TEXTMETRICA metrics = {};
+    GetTextMetricsA(dc, &metrics);
     int penX = 2, penY = 2;
-    int rowH = pixelHeight + 10;
+    // GDI's full line height includes leading/descenders and can exceed the
+    // requested character height. Isolate cells so neighbouring glyphs cannot
+    // leak above headings when the atlas is scaled with linear filtering.
+    int rowH = std::max(pixelHeight + 10, (int)metrics.tmHeight + 4);
     for (int i = 0; i < 95; i++) {
         char c = (char)(32 + i);
         SIZE sz = {};
         GetTextExtentPoint32A(dc, &c, 1, &sz);
         int cw = sz.cx + 4;
-        if (penX + cw >= texW - 2) { penX = 2; penY += rowH; }
+        if (penX + cw >= texW - 2) { penX = 2; penY += rowH + 2; }
         if (penY + rowH >= texH) break;
-        TextOutA(dc, penX, penY, &c, 1);
+        RECT cell = {penX, penY, penX + cw, penY + rowH};
+        ExtTextOutA(dc, penX + 1, penY + 1, ETO_CLIPPED, &cell, &c, 1, nullptr);
         glyphs[i].x = (float)penX;
         glyphs[i].y = (float)penY;
         glyphs[i].w = (float)cw;
         glyphs[i].h = (float)rowH;
         glyphs[i].advance = (float)(sz.cx + 2);
-        penX += cw;
+        penX += cw + 2;
     }
     SelectObject(dc, oldFont);
     DeleteObject(font);

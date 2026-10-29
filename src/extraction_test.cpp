@@ -3,6 +3,7 @@
 #include "models.h"
 #include "viewhand.h"
 #include "weapon_logic.h"
+#include "extraction_animation.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -96,6 +97,7 @@ int runExtractionTests(Game& g) {
         int parts=0;bool poseOk=true;extractionEmitParts(e,1,[&](const Mat4& a,int id){parts++;for(float v:a.m)poseOk &= std::isfinite(v);poseOk &= id>=EXTRACTION_MESH_ID;});
         check("articulated creature pose is finite",parts>=15&&poseOk);
     }
+    check("creature animation continuity and grounded limbs",runExtractionAnimationTests()==0);
     int oldMode=g.gameMode,oldMap=g.mapIndex;g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;
     g.demo=false;g.state=ST_PLAY;g.difficulty=DIFF_REGULAR;g.applyDifficulty();g.pvpStop();g.buildLevel();g.resetGame();g.curWeapon=0;g.extractionStart();g.spawnShield=0;
     check("campaign world is substantially longer than arena maps",g.bounds.depth()>=380&&g.colliders.size()>250);
@@ -108,11 +110,47 @@ int runExtractionTests(Game& g) {
         Enemy& e=g.enemies[0];float hp=e.health;g.extractionDamage(e,100,false,e.pos);float plated=hp-e.health;e.exRecover=2;hp=e.health;g.extractionDamage(e,100,false,e.pos);
         check("exposed core receives more damage than shell",hp-e.health>plated*3);
         g.player.pos={0,0,-129};e.atkCd=0;e.exRecover=0;g.extractionEnemies(.05f);check("boss winds up before dealing damage",e.tele>0&&g.player.health==100);
+        Vec3 locked=e.atkAim;g.player.pos.x+=5;g.extractionEnemies(.05f);
+        Vec3 face(-std::sin(e.yaw),0,-std::cos(e.yaw));
+        check("windup facing stays aligned with the marked strike when the target dodges",length(e.atkAim-locked)<.001f&&dot(face,normalize(locked-e.pos))>.999f);
         e.health=e.maxHealth*.30f;g.extractionEnemies(.05f);
         // Phase transitions append summons and may reallocate the enemy vector.
         check("boss enters its final phase on damage",g.enemies[0].exPhase==2);
+        check("a phase-break exposure cancels the previous strike",g.enemies[0].atkT==0&&g.enemies[0].tele==0&&g.enemies[0].chargeT==0&&g.enemies[0].exRecover>1.8f);
         g.extractionDamage(g.enemies[0],100000,true,g.enemies[0].pos);check("boss kill unlocks the actual mission terminal",g.ex.bossDefeated&&g.ex.bosses==1);
     }
+    g.enemies.clear();g.extractionSpawn(XC_WARDEN,{0,0,-135});
+    if(!g.enemies.empty()) {
+        auto& e=g.enemies[0];e.exArmor=1;e.chargeT=.8f;e.chargeDir={0,0,-1};e.atkT=.3f;e.tele=.6f;
+        g.extractionDamage(e,10,false,e.pos);
+        check("breaking the shell interrupts an active rush for the exposed-core window",e.exArmor==0&&e.chargeT==0&&e.atkT==0&&e.tele==0&&e.exRecover>=3.5f);
+        Vec3 at=e.pos;g.extractionEnemies(.05f);
+        check("exposed recovery keeps the creature stationary",length(e.pos-at)<.001f&&e.exRecover>3);
+        e.pos={0,0,-130};e.exRecover=0;e.atkCd=99;e.chargeT=.8f;e.chargeDir={0,0,-1};e.chargeHit=false;
+        g.player.pos={3,0,-132};g.player.health=100;g.exLife.slots[1].health=100;g.exLife.slots[1].armor=0;
+        g.extractionEnemies(.1f);
+        check("a lateral dodge outside the charge corridor avoids invisible boss damage",g.player.health==100&&!e.chargeHit);
+        g.player.pos={0,0,-133};g.extractionEnemies(.1f);
+        check("a player remaining in the charge corridor still takes damage",g.player.health<100&&e.chargeHit);
+        e.chargeT=.8f;e.blindT=.8f;at=e.pos;g.extractionEnemies(.05f);
+        check("a flash interrupts an already moving creature instead of leaving its rush active",e.chargeT==0&&e.atkT==0&&length(e.pos-at)<.001f);
+        for(int kind:{XC_WARDEN,XC_HARROW}) {
+            e.creature=kind;e.scale=EX_CREATURES[kind].scale;e.pos={0,0,-130};
+            e.blindT=e.exRecover=0;e.chargeT=.01f;e.chargeDir={0,0,-1};e.chargeHit=false;
+            g.player.pos={5,0,-138};at=e.pos;g.extractionEnemies(.1f);
+            float moved=length(e.pos-at),limit=kind==XC_HARROW?.15f:.12f;
+            check(kind==XC_HARROW?"Harrow's final charge frame cannot overshoot the marked corridor":"Warden's final charge frame cannot overshoot the marked corridor",
+                  moved>limit-.002f&&moved<=limit+.002f&&e.chargeT==0&&e.exRecover>2.7f);
+        }
+    }
+    g.enemies.clear();g.extractionStart();g.state=ST_PLAY;g.player.pos=EX_CHAPTERS[0].terminal+Vec3(0,0,1.7f);g.keys['E']=true;
+    Vec3 radio=EX_CHAPTERS[0].terminal;g.colliders.push_back({radio+Vec3(-2,0,.7f),radio+Vec3(2,3,.9f)});g.buildCollisionGrid();
+    for(int i=0;i<60;i++)g.extractionUpdate(.05f);
+    check("mission terminals cannot be operated through solid cover",g.ex.stage==0&&g.ex.hold==0);
+    g.colliders.pop_back();g.buildCollisionGrid();
+    for(int i=0;i<43;i++)g.extractionUpdate(.05f);
+    check("an unobstructed terminal still advances the campaign",g.ex.stage==1);
+    g.keys['E']=false;g.extractionStart();g.state=ST_PLAY;
     g.player.health=100;g.state=ST_PLAY;g.player.armor=0;g.exHazards.clear();g.extractionHazard(g.player.pos,3,15,1,3,0);g.extractionUpdate(.05f);check("acid warning causes no early damage",g.player.health==100);
     for(int i=0;i<25;i++)g.extractionUpdate(.05f);check("acid activates after the visible warning",g.player.health<100);
     g.ex.result=1;float protectedHealth=g.player.health;g.damagePlayer(50,g.player.pos);

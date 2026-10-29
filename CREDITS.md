@@ -7,6 +7,7 @@ Audit of everything shipped under `assets/` plus bundled source. Per-file proven
 | `assets/sfx/*.wav` (98 files) | recorded gun, reload, explosion, footstep and impact sounds | OpenGameArt, 15 sources: Free Firearm Sound Library, zer0_sol, Joaken, StarNinjas, BMacZero, number99, looneybits, Cokabear, ripple182, qubodup/Fantozzi, Thimras, HaelDB/bart/Clint Bellanger, Hazmat Harry, frances | CC0 | no (credited anyway) |
 | `assets/pbr/*` | ground, asphalt, concrete, metal, wood, fabric textures | ambientCG: Ground079S, Asphalt026C, Concrete036, MetalPlates001, Planks023A, Fabric066 | CC0 1.0 | no |
 | `assets/extraction/materials/*.jpg` | Blackwater concrete and corroded metal materials | Poly Haven: eye-candy.xyz, Amal Kumar; see `assets/extraction/LICENSES.txt` and `materials/sources.json` | CC0 1.0 | no |
+| `assets/extraction/audio/*.wav` | Blackwater exploration, threat, boss and evacuation music | yd (Factory ambiance, Insistent), congusbongus (Ancient caverns), OpenGameArt; sources and file hashes in `assets/extraction/audio/sources.json`, terms in `LICENSES.txt` | CC0 1.0 | no |
 | `src/stb_image.h` | image loader | Sean Barrett (nothings/stb) | public domain / MIT | no |
 | `assets/brand/*` | Breach logo and icon | project original | project | n/a |
 | `assets/operators/models/*.obj` | operator head and uniform anatomy | MakeHuman graphical assets, adapted for the game; see `assets/operators/ASSET_SOURCES.md` | CC0 1.0 | no |

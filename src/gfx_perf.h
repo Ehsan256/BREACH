@@ -29,4 +29,5 @@ bool benchActive();
 // AMD Vega / Radeon Graphics / 6xxM-7xxM), 2 = software renderer (GDI Generic, Microsoft Basic Render, llvmpipe)
 int gfxClassifyGpu(const char* renderer);
 void gfxPresetForGpu(int gpuClass, int& quality, float& scale, bool& governor);   // quality tier 0..3 + base render scale + dynamic resolution
+float gfxLowerRenderScale(float current, float ceiling, float frameSeconds);
 bool gfxPerfSelfTest(char* detail, int n);   // headless checks (GPU classification, preset mapping, ring statistics); used by --settingstest

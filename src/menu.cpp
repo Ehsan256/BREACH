@@ -220,7 +220,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_DMGNUM, "DAMAGE NUMBERS", onoff(g_set.showDamageNumbers), KIND_TOGGLE);
                 add(RID_AUTORELOAD, "AUTO RELOAD", onoff(g_set.autoReload), KIND_TOGGLE);
                 add(RID_AUTOUPGRADE, "AUTO-UPGRADE WEAPON", onoff(g_set.autoUpgrade), KIND_TOGGLE);
-                add(RID_SKIN, "MULTIPLAYER CHARACTER", skinName(g_set.skin), KIND_BUTTON);
+                { bool locked=gameMode==MODE_EXTRACTION&&state!=ST_MENU;
+                  add(RID_SKIN, "MULTIPLAYER CHARACTER", locked?"LOCKED FOR THIS OPERATION":skinName(g_set.skin), KIND_BUTTON,0,!locked); }
                 sprintf(b, "%.2fX", g_set.scopeSens);
                 add(RID_SCOPESENS, "AIMED SENSITIVITY", b, KIND_SLIDER, frac(RID_SCOPESENS));
                 add(RID_RAWINPUT, "RAW MOUSE INPUT", onoff(g_set.rawInput), KIND_TOGGLE);
@@ -384,6 +385,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_AUTORELOAD: g_set.autoReload = !g_set.autoReload; g_setDirty = true; break;
         case RID_AUTOUPGRADE: g_set.autoUpgrade = !g_set.autoUpgrade; g_setDirty = true; break;
         case RID_SKIN:
+            if(gameMode==MODE_EXTRACTION&&state!=ST_MENU)break;
             g_set.skin = (g_set.skin + dir + SKIN_COUNT) % SKIN_COUNT;
             g_setDirty = true;
             menuNotice = "CHARACTER: " + std::string(skinName(g_set.skin)) + " - OTHER PLAYERS SEE THIS LOOK";
@@ -432,6 +434,7 @@ void Game::menuActivate(int id) {
     if (id == RID_CONFIRM_YES) { int c = mu.confirm; mu.confirm = 0; s_confirmed = true; menuActivate(c); s_confirmed = false; return; }
     switch (id) {
         case RID_SKIN:
+            if(gameMode==MODE_EXTRACTION&&state!=ST_MENU){menuNotice="CHOOSE YOUR OPERATOR BEFORE DEPLOYMENT";menuNoticeT=3;return;}
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
             snd(SND_UI_CLICK, .5f);
             return;
@@ -580,6 +583,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
     mu.flash = std::max(0.0f, mu.flash - dt);
     if (menuNoticeT > 0) menuNoticeT -= dt;
 
+    if (mu.operatorChoosing && gameMode==MODE_EXTRACTION && state!=ST_MENU)mu.operatorChoosing=false;
     if (mu.operatorChoosing) {
         OperatorLayout cards(W,H);
         if (pressed[VK_LEFT] || pressed['A']) mu.operatorChoice = (mu.operatorChoice + SKIN_COUNT - 1) % SKIN_COUNT;
@@ -1126,10 +1130,19 @@ void Game::showLoading(const char* what) {
     if (what && *what) hud.centered(fontSmall, cx, H * 0.375f + 86 * us, 0.62f * us, Vec4(0.95f, 0.62f, 0.24f, 1), what);
     int tip = (int)((GetTickCount() / 3 + (unsigned)frameNo * 7u) % (unsigned)TIP_COUNT);
     hud.centered(fontSmall, cx, H * 0.375f + 142 * us, 0.38f * us, C_DIM2, "TIP");
-    hud.centered(fontSmall, cx, H * 0.375f + 170 * us, 0.50f * us, Vec4(0.86f, 0.88f, 0.86f, 1), TIPS[tip]);
+    static const char* extractionTips[]={
+        "KEEP A MEDICAL PACK FOR THE FINAL APPROACH. HOLD H TO TREAT WOUNDS.",
+        "A VALID RESCUE PAUSES BLEED-OUT. HOLD F CLOSE TO A DOWNED TEAMMATE.",
+        "STEP OUTSIDE THE MARKED CHARGE PATH. ATTACK WHEN THE CORE OPENS.",
+        "THE TEAL DIAMOND MARKS YOUR OBJECTIVE. SEARCH SIDE ROOMS FOR SUPPLIES.",
+        "AFTER TOUCHDOWN, ALL SURVIVORS MUST HOLD INSIDE THE GREEN RING."
+    };
+    const char* text=gameMode==MODE_EXTRACTION?extractionTips[tip%5]:TIPS[tip];
+    float ts=hudFit(.50f*us,fontSmall.measure(text,.50f*us),W-64*us);
+    hud.centered(fontSmall, cx, H * 0.375f + 170 * us, ts, Vec4(0.86f, 0.88f, 0.86f, 1), text);
     float bw = std::min(520.0f * us, W * 0.5f);
     hud.rect(cx - bw * 0.5f, H * 0.64f + 30, bw, 4, Vec4(0.10f, 0.12f, 0.12f, 1));
-    hud.rect(cx - bw * 0.5f, H * 0.64f + 30, bw * 0.55f, 4, Vec4(0.95f, 0.62f, 0.24f, 0.9f));
+    hud.centered(fontSmall,cx,H*.64f+45*us,.38f*us,C_DIM2,"PREPARING THE AREA");
     hud.end();
     static int shotN = 0;
     if (getenv("MW4_SHOTLOAD") && !shotPath.empty()) saveScreenshot((shotPath + ".load" + std::to_string(shotN++) + ".png").c_str());   // screenshot hook for the loading card

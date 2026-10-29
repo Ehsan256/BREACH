@@ -1,11 +1,22 @@
 #include "game.h"
 #include "mapdef.h"
 #include "models.h"
+#include "extraction_animation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
 int extractionMapId(){const MapDef* d=mapDefByKey("blackwater");return d?d->id:0;}
+namespace {
+// An exposed-core window is a genuine interruption, including a charge that is
+// already moving. Keeping the old attack alive made the recovery cue misleading.
+void interruptExtractionAttack(Enemy& e,float recovery) {
+    e.atkT=e.tele=e.chargeT=0;
+    e.chargeHit=false;e.vel=Vec3();
+    e.exRecover=std::max(e.exRecover,recovery);
+    e.atkCd=std::max(e.atkCd,recovery+.35f);
+}
+}
 std::vector<ExtractParticipant> Game::extractionTeam() {
     std::vector<ExtractParticipant> team;
     if(!serverEnabled())team.push_back({net.active()?net.myId():1,player.pos,extractionActive(extractionLocalId()),state==ST_PLAY && keys['E'] && !wpnMenuOpen && !upg.open});
@@ -67,7 +78,7 @@ void Game::extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit) {
     if(net.active()&&!net.isHost()) {net.hitBot(e.netId,dmg,head);e.hitFlash=.12f;addImpact(hit,normalize(hit-cameraPos()),true,dmg,head);return;}
     if(e.exArmor>0 && e.exRecover<=0) {
         e.exArmor=std::max(0.f,e.exArmor-dmg*(head?.9f:.55f));dmg*=head?.55f:.25f;
-        if(e.exArmor<=0){e.exRecover=3.5f;addFeed("SHELL BROKEN / CORE EXPOSED",{1,.62f,.24f});}
+        if(e.exArmor<=0){interruptExtractionAttack(e,3.5f);addFeed("SHELL BROKEN / CORE EXPOSED",{1,.62f,.24f});}
     }
     e.health=std::max(0.f,e.health-dmg);e.hitFlash=.15f;e.hearT=8;
     addImpact(hit,normalize(hit-cameraPos()),true,dmg,head);
@@ -99,6 +110,11 @@ void Game::extractionUpdate(float dt) {
         }
         if(const char* p=getenv("MW4_EX_SCENE")) {ex.stage=clampInt(atoi(p),0,8);player.pos=ex.objective()+Vec3(0,0,15);ex.timer=ex.stage==7?12:45;}
         if(getenv("MW4_EX_ROSTER"))for(int i=0;i<XC_COUNT;i++){size_t n=enemies.size();extractionSpawn(i,{(i-4)*4.f,0,player.pos.z-13});if(enemies.size()>n)enemies.back().passive=true;}
+        if(!shotPath.empty())if(const char* p=getenv("MW4_EX_RESULT")) {
+            ex.result=clampInt(atoi(p),1,2);ex.reason=ex.result==1?0:2;
+            ex.elapsed=843;ex.bosses=3;ex.slain=67;ex.caches=6;ex.intel=2;ex.boarded=ex.result==1?1:0;
+            logLine("[extraction] staged result-screen capture, result=%d",ex.result);
+        }
     }
     if(!authority) {
         if(net.status()==NET_LOST){ex.fail(3);}
@@ -143,6 +159,10 @@ void Game::extractionUpdate(float dt) {
         extractionGrant(ex.lootMask);
         bool down=false;for(auto& s:exLife.slots)if(s.present&&s.status==XL_DOWN)down=true;
         if(down)ex.wipe=-20; // wait for every authoritative deadline, including a solo downing
+        // Mission terminals use the same solid-cover rule as caches. Aim above
+        // the console itself so its own collider cannot block a valid operator.
+        for(auto& p:team)if(p.use&&ex.stage<7&&length(p.pos-ex.objective())<3.2f)
+            p.use=lineOfSight(p.pos+Vec3(0,1.5f,0),ex.objective()+Vec3(0,1.5f,0));
         if(!team.empty())ex.tick(dt,team);
         if(!down&&!team.empty()&&std::none_of(team.begin(),team.end(),[](const ExtractParticipant& p){return p.alive;}))ex.fail(1);
         float front=player.pos.z;for(auto& p:team)if(p.alive)front=std::min(front,p.pos.z);
@@ -172,8 +192,9 @@ void Game::extractionUpdate(float dt) {
     if(exSeenStage!=ex.stage) {
         exSeenStage=ex.stage;exSpawnT=2;
         if(authority)exBudget=ex.stage>0&&ex.stage<7?extractionEncounterCount(ex.stage,ex.participants):0;
-        if(ex.stage<7){addFeed(EX_CHAPTERS[ex.stage].radio,{.68f,.84f,.81f});audio.play(SND_UI,.45f,0,.65f);}
-        else addFeed(ex.stage==7?"ECHO: RESCUE INBOUND. DEFEND THE LANDING ZONE.":"ECHO: TOUCHDOWN. ALL SURVIVORS TO THE HELICOPTER!",{.9f,.72f,.35f});
+        // The dedicated radio subtitle panel carries this message once at a
+        // readable size; do not duplicate it in the compact combat feed.
+        audio.play(SND_UI,.45f,0,.65f);
         logLine("[extraction] epoch=%d stage=%d players=%d",ex.epoch,ex.stage,ex.participants);
     }
     // The containment fields are physical limits for the local player. A client
@@ -190,9 +211,8 @@ void Game::extractionUpdate(float dt) {
         if(!exRewarded){exRewarded=true;if(matchWon)score+=2000+ex.intel*500+ex.caches*100;captureMouse(false);logLine("[extraction] result=%d reason=%d bosses=%d kills=%d caches=%d elapsed=%.1f",ex.result,ex.reason,ex.bosses,ex.slain,ex.caches,ex.elapsed);}
         return;
     }
-    exAmbienceT-=dt;if(exAmbienceT<=0 && ex.stage>0) {
-        Vec3 p=player.pos+Vec3(18,0,-25);audio.playAt(SND_EX_AMBIENCE,p,cameraPos(),cameraRight(),.25f,.42f+ex.stage*.04f);exAmbienceT=10+hashf((unsigned)ex.elapsed)*12;
-    }
+    // Continuous, crossfaded ambience is owned by the music director. Avoid
+    // stacking periodic full-length drones over the same recorded bed.
     if(ex.stage>=7 && (ex.stage==8||ex.timer<18)) {exRotorT-=dt;if(exRotorT<=0){audio.playAt(SND_EX_ROTORS,{0,8,-326},cameraPos(),cameraRight(),.6f,1.f);exRotorT=.95f;}}
 }
 
@@ -216,17 +236,23 @@ void Game::extractionEnemies(float dt) {
         if(!target)continue;
         float dist=std::sqrt(nearest);Vec3 to=target->pos-e.pos;to.y=0;Vec3 dir=normalize(to);
         bool los=lineOfSight(e.pos+Vec3(0,1,0),target->pos+Vec3(0,1,0));
-        e.targetId=target->id;e.yaw=std::atan2(-dir.x,-dir.z);
+        e.targetId=target->id;
+        Vec3 facing=e.chargeT>0?e.chargeDir:e.atkT>0?e.atkAim-e.pos:dir;
+        facing.y=0;if(length2(facing)>.0001f)e.yaw=std::atan2(-facing.x,-facing.z);
         int phase=e.health<e.maxHealth*.33f?2:(e.health<e.maxHealth*.66f?1:0);
-        if(phase>e.exPhase&&e.creature>=XC_WARDEN){e.exPhase=phase;e.exRecover=2;audio.playAt(SND_BOSS_ROAR,e.pos,cameraPos(),cameraRight(),.9f,.6f);summons.push_back(e.pos+Vec3(6,0,5));}
+        if(phase>e.exPhase&&e.creature>=XC_WARDEN){e.exPhase=phase;interruptExtractionAttack(e,2);audio.playAt(SND_BOSS_ROAR,e.pos,cameraPos(),cameraRight(),.9f,.6f);summons.push_back(e.pos+Vec3(6,0,5));}
         e.exRecover=std::max(0.f,e.exRecover-dt);e.atkCd-=dt;e.groanT-=dt;
         if(e.groanT<=0&&dist<45){audio.playAt(e.creature==XC_SPITTER?SND_SPITTER:e.creature==XC_CHOIR||e.creature==XC_SIREN?SND_EX_CHOIR:e.creature>=XC_WARDEN?SND_BOSS_ROAR:SND_EX_STALKER,e.pos,cameraPos(),cameraRight(),.5f,.45f+.07f*e.creature);e.groanT=5+hashf(e.netId+(int)ex.elapsed)*6;}
-        if(e.blindT>0) {e.exRecover=std::max(e.exRecover,.25f);e.atkT=0;e.tele=0;}
+        if(e.blindT>0)interruptExtractionAttack(e,.25f);
         if(e.chargeT>0) {
-            e.chargeT=std::max(0.f,e.chargeT-dt);Vec3 before=e.pos;
-            moveCircle(e.pos,.45f*e.scale,e.chargeDir*(e.creature==XC_HARROW?15.f:12.f)*dt,1.8f*e.scale);
-            if(length(e.pos-before)<dt*2)e.chargeT=0;
-            if(!e.chargeHit)for(auto& p:team)if(p.alive&&length(p.pos-e.pos)<2.4f*e.scale){extractionHitTeam(e.pos,2.4f*e.scale,def.damage);e.chargeHit=true;break;}
+            const float chargeStep=std::min(dt,e.chargeT);
+            e.chargeT=std::max(0.f,e.chargeT-chargeStep);Vec3 before=e.pos;
+            moveCircle(e.pos,.45f*e.scale,e.chargeDir*(e.creature==XC_HARROW?15.f:12.f)*chargeStep,1.8f*e.scale);
+            if(length(e.pos-before)<chargeStep*2)e.chargeT=0;
+            // The rush hits the body corridor, not an invisible five-metre
+            // sphere around a boss. A clear lateral dodge must actually work.
+            const float radius=.70f*e.scale+.35f;
+            if(!e.chargeHit)for(auto& p:team)if(p.alive&&length(p.pos-e.pos)<radius){extractionHitTeam(e.pos,radius,def.damage);e.chargeHit=true;break;}
             if(e.chargeT<=0)e.exRecover=2.8f;
         } else if(e.atkT>0) {
             e.atkT=std::max(0.f,e.atkT-dt);e.tele=1-e.atkT/std::max(.1f,e.exWindup);
@@ -268,5 +294,6 @@ void Game::extractionEnemies(float dt) {
     }
     // Never mutate the vector while its creatures are being simulated.
     for(auto& p:summons)if(aliveEnemies()<24)extractionSpawn(XC_STALKER,p);
+    for(auto& e:enemies)if(e.creature>=0)extractionAnimate(e,dt);
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return !e.alive&&e.deathTime>9;}),enemies.end());
 }

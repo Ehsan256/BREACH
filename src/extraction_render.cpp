@@ -49,11 +49,18 @@ void Game::extractionDrawWorld() {
     }
     for(auto& e:enemies)if(e.creature>=0&&e.alive&&e.tele>0) {
         Vec3 c(1.6f,.25f,.06f);float r=e.atkKind==5?8+e.exPhase:e.creature>=XC_WARDEN?3.8f:2;
-        ring(e.atkKind==5?e.pos:e.atkAim,r,c);
         if(e.atkKind==2||e.atkKind==6) {
-            Vec3 d=e.atkAim-e.pos;float len=length(d);
-            box((e.atkAim+e.pos)*.5f+Vec3(0,.055f,0),{.18f,.03f,len},c,std::atan2(d.x,d.z));
-        }
+            Vec3 d=e.atkAim-e.pos;d.y=0;
+            d=length2(d)>.001f?normalize(d):Vec3(-std::sin(e.yaw),0,-std::cos(e.yaw));
+            Vec3 side(d.z,0,-d.x);float radius=.70f*e.scale+.35f;
+            float len=.85f*(e.creature==XC_HARROW?15.f:12.f),yaw=std::atan2(d.x,d.z);
+            Vec3 middle=e.pos+d*(len*.5f)+Vec3(0,.07f,0);
+            // Outline the actual body-width rush corridor, not just its centre line.
+            for(int s:{-1,1})box(middle+side*(radius*s),{.065f,.025f,len},c,yaw);
+            box(e.pos+d*len+Vec3(0,.07f,0),{radius*2,.025f,.065f},c,yaw);
+            box(middle,{.06f,.025f,len},c*.6f,yaw);
+            ring(e.pos,radius,c);ring(e.pos+d*len,radius,c);
+        } else ring(e.atkKind==5?e.pos:e.atkAim,r,c);
     }
     for(auto& h:exHazards) {
         Vec3 c=h.delay>0?Vec3(1.4f,.5f,.04f):h.kind==0?Vec3(.25f,.8f,.09f):Vec3(.25f,.65f,.95f);
@@ -96,19 +103,36 @@ void Game::extractionDrawHud(const Mat4& vp) {
     float W=(float)width,H=(float)height,cx=W*.5f,ui=hudUi(W,H);HudLayout L=hudLayout(W,H);
     Vec4 teal(.55f,.89f,.82f,1),white(.94f,.95f,.91f,1),amber(1,.69f,.31f,1);
     auto centered=[&](float y,float scale,Vec4 c,const std::string& text,float max=600.f){float s=hudFit(scale*ui,fontSmall.measure(text,scale*ui),max*ui);hud.centered(fontSmall,cx,y,s,c,text);};
+    if(ex.result) {
+        float a=smoothstepf(0,.65f,exEndT),rise=(1-a)*16*ui;
+        auto fade=[&](Vec4 c){c.w*=a;return c;};
+        hud.rect(0,0,W,H,{.008f,.018f,.022f,.83f*a});
+        float pw=std::min(720*ui,W-40*ui),py=H*.22f+rise;
+        hud.rect(cx-pw*.5f,py-20*ui,pw,H*.49f,{.025f,.04f,.045f,.88f*a});
+        hud.rect(cx-pw*.5f,py-20*ui,pw,2*ui,fade(ex.result==1?teal:amber));
+        hud.centered(fontBig,cx,py,.9f*ui,fade(ex.result==1?teal:Vec4(1,.4f,.26f,1)),ex.result==1?"EXTRACTED":"SIGNAL LOST");
+        const char* why[]={"", "NO SURVIVORS REMAIN", "THE HELICOPTER HAD TO LEAVE", "CONNECTION TO HOST LOST", "THE QUARANTINE WINDOW EXPIRED"};
+        centered(H*.35f+rise,.50f,fade(white),ex.result==1?"ECHO: YOU MADE IT. BLACKWATER IS BEHIND US.":why[clampInt(ex.reason,0,4)]);
+        char b[160];snprintf(b,sizeof b,"TIME %02d:%02d    HOSTILES %d    BOSSES %d/3",(int)ex.elapsed/60,(int)ex.elapsed%60,ex.slain,ex.bosses);centered(H*.44f+rise,.50f,fade(white),b);
+        snprintf(b,sizeof b,"RECORDS %d/3    CACHES %d/10    EXTRACTED %d",ex.intel,ex.caches,ex.boarded);centered(H*.50f+rise,.46f,fade(teal),b);
+        if(exEndT>.8f)centered(H*.61f,.48f,fade(amber),(!net.active()||net.isHost())?"ENTER / NEW ATTEMPT     ESC / MENU":"WAITING FOR HOST TO RESTART     ESC / MENU");
+        return;
+    }
     const HudRect& o=L[HE_OBJECTIVE];
     std::string chapter=ex.stage<7?EX_CHAPTERS[ex.stage].name:ex.stage==7?"08 / HOLD THE LANDING ZONE":"09 / THE LAST FLIGHT";
     std::string obj=ex.stage<7?EX_CHAPTERS[ex.stage].objective:ex.stage==7?"RESCUE DELAY / DEFEND UNTIL TOUCHDOWN":"ALL LIVING TEAMMATES INSIDE THE GREEN RING";
-    hud.rect(o.x-20*ui,o.y-3*ui,o.w+40*ui,44*ui,{.015f,.03f,.035f,.82f});
-    centered(o.y,.47f,teal,chapter);centered(o.y+18*ui,.40f,white,obj);
+    hud.rect(o.x-30*ui,o.y-2*ui,o.w+60*ui,34*ui,{.015f,.03f,.035f,.84f});
+    hud.rect(o.x-30*ui,o.y-2*ui,2*ui,34*ui,teal);
+    centered(o.y,.44f,teal,chapter,410);centered(o.y+16*ui,.36f,white,obj,410);
     if(!exReceived)centered(H*.45f,.65f,amber,"WAITING FOR THE HOST TO DEPLOY");
-    if(exReceived && !ex.result && ex.stage<7 && ex.stageTime<10 && !wpnMenuOpen) {
-        std::string radio=EX_CHAPTERS[ex.stage].radio;
+    if(exReceived && ex.stageTime<10 && !wpnMenuOpen && player.health>0) {
+        std::string radio=ex.stage<7?EX_CHAPTERS[ex.stage].radio:ex.stage==7?"ECHO: Rescue inbound. Defend the landing zone. Keep a medical pack for the final approach.":"ECHO: Touchdown. All survivors to the helicopter. Stay in the green ring together.";
         size_t cut=radio.size()>72?radio.rfind(' ',72):std::string::npos;
-        float y=H*.72f;
-        hud.rect(cx-430*ui,y-7*ui,860*ui,cut==std::string::npos?32*ui:53*ui,{.01f,.025f,.03f,.84f});
-        centered(y,.44f,teal,cut==std::string::npos?radio:radio.substr(0,cut),820);
-        if(cut!=std::string::npos)centered(y+21*ui,.44f,white,radio.substr(cut+1),820);
+        float a=smoothstepf(0,.4f,ex.stageTime)*smoothstepf(0,.8f,10-ex.stageTime),y=H*.74f+(1-a)*7*ui;
+        float rw=std::min(820*ui,W-64*ui);
+        hud.rect(cx-rw*.5f,y-7*ui,rw,cut==std::string::npos?30*ui:49*ui,{.01f,.025f,.03f,.80f*a});
+        centered(y,.44f,{teal.x,teal.y,teal.z,a},cut==std::string::npos?radio:radio.substr(0,cut),rw/ui-24);
+        if(cut!=std::string::npos)centered(y+20*ui,.44f,{white.x,white.y,white.z,a},radio.substr(cut+1),rw/ui-24);
     }
     if(ex.stage>=7){char b[96];snprintf(b,sizeof b,ex.stage==7?"RESCUE ETA  %02d:%02d":"DEPARTURE  %02d:%02d",(int)std::ceil(ex.timer)/60,(int)std::ceil(ex.timer)%60);centered(L[HE_BANNER].y,.85f,amber,b);}
     else if(ex.stageTime<12) {
@@ -117,11 +141,21 @@ void Game::extractionDrawHud(const Mat4& vp) {
     }
     if(!ex.result&&player.health>0&&!wpnMenuOpen) {
         Vec3 dest=ex.objective();float d=length(player.pos-dest);std::string prompt;
-        if(d<3.2f && ex.stage<7)prompt=ex.stage>=3&&ex.stage<=5&&!ex.bossDefeated?"THE TERMINAL IS LOCKED / ELIMINATE THE BOSS":"HOLD E / "+std::string(ex.stage==0?"BEGIN MISSION":ex.stage==6?"SIGNAL RESCUE":"OPERATE TERMINAL");
-        for(int i=0;i<10;i++)if(EX_CACHES[i].kind!=1&&!(ex.lootMask&(1u<<i))&&length(player.pos-EX_CACHES[i].pos)<3)prompt=std::string("HOLD E / ")+EX_CACHES[i].name+" / TEAM REWARD";
-        for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3)prompt="HOLD E / "+std::string(WEAPONS[c.weapon].name)+" / +"+std::to_string(c.amount)+" ROUNDS";
-        for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f)prompt="HOLD E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
+        auto reachable=[&](Vec3 p){return p.z>=ex.gate()&&lineOfSight(player.pos+Vec3(0,1.5f,0),p+Vec3(0,1.5f,0));};
+        if(d<3.2f && ex.stage<7 && reachable(dest)) {
+            prompt=ex.stage>=3&&ex.stage<=5&&!ex.bossDefeated?"TERMINAL LOCKED / ELIMINATE THE BOSS":"HOLD E / "+std::string(ex.stage==0?"BEGIN MISSION":ex.stage==6?"SIGNAL RESCUE":"OPERATE TERMINAL");
+            if(ex.stage==0)for(auto& p:extractionTeam())if(p.alive&&length(p.pos-dest)>18)prompt="REGROUP / ALL SURVIVORS WITHIN 18 M OF THE RADIO";
+        }
+        for(int i=0;i<10;i++)if(EX_CACHES[i].kind!=1&&!(ex.lootMask&(1u<<i))&&length(player.pos-EX_CACHES[i].pos)<3&&reachable(EX_CACHES[i].pos))prompt=std::string("E / ")+EX_CACHES[i].name+" / TEAM SUPPLIES";
+        for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3&&reachable(c.pos))prompt="E / "+std::string(WEAPONS[c.weapon].name)+" / +"+std::to_string(c.amount)+" ROUNDS";
+        for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f&&reachable(EX_MEDICINE[i]))prompt=exLife.slots[extractionLocalId()].kits>=exLife.rules.carryLimit?"MEDICAL PACKS FULL":"E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
         if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);
+        if(ex.stage==8 && d<8 && reviveNearIdx()<0) {
+            int living=0;for(auto& p:extractionTeam())if(p.alive)living++;
+            centered(L[HE_PROMPT].y,.47f,teal,"BOARDING "+std::to_string(ex.boarded)+" / "+std::to_string(living)+" SURVIVORS / "+(ex.boarded<living?"REGROUP IN THE RING":"HOLD POSITION"));
+            hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui,5*ui,{.1f,.2f,.2f,.8f});
+            hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui*clampf(ex.hold/2,0,1),5*ui,teal);
+        }
         if(ex.hold>0&&ex.stage<7) {
             float total=ex.stage==0?2:ex.stage==6?5:3;
             hud.rect(cx-100*ui,L[HE_PROMPT].y+21*ui,200*ui,5*ui,{.1f,.2f,.2f,.8f});
@@ -140,7 +174,7 @@ void Game::extractionDrawHud(const Mat4& vp) {
     hud.text(fontSmall,x,y,.4f*ui,teal,"BLACKWATER / "+std::to_string(ex.participants)+" OPERATORS");
     hud.text(fontSmall,x,y+17*ui,.38f*ui,white,"RECORDS "+std::to_string(ex.intel)+"/3   CACHES "+std::to_string(ex.caches)+"/10");
     hud.text(fontSmall,x,y+33*ui,.36f*ui,white,"BOSSES "+std::to_string(ex.bosses)+"/3   KILLS "+std::to_string(ex.slain));
-    hud.text(fontSmall,x,y+49*ui,.34f*ui,amber,EX_AMMO[curWeapon].rare?"RARE AMMUNITION / FIXED WEAPON STATS":"LIMITED RESERVES / FIXED WEAPON STATS");
+    hud.text(fontSmall,x,y+49*ui,.34f*ui,amber,EX_AMMO[curWeapon].rare?"RARE AMMO / SAVE FOR HEAVY TARGETS":"LIMITED AMMO / SEARCH SIDE ROOMS");
     const auto& self=exLife.slots[extractionLocalId()];
     if(!ex.result) {
         hud.text(fontSmall,x,y+65*ui,.34f*ui,teal,"MEDICAL PACKS "+std::to_string(self.kits)+" / HOLD H TO TREAT");
@@ -172,14 +206,5 @@ void Game::extractionDrawHud(const Mat4& vp) {
             std::string name="WAITING FOR SURVIVORS";if(auto* p=net.findById(prt.spec.target))name="SPECTATING "+p->name;
             centered(H*.39f,.5f,white,name);centered(H*.44f,.42f,teal,"Q / E  CHANGE TEAMMATE / NEXT LIFE AT NEW ATTEMPT");
         }
-    }
-    if(ex.result) {
-        hud.rect(0,0,W,H,{.008f,.018f,.022f,.83f});
-        hud.centered(fontBig,cx,H*.22f,1.0f*ui,ex.result==1?teal:Vec4(1,.3f,.18f,1),ex.result==1?"EXTRACTED":"SIGNAL LOST");
-        const char* why[]={"", "NO SURVIVORS REMAIN", "THE HELICOPTER HAD TO LEAVE", "CONNECTION TO HOST LOST", "THE QUARANTINE WINDOW EXPIRED"};
-        centered(H*.35f,.55f,white,ex.result==1?"ECHO: YOU MADE IT. BLACKWATER IS BEHIND US.":why[clampInt(ex.reason,0,4)]);
-        char b[160];snprintf(b,sizeof b,"TIME %02d:%02d    HOSTILES %d    BOSSES %d/3",(int)ex.elapsed/60,(int)ex.elapsed%60,ex.slain,ex.bosses);centered(H*.44f,.55f,white,b);
-        snprintf(b,sizeof b,"RECORDS %d/3    CACHES %d/10    EXTRACTED %d",ex.intel,ex.caches,ex.boarded);centered(H*.50f,.5f,teal,b);
-        centered(H*.60f,.55f,amber,(!net.active()||net.isHost())?"ENTER / NEW ATTEMPT     ESC / MENU":"WAITING FOR HOST TO RESTART     ESC / MENU");
     }
 }

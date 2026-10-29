@@ -8,3 +8,5 @@ shots/
 *.dll
 *.exe
 /obj/
+/dist/
+/BREACH-Review-*.zip
