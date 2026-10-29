@@ -1,6 +1,7 @@
 // Audio system: layered offline synthesis (several variations per SoundId), a resampling
 // mixer with per-voice lowpass, 3D positioning, voice limiting, ambient ducking and a master
-// soft limiter. Everything is synthesized at startup; no sample files are required.
+// soft limiter. Recordings replace supported sounds and the Blackwater score;
+// a complete synthesized fallback remains available when assets are missing.
 #include "audio.h"
 #include <cmath>
 #include <algorithm>
@@ -1273,6 +1274,103 @@ struct MusicGen {
 };
 
 // ---------------------------------------------------------------------------------------
+// Blackwater's recorded score. Files are converted at packaging time to bounded
+// stereo PCM; the real-time thread only interpolates samples and smooths gains.
+// Separate cursors survive mode changes, so a threat flicker cannot restart a song.
+// The final 1.5 seconds overlap the beginning, including when the source is not a loop.
+// ---------------------------------------------------------------------------------------
+struct RecordedScore {
+    static constexpr int RATE = 22050, TRACKS = 3;
+    struct Track { std::vector<short> pcm; double pos = 0; float gain = 0; } tracks[TRACKS];
+    int target = -1, mode = MUSIC_OFF;
+    float intensity = 0, intensitySm = 0, presence = 0;
+    float kUp = 0, kDown = 0, kIntensity = 0;
+    double step = 0.5;
+
+    static bool load(const std::string& path, std::vector<short>& out) {
+        FILE* f = fopen(path.c_str(), "rb");
+        if (!f) return false;
+        fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
+        // Maximum three minutes per track, no compressed or arbitrary-format decoder.
+        if (len < 44 || len > RATE * 4 * 180 + 4096) { fclose(f); return false; }
+        std::vector<unsigned char> bytes((size_t)len);
+        bool read = fread(bytes.data(), 1, bytes.size(), f) == bytes.size(); fclose(f);
+        if (!read || memcmp(bytes.data(), "RIFF", 4) || memcmp(bytes.data()+8, "WAVE", 4)) return false;
+        auto u16 = [&](size_t p) { return (unsigned)bytes[p] | (unsigned)bytes[p+1] << 8; };
+        auto u32 = [&](size_t p) { return u16(p) | u16(p+2) << 16; };
+        bool format = false;
+        for (size_t p = 12; p + 8 <= bytes.size();) {
+            size_t n = u32(p+4), data = p+8;
+            if (n > bytes.size() - data) return false;
+            if (!memcmp(bytes.data()+p, "fmt ", 4)) {
+                format = n >= 16 && u16(data)==1 && u16(data+2)==2 &&
+                         u32(data+4)==RATE && u16(data+12)==4 && u16(data+14)==16;
+            } else if (!memcmp(bytes.data()+p, "data", 4)) {
+                if (!format || n < RATE*4 || n > RATE*4*180 || n%4) return false;
+                out.resize(n/2); memcpy(out.data(), bytes.data()+data, n); return true;
+            }
+            p = data + n + (n & 1);
+        }
+        return false;
+    }
+    void init(int sr, bool enabled) {
+        step = (double)RATE / sr;
+        kUp = 1.0f-std::exp(-1.0f/(sr*1.2f)); kDown = 1.0f-std::exp(-1.0f/(sr*1.2f));
+        kIntensity = 1.0f-std::exp(-1.0f/(sr*2.0f));
+        if (!enabled) return;
+        char exe[MAX_PATH] = {};
+        GetModuleFileNameA(nullptr, exe, MAX_PATH);
+        std::string dir(exe); size_t slash = dir.find_last_of("\\/");
+        dir = slash == std::string::npos ? "" : dir.substr(0, slash+1);
+        const std::string roots[] = {dir+"assets/extraction/audio/", dir+"../assets/extraction/audio/",
+                                     "assets/extraction/audio/", "../assets/extraction/audio/"};
+        const char* names[] = {"factory.wav", "insistent.wav", "caverns.wav"};
+        for (int t=0; t<TRACKS; ++t) for (const auto& root:roots)
+            if (load(root+names[t], tracks[t].pcm)) break;
+    }
+    bool setMode(int m) {
+        mode = m;
+        int t = m == MUSIC_EXPLORATION ? 0 : m == MUSIC_THREAT || m == MUSIC_EVACUATION ? 1 : m == MUSIC_CONTAINMENT ? 2 : -1;
+        target = t >= 0 && !tracks[t].pcm.empty() ? t : -1;
+        return target >= 0;
+    }
+    void reset() {
+        for (auto& t:tracks) { t.pos=0; t.gain=0; }
+        intensitySm=presence=0;
+    }
+    void render(float& left, float& right) {
+        left=right=0;
+        intensitySm += (intensity-intensitySm)*kIntensity;
+        presence += ((target>=0?1.0f:0.0f)-presence)*kDown;
+        float level = .62f + .25f*intensitySm;
+        if (mode==MUSIC_EVACUATION) level=.90f;
+        for (int i=0;i<TRACKS;++i) {
+            Track& t=tracks[i];
+            float goal=i==target?level:0;
+            t.gain += (goal-t.gain)*(goal>t.gain?kUp:kDown);
+            if (t.pcm.empty() || (goal==0 && t.gain<.00001f)) { t.gain=0; continue; }
+            const size_t frames=t.pcm.size()/2;
+            const size_t overlap=std::min<size_t>((size_t)(RATE*1.5),frames/4);
+            auto sample = [&](double pos, int channel) {
+                size_t p=(size_t)pos, next=std::min(p+1,frames-1);
+                float fract=(float)(pos-p);
+                return (t.pcm[p*2+channel]+(t.pcm[next*2+channel]-t.pcm[p*2+channel])*fract)/32768.0f;
+            };
+            float l=sample(t.pos,0), r=sample(t.pos,1);
+            if (t.pos >= frames-overlap) {
+                double head=t.pos-(frames-overlap); float blend=(float)(head/overlap);
+                // Complementary gains preserve continuity without a loudness spike.
+                blend=blend*blend*(3-2*blend);
+                l+=(sample(head,0)-l)*blend; r+=(sample(head,1)-r)*blend;
+            }
+            left+=l*t.gain; right+=r*t.gain;
+            t.pos+=step;
+            if(t.pos>=frames)t.pos=overlap+(t.pos-frames);
+        }
+    }
+};
+
+// ---------------------------------------------------------------------------------------
 // short stereo room reverb (4 damped combs + 2 allpasses per side), wet level = setReverbAmount
 // ---------------------------------------------------------------------------------------
 struct Reverb {
@@ -1761,20 +1859,34 @@ void Audio::setSfxVolume(float v)    { if (!lockInit) return; EnterCriticalSecti
 void Audio::setMusicVolume(float v)  { if (!lockInit) return; EnterCriticalSection(&lock); vMusic = clampf(v, 0.0f, 1.0f); LeaveCriticalSection(&lock); }
 void Audio::setVoiceVolume(float v)  { if (!lockInit) return; EnterCriticalSection(&lock); vVoice = clampf(v, 0.0f, 1.0f); LeaveCriticalSection(&lock); }
 
-void Audio::setMusicMode(int mode) {      // 0 menu, 1 game, 2 calm, 3 boss, -1 off
+void Audio::setMusicMode(int mode) {
     if (!lockInit || !mus) return;
     EnterCriticalSection(&lock);
-    mus->mode = mode < 0 ? -1 : std::min(mode, 3);
+    mode = std::max((int)MUSIC_OFF, std::min(mode, (int)MUSIC_EVACUATION));
+    bool scoreOn = recorded && recorded->setMode(mode);
+    int fallback = mode >= MUSIC_CONTAINMENT ? MUSIC_BOSS : mode >= MUSIC_EXPLORATION ? MUSIC_COMBAT : mode;
+    mus->mode = scoreOn ? MUSIC_OFF : fallback;
     LeaveCriticalSection(&lock);
 }
 void Audio::setMusicIntensity(float v) {  // 0..1, smoothed in the generator
     if (!lockInit || !mus) return;
     EnterCriticalSection(&lock);
     mus->intensity = clampf(v, 0.0f, 1.0f);
+    if (recorded) recorded->intensity = mus->intensity;
     LeaveCriticalSection(&lock);
 }
 
 bool Audio::isSampled(SoundId id) const { return id >= 0 && id < (int)sampledFlag.size() && sampledFlag[id]; }
+
+int Audio::blackwaterTrackCount() const {
+    int n=0; if(recorded) for(const auto& t:recorded->tracks) if(!t.pcm.empty())++n; return n;
+}
+size_t Audio::blackwaterMemoryBytes() const {
+    size_t n=0; if(recorded)for(const auto& t:recorded->tracks)n+=t.pcm.size()*sizeof(short);return n;
+}
+double Audio::blackwaterPlayheadSeconds(int track) const {
+    return recorded && track>=0 && track<RecordedScore::TRACKS ? recorded->tracks[track].pos/RecordedScore::RATE : -1;
+}
 
 void Audio::setReverbAmount(float v) {    // 0..1 wet mix of the room reverb on effects (smoothed); 0.15 outdoor, 0.6 indoor
     if (!lockInit || !rev) return;
@@ -1808,6 +1920,7 @@ void Audio::resetVoices() {
     for (int i = 0; i < MAX_VOICES; i++) voices[i] = Voice();
     duckEnv = 0; limGain = 1.0f; ambientPos = 0; ambientVol = ambientTarget;
     if (mus) mus->reset();
+    if (recorded) recorded->reset();
     if (rev) rev->reset();
     tinT = 0; tinLp[0] = tinLp[1] = 0;
     gCur[0] = vMaster * vSfx; gCur[1] = vMaster * vVoice; gCur[2] = vMaster * vMusic;
@@ -1892,7 +2005,8 @@ void Audio::mix(short* out, int frames) {
         float duck = 1.0f - 0.65f * clampf(duckEnv * 2.2f, 0.0f, 1.0f);
         if (ambientOn && ambN) {
             ambientVol += (ambientTarget - ambientVol) * ambSmooth;
-            float a = ambient[ambientPos] * inv * ambientVol * duck * gCur[2];
+            float scoreBed = recorded ? 1.0f-.85f*recorded->presence : 1.0f;
+            float a = ambient[ambientPos] * inv * ambientVol * duck * gCur[2] * scoreBed;
             if (++ambientPos >= ambN) ambientPos = 0;
             l += a; r += a;
         }
@@ -1901,6 +2015,11 @@ void Audio::mix(short* out, int frames) {
             mus->render(ml, mr);
             float mg = gCur[2] * 0.5f * (1.0f - 0.45f * clampf(duckEnv * 2.2f, 0.0f, 1.0f));
             l += ml * mg; r += mr * mg;
+        }
+        if (recorded) {
+            float ml,mr; recorded->render(ml,mr);
+            float mg=gCur[2]*(1.0f-.55f*clampf(duckEnv*2.2f,0.0f,1.0f));
+            l+=ml*mg; r+=mr*mg;
         }
         if (tinT > 0.0f) {     // ear ringing: everything else is muffled by a lowpass, a quiet high tone fades out
             float a = clampf(tinT / tinDur, 0.0f, 1.0f);
@@ -1956,13 +2075,15 @@ DWORD WINAPI Audio::threadProc(LPVOID param) {
     return 0;
 }
 
-void Audio::setupCommon() {
+void Audio::setupCommon(bool withRecordedMusic) {
     InitializeCriticalSection(&lock);
     lockInit = true;
     for (int i = 0; i < MAX_VOICES; i++) voices[i] = Voice();
     generateSounds();
     mus = new MusicGen();
     mus->init(sampleRate);
+    recorded = new RecordedScore();
+    recorded->init(sampleRate, withRecordedMusic);
     rev = new Reverb();
     rev->init(sampleRate);
     duckEnv = 0; limGain = 1.0f; ambientPos = 0;
@@ -1971,8 +2092,8 @@ void Audio::setupCommon() {
     ambientTarget = ambientVol = 0.10f;
 }
 
-bool Audio::initOffline(bool withAmbient) {
-    setupCommon();
+bool Audio::initOffline(bool withAmbient, bool withRecordedMusic) {
+    setupCommon(withRecordedMusic);
     ambientOn = withAmbient;
     offline = true;
     initialized = true;
@@ -1990,6 +2111,9 @@ bool Audio::init() {
     fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
     MMRESULT res = waveOutOpen(&waveOut, WAVE_MAPPER, &fmt, 0, 0, CALLBACK_NULL);
     if (res != MMSYSERR_NOERROR) {
+        delete mus; mus = nullptr;
+        delete recorded; recorded = nullptr;
+        delete rev; rev = nullptr;
         DeleteCriticalSection(&lock);
         lockInit = false;
         return false;
@@ -2023,5 +2147,6 @@ void Audio::shutdown() {
     initialized = false;
     if (lockInit) { DeleteCriticalSection(&lock); lockInit = false; }
     delete mus; mus = nullptr;
+    delete recorded; recorded = nullptr;
     delete rev; rev = nullptr;
 }

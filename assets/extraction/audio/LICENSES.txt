@@ -1,0 +1,49 @@
+BLACKWATER QUARANTINE - RECORDED SCORE
+
+All three recordings below are released under CC0 1.0 Universal by their
+uploaders. Their original OpenGameArt pages were checked on 2026-10-29.
+CC0 permits copying, modification and redistribution, including commercial use,
+without attribution being required. The authors are credited here anyway.
+
+CC0 deed: https://creativecommons.org/publicdomain/zero/1.0/
+CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+factory.wav
+  Title: Factory ambiance
+  Author: yd
+  Source: https://opengameart.org/content/factory-ambiance
+  Download: https://opengameart.org/sites/default/files/Factory.ogg
+  License: CC0 1.0 Universal
+  Game use: exploration / quiet industrial atmosphere
+
+insistent.wav
+  Title: Insistent: background loop
+  Author: yd
+  Source: https://opengameart.org/content/insistent-background-loop
+  Download: https://opengameart.org/sites/default/files/Insistent.ogg
+  License: CC0 1.0 Universal
+  Game use: nearby threats / helicopter evacuation
+
+caverns.wav
+  Title: Ancient caverns (horror ambient loop)
+  Author: congusbongus
+  Source: https://opengameart.org/content/ancient-caverns-horror-ambient-loop
+  Download: https://opengameart.org/sites/default/files/caverns_0.ogg
+  License: CC0 1.0 Universal
+  Game use: containment boss encounters
+
+Preparation
+  Full recordings retained, normalized to -24 LUFS with -6 dBTP ceiling and
+  LRA 10, resampled to stereo 22050 Hz signed 16-bit PCM. No executable decoder
+  is shipped or required. The mixer interpolates to the output rate and blends
+  1.5 seconds across the end/beginning boundary. Mode changes cross-fade over
+  approximately three seconds without restarting a track's playhead.
+
+  Reproduction command (FFmpeg 7.1, per source/output pair):
+  ffmpeg -i SOURCE.ogg -map_metadata -1 -af loudnorm=I=-24:TP=-6:LRA=10 -ar 22050 -ac 2 -c:a pcm_s16le OUTPUT.wav
+
+  sources.json records original and shipped SHA-256 hashes, titles, sources,
+  author, license URL, processing and duration for each track.
+
+These are downloaded recordings. The existing sound-effect bank and missing-file
+music fallback remain available independently of these assets.

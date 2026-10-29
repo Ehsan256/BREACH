@@ -361,6 +361,7 @@ struct ViewmodelState {
     float landY = 0, landYv = 0, prevLandDip = 0;               // landing impact dip
     float bobPhase = 0, bobAmp = 0, bobAmpV = 0;                // smoothed walk bob (phase-continuous)
     float sprint = 0, sprintV = 0;                              // sprint pose blend
+    float reloadBlend = 0;                                     // reset with this weapon presentation, not shared across runs
     float moveForward = 0, moveForwardV = 0, moveSide = 0, moveSideV = 0;  // smoothed movement in the player's frame
     float aidBlend=0, aidVelocity=0; // local first-person treatment transition
     float wall = 0, wallV = 0;                                  // near-wall pull back blend
@@ -402,6 +403,7 @@ struct ViewmodelState {
     float dbgMeleeF = -1;                     // MW4_VMDBG=knife:f frozen swing fraction override (screenshots)
     float dbgAds = -1;                        // MW4_ADS=0..1 forces the ADS progress (screenshots)
     float inspectT = 0;                       // weapon inspect (I): seconds into the idle rotate, 0 = off
+    float inspectBlend = 0, inspectBlendV = 0, inspectPoseT = 0;
     Mat4  handMR, sleeveMR;                   // katana guard-side (right) hand + sleeve, view space (separate meshes so the arm follows with IK)
     bool  drawHandR = false;
     float katanaStrike = 0, katanaRoll = 0;   // current swing strike weight (0..1) and wrist roll direction (viewmodel.cpp)
@@ -542,6 +544,7 @@ private:
     float exSpawnT=0, exSyncT=0, exInputT=0, exAmbienceT=0, exRotorT=0, exEndT=0;
     float exUseLease[32]={}, exFlashLease[32]={};
     bool exReceived=false, exRewarded=false;
+    float deployFade = 0; // brief presentation-only fade from the loading card
     void buildExtractionLevel();
     void extractionStart();
     void extractionUpdate(float dt);
@@ -829,6 +832,7 @@ private:
     float currentFov() const;
 
     void captureMouse(bool on);
+    void clearGameplayInput();
     void toggleFullscreen();
     void updatePointLights();
 

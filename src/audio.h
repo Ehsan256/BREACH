@@ -39,7 +39,13 @@ enum SoundId {
     SND_COUNT
 };
 
+// Existing mode values stay stable; the Blackwater score uses its own recordings.
+enum AudioMusicMode {
+    MUSIC_OFF = -1, MUSIC_MENU = 0, MUSIC_COMBAT = 1, MUSIC_CALM = 2, MUSIC_BOSS = 3,
+    MUSIC_EXPLORATION = 4, MUSIC_THREAT = 5, MUSIC_CONTAINMENT = 6, MUSIC_EVACUATION = 7
+};
 struct MusicGen;
+struct RecordedScore;
 struct Reverb;
 
 class Audio {
@@ -57,14 +63,14 @@ public:
     // ---- 3D extras
     void setReverbAmount(float v);        // 0..1 wet mix of a short room reverb on all effects (game: 0.15 outdoor, 0.6 indoor)
     void playTinnitus(float seconds);     // ear ringing: quiet high tone + muffled lowpass on everything else, fades out
-    // ---- procedural music (synthesized in the mixer, no files). Default: off until a mode is set.
-    void setMusicMode(int mode);          // 0 menu, 1 game, 2 calm (between waves), 3 boss, -1 off; cross-fades
+    // Music cross-fades without restarting on repeated calls. Missing recordings use the synth.
+    void setMusicMode(int mode);          // AudioMusicMode; default off until a mode is set
     void setMusicIntensity(float v);      // 0..1: how many tension layers play in game/boss mode (wave number / combat)
     bool ready() const { return initialized; }
     void pushVoiceChat(const short* pcm8k, int n);   // voice chat (voice.h): mono 8 kHz s16, queued (max ~1 s) and mixed on the voice bus; thread-safe
 
     // ---- offline / test API (no sound device needed; used by audio_test.cpp) ----
-    bool initOffline(bool withAmbient = false);                 // synthesize bank + mixer state only
+    bool initOffline(bool withAmbient = false, bool withRecordedMusic = true); // no sound device
     void playVariation(SoundId id, int variation, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
     void renderOffline(short* out, int frames);                 // interleaved stereo s16
     void resetVoices();                                         // silence everything, reset limiter/duck state
@@ -75,6 +81,9 @@ public:
     static const char* soundName(SoundId id);
     int  lastVariation(SoundId id) const { return lastVar[id]; }
     bool isSampled(SoundId id) const;                           // true if assets/sfx/<name>_N.wav replaced the synthesized bank
+    int blackwaterTrackCount() const;
+    size_t blackwaterMemoryBytes() const;
+    double blackwaterPlayheadSeconds(int track) const;          // offline regression diagnostics
 
 private:
     struct Voice {
@@ -111,6 +120,7 @@ private:
     float vMaster = 1.0f, vSfx = 1.0f, vMusic = 1.0f, vVoice = 1.0f;   // user volumes (under lock)
     float gCur[3] = {1.0f, 1.0f, 1.0f};                                  // smoothed category gains: sfx, voice, music
     MusicGen* mus = nullptr;
+    RecordedScore* recorded = nullptr;
     Reverb* rev = nullptr;
     float tinT = 0, tinDur = 1, tinPh[2] = {0, 0}, tinLp[2] = {0, 0};
     unsigned long long voiceOrder = 0;
@@ -125,7 +135,7 @@ private:
     int sampleRate = 44100;
 
     float rnd01();
-    void setupCommon();
+    void setupCommon(bool withRecordedMusic = true);
     void trigger(SoundId id, int variation, float volume, float pan, float pitch, float lpCoef);
     void addVoice(const Voice& nv);
     void mix(short* out, int frames);

@@ -1,6 +1,7 @@
 #include "game.h"
 #include "hud_layout.h"
 #include "models.h"
+#include "extraction_assets.h"
 #include "gfx_perf.h"
 #include "level_kit.h"
 float weatherWet(int mapIdx, int quality);
@@ -288,11 +289,15 @@ void Game::render() {
         hud.userScale = std::min(1.0f, g_set.hudScale); hud.userAlpha = g_set.hudOpacity;   // I6 (shrink: HUD::flush; grow: hud_layout.h ui boost)
         g_hudBoost = g_set.hudScale > 1.0f ? g_set.hudScale : 1.0f;
         drawHUD(vp);
-        drawBossBar();           // enemy_types.cpp: boss health bar + active power-up timers
+        if (state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
         drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
         drawNetDiagnostics();
         hud.flush(); hud.userScale = 1.0f; hud.userAlpha = 1.0f; g_hudBoost = 1.0f;
+        if (deployFade > 0 && state == ST_PLAY) {
+            float a = smoothstepf(0, .55f, deployFade);
+            hud.rect(0, 0, (float)width, (float)height, { .018f, .022f, .026f, a });
+        }
         hud.end();
     }
 }
@@ -338,6 +343,7 @@ void Game::drawShadowCasters() {
     const Vec3 cp = cameraPos();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
+        if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
         drawEnemyParts(e, [&](const Mat4& m, int mat) {
@@ -522,6 +528,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
 void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     if (shadowPass) return;
+    const int actorVariant=sceneVarCur;
+    auto actorShader=[&](int variant){if(sceneVarCur!=variant){sceneSelect(variant);sceneShader.use();sceneUploadFrame();}};
     sceneShader.use();
     sceneShader.setMat4("uVP", vp);
     sceneShader.set1i("uUseTex", 0);
@@ -533,6 +541,15 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     const Vec3 ecam = cameraPos();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
+        if(e.creature>=0) {
+            // Imported UV surfaces need the normal/roughness material variant.
+            // Existing soldiers retain their original lightweight actor shader.
+            actorShader(actorVariant==3?1:0);
+            if(extractionDrawImported(e,gameTime,sceneShader,false))continue;
+        }
+        actorShader(actorVariant);
+        sceneShader.set1i("uUseRough",0);
+        sceneShader.set1f("uDetail",0.f);
         const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
         const bool farE = edx * edx + edz * edz > 45.0f * 45.0f;
         EnemyLook look = enemyLookForEnemy(e);       // soldier type colours / special zombie skins (models.cpp)
@@ -602,8 +619,10 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         });
     }
 
+    actorShader(actorVariant);
     sceneShader.set1i("uUseTex",0);
     sceneShader.set1i("uUseNormal",0);
+    sceneShader.set1i("uUseRough",0);
     sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
     sceneShader.set1f("uRoughness", 0.88f);
@@ -670,6 +689,7 @@ void Game::drawHUD(const Mat4& vp) {
         if (keys[VK_TAB]) drawScoreboard();
         return;
     }
+    if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
 
     // damage flash and low health edges
     if (player.damageFlash > 0.001f) {
@@ -688,10 +708,10 @@ void Game::drawHUD(const Mat4& vp) {
 
     if (net.active()) {
         for (auto& p : net.players()) {
-            if (p.local) continue;
+            if (p.local || (gameMode == MODE_EXTRACTION && !extractionActive(p.id))) continue;
             float sx = 0, sy = 0;
             bool vis = false;
-            projectToScreen(vp, Vec3(p.rx, 2.02f, p.rz), sx, sy, vis);
+            projectToScreen(vp, Vec3(p.rx, p.ry + 2.02f, p.rz), sx, sy, vis);
             if (!vis) continue;
             bool mate = gameMode == MODE_EXTRACTION || p.team == net.myTeam();
             Vec4 tag = mate ? Vec4(0.55f, 0.85f, 1.0f, 0.95f) : Vec4(1.0f, 0.55f, 0.42f, 0.95f);
@@ -1024,6 +1044,17 @@ void Game::drawCompass() {
         hud.rect(px - 2.0f, y + h - 12.0f, 4.0f, 4.0f, Vec4(0.95f, 0.2f, 0.12f, 0.95f));
     }
 
+    if (gameMode == MODE_EXTRACTION && exReceived && !ex.result) {
+        Vec3 to = ex.objective() - player.pos;
+        Vec3 flatForward(-std::sin(player.yaw),0,-std::cos(player.yaw));
+        Vec3 flatRight(std::cos(player.yaw),0,-std::sin(player.yaw));
+        float angle = rad2deg(std::atan2(dot(to, flatRight), dot(to, flatForward)));
+        float px = cx + clampf(angle, -66, 66) * 2.7f * ui;
+        Vec4 guide(.35f, .95f, .8f, 1);
+        hud.line(px - 4 * ui, y + 3 * ui, px, y + 8 * ui, 2 * ui, guide);
+        hud.line(px, y + 8 * ui, px + 4 * ui, y + 3 * ui, 2 * ui, guide);
+    }
+
     char buf[32];
     sprintf(buf, "%03d", (int)std::round(heading) % 360);
     hud.text(fontSmall, CR.r() - fontSmall.measure(buf, 0.42f * ui) - 4 * ui, y + 2 * ui, 0.42f * ui, C_DIM, buf);   // heading readout inside the compass zone
@@ -1035,11 +1066,22 @@ void Game::drawMinimap() {
     hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
     hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
 
-    const float mapSpan = std::max(bounds.width(), bounds.depth());      // square minimap, shorter axis centred (default 72 m)
-    const float padX = (mapSpan - bounds.width()) / mapSpan * ms * 0.5f, padZ = (mapSpan - bounds.depth()) / mapSpan * ms * 0.5f;
+    // The campaign is almost 400 m long. A local north-up view keeps nearby
+    // buildings, supplies and teammates legible instead of compressing the map to a strip.
+    const bool local = gameMode == MODE_EXTRACTION;
+    const float mapSpan = local ? 84.f : std::max(bounds.width(), bounds.depth());
+    const float padX = local ? 0 : (mapSpan - bounds.width()) / mapSpan * ms * 0.5f;
+    const float padZ = local ? 0 : (mapSpan - bounds.depth()) / mapSpan * ms * 0.5f;
+    const float originX = local ? player.pos.x - mapSpan * .5f : bounds.minX;
+    const float originZ = local ? player.pos.z - mapSpan * .5f : bounds.minZ;
     auto M = [&](float wx, float wz) {
-        return Vec2(mx + (wx - bounds.minX) / mapSpan * ms + padX, my + (wz - bounds.minZ) / mapSpan * ms + padZ);
+        return Vec2(mx + (wx - originX) / mapSpan * ms + padX, my + (wz - originZ) / mapSpan * ms + padZ);
     };
+    auto inside = [&](Vec2 p) { return p.x > mx + 4 && p.x < mx + ms - 4 && p.y > my + 4 && p.y < my + ms - 4; };
+    if (local) for (int i = 1; i < 4; i++) {
+        hud.rect(mx + ms*i/4, my, 1, ms, {.4f,.6f,.52f,.13f});
+        hud.rect(mx, my + ms*i/4, ms, 1, {.4f,.6f,.52f,.13f});
+    }
 
     for (auto& b : colliders) {
         Vec3 s = b.size();
@@ -1047,6 +1089,11 @@ void Game::drawMinimap() {
         if (s.y < 1.2f) continue;
         Vec2 a = M(b.mn.x, b.mn.z);
         Vec2 d = M(b.mx.x, b.mx.z);
+        if (local) {
+            if (d.x < mx || a.x > mx + ms || d.y < my || a.y > my + ms) continue;
+            a.x = clampf(a.x, mx, mx + ms - 1.5f); a.y = clampf(a.y, my, my + ms - 1.5f);
+            d.x = clampf(d.x, mx, mx + ms); d.y = clampf(d.y, my, my + ms);
+        }
         hud.rect(a.x, a.y, std::max(1.5f, d.x - a.x), std::max(1.5f, d.y - a.y), Vec4(0.55f, 0.62f, 0.52f, 0.28f));
     }
 
@@ -1061,16 +1108,27 @@ void Game::drawMinimap() {
         if (!e.alive) continue;
         if (length2(e.pos - player.pos) > 60.0f * 60.0f) continue;
         Vec2 p = M(e.pos.x, e.pos.z);
+        if (local && !inside(p)) continue;
         hud.rect(p.x - 2.5f, p.y - 2.5f, 5, 5, Vec4(0.95f, 0.18f, 0.12f, 0.95f));
     }
 
     if(gameMode==MODE_EXTRACTION&&!ex.result)for(int id=1;id<32;id++) {
         const auto& s=exLife.slots[id];if(!s.present||s.status>=XL_ELIMINATED)continue;
         Vec2 p=M(s.pos.x,s.pos.z);Vec4 c=s.status==XL_DOWN?Vec4(1,.24f,.12f,1):Vec4(.3f,.85f,.7f,1);
+        p.x=clampf(p.x,mx+7,mx+ms-7);p.y=clampf(p.y,my+7,my+ms-7);
         hud.rect(p.x-3,p.y-3,6,6,c);
         if(s.status==XL_DOWN){hud.rect(p.x-6,p.y-1,12,2,c);hud.rect(p.x-1,p.y-6,2,12,c);}
     }
-    modesMinimap(mx, my, ms, mapSpan, padX, padZ);      // modes_glue.cpp: UAV reveal, tags, crates, sentries, bomb sites, hill
+    if (local && exReceived && !ex.result) {
+        Vec3 dest = ex.objective(); Vec2 p = M(dest.x,dest.z);
+        p.x=clampf(p.x,mx+7,mx+ms-7);p.y=clampf(p.y,my+7,my+ms-7);
+        Vec4 guide(.45f,1,.82f,1); float r=5*HL.ui;
+        hud.line(p.x-r,p.y,p.x,p.y-r,1.6f,guide);hud.line(p.x,p.y-r,p.x+r,p.y,1.6f,guide);
+        hud.line(p.x+r,p.y,p.x,p.y+r,1.6f,guide);hud.line(p.x,p.y+r,p.x-r,p.y,1.6f,guide);
+        hud.rect(mx+ms*.5f-8*HL.ui,my+2,16*HL.ui,14*HL.ui,{.02f,.04f,.04f,.8f});
+        hud.centered(fontSmall,mx+ms*.5f,my+2,.32f*HL.ui,guide,"N");
+    }
+    if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
 
     hud.rect(mx, my, 2, ms, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
     hud.rect(mx, my + ms - 2, ms, 2, Vec4(0.95f, 0.62f, 0.24f, 0.55f));

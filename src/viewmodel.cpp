@@ -796,6 +796,8 @@ void Game::switchWeapon(int idx) {
     weapons[curWeapon].switchTimer = 0.42f;      // aiming turns false (switchTimer > 0): ADS and the scope ease out on their own
     vm.tailT = 0;
     vm.inspectT = 0.0f;                          // an inspect ends with the gun
+    vm.inspectBlend = vm.inspectBlendV = vm.inspectPoseT = 0.0f;
+    vm.reloadBlend = 0.0f;
     recoilShot = 0;                              // every gun starts its own pattern at shot 0
     sprintOutT = 0.0f; fireBufT = 0.0f;
     wpnSlotFlash = 0.6f;                         // slot bar highlight flash after any switch
@@ -944,7 +946,7 @@ void Game::updateViewmodel(float dtIn) {
     // ---- smoothed, phase-continuous walk bob
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     bool moving = player.onGround && hspeed > 0.6f;
-    float ampT = moving ? clampf(hspeed / 5.3f, 0.25f, 1.5f) : 0.0f;
+    float ampT = moving ? smoothstepf(.15f,1.0f,hspeed)*clampf(hspeed / 5.3f, 0.0f, 1.5f) : 0.0f;
     spring(vm.bobAmp, vm.bobAmpV, ampT, 7.0f, dt);
     vm.bobPhase = player.bobPhase;   // camera, arms and footsteps share one distance-driven stride
     Vec3 forward(-std::sin(player.yaw), 0, -std::cos(player.yaw));
@@ -959,6 +961,8 @@ void Game::updateViewmodel(float dtIn) {
     spring(vm.sprint, vm.sprintV, sprintTarget, sprintTarget > vm.sprint ? 9.0f : 14.0f, dt);
     vm.sprint = clampf(vm.sprint, -0.05f, 1.05f);
     float sp = sm01(vm.sprint) * (1.0f - adsE);
+    float reloadTarget=(w.reloading&&(def.kind==0||def.kind==2)&&wi!=4)?1.f:0.f;
+    vm.reloadBlend+=(reloadTarget-vm.reloadBlend)*(1-std::exp(-dt*7));
 
     // ---- wall avoidance: probe along the view direction, pull the gun back / down smoothly
     {
@@ -992,7 +996,7 @@ void Game::updateViewmodel(float dtIn) {
     // A figure-eight shoulder swing, with a smaller recoil of the arms at each planted foot.
     // Heavy weapons stay closer to the chest; pistols and the SMG move more freely.
     float weight = (wi == 2 || wi == W_BASTION || wi == W_SANDSTORM) ? .55f : ((wi == 1 || wi == 7 || wi == 9) ? 1.10f : .85f);
-    float run = sp * vm.bobAmp * (w.reloading ? 0.0f : 1.0f) * weight;
+    float run = sp * vm.bobAmp * (1.0f-sm01(vm.reloadBlend)) * weight;
     float stride = vm.bobPhase;
     float sway = std::cos(stride), bounce = std::sin(stride * 2.0f);
     float plant = std::pow(.5f - .5f * std::sin(stride * 2.0f), 3.0f);
@@ -1003,7 +1007,7 @@ void Game::updateViewmodel(float dtIn) {
     rotY += sway * .026f * run;
     rotZ += std::sin(stride) * .035f * run;
     // Momentum lags into a turn and tips forward slightly when braking, without moving the aim.
-    float travel = (1.0f - adsE) * (w.reloading ? .15f : 1.0f);
+    float travel = (1.0f - adsE) * (1.0f-.85f*sm01(vm.reloadBlend));
     pos.z += clampf(vm.moveForwardV, -3.0f, 3.0f) * .004f * travel;
     rotX -= vm.moveForward * .025f * travel;
     rotZ -= vm.moveSide * .035f * travel;
@@ -1038,10 +1042,7 @@ void Game::updateViewmodel(float dtIn) {
     if (w.reloading && (def.kind == 0 || def.kind == 2) && w.rl.phase != RP_NONE)
         P = shellRl ? evalShell(w.rl, wi) : evalTrack(trackFor(wi, w.rl.empty), w.rl, wi);
     {   // the weapon rises / pushes out while reloading so the magwell and the sweeping support hand stay inside the window
-        static float rb = 0.0f;
-        float tgt = (w.reloading && (def.kind == 0 || def.kind == 2) && wi != 4) ? 1.0f : 0.0f;
-        rb += (tgt - rb) * (1.0f - std::exp(-dt * 5.0f));
-        float k = sm01(rb);
+        float k = sm01(vm.reloadBlend);
         bool compact = (wi == 1 || wi == 9);
         pos.x -= 0.03f * k; pos.y += (compact ? 0.05f : 0.10f) * k; pos.z -= (compact ? 0.06f : 0.12f) * k;
         rotX += 0.06f * k;
@@ -1142,9 +1143,15 @@ void Game::updateViewmodel(float dtIn) {
     }
     if (g_dbgInspect > -1.0f) vm.inspectT = std::max(0.001f, g_dbgInspect * INSPECT_TIME);
     g_inspK = 0.0f;
-    if (vm.inspectT > 0.0f) {
-        float u = vm.inspectT / INSPECT_TIME;
-        float k = sm01(u / 0.16f) * (1.0f - sm01((u - 0.84f) / 0.16f));        // blend in / out
+    if(vm.inspectT>0)vm.inspectPoseT=vm.inspectT;
+    float inspectTarget=vm.inspectT>0?1.f:0.f;
+    spring(vm.inspectBlend,vm.inspectBlendV,inspectTarget,inspectTarget>0?22.f:30.f,dt);
+    if (vm.inspectBlend > .0001f) {
+        float u = vm.inspectPoseT / INSPECT_TIME;
+        // Hold the last inspection pose while returning to ready. Firing/reload
+        // still cancel immediately; the cosmetic turn settles instead of popping.
+        float k = sm01(u / 0.16f) * (1.0f - sm01((u - 0.84f) / 0.16f))*
+            clampf(vm.inspectBlend,0,1)*(1-adsE);
         g_inspK = k;
         float turn = std::sin(clampf((u - 0.16f) / 0.68f, 0.0f, 1.0f) * PI * 2.0f);   // slow rotate one way, back, ...
         pos.x -= 0.045f * k; pos.y += 0.025f * k; pos.z += 0.04f * k;
@@ -1154,8 +1161,13 @@ void Game::updateViewmodel(float dtIn) {
     }
 
     if(gameMode==MODE_EXTRACTION) {
-        const auto& s=exLife.slots[extractionLocalId()];
-        bool aid=(keys['F']&&reviveNearIdx()>=0)||(keys['H']&&s.kits>0);
+        int local=extractionLocalId();const auto& s=exLife.slots[local];
+        bool aid=false;
+        if(s.status==XL_ACTIVE&&!ex.result) {
+            aid=s.heal>0||(keys['H']&&s.kits>0&&s.health<100)||(keys['F']&&reviveNearIdx()>=0);
+            for(const auto& casualty:exLife.slots)
+                if(casualty.present&&casualty.status==XL_DOWN&&casualty.reviver==local&&casualty.progress>0)aid=true;
+        }
         spring(vm.aidBlend,vm.aidVelocity,aid?1.f:0.f,12,dt);
         pos.y-=.20f*vm.aidBlend;rotX-=.35f*vm.aidBlend;
     }

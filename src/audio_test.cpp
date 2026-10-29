@@ -272,6 +272,70 @@ int main(int argc, char** argv) {
         m.shutdown();
     }
 
+    printf("\n== Blackwater recorded score ==\n");
+    {
+        Audio score; score.initOffline(false);
+        auto check=[&](bool ok,const char* name) { printf("  %s %s\n",ok?"PASS":"FAIL",name);if(!ok)++g_flags; };
+        check(score.blackwaterTrackCount()==3,"three licensed score tracks loaded");
+        check(score.blackwaterMemoryBytes()>0 && score.blackwaterMemoryBytes()<=3*22050*4*180,
+              "score memory bounded to three stereo PCM tracks");
+        auto render=[&](Audio& engine,float seconds) {
+            int n=(int)(seconds*g_sr);std::vector<short> out(n*2);
+            for(int p=0;p<n;p+=512)engine.renderOffline(out.data()+p*2,std::min(512,n-p));
+            return out;
+        };
+        const int modes[]={MUSIC_EXPLORATION,MUSIC_THREAT,MUSIC_CONTAINMENT,MUSIC_EVACUATION};
+        std::vector<short> preview;
+        for(int mode:modes) {
+            score.setMusicMode(mode);score.setMusicIntensity(mode==MUSIC_EXPLORATION?.1f:.9f);
+            auto o=render(score,12);auto s=analyze(o);
+            check(s.rms>.002f && s.peak<.65f,"score state is audible with combat headroom");
+            preview.insert(preview.end(),o.begin(),o.end());
+        }
+        float maxStep=0;
+        for(size_t i=2;i<preview.size();++i)maxStep=std::max(maxStep,std::fabs((preview[i]-preview[i-2])/32768.f));
+        check(maxStep<.12f,"exploration / threat / boss / evacuation transitions have no abrupt steps");
+        writeWav(dir+"\\zz_blackwater_transitions.wav",preview);
+        score.setMusicMode(MUSIC_EXPLORATION);
+        double before=score.blackwaterPlayheadSeconds(0);
+        for(int i=0;i<100;++i) {
+            score.setMusicMode(MUSIC_EXPLORATION); // the game calls the director repeatedly
+            score.renderOffline(burst.data(),512);
+        }
+        double advanced=score.blackwaterPlayheadSeconds(0)-before;
+        check(advanced>1.15 && advanced<1.17,"repeated director updates preserve the playhead");
+        check(score.activeVoiceCount()==0,"score does not consume or steal combat sound voices");
+        for(int track=0;track<3;++track) {
+            score.setMusicMode(MUSIC_EXPLORATION+track);
+            int n=145*g_sr;float step=0,peak=0;short prev[2]={};bool first=true;
+            for(int p=0;p<n;p+=512) {
+                int count=std::min(512,n-p);score.renderOffline(burst.data(),count);
+                for(int f=0;f<count;++f)for(int c=0;c<2;++c) {
+                    short s=burst[f*2+c];peak=std::max(peak,std::fabs(s/32768.f));
+                    if(!first)step=std::max(step,std::fabs((s-prev[c])/32768.f));
+                    prev[c]=s;
+                    if(c==1)first=false;
+                }
+            }
+            check(step<.12f && peak<.65f,"full recorded-track wrap is click-free and bounded");
+            check(score.blackwaterPlayheadSeconds(track)<145,"loop playhead stays within the source");
+        }
+        score.setMusicVolume(0);render(score,1);
+        check(analyze(render(score,1)).peak<.0005f,"music slider mutes the recorded score");
+        score.setMusicVolume(1);score.setMasterVolume(0);render(score,1);
+        check(analyze(render(score,1)).peak<.0005f,"master slider mutes the recorded score");
+        score.setMasterVolume(1);score.setSfxVolume(0);render(score,1);
+        check(analyze(render(score,2)).rms>.002f,"score remains on the music bus when SFX is muted");
+        score.setMusicMode(MUSIC_OFF);render(score,14);
+        check(analyze(render(score,1)).peak<.0005f,"leaving the score fades to silence");
+        score.shutdown();
+        Audio fallback;fallback.initOffline(false,false);
+        check(fallback.blackwaterTrackCount()==0,"asset-free fallback can initialize without recordings");
+        fallback.setMusicMode(MUSIC_CONTAINMENT);fallback.setMusicIntensity(.8f);
+        check(analyze(render(fallback,8)).rms>.002f,"missing recordings retain an audible synthesized score");
+        fallback.shutdown();
+    }
+
     printf("\n== volume API, reverb, tinnitus ==\n");
     {
         auto energy = [&](Audio& x, SoundId id, float secs, float from = 0.0f) {

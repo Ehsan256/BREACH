@@ -1,0 +1,168 @@
+#include "game.h"
+#include "extraction_assets.h"
+#include "gfx_perf.h"
+#include <array>
+#include <cstring>
+#include <fstream>
+#include <map>
+#include <limits>
+
+namespace {
+constexpr size_t MAX_FILE=64u*1024u*1024u;
+struct PackedPose { uint16_t p[3]; int16_t n[3]; };
+static_assert(sizeof(PackedPose)==12,"baked animation record layout");
+struct Clip {
+    std::string name; float duration=1; uint32_t frames=0; bool loop=false;
+    Vec3 low,span; std::vector<PackedPose> poses;
+};
+struct Asset {
+    bool attempted=false,valid=false; std::vector<Vec2> uv;
+    std::vector<uint32_t> indices; std::vector<Clip> clips;
+};
+Asset assets[3];
+const char* assetNames[]={"horror","thin","crawler"};
+struct Reader {
+    const std::vector<uint8_t>& data; size_t at=0; bool ok=true;
+    bool bytes(void* p,size_t n) { if(!ok||n>data.size()-at){ok=false;return false;} std::memcpy(p,data.data()+at,n);at+=n;return true; }
+    template<class T> T get(){T x{};bytes(&x,sizeof(x));return x;}
+};
+bool finite(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);}
+bool parse(const std::vector<uint8_t>& bytes,Asset& result,std::string* error) {
+    auto fail=[&](const char* why){if(error)*error=why;return false;};
+    if(bytes.size()<20||bytes.size()>MAX_FILE)return fail("file size outside the model budget");
+    Reader r{bytes};char magic[8];r.bytes(magic,8);
+    if(std::memcmp(magic,"BWMESH01",8))return fail("unsupported model version");
+    uint32_t nv=r.get<uint32_t>(),ni=r.get<uint32_t>(),nc=r.get<uint32_t>();
+    if(nv<100||nv>16384||ni<300||ni>98304||ni%3||nc<3||nc>12)return fail("invalid topology or clip count");
+    Asset a;a.uv.resize(nv);a.indices.resize(ni);
+    if(!r.bytes(a.uv.data(),nv*sizeof(Vec2))||!r.bytes(a.indices.data(),ni*sizeof(uint32_t)))return fail("truncated mesh");
+    for(auto uv:a.uv)if(!std::isfinite(uv.x)||!std::isfinite(uv.y)||std::fabs(uv.x)>8||std::fabs(uv.y)>8)return fail("invalid texture coordinates");
+    for(auto index:a.indices)if(index>=nv)return fail("vertex index outside mesh");
+    for(uint32_t i=0;i<nc;i++) {
+        Clip c;char name[16]{};r.bytes(name,16);if(!std::memchr(name,0,16))return fail("unterminated clip name");c.name=name;
+        c.duration=r.get<float>();c.frames=r.get<uint32_t>();uint32_t loop=r.get<uint32_t>();c.loop=loop!=0;
+        c.low=r.get<Vec3>();c.span=r.get<Vec3>();
+        if(!r.ok||c.name.empty()||!std::isfinite(c.duration)||c.duration<=0||c.duration>20||c.frames<2||c.frames>240||loop>1||!finite(c.low)||!finite(c.span))return fail("invalid animation header");
+        for(auto& existing:a.clips)if(existing.name==c.name)return fail("duplicate animation name");
+        if(c.low.x < -8||c.low.y < -.1f||c.low.z < -8||c.span.x<=0||c.span.y<=0||c.span.z<=0||c.span.x>16||c.span.y>8||c.span.z>16||c.low.y+c.span.y>8||c.low.x+c.span.x>8||c.low.z+c.span.z>8)return fail("animation bounds outside creature budget");
+        size_t count=size_t(nv)*c.frames;if(count>(bytes.size()-r.at)/sizeof(PackedPose))return fail("truncated animation");
+        c.poses.resize(count);r.bytes(c.poses.data(),count*sizeof(PackedPose));
+        for(auto& p:c.poses){float n=float(p.n[0])*p.n[0]+float(p.n[1])*p.n[1]+float(p.n[2])*p.n[2];if(n<.5f*32767.f*32767.f||n>1.5f*32767.f*32767.f)return fail("invalid vertex normal");}
+        a.clips.push_back(std::move(c));
+    }
+    if(!r.ok||r.at!=bytes.size())return fail("trailing or truncated model bytes");
+    for(const char* required:{"idle","walk","attack","death"}){
+        bool found=false;for(auto& c:a.clips)found|=c.name==required;if(!found)return fail("required animation missing");
+    }
+    a.valid=a.attempted=true;result=std::move(a);return true;
+}
+int assetIndex(int k){return k==XC_STALKER||k==XC_LURKER?2:k==XC_SIREN||k==XC_HUNTER||k==XC_CHOIR?1:0;}
+Asset* load(int k) {
+    if(k<0||k>=XC_COUNT)return nullptr;
+    int id=assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
+    std::string path=std::string("assets/extraction/creatures/")+assetNames[id]+".bwm";
+    std::ifstream f(path,std::ios::binary|std::ios::ate);if(!f){f.clear();f.open("../"+path,std::ios::binary|std::ios::ate);}
+    if(!f){logLine("[creature] Missing authored mesh %s",path.c_str());return nullptr;}
+    auto size=f.tellg();if(size<20||size>std::streamoff(MAX_FILE)){logLine("[creature] Invalid model size %s",path.c_str());return nullptr;}
+    std::vector<uint8_t> bytes(static_cast<size_t>(size));f.seekg(0);f.read(reinterpret_cast<char*>(bytes.data()),size);
+    std::string error;if(!f||!parse(bytes,a,&error)){logLine("[creature] Rejected %s: %s",path.c_str(),error.c_str());return nullptr;}
+    logLine("[creature] Loaded %s: %d vertices, %d triangles, %d authored clips",assetNames[id],int(a.uv.size()),int(a.indices.size()/3),int(a.clips.size()));return &a;
+}
+const Clip& clip(const Asset& a,const char* name){for(auto& c:a.clips)if(c.name==name)return c;return a.clips.front();}
+void sample(const Asset& a,const Clip& c,float phase,std::vector<Vertex>& out) {
+    phase=c.loop?fractf(phase):clampf(phase,0,1);float f=phase*(c.frames-1);uint32_t i=uint32_t(f),j=std::min(i+1,c.frames-1);float w=f-i;
+    out.resize(a.uv.size());size_t count=a.uv.size();
+    for(size_t v=0;v<count;v++) {
+        auto& p=c.poses[size_t(i)*count+v];auto& q=c.poses[size_t(j)*count+v];
+        Vec3 n(lerpf(p.n[0],q.n[0],w),lerpf(p.n[1],q.n[1],w),lerpf(p.n[2],q.n[2],w));
+        out[v]={Vec3(c.low.x+c.span.x*lerpf(p.p[0],q.p[0],w)/65535.f,c.low.y+c.span.y*lerpf(p.p[1],q.p[1],w)/65535.f,c.low.z+c.span.z*lerpf(p.p[2],q.p[2],w)/65535.f),normalize(n),a.uv[v],Vec3(1)};
+    }
+}
+void blend(std::vector<Vertex>& to,const std::vector<Vertex>& from,float w){if(w<=0)return;for(size_t i=0;i<to.size();i++){to[i].pos=lerp(to[i].pos,from[i].pos,w);to[i].normal=normalize(lerp(to[i].normal,from[i].normal,w));}}
+void proportions(const Enemy& e,std::vector<Vertex>& v) {
+    // Continuous regional deformation of the original anatomical mesh. Heavy
+    // torsos, long forelimbs and gaunt ribs keep silhouettes recognisable while
+    // preserving the original UV surface, joints and collision-height budget.
+    int k=e.creature;
+    float chest=k==XC_BRUTE?1.55f:k==XC_WARDEN?1.75f:k==XC_SPITTER?1.23f:k==XC_HARROW?1.16f:k==XC_CHOIR?1.25f:k==XC_SIREN?.88f:k==XC_HUNTER?.91f:1;
+    float depth=k==XC_WARDEN?1.30f:k==XC_BRUTE?1.22f:k==XC_SPITTER?1.35f:k==XC_LURKER?.90f:1;
+    for(auto& x:v){
+        float upper=smoothstepf(.55f,1.25f,x.pos.y);
+        float torso=upper*(1-.85f*smoothstepf(1.42f,1.78f,x.pos.y));
+        float width=lerpf(k==XC_LURKER?.83f:1.f,chest,torso);
+        float deep=lerpf(1.f,depth,torso);
+        x.pos.x*=width;x.pos.z*=deep;
+        x.normal=normalize(Vec3(x.normal.x/width,x.normal.y,x.normal.z/deep));
+        if(assetIndex(k)==0){
+            // The source ghoul carries its skull behind its sternum. Bring the
+            // neck forward smoothly into the game's existing head-hit volume.
+            float u=clampf((x.pos.y-1.40f)/.38f,0,1);
+            x.pos.z-=.18f*u*u*(3-2*u);
+            float slope=-.18f*6*u*(1-u)/.38f;
+            x.normal=normalize(Vec3(x.normal.x,x.normal.y-slope*x.normal.z,x.normal.z));
+        }
+        if(e.alive){
+            // Small shoulder recoil follows the replicated hit timer and eases
+            // through the same presentation channel as ordinary combat poses.
+            float lean=(k==XC_HUNTER?.08f:k==XC_HARROW?.045f:k==XC_SIREN?-.025f:0)-clampf(e.animHitS,0,1)*.065f;
+            Mat4 recoil=Mat4::rotationX(lean*upper);
+            x.pos=Vec3(0,.85f,0)+recoil.transformDir(x.pos-Vec3(0,.85f,0));
+            x.normal=recoil.transformDir(x.normal);
+            if(k==XC_HARROW)x.pos.x+=torso*.055f;
+        }
+    }
+}
+bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out) {
+    std::vector<Vertex> secondary;
+    if(!e.alive){const Clip& c=clip(a,"death");sample(a,c,e.deathTime/c.duration,out);}
+    else {
+        const Clip& idle=clip(a,"idle");sample(a,idle,(time+e.seed)/idle.duration,out);
+        float travel=clampf(e.animReach,0,1);
+        if(travel>.001f){const Clip& walk=clip(a,e.chargeT>0||e.animSpd>3.8f?"run":"walk");sample(a,walk,e.walkPhase/(2*PI),secondary);blend(out,secondary,travel);}
+        float attack=clampf(std::max(e.animAim,e.animLean),0,1);
+        if(attack>.001f){float phase=e.tele>0?.08f+e.tele*.47f:.55f+.45f*(1-clampf(e.exRecover/.75f,0,1));sample(a,clip(a,"attack"),phase,secondary);blend(out,secondary,attack);}
+    }
+    proportions(e,out);return true;
+}
+struct TextureSet {GLuint color=0,normal=0,rough=0;bool attempted=false;};
+TextureSet textures[4];
+GLuint texture(const std::string& name,bool srgb) {
+    std::vector<unsigned char> pixels;int w=0,h=0;std::string path="assets/extraction/creatures/textures/"+name+".png";
+    if(!loadImagePixels(path.c_str(),pixels,w,h)&&!loadImagePixels(("../"+path).c_str(),pixels,w,h))return 0;
+    return createTextureEx(w,h,pixels.data(),4,srgb);
+}
+TextureSet& material(int k) {
+    int n=assetIndex(k)!=0?3:k==XC_SPITTER?2:k==XC_WARDEN?1:0;auto& t=textures[n];
+    if(!t.attempted){t.attempted=true;std::string stem=n==3?"thin":n==2?"horror_olive":n==1?"horror_pale":"horror_red";t.color=texture(stem+"_albedo",true);if(n!=3){t.normal=texture(stem+"_normal",false);t.rough=texture(stem+"_rough",false);}if(!t.color)logLine("[creature] Missing material %s",stem.c_str());}return t;
+}
+struct Instance {Mesh mesh;std::vector<Vertex> vertices,deathStart;float time=-1e30f,lastSeen=-1e30f;int kind=-1;bool dead=false;};
+std::map<uint64_t,Instance> instances;
+uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b));}
+}
+
+bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes,std::string* error){Asset a;return parse(bytes,a,error);}
+bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature);if(!a)return false;if(indices)*indices=a->indices;return evaluate(e,time,*a,vertices);}
+bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadowPass) {
+    Asset* a=load(e.creature);if(!a||!glGenVertexArrays)return false;
+    // A bounded instance cache keeps CPU skinning and the VBO upload at one per
+    // visible actor per frame, shared by shadow and main scene submissions.
+    uint64_t id=key(e);if(instances.size()>128)for(auto it=instances.begin();it!=instances.end();){if(time-it->second.lastSeen>2||time<it->second.lastSeen){it->second.mesh.destroy();it=instances.erase(it);}else ++it;}
+    auto& in=instances[id];in.lastSeen=time;
+    if(in.time!=time||in.kind!=e.creature||in.dead==e.alive) {
+        if(!e.alive&&!in.dead&&!in.vertices.empty())in.deathStart=in.vertices;
+        evaluate(e,time,*a,in.vertices);
+        if(!e.alive&&in.deathStart.size()==in.vertices.size())blend(in.vertices,in.deathStart,1-smoothstepf(0,.22f,e.deathTime));
+        if(!in.mesh.vao)in.mesh.upload(in.vertices,a->indices);
+        else {glBindBuffer(GL_ARRAY_BUFFER,in.mesh.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.vertices.size()*sizeof(Vertex)),in.vertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
+        in.time=time;in.kind=e.creature;in.dead=!e.alive;
+    }
+    shader.setMat4("uModel",Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale)));
+    if(!shadowPass){auto& t=material(e.creature);shader.set1i("uUseTex",t.color?1:0);shader.set1i("uUseNormal",t.normal?1:0);shader.set1i("uUseRough",t.rough?1:0);shader.set1i("uOperatorSurface",0);shader.set1f("uDetail",0);shader.set1f("uRoughness",.76f);shader.set1f("uSpecular",.035f);
+        glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,t.color);glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,t.normal);glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,t.rough);glActiveTexture(GL_TEXTURE0);
+        Vec3 tint=e.alive?Vec3(1):Vec3(.72f);if(e.hitFlash>0)tint=lerp(tint,Vec3(.95f,.22f,.16f),clampf(e.hitFlash/.12f,0,1)*.5f);shader.set3f("uBaseColor",tint);
+    }
+    in.mesh.draw();
+    if(!shadowPass){shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);glActiveTexture(GL_TEXTURE0);}
+    return true;
+}
+void extractionDestroyAssets(){for(auto& pair:instances)pair.second.mesh.destroy();instances.clear();for(auto& t:textures){if(t.color)glDeleteTextures(1,&t.color);if(t.normal)glDeleteTextures(1,&t.normal);if(t.rough)glDeleteTextures(1,&t.rough);t=TextureSet();}for(auto& a:assets)a=Asset();}

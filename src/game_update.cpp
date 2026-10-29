@@ -12,6 +12,7 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    deployFade = 0;
     throwReset();
     adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]); reviveNet.reset();   // C12 / C15
     enemies.clear();
@@ -185,6 +186,10 @@ void Game::deploy() {
         startWave();
     }
     captureMouse(true);
+    clearGameplayInput();
+    deployFade = .55f;
+    // Loading is not a simulation frame. Avoid a long first step after a map rebuild.
+    if (hdc) QueryPerformanceCounter(&perfLast);
     audio.play(SND_UI, 0.6f);
     audio.setAmbientVolume(0.11f);
 }
@@ -238,16 +243,33 @@ void Game::startWave() {
 
 void Game::update(float dt) {
     gameTime += dt;
+    deployFade = std::max(0.0f, deployFade - dt);
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
         int m; float ti = 0.0f;
         if (state == ST_MENU) m = 0;
+        else if (gameMode == MODE_EXTRACTION) {
+            float danger = 0;
+            for (const auto& e : enemies) if (e.alive && e.creature >= 0) {
+                float proximity = 1 - clampf(length(e.pos - player.pos) / 32.f, 0, 1);
+                danger += proximity * (e.creature >= XC_WARDEN ? .35f : .17f);
+            }
+            ti = clampf(.08f + danger + (player.lastDamage < 3 ? .24f : 0), 0, 1);
+            if (ex.result || state == ST_DEAD) m = 2;
+            else if (ex.stage >= 7) { m = MUSIC_EVACUATION; ti = std::max(ti, .55f); }
+            else if (bossHp > 0) { m = MUSIC_CONTAINMENT; ti = std::max(ti, .65f); }
+            else {
+                // Hysteresis prevents the music switching on every borderline encounter frame.
+                bool threatened = ti > (s_mode == MUSIC_THREAT ? .18f : .30f);
+                m = threatened ? MUSIC_THREAT : MUSIC_EXPLORATION;
+            }
+            if (state == ST_PAUSE) ti *= .3f;
+        }
         else if (state == ST_DEAD || gameMode == MODE_PRACTICE || waveClear) m = 2;
         else {
             m = 1;
-            if(gameMode==MODE_EXTRACTION && bossHp>0) m=3;
             // tension: grows with the wave number, enemies alive and recent damage taken
             ti = 0.08f + 0.30f * std::min(wave, 10) / 10.0f + 0.45f * std::min(aliveEnemies(), 8) / 8.0f + (player.lastDamage < 2.5f ? 0.15f : 0.0f);
             if (state == ST_PAUSE) ti *= 0.3f;
@@ -255,7 +277,7 @@ void Game::update(float dt) {
         if (m != s_mode) { s_mode = m; audio.setMusicMode(m); }
         ti = std::min(ti, 1.0f);
         if (std::fabs(ti - s_int) > 0.01f) { s_int = ti; audio.setMusicIntensity(ti); }
-        if (state == ST_PLAY) {
+        if (state == ST_PLAY && gameMode != MODE_EXTRACTION) {
             if (wave > s_wave && wave > 0) audio.play(SND_WAVE_START, 0.55f);
             if (waveClear && !s_clear) audio.play(SND_WAVE_CLEAR, 0.5f);
         }
@@ -270,7 +292,7 @@ void Game::update(float dt) {
     if(gameMode==MODE_EXTRACTION && ex.result) {
         if(net.active()) { netPushLocal(); net.update(gameTime); netHandleEvents(); if(!net.isHost()) syncNetBots(); }
         extractionUpdate(dt); updateFX(dt);
-        if(pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
+        if(exEndT > .8f && pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
         return;
     }
     if (state == ST_PAUSE) {
@@ -278,7 +300,6 @@ void Game::update(float dt) {
         if (net.active()) {
             netPushLocal();
             net.update(gameTime);
-            spawnShield=std::max(0.0f,spawnShield-dt);
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
             if(gameMode==MODE_EXTRACTION) { if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
             if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
@@ -287,6 +308,7 @@ void Game::update(float dt) {
     }
     if (state == ST_DEAD) {
         player.deathTimer += dt;
+        if(gameMode==MODE_EXTRACTION) { aiming=false;adsLatch=false;updateAds(dt);fovNow=currentFov(); }
         if(gameMode!=MODE_EXTRACTION) {
             player.eye = lerpf(player.eye, 0.35f, std::min(1.0f, dt * 3.0f));
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
@@ -646,9 +668,10 @@ void Game::updateLocomotion(float dt) {
 
 void Game::updateWeapons(float dt) {
     if(gameMode==MODE_EXTRACTION) {
-        if(!extractionActive(extractionLocalId())||exLife.slots[extractionLocalId()].recovery>0)return;
-        if((keys['H']&&exLife.slots[extractionLocalId()].kits>0)||(keys['F']&&reviveNearIdx()>=0)) {
-            aiming=false;updateViewmodel(dt);return;
+        const auto& self=exLife.slots[extractionLocalId()];
+        if(!extractionActive(extractionLocalId())||self.recovery>0||
+           (keys['H']&&self.kits>0&&self.health<100)||(keys['F']&&reviveNearIdx()>=0)) {
+            aiming=false;adsLatch=false;updateAds(dt);updateViewmodel(dt);return;
         }
     }
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
@@ -2306,6 +2329,10 @@ void Game::updateWaves(float dt) {
 }
 
 void Game::updateTimers(float dt) {
+    // Mode-independent gameplay clock. Extraction skips updateSpecials, so a
+    // spawn timer owned there never expired. Solo pause intentionally freezes it.
+    if(state==ST_PLAY || (state==ST_PAUSE&&net.active()))
+        spawnShield=std::max(0.f,spawnShield-dt);
     pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     player.lastDamage += dt;
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);

@@ -245,6 +245,13 @@ void gfxPresetForGpu(int gpuClass, int& quality, float& scale, bool& governor) {
     else { quality = 2; scale = 1.0f; governor = true; }                         // stock HIGH
 }
 
+float gfxLowerRenderScale(float current, float ceiling, float frameSeconds) {
+    // Never increase work while overloaded, including presets below the normal floor.
+    float floor = std::min(0.60f, ceiling);
+    float step = frameSeconds > 0.024f ? 0.10f : 0.05f;
+    return std::min(current, std::min(ceiling, std::max(floor, current - step)));
+}
+
 bool gfxPerfSelfTest(char* detail, int n) {
     struct C { const char* r; int cls; } cases[] = {
         {"Intel(R) UHD Graphics 730", 1}, {"Intel(R) Iris(R) Xe Graphics", 1}, {"Intel(R) HD Graphics 620", 1}, {"Intel(R) Arc(TM) Graphics", 1},
@@ -263,6 +270,17 @@ bool gfxPerfSelfTest(char* detail, int n) {
     gfxperf::pushFrame(10.0f); gfxperf::pushFrame(20.0f);
     int cnt, head; const float* f = gfxperf::ring(cnt, head);
     bool ring = cnt >= 2 && f[(head + 239) % 240] == 20.0f && f[(head + 238) % 240] == 10.0f;
-    snprintf(detail, n, "classify %s (first bad case %d), preset %s, ring %s", ok ? "ok" : "BAD", bad, preset ? "ok" : "BAD", ring ? "ok" : "BAD");
-    return ok && preset && ring;
+    bool governor = true;
+    for (float cap : {0.4f, 0.5f, 0.7f, 0.85f, 1.0f}) {
+        float scale = cap;
+        for (int i = 0; i < 20; i++) {
+            float next = gfxLowerRenderScale(scale, cap, i % 2 ? 0.020f : 0.030f);
+            governor = governor && next <= scale && next <= cap && next >= std::min(0.60f, cap);
+            scale = next;
+        }
+        governor = governor && std::fabs(scale - std::min(0.60f, cap)) < 0.001f;
+    }
+    governor = governor && gfxLowerRenderScale(0.85f, 0.85f, 0.03f) < 0.80f;
+    snprintf(detail, n, "classify %s (first bad case %d), preset %s, ring %s, governor %s", ok ? "ok" : "BAD", bad, preset ? "ok" : "BAD", ring ? "ok" : "BAD", governor ? "ok" : "BAD");
+    return ok && preset && ring && governor;
 }

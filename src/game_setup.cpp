@@ -66,8 +66,9 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             break;
         case WM_KEYDOWN: {
             int vk = (int)wp;
-            bool was = keys[vk] != 0;
-            inputKey(vk, true, was && (lp & 0x40000000) != 0);   // routes fire / aim bindings to mouseDown[] (menu.cpp)
+            bool repeat = (lp & 0x40000000) != 0;
+            inputKey(vk, true, repeat);
+            if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
             if (vk == VK_ESCAPE && state == ST_PLAY && upg.open) { upg.open = false; upg.autoOpened = false; return 0; }   // Esc closes the upgrade menu first
             if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
@@ -148,8 +149,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
                 if (state == ST_PLAY && !(demo && !shotPath.empty())) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); }
-                for (int i = 0; i < 256; i++) keys[i] = false;
-                mouseDown[0] = mouseDown[1] = false;
+                clearGameplayInput();
             }
             return 0;
         case WM_SETCURSOR:
@@ -199,6 +199,13 @@ bool Game::createNativeWindow() {
     ShowWindow(hwnd, serverEnabled() ? SW_SHOWMINNOACTIVE : SW_SHOW);   // dedicated server: minimised, never drawn to
     UpdateWindow(hwnd);
     SetForegroundWindow(hwnd);
+    // The initial WM_SIZE can precede the visible client area. Use its actual
+    // dimensions before allocating render targets and laying out the first HUD.
+    RECT client = {};
+    if (GetClientRect(hwnd, &client)) {
+        width = std::max(320L, client.right - client.left);
+        height = std::max(240L, client.bottom - client.top);
+    }
 
     RAWINPUTDEVICE rid = {};
     rid.usUsagePage = 0x01;
@@ -284,9 +291,19 @@ void Game::toggleFullscreen() {
     }
 }
 
+void Game::clearGameplayInput() {
+    std::memset(keys, 0, sizeof(keys));
+    std::memset(pressed, 0, sizeof(pressed));
+    for (int i=0;i<3;i++) mouseDown[i]=mousePressed[i]=false;
+    mouseDX=mouseDY=0;wheelQueue=0;clicked=false;
+    adsLatch=sprintLatch=false;fireBufT=0;actQueue=ActionQueue();
+}
+
 void Game::captureMouse(bool on) {
     if (on == mouseCaptured) return;
+    clearGameplayInput();
     mouseCaptured = on;
+    if (!hwnd) return;
     if (on) {
         RECT rc;
         GetClientRect(hwnd, &rc);
@@ -795,9 +812,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
                 float avg = govAcc / govN;
                 govAcc = 0; govN = 0;
                 if (govCool > 0) govCool -= 1.0f;
-                if (avg > 0.0185f && govCool <= 0 && renderScale > 0.61f) {
+                if (avg > 0.0185f && govCool <= 0 && renderScale > std::min(0.60f, g_set.renderScale) + 0.001f) {
                     govFail = renderScale;
-                    renderScale = std::max(0.9f, renderScale - (avg > 0.024f ? 0.10f : 0.05f));   // a step only moves the render rect (no FBO re-creation)
+                    renderScale = gfxLowerRenderScale(renderScale, g_set.renderScale, avg);   // only moves the render rect (no FBO re-creation)
                     govCool = 2.0f; govGood = 0;
                     logLine("governor: %.1f ms avg -> render scale %.2f", avg * 1000.0f, renderScale);
                 } else if (avg < 0.0172f) {
