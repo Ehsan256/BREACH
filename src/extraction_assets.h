@@ -13,4 +13,10 @@ void extractionDestroyAssets();
 bool extractionSampleImported(const Enemy& e, float time, std::vector<Vertex>& vertices,
                               std::vector<uint32_t>* indices=nullptr);
 bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes, std::string* error=nullptr);
+// The toxic launch socket is matched to the authored spit clip at its impact
+// pose, including creature proportions, world orientation and actor scale.
+Vec3 extractionAttackMouth(const Enemy& e);
+// Small baked socket tracks keep precision hits aligned during articulated
+// attacks. Returns false outside living attack/recovery presentation.
+bool extractionAttackHitCenters(const Enemy& e, Vec3& body, Vec3& head);
 int runExtractionAssetTests();

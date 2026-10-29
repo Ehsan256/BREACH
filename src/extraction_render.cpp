@@ -1,5 +1,6 @@
 #include "game.h"
 #include "hud_layout.h"
+#include "extraction_assets.h"
 #include <cmath>
 #include <cstdio>
 
@@ -74,6 +75,8 @@ void Game::extractionDrawWorld() {
         if(dot(front,normalize(eye-e.pos))<.2f)continue;
         bool low=e.creature==XC_STALKER||e.creature==XC_LURKER;
         Vec3 center(0,low?.69f:1.16f,low?-.46f:-.27f);
+        Vec3 posedBody,posedHead;
+        if(extractionAttackHitCenters(e,posedBody,posedHead))center=posedBody+Vec3(0,.04f,low?-.45f:-.34f);
         float pulse=.78f+.12f*std::sin(gameTime*5+e.seed);
         sceneShader.set1f("uEmissive",pulse);
         sceneShader.set3f("uBaseColor",Vec3(.85f,.36f,.13f));
@@ -92,7 +95,13 @@ void Game::extractionDrawWorld() {
     for(auto& c:exAmmo.supplies)if(c.active) {
         box(c.pos+Vec3(0,.3f,0),{.9f,.6f,.65f},{.21f,.28f,.17f});
         box(c.pos+Vec3(0,.53f,0),{.95f,.08f,.7f},{.33f,.36f,.22f});
-        ring(c.pos,.65f,{.65f,.7f,.25f});
+        if(c.emergency) {
+            Vec3 color=c.claimant==extractionLocalId()?Vec3(.35f,.95f,.58f):Vec3(.72f,.60f,.27f);
+            sceneShader.set1f("uEmissive",.3f);
+            box(c.pos+Vec3(0,.58f,0),{.16f,.035f,.6f},color);
+            ring(c.pos,.78f+.05f*std::sin(gameTime*3),color);
+            sceneShader.set1f("uEmissive",0);
+        } else ring(c.pos,.65f,{.65f,.7f,.25f});
     }
     for(int i=0;i<4;i++)if(exLife.medicine[i]>0) {
         Vec3 p=EX_MEDICINE[i]+Vec3(0,.28f,0);
@@ -118,6 +127,7 @@ void Game::extractionDrawWorld() {
             ring({p.x,0,p.z-2},lerpf(8,3,t),{.9f,.84f,.55f});
         }
     }
+    extractionDrawCombatEffects();
     sceneShader.set3f("uBaseColor",Vec3(1));
 }
 void Game::extractionDrawHud(const Mat4& vp) {
@@ -171,9 +181,21 @@ void Game::extractionDrawHud(const Mat4& vp) {
         for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3&&reachable(c.pos)) {
             int room=std::max(0,EX_AMMO[c.weapon].cap-weapons[c.weapon].mag-weapons[c.weapon].reserve);
             std::string name=WEAPONS[c.weapon].name;
-            if(!operatorCanUseWeapon(c.weapon,g_set.skin))prompt=name+" / ANOTHER OPERATOR'S AMMUNITION";
+            if(c.emergency&&c.claimant!=extractionLocalId()) {
+                auto* owner=net.findById(c.claimant);
+                prompt="EMERGENCY SUPPLY / RESERVED FOR "+(owner?owner->name:std::string("TEAMMATE"));
+            } else if(!operatorCanUseWeapon(c.weapon,g_set.skin))prompt=name+" / ANOTHER OPERATOR'S AMMUNITION";
             else if(!room)prompt=name+" / AMMUNITION FULL";
-            else prompt="E / "+name+" / +"+std::to_string(std::min(c.amount,room))+" ROUNDS";
+            else prompt="E / "+std::string(c.emergency?"EMERGENCY / ":"")+name+" / +"+std::to_string(std::min(c.amount,room))+" ROUNDS";
+        }
+        for(const auto& c:exAmmo.supplies)if(c.active&&c.emergency&&c.claimant==extractionLocalId()) {
+            float distance=length(player.pos-c.pos);
+            if(distance<=3||distance>45||!reachable(c.pos))continue;
+            float sx,sy;bool visible;projectToScreen(vp,c.pos+Vec3(0,1.2f,0),sx,sy,visible);
+            if(!visible||sx<40*ui||sx>W-40*ui||sy<100*ui||sy>H-100*ui)continue;
+            Vec4 color(.48f,.95f,.63f,.95f);
+            hud.rect(sx-3*ui,sy-3*ui,6*ui,6*ui,color);
+            hud.centered(fontSmall,sx,sy+9*ui,.34f*ui,color,"EMERGENCY AMMO / "+std::to_string((int)std::ceil(distance))+" M");
         }
         for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f&&reachable(EX_MEDICINE[i]))prompt=exLife.slots[extractionLocalId()].kits>=exLife.rules.carryLimit?"MEDICAL PACKS FULL":"E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
         if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);

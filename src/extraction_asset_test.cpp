@@ -163,6 +163,58 @@ int runExtractionAssetTests() {
     }
     Enemy invalid;invalid.creature=-1;std::vector<Vertex> unused;
     check("ordinary enemies do not accidentally acquire an Extraction imported mesh",!extractionSampleImported(invalid,0,unused));
+    // Actual roster attacks, including every boss variation. The authoritative
+    // release boundary must preserve the exact impact pose on host and client.
+    const std::vector<std::vector<int>> attacks={{1},{1},{4},{6},{3},{1},{2,5},{5},{2,5,6}};
+    bool timed=true,recovery=true,attackFinite=true,sockets=true,headHits=true;
+    for(int kind=0;kind<XC_COUNT;kind++)for(int attack:attacks[kind]) {
+        Enemy e;e.creature=kind;e.atkKind=attack;e.tele=1;e.seed=2.3f;
+        std::vector<Vertex> before,after,half,other;
+        extractionSampleImported(e,4,before);
+        Vec3 body,head;bool active=extractionAttackHitCenters(e,body,head);
+        float nearest=100;
+        for(const auto& v:before)nearest=std::min(nearest,length(v.pos-head));
+        sockets&=active&&nearest<.40f&&body.y>.10f&&head.y>.25f;
+        float hit=0,mult=0;
+        headHits&=extractionRay(e,head+Vec3(0,0,-3),{0,0,1},6,hit,mult)&&mult>2;
+        e.tele=0;e.exRecover=e.exRecoverMax=attack==2||attack==6?2.8f:kind>=XC_WARDEN?2.2f:.65f;
+        if(attack==2||attack==6)e.chargeT=.85f;
+        extractionSampleImported(e,4,after);
+        timed&=meshTravel(before,after)<.005f;
+        e.chargeT=0;e.exRecover=e.exRecoverMax*.5f;
+        extractionSampleImported(e,4,half);
+        e.exRecoverMax*=.7f;e.exRecover=e.exRecoverMax*.5f;
+        extractionSampleImported(e,4,other);
+        recovery&=meshTravel(half,other)<.005f;
+        for(const auto& v:half)attackFinite&=finiteVertex(v)&&v.pos.y>=-.1f&&v.pos.y<4;
+    }
+    check("all roster attacks meet their exact authored impact at authoritative release",timed);
+    check("recovery pose follows normalized authoritative remaining time",recovery&&attackFinite);
+    check("baked attack sockets stay close to the articulated head without per-hit skinning",sockets);
+    check("precision hit volumes follow the animated head through every attack impact",headHits);
+    Enemy variety;variety.creature=XC_HARROW;variety.tele=1;
+    std::vector<std::vector<Vertex>> poses;
+    for(int attack=1;attack<=6;attack++){variety.atkKind=attack;poses.emplace_back();extractionSampleImported(variety,2,poses.back());}
+    bool distinct=true;
+    for(size_t i=0;i<poses.size();i++)for(size_t j=i+1;j<poses.size();j++)distinct&=meshTravel(poses[i],poses[j])>.06f;
+    check("melee charge spit scream slam and lunge use distinct articulated impact poses",distinct);
+    Enemy spitter;spitter.creature=XC_SPITTER;spitter.atkKind=3;spitter.tele=1;spitter.scale=1;
+    std::vector<Vertex> spit;extractionSampleImported(spitter,2,spit);
+    Vec3 mouth=extractionAttackMouth(spitter);float nearest=100;
+    for(const auto& v:spit)nearest=std::min(nearest,length(v.pos-mouth));
+    check("toxic projectile launch socket touches the authored mouth release pose",nearest<.16f&&mouth.y>1.4f&&mouth.y<1.9f&&mouth.z<-.15f);
+    Vec3 body(7),head(8);spitter.tele=0;spitter.atkKind=0;
+    check("idle creatures retain their original collision centers",!extractionAttackHitCenters(spitter,body,head)&&length(body-Vec3(7))<.001f&&length(head-Vec3(8))<.001f);
+    Enemy heavy,slim;heavy.creature=XC_WARDEN;slim.creature=XC_SPITTER;
+    std::vector<Vertex> hi,si,hs,ss;
+    extractionSampleImported(heavy,0,hi);extractionSampleImported(slim,0,si);
+    heavy.atkKind=slim.atkKind=5;heavy.tele=slim.tele=1;
+    extractionSampleImported(heavy,0,hs);extractionSampleImported(slim,0,ss);
+    bool mass=true;int checked=0;
+    for(size_t i=0;i<hi.size();i++)if(si[i].pos.y>1.05f&&si[i].pos.y<1.42f&&std::fabs(si[i].pos.x)>.12f&&std::fabs(ss[i].pos.x)>.03f){
+        mass&=std::fabs(hi[i].pos.x/si[i].pos.x-hs[i].pos.x/ss[i].pos.x)<.002f;checked++;
+    }
+    check("heavy chest proportions remain consistent while the skeleton crouches into a slam",mass&&checked>15);
     logLine("[extractionasset] end: %d failures",failures);
     return failures;
 }

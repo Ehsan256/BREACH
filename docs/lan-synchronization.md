@@ -1,6 +1,6 @@
 # LAN movement and throwables
 
-All peers must use protocol **9**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use.
+All peers must use protocol **11**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use.
 
 ## What changed
 
@@ -53,4 +53,4 @@ The LAN suite covers 30/60/144 FPS presentation, yaw wrapping, stale/invalid sam
 
 The first expanded test run found a bystander inside the armed-launcher test's muzzle area; the fixture now leaves that area clear, while the separate dud test remains. The first full regression run exposed changes to solo simulation/RNG cadence and a 25.35 ms soak scheduling spike. Restoring the original offline grenade path made all 16 suites pass with their original assertions and timing limits. An earlier network test also caught FFA's explicit override of lobby team protection; that rule is preserved. Initial failing logs are retained with the local build alongside the passing logs.
 
-Protocol 10 also adds finite Extraction ammo accounts, cumulative pickup grants, reserve correction and optional support-cache replication. See [combat balance](combat-balance.md).
+Protocol 11 retains finite Extraction ammo accounts, cumulative pickup grants, reserve correction and support-cache replication. It adds reserved emergency crates, bounded poison-projectile snapshots, deduplicated attack effects and recovery-duration snapshots. See [combat balance](combat-balance.md) and [Blackwater attack validation](blackwater-combat-polish.md).

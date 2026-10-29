@@ -144,7 +144,7 @@ int runExtractionTests(Game& g) {
     team.pop_back();advance(s,team,2.1f);check("disconnected teammate cannot block boarding",s.result==1);
     s.reset(104);s.stage=8;s.timer=20;team={{1,s.objective(),true,false},{2,{0,0,-290},false,false}};advance(s,team,2.1f);check("surviving team can extract a failed rescue",s.result==1&&s.boarded==1);
     check("solo has lowest enemy health and count",extractionHpScale(1,true)==1&&extractionHpScale(4,true)>2&&extractionEncounterCount(3,1)<extractionEncounterCount(3,4));
-    check("co-op damage grows gently and encounters are capped",extractionDamageScale(8)<1.2f&&extractionEncounterCount(8,8)<=28);
+    check("co-op damage grows gently and concurrent encounters are capped",extractionDamageScale(8)<1.2f&&extractionActiveCap(8,8)<=28&&extractionEncounterCount(8,8)<=96);
     s.reset(200);s.seq=7;s.stage=4;s.lootMask=5;s.intel=1;s.timer=18;s.bossStarted=true;s.bossId=71;
     ExtractionState copy;check("campaign packet round-trips",extractionDecode(extractionEncode(s).c_str(),copy)&&copy.stage==4&&copy.lootMask==5&&copy.bossId==71);
     check("duplicate and stale snapshots rejected",!extractionDecode(extractionEncode(s).c_str(),copy));
@@ -188,7 +188,7 @@ int runExtractionTests(Game& g) {
     g.state=ST_PLAY;playFor(8);
     check("actual Extraction update expires deployment protection",g.spawnShield<=.001f&&g.exLife.slots[1].shield<=.001f);
     auto combatReset=[&](){
-        g.enemies.clear();g.exHazards.clear();g.clearGameplayInput();g.state=ST_PLAY;
+        g.enemies.clear();g.exHazards.clear();g.exCombat.reset();g.clearGameplayInput();g.state=ST_PLAY;
         g.player.pos={0,0,27};g.player.vel=Vec3();g.player.health=100;g.player.armor=0;
         auto& life=g.exLife.slots[1];life.status=XL_ACTIVE;life.health=100;life.armor=0;life.recovery=0;life.quiet=0;
         // Deliberately leave both protection clocks untouched after expiry.
@@ -206,8 +206,8 @@ int runExtractionTests(Game& g) {
     check("an interrupted melee attacker cannot damage its old target from outside reach",g.player.health==100);
     combatReset();g.extractionSpawn(XC_SPITTER,{5,0,14});if(!g.enemies.empty())g.enemies[0].atkCd=0;playFor(1);
     bool spitStarted=!g.enemies.empty()&&g.enemies[0].tele>0;playFor(32);
-    check("actual ranged attack creates a delayed warning before acid damage",spitStarted&&!g.exHazards.empty()&&g.player.health==100);
-    playFor(14);float acidHealth=g.player.health;playFor(4);
+    check("actual ranged attack creates a delayed warning before acid damage",spitStarted&&!g.exCombat.projectiles.empty()&&g.exHazards.empty()&&g.player.health==100);
+    for(int n=0;n<40&&g.player.health==100;n++)playFor(1);float acidHealth=g.player.health;playFor(4);
     check("actual acid damages an exposed operator at its tick interval",std::fabs(acidHealth-87)<.01f&&g.player.health==acidHealth);
     combatReset();g.extractionSpawn(XC_SPITTER,{5,0,14});if(!g.enemies.empty())g.enemies[0].atkCd=0;playFor(1);
     g.colliders.push_back({{-4,0,20},{6,4,21}});g.buildCollisionGrid();playFor(32);
@@ -324,6 +324,7 @@ int runExtractionTests(Game& g) {
     ExSupply cache;cache.id=1;cache.weapon=0;cache.amount=25;cache.pos=g.player.pos;g.exAmmo.supplies.push_back(cache);g.keys['E']=true;
     g.extractionAmmoUpdate(.05f);g.extractionAmmoUpdate(.05f);
     check("support cache is consumed atomically and cannot be reclaimed",!g.exAmmo.supplies[0].active&&g.weapons[0].reserve==25);
+    g.exAmmo.emergencyUsed=EX_EMERGENCY_MAX; // isolate legacy hidden-support budget
     g.exAmmo.used=8;g.ex.stage=3;g.ex.slain=50;g.exAmmo.cooldown=0;
     for(int w=0;w<WEAPON_COUNT;w++)if(!EX_AMMO[w].rare)g.weapons[w].mag=g.weapons[w].reserve=0;
     for(int n=0;n<4000;n++)g.extractionAmmoUpdate(.1f);
@@ -359,6 +360,10 @@ int runExtractionTests(Game& g) {
     }
     check("actual solo director completes all chapters and extraction",g.ex.result==1&&g.ex.bosses==3&&(stages&0x1fe)==0x1fe);
     double secs=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();logLine("[extractiontest] scripted campaign %.1f simulated seconds / %.2f wall seconds; assisted combat, no rendering",sim,secs);
+    check("paced director uses safe reachable encounters throughout the campaign",runExtractionDirectorTests(g)==0);
+    check("context-aware finite emergency supply and inventory paths",runExtractionSupplyTests(g)==0);
+    check("projectile collision telegraphs and authoritative combat",runExtractionCombatTests(g)==0);
+    check("bounded attack effects and presentation cannot cause damage",runExtractionEffectsTests(g)==0);
     g.keys['E']=false;g.net.leave();g.gameMode=oldMode;g.mapIndex=oldMap;g.resetGame();g.ex=ExtractionState();
     logLine("[extractiontest] end: %d pass, %d fail",passed,failed);return failed;
 }
@@ -416,8 +421,9 @@ int runExtractionNetTests(Game& g) {
     g.extractionSpawn(XC_SPITTER,{5,0,14});if(!g.enemies.empty())g.enemies[0].atkCd=0;
     playTick();bool remoteSpitStarted=!g.enemies.empty()&&g.enemies[0].tele>0&&g.enemies[0].targetId==deployedClient;
     for(int i=0;i<32;i++)playTick();
-    check("actual LAN ranged attack warns the remote operator before damage",remoteSpitStarted&&!g.exHazards.empty()&&!c.exHazards.empty()&&g.exLife.slots[deployedClient].health==100&&c.player.health==100);
-    for(int i=0;i<14;i++)playTick();
+    check("actual LAN ranged attack warns the remote operator before damage",remoteSpitStarted&&!g.exCombat.projectiles.empty()&&!c.exCombat.projectiles.empty()&&g.exLife.slots[deployedClient].health==100&&c.player.health==100);
+    for(int i=0;i<40&&g.exLife.slots[deployedClient].health==100;i++)playTick();
+    for(int i=0;i<2;i++)playTick();
     const float expectedAcidHealth=100-EX_CREATURES[XC_SPITTER].damage*extractionDamageScale(2);
     logLine("[extractiontest] ranged AI hostHP=%.4f clientHP=%.4f clientAuth=%.4f expected=%.4f hazards=%d/%d",g.player.health,c.player.health,g.exLife.slots[deployedClient].health,expectedAcidHealth,(int)g.exHazards.size(),(int)c.exHazards.size());
     check("actual LAN ranged damage reaches the remote operator through host vitals",std::fabs(g.exLife.slots[deployedClient].health-expectedAcidHealth)<.01f&&std::fabs(c.player.health-expectedAcidHealth)<.01f&&g.player.health==100);
@@ -650,5 +656,7 @@ int runExtractionNetTests(Game& g) {
     g.net.leave();pump(8500);c.extractionUpdate(.05f);
     check("host loss ends the client mission explicitly",c.ex.result==2&&c.ex.reason==3);
     c.net.leave();g.keys['E']=false;g.resetGame();g.ex=ExtractionState();g.gameMode=MODE_SURVIVAL;
+    check("emergency supplies replicate and claim atomically under packet loss",runExtractionSupplyNetTests(g)==0);
+    check("toxic flights impacts and effects share host authority",runExtractionCombatNetTests(g)==0);
     logLine("[extractiontest] real UDP end: %d pass, %d fail",passed,failed);return failed;
 }
