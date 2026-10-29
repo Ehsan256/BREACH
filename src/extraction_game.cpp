@@ -64,7 +64,11 @@ void Game::extractionSpawn(int kind,const Vec3& at) {
 }
 void Game::extractionHazard(const Vec3& at,float radius,float damage,float delay,float life,int kind) {
     if(exHazards.size()>=12)return;
-    ExtractHazard h;h.id=exHazardId++;h.pos=at;h.pos.y=.04f;h.radius=radius;h.damage=damage;h.delay=delay;h.life=life;h.kind=kind;exHazards.push_back(h);
+    Vec3 origin=at+Vec3(0,.04f,0);
+    // Radial boss patterns may land in a wall. A ray starting inside a solid
+    // cannot establish cover, so such origins must never become damage sources.
+    if(circleBlocked(origin.x,origin.z,origin.y,.12f,1.1f,0))return;
+    ExtractHazard h;h.id=exHazardId++;h.pos=origin;h.radius=radius;h.damage=damage;h.delay=delay;h.life=life;h.kind=kind;exHazards.push_back(h);
     exSyncT=0;
 }
 void Game::extractionHitTeam(const Vec3& at,float radius,float dmg,bool los) {
@@ -100,6 +104,14 @@ void Game::extractionUpdate(float dt) {
     int beforeStage=exSeenStage,beforeResult=ex.result;unsigned beforeLoot=ex.lootMask;
     bool authority=!net.active()||net.isHost();
     if(demo && authority && exSeenStage<0) {
+        // Opt-in native gameplay regression fixture. It uses normal deployment,
+        // clocks, AI and damage; only placement and player input are scripted.
+        if(!shotPath.empty())if(const char* probe=getenv("MW4_EX_COMBAT_PROBE")) {
+            player.pos={0,0,25};player.yaw=player.pitch=0;flashOn=false;
+            int kind=std::string(probe)=="ranged"?XC_SPITTER:XC_BRUTE;
+            extractionSpawn(kind,player.pos+Vec3(0,0,kind==XC_SPITTER?-12.f:-1.8f));
+            logLine("[combat-probe] start kind=%d health=%.1f spawnShield=%.2f",kind,player.health,spawnShield);
+        }
         // Native render fixture uses the same operator rig and rescue pose controls.
         if(const char* preview=getenv("MW4_EX_AID_PREVIEW")) {
             int mode=atoi(preview);
@@ -116,6 +128,8 @@ void Game::extractionUpdate(float dt) {
             logLine("[extraction] staged result-screen capture, result=%d",ex.result);
         }
     }
+    if(demo&&!shotPath.empty()&&getenv("MW4_EX_COMBAT_PROBE")&&frameNo%60==0)
+        logLine("[combat-probe] time=%.2f health=%.1f armor=%.1f spawnShield=%.2f lifeShield=%.2f status=%d",exLife.clock,player.health,player.armor,spawnShield,exLife.slots[extractionLocalId()].shield,exLife.slots[extractionLocalId()].status);
     if(!authority) {
         if(net.status()==NET_LOST){ex.fail(3);}
         for(auto& line:net.evExtraction) {
@@ -259,10 +273,17 @@ void Game::extractionEnemies(float dt) {
             if(e.atkT<=0) {
                 e.tele=0;e.exRecover=e.creature>=XC_WARDEN?2.2f:.65f;e.atkCd=def.cooldown*(1-e.exPhase*.13f);
                 if(e.atkKind==2||e.atkKind==6){e.chargeDir=normalize(e.atkAim-e.pos);e.chargeDir.y=0;e.chargeT=.85f;e.chargeHit=false;}
-                else if(e.atkKind==3){extractionHazard(e.atkAim,2.8f+e.exPhase*.5f,def.damage,.65f,6,0);}
+                else if(e.atkKind==3){if(lineOfSight(e.pos+Vec3(0,1,0),e.atkAim+Vec3(0,1,0)))extractionHazard(e.atkAim,2.8f+e.exPhase*.5f,def.damage,.65f,6,0);}
                 else if(e.atkKind==4){summons.push_back(e.pos+Vec3(3,0,4));e.rageT=5;audio.playAt(SND_BOSS_ROAR,e.pos,cameraPos(),cameraRight(),.7f,1.3f);}
                 else if(e.atkKind==5){extractionHitTeam(e.pos,8+e.exPhase,def.damage);for(int j=0;j<3+e.exPhase;j++){float a=j*2.4f+e.seed;extractionHazard(e.atkAim+Vec3(std::cos(a)*4,0,std::sin(a)*4),2.6f,18,1.4f,5,1);}}
-                else extractionHitTeam(e.atkAim,e.creature>=XC_WARDEN?3.8f:2.0f,def.damage);
+                else {
+                    // A locked telegraph is an aim region, not the attack origin.
+                    // Recheck the creature's reach and solid cover at impact so
+                    // dodging behind a wall or away from its body avoids the hit.
+                    float damage=def.damage*extractionDamageScale(ex.participants)*(.75f+.25f*(int)difficulty);
+                    for(const auto& p:team)if(p.alive&&length(p.pos-e.atkAim)<2.f&&canMelee(e.pos,e.scale,p.pos,2.1f*e.scale))
+                        extractionLifeDamage(p.id,damage,e.pos);
+                }
                 audio.playAt(e.atkKind==3?SND_SPITTER:SND_IMPACT_CONCRETE,e.atkAim,cameraPos(),cameraRight(),.7f,.6f);
             }
         } else if(e.exRecover<=0) {

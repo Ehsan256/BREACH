@@ -104,6 +104,46 @@ int runExtractionTests(Game& g) {
     Vec3 prev=g.playerSpawn;bool paths=true;
     for(auto& c:EX_CHAPTERS){Vec3 next=c.terminal+Vec3(0,0,2.2f);std::vector<Vec3> p;bool ok=g.nav.findPath(prev,next,p)&&!g.nav.lastPathPartial();check(c.name,ok);paths &= ok;prev=next;}
     for(auto& c:EX_CACHES){Vec3 next=c.pos+Vec3(0,0,1.5f);std::vector<Vec3> p;check(c.name,g.nav.findPath(g.playerSpawn,next,p)&&!g.nav.lastPathPartial());}
+    // Exercise the real deployment/update path with no manual invulnerability
+    // override. Rule-only fixtures cannot catch a timer skipped by a game mode.
+    g.netChoice=0;g.startWeapon=0;g.deploy();g.clearGameplayInput();
+    auto playFor=[&](int frames){for(int i=0;i<frames;i++){g.frameTime=.05f;g.update(.05f);}};
+    check("real deployment issues temporary spawn protection",g.spawnShield>4.9f&&g.player.health==100);
+    playFor(96);g.damagePlayer(20,g.player.pos);
+    check("spawn protection blocks damage before its five-second deadline",g.player.health==100&&g.spawnShield>0);
+    float pausedShield=g.spawnShield;g.state=ST_PAUSE;playFor(12);
+    check("solo pause preserves the remaining spawn protection",std::fabs(g.spawnShield-pausedShield)<.001f);
+    g.state=ST_PLAY;playFor(8);
+    check("actual Extraction update expires deployment protection",g.spawnShield<=.001f&&g.exLife.slots[1].shield<=.001f);
+    auto combatReset=[&](){
+        g.enemies.clear();g.exHazards.clear();g.clearGameplayInput();g.state=ST_PLAY;
+        g.player.pos={0,0,27};g.player.vel=Vec3();g.player.health=100;g.player.armor=0;
+        auto& life=g.exLife.slots[1];life.status=XL_ACTIVE;life.health=100;life.armor=0;life.recovery=0;life.quiet=0;
+        // Deliberately leave both protection clocks untouched after expiry.
+        g.flashOn=false;
+    };
+    auto meleeWindup=[&](){combatReset();g.extractionSpawn(XC_HUNTER,g.player.pos+Vec3(0,0,-2));if(!g.enemies.empty())g.enemies[0].atkCd=0;playFor(1);};
+    meleeWindup();bool meleeStarted=!g.enemies.empty()&&g.enemies[0].tele>0;playFor(19);
+    check("actual Hunter attack warns before damaging the deployed player",meleeStarted&&g.player.health==100);
+    playFor(3);float meleeHealth=g.player.health;playFor(6);
+    check("actual melee reduces health once per completed strike",std::fabs(meleeHealth-64)<.01f&&g.player.health==meleeHealth);
+    meleeWindup();g.colliders.push_back({{-2,0,25.8f},{2,3,26.2f}});g.buildCollisionGrid();playFor(24);
+    check("solid cover between a winding-up attacker and the operator blocks melee",g.player.health==100);
+    g.colliders.pop_back();g.buildCollisionGrid();
+    meleeWindup();if(!g.enemies.empty())g.enemies[0].pos={0,0,7};playFor(24);
+    check("an interrupted melee attacker cannot damage its old target from outside reach",g.player.health==100);
+    combatReset();g.extractionSpawn(XC_SPITTER,{5,0,14});if(!g.enemies.empty())g.enemies[0].atkCd=0;playFor(1);
+    bool spitStarted=!g.enemies.empty()&&g.enemies[0].tele>0;playFor(32);
+    check("actual ranged attack creates a delayed warning before acid damage",spitStarted&&!g.exHazards.empty()&&g.player.health==100);
+    playFor(14);float acidHealth=g.player.health;playFor(4);
+    check("actual acid damages an exposed operator at its tick interval",std::fabs(acidHealth-87)<.01f&&g.player.health==acidHealth);
+    combatReset();g.extractionSpawn(XC_SPITTER,{5,0,14});if(!g.enemies.empty())g.enemies[0].atkCd=0;playFor(1);
+    g.colliders.push_back({{-4,0,20},{6,4,21}});g.buildCollisionGrid();playFor(32);
+    check("solid cover interrupts a ranged cast instead of creating acid through the wall",g.exHazards.empty()&&g.player.health==100);
+    g.colliders.pop_back();g.buildCollisionGrid();
+    meleeWindup();g.player.health=g.exLife.slots[1].health=35;playFor(23);
+    check("real enemy damage enters the downed lifecycle and preserves the rescue window",g.player.health==0&&g.state==ST_DEAD&&g.exLife.slots[1].status==XL_DOWN&&g.exLife.slots[1].bleed>19&&!g.ex.result);
+    g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.extractionStart();
     g.ex.stage=3;g.ex.participants=1;g.enemies.clear();g.extractionSpawn(XC_WARDEN,{0,0,-135});
     check("furnace boss spawns with dedicated geometry and armor",!g.enemies.empty()&&g.enemies[0].creature==XC_WARDEN&&g.enemies[0].exArmor>0);
     if(!g.enemies.empty()){
@@ -153,6 +193,16 @@ int runExtractionTests(Game& g) {
     g.keys['E']=false;g.extractionStart();g.state=ST_PLAY;
     g.player.health=100;g.state=ST_PLAY;g.player.armor=0;g.exHazards.clear();g.extractionHazard(g.player.pos,3,15,1,3,0);g.extractionUpdate(.05f);check("acid warning causes no early damage",g.player.health==100);
     for(int i=0;i<25;i++)g.extractionUpdate(.05f);check("acid activates after the visible warning",g.player.health<100);
+    g.exHazards.clear();float coveredHealth=g.player.health;Vec3 hazardAnchor=g.player.pos;
+    g.colliders.push_back({hazardAnchor+Vec3(1,0,-.5f),hazardAnchor+Vec3(2,3,.5f)});g.buildCollisionGrid();
+    g.extractionHazard(hazardAnchor+Vec3(1.5f,0,0),3,90,0,3,1);
+    for(int i=0;i<10;i++)g.extractionUpdate(.05f);
+    check("a boss hazard centered inside solid cover cannot damage an adjacent operator",g.exHazards.empty()&&g.player.health==coveredHealth);
+    g.colliders.pop_back();
+    g.colliders.push_back({hazardAnchor+Vec3(-1,1.5f,-1),hazardAnchor+Vec3(1,2,1)});g.buildCollisionGrid();
+    g.extractionHazard(hazardAnchor+Vec3(0,2,0),3,15,1,3,0);
+    check("a valid elevated hazard retains the floor height instead of moving to ground level",g.exHazards.size()==1&&std::fabs(g.exHazards[0].pos.y-hazardAnchor.y-2.04f)<.001f);
+    g.exHazards.clear();g.colliders.pop_back();g.buildCollisionGrid();
     g.ex.result=1;float protectedHealth=g.player.health;g.damagePlayer(50,g.player.pos);
     check("completed mission ignores delayed damage",g.player.health==protectedHealth);g.ex.result=0;
     g.curWeapon=0;g.extractionStart();g.state=ST_PLAY;
@@ -202,7 +252,7 @@ int runExtractionTests(Game& g) {
     // It is a state-machine/AI regression run, not a claim of human difficulty tuning.
     int stages=0;float sim=0;auto start=std::chrono::steady_clock::now();
     while(!g.ex.result&&sim<240) {
-        g.player.pos=g.ex.objective()+Vec3(0,0,1.7f);g.player.health=100;g.spawnShield=1;g.state=ST_PLAY;
+        g.player.pos=g.ex.objective()+Vec3(0,0,1.7f);g.player.health=100;g.spawnShield=1;g.exLife.slots[1].health=100;g.exLife.slots[1].shield=1;g.state=ST_PLAY;
         g.frameTime=.05f;g.update(.05f);
         for(auto& e:g.enemies)if(e.alive)g.extractionDamage(e,450,false,e.pos+Vec3(0,1,0));
         stages|=1<<g.ex.stage;sim+=.05f;
@@ -232,13 +282,65 @@ int runExtractionNetTests(Game& g) {
         pump(3);c.syncNetBots();c.extractionUpdate(.05f);c.extractionEnemies(.05f);if(d.net.active()){d.netHandleEvents();d.extractionUpdate(.05f);}
     };
     for(int i=0;i<25;i++)tick();check("client applies initial host campaign snapshot",c.exReceived&&c.ex.epoch==g.ex.epoch);
+    // Deploy both real peers and advance their complete update loops. This
+    // catches immunity timers bypassed by the lower-level network fixture.
+    g.deploy();c.deploy();g.clearGameplayInput();c.clearGameplayInput();
+    auto playTick=[&](){g.frameTime=c.frameTime=.05f;g.update(.05f);pump(6);c.update(.05f);pump(3);};
+    for(int i=0;i<130;i++)playTick();
+    int deployedHost=g.net.myId(),deployedClient=c.net.myId();
+    check("real LAN deployment protection expires on host and remote authority",g.spawnShield<=.001f&&c.spawnShield<=.001f&&g.exLife.slots[deployedHost].shield<=.001f&&g.exLife.slots[deployedClient].shield<=.001f);
+    auto placeCombatPeers=[&](bool attackClient){
+        g.enemies.clear();g.exHazards.clear();g.clearGameplayInput();c.clearGameplayInput();
+        g.player.pos={attackClient?8.f:0.f,0,27};c.player.pos={attackClient?0.f:8.f,0,27};
+        g.player.vel=c.player.vel=Vec3();g.flashOn=c.flashOn=false;
+        for(int id:{deployedHost,deployedClient}){g.exLife.slots[id].health=100;g.exLife.slots[id].armor=0;g.exLife.slots[id].quiet=0;}
+        g.exLife.dirty=true;for(int i=0;i<12;i++)playTick();
+        g.extractionSpawn(XC_HUNTER,{0,0,25});if(!g.enemies.empty())g.enemies[0].atkCd=0;
+    };
+    const float expectedMeleeHealth=100-EX_CREATURES[XC_HUNTER].damage*extractionDamageScale(2);
+    auto logCombat=[&](const char* target){logLine("[extractiontest] AI target=%s hostHP=%.4f hostAuth=%.4f clientHP=%.4f clientAuth=%.4f expected=%.4f host=(%.2f,%.2f) client=(%.2f,%.2f) creatures=%d shield=%.3f/%.3f",
+        target,g.player.health,g.exLife.slots[deployedHost].health,c.player.health,g.exLife.slots[deployedClient].health,expectedMeleeHealth,
+        g.player.pos.x,g.player.pos.z,c.player.pos.x,c.player.pos.z,(int)g.enemies.size(),g.exLife.slots[deployedHost].shield,g.exLife.slots[deployedClient].shield);};
+    placeCombatPeers(false);for(int i=0;i<35;i++)playTick();
+    logCombat("host");
+    check("actual LAN enemy AI damages the host after natural immunity expiry",std::fabs(g.player.health-expectedMeleeHealth)<.01f&&std::fabs(g.exLife.slots[deployedHost].health-expectedMeleeHealth)<.01f&&c.player.health==100);
+    placeCombatPeers(true);for(int i=0;i<35;i++)playTick();
+    logCombat("client");
+    check("actual LAN enemy AI damages the remote operator through host vitals",std::fabs(g.exLife.slots[deployedClient].health-expectedMeleeHealth)<.01f&&std::fabs(c.player.health-expectedMeleeHealth)<.01f&&g.player.health==100);
+    float remoteHealth=c.player.health;for(int i=0;i<6;i++)playTick();
+    check("replicated AI damage is not applied again by the remote client",std::fabs(c.player.health-remoteHealth)<.01f&&std::fabs(g.exLife.slots[deployedClient].health-remoteHealth)<.01f);
+    g.enemies.clear();g.exHazards.clear();
+    g.player.pos={-12,0,27};c.player.pos={0,0,27};g.player.vel=c.player.vel=Vec3();
+    for(int id:{deployedHost,deployedClient}){g.exLife.slots[id].health=100;g.exLife.slots[id].armor=0;g.exLife.slots[id].quiet=0;}
+    g.exLife.dirty=true;for(int i=0;i<12;i++)playTick();
+    g.extractionSpawn(XC_SPITTER,{5,0,14});if(!g.enemies.empty())g.enemies[0].atkCd=0;
+    playTick();bool remoteSpitStarted=!g.enemies.empty()&&g.enemies[0].tele>0&&g.enemies[0].targetId==deployedClient;
+    for(int i=0;i<32;i++)playTick();
+    check("actual LAN ranged attack warns the remote operator before damage",remoteSpitStarted&&!g.exHazards.empty()&&!c.exHazards.empty()&&g.exLife.slots[deployedClient].health==100&&c.player.health==100);
+    for(int i=0;i<14;i++)playTick();
+    const float expectedAcidHealth=100-EX_CREATURES[XC_SPITTER].damage*extractionDamageScale(2);
+    logLine("[extractiontest] ranged AI hostHP=%.4f clientHP=%.4f clientAuth=%.4f expected=%.4f hazards=%d/%d",g.player.health,c.player.health,g.exLife.slots[deployedClient].health,expectedAcidHealth,(int)g.exHazards.size(),(int)c.exHazards.size());
+    check("actual LAN ranged damage reaches the remote operator through host vitals",std::fabs(g.exLife.slots[deployedClient].health-expectedAcidHealth)<.01f&&std::fabs(c.player.health-expectedAcidHealth)<.01f&&g.player.health==100);
+    for(int i=0;i<4;i++)playTick();
+    check("ranged damage replication cannot duplicate an acid tick",std::fabs(c.player.health-expectedAcidHealth)<.01f&&std::fabs(g.exLife.slots[deployedClient].health-expectedAcidHealth)<.01f);
+    g.enemies.clear();g.exHazards.clear();
+    for(int id:{deployedHost,deployedClient}){g.exLife.slots[id].health=100;g.exLife.slots[id].armor=25;g.exLife.slots[id].quiet=0;}
+    g.exLife.dirty=true;for(int i=0;i<12;i++)playTick();
+    if(getenv("MW4_EX_DAMAGE_ONLY")) {
+        c.net.leave();g.net.leave();g.clearGameplayInput();g.resetGame();g.ex=ExtractionState();g.gameMode=MODE_SURVIVAL;
+        logLine("[extractiontest] real UDP damage-only end: %d pass, %d fail",passed,failed);return failed;
+    }
     g.ex.stage=3;g.exSeenStage=3;g.exBudget=0;g.player.pos={0,0,-129};c.player.pos={2,0,-129};g.extractionSpawn(XC_WARDEN,{0,0,-138});
+    int wardenId=g.enemies.empty()?-1:g.enemies[0].netId;
+    auto replicatedWarden=[&]()->const Enemy*{for(const auto& e:c.enemies)if(e.netId==wardenId)return &e;return nullptr;};
     for(int i=0;i<30;i++)tick();
-    check("creature identity, max health and phases replicate",!c.enemies.empty()&&c.enemies[0].creature==XC_WARDEN&&std::fabs(c.enemies[0].maxHealth-g.enemies[0].maxHealth)<1);
-    if(!c.enemies.empty()){
+    const Enemy* remoteWarden=replicatedWarden();
+    check("creature identity, max health and phases replicate",remoteWarden&&remoteWarden->creature==XC_WARDEN&&std::fabs(remoteWarden->maxHealth-g.enemies[0].maxHealth)<1);
+    if(remoteWarden){
         float hp=g.enemies[0].health;int id=g.enemies[0].netId;c.net.hitBot(id,100,false);for(int i=0;i<20;i++)tick();
         check("remote weapon damage changes host enemy health",g.enemies[0].health<hp);
-        check("remote hit converges to authoritative health",std::fabs(c.enemies[0].health-g.enemies[0].health)<1);
+        remoteWarden=replicatedWarden();
+        check("remote hit converges to authoritative health",remoteWarden&&std::fabs(remoteWarden->health-g.enemies[0].health)<1);
     }
     g.extractionHazard({5,0,-130},3,12,2,8,0);for(int i=0;i<15;i++)tick();check("hazard telegraph and radius replicate",!c.exHazards.empty()&&c.exHazards[0].radius==3);
     g.enemies.clear();g.exHazards.clear();g.exBudget=0;g.exSpawnT=100;
@@ -291,6 +393,9 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<30;i++)tick();
     g.net.setTestImpairment(.12f,.06f,145);c.net.setTestImpairment(.12f,.06f,146);
     c.weapons[0].mag=3;c.weapons[0].reserve=5;
+    // These are isolated rescue tests. Natural deployment immunity is exercised
+    // above through both complete game loops, rather than bypassed there.
+    g.exLife.slots[c.net.myId()].shield=0;
     c.spawnShield=0;c.player.armor=0;c.damagePlayer(500,c.player.pos);for(int i=0;i<30;i++)tick();
     int cid=c.net.myId();check("co-op death creates an authoritative downed slot",cid<REVIVE_SLOTS&&g.revive[cid].downed&&c.state==ST_DEAD);
     g.player.pos=c.player.pos+Vec3(.8f,0,0);g.keys['F']=true;
@@ -302,7 +407,7 @@ int runExtractionNetTests(Game& g) {
     check("stale damage from an earlier life cannot re-down a revived client",c.player.health==revivedHp&&g.exLife.slots[cid].status==XL_ACTIVE);
     g.net.setTestImpairment(0,0);c.net.setTestImpairment(0,0);
     g.keys['F']=false;
-    auto restart=[&](){g.player.pos={0,0,25};c.player.pos={1,0,25};g.keys['F']=c.keys['F']=g.keys['H']=c.keys['H']=g.keys['E']=c.keys['E']=false;g.extractionStart();g.exSpawnT=999;g.exBudget=0;g.spawnShield=c.spawnShield=0;for(int i=0;i<30;i++)tick();};
+    auto restart=[&](){g.player.pos={0,0,25};c.player.pos={1,0,25};g.keys['F']=c.keys['F']=g.keys['H']=c.keys['H']=g.keys['E']=c.keys['E']=false;g.extractionStart();g.exSpawnT=999;g.exBudget=0;g.spawnShield=c.spawnShield=0;for(int i=0;i<30;i++)tick();g.exLife.slots[g.net.myId()].shield=g.exLife.slots[c.net.myId()].shield=0;};
     restart();int hid=g.net.myId();
     d.gameMode=MODE_EXTRACTION;d.mapIndex=g.mapIndex;d.state=ST_PLAY;d.resetGame();d.net.beginJoin(port,"127.0.0.1","EX_HELPER");pump(700);d.extractionStart();d.frameTime=.05f;
     for(int i=0;i<35;i++)tick();int did=d.net.myId();

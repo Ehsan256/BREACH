@@ -300,7 +300,6 @@ void Game::update(float dt) {
         if (net.active()) {
             netPushLocal();
             net.update(gameTime);
-            spawnShield=std::max(0.0f,spawnShield-dt);
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
             if(gameMode==MODE_EXTRACTION) { if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
             if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
@@ -2330,6 +2329,10 @@ void Game::updateWaves(float dt) {
 }
 
 void Game::updateTimers(float dt) {
+    // Mode-independent gameplay clock. Extraction skips updateSpecials, so a
+    // spawn timer owned there never expired. Solo pause intentionally freezes it.
+    if(state==ST_PLAY || (state==ST_PAUSE&&net.active()))
+        spawnShield=std::max(0.f,spawnShield-dt);
     pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     player.lastDamage += dt;
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);

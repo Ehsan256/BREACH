@@ -624,7 +624,6 @@ void Game::updateSpecials(float dt) {
         player.shake = std::min(1.0f, player.shake + 0.35f);
         audio.play(SND_POWERUP, 0.9f);
     }
-    if (state == ST_PLAY) spawnShield = std::max(0.0f, spawnShield - dt);
     updatePlayerRoot(dt);                       // anchor root countdown / early break / grace (zombie_ext.cpp)
     const bool authority = !(net.active() && !net.isHost());
 

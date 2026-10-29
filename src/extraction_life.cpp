@@ -38,7 +38,7 @@ void Game::extractionLifeReset() {
         if(k=="carry_limit")r.carryLimit=clampInt((int)v,1,3);
     }
     exLife.medicine.fill(exLife.rules.medicalCharges);
-    int me=extractionLocalId();if(me>0&&me<32){auto& s=exLife.slots[me];s.present=true;s.pos=player.pos;s.yaw=player.yaw;}
+    int me=extractionLocalId();if(me>0&&me<32){auto& s=exLife.slots[me];s.present=true;s.pos=player.pos;s.yaw=player.yaw;s.shield=spawnShield;}
     net.damageAuthority=[this](int id,float damage,float x,float z){
         if(gameMode!=MODE_EXTRACTION)return false;
         extractionLifeDamage(id,damage,{x,0,z});return true;
@@ -53,9 +53,11 @@ void Game::extractionLifeDamage(int id,float damage,const Vec3& source) {
         if(id==net.myId()&&s.status==XL_ACTIVE)net.sendModeInput("MI D "+std::to_string(ex.epoch)+" "+std::to_string(s.life)+" "+std::to_string(++exLife.request)+" "+std::to_string(std::min(damage,1000.f)));
         return;
     }
-    if(!s.present){s=ExLifeSlot();s.present=true;}
+    if(!s.present){s=ExLifeSlot();s.present=true;s.shield=id==extractionLocalId()?spawnShield:5.f;}
     if(s.status!=XL_ACTIVE||s.shield>0)return;
-    if(id==extractionLocalId()) {if(spawnShield>0)return;s.pos=player.pos;s.yaw=player.yaw;}
+    // All participants use the same host-owned protection clock, including the
+    // host. Client-local immunity must never overrule authoritative health.
+    if(id==extractionLocalId()) {s.pos=player.pos;s.yaw=player.yaw;}
     else if(auto* p=net.findById(id)){s.pos={p->x,p->y,p->z};s.yaw=p->yaw;}
     float soak=std::min(s.armor,damage*ARMOR_ABSORB);s.armor-=soak;s.health=std::max(0.f,s.health-damage+soak);s.quiet=0;s.heal=0;
     if(s.health<=0) {
@@ -73,8 +75,8 @@ void Game::extractionLifeDamage(int id,float damage,const Vec3& source) {
         }
         logLine("[exlife] down id=%d life=%d deadline=%.3f",id,s.life,s.deadline);
     }
+    if(id==extractionLocalId())hudFxPlayerHurt(damage,source);
     exLife.dirty=true;extractionLifeApply();
-    (void)source;
 }
 void Game::extractionLifeApply() {
     int me=extractionLocalId();
@@ -83,7 +85,8 @@ void Game::extractionLifeApply() {
         if(id<REVIVE_SLOTS){revive[id].downed=s.status==XL_DOWN;revive[id].bleed=s.bleed;revive[id].progress=s.progress;revive[id].reviver=s.reviver;revivePos[id]=s.pos;}
         if(auto* p=net.findById(id)){p->health=s.health;p->alive=s.status==XL_ACTIVE;if(!p->alive){p->x=s.pos.x;p->y=s.pos.y;p->z=s.pos.z;}}
         if(id!=me)continue;
-        if(s.health<player.health){player.damageFlash=.35f;player.shake=.15f;audio.play(SND_HURT,.4f);}
+        if(s.health<player.health){player.lastDamage=0;player.damageFlash=.35f;player.shake=.15f;audio.play(SND_HURT,.4f);}
+        if(s.armor<player.armor)hfx.armorFlash=std::max(hfx.armorFlash,.4f);
         player.health=s.health;player.armor=s.armor;
         if(s.status!=XL_ACTIVE) {
             if(state!=ST_DEAD){player.deathTimer=0;captureMouse(false);}
@@ -136,7 +139,7 @@ void Game::extractionLifeUpdate(float dt) {
     for(int id=1;id<32;id++) {
         auto& s=exLife.slots[id];
         if(!connected[id]){if(s.present){s.present=false;s.status=XL_ABSENT;exLife.dirty=true;if(id<REVIVE_SLOTS)reviveClear(revive[id]);}continue;}
-        if(!s.present&&s.status!=XL_ABSENT){s=ExLifeSlot();s.present=true;exLife.dirty=true;}
+        if(!s.present&&s.status!=XL_ABSENT){s=ExLifeSlot();s.present=true;s.shield=5.f;exLife.dirty=true;}
         // A disconnected slot cannot obtain a new life by reconnecting this match.
         if(s.status==XL_ABSENT){s.present=true;s.status=XL_ELIMINATED;s.health=0;exLife.dirty=true;}
         if(s.status==XL_ACTIVE){if(id==me){s.pos=player.pos;s.yaw=player.yaw;}else if(auto* p=net.findById(id)){s.pos={p->x,p->y,p->z};s.yaw=p->yaw;}}
