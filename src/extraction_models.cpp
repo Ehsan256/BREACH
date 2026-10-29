@@ -223,9 +223,11 @@ bool extractionRay(const Enemy& e,const Vec3& ro,const Vec3& rd,float maxT,float
         if(disc<0||A<1e-9f)return;float v=(-B-std::sqrt(disc))/A;if(v<.001f)v=(-B+std::sqrt(disc))/A;
         if(v>.001f&&v<best){best=v;mult=m;found=true;}
     };
-    ellipsoid(bodyCenter(k),low(k)?Vec3(.45f,.3f,.66f):Vec3(k==XC_WARDEN||k==XC_BRUTE?.63f:.46f,.63f,.37f),1);
-    ellipsoid(headCenter(k),Vec3(.27f,.27f,.34f),2.6f);
+    Vec3 torso=bodyCenter(k),head=headCenter(k);
+    extractionAttackHitCenters(e,torso,head);
+    ellipsoid(torso,low(k)?Vec3(.45f,.3f,.66f):Vec3(k==XC_WARDEN||k==XC_BRUTE?.63f:.46f,.63f,.37f),1);
+    ellipsoid(head,Vec3(.27f,.27f,.34f),2.6f);
     // Bright vent on the chest is also a precision weak point while exposed.
-    if(e.exRecover>0||e.exArmor<=0)ellipsoid(bodyCenter(k)+Vec3(0,.04f,low(k)?-.45f:-.34f),Vec3(.18f,.22f,.09f),2.6f);
+    if(e.exRecover>0||e.exArmor<=0)ellipsoid(torso+Vec3(0,.04f,low(k)?-.45f:-.34f),Vec3(.18f,.22f,.09f),2.6f);
     if(found)t=best;return found;
 }

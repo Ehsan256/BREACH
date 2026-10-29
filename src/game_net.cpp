@@ -269,7 +269,7 @@ void Game::netSendBots() {
     for (auto& e : enemies) {
         if (!e.alive && e.deathTime > 3.0f) continue;       // old corpses are no longer listed (clients age them out themselves)
         NetBot b;
-        b.creature=e.creature;b.phase=e.exPhase;b.attack=e.atkKind;b.maxhp=e.maxHealth;b.tx=e.atkAim.x;b.tz=e.atkAim.z;b.recover=e.exRecover;b.armor=e.exArmor;b.charge=e.chargeT;
+        b.creature=e.creature;b.phase=e.exPhase;b.attack=e.atkKind;b.maxhp=e.maxHealth;b.tx=e.atkAim.x;b.tz=e.atkAim.z;b.recover=e.exRecover;b.armor=e.exArmor;b.charge=e.chargeT;b.recoverMax=e.exRecoverMax;
         b.id = e.netId;
         b.face = e.faceId;
         b.x = e.pos.x;
@@ -320,7 +320,21 @@ void Game::syncNetBots() {
         }
         Enemy& e = enemies[idx];
         e.creature=b.creature;
-        if(e.creature>=0) {e.exPhase=b.phase;e.atkKind=b.attack;e.maxHealth=b.maxhp;e.atkAim={b.tx,0,b.tz};e.exRecover=b.recover;e.exArmor=b.armor;e.chargeT=b.charge;e.scale=EX_CREATURES[e.creature].scale;}
+        if(e.creature>=0) {
+            // Animate between 10 Hz snapshots using their receive clock, never
+            // frame accumulation (which would restart when this same B is read).
+            // Extrapolation cannot release an attack or finish a charge: those
+            // transitions, effects and damage still require the host's next B.
+            float age=b.alive?std::min(.20f,netSnapshotAge(b.seen)):0.f;
+            e.exPhase=b.phase;e.atkKind=b.attack;e.maxHealth=b.maxhp;e.atkAim={b.tx,0,b.tz};
+            e.exRecover=b.recover>0?std::max(.001f,b.recover-age):0;
+            e.exRecoverMax=b.recoverMax;e.exArmor=b.armor;
+            e.chargeT=b.charge>0?std::max(.001f,b.charge-age):0;
+            e.scale=EX_CREATURES[e.creature].scale;
+            e.tele=b.alive&&b.attack>0&&b.tele>0?
+                clampf(b.tele+age/std::max(.1f,EX_CREATURES[e.creature].windup),0,.985f):0;
+            e.atkT=e.tele; // replica-only pose progress, never an AI countdown
+        }
         float dx = b.x - e.pos.x, dz = b.z - e.pos.z;
         if (dx * dx + dz * dz > 9.0f) e.pos = Vec3(b.x, b.y, b.z);
         else {
@@ -334,8 +348,10 @@ void Game::syncNetBots() {
         e.yaw += dy * std::min(1.0f, follow * 1.4f);
         e.health = b.hp;
         e.maxHealth = std::max(e.maxHealth, b.hp);           // (boss bar on clients: highest health seen)
-        if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
-        else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
+        if(e.creature<0) {
+            if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
+            else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
+        }
         if (!e.zombie && (e.type == ET_RIFLEMAN || e.type == ET_HEAVY || e.type == ET_MEDIC)) e.animThrowT = e.tele > 0.0f ? 0.95f * (1.0f - e.tele * 0.78f) : std::max(0.0f, e.animThrowT - std::min(frameTime, 0.1f));   // grenade throw pose (enemy_grenade.cpp): tele is the wind-up progress
         if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = e.creature>=0 ? 0 : enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
         e.alive = b.alive;

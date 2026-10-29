@@ -88,12 +88,17 @@ static const SndParam PARAMS[] = {
     {"ex_choir",       3, 2, .02f, .04f, .3f},
     {"ex_rotors",      2, 2, .005f, .02f, .15f},
     {"ex_ambience",    3, 1, .02f, .03f, .25f},
+    {"ex_toxic_launch",3, 3, .045f, .04f, .85f},
+    {"ex_toxic_splash",3, 3, .035f, .04f, .85f},
+    {"ex_heavy_impact",3, 3, .035f, .035f, .65f},
+    {"ex_slam",        3, 2, .025f, .025f, .40f},
+    {"ex_attack_voice",4, 2, .045f, .04f, .70f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
     switch (id) {
     case SND_ENEMY_PAIN: case SND_ENEMY_DEATH: case SND_ENEMY_ALERT:
-    case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: return 1;
+    case SND_SPITTER: case SND_ZOMBIE_GROWL: case SND_BOSS_ROAR: case SND_EX_STALKER: case SND_EX_CHOIR: case SND_EX_ATTACK_VOICE: return 1;
     default: return 0;
     }
 }
@@ -1489,6 +1494,11 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_WAVE_CLEAR: peak = 0.55f; fade = 200; break;
     case SND_SHOTGUN: peak = 0.95f; fade = 80; break;
     case SND_SMG: peak = 0.80f; fade = 40; break;
+    case SND_EX_TOXIC_LAUNCH: peak=.64f; fade=45; break;
+    case SND_EX_TOXIC_SPLASH: peak=.66f; fade=120; break;
+    case SND_EX_HEAVY_IMPACT: peak=.78f; fade=100; break;
+    case SND_EX_SLAM: peak=.84f; fade=180; break;
+    case SND_EX_ATTACK_VOICE: peak=.63f; fade=80; break;
     default: break;
     }
 }
@@ -1506,6 +1516,41 @@ static Buf synthExtraction(int sr,int var,int kind) {
         else {phase+=TAU*(95+60*std::sin(t*9)+var*9)/sr;v=.30f*std::sin(phase)*std::exp(-t*2)+lp*(.8f+.5f*std::sin(t*31));}
         b[i]=v*env;
     }return b;
+}
+
+// Each combat cue is pre-layered into one bounded voice. The slam's low tail is
+// deliberately short; the existing room reverb supplies spatial decay at play time.
+static Buf synthExtractionCombat(int sr,int var,int kind) {
+    const float durations[]={.48f,1.25f,.90f,1.65f,.72f};
+    const float dur=durations[kind];Buf b=mk(sr,dur);Rng rng(991783+var*73+kind*271);
+    float slow=0,mid=0,phase=0,grit=0;
+    const float slowCoef=rcoef(180.f,sr),midCoef=rcoef(1700.f,sr),gritCoef=rcoef(kind==3?620.f:1150.f,sr);
+    for(size_t i=0;i<b.size();i++) {
+        float t=float(i)/sr,n=rng.f();slow+=(n-slow)*slowCoef;mid+=(n-mid)*midCoef;
+        float attack=std::min(1.f,t/.006f),v=0;
+        if(kind==0) { // wet constriction, then a short pressurized release
+            float f=220+var*13+620*std::exp(-t*14);phase+=TAU*f/sr;
+            v=(.32f*std::sin(phase)+mid*.74f)*std::exp(-t*8);
+            v+=slow*(.4f+.6f*std::pow(std::max(0.f,std::sin(t*86)),4))*std::exp(-t*5)*1.7f;
+        } else if(kind==1) { // liquid slap, broken droplets and vapor hiss
+            phase+=TAU*(105+170*std::exp(-t*8)+var*4)/sr;
+            float bubbles=std::pow(.5f+.5f*std::sin(t*39+1.7f*std::sin(t*17)),7);
+            v=(mid*.8f+.22f*std::sin(phase))*std::exp(-t*9);
+            v+=slow*bubbles*2.2f*std::exp(-t*2.8f)+(n-mid)*.045f*std::exp(-t*3.4f);
+        } else if(kind==2||kind==3) {
+            bool slam=kind==3;phase+=TAU*((slam?47.f:69.f)+(slam?50.f:80.f)*std::exp(-t*20)+var*2)/sr;
+            grit+=(n-grit)*gritCoef;
+            v=.62f*std::sin(phase)*std::exp(-t*(slam?4.1f:8.f));
+            v+=grit*1.6f*std::exp(-t*10)+(n-mid)*.11f*std::exp(-t*48);
+            v+=slow*.55f*std::exp(-t*(slam?2.7f:5.f));
+        } else { // short breath-driven attack effort, distinct from ambient groans
+            phase+=TAU*(118+var*9-40*std::min(1.f,t/.5f)+14*std::sin(t*24))/sr;
+            float breath=std::sin(PI*clampf(t/dur,0,1));
+            v=(std::sin(phase)*.25f+std::sin(phase*2.01f)*.12f+mid*.62f)*breath*std::exp(-t*2.1f);
+        }
+        b[i]=v*attack*std::min(1.f,(dur-t)/.05f);
+    }
+    return b;
 }
 
 static std::vector<short> synthSound(int id, int var, int sr) {
@@ -1575,6 +1620,11 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_EX_CHOIR: b=synthExtraction(sr,var,1);break;
     case SND_EX_ROTORS: b=synthExtraction(sr,var,2);break;
     case SND_EX_AMBIENCE: b=synthExtraction(sr,var,3);break;
+    case SND_EX_TOXIC_LAUNCH: b=synthExtractionCombat(sr,var,0);break;
+    case SND_EX_TOXIC_SPLASH: b=synthExtractionCombat(sr,var,1);break;
+    case SND_EX_HEAVY_IMPACT: b=synthExtractionCombat(sr,var,2);break;
+    case SND_EX_SLAM: b=synthExtractionCombat(sr,var,3);break;
+    case SND_EX_ATTACK_VOICE: b=synthExtractionCombat(sr,var,4);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1676,6 +1726,7 @@ static const float kSynthLoud[] = {
     0.0320f, 0.0407f, 0.0257f, 0.1964f, 0.1441f, 0.2967f,
     0.0483f, 0.1404f, 0.3446f, 0.1287f,
     0.12f, 0.20f, 0.16f, 0.10f, // extraction fallback targets (no imported samples)
+    .18f,.17f,.23f,.27f,.16f, // attack cues, conservative recorded-replacement targets
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {
@@ -1726,6 +1777,21 @@ static DWORD WINAPI genWorker(LPVOID p) {
     return 0;
 }
 
+static void layerRecordedAttack(std::vector<std::vector<std::vector<short>>>& bank,
+                                std::vector<char>& sampled,int sr,int dstId,int sourceId,float pitch,float gain) {
+    if(!sampled[sourceId]||bank[sourceId].empty())return;
+    for(size_t variation=0;variation<bank[dstId].size();variation++) {
+        auto& dst=bank[dstId][variation];const auto& src=bank[sourceId][variation%bank[sourceId].size()];
+        Buf b(dst.size());float lp=0,coef=rcoef(2800.f,sr);
+        for(size_t i=0;i<dst.size();i++) {
+            double at=double(i)*pitch;size_t j=size_t(at);float value=0;
+            if(j+1<src.size())value=lerpf(float(src[j]),float(src[j+1]),float(at-j))/32768.f;
+            lp+=(value-lp)*coef;b[i]=dst[i]/32768.f+lp*gain;
+        }
+        float peak,fade;soundTuning(dstId,peak,fade);dst=finish(b,sr,peak,fade);
+    }
+}
+
 void Audio::generateSounds() {
     bank.clear();
     bank.resize(SND_COUNT);
@@ -1747,6 +1813,17 @@ void Audio::generateSounds() {
     genWorker(&g);   // this thread works too
     if (started) WaitForMultipleObjects(started, th, TRUE, INFINITE);
     for (int i = 0; i < started; i++) CloseHandle(th[i]);
+    // Reuse the already licensed concrete/explosion recordings as texture under
+    // the new attack thuds. Custom ex_* recordings, if supplied, keep precedence.
+    if(!sampledFlag[SND_EX_HEAVY_IMPACT]) {
+        layerRecordedAttack(bank,sampledFlag,sampleRate,SND_EX_HEAVY_IMPACT,SND_IMPACT_CONCRETE,.72f,.48f);
+        sampledFlag[SND_EX_HEAVY_IMPACT]=sampledFlag[SND_IMPACT_CONCRETE];
+    }
+    if(!sampledFlag[SND_EX_SLAM]) {
+        layerRecordedAttack(bank,sampledFlag,sampleRate,SND_EX_SLAM,SND_IMPACT_CONCRETE,.62f,.42f);
+        layerRecordedAttack(bank,sampledFlag,sampleRate,SND_EX_SLAM,SND_EXPLOSION,.78f,.30f);
+        sampledFlag[SND_EX_SLAM]=sampledFlag[SND_IMPACT_CONCRETE]||sampledFlag[SND_EXPLOSION];
+    }
     Buf a = synthAmbientBuf(sampleRate);
     ambient.resize(a.size());
     for (size_t i = 0; i < a.size(); i++) ambient[i] = (short)(clampf(a[i], -1, 1) * 32700.0f);

@@ -1,5 +1,6 @@
 #include "game.h"
 #include "extraction_assets.h"
+#include "extraction_sockets.h"
 #include "gfx_perf.h"
 #include <array>
 #include <cstring>
@@ -17,7 +18,7 @@ struct Clip {
 };
 struct Asset {
     bool attempted=false,valid=false; std::vector<Vec2> uv;
-    std::vector<uint32_t> indices; std::vector<Clip> clips;
+    std::vector<uint32_t> indices; std::vector<Clip> clips;std::vector<float> restHeight;
 };
 Asset assets[3];
 const char* assetNames[]={"horror","thin","crawler"};
@@ -54,6 +55,9 @@ bool parse(const std::vector<uint8_t>& bytes,Asset& result,std::string* error) {
     for(const char* required:{"idle","walk","attack","death"}){
         bool found=false;for(auto& c:a.clips)found|=c.name==required;if(!found)return fail("required animation missing");
     }
+    for(const auto& c:a.clips)if(c.name=="idle"){
+        a.restHeight.resize(nv);for(size_t v=0;v<nv;v++)a.restHeight[v]=c.low.y+c.span.y*c.poses[v].p[1]/65535.f;break;
+    }
     a.valid=a.attempted=true;result=std::move(a);return true;
 }
 int assetIndex(int k){return k==XC_STALKER||k==XC_LURKER?2:k==XC_SIREN||k==XC_HUNTER||k==XC_CHOIR?1:0;}
@@ -68,7 +72,7 @@ Asset* load(int k) {
     std::string error;if(!f||!parse(bytes,a,&error)){logLine("[creature] Rejected %s: %s",path.c_str(),error.c_str());return nullptr;}
     logLine("[creature] Loaded %s: %d vertices, %d triangles, %d authored clips",assetNames[id],int(a.uv.size()),int(a.indices.size()/3),int(a.clips.size()));return &a;
 }
-const Clip& clip(const Asset& a,const char* name){for(auto& c:a.clips)if(c.name==name)return c;return a.clips.front();}
+const Clip& clip(const Asset& a,const char* name){for(auto& c:a.clips)if(c.name==name)return c;for(auto& c:a.clips)if(c.name=="attack")return c;return a.clips.front();}
 void sample(const Asset& a,const Clip& c,float phase,std::vector<Vertex>& out) {
     phase=c.loop?fractf(phase):clampf(phase,0,1);float f=phase*(c.frames-1);uint32_t i=uint32_t(f),j=std::min(i+1,c.frames-1);float w=f-i;
     out.resize(a.uv.size());size_t count=a.uv.size();
@@ -79,16 +83,20 @@ void sample(const Asset& a,const Clip& c,float phase,std::vector<Vertex>& out) {
     }
 }
 void blend(std::vector<Vertex>& to,const std::vector<Vertex>& from,float w){if(w<=0)return;for(size_t i=0;i<to.size();i++){to[i].pos=lerp(to[i].pos,from[i].pos,w);to[i].normal=normalize(lerp(to[i].normal,from[i].normal,w));}}
-void proportions(const Enemy& e,std::vector<Vertex>& v) {
+template<class Vertices> void proportions(const Enemy& e,Vertices& v,const float* restHeight=nullptr) {
     // Continuous regional deformation of the original anatomical mesh. Heavy
     // torsos, long forelimbs and gaunt ribs keep silhouettes recognisable while
     // preserving the original UV surface, joints and collision-height budget.
     int k=e.creature;
     float chest=k==XC_BRUTE?1.55f:k==XC_WARDEN?1.75f:k==XC_SPITTER?1.23f:k==XC_HARROW?1.16f:k==XC_CHOIR?1.25f:k==XC_SIREN?.88f:k==XC_HUNTER?.91f:1;
     float depth=k==XC_WARDEN?1.30f:k==XC_BRUTE?1.22f:k==XC_SPITTER?1.35f:k==XC_LURKER?.90f:1;
+    size_t index=0;
     for(auto& x:v){
-        float upper=smoothstepf(.55f,1.25f,x.pos.y);
-        float torso=upper*(1-.85f*smoothstepf(1.42f,1.78f,x.pos.y));
+        // Region membership belongs to the source anatomy, not its current
+        // world height: crouching into a slam must not shrink a heavy chest.
+        float regionY=restHeight?restHeight[index]:x.pos.y;index++;
+        float upper=smoothstepf(.55f,1.25f,regionY);
+        float torso=upper*(1-.85f*smoothstepf(1.42f,1.78f,regionY));
         float width=lerpf(k==XC_LURKER?.83f:1.f,chest,torso);
         float deep=lerpf(1.f,depth,torso);
         x.pos.x*=width;x.pos.z*=deep;
@@ -96,7 +104,7 @@ void proportions(const Enemy& e,std::vector<Vertex>& v) {
         if(assetIndex(k)==0){
             // The source ghoul carries its skull behind its sternum. Bring the
             // neck forward smoothly into the game's existing head-hit volume.
-            float u=clampf((x.pos.y-1.40f)/.38f,0,1);
+            float u=clampf((regionY-1.40f)/.38f,0,1);
             x.pos.z-=.18f*u*u*(3-2*u);
             float slope=-.18f*6*u*(1-u)/.38f;
             x.normal=normalize(Vec3(x.normal.x,x.normal.y-slope*x.normal.z,x.normal.z));
@@ -112,17 +120,71 @@ void proportions(const Enemy& e,std::vector<Vertex>& v) {
         }
     }
 }
-bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out) {
-    std::vector<Vertex> secondary;
+const char* attackClip(const Enemy& e) {
+    switch(e.atkKind){
+        case 2:return "charge";
+        case 3:return "spit";
+        case 4:return "scream";
+        case 5:return "slam";
+        case 6:return "lunge";
+        default:return e.creature==XC_BRUTE||e.creature==XC_WARDEN||e.creature==XC_HARROW?"heavy":"attack";
+    }
+}
+float attackPhase(const Enemy& e) {
+    if(e.chargeT>0)return .60f;
+    if(e.tele>0||e.atkT>0)return .60f*clampf(e.tele,0,1);
+    float duration=e.exRecoverMax>0?e.exRecoverMax:(e.atkKind==2||e.atkKind==6?2.8f:e.creature>=XC_WARDEN?2.2f:.65f);
+    return .60f+.40f*(1-clampf(e.exRecover/duration,0,1));
+}
+ExSocketFrame socketFrame(int asset,const char* name,float phase) {
+    const ExSocketTrack* track=nullptr;
+    for(const auto& candidate:exSocketTracks)if(candidate.asset==asset&&std::strcmp(candidate.clip,name)==0){track=&candidate;break;}
+    if(!track)for(const auto& candidate:exSocketTracks)if(candidate.asset==asset&&std::strcmp(candidate.clip,"rest")==0){track=&candidate;break;}
+    if(!track)return {};
+    float f=clampf(phase,0,1)*(track->count-1);int i=int(f),j=std::min(i+1,track->count-1);float w=f-i;
+    return {lerp(track->frames[i].body,track->frames[j].body,w),lerp(track->frames[i].head,track->frames[j].head,w),lerp(track->frames[i].mouth,track->frames[j].mouth,w)};
+}
+ExSocketFrame deformSocket(const Enemy& e,ExSocketFrame pose) {
+    std::array<Vertex,3> points{};points[0].pos=pose.body;points[1].pos=pose.head;points[2].pos=pose.mouth;
+    auto rest=socketFrame(assetIndex(e.creature),"rest",0);
+    float heights[]={rest.body.y,rest.head.y,rest.mouth.y};
+    for(auto& p:points)p.normal={0,1,0};proportions(e,points,heights);
+    return {points[0].pos,points[1].pos,points[2].pos};
+}
+bool evaluate(const Enemy& e,float time,Asset& a,std::vector<Vertex>& out,std::vector<Vertex>& secondary) {
     if(!e.alive){const Clip& c=clip(a,"death");sample(a,c,e.deathTime/c.duration,out);}
     else {
         const Clip& idle=clip(a,"idle");sample(a,idle,(time+e.seed)/idle.duration,out);
         float travel=clampf(e.animReach,0,1);
-        if(travel>.001f){const Clip& walk=clip(a,e.chargeT>0||e.animSpd>3.8f?"run":"walk");sample(a,walk,e.walkPhase/(2*PI),secondary);blend(out,secondary,travel);}
-        float attack=clampf(std::max(e.animAim,e.animLean),0,1);
-        if(attack>.001f){float phase=e.tele>0?.08f+e.tele*.47f:.55f+.45f*(1-clampf(e.exRecover/.75f,0,1));sample(a,clip(a,"attack"),phase,secondary);blend(out,secondary,attack);}
+        bool rushContext=e.chargeT>0||((e.atkKind==2||e.atkKind==6)&&e.exRecover>0);
+        if(travel>.001f){const Clip& walk=clip(a,rushContext||e.animSpd>3.8f?"run":"walk");sample(a,walk,e.walkPhase/(2*PI),secondary);blend(out,secondary,travel);}
+        float phase=0,attack=0,recoveryAge=0;
+        bool rushing=e.chargeT>0;
+        bool rushRecovery=false;
+        if(rushing){phase=attackPhase(e);attack=1;}
+        else if(e.tele>0||e.atkT>0){phase=attackPhase(e);attack=smoothstepf(0,.18f,e.tele);}
+        else if(e.exRecover>0&&e.atkKind>0){
+            float duration=e.exRecoverMax>0?e.exRecoverMax:(e.atkKind==2||e.atkKind==6?2.8f:e.creature>=XC_WARDEN?2.2f:.65f);
+            phase=attackPhase(e);
+            attack=smoothstepf(0,.18f,e.exRecover);
+            recoveryAge=std::max(0.f,duration-e.exRecover);
+            rushRecovery=e.atkKind==2||e.atkKind==6;
+        }
+        if(attack>.001f){
+            sample(a,clip(a,attackClip(e)),phase,secondary);
+            if(rushing||rushRecovery){
+                // Keep the actual distance-driven leg cycle during a charge;
+                // the authored brace/reach owns only shoulders, spine and head.
+                for(size_t i=0;i<out.size();i++){
+                    float upper=smoothstepf(e.creature==XC_LURKER?.22f:.55f,e.creature==XC_LURKER?.60f:1.1f,out[i].pos.y)*.85f;
+                    float w=rushing?lerpf(1,upper,smoothstepf(0,.12f,.85f-e.chargeT)):
+                        lerpf(upper,1,smoothstepf(0,.15f,recoveryAge))*attack;
+                    out[i].pos=lerp(out[i].pos,secondary[i].pos,w);out[i].normal=normalize(lerp(out[i].normal,secondary[i].normal,w));
+                }
+            }else blend(out,secondary,attack);
+        }
     }
-    proportions(e,out);return true;
+    proportions(e,out,e.alive?a.restHeight.data():nullptr);return true;
 }
 struct TextureSet {GLuint color=0,normal=0,rough=0;bool attempted=false;};
 TextureSet textures[4];
@@ -135,26 +197,54 @@ TextureSet& material(int k) {
     int n=assetIndex(k)!=0?3:k==XC_SPITTER?2:k==XC_WARDEN?1:0;auto& t=textures[n];
     if(!t.attempted){t.attempted=true;std::string stem=n==3?"thin":n==2?"horror_olive":n==1?"horror_pale":"horror_red";t.color=texture(stem+"_albedo",true);if(n!=3){t.normal=texture(stem+"_normal",false);t.rough=texture(stem+"_rough",false);}if(!t.color)logLine("[creature] Missing material %s",stem.c_str());}return t;
 }
-struct Instance {Mesh mesh;std::vector<Vertex> vertices,deathStart;float time=-1e30f,lastSeen=-1e30f;int kind=-1;bool dead=false;};
+struct Instance {Mesh mesh;std::vector<Vertex> vertices,secondary,deathStart,cancelStart;float time=-1e30f,lastSeen=-1e30f,cancelTime=-1e30f;int kind=-1,lastAttack=0;bool dead=false;};
 std::map<uint64_t,Instance> instances;
 uint64_t key(const Enemy& e){uint32_t seed=0;std::memcpy(&seed,&e.seed,4);return (uint64_t(uint32_t(e.netId))<<32)|(seed^uint32_t(e.creature*0x45d9f3b));}
 }
 
 bool extractionValidateAssetBytes(const std::vector<uint8_t>& bytes,std::string* error){Asset a;return parse(bytes,a,error);}
-bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature);if(!a)return false;if(indices)*indices=a->indices;return evaluate(e,time,*a,vertices);}
+bool extractionSampleImported(const Enemy& e,float time,std::vector<Vertex>& vertices,std::vector<uint32_t>* indices){Asset* a=load(e.creature);if(!a)return false;if(indices)*indices=a->indices;thread_local std::vector<Vertex> secondary;return evaluate(e,time,*a,vertices,secondary);}
+Vec3 extractionAttackMouth(const Enemy& e){
+    auto pose=deformSocket(e,socketFrame(assetIndex(e.creature),"spit",.60f));
+    return (Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale))).transformPoint(pose.mouth);
+}
+bool extractionAttackHitCenters(const Enemy& e,Vec3& body,Vec3& head) {
+    if(!e.alive||e.creature<0||e.creature>=XC_COUNT||e.atkKind<=0||(e.tele<=0&&e.atkT<=0&&e.chargeT<=0&&e.exRecover<=0))return false;
+    int asset=assetIndex(e.creature);
+    auto rest=deformSocket(e,socketFrame(asset,"rest",0));
+    auto current=deformSocket(e,socketFrame(asset,attackClip(e),attackPhase(e)));
+    float weight=e.chargeT>0?lerpf(1,.85f,smoothstepf(0,.12f,.85f-e.chargeT)):
+        e.tele>0||e.atkT>0?smoothstepf(0,.18f,e.tele):smoothstepf(0,.18f,e.exRecover);
+    if(e.chargeT<=0&&(e.atkKind==2||e.atkKind==6)&&e.exRecover>0&&e.tele<=0){
+        float duration=e.exRecoverMax>0?e.exRecoverMax:2.8f;
+        weight*=lerpf(.85f,1,smoothstepf(0,.15f,duration-e.exRecover));
+    }
+    bool low=e.creature==XC_STALKER||e.creature==XC_LURKER;
+    body=(low?Vec3(0,.65f,.04f):Vec3(0,1.12f,.12f))+(current.body-rest.body)*weight;
+    head=(low?Vec3(0,.79f,-.57f):Vec3(0,1.72f,-.24f))+(current.head-rest.head)*weight;
+    return true;
+}
 bool extractionDrawImported(const Enemy& e,float time,Shader& shader,bool shadowPass) {
     Asset* a=load(e.creature);if(!a||!glGenVertexArrays)return false;
     // A bounded instance cache keeps CPU skinning and the VBO upload at one per
     // visible actor per frame, shared by shadow and main scene submissions.
     uint64_t id=key(e);if(instances.size()>128)for(auto it=instances.begin();it!=instances.end();){if(time-it->second.lastSeen>2||time<it->second.lastSeen){it->second.mesh.destroy();it=instances.erase(it);}else ++it;}
     auto& in=instances[id];in.lastSeen=time;
+    if(time<in.time||in.kind!=e.creature||(e.alive&&in.dead)){
+        in.cancelStart.clear();in.deathStart.clear();in.lastAttack=0;
+    }
     if(in.time!=time||in.kind!=e.creature||in.dead==e.alive) {
         if(!e.alive&&!in.dead&&!in.vertices.empty())in.deathStart=in.vertices;
-        evaluate(e,time,*a,in.vertices);
+        if(e.alive&&e.atkKind==0&&in.lastAttack>0&&e.exRecover>0&&!in.vertices.empty()){
+            in.cancelStart=in.vertices;in.cancelTime=time;
+        }
+        if(e.atkKind>0||!e.alive)in.cancelStart.clear();
+        evaluate(e,time,*a,in.vertices,in.secondary);
         if(!e.alive&&in.deathStart.size()==in.vertices.size())blend(in.vertices,in.deathStart,1-smoothstepf(0,.22f,e.deathTime));
+        if(e.alive&&in.cancelStart.size()==in.vertices.size())blend(in.vertices,in.cancelStart,1-smoothstepf(0,.16f,time-in.cancelTime));
         if(!in.mesh.vao)in.mesh.upload(in.vertices,a->indices);
         else {glBindBuffer(GL_ARRAY_BUFFER,in.mesh.vbo);glBufferSubData(GL_ARRAY_BUFFER,0,GLsizeiptr(in.vertices.size()*sizeof(Vertex)),in.vertices.data());glBindBuffer(GL_ARRAY_BUFFER,0);}
-        in.time=time;in.kind=e.creature;in.dead=!e.alive;
+        in.time=time;in.kind=e.creature;in.dead=!e.alive;in.lastAttack=e.atkKind;
     }
     shader.setMat4("uModel",Mat4::translation(e.pos)*Mat4::rotationY(e.yaw)*Mat4::scaling(Vec3(e.scale)));
     if(!shadowPass){auto& t=material(e.creature);shader.set1i("uUseTex",t.color?1:0);shader.set1i("uUseNormal",t.normal?1:0);shader.set1i("uUseRough",t.rough?1:0);shader.set1i("uOperatorSurface",0);shader.set1f("uDetail",0);shader.set1f("uRoughness",.76f);shader.set1f("uSpecular",.035f);

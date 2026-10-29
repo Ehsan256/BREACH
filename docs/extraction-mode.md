@@ -1,6 +1,6 @@
 # Blackwater Quarantine
 
-Extraction Mode is a separate survival-horror campaign on a 92 by 390 metre map. Select **Extraction Mode** on the main menu, choose a difficulty and weapon, then deploy. For co-op, open Multiplayer, host with **MODE: EXTRACTION MODE**, and have the other players join that lobby. All players must use the same build (wire protocol 10). See [LAN synchronization](lan-synchronization.md) for movement buffering, shared throwables, diagnostics, and network validation.
+Extraction Mode is a separate survival-horror campaign on a 92 by 390 metre map. Select **Extraction Mode** on the main menu, choose a difficulty and weapon, then deploy. For co-op, open Multiplayer, host with **MODE: EXTRACTION MODE**, and have the other players join that lobby. All players must use the same build (wire protocol 11). See [LAN synchronization](lan-synchronization.md) for movement buffering, shared throwables, diagnostics, and network validation.
 
 The team begins at a field radio. Gather within 18 metres and hold **E** at the radio to start. Amber lamps, numbered containment gates and nearby objective markers lead north. Hold **E** at terminals; press **E** to collect nearby supplies. **F** toggles the flashlight; near a downed teammate, holding F revives instead. Existing movement, weapons, operator signature weapons and weapon selection controls remain available.
 
@@ -30,7 +30,7 @@ The nine roles use continuous imported character meshes with UV textures and int
 | Ironhide | Armored heavy melee attacker | Break the shell or shoot its head; move during its long windup |
 | Siren | Frail summoner with a loud windup | Kill it before its call finishes |
 | Ceiling Lurker | Dormant crouched ambusher that lunges when disturbed | Watch the low silhouette and leave the marked strike |
-| Bileweaver | Ranged area denial; retreats at close range | Leave the warning circle before the acid activates |
+| Bileweaver | Ranged area denial; retreats at close range | Dodge the visible spit projectile and keep out of its impact pool |
 | Hunter | Persistent tracker using sight and reported gunfire | Break contact and change route; it searches the last known position |
 | Furnace Warden | Armored charges alternating with a cover-blocked rupture | Bait a charge into cover, then exploit the recovery window |
 | Choir Below | Gaunt resonant attacker with expanding floor hazards | Keep solid cover between the boss and the team when it sings |
@@ -43,7 +43,10 @@ Starting ammunition is limited, signature weapons start without spare magazines,
 ## Implementation boundaries
 
 - `extraction_rules.cpp`: campaign transitions, difficulty scaling, bounded snapshot codecs.
-- `extraction_game.cpp`: host director, custom AI, combat, caches, objectives, hazards and networking glue.
+- `extraction_game.cpp`: custom AI, combat timing, caches, objectives, hazards and networking glue.
+- `extraction_director.cpp`: finite route-aware pack scheduling, safe spawn validation and quiet windows.
+- `extraction_combat.cpp`: authoritative toxic flights, collision, bounded projectile snapshots and attack events.
+- `extraction_effects.cpp`: capped presentation, audio and visual attack effects without damage callbacks.
 - `level_extraction.cpp`: deterministic modular level, collision and light placement.
 - `extraction_models.cpp`: presentation channels, emergency fallback geometry and custom hit volumes.
 - `extraction_assets.cpp`: bounded imported mesh loading, animated vertex sampling and material rendering.
@@ -53,7 +56,7 @@ Starting ammunition is limited, signature weapons start without spare magazines,
 - `extraction_test.cpp`: state rules, geometry, navigation, real combat hooks, assisted campaign runs and UDP integration checks.
 - `extraction_asset_test.cpp`: real imported geometry, malformed asset rejection, material decoding and animation regressions.
 
-The existing Net transport owns the sockets, handshake, reliability, roster, bot snapshots, damage messages, pickups and revives. `XR` carries complete versioned mission snapshots, `XH` bounded hazard snapshots, and the existing `MI` channel carries expiring interaction/flashlight input. Extended `B` snapshots include creature identity, health ceiling, boss phase, locked aim, armor, recovery and charge. Only the host advances the mission or damages creatures. Late joiners receive the current state and enter at a prior cleared checkpoint. Disconnects remove players from future scaling and boarding requirements. Host migration is not implemented; a lost host produces an explicit failure screen.
+The existing Net transport owns the sockets, handshake, reliability, roster, bot snapshots, damage messages, pickups and revives. `XR` carries complete versioned mission snapshots, `XH` bounded hazard snapshots, `XP` live toxic projectile snapshots, `XE` deduplicated reliable attack effects, and the existing `MI` channel carries expiring interaction/flashlight input. Extended `B` snapshots include creature identity, health ceiling, boss phase, locked aim, armor, recovery and charge. Only the host advances the mission or damages creatures. Late joiners receive the current state and enter at a prior cleared checkpoint. Disconnects remove players from future scaling and boarding requirements. Host migration is not implemented; a lost host produces an explicit failure screen.
 
 World geometry uses the existing spatial chunks, frustum culling, baked ambient occlusion and collision grid. Textures are limited to 1K. Enemies and persistent hazards are capped, and expired corpses are removed. Ordinary modes retain their original directors and assets.
 
@@ -73,7 +76,7 @@ Breach.exe --extraction --bench 22 --static --mute --quality 1 --scale 0.85
 
 The campaign regression drives the actual director and AI with assisted combat and scripted positions. It proves progression and lifecycle behavior, not that a human has completed the campaign at every difficulty. The networking test uses real UDP sockets on loopback, including loss and duplication. Separate-machine LAN conditions, long human play sessions and subjective difficulty still need player feedback. Results from actual executed checks are recorded in the build validation log.
 
-### Executed validation (2026-10-29)
+### Previous imported-model revision validation (2026-10-29)
 
 | Check | Result |
 | --- | --- |
@@ -115,7 +118,9 @@ The native renderer uploads one interpolated vertex buffer per visible creature 
 
 ## Combat and supply update
 
-The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 10 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.
+The current [encounter, emergency supply and attack update](blackwater-combat-polish.md) describes pacing, physical emergency crates, colliding poison and distinct boss attack animations, plus its own validation results.
+
+The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 11 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.
 
 ## Presentation and playability polish
 
@@ -128,16 +133,16 @@ The campaign now uses fixed weapon stats, a limited primary/sidearm/signature is
 - Automatic render scaling reduces resolution when overloaded, including when the chosen base scale is below 90%. It never raises GPU work in response to a slowdown or exceeds the selected base scale. Initial render targets use the actual client dimensions.
 - Font atlas cells use the actual GDI line height and isolated padding, preventing neighboring glyph fragments from appearing above large headings.
 
-These changes retain protocol 10. Use the same build on every co-op PC. The gameplay suite includes actual charge hit/dodge/interruption and terminal-cover checks; imported model checks run alongside the older fallback-rig transition checks. Offline audio checks render past every complete recording loop, test transitions and volume/fallback behavior, and check for clipping and silence. Native render previews can stage results with `MW4_EX_RESULT=1` (success) or `2` (missed flight) together with `--demo --shot`; those previews are not completed campaign runs.
+These changes use protocol 11. Use the same build on every co-op PC. The gameplay suite includes actual charge hit/dodge/interruption and terminal-cover checks; imported model checks run alongside the older fallback-rig transition checks. Offline audio checks render past every complete recording loop, test transitions and volume/fallback behavior, and check for clipping and silence. Native render previews can stage results with `MW4_EX_RESULT=1` (success) or `2` (missed flight) together with `--demo --shot`; those previews are not completed campaign runs.
 
 ## Incoming damage regression
 
 The deployment protection countdown previously lived in `updateSpecials`, which Extraction deliberately skips. `deploy()` set it to five seconds, but normal Extraction play never reduced it; `extractionLifeDamage` consequently rejected every host/solo hit. Existing combat tests manually cleared that field and did not exercise deployment. The countdown now belongs to the common gameplay timer, while Extraction damage uses the authoritative life slot's protection clock for every participant, including newly connected clients. Solo pause freezes gameplay; the live LAN simulation keeps protection clocks running. Revival retains its short configured protection.
 
-Melee impacts now validate the attacker's current reach, elevation and line of sight as well as its locked aim region. Ranged acid casts recheck cover at release, and radial hazards cannot originate inside solid walls. Each completed strike resolves once; acid damage retains its one-second tick. Health snapshots drive client health, armor, hurt sound and flash; local hits also drive directional indicators. The ranged creature uses a delayed acid area attack, not a colliding projectile.
+Melee impacts now validate the attacker's current reach, elevation and line of sight as well as its locked aim region. Ranged acid casts recheck cover at release, and radial hazards cannot originate inside solid walls. Each completed strike resolves once; acid damage retains its one-second tick. Health snapshots drive client health, armor, hurt sound and flash; local hits also drive directional indicators. Bileweaver attacks now launch a colliding ballistic projectile from the animated mouth. Its real impact leaves a grounded acid pool; walls block the flight and the pool's damage.
 
 Native verification uses `MW4_EX_COMBAT_PROBE=melee` or `ranged` with `--extraction --demo --static --shot <file>` and `MW4_SHOTDT=0.05`. It places one active creature and leaves deployment, AI, damage and life-cycle clocks running normally. Before the fix, the melee capture still showed 100 health and five seconds of protection after 12 simulated seconds. Afterwards, the regular-difficulty melee run showed 100 → 77 → 29 → 0 health, downing at 20.2 seconds, then permanent elimination and mission failure after the 20-second rescue window. The ranged run visibly lost health to successive acid ticks. These are scripted native gameplay captures, not human playthroughs.
 
 The final imported-model build repeated these native checks: the melee capture shows 77 health, the ranged capture shows 35 health, and the long melee run records permanent elimination at 40.2 simulated seconds with the failure screen visible. The captures and their execution log are in `build_critical_visual/` (`combat-melee-240.png`, `combat-ranged-240.png`, `combat-melee-850.png`, and `mw4.log`).
 
-Current executed counts and their source logs are consolidated in [Executed validation](#executed-validation-2026-10-29). Native damage captures used ordinary enemy damage and deployment clocks; campaign completion tests used assisted combat. Neither establishes a full human playthrough or performance on other PCs.
+The previous revision's executed counts and source logs are consolidated in [previous imported-model validation](#previous-imported-model-revision-validation-2026-10-29). Native damage captures used ordinary enemy damage and deployment clocks; campaign completion tests used assisted combat. Neither establishes a full human playthrough or performance on other PCs.

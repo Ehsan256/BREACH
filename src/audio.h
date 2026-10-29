@@ -36,6 +36,7 @@ enum SoundId {
     // ---- dedicated gun sounds (sampled when assets/sfx has them, synthesized otherwise)
     SND_SHOTGUN, SND_SMG,
     SND_EX_STALKER, SND_EX_CHOIR, SND_EX_ROTORS, SND_EX_AMBIENCE,
+    SND_EX_TOXIC_LAUNCH, SND_EX_TOXIC_SPLASH, SND_EX_HEAVY_IMPACT, SND_EX_SLAM, SND_EX_ATTACK_VOICE,
     SND_COUNT
 };
 

@@ -18,6 +18,9 @@
 #include "extraction.h"
 #include "extraction_ammo.h"
 #include "extraction_life.h"
+#include "extraction_combat.h"
+#include "extraction_director.h"
+#include "extraction_effects.h"
 
 #include <windows.h>
 #include <string>
@@ -215,7 +218,7 @@ extern const float ANCHOR_TENDRIL_DMG;
 
 struct Enemy {
     int creature=-1, exPhase=0; // Extraction-only roster; ordinary modes retain -1
-    float exArmor=0, exRecover=0, exWindup=0;
+    float exArmor=0, exRecover=0, exRecoverMax=0, exWindup=0;
     Vec3 pos;
     Vec3 lastSeen;
     float yaw = 0;
@@ -489,6 +492,12 @@ bool netxVoiceTalking();
 int netxVoiceChannel();
 
 class Game {
+    friend int runExtractionSupplyTests(Game&);
+    friend int runExtractionSupplyNetTests(Game&);
+    friend int runExtractionDirectorTests(Game&);
+    friend int runExtractionCombatTests(Game&);
+    friend int runExtractionCombatNetTests(Game&);
+    friend int runExtractionEffectsTests(Game&);
     friend int runExtractionTests(Game&);
     friend int runExtractionNetTests(Game&);
     friend int runLanOverhaulTests(Game&);
@@ -534,9 +543,21 @@ private:
     void extractionLifeCamera(float dt);
     void extractionAmmoReset();
     void extractionAmmoUpdate(float dt);
-    void extractionAmmoGrant(int pid,int weapon,int amount);
+    void extractionAmmoGrant(int pid,int weapon,int amount,bool emergency=false);
     void extractionAmmoLine(const std::string& line);
     std::vector<ExtractHazard> exHazards;
+    ExDirectorState exDirector;
+    ExCombatState exCombat;
+    ExCombatEffects exEffects;
+    void extractionDirectorUpdate(float dt,const std::vector<ExtractParticipant>& team);
+    bool extractionSpawnSafe(int kind,const Vec3& candidate,const std::vector<ExtractParticipant>& team);
+    void extractionAttackEvent(int kind,const Vec3& pos,float radius,int source=0,float intensity=1);
+    void extractionCombatLine(const std::string& line);
+    void extractionCombatUpdate(float dt);
+    void extractionLaunchToxic(const Enemy& enemy);
+    void extractionPresentAttack(const ExAttackEvent& event);
+    void extractionUpdateCombatEffects(float dt);
+    void extractionDrawCombatEffects();
     MatMaps exMaterials[2];
     Mesh exHeli, exRotor, exRing;
     int exSeenStage=-1, exBudget=0, exHazardId=1, exHazardSeq=0, exJoined=0;

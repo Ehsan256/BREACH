@@ -345,13 +345,14 @@
     "sample_fps": 15,
     "blender_version": "3.6.23",
     "runtime_dependencies": "None beyond the existing game renderer; source rigs are baked offline.",
-    "clip_manifest": "models.json"
+    "clip_manifest": "models.json",
+    "combat_timing": "Authored combat impact is normalized clip phase 0.60; windup maps telegraph progress to impact, recovery maps authoritative remaining/max duration to the rest of the clip. Source skeleton head/chest/mouth socket tracks drive bounded collision and projectile-origin alignment."
   },
   "models": [
     {
       "file": "horror.bwm",
-      "sha256": "c1758ba31deda00cfbf1a274bf637ae5d806a1af715129b6eb515f46e4e24042",
-      "bytes": 4192048,
+      "sha256": "309b0ddb71776a6b4a96d869cc6673d6799580460dc3eb6f73a405ce50a08182",
+      "bytes": 9514600,
       "source_asset": "horror_game_monster",
       "vertices": 2310,
       "triangles": 3584,
@@ -372,22 +373,52 @@
           "frames": 25
         },
         {
-          "name": "attack",
+          "name": "death",
           "seconds": 1.6,
           "frames": 25
         },
         {
-          "name": "death",
-          "seconds": 1.6,
-          "frames": 25
+          "name": "attack",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "heavy",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "spit",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "scream",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "slam",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
         }
       ],
-      "changes": "Triangulated with UV seam vertices, coordinate basis and height normalized, root translation removed, ground aligned; native idle/walk/run sampled at 15 fps with closed loops. Attack adapted from the original pose library; death combines original poses with an authored side collapse. Position and normal frames quantized to 16-bit BWMESH01 data; UV V axis flipped for top-first PNG sampling."
+      "changes": "Original indexed geometry, UV, idle/walk/run and collapse death retained. Authored skeletal IK light/heavy melee, toxic spit with jaw motion, scream/summon, ground slam, charge brace and lunge clips added with planted feet and a shared impact event at phase 0.60. Runtime regional proportion changes retained; sampled at 15 fps and quantized to BWMESH01."
     },
     {
       "file": "thin.bwm",
-      "sha256": "d2f2e2160ce38b249d921f7b5566c0b106c291e4ebcc4266bd863f0d52d2efc5",
-      "bytes": 2953072,
+      "sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
+      "bytes": 7415908,
       "source_asset": "thin_zombie",
       "vertices": 1947,
       "triangles": 3340,
@@ -408,22 +439,52 @@
           "frames": 26
         },
         {
-          "name": "attack",
-          "seconds": 1.6666666666666667,
-          "frames": 26
-        },
-        {
           "name": "death",
           "seconds": 1.625,
           "frames": 26
+        },
+        {
+          "name": "attack",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "heavy",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "spit",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "scream",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "slam",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
         }
       ],
-      "changes": "Triangulated with UV seam vertices, coordinate basis and height normalized, root translation removed, ground aligned; native idle/walk/run/attack2/dead1 sampled at 15 fps with closed locomotion loops. Position and normal frames quantized to 16-bit BWMESH01 data; UV V axis flipped for top-first PNG sampling."
+      "changes": "Original indexed geometry, UV, idle/walk/run and native death retained. Authored skeletal IK light/heavy melee, spit, scream/summon, ground slam, charge brace and lunge clips added with planted feet and a shared impact event at phase 0.60. Sampled at 15 fps and quantized to BWMESH01."
     },
     {
       "file": "crawler.bwm",
-      "sha256": "dce2a910e20cbd5ccce2f66d2bebc25b52aaf3bcd195215ad7d52512e20666cf",
-      "bytes": 2766160,
+      "sha256": "b7c638aa3eb7f77a086635ade917ef209f305e1ff5a3b309934432e7400ddbe8",
+      "bytes": 4214832,
       "source_asset": "thin_zombie",
       "vertices": 1947,
       "triangles": 3340,
@@ -452,16 +513,26 @@
           "name": "death",
           "seconds": 1.6,
           "frames": 25
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
         }
       ],
-      "changes": "Adapted from the Thin Zombie mesh and rig with authored crouching/crawling joint postures, locomotion, attack reach and articulated prone-collapse death with folded knees/elbows and a lowered head; coordinate basis and scale normalized, root translation removed, ground aligned. Sampled at 15 fps; position and normal frames quantized to 16-bit BWMESH01 data; UV V axis flipped for top-first PNG sampling."
+      "changes": "Original Thin Zombie-derived crawler geometry, UV, locomotion and articulated prone-collapse death retained. Added asymmetric forelimb swipe and distinct crouched charge/lunge anticipation, reach and recovery clips with impact phase 0.60. Sampled at 15 fps and quantized to BWMESH01."
     }
   ],
   "metadata_files": [
     {
       "file": "models.json",
-      "sha256": "06b4c7ed260d22b25f386c6f36a5249cb782176f1fd99665a0a954efb10a0338",
-      "bytes": 5772
+      "sha256": "7016780111b4d4ea9356716796715299cfcef15b88697181da05406c5cdf1a15",
+      "bytes": 10681
     },
     {
       "file": "LICENSES.txt",
@@ -472,6 +543,11 @@
       "file": ".gitattributes",
       "sha256": "4e7434950120aa1c457fc67d3982e7235f54b6340c1a3197514fa1d29adbd40f",
       "bytes": 167
+    },
+    {
+      "file": "combat_sockets.json",
+      "sha256": "e54f6bbc287ee68f8af76710004215512fa418618bec4e900584d6c1b73ce4ae",
+      "bytes": 98334
     }
   ]
 }

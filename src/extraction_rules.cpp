@@ -34,7 +34,10 @@ const ExtractCache EX_CACHES[10]={
 };
 float extractionHpScale(int n,bool boss) { n=std::max(1,std::min(n,8));return 1+(n-1)*(boss?.60f:.18f); }
 float extractionDamageScale(int n) { return 1+std::min(7,std::max(0,n-1))*.025f; }
-int extractionEncounterCount(int stage,int n) { return std::min(28,3+stage*2+std::max(0,n-1)*2); }
+int extractionEncounterCount(int stage,int n) {
+    const int solo[]={0,14,18,20,22,24,24,42,12};
+    return std::min(96,solo[std::max(0,std::min(stage,8))]+std::max(0,std::min(n,8)-1)*(stage>=7?10:5));
+}
 void ExtractionState::reset(int run) { *this=ExtractionState();epoch=std::max(1,run); }
 Vec3 ExtractionState::objective() const { return stage>=8?Vec3(0,0,-326):EX_CHAPTERS[std::min(6,stage)].terminal; }
 float ExtractionState::gate() const { return EX_CHAPTERS[std::min(6,stage)].gateZ; }
@@ -79,16 +82,16 @@ bool extractionDecode(const char* line,ExtractionState& s) {
 }
 std::string extractionHazardsEncode(int epoch,int seq,const std::vector<ExtractHazard>& h) {
     std::ostringstream s;s.setf(std::ios::fixed);s.precision(2);s<<"XH "<<epoch<<' '<<seq<<' '<<h.size();
-    for(auto& p:h)s<<' '<<p.id<<' '<<p.kind<<' '<<p.pos.x<<' '<<p.pos.z<<' '<<p.radius<<' '<<p.delay<<' '<<p.life;
+    for(auto& p:h)s<<' '<<p.id<<' '<<p.kind<<' '<<p.pos.x<<' '<<p.pos.z<<' '<<p.radius<<' '<<p.delay<<' '<<p.life<<' '<<p.pos.y;
     return s.str();
 }
 bool extractionHazardsDecode(const char* line,int epoch,int& seq,std::vector<ExtractHazard>& h) {
     if(!line)return false;std::istringstream s(line);std::string tag;int e,q,n;
     if(!(s>>tag>>e>>q>>n)||tag!="XH"||e!=epoch||q<=seq||n<0||n>12)return false;
     std::vector<ExtractHazard> out;
-    for(int i=0;i<n;i++){ExtractHazard p;if(!(s>>p.id>>p.kind>>p.pos.x>>p.pos.z>>p.radius>>p.delay>>p.life))return false;
+    for(int i=0;i<n;i++){ExtractHazard p;if(!(s>>p.id>>p.kind>>p.pos.x>>p.pos.z>>p.radius>>p.delay>>p.life>>p.pos.y))return false;
         if(p.kind<0||p.kind>3||p.id<=0)return false;
-        for(float f:{p.pos.x,p.pos.z,p.radius,p.delay,p.life})if(!std::isfinite(f)||std::fabs(f)>1000)return false;
+        for(float f:{p.pos.x,p.pos.y,p.pos.z,p.radius,p.delay,p.life})if(!std::isfinite(f)||std::fabs(f)>1000)return false;
         if(p.radius<.1f||p.radius>15||p.delay<0||p.life<0)return false;out.push_back(p);}
     if(s>>tag)return false;seq=q;h=out;return true;
 }

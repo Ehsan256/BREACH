@@ -37,15 +37,15 @@ The five ammunition lockers (three supply caches and two armories) and three bos
 
 | Weapon | Rounds per loot allocation | Maximum additional rounds per campaign | Source contexts |
 | --- | ---: | ---: | --- |
-| M4A1 | 30-45 | 320 | Supply, armory, boss, emergency |
-| G22 | 10-15 | 100 | Supply, armory, boss, emergency |
+| M4A1 | 30-45 | 360 | Supply, armory, boss, optional support |
+| G22 | 10-15 | 135 | Supply, armory, boss, optional support |
 | M134 minigun | 24-40 | 120 | Supply, armory, boss |
 | M24 sniper | 1-2 | 10 | Supply, armory, boss |
-| SPAS-12 | 3-6 | 30 | Supply, armory, boss, emergency |
+| SPAS-12 | 3-6 | 42 | Supply, armory, boss, optional support |
 | M320 grenade launcher | 1 | 4 | Supply, armory, boss |
-| MP7 | 34-50 | 360 | Supply, armory, boss, emergency |
-| AK-47 | 26-40 | 280 | Supply, armory, boss, emergency |
-| Deagle | 4-7 | 40 | Supply, armory, boss, emergency |
+| MP7 | 34-50 | 420 | Supply, armory, boss, optional support |
+| AK-47 | 26-40 | 315 | Supply, armory, boss, optional support |
+| Deagle | 4-7 | 56 | Supply, armory, boss, optional support |
 | Spectre / Ghost | 5-8 | 40 | Supply, armory, boss |
 | Bastion / Price | 12-18 | 80 | Supply, armory, boss |
 | Thunder / Soap | 2-3 | 12 | Supply, armory, boss |
@@ -53,9 +53,19 @@ The five ammunition lockers (three supply caches and two armories) and three bos
 
 These are ceilings, not promised full refills. Grants may be smaller when only a few rounds fit the carry cap or remain in the campaign budget. The M320 is the existing grenade launcher; there is no separate RPG entry. The M134 and Price's Bastion retain their own ammunition and fire rates rather than receiving rifle-sized generic refills. Spending ammunition never renews a campaign budget.
 
-The emergency support director evaluates total ordinary ammunition, not the selected gun. It requires consumed ammunition, at least two kills, and mission progress. It rolls every 20-40 seconds with a 40% chance, rising to 65% during a live boss encounter. Low-ammo thresholds rise for later stages. It places only one outstanding cache, at most one per stage and eight per campaign, with a 90-second cooldown and two additional kills between opportunities. Candidate positions are beside abandoned lockers in accessible optional rooms, 12-55 metres from the operator, outside every living player's line of sight. Its weighted ordinary-only allocation shares the same campaign budgets. Rare ammunition is available from finite mission rewards, never an emergency farming loop. Spawning and loot rolls use a separate random stream so they cannot perturb combat randomness. No guaranteed refill occurs on an empty magazine.
+The original optional support director remains an exploration reward: up to eight hidden ordinary-ammunition pickups share the normal campaign budgets. It rolls every 20-40 seconds after meaningful consumption and combat progress, with a 90-second cooldown and at most one allocation per stage. This optional system is separate from emergency relief, so its kill requirements, exhausted budget or an unchanged objective cannot strand an empty operator.
 
-The host owns cache availability, loot rolls, grants and the campaign budget. Claimed cache bits and boss milestones only advance; replaying an event cannot reroll its loot. A support cache is consumed only after a successful compatible grant, and simultaneous claims are resolved once by the host. Full, incompatible or budget-exhausted operators leave it available to teammates. Sequenced consumption reports can only decrease a player's totals. Cumulative grant snapshots are idempotent and retransmitted until acknowledged, so a dropped grant cannot permanently block later grants. Client grant application enforces loaded-plus-reserve carry caps and signature ownership. Old epochs, duplicate reports, manufactured rounds and stale grants are rejected. Support-cache tombstones cannot be resurrected by delayed packets. `XC` uses the same packet layout and can represent any valid firearm's ammunition with weapon-specific quantity bounds; ordinary emergency generation remains a gameplay rule. Protocol 10 is unchanged and all peers should use this build. Consumption remains locally predicted using the existing combat architecture; this is a finite supply ledger, not a replacement anti-cheat system.
+Emergency relief evaluates the host's authoritative loaded-plus-reserve totals for **every compatible firearm**, including an available signature, sniper or launcher. An empty magazine with reserve rounds, or a useful alternative gun, is not an empty inventory. The director estimates a conservative body-damage budget from these rounds and compares it with nearby living enemy health and armor, remaining objectives, team size and teammate resources. The threshold is bounded to a small engagement, rather than trying to fund every remaining enemy at once. Remote consumption reports older than two seconds cannot trigger a new allocation; the equipped weapon comes from the existing replicated player state.
+
+A sustained shortage can produce one visible emergency crate 3.5-7 metres away, preferring the operator's forward view. Candidate points must be inside the map, on the unlocked side of the current gate, visible, free of solid collision and reachable along the navigation surface. Candidates within 2.5 metres of a living enemy or inside an active or telegraphed hazard's radius plus a margin of 0.8 metres are rejected. A recent pickup delays another allocation; reachable unopened usable loot initially gets a collection opportunity, but cannot indefinitely veto assistance. No kill, ordinary-loot, or stage-transition requirement applies to this path. Supplies remain physical pickups collected with E, rather than silently replenishing inventory.
+
+The current ordinary weapon is preferred. A rare or unsuitable equipped weapon falls back to the issued ordinary primary or the M4. Portions are deliberately modest: M4 30, G22 15, SPAS-12 4, MP7 40, AK-47 30, or Deagle 7 rounds, additionally constrained by the loaded-plus-reserve carry ceiling. Emergency relief never grants sniper, minigun, launcher or signature ammunition. The normal finite per-weapon budget is not renewed; emergency rounds have a separate ledger.
+
+Default limits are eight successful emergency claims per operator and a shared campaign allocation ceiling of `min(24, 12 + 2 Ã— (peak participating operators - 1))`. The allowance does not shrink when a teammate dies or disconnects. There is one outstanding emergency crate for the whole team and an 18-second cooldown after a successful collection. Creating a crate reserves one shared allocation; reconnecting, changing weapons, emptying a magazine or spending the granted rounds does not restore it. Selection prioritizes completely empty players and breaks equal shortages in favor of fewer previous claims. A crate is reserved for its intended operator. If that operator disconnects, is eliminated, moves more than 45 metres away or regains substantial ammunition, the host transfers it to a reachable eligible teammate, or retires it; the shared allocation remains spent. These limits prevent an infinite refill loop, so deliberately exhausting the entire emergency allowance can still exhaust all resources.
+
+Hosts may tune the bounded policy with `emergency perPlayerClaims teamBaseClaims extraClaimsPerTeammate cooldownSeconds pickupGraceSeconds shortageDwellSeconds` in the existing loot configuration. Defaults are `8 12 2 18 8 3`. Invalid rows are rejected atomically; the shared maximum remains 24, personal claims are limited to 1-12, and the cooldown cannot be reduced below ten seconds. Ordinary finite budgets increased modestly for the denser encounters; all rare-weapon budgets and drop quantities remain unchanged.
+
+The host owns cache availability, loot rolls, both supply ledgers and grants. Claimed cache bits and boss milestones only advance; replaying an event cannot reroll its loot. A supply is consumed only after a successful compatible grant, and simultaneous claims are resolved once by the host. Sequenced consumption reports can only decrease a player's totals. Cumulative grant snapshots are idempotent and retransmitted until acknowledged, so a dropped grant cannot permanently block later grants. Client grant application enforces loaded-plus-reserve carry caps and signature ownership. Old epochs, duplicate reports, manufactured rounds and stale grants are rejected. Supply tombstones cannot be resurrected by delayed packets. Extended `XC` snapshots include ground height, emergency status and intended claimant; all peers must use the same current build. Consumption remains locally predicted using the existing combat architecture; this is a bounded supply ledger, not a replacement anti-cheat system.
 
 ## First-person arms
 
@@ -67,21 +77,14 @@ Asset research: [FPS Arms (rigged only), para / OpenGameArt](https://opengameart
 
 ## Validation
 
-Validation runs use the native MinGW C++17 build and actual game code. The Extraction suite exercises fixed-stat isolation, every reloadable weapon with scarce ammunition, positive support-cache placement in the campaign map, finite budgets, duplicate claims and anatomical IK lengths. The UDP integration suite also checks reserve correction, simultaneous pickup claims and cumulative grant replay under packet loss. Native OpenGL captures cover all 14 weapons and representative ADS, sprint, reload, fire, knife and throw poses.
-
-Campaign completion tests use assisted combat and validate state progression, not human difficulty tuning. Physical multi-PC LAN testing and extended human balance playtesting remain outstanding. The external arm rig was researched but was not imported; the shipped arms are the engine-native skinned implementation.
-
-Executed on 2026-10-29:
+The current ammunition and encounter fixtures execute actual game code in the native MinGW C++17 build. Results on 2026-10-29:
 
 | Check | Result |
 | --- | --- |
-| Native C++17 engine build | Passed |
-| Complete regression runner | 1,315 checks passed across all 16 suites |
-| Extraction solo suite (included above) | 117 passed |
-| Extraction real UDP integration | 25 passed |
-| LAN movement and throwable integration | 57 passed |
-| Transport and network extras | 34 + 37 passed |
-| Native OpenGL visual captures | All 14 weapons; ADS, sprint, reload, fire, knife, throw and Blackwater ready poses |
+| Context-aware supply regressions | 39 passed; actual map placement, hazard avoidance, quarter-turn camera direction, exhausted ordinary loot, reserve/reload/fire, eight-claim exhaustion, stage relocation and peak-team allowance |
+| Supply integration over real UDP | 10 passed; remote equipped-weapon choice, physical pickup replication, reserved simultaneous claims, cumulative totals and tombstones under packet loss and duplication |
+| Encounter director regressions | 90 passed; eight seeds across eight sectors, actual navigation and collision, sustained four/eight positioned-participant populations, partial-clear reinforcement, finite Siren summons and living-player caps |
 
-The final Blackwater native capture confirms the M4 issue loadout displays 30 loaded rounds and 60 reserve rounds. Validation logs and captures accompany the local review build.
-The subsequent [rescue update](blackwater-rescue.md) adds host-owned health and permanent elimination; latest full regression count is 1,326, with 128 Extraction solo and 48 Extraction UDP checks.
+The four/eight-participant director scenarios use positioned participants and actual AI/navigation on the campaign map. They reach caps of 20/24 for four participants and 28/28 for eight, holding those populations for 143.5-180.3 simulated seconds without exceeding the limits. They are not eight-client LAN tests. The two-peer supply test uses actual loopback UDP with 12%/10% outgoing loss and 30% duplication during simultaneous claims; only the reserved operator receives the 40 MP7 rounds, and a real reload/fire reduces the authoritative total to 39.
+
+The broader Extraction suite retains the existing fixed-stat, all-weapon reload/fire, finite-loot, rescue, campaign and imported-asset coverage. See [Extraction mode validation](extraction-mode.md) for integrated build and suite results. Campaign completion fixtures use assisted combat and establish state progression rather than human difficulty tuning. Physical multi-PC LAN testing and extended human balance playtesting remain outstanding.

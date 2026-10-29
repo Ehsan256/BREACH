@@ -11,7 +11,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 10;     // Version 10 adds authoritative Blackwater vitals and medicine.
+static const int NET_PROTO = 11;     // Version 11 adds Blackwater attack events, toxic flights and emergency supply metadata.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -124,7 +124,7 @@ struct NetPlayer {
 
 struct NetBot {
     int creature=-1, phase=0, attack=0;
-    float maxhp=0, tx=0, tz=0, recover=0, armor=0, charge=0;
+    float maxhp=0, tx=0, tz=0, recover=0, armor=0, charge=0, recoverMax=0;
     int id = 0, face = 0;
     int zkind = -1;             // -1 soldier, 0 shambler, 1 runner, 2 brute, 3 spitter, 4 tank, 5 exploder, 6 crawler, 7 host, 8 volatile, 9 anchor, 10 teleporter
     int type = 0;               // soldier type (EnemyType in game.h: 0 rifleman, 1 heavy, 2 sniper, 3 rusher, 4 medic, 5 boss); unknown -> rifleman
@@ -150,6 +150,7 @@ struct NetBotRepl {
     void clear() { bots.clear(); tomb.clear(); fresh = haveTick = false; lastTick = 0; }
 };
 std::string netEncodeB(const NetBot& b);
+float netSnapshotAge(float seen); // elapsed wall time in the replica's receive-clock domain
 // Packs `lines` into datagrams of at most maxBytes, each starting with `header` (if any), lines separated by newlines.
 std::vector<std::string> netPackLines(const std::vector<std::string>& lines, const std::string& header, size_t maxBytes = 1000);
 
