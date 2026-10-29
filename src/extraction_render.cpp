@@ -166,7 +166,7 @@ void Game::extractionDrawHud(const Mat4& vp) {
             hud.rect(0,H*.88f,W,H*.12f,{.06f,.005f,.005f,.3f});
             centered(H*.38f,.8f,{1,.45f,.3f,1},"YOU'RE DOWNED / CALL FOR HELP!");
             centered(H*.44f,.65f,white,std::to_string((int)std::ceil(self.bleed))+" SECONDS / TEAMMATE MUST HOLD F");
-            centered(H*.49f,.45f,teal,self.reviver>=0?"BEING REVIVED / "+std::to_string((int)(self.progress*100))+"%":"NO SELF-REVIVE / NO RESPAWNS");
+            centered(H*.49f,.45f,teal,self.reviver>=0?"TIMER PAUSED / BEING REVIVED / "+std::to_string((int)(self.progress*100))+"%":"NO SELF-REVIVE / NO RESPAWNS");
         } else if(self.status==XL_ELIMINATED) {
             centered(H*.33f,.75f,{1,.45f,.3f,1},"PERMANENTLY ELIMINATED");
             std::string name="WAITING FOR SURVIVORS";if(auto* p=net.findById(prt.spec.target))name="SPECTATING "+p->name;

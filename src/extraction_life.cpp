@@ -7,6 +7,9 @@
 const Vec3 EX_MEDICINE[4]={{-27,0,-92},{25,0,-51},{-26,0,-190},{23,0,-299}};
 int exLifeTick(ExLifeSlot& s,const ExLifeRules& r,double now,float dt,int rescuer) {
     if(s.status!=XL_DOWN)return 0;
+    // A validated rescue freezes remaining bleed-out time for this simulation step.
+    // An already expired casualty cannot be recovered by a late hold request.
+    if(rescuer>=0 && now-dt<s.deadline)s.deadline+=dt;
     s.bleed=(float)std::max(0.0,s.deadline-now);
     if(now+1e-6>=s.deadline){s.status=XL_ELIMINATED;s.bleed=s.progress=0;s.reviver=-1;return 2;}
     if(rescuer<0){s.progress=0;s.reviver=-1;return 0;}
@@ -123,7 +126,7 @@ void Game::extractionLifeUpdate(float dt) {
     if(target>=0&&can)pressed['F']=false;
     if(!host) {
         exLife.input-=dt;if(exLife.input<=0){net.sendModeInput("MI V "+std::to_string(ex.epoch)+" "+std::to_string(mine.life)+" "+std::to_string(++exLife.request)+" "+std::to_string(hold)+" "+std::to_string(heal?1:0)+" "+std::to_string(exSessionToken));exLife.input=.1f;}
-        for(auto& s:exLife.slots){if(s.status==XL_DOWN)s.bleed=std::max(0.f,s.bleed-dt);s.age+=dt;s.recovery=std::max(0.f,s.recovery-dt);}
+        for(auto& s:exLife.slots){if(s.status==XL_DOWN&&s.reviver<0)s.bleed=std::max(0.f,s.bleed-dt);s.age+=dt;s.recovery=std::max(0.f,s.recovery-dt);}
         extractionLifeApply();return;
     }
     if(ex.result){extractionLifeApply();return;}

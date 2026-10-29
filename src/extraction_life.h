@@ -1,7 +1,7 @@
 #pragma once
 #include "math.h"
 #include <array>
-// Blackwater only. The deadline is fixed; other survival tuning is host-owned.
+// Blackwater only. Twenty seconds of unassisted bleed-out; tuning is host-owned.
 enum ExLifeStatus { XL_ACTIVE, XL_DOWN, XL_ELIMINATED, XL_ABSENT };
 struct ExLifeRules {
     float reviveSeconds=4, reviveHealth=40, protection=.75f, healSeconds=2.5f, healAmount=35;
@@ -26,5 +26,5 @@ struct ExLifeState {
     bool dirty=true;
 };
 extern const Vec3 EX_MEDICINE[4];
-// Expiry wins ties; holding never pauses the twenty-second deadline.
+// A valid rescue pauses bleed-out. Interruptions resume the remaining time.
 int exLifeTick(ExLifeSlot& s,const ExLifeRules& rules,double now,float dt,int rescuer);

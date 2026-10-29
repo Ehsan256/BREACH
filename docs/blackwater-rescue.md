@@ -1,6 +1,6 @@
 # Blackwater rescue and medical supplies
 
-Blackwater has three player states: active, downed, and permanently eliminated. Lethal damage starts a host-owned twenty-second deadline. Holding F near a casualty takes four seconds and does not pause that deadline. Expiry wins a tie with rescue completion. Interrupting the hold, leaving range, moving away from the rescue position, losing line of sight, disconnecting, or being downed cancels the attempt. One rescuer owns the progress; another starts a new hold.
+Blackwater has three player states: active, downed, and permanently eliminated. Lethal damage starts a host-owned twenty-second bleed-out countdown. Holding F near a casualty takes four seconds and pauses that countdown while the rescue remains valid. A rescue started before expiry can finish after the original twenty seconds. Already eliminated players cannot be rescued. Interrupting the hold, leaving range, moving away from the rescue position, losing line of sight, disconnecting, or being downed cancels the attempt. Cancellation resumes the saved remaining bleed-out time without refilling it. One rescuer owns the progress; another starts a new hold.
 
 A completed rescue restores 40 health, preserves ammunition and inventory, and grants 0.75 seconds of protection. A new life generation rejects delayed environmental damage and interaction requests from the previous life. The recovering player rises for 1.1 seconds before moving or firing; protection ends earlier, so nearby enemies remain dangerous. Another lethal hit can down the recovered player again. There are no automatic or manual respawns during a campaign.
 
@@ -28,7 +28,7 @@ The host reads `assets/extraction/survival.cfg` at the beginning of each attempt
 | `medical_charges` per container | 2 | 1–4 |
 | `carry_limit` | 2 | 1–3 |
 
-Bleed-out is fixed at twenty simulation seconds. Solo pause suspends simulation; LAN pause does not. Existing recovery to at most 35 health after twelve safe seconds now runs on the host, at 1.5 health per second. Enemy damage, encounter schedules and ammunition budgets remain explicit in the existing campaign definitions. No hidden difficulty compensation or additional weapon upgrades are introduced.
+Bleed-out permits twenty simulation seconds without active rescue; valid rescue time does not consume that budget. Solo pause suspends simulation; LAN pause does not. Existing recovery to at most 35 health after twelve safe seconds now runs on the host, at 1.5 health per second. Enemy damage, encounter schedules and ammunition budgets remain explicit in the existing campaign definitions. No hidden difficulty compensation or additional weapon upgrades are introduced.
 
 ## Presentation and asset review
 
@@ -38,8 +38,10 @@ The existing articulated operator model supplies the collapse, folded knees, tor
 
 ## Validation
 
-The Extraction suites include exact deadline/tie rules, rescue cancellation and ownership, host/client downings and revivals, simultaneous downings, explosive/boss damage, medical collection races, healing interruption/completion, eliminated hit rejection, spectator transitions, disconnects, reconnect identity and shared defeat. Real UDP tests run a host and two clients in one process and include packet-loss/duplication scenarios. Native OpenGL fixtures inspect the local downed interface and operator collapse/helping poses.
+The Extraction suites include paused countdown, resumption and late-rescue rules, rescue cancellation and ownership, host/client downings and revivals, simultaneous downings, explosive/boss damage, medical collection races, healing interruption/completion, eliminated hit rejection, spectator transitions, disconnects, reconnect identity and shared defeat. Real UDP tests run a host and two clients in one process and include packet-loss/duplication scenarios. Native OpenGL fixtures inspect the local downed interface and operator collapse/helping poses.
 
 Results are recorded alongside the review build. Separate physical PCs and extended human difficulty/animation playtesting remain outside the available validation. Scripted campaign combat is assisted and does not establish human completion at every difficulty.
 
 Executed on 2026-10-29: native build passed; all 16 regression suites passed (1,326 checks, including 128 Extraction checks); Extraction real UDP integration passed 48 checks; LAN movement/throwable integration passed 57; transport/network extras passed 34 + 37. The local downed HUD and all four operator pose fixtures rendered successfully and were inspected. An earlier zombie soak hit a scheduling spike; the complete idle rerun passed the unchanged 25 ms assertion. The older LAN fixture was updated to tick the new authoritative health owner rather than only changing its mode label.
+
+Timer-pause follow-up (2026-10-29): native rebuild passed; 131 Extraction solo checks and 50 real UDP checks passed. These include a rescue continuing past the original deadline, a paused countdown on both host and client, and cancellation resuming the saved remaining time. The broader regression results above describe the preceding rescue implementation.
