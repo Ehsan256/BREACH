@@ -11,7 +11,7 @@ Choose an operator in Settings or the multiplayer lobby. **J** equips that opera
 
 Damage is before body-part multipliers, range falloff and wave-mode upgrades. The guns trade exceptional output for limited reserve ammunition, recoil or longer reloads. Signature guns are available immediately to their owners in all modes. They are excluded from random shops and challenges that would require another operator's weapon. Normal ammunition supplies and wave upgrades still work.
 
-Changing operator releases an incompatible held weapon. Other operators' signatures cannot be equipped directly, through a buffered switch or through saved classes. Multiplayer peers display the same weapon geometry; all players need protocol version 6 builds.
+Changing operator releases an incompatible held weapon. Other operators' signatures cannot be equipped directly, through a buffered switch or through saved classes. Multiplayer peers display the same weapon geometry; all players need matching builds (currently protocol version 8).
 
 The four reference renders in `assets/operators/weapons/` appear in the arsenal. Their prompts are saved in `PROMPTS.txt`. Actual playable meshes, separate magazines, charging handles, open optic housings, transparent lenses and the belt-feed cover are implemented in `src/models_signature.cpp` and `src/viewmodel.cpp`.
 

@@ -171,6 +171,7 @@ bool Game::upgActive() const {
 
 // New level table for the local player: tops the magazine / reserve up by what the level added, clamps when caps shrink (new run).
 void Game::upgApplyLevels(const UpgLevels& nl) {
+    if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); return; }
     for (int w = 0; w < WEAPON_COUNT; w++) {
         if (nl.lvl[w] == g_upgLocal.lvl[w]) continue;
         int oldMag = upgMagSizeAt(w, g_upgLocal.lvl[w]), newMag = upgMagSizeAt(w, nl.lvl[w]);
@@ -183,6 +184,7 @@ void Game::upgApplyLevels(const UpgLevels& nl) {
 }
 
 void Game::upgGrant(int kind) {
+    if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); return; }
     if (kind == UK_AMMO) {
         for (int i = 0; i < WEAPON_COUNT; i++) {
             weapons[i].reserve = upgMaxReserve(i);
@@ -230,6 +232,7 @@ bool Game::upgBuy(int w, int kind) {
 
 // Host: serve client requests, broadcast level tables (on change and whenever somebody joined). Client: apply the host's answers.
 void Game::upgNetPump() {
+    if(gameMode==MODE_EXTRACTION) { net.evUpg.clear(); g_upgLocal=UpgLevels(); return; }
     { extern void shopNetPump(Game&); shopNetPump(*this); }   // shop.cpp consumes the "UP S ..." lines first
     if (!net.active()) { net.evUpg.clear(); return; }
     if (net.isHost()) {
@@ -269,6 +272,7 @@ void Game::upgNetPump() {
 }
 
 void Game::upgUpdate(float dt) {
+    if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); upg.open=false; return; }
     upg.msgT = std::max(0.0f, upg.msgT - dt);
     upg.pendingT = std::max(0.0f, upg.pendingT - dt);
     upg.flash = std::max(0.0f, upg.flash - dt);

@@ -154,6 +154,7 @@ void Game::enemyFootsteps(Enemy& e) {
 }
 
 void Game::updateEnemies(float dt) {
+    if(gameMode==MODE_EXTRACTION) { extractionEnemies(dt); return; }
     // ground slope along each enemy's facing (two cheap grid lookups, every third tick, near the player only): feeds the leg IK foot plant in models.cpp
     static unsigned slopeTick = 0;
     slopeTick++;
@@ -484,10 +485,21 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
             sep += Vec3(dx / d, 0, dz / d) * w;
         }
     }
-    dir = flatNorm(dir + sep * (e.zombie && e.stuckRun >= 1 && flatDist(e.pos, goal) < 8.0f ? 0.25f : 0.9f));   // a jostled horde walker near its target presses in instead of being steered back out of the queue
+    // A dense ring of allies must not cancel a chaser's forward intent. Keep
+    // lateral separation, but bound the backwards force near melee range.
+    bool pressing=e.zombie&&flatDist(e.pos,goal)<8.f;
+    Vec3 steering=sep*(pressing?.25f:.9f);
+    if(pressing) {float opposing=dot(steering,dir);if(opposing<-.6f)steering+=dir*(-.6f-opposing);}
+    dir=flatNorm(dir+steering);
     if (e.jitterT > 0.0f) {
         e.jitterT -= dt;
         dir = flatNorm(dir * 0.5f + e.jitterDir);
+    }
+    // When the melee ring is full, search around it instead of oscillating in
+    // place behind the front row. Only use this on the same floor with clear LOS.
+    if(pressing&&e.stuckRun>0&&flatDist(e.pos,goal)>3.5f&&std::fabs(goal.y-e.pos.y)<.6f&&lineOfSight(e.pos+Vec3(0,1,0),goal+Vec3(0,1,0))) {
+        Vec3 inward=flatNorm(goal-e.pos),around(-inward.z,0,inward.x);
+        dir=flatNorm(inward*.35f+around);
     }
     if (length2(dir) < 1e-6f) dir = flatNorm(wp - e.pos);
 

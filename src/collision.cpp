@@ -411,6 +411,7 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         const Enemy& e = enemies[i];
         if (!e.alive) continue;
 
+        if(e.creature>=0) { float t,m; if(extractionRay(e,ro,rd,best,t,m)) {best=t;bestIdx=i;bestMult=m;} continue; }
         const float sc = e.scale > 0.05f ? e.scale : 1.0f;      // big enemies (heavy / boss / tank) have scaled hit volumes
         // cheap world-space reject: bounding sphere
         Vec3 mid = e.pos + Vec3(0, 1.0f * sc, 0);

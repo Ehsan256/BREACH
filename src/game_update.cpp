@@ -12,6 +12,7 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    throwReset();
     adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]); reviveNet.reset();   // C12 / C15
     enemies.clear();
     pendingSpawns.clear();
@@ -105,17 +106,18 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    if(gameMode==MODE_EXTRACTION && (!net.active() || net.isHost())) { extern int extractionMapId(); mapIndex=extractionMapId(); hostilesEnabled=true; netMode=0; }
     net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
         if (netChoice == 1) {
-            bool coop = (gameMode == MODE_ZOMBIE) || netMode == 0;
+            bool coop = (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0;
             if (!net.host(25900, coop, mapIndex, playerName)) {
                 menuNotice = net.statusText();
                 menuNoticeT = 4.0f;
                 audio.play(SND_UI, 0.3f);
                 return;
             }
-            net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
+            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
         } else {
             state = ST_MENU;
             if (joinIp.empty()) { lobbyOpen(); return; }   // never auto-join: the player picks a host in the lobby browser
@@ -128,8 +130,8 @@ void Game::deploy() {
         }
     }
     if (net.active()) {
-        gameMode = net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
-        mapIndex = (MapId)clampInt(net.netMap(), 0, MAP_COUNT - 1);
+        gameMode = net.zombieMode()==2 ? MODE_EXTRACTION : net.zombieMode() ? MODE_ZOMBIE : (net.coop() ? MODE_SURVIVAL : MODE_DEATHMATCH);
+        mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
     applyDifficulty();
@@ -154,8 +156,9 @@ void Game::deploy() {
     progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
-    if ((!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
-    if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
+    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
+    if (gameMode == MODE_EXTRACTION) { extractionStart(); }
+    else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
         toSpawn = 0;
         bannerTimer = 4.0f;
@@ -194,6 +197,9 @@ void Game::startWave() {
         first = false;
     }
     wave++;
+    int calibration=gameMode==MODE_SURVIVAL?std::max(wave-10,0)+1:wave;
+    if((gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)&&waveScaling&&calibration>1&&(calibration-1)%5==0)
+        addFeed("AMMUNITION CALIBRATED / DAMAGE MILESTONE / U FOR WEAPON UPGRADES",{.95f,.8f,.35f});
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
         toSpawn = 8 + (int)std::lround(8.0 * (std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 11)) - 1.0)) + 3 * std::max(0, wave - 12);   // x1.15 a wave to wave 12 (~37), then +3 a wave
@@ -241,6 +247,7 @@ void Game::update(float dt) {
         else if (state == ST_DEAD || gameMode == MODE_PRACTICE || waveClear) m = 2;
         else {
             m = 1;
+            if(gameMode==MODE_EXTRACTION && bossHp>0) m=3;
             // tension: grows with the wave number, enemies alive and recent damage taken
             ti = 0.08f + 0.30f * std::min(wave, 10) / 10.0f + 0.45f * std::min(aliveEnemies(), 8) / 8.0f + (player.lastDamage < 2.5f ? 0.15f : 0.0f);
             if (state == ST_PAUSE) ti *= 0.3f;
@@ -260,31 +267,45 @@ void Game::update(float dt) {
         updateFX(dt);
         return;
     }
+    if(gameMode==MODE_EXTRACTION && ex.result) {
+        if(net.active()) { netPushLocal(); net.update(gameTime); netHandleEvents(); if(!net.isHost()) syncNetBots(); }
+        extractionUpdate(dt); updateFX(dt);
+        if(pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
+        return;
+    }
     if (state == ST_PAUSE) {
         updatePause(dt);
         if (net.active()) {
+            netPushLocal();
             net.update(gameTime);
+            spawnShield=std::max(0.0f,spawnShield-dt);
+            netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
+            if(gameMode==MODE_EXTRACTION) { if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
             if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
         }
         return;
     }
     if (state == ST_DEAD) {
         player.deathTimer += dt;
-        player.eye = lerpf(player.eye, 0.35f, std::min(1.0f, dt * 3.0f));
-        player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
+        if(gameMode!=MODE_EXTRACTION) {
+            player.eye = lerpf(player.eye, 0.35f, std::min(1.0f, dt * 3.0f));
+            player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
+        }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
-        progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
+        if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
             net.update(gameTime);
             netHandleEvents();
+            updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);
             if (net.isHost()) netSendBots();
             else syncNetBots();
         }
+        if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
-        if (clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if (gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -312,8 +333,9 @@ void Game::update(float dt) {
         if (net.isHost()) netSendBots();
         else syncNetBots();
     }
+    if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
     updateEnemies(dt);
-    updateSpecials(dt);          // enemy projectiles, acid pools, zombie power-ups, boss tracking (enemy_types.cpp)
+    if(gameMode!=MODE_EXTRACTION) updateSpecials(dt);          // enemy projectiles, acid pools, zombie power-ups, boss tracking (enemy_types.cpp)
     updateGrenades(dt);
     updateCasings(dt);
     updatePickups(dt);
@@ -323,7 +345,7 @@ void Game::update(float dt) {
 
     fovNow = currentFov();      // already smoothed in updateAds so zoom stays in sync with the gun
 
-    if (!net.active() || net.isHost()) {
+    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost())) {
         supplyTimer -= dt;
         if (supplyTimer <= 0.0f) {
             spawnSupplyDrop();
@@ -399,6 +421,7 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
+    if(gameMode==MODE_EXTRACTION)player.rootT=std::max(player.rootT,exLife.slots[extractionLocalId()].recovery);
     if (player.rootT > 0.0f) { ix = iz = 0; player.vel.x = player.vel.z = 0; }   // anchor root: can still look and shoot
 
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
@@ -622,6 +645,13 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(gameMode==MODE_EXTRACTION) {
+        if(!extractionActive(extractionLocalId())||exLife.slots[extractionLocalId()].recovery>0)return;
+        if((keys['H']&&exLife.slots[extractionLocalId()].kits>0)||(keys['F']&&reviveNearIdx()>=0)) {
+            aiming=false;updateViewmodel(dt);return;
+        }
+    }
+    if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
     if (!operatorCanUseWeapon(curWeapon, g_set.skin)) {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
@@ -810,6 +840,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!operatorCanUseWeapon(curWeapon, g_set.skin)) return;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
@@ -897,12 +928,6 @@ void Game::tryFire() {
             const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
             const bool zombieHit = enemies[ei].zombie || enemies[ei].type == ET_BOSS;     // the boss takes damage exactly like any other zombie
             float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
-            if (isHead && zombieHit) {
-                if (curWeapon == 3) hitDmg = ZOMBIE_HEAD_SNIPER;             // sniper / deagle zombie heads are exact: 3000 / 1500
-                else if (curWeapon == 9) hitDmg = ZOMBIE_HEAD_DEAGLE;
-                else hitDmg *= 2.0f;                                                       // other guns: zombie headshots hit twice as hard
-            }
-            if (curWeapon == 0 && adsT > 0.9f && opticNow() == OPT_ACOG) hitDmg *= scopedRifleMul(isHead);   // M4 through its 3x optic
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
             const bool heavyShot = curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
@@ -922,7 +947,7 @@ void Game::tryFire() {
                     Enemy& o = enemies[k];
                     if (k == ei || !o.alive) continue;
                     float d = length((o.pos + Vec3(0, 1.0f, 0)) - end);
-                    if (d >= splashR) continue;
+                    if (d >= splashR || !lineOfSight(end, o.pos + Vec3(0,1,0))) continue;
                     splashBudget--;
                     damageEnemy(o, def.damage * falloff(et) * splashF * (1.0f - d / splashR) * gunDamageMul(), false, o.pos + Vec3(0, 1.0f, 0));
                 }
@@ -956,10 +981,11 @@ void Game::tryFire() {
         g.fuse = 4.0f;
         g.impact = true;
         g.radius = LAUNCHER_RADIUS;
-        g.dmg = LAUNCHER_DMG * 1.3f * 20.0f * gunDamageMul();      // +30 % base gun damage, then x20 launcher buff (6552)
+        g.dmg = LAUNCHER_DMG * gunDamageMul();      // one blast budget, with wave progression only in wave modes
         g.origin = muzzle;
         g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
+        throwSubmit(g);
         grenadesList.push_back(g);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
         for (int i = 0; i < 6; i++) {       // breech smoke
@@ -1007,7 +1033,7 @@ void Game::tryFire() {
         float kick = def.recoil * upgRecoilMul(curWeapon) * 0.012f, pm = 1.0f, ym = 0.0f;
         if (recoilIdleT >= RECOIL_RESET_T) recoilShot = 0;
         recoilPatternStep(curWeapon, recoilShot, pm, ym);
-        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
+        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((gameMode!=MODE_EXTRACTION && w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
         player.recoilPitch += k * pm;
         player.recoilYaw += k * ym;
         recoilShot++;
@@ -1093,6 +1119,7 @@ void Game::throwGrenade() {
     } else {
         g.dmg = 0.0f; g.selfDmg = 0.0f;
     }
+    throwSubmit(g);
     grenadesList.push_back(g);
     cooking = false; cookT = 0;
     audio.play(SND_KNIFE, 0.42f, -0.25f);
@@ -1150,6 +1177,7 @@ void Game::flashBang(const Vec3& pos) {
         fx.ps.push_back(p);
     }
     alertEnemies(pos, 40.0f);
+    if(throwEffectsOnly)return; // exposure and AI blindness are resolved once by the host
     // the player
     Vec3 eye = cameraPos();
     Vec3 to = eye - pos;
@@ -1198,6 +1226,7 @@ void Game::updateSmoke(float dt) {
 }
 
 void Game::detonateGrenade(Grenade& g) {
+    if(net.active() && !throwEffectsOnly){throwDetonate(g);return;}
     g.alive = false;
     if (g.owner == 1) { extern void enemyGrenadeDetonate(Game&, Grenade&); enemyGrenadeDetonate(*this, g); return; }   // soldier grenade (enemy_grenade.cpp)
     if (g.type == GT_FLASH) { flashBang(g.pos); return; }
@@ -1257,6 +1286,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
+    if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
     cancelReload();
@@ -1308,7 +1338,7 @@ void Game::meleeStrike() {
     Vec3 ro = cameraPos();
     const float reach = katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
     const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
-    const float baseDmg = katana ? 240.0f : 220.0f;
+    const float baseDmg = katana ? 85.0f : 55.0f;
     const float halfCos = std::cos(deg2rad(stage == 2 ? 65.0f : 55.0f));
 
     struct Hit { int idx; float dist; };
@@ -1840,7 +1870,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
         float pm = playerMaxDmg >= 0.0f ? playerMaxDmg : maxDmg * (58.0f / 165.0f);
         damagePlayer(pm * (1.0f - pd / pr), pos);
     }
-    if (pd < pr && pd > 0.5f && state == ST_PLAY) {                  // blast shove: away from the centre, a little up
+    if (pd < pr && pd > 0.5f && state == ST_PLAY && !throwEffectsOnly) {                  // blast shove: away from the centre, a little up
         float k = 1.0f - pd / pr;
         Vec3 away = player.pos - pos;
         away.y = 0.0f;
@@ -1856,6 +1886,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee) {
+    if(e.creature>=0) { extractionDamage(e,dmg,head,hitPos); return; }
     if (!e.alive) return;
     // LAN: the host applies armor / insta-kill to the raw hit. Melee ignores armor, so send the
     // pre-scaled number (armorMul is deterministic for a replicated enemy type) and the host's
@@ -1897,7 +1928,8 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 }
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
-    if (state != ST_PLAY || player.health <= 0) return;
+    if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),dmg,source);return;}
+    if ((state != ST_PLAY && !(state==ST_PAUSE && net.active())) || player.health <= 0) return;
     if (spawnShield > 0.0f) return;     // 5 s spawn immunity
     const float raw = dmg;
     if (player.armor > 0.0f) {          // armor vest: soaks ARMOR_ABSORB of the hit, 1 vest point per damage point, until depleted
@@ -1916,6 +1948,7 @@ void Game::damagePlayer(float dmg, const Vec3& source) {
 }
 
 void Game::killPlayer() {
+    if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),1000,player.pos);return;}
     if (state == ST_DEAD) return;
     player.health = 0;
     player.rootT = 0.0f;
@@ -1952,11 +1985,15 @@ static float segSegDist2(const Vec3& p1, const Vec3& q1, const Vec3& p2, const V
     return length2(c1 - c2);
 }
 
-void Game::updateGrenades(float dt) {
-    updateSmoke(dt);                                      // B12 smoke volumes age out
-    for (auto& e : enemies) if (e.blindT > 0.0f) e.blindT = std::max(0.0f, e.blindT - dt);   // B11 flash blindness
+void Game::updateGrenadesStep(float dt) {
     for (auto& g : grenadesList) {
         if (!g.alive) continue;
+        g.netAge+=dt;
+        auto bounce=[&](float gain){
+            if(net.active() && g.netAge<.10f)return;g.netAge=0;
+            audio.playAt(SND_BOUNCE,g.pos,cameraPos(),cameraRight(),gain);
+            if(net.isHost()){char b[144];snprintf(b,sizeof b,"TB %d %d %d %.3f %.3f %.3f",throwEpoch,g.throwId,++g.throwSeq,g.pos.x,g.pos.y,g.pos.z);net.sendThrowable(b,false);}
+        };
         g.fuse -= dt;
         Vec3 prev = g.pos;
         g.vel.y -= (g.impact ? 11.0f : 15.0f) * dt;
@@ -1979,7 +2016,11 @@ void Game::updateGrenades(float dt) {
                     if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
                 }
             }
+            if(!boom && net.active())for(auto& p:net.players())if(p.alive && p.id!=g.throwOwner && net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
+                Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,1.8f,0))<.3f){boom=true;at=g.pos;break;}
+            }
             if (boom && g.armDist > 0.0f && length(at - g.origin) < g.armDist) {
+                if(net.active()){g.pos=at;throwDetonate(g,true);continue;}
                 // not armed yet (M320: 3 m): the round thumps off and does nothing
                 g.alive = false;
                 audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f);
@@ -1995,12 +2036,14 @@ void Game::updateGrenades(float dt) {
                 continue;
             }
             if (boom || g.fuse <= 0.0f) {
+                if(net.active()){g.pos=boom?at:g.pos;throwDetonate(g);continue;}
                 g.alive = false;
                 explodeIsLauncher = true;
                 explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
                 explodeIsLauncher = false;
                 continue;
             }
+            if(net.active() && rnd01()>dt*60)continue; // keep LAN trail density independent of physics substeps
             Particle p;     // smoke trail
             p.pos = g.pos; p.vel = Vec3(rndRange(-0.2f, 0.2f), rndRange(0.0f, 0.4f), rndRange(-0.2f, 0.2f));
             p.color = Vec3(0.55f, 0.55f, 0.55f);
@@ -2010,6 +2053,11 @@ void Game::updateGrenades(float dt) {
             continue;
         }
 
+        Vec3 sweep=g.pos-prev;float travel=length(sweep),hit=0;Vec3 normal;
+        if(net.active() && travel>.001f && rayWorld(prev,sweep/travel,travel+.12f,hit,normal) && dot(g.vel,normal)<-.1f) {
+            g.pos=prev+sweep/travel*std::max(0.0f,hit-.13f);g.vel=(g.vel-normal*(1.45f*dot(g.vel,normal)))*.72f;
+            if(length2(g.vel)>1)bounce(.35f);
+        }
         float floorY = groundHeightAt(g.pos.x, g.pos.z, 0.12f, g.pos.y + 0.3f, 0.6f) + 0.12f;     // stairs, ramps and upper floors, not just y = 0
         if (g.pos.y < floorY) {
             g.pos.y = floorY;
@@ -2017,7 +2065,7 @@ void Game::updateGrenades(float dt) {
                 g.vel.y *= -0.38f;
                 g.vel.x *= 0.62f;
                 g.vel.z *= 0.62f;
-                audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.55f);
+                bounce(.55f);
             } else {
                 g.vel.y = 0;
                 g.vel.x *= std::exp(-2.2f * dt); g.vel.z *= std::exp(-2.2f * dt);      // rolls to a stop instead of skating
@@ -2039,7 +2087,7 @@ void Game::updateGrenades(float dt) {
                 else if (m == pz1) { g.pos.z = b.mn.z - 0.12f; g.vel.z *= -0.45f; }
                 else { g.pos.z = b.mx.z + 0.12f; g.vel.z *= -0.45f; }
                 g.vel *= 0.72f;
-                if (length2(g.vel) > 1.0f) audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.35f);
+                if (length2(g.vel) > 1.0f) bounce(.35f);
             }
         }
 
@@ -2092,6 +2140,7 @@ void Game::updateCasings(float dt) {
 }
 
 void Game::updatePickups(float dt) {
+    if(gameMode==MODE_EXTRACTION) { pickups.clear(); return; } // Campaign caches are authoritative and finite.
     for (auto& p : pickups) {
         p.life -= dt;
         p.phase += dt * 2.0f;
@@ -2174,6 +2223,7 @@ void Game::updateFX(float dt) {
 }
 
 void Game::updateWaves(float dt) {
+    if(gameMode==MODE_EXTRACTION) return;
     if ((demo && gameMode != MODE_ZOMBIE) || !hostilesEnabled || gameMode == MODE_PRACTICE) return;
     if (net.active() && !net.isHost()) return;
 

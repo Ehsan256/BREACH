@@ -9,11 +9,10 @@
 #include <algorithm>
 #include <cmath>
 namespace zbal {
-// ENEMY HP vs GUN DAMAGE: one model. S(w) is the enemy health multiplier relative to wave 1 (tapering growth), D(w) the intended
-// "a bit more ammo per kill" drift, and G(w) = S(w) / D(w) the wave-based gun multiplier, so guns can never fall behind or run away from the zombies.
-// Body shots to kill with unupgraded guns therefore scale only with D(w): 1 + 0.06 (w - 1), up to DRIFT_CAP_WAVE.
-// D(w) stops growing at DRIFT_CAP_WAVE (30: where the score tier and shop level caps are typically reached) and holds flat forever after.
-// Past that wave G(w) grows at exactly S(w)'s (tapering) rate, so a fully-upgraded player's STK stays flat instead of climbing without end.
+// Enemy durability grows every wave. Weapon damage calibrates only at five-wave
+// milestones, using that milestone's health scale and bounded ammunition-cost
+// drift. Pressure rises between upgrades without increasing every gun statistic.
+// Score and purchased upgrades remain bounded and preserve weapon identity.
 constexpr int DRIFT_CAP_WAVE = 30;
 inline float enemyHpScale(int w) {
     w = std::max(w, 1);
@@ -23,7 +22,9 @@ inline float enemyHpScale(int w) {
     return std::pow(1.15f, (float)a) * std::pow(1.07f, (float)b) * std::pow(1.03f, (float)std::min(c, 200));
 }
 inline float gunDrift(int w) { return 1.0f + 0.06f * (float)std::min(std::max(w, 1) - 1, DRIFT_CAP_WAVE - 1); }
-inline float gunWaveScale(int w) { return enemyHpScale(w) / gunDrift(w); }
+// Ammunition calibration arrives every five waves; no per-wave stat drift.
+inline int gunMilestone(int w) { return 1 + std::max(0,w-1)/5*5; }
+inline float gunWaveScale(int w) { int m=gunMilestone(w); return enemyHpScale(m) / gunDrift(m); }
 
 // SCORE TIERS: bounded bonus on top of the wave scale. Tier n needs 4000 * n^1.35 run score (x the difficulty pace), each adds +5 % of base damage.
 constexpr int   GUN_TIER_CAP = 20;
@@ -40,7 +41,7 @@ inline float capBodyShot(float dmg, float maxHealth, bool head, bool heavyShot, 
 }
 
 constexpr int   BOSS_EVERY = 5;
-constexpr float BOSS_BASE_HP = 10000.0f;      // the first boss of a run on wave 1 would have exactly this health; spawnBoss/spawnZombieBoss scale it by enemyHpScale(wave) so the boss tracks gun growth like every other enemy and stays ahead of trash
+constexpr float BOSS_BASE_HP = 2400.0f;      // the first boss of a run on wave 1 would have exactly this health; spawnBoss/spawnZombieBoss scale it by enemyHpScale(wave) so the boss tracks gun growth like every other enemy and stays ahead of trash
 constexpr float BOSS_HIT_DMG = 25.0f;         // the first boss of a run deals exactly this per connecting attack
 constexpr float BOSS_TIER_MUL = 1.25f;        // every later boss: +25 % health, hit damage, speed and fire rate (compounding)
 constexpr float SLAM_WINDUP = 0.9f, SLAM_DMG = BOSS_HIT_DMG, SLAM_RADIUS = 7.0f, SLAM_EDGE_FALLOFF = 0.6f;   // damage falls to (1 - falloff) at the rim

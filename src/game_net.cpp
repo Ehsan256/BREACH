@@ -16,6 +16,7 @@ static std::string num(int v) {
 }
 
 void Game::respawnPlayer() {
+    if(gameMode==MODE_EXTRACTION)return;
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     player.health = 100;
     spawnShield = 5.0f;
@@ -69,9 +70,11 @@ void Game::netHandleEvents() {
     netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
+    throwPump();
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
 
     for (auto& hb : net.evHitBots) {
+        if(gameMode==MODE_EXTRACTION&&!extractionActive(hb.shooter))continue;
         int idx = -1;
         for (size_t i = 0; i < enemies.size(); i++) {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
@@ -85,7 +88,16 @@ void Game::netHandleEvents() {
             NetPlayer* shooterP = net.findById(hb.shooter);
             hfx.shooter = shooterP ? shooterP->name : std::string();       // kill feed credit (hud_fx.cpp)
             hfx.shooterWeapon = shooterP ? shooterP->weapon : -1;
-            damageEnemy(enemies[idx], hb.dmg, hb.head, hp);
+            float damage=hb.dmg;
+            if(gameMode==MODE_EXTRACTION) {
+                int w=shooterP?clampInt(shooterP->weapon,0,WEAPON_COUNT-1):0;
+                // Existing hit transport carries predicted damage. Cap it to fixed
+                // campaign stats so stale wave upgrades cannot cross a mode boundary.
+                float ceiling=std::max(55.f,WEAPONS[w].damage*(hb.head?WEAPONS[w].headMul:1.5f));
+                if(w==4)ceiling=170;
+                damage=std::min(damage,ceiling);
+            }
+            damageEnemy(enemies[idx], damage, hb.head, hp);
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;
@@ -107,7 +119,7 @@ void Game::netHandleEvents() {
     net.evHitBots.clear();
     net.evHitPlayers.clear();
     for (auto& d : net.evDamage) {
-        damagePlayer(d.dmg, Vec3(d.sx, 0, d.sz));
+        if(gameMode!=MODE_EXTRACTION)damagePlayer(d.dmg, Vec3(d.sx, 0, d.sz));
     }
     net.evDamage.clear();
 }
@@ -229,11 +241,11 @@ void Game::netMatchClient() {
     if (!net.repMatchFresh) return;
     net.repMatchFresh = false;
     const NetMatch& m = net.repMatch;
-    if (m.mode != (int)gameMode) gameMode = m.mode;
+    if (m.mode>=0 && m.mode<MODE_COUNT && m.mode != (int)gameMode) gameMode = m.mode;
     if (m.diff != (int)difficulty) { difficulty = m.diff; applyDifficulty(); }
     wave = m.wave; toSpawn = m.toSpawn; waveClear = m.clear != 0; waveClearTimer = m.clearT / 10.0f;
     bossPending = m.boss != 0; matchOver = m.over != 0; killGoal = m.killGoal;
-    if (net.coop()) { score = m.score; kills = m.kills; }          // team totals belong to the host
+    if (net.coop() && gameMode!=MODE_EXTRACTION) { score = m.score; kills = m.kills; }          // team totals belong to the host
     hfx.runT0 = gameTime - m.elapsed / 10.0f;
     if (m.wave != prevWave && prevWave >= 0 && m.wave > 0) bannerTimer = 4.0f;
     if (m.clear && prevClear == 0) bannerTimer = 4.0f;
@@ -257,6 +269,7 @@ void Game::netSendBots() {
     for (auto& e : enemies) {
         if (!e.alive && e.deathTime > 3.0f) continue;       // old corpses are no longer listed (clients age them out themselves)
         NetBot b;
+        b.creature=e.creature;b.phase=e.exPhase;b.attack=e.atkKind;b.maxhp=e.maxHealth;b.tx=e.atkAim.x;b.tz=e.atkAim.z;b.recover=e.exRecover;b.armor=e.exArmor;b.charge=e.chargeT;
         b.id = e.netId;
         b.face = e.faceId;
         b.x = e.pos.x;
@@ -306,6 +319,8 @@ void Game::syncNetBots() {
             idx = (int)enemies.size() - 1;
         }
         Enemy& e = enemies[idx];
+        e.creature=b.creature;
+        if(e.creature>=0) {e.exPhase=b.phase;e.atkKind=b.attack;e.maxHealth=b.maxhp;e.atkAim={b.tx,0,b.tz};e.exRecover=b.recover;e.exArmor=b.armor;e.chargeT=b.charge;e.scale=EX_CREATURES[e.creature].scale;}
         float dx = b.x - e.pos.x, dz = b.z - e.pos.z;
         if (dx * dx + dz * dz > 9.0f) e.pos = Vec3(b.x, b.y, b.z);
         else {
@@ -322,11 +337,11 @@ void Game::syncNetBots() {
         if (!e.zombie && e.type == ET_BOSS && b.tele >= 2.0f) { e.atkKind = b.tele >= 4.0f ? 4 : 3; e.tele = b.tele - (b.tele >= 4.0f ? 4.0f : 2.0f); }
         else { e.tele = b.tele; if (!e.zombie && e.type == ET_BOSS) e.atkKind = 0; }
         if (!e.zombie && (e.type == ET_RIFLEMAN || e.type == ET_HEAVY || e.type == ET_MEDIC)) e.animThrowT = e.tele > 0.0f ? 0.95f * (1.0f - e.tele * 0.78f) : std::max(0.0f, e.animThrowT - std::min(frameTime, 0.1f));   // grenade throw pose (enemy_grenade.cpp): tele is the wind-up progress
-        if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
+        if (e.alive && !b.alive) { e.deathTime = 0.0f; e.deathLift = e.creature>=0 ? 0 : enemyRestSink(e); }     // (clients: lie on the gear instead of sinking in)
         e.alive = b.alive;
         e.faceId = b.face;
         e.muzzleFlash = b.muzzle;
-        if (e.alive) e.walkPhase += 0.35f;
+        if (e.alive && e.creature<0) e.walkPhase += 0.35f;
         if (e.alive && e.zombie) {           // melee strikes are not in the 10 Hz snapshot: derive them from the synced position (close to the local player = swinging at the host cadence)
             e.attackT -= std::min(frameTime, 0.1f);
             e.swingT = std::max(0.0f, e.swingT - std::min(frameTime, 0.1f));
@@ -364,10 +379,12 @@ void Game::drawNetPlayers() {
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
-    static std::unordered_map<int, Enemy> animState;
+    if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first))it=remoteAnimations.erase(it);else ++it;
     for (auto& p : net.players()) {
         if (p.local) continue;
-        Enemy& tmp = animState[p.id];
+        Enemy& tmp = remoteAnimations[p.id];
+        if(length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8)tmp=Enemy();
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;
@@ -383,6 +400,16 @@ void Game::drawNetPlayers() {
             tmp.animStepsHeard = tmp.animSteps;
             if (p.alive && length2(tmp.pos - player.pos) < 25.0f * 25.0f)
                 audio.playAt(SND_ENEMY_STEP, tmp.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), 0.2f, 0.95f + 0.1f * hashf((unsigned)(tmp.animSteps * 17 + p.id)));
+        }
+        if(gameMode==MODE_EXTRACTION&&p.id>0&&p.id<32) {
+            auto& life=exLife.slots[p.id];if(!life.present)continue;
+            tmp.rescuePose=life.status==XL_DOWN||life.status==XL_ELIMINATED?smoothstepf(0,1.15f,life.age):smoothstepf(0,1.1f,life.recovery);
+            if(tmp.rescuePose>0){tmp.pos=life.pos;tmp.yaw=p.rYaw+std::atan2(std::sin(life.yaw-p.rYaw),std::cos(life.yaw-p.rYaw))*tmp.rescuePose;tmp.deathKind=0;tmp.deathTilt=life.tilt;tmp.deathLift=life.lift;}
+            bool helping=false;Vec3 target;
+            for(auto& other:exLife.slots)if(other.present&&other.status==XL_DOWN&&other.reviver==p.id){helping=true;target=other.pos;}
+            tmp.rescueHelp=lerpf(tmp.rescueHelp,helping?1.f:0.f,1-std::exp(-frameTime*7));
+            if(helping){tmp.atkAim=target+Vec3(0,.35f,0);Vec3 d=target-tmp.pos;float yaw=std::atan2(-d.x,-d.z);tmp.yaw+=std::atan2(std::sin(yaw-tmp.yaw),std::cos(yaw-tmp.yaw))*tmp.rescueHelp;}
+            tmp.animCrouch=std::max(tmp.animCrouch,tmp.rescueHelp);tmp.animAim*=1-tmp.rescueHelp;
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);
         applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin

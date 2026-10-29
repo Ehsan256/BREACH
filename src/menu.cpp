@@ -24,6 +24,7 @@ enum RowId {
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET, RID_VMPRESET, RID_VMOFFX, RID_VMOFFY, RID_VMOFFZ,   // C10 C12 C13 I6 G14 G15
     RID_CONFIRM_YES, RID_CONFIRM_NO,   // I10
+    RID_EXTRACTION,
     RID_PROFILE,                       // main menu PROFILE page (prog_ui.cpp)
     RID_KEY0 = 100
 };
@@ -245,12 +246,12 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     switch (mu.page) {
         case PG_PLAY:
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE);
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
-            add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE);
+            add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
@@ -261,7 +262,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if (netChoice == 2) av = joinIp.empty() ? "AUTO - SEARCH THE LAN" : joinIp + (((int)(gameTime * 2.0f) % 2) && mu.row == 2 ? "_" : "");
             add(RID_ADDR, "HOST ADDRESS", av, KIND_TEXT, 0, netChoice == 2);
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE);
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
@@ -276,6 +277,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;   // handled above
         default:
             add(RID_PLAY, "PLAY", "", KIND_BUTTON);
+            add(RID_EXTRACTION, "Extraction Mode", "", KIND_BUTTON);
             add(RID_ARSENAL, "ARSENAL", "", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "", KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "", KIND_BUTTON);
@@ -301,8 +303,8 @@ void Game::menuSetRole(int role) {
     net.leave();
     netAutoDeploy = false;
     if (role == 1) {
-        net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
-        net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
+        net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
+        net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
         menuNotice = "HOSTING ON UDP 25900 - PRESS ENTER OR DEPLOY WHEN READY";
         menuNoticeT = 6.0f;
     } else if (role == 2) {
@@ -330,14 +332,17 @@ void Game::menuAdjust(int id, int dir) {
     if (dir == 0) return;
     auto rehost = [&]() {
         if (net.isHost()) {
-            net.host(25900, (gameMode == MODE_ZOMBIE) || netMode == 0, mapIndex, playerName);
-            net.setZombieMode(gameMode == MODE_ZOMBIE ? 1 : 0);
+            net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);
+            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
         }
     };
     bool click = true;
     switch (id) {
-        case RID_MODE: gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT); rehost(); break;
+        case RID_MODE: gameMode = (GameMode)(((int)gameMode + dir + MODE_COUNT) % MODE_COUNT);
+            if(gameMode==MODE_EXTRACTION){extern int extractionMapId();mapIndex=extractionMapId();netMode=0;hostilesEnabled=true;}
+            else {extern int extractionMapId();if(mapIndex==extractionMapId())mapIndex=0;} rehost(); break;
         case RID_MAP:
+            if(gameMode==MODE_EXTRACTION)break;
             mapIndex = (MapId)mapMenuStep((int)mapIndex, dir);
             buildLevel();
             rehost();
@@ -348,9 +353,9 @@ void Game::menuAdjust(int id, int dir) {
             else startWeapon=startWeapon<0 ? signatureWeapon(g_set.skin) : (startWeapon==0?-1:nextOperatorWeapon(startWeapon,-1,g_set.skin));
             g_set.primary=startWeapon; g_setDirty=true; break;
         case RID_DIFF: difficulty = (Difficulty)(((int)difficulty + dir + DIFF_COUNT) % DIFF_COUNT); break;
-        case RID_HOSTILES: hostilesEnabled = !hostilesEnabled; break;
+        case RID_HOSTILES: if(gameMode==MODE_EXTRACTION)break;hostilesEnabled = !hostilesEnabled; break;
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
-        case RID_LANMODE: netMode = 1 - netMode; rehost(); break;
+        case RID_LANMODE: if(gameMode==MODE_EXTRACTION)break;netMode = 1 - netMode; rehost(); break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
@@ -430,6 +435,10 @@ void Game::menuActivate(int id) {
             mu.operatorChoosing = true; mu.operatorChoice = g_set.skin;
             snd(SND_UI_CLICK, .5f);
             return;
+        case RID_EXTRACTION:
+            netChoice=0;net.leave();netAutoDeploy=false;gameMode=MODE_EXTRACTION;netMode=0;hostilesEnabled=true;
+            {extern int extractionMapId();mapIndex=extractionMapId();}
+            menuGo(PG_PLAY);snd(SND_UI_CLICK,.6f);break;
         case RID_PLAY:
             netChoice = 0; net.leave(); netAutoDeploy = false;
             menuGo(PG_PLAY);
@@ -1009,6 +1018,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_SETTINGS: desc = "CONTROLS, AUDIO, VIDEO AND GAMEPLAY OPTIONS"; break;
         case RID_PROFILE: desc = "LEVEL, STATS, CHALLENGES, CUSTOM CLASSES AND COSMETICS"; break;
         case RID_ARSENAL: desc = "BROWSE THE TEN WEAPONS AND CHOOSE WHAT YOU DEPLOY WITH"; break;
+        case RID_EXTRACTION: desc = "BLACKWATER QUARANTINE - SOLO OR LAN CO-OP HORROR CAMPAIGN"; break;
         case RID_QUIT: desc = "EXIT TO DESKTOP"; break;
         case RID_MODE: desc = MODE_DESC[(int)gameMode]; break;
         case RID_MAP: desc = "SELECT THE BATTLEFIELD - CLIMATE AND COVER CHANGE"; break;

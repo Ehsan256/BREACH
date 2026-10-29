@@ -34,7 +34,7 @@ if (Test-Path $strip) {
 # Runtime artwork, materials and sound.
 $assetsOut = Join-Path $pkg "assets"
 New-Item -ItemType Directory -Force -Path $assetsOut | Out-Null
-foreach ($d in @("brand", "pbr", "sfx", "operators")) {
+foreach ($d in @("brand", "pbr", "sfx", "operators", "extraction")) {
     $src = Join-Path $root "assets\$d"
     if (Test-Path $src) { Copy-Item $src (Join-Path $assetsOut $d) -Recurse }
 }
@@ -84,6 +84,7 @@ DEFAULT CONTROLS (all rebindable in Settings > Controls)
 
 MENU
   Play        solo match (mode, map, start weapon, difficulty)
+  Extraction Mode  Blackwater Quarantine campaign, solo or LAN co-op
   Multiplayer host or join a LAN match (leave the address empty to auto-find a host)
   Settings    controls, audio, video, gameplay
   Keyboard: arrows or W/S select, A/D or arrows change, Enter confirm, Esc back. The mouse works too.
@@ -94,10 +95,17 @@ LAN PLAY / FIREWALL
   If auto-discovery finds nothing, type the host's IPv4 address in Multiplayer > Join.
 
 COMMAND LINE (optional)
-  --map 0-2  --mode 0-3  --diff 0-3  --weapon 0-9  --quality 0-2  --net host|join  --ip <addr>
+  --map 0-22  --mode 0-4  --extraction  --diff 0-3  --weapon 0-13  --quality 0-3  --net host|join  --ip <addr>
   --noscale  --scale 0.4-1.0  --mute  --menu
 
+EXTRACTION
+  Hold E at the field radio, terminals and caches. Follow the amber lamps.
+  F toggles the flashlight; hold F near a downed teammate to revive.
+  Clear three containment bosses, call rescue, defend, then board together.
+  For LAN co-op, host with MODE: EXTRACTION MODE. All PCs need this same build.
+
 THIRD-PARTY CONTENT AND LICENSES
+  assets\extraction\ Poly Haven materials, CC0 1.0 (see assets\extraction\LICENSES.txt)
   assets\pbr\      ambientCG textures, CC0 1.0 public domain (see assets\pbr\LICENSES.txt)
   stb_image        public domain (Sean Barrett), compiled into the engine
   assets\sfx\      gun / footstep / explosion recordings from OpenGameArt, all CC0 (see assets\sfx\LICENSES.txt);

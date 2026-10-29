@@ -286,19 +286,21 @@ int runNetxTests() {
         std::vector<RdvReply> out;
         t.onPacket("10.0.0.5:4000", rdvEncodeReg(NET_PROTO, 2, 8, 1, 4, "ALPHA GAME").c_str(), 100.0, out);
         t.onPacket("10.0.0.6:4001", rdvEncodeReg(NET_PROTO + 1, 2, 8, 0, 4, "OLD").c_str(), 100.0, out);      // wrong protocol: ignored
-        t.onPacket("10.0.0.9:5000", "RVLIST 5", 101.0, out);
+        const std::string listRequest="RVLIST "+std::to_string(NET_PROTO);
+        const std::string connectRequest="RVCON "+std::to_string(NET_PROTO)+" ";
+        t.onPacket("10.0.0.9:5000", listRequest.c_str(), 101.0, out);
         bool list = t.hosts.size() == 1 && out.size() == 2 && out[0].data.find("RVH 10.0.0.5:4000 2 8 1 4 ALPHA GAME") == 0 && out[1].data == "RVEND 1";
         out.clear();
-        t.onPacket("10.0.0.9:5000", "RVCON 5 10.0.0.5:4000", 102.0, out);
+        t.onPacket("10.0.0.9:5000", (connectRequest+"10.0.0.5:4000").c_str(), 102.0, out);
         bool punch = out.size() == 2 && out[0].to == "10.0.0.5:4000" && out[0].data == "RVPUNCH 10.0.0.9:5000" && out[1].to == "10.0.0.9:5000" && out[1].data == "RVPUNCH 10.0.0.5:4000";
         out.clear();
-        t.onPacket("10.0.0.9:5000", "RVCON 5 10.9.9.9:1", 103.0, out);
+        t.onPacket("10.0.0.9:5000", (connectRequest+"10.9.9.9:1").c_str(), 103.0, out);
         bool none = out.size() == 1 && out[0].data == "RVERR nohost";
         out.clear();
-        t.onPacket("10.0.0.9:5000", "RVLIST 5", 140.0, out);       // 40 s later the registration (TTL 30 s) is gone
+        t.onPacket("10.0.0.9:5000", listRequest.c_str(), 140.0, out);       // 40 s later the registration (TTL 30 s) is gone
         bool ttl = t.hosts.empty() && out.size() == 1 && out[0].data == "RVEND 0";
         out.clear();
-        for (int i = 0; i < 60; i++) t.onPacket("10.0.0.77:1", "RVLIST 5", 200.0, out);
+        for (int i = 0; i < 60; i++) t.onPacket("10.0.0.77:1", listRequest.c_str(), 200.0, out);
         bool rate = out.size() <= 40 && t.dropped >= 30;            // 20 packets / s / IP
         RdvEntry e; int pr;
         bool wire = rdvDecodeReg(rdvEncodeReg(5, 3, 8, 0, 11, "A B|C").c_str(), pr, e) && e.name == "A BC" && e.players == 3 && !rdvDecodeReg("RVREG 5 99 8 0 1 x", pr, e);

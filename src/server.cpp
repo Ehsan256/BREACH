@@ -168,12 +168,13 @@ void serverInit(Game& G) {
 }
 
 void ServerImpl::hostOnMap(Game& G, int map) {
+    if(G.gameMode==MODE_EXTRACTION){extern int extractionMapId();map=extractionMapId();}
     G.mapIndex = (MapId)clampInt(map, 0, mapDefCount() - 1);
     G.netChoice = 1;
     G.net.leave();
-    bool coop = (G.gameMode == MODE_ZOMBIE) || G.netMode == 0;
+    bool coop = (G.gameMode == MODE_ZOMBIE || G.gameMode == MODE_EXTRACTION) || G.netMode == 0;
     if (!G.net.host(C.port, coop, G.mapIndex, G.playerName)) { sayf("CANNOT HOST on udp %d: %s", C.port, G.net.statusText().c_str()); s_quit = true; return; }
-    G.net.setZombieMode(G.gameMode == MODE_ZOMBIE ? 1 : 0);
+    G.net.setZombieMode(G.gameMode == MODE_EXTRACTION ? 2 : G.gameMode == MODE_ZOMBIE ? 1 : 0);
     G.net.setPassword(C.password);
     G.net.setMaxPlayers(C.maxPlayers);
     G.net.lobbyCtl.maps = C.rotation;
@@ -244,6 +245,7 @@ void serverTick(Game& G, float dt) {
         LeaveCriticalSection(&s_cs);
         ServerImpl::runCommand(G, l);
     }
+    if(G.gameMode==MODE_EXTRACTION) return; // campaign owns its end state; never rotate arenas mid-mission
     if (G.state == ST_DEAD && G.player.deathTimer > RESPAWN_WAIT) G.respawnPlayer();     // the host seat is idle: never block the match on it
     G.net.lobbyCtl.setReady(1, true);
     s_phaseT += dt;

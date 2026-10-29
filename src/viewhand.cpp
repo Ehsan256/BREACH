@@ -38,7 +38,8 @@ struct SideData {
     Mesh mesh;
 };
 SideData g_side[2];
-Mesh g_sleeve;
+struct ArmMesh { Mesh mesh; std::vector<Vertex> rest, out; };
+ArmMesh g_arm[2];
 GLuint g_gloveTex = 0;
 Mat4 g_invBind[2][NBONES];
 
@@ -287,24 +288,25 @@ void ViewHands::build() {
     built = true;
     buildSide(0);
     buildSide(1);
-    // forearm sleeve: a camo tube that extends from the wrist along -Y (toward the elbow, which is off screen)
-    MeshBuilder mb;
-    const Vec3 cam(0.62f, 0.66f, 0.58f);
-    struct SR { float t, a, sh; };
-    const SR sr[] = {{0.006f, 0.0250f, 0.40f}, {0.020f, 0.0305f, 0.40f}, {0.040f, 0.0335f, 0.40f}, {0.052f, 0.0345f, 1.0f}, {0.110f, 0.0400f, 0.95f}, {0.170f, 0.0455f, 1.0f},
-                     {0.250f, 0.0480f, 0.85f}, {0.360f, 0.0500f, 1.0f}, {0.500f, 0.0520f, 0.9f}};
-    std::vector<Ring> R;
-    for (const SR& s : sr) {
-        Ring r; r.c = Vec3(0.002f, -s.t, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = s.a; r.b = s.a * 0.88f; r.n = 2.3f; r.shade = s.sh;
-        R.push_back(r);
+    // Continuous sleeve, densely sampled around the elbow and cuff. Rest pose is
+    // straight; wrist, forearm and upper-arm skin weights deform it at draw time.
+    for(int side=0;side<2;side++) {
+        MeshBuilder mb;std::vector<Ring> rings;
+        for(int i=0;i<=48;i++) {
+            float t=i*.62f/48;
+            float r=t<.04f?lerpf(.031f,.038f,t/.04f):t<.19f?lerpf(.038f,.057f,(t-.04f)/.15f):t<.30f?lerpf(.057f,.047f,(t-.19f)/.11f):lerpf(.047f,.073f,(t-.30f)/.32f);
+            float fold=1+.035f*std::sin(t*175)*std::sin(t*39);
+            Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r*fold;v.b=r*.86f*fold;v.n=2.15f;v.shade=t<.025f?.48f:.9f;
+            rings.push_back(v);
+        }
+        loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,true,true);
+        g_arm[side].rest=mb.vertices;g_arm[side].out=mb.vertices;g_arm[side].mesh=mb.build();
     }
-    loftRings(mb, R, 16, cam, 0.35f, true, true);
-    g_sleeve = mb.build();
 }
 
 void ViewHands::destroy() {
     for (int s = 0; s < 2; s++) { g_side[s].mesh.destroy(); g_side[s].rest.clear(); g_side[s].out.clear(); g_side[s].b0.clear(); g_side[s].b1.clear(); g_side[s].w1.clear(); }
-    g_sleeve.destroy();
+    for(auto& a:g_arm) { a.mesh.destroy();a.rest.clear();a.out.clear(); }
     built = false;
 }
 
@@ -337,5 +339,46 @@ void ViewHands::pose(int side, const HandPose& p) {
 }
 
 const Mesh& ViewHands::glove(int side) const { return g_side[side].mesh; }
-const Mesh& ViewHands::sleeve() const { return g_sleeve; }
+const Mesh& ViewHands::sleeve(int side) const { return g_arm[side].mesh; }
 GLuint viewHandGloveTex() { if (!g_gloveTex) g_gloveTex = makeGloveTex(); return g_gloveTex; }
+
+// Human segment lengths scale with the glove. Shoulder protraction accommodates
+// weapon sockets without stretching either segment or detaching the wrist.
+ViewArmRig solveViewArm(int side,const Mat4& hand) {
+    ViewArmRig r;float sign=side==0?1.f:-1.f;
+    float scale=clampf(length(hand.transformDir({0,1,0})),.7f,1.6f);
+    r.forearm=.30f*scale;r.upper=.32f*scale;r.wrist=hand.transformPoint({0,0,0});
+    r.shoulder={sign*.23f,-.43f,.12f};
+    Vec3 d=r.wrist-r.shoulder;float dist=std::max(.001f,length(d));Vec3 axis=d/dist;
+    float reach=r.forearm+r.upper-.025f;
+    if(dist>reach) {r.shoulder+=axis*(dist-reach);dist=reach;}
+    if(dist<.06f) {r.shoulder-=axis*(.06f-dist);dist=.06f;}
+    Vec3 pole={sign*.65f,-1.f,.12f};pole=normalize(pole-axis*dot(pole,axis));
+    float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
+    r.elbow=r.shoulder+axis*along+pole*std::sqrt(std::max(0.f,r.upper*r.upper-along*along));
+    return r;
+}
+void ViewHands::poseArm(int side,const Mat4& hand) {
+    ArmMesh& a=g_arm[side];if(!a.mesh.vbo)return;
+    auto r=solveViewArm(side,hand);float scale=r.forearm/.30f;
+    Vec3 fy=normalize(r.wrist-r.elbow),uy=normalize(r.elbow-r.shoulder);
+    Vec3 ref=normalize(hand.transformDir({0,0,1}));
+    auto frame=[&](Vec3 y,Vec3 origin) {
+        Vec3 z=ref-y*dot(ref,y);if(length2(z)<.001f)z={0,0,1};z=normalize(z);
+        Vec3 x=normalize(cross(y,z));z=normalize(cross(x,y));
+        Mat4 m;Vec3 v[3]={x*scale,y*scale,z*scale};
+        for(int j=0;j<3;j++){m.m[j*4]=v[j].x;m.m[j*4+1]=v[j].y;m.m[j*4+2]=v[j].z;}
+        m.m[12]=origin.x;m.m[13]=origin.y;m.m[14]=origin.z;return m;
+    };
+    Mat4 fore=frame(fy,r.wrist),upper=frame(uy,r.elbow+uy*r.forearm);
+    for(size_t i=0;i<a.rest.size();i++) {
+        const Vertex& v=a.rest[i];float t=-v.pos.y;
+        float elbow=smoothstepf(.255f,.345f,t),wrist=1-smoothstepf(.008f,.075f,t);
+        Vec3 pos=lerp(fore.transformPoint(v.pos),upper.transformPoint(v.pos),elbow);
+        Vec3 normal=lerp(fore.transformDir(v.normal),upper.transformDir(v.normal),elbow);
+        a.out[i].pos=lerp(pos,hand.transformPoint(v.pos),wrist);
+        a.out[i].normal=normalize(lerp(normal,hand.transformDir(v.normal),wrist));
+    }
+    glBindBuffer(GL_ARRAY_BUFFER,a.mesh.vbo);
+    glBufferSubData(GL_ARRAY_BUFFER,0,(GLsizeiptr)(a.out.size()*sizeof(Vertex)),a.out.data());
+}

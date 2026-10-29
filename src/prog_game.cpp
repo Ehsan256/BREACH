@@ -38,7 +38,7 @@ void Game::progSpawnApply() {
     weapons[curWeapon].switchTimer = 0.0f;
     grenadeType = c.grenade;
     prt.spawnApplied = true;
-    if (c.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(c.perk);
+    if (gameMode!=MODE_EXTRACTION && c.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(c.perk);
     prt.kcOffered = false;
     prt.spec = SpecState();
     prt.freeInit = false;

@@ -7,10 +7,11 @@
 #include <map>
 #include <cstdint>
 #include "netx.h"
+#include "net_motion.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 6;     // 6: operator signature arsenal and 16-slot upgrade tables.     // 5: batched datagrams (newline-separated lines, "T <tick>" bot snapshot header), "BD"/"PX" reliable, hits/damage reliable. 4: reliable channel, "U*" pickups, "P" attachment
+static const int NET_PROTO = 10;     // Version 10 adds authoritative Blackwater vitals and medicine.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -101,6 +102,8 @@ enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
 struct NetPlayer {
+    NetMotion motion;
+    uint32_t moveSeq=0; double moveTime=0;
     int id = 0, team = 0;
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0;
     float health = 100;
@@ -120,6 +123,8 @@ struct NetPlayer {
 };
 
 struct NetBot {
+    int creature=-1, phase=0, attack=0;
+    float maxhp=0, tx=0, tz=0, recover=0, armor=0, charge=0;
     int id = 0, face = 0;
     int zkind = -1;             // -1 soldier, 0 shambler, 1 runner, 2 brute, 3 spitter, 4 tank, 5 exploder, 6 crawler, 7 host, 8 volatile, 9 anchor, 10 teleporter
     int type = 0;               // soldier type (EnemyType in game.h: 0 rifleman, 1 heavy, 2 sniper, 3 rusher, 4 medic, 5 boss); unknown -> rifleman
@@ -173,7 +178,14 @@ public:
     void hitBot(int botId, float dmg, bool head);
     NetPlayer* findById(int id) { return find(id); }
     void hitPlayer(int targetId, float dmg, bool head);
+    std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution
     void damageClient(int targetId, float dmg, float sx, float sz);
+    bool blastEligible(int owner, int target,int ownerTeam=-1) const;
+    void blastHit(int owner,int target,float damage,float x,float z,int ownerTeam=-1);
+    struct ThrowableEvent { int sender=0; std::string line; };
+    std::vector<ThrowableEvent> evThrowable;
+    void sendThrowable(const std::string& line,bool reliable=true,int recipient=0);
+    unsigned generation=0;
 
     // team power-ups / projectile replication (host sends, clients receive)
     void sendPowerups(const std::vector<NetPU>& v);
@@ -275,6 +287,8 @@ public:
     // extra modes (modes.h): client -> host "MI ..." input lines (hold E, streak key); host: hit on a player from a sentry
     struct EvModeIn { int player = 0; std::string line; };
     std::vector<EvModeIn> evModeIn;                  // host: MI lines from clients (bounded)
+    std::vector<std::string> evExtraction; // XR campaign, XH hazards, XG/XS ammo and XC supplies; authenticated host only
+    void sendExtraction(const std::string& line,bool reliable);
     void sendModeInput(const std::string& line);     // client -> host, reliable
     void hostInjectHit(int shooter, int target, float dmg);   // host: apply a server-side hit through the normal HP path
     void setFfa(bool on) { m_ffa = on; }             // free-for-all: team tags do not protect from friendly hits
@@ -323,6 +337,7 @@ private:
     std::string m_statusText;
     std::string m_name = "PLAYER";
     float m_sendT = 0, m_botT = 0, m_lastHost = 0, m_lastNow = 0;
+    uint32_t m_moveSeq=0;
     int m_joinPhase = 0;
     float m_joinStart = 0, m_joinNext = 0;
     int m_joinPort = 25900;

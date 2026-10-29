@@ -1,0 +1,206 @@
+#include "game.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+// TR is a client request. Everything else in this namespace is host -> client.
+void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
+    if(!active() || line.size()>700)return;
+    if(!isHost()){if(line.compare(0,3,"TR ")==0)sendRel(m_hostAddr,line);return;}
+    for(auto& p:m_players)if(!p.local && (!recipient || p.id==recipient)) {
+        if(reliable)sendRel(p.addr,line);else sendTo(p.addr,line);
+    }
+}
+bool Net::blastEligible(int owner,int target,int ownerTeam) const {
+    const NetPlayer *a=nullptr,*b=nullptr;
+    for(auto& p:m_players){if(p.id==owner)a=&p;if(p.id==target)b=&p;}
+    if(!b || !b->alive)return false;
+    if(owner==0 || owner==target)return true;
+    int team=a?a->team:ownerTeam;
+    return team>=0 && (m_ffa || (!m_coop && team!=b->team)); // an explicit PvP FFA match overrides lobby team protection
+}
+void Net::blastHit(int owner,int target,float damage,float x,float z,int ownerTeam) {
+    if(!isHost() || !blastEligible(owner,target,ownerTeam) || !std::isfinite(damage) || damage<=0)return;
+    if(!owner || owner==target){damageClient(target,damage,x,z);return;}
+    // Blast radius/cover have already been checked by the simulation, not a hitscan aim ray.
+    if(hitGate && !hitGate(owner,target,damage,false))return;
+    auto p=find(target);auto shooter=find(owner);if(!p)return;
+    damageClient(target,damage,x,z);p->health=std::max(0.0f,p->health-damage);
+    if(p->health<=0 && p->alive){p->alive=false;p->deaths++;if(shooter)shooter->kills++;noteDeath(target);if(killHook)killHook(owner,target,false);}
+}
+
+static std::string throwLine(const char* op,int epoch,const Grenade& g,bool dud=false) {
+    char b[512];
+    snprintf(b,sizeof b,"%s %d %d %d %d %d %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.2f %d",
+        op,epoch,g.throwId,g.throwOwner,g.owner,g.type,(int)g.impact,g.throwSeq,g.requestId,
+        g.pos.x,g.pos.y,g.pos.z,g.vel.x,g.vel.y,g.vel.z,g.fuse,g.radius,g.dmg,g.selfDmg,(int)dud);
+    return b;
+}
+static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud) {
+    int impact=0;
+    if(sscanf(line.c_str()+3,"%d %d %d %d %d %d %d %d %f %f %f %f %f %f %f %f %f %f %d",
+       &epoch,&g.throwId,&g.throwOwner,&g.owner,&g.type,&impact,&g.throwSeq,&g.requestId,
+       &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud)!=19)return false;
+    g.impact=impact!=0;g.origin=g.pos;g.armDist=g.impact?LAUNCHER_ARM_DIST:0;
+    return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
+}
+void Game::throwReset() {
+    static int epoch=0;
+    if(net.isHost()) {epoch=std::max(epoch+1,(int)(GetTickCount64()&0x3fffffff));throwEpoch=epoch;}
+    else throwEpoch=0;
+    throwNext=1;throwRequest=0;throwJoined=-1;throwSync=0;throwDetonations=0;
+    throwDead.clear();throwRequests.clear();throwRate.clear();throwSmoke.clear();
+    net.evThrowable.clear();remoteAnimations.clear();remoteGeneration=net.generation;
+}
+void Game::throwSubmit(Grenade& g) {
+    if(!net.active())return;
+    if(net.isHost()) {
+        if(!throwEpoch)throwReset();
+        g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();g.throwId=throwNext++;g.throwSeq=1;
+        net.sendThrowable("TY "+std::to_string(throwEpoch));
+        net.sendThrowable(throwLine("TS",throwEpoch,g));
+    } else {
+        g.throwOwner=net.myId();g.requestId=++throwRequest;g.mirror=true;g.netPos=g.pos;g.netVel=g.vel;
+        net.sendThrowable(throwLine("TR",throwEpoch,g));
+    }
+}
+void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
+    if(dud){audio.playAt(SND_BOUNCE,source.pos,cameraPos(),cameraRight(),.6f,.6f);return;}
+    Grenade g=source;g.owner=0;
+    throwEffectsOnly=true;
+    bool eh=explodeHurtEnemies,ph=explodeHurtPlayer;
+    explodeHurtEnemies=explodeHurtPlayer=false;explodeIsLauncher=g.impact;
+    detonateGrenade(g);
+    explodeIsLauncher=false;explodeHurtEnemies=eh;explodeHurtPlayer=ph;throwEffectsOnly=false;
+    if(g.type==GT_SMOKE && !smokes.empty())smokes.back().age=smokeAge;
+}
+void Game::throwDetonate(Grenade& g,bool dud) {
+    g.alive=false;
+    if(!net.isHost() || throwDead.count(g.throwId))return;
+    if(!g.throwId)throwSubmit(g);
+    throwDead[g.throwId]=1;throwDetonations++;
+    net.sendThrowable(throwLine("TD",throwEpoch,g,dud));
+    throwPresent(g,dud);
+    if(dud)return;
+    if(g.type==GT_SMOKE){throwSmoke[g.throwId]={g,0};if(throwSmoke.size()>6){auto oldest=std::max_element(throwSmoke.begin(),throwSmoke.end(),[](const auto& a,const auto& b){return a.second.second<b.second.second;});throwSmoke.erase(oldest);}return;}
+    if(g.type==GT_FLASH) {
+        for(auto& p:net.players())if(p.alive) {
+            Vec3 eye=p.local?cameraPos():Vec3(p.x,p.y+1.65f,p.z);
+            Vec3 fw=p.local?cameraForward(false):Vec3(-std::sin(p.yaw)*std::cos(p.pitch),std::sin(p.pitch),-std::cos(p.yaw)*std::cos(p.pitch));
+            float dist=length(eye-g.pos);
+            float blind=flashPlayerBlind(dist,dot(normalize(g.pos-eye),fw),dist<.6f || lineOfSight(g.pos+Vec3(0,.15f,0),eye));
+            if(blind<=0)continue;
+            if(p.local){flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}
+            else {char b[96];snprintf(b,sizeof b,"TF %d %d %.4f",throwEpoch,g.throwId,blind);net.sendThrowable(b,true,p.id);}
+        }
+        if(!g.owner)for(auto& e:enemies)if(e.alive){Vec3 head=e.pos+Vec3(0,1.6f,0);e.blindT=std::max(e.blindT,flashEnemyBlind(length(head-g.pos),lineOfSight(g.pos+Vec3(0,.15f,0),head)));}
+        return;
+    }
+    if(!g.owner) {
+        bool savedCredit=creditKill;creditKill=g.throwOwner==net.myId();
+        NetPlayer* shooter=net.findById(g.throwOwner);hfx.shooter=shooter?shooter->name:std::string();hfx.shooterWeapon=shooter?shooter->weapon:-1;hfx.srcTag=g.impact?"M320":"FRAG";
+        for(auto& e:enemies)if(e.alive){float d=length(e.pos-g.pos);if(d<g.radius && lineOfSight(g.pos+Vec3(0,.18f,0),e.pos+Vec3(0,1,0)))damageEnemy(e,g.dmg*(1-d/g.radius),false,e.pos+Vec3(0,1,0));}
+        creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
+    }
+    float radius=g.radius*.875f,damage=g.owner?g.dmg:(g.selfDmg>=0?g.selfDmg:g.dmg*(58.0f/165.0f));
+    for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
+        Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);float d=length(at-g.pos);
+        if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0)))net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam);
+    }
+}
+void Game::throwPump() {
+    auto refund=[&](Grenade& g){
+        if(!g.alive || !g.requestId || g.throwId || g.throwOwner!=net.myId())return;
+        if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(WEAPONS[i].magSize,weapons[i].mag+1);break;}}
+        else if(g.type==GT_FLASH)flashGren++;else if(g.type==GT_SMOKE)smokeGren++;else grenades++;
+        g.alive=false;
+    };
+    for(auto& ev:net.evThrowable) {
+        const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.compare(0,3,"TY ")==0) {
+            if(sscanf(s.c_str()+3,"%d",&epoch)==1 && epoch>throwEpoch){throwEpoch=epoch;for(auto& g:grenadesList)refund(g);grenadesList.clear();smokes.clear();throwDead.clear();throwSmoke.clear();flashBlind=flashBlindTotal=0;}
+            continue;
+        }
+        if(s.compare(0,3,"TJ ")==0){if(sscanf(s.c_str()+3,"%d %d",&epoch,&id)==2 && epoch==throwEpoch)for(auto& g:grenadesList)if(g.requestId==id)refund(g);continue;}
+        if(s.compare(0,3,"TB ")==0){Vec3 pos;int seq=0;if(sscanf(s.c_str()+3,"%d %d %d %f %f %f",&epoch,&id,&seq,&pos.x,&pos.y,&pos.z)==6 && epoch==throwEpoch && std::isfinite(pos.x+pos.y+pos.z))for(auto& g:grenadesList)if(g.throwId==id && seq>g.netId){g.netId=seq;audio.playAt(SND_BOUNCE,pos,cameraPos(),cameraRight(),.4f);}continue;}
+        if(s.compare(0,3,"TF ")==0){float blind=0;if(sscanf(s.c_str()+3,"%d %d %f",&epoch,&id,&blind)==3 && epoch==throwEpoch && std::isfinite(blind) && blind>0 && blind<=10 && !(throwDead[id]&2)) {throwDead[id]|=2;flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}continue;}
+        if(s.compare(0,3,"TO ")==0){Vec3 pos;float age=0;if(sscanf(s.c_str()+3,"%d %d %f %f %f %f",&epoch,&id,&pos.x,&pos.y,&pos.z,&age)==6 && epoch==throwEpoch && std::isfinite(pos.x+pos.y+pos.z+age) && age>=0 && age<SMOKE_LIFE && !(throwDead[id]&1)) {Grenade g;g.type=GT_SMOKE;g.pos=pos;throwPresent(g,false,age);throwDead[id]|=1;}continue;}
+        Grenade g;int dud=0;if(!readThrow(s,epoch,g,dud))continue;
+        if(net.isHost()) {
+            NetPlayer* p=net.findById(ev.sender);
+            auto reject=[&](){net.sendThrowable("TJ "+std::to_string(throwEpoch)+" "+std::to_string(g.requestId),true,ev.sender);};
+            if(!p || !p->alive || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
+            if(g.requestId<=throwRequests[ev.sender])continue;
+            throwRequests[ev.sender]=g.requestId;
+            if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG)) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
+            g.owner=0;g.throwOwner=ev.sender;g.throwTeam=p->team;g.throwId=throwNext++;g.throwSeq=1;g.mirror=false;
+            // Radius and player damage are fixed gameplay rules, never chosen by a request.
+            g.radius=g.impact?7.2f:8;g.selfDmg=g.impact?150*(58.0f/165.0f):58;
+            if(!g.impact)g.dmg=165*powerupDamageMul();
+            else {
+                float scale=gameMode==MODE_EXTRACTION?1.f:gunDamageMul()/upgDamageMul(curWeapon);
+                int level=upg.table[ev.sender].lvl[6];
+                g.dmg=252*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
+            }
+            if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
+            throwRate[ev.sender]=.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
+        } else {
+            if(epoch!=throwEpoch || g.throwId<=0)continue;
+            if(s.compare(0,3,"TD ")==0) {
+                if(!(throwDead[g.throwId]&4)){throwDead[g.throwId]|=4;throwDetonations++;if(!(throwDead[g.throwId]&1))throwPresent(g,dud!=0);throwDead[g.throwId]|=1;}
+                for(auto& old:grenadesList)if(old.throwId==g.throwId || (g.throwOwner==net.myId() && old.requestId && old.requestId==g.requestId))old.alive=false;
+            } else if(s.compare(0,3,"TS ")==0 && !(throwDead[g.throwId]&1)) {
+                Grenade* found=nullptr;
+                for(auto& old:grenadesList)if(old.throwId==g.throwId || (g.throwOwner==net.myId() && old.requestId && old.requestId==g.requestId)){found=&old;break;}
+                if(found && g.throwSeq<=found->throwSeq)continue;
+                Vec3 shown=found?found->pos:g.pos;g.netId=found?found->netId:0;g.mirror=true;g.netPos=g.pos;g.netVel=g.vel;g.netAge=0;g.pos=length(shown-g.pos)<5?shown:g.pos;
+                if(found)*found=g;else if(grenadesList.size()<64)grenadesList.push_back(g);
+            }
+        }
+    }
+    net.evThrowable.clear();
+    // Keep enough tombstones to cover the reliable resend window, bounded even in long matches.
+    while(throwDead.size()>1024)throwDead.erase(throwDead.begin());
+}
+void Game::throwSyncState(float dt) {
+    if(!net.active() || !net.isHost())return;
+    if(!throwEpoch)throwReset();
+    for(auto it=throwRate.begin();it!=throwRate.end();){if(!net.findById(it->first)){throwRequests.erase(it->first);it=throwRate.erase(it);}else{it->second=std::max(0.0f,it->second-dt);++it;}}
+    for(auto it=throwSmoke.begin();it!=throwSmoke.end();){it->second.second+=dt;if(it->second.second>=SMOKE_LIFE)it=throwSmoke.erase(it);else ++it;}
+    throwSync+=dt;bool joined=throwJoined!=net.peersJoinedCount();
+    if(throwSync<1.0f/15 && !joined)return;
+    throwSync=std::fmod(throwSync,1.0f/15);throwJoined=net.peersJoinedCount();
+    net.sendThrowable("TY "+std::to_string(throwEpoch),joined);
+    for(auto& g:grenadesList)if(g.alive && g.throwId){g.throwSeq++;net.sendThrowable(throwLine("TS",throwEpoch,g),joined);}
+    for(auto& pair:throwSmoke){auto& g=pair.second.first;char b[128];snprintf(b,sizeof b,"TO %d %d %.3f %.3f %.3f %.3f",throwEpoch,pair.first,g.pos.x,g.pos.y,g.pos.z,pair.second.second);net.sendThrowable(b,joined);}
+}
+void Game::updateGrenades(float dt) {
+    updateSmoke(dt);
+    for(auto& e:enemies)e.blindT=std::max(0.0f,e.blindT-dt);
+    if(!net.active()){updateGrenadesStep(dt);return;} // retain solo trajectories and its existing simulation/RNG cadence
+    if(net.active() && !net.isHost()) {
+        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.impact?11:15)*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.netAge>3)g.alive=false;}
+        grenadesList.erase(std::remove_if(grenadesList.begin(),grenadesList.end(),[](const Grenade& g){return !g.alive;}),grenadesList.end());
+        return;
+    }
+    if(net.active())for(auto& g:grenadesList)if(!g.throwId)throwSubmit(g);
+    // Bounded LAN substeps stop fast throws tunnelling through thin obstacles at low frame rates.
+    float left=std::min(dt,.1f);while(left>.00001f){float step=std::min(left,1.0f/120);updateGrenadesStep(step);left-=step;}
+    throwSyncState(dt);
+}
+
+void Game::drawNetDiagnostics() {
+    if(!netOverlay || !net.active())return;
+    auto s=net.stats();float x=18,y=110;char b[256];
+    hud.rect(x-8,y-8,std::min(1000,width-28),100+net.players().size()*18,Vec4(0,0,0,.82f));
+    auto line=[&](const std::string& text){hud.text(fontSmall,x,y,.42f,Vec4(.6f,.95f,1,1),text);y+=18;};
+    line("LAN DIAGNOSTICS [F4] - target: movement 20 Hz / throwables 15 Hz");
+    if(net.isHost())line("HOST: RTT / jitter / probe loss N/A (peer RTT reported below)");
+    else {snprintf(b,sizeof b,"RTT %dms  jitter %dms  unanswered ping probes %.1f%% (-1 = unknown)",s.ping,s.jitter,s.lossPct);line(b);}
+    snprintf(b,sizeof b,"TX %.0f packets/s %.0f bytes/s | RX %.0f packets/s %.0f bytes/s",s.txPkts,s.txBytes,s.rxPkts,s.rxBytes);line(b);
+    snprintf(b,sizeof b,"Reliable pending %d  resends %d  dropped %d | throws %u  detonations %d",s.relPending,s.relResent,s.relDropped,(unsigned)grenadesList.size(),throwDetonations);line(b);
+    line("Connection: "+net.statusText());
+    for(auto& p:net.players())if(!p.local){auto& m=p.motion;snprintf(b,sizeof b,"%s RTT %d: source %.1f Hz buffer %u delay %.0fms jitter %.1fms extrap %.0fms stale %d resets %d",p.name.c_str(),p.ping,m.accepted>1?1/std::max(.001f,m.interval):0,(unsigned)m.samples.size(),m.delay*1000,m.jitter*1000,m.extrapolated*1000,m.stale,m.resets);line(b);}
+}

@@ -160,36 +160,7 @@ float g_boltK = 0.0f;     // grenade throw: free right hand + the grenade
 float g_trig = 0.0f, g_inspK = 0.0f;                 // trigger-finger blend (smoothed)
 float g_dbgInspect = -2.0f, g_dbgThrow = -2.0f;   // MW4_VMDBG=inspect:0..1 / throw:0..1 freeze these states for screenshots
 
-// two-bone IK: shoulder fixed in view space, pole pointing down/out; only the forearm direction (elbow -> wrist) is needed because the
-// elbow is always off screen. Returns the sleeve matrix (sleeve mesh runs along -Y from the wrist).
-Mat4 forearmMat(int side, const Mat4& hand) {
-    const float sg = side == 0 ? 1.0f : -1.0f;
-    Vec3 S(sg * 0.22f, -0.62f, 0.40f), pole = normalize(Vec3(sg * 0.5f, -1.0f, 0.1f));
-    const float U = 0.62f, Lf = 0.60f;
-    Vec3 W = hand.transformPoint(Vec3(0, 0, 0));
-    Vec3 d = W - S;
-    float dist = std::max(length(d), 1e-3f);
-    Vec3 dn = d * (1.0f / dist);
-    float dc = clampf(dist, std::fabs(U - Lf) + 0.01f, U + Lf - 0.01f);
-    float aa = (U * U - Lf * Lf + dc * dc) / (2.0f * dc);
-    float h = std::sqrt(std::max(U * U - aa * aa, 0.0f));
-    Vec3 pp = pole - dn * dot(pole, dn);
-    pp = normalize(pp);
-    Vec3 E = S + dn * aa + pp * h;
-    Vec3 y = normalize(W - E);
-    {   // natural wrist: the forearm may deviate from the hand's finger axis by at most ~38 degrees
-        Vec3 fh = normalize(hand.transformDir(Vec3(0, 1, 0)));
-        float c = clampf(dot(y, fh), -1.0f, 1.0f), ang = std::acos(c), lim = 1.0f;
-        if (ang > lim) y = normalize(lerp(fh, y, lim / ang));
-    }
-    Vec3 zr = hand.transformDir(Vec3(0, 0, 1));
-    Vec3 z = zr - y * dot(zr, y);
-    z = length2(z) < 1e-6f ? Vec3(0, 0, 1) : normalize(z);
-    Vec3 x = cross(y, z);
-    float sc = length(hand.transformDir(Vec3(0, 1, 0)));
-    return axesMat(x * sc, y * sc, z * sc, W);
-}
-
+// Arm skinning is evaluated from the final weapon-anchored wrist transform.
 // ------------------------------------------------------------------ per weapon geometry
 struct Tune { Vec3 hip, ads; float scale, rotY, rotZ, rotX; };
 
@@ -1182,6 +1153,12 @@ void Game::updateViewmodel(float dtIn) {
         rotZ += k * (0.28f + 0.22f * turn);
     }
 
+    if(gameMode==MODE_EXTRACTION) {
+        const auto& s=exLife.slots[extractionLocalId()];
+        bool aid=(keys['F']&&reviveNearIdx()>=0)||(keys['H']&&s.kits>0);
+        spring(vm.aidBlend,vm.aidVelocity,aid?1.f:0.f,12,dt);
+        pos.y-=.20f*vm.aidBlend;rotX-=.35f*vm.aidBlend;
+    }
     vm.model = Mat4::translation(pos) * Mat4::rotationX(rotX) * Mat4::rotationY(rotY) * Mat4::rotationZ(rotZ) *
                Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
 
@@ -1261,7 +1238,6 @@ void Game::updateViewmodel(float dtIn) {
             }
         } else g_boltK = 0.0f;
         R.glove = vm.model * handFrame(0, rsk, ringR);
-        R.sleeve = forearmMat(0, R.glove);
         if (wi == 4) R.pose = handPreset(HP_KATANA);
         else R.pose = handLerp(handPreset(HP_PISTOL), handPreset(HP_TRIGGER), clampf(g_trig, 0.0f, 1.0f));
         if (boltEase > 0.001f) R.pose = handLerp(R.pose, handPreset(HP_BOLT), boltEase);
@@ -1273,7 +1249,6 @@ void Game::updateViewmodel(float dtIn) {
             Mat4 Rd = handMat(Vec3(0, 0, 0), hrot) * rigidInv(handMat(Vec3(0, 0, 0), geo.restR));
             HandSock lsk = ls; if (wi == 1 || wi == 9) lsk.scale *= 1.0f - 0.28f * adsE;
             L.glove = vm.model * Mat4::translation(hp) * Rd * handFrame(1, lsk, Vec3(0, 0, 0));
-            L.sleeve = forearmMat(1, L.glove);
             float relax = clampf(sp * 0.35f + g_inspK * 0.8f, 0.0f, 1.0f);
             L.pose = leftFingerPose(wi, w, trackOn, relax);
         }
@@ -1283,7 +1258,6 @@ void Game::updateViewmodel(float dtIn) {
     if (g_knifeHand.on) {
         HandSock ks = {Vec3(0, 0, -1), normalize(Vec3(0.74f, 0.62f, 0.0f)), 0.0f, 0.0f, 1.05f, HP_KATANA};
         g_knifeHand.glove = vm.knifeM * handFrame(0, ks, Vec3(0.0f, 0.002f, 0.052f));
-        g_knifeHand.sleeve = forearmMat(0, g_knifeHand.glove);
         g_knifeHand.pose = handPreset(HP_KATANA);
         g_hd[0].on = false;                      // the gun (and its hands) is lowered out of view while the knife is up
     }
@@ -1300,7 +1274,6 @@ void Game::updateViewmodel(float dtIn) {
         HandSock hs = {Vec3(0, 1, 0), Vec3(-1, 0, 0), 0.0f, -0.45f + 0.9f * sm01((u - 0.5f) / 0.2f), 1.0f, HP_GRENADE};
         g_throwHand.on = true;
         g_throwHand.glove = handFrame(0, hs, ring);
-        g_throwHand.sleeve = forearmMat(0, g_throwHand.glove);
         float rel = sm01((u - 0.62f) / 0.10f);
         g_throwHand.pose = handLerp(handPreset(HP_GRENADE), handPreset(HP_OPEN), rel);
         g_grenOn = u < 0.66f;
@@ -1314,11 +1287,17 @@ void Game::updateViewmodel(float dtIn) {
             Vec3 lp = u < 0.20f ? lerp(from, pinP, sm01(u / 0.20f)) : (u < 0.40f ? lerp(pinP, away, sm01((u - 0.20f) / 0.20f)) : lerp(away, away + Vec3(-0.10f, -0.40f, 0.10f), sm01((u - 0.40f) / 0.22f)));
             HandSock ls = {Vec3(0, 1, 0), Vec3(1, 0, 0), 0.25f, 0.0f, 1.0f, HP_PINCH};
             g_throwHandL.glove = handFrame(1, ls, lp);
-            g_throwHandL.sleeve = forearmMat(1, g_throwHandL.glove);
             g_throwHandL.pose = handLerp(handPreset(HP_OPEN), handPreset(HP_PINCH), sm01((u - 0.10f) / 0.10f));
             if (u > 0.42f) g_throwHandL.pose = handLerp(handPreset(HP_PINCH), handPreset(HP_OPEN), sm01((u - 0.42f) / 0.08f));
             if (u > 0.18f && u < 0.46f) { g_pinOn = true; g_pinM = Mat4::translation(lp + Vec3(0.012f, 0.0f, 0.0f)); }
         }
+    }
+    // Finger contact changes blend independently of the wrist anchor, so ADS
+    // remains exact while fingers settle naturally around a new grip or magazine.
+    { static HandPose last[2]={handPreset(HP_RELAXED),handPreset(HP_RELAXED)};
+      HandDraw* draw[2]={g_throwHand.on?&g_throwHand:g_knifeHand.on?&g_knifeHand:&g_hd[0],g_throwHandL.on?&g_throwHandL:&g_hd[1]};
+      float blend=1-std::exp(-32.f*dt);
+      for(int i=0;i<2;i++)if(draw[i]->on) {last[i]=handLerp(last[i],draw[i]->pose,blend);draw[i]->pose=last[i];}
     }
     {   // (kept for the headless tests: grip-point frames of the two hands, rigid with the gun / the reload tracks)
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
@@ -1481,7 +1460,7 @@ void Game::drawViewmodel(const Mat4& proj) {
             g_viewHands.pose(side, h.pose);
             drawPart(g_viewHands.glove(side), DV * h.glove, viewHandGloveTex(), 0.55f);
             static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
-            if (!(hv && strstr(hv, "sleeve"))) drawPart(g_viewHands.sleeve(), DV * h.sleeve, texCamo.id, 0.70f);
+            if (!(hv && strstr(hv, "sleeve"))) { g_viewHands.poseArm(side,h.glove);drawPart(g_viewHands.sleeve(side), DV, texCamo.id, 0.78f); }
         };
         drawHand(0, g_hd[0]);
         drawHand(1, g_hd[1]);
@@ -1809,6 +1788,7 @@ void Game::cycleOptic() {
 }
 
 void Game::toggleSuppressor() {
+    if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     if(curWeapon==W_SPECTRE) { addFeed("INTEGRAL SUPPRESSOR - ALWAYS QUIET",Vec3(.75f,.9f,1)); return; }
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
@@ -1819,6 +1799,7 @@ void Game::toggleSuppressor() {
 }
 
 void Game::toggleGrip() {
+    if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
     if (!weaponCanGrip(curWeapon)) { addFeed("NO FOREGRIP FOR THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
