@@ -723,7 +723,7 @@ void Net::sendExtraction(const std::string& line,bool reliable) {
 }
 void Net::sendModeInput(const std::string& line) {
     if (m_role == NET_CLIENT && m_haveHost) {
-        if(line.compare(0,5,"MI X ")==0)sendTo(m_hostAddr,line); // repeating short leases; stale input must not block combat events
+        if(line.compare(0,5,"MI X ")==0||line.compare(0,5,"MI A ")==0)sendTo(m_hostAddr,line); // repeating short leases; stale input must not block combat events
         else sendRel(m_hostAddr, line);
     }
 }
@@ -1064,7 +1064,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "NM ", 3) == 0 && m_role == NET_CLIENT) { evNextMap = atoi(line + 3); return; }
-    if((strncmp(line,"XR ",3)==0 || strncmp(line,"XH ",3)==0) && m_role==NET_CLIENT) {
+    if((strncmp(line,"XR ",3)==0 || strncmp(line,"XH ",3)==0 || strncmp(line,"XG ",3)==0 || strncmp(line,"XC ",3)==0 || strncmp(line,"XS ",3)==0) && m_role==NET_CLIENT) {
         if(m_haveHost && from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr && from.sin_port==m_hostAddr.sin_port && strlen(line)<=1000) {
             if(evExtraction.size()>=32)evExtraction.erase(evExtraction.begin());evExtraction.push_back(line);
         }
@@ -1082,7 +1082,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if (strncmp(line, "MI ", 3) == 0 && m_role == NET_HOST && strlen(line) <= 120) {          // a client's mode input (modes.h)
+    if (strncmp(line, "MI ", 3) == 0 && m_role == NET_HOST && strlen(line) <= 400) {          // a client's mode input (modes.h)
         for (auto& p : m_players)
             if (!p.local && p.addr.sin_addr.s_addr == from.sin_addr.s_addr && p.addr.sin_port == from.sin_port) {
                 if (evModeIn.size() < 32) { EvModeIn e; e.player = p.id; e.line = line; evModeIn.push_back(e); }

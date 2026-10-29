@@ -61,6 +61,11 @@ void Game::extractionDrawWorld() {
         if(h.delay<=0){sceneShader.set3f("uBaseColor",c*.7f);sceneShader.setMat4("uModel",Mat4::translation(h.pos+Vec3(0,.035f,0))*Mat4::scaling({h.radius*1.8f,.07f,h.radius*1.8f}));sphereMesh.draw();}
     }
     for(int i=0;i<10;i++)if(!(ex.lootMask&(1u<<i)))ring(EX_CACHES[i].pos,.8f,{.95f,.58f,.12f});
+    for(auto& c:exAmmo.supplies)if(c.active) {
+        box(c.pos+Vec3(0,.3f,0),{.9f,.6f,.65f},{.21f,.28f,.17f});
+        box(c.pos+Vec3(0,.53f,0),{.95f,.08f,.7f},{.33f,.36f,.22f});
+        ring(c.pos,.65f,{.65f,.7f,.25f});
+    }
     if(ex.stage>=7) {
         ring({0,0,-326},6,{.18f,1.25f,.7f});
         float approach=ex.stage==7?clampf(1-ex.timer/18,0,1):1;
@@ -103,6 +108,7 @@ void Game::extractionDrawHud(const Mat4& vp) {
         Vec3 dest=ex.objective();float d=length(player.pos-dest);std::string prompt;
         if(d<3.2f && ex.stage<7)prompt=ex.stage>=3&&ex.stage<=5&&!ex.bossDefeated?"THE TERMINAL IS LOCKED / ELIMINATE THE BOSS":"HOLD E / "+std::string(ex.stage==0?"BEGIN MISSION":ex.stage==6?"SIGNAL RESCUE":"OPERATE TERMINAL");
         for(int i=0;i<10;i++)if(!(ex.lootMask&(1u<<i))&&length(player.pos-EX_CACHES[i].pos)<3)prompt=std::string("HOLD E / ")+EX_CACHES[i].name+" / TEAM REWARD";
+        for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3)prompt="HOLD E / "+std::string(WEAPONS[c.weapon].name)+" / +"+std::to_string(c.amount)+" ROUNDS";
         if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);
         if(ex.hold>0&&ex.stage<7) {
             float total=ex.stage==0?2:ex.stage==6?5:3;
@@ -122,6 +128,7 @@ void Game::extractionDrawHud(const Mat4& vp) {
     hud.text(fontSmall,x,y,.4f*ui,teal,"BLACKWATER / "+std::to_string(ex.participants)+" OPERATORS");
     hud.text(fontSmall,x,y+17*ui,.38f*ui,white,"RECORDS "+std::to_string(ex.intel)+"/3   CACHES "+std::to_string(ex.caches)+"/10");
     hud.text(fontSmall,x,y+33*ui,.36f*ui,white,"BOSSES "+std::to_string(ex.bosses)+"/3   KILLS "+std::to_string(ex.slain));
+    hud.text(fontSmall,x,y+49*ui,.34f*ui,amber,EX_AMMO[curWeapon].rare?"RARE AMMUNITION / FIXED WEAPON STATS":"LIMITED RESERVES / FIXED WEAPON STATS");
     if(state==ST_DEAD&&!ex.result) {
         centered(H*.38f,.9f,{1,.45f,.3f,1},"OPERATOR DOWN");
         centered(H*.44f,.5f,white,"TEAMMATES CAN HOLD F TO REVIVE / NO FREE RESPAWNS");

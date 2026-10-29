@@ -556,15 +556,13 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.vel = Vec3(0, 0, 0);
         player.yaw = 0.04f;
         player.pitch = 0.0f;
-        weapons[0].mag = 30;
-        weapons[0].reserve = 120;
+        if(gameMode!=MODE_EXTRACTION) {weapons[0].mag = 30;weapons[0].reserve = 120;}
         if (operatorCanUseWeapon(startWeapon, g_set.skin)) {
             curWeapon = startWeapon;
             weapons[curWeapon].switchTimer = 0.0f;
-            weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;
-            weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;
+            if(gameMode!=MODE_EXTRACTION) {weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;}
         }
-        if (demoReload && curWeapon != 4) {
+        if (demoReload && curWeapon != 4 && gameMode!=MODE_EXTRACTION) {
             weapons[curWeapon].mag = 0;
             weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;
         }

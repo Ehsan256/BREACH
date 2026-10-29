@@ -1,6 +1,6 @@
 # Blackwater Quarantine
 
-Extraction Mode is a separate survival-horror campaign on a 92 by 390 metre map. Select **Extraction Mode** on the main menu, choose a difficulty and weapon, then deploy. For co-op, open Multiplayer, host with **MODE: EXTRACTION MODE**, and have the other players join that lobby. All players must use the same build (wire protocol 8). See [LAN synchronization](lan-synchronization.md) for movement buffering, shared throwables, diagnostics, and network validation.
+Extraction Mode is a separate survival-horror campaign on a 92 by 390 metre map. Select **Extraction Mode** on the main menu, choose a difficulty and weapon, then deploy. For co-op, open Multiplayer, host with **MODE: EXTRACTION MODE**, and have the other players join that lobby. All players must use the same build (wire protocol 9). See [LAN synchronization](lan-synchronization.md) for movement buffering, shared throwables, diagnostics, and network validation.
 
 The team begins at a field radio. Gather within 18 metres and hold **E** at the radio to start. Amber lamps, numbered containment gates and nearby objective markers lead north. Hold **E** at terminals and optional caches. **F** toggles the flashlight; near a downed teammate, holding F revives instead. Existing movement, weapons, operator signature weapons and weapon selection controls remain available.
 
@@ -16,7 +16,7 @@ The team begins at a field radio. Gather within 18 metres and hold **E** at the 
 | Patient Zero | Kill Harrow and unlock the rescue corridor | Faster charges, escalating phases and reinforcements |
 | Last Light | Activate the rescue beacon | Defend through the flight delay, then board together |
 
-The gates enforce chapter order. Interiors, side rooms and convoy flanks provide optional routes and ten deliberately placed team caches. Three records shorten the rescue delay by five seconds each. Supply caches replenish ammunition, medical lockers restore health and armor, and armories provide extra ammunition, armor, a grenade and supported foregrips. Opening caches attracts extra creatures. Each cache can be claimed once per run; its reward applies to the connected team.
+The gates enforce chapter order. Interiors, side rooms and convoy flanks provide optional routes and ten deliberately placed team caches. Three records shorten the rescue delay by five seconds each. Supply caches replenish ammunition, medical lockers restore health and armor, and armories provide finite weapon-specific ammunition, armor and a grenade. Opening caches attracts extra creatures. Each cache can be claimed once per run; its reward applies to the connected team.
 
 The rescue delay is 90 seconds solo, increasing modestly with the team. The aircraft approaches during the last 18 seconds, descends with rotating main and tail rotors, and holds for 45 seconds. Every living teammate must remain within the green boarding ring for two seconds. A complete squad wipe, missing the flight, losing the host or exhausting the 30-minute operation window ends the mission. Successful extraction awards a mission score bonus and displays time, kills, bosses, records, caches and survivor count. Enter starts another attempt on the host; Escape returns to the menu.
 
@@ -38,7 +38,7 @@ These are new articulated procedural meshes, not the existing zombie models or f
 
 Boss phases change at 66% and 33% health. Attacks lock their aim when the windup starts. Floor markings and sound cues precede damage; solid cover blocks blasts and hazard damage. Boss armor is a separate breakable budget. Their plates open while recovering. Ordinary health scales by 18% per additional player, boss health by 60%, damage by only 2.5%; encounter sizes and live counts are capped. Scaling is chosen when a creature spawns, so disconnecting does not heal or abruptly resize an existing boss. Future spawns use the current roster.
 
-Starting ammunition is limited, signature weapons start without spare magazines, automatic supply rain and random trash drops are disabled, and passive healing only returns a player to 35 health after twelve safe seconds. Bosses leave guaranteed supply pickups. A revive preserves the operator's ammunition instead of granting the normal respawn loadout. There are no free respawns during a live campaign. Dead teammates can still be revived through the existing co-op system; living survivors can extract if a teammate cannot be rescued.
+Starting ammunition is limited, signature weapons start without spare magazines, automatic supply rain and random trash drops are disabled, and passive healing only returns a player to 35 health after twelve safe seconds. Each boss defeat grants a finite ordinary-ammunition allocation to living operators. A revive preserves the operator's ammunition instead of granting the normal respawn loadout. There are no free respawns during a live campaign. Dead teammates can still be revived through the existing co-op system; living survivors can extract if a teammate cannot be rescued.
 
 ## Implementation boundaries
 
@@ -69,14 +69,14 @@ Breach.exe --extraction --bench 22 --static --mute --quality 1 --scale 0.85
 
 The campaign regression drives the actual director and AI with assisted combat and scripted positions. It proves progression and lifecycle behavior, not that a human has completed the campaign at every difficulty. The networking test uses real UDP sockets on loopback, including loss and duplication. Separate-machine LAN conditions, long human play sessions and subjective difficulty still need player feedback. Results from actual executed checks are recorded in the build validation log.
 
-### Executed validation (2026-10-28)
+### Executed validation (updated 2026-10-29)
 
 | Check | Result |
 | --- | --- |
 | Fresh MinGW C++17 engine build | Passed |
-| Full regression runner | 1,283 checks passed across all 16 suites |
-| Extraction solo suite | 85 passed; campaign completed through the real update loop with assisted combat |
-| Extraction UDP integration | 20 passed; two Game instances, real loopback sockets, campaign completion under packet loss/duplication |
+| Full regression runner | 1,315 checks passed across all 16 suites |
+| Extraction solo suite | 117 passed; campaign completed through the real update loop with assisted combat |
+| Extraction UDP integration | 25 passed; two Game instances, real loopback sockets, campaign completion under packet loss/duplication |
 | Existing network transport / network extras | 34 + 37 passed, including real socket sessions |
 | Offline audio bank and mixer | Zero flagged items, including every new sound variation |
 | Native OpenGL captures | Menu, village, furnace, nine-creature lineup and landed helicopter inspected |
@@ -84,7 +84,7 @@ The campaign regression drives the actual director and AI with assisted combat a
 
 The co-op checks exercise remote weapon hits, incoming damage while paused, shared cache claims, hazard snapshots, team boarding, death, ammunition-preserving revival, disconnect, late join, missed flight, restart and host loss. They do not establish connectivity between two separate physical PCs.
 
-The furnace renderer benchmark on Intel UHD Graphics 630, 1600×900 output, medium quality and 0.85 render scale measured 14.04 ms of GPU work per frame, about 479 draw calls and 1.10 million submitted triangles including shadow passes. It uses a scripted camera and passive creatures, not a full combat performance guarantee. The existing benchmark's CPU-derived FPS number is not a reliable end-to-end presentation rate and is not used here.
+Earlier campaign asset/audio checks and renderer captures remain recorded above. The 2026-10-28 furnace renderer benchmark on Intel UHD Graphics 630, 1600×900 output, medium quality and 0.85 render scale measured 14.04 ms of GPU work per frame, about 479 draw calls and 1.10 million submitted triangles including shadow passes. It uses a scripted camera and passive creatures, not a full combat performance guarantee. The existing benchmark's CPU-derived FPS number is not a reliable end-to-end presentation rate and is not used here.
 
 An initial incremental build contained inconsistent cached objects; a fresh build removed the access violation. The existing zombie soak's 25 ms maximum-update assertion also caught a 26.9 ms scheduling spike on the first clean run. The complete idle rerun passed with the threshold unchanged. The first clean-run log is retained beside the local review build for comparison.
 
@@ -93,3 +93,7 @@ An initial incremental build contained inconsistent cached objects; a fresh buil
 The environment uses downloaded Poly Haven Concrete Floor and Rusty Painted Metal albedo, OpenGL normal and roughness maps. Their individual download URLs, author credits and SHA-256 hashes are in `assets/extraction/materials/sources.json`; license notes are beside the assets. The helicopter, monsters, modular architecture and story props are authored as engine-native geometry. Dedicated stalker, choir, rotor and ambient sounds are synthesized in the existing audio bank, alongside its spatial mixer and music director. No generated image is substituted for playable geometry.
 
 The Quaternius Ultimate Monsters pack was inspected as a possible source. Its stylized presentation did not suit this setting, and its older pack page's CC0 badge differs from the current QAL redistribution terms. No files from that pack are included. The existing engine has no general FBX/glTF animation importer; this implementation uses its articulated mesh system rather than introducing a second rendering/animation pipeline.
+
+## Combat and supply update
+
+The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 9 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.

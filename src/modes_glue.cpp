@@ -10,12 +10,13 @@
 
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
-float Game::modesReloadMul() const { return pvpm.active ? 1.0f / perkReloadScale(perk) : 1.0f; }
+float Game::modesReloadMul() const { return gameMode!=MODE_EXTRACTION && pvpm.active ? 1.0f / perkReloadScale(perk) : 1.0f; }
 float Game::modesSprintMul() const { return pvpm.active ? perkSprintScale(perk) : 1.0f; }
 float Game::modesRegenMul() const { return pvpm.active ? perkRegenScale(perk) : 1.0f; }
 float Game::modesStepMul() const { return pvpm.active ? perkStepScale(perk) : 1.0f; }
 
 void Game::modesScavenge() {
+    if(gameMode==MODE_EXTRACTION)return;
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;
     WeaponState& w = weapons[curWeapon];
@@ -28,6 +29,7 @@ static int firstReady(const PvpMatch& m, int id) {
 }
 
 void Game::modesOnEvent(const ModeEvent& e) {
+    if(gameMode==MODE_EXTRACTION)return;
     int me = pvpLocalId();
     const Vec3 gold(0.95f, 0.85f, 0.35f), white(0.9f, 0.9f, 0.9f);
     auto nameOf = [&](int id) { const PvpPlayer* p = pvpm.find(id); return p ? p->name : std::string("PLAYER"); };

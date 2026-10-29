@@ -1,6 +1,8 @@
 #include "game.h"
 #include "mapdef.h"
 #include "models.h"
+#include "viewhand.h"
+#include "weapon_logic.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -14,6 +16,21 @@ void advance(ExtractionState& s,std::vector<ExtractParticipant>& team,float seco
 }
 int runExtractionTests(Game& g) {
     passed=failed=0;logLine("[extractiontest] begin");
+    ExAmmoAccount account;exAmmoIssue(account,0,10);
+    check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[0]==90&&account.total[1]==45&&account.total[10]==12&&account.total[3]==0&&account.total[6]==0);
+    auto totals=account.total;totals[0]-=30;
+    check("host accepts consumption once and rejects stale duplicate reports",exAmmoReport(account,1,0,totals)&&!exAmmoReport(account,1,0,totals)&&account.spent==30);
+    totals[0]++;check("client cannot manufacture rounds in an ammo report",!exAmmoReport(account,2,0,totals));totals[0]--;
+    check("reports cannot consume an unacknowledged grant",!exAmmoReport(account,2,1,totals));
+    totals[0]=totals[1]=0;exAmmoReport(account,3,0,totals);
+    check("support requires depleted ordinary ammunition and real campaign progress",exAmmoNeedy(account,3,4)&&!exAmmoNeedy(account,0,4)&&!exAmmoNeedy(account,3,0));
+    for(int w:{2,3,6,10,11,12,13})check("rare ammunition excluded from automatic assistance",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
+    bool joints=true;
+    for(int side=0;side<2;side++)for(float x:{-.6f,0.f,.6f})for(float y:{-.7f,-.15f,.1f})for(float z:{-1.1f,-.4f,.1f}) {
+        Mat4 hand=Mat4::translation({x,y,z})*Mat4::rotationX(.7f);auto r=solveViewArm(side,hand);
+        joints &= std::fabs(length(r.elbow-r.shoulder)-r.upper)<.001f&&std::fabs(length(r.wrist-r.elbow)-r.forearm)<.001f&&std::isfinite(r.elbow.x+r.elbow.y+r.elbow.z);
+    }
+    check("arm IK preserves anatomical segment lengths across 54 camera poses",joints);
     ExtractionState s;s.reset(100);std::vector<ExtractParticipant> team={{1,s.objective(),true,true}};
     advance(s,team,2.1f);check("radio launches a solo campaign",s.stage==1);
     for(int chapter=1;chapter<7;chapter++) {
@@ -57,7 +74,7 @@ int runExtractionTests(Game& g) {
         check("articulated creature pose is finite",parts>=15&&poseOk);
     }
     int oldMode=g.gameMode,oldMap=g.mapIndex;g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;
-    g.demo=false;g.state=ST_PLAY;g.difficulty=DIFF_REGULAR;g.applyDifficulty();g.pvpStop();g.buildLevel();g.resetGame();g.extractionStart();g.spawnShield=0;
+    g.demo=false;g.state=ST_PLAY;g.difficulty=DIFF_REGULAR;g.applyDifficulty();g.pvpStop();g.buildLevel();g.resetGame();g.curWeapon=0;g.extractionStart();g.spawnShield=0;
     check("campaign world is substantially longer than arena maps",g.bounds.depth()>=380&&g.colliders.size()>250);
     Vec3 prev=g.playerSpawn;bool paths=true;
     for(auto& c:EX_CHAPTERS){Vec3 next=c.terminal+Vec3(0,0,2.2f);std::vector<Vec3> p;bool ok=g.nav.findPath(prev,next,p)&&!g.nav.lastPathPartial();check(c.name,ok);paths &= ok;prev=next;}
@@ -77,7 +94,37 @@ int runExtractionTests(Game& g) {
     for(int i=0;i<25;i++)g.extractionUpdate(.05f);check("acid activates after the visible warning",g.player.health<100);
     g.ex.result=1;float protectedHealth=g.player.health;g.damagePlayer(50,g.player.pos);
     check("completed mission ignores delayed damage",g.player.health==protectedHealth);g.ex.result=0;
-    int ammo=g.weapons[0].reserve;g.extractionGrant(1);int gained=g.weapons[0].reserve;g.extractionGrant(1);check("shared cache reward applies once",gained>ammo&&g.weapons[0].reserve==gained);
+    g.curWeapon=0;g.extractionStart();g.state=ST_PLAY;
+    UpgLevels boosted;for(int& level:boosted.lvl)level=5;
+    g.upgApplyLevels(boosted);g.gunUpgradeTier=20;g.wave=100;g.difficultyGun=9;
+    g.activatePowerupImpl(PU_DOUBLE_DAMAGE);g.activatePowerupImpl(PU_MAX_AMMO);
+    int ammo=g.weapons[0].reserve;g.upgGrant(UK_AMMO);g.upgUpdate(.05f);
+    check("Extraction rejects levels, damage powerups, ammo perks and hidden wave multipliers",g.gunDamageMul()==1&&g.powerupDamageMul()==1&&upgMagSize(0)==WEAPONS[0].magSize&&g.weapons[0].reserve==ammo);
+    g.toggleGrip();g.toggleSuppressor();
+    check("field attachment controls cannot change Extraction handling or damage",!g.weapons[0].grip&&!g.weapons[0].suppressor);
+    for(int w=0;w<14;w++)if(WEAPONS[w].kind!=1) {
+        WeaponState state;state.mag=0;state.reserve=std::min(3,EX_AMMO[w].cap);int before=state.reserve;
+        reloadStart(state,w);for(int n=0;n<700;n++)reloadAdvance(state,w,.02f);
+        check("scarce reload conserves rounds without negatives",state.mag+state.reserve==before&&state.mag>=0&&state.reserve>=0&&state.mag<=WEAPONS[w].magSize);
+    }
+    g.ex.lootMask=1;g.extractionAmmoUpdate(.05f);int gained=g.weapons[0].reserve;g.extractionAmmoUpdate(.05f);
+    check("shared cache ammo grant applies once and respects reserve budget",gained>ammo&&g.weapons[0].reserve==gained&&gained<=EX_AMMO[0].cap);
+    g.weapons[0].mag=0;g.weapons[0].reserve=0;g.extractionAmmoUpdate(.05f);
+    g.player.pos=g.playerSpawn;g.player.health=100;g.wpnMenuOpen=false;g.upg.open=false;
+    ExSupply cache;cache.id=1;cache.weapon=0;cache.amount=25;cache.pos=g.player.pos;g.exAmmo.supplies.push_back(cache);g.keys['E']=true;
+    g.extractionAmmoUpdate(.05f);g.extractionAmmoUpdate(.05f);
+    check("support cache is consumed atomically and cannot be reclaimed",!g.exAmmo.supplies[0].active&&g.weapons[0].reserve==25);
+    g.exAmmo.used=8;g.ex.stage=3;g.ex.slain=50;g.exAmmo.cooldown=0;g.weapons[0].mag=g.weapons[0].reserve=g.weapons[1].mag=g.weapons[1].reserve=0;
+    for(int n=0;n<4000;n++)g.extractionAmmoUpdate(.1f);
+    check("campaign support budget stays exhausted despite empty guns and repeated rolls",g.exAmmo.supplies.size()==1&&g.exAmmo.used==8);
+    g.exAmmo.used=0;g.exAmmo.lastStage=-1;g.exAmmo.lastKills=0;g.exAmmo.supplies.clear();g.exAmmo.cooldown=0;
+    g.player.pos=EX_CHAPTERS[3].terminal+Vec3(0,0,5);g.keys['E']=false;
+    for(int n=0;n<200&&g.exAmmo.supplies.empty();n++) {g.exAmmo.rollT=0;g.extractionAmmoUpdate(.05f);}
+    check("low-ammo director creates an offscreen ordinary cache in the actual campaign map",!g.exAmmo.supplies.empty()&&!EX_AMMO[g.exAmmo.supplies[0].weapon].rare&&length(g.exAmmo.supplies[0].pos-g.player.pos)>=12&&!g.lineOfSight(g.player.pos+Vec3(0,1.7f,0),g.exAmmo.supplies[0].pos+Vec3(0,.4f,0)));
+    auto supplyCount=g.exAmmo.supplies.size();for(int n=0;n<200;n++){g.exAmmo.rollT=0;g.extractionAmmoUpdate(.05f);}
+    check("an outstanding cache blocks further low-ammo rolls",g.exAmmo.supplies.size()==supplyCount);
+    g.applyDifficulty();g.gunUpgradeTier=0;
+
     g.enemies.clear();g.exHazards.clear();g.extractionStart();g.state=ST_PLAY;g.keys['E']=true;
     // Assisted combat exercises the real director through the entire mission.
     // It is a state-machine/AI regression run, not a claim of human difficulty tuning.
@@ -98,14 +145,14 @@ int runExtractionNetTests(Game& g) {
     passed=failed=0;logLine("[extractiontest] real UDP loopback host/client begin");
     auto client=std::make_unique<Game>();Game& c=*client;
     g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;g.difficulty=DIFF_REGULAR;g.demo=false;
-    g.buildLevel();g.resetGame();g.state=ST_PLAY;g.extractionStart();
+    g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.extractionStart();
     constexpr int port=25938;
     if(!g.net.host(port,true,g.mapIndex,"EX_HOST")){check("bind extraction loopback host",false);return failed;}
     g.net.setZombieMode(2);c.net.beginJoin(port,"127.0.0.1","EX_CLIENT");
     auto pump=[&](int ms){DWORD until=GetTickCount()+ms;while((int)(until-GetTickCount())>0){g.net.update(0);c.net.update(0);Sleep(2);}};
     pump(700);check("LAN handshake preserves extraction mode and registry map",c.net.status()==NET_READY&&c.net.zombieMode()==2&&c.net.netMap()==g.mapIndex);
     if(c.net.status()!=NET_READY){g.net.leave();c.net.leave();return failed;}
-    c.gameMode=MODE_EXTRACTION;c.mapIndex=g.mapIndex;c.state=ST_PLAY;c.resetGame();c.extractionStart();
+    c.gameMode=MODE_EXTRACTION;c.mapIndex=g.mapIndex;c.state=ST_PLAY;c.resetGame();c.curWeapon=0;c.extractionStart();
     g.frameTime=c.frameTime=.05f;g.netPushLocal();c.netPushLocal();
     auto tick=[&](){
         g.gameTime+=.05f;c.gameTime+=.05f;g.netPushLocal();c.netPushLocal();pump(6);
@@ -129,7 +176,29 @@ int runExtractionNetTests(Game& g) {
     g.ex.stage=1;g.exSeenStage=1;g.exBudget=0;g.exSpawnT=100;
     c.player.pos=EX_CACHES[0].pos+Vec3(0,0,1);c.keys['E']=true;int cacheAmmo=c.weapons[0].reserve;
     for(int i=0;i<25;i++)tick();c.keys['E']=false;
-    check("remote cache interaction grants shared loot once",g.ex.lootMask==1&&c.ex.lootMask==1&&g.ex.caches==1&&c.weapons[0].reserve==cacheAmmo+WEAPONS[0].magSize);
+    check("remote cache interaction grants shared loot once",g.ex.lootMask==1&&c.ex.lootMask==1&&g.ex.caches==1&&c.weapons[0].reserve==std::min(EX_AMMO[0].cap-c.weapons[0].mag,cacheAmmo+EX_AMMO[0].pickup));
+    g.net.setTestImpairment(.08f,.04f,871);c.net.setTestImpairment(.06f,.03f,872);
+    int cidAmmo=c.net.myId();
+    c.weapons[0].mag=0;c.weapons[0].reserve=0;for(int i=0;i<20;i++)tick();
+    check("LAN host ledger observes magazine and reserve consumption",g.exAmmo.accounts[cidAmmo].total[0]==0);
+    ExSupply supply;supply.id=1;supply.weapon=0;supply.amount=24;supply.pos=c.player.pos;
+    g.exAmmo.supplies.push_back(supply);g.exAmmo.used=1;g.exAmmo.syncT=0;
+    c.keys['E']=true;for(int i=0;i<35;i++)tick();c.keys['E']=false;
+    check("LAN support cache grants ammo and retires on both peers",c.weapons[0].reserve==24&&!g.exAmmo.supplies[0].active&&!c.exAmmo.supplies.empty()&&!c.exAmmo.supplies[0].active);
+    int grant=g.exAmmo.accounts[cidAmmo].grant;
+    std::string replay="XG "+std::to_string(g.ex.epoch)+" "+std::to_string(grant);
+    for(int n:g.exAmmo.accounts[-cidAmmo].total)replay+=" "+std::to_string(n);
+    g.net.sendToPlayer(cidAmmo,replay);
+    for(int i=0;i<20;i++)tick();
+    check("replayed reliable ammo grant cannot duplicate ammunition",c.weapons[0].reserve==24&&g.exAmmo.accounts[cidAmmo].total[0]==24);
+    c.weapons[0].reserve+=9;for(int i=0;i<40;i++)tick();
+    check("host rejects manufactured reserve rounds and corrects the client",c.weapons[0].reserve==24&&g.exAmmo.accounts[cidAmmo].total[0]==24);
+    g.player.pos=c.player.pos;g.weapons[0].mag=g.weapons[0].reserve=c.weapons[0].mag=c.weapons[0].reserve=0;
+    for(int i=0;i<25;i++)tick();
+    supply.id=2;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=2;g.keys['E']=c.keys['E']=true;
+    for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
+    check("simultaneous LAN claims consume a support cache once for one owner",!g.exAmmo.supplies[1].active&&g.weapons[0].reserve+c.weapons[0].reserve==24);
+    g.net.setTestImpairment(0,0);c.net.setTestImpairment(0,0);
     g.enemies.clear();g.exHazards.clear();g.extractionStart();g.exSpawnT=100;g.keys['E']=c.keys['E']=true;
     // Real sockets with packet loss/duplication, real Game damage/revive/snapshot glue.
     g.net.setTestImpairment(.08f,.04f,771);c.net.setTestImpairment(.06f,.03f,772);
@@ -161,7 +230,7 @@ int runExtractionNetTests(Game& g) {
     c.net.beginJoin(port,"127.0.0.1","EX_REJOIN");pump(700);c.exReceived=false;c.ex.epoch=0;
     for(int i=0;i<30;i++)tick();
     check("late join enters the current campaign checkpoint",c.exReceived&&c.ex.stage==4&&c.ex.epoch==g.ex.epoch&&c.player.pos.z<-130);
-    check("late join preserves claimed cache state without duplicate reward",c.ex.lootMask==1&&c.exLootSeen==1&&c.weapons[0].reserve==std::min(WEAPONS[0].startReserve,WEAPONS[0].magSize));
+    check("late join preserves claimed cache state without duplicate reward",c.ex.lootMask==1&&c.exLootSeen==1&&c.weapons[0].reserve==EX_AMMO[0].reserve);
     g.ex.stage=8;g.ex.timer=.1f;g.ex.hold=0;g.player.pos={0,0,-290};c.player.pos=g.player.pos;
     for(int i=0;i<25;i++)tick();
     check("missed flight failure reaches both peers",g.ex.result==2&&g.ex.reason==2&&c.ex.result==2&&c.ex.reason==2);

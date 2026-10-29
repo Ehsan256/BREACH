@@ -139,6 +139,11 @@ void Game::throwPump() {
             // Radius and player damage are fixed gameplay rules, never chosen by a request.
             g.radius=g.impact?7.2f:8;g.selfDmg=g.impact?150*(58.0f/165.0f):58;
             if(!g.impact)g.dmg=165*powerupDamageMul();
+            else {
+                float scale=gameMode==MODE_EXTRACTION?1.f:gunDamageMul()/upgDamageMul(curWeapon);
+                int level=upg.table[ev.sender].lvl[6];
+                g.dmg=252*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
+            }
             if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
             throwRate[ev.sender]=.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
         } else {

@@ -86,7 +86,16 @@ void Game::netHandleEvents() {
             NetPlayer* shooterP = net.findById(hb.shooter);
             hfx.shooter = shooterP ? shooterP->name : std::string();       // kill feed credit (hud_fx.cpp)
             hfx.shooterWeapon = shooterP ? shooterP->weapon : -1;
-            damageEnemy(enemies[idx], hb.dmg, hb.head, hp);
+            float damage=hb.dmg;
+            if(gameMode==MODE_EXTRACTION) {
+                int w=shooterP?clampInt(shooterP->weapon,0,WEAPON_COUNT-1):0;
+                // Existing hit transport carries predicted damage. Cap it to fixed
+                // campaign stats so stale wave upgrades cannot cross a mode boundary.
+                float ceiling=std::max(55.f,WEAPONS[w].damage*(hb.head?WEAPONS[w].headMul:1.5f));
+                if(w==4)ceiling=170;
+                damage=std::min(damage,ceiling);
+            }
+            damageEnemy(enemies[idx], damage, hb.head, hp);
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;

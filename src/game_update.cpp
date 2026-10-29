@@ -197,6 +197,9 @@ void Game::startWave() {
         first = false;
     }
     wave++;
+    int calibration=gameMode==MODE_SURVIVAL?std::max(wave-10,0)+1:wave;
+    if((gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)&&waveScaling&&calibration>1&&(calibration-1)%5==0)
+        addFeed("AMMUNITION CALIBRATED / DAMAGE MILESTONE / U FOR WEAPON UPGRADES",{.95f,.8f,.35f});
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
         toSpawn = 8 + (int)std::lround(8.0 * (std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 11)) - 1.0)) + 3 * std::max(0, wave - 12);   // x1.15 a wave to wave 12 (~37), then +3 a wave
@@ -639,6 +642,7 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
     if (!operatorCanUseWeapon(curWeapon, g_set.skin)) {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
@@ -915,12 +919,6 @@ void Game::tryFire() {
             const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
             const bool zombieHit = enemies[ei].zombie || enemies[ei].type == ET_BOSS;     // the boss takes damage exactly like any other zombie
             float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
-            if (isHead && zombieHit) {
-                if (curWeapon == 3) hitDmg = ZOMBIE_HEAD_SNIPER;             // sniper / deagle zombie heads are exact: 3000 / 1500
-                else if (curWeapon == 9) hitDmg = ZOMBIE_HEAD_DEAGLE;
-                else hitDmg *= 2.0f;                                                       // other guns: zombie headshots hit twice as hard
-            }
-            if (curWeapon == 0 && adsT > 0.9f && opticNow() == OPT_ACOG) hitDmg *= scopedRifleMul(isHead);   // M4 through its 3x optic
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
             const bool heavyShot = curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
@@ -940,7 +938,7 @@ void Game::tryFire() {
                     Enemy& o = enemies[k];
                     if (k == ei || !o.alive) continue;
                     float d = length((o.pos + Vec3(0, 1.0f, 0)) - end);
-                    if (d >= splashR) continue;
+                    if (d >= splashR || !lineOfSight(end, o.pos + Vec3(0,1,0))) continue;
                     splashBudget--;
                     damageEnemy(o, def.damage * falloff(et) * splashF * (1.0f - d / splashR) * gunDamageMul(), false, o.pos + Vec3(0, 1.0f, 0));
                 }
@@ -974,7 +972,7 @@ void Game::tryFire() {
         g.fuse = 4.0f;
         g.impact = true;
         g.radius = LAUNCHER_RADIUS;
-        g.dmg = LAUNCHER_DMG * 1.3f * 20.0f * gunDamageMul();      // +30 % base gun damage, then x20 launcher buff (6552)
+        g.dmg = LAUNCHER_DMG * gunDamageMul();      // one blast budget, with wave progression only in wave modes
         g.origin = muzzle;
         g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
@@ -1026,7 +1024,7 @@ void Game::tryFire() {
         float kick = def.recoil * upgRecoilMul(curWeapon) * 0.012f, pm = 1.0f, ym = 0.0f;
         if (recoilIdleT >= RECOIL_RESET_T) recoilShot = 0;
         recoilPatternStep(curWeapon, recoilShot, pm, ym);
-        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
+        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((gameMode!=MODE_EXTRACTION && w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
         player.recoilPitch += k * pm;
         player.recoilYaw += k * ym;
         recoilShot++;
@@ -1331,7 +1329,7 @@ void Game::meleeStrike() {
     Vec3 ro = cameraPos();
     const float reach = katana ? (stage == 1 ? 3.9f : 3.3f) : 2.7f;
     const float dmgMul = katana ? (stage == 0 ? 1.0f : (stage == 1 ? 320.0f / 240.0f : 2.0f)) : 1.0f;
-    const float baseDmg = katana ? 240.0f : 220.0f;
+    const float baseDmg = katana ? 85.0f : 55.0f;
     const float halfCos = std::cos(deg2rad(stage == 2 ? 65.0f : 55.0f));
 
     struct Hit { int idx; float dist; };
@@ -2132,6 +2130,7 @@ void Game::updateCasings(float dt) {
 }
 
 void Game::updatePickups(float dt) {
+    if(gameMode==MODE_EXTRACTION) { pickups.clear(); return; } // Campaign caches are authoritative and finite.
     for (auto& p : pickups) {
         p.life -= dt;
         p.phase += dt * 2.0f;

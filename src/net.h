@@ -11,7 +11,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 8;     // Sequenced player snapshots and host-owned throwables; 7 added Extraction Mode.
+static const int NET_PROTO = 9;     // Version 9 adds finite campaign ammunition grants and support caches.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -286,7 +286,7 @@ public:
     // extra modes (modes.h): client -> host "MI ..." input lines (hold E, streak key); host: hit on a player from a sentry
     struct EvModeIn { int player = 0; std::string line; };
     std::vector<EvModeIn> evModeIn;                  // host: MI lines from clients (bounded)
-    std::vector<std::string> evExtraction; // XR campaign / XH hazard snapshots, authenticated host only
+    std::vector<std::string> evExtraction; // XR campaign, XH hazards, XG/XS ammo and XC supplies; authenticated host only
     void sendExtraction(const std::string& line,bool reliable);
     void sendModeInput(const std::string& line);     // client -> host, reliable
     void hostInjectHit(int shooter, int target, float dmg);   // host: apply a server-side hit through the normal HP path

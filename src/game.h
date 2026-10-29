@@ -16,6 +16,7 @@
 #include "lobby.h"
 #include "progression.h"
 #include "extraction.h"
+#include "extraction_ammo.h"
 
 #include <windows.h>
 #include <string>
@@ -90,26 +91,26 @@ struct WeaponDef {
 };
 
 static const WeaponDef WEAPONS[WEAPON_COUNT] = {
-    { "M4A1 CARBINE", 40, 400, 400, 35.1f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.6f, 0.70f },
-    { "G22 SIDEARM",  15,  60, 120, 44.2f, 480.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.6f, 0.70f },
-    { "M134 MINIGUN", 250, 1000, 1000, 31.2f, 1400.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 2.6f, 0.70f },
-    { "M24 SNIPER",   10,  12,  12, 650.0f, 120.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 4.0f, 0.90f },
+    { "M4A1 CARBINE", 30, 120, 240, 30.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.0f, 0.70f },
+    { "G22 SIDEARM", 15, 45, 90, 26.0f, 420.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.0f, 0.70f },
+    { "M134 MINIGUN", 150, 300, 600, 18.0f, 1200.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 1.6f, 0.70f },
+    { "M24 SNIPER", 5, 10, 20, 115.0f, 60.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.4f, 0.90f },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
-    // 12 gauge: 9 pellets, each 52 dmg, so a point-blank blast is 468 but the pattern falls apart fast
-    { "SPAS-12",       4,  40,  56, 67.6f, 49.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 2.0f, 0.80f },
+    // Nine pellets: 144 damage only if the entire close-range pattern lands.
+    { "SPAS-12", 6, 18, 36, 16.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 1.4f, 0.80f },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 6,   9,  15,  0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
+    { "M320 LAUNCHER", 1, 3, 6, 0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
-    { "MP7 SMG",      40, 200, 400, 24.7f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 2.4f, 0.75f },
+    { "MP7 SMG", 40, 120, 240, 21.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 1.8f, 0.75f },
     // 7.62x39: heavy hitter, heavy climb, irons
-    { "AK-47",        30, 150, 270, 46.8f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.5f, 0.72f },
+    { "AK-47", 30, 90, 210, 37.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.0f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50",    7,  70,  70, 325.0f, 325.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 4.0f, 0.75f },
+    { "DEAGLE .50", 7, 21, 42, 62.0f, 220.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 2.0f, 0.75f },
     // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
-    { "SPECTRE .300",   30,  90, 180, 140.0f, 720.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 3.0f, 0.85f },
-    { "BASTION 7.62",  100, 200, 400, 125.0f, 800.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 3.0f, 0.90f },
-    { "THUNDER-12",     20,  60, 120,  90.0f, 240.0f, true, deg2rad(5.20f), deg2rad(3.20f), 3.65f, 2.30f,  45.0f, 60.0f, 0, 10, 1, 12.0f, 32.0f, 0.18f, 2.0f, 0.90f },
-    { "SANDSTORM .50",   8,  16,  32, 1800.0f, 90.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 4.0f, 1.00f }
+    { "SPECTRE .300", 30, 60, 120, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
+    { "BASTION 7.62", 80, 160, 240, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
+    { "THUNDER-12", 12, 24, 48, 15.0f, 180.0f, true, deg2rad(5.20f), deg2rad(3.20f), 3.65f, 2.30f,  45.0f, 60.0f, 0, 10, 1, 12.0f, 32.0f, 0.18f, 1.4f, 0.90f },
+    { "SANDSTORM .50", 5, 5, 10, 180.0f, 45.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.5f, 1.00f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -127,10 +128,10 @@ static inline void shotgunSplash(int crowd, float dist, float& radius, float& fr
     radius = (0.7f + 0.12f * (float)(crowd < 10 ? crowd : 10)) * (0.4f + 0.6f * distF);
     frac = 0.30f * distF;
 }
-// zombie (and boss) headshots with the M24 / Deagle deal these flat amounts before falloff and score upgrades
-static const float ZOMBIE_HEAD_SNIPER = 3000.0f, ZOMBIE_HEAD_DEAGLE = 1500.0f;
-// M4A1 aimed through its 3x optic: +30 % on head hits, +20 % elsewhere
-static inline float scopedRifleMul(bool head) { return head ? 1.30f : 1.20f; }
+// Compatibility values for damage checks; combat uses the weapon definition.
+static const float ZOMBIE_HEAD_SNIPER = 276.0f, ZOMBIE_HEAD_DEAGLE = 124.0f;
+// Optics improve sighting, never damage.
+static inline float scopedRifleMul(bool head) { (void)head; return 1.0f; }
 // rayEnemy reports the global part multiplier (head 2.6, neck 1.5, torso 1.0, limb 0.7); this maps it to the weapon's own head / limb scaling
 static inline float weaponPartMul(const WeaponDef& d, float rayMult) {
     if (rayMult > 2.0f) return d.headMul;
@@ -515,6 +516,11 @@ private:
     void updateGrenadesStep(float dt);
     void drawNetDiagnostics();
     ExtractionState ex;
+    ExAmmoState exAmmo;
+    void extractionAmmoReset();
+    void extractionAmmoUpdate(float dt);
+    void extractionAmmoGrant(int pid,int weapon,int amount);
+    void extractionAmmoLine(const std::string& line);
     std::vector<ExtractHazard> exHazards;
     MatMaps exMaterials[2];
     Mesh exHeli, exRotor, exRing;

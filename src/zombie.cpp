@@ -13,8 +13,8 @@ static const float TANK_CHARGE_MAX_DY = 1.5f;    // a tank charge stops when the
 
 // Special zombies (plan 5.3): SPITTER (ranged acid glob), TANK (charges, shrugs body shots), EXPLODER (swells, blows up).
 // Unlock schedule (zombie rounds):  runner 3, brute 5 (unchanged) | spitter 4 | exploder 6 | tank 8
-float Game::zombieHpBase(int w) const {   // wave 1 = 355 (unchanged), then zbal::enemyHpScale (x1.15 to wave 15, x1.07 to 50, x1.03 beyond)
-    return 355.0f * zbal::enemyHpScale(w);
+float Game::zombieHpBase(int w) const {   // wave 1 = 200, then zbal::enemyHpScale (x1.15 to wave 15, x1.07 to 50, x1.03 beyond)
+    return 200.0f * zbal::enemyHpScale(w);
 }
 
 Enemy Game::makeZombie(int kind, const Vec3& p) {
@@ -164,12 +164,12 @@ void Game::zombieThink(Enemy& e, float dt) {
     e.curSpd = 0;
     e.aiT += dt;
 
-    // progress watchdog: a chaser that has covered under 3 m net in 8 s (a walker does ~10 m) while far from its target is jammed (geometry, a horde pile-up or a
+    // progress watchdog: a chaser that has covered under 3 m net in 8 s (a walker does ~10 m) outside melee reach is jammed (geometry, a horde pile-up or a
     // side-to-side loop that the per-second stuck check never sees): put it on a fresh spawn point. Range-holders (spitter, anchor ...) stand still on purpose.
     if (!e.passive && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
         e.wdT += dt;
         if (e.wdT >= 8.0f) {
-            if (dist > 8.0f && !(e.goalLevelMiss && tpos.y - e.pos.y > 1.2f) && e.climbLad < 0 && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
+            if (dist > 3.5f && !(e.goalLevelMiss && tpos.y - e.pos.y > 1.2f) && e.climbLad < 0 && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
                 e.pos = aiPickSpawn(16.0f);
                 e.path.clear(); e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
                 aiSetState(e, AI_CHASE);

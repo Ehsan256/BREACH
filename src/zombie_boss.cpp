@@ -24,7 +24,7 @@
 #undef private
 #include "zombie_balance.h"
 
-static_assert(zbal::BOSS_BASE_HP == 10000.0f, "the first boss must have exactly 10000 health");
+static_assert(zbal::BOSS_BASE_HP == 2400.0f, "boss durability must match the shared weapon balance");
 static_assert(zbal::BOSS_HIT_DMG == 25.0f, "the first boss must hit for exactly 25");
 
 static int g_screamCount = 0;      // test counter
@@ -131,12 +131,12 @@ int runZombieVarietyChecks(Game& g) {
         ok = ok && 5.3f * SLAM_WINDUP < SLAM_RADIUS;                                                      // a walker standing at the centre cannot (slam punishes camping)
         ok = ok && SLAM_EDGE_FALLOFF > 0.0f && SLAM_EDGE_FALLOFF < 1.0f;
         float tier3 = std::pow(BOSS_TIER_MUL, 3.0f);
-        ok = ok && tier3 < 2.1f && BOSS_EVERY == 5 && BOSS_BASE_HP == 10000.0f && BOSS_HIT_DMG == 25.0f;
+        ok = ok && tier3 < 2.1f && BOSS_EVERY == 5 && BOSS_BASE_HP == 2400.0f && BOSS_HIT_DMG == 25.0f;
         snprintf(buf, sizeof buf, "slam %.0f/%.1fs r%.1f charge %.0f/%.1fs rocket %.0f/%.1fs tier3 x%.2f", SLAM_DMG, SLAM_WINDUP, SLAM_RADIUS, CHARGE_DMG, CHARGE_WINDUP, ROCKET_DMG, ROCKET_WINDUP, tier3);
-        rep("boss table: first boss 10000 hp / 25 dmg, telegraphs >= 0.6 s, sprint escapes the slam circle, tiers grow 1.25x", ok, buf);
+        rep("boss table: base boss 2400 hp / 25 dmg, telegraphs >= 0.6 s, sprint escapes the slam circle, tiers grow 1.25x", ok, buf);
         // time to kill with a squad doing 400 dps: tier 0 / 1 / 2
-        float t5 = BOSS_BASE_HP / 400.0f, t10 = BOSS_BASE_HP * BOSS_TIER_MUL / 400.0f, t15 = BOSS_BASE_HP * BOSS_TIER_MUL * BOSS_TIER_MUL / 400.0f;
-        snprintf(buf, sizeof buf, "ttk@400dps t0 %.0fs t1 %.0fs t2 %.0fs", t5, t10, t15);
+        float t5 = BOSS_BASE_HP*enemyHpScale(5)/(100*gunWaveScale(5)), t10 = BOSS_BASE_HP*BOSS_TIER_MUL*enemyHpScale(10)/(100*gunWaveScale(10)), t15 = BOSS_BASE_HP*BOSS_TIER_MUL*BOSS_TIER_MUL*enemyHpScale(15)/(100*gunWaveScale(15));
+        snprintf(buf, sizeof buf, "ttk@100 sustained base dps t0 %.0fs t1 %.0fs t2 %.0fs", t5, t10, t15);
         rep("boss table: time to kill rises with the tier but stays inside 20 s .. 8 min", t5 > 20.0f && t5 < t10 && t10 < t15 && t15 < 480.0f, buf);
     }
 

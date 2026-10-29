@@ -6,15 +6,15 @@
 #include <cstring>
 
 const ExtractCreatureDef EX_CREATURES[XC_COUNT]={
-    {"THE STALKER",340,5.6f,.85f,24,.65f,2.6f},
-    {"IRONHIDE",1400,2.5f,1.35f,48,1.35f,4.2f},
-    {"THE SIREN",300,2.1f,1.15f,16,2.3f,9},
-    {"CEILING LURKER",430,4.8f,.8f,34,.9f,3.5f},
-    {"BILEWEAVER",500,2.0f,1.0f,13,1.5f,5.5f},
-    {"THE HUNTER",850,4.3f,1.15f,36,1.0f,3.4f},
-    {"THE FURNACE WARDEN",6800,2.5f,2.0f,82,1.7f,4.3f},
-    {"THE CHOIR BELOW",8200,2.2f,1.85f,68,2.0f,5.0f},
-    {"HARROW / PATIENT ZERO",10500,4.0f,2.15f,92,1.4f,3.8f}
+    {"THE STALKER",130,5.6f,.85f,24,.65f,2.6f},
+    {"IRONHIDE",420,2.5f,1.35f,48,1.35f,4.2f},
+    {"THE SIREN",110,2.1f,1.15f,16,2.3f,9},
+    {"CEILING LURKER",165,4.8f,.8f,34,.9f,3.5f},
+    {"BILEWEAVER",180,2.0f,1.0f,13,1.5f,5.5f},
+    {"THE HUNTER",260,4.3f,1.15f,36,1.0f,3.4f},
+    {"THE FURNACE WARDEN",1800,2.5f,2.0f,82,1.7f,4.3f},
+    {"THE CHOIR BELOW",2100,2.2f,1.85f,68,2.0f,5.0f},
+    {"HARROW / PATIENT ZERO",2600,4.0f,2.15f,92,1.4f,3.8f}
 };
 const ExtractChapter EX_CHAPTERS[7]={
     {"01 / DEAD AIR","HOLD E AT THE FIELD RADIO TO BEGIN", "ECHO: Blackwater is silent. Find the records. Follow the amber lamps north.",{0,0,17},-12,-1},

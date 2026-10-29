@@ -1,6 +1,6 @@
 #pragma once
 // Articulated first-person hands: one CPU-skinned glove mesh per hand (palm + thumb + index + middle + ring + pinky,
-// 3 joints per digit) driven by a small curl table, plus one shared camo forearm sleeve mesh. Two draw calls per hand.
+// 3 joints per digit), plus a continuous skinned wrist/elbow/upper-arm sleeve per side. Two draw calls per hand.
 // Hand frame: origin = wrist, +Y = fingers, +X = thumb side, palm normal = +Z (right hand) / -Z (left hand).
 #include "render.h"
 #include "math.h"
@@ -27,6 +27,10 @@ struct ViewHands {
     void destroy();
     void pose(int side, const HandPose& p);   // side 0 = right hand, 1 = left hand: re-skins the glove mesh (CPU) and uploads it
     const Mesh& glove(int side) const;
-    const Mesh& sleeve() const;
+    void poseArm(int side,const Mat4& hand);
+    const Mesh& sleeve(int side) const;
 };
 extern ViewHands g_viewHands;
+
+struct ViewArmRig { Vec3 shoulder, elbow, wrist; float upper, forearm; };
+ViewArmRig solveViewArm(int side,const Mat4& hand);

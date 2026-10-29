@@ -163,7 +163,7 @@ int Game::runReloadTests() {
         press('1'); tick(1); tick(40);
         press('R'); tick(1);
         Run r2 = fullReload(0, DT);
-        report("switch before commit: weapon reloads fine afterwards", W(0).mag == 40 && W(0).reserve == 60 && r2.changes == 1, "mag %d reserve %d", W(0).mag, W(0).reserve);
+        report("switch before commit: weapon reloads fine afterwards", W(0).mag == WEAPONS[0].magSize && W(0).reserve == 100-WEAPONS[0].magSize && r2.changes == 1, "mag %d reserve %d", W(0).mag, W(0).reserve);
     }
 
     // ------------------------------------------------------------------ 5: interrupted AFTER commit (charge / return phase)
@@ -173,10 +173,10 @@ int Game::runReloadTests() {
         WeaponState& w = W(0);
         float inEnd = reloadPhaseStart(w.rl, RP_MAG_IN) + w.rl.dur[RP_MAG_IN];
         while (w.reloading && w.rl.t < inEnd + 0.05f) tick(1);
-        bool committed = w.reloading && w.rl.committed && w.mag == 40;
+        bool committed = w.reloading && w.rl.committed && w.mag == WEAPONS[0].magSize;
         press('2'); tick(1);
         report("switch after commit: committed ammo kept, total conserved",
-               committed && !W(0).reloading && W(0).mag == 40 && W(0).reserve == 50 && total(0) == 90,
+               committed && !W(0).reloading && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 90-WEAPONS[0].magSize && total(0) == 90,
                "committed %d mag %d reserve %d", committed, W(0).mag, W(0).reserve);
     }
 
@@ -191,7 +191,7 @@ int Game::runReloadTests() {
             if (W(0).mag != m0 || W(0).reserve != r0) { changes++; m0 = W(0).mag; r0 = W(0).reserve; }
         }
         report("repeated R presses: one reload, one commit, duration unchanged",
-               changes == 1 && std::fabs(t + DT - nominal) < 0.06f && W(0).mag == 40 && W(0).reserve == 65,
+               changes == 1 && std::fabs(t + DT - nominal) < 0.06f && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 105-WEAPONS[0].magSize,
                "changes %d mag %d reserve %d", changes, W(0).mag, W(0).reserve);
         press('R'); tick(1);
         report("R on a full magazine is ignored", !W(0).reloading, "reloading %d", W(0).reloading);
@@ -216,7 +216,7 @@ int Game::runReloadTests() {
         report("ADS blocked during reload", adsBlocked && adsT < 0.2f, "aiming ok %d", adsBlocked);
         while (w.reloading) tick(1);
         mouseDown[0] = false; mouseDown[1] = false;
-        report("after the reload the magazine is full (a shot on the very last frame is allowed)", (w.mag == 40 || w.mag == 39) && w.reserve == 70, "mag %d reserve %d", w.mag, w.reserve);
+        report("after the reload the magazine is full (a shot on the very last frame is allowed)", (w.mag == WEAPONS[0].magSize || w.mag == WEAPONS[0].magSize-1) && w.reserve == 110-WEAPONS[0].magSize, "mag %d reserve %d", w.mag, w.reserve);
         mouseDown[0] = true; tick(3); mouseDown[0] = false;
         report("firing after reload consumes ammo", w.mag < 40, "mag %d", w.mag);
     }
@@ -278,7 +278,7 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(3); setAmmo(3, 0, 20);
         press('R'); tick(1);
         tick(1, 30.0f);
-        report("M24 reload finished by one huge dt: committed once", !W(3).reloading && W(3).mag == 10 && W(3).reserve == 10, "mag %d reserve %d", W(3).mag, W(3).reserve);
+        report("M24 reload finished by one huge dt: committed once", !W(3).reloading && W(3).mag == WEAPONS[3].magSize && W(3).reserve == 20-WEAPONS[3].magSize, "mag %d reserve %d", W(3).mag, W(3).reserve);
     }
 
     // ------------------------------------------------------------------ 12: random fuzz of inputs, invariants every tick
@@ -556,14 +556,9 @@ int Game::runReloadTests() {
     // ------------------------------------------------------------------ requested rebalance: table, real-path damage, splash, scoped rifle
     {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
-        report("rebalance table: sniper 10/12/12 650 x4, 120 rpm, reload 3.48",
-               WEAPONS[3].magSize == 10 && approx(WEAPONS[3].rpm, 120.0f) && WEAPONS[3].startReserve == 12 && WEAPONS[3].maxReserve == 12 && approx(WEAPONS[3].damage, 650) && approx(WEAPONS[3].headMul, 4.0f) && approx(WEAPONS[3].reloadTime, 3.48f));
-        report("rebalance table: minigun 250/1000/1000 24, deagle 7/70/70 250 x4 325 rpm, M4 40/400/400",
-               WEAPONS[2].magSize == 250 && WEAPONS[2].startReserve == 1000 && WEAPONS[2].maxReserve == 1000 && approx(WEAPONS[2].damage, 31.2f) &&
-               WEAPONS[9].magSize == 7 && WEAPONS[9].startReserve == 70 && WEAPONS[9].maxReserve == 70 && approx(WEAPONS[9].damage, 325) && approx(WEAPONS[9].headMul, 4.0f) && approx(WEAPONS[9].rpm, 325) &&
-               WEAPONS[0].magSize == 40 && WEAPONS[0].startReserve == 400 && WEAPONS[0].maxReserve == 400);
-        report("rebalance table: SPAS 4 shells 49 rpm 52/pellet, launcher reload 1.9975",
-               WEAPONS[5].magSize == 4 && approx(WEAPONS[5].rpm, 49) && approx(WEAPONS[5].damage, 67.6f) && approx(WEAPONS[6].reloadTime, 1.9975f));
+        report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[3].damage==115 && WEAPONS[3].magSize==5 && WEAPONS[3].rpm==60 && WEAPONS[13].damage==180 && WEAPONS[13].rpm==45);
+        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[0].damage==30 && WEAPONS[2].damage==18 && WEAPONS[9].damage==62 && WEAPONS[9].rpm==220);
+        report("shotgun pattern and single-shot launcher have finite per-trigger budgets",WEAPONS[5].damage*WEAPONS[5].pellets==144 && WEAPONS[6].magSize==1);
         // end to end through tryFire against a passive 100000 HP target at 20 m (inside every falloff)
         auto shotDmg = [&](int wi, float aimY, bool ads, bool boss = false) {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 50);
@@ -577,12 +572,12 @@ int Game::runReloadTests() {
             return 1.0e6f - enemies[0].health;
         };
         float body = shotDmg(3, 1.2f, true), head = shotDmg(3, 1.75f, true);
-        report("sniper through tryFire: body 650 / head 3000 (zombie)", approx(body, 650.0f) && approx(head, 3000.0f), "body %d head %d", (int)body, (int)head);
+        report("sniper through tryFire: body 115 / head 276 (zombie)", approx(body, 115.0f) && approx(head, 276.0f), "body %d head %d", (int)body, (int)head);
         float dBody = shotDmg(9, 1.2f, true), dHead = shotDmg(9, 1.75f, true);
         {   // the boss takes damage exactly like a zombie
             float bb = shotDmg(3, 1.2f, true, true), bh = shotDmg(3, 1.75f, true, true);
             float db = shotDmg(9, 1.2f, true, true), dh = shotDmg(9, 1.75f, true, true);
-            report("boss: same damage as a zombie (sniper 650 / 3000, deagle head 1500)", approx(bb, body) && approx(bh, 3000.0f) && approx(db, dBody) && approx(dh, dHead) && approx(dHead, 1500.0f),
+            report("boss: same damage as a zombie (per-weapon precision head multipliers)", approx(bb, body) && approx(bh, 276.0f) && approx(db, dBody) && approx(dh, dHead) && std::fabs(dHead-62.f*2.f*weaponFalloff(WEAPONS[9],20))<.1f,
                    "body %d head %d deagle %d/%d", (int)bb, (int)bh, (int)db, (int)dh);
         }
         float sr, sf, sr2, sf2;
@@ -592,7 +587,7 @@ int Game::runReloadTests() {
         float rn, fn; shotgunSplash(5, 4.0f, rn, fn);
         float r0, f0; shotgunSplash(5, 18.5f, r0, f0);
         report("shotgun splash: grows with crowd, shrinks with distance, none past 18 m", crowdUp && rn > rf && fn > ff && r0 == 0.0f && f0 == 0.0f && sf <= 0.30f + 1e-4f, "r %d %d", (int)(sr * 100), (int)(sr2 * 100));
-        report("scoped rifle multipliers: head 1.30, body 1.20", approx(scopedRifleMul(true), 1.30f) && approx(scopedRifleMul(false), 1.20f));
+        report("optics have no hidden damage multiplier", approx(scopedRifleMul(true), 1.f) && approx(scopedRifleMul(false), 1.f));
         // reload-time ratio against the old table values (sniper 2.90 -> 3.48, launcher 2.35 -> 1.9975)
         report("rebalance reload ratios: sniper x1.20, launcher x0.85",
                approx(WEAPONS[3].reloadTime / 2.90f, 1.20f) && approx(WEAPONS[6].reloadTime / 2.35f, 0.85f));
@@ -605,16 +600,16 @@ int Game::runReloadTests() {
             for (int i = 0; i < 60 && !started; i++) { tick(1); started = W(3).reloading; }
             int guard = 0;
             while (W(3).reloading && guard++ < 400) tick(1);
-            report("M24 1-round cycle: fire empties, bolt/auto reload commits a full 10 (reserve 12 -> 2)",
-                   fired && started && W(3).mag == 10 && W(3).reserve == 2,
+            report("M24 1-round cycle: fire empties, bolt/auto reload commits a full 5 (reserve 12 -> 7)",
+                   fired && started && W(3).mag == 5 && W(3).reserve == 7,
                    "fired %d started %d mag %d reserve %d", fired, started, W(3).mag, W(3).reserve);
         }
         // minigun: a full 250-round reload from empty
         {
             resetAll(); selectWeapon(2); setAmmo(2, 0, 500); tick(30);
             Run rr = fullReload(2, DT);
-            report("M134 250-round magazine reloads from empty in ~5.5 s",
-                   W(2).mag == 250 && W(2).reserve == 250 && rr.time > 5.2f && rr.time < 5.8f,
+            report("M134 150-round magazine reloads from empty in ~5.5 s",
+                   W(2).mag == 150 && W(2).reserve == 350 && rr.time > 5.2f && rr.time < 5.8f,
                    "mag %d reserve %d time %d ms", W(2).mag, W(2).reserve, (int)(rr.time * 1000));
         }
         // cadence through the real fire path: cooldown = 60 / rpm; semi-auto needs a fresh click for every shot
@@ -633,8 +628,8 @@ int Game::runReloadTests() {
                 report(name, shots == 2 && gap > lo && gap < hi, "gap %d ms (want %d..%d)",
                        (int)(gap * 1000), (int)(lo * 1000), (int)(hi * 1000));
             };
-            cadence(9, 0.17f, 0.22f, "DEAGLE 325 rpm: 60/325 = 0.185 s between semi-auto shots");
-            cadence(5, 1.17f, 1.30f, "SPAS-12 49 rpm: ~1.22 s between shots");
+            cadence(9, .26f, .30f, "DEAGLE 220 rpm: deliberate semi-auto cadence");
+            cadence(5, .84f, .90f, "SPAS-12 70 rpm: pump cadence");
         }
         // launcher: 252 at the blast centre (dmg carried by the round, radius 7.2)
         {
@@ -644,7 +639,7 @@ int Game::runReloadTests() {
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             enemies.push_back(t);
             adsT = 0.0f; weapons[6].cooldown = 0; tryFire();
-            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 6552.0f) && approx(grenadesList.back().radius, 7.2f);
+            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 252.0f) && approx(grenadesList.back().radius, 7.2f);
             if (round) {
                 enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
                 Grenade& g = grenadesList.back();
@@ -652,7 +647,7 @@ int Game::runReloadTests() {
                 for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(DT);
             }
             float d = 1.0e6f - enemies[0].health;
-            report("M320 blast centre deals 6552 (252 +30% x20), radius 7.2", round && d > 6500.0f && d <= 6554.0f, "round %d dmg %d", round, (int)d);
+            report("M320 blast centre deals 252, radius 7.2", round && d > 250.f && d <= 252.1f, "round %d dmg %d", round, (int)d);
         }
         // splash end to end: a pellet that hits enemy A also hurts a crowd standing next to it, never the player
         {
@@ -714,7 +709,7 @@ int Game::runReloadTests() {
             prevR = W(0).reloading;
         }
         report("auto reload: starts once after the last shot, mag full, ammo conserved",
-               starts == 1 && W(0).mag == 40 && !W(0).reloading && total(0) == tot0 - 2, "starts %d mag %d total %d", starts, W(0).mag, total(0));
+               starts == 1 && W(0).mag == WEAPONS[0].magSize && !W(0).reloading && total(0) == tot0 - 2, "starts %d mag %d total %d", starts, W(0).mag, total(0));
 
         resetAll(); selectWeapon(0); setAmmo(0, 1, 0); tick(30);
         mousePressed[0] = true; mouseDown[0] = true; tick(1); mouseDown[0] = false; tick(90);
@@ -739,7 +734,7 @@ int Game::runReloadTests() {
             float t = 0; while (!W(0).reloading && t < 2.0f) { tick(1); t += DT; }
             while (W(0).reloading) tick(1);
             report("auto reload: weapon switch cancels it; switching back reloads again, no ammo lost",
-                   cancelled && stayed && t < 1.0f && W(0).mag == 40 && W(0).reserve == 20, "cancelled %d stayed %d mag %d res %d", cancelled, stayed, W(0).mag, W(0).reserve);
+                   cancelled && stayed && t < 1.0f && W(0).mag == WEAPONS[0].magSize && W(0).reserve == 60-WEAPONS[0].magSize, "cancelled %d stayed %d mag %d res %d", cancelled, stayed, W(0).mag, W(0).reserve);
         }
         {   // sprinting does not start it (no flicker), it starts when the sprint ends
             resetAll(); selectWeapon(0); setAmmo(0, 0, 60); player.sprinting = true; tick(60);
@@ -762,8 +757,8 @@ int Game::runReloadTests() {
                 tick(1); t += DT;
                 if (W(5).mag != prev) { if (W(5).mag != prev + 1) mono = false; steps++; if (firstT < 0) firstT = t; prev = W(5).mag; }
             }
-            report("SPAS reload: 4 shells one at a time (+1 each), total conserved, ~0.5 s per shell",
-                   steps == 4 && mono && W(5).mag == 4 && W(5).reserve == 26 && firstT > 0.65f && firstT < 0.95f && t > 2.4f && t < 3.4f,
+            report("SPAS reload: 6 shells one at a time (+1 each), total conserved, ~0.5 s per shell",
+                   steps == WEAPONS[5].magSize && mono && W(5).mag == WEAPONS[5].magSize && W(5).reserve == 30-WEAPONS[5].magSize && firstT > 0.65f && firstT < 0.95f && t > 3.4f && t < 4.4f,
                    "steps %d first %d ms total %d ms", steps, (int)(firstT * 1000), (int)(t * 1000));
             // fire interrupts it and keeps the loaded shells
             resetAll(); selectWeapon(5); setAmmo(5, 1, 30); tick(20);
@@ -816,7 +811,7 @@ int Game::runReloadTests() {
             enemies.clear();
             int st = 0; bool pr = false;
             for (int i = 0; i < 400; i++) { tick(1); if (W(6).reloading && !pr) st++; pr = W(6).reloading; }
-            report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 6 && W(6).reserve == 3 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
+            report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 1 && W(6).reserve == 8 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
             // close wall: explosion near the player hurts the player
             resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
             colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 18.8f), Vec3(8, 6, 19.8f)}); buildCollisionGrid();      // wall ~5 m away: armed (3 m arming distance)
@@ -929,19 +924,19 @@ int Game::runReloadTests() {
             tick(1);
             const ReloadState& r = W(0).rl;
             if (W(0).reloading && r.phase < RP_CHARGE && vm.slideBack < .060f) openBeforeRelease = false;
-            if (W(0).mag == 40 && vm.slideBack > .060f) seatedBeforeRelease = true;
+            if (W(0).mag == WEAPONS[0].magSize && vm.slideBack > .060f) seatedBeforeRelease = true;
             bool open = vm.slideBack > .020f;
             if (wasOpen && !open) { releases++; sawRelease = r.phase == RP_CHARGE; }
             wasOpen = open;
         }
         report("M4 empty reload seats the magazine before one bolt-release tap",
-               openBeforeRelease && seatedBeforeRelease && sawRelease && releases == 1 && vm.slideBack < .001f && W(0).mag == 40 && total(0) == 90,
+               openBeforeRelease && seatedBeforeRelease && sawRelease && releases == 1 && vm.slideBack < .001f && W(0).mag == WEAPONS[0].magSize && total(0) == 90,
                "held %d seated %d releases %d magazine %d", openBeforeRelease, seatedBeforeRelease, releases, W(0).mag);
 
         resetAll(); selectWeapon(0); setAmmo(0, 12, 60); tick(30); press('R'); tick(1);
         bool stayedClosed = vm.slideBack < .001f;
         for (int i = 0; i < 300 && W(0).reloading; i++) { tick(1); stayedClosed = stayedClosed && vm.slideBack < .001f; }
-        report("M4 tactical reload leaves the action closed", stayedClosed && W(0).mag == 40 && total(0) == 72,
+        report("M4 tactical reload leaves the action closed", stayedClosed && W(0).mag == WEAPONS[0].magSize && total(0) == 72,
                "closed %d magazine %d", stayedClosed, W(0).mag);
 
         resetAll(); selectWeapon(0); setAmmo(0, 3, 0); tick(30);
@@ -1076,7 +1071,7 @@ int Game::runReloadTests() {
         setupKatana(Vec3(0, 0, -2.2f), 0, ZK_SHAMBLER, 1.0f); float d1 = swing();
         setupKatana(Vec3(0, 0, -2.2f), 1, ZK_SHAMBLER, 1.0f); float d2 = swing();
         setupKatana(Vec3(0, 0, -2.2f), 2, ZK_SHAMBLER, 1.0f); float d3 = swing();
-        report("katana chain: 240 / 320 / 480 damage", std::fabs(d1 - 240) < 1 && std::fabs(d2 - 320) < 1 && std::fabs(d3 - 480) < 1,
+        report("katana chain: 85 / 113 / 170 damage", std::fabs(d1 - 85) < 1 && std::fabs(d2 - 113.333f) < 1 && std::fabs(d3 - 170) < 1,
                "dmg %d/%d/%d", (int)d1, (int)d2, (int)d3);
 
         setupKatana(Vec3(0, 0, -2.2f), 0, ZK_SHAMBLER, 1.0f); swing();
@@ -1100,14 +1095,14 @@ int Game::runReloadTests() {
         meleeTimer = 0.0f; katanaChain = 2; katanaChainT = 0.7f; melee(); meleeStrike(); meleeStruck = true;
         int hitCount = 0; float totalDmg = 0;
         for (auto& e : enemies) if (e.health < 5000.0f) { hitCount++; totalDmg += 5000.0f - e.health; }
-        report("katana finisher cleaves three enemies (480 + 384 + 288)", hitCount == 3 && std::fabs(totalDmg - 1152.0f) < 3.0f,
+        report("katana finisher cleaves three enemies (170 + 136 + 102)", hitCount == 3 && std::fabs(totalDmg - 408.0f) < 3.0f,
                "hits %d total %d", hitCount, (int)totalDmg);
 
         // big enemies: 1.5x, armor ignored, stagger
         setupKatana(Vec3(0, 0, -2.6f), 2, ZK_BRUTE, 0.22f);
         float bd = swing();
-        report("katana finisher hits a brute for 720 (blade ignores armor, x1.5) and staggers it",
-               std::fabs(bd - 720.0f) < 2.0f && enemies[0].hurtT >= 0.3f, "dmg %d hurt %d", (int)bd, (int)(enemies[0].hurtT * 100));
+        report("katana finisher hits a brute for 255 (blade ignores armor, x1.5) and staggers it",
+               std::fabs(bd - 255.0f) < 2.0f && enemies[0].hurtT >= 0.3f, "dmg %d hurt %d", (int)bd, (int)(enemies[0].hurtT * 100));
 
         // the quick knife is unchanged
         resetAll(); selectWeapon(1); player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
@@ -1115,7 +1110,7 @@ int Game::runReloadTests() {
         Enemy kn = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -2.0f));
         kn.passive = true; kn.health = kn.maxHealth = 5000.0f; enemies.push_back(kn);
         meleeTimer = 0.0f; melee(); meleeStrike(); meleeStruck = true;
-        report("quick knife still deals 220", std::fabs(5000.0f - enemies[0].health - 220.0f) < 1.0f, "dmg %d", (int)(5000.0f - enemies[0].health));
+        report("quick knife deals 55", std::fabs(5000.0f - enemies[0].health - 55.0f) < 1.0f, "dmg %d", (int)(5000.0f - enemies[0].health));
     }
 
     // ---- weapon overhaul: damage model, recoil pattern, sprint delay, M320 arming, quick menu, attachments, thumbnails
@@ -1128,8 +1123,8 @@ int Game::runReloadTests() {
                std::fabs(weaponFalloff(WEAPONS[5], 18) - 0.10f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[9], 60) - 0.80f) < 1e-4f &&
                weaponFalloff(WEAPONS[3], 300) == 1.0f && weaponFalloff(WEAPONS[6], 100) == 1.0f);
         report("head / limb multipliers per weapon (deagle 4.0 / 0.75, SPAS 2.0 / 0.8, MP7 2.4 / 0.75), neck and torso unchanged",
-               weaponPartMul(WEAPONS[9], 2.6f) == 4.0f && weaponPartMul(WEAPONS[9], 0.7f) == 0.75f && weaponPartMul(WEAPONS[5], 2.6f) == 2.0f &&
-               weaponPartMul(WEAPONS[5], 0.7f) == 0.8f && weaponPartMul(WEAPONS[7], 2.6f) == 2.4f && weaponPartMul(WEAPONS[0], 1.5f) == 1.5f &&
+               weaponPartMul(WEAPONS[9], 2.6f) == 2.0f && weaponPartMul(WEAPONS[9], 0.7f) == 0.75f && weaponPartMul(WEAPONS[5], 2.6f) == 1.4f &&
+               weaponPartMul(WEAPONS[5], 0.7f) == 0.8f && weaponPartMul(WEAPONS[7], 2.6f) == 1.8f && weaponPartMul(WEAPONS[0], 1.5f) == 1.5f &&
                weaponPartMul(WEAPONS[0], 1.0f) == 1.0f);
         // end to end: a real hitscan shot at a 40 m target applies falloff and a legal part multiplier
         resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(0); setAmmo(0, 40, 90);
@@ -1138,9 +1133,9 @@ int Game::runReloadTests() {
         Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -40.0f)); t.passive = true; t.health = t.maxHealth = 100000.0f; t.armorMul = 1.0f;
         enemies.push_back(t);
         adsT = 1.0f; weapons[0].cooldown = 0; tryFire();
-        float got = 100000.0f - enemies[0].health, base = 35.1f * weaponFalloff(m4, 40.0f);
-        float r = got / base; bool legal = got > 0 && (std::fabs(r - 2.6f * 2.0f * 1.3f) < 0.06f || std::fabs(r - 1.5f * 1.2f) < 0.04f || std::fabs(r - 1.2f) < 0.03f || std::fabs(r - 0.7f * 1.2f) < 0.03f || std::fabs(r - 2.6f * 2.0f) < 0.05f || std::fabs(r - 1.5f) < 0.03f || std::fabs(r - 1.0f) < 0.02f || std::fabs(r - 0.7f) < 0.02f);
-        report("M4 shot at 40 m: damage = 35.1 x falloff x a valid part multiplier", legal, "dmg*100 %d ratio*100 %d", (int)(got * 100), (int)(r * 100));
+        float got = 100000.0f - enemies[0].health, base = 30.f * weaponFalloff(m4, 40.0f);
+        float r = got / base; bool legal = got>0 && (std::fabs(r-2.f)<.03f || std::fabs(r-1.5f)<.03f || std::fabs(r-1.f)<.03f || std::fabs(r-.7f)<.03f);
+        report("M4 shot at 40 m: damage = 30 x falloff x a valid part multiplier", legal, "dmg*100 %d ratio*100 %d", (int)(got * 100), (int)(r * 100));
     }
     {
         auto run = [&](int wi, bool grip, float* pitch, float* yaw) {
@@ -1305,9 +1300,9 @@ int Game::runReloadTests() {
         tick(12);
         report("knife: wind-up blocks firing, grenade throws and weapon switching", curWeapon==0 && grenades==3 && W(0).mag==15 && enemies[0].health==1000);
         mouseDown[0]=false; tick(5);
-        report("knife: damage lands at contact, once per swing", enemies[0].health==780 && meleeStruck);
+        report("knife: damage lands at contact, once per swing", enemies[0].health==945 && meleeStruck);
         tick(20);
-        report("knife: recovery restores the gun and does not repeat damage", enemies[0].health==780 && meleeTimer==0 && vm.knifeVis==0);
+        report("knife: recovery restores the gun and does not repeat damage", enemies[0].health==945 && meleeTimer==0 && vm.knifeVis==0);
         press('V'); tick(1);
         report("knife: consecutive V presses alternate stab and diagonal slash", vm.knifeSlash!=alternate);
         tick(40);
@@ -1320,11 +1315,11 @@ int Game::runReloadTests() {
         for(float dt : {1.f/30,1.f/60,1.f/144}) {
             resetAll(); selectWeapon(0); target(); melee();
             tick((int)std::ceil(.6f/dt),dt);
-            consistent=consistent && enemies[0].health==780 && meleeTimer==0 && vm.knifeVis==0;
+            consistent=consistent && enemies[0].health==945 && meleeTimer==0 && vm.knifeVis==0;
         }
         report("knife: 30 / 60 / 144 FPS deliver one strike and complete recovery",consistent);
         resetAll(); selectWeapon(4); target(); melee(); tick(40);
-        report("katana: uses its equipped blade and separate melee damage (240 stage-0 slash)", enemies[0].health==760 && vm.knifeVis==0);
+        report("katana: uses its equipped blade and separate melee damage (85 stage-0 slash)", enemies[0].health==915 && vm.knifeVis==0);
     }
 
     // ================================================================== PLAN 3 (B2 B6 B7 B10 B11 B12 B19 B20 B21 B23)
@@ -1611,7 +1606,7 @@ int Game::runReloadTests() {
         enemies.clear(); { Enemy e; e.pos = Vec3(0, 0, 21); e.passive = true; e.health = e.maxHealth = 1000; enemies.push_back(e); }
         melee(); tick(40);
         float moved = 25.0f - player.pos.z;
-        report("B21 katana slash on a target 4 m ahead: steps forward ~1 m and connects with the unchanged 240 damage", moved > 0.8f && moved < 1.25f && enemies[0].health == 760.0f, "moved*100 %d hp %d", (int)(moved * 100), (int)enemies[0].health);
+        report("B21 katana slash on a target 4 m ahead: steps forward ~1 m and connects with the 85 damage", moved > 0.8f && moved < 1.25f && enemies[0].health == 915.0f, "moved*100 %d hp %d", (int)(moved * 100), (int)enemies[0].health);
 
         resetAll(); selectWeapon(4);
         player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(2);

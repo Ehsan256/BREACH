@@ -1,6 +1,6 @@
 # LAN movement and throwables
 
-All peers must use protocol **8**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use.
+All peers must use protocol **9**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use.
 
 ## What changed
 
@@ -35,18 +35,22 @@ The new suite uses real loopback UDP sockets with one host and two clients, incl
 
 Remaining architecture limits: players still own their movement and report their health, while armor is applied by the damage recipient. This change does not provide a fully server-simulated player controller, host migration, encrypted transport, or inventory anti-cheat. The reliable queue remains bounded; extreme sustained outages can exhaust it, and its drop count is exposed in the overlay. Separate-PC firewall/Wi-Fi behavior and subjective multiplayer feel require a physical LAN playtest.
 
-## Executed validation
+## Executed validation (updated 2026-10-29)
 
 | Check | Result |
 | --- | --- |
 | Fresh MinGW C++17 build, followed by incremental builds after fixes | Passed |
 | LAN overhaul suite | 57 passed, 0 failed |
-| Existing complete regression runner | 1,283 checks passed, all 16 suites passed |
+| Existing complete regression runner | 1,315 checks passed, all 16 suites passed |
 | Existing transport and network extras | 34 + 37 passed, 0 failed |
-| Extraction UDP integration | 20 passed, 0 failed; full campaign, shared result, revival, late join, restart, host loss |
+| Extraction UDP integration | 25 passed, 0 failed; full campaign, shared result, revival, late join, restart, host loss |
 | Native OpenGL host capture | Passed; F4 overlay inspected at 1600×900 |
 | Separate graphical host/client processes on localhost | Joined successfully and continued running; physical LAN not tested |
+
+Native host/client captures were performed during the preceding LAN update; the latest combat update reran the automated suites listed above.
 
 The LAN suite covers 30/60/144 FPS presentation, yaw wrapping, stale/invalid samples, bounded extrapolation, jitter/reordering, two connected clients, stop convergence, both throw directions in four modes, flash facing/cover, paused recipients, 25% packet loss and duplication, smoke late join, soldier grenades, M320 duds/armed impacts, TDM/FFA damage, AI/player blast damage together, invalid-request refunds, foreign-endpoint injection, disconnect during a throw, and match reset.
 
 The first expanded test run found a bystander inside the armed-launcher test's muzzle area; the fixture now leaves that area clear, while the separate dud test remains. The first full regression run exposed changes to solo simulation/RNG cadence and a 25.35 ms soak scheduling spike. Restoring the original offline grenade path made all 16 suites pass with their original assertions and timing limits. An earlier network test also caught FFA's explicit override of lobby team protection; that rule is preserved. Initial failing logs are retained with the local build alongside the passing logs.
+
+Protocol 9 also adds finite Extraction ammo accounts, cumulative pickup grants, reserve correction and optional support-cache replication. See [combat balance](combat-balance.md).

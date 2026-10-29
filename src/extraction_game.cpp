@@ -21,14 +21,9 @@ void Game::extractionStart() {
     exSpawnT=exSyncT=exInputT=exAmbienceT=exRotorT=exEndT=0;
     for(float& t:exUseLease)t=0;for(float& t:exFlashLease)t=0;
     exHazards.clear();enemies.clear();pickups.clear();pendingSpawns.clear();
-    matchWon=matchOver=false;
+    matchWon=matchOver=false;gunsUpgraded=false;gunUpgradeTier=0;
     wave=0;toSpawn=0;bannerTimer=0;hostilesEnabled=true;reviveEnabled=true;
-    // Every gun remains available, but the issue loadout carries limited ammunition.
-    // The special operator weapon has one magazine until a risky armory is opened.
-    for(int i=0;i<WEAPON_COUNT;i++) {
-        weapons[i].mag=WEAPONS[i].magSize;
-        weapons[i].reserve=isSignatureWeapon(i)?0:std::min(WEAPONS[i].startReserve,WEAPONS[i].magSize);
-    }
+    extractionAmmoReset();
     grenades=2;player.armor=25;flashOn=true;flashLevel=1;
     addFeed("BLACKWATER / HOLD E TO INTERACT / F FLASHLIGHT / F TO REVIVE NEAR A TEAMMATE",{.65f,.83f,.79f});
 }
@@ -36,10 +31,6 @@ void Game::extractionGrant(unsigned mask) {
     unsigned gained=mask & ~exLootSeen;exLootSeen=mask;
     for(int i=0;i<10;i++)if(gained&(1u<<i)) {
         int kind=EX_CACHES[i].kind;
-        if(kind==0||kind==3)for(int w=0;w<WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,g_set.skin)) {
-            int n=kind==3?2:1;weapons[w].reserve=std::min(upgMaxReserve(w),weapons[w].reserve+WEAPONS[w].magSize*n);
-            if(kind==3 && weaponCanGrip(w)) {weapons[w].grip=true;}
-        }
         if(kind==1 && player.health>0) {player.health=std::min(100.f,player.health+65);player.armor=std::min(100.f,player.armor+30);}
         if(kind==3) {player.armor=std::min(100.f,player.armor+40);grenades=std::min(5,grenades+1);}
         addFeed(std::string("TEAM CACHE / ")+EX_CACHES[i].name,Vec3(.75f,.86f,.48f));
@@ -86,8 +77,7 @@ void Game::extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit) {
     kills++;if(head)headshots++;if(creditKill){netKills++;score+=hudFxKillScore(head);}
     if(e.creature>=XC_WARDEN) {
         ex.bosses++;ex.bossDefeated=true;exSyncT=0;
-        // Bosses always leave a shared restock point; no dependence on random drops.
-        for(int n=0;n<std::max(1,ex.participants);n++){spawnPickup(e.pos+Vec3((n-1)*1.3f,0,2),2);pickups.back().life=900;}
+        // Finite per-operator ammunition is granted by the campaign ledger.
         addFeed("CONTAINMENT CLEARED / OPERATE THE TERMINAL",{.4f,.95f,.7f});
     }
     audio.playAt(SND_ENEMY_DEATH,e.pos,cameraPos(),cameraRight(),.6f,.48f+e.creature*.025f);
@@ -109,16 +99,18 @@ void Game::extractionUpdate(float dt) {
                 if(!extractionDecode(line.c_str(),next))continue;
                 bool fresh=!exReceived||next.epoch!=ex.epoch;
                 if(fresh) {
-                    resetGame();extractionStart();exReceived=true;exHazardSeq=0;
+                    int loadout=exAmmo.primary;resetGame();curWeapon=loadout;extractionStart();exReceived=true;exHazardSeq=0;
                     exLootSeen=next.lootMask; // joining does not duplicate already claimed caches
                     int checkpoint=std::max(0,std::min(6,next.stage)-1);
                     player.pos=next.stage==0?spawnPoints[(net.myId()-1)%9]:EX_CHAPTERS[checkpoint].terminal+Vec3(0,0,5);
                     playerSpawn=player.pos;state=ST_PLAY;spawnShield=5;
                 }
                 ex=next;extractionGrant(ex.lootMask);
-            } else extractionHazardsDecode(line.c_str(),ex.epoch,exHazardSeq,exHazards);
+            } else if(line.rfind("XG ",0)==0||line.rfind("XC ",0)==0||line.rfind("XS ",0)==0)extractionAmmoLine(line);
+            else extractionHazardsDecode(line.c_str(),ex.epoch,exHazardSeq,exHazards);
         }
         net.evExtraction.clear();
+        extractionAmmoUpdate(dt);
         exInputT-=dt;if(exInputT<=0) {
             bool use=state==ST_PLAY&&keys['E']&&!wpnMenuOpen&&!upg.open;
             int flags=(use?1:0)+(flashOn&&player.health>0?2:0);net.sendModeInput("MI X "+std::to_string(ex.epoch)+" "+std::to_string(flags));exInputT=.12f;
@@ -126,6 +118,7 @@ void Game::extractionUpdate(float dt) {
     } else if(!ex.result) {
         for(float& t:exUseLease)t=std::max(0.f,t-dt);for(float& t:exFlashLease)t=std::max(0.f,t-dt);
         for(auto& in:net.evModeIn){int run,on;if(sscanf(in.line.c_str(),"MI X %d %d",&run,&on)==2&&run==ex.epoch&&in.player>0&&in.player<32&&on>=0&&on<=3){exUseLease[in.player]=(on&1)?.45f:0;exFlashLease[in.player]=(on&2)?.45f:0;}}
+        extractionAmmoUpdate(dt);
         net.evModeIn.clear();
         auto team=extractionTeam();
         for(auto& p:team)if(p.alive&&p.use)for(int i=0;i<10;i++) {

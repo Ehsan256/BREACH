@@ -330,7 +330,7 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO == 8;
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO == 9;
         report("HELLO with the current protocol passes, protocol 4 / 3 / unversioned are refused", v, "");
     }
 

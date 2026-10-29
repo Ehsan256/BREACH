@@ -608,7 +608,7 @@ void Game::updateSpecials(float dt) {
     s_puBannerT = std::max(0.0f, s_puBannerT - dt);
     {   // MW4_UPGRADED=1: start with the weapon upgrade (screenshots)
         static bool envDone = false;
-        if (!envDone) { envDone = true; if (getenv("MW4_UPGRADED")) gunsUpgraded = true; }
+        if (!envDone) { envDone = true; if (gameMode!=MODE_EXTRACTION && getenv("MW4_UPGRADED")) gunsUpgraded = true; }
     }
     if ((gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL) &&
         gunUpgradeTier < GUN_TIER_CAP && score + gunScoreCarry >= zbal::tierScore(gunUpgradeTier + 1, difficultyTierPace)) {   // 4000 * n^1.35 of the run total: +5 % of the base gun damage each tier (capped)
@@ -837,12 +837,13 @@ void enemyResetStatics() {     // new run: the power-up drop counter and the nuk
     s_noPUDrop = false;
 }
 
-float Game::powerupDamageMul() const { return powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
+float Game::powerupDamageMul() const { return gameMode!=MODE_EXTRACTION && powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
 float Game::zombieDmgMul() const {
     const float ramp = std::pow(1.05f, (float)std::min(std::max(0, wave - 1), 24)) * (1.0f + 0.01f * (float)std::max(0, wave - 25));   // +5 % a wave to wave 25 (~3.2x), then +1 % a wave
     return difficultyDamage * (gameMode == MODE_ZOMBIE && waveScaling ? ramp : 1.0f);
 }
 float Game::gunDamageMul() const {
+    if(gameMode==MODE_EXTRACTION) return 1.0f;
     const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
     const float scoreMul = waveMode ? zbal::tierDamageMul(gunUpgradeTier) : 1.0f;                // +5 % of base per score tier, capped
     const int scaleWave = gameMode == MODE_SURVIVAL ? std::max(wave - 10, 0) + 1 : wave;          // survival soldiers only start scaling after wave 10 (game_ai.cpp)
@@ -1032,6 +1033,7 @@ void Game::projImpactFx(const EnemyProj& p) {
 }
 
 void Game::activatePowerupImpl(int type, int picker, bool remote) {
+    if(gameMode==MODE_EXTRACTION) return;
     if (net.active() && !net.isHost()) remote = true;                    // only the host mutates the world / owns timers
     s_puBannerT = 2.8f;
     s_puBannerText = PU_NAMES[type];
