@@ -147,7 +147,13 @@ void Game::extractionDrawHud(const Mat4& vp) {
             if(ex.stage==0)for(auto& p:extractionTeam())if(p.alive&&length(p.pos-dest)>18)prompt="REGROUP / ALL SURVIVORS WITHIN 18 M OF THE RADIO";
         }
         for(int i=0;i<10;i++)if(EX_CACHES[i].kind!=1&&!(ex.lootMask&(1u<<i))&&length(player.pos-EX_CACHES[i].pos)<3&&reachable(EX_CACHES[i].pos))prompt=std::string("E / ")+EX_CACHES[i].name+" / TEAM SUPPLIES";
-        for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3&&reachable(c.pos))prompt="E / "+std::string(WEAPONS[c.weapon].name)+" / +"+std::to_string(c.amount)+" ROUNDS";
+        for(auto& c:exAmmo.supplies)if(c.active&&length(player.pos-c.pos)<3&&reachable(c.pos)) {
+            int room=std::max(0,EX_AMMO[c.weapon].cap-weapons[c.weapon].mag-weapons[c.weapon].reserve);
+            std::string name=WEAPONS[c.weapon].name;
+            if(!operatorCanUseWeapon(c.weapon,g_set.skin))prompt=name+" / ANOTHER OPERATOR'S AMMUNITION";
+            else if(!room)prompt=name+" / AMMUNITION FULL";
+            else prompt="E / "+name+" / +"+std::to_string(std::min(c.amount,room))+" ROUNDS";
+        }
         for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f&&reachable(EX_MEDICINE[i]))prompt=exLife.slots[extractionLocalId()].kits>=exLife.rules.carryLimit?"MEDICAL PACKS FULL":"E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
         if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);
         if(ex.stage==8 && d<8 && reviveNearIdx()<0) {

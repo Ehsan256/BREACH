@@ -130,6 +130,18 @@ void Game::extractionUpdate(float dt) {
     }
     if(demo&&!shotPath.empty()&&getenv("MW4_EX_COMBAT_PROBE")&&frameNo%60==0)
         logLine("[combat-probe] time=%.2f health=%.1f armor=%.1f spawnShield=%.2f lifeShield=%.2f status=%d",exLife.clock,player.health,player.armor,spawnShield,exLife.slots[extractionLocalId()].shield,exLife.slots[extractionLocalId()].status);
+    if(demo&&authority&&!shotPath.empty())if(const char* probe=getenv("MW4_EX_AMMO_PROBE")) {
+        // Visit the five real supply lockers through normal interaction. No
+        // rounds are injected: the host loot ledger must grant usable ammunition.
+        const int lockers[]={0,3,4,8,9};
+        ex.stage=exSeenStage=6;exBudget=0;exSpawnT=999;ex.stageTime=20;
+        keys['E']=frameNo<100;
+        if(frameNo<100)player.pos=EX_CACHES[lockers[frameNo/20]].pos+Vec3(0,0,1.8f);
+        if(frameNo==101){int w=clampInt(atoi(probe),0,WEAPON_COUNT-1);switchWeapon(w);}
+        if(frameNo==125)startReload();
+        if(frameNo==220){int before=weapons[curWeapon].mag;tryFire();logLine("[ammo-probe] weapon=%s fire mag=%d->%d reserve=%d",WEAPONS[curWeapon].name,before,weapons[curWeapon].mag,weapons[curWeapon].reserve);}
+        if(frameNo==100)for(int w=0;w<WEAPON_COUNT;w++)logLine("[ammo-probe] collected weapon=%s mag=%d reserve=%d",WEAPONS[w].name,weapons[w].mag,weapons[w].reserve);
+    }
     if(!authority) {
         if(net.status()==NET_LOST){ex.fail(3);}
         for(auto& line:net.evExtraction) {

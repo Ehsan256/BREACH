@@ -48,7 +48,77 @@ int runExtractionTests(Game& g) {
     check("reports cannot consume an unacknowledged grant",!exAmmoReport(account,2,1,totals));
     totals[0]=totals[1]=0;exAmmoReport(account,3,0,totals);
     check("support requires depleted ordinary ammunition and real campaign progress",exAmmoNeedy(account,3,4)&&!exAmmoNeedy(account,0,4)&&!exAmmoNeedy(account,3,0));
-    for(int w:{2,3,6,10,11,12,13})check("rare ammunition excluded from automatic assistance",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
+    for(int w:{2,3,6,10,11,12,13})check("rare weapons begin with a deliberately small ammunition allocation",EX_AMMO[w].rare&&EX_AMMO[w].reserve<=2);
+    const auto lootRules=exAmmoDefaultLootRules();
+    for(int op=0;op<SIGNATURE_COUNT;op++) {
+        unsigned expected=0,available=0;int commonSupport=0,rareSupport=0;
+        bool valid=true,repeatable=true,coverage=true,bounded=true,finite=true;
+        for(int w=0;w<WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1)expected|=1u<<w;
+        for(unsigned seed=1;seed<=256;seed++) {
+            for(int context=0;context<EX_LOOT_CONTEXT_COUNT;context++) {
+                ExAmmoAccount a;exAmmoIssue(a,0,signatureWeapon(op));a.total.fill(0);
+                auto twin=a;unsigned random=seed,again=seed;
+                auto drops=exAmmoRollLoot(a,lootRules,(ExLootContext)context,random);
+                auto repeated=exAmmoRollLoot(twin,lootRules,(ExLootContext)context,again);
+                repeatable&=random==again&&a.lootBag==twin.lootBag&&drops.size()==repeated.size();
+                valid&=!drops.empty()&&drops.size()<=(size_t)lootRules.draws[context];
+                for(size_t i=0;i<drops.size();i++) {
+                    auto drop=drops[i];bool compatible=drop.weapon>=0&&drop.weapon<WEAPON_COUNT&&(expected&(1u<<drop.weapon));
+                    valid&=compatible;
+                    if(!compatible)continue;
+                    const auto& rule=lootRules.weapon[drop.weapon];
+                    valid&=drop.amount>=rule.minimum&&drop.amount<=rule.maximum&&rule.weight[context]>0;
+                    if(i<repeated.size())repeatable&=drop.weapon==repeated[i].weapon&&drop.amount==repeated[i].amount;
+                    available|=1u<<drop.weapon;
+                    if(context==EX_LOOT_SUPPORT)(EX_AMMO[drop.weapon].rare?rareSupport:commonSupport)++;
+                }
+            }
+            ExAmmoAccount campaign;exAmmoIssue(campaign,0,signatureWeapon(op));
+            unsigned seen=campaign.discovered,random=seed;
+            for(int event=0;event<40;event++) {
+                // Empty inventories represent actual expenditure. Keep the
+                // campaign grant ledger intact so a reload cannot reset scarcity.
+                campaign.total.fill(0);
+                auto drops=exAmmoRollLoot(campaign,lootRules,EX_LOOT_CACHE,random);
+                for(auto drop:drops) {
+                    int granted=exAmmoApplyGrant(campaign,lootRules,drop.weapon,drop.amount);
+                    if(granted>0){seen|=1u<<drop.weapon;available|=1u<<drop.weapon;}
+                }
+                for(int w=0;w<WEAPON_COUNT;w++) {
+                    bounded&=campaign.total[w]>=0&&campaign.total[w]<=EX_AMMO[w].cap;
+                    finite&=campaign.granted[w]>=0&&campaign.granted[w]<=lootRules.weapon[w].budget;
+                    if(!(expected&(1u<<w)))finite&=campaign.total[w]==0&&campaign.granted[w]==0;
+                }
+                if(event==3)coverage&=(seen&expected)==expected;
+            }
+        }
+        logLine("[extractiontest] loot operator=%d available=%x expected=%x support common=%d rare=%d",op,available,expected,commonSupport,rareSupport);
+        check("seeded loot uses only real operator-compatible firearms and configured quantities",valid&&available==expected);
+        check("identical loot seeds and inventories reproduce the same choices",repeatable);
+        check("depleted campaign loadouts discover every usable ammunition type within four caches",coverage);
+        check("repeated expenditure cannot bypass campaign grant budgets or carry caps",bounded&&finite);
+        check("repeatable support assistance preserves scarce ammunition for finite campaign rewards",rareSupport==0&&commonSupport>0);
+    }
+    ExAmmoAccount limited;exAmmoIssue(limited,0,10);limited.total.fill(0);
+    check("ammo grant rejects invalid IDs, melee, another operator's signature and negative counts",
+        !exAmmoApplyGrant(limited,lootRules,-1,4)&&!exAmmoApplyGrant(limited,lootRules,WEAPON_COUNT,4)&&
+        !exAmmoApplyGrant(limited,lootRules,4,4)&&!exAmmoApplyGrant(limited,lootRules,11,4)&&!exAmmoApplyGrant(limited,lootRules,0,-1));
+    bool budgetExact=true;
+    for(int w=0;w<WEAPON_COUNT;w++)if(exAmmoCompatible(limited,w)) {
+        for(int event=0;event<100;event++) {limited.total[w]=0;exAmmoApplyGrant(limited,lootRules,w,10000);}
+        limited.total[w]=0;
+        budgetExact&=limited.granted[w]==lootRules.weapon[w].budget&&exAmmoApplyGrant(limited,lootRules,w,1)==0;
+    }
+    check("even oversized grants stop at each weapon's finite campaign supply budget",budgetExact);
+    auto configured=lootRules;
+    check("loot configuration accepts explicit weapon budgets and event draw counts",
+        exAmmoLootConfigLine(configured,"weapon 3 1 2 8 3 9 8 0")&&configured.weapon[3].minimum==1&&configured.weapon[3].maximum==2&&configured.weapon[3].budget==8&&configured.weapon[3].weight[EX_LOOT_ARMORY]==9&&
+        exAmmoLootConfigLine(configured,"draws cache 2")&&configured.draws[EX_LOOT_CACHE]==2);
+    const auto originalRule=configured.weapon[3];
+    bool rejected=true;
+    for(const char* line:{"weapon 3 1 2 8 3 9 8 1","weapon 3 2 1 8 3 9 8 0","weapon 3 1 2 999999 3 9 8 0","weapon 3 1 2 8 -1 9 8 0","weapon 14 1 1 1 1 1 1 0","weapon 4 1 1 1 1 1 1 0","draws cache 0","draws cache 100"})
+        rejected&=!exAmmoLootConfigLine(configured,line);
+    check("invalid loot rules are rejected without partially modifying prior configuration",rejected&&configured.weapon[3].minimum==originalRule.minimum&&configured.weapon[3].maximum==originalRule.maximum&&configured.weapon[3].budget==originalRule.budget&&configured.weapon[3].weight==originalRule.weight&&configured.draws[EX_LOOT_CACHE]==2);
     bool joints=true;
     for(int side=0;side<2;side++)for(float x:{-.6f,0.f,.6f})for(float y:{-.7f,-.15f,.1f})for(float z:{-1.1f,-.4f,.1f}) {
         Mat4 hand=Mat4::translation({x,y,z})*Mat4::rotationX(.7f);auto r=solveViewArm(side,hand);
@@ -218,14 +288,42 @@ int runExtractionTests(Game& g) {
         reloadStart(state,w);for(int n=0;n<700;n++)reloadAdvance(state,w,.02f);
         check("scarce reload conserves rounds without negatives",state.mag+state.reserve==before&&state.mag>=0&&state.reserve>=0&&state.mag<=WEAPONS[w].magSize);
     }
-    g.ex.lootMask=1;g.extractionAmmoUpdate(.05f);int gained=g.weapons[0].reserve;g.extractionAmmoUpdate(.05f);
-    check("shared cache ammo grant applies once and respects reserve budget",gained>ammo&&g.weapons[0].reserve==gained&&gained<=EX_AMMO[0].cap);
+    int ammoSkin=g_set.skin;
+    g.enemies.clear();g.exHazards.clear();g.clearGameplayInput();g.wpnMenuOpen=false;g.upg.open=false;g.player.sprinting=false;
+    for(int op=0;op<SIGNATURE_COUNT;op++) {
+        g_set.skin=op;bool grants=true,reloads=true,shots=true,reported=true;int exercised=0;
+        for(int w=0;w<WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1) {
+            g.curWeapon=0;g.extractionAmmoReset();g.exAmmo.accounts[1].total.fill(0);
+            for(auto& gun:g.weapons)gun=WeaponState();
+            g.curWeapon=w;g.throwTimer=g.meleeTimer=0;g.actQueue=ActionQueue();
+            g.extractionAmmoGrant(1,w,std::min(3,EX_AMMO[w].cap));
+            int granted=g.exAmmo.accounts[1].total[w];
+            grants&=granted>0&&g.weapons[w].mag==0&&g.weapons[w].reserve==granted;
+            g.startReload();for(int frame=0;frame<700&&g.weapons[w].reloading;frame++)g.updateWeapons(.02f);
+            reloads&=!g.weapons[w].reloading&&g.weapons[w].mag>0&&g.weapons[w].mag+g.weapons[w].reserve==granted;
+            g.tryFire();shots&=g.weapons[w].mag+g.weapons[w].reserve==granted-1;
+            g.extractionAmmoUpdate(.05f);reported&=g.exAmmo.accounts[1].total[w]==granted-1;
+            g.grenadesList.clear();exercised++;
+        }
+        logLine("[extractiontest] operator=%d actual grant/reload/fire paths=%d",op,exercised);
+        check("every compatible firearm receives usable ammunition in the actual HUD inventory",exercised==10&&grants);
+        check("actual weapon reloads conserve each newly discovered ammunition type",reloads);
+        check("every compatible actual firearm consumes exactly one round per trigger pull",shots);
+        check("actual fired rounds reconcile with the host ammunition ledger",reported);
+    }
+    g_set.skin=ammoSkin;g.curWeapon=0;g.extractionAmmoReset();
+    auto inventory=[&](){std::array<int,WEAPON_COUNT> result{};for(int w=0;w<WEAPON_COUNT;w++)result[w]=g.weapons[w].mag+g.weapons[w].reserve;return result;};
+    auto beforeCache=inventory();g.ex.lootMask=1;g.extractionAmmoUpdate(.05f);auto gainedCache=inventory();
+    auto cacheGrant=g.exAmmo.accounts[-1].total;g.extractionAmmoUpdate(.05f);bool cacheCorrect=gainedCache!=beforeCache;
+    for(int w=0;w<WEAPON_COUNT;w++)cacheCorrect&=gainedCache[w]==beforeCache[w]+cacheGrant[w]&&gainedCache[w]==g.exAmmo.accounts[1].total[w]&&gainedCache[w]<=EX_AMMO[w].cap;
+    check("randomized shared cache grants match the real inventory ledger and apply only once",cacheCorrect&&inventory()==gainedCache);
     g.weapons[0].mag=0;g.weapons[0].reserve=0;g.extractionAmmoUpdate(.05f);
     g.player.pos=g.playerSpawn;g.player.health=100;g.wpnMenuOpen=false;g.upg.open=false;
     ExSupply cache;cache.id=1;cache.weapon=0;cache.amount=25;cache.pos=g.player.pos;g.exAmmo.supplies.push_back(cache);g.keys['E']=true;
     g.extractionAmmoUpdate(.05f);g.extractionAmmoUpdate(.05f);
     check("support cache is consumed atomically and cannot be reclaimed",!g.exAmmo.supplies[0].active&&g.weapons[0].reserve==25);
-    g.exAmmo.used=8;g.ex.stage=3;g.ex.slain=50;g.exAmmo.cooldown=0;g.weapons[0].mag=g.weapons[0].reserve=g.weapons[1].mag=g.weapons[1].reserve=0;
+    g.exAmmo.used=8;g.ex.stage=3;g.ex.slain=50;g.exAmmo.cooldown=0;
+    for(int w=0;w<WEAPON_COUNT;w++)if(!EX_AMMO[w].rare)g.weapons[w].mag=g.weapons[w].reserve=0;
     for(int n=0;n<4000;n++)g.extractionAmmoUpdate(.1f);
     check("campaign support budget stays exhausted despite empty guns and repeated rolls",g.exAmmo.supplies.size()==1&&g.exAmmo.used==8);
     g.exAmmo.used=0;g.exAmmo.lastStage=-1;g.exAmmo.lastKills=0;g.exAmmo.supplies.clear();g.exAmmo.cooldown=0;
@@ -348,11 +446,21 @@ int runExtractionNetTests(Game& g) {
     g.extractionHitTeam(c.player.pos,2,11,false);for(int i=0;i<15;i++)tick();
     check("host creature damage reaches a paused remote player",c.player.health<100&&c.player.health>0);c.state=ST_PLAY;
     g.ex.stage=1;g.exSeenStage=1;g.exBudget=0;g.exSpawnT=100;
-    c.player.pos=EX_CACHES[0].pos+Vec3(0,0,1);c.keys['E']=true;int cacheAmmo=c.weapons[0].reserve;
+    auto netInventory=[](const Game& game){std::array<int,WEAPON_COUNT> result{};for(int w=0;w<WEAPON_COUNT;w++)result[w]=game.weapons[w].mag+game.weapons[w].reserve;return result;};
+    int hidAmmo=g.net.myId(),cidAmmo=c.net.myId();
+    auto hostCacheBefore=netInventory(g),clientCacheBefore=netInventory(c);
+    auto hostGrantBefore=g.exAmmo.accounts[-hidAmmo].total,clientGrantBefore=g.exAmmo.accounts[-cidAmmo].total;
+    c.player.pos=EX_CACHES[0].pos+Vec3(0,0,1);c.keys['E']=true;
     for(int i=0;i<25;i++)tick();c.keys['E']=false;
-    check("remote cache interaction grants shared loot once",g.ex.lootMask==1&&c.ex.lootMask==1&&g.ex.caches==1&&c.weapons[0].reserve==std::min(EX_AMMO[0].cap-c.weapons[0].mag,cacheAmmo+EX_AMMO[0].pickup));
+    auto hostCacheAfter=netInventory(g),clientCacheAfter=netInventory(c);bool sharedGrant=hostCacheAfter!=hostCacheBefore&&clientCacheAfter!=clientCacheBefore;
+    for(int w=0;w<WEAPON_COUNT;w++)sharedGrant&=
+        hostCacheAfter[w]==hostCacheBefore[w]+g.exAmmo.accounts[-hidAmmo].total[w]-hostGrantBefore[w]&&
+        clientCacheAfter[w]==clientCacheBefore[w]+g.exAmmo.accounts[-cidAmmo].total[w]-clientGrantBefore[w]&&
+        hostCacheAfter[w]==g.exAmmo.accounts[hidAmmo].total[w]&&clientCacheAfter[w]==g.exAmmo.accounts[cidAmmo].total[w];
+    check("remote randomized cache grants exactly the authoritative rounds to both HUD inventories",g.ex.lootMask==1&&c.ex.lootMask==1&&g.ex.caches==1&&sharedGrant);
+    for(int i=0;i<15;i++)tick();
+    check("replicated cache state cannot grant the same randomized pack twice",netInventory(g)==hostCacheAfter&&netInventory(c)==clientCacheAfter);
     g.net.setTestImpairment(.08f,.04f,871);c.net.setTestImpairment(.06f,.03f,872);
-    int cidAmmo=c.net.myId();
     c.weapons[0].mag=0;c.weapons[0].reserve=0;for(int i=0;i<20;i++)tick();
     check("LAN host ledger observes magazine and reserve consumption",g.exAmmo.accounts[cidAmmo].total[0]==0);
     ExSupply supply;supply.id=1;supply.weapon=0;supply.amount=24;supply.pos=c.player.pos;
@@ -372,6 +480,65 @@ int runExtractionNetTests(Game& g) {
     supply.id=2;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=2;g.keys['E']=c.keys['E']=true;
     for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
     check("simultaneous LAN claims consume a support cache once for one owner",!g.exAmmo.supplies[1].active&&g.weapons[0].reserve+c.weapons[0].reserve==24);
+    g.clearGameplayInput();c.clearGameplayInput();g.player.sprinting=c.player.sprinting=false;
+    for(int w=0;w<WEAPON_COUNT;w++)g.weapons[w].mag=g.weapons[w].reserve=c.weapons[w].mag=c.weapons[w].reserve=0;
+    for(int i=0;i<25;i++)tick();
+    for(int w=0;w<WEAPON_COUNT;w++)if(exAmmoCompatible(g.exAmmo.accounts[cidAmmo],w)) {
+        int rounds=std::min(3,EX_AMMO[w].cap);g.extractionAmmoGrant(hidAmmo,w,rounds);g.extractionAmmoGrant(cidAmmo,w,rounds);
+    }
+    for(int i=0;i<35;i++)tick();
+    bool networkInventory=true,networkReload=true,networkFire=true;int networkWeapons=0;
+    for(int w=0;w<WEAPON_COUNT;w++) {
+        bool compatible=exAmmoCompatible(g.exAmmo.accounts[cidAmmo],w);
+        int hostRounds=g.weapons[w].mag+g.weapons[w].reserve,clientRounds=c.weapons[w].mag+c.weapons[w].reserve;
+        networkInventory&=hostRounds==g.exAmmo.accounts[hidAmmo].total[w]&&clientRounds==g.exAmmo.accounts[cidAmmo].total[w]&&
+            (compatible?(hostRounds>0&&clientRounds>0):(hostRounds==0&&clientRounds==0));
+        if(!compatible)continue;
+        g.curWeapon=c.curWeapon=w;g.throwTimer=g.meleeTimer=c.throwTimer=c.meleeTimer=0;
+        g.weapons[w].switchTimer=c.weapons[w].switchTimer=0;
+        g.startReload();c.startReload();
+        for(int frame=0;frame<700&&(g.weapons[w].reloading||c.weapons[w].reloading);frame++) {
+            g.updateWeapons(.02f);c.updateWeapons(.02f);
+        }
+        networkReload&=!g.weapons[w].reloading&&!c.weapons[w].reloading&&g.weapons[w].mag>0&&c.weapons[w].mag>0&&
+            g.weapons[w].mag+g.weapons[w].reserve==hostRounds&&c.weapons[w].mag+c.weapons[w].reserve==clientRounds;
+        g.tryFire();c.tryFire();networkFire&=g.weapons[w].mag+g.weapons[w].reserve==hostRounds-1&&c.weapons[w].mag+c.weapons[w].reserve==clientRounds-1;
+        g.grenadesList.clear();c.grenadesList.clear();networkWeapons++;
+    }
+    check("all ten usable LAN ammunition types reach the host and client HUD inventories",networkWeapons==10&&networkInventory);
+    check("host and remote reloads preserve every granted weapon's total rounds",networkReload);
+    check("host and remote actual firearms each consume one round after a granted reload",networkFire);
+    for(int i=0;i<35;i++)tick();
+    check("all weapon totals converge after real LAN reloads and firing under packet loss",netInventory(g)==g.exAmmo.accounts[hidAmmo].total&&netInventory(c)==g.exAmmo.accounts[cidAmmo].total);
+    auto remoteSupply=[&](int id)->const ExSupply*{for(const auto& item:c.exAmmo.supplies)if(item.id==id)return &item;return nullptr;};
+    g.weapons[3].mag=g.weapons[3].reserve=c.weapons[3].mag=c.weapons[3].reserve=0;
+    for(int i=0;i<25;i++)tick();
+    supply.id=3;supply.weapon=3;supply.amount=2;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=3;g.exAmmo.syncT=0;
+    c.keys['E']=true;for(int i=0;i<35;i++)tick();c.keys['E']=false;
+    const ExSupply* remoteRare=remoteSupply(3);
+    check("rare ammunition pickups replicate and grant usable sniper rounds to the remote player",c.weapons[3].reserve==2&&g.exAmmo.accounts[cidAmmo].total[3]==2&&!g.exAmmo.supplies[2].active&&remoteRare&&remoteRare->weapon==3&&!remoteRare->active);
+    auto beforeRareReplay=netInventory(c);
+    replay="XG "+std::to_string(g.ex.epoch)+" "+std::to_string(g.exAmmo.accounts[cidAmmo].grant);
+    for(int n:g.exAmmo.accounts[-cidAmmo].total)replay+=" "+std::to_string(n);
+    g.net.sendToPlayer(cidAmmo,replay);g.net.sendToPlayer(cidAmmo,replay);for(int i=0;i<25;i++)tick();
+    check("duplicate rare grant packets cannot manufacture any ammunition type",netInventory(c)==beforeRareReplay&&netInventory(c)==g.exAmmo.accounts[cidAmmo].total);
+    c.weapons[3].mag=c.weapons[3].reserve=0;for(int i=0;i<25;i++)tick();
+    supply.id=4;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=4;g.exAmmo.syncT=0;g.keys['E']=c.keys['E']=true;
+    for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
+    remoteRare=remoteSupply(4);
+    check("simultaneous rare pickup claims retire once and grant exactly one scarce allocation",!g.exAmmo.supplies[3].active&&remoteRare&&!remoteRare->active&&
+        g.weapons[3].mag+g.weapons[3].reserve+c.weapons[3].mag+c.weapons[3].reserve==2&&
+        g.exAmmo.accounts[hidAmmo].total[3]+g.exAmmo.accounts[cidAmmo].total[3]==2);
+    supply.id=5;supply.weapon=10+(g.exAmmo.accounts[cidAmmo].special-10+1)%SIGNATURE_COUNT;supply.amount=1;
+    g.exAmmo.supplies.push_back(supply);g.exAmmo.used=5;g.exAmmo.syncT=0;g.keys['E']=c.keys['E']=true;
+    for(int i=0;i<35;i++)tick();g.keys['E']=c.keys['E']=false;
+    const ExSupply* foreignSupply=remoteSupply(5);
+    check("incompatible operators leave another signature's supply available on both peers",g.exAmmo.supplies[4].active&&foreignSupply&&foreignSupply->active&&
+        g.weapons[supply.weapon].mag+g.weapons[supply.weapon].reserve+c.weapons[supply.weapon].mag+c.weapons[supply.weapon].reserve==0);
+    if(getenv("MW4_EX_AMMO_ONLY")) {
+        c.net.leave();g.net.leave();g.clearGameplayInput();g.resetGame();g.ex=ExtractionState();g.gameMode=MODE_SURVIVAL;
+        logLine("[extractiontest] real UDP ammo-only end: %d pass, %d fail",passed,failed);return failed;
+    }
     g.net.setTestImpairment(0,0);c.net.setTestImpairment(0,0);
     g.enemies.clear();g.exHazards.clear();g.extractionStart();g.exSpawnT=100;g.keys['E']=c.keys['E']=true;
     // Real sockets with packet loss/duplication, real Game damage/revive/snapshot glue.
