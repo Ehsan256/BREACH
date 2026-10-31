@@ -712,6 +712,14 @@ struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handle
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
+    if (cmdline && strstr(cmdline, "--exportgeo")) {             // headless map data export for the Unity pipeline (geo_export.cpp)
+        std::string dir = "unity/Assets/StreamingAssets/maps";
+        const char* p = strstr(cmdline, "--exportgeo") + 11;
+        while (*p == ' ') p++;
+        if (*p == '"') { p++; const char* e = strchr(p, '"'); if (e) dir.assign(p, e); }
+        else { const char* e = p; while (*e && *e != ' ') e++; if (e > p) dir.assign(p, e); }
+        return runGeoExport(dir) > 0 ? 0 : 1;
+    }
     if(cmdline && strstr(cmdline,"--extraction-nettest")) return runExtractionNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;

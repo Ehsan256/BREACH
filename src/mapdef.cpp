@@ -208,9 +208,13 @@ bool finite3(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) &&
 
 const std::vector<GeoVolume>& geoVolumes() { return g_vols; }
 
+bool g_geoExportCapture = false;
+std::vector<GeoItem> g_geoCapture;
+
 GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
     GeoBuildResult res;
     g_vols.clear();
+    if (g_geoExportCapture) g_geoCapture = items;
     for (const GeoItem& it : items) {
         size_t before = k.col.size();
         const float yawR = it.yawDeg * DEG;

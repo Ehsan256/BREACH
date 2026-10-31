@@ -1,4 +1,4 @@
-# BREACH to Unity 6 LTS + URP: audit and migration plan
+﻿# BREACH to Unity 6 LTS + URP: audit and migration plan
 
 Status: Phase 1 deliverable (audit + plan). No gameplay code changed.
 Branch: `feature/unity-urp-migration`. `main` untouched.
@@ -437,5 +437,28 @@ numbers, known limitations, and a "how to add a map" guide that mirrors today's
    repository.
 6. **Audio**: keep the native mixer (recommended for parity) or move SFX to Unity.
 
-No irreversible changes have been made: the only commit on this branch is this
-document.
+Resolved so far: #1 Unity 6.3 LTS (6000.3.27f2), #5 unity/ inside this repo.
+#2 pending: the user asked for a full move to Unity (all systems, audio too), which
+is a different programme from the hybrid; see section 10.
+
+---
+
+## 10. Progress log
+
+### Phase 2 - engine data export (done)
+
+- src/geo_export.cpp: headless --exportgeo <dir> writes one JSON per map plus
+  index.json. Emitted per map: identity, modes, bounds, player/LAN/enemy spawns,
+  lighting (fog, sun, ambient, lamp budget), GeoItem manifest, gameplay AABBs,
+  ramps, lamps, ladders, kill volumes, water.
+- Hook: g_geoCapture in mapdef.cpp captures the last LevelKit manifest built by
+  uildManifest, so no map builder needed changes.
+- Exporter runs without a window: Game::run dispatches it before initApp.
+- All 23 maps export; 17 data-driven maps carry full item lists (575 items / 893
+  colliders on Standoff), the 5 legacy builders export colliders + spawns + lighting
+  only (street: 489 colliders, 12 lamps) until Phase 6 captures their meshes.
+- Unity side scaffolded: unity/ProjectSettings/ProjectVersion.txt (6000.3.27f2),
+  unity/Packages/manifest.json (URP 17.3.0, Input System 1.20.1, Addressables
+  2.10.3), BREACH > Import Map Data (JSON) scene builder, BREACH > Project Setup
+  (layers, linear colour, quality tiers, URP asset).
+- Editor installed at D:\Unity\Editor\Editor; licence activation still required.

@@ -81,3 +81,8 @@ GeoItem mirrorItem(const GeoItem& it, MirrorMode m, const std::string& idSuffix)
 // appends mirrored copies of items[from, to) (ids get idSuffix)
 void mirrorRange(std::vector<GeoItem>& items, size_t from, size_t to, MirrorMode m, const std::string& idSuffix);
 std::vector<GeoItem> greyboxManifest();               // the TEST_GREYBOX layout (also used by --maptest)
+
+// --exportgeo capture: while enabled, buildManifest copies the item list it was given into g_geoCapture
+// (one manifest per map build, so assignment is enough). Off by default; gameplay never touches this.
+extern bool g_geoExportCapture;
+extern std::vector<GeoItem> g_geoCapture;

@@ -841,6 +841,7 @@ private:
     int runSettingsTests();           // settings_test.cpp: --settingstest (config file, key binding / sensitivity / auto reload routing)
     int runReloadTests();             // weapon_test.cpp: headless reload / ammo logic test (--reloadtest), returns #failures
     int runZombieTests();             // zombie_test.cpp: headless zombie mode test (--zombietest), returns #failures
+    int runGeoExport(const std::string& dir);   // geo_export.cpp: --exportgeo <dir> dumps engine-neutral map data to JSON (Unity pipeline), returns #maps written
     bool circleBlocked(float x, float z, float y, float radius, float height, float stepH) const;   // moveCircle's overlap test (nav edge validation)
     int surfaceKindAt(const Vec3& p) const;      // SurfKind (collision.h) of the surface at / under p
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
