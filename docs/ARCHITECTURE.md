@@ -81,7 +81,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 9 | Combat and supply update | finite campaign ammo accounts, cumulative grants, corrections and support caches |
 | 10 | Blackwater rescue | authoritative vitals, twenty-second rescue deadlines and finite medicine |
 | 11 | Blackwater combat | attack events, toxic flights and emergency supply metadata |
-| 12 | PvP combat polish (current) | match/life-bound hits and spawns, authoritative PvP vitals and confirmed feedback |
+| 12 | PvP combat polish | match/life-bound hits and spawns, authoritative PvP vitals and confirmed feedback |
+| 13 | PvP recon drone (current) | host-owned drone requests, life-bound scan events, acknowledgements and fourth PvP gadget |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

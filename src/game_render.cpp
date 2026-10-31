@@ -626,6 +626,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uUseRough",0);
     sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
+    pvpDrawDroneWorld();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
@@ -882,11 +883,12 @@ void Game::drawHUD(const Mat4& vp) {
             hud.rect(A.x, A.b() - 7 * ui, A.w * clampf(p, 0, 1), 7 * ui, C_ACCENT);
         }
 
-        // grenade selector: three labelled cells (frag / flash / smoke); the selected one is outlined. Its own box, below the ammo panel.
+        // PvP adds the single-charge drone beside the three existing throwables.
         const HudRect& G = HL[HE_GRENADE];
-        T(fontSmall, G.x, G.y, 0.36f, C_DIM, "GRENADES   [" + keyName(g_set.key[ACT_GRENADE]) + "] THROW   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH TYPE");
-        float gcw = (G.w - 2 * 6 * ui) / 3.0f, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
-        for (int t = 0; t < GT_COUNT; t++) {
+        const int gadgetCount=pvpOn()?GT_COUNT:3;
+        T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
+        float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
+        for (int t = 0; t < gadgetCount; t++) {
             float x = G.x + t * (gcw + 6 * ui);
             bool sel = t == grenadeType;
             int n = grenadeCount(t);
@@ -898,7 +900,8 @@ void Game::drawHUD(const Mat4& vp) {
             }
             Vec4 nc = sel ? C_WHITE : C_DIM;
             if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
-            hud.text(fontSmall, x + 8 * ui, cy0 + 3 * ui, 0.40f * ui, nc, grenadeName(t));
+            float labelScale=hudFit(.40f*ui,fontSmall.measure(grenadeName(t),.40f*ui),gcw-12*ui);
+            hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, grenadeName(t));
             hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
         }
     }
@@ -1010,7 +1013,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
-    if (pvpOn()) { pvpDrawHud(); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
+    if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
 

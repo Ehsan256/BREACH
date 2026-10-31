@@ -327,6 +327,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
     p->alive = true; p->respawnAt = -1;
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
+    p->droneCharges=1;p->droneRequest=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
     PvpEvent e; e.type = PvpEvent::RESPAWN; e.a = id; events.push_back(e);
@@ -510,6 +511,7 @@ bool Game::pvpStart(int mode) {
     pvpm.epoch=(!net.active()||net.isHost())?++nextEpoch:0;
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
     pvpSeenSnapshot=-1; pvpSeenKills.clear(); hfx.pvpKill.reset();
+    pvpDroneReset();
     netKills=netDeaths=0;
     pvpm.addPlayer(pvpLocalId(), net.active() ? net.myTeam() : 0, playerName);
     pvpm.setStats(pvpLocalId(),hfx.stats.shotsFired,hfx.stats.shotsHit,headshots);
@@ -539,6 +541,7 @@ void Game::pvpStop() {
     net.pvpHealth=false;net.pvpEpoch=0;net.damageAuthority=nullptr;
     net.evPvp.clear();
     pvpGrant=false;pvpAppliedLife=pvpGrantLife=0;hfx.pvpKill.reset();
+    pvpDroneReset();
 }
 void Game::pvpHandleKill(int killer, int victim, bool head) {
     if (!pvpm.active) return;
@@ -572,6 +575,8 @@ void Game::pvpApplyLocalSpawn() {
     if (!pvpm.active || !pvpGrant) return;
     pvpGrant = false;
     pvpAppliedLife=pvpGrantLife;
+    pvpDroneCharges=1;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
+    if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=1;p->droneRequest=0;p->droneUntil=0;p->droneTargets.clear();}
     if(auto* p=pvpm.find(pvpLocalId())) {p->life=pvpAppliedLife;p->alive=true;p->respawnAt=-1;spawnShield=std::max(0.f,p->protectUntil-pvpm.t);}
     if(auto* p=net.findById(pvpLocalId())){p->pvpLife=pvpAppliedLife;p->ownerLife=pvpAppliedLife;p->alive=true;p->health=100;}
     player.pos = pvpSpawn.pos;
@@ -704,8 +709,18 @@ void Game::pvpUpdate(float dt) {
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
-    if(!authority)for(auto& ln:net.evPvp)pvpReadVitals(ln.c_str());
+    if(!authority)for(auto& ln:net.evPvp) {
+        pvpReadVitals(ln.c_str());
+        PvpDroneEvent drone;
+        if(pvpDecodeDrone(ln.c_str(),drone)) {
+            const auto* owner=pvpm.find(drone.owner);
+            if(drone.epoch>pvpm.epoch || (drone.epoch==pvpm.epoch&&(!owner||owner->life<drone.life||(drone.owner==me&&pvpAppliedLife<drone.life)))) {
+                if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);
+            } else pvpDroneRead(ln.c_str());
+        } else if(ln.rfind("PA ",0)==0)pvpDroneRead(ln.c_str());
+    }
     net.evPvp=std::move(pendingEpoch);
+    pvpDroneUpdate(dt);
     modesUpdate(dt, authority);                                // streaks / S&D / KC / HP glue (modes_glue.cpp)
     if (pvpm.over) pvpLastEnd = true;
     // let a dead local player back in once the match granted a spawn

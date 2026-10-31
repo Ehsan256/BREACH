@@ -232,8 +232,24 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
     // Human contacts are always visible in PvP. Match life/team state gates the
     // current peer roster; rendered positions keep markers attached to movement.
     auto contacts=pvpRadarContacts(pvpm,net.players(),me,myTeam,net.active(),net.ffa());
+    const bool droneScan=pvpDroneScanning();
+    if(droneScan) {
+        const float phase=std::fmod(std::max(0.f,pvpm.t)*.65f,1.f),alpha=(1-phase)*.42f;
+        // A bounded square wave reads as a tactical scan without escaping its map.
+        const float radius=(msz*.5f-3*ui)*phase,cx=mx+msz*.5f,cy=my+msz*.5f;
+        const Vec4 scan(.35f,.94f,1,alpha);
+        hud.line(cx-radius,cy-radius,cx+radius,cy-radius,ui,scan);hud.line(cx-radius,cy+radius,cx+radius,cy+radius,ui,scan);
+        hud.line(cx-radius,cy-radius,cx-radius,cy+radius,ui,scan);hud.line(cx+radius,cy-radius,cx+radius,cy+radius,ui,scan);
+    }
     for(const auto& contact:contacts) {
         Vec2 q=M(contact.pos);Vec4 color=contact.friendly?ally:hostile;
+        if(droneScan&&!contact.friendly&&pvpDroneCanReveal(contact.id)) {
+            const float pulse=.5f+.5f*std::sin(pvpm.t*12+contact.id);
+            diamond(q,6.5f+pulse*1.5f,{.35f,.94f,1,.55f+.4f*pulse},1.6f);
+            const float tick=7*ui;
+            hud.line(q.x-tick,q.y,q.x-4.5f*ui,q.y,ui,{.35f,.94f,1,1});
+            hud.line(q.x+4.5f*ui,q.y,q.x+tick,q.y,ui,{.35f,.94f,1,1});
+        }
         hud.rect(q.x-4.5f*ui,q.y-4.5f*ui,9*ui,9*ui,ink);
         if(contact.friendly&&contact.heading) {
             Vec2 f=pvpMapForward(contact.yaw),r(-f.y,f.x);

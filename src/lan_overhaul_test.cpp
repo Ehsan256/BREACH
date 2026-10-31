@@ -118,13 +118,21 @@ int runLanOverhaulTests(Game& host) {
     recover();toss(host,GT_FRAG,1);pump(120);int epoch=host.throwEpoch;host.resetGame();host.state=ST_PLAY;host.player.pos=Vec3();pump(400);
     check("new match epoch clears old projectiles and flash/smoke state",host.throwEpoch>epoch && a.throwEpoch==host.throwEpoch && b.throwEpoch==host.throwEpoch && a.grenadesList.empty() && b.grenadesList.empty() && a.smokes.empty());
     // A fresh PvP lobby verifies the actual non-co-op team policy, not only the Game mode label.
-    for(auto g:games)g->net.leave();
+    // Begin the new lobby in its actual mode. Joining while still labelled
+    // Extraction lets campaign life packets/callbacks alter this blast fixture.
+    for(auto g:games){flat(*g);g->gameMode=MODE_DEATHMATCH;}
     check("start real PvP lobby",host.net.host(port,false,0,"PVP_HOST"));host.throwReset();
     a.net.beginJoin(port,"127.0.0.1","PVP_ONE");b.net.beginJoin(port,"127.0.0.1","PVP_TWO");pump(700);recover();
-    for(auto g:games)g->gameMode=MODE_DEATHMATCH;
+    check("fresh PvP blast fixture has no campaign damage owner or stale health",
+        !host.net.damageAuthority&&!a.net.damageAuthority&&!b.net.damageAuthority&&
+        host.player.health==100&&a.player.health==100&&b.player.health==100);
     auto ap=host.net.findById(a.net.myId());auto bp=host.net.findById(b.net.myId());
     if(ap&&bp){ap->team=1;bp->team=0;}
+    logLine("[lantest] isolated TDM before blast hp=%.3f/%.3f/%.3f teams=%d/%d/%d alive=%d/%d/%d managed=%d hook=%d shields=%.3f/%.3f/%.3f",
+        host.player.health,a.player.health,b.player.health,host.net.myTeam(),ap?ap->team:-1,bp?bp->team:-1,
+        host.player.health>0,ap?ap->alive:0,bp?bp->alive:0,host.pvpOn(),(bool)host.net.damageAuthority,host.spawnShield,a.spawnShield,b.spawnShield);
     toss(host,GT_FRAG);pump(550);
+    logLine("[lantest] isolated TDM after blast hp=%.3f/%.3f/%.3f",host.player.health,a.player.health,b.player.health);
     check("TDM blast hurts opposing player and self, protects teammate",a.player.health<100 && host.player.health<100 && b.player.health==100);
     recover();host.net.setFfa(true);toss(a,GT_FRAG);pump(550);
     check("FFA client grenade hurts host and other client regardless of team",host.player.health<100 && a.player.health<100 && b.player.health<100);

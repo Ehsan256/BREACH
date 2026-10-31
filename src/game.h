@@ -503,6 +503,8 @@ class Game {
     friend int runLanOverhaulTests(Game&);
     friend int runPvpNetTests(Game&);
     friend int runPvpVisibilityTests(Game&);
+    friend int runPvpDroneTests(Game&);
+    friend int runPvpDroneNetTests(Game&);
     friend void pvpNativeProbe(Game&, float);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
@@ -646,6 +648,19 @@ private:
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
     bool pvpPickupVitals(int id,int type,float armor);
     void pvpWorldRequests();
+    int pvpDroneCharges=0,pvpDroneRequest=0,pvpDronePending=0,pvpDroneEventSeq=0,pvpDroneScanEvent=0;
+    float pvpDroneLaunchT=0,pvpDroneScanUntil=0,pvpDroneExposedUntil=0;
+    std::string pvpDroneExposedBy;
+    std::vector<std::string> pvpDroneDeferred;
+    void pvpDroneReset();
+    void pvpDroneRelease();
+    bool pvpDroneActivate(int owner,int life,int request);
+    bool pvpDroneRead(const char* line);
+    void pvpDroneUpdate(float dt);
+    bool pvpDroneScanning() const;
+    bool pvpDroneCanReveal(int targetId) const;
+    void pvpDrawDroneHud(const Mat4& vp);
+    void pvpDrawDroneWorld();
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)

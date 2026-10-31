@@ -12,6 +12,7 @@
 // Game glue (Game::pvp*) lives at the bottom of pvp.cpp.
 #include "math.h"
 #include "modes.h"
+#include "pvp_drone.h"
 #include <functional>
 #include <string>
 #include <vector>
@@ -79,6 +80,10 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 
 // ---- match
 struct PvpPlayer {
+    int droneCharges=1,droneRequest=0,droneEvent=0,droneLife=0;
+    float droneStarted=0,droneUntil=0,droneYaw=0;
+    Vec3 droneOrigin;
+    std::vector<PvpDroneTarget> droneTargets;
     int id = 0, team = 0;
     int life = 0, vitalSeq = 0;
     float health = 100, armor = 0, lastDamage = 99;

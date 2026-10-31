@@ -745,6 +745,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--pvp-drone-nettest")) return runPvpDroneNetTests(*this) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--pvp-drone-test")) return runPvpDroneTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--nuketowntest")) { extern int runNuketownTests(Game&); return runNuketownTests(*this) ? 1 : 0; }   // ELM COURT checks (nuketown_test.cpp)
     if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)
     if (cmdline && strstr(cmdline, "--standofftest")) { extern int runStandoffTests(Game&); return runStandoffTests(*this) ? 1 : 0; }   // ASHFORD JUNCTION checks (standoff_test.cpp)

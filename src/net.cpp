@@ -1081,7 +1081,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if ((strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         if (evPvp.size() >= 128) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);

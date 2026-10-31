@@ -14,10 +14,10 @@ void pvpNativeProbe(Game& game,float dt) {
     static std::unique_ptr<Game> peer;
     static std::string mode;
     static Vec3 localPos,remotePos;
-    static bool begun=false,fired=false,wasDead=false,logged=false;
+    static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar")mode="kill";
+        if(mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="drone"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -48,6 +48,22 @@ void pvpNativeProbe(Game& game,float dt) {
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
         game.player.vel=peer->player.vel={};
         logLine("[pvp-probe] real opponent ready id=%d team=%d",peer->net.myId(),peer->net.myTeam());
+    }
+    const bool droneMode=mode=="drone"||mode=="drone-launch"||mode=="exposed"||mode=="drone-expired";
+    if(droneMode) {
+        const int lead=mode=="drone-launch"?10:mode=="drone-expired"?240:70;
+        if(!droneReleased&&game.frameNo>=std::max(90,game.shotFrame-lead)) {
+            Game& launcher=mode=="exposed"?*peer:game;
+            game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
+            launcher.grenadeType=GT_DRONE;launcher.throwGrenade();droneReleased=true;
+        }
+        if(!logged&&game.frameNo>=game.shotFrame-1) {
+            logged=true;Game& launcher=mode=="exposed"?*peer:game;
+            logLine("[pvp-probe] result mode=%s released=%d ownerCharges=%d scan=%d scanLeft=%.3f exposedLeft=%.3f exposedBy=%s",
+                mode.c_str(),droneReleased?1:0,launcher.pvpDroneCharges,launcher.pvpDroneScanning()?1:0,
+                launcher.pvpDroneScanUntil-launcher.pvpm.t,game.pvpDroneExposedUntil-game.pvpm.t,game.pvpDroneExposedBy.c_str());
+        }
+        return;
     }
     const bool viewingOpponent=mode=="kill"||mode=="radar";
     Game& shooter=viewingOpponent?game:*peer;

@@ -740,7 +740,8 @@ void Game::updateWeapons(float dt) {
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
-    aiming = adsIn && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
+    const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE));
+    aiming = adsIn && !droneHands && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
     if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
@@ -864,6 +865,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!operatorCanUseWeapon(curWeapon, g_set.skin)) return;
     WeaponState& w = weapons[curWeapon];
@@ -1116,13 +1118,14 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
+    if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
 void Game::cycleGrenadeType() {
-    grenadeType = (grenadeType + 1) % GT_COUNT;
+    grenadeType = (grenadeType + 1) % (pvpOn()?GT_COUNT:GT_DRONE);
     audio.play(SND_UI_HOVER, 0.35f);
-    char b[48]; snprintf(b, sizeof b, "GRENADE: %s (%d)", grenadeName(grenadeType), grenadeCount(grenadeType));
+    char b[48]; snprintf(b, sizeof b, "%s: %s (%d)",pvpOn()?"GADGET":"GRENADE",grenadeName(grenadeType),grenadeCount(grenadeType));
     addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
 }
 
@@ -1131,6 +1134,7 @@ void Game::throwGrenade() {
     if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
     if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
+    if(type==GT_DRONE){pvpDroneRelease();return;}
     cancelReload();
     if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else grenades--;
     throwTimer = 0.62f;
@@ -1171,6 +1175,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
+    if(grenadeType==GT_DRONE)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -1273,7 +1278,10 @@ void Game::detonateGrenade(Grenade& g) {
         }
         return;
     }
-    explode(g.pos, g.radius, g.dmg, g.selfDmg);
+    if(g.type==GT_DRONE)return;
+    const float pvpFrag=pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner?PVP_FRAG_DAMAGE_MULTIPLIER:1.f;
+    const float self=g.selfDmg>=0?g.selfDmg:g.dmg*(58.f/165.f);
+    explode(g.pos, g.radius, g.dmg*pvpFrag, self*pvpFrag);
 }
 
 // B21: forward step + a small aim assist. Started by melee(); the step is eased over a short window and stops at walls.

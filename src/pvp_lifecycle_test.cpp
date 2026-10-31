@@ -48,11 +48,11 @@ int runPvpLifecycleTests(Game&) {
     c.net.evPvp.clear();
     stranger=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
     NetPlayer* recipient=host.findById(local);
-    const std::vector<std::string> forged={valid,"PS 2 0 0 0 0 20 73 1","PK 73 1 1 2 0 1","PH 73 2 1 1 0 0 0 0","PF 73 2 1 1 1 0 0","PM 0","PE 0 0 0"};
+    const std::vector<std::string> forged={valid,"PS 2 0 0 0 0 20 73 1","PK 73 1 1 2 0 1","PH 73 2 1 1 0 0 0 0","PF 73 2 1 1 1 0 0","PG 73 1 1 1 10000 13000 0 0 0 0 1 2 1 \"HOST\"","PA 73 2 1 1 0","PM 0","PE 0 0 0"};
     bool sent=stranger!=INVALID_SOCKET&&recipient;
     if(sent)for(const auto& line:forged)sent&=sendto(stranger,line.c_str(),(int)line.size(),0,(const sockaddr*)&recipient->addr,sizeof(recipient->addr))==(int)line.size();
     pump(80);
-    check("all seven PvP packet families reject an unrelated UDP sender",sent&&c.net.evPvp.empty());
+    check("all nine PvP packet families reject an unrelated UDP sender",sent&&c.net.evPvp.empty());
     c.net.evPvp.clear();host.sendPvp(valid,false);pump(80);
     check("the same snapshot is accepted from the connected authoritative host",std::find(c.net.evPvp.begin(),c.net.evPvp.end(),valid)!=c.net.evPvp.end());
 

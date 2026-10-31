@@ -125,8 +125,8 @@ float bloomRelax(int weaponIdx, float bloom, float dt);
 float bloomAdsScale(float adsE);                   // 1 at the hip -> 0 fully aimed
 float weaponAdsSettleTime(int weaponIdx);            // seconds to settle into the sights (same table as Game::adsDurationBase, shown in the arsenal)
 
-// ---- B10: grenade types (G throws the selected one, Y cycles; 3 of each are carried)
-enum GrenadeType { GT_FRAG = 0, GT_FLASH, GT_SMOKE, GT_COUNT };
+// G releases the selected gadget; the drone is available only in PvP.
+enum GrenadeType { GT_FRAG = 0, GT_FLASH, GT_SMOKE, GT_DRONE, GT_COUNT };
 static const int   GRENADE_START_COUNT = 3;
 static const float GRENADE_COOK_MAX = 2.4f;        // a frag held longer than its fuse goes off in the hand
 const char* grenadeName(int type);

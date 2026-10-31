@@ -352,7 +352,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 12 (PvP life-bound damage and spawn authority; older peers refused)", NET_PROTO == 12);
+        report("NET_PROTO is 13 (PvP recon drone and frag balance; older peers refused)", NET_PROTO == 13);
     }
 
     // ---- real engine line of sight (map 0 geometry)
@@ -443,6 +443,7 @@ int runPvpTests(Game& g) {
     report("PvP visibility and rendered HUD regressions",runPvpVisibilityTests(g)==0);
     report("PvP lifecycle and sender authority regressions",runPvpLifecycleTests(g)==0);
     report("PvP authoritative health regressions",runPvpHealthTests(g)==0);
+    report("PvP recon drone and frag regressions",runPvpDroneTests(g)==0);
     logLine("[pvptest] ---- %d pass, %d fail ----", s_pass, s_fail);
     return s_fail;
 }

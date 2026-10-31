@@ -960,7 +960,7 @@ void Game::hudFxDrawFlash() {
 }
 
 void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
-    if (!cooking || state != ST_PLAY) return;
+    if (!cooking || state != ST_PLAY || grenadeType==GT_DRONE) return;
     float W = (float)width, H = (float)height;
     float ui = hudUi(W, H);
     // cook bar under the crosshair (frag: fuse burning down; flash / smoke: just the type name)
