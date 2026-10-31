@@ -31,6 +31,7 @@ void Game::respawnPlayer() {
         for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
     }
     player.health = 100;
+    katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
     spawnShield = 5.0f;
     player.armor = 0;
     player.lastDamage = 99;
@@ -67,10 +68,22 @@ void Game::respawnPlayer() {
 
 void Game::netPushLocal() {
     if (!net.active()) return;
+    if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
     {   // B3: attachments of the current weapon ride on the P packet (optic / suppressor / grip, weapon_logic.h)
         const WeaponState& ws = weapons[curWeapon];
         net.setLocalAttach(packAttach(ws.optic, ws.suppressor, ws.grip));
+        WeaponPresentation pose;
+        pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
+            (ws.reloading?WP_RELOAD:0)|(ws.rl.empty?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
+            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0);
+        pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
+        if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
+        pose.shellCount=clampInt(ws.rl.shellN,0,64);
+        pose.camo=prog::g_prof.camo[curWeapon];
+        pose.shot=std::max(0,hfx.stats.shotsFired);
+        pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
+        net.setLocalPresentation(pose);
     }
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
                   player.health, player.health > 0.0f, curWeapon, netKills, netDeaths);
@@ -92,6 +105,7 @@ void Game::netHandleEvents() {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
         }
         if (idx >= 0 && enemies[idx].alive) {
+            if(hb.cleave&&(hb.head||!net.katanaBotAccept(hb.shooter,hb.bot,enemies[idx].pos,hb.dmg)))continue;
             Vec3 hp = enemies[idx].pos + Vec3(0, 1.2f, 0);
             bool wasAlive = enemies[idx].alive;
             bool mine = hb.shooter == net.myId();
@@ -101,15 +115,19 @@ void Game::netHandleEvents() {
             hfx.shooter = shooterP ? shooterP->name : std::string();       // kill feed credit (hud_fx.cpp)
             hfx.shooterWeapon = shooterP ? shooterP->weapon : -1;
             float damage=hb.dmg;
+            if(hb.cleave&&gameMode!=MODE_EXTRACTION) {
+                auto levels=upg.table.find(hb.shooter);int level=levels==upg.table.end()?0:levels->second.lvl[4];
+                damage=220.f*upgEffect(level,1).damage*powerupDamageMul();
+            }
             if(gameMode==MODE_EXTRACTION) {
                 int w=shooterP?clampInt(shooterP->weapon,0,WEAPON_COUNT-1):0;
                 // Existing hit transport carries predicted damage. Cap it to fixed
                 // campaign stats so stale wave upgrades cannot cross a mode boundary.
                 float ceiling=std::max(55.f,WEAPONS[w].damage*(hb.head?WEAPONS[w].headMul:1.5f));
-                if(w==4)ceiling=170;
+                if(w==4)ceiling=hb.cleave?220:170;
                 damage=std::min(damage,ceiling);
             }
-            damageEnemy(enemies[idx], damage, hb.head, hp);
+            damageEnemy(enemies[idx], damage, hb.head, hp,hb.cleave);
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;
@@ -414,8 +432,9 @@ void Game::drawNetPlayers() {
         if (p.local) continue;
         // A first-person replay must not render the operator around its camera.
         if(pvpOn()&&state==ST_DEAD&&prt.camOn&&prt.kc.active&&p.id==prt.kcKiller)continue;
+        bool freshActor=remoteAnimations.find(p.id)==remoteAnimations.end();
         Enemy& tmp = remoteAnimations[p.id];
-        if(length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8)tmp=Enemy();
+        if(length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8){tmp=Enemy();freshActor=true;}
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;
@@ -424,6 +443,20 @@ void Game::drawNetPlayers() {
         tmp.faceId = 0;
         tmp.operatorId = p.skin;
         tmp.operatorWeapon = p.weapon;
+        const bool shot=!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
+        if(!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
+            SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
+            if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
+        }
+        if(shot) {
+            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7?SND_SMG:SND_RIFLE;
+            audio.playAt(sound,tmp.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
+        }
+        if(shot)tmp.muzzleFlash=.075f;
+        else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
+        tmp.operatorPitch=clampf(p.motion.pitch,-1.4f,1.4f);
+        tmp.presentation=p.presentation;
+        tmp.animThrowT=(p.presentation.flags&WP_THROW)?.95f*(1-p.presentation.actionU/1000.f):0;
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
@@ -446,8 +479,10 @@ void Game::drawNetPlayers() {
         applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
+            if(drawHeldWeaponPart(m,id,p.presentation,p.attach))return;
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
+                sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);
                 sceneShader.set3f("uBaseColor", Vec3(4.0f, 2.8f, 1.2f));
                 sphereMesh.draw();
                 return;

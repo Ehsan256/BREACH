@@ -1,8 +1,32 @@
 # LAN movement and throwables
 
-All peers must use protocol **13**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
+All peers must use protocol **14**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
 
 ## What changed
+
+Remote operators now draw the selected weapon from the same fourteen weapon meshes
+used by the local viewmodel, instead of a generic rifle for the standard weapons.
+First- and third-person guns share the generated metal, polymer and wood maps;
+weapon camo and supported optics, suppressors and foregrips are carried to peers.
+Magazines, slides/actions and the Bastion cover are separate moving pieces.
+
+Protocol 14 appends cosmetic handling state to the sequenced `P` snapshot: flags,
+camo, reload phase, progress within that phase, shell count, action progress and
+shot counter. The same reload keyframe tracks drive the visible magazine and
+support-hand targets, including empty reloads and shell loading. Aim/pitch,
+crouch, sprint, equip, inspect, throw and melee poses accompany firing flashes,
+weapon cycles and nearby weapon/reload sounds. These are third-person poses on
+the operator skeleton; the first-person camera/arms are not copied into the world.
+
+The host preserves ownership checks and forwards validated presentation state to
+other peers. Reordered movement cannot restore an old weapon/animation. Presentation
+never grants ammo, health, damage or movement. Disconnect/session cleanup removes
+old presentation state. Both PCs must use the rebuilt protocol-14 game.
+
+`--pvp-nettest --mute` includes all fourteen weapon states through a real
+owner-to-host-to-third-player UDP relay. `--experience-test --mute` covers invalid
+states, spoofed senders, stale snapshots and finite weapon/reload transforms.
+Physical two-PC and adverse-network visual playtesting remains required.
 
 Human players previously advanced their rendered positions only when a packet arrived. Applying a fixed interpolation factor at 20 Hz still produced visible steps, and there was no movement sequence number to reject old packets. The clock also stored absolute performance-counter seconds in a float, losing precision on PCs with long uptimes.
 

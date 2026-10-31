@@ -22,6 +22,7 @@ extern std::vector<StairRec> g_stairRecs;
 struct LevelChunk { Mesh m; Vec3 mn, mx; int mat = 0; };
 extern std::vector<LevelChunk> g_levelChunks;
 extern double g_bakeAoMs, g_bakeChunkMs; extern size_t g_bakeAoVertsBefore, g_bakeAoVertsAfter;
+extern std::function<void(const MeshBuilder*,int)> g_buildBallisticHook;
 void levelChunksClear();
 void levelBakeAO(MeshBuilder* mb, const std::vector<AABB>& cols);
 void levelBuildChunks(MeshBuilder* mb);

@@ -17,7 +17,7 @@ void pvpNativeProbe(Game& game,float dt) {
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="drone"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="drone"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -48,6 +48,17 @@ void pvpNativeProbe(Game& game,float dt) {
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
         game.player.vel=peer->player.vel={};
         logLine("[pvp-probe] real opponent ready id=%d team=%d",peer->net.myId(),peer->net.myTeam());
+    }
+    if(mode=="weapon") {
+        const char* selected=getenv("MW4_REMOTE_WEAPON");int wi=clampInt(selected?atoi(selected):0,0,WEAPON_COUNT-1);
+        game.player.pos=localPos;peer->player.pos=localPos+Vec3(-.7f,0,-2.6f);game.player.yaw=0;peer->player.yaw=PI+.45f;
+        peer->curWeapon=wi;if(isSignatureWeapon(wi))g_set.skin=wi-W_SPECTRE;
+        peer->weapons[wi].suppressor=weaponCanSuppress(wi);peer->weapons[wi].optic=OPT_REDDOT;
+        const char* reload=getenv("MW4_REMOTE_RELOAD");
+        if(reload)reloadDebugFreeze(peer->weapons[wi],wi,true,(float)atof(reload));
+        peer->aiming=true;peer->netPushLocal();
+        if(!logged&&game.frameNo>=game.shotFrame-1){logged=true;const auto* remote=game.net.findById(peer->net.myId());logLine("[weapon-probe] selected=%d received=%d phase=%d",wi,remote?remote->weapon:-1,remote?remote->presentation.phase:-1);}
+        return;
     }
     const bool droneMode=mode=="drone"||mode=="drone-launch"||mode=="exposed"||mode=="drone-expired";
     if(droneMode) {

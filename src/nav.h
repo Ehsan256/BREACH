@@ -82,7 +82,8 @@ public:
 
     // A* from -> to. Output waypoints exclude the start and end at `to` (snapped if it was blocked);
     // each waypoint's y is the surface height there. Returns false if no route.
-    bool findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out, int* outExpanded = nullptr) const;
+    using SweepFn=std::function<bool(const Vec3&,const Vec3&)>;
+    bool findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out, int* outExpanded = nullptr, const SweepFn& fits = {}) const;
 
     float pathLength(const Vec3& from, const std::vector<Vec3>& path, int fromIdx = 0) const;
 

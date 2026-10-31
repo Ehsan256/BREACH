@@ -148,7 +148,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
-                if (state == ST_PLAY && !(demo && !shotPath.empty())) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); }
+                if (state == ST_PLAY && shotPath.empty()) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); }
                 clearGameplayInput();
             }
             return 0;
@@ -565,6 +565,8 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (menuShot) {
         state = ST_MENU;
         logLine("Menu screenshot mode, frame %d", shotFrame);
+    } else if (cmd.find("--play") != std::string::npos) {
+        deploy();captureMouse(shotPath.empty());
     } else if (demo) {
         deploy();
         captureMouse(false);
@@ -716,6 +718,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--extraction-combat-nettest")) return runExtractionCombatNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
@@ -745,6 +748,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--experience-test")) {extern int runPlayerExperienceTests(Game&);return runPlayerExperienceTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--ballistic-cover-test")) {extern int runBallisticCoverTests(Game&);return runBallisticCoverTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--katana-dash-test")) {extern int runKatanaDashTests(Game&);return runKatanaDashTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--pvp-drone-nettest")) return runPvpDroneNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--pvp-drone-test")) return runPvpDroneTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--nuketowntest")) { extern int runNuketownTests(Game&); return runNuketownTests(*this) ? 1 : 0; }   // ELM COURT checks (nuketown_test.cpp)

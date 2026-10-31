@@ -83,7 +83,7 @@ struct Ramp {
 // resolves a point to a SurfKind; Game::surfaceAt() / stepSoundAt() map that to SND_IMPACT_* / SND_STEP_* ids.
 enum SurfKind { SURF_GROUND = 0, SURF_ASPHALT, SURF_CONCRETE, SURF_METAL, SURF_WOOD, SURF_SAND, SURF_COUNT };
 void surfZonesReset();
-void surfZoneAdd(float cx, float cz, float sx, float sz, int mat);
+void surfZoneAdd(float cx, float cz, float sx, float sz, int mat, float y = 0.0f);
 
 // Ray vs wedge. Entry distance > 0 (like rayAABB with tmin = 0). Returns normal at entry.
 bool rayRamp(const Vec3& ro, const Vec3& rd, const Ramp& r, float& tEnter, Vec3& normal);

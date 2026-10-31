@@ -94,6 +94,7 @@ void buildLevelMaze(Game& g) {
     mk("mz_shed_c2", GC_COVER, GK_BOX, V3(0.9f, 0, 12.8f), 0, V3(0.9f, 1.0f, 2.0f), MAT_METAL, steel)->notes = "waist-high tool cabinet";
     mk("mz_shed_c3", GC_COVER, GK_CRATE, V3(-2.6f, 0, 13.4f), 25, V3(1.0f, 1.0f, 1.0f), MAT_WOOD, wood);
     mk("mz_shed_c4", GC_COVER, GK_BOX, V3(0.2f, 0, 9.4f), 0, V3(0.9f, 1.0f, 0.9f), MAT_WOOD, wood * 0.9f)->notes = "waist-high crate between the doors";
+    mk("mz_loading_cabinet",GC_COVER,GK_BOX,V3(0,0,5.4f),0,V3(1.4f,2.1f,1.4f),MAT_METAL,cGrey)->notes="packed loading cabinet breaks the south cross-yard view without using opaque chainlink";
 
     // ---------------- west pocket (domination A): angled barrier + low cargo stacks = zigzag (unmirrored, the east side is the bay)
     mk("mz_wp_stackA", GC_COVER, GK_CRATE, V3(-9.4f, 0, 2.8f), 12, V3(1.2f, 1.2f, 1.2f), MAT_WOOD, wood);

@@ -88,3 +88,92 @@ The current ammunition and encounter fixtures execute actual game code in the na
 The four/eight-participant director scenarios use positioned participants and actual AI/navigation on the campaign map. They reach caps of 20/24 for four participants and 28/28 for eight, holding those populations for 143.5-180.3 simulated seconds without exceeding the limits. They are not eight-client LAN tests. The two-peer supply test uses actual loopback UDP with 12%/10% outgoing loss and 30% duplication during simultaneous claims; only the reserved operator receives the 40 MP7 rounds, and a real reload/fire reduces the authoritative total to 39.
 
 The broader Extraction suite retains the existing fixed-stat, all-weapon reload/fire, finite-loot, rescue, campaign and imported-asset coverage. See [Extraction mode validation](extraction-mode.md) for integrated build and suite results. Campaign completion fixtures use assisted combat and establish state progression rather than human difficulty tuning. Physical multi-PC LAN testing and extended human balance playtesting remain outstanding.
+
+
+## Native mode and map quality pass
+
+The OpenGL improvement branch starts from main without the Unity migration.
+Deployment on a PvP-capable map used to start a competitive match regardless of the
+chosen mode. PvP setup is now restricted to Deathmatch, preserving Survival waves,
+Zombie rounds and free-roam Practice. PvP retains finite ammunition even though its
+internal game state uses MODE_PRACTICE. Practice replenishes reserve only, so reload
+training remains useful. Survival clear rewards now include SPAS, M320, MP7, AK47,
+Deagle and compatible signature ammunition rather than only weapon slots 0..3;
+existing reserve caps and one-award-per-wave rules remain in force.
+
+Blackwater keeps its finite ammunition/supply rules and creature artwork. Its HUD
+shows distance to the current mission objective; two metadata spawn positions were
+moved clear of side bulkheads. Co-op insertion spawns intentionally remain together;
+the competitive opposing-team sightline requirement applies only to maps advertising
+Deathmatch support.
+
+All 20 supplied portrait cards have explicit face crops, including registration of
+rotated portraits. Humanoid heads reuse the existing CC0 anatomical mesh, with the
+photo mapped to its facial surface. Helmets/hat brims leave eyes and mouths visible,
+and passive targets retain their chosen expression. The neutral underlying head
+surface and exposed skin tone avoid a blank spherical head surrounding a tiny face.
+This is a texture/geometry fix using the supplied artwork, not newly generated faces.
+
+## Player experience and held-weapon pass
+
+Katana power attack uses the Aim binding (right click by default). It consumes 20%
+stamina, dashes up to 3.5 m over .22 s and deals 220 base damage to every eligible
+enemy in a forward 140-degree cleave, once per target/life. It has a five-second
+cooldown and a finisher animation. The dash stops at collision, unsupported ledges
+and deep water. Blade reach uses rendered cover rather than walking envelopes.
+Wave-mode weapon upgrades and active powerups scale AI damage; Extraction retains
+fixed 220 power damage. Remote human targets use fixed PvP damage. The host validates
+the area, cover, attack window, victim deduplication and cooldown for client reports.
+
+Sniper and firearm obstruction now uses a CPU BVH of visible static map triangles.
+The broad walking hull remains separate, so railings and rotated/rounded prop
+envelopes no longer fill their visible openings with bullet walls. The grid ray
+fallback now respects CF_NO_BULLET; chainlink colliders carry their authored bullet
+and vision policies. Shoot-through glass/wires are filtered at hit points, and
+horizontal water visuals are excluded without making nearby vertical walls porous.
+
+Movement sweeps are subdivided for thin obstacles, and round hulls follow prop
+corners without the old square expansion. Large humanoid/zombie path searches now
+check their scaled physical hull on A* edges and smoothed shortcuts, choosing a
+wider route when one exists. Recovery/separation also respect body scale.
+
+Offline competitive setup offers 0–7 bots. They participate in the normal match
+roster, use finite magazines and reloads, receive managed respawns, and use the
+same armor, health, friendly-fire and protection rules as players. Domination bots
+spread priorities across points; Hardpoint bots capture/rotate; Kill Confirmed bots
+collect/deny tags; S&D bots retrieve, plant, defend and defuse. Human LAN rosters
+remain separate. Spawn selection avoids stacking teammates when another candidate
+in the selected safety tier is available. Bot aim/balance needs human playtesting.
+
+Practice offers clear-lane targets at five distances, optional lateral movement,
+body armor and a resettable hit-rate/peak-recoil report. Targets respawn and award
+no progression or loot. Solo Survival/Zombie can offer an optional 12-second hold
+at a reachable point on waves 2, 5, 8, etc.; nearby enemies contest progress. A
+completed hold awards +150, 15 health and quarter-reserve ammunition, within caps,
+once per wave. Events are currently solo only and never gate the main wave timer.
+
+Presentation adds a binding-aware F2 field guide, cover-aware grenade warnings,
+visible nearby enemy windup labels, Domination/Hardpoint labels and rotation cues,
+nearest tag confirmation/denial labels, and distance/cover-attenuated bomb beeps.
+Blackwater marks the current objective, downed teammates and nearby supply ownership;
+co-op nameplates show regroup distance. High ping/loss and lost-host status are
+visible without opening diagnostics. Shared vehicle fittings add handles, seams and
+grille detail without introducing new blocking colliders.
+
+Further art/design priorities still require separate work and human evaluation:
+
+| Mode | Next improvements | How to evaluate |
+| --- | --- | --- |
+| Survival | Additional escort encounters and authored reinforcement/cover routes; LAN support for optional hold events | Completion rate and ammo spent per weapon/difficulty; ensure multiple viable routes |
+| Deathmatch / TDM / FFA | Human spawn-exposure review and contested power-position balance | Spawn-kill frequency, time to first contact, team side advantage |
+| Domination / Hardpoint | Tune bot roles and physical route balance through playtests | Capture participation, rotation timing, side balance |
+| Search & Destroy / Kill Confirmed | Tune bot route/interaction decisions and spectator presentation | Objective completion, round stalls, information fairness |
+| Practice | Authored range lanes and visual spread/recoil plots beyond the numerical report | Reproducible drills and readable statistics |
+| Zombie | New special-enemy designs and authored encounter pacing | Wave completion, stuck actors, readable attacks and finite resource pressure |
+| Extraction | Route/landmark lighting redesign and additional optional rescue missions | Co-op regroup time, missed interactions and mission completion |
+
+Map art follow-up should be done route by route: examine surface scale and seams,
+paint versus bare metal, wear around doors/stairs, roof-edge support and hazard
+readability. Add detail without closing lanes or changing cover unintentionally.
+The audit checks physical/data consistency; it does not claim every prop has exact
+mesh collision or that every area has received a full art redesign.

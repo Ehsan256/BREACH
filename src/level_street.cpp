@@ -16,10 +16,10 @@ void Game::buildLevelStreet() {
     // ---------------------------------------------------------------- ground & road
     k.plane(MAT_GROUND, {0, 0, 0}, 150, 150, {0.72f, 0.76f, 0.70f}, 4.0f, 0.0f);
     k.plane(MAT_ASPHALT, {0, 0, 0}, 14.4f, 76, {1, 1, 1}, 4.0f, 0.012f);
-    // sidewalks + kerbs (steppable, no collider)
+    // Raised sidewalks and low kerbs have matching steppable collision.
     for (int s = -1; s <= 1; s += 2) {
-        k.plane(MAT_CONCRETE, {s * 9.2f, 0, 0}, 3.4f, 74, {0.78f, 0.77f, 0.74f}, 2.0f, 0.03f);
-        k.box(MAT_CONCRETE, {s * 7.45f, 0.07f, 0}, {0.3f, 0.14f, 74}, {0.85f, 0.84f, 0.8f}, false, 1.0f);
+        k.box(MAT_CONCRETE, {s * 9.2f, -0.03f, 0}, {3.4f, 0.12f, 74}, {0.78f, 0.77f, 0.74f}, true, 2.0f);
+        k.box(MAT_CONCRETE, {s * 7.45f, 0.07f, 0}, {0.3f, 0.14f, 74}, {0.85f, 0.84f, 0.8f}, true, 1.0f);
         for (int i = 0; i < 18; i++) k.box(MAT_CONCRETE, {s * 9.2f, 0.032f, -34.0f + i * 4.0f}, {3.4f, 0.004f, 0.05f}, {0.5f, 0.5f, 0.48f}, false, 1.0f);
     }
     // lane markings

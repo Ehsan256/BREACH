@@ -2,6 +2,7 @@
 #include "gl_loader.h"
 #include "net.h"
 #include "render.h"
+#include "ballistic_world.h"
 #include "audio.h"
 #include "math.h"
 #include "collision.h"
@@ -21,6 +22,7 @@
 #include "extraction_combat.h"
 #include "extraction_director.h"
 #include "extraction_effects.h"
+#include "experience.h"
 
 #include <windows.h>
 #include <string>
@@ -235,6 +237,9 @@ struct Enemy {
     float muzzleFlash = 0;
     int faceId = 0;
     int operatorWeapon = -1;      // replicated held weapon; only operators use this
+    int pvpBotId=0,pvpBotLife=0;
+    WeaponPresentation presentation;
+    float operatorPitch=0;
     float rescuePose=0, rescueHelp=0; // Blackwater local articulated recovery / helping blend
     int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
     int targetId = -1;
@@ -683,6 +688,15 @@ private:
     void netPickupClient();
     bool pickupNetGate(Pickup& p);        // true when this pickup may be taken now (LAN clients must be granted by the host)
     void drawNetPlayers();
+    ExperienceState experience;
+    int pvpBotCount=5;
+    std::map<int,WeaponState> pvpBotWeapons;
+    void startPvpBots();
+    void updatePvpBots(float dt);
+    void experienceUpdate(float dt);
+    void experienceDraw(const Mat4& vp);
+    void practiceReset(bool resetStats);
+    bool drawHeldWeaponPart(const Mat4& model,int id,const WeaponPresentation& pose,int attach=0);
     void updatePlayer(float dt);
     void updateLocomotion(float dt);  // shared footfall phase, camera motion and footstep timing
     void updateWeapons(float dt);
@@ -847,6 +861,15 @@ private:
     int accuracyPct() const;                                      // -1 when no shots were fired
 
     bool rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const;
+    BallisticWorld ballisticWorld;
+    void buildBallisticWorld(const MeshBuilder* meshes,int count);
+    bool rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const;
+    float katanaDashT=0,katanaDashCooldown=0;
+    Vec3 katanaDashDir;
+    std::vector<int> katanaDashHits;
+    bool katanaPowerAttack();
+    void updateKatanaDash(float dt);
+    bool katanaCover(int shooter,int target);
     PlayerHit rayPlayer(const Vec3& ro, const Vec3& rd, float maxT) const;
     bool rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int& idxOut, float& multOut) const;
     bool lineOfSight(const Vec3& a, const Vec3& b) const;

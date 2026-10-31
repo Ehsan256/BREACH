@@ -353,6 +353,10 @@ void Game::drawShadowCasters() {
             if (sl == SL_GEAR || sl == SL_GLOVE || sl == SL_METAL) return;   // cheap shadows
             if (farCaster && (sl == SL_BOOT || sl == SL_ACCENT || sl == SL_GUN)) return;
             shadowShader.setMat4("uModel", m);
+            if(mat>=WORLD_WEAPON_ID&&mat<WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE) {
+                int w=(mat-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE,s=(mat-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE;
+                if(s<3)vmGun[w][s].draw();else if(s==3)vmMag[w].draw();else if(s==4)vmExtra[w].draw();else vmBastionCover.draw();return;
+            }
             enemyDrawMesh(mat);
         });
     }
@@ -576,7 +580,9 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
         int lastSlot = -1;      // cache material and imported surface together
         GLuint lastSurfaceTex = 0;
         drawEnemyParts(e, [&](const Mat4& m, int id) {
+            if(drawHeldWeaponPart(m,id,e.presentation)){lastSlot=-1;return;}
             if (id == ENEMY_FLASH_ID) {
+                sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);
                 sceneShader.setMat4("uModel", m);
                 sceneShader.set3f("uBaseColor", Vec3(4.0f, 2.8f, 1.2f));
                 sphereMesh.draw();
@@ -633,6 +639,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
     if (faceSheetOk) {
+        actorShader(actorVariant);
+        sceneShader.set1i("uOperatorSurface",0);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, faceSheet.id);
         sceneShader.set1i("uUseTex", 1);
@@ -703,6 +711,7 @@ void Game::drawHUD(const Mat4& vp) {
     }
     drawLowHealthFx();      // hud_fx.cpp: pulsing red vignette (heartbeat), pickup flashes
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
+    experienceDraw(vp);
 
     drawAdsOverlay();       // viewmodel.cpp: ADS vignette, red dot, scope mask + reticle
     // through a scope lens the peripheral HUD (compass, minimap, vitals, ammo, slot bar, score) is hidden: it would sit on the black surround
@@ -723,7 +732,9 @@ void Game::drawHUD(const Mat4& vp) {
             projectToScreen(vp, Vec3(p.rx, p.ry + 2.02f, p.rz), sx, sy, vis);
             if (!vis) continue;
             Vec4 tag = mate ? Vec4(0.55f, 0.85f, 1.0f, 0.95f) : Vec4(1.0f, 0.55f, 0.42f, 0.95f);
-            hud.centered(fontSmall, sx, sy, 0.40f, tag, p.name);
+            std::string label=p.name;
+            if(mate&&net.coop())label+="  "+std::to_string((int)length(Vec3(p.rx,p.ry,p.rz)-player.pos))+" M";
+            hud.centered(fontSmall, sx, sy, 0.40f, tag, label);
             float hf = clampf((pvpHud&&match?match->health:p.health) / 100.0f, 0.0f, 1.0f);
             hud.rect(sx - 26, sy + 19, 52, 4, Vec4(0, 0, 0, 0.6f));
             hud.rect(sx - 26, sy + 19, 52 * hf, 4, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
@@ -770,7 +781,8 @@ void Game::drawHUD(const Mat4& vp) {
             TC_(fontBig, c2, S.y + 13 * ui, 0.40f, C_WHITE, num(alive));
         } else {
             TC_(fontSmall, S.cx(), S.y + 3 * ui, 0.42f, C_DIM, gameMode==MODE_EXTRACTION?"CONTAINMENT STATUS":"FREE ROAM");
-            TC_(fontBig, S.cx(), S.y + 13 * ui, 0.40f, C_WHITE, hostilesEnabled ? num(alive) + " HOSTILES" : std::string("NO HOSTILES"));
+            std::string status=gameMode==MODE_PRACTICE&&!pvpOn()?num(alive)+" TRAINING TARGETS":hostilesEnabled?num(alive)+" HOSTILES":"NO HOSTILES";
+            TC_(fontBig, S.cx(), S.y + 13 * ui, 0.40f, C_WHITE, status);
         }
         std::string info = std::string(MODE_NAMES[(int)gameMode]) + "   " + mapDisplayName((int)mapIndex) + "   " + DIFF_NAMES[(int)difficulty];
         float is = hudFit(0.36f * ui, fontSmall.measure(info, 0.36f * ui), S.w - 16 * ui);
@@ -855,7 +867,8 @@ void Game::drawHUD(const Mat4& vp) {
         if (!at.empty()) hud.text(fontSmall, A.x + 10 * ui, A.y + 25 * ui, 0.38f * ui, Vec4(0.55f, 0.80f, 0.95f, 0.9f), at);
         if (def.kind == 1) {
             TR_(fontBig, ar, A.y + 40 * ui, 0.56f, C_WHITE, "MELEE");
-            TR_(fontSmall, ar, A.y + 88 * ui, 0.40f, C_DIM, "UNLIMITED");
+            std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
+            TR_(fontSmall, ar, A.y + 88 * ui, 0.32f, C_DIM, power);
         } else {
             std::string mags = num(w.mag), rest = " / " + num(w.reserve);
             float ms = 0.78f * ui, rs = 0.72f * ui;
@@ -951,9 +964,10 @@ void Game::drawHUD(const Mat4& vp) {
     if (gameMode!=MODE_EXTRACTION && !pvpHud && bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
         float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
         std::string title, sub;
-        if (gameMode == MODE_PRACTICE) {
+        if(pvpm.active){title=PVP_MODE_NAMES[clampInt(pvpm.mode,0,PVP_COUNT-1)];sub=PVP_MODE_DESC[clampInt(pvpm.mode,0,PVP_COUNT-1)];}
+        else if (gameMode == MODE_PRACTICE) {
             title = "PRACTICE";
-            sub = hostilesEnabled ? "FREE ROAM - HOSTILES ENABLED" : "FREE ROAM - NO HOSTILES";
+            sub = "FREE ROAM - UNLIMITED RESERVE AMMO - RELOAD TO PRACTICE";
         } else if (gameMode == MODE_DEATHMATCH) {
             title = waveClear ? "MATCH OVER" : "DEATHMATCH";
             sub = waveClear ? "STANDING BY" : ("FIRST TO " + num(killGoal) + " KILLS");

@@ -58,7 +58,7 @@ int runMapTests(Game& g) {
         // team spawns not in view of each other (eye height 1.6)
         Vec3 a = g.spawnPoints[0] + Vec3(0, 1.6f, 0), b = g.spawnPoints[1] + Vec3(0, 1.6f, 0);
         bool seen = g.lineOfSight(a, b);
-        snprintf(nm, sizeof nm, "m%d team spawns out of view", m); snprintf(buf, sizeof buf, "dist %.1f los=%d", std::sqrt((a.x-b.x)*(a.x-b.x)+(a.z-b.z)*(a.z-b.z)), (int)seen); report(nm, !seen, buf);
+        snprintf(nm, sizeof nm, "m%d team spawns out of view", m); snprintf(buf, sizeof buf, "dist %.1f los=%d", std::sqrt((a.x-b.x)*(a.x-b.x)+(a.z-b.z)*(a.z-b.z)), (int)seen); report(nm, (mapDef(m).modes & MM_DEATHMATCH) ? !seen : true, (mapDef(m).modes & MM_DEATHMATCH) ? buf : "co-op-only insertion: teammates intentionally regroup together");
         // enemy spawn list: distinct points, at least 8 m from the player spawn
         int dup = 0, close = 0;
         for (int i = 0; i < g.enemySpawnCount; i++) {

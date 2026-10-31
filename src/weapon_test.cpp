@@ -1720,13 +1720,13 @@ int Game::runReloadTests() {
             Enemy operatorModel; operatorModel.operatorId=skin;operatorModel.operatorWeapon=wi; operatorModel.passive=true;
             int weaponParts=0; Mat4 worldGun;
             enemyEmitParts(operatorModel,0,false,[&](const Mat4& m,int id) {
-                if(id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3) {
-                    if((id-SIGNATURE_WORLD_ID)/3==skin) weaponParts++; worldGun=m;
+                if(id>=WORLD_WEAPON_ID && id<WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE) {
+                    if((id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE==wi&&(id-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE<3) {weaponParts++; worldGun=m;}
                 }
             });
             Vec3 localMuzzle(0,.010f,wi==W_SANDSTORM?-1.855f:(wi==W_BASTION?-1.455f:(wi==W_THUNDER?-1.205f:-1.393f)));
             float worldScale=length(worldGun.transformDir(Vec3(1,0,0)));
-            float expectedScale=(wi==W_SANDSTORM?.78f:.90f)*enemyLookForEnemy(operatorModel).bulk;
+            float expectedScale=enemyLookForEnemy(operatorModel).bulk;
             report("signature: operator emits the assigned gun with matching world muzzle and scale",weaponParts==3 && std::fabs(worldScale-expectedScale)<.001f && length(worldGun.transformPoint(localMuzzle)-enemyMuzzleWorld(operatorModel,0))<.006f,"weapon %d parts %d",wi,weaponParts);
             // Real raycast into a durable target: pellet / rifle output and a single cartridge consumed.
             resetAll(); g_set.skin=skin; selectWeapon(wi); colliders.clear();buildCollisionGrid();enemies.clear();

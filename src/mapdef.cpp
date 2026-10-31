@@ -389,6 +389,8 @@ std::vector<GeoItem> greyboxManifest() {
     mk("gb_wall_s", GC_WALL, GK_WALL, Vec3(0, 0, 22), 0, Vec3(60, 4, 0.5f), MAT_CONCRETE, dark);
     mk("gb_fuselage", GC_COVER, GK_FUSELAGE, Vec3(0, 0, 0), 90, Vec3(8, 2.6f, 2.6f), MAT_METAL, steel)->notes = "blocks the spawn-to-spawn line";
     mk("gb_pylon_n", GC_WALL, GK_WALL, Vec3(0, 0, -8.5f), 90, Vec3(3.4f, 2.8f, 0.5f), MAT_CONCRETE, dark);
+    mk("gb_service_cabinet", GC_COVER, GK_BOX, Vec3(0,0,12.1f),0,Vec3(1.2f,2.3f,2.0f),MAT_METAL,steel*.85f)->notes="solid maintenance cabinet breaks the south service-lane view; both sides remain open";
+    mk("gb_pool_pump",GC_COVER,GK_BOX,Vec3(0,0,20),0,Vec3(1.6f,2.3f,2.6f),MAT_METAL,steel*.75f)->notes="solid pump cabinet between the shallow wading areas breaks the rear service lane; both sides remain open";
     mk("gb_bridge", GC_FLOOR, GK_SCAFFOLD, Vec3(0, 3.0f, -15), 0, Vec3(15.2f, 0.12f, 2.4f), MAT_WOOD, rust)->notes = "service bridge, central third only";
     mk("gb_ladder_n", GC_PROP, GK_LADDER, Vec3(0, 0, -13.5f), 90, Vec3(0.5f, 3.0f, 0.1f), MAT_METAL, tan)->flags = 0;
     mk("gb_dom_b", GC_VOLUME, GK_VOL_DOM, Vec3(0, 1, 9), 0, Vec3(4, 2, 4), MAT_WHITE, Vec3(1, 1, 1))->flags = 0;

@@ -564,6 +564,57 @@ bool Net::lagCompAccept(NetPlayer* sp, NetPlayer* tp, float now) {
     return ok;
 }
 
+bool Net::katanaAccept(NetPlayer* shooter,NetPlayer* target,float damage,bool head,bool cleave,float now) {
+    if(!shooter||!target||!shooter->alive||!target->alive||shooter->weapon!=4||head||
+       damage>(cleave?220.1f:170.1f))return false;
+    if(!shooter->local&&!meleeCover)return false; // Remote melee must have a Game-owned cover check.
+    if(meleeCover&&!meleeCover(shooter->id,target->id))return false;
+    Vec3 origin(shooter->x,shooter->y,shooter->z);
+    const Vec3 victim(target->x,target->y,target->z);
+    float yaw=shooter->yaw;
+    CleaveWindow* window=nullptr;bool fresh=false;
+    if(cleave) {
+        window=&m_cleave[shooter->id];
+        if(window->epoch!=pvpEpoch||window->life!=shooter->pvpLife){*window=CleaveWindow();window->epoch=pvpEpoch;window->life=shooter->pvpLife;}
+        float age=now-window->started;
+        if(age>=0&&age<=.3f) {
+            if(std::find(window->victims.begin(),window->victims.end(),target->id)!=window->victims.end())return false;
+            origin=window->origin;yaw=window->yaw;
+        } else {if(age<5.f)return false;fresh=true;}
+    }
+    auto within=[&](const Vec3& start) {
+        Vec3 d=victim-start;float horizontal=std::sqrt(d.x*d.x+d.z*d.z);
+        if(std::fabs(d.y)>1.8f||horizontal>(cleave?6.5f:4.5f))return false;
+        if(horizontal<.05f)return true;
+        float facing=(-std::sin(yaw)*d.x-std::cos(yaw)*d.z)/horizontal;
+        return facing>=std::cos(deg2rad(cleave?75.f:70.f));
+    };
+    bool plausible=within(origin);
+    // A reliable strike may arrive after the following movement snapshot. Permit
+    // the first contact from a recent host-recorded position, never a client origin.
+    if(!plausible&&(!cleave||fresh)) {
+        auto history=m_hist.find(shooter->id);
+        if(history!=m_hist.end())for(auto it=history->second.h.rbegin();it!=history->second.h.rend();++it) {
+            if(now-it->t>.25f)break;
+            Vec3 previous(it->x,it->y,it->z);
+            if(within(previous)){origin=previous;plausible=true;break;}
+        }
+    }
+    if(!plausible)return false;
+    if(window) {
+        if(fresh){window->started=now;window->origin=origin;window->yaw=yaw;window->victims.clear();}
+        window->victims.push_back(target->id);
+    }
+    return true;
+}
+
+bool Net::katanaBotAccept(int shooter,int botId,const Vec3& position,float damage) {
+    if(m_role!=NET_HOST||botId<=0||!std::isfinite(position.x)||!std::isfinite(position.y)||!std::isfinite(position.z)||
+       !std::isfinite(damage)||damage<=0||damage>220.1f)return false;
+    NetPlayer target;target.id=-botId;target.x=position.x;target.y=position.y;target.z=position.z;target.alive=true;
+    return katanaAccept(find(shooter),&target,damage,false,true,realNow());
+}
+
 bool Net::kick(int id, bool ban, const std::string& reason) {
     if (m_role != NET_HOST) return false;
     for (size_t i = 0; i < m_players.size(); i++) {
@@ -607,6 +658,8 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    m_localPresentation=WeaponPresentation();
+    m_cleave.clear();meleeCover=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
     pvpHealth=false;pvpEpoch=0;
@@ -680,7 +733,7 @@ void Net::removePlayerByIndex(size_t i, const char* why) {
     relDrop(p.addr);
     logLine("net: player %d (%s) %s", p.id, p.name.c_str(), why);
     m_players.erase(m_players.begin() + i);
-    lobbyCtl.remove(p.id); m_hist.erase(p.id); m_voiceRate.erase(p.id);
+    lobbyCtl.remove(p.id); m_hist.erase(p.id); m_voiceRate.erase(p.id);m_cleave.erase(p.id);
     if (m_role == NET_HOST) sendRelAll("PX " + std::to_string(p.id));     // tell the other clients now instead of letting them time it out
 }
 
@@ -797,8 +850,11 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, hp = 100;
     char nm[24] = {0};
     int att = 0,ep=0,life=0; unsigned seq=0; double stamp=0;
-    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf %d %d",
-                   &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att,&seq,&stamp,&ep,&life);
+    WeaponPresentation pose;
+    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf %d %d %d %d %d %d %d %d %d",
+                   &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att,&seq,&stamp,&ep,&life,
+                   &pose.flags,&pose.camo,&pose.phase,&pose.phaseU,&pose.shellCount,&pose.actionU,&pose.shot);
+    if(n>18 && (n!=25 || !validWeaponPresentation(pose)))return;
     if (n < 16 || id <= 0 || !std::isfinite(hp) || hp<0 || hp>10000 || !std::isfinite(x+y+z+yaw+pitch) || std::fabs(x)+std::fabs(y)+std::fabs(z)>100000 || !std::isfinite(stamp)) return;
     NetPlayer* p = find(id);
     if (m_role == NET_HOST) {                               // clients may only report themselves, and never create players (a late "P" after BYE made ghosts)
@@ -825,6 +881,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     p->lastHeard=now; // relays can repeat an owner's last sample while it is in flight
     if(!p->motion.push(sample))return;
     p->moveSeq=seq;p->moveTime=stamp;
+    p->presentation=pose;
     bool wasAlive = p->alive;
     p->attach = n >= 14 ? (att & 15) : 0;                   // older peers send no field: stock gun
     p->team = team;
@@ -1272,31 +1329,37 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "HB ", 3) == 0 && m_role == NET_HOST) {
-        int bot = 0, head = 0, shooter = 0;
+        int bot = 0, head = 0, shooter = 0,cleave=0;char trailing=0;
         float dmg = 0;
-        if (sscanf(line, "HB %d %d %f %d", &shooter, &bot, &dmg, &head) == 4) {
+        int fields=sscanf(line,"HB %d %d %f %d %d %c",&shooter,&bot,&dmg,&head,&cleave,&trailing);
+        if ((fields==4||fields==5)&&cleave>=0&&cleave<=1&&(!cleave||(!head&&dmg<=220.1f))) {
             EvHitBot e;
             NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
             e.bot = bot;
             e.shooter = shooter;
             e.dmg = dmg;
             e.head = head != 0;
+            e.cleave = cleave!=0;
             evHitBots.push_back(e);
         }
         return;
     }
     if (strncmp(line, "HP ", 3) == 0 && m_role == NET_HOST) {
-        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0;
+        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0;char trailing=0;
         float dmg = 0;
-        int fields=sscanf(line, "HP %d %d %f %d %d %d %d", &shooter, &target, &dmg, &head,&ep,&sl,&tl);
-        if(fields<4)return;
+        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&trailing);
+        if(fields<4||fields>8||(fields==8&&(cleave<0||cleave>1)))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         if(from.sin_family){NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive)return;}
         if(!blastEligible(shooter,target) || shooter==target)return;
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
-            if(fields!=7||ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
-            if(from.sin_family && !lagCompAccept(sp,tp,now))return;
+            if((fields!=7&&fields!=8)||ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
+            if(cleave || (from.sin_family&&sp->weapon==4)) {
+                if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
+            } else if(from.sin_family && !lagCompAccept(sp,tp,now))return;
+        } else if(cleave||(from.sin_family&&find(shooter)&&find(shooter)->weapon==4)) {
+            if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
         if (hitGate && !hitGate(shooter, target, dmg, head != 0)) return;
         if (target == m_id) {
@@ -1318,7 +1381,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!lagCompAccept(sp, tp, now)) return;      // blatant miss (aim line nowhere near the rewound target)
+        if (!cleave&&!(from.sin_family&&sp&&sp->weapon==4)&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -1363,14 +1426,17 @@ void Net::hostPlayerState() {
         me->kills = m_localKills;
         me->deaths = m_localDeaths;
         me->attach = m_localAttach;
+        me->presentation = m_localPresentation;
         me->moveSeq=++m_moveSeq;me->moveTime=realNow();
     }
-    char pl[200];
+    char pl[320];
     std::vector<std::string> lines;
     for (auto& p : m_players) {
-        snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d",
+        const auto& pose=p.presentation;
+        snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d",
                  p.id, p.team, p.x, p.y, p.z, p.yaw, p.pitch, p.health,
-                 p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach,p.moveSeq,p.moveTime,pvpEpoch,p.pvpLife);
+                 p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach,p.moveSeq,p.moveTime,pvpEpoch,p.pvpLife,
+                 pose.flags,pose.camo,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot);
         lines.push_back(pl);
     }
     sendLinesAllPeers(lines);          // one datagram for the whole roster instead of players x peers tiny ones
@@ -1389,6 +1455,7 @@ void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
     if (me && m_role == NET_HOST && me->alive && !alive && !pvpHealth) noteDeath(me->id);
     if (me) {
         me->attach = m_localAttach;
+        me->presentation = m_localPresentation;
         me->x = x; me->y = y; me->z = z;
         me->yaw = yaw; me->pitch = pitch;
         if(!pvpHealth || m_role!=NET_HOST){me->health = hp;me->alive = alive;}
@@ -1459,21 +1526,21 @@ void Net::sendProjs(const std::vector<NetProj>& v) {
     sendAllPeers(netEncodeE(v));
 }
 
-void Net::hitBot(int botId, float dmg, bool head) {
+void Net::hitBot(int botId, float dmg, bool head, bool cleave) {
     if (m_role != NET_CLIENT) return;
     char msg[64];
-    snprintf(msg, sizeof(msg), "HB %d %d %.1f %d", m_id, botId, dmg, head ? 1 : 0);
+    snprintf(msg, sizeof(msg), "HB %d %d %.1f %d %d", m_id, botId, dmg, head ? 1 : 0,cleave?1:0);
     sendRel(m_hostAddr, msg);          // reliable: a lost hit loses the kill, a duplicated one double-damages
 }
 
-void Net::hitPlayer(int targetId, float dmg, bool head) {
+void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave) {
     char msg[80];
-    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0);
+    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0);
     if (m_role == NET_CLIENT) {
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {
         sockaddr_in none{};
-        handle(msg, none, 0);
+        handle(msg, none, realNow());
     }
 }
 
@@ -1565,11 +1632,13 @@ void Net::update(float) {
         if (m_role == NET_HOST) {
             hostPlayerState();
         } else {
-            char pl[200];
-            snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d",
+            char pl[320];
+            const auto& pose=m_localPresentation;
+            snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d",
                      m_id, m_team, m_local[0], m_local[1], m_local[2], m_local[3], m_local[4],
                      m_localHp, m_localAlive ? 1 : 0, m_localWeapon, m_localKills, m_localDeaths,
-                     m_name.c_str(), m_localAttach,++m_moveSeq,(double)now,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0);
+                     m_name.c_str(), m_localAttach,++m_moveSeq,(double)now,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,
+                     pose.flags,pose.camo,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot);
             sendTo(m_hostAddr, pl);
         }
     }

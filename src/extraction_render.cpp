@@ -152,6 +152,7 @@ void Game::extractionDrawHud(const Mat4& vp) {
     const HudRect& o=L[HE_OBJECTIVE];
     std::string chapter=ex.stage<7?EX_CHAPTERS[ex.stage].name:ex.stage==7?"08 / HOLD THE LANDING ZONE":"09 / THE LAST FLIGHT";
     std::string obj=ex.stage<7?EX_CHAPTERS[ex.stage].objective:ex.stage==7?"RESCUE DELAY / DEFEND UNTIL TOUCHDOWN":"ALL LIVING TEAMMATES INSIDE THE GREEN RING";
+    if(exReceived&&!ex.result)chapter+="  /  "+std::to_string((int)std::ceil(length(ex.objective()-player.pos)))+" M";
     hud.rect(o.x-30*ui,o.y-2*ui,o.w+60*ui,34*ui,{.015f,.03f,.035f,.84f});
     hud.rect(o.x-30*ui,o.y-2*ui,2*ui,34*ui,teal);
     centered(o.y,.44f,teal,chapter,410);centered(o.y+16*ui,.36f,white,obj,410);

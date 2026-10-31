@@ -662,6 +662,46 @@ HandPose leftFingerPose(int wi, const WeaponState& w, bool trackOn, float relax)
 
 } // namespace
 
+WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
+    wi=clampInt(wi,0,WEAPON_COUNT-1);
+    const Geo& g=geoFor(wi);WorldWeaponPose out;
+    WeaponState w;Pose p=restPose(wi);
+    if((state.flags&WP_RELOAD)&&state.phase>RP_NONE) {
+        w.mag=(state.flags&WP_EMPTY)?0:1;w.reserve=100;
+        reloadStart(w,wi);
+        if(reloadProfile(wi).shell&&state.shellCount>0){
+            w.rl.shellN=state.shellCount;w.rl.dur[RP_MAG_SWAP]=.5f*state.shellCount;
+            w.rl.total=0;for(float duration:w.rl.dur)w.rl.total+=duration;
+        }
+        w.rl.phase=state.phase;w.rl.empty=(state.flags&WP_EMPTY)!=0;
+        w.rl.t=reloadPhaseStart(w.rl,state.phase)+w.rl.dur[state.phase]*clampf(state.phaseU/1000.f,0,1);
+        p=reloadProfile(wi).shell?evalShell(w.rl,wi):evalTrack(trackFor(wi,w.rl.empty),w.rl,wi);
+    }
+    if(!(state.flags&WP_RELOAD)&&(state.flags&WP_FIRE)) {
+        float u=clampf(state.actionU/1000.f,0,1);
+        p.v[B0]=std::sin(PI*clampf(u/.6f,0,1));
+        if(wi==5){p.v[B0]=smoothstepf(.12f,.32f,u)*(1-smoothstepf(.4f,.62f,u));p.v[HPZ]+=p.v[B0]*.14f;}
+        if(wi==3){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
+    }
+    Vec3 grip=rightSock(wi).H;
+    out.gun=Mat4::translation(Vec3(p.v[GPX],p.v[GPY],p.v[GPZ]))*
+        Mat4::rotationX(p.v[GRX])*Mat4::rotationY(p.v[GRY])*Mat4::rotationZ(p.v[GRZ])*Mat4::translation(-grip+Vec3(0,-.05f,0));
+    out.right=out.gun.transformPoint(grip);out.left=out.gun.transformPoint({p.v[HPX],p.v[HPY],p.v[HPZ]});
+    out.muzzle=out.gun.transformPoint(g.muzzle);
+    int mode=magMode(wi,w);out.drawMagazine=g.hasMag&&mode!=MM_HIDDEN;
+    Mat4 seat=Mat4::translation(g.seat)*Mat4::rotationX(g.seatTilt);
+    Mat4 link=g.roundsMag?Mat4():rigidInv(handMat(g.grabP,g.grabR))*seat;
+    out.magazine=out.gun*(mode==MM_HAND?handMat({p.v[HPX],p.v[HPY],p.v[HPZ]},{p.v[HRX],p.v[HRY],p.v[HRZ]})*link:seat);
+    float slide=p.v[B0]*(g.slideTravel>0?g.slideTravel:.066f);
+    out.action=out.gun*Mat4::translation({0,0,slide});
+    out.cover=out.gun*Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(-p.v[B1]*1.25f);
+    if(wi==5)out.action=out.gun*Mat4::translation({0,0,-.62f+p.v[B0]*.14f});
+    if(wi==6)out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
+    if(wi==3)out.action=out.gun*Mat4::translation({0,.022f,-.50f+p.v[B0]*.10f})*Mat4::rotationZ(p.v[B1]*1.25f);
+    if(wi==2)out.action=out.gun*Mat4::translation({0,0,-.70f})*Mat4::rotationZ(state.shot*.6f);
+    return out;
+}
+
 // ====================================================================================================
 //  Game methods
 // ====================================================================================================
@@ -972,7 +1012,7 @@ void Game::updateViewmodel(float dtIn) {
         if (!freecam && state == ST_PLAY) {
             float tHit; Vec3 n;
             Vec3 ro = cameraPos(), rd = cameraForward(false);
-            if (rayWorld(ro, rd, geo.reach, tHit, n))
+            if (rayBallistic(ro, rd, geo.reach, tHit, n))
                 target = sm01(1.0f - clampf((tHit - 0.30f) / (geo.reach - 0.30f), 0.0f, 1.0f));
         }
         if (vm.dbgFlags & 4) target = 0.85f;      // MW4_VMDBG=wall : preview the pull-back pose
@@ -1422,37 +1462,16 @@ void Game::drawViewmodel(const Mat4& proj) {
     static const float vmRoughBase[VMM_COUNT] = {0.30f, 0.62f, 0.46f, 0.50f, 0.78f};
     float vmRough[VMM_COUNT]; for (int i = 0; i < VMM_COUNT; i++) vmRough[i] = vmRoughBase[i];
     // every gun: own generated materials per slot (METAL / TAN / BLACK), textures generated once per kind and shared
-    static Texture kTex[8], kNrm[8]; static bool kOk[8] = {};
-    auto matK = [&](int k) { if (!kOk[k]) { kTex[k] = genGunMaps(k, 512, &kNrm[k]); kOk[k] = true; } return k; };
-    struct SlotDef { int k; float rough, metal; };
-    // kinds: 0 parkerised/nitride, 1 brushed steel, 2 stippled polymer, 3 checkered, 4 anodised alu, 5 blued steel, 6 wood, 7 katana blade
-    static const SlotDef GM[WEAPON_COUNT][3] = {
-        /*M4A1  */ {{0, .48f, .30f}, {2, .78f, 0}, {4, .40f, .55f}},
-        /*G22   */ {{0, .50f, .35f}, {2, .80f, 0}, {2, .80f, 0}},
-        /*M134  */ {{5, .34f, .55f}, {0, .55f, .25f}, {4, .42f, .50f}},
-        /*M24   */ {{5, .30f, .60f}, {2, .78f, 0}, {0, .50f, .25f}},
-        /*KATANA*/ {{7, .16f, .85f}, {3, .85f, 0}, {0, .45f, .15f}},
-        /*SPAS  */ {{5, .34f, .55f}, {2, .78f, 0}, {0, .55f, .20f}},
-        /*M320  */ {{0, .50f, .30f}, {2, .78f, 0}, {4, .42f, .45f}},
-        /*MP7   */ {{0, .46f, .30f}, {2, .78f, 0}, {2, .76f, 0}},
-        /*AK47  */ {{5, .32f, .55f}, {6, .35f, 0}, {0, .55f, .20f}},
-        /*DEAGLE*/ {{5, .24f, .85f}, {3, .85f, 0}, {3, .80f, 0}},
-        /*SPECTRE*/ {{4,.40f,.60f},{2,.78f,0},{0,.55f,.25f}},
-        /*BASTION*/ {{0,.48f,.50f},{2,.80f,0},{0,.55f,.25f}},
-        /*THUNDER*/ {{5,.37f,.55f},{2,.78f,0},{0,.55f,.25f}},
-        /*SANDSTORM*/ {{4,.44f,.55f},{2,.80f,0},{0,.50f,.35f}},
-    };
-    float slotMetal[VMM_COUNT] = {0, 0, 0, 0, 0};
-    GLuint gunNormal[VMM_COUNT] = {0, 0, 0, 0, 0};
-    for (int i = 0; i < 3; i++) {
-        const SlotDef& d = GM[wi][i];
-        matK(d.k);
-        vmTex[i] = &kTex[d.k]; gunNormal[i] = kNrm[d.k].id; vmRough[i] = d.rough; slotMetal[i] = d.metal;
+    float slotMetal[VMM_COUNT] = {};
+    GLuint gunNormal[VMM_COUNT] = {};
+    for(int i=0;i<3;i++) {
+        GunMaterial material=gunMaterial(wi,i);
+        static Texture shared[3];shared[i].id=material.albedo;
+        vmTex[i]=&shared[i];gunNormal[i]=material.normal;vmRough[i]=material.rough;slotMetal[i]=material.metal;
     }
-    // moving parts: slide / bolt / pump / barrels use the METAL-slot steel (pistol slides keep their own finish: G22 nitride, Deagle brushed silver = two-tone)
-    int slideK = wi == 9 ? 1 : (wi == 1 ? 0 : GM[wi][0].k); matK(slideK);
-    GLuint pistolSlideTex = kTex[slideK].id, pistolSlideN = kNrm[slideK].id;
-    float pistolSlideRough = wi == 9 ? 0.22f : GM[wi][0].rough, pistolSlideMetal = wi == 9 ? 0.85f : GM[wi][0].metal;
+    GunMaterial actionMaterial=gunMaterial(wi,0,true);
+    GLuint pistolSlideTex=actionMaterial.albedo,pistolSlideN=actionMaterial.normal;
+    float pistolSlideRough=actionMaterial.rough,pistolSlideMetal=actionMaterial.metal;
     GLuint pistolMagTex = vmTex[VMM_BLACK]->id, pistolMagN = gunNormal[VMM_BLACK]; float pistolMagRough = vmRough[VMM_BLACK];
     vmShader.set1f("uMetal", 0.0f);
     const Mesh* meshes = vmGun[wi];
@@ -1878,6 +1897,7 @@ void Game::buildAttachmentMeshes() {
     for (int w = 0; w < WEAPON_COUNT; w++) {
         vm.attOk[w] = false;
         vm.attMuzzleP[w] = geoFor(w).muzzle;
+        vm.attGripP[w]=Vec3(0,-.035f,geoFor(w).gripL.z);
         if (!weaponOpticMask(w) && !weaponCanSuppress(w)) continue;
         MeshBuilder mb[VMM_COUNT];
         buildWeaponModel(w, mb);
@@ -1888,6 +1908,10 @@ void Game::buildAttachmentMeshes() {
         if (top < -1e8f) continue;
         vm.attMountP[w] = Vec3(0.0f, top - 0.004f, sightZ);
         vm.attOk[w] = true;
+    }
+    {
+        MeshBuilder b;b.addRoundedBox({0,-.045f,0},{.035f,.09f,.04f},.008f,dark,2);
+        b.addBox({0,0,0},{.045f,.018f,.06f},metal);vm.attGrip=b.build();
     }
 }
 
@@ -1912,4 +1936,5 @@ void Game::drawAttachments(const Mat4& model) {
         part(vm.attOptic[o == OPT_REDDOT ? 0 : 1], model * Mat4::translation(vm.attMountP[wi]), 0.45f);
     if (w.suppressor && weaponCanSuppress(wi))
         part(vm.attSupp, model * Mat4::translation(vm.attMuzzleP[wi]), 0.40f);
+    if(w.grip&&weaponCanGrip(wi))part(vm.attGrip,model*Mat4::translation(vm.attGripP[wi]),.65f);
 }

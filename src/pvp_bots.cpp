@@ -1,0 +1,114 @@
+#include "game.h"
+#include "models.h"
+#include <algorithm>
+#include <cmath>
+
+namespace {
+float flat(const Vec3& a,const Vec3& b){Vec3 d=a-b;return std::sqrt(d.x*d.x+d.z*d.z);}
+}
+void Game::startPvpBots() {
+    if(!pvpOn()||net.active()||!pvpm.rules)return;
+    const int count=clampInt(pvpBotCount,0,7);
+    static const int weapons[]={0,7,8,5,1,3,9};
+    for(int i=0;i<count;i++)pvpm.addPlayer(20+i,(i+1)%2,"BOT "+std::to_string(i+1));
+    for(int i=0;i<count;i++) {
+        const int id=20+i;auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
+        if(rs.spawn.index<0){pvpm.find(id)->present=false;continue;}
+        Enemy e;e.pvpBotId=id;e.pvpBotLife=pvpm.find(id)->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
+        e.operatorId=i%SKIN_COUNT;e.operatorWeapon=weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+        e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f;
+        enemies.push_back(e);auto& w=pvpBotWeapons[id];w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+    }
+}
+void Game::updatePvpBots(float dt) {
+    if(!pvpOn()||net.active()||!pvpm.rules)return;
+    auto& ms=pvpm.ms;
+    for(auto& e:enemies)if(e.pvpBotId) {
+        auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
+        e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
+        auto& w=pvpBotWeapons[bot->id];const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
+        if(e.pvpBotLife!=bot->life) {
+            e.pvpBotLife=bot->life;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
+            e.yaw=0;w=WeaponState();w.mag=def.magSize;w.reserve=1000;e.reaction=.4f;
+        }
+        if(!e.alive||pvpm.over){e.vel={};continue;}
+        if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
+        const PvpPlayer* target=nullptr;float nearest=1e9f;
+        for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
+            float d=length(p.pos-e.pos);
+            if(d<nearest&&lineOfSight(e.pos+Vec3(0,1.5f,0),p.pos+Vec3(0,1.3f,0))){nearest=d;target=&p;}
+        }
+        Vec3 goal=target?target->pos:e.pathGoal;
+        bool objective=false;
+        if(pvpm.mode==PVP_DOM&&!pvpm.rules->points.empty()) {
+            float best=1e9f;
+            for(size_t i=0;i<pvpm.rules->points.size();i++) {
+                const auto& p=pvpm.rules->points[i];float score=flat(e.pos,p.pos);
+                if(i<pvpm.pts.size()&&pvpm.pts[i].owner==bot->team)score+=20;
+                if(i==(size_t)(bot->id%pvpm.rules->points.size()))score-=8;
+                if(score<best){best=score;goal=p.pos;objective=true;}
+            }
+        } else if(pvpm.mode==PVP_HP) {
+            auto order=modeHillOrder(*pvpm.rules);
+            if(!order.empty()){int hill=ms.hpIndex+(ms.hpLeft<8&&bot->id%2==0?1:0);goal=pvpm.rules->points[order[hill%order.size()]].pos;objective=true;}
+        } else if(pvpm.mode==PVP_KC&&!ms.tags.empty()) {
+            float best=1e9f;for(const auto& tag:ms.tags){float d=flat(e.pos,tag.pos);if(d<best){best=d;goal=tag.pos;objective=true;}}
+        } else if(pvpm.mode==PVP_SND) {
+            auto sites=modeBombSites(*pvpm.rules);
+            if(!sites.empty()) {
+                bool attack=bot->team==ms.attackers;
+                if(ms.planted)goal=ms.bombPos;
+                else if(attack&&ms.carrier<0)goal=ms.bombPos;
+                else if(attack&&ms.carrier==bot->id)goal=sites[bot->id%sites.size()];
+                else goal=sites[(bot->id/2)%sites.size()];
+                objective=true;
+                ms.setUse(bot->id,flat(e.pos,goal)<2.2f&&std::fabs(e.pos.y-goal.y)<1.3f&&(!target||nearest>10));
+            }
+        }
+        if(!target&&!objective&&(e.path.empty()||flat(e.pos,e.pathGoal)<1.5f)) {
+            // Sweep authored spawn routes rather than knowing an unseen player's position.
+            const auto& spawns=pvpm.rules->ffa;
+            if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
+        }
+        float speed=bot->health<30?2.6f:3.4f;
+        if(target&&nearest<8&&!objective) {
+            Vec3 away=e.pos-target->pos;away.y=0;
+            if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
+        }
+        bool shouldMove=!target||objective||nearest>14||nearest<7;
+        // Pickup/interaction radii are smaller than a combat stopping distance.
+        // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
+        float stop=objective?1.1f:1.6f;
+        if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
+        if(pvpm.mode==PVP_SND&&objective)stop=.85f;
+        if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f))aiMoveTo(e,goal,speed,dt,stop);else aiAccelerate(e,{},dt);
+        e.pos.y=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,STEP_HEIGHT);bot->pos=e.pos;
+        if(target) {
+            Vec3 d=target->pos-e.pos;float desired=std::atan2(-d.x,-d.z);
+            e.yaw+=std::atan2(std::sin(desired-e.yaw),std::cos(desired-e.yaw))*std::min(1.f,dt*8);
+            e.operatorPitch=std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)));
+        }
+        w.cooldown=std::max(0.f,w.cooldown-dt);
+        if(w.reloading)reloadAdvance(w,wi,dt);
+        e.reaction=std::max(0.f,e.reaction-dt);
+        if(target&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
+            if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
+            else {
+                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=std::max(.12f,60.f/def.rpm);e.muzzleFlash=.075f;e.presentation.shot++;
+                e.reaction=hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f:0;
+                float chance=clampf((.65f+.06f*(int)difficulty)/(1+nearest*.035f),.15f,.85f);
+                bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
+                Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
+                addTracer(from,to);SoundId sound=wi==1||wi==9?SND_PISTOL:wi==5?SND_SHOTGUN:wi==7?SND_SMG:SND_RIFLE;
+                audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
+                if(hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
+                    if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos))bot->hits++;}
+            }
+        }
+        e.presentation.flags=(target?WP_AIM:0)|(w.reloading?WP_RELOAD:0)|(w.rl.empty?WP_EMPTY:0)|(w.cooldown>0?WP_FIRE:0);
+        e.presentation.actionU=(int)(1000*clampf(1-w.cooldown/std::max(.001f,60.f/def.rpm),0,1));
+        e.presentation.phase=w.reloading?w.rl.phase:RP_NONE;
+        if(e.presentation.phase>0)e.presentation.phaseU=(int)(1000*clampf((w.rl.t-reloadPhaseStart(w.rl,w.rl.phase))/std::max(.001f,w.rl.dur[w.rl.phase]),0,1));
+        e.presentation.shellCount=w.rl.shellN;
+    }
+}

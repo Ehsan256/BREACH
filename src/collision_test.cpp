@@ -72,7 +72,7 @@ void Game::runCollisionTests() {
         for (int i = 0; i < N; i++) { float t = 0; Vec3 n; hb[i] = rayWorldBrute(ros[i], rds[i], mts[i], t, n); tb[i] = t; nb[i] = n; }
         double tb1 = nowMs();
         std::vector<char> hg(N); std::vector<float> tg(N); std::vector<Vec3> ng(N);
-        for (int i = 0; i < N; i++) { float t = 0; Vec3 n; hg[i] = rayWorld(ros[i], rds[i], mts[i], t, n); tg[i] = t; ng[i] = n; }
+        for (int i = 0; i < N; i++) { float t = 0; Vec3 n; hg[i] = rayWorldGrid(ros[i], rds[i], mts[i], t, n, false, CF_NO_BULLET); tg[i] = t; ng[i] = n; }
         double tg1 = nowMs();
         for (int i = 0; i < N; i++) {
             if (hb[i] != hg[i]) { mismatches++; continue; }
@@ -100,7 +100,9 @@ void Game::runCollisionTests() {
                 float t; Vec3 n;
                 if (rayWorldBrute(a, d, dist, t, n)) old = t >= dist - 0.15f;
             }
-            if (old != lineOfSight(a, b)) losMis++;
+            float t;Vec3 normal;
+            bool gridSight=dist<.001f||dist<=.15f||!rayWorldGrid(a,d,dist-.15f,t,normal,true,CF_NO_VISION);
+            if (old != gridSight) losMis++;
         }
         snprintf(buf, sizeof buf, "%d mismatches of %d", losMis, N);
         snprintf(nm, sizeof nm, "lineOfSight brute==grid map %d", m);
@@ -129,7 +131,7 @@ void Game::runCollisionTests() {
             float mt = rng.range(2.0f, 200.0f);
             float t1 = 0, t2 = 0; Vec3 n1, n2;
             bool a = rayWorldBrute(ro, rd, mt, t1, n1);
-            bool b = rayWorld(ro, rd, mt, t2, n2);
+            bool b = rayWorldGrid(ro, rd, mt, t2, n2, false, CF_NO_BULLET);
             if (a != b || (a && std::fabs(t1 - t2) > 1e-3f)) mis++;
             if (a && n1.y > 0.0f && n1.y < 0.999f) hitsOnRamp++;
         }
@@ -151,6 +153,23 @@ void Game::runCollisionTests() {
         colliders = boxes; ramps = rs;
         buildCollisionGrid();
     };
+
+    // Shoot-through glass/chainlink must not become an invisible bullet wall in
+    // the grid path while still stopping the player's physical hull.
+    {
+        AABB pane{{-2,0,-.05f},{2,3,.05f}};pane.flags=CF_NO_BULLET|CF_NO_VISION;
+        scene({pane},{});
+        float t=0;Vec3 normal;
+        bool shotPasses=!rayWorld({0,1.4f,2},{0,0,-1},4,t,normal);
+        bool brutePasses=!rayWorldBrute({0,1.4f,2},{0,0,-1},4,t,normal);
+        bool visible=lineOfSight({0,1.4f,2},{0,1.4f,-2});
+        Vec3 walker(0,0,2);moveCircle(walker,.36f,{0,0,-4},1.8f,.5f);
+        report("shoot-through flags agree for actual shots, grid and sight while walkers stay blocked",
+            shotPasses&&brutePasses&&visible&&walker.z>.40f,"chainlink/glass no longer catches a bullet in its empty collision slab");
+        pane.flags=0;scene({pane},{});
+        bool solidHit=rayWorld({0,1.4f,2},{0,0,-1},4,t,normal)&&std::fabs(t-1.95f)<.002f;
+        report("solid collider control still stops a world shot",solidHit,"CF_NO_BULLET is selective, not a global cover bypass");
+    }
 
     // A: step up a 0.4 m box
     {

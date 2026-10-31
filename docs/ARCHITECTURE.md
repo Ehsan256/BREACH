@@ -82,7 +82,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 10 | Blackwater rescue | authoritative vitals, twenty-second rescue deadlines and finite medicine |
 | 11 | Blackwater combat | attack events, toxic flights and emergency supply metadata |
 | 12 | PvP combat polish | match/life-bound hits and spawns, authoritative PvP vitals and confirmed feedback |
-| 13 | PvP recon drone (current) | host-owned drone requests, life-bound scan events, acknowledgements and fourth PvP gadget |
+| 13 | PvP recon drone | host-owned drone requests, life-bound scan events, acknowledgements and fourth PvP gadget |
+| 14 | Held weapon presentation and katana cleave (current) | P snapshots add validated handling flags, camo, reload phase/progress/shell count, action progress and shot counter; HP/HB accept an explicit cleave flag with host range, cone, cover, cooldown and deduplication checks |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

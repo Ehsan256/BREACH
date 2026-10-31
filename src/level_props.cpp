@@ -51,7 +51,7 @@ void LevelKit::drumLying(Vec3 p, float yaw, Vec3 c) {
                           LP(0.26f, 0.46f, true), LP(0, 0.46f, true)};
     Mat4 m = Mat4::translation(p + Vec3(0, 0.30f, 0)) * Mat4::rotationY(yaw) * Mat4::rotationX(PI * 0.5f);
     lathe(MAT_METAL, m, pr, 14, c, 1.6f);
-    colYaw(p + Vec3(0, 0.30f, 0), Vec3(0.6f, 0.6f, 0.92f), yaw);
+    colYaw(p + Vec3(0, 0.30f, 0), Vec3(0.6f, 0.6f, 0.92f), yaw); col.back().mat=MAT_METAL;
 }
 
 void LevelKit::pipeRun(Vec3 a, Vec3 b, float r, Vec3 color, int brackets) {
@@ -88,7 +88,7 @@ void LevelKit::tankV(Vec3 base, float r, float h, Vec3 color, bool ladder) {
         for (int s = -1; s <= 1; s += 2) tube(MAT_METAL, base + Vec3(r + 0.02f, 0.2f, s * 0.2f), base + Vec3(r + 0.02f, h, s * 0.2f), 0.025f, V3(0.4f, 0.4f, 0.42f), false, 6);
         for (float y = 0.5f; y < h; y += 0.4f) tube(MAT_METAL, base + Vec3(r + 0.02f, y, -0.2f), base + Vec3(r + 0.02f, y, 0.2f), 0.018f, V3(0.4f, 0.4f, 0.42f), false, 5);
     }
-    col.push_back({base - Vec3(r * 0.9f, 0, r * 0.9f), base + Vec3(r * 0.9f, h + r * 0.2f, r * 0.9f)});
+    col.push_back({base - Vec3(r * 0.9f, 0, r * 0.9f), base + Vec3(r * 0.9f, h + r * 0.2f, r * 0.9f)});col.back().mat=MAT_METAL;
 }
 
 void LevelKit::tankH(Vec3 base, float r, float len, float yaw, Vec3 color) {
@@ -113,7 +113,7 @@ void LevelKit::tankH(Vec3 base, float r, float len, float yaw, Vec3 color) {
     }
     Mat4 hm = Mat4::translation(base) * Mat4::rotationY(yaw) * Mat4::translation(Vec3(0, r * 2 + 0.38f, 0));
     cylM(MAT_METAL, hm, 0.28f, 0.14f, color * 0.7f, 12, 1.0f);
-    colYaw(base + Vec3(0, r + 0.35f, 0), Vec3(r * 2, r * 2 + 0.7f, len + r * 1.1f), yaw);
+    colYaw(base + Vec3(0, r + 0.35f, 0), Vec3(r * 2, r * 2 + 0.7f, len + r * 1.1f), yaw); col.back().mat=MAT_METAL;
 }
 
 void LevelKit::cableSpool(Vec3 base) {
@@ -561,6 +561,18 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
     }
     // bumpers, grille, lights
     float fz = s.L * 0.5f;
+    // Small modeled fittings give the shared vehicle silhouettes readable scale.
+    // They are decorative and stay inside the existing collision envelope.
+    for(int side=-1;side<=1;side+=2) {
+        float x=side*(s.W*.5f+.025f);
+        float cab=s.cabZ;
+        boxM(MAT_METAL,m*Mat4::translation({x,yTop+.12f,cab+.12f}),{.055f,.055f,.24f},dark,1.f);
+        if(kind!=5) {
+            boxM(MAT_METAL,m*Mat4::translation({x,yTop+.16f,cab-s.cabL*.22f}),{.045f,.045f,.25f},body*.65f,1.f);
+            for(int seam=0;seam<2;seam++)boxM(MAT_METAL,m*Mat4::translation({side*(s.W*.5f+.006f),s.clear+s.bodyH*.6f,cab+(seam?-.42f:.42f)}),{.012f,s.bodyH*.6f,.018f},body*.55f,1.f);
+        }
+    }
+    for(int bar=-2;bar<=2;bar++)boxM(MAT_METAL,m*Mat4::translation({bar*s.W*.065f,s.clear+s.bodyH*.45f,fz+.027f}),{.022f,.13f,.018f},body*.75f,1.f);
     rbox(MAT_METAL, m * Mat4::translation(Vec3(0, s.clear + 0.14f, fz - 0.02f)), Vec3(s.W * 0.98f, 0.22f, 0.2f), 0.07f, dark, 1, 1.0f);
     rbox(MAT_METAL, m * Mat4::translation(Vec3(0, s.clear + 0.14f, -fz + 0.02f)), Vec3(s.W * 0.98f, 0.22f, 0.2f), 0.07f, dark, 1, 1.0f);
     Vec3 hl = wreck ? V3(0.45f, 0.45f, 0.4f) : V3(2.2f, 2.0f, 1.5f);
@@ -595,16 +607,16 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
     } else if (kind == 5) {                                         // APC: hull + upper hull + turret
         const float upperH = 2.56f;
         colYawChunks(b + Vec3(0, deckH * 0.5f, 0), Vec3(s.W, deckH, s.L), yaw, 4);
-        colYawChunks(b + Vec3(0, (deckH + upperH) * 0.5f, -0.4f), Vec3(s.W * 0.88f, upperH - deckH, s.L * 0.62f), yaw, 3);
-        colYaw(b + Vec3(0, (upperH + roofH) * 0.5f, -0.7f), Vec3(1.32f, roofH - upperH, 1.32f), yaw);
+        colYawChunks(m.transformPoint(Vec3(0, (deckH + upperH) * 0.5f, -0.4f)), Vec3(s.W * 0.88f, upperH - deckH, s.L * 0.62f), yaw, 3);
+        colYaw(m.transformPoint(Vec3(0, (upperH + roofH) * 0.5f, -0.7f)), Vec3(1.32f, roofH - upperH, 1.32f), yaw);
     } else {
         colYawChunks(b + Vec3(0, deckH * 0.5f, 0), Vec3(s.W, deckH, s.L), yaw, 4);
         float cabW = s.W * (kind == 3 ? 0.9f : 0.86f);
         float cabTop = (kind == 4) ? yTop + s.cabH - 0.1f : roofH;  // truck: cab roof, canvas is higher
         if (cabTop > deckH + 0.05f)
-            colYaw(b + Vec3(0, (deckH + cabTop) * 0.5f, s.cabZ), Vec3(cabW, cabTop - deckH, s.cabL), yaw);
+            colYaw(m.transformPoint(Vec3(0, (deckH + cabTop) * 0.5f, s.cabZ)), Vec3(cabW, cabTop - deckH, s.cabL), yaw);
         if (kind == 4)                                              // truck cargo canvas
-            colYawChunks(b + Vec3(0, (deckH + roofH) * 0.5f, -1.35f), Vec3(s.W * 0.92f, roofH - deckH, 4.5f), yaw, 3);
+            colYawChunks(m.transformPoint(Vec3(0, (deckH + roofH) * 0.5f, -1.35f)), Vec3(s.W * 0.92f, roofH - deckH, 4.5f), yaw, 3);
     }
     tagMat = -1;
 }
@@ -709,11 +721,17 @@ void LevelKit::windowGrid(Vec3 o, int facing, int cols, int rows, float cw, floa
         Vec3 colr = on ? lit * (0.7f + 0.6f * hashf(seed + r * 7u + c * 3u)) : dark;
         float u = c * cw, y = r * ch, hw = cw * 0.275f, hh = ch * 0.275f;
         Vec3 p, du, n;
-        if (facing == 0) { p = o + Vec3(0, y, u); du = Vec3(0, 0, hw); n = Vec3(1, 0, 0); }
+        if (facing == 0) { p = o + Vec3(0, y, u); du = Vec3(0, 0, -hw); n = Vec3(1, 0, 0); }
         else if (facing == 1) { p = o + Vec3(0, y, u); du = Vec3(0, 0, hw); n = Vec3(-1, 0, 0); }
         else { p = o + Vec3(u, y, 0); du = Vec3(hw, 0, 0); n = Vec3(0, 0, 1); }
         Vec3 dv(0, hh, 0);
         B.addQuad(p - du - dv, p + du - dv, p + du + dv, p - du + dv, n, Vec2(0, 0), Vec2(1, 0), Vec2(1, 1), Vec2(0, 1), colr);
+        // Shallow architectural sills give the distant facades actual depth.
+        // They are decorative; gameplay collision and window openings stay unchanged.
+        Vec3 sill=p-dv+Vec3(0,-.055f,0)+n*.045f;
+        Vec3 size=std::fabs(n.x)>.5f?Vec3(.18f,.10f,hw*2+.16f):Vec3(hw*2+.16f,.10f,.18f);
+        box(MAT_CONCRETE,sill,size,Vec3(.48f,.50f,.49f),false,1.0f);
+
     }
 }
 
@@ -732,7 +750,7 @@ void LevelKit::forklift(Vec3 b, float yaw, Vec3 color) {
         carWheel(*this, m, Vec3(sx * 0.55f, 0.3f, 0.4f), 0.3f, 0.14f, false, sx < 0);
         carWheel(*this, m, Vec3(sx * 0.5f, 0.25f, -1.0f), 0.25f, 0.12f, false, sx < 0);
     }
-    colYawChunks(b + Vec3(std::sin(yaw) * 0.42f, 1.01f, std::cos(yaw) * 0.42f), Vec3(1.38f, 2.03f, 3.45f), yaw, 3);
+    tagMat=MAT_METAL; colYawChunks(b + Vec3(std::sin(yaw) * 0.42f, 1.01f, std::cos(yaw) * 0.42f), Vec3(1.38f, 2.03f, 3.45f), yaw, 3); tagMat=-1;
 }
 
 void LevelKit::shelf(Vec3 b, float yaw, float w, float h, float d) {
@@ -752,7 +770,7 @@ void LevelKit::shelf(Vec3 b, float yaw, float w, float h, float d) {
             rbox(MAT_WOOD, m * Mat4::translation(Vec3(x, y + 0.03f + s * 0.5f * 0.8f, rr(-0.05f, 0.05f))), Vec3(w / items * 0.8f, s * 0.8f, d * 0.8f), 0.03f, V3(0.86f, 0.7f, 0.48f) * rr(0.85f, 1.1f), 1, 1.0f);
         }
     }
-    colYaw(b + Vec3(0, h * 0.5f, 0), Vec3(w, h, d), yaw);
+    colYaw(b + Vec3(0, h * 0.5f, 0), Vec3(w, h, d), yaw); col.back().mat=MAT_METAL;
 }
 
 void LevelKit::crane(Vec3 base, float yaw, float span, float height, float reach, Vec3 color) {

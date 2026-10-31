@@ -1,0 +1,204 @@
+#include "game.h"
+#include "models.h"
+#include "mapdef.h"
+#include "hud_layout.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace {
+constexpr int dummyId=-77;
+const float ranges[]={5,10,20,30,50};
+float flatDistance(const Vec3& a,const Vec3& b){Vec3 d=a-b;return std::sqrt(d.x*d.x+d.z*d.z);}
+}
+
+void Game::practiceReset(bool resetStats) {
+    auto& x=experience;
+    if(gameMode!=MODE_PRACTICE||pvpOn()||net.active())return;
+    enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.targetId==dummyId;}),enemies.end());
+    x.anchor=player.pos;x.forward=Vec3(-std::sin(player.yaw),0,-std::cos(player.yaw));x.right=Vec3(-x.forward.z,0,x.forward.x);
+    Vec3 target=x.anchor+x.forward*ranges[x.range];
+    target.y=groundHeightAt(target.x,target.z,.34f,player.pos.y,STEP_HEIGHT);
+    x.rangeReady=!circleBlocked(target.x,target.z,target.y,.34f,1.82f,0)&&
+        target.x>bounds.minX+1&&target.x<bounds.maxX-1&&target.z>bounds.minZ+1&&target.z<bounds.maxZ-1&&
+        lineOfSight(cameraPos(),target+Vec3(0,1.4f,0));
+    if(x.rangeReady) {
+        Enemy e;e.pos=target;e.passive=true;e.targetId=dummyId;e.type=ET_RIFLEMAN;e.seed=.37f;
+        e.faceId=0;e.yaw=player.yaw+PI;e.health=e.maxHealth=100;e.netId=99001;
+        e.armorMul=x.armor?.5f:1.f;e.lastSeen=target;
+        enemies.push_back(e);
+    } else addFeed("RANGE BLOCKED - FACE A CLEAR LANE AND PRESS F12",{1,.8f,.35f});
+    if(resetStats){x.shotsBase=hfx.stats.shotsFired;x.hitsBase=hfx.stats.shotsHit;x.killsBase=kills;x.elapsed=x.recoilPeak=0;x.practiceHits=0;x.lastHitShot=-1;}
+}
+
+void Game::experienceUpdate(float dt) {
+    if(state!=ST_PLAY)return;
+    auto& x=experience;
+    dt=clampf(dt,0,.1f);x.elapsed+=dt;
+    x.threatSound=std::max(0.f,x.threatSound-dt);x.bombSound=std::max(0.f,x.bombSound-dt);
+    auto hotkey=[&](int key){for(int binding:g_set.key)if(binding==key)return false;return pressed[key];};
+    if(hotkey(VK_F2))x.help=!x.help;
+    const bool practice=gameMode==MODE_PRACTICE&&!pvpOn()&&!net.active()&&!demo;
+    if(practice) {
+        bool change=false,reset=false;
+        if(hotkey(VK_F6)){x.range=(x.range+1)%5;change=true;}
+        if(hotkey(VK_F7)){x.moving=!x.moving;change=true;}
+        if(hotkey(VK_F10)){x.armor^=1;change=true;}
+        if(hotkey(VK_F12)){change=true;reset=true;}
+        if(x.map!=mapIndex){x.map=mapIndex;x.help=true;for(int binding:g_set.key)if(binding==VK_F2)x.help=false;change=reset=true;}
+        if(change)practiceReset(reset);
+        x.recoilPeak=std::max(x.recoilPeak,std::sqrt(player.recoilPitch*player.recoilPitch+player.recoilYaw*player.recoilYaw));
+        for(auto& e:enemies)if(e.targetId==dummyId) {
+            if(!e.alive&&e.deathTime>.6f){e.alive=true;e.health=e.maxHealth;e.deathTime=0;e.hitFlash=0;}
+            if(e.alive&&x.moving) {
+                Vec3 next=e.lastSeen+x.right*(std::sin(gameTime*1.25f)*2.5f);
+                Vec3 d=next-e.pos;d.y=0;float travel=length(d);
+                if(travel>.01f) {
+                    Vec3 before=e.pos;
+                    moveCircle(e.pos,.34f,d*(std::min(travel,dt*2.5f)/travel),1.82f,STEP_HEIGHT);
+                    float ground=groundHeightAt(e.pos.x,e.pos.z,.34f,before.y,STEP_HEIGHT);
+                    // Keep range targets on their chosen lane/floor instead of
+                    // snapping off a roof edge while strafing.
+                    if(std::fabs(ground-before.y)>STEP_HEIGHT||(!trav.waters.empty()&&trav.deepAt(e.pos.x,e.pos.z,ground)))e.pos=before;
+                    else e.pos.y=ground;
+                }
+            }
+        }
+    }
+    // An optional solo hold event never delays the next wave or changes LAN rules.
+    if(!net.active()&&!demo&&(gameMode==MODE_SURVIVAL||gameMode==MODE_ZOMBIE)) {
+        if(x.wave!=wave) {
+            x.wave=wave;x.rallyActive=x.rallyDone=false;x.rallyProgress=0;
+            if(wave>1&&wave%3==2&&!waveClear&&nav.ready()) {
+                for(int i=0;i<8;i++) {
+                    Vec3 p;std::vector<Vec3> path;
+                    if(nav.randomFreeNear(player.pos,14,p)&&flatDistance(p,player.pos)>5&&
+                        !circleBlocked(p.x,p.z,p.y,.36f,1.82f,.5f)&&nav.findPath(player.pos,p,path)&&!nav.lastPathPartial()) {
+                        x.rally=p;x.rallyActive=true;addFeed("OPTIONAL: HOLD THE SUPPLY POINT FOR A BONUS",{.4f,.9f,1});break;
+                    }
+                }
+            }
+        }
+        if(x.rallyActive&&!waveClear) {
+            bool inZone=flatDistance(player.pos,x.rally)<3&&std::fabs(player.pos.y-x.rally.y)<1.2f;
+            bool contested=false;for(const auto& e:enemies)if(e.alive&&flatDistance(e.pos,x.rally)<5&&std::fabs(e.pos.y-x.rally.y)<2)contested=true;
+            if(inZone&&!contested)x.rallyProgress+=dt;
+            if(x.rallyProgress>=12) {
+                x.rallyDone=true;x.rallyActive=false;score+=150;
+                player.health=std::min(100.f,player.health+15);
+                for(int w=0;w<WEAPON_COUNT;w++)weapons[w].reserve=std::min(upgMaxReserve(w),weapons[w].reserve+WEAPONS[w].startReserve/4);
+                addFeed("SUPPLY POINT SECURED  +150  /  RESUPPLIED",{.45f,1,.65f});audio.play(SND_PICKUP,.6f);
+            }
+        }
+        if(waveClear)x.rallyActive=false;
+    }
+    if(pvpOn()&&pvpm.mode==PVP_SND&&pvpm.ms.planted&&pvpm.ms.roundLive&&x.bombSound<=0&&pvpm.rules) {
+        auto sites=modeBombSites(*pvpm.rules);
+        if(pvpm.ms.site>=0&&pvpm.ms.site<(int)sites.size()) {
+            Vec3 at=sites[pvpm.ms.site]+Vec3(0,.5f,0);float d=length(at-cameraPos());
+            if(d<35)audio.playAt(SND_UI,at,cameraPos(),cameraRight(),lineOfSight(cameraPos(),at)?.25f:.08f,1.2f);
+        }
+        x.bombSound=clampf(pvpm.ms.bombLeft/35.f,.18f,1.1f);
+    }
+}
+
+void Game::experienceDraw(const Mat4& vp) {
+    if(state!=ST_PLAY&&state!=ST_DEAD)return;
+    auto& x=experience;const float ui=hudUi((float)width,(float)height),cx=width*.5f;
+    const Vec4 white(.94f,.96f,.95f,1),gold(1,.82f,.35f,1),cyan(.4f,.9f,1,1);
+    auto marker=[&](const Vec3& at,const std::string& text,const Vec4& color) {
+        float px,py;bool visible;projectToScreen(vp,at,px,py,visible);
+        if(!visible||py<145*ui||py>height-160*ui||px<230*ui||px>width-230*ui)return;
+        float w=std::min(250.f,18.f+text.size()*7.f)*ui;
+        hud.rect(px-w*.5f,py-3*ui,w,20*ui,{.015f,.025f,.03f,.8f});
+        hud.centered(fontSmall,px,py,.36f*ui,color,text);
+    };
+    // The closest actionable grenade gets a shape and a word, including off-screen directions.
+    const Grenade* danger=nullptr;float nearest=1e9f;
+    for(const auto& g:grenadesList)if(g.alive&&g.type==GT_FRAG&&g.fuse>0) {
+        if(net.active()&&!net.blastEligible(g.throwOwner,net.myId(),g.throwTeam))continue;
+        float d=length(g.pos-cameraPos());
+        if(d<std::max(8.f,g.radius)&&d<nearest&&lineOfSight(cameraPos(),g.pos+Vec3(0,.12f,0))){nearest=d;danger=&g;}
+    }
+    if(danger) {
+        Vec3 d=normalize(danger->pos-cameraPos());float a=std::atan2(dot(d,cameraRight()),dot(d,cameraForward(false)));
+        float px=cx+std::sin(a)*140*ui,py=height*.48f-std::cos(a)*85*ui;
+        hud.line(px,py-9*ui,px-9*ui,py+7*ui,2*ui,gold);hud.line(px-9*ui,py+7*ui,px+9*ui,py+7*ui,2*ui,gold);hud.line(px+9*ui,py+7*ui,px,py-9*ui,2*ui,gold);
+        hud.centered(fontSmall,px,py+12*ui,.38f*ui,gold,"GRENADE - MOVE");
+    }
+    if(scopeFade>.5f)return;
+    if(gameMode==MODE_EXTRACTION&&!ex.result) {
+        marker(ex.objective()+Vec3(0,1.8f,0),"OBJECTIVE  "+std::to_string((int)length(ex.objective()-player.pos))+" M",cyan);
+        for(const auto& s:exLife.slots)if(s.present&&s.status==XL_DOWN)marker(s.pos+Vec3(0,.9f,0),"DOWN - HOLD E TO REVIVE",gold);
+        const ExSupply* closest=nullptr;float dist=12;
+        for(const auto& supply:exAmmo.supplies)if(supply.active){float d=length(supply.pos-player.pos);if(d<dist){closest=&supply;dist=d;}}
+        if(closest&&lineOfSight(cameraPos(),closest->pos+Vec3(0,.6f,0))) {
+            std::string owner="SHARED";
+            if(closest->emergency){const auto* peer=net.findById(closest->claimant);owner=closest->claimant==extractionLocalId()?"FOR YOU":peer?"FOR "+peer->name:"RESERVED";}
+            marker(closest->pos+Vec3(0,.9f,0),std::string("AMMO +")+std::to_string(closest->amount)+" / "+owner,gold);
+        }
+    }
+    if(x.rallyActive)marker(x.rally+Vec3(0,1.1f,0),"SUPPLY  "+std::to_string((int)flatDistance(player.pos,x.rally))+" M  "+std::to_string((int)(100*x.rallyProgress/12))+"%",cyan);
+    // Enemy intent labels require actual sight and a nearby threat, never reveal through walls.
+    const Enemy* threat=nullptr;float threatDistance=25;
+    for(const auto& e:enemies)if(e.alive&&(!e.passive||net.active())&&(e.tele>0||e.swell>.25f)&&e.creature<0&&e.operatorId<0) {
+        float d=length(e.pos-player.pos);if(d<threatDistance&&lineOfSight(cameraPos(),e.pos+Vec3(0,1.4f,0))){threat=&e;threatDistance=d;}
+    }
+    if(threat) {
+        const char* intent=threat->type==ET_SNIPER?"SNIPER - TAKE COVER":threat->type==ET_BOSS?"HEAVY ATTACK - MOVE":"GRENADE WINDUP";
+        if(threat->zombie)intent=threat->zKind==ZK_SPITTER?"ACID SPIT - MOVE":threat->zKind==ZK_TANK?"CHARGE - SIDESTEP":threat->zKind==ZK_ANCHOR?"ROOT ATTACK - MOVE":threat->zKind==ZK_TELEPORTER?"TELEPORT WINDUP":"SPECIAL ATTACK - MOVE";
+        if(threat->swell>.25f)intent="EXPLODING - KEEP DISTANCE";
+        marker(threat->pos+Vec3(0,2.1f*threat->scale,0),intent,gold);
+    }
+    if(pvpOn()&&pvpm.rules&&pvpm.mode==PVP_HP) {
+        auto order=modeHillOrder(*pvpm.rules);
+        if(!order.empty()) {
+            int i=order[pvpm.ms.hpIndex%order.size()];const auto& p=pvpm.rules->points[i];
+            marker(p.pos+Vec3(0,1.6f,0),std::string(pvpm.ms.hpContested?"CONTESTED ":"HILL ")+p.name+"  "+std::to_string((int)length(p.pos-player.pos))+" M",gold);
+            if(pvpm.ms.hpLeft<=10){int n=order[(pvpm.ms.hpIndex+1)%order.size()];const auto& next=pvpm.rules->points[n];marker(next.pos+Vec3(0,1.6f,0),std::string("NEXT ")+next.name,cyan);}
+        }
+    }
+    if(pvpOn()&&pvpm.rules&&pvpm.mode==PVP_DOM) {
+        const auto* me=pvpm.find(pvpLocalId());
+        for(size_t i=0;i<pvpm.rules->points.size();i++) {
+            const auto& p=pvpm.rules->points[i];bool contested=i<pvpm.pts.size()&&pvpm.pts[i].present[0]&&pvpm.pts[i].present[1];
+            const bool held=me&&i<pvpm.pts.size()&&pvpm.pts[i].owner==me->team;
+            marker(p.pos+Vec3(0,1.7f,0),std::string(contested?"CONTESTED ":held?"DEFEND ":"CAPTURE ")+p.name+"  "+std::to_string((int)length(p.pos-player.pos))+" M",contested?gold:cyan);
+        }
+    }
+    if(pvpOn()&&pvpm.mode==PVP_KC) {
+        const auto* me=pvpm.find(pvpLocalId());int shown=0;
+        std::vector<const ModeTag*> tags;for(const auto& tag:pvpm.ms.tags)tags.push_back(&tag);
+        std::sort(tags.begin(),tags.end(),[&](const ModeTag* a,const ModeTag* b){return length2(a->pos-player.pos)<length2(b->pos-player.pos);});
+        for(const auto* tag:tags)if(shown++<2)marker(tag->pos+Vec3(0,.7f,0),me&&tag->team==me->team?"DENY TAG":"CONFIRM TAG",me&&tag->team==me->team?cyan:gold);
+    }
+    if(net.active()) {
+        NetStats stats=net.stats();
+        if(net.status()==NET_LOST||stats.lossPct>=5||stats.ping>=150) {
+            std::string label=net.status()==NET_LOST?"CONNECTION LOST - ESC: LEAVE / REJOIN":stats.lossPct>=5?"PACKET LOSS - MOVEMENT MAY STUTTER":"HIGH PING";
+            hud.centered(fontSmall,cx,145*ui,.4f*ui,gold,label);
+        }
+    }
+    const bool practice=gameMode==MODE_PRACTICE&&!pvpOn()&&!net.active()&&!demo;
+    if(practice) {
+        int shots=std::max(0,hfx.stats.shotsFired-x.shotsBase),hits=x.practiceHits;
+        char b[180];snprintf(b,sizeof b,"PRACTICE  %d M  /  %s  /  %s  |  %d SHOTS  %d HITS  %.0f%%  |  PEAK RECOIL %.1f DEG",
+            (int)ranges[x.range],x.moving?"MOVING":"STATIC",x.armor?"ARMORED":"UNARMORED",shots,hits,shots?100.f*hits/shots:0.f,rad2deg(x.recoilPeak));
+        hud.centered(fontSmall,cx,height-124*ui,.38f*ui,white,b);
+        hud.centered(fontSmall,cx,height-104*ui,.34f*ui,cyan,"F6 RANGE   F7 MOVEMENT   F10 ARMOR   F12 RESET TARGET / REPORT   F2 HELP");
+    }
+    if(!x.help)return;
+    float w=540*ui,h=185*ui,left=cx-w*.5f,top=height*.5f-h*.5f;
+    hud.rect(left,top,w,h,{.015f,.025f,.03f,.94f});
+    auto line=[&](int row,const std::string& text,const Vec4& color){hud.text(fontSmall,left+18*ui,top+(16+row*23)*ui,.43f*ui,color,text);};
+    line(0,"FIELD GUIDE  /  F2 CLOSE",gold);
+    line(1,keyName(g_set.key[ACT_FIRE])+" FIRE   "+keyName(g_set.key[ACT_AIM])+" AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD",white);
+    line(2,keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   "+keyName(g_set.key[ACT_JUMP])+" JUMP / MANTLE",white);
+    line(3,keyName(g_set.key[ACT_WEAPON_MENU])+" WEAPONS   "+keyName(g_set.key[ACT_INSPECT])+" INSPECT   E INTERACT",white);
+    std::string goal=gameMode==MODE_EXTRACTION?"FOLLOW OBJECTIVES / HOLD E: INTERACT OR REVIVE":gameMode==MODE_ZOMBIE?"KEEP AN ESCAPE ROUTE / WATCH SPECIAL ATTACKS":gameMode==MODE_SURVIVAL?"CLEAR WAVES / OPTIONAL SUPPLY POINTS GIVE BONUSES":"SCORE THE OBJECTIVE / TAB: MATCH DETAILS";
+    if(practice)goal="AIM AT THE TARGET / F12 RESETS THE SHOOTING REPORT";
+    else if(pvpOn())goal=PVP_MODE_DESC[pvpm.mode];
+    line(4,goal,cyan);
+    line(5,"SETTINGS: HUD SIZE / CAMERA EFFECTS / KEY BINDINGS",white);
+    line(6,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":"F3 PERFORMANCE GRAPH   F4 LAN STATUS   TAB SCORES",white);
+}

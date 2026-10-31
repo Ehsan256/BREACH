@@ -95,7 +95,8 @@ bool Game::aiUnstick(Enemy& e, const Vec3& dir) {
     bool did = false;
     if (e.stuckRun >= 5) {
         Vec3 w;
-        if (nav.randomFreeNear(e.pos, 4.0f, w) && std::fabs(w.y - e.pos.y) < 0.7f) {
+        if (nav.randomFreeNear(e.pos, 4.0f, w) && std::fabs(w.y - e.pos.y) < 0.7f &&
+            !circleBlocked(w.x,w.z,w.y,.34f*std::max(1.f,e.scale),1.82f*std::max(1.f,e.scale),.5f)) {
             e.lastSeen = w;
             e.path.clear();
             e.repathT = 0;
@@ -107,7 +108,7 @@ bool Game::aiUnstick(Enemy& e, const Vec3& dir) {
         Vec3 f;
         Vec3 probe = e.pos + flatNorm(dir) * 0.9f;
         if (nav.nearestFree(probe, f, 3) && std::fabs(f.y - e.pos.y) < 0.7f &&
-            !circleBlocked(f.x, f.z, f.y, 0.34f, 1.82f, 0.5f)) {
+            !circleBlocked(f.x, f.z, f.y, .34f*std::max(1.f,e.scale), 1.82f*std::max(1.f,e.scale), 0.5f)) {
             e.pos.x = f.x; e.pos.z = f.z;
             e.vel = Vec3(0, 0, 0);
             e.path.clear();
@@ -219,8 +220,8 @@ void Game::updateEnemies(float dt) {
         float minDist = clampf(0.95f * 0.5f * (enemies[i].scale + enemies[j].scale), 0.45f, 1.8f);
         if (l > 0.001f && l < minDist) {
             Vec3 push = d / l * ((minDist - l) * 0.5f);
-            moveCircle(enemies[i].pos, 0.34f, -push, 1.82f);
-            moveCircle(enemies[j].pos, 0.34f, push, 1.82f);
+            moveCircle(enemies[i].pos,.34f*std::max(1.f,enemies[i].scale),-push,1.82f*std::max(1.f,enemies[i].scale));
+            moveCircle(enemies[j].pos,.34f*std::max(1.f,enemies[j].scale),push,1.82f*std::max(1.f,enemies[j].scale));
         }
     };
     int aliveN = 0;
@@ -269,11 +270,11 @@ void Game::updateEnemies(float dt) {
     }
 
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(),
-        [](const Enemy& e) { return !e.alive && e.deathTime > 10.0f; }), enemies.end());   // every corpse is removed after 10 s (it sinks from 5 s, models.cpp)
+        [](const Enemy& e) { return !e.pvpBotId && !e.alive && e.deathTime > 10.0f; }), enemies.end());   // PvP actors survive until their next life / round.
     {   // corpse cap: big waves leave a lot of bodies, drop the oldest beyond 40 (20 in zombie mode)
         const size_t corpseCap = gameMode == MODE_ZOMBIE ? 20 : 40;
         std::vector<int> dead;
-        for (size_t i = 0; i < enemies.size(); i++) if (!enemies[i].alive) dead.push_back((int)i);
+        for (size_t i = 0; i < enemies.size(); i++) if (!enemies[i].pvpBotId&&!enemies[i].alive) dead.push_back((int)i);
         if (dead.size() > corpseCap) {
             std::sort(dead.begin(), dead.end(), [&](int a, int b) { return enemies[a].deathTime > enemies[b].deathTime; });   // oldest first
             dead.resize(dead.size() - corpseCap);
@@ -334,7 +335,8 @@ void Game::aiAccelerate(Enemy& e, const Vec3& wish, float dt) {
     Vec3 step = e.vel * dt;
     if (length2(step) > 1e-10f) {
         Vec3 before = e.pos;
-        moveCircle(e.pos, 0.34f, step, 1.82f);
+        const float bodyScale=std::max(1.f,e.scale);
+        moveCircle(e.pos, .34f*bodyScale, step, 1.82f*bodyScale);
         Vec3 got = e.pos - before;
         got.y = 0;
         if (aiDebug && length2(got) > 1.0f) {            // debug: a step of a few cm must never move an enemy metres - report the culprit
@@ -366,8 +368,8 @@ void Game::aiAccelerate(Enemy& e, const Vec3& wish, float dt) {
                     for (int ri = 0; ri < 3; ri++) {
                         float r = 0.30f + 0.30f * (float)ri;
                         Vec3 p = before + dir * r;
-                        float g = groundHeightAt(p.x, p.z, 0.34f, before.y, STEP_HEIGHT);
-                        if (std::fabs(g - before.y) > 0.6f || circleBlocked(p.x, p.z, g, 0.34f, 1.82f, STEP_HEIGHT)) continue;
+                        float g = groundHeightAt(p.x,p.z,.34f*bodyScale,before.y,STEP_HEIGHT);
+                        if (std::fabs(g - before.y) > 0.6f || circleBlocked(p.x,p.z,g,.34f*bodyScale,1.82f*bodyScale,STEP_HEIGHT)) continue;
                         float sc = r - 0.35f * dot(dir, want);
                         if (sc < bestScore) { bestScore = sc; bestP = p; found = true; }
                     }
@@ -401,6 +403,20 @@ void Game::aiStep(Enemy& e, const Vec3& dirIn, float speed, float dt) {
 
 // Follow an A* path toward `goal`. Returns true once within arriveDist of the goal.
 bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float arriveDist) {
+    NavGrid::SweepFn fits;
+    if(e.scale>1.05f) {
+        const float radius=.34f*e.scale,height=1.82f*e.scale;
+        fits=[this,radius,height](const Vec3& a,const Vec3& b) {
+            int count=std::max(1,(int)std::ceil(length(b-a)/.2f));float y=a.y;
+            for(int i=1;i<=count;i++) {
+                Vec3 p=lerp(a,b,(float)i/count);
+                if(circleBlocked(p.x,p.z,y,radius,height,STEP_HEIGHT))return false;
+                float next=groundHeightAt(p.x,p.z,radius,y,STEP_HEIGHT);
+                if(y-next>STEP_HEIGHT)return false;y=next;
+            }
+            return std::fabs(y-b.y)<.75f;
+        };
+    }
     Vec3 goal(goalIn.x, goalIn.y, goalIn.z);       // y = surface height of the goal (multi-level nav)
     // arrival counts only on (roughly) the same level: a player on the roof above is not "reached" from the street
     if (flatDist(e.pos, goal) < arriveDist && std::fabs(e.pos.y - goal.y) < 1.4f) {
@@ -414,14 +430,14 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
     if (need) {
         std::vector<Vec3> np;
         int expanded = 0;
-        bool ok = nav.ready() && nav.findPath(e.pos, goal, np, &expanded);
+        bool ok = nav.ready() && nav.findPath(e.pos, goal, np, &expanded,fits);
         // the goal's own surface is not part of our walkable area (over a roof edge / unreachable level): the path only leads to the nearest
         // reachable spot. Remember it, reaching that spot then counts as arrival instead of an endless "stuck" loop under the target
         e.goalLevelMiss = ok && !np.empty() && (nav.lastPathPartial() || std::fabs(np.back().y - goal.y) > 1.4f);
         if (ok) e.path.swap(np);
         else {
             e.path.clear();
-            if (std::fabs(goal.y - e.pos.y) > 1.2f) { e.path.push_back(e.pos); e.goalLevelMiss = true; }     // no route to another level: do not walk blindly into the wall below it
+            if (fits||std::fabs(goal.y - e.pos.y) > 1.2f) { e.path.push_back(e.pos); e.goalLevelMiss = true; }     // no fitting route: do not walk blindly into an undersized opening
             else { e.path.push_back(goal); e.goalLevelMiss = false; }
         }
         e.pathIdx = 0;
@@ -440,9 +456,20 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
 
     int n = (int)e.path.size();
     if (e.goalLevelMiss && n > 0 && e.pathIdx >= n - 1 && flatDist(e.pos, e.path[n - 1]) < 0.7f) {
-        e.stuckT = 0;
-        e.stuckRef = e.pos;
-        return true;
+        if(goal.y-e.pos.y>1.2f) {
+            // Holding below a genuinely unreachable roof is intentional.
+            e.stuckT=0;e.stuckRef=e.pos;return true;
+        }
+        // Reaching the end of a partial route is not reaching a same-floor
+        // target. Previously this reset the stuck timer on every frame and
+        // bypassed recovery forever in small disconnected cover pockets.
+        e.vel=Vec3();e.stuckT+=dt;
+        if(e.stuckT>=1.f) {
+            e.stuckCount++;e.stuckRun++;noteStuck(e.pos);
+            aiUnstick(e,flatNorm(goal-e.pos));
+            e.path.clear();e.repathT=0;e.stuckT=0;e.stuckRef=e.pos;
+        }
+        return false;
     }
     while (e.pathIdx < n) {
         float thr = (e.pathIdx == n - 1) ? 0.35f : 0.5f;
@@ -452,7 +479,7 @@ bool Game::aiMoveTo(Enemy& e, const Vec3& goalIn, float speed, float dt, float a
         if (flatDist(e.pos, e.path[e.pathIdx]) < thr && e.pos.y >= wy - 0.15f && e.pos.y <= wy + 0.9f) e.pathIdx++;
         else break;
     }
-    if (nav.ready() && e.pathIdx + 1 < n && nav.los(e.pos, e.path[e.pathIdx + 1])) e.pathIdx++;
+    if (nav.ready() && e.pathIdx + 1 < n && nav.los(e.pos, e.path[e.pathIdx + 1]) && (!fits||fits(e.pos,e.path[e.pathIdx+1]))) e.pathIdx++;
     Vec3 wp = e.pathIdx < n ? e.path[e.pathIdx] : goal;
     Vec3 dir = flatNorm(wp - e.pos);
 
@@ -1043,7 +1070,7 @@ void Game::enemyShoot(Enemy& e) {
     float range = std::max(90.0f, td.range + 10.0f);
     float wt = 0;
     Vec3 wn;
-    bool wh = rayWorld(muzzle, dir, range, wt, wn);
+    bool wh = rayBallistic(muzzle, dir, range, wt, wn);
     float maxT = wh ? wt : range;
 
     PlayerHit ph;

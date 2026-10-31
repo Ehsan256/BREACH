@@ -78,6 +78,8 @@ void Game::resetGame() {
     matchOver = false;
     supplyTimer = 10.0f;
     hudFxReset();       // hud_fx.cpp: kill feed, damage numbers, combo, stats (player.armor is reset with PlayerState above)
+    experience=ExperienceState();
+    katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
 }
 
 void Game::applyDifficulty() {
@@ -157,7 +159,10 @@ void Game::deploy() {
     progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
-    if (gameMode!=MODE_EXTRACTION && ((!net.active()&&pvpRulesForMap(mapIndex)) || (net.active()&&!net.coop()&&net.isHost())) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
+    const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
+    const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
+    if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
+    if(pvpOn()&&!net.active()&&!demo)startPvpBots();
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -364,6 +369,7 @@ void Game::update(float dt) {
     updatePickups(dt);
     updateFX(dt);
     updateWaves(dt);
+    experienceUpdate(dt);
     updateTimers(dt);
 
     fovNow = currentFov();      // already smoothed in updateAds so zoom stays in sync with the gun
@@ -394,6 +400,9 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    const bool dashing=katanaDashT>0;
+    updateKatanaDash(dt);
+    if(dashing){mouseDX=mouseDY=0;return;} // The power attack owns its short, collision-checked movement.
     if (audio.ready()) {   // indoor / outdoor reverb: roof within 6 m and walls around -> indoor wet mix, else outdoor (checked 4x per second)
         static float rvT = 0.0f;
         rvT -= dt;
@@ -668,6 +677,10 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    // Free-roam training keeps reload timing/magazines real without running out of reserve.
+    // PvP uses MODE_PRACTICE internally; it must retain its finite combat ammunition.
+    if(gameMode==MODE_PRACTICE&&!pvpm.active&&!net.active())for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=upgMaxReserve(i);
+
     if(gameMode==MODE_EXTRACTION) {
         const auto& self=exLife.slots[extractionLocalId()];
         if(!extractionActive(extractionLocalId())||self.recovery>0||
@@ -786,6 +799,7 @@ void Game::updateWeapons(float dt) {
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
+    if(curWeapon==4&&actPressed(ACT_AIM))katanaPowerAttack();
     bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
     if (wpnMenuOpen || upg.open) wantFire = false;       // the menus own the mouse buttons
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
@@ -915,7 +929,7 @@ void Game::tryFire() {
     auto shootRay = [&](const Vec3& dir) -> Vec3 {
         float worldT = 0;
         Vec3 worldN;
-        bool wh = rayWorld(ro, dir, def.range, worldT, worldN);
+        bool wh = rayBallistic(ro, dir, def.range, worldT, worldN);
         float maxT = wh ? worldT : def.range;
 
         float et = 0;
@@ -996,7 +1010,7 @@ void Game::tryFire() {
     if (def.kind == 2) {
         // ---- 40mm grenade: leaves the muzzle toward the point under the crosshair and arcs with gravity, detonating on contact
         float tHit = 0; Vec3 n;
-        bool wh = rayWorld(ro, f, 90.0f, tHit, n);
+        bool wh = rayBallistic(ro, f, 90.0f, tHit, n);
         float dist = wh ? tHit : 70.0f;
         float et = 0, mult = 1; int ei = -1;
         if (rayEnemy(ro, f, dist, et, ei, mult)) dist = et;
@@ -1920,13 +1934,30 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee) {
+    if(e.targetId==-77&&gameMode==MODE_PRACTICE&&!pvpOn()&&!net.active()) {
+        if(!e.alive)return;
+        dmg=enemyIncomingDamage(e,dmg,head,melee);e.health-=dmg;e.hitFlash=.12f;
+        const bool killed=e.health<=0;e.alive=!killed;if(killed)e.deathTime=0;
+        addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);enemyHitReact(e,dmg,head,hitPos);
+        hudFxBulletHit();hudFxHitmarker(head,killed);hudFxHitConfirm(head,killed,experience.armor&&!head);
+        if(!melee&&experience.lastHitShot!=hfx.stats.shotsFired){experience.practiceHits++;experience.lastHitShot=hfx.stats.shotsFired;}
+        return; // Training never awards progression, kill rewards or loot.
+    }
+    if(e.pvpBotId&&pvpOn()) {
+        if(pvpDamage(pvpLocalId(),e.pvpBotId,dmg,head,cameraPos())){e.hitFlash=.12f;addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);}
+        if(const auto* p=pvpm.find(e.pvpBotId)){e.health=p->health;e.alive=p->alive;}
+        return;
+    }
     if(e.creature>=0) { extractionDamage(e,dmg,head,hitPos); return; }
     if (!e.alive) return;
     // LAN: the host applies armor / insta-kill to the raw hit. Melee ignores armor, so send the
     // pre-scaled number (armorMul is deterministic for a replicated enemy type) and the host's
     // multiplication lands on the blade damage exactly.
     float netDmg = (melee && e.armorMul > 0.001f) ? dmg / e.armorMul : dmg;
-    if (net.active() && !net.isHost()) net.hitBot(e.netId, netDmg, head);
+    if (net.active() && !net.isHost()) {
+        bool power=melee&&hfx.srcTag&&std::strcmp(hfx.srcTag,"KATANA POWER")==0;
+        net.hitBot(e.netId,power?220.f:netDmg,head,power);
+    }
     dmg = enemyIncomingDamage(e, dmg, head, melee);      // armor / tank shrug / insta-kill (enemy_types.cpp; the host applies it to the raw LAN hit)
     e.health -= dmg;
     e.hitFlash = 0.12f;
@@ -1992,6 +2023,7 @@ void Game::damagePlayer(float dmg, const Vec3& source) {
 }
 
 void Game::killPlayer() {
+    katanaDashT=0;katanaDashHits.clear();
     if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),1000,player.pos);return;}
     if(pvpOn()&&!pvpApplyingVitals){
         // Kill volumes historically zeroed local health before this call. The
@@ -2347,7 +2379,7 @@ void Game::updateWaves(float dt) {
             waveClearTimer = 3.2f;
             bannerTimer = 3.0f;
             score += 150 + wave * 50;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < WEAPON_COUNT; i++)
                 weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 4);
             player.health = std::min(100.0f, player.health + 20.0f);
             addFeed("SECTOR CLEARED - RESUPPLIED", Vec3(0.45f, 0.9f, 1.0f));
