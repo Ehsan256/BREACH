@@ -715,6 +715,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--extraction-nettest")) return runExtractionNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)

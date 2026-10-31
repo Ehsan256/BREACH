@@ -157,7 +157,7 @@ void Game::deploy() {
     progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
-    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
+    if (gameMode==MODE_DEATHMATCH && (!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -667,6 +667,10 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    // Free-roam training keeps reload timing/magazines real without running out of reserve.
+    // PvP uses MODE_PRACTICE internally; it must retain its finite combat ammunition.
+    if(gameMode==MODE_PRACTICE&&!pvpm.active&&!net.active())for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=upgMaxReserve(i);
+
     if(gameMode==MODE_EXTRACTION) {
         const auto& self=exLife.slots[extractionLocalId()];
         if(!extractionActive(extractionLocalId())||self.recovery>0||
@@ -2316,7 +2320,7 @@ void Game::updateWaves(float dt) {
             waveClearTimer = 3.2f;
             bannerTimer = 3.0f;
             score += 150 + wave * 50;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < WEAPON_COUNT; i++)
                 weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 4);
             player.health = std::min(100.0f, player.health + 20.0f);
             addFeed("SECTOR CLEARED - RESUPPLIED", Vec3(0.45f, 0.9f, 1.0f));

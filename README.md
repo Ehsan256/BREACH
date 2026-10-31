@@ -56,6 +56,8 @@ Headless, no window, no GPU needed:
     Breach.exe --zombietest --mute        # zombie mode, power-ups, LAN encode / decode
     Breach.exe --settingstest --mute      # breach.cfg and key bindings
     Breach.exe --stairtest --mute         # stairs and landings on every map
+    Breach.exe --maptest --mute           # map bounds, spawn clearance/reachability and PvP layouts
+    Breach.exe --native-polish-test --mute # mesh/material audit, portrait mapping and mode regressions
 
 `--coltest` (collision) is included in `--alltests`; on its own it opens a window. Results go to `mw4.log` next to the exe.
 Breach.exe is a GUI program, so from PowerShell use `Start-Process -Wait -PassThru` to read the exit code.
@@ -67,7 +69,7 @@ After a crash, `breach_crash.log` has the exception address and the last log lin
 
 ## Settings and release package
 
-Operators use anatomical 3D head and limb meshes, character-specific surface textures, and separate modeled headgear. Runtime assets live under `assets/operators/`; keep that directory in the package. Asset provenance and the export workflow are documented in `assets/operators/ASSET_SOURCES.md`.
+Humanoid enemies use anatomical head geometry with the supplied 20-card face sheet projected onto the face. The portrait crops are registered per card, including rotated poses; Blackwater creatures keep their own surfaces. Operators use anatomical 3D head and limb meshes, character-specific surface textures, and separate modeled headgear. Runtime assets live under `assets/operators/`; keep that directory in the package. Asset provenance and the export workflow are documented in `assets/operators/ASSET_SOURCES.md`.
 
 Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage numbers, auto reload) live in `breach.cfg` next to the exe
 (`key=value`, saved from the in-game Settings menu; delete it to reset). Code reads them through the global `g_set` (`src/settings.h`).
@@ -92,3 +94,31 @@ The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 - `assets/faces.png`, `assets/operators/operators.png` - provenance still to be confirmed, see [CREDITS.md](CREDITS.md).
 
 Blackwater rescue rules, controls and configurable medical supplies: [rescue and healing](docs/blackwater-rescue.md).
+
+
+## OpenGL quality audit
+
+The native quality pass validates all 23 maps and writes `build/map-material-audit.csv`
+from `--native-polish-test` (also included in `--alltests`). The report covers every
+world material group: finite positions/normals/UVs, valid indices, nondegenerate
+triangles, matching face winding, and noncollapsed UVs. Spawn reachability and
+clearance remain separate `--maptest` and `--stairtest` checks. These are structural
+checks, not a substitute for inspecting every room and combat route in game.
+
+The checked-in [material audit](docs/maps/native-material-audit.csv) records this
+pass: 23 maps, 161 material groups, and zero invalid, degenerate, reversed or
+unmapped triangles. Validation passed all 17 regression suites (including 67 native
+polish checks) and all 274 map checks. The native polish suite also checks every
+navigation layer against the physical walker hull; these checks do not replace
+human playtesting or testing larger enemy bodies.
+
+Adjoining wall/floor texture coordinates now line up in world space; surface sounds
+respect floor height; vehicle cab/cargo collision rotates with the vehicle. Street
+sidewalks/kerbs have matching stepped collision. Background windows face outward
+and include shallow modeled sills.
+
+Selecting Survival, Zombie or Practice on a map with PvP rules now retains the chosen
+mode. Competitive submodes are offered under Deathmatch. Offline Practice supplies
+unlimited reserve ammunition while preserving magazines/reloads. Survival wave
+rewards resupply all ammo-based weapon families within their normal caps.
+See [combat balance](docs/combat-balance.md) for further mode-specific priorities.

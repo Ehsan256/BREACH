@@ -9,6 +9,7 @@ void extractionMapDef(MapDef& d) {
     d.light={Vec3(.035f,.055f,.067f),.010f,normalize(Vec3(-.5f,.65f,.3f)),Vec3(.24f,.31f,.36f),Vec3(.18f,.21f,.23f),1,false,6,.72f,13,1.2f};
     for(int i=0;i<9;i++)d.lanSpawns[i]=Vec3((i%3-1)*2.5f,0,27+(i/3)*2);
     for(int i=0;i<12;i++)d.ffaSpawns.push_back(Vec3(i%2?24:-24,0,-25-i*25));
+    d.ffaSpawns[6]={-6,0,-175};d.ffaSpawns[8]={-6,0,-225}; // keep spawn metadata clear of side bulkheads
     d.modes=MM_EXTRACTION; // dedicated campaign, no PvP rule registration
     d.meta={"amb_blackwater","thumb_blackwater","Seven sectors. Three containment failures. One last flight.","campaign|horror|solo|coop"};
 }

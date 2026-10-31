@@ -88,3 +88,46 @@ The current ammunition and encounter fixtures execute actual game code in the na
 The four/eight-participant director scenarios use positioned participants and actual AI/navigation on the campaign map. They reach caps of 20/24 for four participants and 28/28 for eight, holding those populations for 143.5-180.3 simulated seconds without exceeding the limits. They are not eight-client LAN tests. The two-peer supply test uses actual loopback UDP with 12%/10% outgoing loss and 30% duplication during simultaneous claims; only the reserved operator receives the 40 MP7 rounds, and a real reload/fire reduces the authoritative total to 39.
 
 The broader Extraction suite retains the existing fixed-stat, all-weapon reload/fire, finite-loot, rescue, campaign and imported-asset coverage. See [Extraction mode validation](extraction-mode.md) for integrated build and suite results. Campaign completion fixtures use assisted combat and establish state progression rather than human difficulty tuning. Physical multi-PC LAN testing and extended human balance playtesting remain outstanding.
+
+
+## Native mode and map quality pass
+
+The OpenGL improvement branch starts from main without the Unity migration.
+Deployment on a PvP-capable map used to start a competitive match regardless of the
+chosen mode. PvP setup is now restricted to Deathmatch, preserving Survival waves,
+Zombie rounds and free-roam Practice. PvP retains finite ammunition even though its
+internal game state uses MODE_PRACTICE. Practice replenishes reserve only, so reload
+training remains useful. Survival clear rewards now include SPAS, M320, MP7, AK47,
+Deagle and compatible signature ammunition rather than only weapon slots 0..3;
+existing reserve caps and one-award-per-wave rules remain in force.
+
+Blackwater keeps its finite ammunition/supply rules and creature artwork. Its HUD
+shows distance to the current mission objective; two metadata spawn positions were
+moved clear of side bulkheads. Co-op insertion spawns intentionally remain together;
+the competitive opposing-team sightline requirement applies only to maps advertising
+Deathmatch support.
+
+All 20 supplied portrait cards have explicit face crops, including registration of
+rotated portraits. Humanoid heads reuse the existing CC0 anatomical mesh, with the
+photo mapped to its facial surface. Helmets/hat brims leave eyes and mouths visible,
+and passive targets retain their chosen expression. The neutral underlying head
+surface and exposed skin tone avoid a blank spherical head surrounding a tiny face.
+This is a texture/geometry fix using the supplied artwork, not newly generated faces.
+
+Further priorities, not implemented in this pass:
+
+| Mode | Next improvements | How to evaluate |
+| --- | --- | --- |
+| Survival | Optional hold/escort events between waves; clearer reinforcement directions; tuned cover routes per map | Completion rate and ammo spent per weapon/difficulty; ensure multiple viable routes |
+| Deathmatch / TDM / FFA | Review spawn exposure after deaths, navigation for larger bots and contested power positions | Spawn-kill frequency, time to first contact, team side advantage |
+| Domination / Hardpoint | Stronger contested/rotation cues and objective-specific bot roles | Capture participation, rotation timing, side balance |
+| Search & Destroy / Kill Confirmed | Bomb/tag route readability, planted-bomb audio distance and spectator information | Objective completion, round stalls, information fairness |
+| Practice | Selectable dummy ranges/movement/armor and a resettable accuracy/recoil report | Deterministic hit registration and reproducible spread/reload drills |
+| Zombie | Encounter variety, large-enemy doorway clearance and telegraphed special attacks | Wave completion, stuck actors, readable attacks and finite resource pressure |
+| Extraction | Route/landmark lighting review, optional rescue events and clearer team resource sharing | Co-op regroup time, missed interactions, supply ownership and mission completion |
+
+Map art follow-up should be done route by route: examine surface scale and seams,
+paint versus bare metal, wear around doors/stairs, roof-edge support and hazard
+readability. Add detail without closing lanes or changing cover unintentionally.
+The audit checks physical/data consistency; it does not claim every prop has exact
+mesh collision or that every area has received a full art redesign.

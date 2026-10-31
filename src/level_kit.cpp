@@ -1,4 +1,5 @@
 #include "level_kit.h"
+#include "level_audit.h"
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -26,10 +27,12 @@ float LevelKit::rnd() {
     return ((rngState >> 8) & 0xffffff) / 16777215.0f;
 }
 
+static_assert(MAT_COUNT==7,"Update the material audit schema when adding a world material");
 size_t g_kitLastIndices = 0, g_kitLastVerts = 0; int g_kitLastDraws = 0;   // perf proxy of the last finish() (rust_test.cpp)
 void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
     for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
+    auditLevelMeshes(mb,MAT_COUNT);
     levelBakeAO(mb, col);          // then a split + AO-shaded copy for the depth pre-pass and colour pass (g_levelChunks)
     levelBuildChunks(mb);
     logLine("bake: ao %.0f ms (verts %zu -> %zu), chunks %zu in %.0f ms", g_bakeAoMs, g_bakeAoVertsBefore, g_bakeAoVertsAfter, g_levelChunks.size(), g_bakeChunkMs);
@@ -80,15 +83,22 @@ static Vertex mkv(const Vec3& p, const Vec3& n, float u, float v, const Vec3& co
 // ------------------------------------------------------------------ basic primitives
 
 void LevelKit::box(int mat, Vec3 c, Vec3 s, Vec3 color, bool collide, float uv) {
-    mb[mat].addBox(c, s, color, uv);
+    uv=std::isfinite(uv)&&uv>0?uv:2.0f;
+    size_t first=mb[mat].vertices.size();mb[mat].addBox(c, s, color, uv);
+    // World-anchored UVs keep adjoining wall segments/floors continuous around openings.
+    for(size_t i=first;i<mb[mat].vertices.size();i++){auto& v=mb[mat].vertices[i];const auto& p=v.pos;const auto& n=v.normal;
+        v.uv=std::fabs(n.y)>.5f?Vec2(p.x/uv,(n.y>0?-p.z:p.z)/uv):std::fabs(n.z)>.5f?Vec2((n.z>0?p.x:-p.x)/uv,p.y/uv):Vec2((n.x>0?-p.z:p.z)/uv,p.y/uv);}
+
     if (collide) { colBox(c, s); col.back().mat = mat; }
 }
 void LevelKit::boxM(int mat, const Mat4& m, Vec3 s, Vec3 color, float uv) {
     mb[mat].addBoxMat(m, s, color, uv);
 }
 void LevelKit::plane(int mat, Vec3 c, float sx, float sz, Vec3 color, float uv, float y) {
-    mb[mat].addPlaneXZ(c, sx, sz, color, uv, y);
-    if (y > -0.1f && y < 0.1f && mat != MAT_WHITE) surfZoneAdd(c.x, c.z, sx, sz, mat);   // ground surface zone (footstep sounds)
+    uv=std::isfinite(uv)&&uv>0?uv:2.0f;
+    size_t first=mb[mat].vertices.size();mb[mat].addPlaneXZ(c, sx, sz, color, uv, y);
+    for(size_t i=first;i<mb[mat].vertices.size();i++){auto& v=mb[mat].vertices[i];v.uv=Vec2(v.pos.x/uv,-v.pos.z/uv);}
+    if (mat != MAT_WHITE) surfZoneAdd(c.x, c.z, sx, sz, mat, y);   // ground surface zone (footstep sounds)
 }
 
 void LevelKit::cylM(int mat, const Mat4& m, float r, float h, Vec3 color, int seg, float uv, bool caps) {

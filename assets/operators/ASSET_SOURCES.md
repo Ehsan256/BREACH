@@ -18,3 +18,10 @@ python tools/operator_assets/export_heads.py --source <source-directory> --out a
 The four `textures/*_head.png` files were authored using the supplied `operators.png` reference. Their cylindrical UVs wrap the modeled head surface. Geometry remains animated by the existing skeleton. Surface authoring specifications are recorded in `MATERIAL_PROMPTS.txt`.
 
 The original `operators.png` selection artwork is the user's supplied image. No character model or texture extracted from another game is included. Character names and likenesses remain third-party material.
+
+
+Humanoid NPCs also reuse the anatomical Soap head mesh as a neutral geometry base.
+The supplied `assets/faces.png` expression cards are cropped/registered at runtime
+and projected over its facial surface, with a small depth offset. The existing
+head surface supplies ears/back-of-head detail. No new third-party geometry or
+replacement likeness artwork was added for this adaptation.

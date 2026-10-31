@@ -631,6 +631,8 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
     if (faceSheetOk) {
+        actorShader(actorVariant);
+        sceneShader.set1i("uOperatorSurface",0);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, faceSheet.id);
         sceneShader.set1i("uUseTex", 1);
@@ -939,9 +941,10 @@ void Game::drawHUD(const Mat4& vp) {
     if (gameMode!=MODE_EXTRACTION && bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
         float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
         std::string title, sub;
-        if (gameMode == MODE_PRACTICE) {
+        if(pvpm.active){title=PVP_MODE_NAMES[clampInt(pvpm.mode,0,PVP_COUNT-1)];sub=PVP_MODE_DESC[clampInt(pvpm.mode,0,PVP_COUNT-1)];}
+        else if (gameMode == MODE_PRACTICE) {
             title = "PRACTICE";
-            sub = hostilesEnabled ? "FREE ROAM - HOSTILES ENABLED" : "FREE ROAM - NO HOSTILES";
+            sub = "FREE ROAM - UNLIMITED RESERVE AMMO - RELOAD TO PRACTICE";
         } else if (gameMode == MODE_DEATHMATCH) {
             title = waveClear ? "MATCH OVER" : "DEATHMATCH";
             sub = waveClear ? "STANDING BY" : ("FIRST TO " + num(killGoal) + " KILLS");

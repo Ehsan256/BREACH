@@ -163,13 +163,13 @@ void buildEnemyMeshes() {
         ellipsoid(mb[P_HEAD][SL_SKIN], T(0, 0.075f, -0.058f), Vec3(0.115f, 0.095f, 0.105f), W, 16, 9);
         auto& H = mb[P_HEAD][SL_HELM];
         extrudeAxis(H, Vec3(0, 0, 0), Y, X, Z, {
-            Sec(0.115f, .184f, .200f, 0, 0.025f, 2.0f, 0.8f), Sec(0.17f, .198f, .212f, 0, 0.022f, 2.0f),
-            Sec(0.27f, .202f, .218f, 0, 0.019f, 2.0f), Sec(0.36f, .186f, .202f, 0, 0.014f, 2.0f),
+            Sec(0.275f, .184f, .200f, 0, 0.025f, 2.0f, 0.8f), Sec(0.31f, .198f, .212f, 0, 0.022f, 2.0f),
+            Sec(0.35f, .202f, .218f, 0, 0.019f, 2.0f), Sec(0.36f, .186f, .202f, 0, 0.014f, 2.0f),
             Sec(0.415f, .140f, .150f, 0, 0.010f), Sec(0.445f, .080f, .088f, 0, 0.009f),
             Sec(0.458f, .035f, .040f, 0, 0.008f), Sec(0.462f, .0012f, .0012f, 0, 0.008f)}, 28, W, 0.3f, false, false);
         auto& G = mb[P_HEAD][SL_GEAR];
         extrudeAxis(G, Vec3(0, 0, 0), Y, X, Z, {
-            Sec(0.117f, .190f, .206f, 0, 0.025f), Sec(0.148f, .202f, .218f, 0, 0.023f)}, 28, W, 0.3f, true, true);
+            Sec(0.275f, .190f, .206f, 0, 0.025f), Sec(0.300f, .202f, .218f, 0, 0.023f)}, 28, W, 0.3f, true, true);
         for (int sgn = -1; sgn <= 1; sgn += 2)
             pillow(G, T(sgn * 0.192f, 0.13f, 0.0f), Vec3(0.062f, 0.125f, 0.125f), W, 0.02f, 3.0f);
         pillow(G, T(0, 0.20f, 0.236f), Vec3(0.15f, 0.085f, 0.04f), W, 0.014f, 3.6f);
@@ -321,8 +321,8 @@ void buildEnemyMeshes() {
 
         auto& H = mb[P_HG_SNIPER][SL_HELM];
         extrudeAxis(H, Vec3(0, 0, 0), Y, X, Z, {
-            Sec(0.245f, .205f, .220f, 0, 0.018f, 2.0f, 0.8f), Sec(0.285f, .27f, .285f, 0, 0.012f), Sec(0.300f, .275f, .290f, 0, 0.012f),
-            Sec(0.318f, .205f, .220f, 0, 0.016f), Sec(0.400f, .195f, .210f, 0, 0.016f), Sec(0.455f, .150f, .165f, 0, 0.014f),
+            Sec(0.300f, .205f, .220f, 0, 0.018f, 2.0f, 0.8f), Sec(0.335f, .27f, .285f, 0, 0.012f), Sec(0.350f, .275f, .290f, 0, 0.012f),
+            Sec(0.365f, .205f, .220f, 0, 0.016f), Sec(0.420f, .195f, .210f, 0, 0.016f), Sec(0.455f, .150f, .165f, 0, 0.014f),
             Sec(0.470f, .005f, .005f, 0, 0.014f)}, 24, W, 0.3f, false, false);
         auto& SC = mb[P_HG_SNIPER][SL_UNI2];
         std::vector<Vec3> ring;
@@ -417,6 +417,9 @@ void buildEnemyMeshes() {
         if (!loadOperatorHead(mb[P_OP_GHOST + op][SL_SKIN], op))
             ellipsoid(mb[P_OP_GHOST + op][SL_SKIN], T(0,.21f,0), Vec3(.135f,.18f,.15f), W,32,24);
     }
+    // Reuse the existing CC0 anatomical head for humanoid NPCs; the supplied
+    // expression atlas is projected onto its actual nose, cheeks, eyes and lips.
+    mb[P_HEAD][SL_SKIN]=mb[P_OP_SOAP][SL_SKIN];
     for (int part = 0; part < 7; part++) buildOperatorBody(mb[P_OP_PELVIS + part], part);
 
     for (int p = 0; p < P_COUNT; p++)
@@ -1235,6 +1238,7 @@ EnemyLook enemyLookForEnemy(const Enemy& e) {
         break;
     default: break;
     }
+    if(e.operatorId<0 && !e.zombie && e.creature<0)L.col[SL_SKIN]=Vec3(.42f,.23f,.16f); // match the supplied portrait skin, in linear light
     if (e.operatorId >= 0) applySkinLook(L, e.operatorId);
     return L;
 }
@@ -1411,6 +1415,7 @@ void enemyDrawMesh(int id) {
 int enemyMeshSlot(int id) { if(id>=EXTRACTION_MESH_ID && id<EXTRACTION_MESH_ID+XC_COUNT*8) return (id-EXTRACTION_MESH_ID)%8==5?SL_ACCENT:SL_SKIN; return id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? SL_GUN : id % SL_COUNT; }
 GLuint operatorHeadTextureForMesh(int id) {
     int part=id/SL_COUNT;
+    if(id>=0 && part==P_HEAD && id%SL_COUNT==SL_SKIN)return operatorHeadTexture(2);
     if(id>=0 && part==P_OP_FARAH && id%SL_COUNT==SL_HELM) return operatorHeadTexture(4);
     return id >= 0 && id%SL_COUNT == SL_SKIN && part >= P_OP_GHOST && part <= P_OP_FARAH
         ? operatorHeadTexture(part-P_OP_GHOST) : 0;
@@ -1583,10 +1588,28 @@ void enemyPoseGroundTest() {
 
 // ====================================================================== face patch
 void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {
+    static MeshBuilder anatomical;
+    static bool attempted=false;
+    if(!attempted){attempted=true;loadOperatorHead(anatomical,2);}
+    if(!anatomical.indices.empty()) {
+        for(size_t t=0;t<anatomical.indices.size();t+=3) {
+            Vertex tri[3]={anatomical.vertices[anatomical.indices[t]],anatomical.vertices[anatomical.indices[t+1]],anatomical.vertices[anatomical.indices[t+2]]};
+            Vec3 center=(tri[0].pos+tri[1].pos+tri[2].pos)/3.f;
+            if(center.z>-.025f||center.y<.005f||center.y>.34f)continue;
+            uint32_t first=(uint32_t)b.vertices.size();
+            for(auto& v:tri){
+                float u=clampf(.5f-v.pos.x/.285f,.004f,.996f),fv=clampf((.325f-v.pos.y)/.315f,.004f,.996f);
+                v.pos+=v.normal*.0018f;v.uv=Vec2(lerpf(u0,u1,u),lerpf(v0,v1,fv));v.color=Vec3(1);b.vertices.push_back(v);
+            }
+            b.indices.insert(b.indices.end(),{first,first+1,first+2});
+        }
+        return;
+    }
+
     // Keep the expressive face inside the helmet opening instead of wrapping across its sides.
-    const Vec3 center(0, 0.205f, -0.002f);
-    const Vec3 R(0.174f, 0.170f, 0.224f);
-    const float thMax = 0.88f, phMax = 0.75f;
+    const Vec3 center(0, 0.182f, -0.018f);
+    const Vec3 R(0.163f, 0.190f, 0.190f);
+    const float thMax = 0.98f, phMax = 0.87f;
     const int NU = 40, NV = 30;
     uint32_t base = (uint32_t)b.vertices.size();
     for (int j = 0; j <= NV; j++) {
@@ -1619,6 +1642,7 @@ void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1) {
 int enemyFaceFor(const Enemy& e) {
     int base = clampInt(e.faceId, 0, 19);
     if (!e.alive) return (base >= 7 && base <= 9) || base == 10 || base == 16 || base == 19 ? base : 7 + (int)(hashU((unsigned)(e.seed * 331.0f)) % 3u);
+    if(e.passive)return base; // passive preview/training targets retain their authored expression
     if (!e.zombie && e.type == ET_BOSS) return e.animHit > 0.45f ? 6 : (e.alertT > 0.0f || e.atkT > 0.0f ? 10 : 19);
     if (e.animHit > 0.45f) return 6;                                             // shot / hurt
     if (e.zombie) {

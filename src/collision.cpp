@@ -597,7 +597,7 @@ void Game::settleOnGround(Vec3& p, float radius, float dt) const {
 // Surface lookup (footstep / bullet-impact sounds)
 // ===========================================================================
 namespace {
-struct SurfZone { float x0, x1, z0, z1; int mat; };
+struct SurfZone { float x0, x1, z0, z1; int mat; float y; };
 std::vector<SurfZone> g_surfZones;
 
 int matToSurf(int mat, int map) {
@@ -614,8 +614,8 @@ int matToSurf(int mat, int map) {
 }
 
 void surfZonesReset() { g_surfZones.clear(); }
-void surfZoneAdd(float cx, float cz, float sx, float sz, int mat) {
-    g_surfZones.push_back({cx - sx * 0.5f, cx + sx * 0.5f, cz - sz * 0.5f, cz + sz * 0.5f, mat});
+void surfZoneAdd(float cx, float cz, float sx, float sz, int mat, float y) {
+    g_surfZones.push_back({cx - sx * 0.5f, cx + sx * 0.5f, cz - sz * 0.5f, cz + sz * 0.5f, mat, y});
 }
 
 // Surface kind of the collider face at p (within ~14 cm), else the ground zone under p, else the map default.
@@ -651,12 +651,10 @@ int Game::surfaceKindAt(const Vec3& p) const {
         if (d < bestD) { bestD = d; bestMat = mat; }
     }
     if (bestMat >= -1 && bestMat != -2) return matToSurf(bestMat < 0 ? MAT_CONCRETE : bestMat, mapIndex);
-    if (p.y < 0.3f) {
-        for (int i = (int)g_surfZones.size() - 1; i >= 0; i--) {
-            const SurfZone& z = g_surfZones[i];
-            if (p.x >= z.x0 && p.x <= z.x1 && p.z >= z.z0 && p.z <= z.z1) return matToSurf(z.mat, mapIndex);
-        }
-    }
+    float bestY=-1e9f;int zoneMat=-1;
+    for(const auto& z:g_surfZones)if(p.x>=z.x0&&p.x<=z.x1&&p.z>=z.z0&&p.z<=z.z1&&
+        p.y>=z.y-.05f&&p.y<=z.y+.28f&&z.y>=bestY){bestY=z.y;zoneMat=z.mat;}
+    if(zoneMat>=0)return matToSurf(zoneMat,mapIndex);
     return (mapIndex == MAP_DOCK || mapIndex == MAP_TOWER) ? SURF_CONCRETE : (mapIndex == MAP_DESERT ? SURF_SAND : SURF_GROUND);
 }
 
@@ -672,7 +670,17 @@ int Game::surfaceAt(const Vec3& hitPos) const {
 
 int Game::stepSoundAt(const Vec3& feet) const {
     { int ws; if (!trav.waters.empty() && trav.waterStepSound(feet, ws)) return ws; }   // traversal.h water plane with its own step sound
-    switch (surfaceKindAt(feet)) {
+    // A nearby wall/crate is not the surface supporting the player's feet.
+    float floorY=-1e9f;int material=-1;
+    auto floor=[&](float y,int mat){if(y<=feet.y+.08f&&y>=feet.y-.28f&&y>=floorY){floorY=y;material=mat<0?MAT_CONCRETE:mat;}};
+    int ids[GATHER_CAP];int n=gatherItems(colGrid,feet.x-.01f,feet.x+.01f,feet.z-.01f,feet.z+.01f,ids,GATHER_CAP);
+    for(int k=0;k<n;k++)if(ids[k]<colGrid.nBoxes){const auto& b=colliders[ids[k]];
+        if(!(b.flags&CF_NO_PLAYER)&&feet.x>=b.mn.x&&feet.x<=b.mx.x&&feet.z>=b.mn.z&&feet.z<=b.mx.z)floor(b.mx.y,b.mat);
+    }else{const auto& r=ramps[ids[k]-colGrid.nBoxes];auto b=r.bounds();
+        if(feet.x>=b.mn.x&&feet.x<=b.mx.x&&feet.z>=b.mn.z&&feet.z<=b.mx.z)floor(r.heightAtAlong(clampf(r.along(feet.x,feet.z),0,r.length())),r.mat);}
+    for(const auto& z:g_surfZones)if(feet.x>=z.x0&&feet.x<=z.x1&&feet.z>=z.z0&&feet.z<=z.z1)floor(z.y,z.mat);
+    int surface=material>=0?matToSurf(material,mapIndex):(mapIndex==MAP_DESERT?SURF_SAND:mapIndex==MAP_DOCK||mapIndex==MAP_TOWER?SURF_CONCRETE:SURF_GROUND);
+    switch (surface) {
         case SURF_METAL:    return SND_STEP_METAL;
         case SURF_WOOD:     return SND_STEP_WOOD;
         case SURF_SAND:     return SND_STEP_SAND;
