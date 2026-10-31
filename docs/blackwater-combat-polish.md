@@ -1,6 +1,6 @@
 # Blackwater encounters, supplies and attacks
 
-This update extends Black Water Quarantine on top of the existing campaign and imported creatures. Ordinary modes keep their directors, weapon rules and character assets. LAN peers must all use protocol 11.
+This update extends Black Water Quarantine on top of the existing campaign and imported creatures. Ordinary modes keep their directors, weapon rules and character assets. LAN peers must all use protocol 13.
 
 ## Encounters
 

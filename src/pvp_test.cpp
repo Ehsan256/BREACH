@@ -18,6 +18,8 @@
 #include "game.h"
 #undef private
 #include "pvp.h"
+int runPvpLifecycleTests(Game&);
+int runPvpHealthTests(Game&);
 
 namespace {
 int s_pass = 0, s_fail = 0;
@@ -350,7 +352,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 11 (campaign attacks, supplies and pose timing; older peers refused)", NET_PROTO == 11);
+        report("NET_PROTO is 13 (PvP recon drone and frag balance; older peers refused)", NET_PROTO == 13);
     }
 
     // ---- real engine line of sight (map 0 geometry)
@@ -407,10 +409,10 @@ int runPvpTests(Game& g) {
         g.pvpHandleKill(2, me, false);
         g.state = ST_DEAD;
         report("kill credit: rival scored, local death counted, kill feed names + team tag", g.pvpm.find(2)->score == 1 && g.pvpm.find(me)->deaths == 1 && !g.hfx.killFeed.empty() && g.hfx.killFeed.front().killer == "RIVAL");
-        for (int i = 0; i < 30; i++) g.pvpUpdate(0.05f);
+        for (int i = 0; i < 30; i++) {g.player.deathTimer+=.05f;g.pvpUpdate(0.05f);}
         report("after the respawn delay the match respawns the local player", g.state == ST_PLAY && g.pvpm.find(me)->alive && g.player.health > 0);
         report("...with protection", g.pvpm.isProtected(me));
-        for (int i = 0; i < 2; i++) { g.pvpm.find(me)->alive = true; g.pvpHandleKill(2, me, false); g.state = ST_DEAD; for (int j = 0; j < 30; j++) g.pvpUpdate(0.05f); }
+        for (int i = 0; i < 2; i++) { g.pvpm.find(me)->alive = true; g.pvpHandleKill(2, me, false); g.state = ST_DEAD;g.player.deathTimer=0; for (int j = 0; j < 30; j++) {g.player.deathTimer+=.05f;g.pvpUpdate(0.05f);} }
         report("score limit ends the match through the Game path", g.pvpm.over && g.pvpm.winnerPlayer == 2);
         PvpSummary s = g.pvpm.summary();
         report("summary headline from the game path", s.headline == "RIVAL WINS", s.headline.c_str());
@@ -437,6 +439,11 @@ int runPvpTests(Game& g) {
         logLine("[pvptest] PERF match tick %.2f us (8 players)", tn);
     }
 
+    report("PvP confirmed feedback regressions",runPvpFeedbackTests()==0);
+    report("PvP visibility and rendered HUD regressions",runPvpVisibilityTests(g)==0);
+    report("PvP lifecycle and sender authority regressions",runPvpLifecycleTests(g)==0);
+    report("PvP authoritative health regressions",runPvpHealthTests(g)==0);
+    report("PvP recon drone and frag regressions",runPvpDroneTests(g)==0);
     logLine("[pvptest] ---- %d pass, %d fail ----", s_pass, s_fail);
     return s_fail;
 }

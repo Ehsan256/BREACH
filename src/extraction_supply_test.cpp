@@ -137,9 +137,10 @@ int runExtractionSupplyNetTests(Game& g) {
     auto check=[&](const char* label,bool ok){ok?passed++:failed++;logLine("[supplynet] %s %s",ok?"PASS":"FAIL",label);};
     logLine("[supplynet] real UDP emergency supply begin");
     auto client=std::make_unique<Game>();Game& c=*client;
-    g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;g.demo=false;g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.extractionStart();g.clearGameplayInput();
+    g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;g.demo=false;g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.clearGameplayInput();
     constexpr int port=25943;
     if(!g.net.host(port,true,g.mapIndex,"SUPPLY_HOST")){check("bind supply integration host",false);return failed;}
+    g.extractionStart();check("supply host installs campaign authority after transport startup",bool(g.net.damageAuthority));
     g.net.setZombieMode(2);c.net.beginJoin(port,"127.0.0.1","SUPPLY_CLIENT");
     auto pump=[&](int ms){DWORD until=GetTickCount()+ms;while((int)(until-GetTickCount())>0){g.net.update(0);c.net.update(0);Sleep(2);}};
     pump(700);check("actual LAN handshake establishes the supply recipient",c.net.status()==NET_READY);

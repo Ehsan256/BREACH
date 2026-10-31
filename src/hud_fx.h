@@ -2,6 +2,7 @@
 // Combat feedback state (hit markers, damage numbers, kill feed, streak banners, scoreboard stats, ...).
 // Behaviour lives in hud_fx.cpp as Game member functions; this header only holds plain data so game.h stays small.
 #include "math.h"
+#include "pvp_feedback.h"
 #include <string>
 #include <vector>
 
@@ -58,6 +59,7 @@ struct HfxSummary {                // end-of-wave card
 };
 
 struct HudFx {
+    PvpKillFeedback pvpKill;
     std::vector<HfxDmgNum> nums;
     std::vector<HfxKillEntry> killFeed; // newest first, max 5
     std::vector<HfxBanner> banners;
