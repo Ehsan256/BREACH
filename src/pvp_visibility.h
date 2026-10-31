@@ -1,0 +1,29 @@
+#pragma once
+#include "math.h"
+#include <vector>
+
+struct WorldBounds;
+struct PvpMatch;
+struct NetPlayer;
+class Game;
+
+bool pvpHudEnabled(bool matchActive,bool networkActive,bool cooperative,bool extraction);
+bool pvpHudFriendly(bool freeForAll,int localTeam,int otherTeam);
+bool pvpWorldMarkerVisible(bool pvp,bool friendly,bool alive,bool present=true);
+Vec2 pvpMapForward(float yaw);
+int pvpMapElevation(float targetY,float localY);
+
+struct PvpMapTransform {
+    float x=0,y=0,size=1,span=1,minX=0,minZ=0,padX=0,padZ=0;
+    Vec2 project(const Vec3& p,bool clamp=true,float margin=6) const;
+};
+PvpMapTransform pvpMapTransform(const WorldBounds& bounds,float x,float y,float size);
+
+struct PvpRadarContact {
+    int id=0;bool friendly=false,heading=false;
+    Vec3 pos;float yaw=0;
+};
+// A LAN match uses its actual human peer list and authoritative match life/team
+// state. Offline fixtures retain match participants without inventing net peers.
+std::vector<PvpRadarContact> pvpRadarContacts(const PvpMatch& match,const std::vector<NetPlayer>& peers,int localId,int localTeam,bool networkActive,bool rawFfa);
+int runPvpVisibilityTests(Game& game);

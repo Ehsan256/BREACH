@@ -1,6 +1,6 @@
 # LAN movement and throwables
 
-All peers must use protocol **11**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use.
+All peers must use protocol **12**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
 
 ## What changed
 

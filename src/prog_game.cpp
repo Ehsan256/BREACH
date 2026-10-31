@@ -93,7 +93,7 @@ void Game::progTick(float dt) {
     if (!net.evKc.empty()) {
         for (auto& ln : net.evKc) {
             int k, v; std::vector<KcSample> s;
-            if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
+            if (kcDecode(ln.c_str(), k, v, s) && v == pvpLocalId() && s.size() >= 2 && (!pvpOn() || (state==ST_DEAD&&player.deathTimer<.75f))) { prt.kcPending = s; prt.kcKiller = k; prt.kcRecvT = prt.clock; }
         }
         net.evKc.clear();
     }

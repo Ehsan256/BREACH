@@ -1,6 +1,6 @@
 # Blackwater Quarantine
 
-Extraction Mode is a separate survival-horror campaign on a 92 by 390 metre map. Select **Extraction Mode** on the main menu, choose a difficulty and weapon, then deploy. For co-op, open Multiplayer, host with **MODE: EXTRACTION MODE**, and have the other players join that lobby. All players must use the same build (wire protocol 11). See [LAN synchronization](lan-synchronization.md) for movement buffering, shared throwables, diagnostics, and network validation.
+Extraction Mode is a separate survival-horror campaign on a 92 by 390 metre map. Select **Extraction Mode** on the main menu, choose a difficulty and weapon, then deploy. For co-op, open Multiplayer, host with **MODE: EXTRACTION MODE**, and have the other players join that lobby. All players must use the same build (wire protocol 12). See [LAN synchronization](lan-synchronization.md) for movement buffering, shared throwables, diagnostics, and network validation.
 
 The team begins at a field radio. Gather within 18 metres and hold **E** at the radio to start. Amber lamps, numbered containment gates and nearby objective markers lead north. Hold **E** at terminals; press **E** to collect nearby supplies. **F** toggles the flashlight; near a downed teammate, holding F revives instead. Existing movement, weapons, operator signature weapons and weapon selection controls remain available.
 
@@ -120,7 +120,7 @@ The native renderer uploads one interpolated vertex buffer per visible creature 
 
 The current [encounter, emergency supply and attack update](blackwater-combat-polish.md) describes pacing, physical emergency crates, colliding poison and distinct boss attack animations, plus its own validation results.
 
-The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 11 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.
+The campaign now uses fixed weapon stats, a limited primary/sidearm/signature issue loadout, finite ammunition allocations, and occasional offscreen support caches. Armories no longer upgrade weapons. Protocol 12 is required for LAN sessions. See [combat balance and ammunition](combat-balance.md) for budgets, replication rules and validation.
 
 ## Presentation and playability polish
 

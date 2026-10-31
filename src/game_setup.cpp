@@ -713,6 +713,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--extraction-nettest")) return runExtractionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--extraction-combat-nettest")) return runExtractionCombatNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
@@ -743,6 +744,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--upgradetest")) return runUpgradeTests(*this) ? 1 : 0;   // headless weapon upgrade test (upgrade_test.cpp)
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
+    if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--nuketowntest")) { extern int runNuketownTests(Game&); return runNuketownTests(*this) ? 1 : 0; }   // ELM COURT checks (nuketown_test.cpp)
     if (cmdline && strstr(cmdline, "--rusttest")) { extern int runRustTests(Game&); return runRustTests(*this) ? 1 : 0; }   // SALT FLAT DERRICK checks (rust_test.cpp)
     if (cmdline && strstr(cmdline, "--standofftest")) { extern int runStandoffTests(Game&); return runStandoffTests(*this) ? 1 : 0; }   // ASHFORD JUNCTION checks (standoff_test.cpp)

@@ -3,7 +3,7 @@
 //
 //   * PvpRules  - the mode data of ONE map (spawn candidate lists, domination points, score / time limits, protection times).
 //                 A map's definition registers it with pvpRegisterRules(mapIndex, rules); pvpRulesForMap(mapIndex) returns nullptr for maps
-//                 without PvP data (all five current maps), which keeps their behaviour identical.
+//                 without authored PvP data; human LAN uses existing spawn points on those maps.
 //   * PvpMatch  - scores, kill credit, spawn protection, respawn queue, domination capture math, end of match, summary card.
 //   * pvpPickSpawn - spawn selection per the map pack ("Spawn selection"): reject enemy line of sight and the danger radius, score the rest
 //                 by distance to enemies / recent history, rotate between near-equal candidates, log + fall back when nothing is safe.
@@ -29,7 +29,7 @@ struct PvpRules {
     int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250 };  // TDM team kills, FFA player kills, DOM team points, SND rounds to win, KC confirms, HP seconds held
     float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600 };  // seconds, <= 0 = no limit
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
-    float respawnDelay = 3.0f;
+    float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
     float losRange = 70.0f;                         // enemy line of sight is only checked inside this distance
     float eyeHeight = 1.6f;
@@ -80,6 +80,12 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 // ---- match
 struct PvpPlayer {
     int id = 0, team = 0;
+    int life = 0, vitalSeq = 0;
+    float health = 100, armor = 0, lastDamage = 99;
+    int lastWorldRequest = 0;
+    float vitalRefresh = 0;
+    int hitFeedbackSeq = 0, regenPerk = 0, perkLife = 0;
+    float regenSendT = 0;
     std::string name;
     bool alive = true, present = true;
     int kills = 0, deaths = 0, score = 0, headshots = 0, shots = 0, hits = 0, objective = 0, teamKills = 0;
@@ -109,15 +115,17 @@ struct PvpSummary {
 };
 
 struct PvpSnapshot {                           // what the host broadcasts ("PV")
+    int epoch = 0, seq = 0;
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
-    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0; };
+    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0; };
     std::vector<Pl> pl;
 };
 
 struct PvpMatch {
+    int epoch = 0;
     const PvpRules* rules = nullptr;
     int mode = PVP_TDM;
     bool active = false, over = false;
@@ -157,11 +165,15 @@ struct PvpMatch {
 
 std::string pvpEncodeState(const PvpSnapshot& s);                               // "PV ..."
 bool pvpDecodeState(const char* line, PvpSnapshot& out);
-std::string pvpEncodeSpawn(int playerId, const PvpSpawn& sp, float protect);   // "PS id x y z yaw protectDeci"
-bool pvpDecodeSpawn(const char* line, int& playerId, PvpSpawn& sp, float& protect);
+std::string pvpEncodeSpawn(int playerId, const PvpSpawn& sp, float protect, int epoch=0, int life=0);
+bool pvpDecodeSpawn(const char* line, int& playerId, PvpSpawn& sp, float& protect, int* epoch=nullptr, int* life=nullptr);
 
-std::string pvpEncodeKill(int killer, int victim, bool head);                  // "PK killer victim head" (kill feed on clients)
-bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head);
+std::string pvpEncodeKill(int killer, int victim, bool head, int epoch=0, int event=0, bool credited=true);
+bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head, int* epoch=nullptr, int* event=nullptr, bool* credited=nullptr);
 
 class Game;
 int runPvpTests(Game& g);                                                // pvp_test.cpp, Breach.exe --pvptest --mute
+int runPvpNetTests(Game& g);
+int runPvpVisibilityTests(Game& g);
+int runPvpFeedbackTests();
+void pvpNativeProbe(Game& g, float dt);

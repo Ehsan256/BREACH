@@ -157,7 +157,7 @@ void Game::deploy() {
     progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     pvpStop();
-    if (gameMode!=MODE_EXTRACTION && (!net.active() || net.isHost()) && pvpRulesForMap(mapIndex) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
+    if (gameMode!=MODE_EXTRACTION && ((!net.active()&&pvpRulesForMap(mapIndex)) || (net.active()&&!net.coop()&&net.isHost())) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -245,6 +245,7 @@ void Game::update(float dt) {
     gameTime += dt;
     deployFade = std::max(0.0f, deployFade - dt);
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
+    if(demo)pvpNativeProbe(*this,dt);
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -925,7 +926,7 @@ void Game::tryFire() {
         bool phead = false;
         if (net.active() && !net.coop()) {
             for (auto& np : net.players()) {
-                if (np.local || !np.alive || np.team == net.myTeam()) continue;
+                if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
                 Vec3 base(np.rx, np.ry, np.rz);
                 AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f)};
                 AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
@@ -942,10 +943,12 @@ void Game::tryFire() {
             end = ro + dir * pt;
             float dmg = def.damage * (phead ? def.headMul : 1.0f) * falloff(pt);
             net.hitPlayer(pi, dmg, phead);
-            addImpact(end, normalize(ro - end), true);
-            hitmarker = 0.18f;
-            hitmarkerHead = phead;
-            hudFxBulletHit();
+            if(!pvpOn()) {
+                addImpact(end, normalize(ro - end), true);
+                hitmarker = 0.18f;
+                hitmarkerHead = phead;
+                hudFxBulletHit();
+            }
         } else if (eh && ei >= 0) {
             end = ro + dir * et;
             const bool isHead = mult > 2.0f, isLimb = mult < 0.9f;
@@ -1386,7 +1389,7 @@ void Game::meleeStrike() {
     if (net.active() && !net.coop()) {      // PvP: a melee swing also hurts the nearest enemy-team player in reach
         int peer = -1; float pd = reach;
         for (auto& np : net.players()) {
-            if (np.local || !np.alive || np.team == net.myTeam()) continue;
+            if (np.local || !np.alive || (!net.ffa()&&np.team == net.myTeam())) continue;
             Vec3 pp(np.rx, np.ry + 1.05f, np.rz), to = pp - ro;
             float d = length(to);
             if (d >= pd || dot(to / std::max(d, 0.001f), f) <= halfCos) continue;
@@ -1396,7 +1399,7 @@ void Game::meleeStrike() {
         if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)) {
             net.hitPlayer(peer, baseDmg * dmgMul, false);
             audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
-            hitmarker = 0.22f; hitmarkerHead = false;
+            if(!pvpOn()){hitmarker = 0.22f; hitmarkerHead = false;}
             if (katana) { katanaChain = (stage + 1) % 3; katanaChainT = 0.75f; }
             return;
         }
@@ -1952,6 +1955,16 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
     if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),dmg,source);return;}
+    if(pvpOn()&&!pvpApplyingVitals) {
+        if(state!=ST_PLAY&&!(state==ST_PAUSE&&net.active()))return;
+        if(!std::isfinite(dmg)||dmg<=0||player.health<=0)return;
+        if(net.active()&&!net.isHost()) {
+            const auto* me=pvpm.find(pvpLocalId());
+            if(me&&me->alive&&me->life==pvpAppliedLife&&!pvpm.isProtected(me->id))
+                net.sendModeInput("MI H "+std::to_string(pvpm.epoch)+" "+std::to_string(pvpAppliedLife)+" "+std::to_string(++pvpDamageRequest)+" "+std::to_string(std::min(dmg,1000.f)));
+        } else pvpDamage(-1,pvpLocalId(),dmg,false,source);
+        return;
+    }
     if ((state != ST_PLAY && !(state==ST_PAUSE && net.active())) || player.health <= 0) return;
     if (spawnShield > 0.0f) return;     // 5 s spawn immunity
     const float raw = dmg;
@@ -1972,6 +1985,12 @@ void Game::damagePlayer(float dmg, const Vec3& source) {
 
 void Game::killPlayer() {
     if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),1000,player.pos);return;}
+    if(pvpOn()&&!pvpApplyingVitals){
+        // Kill volumes historically zeroed local health before this call. The
+        // authority still needs that request and owns the eventual death state.
+        if(const auto* me=pvpm.find(pvpLocalId()))player.health=me->health;
+        damagePlayer(1000,player.pos);return;
+    }
     if (state == ST_DEAD) return;
     player.health = 0;
     player.rootT = 0.0f;
@@ -2167,19 +2186,23 @@ void Game::updatePickups(float dt) {
     for (auto& p : pickups) {
         p.life -= dt;
         p.phase += dt * 2.0f;
+        if(pvpOn()&&p.life<=0)continue;
         if ((p.granted && state == ST_PLAY) || (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= ARMOR_MAX - 0.5f) && pickupNetGate(p))) {
+            if(pvpOn()&&(!net.active()||net.isHost())&&!pvpPickupVitals(pvpLocalId(),p.type,p.armor))continue;
             if (p.type == 3) {
-                player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
+                if(!pvpOn())player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             } else if (p.type == 0) {
                 for (int i = 0; i < WEAPON_COUNT; i++)
                     weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].magSize * 3);
             } else if (p.type == 1) {
-                player.health = std::min(100.0f, player.health + 35.0f);
+                if(!pvpOn())player.health = std::min(100.0f, player.health + 35.0f);
             } else {
                 for (int i = 0; i < WEAPON_COUNT; i++)
                     weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
-                player.health = std::min(100.0f, player.health + 25.0f);
-                if (p.armor > 0.0f) player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
+                if(!pvpOn()) {
+                    player.health = std::min(100.0f, player.health + 25.0f);
+                    if (p.armor > 0.0f) player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
+                }
             }
             p.life = 0;
             hudFxPickup(p.type);

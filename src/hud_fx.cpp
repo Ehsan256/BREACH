@@ -90,6 +90,7 @@ struct HfxText {
 // =====================================================================================================
 void Game::hudFxReset() {
     HudFx& h = hfx;
+    h.pvpKill.reset();
     h.nums.clear();
     h.killFeed.clear();
     h.banners.clear();
@@ -309,9 +310,11 @@ void Game::hudFxPlayerHurt(float dmg, const Vec3& src) {
 
 void Game::hudFxPlayerDied(const std::string& by) {
     HudFx& h = hfx;
+    if(pvpOn())h.pvpKill.breakCombo();
     h.stats.deaths++;
     h.streak = 0;
     h.combo = 0;
+    if(pvpOn())return; // the confirmed PvP kill event already owns this feed entry
     std::string who = by.empty() ? h.lastAttacker : by;
     if (who.empty()) who = "UNKNOWN";
     addKillFeed(who, "YOU", h.lastAttackerWeapon, false, false, true);
@@ -356,6 +359,7 @@ void Game::hudFxPickup(int type) {
 // ---- per-mode regen rule (see tunables). Called every frame from updatePlayer while playing.
 void Game::updateHealthRegen(float dt) {
     if(gameMode==MODE_EXTRACTION)return; // host-owned health, including limited recovery
+    if(pvpOn())return;                  // every PvP participant heals on the host clock
     bool slow = (gameMode == MODE_ZOMBIE && REGEN_SLOW_ZOMBIE) || (gameMode == MODE_SURVIVAL && REGEN_SLOW_SURVIVAL);
     if (slow) {
         if (player.health < REGEN_SLOW_CAP && player.lastDamage > REGEN_SLOW_DELAY)
@@ -371,6 +375,7 @@ void Game::updateHealthRegen(float dt) {
 // =====================================================================================================
 void Game::hudFxUpdate(float dt) {
     HudFx& h = hfx;
+    if(pvpOn())h.pvpKill.update(dt);else h.pvpKill.reset();
 
     // ---- MW4_HUDDBG: fake events so every element can be screenshotted (bit 1 events, 2 scoreboard, 4 wave card, 8 low health, 16 low ammo, 32 empty mag, 128 banners + score pops)
     if (h.dbg < 0) {
@@ -985,6 +990,47 @@ void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
 // =====================================================================================================
 //  PvP (pvp.h): score / timer strip, domination points, end-of-match summary card
 // =====================================================================================================
+void Game::hudFxPvpKill(int eventId,const std::string& victim,bool head,bool credited) {
+    if(!pvpOn()||!hfx.pvpKill.confirm(eventId,victim,head,credited))return;
+    hudFxBulletHit();
+    hudFxHitmarker(head,true);
+    hudFxHitConfirm(head,true,false);
+}
+
+static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const HudLayout& layout,const PvpKillFeedback& kill) {
+    const auto visual=kill.visual();if(visual.alpha<=0)return;
+    const float ui=layout.ui,a=visual.alpha,cx=layout.W*.5f;
+    const float x=cx-198*ui,w=396*ui,h=86*ui;
+    const float y=std::min(layout[HE_BANNER].y,layout[HE_RETICLE].y-109*ui)+visual.slide*ui;
+    const Vec4 red(1.f,.12f,.16f,a),softRed(1.f,.35f,.37f,a);
+    hud.rect(x,y,w,h,Vec4(.035f,.012f,.018f,.74f*a));
+    hud.rect(x,y,3*ui,h,red);
+    // A short sweep, then a quiet underline. It never flashes the whole screen.
+    hud.rect(x+3*ui,y+h-2*ui,(w-3*ui)*(1-.55f*visual.burst),2*ui,Vec4(.85f,.06f,.10f,.62f*a));
+    const float ix=x+38*ui,iy=y+38*ui,s=ui*visual.scale;
+    for(int side:{-1,1})for(int vertical:{-1,1}) {
+        hud.line(ix+side*8*s,iy+vertical*8*s,ix+side*20*s,iy+vertical*20*s,4*s,red);
+        hud.line(ix+side*22*s,iy,ix,iy+vertical*28*s,1.2f*s,Vec4(1,.15f,.20f,.55f*a));
+        if(visual.burst>0) {
+            float spread=26+18*(1-visual.burst);
+            hud.line(ix+side*spread*s,iy+vertical*spread*s,ix+side*(spread+8)*s,iy+vertical*(spread+8)*s,1.6f*s,Vec4(1,.20f,.24f,a*visual.burst));
+        }
+    }
+    if(kill.head) {
+        hud.rect(ix-2*s,iy-2*s,4*s,4*s,Vec4(1,.78f,.75f,a));
+        hud.line(ix-9*s,iy-30*s,ix+9*s,iy-30*s,2*s,softRed);
+    }
+    std::string label=kill.combo==2?"DOUBLE KILL":kill.combo==3?"TRIPLE KILL":kill.combo>3?"MULTI KILL  X"+numS(kill.combo):"CONFIRMED";
+    if(kill.head)label=kill.combo>1?label+" / HEADSHOT":"HEADSHOT";
+    const float tx=x+78*ui,maxWidth=w-92*ui;
+    float labelScale=hudFit(.31f*ui,small.measure(label,.31f*ui),maxWidth);
+    float titleScale=hudFit(.52f*ui,big.measure("ELIMINATED",.52f*ui),maxWidth);
+    float nameScale=hudFit(.40f*ui,small.measure(kill.victim,.40f*ui),maxWidth);
+    hud.text(small,tx,y+5*ui,labelScale,softRed,label);
+    hud.text(big,tx,y+16*ui,titleScale,red,"ELIMINATED");
+    hud.text(small,tx,y+62*ui,nameScale,Vec4(.96f,.93f,.93f,a),kill.victim);
+}
+
 void Game::pvpDrawHud() {
     if (!pvpm.active) return;
     float W = (float)width, H = (float)height, cx = W * 0.5f;
@@ -994,20 +1040,36 @@ void Game::pvpDrawHud() {
     const HudLayout HL = hudLayout(W, H);
     float y0 = HL[HE_STATUS].y;
     int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
+    const PvpPlayer* local = pvpm.find(pvpLocalId());
+    const float stripWidth=340*ui,stripX=cx-stripWidth*.5f;
+    hud.rect(stripX,y0,stripWidth,42*ui,Vec4(.015f,.025f,.035f,.79f));
+    hud.rect(cx-43*ui,y0+5*ui,1*ui,30*ui,Vec4(.55f,.65f,.72f,.18f));
+    hud.rect(cx+43*ui,y0+5*ui,1*ui,30*ui,Vec4(.55f,.65f,.72f,.18f));
+    int own=0,opponent=0;
     if (pvpm.teamMode()) {
-        hud.rect(cx - 130.0f * ui, y0, 260.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
-        hud.rect(cx - 130.0f * ui, y0, 4.0f * ui, 40.0f * ui, pvpTeamColor(0));
-        hud.rect(cx + 126.0f * ui, y0, 4.0f * ui, 40.0f * ui, pvpTeamColor(1));
-        C(cx - 70.0f * ui, y0 + 6.0f * ui, 0.74f * ui, pvpTeamColor(0), numS(pvpm.teamScore[0]));
-        C(cx + 70.0f * ui, y0 + 6.0f * ui, 0.74f * ui, pvpTeamColor(1), numS(pvpm.teamScore[1]));
+        for(int team=0;team<2;team++) {
+            const float tx=cx+(team?106.f:-106.f)*ui;
+            Vec4 color=pvpTeamColor(team);
+            C(tx,y0+2*ui,.28f*ui,color,std::string(pvpTeamName(team))+(local&&local->team==team?" / YOU":""));
+            C(tx,y0+13*ui,.64f*ui,H_WHITE,numS(pvpm.teamScore[team]));
+            float fraction=limit>0?clampf((float)pvpm.teamScore[team]/limit,0,1):0;
+            hud.rect(tx-53*ui,y0+39*ui,106*ui,3*ui,withA(color,.2f));
+            hud.rect(tx-53*ui,y0+39*ui,106*ui*fraction,3*ui,color);
+        }
+        int team=local?clampInt(local->team,0,1):0;own=pvpm.teamScore[team];opponent=pvpm.teamScore[1-team];
     } else {
-        hud.rect(cx - 90.0f * ui, y0, 180.0f * ui, 40.0f * ui, Vec4(0, 0, 0, 0.45f));
-        const PvpPlayer* me = pvpm.find(pvpLocalId());
-        C(cx - 40.0f * ui, y0 + 6.0f * ui, 0.74f * ui, H_ACCENT, numS(me ? me->score : 0));
-        C(cx + 45.0f * ui, y0 + 10.0f * ui, 0.5f * ui, H_DIM, "BEST " + numS(std::max(0, pvpm.leaderScore())));
+        own=local?local->score:0;opponent=0;
+        for(const auto& p:pvpm.pl)if(p.present&&p.id!=pvpLocalId())opponent=std::max(opponent,p.score);
+        C(cx-106*ui,y0+2*ui,.28f*ui,H_ACCENT,"YOU");
+        C(cx-106*ui,y0+13*ui,.64f*ui,H_WHITE,numS(own));
+        C(cx+106*ui,y0+2*ui,.28f*ui,H_DIM,"BEST OPPONENT");
+        C(cx+106*ui,y0+13*ui,.64f*ui,H_WHITE,numS(opponent));
+        if(limit>0)hud.rect(stripX+11*ui,y0+39*ui,106*ui*clampf((float)own/limit,0,1),3*ui,H_ACCENT);
     }
-    C(cx, y0 + 12.0f * ui, 0.5f * ui, H_WHITE, pvpm.rules && pvpm.rules->timeLimit[pvpm.mode] > 0 ? clockS(pvpm.timeLeft) : std::string("--:--"));
-    C(cx, y0 + 44.0f * ui, 0.4f * ui, H_DIM, std::string(PVP_MODE_NAMES[pvpm.mode]) + (limit > 0 ? "   LIMIT " + numS(limit) : std::string()));
+    Vec4 timeColor=pvpm.timeLeft>0&&pvpm.timeLeft<=30?Vec4(1,.40f,.34f,1):H_WHITE;
+    C(cx,y0+5*ui,.52f*ui,timeColor,pvpm.rules&&pvpm.rules->timeLimit[pvpm.mode]>0?clockS(pvpm.timeLeft):std::string("--:--"));
+    C(cx,y0+27*ui,.25f*ui,own>=opponent?Vec4(.60f,.82f,.88f,1):Vec4(.95f,.52f,.45f,1),own==opponent?"TIED":own>opponent?"LEADING":"TRAILING");
+    C(cx,y0+46*ui,.35f*ui,H_DIM,std::string(PVP_MODE_NAMES[pvpm.mode])+(limit>0?"   FIRST TO "+numS(limit):std::string()));
     // domination points
     if (pvpm.mode == PVP_DOM) {
         for (size_t i = 0; i < pvpm.pts.size(); i++) {
@@ -1021,15 +1083,33 @@ void Game::pvpDrawHud() {
             C(px, py + 3.0f * ui, 0.55f * ui, c, std::string(1, (char)('A' + i)));
         }
     }
-    // spawn protection / respawn countdown for the local player
-    if (const PvpPlayer* me = pvpm.find(pvpLocalId())) {
-        if (!me->alive && me->respawnAt >= 0 && !pvpm.over)
-            C(cx, HL[HE_PROMPT].y + 2.0f * ui, 0.6f * ui, H_WHITE, "RESPAWN IN " + numS((int)std::ceil(std::max(0.0f, me->respawnAt - pvpm.t))));
-        else if (pvpm.isProtected(me->id))
-            C(cx, HL[HE_PROMPT].y + 4.0f * ui, 0.42f * ui, Vec4(0.5f, 0.85f, 1.0f, 1.0f), "SPAWN PROTECTION");
+    // Read the host-owned deadline. Reaching zero does not grant a local spawn.
+    float remaining=local&&local->respawnAt>=0?std::max(0.f,local->respawnAt-pvpm.t):-1;
+    if(state==ST_DEAD&&pvpm.mode!=PVP_SND)
+        remaining=std::max(remaining,std::max(0.f,(pvpm.rules?pvpm.rules->respawnDelay:2.f)-player.deathTimer));
+    const auto respawn=pvpRespawnVisual(true,pvpm.over,state==ST_DEAD||(local&&!local->alive),pvpm.mode==PVP_SND,remaining,pvpm.rules?pvpm.rules->respawnDelay:2.f);
+    if(respawn.status!=PVP_RESPAWN_HIDDEN&&state!=ST_PAUSE) {
+        const float rw=340*ui,rh=80*ui,rx=cx-rw*.5f,ry=H*.64f;
+        const Vec4 accent(.96f,.18f,.21f,1);
+        hud.rect(rx,ry,rw,rh,Vec4(.025f,.018f,.025f,.90f));
+        hud.rect(rx,ry,3*ui,rh,accent);
+        if(respawn.status==PVP_RESPAWN_COUNTDOWN) {
+            C(cx-105*ui,ry+14*ui,.90f*ui,accent,numS(respawn.seconds));
+            C(cx+24*ui,ry+14*ui,.42f*ui,H_WHITE,"REDEPLOYING IN");
+            C(cx+24*ui,ry+38*ui,.32f*ui,H_DIM,"AUTOMATIC RESPAWN");
+            hud.rect(rx+18*ui,ry+65*ui,rw-36*ui,3*ui,Vec4(.35f,.38f,.40f,.45f));
+            hud.rect(rx+18*ui,ry+65*ui,(rw-36*ui)*respawn.progress,3*ui,accent);
+        } else {
+            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":respawn.status==PVP_RESPAWN_DEPLOYING?"REDEPLOYING":"AWAITING RESPAWN";
+            C(cx,ry+13*ui,.57f*ui,accent,title);
+            C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":"RETURNING TO THE FIGHT");
+        }
+    } else if(local&&local->alive&&!pvpm.over&&pvpm.isProtected(local->id)) {
+        C(cx,HL[HE_PROMPT].y+4*ui,.40f*ui,Vec4(.5f,.85f,1,1),"SPAWN PROTECTED / FIRING ENDS PROTECTION");
     }
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     modesDrawHud();      // modes_glue.cpp: S&D / KC / HP strip, streaks, perk
+    if(!pvpm.over&&state!=ST_PAUSE)drawPvpElimination(hud,fontBig,fontSmall,HL,hfx.pvpKill);
 }
 
 void Game::pvpDrawSummary() {

@@ -18,6 +18,18 @@ static std::string num(int v) {
 void Game::respawnPlayer() {
     if(gameMode==MODE_EXTRACTION)return;
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
+    if(pvpOn()) {
+        clearGameplayInput();crouchLatch=false;aiming=false;adsT=scopeFade=0;
+        cooking=false;cookT=throwTimer=meleeTimer=lungeT=lungeLeft=0;
+        katanaChain=0;katanaChainT=0;bloom=vmKick=vmFlash=0;
+        player.mantleT=player.mantleCd=0;
+        player.crouched=player.sprinting=player.walking=false;player.onGround=true;
+        player.stamina=1;player.staminaDelay=player.shake=player.landDip=player.landDipV=0;
+        player.eyeV=player.camRoll=player.camBob=player.camStep=player.bobAmt=player.stepDist=0;
+        vmSwayX=vmSwayY=0;wpnMenuOpen=wpnMenuSticky=false;
+        prt.kc.skip();prt.kcPending.clear();prt.kcOffered=false;prt.camOn=false;
+        for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
+    }
     player.health = 100;
     spawnShield = 5.0f;
     player.armor = 0;
@@ -119,7 +131,7 @@ void Game::netHandleEvents() {
     net.evHitBots.clear();
     net.evHitPlayers.clear();
     for (auto& d : net.evDamage) {
-        if(gameMode!=MODE_EXTRACTION)damagePlayer(d.dmg, Vec3(d.sx, 0, d.sz));
+        if(gameMode!=MODE_EXTRACTION&&!pvpOn())damagePlayer(d.dmg, Vec3(d.sx, 0, d.sz));
     }
     net.evDamage.clear();
 }
@@ -148,6 +160,7 @@ void Game::netPickupHost() {
             if (p.netId != c.id || p.life <= 0.0f) continue;
             found = true;
             if (!np || !np->alive || length(Vec3(np->x, np->y + 0.9f, np->z) - p.pos) > 3.2f) break;
+            if(pvpOn()&&!pvpPickupVitals(c.player,p.type,p.armor))break;
             p.life = 0.0f;
             s_pkKnown.erase(std::remove(s_pkKnown.begin(), s_pkKnown.end(), p.netId), s_pkKnown.end());
             net.sendPickupGrant(c.player, p.netId);
@@ -399,6 +412,8 @@ void Game::drawNetPlayers() {
     for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first))it=remoteAnimations.erase(it);else ++it;
     for (auto& p : net.players()) {
         if (p.local) continue;
+        // A first-person replay must not render the operator around its camera.
+        if(pvpOn()&&state==ST_DEAD&&prt.camOn&&prt.kc.active&&p.id==prt.kcKiller)continue;
         Enemy& tmp = remoteAnimations[p.id];
         if(length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8)tmp=Enemy();
         tmp.pos = Vec3(p.rx, p.ry, p.rz);

@@ -372,9 +372,11 @@ int runExtractionNetTests(Game& g) {
     passed=failed=0;logLine("[extractiontest] real UDP loopback host/client begin");
     auto client=std::make_unique<Game>();Game& c=*client;auto third=std::make_unique<Game>();Game& d=*third;
     g.net.leave();g.gameMode=MODE_EXTRACTION;g.mapIndex=mapDefByKey("blackwater")->id;g.difficulty=DIFF_REGULAR;g.demo=false;
-    g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;g.extractionStart();
+    g.buildLevel();g.resetGame();g.curWeapon=0;g.state=ST_PLAY;
     constexpr int port=25938;
     if(!g.net.host(port,true,g.mapIndex,"EX_HOST")){check("bind extraction loopback host",false);return failed;}
+    // Starting transport clears prior-session hooks, as in the real deploy path.
+    g.extractionStart();check("host deployment installs extraction damage authority after network startup",bool(g.net.damageAuthority));
     g.net.setZombieMode(2);c.net.beginJoin(port,"127.0.0.1","EX_CLIENT");
     auto pump=[&](int ms){DWORD until=GetTickCount()+ms;while((int)(until-GetTickCount())>0){g.net.update(0);c.net.update(0);if(d.net.active())d.net.update(0);Sleep(2);}};
     pump(700);check("LAN handshake preserves extraction mode and registry map",c.net.status()==NET_READY&&c.net.zombieMode()==2&&c.net.netMap()==g.mapIndex);
@@ -453,7 +455,9 @@ int runExtractionNetTests(Game& g) {
     c.player.health=100;c.player.armor=0;c.spawnShield=0;c.state=ST_PAUSE;
     g.extractionHitTeam(c.player.pos,2,11,false);for(int i=0;i<15;i++)tick();
     check("host creature damage reaches a paused remote player",c.player.health<100&&c.player.health>0);c.state=ST_PLAY;
-    g.ex.stage=1;g.exSeenStage=1;g.exBudget=0;g.exSpawnT=100;
+    // The director's >90 diagnostic sentinel counts down; leave enough room
+    // for the complete ammo sequence rather than only ten simulated seconds.
+    g.ex.stage=1;g.exSeenStage=1;g.exBudget=0;g.exSpawnT=999;
     auto netInventory=[](const Game& game){std::array<int,WEAPON_COUNT> result{};for(int w=0;w<WEAPON_COUNT;w++)result[w]=game.weapons[w].mag+game.weapons[w].reserve;return result;};
     int hidAmmo=g.net.myId(),cidAmmo=c.net.myId();
     auto hostCacheBefore=netInventory(g),clientCacheBefore=netInventory(c);
@@ -531,6 +535,7 @@ int runExtractionNetTests(Game& g) {
     g.net.sendToPlayer(cidAmmo,replay);g.net.sendToPlayer(cidAmmo,replay);for(int i=0;i<25;i++)tick();
     check("duplicate rare grant packets cannot manufacture any ammunition type",netInventory(c)==beforeRareReplay&&netInventory(c)==g.exAmmo.accounts[cidAmmo].total);
     c.weapons[3].mag=c.weapons[3].reserve=0;for(int i=0;i<25;i++)tick();
+    check("isolated rare pickup race retains two living participants",g.extractionActive(hidAmmo)&&g.extractionActive(cidAmmo)&&g.state==ST_PLAY&&c.state==ST_PLAY);
     supply.id=4;g.exAmmo.supplies.push_back(supply);g.exAmmo.used=4;g.exAmmo.syncT=0;g.keys['E']=c.keys['E']=true;
     for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
     remoteRare=remoteSupply(4);

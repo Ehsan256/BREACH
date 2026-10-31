@@ -79,7 +79,9 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 7 | Blackwater Quarantine | campaign, creature and hazard snapshots |
 | 8 | LAN synchronization | sequenced player motion and host-owned throwables |
 | 9 | Combat and supply update | finite campaign ammo accounts, cumulative grants, corrections and support caches |
-| 10 | Blackwater rescue (current) | authoritative vitals, twenty-second rescue deadlines and finite medicine |
+| 10 | Blackwater rescue | authoritative vitals, twenty-second rescue deadlines and finite medicine |
+| 11 | Blackwater combat | attack events, toxic flights and emergency supply metadata |
+| 12 | PvP combat polish (current) | match/life-bound hits and spawns, authoritative PvP vitals and confirmed feedback |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

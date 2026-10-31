@@ -79,8 +79,10 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 10 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 12 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, human contacts on the minimap, confirmed elimination feedback and multiplayer validation.
 
 ## Assets and licences
 

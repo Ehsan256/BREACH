@@ -138,9 +138,11 @@ int runExtractionCombatTests(Game&) {
 
 int runExtractionCombatNetTests(Game&) {
     CombatChecks test;auto host=std::make_unique<Game>(),client=std::make_unique<Game>();Game& g=*host;Game& c=*client;
-    for(Game* game:{&g,&c}){game->gameMode=MODE_EXTRACTION;game->mapIndex=mapDefByKey("blackwater")->id;game->difficulty=DIFF_REGULAR;game->demo=false;game->buildLevel();game->resetGame();game->state=ST_PLAY;game->extractionStart();}
+    for(Game* game:{&g,&c}){game->gameMode=MODE_EXTRACTION;game->mapIndex=mapDefByKey("blackwater")->id;game->difficulty=DIFF_REGULAR;game->demo=false;game->buildLevel();game->resetGame();game->state=ST_PLAY;}
     constexpr int port=25946;
     if(!g.net.host(port,true,g.mapIndex,"COMBAT_HOST")){test.check("bind real UDP combat host",false);return test.finish("UDP combat");}
+    // Match callbacks belong to this connection, not the prior/offline session.
+    g.extractionStart();test.check("combat host binds extraction damage authority after transport startup",bool(g.net.damageAuthority));
     g.net.setZombieMode(2);c.net.beginJoin(port,"127.0.0.1","COMBAT_CLIENT");
     auto pump=[&](int ms){DWORD end=GetTickCount()+ms;do{g.net.update(0);c.net.update(0);Sleep(2);}while((int)(end-GetTickCount())>0);};
     pump(700);test.check("real UDP handshake selects Blackwater",c.net.status()==NET_READY&&c.net.zombieMode()==2);
