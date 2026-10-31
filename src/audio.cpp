@@ -1,3 +1,4 @@
+#include "unity_presentation.h"
 // Audio system: layered offline synthesis (several variations per SoundId), a resampling
 // mixer with per-voice lowpass, 3D positioning, voice limiting, ambient ducking and a master
 // soft limiter. Recordings replace supported sounds and the Blackwater score;
@@ -1327,7 +1328,7 @@ struct RecordedScore {
         GetModuleFileNameA(nullptr, exe, MAX_PATH);
         std::string dir(exe); size_t slash = dir.find_last_of("\\/");
         dir = slash == std::string::npos ? "" : dir.substr(0, slash+1);
-        const std::string roots[] = {dir+"assets/extraction/audio/", dir+"../assets/extraction/audio/",
+        const std::string roots[] = {unityAssetPath("extraction/audio/"),dir+"assets/extraction/audio/", dir+"../assets/extraction/audio/",
                                      "assets/extraction/audio/", "../assets/extraction/audio/"};
         const char* names[] = {"factory.wav", "insistent.wav", "caverns.wav"};
         for (int t=0; t<TRACKS; ++t) for (const auto& root:roots)
@@ -1652,7 +1653,7 @@ static const std::string& sfxRoot() {
         size_t sl = exeDir.find_last_of("\\/");
         exeDir = (sl == std::string::npos) ? "" : exeDir.substr(0, sl + 1);
     }
-    const std::string cands[] = { exeDir + "assets\\sfx\\", exeDir + "..\\assets\\sfx\\", "assets\\sfx\\", "..\\assets\\sfx\\" };
+    const std::string cands[] = { unityAssetPath("sfx/"), exeDir + "assets\\sfx\\", exeDir + "..\\assets\\sfx\\", "assets\\sfx\\", "..\\assets\\sfx\\" };
     for (const auto& c : cands) if (dirExists(c)) { root = c; break; }
     return root;
 }

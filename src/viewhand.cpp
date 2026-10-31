@@ -31,6 +31,7 @@ const float THUMB_LEN[3] = {0.040f, 0.034f, 0.028f};     // metacarpal, proximal
 const Vec3 THUMB_BASE(0.036f, 0.014f, 0.0f);
 
 struct SideData {
+    std::vector<uint32_t> indices;
     std::vector<Vertex> rest;
     std::vector<uint8_t> b0, b1;
     std::vector<float> w1;          // weight of the second bone (the first gets 1 - w1)
@@ -38,7 +39,7 @@ struct SideData {
     Mesh mesh;
 };
 SideData g_side[2];
-struct ArmMesh { Mesh mesh; std::vector<Vertex> rest, out; };
+struct ArmMesh { std::vector<uint32_t> indices;Mesh mesh; std::vector<Vertex> rest, out; };
 ArmMesh g_arm[2];
 GLuint g_gloveTex = 0;
 Mat4 g_invBind[2][NBONES];
@@ -248,6 +249,7 @@ void buildSide(int side) {
     for (int d = 0; d < 4; d++) digitLoft(B_INDEX + d * 3, DIGITS[d].len, DIGITS[d].rad, Brest[B_INDEX + d * 3], 1.0f, 0.93f, 1.0f);
     digitLoft(B_THUMB, THUMB_LEN, 0.0115f, Brest[B_THUMB], 1.05f, 1.0f, 1.0f);
 
+    S.indices = mb.indices;
     S.rest = mb.vertices;
     S.out = mb.vertices;
     logLine("hand glove side %d: %d verts, %d tris", side, (int)mb.vertices.size(), (int)mb.indices.size() / 3);
@@ -300,7 +302,7 @@ void ViewHands::build() {
             rings.push_back(v);
         }
         loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,true,true);
-        g_arm[side].rest=mb.vertices;g_arm[side].out=mb.vertices;g_arm[side].mesh=mb.build();
+        g_arm[side].indices=mb.indices;g_arm[side].rest=mb.vertices;g_arm[side].out=mb.vertices;g_arm[side].mesh=mb.build();
     }
 }
 
@@ -313,7 +315,7 @@ void ViewHands::destroy() {
 void ViewHands::pose(int side, const HandPose& p) {
     if (!built) build();
     SideData& S = g_side[side];
-    if (!S.mesh.vbo) return;
+
     Mat4 B[NBONES], K[NBONES];
     computeBones(side, p, B);
     for (int b = 0; b < NBONES; b++) K[b] = B[b] * g_invBind[side][b];
@@ -334,6 +336,7 @@ void ViewHands::pose(int side, const HandPose& p) {
         S.out[i].uv = S.rest[i].uv;
         S.out[i].color = S.rest[i].color;
     }
+    if(!S.mesh.vbo)return;
     glBindBuffer(GL_ARRAY_BUFFER, S.mesh.vbo);
     glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(n * sizeof(Vertex)), S.out.data());
 }
@@ -359,7 +362,7 @@ ViewArmRig solveViewArm(int side,const Mat4& hand) {
     return r;
 }
 void ViewHands::poseArm(int side,const Mat4& hand) {
-    ArmMesh& a=g_arm[side];if(!a.mesh.vbo)return;
+    ArmMesh& a=g_arm[side];
     auto r=solveViewArm(side,hand);float scale=r.forearm/.30f;
     Vec3 fy=normalize(r.wrist-r.elbow),uy=normalize(r.elbow-r.shoulder);
     Vec3 ref=normalize(hand.transformDir({0,0,1}));
@@ -379,6 +382,13 @@ void ViewHands::poseArm(int side,const Mat4& hand) {
         a.out[i].pos=lerp(pos,hand.transformPoint(v.pos),wrist);
         a.out[i].normal=normalize(lerp(normal,hand.transformDir(v.normal),wrist));
     }
+    if(!a.mesh.vbo)return;
     glBindBuffer(GL_ARRAY_BUFFER,a.mesh.vbo);
     glBufferSubData(GL_ARRAY_BUFFER,0,(GLsizeiptr)(a.out.size()*sizeof(Vertex)),a.out.data());
+}
+
+bool unityHandMesh(int id,const Vertex*& v,int& nv,const uint32_t*& indices,int& ni) {
+ int side=(-id-1)/2;bool arm=(-id-1)%2;if(side<0||side>1)return false;
+ if(arm){v=g_arm[side].out.data();nv=(int)g_arm[side].out.size();indices=g_arm[side].indices.data();ni=(int)g_arm[side].indices.size();}
+ else{v=g_side[side].out.data();nv=(int)g_side[side].out.size();indices=g_side[side].indices.data();ni=(int)g_side[side].indices.size();}return nv>0&&ni>0;
 }

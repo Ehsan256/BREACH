@@ -1,4 +1,5 @@
 #include "game.h"
+#include "unity_presentation.h"
 #include <sstream>
 #include <fstream>
 #include <algorithm>
@@ -193,7 +194,7 @@ void Game::extractionAmmoReset() {
     exAmmo=ExAmmoState();exAmmo.random=(unsigned)ex.epoch^0x58414d4du;
     exAmmo.rules=exAmmoDefaultLootRules();
     if(!net.active()||net.isHost()) {
-        std::ifstream file("assets/extraction/ammo_loot.cfg");if(!file)file.open("../assets/extraction/ammo_loot.cfg");
+        std::ifstream file(unityAssetPath("extraction/ammo_loot.cfg"));if(!file){file.clear();file.open("assets/extraction/ammo_loot.cfg");}if(!file){file.clear();file.open("../assets/extraction/ammo_loot.cfg");}
         std::string line;while(std::getline(file,line))exAmmoLootConfigLine(exAmmo.rules,line);
     }
     ExAmmoAccount a;exAmmoIssue(a,curWeapon,signatureWeapon(g_set.skin));

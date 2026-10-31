@@ -1,0 +1,15 @@
+{
+  "asset": "Planks023A",
+  "resolution": "2K",
+  "license": "CC0-1.0",
+  "source": "https://ambientcg.com/a/Planks023A",
+  "download": "https://ambientcg.com/get?file=Planks023A_2K-JPG.zip",
+  "sha256": {
+    "color.jpg": "edc1e250052d9b2fd8acae0fd530531597740399ffb848836525b7c982298778",
+    "normal.jpg": "a6f650f168a560a4592ddee4d296ee24d94a0975be824eb07cd42f4ec15fdbb8",
+    "rough.jpg": "c66ac4111ff3dbf6e8532874d674044043aa9b2fbf2ed6a3308243f2854b3d61",
+    "ao.jpg": "3a5654d0bd833f6e65d89c5478eb92eda107135ae9422f8afc2d02cb24315313",
+    "height.jpg": "8d869de290bd0864da7856532b9fb86034dc067e9bfe96268717811a0bb8b057",
+    "metallic.jpg": "634fa7df8e5422377a731631a68b00c7d24b7c51826d7c94d2a4eebf6bec80f2"
+  }
+}

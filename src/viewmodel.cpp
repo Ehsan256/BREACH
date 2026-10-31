@@ -660,6 +660,21 @@ HandPose leftFingerPose(int wi, const WeaponState& w, bool trackOn, float relax)
 
 } // namespace
 
+// CPU-only presentation export. Rest transforms come from the same geometry data
+// used by the live native viewmodel, not a second set of measured mount points.
+void unityWeaponRestParts(int w, MeshBuilder& action, MeshBuilder& mag, Vec3& actionPos, Vec3& magPos, float& magTilt) {
+    const Geo& geo = geoFor(w);
+    if (w != 7) buildViewMag(action, w); // MP7 extra is transparent optic glass, not a moving opaque part
+    actionPos = Vec3();
+    if (w == 2) actionPos = Vec3(0,0,-.70f);
+    if (w == 3) actionPos = Vec3(0,.022f,-.50f);
+    if (w == 5) actionPos = Vec3(0,0,-.62f);
+    if (w == 6) actionPos = Vec3(0,.004f,-.52f);
+    magPos = geo.seat; magTilt = geo.seatTilt;
+    if (geo.hasMag && !geo.roundsMag) buildViewMagazine(mag,w);
+}
+
+
 // ====================================================================================================
 //  Game methods
 // ====================================================================================================
@@ -1884,3 +1899,13 @@ void Game::drawAttachments(const Mat4& model) {
     if (w.suppressor && weaponCanSuppress(wi))
         part(vm.attSupp, model * Mat4::translation(vm.attMuzzleP[wi]), 0.40f);
 }
+
+// Uses the same winning hand poses as the native draw path (throw/knife/reload).
+bool unityPoseHand(int side,Mat4& glove) {
+ if(side<0||side>1)return false;
+ const HandDraw& hand=side==0?(g_throwHand.on?g_throwHand:g_knifeHand.on?g_knifeHand:g_hd[0]):(g_throwHandL.on?g_throwHandL:g_hd[1]);
+ if(!hand.on)return false;
+ g_viewHands.build();g_viewHands.pose(side,hand.pose);g_viewHands.poseArm(side,hand.glove);glove=hand.glove;return true;
+}
+
+bool unityHeldProp(int kind,Mat4& matrix){if(kind==0&&g_grenOn){matrix=g_grenM;return true;}if(kind==1&&g_pinOn){matrix=g_pinM;return true;}return false;}

@@ -1,6 +1,7 @@
-﻿# BREACH to Unity 6 LTS + URP: audit and migration plan
+ï»؟# BREACH to Unity 6 LTS + URP: audit and migration plan
 
-Status: Phase 1 deliverable (audit + plan). No gameplay code changed.
+Status: map export/import complete; Phase 3 native practice/weapon presentation prototype implemented.
+The original audit below is retained as historical context. Full gameplay presentation remains pending.
 Branch: `feature/unity-urp-migration`. `main` untouched.
 Date: 2026-10-31.
 
@@ -23,8 +24,8 @@ Date: 2026-10-31.
 - The dev/target machine is an **i5-12400 + Intel UHD Graphics 730** at 1366x768
   (runs the current renderer at 1080p, ~9-13 ms). It is exactly the hardware class the
   new pipeline must be validated on.
-- Unity is **not installed** on this machine (no Unity Hub, no editor, no licence).
-  Phases 2+ need it installed before anything can be created, opened or profiled.
+- Unity 6000.3.27f2 is installed at `D:\Unity\Editor\Editor`; batch-mode import,
+  rendering and validation are available. The original audit predated installation.
 
 ---
 
@@ -313,7 +314,7 @@ Low (it costs CPU/VRAM on weak iGPUs), SRP Batcher always on.
 | MSAA / AA | FXAA + scale | FXAA | MSAA 2x + FXAA |
 | Vegetation distance | 30 m | 60 m | 100 m |
 | Grass | off | 20 m, 150/m2 | 40 m, 300/m2 |
-| LOD bias | 2.0 | 1.2 | 0.8 |
+| LOD bias | 0.8 | 1.2 | 2.0 |
 | Texture size | 512 world, 1K chars | 1K world, 2K chars | 2K world, 4K chars |
 | Streaming | on, 128 MB budget | 256 MB | 512 MB |
 | Distance culling | 90 m props | 150 m | 250 m |
@@ -437,9 +438,8 @@ numbers, known limitations, and a "how to add a map" guide that mirrors today's
    repository.
 6. **Audio**: keep the native mixer (recommended for parity) or move SFX to Unity.
 
-Resolved so far: #1 Unity 6.3 LTS (6000.3.27f2), #5 unity/ inside this repo.
-#2 pending: the user asked for a full move to Unity (all systems, audio too), which
-is a different programme from the hybrid; see section 10.
+Resolved: #1 Unity 6.3 LTS (6000.3.27f2), #5 unity/ inside this repo.
+#2 confirmed by the user on 2026-10-31: keep C++ gameplay and use Unity for rendering.
 
 ---
 
@@ -457,8 +457,224 @@ is a different programme from the hybrid; see section 10.
 - All 23 maps export; 17 data-driven maps carry full item lists (575 items / 893
   colliders on Standoff), the 5 legacy builders export colliders + spawns + lighting
   only (street: 489 colliders, 12 lamps) until Phase 6 captures their meshes.
-- Unity side scaffolded: unity/ProjectSettings/ProjectVersion.txt (6000.3.27f2),
-  unity/Packages/manifest.json (URP 17.3.0, Input System 1.20.1, Addressables
-  2.10.3), BREACH > Import Map Data (JSON) scene builder, BREACH > Project Setup
-  (layers, linear colour, quality tiers, URP asset).
-- Editor installed at D:\Unity\Editor\Editor; licence activation still required.
+- Editor installed at D:\Unity\Editor\Editor; licence activated (batch mode runs).
+
+### Phase 2 continued - visual mesh export + first rendered scenes (done)
+
+- src/geo_export.cpp now also writes `meshes/<key>.bmesh` per map: the exact triangles
+  the native renderer draws, streamed per material (pos/normal/uv/colour, "BMESH1").
+  LevelKit::finish captures its CPU vertex/index buffers into g_geoMeshCapture only
+  while the exporter runs, so normal play copies nothing. All 23 maps export meshes
+  (street 90.9K tris, blackwater 125.7K tris); the mesh reference lives in both the
+  map JSON and index.json.
+- Unity: BMeshImporter.cs reads the format (winding reversed for Unity's clockwise
+  front faces, positions/normals/uvs/colours verbatim); GeoMapImporter builds a
+  VisualMesh object per material and only falls back to JSON primitives when no bmesh
+  is present. Mesh assets go to Assets/Breach/Art/Meshes/<key>/<mat>.asset and are
+  overwritten in place so their .meta GUIDs stay stable across re-imports.
+- Git policy for regenerable data: .bmesh files and the imported mesh .asset payloads
+  are gitignored; committed are the JSONs, the .meta files (stable GUIDs) and the
+  generated scenes. After a clone: run --exportgeo then Import Map Data.
+- Fixed a compile error in BreachProjectSetup.cs (GraphicsSettings needs the
+  UnityEngine.Rendering namespace on Unity 6.3) and ran the project setup headlessly:
+  URP asset assigned, linear colour, quality tiers, GameplayCollision layer.
+- Verified end to end in batch mode: import writes 23/23 scenes from captured
+  geometry; BatchShot.RenderMap renders from the player spawn (unity/Shots/street.png,
+  standoff.png) and shows the maps correctly lit - this was the first time the Unity
+  project has produced images.
+
+
+### Phase 3 - handoff review and native traversal prototype
+
+- Confirmed hybrid architecture with the user: C++ gameplay, Unity rendering.
+- Fixed dropped LAN/enemy spawn arrays: the exported JSON uses nested arrays,
+  unsupported by JsonUtility; the importer now uses the pinned Unity Newtonsoft package.
+- Converted native right-handed coordinates to Unity by reflecting Z consistently in
+  meshes, spawns, colliders, lights and camera snapshots; reversed triangle winding.
+  This fixes back-facing geometry and sideways camera/movement disagreement.
+- Moved GizmoMarker into a matching runtime script file so scene references survive
+  serialization and player builds. Disabled visual bounds and metadata kill colliders.
+- Removed duplicate ramp visuals when captured meshes are present. Mesh asset updates
+  now preserve existing objects/GUIDs. Missing declared meshes and partial imports fail.
+- Replaced the shared pipeline with Low/Medium/High URP assets; setup repairs assignments
+  when rerun. Rendering settings live in URP rather than only built-in quality fields.
+- Added `src/unity_preview.h/.cpp`: versioned POD C ABI, single-session lifecycle, bounded
+  120 Hz accumulator, buffered input edges and mouse deltas, camera/player snapshots.
+  It invokes existing native player traversal and collision without opening a window,
+  creating a GL context, running the native menu, or writing progression.
+- Added NativeWalkthrough to imported scenes. It reads Unity Input System devices and
+  renders the native camera; focus loss/Esc releases the cursor and freezes simulation.
+- `build-unity-preview.ps1` builds, exports, installs the plugin, and optionally imports
+  and checks scenes. Runtime DLL and mesh payloads remain generated artifacts.
+- Added MigrationChecks for real serialized scenes/quality settings and actual C# P/Invoke
+  bridge validation. See unity/README.md for batch commands.
+
+Remaining Phase 3 work: a dedicated simulation-only build that removes renderer links;
+full sim tick/lifecycle (this prototype runs traversal only); actor/viewmodel snapshots,
+combat/FX/audio events, HUD and LAN integration. Materials still need native vertex tint
+and PBR texture presentation. Performance on UHD 730 has not been measured in Unity.
+
+Validation performed after the handoff changes:
+
+- Native rebuild completed; `Breach.exe --alltests --mute` reports **16/16 suites
+  passing** (the current runner count, rather than the earlier audit estimate).
+- All 23 scenes imported and reopened successfully with correct spawn counts,
+  mesh triangle counts, valid runtime script references and separate quality assets.
+- Actual Unity C# P/Invoke checks passed; a Play Mode smoke check verified camera
+  startup at the native spawn and native session cleanup after stopping Play Mode.
+- Additional native DLL checks passed for all 23 maps, jump/crouch, sub-tick mouse
+  buffering, and identical one-second movement results at 60/120/144/240 input fps.
+- Street screenshot rerendered and inspected after coordinate/winding correction.
+- Unity's editor SearchDatabase throws an unrelated startup exception in batch Play
+  Mode on this machine; the smoke check excludes that exact editor-only stack.
+  Runtime errors still fail the check. No standalone player build or GPU profiling yet.
+
+
+### Visual upgrade pass - environments and native weapon presentation
+
+User direction: migrate and upgrade the complete visual layer, including guns,
+characters and all other visible content. Use both PBR surface depth and selective
+modeled geometry; keep C++ gameplay authoritative. This is the target scope, not a
+claim that the full migration is complete.
+
+Implemented this pass:
+
+- Six original ambientCG surface families fetched at 2K with color, OpenGL normals,
+  real displacement/height, roughness, optional AO/metalness and source provenance.
+- Unity imports use correct color/data spaces, repeat/mips/streaming, compressed
+  textures and packed metallic/smoothness masks. Dielectrics stay nonmetallic.
+- URP Lit-derived forward shader preserves vertex tint/AO and supports PBR normal
+  and parallax shading. Mesh tangents are regenerated from the converted geometry.
+- All 23 maps receive selective 3D wall coping/plinths/pilasters and ground stones;
+  no gameplay colliders added. 121,708 extra triangles across all maps, bounded below
+  20,000 per map. Native collision remains unchanged.
+- `--exportgeo` also exports all 14 weapon bodies, actions and seated magazines.
+  Rest transforms come from native viewmodel geometry; assets keep moving parts
+  separate. Eight 1K PBR finish families replace plain weapon surfaces in Unity.
+- Additional POD weapon snapshot channel carries native viewmodel/magazine matrices,
+  action motion, ADS, muzzle position and ammo. The original traversal ABI stays intact.
+- Practice preview now invokes native player/weapon/grenade/FX/timer updates, without
+  enemy spawning, networking, native rendering or profile writes. Unity displays the
+  native weapon/magazine/action poses in a URP overlay camera. Input includes native
+  fire/aim/reload/inspect and selection of all 14 weapons.
+
+The complete game is still unfinished: articulated hands, creature/operator visuals
+and animation, enemy/game-mode presentation, impacts/tracers/muzzle effects, scopes,
+water/weather/sky/post, complete HUD/menus, audio events, LAN/client lifecycle,
+standalone build and profiling remain. Some weapon accessories (optic glass,
+Bastion lid animation, rotary-barrel spin) also need their own presentation channels.
+See unity/README.md for regeneration and verification commands.
+
+Visual/weapon validation results:
+
+- All 23 serialized scenes pass map/spawn/mesh/quality checks with the new material
+  and detail import pipeline. Source geometry triangle counts are checked separately
+  from new decorative meshes.
+- Six 2K PBR sets pass map assignment, data/color-space, normal import, height,
+  roughness inversion, dielectric metallic-mask and shader compilation checks.
+- All 14 prefabs were rendered and validated for scale, material maps and tangents.
+- Actual C# P/Invoke tests pass firing/ammo for 13 guns, katana selection/pose,
+  reload ammo conservation, ADS, all 14 selections and snapshot ABI/bounds checks.
+- Play Mode starts the native weapon/camera, renders the complete camera stack to
+  `unity/Shots/street-first-person.png`, and releases the native session on stop.
+- The native `--alltests --mute` runner passes 16/16 suites after the final native
+  changes. One run exceeded the soak test's CPU-time threshold during concurrent
+  Unity asset processing; the isolated rerun passed without changing test limits.
+- Runtime camera stack uses FXAA; quality tiers enable texture anisotropic filtering
+  to improve ground detail at grazing angles. No Unity GPU profiling or standalone
+  player build has been performed yet.
+
+### Native gameplay client and authored geometry pass
+
+The latest client advances the full native game update at 120 Hz. C++ remains
+responsible for combat, enemies, collision, pickups, upgrades and networking.
+Unity now consumes separate actor, hand, effect, HUD and audio channels rather
+than calling the OpenGL renderer. The reference executable is kept separate:
+`build-unity-preview.ps1` uses `build_unity` so an already running native game does
+not lock the Unity build output.
+
+Implemented:
+
+- CPU skeletal hand/sleeve poses, including reload, knife and grenade poses.
+- Native enemy/operator parts, anatomical operator heads, remote player animation,
+  and the existing nine imported creature variants, with Unity materials.
+- Grenades, pins, knives, casings, pickups and enemy projectile meshes.
+- Native particle/decal snapshots presented with Unity particle systems and tracers.
+- Native stereo 44.1 kHz mixing played through a streaming Unity AudioSource,
+  including existing sampled effects, procedural effects, music and remote footsteps.
+- Session menu and HUD: health/armor/ammo, wave/enemy/score, native feeds/objectives,
+  hit/damage/flash feedback, grenade stocks, death/match state, native upgrade shop,
+  map/mode/difficulty/operator selection, settings and LAN host/join/leave/scoreboard.
+- Native LAN session kept alive across host-directed scene changes; native settings,
+  input and upgrade commands remain authoritative.
+- Semantic vehicle/building records in map exports. Passenger sedans use an authored
+  CC-BY 4.0 glTF car; attribution and derivative hashes accompany the model. Other
+  vehicle types retain their source geometry until appropriate models are added.
+- Modeled window/sill/floor-band/roof-service additions for eligible background
+  buildings, retaining native collision and map layout.
+- Native assets copied into StreamingAssets for the Unity client; extraction rule
+  files now also respect the configured native asset root.
+- Fixed a pre-existing missing opening brace in the exported map index, found by
+  the new runtime map-selection menu.
+
+Verification includes `tools/test_unity_client.py`: native ABI sizes, finite indexed
+actor/hand/creature geometry, survival/zombie spawning, finite nonzero stereo PCM,
+firing FX, and two independent loopback LAN processes with remote player draws.
+The Unity Play Mode check also exercises survival actor submissions and produces
+practice, survival and session-menu captures. Use `ClientBuild.Windows` for a local
+Windows Mono development build; it restores the project's previous scripting backend.
+A development player launched with `--capture-client` saves offscreen camera-stack menu
+and HUD images beside its executable and exits after the check.
+
+Still unfinished: matching authored models for trucks/vans/jeeps and remaining
+props; a complete authored environment/character/weapon art replacement; full
+legacy profile/loadout/class/tutorial menus and persistence; voice capture/PTT;
+scopes/optic glass and remaining weapon-specific accessories; extraction mission
+setpiece visuals; water/weather/sky and final lighting/post; gamepad presentation;
+final LAN validation across physical machines; and GPU profiling/optimization.
+These additions do not mean the complete game migration or graphics upgrade is done.
+
+Final validation for this pass (2026-10-31):
+
+- All 23 serialized map scenes pass migration checks after regeneration.
+- Six world PBR sets, all map tangent bases, decorative budgets and sedan LOD
+  reductions pass visual checks. All 14 weapon prefab render checks pass.
+- Actual C# native weapon checks and Play Mode startup/survival/teardown pass.
+  Survival produced 106 actor draw submissions plus four hand/sleeve submissions.
+- The Windows Mono development client builds successfully (~1.29 GB) and its
+  offscreen player check exits 0 with visible HUD and session-menu images. Hidden
+  window/backbuffer captures were black; verification now uses explicit URP camera
+  stack rendering, emits UI geometry and rejects empty images. HUD uses its own
+  orthographic overlay projection to stay centered independently of native FOV/ADS.
+- Car transmission receives an explicit tinted URP glass material so the authored
+  cabin remains visible. High-detail sedans retain compact native distance LODs.
+  Facade skins cover old window quads before placing the new window assemblies.
+- The final native `--alltests --mute` run passes all 16 suites after resetting the
+  music director's static cache for a fresh Unity-owned Game/mixer session.
+- `tools/test_unity_client.py` passes against the copied StreamingAssets payload:
+  practice/survival/zombie geometry, nine creature assets, PCM/FX, and two loopback
+  peers with two players and 38 remote actor submissions on each peer.
+- `git diff --check` passes. The running reference game was not terminated.
+
+Review `build_unity_player/BreachUnity.exe` from the repository root. Asset and
+shader notices are shipped beside it in ThirdPartyNotices.txt and Licenses/.
+Current captures include street-pbr.png, street-authored-car.png,
+street-first-person.png, street-survival.png and street-session-menu.png under
+unity/Shots. Physical-machine LAN and GPU performance remain unverified.
+
+### Menu input fix
+
+The initial player enabled only the old Unity input backend (`activeInputHandler: 0`),
+while runtime controls and the UI module use the new Input System. Rendering checks
+did not catch that input configuration mismatch. The project now enables the new
+backend (`1`), and both project setup and Windows builds enforce this setting.
+
+The development-player check now queues mouse/keyboard device events through the
+real input module: open the mode dropdown, select Survival, click Deploy, verify
+native Survival starts, reopen the menu with Escape, and drag a settings slider.
+It also verifies pointer raycasts reach the intended controls and fails if the
+player was compiled without ENABLE_INPUT_SYSTEM. It does not invoke button callbacks
+directly. The rebuilt player passes in batch and desktop modes; desktop mode also
+registers the physical Keyboard and Mouse devices. Settings changed by the check
+are restored afterward. Logs: unity/menu-interaction.log and
+unity/menu-desktop-input.log. No native gameplay code changed for this fix.

@@ -257,3 +257,10 @@ void drawSignatureWorldMesh(int op,int slot) {
     }
     mesh[op][slot].draw();
 }
+
+bool unitySignatureMesh(int id,const Vertex*& vertices,int& nv,const uint32_t*& indices,int& ni) {
+ static MeshBuilder builders[SIGNATURE_COUNT][VMM_COUNT];static bool ready[SIGNATURE_COUNT]{};
+ int op=(id-SIGNATURE_WORLD_ID)/3,slot=(id-SIGNATURE_WORLD_ID)%3;if(op<0||op>=SIGNATURE_COUNT)return false;
+ if(!ready[op]){buildSignatureComplete(signatureWeapon(op),builders[op]);ready[op]=true;}
+ auto& b=builders[op][slot];vertices=b.vertices.data();nv=(int)b.vertices.size();indices=b.indices.data();ni=(int)b.indices.size();return nv>0&&ni>0;
+}

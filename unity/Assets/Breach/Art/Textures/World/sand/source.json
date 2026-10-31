@@ -1,0 +1,14 @@
+{
+  "asset": "Fabric066",
+  "resolution": "2K",
+  "license": "CC0-1.0",
+  "source": "https://ambientcg.com/a/Fabric066",
+  "download": "https://ambientcg.com/get?file=Fabric066_2K-JPG.zip",
+  "sha256": {
+    "color.jpg": "2ba824b87d5bb850ffaf57f12ab51cd6a8d35f8489d8e1efb4735c1e04d97657",
+    "normal.jpg": "b724eeb4a642a16acd8a923b3f9236dbcec182d02e45d4b4206ada691ffab5b5",
+    "rough.jpg": "75a5d49541674b28e3269105ab0b34f4fb9cf9509c98c0b9d2a0c6045ea41a5f",
+    "ao.jpg": "1f85bb2cde688c2989615c3e3415ce91303c8c21dabd4cc39253529d20ab0350",
+    "height.jpg": "c8b28d8dfb66fd99b24611c0bd1b3768c373d8472f620126bcafd3953414faaf"
+  }
+}

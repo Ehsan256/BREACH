@@ -1,4 +1,5 @@
 #include "game.h"
+#include "unity_presentation.h"
 #include <fstream>
 #include <sstream>
 #include <algorithm>
@@ -25,7 +26,7 @@ bool Game::extractionActive(int id) const {
 void Game::extractionLifeReset() {
     exLife=ExLifeState();
     if(!exSessionToken)exSessionToken=(GetTickCount64()<<24)^((unsigned long long)GetCurrentProcessId()<<8)^(uintptr_t)this;
-    std::ifstream file("assets/extraction/survival.cfg");if(!file)file.open("../assets/extraction/survival.cfg");
+    std::ifstream file(unityAssetPath("extraction/survival.cfg"));if(!file){file.clear();file.open("assets/extraction/survival.cfg");}if(!file){file.clear();file.open("../assets/extraction/survival.cfg");}
     std::string line;while(std::getline(file,line)) {
         std::istringstream in(line);std::string k;float v;if(!(in>>k>>v)||!std::isfinite(v))continue;
         auto& r=exLife.rules;

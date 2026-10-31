@@ -1,0 +1,11 @@
+{
+  "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+  "credit": "Car Concept by Eric Chadwick, 2024 Darmstadt Graphics Group GmbH",
+  "license": "CC-BY-4.0",
+  "modifications": [
+    "Removed plate and sidewall logo materials and unused embedded images",
+    "Muted paint colour for the game environment"
+  ],
+  "source_sha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+  "derivative_sha256": "cc317616ae4e5f724b8394c7ce6a83a705baa07b2af1ab32063f7ec3d250a7ed"
+}

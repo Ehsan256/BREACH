@@ -1,0 +1,553 @@
+{
+  "schema_version": 1,
+  "description": "Verified redistributable Blackwater creature source and runtime asset provenance. Runtime paths are relative to this directory; original_geometry_files.file and textures.source are relative to the ignored build_assets_research directory at repository root. Tool paths are relative to the repository root. Original archives are external authoring inputs.",
+  "sources": [
+    {
+      "id": "horror_game_monster",
+      "title": "3D Horror Game Monster",
+      "creator": "City Building Game Art / HorrorGameMaker.com",
+      "attribution": "HorrorGameMaker.com",
+      "license": "CC0-1.0",
+      "source_page": "https://opengameart.org/content/3d-horror-game-monster",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "verified_date": "2026-10-29",
+      "archives": [
+        {
+          "filename": "Colors.zip",
+          "url": "https://opengameart.org/sites/default/files/Colors.zip",
+          "sha256": "f147414a816ec91b08a41cb7fd9dedc9da9e35edde36ffdabefed5d9725da4ef",
+          "bytes": 146580929
+        },
+        {
+          "filename": "Poses.zip",
+          "url": "https://opengameart.org/sites/default/files/Poses.zip",
+          "sha256": "10b7f947b64a6e1cf4f845800f8417d91e830f6df56c24a03922065df2cf0af3",
+          "bytes": 86723187
+        }
+      ]
+    },
+    {
+      "id": "thin_zombie",
+      "title": "Thin Zombie [Awake Zombie Asset]",
+      "creator": "Rosswet Mobile",
+      "attribution": "Rosswet Mobile",
+      "license": "CC-BY-3.0",
+      "source_page": "https://opengameart.org/node/14826",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "verified_date": "2026-10-29",
+      "archives": [
+        {
+          "filename": "new_thin_zom.zip",
+          "url": "https://opengameart.org/sites/default/files/new_thin_zom.zip",
+          "sha256": "ba9a8d2a444f36b77f838251103f2c9c3a3d570db3bf1e10fb38b80f4f480b40",
+          "bytes": 1621462
+        }
+      ]
+    }
+  ],
+  "original_geometry_files": [
+    {
+      "file": "horror_monster/Poses/Idle.fbx",
+      "source_asset": "horror_game_monster",
+      "sha256": "de52b941baf984e367c6cb3e0f821127c7eb8034cff108fb52770d4bb4cc4959",
+      "bytes": 15647696
+    },
+    {
+      "file": "horror_monster/Poses/Jump.fbx",
+      "source_asset": "horror_game_monster",
+      "sha256": "fafefa0c07a630528572defd8930b800bd7f90ce31e010ba4183b46c5888c0f1",
+      "bytes": 14570560
+    },
+    {
+      "file": "horror_monster/Poses/Poses.fbx",
+      "source_asset": "horror_game_monster",
+      "sha256": "637ba4f3e0a921bbe1579eef82a519f27757ec03f87a12b76e688259808f0a59",
+      "bytes": 14356080
+    },
+    {
+      "file": "horror_monster/Poses/Poses_Single.fbx",
+      "source_asset": "horror_game_monster",
+      "sha256": "0d299e3a4145dad7aff73ff7047f4b94ad6a1e4d1d6dc0ebc0a35039f1134dd6",
+      "bytes": 1060112
+    },
+    {
+      "file": "horror_monster/Poses/Run.fbx",
+      "source_asset": "horror_game_monster",
+      "sha256": "bcef908881fd18d65165cfbe93cf7cbf437e248596d69ef9b5ec48525ecc8260",
+      "bytes": 15087248
+    },
+    {
+      "file": "horror_monster/Poses/Walk.fbx",
+      "source_asset": "horror_game_monster",
+      "sha256": "c406f154c6fdec2a7f73bb7742bb571760c73f81053dffd2b2a7516d834b57da",
+      "bytes": 15089632
+    },
+    {
+      "file": "thin_zombie/new_thin_zombie.blend",
+      "source_asset": "thin_zombie",
+      "sha256": "37e26b0c7f680baf474c25cf4f8459f364bb212a5f71226f8a700801851d7647",
+      "bytes": 4388688
+    }
+  ],
+  "license_files": [
+    {
+      "file": "licenses/CC-BY-3.0.txt",
+      "sha256": "e6bc9e9c474700b708f568bac9e5a8a9bcb2b1dad53442f5ba449fcb848b8e76",
+      "bytes": 19467,
+      "source_url": "https://creativecommons.org/licenses/by/3.0/legalcode.txt"
+    },
+    {
+      "file": "licenses/CC0-1.0.txt",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "bytes": 7048,
+      "source_url": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
+    }
+  ],
+  "texture_conversion": {
+    "tool": "tools/convert_creature_textures.py",
+    "blender_version": "3.6.23",
+    "source_normal_convention": "Unity/OpenGL +Y; source explicitly supplied as UnityTexture",
+    "runtime_normal_convention": "Green inverted to preserve source surface normals after mesh UV.v flip",
+    "normal_reference": "https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/built-in/shader-built-in-configure-properties/standard-shader-texture-maps/material-parameter-normal-map/map",
+    "smoothness_reference": "https://docs.unity3d.com/Manual/StandardShaderMaterialParameterMetallic.html",
+    "runtime_upload": "Albedo uses sRGB sampling; normal/roughness use linear sampling. PNG rows are top-first.",
+    "albedo_grade": {
+      "scope": "HorrorGameMaker skins only; Thin Zombie atlas unchanged",
+      "mask": "smoothstep(.45, .80, (R-max(G,B))/max(R,.00001)) in encoded sRGB",
+      "saturation_reduction": 0.45,
+      "brightness_reduction": 0.15,
+      "general_skin_grade": "None; skin outside the soft wound mask remains unchanged"
+    }
+  },
+  "textures": [
+    {
+      "file": "textures/horror_red_albedo.png",
+      "sha256": "ae5415a61621375e5c48c4fc115d6d482f6df05f70ef9a0da20a3e3284b8dc34",
+      "bytes": 1191659,
+      "source": "horror_monster/Poses/UnityTexture/test_StingrayPBS1SG_AlbedoTransparency.png",
+      "source_sha256": "534484c07d9af54f37ef347f35002078636d14721c066b436977905fd66eee04",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "sRGB",
+      "changes": "2048 to 1024 area average in linear light, re-encoded sRGB; smooth red-dominance wound mask reduces saturation 45% and encoded brightness 15% at full selection; original UV artwork/detail retained",
+      "channel_min": [
+        38,
+        8,
+        8
+      ],
+      "channel_max": [
+        168,
+        167,
+        160
+      ]
+    },
+    {
+      "file": "textures/horror_red_normal.png",
+      "sha256": "4d3c2ee4e5543812f502cab6df3df43cb6381bfd7e8221c1497e12d146e51fa5",
+      "bytes": 1529030,
+      "source": "horror_monster/Poses/UnityTexture/test_StingrayPBS1SG_Normal.png",
+      "source_sha256": "6faa8f324901a4be61bfd5dd8c2ee182751054b7b9f19df169a5fcf926de8701",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "linear tangent-space RGB; Y compensated for exported UV",
+      "changes": "2048 to 1024 vector area average and renormalize; green inverted once to compensate exported UV.v=1-source.v",
+      "channel_min": [
+        3,
+        1,
+        128
+      ],
+      "channel_max": [
+        252,
+        252,
+        255
+      ]
+    },
+    {
+      "file": "textures/horror_red_rough.png",
+      "sha256": "56f53efc7422accf473a076727ce56c1e884c7b39d7db3227fb052d194d9c99c",
+      "bytes": 471731,
+      "source": "horror_monster/Poses/UnityTexture/test_StingrayPBS1SG_MetallicSmoothness.png",
+      "source_sha256": "0b008a80cd8af66f4c664be6ac1404a9b7eb82ee2ad723ecd52310172a01ee90",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "linear roughness",
+      "changes": "2048 to 1024 linear area average of 1-alpha; source alpha is Unity smoothness; RGB metalness is zero",
+      "channel_min": [
+        89
+      ],
+      "channel_max": [
+        224
+      ]
+    },
+    {
+      "file": "textures/horror_pale_albedo.png",
+      "sha256": "c88ce60a4fec5fcf35c8a1f9ec843f2d9e0af31c167356b0e67998309f93222c",
+      "bytes": 1154954,
+      "source": "horror_monster/Colors/Blue/test_StingrayPBS1SG_AlbedoTransparency.png",
+      "source_sha256": "839c71904f61e750857a957fbbe1be0a13d6d7ed264999c05b9ee7abf90f1a9d",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "sRGB",
+      "changes": "2048 to 1024 area average in linear light, re-encoded sRGB; smooth red-dominance wound mask reduces saturation 45% and encoded brightness 15% at full selection; original UV artwork/detail retained",
+      "channel_min": [
+        34,
+        8,
+        8
+      ],
+      "channel_max": [
+        168,
+        167,
+        161
+      ]
+    },
+    {
+      "file": "textures/horror_pale_normal.png",
+      "sha256": "4d3c2ee4e5543812f502cab6df3df43cb6381bfd7e8221c1497e12d146e51fa5",
+      "bytes": 1529030,
+      "source": "horror_monster/Colors/Blue/test_StingrayPBS1SG_Normal.png",
+      "source_sha256": "7643421513177ebcb87098cd8a350374513032b9b1438bf74d275b076187033e",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "linear tangent-space RGB; Y compensated for exported UV",
+      "changes": "2048 to 1024 vector area average and renormalize; green inverted once to compensate exported UV.v=1-source.v",
+      "channel_min": [
+        3,
+        1,
+        128
+      ],
+      "channel_max": [
+        252,
+        252,
+        255
+      ]
+    },
+    {
+      "file": "textures/horror_pale_rough.png",
+      "sha256": "8e1122b2596e8309e9a4768c2d52d28f00324a9bd22ca6c721275bf8e34bcabd",
+      "bytes": 471721,
+      "source": "horror_monster/Colors/Blue/test_StingrayPBS1SG_MetallicSmoothness.png",
+      "source_sha256": "3e82c7ce07b9fc6049d48e207286160bd999ed06fefb4db1dd194842dbdabcac",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "linear roughness",
+      "changes": "2048 to 1024 linear area average of 1-alpha; source alpha is Unity smoothness; RGB metalness is zero",
+      "channel_min": [
+        89
+      ],
+      "channel_max": [
+        224
+      ]
+    },
+    {
+      "file": "textures/horror_olive_albedo.png",
+      "sha256": "2545cdcd9ed4d5659509d182641987b20de7f49a815464f098cbbf0ee177dfea",
+      "bytes": 1138617,
+      "source": "horror_monster/Colors/Green/test_StingrayPBS1SG_AlbedoTransparency.png",
+      "source_sha256": "b9aafa01c08d788e817b1bc8268c6f489890e5cc903a312a9670c617cde05aa9",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "sRGB",
+      "changes": "2048 to 1024 area average in linear light, re-encoded sRGB; smooth red-dominance wound mask reduces saturation 45% and encoded brightness 15% at full selection; original UV artwork/detail retained",
+      "channel_min": [
+        27,
+        8,
+        8
+      ],
+      "channel_max": [
+        168,
+        167,
+        160
+      ]
+    },
+    {
+      "file": "textures/horror_olive_normal.png",
+      "sha256": "bdd27e44d33ecc61b2a1bf93bb5c0bd887257b66c0fa3c09a923649b9cd4910e",
+      "bytes": 1529029,
+      "source": "horror_monster/Colors/Green/test_StingrayPBS1SG_Normal.png",
+      "source_sha256": "3b8f57d17fea3e21bb59d5b649527452b392ab064bd9cf1d4f250be5b5a24e2f",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "linear tangent-space RGB; Y compensated for exported UV",
+      "changes": "2048 to 1024 vector area average and renormalize; green inverted once to compensate exported UV.v=1-source.v",
+      "channel_min": [
+        3,
+        1,
+        128
+      ],
+      "channel_max": [
+        252,
+        252,
+        255
+      ]
+    },
+    {
+      "file": "textures/horror_olive_rough.png",
+      "sha256": "8e1122b2596e8309e9a4768c2d52d28f00324a9bd22ca6c721275bf8e34bcabd",
+      "bytes": 471721,
+      "source": "horror_monster/Colors/Green/test_StingrayPBS1SG_MetallicSmoothness.png",
+      "source_sha256": "3e82c7ce07b9fc6049d48e207286160bd999ed06fefb4db1dd194842dbdabcac",
+      "source_asset": "horror_game_monster",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "linear roughness",
+      "changes": "2048 to 1024 linear area average of 1-alpha; source alpha is Unity smoothness; RGB metalness is zero",
+      "channel_min": [
+        89
+      ],
+      "channel_max": [
+        224
+      ]
+    },
+    {
+      "file": "textures/thin_albedo.png",
+      "sha256": "9988caf7bb29fd811292d44f274558059dffc54781ea5f61823ce25108521073",
+      "bytes": 904184,
+      "source": "thin_zombie/new_thin_zombie.png",
+      "source_sha256": "9988caf7bb29fd811292d44f274558059dffc54781ea5f61823ce25108521073",
+      "source_asset": "thin_zombie",
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "encoding": "sRGB diffuse",
+      "changes": "Renamed; original PNG bytes preserved"
+    }
+  ],
+  "model_conversion": {
+    "tool": "tools/convert_extraction_assets.py",
+    "format": "BWMESH01",
+    "sample_fps": 15,
+    "blender_version": "3.6.23",
+    "runtime_dependencies": "None beyond the existing game renderer; source rigs are baked offline.",
+    "clip_manifest": "models.json",
+    "combat_timing": "Authored combat impact is normalized clip phase 0.60; windup maps telegraph progress to impact, recovery maps authoritative remaining/max duration to the rest of the clip. Source skeleton head/chest/mouth socket tracks drive bounded collision and projectile-origin alignment."
+  },
+  "models": [
+    {
+      "file": "horror.bwm",
+      "sha256": "309b0ddb71776a6b4a96d869cc6673d6799580460dc3eb6f73a405ce50a08182",
+      "bytes": 9514600,
+      "source_asset": "horror_game_monster",
+      "vertices": 2310,
+      "triangles": 3584,
+      "clips": [
+        {
+          "name": "idle",
+          "seconds": 3.1666666666666665,
+          "frames": 49
+        },
+        {
+          "name": "walk",
+          "seconds": 1.5833333333333333,
+          "frames": 25
+        },
+        {
+          "name": "run",
+          "seconds": 1.5833333333333333,
+          "frames": 25
+        },
+        {
+          "name": "death",
+          "seconds": 1.6,
+          "frames": 25
+        },
+        {
+          "name": "attack",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "heavy",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "spit",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "scream",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "slam",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
+        }
+      ],
+      "changes": "Original indexed geometry, UV, idle/walk/run and collapse death retained. Authored skeletal IK light/heavy melee, toxic spit with jaw motion, scream/summon, ground slam, charge brace and lunge clips added with planted feet and a shared impact event at phase 0.60. Runtime regional proportion changes retained; sampled at 15 fps and quantized to BWMESH01."
+    },
+    {
+      "file": "thin.bwm",
+      "sha256": "f3db9d29c7d34e29244cd8c06b3488356654e96fc4e314a2b7a9219d9b2b4896",
+      "bytes": 7415908,
+      "source_asset": "thin_zombie",
+      "vertices": 1947,
+      "triangles": 3340,
+      "clips": [
+        {
+          "name": "idle",
+          "seconds": 1.6666666666666667,
+          "frames": 26
+        },
+        {
+          "name": "walk",
+          "seconds": 1.25,
+          "frames": 20
+        },
+        {
+          "name": "run",
+          "seconds": 1.625,
+          "frames": 26
+        },
+        {
+          "name": "death",
+          "seconds": 1.625,
+          "frames": 26
+        },
+        {
+          "name": "attack",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "heavy",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "spit",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "scream",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "slam",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
+        }
+      ],
+      "changes": "Original indexed geometry, UV, idle/walk/run and native death retained. Authored skeletal IK light/heavy melee, spit, scream/summon, ground slam, charge brace and lunge clips added with planted feet and a shared impact event at phase 0.60. Sampled at 15 fps and quantized to BWMESH01."
+    },
+    {
+      "file": "crawler.bwm",
+      "sha256": "b7c638aa3eb7f77a086635ade917ef209f305e1ff5a3b309934432e7400ddbe8",
+      "bytes": 4214832,
+      "source_asset": "thin_zombie",
+      "vertices": 1947,
+      "triangles": 3340,
+      "clips": [
+        {
+          "name": "idle",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "walk",
+          "seconds": 1.3,
+          "frames": 21
+        },
+        {
+          "name": "run",
+          "seconds": 0.9,
+          "frames": 15
+        },
+        {
+          "name": "attack",
+          "seconds": 1.5,
+          "frames": 24
+        },
+        {
+          "name": "death",
+          "seconds": 1.6,
+          "frames": 25
+        },
+        {
+          "name": "charge",
+          "seconds": 2,
+          "frames": 31
+        },
+        {
+          "name": "lunge",
+          "seconds": 2,
+          "frames": 31
+        }
+      ],
+      "changes": "Original Thin Zombie-derived crawler geometry, UV, locomotion and articulated prone-collapse death retained. Added asymmetric forelimb swipe and distinct crouched charge/lunge anticipation, reach and recovery clips with impact phase 0.60. Sampled at 15 fps and quantized to BWMESH01."
+    }
+  ],
+  "metadata_files": [
+    {
+      "file": "models.json",
+      "sha256": "7016780111b4d4ea9356716796715299cfcef15b88697181da05406c5cdf1a15",
+      "bytes": 10681
+    },
+    {
+      "file": "LICENSES.txt",
+      "sha256": "0bd25de939907e30b219745df5939fe29c2a948f52cd623126a6c1de988e809e",
+      "bytes": 2867
+    },
+    {
+      "file": ".gitattributes",
+      "sha256": "4e7434950120aa1c457fc67d3982e7235f54b6340c1a3197514fa1d29adbd40f",
+      "bytes": 167
+    },
+    {
+      "file": "combat_sockets.json",
+      "sha256": "e54f6bbc287ee68f8af76710004215512fa418618bec4e900584d6c1b73ce4ae",
+      "bytes": 98334
+    }
+  ]
+}

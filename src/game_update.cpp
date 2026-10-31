@@ -248,6 +248,8 @@ void Game::update(float dt) {
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
+        // Unity can create a fresh Game/mixer without unloading this DLL.
+        if(frameNo==0){s_mode=-99;s_wave=0;s_clear=false;s_int=-1.0f;}
         int m; float ti = 0.0f;
         if (state == ST_MENU) m = 0;
         else if (gameMode == MODE_EXTRACTION) {

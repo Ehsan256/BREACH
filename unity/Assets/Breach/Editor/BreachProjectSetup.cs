@@ -1,12 +1,12 @@
 ﻿// One-time project wiring for the BREACH Unity project (URP, layers, quality, colour space).
 // Menu: BREACH > Project Setup. Safe to re-run; only missing pieces are created.
 //
-// URP types are reached through reflection so this file still compiles before the
-// Universal RP package has been added on first open.
+// URP is pinned in Packages/manifest.json; each quality tier owns a pipeline asset.
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEditor;
 using UnityEditor.PackageManager;
 using UnityEditor.PackageManager.Requests;
@@ -22,15 +22,17 @@ namespace Breach.EditorTools
         [MenuItem("BREACH/Project Setup")]
         public static void Setup()
         {
+            ConfigureInput();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.companyName = "BREACH";
             PlayerSettings.productName = "BREACH";
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
 
             EnsureLayer("GameplayCollision", 9);
             EnsureLayer("Environment", 10);
             EnsureLayer("Actors", 11);
             EnsureLayer("VFX", 12);
+            EnsureLayer("Viewmodel", 13);
 
             EnsureFolders();
             CreateUrpAssets();
@@ -39,6 +41,17 @@ namespace Breach.EditorTools
             AddPackages();
             AssetDatabase.SaveAssets();
             Debug.Log("BREACH: project setup done (URP assets, layers, quality tiers, packages).");
+        }
+
+        public static void ConfigureInput()
+        {
+            var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            var backend = settings.FindProperty("activeInputHandler");
+            if (backend == null) throw new InvalidOperationException("Unity input backend setting is missing");
+            // NativeWalkthrough and InputSystemUIInputModule both use the new Input System.
+            backend.intValue = 1;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
         }
 
         static void AddPackages()
@@ -89,73 +102,65 @@ namespace Breach.EditorTools
 
         static void CreateUrpAssets()
         {
-            var assetType = Type.GetType("UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset, Unity.RenderPipelines.Universal.Runtime");
-            var dataType = Type.GetType("UnityEngine.Rendering.Universal.UniversalRendererData, Unity.RenderPipelines.Universal.Runtime");
-            if (assetType == null || dataType == null)
+            const string folder = "Assets/Breach/Rendering/URP";
+            string rendererPath = $"{folder}/BreachRenderer.asset";
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+            if (data == null)
             {
-                Debug.LogWarning("BREACH: URP package not resolved yet, skipping pipeline assets.");
-                return;
+                data = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(data, rendererPath);
             }
-            if (File.Exists("Assets/Breach/Rendering/URP/BreachURP.asset")) return;
 
-            var data = ScriptableObject.CreateInstance(dataType);
-            data.name = "BreachRenderer";
-            AssetDatabase.CreateAsset(data, "Assets/Breach/Rendering/URP/BreachRenderer.asset");
-
-            var create = assetType.GetMethod("Create", BindingFlags.Public | BindingFlags.Static, null, new[] { dataType }, null);
-            if (create == null) { Debug.LogWarning("BREACH: UniversalRenderPipelineAsset.Create not found."); return; }
-
-            var asset = (ScriptableObject)create.Invoke(null, new object[] { data });
-            asset.name = "BreachURP";
-            AssetDatabase.CreateAsset(asset, "Assets/Breach/Rendering/URP/BreachURP.asset");
-
-            SetProp(asset, "supportsHDR", true);
-            SetProp(asset, "msaaSampleCount", 4);
-            SetProp(asset, "renderScale", 1.0f);
-            SetProp(asset, "shadowDistance", 45f);
-            SetProp(asset, "supportsMainLightShadows", true);
-            SetProp(asset, "mainLightShadowmapResolution", 2048);
-            SetProp(asset, "supportsAdditionalLightShadows", false);
-            SetProp(asset, "additionalLightsRenderingMode", 1);   // per-pixel
-            SetProp(asset, "maxAdditionalLightsCount", 8);
-            EditorUtility.SetDirty(asset);
-
-            var rp = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/Breach/Rendering/URP/BreachURP.asset");
-            if (rp != null) GraphicsSettings.defaultRenderPipeline = rp;
-            foreach (int level in QualitySettings.names.Select((_, i) => i).ToArray())
+            string[] tiers = { "Low", "Medium", "High" };
+            for (int i = 0; i < tiers.Length; i++)
             {
-                QualitySettings.SetQualityLevel(level, false);
-                QualitySettings.renderPipeline = rp;
+                string path = $"{folder}/BreachURP_{tiers[i]}.asset";
+                var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+                if (asset == null)
+                {
+                    asset = UniversalRenderPipelineAsset.Create(data);
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+                asset.supportsHDR = i > 0;
+                asset.msaaSampleCount = i == 2 ? 2 : 1;
+                asset.renderScale = i == 0 ? 0.75f : (i == 1 ? 0.85f : 1f);
+                var serialized = new SerializedObject(asset);
+                serialized.FindProperty("m_MainLightShadowsSupported").boolValue = true;
+                serialized.FindProperty("m_AdditionalLightShadowsSupported").boolValue = false;
+                serialized.FindProperty("m_AdditionalLightsRenderingMode").intValue = (int)LightRenderingMode.PerPixel;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                asset.mainLightShadowmapResolution = i == 0 ? 1024 : 2048;
+                asset.shadowDistance = i == 0 ? 25f : (i == 1 ? 45f : 70f);
+                asset.shadowCascadeCount = i == 0 ? 1 : (i == 1 ? 3 : 4);
+                asset.maxAdditionalLightsCount = i == 0 ? 2 : (i == 1 ? 4 : 8);
+                asset.useSRPBatcher = true;
+                EditorUtility.SetDirty(asset);
             }
-            QualitySettings.SetQualityLevel(0, false);
+            GraphicsSettings.defaultRenderPipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>($"{folder}/BreachURP_Low.asset");
         }
 
         static void ConfigureQuality()
         {
+            // URP reads render scale, shadows and AA from its pipeline assets.
+            // Built-in QualitySettings alone do not configure those URP features.
+            var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
+            var levels = settings.FindProperty("m_QualitySettings");
+            levels.arraySize = 3;
             string[] tiers = { "Low", "Medium", "High" };
-            var levels = QualitySettings.names;
-            for (int i = 0; i < Math.Min(tiers.Length, levels.Length); i++)
+            for (int i = 0; i < tiers.Length; i++)
+                levels.GetArrayElementAtIndex(i).FindPropertyRelative("name").stringValue = tiers[i];
+            settings.ApplyModifiedProperties();
+            for (int i = 0; i < tiers.Length; i++)
             {
-                // Rebuild the three tiers the migration budget is written against:
-                // Low  ~8 ms  : no shadows, 1080p, MSAA off
-                // Med  ~11 ms : sun shadows 1024, MSAA 2x
-                // High ~13 ms : sun shadows 2048, MSAA 4x
                 QualitySettings.SetQualityLevel(i, false);
-                QualitySettings.shadows = i == 0 ? ShadowQuality.Disable : ShadowQuality.HardOnly;
-                QualitySettings.shadowResolution = i >= 2 ? ShadowResolution.High : ShadowResolution.Medium;
-                QualitySettings.shadowDistance = i == 0 ? 0f : (i == 1 ? 35f : 50f);
-                QualitySettings.antiAliasing = i == 0 ? 0 : (i == 1 ? 2 : 4);
+                QualitySettings.renderPipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>($"Assets/Breach/Rendering/URP/BreachURP_{tiers[i]}.asset");
                 QualitySettings.vSyncCount = 1;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+                QualitySettings.lodBias = i == 0 ? 0.8f : (i == 1 ? 1.2f : 2f);
+                QualitySettings.streamingMipmapsActive = true;
+                QualitySettings.streamingMipmapsMemoryBudget = i == 0 ? 128 : (i == 1 ? 256 : 512);
             }
             QualitySettings.SetQualityLevel(0, false);
-        }
-
-        static void SetProp(object target, string name, object value)
-        {
-            var p = target.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
-            if (p != null && p.CanWrite) { p.SetValue(target, value); return; }
-            var f = target.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-            if (f != null) f.SetValue(target, value);
         }
 
         static void EnsureLayer(string name, int preferred)

@@ -1,3 +1,4 @@
+#include "unity_presentation.h"
 #include "game.h"
 #include "extraction_assets.h"
 #include "extraction_sockets.h"
@@ -65,7 +66,7 @@ Asset* load(int k) {
     if(k<0||k>=XC_COUNT)return nullptr;
     int id=assetIndex(k);Asset& a=assets[id];if(a.attempted)return a.valid?&a:nullptr;a.attempted=true;
     std::string path=std::string("assets/extraction/creatures/")+assetNames[id]+".bwm";
-    std::ifstream f(path,std::ios::binary|std::ios::ate);if(!f){f.clear();f.open("../"+path,std::ios::binary|std::ios::ate);}
+    std::ifstream f(unityAssetPath((std::string("extraction/creatures/")+assetNames[id]+".bwm").c_str()),std::ios::binary|std::ios::ate);if(!f){f.clear();f.open(path,std::ios::binary|std::ios::ate);}if(!f){f.clear();f.open("../"+path,std::ios::binary|std::ios::ate);}
     if(!f){logLine("[creature] Missing authored mesh %s",path.c_str());return nullptr;}
     auto size=f.tellg();if(size<20||size>std::streamoff(MAX_FILE)){logLine("[creature] Invalid model size %s",path.c_str());return nullptr;}
     std::vector<uint8_t> bytes(static_cast<size_t>(size));f.seekg(0);f.read(reinterpret_cast<char*>(bytes.data()),size);

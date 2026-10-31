@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/street.unity
+    guid: 4667208a7126b72489f8c58d7d70bf18
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/dock.unity
+    guid: 7c4948169a2410846bfb7da856797cec
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/desert.unity
+    guid: 9422527b440345f40bf924040aa6b1df
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/night.unity
+    guid: 6ac08233e0a7e124a9efbd95f57af9c2
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/tower.unity
+    guid: e3e077fe279da064a97ebaf630565c86
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/greybox.unity
+    guid: 62d749d89c16aa246876bd5d63648ddc
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/maze.unity
+    guid: ffb2d4408a2a6924c84867236b93d7f5
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/shipment.unity
+    guid: 00e480843df52be4eb2f7da923047a41
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/rust.unity
+    guid: d2313bef3f5593d498aacc3a4f63ee68
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/shoothouse.unity
+    guid: 13b2cc46c08aa4b4b990da09e233c92e
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/firingrange.unity
+    guid: ddc19896dd8bff647ad59b2fde9c5027
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/foundry.unity
+    guid: 4235f050acae2b04a931ee9980c23ca7
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/nuketown.unity
+    guid: f2127ac29044e0143b3b1332ae2f8919
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/standoff.unity
+    guid: 3bec39e345b62b2408b28b3e7d76bcc4
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/oldquarter.unity
+    guid: 8c36da037a383ff408daa131c4d01523
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/relay.unity
+    guid: 249e64c297f1d594688ae4261c293369
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/terminal.unity
+    guid: 579cc78419de1b8419a9b0767986e646
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/raid.unity
+    guid: 8d4e7395b959203428f8875ab3a7485a
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/highrise.unity
+    guid: cf974ed2b18493c4e90407277fe164e5
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/skyworks.unity
+    guid: 0eda2459103d29147aed0e776821331a
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/summit.unity
+    guid: c7dea85204c9fb9438b7a08da386f41c
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/tutorial.unity
+    guid: 0e6a4f0f47465c74386bc24660cbdf91
+  - enabled: 1
+    path: Assets/Breach/Scenes/Maps/blackwater.unity
+    guid: 92ff41cdbd128df4da5b71609097b47d
+  m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0

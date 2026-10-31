@@ -1,0 +1,14 @@
+{
+  "asset": "MetalPlates001",
+  "resolution": "2K",
+  "license": "CC0-1.0",
+  "source": "https://ambientcg.com/a/MetalPlates001",
+  "download": "https://ambientcg.com/get?file=MetalPlates001_2K-JPG.zip",
+  "sha256": {
+    "color.jpg": "325fdcc47a50a2c4f343998bdee71ac78b7a1b3e0fd897075bb6b09ddd9d7a6b",
+    "normal.jpg": "1d4491970ccd27fe775c3ae9a827ed4654d9efa9874baf8bb7875c8bc34335e0",
+    "rough.jpg": "65993da123843a92e4b9b593d563511d280ed5df48f060d9f90d5080155e25c9",
+    "height.jpg": "9ea3c7a61bcea751b174e9f547304b5e7625acc21df4f6a2a21fec11be7550af",
+    "metallic.jpg": "5b365900f8f5e436658acf451f7e18d1f46a2eb91ba2162035dad6089ed7235b"
+  }
+}

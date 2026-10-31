@@ -492,6 +492,7 @@ bool netxVoiceTalking();
 int netxVoiceChannel();
 
 class Game {
+    friend struct BreachPreviewBridge;
     friend int runExtractionSupplyTests(Game&);
     friend int runExtractionSupplyNetTests(Game&);
     friend int runExtractionDirectorTests(Game&);

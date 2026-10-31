@@ -1,0 +1,13 @@
+{
+  "asset": "Concrete036",
+  "resolution": "2K",
+  "license": "CC0-1.0",
+  "source": "https://ambientcg.com/a/Concrete036",
+  "download": "https://ambientcg.com/get?file=Concrete036_2K-JPG.zip",
+  "sha256": {
+    "color.jpg": "0ca68b59ce684847c0f0575b5bd794e0f7743e2f4f6718dbe022383e3dad9849",
+    "normal.jpg": "1eaf4f56ee2e9361a52cdcd3d3c6b391d647775f2e40b1d5a5ae3169b0ec2b85",
+    "rough.jpg": "d17e359e10f15212f3d4fb9a3fc4029aae8d504f3586541de69b11168310f392",
+    "height.jpg": "4dd9a925dd97ffd96289d94e6d8e5cfb6c60526460b19dcad6ca137d0e1e4f5f"
+  }
+}

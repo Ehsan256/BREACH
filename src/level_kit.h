@@ -21,6 +21,14 @@ extern std::vector<StairRec> g_stairRecs;
 // Filled by LevelKit::finish; empty when a map builds its meshes another way (the renderer then falls back to Game::levelMeshes).
 struct LevelChunk { Mesh m; Vec3 mn, mx; int mat = 0; };
 extern std::vector<LevelChunk> g_levelChunks;
+
+// CPU copy of the finished level meshes, filled by LevelKit::finish only while the Unity
+// exporter is running (--exportgeo). Null during normal play, so nothing is copied or kept.
+struct GeoMeshSet {
+    std::vector<Vertex> verts[MAT_COUNT];
+    std::vector<uint32_t> idx[MAT_COUNT];
+};
+extern GeoMeshSet* g_geoMeshCapture;
 extern double g_bakeAoMs, g_bakeChunkMs; extern size_t g_bakeAoVertsBefore, g_bakeAoVertsAfter;
 void levelChunksClear();
 void levelBakeAO(MeshBuilder* mb, const std::vector<AABB>& cols);

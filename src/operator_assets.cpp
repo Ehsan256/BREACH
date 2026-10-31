@@ -1,3 +1,4 @@
+#include "unity_presentation.h"
 #include "models.h"
 
 #include <cmath>
@@ -17,7 +18,8 @@ std::string assetPath(int op, const char* folder, const char* suffix, bool paren
 
 static bool readOperatorMesh(MeshBuilder& mesh, const std::string& stem, bool head) {
     std::string path="assets/operators/models/"+stem+".obj";
-    std::ifstream file(path);
+    std::ifstream file(unityAssetPath(("operators/models/"+stem+".obj").c_str()));
+    if(!file){file.clear();file.open(path);}
     if (!file) file.open("../"+path);
     if (!file) { logLine("Operator %s: anatomical mesh missing", stem.c_str()); return false; }
     MeshBuilder result;

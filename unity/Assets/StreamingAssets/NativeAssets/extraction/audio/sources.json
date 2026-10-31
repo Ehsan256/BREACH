@@ -1,0 +1,47 @@
+[
+  {
+    "file": "factory.wav",
+    "title": "Factory ambiance",
+    "author": "yd",
+    "license": "CC0-1.0",
+    "source_page": "https://opengameart.org/content/factory-ambiance",
+    "download_url": "https://opengameart.org/sites/default/files/Factory.ogg",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": "2026-10-29",
+    "source_sha256": "c8c1b2b5bad66d2951cc366ad3337a67882a769b1c3057b2791fa2085ae4d09e",
+    "sha256": "87b590ae9e100d45878b774200379aad0b33cbe8effd0480f05583bfae8008e7",
+    "seconds": 123.0,
+    "format": "Stereo PCM signed 16-bit little endian, 22050 Hz",
+    "processing": "Full recording, loudness normalization to -24 LUFS, -6 dBTP ceiling, LRA 10, resampled to 22050 Hz. A 1.5-second overlapping loop crossfade is applied by the runtime."
+  },
+  {
+    "file": "insistent.wav",
+    "title": "Insistent: background loop",
+    "author": "yd",
+    "license": "CC0-1.0",
+    "source_page": "https://opengameart.org/content/insistent-background-loop",
+    "download_url": "https://opengameart.org/sites/default/files/Insistent.ogg",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": "2026-10-29",
+    "source_sha256": "c5e0eccb09379301c56e95c6b6586e842be0ef363938b8d1062518280da99cfb",
+    "sha256": "3c4be7670e832e7678e72784e1dbc21d363202c9ea79fb6ef7b873974fbde9a6",
+    "seconds": 128.693,
+    "format": "Stereo PCM signed 16-bit little endian, 22050 Hz",
+    "processing": "Full recording, loudness normalization to -24 LUFS, -6 dBTP ceiling, LRA 10, resampled to 22050 Hz. A 1.5-second overlapping loop crossfade is applied by the runtime."
+  },
+  {
+    "file": "caverns.wav",
+    "title": "Ancient caverns (horror ambient loop)",
+    "author": "congusbongus",
+    "license": "CC0-1.0",
+    "source_page": "https://opengameart.org/content/ancient-caverns-horror-ambient-loop",
+    "download_url": "https://opengameart.org/sites/default/files/caverns_0.ogg",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": "2026-10-29",
+    "source_sha256": "5c841ef1a7bacd2a038801ecee0741e200d1cf1cd08f36a6a89cce95bcfb6a8a",
+    "sha256": "db2608aaae1e9eacb2ec241f89c5c1632ff5dc78482d8208d36ab7bad41c3e5c",
+    "seconds": 136.294,
+    "format": "Stereo PCM signed 16-bit little endian, 22050 Hz",
+    "processing": "Full recording, loudness normalization to -24 LUFS, -6 dBTP ceiling, LRA 10, resampled to 22050 Hz. A 1.5-second overlapping loop crossfade is applied by the runtime."
+  }
+]

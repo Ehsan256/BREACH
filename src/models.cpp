@@ -33,6 +33,9 @@ const float UARM = 0.29f, FARM = 0.265f;
 Mesh g_parts[P_COUNT][SL_COUNT];
 std::vector<Vec3> g_pv[P_COUNT][SL_COUNT];     // CPU copy of the vertices (every 2nd) for the ground-contact self test
 bool g_built = false;
+bool g_unityMeshCapture=false;
+std::vector<Vertex> g_unityVertices[P_COUNT][SL_COUNT];
+std::vector<uint32_t> g_unityIndices[P_COUNT][SL_COUNT];
 
 void buildEnemyMeshes() {
     mp::g_detail = 1.3f;
@@ -422,6 +425,7 @@ void buildEnemyMeshes() {
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
             if (!mb[p][s].indices.empty()) {
+                if(g_unityMeshCapture){g_unityVertices[p][s]=mb[p][s].vertices;g_unityIndices[p][s]=mb[p][s].indices;}
                 g_parts[p][s] = mb[p][s].build();
                 for (size_t k = 0; k < mb[p][s].vertices.size(); k += 2) g_pv[p][s].push_back(mb[p][s].vertices[k].pos);
             }
@@ -1663,4 +1667,18 @@ float enemyAnkleGroundGap(const Enemy& e, float time, float slope) {
     };
     poseEmit(e, time, false, &cb, nullptr);
     return lowest;
+}
+
+bool unitySignatureMesh(int,const Vertex*&,int&,const uint32_t*&,int&);
+bool unityEnemyMesh(int id,const Vertex*& v,int& nv,const uint32_t*& indices,int& ni) {
+ if(id>=SIGNATURE_WORLD_ID&&id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)return unitySignatureMesh(id,v,nv,indices,ni);
+ if(id<0||id>=P_COUNT*SL_COUNT)return false;
+ if(!g_unityMeshCapture){g_unityMeshCapture=true;g_built=false;}buildEnemyMeshes();
+ auto& vertices=g_unityVertices[id/SL_COUNT][id%SL_COUNT];auto& triangles=g_unityIndices[id/SL_COUNT][id%SL_COUNT];
+ v=vertices.data();nv=(int)vertices.size();indices=triangles.data();ni=(int)triangles.size();return nv>0&&ni>0;
+}
+int unityEnemySurface(int id) {
+ int part=id/SL_COUNT;if(id>=0&&part==P_OP_FARAH&&id%SL_COUNT==SL_HELM)return 104;
+ if(id>=0&&id%SL_COUNT==SL_SKIN&&part>=P_OP_GHOST&&part<=P_OP_FARAH)return 100+part-P_OP_GHOST;
+ return enemyMeshSlot(id);
 }

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <functional>
 
+void unityCaptureBuilding(Vec3,Vec3,Vec3);
+
 // ------------------------------------------------------------------ helpers
 
 Mat4 matTY(const Vec3& t, float yaw) { return Mat4::translation(t) * Mat4::rotationY(yaw); }
@@ -29,6 +31,8 @@ float LevelKit::rnd() {
 size_t g_kitLastIndices = 0, g_kitLastVerts = 0; int g_kitLastDraws = 0;   // perf proxy of the last finish() (rust_test.cpp)
 void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
+    if (g_geoMeshCapture)
+        for (int i = 0; i < MAT_COUNT; i++) { g_geoMeshCapture->verts[i] = mb[i].vertices; g_geoMeshCapture->idx[i] = mb[i].indices; }
     for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
     levelBakeAO(mb, col);          // then a split + AO-shaded copy for the depth pre-pass and colour pass (g_levelChunks)
     levelBuildChunks(mb);
@@ -80,6 +84,7 @@ static Vertex mkv(const Vec3& p, const Vec3& n, float u, float v, const Vec3& co
 // ------------------------------------------------------------------ basic primitives
 
 void LevelKit::box(int mat, Vec3 c, Vec3 s, Vec3 color, bool collide, float uv) {
+    if(g_geoExportCapture&&mat==MAT_CONCRETE&&!collide&&s.x>=4&&s.y>=5&&s.z>=4)unityCaptureBuilding(c,s,color);
     mb[mat].addBox(c, s, color, uv);
     if (collide) { colBox(c, s); col.back().mat = mat; }
 }
@@ -438,6 +443,7 @@ void LevelKit::wall(int mat, bool alongX, float fixed, float from, float to, flo
 }
 
 std::vector<StairRec> g_stairRecs;
+GeoMeshSet* g_geoMeshCapture = nullptr;
 
 float LevelKit::stairs(int mat, Vec3 foot, int dir, float width, float rise, Vec3 color, bool rails, float tread, float maxRiser,
                        float landing, float landingBottom) {

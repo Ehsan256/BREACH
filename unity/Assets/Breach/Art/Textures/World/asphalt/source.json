@@ -1,0 +1,14 @@
+{
+  "asset": "Asphalt026C",
+  "resolution": "2K",
+  "license": "CC0-1.0",
+  "source": "https://ambientcg.com/a/Asphalt026C",
+  "download": "https://ambientcg.com/get?file=Asphalt026C_2K-JPG.zip",
+  "sha256": {
+    "color.jpg": "5e3166a421d8cfbe8136c185c0ea0493160aa49bdfcb37e589dec67052f438af",
+    "normal.jpg": "64a10aad0d0c05172f445ce771de7f87e181ca00f42c77077c917572e7757df7",
+    "rough.jpg": "aac4422d3db074118afb63f71de5df598caf909946975298bb53e9358d689b7d",
+    "ao.jpg": "f0b36aaad88df75d2aecb87b1f44e9d17137051e297676bea0cf9b36d96cedb8",
+    "height.jpg": "6224a3d0c4372b1c5707e2a3c585a72a8fc6a6aa302dc3550e1e5ac68eac1bc0"
+  }
+}

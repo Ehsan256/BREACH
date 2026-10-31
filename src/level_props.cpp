@@ -1,3 +1,4 @@
+#include "unity_visual_export.h"
 #include "level_kit.h"
 #include <cmath>
 #include <algorithm>
@@ -505,6 +506,10 @@ static void carWheel(LevelKit& k, Mat4 base, Vec3 p, float r, float w, bool flat
 }
 
 void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
+    UnityVehicle capture{};
+    if(g_geoExportCapture) { capture.position=b;capture.color=color;capture.yaw=yaw;capture.kind=kind;capture.wreck=wreck;
+        for(int i=0;i<MAT_COUNT;i++)capture.start[i]=(unsigned)mb[i].indices.size(); }
+
     CarSpec s;
     switch (kind) {
         case 1: s = {4.9f, 1.95f, 0.78f, 0.34f, 1.7f, 0.62f, -0.55f, 0.38f, 1.5f, -1.4f, 0.0f}; break;     // pickup
@@ -606,6 +611,9 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
         if (kind == 4)                                              // truck cargo canvas
             colYawChunks(b + Vec3(0, (deckH + roofH) * 0.5f, -1.35f), Vec3(s.W * 0.92f, roofH - deckH, 4.5f), yaw, 3);
     }
+    if(g_geoExportCapture) {capture.width=s.W;capture.length=s.L;capture.height=roofH;
+        for(int i=0;i<MAT_COUNT;i++)capture.count[i]=(unsigned)mb[i].indices.size()-capture.start[i];
+        g_unityVehicles.push_back(capture);}
     tagMat = -1;
 }
 

@@ -11,7 +11,7 @@
 // Unity only uses them for camera clipping and culling.
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using Newtonsoft.Json;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -42,8 +42,14 @@ namespace Breach.EditorTools
         public LadderData[] ladders;
         public KillData[] killVolumes;
         public WaterData[] waters;
+        public VehicleData[] vehicles;
+        public BuildingData[] buildings;
+        public string mesh;                 // "meshes/<key>.bmesh", present when the exporter captured the visual level mesh
+        public int meshTris;                // total triangles in the bmesh (informational)
     }
 
+    [Serializable] public class VehicleData { public float[] position,color,size;public float yaw;public int kind,wreck;public int[] start,count; }
+    [Serializable] public class BuildingData { public float[] center,size,color; }
     [Serializable]
     public class LightingData
     {
@@ -114,6 +120,10 @@ namespace Breach.EditorTools
             EnsureLayer(ColliderLayer);
             EnsureFolders();
             BuildMaterials();
+            WeaponAssetImporter.ImportAll();
+            PresentationAssetLibrary.Prepare();
+            VehicleVisualLibrary.Prepare();
+            EffectMaterialLibrary.Prepare();
 
             string[] files = Directory.GetFiles(src, "map_*.json");
             Array.Sort(files, StringComparer.OrdinalIgnoreCase);
@@ -121,14 +131,19 @@ namespace Breach.EditorTools
             foreach (string file in files)
             {
                 MapRoot map;
-                try { map = JsonUtility.FromJson<MapRoot>(File.ReadAllText(file)); }
+                try { map = JsonConvert.DeserializeObject<MapRoot>(File.ReadAllText(file)); }
                 catch (Exception e) { Debug.LogError("BREACH import: " + Path.GetFileName(file) + " -> " + e.Message); continue; }
-                if (map == null || string.IsNullOrEmpty(map.key)) continue;
+                if (map == null || map.format != "breach-map" || map.version != 1 || string.IsNullOrEmpty(map.key))
+                    throw new InvalidDataException("Unsupported map data: " + file);
                 try { BuildScene(map); ok++; }
                 catch (Exception e) { Debug.LogError("BREACH import: scene " + map.key + " -> " + e); }
             }
+            Array.Sort(files, (a,b) => { int ai=JsonConvert.DeserializeObject<MapRoot>(File.ReadAllText(a)).id; int bi=JsonConvert.DeserializeObject<MapRoot>(File.ReadAllText(b)).id; return ai.CompareTo(bi); });
+            EditorBuildSettings.scenes = Array.ConvertAll(files, file => { var data=JsonConvert.DeserializeObject<MapRoot>(File.ReadAllText(file)); return new EditorBuildSettingsScene($"{MapFolder}/{data.key}.unity",true); });
             AssetDatabase.SaveAssets();
             Debug.Log($"BREACH import: {ok}/{files.Length} map scenes written to {MapFolder}");
+            if (ok != files.Length || ok == 0)
+                throw new InvalidDataException("BREACH map import was incomplete; see errors above.");
         }
 
         [MenuItem("BREACH/Open Map/Blackout Street")]
@@ -154,15 +169,31 @@ namespace Breach.EditorTools
 
             var root = new GameObject($"MAP_{m.key.ToUpperInvariant()}");
             root.transform.position = Vector3.zero;
+            var preview = root.AddComponent<NativeWalkthrough>();
+            preview.mapId = m.id;
+            preview.actorMaterials = PresentationAssetLibrary.Materials;
+            preview.effectMaterials = EffectMaterialLibrary.Materials;
+            preview.weaponPrefabs = new GameObject[14];
+            for (int w = 0; w < preview.weaponPrefabs.Length; w++)
+                preview.weaponPrefabs[w] = AssetDatabase.LoadAssetAtPath<GameObject>($"{WeaponAssetImporter.PrefabFolder}/weapon_{w:00}.prefab");
 
             ApplyLighting(m);
             BuildBounds(m, root.transform);
             BuildSpawns(m, root.transform);
-            BuildGeo(m, root.transform);
+            // The captured .bmesh is the exact geometry the native renderer draws, so it wins
+            // over the JSON primitive rebuild; the primitives stay the fallback for maps whose
+            // mesh capture is missing (and the reference for the prefab-palette art pass).
+            bool capturedVisuals = BuildVisualMesh(m, root.transform);
+            if (!capturedVisuals) BuildGeo(m, root.transform);
             BuildColliderProxies(m, root.transform);
-            BuildRamps(m, root.transform);
+            // Ramp visuals are already included in captured geometry.
+            if (!capturedVisuals)
+                BuildRamps(m, root.transform);
             BuildLamps(m, root.transform);
             BuildTraversal(m, root.transform);
+            SurfaceGeometryDetails.Build(m, root.transform, Mats);
+            VehicleVisualLibrary.Build(m,root.transform,Mats);
+            BuildingVisualUpgrades.Build(m,root.transform,Mats);
 
             EditorSceneManager.SaveScene(scene, $"{MapFolder}/{m.key}.unity");
         }
@@ -186,7 +217,7 @@ namespace Breach.EditorTools
             sun.color = V3(L.sunColor, Color.white);
             sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            Vector3 dir = -V3(L.sunDir, new Vector3(-0.4f, -0.7f, -0.5f)).normalized;
+            Vector3 dir = -Position(L.sunDir, new Vector3(-0.4f, -0.7f, -0.5f)).normalized;
             go.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
         }
 
@@ -197,10 +228,10 @@ namespace Breach.EditorTools
             var b = new Vector3[4];
             if (m.bounds != null && m.bounds.Length == 4)
             {
-                b[0] = new Vector3(m.bounds[0], 0, m.bounds[1]);
-                b[1] = new Vector3(m.bounds[2], 0, m.bounds[1]);
-                b[2] = new Vector3(m.bounds[2], 0, m.bounds[3]);
-                b[3] = new Vector3(m.bounds[0], 0, m.bounds[3]);
+                b[0] = new Vector3(m.bounds[0], 0, -m.bounds[1]);
+                b[1] = new Vector3(m.bounds[2], 0, -m.bounds[1]);
+                b[2] = new Vector3(m.bounds[2], 0, -m.bounds[3]);
+                b[3] = new Vector3(m.bounds[0], 0, -m.bounds[3]);
             }
             var lr = go.AddComponent<LineRenderer>();
             lr.useWorldSpace = false;
@@ -209,6 +240,7 @@ namespace Breach.EditorTools
             lr.startWidth = lr.endWidth = 0.15f;
             lr.material = Mats.TryGetValue("wire", out var w) ? w : null;
             lr.SetPositions(b);
+            lr.enabled = false; // editor layout aid, never part of the rendered world
         }
 
         static void BuildSpawns(MapRoot m, Transform parent)
@@ -224,7 +256,7 @@ namespace Breach.EditorTools
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.position = V3(p, Vector3.zero);
+            go.transform.position = Position(p, Vector3.zero);
             var giz = go.AddComponent<GizmoMarker>();
             giz.color = c;
         }
@@ -241,8 +273,8 @@ namespace Breach.EditorTools
                 if (it == null) continue;
                 var go = new GameObject(string.IsNullOrEmpty(it.id) ? it.kind : it.id);
                 go.transform.SetParent(g.transform, false);
-                go.transform.position = V3(it.pos, Vector3.zero);
-                go.transform.rotation = Quaternion.Euler(0, it.yawDeg, 0);   // engine yaw = Unity yaw about +Y
+                go.transform.position = Position(it.pos, Vector3.zero);
+                go.transform.rotation = Quaternion.Euler(0, -it.yawDeg, 0);
 
                 Vector3 dim = V3(it.dim, Vector3.one);
                 Color col = V3(it.color, Color.white);
@@ -362,6 +394,74 @@ namespace Breach.EditorTools
             return go;
         }
 
+        // ------------------------------------------------------------------ captured visual mesh
+        static bool BuildVisualMesh(MapRoot m, Transform parent)
+        {
+            if (string.IsNullOrEmpty(m.mesh)) return false;
+            string rel = m.mesh.Replace('/', Path.DirectorySeparatorChar);
+            string path = Path.Combine(Application.streamingAssetsPath, "maps", rel);
+            if (!File.Exists(path))
+            {
+                throw new FileNotFoundException("Missing captured geometry for " + m.key + ". Run Breach.exe --exportgeo before importing.", path);
+            }
+
+            var meshes = new List<Mesh>();
+            var matIds = new List<int>();
+            BMeshImporter.Load(path, meshes, matIds);
+
+            var g = new GameObject("VisualMesh");
+            g.transform.SetParent(parent, false);
+            g.isStatic = true;
+
+            for (int i = 0; i < meshes.Count; i++)
+            {
+                int id = matIds[i];
+                if(m.vehicles != null && id >= 0 && id < 7)
+                {
+                    var triangles = meshes[i].triangles;
+                    var kept = new List<int>(triangles.Length);
+                    for(int t=0;t<triangles.Length;t+=3)
+                    {
+                        bool replace=false;
+                        foreach(var vehicle in m.vehicles)
+                            if(vehicle.kind==0&&vehicle.start!=null&&vehicle.count!=null&&t>=vehicle.start[id]&&t<vehicle.start[id]+vehicle.count[id]){replace=true;break;}
+                        if(!replace){kept.Add(triangles[t]);kept.Add(triangles[t+1]);kept.Add(triangles[t+2]);}
+                    }
+                    meshes[i].SetTriangles(kept,0);
+                }
+                string key = (id >= 0 && id < BMeshImporter.MatKeys.Length) ? BMeshImporter.MatKeys[id] : "unknown";
+
+                string dir = $"{BMeshImporter.MeshAssetFolder}/{m.key}";
+                if (!AssetDatabase.IsValidFolder(BMeshImporter.MeshAssetFolder))
+                    AssetDatabase.CreateFolder("Assets/Breach/Art", "Meshes");
+                if (!AssetDatabase.IsValidFolder(dir))
+                    AssetDatabase.CreateFolder(BMeshImporter.MeshAssetFolder, m.key);
+                string assetPath = $"{dir}/{key}.asset";
+                // Overwrite in place (no DeleteAsset): the .meta keeps its GUID, so committed
+                // scene references survive a re-import after a clean clone.
+                var existing = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+                if (existing != null)
+                {
+                    EditorUtility.CopySerialized(meshes[i], existing);
+                    UnityEngine.Object.DestroyImmediate(meshes[i]);
+                    EditorUtility.SetDirty(existing);
+                    meshes[i] = existing;
+                }
+                else AssetDatabase.CreateAsset(meshes[i], assetPath);
+
+                var go = new GameObject(key);
+                go.isStatic = true;
+                go.transform.SetParent(g.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = meshes[i];
+                go.AddComponent<MeshRenderer>().sharedMaterial = Mat(key, Color.white);
+            }
+
+            int tris = 0;
+            foreach (var mesh in meshes) tris += mesh.triangles.Length / 3;
+            Debug.Log($"BREACH import: {m.key} visual mesh {tris} tris in {meshes.Count} material group(s)");
+            return meshes.Count > 0;
+        }
+
         // ------------------------------------------------------------------ collision / traversal
         static void BuildColliderProxies(MapRoot m, Transform parent)
         {
@@ -371,7 +471,8 @@ namespace Breach.EditorTools
             if (m.colliders == null) return;
             foreach (var c in m.colliders)
             {
-                Vector3 mn = V3(c.mn, Vector3.zero), mx = V3(c.mx, Vector3.zero);
+                Vector3 a = Position(c.mn, Vector3.zero), b = Position(c.mx, Vector3.zero);
+                Vector3 mn = Vector3.Min(a, b), mx = Vector3.Max(a, b);
                 var go = new GameObject("C");
                 go.transform.SetParent(g.transform, false);
                 go.transform.position = (mn + mx) * 0.5f;
@@ -391,7 +492,7 @@ namespace Breach.EditorTools
             {
                 var go = new GameObject("Ramp");
                 go.transform.SetParent(g.transform, false);
-                go.transform.position = V3(r.pos, Vector3.zero);
+                go.transform.position = Position(r.pos, Vector3.zero);
                 var mr = go.AddComponent<MeshFilter>();
                 mr.sharedMesh = RampMesh(V3(r.size, Vector3.one), r.rise, r.dir);
                 var rend = go.AddComponent<MeshRenderer>();
@@ -425,7 +526,7 @@ namespace Breach.EditorTools
                 var l = m.lamps[i];
                 var go = new GameObject($"Lamp{i}");
                 go.transform.SetParent(g.transform, false);
-                go.transform.position = V3(l.pos, Vector3.zero);
+                go.transform.position = Position(l.pos, Vector3.zero);
                 var light = go.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = V3(l.color, Color.white);
@@ -444,11 +545,15 @@ namespace Breach.EditorTools
             if (m.killVolumes != null)
                 foreach (var k in m.killVolumes)
                 {
-                    Vector3 mn = V3(k.mn, Vector3.zero), mx = V3(k.mx, Vector3.zero);
+                    Vector3 a = Position(k.mn, Vector3.zero), b = Position(k.mx, Vector3.zero);
+                    Vector3 mn = Vector3.Min(a, b), mx = Vector3.Max(a, b);
                     var go = new GameObject("KillVolume");
                     go.transform.SetParent(g.transform, false);
                     go.transform.position = (mn + mx) * 0.5f;
-                    go.AddComponent<BoxCollider>().size = mx - mn;
+                    var trigger = go.AddComponent<BoxCollider>();
+                    trigger.size = mx - mn;
+                    trigger.isTrigger = true;
+                    trigger.enabled = false; // metadata only; native simulation applies damage
                     var giz = go.AddComponent<GizmoMarker>();
                     giz.color = new Color(1f, 0.2f, 0.2f, 0.35f);
                     giz.size = mx - mn;
@@ -459,7 +564,7 @@ namespace Breach.EditorTools
                     var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     go.name = "Water";
                     go.transform.SetParent(g.transform, false);
-                    go.transform.position = new Vector3((w.x0 + w.x1) * 0.5f, w.surfaceY - 0.05f, (w.z0 + w.z1) * 0.5f);
+                    go.transform.position = new Vector3((w.x0 + w.x1) * 0.5f, w.surfaceY - 0.05f, -(w.z0 + w.z1) * 0.5f);
                     go.transform.localScale = new Vector3(Mathf.Abs(w.x1 - w.x0), 0.1f, Mathf.Abs(w.z1 - w.z0));
                     UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
                     go.GetComponent<MeshRenderer>().sharedMaterial = Mat("water", new Color(0.12f, 0.25f, 0.3f, 0.8f));
@@ -467,6 +572,8 @@ namespace Breach.EditorTools
         }
 
         // ------------------------------------------------------------------ helpers
+        static Vector3 Position(float[] a, Vector3 fallback) => NativeSpace.ToUnity(V3(a, fallback));
+
         static Vector3 V3(float[] a, Vector3 fallback)
         {
             if (a == null || a.Length < 3) return fallback;
@@ -486,11 +593,13 @@ namespace Breach.EditorTools
             if (!AssetDatabase.IsValidFolder(MapFolder)) AssetDatabase.CreateFolder("Assets/Breach/Scenes", "Maps");
             if (!AssetDatabase.IsValidFolder("Assets/Breach/Art")) AssetDatabase.CreateFolder("Assets/Breach", "Art");
             if (!AssetDatabase.IsValidFolder(MatFolder)) AssetDatabase.CreateFolder("Assets/Breach/Art", "Materials");
+            if (!AssetDatabase.IsValidFolder(BMeshImporter.MeshAssetFolder)) AssetDatabase.CreateFolder("Assets/Breach/Art", "Meshes");
         }
 
         static void BuildMaterials()
         {
             Mats.Clear();
+            WorldMaterialLibrary.Prepare();
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
             if (lit == null) lit = Shader.Find("Standard");
             if (lit == null) lit = Shader.Find("Sprites/Default");
@@ -522,6 +631,8 @@ namespace Breach.EditorTools
                 if (m.HasProperty("_Color")) m.SetColor("_Color", d.c);
                 if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", d.smooth);
                 if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", d.smooth);
+                if (Array.IndexOf(BMeshImporter.MatKeys, d.key) >= 0)
+                    WorldMaterialLibrary.Configure(m, d.key);
                 EditorUtility.SetDirty(m);
                 Mats[d.key] = m;
             }
@@ -555,16 +666,4 @@ namespace Breach.EditorTools
         }
     }
 
-    /// <summary>Scene-view marker with no runtime behaviour.</summary>
-    public class GizmoMarker : MonoBehaviour
-    {
-        public Color color = Color.white;
-        public Vector3 size = Vector3.one;
-        void OnDrawGizmos()
-        {
-            Gizmos.color = color;
-            Gizmos.DrawWireSphere(transform.position + Vector3.up * 0.3f, 0.35f);
-            if (size != Vector3.one) Gizmos.DrawWireCube(transform.position, size);
-        }
-    }
 }

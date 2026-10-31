@@ -1,0 +1,14 @@
+{
+  "asset": "Ground079S",
+  "resolution": "2K",
+  "license": "CC0-1.0",
+  "source": "https://ambientcg.com/a/Ground079S",
+  "download": "https://ambientcg.com/get?file=Ground079S_2K-JPG.zip",
+  "sha256": {
+    "color.jpg": "0f812db7e00c5021680aad359c7022e6e635b80f96bef5f39424214e44cbdc39",
+    "normal.jpg": "0f1ae0132a892063ea1f54156b4dca2fd484c7b674923a9374b2732efb08705c",
+    "rough.jpg": "759143cfbf34847c1d7cd83ce721a7110a2dd579902d1c6ef3ef19ddce19f32a",
+    "ao.jpg": "798d223d0aeea943160379e230bcf296eb4cce29962e575744c462c97e7212ca",
+    "height.jpg": "d7c01c13c0826b332dd3796c3a94ee8336b376db09f71f7ab5665cf374b39c25"
+  }
+}

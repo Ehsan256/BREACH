@@ -1,3 +1,9 @@
+#include "unity_visual_export.h"
+std::vector<UnityVehicle> g_unityVehicles;
+struct UnityBuilding { Vec3 center,size,color; };
+static std::vector<UnityBuilding> unityBuildings;
+void unityCaptureBuilding(Vec3 c,Vec3 s,Vec3 color){unityBuildings.push_back({c,s,color});}
+
 // --exportgeo <dir>: dump every registered map's engine-neutral data to JSON for the Unity pipeline.
 //
 // One file per map (<dir>/map_<key>.json) plus <dir>/index.json. Contents:
@@ -14,6 +20,10 @@
 // Headless: no window, no GL context, no GPU. Run: Breach.exe --exportgeo <dir>
 #include "game.h"
 #include "mapdef.h"
+#include "level_kit.h"
+#include "models.h"
+
+void unityWeaponRestParts(int, MeshBuilder&, MeshBuilder&, Vec3&, Vec3&, float&);
 
 #include <cmath>
 #include <cstdio>
@@ -106,6 +116,33 @@ bool writeFile(const std::string& path, const std::string& body) {
     return true;
 }
 
+// Visual level geometry, one stream per material: the exact triangles the native renderer
+// draws, so Unity gets the same layout even for maps that never had a GeoItem manifest.
+// Layout (little endian): "BMESH1\0", u32 materialCount, then per material
+//   i32 mat, u32 vertexCount, u32 indexCount, Vertex[vertexCount], u32[indexCount]
+// Vertex is pos(3) normal(3) uv(2) colour(3) floats - 44 bytes.
+bool writeMeshFile(const std::string& path, const GeoMeshSet& s) {
+    if (sizeof(Vertex) != 44) { logLine("geoexport: unexpected Vertex size %d", (int)sizeof(Vertex)); return false; }
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    std::fwrite("BMESH1\0", 1, 7, f);
+    uint32_t mats = 0;
+    for (int i = 0; i < MAT_COUNT; i++) if (!s.idx[i].empty()) mats++;
+    std::fwrite(&mats, 4, 1, f);
+    for (int i = 0; i < MAT_COUNT; i++) {
+        if (s.idx[i].empty()) continue;
+        int32_t mat = i;
+        uint32_t nv = (uint32_t)s.verts[i].size(), ni = (uint32_t)s.idx[i].size();
+        std::fwrite(&mat, 4, 1, f);
+        std::fwrite(&nv, 4, 1, f);
+        std::fwrite(&ni, 4, 1, f);
+        std::fwrite(s.verts[i].data(), sizeof(Vertex), nv, f);
+        std::fwrite(s.idx[i].data(), 4, ni, f);
+    }
+    std::fclose(f);
+    return true;
+}
+
 std::string joinPath(const std::string& dir, const std::string& name) {
     if (dir.empty()) return name;
     char last = dir[dir.size() - 1];
@@ -144,16 +181,24 @@ int Game::runGeoExport(const std::string& dirIn) {
     {
         J j;
         j.raw("\"format\":\"breach-geo-export\",\"version\":1,\"generated\":\"--exportgeo\",\"maps\":[");
-        index = j.s;
+        index += j.s;
     }
 
     int written = 0;
+    const std::string meshDir = joinPath(dir, "meshes");
+    makeDirs(meshDir);
+    int meshes = 0;
     for (int i = 0; i < count; i++) {
         mapIndex = i;
         g_geoCapture.clear();
+        g_unityVehicles.clear();
+        unityBuildings.clear();
+        GeoMeshSet meshSet;
+        g_geoMeshCapture = &meshSet;
         g_geoExportCapture = true;
         buildLevel();
         g_geoExportCapture = false;
+        g_geoMeshCapture = nullptr;
 
         const MapDef& d = mapDef(i);
         const std::vector<GeoItem> items = g_geoCapture;
@@ -167,6 +212,16 @@ int Game::runGeoExport(const std::string& dirIn) {
         j.raw(",\"modes\":").i((int)d.modes);
         j.raw(",\"bounds\":");
         vec4(j, bounds.minX, bounds.minZ, bounds.maxX, bounds.maxZ);
+        j.raw(",\"buildings\":[");for(size_t n=0;n<unityBuildings.size();n++){if(n)j.raw(",");auto& b=unityBuildings[n];
+            j.raw("{\"center\":");vec(j,b.center);j.raw(",\"size\":");vec(j,b.size);j.raw(",\"color\":");vec(j,b.color);j.raw("}");}j.raw("]");
+        j.raw(",\"vehicles\":[");
+        for(size_t v=0;v<g_unityVehicles.size();v++) {const auto& c=g_unityVehicles[v];if(v)j.raw(",");
+            j.raw("{\"position\":");vec(j,c.position);j.raw(",\"color\":");vec(j,c.color);
+            j.raw(",\"yaw\":").num(c.yaw).raw(",\"kind\":").i(c.kind).raw(",\"wreck\":").i(c.wreck);
+            j.raw(",\"size\":");vec(j,Vec3(c.width,c.height,c.length));
+            j.raw(",\"start\":[");for(int m=0;m<MAT_COUNT;m++){if(m)j.raw(",");j.i(c.start[m]);}
+            j.raw("],\"count\":[");for(int m=0;m<MAT_COUNT;m++){if(m)j.raw(",");j.i(c.count[m]);}j.raw("]}");
+        }j.raw("]");
         j.raw(",\"playerSpawn\":"); vec(j, playerSpawn);
         j.raw(",\"lanSpawns\":");
         {
@@ -296,24 +351,76 @@ int Game::runGeoExport(const std::string& dirIn) {
         }
         j.raw("]");
 
+        // Visual mesh reference goes into the map JSON itself so the Unity importer sees it
+        // (index.json carries the same field for tooling).
+        size_t tris = 0;
+        for (int m = 0; m < MAT_COUNT; m++) tris += meshSet.idx[m].size() / 3;
+        std::string meshField;
+        if (tris > 0) {
+            char mf[128];
+            std::snprintf(mf, sizeof mf, ",\"mesh\":\"meshes/%s.bmesh\",\"meshTris\":%d", d.key, (int)tris);
+            meshField = mf;
+            j.raw(mf);
+        }
+
         j.raw("}\n");
 
         const std::string file = joinPath(dir, std::string("map_") + d.key + ".json");
         if (writeFile(file, j.s)) {
             written++;
-            logLine("geoexport: %s  items %d  colliders %d  ramps %d  lamps %d  (%d KB)", d.key,
-                    (int)items.size(), (int)colliders.size(), (int)ramps.size(), (int)lamps.size(), (int)(j.s.size() / 1024));
-            char entry[256];
-            std::snprintf(entry, sizeof entry, "%s{\"id\":%d,\"key\":\"%s\",\"file\":\"map_%s.json\"}", written > 1 ? "," : "", i, d.key, d.key);
+            if (tris > 0) {
+                const std::string mfile = joinPath(meshDir, std::string(d.key) + ".bmesh");
+                if (writeMeshFile(mfile, meshSet)) meshes++;
+            }
+            logLine("geoexport: %s  items %d  colliders %d  ramps %d  lamps %d  tris %d  (%d KB)", d.key,
+                    (int)items.size(), (int)colliders.size(), (int)ramps.size(), (int)lamps.size(), (int)tris, (int)(j.s.size() / 1024));
+            char entry[320];
+            std::snprintf(entry, sizeof entry, "%s{\"id\":%d,\"key\":\"%s\",\"file\":\"map_%s.json\"%s}", written > 1 ? "," : "", i, d.key, d.key, meshField.c_str());
             index += entry;
         } else {
             logLine("geoexport: FAILED to write %s", file.c_str());
         }
     }
 
+    // Every weapon retains separate body, action and magazine meshes for later
+    // native-driven reload/bolt presentation. Material IDs here are VMM_* slots.
+    const std::string weaponDir = joinPath(dir, "weapons");
+    makeDirs(weaponDir);
+    J weaponIndex;
+    weaponIndex.raw("{\"format\":\"breach-weapons\",\"version\":1,\"weapons\":[");
+    for (int w = 0; w < WEAPON_COUNT; ++w) {
+        MeshBuilder body[VMM_COUNT], action, magazine;
+        buildWeaponModel(w, body);
+        Vec3 actionPos, magPos; float magTilt = 0;
+        unityWeaponRestParts(w, action, magazine, actionPos, magPos, magTilt);
+        char key[32]; std::snprintf(key,sizeof key,"weapon_%02d",w);
+        auto savePart = [&](const char* part, MeshBuilder* builders) {
+            GeoMeshSet set;
+            for (int slot=0;slot<VMM_COUNT;slot++) {
+                set.verts[slot] = builders[slot].vertices;
+                set.idx[slot] = builders[slot].indices;
+            }
+            return writeMeshFile(joinPath(weaponDir,std::string(key)+"_"+part+".bmesh"),set);
+        };
+        MeshBuilder actionSlots[VMM_COUNT], magSlots[VMM_COUNT];
+        actionSlots[VMM_METAL] = std::move(action);
+        magSlots[VMM_BLACK] = std::move(magazine);
+        if (!savePart("body",body) || !savePart("action",actionSlots) || !savePart("magazine",magSlots)) {
+            logLine("geoexport: FAILED weapon %d",w); return 0;
+        }
+        if (w) weaponIndex.raw(",");
+        weaponIndex.raw("{\"id\":").i(w).raw(",\"name\":").str(WEAPON_SHORT[w]);
+        weaponIndex.raw(",\"key\":").str(key).raw(",\"actionPos\":"); vec(weaponIndex,actionPos);
+        weaponIndex.raw(",\"magazinePos\":"); vec(weaponIndex,magPos);
+        weaponIndex.raw(",\"magazineTilt\":").num(magTilt).raw("}");
+    }
+    weaponIndex.raw("]}");
+    if (!writeFile(joinPath(weaponDir,"index.json"),weaponIndex.s)) return 0;
+    logLine("geoexport: wrote %d weapon presentation assets",WEAPON_COUNT);
+
     index += "]}";
     writeFile(joinPath(dir, "index.json"), index);
-    logLine("geoexport: wrote %d/%d maps to %s", written, count, dir.c_str());
+    logLine("geoexport: wrote %d/%d maps (%d with meshes) to %s", written, count, meshes, dir.c_str());
 
     mapIndex = savedMap;
     buildLevel();

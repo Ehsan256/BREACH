@@ -1,0 +1,209 @@
+BREACH UNITY CLIENT - THIRD PARTY ART AND AUDIO
+
+Car Concept
+Eric Chadwick, 2024 Darmstadt Graphics Group GmbH
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Source: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+Changes: removed plate/sidewall logo materials and unused images; muted paint.
+
+Environment materials
+Six ambientCG material sets, CC0: https://ambientcg.com/
+Per-set sources and hashes are in Art/Textures/World source.json.
+
+
+
+CREATURES
+BLACKWATER CREATURE ASSET CREDITS AND LICENSES
+Verified against the creators' OpenGameArt pages on 2026-10-29.
+Archive URLs, original SHA-256 hashes, converted-file hashes and conversion
+details are recorded in sources.json beside this file.
+
+3D Horror Game Monster
+Creator: City Building Game Art / HorrorGameMaker.com
+Credit: HorrorGameMaker.com
+Source: https://opengameart.org/content/3d-horror-game-monster
+License: Creative Commons CC0 1.0 Universal
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+Full terms: licenses/CC0-1.0.txt
+Original files: Colors.zip and Poses.zip, linked from the source page.
+Runtime files: horror.bwm and textures/horror_*_{albedo,normal,rough}.png
+The creator requests optional credit to HorrorGameMaker.com, reproduced above.
+Changes: source mesh and native idle/walk/run clips converted for the game's
+coordinate system and baked animation format. Additional combat and death
+motion is adapted on the source rig/pose library. Source red, blue and green
+skin artwork is retained as the red, pale and olive variants. Textures are
+reduced from 2048 to 1024 pixels; albedo is averaged in linear light and
+re-encoded as sRGB. A soft red-wound mask reduces saturation by up to 45%
+and brightness by up to 15%; skin detail outside the mask is unchanged.
+Normal vectors are averaged and normalized. Their green
+channel is inverted to compensate for the exported mesh's flipped UV V axis.
+Roughness is extracted as one minus the supplied smoothness alpha channel;
+the source metalness channels are zero. No new source maps are claimed.
+
+Thin Zombie [ Awake Zombie Asset ]
+Copyright and attribution: Rosswet Mobile
+Submitted to OpenGameArt by dogchicken.
+Source: https://opengameart.org/node/14826
+Author's homepage as supplied with the release: http://rosswet.com
+License: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+License URL: https://creativecommons.org/licenses/by/3.0/
+Full terms: licenses/CC-BY-3.0.txt
+Original file: new_thin_zom.zip, linked from the source page.
+Runtime files: thin.bwm, crawler.bwm and textures/thin_albedo.png
+Changes: mesh and native animation clips converted from the original Blender
+file to the game's coordinate system and baked animation format. A crawling
+variant adapts joint postures on the supplied rig. The diffuse atlas has been
+renamed; its original PNG bytes are preserved. The source supplies no normal
+or roughness texture, so those textures are not included for this model.
+Keep this attribution, source link, license reference and modification notice
+with redistributed copies of these assets. No endorsement by Rosswet Mobile
+is implied.
+
+The licenses above apply to the identified artwork, not to unrelated game
+code or assets. Only the two listed asset sources are included here. Original
+download archives and external authoring applications are not runtime files.
+
+
+OPERATORS
+# Operator asset sources
+
+Operator head and sleeve/trouser anatomy is derived from MakeHuman graphical assets, released under **CC0 1.0**. No MakeHuman application source code is included.
+
+- [MakeHuman asset licence](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md)
+- [Licence scope](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md)
+- Source: https://github.com/makehumancommunity/makehuman
+- Source revision: `a8bc2d54ff0ac92e78ff71431b1023eda42bf482`
+- Base mesh: `makehuman/data/3dobjs/base.obj`
+- Targets: `makehuman/data/targets/macrodetails/caucasian-male-young.target`, `caucasian-male-old.target`, `caucasian-female-young.target`, and `makehuman/data/targets/head/head-square.target`
+
+`models/*_head.obj` contain complete sculpted heads, ears, eyelids, lips, nostrils and eye geometry, fitted to the head bone. `models/uniform_*.obj` contain retopologized anatomical limb surfaces with a clothing allowance and closed joint boundaries. Export with `tools/operator_assets/export_heads.py` (Python standard library only). Download the listed graphical assets into a source directory, then run:
+
+```powershell
+python tools/operator_assets/export_heads.py --source <source-directory> --out assets/operators/models
+```
+
+The four `textures/*_head.png` files were authored using the supplied `operators.png` reference. Their cylindrical UVs wrap the modeled head surface. Geometry remains animated by the existing skeleton. Surface authoring specifications are recorded in `MATERIAL_PROMPTS.txt`.
+
+The original `operators.png` selection artwork is the user's supplied image. No character model or texture extracted from another game is included. Character names and likenesses remain third-party material.
+
+
+SOUND EFFECTS
+BREACH - recorded sound effects (assets/sfx)
+=============================================
+
+Every file here is CC0 / public domain (no attribution required; credits are given anyway).
+Files were cut, mixed to mono, resampled to 44.1 kHz, trimmed, faded and peak-normalized, then stored as 16-bit PCM WAV.
+The engine loads assets/sfx/<soundname>_<N>.wav (N = 0,1,2,...) and REPLACES the synthesized variations of that sound;
+delete the files (or set env MW4_NOSAMPLES=1) to fall back to the built-in synthesis. Final loudness is set in audio.cpp (soundTuning).
+
+Sources (all verified as "License(s): CC0" on the OpenGameArt page when downloaded, 2026-10-25):
+
+1. The Free Firearm Sound Library (Prepared SFX Library) - uploaded to OpenGameArt by "bart" (library by the Free Firearm Sound Library team, released CC0)
+   https://opengameart.org/content/the-free-firearm-sound-library   License: CC0
+   Used for: rifle_*, pistol_*, shotgun_*, smg_*, enemy_shot_* (near / mid distance single shots, AR-15, AK-47, SKS, 1911, Walther PPQ,
+   Bersa, S&W 642, Benelli Nova, Winchester Model 12, Mossberg 190, Charles Daly, PPSh)
+
+2. OpenGameArt "Handgun Reload Sound Effect" by zer0_sol
+   used for: mag_out_0, mag_in_0, slide_0
+
+3. OpenGameArt "Gun reload sounds" by Joaken
+   used for: mag_out_1, mag_out_2, mag_in_1, slide_1, bolt_0, bolt_2
+
+4. OpenGameArt "2 Gun Reloads" by StarNinjas
+   used for: mag_out_3, mag_in_4, slide_2, bolt_3
+
+5. OpenGameArt "Gun Reload Sound Effects" by BMacZero
+   used for: mag_in_2, mag_in_3
+
+6. OpenGameArt "Shotgun Reload Sound effects" by zer0_sol
+   used for: bolt_1
+
+7. OpenGameArt "Explosion" by number99
+   used for: explosion_0, explosion_2
+
+8. OpenGameArt "Chunky Explosion" by looneybits
+   used for: explosion_1, explosion_3
+
+9. OpenGameArt "Muffled Distant Explosion" by Cokabear
+   used for: explode_tail_0, explode_tail_2
+
+10. OpenGameArt "Explosion somewhere far" by ripple182
+   used for: explode_tail_1
+
+11. OpenGameArt "Fantozzi's Footsteps (Grass/Sand & Stone)" by qubodup/Fantozzi
+   used for: step_concrete_0, step_concrete_1, step_concrete_2, step_concrete_3, step_concrete_4, step_concrete_5, step_sand_0, step_sand_1, step_sand_2, step_sand_3, step_sand_4, step_sand_5
+
+12. OpenGameArt "Metal footsteps on concrete" by Thimras
+   used for: step_metal_0, step_metal_1, step_metal_2, step_metal_3, step_metal_4, step_metal_5, step_metal_6, step_metal_7, step_metal_8, step_metal_9, step_metal_10, step_metal_11
+
+13. OpenGameArt "Footsteps Leather, Cloth, Armor" by HaelDB (uploader names listed on the page: HaelDB, bart, Clint Bellanger)
+   used for: enemy_step_0, enemy_step_1, enemy_step_2, enemy_step_3, enemy_step_4, enemy_step_5
+
+14. OpenGameArt "Metal Impact Sounds" by Hazmat Harry
+   used for: impact_metal_0, impact_metal_1, impact_metal_2
+
+15. OpenGameArt "75 CC0 breaking / falling / hit sfx" by frances
+   used for: impact_metal_3, impact_metal_4, impact_wood_0, impact_wood_1, impact_wood_2, impact_wood_3, impact_concrete_0, impact_concrete_1, impact_concrete_2, impact_concrete_3
+
+Not sampled (still synthesized in code): hits, UI, pickups, jump/land, voices, wave stingers, whiz, heartbeat, shells, tinnitus, music, wood/ground/asphalt footsteps, sand/ground impacts.
+Everything above was verified only by waveform statistics (peak, decay, spectral centroid, duration), not by ear.
+
+
+EXTRACTION AUDIO
+BLACKWATER QUARANTINE - RECORDED SCORE
+
+All three recordings below are released under CC0 1.0 Universal by their
+uploaders. Their original OpenGameArt pages were checked on 2026-10-29.
+CC0 permits copying, modification and redistribution, including commercial use,
+without attribution being required. The authors are credited here anyway.
+
+CC0 deed: https://creativecommons.org/publicdomain/zero/1.0/
+CC0 legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+factory.wav
+  Title: Factory ambiance
+  Author: yd
+  Source: https://opengameart.org/content/factory-ambiance
+  Download: https://opengameart.org/sites/default/files/Factory.ogg
+  License: CC0 1.0 Universal
+  Game use: exploration / quiet industrial atmosphere
+
+insistent.wav
+  Title: Insistent: background loop
+  Author: yd
+  Source: https://opengameart.org/content/insistent-background-loop
+  Download: https://opengameart.org/sites/default/files/Insistent.ogg
+  License: CC0 1.0 Universal
+  Game use: nearby threats / helicopter evacuation
+
+caverns.wav
+  Title: Ancient caverns (horror ambient loop)
+  Author: congusbongus
+  Source: https://opengameart.org/content/ancient-caverns-horror-ambient-loop
+  Download: https://opengameart.org/sites/default/files/caverns_0.ogg
+  License: CC0 1.0 Universal
+  Game use: containment boss encounters
+
+Preparation
+  Full recordings retained, normalized to -24 LUFS with -6 dBTP ceiling and
+  LRA 10, resampled to stereo 22050 Hz signed 16-bit PCM. No executable decoder
+  is shipped or required. The mixer interpolates to the output rate and blends
+  1.5 seconds across the end/beginning boundary. Mode changes cross-fade over
+  approximately three seconds without restarting a track's playhead.
+
+  Reproduction command (FFmpeg 7.1, per source/output pair):
+  ffmpeg -i SOURCE.ogg -map_metadata -1 -af loudnorm=I=-24:TP=-6:LRA=10 -ar 22050 -ac 2 -c:a pcm_s16le OUTPUT.wav
+
+  sources.json records original and shipped SHA-256 hashes, titles, sources,
+  author, license URL, processing and duration for each track.
+
+These are downloaded recordings. The existing sound-effect bank and missing-file
+music fallback remain available independently of these assets.
+
+
+URP SHADER DERIVATIVE
+com.unity.render-pipelines.universal copyright © 2020 Unity Technologies ApS
+
+Licensed under the Unity Companion License for Unity-dependent projects--see [Unity Companion License](http://www.unity3d.com/legal/licenses/Unity_Companion_License).
+
+Unless expressly provided otherwise, the Software under this license is made available strictly on an “AS IS” BASIS WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. Please review the license for details on these and other terms and conditions.
