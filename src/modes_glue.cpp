@@ -4,6 +4,7 @@
 #include "game.h"
 #include "pvp.h"
 #include "hud_layout.h"
+#include "pvp_visibility.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -44,7 +45,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
         }
         case ModeEvent::ROUND_START:
             addFeed(std::string("ROUND ") + std::to_string(e.a + 1) + (e.b == (net.active() ? net.myTeam() : 0) ? " - ATTACK" : " - DEFEND"), white);
-            if (state == ST_PLAY && pvpm.mode == PVP_SND) { player.health = 100; pvpApplyLocalSpawn(); }
+            if (state == ST_PLAY && pvpm.mode == PVP_SND) pvpApplyLocalSpawn();
             break;
         case ModeEvent::SWAP: addFeed("SIDES SWAPPED", gold); break;
         case ModeEvent::TAG_CONFIRM: addFeed(e.a == me ? "KILL CONFIRMED" : nameOf(e.a) + " CONFIRMED A KILL", gold); break;
@@ -52,10 +53,12 @@ void Game::modesOnEvent(const ModeEvent& e) {
         case ModeEvent::STREAK_EARNED: if (e.a == me) addFeed(std::string(STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)]) + " READY - PRESS Z", gold); break;
         case ModeEvent::STREAK_USED: addFeed(nameOf(e.a) + " CALLED IN " + STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)], white); break;
         case ModeEvent::CRATE_CLAIMED:
+            if(e.a==CR_HEALTH&&(!net.active()||net.isHost())) {
+                if(auto* recipient=pvpm.find(e.b))if(recipient->alive&&recipient->health>0){recipient->health=100;pvpSyncVitals(e.b);}
+            }
             if (e.b == me) {
                 addFeed(std::string("CARE PACKAGE: ") + CRATE_NAMES[clampInt(e.a, 0, CR_COUNT - 1)], gold);
-                if (e.a == CR_HEALTH) player.health = 100;
-                else if (e.a == CR_AMMO) for (int i = 0; i < WEAPON_COUNT; i++) weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
+                if (e.a == CR_AMMO) for (int i = 0; i < WEAPON_COUNT; i++) weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
             }
             break;
         case ModeEvent::SENTRY_DOWN: addFeed("SENTRY DOWN", white); break;
@@ -66,15 +69,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
 }
 
 void Game::modesHostHit(const ModeHit& h) {
-    int me = pvpLocalId();
-    if (h.victim == me) {
-        if (state != ST_PLAY || !pvpm.canDamage(h.attacker, me)) return;
-        pvpm.noteDamage(h.attacker, h.dmg);
-        if (player.health - h.dmg <= 0.0f) pvpHandleKill(h.attacker, me, false);
-        damagePlayer(h.dmg, pvpm.find(h.attacker) ? pvpm.find(h.attacker)->pos : player.pos);
-    } else if (net.isHost()) {
-        net.hostInjectHit(h.attacker, h.victim, h.dmg);
-    }
+    pvpDamage(h.attacker,h.victim,h.dmg,false,pvpm.find(h.attacker)?pvpm.find(h.attacker)->pos:player.pos);
 }
 
 void Game::modesUpdate(float dt, bool authority) {
@@ -180,39 +175,91 @@ void Game::modesDrawHud() {
 }
 
 void Game::modesMinimap(float mx, float my, float msz, float span, float padX, float padZ) {
-    if (!pvpm.active) return;
+    if (!pvpHudEnabled(pvpm.active,net.active(),net.coop(),gameMode==MODE_EXTRACTION)) return;
     const ModeState& ms = pvpm.ms;
-    auto M = [&](const Vec3& p) { return Vec2(mx + (p.x - bounds.minX) / span * msz + padX, my + (p.z - bounds.minZ) / span * msz + padZ); };
+    const float ui=hudUi((float)width,(float)height);
+    PvpMapTransform map{mx,my,msz,span,bounds.minX,bounds.minZ,padX,padZ};
+    auto M = [&](const Vec3& p) { return map.project(p,true,10*ui); };
     int me = pvpLocalId();
     const PvpPlayer* lp = pvpm.find(me);
-    int myTeam = lp ? lp->team : 0;
-    bool uav = ms.teamSeesEnemies(pvpm, myTeam);
-    for (auto& p : pvpm.pl) {
-        if (!p.present || !p.alive || p.id == me) continue;
-        bool enemy = pvpm.teamMode() ? p.team != myTeam : true;
-        if (enemy && !uav) continue;
-        if (!enemy && !pvpm.teamMode()) continue;
-        Vec2 q = M(p.pos);
-        Vec4 c = enemy ? Vec4(1, 0.25f, 0.2f, 1) : Vec4(0.3f, 0.7f, 1, 1);
-        hud.rect(q.x - 2.5f, q.y - 2.5f, 5, 5, c);
+    int myTeam = lp ? lp->team : net.active()?net.myTeam():0;
+    const Vec4 ally(.28f,.78f,1,1),hostile(1,.24f,.20f,1),gold(1,.80f,.30f,1),ink(.015f,.025f,.03f,.96f);
+    auto sideColor=[&](int team){return team<0?Vec4(.78f,.84f,.82f,1):team==myTeam?ally:hostile;};
+    auto diamond=[&](Vec2 q,float radius,const Vec4& color,float thickness=1.5f) {
+        float r=radius*ui;
+        hud.line(q.x-r,q.y,q.x,q.y-r,thickness*ui,color);hud.line(q.x,q.y-r,q.x+r,q.y,thickness*ui,color);
+        hud.line(q.x+r,q.y,q.x,q.y+r,thickness*ui,color);hud.line(q.x,q.y+r,q.x-r,q.y,thickness*ui,color);
+    };
+    auto elevation=[&](Vec2 q,float y,const Vec4& color) {
+        int level=pvpMapElevation(y,player.pos.y);if(!level)return;
+        float cy=q.y-level*8*ui;
+        hud.line(q.x-2.5f*ui,cy+level*1.5f*ui,q.x,cy-level*1.5f*ui,1.3f*ui,color);
+        hud.line(q.x,cy-level*1.5f*ui,q.x+2.5f*ui,cy+level*1.5f*ui,1.3f*ui,color);
+    };
+    auto objective=[&](const Vec3& at,char letter,const Vec4& color,bool active) {
+        Vec2 q=M(at);hud.rect(q.x-6*ui,q.y-6*ui,12*ui,12*ui,ink);diamond(q,7,color,active?2.f:1.2f);
+        hud.centered(fontSmall,q.x,q.y-5*ui,.33f*ui,color,std::string(1,letter));elevation(q,at.y,color);
+    };
+    if(pvpm.active) {
+        for(const auto& t:ms.tags){Vec2 q=M(t.pos);diamond(q,3,t.team==myTeam?ally:gold);}
+        for(const auto& c:ms.crates){Vec2 q=M(c.pos);hud.rect(q.x-4*ui,q.y-1.5f*ui,8*ui,3*ui,{.4f,1,.4f,1});hud.rect(q.x-1.5f*ui,q.y-4*ui,3*ui,8*ui,{.4f,1,.4f,1});}
+        for(const auto& s:ms.sentries){Vec2 q=M(s.pos);diamond(q,4,sideColor(s.team));hud.rect(q.x-1*ui,q.y-2*ui,2*ui,4*ui,sideColor(s.team));}
     }
-    for (auto& t : ms.tags) { Vec2 q = M(t.pos); hud.rect(q.x - 2.0f, q.y - 2.0f, 4, 4, t.team == myTeam ? Vec4(0.3f, 0.8f, 1, 1) : Vec4(1, 0.7f, 0.2f, 1)); }
-    for (auto& c : ms.crates) { Vec2 q = M(c.pos); hud.rect(q.x - 2.5f, q.y - 2.5f, 5, 5, Vec4(0.4f, 1, 0.4f, 1)); }
-    for (auto& s : ms.sentries) { Vec2 q = M(s.pos); hud.rect(q.x - 2.5f, q.y - 2.5f, 5, 5, s.team == myTeam ? Vec4(0.3f, 0.8f, 1, 1) : Vec4(1, 0.3f, 0.2f, 1)); }
-    if (pvpm.mode == PVP_SND && pvpm.rules) {
+    if (pvpm.active && pvpm.mode == PVP_DOM && pvpm.rules) {
+        for(size_t i=0;i<pvpm.rules->points.size();i++) {
+            const auto& point=pvpm.rules->points[i];const PvpPointState* state=i<pvpm.pts.size()?&pvpm.pts[i]:nullptr;
+            bool contested=state&&state->present[0]&&state->present[1];Vec4 color=contested?gold:sideColor(state?state->owner:-1);
+            objective(point.pos,point.name,color,state&&state->owner==myTeam);
+            if(state&&std::fabs(state->progress)>.01f) {Vec2 q=M(point.pos);hud.rect(q.x-6*ui,q.y+8*ui,12*ui*clampf(std::fabs(state->progress),0,1),1.5f*ui,color);}
+        }
+    }
+    if (pvpm.active && pvpm.mode == PVP_SND && pvpm.rules) {
         std::vector<Vec3> sites = modeBombSites(*pvpm.rules);
         for (size_t i = 0; i < sites.size(); i++) {
-            Vec2 q = M(sites[i]);
-            hud.rect(q.x - 5, q.y - 5, 10, 10, (ms.planted && ms.site == (int)i) ? Vec4(1, 0.4f, 0.1f, 0.9f) : Vec4(1, 0.85f, 0.3f, 0.6f));
-            hud.text(fontSmall, q.x - 3, q.y - 6, 0.4f, Vec4(0, 0, 0, 1), std::string(1, (char)('A' + i)));
+            bool planted=ms.planted&&ms.site==(int)i;
+            objective(sites[i],char('A'+i),planted?hostile:gold,planted);
         }
+        if(ms.roundLive&&!ms.planted&&ms.carrier<0){Vec2 q=M(ms.bombPos);hud.rect(q.x-3*ui,q.y-3*ui,6*ui,6*ui,gold);diamond(q,5,gold);}
     }
-    if (pvpm.mode == PVP_HP && pvpm.rules) {
+    if (pvpm.active && pvpm.mode == PVP_HP && pvpm.rules) {
         std::vector<int> ord = modeHillOrder(*pvpm.rules);
         if (!ord.empty()) {
-            Vec2 q = M(pvpm.rules->points[ord[ms.hpIndex % ord.size()]].pos);
-            hud.rect(q.x - 6, q.y - 6, 12, 12, ms.hpOwner >= 0 ? Vec4(teamC(ms.hpOwner).x, teamC(ms.hpOwner).y, teamC(ms.hpOwner).z, 0.8f) : Vec4(1, 1, 1, 0.6f));
+            int active=ord[ms.hpIndex%ord.size()],next=ord[(ms.hpIndex+1)%ord.size()];
+            objective(pvpm.rules->points[active].pos,pvpm.rules->points[active].name,ms.hpContested?gold:sideColor(ms.hpOwner),true);
+            if(ms.hpLeft<=10&&next!=active){Vec2 q=M(pvpm.rules->points[next].pos);diamond(q,6,{.75f,.8f,.75f,.55f});}
         }
+    }
+    // Human contacts are always visible in PvP. Match life/team state gates the
+    // current peer roster; rendered positions keep markers attached to movement.
+    auto contacts=pvpRadarContacts(pvpm,net.players(),me,myTeam,net.active(),net.ffa());
+    const bool droneScan=pvpDroneScanning();
+    if(droneScan) {
+        const float phase=std::fmod(std::max(0.f,pvpm.t)*.65f,1.f),alpha=(1-phase)*.42f;
+        // A bounded square wave reads as a tactical scan without escaping its map.
+        const float radius=(msz*.5f-3*ui)*phase,cx=mx+msz*.5f,cy=my+msz*.5f;
+        const Vec4 scan(.35f,.94f,1,alpha);
+        hud.line(cx-radius,cy-radius,cx+radius,cy-radius,ui,scan);hud.line(cx-radius,cy+radius,cx+radius,cy+radius,ui,scan);
+        hud.line(cx-radius,cy-radius,cx-radius,cy+radius,ui,scan);hud.line(cx+radius,cy-radius,cx+radius,cy+radius,ui,scan);
+    }
+    for(const auto& contact:contacts) {
+        Vec2 q=M(contact.pos);Vec4 color=contact.friendly?ally:hostile;
+        if(droneScan&&!contact.friendly&&pvpDroneCanReveal(contact.id)) {
+            const float pulse=.5f+.5f*std::sin(pvpm.t*12+contact.id);
+            diamond(q,6.5f+pulse*1.5f,{.35f,.94f,1,.55f+.4f*pulse},1.6f);
+            const float tick=7*ui;
+            hud.line(q.x-tick,q.y,q.x-4.5f*ui,q.y,ui,{.35f,.94f,1,1});
+            hud.line(q.x+4.5f*ui,q.y,q.x+tick,q.y,ui,{.35f,.94f,1,1});
+        }
+        hud.rect(q.x-4.5f*ui,q.y-4.5f*ui,9*ui,9*ui,ink);
+        if(contact.friendly&&contact.heading) {
+            Vec2 f=pvpMapForward(contact.yaw),r(-f.y,f.x);
+            hud.line(q.x+f.x*5*ui,q.y+f.y*5*ui,q.x-f.x*3*ui+r.x*3*ui,q.y-f.y*3*ui+r.y*3*ui,1.7f*ui,color);
+            hud.line(q.x+f.x*5*ui,q.y+f.y*5*ui,q.x-f.x*3*ui-r.x*3*ui,q.y-f.y*3*ui-r.y*3*ui,1.7f*ui,color);
+        } else {diamond(q,3.5f,color,1.7f);hud.rect(q.x-1.2f*ui,q.y-1.2f*ui,2.4f*ui,2.4f*ui,color);}
+        if(!contact.friendly&&contact.heading&&pvpm.active&&ms.teamSeesEnemies(pvpm,myTeam)) {
+            Vec2 f=pvpMapForward(contact.yaw);hud.line(q.x+f.x*3.5f*ui,q.y+f.y*3.5f*ui,q.x+f.x*7*ui,q.y+f.y*7*ui,1.5f*ui,color);
+        }
+        elevation(q,contact.pos.y,color);
     }
 }
 

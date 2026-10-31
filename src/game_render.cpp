@@ -4,6 +4,7 @@
 #include "extraction_assets.h"
 #include "gfx_perf.h"
 #include "level_kit.h"
+#include "pvp_visibility.h"
 float weatherWet(int mapIdx, int quality);
 void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& ambient);
 
@@ -625,6 +626,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uUseRough",0);
     sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
+    pvpDrawDroneWorld();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
@@ -690,6 +692,10 @@ void Game::drawHUD(const Mat4& vp) {
         return;
     }
     if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
+    const bool pvpHud=pvpHudEnabled(pvpOn(),net.active(),net.coop(),gameMode==MODE_EXTRACTION);
+    const bool ffaHud=pvpOn()?!pvpm.teamMode():net.ffa();
+    const PvpPlayer* localMatch=pvpOn()?pvpm.find(pvpLocalId()):nullptr;
+    const int hudTeam=localMatch?localMatch->team:net.myTeam();
 
     // damage flash and low health edges
     if (player.damageFlash > 0.001f) {
@@ -709,14 +715,16 @@ void Game::drawHUD(const Mat4& vp) {
     if (net.active()) {
         for (auto& p : net.players()) {
             if (p.local || (gameMode == MODE_EXTRACTION && !extractionActive(p.id))) continue;
+            const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
+            bool mate=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
+            if(!pvpWorldMarkerVisible(pvpHud,mate,p.alive&&(!match||match->alive),!pvpOn()||(match&&match->present)))continue;
             float sx = 0, sy = 0;
             bool vis = false;
             projectToScreen(vp, Vec3(p.rx, p.ry + 2.02f, p.rz), sx, sy, vis);
             if (!vis) continue;
-            bool mate = gameMode == MODE_EXTRACTION || p.team == net.myTeam();
             Vec4 tag = mate ? Vec4(0.55f, 0.85f, 1.0f, 0.95f) : Vec4(1.0f, 0.55f, 0.42f, 0.95f);
             hud.centered(fontSmall, sx, sy, 0.40f, tag, p.name);
-            float hf = clampf(p.health / 100.0f, 0.0f, 1.0f);
+            float hf = clampf((pvpHud&&match?match->health:p.health) / 100.0f, 0.0f, 1.0f);
             hud.rect(sx - 26, sy + 19, 52, 4, Vec4(0, 0, 0, 0.6f));
             hud.rect(sx - 26, sy + 19, 52 * hf, 4, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
         }
@@ -735,10 +743,10 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) {
         const HudRect& S = HL[HE_SCORE];
         hud.rect(S.x, S.y, S.w, S.h, C_PANEL);
-        T(fontSmall, S.x + 10 * ui, S.y + 4 * ui, 0.50f, C_DIM, "SCORE");
-        T(fontBig, S.x + 10 * ui, S.y + 16 * ui, 0.44f, C_WHITE, num(score));
-        T(fontSmall, S.x + 128 * ui, S.y + 8 * ui, 0.42f, C_DIM, "KILLS " + num(kills));
-        T(fontSmall, S.x + 128 * ui, S.y + 28 * ui, 0.42f, C_DIM, "HS " + num(headshots));
+        T(fontSmall, S.x + 10 * ui, S.y + 4 * ui, 0.50f, C_DIM, pvpOn()?"POINTS":"SCORE");
+        T(fontBig, S.x + 10 * ui, S.y + 16 * ui, 0.44f, C_WHITE, num(pvpOn()?(localMatch?localMatch->score:0):score));
+        T(fontSmall, S.x + 128 * ui, S.y + 8 * ui, 0.42f, C_DIM, "KILLS " + num(pvpOn()?(localMatch?localMatch->kills:0):kills));
+        T(fontSmall, S.x + 128 * ui, S.y + 28 * ui, 0.42f, C_DIM, pvpOn()?"DEATHS "+num(localMatch?localMatch->deaths:0):"HS "+num(headshots));
     }
 
     // ---- TOP CENTRE: wave / hostiles remaining / mode (PvP draws its own strip into the same zone: pvpDrawHud)
@@ -774,14 +782,16 @@ void Game::drawHUD(const Mat4& vp) {
         const HudRect& TM = HL[HE_TEAMMATES];
         int row = 0;
         for (auto& p : net.players()) {
-            if (p.local || (gameMode != MODE_EXTRACTION && p.team != net.myTeam())) continue;
+            const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
+            bool friendly=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
+            if (p.local || !friendly || (pvpHud&&pvpOn()&&(!match||!match->present))) continue;
             if (row == 0) T(fontSmall, TM.x, TM.y, 0.40f, C_DIM, "TEAM");
             if (row >= 6) break;
             float ry = TM.y + 16 * ui + row * 20 * ui;
             hud.rect(TM.x, ry - 1 * ui, TM.w, 18 * ui, C_PANEL);
             float nm = hudFit(0.40f * ui, fontSmall.measure(p.name, 0.40f * ui), 100 * ui);
             hud.text(fontSmall, TM.x + 6 * ui, ry + 2 * ui, nm, p.alive ? Vec4(0.55f, 0.85f, 1.0f, 1) : Vec4(0.6f, 0.6f, 0.6f, 0.8f), p.name);
-            float hf = p.alive ? clampf(p.health / 100.0f, 0.0f, 1.0f) : 0.0f;
+            float hf = (p.alive&&(!pvpHud||!match||match->alive)) ? clampf((pvpHud&&match?match->health:p.health) / 100.0f, 0.0f, 1.0f) : 0.0f;
             hud.rect(TM.x + 112 * ui, ry + 6 * ui, 70 * ui, 6 * ui, Vec4(0, 0, 0, 0.6f));
             hud.rect(TM.x + 112 * ui, ry + 6 * ui, 70 * ui * hf, 6 * ui, hf > 0.5f ? Vec4(0.4f, 0.9f, 0.5f, 1) : Vec4(0.95f, 0.4f, 0.25f, 1));
             row++;
@@ -873,11 +883,12 @@ void Game::drawHUD(const Mat4& vp) {
             hud.rect(A.x, A.b() - 7 * ui, A.w * clampf(p, 0, 1), 7 * ui, C_ACCENT);
         }
 
-        // grenade selector: three labelled cells (frag / flash / smoke); the selected one is outlined. Its own box, below the ammo panel.
+        // PvP adds the single-charge drone beside the three existing throwables.
         const HudRect& G = HL[HE_GRENADE];
-        T(fontSmall, G.x, G.y, 0.36f, C_DIM, "GRENADES   [" + keyName(g_set.key[ACT_GRENADE]) + "] THROW   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH TYPE");
-        float gcw = (G.w - 2 * 6 * ui) / 3.0f, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
-        for (int t = 0; t < GT_COUNT; t++) {
+        const int gadgetCount=pvpOn()?GT_COUNT:3;
+        T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
+        float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
+        for (int t = 0; t < gadgetCount; t++) {
             float x = G.x + t * (gcw + 6 * ui);
             bool sel = t == grenadeType;
             int n = grenadeCount(t);
@@ -889,7 +900,8 @@ void Game::drawHUD(const Mat4& vp) {
             }
             Vec4 nc = sel ? C_WHITE : C_DIM;
             if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
-            hud.text(fontSmall, x + 8 * ui, cy0 + 3 * ui, 0.40f * ui, nc, grenadeName(t));
+            float labelScale=hudFit(.40f*ui,fontSmall.measure(grenadeName(t),.40f*ui),gcw-12*ui);
+            hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, grenadeName(t));
             hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
         }
     }
@@ -936,7 +948,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) upgDraw();                           // weapon upgrade menu / intermission prompt (upgrade.cpp)
 
     // wave banner
-    if (gameMode!=MODE_EXTRACTION && bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
+    if (gameMode!=MODE_EXTRACTION && !pvpHud && bannerTimer > 0.0f && state == ST_PLAY && !wpnMenuOpen && !upg.open) {
         float a = clampf(bannerTimer / 0.8f, 0.0f, 1.0f);
         std::string title, sub;
         if (gameMode == MODE_PRACTICE) {
@@ -988,8 +1000,8 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     if (gameMode==MODE_EXTRACTION) extractionDrawHud(vp);
-    if (gameMode!=MODE_EXTRACTION && state == ST_DEAD && prt.camOn) progOverlayDraw();        // spectate / killcam banners instead of the K.I.A. card (prog_game.cpp)
-    else if (gameMode!=MODE_EXTRACTION && state == ST_DEAD) {
+    if (gameMode!=MODE_EXTRACTION && !pvpOn() && state == ST_DEAD && prt.camOn) progOverlayDraw();        // Managed PvP owns its concise respawn/waiting card
+    else if (gameMode!=MODE_EXTRACTION && !pvpOn() && state == ST_DEAD) {
         hud.rect(0, 0, W, H, Vec4(0.16f, 0.01f, 0.01f, 0.55f));
         hud.centered(fontBig, cx, H * 0.24f, 1.6f, Vec4(0.95f, 0.22f, 0.16f, 1), "K.I.A.");
         hud.centered(fontSmall, cx, H * 0.43f, 0.64f, C_WHITE, (gameMode == MODE_ZOMBIE ? "ROUND " : "WAVE ") + num(wave) + "   SCORE " + num(score));
@@ -1001,7 +1013,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
-    if (pvpOn()) { pvpDrawHud(); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
+    if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
 
@@ -1063,8 +1075,11 @@ void Game::drawCompass() {
 void Game::drawMinimap() {
     const HudLayout HL = hudLayout((float)width, (float)height);
     float mx = HL[HE_MINIMAP].x, my = HL[HE_MINIMAP].y, ms = HL[HE_MINIMAP].w;
+    const bool pvp=pvpHudEnabled(pvpOn(),net.active(),net.coop(),gameMode==MODE_EXTRACTION);
+    const float frameX=mx,frameY=my,frameSize=ms,ui=HL.ui;
     hud.rect(mx - 3, my - 3, ms + 6, ms + 6, Vec4(0.01f, 0.02f, 0.02f, 0.62f));
     hud.rect(mx, my, ms, ms, Vec4(0.12f, 0.16f, 0.13f, 0.42f));
+    if(pvp){mx+=17*ui;my+=17*ui;ms-=34*ui;}
 
     // The campaign is almost 400 m long. A local north-up view keeps nearby
     // buildings, supplies and teammates legible instead of compressing the map to a strip.
@@ -1078,7 +1093,7 @@ void Game::drawMinimap() {
         return Vec2(mx + (wx - originX) / mapSpan * ms + padX, my + (wz - originZ) / mapSpan * ms + padZ);
     };
     auto inside = [&](Vec2 p) { return p.x > mx + 4 && p.x < mx + ms - 4 && p.y > my + 4 && p.y < my + ms - 4; };
-    if (local) for (int i = 1; i < 4; i++) {
+    if (local||pvp) for (int i = 1; i < 4; i++) {
         hud.rect(mx + ms*i/4, my, 1, ms, {.4f,.6f,.52f,.13f});
         hud.rect(mx, my + ms*i/4, ms, 1, {.4f,.6f,.52f,.13f});
     }
@@ -1089,22 +1104,36 @@ void Game::drawMinimap() {
         if (s.y < 1.2f) continue;
         Vec2 a = M(b.mn.x, b.mn.z);
         Vec2 d = M(b.mx.x, b.mx.z);
-        if (local) {
+        if (local||pvp) {
             if (d.x < mx || a.x > mx + ms || d.y < my || a.y > my + ms) continue;
             a.x = clampf(a.x, mx, mx + ms - 1.5f); a.y = clampf(a.y, my, my + ms - 1.5f);
             d.x = clampf(d.x, mx, mx + ms); d.y = clampf(d.y, my, my + ms);
         }
-        hud.rect(a.x, a.y, std::max(1.5f, d.x - a.x), std::max(1.5f, d.y - a.y), Vec4(0.55f, 0.62f, 0.52f, 0.28f));
+        float alpha=.28f;
+        if(pvp)alpha=b.mn.y>player.pos.y+2.4f?.10f:b.mx.y<player.pos.y-.5f?.13f:.38f;
+        hud.rect(a.x, a.y, std::max(1.5f, d.x - a.x), std::max(1.5f, d.y - a.y), Vec4(0.55f, 0.62f, 0.52f, alpha));
     }
 
     Vec2 pc = M(player.pos.x, player.pos.z);
     float fx = -std::sin(player.yaw), fz = -std::cos(player.yaw);
     float rx = std::cos(player.yaw), rz = -std::sin(player.yaw);
-    hud.line(pc.x + fx * 8, pc.y + fz * 8, pc.x - fx * 5 + rx * 4.5f, pc.y - fz * 5 + rz * 4.5f, 2.0f, Vec4(1, 1, 1, 0.95f));
-    hud.line(pc.x + fx * 8, pc.y + fz * 8, pc.x - fx * 5 - rx * 4.5f, pc.y - fz * 5 - rz * 4.5f, 2.0f, Vec4(1, 1, 1, 0.95f));
-    hud.line(pc.x - fx * 5 + rx * 4.5f, pc.y - fz * 5 + rz * 4.5f, pc.x - fx * 5 - rx * 4.5f, pc.y - fz * 5 - rz * 4.5f, 2.0f, Vec4(1, 1, 1, 0.95f));
+    auto localArrow=[&]() {
+        float s=pvp?ui:1.f;
+        if(pvp) {
+            pc.x=clampf(pc.x,mx+10*ui,mx+ms-10*ui);pc.y=clampf(pc.y,my+10*ui,my+ms-10*ui);
+            for(int side:{-1,1}) {
+                float tx=clampf(pc.x+(fx*19+rx*side*9)*ui,mx+ui,mx+ms-ui),ty=clampf(pc.y+(fz*19+rz*side*9)*ui,my+ui,my+ms-ui);
+                hud.line(pc.x,pc.y,tx,ty,1*ui,{.8f,.9f,.95f,.22f});
+            }
+            hud.rect(pc.x-5*ui,pc.y-5*ui,10*ui,10*ui,{.01f,.02f,.03f,.9f});
+        }
+        hud.line(pc.x+fx*8*s,pc.y+fz*8*s,pc.x-fx*5*s+rx*4.5f*s,pc.y-fz*5*s+rz*4.5f*s,2*s,{1,1,1,.95f});
+        hud.line(pc.x+fx*8*s,pc.y+fz*8*s,pc.x-fx*5*s-rx*4.5f*s,pc.y-fz*5*s-rz*4.5f*s,2*s,{1,1,1,.95f});
+        hud.line(pc.x-fx*5*s+rx*4.5f*s,pc.y-fz*5*s+rz*4.5f*s,pc.x-fx*5*s-rx*4.5f*s,pc.y-fz*5*s-rz*4.5f*s,2*s,{1,1,1,.95f});
+    };
+    if(!pvp)localArrow();
 
-    for (auto& e : enemies) {
+    if(!pvp)for (auto& e : enemies) {
         if (!e.alive) continue;
         if (length2(e.pos - player.pos) > 60.0f * 60.0f) continue;
         Vec2 p = M(e.pos.x, e.pos.z);
@@ -1129,8 +1158,23 @@ void Game::drawMinimap() {
         hud.centered(fontSmall,mx+ms*.5f,my+2,.32f*HL.ui,guide,"N");
     }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
+    if(pvp) {
+        localArrow();
+        hud.text(fontSmall,frameX+5*ui,frameY+3*ui,.27f*ui,{.72f,.82f,.8f,1},"LIVE RADAR");
+        hud.centered(fontSmall,frameX+frameSize-10*ui,frameY+2*ui,.33f*ui,{1,.8f,.35f,1},"N");
+        float metres=mapSpan<=40?5:mapSpan>150?25:10,bar=metres/mapSpan*ms;
+        float sy=frameY+frameSize-5*ui,sx=frameX+5*ui;
+        hud.line(sx,sy,sx+bar,sy,1.4f*ui,{.8f,.86f,.82f,.9f});
+        hud.line(sx,sy-3*ui,sx,sy+ui,1.2f*ui,{.8f,.86f,.82f,.9f});
+        hud.line(sx+bar,sy-3*ui,sx+bar,sy+ui,1.2f*ui,{.8f,.86f,.82f,.9f});
+        hud.text(fontSmall,sx+bar+4*ui,sy-7*ui,.25f*ui,{.8f,.86f,.82f,1},num((int)metres)+" M");
+        hud.rect(frameX+88*ui,sy-5*ui,4*ui,4*ui,{.28f,.78f,1,1});
+        hud.text(fontSmall,frameX+96*ui,sy-7*ui,.25f*ui,{.28f,.78f,1,1},"ALLY");
+        hud.rect(frameX+132*ui,sy-5*ui,4*ui,4*ui,{1,.24f,.20f,1});
+        hud.text(fontSmall,frameX+140*ui,sy-7*ui,.25f*ui,{1,.24f,.20f,1},"ENEMY");
+    }
 
-    hud.rect(mx, my, 2, ms, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
-    hud.rect(mx, my + ms - 2, ms, 2, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
+    hud.rect(frameX, frameY, 2, frameSize, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
+    hud.rect(frameX, frameY + frameSize - 2, frameSize, 2, Vec4(0.95f, 0.62f, 0.24f, 0.55f));
 
 }

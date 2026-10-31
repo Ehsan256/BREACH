@@ -5,6 +5,7 @@
 #include "models.h"
 #include "weapon_logic.h"
 #include "viewhand.h"
+#include "pvp_drone_model.h"
 GLuint viewHandGloveTex();
 
 #include <cmath>
@@ -156,6 +157,7 @@ Mat4 handFrame(int side, const HandSock& k, const Vec3& ring) {
 struct HandDraw { bool on = false; Mat4 glove, sleeve; HandPose pose; };
 HandDraw g_hd[2];
 HandDraw g_throwHand, g_throwHandL, g_knifeHand; Mat4 g_grenM, g_pinM; bool g_grenOn = false, g_pinOn = false;
+Mat4 g_droneM; bool g_droneOn=false;
 float g_boltK = 0.0f;     // grenade throw: free right hand + the grenade
 float g_trig = 0.0f, g_inspK = 0.0f;                 // trigger-finger blend (smoothed)
 float g_dbgInspect = -2.0f, g_dbgThrow = -2.0f;   // MW4_VMDBG=inspect:0..1 / throw:0..1 freeze these states for screenshots
@@ -1069,10 +1071,17 @@ void Game::updateViewmodel(float dtIn) {
         }
         if (g_dbgThrow > -1.0f) throwTimer = 0.62f * (1.0f - clampf(g_dbgThrow, 0.0f, 0.999f));
     }
-    if (throwTimer > 0.0f) {
+    const bool droneHeld=pvpOn()&&cooking&&grenadeType==GT_DRONE&&pvpDroneCharges>0;
+    const bool droneDeploy=pvpOn()&&pvpDroneLaunchT>0;
+    if (throwTimer > 0.0f && !droneDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
+    }
+    if(droneHeld||droneDeploy) {
+        float u=droneHeld?0:clampf(1-pvpDroneLaunchT/PVP_DRONE_LAUNCH_SECONDS,0,1);
+        float lower=droneHeld?1:1-sm01((u-.55f)/.45f);
+        pos.y-=.23f*lower;pos.x+=.07f*lower;rotZ+=.24f*lower;rotX+=.10f*lower;
     }
 
     vm.knifeVis = 0.0f;
@@ -1276,7 +1285,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- grenade throw: the gun hand leaves the gun, takes the grenade (pin pulled), winds back, throws and opens
     g_grenOn = false; g_throwHand.on = false; g_throwHandL.on = false; g_pinOn = false;
-    if (throwTimer > 0.0f) {
+    if (throwTimer > 0.0f && !droneDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         struct K { float u; Vec3 p; };
         static const K ks[] = {{0.0f, Vec3(0.32f, -0.42f, -0.34f)}, {0.20f, Vec3(0.20f, -0.17f, -0.45f)}, {0.50f, Vec3(0.30f, -0.10f, -0.28f)},
@@ -1303,6 +1312,22 @@ void Game::updateViewmodel(float dtIn) {
             if (u > 0.42f) g_throwHandL.pose = handLerp(handPreset(HP_PINCH), handPreset(HP_OPEN), sm01((u - 0.42f) / 0.08f));
             if (u > 0.18f && u < 0.46f) { g_pinOn = true; g_pinM = Mat4::translation(lp + Vec3(0.012f, 0.0f, 0.0f)); }
         }
+    }
+    // Recon device: an open supporting palm lifts and releases the quadcopter.
+    // It never borrows the frag's pin or clenched throwing hand.
+    g_droneOn=false;
+    if(droneHeld||droneDeploy) {
+        float age=droneHeld?0:PVP_DRONE_LAUNCH_SECONDS-pvpDroneLaunchT;
+        float lift=sm01(age/.34f),withdraw=sm01((age-.36f)/.44f);
+        Vec3 palm=lerp(Vec3(-.18f,-.24f,-.47f),Vec3(-.10f,-.13f,-.68f),lift);
+        palm+=Vec3(-.14f,-.40f,.18f)*withdraw;
+        if(droneHeld)palm.y+=std::sin(gameTime*4.f)*.002f;
+        HandSock support={Vec3(-1,0,0),Vec3(0,1,0),0,.08f,1.0f,HP_CUP};
+        g_throwHandL.on=true;g_throwHandL.glove=handFrame(1,support,palm);
+        g_throwHandL.pose=handLerp(handPreset(HP_CUP),handPreset(HP_OPEN),sm01((age-.12f)/.20f));
+        g_hd[1].on=false;g_throwHand.on=false;g_grenOn=g_pinOn=false;
+        g_droneOn=droneHeld||age<.30f;
+        g_droneM=Mat4::translation(palm+Vec3(0,.066f,-.035f))*Mat4::rotationX(-.04f)*Mat4::scaling(Vec3(.64f));
     }
     // Finger contact changes blend independently of the wrist anchor, so ADS
     // remains exact while fingers settle naturally around a new grip or magazine.
@@ -1508,6 +1533,10 @@ void Game::drawViewmodel(const Mat4& proj) {
             }
             drawPart(gm, DV * g_grenM, texWhite.id, 0.45f);
         }
+    }
+    if(g_droneOn) {
+        pvpDrawDroneModel(vmShader,DV*g_droneM,gameTime*(pvpDroneLaunchT>0?136.f:17.f),1.15f);
+        vmShader.set1i("uUseTex",1);
     }
     drawAttachments(model);              // rail optic / suppressor can (WeaponState attachments)
     vmShader.set3f("uBaseColor", gunTint);

@@ -277,7 +277,7 @@ void shipmentMapDef(MapDef& d, int id, void (*build)(Game&)) {
     r.modeMask = 7;
     r.scoreLimit[PVP_TDM] = 50; r.scoreLimit[PVP_FFA] = 25; r.scoreLimit[PVP_DOM] = 150;
     r.timeLimit[PVP_TDM] = 420; r.timeLimit[PVP_FFA] = 420; r.timeLimit[PVP_DOM] = 480;
-    r.protectTime = 2.0f; r.respawnDelay = 3.0f; r.dangerRadius = 7.5f; r.losRange = 45.0f;
+    r.protectTime = 2.0f; r.respawnDelay = 2.0f; r.dangerRadius = 7.5f; r.losRange = 45.0f;
     r.captureTime = 6.0f;
     for (auto& p : d.teamA) r.team[0].push_back({ p, 0.0f });
     for (auto& p : d.teamB) r.team[1].push_back({ p, 3.14159265f });

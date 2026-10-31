@@ -136,7 +136,8 @@ int classValidate(Class& c, const Profile& p) {
     if (!gunOk(c.primary)) { c.primary = 0; fixes++; }
     if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == 1) ? 9 : 1; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, WEAPON_COUNT); fixes++; }
     if (c.melee < 0 || c.melee > 1) { c.melee = 0; fixes++; }
-    if (c.grenade < 0 || c.grenade >= GT_COUNT) { c.grenade = 0; fixes++; }
+    // The recon drone is a PvP life grant, not a persistent grenade loadout.
+    if (c.grenade < 0 || c.grenade >= GT_DRONE) { c.grenade = GT_FRAG; fixes++; }
     int w[2] = {c.primary, c.secondary};
     for (int g = 0; g < 2; g++) {
         int o = c.optic[g];

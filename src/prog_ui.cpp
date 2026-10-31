@@ -127,7 +127,7 @@ struct ProgUi {
             if (!c.grip[k] && !attUnlocked(p, w, ATT_GRIP, 0)) { notice(g, "FOREGRIP " + needText(attXpNeeded(ATT_GRIP, 0), p.wxp[w], "WEAPON XP")); return; }
             c.grip[k] = !c.grip[k]; changed = true;
         } else if (row == 10) { c.melee = 1 - c.melee; changed = true; }
-        else if (row == 11) { c.grenade = ((c.grenade + dir) % GT_COUNT + GT_COUNT) % GT_COUNT; changed = true; }
+        else if (row == 11) { c.grenade = ((c.grenade + dir) % GT_DRONE + GT_DRONE) % GT_DRONE; changed = true; }
         else if (row == 12) {
             int n = progPerkCount();
             if (!n) return;

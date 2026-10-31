@@ -331,7 +331,7 @@ int runModeTests(Game& g) {
         g.modesHostHit(h);
         snprintf(buf, sizeof buf, "me=%d team=%d over=%d alive=%d/%d canDmg=%d hp=%.1f netActive=%d", me, g.pvpm.find(me)->team, (int)g.pvpm.over, (int)g.pvpm.find(me)->alive, (int)g.pvpm.find(2)->alive, (int)g.pvpm.canDamage(2, me), g.player.health, (int)g.net.active());
         report("sentry hit damages the local player through damagePlayer", g.player.health < hp0, buf);
-        g.player.health = 3.0f; g.player.armor = 0;
+        g.pvpm.find(me)->health=3.0f;g.pvpm.find(me)->armor=0;g.pvpSyncVitals(me);
         g.modesHostHit(h);
         report("a lethal sentry hit credits the owner", g.pvpm.find(2)->kills == 1);
         g.pvpStop();

@@ -44,7 +44,7 @@ static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud) {
        &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud)!=19)return false;
     g.impact=impact!=0;g.origin=g.pos;g.armDist=g.impact?LAUNCHER_ARM_DIST:0;
     return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
-        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_DRONE && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
 }
 void Game::throwReset() {
     static int epoch=0;
@@ -105,6 +105,9 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
     }
     float radius=g.radius*.875f,damage=g.owner?g.dmg:(g.selfDmg>=0?g.selfDmg:g.dmg*(58.0f/165.0f));
+    // Apply once to human PvP frags; launchers, soldier explosives and co-op
+    // retain their existing damage and blast falloff.
+    if(pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner)damage*=PVP_FRAG_DAMAGE_MULTIPLIER;
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
         Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);float d=length(at-g.pos);
         if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0)))net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam);

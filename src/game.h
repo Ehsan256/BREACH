@@ -501,6 +501,11 @@ class Game {
     friend int runExtractionTests(Game&);
     friend int runExtractionNetTests(Game&);
     friend int runLanOverhaulTests(Game&);
+    friend int runPvpNetTests(Game&);
+    friend int runPvpVisibilityTests(Game&);
+    friend int runPvpDroneTests(Game&);
+    friend int runPvpDroneNetTests(Game&);
+    friend void pvpNativeProbe(Game&, float);
     friend void buildLevelRelay(Game&);   // level_relay.cpp builds straight into the private level state
     friend void netxGamePump(Game&);      // netx_game.cpp: voice chat / map-change rejoin
     friend void serverInit(Game&);        // server.cpp: dedicated server
@@ -620,6 +625,9 @@ private:
     PvpMatch pvpm;
     PvpSpawn pvpSpawn;                     // spawn the match granted the local player
     bool pvpGrant = false, pvpLastEnd = false;
+    int pvpAppliedLife=0, pvpGrantLife=0, pvpKillSeq=0, pvpSnapshotSeq=0, pvpSeenSnapshot=-1;
+    bool pvpApplyingVitals=false;
+    std::vector<int> pvpSeenKills;
     float pvpSyncT = 0;
     int pvpSel = 0;                        // menu: PvpMode to start on maps that have PvpRules
     bool pvpOn() const { return pvpm.active; }
@@ -632,6 +640,27 @@ private:
     void pvpSpawnLocal();
     void pvpApplyLocalSpawn();             // from respawnPlayer
     bool pvpLocalMayRespawn() const;
+    int pvpDamageRequest=0;
+    bool pvpDamage(int attacker,int victim,float dmg,bool head,const Vec3& source);
+    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3());
+    bool pvpReadVitals(const char* line);
+    void pvpTickVitals(float dt);
+    void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
+    bool pvpPickupVitals(int id,int type,float armor);
+    void pvpWorldRequests();
+    int pvpDroneCharges=0,pvpDroneRequest=0,pvpDronePending=0,pvpDroneEventSeq=0,pvpDroneScanEvent=0;
+    float pvpDroneLaunchT=0,pvpDroneScanUntil=0,pvpDroneExposedUntil=0;
+    std::string pvpDroneExposedBy;
+    std::vector<std::string> pvpDroneDeferred;
+    void pvpDroneReset();
+    void pvpDroneRelease();
+    bool pvpDroneActivate(int owner,int life,int request);
+    bool pvpDroneRead(const char* line);
+    void pvpDroneUpdate(float dt);
+    bool pvpDroneScanning() const;
+    bool pvpDroneCanReveal(int targetId) const;
+    void pvpDrawDroneHud(const Mat4& vp);
+    void pvpDrawDroneWorld();
     void pvpDrawHud();                     // hud_fx.cpp: score / timer / points strip
     void pvpDrawSummary();                 // hud_fx.cpp: end of match card
     // extra PvP modes / streaks / perks (modes.h, modes_glue.cpp)
@@ -750,6 +779,7 @@ private:
     void hudFxDrawFlash();                           // B11 white-out overlay
     void hudFxDrawGrenadeHud(const Mat4& vp);        // B10 cook bar + arc preview + type tag
     void hudFxHitConfirm(bool head, bool kill, bool armored);   // B20 layered sounds
+    void hudFxPvpKill(int eventId,const std::string& victim,bool head,bool credited);
     void melee();
     void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
