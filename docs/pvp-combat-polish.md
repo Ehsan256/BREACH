@@ -27,7 +27,7 @@ The authenticated client request carries match, life and request numbers; the ho
 - The PvP receiver only accepts host-state packets from the connected host. Leaving a session clears queued state and mode callbacks.
 - Free-for-all firearm and melee targeting respect FFA hostility even when players share an underlying lobby team number.
 
-All players must use protocol **13**, preferably the same packaged build. Older builds are refused by the existing version check.
+All players must use protocol **14**, preferably the same packaged build. Older builds are refused by the existing version check. Version 14 also replicates held weapons and handling animations; see [LAN synchronization](lan-synchronization.md).
 
 ## Validation
 

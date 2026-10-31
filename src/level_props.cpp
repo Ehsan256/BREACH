@@ -561,6 +561,18 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
     }
     // bumpers, grille, lights
     float fz = s.L * 0.5f;
+    // Small modeled fittings give the shared vehicle silhouettes readable scale.
+    // They are decorative and stay inside the existing collision envelope.
+    for(int side=-1;side<=1;side+=2) {
+        float x=side*(s.W*.5f+.025f);
+        float cab=s.cabZ;
+        boxM(MAT_METAL,m*Mat4::translation({x,yTop+.12f,cab+.12f}),{.055f,.055f,.24f},dark,1.f);
+        if(kind!=5) {
+            boxM(MAT_METAL,m*Mat4::translation({x,yTop+.16f,cab-s.cabL*.22f}),{.045f,.045f,.25f},body*.65f,1.f);
+            for(int seam=0;seam<2;seam++)boxM(MAT_METAL,m*Mat4::translation({side*(s.W*.5f+.006f),s.clear+s.bodyH*.6f,cab+(seam?-.42f:.42f)}),{.012f,s.bodyH*.6f,.018f},body*.55f,1.f);
+        }
+    }
+    for(int bar=-2;bar<=2;bar++)boxM(MAT_METAL,m*Mat4::translation({bar*s.W*.065f,s.clear+s.bodyH*.45f,fz+.027f}),{.022f,.13f,.018f},body*.75f,1.f);
     rbox(MAT_METAL, m * Mat4::translation(Vec3(0, s.clear + 0.14f, fz - 0.02f)), Vec3(s.W * 0.98f, 0.22f, 0.2f), 0.07f, dark, 1, 1.0f);
     rbox(MAT_METAL, m * Mat4::translation(Vec3(0, s.clear + 0.14f, -fz + 0.02f)), Vec3(s.W * 0.98f, 0.22f, 0.2f), 0.07f, dark, 1, 1.0f);
     Vec3 hl = wreck ? V3(0.45f, 0.45f, 0.4f) : V3(2.2f, 2.0f, 1.5f);

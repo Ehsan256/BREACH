@@ -27,6 +27,7 @@ void Game::buildPropMeshes() {
 }
 
 void Game::buildLevel() {
+    ballisticWorld.clear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     levelChunksClear();
     colliders.clear();
@@ -40,9 +41,25 @@ void Game::buildLevel() {
     const MapDef& md = mapDef(mapIndex);
     if (g_setMapBoundsHook) g_setMapBoundsHook(*this, md.bounds.minX, md.bounds.minZ, md.bounds.maxX, md.bounds.maxZ);
     setPlayableBounds(md.bounds.minX, md.bounds.minZ, md.bounds.maxX, md.bounds.maxZ);   // nav / clamp / minimap / shadow follow the MapDef (E1)
+    BallisticWorld pendingBallistics;
+    auto previousHook=std::move(g_buildBallisticHook);
+    g_buildBallisticHook=[this,&pendingBallistics](const MeshBuilder* meshes,int count){
+        buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
+    };
     md.build(*this);
+    g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
     buildNavGrid();
+    ballisticWorld=std::move(pendingBallistics);
+}
+
+void Game::buildBallisticWorld(const MeshBuilder* meshes,int count) {
+    std::vector<AABB> surfaces;
+    for(const auto& water:trav.waters) {
+        AABB surface{{water.x0,water.surfaceY-.055f,water.z0},{water.x1,water.surfaceY+.015f,water.z1}};
+        surfaces.push_back(surface);
+    }
+    ballisticWorld.build(meshes,count,colliders,surfaces);
 }
 
 void Game::applyMapSettings() {

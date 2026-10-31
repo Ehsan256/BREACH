@@ -16,7 +16,7 @@ enum RowId {
     RID_NONE = 0,
     RID_PLAY, RID_MULTI, RID_SETTINGS, RID_QUIT, RID_ARSENAL,
     RID_MODE, RID_MAP, RID_WEAPON, RID_DIFF, RID_HOSTILES, RID_DEPLOY, RID_BACK,
-    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE, RID_PERK, RID_LOBBYNAME,
+    RID_ROLE, RID_ADDR, RID_LANMODE, RID_PVPMODE, RID_PERK, RID_LOBBYNAME, RID_BOTS,
     RID_SENS, RID_INVERT, RID_RESETKEYS,
     RID_MASTER, RID_SFX, RID_MUSIC, RID_VOICE,
     RID_QUALITY, RID_AUTOSCALE, RID_FOV, RID_VMFOV, RID_FPS,
@@ -250,6 +250,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
@@ -266,6 +267,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH", KIND_CHOICE);
@@ -358,6 +360,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE: if(gameMode==MODE_EXTRACTION)break;netMode = 1 - netMode; rehost(); break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
+        case RID_BOTS:pvpBotCount=(pvpBotCount+dir+8)%8;break;
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
@@ -1034,6 +1037,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_LOBBYNAME: desc = "THE NAME PLAYERS SEE IN THE LOBBY BROWSER - TYPE TO CHANGE IT"; break;
         case RID_PVPMODE: desc = PVP_MODE_DESC[clampInt(pvpSel, 0, PVP_COUNT - 1)]; break;
         case RID_PERK: desc = "ONE PERK FOR PVP MATCHES: QUICK RELOAD, FAST SPRINT, EXTRA HEALTH REGEN, SILENT STEPS OR SCAVENGER (AMMO ON KILLS)"; break;
+        case RID_BOTS:desc="OFFLINE PVP BOTS: FIGHT, RESPAWN AND PLAY THE SELECTED OBJECTIVE. ZERO FOR AN EMPTY ARENA.";break;
         case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF"; break;
         case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
         case RID_SENS: desc = "MOUSE LOOK SPEED - AIMING DOWN SIGHTS SCALES IT AUTOMATICALLY"; break;

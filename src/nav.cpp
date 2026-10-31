@@ -516,7 +516,7 @@ std::vector<NavGrid::Spot> NavGrid::reachableSpots(const Vec3& from) const {
     return res;
 }
 
-bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out, int* outExpanded) const {
+bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out, int* outExpanded, const SweepFn& fits) const {
     out.clear();
     if (outExpanded) *outExpanded = 0;
     partialPath = false;
@@ -526,12 +526,20 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
     Vec3 sp, gp;
     if (!resolve(from, 6, startI, sp)) return false;
     if (!resolve(to, 12, goalI, gp, comp[startI])) return false;
+    if(fits&&!fits(sp,sp))return false;
+    if(fits&&!fits(gp,gp)) {
+        // The ordinary nav node may fit a standard walker while the exact
+        // requested point is too close to a wall for this larger body.
+        const int cell=goalI/MAXL;Vec3 center=cellCenter(cell%dimX,cell/dimX);center.y=lay[goalI];
+        if(fits(center,center)){gp=center;partialPath=true;}
+    }
     Vec3 startPt = sp, endPt = gp;
 
     // trivial case: straight sweep is clear
     float flatD = std::sqrt((startPt.x - endPt.x) * (startPt.x - endPt.x) + (startPt.z - endPt.z) * (startPt.z - endPt.z));
     bool sameLevel = std::fabs(startPt.y - endPt.y) < 0.6f || flatD > 1.5f;      // (a goal right above / below us needs the stairs)
-    if (sameLevel && los(startPt, endPt)) {
+    auto clear=[&](const Vec3& a,const Vec3& b){return los(a,b)&&(!fits||fits(a,b));};
+    if (sameLevel && clear(startPt, endPt)) {
         out.push_back(endPt);
         return true;
     }
@@ -589,6 +597,10 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
             int nx = cx + NDX[k], nz = cz + NDZ[k];
             int ni = nodeOf(idx(nx, nz), d);
             if (closedV[ni]) continue;
+            if(fits) {
+                Vec3 a=cellCenter(cx,cz),b=cellCenter(nx,nz);a.y=ch;b.y=lay[ni];
+                if(!fits(a,b))continue;
+            }
             float step = k >= 4 ? 1.41421356f : 1.0f;
             if (nearWall[ni]) step += 0.35f;
             float dh = lay[ni] - ch;
@@ -629,10 +641,13 @@ bool NavGrid::findPath(const Vec3& from, const Vec3& to, std::vector<Vec3>& out,
     int i = 0;
     while (i < n) {
         int j = n;
-        if (!los(pts[i], pts[n])) {
+        if (!clear(pts[i], pts[n])) {
             j = std::max(i + 1, std::min(n - 1, i + 40));
-            while (j > i + 1 && !los(pts[i], pts[j])) j--;
+            while (j > i + 1 && !clear(pts[i], pts[j])) j--;
         }
+        // Adjacent graph centres were checked during A*, but true start/goal
+        // positions replace those centres when reconstructing the path.
+        if(fits&&!clear(pts[i],pts[j])){out.clear();return false;}
         out.push_back(pts[j]);
         i = j;
     }

@@ -618,6 +618,14 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     GunDef gd = gunFor(c.type, c.zombie);
     int held = e.operatorWeapon >= 0 ? e.operatorWeapon : signatureWeapon(op);
     bool signature = op >= 0 && op < SKIN_COUNT && operatorCanUseWeapon(held,op) && isSignatureWeapon(held);
+    const bool playerWeapon=op>=0&&op<SKIN_COUNT&&held>=0&&held<WEAPON_COUNT;
+    WorldWeaponPose wp;
+    if(playerWeapon) {
+        wp=worldWeaponPose(held,e.presentation);signature=false;
+        gd.knife=held==4;gd.lcurlY=false;gd.lgrip=wp.left;
+        gd.flashY=wp.muzzle.y;gd.flashZ=wp.muzzle.z;
+        c.reload=-1;
+    }
     float signatureScale=held==W_SANDSTORM?.78f:.90f;
     if(signature) {
         gd.knife=false; gd.lcurlY=false;
@@ -960,6 +968,15 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         rp.x += 0.008f * amp * s;
         rp.z += 0.045f * c.kick * (gd.part == P_MINIGUN ? 0.3f : 1.0f);
         rpit += 0.07f * c.kick + hitK * 0.15f;
+        if(playerWeapon) {
+            rpit+=e.operatorPitch*.85f;
+            if(e.presentation.flags&WP_SPRINT){rpit-=.65f;rp.y-=.12f;}
+            float u=e.presentation.actionU/1000.f;
+            if(e.presentation.flags&WP_INSPECT){rrol+=.75f*std::sin(PI*u);ry-=.45f*std::sin(PI*u);}
+            if(e.presentation.flags&WP_THROW){rp.y-=.2f;rpit-=.7f;}
+            if(e.presentation.flags&WP_MELEE){rpit-=1.2f*std::sin(PI*u);ry+=.8f*std::sin(PI*u);}
+            if(e.presentation.flags&WP_EQUIP){rp.y-=e.presentation.actionU*.0003f;}
+        }
         Mat4 heldM = torsoM * T(rp) * RY(ry) * RX(rpit) * RZ(rrol);
         rifleM = heldM;
         if (c.dead) {
@@ -974,12 +991,18 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     // Rescue leaves the weapon slung against the torso, not floating under free hands.
     if(e.rescuePose>0 || e.rescueHelp>0)rifleM=torsoM*T(.22f,.13f,.08f)*RX(-.35f)*RZ(.18f)*scaleM(SC,SC,SC);
-    if (muzzleOut) *muzzleOut = rifleM.transformPoint(Vec3(0, gd.flashY, gd.flashZ));
+    if (muzzleOut) *muzzleOut = rifleM.transformPoint(playerWeapon?wp.muzzle:Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    if (!c.zombie && signature) {
+    if(!c.zombie&&playerWeapon) {
+        for(int slot=0;slot<3;slot++)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+slot);
+        if(wp.drawMagazine)(*cb)(rifleM*wp.magazine,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+3);
+        Mat4 action=held==2?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
+        (*cb)(rifleM*action,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+4);
+        if(held==W_BASTION)(*cb)(rifleM*wp.cover,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
+    } else if (!c.zombie && signature) {
         for(int slot=0;slot<3;slot++) (*cb)(rifleM*scaleM(signatureScale,signatureScale,signatureScale)*T(0,.115f,.505f),SIGNATURE_WORLD_ID+(held-W_SPECTRE)*3+slot);
     } else if (!c.zombie) emit(rifleM, gd.part);
-    if (!c.zombie && gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
+    if (!c.zombie && !playerWeapon && gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
     if (c.flash > 0.0f && !c.dead && !gd.knife) {
         Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
         (*cb)(fm, ENEMY_FLASH_ID);
@@ -992,8 +1015,10 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         Vec3 pole = c.zombie ? torsoM.transformDir(Vec3(sg * 0.50f, -0.60f, 0.60f)) : torsoM.transformDir(Vec3(sg * 0.55f, -1.0f, 0.35f));   // (zombie elbows flare out and back: stable for overhead wind-ups and forward reaches)
         Vec3 grip, curlAxis;
         if (side == 0) {
-            grip = rifleM.transformPoint(Vec3(0.0f, -0.050f, 0.0f));
+            grip = rifleM.transformPoint(playerWeapon?wp.right:Vec3(0.0f, -0.050f, 0.0f));
             curlAxis = rifleM.transformDir(Vec3(0, 1, 0));
+        } else if(playerWeapon) {
+            grip=rifleM.transformPoint(wp.left);curlAxis=rifleM.transformDir(Vec3(0,0,1));
         } else if (gd.knife) {                 // free hand: guard position, comes forward on the slash
             float fwd = knifeSw >= 0.0f ? std::sin(clampf(knifeSw, 0.0f, 1.0f) * PI) : 0.0f;
             grip = torsoM.transformPoint(Vec3(-0.17f, 0.20f + 0.05f * fwd, -0.21f - 0.12f * fwd));
@@ -1342,6 +1367,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     springCD(e.animLean, e.animLeanV, leanT, 7.0f, dt);               // lean into strafing / acceleration: critically damped (no kink at the start / end of a move)
     springCD(e.animLeanF, e.animLeanFV, leanFT, 7.0f, dt);
     float aimT = (e.alive && (e.passive || e.burstLeft > 0 || e.muzzleFlash > 0.0f || e.reaction <= 0.0f || e.alertT > 0.0f)) ? 1.0f : 0.0f;
+    if(e.operatorId>=0&&e.operatorWeapon>=0)aimT=!e.alive?0.f:(e.presentation.flags&WP_SPRINT)?0.f:(e.presentation.flags&WP_AIM)?1.f:.7f;
     springCD(e.animAim, e.animAimV, aimT, 7.5f, dt);                   // weapon raise / lower blend
     e.animAim = clampf(e.animAim, 0.0f, 1.0f);
     float kickT = e.muzzleFlash > 0.0f ? 1.0f : 0.0f;                  // recoil: snaps up with the shot, then springs home with a small overshoot
@@ -1372,7 +1398,8 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     springCD(e.animSlope, e.animSlopeV, clampf(e.animSlopeT, -0.6f, 0.6f), 9.0f, dt);
     {
         bool coverT = e.alive && !e.zombie && !e.passive && (e.ai == AI_HIDE || (e.ai == AI_TAKE_COVER && e.animSpd < 0.25f)) && e.type != ET_HEAVY && e.type != ET_BOSS;
-        springCD(e.animCrouch, e.animCrouchV, coverT ? 1.0f : 0.0f, 8.0f, dt);
+        const bool crouchT=e.operatorId>=0&&e.operatorWeapon>=0?e.alive&&(e.presentation.flags&WP_CROUCH):coverT;
+        springCD(e.animCrouch, e.animCrouchV, crouchT ? 1.0f : 0.0f, 8.0f, dt);
         e.animCrouch = clampf(e.animCrouch, 0.0f, 1.0f);
         e.animReloadT = std::max(0.0f, e.animReloadT - dt);
     }
@@ -1387,8 +1414,11 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     e.headSnap = std::max(0.0f, e.headSnap - dt * 4.5f);
     // minigun barrels: spin up while firing, wind down afterwards
     {
-        float want = (e.type == ET_HEAVY && e.alive && (e.burstLeft > 0 || e.muzzleFlash > 0.0f)) ? 38.0f : 0.0f;
-        e.spinV += (want - e.spinV) * std::min(1.0f, dt * (want > e.spinV ? 7.0f : 2.2f));
+        const bool playerMinigun=e.operatorId>=0&&e.operatorWeapon==2;
+        float want=playerMinigun?(e.alive&&(e.presentation.flags&WP_FIRE)?62.f:0.f):
+            (e.type == ET_HEAVY && e.alive && (e.burstLeft > 0 || e.muzzleFlash > 0.0f)) ? 38.0f : 0.0f;
+        const float accel=playerMinigun?3.5f:7.f,decel=playerMinigun?1.1f:2.2f;
+        e.spinV += (want - e.spinV) * std::min(1.0f, dt * (want > e.spinV ? accel : decel));
         e.spinT += e.spinV * dt;
         if (e.spinT > 6283.0f) e.spinT -= 6283.185f;
     }
@@ -1412,7 +1442,7 @@ void enemyDrawMesh(int id) {
     if (id < 0 || id >= P_COUNT * SL_COUNT) return;
     g_parts[id / SL_COUNT][id % SL_COUNT].draw();
 }
-int enemyMeshSlot(int id) { if(id>=EXTRACTION_MESH_ID && id<EXTRACTION_MESH_ID+XC_COUNT*8) return (id-EXTRACTION_MESH_ID)%8==5?SL_ACCENT:SL_SKIN; return id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? SL_GUN : id % SL_COUNT; }
+int enemyMeshSlot(int id) { if(id>=WORLD_WEAPON_ID&&id<WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE)return SL_GUN; if(id>=EXTRACTION_MESH_ID && id<EXTRACTION_MESH_ID+XC_COUNT*8) return (id-EXTRACTION_MESH_ID)%8==5?SL_ACCENT:SL_SKIN; return id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? SL_GUN : id % SL_COUNT; }
 GLuint operatorHeadTextureForMesh(int id) {
     int part=id/SL_COUNT;
     if(id>=0 && part==P_HEAD && id%SL_COUNT==SL_SKIN)return operatorHeadTexture(2);

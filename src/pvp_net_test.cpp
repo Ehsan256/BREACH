@@ -31,6 +31,23 @@ int runPvpNetTests(Game&) {
     check("two human peers join the host through the real LAN handshake",c.net.status()==NET_READY&&a.net.status()==NET_READY&&h.net.peerCount()==3);
     if(c.net.status()!=NET_READY||a.net.status()!=NET_READY){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId(),aid=a.net.myId();
+    // Cosmetic snapshots must survive the real owner -> host -> third player relay.
+    for(int wi=0;wi<WEAPON_COUNT;wi++) {
+        c.curWeapon=wi;g_set.skin=isSignatureWeapon(wi)?wi-W_SPECTRE:0;g_prof.camo[wi]=6;
+        c.player.crouched=true;c.aiming=true;c.hfx.stats.shotsFired=wi+1;
+        auto& weapon=c.weapons[wi];weapon.optic=OPT_REDDOT;weapon.suppressor=weaponCanSuppress(wi);weapon.grip=weaponCanGrip(wi);
+        if(wi!=4)reloadDebugFreeze(weapon,wi,true,.55f);
+        c.netPushLocal();handshake(140);
+        const auto* received=h.net.findById(cid);const auto* relayed=a.net.findById(cid);
+        const auto* sent=c.net.findById(cid);
+        check(("weapon "+std::to_string(wi)+" reload/material/attachment pose survives actual UDP relay").c_str(),
+            received&&relayed&&sent&&received->weapon==wi&&relayed->weapon==wi&&received->presentation.camo==6&&relayed->presentation.camo==6&&
+            received->presentation.phase==sent->presentation.phase&&relayed->presentation.phaseU==sent->presentation.phaseU&&
+            relayed->presentation.flags==sent->presentation.flags&&relayed->attach==sent->attach);
+        reloadCancel(weapon);
+    }
+    g_set=savedSettings;c.curWeapon=0;c.player.crouched=false;c.aiming=false;c.hfx.stats.shotsFired=0;
+    c.weapons[0].suppressor=c.weapons[0].grip=false;c.weapons[0].optic=-1;c.netPushLocal();
     h.playerName="PVP_HOST";c.playerName="PVP_CLIENT";a.playerName="PVP_ALLY";
     Game& friendlyShooter=h.net.myTeam()==a.net.myTeam()?h:c;
     check("real roster supplies an enemy pair and a same-team pair",h.net.myTeam()!=c.net.myTeam()&&friendlyShooter.net.myTeam()==a.net.myTeam());

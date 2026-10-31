@@ -83,7 +83,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
                             const PvpLosFn& los, PvpSpawnHistory& hist) {
     PvpSpawnResult res;
     const std::vector<PvpSpawn>& primary = mode == PVP_FFA ? r.ffa : r.team[team ? 1 : 0];
-    struct C { const PvpSpawn* s; int idx; bool fb; float minD, score; int losN; bool danger; };
+    struct C { const PvpSpawn* s; int idx; bool fb; float minD, score; int losN; bool danger; bool crowded=false; };
     std::vector<C> all;
     auto eval = [&](const PvpSpawn& s, int idx, bool fb) {
         C c{ &s, idx, fb, 40.0f, 0, 0, false };
@@ -101,6 +101,8 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
         float nf = 1e9f;
         for (auto& f : friends) nf = std::min(nf, dist2d(s.pos, f));
         if (nf <= 25.0f) c.score += 3.0f;
+        c.crowded=nf<1.2f;
+        if(c.crowded)c.score-=35;
         for (int a = 0; a < (int)hist.recent.size(); a++) {     // recent spawn history: newest entry has age 0
             const Vec3& h = hist.recent[hist.recent.size() - 1 - a];
             if (dist2d(h, s.pos) < 1.0f) c.score -= std::max(0.0f, 25.0f - 5.0f * (float)a);
@@ -126,6 +128,8 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
         for (auto& c : all) if (c.losN == best) { const_cast<C&>(c).score = c.minD - 100.0f * (float)c.losN; }
     }
     if (pool.empty()) { res.note = "pvp: no spawn candidates at all"; logLine("%s", res.note.c_str()); return res; }
+    if(std::any_of(pool.begin(),pool.end(),[](const C* c){return !c->crowded;}))
+        pool.erase(std::remove_if(pool.begin(),pool.end(),[](const C* c){return c->crowded;}),pool.end());
     float top = -1e9f;
     for (auto* c : pool) top = std::max(top, c->score);
     std::vector<const C*> ties;                                 // rotate among near-equal candidates (original order)
@@ -525,6 +529,9 @@ bool Game::pvpStart(int mode) {
             pvpDamage(s,t,d,head,shooter?shooter->pos:Vec3());
             return false; // PvP resolves armor, health and kill credit exactly once.
         };
+        net.meleeCover=[this](int shooter,int target) {
+            return katanaCover(shooter,target);
+        };
         net.killHook=nullptr;
         net.damageAuthority=[this](int id,float d,float x,float z){pvpDamage(-1,id,d,false,Vec3(x,0,z));return true;};
     }
@@ -534,6 +541,9 @@ bool Game::pvpStart(int mode) {
     return true;
 }
 void Game::pvpStop() {
+    net.meleeCover=nullptr;
+    enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
+    pvpBotWeapons.clear();
     pvpm.active = false;
     net.hitGate = nullptr;
     net.killHook = nullptr;
@@ -641,6 +651,7 @@ void Game::pvpUpdate(float dt) {
     }
     if (authority) {
         pvpWorldRequests();pvpTickVitals(dt);
+        updatePvpBots(dt);
         if (state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);

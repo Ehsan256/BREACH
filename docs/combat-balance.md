@@ -114,17 +114,63 @@ and passive targets retain their chosen expression. The neutral underlying head
 surface and exposed skin tone avoid a blank spherical head surrounding a tiny face.
 This is a texture/geometry fix using the supplied artwork, not newly generated faces.
 
-Further priorities, not implemented in this pass:
+## Player experience and held-weapon pass
+
+Katana power attack uses the Aim binding (right click by default). It consumes 20%
+stamina, dashes up to 3.5 m over .22 s and deals 220 base damage to every eligible
+enemy in a forward 140-degree cleave, once per target/life. It has a five-second
+cooldown and a finisher animation. The dash stops at collision, unsupported ledges
+and deep water. Blade reach uses rendered cover rather than walking envelopes.
+Wave-mode weapon upgrades and active powerups scale AI damage; Extraction retains
+fixed 220 power damage. Remote human targets use fixed PvP damage. The host validates
+the area, cover, attack window, victim deduplication and cooldown for client reports.
+
+Sniper and firearm obstruction now uses a CPU BVH of visible static map triangles.
+The broad walking hull remains separate, so railings and rotated/rounded prop
+envelopes no longer fill their visible openings with bullet walls. The grid ray
+fallback now respects CF_NO_BULLET; chainlink colliders carry their authored bullet
+and vision policies. Shoot-through glass/wires are filtered at hit points, and
+horizontal water visuals are excluded without making nearby vertical walls porous.
+
+Movement sweeps are subdivided for thin obstacles, and round hulls follow prop
+corners without the old square expansion. Large humanoid/zombie path searches now
+check their scaled physical hull on A* edges and smoothed shortcuts, choosing a
+wider route when one exists. Recovery/separation also respect body scale.
+
+Offline competitive setup offers 0–7 bots. They participate in the normal match
+roster, use finite magazines and reloads, receive managed respawns, and use the
+same armor, health, friendly-fire and protection rules as players. Domination bots
+spread priorities across points; Hardpoint bots capture/rotate; Kill Confirmed bots
+collect/deny tags; S&D bots retrieve, plant, defend and defuse. Human LAN rosters
+remain separate. Spawn selection avoids stacking teammates when another candidate
+in the selected safety tier is available. Bot aim/balance needs human playtesting.
+
+Practice offers clear-lane targets at five distances, optional lateral movement,
+body armor and a resettable hit-rate/peak-recoil report. Targets respawn and award
+no progression or loot. Solo Survival/Zombie can offer an optional 12-second hold
+at a reachable point on waves 2, 5, 8, etc.; nearby enemies contest progress. A
+completed hold awards +150, 15 health and quarter-reserve ammunition, within caps,
+once per wave. Events are currently solo only and never gate the main wave timer.
+
+Presentation adds a binding-aware F2 field guide, cover-aware grenade warnings,
+visible nearby enemy windup labels, Domination/Hardpoint labels and rotation cues,
+nearest tag confirmation/denial labels, and distance/cover-attenuated bomb beeps.
+Blackwater marks the current objective, downed teammates and nearby supply ownership;
+co-op nameplates show regroup distance. High ping/loss and lost-host status are
+visible without opening diagnostics. Shared vehicle fittings add handles, seams and
+grille detail without introducing new blocking colliders.
+
+Further art/design priorities still require separate work and human evaluation:
 
 | Mode | Next improvements | How to evaluate |
 | --- | --- | --- |
-| Survival | Optional hold/escort events between waves; clearer reinforcement directions; tuned cover routes per map | Completion rate and ammo spent per weapon/difficulty; ensure multiple viable routes |
-| Deathmatch / TDM / FFA | Review spawn exposure after deaths, navigation for larger bots and contested power positions | Spawn-kill frequency, time to first contact, team side advantage |
-| Domination / Hardpoint | Stronger contested/rotation cues and objective-specific bot roles | Capture participation, rotation timing, side balance |
-| Search & Destroy / Kill Confirmed | Bomb/tag route readability, planted-bomb audio distance and spectator information | Objective completion, round stalls, information fairness |
-| Practice | Selectable dummy ranges/movement/armor and a resettable accuracy/recoil report | Deterministic hit registration and reproducible spread/reload drills |
-| Zombie | Encounter variety, large-enemy doorway clearance and telegraphed special attacks | Wave completion, stuck actors, readable attacks and finite resource pressure |
-| Extraction | Route/landmark lighting review, optional rescue events and clearer team resource sharing | Co-op regroup time, missed interactions, supply ownership and mission completion |
+| Survival | Additional escort encounters and authored reinforcement/cover routes; LAN support for optional hold events | Completion rate and ammo spent per weapon/difficulty; ensure multiple viable routes |
+| Deathmatch / TDM / FFA | Human spawn-exposure review and contested power-position balance | Spawn-kill frequency, time to first contact, team side advantage |
+| Domination / Hardpoint | Tune bot roles and physical route balance through playtests | Capture participation, rotation timing, side balance |
+| Search & Destroy / Kill Confirmed | Tune bot route/interaction decisions and spectator presentation | Objective completion, round stalls, information fairness |
+| Practice | Authored range lanes and visual spread/recoil plots beyond the numerical report | Reproducible drills and readable statistics |
+| Zombie | New special-enemy designs and authored encounter pacing | Wave completion, stuck actors, readable attacks and finite resource pressure |
+| Extraction | Route/landmark lighting redesign and additional optional rescue missions | Co-op regroup time, missed interactions and mission completion |
 
 Map art follow-up should be done route by route: examine surface scale and seams,
 paint versus bare metal, wear around doors/stairs, roof-edge support and hazard

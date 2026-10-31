@@ -63,6 +63,7 @@ static void itemBounds(const std::vector<AABB>& boxes, const std::vector<Ramp>& 
 }
 
 void Game::buildCollisionGrid() {
+    ballisticWorld.clear(); // a synthetic/new collision scene must not retain old map triangles
     CollisionGrid& g = colGrid;
     g = CollisionGrid();
     int nb = (int)colliders.size(), nr = (int)ramps.size();
@@ -276,7 +277,12 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
 }
 
 bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const {
-    return rayWorldGrid(ro, rd, maxT, tHit, normal, false);
+    return rayWorldGrid(ro, rd, maxT, tHit, normal, false, CF_NO_BULLET);
+}
+
+bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
+    if(!ballisticWorld.ready())return rayWorld(ro,rd,maxT,tHit,normal);
+    return ballisticWorld.ray(ro,rd,maxT,tHit,normal);
 }
 
 bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
@@ -410,6 +416,10 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
     for (int i = 0; i < (int)enemies.size(); i++) {
         const Enemy& e = enemies[i];
         if (!e.alive) continue;
+        if(e.pvpBotId&&pvpOn()) {
+            const auto* me=pvpm.find(pvpLocalId());const auto* bot=pvpm.find(e.pvpBotId);
+            if(!bot||!bot->alive||(me&&pvpm.sameSide(*me,*bot)))continue;
+        }
 
         if(e.creature>=0) { float t,m; if(extractionRay(e,ro,rd,best,t,m)) {best=t;bestIdx=i;bestMult=m;} continue; }
         const float sc = e.scale > 0.05f ? e.scale : 1.0f;      // big enemies (heavy / boss / tank) have scaled hit volumes
@@ -474,6 +484,15 @@ static bool rampSurface(const Ramp& r, float x, float z, float radius, float& hH
 }
 
 void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH) const {
+    // Bound each sweep so a slow frame cannot jump through a thin fence.
+    const float travel=std::max(std::fabs(delta.x),std::fabs(delta.z));
+    const float maxStep=std::max(.03f,radius*.5f);
+    if(travel>maxStep) {
+        int steps=std::min(256,(int)std::ceil(travel/maxStep));
+        Vec3 part=delta/(float)steps;
+        for(int i=0;i<steps;i++)moveCircle(pos,radius,part,height,stepH);
+        return;
+    }
     int ids[GATHER_CAP];
     float margin = radius + std::fabs(delta.x) + std::fabs(delta.z) + 0.5f;
     int n = gatherItems(colGrid, pos.x - margin, pos.x + margin, pos.z - margin, pos.z + margin, ids, GATHER_CAP);
@@ -506,14 +525,18 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, 
             float dx = pos.x - cx;
             float dz = pos.z - cz;
             if (dx * dx + dz * dz < radius * radius) {
+                // A circular hull can pass the rounded edge of a prop. Expanding
+                // both box axes by a full radius creates an invisible square corner.
+                const float other=axis==0?dz:dx;
+                const float reach=std::sqrt(std::max(0.f,radius*radius-other*other))+.001f;
                 if (axis == 0) {
-                    if (d > 0.0f) pos.x = mnx - radius - 0.001f;
-                    else if (d < 0.0f) pos.x = mxx + radius + 0.001f;
+                    if (d > 0.0f) pos.x = mnx - reach;
+                    else if (d < 0.0f) pos.x = mxx + reach;
                     else if (dx > 0) pos.x = mxx + radius + 0.001f;
                     else pos.x = mnx - radius - 0.001f;
                 } else {
-                    if (d > 0.0f) pos.z = mnz - radius - 0.001f;
-                    else if (d < 0.0f) pos.z = mxz + radius + 0.001f;
+                    if (d > 0.0f) pos.z = mnz - reach;
+                    else if (d < 0.0f) pos.z = mxz + reach;
                     else if (dz > 0) pos.z = mxz + radius + 0.001f;
                     else pos.z = mnz - radius - 0.001f;
                 }

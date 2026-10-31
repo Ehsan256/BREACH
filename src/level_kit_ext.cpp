@@ -78,7 +78,13 @@ void LevelKit::chainlink(Vec3 a, Vec3 b, float h, const std::vector<Gap>& gaps, 
             float y = 0.2f + (h - 0.3f) * r / (rows - 1);
             tube(MAT_METAL, p0 + Vec3(0, y, 0), p1 + Vec3(0, y, 0), 0.008f, wire, false, 4, false);
         }
-        if (collide) runCollider(*this, p0, p1, h, 0.06f);
+        if (collide) {
+            const auto first=col.size();
+            runCollider(*this,p0,p1,h,.06f);
+            // The solid slab is a walker/nav barrier, not an invisible sheet
+            // across the fence's visible holes.
+            for(auto i=first;i<col.size();i++)col[i].flags|=CFP_CHAINLINK;
+        }
     }
 }
 

@@ -28,11 +28,13 @@ float LevelKit::rnd() {
 }
 
 static_assert(MAT_COUNT==7,"Update the material audit schema when adding a world material");
+std::function<void(const MeshBuilder*,int)> g_buildBallisticHook;
 size_t g_kitLastIndices = 0, g_kitLastVerts = 0; int g_kitLastDraws = 0;   // perf proxy of the last finish() (rust_test.cpp)
 void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
     for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
     auditLevelMeshes(mb,MAT_COUNT);
+    if(g_buildBallisticHook)g_buildBallisticHook(mb,MAT_COUNT);
     levelBakeAO(mb, col);          // then a split + AO-shaded copy for the depth pre-pass and colour pass (g_levelChunks)
     levelBuildChunks(mb);
     logLine("bake: ao %.0f ms (verts %zu -> %zu), chunks %zu in %.0f ms", g_bakeAoMs, g_bakeAoVertsBefore, g_bakeAoVertsAfter, g_levelChunks.size(), g_bakeChunkMs);
