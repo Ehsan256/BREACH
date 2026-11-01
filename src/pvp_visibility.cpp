@@ -49,8 +49,30 @@ std::vector<PvpRadarContact> pvpRadarContacts(const PvpMatch& match,const std::v
         PvpRadarContact c;c.id=peer.id;c.pos=pos;c.friendly=pvpHudFriendly(ffa,localTeam,state?state->team:peer.team);
         c.yaw=interpolated?peer.rYaw:peer.yaw;c.heading=std::isfinite(c.yaw);contacts.push_back(c);
     } else if(match.active)for(const auto& player:match.pl) {
-        if(player.id==localId||!player.present||!player.alive||!finite(player.pos))continue;
+        if(player.id==localId||!player.present||!player.alive||player.health<=0||!finite(player.pos))continue;
         PvpRadarContact c;c.id=player.id;c.pos=player.pos;c.friendly=pvpHudFriendly(ffa,localTeam,player.team);contacts.push_back(c);
     }
     return contacts;
+}
+
+PvpRadarIntel pvpRadarIntel(const std::vector<PvpRadarContact>& contacts,const Vec3& localPosition,const std::vector<int>& revealedIds) {
+    PvpRadarIntel intel;
+    if(!std::isfinite(localPosition.x)||!std::isfinite(localPosition.z))return intel;
+    for(const auto& contact:contacts) {
+        if(!std::isfinite(contact.pos.x)||!std::isfinite(contact.pos.y)||!std::isfinite(contact.pos.z))continue;
+        if(contact.friendly||std::find(revealedIds.begin(),revealedIds.end(),contact.id)!=revealedIds.end()) {
+            intel.exact.push_back(contact);continue;
+        }
+        const float dx=contact.pos.x-localPosition.x,dz=contact.pos.z-localPosition.z;
+        if(dx*dx+dz*dz<=PVP_RADAR_NEAR_METRES*PVP_RADAR_NEAR_METRES) {
+            intel.nearby=true;continue;
+        }
+        // Region centres stay fixed as the viewer moves. Enemy identity,
+        // count, height and heading are not included in this display data.
+        Vec3 region((std::floor(contact.pos.x/PVP_RADAR_REGION_METRES)+.5f)*PVP_RADAR_REGION_METRES,0,
+                    (std::floor(contact.pos.z/PVP_RADAR_REGION_METRES)+.5f)*PVP_RADAR_REGION_METRES);
+        bool present=false;for(const auto& other:intel.regions)if(other.x==region.x&&other.z==region.z){present=true;break;}
+        if(!present)intel.regions.push_back(region);
+    }
+    return intel;
 }

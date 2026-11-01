@@ -331,7 +331,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
     p->alive = true; p->respawnAt = -1;
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
-    p->droneCharges=1;p->droneRequest=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
+    p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
     PvpEvent e; e.type = PvpEvent::RESPAWN; e.a = id; events.push_back(e);
@@ -415,6 +415,10 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         PvpPlayer* p = find(q.id);
         if (!p) { addPlayer(q.id, q.team, "PLAYER"); p = find(q.id); }
         p->team = q.team; p->kills = q.kills; p->deaths = q.deaths; p->score = q.score;
+        if(q.life>p->life) {
+            p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;
+            p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
+        }
         if(q.life>=p->life) { p->alive=q.alive&&(q.life>p->life||p->alive);p->life=q.life; p->respawnAt=q.respawn<0?-1:t+q.respawn; }
         p->protectUntil = t + q.protect;
     }
@@ -585,8 +589,8 @@ void Game::pvpApplyLocalSpawn() {
     if (!pvpm.active || !pvpGrant) return;
     pvpGrant = false;
     pvpAppliedLife=pvpGrantLife;
-    pvpDroneCharges=1;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
-    if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=1;p->droneRequest=0;p->droneUntil=0;p->droneTargets.clear();}
+    pvpDroneCharges=PVP_DRONE_CHARGES;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
+    if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;p->droneUntil=0;p->droneTargets.clear();}
     if(auto* p=pvpm.find(pvpLocalId())) {p->life=pvpAppliedLife;p->alive=true;p->respawnAt=-1;spawnShield=std::max(0.f,p->protectUntil-pvpm.t);}
     if(auto* p=net.findById(pvpLocalId())){p->pvpLife=pvpAppliedLife;p->ownerLife=pvpAppliedLife;p->alive=true;p->health=100;}
     player.pos = pvpSpawn.pos;

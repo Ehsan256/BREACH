@@ -44,47 +44,78 @@ int runPvpDroneNetTests(Game&) {
     auto until=[&](const auto& condition,int ms=2000){DWORD end=GetTickCount()+ms;while(!condition()&&(int)(end-GetTickCount())>0)step(0);return condition();};
     auto advance=[&](float seconds){const int ticks=(int)std::ceil(seconds/.02f);for(int i=0;i<ticks;i++)step(.02f);drain(75);};
     until([&]{return c.pvpOn()&&a.pvpOn()&&c.pvpAppliedLife>0&&a.pvpAppliedLife>0;});
-    check("every initial life receives exactly one drone",h.pvpDroneCharges==1&&c.pvpDroneCharges==1&&a.pvpDroneCharges==1);
+    check("every initial life receives exactly three drones",h.pvpDroneCharges==3&&c.pvpDroneCharges==3&&a.pvpDroneCharges==3);
     const int key=g_set.key[ACT_GRENADE];
     c.grenadeType=GT_DRONE;c.throwTimer=0;c.meleeTimer=0;
     c.keys[key]=c.pressed[key]=true;c.updateGrenadeInput(.02f);c.pressed[key]=false;
     c.updateGrenadeInput(.8f);drain(100);
-    check("holding the drone does not launch consume or expose",c.cooking&&c.pvpDroneCharges==1&&!c.pvpDroneScanning()&&h.pvpDroneExposedUntil<=h.pvpm.t);
+    check("holding the drone does not launch consume or expose",c.cooking&&c.pvpDroneCharges==3&&!c.pvpDroneScanning()&&h.pvpDroneExposedUntil<=h.pvpm.t);
     c.keys[key]=false;c.updateGrenadeInput(.02f);
-    bool launched=until([&]{return c.pvpDroneCharges==0&&c.pvpDroneScanning()&&h.pvpDroneExposedUntil>h.pvpm.t;});
+    bool launched=until([&]{return c.pvpDroneCharges==2&&c.pvpDroneScanning()&&h.pvpDroneExposedUntil>h.pvpm.t;});
     check("releasing the real gadget input launches one authoritative scan",launched&&!c.cooking&&c.grenadesList.empty()&&h.grenadesList.empty()&&c.pvpDroneLaunchT>0);
     const float deadline=c.pvpDroneScanUntil;
     const int scanEvent=c.pvpDroneScanEvent;
     const bool observerEnemy=h.pvpm.find(aid)&&h.pvpm.find(cid)&&!h.pvpm.sameSide(*h.pvpm.find(cid),*h.pvpm.find(aid));
     check("scan warning names the actual launcher and reaches only opposing players",h.pvpDroneExposedBy=="RECON_SCOUT"&&c.pvpDroneExposedUntil<=c.pvpm.t&&((a.pvpDroneExposedUntil>a.pvpm.t)==observerEnemy));
-    check("only the launching operator receives enemy-box authority",c.pvpDroneScanning()&&!h.pvpDroneScanning()&&!a.pvpDroneScanning()&&h.pvpDroneCharges==1&&a.pvpDroneCharges==1);
-    check("authoritative reveal has a three-second deadline",deadline-c.pvpm.t>2.8f&&deadline-c.pvpm.t<=3.05f);
+    check("only the launching operator receives enemy-box authority",c.pvpDroneScanning()&&!h.pvpDroneScanning()&&!a.pvpDroneScanning()&&h.pvpDroneCharges==3&&a.pvpDroneCharges==3);
+    check("authoritative reveal has a four-second deadline",deadline-c.pvpm.t>3.8f&&deadline-c.pvpm.t<=4.05f);
     c.throwTimer=0;c.throwGrenade();drain(150);
-    check("an exhausted life cannot launch a second scan",c.pvpDroneCharges==0&&c.pvpDroneScanEvent==scanEvent&&std::fabs(c.pvpDroneScanUntil-deadline)<.001f);
+    check("an active scan cannot consume another drone or extend its deadline",c.pvpDroneCharges==2&&c.pvpDroneScanEvent==scanEvent&&std::fabs(c.pvpDroneScanUntil-deadline)<.001f);
     const int request=c.pvpDroneRequest;
     const std::string launchRequest="MI D "+std::to_string(c.pvpm.epoch)+" "+std::to_string(c.pvpAppliedLife)+" "+std::to_string(request);
     for(int i=0;i<3;i++)c.net.sendModeInput(launchRequest);
     c.net.sendModeInput("MI D "+std::to_string(c.pvpm.epoch)+" "+std::to_string(c.pvpAppliedLife)+" "+std::to_string(request+1));
     c.net.sendModeInput(launchRequest+" \"FORGED NAME\"");drain(350);
-    check("duplicate new and malformed requests cannot spend the same life twice",h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==0&&h.pvpm.find(cid)->droneRequest==request&&h.pvpm.find(cid)->droneEvent==scanEvent&&std::fabs(h.pvpm.find(cid)->droneUntil-deadline)<.001f&&h.pvpDroneExposedBy=="RECON_SCOUT");
+    check("duplicate new and malformed requests cannot spend the same life twice",h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==2&&h.pvpm.find(cid)->droneRequest==request+1&&h.pvpm.find(cid)->droneEvent==scanEvent&&std::fabs(h.pvpm.find(cid)->droneUntil-deadline)<.001f&&h.pvpDroneExposedBy=="RECON_SCOUT");
     const auto firstEvents=events;
     for(const auto& line:firstEvents)for(int i=0;i<3;i++)h.net.sendPvp(line,true);
     drain(350);
-    check("duplicated real drone events cannot extend the deadline or refill inventory",!firstEvents.empty()&&c.pvpDroneScanEvent==scanEvent&&std::fabs(c.pvpDroneScanUntil-deadline)<.001f&&c.pvpDroneCharges==0);
-    advance(2.7f);check("scan remains visible before its three-second deadline",c.pvpDroneScanning());
-    advance(.4f);check("scan and enemy exposure warning expire after three seconds",!c.pvpDroneScanning()&&h.pvpDroneExposedUntil<=h.pvpm.t);
+    check("duplicated real drone events cannot extend the deadline or refill inventory",!firstEvents.empty()&&c.pvpDroneScanEvent==scanEvent&&std::fabs(c.pvpDroneScanUntil-deadline)<.001f&&c.pvpDroneCharges==2);
+    advance(3.7f);check("scan remains visible before its four-second deadline",c.pvpDroneScanning());
+    advance(.4f);check("scan and enemy exposure warning expire after four seconds",!c.pvpDroneScanning()&&h.pvpDroneExposedUntil<=h.pvpm.t);
     for(const auto& line:firstEvents)h.net.sendPvp(line,true);drain(300);
-    check("replaying an expired scan cannot restart the reveal",!c.pvpDroneScanning()&&c.pvpDroneCharges==0&&c.pvpDroneScanUntil==0&&c.pvpm.find(cid)&&std::fabs(c.pvpm.find(cid)->droneUntil-deadline)<.001f);
+    check("replaying an expired scan cannot restart the reveal",!c.pvpDroneScanning()&&c.pvpDroneCharges==2&&c.pvpDroneScanUntil==0&&c.pvpm.find(cid)&&std::fabs(c.pvpm.find(cid)->droneUntil-deadline)<.001f);
+    c.net.sendModeInput("MI D "+std::to_string(c.pvpm.epoch)+" "+std::to_string(c.pvpAppliedLife)+" "+std::to_string(request+1));drain(150);
+    check("an overlapping request rejected earlier cannot activate when replayed after expiry",c.pvpDroneCharges==2&&!c.pvpDroneScanning()&&h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==2);
+    // The earlier malformed/overlapping wire probes bypassed the input allocator;
+    // advance it past the deliberate, already rejected request before normal use.
+    c.pvpDroneRequest=request+1;
+    for(auto* game:{&h,&c,&a})game->net.setTestImpairment(.10f,.15f,1920+game->net.myId());
+    for(int stock:{1,0}) {
+        const int previous=c.pvpDroneScanEvent;
+        c.throwTimer=0;c.pvpDroneScanUntil=c.pvpm.t-.01f;c.throwGrenade();c.pvpDroneUpdate(0);
+        check("an expired prior scan deadline cannot clear a new pending launch",c.pvpDronePending>0&&c.pvpDroneCharges==stock);
+        const bool nextScan=until([&]{return c.pvpDronePending==0&&c.pvpDroneCharges==stock&&c.pvpDroneScanning()&&c.pvpDroneScanEvent>previous;},3000);
+        const float nextDeadline=c.pvpDroneScanUntil;
+        const auto* serverScan=h.pvpm.find(cid);const auto* clientScan=c.pvpm.find(cid);
+        logLine("[dronenet] stock=%d converged=%d hostTime=%.6f clientTime=%.6f hostStart=%.6f hostEnd=%.6f clientStart=%.6f clientEnd=%.6f deadline=%.6f pending=%d",
+            stock,nextScan,h.pvpm.t,c.pvpm.t,serverScan?serverScan->droneStarted:-1,serverScan?serverScan->droneUntil:-1,clientScan?clientScan->droneStarted:-1,clientScan?clientScan->droneUntil:-1,nextDeadline,c.pvpDronePending);
+        // PV clocks are quantized to 100ms; receipt-time remaining duration can
+        // differ slightly. The authoritative start/end interval must be exactly
+        // four seconds and both peers must agree on those unchanged timestamps.
+        check(stock?"the second drone starts a full four-second scan under UDP impairment":"the third drone starts a full four-second scan under UDP impairment",nextScan&&serverScan&&clientScan&&serverScan->droneCharges==stock&&
+            std::fabs(serverScan->droneUntil-serverScan->droneStarted-4.f)<.001f&&std::fabs(clientScan->droneStarted-serverScan->droneStarted)<.001f&&std::fabs(clientScan->droneUntil-serverScan->droneUntil)<.001f);
+        for(const auto& line:firstEvents)h.net.sendPvp(line,true);
+        h.net.sendToPlayer(cid,"PA "+std::to_string(c.pvpm.epoch)+" "+std::to_string(cid)+" "+std::to_string(c.pvpAppliedLife)+" "+std::to_string(request)+" 2 1 "+std::to_string((int)std::lround(deadline*1000.f)));drain(300);
+        check("old accepted scan and acknowledgement cannot refund a later drone",c.pvpDroneCharges==stock&&c.pvpDroneScanEvent>previous&&std::fabs(c.pvpDroneScanUntil-nextDeadline)<.001f);
+        advance(4.1f);
+        check("each successive scan expires independently at four seconds",!c.pvpDroneScanning()&&c.pvpDroneCharges==stock);
+    }
+    for(auto* game:{&h,&c,&a})game->net.setTestImpairment(0,0);
+    const int finalEvent=c.pvpDroneScanEvent;c.throwTimer=0;c.throwGrenade();drain(150);
+    c.net.sendModeInput("MI D "+std::to_string(c.pvpm.epoch)+" "+std::to_string(c.pvpAppliedLife)+" "+std::to_string(c.pvpDroneRequest+1));drain(150);
+    check("client input and a direct fourth request both fail with zero drones remaining",c.pvpDroneCharges==0&&!c.pvpDroneScanning()&&c.pvpDroneScanEvent==finalEvent&&h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==0);
 
     const int oldLife=c.pvpAppliedLife;
     h.net.hitPlayer(cid,500,false);until([&]{return c.state==ST_DEAD;});
     check("death does not leave the scanner active",c.state==ST_DEAD&&!c.pvpDroneScanning());
     advance(2.1f);until([&]{return c.state==ST_PLAY&&c.pvpAppliedLife==oldLife+1;});
-    check("one new life restores exactly one drone with no old reveal",c.state==ST_PLAY&&c.pvpDroneCharges==1&&!c.pvpDroneScanning()&&c.pvpAppliedLife==oldLife+1);
-    for(const auto& line:firstEvents)h.net.sendPvp(line,true);drain(250);
-    check("old-life scan packets cannot consume the new life's charge or re-expose enemies",c.pvpDroneCharges==1&&!c.pvpDroneScanning()&&h.pvpDroneExposedUntil<=h.pvpm.t);
+    check("one new life restores exactly three drones with no old reveal",c.state==ST_PLAY&&c.pvpDroneCharges==3&&!c.pvpDroneScanning()&&c.pvpAppliedLife==oldLife+1);
+    for(const auto& line:firstEvents)h.net.sendPvp(line,true);
+    h.net.sendToPlayer(cid,"PA "+std::to_string(c.pvpm.epoch)+" "+std::to_string(cid)+" "+std::to_string(oldLife)+" "+std::to_string(request)+" 2 1 "+std::to_string((int)std::lround(deadline*1000.f)));drain(250);
+    check("old-life scan and acknowledgement packets cannot consume the new life's charges or re-expose enemies",c.pvpDroneCharges==3&&!c.pvpDroneScanning()&&h.pvpDroneExposedUntil<=h.pvpm.t);
     c.net.sendModeInput(launchRequest);drain(250);
-    check("old-life launch requests cannot consume a respawned operator's drone",c.pvpDroneCharges==1&&h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==1&&!c.pvpDroneScanning());
+    check("old-life launch requests cannot consume a respawned operator's drone",c.pvpDroneCharges==3&&h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==3&&!c.pvpDroneScanning());
 
     // Use a flat, unobstructed blast lane while retaining the real managed
     // match, client request, host grenade simulation and health replication.
@@ -130,11 +161,11 @@ int runPvpDroneNetTests(Game&) {
     h.grenadeType=GT_DRONE;h.throwTimer=h.meleeTimer=0;h.throwGrenade();
     until([&]{return c.pvpDroneExposedUntil>c.pvpm.t&&a.pvpDroneExposedUntil>a.pvpm.t;});
     check("FFA exposes every other living player regardless of lobby team tags",h.pvpDroneScanning()&&c.pvpDroneExposedBy=="DRONE_HOST"&&a.pvpDroneExposedBy=="DRONE_HOST"&&c.pvpDroneExposedUntil>c.pvpm.t&&a.pvpDroneExposedUntil>a.pvpm.t);
-    advance(3.2f);
+    advance(4.2f);
 
     h.net.setTestImpairment(.10f,.15f,9181);c.net.setTestImpairment(.10f,.15f,9182);a.net.setTestImpairment(.10f,.15f,9183);
     c.grenadeType=GT_DRONE;c.throwTimer=c.meleeTimer=0;c.throwGrenade();
-    bool impaired=until([&]{return c.pvpDroneCharges==0&&c.pvpDroneScanning()&&h.pvpDroneExposedUntil>h.pvpm.t;},2500);
+    bool impaired=until([&]{return c.pvpDroneCharges==2&&c.pvpDroneScanning()&&h.pvpDroneExposedUntil>h.pvpm.t;},2500);
     check("one drone request converges under real UDP loss and duplication",impaired&&h.pvpDroneExposedBy=="RECON_SCOUT");
     for(auto* game:{&h,&c,&a})game->net.setTestImpairment(0,0);
     c.net.leave();c.pvpStop();

@@ -21,7 +21,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **14**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **15**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -84,10 +84,10 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 14 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 15 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, human contacts on the minimap, confirmed elimination feedback, 2.5x frag damage and the one-per-life recon drone. Cycle gadgets with **Y**, then hold and release **G** to deploy a three-second scan.
+See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 
 ## Assets and licences
 
@@ -149,7 +149,7 @@ See [combat balance](docs/combat-balance.md) for further mode-specific prioritie
 New function-key shortcuts defer to custom gameplay bindings. Existing Settings
 provide HUD scale/opacity, camera-effects strength, crosshair options, remapping and
 hold/toggle controls. Grenade warnings and objective labels use shapes and words as
-well as color. LAN weapon presentation requires protocol **14** on every PC.
+well as color. LAN weapon presentation requires protocol **15** on every PC.
 
 Hitscan bullets and the weapon wall-clearance probe now intersect the visible
 level triangles rather than broad walking boxes. Clear railing gaps and absent

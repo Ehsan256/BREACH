@@ -26,4 +26,15 @@ struct PvpRadarContact {
 // A LAN match uses its actual human peer list and authoritative match life/team
 // state. Offline fixtures retain match participants without inventing net peers.
 std::vector<PvpRadarContact> pvpRadarContacts(const PvpMatch& match,const std::vector<NetPlayer>& peers,int localId,int localTeam,bool networkActive,bool rawFfa);
+
+constexpr float PVP_RADAR_NEAR_METRES=18.f;
+constexpr float PVP_RADAR_REGION_METRES=24.f;
+struct PvpRadarIntel {
+    // Only friendlies and enemies explicitly authorized by a current drone
+    // retain an identity, heading, floor or precise position in the minimap.
+    std::vector<PvpRadarContact> exact;
+    std::vector<Vec3> regions;
+    bool nearby=false;
+};
+PvpRadarIntel pvpRadarIntel(const std::vector<PvpRadarContact>& contacts,const Vec3& localPosition,const std::vector<int>& revealedIds);
 int runPvpVisibilityTests(Game& game);

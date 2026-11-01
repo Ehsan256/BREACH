@@ -17,15 +17,21 @@ void pvpNativeProbe(Game& game,float dt) {
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="drone"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
         bool lane=false;
+        const bool distant=mode=="radar-far"||mode=="drone-far"||mode=="drone-far-expired";
+        const float separation=distant?30.f:6.f;
+        // Far recon also works through cover. Prefer a visible lane, then use
+        // two valid floor positions if the arena has no straight 30m sightline.
+        for(int cover=0;cover<(distant?2:1)&&!lane;cover++)
         for(int z=-12;z<=20&&!lane;z+=4)for(int x=-20;x<=20&&!lane;x+=4) {
-            Vec3 p(float(x),0,float(z)),q=p+Vec3(0,0,-6);
+            Vec3 p(float(x),0,float(z)),q=p+Vec3(0,0,-separation);
+            if(q.x<game.bounds.minX+2||q.x>game.bounds.maxX-2||q.z<game.bounds.minZ+2||q.z>game.bounds.maxZ-2)continue;
             if(!game.circleBlocked(p.x,p.z,0,.4f,1.9f,0)&&!game.circleBlocked(q.x,q.z,0,.4f,1.9f,0)&&
-               game.lineOfSight(p+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0))){localPos=p;remotePos=q;lane=true;}
+               (cover||game.lineOfSight(p+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0)))){localPos=p;remotePos=q;lane=true;}
         }
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
@@ -60,9 +66,10 @@ void pvpNativeProbe(Game& game,float dt) {
         if(!logged&&game.frameNo>=game.shotFrame-1){logged=true;const auto* remote=game.net.findById(peer->net.myId());logLine("[weapon-probe] selected=%d received=%d phase=%d",wi,remote?remote->weapon:-1,remote?remote->presentation.phase:-1);}
         return;
     }
-    const bool droneMode=mode=="drone"||mode=="drone-launch"||mode=="exposed"||mode=="drone-expired";
+    const bool droneMode=mode=="drone"||mode=="drone-far"||mode=="drone-launch"||mode=="exposed"||mode=="drone-expired"||mode=="drone-far-expired";
     if(droneMode) {
-        const int lead=mode=="drone-launch"?10:mode=="drone-expired"?240:70;
+        const bool expired=mode=="drone-expired"||mode=="drone-far-expired";
+        const int lead=mode=="drone-launch"?10:expired?(int)std::ceil((PVP_DRONE_SECONDS+1.f)*60.f):70;
         if(!droneReleased&&game.frameNo>=std::max(90,game.shotFrame-lead)) {
             Game& launcher=mode=="exposed"?*peer:game;
             game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
@@ -70,18 +77,19 @@ void pvpNativeProbe(Game& game,float dt) {
         }
         if(!logged&&game.frameNo>=game.shotFrame-1) {
             logged=true;Game& launcher=mode=="exposed"?*peer:game;
-            logLine("[pvp-probe] result mode=%s released=%d ownerCharges=%d scan=%d scanLeft=%.3f exposedLeft=%.3f exposedBy=%s",
+            logLine("[pvp-probe] result mode=%s released=%d ownerCharges=%d scan=%d scanLeft=%.3f exposedLeft=%.3f exposedBy=%s separation=%.2f",
                 mode.c_str(),droneReleased?1:0,launcher.pvpDroneCharges,launcher.pvpDroneScanning()?1:0,
-                launcher.pvpDroneScanUntil-launcher.pvpm.t,game.pvpDroneExposedUntil-game.pvpm.t,game.pvpDroneExposedBy.c_str());
+                launcher.pvpDroneScanUntil-launcher.pvpm.t,game.pvpDroneExposedUntil-game.pvpm.t,game.pvpDroneExposedBy.c_str(),length(peer->player.pos-game.player.pos));
         }
         return;
     }
-    const bool viewingOpponent=mode=="kill"||mode=="radar";
+    const bool radarMode=mode=="radar"||mode=="radar-near"||mode=="radar-far";
+    const bool viewingOpponent=mode=="kill"||radarMode;
     Game& shooter=viewingOpponent?game:*peer;
     Game& victim=viewingOpponent?*peer:game;
     int lead=mode=="kill"?48:mode=="dead"?65:190;
     int beginFrame=std::max(90,game.shotFrame-lead);
-    if(mode!="radar"&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
+    if(!radarMode&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
         // Keep the two real operators facing one another during the exchange.
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
         shooter.aiming=true;shooter.adsT=1;
@@ -92,8 +100,8 @@ void pvpNativeProbe(Game& game,float dt) {
     if(!logged&&game.frameNo>=game.shotFrame-1) {
         logged=true;
         const auto* stats=game.pvpm.find(shooter.net.myId());
-        logLine("[pvp-probe] result mode=%s fired=%d died=%d victimState=%d health=%.1f deathTime=%.2f kills=%d confirmation=%d",
+        logLine("[pvp-probe] result mode=%s fired=%d died=%d victimState=%d health=%.1f deathTime=%.2f kills=%d confirmation=%d separation=%.2f",
             mode.c_str(),fired?1:0,wasDead?1:0,victim.state,victim.player.health,victim.player.deathTimer,
-            stats?stats->kills:-1,shooter.hfx.pvpKill.newest);
+            stats?stats->kills:-1,shooter.hfx.pvpKill.newest,length(peer->player.pos-game.player.pos));
     }
 }

@@ -229,10 +229,43 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
             if(ms.hpLeft<=10&&next!=active){Vec2 q=M(pvpm.rules->points[next].pos);diamond(q,6,{.75f,.8f,.75f,.55f});}
         }
     }
-    // Human contacts are always visible in PvP. Match life/team state gates the
-    // current peer roster; rendered positions keep markers attached to movement.
+    // Ordinary radar supplies area awareness. Exact enemy tracking belongs to
+    // an authenticated, life-bound drone scan; the raw contacts also serve its
+    // world boxes and therefore must not be quantized at their source.
     auto contacts=pvpRadarContacts(pvpm,net.players(),me,myTeam,net.active(),net.ffa());
     const bool droneScan=pvpDroneScanning();
+    std::vector<int> revealed;
+    if(droneScan)for(const auto& contact:contacts)if(!contact.friendly&&pvpDroneCanReveal(contact.id))revealed.push_back(contact.id);
+    const auto intel=pvpRadarIntel(contacts,player.pos,revealed);
+    const float pulse=.5f+.5f*std::sin((pvpm.active?pvpm.t:gameTime)*4.f);
+    for(const auto& region:intel.regions) {
+        const float half=PVP_RADAR_REGION_METRES*.5f;
+        Vec2 a=map.project(region-Vec3(half,0,half),false),b=map.project(region+Vec3(half,0,half),false);
+        a.x=clampf(a.x,mx+ui,mx+msz-ui);a.y=clampf(a.y,my+ui,my+msz-ui);
+        b.x=clampf(b.x,mx+ui,mx+msz-ui);b.y=clampf(b.y,my+ui,my+msz-ui);
+        if(b.x-a.x<ui||b.y-a.y<ui)continue;
+        // Fill the whole uncertain region, with no precise central dot or
+        // per-target pulse. Several enemies in one cell produce one patch.
+        const Vec4 haze(1,.24f,.20f,.10f+.035f*pulse),rim(1,.24f,.20f,.20f+.05f*pulse);
+        hud.rect(a.x,a.y,b.x-a.x,b.y-a.y,haze);
+        hud.line(a.x,a.y,b.x,a.y,ui,rim);hud.line(a.x,b.y,b.x,b.y,ui,rim);
+        hud.line(a.x,a.y,a.x,b.y,ui,rim);hud.line(b.x,a.y,b.x,b.y,ui,rim);
+    }
+    if(intel.nearby) {
+        const Vec2 center=M(player.pos);
+        const float radius=11*ui;
+        const Vec4 warning(1,.24f,.20f,.60f+.28f*pulse);
+        // One bearing-free ring conveys only that an enemy is close, not its
+        // distance, floor, direction or the number of approaching players.
+        for(int i=0;i<32;i++) {
+            float aa=2*PI*i/32,bb=2*PI*(i+1)/32;
+            Vec2 a(center.x+std::cos(aa)*radius,center.y+std::sin(aa)*radius);
+            Vec2 b(center.x+std::cos(bb)*radius,center.y+std::sin(bb)*radius);
+            a.x=clampf(a.x,mx+1.5f*ui,mx+msz-1.5f*ui);a.y=clampf(a.y,my+1.5f*ui,my+msz-1.5f*ui);
+            b.x=clampf(b.x,mx+1.5f*ui,mx+msz-1.5f*ui);b.y=clampf(b.y,my+1.5f*ui,my+msz-1.5f*ui);
+            hud.line(a.x,a.y,b.x,b.y,1.8f*ui,warning);
+        }
+    }
     if(droneScan) {
         const float phase=std::fmod(std::max(0.f,pvpm.t)*.65f,1.f),alpha=(1-phase)*.42f;
         // A bounded square wave reads as a tactical scan without escaping its map.
@@ -241,7 +274,7 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
         hud.line(cx-radius,cy-radius,cx+radius,cy-radius,ui,scan);hud.line(cx-radius,cy+radius,cx+radius,cy+radius,ui,scan);
         hud.line(cx-radius,cy-radius,cx-radius,cy+radius,ui,scan);hud.line(cx+radius,cy-radius,cx+radius,cy+radius,ui,scan);
     }
-    for(const auto& contact:contacts) {
+    for(const auto& contact:intel.exact) {
         Vec2 q=M(contact.pos);Vec4 color=contact.friendly?ally:hostile;
         if(droneScan&&!contact.friendly&&pvpDroneCanReveal(contact.id)) {
             const float pulse=.5f+.5f*std::sin(pvpm.t*12+contact.id);
@@ -256,7 +289,7 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
             hud.line(q.x+f.x*5*ui,q.y+f.y*5*ui,q.x-f.x*3*ui+r.x*3*ui,q.y-f.y*3*ui+r.y*3*ui,1.7f*ui,color);
             hud.line(q.x+f.x*5*ui,q.y+f.y*5*ui,q.x-f.x*3*ui-r.x*3*ui,q.y-f.y*3*ui-r.y*3*ui,1.7f*ui,color);
         } else {diamond(q,3.5f,color,1.7f);hud.rect(q.x-1.2f*ui,q.y-1.2f*ui,2.4f*ui,2.4f*ui,color);}
-        if(!contact.friendly&&contact.heading&&pvpm.active&&ms.teamSeesEnemies(pvpm,myTeam)) {
+        if(!contact.friendly&&contact.heading&&droneScan) {
             Vec2 f=pvpMapForward(contact.yaw);hud.line(q.x+f.x*3.5f*ui,q.y+f.y*3.5f*ui,q.x+f.x*7*ui,q.y+f.y*7*ui,1.5f*ui,color);
         }
         elevation(q,contact.pos.y,color);

@@ -352,7 +352,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 14 (held weapon presentation; older peers refused)", NET_PROTO == 14);
+        report("NET_PROTO is 15 (revisioned drone charges; older peers refused)", NET_PROTO == 15);
     }
 
     // ---- real engine line of sight (map 0 geometry)

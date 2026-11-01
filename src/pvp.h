@@ -80,7 +80,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 
 // ---- match
 struct PvpPlayer {
-    int droneCharges=1,droneRequest=0,droneEvent=0,droneLife=0;
+    int droneCharges=PVP_DRONE_CHARGES,droneRequest=0,droneAcceptedRequest=0,droneEvent=0,droneLife=0;
     float droneStarted=0,droneUntil=0,droneYaw=0;
     Vec3 droneOrigin;
     std::vector<PvpDroneTarget> droneTargets;
