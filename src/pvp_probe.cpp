@@ -17,7 +17,7 @@ void pvpNativeProbe(Game& game,float dt) {
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -36,13 +36,14 @@ void pvpNativeProbe(Game& game,float dt) {
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
-        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(PVP_TDM)) {
+        game.net.setPreferredTeam(0);
+        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
             logLine("[pvp-probe] unable to start loopback host");return;
         }
         peer=std::make_unique<Game>();peer->mapIndex=game.mapIndex;peer->gameMode=MODE_PRACTICE;
         peer->buildLevel();peer->resetGame();peer->state=ST_PLAY;peer->hostilesEnabled=false;
         peer->playerName="BRAVO";peer->demo=false;peer->clearGameplayInput();
-        peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
+        peer->net.setPreferredTeam(1);peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
         logLine("[pvp-probe] mode=%s; real UDP peer joining; screenshot frame=%d",mode.c_str(),game.shotFrame);
     }
     if(!peer)return;
@@ -84,10 +85,10 @@ void pvpNativeProbe(Game& game,float dt) {
         return;
     }
     const bool radarMode=mode=="radar"||mode=="radar-near"||mode=="radar-far";
-    const bool viewingOpponent=mode=="kill"||radarMode;
+    const bool viewingOpponent=mode=="kill"||mode=="evolution"||radarMode;
     Game& shooter=viewingOpponent?game:*peer;
     Game& victim=viewingOpponent?*peer:game;
-    int lead=mode=="kill"?48:mode=="dead"?65:190;
+    int lead=mode=="kill"||mode=="evolution"?48:mode=="dead"?65:190;
     int beginFrame=std::max(90,game.shotFrame-lead);
     if(!radarMode&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
         // Keep the two real operators facing one another during the exchange.
@@ -103,5 +104,6 @@ void pvpNativeProbe(Game& game,float dt) {
         logLine("[pvp-probe] result mode=%s fired=%d died=%d victimState=%d health=%.1f deathTime=%.2f kills=%d confirmation=%d separation=%.2f",
             mode.c_str(),fired?1:0,wasDead?1:0,victim.state,victim.player.health,victim.player.deathTimer,
             stats?stats->kills:-1,shooter.hfx.pvpKill.newest,length(peer->player.pos-game.player.pos));
+        if(mode=="evolution")logLine("[pvp-probe] evolution stage=%d weapon=%d promotionVisible=%d",stats?stats->evolutionStage:-1,shooter.curWeapon,shooter.evolutionPromoteT>shooter.gameTime);
     }
 }

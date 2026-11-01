@@ -491,6 +491,9 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
     if(cmd.find("--extraction")!=std::string::npos || gameMode==MODE_EXTRACTION) {gameMode=MODE_EXTRACTION;extern int extractionMapId();mapIndex=extractionMapId();}
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
+    pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
+    if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
+    if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     g_set.skin = clampInt(numArg("--operator ",g_set.skin),0,SKIN_COUNT-1);
     faceArg = numArg("--face ", -1);
@@ -719,6 +722,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)

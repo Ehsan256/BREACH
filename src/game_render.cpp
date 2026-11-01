@@ -841,7 +841,8 @@ void Game::drawHUD(const Mat4& vp) {
         // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
         const HudRect& SL = HL[HE_SLOTS];
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / (STANDARD_WEAPON_COUNT+1);
-        for (int row=0;row<=STANDARD_WEAPON_COUNT;row++) {
+        if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
+        for (int row=0;!pvpEvolutionOn()&&row<=STANDARD_WEAPON_COUNT;row++) {
             int i=operatorWeaponRow(row,g_set.skin);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -883,7 +884,7 @@ void Game::drawHUD(const Mat4& vp) {
             }
             hud.text(fontBig, axx, A.y + 38 * ui, ms, magCol, mags);
             hud.text(fontSmall, axx + mw + 6 * ui, A.y + 70 * ui, rs, C_DIM, rest);
-            if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
+            if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, pvpEvolutionOn()?"OUT OF AMMO - RESUPPLY ON RESPAWN":"OUT OF AMMO - FIND SUPPLIES");
         }
         if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading) {
             char upTxt[48];
@@ -898,11 +899,12 @@ void Game::drawHUD(const Mat4& vp) {
 
         // PvP adds the single-charge drone beside the three existing throwables.
         const HudRect& G = HL[HE_GRENADE];
-        const int gadgetCount=pvpOn()?GT_COUNT:3;
-        T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
+        const int gadgetCount=pvpEvolutionOn()?1:pvpOn()?GT_COUNT:3;
+        T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
-        for (int t = 0; t < gadgetCount; t++) {
-            float x = G.x + t * (gcw + 6 * ui);
+        for (int slot = 0; slot < gadgetCount; slot++) {
+            int t=pvpEvolutionOn()?GT_DRONE:slot;
+            float x = G.x + slot * (gcw + 6 * ui);
             bool sel = t == grenadeType;
             int n = grenadeCount(t);
             hud.rect(x, cy0, gcw, ch, sel ? Vec4(0.10f, 0.14f, 0.09f, 0.82f) : C_PANEL);
@@ -996,6 +998,7 @@ void Game::drawHUD(const Mat4& vp) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" DRONE   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);

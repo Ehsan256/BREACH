@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION" };
 
 double lobbyClock() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
@@ -273,7 +273,7 @@ void Game::lobbyHostSync() {
     else if (net.coop()) i.mode = LM_COOP;
     else {
         int pm = pvpOn ? pvpm.mode : clampInt(pvpSel, 0, PVP_COUNT - 1);
-        i.mode = pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM))));
+        i.mode = pm == PVP_EVOLUTION ? LM_EVOLUTION : (pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM)))));
     }
     i.diff = (int)difficulty;
     i.mapId = (int)mapIndex;
@@ -281,7 +281,8 @@ void Game::lobbyHostSync() {
     i.name = lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName;
     i.flags = LF_JIP | (net.locked() ? LF_LOCKED : 0);
     i.maxPlayers = net.maxPlayers();
-    for (auto& p : net.players()) i.names.push_back("L" + std::to_string(p.level) + " " + p.name);   // profile level (progression.h)
+    const bool teamMode=!net.coop() && i.mode!=LM_FFA && i.mode!=LM_EVOLUTION;
+    for (auto& p : net.players()) i.names.push_back((teamMode?std::string(p.team==0?"B ":"R "):"L"+std::to_string(p.level)+" ")+p.name);
     i.players = std::min((int)i.names.size(), i.maxPlayers);
     if (state == ST_MENU) i.state = LS_LOBBY;
     else if (matchOver || (pvpOn && pvpm.over)) i.state = LS_OVER;
@@ -298,6 +299,7 @@ void Game::lobbyHostSync() {
 static const int LOBBY_PAGE = 5, MULTI_PAGE = 2;   // menu.cpp PG_LOBBY / PG_MULTI
 
 void Game::lobbyOpen() {
+    if(net.preferredTeam()<0)net.setPreferredTeam(0);
     menuGo(LOBBY_PAGE);
     lobby.open(LOBBY_PORT);
     lobbySel.clear(); lobbyAddr.clear(); lobbyAddrFocus = false; lobbyScroll = 0; lobbyClickT = -10;
@@ -314,13 +316,13 @@ static std::string fitText(const Font& f, const std::string& s, float scale, flo
 static std::string statusText(const LobbyHost& h) {
     const LobbyInfo& i = h.info;
     char b[96];
-    bool team = i.mode >= LM_TDM;
+    bool pvp = i.mode >= LM_TDM && i.mode != LM_EXTRACTION;
     switch (i.state) {
         case LS_LOBBY: return "IN LOBBY";
         case LS_OVER: return "MATCH OVER";
         case LS_INTERMISSION: snprintf(b, sizeof(b), "WAVE %d CLEARED  SCORE %d", i.wave, i.scoreA); return b;
         default:
-            if (team) { int t = std::max(0, i.timeLeft); snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
+            if (pvp) { int t = std::max(0, i.timeLeft); if(i.mode==LM_FFA||i.mode==LM_EVOLUTION)snprintf(b,sizeof(b),"%d:%02d LEFT",t/60,t%60); else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
             else snprintf(b, sizeof(b), "WAVE %d  SCORE %d  KILLS %d", i.wave, i.scoreA, i.scoreB);
             return b;
     }
@@ -332,6 +334,7 @@ static int s_pwPort = LOBBY_PORT;
 
 void Game::lobbyJoin(const std::string& ip, int port) {
     net.leave();
+    if(net.preferredTeam()<0)net.setPreferredTeam(0);
     if (!s_pwText.empty()) net.setJoinPassword(s_pwText);   // from the prompt (a --pw value stays when the prompt was not used)
     s_pwIp = ip; s_pwPort = port;
     net.setLocalSkin(g_set.skin);
@@ -387,6 +390,12 @@ void Game::lobbyFrame(float dt) {
         return;
     }
     if (connecting) return;   // waiting for the handshake: only ESC does anything
+
+    const float teamY=H*.155f, teamW=150.f*us, teamH=30.f*us;
+    if((!lobbyAddrFocus&&pressed['T']) || (clicked&&inRect(px+pw-2*teamW-8*us,teamY,2*teamW+8*us,teamH))) {
+        int team=!lobbyAddrFocus&&pressed['T'] ? (net.preferredTeam()==1?0:1) : (mu.mx>=px+pw-teamW?1:0);
+        net.setPreferredTeam(team); snd(SND_UI_CLICK,.5f);
+    }
 
     bool joinSel = false, joinAddr = false;
     if (pressed[VK_TAB]) { lobbyAddrFocus = !lobbyAddrFocus; snd(SND_UI_HOVER, 0.5f); }
@@ -459,6 +468,16 @@ void Game::lobbyDraw() {
     std::vector<LobbyHost> rows = lobby.list.sorted(now);
     float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = H * 0.20f;
     float rh = 52.0f * us, hdrH = 26.0f * us, listTop = py + hdrH, listBot = H * 0.745f;
+    const float teamY=H*.155f, teamW=150.f*us, teamH=30.f*us;
+    hud.text(fontSmall,px,teamY+7*us,.40f*us,dim,"YOUR TEAM  /  T TO SWITCH   (TEAM MODES ONLY)");
+    for(int side=0;side<2;side++) {
+        float x=px+pw-(2-side)*teamW-(side==0?8*us:0);
+        bool selected=(net.preferredTeam()==1?1:0)==side;
+        Vec4 col=side==0?Vec4(.23f,.62f,1,1):Vec4(1,.26f,.23f,1);
+        hud.rect(x,teamY,teamW,teamH,Vec4(col.x,col.y,col.z,selected?.34f:.10f));
+        if(selected)hud.rect(x,teamY+teamH-2,teamW,2,col);
+        hud.centered(fontSmall,x+teamW*.5f,teamY+5*us,.48f*us,selected?white:dim,side==0?"BLUE":"RED");
+    }
     int vis = std::max(1, (int)((listBot - listTop) / rh));
     const float colX[7] = { 0.0f, 0.255f, 0.395f, 0.545f, 0.640f, 0.815f, 0.905f };
     const char* heads[7] = { "LOBBY", "MODE", "MAP", "DIFFICULTY", "STATE", "PLAYERS", "PING" };

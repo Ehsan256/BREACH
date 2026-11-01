@@ -2,6 +2,7 @@
 #include "level_kit.h"
 #include "mapdef.h"
 #include "level_shipment.h"
+#include "level_sirocco.h"
 #include <cmath>
 #include <cstring>
 #include <algorithm>
@@ -26,6 +27,12 @@ void summitBuild(Game&); void summitFillDef(MapDef&); void summitRegisterRules(i
 
 // ============================================================================== registry
 struct MapDefAccess {
+    static void sirocco(Game& g) {
+        LevelKit k(g.colliders,g.lamps,g.ramps);
+        siroccoGeometry(k);
+        k.finish(g.levelMeshes);
+        k.finishGlow(g.glowMesh);
+    }
     static void extraction(Game& g) { g.buildExtractionLevel(); }
     static void street(Game& g) { g.buildLevelStreet(); }
     static void dock(Game& g) { g.buildLevelDock(); }
@@ -174,6 +181,10 @@ std::vector<MapDef>& registry() {
         d.hidden = true; d.modes = MM_PRACTICE; R.push_back(d);
     }
     { MapDef d; d.id=(int)R.size(); extractionMapDef(d); d.build=MapDefAccess::extraction; R.push_back(d); }
+    {   // SIROCCO: desert PvP lanes, elevated short and two bomb sites.
+        MapDef d; d.id=(int)R.size(); d.build=MapDefAccess::sirocco; siroccoFillDef(d);
+        R.push_back(d); pvpRegisterRules(d.id,siroccoRules(d));
+    }
     return R;
 }
 }

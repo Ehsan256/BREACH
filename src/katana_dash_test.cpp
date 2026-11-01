@@ -122,7 +122,7 @@ int runKatanaDashTests(Game&) {
     NetPlayer ally;ally.id=2;ally.team=0;ally.rx=0;ally.rz=-1.5f;ally.pvpLife=1;g.net.m_players.push_back(ally);
     for(int id=3;id<=4;id++){NetPlayer peer;peer.id=id;peer.team=1;peer.x=peer.rx=id==3?-.9f:.9f;peer.z=peer.rz=-1.5f;peer.pvpLife=1;g.net.m_players.push_back(peer);}
     std::map<int,int> reports;bool damageValid=true;
-    g.net.hitGate=[&](int shooter,int target,float damage,bool head){reports[target]++;damageValid&=shooter==1&&std::fabs(damage-220)<.01f&&!head;return false;};
+    g.net.hitGate=[&](int shooter,int target,float damage,bool head,int weapon){reports[target]++;damageValid&=shooter==1&&std::fabs(damage-220)<.01f&&!head&&weapon==4;return false;};
     g.katanaPowerAttack();finish();
     check(reports[2]==0&&reports[3]==1&&reports[4]==1&&damageValid,"LAN cleave reports every hostile once while protecting a teammate");
     g.net.m_role=NET_OFF;g.net.hitGate=nullptr;g.net.m_players.clear();
