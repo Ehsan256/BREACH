@@ -234,6 +234,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         kr.teamKill = true; k->teamKills++;
     } else {
         kr.credited = true;
+        kr.medals=pvpAwardTeamwork(*this,killer,victim);
         k->kills++;
         if (head) k->headshots++;
         if (mode == PVP_TDM) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
@@ -244,6 +245,8 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         }
         else { k->score += 10; kr.killerScore = 10; }          // domination / KC / HP / S&D: kills only feed the player's own score
     }
+    v->teamwork.lastKiller=kr.credited?killer:0;
+    v->teamwork.incoming.clear();
     if (kr.suicide || kr.teamKill || kr.credited) ms.onKill(*this, kr.credited ? killer : -1, victim);
     events.push_back(ev);
     checkEnd();
@@ -338,6 +341,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     int h = pvpIndividualMode(mode) ? 2 : (p->team ? 1 : 0);
     out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
     p->alive = true; p->respawnAt = -1;
+    p->teamwork.incoming.clear();
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
@@ -368,6 +372,7 @@ PvpSummary PvpMatch::summary() const {
     for (auto& p : pl) {
         if (!p.present) continue;
         PvpRow r;
+        r.teamwork=p.teamwork;r.teamwork.incoming.clear();
         r.id = p.id; r.team = pvpIndividualMode(mode) ? -1 : p.team; r.kills = p.kills; r.deaths = p.deaths; r.score = p.score;
         r.name = p.name; r.objective = p.objective; r.damage = (int)std::lround(p.damage);
         r.accuracy = p.shots > 0 ? clampInt((int)std::lround(100.0f * p.hits / p.shots), 0, 100) : -1;
@@ -385,7 +390,7 @@ PvpSummary PvpMatch::summary() const {
     float bestPts = -1e9f;
     for (auto& r : s.rows) {
         if (!r.winnerSide) continue;
-        float pts = r.kills * 100.0f + (r.headshotPct >= 0 ? r.kills * r.headshotPct * 0.25f : 0.0f) + r.damage * 0.5f + r.objective * 150.0f - r.deaths * 30.0f;
+        float pts = r.kills * 100.0f + (r.headshotPct >= 0 ? r.kills * r.headshotPct * 0.25f : 0.0f) + r.damage * 0.5f + r.objective * 150.0f - r.deaths * 30.0f + r.teamwork.bonus;
         if (pts > bestPts) { bestPts = pts; s.mvpId = r.id; }
     }
     for (auto& r : s.rows) r.mvp = r.id == s.mvpId;
@@ -438,7 +443,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
 // ---------------------------------------------------------------------------------------------------------------------
 std::string pvpEncodeState(const PvpSnapshot& s) {
     std::ostringstream o;
-    o << "PV " << s.epoch << ' ' << s.seq << ' ' << s.mode << ' ' << (s.over ? 1 : 0) << ' ' << s.winnerTeam << ' ' << s.winnerPlayer << ' ' << (int)std::lround(s.t * 10.0f) << ' '
+    o << "PV " << s.epoch << ' ' << s.seq << ' ' << s.mode << ' ' << s.map << ' ' << (s.over ? 1 : 0) << ' ' << s.winnerTeam << ' ' << s.winnerPlayer << ' ' << (int)std::lround(s.t * 10.0f) << ' '
       << (int)std::lround(s.timeLeft * 10.0f) << ' ' << s.teamScore[0] << ' ' << s.teamScore[1] << ' ' << s.pts.size();
     for (auto& p : s.pts) o << ' ' << p.owner << ' ' << (int)std::lround(p.progress * 100.0f);
     o << ' ' << s.pl.size();
@@ -450,7 +455,8 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
     std::istringstream in(line + 3);
     PvpSnapshot s;
     int over, t10, tl10; size_t np, nl;
-    if (!(in >> s.epoch >> s.seq >> s.mode >> over >> s.winnerTeam >> s.winnerPlayer >> t10 >> tl10 >> s.teamScore[0] >> s.teamScore[1] >> np)) return false;
+    if (!(in >> s.epoch >> s.seq >> s.mode >> s.map >> over >> s.winnerTeam >> s.winnerPlayer >> t10 >> tl10 >> s.teamScore[0] >> s.teamScore[1] >> np)) return false;
+    if(s.map < -1 || s.map>1024)return false;
     if (s.epoch<0 || s.seq<0 || s.mode < 0 || s.mode >= PVP_COUNT || np > 8 || t10<0 || tl10<0 || over<0 || over>1) return false;
     s.over = over != 0; s.t = t10 / 10.0f; s.timeLeft = tl10 / 10.0f;
     for (size_t i = 0; i < np; i++) { PvpSnapshot::Pt p; int pr; if (!(in >> p.owner >> pr)) return false; p.progress = pr / 100.0f; s.pts.push_back(p); }
@@ -523,6 +529,8 @@ bool Game::pvpStart(int mode) {
     if(!pvpm.start(*r,mode))return false;
     pvpGrant = false;
     pvpLastEnd = false;
+    pvpPost=PvpPostMatch();
+    pvpMedalSeq=pvpSeenMedal=pvpTeamworkSeq=0;pvpTeamworkSync=0;hfx.pvpMedals=PvpMedalFeedback();
     static int nextEpoch=0;
     pvpm.epoch=(!net.active()||net.isHost())?++nextEpoch:0;
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
@@ -534,7 +542,7 @@ bool Game::pvpStart(int mode) {
     hfx.stats = decltype(hfx.stats)();
     net.resetMatchStats();
     evolutionStageApplied=-1; evolutionPromoteT=0;
-    pvpm.addPlayer(pvpLocalId(), net.active() ? net.myTeam() : 0, playerName);
+    pvpm.addPlayer(pvpLocalId(), net.active() ? net.myTeam() : std::max(0,net.preferredTeam()), playerName);
     pvpm.setStats(pvpLocalId(),hfx.stats.shotsFired,hfx.stats.shotsHit,headshots);
     if (net.active()) {
         for (auto& p : net.players()) {pvpm.addPlayer(p.id, p.team, p.name);pvpm.setStats(p.id,p.shots,p.hits,p.headshots);}
@@ -563,6 +571,7 @@ void Game::pvpStop() {
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
+    pvpPost=PvpPostMatch();hfx.pvpMedals=PvpMedalFeedback();
     net.hitGate = nullptr;
     net.killHook = nullptr;
     net.setFfa(false);
@@ -575,6 +584,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!pvpm.active) return;
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
+    pvpTeamworkMedals(kr.medals);
     const PvpPlayer* k = pvpm.find(killer); const PvpPlayer* v = pvpm.find(victim);
     int me = pvpLocalId();
     const int event=++pvpKillSeq;
@@ -618,6 +628,7 @@ bool Game::pvpLocalMayRespawn() const {
 }
 
 void Game::pvpUpdate(float dt) {
+    if(pvpPostReceiveLaunch())return;
     if (!pvpm.active) {
         // a client joins the host's PvP match when the first state line arrives
         if (net.active() && !net.isHost() && !net.coop() && !net.evPvp.empty() && gameMode!=MODE_EXTRACTION) {
@@ -645,7 +656,7 @@ void Game::pvpUpdate(float dt) {
     // roster + positions + stats
     if (PvpPlayer* lp = pvpm.find(me)) {
         lp->pos = player.pos;
-        pvpm.setStats(me, hfx.stats.shotsFired, hfx.stats.shotsHit, headshots);
+        if(!pvpm.over)pvpm.setStats(me, hfx.stats.shotsFired, hfx.stats.shotsHit, headshots);
     }
     if (net.active()) {
         for (auto& p : net.players()) {
@@ -655,10 +666,10 @@ void Game::pvpUpdate(float dt) {
             if (!q) continue;
             q->name=p.name;
             q->pos = Vec3(p.x, p.y, p.z);
-            if(!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
+            if(!pvpm.over&&!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
             if (authority) {
-                pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
-                if(q->life==0) {
+                if(!pvpm.over)pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
+                if(q->life==0&&!pvpm.over) {
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
                     p.pvpLife=q->life;p.alive=true;p.health=100;
                     if(rs.spawn.index>=0)net.sendPvp(pvpEncodeSpawn(p.id,rs.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,q->life),true);
@@ -666,7 +677,7 @@ void Game::pvpUpdate(float dt) {
                 }
             }
         }
-        if(authority)for(auto& q:pvpm.pl)if(q.present&&q.id!=me&&!net.findById(q.id))q.present=false;
+        if(authority&&!pvpm.over)for(auto& q:pvpm.pl)if(q.present&&q.id!=me&&!net.findById(q.id))q.present=false;
     }
     if (authority) {
         pvpWorldRequests();pvpTickVitals(dt);
@@ -684,7 +695,7 @@ void Game::pvpUpdate(float dt) {
         }
         pvpSyncT -= dt;
         if (net.active() && (pvpSyncT <= 0 || (pvpm.over && !pvpLastEnd))) {
-            pvpSyncT=.25f;auto snap=pvpm.snapshot();snap.seq=++pvpSnapshotSeq;
+            pvpSyncT=.25f;auto snap=pvpm.snapshot();snap.seq=++pvpSnapshotSeq;snap.map=mapIndex;
             net.sendPvp(pvpEncodeState(snap),pvpm.over&&!pvpLastEnd);
         }
         for (auto& e : pvpm.events) {
@@ -740,6 +751,9 @@ void Game::pvpUpdate(float dt) {
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
     if(!authority)for(auto& ln:net.evPvp) {
+        int rewardEpoch=0;
+        if(sscanf(ln.c_str(),"PTM %d",&rewardEpoch)==1&&rewardEpoch>pvpm.epoch){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);}
+        else pvpTeamworkRead(ln.c_str());
         pvpReadVitals(ln.c_str());
         PvpDroneEvent drone;
         if(pvpDecodeDrone(ln.c_str(),drone)) {
@@ -749,6 +763,8 @@ void Game::pvpUpdate(float dt) {
             } else pvpDroneRead(ln.c_str());
         } else if(ln.rfind("PA ",0)==0)pvpDroneRead(ln.c_str());
     }
+    pvpTeamworkUpdate(dt);
+    pvpPostUpdate(dt);
     net.evPvp=std::move(pendingEpoch);
     pvpEvolutionSyncLoadout();
     pvpDroneUpdate(dt);

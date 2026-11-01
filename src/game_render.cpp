@@ -287,7 +287,7 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        hud.userScale = std::min(1.0f, g_set.hudScale); hud.userAlpha = g_set.hudOpacity;   // I6 (shrink: HUD::flush; grow: hud_layout.h ui boost)
+        hud.userScale = pvpOn()&&pvpm.over?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = pvpOn()&&pvpm.over?1.f:g_set.hudOpacity;   // Interactive results keep hit targets aligned at every HUD scale.
         g_hudBoost = g_set.hudScale > 1.0f ? g_set.hudScale : 1.0f;
         drawHUD(vp);
         if (state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
@@ -694,6 +694,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
+    if(pvpOn()&&pvpm.over){pvpDrawSummary();return;}
     if (state == ST_PAUSE && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();

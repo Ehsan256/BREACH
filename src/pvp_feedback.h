@@ -5,6 +5,18 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <deque>
+
+struct PvpMedalFeedback {
+    struct Card {int kind=0,points=0;};
+    std::deque<Card> cards;
+    float age=0;
+    void add(int kind,int points) {if(cards.size()<8)cards.push_back({kind,points});}
+    void update(float dt) {
+        if(!std::isfinite(dt)||dt<=0||cards.empty())return;
+        age+=dt;if(age>=1.8f){cards.pop_front();age=0;}
+    }
+};
 
 inline float pvpFeedbackUnit(float x) { return std::max(0.f,std::min(1.f,x)); }
 inline float pvpFeedbackEase(float x) { x=pvpFeedbackUnit(x);return x*x*(3.f-2.f*x); }

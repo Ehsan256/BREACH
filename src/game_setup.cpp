@@ -70,6 +70,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey(vk, true, repeat);
             if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
+            if(vk==VK_ESCAPE&&pvpOn()&&pvpm.over)return 0; // results screen owns leave-session input
             if (vk == VK_ESCAPE && state == ST_PLAY && upg.open) { upg.open = false; upg.autoOpened = false; return 0; }   // Esc closes the upgrade menu first
             if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
             if (vk == VK_ESCAPE && gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
@@ -754,6 +755,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--pvp-social-test")) return (runPvpTeamworkTests(*this)+runPvpPostMatchTests(*this)) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--pvp-social-nettest")) return runPvpSocialNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--experience-test")) {extern int runPlayerExperienceTests(Game&);return runPlayerExperienceTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--ballistic-cover-test")) {extern int runBallisticCoverTests(Game&);return runBallisticCoverTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-dash-test")) {extern int runKatanaDashTests(Game&);return runKatanaDashTests(*this)?1:0;}

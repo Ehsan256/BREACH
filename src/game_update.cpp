@@ -301,6 +301,11 @@ void Game::update(float dt) {
         if(exEndT > .8f && pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
         return;
     }
+    if(pvpOn()&&pvpm.over) {
+        if(net.active()){netPushLocal();net.update(gameTime);netHandleEvents();}
+        pvpUpdate(dt);pvpPostInput();updateFX(dt);hudFxUpdate(dt);
+        return;
+    }
     if (state == ST_PAUSE) {
         updatePause(dt);
         if (net.active()) {
