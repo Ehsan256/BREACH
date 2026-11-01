@@ -65,6 +65,10 @@ int runPvpLifecycleTests(Game&) {
     c.net.evPvp={valid};c.pvpUpdate(0);
     auto* peer=c.net.findById(remote);
     check("the newest snapshot prepass immediately advances remote network life",peer&&peer->pvpLife==1&&peer->alive&&c.pvpSeenSnapshot==1);
+    if(peer){peer->shots=12;peer->hits=7;peer->headshots=2;peer->kills=999;}
+    c.pvpUpdate(0);
+    const auto* stats=c.pvpm.find(remote);
+    check("client scoreboard retains current accuracy and headshots while kills stay match-owned",stats&&stats->shots==12&&stats->hits==7&&stats->headshots==2&&stats->kills==0);
     state.seq=2;state.pl[0].alive=false;state.pl[0].respawn=2;
     c.net.evPvp={pvpEncodeState(state)};c.pvpUpdate(0);
     check("snapshot-only death immediately hides the remote network actor",peer&&!peer->alive&&c.pvpm.find(remote)&&!c.pvpm.find(remote)->alive);
@@ -113,7 +117,7 @@ int runPvpLifecycleTests(Game&) {
     check("the later restart snapshot consumes the retained first-life grant",c.pvpm.epoch==74&&c.pvpm.mode==PVP_FFA&&c.state==ST_PLAY&&c.pvpAppliedLife==1&&!c.pvpGrant&&c.player.health==100&&length(c.player.pos-restartSpawn.pos)<.001f&&std::fabs(c.player.yaw-restartSpawn.yaw)<.001f);
     check("future kill confirmation is delivered once after adopting the new match",c.net.evPvp.empty()&&c.pvpSeenKills.size()==1&&c.pvpSeenKills[0]==1&&c.hfx.pvpKill.newest==1);
     c.net.evPvp={pvpEncodeState(restart),futureSpawn};
-    c.net.hitGate=[](int,int,float,bool){return false;};
+    c.net.hitGate=[](int,int,float,bool,int){return false;};
     c.net.killHook=[](int,int,bool){};
     c.net.damageAuthority=[](int,float,float,float){return true;};
     c.net.pvpHealth=true;c.net.pvpEpoch=74;

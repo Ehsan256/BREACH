@@ -137,7 +137,7 @@ int runModeTests(Game& g) {
         report("after the swap team 1 attacks, carrier belongs to team 1", m.ms.roundLive && (m.ms.carrier == 3 || m.ms.carrier == 4) && m.ms.attackers == 1);
         run(m, 101.0f);
         report("timeout without a plant: defenders win", m.ms.roundReason == 4 && m.ms.roundWinner == 0 && m.ms.wins[0] == 3);
-        report("reaching the round limit ends the match", m.over && m.winnerTeam == 0 && m.summary().headline == "ALPHA WINS");
+        report("reaching the round limit ends the match", m.over && m.winnerTeam == 0 && m.summary().headline == "BLUE WINS");
         PvpSummary sm = m.summary();
         report("scoreboard rows exist for all players with objective credit", sm.rows.size() == 4 && sm.teamScore[0] == 3);
     }

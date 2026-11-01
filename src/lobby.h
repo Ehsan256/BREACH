@@ -19,7 +19,7 @@ static const float LOBBY_REFRESH = 1.0f;          // seconds between probes
 static const float LOBBY_STALE = 3.5f;            // a host silent this long drops out of the list
 static const float LOBBY_LEGACY_DELAY = 1.5f;     // an OFFER-only host is shown as "older build" after this long without an info packet
 
-enum LobbyMode  { LM_ZOMBIE = 0, LM_COOP, LM_TDM, LM_FFA, LM_DOM, LM_SND, LM_KC, LM_HP, LM_EXTRACTION, LM_COUNT };
+enum LobbyMode  { LM_ZOMBIE = 0, LM_COOP, LM_TDM, LM_FFA, LM_DOM, LM_SND, LM_KC, LM_HP, LM_EXTRACTION, LM_EVOLUTION, LM_COUNT };
 enum LobbyState { LS_LOBBY = 0, LS_PLAYING, LS_INTERMISSION, LS_OVER, LS_COUNT };
 enum LobbyFlag  { LF_LOCKED = 1, LF_JIP = 2 };    // password protected / joining a running match is allowed
 extern const char* const LOBBY_MODE_NAMES[LM_COUNT];

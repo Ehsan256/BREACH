@@ -20,11 +20,11 @@ bool Net::blastEligible(int owner,int target,int ownerTeam) const {
     int team=a?a->team:ownerTeam;
     return team>=0 && (m_ffa || (!m_coop && team!=b->team)); // an explicit PvP FFA match overrides lobby team protection
 }
-void Net::blastHit(int owner,int target,float damage,float x,float z,int ownerTeam) {
+void Net::blastHit(int owner,int target,float damage,float x,float z,int ownerTeam,int weapon) {
     if(!isHost() || !blastEligible(owner,target,ownerTeam) || !std::isfinite(damage) || damage<=0)return;
     if(!owner || owner==target){damageClient(target,damage,x,z);return;}
     // Blast radius/cover have already been checked by the simulation, not a hitscan aim ray.
-    if(hitGate && !hitGate(owner,target,damage,false))return;
+    if(hitGate && !hitGate(owner,target,damage,false,weapon))return;
     auto p=find(target);auto shooter=find(owner);if(!p)return;
     damageClient(target,damage,x,z);p->health=std::max(0.0f,p->health-damage);
     if(p->health<=0 && p->alive){p->alive=false;p->deaths++;if(shooter)shooter->kills++;noteDeath(target);if(killHook)killHook(owner,target,false);}
@@ -55,7 +55,7 @@ void Game::throwReset() {
     net.evThrowable.clear();remoteAnimations.clear();remoteGeneration=net.generation;
 }
 void Game::throwSubmit(Grenade& g) {
-    if(!net.active())return;
+    if(!net.active()){if(pvpOn()&&!g.throwOwner)g.throwOwner=pvpLocalId();return;}
     if(net.isHost()) {
         if(!throwEpoch)throwReset();
         g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();g.throwId=throwNext++;g.throwSeq=1;
@@ -78,6 +78,20 @@ void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
 }
 void Game::throwDetonate(Grenade& g,bool dud) {
     g.alive=false;
+    if(pvpOn()&&!net.active()) {
+        if(!dud&&g.type==GT_FLASH){flashBang(g.pos);return;}
+        throwPresent(g,dud);if(dud||g.type!=GT_FRAG)return;
+        int owner=g.throwOwner?g.throwOwner:pvpLocalId();
+        float radius=g.radius*.875f;
+        float base=g.selfDmg>=0?g.selfDmg:g.dmg*(58.f/165.f);
+        if(!g.impact)base*=PVP_FRAG_DAMAGE_MULTIPLIER;
+        for(auto& p:pvpm.pl)if(p.present&&p.alive){
+            float d=length(p.pos-g.pos);
+            if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),p.pos+Vec3(0,1,0)))
+                pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?6:-2);
+        }
+        return;
+    }
     if(!net.isHost() || throwDead.count(g.throwId))return;
     if(!g.throwId)throwSubmit(g);
     throwDead[g.throwId]=1;throwDetonations++;
@@ -110,7 +124,10 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     if(pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner)damage*=PVP_FRAG_DAMAGE_MULTIPLIER;
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
         Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);float d=length(at-g.pos);
-        if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0)))net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam);
+        if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0))){
+            if(pvpOn())pvpDamage(g.throwOwner>0?g.throwOwner:-1,p.id,damage*(1-d/radius),false,g.pos,g.impact?6:-2);
+            else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?6:-2);
+        }
     }
 }
 void Game::throwPump() {
@@ -137,6 +154,10 @@ void Game::throwPump() {
             if(!p || !p->alive || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
+            if(pvpEvolutionOn()) {
+                const auto* assigned=pvpm.find(p->id);
+                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpEvolutionWeapon(assigned->evolutionStage)!=6){reject();continue;}
+            }
             if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG)) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
             g.owner=0;g.throwOwner=ev.sender;g.throwTeam=p->team;g.throwId=throwNext++;g.throwSeq=1;g.mirror=false;
             // Radius and player damage are fixed gameplay rules, never chosen by a request.

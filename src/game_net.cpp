@@ -57,7 +57,7 @@ void Game::respawnPlayer() {
         weapons[i].reloading = false;
         weapons[i].reloadTimer = 0;
     }
-    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
+    if (!pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
     progSpawnApply();        // active class loadout (prog_game.cpp)
     prt.camOn = false;

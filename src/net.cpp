@@ -429,13 +429,13 @@ bool Net::host(int port, bool coop, int mapId, const std::string& name) {
     m_map = mapId;
     m_name = cleanName(name);
     m_id = 1;
-    m_team = 0;
+    m_team = !coop && m_preferredTeam >= 0 ? m_preferredTeam : 0;
     m_nextId = 2;
     m_status = NET_READY;
     m_statusText = "HOSTING - WAITING FOR PLAYERS";
     NetPlayer me;
     me.id = 1;
-    me.team = 0;
+    me.team = m_team;
     me.local = true;
     me.name = m_name;
     me.health = 100;
@@ -444,7 +444,7 @@ bool Net::host(int port, bool coop, int mapId, const std::string& name) {
     m_players.clear();
     m_players.push_back(me);
     m_peers.clear();
-    m_hist.clear(); m_voiceRate.clear(); m_pwFail.clear(); lobbyCtl.p.clear(); lobbyCtl.countdown = -1; lobbyCtl.started = false; lobbyCtl.add(1, 0);
+    m_hist.clear(); m_voiceRate.clear(); m_pwFail.clear(); lobbyCtl.p.clear(); lobbyCtl.countdown = -1; lobbyCtl.started = false; lobbyCtl.add(1, m_team);
     m_secret = "breach" + std::to_string(GetTickCount()) + std::to_string((unsigned)(size_t)this);
     m_rdvT = 0; m_lobbyT = 0;
     logLine("net: hosting on udp %d (coop=%d)", port, coop ? 1 : 0);
@@ -505,7 +505,7 @@ void Net::joinTick() {
             return;
         }
         m_joinNext = now + 0.35f;
-        snprintf(msg, sizeof(msg), "HELLO %s %d", m_name.c_str(), NET_PROTO);
+        snprintf(msg, sizeof(msg), "HELLO %s %d %d", m_name.c_str(), NET_PROTO, m_preferredTeam);
         std::string hello = msg;
         if (!m_authNonce.empty()) hello += " " + netxPasswordProof(m_authNonce, m_joinPw);
         sendTo(m_hostAddr, hello);
@@ -789,7 +789,7 @@ void Net::sendModeInput(const std::string& line) {
 void Net::hostInjectHit(int shooter, int target, float dmg) {
     if (m_role != NET_HOST) return;
     char b[80];
-    snprintf(b, sizeof b, "HP %d %d %.1f 0 %d %d %d", shooter, target, dmg,pvpEpoch,find(shooter)?find(shooter)->pvpLife:0,find(target)?find(target)->pvpLife:0);
+    snprintf(b, sizeof b, "HP %d %d %.1f 0 %d %d %d 0 -1", shooter, target, dmg,pvpEpoch,find(shooter)?find(shooter)->pvpLife:0,find(target)?find(target)->pvpLife:0);
     sockaddr_in a{};
     handle(b, a, 0.0f);
 }
@@ -867,6 +867,8 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         p->ownerLife=life;
     }
     if(p && p->local)return;
+    // Late roster packets from the previous round must not restore its counters.
+    if(m_role==NET_CLIENT && pvpHealth && (ep!=pvpEpoch || (p && life<p->pvpLife)))return;
     if (!p) {
         if(m_players.size()>=NET_MAX_PLAYERS)return;
         NetPlayer np;
@@ -1009,14 +1011,15 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             sendTo(from, "DENY full");
             return;
         }
-        if (!known && !m_password.empty()) {                 // challenge / response: AUTH <nonce>, then HELLO ... <sha256(nonce:password)>
-            char nmx[24] = {0}, proof[80] = {0}; int vx = 0;
-            int got = sscanf(line, "HELLO %23s %d %79s", nmx, &vx, proof);
+        char helloName[24] = {0}, proof[80] = {0}; int helloVersion = 0, preferred = -1;
+        int helloFields = sscanf(line, "HELLO %23s %d %d %79s", helloName, &helloVersion, &preferred, proof);
+        if (helloFields < 3 || preferred < -1 || preferred > 1) { sendTo(from, "DENY team"); return; }
+        if (!known && !m_password.empty()) {                 // challenge / response: AUTH <nonce>, then HELLO name proto team <proof>
             std::pair<float, int>& pf = m_pwFail[from.sin_addr.s_addr];
             if (now - pf.first > 60.0f) { pf.first = now; pf.second = 0; }
             if (pf.second >= 8) return;                       // brute force guard: 8 wrong proofs per minute per IP, then silence
             std::string nonce = netxMakeNonce(m_secret, from.sin_addr.s_addr, from.sin_port);
-            if (got < 3) { sendTo(from, "AUTH " + nonce); return; }
+            if (helloFields < 4) { sendTo(from, "AUTH " + nonce); return; }
             if (netxPasswordProof(nonce, m_password) != proof) { pf.second++; sendTo(from, "DENY password"); logLine("net: wrong password from %s", netxIpToString(from.sin_addr.s_addr).c_str()); return; }
         }
         if (!known) { m_peers.push_back(from); m_joinedTotal++; }
@@ -1034,7 +1037,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             m_players.push_back(NetPlayer{});
             NetPlayer& np = m_players.back();
             np.id = id;
-            { int c0 = 0, c1 = 0; for (auto& q : m_players) (q.team == 0 ? c0 : c1)++; np.team = c0 < c1 ? 0 : (c1 < c0 ? 1 : id % 2); }   // auto balance: the smaller team
+            if (!m_coop && preferred >= 0) np.team = preferred;
+            else { int c0 = 0, c1 = 0; for (auto& q : m_players) if (q.id != id) (q.team == 0 ? c0 : c1)++; np.team = c0 < c1 ? 0 : (c1 < c0 ? 1 : id % 2); }
             lobbyCtl.add(id, np.team);
             std::string base = nm[0] ? std::string(nm) : std::string("PLAYER");
             std::string uniq = base;
@@ -1273,11 +1277,14 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if (strncmp(line, "S ", 2) == 0) {                           // scoreboard stats: S id headshots shots hits score ping
-        int id = 0, hs = 0, sh = 0, hi = 0, sc = 0, pg = -1;
-        if (sscanf(line, "S %d %d %d %d %d %d", &id, &hs, &sh, &hi, &sc, &pg) < 5) return;
+    if (strncmp(line, "S ", 2) == 0) {                           // scoreboard stats: S id headshots shots hits score ping epoch life
+        int id = 0, hs = 0, sh = 0, hi = 0, sc = 0, pg = -1, ep = 0, life = 0;
+        int fields=sscanf(line, "S %d %d %d %d %d %d %d %d", &id, &hs, &sh, &hi, &sc, &pg, &ep, &life);
+        if (fields < 6 || hs<0 || sh<0 || hi<0 || sc<0) return;
         NetPlayer* p = find(id);
         if (!p || p->local) return;
+        if (m_role==NET_HOST) { NetPlayer* sender=findByAddr(from); if(!sender||sender->id!=id)return; }
+        if (pvpHealth && (fields!=8 || ep!=pvpEpoch || life!=p->pvpLife))return;
         p->headshots = hs; p->shots = sh; p->hits = hi; p->score = sc;
         p->ping = pg;
         return;
@@ -1345,23 +1352,23 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "HP ", 3) == 0 && m_role == NET_HOST) {
-        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0;char trailing=0;
+        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1;char trailing=0;
         float dmg = 0;
-        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&trailing);
-        if(fields<4||fields>8||(fields==8&&(cleave<0||cleave>1)))return;
+        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,&trailing);
+        if(fields!=9 || cleave<0 || cleave>1 || weapon < -2 || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         if(from.sin_family){NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive)return;}
         if(!blastEligible(shooter,target) || shooter==target)return;
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
-            if((fields!=7&&fields!=8)||ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
-            if(cleave || (from.sin_family&&sp->weapon==4)) {
+            if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
+            if(cleave || weapon==4 || (from.sin_family&&sp->weapon==4)) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
             } else if(from.sin_family && !lagCompAccept(sp,tp,now))return;
-        } else if(cleave||(from.sin_family&&find(shooter)&&find(shooter)->weapon==4)) {
+        } else if(cleave||weapon==4||(from.sin_family&&find(shooter)&&find(shooter)->weapon==4)) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
-        if (hitGate && !hitGate(shooter, target, dmg, head != 0)) return;
+        if (hitGate && !hitGate(shooter, target, dmg, head != 0, weapon)) return;
         if (target == m_id) {
             EvDamage ed;
             ed.dmg = dmg;
@@ -1381,7 +1388,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&!(from.sin_family&&sp&&sp->weapon==4)&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=4&&!(from.sin_family&&sp&&sp->weapon==4)&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -1474,6 +1481,29 @@ void Net::setLocalStats(int headshots, int shots, int hits, int score) {
     }
 }
 
+void Net::resetMatchStats() {
+    m_localKills=m_localDeaths=0;
+    for(int& v:m_localStats)v=0;
+    for(auto& p:m_players) {
+        p.kills=p.deaths=p.headshots=p.shots=p.hits=p.score=0;
+    }
+    m_statT=0;
+}
+
+bool Net::setPreferredTeam(int team) {
+    if(team<0||team>1)return false;
+    // A running match owns teams. Rejoining or returning to the lobby is required
+    // to change sides; the choice never resets a life, health or score.
+    if(pvpHealth || (m_role==NET_CLIENT && m_status==NET_READY))return false;
+    m_preferredTeam=team;
+    if(m_role==NET_HOST && !m_coop) {
+        m_team=team;
+        if(auto* p=find(m_id))p->team=team;
+        for(auto& p:lobbyCtl.p)if(p.id==m_id)p.team=team;
+    }
+    return true;
+}
+
 void Net::setLocalSkin(int skin) {
     m_skin = skin >= 0 && skin < SKIN_COUNT ? skin : 0;
     if (active()) {
@@ -1533,9 +1563,10 @@ void Net::hitBot(int botId, float dmg, bool head, bool cleave) {
     sendRel(m_hostAddr, msg);          // reliable: a lost hit loses the kill, a duplicated one double-damages
 }
 
-void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave) {
+void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon) {
+    if(weapon==-1)weapon=cleave?4:m_localWeapon;
     char msg[80];
-    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0);
+    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon);
     if (m_role == NET_CLIENT) {
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {
@@ -1652,7 +1683,7 @@ void Net::update(float) {
         if (m_role == NET_HOST) {
             std::vector<std::string> lines;
             for (auto& p : m_players) {
-                snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d", p.id, p.headshots, p.shots, p.hits, p.score, p.local ? 0 : p.ping);
+                snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d %d %d", p.id, p.headshots, p.shots, p.hits, p.score, p.local ? 0 : p.ping,pvpEpoch,p.pvpLife);
                 lines.push_back(sl);
                 snprintf(sl, sizeof(sl), "SK %d %d", p.id, p.skin);   // operator skins ride along with the stats
                 lines.push_back(sl);
@@ -1661,7 +1692,7 @@ void Net::update(float) {
             }
             sendLinesAllPeers(lines);
         } else {
-            snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d", m_id, m_localStats[0], m_localStats[1], m_localStats[2], m_localStats[3], m_ping);
+            snprintf(sl, sizeof(sl), "S %d %d %d %d %d %d %d %d", m_id, m_localStats[0], m_localStats[1], m_localStats[2], m_localStats[3], m_ping,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0);
             sendTo(m_hostAddr, sl);
             snprintf(sl, sizeof(sl), "SK %d %d", m_id, m_skin);
             sendTo(m_hostAddr, sl);
