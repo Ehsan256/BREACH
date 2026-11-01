@@ -3,6 +3,7 @@
 #include "models.h"
 #include "mapdef.h"
 #include "level_kit.h"
+#include "classic_dust2.h"
 float weatherFogMul(int mapIdx, int quality);
 
 #include <cmath>
@@ -27,6 +28,7 @@ void Game::buildPropMeshes() {
 }
 
 void Game::buildLevel() {
+    dust2Clear();
     ballisticWorld.clear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     levelChunksClear();

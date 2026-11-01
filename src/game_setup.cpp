@@ -678,6 +678,7 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    extern void dust2Clear();dust2Clear();
     if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();

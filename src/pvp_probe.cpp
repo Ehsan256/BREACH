@@ -1,6 +1,7 @@
 // Opt-in native capture fixture: a real local UDP opponent uses normal weapons,
 // authoritative damage and respawn. No HUD events or kill counters are inserted.
 #include "game.h"
+#include "classic_dust2.h"
 #include <cmath>
 #include <cstdlib>
 #include <memory>
@@ -29,8 +30,13 @@ void pvpNativeProbe(Game& game,float dt) {
         for(int cover=0;cover<(distant?2:1)&&!lane;cover++)
         for(int z=-12;z<=20&&!lane;z+=4)for(int x=-20;x<=20&&!lane;x+=4) {
             Vec3 p(float(x),0,float(z)),q=p+Vec3(0,0,-separation);
+            if(dust2Active()) {
+                std::vector<float> floors;dust2Floors(p.x,p.z,floors);if(floors.empty())continue;
+                p.y=floors.front();q.y=game.groundHeightAt(q.x,q.z,.4f,p.y,0);
+                if(std::fabs(p.y-q.y)>.08f)continue;
+            }
             if(q.x<game.bounds.minX+2||q.x>game.bounds.maxX-2||q.z<game.bounds.minZ+2||q.z>game.bounds.maxZ-2)continue;
-            if(!game.circleBlocked(p.x,p.z,0,.4f,1.9f,0)&&!game.circleBlocked(q.x,q.z,0,.4f,1.9f,0)&&
+            if(!game.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!game.circleBlocked(q.x,q.z,q.y,.4f,1.9f,0)&&
                (cover||game.lineOfSight(p+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0)))){localPos=p;remotePos=q;lane=true;}
         }
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}

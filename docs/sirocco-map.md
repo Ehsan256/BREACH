@@ -1,42 +1,71 @@
-# SIROCCO
+# Dust II — classic map
 
-SIROCCO is a desert PvP arena built with the game's existing textured geometry,
-collision, navigation, lighting and material system. It appears in the normal
-map selector and supports all PvP rules, including Evolution. Its stable map key
-is `sirocco` and its command-line map number is `23`.
+Map 23 now uses the actual classic Counter-Strike 1.6 `de_dust2` geometry,
+replacing the previous hand-built Sirocco approximation. The menu name is
+**DUST II - CLASSIC**. The stable key `sirocco` remains compatible with existing
+settings and lobby packets; `dust2` is also accepted by the map registry.
 
-The layout follows the familiar route relationships of Dust II: long A and a
-corner pit, middle double doors, an elevated short/catwalk approach, and upper
-and lower tunnels leading to B. The geometry, dimensions, decorative models,
-lettering and material combinations are authored for this engine. No map files,
-textures or props were imported from Counter-Strike. The visual reference was
-[Valve's Dust II retrospective](https://www.counter-strike.net/dust2/).
+The imported map preserves the original face coordinates, texture mapping,
+lightmaps, desert sky, double doors, tunnel passages, sloped terrain, stairs,
+crates, and A/B sites. Coordinates convert at 0.025 metres per GoldSource unit,
+with the original Z axis becoming engine Y. The engine's existing operators,
+weapons, movement speed, PvP rules, postprocessing, and HUD remain in use.
+This is the classic 1.6 map, not the later CS:GO/CS2 remake.
 
-- **A:** a raised platform with separate long, short and blue-spawn ramps.
-- **B:** a kasbah courtyard reached through tunnels, double doors or a low
-  mantle window. The tunnel skylight and fixtures keep silhouettes readable.
-- **Mid:** a narrow sightline through wood-and-iron doors, with lower tunnel and
-  short routes connecting both sides.
-- **Spawns:** six candidates per team behind physical screens; sixteen FFA and
-  Evolution candidates distributed across the routes.
-- **Objectives:** two authored bomb sites, three ground-level Domination
-  points, and a three-zone Hardpoint rotation. No item farming or special map
-  damage rules are added.
+## Assets and reproduction
 
-The playfield is 104 by 100 metres. Stair risers and ramps use the same collision
-definitions as their visible geometry. Off-map buildings and towers give the
-skyline depth; small decorative details do not add snagging collision boxes.
+`assets/maps/dust2/provenance.json` identifies the source files by SHA-256 and
+records the conversion. The supplied source was the user's local Counter-Strike
+installation. Original map credit: **Dave Johnston (DaveJ)**; texture credit in
+its map description: **MacMan**. Counter-Strike/Half-Life assets retain their
+original ownership; they are not presented as newly authored or public domain.
 
-`Breach.exe --sirocco-test --mute` checks the built map's spawn clearance,
-navigation, floor alignment, doors, stairs, ramps, pit exit, bullet-blocking
-walls, tunnel skylight, mode rules and geometry budget. The general
-`--maptest --mute` suite also checks SIROCCO alongside existing maps.
+The converter uses the [published Valve BSP v30 format](https://github.com/ValveSoftware/halflife/blob/master/utils/common/bsplib.h).
+No Counter-Strike executable, game DLL, or engine code is included.
 
-Example native views for visual inspection:
+```powershell
+python -m pip install pillow numpy
+python tools/import_dust2.py --game-dir "path\to\Counter-Strike"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Out build_dust2
+```
+
+Runtime assets are the three source-resolution texture/lightmap atlases,
+`sky.png`, and `world.bin`. The converter resolves embedded textures first and
+then the map's original `halflife.wad` / `cs_dust.wad` textures. Invisible
+triggers, clip textures, and sky brush faces are excluded from the draw mesh.
+Solid brush entities remain solid; the existing BREACH objective system owns
+bomb rounds rather than importing Counter-Strike entity scripts.
+
+## Engine integration
+
+The imported world uses the original point, standing, and crouched BSP hulls
+for movement, ground/ceiling clearance, visibility, and projectile collision.
+The standing hull is the original 32 by 32 by 72 units (0.8 by 0.8 by 1.8 m),
+with additional top clearance for taller native poses. Triangle ballistics
+continue to test the visible mesh. World geometry uses three atlas material batches; source lighting bypasses
+the procedural PBR textures and extra AO.
+Other maps retain their existing box/ramp collision and materials.
+
+Navigation samples the imported walkable faces at the existing 0.5 m spacing,
+resolves box support on slopes, and verifies physical clearance between nodes.
+The minimap floor plan is derived from those same surfaces. Team starts use
+original CT/T locations; FFA/Evolution starts and Domination/Hardpoint zones
+are placed on the imported floors. Search and Destroy uses the original A/B
+site locations. Existing two-second respawns and drone rules are preserved.
+
+## Validation commands
 
 ```text
-Breach.exe --map 23 --demo --static --mute --freecam 42,2,8,0,0 --shot long.png
-Breach.exe --map 23 --demo --static --mute --freecam 0,2,12,0,0 --shot mid.png
-Breach.exe --map 23 --demo --static --mute --freecam 11,4.1,4,0,0 --shot short.png
-Breach.exe --map 23 --demo --static --mute --freecam -28,2,-23,0.6,0 --shot b.png
+Breach.exe --sirocco-test --mute
+Breach.exe --maptest --mute
+Breach.exe --alltests --mute
+Breach.exe --pvp-nettest --mute
+```
+
+Set `MW4_PVP_TEST_MAP=dust2` to run the real loopback UDP PvP suite on this map.
+Set `MW4_DUST2_DUMP=1` for a CSV of navigation layers during the map test.
+Native view example:
+
+```text
+Breach.exe --map 23 --mode 1 --demo --static --mute --quality 1 --noscale --frames 120 --freecam -11,10,-20,0,0 --shot dust2-mid.png
 ```

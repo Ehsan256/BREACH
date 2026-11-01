@@ -67,6 +67,7 @@ uniform int uPointCount;
 uniform vec4 uPointPos[12];
 uniform vec3 uPointColor[12];
 uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / cones baked in the vertex colour), fog-faded
+uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
 uniform vec3 uSpotPos;       // flashlight: one cheap cone light (no shadow); uSpotI = 0 means off
 uniform vec3 uSpotDir;
 uniform float uSpotI;
@@ -191,6 +192,12 @@ void main(){
             albedo *= 0.88 + 0.24 * lf;
         }
 #endif
+    }
+    if(uBakedMap == 1){
+        // Keep the source palette and baked shadows. The HDR post pipeline
+        // expects linear values; its final gamma conversion restores these.
+        frag = vec4(uTonemap == 1 ? albedo : pow(albedo,vec3(2.2)),1.0);
+        return;
     }
     // fake contact occlusion: vertical surfaces darken toward the ground
     float vert = 1.0 - abs(Ng.y);
@@ -646,6 +653,8 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform int uClassic;
+uniform sampler2D uClassicSky;
 out vec4 frag;
 
 float hash21(vec2 p){
@@ -734,6 +743,20 @@ vec3 nightSky(vec3 ray){
 
 void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
+    if(uClassic == 1){
+        vec3 q=vec3(ray.x,-ray.z,ray.y),a=abs(q);
+        vec2 st;float face;
+        if(a.x>=a.y && a.x>=a.z){
+            face=q.x>0.0?0.0:1.0;st=vec2(q.x>0.0?-q.y:q.y,q.z)/a.x;
+        }else if(a.y>=a.z){
+            face=q.y>0.0?2.0:3.0;st=vec2(q.y>0.0?q.x:-q.x,q.z)/a.y;
+        }else{
+            face=q.z>0.0?4.0:5.0;st=vec2(-q.y,q.z>0.0?-q.x:q.x)/a.z;
+        }
+        vec2 uv=vec2((face*260.0+2.0+(st.x*.5+.5)*256.0)/1560.0,(2.0+(.5-st.y*.5)*256.0)/260.0);
+        vec3 col=texture(uClassicSky,uv).rgb;
+        frag=vec4(uTonemap==1?col:pow(col,vec3(2.2)),1.0);return;
+    }
     if(uNight > 0.5){
         vec3 nc = nightSky(ray);
         if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
