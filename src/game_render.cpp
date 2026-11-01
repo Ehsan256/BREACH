@@ -594,7 +594,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             if (farE && (slot == SL_GLOVE || slot == SL_METAL || slot == SL_GEAR)) return;      // sub-pixel bits of a far enemy
             sceneShader.setMat4("uModel", m);
             GLuint headTex = operatorHeadTextureForMesh(id);
-            bool cloth = e.operatorId >= 0 && (slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM);
+            bool cloth = !e.zombie && (slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM);
             GLuint surfaceTex = headTex ? headTex : (cloth ? texCamo.id : 0);
             if (slot != lastSlot || surfaceTex != lastSurfaceTex) {
                 lastSlot = slot; lastSurfaceTex = surfaceTex;

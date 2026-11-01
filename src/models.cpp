@@ -667,10 +667,11 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     auto emit = [&](const Mat4& m, int part, int skipSlots = 0) {
         if (!cb) return;
         Mat4 model = m;
-        if (op >= 0 && op < SKIN_COUNT) {
-            // Tailored armor and anatomically sized limbs keep the operators human in silhouette.
-            if (part == P_TORSO || part == P_PELVIS) model = m * scaleM(op == 3 ? .79f : .88f, 1, .87f);
-            if (part == P_UARM || part == P_FARM || part == P_THIGH || part == P_SHIN)
+        if (!c.zombie) {
+            // All soldiers use the anatomical uniform meshes; operators also keep their tailored proportions.
+            if (op >= 0 && op < SKIN_COUNT && (part == P_TORSO || part == P_PELVIS))
+                model = m * scaleM(op == 3 ? .79f : .88f, 1, .87f);
+            if (op >= 0 && op < SKIN_COUNT && (part == P_UARM || part == P_FARM || part == P_THIGH || part == P_SHIN))
                 model = m * scaleM(op == 3 ? .82f : .92f, 1, .92f);
             switch(part) {
             case P_PELVIS: part=P_OP_PELVIS; break;
@@ -1474,6 +1475,11 @@ float enemyRestSink(const Enemy& e) {
 // Foot-slide metric (D1, headless): walks a body of `type` at constant `speed` through enemyAnimUpdate and returns the mean
 // world speed (m/s) of a flat-planted ankle; maxOut gets the worst sample, samplesOut the number of planted samples.
 static float footSlideImpl(Enemy e, float speed, float* maxOut, int* samplesOut);
+static bool isBootMesh(int id) {
+    if (id < 0 || id >= P_COUNT * SL_COUNT || id % SL_COUNT != SL_BOOT) return false;
+    int part = id / SL_COUNT;
+    return part == P_BOOT || part == P_OP_BOOT;
+}
 float enemyFootSlideMetric(int type, float speed, float* maxOut, int* samplesOut) {
     Enemy e;
     e.type = type;
@@ -1505,7 +1511,7 @@ static float footSlideImpl(Enemy e, float speed, float* maxOut, int* samplesOut)
         int bi = 0;
         Vec3 cur[2];
         std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
-            if (id >= P_COUNT * SL_COUNT || id / SL_COUNT != P_BOOT || id % SL_COUNT != SL_BOOT || bi > 1) return;
+            if (!isBootMesh(id) || bi > 1) return;
             cur[bi++] = m.transformPoint(Vec3(0, 0, 0));
         };
         poseEmit(e, f * dt, false, &cb, nullptr);
@@ -1566,7 +1572,7 @@ void enemyPoseGroundTest() {
                 enemyAnimUpdate(e, dt, f * dt);
                 int bi = 0;
                 std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
-                    if (id >= P_COUNT * SL_COUNT || id / SL_COUNT != P_BOOT || id % SL_COUNT != SL_BOOT || bi > 1) return;
+                    if (!isBootMesh(id) || bi > 1) return;
                     curA[bi++] = m.transformPoint(Vec3(0, 0, 0));
                 };
                 poseEmit(e, f * dt, false, &cb, nullptr);
@@ -1710,7 +1716,7 @@ float enemyAnkleGroundGap(const Enemy& e, float time, float slope) {
     float lowest = 1e9f;
     int bi = 0;
     std::function<void(const Mat4&, int)> cb = [&](const Mat4& m, int id) {
-        if (id >= P_COUNT * SL_COUNT || id / SL_COUNT != P_BOOT || id % SL_COUNT != SL_BOOT || bi > 1) return;
+        if (!isBootMesh(id) || bi > 1) return;
         bi++;
         Vec3 a = m.transformPoint(Vec3(0, 0, 0));
         lowest = std::min(lowest, a.y - ANKLE * (e.scale > 0.05f ? e.scale : 1.0f) - slope * -a.z);

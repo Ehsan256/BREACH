@@ -1,5 +1,5 @@
 #pragma once
-// Articulated character and weapon models, including imported operator anatomy.
+// Articulated character and weapon models, including imported humanoid anatomy.
 #include "render.h"
 #include "math.h"
 #include <functional>

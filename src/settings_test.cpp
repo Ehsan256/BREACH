@@ -8,6 +8,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -615,6 +616,12 @@ int Game::runSettingsTests() {
         }
         report("operators: anatomical uniform segments fit the existing animated bone lengths",clothes);
         report("operators: uniform surfaces have closed joints and no open seams",closed);
+        Enemy soldier,operatorModel;soldier.passive=operatorModel.passive=true;operatorModel.operatorId=0;
+        std::set<int> soldierMeshes,operatorMeshes;
+        enemyEmitParts(soldier,0,false,[&](const Mat4&,int id){if(id>=0&&id<ENEMY_FLASH_ID)soldierMeshes.insert(id);});
+        enemyEmitParts(operatorModel,0,false,[&](const Mat4&,int id){if(id>=0&&id<ENEMY_FLASH_ID)operatorMeshes.insert(id);});
+        int shared=0;for(int id:soldierMeshes)shared+=operatorMeshes.count(id)!=0;
+        report("enemies: ordinary soldiers use the anatomical uniform body meshes",shared>=15);
     }
 
     g_set = saved;
