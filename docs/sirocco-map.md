@@ -1,4 +1,4 @@
-# Dust II — classic map
+# Dust II â€” classic map
 
 Map 23 now uses the actual classic Counter-Strike 1.6 `de_dust2` geometry,
 replacing the previous hand-built Sirocco approximation. The menu name is
@@ -69,3 +69,25 @@ Native view example:
 ```text
 Breach.exe --map 23 --mode 1 --demo --static --mute --quality 1 --noscale --frames 120 --freecam -11,10,-20,0,0 --shot dust2-mid.png
 ```
+
+## Verified results — 1 November 2026
+
+Built with the latest `main` merge (`73af3f3`, teamwork/rematch features included).
+
+| Check | Result |
+| --- | --- |
+| Original geometry comparison | All 17,936 imported vertex positions exactly match the transformed BSP vertices at float32 precision |
+| Dedicated Dust II checks | 26 passed, including physical walks from both teams to both sites, short stairs, long approach, tunnel stairs, clearance, ballistics and map switching |
+| Full map audit | 280 passed, zero failed; also executes the 26 Dust II checks |
+| General regression runner | All 18 suites passed, including collision, weapons, zombies, bots, PvP and Extraction |
+| Three-player UDP PvP on Dust II | 40 passed, including actual firearm hits, authority, kill credit, two-second respawns, packet loss, replay protection and FFA switching |
+| Teamwork/rematch UDP regression | 25 passed |
+| Native kill capture | Actual UDP opponent killed by firearm; health 0, one credited kill, one confirmation |
+| Native drone capture | One charge consumed (3 to 2), scan active on the imported map |
+
+Native 1600x900 views of mid, A, B, tunnels, a kill and a drone scan were
+inspected in the running OpenGL renderer. Logs and screenshots are in
+`build_dust2/`; the local executable is `build_dust2/Breach.exe`.
+The network checks used real loopback UDP on one PC; separate physical LAN
+machines were not available. Scripted demo captures use a fixed simulation
+step and are not presented as an independent frame-rate benchmark.
