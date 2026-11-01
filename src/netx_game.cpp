@@ -51,7 +51,7 @@ void netxGamePump(Game& g) {
 
     // ---- push-to-talk
     if (g.pressed[VK_F8]) { s_ch ^= 1; logLine("voice: channel %s", s_ch == VCH_TEAM ? "TEAM" : "ALL"); }
-    bool ptt = g.keys['T'] && g.state == ST_PLAY;
+    bool ptt = g.keys['T'] && (g.state == ST_PLAY || (g.pvpOn()&&g.pvpm.over));
     if (ptt) {
         if (!s_cap.active() && !s_cap.start()) { static bool warned = false; if (!warned) { warned = true; logLine("voice: no microphone available"); } }
         short f[VOICE_FRAME]; std::vector<uint8_t> enc;
@@ -81,7 +81,7 @@ void netxGamePump(Game& g) {
     }
 
     // ---- map vote (NumPad 1..9) while the host runs a vote
-    if (net.repLobby.fresh || net.isHost()) {
+    if (!(g.pvpOn()&&g.pvpm.over) && (net.repLobby.fresh || net.isHost())) {
         for (int k = 0; k < 9; k++) if (g.pressed[VK_NUMPAD1 + k]) { net.lobbyVote(k); logLine("vote: map slot %d", k + 1); }
     }
 }

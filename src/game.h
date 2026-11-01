@@ -12,6 +12,7 @@
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "pvp_postmatch.h"
 #include "upgrade.h"
 #include "traversal.h"
 #include "lobby.h"
@@ -511,6 +512,9 @@ class Game {
     friend int runExtractionNetTests(Game&);
     friend int runLanOverhaulTests(Game&);
     friend int runPvpNetTests(Game&);
+    friend int runPvpTeamworkTests(Game&);
+    friend int runPvpPostMatchTests(Game&);
+    friend int runPvpSocialNetTests(Game&);
     friend int runPvpVisibilityTests(Game&);
     friend int runPvpDroneTests(Game&);
     friend int runPvpDroneNetTests(Game&);
@@ -632,6 +636,19 @@ private:
     void drawScoreboard();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    PvpPostMatch pvpPost;
+    int pvpMedalSeq=0,pvpSeenMedal=0,pvpTeamworkSeq=0;
+    float pvpTeamworkSync=0;
+    void pvpTeamworkUpdate(float dt);
+    void pvpTeamworkRead(const char* line);
+    void pvpTeamworkMedals(const std::vector<PvpMedal>& medals);
+    void pvpDrawMedals();
+    void pvpPostUpdate(float dt);
+    void pvpPostInput();
+    bool pvpPostRequest(int player,int epoch,int request,int action,int value);
+    void pvpPostAction(int action,int value);
+    bool pvpPostReceiveLaunch();
+    bool pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster);
     PvpSpawn pvpSpawn;                     // spawn the match granted the local player
     bool pvpGrant = false, pvpLastEnd = false;
     int pvpAppliedLife=0, pvpGrantLife=0, pvpKillSeq=0, pvpSnapshotSeq=0, pvpSeenSnapshot=-1;

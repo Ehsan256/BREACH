@@ -12,7 +12,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 16;     // Version 16 adds chosen teams, round-scoped stats and Evolution weapon provenance.
+static const int NET_PROTO = 17;     // Round-scoped teamwork rewards and in-session PvP rematches.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -172,6 +172,7 @@ public:
                    bool alive, int weapon, int kills, int deaths);
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
     void resetMatchStats();                                           // clear match counters without touching lifetime profile identity
+    void applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster); // trusted Game transition; keeps sockets/identity/password
     bool setPreferredTeam(int team);                                  // BLUE=0 / RED=1, before joining or while hosting the lobby
     int preferredTeam() const { return m_preferredTeam; }
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
