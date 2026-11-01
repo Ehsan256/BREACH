@@ -1,0 +1,188 @@
+#include "game.h"
+#include "mapdef.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <sstream>
+
+namespace {
+bool available(int map,int mode,int current) {
+    if(map<0||map>=mapDefCount())return false;
+    const auto* rules=pvpRulesForMap(map);
+    return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION)));
+}
+const NetLobbyPlayer* localEntry(const PvpPostMatch& post,int id) {
+    for(const auto& p:post.lobby.p)if(p.id==id)return &p;
+    return nullptr;
+}
+}
+
+PvpPostLayout pvpPostLayout(int w,int h) {
+    PvpPostLayout l;l.ui=std::min(w/1280.f,h/720.f);
+    l.w=1140*l.ui;l.h=650*l.ui;l.x=(w-l.w)*.5f;l.y=(h-l.h)*.5f;
+    l.row=25*l.ui;l.tableY=l.y+152*l.ui;l.voteY=l.y+382*l.ui;
+    l.teamY=l.y+499*l.ui;l.readyY=l.y+567*l.ui;return l;
+}
+
+std::string pvpEncodePost(const PvpPostMatch& p) {
+    std::ostringstream out;out<<"PL "<<p.epoch<<' '<<p.sequence<<' '<<(p.lobby.countdown<0?-1:(int)std::ceil(p.lobby.countdown*10))<<' '<<p.lobby.rotIndex<<' '<<p.lobby.maps.size();
+    for(int map:p.lobby.maps)out<<' '<<map;
+    out<<' '<<p.lobby.p.size();for(const auto& row:p.lobby.p)out<<' '<<row.id<<' '<<row.team<<' '<<(row.ready?1:0)<<' '<<row.vote;
+    return out.str();
+}
+bool pvpDecodePost(const char* line,PvpPostMatch& result) {
+    if(!line||std::strncmp(line,"PL ",3)||std::strlen(line)>1000)return false;
+    std::istringstream in(line+3);PvpPostMatch p;int countdown,n;
+    if(!(in>>p.epoch>>p.sequence>>countdown>>p.lobby.rotIndex>>n)||p.epoch<=0||p.sequence<=0||countdown< -1||countdown>50||n<1||n>3||p.lobby.rotIndex<0||p.lobby.rotIndex>=n)return false;
+    for(int i=0;i<n;i++){int map;if(!(in>>map)||map<0||map>=mapDefCount()||std::find(p.lobby.maps.begin(),p.lobby.maps.end(),map)!=p.lobby.maps.end())return false;p.lobby.maps.push_back(map);}
+    if(!(in>>n)||n<1||n>PVP_MAX_PLAYERS)return false;
+    for(int i=0;i<n;i++) {
+        NetLobbyPlayer row;int ready;
+        if(!(in>>row.id>>row.team>>ready>>row.vote)||row.id<=0||row.team<0||row.team>1||ready<0||ready>1||row.vote< -1||row.vote>=(int)p.lobby.maps.size()||localEntry(p,row.id))return false;
+        row.ready=ready!=0;p.lobby.p.push_back(row);
+    }
+    std::string extra;if(in>>extra)return false;
+    p.open=true;p.lobby.countdown=countdown<0?-1:countdown*.1f;result=p;return true;
+}
+
+bool Game::pvpPostRequest(int id,int epoch,int request,int action,int value) {
+    if(!pvpOn()||!pvpm.over||!pvpPost.open||epoch!=pvpm.epoch||(net.active()&&!net.isHost())||request<=0||request>10000000)return false;
+    auto& post=pvpPost;auto& lobby=post.lobby;
+    auto row=std::find_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return p.id==id;});
+    if(row==lobby.p.end()||(net.active()&&!net.findById(id)))return false;
+    if(action<0||action>2||(action==0&&(value<0||value>1))||(action==1&&(value<0||value>=(int)lobby.maps.size()))||
+       (action==2&&(!pvpm.teamMode()||value<0||value>1)))return false;
+    auto old=std::find_if(post.requests.begin(),post.requests.end(),[&](const auto& pair){return pair.first==id;});
+    if(old!=post.requests.end()){if(request<=old->second)return false;old->second=request;}
+    else post.requests.push_back({id,request});
+    if(action==0)lobby.setReady(id,value!=0);
+    else {
+        if(action==1)lobby.vote(id,value);else row->team=value;
+        // A changed choice must be confirmed again; a ready player can cancel.
+        lobby.setReady(id,false);lobby.countdown=-1;
+    }
+    if(!value&&action==0)lobby.countdown=-1;
+    post.sync=0;return true;
+}
+void Game::pvpPostAction(int action,int value) {
+    if(!pvpPost.open)return;
+    int request=++pvpPost.request;
+    if(net.active()&&!net.isHost())net.sendModeInput("MI L "+std::to_string(pvpm.epoch)+" "+std::to_string(request)+" "+std::to_string(action)+" "+std::to_string(value));
+    else pvpPostRequest(pvpLocalId(),pvpm.epoch,request,action,value);
+    audio.play(SND_UI,.3f);
+}
+
+bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
+    if(!available(map,mode,mapIndex))return false;
+    pvpStop();
+    net.applyPvpRematch(map,roster);
+    if(!net.active())for(const auto& row:roster)if(row.id==pvpLocalId())net.setPreferredTeam(row.team);
+    pvpSel=mode;mapIndex=(MapId)map;gameMode=MODE_PRACTICE;hostilesEnabled=false;
+    if(hwnd)showLoading(mapDisplayName(map));
+    buildLevel();resetGame();state=ST_PLAY;
+    for(const auto& pick:mapPickups){spawnPickup(pick.pos,pick.type);pickups.back().life=900;}
+    prt=prog::Runtime(); // new match awards and spectator camera start fresh
+    if(operatorCanUseWeapon(startWeapon,g_set.skin))curWeapon=startWeapon;
+    progSpawnApply();
+    if(!pvpStart(mode))return false;
+    if(!net.active()&&!demo)startPvpBots();
+    net.evModeIn.clear();clearGameplayInput();
+    deployFade=.65f;captureMouse(!demo&&!serverEnabled());
+    lobbyHostSync();
+    return true;
+}
+
+bool Game::pvpPostReceiveLaunch() {
+    if(!net.active()||net.isHost()||net.coop())return false;
+    int epoch=0,map=-1,mode=0;std::vector<NetLobbyPlayer> roster;
+    // Reliable launch plus repeated map-bearing snapshots survive reordering,
+    // packet loss and joins while the next map is loading.
+    for(const auto& line:net.evPvp) {
+        if(line.rfind("PN ",0)==0) {
+            std::istringstream in(line.substr(3));int ep,mp,md,n;std::string extra;std::vector<NetLobbyPlayer> rows;
+            if(!(in>>ep>>mp>>md>>n)||ep<=0||ep<=pvpm.epoch||md<0||md>=PVP_COUNT||n<1||n>PVP_MAX_PLAYERS||!available(mp,md,mapIndex))continue;
+            bool valid=true;for(int i=0;i<n;i++){NetLobbyPlayer p;if(!(in>>p.id>>p.team)||p.id<=0||p.team<0||p.team>1){valid=false;break;}for(const auto& q:rows)if(p.id==q.id)valid=false;rows.push_back(p);}
+            if(in>>extra)valid=false;
+            bool self=false;for(const auto& p:rows)if(p.id==pvpLocalId())self=true;
+            if(valid&&self&&ep>epoch){epoch=ep;map=mp;mode=md;roster=rows;}
+        } else {
+            PvpSnapshot s;
+            if(pvpDecodeState(line.c_str(),s)&&pvpm.epoch>0&&s.epoch>pvpm.epoch&&s.epoch>epoch&&available(s.map,s.mode,mapIndex)) {
+                epoch=s.epoch;map=s.map;mode=s.mode;roster.clear();for(const auto& p:s.pl)roster.push_back({p.id,false,-1,p.team});
+            }
+        }
+    }
+    if(!epoch)return false;
+    auto pending=std::move(net.evPvp);
+    if(!pvpLaunchRematch(map,mode,roster)){net.evPvp=std::move(pending);return false;}
+    pvpm.epoch=epoch;net.pvpEpoch=epoch;net.evPvp=std::move(pending);
+    return true;
+}
+
+void Game::pvpPostUpdate(float dt) {
+    if(!pvpOn()||!pvpm.over)return;
+    const bool authority=!net.active()||net.isHost();
+    if(!pvpPost.open) {
+        pvpPost.open=true;pvpPost.epoch=pvpm.epoch;
+        captureMouse(false);clearGameplayInput();aiming=false;adsLatch=false;adsT=scopeFade=0;wpnMenuOpen=false;upg.open=false;
+        if(authority) {
+            auto& lobby=pvpPost.lobby;
+            lobby.maps.push_back(mapIndex);
+            for(int i=1;i<mapDefCount()&&lobby.maps.size()<3;i++) {
+                int next=(mapIndex+i)%mapDefCount();if(available(next,pvpm.mode,mapIndex))lobby.maps.push_back(next);
+            }
+        }
+    }
+    pvpPost.age+=dt;
+    if(authority) {
+        auto& lobby=pvpPost.lobby;
+        const auto rosterSize=lobby.p.size();
+        if(net.active()) {
+            for(const auto& p:net.players())lobby.add(p.id,p.team);
+            lobby.p.erase(std::remove_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return !net.findById(p.id);}),lobby.p.end());
+        } else if(const auto* p=pvpm.find(pvpLocalId()))lobby.add(p->id,p->team);
+        if(rosterSize!=lobby.p.size())pvpPost.sync=0;
+        if(serverEnabled())lobby.setReady(pvpLocalId(),true);
+        for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+            if(it->line.rfind("MI L ",0)!=0){++it;continue;}
+            std::istringstream in(it->line.substr(5));int ep,req,action,value;std::string extra;
+            if((in>>ep>>req>>action>>value)&&!(in>>extra))pvpPostRequest(it->player,ep,req,action,value);
+            it=net.evModeIn.erase(it);
+        }
+        lobby.update(std::max(0.f,std::min(.1f,dt)));
+        if(lobby.started) {
+            const int next=lobby.nextMap(),mode=pvpm.mode;const auto roster=lobby.p;
+            if(pvpLaunchRematch(next,mode,roster)&&net.isHost()) {
+                std::ostringstream out;out<<"PN "<<pvpm.epoch<<' '<<next<<' '<<mode<<' '<<roster.size();for(const auto& p:roster)out<<' '<<p.id<<' '<<p.team;
+                net.sendPvp(out.str(),true);
+            }
+            return;
+        }
+        const bool changed=pvpPost.sync<=0;
+        pvpPost.sync-=dt;
+        if(net.isHost()&&pvpPost.sync<=0){pvpPost.sync=.25f;++pvpPost.sequence;net.sendPvp(pvpEncodePost(pvpPost),changed);}
+    } else for(const auto& line:net.evPvp) {
+        PvpPostMatch incoming;
+        if(pvpDecodePost(line.c_str(),incoming)&&incoming.epoch==pvpm.epoch&&incoming.sequence>pvpPost.seen) {
+            pvpPost.seen=incoming.sequence;pvpPost.lobby=incoming.lobby;
+        }
+    }
+}
+
+void Game::pvpPostInput() {
+    if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f)return;
+    if(net.active()&&net.status()!=NET_READY) {
+        if(pressed[VK_ESCAPE]||pressed[VK_RETURN]){pvpStop();net.leave();netChoice=0;state=ST_MENU;menuGo(0);captureMouse(false);}
+        return;
+    }
+    if(pressed[VK_ESCAPE]){pvpStop();net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return;}
+    const auto l=pvpPostLayout(width,height);POINT pt{};GetCursorPos(&pt);if(hwnd)ScreenToClient(hwnd,&pt);
+    const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
+    const auto* me=localEntry(pvpPost,pvpLocalId());
+    if(pressed[VK_RETURN]||inside(l.x+20*l.ui,l.readyY,l.w-40*l.ui,43*l.ui))pvpPostAction(0,me&&!me->ready?1:0);
+    for(int i=0;i<(int)pvpPost.lobby.maps.size();i++)if(pressed['1'+i]||pressed[VK_NUMPAD1+i]||inside(l.x+(20+i*370)*l.ui,l.voteY+24*l.ui,360*l.ui,69*l.ui))pvpPostAction(1,i);
+    if(pvpm.teamMode())for(int team=0;team<2;team++)if(pressed[team?'R':'B']||inside(l.x+(20+team*180)*l.ui,l.teamY+20*l.ui,170*l.ui,32*l.ui))pvpPostAction(2,team);
+    const int pages=std::max(1,((int)pvpm.summary().rows.size()+l.rows-1)/l.rows);
+    if(pressed[VK_NEXT]||pressed[VK_RIGHT])pvpPost.page=(pvpPost.page+1)%pages;
+    if(pressed[VK_PRIOR]||pressed[VK_LEFT])pvpPost.page=(pvpPost.page+pages-1)%pages;
+}

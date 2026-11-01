@@ -1142,7 +1142,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if ((strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         if (evPvp.size() >= 128) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);
@@ -1488,6 +1488,16 @@ void Net::resetMatchStats() {
         p.kills=p.deaths=p.headshots=p.shots=p.hits=p.score=0;
     }
     m_statT=0;
+}
+
+void Net::applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster) {
+    m_map=map;m_hist.clear();m_cleave.clear();
+    for(auto& player:m_players)player.motion=NetMotion();
+    for(const auto& q:roster) {
+        if(auto* p=find(q.id))p->team=q.team;
+        if(q.id==m_id){m_team=q.team;m_preferredTeam=q.team;}
+        for(auto& p:lobbyCtl.p)if(p.id==q.id)p.team=q.team;
+    }
 }
 
 bool Net::setPreferredTeam(int team) {

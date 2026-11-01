@@ -246,6 +246,9 @@ void serverTick(Game& G, float dt) {
         ServerImpl::runCommand(G, l);
     }
     if(G.gameMode==MODE_EXTRACTION) return; // campaign owns its end state; never rotate arenas mid-mission
+    static int pvpRotationEpoch=0;
+    if(G.pvpOn()&&G.pvpm.epoch!=pvpRotationEpoch){pvpRotationEpoch=G.pvpm.epoch;s_phase=PH_PLAY;s_phaseT=0;}
+    if(G.pvpOn()&&G.pvpm.over)return; // completed PvP uses the shared ready/rematch screen
     if (G.state == ST_DEAD && G.player.deathTimer > RESPAWN_WAIT) G.respawnPlayer();     // the host seat is idle: never block the match on it
     G.net.lobbyCtl.setReady(1, true);
     s_phaseT += dt;

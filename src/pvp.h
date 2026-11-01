@@ -14,6 +14,7 @@
 #include "modes.h"
 #include "pvp_drone.h"
 #include "pvp_evolution.h"
+#include "pvp_teamwork.h"
 #include <functional>
 #include <string>
 #include <vector>
@@ -82,6 +83,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 
 // ---- match
 struct PvpPlayer {
+    PvpTeamwork teamwork;
     int droneCharges=PVP_DRONE_CHARGES,droneRequest=0,droneAcceptedRequest=0,droneEvent=0,droneLife=0;
     float droneStarted=0,droneUntil=0,droneYaw=0;
     Vec3 droneOrigin;
@@ -106,9 +108,10 @@ struct PvpPointState { int owner = -1; float progress = 0; int present[2] = { 0,
 struct PvpEvent { enum { KILL, CAPTURE, NEUTRAL, RESPAWN, END } type = KILL; int a = 0, b = 0; bool head = false; };
 struct PvpRespawn { int id = 0; PvpSpawnResult spawn; };
 
-struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false; int killerScore = 0; };
+struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false; int killerScore = 0; std::vector<PvpMedal> medals; };
 
 struct PvpRow {
+    PvpTeamwork teamwork;
     int id = 0, team = 0, kills = 0, deaths = 0, score = 0, accuracy = -1, headshotPct = -1, damage = 0, objective = 0;
     std::string name;
     bool mvp = false, winnerSide = false;
@@ -123,6 +126,7 @@ struct PvpSummary {
 };
 
 struct PvpSnapshot {                           // what the host broadcasts ("PV")
+    int map=-1;
     int epoch = 0, seq = 0;
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };

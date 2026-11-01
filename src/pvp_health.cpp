@@ -41,7 +41,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
     target->lastDamage=0;
-    if(attacker>0&&attacker!=victim)pvpm.noteDamage(attacker,healthLost+soaked);
+    if(attacker>0&&attacker!=victim){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
     // Credit follows the armored result, never a raw-damage prediction.
     if(target->health<=0)pvpHandleKill(attacker,victim,head,weapon);
     pvpSyncVitals(victim,true,source);

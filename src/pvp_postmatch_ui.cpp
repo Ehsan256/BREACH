@@ -1,0 +1,74 @@
+#include "game.h"
+#include <algorithm>
+#include <cmath>
+
+void Game::pvpDrawSummary() {
+    if(!pvpOn()||!pvpm.over)return;
+    const auto summary=pvpm.summary();const auto l=pvpPostLayout(width,height);const float u=l.ui;
+    const Vec4 dim(.56f,.65f,.71f,1),white(.91f,.95f,.98f,1),gold(.98f,.77f,.34f,1),green(.38f,.88f,.68f,1);
+    const Vec4 accent=summary.draw?gold:pvpm.teamMode()?pvpTeamColor(summary.winnerTeam):green;
+    hud.rect(0,0,(float)width,(float)height,{.007f,.015f,.025f,.94f});
+    hud.rect(l.x,l.y,l.w,l.h,{.026f,.044f,.061f,1});hud.rect(l.x,l.y,l.w,3*u,accent);
+    // Draw geometry before text: all font calls switch the HUD texture.
+    struct Text {float x,y,s;Vec4 color;std::string value;};std::vector<Text> texts;
+    auto text=[&](float x,float y,float scale,Vec4 color,const std::string& value){texts.push_back({x,y,scale*u,color,value});};
+    auto right=[&](float x,float y,float scale,Vec4 color,const std::string& value){text(x-fontSmall.measure(value,scale*u),y,scale,color,value);};
+    auto fit=[&](std::string value,float maxWidth,float scale){while(value.size()>2&&fontSmall.measure(value,scale*u)>maxWidth)value.pop_back();return value;};
+    const float left=l.x+20*u;
+    text(left,l.y+17*u,.34f,dim,"MATCH COMPLETE / STAY TOGETHER");
+    text(left,l.y+39*u,.87f,accent,fit(summary.headline,700*u,.87f));
+    text(left,l.y+81*u,.36f,dim,std::string(PVP_MODE_NAMES[pvpm.mode])+"  /  "+mapDisplayName(mapIndex));
+    if(pvpm.teamMode())right(l.x+l.w-20*u,l.y+43*u,.85f,white,std::to_string(summary.teamScore[0])+" : "+std::to_string(summary.teamScore[1]));
+    for(const auto& row:summary.rows)if(row.mvp)
+        text(left,l.y+108*u,.42f,gold,"MVP  "+row.name+"  /  KILLS "+std::to_string(row.kills)+"  /  ASSISTS "+std::to_string(row.teamwork.assists+row.teamwork.recon));
+    const float cols[]={400,465,535,605,695,800,905,1098};
+    const char* labels[]={"KILLS","DEATHS","ASSISTS","RECON","DAMAGE","SCORE","SUPPORT","NEXT ROUND"};
+    text(left,l.tableY-20*u,.31f,dim,"PLAYER");
+    for(int j=0;j<8;j++)right(l.x+cols[j]*u,l.tableY-20*u,.31f,dim,labels[j]);
+    const int pages=std::max(1,((int)summary.rows.size()+l.rows-1)/l.rows),page=clampInt(pvpPost.page,0,pages-1);
+    const NetLobbyPlayer* me=nullptr;for(const auto& p:pvpPost.lobby.p)if(p.id==pvpLocalId())me=&p;
+    for(int i=0;i<l.rows&&page*l.rows+i<(int)summary.rows.size();i++) {
+        const auto& row=summary.rows[page*l.rows+i];const float y=l.tableY+i*l.row;
+        Vec4 color=row.team<0?white:pvpTeamColor(row.team);
+        hud.rect(left,y-2*u,l.w-40*u,l.row-1*u,row.mvp?Vec4(.95f,.7f,.25f,.12f):row.id==pvpLocalId()?Vec4(.65f,.85f,1,.09f):Vec4(1,1,1,.025f));
+        text(left+8*u,y+2*u,.40f,color,fit(row.name+(row.id==pvpLocalId()?" (YOU)":"")+(row.mvp?" *":""),305*u,.40f));
+        const int values[]={row.kills,row.deaths,row.teamwork.assists,row.teamwork.recon,row.damage,row.score,row.teamwork.bonus};
+        for(int j=0;j<7;j++)right(l.x+cols[j]*u,y+2*u,.40f,j==6?gold:white,std::to_string(values[j]));
+        const NetLobbyPlayer* next=nullptr;for(const auto& p:pvpPost.lobby.p)if(p.id==row.id)next=&p;
+        std::string status=net.active()?"LEFT":"BOT";Vec4 sc=dim;
+        if(next){status=(pvpm.teamMode()?std::string(pvpTeamName(next->team))+" / ":"")+(next->ready?"READY":"CHOOSING");sc=next->ready?green:dim;}
+        right(l.x+cols[7]*u,y+3*u,.30f,sc,status);
+    }
+    const auto* local=pvpm.find(pvpLocalId());
+    if(local)text(left,l.y+360*u,.32f,gold,"YOUR MEDALS:  "+std::to_string(local->teamwork.revenge)+" REVENGE   /   "+std::to_string(local->teamwork.savior)+" SAVIOR   /   +"+std::to_string(local->teamwork.bonus)+" SUPPORT");
+    if(pages>1)right(l.x+l.w-20*u,l.y+360*u,.30f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
+    text(left,l.voteY,.35f,white,"VOTE FOR THE NEXT MAP");
+    int winner=pvpPost.lobby.winner();
+    for(int i=0;i<(int)pvpPost.lobby.maps.size();i++) {
+        int map=pvpPost.lobby.maps[i],votes=0;for(const auto& p:pvpPost.lobby.p)if(p.vote==i)++votes;
+        const bool selected=me&&me->vote==i;float x=l.x+(20+i*370)*u,y=l.voteY+24*u;
+        hud.rect(x,y,360*u,69*u,selected?Vec4(.12f,.23f,.27f,1):Vec4(.055f,.085f,.11f,1));
+        hud.rect(x,y,3*u,69*u,selected?green:i==winner?gold:dim);
+        text(x+13*u,y+9*u,.43f,white,fit("["+std::to_string(i+1)+"] "+mapDisplayName(map),333*u,.43f));
+        text(x+13*u,y+38*u,.30f,selected?green:dim,"VOTES: "+std::to_string(votes)+(selected?" / YOUR PICK":"")+(map==mapIndex?" / REMATCH":"")+(i==winner?" / LEADING":""));
+    }
+    if(pvpPost.lobby.maps.empty())text(left,l.voteY+45*u,.40f,dim,"WAITING FOR HOST CHOICES...");
+    text(left,l.teamY,.32f,dim,pvpm.teamMode()?"YOUR TEAM NEXT ROUND":"FREE-FOR-ALL / EVERY PLAYER FOR THEMSELVES");
+    if(pvpm.teamMode())for(int team=0;team<2;team++) {
+        float x=l.x+(20+team*180)*u,y=l.teamY+20*u;const bool selected=me&&me->team==team;
+        hud.rect(x,y,170*u,32*u,selected?Vec4(.13f,.21f,.29f,1):Vec4(.05f,.08f,.105f,1));
+        if(selected)hud.rect(x,y+30*u,170*u,2*u,pvpTeamColor(team));
+        text(x+12*u,y+6*u,.39f,pvpTeamColor(team),std::string(team?"[R] RED":"[B] BLUE")+(selected?"  SELECTED":""));
+    }
+    const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
+    right(l.x+l.w-20*u,l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");
+    const bool disconnected=net.active()&&net.status()!=NET_READY;
+    std::string button=me&&me->ready?"[ENTER] READY / CLICK TO CANCEL":"[ENTER] READY FOR REMATCH";
+    if(pvpPost.lobby.countdown>=0)button="NEXT ROUND IN "+std::to_string((int)std::ceil(pvpPost.lobby.countdown))+" / [ENTER] CANCEL READY";
+    if(disconnected)button="HOST DISCONNECTED / [ENTER] RETURN TO MENU";
+    hud.rect(left,l.readyY,l.w-40*u,43*u,disconnected?Vec4(.25f,.07f,.06f,1):Vec4(.08f,.26f,.23f,1));
+    text(l.x+(l.w-fontSmall.measure(button,.47f*u))*.5f,l.readyY+9*u,.47f,disconnected?white:green,button);
+    text(left,l.y+624*u,.30f,dim,"EVERYONE READY STARTS A 5-SECOND COUNTDOWN. CHANGING A CHOICE CANCELS YOUR READY STATUS.");
+    right(l.x+l.w-20*u,l.y+624*u,.30f,dim,"[ESC] LEAVE SESSION");
+    for(const auto& t:texts)hud.text(fontSmall,t.x,t.y,t.s,t.color,t.value);
+}
