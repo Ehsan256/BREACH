@@ -26,7 +26,7 @@ std::string pvpEncodeDrone(const PvpDroneEvent& e) {
     std::ostringstream out;out.setf(std::ios::fixed);out.precision(3);
     const int start=(int)std::floor(e.started*1000.f);
     const int end=start+(int)std::lround((e.until-e.started)*1000.f);
-    out<<"PG "<<e.epoch<<' '<<e.event<<' '<<e.owner<<' '<<e.life<<' '
+    out<<"PG "<<e.epoch<<' '<<e.event<<' '<<e.owner<<' '<<e.life<<' '<<e.request<<' '<<e.charges<<' '
        <<start<<' '<<end<<' '
        <<e.origin.x<<' '<<e.origin.y<<' '<<e.origin.z<<' '<<e.yaw<<' '<<e.targets.size();
     for(const auto& target:e.targets)out<<' '<<target.id<<' '<<target.life;
@@ -35,10 +35,11 @@ std::string pvpEncodeDrone(const PvpDroneEvent& e) {
 bool pvpDecodeDrone(const char* line,PvpDroneEvent& out) {
     if(!line||std::strncmp(line,"PG ",3)||std::strlen(line)>900)return false;
     std::istringstream in(line+3);PvpDroneEvent e;int start,end,count;std::string extra;
-    if(!(in>>e.epoch>>e.event>>e.owner>>e.life>>start>>end>>e.origin.x>>e.origin.y>>e.origin.z>>e.yaw>>count))return false;
-    if(e.epoch<=0||e.event<=0||e.owner<=0||e.life<1||start<0||end<start||end-start!=3000||end>100000000||
+    if(!(in>>e.epoch>>e.event>>e.owner>>e.life>>e.request>>e.charges>>start>>end>>e.origin.x>>e.origin.y>>e.origin.z>>e.yaw>>count))return false;
+    if(e.epoch<=0||e.event<=0||e.owner<=0||e.life<1||e.request<=0||e.request>10000000||e.charges<0||e.charges>=PVP_DRONE_CHARGES||
+       start<0||end<start||end-start!=(int)(PVP_DRONE_SECONDS*1000)||end>100000000||
        count<0||count>=PVP_MAX_PLAYERS||!std::isfinite(e.origin.x+e.origin.y+e.origin.z+e.yaw)||length(e.origin)>100000||std::fabs(e.yaw)>10000)return false;
-    e.started=start*.001f;e.until=end*.001f;
+    e.started=start/1000.f;e.until=end/1000.f;
     for(int i=0;i<count;i++) {
         PvpDroneTarget target;if(!(in>>target.id>>target.life)||target.id<=0||target.life<1||target.id==e.owner)return false;
         for(const auto& t:e.targets)if(t.id==target.id)return false;
@@ -65,9 +66,9 @@ bool Game::pvpDroneCanReveal(int targetId) const {
 void Game::pvpDroneRelease() {
     cooking=false;cookT=0;
     const auto* owner=pvpm.find(pvpLocalId());
-    if(!pvpOn()||pvpm.over||state!=ST_PLAY||!owner||!owner->alive||owner->life!=pvpAppliedLife||pvpDroneCharges!=1||pvpDronePending)return;
+    if(!pvpOn()||pvpm.over||state!=ST_PLAY||!owner||!owner->alive||owner->life!=pvpAppliedLife||pvpDroneCharges<=0||pvpDronePending||activeDrone(pvpm,*owner))return;
     cancelReload();aiming=false;adsLatch=false;adsT=scopeFade=0;
-    pvpDroneCharges=0;pvpDroneLaunchT=PVP_DRONE_LAUNCH_SECONDS;throwTimer=.62f;
+    --pvpDroneCharges;pvpDroneScanUntil=0;pvpDroneLaunchT=PVP_DRONE_LAUNCH_SECONDS;throwTimer=.62f;
     const int request=++pvpDroneRequest;
     audio.play(SND_SLIDE,.35f,0,1.25f);
     if(net.active()&&!net.isHost()) {
@@ -80,10 +81,15 @@ void Game::pvpDroneRelease() {
 bool Game::pvpDroneActivate(int ownerId,int life,int request) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||request<=0||request>10000000)return false;
     auto* owner=pvpm.find(ownerId);
-    if(!owner||!owner->alive||owner->health<=0||owner->life!=life||request<=owner->droneRequest||owner->droneCharges!=1)return false;
-    owner->droneRequest=request;owner->droneCharges=0;
+    if(!owner||!owner->present||!owner->alive||owner->health<=0||owner->life!=life||request<=owner->droneRequest)return false;
+    // Reject an overlapping launch once, even if its reliable request is replayed
+    // after the active scan expires. Each activation spends exactly one charge.
+    owner->droneRequest=request;
+    if(owner->droneCharges<=0||activeDrone(pvpm,*owner))return false;
+    owner->droneAcceptedRequest=request;--owner->droneCharges;
     PvpDroneEvent event;event.epoch=pvpm.epoch;event.event=++pvpDroneEventSeq;
-    event.owner=ownerId;event.life=life;event.started=pvpm.t;event.until=pvpm.t+PVP_DRONE_SECONDS;event.name=owner->name;
+    event.owner=ownerId;event.life=life;event.request=request;event.charges=owner->droneCharges;
+    event.started=pvpm.t;event.until=pvpm.t+PVP_DRONE_SECONDS;event.name=owner->name;
     if(ownerId==pvpLocalId()){event.origin=cameraPos()+cameraForward()*.68f-cameraRight()*.12f-Vec3(0,.08f,0);event.yaw=player.yaw;}
     else {
         const auto* peer=net.findById(ownerId);event.yaw=peer?peer->yaw:0;
@@ -100,18 +106,32 @@ bool Game::pvpDroneActivate(int ownerId,int life,int request) {
 bool Game::pvpDroneRead(const char* line) {
     if(!pvpOn()||!line)return false;
     if(!std::strncmp(line,"PA ",3)) {
-        std::istringstream in(line+3);int epoch,owner,life,request,charges;std::string extra;
-        if(!(in>>epoch>>owner>>life>>request>>charges)||in>>extra||epoch!=pvpm.epoch||owner!=pvpLocalId()||life!=pvpAppliedLife||request!=pvpDronePending||request<=0||charges<0||charges>1)return false;
-        pvpDronePending=0;pvpDroneCharges=charges;
-        if(charges==1)pvpDroneLaunchT=0;
+        std::istringstream in(line+3);int epoch,id,life,request,charges,accepted,end;std::string extra;
+        if(!(in>>epoch>>id>>life>>request>>charges>>accepted>>end)||in>>extra||epoch!=pvpm.epoch||id!=pvpLocalId()||life!=pvpAppliedLife||request!=pvpDronePending||request<=0||charges<0||charges>PVP_DRONE_CHARGES||accepted<0||accepted>1||(accepted&&(charges==PVP_DRONE_CHARGES||end<=0))||(!accepted&&end!=0)||end>100000000)return false;
+        auto* owner=pvpm.find(id);if(!owner||owner->life!=life)return false;
+        if(request>=owner->droneRequest){owner->droneRequest=request;owner->droneCharges=charges;}
+        pvpDroneCharges=owner->droneCharges;
+        // A successful acknowledgement may beat its scan event. Keep the
+        // request pending until PG or the authoritative expiry. The latter
+        // releases the remaining stock even if transport retries exhaust PG.
+        if(!accepted||owner->droneAcceptedRequest==request)pvpDronePending=0;
+        else pvpDroneScanUntil=end/1000.f; // Wait deadline only; PA grants no reveal.
+        if(!accepted)pvpDroneLaunchT=0;
         return true;
     }
     PvpDroneEvent event;if(!pvpDecodeDrone(line,event)||event.epoch!=pvpm.epoch)return false;
     auto* owner=pvpm.find(event.owner);
     if(!owner||owner->life!=event.life||event.event<=owner->droneEvent)return false;
-    owner->droneEvent=event.event;owner->droneLife=event.life;owner->droneCharges=0;
+    owner->droneEvent=event.event;owner->droneLife=event.life;
+    owner->droneAcceptedRequest=std::max(owner->droneAcceptedRequest,event.request);
+    if(event.request>=owner->droneRequest){owner->droneRequest=event.request;owner->droneCharges=event.charges;}
     owner->droneStarted=event.started;owner->droneUntil=event.until;owner->droneOrigin=event.origin;owner->droneYaw=event.yaw;owner->droneTargets=event.targets;
-    if(event.owner==pvpLocalId()&&event.life==pvpAppliedLife){pvpDroneCharges=0;pvpDroneScanEvent=event.event;pvpDroneScanUntil=event.until;}
+    if(event.owner==pvpLocalId()&&event.life==pvpAppliedLife){
+        if(pvpDronePending==event.request)pvpDronePending=0;
+        pvpDroneCharges=std::max(0,owner->droneCharges-(pvpDronePending>owner->droneRequest?1:0));
+        pvpDroneScanEvent=event.event;
+        if(!pvpDronePending||event.request>=pvpDronePending)pvpDroneScanUntil=event.until;
+    }
     // Names arrive from the host's roster, never from a launch request.
     owner->name=event.name;
     if(event.until>pvpm.t)audio.playAt(SND_UI_CLICK,event.origin,cameraPos(),cameraRight(),.32f,1.6f);
@@ -128,13 +148,14 @@ void Game::pvpDroneUpdate(float dt) {
             if((in>>epoch>>life>>request)&&!(in>>extra)&&epoch==pvpm.epoch&&request>0&&request<=10000000) {
                 pvpDroneActivate(it->player,life,request);
                 if(const auto* owner=pvpm.find(it->player))if(owner->life==life)
-                    net.sendToPlayer(it->player,"PA "+std::to_string(epoch)+" "+std::to_string(it->player)+" "+std::to_string(life)+" "+std::to_string(request)+" "+std::to_string(owner->droneCharges));
+                    net.sendToPlayer(it->player,"PA "+std::to_string(epoch)+" "+std::to_string(it->player)+" "+std::to_string(life)+" "+std::to_string(request)+" "+std::to_string(owner->droneCharges)+" "+std::to_string(owner->droneAcceptedRequest==request?1:0)+" "+std::to_string(owner->droneAcceptedRequest==request?(int)std::lround(owner->droneUntil*1000.f):0));
             }
             it=net.evModeIn.erase(it);
         }
     }
     const auto* me=pvpm.find(pvpLocalId());
-    pvpDroneScanUntil=pvpDroneScanning()?me->droneUntil:0;
+    if(pvpDronePending&&pvpDroneScanUntil>0&&pvpm.t>=pvpDroneScanUntil)pvpDronePending=0;
+    if(!pvpDronePending)pvpDroneScanUntil=pvpDroneScanning()?me->droneUntil:0;
     pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();int newest=0;
     if(me&&me->alive&&me->life==pvpAppliedLife)for(const auto& owner:pvpm.pl)
         if(activeDrone(pvpm,owner)&&targetOf(pvpm,owner,*me)&&owner.droneEvent>newest){newest=owner.droneEvent;pvpDroneExposedUntil=owner.droneUntil;pvpDroneExposedBy=displayName(owner.name);}

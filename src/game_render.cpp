@@ -1174,7 +1174,7 @@ void Game::drawMinimap() {
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
     if(pvp) {
         localArrow();
-        hud.text(fontSmall,frameX+5*ui,frameY+3*ui,.27f*ui,{.72f,.82f,.8f,1},"LIVE RADAR");
+        hud.text(fontSmall,frameX+5*ui,frameY+3*ui,.27f*ui,{.72f,.82f,.8f,1},pvpDroneScanning()?"DRONE SCAN":"AREA RADAR");
         hud.centered(fontSmall,frameX+frameSize-10*ui,frameY+2*ui,.33f*ui,{1,.8f,.35f,1},"N");
         float metres=mapSpan<=40?5:mapSpan>150?25:10,bar=metres/mapSpan*ms;
         float sy=frameY+frameSize-5*ui,sx=frameX+5*ui;
@@ -1185,7 +1185,7 @@ void Game::drawMinimap() {
         hud.rect(frameX+88*ui,sy-5*ui,4*ui,4*ui,{.28f,.78f,1,1});
         hud.text(fontSmall,frameX+96*ui,sy-7*ui,.25f*ui,{.28f,.78f,1,1},"ALLY");
         hud.rect(frameX+132*ui,sy-5*ui,4*ui,4*ui,{1,.24f,.20f,1});
-        hud.text(fontSmall,frameX+140*ui,sy-7*ui,.25f*ui,{1,.24f,.20f,1},"ENEMY");
+        hud.text(fontSmall,frameX+140*ui,sy-7*ui,.25f*ui,{1,.24f,.20f,1},pvpDroneScanning()?"SCAN":"AREA");
     }
 
     hud.rect(frameX, frameY, 2, frameSize, Vec4(0.95f, 0.62f, 0.24f, 0.55f));

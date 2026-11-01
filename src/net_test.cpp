@@ -330,8 +330,8 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 13") && !netHelloVersionOk("HELLO PLAYER 12") && !netHelloVersionOk("HELLO PLAYER 11") && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO == 14;
-        report("HELLO with the current protocol passes, protocol 4 / 3 / unversioned are refused", v, "");
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 14") && !netHelloVersionOk("HELLO PLAYER 13") && !netHelloVersionOk("HELLO PLAYER 12") && !netHelloVersionOk("HELLO PLAYER 11") && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO == 15;
+        report("HELLO with protocol 15 passes; protocol 14 and older or unversioned peers are refused", v, "");
     }
 
     // ---- batching: bot snapshots are packed into few datagrams, all under the receive buffer

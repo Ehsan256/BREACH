@@ -53,6 +53,8 @@ int runPvpDroneRenderTests(Game&) {
     bool launched=g.pvpDroneActivate(me,g.pvpAppliedLife,1);g.pvpm.t+=.3f;g.pvpDroneUpdate(0);
     draw();check("a host-approved scan adds the actual enemy corner box",launched&&amberNear(2));
     check("the owner's scan does not draw a teammate box",!amberNear(3));
+    g.pvpm.t=g.pvpDroneScanUntil-.5f;g.pvpDroneUpdate(0);draw();
+    check("enemy boxes remain visible during the scan's fourth second",amberNear(2));
     g.colliders.push_back({{-9,0,-5},{-5,3,-4}});draw();
     check("the recon box remains visible through occluding world geometry",amberNear(2));
     addPeer(4,1,{0,0,-16},"LATE_JOIN");draw();
@@ -65,9 +67,9 @@ int runPvpDroneRenderTests(Game&) {
     g.pvpDroneLaunchT=0;g.pvpm.t=g.pvpDroneScanUntil;draw();
     check("enemy boxes and the scan card expire at the exact host deadline",g.hud.verts.empty());
 
-    g.pvpDroneExposedBy="RECON_SCOUT";g.pvpDroneExposedUntil=g.pvpm.t+2.5f;draw();
+    g.pvpDroneExposedBy="RECON_SCOUT";g.pvpDroneExposedUntil=g.pvpm.t+PVP_DRONE_SECONDS-.3f;draw();
     bool warning=false;for(const auto& v:g.hud.verts)warning|=v.a>.1f&&std::fabs(v.r-.075f)<.001f&&std::fabs(v.g-.025f)<.001f&&std::fabs(v.b-.01f)<.001f;
-    check("an exposed operator receives a visible warning panel",warning);
+    check("the named exposure panel is visible in the first second of a four-second scan",warning);
     g.pvpm.t=g.pvpDroneExposedUntil;draw();check("the exposure warning disappears at its deadline",g.hud.verts.empty());
 
     const auto layout=hudLayout((float)g.width,(float)g.height);const auto& panel=layout[HE_GRENADE];const float ui=layout.ui;

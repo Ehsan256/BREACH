@@ -40,8 +40,8 @@ void Game::pvpDrawDroneHud(const Mat4& vp) {
     if(scanning) {
         const auto* me=pvpm.find(pvpLocalId());
         const auto contacts=pvpRadarContacts(pvpm,net.players(),pvpLocalId(),me?me->team:net.myTeam(),net.active(),net.ffa());
-        const float remaining=clampf(pvpDroneScanUntil-clock,0,3),fade=clampf(remaining/.18f,0,1);
-        const float acquire=1-ease((3-remaining)/.18f),pulse=.84f+.16f*std::sin(clock*11);
+        const float remaining=clampf(pvpDroneScanUntil-clock,0,PVP_DRONE_SECONDS),fade=clampf(remaining/.18f,0,1);
+        const float acquire=1-ease((PVP_DRONE_SECONDS-remaining)/.18f),pulse=.84f+.16f*std::sin(clock*11);
         for(const auto& contact:contacts) {
             if(contact.friendly||!pvpDroneCanReveal(contact.id))continue;
             float left=(float)width,right=0,top=(float)height,bottom=0;bool front=true;
@@ -73,8 +73,8 @@ void Game::pvpDrawDroneHud(const Mat4& vp) {
         }
     }
     if(scanning||pvpDroneLaunchT>0) {
-        const float remaining=scanning?clampf(pvpDroneScanUntil-clock,0,3):0;
-        const float entering=1-ease((.8f-clampf(pvpDroneLaunchT,0,.8f))/.22f);
+        const float remaining=scanning?clampf(pvpDroneScanUntil-clock,0,PVP_DRONE_SECONDS):0;
+        const float entering=1-ease((PVP_DRONE_LAUNCH_SECONDS-clampf(pvpDroneLaunchT,0,PVP_DRONE_LAUNCH_SECONDS))/.22f);
         const float alpha=scanning?clampf(remaining/.18f,0,1):clampf(pvpDroneLaunchT/.15f,0,1);
         const float w=220*ui,h=58*ui;
         float x=layout[HE_MINIMAP].r()+12*ui,y=layout[HE_MINIMAP].y+(12+8*entering)*ui;
@@ -87,11 +87,11 @@ void Game::pvpDrawDroneHud(const Mat4& vp) {
         const float scale=hudFit(.29f*ui,fontSmall.measure(timer,.29f*ui),w-68*ui);
         hud.text(fontSmall,x+58*ui,y+27*ui,scale,Vec4(.55f,.81f,.86f,alpha),timer);
         hud.rect(x+10*ui,y+h-7*ui,w-20*ui,2*ui,Vec4(.3f,.5f,.55f,.25f*alpha));
-        hud.rect(x+10*ui,y+h-7*ui,(w-20*ui)*(scanning?remaining/3:1),2*ui,Vec4(cyan.x,cyan.y,cyan.z,.85f*alpha));
+        hud.rect(x+10*ui,y+h-7*ui,(w-20*ui)*(scanning?remaining/PVP_DRONE_SECONDS:1),2*ui,Vec4(cyan.x,cyan.y,cyan.z,.85f*alpha));
     }
     const float exposed=pvpDroneExposedUntil-clock;
     if(exposed>0) {
-        const float alpha=ease((3-exposed)/.12f)*ease(exposed/.25f),pulse=.78f+.22f*std::sin(clock*9);
+        const float alpha=ease((PVP_DRONE_SECONDS-exposed)/.12f)*ease(exposed/.25f),pulse=.78f+.22f*std::sin(clock*9);
         const float w=386*ui,h=61*ui,x=width*.5f-w*.5f,y=height*.68f;
         hud.rect(x,y,w,h,Vec4(.075f,.025f,.01f,.91f*alpha));
         hud.rect(x,y,3*ui,h,Vec4(1,.43f,.14f,pulse*alpha));
@@ -99,6 +99,6 @@ void Game::pvpDrawDroneHud(const Mat4& vp) {
         const std::string by="BY "+cleanName(pvpDroneExposedBy);
         const float scale=hudFit(.42f*ui,fontSmall.measure(by,.42f*ui),w-36*ui);
         hud.centered(fontSmall,width*.5f,y+29*ui,scale,Vec4(1,.94f,.86f,alpha),by);
-        hud.rect(x+12*ui,y+h-5*ui,(w-24*ui)*clampf(exposed/3,0,1),2*ui,Vec4(1,.43f,.14f,.75f*alpha));
+        hud.rect(x+12*ui,y+h-5*ui,(w-24*ui)*clampf(exposed/PVP_DRONE_SECONDS,0,1),2*ui,Vec4(1,.43f,.14f,.75f*alpha));
     }
 }

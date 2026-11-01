@@ -1,6 +1,6 @@
 # LAN movement and throwables
 
-All peers must use protocol **14**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
+All peers must use protocol **15**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
 
 ## What changed
 
@@ -21,7 +21,7 @@ the operator skeleton; the first-person camera/arms are not copied into the worl
 The host preserves ownership checks and forwards validated presentation state to
 other peers. Reordered movement cannot restore an old weapon/animation. Presentation
 never grants ammo, health, damage or movement. Disconnect/session cleanup removes
-old presentation state. Both PCs must use the rebuilt protocol-14 game.
+old presentation state. Both PCs must use the rebuilt protocol-15 game.
 
 `--pvp-nettest --mute` includes all fourteen weapon states through a real
 owner-to-host-to-third-player UDP relay. `--experience-test --mute` covers invalid

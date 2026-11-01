@@ -31,11 +31,11 @@ int runPvpDroneTests(Game&) {
         check("original drone body rotors and lights produce finite bounded indexed 3D geometry",valid&&triangles>50&&triangles<20000);
     }
     {
-        PvpDroneEvent event;event.epoch=77;event.event=5;event.owner=1;event.life=3;event.started=10.125f;event.until=13.125f;
+        PvpDroneEvent event;event.epoch=77;event.event=5;event.owner=1;event.life=3;event.request=7;event.charges=2;event.started=10.125f;event.until=14.125f;
         event.origin={1,2,-3};event.yaw=.45f;event.name="RECON \"SCOUT\"";event.targets={{2,4},{3,2}};
         const auto encoded=pvpEncodeDrone(event);PvpDroneEvent copy;
-        check("three-second scan event round trips names target lives and flight origin",pvpDecodeDrone(encoded.c_str(),copy)&&copy.epoch==77&&copy.event==5&&copy.owner==1&&copy.life==3&&copy.name==event.name&&copy.targets.size()==2&&copy.targets[0].id==2&&copy.targets[0].life==4&&length(copy.origin-event.origin)<.001f&&std::fabs(copy.until-copy.started-3.f)<.001f);
-        const char* bad[]={"PG 77","PG 0 1 1 1 0 3000 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 0 3001 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 0 3000 nan 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 0 3000 0 0 0 0 1 1 1 \"SCOUT\"","PG 77 1 1 1 0 3000 0 0 0 0 2 2 1 2 1 \"SCOUT\"","PG 77 1 1 1 0 3000 0 0 0 0 1 2 0 \"SCOUT\"","PG 77 1 1 1 0 3000 0 0 0 0 16 \"SCOUT\"","PG 77 1 1 1 0 3000 0 0 0 0 0 \"SCOUT\" trailing"};
+        check("four-second scan event round trips names target lives and flight origin",pvpDecodeDrone(encoded.c_str(),copy)&&copy.epoch==77&&copy.event==5&&copy.owner==1&&copy.life==3&&copy.request==7&&copy.charges==2&&copy.name==event.name&&copy.targets.size()==2&&copy.targets[0].id==2&&copy.targets[0].life==4&&length(copy.origin-event.origin)<.001f&&std::fabs(copy.until-copy.started-4.f)<.001f);
+        const char* bad[]={"PG 77","PG 0 1 1 1 1 2 0 4000 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 1 2 0 3000 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 1 2 0 4001 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 1 2 0 4000 nan 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 1 2 0 4000 0 0 0 0 1 1 1 \"SCOUT\"","PG 77 1 1 1 1 2 0 4000 0 0 0 0 2 2 1 2 1 \"SCOUT\"","PG 77 1 1 1 1 2 0 4000 0 0 0 0 1 2 0 \"SCOUT\"","PG 77 1 1 1 1 2 0 4000 0 0 0 0 16 \"SCOUT\"","PG 77 1 1 1 1 3 0 4000 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 0 2 0 4000 0 0 0 0 0 \"SCOUT\"","PG 77 1 1 1 1 2 0 4000 0 0 0 0 0 \"SCOUT\" trailing"};
         bool rejected=true;for(const auto* line:bad)rejected&=!pvpDecodeDrone(line,copy)&&copy.event==5&&copy.name==event.name;
         check("malformed scan events reject atomically without changing accepted state",rejected);
     }
@@ -88,31 +88,66 @@ int runPvpDroneTests(Game&) {
         g.clearGameplayInput();g.grenadeType=GT_DRONE;g.throwTimer=g.meleeTimer=0;
     };
     ready();
-    check("a fresh PvP life has one selectable named drone",g.pvpDroneCharges==1&&g.grenadeCount(GT_DRONE)==1&&std::string(grenadeName(GT_DRONE))=="DRONE");
+    check("a fresh PvP life has three selectable named drones",g.pvpDroneCharges==3&&g.grenadeCount(GT_DRONE)==3&&std::string(grenadeName(GT_DRONE))=="DRONE");
     g.grenadeType=GT_SMOKE;g.cycleGrenadeType();const bool selected=g.grenadeType==GT_DRONE;
     g.cycleGrenadeType();check("PvP gadget cycling includes drone after smoke then wraps to frag",selected&&g.grenadeType==GT_FRAG);
     g.grenadeType=GT_DRONE;
     const int key=g_set.key[ACT_GRENADE];g.keys[key]=g.pressed[key]=true;g.updateGrenadeInput(.02f);g.pressed[key]=false;
     g.updateGrenadeInput(5.f);
-    check("a held drone cannot cook detonate or consume its charge",g.cooking&&g.pvpDroneCharges==1&&!g.pvpDroneScanning()&&g.grenadesList.empty());
+    check("a held drone cannot cook detonate or consume its charge",g.cooking&&g.pvpDroneCharges==3&&!g.pvpDroneScanning()&&g.grenadesList.empty());
     g.keys[key]=false;g.updateGrenadeInput(.02f);
     const int event=g.pvpDroneScanEvent;const float deadline=g.pvpDroneScanUntil;
-    check("releasing the drone consumes one charge and starts the launch animation",g.pvpDroneCharges==0&&g.pvpDroneScanning()&&g.pvpDroneLaunchT>0&&event>0&&!g.cooking&&g.grenadesList.empty());
-    check("the host fixes the scan lifetime at exactly three seconds",std::fabs(deadline-g.pvpm.t-3.f)<.001f);
+    check("releasing the drone consumes one charge and starts the launch animation",g.pvpDroneCharges==2&&g.pvpDroneScanning()&&g.pvpDroneLaunchT>0&&event>0&&!g.cooking&&g.grenadesList.empty());
+    check("the host fixes the scan lifetime at exactly four seconds",std::fabs(deadline-g.pvpm.t-4.f)<.001f);
     check("drone box authority is limited to living captured enemies",g.pvpDroneCanReveal(2)&&!g.pvpDroneCanReveal(3)&&!g.pvpDroneCanReveal(g.pvpLocalId())&&!g.pvpDroneCanReveal(999));
     g.pvpm.find(2)->alive=false;check("a target death immediately removes its reveal",!g.pvpDroneCanReveal(2));
     g.pvpm.find(2)->alive=true;g.pvpm.find(2)->life++;
     check("a target's new life cannot inherit an earlier drone reveal",!g.pvpDroneCanReveal(2));
     g.throwTimer=0;g.throwGrenade();g.pvpDroneActivate(g.pvpLocalId(),g.pvpAppliedLife,99);
-    check("repeat requests cannot consume again or extend the original deadline",g.pvpDroneCharges==0&&g.pvpDroneScanEvent==event&&std::fabs(g.pvpDroneScanUntil-deadline)<.001f);
+    check("repeat requests cannot consume again or extend the original deadline",g.pvpDroneCharges==2&&g.pvpDroneScanEvent==event&&std::fabs(g.pvpDroneScanUntil-deadline)<.001f);
     g.pvpm.t=deadline-.01f;check("scan is still active immediately before its deadline",g.pvpDroneScanning());
     g.pvpm.t=deadline;g.pvpDroneUpdate(0);
-    check("the scan ends at its three-second deadline",!g.pvpDroneScanning()&&g.pvpDroneScanUntil==0);
+    check("the scan ends at its four-second deadline",!g.pvpDroneScanning()&&g.pvpDroneScanUntil==0);
+    check("replaying a rejected overlapping request after expiry cannot spend stock",!g.pvpDroneActivate(g.pvpLocalId(),g.pvpAppliedLife,99)&&g.pvpDroneCharges==2);
+    g.pvpDroneRequest=99;g.throwTimer=0;g.pvpDroneRelease();
+    check("a second independent scan consumes only the second drone",g.pvpDroneCharges==1&&g.pvpDroneScanning()&&std::fabs(g.pvpDroneScanUntil-g.pvpm.t-4.f)<.001f);
+    g.pvpm.t=g.pvpDroneScanUntil;g.pvpDroneUpdate(0);g.throwTimer=0;g.pvpDroneRelease();
+    check("the third drone remains usable for another full four-second scan",g.pvpDroneCharges==0&&g.pvpDroneScanning()&&std::fabs(g.pvpDroneScanUntil-g.pvpm.t-4.f)<.001f);
+    const int exhaustedEvent=g.pvpDroneScanEvent;
+    g.pvpm.t=g.pvpDroneScanUntil;g.pvpDroneUpdate(0);g.throwTimer=0;g.pvpDroneRelease();
+    check("a fourth launch is denied until the next life",g.pvpDroneCharges==0&&!g.pvpDroneScanning()&&g.pvpDroneScanEvent==exhaustedEvent);
+
+    ready();
+    // Deliberately deliver inventory acknowledgements and accepted scans in
+    // different orders. Their request revisions share one per-life account.
+    const int id=g.pvpLocalId(),ep=g.pvpm.epoch,alive=g.pvpAppliedLife;
+    auto ack=[&](int request,int stock,int accepted,float until=0){return "PA "+std::to_string(ep)+" "+std::to_string(id)+" "+std::to_string(alive)+" "+std::to_string(request)+" "+std::to_string(stock)+" "+std::to_string(accepted)+" "+std::to_string((int)std::lround(until*1000.f));};
+    auto scan=[&](int request,int stock,float start){PvpDroneEvent e;e.epoch=ep;e.event=request;e.owner=id;e.life=alive;e.request=request;e.charges=stock;e.started=start;e.until=start+4;e.name="RECON_OWNER";e.targets={{2,1}};return pvpEncodeDrone(e);};
+    g.pvpm.t=14.1f;g.pvpDroneRequest=g.pvpDronePending=2;g.pvpDroneCharges=1;
+    check("an early accepted acknowledgement keeps the launch pending for its scan",g.pvpDroneRead(ack(2,1,1,18).c_str())&&g.pvpDroneCharges==1&&g.pvpDronePending==2);
+    check("a delayed earlier scan cannot refill stock while a newer request is pending",g.pvpDroneRead(scan(1,2,10).c_str())&&g.pvpDroneCharges==1&&g.pvpDronePending==2&&!g.pvpDroneScanning());
+    check("the matching scan completes the pending request with one drone left",g.pvpDroneRead(scan(2,1,14).c_str())&&g.pvpDroneCharges==1&&g.pvpDronePending==0&&g.pvpDroneScanning());
+    check("old acknowledgements and scan replay cannot refill spent drones",!g.pvpDroneRead(ack(1,2,1,14).c_str())&&!g.pvpDroneRead(scan(1,2,10).c_str())&&g.pvpDroneCharges==1);
+    g.pvpm.t=18.1f;g.pvpDroneRequest=g.pvpDronePending=3;g.pvpDroneCharges=0;
+    check("a rejected request restores its predicted charge without starting a scan",g.pvpDroneRead(ack(3,1,0).c_str())&&g.pvpDroneCharges==1&&g.pvpDronePending==0&&!g.pvpDroneScanning());
+    g.pvpDroneRequest=g.pvpDronePending=4;g.pvpDroneCharges=0;
+    check("a final scan arriving before its acknowledgement spends once",g.pvpDroneRead(scan(4,0,18.1f).c_str())&&g.pvpDroneCharges==0&&g.pvpDronePending==0&&g.pvpDroneScanning());
+    check("late rejected acknowledgements cannot refund a newer accepted scan",!g.pvpDroneRead(ack(3,1,0).c_str())&&!g.pvpDroneRead(ack(4,0,1,22.1f).c_str())&&g.pvpDroneCharges==0);
+    auto* remote=g.pvpm.find(2);remote->droneCharges=0;remote->droneRequest=remote->droneAcceptedRequest=9;
+    auto snapshot=g.pvpm.snapshot();for(auto& peer:snapshot.pl)if(peer.id==2)++peer.life;g.pvpm.apply(snapshot);
+    check("a remote respawn snapshot resets the per-life inventory request revisions",g.pvpm.find(2)->droneCharges==3&&g.pvpm.find(2)->droneRequest==0&&g.pvpm.find(2)->droneAcceptedRequest==0);
+
+    ready();g.pvpm.t=10;g.pvpDroneRequest=g.pvpDronePending=1;g.pvpDroneCharges=2;
+    const std::string missingScanAck="PA "+std::to_string(g.pvpm.epoch)+" "+std::to_string(g.pvpLocalId())+" "+std::to_string(g.pvpAppliedLife)+" 1 2 1 14000";
+    const bool acceptedWithoutScan=g.pvpDroneRead(missingScanAck.c_str());g.pvpDroneUpdate(0);
+    check("an acknowledgement alone never grants enemy reveal",acceptedWithoutScan&&g.pvpDronePending==1&&g.pvpDroneCharges==2&&!g.pvpDroneScanning()&&!g.pvpDroneCanReveal(2));
+    g.pvpm.t=14;g.pvpDroneUpdate(0);
+    check("a missing scan event cannot lock the two remaining drones past its deadline",g.pvpDronePending==0&&g.pvpDroneCharges==2&&!g.pvpDroneScanning());
 
     ready();const int life=g.pvpAppliedLife;
-    check("invalid owners and wrong-life requests cannot spend a fresh charge",!g.pvpDroneActivate(999,life,1)&&!g.pvpDroneActivate(g.pvpLocalId(),life+1,1)&&g.pvpDroneCharges==1&&!g.pvpDroneScanning());
+    check("invalid owners and wrong-life requests cannot spend a fresh charge",!g.pvpDroneActivate(999,life,1)&&!g.pvpDroneActivate(g.pvpLocalId(),life+1,1)&&g.pvpDroneCharges==3&&!g.pvpDroneScanning());
     g.state=ST_PAUSE;g.pressed[key]=g.keys[key]=true;g.updateGrenadeInput(.02f);g.keys[key]=false;g.updateGrenadeInput(.02f);
-    check("paused input cannot deploy a drone",g.pvpDroneCharges==1&&!g.pvpDroneScanning());
+    check("paused input cannot deploy a drone",g.pvpDroneCharges==3&&!g.pvpDroneScanning());
     g.state=ST_PLAY;g.clearGameplayInput();g.pvpDroneRelease();
     g.pvpm.find(g.pvpLocalId())->alive=false;g.state=ST_DEAD;g.pvpDroneUpdate(0);
     check("operator death disables an active scan immediately",!g.pvpDroneScanning());
