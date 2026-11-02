@@ -1,4 +1,5 @@
 #include "game.h"
+#include "classic_dust2.h"
 
 #include <cmath>
 #include <cstring>
@@ -152,6 +153,7 @@ static const int GATHER_CAP = 384;
 // World rays
 // ===========================================================================
 bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const {
+    if(dust2Active())return dust2Ray(ro,rd,maxT,tHit,normal);
     float best = maxT;
     bool hit = false;
     for (auto& b : colliders) {
@@ -183,6 +185,7 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
 }
 
 bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal, bool anyHit, unsigned char skip) const {
+    if(dust2Active())return dust2Ray(ro,rd,maxT,tHit,normal);
     const CollisionGrid& g = colGrid;
     float best = maxT;
     bool hit = false;
@@ -484,6 +487,7 @@ static bool rampSurface(const Ramp& r, float x, float z, float radius, float& hH
 }
 
 void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH) const {
+    if(dust2Active()){dust2Move(pos,delta,height,stepH);return;}
     // Bound each sweep so a slow frame cannot jump through a thin fence.
     const float travel=std::max(std::fabs(delta.x),std::fabs(delta.z));
     const float maxStep=std::max(.03f,radius*.5f);
@@ -553,6 +557,7 @@ void Game::clampToWorld(Vec3& p) const {
 }
 
 float Game::groundHeightAt(float x, float z, float radius, float currentY, float stepH) const {
+    if(dust2Active())return dust2Ground(x,z,currentY,stepH);
     float limit = currentY + stepH;
     float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
     int ids[GATHER_CAP];
@@ -584,6 +589,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
 }
 
 float Game::ceilingHeightAt(float x, float z, float radius, float y) const {
+    if(dust2Active())return dust2Ceiling(x,z,y);
     float best = 1.0e9f;
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
@@ -716,6 +722,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 // True if a walker (circle radius, feet at y, hull `height`) at (x,z) would be pushed out by the world -
 // the same overlap test moveCircle applies. Used by the navigation graph to validate stair / ramp edges.
 bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
+    if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
     const int nb = colGrid.nBoxes;

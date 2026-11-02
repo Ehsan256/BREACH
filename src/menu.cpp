@@ -24,7 +24,7 @@ enum RowId {
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET, RID_VMPRESET, RID_VMOFFX, RID_VMOFFY, RID_VMOFFZ,   // C10 C12 C13 I6 G14 G15
     RID_CONFIRM_YES, RID_CONFIRM_NO,   // I10
-    RID_EXTRACTION,
+    RID_EXTRACTION, RID_TEAM,
     RID_PROFILE,                       // main menu PROFILE page (prog_ui.cpp)
     RID_KEY0 = 100
 };
@@ -78,6 +78,11 @@ static MLayout makeLayout(int style, float W, float H) {
     L.trackX0 = L.px + L.pw * 0.46f;
     L.trackX1 = L.px + L.pw * 0.80f;
     return L;
+}
+
+static void fitSetupRows(MLayout& L,int rows,float H) {
+    // Host setup gains a team row; keep every action inside the window at 720p.
+    if(L.style==1 && rows>0)L.rh=std::min(L.rh,(H*.84f-L.py)/(float)rows);
 }
 
 static Texture& logoTexture() {
@@ -249,9 +254,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
+            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
@@ -266,11 +271,15 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            add(RID_WEAPON, "START WEAPON", startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM"), KIND_CHOICE);
+            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
-            add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "TEAM DEATHMATCH", KIND_CHOICE);
+            add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "PVP VS PLAYERS", KIND_CHOICE);
+            if(netMode!=0 && gameMode!=MODE_ZOMBIE && gameMode!=MODE_EXTRACTION) {
+                bool individual=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_FFA||pvpSel==PVP_EVOLUTION);
+                add(RID_TEAM,"YOUR TEAM",individual?"INDIVIDUAL MODE":(net.preferredTeam()==1?"RED":"BLUE"),KIND_CHOICE,0,!individual);
+            }
             add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
@@ -304,6 +313,7 @@ void Game::menuSetRole(int role) {
     net.setLocalSkin(g_set.skin);
     netChoice = role;
     net.leave();
+    if(net.preferredTeam()<0)net.setPreferredTeam(0);
     netAutoDeploy = false;
     if (role == 1) {
         net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);   // live in the menu: friends can already find us
@@ -359,11 +369,15 @@ void Game::menuAdjust(int id, int dir) {
         case RID_HOSTILES: if(gameMode==MODE_EXTRACTION)break;hostilesEnabled = !hostilesEnabled; break;
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE: if(gameMode==MODE_EXTRACTION)break;netMode = 1 - netMode; rehost(); break;
+        case RID_TEAM:
+            if(net.setPreferredTeam(net.preferredTeam()==1?0:1)) { menuNotice="YOUR TEAM: "+std::string(net.preferredTeam()==1?"RED":"BLUE")+" - LOCKED WHEN THE MATCH STARTS";menuNoticeT=4; }
+            break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
         case RID_BOTS:pvpBotCount=(pvpBotCount+dir+8)%8;break;
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
+            if(mu.page==PG_MULTI&&netMode==0){netMode=1;rehost();}
             break;
         }
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
@@ -478,6 +492,7 @@ void Game::menuActivate(int id) {
             if (mu.page == PG_MULTI && netChoice == 2 && net.status() != NET_READY) {
                 if (joinIp.empty()) { lobbyOpen(); snd(SND_UI_CLICK, 0.6f); break; }   // no auto-join: choose a host in the lobby browser
                 net.leave();
+                if(net.preferredTeam()<0)net.setPreferredTeam(0);
                 net.beginJoin(25900, joinIp.c_str(), playerName);   // a typed address (--ip) is an explicit choice
                 netAutoDeploy = true;
                 menuNotice = "CONNECTING TO " + joinIp + "...";
@@ -615,8 +630,9 @@ void Game::menuFrame(float dt, bool pauseCtx) {
 
     std::vector<MenuRow> rows;
     menuBuildRows(rows);
-    auto rebuild = [&]() { menuBuildRows(rows); };
+    auto rebuild = [&]() { menuBuildRows(rows); L=makeLayout(style,W,H);fitSetupRows(L,(int)rows.size(),H); };
     int n = (int)rows.size();
+    fitSetupRows(L,n,H);
     if (mu.row >= n) mu.row = n - 1;
     if (mu.row < minRow) mu.row = minRow;
 
@@ -837,6 +853,7 @@ void Game::menuDraw(bool pauseCtx) {
     std::vector<MenuRow> rows;
     menuBuildRows(rows);
     const int n = (int)rows.size();
+    fitSetupRows(L,n,H);
     float fade = clampf(mu.pageT / 0.22f, 0.0f, 1.0f);
     fade = fade * fade * (3.0f - 2.0f * fade);
     auto F = [&](Vec4 c) { c.w *= fade; return c; };
@@ -953,6 +970,7 @@ void Game::menuDraw(bool pauseCtx) {
         }
         hud.text(fontSmall, L.px + 10, ty, ts, F(lc), r.label);
         Vec4 vc = !r.enabled ? Vec4(0.38f, 0.40f, 0.40f, 0.8f) : (sel ? selVal : idleVal);
+        if(r.id==RID_TEAM&&r.enabled)vc=net.preferredTeam()==1?Vec4(1,.30f,.26f,1):Vec4(.30f,.68f,1,1);
         switch (r.kind) {
             case KIND_SLIDER: {
                 float ty2 = ry + L.rh * 0.5f - 5.0f;
@@ -1038,7 +1056,8 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_PVPMODE: desc = PVP_MODE_DESC[clampInt(pvpSel, 0, PVP_COUNT - 1)]; break;
         case RID_PERK: desc = "ONE PERK FOR PVP MATCHES: QUICK RELOAD, FAST SPRINT, EXTRA HEALTH REGEN, SILENT STEPS OR SCAVENGER (AMMO ON KILLS)"; break;
         case RID_BOTS:desc="OFFLINE PVP BOTS: FIGHT, RESPAWN AND PLAY THE SELECTED OBJECTIVE. ZERO FOR AN EMPTY ARENA.";break;
-        case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "PLAYERS SPLIT INTO ALPHA AND BRAVO - FRIENDLY FIRE OFF"; break;
+        case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "CHOOSE BLUE OR RED IN TEAM MODES - FRIENDLY FIRE OFF"; break;
+        case RID_TEAM: desc = "CHOOSE YOUR SIDE BEFORE DEPLOYING. FRIENDS CAN PICK THE SAME TEAM; NO FORCED BALANCING."; break;
         case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
         case RID_SENS: desc = "MOUSE LOOK SPEED - AIMING DOWN SIGHTS SCALES IT AUTOMATICALLY"; break;
         case RID_INVERT: desc = "PUSH THE MOUSE FORWARD TO LOOK DOWN"; break;

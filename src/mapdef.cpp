@@ -2,6 +2,9 @@
 #include "level_kit.h"
 #include "mapdef.h"
 #include "level_shipment.h"
+#include "level_sirocco.h"
+#include "classic_dust2.h"
+#include <stdexcept>
 #include <cmath>
 #include <cstring>
 #include <algorithm>
@@ -26,6 +29,10 @@ void summitBuild(Game&); void summitFillDef(MapDef&); void summitRegisterRules(i
 
 // ============================================================================== registry
 struct MapDefAccess {
+    static void sirocco(Game& g) {
+        LevelKit k(g.colliders,g.lamps,g.ramps);
+        if(!dust2Load(g.levelMeshes))throw std::runtime_error("Dust II assets are missing or damaged. Restore assets/maps/dust2.");
+    }
     static void extraction(Game& g) { g.buildExtractionLevel(); }
     static void street(Game& g) { g.buildLevelStreet(); }
     static void dock(Game& g) { g.buildLevelDock(); }
@@ -174,13 +181,17 @@ std::vector<MapDef>& registry() {
         d.hidden = true; d.modes = MM_PRACTICE; R.push_back(d);
     }
     { MapDef d; d.id=(int)R.size(); extractionMapDef(d); d.build=MapDefAccess::extraction; R.push_back(d); }
+    {   // SIROCCO: desert PvP lanes, elevated short and two bomb sites.
+        MapDef d; d.id=(int)R.size(); d.build=MapDefAccess::sirocco; siroccoFillDef(d);
+        R.push_back(d); pvpRegisterRules(d.id,siroccoRules(d));
+    }
     return R;
 }
 }
 
 const MapDef& mapDef(int id) { auto& R = registry(); return R[id < 0 ? 0 : id >= (int)R.size() ? (int)R.size() - 1 : id]; }
 int mapDefCount() { return (int)registry().size(); }
-const MapDef* mapDefByKey(const char* key) { for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
+const MapDef* mapDefByKey(const char* key) { if(!strcmp(key,"dust2"))key="sirocco";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
 const char* mapDisplayName(int id) { return mapDef(id).name; }
 int mapMenuStep(int cur, int dir) {
     int n = mapDefCount();

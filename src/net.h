@@ -12,7 +12,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 15;     // Version 15 adds revisioned three-charge drone inventory and four-second scans.
+static const int NET_PROTO = 17;     // Round-scoped teamwork rewards and in-session PvP rematches.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -98,6 +98,7 @@ void netBroadcastTargets(int port, std::vector<sockaddr_in>& out);   // directed
 float netLossFromProbes(const std::vector<std::pair<float, bool>>& probes, float now);   // (sentAt, answered); probes younger than 2 s are not counted
 float netEstimateHostBytesPerSec(int players, int bots);        // J12: coarse bandwidth model of the host's send load
 int runNetTests();                                              // headless: Breach.exe --nettest --mute  (net_test.cpp), returns failures
+int runTeamSelectionTests();                                    // real UDP regression, included in --lobbytest
 
 enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
@@ -160,6 +161,7 @@ std::vector<std::string> netPackLines(const std::vector<std::string>& lines, con
 extern bool g_netNeedPassword;   // net.cpp: the last join was refused with AUTH and no password was set
 
 class Net {
+    friend int runTeamSelectionTests();
 public:
     bool host(int port, bool coop, int mapId, const std::string& name);
     void beginJoin(int port, const char* ip, const std::string& name);
@@ -169,6 +171,10 @@ public:
     void pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
                    bool alive, int weapon, int kills, int deaths);
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
+    void resetMatchStats();                                           // clear match counters without touching lifetime profile identity
+    void applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster); // trusted Game transition; keeps sockets/identity/password
+    bool setPreferredTeam(int team);                                  // BLUE=0 / RED=1, before joining or while hosting the lobby
+    int preferredTeam() const { return m_preferredTeam; }
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
     void setLocalPresentation(const WeaponPresentation& p) { m_localPresentation=validWeaponPresentation(p)?p:WeaponPresentation(); }
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
@@ -183,12 +189,12 @@ public:
     void hitBot(int botId, float dmg, bool head, bool cleave=false);
     bool katanaBotAccept(int shooter,int botId,const Vec3& position,float damage);
     NetPlayer* findById(int id) { return find(id); }
-    void hitPlayer(int targetId, float dmg, bool head, bool cleave=false);
+    void hitPlayer(int targetId, float dmg, bool head, bool cleave=false, int weapon=-1);
     std::function<bool(int shooter,int target)> meleeCover; // host Game checks actual solid cover before katana damage
     std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution
     void damageClient(int targetId, float dmg, float sx, float sz);
     bool blastEligible(int owner, int target,int ownerTeam=-1) const;
-    void blastHit(int owner,int target,float damage,float x,float z,int ownerTeam=-1);
+    void blastHit(int owner,int target,float damage,float x,float z,int ownerTeam=-1,int weapon=-1);
     struct ThrowableEvent { int sender=0; std::string line; };
     std::vector<ThrowableEvent> evThrowable;
     void sendThrowable(const std::string& line,bool reliable=true,int recipient=0);
@@ -276,7 +282,7 @@ public:
     std::vector<NetPickup> evPickupStates;           // client: spawn / refresh of host pickups
     std::vector<int> evPickupGone, evPickupGrants;   // client: removals / "you may take it"
     // PvP (pvp.h): the host vetoes / credits hits through these hooks; "PV" state, "PS" spawn and "PK" kill lines ride to the clients
-    std::function<bool(int shooter, int target, float dmg, bool head)> hitGate;   // host: return false to ignore the hit (protection, friendly)
+    std::function<bool(int shooter, int target, float dmg, bool head, int weapon)> hitGate;   // host validates source weapon and resolves damage
     std::function<void(int killer, int victim, bool head)> killHook;              // host: a player died to another player's hit
     // weapon upgrades (upgrade.h): "UP ..." lines on the reliable channel. Host: requests (player = sender id). Client: host answers / level tables (player = 0)
     struct EvUpg { int player = 0; std::string line; };
@@ -338,6 +344,7 @@ private:
     int m_role = NET_OFF;
     int m_id = 0;
     int m_team = 0;
+    int m_preferredTeam = -1;                    // internal callers may leave auto assignment; player menus always choose BLUE or RED
     int m_nextId = 2;
     bool m_coop = true;
     int m_map = 0;

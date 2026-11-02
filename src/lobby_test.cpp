@@ -52,6 +52,8 @@ int runLobbyTests() {
         LobbyInfo t = sample("TDM", "RAID", LM_DOM, 2); t.timeLeft = 301; t.state = LS_INTERMISSION; t.flags = LF_LOCKED;
         LobbyInfo t2;
         report("timed / locked flags round-trip", lobbyDecodeInfo(lobbyEncodeInfo(t, 9).c_str(), t2, tok) && t2.timeLeft == 301 && t2.state == LS_INTERMISSION && (t2.flags & LF_LOCKED) && t2.mode == LM_DOM);
+        t.mode=LM_EVOLUTION;
+        report("Evolution advertises as its own lobby mode",lobbyDecodeInfo(lobbyEncodeInfo(t,10).c_str(),t2,tok)&&t2.mode==LM_EVOLUTION&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"EVOLUTION"));
 
         int p = 0; unsigned q = 0;
         report("query round-trips", lobbyDecodeQuery(lobbyEncodeQuery(77).c_str(), p, q) && p == NET_PROTO && q == 77);
@@ -196,6 +198,7 @@ int runLobbyTests() {
         host.leave();
     }
 
+    s_fail+=runTeamSelectionTests();
     logLine("[lobbytest] ---- %d pass, %d fail ----", s_pass, s_fail);
     return s_fail;
 }

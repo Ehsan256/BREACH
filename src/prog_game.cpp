@@ -19,6 +19,7 @@ void Game::progInit(bool readOnly) {
 
 // ---------------------------------------------------------------------------------------------------- loadout
 void Game::progSpawnApply() {
+    if(pvpEvolutionOn()){pvpEvolutionSyncLoadout(true);return;}
     int ac = g_prof.activeClass;
     prt.spawnApplied = false;
     if (ac < 0 || ac >= CLASS_SLOTS || !g_prof.cls[ac].used) return;
@@ -180,7 +181,7 @@ void Game::progDeadUpdate(float dt) {
         SpecPlayer sp; sp.id = p.id; sp.team = p.team; sp.alive = p.alive;
         all.push_back(sp);
     }
-    int mode = net.coop() ? SPM_COOP : ((pvpm.active && pvpm.mode == PVP_FFA) ? SPM_FFA : SPM_TEAM);
+    int mode = net.coop() ? SPM_COOP : ((pvpm.active && !pvpm.teamMode()) ? SPM_FFA : SPM_TEAM);
     std::vector<int> targets = specTargets(mode, me, net.myTeam(), all);
     bool over = pvpm.active && pvpm.over;
     if (pressed['Q']) { prt.spec.target = specCycle(targets, prt.spec.target, -1); prt.spec.free = false; }

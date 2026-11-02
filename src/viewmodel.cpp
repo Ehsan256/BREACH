@@ -824,6 +824,7 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
+    if (pvpEvolutionOn()) return; // Only an authoritative promotion can change the assigned weapon.
     if (!operatorCanUseWeapon(idx, g_set.skin) || idx == curWeapon) return;
     if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment
         if (state == ST_PLAY) queuePush(actQueue, QA_SWITCH, idx);
@@ -1829,6 +1830,7 @@ int Game::opticNow() const {
 }
 
 void Game::cycleOptic() {
+    if (pvpEvolutionOn()) return;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
     if (state != ST_PLAY || def.kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
@@ -1848,6 +1850,7 @@ void Game::cycleOptic() {
 }
 
 void Game::toggleSuppressor() {
+    if (pvpEvolutionOn()) return;
     if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     if(curWeapon==W_SPECTRE) { addFeed("INTEGRAL SUPPRESSOR - ALWAYS QUIET",Vec3(.75f,.9f,1)); return; }
     WeaponState& w = weapons[curWeapon];
@@ -1859,6 +1862,7 @@ void Game::toggleSuppressor() {
 }
 
 void Game::toggleGrip() {
+    if (pvpEvolutionOn()) return;
     if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;

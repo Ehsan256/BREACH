@@ -70,6 +70,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey(vk, true, repeat);
             if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
+            if(vk==VK_ESCAPE&&pvpOn()&&pvpm.over)return 0; // results screen owns leave-session input
             if (vk == VK_ESCAPE && state == ST_PLAY && upg.open) { upg.open = false; upg.autoOpened = false; return 0; }   // Esc closes the upgrade menu first
             if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
             if (vk == VK_ESCAPE && gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
@@ -491,6 +492,9 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     mapIndex = (MapId)clampInt(numArg("--map ", 0), 0, mapDefCount() - 1);   // hidden registry maps (greybox = 5) are reachable only this way
     if(cmd.find("--extraction")!=std::string::npos || gameMode==MODE_EXTRACTION) {gameMode=MODE_EXTRACTION;extern int extractionMapId();mapIndex=extractionMapId();}
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
+    pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
+    if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
+    if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
     g_set.skin = clampInt(numArg("--operator ",g_set.skin),0,SKIN_COUNT-1);
     faceArg = numArg("--face ", -1);
@@ -675,6 +679,7 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    extern void dust2Clear();dust2Clear();
     if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
@@ -719,6 +724,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
@@ -748,6 +756,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--pvp-social-test")) return (runPvpTeamworkTests(*this)+runPvpPostMatchTests(*this)) ? 1 : 0;
+    if (cmdline && strstr(cmdline, "--pvp-social-nettest")) return runPvpSocialNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--experience-test")) {extern int runPlayerExperienceTests(Game&);return runPlayerExperienceTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--ballistic-cover-test")) {extern int runBallisticCoverTests(Game&);return runBallisticCoverTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-dash-test")) {extern int runKatanaDashTests(Game&);return runKatanaDashTests(*this)?1:0;}

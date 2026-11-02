@@ -12,6 +12,7 @@
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "pvp_postmatch.h"
 #include "upgrade.h"
 #include "traversal.h"
 #include "lobby.h"
@@ -497,6 +498,10 @@ bool netxVoiceTalking();
 int netxVoiceChannel();
 
 class Game {
+    friend int runPvpEvolutionTests(Game&);
+    friend int runPvpEvolutionNetTests(Game&);
+    friend int runPvpEvolutionGameTests(Game&);
+    friend int runSiroccoTests(Game&);
     friend int runExtractionSupplyTests(Game&);
     friend int runExtractionSupplyNetTests(Game&);
     friend int runExtractionDirectorTests(Game&);
@@ -507,6 +512,9 @@ class Game {
     friend int runExtractionNetTests(Game&);
     friend int runLanOverhaulTests(Game&);
     friend int runPvpNetTests(Game&);
+    friend int runPvpTeamworkTests(Game&);
+    friend int runPvpPostMatchTests(Game&);
+    friend int runPvpSocialNetTests(Game&);
     friend int runPvpVisibilityTests(Game&);
     friend int runPvpDroneTests(Game&);
     friend int runPvpDroneNetTests(Game&);
@@ -628,6 +636,19 @@ private:
     void drawScoreboard();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    PvpPostMatch pvpPost;
+    int pvpMedalSeq=0,pvpSeenMedal=0,pvpTeamworkSeq=0;
+    float pvpTeamworkSync=0;
+    void pvpTeamworkUpdate(float dt);
+    void pvpTeamworkRead(const char* line);
+    void pvpTeamworkMedals(const std::vector<PvpMedal>& medals);
+    void pvpDrawMedals();
+    void pvpPostUpdate(float dt);
+    void pvpPostInput();
+    bool pvpPostRequest(int player,int epoch,int request,int action,int value);
+    void pvpPostAction(int action,int value);
+    bool pvpPostReceiveLaunch();
+    bool pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster);
     PvpSpawn pvpSpawn;                     // spawn the match granted the local player
     bool pvpGrant = false, pvpLastEnd = false;
     int pvpAppliedLife=0, pvpGrantLife=0, pvpKillSeq=0, pvpSnapshotSeq=0, pvpSeenSnapshot=-1;
@@ -640,13 +661,19 @@ private:
     bool pvpStart(int mode);               // false when the map has no PvpRules / does not support the mode
     void pvpStop();
     void pvpUpdate(float dt);              // per frame while playing (host / solo ticks the match, clients mirror it)
-    void pvpHandleKill(int killer, int victim, bool head);
+    void pvpHandleKill(int killer, int victim, bool head, int weapon=-1);
     void pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou);
     void pvpSpawnLocal();
     void pvpApplyLocalSpawn();             // from respawnPlayer
     bool pvpLocalMayRespawn() const;
     int pvpDamageRequest=0;
-    bool pvpDamage(int attacker,int victim,float dmg,bool head,const Vec3& source);
+    bool pvpDamage(int attacker,int victim,float dmg,bool head,const Vec3& source,int weapon=-1);
+    bool pvpEvolutionOn() const;
+    bool pvpEvolutionAllowedWeapon(int weapon) const;
+    void pvpEvolutionSyncLoadout(bool force=false);
+    void pvpEvolutionHud();
+    int evolutionStageApplied=-1, evolutionEpochApplied=0;
+    float evolutionPromoteT=0;
     void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3());
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);
@@ -797,7 +824,7 @@ private:
     void melee();
     void meleeStrike();
     void explode(const Vec3& pos, float radius = 8.0f, float dmg = 165.0f, float playerMaxDmg = -1.0f);
-    void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee = false);
+    void damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee = false, int weapon=-1);
     void damagePlayer(float dmg, const Vec3& source);
     void killPlayer();
     void addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg = 0.0f, bool head = false);   // dmg/head scale the blood burst (flesh only)

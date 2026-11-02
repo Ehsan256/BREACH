@@ -301,6 +301,11 @@ void Game::update(float dt) {
         if(exEndT > .8f && pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
         return;
     }
+    if(pvpOn()&&pvpm.over) {
+        if(net.active()){netPushLocal();net.update(gameTime);netHandleEvents();}
+        pvpUpdate(dt);pvpPostInput();updateFX(dt);hudFxUpdate(dt);
+        return;
+    }
     if (state == ST_PAUSE) {
         updatePause(dt);
         if (net.active()) {
@@ -690,10 +695,13 @@ void Game::updateWeapons(float dt) {
     }
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
-    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) {
+    if (!pvpEvolutionAllowedWeapon(curWeapon)) {
+        if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
+        else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
         curWeapon = 0; lastWeapon = 0; actQueue = ActionQueue();
         aiming = false; adsT = scopeFade = 0; vm.poseValid = false;
+        }
     }
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
@@ -840,6 +848,7 @@ void Game::updateWeapons(float dt) {
 // X quick menu (plan 1.6). Hold X: the strip opens on the current gun, wheel / W S / arrows move the highlight, releasing X equips it.
 // A short tap keeps it open: click or Enter equips, X again equips, Esc (WndProc) closes. The game keeps running, equipping is a normal switchWeapon.
 void Game::updateWeaponMenu(float dt) {
+    if(pvpEvolutionOn()){wpnMenuOpen=wpnMenuSticky=false;return;}
     if (state != ST_PLAY) { wpnMenuOpen = false; wpnMenuSticky = false; return; }
     const bool xDown = actDown(ACT_WEAPON_MENU), xPress = actPressed(ACT_WEAPON_MENU);
     if (!wpnMenuOpen) {
@@ -881,7 +890,8 @@ void Game::updateWeaponMenu(float dt) {
 void Game::tryFire() {
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
-    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) return;
+    if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
+    const int shotWeapon=curWeapon;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
 
@@ -958,7 +968,7 @@ void Game::tryFire() {
         if (playerHit) {
             end = ro + dir * pt;
             float dmg = def.damage * (phead ? def.headMul : 1.0f) * falloff(pt);
-            net.hitPlayer(pi, dmg, phead);
+            net.hitPlayer(pi, dmg, phead, false, shotWeapon);
             if(!pvpOn()) {
                 addImpact(end, normalize(ro - end), true);
                 hitmarker = 0.18f;
@@ -974,9 +984,9 @@ void Game::tryFire() {
             const bool heavyShot = curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
             float shotDmg = zbal::capBodyShot(hitDmg * gunDamageMul(), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
-            damageEnemy(enemies[ei], shotDmg, isHead, end);
+            damageEnemy(enemies[ei], shotDmg, isHead, end, false, shotWeapon);
             hfx.nextLimb = false;
-            if (curWeapon == 5 && !splashDone) {                                           // SPAS-12: splash on crowded close / mid targets
+            if (curWeapon == 5 && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
                 splashDone = true;
                 int crowd = 0;
                 for (auto& o : enemies) if (o.alive && length(o.pos - end) < 6.0f) crowd++;
@@ -1132,11 +1142,13 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
+    if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
 void Game::cycleGrenadeType() {
+    if(pvpEvolutionOn()){grenadeType=GT_DRONE;return;}
     grenadeType = (grenadeType + 1) % (pvpOn()?GT_COUNT:GT_DRONE);
     audio.play(SND_UI_HOVER, 0.35f);
     char b[48]; snprintf(b, sizeof b, "%s: %s (%d)",pvpOn()?"GADGET":"GRENADE",grenadeName(grenadeType),grenadeCount(grenadeType));
@@ -1271,7 +1283,7 @@ void Game::updateSmoke(float dt) {
 }
 
 void Game::detonateGrenade(Grenade& g) {
-    if(net.active() && !throwEffectsOnly){throwDetonate(g);return;}
+    if((net.active()||(pvpOn()&&!g.owner)) && !throwEffectsOnly){throwDetonate(g);return;}
     g.alive = false;
     if (g.owner == 1) { extern void enemyGrenadeDetonate(Game&, Grenade&); enemyGrenadeDetonate(*this, g); return; }   // soldier grenade (enemy_grenade.cpp)
     if (g.type == GT_FLASH) { flashBang(g.pos); return; }
@@ -1334,6 +1346,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
+    if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
@@ -1419,7 +1432,7 @@ void Game::meleeStrike() {
             pd = d; peer = np.id;
         }
         if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)) {
-            net.hitPlayer(peer, baseDmg * dmgMul, false);
+            net.hitPlayer(peer, baseDmg * dmgMul, false, false, katana?4:-2);
             audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
             if(!pvpOn()){hitmarker = 0.22f; hitmarkerHead = false;}
             if (katana) { katanaChain = (stage + 1) % 3; katanaChainT = 0.75f; }
@@ -1437,7 +1450,7 @@ void Game::meleeStrike() {
             float dmg = baseDmg * dmgMul * fall;
             const bool big = e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_HOST || (e.type == ET_BOSS && !e.zombie);
             if (katana && big) dmg *= 1.5f;                       // the blade is the answer to the big ones
-            damageEnemy(e, dmg * powerupDamageMul() * (katana ? upgDamageMul(4) : 1.0f), false, e.pos + Vec3(0, 1.2f, 0), true);
+            damageEnemy(e, dmg * powerupDamageMul() * (katana ? upgDamageMul(4) : 1.0f), false, e.pos + Vec3(0, 1.2f, 0), true, katana?4:-2);
             if (katana && stage == 2 && e.alive) {
                 e.hurtT = std::max(e.hurtT, 0.35f);               // finisher stagger
                 if (e.zKind == ZK_TANK && e.atkKind == 2) { e.atkKind = 3; e.atkT = 1.1f; e.tele = 0; }   // stop the charge
@@ -1908,7 +1921,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
         float d = length(e.pos - pos);
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
-            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0));
+            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?6:-2);
             if (e.alive) e.hurtT = std::max(e.hurtT, 0.5f);          // blast stagger (45% speed)
         }
     }
@@ -1933,7 +1946,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
 }
 
-void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee) {
+void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
     if(e.targetId==-77&&gameMode==MODE_PRACTICE&&!pvpOn()&&!net.active()) {
         if(!e.alive)return;
         dmg=enemyIncomingDamage(e,dmg,head,melee);e.health-=dmg;e.hitFlash=.12f;
@@ -1944,7 +1957,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         return; // Training never awards progression, kill rewards or loot.
     }
     if(e.pvpBotId&&pvpOn()) {
-        if(pvpDamage(pvpLocalId(),e.pvpBotId,dmg,head,cameraPos())){e.hitFlash=.12f;addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);}
+        if(pvpDamage(pvpLocalId(),e.pvpBotId,dmg,head,cameraPos(),weapon)){e.hitFlash=.12f;addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);}
         if(const auto* p=pvpm.find(e.pvpBotId)){e.health=p->health;e.alive=p->alive;}
         return;
     }
@@ -2093,16 +2106,19 @@ void Game::updateGrenadesStep(float dt) {
             if (!boom) {
                 for (auto& e : enemies) {
                     if (!e.alive) continue;
+                    if(e.pvpBotId&&e.pvpBotId==g.throwOwner)continue;
                     float sc = e.scale > 0.0f ? e.scale : 1.0f;                  // swept: the round covers up to ~1 m per frame at 58 m/s
                     float rr = 0.55f * sc;
                     if (segSegDist2(prev, g.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = g.pos; break; }
                 }
             }
+            if(!boom&&pvpOn()&&!net.active()&&g.throwOwner!=pvpLocalId()&&player.health>0)
+                if(segSegDist2(prev,g.pos,player.pos,player.pos+Vec3(0,1.8f,0))<.3f){boom=true;at=g.pos;}
             if(!boom && net.active())for(auto& p:net.players())if(p.alive && p.id!=g.throwOwner && net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
                 Vec3 base(p.x,p.y,p.z);if(segSegDist2(prev,g.pos,base,base+Vec3(0,1.8f,0))<.3f){boom=true;at=g.pos;break;}
             }
             if (boom && g.armDist > 0.0f && length(at - g.origin) < g.armDist) {
-                if(net.active()){g.pos=at;throwDetonate(g,true);continue;}
+                if(net.active()||pvpOn()){g.pos=at;throwDetonate(g,true);continue;}
                 // not armed yet (M320: 3 m): the round thumps off and does nothing
                 g.alive = false;
                 audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f);
@@ -2118,7 +2134,7 @@ void Game::updateGrenadesStep(float dt) {
                 continue;
             }
             if (boom || g.fuse <= 0.0f) {
-                if(net.active()){g.pos=boom?at:g.pos;throwDetonate(g);continue;}
+                if(net.active()||pvpOn()){g.pos=boom?at:g.pos;throwDetonate(g);continue;}
                 g.alive = false;
                 explodeIsLauncher = true;
                 explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
@@ -2222,6 +2238,7 @@ void Game::updateCasings(float dt) {
 }
 
 void Game::updatePickups(float dt) {
+    if(pvpEvolutionOn()){pickups.clear();return;}
     if(gameMode==MODE_EXTRACTION) { pickups.clear(); return; } // Campaign caches are authoritative and finite.
     for (auto& p : pickups) {
         p.life -= dt;

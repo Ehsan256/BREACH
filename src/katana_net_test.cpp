@@ -26,10 +26,10 @@ int runKatanaNetTests(Game&) {
             if(!player.local)net.m_peers.push_back(player.addr); // Authenticate the fixture through the real admission gate.
         }
         net.meleeCover=[&](int,int){return cover;};
-        net.hitGate=[&](int,int target,float,bool){applied.push_back(target);return false;};
+        net.hitGate=[&](int,int target,float,bool,int){applied.push_back(target);return false;};
     };
     auto report=[&](int victim,float now,bool cleave=true,int sourceLife=3,int targetLife=5,float damage=220,int head=0,bool spoof=false) {
-        char line[160];snprintf(line,sizeof line,"HP 2 %d %.1f %d 9 %d %d %d",victim,damage,head,sourceLife,targetLife,cleave?1:0);
+        char line[160];snprintf(line,sizeof line,"HP 2 %d %.1f %d 9 %d %d %d 4",victim,damage,head,sourceLife,targetLife,cleave?1:0);
         sockaddr_in sender=net.find(2)->addr;if(spoof)sender.sin_port=htons(31000);
         net.handle(line,sender,now);
     };

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "classic_dust2.h"
 #include "hud_layout.h"
 #include "models.h"
 #include "extraction_assets.h"
@@ -287,7 +288,7 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        hud.userScale = std::min(1.0f, g_set.hudScale); hud.userAlpha = g_set.hudOpacity;   // I6 (shrink: HUD::flush; grow: hud_layout.h ui boost)
+        hud.userScale = pvpOn()&&pvpm.over?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = pvpOn()&&pvpm.over?1.f:g_set.hudOpacity;   // Interactive results keep hit targets aligned at every HUD scale.
         g_hudBoost = g_set.hudScale > 1.0f ? g_set.hudScale : 1.0f;
         drawHUD(vp);
         if (state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
@@ -323,6 +324,9 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
+    skyShader.set1i("uClassic",dust2Active()?1:0);
+    skyShader.set1i("uClassicSky",0);
+    if(dust2Active()){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,dust2Sky().id);}
     glBindVertexArray(skyVao);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
     glBindVertexArray(0);
@@ -394,14 +398,16 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         if (!levelMeshes[i].indexCount) continue;
         glActiveTexture(GL_TEXTURE0);
         MatMaps& maps=(gameMode==MODE_EXTRACTION && (i==MAT_CONCRETE||i==MAT_METAL) && exMaterials[i==MAT_METAL?1:0].albedo.id)?exMaterials[i==MAT_METAL?1:0]:matMaps[i];
-        glBindTexture(GL_TEXTURE_2D, maps.albedo.id);
+        const bool classic=dust2Active();
+        sceneShader.set1i("uBakedMap",classic?1:0);
+        glBindTexture(GL_TEXTURE_2D,classic?dust2Atlas(i).id:maps.albedo.id);
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, maps.normal.id);
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, maps.rough.id);
         glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uUseTex", 1);
-        int hasMaps = (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
+        int hasMaps = !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
         sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
@@ -414,6 +420,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     glDepthFunc(GL_LESS);
+    sceneShader.set1i("uBakedMap",0);
     sceneSelect(lite ? 3 : 2);                    // actor variant for props / enemies / net players: skin + fabric break-up, no bump mapping
     sceneShader.use();
     sceneUploadFrame();
@@ -694,6 +701,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
+    if(pvpOn()&&pvpm.over){pvpDrawSummary();return;}
     if (state == ST_PAUSE && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
@@ -841,7 +849,8 @@ void Game::drawHUD(const Mat4& vp) {
         // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
         const HudRect& SL = HL[HE_SLOTS];
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / (STANDARD_WEAPON_COUNT+1);
-        for (int row=0;row<=STANDARD_WEAPON_COUNT;row++) {
+        if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
+        for (int row=0;!pvpEvolutionOn()&&row<=STANDARD_WEAPON_COUNT;row++) {
             int i=operatorWeaponRow(row,g_set.skin);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -883,7 +892,7 @@ void Game::drawHUD(const Mat4& vp) {
             }
             hud.text(fontBig, axx, A.y + 38 * ui, ms, magCol, mags);
             hud.text(fontSmall, axx + mw + 6 * ui, A.y + 70 * ui, rs, C_DIM, rest);
-            if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, "OUT OF AMMO - FIND SUPPLIES");
+            if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, pvpEvolutionOn()?"OUT OF AMMO - RESUPPLY ON RESPAWN":"OUT OF AMMO - FIND SUPPLIES");
         }
         if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading) {
             char upTxt[48];
@@ -898,11 +907,12 @@ void Game::drawHUD(const Mat4& vp) {
 
         // PvP adds the single-charge drone beside the three existing throwables.
         const HudRect& G = HL[HE_GRENADE];
-        const int gadgetCount=pvpOn()?GT_COUNT:3;
-        T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
+        const int gadgetCount=pvpEvolutionOn()?1:pvpOn()?GT_COUNT:3;
+        T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
-        for (int t = 0; t < gadgetCount; t++) {
-            float x = G.x + t * (gcw + 6 * ui);
+        for (int slot = 0; slot < gadgetCount; slot++) {
+            int t=pvpEvolutionOn()?GT_DRONE:slot;
+            float x = G.x + slot * (gcw + 6 * ui);
             bool sel = t == grenadeType;
             int n = grenadeCount(t);
             hud.rect(x, cy0, gcw, ch, sel ? Vec4(0.10f, 0.14f, 0.09f, 0.82f) : C_PANEL);
@@ -996,6 +1006,7 @@ void Game::drawHUD(const Mat4& vp) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" DRONE   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);
@@ -1112,6 +1123,12 @@ void Game::drawMinimap() {
         hud.rect(mx, my + ms*i/4, ms, 1, {.4f,.6f,.52f,.13f});
     }
 
+    if(dust2Active()&&dust2Radar().id) {
+        Vec2 a=M(bounds.minX,bounds.minZ),b=M(bounds.maxX,bounds.maxZ);
+        hud.setTextureRGBA(dust2Radar().id);
+        hud.rectTex(a.x,a.y,b.x-a.x,b.y-a.y,0,0,1,1,{1,1,1,.65f});
+        hud.flush();hud.setTexture(0);
+    }
     for (auto& b : colliders) {
         Vec3 s = b.size();
         if (s.x * s.z < 1.2f) continue;

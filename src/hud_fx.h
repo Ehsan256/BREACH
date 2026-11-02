@@ -60,6 +60,7 @@ struct HfxSummary {                // end-of-wave card
 
 struct HudFx {
     PvpKillFeedback pvpKill;
+    PvpMedalFeedback pvpMedals;
     std::vector<HfxDmgNum> nums;
     std::vector<HfxKillEntry> killFeed; // newest first, max 5
     std::vector<HfxBanner> banners;

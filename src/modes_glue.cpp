@@ -11,12 +11,13 @@
 
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
-float Game::modesReloadMul() const { return gameMode!=MODE_EXTRACTION && pvpm.active ? 1.0f / perkReloadScale(perk) : 1.0f; }
-float Game::modesSprintMul() const { return pvpm.active ? perkSprintScale(perk) : 1.0f; }
-float Game::modesRegenMul() const { return pvpm.active ? perkRegenScale(perk) : 1.0f; }
-float Game::modesStepMul() const { return pvpm.active ? perkStepScale(perk) : 1.0f; }
+float Game::modesReloadMul() const { return gameMode!=MODE_EXTRACTION && pvpm.active && !pvpEvolutionOn() ? 1.0f / perkReloadScale(perk) : 1.0f; }
+float Game::modesSprintMul() const { return pvpm.active && !pvpEvolutionOn() ? perkSprintScale(perk) : 1.0f; }
+float Game::modesRegenMul() const { return pvpm.active && !pvpEvolutionOn() ? perkRegenScale(perk) : 1.0f; }
+float Game::modesStepMul() const { return pvpm.active && !pvpEvolutionOn() ? perkStepScale(perk) : 1.0f; }
 
 void Game::modesScavenge() {
+    if(pvpEvolutionOn())return;
     if(gameMode==MODE_EXTRACTION)return;
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;
@@ -161,6 +162,7 @@ void Game::modesDrawHud() {
         C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
     // streak / perk column under the minimap (powerups zone)
+    if(pvpEvolutionOn())return;
     float px = HL[HE_POWERUPS].x, py = HL[HE_POWERUPS].y;
     float y = py;
     if (perk > 0) { hud.text(fontSmall, px, y, 0.4f * ui, dim, std::string("PERK  ") + PERK_NAMES[perk]); y += 14.0f * ui; }

@@ -15,7 +15,7 @@ void Game::startPvpBots() {
         const int id=20+i;auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
         if(rs.spawn.index<0){pvpm.find(id)->present=false;continue;}
         Enemy e;e.pvpBotId=id;e.pvpBotLife=pvpm.find(id)->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-        e.operatorId=i%SKIN_COUNT;e.operatorWeapon=weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+        e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpEvolutionWeapon(0):weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
         e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f;
         enemies.push_back(e);auto& w=pvpBotWeapons[id];w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
     }
@@ -26,10 +26,15 @@ void Game::updatePvpBots(float dt) {
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
-        auto& w=pvpBotWeapons[bot->id];const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
+        auto& w=pvpBotWeapons[bot->id];
+        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpEvolutionWeapon(bot->evolutionStage)){
+            e.operatorWeapon=pvpEvolutionWeapon(bot->evolutionStage);w=WeaponState();
+            w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
+        }
+        const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
         if(e.pvpBotLife!=bot->life) {
             e.pvpBotLife=bot->life;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
-            e.yaw=0;w=WeaponState();w.mag=def.magSize;w.reserve=1000;e.reaction=.4f;
+            e.yaw=0;w=WeaponState();w.mag=def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;
         }
         if(!e.alive||pvpm.over){e.vel={};continue;}
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
@@ -70,15 +75,15 @@ void Game::updatePvpBots(float dt) {
             const auto& spawns=pvpm.rules->ffa;
             if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
         }
-        float speed=bot->health<30?2.6f:3.4f;
-        if(target&&nearest<8&&!objective) {
+        float speed=def.kind==1?6.2f:bot->health<30?2.6f:3.4f;
+        if(target&&nearest<8&&!objective&&def.kind!=1) {
             Vec3 away=e.pos-target->pos;away.y=0;
             if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
         }
-        bool shouldMove=!target||objective||nearest>14||nearest<7;
+        bool shouldMove=!target||objective||nearest>14||nearest<7||def.kind==1;
         // Pickup/interaction radii are smaller than a combat stopping distance.
         // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
-        float stop=objective?1.1f:1.6f;
+        float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if(pvpm.mode==PVP_SND&&objective)stop=.85f;
         if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f))aiMoveTo(e,goal,speed,dt,stop);else aiAccelerate(e,{},dt);
@@ -91,6 +96,19 @@ void Game::updatePvpBots(float dt) {
         w.cooldown=std::max(0.f,w.cooldown-dt);
         if(w.reloading)reloadAdvance(w,wi,dt);
         e.reaction=std::max(0.f,e.reaction-dt);
+        if(def.kind==1){
+            if(e.attackT>0){
+                float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
+                if(before>.25f&&e.attackT<=.25f&&target&&nearest<3.1f&&lineOfSight(e.pos+Vec3(0,1.2f,0),target->pos+Vec3(0,1.2f,0)))
+                    pvpDamage(bot->id,target->id,85,false,e.pos,wi);
+            }
+            if(target&&nearest<3.1f&&e.reaction<=0&&w.cooldown<=0){
+                pvpm.noteFire(bot->id,false,false);e.attackT=.5f;w.cooldown=.7f;
+                audio.playAt(SND_KNIFE,e.pos,cameraPos(),cameraRight(),.5f);
+            }
+            e.presentation.flags=e.attackT>0?WP_MELEE:0;e.presentation.actionU=(int)(1000*(1-e.attackT/.5f));
+            continue;
+        }
         if(target&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
@@ -99,10 +117,17 @@ void Game::updatePvpBots(float dt) {
                 float chance=clampf((.65f+.06f*(int)difficulty)/(1+nearest*.035f),.15f,.85f);
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
-                addTracer(from,to);SoundId sound=wi==1||wi==9?SND_PISTOL:wi==5?SND_SHOTGUN:wi==7?SND_SMG:SND_RIFLE;
+                if(def.kind==2){
+                    Grenade round;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
+                    round.radius=7.2f;round.dmg=252;round.selfDmg=150*(58.f/165.f);round.fuse=4;
+                    round.throwOwner=bot->id;round.throwTeam=bot->team;
+                    round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
+                    grenadesList.push_back(round);
+                }else addTracer(from,to);
+                SoundId sound=wi==1||wi==9?SND_PISTOL:wi==5||wi==W_THUNDER?SND_SHOTGUN:wi==7?SND_SMG:SND_RIFLE;
                 audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
-                if(hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
-                    if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos))bot->hits++;}
+                if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
+                    if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;}
             }
         }
         e.presentation.flags=(target?WP_AIM:0)|(w.reloading?WP_RELOAD:0)|(w.rl.empty?WP_EMPTY:0)|(w.cooldown>0?WP_FIRE:0);

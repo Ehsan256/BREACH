@@ -1,6 +1,7 @@
 // Opt-in native capture fixture: a real local UDP opponent uses normal weapons,
 // authoritative damage and respawn. No HUD events or kill counters are inserted.
 #include "game.h"
+#include "classic_dust2.h"
 #include <cmath>
 #include <cstdlib>
 #include <memory>
@@ -12,12 +13,14 @@ void pvpNativeProbe(Game& game,float dt) {
     const char* request=std::getenv("MW4_PVP_PROBE");
     if(!request||!*request||!game.demo||game.shotPath.empty())return;
     static std::unique_ptr<Game> peer;
+    static std::unique_ptr<Game> helper;
+    static PvpRules resultsRules;
     static std::string mode;
     static Vec3 localPos,remotePos;
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -29,31 +32,60 @@ void pvpNativeProbe(Game& game,float dt) {
         for(int cover=0;cover<(distant?2:1)&&!lane;cover++)
         for(int z=-12;z<=20&&!lane;z+=4)for(int x=-20;x<=20&&!lane;x+=4) {
             Vec3 p(float(x),0,float(z)),q=p+Vec3(0,0,-separation);
+            if(dust2Active()) {
+                std::vector<float> floors;dust2Floors(p.x,p.z,floors);if(floors.empty())continue;
+                p.y=floors.front();q.y=game.groundHeightAt(q.x,q.z,.4f,p.y,0);
+                if(std::fabs(p.y-q.y)>.08f)continue;
+            }
+            const Vec3 supportPos=p+Vec3(2,0,0);
+            if((mode=="assist"||mode=="results")&&(game.circleBlocked(supportPos.x,supportPos.z,supportPos.y,.4f,1.9f,0)||!game.lineOfSight(supportPos+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0))))continue;
             if(q.x<game.bounds.minX+2||q.x>game.bounds.maxX-2||q.z<game.bounds.minZ+2||q.z>game.bounds.maxZ-2)continue;
-            if(!game.circleBlocked(p.x,p.z,0,.4f,1.9f,0)&&!game.circleBlocked(q.x,q.z,0,.4f,1.9f,0)&&
+            if(!game.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!game.circleBlocked(q.x,q.z,q.y,.4f,1.9f,0)&&
                (cover||game.lineOfSight(p+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0)))){localPos=p;remotePos=q;lane=true;}
         }
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
-        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(PVP_TDM)) {
+        game.net.setPreferredTeam(0);
+        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
             logLine("[pvp-probe] unable to start loopback host");return;
         }
         peer=std::make_unique<Game>();peer->mapIndex=game.mapIndex;peer->gameMode=MODE_PRACTICE;
         peer->buildLevel();peer->resetGame();peer->state=ST_PLAY;peer->hostilesEnabled=false;
         peer->playerName="BRAVO";peer->demo=false;peer->clearGameplayInput();
-        peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
+        peer->net.setPreferredTeam(1);peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
+        if(mode=="results"||mode=="assist") {
+            helper=std::make_unique<Game>();helper->mapIndex=game.mapIndex;helper->gameMode=MODE_PRACTICE;
+            helper->buildLevel();helper->resetGame();helper->state=ST_PLAY;helper->hostilesEnabled=false;
+            helper->playerName="SCOUT";helper->net.setPreferredTeam(0);helper->net.beginJoin(25972,"127.0.0.1","SCOUT");
+            if(mode=="results"){resultsRules=*game.pvpm.rules;resultsRules.scoreLimit[PVP_TDM]=1;game.pvpm.rules=&resultsRules;}
+        }
         logLine("[pvp-probe] mode=%s; real UDP peer joining; screenshot frame=%d",mode.c_str(),game.shotFrame);
     }
     if(!peer)return;
     peer->frameTime=dt;peer->update(dt);
+    if(helper){helper->frameTime=dt;helper->update(dt);if(!helper->pvpOn()||helper->pvpAppliedLife<=0)return;}
     if(peer->net.status()!=NET_READY||!peer->pvpOn())return;
     if(!begun) {
         begun=true;
         game.player.pos=localPos;peer->player.pos=remotePos;
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
         game.player.vel=peer->player.vel={};
+        if(helper){helper->player.pos=localPos+Vec3(2,0,0);helper->player.pitch=0;helper->player.vel={};}
         logLine("[pvp-probe] real opponent ready id=%d team=%d",peer->net.myId(),peer->net.myTeam());
+    }
+    if(helper) {
+        if(!droneReleased&&game.frameNo>=game.shotFrame-145){game.grenadeType=GT_DRONE;game.throwGrenade();droneReleased=true;}
+        if(!fired&&game.frameNo>=game.shotFrame-85&&!game.pvpm.over) {
+            game.player.yaw=0;game.player.pitch=0;game.weapons[0].cooldown=0;int magazine=game.weapons[0].mag;game.tryFire();fired=game.weapons[0].mag<magazine;
+        }
+        if(fired&&game.frameNo>=game.shotFrame-60&&peer->state==ST_PLAY&&!game.pvpm.over) {
+            const Vec3 direction=peer->player.pos-helper->player.pos;
+            helper->aiming=true;helper->adsT=1;helper->player.yaw=std::atan2(-direction.x,-direction.z);helper->player.pitch=0;helper->tryFire();
+        }
+        if(game.pvpPost.open&&game.pvpPost.age>.6f&&game.pvpPost.request==0){game.pvpPostAction(1,1);game.pvpPostAction(0,1);}
+        if(!logged&&game.frameNo>=game.shotFrame-1){logged=true;const auto* p=game.pvpm.find(game.pvpLocalId());logLine("[social-probe] mode=%s realShot=%d kills=%d assists=%d recon=%d result=%d connected=%d",mode.c_str(),fired?1:0,p?p->kills:0,p?p->teamwork.assists:0,p?p->teamwork.recon:0,game.pvpm.over?1:0,game.net.peerCount());}
+        return;
     }
     if(mode=="weapon") {
         const char* selected=getenv("MW4_REMOTE_WEAPON");int wi=clampInt(selected?atoi(selected):0,0,WEAPON_COUNT-1);
@@ -84,10 +116,10 @@ void pvpNativeProbe(Game& game,float dt) {
         return;
     }
     const bool radarMode=mode=="radar"||mode=="radar-near"||mode=="radar-far";
-    const bool viewingOpponent=mode=="kill"||radarMode;
+    const bool viewingOpponent=mode=="kill"||mode=="evolution"||radarMode;
     Game& shooter=viewingOpponent?game:*peer;
     Game& victim=viewingOpponent?*peer:game;
-    int lead=mode=="kill"?48:mode=="dead"?65:190;
+    int lead=mode=="kill"||mode=="evolution"?48:mode=="dead"?65:190;
     int beginFrame=std::max(90,game.shotFrame-lead);
     if(!radarMode&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
         // Keep the two real operators facing one another during the exchange.
@@ -103,5 +135,6 @@ void pvpNativeProbe(Game& game,float dt) {
         logLine("[pvp-probe] result mode=%s fired=%d died=%d victimState=%d health=%.1f deathTime=%.2f kills=%d confirmation=%d separation=%.2f",
             mode.c_str(),fired?1:0,wasDead?1:0,victim.state,victim.player.health,victim.player.deathTimer,
             stats?stats->kills:-1,shooter.hfx.pvpKill.newest,length(peer->player.pos-game.player.pos));
+        if(mode=="evolution")logLine("[pvp-probe] evolution stage=%d weapon=%d promotionVisible=%d",stats?stats->evolutionStage:-1,shooter.curWeapon,shooter.evolutionPromoteT>shooter.gameTime);
     }
 }

@@ -321,7 +321,7 @@ int runPvpTests(Game& g) {
         PvpSummary s = m.summary();
         const PvpRow* ace = nullptr; for (auto& row : s.rows) if (row.id == 1) ace = &row;
         report("summary: accuracy / headshot % / damage", ace && ace->accuracy == 60 && ace->headshotPct == 50 && ace->damage == 520);
-        report("summary: winning side first, MVP is the best winner", s.winnerTeam == 0 && s.rows[0].winnerSide && s.mvpId == 1 && ace->mvp && s.headline == "ALPHA WINS", s.headline.c_str());
+        report("summary: winning side first, MVP is the best winner", s.winnerTeam == 0 && s.rows[0].winnerSide && s.mvpId == 1 && ace->mvp && s.headline == "BLUE WINS", s.headline.c_str());
         bool oneMvp = 0; int nm = 0; for (auto& row : s.rows) nm += row.mvp ? 1 : 0; oneMvp = nm == 1;
         report("summary: exactly one MVP", oneMvp);
         report("summary: players with no shots show no accuracy", s.rows.back().accuracy == -1);
@@ -352,7 +352,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 15 (revisioned drone charges; older peers refused)", NET_PROTO == 15);
+        report("NET_PROTO is 17 (teamwork and rematches; older peers refused)", NET_PROTO == 17);
     }
 
     // ---- real engine line of sight (map 0 geometry)
@@ -444,6 +444,9 @@ int runPvpTests(Game& g) {
     report("PvP lifecycle and sender authority regressions",runPvpLifecycleTests(g)==0);
     report("PvP authoritative health regressions",runPvpHealthTests(g)==0);
     report("PvP recon drone and frag regressions",runPvpDroneTests(g)==0);
+    report("Evolution ladder and match counter reset regressions",runPvpEvolutionTests(g)==0);
+    report("PvP teamwork credit and medal regressions",runPvpTeamworkTests(g)==0);
+    report("PvP results and rematch regressions",runPvpPostMatchTests(g)==0);
     logLine("[pvptest] ---- %d pass, %d fail ----", s_pass, s_fail);
     return s_fail;
 }
