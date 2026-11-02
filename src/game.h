@@ -24,6 +24,7 @@
 #include "extraction_director.h"
 #include "extraction_effects.h"
 #include "experience.h"
+#include "air_support.h"
 
 #include <windows.h>
 #include <string>
@@ -437,6 +438,7 @@ struct ViewmodelState {
 static inline float adsCurve(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3.0f - 2.0f * t); }
 
 struct Grenade {
+    int airLife=0;
     int throwId=0,throwOwner=0,throwTeam=-1,requestId=0,throwSeq=0;
     bool mirror=false;
     float netAge=0;
@@ -508,6 +510,8 @@ int netxVoiceChannel();
 
 class Game {
     friend int runWorldWarTests(Game&);
+    friend int runAirSupportTests(Game&);
+    friend int runAirSupportNetTests(Game&);
     friend int runWorldWarNetTests(Game&);
     friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
@@ -552,6 +556,20 @@ private:
     std::map<int,Enemy> remoteAnimations;
     unsigned remoteGeneration=0;
     void throwReset();
+    AirSupport air;
+    bool airAvailable() const;
+    int airLife(int owner) const;
+    bool airReserve(int owner,int life);
+    void airBegin(const Grenade& g,float age=0);
+    void airUpdate(float dt);
+    void airDamage(AirStrike& strike);
+    bool airExposed(const AirStrike& strike,const Vec3& feet) const;
+    void airSync(bool reliable);
+    bool airRead(const std::string& line);
+    void airDrawWorld();
+    void airDrawHud(const Mat4& vp);
+    int gadgetSlot(int slot) const;
+    int gadgetSlots() const;
     void throwSubmit(Grenade& g);
     void throwPump();
     void throwSyncState(float dt);

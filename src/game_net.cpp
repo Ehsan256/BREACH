@@ -31,6 +31,7 @@ void Game::respawnPlayer() {
         for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
     }
     player.health = 100;
+    air.charges=pvpEvolutionOn()?0:1;
     katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
     spawnShield = 5.0f;
     player.armor = 0;

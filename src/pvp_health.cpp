@@ -38,7 +38,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpEvolutionWeapon(shooter->evolutionStage))return false;
     }
-    const float soaked=std::min(target->armor,damage*ARMOR_ABSORB);
+    const float soaked=weapon==AIR_WEAPON?0.f:std::min(target->armor,damage*ARMOR_ABSORB);
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
     target->lastDamage=0;

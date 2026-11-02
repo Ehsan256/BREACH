@@ -12,7 +12,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 18;     // WWII mode, faction weapon IDs and expanded upgrade table.
+static const int NET_PROTO = 19;     // Air-support marker life tokens and authoritative strike snapshots.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -189,6 +189,7 @@ public:
     void hitBot(int botId, float dmg, bool head, bool cleave=false);
     bool katanaBotAccept(int shooter,int botId,const Vec3& position,float damage);
     NetPlayer* findById(int id) { return find(id); }
+    const NetPlayer* findById(int id) const { for(const auto& p:m_players)if(p.id==id)return &p;return nullptr; }
     void hitPlayer(int targetId, float dmg, bool head, bool cleave=false, int weapon=-1);
     std::function<bool(int shooter,int target)> meleeCover; // host Game checks actual solid cover before katana damage
     std::function<bool(int,float,float,float)> damageAuthority; // optional mode-owned health resolution

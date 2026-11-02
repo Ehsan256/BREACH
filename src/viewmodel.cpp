@@ -1594,7 +1594,8 @@ void Game::drawViewmodel(const Mat4& proj) {
                 gb.addBox(Vec3(0.030f, 0.012f, 0), Vec3(0.006f, 0.060f, 0.014f), Vec3(0.35f, 0.33f, 0.25f));
                 gm = gb.build();
             }
-            drawPart(gm, DV * g_grenM, texWhite.id, 0.45f);
+            if(grenadeType==GT_AIR){static Mesh marker;if(!marker.indexCount){MeshBuilder b;buildAirMarker(b);marker=b.build();}drawPart(marker,DV*g_grenM,texWhite.id,.55f);}
+            else drawPart(gm, DV * g_grenM, texWhite.id, 0.45f);
         }
     }
     if(g_droneOn) {

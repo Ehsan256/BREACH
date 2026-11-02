@@ -4,11 +4,11 @@ World War 2 is a separate team PvP ruleset. Blue is **Allies**, red is **Axis**.
 
 ## Playing
 
-Choose **WORLD WAR 2** from the main menu. This selects **Saint-Martin 1944** and opens multiplayer setup. Select **YOUR TEAM**, then host or join. The lobby browser labels the factions for a selected WWII lobby. Everyone must use the updated build (network protocol 18).
+Choose **WORLD WAR 2** from the main menu. This selects **Saint-Martin 1944** and opens multiplayer setup. Select **YOUR TEAM**, then host or join. The lobby browser labels the factions for a selected WWII lobby. Everyone must use the updated build (network protocol 19).
 
 For offline play, choose **PLAY**, select **DEATHMATCH**, set **PVP MODE** to **WORLD WAR 2**, choose a faction and enable offline bots. The mode can also run on other registered PvP arenas.
 
-Each life receives all three faction weapons. Use **1 / 2 / 3**, **Q**, the mouse wheel or **X** to switch. Each life also receives two frag grenades and one smoke grenade; **Y** cycles them and **G** throws. Quick melee remains on **V**. Modern attachments, operator signature weapons, drones, flashbangs, perks and killstreak equipment are disabled in this mode.
+Each life receives all three faction weapons. Use **1 / 2 / 3**, **Q**, the mouse wheel or **X** to switch. Each life also receives two frag grenades, one smoke grenade and one air-support marker; **Y** cycles them and **G** throws. Quick melee remains on **V**. Modern attachments, operator signature weapons, drones, flashbangs, perks and killstreak equipment are disabled in this mode.
 
 | Slot | Allies | Axis | Magazine / reserve on spawn |
 |---|---|---|---|

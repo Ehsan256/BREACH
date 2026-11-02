@@ -539,6 +539,7 @@ bool Game::pvpStart(int mode) {
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
     pvpSeenSnapshot=-1; pvpSeenKills.clear(); hfx.pvpKill.reset();
     pvpDroneReset();
+    throwReset();grenadesList.clear();
     // A new host epoch is also a new scoreboard. Clients can adopt it without
     // resetGame(), so clear all match-local counters here, including Net caches.
     netKills=netDeaths=kills=headshots=score=0;
@@ -580,6 +581,7 @@ void Game::pvpStop() {
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
+    air=AirSupport();
     worldWarLoadout();
     pvpPost=PvpPostMatch();hfx.pvpMedals=PvpMedalFeedback();
     net.hitGate = nullptr;

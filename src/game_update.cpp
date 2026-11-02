@@ -335,6 +335,7 @@ void Game::update(float dt) {
             if (net.isHost()) netSendBots();
             else syncNetBots();
         }
+        if(!net.active()&&pvpOn())updateGrenades(dt);
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
@@ -1152,13 +1153,13 @@ int Game::grenadeCount(int type) const {
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
+    if(type==GT_AIR)return airAvailable()?air.charges:0;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
 void Game::cycleGrenadeType() {
-    if(worldWarOn()){grenadeType=grenadeType==GT_FRAG?GT_SMOKE:GT_FRAG;return;}
-    if(pvpEvolutionOn()){grenadeType=GT_DRONE;return;}
-    grenadeType = (grenadeType + 1) % (pvpOn()?GT_COUNT:GT_DRONE);
+    int slot=0;for(int i=0;i<gadgetSlots();i++)if(gadgetSlot(i)==grenadeType){slot=(i+1)%gadgetSlots();break;}
+    grenadeType=gadgetSlot(slot);
     audio.play(SND_UI_HOVER, 0.35f);
     char b[48]; snprintf(b, sizeof b, "%s: %s (%d)",pvpOn()?"GADGET":"GRENADE",grenadeName(grenadeType),grenadeCount(grenadeType));
     addFeed(b, Vec3(0.75f, 0.9f, 0.7f));
@@ -1170,12 +1171,14 @@ void Game::throwGrenade() {
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
     if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
     if(type==GT_DRONE){pvpDroneRelease();return;}
+    const int caller=net.active()?net.myId():pvpOn()?pvpLocalId():1;
+    if(type==GT_AIR&&(!net.active()||net.isHost())&&!airReserve(caller,airLife(caller)))return;
     cancelReload();
-    if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else grenades--;
+    if(type==GT_AIR)air.charges--; else if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else grenades--;
     throwTimer = 0.62f;
     Grenade g;
     grenadeThrowInit(g.pos, g.vel);
-    g.type = type;
+    g.type = type;g.airLife=type==GT_AIR?airLife(caller):0;
     g.fuse = grenadeFuseAfterCook(type, cookT);    // a cooked frag has less fuse left; 0 = it goes off in the hand
     if (g.fuse <= 0.0f) { g.fuse = 0.001f; g.vel = player.vel * 0.35f; }
     if (type == GT_FRAG) {
@@ -1294,6 +1297,7 @@ void Game::updateSmoke(float dt) {
 void Game::detonateGrenade(Grenade& g) {
     if((net.active()||(pvpOn()&&!g.owner)) && !throwEffectsOnly){throwDetonate(g);return;}
     g.alive = false;
+    if(g.type==GT_AIR){airBegin(g);return;}
     if (g.owner == 1) { extern void enemyGrenadeDetonate(Game&, Grenade&); enemyGrenadeDetonate(*this, g); return; }   // soldier grenade (enemy_grenade.cpp)
     if (g.type == GT_FLASH) { flashBang(g.pos); return; }
     if (g.type == GT_SMOKE) {
@@ -2198,7 +2202,7 @@ void Game::updateGrenadesStep(float dt) {
             }
         }
 
-        if (g.fuse <= 0) {
+        if (g.fuse <= 0 && (g.type!=GT_AIR || g.pos.y<=floorY+.20f || g.fuse< -5.f)) {
             g.alive = false;
             detonateGrenade(g);                      // frag explodes, flash blinds, smoke deploys (B10)
         }
