@@ -193,9 +193,11 @@ Tune tuneFor(int w) {
     else if (w == W_SANDSTORM) t = {Vec3(.38f,-.35f,-.74f),Vec3(0,-.1326f,.110f),.78f,.27f,-.04f,0};
     if(isWorldWarWeapon(w)) {
         bool pistol=w==W_M1911||w==W_P38;
-        float sightY=w==W_KAR98?.070f:.079f;
-        t=pistol?Tune{Vec3(.27f,-.285f,-.47f),Vec3(0,-.0705f,-.15f),1,.20f,-.02f,0}:
-            Tune{Vec3(.34f,-.32f,-.62f),Vec3(0,-sightY*.88f,.16f),.88f,.27f,-.035f,0};
+        const auto sight=worldWarSight(w);
+        float scale=pistol?1.f:.88f;
+        Vec3 ads(0,-sight.height*scale,-sight.eyeRelief-sight.rearZ*scale);
+        t=pistol?Tune{Vec3(.27f,-.285f,-.47f),ads,scale,.20f,-.02f,0}:
+            Tune{Vec3(.34f,-.32f,-.62f),ads,scale,.27f,-.035f,0};
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == 4) t.hip.z += 0.05f;
@@ -334,7 +336,8 @@ const Geo& geoFor(int w) {
             g[w].gripL=pistol?g[1].gripL:Vec3(0,-.025f,w==W_MP40?-.67f:-.83f);
             g[w].eject=pistol?g[1].eject:Vec3(.04f,.035f,-.52f);
             g[w].seat=pistol?g[1].seat:Vec3(0,-.15f,w==W_MP40?-.70f:-.67f);
-            g[w].grabP=g[w].seat;g[w].chargeP={-.060f,.030f,-.49f};
+            g[w].grabP=g[w].seat;
+            g[w].chargeP=w==W_THOMPSON?Vec3(.060f,.010f,-.57f):w==W_GARAND?Vec3(.048f,.020f,-.48f):Vec3(-.056f,.020f,-.50f);
             g[w].slideTravel=pistol?.043f:0;
             g[w].slideP=g[1].slideP;
             if(w==W_GARAND||w==W_KAR98){
@@ -384,7 +387,7 @@ Track buildTrack(int wi, bool empty) {
 
     if(wi==W_GARAND||wi==W_KAR98) {
         // Clip held above the open receiver, rounds pressed down, bolt returned.
-        Vec3 feed=G.grabP,bolt(.075f,-.016f,-.49f);
+        Vec3 feed=G.grabP,bolt=wi==W_GARAND?G.chargeP:Vec3(.075f,-.016f,-.49f);
         add(K(RP_MAG_OUT,0));
         add(K(RP_MAG_OUT,.45f).gr(.05f,-.08f,.12f).h(bolt).b(0,1));
         add(K(RP_MAG_OUT,1).gr(.06f,-.10f,.16f).h(bolt+Vec3(0,0,.10f)).b(1,1));
@@ -984,6 +987,11 @@ void Game::updateViewmodel(float dtIn) {
         const VmPresetDef& pr = vmPresetDef(g_set.vmPreset);
         tune.hip += Vec3(pr.dx + g_set.vmOffX, pr.dy + g_set.vmOffY, pr.dz + g_set.vmOffZ);
         tune.scale *= pr.scale;
+        if(isWorldWarWeapon(wi)) {
+            const auto sight=worldWarSight(wi);
+            tune.ads.y=-sight.height*tune.scale;
+            tune.ads.z=-sight.eyeRelief-sight.rearZ*tune.scale;
+        }
         // the projection keeps a fixed vertical FOV, so the same view-space x lands at a different screen fraction per aspect ratio:
         // scale the hip x with the aspect (16:9 = 1) and keep the gun at the same place across 4:3, 16:10 and 21:9
         float asp = height > 0 ? (float)width / (float)height : 16.0f / 9.0f;
@@ -1604,8 +1612,9 @@ void Game::drawViewmodel(const Mat4& proj) {
     }
     drawAttachments(model);              // rail optic / suppressor can (WeaponState attachments)
     vmShader.set3f("uBaseColor", gunTint);
-    vmShader.set1f("uMetal", 0.0f);     // hands, mag: no fake metal reflection
+    vmShader.set1f("uMetal", isWorldWarWeapon(wi)?slotMetal[VMM_BLACK]:0.0f);
     if (vm.drawMag) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, pistolMagN);
+    vmShader.set1f("uMetal",0.0f);
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
     if (vm.knifeVis > 0.0f) {

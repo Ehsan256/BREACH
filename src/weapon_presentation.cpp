@@ -16,10 +16,20 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
         {{4,.40f,.60f},{2,.78f,0},{0,.55f,.25f}},{{0,.48f,.50f},{2,.80f,0},{0,.55f,.25f}},
         {{5,.37f,.55f},{2,.78f,0},{0,.55f,.25f}},{{4,.44f,.55f},{2,.78f,0},{0,.50f,.35f}}
     };
-    static Texture tex[8],normal[8];static bool built[8]={};
+    static Texture tex[13],normal[13];static bool built[13]={};
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
     Def d=table[weapon][slot];
-    if(isWorldWarWeapon(weapon))d=slot==1?Def{6,.50f,0}:Def{5,.43f,.60f};
+    if(isWorldWarWeapon(weapon)) {
+        static const Def period[WW2_WEAPON_COUNT][3]={
+            {{12,.62f,.42f},{8,.66f,0},{12,.65f,.40f}}, // Garand: phosphate steel / oiled walnut
+            {{12,.53f,.55f},{8,.60f,0},{5,.55f,.55f}},  // Thompson: worn steel / dark walnut
+            {{12,.56f,.50f},{11,.72f,0},{5,.50f,.55f}}, // M1911: parkerized / checkered walnut
+            {{5,.43f,.65f},{9,.63f,0},{5,.49f,.60f}},   // Kar98: blued steel / laminated stock
+            {{5,.52f,.58f},{10,.66f,0},{5,.57f,.50f}},  // MP40: blued steel / brown phenolic furniture
+            {{5,.42f,.65f},{10,.68f,0},{5,.50f,.55f}}   // P38: blued steel / ribbed phenolic grips
+        };
+        d=period[weapon-W_GARAND][slot];
+    }
     if(action&&weapon==9)d={1,.22f,.85f};
     if(!built[d.kind]){tex[d.kind]=genGunMaps(d.kind,512,&normal[d.kind]);built[d.kind]=true;}
     return {tex[d.kind].id,normal[d.kind].id,d.rough,d.metal};

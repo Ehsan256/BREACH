@@ -24,7 +24,11 @@ The Garand trades rapid follow-up shots for a smaller magazine. The Kar98k has h
 
 Six original 3D weapon meshes have separate moving actions and reload components: wood stocks, steel receivers, iron sights, magazines, rifle clips, pistol slides and the Kar98k bolt. Reloads use the existing animation/event and ammunition system. The Garand plays a metallic ping after its last round. Gunfire reuses existing audio samples with weapon-specific mixes.
 
-Allied khaki/olive and Axis field-grey uniforms have different helmets, tunics, webbing, ammunition pouches, boots and first-person sleeves. They reuse the existing anatomical head and limb assets and articulated animation system. Uniforms are selected by the authoritative faction, independent of the player's modern operator setting. The period meshes are authored in `models_world_war.cpp`; existing asset credits remain in `CREDITS.md`. This is a WWII-themed game mode, not an exact equipment or ballistics simulation.
+The weapon polish replaces the rounded placeholder receivers with machined planes, open muzzle bores, separate controls and barrel bands. The Garand has a double-stack en-bloc clip, the Kar98k a five-round stripper clip and bent bolt, the Thompson a side charging handle, and the MP40 a tubular receiver, folding stock and ribbed phenolic furniture. The pistols have distinct slides, ejection openings and grips; the P38's front sight stays on its exposed barrel while the slide cycles.
+
+Finishes use generated albedo and normal maps: oiled walnut, laminated rifle wood, checkered walnut grips, marbled phenolic resin, blued steel and matte phosphate steel. These materials are shared by first-person and remote weapons. Rear apertures/notches and front posts use a common sight-line definition, including camera eye relief, so all three viewmodel presets retain alignment. These are physical iron sights, with no full-screen scope overlay.
+
+Allied khaki/olive and Axis field-grey uniforms have different helmets, tunics, webbing, ammunition pouches, boots and first-person sleeves. They reuse the existing anatomical head and limb assets and articulated animation system. Uniforms are selected by the authoritative faction, independent of the player's modern operator setting. Weapon meshes are authored in `models_world_war_guns.cpp`, uniforms in `models_world_war.cpp`; existing asset credits remain in `CREDITS.md`. This is a WWII-themed game mode, not an exact equipment or ballistics simulation.
 
 ## Validation commands
 
@@ -70,3 +74,11 @@ Windows w64devkit build succeeded (`build_ww2/Breach.exe`). The following comman
 An earlier regression run had one Zombie soak timing failure (a 26.993 ms worst update); its gameplay checks passed. The complete rerun passed, with that scenario's worst update at 6.737 ms. No timing threshold was relaxed.
 
 Native OpenGL captures on Intel UHD Graphics 630 were inspected for all six first-person guns, both remote faction uniforms, the map overview, iron sights, rifle/SMG/pistol reload poses, the 720p menus, and a real UDP kill with the normal red elimination confirmation. Tests use loopback on one PC; separate physical LAN devices and a long human balance playtest remain unverified. Local logs and captures are retained in the ignored `build_ww2` directory.
+
+### Weapon polish validation — 2026-11-02
+
+Rebuilt `build_ww2/Breach.exe` and its engine DLL after incorporating the latest main-branch character changes. `--ww2-test` passes **80 checks**, including triangle-level sight clearance, recessed muzzle bores, mesh budgets, and actual ADS transforms for all six guns in all three framing presets. `--ww2-nettest` passes **20 checks**, including real shots, deaths and kill credit for every faction weapon on a loopback host/client pair.
+
+The final full regression run passes **19 of 20 suites**. The remaining failure is the Zombie T46 soak's 25 ms update-time budget: one run recorded 36.280 ms on map 4, the repeat recorded 30.152 ms on map 0. Corpse bounds and movement checks passed. An earlier full run passed all 20 suites; the timing threshold was not changed. This performance-test instability remains unresolved.
+
+Inspected native OpenGL hip-fire and ADS captures for every updated gun, plus reload captures for all six and their remote held models. Final hip/ADS captures are `build_ww2/polish-final-14..19-hip/ads.png`; test logs use the `polish-final-` prefix. The P38 front-sight pedestal and M1911 barrel opening were corrected during this review. No new downloaded assets are required. Separate-device LAN testing remains unverified.

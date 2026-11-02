@@ -4,6 +4,9 @@ class Game;
 struct MapDef;
 struct MeshBuilder;
 struct EnemyLook;
+// Model-space sight line and camera distance are shared by the mesh and ADS pose.
+struct WorldWarSight { float height, rearZ, frontZ, eyeRelief; bool aperture; };
+WorldWarSight worldWarSight(int weapon);
 int worldWarMapId();
 void worldWarDefine(MapDef&);
 void buildWorldWarWeapon(int weapon, MeshBuilder* b);
