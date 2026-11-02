@@ -865,6 +865,7 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         team = p->team;                                     // host is the authority on teams
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
         p->ownerLife=life;
+        if(p->gunshipLocked){x=p->x;y=p->y;z=p->z;yaw=p->yaw;pitch=-.55f;pose.flags=WP_CROUCH;}
     }
     if(p && p->local)return;
     // Late roster packets from the previous round must not restore its counters.
@@ -1071,6 +1072,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         kickedText += strlen(line) > 7 ? line + 7 : "";
         m_status = NET_LOST; m_statusText = kickedText;
         logLine("net: %s", kickedText.c_str());
+        return;
+    }
+    if(line[0]=='G' && line[1] && line[2]==' ' && strchr("RSA",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(evThrowable.size()<256&&((m_role==NET_HOST&&sender&&line[1]=='R')||(m_role==NET_CLIENT&&hostSource&&line[1]!='R')))
+            evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
     if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJBXK",line[1])) {
@@ -1358,7 +1366,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if(fields!=9 || cleave<0 || cleave>1 || weapon < -2 || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         if(from.sin_family){NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive)return;}
-        if(!blastEligible(shooter,target) || shooter==target)return;
+        if(!blastEligible(shooter,target) || shooter==target || (find(shooter)&&find(shooter)->gunshipLocked))return;
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;

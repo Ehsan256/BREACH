@@ -1,4 +1,5 @@
 #include "game.h"
+#include "models.h"
 
 #include <cmath>
 #include <cstdio>
@@ -251,6 +252,7 @@ void Game::update(float dt) {
     deployFade = std::max(0.0f, deployFade - dt);
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
     if(demo)pvpNativeProbe(*this,dt);
+    gunshipUpdate(dt);
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -406,6 +408,12 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    if(gunshipOperator(gunshipLocalId())) {
+        const auto* f=gunshipLocalFlight();player.pos=f->body;player.vel={};player.yaw=f->bodyYaw;player.pitch=-.55f;
+        player.crouched=true;player.sprinting=player.walking=false;player.onGround=true;
+        player.eye=player.eyeTarget=1.1f;player.eyeV=0;player.camRoll=player.camBob=0;
+        mouseDX=mouseDY=0;return;
+    }
     const bool dashing=katanaDashT>0;
     updateKatanaDash(dt);
     if(dashing){mouseDX=mouseDY=0;return;} // The power attack owns its short, collision-checked movement.
@@ -683,6 +691,10 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(gunshipOperator(gunshipLocalId())) {
+        aiming=adsLatch=cooking=false;updateAds(dt);flashBlind=std::max(0.f,flashBlind-dt);
+        wheelQueue=0;return;
+    }
     // Free-roam training keeps reload timing/magazines real without running out of reserve.
     // PvP uses MODE_PRACTICE internally; it must retain its finite combat ammunition.
     if(gameMode==MODE_PRACTICE&&!pvpm.active&&!net.active())for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=upgMaxReserve(i);
@@ -796,7 +808,8 @@ void Game::updateWeapons(float dt) {
         wheelQueue = 0;
     }
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
-    updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; T = grenade type (B10)
+    updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
+    if(gunshipOperator(gunshipLocalId()))return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) melee();
     if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
         w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
@@ -890,6 +903,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(gunshipOperator(gunshipLocalId())||gunship.blockFire)return;
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
@@ -958,8 +972,43 @@ void Game::tryFire() {
                 Vec3 base(np.rx, np.ry, np.rz);
                 AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f)};
                 AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
+                AABB seatedLegs;bool seated=false;
+                if(gunshipOperator(np.id)) {
+                    // Use the same animated head transform the observer sees. A
+                    // seated operator must not retain an invisible standing head
+                    // box, and their boots extend forward beyond the torso.
+                    Enemy pose;auto cached=remoteAnimations.find(np.id);
+                    if(cached!=remoteAnimations.end())pose=cached->second;
+                    else {
+                        auto flight=gunship.flights.find(np.id);
+                        float age=flight!=gunship.flights.end()?flight->second.age:1.f;
+                        pose.gunshipSit=smoothstepf(0,.65f,age);pose.animCrouch=pose.gunshipSit;
+                    }
+                    auto flight=gunship.flights.find(np.id);
+                    if(flight!=gunship.flights.end()){base=flight->second.body;pose.yaw=flight->second.bodyYaw;}
+                    else pose.yaw=np.rYaw;
+                    pose.pos=base;pose.alive=true;pose.passive=true;pose.gunshipOperator=true;
+                    pose.operatorId=worldWarOn()?2:np.skin;pose.operatorWeapon=np.weapon;
+                    pose.worldWarFaction=worldWarOn()?np.team:-1;
+                    auto box=[&](const Mat4& transform,Vec3 lo,Vec3 hi) {
+                        AABB out{{1e9f,1e9f,1e9f},{-1e9f,-1e9f,-1e9f}};
+                        for(int bits=0;bits<8;bits++) {
+                            Vec3 p=transform.transformPoint({bits&1?hi.x:lo.x,bits&2?hi.y:lo.y,bits&4?hi.z:lo.z});
+                            out.mn={std::min(out.mn.x,p.x),std::min(out.mn.y,p.y),std::min(out.mn.z,p.z)};
+                            out.mx={std::max(out.mx.x,p.x),std::max(out.mx.y,p.y),std::max(out.mx.z,p.z)};
+                        }
+                        return out;
+                    };
+                    head=box(enemyHeadMatrix(pose,gameTime),{-.17f,.01f,-.21f},{.17f,.39f,.18f});
+                    const Mat4 root=Mat4::translation(base)*Mat4::rotationY(pose.yaw);
+                    body=box(root,{-.34f,.06f,-.29f},{.34f,std::max(.35f,head.mn.y-base.y),.29f});
+                    const float sit=clampf(pose.gunshipSit,0,1);
+                    seatedLegs=box(root,{-.36f,0,lerpf(-.36f,-.98f,sit)},{.36f,lerpf(.85f,.51f,sit),.18f});
+                    seated=true;
+                }
                 float t0 = 0, t1 = 0;
                 if (rayAABB(ro, dir, body, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = false; }
+                if (seated&&rayAABB(ro,dir,seatedLegs,t0,t1)&&t0>.05f&&t0<pt){pt=t0;pi=np.id;phead=false;}
                 if (rayAABB(ro, dir, head, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = true; }
             }
         }
@@ -1154,6 +1203,11 @@ int Game::grenadeCount(int type) const {
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
     if(type==GT_AIR)return airAvailable()?air.charges:0;
+    if(type==GT_GUNSHIP){
+        if(!gunshipAvailable())return 0;
+        const int life=airLife(gunshipLocalId());auto it=gunship.spentLife.find(gunshipLocalId());
+        return life>0&&(it==gunship.spentLife.end()||it->second<life)?1:0;
+    }
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
@@ -1171,6 +1225,7 @@ void Game::throwGrenade() {
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
     if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
     if(type==GT_DRONE){pvpDroneRelease();return;}
+    if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     const int caller=net.active()?net.myId():pvpOn()?pvpLocalId():1;
     if(type==GT_AIR&&(!net.active()||net.isHost())&&!airReserve(caller,airLife(caller)))return;
     cancelReload();
@@ -1198,6 +1253,7 @@ void Game::updateGrenadeInput(float dt) {
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
     if (press && !cooking) {
         if (!down) { throwGrenade(); return; }
         if (grenadeCount(grenadeType) > 0 && throwTimer <= 0.0f && meleeTimer <= 0.0f) { cooking = true; cookT = 0; audio.play(SND_SLIDE, 0.25f, 0.0f, 1.5f); }
@@ -1213,7 +1269,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DRONE)return 0;
+    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -1359,6 +1415,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
+    if(gunshipOperator(gunshipLocalId()))return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
@@ -1438,7 +1495,7 @@ void Game::meleeStrike() {
         int peer = -1; float pd = reach;
         for (auto& np : net.players()) {
             if (np.local || !np.alive || (!net.ffa()&&np.team == net.myTeam())) continue;
-            Vec3 pp(np.rx, np.ry + 1.05f, np.rz), to = pp - ro;
+            Vec3 pp(np.rx, np.ry + (gunshipOperator(np.id)?.65f:1.05f), np.rz), to = pp - ro;
             float d = length(to);
             if (d >= pd || dot(to / std::max(d, 0.001f), f) <= halfCos) continue;
             if (!canMelee(feet, 1.0f, pp, reach + 0.6f)) continue;

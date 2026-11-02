@@ -321,10 +321,10 @@ float weaponAdsSettleTime(int w) {
 float bloomAdsScale(float e) { e = std::min(1.0f, std::max(0.0f, e)); return 1.0f - e; }
 
 const char* grenadeName(int t) {
-    switch (t) { case GT_FLASH: return "FLASH"; case GT_SMOKE: return "SMOKE"; case GT_DRONE: return "DRONE"; case GT_AIR: return "AIR SUPPORT"; default: return "FRAG"; }
+    switch (t) { case GT_FLASH: return "FLASH"; case GT_SMOKE: return "SMOKE"; case GT_DRONE: return "DRONE"; case GT_AIR: return "AIR SUPPORT"; case GT_GUNSHIP: return "C130"; default: return "FRAG"; }
 }
 float grenadeFuse(int t) {
-    switch (t) { case GT_FLASH: return 1.6f; case GT_SMOKE: case GT_AIR: return 1.4f; case GT_DRONE: return 0; default: return 2.7f; }
+    switch (t) { case GT_FLASH: return 1.6f; case GT_SMOKE: case GT_AIR: return 1.4f; case GT_DRONE: case GT_GUNSHIP: return 0; default: return 2.7f; }
 }
 float grenadeFuseAfterCook(int t, float cook) { return std::max(0.0f, grenadeFuse(t) - std::max(0.0f, cook)); }
 bool grenadeCookable(int t) { return t == GT_FRAG; }

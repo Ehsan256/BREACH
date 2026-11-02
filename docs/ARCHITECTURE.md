@@ -84,7 +84,9 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 12 | PvP combat polish | match/life-bound hits and spawns, authoritative PvP vitals and confirmed feedback |
 | 13 | PvP recon drone | host-owned drone requests, life-bound scan events, acknowledgements and fourth PvP gadget |
 | 14 | Held weapon presentation and katana cleave | P snapshots add validated handling flags, camo, reload phase/progress/shell count, action progress and shot counter; HP/HB accept an explicit cleave flag with host range, cone, cover, cooldown and deduplication checks |
-| 15 | Radar uncertainty and drone inventory (current) | three drones per life, four-second scans, revisioned charge acknowledgements and accepted request metadata |
+| 15 | Radar uncertainty and drone inventory | three drones per life, four-second scans, revisioned charge acknowledgements and accepted request metadata |
+| 19 | Air support | marker life tokens and authoritative strike snapshots |
+| 20 | C130 gunship (current) | GR requests, GS flight snapshots, GA acknowledgements, seated operator locks, red strike flag in TX |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

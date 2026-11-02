@@ -84,6 +84,7 @@ void Game::netPushLocal() {
         pose.camo=worldWarOn()?0:prog::g_prof.camo[curWeapon];
         pose.shot=std::max(0,hfx.stats.shotsFired);
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
+        if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
     }
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
@@ -100,6 +101,7 @@ void Game::netHandleEvents() {
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
 
     for (auto& hb : net.evHitBots) {
+        if(gunshipOperator(hb.shooter))continue;
         if(gameMode==MODE_EXTRACTION&&!extractionActive(hb.shooter))continue;
         int idx = -1;
         for (size_t i = 0; i < enemies.size(); i++) {
@@ -422,15 +424,22 @@ void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bo
 }
 
 void Game::drawNetPlayers() {
-    if (!net.active()) return;
+    if (!net.active()&&!gunshipActive()) return;
     sceneShader.use();
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
     sceneShader.set1i("uUseRough", 0);
     if(remoteGeneration!=net.generation){remoteAnimations.clear();remoteGeneration=net.generation;}
-    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first))it=remoteAnimations.erase(it);else ++it;
-    for (auto& p : net.players()) {
-        if (p.local) continue;
+    for(auto it=remoteAnimations.begin();it!=remoteAnimations.end();)if(!net.findById(it->first)&&!(gunshipActive()&&it->first==gunshipLocalId()))it=remoteAnimations.erase(it);else ++it;
+    std::vector<NetPlayer> actors=net.players();
+    if(!net.active()&&gunshipActive()) {
+        NetPlayer local;local.id=gunshipLocalId();local.local=true;local.skin=g_set.skin;local.weapon=curWeapon;
+        local.team=pvpOn()&&pvpm.find(local.id)?pvpm.find(local.id)->team:0;
+        actors.push_back(local);
+    }
+    for (auto& p : actors) {
+        if (p.local&&!gunshipActive()) continue;
+        if(p.local) {p.rx=player.pos.x;p.ry=player.pos.y;p.rz=player.pos.z;p.rYaw=player.yaw;p.alive=player.health>0;}
         // A first-person replay must not render the operator around its camera.
         if(pvpOn()&&state==ST_DEAD&&prt.camOn&&prt.kc.active&&p.id==prt.kcKiller)continue;
         bool freshActor=remoteAnimations.find(p.id)==remoteAnimations.end();
@@ -439,14 +448,19 @@ void Game::drawNetPlayers() {
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;
+        tmp.gunshipOperator=gunshipOperator(p.id);
+        if(tmp.gunshipOperator) {
+            auto flight=gunship.flights.find(p.id);
+            if(flight!=gunship.flights.end()){tmp.pos=flight->second.body;tmp.yaw=flight->second.bodyYaw;}
+        }
         tmp.deathTime = p.alive ? 0.0f : tmp.deathTime + frameTime;
         tmp.deathRoll = 1.0f;
         tmp.faceId = 0;
         tmp.worldWarFaction=worldWarOn()?p.team:-1;
         tmp.operatorId = worldWarOn()?2:p.skin;
         tmp.operatorWeapon = p.weapon;
-        const bool shot=!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
-        if(!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
+        const bool shot=!tmp.gunshipOperator&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
+        if(!tmp.gunshipOperator&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
             SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
@@ -458,7 +472,8 @@ void Game::drawNetPlayers() {
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
         tmp.operatorPitch=clampf(p.motion.pitch,-1.4f,1.4f);
         tmp.presentation=p.presentation;
-        tmp.animThrowT=(p.presentation.flags&WP_THROW)?.95f*(1-p.presentation.actionU/1000.f):0;
+        if(tmp.gunshipOperator){tmp.presentation.flags=WP_CROUCH;tmp.presentation.phase=RP_NONE;tmp.presentation.actionU=0;tmp.operatorPitch=0;tmp.muzzleFlash=0;}
+        tmp.animThrowT=(tmp.presentation.flags&WP_THROW)?.95f*(1-tmp.presentation.actionU/1000.f):0;
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
@@ -480,8 +495,9 @@ void Game::drawNetPlayers() {
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.
+        sceneShader.set1f("uHeat",tmp.alive?1.f:0.f);
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
-            if(drawHeldWeaponPart(m,id,p.presentation,p.attach))return;
+            if(drawHeldWeaponPart(m,id,tmp.presentation,p.attach))return;
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);
@@ -509,4 +525,5 @@ void Game::drawNetPlayers() {
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
+    sceneShader.set1f("uHeat",0);
 }

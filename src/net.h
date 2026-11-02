@@ -12,7 +12,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 19;     // Air-support marker life tokens and authoritative strike snapshots.
+static const int NET_PROTO = 20;     // C130 operator locks, life tokens and authoritative flight/strike snapshots.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -104,6 +104,7 @@ enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
 struct NetPlayer {
+    bool gunshipLocked=false;      // Host owns seated position and rejects firearm reports while linked.
     WeaponPresentation presentation;
     int pvpLife=0, ownerLife=0;
     NetMotion motion;

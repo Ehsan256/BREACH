@@ -1408,7 +1408,8 @@ int Game::runReloadTests() {
         bool t2 = grenadeType == GT_SMOKE;
         press('Y'); tick(1);
         bool t3=grenadeType==GT_AIR;press('Y');tick(1);
-        report("B10 Y cycles frag -> flash -> smoke -> air support -> frag", t1 && t2 && t3 && grenadeType == GT_FRAG, "type %d", grenadeType);
+        bool t4=grenadeType==GT_GUNSHIP;press('Y');tick(1);
+        report("B10 Y cycles frag -> flash -> smoke -> air support -> C130 -> frag", t1 && t2 && t3 && t4 && grenadeType == GT_FRAG, "type %d", grenadeType);
 
         resetAll(); enemies.clear(); selectWeapon(0);
         grenadeType = GT_FLASH; throwGrenade();

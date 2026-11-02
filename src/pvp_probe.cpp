@@ -16,11 +16,11 @@ void pvpNativeProbe(Game& game,float dt) {
     static std::unique_ptr<Game> helper;
     static PvpRules resultsRules;
     static std::string mode;
-    static Vec3 localPos,remotePos;
+    static Vec3 localPos,remotePos,helperPos;
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="air"&&mode!="air-ww2"&&mode!="ww2"&&mode!="ww2-kill"&&mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="gunship"&&mode!="gunship-ground"&&mode!="gunship-aircraft"&&mode!="gunship-impact"&&mode!="air"&&mode!="air-ww2"&&mode!="ww2"&&mode!="ww2-kill"&&mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -38,23 +38,64 @@ void pvpNativeProbe(Game& game,float dt) {
                 if(std::fabs(p.y-q.y)>.08f)continue;
             }
             const Vec3 supportPos=p+Vec3(2,0,0);
-            if((mode=="assist"||mode=="results")&&(game.circleBlocked(supportPos.x,supportPos.z,supportPos.y,.4f,1.9f,0)||!game.lineOfSight(supportPos+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0))))continue;
+            if(mode.compare(0,7,"gunship")==0) {
+                float roof;Vec3 normal;
+                if(game.rayWorld(p+Vec3(0,1.8f,0),{0,1,0},160,roof,normal)||game.rayWorld(q+Vec3(0,1.8f,0),{0,1,0},160,roof,normal))continue;
+            }
+            if((mode=="assist"||mode=="results"||mode=="gunship"||mode=="gunship-impact")&&(game.circleBlocked(supportPos.x,supportPos.z,supportPos.y,.4f,1.9f,0)||!game.lineOfSight(supportPos+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0))))continue;
             if(q.x<game.bounds.minX+2||q.x>game.bounds.maxX-2||q.z<game.bounds.minZ+2||q.z>game.bounds.maxZ-2)continue;
             if(!game.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!game.circleBlocked(q.x,q.z,q.y,.4f,1.9f,0)&&
                (cover||game.lineOfSight(p+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0)))){localPos=p;remotePos=q;lane=true;}
+        }
+        if(lane)helperPos=localPos+Vec3(2,0,0);
+        // Imported arenas can have elevated courtyards, stacked floors and no
+        // north-facing lane in the small central search above. The aerial
+        // fixture uses actual walkable support over the full registered bounds.
+        // Its roof check is the strike's own exposure query, so capture setup
+        // cannot quietly bypass an air-support collision problem.
+        if(!lane&&mode.compare(0,7,"gunship")==0) {
+            auto floorsAt=[&](float x,float z) {
+                std::vector<float> ys;
+                if(dust2Active())dust2Floors(x,z,ys);
+                else {float hit;Vec3 n;if(game.rayWorld({x,60,z},{0,-1,0},100,hit,n)&&n.y>.5f)ys.push_back(60-hit+.002f);}
+                return ys;
+            };
+            auto open=[&](const Vec3& p) {
+                if(p.x<game.bounds.minX+2||p.x>game.bounds.maxX-2||p.z<game.bounds.minZ+2||p.z>game.bounds.maxZ-2||game.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0))return false;
+                AirStrike overhead;overhead.pos=p;
+                return game.airExposed(overhead,p);
+            };
+            const bool needHelper=mode=="gunship"||mode=="gunship-impact";
+            for(float z=game.bounds.minZ+4;z<game.bounds.maxZ-4&&!lane;z+=3)
+            for(float x=game.bounds.minX+4;x<game.bounds.maxX-4&&!lane;x+=3)
+            for(float y:floorsAt(x,z)) {
+                Vec3 p(x,y,z);if(lane||!open(p))continue;
+                for(Vec3 forward:{Vec3(0,0,-1),Vec3(1,0,0),Vec3(0,0,1),Vec3(-1,0,0)}) {
+                    Vec3 q=p+forward*separation,right(-forward.z,0,forward.x),support=p+right*2.f;
+                    for(float qy:floorsAt(q.x,q.z)) {
+                        q.y=qy;if(lane||std::fabs(p.y-q.y)>1.f||!open(q)||!game.lineOfSight(p+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0)))continue;
+                        bool helperValid=!needHelper;
+                        if(needHelper)for(float sy:floorsAt(support.x,support.z)) {
+                            support.y=sy;
+                            if(std::fabs(p.y-sy)<1.f&&open(support)&&game.lineOfSight(support+Vec3(0,1.65f,0),q+Vec3(0,1.65f,0))){helperValid=true;break;}
+                        }
+                        if(helperValid){localPos=p;remotePos=q;helperPos=support;lane=true;logLine("[gunship-probe] outdoor floor lane %.2f %.2f %.2f -> %.2f %.2f %.2f",p.x,p.y,p.z,q.x,q.y,q.z);}
+                    }
+                }
+            }
         }
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
         game.net.setPreferredTeam(mode=="ww2"&&getenv("MW4_WW2_AXIS")?1:0);
-        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="air-ww2"||mode=="ww2"||mode=="ww2-kill"?PVP_WW2:mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
+        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="air-ww2"||mode=="ww2"||mode=="ww2-kill"||(mode.compare(0,7,"gunship")==0&&game.mapIndex==worldWarMapId())?PVP_WW2:mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
             logLine("[pvp-probe] unable to start loopback host");return;
         }
         peer=std::make_unique<Game>();peer->mapIndex=game.mapIndex;peer->gameMode=MODE_PRACTICE;
         peer->buildLevel();peer->resetGame();peer->state=ST_PLAY;peer->hostilesEnabled=false;
         peer->playerName="BRAVO";peer->demo=false;peer->clearGameplayInput();
         peer->net.setPreferredTeam(1-game.net.myTeam());peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
-        if(mode=="results"||mode=="assist") {
+        if(mode=="results"||mode=="assist"||mode=="gunship"||mode=="gunship-impact") {
             helper=std::make_unique<Game>();helper->mapIndex=game.mapIndex;helper->gameMode=MODE_PRACTICE;
             helper->buildLevel();helper->resetGame();helper->state=ST_PLAY;helper->hostilesEnabled=false;
             helper->playerName="SCOUT";helper->net.setPreferredTeam(0);helper->net.beginJoin(25972,"127.0.0.1","SCOUT");
@@ -71,8 +112,47 @@ void pvpNativeProbe(Game& game,float dt) {
         game.player.pos=localPos;peer->player.pos=remotePos;
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
         game.player.vel=peer->player.vel={};
-        if(helper){helper->player.pos=localPos+Vec3(2,0,0);helper->player.pitch=0;helper->player.vel={};}
+        if(helper){helper->player.pos=helperPos;helper->player.pitch=0;helper->player.vel={};}
         logLine("[pvp-probe] real opponent ready id=%d team=%d",peer->net.myId(),peer->net.myTeam());
+    }
+    if(mode.compare(0,7,"gunship")==0) {
+        static bool designated=false;static int requestedFrame=0;
+        if(!requestedFrame)requestedFrame=game.shotFrame;
+        const bool ground=mode=="gunship-ground"||mode=="gunship-aircraft";
+        Game& caller=ground?*peer:game;
+        if(!droneReleased&&game.frameNo>=100) {
+            caller.player.vel={};caller.player.onGround=true;caller.grenadeType=GT_GUNSHIP;caller.throwTimer=caller.meleeTimer=0;caller.throwGrenade();droneReleased=true;
+        }
+        if(const auto* flight=caller.gunshipLocalFlight()) {
+            if(caller.gunshipActive()) {
+                if(ground) {
+                    Vec3 focus=mode=="gunship-aircraft"?gunshipPlanePosition(*flight):flight->body+Vec3(0,.70f,0);
+                    Vec3 direction=normalize(focus-game.cameraPos());game.player.yaw=std::atan2(-direction.x,-direction.z);game.player.pitch=std::asin(clampf(direction.y,-1,1));
+                    if(mode=="gunship-ground")game.player.pos=flight->body+Vec3(1.35f,0,2.1f);
+                } else {
+                    Vec3 focus=peer->player.pos+Vec3(0,.8f,0);Vec3 direction=normalize(focus-game.gunshipCameraPos());
+                    game.gunship.yaw=std::atan2(-direction.x,-direction.z);game.gunship.pitch=std::asin(clampf(direction.y,-1,1));
+                    const char* zoom=getenv("MW4_GUNSHIP_ZOOM");if(zoom)game.gunship.zoom=clampf((float)atof(zoom),0,1);
+                    if(mode=="gunship-impact"&&!designated&&flight->age>GUNSHIP_LINK_TIME+.2f) {
+                        // A real host command, including ground/trajectory validation, starts the strike.
+                        Vec3 target=peer->player.pos;
+                        designated=game.gunshipStrike(game.gunshipLocalId(),flight->life,flight->id,++game.gunship.request,target);
+                    }
+                }
+                bool capture=flight->age>GUNSHIP_LINK_TIME+.5f&&game.frameNo>=requestedFrame-1;
+                if(mode=="gunship-impact")capture=!game.air.strikes.empty()&&game.air.strikes.back().age>=AIR_WARNING+.12f;
+                if(!logged&&capture) {
+                    logged=true;game.shotFrame=game.frameNo+1;
+                    const Vec3 camera=caller.gunshipCameraPos();
+                    logLine("[gunship-probe] mode=%s active=%d remoteOperator=%d charges=%d rounds=%d aircraft=%.1f,%.1f,%.1f camera=%.1f,%.1f,%.1f body=%.1f,%.1f,%.1f peerHealth=%.1f designated=%d redStrikes=%u",
+                        mode.c_str(),caller.gunshipActive(),game.gunshipOperator(caller.gunshipLocalId()),caller.grenadeCount(GT_GUNSHIP),flight->shots,
+                        gunshipPlanePosition(*flight).x,gunshipPlanePosition(*flight).y,gunshipPlanePosition(*flight).z,camera.x,camera.y,camera.z,
+                        caller.player.pos.x,caller.player.pos.y,caller.player.pos.z,peer->player.health,designated,(unsigned)game.air.strikes.size());
+                }
+            }
+        }
+        if(!logged){game.shotFrame=game.frameNo+600;if(game.frameNo>1800){logged=true;game.shotFrame=game.frameNo+1;logLine("[gunship-probe] FAILED to reach active linked capture");}}
+        return;
     }
     if(helper) {
         if(!droneReleased&&game.frameNo>=game.shotFrame-145){game.grenadeType=GT_DRONE;game.throwGrenade();droneReleased=true;}

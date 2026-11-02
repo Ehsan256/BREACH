@@ -24,6 +24,7 @@ bool Game::katanaCover(int shooter,int target) {
 }
 
 bool Game::katanaPowerAttack() {
+    if(gunshipOperator(gunshipLocalId()))return false;
     if(state!=ST_PLAY||player.health<=0||curWeapon!=4||!player.onGround||player.rootT>0||player.mantleT>0||
        trav.deepAt(player.pos.x,player.pos.z,player.pos.y)||wpnMenuOpen||upg.open||showScores)return false;
     const WeaponState& weapon=weapons[curWeapon];

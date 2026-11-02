@@ -88,10 +88,12 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 15 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 20 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
+
+C130 gunship support is available beside the other gadgets in every mode except Evolution. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of three strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. One sortie is issued per respawn. Red smoke warns everyone before the bombardment: it can hit teammates and the caller. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
 
 ## Assets and licences
 
