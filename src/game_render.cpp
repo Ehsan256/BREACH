@@ -461,6 +461,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     for (auto& g : grenadesList) {
+        if(g.type==GT_AIR){static Mesh marker;if(!marker.indexCount){MeshBuilder b;buildAirMarker(b);marker=b.build();}sceneShader.set3f("uBaseColor",1,1,1);sceneShader.setMat4("uModel",Mat4::translation(g.pos)*Mat4::rotationZ(gameTime*4)*Mat4::scaling(Vec3(1.7f)));marker.draw();continue;}
         Mat4 m = Mat4::translation(g.pos) * (g.impact ? Mat4::scaling(Vec3(0.055f, 0.055f, 0.10f)) : Mat4::scaling(Vec3(0.11f, 0.13f, 0.11f)));
         sceneShader.setMat4("uModel", m);
         sceneShader.set3f("uBaseColor", Vec3(0.20f, 0.24f, 0.16f));
@@ -602,7 +603,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
             sceneShader.setMat4("uModel", m);
             GLuint headTex = operatorHeadTextureForMesh(id);
             bool cloth = !e.zombie && (slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM);
-            GLuint surfaceTex = headTex ? headTex : (cloth ? texCamo.id : 0);
+            GLuint surfaceTex = headTex ? headTex : (cloth && e.worldWarFaction<0 ? texCamo.id : 0);
             if (slot != lastSlot || surfaceTex != lastSurfaceTex) {
                 lastSlot = slot; lastSurfaceTex = surfaceTex;
                 sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
@@ -640,6 +641,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uOperatorSurface", 0);
     drawNetPlayers();
     pvpDrawDroneWorld();
+    airDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
@@ -848,15 +850,15 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) {
         // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
         const HudRect& SL = HL[HE_SLOTS];
-        float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / (STANDARD_WEAPON_COUNT+1);
+        float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / weaponRows();
         if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        for (int row=0;!pvpEvolutionOn()&&row<=STANDARD_WEAPON_COUNT;row++) {
-            int i=operatorWeaponRow(row,g_set.skin);
+        for (int row=0;!pvpEvolutionOn()&&row<weaponRows();row++) {
+            int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
             hud.rect(x + 1 * ui, SL.y, cw - 2 * ui, SL.h, cur ? Vec4(0.95f, 0.62f, 0.24f, 0.30f + 0.30f * fl) : C_PANEL);
             if (cur) hud.rect(x + 1 * ui, SL.b() - 2 * ui, cw - 2 * ui, 2 * ui, Vec4(0.98f, 0.74f, 0.30f, 1));
-            std::string d=isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):std::string(1,i<9?char('1'+i):'0');
+            std::string d=worldWarOn()?std::to_string(row+1):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):std::string(1,i<9?char('1'+i):'0');
             TC_(fontSmall, x + cw * 0.5f, SL.y + 4 * ui, 0.50f, cur ? Vec4(1.0f, 0.95f, 0.70f, 1) : C_DIM, d);
         }
 
@@ -907,11 +909,11 @@ void Game::drawHUD(const Mat4& vp) {
 
         // PvP adds the single-charge drone beside the three existing throwables.
         const HudRect& G = HL[HE_GRENADE];
-        const int gadgetCount=pvpEvolutionOn()?1:pvpOn()?GT_COUNT:3;
+        const int gadgetCount=gadgetSlots();
         T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
         for (int slot = 0; slot < gadgetCount; slot++) {
-            int t=pvpEvolutionOn()?GT_DRONE:slot;
+            int t=gadgetSlot(slot);
             float x = G.x + slot * (gcw + 6 * ui);
             bool sel = t == grenadeType;
             int n = grenadeCount(t);
@@ -923,8 +925,9 @@ void Game::drawHUD(const Mat4& vp) {
             }
             Vec4 nc = sel ? C_WHITE : C_DIM;
             if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
-            float labelScale=hudFit(.40f*ui,fontSmall.measure(grenadeName(t),.40f*ui),gcw-12*ui);
-            hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, grenadeName(t));
+            const char* label=t==GT_AIR?"SUPPORT":grenadeName(t);
+            float labelScale=hudFit(.40f*ui,fontSmall.measure(label,.40f*ui),gcw-12*ui);
+            hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, label);
             hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
         }
     }
@@ -1038,6 +1041,7 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
+    airDrawHud(vp);
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
@@ -1187,6 +1191,9 @@ void Game::drawMinimap() {
         hud.line(p.x+r,p.y,p.x,p.y+r,1.6f,guide);hud.line(p.x,p.y+r,p.x-r,p.y,1.6f,guide);
         hud.rect(mx+ms*.5f-8*HL.ui,my+2,16*HL.ui,14*HL.ui,{.02f,.04f,.04f,.8f});
         hud.centered(fontSmall,mx+ms*.5f,my+2,.32f*HL.ui,guide,"N");
+    }
+    for(const auto& strike:air.strikes)if(strike.age<AIR_WARNING+AIR_BARRAGE){
+        for(int i=0;i<32;i++){float a=2*PI*i/32,b=2*PI*(i+1)/32;Vec2 p=M(strike.pos.x+std::cos(a)*AIR_RADIUS,strike.pos.z+std::sin(a)*AIR_RADIUS),q=M(strike.pos.x+std::cos(b)*AIR_RADIUS,strike.pos.z+std::sin(b)*AIR_RADIUS);if(inside(p)&&inside(q))hud.line(p.x,p.y,q.x,q.y,1.6f*HL.ui,{.85f,.3f,1,.9f});}
     }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
     if(pvp) {

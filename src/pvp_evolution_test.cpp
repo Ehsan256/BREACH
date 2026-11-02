@@ -14,7 +14,7 @@ int runPvpEvolutionTests(Game& testGame) {
     std::set<int> arsenal;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)arsenal.insert(pvpEvolutionWeapon(stage));
     check("ladder showcases every real weapon exactly once, with katana last",
-          arsenal.size()==WEAPON_COUNT&&*arsenal.begin()==0&&*arsenal.rbegin()==WEAPON_COUNT-1&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
+          arsenal.size()==MODERN_WEAPON_COUNT&&*arsenal.begin()==0&&*arsenal.rbegin()==MODERN_WEAPON_COUNT-1&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
     check("stage validation rejects out-of-bounds progression",!pvpEvolutionValidStage(-1)&&!pvpEvolutionValidStage(PVP_EVOLUTION_STAGES));
     PvpRules r;r.protectTime=2;r.respawnDelay=2;
     for(int i=0;i<10;i++){PvpSpawn s;s.pos={float(i*8-36),0,float(i%2?20:-20)};r.ffa.push_back(s);r.fallback.push_back(s);r.team[i%2].push_back(s);}

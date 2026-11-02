@@ -36,7 +36,7 @@ void Game::pvpDrawSummary() {
         for(int j=0;j<7;j++)right(l.x+cols[j]*u,y+2*u,.40f,j==6?gold:white,std::to_string(values[j]));
         const NetLobbyPlayer* next=nullptr;for(const auto& p:pvpPost.lobby.p)if(p.id==row.id)next=&p;
         std::string status=net.active()?"LEFT":"BOT";Vec4 sc=dim;
-        if(next){status=(pvpm.teamMode()?std::string(pvpTeamName(next->team))+" / ":"")+(next->ready?"READY":"CHOOSING");sc=next->ready?green:dim;}
+        if(next){status=(pvpm.teamMode()?std::string(pvpTeamName(next->team,pvpm.mode))+" / ":"")+(next->ready?"READY":"CHOOSING");sc=next->ready?green:dim;}
         right(l.x+cols[7]*u,y+3*u,.30f,sc,status);
     }
     const auto* local=pvpm.find(pvpLocalId());
@@ -58,7 +58,7 @@ void Game::pvpDrawSummary() {
         float x=l.x+(20+team*180)*u,y=l.teamY+20*u;const bool selected=me&&me->team==team;
         hud.rect(x,y,170*u,32*u,selected?Vec4(.13f,.21f,.29f,1):Vec4(.05f,.08f,.105f,1));
         if(selected)hud.rect(x,y+30*u,170*u,2*u,pvpTeamColor(team));
-        text(x+12*u,y+6*u,.39f,pvpTeamColor(team),std::string(team?"[R] RED":"[B] BLUE")+(selected?"  SELECTED":""));
+        text(x+12*u,y+6*u,.39f,pvpTeamColor(team),std::string(team?"[R] ":"[B] ")+pvpTeamName(team,pvpm.mode)+(selected?"  SELECTED":""));
     }
     const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
     right(l.x+l.w-20*u,l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");

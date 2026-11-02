@@ -864,6 +864,7 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
+    if (isWorldWarWeapon(which)) { buildWorldWarWeapon(which,b); return; }
     if (isSignatureWeapon(which)) { buildSignatureWeapon(which,b); return; }
     g_skipFist = true;
     switch (which) {
@@ -915,6 +916,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
+    if (isWorldWarWeapon(which)) { buildWorldWarAction(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureAction(m,which); return; }
     if (which == 0) {
         const Vec3 carrier(.30f, .32f, .34f);
@@ -955,6 +957,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if (isWorldWarWeapon(which)) { buildWorldWarMagazine(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureMagazine(m,which); return; }
     if (which >= 5) { buildNewMag(m, which); return; }
     if (which == 0) {
@@ -990,6 +993,17 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
     for (int i = 0; i < cw * ch * 4; i++) rgba[i] = 0;
     MeshBuilder mb[VMM_COUNT];
     if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
+    if(isWorldWarWeapon(weapon)) {
+        buildWorldWarAction(mb[0],weapon);
+        if(weapon!=W_GARAND&&weapon!=W_KAR98){
+            MeshBuilder mag;buildWorldWarMagazine(mag,weapon);
+            bool pistol=weapon==W_M1911||weapon==W_P38;
+            Mat4 seat=Mat4::translation(pistol?Vec3(0,-.127f,-.1723f):Vec3(0,-.15f,weapon==W_MP40?-.70f:-.67f))*Mat4::rotationX(pistol?-.34f:0);
+            auto& out=mb[2];unsigned base=(unsigned)out.vertices.size();
+            for(auto v:mag.vertices){v.pos=seat.transformPoint(v.pos);v.normal=seat.transformDir(v.normal);out.vertices.push_back(v);}
+            for(auto i:mag.indices)out.indices.push_back(base+i);
+        }
+    }
     const int SS = 3, W = cw * SS, H = ch * SS;
     struct Tri { Vec3 p[3]; Vec3 n[3]; Vec3 c[3]; };
     std::vector<Tri> tris;

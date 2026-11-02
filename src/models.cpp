@@ -24,6 +24,7 @@ enum Part {
     P_BODY_SNIPER, P_BODY_MEDIC, P_BODY_RUSHER, P_BODY_BOSS, P_ZSPIT, P_ZEXPL,         // torso extras
     P_OP_GHOST, P_OP_PRICE, P_OP_SOAP, P_OP_FARAH,
     P_OP_PELVIS, P_OP_TORSO, P_OP_UARM, P_OP_FARM, P_OP_THIGH, P_OP_SHIN, P_OP_BOOT,
+    P_WW_ALLIES, P_WW_AXIS, P_WW_PELVIS, P_WW_TORSO, P_WW_UARM, P_WW_FARM, P_WW_THIGH, P_WW_SHIN, P_WW_BOOT,
     P_COUNT
 };
 
@@ -421,6 +422,8 @@ void buildEnemyMeshes() {
     // expression atlas is projected onto its actual nose, cheeks, eyes and lips.
     mb[P_HEAD][SL_SKIN]=mb[P_OP_SOAP][SL_SKIN];
     for (int part = 0; part < 7; part++) buildOperatorBody(mb[P_OP_PELVIS + part], part);
+    for(int team=0;team<2;team++)buildWorldWarHead(mb[P_WW_ALLIES+team],team);
+    for(int part=0;part<7;part++)buildWorldWarBody(mb[P_WW_PELVIS+part],part);
 
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
@@ -684,6 +687,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             default: break;
             }
         }
+        if(e.worldWarFaction>=0&&part>=P_OP_PELVIS&&part<=P_OP_BOOT){if(part==P_OP_TORSO)model=m;part=P_WW_PELVIS+part-P_OP_PELVIS;}
         for (int s = 0; s < SL_COUNT; s++)
             if ((g_parts[part][s].indexCount || !g_pv[part][s].empty()) && !(skipSlots & (1 << s))) (*cb)(model, part * SL_COUNT + s);   // (headless: no GL index buffers, the CPU vertex copy stands in so the pose tests can run)
     };
@@ -926,7 +930,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     // Scale the head, helmet, type gear and face together about the neck attachment.
     Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
-    if (op >= 0 && op < SKIN_COUNT) emit(headM, P_OP_GHOST + op);
+    if(e.worldWarFaction>=0)emit(headM,P_WW_ALLIES+(e.worldWarFaction==1?1:0));
+    else if (op >= 0 && op < SKIN_COUNT) emit(headM, P_OP_GHOST + op);
     else {
         int skip = 0;           // soft cap / bandana types drop the helmet
         if (!c.zombie && (c.type == ET_SNIPER || c.type == ET_RUSHER)) skip = (1 << SL_HELM) | (1 << SL_GEAR);
@@ -1012,7 +1017,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // ---------------- arms (2-bone IK onto the weapon; flung limp on death)
     for (int side = 0; side < 2; side++) {
         float sg = side == 0 ? 1.0f : -1.0f;   // +X = right
-        Vec3 S = torsoM.transformPoint(Vec3(sg * (op == 3 ? .210f : .245f), 0.40f, 0.0f));
+        Vec3 S = torsoM.transformPoint(Vec3(sg * (e.worldWarFaction>=0?.225f:op == 3 ? .210f : .245f), 0.40f, 0.0f));
         Vec3 pole = c.zombie ? torsoM.transformDir(Vec3(sg * 0.50f, -0.60f, 0.60f)) : torsoM.transformDir(Vec3(sg * 0.55f, -1.0f, 0.35f));   // (zombie elbows flare out and back: stable for overhead wind-ups and forward reaches)
         Vec3 grip, curlAxis;
         if (side == 0) {
@@ -1265,7 +1270,8 @@ EnemyLook enemyLookForEnemy(const Enemy& e) {
     default: break;
     }
     if(e.operatorId<0 && !e.zombie && e.creature<0)L.col[SL_SKIN]=Vec3(.42f,.23f,.16f); // match the supplied portrait skin, in linear light
-    if (e.operatorId >= 0) applySkinLook(L, e.operatorId);
+    if(e.worldWarFaction>=0)worldWarLook(L,e.worldWarFaction);
+    else if (e.operatorId >= 0) applySkinLook(L, e.operatorId);
     return L;
 }
 
@@ -1447,6 +1453,7 @@ int enemyMeshSlot(int id) { if(id>=WORLD_WEAPON_ID&&id<WORLD_WEAPON_ID+WEAPON_CO
 GLuint operatorHeadTextureForMesh(int id) {
     int part=id/SL_COUNT;
     if(id>=0 && part==P_HEAD && id%SL_COUNT==SL_SKIN)return operatorHeadTexture(2);
+    if(id>=0 && id%SL_COUNT==SL_SKIN && (part==P_WW_ALLIES||part==P_WW_AXIS))return operatorHeadTexture(2);
     if(id>=0 && part==P_OP_FARAH && id%SL_COUNT==SL_HELM) return operatorHeadTexture(4);
     return id >= 0 && id%SL_COUNT == SL_SKIN && part >= P_OP_GHOST && part <= P_OP_FARAH
         ? operatorHeadTexture(part-P_OP_GHOST) : 0;

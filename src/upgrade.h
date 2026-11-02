@@ -9,7 +9,7 @@
 #include <map>
 #include <vector>
 
-static const int UPG_SLOTS = 16;          // >= WEAPON_COUNT (static_assert in upgrade.cpp)
+static const int UPG_SLOTS = 32;          // >= WEAPON_COUNT (static_assert in upgrade.cpp)
 static const int UPG_MAX_LEVEL = 5;
 
 enum UpgKind { UK_LEVEL = 0, UK_AMMO = 1, UK_ARMOR = 2, UK_COUNT };

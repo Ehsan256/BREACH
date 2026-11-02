@@ -64,7 +64,7 @@ long attXpNeeded(int k, int v) {
     if (k == ATT_OPTIC) { if (v == OPT_REDDOT) return 400; if (v == OPT_ACOG) return 1000; if (v == OPT_SCOPE) return 1800; }
     return 0;
 }
-static bool wOk(int w) { return w >= 0 && w < WPN_MAX && w < WEAPON_COUNT; }
+static bool wOk(int w) { return w >= 0 && w < WPN_MAX && w < MODERN_WEAPON_COUNT; }
 bool attUnlocked(const Profile& p, int w, int k, int v) {
     if (!wOk(w)) return false;
     if (k == ATT_OPTIC && (v < 0 || v == weaponStockOptic(w) || v == OPT_IRON)) return true;
@@ -134,7 +134,7 @@ int classValidate(Class& c, const Profile& p) {
     std::string nm = classSanitizeName(c.name);
     if (nm != c.name) { c.name = nm; fixes++; }
     if (!gunOk(c.primary)) { c.primary = 0; fixes++; }
-    if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == 1) ? 9 : 1; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, WEAPON_COUNT); fixes++; }
+    if (!gunOk(c.secondary) || c.secondary == c.primary) { c.secondary = (c.primary == 1) ? 9 : 1; if (!gunOk(c.secondary) || c.secondary == c.primary) c.secondary = (c.primary + 1) % std::max(1, MODERN_WEAPON_COUNT); fixes++; }
     if (c.melee < 0 || c.melee > 1) { c.melee = 0; fixes++; }
     // The recon drone is a PvP life grant, not a persistent grenade loadout.
     if (c.grenade < 0 || c.grenade >= GT_DRONE) { c.grenade = GT_FRAG; fixes++; }
