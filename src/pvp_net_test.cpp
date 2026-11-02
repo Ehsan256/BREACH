@@ -1,6 +1,8 @@
 // End-to-end human PvP transitions over real loopback UDP. No AI actors.
 #include "game.h"
 #include "mapdef.h"
+#include "classic_dust2.h"
+#include <cstdlib>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -15,7 +17,8 @@ int runPvpNetTests(Game&) {
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),ally=std::make_unique<Game>();
     Game& h=*host;Game& c=*client;Game& a=*ally;
     auto cleanup=[&](){for(Game* g:{&h,&c,&a}){g->pvpStop();g->net.leave();}g_prof=savedProfile;g_profDirty=savedDirty;g_profReadOnly=savedReadOnly;g_set=savedSettings;};
-    const MapDef* map=mapDefByKey("foundry");
+    const char* arena=std::getenv("MW4_PVP_TEST_MAP");
+    const MapDef* map=mapDefByKey(arena&&*arena?arena:"foundry");
     check("real PvP arena is available",map&&pvpRulesForMap(map->id));
     if(!map){cleanup();return failed;}
     for(Game* g:{&h,&c,&a}) {
@@ -74,8 +77,13 @@ int runPvpNetTests(Game&) {
     Vec3 firingPosition;bool lane=false;
     for(int z=-36;z<=36&&!lane;z+=4)for(int x=-36;x<=36&&!lane;x+=4) {
         Vec3 p(float(x),0,float(z)),target=p+Vec3(0,0,-5),friendPos=p+Vec3(5,0,0);
-        if(!h.circleBlocked(p.x,p.z,0,.4f,1.9f,0)&&!h.circleBlocked(target.x,target.z,0,.4f,1.9f,0)&&
-           !h.circleBlocked(friendPos.x,friendPos.z,0,.4f,1.9f,0)&&h.lineOfSight(p+Vec3(0,1.6f,0),target+Vec3(0,1.6f,0))&&
+        if(dust2Active()) {
+            std::vector<float> floors;dust2Floors(p.x,p.z,floors);if(floors.empty())continue;
+            p.y=floors.front();target.y=h.groundHeightAt(target.x,target.z,.4f,p.y,0);friendPos.y=h.groundHeightAt(friendPos.x,friendPos.z,.4f,p.y,0);
+            if(std::fabs(p.y-target.y)>.05f||std::fabs(p.y-friendPos.y)>.05f)continue;
+        }
+        if(!h.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!h.circleBlocked(target.x,target.z,target.y,.4f,1.9f,0)&&
+           !h.circleBlocked(friendPos.x,friendPos.z,friendPos.y,.4f,1.9f,0)&&h.lineOfSight(p+Vec3(0,1.6f,0),target+Vec3(0,1.6f,0))&&
            h.lineOfSight(p+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))&&
            h.lineOfSight(target+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))){firingPosition=p;lane=true;}
     }

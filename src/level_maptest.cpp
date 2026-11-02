@@ -20,6 +20,7 @@
 #include "game.h"
 #undef private
 #include "level_kit.h"
+#include "classic_dust2.h"
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -293,6 +294,15 @@ int runMapTests(Game& g) {
         if (D.teamA.empty() || D.teamB.empty()) continue;
         g.mapIndex = m; g.buildLevel();
         const MapBounds& B = D.bounds;
+        if(dust2Active()) {
+            // The checks below project all routes onto the first team's floor
+            // and require LevelKit stair metadata. Imported BSP floors instead
+            // need the real multi-layer graph and physical hull walks. Keep the
+            // legacy checks unchanged for every procedurally authored arena.
+            extern int runSiroccoTests(Game&);
+            g_fail+=runSiroccoTests(g);
+            continue;
+        }
         // coarse 1 m walk grid from the real collision test
         const int NX = (int)std::ceil(B.maxX - B.minX), NZ = (int)std::ceil(B.maxZ - B.minZ);
         std::vector<char> blk((size_t)NX * NZ, 0);

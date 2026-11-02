@@ -1,4 +1,5 @@
 #include "game.h"
+#include "classic_dust2.h"
 #include "hud_layout.h"
 #include "models.h"
 #include "extraction_assets.h"
@@ -323,6 +324,9 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
+    skyShader.set1i("uClassic",dust2Active()?1:0);
+    skyShader.set1i("uClassicSky",0);
+    if(dust2Active()){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,dust2Sky().id);}
     glBindVertexArray(skyVao);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
     glBindVertexArray(0);
@@ -394,14 +398,16 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         if (!levelMeshes[i].indexCount) continue;
         glActiveTexture(GL_TEXTURE0);
         MatMaps& maps=(gameMode==MODE_EXTRACTION && (i==MAT_CONCRETE||i==MAT_METAL) && exMaterials[i==MAT_METAL?1:0].albedo.id)?exMaterials[i==MAT_METAL?1:0]:matMaps[i];
-        glBindTexture(GL_TEXTURE_2D, maps.albedo.id);
+        const bool classic=dust2Active();
+        sceneShader.set1i("uBakedMap",classic?1:0);
+        glBindTexture(GL_TEXTURE_2D,classic?dust2Atlas(i).id:maps.albedo.id);
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, maps.normal.id);
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, maps.rough.id);
         glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uUseTex", 1);
-        int hasMaps = (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
+        int hasMaps = !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
         sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
@@ -414,6 +420,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     glDepthFunc(GL_LESS);
+    sceneShader.set1i("uBakedMap",0);
     sceneSelect(lite ? 3 : 2);                    // actor variant for props / enemies / net players: skin + fabric break-up, no bump mapping
     sceneShader.use();
     sceneUploadFrame();
@@ -1116,6 +1123,12 @@ void Game::drawMinimap() {
         hud.rect(mx, my + ms*i/4, ms, 1, {.4f,.6f,.52f,.13f});
     }
 
+    if(dust2Active()&&dust2Radar().id) {
+        Vec2 a=M(bounds.minX,bounds.minZ),b=M(bounds.maxX,bounds.maxZ);
+        hud.setTextureRGBA(dust2Radar().id);
+        hud.rectTex(a.x,a.y,b.x-a.x,b.y-a.y,0,0,1,1,{1,1,1,.65f});
+        hud.flush();hud.setTexture(0);
+    }
     for (auto& b : colliders) {
         Vec3 s = b.size();
         if (s.x * s.z < 1.2f) continue;

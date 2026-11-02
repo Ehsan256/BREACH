@@ -1,5 +1,6 @@
 #include "game.h"
 #include "nav.h"
+#include "classic_dust2.h"
 
 #include <cmath>
 #include <queue>
@@ -59,7 +60,13 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
     std::vector<float> cand((size_t)NC * CAND);
     std::vector<unsigned char> nc((size_t)NC, 0);
     auto addCand = [&](int cell, float h) { if (nc[cell] < CAND) cand[(size_t)cell * CAND + nc[cell]++] = h; };
-    for (int c = 0; c < NC; c++) if (!outer[c]) addCand(c, 0.0f);
+    if(dust2Active()) {
+        std::vector<float> heights;
+        for(int c=0;c<NC;c++)if(!outer[c]) {
+            dust2Floors(cellX(c%dimX),cellZ(c/dimX),heights);
+            for(float h:heights)addCand(c,h);
+        }
+    } else for (int c = 0; c < NC; c++) if (!outer[c]) addCand(c, 0.0f);
     const float SUPPORT_SHRINK = 0.0f;   // (>0 keeps nodes off stair sides but opens holes where treads abut slabs)
     for (const AABB& b : boxes) {
         if (b.mx.y < 0.05f) continue;
@@ -180,13 +187,15 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
         // destination = the highest surface of the neighbour a walker can get onto. One cell can hold two stair
         // risers (0.6 m), so up to 0.66 m is allowed when the physical walk below confirms it.
         bool phys = groundFn && blockFn;
-        float up = phys ? 0.66f : stepHeight + 1e-3f;
+        // The classic BSP has 16-unit (0.4 m) risers: a 0.5 m grid edge
+        // can span two. The replay below still enforces each physical step.
+        float up = phys ? (dust2Active()?1.01f:0.66f) : stepHeight + 1e-3f;
         int best = -1;
         for (int j = 0; j < cnt; j++) if (lay[(size_t)nc2 * MAXL + j] <= h + up) best = j;
         if (best < 0) return 255;
         float hd = lay[(size_t)nc2 * MAXL + best];
         if (h - hd > MAX_DROP) return 255;
-        if (phys && std::fabs(hd - h) > 0.01f) {
+        if (phys && (std::fabs(hd - h) > 0.01f || dust2Active())) {
             // slopes / steps: replay the walk with the real collision tests (blocked by a tall tread beside the path,
             // a stair side wall, ... is exactly what stalls an enemy); flat moves between free cells need no check
             float y = h;
