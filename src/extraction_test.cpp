@@ -54,7 +54,7 @@ int runExtractionTests(Game& g) {
     for(int op=0;op<SIGNATURE_COUNT;op++) {
         unsigned expected=0,available=0;int commonSupport=0,rareSupport=0;
         bool valid=true,repeatable=true,coverage=true,bounded=true,finite=true;
-        for(int w=0;w<WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1)expected|=1u<<w;
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1)expected|=1u<<w;
         for(unsigned seed=1;seed<=256;seed++) {
             for(int context=0;context<EX_LOOT_CONTEXT_COUNT;context++) {
                 ExAmmoAccount a;exAmmoIssue(a,0,signatureWeapon(op));a.total.fill(0);
@@ -64,7 +64,7 @@ int runExtractionTests(Game& g) {
                 repeatable&=random==again&&a.lootBag==twin.lootBag&&drops.size()==repeated.size();
                 valid&=!drops.empty()&&drops.size()<=(size_t)lootRules.draws[context];
                 for(size_t i=0;i<drops.size();i++) {
-                    auto drop=drops[i];bool compatible=drop.weapon>=0&&drop.weapon<WEAPON_COUNT&&(expected&(1u<<drop.weapon));
+                    auto drop=drops[i];bool compatible=drop.weapon>=0&&drop.weapon<MODERN_WEAPON_COUNT&&(expected&(1u<<drop.weapon));
                     valid&=compatible;
                     if(!compatible)continue;
                     const auto& rule=lootRules.weapon[drop.weapon];
@@ -85,7 +85,7 @@ int runExtractionTests(Game& g) {
                     int granted=exAmmoApplyGrant(campaign,lootRules,drop.weapon,drop.amount);
                     if(granted>0){seen|=1u<<drop.weapon;available|=1u<<drop.weapon;}
                 }
-                for(int w=0;w<WEAPON_COUNT;w++) {
+                for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
                     bounded&=campaign.total[w]>=0&&campaign.total[w]<=EX_AMMO[w].cap;
                     finite&=campaign.granted[w]>=0&&campaign.granted[w]<=lootRules.weapon[w].budget;
                     if(!(expected&(1u<<w)))finite&=campaign.total[w]==0&&campaign.granted[w]==0;
@@ -102,10 +102,10 @@ int runExtractionTests(Game& g) {
     }
     ExAmmoAccount limited;exAmmoIssue(limited,0,10);limited.total.fill(0);
     check("ammo grant rejects invalid IDs, melee, another operator's signature and negative counts",
-        !exAmmoApplyGrant(limited,lootRules,-1,4)&&!exAmmoApplyGrant(limited,lootRules,WEAPON_COUNT,4)&&
+        !exAmmoApplyGrant(limited,lootRules,-1,4)&&!exAmmoApplyGrant(limited,lootRules,MODERN_WEAPON_COUNT,4)&&
         !exAmmoApplyGrant(limited,lootRules,4,4)&&!exAmmoApplyGrant(limited,lootRules,11,4)&&!exAmmoApplyGrant(limited,lootRules,0,-1));
     bool budgetExact=true;
-    for(int w=0;w<WEAPON_COUNT;w++)if(exAmmoCompatible(limited,w)) {
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(exAmmoCompatible(limited,w)) {
         for(int event=0;event<100;event++) {limited.total[w]=0;exAmmoApplyGrant(limited,lootRules,w,10000);}
         limited.total[w]=0;
         budgetExact&=limited.granted[w]==lootRules.weapon[w].budget&&exAmmoApplyGrant(limited,lootRules,w,1)==0;
@@ -294,7 +294,7 @@ int runExtractionTests(Game& g) {
     g.enemies.clear();g.exHazards.clear();g.clearGameplayInput();g.wpnMenuOpen=false;g.upg.open=false;g.player.sprinting=false;
     for(int op=0;op<SIGNATURE_COUNT;op++) {
         g_set.skin=op;bool grants=true,reloads=true,shots=true,reported=true;int exercised=0;
-        for(int w=0;w<WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1) {
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(operatorCanUseWeapon(w,op)&&WEAPONS[w].kind!=1) {
             g.curWeapon=0;g.extractionAmmoReset();g.exAmmo.accounts[1].total.fill(0);
             for(auto& gun:g.weapons)gun=WeaponState();
             g.curWeapon=w;g.throwTimer=g.meleeTimer=0;g.actQueue=ActionQueue();
@@ -314,10 +314,10 @@ int runExtractionTests(Game& g) {
         check("actual fired rounds reconcile with the host ammunition ledger",reported);
     }
     g_set.skin=ammoSkin;g.curWeapon=0;g.extractionAmmoReset();
-    auto inventory=[&](){std::array<int,WEAPON_COUNT> result{};for(int w=0;w<WEAPON_COUNT;w++)result[w]=g.weapons[w].mag+g.weapons[w].reserve;return result;};
+    auto inventory=[&](){std::array<int,MODERN_WEAPON_COUNT> result{};for(int w=0;w<MODERN_WEAPON_COUNT;w++)result[w]=g.weapons[w].mag+g.weapons[w].reserve;return result;};
     auto beforeCache=inventory();g.ex.lootMask=1;g.extractionAmmoUpdate(.05f);auto gainedCache=inventory();
     auto cacheGrant=g.exAmmo.accounts[-1].total;g.extractionAmmoUpdate(.05f);bool cacheCorrect=gainedCache!=beforeCache;
-    for(int w=0;w<WEAPON_COUNT;w++)cacheCorrect&=gainedCache[w]==beforeCache[w]+cacheGrant[w]&&gainedCache[w]==g.exAmmo.accounts[1].total[w]&&gainedCache[w]<=EX_AMMO[w].cap;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)cacheCorrect&=gainedCache[w]==beforeCache[w]+cacheGrant[w]&&gainedCache[w]==g.exAmmo.accounts[1].total[w]&&gainedCache[w]<=EX_AMMO[w].cap;
     check("randomized shared cache grants match the real inventory ledger and apply only once",cacheCorrect&&inventory()==gainedCache);
     g.weapons[0].mag=0;g.weapons[0].reserve=0;g.extractionAmmoUpdate(.05f);
     g.player.pos=g.playerSpawn;g.player.health=100;g.wpnMenuOpen=false;g.upg.open=false;
@@ -326,7 +326,7 @@ int runExtractionTests(Game& g) {
     check("support cache is consumed atomically and cannot be reclaimed",!g.exAmmo.supplies[0].active&&g.weapons[0].reserve==25);
     g.exAmmo.emergencyUsed=EX_EMERGENCY_MAX; // isolate legacy hidden-support budget
     g.exAmmo.used=8;g.ex.stage=3;g.ex.slain=50;g.exAmmo.cooldown=0;
-    for(int w=0;w<WEAPON_COUNT;w++)if(!EX_AMMO[w].rare)g.weapons[w].mag=g.weapons[w].reserve=0;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(!EX_AMMO[w].rare)g.weapons[w].mag=g.weapons[w].reserve=0;
     for(int n=0;n<4000;n++)g.extractionAmmoUpdate(.1f);
     check("campaign support budget stays exhausted despite empty guns and repeated rolls",g.exAmmo.supplies.size()==1&&g.exAmmo.used==8);
     g.exAmmo.used=0;g.exAmmo.lastStage=-1;g.exAmmo.lastKills=0;g.exAmmo.supplies.clear();g.exAmmo.cooldown=0;
@@ -458,14 +458,14 @@ int runExtractionNetTests(Game& g) {
     // The director's >90 diagnostic sentinel counts down; leave enough room
     // for the complete ammo sequence rather than only ten simulated seconds.
     g.ex.stage=1;g.exSeenStage=1;g.exBudget=0;g.exSpawnT=999;
-    auto netInventory=[](const Game& game){std::array<int,WEAPON_COUNT> result{};for(int w=0;w<WEAPON_COUNT;w++)result[w]=game.weapons[w].mag+game.weapons[w].reserve;return result;};
+    auto netInventory=[](const Game& game){std::array<int,MODERN_WEAPON_COUNT> result{};for(int w=0;w<MODERN_WEAPON_COUNT;w++)result[w]=game.weapons[w].mag+game.weapons[w].reserve;return result;};
     int hidAmmo=g.net.myId(),cidAmmo=c.net.myId();
     auto hostCacheBefore=netInventory(g),clientCacheBefore=netInventory(c);
     auto hostGrantBefore=g.exAmmo.accounts[-hidAmmo].total,clientGrantBefore=g.exAmmo.accounts[-cidAmmo].total;
     c.player.pos=EX_CACHES[0].pos+Vec3(0,0,1);c.keys['E']=true;
     for(int i=0;i<25;i++)tick();c.keys['E']=false;
     auto hostCacheAfter=netInventory(g),clientCacheAfter=netInventory(c);bool sharedGrant=hostCacheAfter!=hostCacheBefore&&clientCacheAfter!=clientCacheBefore;
-    for(int w=0;w<WEAPON_COUNT;w++)sharedGrant&=
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)sharedGrant&=
         hostCacheAfter[w]==hostCacheBefore[w]+g.exAmmo.accounts[-hidAmmo].total[w]-hostGrantBefore[w]&&
         clientCacheAfter[w]==clientCacheBefore[w]+g.exAmmo.accounts[-cidAmmo].total[w]-clientGrantBefore[w]&&
         hostCacheAfter[w]==g.exAmmo.accounts[hidAmmo].total[w]&&clientCacheAfter[w]==g.exAmmo.accounts[cidAmmo].total[w];
@@ -493,14 +493,14 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<40;i++)tick();g.keys['E']=c.keys['E']=false;
     check("simultaneous LAN claims consume a support cache once for one owner",!g.exAmmo.supplies[1].active&&g.weapons[0].reserve+c.weapons[0].reserve==24);
     g.clearGameplayInput();c.clearGameplayInput();g.player.sprinting=c.player.sprinting=false;
-    for(int w=0;w<WEAPON_COUNT;w++)g.weapons[w].mag=g.weapons[w].reserve=c.weapons[w].mag=c.weapons[w].reserve=0;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)g.weapons[w].mag=g.weapons[w].reserve=c.weapons[w].mag=c.weapons[w].reserve=0;
     for(int i=0;i<25;i++)tick();
-    for(int w=0;w<WEAPON_COUNT;w++)if(exAmmoCompatible(g.exAmmo.accounts[cidAmmo],w)) {
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(exAmmoCompatible(g.exAmmo.accounts[cidAmmo],w)) {
         int rounds=std::min(3,EX_AMMO[w].cap);g.extractionAmmoGrant(hidAmmo,w,rounds);g.extractionAmmoGrant(cidAmmo,w,rounds);
     }
     for(int i=0;i<35;i++)tick();
     bool networkInventory=true,networkReload=true,networkFire=true;int networkWeapons=0;
-    for(int w=0;w<WEAPON_COUNT;w++) {
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
         bool compatible=exAmmoCompatible(g.exAmmo.accounts[cidAmmo],w);
         int hostRounds=g.weapons[w].mag+g.weapons[w].reserve,clientRounds=c.weapons[w].mag+c.weapons[w].reserve;
         networkInventory&=hostRounds==g.exAmmo.accounts[hidAmmo].total[w]&&clientRounds==g.exAmmo.accounts[cidAmmo].total[w]&&

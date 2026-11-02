@@ -1073,7 +1073,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
-    if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJB",line[1])) {
+    if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJBXK",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         if(evThrowable.size()<256 && ((m_role==NET_HOST && sender && line[1]=='R') || (m_role==NET_CLIENT && line[1]!='R')))
             evThrowable.push_back({sender?sender->id:0,line});

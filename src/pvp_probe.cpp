@@ -20,7 +20,7 @@ void pvpNativeProbe(Game& game,float dt) {
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="air"&&mode!="air-ww2"&&mode!="ww2"&&mode!="ww2-kill"&&mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -46,14 +46,14 @@ void pvpNativeProbe(Game& game,float dt) {
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
-        game.net.setPreferredTeam(0);
-        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
+        game.net.setPreferredTeam(mode=="ww2"&&getenv("MW4_WW2_AXIS")?1:0);
+        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="air-ww2"||mode=="ww2"||mode=="ww2-kill"?PVP_WW2:mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
             logLine("[pvp-probe] unable to start loopback host");return;
         }
         peer=std::make_unique<Game>();peer->mapIndex=game.mapIndex;peer->gameMode=MODE_PRACTICE;
         peer->buildLevel();peer->resetGame();peer->state=ST_PLAY;peer->hostilesEnabled=false;
         peer->playerName="BRAVO";peer->demo=false;peer->clearGameplayInput();
-        peer->net.setPreferredTeam(1);peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
+        peer->net.setPreferredTeam(1-game.net.myTeam());peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
         if(mode=="results"||mode=="assist") {
             helper=std::make_unique<Game>();helper->mapIndex=game.mapIndex;helper->gameMode=MODE_PRACTICE;
             helper->buildLevel();helper->resetGame();helper->state=ST_PLAY;helper->hostilesEnabled=false;
@@ -87,8 +87,12 @@ void pvpNativeProbe(Game& game,float dt) {
         if(!logged&&game.frameNo>=game.shotFrame-1){logged=true;const auto* p=game.pvpm.find(game.pvpLocalId());logLine("[social-probe] mode=%s realShot=%d kills=%d assists=%d recon=%d result=%d connected=%d",mode.c_str(),fired?1:0,p?p->kills:0,p?p->teamwork.assists:0,p?p->teamwork.recon:0,game.pvpm.over?1:0,game.net.peerCount());}
         return;
     }
-    if(mode=="weapon") {
-        const char* selected=getenv("MW4_REMOTE_WEAPON");int wi=clampInt(selected?atoi(selected):0,0,WEAPON_COUNT-1);
+    if(mode=="weapon"||mode=="ww2") {
+        const char* selected=getenv("MW4_REMOTE_WEAPON");int wi=clampInt(selected?atoi(selected):(mode=="ww2"?worldWarWeapon(peer->worldWarTeam(),0):0),0,WEAPON_COUNT-1);
+        if(mode=="ww2"){
+            const char* own=getenv("MW4_WW2_WEAPON");if(own)game.switchWeapon(atoi(own));
+            if(!worldWarCanUseWeapon(wi,peer->worldWarTeam()))wi=worldWarWeapon(peer->worldWarTeam(),0);
+        }
         game.player.pos=localPos;peer->player.pos=localPos+Vec3(-.7f,0,-2.6f);game.player.yaw=0;peer->player.yaw=PI+.45f;
         peer->curWeapon=wi;if(isSignatureWeapon(wi))g_set.skin=wi-W_SPECTRE;
         peer->weapons[wi].suppressor=weaponCanSuppress(wi);peer->weapons[wi].optic=OPT_REDDOT;
@@ -96,6 +100,30 @@ void pvpNativeProbe(Game& game,float dt) {
         if(reload)reloadDebugFreeze(peer->weapons[wi],wi,true,(float)atof(reload));
         peer->aiming=true;peer->netPushLocal();
         if(!logged&&game.frameNo>=game.shotFrame-1){logged=true;const auto* remote=game.net.findById(peer->net.myId());logLine("[weapon-probe] selected=%d received=%d phase=%d",wi,remote?remote->weapon:-1,remote?remote->presentation.phase:-1);}
+        return;
+    }
+    if(mode=="air"||mode=="air-ww2") {
+        static bool placed=false;
+        if(!droneReleased&&game.frameNo>=100){if(game.mapIndex==worldWarMapId()){game.player.pos={0,0,-5};game.player.yaw=PI;}game.grenadeType=GT_AIR;game.player.pitch=.12f;game.throwGrenade();droneReleased=true;}
+        if(!game.air.strikes.empty()) {
+            auto& strike=game.air.strikes.front();
+            if(!placed) {
+                placed=true;
+                bool cameraPlaced=false;
+                for(float distance:{24.f,16.f,13.f,32.f})for(int i=0;i<32&&!cameraPlaced;i++) {
+                    float angle=i*PI/16;Vec3 p=strike.pos+Vec3(std::sin(angle)*distance,0,std::cos(angle)*distance);
+                    p.y=game.groundHeightAt(p.x,p.z,.4f,strike.pos.y+.5f,.6f);
+                    float roof;Vec3 normal;
+                    if(p.x<game.bounds.minX+1||p.x>game.bounds.maxX-1||p.z<game.bounds.minZ+1||p.z>game.bounds.maxZ-1||game.rayWorld(p+Vec3(0,1.8f,0),{0,1,0},160,roof,normal)||game.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)||!game.lineOfSight(p+Vec3(0,1.65f,0),strike.pos+Vec3(0,2,0))||!game.lineOfSight(p+Vec3(0,1.65f,0),strike.pos+Vec3(0,8,0)))continue;
+                    game.player.pos=p;game.player.vel={};Vec3 d=strike.pos-p;game.player.yaw=std::atan2(-d.x,-d.z);game.player.pitch=.35f;cameraPlaced=true;
+                    logLine("[air-probe] outdoor camera %.1f %.1f %.1f; marker %.1f %.1f %.1f",p.x,p.y,p.z,strike.pos.x,strike.pos.y,strike.pos.z);
+                }
+                peer->player.pos=strike.pos+Vec3(1,0,0);peer->player.pos.y=game.groundHeightAt(peer->player.pos.x,peer->player.pos.z,.4f,strike.pos.y+.4f,.6f);peer->player.vel={};
+            }
+            const char* requested=getenv("MW4_AIR_CAPTURE_AGE");float target=requested?(float)atof(requested):4.2f;
+            if(!logged&&strike.age>=target){logged=true;game.shotFrame=game.frameNo+1;logLine("[air-probe] mode=%s age=%.2f hostCharges=%d hostHealth=%.1f peerHealth=%.1f strikes=%u",mode.c_str(),strike.age,game.air.charges,game.player.health,peer->player.health,(unsigned)game.air.strikes.size());}
+        }
+        if(!logged){game.shotFrame=game.frameNo+600;if(game.frameNo>1400){logged=true;game.shotFrame=game.frameNo+1;logLine("[air-probe] FAILED to reach requested strike age");}}
         return;
     }
     const bool droneMode=mode=="drone"||mode=="drone-far"||mode=="drone-launch"||mode=="exposed"||mode=="drone-expired"||mode=="drone-far-expired";
@@ -116,10 +144,10 @@ void pvpNativeProbe(Game& game,float dt) {
         return;
     }
     const bool radarMode=mode=="radar"||mode=="radar-near"||mode=="radar-far";
-    const bool viewingOpponent=mode=="kill"||mode=="evolution"||radarMode;
+    const bool viewingOpponent=mode=="kill"||mode=="ww2-kill"||mode=="evolution"||radarMode;
     Game& shooter=viewingOpponent?game:*peer;
     Game& victim=viewingOpponent?*peer:game;
-    int lead=mode=="kill"||mode=="evolution"?48:mode=="dead"?65:190;
+    int lead=mode=="kill"||mode=="ww2-kill"||mode=="evolution"?48:mode=="dead"?65:190;
     int beginFrame=std::max(90,game.shotFrame-lead);
     if(!radarMode&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
         // Keep the two real operators facing one another during the exchange.

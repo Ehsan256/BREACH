@@ -10,10 +10,10 @@ const ExAmmoProfile EX_AMMO[14]={
     {40,60,140,50,false}, {30,45,105,40,false}, {7,14,28,7,false},
     {12,0,30,8,true}, {25,0,60,18,true}, {4,0,8,3,true}, {2,0,4,1,true}
 };
-static_assert(WEAPON_COUNT==14,"Update Extraction ammunition tables when the weapon registry changes");
+static_assert(MODERN_WEAPON_COUNT==14,"Update Extraction ammunition tables when the weapon registry changes");
 static float ammoRoll(unsigned& s) { s=s*1664525u+1013904223u; return float(s>>8)/16777216.f; }
 bool exAmmoCompatible(const ExAmmoAccount& a,int weapon) {
-    return weapon>=0&&weapon<WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&
+    return weapon>=0&&weapon<MODERN_WEAPON_COUNT&&WEAPONS[weapon].kind!=1&&
            (weapon<STANDARD_WEAPON_COUNT||weapon==a.special);
 }
 ExLootRules exAmmoDefaultLootRules() {
@@ -34,7 +34,7 @@ bool exAmmoLootConfigLine(ExLootRules& rules,const std::string& line) {
     std::istringstream in(line);std::string kind;if(!(in>>kind)||kind[0]=='#')return false;
     if(kind=="weapon") {
         int w;ExLootRule r;
-        if(!(in>>w>>r.minimum>>r.maximum>>r.budget)||w<0||w>=WEAPON_COUNT||WEAPONS[w].kind==1)return false;
+        if(!(in>>w>>r.minimum>>r.maximum>>r.budget)||w<0||w>=MODERN_WEAPON_COUNT||WEAPONS[w].kind==1)return false;
         for(int& n:r.weight)if(!(in>>n)||n<0||n>1000)return false;
         int budgetCeiling=EX_AMMO[w].cap*(EX_AMMO[w].rare?2:3);
         if(r.minimum<1||r.maximum<r.minimum||r.maximum>EX_AMMO[w].pickup||r.budget<0||r.budget>budgetCeiling)return false;
@@ -81,7 +81,7 @@ int exAmmoApplyEmergencyGrant(ExAmmoAccount& a,const ExLootRules& rules,int weap
 float exAmmoCombatPower(const ExAmmoAccount& a) {
     if(!a.ready)return 0;
     float power=0;
-    for(int w=0;w<WEAPON_COUNT;w++)if(exAmmoCompatible(a,w)&&a.total[w]>0) {
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(exAmmoCompatible(a,w)&&a.total[w]>0) {
         // Expected body damage, allowing misses/armor. Launcher damage lives in its blast,
         // and shotgun pellets are deliberately discounted rather than counted as all hits.
         float damage=w==6?140.f:WEAPONS[w].damage*std::max(1,WEAPONS[w].pellets)*.55f;
@@ -126,20 +126,20 @@ std::vector<ExAmmoDrop> exAmmoRollLoot(ExAmmoAccount& a,const ExLootRules& rules
     };
     auto choose=[&](bool ordinaryOnly) {
         unsigned candidates=0;
-        for(int w=0;w<WEAPON_COUNT;w++)if(eligible(w)&&(!ordinaryOnly||!EX_AMMO[w].rare))candidates|=1u<<w;
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(eligible(w)&&(!ordinaryOnly||!EX_AMMO[w].rare))candidates|=1u<<w;
         if(!candidates)return -1;
         // Every enabled compatible type becomes usable before repeats consume the finite caches.
         unsigned unseen=candidates&~a.discovered;
         if(unseen)candidates=unseen;
         else if(candidates&~a.lootBag)candidates&=~a.lootBag;
         else a.lootBag&=~candidates;
-        float sum=0;float weights[WEAPON_COUNT]={};
-        for(int w=0;w<WEAPON_COUNT;w++)if(candidates&(1u<<w)) {
+        float sum=0;float weights[MODERN_WEAPON_COUNT]={};
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(candidates&(1u<<w)) {
             float missing=1-clampf(float(a.total[w])/std::max(1,EX_AMMO[w].cap),0,1);
             weights[w]=rules.weapon[w].weight[context]*(1+missing*2);sum+=weights[w];
         }
         float roll=ammoRoll(random)*sum;int last=-1;
-        for(int w=0;w<WEAPON_COUNT;w++)if(weights[w]>0){last=w;if(roll<weights[w])return w;roll-=weights[w];}
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(weights[w]>0){last=w;if(roll<weights[w])return w;roll-=weights[w];}
         return last;
     };
     int count=context==EX_LOOT_SUPPORT?1:clampInt(rules.draws[context],2,3);
@@ -168,7 +168,7 @@ void exAmmoIssue(ExAmmoAccount& a,int primary,int special) {
     a.special=special>=10&&special<14?special:10;
     for(int w:{a.primary,1,a.special})a.total[w]=EX_AMMO[w].loaded+EX_AMMO[w].reserve;
     if(EX_AMMO[a.primary].rare)a.total[0]=EX_AMMO[0].loaded+EX_AMMO[0].reserve; // rare primary needs a sustainable fallback
-    for(int w=0;w<WEAPON_COUNT;w++)if(a.total[w]>0)a.discovered|=1u<<w;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(a.total[w]>0)a.discovered|=1u<<w;
 }
 bool exAmmoReport(ExAmmoAccount& a,int seq,int ack,const std::array<int,14>& totals) {
     if(!a.ready||seq<=a.seq||ack!=a.grant)return false;
@@ -198,7 +198,7 @@ void Game::extractionAmmoReset() {
     }
     ExAmmoAccount a;exAmmoIssue(a,curWeapon,signatureWeapon(g_set.skin));
     exAmmo.primary=a.primary;exAmmo.special=a.special;curWeapon=a.primary;
-    for(int w=0;w<WEAPON_COUNT;w++) {
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
         weapons[w].mag=std::min(a.total[w],EX_AMMO[w].loaded);
         weapons[w].reserve=a.total[w]-weapons[w].mag;
         weapons[w].grip=false; weapons[w].suppressor=false;
@@ -316,7 +316,7 @@ void Game::extractionAmmoUpdate(float dt) {
                 extractionAmmoGrant(p.id,drop.weapon,drop.amount);
         }
         if(p.alive&&p.use)for(auto& c:exAmmo.supplies)if(c.active&&length(p.pos-c.pos)<3&&p.pos.z>=ex.gate()&&lineOfSight(p.pos+Vec3(0,1,0),c.pos+Vec3(0,1,0))) {
-            if(c.weapon<0||c.weapon>=WEAPON_COUNT||c.amount<=0)continue;
+            if(c.weapon<0||c.weapon>=MODERN_WEAPON_COUNT||c.amount<=0)continue;
             if(c.emergency) {
                 if(c.claimant!=p.id||a.emergencyClaims>=exAmmo.rules.emergencyPerPlayer||EX_AMMO[c.weapon].rare||a.total[c.weapon]>=EX_AMMO[c.weapon].cap)continue;
             } else if(ammoGrantRoom(a,exAmmo.rules,c.weapon)<=0)continue;
@@ -381,7 +381,7 @@ void Game::extractionAmmoUpdate(float dt) {
                 for(const auto& e:enemies)if(e.alive&&e.creature>=0&&length(e.pos-p.pos)<65)
                     context.enemyHealth+=std::max(0.f,e.health)+std::max(0.f,e.exArmor);
                 bool lootUsable=false;
-                for(int w=0;w<WEAPON_COUNT;w++)if(!EX_AMMO[w].rare&&ammoGrantRoom(a,exAmmo.rules,w)>0&&
+                for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(!EX_AMMO[w].rare&&ammoGrantRoom(a,exAmmo.rules,w)>0&&
                     (exAmmo.rules.weapon[w].weight[EX_LOOT_CACHE]>0||exAmmo.rules.weapon[w].weight[EX_LOOT_ARMORY]>0))lootUsable=true;
                 if(lootUsable)for(int i=0;i<10;i++)if(!(ex.lootMask&(1u<<i))&&(EX_CACHES[i].kind==0||EX_CACHES[i].kind==3)) {
                     Vec3 approach=EX_CACHES[i].pos+Vec3(0,0,2.2f);

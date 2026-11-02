@@ -19,6 +19,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     static Texture tex[8],normal[8];static bool built[8]={};
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
     Def d=table[weapon][slot];
+    if(isWorldWarWeapon(weapon))d=slot==1?Def{6,.50f,0}:Def{5,.43f,.60f};
     if(action&&weapon==9)d={1,.22f,.85f};
     if(!built[d.kind]){tex[d.kind]=genGunMaps(d.kind,512,&normal[d.kind]);built[d.kind]=true;}
     return {tex[d.kind].id,normal[d.kind].id,d.rough,d.metal};
@@ -30,7 +31,7 @@ bool Game::drawHeldWeaponPart(const Mat4& model,int id,const WeaponPresentation&
     if(!vm.extrasBuilt)buildViewmodelExtras();
     const int wi=(id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE,slot=(id-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE;
     GunMaterial material=gunMaterial(wi,slot==3?2:slot>=4?0:slot,slot>=4);
-    GLuint camo=slot<3?camoTextureId(pose.camo):0;
+    GLuint camo=slot<3&&!isWorldWarWeapon(wi)?camoTextureId(pose.camo):0;
     sceneShader.setMat4("uModel",model);sceneShader.set1i("uOperatorSurface",0);
     sceneShader.set1i("uUseTex",1);sceneShader.set1i("uUseNormal",material.normal?1:0);sceneShader.set1i("uUseRough",0);
     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,camo?camo:material.albedo);

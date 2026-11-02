@@ -19,6 +19,7 @@ void Game::progInit(bool readOnly) {
 
 // ---------------------------------------------------------------------------------------------------- loadout
 void Game::progSpawnApply() {
+    if(worldWarOn()){worldWarLoadout(true);return;}
     if(pvpEvolutionOn()){pvpEvolutionSyncLoadout(true);return;}
     int ac = g_prof.activeClass;
     prt.spawnApplied = false;

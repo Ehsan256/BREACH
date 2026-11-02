@@ -162,7 +162,7 @@ void Game::upgReset() {
 }
 
 bool Game::upgActive() const {
-    if(pvpEvolutionOn())return false;
+    if((pvpEvolutionOn() || worldWarOn()))return false;
     if (!upgShopEnabled) return false;
     if ((demo && !getenv("MW4_UPGMENU")) || !hostilesEnabled) return false;
     if (gameMode != MODE_SURVIVAL && gameMode != MODE_ZOMBIE) return false;
@@ -233,7 +233,7 @@ bool Game::upgBuy(int w, int kind) {
 
 // Host: serve client requests, broadcast level tables (on change and whenever somebody joined). Client: apply the host's answers.
 void Game::upgNetPump() {
-    if(pvpEvolutionOn()){net.evUpg.clear();g_upgLocal=UpgLevels();return;}
+    if((pvpEvolutionOn() || worldWarOn())){net.evUpg.clear();g_upgLocal=UpgLevels();return;}
     if(gameMode==MODE_EXTRACTION) { net.evUpg.clear(); g_upgLocal=UpgLevels(); return; }
     { extern void shopNetPump(Game&); shopNetPump(*this); }   // shop.cpp consumes the "UP S ..." lines first
     if (!net.active()) { net.evUpg.clear(); return; }
@@ -274,7 +274,7 @@ void Game::upgNetPump() {
 }
 
 void Game::upgUpdate(float dt) {
-    if(pvpEvolutionOn()){g_upgLocal=UpgLevels();upg.open=false;return;}
+    if((pvpEvolutionOn() || worldWarOn())){g_upgLocal=UpgLevels();upg.open=false;return;}
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); upg.open=false; return; }
     upg.msgT = std::max(0.0f, upg.msgT - dt);
     upg.pendingT = std::max(0.0f, upg.pendingT - dt);

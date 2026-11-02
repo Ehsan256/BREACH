@@ -24,6 +24,7 @@
 #include "extraction_director.h"
 #include "extraction_effects.h"
 #include "experience.h"
+#include "air_support.h"
 
 #include <windows.h>
 #include <string>
@@ -56,7 +57,8 @@ const char* mapDisplayName(int id);
 int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM" };
+#include "world_war.h"
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -117,7 +119,14 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "SPECTRE .300", 30, 60, 120, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
     { "BASTION 7.62", 80, 160, 240, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
     { "THUNDER-12", 12, 24, 48, 15.0f, 180.0f, true, deg2rad(5.20f), deg2rad(3.20f), 3.65f, 2.30f,  45.0f, 60.0f, 0, 10, 1, 12.0f, 32.0f, 0.18f, 1.4f, 0.90f },
-    { "SANDSTORM .50", 5, 5, 10, 180.0f, 45.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.5f, 1.00f }
+    { "SANDSTORM .50", 5, 5, 10, 180.0f, 45.0f, false, deg2rad(4.20f), deg2rad(0.015f), 4.10f, 3.20f, 600.0f, 18.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.5f, 1.00f },
+    // WWII-only faction arsenals. IDs are appended to preserve existing saves / wire IDs.
+    { "M1 GARAND", 8, 48, 80, 48, 320, false, deg2rad(2.3f), deg2rad(.13f), 2.6f, 1.6f, 280, 58, 0, 1, 0, 60, 180, .75f, 2.2f, .78f },
+    { "M1A1 THOMPSON", 30, 120, 180, 28, 650, true, deg2rad(2.0f), deg2rad(.32f), 2.35f, .75f, 150, 62, 0, 1, 0, 18, 65, .55f, 1.8f, .75f },
+    { "M1911A1", 7, 35, 56, 36, 330, false, deg2rad(2.3f), deg2rad(.32f), 1.75f, .95f, 120, 64, 0, 1, 0, 15, 55, .6f, 2, .75f },
+    { "KAR98K", 5, 30, 50, 86, 55, false, deg2rad(3.1f), deg2rad(.06f), 3.2f, 2.2f, 320, 54, 0, 1, 0, 100, 260, .85f, 2, .75f },
+    { "MP40", 32, 128, 192, 32, 500, true, deg2rad(1.9f), deg2rad(.28f), 2.6f, .65f, 160, 62, 0, 1, 0, 20, 70, .55f, 1.8f, .75f },
+    { "WALTHER P38", 8, 40, 64, 32, 360, false, deg2rad(2.2f), deg2rad(.30f), 1.8f, .8f, 120, 64, 0, 1, 0, 16, 55, .6f, 2, .75f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -242,6 +251,7 @@ struct Enemy {
     WeaponPresentation presentation;
     float operatorPitch=0;
     float rescuePose=0, rescueHelp=0; // Blackwater local articulated recovery / helping blend
+    int worldWarFaction = -1; // Render-only, derived from authoritative PvP team.
     int operatorId = -1;          // multiplayer operator; -1 uses the enemy model
     int targetId = -1;
     int netId = 0;
@@ -428,6 +438,7 @@ struct ViewmodelState {
 static inline float adsCurve(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3.0f - 2.0f * t); }
 
 struct Grenade {
+    int airLife=0;
     int throwId=0,throwOwner=0,throwTeam=-1,requestId=0,throwSeq=0;
     bool mirror=false;
     float netAge=0;
@@ -498,6 +509,11 @@ bool netxVoiceTalking();
 int netxVoiceChannel();
 
 class Game {
+    friend int runWorldWarTests(Game&);
+    friend int runAirSupportTests(Game&);
+    friend int runAirSupportNetTests(Game&);
+    friend int runWorldWarNetTests(Game&);
+    friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
     friend int runPvpEvolutionNetTests(Game&);
     friend int runPvpEvolutionGameTests(Game&);
@@ -540,6 +556,20 @@ private:
     std::map<int,Enemy> remoteAnimations;
     unsigned remoteGeneration=0;
     void throwReset();
+    AirSupport air;
+    bool airAvailable() const;
+    int airLife(int owner) const;
+    bool airReserve(int owner,int life);
+    void airBegin(const Grenade& g,float age=0);
+    void airUpdate(float dt);
+    void airDamage(AirStrike& strike);
+    bool airExposed(const AirStrike& strike,const Vec3& feet) const;
+    void airSync(bool reliable);
+    bool airRead(const std::string& line);
+    void airDrawWorld();
+    void airDrawHud(const Mat4& vp);
+    int gadgetSlot(int slot) const;
+    int gadgetSlots() const;
     void throwSubmit(Grenade& g);
     void throwPump();
     void throwSyncState(float dt);
@@ -668,6 +698,13 @@ private:
     bool pvpLocalMayRespawn() const;
     int pvpDamageRequest=0;
     bool pvpDamage(int attacker,int victim,float dmg,bool head,const Vec3& source,int weapon=-1);
+    bool worldWarOn() const;
+    int worldWarTeam() const;
+    int weaponSlot(int row) const;
+    int weaponRows() const;
+    int nextMatchWeapon(int weapon,int dir) const;
+    void worldWarLoadout(bool force=false);
+    int worldWarLife=0,worldWarEpoch=0,worldWarAppliedTeam=-1;
     bool pvpEvolutionOn() const;
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);

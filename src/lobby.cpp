@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2" };
 
 double lobbyClock() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
@@ -273,7 +273,7 @@ void Game::lobbyHostSync() {
     else if (net.coop()) i.mode = LM_COOP;
     else {
         int pm = pvpOn ? pvpm.mode : clampInt(pvpSel, 0, PVP_COUNT - 1);
-        i.mode = pm == PVP_EVOLUTION ? LM_EVOLUTION : (pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM)))));
+        i.mode = pm == PVP_WW2 ? LM_WW2 : pm == PVP_EVOLUTION ? LM_EVOLUTION : (pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM)))));
     }
     i.diff = (int)difficulty;
     i.mapId = (int)mapIndex;
@@ -476,7 +476,7 @@ void Game::lobbyDraw() {
         Vec4 col=side==0?Vec4(.23f,.62f,1,1):Vec4(1,.26f,.23f,1);
         hud.rect(x,teamY,teamW,teamH,Vec4(col.x,col.y,col.z,selected?.34f:.10f));
         if(selected)hud.rect(x,teamY+teamH-2,teamW,2,col);
-        hud.centered(fontSmall,x+teamW*.5f,teamY+5*us,.48f*us,selected?white:dim,side==0?"BLUE":"RED");
+        hud.centered(fontSmall,x+teamW*.5f,teamY+5*us,.48f*us,selected?white:dim,pvpTeamName(side,std::any_of(rows.begin(),rows.end(),[&](const LobbyHost& h){return h.key()==lobbySel&&h.info.mode==LM_WW2;})?PVP_WW2:PVP_TDM));
     }
     int vis = std::max(1, (int)((listBot - listTop) / rh));
     const float colX[7] = { 0.0f, 0.255f, 0.395f, 0.545f, 0.640f, 0.815f, 0.905f };

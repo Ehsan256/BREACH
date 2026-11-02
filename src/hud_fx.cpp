@@ -916,7 +916,7 @@ void Game::drawScoreboard() {
         if (!r.alive) c = withA(c, 0.55f);
         std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.alive ? "" : "  X");
         L(cName, y, s, c, nm);
-        if (team) L(cTeam, y, s, c, pvpTeamName(r.team));
+        if (team) L(cTeam, y, s, c, pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
         R(cHS, y, s, c, pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
@@ -1066,7 +1066,7 @@ void Game::pvpDrawHud() {
         for(int team=0;team<2;team++) {
             const float tx=cx+(team?106.f:-106.f)*ui;
             Vec4 color=pvpTeamColor(team);
-            C(tx,y0+2*ui,.28f*ui,color,std::string(pvpTeamName(team))+(local&&local->team==team?" / YOU":""));
+            C(tx,y0+2*ui,.28f*ui,color,std::string(pvpTeamName(team,pvpm.mode))+(local&&local->team==team?" / YOU":""));
             C(tx,y0+13*ui,.64f*ui,H_WHITE,numS(pvpm.teamScore[team]));
             float fraction=limit>0?clampf((float)pvpm.teamScore[team]/limit,0,1):0;
             hud.rect(tx-53*ui,y0+39*ui,106*ui,3*ui,withA(color,.2f));

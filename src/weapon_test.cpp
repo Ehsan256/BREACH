@@ -666,7 +666,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: standard and signature weapons present", WEAPON_COUNT == 14 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: standard and signature weapons present", MODERN_WEAPON_COUNT == 14 && WEAPON_COUNT == 20 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1407,7 +1407,8 @@ int Game::runReloadTests() {
         press('Y'); tick(1);
         bool t2 = grenadeType == GT_SMOKE;
         press('Y'); tick(1);
-        report("B10 Y cycles frag -> flash -> smoke -> frag", t1 && t2 && grenadeType == GT_FRAG, "type %d", grenadeType);
+        bool t3=grenadeType==GT_AIR;press('Y');tick(1);
+        report("B10 Y cycles frag -> flash -> smoke -> air support -> frag", t1 && t2 && t3 && grenadeType == GT_FRAG, "type %d", grenadeType);
 
         resetAll(); enemies.clear(); selectWeapon(0);
         grenadeType = GT_FLASH; throwGrenade();

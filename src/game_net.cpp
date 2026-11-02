@@ -31,6 +31,7 @@ void Game::respawnPlayer() {
         for(auto& w:weapons){w.switchTimer=0;w.cooldown=0;w.rl=ReloadState();w.emptyT=0;}
     }
     player.health = 100;
+    air.charges=pvpEvolutionOn()?0:1;
     katanaDashT=katanaDashCooldown=0;katanaDashDir={};katanaDashHits.clear();
     spawnShield = 5.0f;
     player.armor = 0;
@@ -80,7 +81,7 @@ void Game::netPushLocal() {
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
-        pose.camo=prog::g_prof.camo[curWeapon];
+        pose.camo=worldWarOn()?0:prog::g_prof.camo[curWeapon];
         pose.shot=std::max(0,hfx.stats.shotsFired);
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
         net.setLocalPresentation(pose);
@@ -441,7 +442,8 @@ void Game::drawNetPlayers() {
         tmp.deathTime = p.alive ? 0.0f : tmp.deathTime + frameTime;
         tmp.deathRoll = 1.0f;
         tmp.faceId = 0;
-        tmp.operatorId = p.skin;
+        tmp.worldWarFaction=worldWarOn()?p.team:-1;
+        tmp.operatorId = worldWarOn()?2:p.skin;
         tmp.operatorWeapon = p.weapon;
         const bool shot=!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
         if(!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
@@ -449,7 +451,7 @@ void Game::drawNetPlayers() {
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
         if(shot) {
-            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7?SND_SMG:SND_RIFLE;
+            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40?SND_SMG:SND_RIFLE;
             audio.playAt(sound,tmp.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
         }
         if(shot)tmp.muzzleFlash=.075f;
@@ -476,7 +478,7 @@ void Game::drawNetPlayers() {
             tmp.animCrouch=std::max(tmp.animCrouch,tmp.rescueHelp);tmp.animAim*=1-tmp.rescueHelp;
         }
         EnemyLook look = enemyLookFor(0, tmp.seed);
-        applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
+        if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
             if(drawHeldWeaponPart(m,id,p.presentation,p.attach))return;
@@ -490,7 +492,7 @@ void Game::drawNetPlayers() {
             int slot = enemyMeshSlot(id);
             GLuint headTex = operatorHeadTextureForMesh(id);
             bool cloth = slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM;
-            GLuint surfaceTex=headTex ? headTex : (cloth ? texCamo.id : 0);
+            GLuint surfaceTex=headTex ? headTex : (cloth && !worldWarOn() ? texCamo.id : 0);
             sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
             if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
             sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
