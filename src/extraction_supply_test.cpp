@@ -10,7 +10,7 @@ void exhaustOrdinaryLoot(ExtractionState& ex,ExAmmoState& ammo) {
     ex.lootMask=1023;ammo.used=8;ammo.rollT=999;
     for(auto& pair:ammo.accounts)if(pair.first>0) {
         auto& a=pair.second;a.caches=ex.lootMask;a.bosses=ex.bosses;
-        for(int w=0;w<WEAPON_COUNT;w++)a.granted[w]=ammo.rules.weapon[w].budget;
+        for(int w=0;w<MODERN_WEAPON_COUNT;w++)a.granted[w]=ammo.rules.weapon[w].budget;
     }
 }
 ExSupply* activeEmergency(ExAmmoState& ammo) {for(auto& c:ammo.supplies)if(c.active&&c.emergency)return &c;return nullptr;}
@@ -36,7 +36,7 @@ int runExtractionSupplyTests(Game& g) {
     a.total.fill(0);ctx.currentWeapon=3;decision=exAmmoAssistance(a,rules,ctx);
     check("empty sniper falls back to a practical issued rifle instead of rare refills",decision.weapon==0&&decision.amount==30);
     bool compatible=true;
-    for(int op=0;op<4;op++)for(int w=0;w<WEAPON_COUNT;w++) {
+    for(int op=0;op<4;op++)for(int w=0;w<MODERN_WEAPON_COUNT;w++) {
         ExAmmoAccount b;exAmmoIssue(b,0,10+op);b.total.fill(0);ctx.currentWeapon=w;
         auto d=exAmmoAssistance(b,rules,ctx);
         compatible&=d.amount>0&&exAmmoCompatible(b,d.weapon)&&!EX_AMMO[d.weapon].rare&&d.amount<=EX_AMMO[d.weapon].pickup;
@@ -57,10 +57,10 @@ int runExtractionSupplyTests(Game& g) {
     check("healthy teammate resources defer a modest shortage",exAmmoAssistance(a,rules,ctx).amount==0);
     a.total[0]=0;
     check("an empty teammate still gets a bounded route back into combat",exAmmoAssistance(a,rules,ctx).amount>0);
-    for(int w=0;w<WEAPON_COUNT;w++)a.granted[w]=rules.weapon[w].budget;
+    for(int w=0;w<MODERN_WEAPON_COUNT;w++)a.granted[w]=rules.weapon[w].budget;
     int originalBudget=a.granted[0];int granted=exAmmoApplyEmergencyGrant(a,rules,0,30);
     check("emergency grants bypass exhausted normal budgets without renewing those budgets",granted==30&&a.granted[0]==originalBudget&&a.emergencyGranted[0]==30&&a.emergencyClaims==1);
-    bool scarce=true;for(int w=0;w<WEAPON_COUNT;w++)if(EX_AMMO[w].rare)scarce&=exAmmoApplyEmergencyGrant(a,rules,w,1)==0;
+    bool scarce=true;for(int w=0;w<MODERN_WEAPON_COUNT;w++)if(EX_AMMO[w].rare)scarce&=exAmmoApplyEmergencyGrant(a,rules,w,1)==0;
     check("emergency allocations reject every rare weapon and melee",scarce);
     for(int claim=1;claim<rules.emergencyPerPlayer;claim++){a.total[0]=0;exAmmoApplyEmergencyGrant(a,rules,0,30);}
     a.total[0]=0;

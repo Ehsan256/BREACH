@@ -121,6 +121,10 @@ const RightSock& rightSock(int w) {
         t[7].H = Vec3(0.002f, -0.082f, -0.282f); t[7].s.a = normalize(Vec3(0, 0.96f, -0.20f)); t[7].s.scale = 1.0f;
         t[8].H = Vec3(0.002f, -0.125f, -0.452f);
         t[9].H = Vec3(0.002f, -0.092f, -0.182f); t[9].s.a = normalize(Vec3(0, 0.95f, -0.34f)); t[9].s.scale = 1.1f;
+        t[W_M1911]=t[W_P38]=t[1];
+        t[W_GARAND]=t[W_KAR98]=t[3];
+        t[W_GARAND].H=t[W_KAR98].H={.002f,-.062f,-.425f};
+        t[W_THOMPSON].H={.002f,-.118f,-.49f};t[W_MP40].H={.002f,-.12f,-.47f};
     }
     return t[clampInt(w, 0, WEAPON_COUNT - 1)];
 }
@@ -133,6 +137,7 @@ const HandSock& leftSock(int w) {
         for (int i = 0; i < WEAPON_COUNT; i++) t[i] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_WRAP};
         t[1] = {normalize(Vec3(0, 0.95f, -0.34f)), Vec3(1, 0, 0), 0.0f, 0.0f, 1.0f, HP_CUP};
         t[9] = t[1]; t[9].scale = 1.1f;
+        t[W_M1911]=t[W_P38]=t[1];
         t[5].preset = HP_PUMP;
         t[6] = {Vec3(0, 1, 0), Vec3(1, 0, 0), -0.35f, 0.0f, 1.1f, HP_VGRIP};
         t[7] = t[6]; t[7].scale = 1.0f;
@@ -186,9 +191,15 @@ Tune tuneFor(int w) {
     else if (w == W_BASTION) t = {Vec3(.39f,-.36f,-.73f),Vec3(0,-.1305f,.110f),.90f,.28f,-.045f,0};
     else if (w == W_THUNDER) t = {Vec3(.36f,-.34f,-.65f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
     else if (w == W_SANDSTORM) t = {Vec3(.38f,-.35f,-.74f),Vec3(0,-.1326f,.110f),.78f,.27f,-.04f,0};
+    if(isWorldWarWeapon(w)) {
+        bool pistol=w==W_M1911||w==W_P38;
+        float sightY=w==W_KAR98?.070f:.079f;
+        t=pistol?Tune{Vec3(.27f,-.285f,-.47f),Vec3(0,-.0705f,-.15f),1,.20f,-.02f,0}:
+            Tune{Vec3(.34f,-.32f,-.62f),Vec3(0,-sightY*.88f,.16f),.88f,.27f,-.035f,0};
+    }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == 4) t.hip.z += 0.05f;
-    else t.hip += Vec3(-0.05f, (w == 1 || w == 9) ? 0.085f : 0.03f, 0.17f);
+    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_M1911 || w==W_P38) ? 0.085f : 0.03f, 0.17f);
     return t;
 }
 
@@ -306,7 +317,7 @@ const Geo& geoFor(int w) {
         g[9].grabP = g[1].grabP; g[9].grabR = g[1].grabR;
         g[9].reach = 0.75f;
         g[9].wristLocal = g[1].wristLocal; g[9].sleeveLocal = g[1].sleeveLocal; g[9].cuffT = g[1].cuffT;
-        for (int w = W_SPECTRE; w < WEAPON_COUNT; w++) {
+        for (int w = W_SPECTRE; w < MODERN_WEAPON_COUNT; w++) {
             g[w] = g[0]; g[w].seat = signatureMagazineSeat(w);
             g[w].grabP = g[w].seat + Vec3(0,-.018f,0); g[w].grabR = Vec3(-1.5708f,0,0);
             g[w].chargeP = Vec3(.079f,.019f,-.54f);
@@ -316,6 +327,20 @@ const Geo& geoFor(int w) {
         g[W_BASTION].muzzle = Vec3(0,.010f,-1.455f); g[W_BASTION].gripL = Vec3(0,-.018f,-.89f); g[W_BASTION].reach = 1.35f;
         g[W_THUNDER].muzzle = Vec3(0,.010f,-1.205f); g[W_THUNDER].gripL = Vec3(0,-.09f,-.90f); g[W_THUNDER].reach = 1.15f;
         g[W_SANDSTORM].muzzle = Vec3(0,.010f,-1.855f); g[W_SANDSTORM].gripL = Vec3(0,-.018f,-.98f); g[W_SANDSTORM].reach = 1.55f;
+        for(int w=W_GARAND;w<WEAPON_COUNT;w++) {
+            bool pistol=w==W_M1911||w==W_P38;
+            g[w]=g[pistol?1:0];
+            g[w].muzzle={0,pistol?.032f:.012f,w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:w==W_MP40?-1.08f:w==W_P38?-.53f:-.466f};
+            g[w].gripL=pistol?g[1].gripL:Vec3(0,-.025f,w==W_MP40?-.67f:-.83f);
+            g[w].eject=pistol?g[1].eject:Vec3(.04f,.035f,-.52f);
+            g[w].seat=pistol?g[1].seat:Vec3(0,-.15f,w==W_MP40?-.70f:-.67f);
+            g[w].grabP=g[w].seat;g[w].chargeP={-.060f,.030f,-.49f};
+            g[w].slideTravel=pistol?.043f:0;
+            g[w].slideP=g[1].slideP;
+            if(w==W_GARAND||w==W_KAR98){
+                g[w].roundsMag=true;g[w].seat={};g[w].grabP={0,.09f,-.52f};g[w].grabR={};
+            }
+        }
         g[9].slideTravel = 0.05f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
     }
     return g[clampInt(w, 0, WEAPON_COUNT - 1)];
@@ -357,7 +382,20 @@ Track buildTrack(int wi, bool empty) {
     auto add = [&](const KB& k) { T.push_back(k.k); };
     auto K = [&](int ph, float u) { return KB(ph, u, R); };
 
-    if (wi == 0) {
+    if(wi==W_GARAND||wi==W_KAR98) {
+        // Clip held above the open receiver, rounds pressed down, bolt returned.
+        Vec3 feed=G.grabP,bolt(.075f,-.016f,-.49f);
+        add(K(RP_MAG_OUT,0));
+        add(K(RP_MAG_OUT,.45f).gr(.05f,-.08f,.12f).h(bolt).b(0,1));
+        add(K(RP_MAG_OUT,1).gr(.06f,-.10f,.16f).h(bolt+Vec3(0,0,.10f)).b(1,1));
+        add(K(RP_MAG_SWAP,.55f).gr(.06f,-.10f,.16f).h(-.25f,-.42f,-.25f).b(1,1));
+        add(K(RP_MAG_SWAP,1).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.17f,0)).b(1,1));
+        add(K(RP_MAG_IN,.5f).gr(.06f,-.10f,.16f).h(feed+Vec3(0,.07f,0)).b(1,1));
+        add(K(RP_MAG_IN,1).gr(.06f,-.10f,.16f).h(feed).b(1,1));
+        add(K(RP_CHARGE,.35f).h(bolt+Vec3(0,0,.08f)).b(1,1));
+        add(K(RP_CHARGE,.8f).h(bolt).b(0,0));
+        add(K(RP_RETURN,1));
+    } else if (wi == 0) {
         // M4: cant the magwell into view, strip the STANAG, seat it firmly, then tap the bolt catch only when empty.
         const float locked = empty ? 1.0f : 0.0f;
         const ReloadProfile& profile = reloadProfile(wi);
@@ -392,7 +430,7 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_RETURN, .50f).g(-.012f, .008f, .018f).gr(.015f, -.05f, .08f)
             .h(G.gripL + Vec3(-.025f, -.015f, .075f)).hr(-.14f, 0, .035f));
         add(K(RP_RETURN, 1));
-    } else if (wi == 7 || wi == 8 || wi == W_SPECTRE || wi == W_THUNDER || wi == W_SANDSTORM) {
+    } else if (wi == W_THOMPSON || wi == W_MP40 || wi == 7 || wi == 8 || wi == W_SPECTRE || wi == W_THUNDER || wi == W_SANDSTORM) {
         // ---------------- magazine rifles / SMG: mag out of the well, swap from the belt, charging handle on empty
         Vec3 grabP = G.grabP, grabR = G.grabR;
         Vec3 pulled = grabP + Vec3(0.0f, -0.17f, 0.0f);
@@ -418,7 +456,7 @@ Track buildTrack(int wi, bool empty) {
         }
         add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(G.gripL + Vec3(0.0f, 0.02f, 0.14f)).hr(-0.12f, 0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == 1 || wi == 9) {
+    } else if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38) {
         // ---------------- pistols (G22, Deagle): support hand pulls the mag from the base of the grip, racks the slide when empty
         Vec3 down(0.0f, -0.943f, 0.333f);
         Vec3 grabP = G.grabP;
@@ -681,7 +719,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
         float u=clampf(state.actionU/1000.f,0,1);
         p.v[B0]=std::sin(PI*clampf(u/.6f,0,1));
         if(wi==5){p.v[B0]=smoothstepf(.12f,.32f,u)*(1-smoothstepf(.4f,.62f,u));p.v[HPZ]+=p.v[B0]*.14f;}
-        if(wi==3){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
+        if(wi==3||wi==W_KAR98){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
     }
     Vec3 grip=rightSock(wi).H;
     out.gun=Mat4::translation(Vec3(p.v[GPX],p.v[GPY],p.v[GPZ]))*
@@ -698,6 +736,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     if(wi==5)out.action=out.gun*Mat4::translation({0,0,-.62f+p.v[B0]*.14f});
     if(wi==6)out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
     if(wi==3)out.action=out.gun*Mat4::translation({0,.022f,-.50f+p.v[B0]*.10f})*Mat4::rotationZ(p.v[B1]*1.25f);
+    if(wi==W_KAR98)out.action=out.gun*Mat4::translation({0,0,p.v[B0]*.10f})*Mat4::translation({0,.03f,-.49f})*Mat4::rotationZ(p.v[B1]*1.25f)*Mat4::translation({0,-.03f,.49f});
     if(wi==2)out.action=out.gun*Mat4::translation({0,0,-.70f})*Mat4::rotationZ(state.shot*.6f);
     return out;
 }
@@ -732,7 +771,7 @@ void Game::buildViewmodelExtras() {
         buildViewMagazine(m, w);
         vmMag[w] = m.build();
     }
-    for(int w=W_SPECTRE;w<WEAPON_COUNT;w++) { MeshBuilder b; buildSignatureGlass(b,w); vmSignatureGlass[w-W_SPECTRE]=b.build(); }
+    for(int w=W_SPECTRE;w<MODERN_WEAPON_COUNT;w++) { MeshBuilder b; buildSignatureGlass(b,w); vmSignatureGlass[w-W_SPECTRE]=b.build(); }
     { MeshBuilder lid; lid.addRoundedBox(Vec3(0,.012f,-.09f),Vec3(.105f,.022f,.19f),.006f,Vec3(.20f,.22f,.23f),3); vmBastionCover=lid.build(); }
     MeshBuilder glass;
     glass.addDisc(Vec3(0,.150f,-.362f),Vec3(0,0,1),Vec3(1,0,0),Vec3(0,1,0),.0369f,48,Vec3(1,1,1),.05f);
@@ -796,7 +835,7 @@ void Game::handleReloadEvents(int ev) {
         else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : (wi == 7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
-        if (wi == 1 || wi == 9 || wi == 6) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : (wi == 6 ? 0.7f : 1.0f));
+        if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || wi == 6) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : (wi == 6 ? 0.7f : 1.0f));
         else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : (shell ? 0.75f : 1.05f));
         if (shell) { pumpChunkSnd(audio, true); ejectCasing(); }
     }
@@ -825,7 +864,7 @@ void Game::finishReload() {
 
 void Game::switchWeapon(int idx) {
     if (pvpEvolutionOn()) return; // Only an authoritative promotion can change the assigned weapon.
-    if (!operatorCanUseWeapon(idx, g_set.skin) || idx == curWeapon) return;
+    if (!pvpEvolutionAllowedWeapon(idx) || idx == curWeapon) return;
     if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment
         if (state == ST_PLAY) queuePush(actQueue, QA_SWITCH, idx);
         return;
@@ -1086,8 +1125,11 @@ void Game::updateViewmodel(float dtIn) {
         P = shellRl ? evalShell(w.rl, wi) : evalTrack(trackFor(wi, w.rl.empty), w.rl, wi);
     {   // the weapon rises / pushes out while reloading so the magwell and the sweeping support hand stay inside the window
         float k = sm01(vm.reloadBlend);
-        bool compact = (wi == 1 || wi == 9);
-        pos.x -= 0.03f * k; pos.y += (compact ? 0.05f : 0.10f) * k; pos.z -= (compact ? 0.06f : 0.12f) * k;
+        bool compact = (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38);
+        const bool periodClip=wi==W_GARAND||wi==W_KAR98;
+        pos.x -= 0.03f * k; pos.y += (periodClip?.04f:compact ? 0.05f : 0.10f) * k;
+        // Bring the clip receiver within arm reach instead of exposing the shoulder cap.
+        pos.z += (periodClip?.20f:compact?-.06f:-.12f)*k;
         rotX += 0.06f * k;
     }
     pos.x += P.v[GPX]; pos.y += P.v[GPY]; pos.z += P.v[GPZ];
@@ -1228,7 +1270,7 @@ void Game::updateViewmodel(float dtIn) {
     vm.slideBack = 0; vm.boltBack = 0; vm.boltRot = 0;
     bool trackOn = w.reloading && (def.kind == 0 || def.kind == 2);
     vm.pumpBack = 0;
-    if (isSignatureWeapon(wi)) {
+    if (isSignatureWeapon(wi) || wi==W_GARAND || wi==W_THOMPSON || wi==W_MP40) {
         if(trackOn) { vm.slideBack=P.v[B0]*.075f; vm.boltRot=P.v[B1]; }
         else if(w.mag==0) vm.slideBack=.075f;
         else if(w.cooldown>0) {
@@ -1259,7 +1301,7 @@ void Game::updateViewmodel(float dtIn) {
         if (!trackOn) P.v[HPZ] += vm.pumpBack * 0.14f;          // the left hand rides the fore-end
     } else if (wi == 6) {
         if (trackOn) vm.boltRot = P.v[B1];
-    } else if (wi == 3) {
+    } else if (wi == 3 || wi==W_KAR98) {
         if (trackOn) { vm.boltBack = P.v[B0]; vm.boltRot = P.v[B1]; }
         else if (w.cooldown > 0.0f) {
             float total = 60.0f / std::max(def.rpm, 1.0f);
@@ -1283,10 +1325,10 @@ void Game::updateViewmodel(float dtIn) {
         g_trig += ((trigNow ? 1.0f : 0.0f) - g_trig) * (1.0f - std::exp(-dt * 16.0f));
         HandDraw& R = g_hd[0];
         R.on = true;
-        HandSock rsk = rs.s; if (wi == 1 || wi == 9) rsk.scale *= 1.0f - 0.28f * adsE;
+        HandSock rsk = rs.s; if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38) rsk.scale *= 1.0f - 0.28f * adsE;
         // sniper: while the bolt cycles the right hand leaves the grip, grabs the bolt knob and rides it back and forward
         Vec3 ringR = rs.H; float boltEase = 0.0f;
-        if (wi == 3) {
+        if (wi == 3 || wi==W_KAR98) {
             bool eng = vm.boltRot > 0.02f || vm.boltBack > 0.02f;
             g_boltK += ((eng ? 1.0f : 0.0f) - g_boltK) * (1.0f - std::exp(-dt * 14.0f));
             boltEase = sm01(g_boltK);
@@ -1309,7 +1351,7 @@ void Game::updateViewmodel(float dtIn) {
         if (L.on) {
             const HandSock& ls = leftSock(wi);
             Mat4 Rd = handMat(Vec3(0, 0, 0), hrot) * rigidInv(handMat(Vec3(0, 0, 0), geo.restR));
-            HandSock lsk = ls; if (wi == 1 || wi == 9) lsk.scale *= 1.0f - 0.28f * adsE;
+            HandSock lsk = ls; if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38) lsk.scale *= 1.0f - 0.28f * adsE;
             L.glove = vm.model * Mat4::translation(hp) * Rd * handFrame(1, lsk, Vec3(0, 0, 0));
             float relax = clampf(sp * 0.35f + g_inspK * 0.8f, 0.0f, 1.0f);
             L.pose = leftFingerPose(wi, w, trackOn, relax);
@@ -1476,7 +1518,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     GLuint pistolMagTex = vmTex[VMM_BLACK]->id, pistolMagN = gunNormal[VMM_BLACK]; float pistolMagRough = vmRough[VMM_BLACK];
     vmShader.set1f("uMetal", 0.0f);
     const Mesh* meshes = vmGun[wi];
-    Texture camoTex; camoTex.id = progCamoTexture(wi);       // selected weapon camo (camo_gen.cpp), replaces the metal textures
+    Texture camoTex; camoTex.id = isWorldWarWeapon(wi)?0:progCamoTexture(wi);       // selected weapon camo (camo_gen.cpp), replaces the metal textures
     if (camoTex.id) for (int i = 0; i < 3; i++) vmTex[i] = &camoTex;
     const Vec3 gunTint(1, 1, 1);   // guns never change colour (upgrades included)
     static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
@@ -1510,6 +1552,7 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
     if (gunMeshOk) {          // articulated hands (skinned glove + forearm sleeve = 2 draws each)
+        vmShader.set1f("uMetal",0.0f);
         g_viewHands.build();
         auto drawHand = [&](int side, const HandDraw& h) {
             if (!h.on) return;
@@ -1517,7 +1560,7 @@ void Game::drawViewmodel(const Mat4& proj) {
             g_viewHands.pose(side, h.pose);
             drawPart(g_viewHands.glove(side), DV * h.glove, viewHandGloveTex(), 0.55f);
             static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
-            if (!(hv && strstr(hv, "sleeve"))) { g_viewHands.poseArm(side,h.glove);drawPart(g_viewHands.sleeve(side), DV, texCamo.id, 0.78f); }
+            if (!(hv && strstr(hv, "sleeve"))) { g_viewHands.poseArm(side,h.glove);vmShader.set3f("uBaseColor",worldWarOn()?(worldWarTeam()==1?Vec3(.16f,.21f,.18f):Vec3(.28f,.25f,.14f)):Vec3(1));drawPart(g_viewHands.sleeve(side), DV, worldWarOn()?texWhite.id:texCamo.id, 0.78f);vmShader.set3f("uBaseColor",Vec3(1)); }
         };
         drawHand(0, g_hd[0]);
         drawHand(1, g_hd[1]);
@@ -1583,7 +1626,12 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
-    if (isSignatureWeapon(wi)) {
+    if(isWorldWarWeapon(wi)) {
+        vmShader.set1f("uMetal",pistolSlideMetal);
+        Mat4 action=model*Mat4::translation(Vec3(0,0,vm.slideBack));
+        if(wi==W_KAR98)action=model*Mat4::translation(Vec3(0,0,vm.boltBack*.10f))*Mat4::translation(Vec3(0,.03f,-.49f))*Mat4::rotationZ(vm.boltRot*1.25f)*Mat4::translation(Vec3(0,-.03f,.49f));
+        drawPart(vmExtra[wi],action,pistolSlideTex,pistolSlideRough,pistolSlideN);
+    } else if (isSignatureWeapon(wi)) {
         vmShader.set1f("uMetal",pistolSlideMetal);
         drawPart(vmExtra[wi],model*Mat4::translation(Vec3(0,0,vm.slideBack)),pistolSlideTex,pistolSlideRough,pistolSlideN);
         if(wi==W_BASTION) drawPart(vmBastionCover,model*Mat4::translation(Vec3(0,.062f,-.47f))*Mat4::rotationX(-vm.boltRot*1.25f),pistolSlideTex,.50f,pistolSlideN);

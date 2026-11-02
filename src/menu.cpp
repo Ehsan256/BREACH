@@ -24,7 +24,7 @@ enum RowId {
     RID_RESUME, RID_RESTART, RID_TOMENU, RID_QUITDESK,
     RID_RAWINPUT, RID_SCOPESENS, RID_ADSTOG, RID_CROUCHTOG, RID_SPRINTTOG, RID_FX, RID_HUDSCALE, RID_HUDOPAC, RID_RSCALE, RID_PRESET, RID_VMPRESET, RID_VMOFFX, RID_VMOFFY, RID_VMOFFZ,   // C10 C12 C13 I6 G14 G15
     RID_CONFIRM_YES, RID_CONFIRM_NO,   // I10
-    RID_EXTRACTION, RID_TEAM,
+    RID_EXTRACTION, RID_TEAM, RID_WW2,
     RID_PROFILE,                       // main menu PROFILE page (prog_ui.cpp)
     RID_KEY0 = 100
 };
@@ -82,7 +82,8 @@ static MLayout makeLayout(int style, float W, float H) {
 
 static void fitSetupRows(MLayout& L,int rows,float H) {
     // Host setup gains a team row; keep every action inside the window at 720p.
-    if(L.style==1 && rows>0)L.rh=std::min(L.rh,(H*.84f-L.py)/(float)rows);
+    if(L.style==1 && rows>0)L.rh=std::min(L.rh,(H*.75f-L.py)/(float)rows);
+    if(L.style==0 && rows>0)L.rh=std::min(L.rh,(H*.84f-L.py)/(float)rows);
 }
 
 static Texture& logoTexture() {
@@ -252,11 +253,12 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     switch (mu.page) {
         case PG_PLAY:
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
+            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2)add(RID_TEAM,"YOUR FACTION",pvpTeamName(net.preferredTeam()==1?1:0,PVP_WW2),KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION));
+            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
@@ -264,21 +266,21 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;
         case PG_MULTI: {
             add(RID_ROLE, "ROLE", netChoice == 2 ? "JOIN" : "HOST", KIND_CHOICE);
-            add(RID_SKIN, "CHARACTER", skinName(g_set.skin), KIND_BUTTON);
+            add(RID_SKIN, "CHARACTER",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?(net.preferredTeam()==1?"AXIS FIELD UNIFORM":"ALLIED INFANTRY UNIFORM"):skinName(g_set.skin), KIND_BUTTON,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2));
             std::string av = "-";
             if (netChoice == 2) av = joinIp.empty() ? "AUTO - SEARCH THE LAN" : joinIp + (((int)(gameTime * 2.0f) % 2) && mu.row == 2 ? "_" : "");
             add(RID_ADDR, "HOST ADDRESS", av, KIND_TEXT, 0, netChoice == 2);
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION));
+            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "PVP VS PLAYERS", KIND_CHOICE);
             if(netMode!=0 && gameMode!=MODE_ZOMBIE && gameMode!=MODE_EXTRACTION) {
                 bool individual=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_FFA||pvpSel==PVP_EVOLUTION);
-                add(RID_TEAM,"YOUR TEAM",individual?"INDIVIDUAL MODE":(net.preferredTeam()==1?"RED":"BLUE"),KIND_CHOICE,0,!individual);
+                add(RID_TEAM,"YOUR TEAM",individual?"INDIVIDUAL MODE":pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE,0,!individual);
             }
             add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
@@ -290,6 +292,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         default:
             add(RID_PLAY, "PLAY", "", KIND_BUTTON);
             add(RID_EXTRACTION, "Extraction Mode", "", KIND_BUTTON);
+            add(RID_WW2, "WORLD WAR 2", "", KIND_BUTTON);
             add(RID_ARSENAL, "ARSENAL", "", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "", KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "", KIND_BUTTON);
@@ -370,13 +373,14 @@ void Game::menuAdjust(int id, int dir) {
         case RID_ROLE: menuSetRole(netChoice == 1 ? 2 : 1); break;
         case RID_LANMODE: if(gameMode==MODE_EXTRACTION)break;netMode = 1 - netMode; rehost(); break;
         case RID_TEAM:
-            if(net.setPreferredTeam(net.preferredTeam()==1?0:1)) { menuNotice="YOUR TEAM: "+std::string(net.preferredTeam()==1?"RED":"BLUE")+" - LOCKED WHEN THE MATCH STARTS";menuNoticeT=4; }
+            if(net.setPreferredTeam(net.preferredTeam()==1?0:1)) { menuNotice="YOUR TEAM: "+std::string(pvpTeamName(net.preferredTeam()==1?1:0,pvpSel))+" - LOCKED WHEN THE MATCH STARTS";menuNoticeT=4; }
             break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
         case RID_BOTS:pvpBotCount=(pvpBotCount+dir+8)%8;break;
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
+            if(pvpSel==PVP_WW2){mapIndex=worldWarMapId();buildLevel();rehost();}
             if(mu.page==PG_MULTI&&netMode==0){netMode=1;rehost();}
             break;
         }
@@ -479,6 +483,10 @@ void Game::menuActivate(int id) {
             if (netChoice == 0) menuSetRole(1);
             snd(SND_UI_CLICK, 0.6f);
             break;
+        case RID_WW2:
+            net.leave();netChoice=0;gameMode=MODE_DEATHMATCH;pvpSel=PVP_WW2;netMode=1;
+            mapIndex=worldWarMapId();buildLevel();menuGo(PG_MULTI);menuSetRole(1);
+            snd(SND_UI_CLICK,.6f);break;
         case RID_SETTINGS:
             if (state == ST_PAUSE) { mu.pausePage = 1; mu.row = 0; mu.pageT = 0; mu.selY = -1; }
             else menuGo(PG_SETTINGS);
@@ -1043,6 +1051,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_SETTINGS: desc = "CONTROLS, AUDIO, VIDEO AND GAMEPLAY OPTIONS"; break;
         case RID_PROFILE: desc = "LEVEL, STATS, CHALLENGES, CUSTOM CLASSES AND COSMETICS"; break;
         case RID_ARSENAL: desc = "BROWSE THE TEN WEAPONS AND CHOOSE WHAT YOU DEPLOY WITH"; break;
+        case RID_WW2: desc = "ALLIES VS AXIS - SIX PERIOD WEAPONS - SAINT-MARTIN 1944"; break;
         case RID_EXTRACTION: desc = "BLACKWATER QUARANTINE - SOLO OR LAN CO-OP HORROR CAMPAIGN"; break;
         case RID_QUIT: desc = "EXIT TO DESKTOP"; break;
         case RID_MODE: desc = MODE_DESC[(int)gameMode]; break;
@@ -1056,7 +1065,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_PVPMODE: desc = PVP_MODE_DESC[clampInt(pvpSel, 0, PVP_COUNT - 1)]; break;
         case RID_PERK: desc = "ONE PERK FOR PVP MATCHES: QUICK RELOAD, FAST SPRINT, EXTRA HEALTH REGEN, SILENT STEPS OR SCAVENGER (AMMO ON KILLS)"; break;
         case RID_BOTS:desc="OFFLINE PVP BOTS: FIGHT, RESPAWN AND PLAY THE SELECTED OBJECTIVE. ZERO FOR AN EMPTY ARENA.";break;
-        case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : "CHOOSE BLUE OR RED IN TEAM MODES - FRIENDLY FIRE OFF"; break;
+        case RID_LANMODE: desc = netMode == 0 ? "EVERYONE FIGHTS THE BOT WAVES TOGETHER" : (pvpSel==PVP_WW2?"CHOOSE ALLIES OR AXIS - FRIENDLY FIRE OFF":"CHOOSE BLUE OR RED IN TEAM MODES - FRIENDLY FIRE OFF"); break;
         case RID_TEAM: desc = "CHOOSE YOUR SIDE BEFORE DEPLOYING. FRIENDS CAN PICK THE SAME TEAM; NO FORCED BALANCING."; break;
         case RID_DEPLOY: desc = (mu.page == PG_MULTI && netChoice == 2) ? "CONNECT TO THE HOST AND DEPLOY" : (netChoice == 1 ? "START THE LAN MATCH" : "ENTER TO DEPLOY"); break;
         case RID_SENS: desc = "MOUSE LOOK SPEED - AIMING DOWN SIGHTS SCALES IT AUTOMATICALLY"; break;
@@ -1261,6 +1270,12 @@ static const char* WEAPON_DESC[WEAPON_COUNT] = {
     "PRICE SIGNATURE. BELT-FED 7.62 SUPPORT GUN. SUSTAINED HEAVY FIRE, 100-ROUND BOX, SLOW COVER-AND-BELT RELOAD.",
     "SOAP SIGNATURE. AUTOMATIC 12-GAUGE SHOTGUN. TEN PELLETS PER SHOT, 20-ROUND DRUM. DEVASTATING AT CLOSE RANGE.",
     "FARAH SIGNATURE. SEMI-AUTO .50 PRECISION RIFLE. EXTREME DAMAGE, LONG RANGE AND MAGNIFIED OPTIC. EIGHT ROUNDS, HEAVY RECOIL.",
+    "ALLIES / SEMI-AUTOMATIC RIFLE. EIGHT-ROUND EN-BLOC CLIP, WALNUT STOCK AND APERTURE SIGHTS.",
+    "ALLIES / .45 SUBMACHINE GUN. FAST CLOSE-RANGE FIRE, THIRTY-ROUND BOX MAGAZINE.",
+    "ALLIES / .45 SIDEARM. SEVEN ROUNDS, STRONG SHORT-RANGE IMPACT.",
+    "AXIS / BOLT-ACTION RIFLE. FIVE-ROUND STRIPPER CLIP. POWERFUL, DELIBERATE IRON-SIGHT FIRE.",
+    "AXIS / 9MM SUBMACHINE GUN. THIRTY-TWO ROUNDS, CONTROLLED RATE OF FIRE, FOLDING STEEL STOCK.",
+    "AXIS / 9MM SIDEARM. EIGHT-ROUND MAGAZINE, QUICK FOLLOW-UP SHOTS."
 };
 
 void Game::bakeWeaponIcons() {
@@ -1330,6 +1345,7 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
     bakeWeaponIcons();
     const float us = clampf((float)height / 900.0f, 0.7f, 1.5f);
     WpLay L = wpLayout(x, y, w, h, compact);
+    if(worldWarOn())L.rowH=(h-L.hdr)/weaponRows();
     auto A = [&](Vec4 c) { c.w *= alpha; return c; };
     hud.rect(x, y, w, h, A(Vec4(0.02f, 0.025f, 0.025f, 0.80f)));
     hud.rect(x, y, w, 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.9f)));
@@ -1344,17 +1360,17 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
             hud.rect(ix + iw * 0.1f, iy + ih * 0.4f, iw * 0.8f, ih * 0.2f, Vec4(0.5f, 0.52f, 0.55f, a));
         }
     };
-    for (int row = 0; row <= STANDARD_WEAPON_COUNT; row++) {
-        int i=operatorWeaponRow(row,g_set.skin);
+    for (int row = 0; row < weaponRows(); row++) {
+        int i=weaponSlot(row);
         float ry = L.y + L.hdr + row * L.rowH;
         bool s = i == sel, e = i == equipped;
         if (s) {
             hud.rect(x + 6, ry + 1, L.listW, L.rowH - 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.20f)));
             hud.rect(x + 6, ry + 1, 3, L.rowH - 2, A(Vec4(0.98f, 0.72f, 0.28f, 1.0f)));
         }
-        std::string chip = isSignatureWeapon(i) ? keyName(g_set.key[ACT_SIGNATURE]) : std::string(1,(char)(i<9?'1'+i:'0'));
+        std::string chip = worldWarOn()?std::to_string(row+1):isSignatureWeapon(i) ? keyName(g_set.key[ACT_SIGNATURE]) : std::string(1,(char)(i<9?'1'+i:'0'));
         hud.text(fontSmall, x + 16, ry + (L.rowH - 30.0f * 0.40f * us) * 0.5f - 1, 0.40f * us, A(Vec4(0.62f, 0.66f, 0.64f, 1)), chip);
-        float th = L.rowH - 4.0f, tw = th * 2.0f;
+        float th = std::min(L.rowH - 4.0f,56.f*us), tw = th * 2.0f;
         icon(i, x + 34, ry + 2, tw, th, alpha * (s ? 1.0f : 0.80f));
         hud.text(fontSmall, x + 34 + tw + 8, ry + (L.rowH - 30.0f * 0.46f * us) * 0.5f - 1, 0.46f * us,
                  A(s ? Vec4(1.0f, 0.92f, 0.76f, 1) : Vec4(0.72f, 0.75f, 0.72f, 1)), WEAPONS[i].name);

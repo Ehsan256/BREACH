@@ -16,6 +16,7 @@ void Game::startPvpBots() {
         if(rs.spawn.index<0){pvpm.find(id)->present=false;continue;}
         Enemy e;e.pvpBotId=id;e.pvpBotLife=pvpm.find(id)->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
         e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpEvolutionWeapon(0):weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+        if(worldWarOn()){e.worldWarFaction=pvpm.find(id)->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
         e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f;
         enemies.push_back(e);auto& w=pvpBotWeapons[id];w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
     }
@@ -124,7 +125,7 @@ void Game::updatePvpBots(float dt) {
                     round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
                     grenadesList.push_back(round);
                 }else addTracer(from,to);
-                SoundId sound=wi==1||wi==9?SND_PISTOL:wi==5||wi==W_THUNDER?SND_SHOTGUN:wi==7?SND_SMG:SND_RIFLE;
+                SoundId sound=wi==1||wi==9||wi==W_M1911||wi==W_P38?SND_PISTOL:wi==5||wi==W_THUNDER?SND_SHOTGUN:wi==7||wi==W_THOMPSON||wi==W_MP40?SND_SMG:SND_RIFLE;
                 audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;}

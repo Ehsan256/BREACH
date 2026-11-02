@@ -127,7 +127,7 @@ void Game::extractionUpdate(float dt) {
             ex.stage=3;exSeenStage=3;ex.stageTime=20;ex.bossStarted=true;exSpawnT=999;exBudget=0;
             player.pos={0,0,-132};player.yaw=0;player.pitch=-.12f;curWeapon=7;
             ex.lootMask=1023;ex.caches=10;exAmmo.used=8;
-            for(int w=0;w<WEAPON_COUNT;w++){weapons[w].mag=weapons[w].reserve=0;exAmmo.accounts[1].granted[w]=exAmmo.rules.weapon[w].budget;}
+            for(int w=0;w<MODERN_WEAPON_COUNT;w++){weapons[w].mag=weapons[w].reserve=0;exAmmo.accounts[1].granted[w]=exAmmo.rules.weapon[w].budget;}
             logLine("[assist-probe] all ordinary caches and ammunition exhausted; actual emergency director enabled");
         }
         if(!shotPath.empty()&&getenv("MW4_EX_DIRECTOR_PROBE")) {
@@ -158,10 +158,10 @@ void Game::extractionUpdate(float dt) {
         ex.stage=exSeenStage=6;exBudget=0;exSpawnT=999;ex.stageTime=20;
         keys['E']=frameNo<100;
         if(frameNo<100)player.pos=EX_CACHES[lockers[frameNo/20]].pos+Vec3(0,0,1.8f);
-        if(frameNo==101){int w=clampInt(atoi(probe),0,WEAPON_COUNT-1);switchWeapon(w);}
+        if(frameNo==101){int w=clampInt(atoi(probe),0,MODERN_WEAPON_COUNT-1);switchWeapon(w);}
         if(frameNo==125)startReload();
         if(frameNo==220){int before=weapons[curWeapon].mag;tryFire();logLine("[ammo-probe] weapon=%s fire mag=%d->%d reserve=%d",WEAPONS[curWeapon].name,before,weapons[curWeapon].mag,weapons[curWeapon].reserve);}
-        if(frameNo==100)for(int w=0;w<WEAPON_COUNT;w++)logLine("[ammo-probe] collected weapon=%s mag=%d reserve=%d",WEAPONS[w].name,weapons[w].mag,weapons[w].reserve);
+        if(frameNo==100)for(int w=0;w<MODERN_WEAPON_COUNT;w++)logLine("[ammo-probe] collected weapon=%s mag=%d reserve=%d",WEAPONS[w].name,weapons[w].mag,weapons[w].reserve);
     }
     if(demo&&authority&&!shotPath.empty()&&getenv("MW4_EX_ASSIST_PROBE")) {
         if(frameNo>=160&&frameNo<175)for(const auto& supply:exAmmo.supplies)if(supply.active&&supply.emergency){player.pos=supply.pos+Vec3(0,0,1.5f);keys['E']=true;break;}

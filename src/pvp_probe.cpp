@@ -20,7 +20,7 @@ void pvpNativeProbe(Game& game,float dt) {
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="ww2"&&mode!="ww2-kill"&&mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -46,14 +46,14 @@ void pvpNativeProbe(Game& game,float dt) {
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
-        game.net.setPreferredTeam(0);
-        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
+        game.net.setPreferredTeam(mode=="ww2"&&getenv("MW4_WW2_AXIS")?1:0);
+        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="ww2"||mode=="ww2-kill"?PVP_WW2:mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
             logLine("[pvp-probe] unable to start loopback host");return;
         }
         peer=std::make_unique<Game>();peer->mapIndex=game.mapIndex;peer->gameMode=MODE_PRACTICE;
         peer->buildLevel();peer->resetGame();peer->state=ST_PLAY;peer->hostilesEnabled=false;
         peer->playerName="BRAVO";peer->demo=false;peer->clearGameplayInput();
-        peer->net.setPreferredTeam(1);peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
+        peer->net.setPreferredTeam(1-game.net.myTeam());peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
         if(mode=="results"||mode=="assist") {
             helper=std::make_unique<Game>();helper->mapIndex=game.mapIndex;helper->gameMode=MODE_PRACTICE;
             helper->buildLevel();helper->resetGame();helper->state=ST_PLAY;helper->hostilesEnabled=false;
@@ -87,8 +87,12 @@ void pvpNativeProbe(Game& game,float dt) {
         if(!logged&&game.frameNo>=game.shotFrame-1){logged=true;const auto* p=game.pvpm.find(game.pvpLocalId());logLine("[social-probe] mode=%s realShot=%d kills=%d assists=%d recon=%d result=%d connected=%d",mode.c_str(),fired?1:0,p?p->kills:0,p?p->teamwork.assists:0,p?p->teamwork.recon:0,game.pvpm.over?1:0,game.net.peerCount());}
         return;
     }
-    if(mode=="weapon") {
-        const char* selected=getenv("MW4_REMOTE_WEAPON");int wi=clampInt(selected?atoi(selected):0,0,WEAPON_COUNT-1);
+    if(mode=="weapon"||mode=="ww2") {
+        const char* selected=getenv("MW4_REMOTE_WEAPON");int wi=clampInt(selected?atoi(selected):(mode=="ww2"?worldWarWeapon(peer->worldWarTeam(),0):0),0,WEAPON_COUNT-1);
+        if(mode=="ww2"){
+            const char* own=getenv("MW4_WW2_WEAPON");if(own)game.switchWeapon(atoi(own));
+            if(!worldWarCanUseWeapon(wi,peer->worldWarTeam()))wi=worldWarWeapon(peer->worldWarTeam(),0);
+        }
         game.player.pos=localPos;peer->player.pos=localPos+Vec3(-.7f,0,-2.6f);game.player.yaw=0;peer->player.yaw=PI+.45f;
         peer->curWeapon=wi;if(isSignatureWeapon(wi))g_set.skin=wi-W_SPECTRE;
         peer->weapons[wi].suppressor=weaponCanSuppress(wi);peer->weapons[wi].optic=OPT_REDDOT;
@@ -116,10 +120,10 @@ void pvpNativeProbe(Game& game,float dt) {
         return;
     }
     const bool radarMode=mode=="radar"||mode=="radar-near"||mode=="radar-far";
-    const bool viewingOpponent=mode=="kill"||mode=="evolution"||radarMode;
+    const bool viewingOpponent=mode=="kill"||mode=="ww2-kill"||mode=="evolution"||radarMode;
     Game& shooter=viewingOpponent?game:*peer;
     Game& victim=viewingOpponent?*peer:game;
-    int lead=mode=="kill"||mode=="evolution"?48:mode=="dead"?65:190;
+    int lead=mode=="kill"||mode=="ww2-kill"||mode=="evolution"?48:mode=="dead"?65:190;
     int beginFrame=std::max(90,game.shotFrame-lead);
     if(!radarMode&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
         // Keep the two real operators facing one another during the exchange.

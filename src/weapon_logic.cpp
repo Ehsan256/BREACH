@@ -126,6 +126,9 @@ const ReloadProfile& reloadProfile(int wi) {
         case 7: return PROF_MP7;
         case 8: return PROF_AK;
         case 9: return PROF_DEAGLE;
+        case W_GARAND: case W_KAR98: return PROF_M24;
+        case W_THOMPSON: case W_MP40: return PROF_AK;
+        case W_M1911: case W_P38: return PROF_G22;
         case W_SPECTRE: return PROF_SPECTRE;
         case W_BASTION: return PROF_BASTION;
         case W_THUNDER: return PROF_THUNDER;
@@ -432,6 +435,8 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 }
 
 EjectProfile weaponEjectProfile(int w) {
+    if(w==W_KAR98)return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
+    if(isWorldWarWeapon(w))return {EJ_ON_FIRE,2.8f,1.8f,.1f,10.f};
     switch (w) {
         case 0: return {EJ_ON_FIRE, 3.0f, 1.8f, 0.0f, 9.0f};
         case 1: return {EJ_ON_FIRE, 2.6f, 2.0f, 0.0f, 12.0f};

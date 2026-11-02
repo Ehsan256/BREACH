@@ -154,6 +154,7 @@ void Game::throwPump() {
             if(!p || !p->alive || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
+            if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE))){reject();continue;}
             if(pvpEvolutionOn()) {
                 const auto* assigned=pvpm.find(p->id);
                 if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpEvolutionWeapon(assigned->evolutionStage)!=6){reject();continue;}

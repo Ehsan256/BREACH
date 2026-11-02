@@ -185,6 +185,7 @@ std::vector<MapDef>& registry() {
         MapDef d; d.id=(int)R.size(); d.build=MapDefAccess::sirocco; siroccoFillDef(d);
         R.push_back(d); pvpRegisterRules(d.id,siroccoRules(d));
     }
+    { MapDef d;d.id=(int)R.size();worldWarDefine(d);R.push_back(d); }
     return R;
 }
 }

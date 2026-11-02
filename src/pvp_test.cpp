@@ -352,7 +352,7 @@ int runPvpTests(Game& g) {
         report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 17 (teamwork and rematches; older peers refused)", NET_PROTO == 17);
+        report("NET_PROTO is 18 (WWII roster and factions; older peers refused)", NET_PROTO == 18);
     }
 
     // ---- real engine line of sight (map 0 geometry)
@@ -398,7 +398,7 @@ int runPvpTests(Game& g) {
         pvpRegisterRules(0, r);
         g.state = ST_PLAY;
         bool started = g.pvpStart(PVP_FFA);
-        report("pvpStart works on a map with rules, refuses an unsupported mode", started && g.pvpOn() && !g.pvpm.rules->supports(7));
+        report("pvpStart works on a map with rules, refuses an unsupported mode", started && g.pvpOn() && !g.pvpm.rules->supports(PVP_COUNT));
         int me = g.pvpLocalId();
         g.pvpm.addPlayer(2, 0, "RIVAL");
         bool prot = g.pvpm.isProtected(me);

@@ -96,7 +96,7 @@ bool ModeState::sndNearSite(const PvpMatch& m, const Vec3& p, int* out) const {
 }
 
 void ModeState::onKill(PvpMatch& m, int killer, int victim) {
-    if (m.mode == PVP_EVOLUTION) return;
+    if ((m.mode == PVP_EVOLUTION || m.mode == PVP_WW2)) return;
     PlStreak& vs = st(victim);
     vs.kills = 0;
     const PvpPlayer* v = m.find(victim);
@@ -153,7 +153,7 @@ std::vector<int> ModeState::sndStartRound(PvpMatch& m) {
 }
 
 bool ModeState::useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float yaw) {
-    if (m.mode == PVP_EVOLUTION) return false;
+    if ((m.mode == PVP_EVOLUTION || m.mode == PVP_WW2)) return false;
     const PvpPlayer* p = m.find(id);
     if (!p || !p->alive || m.over) return false;
     PlStreak& s = st(id);

@@ -30,8 +30,8 @@ Texture& opTex() {
     return tex;
 }
 int nextGun(int cur, int dir, int avoid) {
-    for (int k = 1; k <= WEAPON_COUNT; k++) {
-        int w = ((cur + dir * k) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT;
+    for (int k = 1; k <= MODERN_WEAPON_COUNT; k++) {
+        int w = ((cur + dir * k) % MODERN_WEAPON_COUNT + MODERN_WEAPON_COUNT) % MODERN_WEAPON_COUNT;
         if (operatorCanUseWeapon(w, g_set.skin) && WEAPONS[w].kind != 1 && w != avoid) return w;
     }
     return cur;
@@ -71,7 +71,7 @@ struct ProgUi {
         add("NO CLASS", p.activeClass < 0 ? "ACTIVE (ARSENAL CHOICE)" : "ENTER");
     } else if (R.uiTab == 2) {
         auto add = [&](const std::string& l, const std::string& v) { Row r; r.label = l; r.value = v; rows.push_back(r); };
-        int w = clampInt(R.uiWeapon, 0, WEAPON_COUNT - 1);
+        int w = clampInt(R.uiWeapon, 0, MODERN_WEAPON_COUNT - 1);
         int cm = R.browse[0], op = R.browse[1], ch = R.browse[2], em = R.browse[3], ti = R.browse[4];
         add("WEAPON", WEAPONS[w].name);
         add("CAMO", std::string(camoName(cm)) + (p.camo[w] == cm ? "   EQUIPPED" : (camoUnlocked(p, w, cm) ? "" : "   LOCKED")));
@@ -151,10 +151,10 @@ struct ProgUi {
         return;
     }
     if (R.uiTab == 2) {
-        int w = clampInt(R.uiWeapon, 0, WEAPON_COUNT - 1);
+        int w = clampInt(R.uiWeapon, 0, MODERN_WEAPON_COUNT - 1);
         auto wrap = [&](int& v, int lo, int n) { v = ((v - lo + dir) % n + n) % n + lo; };
         switch (row) {
-            case 0: R.uiWeapon = ((R.uiWeapon + dir) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT; R.browse[0] = p.camo[R.uiWeapon]; snd(0.5f); break;
+            case 0: R.uiWeapon = ((R.uiWeapon + dir) % MODERN_WEAPON_COUNT + MODERN_WEAPON_COUNT) % MODERN_WEAPON_COUNT; R.browse[0] = p.camo[R.uiWeapon]; snd(0.5f); break;
             case 1: if (enter) { if (camoUnlocked(p, w, R.browse[0])) { p.camo[w] = R.browse[0]; g_profDirty = true; notice(g, std::string(camoName(R.browse[0])) + " CAMO EQUIPPED ON " + WEAPONS[w].name); } else {
                         int c = R.browse[0]; notice(g, c >= 10 ? "LOCKED  REACH LEVEL " + std::to_string(camoLevelNeeded(c)) : needText(camoXpNeeded(c), p.wxp[w], "WEAPON XP")); } }
                     else { wrap(R.browse[0], 0, CAMO_COUNT); snd(0.5f); } break;
@@ -168,7 +168,7 @@ struct ProgUi {
         }
         return;
     }
-    if (R.uiTab == 3) { R.uiWeapon = ((R.uiWeapon + dir) % WEAPON_COUNT + WEAPON_COUNT) % WEAPON_COUNT; snd(0.5f); }
+    if (R.uiTab == 3) { R.uiWeapon = ((R.uiWeapon + dir) % MODERN_WEAPON_COUNT + MODERN_WEAPON_COUNT) % MODERN_WEAPON_COUNT; snd(0.5f); }
 }
 
 
@@ -230,7 +230,7 @@ void Game::progProfileFrame(float dt) {
     if (pressed['Q'] || pressed['E']) {
         prt.uiTab = ((prt.uiTab + (pressed['E'] ? 1 : 3)) % 4);
         prt.uiRow = 0; snd(SND_UI_HOVER, 0.5f);
-        if (prt.uiTab == 2) { prt.browse[0] = g_prof.camo[clampInt(prt.uiWeapon, 0, WEAPON_COUNT - 1)]; prt.browse[1] = g_set.skin; prt.browse[2] = g_prof.charm; prt.browse[3] = g_prof.emblem; prt.browse[4] = g_prof.title; }
+        if (prt.uiTab == 2) { prt.browse[0] = g_prof.camo[clampInt(prt.uiWeapon, 0, MODERN_WEAPON_COUNT - 1)]; prt.browse[1] = g_set.skin; prt.browse[2] = g_prof.charm; prt.browse[3] = g_prof.emblem; prt.browse[4] = g_prof.title; }
         return;
     }
     int d = 0;
@@ -245,7 +245,7 @@ void Game::progProfileFrame(float dt) {
             float tx = px + t * 150.0f * us;
             if (mu.mx >= tx && mu.mx < tx + 140.0f * us && mu.my >= H * 0.17f && mu.my < H * 0.17f + 30.0f * us) {
                 prt.uiTab = t; prt.uiRow = 0; snd(SND_UI_CLICK, 0.5f);
-                if (t == 2) { prt.browse[0] = g_prof.camo[clampInt(prt.uiWeapon, 0, WEAPON_COUNT - 1)]; prt.browse[1] = g_set.skin; prt.browse[2] = g_prof.charm; prt.browse[3] = g_prof.emblem; prt.browse[4] = g_prof.title; }
+                if (t == 2) { prt.browse[0] = g_prof.camo[clampInt(prt.uiWeapon, 0, MODERN_WEAPON_COUNT - 1)]; prt.browse[1] = g_set.skin; prt.browse[2] = g_prof.charm; prt.browse[3] = g_prof.emblem; prt.browse[4] = g_prof.title; }
                 return;
             }
         }
@@ -382,7 +382,7 @@ void Game::progProfileDraw() {
             line(gameMode == MODE_ZOMBIE ? "ZOMBIE MODE STARTS ON THE SECONDARY" : "ZOMBIE MODE STARTS ON THE SECONDARY, OTHER MODES ON THE PRIMARY", DIM);
             line("ATTACHMENTS UNLOCK WITH WEAPON XP (KILLS AND HEADSHOTS)", DIM);
         } else {
-            int w = clampInt(R.uiWeapon, 0, WEAPON_COUNT - 1);
+            int w = clampInt(R.uiWeapon, 0, MODERN_WEAPON_COUNT - 1);
             float sw = std::min(rw - 40.0f * us, 280.0f * us), sh = 150.0f * us;
             float sx = rx + 20.0f * us, sy = py + 20.0f * us;
             if (R.uiRow <= 1) {                                // camo swatch
@@ -437,7 +437,7 @@ void Game::progProfileDraw() {
             }
         }
     } else {                                                    // UNLOCKS
-        int w = clampInt(R.uiWeapon, 0, WEAPON_COUNT - 1);
+        int w = clampInt(R.uiWeapon, 0, MODERN_WEAPON_COUNT - 1);
         float y = py;
         char b[160];
         hud.text(fontSmall, px, y, 0.56f * us, F(WHT), std::string("< ") + WEAPONS[w].name + " >"); y += 40.0f * us;

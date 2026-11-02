@@ -10,7 +10,7 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2" };
 const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "TWO TEAMS - THE FIRST TEAM TO THE KILL LIMIT WINS",
     "EVERY PLAYER FOR THEMSELVES - FIRST TO THE KILL LIMIT WINS",
@@ -18,7 +18,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "ATTACK OR DEFEND - PLANT THE BOMB AT A OR B, ONE LIFE PER ROUND",
     "COLLECT DOG TAGS FROM FALLEN ENEMIES TO SCORE - DENY YOUR OWN",
     "HOLD THE ROTATING ZONE - ONLY ONE TEAM INSIDE SCORES",
-    "ONE KILL PER WEAPON - ALL 14 WEAPONS - FINAL KATANA KILL WINS"
+    "ONE KILL PER WEAPON - ALL 14 WEAPONS - FINAL KATANA KILL WINS",
+    "ALLIES VS AXIS - PERIOD ARSENALS - FIRST TO 75 KILLS"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -27,7 +28,7 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
 static std::map<int, PvpRules>& rulesTable() { static std::map<int, PvpRules> t; return t; }
 void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     PvpRules c = r;
-    c.modeMask |= (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
+    c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -70,7 +71,7 @@ bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<f
     return true;
 }
 
-const char* pvpTeamName(int team) { return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
+const char* pvpTeamName(int team,int mode) { if(mode==PVP_WW2)return team==0?"ALLIES":team==1?"AXIS":"SPECTATOR";return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
 Vec4 pvpTeamColor(int team) {
     if (team == 0) return Vec4(0.45f, 0.68f, 1.0f, 1.0f);
     if (team == 1) return Vec4(1.0f, 0.30f, 0.30f, 1.0f);
@@ -224,6 +225,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
     if (mode == PVP_EVOLUTION && k && weapon != pvpEvolutionWeapon(k->evolutionStage)) return kr;
+    if(k && weapon>=0 && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
     kr.valid = true;
     v->alive = false; v->health=0; v->deaths++; v->respawnAt = mode == PVP_SND ? -1.0f : t + (rules ? rules->respawnDelay : 2.0f); v->protectUntil = 0;
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
@@ -237,7 +239,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         kr.medals=pvpAwardTeamwork(*this,killer,victim);
         k->kills++;
         if (head) k->headshots++;
-        if (mode == PVP_TDM) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
+        if (mode == PVP_TDM || mode == PVP_WW2) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
         else if (mode == PVP_FFA) { k->score++; kr.killerScore = 1; }
         else if (mode == PVP_EVOLUTION) {
             k->score = k->evolutionStage + 1; kr.killerScore = 1;
@@ -397,7 +399,7 @@ PvpSummary PvpMatch::summary() const {
     if (!over) s.headline = "MATCH IN PROGRESS";
     else if (s.draw) s.headline = "DRAW";
     else if (pvpIndividualMode(mode)) { const PvpPlayer* w = find(winnerPlayer); s.headline = (w ? w->name : std::string("PLAYER")) + " WINS"; }
-    else s.headline = std::string(pvpTeamName(winnerTeam)) + " WINS";
+    else s.headline = std::string(pvpTeamName(winnerTeam,mode)) + " WINS";
     return s;
 }
 
@@ -527,6 +529,7 @@ bool Game::pvpStart(int mode) {
     if (!r || !r->supports(mode)) return false;
     pvpm.pl.clear();
     if(!pvpm.start(*r,mode))return false;
+    worldWarLife=worldWarEpoch=0;worldWarAppliedTeam=-1;
     pvpGrant = false;
     pvpLastEnd = false;
     pvpPost=PvpPostMatch();
@@ -550,6 +553,12 @@ bool Game::pvpStart(int mode) {
         net.pvpHealth=true; net.pvpEpoch=pvpm.epoch;
         for(auto& p:net.players()){p.pvpLife=p.ownerLife=0;}
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
+            if(worldWarOn()) {
+                // Grenade damage enters pvpDamage from the host simulation, never HP.
+                if(weapon<0&&weapon!=-2)return false;
+                const auto* peer=net.findById(s);
+                if(weapon>=0&&(!peer||peer->weapon!=weapon||d>WEAPONS[weapon].damage*std::max(1.5f,WEAPONS[weapon].headMul)+.01f))return false;
+            }
             if(pvpEvolutionOn() && weapon==6)return false; // launcher damage comes from host-simulated blast only
             const auto* shooter=pvpm.find(s);
             pvpDamage(s,t,d,head,shooter?shooter->pos:Vec3(),weapon);
@@ -571,6 +580,7 @@ void Game::pvpStop() {
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
+    worldWarLoadout();
     pvpPost=PvpPostMatch();hfx.pvpMedals=PvpMedalFeedback();
     net.hitGate = nullptr;
     net.killHook = nullptr;
@@ -767,6 +777,7 @@ void Game::pvpUpdate(float dt) {
     pvpPostUpdate(dt);
     net.evPvp=std::move(pendingEpoch);
     pvpEvolutionSyncLoadout();
+    worldWarLoadout();
     pvpDroneUpdate(dt);
     modesUpdate(dt, authority);                                // streaks / S&D / KC / HP glue (modes_glue.cpp)
     if (pvpm.over) pvpLastEnd = true;

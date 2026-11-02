@@ -696,7 +696,8 @@ void Game::updateWeapons(float dt) {
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
-        if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
+        if(worldWarOn()){worldWarLoadout();}
+        else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
         curWeapon = 0; lastWeapon = 0; actQueue = ActionQueue();
@@ -774,11 +775,11 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(i);   // 1..9, 0
+    for (int i = 0; i < (worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(worldWarOn()?weaponSlot(i):i);   // 1..9, 0
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
-        if (!operatorCanUseWeapon(lastWeapon, g_set.skin)) lastWeapon = curWeapon;
-        switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextOperatorWeapon(curWeapon, 1, g_set.skin));
+        if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
+        switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextMatchWeapon(curWeapon, 1));
     }
     // Mouse wheel: one notch per frame, queued in the WndProc so a fast flick lands on the right slot.
     // Up = next, down = previous, wrapping. The scoreboard / a menu owns the wheel while open.
@@ -788,7 +789,7 @@ void Game::updateWeapons(float dt) {
         if (weapons[curWeapon].switchTimer <= 0.0f) {
             int step = wheelQueue > 0 ? 1 : -1;
             wheelQueue -= step;
-            switchWeapon(nextOperatorWeapon(curWeapon, step, g_set.skin));
+            switchWeapon(nextMatchWeapon(curWeapon, step));
         }
     } else if (wheelQueue != 0 && state != ST_PLAY) {
         wheelQueue = 0;
@@ -868,11 +869,11 @@ void Game::updateWeaponMenu(float dt) {
     if (pressed[VK_UP] || pressed['W']) step--;
     if (pressed[VK_DOWN] || pressed['S']) step++;
     if (step) {
-        for (int n = 0; n < std::abs(step); ++n) wpnMenuSel = nextOperatorWeapon(wpnMenuSel, step, g_set.skin);
+        for (int n = 0; n < std::abs(step); ++n) wpnMenuSel = nextMatchWeapon(wpnMenuSel, step);
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = i;      // number keys pick a slot
-    if (actPressed(ACT_SIGNATURE)) wpnMenuSel = signatureWeapon(g_set.skin);
+    for (int i = 0; i < (worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = worldWarOn()?weaponSlot(i):i;      // number keys pick a slot
+    if (!worldWarOn() && actPressed(ACT_SIGNATURE)) wpnMenuSel = signatureWeapon(g_set.skin);
     bool equip = mousePressed[0] || pressed[VK_RETURN] || pressed[VK_SPACE];
     if (!xDown && !wpnMenuSticky) {                 // X released
         if (wpnMenuHold < 0.22f) wpnMenuSticky = true;      // a tap keeps the menu open
@@ -1106,7 +1107,7 @@ void Game::tryFire() {
             Vec3 gf = normalize(cross(gu, gr)) ;
             spawnCasing(casPos, gr * (ep.right * rndRange(0.7f, 1.3f)) + gu * (ep.up * rndRange(0.6f, 1.4f)) + (gf * ep.fwd + f * rndRange(-0.3f, 0.4f)) + player.vel * 0.5f, curWeapon);
         }
-        if (curWeapon == 3) vm.pumpSnd1 = vm.pumpSnd2 = false;     // the bolt cycle that follows plays its own case eject + sounds
+        if (curWeapon == 3 || curWeapon==W_KAR98) vm.pumpSnd1 = vm.pumpSnd2 = false;     // the bolt cycle that follows plays its own case eject + sounds
         bloom = bloomAfterShot(curWeapon, bloom);                   // B7
     }
 
@@ -1116,6 +1117,12 @@ void Game::tryFire() {
         else audio.play(id, vol, pan, pitch);
     };
     switch (curWeapon) {
+        case W_GARAND: shot(SND_RIFLE,.9f,.04f,.83f);if(w.mag==0)audio.play(SND_IMPACT_METAL,.6f,0,1.7f);break;
+        case W_KAR98: shot(SND_RIFLE,1.f,.04f,.70f);break;
+        case W_THOMPSON: shot(SND_SMG,.82f,.04f,.8f);break;
+        case W_MP40: shot(SND_SMG,.76f,.04f,.95f);break;
+        case W_M1911: shot(SND_PISTOL,.83f,.04f,.85f);break;
+        case W_P38: shot(SND_PISTOL,.76f,.04f,1.03f);break;
         case W_SPECTRE: shot(SND_RIFLE,.64f,.04f,.94f); break;
         case W_BASTION: shot(SND_RIFLE,.92f,.04f,.72f); break;
         case W_THUNDER: shot(SND_SHOTGUN,.95f,.04f,.86f); break;
@@ -1142,12 +1149,14 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
+    if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }
 
 void Game::cycleGrenadeType() {
+    if(worldWarOn()){grenadeType=grenadeType==GT_FRAG?GT_SMOKE:GT_FRAG;return;}
     if(pvpEvolutionOn()){grenadeType=GT_DRONE;return;}
     grenadeType = (grenadeType + 1) % (pvpOn()?GT_COUNT:GT_DRONE);
     audio.play(SND_UI_HOVER, 0.35f);
@@ -2238,7 +2247,7 @@ void Game::updateCasings(float dt) {
 }
 
 void Game::updatePickups(float dt) {
-    if(pvpEvolutionOn()){pickups.clear();return;}
+    if(pvpEvolutionOn()||worldWarOn()){pickups.clear();return;}
     if(gameMode==MODE_EXTRACTION) { pickups.clear(); return; } // Campaign caches are authoritative and finite.
     for (auto& p : pickups) {
         p.life -= dt;

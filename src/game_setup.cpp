@@ -580,7 +580,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.yaw = 0.04f;
         player.pitch = 0.0f;
         if(gameMode!=MODE_EXTRACTION) {weapons[0].mag = 30;weapons[0].reserve = 120;}
-        if (operatorCanUseWeapon(startWeapon, g_set.skin)) {
+        if (pvpEvolutionAllowedWeapon(startWeapon)) {
             curWeapon = startWeapon;
             weapons[curWeapon].switchTimer = 0.0f;
             if(gameMode!=MODE_EXTRACTION) {weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;}
@@ -724,6 +724,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--ww2-nettest"))return runWorldWarNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--ww2-test"))return runWorldWarTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}

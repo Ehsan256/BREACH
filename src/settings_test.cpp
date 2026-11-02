@@ -271,7 +271,7 @@ int Game::runSettingsTests() {
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("primary_weapon=99\nkey_weapon_menu=27\n", f); fclose(f);
         settingsLoadFrom(tmp);
         report("new bindings and primary weapon persist; primary is clamped, a reserved key falls back to X",
-               rt && g_set.primary == WEAPON_COUNT - 1 && g_set.key[ACT_WEAPON_MENU] == 'X');
+               rt && g_set.primary == MODERN_WEAPON_COUNT - 1 && g_set.key[ACT_WEAPON_MENU] == 'X');
         DeleteFileA(tmp.c_str());
     }
 

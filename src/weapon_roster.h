@@ -3,12 +3,18 @@
 // The original number keys stay stable. Each operator owns one additional slot.
 static const int STANDARD_WEAPON_COUNT = 10;
 static const int SIGNATURE_COUNT = 4;
-static const int WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
+static const int MODERN_WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
+static const int WW2_WEAPON_COUNT = 6;
+static const int WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT;
+enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_M1911, W_KAR98, W_MP40, W_P38 };
+inline bool isWorldWarWeapon(int w) { return w >= W_GARAND && w < WEAPON_COUNT; }
+inline int worldWarWeapon(int team, int slot) { return W_GARAND + (team == 1 ? 3 : 0) + (slot >= 0 && slot < 3 ? slot : 0); }
+inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(team,0) && w <= worldWarWeapon(team,2); }
 enum SignatureWeapon { W_SPECTRE = 10, W_BASTION, W_THUNDER, W_SANDSTORM };
 inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0 && skin < SIGNATURE_COUNT ? skin : 0); }
-inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < WEAPON_COUNT; }
+inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }
 inline bool operatorCanUseWeapon(int w, int skin) {
-    return w >= 0 && w < WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin));
+    return w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin));
 }
 inline int nextOperatorWeapon(int w, int dir, int skin) {
     for (int n = 0; n < WEAPON_COUNT; ++n) {

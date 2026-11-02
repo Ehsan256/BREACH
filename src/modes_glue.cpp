@@ -11,13 +11,13 @@
 
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
-float Game::modesReloadMul() const { return gameMode!=MODE_EXTRACTION && pvpm.active && !pvpEvolutionOn() ? 1.0f / perkReloadScale(perk) : 1.0f; }
-float Game::modesSprintMul() const { return pvpm.active && !pvpEvolutionOn() ? perkSprintScale(perk) : 1.0f; }
-float Game::modesRegenMul() const { return pvpm.active && !pvpEvolutionOn() ? perkRegenScale(perk) : 1.0f; }
-float Game::modesStepMul() const { return pvpm.active && !pvpEvolutionOn() ? perkStepScale(perk) : 1.0f; }
+float Game::modesReloadMul() const { return gameMode!=MODE_EXTRACTION && pvpm.active && !(pvpEvolutionOn() || worldWarOn()) ? 1.0f / perkReloadScale(perk) : 1.0f; }
+float Game::modesSprintMul() const { return pvpm.active && !(pvpEvolutionOn() || worldWarOn()) ? perkSprintScale(perk) : 1.0f; }
+float Game::modesRegenMul() const { return pvpm.active && !(pvpEvolutionOn() || worldWarOn()) ? perkRegenScale(perk) : 1.0f; }
+float Game::modesStepMul() const { return pvpm.active && !(pvpEvolutionOn() || worldWarOn()) ? perkStepScale(perk) : 1.0f; }
 
 void Game::modesScavenge() {
-    if(pvpEvolutionOn())return;
+    if((pvpEvolutionOn() || worldWarOn()))return;
     if(gameMode==MODE_EXTRACTION)return;
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;
@@ -41,7 +41,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
         case ModeEvent::EXPLODE: addFeed("BOMB DETONATED", Vec3(1.0f, 0.4f, 0.2f)); break;
         case ModeEvent::ROUND_END: {
             const char* why[] = { "", "BOMB DETONATED", "BOMB DEFUSED", "ELIMINATION", "TIME EXPIRED" };
-            addFeed(std::string(pvpTeamName(e.a)) + " WIN THE ROUND - " + why[clampInt(e.b, 0, 4)], gold);
+            addFeed(std::string(pvpTeamName(e.a,pvpm.mode)) + " WIN THE ROUND - " + why[clampInt(e.b, 0, 4)], gold);
             break;
         }
         case ModeEvent::ROUND_START:
@@ -159,10 +159,10 @@ void Game::modesDrawHud() {
         char b[96];
         snprintf(b, sizeof b, "HILL %c   MOVES IN %d   NEXT %c", 'A' + zi, (int)std::ceil(std::max(0.0f, ms.hpLeft)), 'A' + nx);
         C(oy, 0.5f, ms.hpContested ? Vec4(1, 0.5f, 0.3f, 1) : white, b);
-        C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
+        C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner,pvpm.mode)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
     // streak / perk column under the minimap (powerups zone)
-    if(pvpEvolutionOn())return;
+    if((pvpEvolutionOn() || worldWarOn()))return;
     float px = HL[HE_POWERUPS].x, py = HL[HE_POWERUPS].y;
     float y = py;
     if (perk > 0) { hud.text(fontSmall, px, y, 0.4f * ui, dim, std::string("PERK  ") + PERK_NAMES[perk]); y += 14.0f * ui; }
