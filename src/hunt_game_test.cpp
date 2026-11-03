@@ -1,0 +1,76 @@
+#include "game.h"
+#include "menu_layout.h"
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <sstream>
+
+int runHuntGameTests(Game&){
+    int failed=0;auto check=[&](const char* name,bool ok){logLine("[hunt-game] %s %s",ok?"PASS":"FAIL",name);if(!ok)failed++;};
+    auto fixture=std::make_unique<Game>();auto& g=*fixture;const auto savedProfile=prog::g_prof;const bool dirty=prog::g_profDirty;
+    PvpRules rules;rules.huntAuthored=true;rules.modeMask|=1u<<PVP_HUNT;
+    auto reset=[&](){
+        g.pvpm=PvpMatch();g.pvpm.active=true;g.pvpm.mode=PVP_HUNT;g.pvpm.epoch=61;g.pvpm.rules=&rules;g.pvpm.pl.reserve(8);
+        g.gameMode=MODE_DEATHMATCH;g.mapIndex=(MapId)huntDefaultMap();g.state=ST_PLAY;g.player.health=100;g.player.armor=0;g.player.pos={};g.player.vel={};g.player.deathTimer=0;g.spawnShield=0;g.pvpAppliedLife=1;g.pvpGrant=false;g.pvpLastEnd=false;g.pvpApplyingVitals=false;g.gameTime=20;g.hudFxReset();g.colliders.clear();g.buildCollisionGrid();
+        g.hunt.reset(61,HuntRules());g.hunt.start({1,2,3},g.huntRotation,*huntMapFor(g.mapIndex));g.hunt.hunterId=2;g.hunt.clock=61;g.hunt.phase=HUNT_ACTIVE;g.hunt.phaseLeft=299;g.hunt.released=true;
+        for(int id:{1,2,3}){auto& p=g.pvpm.addPlayer(id,id==2?1:0,"TEST");p.life=1;p.health=id==2?400:100;p.armor=id==2?300:0;p.alive=true;p.protectUntil=0;p.pos={float(id-1),0,0};auto* h=g.hunt.find(id);h->pos=p.pos;h->status=HUNT_ALIVE;}
+        g.huntNetReset();g.huntBindNet();for(int id:{1,2,3})g.huntWeaponReset(id);
+    };
+    for(int role=0;role<=HUNT_CLASS_COUNT;role++){
+        reset();const bool hunter=role==HUNT_CLASS_COUNT;g.hunt.hunterId=hunter?1:2;g.hunt.find(1)->klass=hunter?HUNT_SCOUT:role;g.huntApplyLoadout(1);g.meleeTimer=0;
+        const auto kit=huntKit(hunter,g.hunt.find(1)->klass);const std::string label=hunter?"Hunter":huntClassName(role);
+        check((label+" exposes exactly its two assigned numbered slots").c_str(),g.weaponRows()==2&&g.weaponSlot(0)==kit.primary&&g.weaponSlot(1)==kit.secondary&&g.weaponSlot(2)==-1);
+        check((label+" wheel in either direction cycles both kit weapons").c_str(),g.nextMatchWeapon(kit.primary,1)==kit.secondary&&g.nextMatchWeapon(kit.primary,-1)==kit.secondary&&g.nextMatchWeapon(kit.secondary,1)==kit.primary&&g.nextMatchWeapon(kit.secondary,-1)==kit.primary);
+        for(int w:{kit.primary,kit.secondary}){g.weapons[w].mag-=1;g.weapons[w].reserve-=2;g.huntNet.shooters[1].ammo[w].mag=g.weapons[w].mag;g.huntNet.shooters[1].ammo[w].reserve=g.weapons[w].reserve;}
+        g.switchWeapon(g.weaponSlot(1));bool secondary=g.curWeapon==kit.secondary;g.weapons[g.curWeapon].switchTimer=0;g.switchWeapon(g.weaponSlot(0));
+        check((label+" can switch both kit weapons without replenishing ammunition").c_str(),secondary&&g.curWeapon==kit.primary&&g.weapons[kit.primary].mag==kit.primaryMag-1&&g.weapons[kit.primary].reserve==kit.primaryReserve-2&&g.weapons[kit.secondary].mag==kit.secondaryMag-1&&g.weapons[kit.secondary].reserve==kit.secondaryReserve-2);
+        check((label+" initially selects available class equipment").c_str(),g.grenadeType==(kit.frag?GT_FRAG:kit.flash?GT_FLASH:kit.smoke?GT_SMOKE:GT_FRAG));
+    }
+    reset();g.armoryMelee=1;g.huntApplyLoadout(1);g.clearGameplayInput();g.player.yaw=-PI*.5f;g.player.pitch=0;g.meleeTimer=g.throwTimer=0;g.weapons[g.curWeapon].switchTimer=0;
+    g.pressed[g_set.key[ACT_KNIFE]]=true;g.updateWeapons(.016f);g.clearGameplayInput();
+    check("saved Katana preference starts Hunt's ordinary knife animation without an instant hit",g.armoryMelee==0&&g.meleeTimer>0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&g.pvpm.find(2)->health==400);
+    for(int frame=0;frame<40;frame++){g.hunt.clock+=.016f;g.updateWeapons(.016f);}
+    check("Hunt knife damages once at its real animation contact and retains the assigned gun",g.meleeStruck&&g.meleeTimer==0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&std::fabs(g.pvpm.find(2)->health-386.25f)<.001f&&std::fabs(g.pvpm.find(2)->armor-258.75f)<.001f);
+    reset();g.hunt.hunterId=1;g.hunt.overdriveUntil=g.hunt.clock+8;check("Overdrive improves Hunter weapon handling by20percent",std::fabs(g.modesReloadMul()-1.2f)<.001f);g.hunt.hunterId=2;check("Overdrive does not improve Survivor handling",g.modesReloadMul()==1);g.hunt.hunterId=1;g.hunt.clock+=8;check("Hunter handling returns to normal when Overdrive expires",g.modesReloadMul()==1);
+    reset();g.hunt.overdriveUntil=g.hunt.clock+8;auto& hunterAmmo=g.huntNet.shooters[2].ammo[11];hunterAmmo.mag=0;g.huntCombatInput(2,"MI HW 61 1 1 1 11");g.huntNetUpdate(.1f);check("host-owned Hunter reload uses the same Overdrive handling multiplier",hunterAmmo.reloading&&std::fabs(hunterAmmo.reload.t-.12f)<.001f);
+    reset();g.hunt.hunterId=1;g.hunt.thermalUntil=g.hunt.clock+6;const Vec3 visible=g.hunt.find(3)->pos;check("thermal renders an observed unjammed Survivor hot",g.huntHeat(3,visible)>0);g.hunt.find(3)->jamUntil=g.hunt.clock+2;check("Technician jam suppresses rendered thermal heat",g.huntHeat(3,visible)==0);g.hunt.clock+=2.1f;check("thermal heat returns only after electronic interference expires",g.huntHeat(3,visible)>0);
+    reset();g.pvpSyncVitals(2);check("canonical PvP vitals preserve Hunter 400HP and300armor",g.pvpm.find(2)->health==400&&g.pvpm.find(2)->armor==300);
+    check("Hunter damage absorbs75percent through armor",g.pvpDamage(1,2,100,false,{},0)&&std::fabs(g.pvpm.find(2)->health-375)<.01f&&std::fabs(g.pvpm.find(2)->armor-225)<.01f);
+    g.hunt.phase=HUNT_PREPARATION;float hp=g.pvpm.find(1)->health;check("preparation blocks enemy damage",!g.pvpDamage(2,1,90,false,{},11)&&g.pvpm.find(1)->health==hp);check("Hunter preparation disables actions and movement",!g.huntCanAct(2)&&g.huntMoveScale(2)==0);g.hunt.phase=HUNT_ACTIVE;
+    check("first fatal real damage creates a damageable downed body",g.pvpDamage(2,1,150,false,{},11)&&g.hunt.find(1)->status==HUNT_DOWNED&&g.pvpm.find(1)->health==30&&g.pvpm.find(1)->alive&&g.pvpm.find(1)->deaths==0);
+    check("downed actors cannot fire and crawl at bounded speed",!g.huntCanAct(1)&&g.huntMoveScale(1)==g.hunt.rules.crawlSpeed);
+    check("finishing damage creates exactly one permanent death",g.pvpDamage(2,1,50,false,{},11)&&g.hunt.find(1)->status==HUNT_ELIMINATED&&!g.pvpm.find(1)->alive&&g.pvpm.find(1)->deaths==1&&g.pvpm.find(1)->respawnAt<0);
+    check("duplicate finishing damage cannot add a second death",!g.pvpDamage(2,1,50,false,{},11)&&g.pvpm.find(1)->deaths==1);
+    reset();g.hunt.find(1)->revivesUsed=1;g.pvpDamage(2,1,150,false,{},11);
+    check("eliminated owner cannot fire a direct shot",g.hunt.find(1)->status==HUNT_ELIMINATED&&!g.pvpDamage(1,2,100,false,{},0));
+    check("an already-launched host grenade still damages Hunter after its owner dies",g.pvpDamage(1,2,100,false,{},-2)&&g.pvpm.find(2)->health==375&&g.pvpm.find(2)->armor==225);
+    g.hunt.phase=HUNT_PREPARATION;check("delayed grenade damage still obeys Hunt phase protection",!g.pvpDamage(1,2,100,false,{},-2));
+    reset();g.pvpm.find(1)->health=30;g.pvpTickVitals(60);check("Hunt does not inherit ordinaryPvP regeneration",g.pvpm.find(1)->health==30);check("ordinary healing pickups cannot bypass finite Hunt supplies",!g.pvpPickupVitals(1,1,0)&&g.pvpm.find(1)->health==30);
+    reset();g.hunt.phase=HUNT_PREPARATION;auto input=[&](int id,int seq,int action,int target=-1){g.huntInput(id,"MI U 61 1 "+std::to_string(seq)+" "+std::to_string(action)+" "+std::to_string(target));};
+    input(1,1,HUNT_SELECT_CLASS,HUNT_MEDIC);check("preparation class selection issues correct finite medical kit",g.hunt.find(1)->klass==HUNT_MEDIC&&g.hunt.find(1)->healCharges==2&&g.hunt.find(1)->classLocked);
+    auto before=g.huntNet.shooters[1].ammo[7].reserve;input(1,2,HUNT_SELECT_CLASS,HUNT_ASSAULT);check("repeated class changes cannot replenish equipment",g.hunt.find(1)->klass==HUNT_MEDIC&&g.huntNet.shooters[1].ammo[7].reserve==before);
+    g.hunt.phase=HUNT_ACTIVE;g.pvpm.find(3)->health=40;input(1,3,HUNT_HEAL,3);check("Medic spends one charge to heal nearby ally",g.hunt.find(1)->healCharges==1&&g.pvpm.find(3)->health==75);input(1,3,HUNT_HEAL,3);check("duplicate class input is rejected",g.hunt.find(1)->healCharges==1&&g.pvpm.find(3)->health==75);
+    reset();input(2,1,HUNT_THERMAL);check("thermal activation has finite duration and recharge",g.hunt.thermalUntil>g.hunt.clock&&g.hunt.thermalReady>g.hunt.thermalUntil);float ready=g.hunt.thermalReady;input(2,2,HUNT_THERMAL);check("new sequence cannot bypass thermal cooldown",g.hunt.thermalReady==ready);input(2,3,HUNT_OVERDRIVE);check("overdrive boosts Hunter movement while disabling thermal",g.hunt.overdriveUntil>g.hunt.clock&&g.hunt.thermalUntil==0&&g.huntMoveScale(2)>.75f);
+    reset();g.hunt.find(1)->moving=true;g.hunt.find(3)->moving=false;input(2,1,HUNT_SCAN);check("scanner detects moving Survivor but not stationary Survivor",g.hunt.evidence.size()==1&&g.hunt.evidence[0].subject==1&&g.hunt.evidence[0].radius>=6);
+    g.hunt.find(1)->jamUntil=g.hunt.clock+20;g.hunt.evidence.clear();g.hunt.scannerReady=0;input(2,2,HUNT_SCAN);check("Technician jamming defeats electronic tracking",g.hunt.evidence.empty());
+    reset();g.hunt.find(1)->reconUntil=g.hunt.clock+10;input(2,1,HUNT_EMP);check("EMP interrupts nearby recon and applies a timed electronic lock",g.hunt.find(1)->reconUntil==0&&g.hunt.find(1)->empUntil>g.hunt.clock);
+    reset();input(2,1,HUNT_SHOCK);check("shockwave disorients without lethal automatic damage",g.hunt.find(1)->disorientedUntil>g.hunt.clock&&g.pvpm.find(1)->health==100);
+    reset();g.hunt.find(1)->klass=HUNT_RECON;g.hunt.find(1)->abilityCharges=2;input(1,1,HUNT_CLASS_ABILITY);
+    auto reconVisible=[&](){const auto contacts=g.huntContacts(1);return std::any_of(contacts.begin(),contacts.end(),[](const HuntContact& c){return c.kind==7;});};
+    check("Recon drone cannot scan before its physical launch finishes",!reconVisible());g.hunt.clock+=.8f;check("launched Recon drone detects Hunter with unobstructed sight",reconVisible());
+    g.colliders.push_back({{-1,1.45f,-2},{3,1.65f,2}});g.buildCollisionGrid();check("Recon sensor stays below a low ceiling with its visible drone",reconVisible());
+    g.colliders.push_back({{.4f,0,-2},{.6f,3,2}});g.buildCollisionGrid();check("Recon drone cannot scan through a solid wall",!reconVisible());
+    reset();g.hunt.thermalUntil=80;g.colliders.push_back({{.4f,0,-2},{.6f,3,2}});g.buildCollisionGrid();const auto covered=g.huntContacts(2);check("Hunter thermal cannot observe Survivor through solid cover",std::none_of(covered.begin(),covered.end(),[](const HuntContact& c){return c.id==1&&c.kind==0;}));
+    reset();g.hunt.sequence=7;for(int id=4;id<=8;id++){auto& q=g.pvpm.addPlayer(id,0,"SURVIVOR");q.life=1;g.hunt.admit(id);auto* h=g.hunt.find(id);h->status=HUNT_ALIVE;h->admitted=true;h->pos={float(id*2),0,0};}g.hunt.thermalUntil=80;for(int n=0;n<8;n++)g.hunt.evidenceAt(1,HUNT_NOISE_SHOT,{float(n*10),0,0});
+    for(auto& p:g.hunt.players)p.reconUntil=p.jamUntil=7199.9f;
+    const auto snapshot=g.huntSnapshot(2);const auto survivorSnapshot=g.huntSnapshot(1);check("full eight-player private snapshots with six contacts and maximum drone timers fit bounded transport",snapshot.size()<=1000&&survivorSnapshot.size()<=1000);check("survivor snapshot does not inherit Hunter contact count",survivorSnapshot.size()<snapshot.size());
+    reset();auto kit=huntKit(false,g.hunt.find(1)->klass);g.huntNet.shooters[1].ammo[kit.primary].reserve=3;g.huntTeleport(1,{{5,0,0},0},true);check("revive teleport increments life without refilling finite ammo",g.pvpm.find(1)->life==2&&g.huntNet.shooters[1].ammo[kit.primary].reserve==3);
+    reset();g.pvpDamage(1,2,1000,false,{},0);check("actual Hunter damage death establishes Survivor outcome",g.hunt.outcome==HUNT_HUNTER_DEAD&&g.hunt.winner==0&&!g.pvpm.find(2)->alive);
+    g.pvpSel=PVP_HUNT;g.mu.page=PG_PLAY;std::vector<MenuRow> rows;g.menuBuildRows(rows);auto row=[&](int id){return std::any_of(rows.begin(),rows.end(),[&](const MenuRow& r){return r.id==id;});};
+    check("Hunt setup exposes class choice without manual teams, perks or bots",row(RID_HUNTCLASS)&&!row(RID_TEAM)&&!row(RID_PERK)&&!row(RID_BOTS));
+    g.mu.page=PG_MAPS;rows.clear();g.menuBuildRows(rows);check("all four authored Hunt scenarios are selectable including campaign bunker",row(RID_MAP0+4)&&row(RID_MAP0+11)&&row(RID_MAP0+22)&&row(RID_MAP0+24));
+    g.pvpStop();g.mu.mapReturn=PG_PLAY;g.menuActivate(RID_MAP0+22);check("Hunt map selection opens its otherwise hidden Blackwater scenario",g.mapIndex==22&&g.mu.page==PG_PLAY);
+    g.menuActivate(RID_MAP0);check("Hunt map selection rejects unauthored maps",g.mapIndex==22);
+    g.pvpStop();g.mapIndex=0;check("unsupported maps cannot bypass the authored Hunt deployment gate",!g.pvpStart(PVP_HUNT)&&!g.huntOn());
+    prog::g_prof=savedProfile;prog::g_profDirty=dirty;logLine("[hunt-game] RESULT failures=%d",failed);return failed;
+}

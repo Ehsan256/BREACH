@@ -32,6 +32,7 @@ void Game::buildLevel() {
     ballisticWorld.clear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     levelChunksClear();
+    huntWorld=HuntWorld(); // A rebuilt map invalidates every owned fixture index.
     colliders.clear();
     ramps.clear();
     trav.clear();                     // ladders / kill volumes / water of the previous map (traversal.h); builders that use them refill it

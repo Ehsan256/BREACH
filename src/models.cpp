@@ -3,6 +3,7 @@
 #include "game.h"
 #include "models.h"
 #include "models_prims.h"
+#include "models_hunt.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -25,7 +26,7 @@ enum Part {
     P_OP_GHOST, P_OP_PRICE, P_OP_SOAP, P_OP_FARAH,
     P_OP_PELVIS, P_OP_TORSO, P_OP_UARM, P_OP_FARM, P_OP_THIGH, P_OP_SHIN, P_OP_BOOT,
     P_WW_ALLIES, P_WW_AXIS, P_WW_PELVIS, P_WW_TORSO, P_WW_UARM, P_WW_FARM, P_WW_THIGH, P_WW_SHIN, P_WW_BOOT,
-    P_GUNSHIP_CONTROLLER, P_COUNT
+    P_GUNSHIP_CONTROLLER, P_HUNT_HELMET, P_HUNT_HARNESS, P_COUNT
 };
 
 const float THIGH = 0.43f, SHIN = 0.415f, ANKLE = 0.085f;
@@ -425,6 +426,8 @@ void buildEnemyMeshes() {
     for(int team=0;team<2;team++)buildWorldWarHead(mb[P_WW_ALLIES+team],team);
     for(int part=0;part<7;part++)buildWorldWarBody(mb[P_WW_PELVIS+part],part);
     buildGunshipController(mb[P_GUNSHIP_CONTROLLER][SL_ACCENT]);
+    buildHuntHelmet(mb[P_HUNT_HELMET]);
+    buildHuntHarness(mb[P_HUNT_HARNESS]);
 
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
@@ -616,7 +619,9 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     buildEnemyMeshes();
     Ctl c = makeCtl(e, time);
     EnemyLook L = enemyLookForEnemy(e);
-    const int op = e.operatorId;
+    // The Hunter's fitted armor uses the covered operator head. Personal hats
+    // and scarves must not poke through its ballistic helmet and cheek plates.
+    const int op = e.huntHunter ? 0 : e.operatorId;
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
     const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
     const float seated = clampf(e.gunshipSit,0,1)*(c.dead?1.0f-ease(c.t/.70f):1.0f);
@@ -641,7 +646,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         gd.flashZ=held==W_SANDSTORM?-1.35f:(held==W_BASTION?-.95f:(held==W_THUNDER?-.70f:-.888f));
         gd.lgrip=gd.lgrip*signatureScale; gd.flashY*=signatureScale; gd.flashZ*=signatureScale;
     }
-    const bool plates = (!c.zombie && (c.type == ET_HEAVY || c.type == ET_BOSS)) || (c.zombie && c.zk == ZK_TANK);
+    const bool plates = e.huntHunter || (!c.zombie && (c.type == ET_HEAVY || c.type == ET_BOSS)) || (c.zombie && c.zk == ZK_TANK);
     // knife swing progress 0..1 (rusher melee), -1 = not swinging
     const float knifeSw = (gd.knife && c.swingT > 0.0f && !c.dead) ? 1.0f - clampf(c.swingT / 0.50f, 0.0f, 1.0f) : -1.0f;
 
@@ -914,6 +919,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if (L.pack == 1) emit(torsoM, P_PACK1);
     else if (L.pack == 2) emit(torsoM, P_PACK2);
     if (plates) emit(torsoM, P_PLATES);
+    if(e.huntHunter)emit(torsoM,P_HUNT_HARNESS);
     if (c.zombie) {
         if (c.zk == ZK_SPITTER) emit(torsoM, P_ZSPIT);
         else if (c.zk == ZK_EXPLODER || c.zk == ZK_VOLATILE) emit(torsoM, P_ZEXPL);
@@ -966,6 +972,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         }
     }
     if (faceFallback && op < 0) emit(headM, P_FACEFALL);
+    if(e.huntHunter)emit(headM,P_HUNT_HELMET);
     if (headOut) *headOut = headM;
     if (!cb && !muzzleOut) return;
 
@@ -1297,6 +1304,12 @@ EnemyLook enemyLookForEnemy(const Enemy& e) {
     if(e.operatorId<0 && !e.zombie && e.creature<0)L.col[SL_SKIN]=Vec3(.42f,.23f,.16f); // match the supplied portrait skin, in linear light
     if(e.worldWarFaction>=0)worldWarLook(L,e.worldWarFaction);
     else if (e.operatorId >= 0) applySkinLook(L, e.operatorId);
+    if(e.huntHunter){
+        L.col[SL_UNI]={.045f,.052f,.06f};L.col[SL_UNI2]={.035f,.04f,.045f};
+        L.col[SL_VEST]={.085f,.095f,.105f};L.col[SL_HELM]={.12f,.135f,.15f};
+        L.col[SL_GEAR]={.075f,.07f,.06f};L.col[SL_BOOT]={.035f,.03f,.025f};
+        L.col[SL_METAL]={.28f,.30f,.32f};L.col[SL_ACCENT]={1,1,1};L.bulk=1.04f;L.pack=0;
+    }
     return L;
 }
 

@@ -10,7 +10,7 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT" };
 const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "TWO TEAMS - THE FIRST TEAM TO THE KILL LIMIT WINS",
     "EVERY PLAYER FOR THEMSELVES - FIRST TO THE KILL LIMIT WINS",
@@ -20,7 +20,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "HOLD THE ROTATING ZONE - ONLY ONE TEAM INSIDE SCORES",
     "ONE KILL PER WEAPON - ALL 14 WEAPONS - FINAL KATANA KILL WINS",
     "ALLIES VS AXIS - PERIOD ARSENALS - FIRST TO 75 KILLS",
-    "STEAL THE ENEMY FOURTH-FLOOR FLAG - RETURN IT TO YOUR OWN FLAG POINT"
+    "STEAL THE ENEMY FOURTH-FLOOR FLAG - RETURN IT TO YOUR OWN FLAG POINT",
+    "ONE HUNTER - SEVEN SURVIVORS - PREPARE, EVADE AND EXTRACT"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -31,6 +32,8 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     PvpRules c = r;
     // Older maps may use an all-modes mask; appended modes still need their own authored objectives.
     if(!c.castleAuthored)c.modeMask &= ~(1u << PVP_CASTEL);
+    c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
+    if(c.huntAuthored)c.modeMask|=1u<<PVP_HUNT;else c.modeMask&=~(1u<<PVP_HUNT);
     c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
     rulesTable()[mapIndex] = c;
 }
@@ -81,7 +84,7 @@ bool pvpValidateRules(const PvpRules& r, std::string& err, const std::function<f
     return true;
 }
 
-const char* pvpTeamName(int team,int mode) { if(mode==PVP_WW2)return team==0?"ALLIES":team==1?"AXIS":"SPECTATOR";return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
+const char* pvpTeamName(int team,int mode) { if(mode==PVP_HUNT)return team==0?"SURVIVORS":team==1?"HUNTER":"SPECTATOR";if(mode==PVP_WW2)return team==0?"ALLIES":team==1?"AXIS":"SPECTATOR";return team == 0 ? "BLUE" : team == 1 ? "RED" : "FFA"; }
 Vec4 pvpTeamColor(int team) {
     if (team == 0) return Vec4(0.45f, 0.68f, 1.0f, 1.0f);
     if (team == 1) return Vec4(1.0f, 0.30f, 0.30f, 1.0f);
@@ -240,7 +243,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if(k && weapon>=0 && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
     kr.valid = true;
     castleRelease(victim);
-    v->alive = false; v->health=0; v->deaths++; v->respawnAt = mode == PVP_SND ? -1.0f : t + (rules ? rules->respawnDelay : 2.0f); v->protectUntil = 0;
+    v->alive = false; v->health=0; v->deaths++; v->respawnAt = (mode == PVP_SND||mode==PVP_HUNT) ? -1.0f : t + (rules ? rules->respawnDelay : 2.0f); v->protectUntil = 0;
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
     if (!k) {
         kr.suicide = true;
@@ -313,6 +316,7 @@ void PvpMatch::tickDomination(float dt) {
 }
 void PvpMatch::checkEnd() {
     if (!active || over || !rules) return;
+    if(mode==PVP_HUNT)return;
     int limit = mode == PVP_EVOLUTION ? PVP_EVOLUTION_STAGES : mode == PVP_CASTEL ? 1 : rules->scoreLimit[mode];
     bool end = false;
     if (pvpIndividualMode(mode)) {
@@ -369,6 +373,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
 std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     std::vector<PvpRespawn> out;
     if (!active || over || !rules) return out;
+    if(mode==PVP_HUNT)return out; // Hunt owns its phase clock and never schedules respawns.
     t += dt;
     if (rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
@@ -542,10 +547,18 @@ int Game::pvpLocalId() const { return net.active() ? net.myId() : 1; }
 
 bool Game::pvpStart(int mode) {
     const PvpRules* r = pvpRulesForMap(mapIndex);
+    if(mode==PVP_HUNT&&!r){
+        const auto* map=huntMapFor(mapIndex);std::string error;if(!map||!huntMapValid(*map,error))return false;
+        // Hunt-only manifests do not turn legacy campaign/tower maps into
+        // ordinary competitive maps or change their established LAN fallback.
+        static std::map<int,PvpRules> authored;PvpRules rules;rules.modeMask=1u<<PVP_HUNT;rules.huntAuthored=true;
+        for(const auto& s:map->survivors)rules.team[0].push_back({s.pos,s.yaw});rules.team[1].push_back({map->prison.pos,map->prison.yaw});
+        rules.ffa=rules.team[0];rules.fallback=rules.team[0];authored[mapIndex]=rules;r=&authored[mapIndex];
+    }
     // Legacy maps have LAN spawn positions but no objective-mode manifest.
     // Give human matches the same lifecycle without registering PvP rules for
     // later solo/co-op sessions on those maps.
-    if(!r&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
+    if(!r&&mode!=PVP_HUNT&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
         static std::map<int,PvpRules> legacy;
         PvpRules fallback;fallback.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_EVOLUTION);
         for(int i=0;i<9;i++) {
@@ -604,10 +617,13 @@ bool Game::pvpStart(int mode) {
     }
     pvpSyncT = 0;
     logLine("pvp: %s on %s (limit %d, time %.0fs)", PVP_MODE_NAMES[mode], mapDisplayName((int)mapIndex), r->scoreLimit[mode], r->timeLimit[mode]);
-    if(!net.active()||net.isHost())pvpSpawnLocal();
+    if(mode==PVP_HUNT){huntReset();if(!huntStart()){pvpm.active=false;return false;}}
+    else if(!net.active()||net.isHost())pvpSpawnLocal();
     return true;
 }
 void Game::pvpStop() {
+    huntWorldStop();
+    huntNetReset();
     net.meleeCover=nullptr;
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
@@ -639,14 +655,15 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(auto* np=net.findById(victim)){np->health=0;np->alive=false;np->deaths=v?v->deaths:np->deaths;}
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
     pvpSyncT=0;
-    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); progKillcamOnKill(killer, victim); }
+    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn())progKillcamOnKill(killer, victim); }
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
-    if (byYou && !pvpEvolutionOn()) modesScavenge();
+    if (byYou && !pvpEvolutionOn()&&!huntOn()) modesScavenge();
     addKillFeed(killer, victimYou ? std::string("YOU") : victim, "", head, byYou, victimYou);
     if (!hfx.killFeed.empty() && pvpm.teamMode()) { hfx.killFeed.front().kTeam = kTeam; hfx.killFeed.front().vTeam = vTeam; }
 }
 void Game::pvpSpawnLocal() {
+    if(huntOn())return;
     const PvpPlayer* p = pvpm.find(pvpLocalId());
     if (!p || !pvpm.rules) return;
     PvpRespawn rs = pvpm.spawnNow(pvpLocalId(), [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); });
@@ -668,7 +685,7 @@ void Game::pvpApplyLocalSpawn() {
 bool Game::pvpLocalMayRespawn() const {
     if(!pvpm.active)return true;
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
-        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||player.deathTimer+.0001f>=pvpm.rules->respawnDelay);
+        (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||player.deathTimer+.0001f>=pvpm.rules->respawnDelay);
 }
 
 void Game::pvpUpdate(float dt) {
@@ -696,7 +713,7 @@ void Game::pvpUpdate(float dt) {
             }
         }
     }
-    progHostKillcam(dt);                                       // host: ring buffer of every player's view (prog_game.cpp)
+    if(!huntOn())progHostKillcam(dt);
     // roster + positions + stats
     if (PvpPlayer* lp = pvpm.find(me)) {
         lp->pos = player.pos;
@@ -712,12 +729,12 @@ void Game::pvpUpdate(float dt) {
             // A respawn grant may arrive before the peer publishes its new
             // body. Preserve the assigned home until movement acknowledges
             // this life; old death coordinates cannot pick up a new flag.
-            if(pvpm.mode!=PVP_CASTEL || !authority || q->life<=0 || p.ownerLife==q->life)
+            if((pvpm.mode!=PVP_CASTEL&&!huntOn()) || !authority || q->life<=0 || p.ownerLife==q->life)
                 q->pos = Vec3(p.x, p.y, p.z);
             if(!pvpm.over&&!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
             if (authority) {
                 if(!pvpm.over)pvpm.setStats(p.id, p.shots, p.hits, p.headshots);
-                if(q->life==0&&!pvpm.over) {
+                if(q->life==0&&!pvpm.over&&!huntOn()) {
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
                     p.pvpLife=q->life;p.alive=true;p.health=100;
                     if(rs.spawn.index>=0)net.sendPvp(pvpEncodeSpawn(p.id,rs.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,q->life),true);
@@ -727,10 +744,11 @@ void Game::pvpUpdate(float dt) {
         }
         if(authority&&!pvpm.over)for(auto& q:pvpm.pl)if(q.present&&q.id!=me&&!net.findById(q.id))pvpm.removePlayer(q.id);
     }
+    if(huntOn())huntUpdate(dt);
     if (authority) {
         pvpWorldRequests();pvpTickVitals(dt);
-        updatePvpBots(dt);
-        if (state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
+        if(!huntOn())updatePvpBots(dt);
+        if (!huntOn()&&state == ST_DEAD && !pvpGrant) { const PvpPlayer* lp = pvpm.find(me); if (lp && lp->alive) pvpHandleKill(-1, me, false); }
         auto los = [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); };
         std::vector<PvpRespawn> rs = pvpm.tick(dt, los);
         for (auto& r : rs) {
@@ -828,4 +846,5 @@ void Game::pvpUpdate(float dt) {
     // let a dead local player back in once the match granted a spawn
     if (state == ST_DEAD && pvpGrant && !pvpm.over) respawnPlayer();
     if(auto* lp=pvpm.find(me)){spawnShield=lp->alive?std::max(0.f,lp->protectUntil-pvpm.t):0;netKills=lp->kills;netDeaths=lp->deaths;}
+    if(huntOn())huntApplyLocal();
 }

@@ -21,8 +21,8 @@ int runWoodenPalaceTests(Game& g) {
     check("registry, bounds and ordinary game-mode support",g.mapIndex>=0&&d.bounds.maxX-d.bounds.minX>=200.f&&
           d.bounds.maxZ-d.bounds.minZ>=150.f&&(d.modes&MM_COOP_ALL)==MM_COOP_ALL);
     bool allModes=rules!=nullptr;
-    if(rules)for(int mode=0;mode<PVP_COUNT;mode++)allModes=allModes&&rules->supports(mode);
-    check("authored rules support every PvP mode including Castel and WWII",allModes);
+    if(rules)for(int mode=0;mode<PVP_COUNT;mode++)allModes=allModes&&(rules->supports(mode)==(mode!=PVP_HUNT));
+    check("authored rules preserve ordinary PvP including Castel and WWII while excluding unauthored Hunt",allModes);
     bool safe=rules&&rules->castleAuthored,flags=true;
     for(int team=0;team<2;team++) {
         const auto& spawns=team?d.teamB:d.teamA;

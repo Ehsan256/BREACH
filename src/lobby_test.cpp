@@ -54,6 +54,8 @@ int runLobbyTests() {
         report("timed / locked flags round-trip", lobbyDecodeInfo(lobbyEncodeInfo(t, 9).c_str(), t2, tok) && t2.timeLeft == 301 && t2.state == LS_INTERMISSION && (t2.flags & LF_LOCKED) && t2.mode == LM_DOM);
         t.mode=LM_EVOLUTION;
         report("Evolution advertises as its own lobby mode",lobbyDecodeInfo(lobbyEncodeInfo(t,10).c_str(),t2,tok)&&t2.mode==LM_EVOLUTION&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"EVOLUTION"));
+        t.mode=LM_HUNT;t.mapId=22;t.mapName="BLACKWATER";
+        report("Hunt advertises distinctly on its authored campaign map",lobbyDecodeInfo(lobbyEncodeInfo(t,11).c_str(),t2,tok)&&t2.mode==LM_HUNT&&t2.mapId==22&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"HUNT"));
 
         int p = 0; unsigned q = 0;
         report("query round-trips", lobbyDecodeQuery(lobbyEncodeQuery(77).c_str(), p, q) && p == NET_PROTO && q == 77);

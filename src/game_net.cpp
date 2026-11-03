@@ -58,7 +58,7 @@ void Game::respawnPlayer() {
         weapons[i].reloading = false;
         weapons[i].reloadTimer = 0;
     }
-    if (!pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
+    if (!huntOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
     progSpawnApply();        // active class loadout (prog_game.cpp)
     prt.camOn = false;
@@ -72,7 +72,7 @@ void Game::netPushLocal() {
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
-        if(worldWarOn()||pvpEvolutionOn())return c;
+        if(huntOn()||worldWarOn()||pvpEvolutionOn())return c;
         const auto& ws=weapons[w];
         c=armoryAppearance(ws,w);
         if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
@@ -80,6 +80,7 @@ void Game::netPushLocal() {
     };
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
+        if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
         auto policy=worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpEvolutionWeapon(p->evolutionStage):-1);
@@ -193,6 +194,7 @@ bool Game::pickupNetGate(Pickup& p) {
 }
 
 void Game::netPickupHost() {
+    if(huntOn()){net.evPickupClaims.clear();return;}
     if (!net.active() || !net.isHost()) { s_pkKnown.clear(); return; }
     for (auto& p : pickups) p.claimT = std::max(0.0f, p.claimT - frameTime);
     // claims from clients: validated against the replicated position
@@ -245,6 +247,7 @@ void Game::netPickupHost() {
 }
 
 void Game::netPickupClient() {
+    if(huntOn()){net.evPickupGrants.clear();net.evPickupStates.clear();return;}
     if (!net.active() || net.isHost()) return;
     for (auto& p : pickups) p.claimT = std::max(0.0f, p.claimT - frameTime);
     pickups.erase(std::remove_if(pickups.begin(), pickups.end(), [](const Pickup& p) { return p.netId == 0; }), pickups.end());   // only the host spawns drops
@@ -460,6 +463,7 @@ void Game::drawNetPlayers() {
         actors.push_back(local);
     }
     for (auto& p : actors) {
+        if(huntOn()&&!p.local&&(!p.huntVisible||(net.isHost()&&!huntCanObserve(pvpLocalId(),p.id))))continue;
         if (p.local&&!gunshipActive()) continue;
         if(p.local) {p.rx=player.pos.x;p.ry=player.pos.y;p.rz=player.pos.z;p.rYaw=player.yaw;p.alive=player.health>0;}
         // A first-person replay must not render the operator around its camera.
@@ -472,6 +476,8 @@ void Game::drawNetPlayers() {
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;
+        tmp.huntHunter=huntOn()&&hunt.hunter(p.id);
+        if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         tmp.gunshipOperator=gunshipOperator(p.id);
         if(tmp.gunshipOperator) {
             auto flight=gunship.flights.find(p.id);
@@ -521,10 +527,20 @@ void Game::drawNetPlayers() {
             if(helping){tmp.atkAim=target+Vec3(0,.35f,0);Vec3 d=target-tmp.pos;float yaw=std::atan2(-d.x,-d.z);tmp.yaw+=std::atan2(std::sin(yaw-tmp.yaw),std::cos(yaw-tmp.yaw))*tmp.rescueHelp;}
             tmp.animCrouch=std::max(tmp.animCrouch,tmp.rescueHelp);tmp.animAim*=1-tmp.rescueHelp;
         }
+        if(huntOn()) {
+            const auto* helper=hunt.find(p.id);const auto* target=helper?hunt.find(helper->holdTarget):nullptr;
+            const bool helping=helper&&target&&helper->status==HUNT_ALIVE&&target->status==HUNT_DOWNED;
+            tmp.rescueHelp=lerpf(tmp.rescueHelp,helping?1.f:0.f,1-std::exp(-frameTime*7));
+            const float down=helper&&helper->status==HUNT_DOWNED?1.f:0.f;
+            tmp.rescuePose=lerpf(tmp.rescuePose,down*.75f,1-std::exp(-frameTime*7));
+            if(helping){tmp.atkAim=target->pos+Vec3(0,.35f,0);Vec3 d=target->pos-tmp.pos;float yaw=std::atan2(-d.x,-d.z);tmp.yaw+=std::atan2(std::sin(yaw-tmp.yaw),std::cos(yaw-tmp.yaw))*tmp.rescueHelp;}
+            tmp.animCrouch=std::max(tmp.animCrouch,std::max(down,tmp.rescueHelp));tmp.animAim*=1-tmp.rescueHelp;
+        }
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.
-        sceneShader.set1f("uHeat",tmp.alive?1.f:0.f);
+        if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
+        sceneShader.set1f("uHeat",huntThermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
             if(launcher&&id>=WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE&&id<WORLD_WEAPON_ID+7*WORLD_WEAPON_STRIDE) {
                 if(id==WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE)antiAirDrawHeld(m,p.id);

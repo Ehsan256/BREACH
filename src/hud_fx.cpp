@@ -1046,7 +1046,7 @@ static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const 
 }
 
 void Game::pvpDrawHud() {
-    if (!pvpm.active) return;
+    if (!pvpm.active || huntOn()) return;
     pvpEvolutionHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);

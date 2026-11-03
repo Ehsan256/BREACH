@@ -65,6 +65,13 @@ int Game::runMenuTests() {
     check("opening a Castel host repairs stale co-op configuration",t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
     t.net.leave();
 
+    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;t.menuSetRole(1);
+    check("Hunt transition fixture opens the previous co-op lobby",t.net.isHost()&&t.net.coop());
+    t.menuAdjust(RID_PVPMODE,-1);
+    check("selecting Hunt on the same map replaces an incompatible co-op host",t.pvpSel==PVP_HUNT&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==huntDefaultMap());
+    t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
+    check("Hunt refuses stale co-op settings through direct menu input",t.netMode==1&&!t.net.coop());t.net.leave();
+
     reset(PG_MULTI); t.netChoice=1; select(RID_LOBBYNAME); t.lobbyName="TEAM";
     key('S'); key(VK_SPACE); key('A'); key(VK_RETURN);
     check("Lobby name supports navigation letters and Enter only finishes editing",t.lobbyName=="TEAMS A" && !t.lobbyNameSel && t.state==ST_MENU);

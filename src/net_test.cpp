@@ -330,8 +330,8 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 16") && !netHelloVersionOk("HELLO PLAYER 15") && !netHelloVersionOk("HELLO PLAYER 14") && !netHelloVersionOk("HELLO PLAYER 13") && !netHelloVersionOk("HELLO PLAYER 12") && !netHelloVersionOk("HELLO PLAYER 11") && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && !netHelloVersionOk("HELLO PLAYER 19") && !netHelloVersionOk("HELLO PLAYER 18") && !netHelloVersionOk("HELLO PLAYER 17") && !netHelloVersionOk("HELLO PLAYER 20") && !netHelloVersionOk("HELLO PLAYER 21") && !netHelloVersionOk("HELLO PLAYER 22") && !netHelloVersionOk("HELLO PLAYER 23") && NET_PROTO == 24;
-        report("HELLO with protocol 23 passes; protocol 22 and older or unversioned peers are refused", v, "");
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER 16") && !netHelloVersionOk("HELLO PLAYER 15") && !netHelloVersionOk("HELLO PLAYER 14") && !netHelloVersionOk("HELLO PLAYER 13") && !netHelloVersionOk("HELLO PLAYER 12") && !netHelloVersionOk("HELLO PLAYER 11") && !netHelloVersionOk("HELLO PLAYER 4") && !netHelloVersionOk("HELLO PLAYER 3") && !netHelloVersionOk("HELLO PLAYER") && !netHelloVersionOk("HELLO PLAYER 19") && !netHelloVersionOk("HELLO PLAYER 18") && !netHelloVersionOk("HELLO PLAYER 17") && !netHelloVersionOk("HELLO PLAYER 20") && !netHelloVersionOk("HELLO PLAYER 21") && !netHelloVersionOk("HELLO PLAYER 22") && !netHelloVersionOk("HELLO PLAYER 23") && !netHelloVersionOk("HELLO PLAYER 24") && NET_PROTO == 25;
+        report("HELLO with protocol 25 passes; protocol 24 and older or unversioned peers are refused", v, "");
     }
 
     // ---- batching: bot snapshots are packed into few datagrams, all under the receive buffer

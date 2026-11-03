@@ -13,7 +13,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 24;     // Castel flag ownership and host-authoritative Wooden Palace hazards.
+static const int NET_PROTO = 25;     // Hunt private visibility, authoritative combat and role snapshots.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -105,6 +105,9 @@ enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
 struct NetPlayer {
+    bool huntVisible=true;        // Hidden Hunt actors retain public roster identity, never their pose.
+    float huntSeen=0;
+    uint32_t huntHideSeq=0;
     bool antiAirEquipped=false;   // Host-owned launcher state; ordinary firearm reports are blocked.
     bool gunshipLocked=false;      // Host owns seated position and rejects firearm reports while linked.
     WeaponPresentation presentation;
@@ -169,6 +172,13 @@ class Net {
     friend int runTeamSelectionTests();
     friend int runArmoryNetTests(Game&);
 public:
+    bool huntActive=false;
+    std::function<bool(int,Vec3&,float&,float&,int&)> huntMoveGate;
+    std::function<bool(int,int)> huntVisibility, huntVoiceGate;
+    std::function<std::string(int,const std::string&)> huntFilter;
+    void setAssignedTeam(int player,int team);
+    void sendHunt(const std::string& line,bool reliable=true,int recipient=0);
+    std::vector<std::string> evHunt;
     bool host(int port, bool coop, int mapId, const std::string& name);
     void beginJoin(int port, const char* ip, const std::string& name);
     void leave();

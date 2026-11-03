@@ -8,6 +8,7 @@
 namespace {
 bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
+    if(mode==PVP_HUNT)return huntMapFor(map)!=nullptr;
     const auto* rules=pvpRulesForMap(map);
     return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION)));
 }
@@ -51,7 +52,7 @@ bool Game::pvpPostRequest(int id,int epoch,int request,int action,int value) {
     auto row=std::find_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return p.id==id;});
     if(row==lobby.p.end()||(net.active()&&!net.findById(id)))return false;
     if(action<0||action>2||(action==0&&(value<0||value>1))||(action==1&&(value<0||value>=(int)lobby.maps.size()))||
-       (action==2&&(!pvpm.teamMode()||value<0||value>1)))return false;
+       (action==2&&(!pvpm.teamMode()||huntOn()||value<0||value>1)))return false;
     auto old=std::find_if(post.requests.begin(),post.requests.end(),[&](const auto& pair){return pair.first==id;});
     if(old!=post.requests.end()){if(request<=old->second)return false;old->second=request;}
     else post.requests.push_back({id,request});

@@ -10,6 +10,12 @@ int runAirSupportTests(Game& g) {
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Requires the authored Wooden Palace flag rooms.
+        if(mode==PVP_HUNT){
+            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();g.pvpStart(mode);
+            bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_AIR;
+            ck("Hunt disables air support and excludes its selector",g.huntOn()&&!listed&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),1));
+            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
+        }
         g.pvpStart(mode);ck(PVP_MODE_NAMES[mode],g.grenadeCount(GT_AIR)==(mode==PVP_EVOLUTION?0:1));
         bool found=false;for(int i=0;i<g.gadgetSlots();i++)found|=g.gadgetSlot(i)==GT_AIR;
         ck("selector matches mode eligibility",found==(mode!=PVP_EVOLUTION));

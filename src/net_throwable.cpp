@@ -13,7 +13,8 @@ void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
         return;
     }
     for(auto& p:m_players)if(!p.local && (!recipient || p.id==recipient)) {
-        if(reliable)sendRel(p.addr,line);else sendTo(p.addr,line);
+        const auto message=huntActive&&huntFilter?huntFilter(p.id,line):line;if(message.empty())continue;
+        if(reliable)sendRel(p.addr,message);else sendTo(p.addr,message);
     }
 }
 bool Net::blastEligible(int owner,int target,int ownerTeam) const {
@@ -172,6 +173,11 @@ void Game::throwPump() {
             }
             if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG)) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
             if(g.type==GT_AIR&&(g.impact||length(g.vel)>25||!airReserve(ev.sender,g.airLife))){reject();continue;}
+            if(huntOn()){
+                Vec3 eye(p->x,p->y+1.6f,p->z);
+                if(g.impact||g.type>GT_SMOKE||length(g.vel)>26||!lineOfSight(eye,g.pos)||!huntConsumeGrenade(ev.sender,g.type)){reject();continue;}
+                g.fuse=g.type==GT_FRAG?std::max(grenadeFuse(g.type)-GRENADE_COOK_MAX,g.fuse):grenadeFuse(g.type);
+            }
             g.owner=0;g.throwOwner=ev.sender;g.throwTeam=p->team;g.throwId=throwNext++;g.throwSeq=1;g.mirror=false;
             // Radius and player damage are fixed gameplay rules, never chosen by a request.
             g.radius=g.impact?7.2f:8;g.selfDmg=g.impact?150*(58.0f/165.0f):58;

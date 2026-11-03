@@ -112,6 +112,13 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&(!net.active()||net.isHost())){
+        netMode=1;pvpBotCount=0;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();
+        if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex)){
+            menuSetRole(1);
+            if(!net.isHost())return;
+        }
+    }
     // Castel is a team contest even if an earlier setup left LAN co-op selected.
     // A host whose lobby still advertises old settings must reopen it correctly
     // before deployment; joining clients continue to honor their chosen host.
@@ -265,6 +272,7 @@ void Game::update(float dt) {
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
+    if(demo)huntNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
 
@@ -341,7 +349,7 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
-        if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
+        if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
@@ -355,7 +363,7 @@ void Game::update(float dt) {
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
-        if (gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if (!huntOn() && gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -370,7 +378,9 @@ void Game::update(float dt) {
         if (demoAds) mouseDown[1] = true;
     }
 
+    huntLocalControls(dt);
     updatePlayer(dt);
+    if (huntOn()&&(!net.active()||net.isHost())) { int flags=(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0);huntMoveAccept(pvpLocalId(),player.pos,player.yaw,player.pitch,flags); }
     if (demo && !demoStatic) {
         player.yaw = 0.04f + std::sin(gameTime * 0.3f) * 0.012f;
         player.pitch = 0.005f;
@@ -464,9 +474,11 @@ void Game::updatePlayer(float dt) {
         float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
         if (ceil - player.pos.y < HULL_STAND) wantCrouch = true;
     }
+    if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)wantCrouch=true;}
     player.crouched = wantCrouch;
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
     player.eyeTarget = wantCrouch ? 1.12f : 1.70f;
+    if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
         const float w = 15.0f;
         float h = std::min(dt, 0.033f);
@@ -515,6 +527,7 @@ void Game::updatePlayer(float dt) {
 
     const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
     maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
+    if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         updateLocomotion(dt);
@@ -732,6 +745,7 @@ void Game::updateWeapons(float dt) {
     }
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
+    if(huntOn()&&!huntCanAct(pvpLocalId())){aiming=false;adsLatch=false;updateAds(dt);updateViewmodel(dt);return;}
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
         if(worldWarOn()){worldWarLoadout();}
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
@@ -795,10 +809,10 @@ void Game::updateWeapons(float dt) {
     }
 
     // starting a sprint cancels the reload (ammo untouched unless it was already committed)
-    if (player.sprinting && !vm.prevSprinting && w.reloading && !w.rl.dbgFrozen) reloadCancel(w);
+    if (player.sprinting && !vm.prevSprinting && w.reloading && !w.rl.dbgFrozen) {if(huntOn())huntWeaponIntent(2,curWeapon);reloadCancel(w);}
     vm.prevSprinting = player.sprinting;
 
-    if (w.reloading) handleReloadEvents(reloadAdvance(w, curWeapon, dt * modesReloadMul()));
+    if (w.reloading) {const int mag=w.mag,reserve=w.reserve;handleReloadEvents(reloadAdvance(w, curWeapon, dt * modesReloadMul()));if(huntOn()){w.mag=mag;w.reserve=reserve;}}
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
@@ -815,7 +829,7 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < (worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(worldWarOn()?weaponSlot(i):i);   // 1..9, 0
+    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon((huntOn()||worldWarOn())?weaponSlot(i):i);   // Hunt uses its primary and secondary slots.
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
         if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
@@ -933,6 +947,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()))return;
     if(gunshipOperator(gunshipLocalId())||gunship.blockFire||antiAirHandsBusy()||antiAir.equipBlend>.02f||antiAir.blockFire)return;
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
@@ -948,6 +963,7 @@ void Game::tryFire() {
         return;
     }
 
+    if(huntOn())huntShotIntent();
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     const float spread = weaponShotSpread(w, curWeapon, adsT, adsCurve(adsT), hspeed, player.bobAmt, bloom);
 
@@ -1053,7 +1069,7 @@ void Game::tryFire() {
         if (playerHit) {
             end = ro + dir * pt;
             float dmg = def.damage * (phead ? def.headMul : 1.0f) * falloff(pt);
-            net.hitPlayer(pi, dmg, phead, false, shotWeapon);
+            if(!huntOn())net.hitPlayer(pi, dmg, phead, false, shotWeapon);
             if(!pvpOn()) {
                 addImpact(end, normalize(ro - end), true);
                 hitmarker = 0.18f;
@@ -1247,6 +1263,11 @@ int Game::grenadeCount(int type) const {
 
 void Game::cycleGrenadeType() {
     int slot=0;for(int i=0;i<gadgetSlots();i++)if(gadgetSlot(i)==grenadeType){slot=(i+1)%gadgetSlots();break;}
+    if(huntOn()){
+        bool available=false;
+        for(int i=0;i<gadgetSlots();i++){const int candidate=(slot+i)%gadgetSlots();if(grenadeCount(gadgetSlot(candidate))>0){slot=candidate;available=true;break;}}
+        if(!available)return;
+    }
     grenadeType=gadgetSlot(slot);
     audio.play(SND_UI_HOVER, 0.35f);
     char b[48]; snprintf(b, sizeof b, "%s: %s (%d)",pvpOn()?"GADGET":"GRENADE",grenadeName(grenadeType),grenadeCount(grenadeType));
@@ -1254,6 +1275,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
@@ -1262,6 +1284,7 @@ void Game::throwGrenade() {
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     const int caller=net.active()?net.myId():pvpOn()?pvpLocalId():1;
+    if(huntOn()&&(!net.active()||net.isHost())&&!huntConsumeGrenade(caller,type))return;
     if(type==GT_AIR&&(!net.active()||net.isHost())&&!airReserve(caller,airLife(caller)))return;
     cancelReload();
     if(type==GT_AIR)air.charges--; else if (type == GT_FLASH) flashGren--; else if (type == GT_SMOKE) smokeGren--; else grenades--;
@@ -1498,6 +1521,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
+    if(huntOn()){if(huntCanAct(pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;
     const int stage = meleeStage;
@@ -2368,6 +2392,7 @@ void Game::updateCasings(float dt) {
 }
 
 void Game::updatePickups(float dt) {
+    if(huntOn())return;
     if(pvpEvolutionOn()||worldWarOn()){pickups.clear();return;}
     if(gameMode==MODE_EXTRACTION) { pickups.clear(); return; } // Campaign caches are authoritative and finite.
     for (auto& p : pickups) {
@@ -2643,7 +2668,7 @@ void Game::updatePointLights() {
         if (free > 0 && !lamps.empty()) {
             std::vector<std::pair<float, int>> byDist;
             byDist.reserve(lamps.size());
-            for (size_t i = 0; i < lamps.size(); i++) byDist.push_back({length2(lamps[i].pos - cp), (int)i});
+            for (size_t i = 0; i < lamps.size(); i++) if(length2(lamps[i].color)>.000001f)byDist.push_back({length2(lamps[i].pos - cp), (int)i});
             int take = std::min(free, (int)byDist.size());
             std::partial_sort(byDist.begin(), byDist.begin() + take, byDist.end());
             for (int k = 0; k < take; k++) {

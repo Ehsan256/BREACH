@@ -129,7 +129,7 @@ void Game::sceneUploadFrame() {
     S.set1f("uEmissive", 0.0f);
     S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
     S.set1i("uTonemap", postEnabled ? 0 : 1);
-    S.set1i("uThermal", gunshipActive()?1:0);
+    S.set1i("uThermal", (gunshipActive()||huntThermalActive())?1:0);
     S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
     if (sceneVarCur == 0 || sceneVarCur == 2) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
@@ -332,7 +332,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
-    skyShader.set1i("uThermal",gunshipActive()?1:0);
+    skyShader.set1i("uThermal",(gunshipActive()||huntThermalActive())?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);
     skyShader.set1i("uClassicSky",0);
     if(dust2Active()){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,dust2Sky().id);}
@@ -539,6 +539,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
     sceneShader.set1i("uUseTex", 0);
     for (auto& l : lamps) {
+        if(length2(l.color)<.000001f)continue;
+        if(huntOn()){bool own=false;for(const auto& item:huntWorld.items)if(item.lamp>=0&&item.lamp<(int)lamps.size()&& &lamps[item.lamp]==&l){own=true;break;}if(own)continue;}
         Mat4 m = Mat4::translation(l.pos) * Mat4::scaling(Vec3(0.22f, 0.13f, 0.22f));
         sceneShader.setMat4("uModel", m);
         sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f));
@@ -548,7 +550,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
 
     // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
-    if (glowMesh.indexCount) {
+    if (glowMesh.indexCount && !huntThermalActive()) {
         sceneShader.set1f("uEmissive", 1.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
         sceneShader.setMat4("uModel", Mat4());
@@ -676,7 +678,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
-    palaceDrawWorld();
+    palaceDrawWorld();huntWorldDraw();
     castelDrawWorld();
     combatDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
@@ -771,7 +773,7 @@ void Game::drawHUD(const Mat4& vp) {
     // through a scope lens the peripheral HUD (compass, minimap, vitals, ammo, slot bar, score) is hidden: it would sit on the black surround
     const bool lens = scopeFade > 0.5f;
     if (!lens) {
-        drawCompass();
+        if(!huntOn())drawCompass();
         if (!wpnMenuOpen) drawMinimap();      // the X menu owns the left column
     }
 
@@ -850,6 +852,7 @@ void Game::drawHUD(const Mat4& vp) {
         for (auto& p : net.players()) {
             const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
             bool friendly=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
+            if (huntOn()&&!p.huntVisible)continue;
             if (p.local || !friendly || (pvpHud&&pvpOn()&&(!match||!match->present))) continue;
             if (row == 0) T(fontSmall, TM.x, TM.y, 0.40f, C_DIM, "TEAM");
             if (row >= 6) break;
@@ -868,7 +871,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) {
         const HudRect& V = HL[HE_VITALS];
         hud.rect(V.x, V.y, V.w, V.h, C_PANEL);
-        float hr = clampf(player.health / 100.0f, 0.0f, 1.0f);
+        float hr = clampf(player.health / (huntOn()?huntMaxHealth(pvpLocalId()):100.0f), 0.0f, 1.0f);
         Vec4 hc = hr > 0.6f ? Vec4(0.42f, 0.86f, 0.52f, 1) : (hr > 0.3f ? Vec4(0.95f, 0.72f, 0.20f, 1) : Vec4(0.95f, 0.22f, 0.16f, 1));
         T(fontSmall, V.x + 8 * ui, V.y + 1 * ui, 0.36f, C_DIM, "HEALTH");
         T(fontBig, V.x + 8 * ui, V.y + 10 * ui, 0.46f, hr > 0.3f ? C_WHITE : C_RED, num((int)std::ceil(player.health)));
@@ -879,7 +882,7 @@ void Game::drawHUD(const Mat4& vp) {
         hud.rect(bx, V.y + 10 * ui, bw * hr, 16 * ui, hc);
         for (int i = 1; i < 8; i++) hud.rect(bx + bw * (i / 8.0f), V.y + 10 * ui, 1.5f, 16 * ui, Vec4(0, 0, 0, 0.45f));
         if (player.armor > 0.5f) {
-            float ar = clampf(player.armor / ARMOR_MAX, 0.0f, 1.0f);
+            float ar = clampf(player.armor / (huntOn()?std::max(1.f,huntMaxArmor(pvpLocalId())):ARMOR_MAX), 0.0f, 1.0f);
             hud.rect(bx - 2 * ui, V.y + 31 * ui, bw + 4 * ui, 14 * ui, Vec4(0, 0, 0, 0.55f));
             hud.rect(bx, V.y + 33 * ui, bw * ar, 10 * ui, Vec4(0.38f, 0.66f, 1.0f, 0.95f));
             for (int i = 1; i < 8; i++) hud.rect(bx + bw * (i / 8.0f), V.y + 33 * ui, 1.5f, 10 * ui, Vec4(0, 0, 0, 0.45f));
@@ -895,8 +898,20 @@ void Game::drawHUD(const Mat4& vp) {
         // slot bar: digits only (the equipped weapon is named in the ammo panel); the equipped slot is bright with a 0.6 s flash after any switch
         const HudRect& SL = HL[HE_SLOTS];
         float fl = clampf(wpnSlotFlash / 0.6f, 0.0f, 1.0f), cw = SL.w / weaponRows();
-        if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        for (int row=0;!pvpEvolutionOn()&&row<weaponRows();row++) {
+        if(huntOn()) {
+            const auto* me=hunt.find(pvpLocalId());
+            const HuntKit kit=huntKit(hunt.hunter(pvpLocalId()),me?me->klass:HUNT_SCOUT);
+            for(int row=0;row<2;row++) {
+                const int weapon=row==0?kit.primary:kit.secondary;const float x=SL.x+row*SL.w*.5f,cell=SL.w*.5f;
+                const bool selected=curWeapon==weapon;
+                hud.rect(x+ui,SL.y,cell-2*ui,SL.h,selected?Vec4(.16f,.28f,.29f,.92f):C_PANEL);
+                if(selected)hud.rect(x+ui,SL.b()-2*ui,cell-2*ui,2*ui,Vec4(.4f,.9f,.8f,1));
+                const std::string label=std::to_string(row+1)+"  "+WEAPON_SHORT[weapon];
+                const float sc=hudFit(.40f*ui,fontSmall.measure(label,.40f*ui),cell-12*ui);
+                hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
+            }
+        } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
+        for (int row=0;!huntOn()&&!pvpEvolutionOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -954,11 +969,14 @@ void Game::drawHUD(const Mat4& vp) {
 
         // Shared equipment selector, including air support and the C130 link.
         const HudRect& G = HL[HE_GRENADE];
-        const int gadgetCount=gadgetSlots();
-        T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":"GADGETS   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
-        float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
+        std::vector<int> visibleGadgets;
+        for(int slot=0;slot<gadgetSlots();slot++){const int type=gadgetSlot(slot);if(!huntOn()||(!hunt.hunter(pvpLocalId())&&grenadeCount(type)>0))visibleGadgets.push_back(type);}
+        const int gadgetCount=(int)visibleGadgets.size();
+        if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
+        else if(huntOn()&&!hunt.hunter(pvpLocalId()))T(fontSmall,G.x+8*ui,G.y+18*ui,.34f,C_DIM,"UTILITY DEPLETED");
+        float gcw = (G.w - (gadgetCount-1) * 6 * ui) / std::max(1,gadgetCount), cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
         for (int slot = 0; slot < gadgetCount; slot++) {
-            int t=gadgetSlot(slot);
+            int t=visibleGadgets[slot];
             float x = G.x + slot * (gcw + 6 * ui);
             bool sel = t == grenadeType;
             int n = grenadeCount(t);
@@ -1050,7 +1068,15 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     // ---- BOTTOM CENTRE: help row. Collapsed to a one-word hint; F1 toggles the key list (H is the foregrip key). Shown for the first 22 s.
-    {
+    if(huntOn()) {
+        if(state==ST_PLAY&&!lens){
+            const HudRect& HP=HL[HE_HELP];
+            const std::string controls="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 OR WHEEL WEAPON   "+keyName(g_set.key[ACT_KNIFE])+" KNIFE   E INTERACT   TAB STATUS";
+            const float scale=hudFit(.40f*ui,fontSmall.measure(controls,.40f*ui),HP.w-16*ui);
+            hud.rect(HP.x,HP.y,HP.w,HP.h,Vec4(.02f,.03f,.03f,.75f));
+            hud.centered(fontSmall,HP.cx(),HP.y+3*ui,scale,C_DIM,controls);
+        }
+    } else {
         static bool s_helpOpen = false, s_helpPrev = false, s_helpSeen = false;
         bool f1 = keys[VK_F1];
         if (f1 && !s_helpPrev) { s_helpOpen = !s_helpOpen; s_helpSeen = true; }
@@ -1095,7 +1121,7 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     airDrawHud(vp);
-    palaceDrawHud();castelDrawHud(vp);
+    palaceDrawHud();castelDrawHud(vp);huntHud();
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
@@ -1156,6 +1182,7 @@ void Game::drawCompass() {
 }
 
 void Game::drawMinimap() {
+    if(huntOn())return; // Hunt draws only recipient-authorized tracking contacts.
     const HudLayout HL = hudLayout((float)width, (float)height);
     float mx = HL[HE_MINIMAP].x, my = HL[HE_MINIMAP].y, ms = HL[HE_MINIMAP].w;
     const bool pvp=pvpHudEnabled(pvpOn(),net.active(),net.coop(),gameMode==MODE_EXTRACTION);

@@ -19,6 +19,12 @@ int runGunshipTests(Game& g) {
     PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
+        if(mode==PVP_HUNT){
+            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();ready(mode);bool listed=false;
+            for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_GUNSHIP;
+            ck("Hunt disables C130 and excludes its selector",g.huntOn()&&!listed&&g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),1,1));
+            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
+        }
         ready(mode);bool selectable=false;for(int i=0;i<g.gadgetSlots();i++)selectable|=g.gadgetSlot(i)==GT_GUNSHIP;
         ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==(mode!=PVP_EVOLUTION)&&g.grenadeCount(GT_GUNSHIP)==(mode==PVP_EVOLUTION?0:2));
     }

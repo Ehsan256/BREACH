@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT" };
 
 double lobbyClock() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
@@ -273,7 +273,7 @@ void Game::lobbyHostSync() {
     else if (net.coop()) i.mode = LM_COOP;
     else {
         int pm = pvpOn ? pvpm.mode : clampInt(pvpSel, 0, PVP_COUNT - 1);
-        i.mode = pm == PVP_CASTEL ? LM_CASTEL : pm == PVP_WW2 ? LM_WW2 : pm == PVP_EVOLUTION ? LM_EVOLUTION : (pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM)))));
+        i.mode = pm == PVP_HUNT ? LM_HUNT : pm == PVP_CASTEL ? LM_CASTEL : pm == PVP_WW2 ? LM_WW2 : pm == PVP_EVOLUTION ? LM_EVOLUTION : (pm == PVP_FFA ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM)))));
     }
     i.diff = (int)difficulty;
     i.mapId = (int)mapIndex;
@@ -282,7 +282,7 @@ void Game::lobbyHostSync() {
     i.flags = LF_JIP | (net.locked() ? LF_LOCKED : 0);
     i.maxPlayers = net.maxPlayers();
     const bool teamMode=!net.coop() && i.mode!=LM_FFA && i.mode!=LM_EVOLUTION;
-    for (auto& p : net.players()) i.names.push_back((teamMode?std::string(p.team==0?"B ":"R "):"L"+std::to_string(p.level)+" ")+p.name);
+    for (auto& p : net.players()) i.names.push_back((i.mode==LM_HUNT?std::string(p.team==0?"S ":"H "):teamMode?std::string(p.team==0?"B ":"R "):"L"+std::to_string(p.level)+" ")+p.name);
     i.players = std::min((int)i.names.size(), i.maxPlayers);
     if (state == ST_MENU) i.state = LS_LOBBY;
     else if (matchOver || (pvpOn && pvpm.over)) i.state = LS_OVER;

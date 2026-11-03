@@ -19,7 +19,7 @@ int runCastelTests(Game&) {
     auto clear=[](const Vec3&,const Vec3&){return true;};auto blocked=[](const Vec3&,const Vec3&){return false;};
     auto setup=[&](PvpMatch& m){m.addPlayer(1,0,"BLUE RUNNER");m.addPlayer(2,1,"RED RUNNER");m.start(r,PVP_CASTEL);m.spawnNow(1,blocked);m.spawnNow(2,blocked);m.t=3;};
     PvpMatch m;setup(m);
-    check("Castel appended without changing earlier mode IDs",PVP_WW2==7&&PVP_CASTEL==8&&PVP_COUNT==9);
+    check("Castel retains its original mode ID",PVP_WW2==7&&PVP_CASTEL==8&&PVP_COUNT>=9);
     check("only explicitly authored maps offer Castel",r.supports(PVP_CASTEL)&&!PvpRules().supports(PVP_CASTEL));
     m.setPos(1,r.castleFlag[0]);m.tick(.01f,clear);
     check("own fourth-floor flag cannot be stolen",m.castleCarrier[0]<0&&m.castleCarrier[1]<0&&!m.over);

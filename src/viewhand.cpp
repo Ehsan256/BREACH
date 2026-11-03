@@ -36,11 +36,14 @@ struct SideData {
     std::vector<float> w1;          // weight of the second bone (the first gets 1 - w1)
     std::vector<Vertex> out;
     Mesh mesh;
+    HandPose last{};
+    bool posed=false;
 };
 SideData g_side[2];
 struct ArmMesh { Mesh mesh; std::vector<Vertex> rest, out; };
 ArmMesh g_arm[2];
 GLuint g_gloveTex = 0;
+GLuint g_gloveNormal = 0;
 Mat4 g_invBind[2][NBONES];
 
 Mat4 Rz(float a) { return Mat4::rotationZ(a); }
@@ -73,8 +76,14 @@ void computeBones(int side, const HandPose& p, Mat4* B) {
     for (int d = 0; d < 4; d++) {
         float c = clampf(curl[d], -0.3f, 1.1f);
         float th[3] = {1.45f * c, 1.70f * c, 1.10f * c};
+        if(d==0) {
+            if(p.indexMcp>=FLEX_LO[0])th[0]=p.indexMcp;
+            if(p.indexPip>=0)th[1]=p.indexPip;
+            if(p.indexDip>=0)th[2]=p.indexDip;
+        }
         for (int k = 0; k < 3; k++) th[k] = clampf(th[k], FLEX_LO[k], FLEX_HI[k]);
         float spl = DIGITS[d].splay * (0.6f + 1.6f * p.spread);
+        if(d==0)spl=clampf(spl+p.indexSplay,-.65f,.65f);
         Mat4 m = T(DIGITS[d].base) * Rz(spl) * Rx(sz * th[0]);
         B[B_INDEX + d * 3] = m;
         for (int k = 1; k < 3; k++) {
@@ -96,35 +105,30 @@ void computeBones(int side, const HandPose& p, Mat4* B) {
     }
 }
 
-// Glove texture atlas (multiplies the vertex colour): left half = knit with stitched side seams (digits), right half = coarser knit (palm / cuff).
+// Original stitched nylon / suede atlas. The normal map is derived from the
+// same height function, so seams and weave respond to the actual viewmodel light.
+static float gloveHeight(int x,int y,int w,int h) {
+    x=(x+w)%w;y=(y+h)%h;bool palm=x>=w/2;int local=x%(w/2);
+    float u=local/float(w/2),v=y/float(h);
+    float fiber=std::sin(u*PI*160)*std::sin(v*PI*128);
+    float crosshatch=.5f+.5f*std::sin(u*PI*32+std::sin(v*PI*32)*.9f);
+    float pores=hash1(x/2,y/2)*.07f+hash1(x,y)*.025f;
+    int edge=std::min(std::min(local,w/2-local),std::abs(local-w/4));
+    float seam=edge<4?-.12f:edge<8?.04f:0;
+    float stitch=edge>=4&&edge<=7&&y%24<14?.13f:0;
+    return palm?.45f+fiber*.015f+pores:.45f+fiber*.035f+crosshatch*.025f+pores+seam+stitch;
+}
 GLuint makeGloveTex() {
-    const int W = 256, H = 128;
-    std::vector<unsigned char> px((size_t)W * H * 4);
-    for (int y = 0; y < H; y++)
-        for (int x = 0; x < W; x++) {
-            bool palmHalf = x >= 128;
-            int lx = x & 127;
-            float cols = palmHalf ? 24.0f : 16.0f;
-            float fx = lx / 128.0f * cols, fy = y / 128.0f * (palmHalf ? 12.0f : 8.0f);
-            float tri = std::fabs((fx - std::floor(fx)) - 0.5f) * 2.0f;                 // chevron rib
-            float ph = fy - std::floor(fy) + tri * 0.55f;
-            float knit = 0.82f + 0.16f * (0.5f + 0.5f * std::sin(ph * 6.2832f));
-            knit += (hash1(x, y) - 0.5f) * 0.07f;
-            if (hash1(x / 6, y / 6) > 0.93f) knit *= 0.82f;                              // subtle wear patches
-            float v = knit;
-            if (!palmHalf) {                      // thread along the two side seams (u = 0 / 0.5 of the digit half)
-                int dd = std::min(std::min(lx, 128 - lx), std::abs(lx - 64));
-                if (dd <= 2) v = (y % 8 < 5) ? 1.25f : 0.50f;
-                else if (dd <= 4) v *= 0.80f;
-            }
-            unsigned char c = (unsigned char)clampf(v * 205.0f, 0.0f, 255.0f);
-            unsigned char* q = &px[((size_t)y * W + x) * 4];
-            q[0] = q[1] = q[2] = c; q[3] = 255;
-        }
-    return createTextureRGBA(W, H, px.data(), true, true);
+    const int W=512,H=512;std::vector<unsigned char> px(W*H*4);
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++) {
+        float height=gloveHeight(x,y,W,H),wear=hash1(x/17,y/13)*.025f;
+        float shade=clampf(.80f+(height-.45f)*.8f+wear,.55f,.96f);
+        int at=(y*W+x)*4;px[at]=(unsigned char)(shade*247);px[at+1]=(unsigned char)(shade*246);px[at+2]=(unsigned char)(shade*239);px[at+3]=255;
+    }
+    return createTextureRGBA(W,H,px.data(),true,true);
 }
 
-void buildSide(int side) {
+void buildSide(int side,bool upload=true) {
     SideData& S = g_side[side];
     const float sz = side == 0 ? 1.0f : -1.0f;      // palm side of the mesh
     MeshBuilder mb;
@@ -134,7 +138,7 @@ void buildSide(int side) {
     computeBones(side, rp, Brest);
     for (int b = 0; b < NBONES; b++) g_invBind[side][b] = rigidInv(Brest[b]);
 
-    const Vec3 knit(0.205f, 0.21f, 0.22f), palmCol(0.15f, 0.14f, 0.13f), guard(0.42f, 0.33f, 0.22f), dark(0.075f, 0.075f, 0.08f), tab(0.30f, 0.30f, 0.29f);
+    const Vec3 knit(.24f,.25f,.23f), palmCol(.17f,.16f,.14f), guard(.28f,.27f,.22f), dark(.075f,.075f,.07f), tab(.27f,.28f,.24f);
     auto mark = [&](size_t start, int b0, int b1 = 0, float w = 0.0f) {
         for (size_t i = start; i < mb.vertices.size(); i++) { S.b0.push_back((uint8_t)b0); S.b1.push_back((uint8_t)b1); S.w1.push_back(w); }
     };
@@ -149,9 +153,9 @@ void buildSide(int side) {
     {
         size_t s0 = mb.vertices.size();
         std::vector<Ring> R;
-        const float y[5] = {0.000f, 0.020f, 0.050f, 0.076f, 0.100f}, a[5] = {0.027f, 0.034f, 0.0375f, 0.0390f, 0.0385f}, b[5] = {0.0190f, 0.0205f, 0.0205f, 0.0190f, 0.0165f};
+        const float y[5] = {0.000f, 0.020f, 0.050f, 0.076f, 0.100f}, a[5] = {.025f,.031f,.036f,.038f,.0355f}, b[5] = {.0155f,.018f,.019f,.0175f,.014f};
         for (int i = 0; i < 5; i++) { Ring r; r.c = Vec3(0.002f, y[i], 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = a[i]; r.b = b[i]; r.n = 2.7f; R.push_back(r); }
-        loftRings(mb, R, 12, knit, 0.055f, false, true);
+        loftRings(mb, R, 20, knit, 0.055f, false, true);
         for (size_t i = s0; i < mb.vertices.size(); i++) {      // palmar side = leather colour, blended to knit on the flanks
             Vertex& v = mb.vertices[i];
             float pz = clampf(v.pos.z * sz / 0.016f, 0.0f, 1.0f);
@@ -161,37 +165,42 @@ void buildSide(int side) {
     }
     {   // back-of-hand protective plate + knuckle ridges (coyote TPR)
         size_t s0 = mb.vertices.size();
-        pillow(mb, T(0.003f, 0.072f, -sz * 0.0200f), Vec3(0.056f, 0.032f, 0.0055f), guard * 0.78f, 0.003f, 4.5f, 10);
-        mark(s0, B_PALM);
+        // Four separate flexible knuckle protectors follow the corresponding
+        // metacarpals, instead of one broad plastic-looking back plate.
+        for(int d=0;d<4;d++) {
+            s0=mb.vertices.size();
+            pillow(mb,T(DIGITS[d].base.x,.079f,-sz*.018f),Vec3(.0155f,.029f,.0032f),guard,.002f,3.2f,12);
+            planarUV(s0);mark(s0,B_PALM,B_INDEX+d*3,.20f);
+        }
         for (int d = 0; d < 4; d++) {
             s0 = mb.vertices.size();
-            ellipsoid(mb, Vec3(DIGITS[d].base.x, DIGITS[d].base.y - 0.002f, -sz * 0.0148f), Vec3(DIGITS[d].rad * 0.95f, 0.0070f, 0.0042f), guard * 0.85f, 6, 3);
+            ellipsoid(mb, Vec3(DIGITS[d].base.x, DIGITS[d].base.y - 0.002f, -sz * 0.0148f), Vec3(DIGITS[d].rad * .88f, .0065f, .0032f), guard * .85f, 12, 6);
             mark(s0, B_PALM, B_INDEX + d * 3, 0.45f);
         }
     }
     {   // grip panel on the palm + thenar pad
         size_t s0 = mb.vertices.size();
-        pillow(mb, T(-0.003f, 0.056f, sz * 0.0225f), Vec3(0.050f, 0.050f, 0.0055f), Vec3(0.09f, 0.085f, 0.08f), 0.003f, 3.2f, 10);
+        pillow(mb,T(-.005f,.052f,sz*.0195f),Vec3(.043f,.043f,.0028f),palmCol*.80f,.002f,3.2f,16);
         planarUV(s0); mark(s0, B_PALM);
         s0 = mb.vertices.size();
-        ellipsoid(mb, T(0.026f, 0.034f, sz * 0.0125f), Vec3(0.019f, 0.030f, 0.0105f), palmCol * 1.15f, 8, 5);
+        ellipsoid(mb,T(.024f,.034f,sz*.012f),Vec3(.017f,.028f,.008f),palmCol*1.06f,16,10);
         planarUV(s0); mark(s0, B_PALM);
     }
     {   // cuff (gauntlet) that overlaps the sleeve end, binding edge, velcro strap + tab
         size_t s0 = mb.vertices.size();
         struct CR { float y, a, b, sh; };
-        const CR cr[] = {{0.000f, 0.029f, 0.0205f, 1.0f}, {-0.010f, 0.0360f, 0.0290f, 1.0f}, {-0.040f, 0.0378f, 0.0312f, 1.0f}, {-0.050f, 0.0375f, 0.0310f, 0.55f}, {-0.056f, 0.0355f, 0.0290f, 0.55f}};
+        const CR cr[]={{0,.026f,.019f,1},{-.01f,.030f,.023f,1},{-.033f,.032f,.025f,1},{-.043f,.032f,.025f,.7f},{-.049f,.031f,.024f,.7f}};
         std::vector<Ring> R;
         for (const CR& c : cr) { Ring r; r.c = Vec3(0.002f, c.y, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = c.a; r.b = c.b; r.n = 2.5f; r.shade = c.sh; R.push_back(r); }
-        loftRings(mb, R, 12, knit * 0.8f, 0.055f, false, true);
+        loftRings(mb,R,20,knit*.8f,.055f,false,false);
         planarUV(s0); mark(s0, B_PALM);
         s0 = mb.vertices.size();
         std::vector<Ring> Q;
-        for (float yy : {-0.017f, -0.033f}) { Ring r; r.c = Vec3(0.002f, yy, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = 0.0385f; r.b = 0.0320f; r.n = 2.5f; Q.push_back(r); }
-        loftRings(mb, Q, 12, dark, 0.055f, true, true);
+        for(float yy:{-.017f,-.029f}){Ring r;r.c={.002f,yy,0};r.u={1,0,0};r.v={0,0,1};r.a=.0325f;r.b=.0255f;r.n=2.5f;Q.push_back(r);}
+        loftRings(mb, Q, 12, dark, 0.055f, false, false);
         planarUV(s0); mark(s0, B_PALM);
         s0 = mb.vertices.size();
-        pillow(mb, T(0.010f, -0.025f, -sz * 0.0325f), Vec3(0.036f, 0.020f, 0.004f), tab, 0.002f, 5.0f, 8);
+        pillow(mb,T(.008f,-.024f,-sz*.026f),Vec3(.028f,.014f,.002f),tab,.0015f,4.f,12);
         mark(s0, B_PALM);
     }
 
@@ -220,7 +229,7 @@ void buildSide(int side) {
             r.a = rad * ca * rr[i].r * taper; r.b = rad * cb * rr[i].r * taper; r.n = 2.5f;
             R.push_back(r);
         }
-        const int segs = 8;
+        const int segs = 14;
         size_t s0 = mb.vertices.size();
         loftRings(mb, R, segs, knit, 0.02f, false, false);
         const int Wd = mp::dseg(segs) + 1, nseg = Wd - 1;
@@ -251,7 +260,8 @@ void buildSide(int side) {
     S.rest = mb.vertices;
     S.out = mb.vertices;
     logLine("hand glove side %d: %d verts, %d tris", side, (int)mb.vertices.size(), (int)mb.indices.size() / 3);
-    S.mesh = mb.build();            // indices are static; the vertex buffer is rewritten every frame
+    S.posed=false;
+    if(upload)S.mesh=mb.build(); // headless geometry checks use the exact same rest mesh
 }
 
 } // namespace
@@ -280,7 +290,31 @@ HandPose handLerp(const HandPose& a, const HandPose& b, float t) {
     r.thumb = lerpf(a.thumb, b.thumb, t); r.index = lerpf(a.index, b.index, t); r.middle = lerpf(a.middle, b.middle, t);
     r.ring = lerpf(a.ring, b.ring, t); r.pinky = lerpf(a.pinky, b.pinky, t);
     r.spread = lerpf(a.spread, b.spread, t); r.thumbOut = lerpf(a.thumbOut, b.thumbOut, t);
+    auto joint=[&](float av,float bv,float factor){return av<-1&&bv<-1?-10.f:lerpf(av<-1?factor*a.index:av,bv<-1?factor*b.index:bv,t);};
+    r.indexMcp=joint(a.indexMcp,b.indexMcp,1.45f);r.indexPip=joint(a.indexPip,b.indexPip,1.70f);r.indexDip=joint(a.indexDip,b.indexDip,1.10f);
+    r.indexSplay=lerpf(a.indexSplay,b.indexSplay,t);
     return r;
+}
+
+HandPose fitViewTrigger(const HandPose& rest,const Vec3& target) {
+    HandPose best=rest;Vec3 d=target-DIGITS[0].base;
+    const float baseSplay=DIGITS[0].splay*(.6f+1.6f*rest.spread);
+    const float splay=clampf(-std::atan2(d.x,d.y),-.65f,.65f);
+    const float y=-d.x*std::sin(splay)+d.y*std::cos(splay),z=d.z;
+    const float* len=DIGITS[0].len;float error=1.e9f;
+    // This bounded fit runs once when a profile is created, not each frame.
+    // Independent interphalangeal angles allow the pad to reach a short trigger
+    // without bending the wrist or growing/shrinking the finger.
+    for(int p=0;p<=74;p++)for(int q=0;q<=50;q++) {
+        float pip=p*.025f,dip=q*.025f;
+        float fy=len[0]+len[1]*std::cos(pip)+len[2]*std::cos(pip+dip);
+        float fz=len[1]*std::sin(pip)+len[2]*std::sin(pip+dip);
+        float mcp=clampf(std::atan2(z,y)-std::atan2(fz,fy),FLEX_LO[0],FLEX_HI[0]);
+        float yy=std::cos(mcp)*fy-std::sin(mcp)*fz,zz=std::sin(mcp)*fy+std::cos(mcp)*fz;
+        float e=(yy-y)*(yy-y)+(zz-z)*(zz-z)+1.e-8f*(mcp*mcp+pip*pip+dip*dip);
+        if(e<error){error=e;best.indexMcp=mcp;best.indexPip=pip;best.indexDip=dip;}
+    }
+    best.indexSplay=splay-baseSplay;return best;
 }
 
 void ViewHands::build() {
@@ -293,13 +327,13 @@ void ViewHands::build() {
     for(int side=0;side<2;side++) {
         MeshBuilder mb;std::vector<Ring> rings;
         for(int i=0;i<=48;i++) {
-            float t=i*.62f/48;
+            float t=i*.64f/48;
             float r=t<.04f?lerpf(.031f,.038f,t/.04f):t<.19f?lerpf(.038f,.057f,(t-.04f)/.15f):t<.30f?lerpf(.057f,.047f,(t-.19f)/.11f):lerpf(.047f,.073f,(t-.30f)/.32f);
             float fold=1+.035f*std::sin(t*175)*std::sin(t*39);
             Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r*fold;v.b=r*.86f*fold;v.n=2.15f;v.shade=t<.025f?.48f:.9f;
             rings.push_back(v);
         }
-        loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,true,true);
+        loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,false,false);
         g_arm[side].rest=mb.vertices;g_arm[side].out=mb.vertices;g_arm[side].mesh=mb.build();
     }
 }
@@ -308,12 +342,12 @@ void ViewHands::destroy() {
     for (int s = 0; s < 2; s++) { g_side[s].mesh.destroy(); g_side[s].rest.clear(); g_side[s].out.clear(); g_side[s].b0.clear(); g_side[s].b1.clear(); g_side[s].w1.clear(); }
     for(auto& a:g_arm) { a.mesh.destroy();a.rest.clear();a.out.clear(); }
     built = false;
+    if(g_gloveTex){glDeleteTextures(1,&g_gloveTex);g_gloveTex=0;}
+    if(g_gloveNormal){glDeleteTextures(1,&g_gloveNormal);g_gloveNormal=0;}
 }
 
-void ViewHands::pose(int side, const HandPose& p) {
-    if (!built) build();
-    SideData& S = g_side[side];
-    if (!S.mesh.vbo) return;
+static void skinGlove(int side,const HandPose& p) {
+    SideData& S=g_side[side];
     Mat4 B[NBONES], K[NBONES];
     computeBones(side, p, B);
     for (int b = 0; b < NBONES; b++) K[b] = B[b] * g_invBind[side][b];
@@ -334,6 +368,36 @@ void ViewHands::pose(int side, const HandPose& p) {
         S.out[i].uv = S.rest[i].uv;
         S.out[i].color = S.rest[i].color;
     }
+}
+
+HandLandmarks viewHandLandmarks(int side,const HandPose& p,const Mat4& wrist) {
+    HandLandmarks out;out.wrist=wrist.transformPoint({});
+    Mat4 bones[NBONES];computeBones(side,p,bones);
+    for(int d=0;d<5;d++) {
+        int first=d==0?B_THUMB:B_INDEX+(d-1)*3;
+        const float* lengths=d==0?THUMB_LEN:DIGITS[d-1].len;
+        for(int j=0;j<3;j++)out.joints[d][j]=(wrist*bones[first+j]).transformPoint({});
+        out.joints[d][3]=(wrist*bones[first+2]).transformPoint({0,lengths[2],0});
+    }
+    return out;
+}
+void viewHandSkinCpu(int side,const HandPose& p,std::vector<Vertex>& vertices) {
+    side=clampInt(side,0,1);
+    if(g_side[side].rest.empty())buildSide(side,false);
+    skinGlove(side,p);vertices=g_side[side].out;
+    // A test/readback must not leave the upload cache describing other data.
+    g_side[side].posed=false;
+}
+
+void ViewHands::pose(int side, const HandPose& p) {
+    if (!built) build();
+    SideData& S = g_side[side];
+    if (!S.mesh.vbo) return;
+    auto same=[](const HandPose& a,const HandPose& b){return std::fabs(a.thumb-b.thumb)+std::fabs(a.index-b.index)+std::fabs(a.middle-b.middle)+std::fabs(a.ring-b.ring)+std::fabs(a.pinky-b.pinky)+std::fabs(a.spread-b.spread)+std::fabs(a.thumbOut-b.thumbOut)+std::fabs(a.indexMcp-b.indexMcp)+std::fabs(a.indexPip-b.indexPip)+std::fabs(a.indexDip-b.indexDip)+std::fabs(a.indexSplay-b.indexSplay)<.00008f;};
+    if(S.posed&&same(S.last,p))return;
+    S.last=p;S.posed=true;
+    skinGlove(side,p);
+    const size_t n=S.out.size();
     glBindBuffer(GL_ARRAY_BUFFER, S.mesh.vbo);
     glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(n * sizeof(Vertex)), S.out.data());
 }
@@ -342,38 +406,50 @@ const Mesh& ViewHands::glove(int side) const { return g_side[side].mesh; }
 const Mesh& ViewHands::sleeve(int side) const { return g_arm[side].mesh; }
 GLuint viewHandGloveTex() { if (!g_gloveTex) g_gloveTex = makeGloveTex(); return g_gloveTex; }
 
-// Human segment lengths scale with the glove. Shoulder protraction accommodates
-// weapon sockets without stretching either segment or detaching the wrist.
+GLuint viewHandGloveNormal() {
+    if(g_gloveNormal)return g_gloveNormal;
+    const int W=512,H=512;std::vector<unsigned char> px(W*H*4);
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++) {
+        float dx=gloveHeight(x+1,y,W,H)-gloveHeight(x-1,y,W,H);
+        float dy=gloveHeight(x,y+1,W,H)-gloveHeight(x,y-1,W,H);
+        Vec3 n=normalize(Vec3(-dx*2.2f,-dy*2.2f,1));int at=(y*W+x)*4;
+        px[at]=(unsigned char)((n.x*.5f+.5f)*255);px[at+1]=(unsigned char)((n.y*.5f+.5f)*255);px[at+2]=(unsigned char)((n.z*.5f+.5f)*255);px[at+3]=245;
+    }
+    g_gloveNormal=createTextureRGBA(W,H,px.data(),true,true);return g_gloveNormal;
+}
+
+// Fixed human dimensions. A bounded clavicle reach is allowed, but changing
+// gun scale / FOV / ADS never changes arm length. Invalid targets are reported
+// and clamped instead of stretching the forearm or teleporting the shoulder.
 ViewArmRig solveViewArm(int side,const Mat4& hand) {
     ViewArmRig r;float sign=side==0?1.f:-1.f;
-    float scale=clampf(length(hand.transformDir({0,1,0})),.7f,1.6f);
-    r.forearm=.30f*scale;r.upper=.32f*scale;r.wrist=hand.transformPoint({0,0,0});
-    r.shoulder={sign*.23f,-.43f,.12f};
-    Vec3 d=r.wrist-r.shoulder;float dist=std::max(.001f,length(d));Vec3 axis=d/dist;
-    float reach=r.forearm+r.upper-.025f;
-    if(dist>reach) {r.shoulder+=axis*(dist-reach);dist=reach;}
-    if(dist<.06f) {r.shoulder-=axis*(.06f-dist);dist=.06f;}
-    Vec3 pole={sign*.65f,-1.f,.12f};pole=normalize(pole-axis*dot(pole,axis));
-    float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
-    r.elbow=r.shoulder+axis*along+pole*std::sqrt(std::max(0.f,r.upper*r.upper-along*along));
-    return r;
+    r.wrist=r.requestedWrist=hand.transformPoint({});r.shoulder={sign*.23f,-.38f,.10f};
+    Vec3 d=r.wrist-r.shoulder;float dist=length(d);Vec3 axis=dist>.0001f?d/dist:Vec3(0,0,-1);
+    float reach=r.forearm+r.upper-.018f;
+    r.protraction=clampf(dist-reach,0,.22f);r.shoulder+=axis*r.protraction;dist-=r.protraction;
+    if(dist>reach){r.reachError=dist-reach;dist=reach;r.wrist=r.shoulder+axis*dist;}
+    if(dist<.065f){r.reachError=.065f-dist;dist=.065f;r.wrist=r.shoulder+axis*dist;}
+    Vec3 pole={sign*.64f,-1.f,.18f};pole-=axis*dot(pole,axis);
+    if(length2(pole)<.0001f){pole=cross(axis,Vec3(1,0,0));if(length2(pole)<.0001f)pole=cross(axis,Vec3(0,0,1));}
+    pole=normalize(pole);float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
+    r.elbow=r.shoulder+axis*along+pole*std::sqrt(std::max(0.f,r.upper*r.upper-along*along));return r;
 }
 void ViewHands::poseArm(int side,const Mat4& hand) {
     ArmMesh& a=g_arm[side];if(!a.mesh.vbo)return;
-    auto r=solveViewArm(side,hand);float scale=r.forearm/.30f;
+    auto r=solveViewArm(side,hand);float scale=1.f;
     Vec3 fy=normalize(r.wrist-r.elbow),uy=normalize(r.elbow-r.shoulder);
     Vec3 ref=normalize(hand.transformDir({0,0,1}));
-    auto frame=[&](Vec3 y,Vec3 origin) {
-        Vec3 z=ref-y*dot(ref,y);if(length2(z)<.001f)z={0,0,1};z=normalize(z);
+    auto frame=[&](Vec3 y,Vec3 origin,Vec3 reference) {
+        Vec3 z=reference-y*dot(reference,y);if(length2(z)<.001f)z=cross(y,Vec3(1,0,0));if(length2(z)<.001f)z=cross(y,Vec3(0,0,1));z=normalize(z);
         Vec3 x=normalize(cross(y,z));z=normalize(cross(x,y));
         Mat4 m;Vec3 v[3]={x*scale,y*scale,z*scale};
         for(int j=0;j<3;j++){m.m[j*4]=v[j].x;m.m[j*4+1]=v[j].y;m.m[j*4+2]=v[j].z;}
         m.m[12]=origin.x;m.m[13]=origin.y;m.m[14]=origin.z;return m;
     };
-    Mat4 fore=frame(fy,r.wrist),upper=frame(uy,r.elbow+uy*r.forearm);
+    Mat4 fore=frame(fy,r.wrist,ref),upper=frame(uy,r.elbow+uy*r.forearm,{0,0,1});
     for(size_t i=0;i<a.rest.size();i++) {
         const Vertex& v=a.rest[i];float t=-v.pos.y;
-        float elbow=smoothstepf(.255f,.345f,t),wrist=1-smoothstepf(.008f,.075f,t);
+        float elbow=smoothstepf(.265f,.355f,t),wrist=1-smoothstepf(.008f,.075f,t);
         Vec3 pos=lerp(fore.transformPoint(v.pos),upper.transformPoint(v.pos),elbow);
         Vec3 normal=lerp(fore.transformDir(v.normal),upper.transformDir(v.normal),elbow);
         a.out[i].pos=lerp(pos,hand.transformPoint(v.pos),wrist);

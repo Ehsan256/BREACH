@@ -29,7 +29,7 @@ Vec3 castleRoute(const Vec3& from,const Vec3& destination,int id) {
 }
 }
 void Game::startPvpBots() {
-    if(!pvpOn()||net.active()||!pvpm.rules)return;
+    if(huntOn()||!pvpOn()||net.active()||!pvpm.rules)return;
     const int count=clampInt(pvpBotCount,0,7);
     static const int weapons[]={0,7,8,5,1,3,9};
     const auto* local=pvpm.find(pvpLocalId());
@@ -46,7 +46,7 @@ void Game::startPvpBots() {
     }
 }
 void Game::updatePvpBots(float dt) {
-    if(!pvpOn()||net.active()||!pvpm.rules)return;
+    if(huntOn()||!pvpOn()||net.active()||!pvpm.rules)return;
     auto& ms=pvpm.ms;
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;

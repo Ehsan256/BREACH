@@ -1,0 +1,201 @@
+#include "game.h"
+#include "weapon_handling.h"
+#include "models.h"
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+void logLine(const char*,...);
+
+int runHandsTests(Game& g) {
+    int passed=0,failed=0;
+    auto check=[&](const char* text,bool ok){(ok?passed:failed)++;logLine("[hands-test] %s %s",ok?"PASS":"FAIL",text);};
+    const Settings settings=g_set;const auto upgrades=g_upgLocal;
+    g.net.leave();g.pvpStop();g.gameMode=MODE_SURVIVAL;g.state=ST_PLAY;g.mute=true;
+    g.enemies.clear();g.colliders.clear();g.ramps.clear();g.ballisticWorld.clear();g.buildCollisionGrid();
+    g.droppedMags.clear();g_upgLocal=UpgLevels();
+    for(bool& key:g.keys)key=false;for(bool& key:g.pressed)key=false;
+    for(int i=0;i<3;i++)g.mouseDown[i]=g.mousePressed[i]=false;
+    g_set.vmPreset=0;g_set.vmOffX=g_set.vmOffY=g_set.vmOffZ=0;
+    auto setup=[&](int weapon) {
+        g.vm=ViewmodelState();g.vm.dbgInit=true;g.vm.dbgReload=-1;g.curWeapon=weapon;
+        g.player=PlayerState();g.player.pos={};g.player.onGround=true;
+        g.weapons[weapon]=WeaponState();auto& w=g.weapons[weapon];
+        w.mag=WEAPONS[weapon].magSize;w.reserve=WEAPONS[weapon].startReserve;
+        w.armoryConfigured=true;w.configuration.weapon=weapon;
+        g.adsT=0;g.aiming=false;g.scopeFade=0;g.throwTimer=g.meleeTimer=0;g.pvpDroneLaunchT=0;g.cooking=false;
+        g.vmKick=0;g.vmFlash=0;g.gameTime=0;g.frameTime=1.f/120;
+    };
+    auto tick=[&](float dt=1.f/120){g.gameTime+=dt;g.frameTime=dt;g.updateViewmodel(dt);};
+    auto finite=[](const Vec3& p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);};
+    auto validPose=[&](const HandlingPoseSample& p) {
+        bool ok=true;
+        for(int side=0;side<2;side++)if(p.visible[side]) {
+            const auto& a=p.arms[side];ok&=finite(a.shoulder)&&finite(a.elbow)&&finite(a.wrist);
+            ok&=std::fabs(length(a.elbow-a.shoulder)-.33f)<.001f&&std::fabs(length(a.wrist-a.elbow)-.31f)<.001f;
+            ok&=a.protraction<=.2201f;
+            ok&=std::fabs(length(p.wrist[side].transformDir({0,1,0}))-1)<.001f;
+            for(const auto& digit:p.landmarks[side].joints)for(const auto& point:digit)ok&=finite(point);
+            ok&=std::fabs(length(p.landmarks[side].joints[1][1]-p.landmarks[side].joints[1][0])-.042f)<.001f;
+        }
+        return ok;
+    };
+
+    bool distinct=false;
+    for(int w=0;w<WEAPON_COUNT;w++) {
+        const auto& profile=weaponHandling(w);setup(w);
+        bool anatomy=true,reachable=true,grips=true;
+        for(float fov:{50.f,62.f,90.f})for(float aspect:{4.f/3,16.f/9,21.f/9})for(int aim=0;aim<2;aim++) {
+            g_set.vmFov=fov;g.width=(int)(900*aspect);g.height=900;g.adsT=(float)aim;g.aiming=aim!=0;
+            for(int n=0;n<30;n++)tick();
+            auto pose=handlingSample(g.vm.handling);anatomy&=validPose(pose);
+            for(int side=0;side<2;side++)reachable&=pose.arms[side].reachError<.025f;
+            const Vec3 contact=pose.wrist[0].transformPoint({0,HAND_BAR_Y,profile.primary.s.radius});
+            grips&=length(contact-g.vm.model.transformPoint(profile.primary.H))<.001f;
+        }
+        char name[140];std::snprintf(name,sizeof name,"%s: fixed anatomy across ADS, 3 FOVs and 3 aspect ratios",WEAPONS[w].name);check(name,anatomy);
+        std::snprintf(name,sizeof name,"%s: both actual wrists remain within bounded arm reach",WEAPONS[w].name);check(name,reachable);
+        std::snprintf(name,sizeof name,"%s: primary glove contact stays attached through ADS",WEAPONS[w].name);check(name,grips);
+        setup(w);g_set.vmFov=62;g.width=1600;g.height=900;for(int n=0;n<30;n++)tick();
+        auto framed=handlingSample(g.vm.handling);bool visibleReady=true;
+        for(int side=0;side<2;side++)if(framed.visible[side]) {
+            Vec3 palm=framed.wrist[side].transformPoint({0,.05f,0});
+            float depth=-palm.z,ny=palm.y/(std::max(.001f,depth)*std::tan(deg2rad(31.f)));
+            float nx=palm.x/(std::max(.001f,depth)*std::tan(deg2rad(31.f))*(16.f/9));
+            bool inFrame=depth>.12f&&ny> -1.12f&&ny<.5f&&std::fabs(nx)<1.12f;
+            if(!inFrame)logLine("[hands-test] ready framing %s side %d: depth %.3f, normalized %.3f %.3f",WEAPONS[w].name,side,depth,nx,ny);
+            visibleReady&=inFrame;
+        }
+        std::snprintf(name,sizeof name,"%s: ready palms remain in gameplay camera framing",WEAPONS[w].name);check(name,visibleReady);
+        if(w!=4) {
+            Mat4 wrist=handlingHandFrame(0,profile.primary.s,profile.primary.H,profile.tune.scale);
+            const auto fingers=viewHandLandmarks(0,profile.triggerPose,wrist);
+            const float triggerGap=length(fingers.joints[1][3]-profile.trigger)*profile.tune.scale;
+            std::snprintf(name,sizeof name,"%s: actual index pad reaches its modeled trigger",WEAPONS[w].name);
+            if(triggerGap>.018f)logLine("[hands-test] trigger gap %s: %.4f m",WEAPONS[w].name,triggerGap);
+            check(name,triggerGap<.018f);
+            if(w>0)distinct|=std::fabs(profile.triggerPose.indexMcp-weaponHandling(0).triggerPose.indexMcp)>.03f||std::fabs(profile.triggerPose.indexPip-weaponHandling(0).triggerPose.indexPip)>.03f;
+        }
+        setup(w);bool motion=true;
+        for(int state=0;state<8;state++)for(int n=0;n<30;n++) {
+            g.player.vel=state==1?Vec3(2,0,-3):state==2?Vec3(0,0,-7):Vec3();g.player.sprinting=state==2;
+            g.player.crouched=state==3;g.player.onGround=state!=5;g.player.landDip=state==6?.12f:0;
+            g.player.recoilPitch=state==4?.06f:0;g.player.shake=state==7?.5f:0;g.player.bobPhase+=.045f;
+            if(state==4&&n%6==0&&w!=4)g.vmFire(WEAPONS[w].recoil);
+            g.weapons[w].cooldown=state==4?.015f:0;tick();motion&=validPose(handlingSample(g.vm.handling));
+        }
+        std::snprintf(name,sizeof name,"%s: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite",WEAPONS[w].name);check(name,motion);
+    }
+    check("trigger finger configurations differ with actual weapon geometry",distinct);
+
+    bool skin=true,deforms=false;
+    for(int side=0;side<2;side++) {
+        std::vector<Vertex> open,closed;viewHandSkinCpu(side,handPreset(HP_OPEN),open);viewHandSkinCpu(side,handPreset(HP_TRIGGER),closed);
+        skin&=open.size()>1000&&open.size()==closed.size();
+        for(size_t i=0;i<closed.size();i++) {skin&=finite(closed[i].pos)&&finite(closed[i].normal)&&std::fabs(length(closed[i].normal)-1)<.01f;deforms|=length2(closed[i].pos-open[i].pos)>.001f;}
+    }
+    check("the production glove skin has finite normalized vertices for both hands",skin);
+    check("finger posing deforms the actual glove mesh, not just test markers",deforms);
+
+    bool gripAttachments=true,magContacts=true,cancelContinuous=true,ammo=true,reloads=true;
+    for(int w=0;w<WEAPON_COUNT;w++) {
+        if(armory::compatible(w,armory::UNDERBARREL,armory::FOREGRIP)) {
+            setup(w);tick();const auto before=handlingSample(g.vm.handling);Vec3 stock=before.landmarks[1].wrist;
+            g.weapons[w].configuration.attachments[armory::UNDERBARREL]=armory::FOREGRIP;tick();
+            auto sample=handlingSample(g.vm.handling);auto socket=handlingSupportSocket(w,true);
+            Vec3 point=sample.wrist[1].transformPoint({0,HAND_BAR_Y,-socket.radius});
+            const float gap=length(point-g.vm.model.transformPoint(handlingSupportPoint(w,true)));
+            const float angle=dot(before.wrist[1].transformDir({0,1,0}),sample.wrist[1].transformDir({0,1,0}));
+            const bool correct=gap<.001f&&length(stock-sample.landmarks[1].wrist)>.001f&&angle<.999f;
+            if(!correct)logLine("[hands-test] attachment %s gap %.4f m, movement %.4f m, axis cosine %.4f",WEAPONS[w].name,gap,length(stock-sample.landmarks[1].wrist),angle);
+            gripAttachments&=correct;
+        }
+        if(WEAPONS[w].kind!=0&&WEAPONS[w].kind!=2)continue;
+        for(int empty=0;empty<2;empty++) {
+            setup(w);auto& state=g.weapons[w];state.mag=empty?0:std::max(0,weaponMagSize(state,w)/2);state.reserve=weaponMagSize(state,w)+17;
+            int total=state.mag+state.reserve;int begin=reloadStart(state,w);reloads&=begin!=0;
+            for(int step=0;step<2400&&state.reloading;step++) {
+                reloadAdvance(state,w,1.f/120);tick();auto sample=handlingSample(g.vm.handling);reloads&=validPose(sample);
+                if(sample.contacts[1]==WHC_MAGAZINE) {
+                    const auto& profile=weaponHandling(w);
+                    Vec3 point=sample.wrist[1].transformPoint({0,HAND_BAR_Y,-profile.magazineSocket.radius});
+                    magContacts&=length(point-g.vm.magM.transformPoint(profile.magazineContact))<.001f;
+                }
+            }
+            ammo&=state.mag+state.reserve==total&&!state.reloading;
+        }
+        setup(w);auto& state=g.weapons[w];state.mag=0;state.reserve=weaponMagSize(state,w)+5;reloadStart(state,w);
+        for(int n=0;n<60;n++){reloadAdvance(state,w,1.f/120);tick();}
+        Vec3 last=handlingSample(g.vm.handling).landmarks[1].wrist;int total=state.mag+state.reserve;reloadCancel(state);tick();
+        cancelContinuous&=length(handlingSample(g.vm.handling).landmarks[1].wrist-last)<.08f;
+        for(int n=0;n<40;n++)tick();ammo&=state.mag+state.reserve==total;
+    }
+    check("foregrip attachments move and rotate the actual support hand",gripAttachments);
+    check("all magazine and cartridge contacts remain rigid in the visible glove frame",magContacts);
+    check("every reload family produces finite fixed-anatomy poses",reloads);
+    check("reload cancellation returns the visible support hand without teleporting",cancelContinuous);
+    check("empty, tactical and cancelled reloads preserve ammunition accounting",ammo);
+
+    bool bolts=true;
+    for(int w:{3,(int)W_KAR98})for(float back:{0.f,.5f,1.f})for(float turn:{0.f,.5f,1.f}) {
+        Mat4 part=handlingActionTransform(w,0,back,turn,0);
+        Vec3 modeled=part.transformPoint(w==3?Vec3(.090f,-.050f,.022f):Vec3(.075f,-.016f,-.49f));
+        bolts&=length(modeled-handlingBoltPoint(w,back,turn))<.0001f;
+    }
+    check("M24 and Kar98 hand targets follow their distinct rendered bolt knobs",bolts);
+    setup(0);for(int n=0;n<30;n++)tick();Mat4 old=g.vm.model;g.switchWeapon(1);
+    check("switch preserves the outgoing gun and hand pose before incoming draw",g.vm.handling.holster&&g.vm.handling.holsterWeapon==0&&length(g.vm.handling.holsterGun.transformPoint({})-old.transformPoint({}))<.001f&&g.curWeapon==1);
+    for(int n=0;n<60;n++){g.weapons[1].switchTimer=std::max(0.f,g.weapons[1].switchTimer-1.f/120);tick();}
+    check("holster finishes inside existing switch timing",!g.vm.handling.holster&&g.weapons[1].switchTimer==0);
+
+    // Exercise the shipping update path over the same timed transitions at
+    // common frame rates. Switching is checked in its visible outgoing pose;
+    // the incoming pose is hidden while the old weapon leaves the viewport.
+    for(int weapon:{0,1,3,(int)W_BASTION}) {
+        bool bounded=true,finiteMotion=true,conserved=true;float largest=0,largestReach=0;
+        for(int fps:{30,60,144}) {
+            setup(weapon);g_set.vmFov=62;g.width=1600;g.height=900;
+            auto& first=g.weapons[weapon];first.mag=std::max(0,weaponMagSize(first,weapon)/2);
+            const int total=first.mag+first.reserve;const float dt=1.f/fps;
+            bool started=false,cancelled=false,switched=false;HandlingPoseSample previous{};bool havePrevious=false;
+            int previousWeapon=weapon;
+            for(int frame=0;frame<(int)(1.5f*fps);frame++) {
+                const float time=frame*dt;
+                g.player.vel=time<.25f?Vec3(1.5f,0,-3):time<.5f?Vec3(0,0,-7):Vec3();
+                g.player.sprinting=time>=.25f&&time<.5f;g.player.bobPhase+=length(g.player.vel)*dt*1.45f;
+                g.aiming=time>=.5f&&time<.75f;g.adsT+=(g.aiming?1.f-g.adsT:-g.adsT)*(1-std::exp(-dt*15));
+                if(time>=.75f&&!started){started=true;g.startReload();}
+                if(time>=.95f&&!cancelled){cancelled=true;g.cancelReload();}
+                if(time>=1.15f&&!switched){switched=true;g.switchWeapon(weapon==1?0:1);}
+                auto& active=g.weapons[g.curWeapon];
+                if(active.reloading)reloadAdvance(active,g.curWeapon,dt);
+                active.switchTimer=std::max(0.f,active.switchTimer-dt);tick(dt);
+                auto pose=handlingSample(g.vm.handling);finiteMotion&=validPose(pose);
+                bool inSwitch=active.switchTimer>0||g.vm.handling.holster;
+                for(int side=0;side<2;side++)if(pose.visible[side]) {
+                    if(!inSwitch){largestReach=std::max(largestReach,pose.arms[side].reachError);bounded&=pose.arms[side].reachError<.035f;}
+                    if(havePrevious&&previousWeapon==g.curWeapon&&!inSwitch) {
+                        float jump=length(pose.landmarks[side].wrist-previous.landmarks[side].wrist);
+                        largest=std::max(largest,jump);bounded&=jump<.22f;
+                    }
+                }
+                previous=pose;havePrevious=true;previousWeapon=g.curWeapon;
+            }
+            conserved&=first.mag+first.reserve==total&&!first.reloading;
+        }
+        char label[180];std::snprintf(label,sizeof label,"%s: 30/60/144 FPS walk, sprint, ADS, reload-cancel and switch keep finite poses and bounded wrist steps",WEAPONS[weapon].name);
+        if(!bounded)logLine("[hands-test] dynamic %s maximum wrist step %.4f m, reach error %.4f m",WEAPONS[weapon].name,largest,largestReach);
+        check(label,bounded&&finiteMotion&&conserved);
+    }
+    setup(0);g.vm.handling.context.device=1;for(int n=0;n<90;n++)tick();
+    check("contextual device pose releases support contact without changing ammunition",g.vm.handling.hands[1].contact==WHC_DEVICE&&g.weapons[0].mag==WEAPONS[0].magSize);
+    setup(0);tick();Vec3 supportBefore=handlingSample(g.vm.handling).landmarks[1].wrist;
+    g.vm.handling.context.aid=1;tick();bool aidSmooth=length(handlingSample(g.vm.handling).landmarks[1].wrist-supportBefore)<.04f;
+    for(int n=0;n<90;n++)tick();aidSmooth&=g.vm.handling.hands[1].contact==WHC_DEVICE;
+    supportBefore=handlingSample(g.vm.handling).landmarks[1].wrist;g.vm.handling.context.aid=0;tick();
+    aidSmooth&=length(handlingSample(g.vm.handling).landmarks[1].wrist-supportBefore)<.04f;
+    check("aid and revive poses ease into and out of released support-hand contact",aidSmooth);
+    g.vm=ViewmodelState();check("new life resets finger, bolt, contact and gadget presentation together",!g.vm.handling.fingersInit&&g.vm.handling.weapon==-1&&!g.vm.handling.holster&&g.vm.handling.trigger==0);
+    g_set=settings;g_upgLocal=upgrades;
+    logLine("[hands-test] %d passed, %d failed",passed,failed);return failed;
+}
