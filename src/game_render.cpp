@@ -277,7 +277,9 @@ void Game::render() {
 
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
-    if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) drawViewmodel(proj);
+    if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) {
+        if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else drawViewmodel(proj);
+    }
     gfxperf::passEnd(GP_VM);
 
     if (usePost) {
@@ -293,7 +295,7 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        const bool fixedUi=aerial||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE;
+        const bool fixedUi=aerial||antiAirHandsBusy()||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE;
         hud.userScale = fixedUi?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
         g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and menu hit targets share client coordinates.
         drawHUD(vp);
@@ -673,6 +675,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     pvpDrawDroneWorld();
     airDrawWorld();
     gunshipDrawWorld();
+    antiAirDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
@@ -753,6 +756,12 @@ void Game::drawHUD(const Mat4& vp) {
     }
     drawLowHealthFx();      // hud_fx.cpp: pulsing red vignette (heartbeat), pickup flashes
     { extern void tutorialDraw(Game&); tutorialDraw(*this); }   // tutorial prompt in the HUD prompt zone (tutorial_game.cpp)
+    if(antiAirHandsBusy()&&state==ST_PLAY) {
+        drawMinimap();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
+        if(pvpOn()){pvpDrawHud();pvpDrawDroneHud(vp);}
+        if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
+        if(keys[VK_TAB])drawScoreboard();return;
+    }
     experienceDraw(vp);
 
     drawAdsOverlay();       // viewmodel.cpp: ADS vignette, red dot, scope mask + reticle
@@ -958,9 +967,17 @@ void Game::drawHUD(const Mat4& vp) {
             Vec4 nc = sel ? C_WHITE : C_DIM;
             if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
             const char* label=t==GT_AIR?"SUPPORT":t==GT_GUNSHIP?"C130":grenadeName(t);
-            float labelScale=hudFit(.40f*ui,fontSmall.measure(label,.40f*ui),gcw-12*ui);
+            float labelScale=hudFit(.40f*ui,fontSmall.measure(label,.40f*ui),gcw-(t==GT_GUNSHIP&&gunshipBroken(gunshipLocalId())?27:12)*ui);
             hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, label);
-            hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
+            if(t==GT_GUNSHIP&&gunshipBroken(gunshipLocalId())) {
+                const float ix=x+gcw-10*ui,iy=cy0+10*ui;
+                hud.line(ix,iy-6*ui,ix,iy+6*ui,2*ui,C_RED);
+                hud.line(ix-6*ui,iy,ix+6*ui,iy,2*ui,C_RED);
+                hud.line(ix-4*ui,iy+4*ui,ix+4*ui,iy+4*ui,2*ui,C_RED);
+                hud.line(ix-7*ui,iy-7*ui,ix+7*ui,iy+7*ui,1.5f*ui,C_WHITE);
+                const float brokenScale=hudFit(.34f*ui,fontSmall.measure("BROKEN",.34f*ui),gcw-10*ui);
+                hud.text(fontSmall,x+5*ui,cy0+19*ui,brokenScale,C_RED,"BROKEN");
+            } else hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
         }
     }
     (void)def;

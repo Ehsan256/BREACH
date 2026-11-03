@@ -102,6 +102,7 @@ void Game::netPushLocal() {
         pose.shot=std::max(0,hfx.stats.shotsFired);
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
+        if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
     }
     net.pushLocal(player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch,
@@ -118,7 +119,7 @@ void Game::netHandleEvents() {
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
 
     for (auto& hb : net.evHitBots) {
-        if(gunshipOperator(hb.shooter))continue;
+        if(gunshipOperator(hb.shooter)||antiAirOperator(hb.shooter))continue;
         const auto* source=net.findById(hb.shooter);
         if(!source||!source->alive||hb.epoch!=net.pvpEpoch||hb.life!=source->pvpLife||
            (net.armoryGate&&!net.armoryGate(hb.shooter,hb.armoryConfig)))continue;
@@ -479,10 +480,11 @@ void Game::drawNetPlayers() {
         tmp.faceId = 0;
         tmp.worldWarFaction=worldWarOn()?p.team:-1;
         tmp.operatorId = worldWarOn()?2:p.skin;
-        tmp.operatorWeapon = p.weapon;
+        const bool launcher=antiAirOperator(p.id);
+        tmp.operatorWeapon = launcher?6:p.weapon;
         const bool suppressed=p.weapon==W_SPECTRE||(p.armoryConfigured?armory::resolve(p.armoryConfig).suppressed:(p.attach&4)!=0);
-        const bool shot=!tmp.gunshipOperator&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
-        if(!tmp.gunshipOperator&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
+        const bool shot=!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
+        if(!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
             SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
@@ -495,6 +497,7 @@ void Game::drawNetPlayers() {
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
         tmp.operatorPitch=clampf(p.motion.pitch,-1.4f,1.4f);
         tmp.presentation=p.presentation;
+        if(launcher){tmp.presentation.flags&=(WP_AIM|WP_CROUCH);tmp.presentation.phase=RP_NONE;tmp.presentation.actionU=0;tmp.muzzleFlash=0;}
         if(tmp.gunshipOperator){tmp.presentation.flags=WP_CROUCH;tmp.presentation.phase=RP_NONE;tmp.presentation.actionU=0;tmp.operatorPitch=0;tmp.muzzleFlash=0;}
         tmp.animThrowT=(tmp.presentation.flags&WP_THROW)?.95f*(1-tmp.presentation.actionU/1000.f):0;
         tmp.seed = (float)(p.id % 10) + 0.37f;
@@ -520,6 +523,10 @@ void Game::drawNetPlayers() {
         // Keep operator identity; team labels and name markers identify friendlies.
         sceneShader.set1f("uHeat",tmp.alive?1.f:0.f);
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
+            if(launcher&&id>=WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE&&id<WORLD_WEAPON_ID+7*WORLD_WEAPON_STRIDE) {
+                if(id==WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE)antiAirDrawHeld(m,p.id);
+                return;
+            }
             if(drawHeldWeaponPart(m,id,tmp.presentation,p.attach))return;
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {

@@ -255,6 +255,7 @@ void Game::update(float dt) {
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
     if(demo)pvpNativeProbe(*this,dt);
     gunshipUpdate(dt);
+    antiAirUpdate(dt);
 
     if (audio.ready()) {   // music director (audio.h setMusicMode / setMusicIntensity) + wave stingers
         static int s_mode = -99, s_wave = 0; static bool s_clear = false; static float s_int = -1.0f;
@@ -480,7 +481,7 @@ void Game::updatePlayer(float dt) {
     bool sprintIn = inputToggled(g_set.sprintToggle, sprintLatch, actDown(ACT_SPRINT), actPressed(ACT_SPRINT));   // C12
     if (g_set.sprintToggle && (iz <= 0.1f && player.onGround && length2(Vec3(player.vel.x, 0, player.vel.z)) < 0.25f && sprintAge > 0.25f)) sprintLatch = false;   // stopped: the latch ends (a press while standing waits for forward)
     sprintAge = sprintLatch ? (iz > 0.1f ? sprintAge + dt : sprintAge) : 0.0f;
-    bool wantSprint = sprintIn && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
+    bool wantSprint = sprintIn && !antiAirHandsBusy() && iz > 0.1f && !aiming && !wantCrouch && player.stamina > 0.04f && player.rootT <= 0.0f;
     if (g_set.sprintToggle && (aiming || wantCrouch || player.stamina <= 0.04f)) sprintLatch = false;
     player.sprinting = wantSprint && length2(wish) > 0.01f;
 
@@ -502,7 +503,7 @@ void Game::updatePlayer(float dt) {
     else if (walk) maxSpeed = 2.9f;
 
     const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
-    maxSpeed *= weaponMove;
+    maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         updateLocomotion(dt);
@@ -695,6 +696,14 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(antiAirHandsBusy()) {
+        antiAirInput(dt);adsLatch=cooking=false;adsT=scopeFade=0;vm.scoped=false;
+        wheelQueue=0;return;
+    }
+    if(!antiAirHandsBusy()&&antiAir.equipBlend>.02f) {
+        aiming=adsLatch=cooking=false;adsT=scopeFade=0;vm.scoped=false;
+        flashBlind=std::max(0.f,flashBlind-dt);wheelQueue=0;return;
+    }
     if(gunshipOperator(gunshipLocalId())) {
         aiming=adsLatch=cooking=false;updateAds(dt);flashBlind=std::max(0.f,flashBlind-dt);
         wheelQueue=0;return;
@@ -813,7 +822,7 @@ void Game::updateWeapons(float dt) {
     }
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
-    if(gunshipOperator(gunshipLocalId()))return; // Linking takes the hands before same-frame weapon actions.
+    if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
         if (armoryMelee == 1 && curWeapon != 4 && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
         else melee();
@@ -910,7 +919,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
-    if(gunshipOperator(gunshipLocalId())||gunship.blockFire)return;
+    if(gunshipOperator(gunshipLocalId())||gunship.blockFire||antiAirHandsBusy()||antiAir.equipBlend>.02f||antiAir.blockFire)return;
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
@@ -1205,6 +1214,7 @@ int Game::grenadeCount(int type) const {
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
+    if(type==GT_ANTIAIR)return antiAirAvailable()?antiAirCount():0;
     if(type==GT_AIR)return airAvailable()?air.charges:0;
     if(type==GT_GUNSHIP){
         if(!gunshipAvailable())return 0;
@@ -1225,6 +1235,7 @@ void Game::throwGrenade() {
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
+    if(type==GT_ANTIAIR){cooking=false;cookT=0;antiAirToggle();return;}
     if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
@@ -1255,6 +1266,7 @@ void Game::updateGrenadeInput(float dt) {
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
+    if(grenadeType==GT_ANTIAIR){cooking=false;cookT=0;if(press)antiAirToggle();return;}
     if(grenadeType==GT_GUNSHIP){cooking=false;cookT=0;if(press)gunshipLaunch();return;}
     if (press && !cooking) {
         if (!down) { throwGrenade(); return; }
@@ -1271,7 +1283,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP)return 0;
+    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -1417,7 +1429,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
-    if(gunshipOperator(gunshipLocalId()))return;
+    if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
@@ -2573,6 +2585,7 @@ Vec3 Game::cameraUp() const {
 }
 
 float Game::currentFov() const {
+    if(antiAirHandsBusy()||antiAir.aimBlend>.01f)return lerpf(g_set.fov,55.f,antiAir.aimBlend);
     // world FOV: hip FOV (with the sprint kick) -> the weapon's zoom FOV, on the same eased ADS value as the gun pose
     return lerpf(vm.fovBase, vm.zoomFov, adsCurve(adsT));
 }

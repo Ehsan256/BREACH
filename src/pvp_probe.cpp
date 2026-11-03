@@ -20,7 +20,7 @@ void pvpNativeProbe(Game& game,float dt) {
     static bool begun=false,fired=false,wasDead=false,logged=false,droneReleased=false;
     if(!owner) {
         owner=&game;mode=request;
-        if(mode!="gunship"&&mode!="gunship-ground"&&mode!="gunship-aircraft"&&mode!="gunship-impact"&&mode!="air"&&mode!="air-ww2"&&mode!="ww2"&&mode!="ww2-kill"&&mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
+        if(mode!="aa-lock"&&mode!="aa-warning"&&mode!="aa-damage"&&mode!="aa-broken"&&mode!="aa-aircraft"&&mode!="aa-held"&&mode!="gunship"&&mode!="gunship-ground"&&mode!="gunship-aircraft"&&mode!="gunship-impact"&&mode!="air"&&mode!="air-ww2"&&mode!="ww2"&&mode!="ww2-kill"&&mode!="results"&&mode!="assist"&&mode!="evolution"&&mode!="weapon"&&mode!="kill"&&mode!="dead"&&mode!="respawn"&&mode!="radar"&&mode!="radar-near"&&mode!="radar-far"&&mode!="drone"&&mode!="drone-far"&&mode!="drone-far-expired"&&mode!="drone-launch"&&mode!="exposed"&&mode!="drone-expired")mode="kill";
         if(!pvpRulesForMap(game.mapIndex)||game.net.active()) {
             logLine("[pvp-probe] requires an offline demo on a registered PvP map");return;
         }
@@ -39,7 +39,7 @@ void pvpNativeProbe(Game& game,float dt) {
                 if(std::fabs(p.y-q.y)>.08f)continue;
             }
             const Vec3 supportPos=p+Vec3(2,0,0);
-            if(mode.compare(0,7,"gunship")==0) {
+            if(mode.compare(0,7,"gunship")==0||mode.compare(0,3,"aa-")==0) {
                 float roof;Vec3 normal;
                 if(game.rayWorld(p+Vec3(0,1.8f,0),{0,1,0},160,roof,normal)||game.rayWorld(q+Vec3(0,1.8f,0),{0,1,0},160,roof,normal))continue;
             }
@@ -89,14 +89,14 @@ void pvpNativeProbe(Game& game,float dt) {
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
         game.net.setPreferredTeam(mode=="ww2"&&getenv("MW4_WW2_AXIS")?1:0);
-        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="air-ww2"||mode=="ww2"||mode=="ww2-kill"||(mode.compare(0,7,"gunship")==0&&game.mapIndex==worldWarMapId())?PVP_WW2:mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
+        if(!game.net.host(25972,false,game.mapIndex,"ALPHA")||!game.pvpStart(mode=="air-ww2"||mode=="ww2"||mode=="ww2-kill"||((mode.compare(0,7,"gunship")==0||mode.compare(0,3,"aa-")==0)&&game.mapIndex==worldWarMapId())?PVP_WW2:mode=="evolution"?PVP_EVOLUTION:PVP_TDM)) {
             logLine("[pvp-probe] unable to start loopback host");return;
         }
         peer=std::make_unique<Game>();peer->mapIndex=game.mapIndex;peer->gameMode=MODE_PRACTICE;
         peer->buildLevel();peer->resetGame();peer->state=ST_PLAY;peer->hostilesEnabled=false;
         peer->playerName="BRAVO";peer->demo=false;peer->clearGameplayInput();
         peer->net.setPreferredTeam(1-game.net.myTeam());peer->net.beginJoin(25972,"127.0.0.1","BRAVO");
-        if(mode=="results"||mode=="assist"||mode=="gunship"||mode=="gunship-impact") {
+        if(mode=="results"||mode=="assist"||mode=="gunship"||mode=="gunship-impact"||mode.compare(0,3,"aa-")==0) {
             helper=std::make_unique<Game>();helper->mapIndex=game.mapIndex;helper->gameMode=MODE_PRACTICE;
             helper->buildLevel();helper->resetGame();helper->state=ST_PLAY;helper->hostilesEnabled=false;
             helper->playerName="SCOUT";helper->net.setPreferredTeam(0);helper->net.beginJoin(25972,"127.0.0.1","SCOUT");
@@ -115,6 +115,58 @@ void pvpNativeProbe(Game& game,float dt) {
         game.player.vel=peer->player.vel={};
         if(helper){helper->player.pos=helperPos;helper->player.pitch=0;helper->player.vel={};}
         logLine("[pvp-probe] real opponent ready id=%d team=%d",peer->net.myId(),peer->net.myTeam());
+    }
+    if(mode.compare(0,3,"aa-")==0) {
+        const bool operatorView=mode=="aa-warning"||mode=="aa-damage"||mode=="aa-broken";
+        Game& pilot=mode=="aa-held"?*helper:operatorView?game:*peer;
+        Game& shooter=operatorView||mode=="aa-held"?*peer:game;
+        static int requested=0,shots=0;
+        static float destroyedAt=-1;
+        if(!requested)requested=game.shotFrame;
+        shots=ANTIAIR_AMMO-shooter.antiAirCount();
+        if(!droneReleased&&game.frameNo>=100) {
+            for(Game* caller:{&pilot,mode=="aa-held"?nullptr:helper.get()})if(caller) {
+                caller->player.vel={};caller->player.onGround=true;caller->grenadeType=GT_GUNSHIP;
+                caller->throwTimer=caller->meleeTimer=0;caller->throwGrenade();
+            }
+            droneReleased=true;
+        }
+        auto flight=shooter.gunship.flights.find(pilot.gunshipLocalId());
+        if(flight!=shooter.gunship.flights.end()) {
+            const Vec3 position=gunshipPlanePosition(flight->second);
+            Vec3 d=normalize(position-shooter.cameraPos());
+            shooter.player.yaw=std::atan2(-d.x,-d.z);shooter.player.pitch=std::asin(clampf(d.y,-1,1));
+            if(mode=="aa-held") {
+                game.player.pos=peer->player.pos+Vec3(1.4f,0,2.1f);
+                Vec3 view=normalize(peer->player.pos+Vec3(0,1.4f,0)-game.cameraPos());
+                game.player.yaw=std::atan2(-view.x,-view.z);game.player.pitch=std::asin(view.y);
+            }
+            if(mode!="aa-aircraft"&&!shooter.antiAirHandsBusy()&&flight->second.active&&shots==0) {
+                shooter.grenadeType=GT_ANTIAIR;shooter.antiAirToggle();
+            }
+            shooter.mouseDown[1]=true;shooter.mouseDown[0]=false;
+            auto unit=shooter.antiAir.units.find(shooter.gunshipLocalId());
+            if(operatorView&&!shooter.antiAir.pending&&!shooter.antiAir.fireHeld&&unit!=shooter.antiAir.units.end()&&unit->second.lock>=ANTIAIR_LOCK_TIME-.01f&&unit->second.cooldown<=0&&shots<(mode=="aa-broken"?2:1)) {
+                shooter.mouseDown[0]=true;
+            }
+            if(flight->second.destroyed&&destroyedAt<0)destroyedAt=game.gameTime;
+            const auto* localFlight=pilot.gunshipLocalFlight();
+            bool capture=false;
+            if(mode=="aa-lock")capture=unit!=shooter.antiAir.units.end()&&unit->second.lock>=ANTIAIR_LOCK_TIME-.01f&&game.frameNo>=requested;
+            if(mode=="aa-warning")capture=localFlight&&localFlight->incoming>0;
+            if(mode=="aa-damage")capture=localFlight&&localFlight->health==40&&localFlight->damageFlash<.5f;
+            if(mode=="aa-broken")capture=destroyedAt>=0&&game.gameTime-destroyedAt>.6f&&game.gunshipBroken(game.gunshipLocalId());
+            if(mode=="aa-aircraft")capture=game.frameNo>=requested&&game.gunship.flights.size()>=2;
+            if(mode=="aa-held")capture=game.frameNo>=requested&&shooter.antiAirActive();
+            if(capture&&!logged) {
+                logged=true;game.shotFrame=game.frameNo+1;
+                logLine("[antiair-probe] mode=%s capture=1 shots=%d hp=%.0f broken=%d lock=%.2f missiles=%u planes=%u colors=%d,%d",
+                    mode.c_str(),shots,localFlight?localFlight->health:-1,game.gunshipBroken(pilot.gunshipLocalId()),unit==shooter.antiAir.units.end()?0:unit->second.lock,
+                    (unsigned)shooter.antiAir.missiles.size(),(unsigned)game.gunship.flights.size(),flight->second.colorSlot,helper&&helper->gunshipLocalFlight()?helper->gunshipLocalFlight()->colorSlot:-1);
+            }
+        }
+        if(!logged){game.shotFrame=game.frameNo+600;if(game.frameNo>1800){logged=true;game.shotFrame=game.frameNo+1;logLine("[antiair-probe] FAILED to reach %s",mode.c_str());}}
+        return;
     }
     if(mode.compare(0,7,"gunship")==0) {
         static bool designated=false;static int requestedFrame=0;

@@ -4,10 +4,14 @@
 #include <cstdio>
 #include <cstring>
 
-// TR is a client request. Everything else in this namespace is host -> client.
+// Client requests share the authenticated throwable transport; snapshots are host-owned.
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
     if(!active() || line.size()>700)return;
-    if(!isHost()){if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0)sendRel(m_hostAddr,line);return;}
+    if(!isHost()) {
+        if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0)sendRel(m_hostAddr,line);
+        else if(line.compare(0,3,"AR ")==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);}
+        return;
+    }
     for(auto& p:m_players)if(!p.local && (!recipient || p.id==recipient)) {
         if(reliable)sendRel(p.addr,line);else sendTo(p.addr,line);
     }
@@ -44,7 +48,7 @@ static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud) {
        &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud,&g.airLife)!=20)return false;
     g.impact=impact!=0;g.origin=g.pos;g.armDist=g.impact?LAUNCHER_ARM_DIST:0;
     return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
-        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
 }
 void Game::throwReset() {
     static int epoch=0;
@@ -142,6 +146,7 @@ void Game::throwPump() {
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.compare(0,3,"AR ")==0||s.compare(0,3,"AS ")==0||s.compare(0,3,"AM ")==0){antiAirRead(ev.sender,s);continue;}
         if(s.compare(0,3,"GR ")==0||s.compare(0,3,"GS ")==0||s.compare(0,3,"GA ")==0){gunshipRead(ev.sender,s);continue;}
         if(s.compare(0,3,"TY ")==0) {
             if(sscanf(s.c_str()+3,"%d",&epoch)==1 && epoch>throwEpoch){throwEpoch=epoch;for(auto& g:grenadesList)refund(g);grenadesList.clear();smokes.clear();throwDead.clear();throwSmoke.clear();air.strikes.clear();air.creditedEnemies.clear();gunshipReset();flashBlind=flashBlindTotal=0;}
@@ -156,7 +161,7 @@ void Game::throwPump() {
         if(net.isHost()) {
             NetPlayer* p=net.findById(ev.sender);
             auto reject=[&](){std::string answer="TJ "+std::to_string(throwEpoch)+" "+std::to_string(g.requestId);if(g.type==GT_AIR){auto spent=air.spentLife.find(ev.sender);int remaining=spent!=air.spentLife.end()&&spent->second>=airLife(ev.sender)?0:1;answer+=" "+std::to_string(g.airLife)+" "+std::to_string(remaining);}net.sendThrowable(answer,true,ev.sender);};
-            if(!p || !p->alive || gunshipOperator(ev.sender) || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
+            if(!p || !p->alive || (gunshipOperator(ev.sender)||antiAirOperator(ev.sender)) || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
             if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE&&g.type!=GT_AIR))){reject();continue;}
@@ -205,7 +210,7 @@ void Game::throwSyncState(float dt) {
     if(throwSync<1.0f/15 && !joined)return;
     throwSync=std::fmod(throwSync,1.0f/15);throwJoined=net.peersJoinedCount();
     net.sendThrowable("TY "+std::to_string(throwEpoch),joined);
-    airSync(joined);gunshipSync(joined);
+    airSync(joined);gunshipSync(joined);antiAirSync(joined);
     for(auto& g:grenadesList)if(g.alive && g.throwId){g.throwSeq++;net.sendThrowable(throwLine("TS",throwEpoch,g),joined);}
     for(auto& pair:throwSmoke){auto& g=pair.second.first;char b[128];snprintf(b,sizeof b,"TO %d %d %.3f %.3f %.3f %.3f",throwEpoch,pair.first,g.pos.x,g.pos.y,g.pos.z,pair.second.second);net.sendThrowable(b,joined);}
 }

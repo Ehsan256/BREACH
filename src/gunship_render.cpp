@@ -47,7 +47,9 @@ void Game::gunshipDrawHud(const Mat4& vp) {
         hud.line(x,bottom-12*ui,x,bottom-38*ui,1.4f*ui,ink);
     }
     hud.rect(m,top,W-2*m,45*ui,panel);
-    hud.rect(m,top,3*ui,45*ui,green);
+    const Vec3 paint=gunshipColor(flight->colorSlot);
+    const Vec4 ownerColor(paint,1);
+    hud.rect(m,top,3*ui,45*ui,ownerColor);
     label(m+14*ui,top+7*ui,.43f,ink,"C130 / GUNSHIP CONTROL");
     label(m+14*ui,top+27*ui,.28f,dim,"RED-HOT IR   /   LIVE SENSOR");
     char text[160];
@@ -56,6 +58,34 @@ void Game::gunshipDrawHud(const Mat4& vp) {
     label(W-m-204*ui,top+7*ui,.37f,remain<15?red:ink,text);
     snprintf(text,sizeof text,"ALT %.0fm    OPT %.1fx",camera.y-flight->center.y,std::tan(deg2rad(56.f)*.5f)/std::tan(deg2rad(std::max(1.f,gunshipFov()))*.5f));
     label(W-m-204*ui,top+27*ui,.29f,dim,text);
+
+    // Aircraft integrity is separate from the vulnerable operator's health.
+    // Owner paint connects this sensor to the plane seen by ground players.
+    const float airframe=clampf(flight->health/GUNSHIP_HEALTH,0,1),statusY=89*ui;
+    const Vec4 condition=airframe<=.4f?red:airframe<.75f?Vec4(1,.72f,.24f,1):green;
+    hud.rect(m+10*ui,statusY,222*ui,61*ui,panel);
+    hud.rect(m+10*ui,statusY,3*ui,61*ui,ownerColor);
+    snprintf(text,sizeof text,"AIRFRAME %03d%% / ID %02d",(int)std::ceil(airframe*100),flight->colorSlot+1);
+    label(m+22*ui,statusY+9*ui,.29f,condition,text);
+    hud.rect(m+22*ui,statusY+29*ui,195*ui,5*ui,{.12f,.18f,.19f,.95f});
+    hud.rect(m+22*ui,statusY+29*ui,195*ui*airframe,5*ui,condition);
+    label(m+22*ui,statusY+43*ui,.23f,dim,airframe<.75f?"DAMAGE / SHOOTDOWN ENDS AIR SUPPORT":"FLIGHT CONTROL / ONLINE");
+    if(flight->lockCount>0||flight->incoming>0) {
+        const bool incoming=flight->incoming>0;
+        const float pulse=.75f+.25f*std::sin(gameTime*(incoming?11.f:5.f));
+        const Vec4 warning=incoming?Vec4(1,.25f,.13f,pulse):Vec4(1,.73f,.23f,pulse);
+        hud.rect(cx-185*ui,92*ui,370*ui,51*ui,{.09f,.025f,.018f,.88f});
+        hud.rect(cx-185*ui,92*ui,370*ui,2*ui,warning);
+        center(cx,101*ui,.43f,warning,incoming?"MISSILE INCOMING":"RADAR LOCK / AIRCRAFT TARGETED");
+        snprintf(text,sizeof text,incoming?"%d INBOUND / SHOOTDOWN DISABLES YOUR C130":"%d LAUNCHER TRACKING / RETURN FIRE OR EXIT",incoming?flight->incoming:flight->lockCount);
+        center(cx,126*ui,.24f,ink,text);
+    }
+    if(flight->damageFlash>.001f) {
+        const float flash=clampf(flight->damageFlash,0,.7f);
+        hud.rect(m,79*ui,W-m*2,3*ui,{1,.3f,.12f,flash});
+        hud.rect(m,82*ui,3*ui,bottom-94*ui,{1,.3f,.12f,flash});
+        hud.rect(W-m-3*ui,82*ui,3*ui,bottom-94*ui,{1,.3f,.12f,flash});
+    }
 
     // Heading tape follows the gimbal rather than the motionless operator.
     const Vec3 fwd=gunshipCameraForward();
@@ -182,7 +212,7 @@ void Game::gunshipDrawHud(const Mat4& vp) {
         const float pulse=clampf(player.damageFlash*2.5f+(player.health<25?.20f+.12f*std::sin(gameTime*7):0),0,.75f);
         hud.rect(0,0,W,8*ui,{1,.04f,.01f,pulse});hud.rect(0,H-8*ui,W,8*ui,{1,.04f,.01f,pulse});
         hud.rect(0,0,8*ui,H,{1,.04f,.01f,pulse});hud.rect(W-8*ui,0,8*ui,H,{1,.04f,.01f,pulse});
-        center(cx,105*ui,.43f,{1,.25f,.14f,std::max(.6f,pulse)},"OPERATOR UNDER FIRE / EXIT TO DEFEND YOURSELF");
+        center(cx,(flight->lockCount>0||flight->incoming>0?165.f:105.f)*ui,.43f,{1,.25f,.14f,std::max(.6f,pulse)},"OPERATOR UNDER FIRE / EXIT TO DEFEND YOURSELF");
     }
 
     const float linking=1.f-smoothstepf(.15f,GUNSHIP_LINK_TIME,gunship.link);

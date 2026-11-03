@@ -199,6 +199,7 @@ void Game::extractionDrawHud(const Mat4& vp) {
             hud.centered(fontSmall,sx,sy+9*ui,.34f*ui,color,"EMERGENCY AMMO / "+std::to_string((int)std::ceil(distance))+" M");
         }
         for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&length(player.pos-EX_MEDICINE[i])<2.3f&&reachable(EX_MEDICINE[i]))prompt=exLife.slots[extractionLocalId()].kits>=exLife.rules.carryLimit?"MEDICAL PACKS FULL":"E / MEDICAL PACK / "+std::to_string(exLife.medicine[i])+" LEFT";
+        if(!prompt.empty()&&antiAirHandsBusy())prompt="LOWER LAUNCHER / ["+keyName(g_set.key[ACT_GRENADE])+"] / TO INTERACT";
         if(!prompt.empty()&&reviveNearIdx()<0)centered(L[HE_PROMPT].y,.47f,amber,prompt);
         if(ex.stage==8 && d<8 && reviveNearIdx()<0) {
             int living=0;for(auto& p:extractionTeam())if(p.alive)living++;

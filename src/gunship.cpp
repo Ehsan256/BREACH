@@ -21,7 +21,7 @@ void rememberUsage(GunshipState& state,int owner,int life,int remaining) {
 }
 
 int gunshipRemaining(const GunshipState& state,int owner,int life) {
-    if(owner<=0||life<=0)return 0;
+    if(owner<=0||life<=0||state.disabled.count(owner))return 0;
     const auto it=state.usage.find(owner);
     if(it==state.usage.end()||it->second.life<life)return GUNSHIP_SORTIES;
     if(it->second.life>life)return 0;
@@ -30,18 +30,24 @@ int gunshipRemaining(const GunshipState& state,int owner,int life) {
 Vec3 gunshipPlanePosition(const GunshipFlight& f) {
     const float a=f.age*.075f+(f.owner%8)*.785398f;
     Vec3 p=f.center+Vec3(std::cos(a)*32,f.altitude,std::sin(a)*32);
-    if(!f.active)p+=Vec3(-std::sin(a),.22f,std::cos(a))*f.depart*24;
+    if(f.destroyed)p+=Vec3(-std::sin(a),0,std::cos(a))*f.depart*18-Vec3(0,f.depart*8+f.depart*f.depart*7,0);
+    else if(!f.active)p+=Vec3(-std::sin(a),.22f,std::cos(a))*f.depart*24;
     return p;
 }
-float gunshipPlaneYaw(const GunshipFlight& f){return PI-f.age*.075f-(f.owner%8)*.785398f;}
+float gunshipPlaneYaw(const GunshipFlight& f){return PI-f.age*.075f-(f.owner%8)*.785398f+(f.destroyed?f.depart*.20f:0);}
+Vec3 gunshipColor(int slot) {
+    static const Vec3 colors[]={{.16f,.70f,1},{1,.40f,.12f},{.42f,.90f,.24f},{.94f,.25f,.68f},{1,.82f,.17f},{.56f,.40f,1},{.12f,.90f,.80f},{.94f,.94f,.92f}};
+    return colors[clampInt(slot,0,NET_MAX_PLAYERS-1)];
+}
 int Game::gunshipLocalId() const {return net.active()?net.myId():pvpOn()?pvpLocalId():1;}
 bool Game::gunshipAvailable() const {return airAvailable()&&!pvpEvolutionOn();}
+bool Game::gunshipBroken(int owner) const {return gunship.disabled.count(owner)!=0;}
 const GunshipFlight* Game::gunshipLocalFlight() const {
     auto it=gunship.flights.find(gunshipLocalId());return it==gunship.flights.end()?nullptr:&it->second;
 }
 bool Game::gunshipOperator(int id) const {
     auto it=gunship.flights.find(id);
-    if(it==gunship.flights.end()||!it->second.active||!gunshipAvailable()||it->second.life!=airLife(id))return false;
+    if(it==gunship.flights.end()||!it->second.active||it->second.destroyed||it->second.health<=0||gunshipBroken(id)||!gunshipAvailable()||it->second.life!=airLife(id))return false;
     if(pvpOn()){const auto* p=pvpm.find(id);return p&&p->present&&p->alive&&p->health>0;}
     if(gameMode==MODE_EXTRACTION&&!extractionActive(id))return false;
     if(net.active()){const auto* p=net.findById(id);return p&&p->alive&&p->health>0;}
@@ -50,11 +56,34 @@ bool Game::gunshipOperator(int id) const {
 bool Game::gunshipActive() const {return !gunship.exitPending&&player.health>0&&(state==ST_PLAY||state==ST_PAUSE)&&gunshipOperator(gunshipLocalId());}
 void Game::gunshipReset() {
     for(auto& p:net.players())p.gunshipLocked=false;
+    antiAirReset();
     gunship=GunshipState();
+}
+bool Game::gunshipDamage(int attacker,int owner,int flight,float damage) {
+    if((net.active()&&!net.isHost())||attacker<=0||attacker==owner||!std::isfinite(damage)||damage<=0||damage>1000)return false;
+    auto it=gunship.flights.find(owner);
+    if(it==gunship.flights.end())return false;
+    auto& f=it->second;
+    if(f.id!=flight||f.destroyed||f.health<=0||(!f.active&&f.depart>=5))return false;
+    f.health=std::max(0.f,f.health-damage);f.damageFlash=1;
+    if(f.health<=0) {
+        f.destroyed=true;f.shots=0;f.remaining=0;f.lockCount=f.incoming=0;gunship.disabled.insert(owner);
+        rememberUsage(gunship,owner,std::max(f.life,airLife(owner)),0);
+        if(f.active)gunshipEnd(owner);else f.depart=0;
+        if(auto* p=net.findById(owner))p->gunshipLocked=false;
+        if(owner==gunshipLocalId()) {
+            gunship.charges=0;gunship.pending=0;gunship.pendingT=0;gunship.exitPending=false;gunship.blockFire=true;
+            gunship.link=0;aiming=adsLatch=false;mousePressed[0]=false;wheelQueue=0;
+        }
+        addFeed("C130 / "+f.name+" / AIRCRAFT DESTROYED",{1,.35f,.18f});
+        if(owner==gunshipLocalId())addFeed("C130 / LOST FOR THE REST OF THIS MATCH",{1,.35f,.18f});
+        audio.playAt(SND_EXPLOSION,gunshipPlanePosition(f),cameraPos(),cameraRight(),1,.65f);
+    }
+    gunshipSync(true);return true;
 }
 bool Game::gunshipBegin(int owner,int life,int request) {
     if(net.isHost()&&!throwEpoch)throwReset();
-    if(!gunshipAvailable()||(net.active()&&!net.isHost())||owner<=0||life<=0||life!=airLife(owner)||request<=0||request>10000000)return false;
+    if(!gunshipAvailable()||(net.active()&&!net.isHost())||owner<=0||life<=0||life!=airLife(owner)||request<=0||request>10000000||antiAirOperator(owner)||(owner==gunshipLocalId()&&antiAirHandsBusy()))return false;
     const int available=gunshipRemaining(gunship,owner,life);
     if(!available)return false;
     if(auto old=gunship.flights.find(owner);old!=gunship.flights.end()&&
@@ -76,6 +105,17 @@ bool Game::gunshipBegin(int owner,int life,int request) {
     const float floor=groundHeightAt(f.body.x,f.body.z,.3f,f.body.y+.3f,.6f);
     if(!finitePoint(f.body)||std::fabs(f.body.y-floor)>.65f)return false;
     f.center={bounds.cx(),0,bounds.cz()};f.altitude=std::max(80.f,.60f*std::max(bounds.width(),bounds.depth()))+std::max(0.f,f.body.y);
+    auto color=gunship.colors.find(owner);
+    if(color==gunship.colors.end()) {
+        bool used[NET_MAX_PLAYERS]={};
+        for(auto it=gunship.colors.begin();it!=gunship.colors.end();) {
+            if(net.active()&&!net.findById(it->first)){it=gunship.colors.erase(it);continue;}
+            used[clampInt(it->second,0,NET_MAX_PLAYERS-1)]=true;++it;
+        }
+        int slot=0;while(slot<NET_MAX_PLAYERS&&used[slot])slot++;
+        if(slot>=NET_MAX_PLAYERS)return false;
+        gunship.colors[owner]=slot;f.colorSlot=slot;
+    } else f.colorSlot=color->second;
     f.id=throwNext++;f.remaining=available-1;rememberUsage(gunship,owner,life,f.remaining);
     gunship.flights[owner]=f;gunship.wasNetwork=net.active();
     if(auto* p=net.findById(owner)){p->gunshipLocked=true;p->presentation.flags=WP_CROUCH;p->pitch=-.55f;}
@@ -89,7 +129,9 @@ bool Game::gunshipBegin(int owner,int life,int request) {
     gunshipSync(true);return true;
 }
 void Game::gunshipLaunch() {
-    if(!gunshipAvailable()||gunshipOperator(gunshipLocalId())||gunship.exitPending||gunship.pending||state!=ST_PLAY||player.health<=0||grenadeCount(GT_GUNSHIP)<=0)return;
+    if(!gunshipAvailable()||gunshipOperator(gunshipLocalId())||gunship.exitPending||gunship.pending||antiAirHandsBusy()||state!=ST_PLAY||player.health<=0)return;
+    if(gunshipBroken(gunshipLocalId())){audio.play(SND_EMPTY,.4f);addFeed("C130 / DESTROYED UNTIL MATCH RESTART",{1,.35f,.18f});return;}
+    if(grenadeCount(GT_GUNSHIP)<=0)return;
     if(!player.onGround||player.mantleT>0||katanaDashT>0||throwTimer>0||meleeTimer>0){addFeed("C130 / STAND ON SOLID GROUND TO LINK",{1,.7f,.3f});return;}
     const int request=++gunship.request;
     if(net.active()&&!net.isHost()) {
@@ -173,6 +215,7 @@ void Game::gunshipUpdate(float dt) {
     gunship.syncT+=dt;
     for(auto& pair:gunship.flights) {
         auto& f=pair.second;const float previous=f.age;
+        f.damageFlash=std::max(0.f,f.damageFlash-dt*2);
         if(f.active) {
             f.age=std::min(GUNSHIP_DURATION,f.age+dt);f.cooldown=std::max(0.f,f.cooldown-dt);
             if((authority&&(!gunshipOperator(f.owner)||f.age>=GUNSHIP_DURATION||state==ST_MENU||(gunship.wasNetwork&&!net.active())))||(!authority&&f.age>=GUNSHIP_DURATION))gunshipEnd(f.owner);
@@ -187,7 +230,7 @@ void Game::gunshipUpdate(float dt) {
     // cannot recreate them: GS accepts only current authenticated roster IDs.
     for(auto it=gunship.flights.begin();it!=gunship.flights.end();) {
         if(!it->second.active&&it->second.depart>=5&&net.active()&&!net.findById(it->first)) {
-            gunship.usage.erase(it->first);gunship.lastRequest.erase(it->first);it=gunship.flights.erase(it);
+            gunship.usage.erase(it->first);gunship.lastRequest.erase(it->first);gunship.colors.erase(it->first);it=gunship.flights.erase(it);
         } else ++it;
     }
     if(gunship.pending||gunship.exitPending) {
@@ -219,8 +262,9 @@ void Game::gunshipSync(bool reliable) {
     if(!net.active()||!net.isHost()||(!reliable&&gunship.syncT<.25f))return;
     gunship.syncT=0;
     for(auto& pair:gunship.flights) {
-        auto& f=pair.second;if(!f.active&&f.depart>=6&&!reliable)continue;f.seq++;
+        auto& f=pair.second;if(!f.active&&f.depart>=6&&!f.destroyed&&!reliable)continue;f.seq++;
         std::ostringstream s;s<<std::fixed<<std::setprecision(4)<<"GS "<<throwEpoch<<' '<<f.owner<<' '<<f.life<<' '<<f.id<<' '<<f.seq<<' '<<f.request<<' '<<(f.active?1:0)<<' '<<f.shots<<' '<<f.age<<' '<<f.body.x<<' '<<f.body.y<<' '<<f.body.z<<' '<<f.bodyYaw<<' '<<f.center.x<<' '<<f.center.y<<' '<<f.center.z<<' '<<f.altitude<<' '<<std::quoted(f.name)<<' '<<f.team<<' '<<f.depart<<' '<<f.remaining;
+        s<<' '<<f.health<<' '<<(f.destroyed?1:0)<<' '<<f.colorSlot<<' '<<f.lockCount<<' '<<f.incoming<<' '<<f.damageFlash;
         net.sendThrowable(s.str(),reliable);
     }
 }
@@ -252,18 +296,31 @@ bool Game::gunshipRead(int sender,const std::string& line) {
         return true;
     }
     if(tag!="GS")return false;
-    GunshipFlight f;int active;
-    if(!(in>>f.owner>>f.life>>f.id>>f.seq>>f.request>>active>>f.shots>>f.age>>f.body.x>>f.body.y>>f.body.z>>f.bodyYaw>>f.center.x>>f.center.y>>f.center.z>>f.altitude>>std::quoted(f.name)>>f.team>>f.depart>>f.remaining)||in>>extra)return false;
+    GunshipFlight f;int active,destroyed;
+    if(!(in>>f.owner>>f.life>>f.id>>f.seq>>f.request>>active>>f.shots>>f.age>>f.body.x>>f.body.y>>f.body.z>>f.bodyYaw>>f.center.x>>f.center.y>>f.center.z>>f.altitude>>std::quoted(f.name)>>f.team>>f.depart>>f.remaining>>f.health>>destroyed>>f.colorSlot>>f.lockCount>>f.incoming>>f.damageFlash)||in>>extra)return false;
     if(f.owner<=0||f.life<=0||f.life>10000000||f.id<=0||f.id>10000000||f.seq<=0||f.request<=0||f.request>10000000||(active!=0&&active!=1)||f.shots<0||f.shots>GUNSHIP_STRIKES||(active&&!f.shots)||f.remaining<0||f.remaining>=GUNSHIP_SORTIES||!finitePoint(f.body)||!finitePoint(f.center)||!std::isfinite(f.age+f.altitude+f.depart+f.bodyYaw)||f.age<0||f.age>GUNSHIP_DURATION||f.depart<0||f.depart>6||f.altitude<40||f.altitude>1000||f.team< -1||f.team>1||f.name!=callSign(f.name))return false;
-    if(!net.findById(f.owner)||f.life<airLife(f.owner))return false;
+    if(!std::isfinite(f.health+f.damageFlash)||f.health<0||f.health>GUNSHIP_HEALTH||(destroyed!=0&&destroyed!=1)||f.colorSlot<0||f.colorSlot>=NET_MAX_PLAYERS||f.lockCount<0||f.lockCount>NET_MAX_PLAYERS||f.incoming<0||f.incoming>64||f.damageFlash<0||f.damageFlash>1)return false;
+    if((destroyed&&(active||f.health!=0||f.shots||f.remaining))||(!destroyed&&f.health<=0))return false;
+    // A destroyed aircraft is a match-wide loss, including after its owner
+    // respawns and for peers joining after the visible wreck has disappeared.
+    if(!net.findById(f.owner)||(!destroyed&&f.life<airLife(f.owner))||(gunshipBroken(f.owner)&&!destroyed))return false;
     auto old=gunship.flights.find(f.owner);bool newFlight=old==gunship.flights.end()||f.id>old->second.id;
+    const bool newlyDestroyed=destroyed&&(old==gunship.flights.end()||!old->second.destroyed);
     if(old!=gunship.flights.end()) {
-        if(f.id<old->second.id||f.life<old->second.life||(!newFlight&&(f.seq<=old->second.seq||(!old->second.active&&active)||f.remaining!=old->second.remaining)))return false;
+        if(f.id<old->second.id||f.life<old->second.life||(!newFlight&&(f.seq<=old->second.seq||(!old->second.active&&active)||(!destroyed&&f.remaining!=old->second.remaining)||f.health>old->second.health||f.colorSlot!=old->second.colorSlot)))return false;
         if(newFlight&&f.life==old->second.life&&f.remaining>=old->second.remaining)return false;
         if(!newFlight){f.age=std::max(f.age,old->second.age);f.cooldown=old->second.shots!=f.shots?GUNSHIP_SHOT_DELAY:old->second.cooldown;}
     } else if(gunship.flights.size()>=NET_MAX_PLAYERS)return false;
-    f.active=active!=0;gunship.flights[f.owner]=f;rememberUsage(gunship,f.owner,f.life,f.remaining);gunship.wasNetwork=true;
-    if(f.owner==gunshipLocalId()&&f.life==airLife(f.owner)) {
+    f.active=active!=0;f.destroyed=destroyed!=0;gunship.flights[f.owner]=f;gunship.colors[f.owner]=f.colorSlot;
+    if(f.destroyed)gunship.disabled.insert(f.owner);
+    rememberUsage(gunship,f.owner,f.life,f.remaining);gunship.wasNetwork=true;
+    if(auto* p=net.findById(f.owner))p->gunshipLocked=f.active&&!f.destroyed;
+    if(newlyDestroyed) {
+        addFeed("C130 / "+f.name+" / AIRCRAFT DESTROYED",{1,.35f,.18f});
+        if(f.owner==gunshipLocalId())addFeed("C130 / LOST FOR THE REST OF THIS MATCH",{1,.35f,.18f});
+        if(f.depart<2)audio.playAt(SND_EXPLOSION,gunshipPlanePosition(f),cameraPos(),cameraRight(),1,.65f);
+    }
+    if(f.owner==gunshipLocalId()&&(f.life==airLife(f.owner)||f.destroyed)) {
         gunship.charges=gunshipRemaining(gunship,f.owner,f.life);gunship.localLife=f.life;
         if(newFlight&&f.active) {
             Vec3 d=(gameMode==MODE_EXTRACTION?f.body:f.center)-gunshipPlanePosition(f);gunship.yaw=std::atan2(-d.x,-d.z);gunship.pitch=std::atan2(d.y,std::sqrt(d.x*d.x+d.z*d.z));

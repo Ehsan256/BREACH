@@ -94,7 +94,7 @@ Each designation uses the existing 10-metre air-support area with four seconds o
 
 The host authorizes both life charges, two rounds per sortie, cooldown, surface/line-of-sight target and all damage. Requests carry match epochs, life IDs, flight IDs and increasing request IDs. Duplicate or stale commands cannot spend extra rounds, repeat damage or restore a finished flight. The host locks the operator's body and rejects normal firearm/throwable reports while linked. Late observers receive the current aircraft and remaining rounds; death, disconnection and match transitions close the link.
 
-All participants need protocol 22 builds. Run `--gunship-test` for gameplay/model checks and `--gunship-nettest` for real UDP host, client and teammate checks. Native OpenGL captures use `MW4_PVP_PROBE=gunship`, `gunship-ground`, `gunship-aircraft` or `gunship-impact` with the existing demo command; optional `MW4_GUNSHIP_ZOOM=0..1` inspects optical zoom.
+All participants need protocol 23 builds. Run `--gunship-test` for gameplay/model checks and `--gunship-nettest` for real UDP host, client and teammate checks. Native OpenGL captures use `MW4_PVP_PROBE=gunship`, `gunship-ground`, `gunship-aircraft` or `gunship-impact` with the existing demo command; optional `MW4_GUNSHIP_ZOOM=0..1` inspects optical zoom.
 
 
 Classic Dust II uses its visible-geometry triangle tree for aerial target and cover queries because its original movement hull seals the sky as solid. Courtyards remain targetable from above, tunnels retain physical roof cover, and normal movement/firearm collision remains unchanged. The overhead pass renders both sides of its interior-facing ceiling surfaces so covered players are also visually hidden. Larger campaign maps raise the aircraft's orbit to keep their ground inside sensor range. Healing, reviving, resupplying and katana attacks are unavailable while operating the controller and resume after exit.
@@ -120,3 +120,27 @@ The Windows build succeeds. C130 gameplay passes **78 checks**, including two so
 The full regression run passes **21 of 22 suites**. The unchanged Zombie T46 timing budget still fails on maps 0, 2 and 4 (182.355, 49.738 and 27.306 ms against 25 ms); corpse bounds and movement checks pass. This existing timing problem remains unresolved.
 
 Native captures on a never-activated desktop verify two strike indicators and one reserve sortie after launch. An actual C130 impact kills the connected full-health target with one strike (`peerHealth=0`, `rounds=1`, `charges=1`) while the operator remains alive. Logs and captures use the `c130-rebalance-` and `c130-regression-` prefixes in `build_ww2`. All peers require protocol 22; separate-device LAN testing remains unverified.
+
+
+### Anti-air launcher and aircraft destruction
+
+The ANTI-AIR gadget is available wherever C130 is available, excluding Evolution. Select it with Y, equip or holster with G, hold RMB to track an aircraft and press LMB once the 1.25-second lock completes. Y also holsters the launcher. The launcher carries three missiles per life and has a 1.6-second firing cycle. A lock requires a clear line of sight, the aircraft inside the aiming cone and a distance below 500 metres. Missiles home toward the actual moving aircraft and collide with solid cover. Two hits destroy its 100-point airframe (60 damage per missile). Firing guns, throwing grenades, reviving and healing require holstering first.
+
+Each connected owner receives a distinct airframe stripe color, also shown in target markers and the aircraft display. A pilot sees lock and incoming-missile warnings, warning sounds, an airframe-health bar and damage feedback. A hit produces smoke; destruction produces a rolling fiery departure and immediately closes the operator's camera. Friendly aircraft are valid targets and are labeled FRIENDLY in the launcher display. A player cannot lock their own C130.
+
+Destruction permanently disables that owner's C130 for the current match. The crossed-aircraft BROKEN gadget indicator remains after respawn, and the second sortie cannot be used. A new match/restart clears the loss. The shooter keeps their own C130. Aircraft damage does not kill the ground operator; already-designated bombardments continue. Blackwater revives do not refill missiles or restore a destroyed aircraft.
+
+Locks, cooldowns, ammunition, aircraft health and missile impacts are host-owned. Clients send equip, aim and fire requests; they cannot submit damage or claim a completed lock. Epoch/life/request checks reject stale commands, and late observers receive aircraft destruction and launcher state. All players must use protocol 23.
+
+Focused checks: `--anti-air-test` and `--anti-air-nettest`. The gameplay suite is also included in `--alltests`.
+
+
+#### Aircraft defense validation — 2026-11-03
+
+The Windows build succeeds. Anti-air gameplay passes **50 checks**; the real three-participant loopback UDP suite passes **39 checks**, including locks, incoming warnings, both missile impacts, operator release, actual death/timed respawn with support still broken, late joins after wreck expiry, match reset, colors, stale requests and co-op damage. The existing C130 gameplay/UDP suites pass **78/38**, normal air-support UDP passes **25**, base networking/extensions pass **34/37**, and PvP drone gameplay/HUD checks pass **53**.
+
+The full run passes **23 of 24 suites**. The previously documented Zombie T46 timing check remains unresolved: map 4 reached **25.747 ms** against its unchanged 25 ms budget. Its corpse bounds and movement checks pass; no other suite failed.
+
+Six native OpenGL captures on a separate, never-activated desktop exercise the actual UDP gameplay: completed launcher lock, incoming missile warning, the first impact reducing aircraft health to 40%, the second impact returning the living operator to the ground with a BROKEN C130 slot, distinct aircraft paint, and a remote player holding/aiming the launcher. The sight remains transparent and hands align with its grips. Probe modes are `MW4_PVP_PROBE=aa-lock`, `aa-warning`, `aa-damage`, `aa-broken`, `aa-aircraft`, and `aa-held`, using the existing demo screenshot command. A final HUD capture verifies that match status remains visible with the launcher; the drone/HUD regression checks pass 53 checks. The launcher also draws the existing recon and nearby air-support warning layers. Captures/logs use the `air-defense-hud-`, `air-defense-native-`, `air-defense-final-`, and `air-defense-` prefixes in `build_ww2`. Separate-device LAN testing remains unverified.
+
+The incremental build also tracks `net.h` for the rendezvous executable so a protocol change cannot leave the bundled matchmaking service on the previous protocol.

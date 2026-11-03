@@ -14,11 +14,11 @@ std::string safeName(const std::string& value) {
 }
 }
 
-int Game::gadgetSlots() const {return pvpEvolutionOn()?1:worldWarOn()?4:pvpOn()?6:5;}
+int Game::gadgetSlots() const {return pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?7:6;}
 int Game::gadgetSlot(int slot) const {
     if(pvpEvolutionOn())return GT_DRONE;
-    if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP};return v[clampInt(slot,0,3)];}
-    if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:GT_GUNSHIP;
+    if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}
+    if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:GT_ANTIAIR;
     return clampInt(slot,0,GT_COUNT-1);
 }
 bool Game::airAvailable() const {return !pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}

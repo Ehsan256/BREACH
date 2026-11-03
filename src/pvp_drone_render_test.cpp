@@ -78,7 +78,7 @@ int runPvpDroneRenderTests(Game&) {
         for(size_t i=0;i+3<g.hud.verts.size();i+=4){const auto& a=g.hud.verts[i];const auto& b=g.hud.verts[i+2];if(std::fabs(a.y-y)<.01f&&std::fabs(b.x-a.x-expectedWidth)<.01f&&std::fabs(b.y-a.y-height)<.01f)found++;}
         return found;
     };
-    g.hud.verts.clear();g.drawHUD(vp);check("PvP gadget panel draws six correctly sized slots including C130",slots(6)==6);
-    g.pvpStop();g.net.leave();g.hud.verts.clear();g.drawHUD(vp);check("ordinary modes draw three grenades plus both air-support gadgets",slots(5)==5);
+    g.hud.verts.clear();g.drawHUD(vp);check("PvP gadget panel draws seven correctly sized slots including anti-air",slots(7)==7);
+    g.pvpStop();g.net.leave();g.hud.verts.clear();g.drawHUD(vp);check("ordinary modes draw three grenades, two support gadgets and anti-air",slots(6)==6);
     cleanup();logLine("[dronerender] end: %d pass, %d fail",passed,failed);return failed;
 }
