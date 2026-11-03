@@ -1,4 +1,5 @@
 #include "game.h"
+#include "armory_game.h"
 #include "models.h"
 #include "mapdef.h"
 #include "hud_layout.h"
@@ -65,33 +66,64 @@ void Game::experienceUpdate(float dt) {
             }
         }
     }
-    // An optional solo hold event never delays the next wave or changes LAN rules.
-    if(!net.active()&&!demo&&(gameMode==MODE_SURVIVAL||gameMode==MODE_ZOMBIE)) {
+    // Contracts are optional: wave progression never waits for a side objective.
+    if(!net.active()&&!pvpOn()&&!demo&&player.health>0&&(gameMode==MODE_SURVIVAL||gameMode==MODE_ZOMBIE)) {
         if(x.wave!=wave) {
             x.wave=wave;x.rallyActive=x.rallyDone=false;x.rallyProgress=0;
-            if(wave>1&&wave%3==2&&!waveClear&&nav.ready()) {
-                for(int i=0;i<8;i++) {
-                    Vec3 p;std::vector<Vec3> path;
-                    if(nav.randomFreeNear(player.pos,14,p)&&flatDistance(p,player.pos)>5&&
-                        !circleBlocked(p.x,p.z,p.y,.36f,1.82f,.5f)&&nav.findPath(player.pos,p,path)&&!nav.lastPathPartial()) {
-                        x.rally=p;x.rallyActive=true;addFeed("OPTIONAL: HOLD THE SUPPLY POINT FOR A BONUS",{.4f,.9f,1});break;
+            x.rallyStage=0;x.rallyLeft=60;x.rallyInZone=x.rallyContested=false;
+            x.scavenger=(wave/3)%2!=0;
+            if(wave>1&&wave%3==2&&!waveClear&&findSupplyPoint(player.pos,x.rally)) {
+                x.rallyStops[0]=x.rally;
+                if(x.scavenger) {
+                    for(int stop=1;stop<3;stop++) {
+                        bool found=false;
+                        for(int attempt=0;attempt<6&&!found;attempt++) {
+                            Vec3 p;if(!findSupplyPoint(x.rallyStops[stop-1],p,12))continue;
+                            found=true;for(int j=0;j<stop;j++)if(flatDistance(p,x.rallyStops[j])<6)found=false;
+                            if(found)x.rallyStops[stop]=p;
+                        }
+                        if(!found){x.scavenger=false;break;}
+                    }
+                }
+                x.rallyActive=true;
+                addFeed(x.scavenger?"OPTIONAL: SCAVENGER RUN - COLLECT 3 CACHES / 60 SEC":"OPTIONAL: HOLD SUPPLY POINT 12 SEC / +150",{.4f,.9f,1});
+            }
+        }
+        if(x.rallyActive&&!waveClear) {
+            x.rallyLeft=std::max(0.f,x.rallyLeft-dt);
+            Vec3 at=x.rally+Vec3(0,1,0);
+            auto connected=[&](const Vec3& feet) {
+                Vec3 d=at-(feet+Vec3(0,1,0));float dist=length(d),hit=0;Vec3 normal;
+                return dist<.01f||!rayWorldGrid(feet+Vec3(0,1,0),d/dist,dist,hit,normal,true,CF_NO_PLAYER);
+            };
+            x.rallyInZone=flatDistance(player.pos,x.rally)<(x.scavenger?1.5f:3.f)&&
+                std::fabs(player.pos.y-x.rally.y)<.7f&&connected(player.pos);
+            x.rallyContested=false;
+            for(const auto& e:enemies)if(e.alive&&!e.passive&&flatDistance(e.pos,x.rally)<5&&
+                std::fabs(e.pos.y-x.rally.y)<1.2f&&connected(e.pos)){x.rallyContested=true;break;}
+            if(x.rallyLeft<=0) {
+                x.rallyActive=false;addFeed("CONTRACT EXPIRED - KEEP FIGHTING",{1,.8f,.35f});
+            } else {
+                if(x.rallyInZone&&!x.rallyContested)x.rallyProgress+=dt;
+                else if(x.scavenger)x.rallyProgress=0;
+                if(x.rallyProgress>=(x.scavenger?.75f:12.f)) {
+                    if(x.scavenger&&++x.rallyStage<3) {
+                        x.rally=x.rallyStops[x.rallyStage];x.rallyProgress=0;x.rallyInZone=false;
+                        addFeed("CACHE "+std::to_string(x.rallyStage)+"/3 RECOVERED - NEXT CACHE MARKED",{.4f,.9f,1});
+                        audio.play(SND_PICKUP,.4f);
+                    } else {
+                        x.rallyDone=true;x.rallyActive=false;score+=x.scavenger?250:150;
+                        player.health=std::min(100.f,player.health+15);
+                        if(x.scavenger)player.armor=std::min(ARMOR_MAX,player.armor+25);
+                        for(int w=0;w<WEAPON_COUNT;w++)weapons[w].reserve=std::min(weaponMaxReserve(weapons[w], w),weapons[w].reserve+WEAPONS[w].startReserve/4);
+                        addFeed(x.scavenger?"SCAVENGER RUN COMPLETE  +250 / AMMO / ARMOR":"SUPPLY POINT SECURED  +150 / RESUPPLIED",{.45f,1,.65f});
+                        audio.play(SND_PICKUP,.6f);
                     }
                 }
             }
         }
-        if(x.rallyActive&&!waveClear) {
-            bool inZone=flatDistance(player.pos,x.rally)<3&&std::fabs(player.pos.y-x.rally.y)<1.2f;
-            bool contested=false;for(const auto& e:enemies)if(e.alive&&flatDistance(e.pos,x.rally)<5&&std::fabs(e.pos.y-x.rally.y)<2)contested=true;
-            if(inZone&&!contested)x.rallyProgress+=dt;
-            if(x.rallyProgress>=12) {
-                x.rallyDone=true;x.rallyActive=false;score+=150;
-                player.health=std::min(100.f,player.health+15);
-                for(int w=0;w<WEAPON_COUNT;w++)weapons[w].reserve=std::min(upgMaxReserve(w),weapons[w].reserve+WEAPONS[w].startReserve/4);
-                addFeed("SUPPLY POINT SECURED  +150  /  RESUPPLIED",{.45f,1,.65f});audio.play(SND_PICKUP,.6f);
-            }
-        }
-        if(waveClear)x.rallyActive=false;
-    }
+        if(waveClear&&x.rallyActive){x.rallyActive=false;addFeed("WAVE CLEAR - OPTIONAL CONTRACT CLOSED",{.4f,.9f,1});}
+    } else x.rallyActive=false;
     if(pvpOn()&&pvpm.mode==PVP_SND&&pvpm.ms.planted&&pvpm.ms.roundLive&&x.bombSound<=0&&pvpm.rules) {
         auto sites=modeBombSites(*pvpm.rules);
         if(pvpm.ms.site>=0&&pvpm.ms.site<(int)sites.size()) {
@@ -138,7 +170,23 @@ void Game::experienceDraw(const Mat4& vp) {
             marker(closest->pos+Vec3(0,.9f,0),std::string("AMMO +")+std::to_string(closest->amount)+" / "+owner,gold);
         }
     }
-    if(x.rallyActive)marker(x.rally+Vec3(0,1.1f,0),"SUPPLY  "+std::to_string((int)flatDistance(player.pos,x.rally))+" M  "+std::to_string((int)(100*x.rallyProgress/12))+"%",cyan);
+    if(x.rallyActive&&!wpnMenuOpen&&state==ST_PLAY) {
+        const auto area=hudLayout((float)width,(float)height)[HE_OBJECTIVE];
+        Vec3 d=x.rally-player.pos;d.y=0;
+        float angle=std::atan2(dot(d,cameraRight()),dot(d,Vec3(-std::sin(player.yaw),0,-std::cos(player.yaw))));
+        const char* direction=std::fabs(angle)<.55f?"AHEAD":std::fabs(angle)>2.5f?"BEHIND":angle>0?"RIGHT":"LEFT";
+        std::string title=x.scavenger?"CACHE "+std::to_string(x.rallyStage+1)+"/3":"HOLD SUPPLY";
+        std::string action=x.rallyContested?"CONTESTED":x.rallyInZone?(x.scavenger?"RECOVERING":"SECURING"):direction;
+        std::string label=title+" / "+action+" / "+std::to_string((int)flatDistance(player.pos,x.rally))+" M / "+std::to_string((int)std::ceil(x.rallyLeft))+" S";
+        Vec4 color=x.rallyContested?gold:cyan;
+        hud.rect(area.x,area.y,area.w,area.h,{.015f,.025f,.03f,.9f});
+        float scale=hudFit(.36f*ui,fontSmall.measure(label,.36f*ui),area.w-16*ui);
+        hud.centered(fontSmall,area.cx(),area.y+3*ui,scale,color,label);
+        float progress=x.scavenger?(x.rallyStage+clampf(x.rallyProgress/.75f,0,1))/3.f:clampf(x.rallyProgress/12,0,1);
+        hud.rect(area.x+8*ui,area.b()-6*ui,area.w-16*ui,3*ui,{.2f,.27f,.3f,1});
+        hud.rect(area.x+8*ui,area.b()-6*ui,(area.w-16*ui)*progress,3*ui,color);
+        marker(x.rally+Vec3(0,1.1f,0),title+"  "+std::to_string((int)flatDistance(player.pos,x.rally))+" M",color);
+    }
     // Enemy intent labels require actual sight and a nearby threat, never reveal through walls.
     const Enemy* threat=nullptr;float threatDistance=25;
     for(const auto& e:enemies)if(e.alive&&(!e.passive||net.active())&&(e.tele>0||e.swell>.25f)&&e.creature<0&&e.operatorId<0) {
@@ -195,10 +243,12 @@ void Game::experienceDraw(const Mat4& vp) {
     line(1,keyName(g_set.key[ACT_FIRE])+" FIRE   "+keyName(g_set.key[ACT_AIM])+" AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD",white);
     line(2,keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   "+keyName(g_set.key[ACT_JUMP])+" JUMP / MANTLE",white);
     line(3,keyName(g_set.key[ACT_WEAPON_MENU])+" WEAPONS   "+keyName(g_set.key[ACT_INSPECT])+" INSPECT   E INTERACT",white);
-    std::string goal=gameMode==MODE_EXTRACTION?"FOLLOW OBJECTIVES / HOLD E: INTERACT OR REVIVE":gameMode==MODE_ZOMBIE?"KEEP AN ESCAPE ROUTE / WATCH SPECIAL ATTACKS":gameMode==MODE_SURVIVAL?"CLEAR WAVES / OPTIONAL SUPPLY POINTS GIVE BONUSES":"SCORE THE OBJECTIVE / TAB: MATCH DETAILS";
+    std::string goal=gameMode==MODE_EXTRACTION?"FOLLOW OBJECTIVES / HOLD E: INTERACT OR REVIVE":gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL?"OPTIONAL CONTRACTS: HOLD SUPPLY / COLLECT 3 CACHES":"SCORE THE OBJECTIVE / TAB: MATCH DETAILS";
     if(practice)goal="AIM AT THE TARGET / F12 RESETS THE SHOOTING REPORT";
     else if(pvpOn())goal=PVP_MODE_DESC[pvpm.mode];
     line(4,goal,cyan);
     line(5,"SETTINGS: HUD SIZE / CAMERA EFFECTS / KEY BINDINGS",white);
-    line(6,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":"F3 PERFORMANCE GRAPH   F4 LAN STATUS   TAB SCORES",white);
+    line(6,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":x.rallyActive?
+        (x.scavenger?"STAND WITHIN 1.5 M OF EACH CACHE / CLEAR NEARBY ENEMIES":"STAND WITHIN 3 M FOR 12 SEC / CLEAR NEARBY ENEMIES"):
+        "F3 PERFORMANCE GRAPH   F4 LAN STATUS   TAB SCORES",white);
 }

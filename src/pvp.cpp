@@ -490,16 +490,18 @@ bool pvpDecodeSpawn(const char* line, int& id, PvpSpawn& sp, float& protect,int*
     protect = pr / 10.0f;
     return true;
 }
-std::string pvpEncodeKill(int killer, int victim, bool head,int epoch,int event,bool credited) {
-    char b[64];
-    snprintf(b, sizeof(b), "PK %d %d %d %d %d %d", killer, victim, head ? 1 : 0,epoch,event,credited?1:0);
+std::string pvpEncodeKill(int killer, int victim, bool head,int epoch,int event,bool credited,int weapon) {
+    char b[96];
+    snprintf(b, sizeof(b), "PK %d %d %d %d %d %d %d", killer, victim, head ? 1 : 0,epoch,event,credited?1:0,weapon);
     return b;
 }
-bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* epoch,int* event,bool* credited) {
-    int h=0,ep=0,ev=0,cr=0;char extra;
-    if (!line || sscanf(line, "PK %d %d %d %d %d %d %c", &killer, &victim, &h,&ep,&ev,&cr,&extra) != 6) return false;
-    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1)return false;
-    if(epoch)*epoch=ep;if(event)*event=ev;if(credited)*credited=cr!=0;
+bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* epoch,int* event,bool* credited,int* weapon) {
+    if(!line || strncmp(line,"PK ",3)!=0)return false;
+    std::istringstream in(line+3);std::string extra;
+    int h=0,ep=0,ev=0,cr=0,w=-1;
+    if(!(in>>killer>>victim>>h>>ep>>ev>>cr>>w) || in>>extra)return false;
+    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||w<AIR_WEAPON||w>=WEAPON_COUNT)return false;
+    if(epoch)*epoch=ep;if(event)*event=ev;if(credited)*credited=cr!=0;if(weapon)*weapon=w;
     head = h != 0;
     return true;
 }
@@ -558,7 +560,8 @@ bool Game::pvpStart(int mode) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
                 if(weapon<0&&weapon!=-2)return false;
                 const auto* peer=net.findById(s);
-                if(weapon>=0&&(!peer||peer->weapon!=weapon||d>WEAPONS[weapon].damage*std::max(1.5f,WEAPONS[weapon].headMul)+.01f))return false;
+                if(weapon>=0&&(!peer||!worldWarCanUseWeapon(weapon,peer->team)))return false;
+                // Net validates the at-fire build/damage; the current held gun may already have changed.
             }
             if(pvpEvolutionOn() && weapon==6)return false; // launcher damage comes from host-simulated blast only
             const auto* shooter=pvpm.find(s);
@@ -602,12 +605,13 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     const int event=++pvpKillSeq;
     pvpFeedKill(k ? k->name : std::string("WORLD"), v ? v->name : std::string("PLAYER"), k ? k->team : -1, v ? v->team : -1, head, killer == me && kr.credited, victim == me);
     hudFxPvpKill(event,v?v->name:"PLAYER",head,killer==me&&kr.credited);
-    if (killer == me && kr.credited) progKill(head, true);
+    // PvP's -1 means non-weapon damage; progKill's -1 means the held weapon.
+    if (killer == me && kr.credited) progKill(head, true, weapon<0?-2:weapon);
     if(victim==me)pvpGrant=false;
     if(auto* np=net.findById(victim)){np->health=0;np->alive=false;np->deaths=v?v->deaths:np->deaths;}
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
     pvpSyncT=0;
-    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited), true); progKillcamOnKill(killer, victim); }
+    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); progKillcamOnKill(killer, victim); }
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
     if (byYou && !pvpEvolutionOn()) modesScavenge();
@@ -726,7 +730,7 @@ void Game::pvpUpdate(float dt) {
     std::vector<std::string> pendingEpoch;
     // client side: consume sync lines
     for (auto& ln : net.evPvp) {
-        PvpSnapshot s; int id, k, v,ep=0,life=0,event=0; bool h,credited=false; PvpSpawn sp; float pr; ModeEvent mev;
+        PvpSnapshot s; int id, k, v,ep=0,life=0,event=0,weapon=-1; bool h,credited=false; PvpSpawn sp; float pr; ModeEvent mev;
         if (!authority && pvpDecodeState(ln.c_str(), s)) {
             if(pvpm.epoch>0&&s.epoch>pvpm.epoch){pvpStart(s.mode);}
             if((pvpm.epoch==0 || s.epoch==pvpm.epoch) && s.seq>pvpSeenSnapshot) {
@@ -749,7 +753,7 @@ void Game::pvpUpdate(float dt) {
         }
         else if (!authority && modeDecode(ln.c_str(), pvpm)) {}
         else if (!authority && modeDecodeEvent(ln.c_str(), mev)) modesOnEvent(mev);
-        else if (!authority && pvpDecodeKill(ln.c_str(), k, v, h,&ep,&event,&credited)) {
+        else if (!authority && pvpDecodeKill(ln.c_str(), k, v, h,&ep,&event,&credited,&weapon)) {
             if(ep>pvpm.epoch){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
             if(ep!=pvpm.epoch || event<=0 || event<=pvpKillSeq-128 || std::find(pvpSeenKills.begin(),pvpSeenKills.end(),event)!=pvpSeenKills.end())continue;
             pvpKillSeq=std::max(pvpKillSeq,event);
@@ -757,7 +761,7 @@ void Game::pvpUpdate(float dt) {
             const PvpPlayer* kp = pvpm.find(k); const PvpPlayer* vp = pvpm.find(v);
             pvpFeedKill(kp ? kp->name : std::string("WORLD"), vp ? vp->name : std::string("PLAYER"), kp ? kp->team : -1, vp ? vp->team : -1, h, k == me&&credited, v == me);
             hudFxPvpKill(event,vp?vp->name:"PLAYER",h,k==me&&credited);
-            if(k==me&&credited)progKill(h,true);
+            if(k==me&&credited)progKill(h,true,weapon<0?-2:weapon);
         }
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.

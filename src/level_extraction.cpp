@@ -98,7 +98,8 @@ void Game::buildExtractionLevel() {
     for(int i=0;i<6;i++) {
         float x=i%2?20.f:-20.f,z=-235-i*7;
         k.car({x,0,z},i*.37f,{.23f,.28f,.25f},true,i%2?4:5);
-        for(int j=0;j<3;j++)k.loft(MAT_METAL,{{x,0,z},{x+3,2+j,z-2},{x+4,4+j,z-1},{x+2,5+j,z-3}},{.35f,.24f,.15f,.025f},8,Vec3(.20f,.16f,.16f));
+        const Mat4 growth=matTY({x,0,z},i*.37f); // Keep the growth beside the cargo as the convoy turns.
+        for(int j=0;j<3;j++)k.loft(MAT_METAL,{growth.transformPoint({0,0,0}),growth.transformPoint({3,2.f+j,-2}),growth.transformPoint({4,4.f+j,-1}),growth.transformPoint({2,5.f+j,-3})},{.35f,.24f,.15f,.025f},8,Vec3(.20f,.16f,.16f));
     }
     k.arch({0,0,-232},0,15,8,1,.8f,dark);
     k.jersey({-7,0,-247},0,5);k.jersey({7,0,-266},0,5);

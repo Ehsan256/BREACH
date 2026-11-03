@@ -611,7 +611,7 @@ void buildM320Barrel(MeshBuilder& m) {
     pil(m, Vec3(0, -0.020f, -0.20f), Vec3(0.030f, 0.020f, 0.07f), metal, 0.005f, 3.2f);
 }
 
-// ---------------------------------------------------------------- MP7 (red dot, folded stock, suppressed; muzzle z -0.76)
+// ---------------------------------------------------------------- MP7 (red dot, folded stock; muzzle z -0.76)
 void buildMP7(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     Vec3 black = BLACK, metal = METAL, steel = STEEL;
@@ -630,10 +630,9 @@ void buildMP7(MeshBuilder* b) {
     tube(BK, {Vec3(0, -0.034f, -0.37f), Vec3(0, -0.066f, -0.358f), Vec3(0, -0.070f, -0.325f), Vec3(0, -0.046f, -0.305f)},
          {0.0040f, 0.0040f, 0.0040f, 0.0040f}, black, 8);
     pil(BK, Vec3(0, -0.062f, -0.50f), Vec3(0.028f, 0.090f, 0.034f), black, 0.010f, 3.2f);
-    // barrel + suppressor
-    cylz(MT, 0, 0.010f, -0.55f, -0.62f, 0.0105f, steel, 14);
-    cylz(BK, 0, 0.010f, -0.60f, -0.76f, 0.0205f, black, 18, 0.004f);
-    for (int i = 0; i < 4; i++) pil(MT, Vec3(0, 0.010f, -0.625f - i * 0.036f), Vec3(0.043f, 0.043f, 0.004f), metal * 0.8f, 0.001f, 3.0f);   // suppressor baffle bands
+    // Exposed barrel and threaded collar; the selected suppressor is a separate shared part.
+    cylz(MT, 0, 0.010f, -0.55f, -0.744f, 0.0105f, steel, 14);
+    cylz(BK, 0, 0.010f, -0.738f, -0.76f, 0.014f, black, 18, 0.002f);
     for (int i = 0; i < 4; i++) pil(BK, Vec3(0, -0.078f, -0.510f + i * 0.0 - 0.0f + (i - 1.5f) * 0.012f), Vec3(0.030f, 0.004f, 0.005f), Vec3(0.05f, 0.05f, 0.055f), 0.0008f, 3.0f);   // foregrip ribs
     // Hollow red-dot housing: continuous outer wall, annular lips and an inward-facing bore.
     // The mount stays below the opening; glass is drawn separately from vmExtra[7].

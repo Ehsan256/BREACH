@@ -2,6 +2,7 @@
 // Host/solo: tick (PvpMatch::tick -> ModeState), apply sentry hits, broadcast "PM" state + reliable "PE" events.
 // Client: sends "MI U <0|1>" (hold E) and "MI Z <type> x y z yaw" (streak key Z); mirrors PM / PE lines.
 #include "game.h"
+#include "armory_game.h"
 #include "pvp.h"
 #include "hud_layout.h"
 #include "pvp_visibility.h"
@@ -22,7 +23,7 @@ void Game::modesScavenge() {
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;
     WeaponState& w = weapons[curWeapon];
-    w.reserve = std::min(upgMaxReserve(curWeapon), w.reserve + std::max(1, (int)(WEAPONS[curWeapon].magSize * f)));
+    w.reserve = std::min(weaponMaxReserve(w, curWeapon), w.reserve + std::max(1, (int)(weaponMagSize(w, curWeapon) * f)));
 }
 
 static int firstReady(const PvpMatch& m, int id) {
@@ -59,7 +60,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
             }
             if (e.b == me) {
                 addFeed(std::string("CARE PACKAGE: ") + CRATE_NAMES[clampInt(e.a, 0, CR_COUNT - 1)], gold);
-                if (e.a == CR_AMMO) for (int i = 0; i < WEAPON_COUNT; i++) weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
+                if (e.a == CR_AMMO) for (int i = 0; i < WEAPON_COUNT; i++) weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
             }
             break;
         case ModeEvent::SENTRY_DOWN: addFeed("SENTRY DOWN", white); break;

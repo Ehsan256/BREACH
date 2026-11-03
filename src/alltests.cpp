@@ -50,10 +50,11 @@ void scan(long from, const char* tag, int& pass, int& fail) {
 
 extern int runNativePolishTests(Game&);
 extern int runPlayerExperienceTests(Game&);
-static const int NSUITES = 20;
+extern int runArmoryIntegrationTests(Game&);
+static const int NSUITES = 21;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
-    Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0} };
+    Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"armory", 0, 0, 0} };
     logLine("[alltests] ---- begin ----");
     for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
@@ -79,6 +80,7 @@ int Game::runAllTests() {
             case 17: s[i].name="experiencetest";s[i].rc=runPlayerExperienceTests(*this);break;
             case 18: s[i].name="ww2";s[i].rc=runWorldWarTests(*this);break;
             case 19: s[i].rc=runAirSupportTests(*this);break;
+            case 20: s[i].rc=runArmoryIntegrationTests(*this);break;
         }
         scan(from, s[i].name, s[i].pass, s[i].fail);
     }

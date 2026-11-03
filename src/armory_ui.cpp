@@ -1,0 +1,664 @@
+#include "game.h"
+#include "armory_ui.h"
+#include "armory_preview.h"
+#include <cstdio>
+#include <cstdlib>
+
+namespace armory {
+namespace {
+const char* categories[] = {"ASSAULT RIFLES", "SMGS", "SHOTGUNS", "SNIPERS", "LMGS", "SECONDARIES", "MELEE", "TACTICAL"};
+const char* filters[] = {"ALL", "OWNED", "LOCKED"};
+const Vec4 ink(.95f,.94f,.89f,1), dim(.65f,.72f,.69f,1), amber(.95f,.62f,.24f,1);
+const Vec4 green(.49f,.86f,.59f,1), red(.98f,.56f,.46f,1), panel(.045f,.064f,.060f,1);
+
+int uiCategory(const WeaponMeta& w) {
+    switch (w.category) {
+        case ASSAULT_RIFLE: return UI_AR;
+        case SMG: return UI_SMG;
+        case SHOTGUN: return UI_SHOTGUN;
+        case SNIPER: return UI_SNIPER;
+        case LMG: return UI_LMG;
+        case PISTOL: return UI_SECONDARY;
+        case MELEE: return UI_MELEE;
+        default: return UI_TACTICAL;
+    }
+}
+const Loadout& selectedLoadout(const UiState& u, const Inventory& i) {
+    static const Loadout fallback;
+    return u.loadout >= 0 && u.loadout < (int)i.loadouts.size() ? i.loadouts[u.loadout] : fallback;
+}
+std::string restriction(int w, int op) {
+    const auto* m = weaponMeta(w);
+    if (!m) return "UNKNOWN WEAPON";
+    if (m->collection == WORLD_WAR_II) return "WWII FACTION ARSENAL ONLY";
+    if (m->collection == SIGNATURE && m->operatorId != op) return std::string("REQUIRES ") + skinName(m->operatorId);
+    return "";
+}
+std::string partName(int id) {
+    const auto* d = attachmentDef(id);
+    return d ? d->name : "STOCK";
+}
+std::vector<int> options(const UiState& u) {
+    std::vector<int> out;
+    if (u.tab == 0) {
+        out.push_back(0);
+        for (const auto& a : attachmentDefs()) if (compatible(u.weapon,u.slot,a.id)) out.push_back(a.id);
+    } else if (u.cosmeticKind == 0) {
+        for (int i=0; i<prog::CAMO_COUNT; ++i) out.push_back(i);
+    } else {
+        for (int i=-1; i<prog::CHARM_COUNT; ++i) out.push_back(i);
+    }
+    return out;
+}
+bool candidateOwned(const UiState& u, const Inventory& inv) {
+    if (u.tab == 0) return compatible(u.weapon,u.slot,u.candidate) && ownsAttachment(inv,u.weapon,u.candidate);
+    return u.cosmeticKind == 0 ? ownsSkin(inv,u.weapon,u.candidate) : ownsCharm(inv,u.candidate);
+}
+std::string optionName(const UiState& u, int id) {
+    return u.tab == 0 ? partName(id) : u.cosmeticKind == 0 ? prog::camoName(id) : id < 0 ? "NO CHARM" : prog::charmName(id);
+}
+std::string requirement(const UiState& u, const prog::Profile& p, int id) {
+    UiState candidate = u; candidate.candidate = id;
+    bool owned = candidateOwned(candidate,p.inventory);
+    if (owned) return "OWNED";
+    if (u.tab == 0) {
+        const auto* a = attachmentDef(id);
+        return a ? std::to_string(a->xp) + " WEAPON XP" : "STOCK";
+    }
+    if (u.cosmeticKind == 1) return "PLAYER LEVEL " + std::to_string(prog::charmLevel(id));
+    return id >= 10 ? "PLAYER LEVEL " + std::to_string(prog::camoLevelNeeded(id)) : std::to_string(prog::camoXpNeeded(id)) + " WEAPON XP";
+}
+int optionCapacity(const UiLayout& l) { return std::max(1,(int)((l.options.h-40*l.scale)/(48*l.scale)))*2; }
+int focusIndex(const UiState& u, const std::vector<UiControl>& controls) {
+    for (int i=0; i<(int)controls.size(); ++i) if (controls[i].action==u.focusAction && controls[i].value==u.focusValue) return i;
+    return controls.empty() ? -1 : 0;
+}
+void focus(UiState& u, const UiControl& c) { u.focusAction=c.action; u.focusValue=c.value; }
+void setCandidate(UiState& u) {
+    u.candidate = u.tab == 0 ? u.draft.attachments[u.slot] : u.cosmeticKind == 0 ? u.draft.skin : u.draft.charm;
+    u.optionPage=0;
+}
+void browse(UiState& u, const prog::Profile& p, int w) {
+    u.weapon=w; u.equipment=-1; u.draft=WeaponConfig(); u.draft.weapon=w;
+    const auto& l=selectedLoadout(u,p.inventory);
+    bool found=false;
+    for (int k=0; k<2; ++k) if (l.build[k].weapon==w) { u.draft=l.build[k]; found=true; break; }
+    if (!found) { u.draft.skin=p.camo[w]; u.draft.charm=p.charm; normalize(u.draft,&p.inventory,OWNED); }
+    u.draftChanged=false; setCandidate(u);
+}
+void showNotice(UiState& u, const std::string& text) { u.notice=text; u.noticeT=6; }
+bool save(UiState& u, const char* text) {
+    prog::g_profDirty=true;
+    if (prog::g_profReadOnly || prog::g_prof.storageReadOnly) {
+        u.saveFailed=true;
+        showNotice(u,"PROFILE IS READ-ONLY - CHANGES ARE NOT SAVED");
+        return false;
+    }
+    if (!prog::saveTo(prog::g_prof,prog::profilePath())) {
+        u.saveFailed=true;
+        showNotice(u,"SAVE FAILED - CHECK PROFILE FOLDER, THEN RETRY SAVE");
+        return false;
+    }
+    prog::g_profDirty=false; u.saveFailed=false;
+    showNotice(u,text);
+    return true;
+}
+// Text never shrinks below its role size; long labels ellipsize inside their own rectangle.
+void text(HUD& h, const Font& f, float x, float y, float width, float scale, const Vec4& color, std::string value) {
+    if (f.measure(value,scale)>width) {
+        while (!value.empty() && f.measure(value+"...",scale)>width) value.pop_back();
+        value+="...";
+    }
+    h.text(f,x,y,scale,color,value);
+}
+void wrapped(HUD& h, const Font& f, UiRect r, float scale, const Vec4& color, const std::string& value) {
+    std::string line;
+    float y=r.y, lineH=34*scale;
+    size_t start=0;
+    while (start<value.size() && y+lineH<=r.bottom()+.5f) {
+        size_t end=value.find(' ',start); if (end==std::string::npos) end=value.size();
+        std::string word=value.substr(start,end-start), next=line.empty()?word:line+" "+word;
+        if (!line.empty() && f.measure(next,scale)>r.w) { text(h,f,r.x,y,r.w,scale,color,line); y+=lineH; line=word; }
+        else line=next;
+        start=end+1;
+    }
+    if (!line.empty() && y+lineH<=r.bottom()+.5f) text(h,f,r.x,y,r.w,scale,color,line);
+}
+void border(HUD& h, UiRect r, const Vec4& color) {
+    h.rect(r.x,r.y,r.w,1,color); h.rect(r.x,r.bottom()-1,r.w,1,color);
+    h.rect(r.x,r.y,1,r.h,color); h.rect(r.right()-1,r.y,1,r.h,color);
+}
+}
+
+std::vector<int> uiWeaponList(const UiState& u, const Inventory& inv) {
+    std::vector<int> out;
+    for (const auto& w : weaponDefs()) {
+        bool owned=ownsWeapon(inv,w.weapon);
+        if (u.category!=UI_ALL && uiCategory(w)!=u.category) continue;
+        if ((u.filter==FILTER_OWNED && !owned) || (u.filter==FILTER_LOCKED && owned)) continue;
+        out.push_back(w.weapon);
+    }
+    return out;
+}
+WeaponConfig uiPreviewConfig(const UiState& u) {
+    WeaponConfig c=u.draft;
+    if (u.screen!=GUNSMITH) return c;
+    if (u.tab==0 && compatible(c.weapon,u.slot,u.candidate)) c.attachments[u.slot]=u.candidate;
+    else if (u.tab==1 && u.cosmeticKind==0) c.skin=u.candidate;
+    else if (u.tab==1 && u.cosmeticKind==1) c.charm=u.candidate;
+    return c;
+}
+std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, const UiLayout& l, int op) {
+    std::vector<UiControl> c;
+    float s=l.scale, g=l.gap;
+    auto add=[&](UiRect r,int action,int value,const std::string& label,bool selected=false,bool enabled=true,const std::string& detail="") {
+        c.push_back({r,action,value,label,detail,enabled,selected});
+    };
+    if (u.renaming) {
+        const std::string keys="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -";
+        float w=(l.modal.w-48*s)/10;
+        for (int i=0;i<(int)keys.size();++i)
+            add({l.modal.x+24*s+(i%10)*w,l.modal.y+130*s+(i/10)*43*s,w-5*s,37*s},A_NAME_KEY,keys[i],keys[i]==' '?"SPC":std::string(1,keys[i]));
+        add({l.modal.x+24*s,l.modal.bottom()-82*s,150*s,30*s},A_NAME_BACKSPACE,0,"BACKSPACE");
+        add({l.modal.right()-274*s,l.modal.bottom()-48*s,116*s,32*s},A_CANCEL,0,"CANCEL");
+        add({l.modal.right()-146*s,l.modal.bottom()-48*s,122*s,32*s},A_NAME_SAVE,0,"SAVE NAME",false,!u.nameDraft.empty());
+        return c;
+    }
+    if (u.confirm!=A_NONE) {
+        add({l.modal.x+24*s,l.modal.y+170*s,260*s,38*s},A_CANCEL,0,"CANCEL");
+        add({l.modal.x+300*s,l.modal.y+170*s,276*s,38*s},A_CONFIRM,0,u.confirm==A_DELETE?"DELETE LOADOUT":"RESET LOADOUT");
+        return c;
+    }
+    add({l.header.right()-102*s,l.header.y,102*s,32*s},A_BACK,0,"ESC / BACK");
+    if (u.saveFailed) add({l.header.right()-246*s,l.header.y,132*s,32*s},A_SAVE_RETRY,0,"RETRY SAVE");
+    if (u.screen==COLLECTION) {
+        add({l.rail.x,l.rail.y,l.rail.w,34*s},A_CATEGORY,UI_ALL,"ALL WEAPONS",u.category==UI_ALL);
+        for (int i=0;i<8;++i) add({l.rail.x,l.rail.y+(i+1)*39*s,l.rail.w,34*s},A_CATEGORY,i,categories[i],u.category==i);
+        float fw=(l.content.w-2*g)/3;
+        for (int i=0;i<3;++i) add({l.content.x+i*(fw+g),l.content.y,fw,32*s},A_FILTER,i,filters[i],u.filter==i);
+        std::vector<std::pair<int,int>> entries;
+        for (int w:uiWeaponList(u,p.inventory)) entries.push_back({A_WEAPON,w});
+        if (u.filter!=FILTER_LOCKED) {
+            if (u.category==UI_ALL || u.category==UI_MELEE) entries.push_back({A_KNIFE,0});
+            if (u.category==UI_ALL || u.category==UI_TACTICAL)
+                for (const auto& e:equipmentDefs()) if (e.loadoutAllowed) entries.push_back({A_EQUIPMENT,e.id});
+        }
+        int cap=l.cardCapacity(), page=std::min(u.cardPage,uiPageCount((int)entries.size(),cap)-1);
+        float cw=(l.content.w-(l.cardColumns-1)*g)/l.cardColumns;
+        float ch=(l.content.h-88*s-(l.cardRows-1)*g)/l.cardRows;
+        for (int j=0;j<cap && page*cap+j<(int)entries.size();++j) {
+            auto e=entries[page*cap+j];
+            std::string name=e.first==A_WEAPON?weaponName(e.second):e.first==A_KNIFE?"COMBAT KNIFE":grenadeName(e.second);
+            bool sel=e.first==A_WEAPON ? u.equipment==-1 && u.weapon==e.second : u.equipment==(e.first==A_KNIFE?-2:e.second);
+            add({l.content.x+(j%l.cardColumns)*(cw+g),l.content.y+44*s+(j/l.cardColumns)*(ch+g),cw,ch},e.first,e.second,name,sel);
+        }
+        add({l.content.x,l.content.bottom()-32*s,86*s,30*s},A_CARD_PAGE,-1,"< PREV",false,page>0);
+        add({l.content.right()-86*s,l.content.bottom()-32*s,86*s,30*s},A_CARD_PAGE,1,"NEXT >",false,page+1<uiPageCount((int)entries.size(),cap));
+    } else {
+        for (int i=0;i<SLOT_COUNT;++i)
+            add({l.rail.x,l.rail.y+i*49*s,l.rail.w,44*s},A_SLOT,i,slotName(i),u.tab==0&&u.slot==i,true,slotSupported(u.weapon,i)?partName(u.draft.attachments[i]):"FIXED / STOCK");
+        float tw=(l.content.w-g)/2;
+        add({l.content.x,l.content.y,tw,34*s},A_TAB,0,"ATTACHMENTS",u.tab==0);
+        add({l.content.x+tw+g,l.content.y,tw,34*s},A_TAB,1,"COSMETICS",u.tab==1);
+        float y=l.preview.bottom()+8*s;
+        if (u.tab==1) {
+            add({l.content.x,y,96*s,30*s},A_COSMETIC_KIND,0,"SKINS",u.cosmeticKind==0);
+            add({l.content.x+104*s,y,96*s,30*s},A_COSMETIC_KIND,1,"CHARMS",u.cosmeticKind==1);
+        }
+        add({l.content.right()-144*s,y,30*s,30*s},A_ZOOM,-1,"-");
+        add({l.content.right()-108*s,y,30*s,30*s},A_ZOOM,1,"+");
+        add({l.content.right()-72*s,y,72*s,30*s},A_ORBIT_RESET,0,"RESET");
+        auto opts=options(u);
+        int cap=optionCapacity(l), page=std::min(u.optionPage,uiPageCount((int)opts.size(),cap)-1);
+        float w=(l.options.w-g)*.5f;
+        for (int j=0;j<cap && page*cap+j<(int)opts.size();++j) {
+            int id=opts[page*cap+j];
+            int installed=u.tab==0?u.draft.attachments[u.slot]:u.cosmeticKind==0?u.draft.skin:u.draft.charm;
+            std::string detail=installed==id?"IN DRAFT":requirement(u,p,id);
+            add({l.options.x+(j%2)*(w+g),l.options.y+(j/2)*48*s,w,42*s},A_CANDIDATE,id,optionName(u,id),u.candidate==id,true,detail);
+        }
+        float by=l.content.bottom()-32*s;
+        add({l.content.x,by,44*s,30*s},A_OPTION_PAGE,-1,"<",false,page>0);
+        add({l.content.x+50*s,by,44*s,30*s},A_OPTION_PAGE,1,">",false,page+1<uiPageCount((int)opts.size(),cap));
+        add({l.content.x+106*s,by,l.content.w-106*s,30*s},A_APPLY,0,candidateOwned(u,p.inventory)?"USE IN DRAFT":"LOCKED - REQUIREMENT SHOWN",false,candidateOwned(u,p.inventory));
+    }
+    bool melee=u.equipment==-2 || (u.equipment==-1 && weaponMeta(u.weapon) && weaponMeta(u.weapon)->category==MELEE);
+    bool equippable=u.equipment!=-1 || (ownsWeapon(p.inventory,u.weapon) && restriction(u.weapon,op).empty());
+    float dx=l.details.x+12*s, dw=l.details.w-24*s, bottom=l.details.bottom();
+    if (u.equipment!=-1 || melee) {
+        add({dx,bottom-42*s,dw,32*s},A_PRIMARY,0,melee?"SAVE MELEE TO LOADOUT":"SAVE TACTICAL TO LOADOUT",false,equippable);
+    } else {
+        if (u.screen==COLLECTION) add({dx,bottom-118*s,dw,32*s},A_OPEN,0,"OPEN GUNSMITH");
+        add({dx,bottom-80*s,dw,32*s},A_PRIMARY,0,"SAVE AS PRIMARY",false,equippable);
+        add({dx,bottom-42*s,dw,32*s},A_SECONDARY,1,"SAVE AS SECONDARY",false,equippable);
+    }
+    const auto& load=selectedLoadout(u,p.inventory);
+    float bw=(l.loadouts.w-88*s-(l.loadoutColumns-1)*g)/l.loadoutColumns;
+    add({l.loadouts.x,l.loadouts.y+20*s,32*s,54*s},A_LOADOUT_PAGE,-1,"<",false,u.loadoutPage>0);
+    for (int j=0;j<l.loadoutColumns;++j) {
+        int id=u.loadoutPage*l.loadoutColumns+j;
+        if (id>=(int)p.inventory.loadouts.size()) break;
+        const auto& v=p.inventory.loadouts[id];
+        add({l.loadouts.x+44*s+j*(bw+g),l.loadouts.y+20*s,bw,64*s},A_LOADOUT,id,v.name,u.loadout==id,true,p.inventory.active==id?"ACTIVE / NEXT SPAWN":"SELECT LOADOUT");
+    }
+    add({l.loadouts.right()-32*s,l.loadouts.y+20*s,32*s,54*s},A_LOADOUT_PAGE,1,">",false,(u.loadoutPage+1)*l.loadoutColumns<(int)p.inventory.loadouts.size());
+    const char* names[]={"NEW","RENAME","DUPLICATE","DELETE","RESET","ACTIVATE","LEGACY START"};
+    const int actions[]={A_CREATE,A_RENAME,A_DUPLICATE,A_DELETE,A_RESET,A_ACTIVATE,A_LEGACY};
+    float widths[]={72,90,106,82,76,110,132};
+    float tx=l.tools.x;
+    for (int i=0;i<7;++i) {
+        bool enabled=(i!=0&&i!=2) || p.inventory.loadouts.size()<MAX_LOADOUTS;
+        add({tx,l.tools.y,widths[i]*s,l.tools.h},actions[i],0,names[i],i==5&&p.inventory.active==u.loadout,enabled);
+        tx+=(widths[i]+7)*s;
+    }
+    add({tx,l.tools.y,92*s,l.tools.h},A_EDIT_PRIMARY,0,"PRIMARY"); tx+=99*s;
+    add({tx,l.tools.y,108*s,l.tools.h},A_EDIT_SECONDARY,1,"SECONDARY"); tx+=115*s;
+    if (prog::progPerkCount()>0 && tx+140*s<l.tools.right()) {
+        const auto* pk=prog::progPerk(load.perk);
+        add({tx,l.tools.y,l.tools.right()-tx,l.tools.h},A_PERK,0,pk?pk->name:"PERK: NONE");
+    }
+    return c;
+}
+} // namespace armory
+
+bool Game::armoryVisible() const { return (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }
+
+void Game::armoryOpen(int returnPage) {
+    using namespace armory;
+    bool failed=armoryUi.saveFailed;
+    armoryUi=UiState();
+    auto& u=armoryUi;
+    u.initialized=true; u.returnPage=returnPage;
+    if (failed && prog::g_profDirty) { u.saveFailed=true; showNotice(u,"CHANGES NOT SAVED - RETRY SAVE"); }
+    u.loadout=std::max(0,prog::g_prof.inventory.active);
+    u.loadout=std::min(u.loadout,std::max(0,(int)prog::g_prof.inventory.loadouts.size()-1));
+    const auto& l=selectedLoadout(u,prog::g_prof.inventory);
+    browse(u,prog::g_prof,l.build[0].weapon);
+    UiLayout layout=uiLayout((float)width,(float)height);
+    u.loadoutPage=u.loadout/layout.loadoutColumns;
+    u.cardPage=u.weapon/layout.cardCapacity();
+    u.focusValue=u.weapon;
+    if (state==ST_PAUSE) { mu.pausePage=2; mu.confirm=0; }
+    else menuGo(4);
+    clearGameplayInput();
+}
+void Game::armoryFocusLost() { armoryUi.cancelTransient(); }
+
+void Game::armoryBack() {
+    using namespace armory;
+    auto& u=armoryUi;
+    if (u.renaming || u.confirm!=A_NONE) { u.cancelTransient(); clearGameplayInput(); return; }
+    if (u.screen==GUNSMITH) {
+        u.screen=COLLECTION; browse(u,prog::g_prof,u.weapon); u.dragging=false;
+        u.focusAction=A_WEAPON; u.focusValue=u.weapon;
+        clearGameplayInput(); return;
+    }
+    u.cancelTransient(); u.initialized=false;
+    if (state==ST_PAUSE) { mu.pausePage=0; mu.row=2; mu.selY=-1; }
+    else { menuGo(u.returnPage); if (u.returnPage==7) { prt.uiTab=0; prt.uiRow=0; } else mu.row=3; }
+    clearGameplayInput();
+}
+
+void Game::arsenalFrame(float dt) {
+    using namespace armory;
+    if (!armoryUi.initialized) armoryOpen();
+    auto& u=armoryUi;
+    auto& p=prog::g_prof;
+    auto& inv=p.inventory;
+    UiLayout l=uiLayout((float)width,(float)height);
+    u.loadout=clampInt(u.loadout,0,std::max(0,(int)inv.loadouts.size()-1));
+    u.loadoutPage=clampInt(u.loadoutPage,0,uiPageCount((int)inv.loadouts.size(),l.loadoutColumns)-1);
+    if (u.noticeT>0) u.noticeT-=dt;
+    POINT pt;
+    if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd,&pt)) { mu.mx=(float)pt.x; mu.my=(float)pt.y; }
+    bool moved=u.mouseX>=0 && (std::fabs(mu.mx-u.mouseX)>.5f || std::fabs(mu.my-u.mouseY)>.5f);
+    u.mouseX=mu.mx; u.mouseY=mu.my;
+    if (pressed[VK_ESCAPE]) { armoryBack(); return; }
+    auto controls=uiControls(u,p,l,g_set.skin);
+    int current=focusIndex(u,controls);
+    auto activate=[&](int action,int value) {
+        bool mutation=false;
+        const char* saved="SAVED - CHANGES APPLY AT NEXT SPAWN";
+        auto choose=[&](int w) { browse(u,p,w); };
+        switch (action) {
+            case A_BACK: armoryBack(); return;
+            case A_CATEGORY: u.category=value; u.cardPage=0; u.screen=COLLECTION; break;
+            case A_FILTER: u.filter=value; u.cardPage=0; break;
+            case A_WEAPON: choose(value); break;
+            case A_EQUIPMENT: u.equipment=value; break;
+            case A_KNIFE: u.equipment=-2; break;
+            case A_OPEN:
+                if (u.equipment!=-1 || !weaponMeta(u.weapon) || weaponMeta(u.weapon)->category==MELEE) break;
+                u.screen=GUNSMITH; u.tab=0; u.slot=OPTIC; setCandidate(u); u.focusAction=A_SLOT; u.focusValue=0; break;
+            case A_SLOT: u.tab=0; u.slot=value; setCandidate(u); break;
+            case A_TAB: u.tab=value; setCandidate(u); break;
+            case A_COSMETIC_KIND: u.cosmeticKind=value; setCandidate(u); break;
+            case A_CANDIDATE: u.candidate=value; break;
+            case A_APPLY:
+                if (!candidateOwned(u,inv)) { showNotice(u,"LOCKED - "+requirement(u,p,u.candidate)); break; }
+                u.draft=uiPreviewConfig(u); u.draftChanged=true;
+                showNotice(u,"DRAFT UPDATED - SAVE AS PRIMARY OR SECONDARY TO KEEP"); break;
+            case A_PRIMARY: case A_SECONDARY: {
+                auto& load=inv.loadouts[u.loadout];
+                if (u.equipment==-2) load.melee=0;
+                else if (u.equipment>=0) {
+                    bool allowed=false;
+                    for (const auto& e:equipmentDefs()) if (e.id==u.equipment && e.loadoutAllowed) allowed=true;
+                    if (!allowed) break;
+                    load.grenade=u.equipment;
+                } else {
+                    std::string why=restriction(u.weapon,g_set.skin);
+                    if (!ownsWeapon(inv,u.weapon)) { showNotice(u,"WEAPON NOT OWNED"); break; }
+                    if (!why.empty()) { showNotice(u,why); break; }
+                    if (weaponMeta(u.weapon)->category==MELEE) load.melee=1;
+                    else {
+                        int slot=action==A_PRIMARY?0:1;
+                        if (load.build[1-slot].weapon==u.weapon) { showNotice(u,"ALREADY IN THE OTHER SLOT - CHOOSE A DIFFERENT WEAPON FIRST"); break; }
+                        load.build[slot]=u.draft;
+                        normalize(load.build[slot],&inv,OWNED);
+                        u.draft=load.build[slot]; u.draftChanged=false;
+                    }
+                }
+                mutation=true; break;
+            }
+            case A_CARD_PAGE: {
+                int n=(int)uiWeaponList(u,inv).size();
+                if (u.filter!=FILTER_LOCKED) {
+                    if (u.category==UI_ALL || u.category==UI_MELEE) ++n;
+                    if (u.category==UI_ALL || u.category==UI_TACTICAL) for (const auto& e:equipmentDefs()) if (e.loadoutAllowed) ++n;
+                }
+                u.cardPage=clampInt(u.cardPage+value,0,uiPageCount(n,l.cardCapacity())-1); break;
+            }
+            case A_OPTION_PAGE: u.optionPage=clampInt(u.optionPage+value,0,uiPageCount((int)options(u).size(),optionCapacity(l))-1); break;
+            case A_LOADOUT:
+                u.loadout=value; choose(selectedLoadout(u,inv).build[0].weapon); u.screen=COLLECTION;
+                u.category=UI_ALL; u.filter=FILTER_ALL; u.cardPage=u.weapon/l.cardCapacity(); break;
+            case A_LOADOUT_PAGE: u.loadoutPage=clampInt(u.loadoutPage+value,0,uiPageCount((int)inv.loadouts.size(),l.loadoutColumns)-1); break;
+            case A_CREATE: case A_DUPLICATE: {
+                int id=action==A_CREATE?createLoadout(inv):duplicateLoadout(inv,u.loadout);
+                if (id<0) { showNotice(u,"LOADOUT STORAGE FULL (12 SLOTS)"); break; }
+                u.loadout=id; u.loadoutPage=id/l.loadoutColumns;
+                choose(inv.loadouts[id].build[0].weapon); mutation=true; break;
+            }
+            case A_RENAME: u.nameDraft=selectedLoadout(u,inv).name; u.renaming=true; u.focusAction=A_NAME_SAVE; u.focusValue=0; break;
+            case A_NAME_KEY: if (u.nameDraft.size()<prog::NAME_MAX) u.nameDraft+=(char)value; break;
+            case A_NAME_BACKSPACE: if (!u.nameDraft.empty()) u.nameDraft.pop_back(); break;
+            case A_NAME_SAVE:
+                if (u.nameDraft.empty()) { showNotice(u,"ENTER A LOADOUT NAME"); break; }
+                renameLoadout(inv,u.loadout,u.nameDraft); u.renaming=false; mutation=true; break;
+            case A_DELETE: case A_RESET: u.confirm=action; u.focusAction=A_CANCEL; u.focusValue=0; break;
+            case A_CONFIRM:
+                if (u.confirm==A_DELETE) deleteLoadout(inv,u.loadout);
+                else if (u.confirm==A_RESET) { std::string name=inv.loadouts[u.loadout].name; inv.loadouts[u.loadout]=defaultLoadout(u.loadout); inv.loadouts[u.loadout].name=name; }
+                else break;
+                u.confirm=A_NONE; u.loadout=std::min(u.loadout,(int)inv.loadouts.size()-1);
+                u.loadoutPage=u.loadout/l.loadoutColumns; choose(inv.loadouts[u.loadout].build[0].weapon); mutation=true; break;
+            case A_CANCEL: u.cancelTransient(); break;
+            case A_ACTIVATE: {
+                const auto& load=selectedLoadout(u,inv);
+                for (const auto& build:load.build) if (!eligible(build.weapon,g_set.skin)) {
+                    showNotice(u,std::string(weaponName(build.weapon))+": "+restriction(build.weapon,g_set.skin)); return;
+                }
+                activateLoadout(inv,u.loadout); mutation=true; saved="LOADOUT ACTIVE - APPLIES AT NEXT SPAWN"; break;
+            }
+            case A_LEGACY: activateLoadout(inv,-1); mutation=true; saved="LEGACY START ACTIVE - SELECT START WEAPON IN MATCH SETUP"; break;
+            case A_EDIT_PRIMARY: case A_EDIT_SECONDARY:
+                choose(selectedLoadout(u,inv).build[action==A_EDIT_PRIMARY?0:1].weapon);
+                u.screen=GUNSMITH; setCandidate(u); break;
+            case A_ZOOM: uiOrbit(u,0,0,value*.1f); break;
+            case A_ORBIT_RESET: u.yaw=1.15f; u.pitch=-.12f; u.zoom=1; break;
+            case A_SAVE_RETRY: save(u,"PROFILE SAVED - CHANGES APPLY AT NEXT SPAWN"); break;
+            case A_PERK: {
+                auto& v=inv.loadouts[u.loadout].perk;
+                int next=(v+1)%(prog::progPerkCount()+1);
+                const auto* perk=prog::progPerk(next);
+                if (perk && p.level()<perk->minLevel) { showNotice(u,std::string(perk->name)+" REQUIRES LEVEL "+std::to_string(perk->minLevel)); break; }
+                v=next; mutation=true; break;
+            }
+            default: break;
+        }
+        if (mutation) save(u,saved);
+        if (!mute) audio.play(SND_UI_CLICK,.4f);
+    };
+    if (u.renaming) {
+        for (int k='A';k<='Z';++k) if (pressed[k]) activate(A_NAME_KEY,k);
+        for (int k='0';k<='9';++k) if (pressed[k]) activate(A_NAME_KEY,k);
+        if (pressed[VK_SPACE]) activate(A_NAME_KEY,' ');
+        if (pressed[VK_OEM_MINUS]) activate(A_NAME_KEY,'-');
+        if (pressed[VK_BACK]) activate(A_NAME_BACKSPACE,0);
+    } else if (u.confirm==A_NONE) {
+        if (u.screen==GUNSMITH) {
+            if (keys['J']) uiOrbit(u,-dt,0); if (keys['L']) uiOrbit(u,dt,0);
+            if (keys['I']) uiOrbit(u,0,-dt); if (keys['K']) uiOrbit(u,0,dt);
+            if (pressed[VK_OEM_PLUS] || pressed[VK_ADD]) activate(A_ZOOM,1);
+            if (pressed[VK_OEM_MINUS] || pressed[VK_SUBTRACT]) activate(A_ZOOM,-1);
+            if (pressed['R']) activate(A_ORBIT_RESET,0);
+        }
+        if (pressed['Q'] || pressed['E']) {
+            int dir=pressed['E']?1:-1;
+            if (u.screen==COLLECTION) activate(A_CATEGORY,((u.category+1+dir+9)%9)-1);
+            else activate(A_TAB,1-u.tab);
+        }
+        if (pressed[VK_PRIOR] || pressed[VK_NEXT]) activate(u.screen==COLLECTION?A_CARD_PAGE:A_OPTION_PAGE,pressed[VK_NEXT]?1:-1);
+        if (pressed['1']) activate(A_PRIMARY,0);
+        if (pressed['2']) activate(A_SECONDARY,1);
+        if (pressed['F']) activate(A_OPEN,0);
+        if (pressed[VK_BACK]) { armoryBack(); return; }
+        if (u.wheel) {
+            if (u.screen==GUNSMITH && l.preview.contains(mu.mx,mu.my)) uiOrbit(u,0,0,u.wheel*.08f);
+            else if (l.loadouts.contains(mu.mx,mu.my)) activate(A_LOADOUT_PAGE,u.wheel>0?-1:1);
+            else activate(u.screen==COLLECTION?A_CARD_PAGE:A_OPTION_PAGE,u.wheel>0?-1:1);
+            u.wheel=0;
+        }
+        if (u.dragging) {
+            if (!keys[VK_LBUTTON]) u.dragging=false;
+            else { uiOrbit(u,(mu.mx-u.dragX)*.009f,(mu.my-u.dragY)*.009f); u.dragX=mu.mx; u.dragY=mu.my; }
+        }
+        if (u.screen==GUNSMITH && pressed[VK_LBUTTON] && l.preview.contains(mu.mx,mu.my)) {
+            u.dragging=true; u.dragX=mu.mx; u.dragY=mu.my;
+        }
+    }
+    // Shortcuts can change pages or open an editor before this frame's directional input.
+    controls=uiControls(u,p,l,g_set.skin);
+    current=focusIndex(u,controls);
+    int dx=pressed[VK_RIGHT]?1:pressed[VK_LEFT]?-1:0, dy=pressed[VK_DOWN]?1:pressed[VK_UP]?-1:0;
+    if (dx || dy) {
+        current=uiNavigate(controls,current,dx,dy);
+        if (current>=0) {
+            focus(u,controls[current]);
+            if (controls[current].action==A_CANDIDATE) u.candidate=controls[current].value;
+            if (controls[current].action==A_WEAPON) browse(u,p,controls[current].value);
+        }
+    }
+    if (pressed[VK_TAB] && !controls.empty()) { current=(current+(keys[VK_SHIFT]?-1:1)+(int)controls.size())%(int)controls.size(); focus(u,controls[current]); }
+    if (pressed[VK_RETURN] && current>=0) {
+        const auto& control=controls[current];
+        if (control.enabled) activate(control.action,control.value);
+        else showNotice(u,control.action==A_APPLY?"LOCKED - "+requirement(u,p,u.candidate):"UNAVAILABLE - CHECK WEAPON RESTRICTIONS");
+        return;
+    }
+    if (!u.dragging) for (const auto& control:controls) if (control.rect.contains(mu.mx,mu.my)) {
+        if (moved) { focus(u,control); if (control.action==A_CANDIDATE) u.candidate=control.value; }
+        if (clicked || pressed[VK_LBUTTON]) {
+            focus(u,control);
+            if (control.enabled) activate(control.action,control.value);
+            else showNotice(u,control.action==A_APPLY?"LOCKED - "+requirement(u,p,u.candidate):"UNAVAILABLE - CHECK WEAPON RESTRICTIONS");
+        }
+        break;
+    }
+}
+
+void Game::arsenalDraw() {
+    using namespace armory;
+    auto& u=armoryUi;
+    const auto& p=prog::g_prof;
+    const auto& inv=p.inventory;
+    const auto& load=selectedLoadout(u,inv);
+    UiLayout l=uiLayout((float)width,(float)height);
+    float s=l.scale;
+    bakeWeaponIcons();
+    hud.rect(0,0,(float)width,(float)height,Vec4(.019f,.028f,.026f,1));
+    text(hud,fontBig,l.header.x,l.header.y,l.header.w-260*s,.49f*s,ink,u.screen==GUNSMITH?"GUNSMITH":"ARMORY");
+    std::string status=std::string("LEVEL ")+std::to_string(p.level())+"  /  "+std::to_string(p.xp)+" XP    |    ";
+    status+=activeLoadout(inv)?"ACTIVE: "+activeLoadout(inv)->name:"LEGACY START ACTIVE";
+    if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2) status+=" / WWII USES FACTION ARSENAL";
+    else if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_EVOLUTION) status+=" / EVOLUTION USES LADDER";
+    else if (gameMode==MODE_EXTRACTION) status+=" / EXTRACTION SUPPLY RULES APPLY";
+    else if (gameMode==MODE_ZOMBIE) status+=" / ZOMBIE STARTS ON SECONDARY";
+    text(hud,fontSmall,l.header.x,l.header.y+41*s,l.header.w,.45f*s,dim,status);
+    hud.rect(l.header.x,l.header.bottom(),l.header.w,1,Vec4(.21f,.28f,.25f,1));
+    auto icon=[&](int w,UiRect r,float opacity=1.f) {
+        if (texWeaponIcon && w>=0 && w<WEAPON_COUNT) {
+            float h=std::min(r.h,r.w*.5f), iw=h*2;
+            hud.setTextureRGBA(texWeaponIcon);
+            hud.rectTex(r.x+(r.w-iw)*.5f,r.y+(r.h-h)*.5f,iw,h,weaponIconUV[w][0],weaponIconUV[w][1],weaponIconUV[w][2],weaponIconUV[w][3],Vec4(1,1,1,opacity));
+            hud.setTexture(hud.whiteTex);
+        }
+    };
+    auto controls=uiControls(u,p,l,g_set.skin);
+    int current=focusIndex(u,controls);
+    if (!u.renaming && u.confirm==A_NONE) {
+        hud.rect(l.details.x,l.details.y,l.details.w,l.details.h,panel);
+        float x=l.details.x+12*s, w=l.details.w-24*s, y=l.details.y+12*s;
+        std::string title=u.equipment==-2?"COMBAT KNIFE":u.equipment>=0?grenadeName(u.equipment):weaponName(u.weapon);
+        text(hud,fontSmall,x,y,w,.62f*s,ink,title); y+=26*s;
+        std::string why=u.equipment==-1?restriction(u.weapon,g_set.skin):"";
+        std::string owned=u.equipment==-1?(ownsWeapon(inv,u.weapon)?"OWNED":"NOT OWNED"):"AVAILABLE";
+        text(hud,fontSmall,x,y,w,.42f*s,why.empty()?green:amber,why.empty()?owned:why); y+=22*s;
+        if (u.equipment==-1) {
+            text(hud,fontSmall,x,y,w,.43f*s,dim,"WEAPON XP  "+std::to_string(p.wxp[u.weapon])); y+=27*s;
+            if (u.screen==COLLECTION) {
+                icon(u.weapon,{x,y,w,80*s}); y+=89*s;
+                auto stats=resolve(u.draft);
+                char b[160];
+                snprintf(b,sizeof b,"DAMAGE %.1f   /   %.0f RPM",stats.damage,stats.rpm);
+                text(hud,fontSmall,x,y,w,.45f*s,ink,b); y+=24*s;
+                snprintf(b,sizeof b,"RANGE %.0f M   /   %d ROUNDS",stats.range,stats.magazine);
+                text(hud,fontSmall,x,y,w,.45f*s,dim,b); y+=28*s;
+                text(hud,fontSmall,x,y,w,.43f*s,dim,std::string("SKIN  ")+prog::camoName(u.draft.skin)); y+=25*s;
+                std::string eq=load.build[0].weapon==u.weapon?"PRIMARY IN THIS LOADOUT":load.build[1].weapon==u.weapon?"SECONDARY IN THIS LOADOUT":u.weapon==4&&load.melee==1?"MELEE IN THIS LOADOUT":"SELECTED FOR INSPECTION";
+                text(hud,fontSmall,x,y,w,.42f*s,green,eq);
+            } else {
+                auto before=resolve(u.draft), after=resolve(uiPreviewConfig(u));
+                text(hud,fontSmall,x,y,w,.39f*s,dim,"STAT / DRAFT > CANDIDATE (DELTA)"); y+=23*s;
+                auto stat=[&](const char* name,float a,float b,const char* unit,int decimals,bool higher) {
+                    char value[100];
+                    if (std::fabs(a-b)<.0005f) snprintf(value,sizeof value,"%.*f %s",decimals,b,unit);
+                    else snprintf(value,sizeof value,"%.*f > %.*f %s (%+.*f)",decimals,a,decimals,b,unit,decimals,b-a);
+                    text(hud,fontSmall,x,y,w*.34f,.39f*s,dim,name);
+                    Vec4 col=std::fabs(a-b)<.0005f?ink:((b>a)==higher?green:red);
+                    text(hud,fontSmall,x+w*.35f,y,w*.65f,.40f*s,col,value); y+=22*s;
+                };
+                stat("DAMAGE",before.damage,after.damage,"HP",1,true);
+                stat("FIRE RATE",before.rpm,after.rpm,"RPM",0,true);
+                stat("RANGE",before.range,after.range,"M",1,true);
+                stat("HIP SPREAD",std::max(.05f,rad2deg(before.spreadHip)),std::max(.05f,rad2deg(after.spreadHip)),"DEG",2,false);
+                stat("ADS SPREAD",std::max(.05f,rad2deg(before.spreadAds)),std::max(.05f,rad2deg(after.spreadAds)),"DEG",2,false);
+                stat("RECOIL",before.recoil,after.recoil,"X",2,false);
+                stat("MOVE",before.move,after.move,"X",2,true);
+                stat("ADS TIME",before.ads*1000,after.ads*1000,"MS",0,false);
+                stat("MAGAZINE",(float)before.magazine,(float)after.magazine,"RDS",0,true);
+                stat("EMPTY RLD",weaponBuildReloadDuration(u.draft),weaponBuildReloadDuration(uiPreviewConfig(u)),"S",2,false);
+            }
+        } else {
+            wrapped(hud,fontSmall,{x,y+10*s,w,110*s},.48f*s,dim,u.equipment==-2?"Always available. Saved independently from primary and secondary weapons.":"Select the grenade carried by this loadout. Grenade supplies and mode rules apply when you spawn.");
+            std::string selected=u.equipment==-2?(load.melee==0?"MELEE SELECTED":""):load.grenade==u.equipment?"TACTICAL SELECTED":"";
+            text(hud,fontSmall,x,y+142*s,w,.45f*s,green,selected);
+        }
+        if (u.screen==GUNSMITH) {
+            hud.rect(l.preview.x,l.preview.y,l.preview.w,l.preview.h,Vec4(.065f,.09f,.082f,1));
+            // Preview renderer receives only this value snapshot; no live weapon or ammo is changed.
+            WeaponConfig config=uiPreviewConfig(u);
+            hud.flush();
+            GLuint preview=armoryPreviewTexture(*this,config,u.yaw,u.pitch,u.zoom,(int)l.preview.w,(int)l.preview.h);
+            if (preview) {
+                hud.setTextureRGBA(preview);
+                hud.rectTex(l.preview.x,l.preview.y,l.preview.w,l.preview.h,0,1,1,0,Vec4(1,1,1,1));
+                hud.setTexture(hud.whiteTex);
+            } else {
+                icon(u.weapon,l.preview);
+                text(hud,fontSmall,l.preview.x+10*s,l.preview.bottom()-25*s,l.preview.w-20*s,.40f*s,amber,"3D PREVIEW UNAVAILABLE - WEAPON THUMBNAIL");
+            }
+            if (u.tab==0) {
+                const auto* a=attachmentDef(u.candidate);
+                std::string desc=a?a->description:"ORIGINAL WEAPON PART";
+                if (u.slot==AMMUNITION || (u.slot==MAGAZINE && reloadProfile(u.weapon).magKind!=0)) desc+=" / INTERNAL MODIFICATION";
+                text(hud,fontSmall,l.content.x,l.preview.bottom()+15*s,l.content.w-162*s,.41f*s,dim,desc);
+            } else {
+                text(hud,fontSmall,l.preview.x+10*s,l.preview.bottom()-24*s,l.preview.w-20*s,.41f*s,dim,"COSMETICS DO NOT CHANGE STATS / STICKER DECALS NOT SUPPORTED");
+            }
+            text(hud,fontSmall,l.preview.x+10*s,l.preview.y+10*s,l.preview.w-20*s,.40f*s,dim,u.draftChanged?"UNSAVED BUILD DRAFT":"SAVED BUILD / INSPECTION");
+            text(hud,fontSmall,l.rail.x,l.rail.y+360*s,l.rail.w,.39f*s,dim,"DRAG TO ROTATE");
+            text(hud,fontSmall,l.rail.x,l.rail.y+382*s,l.rail.w,.39f*s,dim,"WHEEL TO ZOOM");
+        } else {
+            auto weapons=uiWeaponList(u,inv);
+            bool equipmentVisible=u.filter!=FILTER_LOCKED && (u.category==UI_ALL || u.category==UI_MELEE || u.category==UI_TACTICAL);
+            if (weapons.empty() && !equipmentVisible) {
+                wrapped(hud,fontSmall,{l.content.x+24*s,l.content.y+110*s,l.content.w-48*s,90*s},.58f*s,ink,"NO WEAPONS MATCH THIS FILTER");
+                wrapped(hud,fontSmall,{l.content.x+24*s,l.content.y+200*s,l.content.w-48*s,100*s},.47f*s,dim,u.filter==FILTER_LOCKED?"Existing weapons remain available. Attachment and cosmetic requirements are shown in Gunsmith.":"Select ALL or choose another category.");
+            }
+            text(hud,fontSmall,l.content.x+98*s,l.content.bottom()-26*s,l.content.w-196*s,.42f*s,dim,"PAGE "+std::to_string(u.cardPage+1)+" / ARROWS OR MOUSE WHEEL");
+        }
+        text(hud,fontSmall,l.loadouts.x,l.loadouts.y-3*s,l.loadouts.w,.41f*s,dim,"LOADOUTS  /  "+load.name+"    |    "+grenadeName(load.grenade)+"    |    "+(load.melee?"KATANA":"COMBAT KNIFE"));
+    } else {
+        hud.rect(l.modal.x,l.modal.y,l.modal.w,l.modal.h,panel);
+        border(hud,l.modal,amber);
+        text(hud,fontBig,l.modal.x+24*s,l.modal.y+18*s,l.modal.w-48*s,.42f*s,ink,u.renaming?"RENAME LOADOUT":u.confirm==A_DELETE?"DELETE LOADOUT?":"RESET LOADOUT?");
+        if (u.renaming) {
+            hud.rect(l.modal.x+24*s,l.modal.y+77*s,l.modal.w-48*s,38*s,Vec4(.025f,.04f,.035f,1));
+            text(hud,fontSmall,l.modal.x+36*s,l.modal.y+84*s,l.modal.w-72*s,.62f*s,ink,u.nameDraft+"_");
+            text(hud,fontSmall,l.modal.x+24*s,l.modal.bottom()-108*s,l.modal.w-48*s,.4f*s,dim,"12 CHARACTERS / TYPE OR USE THE ON-SCREEN KEYS");
+        } else {
+            wrapped(hud,fontSmall,{l.modal.x+24*s,l.modal.y+78*s,l.modal.w-48*s,70*s},.52f*s,dim,u.confirm==A_DELETE?"Remove "+load.name+"? The last remaining loadout is reset instead.":"Restore the default build for "+load.name+"? Its name is kept.");
+        }
+    }
+    for (int index=0;index<(int)controls.size();++index) {
+        const auto& c=controls[index]; const auto& r=c.rect;
+        bool focused=index==current, card=c.action==A_WEAPON || c.action==A_EQUIPMENT || c.action==A_KNIFE;
+        Vec4 bg=c.selected?Vec4(.23f,.20f,.13f,1):focused?Vec4(.14f,.19f,.16f,1):Vec4(.075f,.10f,.089f,1);
+        hud.rect(r.x,r.y,r.w,r.h,bg);
+        if (c.selected || focused) border(hud,r,focused?ink:amber);
+        if (card) {
+            bool weapon=c.action==A_WEAPON;
+            std::string category=weapon?categories[uiCategory(*weaponMeta(c.value))]:c.action==A_KNIFE?"MELEE":"TACTICAL";
+            text(hud,fontSmall,r.x+10*s,r.y+8*s,r.w-20*s,.37f*s,dim,category+" / PLAYER LV "+std::to_string(p.level()));
+            if (weapon) icon(c.value,{r.x+10*s,r.y+23*s,r.w-20*s,r.h-96*s});
+            else if (c.action==A_KNIFE) {
+                // The knife is a quick-melee action, not a catalog firearm with a fabricated model.
+                text(hud,fontSmall,r.x+12*s,r.y+43*s,r.w-24*s,.68f*s,ink,"QUICK MELEE");
+            } else text(hud,fontSmall,r.x+12*s,r.y+43*s,r.w-24*s,.72f*s,ink,grenadeName(c.value));
+            text(hud,fontSmall,r.x+10*s,r.bottom()-73*s,r.w-20*s,.50f*s,ink,c.label);
+            std::string status;
+            if (weapon) {
+                status=ownsWeapon(inv,c.value)?"OWNED":"NOT OWNED";
+                if (load.build[0].weapon==c.value) status+=" / PRIMARY";
+                else if (load.build[1].weapon==c.value) status+=" / SECONDARY";
+                text(hud,fontSmall,r.x+10*s,r.bottom()-51*s,r.w-20*s,.37f*s,green,status+" / XP "+std::to_string(p.wxp[c.value]));
+                int skin=p.camo[c.value];
+                for (const auto& build:load.build) if (build.weapon==c.value) skin=build.skin;
+                text(hud,fontSmall,r.x+10*s,r.bottom()-33*s,r.w-20*s,.37f*s,dim,std::string("SKIN ")+prog::camoName(skin));
+                std::string why=restriction(c.value,g_set.skin);
+                if (!why.empty()) text(hud,fontSmall,r.x+10*s,r.bottom()-16*s,r.w-20*s,.34f*s,amber,why);
+            } else text(hud,fontSmall,r.x+10*s,r.bottom()-47*s,r.w-20*s,.40f*s,green,"AVAILABLE / LOADOUT EQUIPMENT");
+        } else if (c.action==A_LOADOUT) {
+            const auto& v=inv.loadouts[c.value];
+            text(hud,fontSmall,r.x+10*s,r.y+6*s,r.w-20*s,.47f*s,ink,c.label);
+            text(hud,fontSmall,r.x+10*s,r.y+27*s,r.w-20*s,.37f*s,dim,std::string(weaponName(v.build[0].weapon))+" / "+weaponName(v.build[1].weapon));
+            text(hud,fontSmall,r.x+10*s,r.y+45*s,r.w-20*s,.36f*s,c.value==inv.active?green:dim,c.detail);
+        } else {
+            float fs=(c.action==A_SLOT || c.action==A_CANDIDATE)?.44f:.43f;
+            float y=r.y+(r.h-30*fs*s)*.5f;
+            if (!c.detail.empty()) y=r.y+5*s;
+            text(hud,fontSmall,r.x+8*s,y,r.w-16*s,fs*s,c.enabled?(c.selected?amber:ink):dim,c.label);
+            if (!c.detail.empty()) text(hud,fontSmall,r.x+8*s,r.y+24*s,r.w-16*s,.34f*s,c.detail.find("XP")!=std::string::npos || c.detail.find("LEVEL")!=std::string::npos?amber:dim,c.detail);
+        }
+    }
+    std::string hint=u.screen==GUNSMITH?"ARROWS SELECT / ENTER USE / 1-2 SAVE / Q-E TABS / I-J-K-L ROTATE / +/- ZOOM / R RESET / ESC CANCEL DRAFT":"ARROWS SELECT / ENTER USE / Q-E CATEGORY / PGUP-PGDN PAGE / F GUNSMITH / 1-2 SAVE / ESC BACK";
+    if (u.renaming) hint="ENTER USE FOCUSED KEY / SAVE NAME TO COMMIT / ESC CANCELS";
+    text(hud,fontSmall,l.help.x,l.help.y,l.help.w,.37f*s,dim,hint);
+    if (u.noticeT>0 || u.saveFailed) {
+        float y=l.header.y+42*s;
+        hud.rect(l.header.x,y,l.header.w,24*s,Vec4(.019f,.028f,.026f,1));
+        text(hud,fontSmall,l.header.x,y,l.header.w,.44f*s,u.saveFailed?red:amber,u.notice);
+    }
+}

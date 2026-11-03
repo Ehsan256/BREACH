@@ -347,12 +347,14 @@ int runPvpTests(Game& g) {
         std::string ps = pvpEncodeSpawn(3, sp(12.5f, -7.25f, 1.5f), 2.0f);
         int id = 0; PvpSpawn q; float pr = 0;
         report("PS spawn round trip", pvpDecodeSpawn(ps.c_str(), id, q, pr) && id == 3 && std::fabs(q.pos.x - 12.5f) < 0.01f && std::fabs(q.pos.z + 7.25f) < 0.01f && std::fabs(pr - 2.0f) < 0.01f, ps.c_str());
-        std::string pk = pvpEncodeKill(2, 5, true);
-        int k = 0, v = 0; bool h = false;
-        report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h) && k == 2 && v == 5 && h && !pvpDecodeKill("PK 1", k, v, h), pk.c_str());
+        std::string pk = pvpEncodeKill(2, 5, true, 42, 7, true, 6);
+        int k = 0, v = 0, ep = 0, event = 0, weapon = -1; bool h = false, credited = false;
+        report("PK kill round trip", pvpDecodeKill(pk.c_str(), k, v, h, &ep, &event, &credited, &weapon) &&
+            k == 2 && v == 5 && h && ep == 42 && event == 7 && credited && weapon == 6 &&
+            !pvpDecodeKill("PK 1", k, v, h, &ep, &event, &credited, &weapon), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 19 (air-support life tokens; older peers refused)", NET_PROTO == 19);
+        report("NET_PROTO is 20 (weapon-build and hit life tokens; older peers refused)", NET_PROTO == 20);
     }
 
     // ---- real engine line of sight (map 0 geometry)

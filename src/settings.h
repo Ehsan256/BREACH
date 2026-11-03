@@ -42,7 +42,7 @@ struct Settings {
     bool showDamageNumbers = true;  // read by the hit-feedback code
     bool autoUpgrade = false;       // wave modes: level the held weapon automatically whenever the points allow (upgrade.cpp)
     bool autoReload = true;         // start a reload automatically when the magazine runs dry
-    int primary = -1;               // ARSENAL: weapon you deploy with (0..13), -1 = default; --weapon N overrides it for one run
+    int primary = -1;               // Legacy start weapon; used when no Armory loadout is active. -1 = default.
     // character
     int skin = 0;                   // Ghost, Captain Price, Soap, Farah
 };
@@ -115,11 +115,10 @@ struct MenuRow {
 struct MenuUi {
     bool operatorChoosing = false;
     int operatorChoice = 0;
-    int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY (solo setup), 2 MULTIPLAYER, 3 SETTINGS
-    int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS
+    int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY, 2 MULTIPLAYER, 3 SETTINGS, 4 ARMORY, 7 PROFILE
+    int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS, 2 ARMORY
     int row = 0;                    // selected row (-1 = tab bar on the settings page)
     int tab = 0;                    // settings tab: 0 CONTROLS, 1 AUDIO, 2 VIDEO, 3 GAMEPLAY
-    int arsSel = 0;                 // ARSENAL page: highlighted weapon
     int rowMem[5] = {0, 0, 0, 0, 0};   // remembered row per page when going back
     bool capturing = false;         // waiting for a key to bind
     int capRow = -1;

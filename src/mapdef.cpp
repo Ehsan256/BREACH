@@ -1,5 +1,6 @@
 // MapDef registry, geometry-manifest builder, mirror helpers and the TEST_GREYBOX map.
 #include "level_kit.h"
+#include "level_audit.h"
 #include "mapdef.h"
 #include "level_shipment.h"
 #include "level_sirocco.h"
@@ -224,6 +225,7 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
     GeoBuildResult res;
     g_vols.clear();
     for (const GeoItem& it : items) {
+        if(g_manifestAuditHook)g_manifestAuditHook(it);
         size_t before = k.col.size();
         const float yawR = it.yawDeg * DEG;
         const Vec3 d = dirOf(it.yawDeg);
@@ -260,11 +262,15 @@ GeoBuildResult buildManifest(LevelKit& k, const std::vector<GeoItem>& items) {
         case GK_WINDOW: {
             float w = it.dim.x, h = it.dim.y, t = it.dim.z;
             Vec3 c = it.pos + Vec3(0, h * 0.5f, 0);
-            k.box(MAT_WHITE, c, alongX ? Vec3(w, h, 0.05f) : Vec3(0.05f, h, w), it.color, (it.flags & GF_COLLIDE) != 0, 1.0f);   // glass pane
+            // Unflagged windows are open frames; the opaque world shader cannot draw clear glass.
+            if(it.flags & GF_BLOCK_BULLETS) {
+                k.boxM(MAT_WHITE,matTY(c,e),Vec3(w,h,.05f),it.color,1.f);
+                if(it.flags & GF_COLLIDE){k.colYaw(c,Vec3(w,h,.05f),e);k.col.back().mat=MAT_WHITE;}
+            }
             Vec3 fc(0.35f, 0.36f, 0.38f);
-            k.box(MAT_METAL, it.pos + Vec3(0, 0.04f, 0), alongX ? Vec3(w + 0.1f, 0.08f, t) : Vec3(t, 0.08f, w + 0.1f), fc, false, 1.0f);
-            k.box(MAT_METAL, it.pos + Vec3(0, h - 0.04f, 0), alongX ? Vec3(w + 0.1f, 0.08f, t) : Vec3(t, 0.08f, w + 0.1f), fc, false, 1.0f);
-            for (int s = -1; s <= 1; s += 2) k.box(MAT_METAL, it.pos + d * (s * (w * 0.5f)) + Vec3(0, h * 0.5f, 0), alongX ? Vec3(0.08f, h, t) : Vec3(t, h, 0.08f), fc, false, 1.0f);
+            k.boxM(MAT_METAL,matTY(it.pos+Vec3(0,.04f,0),e),Vec3(w+.1f,.08f,t),fc,1.f);
+            k.boxM(MAT_METAL,matTY(it.pos+Vec3(0,h-.04f,0),e),Vec3(w+.1f,.08f,t),fc,1.f);
+            for(int s:{-1,1})k.boxM(MAT_METAL,matTY(c+d*(s*w*.5f),e),Vec3(.08f,h,t),fc,1.f);
             break;
         }
         case GK_STAIRS:

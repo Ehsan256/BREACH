@@ -1,0 +1,197 @@
+#include "armory.h"
+#include "progression.h"
+#include "game.h"
+#include <cstdarg>
+#include <cstdlib>
+#include <cstdio>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+
+void logLine(const char* fmt, ...);
+
+namespace {
+int passed, failed;
+void check(bool ok, const char* name) {
+    if (ok) ++passed; else ++failed;
+    logLine("[armorytest] %s %s", ok ? "PASS" : "FAIL", name);
+}
+bool approx(float a, float b) { return std::fabs(a - b) < .0001f; }
+std::string checksum(std::string body) {
+    unsigned h = 2166136261u;
+    for (unsigned char c : body) { h ^= c; h *= 16777619u; }
+    char b[32]; snprintf(b, sizeof b, "crc %08x\n", h); return body + b;
+}
+std::string bodyOf(const std::string& s) { return s.substr(0, s.rfind("crc ")); }
+std::string legacy(const prog::Profile& p) {
+    std::string s = prog::serialize(p);
+    s = s.substr(0, s.find("armory "));
+    s.replace(0, s.find('\n'), "BREACHPROF 1");
+    return checksum(s);
+}
+void write(const std::string& p, const std::string& s) { std::ofstream f(p, std::ios::binary); f.write(s.data(), s.size()); }
+std::string read(const std::string& p) { std::ifstream f(p, std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); }
+void removeFiles(const std::string& p) {
+    for (const char* suffix : {"", ".bak", ".v1.bak", ".corrupt", ".tmp"}) DeleteFileA((p + suffix).c_str());
+}
+}
+
+int runArmoryTests() {
+    using namespace armory;
+    using prog::Profile;
+    passed = failed = 0;
+    logLine("[armorytest] ---- begin ----");
+    {
+        Profile p;
+        check(p.inventory.loadouts.size() == INITIAL_LOADOUTS && p.inventory.active == -1, "three fresh loadouts preserve Arsenal deployment");
+        bool access = weaponDefs().size() == WEAPON_COUNT;
+        for (int w = 0; w < WEAPON_COUNT; w++) access &= ownsWeapon(p.inventory, w) && std::string(weaponName(w)) == WEAPONS[w].name;
+        check(access, "all twenty weapon IDs retain access and use existing names");
+        check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && !weaponMeta(20), "explicit metadata covers melee, launcher and WWII");
+        check(eligible(0, 3) && eligible(10, 0) && !eligible(10, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
+        bool unsupported = true;
+        for (int w : {4, 6, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)
+            unsupported &= !slotSupported(w, slot) && compatible(w, slot, 0);
+        check(unsupported, "melee, launcher and WWII reject unsupported slots but retain stock");
+        check(equipmentDefs().size() == GT_COUNT && !equipmentDefs()[GT_DRONE].loadoutAllowed && !equipmentDefs()[GT_AIR].loadoutAllowed, "equipment remains a separate catalog with loadout rules");
+    }
+    {
+        Profile p; auto& inv = p.inventory;
+        inv.weapons[8] = false;
+        check(grantAttachment(inv, 8, LONG_BARREL) && grantSkin(inv, 8, 11) && grantCharm(inv, 7) && grantSticker(inv, 7), "explicit item grants accept an unowned base weapon");
+        check(!ownsWeapon(inv, 8) && ownsAttachment(inv, 8, LONG_BARREL) && ownsSkin(inv, 8, 11) && ownsCharm(inv, 7), "ownership is independent across item types");
+        check(grantAttachment(inv, 4, SUPPRESSOR) && ownsAttachment(inv, 4, SUPPRESSOR) && !compatible(4, MUZZLE, SUPPRESSOR), "ownership and compatibility are independent");
+        check(!grantAttachment(inv, 0, 999) && !grantSkin(inv, -1, 1) && !grantCharm(inv, 8) && !grantSticker(inv, 8), "unknown grants rejected");
+        check(!ownsAttachment(inv, 0, FOREGRIP), "grip initially locked");
+        p.wxp[0] = 199; refreshUnlocks(p); check(!ownsAttachment(inv, 0, FOREGRIP), "grip remains locked below 200 XP");
+        p.wxp[0] = 200; refreshUnlocks(p); check(ownsAttachment(inv, 0, FOREGRIP), "legacy grip threshold retained");
+        p.wxp[8] = 400; refreshUnlocks(p);
+        check(ownsAttachment(inv, 8, RED_DOT) && !ownsAttachment(inv, 8, ACOG) && !ownsWeapon(inv, 8), "optic XP grants do not grant the weapon");
+        p.wxp[0] = 600; refreshUnlocks(p);
+        check(ownsAttachment(inv, 0, SUPPRESSOR) && !ownsAttachment(inv, 1, SUPPRESSOR), "suppressor unlock is per-weapon at 600 XP");
+        p.wxp[0] = 0; p.wxp[8] = 0; refreshUnlocks(p);
+        check(ownsAttachment(inv, 0, SUPPRESSOR) && ownsSkin(inv, 8, 11) && ownsCharm(inv, 7), "refresh never revokes earned or explicit grants");
+        WeaponConfig c; c.weapon = 0; c.attachments[BARREL] = LONG_BARREL;
+        auto compatibleOnly = c;
+        check(normalize(compatibleOnly) == 0, "gameplay compatibility-only normalization ignores local ownership");
+        check(normalize(c, &inv, OWNED) == 1 && c.attachments[BARREL] == 0, "owned normalization removes locked selections");
+        c.attachments[OPTIC] = EXTENDED_MAG; c.attachments[MUZZLE] = 999; c.skin = 99; c.charm = -20; c.stickers[1] = 999;
+        check(normalize(c) == 5 && normalize(c) == 0, "wrong-slot, unknown and out-of-range selections normalize idempotently");
+        c.weapon = -99; c.attachments[BARREL] = LONG_BARREL;
+        check(normalize(c) > 0 && c.weapon == 0 && c.attachments[BARREL] == 0, "unknown weapon falls back to a clean stock build");
+        Inventory empty; empty.weapons.fill(false); empty.weapons[9] = true;
+        c.weapon = -99; normalize(c, &empty, COMPATIBILITY_ONLY);
+        check(c.weapon == 0, "compatibility-only fallback does not consult account ownership");
+        Loadout l; l.build[0].weapon = 4; l.build[1].weapon = 4; l.melee = 9; l.grenade = GT_DRONE;
+        check(normalize(l, p) > 0 && l.build[0].weapon != l.build[1].weapon && l.build[0].weapon != 4 && l.melee == 0 && l.grenade == GT_FRAG, "loadouts repair melee-in-gun-slot, duplicates and transient equipment");
+        prog::sanitize(p);
+        Profile q; check(prog::parse(prog::serialize(p), q) && !ownsWeapon(q.inventory, 8) && ownsAttachment(q.inventory, 8, LONG_BARREL) && ownsSkin(q.inventory, 8, 11) && ownsAttachment(q.inventory, 4, SUPPRESSOR), "independent grants survive profile round trip");
+    }
+    {
+        bool stock = true;
+        for (int w = 0; w < WEAPON_COUNT; w++) {
+            WeaponConfig c; c.weapon = w;
+            const auto r = resolve(c); const auto d = resolveWeapon(c); const auto& base = WEAPONS[w];
+            stock &= r.magazine == base.magSize && approx(r.damage, base.damage) && approx(r.rpm, base.rpm) && approx(r.reload, base.reloadTime) &&
+                approx(r.range, base.range) && approx(r.spreadHip, base.spreadHip) && approx(r.recoil, base.recoil) && approx(r.ads, weaponAdsSettleTime(w)) &&
+                approx(r.sprintDelay, sprintFireDelay(w)) && approx(r.move, 1) && approx(r.noise, 1) && approx(d.headMul, base.headMul) && d.pellets == base.pellets;
+        }
+        check(stock, "stock builds borrow real base balance and handling for every weapon");
+        WeaponConfig c; c.attachments[BARREL] = LONG_BARREL; c.attachments[MAGAZINE] = EXTENDED_MAG;
+        auto r = resolve(c);
+        check(r.range > WEAPONS[0].range && r.ads > weaponAdsSettleTime(0) && r.magazine == 42 && r.reload > WEAPONS[0].reloadTime && r.move < 1, "long barrel and extended magazine apply benefits and costs");
+        auto before = resolveWeapon(c);
+        c.skin = 11; c.charm = 7; c.stickers = {1, 2, 3, 4};
+        auto cosmetic = resolve(c); auto after = resolveWeapon(c);
+        check(approx(cosmetic.damage, r.damage) && approx(cosmetic.ads, r.ads) && approx(cosmetic.range, r.range) && cosmetic.magazine == r.magazine && approx(after.spreadHip, before.spreadHip), "cosmetics never influence effective stats");
+        c = WeaponConfig(); c.attachments[BARREL] = COMPACT_BARREL; c.attachments[STOCK] = LIGHTWEIGHT_STOCK; c.attachments[AMMUNITION] = SOFT_POINT_AMMO;
+        r = resolve(c);
+        check(r.damage > WEAPONS[0].damage && r.range < WEAPONS[0].range && r.ads < weaponAdsSettleTime(0) && r.sprintDelay < sprintFireDelay(0) && r.recoil > WEAPONS[0].recoil && r.move > 1, "compact, lightweight and soft-point build has functional tradeoffs");
+        c = WeaponConfig(); c.attachments[STOCK] = STABLE_STOCK; c.attachments[AMMUNITION] = HIGH_VELOCITY_AMMO; c.attachments[MAGAZINE] = QUICK_MAG;
+        r = resolve(c);
+        check(r.recoil < WEAPONS[0].recoil && r.rpm < WEAPONS[0].rpm && r.range > WEAPONS[0].range && r.magazine == 24 && r.reload < WEAPONS[0].reloadTime, "stable stock, high velocity and quick magazine affect actual values");
+        c = fromLegacy(0, OPT_IRON, true, true);
+        r = resolve(c);
+        check(r.optic == OPT_IRON && r.suppressed && approx(r.damage, WEAPONS[0].damage * SUPPRESSOR_DMG_MUL) && approx(r.recoil, WEAPONS[0].recoil * RECOIL_GRIP_MUL) && approx(r.noise, .5f), "legacy optic, suppressor and grip resolve without balance drift");
+    }
+    {
+        Inventory i;
+        i.loadouts[1].build[0].attachments[BARREL] = LONG_BARREL;
+        i.loadouts[1].build[0].stickers[3] = 7;
+        activateLoadout(i, 1);
+        int n = duplicateLoadout(i, 1);
+        check(n == 3 && i.loadouts[n].build[0].attachments[BARREL] == LONG_BARREL && i.loadouts[n].build[0].stickers[3] == 7 && i.active == 1, "duplicate copies complete builds without changing activation");
+        check(renameLoadout(i, n, "  test!! name ") && i.loadouts[n].name == "TEST NAME" && !renameLoadout(i, -1, "X"), "rename sanitizes and bounds-checks");
+        deleteLoadout(i, 0);
+        check(i.active == 0 && i.loadouts[0].build[0].attachments[BARREL] == LONG_BARREL, "deleting earlier slot keeps the active build selected");
+        check(createLoadout(i, "NEW") == 3 && !activateLoadout(i, 999) && i.active == 0, "create and invalid activate are safe");
+        while (createLoadout(i) >= 0) {}
+        check(i.loadouts.size() == MAX_LOADOUTS && duplicateLoadout(i, 0) == -1, "loadout cap is enforced");
+        while (i.loadouts.size() > 1) deleteLoadout(i, 0);
+        check(deleteLoadout(i, 0) && i.loadouts.size() == 1 && i.loadouts[0].build[0].attachments[BARREL] == 0 && activeLoadout(i), "deleting last loadout resets it to a playable default");
+        check(activateLoadout(i, -1) && !activeLoadout(i) && !deleteLoadout(i, -1), "Arsenal activation sentinel and invalid delete are safe");
+    }
+    {
+        Profile p;
+        p.xp = prog::xpForLevel(35); p.charm = 3; p.wxp[0] = 5000; p.camo[0] = 7; p.activeClass = 4;
+        for (int n = 0; n < prog::CLASS_SLOTS; n++) {
+            p.cls[n] = prog::classDefault(n); p.cls[n].used = true; p.cls[n].name = "LEGACY " + std::to_string(n + 1);
+            p.cls[n].primary = 0; p.cls[n].secondary = 9; p.cls[n].optic[0] = OPT_IRON; p.cls[n].supp[0] = true; p.cls[n].grip[0] = true;
+            p.cls[n].melee = n % 2; p.cls[n].grenade = n % 3;
+        }
+        Profile q;
+        bool ok = prog::parse(legacy(p), q);
+        bool retained = ok && q.inventory.loadouts.size() == 5 && q.inventory.active == 4 && q.activeClass == 4;
+        for (int n = 0; retained && n < 5; n++) {
+            const auto& l = q.inventory.loadouts[n];
+            retained &= l.name == p.cls[n].name && l.build[1].weapon == 9 && l.build[0].skin == 7 && l.build[0].charm == 3 &&
+                l.build[0].attachments[OPTIC] == IRON_SIGHT && l.build[0].attachments[MUZZLE] == SUPPRESSOR && l.build[0].attachments[UNDERBARREL] == FOREGRIP &&
+                l.grenade == p.cls[n].grenade && l.melee == p.cls[n].melee && q.cls[n].name == p.cls[n].name;
+        }
+        check(retained, "version 1 migrates all five used classes, active slot and legacy cosmetics losslessly");
+        Profile three; check(prog::parse(legacy(Profile()), three) && three.inventory.loadouts.size() == 3, "unused legacy slots four and five do not create extra loadouts");
+        Profile fourth; p.cls[4].used = false; p.activeClass = 3;
+        check(prog::parse(legacy(p), fourth) && fourth.inventory.loadouts.size() == 4 && fourth.inventory.active == 3, "used fourth legacy class is retained independently");
+        std::string text = prog::serialize(q); Profile r;
+        check(prog::parse(text, r) && prog::serialize(r) == text, "migrated version 2 round trip is byte-stable");
+        auto invalid = [&](const std::string& s) { Profile sentinel; sentinel.xp = 123; return !prog::parse(s, sentinel) && sentinel.xp == 123; };
+        std::string body = bodyOf(text);
+        std::string missing = body; size_t start = missing.find("lc 0 0 "); missing.erase(start, missing.find('\n', start) - start + 1);
+        check(invalid(checksum(missing)), "checksummed incomplete loadout is rejected without touching destination");
+        check(invalid(checksum(body + "xp 42\n")) && invalid(checksum(body + "oa 0 999\n")) && invalid(checksum(body + "future_key 1\n")), "duplicate, unknown grant and unrecognized record are rejected");
+        std::string malformed = body; start = malformed.find("ll 0 "); malformed.replace(start, malformed.find('\n', start) - start, "ll 0 1");
+        check(invalid(checksum(malformed)) && invalid(text + "trailing") && invalid(text.substr(0, text.size() - 1)), "malformed record, trailing data and truncated checksum are rejected");
+        std::string future = body; future.replace(0, future.find('\n'), "BREACHPROF 99"); future = checksum(future);
+        check(invalid(future), "future profile version is rejected by parser");
+        Profile hostile = q; hostile.xp = -10; hostile.inventory.active = 999; hostile.inventory.loadouts[0].build[0].attachments[BARREL] = 999;
+        check(prog::parse(prog::serialize(hostile), r) && r.xp == 0 && r.inventory.active == -1 && r.inventory.loadouts[0].build[0].attachments[BARREL] == 0, "known-version out-of-range selections are repaired");
+
+        char tmp[MAX_PATH]; GetTempPathA(MAX_PATH, tmp);
+        std::string dir = std::string(tmp) + "opencode"; CreateDirectoryA(dir.c_str(), nullptr);
+        std::string path = dir + "\\armory-test-" + std::to_string(GetCurrentProcessId()) + ".dat";
+        removeFiles(path);
+        const std::string v1 = legacy(p); write(path, v1);
+        check(prog::loadFrom(path, r) == prog::PL_OK && prog::saveTo(r, path) && read(path + ".v1.bak") == v1 && read(path + ".bak") == v1, "first migration save preserves exact original in permanent v1 backup");
+        r.xp += 1; check(prog::saveTo(r, path) && read(path + ".v1.bak") == v1, "subsequent saves preserve permanent migration backup");
+        std::string backup = read(path + ".bak");
+        write(path, "truncated");
+        check(prog::loadFrom(path, r) == prog::PL_RECOVERED_BAK && prog::saveTo(r, path) && read(path + ".bak") == backup, "corrupt recovery followed by save never clobbers good backup");
+        write(path, future); std::string futureBackup = read(path + ".bak");
+        check(prog::loadFrom(path, r) == prog::PL_UNSUPPORTED_VERSION && r.storageReadOnly && !prog::saveTo(r, path) && !prog::saveTo(q, path) && read(path) == future && read(path + ".bak") == futureBackup, "future-version load is read-only and direct saves cannot overwrite it");
+        DeleteFileA(path.c_str()); write(path + ".bak", future);
+        check(prog::loadFrom(path, r) == prog::PL_UNSUPPORTED_VERSION && !prog::saveTo(q, path), "future-version backup is protected when primary is missing");
+        removeFiles(path); write(path, text.substr(0, text.size() / 2));
+        check(prog::loadFrom(path, r) == prog::PL_CORRUPT_DEFAULTS && r.inventory.loadouts.size() == 3, "truncated primary without backup loads safe Armory defaults");
+        removeFiles(path);
+    }
+    logLine("[armorytest] %d passed, %d failed", passed, failed);
+    return failed;
+}
+
+#ifdef ARMORY_TEST_STANDALONE
+void logLine(const char* fmt, ...) { va_list args; va_start(args, fmt); vprintf(fmt, args); va_end(args); putchar('\n'); }
+// The isolated runner links weapon_logic's pure helpers; entering its Game adapter is a test error.
+int weaponMagSize(const WeaponState&, int) { std::abort(); }
+float weaponReloadScale(const WeaponState&, int) { std::abort(); }
+int main() { return runArmoryTests() + runProgTests(); }
+#endif

@@ -2,6 +2,7 @@
 // low-health effects, health regen rule, armor, end-of-wave summary card, live scoreboard (Tab).
 // Everything here is Game member functions (declared in game.h, state in hud_fx.h).
 #include "game.h"
+#include "armory_game.h"
 #include "hud_layout.h"
 
 #include <algorithm>
@@ -483,7 +484,7 @@ void Game::hudFxUpdate(float dt) {
             }
         }
         if (h.dbg & 8) { player.health = 24.0f; player.lastDamage = 0.0f; }
-        if (h.dbg & 16) { weapons[curWeapon].mag = std::max(1, WEAPONS[curWeapon].magSize / 5); weapons[curWeapon].reloading = false; }
+        if (h.dbg & 16) { weapons[curWeapon].mag = std::max(1, weaponMagSize(weapons[curWeapon], curWeapon) / 5); weapons[curWeapon].reloading = false; }
         if (h.dbg & 32) { weapons[curWeapon].mag = 0; weapons[curWeapon].reloading = false; }
     }
 
@@ -955,10 +956,8 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
     const WeaponDef& d = WEAPONS[clampInt(curWeapon, 0, WEAPON_COUNT - 1)];
     if (d.kind == 1) { drawCrosshair(cx, cy, gap, len, lineA, dotA); return; }
     // the real spread of THIS weapon (same formula as tryFire: hip -> ADS, movement, bob, plus the hip bloom)
-    float spread = lerpf(d.spreadHip, d.spreadAds, adsT) * upgSpreadMul(curWeapon);
     float hsp = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    spread *= 1.0f + hsp * 0.025f + player.bobAmt * 0.28f;
-    spread += bloom * bloomAdsScale(adsCurve(adsT));
+    float spread = weaponShotSpread(weapons[curWeapon], curWeapon, adsT, adsCurve(adsT), hsp, player.bobAmt, bloom);
     float g = 5.0f + rad2deg(spread) * 16.0f + hsp * 0.9f;
     if (weaponCrosshairFixed(curWeapon)) g = 4.0f;               // sniper: a fixed dot, the scope is the real aid
     g = std::min(g, 72.0f);

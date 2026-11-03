@@ -5,16 +5,18 @@
 //
 //  * Profile file: profile.dat next to the exe. Text, versioned ("BREACHPROF <n>"), FNV-1a checksum line, written to .tmp then renamed
 //    over the old file (the previous good file is kept as .bak). A corrupt / truncated / missing file never crashes: .bak is tried, then defaults.
+//    Version 1 migrates to Armory; the first save retains .v1.bak. Future versions open read-only.
 //  * Perk slot API: another module calls progRegisterPerks(list); a class stores a perk id (0 = none, 1..n = list index + 1).
 //    At spawn progPerkSpawnHook(perkId) is called (set it from the perk module).
 #include <functional>
 #include <map>
 #include <string>
 #include <vector>
+#include "armory.h"
 
 namespace prog {
 
-static const int VERSION = 1;
+static const int VERSION = 2;
 static const int MAX_LEVEL = 55;
 static const int CLASS_SLOTS = 5;
 static const int WPN_MAX = 32;            // profile arrays are sized for this many weapons (includes operator signature slots)
@@ -52,6 +54,8 @@ int  weekNumber(int day);                                 // Monday based
 int  todayDay();                                          // local time now
 
 struct Profile {
+    armory::Inventory inventory;
+    bool storageReadOnly = false;                          // unsupported future file: never overwrite
     long xp = 0;
     int kills = 0, headshots = 0, deaths = 0, waves = 0, objectives = 0, matches = 0, wins = 0;
     long playSec = 0;
@@ -104,9 +108,9 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day);
 void noteDeath(Profile& p);
 
 // ---- save / load ----
-enum LoadStatus { PL_OK = 0, PL_MISSING, PL_CORRUPT_DEFAULTS, PL_RECOVERED_BAK };
+enum LoadStatus { PL_OK = 0, PL_MISSING, PL_CORRUPT_DEFAULTS, PL_RECOVERED_BAK, PL_UNSUPPORTED_VERSION };
 std::string serialize(const Profile& p);
-bool parse(const std::string& text, Profile& out);           // false = corrupt (out untouched)
+bool parse(const std::string& text, Profile& out);           // false = malformed / unsupported version (out untouched)
 void sanitize(Profile& p);                                   // clamp everything, validate classes
 bool saveTo(const Profile& p, const std::string& path);      // atomic (tmp + rename), keeps path.bak
 int  loadFrom(const std::string& path, Profile& out);        // LoadStatus, never throws, out is always valid afterwards

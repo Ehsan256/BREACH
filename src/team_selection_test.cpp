@@ -43,11 +43,13 @@ int runTeamSelectionTests() {
     // Authenticated owner packets cannot replace the host's chosen team.
     host.setTestImpairment(0,0);red.setTestImpairment(0,0);blue.setTestImpairment(0,0);
     char packet[320];
+    const auto token=netArmoryEncode(armory::WeaponConfig());
     auto* rp=host.findById(rid);
-    snprintf(packet,sizeof packet,"P %d 0 0 0 0 0 0 100 1 0 0 0 REDFRIEND 0 %u %.6f 77 3",rid,rp->moveSeq+100,rp->moveTime+.1);
+    const unsigned spoofSeq=rp->moveSeq+100;
+    snprintf(packet,sizeof packet,"P %d 0 0 0 0 0 0 100 1 0 0 0 REDFRIEND 0 %u %.6f 77 3 0 0 0 0 0 0 0 %s",rid,spoofSeq,rp->moveTime+.1,token.c_str());
     red.sendTo(red.m_hostAddr,packet);
     double before=lobbyClock();while(lobbyClock()-before<.15)pump();
-    check("an owner spoofing a movement packet team is ignored",host.findById(rid)->team==1);
+    check("an owner movement is accepted without changing the authoritative team",host.findById(rid)->team==1&&host.findById(rid)->moveSeq==spoofSeq);
     snprintf(packet,sizeof packet,"S %d 99 99 99 9999 1 77 3",bid);
     red.sendTo(red.m_hostAddr,packet);
     before=lobbyClock();while(lobbyClock()-before<.12)pump();
@@ -76,7 +78,7 @@ int runTeamSelectionTests() {
     red.sendTo(red.m_hostAddr,packet);
     before=lobbyClock();while(lobbyClock()-before<.1)pump();
     check("late scoreboard packets from previous life are ignored",host.findById(rid)->score==0);
-    snprintf(packet,sizeof packet,"P %d 1 0 0 0 0 0 100 1 0 999 999 REDFRIEND 0 999999 %.6f 76 3",rid,lobbyClock());
+    snprintf(packet,sizeof packet,"P %d 1 0 0 0 0 0 100 1 0 999 999 REDFRIEND 0 999999 %.6f 76 3 0 0 0 0 0 0 0 %s",rid,lobbyClock(),token.c_str());
     if(auto* p=host.findById(bid))host.sendTo(p->addr,packet);
     before=lobbyClock();while(lobbyClock()-before<.1)pump();
     check("late host roster packets cannot restore previous-round kills",blue.findById(rid)&&blue.findById(rid)->kills==0&&blue.findById(rid)->deaths==0);

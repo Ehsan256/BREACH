@@ -6,7 +6,7 @@
 int runPvpSocialNetTests(Game&) {
     int passed=0,failed=0;auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[socialnettest] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const auto settings=g_set;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),support=std::make_unique<Game>(),enemy=std::make_unique<Game>();auto& h=*host;auto& s=*support;auto& e=*enemy;
     auto cleanup=[&](){for(auto* g:{&h,&s,&e}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
     const auto* map=mapDefByKey("foundry");if(!map){check("test map registered",false);cleanup();return failed;}
@@ -36,9 +36,9 @@ int runPvpSocialNetTests(Game&) {
     for(auto* g:{&h,&s,&e})g->net.setTestImpairment(.06f,.12f,31+g->net.myId());
     s.grenadeType=GT_DRONE;s.throwGrenade();drain(600);
     check("support drone activation arrives through real UDP",h.pvpm.find(sid)->droneUntil>h.pvpm.t);
-    s.net.hitPlayer(eid,30,false);drain(600);
+    for(int shot=0;shot<2;++shot)s.net.hitPlayer(eid,15,false,false,0);drain(600);
     check("remote confirmed damage records contribution and lowers health",std::fabs(h.pvpm.find(eid)->health-70)<.01f&&std::fabs(e.player.health-70)<.01f);
-    h.net.hitPlayer(eid,70,false);drain(1200);
+    for(int shot=0;shot<5;++shot)h.net.hitPlayer(eid,14,false,false,0);drain(1200);
     check("finishing hit ends the round exactly once",h.pvpm.over&&s.pvpm.over&&e.pvpm.over&&h.pvpm.find(hid)->kills==1&&h.pvpm.teamScore[0]==1);
     check("damage and recon assists synchronize to every peer",h.pvpm.find(sid)->teamwork.assists==1&&h.pvpm.find(sid)->teamwork.recon==1&&s.pvpm.find(sid)->teamwork.bonus==75&&e.pvpm.find(sid)->teamwork.bonus==75);
     check("remote supporter sees two small medal cards, not a kill",s.hfx.pvpMedals.cards.size()==2&&s.hfx.pvpKill.newest==0);

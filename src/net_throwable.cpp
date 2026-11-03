@@ -117,7 +117,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     if(!g.owner) {
         bool savedCredit=creditKill;creditKill=g.throwOwner==net.myId();
         NetPlayer* shooter=net.findById(g.throwOwner);hfx.shooter=shooter?shooter->name:std::string();hfx.shooterWeapon=shooter?shooter->weapon:-1;hfx.srcTag=g.impact?"M320":"FRAG";
-        for(auto& e:enemies)if(e.alive){float d=length(e.pos-g.pos);if(d<g.radius && lineOfSight(g.pos+Vec3(0,.18f,0),e.pos+Vec3(0,1,0)))damageEnemy(e,g.dmg*(1-d/g.radius),false,e.pos+Vec3(0,1,0));}
+        for(auto& e:enemies)if(e.alive){float d=length(e.pos-g.pos);if(d<g.radius && lineOfSight(g.pos+Vec3(0,.18f,0),e.pos+Vec3(0,1,0)))damageEnemy(e,g.dmg*(1-d/g.radius),false,e.pos+Vec3(0,1,0),false,g.impact?6:-2);}
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
     }
     float radius=g.radius*.875f,damage=g.owner?g.dmg:(g.selfDmg>=0?g.selfDmg:g.dmg*(58.0f/165.0f));
@@ -135,7 +135,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
 void Game::throwPump() {
     auto refund=[&](Grenade& g){
         if(!g.alive || !g.requestId || g.throwId || g.throwOwner!=net.myId())return;
-        if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(WEAPONS[i].magSize,weapons[i].mag+1);break;}}
+        if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(weaponMagSize(weapons[i],i),weapons[i].mag+1);break;}}
         else if(g.type==GT_AIR){if(g.airLife==airLife(net.myId()))air.charges=std::min(1,air.charges+1);}
         else if(g.type==GT_FLASH)flashGren++;else if(g.type==GT_SMOKE)smokeGren++;else grenades++;
         g.alive=false;

@@ -1,5 +1,6 @@
 #include "weapon_presentation.h"
 #include "game.h"
+#include "armory_preview.h"
 
 bool validWeaponPresentation(const WeaponPresentation& p) {
     return p.flags>=0&&p.flags<=1023&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
@@ -25,31 +26,11 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     return {tex[d.kind].id,normal[d.kind].id,d.rough,d.metal};
 }
 
-GLuint camoTextureId(int c);
 bool Game::drawHeldWeaponPart(const Mat4& model,int id,const WeaponPresentation& pose,int attach) {
     if(id<WORLD_WEAPON_ID||id>=WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE)return false;
-    if(!vm.extrasBuilt)buildViewmodelExtras();
     const int wi=(id-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE,slot=(id-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE;
-    GunMaterial material=gunMaterial(wi,slot==3?2:slot>=4?0:slot,slot>=4);
-    GLuint camo=slot<3&&!isWorldWarWeapon(wi)?camoTextureId(pose.camo):0;
-    sceneShader.setMat4("uModel",model);sceneShader.set1i("uOperatorSurface",0);
-    sceneShader.set1i("uUseTex",1);sceneShader.set1i("uUseNormal",material.normal?1:0);sceneShader.set1i("uUseRough",0);
-    glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,camo?camo:material.albedo);
-    glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,material.normal);
-    sceneShader.set3f("uBaseColor",{1,1,1});sceneShader.set1f("uRoughness",material.rough);sceneShader.set1f("uSpecular",.25f+.5f*material.metal);
-    if(slot<3)vmGun[wi][slot].draw();else if(slot==3)vmMag[wi].draw();else if(slot==4)vmExtra[wi].draw();else vmBastionCover.draw();
-    if(slot==0) {
-        if(!vm.attBuilt)buildAttachmentMeshes();
-        int optic;bool suppress,grip;unpackAttach(attach,wi,optic,suppress,grip);
-        auto draw=[&](const Mesh& mesh,const Vec3& offset,float rough){
-            sceneShader.setMat4("uModel",model*Mat4::translation(offset));
-            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texMetal.id);
-            sceneShader.set1i("uUseNormal",0);sceneShader.set1f("uRoughness",rough);
-            sceneShader.set1f("uSpecular",.25f);mesh.draw();
-        };
-        if(vm.attOk[wi]&&optic!=weaponStockOptic(wi)&&(optic==OPT_REDDOT||optic==OPT_ACOG))draw(vm.attOptic[optic==OPT_REDDOT?0:1],vm.attMountP[wi],.45f);
-        if(suppress)draw(vm.attSupp,vm.attMuzzleP[wi],.4f);
-        if(grip)draw(vm.attGrip,vm.attGripP[wi],.65f);
-    }
+    int optic;bool suppress,grip;unpackAttach(attach,wi,optic,suppress,grip);
+    auto config=pose.armoryConfigured&&pose.configuration.weapon==wi?pose.configuration:armory::fromLegacy(wi,optic,suppress,grip,pose.camo);
+    drawArmoryWeaponPart(*this,sceneShader,model,config,slot,true);
     return true;
 }

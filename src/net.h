@@ -9,10 +9,11 @@
 #include "netx.h"
 #include "net_motion.h"
 #include "weapon_presentation.h"
+#include "armory_net.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-static const int NET_PROTO = 19;     // Air-support marker life tokens and authoritative strike snapshots.
+static const int NET_PROTO = 20;     // Validated active builds and at-fire HP/HB configuration/life binding.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -105,6 +106,8 @@ enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
 struct NetPlayer {
     WeaponPresentation presentation;
+    armory::WeaponConfig armoryConfig;
+    bool armoryConfigured=false;
     int pvpLife=0, ownerLife=0;
     NetMotion motion;
     uint32_t moveSeq=0; double moveTime=0;
@@ -162,6 +165,7 @@ extern bool g_netNeedPassword;   // net.cpp: the last join was refused with AUTH
 
 class Net {
     friend int runTeamSelectionTests();
+    friend int runArmoryNetTests(Game&);
 public:
     bool host(int port, bool coop, int mapId, const std::string& name);
     void beginJoin(int port, const char* ip, const std::string& name);
@@ -177,6 +181,9 @@ public:
     int preferredTeam() const { return m_preferredTeam; }
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
     void setLocalPresentation(const WeaponPresentation& p) { m_localPresentation=validWeaponPresentation(p)?p:WeaponPresentation(); }
+    void setLocalArmory(const armory::WeaponConfig& c);
+    std::function<armory::WeaponConfig(int weapon)> localArmory; // deployed state only; called at hit creation
+    std::function<bool(int shooter,const armory::WeaponConfig&)> armoryGate; // host mode policy, no account ownership claims
     void setLocalSkin(int skin);                                        // shared via "SK" messages (operator skins)
     void setLocalIdent(int level, int title, int emblem, int charm);    // shared via "LV" messages (level / title in lobby + scoreboard)
     void sendToPlayer(int id, const std::string& line);                 // host -> one client, reliable (killcam data)
@@ -186,7 +193,7 @@ public:
     int peersJoinedCount() const { return m_joinedTotal; }              // host: grows with every new client (send the match state at once)
     void sendBotDead(int botId);                                       // host -> all clients, reliable: this bot died (snapshots are lossy)
     void setTestImpairment(float loss, float dup, unsigned seed = 1);  // tests only: drop / duplicate outgoing datagrams
-    void hitBot(int botId, float dmg, bool head, bool cleave=false);
+    void hitBot(int botId, float dmg, bool head, bool cleave=false, int weapon=-1);
     bool katanaBotAccept(int shooter,int botId,const Vec3& position,float damage);
     NetPlayer* findById(int id) { return find(id); }
     const NetPlayer* findById(int id) const { for(const auto& p:m_players)if(p.id==id)return &p;return nullptr; }
@@ -270,7 +277,8 @@ public:
     NetMatch repMatch;                                // client: newest host match state (older / duplicate datagrams are ignored)
     bool repMatchFresh = false;
 
-    struct EvHitBot { int bot = 0; int shooter = 0; float dmg = 0; bool head = false, cleave = false; };
+    struct EvHitBot { int bot = 0; int shooter = 0; float dmg = 0; bool head = false, cleave = false;
+        int weapon=0, epoch=0, life=0; armory::WeaponConfig armoryConfig; };
     struct EvHitPlayer { int shooter = 0, target = 0; float dmg = 0; bool head = false; };
     struct EvDamage { float dmg = 0, sx = 0, sz = 0; };
     std::vector<EvHitBot> evHitBots;
@@ -383,6 +391,9 @@ private:
     std::vector<RelPeer> m_rel;              // host: one per peer; client: at most one (the host)
     int m_localAttach = 0;
     WeaponPresentation m_localPresentation;
+    armory::WeaponConfig m_localArmory;
+    armory::WeaponConfig localArmoryConfig(int weapon) const;
+    bool acceptArmory(int shooter,const armory::WeaponConfig&) const;
     std::vector<std::pair<float, bool>> m_probes;   // client ping probes (sentAt, answered)
     unsigned long long m_probeTicks[24] = {};
     int m_jitter = 0;

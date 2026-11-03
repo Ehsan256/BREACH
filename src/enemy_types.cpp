@@ -2,6 +2,7 @@
 // Everything the types change is decided here: stats (table below), spawn mix, behaviour hook used by game_ai.cpp,
 // telegraphed attacks, boss bar and power-up HUD. Models / looks / guns: models.cpp. Zombie specials: zombie.cpp.
 #include "game.h"
+#include "armory_game.h"
 #include "hud_layout.h"
 #include "models.h"
 #include "enemy_types.h"
@@ -1056,8 +1057,8 @@ void Game::activatePowerupImpl(int type, int picker, bool remote) {
     }
     case PU_MAX_AMMO:
         for (int i = 0; i < WEAPON_COUNT; i++) {
-            weapons[i].reserve = upgMaxReserve(i);
-            if (WEAPONS[i].magSize > 0 && !weapons[i].reloading) weapons[i].mag = upgMagSize(i);
+            weapons[i].reserve = weaponMaxReserve(weapons[i], i);
+            if (WEAPONS[i].magSize > 0 && !weapons[i].reloading) weapons[i].mag = weaponMagSize(weapons[i], i);
         }
         grenades = std::max(grenades, 5);
         break;

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "armory_game.h"
 
 #include <cmath>
 #include <cstdio>
@@ -13,6 +14,7 @@ static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast d
 
 void Game::resetGame() {
     deployFade = 0;
+    armoryMelee = 0;
     throwReset();
     adsLatch = crouchLatch = sprintLatch = false; sprintAge = 0; for (int i = 0; i < REVIVE_SLOTS; i++) reviveClear(revive[i]); reviveNet.reset();   // C12 / C15
     enemies.clear();
@@ -137,6 +139,7 @@ void Game::deploy() {
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
+    pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
     showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
     buildLevel();
@@ -156,9 +159,8 @@ void Game::deploy() {
         player.pos = playerSpawn;
     }
     if (operatorCanUseWeapon(startWeapon, g_set.skin)) curWeapon = startWeapon;
-    progSpawnApply();        // active class: primary / secondary, attachments, grenade (prog_game.cpp)
+    progSpawnApply();        // active Armory loadout: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
-    pvpStop();
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
@@ -491,6 +493,8 @@ void Game::updatePlayer(float dt) {
     else if (aiming) maxSpeed = 3.2f;
     else if (walk) maxSpeed = 2.9f;
 
+    const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
+    maxSpeed *= weaponMove;
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         updateLocomotion(dt);
@@ -563,7 +567,7 @@ void Game::updatePlayer(float dt) {
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
         if (add > 0.0f) {
-            float a = std::min(add, GROUND_ACCEL * 5.3f * dt);
+            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * dt);
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
@@ -685,7 +689,7 @@ void Game::updateLocomotion(float dt) {
 void Game::updateWeapons(float dt) {
     // Free-roam training keeps reload timing/magazines real without running out of reserve.
     // PvP uses MODE_PRACTICE internally; it must retain its finite combat ammunition.
-    if(gameMode==MODE_PRACTICE&&!pvpm.active&&!net.active())for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=upgMaxReserve(i);
+    if(gameMode==MODE_PRACTICE&&!pvpm.active&&!net.active())for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=weaponMaxReserve(weapons[i], i);
 
     if(gameMode==MODE_EXTRACTION) {
         const auto& self=exLife.slots[extractionLocalId()];
@@ -797,7 +801,10 @@ void Game::updateWeapons(float dt) {
     }
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; T = grenade type (B10)
-    if (actPressed(ACT_KNIFE)) melee();
+    if (actPressed(ACT_KNIFE)) {
+        if (armoryMelee == 1 && curWeapon != 4 && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
+        else melee();
+    }
     if (actPressed(ACT_INSPECT) && state == ST_PLAY && !wpnMenuOpen && !w.reloading && !aiming && !player.sprinting && vm.inspectT <= 0.0f &&
         w.switchTimer <= 0.0f && throwTimer <= 0.0f && meleeTimer <= 0.0f) vm.inspectT = 0.001f;     // I: inspect (idle rotate, no gameplay effect)
     if (actPressed(ACT_OPTIC)) cycleOptic();
@@ -815,7 +822,7 @@ void Game::updateWeapons(float dt) {
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
     if (cdef.kind == 0 || cdef.kind == 2) {
-        const float sd = sprintFireDelay(curWeapon);
+        const float sd = weaponSprintFireDelay(cw, curWeapon);
         if (player.sprinting && !mouseDown[0]) sprintOutT = sd;
         else sprintOutT = std::max(0.0f, sprintOutT - dt);
         if (!cdef.automatic && mousePressed[0] && sprintOutT > 0.0f) fireBufT = sd + 0.1f;      // semi-auto click during the delay is remembered
@@ -895,7 +902,7 @@ void Game::tryFire() {
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
     const int shotWeapon=curWeapon;
     WeaponState& w = weapons[curWeapon];
-    const WeaponDef& def = WEAPONS[curWeapon];
+    const WeaponDef def = armoryWeaponDef(w, curWeapon);
 
     if (w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
         audio.play(SND_EMPTY, 0.55f);
@@ -904,11 +911,8 @@ void Game::tryFire() {
         return;
     }
 
-    float spread = lerpf(def.spreadHip, def.spreadAds, adsT) * upgSpreadMul(curWeapon);
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    spread *= 1.0f + hspeed * 0.025f + player.bobAmt * 0.28f;
-    spread += bloom * bloomAdsScale(adsCurve(adsT));            // B7: hip bloom from the last shots, gone when aimed
-    spread = std::max(spread, deg2rad(0.05f));
+    const float spread = weaponShotSpread(w, curWeapon, adsT, adsCurve(adsT), hspeed, player.bobAmt, bloom);
 
     Vec3 ro = cameraPos();
     Vec3 f = cameraForward();
@@ -921,8 +925,7 @@ void Game::tryFire() {
     };
 
     const bool supp = curWeapon == W_SPECTRE || (w.suppressor && weaponCanSuppress(curWeapon));
-    const float supMul = supp && curWeapon != W_SPECTRE ? SUPPRESSOR_DMG_MUL : 1.0f;
-    alertEnemies(ro, (curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : (supp ? 0.5f : 1.0f)));
+    alertEnemies(ro, (curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : 1.0f) * weaponNoiseMul(w, curWeapon));
 
     // flash + tracer start at the real muzzle (viewmodel matrix); the bullets themselves are traced from the camera centre
     Vec3 muzzle, mdir = f;
@@ -963,7 +966,7 @@ void Game::tryFire() {
                 if (rayAABB(ro, dir, head, t0, t1) && t0 > 0.05f && t0 < pt) { pt = t0; pi = np.id; phead = true; }
             }
         }
-        auto falloff = [&](float d) { return weaponFalloff(def, d) * supMul; };     // per-weapon falloff table (game.h) + suppressor -8 %
+        auto falloff = [&](float d) { return weaponFalloff(def, d); };
 
         Vec3 end;
         bool playerHit = pi >= 0 && pt < maxT && pt < (eh ? et : 1.0e9f) && pt < (wh ? worldT : 1.0e9f);
@@ -1003,7 +1006,7 @@ void Game::tryFire() {
                     float d = length((o.pos + Vec3(0, 1.0f, 0)) - end);
                     if (d >= splashR || !lineOfSight(end, o.pos + Vec3(0,1,0))) continue;
                     splashBudget--;
-                    damageEnemy(o, def.damage * falloff(et) * splashF * (1.0f - d / splashR) * gunDamageMul(), false, o.pos + Vec3(0, 1.0f, 0));
+                    damageEnemy(o, def.damage * falloff(et) * splashF * (1.0f - d / splashR) * gunDamageMul(), false, o.pos + Vec3(0, 1.0f, 0), false, shotWeapon);
                 }
             }
             hitmarker = 0.18f;
@@ -1087,7 +1090,7 @@ void Game::tryFire() {
         float kick = def.recoil * upgRecoilMul(curWeapon) * 0.012f, pm = 1.0f, ym = 0.0f;
         if (recoilIdleT >= RECOIL_RESET_T) recoilShot = 0;
         recoilPatternStep(curWeapon, recoilShot, pm, ym);
-        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT)) * ((gameMode!=MODE_EXTRACTION && w.grip && weaponCanGrip(curWeapon)) ? RECOIL_GRIP_MUL : 1.0f);
+        float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT));
         player.recoilPitch += k * pm;
         player.recoilYaw += k * ym;
         recoilShot++;
@@ -1895,14 +1898,35 @@ void Game::spawnPickup(const Vec3& pos, int forceType) {
     pickups.push_back(p);
 }
 
+bool Game::findSupplyPoint(const Vec3& from, Vec3& point, float radius) {
+    if (!nav.ready()) return false;
+    for (int attempt = 0; attempt < 24; attempt++) {
+        Vec3 p;
+        if (!nav.randomFreeNear(from, radius, p)) continue;
+        Vec3 d = p - from; d.y = 0;
+        if (length2(d) < 25 || length2(d) > radius * radius ||
+            p.x < bounds.minX + 1.1f || p.x > bounds.maxX - 1.1f ||
+            p.z < bounds.minZ + 1.1f || p.z > bounds.maxZ - 1.1f) continue;
+        p.y = groundHeightAt(p.x, p.z, .36f, p.y, STEP_HEIGHT);
+        if (circleBlocked(p.x, p.z, p.y, .36f, 1.82f, 0) || trav.deepAt(p.x, p.z, p.y)) continue;
+        bool hazard = false;
+        for (const auto& k : trav.kills)
+            if (p.x + .36f > k.box.mn.x && p.x - .36f < k.box.mx.x &&
+                p.z + .36f > k.box.mn.z && p.z - .36f < k.box.mx.z &&
+                p.y + 1.82f > k.box.mn.y && p.y < k.box.mx.y) { hazard = true; break; }
+        if (hazard) continue;
+        std::vector<Vec3> path;
+        if (!nav.findPath(from, p, path) || nav.lastPathPartial() || path.empty() ||
+            length(path.back() - p) > 1 || nav.pathLength(from, path) > radius * 3) continue;
+        point = p;
+        return true;
+    }
+    return false;
+}
+
 void Game::spawnSupplyDrop() {
-    Vec3 f = cameraForward(false);
-    Vec3 r = cameraRight();
-    Vec3 p = player.pos + f * rndRange(5.0f, 10.0f) + r * rndRange(-5.0f, 5.0f);
-    p.x = clampf(p.x, -32.0f, 32.0f);
-    p.z = clampf(p.z, -32.0f, 32.0f);
-    p.y = player.pos.y;
-    if (nav.ready()) { Vec3 s; if (nav.nearestFree(p, s, 10)) p = s; }       // never inside a wall / crate / below a floor (indoor map)
+    Vec3 p;
+    if (!findSupplyPoint(player.pos, p)) return;
     spawnPickup(p, 2);
     bool withArmor = rnd01() < 0.40f;              // supply drops sometimes carry a vest
     if (withArmor) pickups.back().armor = ARMOR_SUPPLY;
@@ -1974,7 +1998,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         if(const auto* p=pvpm.find(e.pvpBotId)){e.health=p->health;e.alive=p->alive;}
         return;
     }
-    if(e.creature>=0) { extractionDamage(e,dmg,head,hitPos); return; }
+    if(e.creature>=0) { extractionDamage(e,dmg,head,hitPos,weapon); return; }
     if (!e.alive) return;
     // LAN: the host applies armor / insta-kill to the raw hit. Melee ignores armor, so send the
     // pre-scaled number (armorMul is deterministic for a replicated enemy type) and the host's
@@ -1982,7 +2006,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
     float netDmg = (melee && e.armorMul > 0.001f) ? dmg / e.armorMul : dmg;
     if (net.active() && !net.isHost()) {
         bool power=melee&&hfx.srcTag&&std::strcmp(hfx.srcTag,"KATANA POWER")==0;
-        net.hitBot(e.netId,power?220.f:netDmg,head,power);
+        net.hitBot(e.netId,power?220.f:netDmg,head,power,weapon);
     }
     dmg = enemyIncomingDamage(e, dmg, head, melee);      // armor / tank shrug / insta-kill (enemy_types.cpp; the host applies it to the raw LAN hit)
     e.health -= dmg;
@@ -1998,7 +2022,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
             kills++;
             netKills++;
             if (head) headshots++;
-            progKill(head, false);   // XP + weapon XP + challenges (prog_game.cpp)
+            progKill(head, false, weapon);   // Attribute delayed hits to their firing weapon.
             score += hudFxKillScore(head);       // original kill score x combo multiplier (hud_fx.cpp)
         }
         hudFxEnemyHit(e, dmg, head, hitPos, true, creditKill);     // number, hitmarker, kill feed, kill sound (before the corpse face is swapped)
@@ -2165,7 +2189,7 @@ void Game::updateGrenadesStep(float dt) {
         }
 
         Vec3 sweep=g.pos-prev;float travel=length(sweep),hit=0;Vec3 normal;
-        if(net.active() && travel>.001f && rayWorld(prev,sweep/travel,travel+.12f,hit,normal) && dot(g.vel,normal)<-.1f) {
+        if(travel>.001f && rayWorld(prev,sweep/travel,travel+.12f,hit,normal) && dot(g.vel,normal)<-.1f) {
             g.pos=prev+sweep/travel*std::max(0.0f,hit-.13f);g.vel=(g.vel-normal*(1.45f*dot(g.vel,normal)))*.72f;
             if(length2(g.vel)>1)bounce(.35f);
         }
@@ -2220,9 +2244,10 @@ void Game::updateCasings(float dt) {
         c.life -= dt;
         if (c.rest) continue;
         c.vel.y -= 12.0f * dt;
+        float previousY = c.pos.y;
         c.pos += c.vel * dt;
         float rad = kRad[clampInt(c.kind, 0, CAS_COUNT - 1)];
-        float gy = c.pos.y < 3.0f ? groundHeightAt(c.pos.x, c.pos.z, 0.03f, c.pos.y, 0.25f) : 0.0f;
+        float gy = groundHeightAt(c.pos.x, c.pos.z, 0.03f, previousY, 0.0f);
         if (c.pos.y < gy + rad) {
             c.pos.y = gy + rad;
             if (c.vel.y < -0.8f) {
@@ -2263,12 +2288,12 @@ void Game::updatePickups(float dt) {
                 if(!pvpOn())player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
             } else if (p.type == 0) {
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].magSize * 3);
+                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + weaponMagSize(weapons[i], i) * 3);
             } else if (p.type == 1) {
                 if(!pvpOn())player.health = std::min(100.0f, player.health + 35.0f);
             } else {
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
+                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 2);
                 if(!pvpOn()) {
                     player.health = std::min(100.0f, player.health + 25.0f);
                     if (p.armor > 0.0f) player.armor = std::min(ARMOR_MAX, player.armor + p.armor);
@@ -2379,7 +2404,7 @@ void Game::updateWaves(float dt) {
                 bannerTimer = 4.0f;
                 score += 300 + wave * 100;
                 for (int i = 0; i < WEAPON_COUNT; i++)
-                    weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 3);
+                    weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 3);
                 player.health = std::min(100.0f, player.health + 25.0f);
                 addFeed("ROUND SURVIVED - RESUPPLIED", Vec3(0.55f, 0.95f, 0.55f));
                 audio.play(SND_WAVE_CLEAR, 0.8f);
@@ -2410,7 +2435,7 @@ void Game::updateWaves(float dt) {
             bannerTimer = 3.0f;
             score += 150 + wave * 50;
             for (int i = 0; i < WEAPON_COUNT; i++)
-                weapons[i].reserve = std::min(upgMaxReserve(i), weapons[i].reserve + WEAPONS[i].startReserve / 4);
+                weapons[i].reserve = std::min(weaponMaxReserve(weapons[i], i), weapons[i].reserve + WEAPONS[i].startReserve / 4);
             player.health = std::min(100.0f, player.health + 20.0f);
             addFeed("SECTOR CLEARED - RESUPPLIED", Vec3(0.45f, 0.9f, 1.0f));
             audio.play(SND_WAVE_CLEAR, 0.8f);

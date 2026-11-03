@@ -1,6 +1,7 @@
 #pragma once
 #include "render.h"
 #include "weapon_logic.h"
+#include "armory.h"
 
 // Cosmetic state only; never used to grant ammunition, hits or movement.
 enum WeaponPoseFlag { WP_AIM=1, WP_CROUCH=2, WP_SPRINT=4, WP_RELOAD=8, WP_EMPTY=16, WP_THROW=32, WP_MELEE=64, WP_INSPECT=128, WP_EQUIP=256, WP_FIRE=512 };
@@ -8,6 +9,8 @@ struct WeaponPresentation {
     int flags=0, camo=0;
     int phase=0, phaseU=0, shellCount=0;
     int actionU=0, shot=0;
+    armory::WeaponConfig configuration;
+    bool armoryConfigured=false;
 };
 bool validWeaponPresentation(const WeaponPresentation& p);
 struct WorldWeaponPose {

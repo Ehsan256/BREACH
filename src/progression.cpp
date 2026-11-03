@@ -8,6 +8,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <cctype>
+#include <io.h>
+#include <sstream>
 
 void logLine(const char* fmt, ...);
 
@@ -273,6 +276,7 @@ AwardResult award(Profile& p, int ev, int weapon, int wave, int day) {
     p.xp += bonus;
     r.bonusXp = bonus; r.challengesDone = done;
     r.levelAfter = p.level();
+    armory::refreshUnlocks(p);
     return r;
 }
 void noteDeath(Profile& p) { p.deaths++; }
@@ -299,48 +303,142 @@ std::string serialize(const Profile& p) {
         snprintf(b, sizeof b, "cl %d %d %d %d %d %d %d %d %d %d %d %d %d\n", i, c.primary, c.secondary, c.melee, c.grenade, c.optic[0], c.supp[0], c.grip[0], c.optic[1], c.supp[1], c.grip[1], c.perk, c.used);
         o += b;
     }
+    const auto& inv = p.inventory;
+    snprintf(b, sizeof b, "armory %zu %d\n", inv.loadouts.size(), inv.active); o += b;
+    unsigned mask = 0;
+    for (int w = 0; w < armory::WEAPON_CAP; w++) if (inv.weapons[w]) mask |= 1u << w;
+    o += "owned " + std::to_string(mask) + "\n";
+    for (auto a : inv.attachments) o += "oa " + std::to_string(a.first) + " " + std::to_string(a.second) + "\n";
+    for (auto s : inv.skins) o += "os " + std::to_string(s.first) + " " + std::to_string(s.second) + "\n";
+    for (int c : inv.charms) o += "oc " + std::to_string(c) + "\n";
+    for (int s : inv.stickers) o += "ot " + std::to_string(s) + "\n";
+    for (size_t n = 0; n < inv.loadouts.size(); n++) {
+        const auto& l = inv.loadouts[n];
+        o += "ln " + std::to_string(n) + " " + l.name + "\n";
+        snprintf(b, sizeof b, "ll %zu %d %d %d\n", n, l.melee, l.grenade, l.perk); o += b;
+        for (int g = 0; g < 2; g++) {
+            const auto& c = l.build[g];
+            o += "lc " + std::to_string(n) + " " + std::to_string(g) + " " + std::to_string(c.weapon);
+            for (int a : c.attachments) o += " " + std::to_string(a);
+            o += " " + std::to_string(c.skin) + " " + std::to_string(c.charm);
+            for (int s : c.stickers) o += " " + std::to_string(s);
+            o += "\n";
+        }
+    }
     unsigned h = fnv(o.data(), o.size());
     snprintf(b, sizeof b, "crc %08x\n", h); o += b;
     return o;
 }
 bool parse(const std::string& text, Profile& out) {
-    if (text.size() < 16 || text.size() > 65536) return false;
+    if (text.size() < 16 || text.size() > 65536 || text.find('\0') != std::string::npos) return false;
     size_t cp = text.rfind("crc ");
-    if (cp == std::string::npos || (cp != 0 && text[cp - 1] != '\n')) return false;
+    if (cp == std::string::npos || cp == 0 || text[cp - 1] != '\n' || text.size() - cp != 13 || text.back() != '\n') return false;
+    for (size_t n = cp + 4; n < cp + 12; n++) if (!std::isxdigit((unsigned char)text[n])) return false;
     unsigned want = 0;
     if (sscanf(text.c_str() + cp, "crc %x", &want) != 1) return false;
     if (fnv(text.data(), cp) != want) return false;
-    int ver = 0;
-    if (sscanf(text.c_str(), "BREACHPROF %d", &ver) != 1 || ver < 1) return false;
+    size_t first = text.find('\n');
+    std::istringstream header(text.substr(0, first));
+    std::string key, extra;
+    int ver;
+    if (!(header >> key >> ver) || key != "BREACHPROF" || ver < 1 || ver > VERSION || (header >> extra)) return false;
     Profile p;
-    size_t pos = 0;
+    int fields = 0, names = 0, classes = 0;
+    unsigned wxSeen = 0;
+    bool hasArmory = false, hasOwned = false;
+    std::array<int, armory::MAX_LOADOUTS> loadFields{};
+    size_t pos = first + 1;
     while (pos < cp) {
         size_t e = text.find('\n', pos);
-        if (e == std::string::npos || e > cp) e = cp;
+        if (e == std::string::npos || e > cp || e - pos > 512) return false;
         std::string ln = text.substr(pos, e - pos);
         pos = e + 1;
-        const char* l = ln.c_str();
-        int a[14] = {}; long lx[2] = {};
-        if (strncmp(l, "xp ", 3) == 0) { sscanf(l, "xp %ld", &p.xp); }
-        else if (strncmp(l, "stats ", 6) == 0) sscanf(l, "stats %d %d %d %d %d %d %d %ld", &p.kills, &p.headshots, &p.deaths, &p.waves, &p.objectives, &p.matches, &p.wins, &p.playSec);
-        else if (strncmp(l, "cosm ", 5) == 0) sscanf(l, "cosm %d %d %d %d", &p.charm, &p.emblem, &p.title, &p.activeClass);
-        else if (strncmp(l, "chal ", 5) == 0) sscanf(l, "chal %d %d", &p.dayStamp, &p.weekStamp);
-        else if (strncmp(l, "dprog ", 6) == 0) { sscanf(l, "dprog %d %d %d %d %d %d", &p.dprog[0], &p.dprog[1], &p.dprog[2], &a[0], &a[1], &a[2]); for (int i = 0; i < 3; i++) p.ddone[i] = a[i] != 0; }
-        else if (strncmp(l, "wprog ", 6) == 0) { sscanf(l, "wprog %d %d %d %d %d %d", &p.wprog[0], &p.wprog[1], &p.wprog[2], &a[0], &a[1], &a[2]); for (int i = 0; i < 3; i++) p.wdone[i] = a[i] != 0; }
-        else if (strncmp(l, "w ", 2) == 0) { if (sscanf(l, "w %d %ld %d", &a[0], &lx[0], &a[1]) == 3 && a[0] >= 0 && a[0] < WPN_MAX) { p.wxp[a[0]] = lx[0]; p.camo[a[0]] = a[1]; } }
-        else if (strncmp(l, "cn ", 3) == 0) { int i = -1; int off = 0; if (sscanf(l, "cn %d %n", &i, &off) >= 1 && i >= 0 && i < CLASS_SLOTS) p.cls[i].name = classSanitizeName(l + off); }
-        else if (strncmp(l, "cl ", 3) == 0) {
-            int i = -1, v[12] = {};
-            if (sscanf(l, "cl %d %d %d %d %d %d %d %d %d %d %d %d %d", &i, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11]) == 13 && i >= 0 && i < CLASS_SLOTS) {
-                Class& c = p.cls[i];
-                c.primary = v[0]; c.secondary = v[1]; c.melee = v[2]; c.grenade = v[3];
-                c.optic[0] = v[4]; c.supp[0] = v[5] != 0; c.grip[0] = v[6] != 0;
-                c.optic[1] = v[7]; c.supp[1] = v[8] != 0; c.grip[1] = v[9] != 0;
-                c.perk = v[10]; c.used = v[11] != 0;
+        std::istringstream in(ln);
+        if (!(in >> key)) return false;
+        auto once = [&](int bit) { if (fields & bit) return false; fields |= bit; return true; };
+        if (key == "xp") { if (!once(1) || !(in >> p.xp)) return false; }
+        else if (key == "stats") { if (!once(2) || !(in >> p.kills >> p.headshots >> p.deaths >> p.waves >> p.objectives >> p.matches >> p.wins >> p.playSec)) return false; }
+        else if (key == "cosm") { if (!once(4) || !(in >> p.charm >> p.emblem >> p.title >> p.activeClass)) return false; }
+        else if (key == "chal") { if (!once(8) || !(in >> p.dayStamp >> p.weekStamp)) return false; }
+        else if (key == "dprog" || key == "wprog") {
+            const bool daily = key == "dprog";
+            int* progress = daily ? p.dprog : p.wprog;
+            bool* done = daily ? p.ddone : p.wdone;
+            int a[3];
+            if (!once(daily ? 16 : 32) || !(in >> progress[0] >> progress[1] >> progress[2] >> a[0] >> a[1] >> a[2])) return false;
+            for (int n = 0; n < 3; n++) { if (a[n] != 0 && a[n] != 1) return false; done[n] = a[n] != 0; }
+        } else if (key == "w") {
+            int n;
+            if (!(in >> n) || n < 0 || n >= WPN_MAX || (wxSeen & (1u << n))) return false;
+            wxSeen |= 1u << n;
+            if (!(in >> p.wxp[n] >> p.camo[n])) return false;
+        } else if (key == "cn" || key == "cl") {
+            int n;
+            if (!(in >> n) || n < 0 || n >= CLASS_SLOTS) return false;
+            Class& c = p.cls[n];
+            if (key == "cn") {
+                if (names & (1 << n)) return false;
+                names |= 1 << n;
+                std::getline(in >> std::ws, c.name);
+                if (c.name.empty()) return false;
+            } else {
+                if (classes & (1 << n)) return false;
+                classes |= 1 << n;
+                int s0, g0, s1, g1, used;
+                if (!(in >> c.primary >> c.secondary >> c.melee >> c.grenade >> c.optic[0] >> s0 >> g0 >> c.optic[1] >> s1 >> g1 >> c.perk >> used)) return false;
+                for (int b : {s0, g0, s1, g1, used}) if (b != 0 && b != 1) return false;
+                c.supp[0] = s0 != 0; c.grip[0] = g0 != 0; c.supp[1] = s1 != 0; c.grip[1] = g1 != 0; c.used = used != 0;
             }
+        } else if (ver == 2 && key == "armory") {
+            int count;
+            if (hasArmory || !(in >> count >> p.inventory.active) || count < 1 || count > armory::MAX_LOADOUTS) return false;
+            hasArmory = true;
+            p.inventory.loadouts.assign(count, armory::Loadout());
+            p.inventory.weapons.fill(false);
+        } else if (ver == 2 && hasArmory && key == "owned") {
+            unsigned long long mask;
+            if (hasOwned || !(in >> mask) || mask > 0xffffffffULL) return false;
+            hasOwned = true;
+            for (int w = 0; w < armory::WEAPON_CAP; w++) p.inventory.weapons[w] = (mask & (1ULL << w)) != 0;
+        } else if (ver == 2 && hasArmory && (key == "oa" || key == "os")) {
+            int w, id;
+            if (!(in >> w >> id) || !armory::weaponMeta(w)) return false;
+            if (key == "oa") { if (!armory::grantAttachment(p.inventory, w, id)) return false; }
+            else if (!armory::grantSkin(p.inventory, w, id)) return false;
+        } else if (ver == 2 && hasArmory && (key == "oc" || key == "ot")) {
+            int id;
+            if (!(in >> id)) return false;
+            if (key == "oc") { if (!armory::grantCharm(p.inventory, id)) return false; }
+            else if (!armory::grantSticker(p.inventory, id)) return false;
+        } else if (ver == 2 && hasArmory && (key == "ln" || key == "ll" || key == "lc")) {
+            int n;
+            if (!(in >> n) || n < 0 || n >= (int)p.inventory.loadouts.size()) return false;
+            auto& l = p.inventory.loadouts[n];
+            int flag = key == "ln" ? 1 : 2;
+            if (key == "ln") { std::getline(in >> std::ws, l.name); if (l.name.empty()) return false; }
+            else if (key == "ll") { if (!(in >> l.melee >> l.grenade >> l.perk)) return false; }
+            else {
+                int g;
+                if (!(in >> g) || g < 0 || g > 1) return false;
+                flag = 4 << g;
+                auto& c = l.build[g];
+                if (!(in >> c.weapon)) return false;
+                for (int& a : c.attachments) if (!(in >> a)) return false;
+                if (!(in >> c.skin >> c.charm)) return false;
+                for (int& s : c.stickers) if (!(in >> s)) return false;
+            }
+            if (loadFields[n] & flag) return false;
+            loadFields[n] |= flag;
+        } else {
+            return false;
         }
-        // unknown keys (newer file versions) are ignored
+        if (in >> extra) return false;
     }
+    if (fields != 63 || names != 31 || classes != 31) return false;
+    if (ver == 2) {
+        if (!hasArmory || !hasOwned) return false;
+        for (size_t n = 0; n < p.inventory.loadouts.size(); n++) if (loadFields[n] != 15) return false;
+    } else armory::migrateLegacy(p);
     sanitize(p);
     out = p;
     return true;
@@ -364,6 +462,7 @@ void sanitize(Profile& p) {
     for (int i = 0; i < WPN_MAX; i++) if (p.camo[i] && !camoUnlocked(p, i, p.camo[i])) p.camo[i] = 0;
     for (int i = 0; i < CLASS_SLOTS; i++) classValidate(p.cls[i], p);
     if (p.activeClass >= 0 && !p.cls[p.activeClass].used) p.activeClass = -1;
+    armory::sanitize(p);
 }
 static std::string readAll(const std::string& path, bool& ok) {
     ok = false;
@@ -372,19 +471,48 @@ static std::string readAll(const std::string& path, bool& ok) {
     std::string s;
     char buf[4096]; size_t n;
     while ((n = fread(buf, 1, sizeof buf, f)) > 0) { s.append(buf, n); if (s.size() > 70000) break; }
+    ok = ferror(f) == 0;
     fclose(f);
-    ok = true;
     return s;
 }
+static int fileVersion(const std::string& text) {
+    std::istringstream in(text.substr(0, text.find('\n')));
+    std::string magic, version, extra;
+    if (!(in >> magic >> version) || magic != "BREACHPROF" || (in >> extra)) return -1;
+    int n = 0;
+    for (char c : version) {
+        if (c < '0' || c > '9') return -1;
+        n = std::min(VERSION + 1, n * 10 + c - '0');
+    }
+    return n;
+}
 bool saveTo(const Profile& p, const std::string& path) {
-    std::string tmp = path + ".tmp", data = serialize(p);
+    if (p.storageReadOnly) return false;
+    bool exists;
+    std::string previous = readAll(path, exists);
+    if (!exists && GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
+    if (fileVersion(previous) > VERSION) return false;
+    Profile old;
+    bool previousGood = exists && parse(previous, old);
+    if (!previousGood) {
+        bool backupExists;
+        if (fileVersion(readAll(path + ".bak", backupExists)) > VERSION) return false;
+    }
+    Profile clean = p; sanitize(clean);
+    std::string tmp = path + ".tmp", data = serialize(clean);
     FILE* f = fopen(tmp.c_str(), "wb");
     if (!f) { logLine("profile: cannot write %s", tmp.c_str()); return false; }
     bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
     ok = (fflush(f) == 0) && ok;
-    fclose(f);
+    if (ok) ok = _commit(_fileno(f)) == 0;
+    ok = (fclose(f) == 0) && ok;
     if (!ok) { DeleteFileA(tmp.c_str()); return false; }
-    if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) CopyFileA(path.c_str(), (path + ".bak").c_str(), FALSE);
+    // Keep a permanent pre-migration copy, and never replace a good backup with corrupt input.
+    if (previousGood) {
+        if (fileVersion(previous) == 1 && GetFileAttributesA((path + ".v1.bak").c_str()) == INVALID_FILE_ATTRIBUTES &&
+            !CopyFileA(path.c_str(), (path + ".v1.bak").c_str(), TRUE)) { DeleteFileA(tmp.c_str()); return false; }
+        if (!CopyFileA(path.c_str(), (path + ".bak").c_str(), FALSE)) { DeleteFileA(tmp.c_str()); return false; }
+    }
     if (!MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         logLine("profile: rename failed (%lu)", GetLastError());
         DeleteFileA(tmp.c_str());
@@ -396,16 +524,23 @@ int loadFrom(const std::string& path, Profile& out) {
     Profile tmp;
     bool ok;
     std::string s = readAll(path, ok);
+    auto unsupported = [&]() {
+        out = Profile(); sanitize(out); out.storageReadOnly = true;
+        return PL_UNSUPPORTED_VERSION;
+    };
     if (ok) {
+        if (fileVersion(s) > VERSION) return unsupported();
         if (parse(s, tmp)) { out = tmp; return PL_OK; }
         logLine("profile: %s is corrupt, trying the backup", path.c_str());
         CopyFileA(path.c_str(), (path + ".corrupt").c_str(), FALSE);
         std::string b = readAll(path + ".bak", ok);
+        if (ok && fileVersion(b) > VERSION) return unsupported();
         if (ok && parse(b, tmp)) { out = tmp; return PL_RECOVERED_BAK; }
         out = Profile(); sanitize(out);
         return PL_CORRUPT_DEFAULTS;
     }
     std::string b = readAll(path + ".bak", ok);
+    if (ok && fileVersion(b) > VERSION) return unsupported();
     if (ok && parse(b, tmp)) { out = tmp; return PL_RECOVERED_BAK; }
     out = Profile();
     for (int i = 0; i < CLASS_SLOTS; i++) out.cls[i] = classDefault(i);
@@ -421,11 +556,12 @@ std::string profilePath() {
 }
 void profileLoad() {
     int st = loadFrom(profilePath(), g_prof);
+    if (g_prof.storageReadOnly) g_profReadOnly = true;
     g_profDirty = false;
     logLine("profile: loaded (status %d) level %d xp %ld", st, g_prof.level(), g_prof.xp);
 }
 void profileSave() {
-    if (g_profReadOnly) { g_profDirty = false; return; }
+    if (g_profReadOnly || g_prof.storageReadOnly) return;
     if (saveTo(g_prof, profilePath())) g_profDirty = false;
 }
 

@@ -659,6 +659,7 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
 }
 void Net::leave() {
     m_localPresentation=WeaponPresentation();
+    m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
     m_cleave.clear();meleeCover=nullptr;
     generation++; evThrowable.clear(); m_moveSeq=0; m_sendT=m_lastNow=0;
     m_ffa=false;
@@ -788,8 +789,9 @@ void Net::sendModeInput(const std::string& line) {
 }
 void Net::hostInjectHit(int shooter, int target, float dmg) {
     if (m_role != NET_HOST) return;
-    char b[80];
-    snprintf(b, sizeof b, "HP %d %d %.1f 0 %d %d %d 0 -1", shooter, target, dmg,pvpEpoch,find(shooter)?find(shooter)->pvpLife:0,find(target)?find(target)->pvpLife:0);
+    char b[128];
+    const auto token=netArmoryEncode(armory::WeaponConfig());
+    snprintf(b, sizeof b, "HP %d %d %.1f 0 %d %d %d 0 -1 %s", shooter, target, dmg,pvpEpoch,find(shooter)?find(shooter)->pvpLife:0,find(target)?find(target)->pvpLife:0,token.c_str());
     sockaddr_in a{};
     handle(b, a, 0.0f);
 }
@@ -850,12 +852,12 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     float x = 0, y = 0, z = 0, yaw = 0, pitch = 0, hp = 100;
     char nm[24] = {0};
     int att = 0,ep=0,life=0; unsigned seq=0; double stamp=0;
-    WeaponPresentation pose;
-    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf %d %d %d %d %d %d %d %d %d",
+    WeaponPresentation pose;armory::WeaponConfig config;char token[29]={},trailing=0;
+    int n = sscanf(line.c_str(), "P %d %d %f %f %f %f %f %f %d %d %d %d %23s %d %u %lf %d %d %d %d %d %d %d %d %d %28s %c",
                    &id, &team, &x, &y, &z, &yaw, &pitch, &hp, &alive, &wpn, &k, &d, nm, &att,&seq,&stamp,&ep,&life,
-                   &pose.flags,&pose.camo,&pose.phase,&pose.phaseU,&pose.shellCount,&pose.actionU,&pose.shot);
-    if(n>18 && (n!=25 || !validWeaponPresentation(pose)))return;
-    if (n < 16 || id <= 0 || !std::isfinite(hp) || hp<0 || hp>10000 || !std::isfinite(x+y+z+yaw+pitch) || std::fabs(x)+std::fabs(y)+std::fabs(z)>100000 || !std::isfinite(stamp)) return;
+                   &pose.flags,&pose.camo,&pose.phase,&pose.phaseU,&pose.shellCount,&pose.actionU,&pose.shot,token,&trailing);
+    if(n!=26 || !validWeaponPresentation(pose) || !netArmoryDecode(token,config) || config.weapon!=wpn)return;
+    if (id <= 0 || life<0 || ep<0 || !std::isfinite(hp) || hp<0 || hp>10000 || !std::isfinite(x+y+z+yaw+pitch) || std::fabs(x)+std::fabs(y)+std::fabs(z)>100000 || !std::isfinite(stamp)) return;
     NetPlayer* p = find(id);
     if (m_role == NET_HOST) {                               // clients may only report themselves, and never create players (a late "P" after BYE made ghosts)
         if (!from) return;
@@ -864,11 +866,12 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         p = own;
         team = p->team;                                     // host is the authority on teams
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
-        p->ownerLife=life;
+        if(!pvpHealth && (ep!=pvpEpoch || life<p->pvpLife))return;
+        if(!acceptArmory(id,config))return;
     }
     if(p && p->local)return;
     // Late roster packets from the previous round must not restore its counters.
-    if(m_role==NET_CLIENT && pvpHealth && (ep!=pvpEpoch || (p && life<p->pvpLife)))return;
+    if(m_role==NET_CLIENT && (ep!=pvpEpoch || (p && life<p->pvpLife)))return;
     if (!p) {
         if(m_players.size()>=NET_MAX_PLAYERS)return;
         NetPlayer np;
@@ -883,9 +886,12 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
     p->lastHeard=now; // relays can repeat an owner's last sample while it is in flight
     if(!p->motion.push(sample))return;
     p->moveSeq=seq;p->moveTime=stamp;
+    p->ownerLife=life;p->armoryConfig=config;p->armoryConfigured=true;
+    pose.camo=config.skin;
+    pose.configuration=config;pose.armoryConfigured=true;
     p->presentation=pose;
     bool wasAlive = p->alive;
-    p->attach = n >= 14 ? (att & 15) : 0;                   // older peers send no field: stock gun
+    p->attach = netArmoryAttach(config); // legacy appearance cache is derived, never a second source of stats
     p->team = team;
     p->x = x; p->y = y; p->z = z;
     p->yaw = yaw; p->pitch = pitch;
@@ -1336,36 +1342,49 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "HB ", 3) == 0 && m_role == NET_HOST) {
-        int bot = 0, head = 0, shooter = 0,cleave=0;char trailing=0;
+        int bot = 0, head = 0, shooter = 0,cleave=0,weapon=0,ep=0,life=0;char token[29]={},trailing=0;
         float dmg = 0;
-        int fields=sscanf(line,"HB %d %d %f %d %d %c",&shooter,&bot,&dmg,&head,&cleave,&trailing);
-        if ((fields==4||fields==5)&&cleave>=0&&cleave<=1&&(!cleave||(!head&&dmg<=220.1f))) {
+        armory::WeaponConfig config;
+        int fields=sscanf(line,"HB %d %d %f %d %d %d %d %d %28s %c",&shooter,&bot,&dmg,&head,&cleave,&weapon,&ep,&life,token,&trailing);
+        if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==4&&dmg<=220.1f))) {
             EvHitBot e;
             NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
+            if(ep!=pvpEpoch||life!=sender->pvpLife||weapon < -2||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
+               (weapon>=0&&config.weapon!=weapon)||!acceptArmory(shooter,config))return;
             e.bot = bot;
             e.shooter = shooter;
             e.dmg = dmg;
             e.head = head != 0;
             e.cleave = cleave!=0;
+            e.weapon=weapon;e.epoch=ep;e.life=life;e.armoryConfig=config;
             evHitBots.push_back(e);
         }
         return;
     }
     if (strncmp(line, "HP ", 3) == 0 && m_role == NET_HOST) {
-        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1;char trailing=0;
+        int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1;char token[29]={},trailing=0;
         float dmg = 0;
-        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,&trailing);
-        if(fields!=9 || cleave<0 || cleave>1 || weapon < -2 || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4))return;
+        armory::WeaponConfig config;
+        int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&trailing);
+        if(fields!=10 || cleave<0 || cleave>1 || weapon < -2 || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4)||
+           !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
-        if(from.sin_family){NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive)return;}
+        if(from.sin_family){
+            NetPlayer* sender=findByAddr(from);auto* victim=find(target);
+            if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
+               weapon==-1||!acceptArmory(shooter,config))return;
+            // HP is a human firearm/knife report. Explosives and air support use host simulation.
+            float ceiling=weapon==-2?(head?0.f:55.f):netArmoryDamageCeiling(config,head!=0,cleave!=0);
+            if(dmg>ceiling+.11f)return; // one-decimal wire rounding
+        }
         if(!blastEligible(shooter,target) || shooter==target)return;
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
-            if(cleave || weapon==4 || (from.sin_family&&sp->weapon==4)) {
+            if(cleave || weapon==4) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
             } else if(from.sin_family && !lagCompAccept(sp,tp,now))return;
-        } else if(cleave||weapon==4||(from.sin_family&&find(shooter)&&find(shooter)->weapon==4)) {
+        } else if(cleave||weapon==4) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
         if (hitGate && !hitGate(shooter, target, dmg, head != 0, weapon)) return;
@@ -1388,7 +1407,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=4&&!(from.sin_family&&sp&&sp->weapon==4)&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=4&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {
@@ -1434,16 +1453,22 @@ void Net::hostPlayerState() {
         me->deaths = m_localDeaths;
         me->attach = m_localAttach;
         me->presentation = m_localPresentation;
+        me->armoryConfig=localArmoryConfig(m_localWeapon);me->armoryConfigured=true;
+        me->attach=netArmoryAttach(me->armoryConfig);me->presentation.camo=me->armoryConfig.skin;
+        me->presentation.configuration=me->armoryConfig;me->presentation.armoryConfigured=true;
         me->moveSeq=++m_moveSeq;me->moveTime=realNow();
     }
-    char pl[320];
+    char pl[384];
     std::vector<std::string> lines;
     for (auto& p : m_players) {
         const auto& pose=p.presentation;
-        snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d",
+        armory::WeaponConfig config=p.armoryConfig;
+        if(!p.armoryConfigured){config=armory::WeaponConfig();config.weapon=p.weapon;}
+        const auto token=netArmoryEncode(config);
+        snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d %s",
                  p.id, p.team, p.x, p.y, p.z, p.yaw, p.pitch, p.health,
                  p.alive ? 1 : 0, p.weapon, p.kills, p.deaths, p.name.c_str(), p.attach,p.moveSeq,p.moveTime,pvpEpoch,p.pvpLife,
-                 pose.flags,pose.camo,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot);
+                 pose.flags,config.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,token.c_str());
         lines.push_back(pl);
     }
     sendLinesAllPeers(lines);          // one datagram for the whole roster instead of players x peers tiny ones
@@ -1451,6 +1476,7 @@ void Net::hostPlayerState() {
 
 void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
                     bool alive, int weapon, int kills, int deaths) {
+    const bool respawn=!m_localAlive&&alive;
     m_local[0] = x; m_local[1] = y; m_local[2] = z;
     m_local[3] = yaw; m_local[4] = pitch;
     m_localHp = hp;
@@ -1461,8 +1487,12 @@ void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
     NetPlayer* me = find(m_id);
     if (me && m_role == NET_HOST && me->alive && !alive && !pvpHealth) noteDeath(me->id);
     if (me) {
+        if(respawn&&!pvpHealth)++me->pvpLife;
         me->attach = m_localAttach;
         me->presentation = m_localPresentation;
+        me->armoryConfig=localArmoryConfig(weapon);me->armoryConfigured=true;
+        me->attach=netArmoryAttach(me->armoryConfig);me->presentation.camo=me->armoryConfig.skin;
+        me->presentation.configuration=me->armoryConfig;me->presentation.armoryConfigured=true;
         me->x = x; me->y = y; me->z = z;
         me->yaw = yaw; me->pitch = pitch;
         if(!pvpHealth || m_role!=NET_HOST){me->health = hp;me->alive = alive;}
@@ -1470,6 +1500,24 @@ void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
         me->kills = kills;
         me->deaths = deaths;
     }
+}
+
+void Net::setLocalArmory(const armory::WeaponConfig& input) {
+    auto c=input;armory::normalize(c);m_localArmory=c;
+    m_localAttach=netArmoryAttach(c);m_localPresentation.camo=c.skin;
+}
+
+armory::WeaponConfig Net::localArmoryConfig(int weapon) const {
+    auto c=localArmory?localArmory(weapon):m_localArmory;
+    if(!localArmory&&weapon<0)weapon=m_localWeapon;
+    if(weapon>=0&&c.weapon!=weapon){c=armory::WeaponConfig();c.weapon=weapon;}
+    armory::normalize(c);return c;
+}
+
+bool Net::acceptArmory(int shooter,const armory::WeaponConfig& input) const {
+    auto c=input;
+    // Offline XP/ownership cannot be authenticated by a peer host; only compatibility and match policy are authoritative here.
+    return armory::normalize(c)==0&&(!armoryGate||armoryGate(shooter,c));
 }
 
 void Net::setLocalStats(int headshots, int shots, int hits, int score) {
@@ -1566,17 +1614,22 @@ void Net::sendProjs(const std::vector<NetProj>& v) {
     sendAllPeers(netEncodeE(v));
 }
 
-void Net::hitBot(int botId, float dmg, bool head, bool cleave) {
+void Net::hitBot(int botId, float dmg, bool head, bool cleave, int weapon) {
     if (m_role != NET_CLIENT) return;
-    char msg[64];
-    snprintf(msg, sizeof(msg), "HB %d %d %.1f %d %d", m_id, botId, dmg, head ? 1 : 0,cleave?1:0);
+    const auto config=localArmoryConfig(cleave?4:weapon);
+    if(weapon==-1)weapon=config.weapon;
+    const auto token=netArmoryEncode(config);
+    char msg[160];
+    snprintf(msg, sizeof(msg), "HB %d %d %.1f %d %d %d %d %d %s", m_id, botId, dmg, head ? 1 : 0,cleave?1:0,weapon,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,token.c_str());
     sendRel(m_hostAddr, msg);          // reliable: a lost hit loses the kill, a duplicated one double-damages
 }
 
 void Net::hitPlayer(int targetId, float dmg, bool head, bool cleave, int weapon) {
-    if(weapon==-1)weapon=cleave?4:m_localWeapon;
-    char msg[80];
-    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon);
+    const auto config=localArmoryConfig(cleave?4:weapon);
+    if(weapon==-1)weapon=config.weapon;
+    const auto token=netArmoryEncode(config);
+    char msg[160];
+    snprintf(msg, sizeof(msg), "HP %d %d %.1f %d %d %d %d %d %d %s", m_id, targetId, dmg, head ? 1 : 0,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,find(targetId)?find(targetId)->pvpLife:0,cleave?1:0,weapon,token.c_str());
     if (m_role == NET_CLIENT) {
         sendRel(m_hostAddr, msg);
     } else if (m_role == NET_HOST) {
@@ -1673,13 +1726,14 @@ void Net::update(float) {
         if (m_role == NET_HOST) {
             hostPlayerState();
         } else {
-            char pl[320];
+            char pl[384];
             const auto& pose=m_localPresentation;
-            snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d",
+            const auto config=localArmoryConfig(m_localWeapon);const auto token=netArmoryEncode(config);
+            snprintf(pl, sizeof(pl), "P %d %d %.3f %.3f %.3f %.4f %.4f %.1f %d %d %d %d %s %d %u %.6f %d %d %d %d %d %d %d %d %d %s",
                      m_id, m_team, m_local[0], m_local[1], m_local[2], m_local[3], m_local[4],
                      m_localHp, m_localAlive ? 1 : 0, m_localWeapon, m_localKills, m_localDeaths,
                      m_name.c_str(), m_localAttach,++m_moveSeq,(double)now,pvpEpoch,find(m_id)?find(m_id)->pvpLife:0,
-                     pose.flags,pose.camo,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot);
+                     pose.flags,config.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,token.c_str());
             sendTo(m_hostAddr, pl);
         }
     }

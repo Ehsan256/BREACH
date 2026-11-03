@@ -14,6 +14,7 @@ int runPvpBotExperienceTests(Game&);
 int runBallisticCoverTests(Game&);
 int runKatanaDashTests(Game&);
 int runKatanaNetTests(Game&);
+int runFieldContractTests(Game&);
 
 int runPlayerExperienceTests(Game& g) {
     int fail=0;
@@ -58,9 +59,12 @@ int runPlayerExperienceTests(Game& g) {
     }
     {
         Net n;n.m_role=NET_CLIENT;n.m_id=1;
-        auto packet=[](unsigned seq,int wi,int flags,int phaseU,int camo){char b[400];snprintf(b,sizeof b,"P 2 1 0 0 -4 3.14 .2 100 1 %d 0 0 PEER 15 %u %.3f 0 0 %d %d 2 %d 3 500 19",wi,seq,seq*.05,flags,camo,phaseU);return std::string(b);};
+        auto packet=[](unsigned seq,int wi,int flags,int phaseU,int camo){
+            const auto config=armory::fromLegacy(wi,OPT_ACOG,true,true,camo);
+            char b[400];snprintf(b,sizeof b,"P 2 1 0 0 -4 3.14 .2 100 1 %d 0 0 PEER 15 %u %.3f 0 0 %d %d 2 %d 3 500 19 %s",wi,seq,seq*.05,flags,camo,phaseU,netArmoryEncode(config).c_str());return std::string(b);
+        };
         n.addPlayerLine(packet(1,8,WP_RELOAD|WP_CROUCH,350,6),1,nullptr);
-        auto* p=n.find(2);check(p&&p->weapon==8&&p->presentation.camo==6&&p->presentation.phaseU==350&&p->attach==15,"network accepts selected weapon, attachments, camo and reload/crouch state together");
+        auto* p=n.find(2);check(p&&p->weapon==8&&p->presentation.camo==6&&p->presentation.phaseU==350&&p->attach==15&&p->armoryConfig.attachments[armory::OPTIC]==armory::ACOG,"network accepts selected weapon, compatible attachments, camo and reload/crouch state together");
         n.addPlayerLine(packet(2,9,WP_AIM,800,11),1.05f,nullptr);
         p=n.find(2);check(p&&p->weapon==9&&p->presentation.flags==WP_AIM&&p->presentation.camo==11,"weapon switch clears the previous reload state");
         n.addPlayerLine(packet(1,2,WP_RELOAD,100,0),1.1f,nullptr);
@@ -76,7 +80,28 @@ int runPlayerExperienceTests(Game& g) {
         check(p&&p->weapon==0,"authenticated owner can update presentation");
         n.m_role=NET_OFF;
     }
-    g.net.leave();g.pvpStop();g.colliders.clear();g.ramps.clear();g.trav=Traversal();
+    g.net.leave();g.pvpStop();
+    {
+        const auto oldWeapon=g.weapons[0];const int oldMode=g.gameMode,oldSelected=g.curWeapon;
+        const int oldSkin=prog::g_prof.camo[0],oldCharm=prog::g_prof.charm;
+        auto deployed=armory::fromLegacy(0,OPT_ACOG,true,true,6,1);
+        deployed.attachments[armory::MAGAZINE]=armory::EXTENDED_MAG;deployed.stickers={1,2,3,4};
+        g.weapons[0].configuration=deployed;g.weapons[0].armoryConfigured=true;g.curWeapon=0;g.gameMode=MODE_EXTRACTION;
+        prog::g_prof.camo[0]=11;prog::g_prof.charm=2;
+        bool hosted=g.net.host(0,true,0,"EXTRACTION_BUILD");
+        if(hosted)g.netPushLocal();
+        auto expected=deployed;for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)expected.attachments[slot]=armory::ATT_STOCK;
+        const auto* local=g.net.findById(g.net.myId());
+        check(hosted&&local&&netArmoryEncode(local->armoryConfig)==netArmoryEncode(expected)&&local->presentation.armoryConfigured&&netArmoryEncode(local->presentation.configuration)==netArmoryEncode(expected)&&netArmoryAllowed(local->armoryConfig,ARMORY_NET_EXTRACTION,0,0),"Extraction local network snapshot preserves deployed optic and cosmetics while removing combat mods");
+        check(netArmoryEncode(g.weapons[0].configuration)==netArmoryEncode(deployed),"network mode filtering does not mutate the deployed build");
+        g.weapons[0].armoryConfigured=false;g.weapons[0].optic=OPT_ACOG;g.weapons[0].suppressor=g.weapons[0].grip=true;g.gameMode=MODE_SURVIVAL;
+        if(hosted)g.netPushLocal();
+        expected=armory::fromLegacy(0,OPT_ACOG,true,true,6,1);
+        local=g.net.findById(g.net.myId());
+        check(hosted&&local&&netArmoryEncode(local->armoryConfig)==netArmoryEncode(expected),"legacy network appearance combines deployed cosmetic snapshot with current legacy attachments");
+        g.net.leave();g.weapons[0]=oldWeapon;g.curWeapon=oldSelected;g.gameMode=oldMode;prog::g_prof.camo[0]=oldSkin;prog::g_prof.charm=oldCharm;
+    }
+    g.colliders.clear();g.ramps.clear();g.trav=Traversal();
     g.colliders.push_back({{0,0,-5},{.03f,3,5}});g.buildCollisionGrid();
     Vec3 walker(-2,0,0);g.moveCircle(walker,.35f,{4,0,0},1.82f,.5f);
     check(walker.x<-.34f&&!g.circleBlocked(walker.x,walker.z,0,.35f,1.82f,.5f),"slow-frame movement cannot tunnel through a thin wall");
@@ -109,7 +134,7 @@ int runPlayerExperienceTests(Game& g) {
         check(target.pos.y>1.99f&&target.pos.x<2.35f,"moving Practice target stays on an elevated lane instead of falling off its edge");
         g.colliders.clear();g.buildCollisionGrid();
     }
-    g.enemies.clear();g.gameMode=MODE_SURVIVAL;g.wave=5;g.waveClear=false;g.experience=ExperienceState();
+    g.enemies.clear();g.gameMode=MODE_SURVIVAL;g.player.health=100;g.wave=5;g.waveClear=false;g.experience=ExperienceState();
     g.experience.wave=5;g.experience.rallyActive=true;g.experience.rally=g.player.pos;
     int score=g.score;for(int i=0;i<121;i++)g.experienceUpdate(.1f);
     check(g.experience.rallyDone&&g.score==score+150,"optional hold objective rewards a completed uncontested hold once");
@@ -134,5 +159,6 @@ int runPlayerExperienceTests(Game& g) {
     check(runBallisticCoverTests(g)==0,"shots follow visible cover while movement hulls and glass/fence policies remain correct");
     check(runKatanaDashTests(g)==0,"katana power dash obeys stamina, frontal cleave, physical walls and real cover");
     check(runKatanaNetTests(g)==0,"LAN host validates katana cleave ownership, cover, range, lives and cooldown");
+    check(runFieldContractTests(g)==0,"field contracts use reachable locations, fair contest rules and one-time rewards");
     logLine("[experiencetest] ---- %d failed ----",fail);return fail;
 }

@@ -1,0 +1,415 @@
+#include "armory_preview.h"
+#include "game.h"
+#include "models.h"
+#include "weapon_presentation.h"
+#include "game_shaders.h"
+#include <algorithm>
+#include <cmath>
+
+GLuint camoTextureId(int);
+
+namespace {
+// Constants absent from the Windows OpenGL 1.1 header.
+constexpr GLenum DRAW_FBO=0x8CA9, READ_FBO=0x8CA8, DRAW_BINDING=0x8CA6, READ_BINDING=0x8CAA;
+constexpr GLenum CURRENT_PROGRAM=0x8B8D, ACTIVE_TEXTURE=0x84E0, VAO_BINDING=0x85B5, ARRAY_BINDING=0x8894;
+constexpr GLenum FRAMEBUFFER_SRGB=0x8DB9;
+
+struct PreviewGLState {
+    GLint draw=0,read=0,program=0,vao=0,array=0,active=0,texture[3]={},viewport[4]={},depthFunc=0,unpack=4,polygon[2]={};
+    GLfloat clear[4]={}; GLdouble clearDepth=1,depthRange[2]={};
+    GLboolean depthMask=0,colorMask[4]={};
+    static constexpr GLenum caps[7]={GL_DEPTH_TEST,GL_BLEND,GL_CULL_FACE,GL_SCISSOR_TEST,FRAMEBUFFER_SRGB,GL_STENCIL_TEST,GL_POLYGON_OFFSET_FILL};
+    GLboolean enabled[7]={};
+    PreviewGLState() {
+        glGetIntegerv(DRAW_BINDING,&draw);glGetIntegerv(READ_BINDING,&read);
+        glGetIntegerv(CURRENT_PROGRAM,&program);glGetIntegerv(VAO_BINDING,&vao);glGetIntegerv(ARRAY_BINDING,&array);
+        glGetIntegerv(ACTIVE_TEXTURE,&active);glGetIntegerv(GL_VIEWPORT,viewport);glGetIntegerv(GL_DEPTH_FUNC,&depthFunc);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT,&unpack);
+        glGetIntegerv(GL_POLYGON_MODE,polygon);
+        glGetFloatv(GL_COLOR_CLEAR_VALUE,clear);glGetDoublev(GL_DEPTH_CLEAR_VALUE,&clearDepth);glGetDoublev(GL_DEPTH_RANGE,depthRange);
+        glGetBooleanv(GL_DEPTH_WRITEMASK,&depthMask);glGetBooleanv(GL_COLOR_WRITEMASK,colorMask);
+        for(int i=0;i<7;i++)enabled[i]=glIsEnabled(caps[i]);
+        for(int i=0;i<3;i++){glActiveTexture(GL_TEXTURE0+i);glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture[i]);}
+    }
+    ~PreviewGLState() {
+        glBindFramebuffer(DRAW_FBO,draw);glBindFramebuffer(READ_FBO,read);
+        glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+        glClearColor(clear[0],clear[1],clear[2],clear[3]);glClearDepth(clearDepth);glDepthRange(depthRange[0],depthRange[1]);
+        glDepthFunc(depthFunc);glDepthMask(depthMask);glColorMask(colorMask[0],colorMask[1],colorMask[2],colorMask[3]);
+        for(int i=0;i<7;i++){if(enabled[i])glEnable(caps[i]);else glDisable(caps[i]);}
+        for(int i=0;i<3;i++){glActiveTexture(GL_TEXTURE0+i);glBindTexture(GL_TEXTURE_2D,texture[i]);}
+        glActiveTexture(active);glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,array);glUseProgram(program);
+        glPixelStorei(GL_UNPACK_ALIGNMENT,unpack);
+        glPolygonMode(GL_FRONT_AND_BACK,polygon[0]);
+    }
+};
+
+bool sameConfig(const armory::WeaponConfig& a,const armory::WeaponConfig& b) {
+    return a.weapon==b.weapon&&a.attachments==b.attachments&&a.skin==b.skin&&a.charm==b.charm&&a.stickers==b.stickers;
+}
+float barrelScale(const armory::WeaponConfig& c) {
+    return c.attachments[armory::BARREL]==armory::LONG_BARREL?1.5f:c.attachments[armory::BARREL]==armory::COMPACT_BARREL?.62f:1.f;
+}
+float stockScale(const armory::WeaponConfig& c) {
+    return c.attachments[armory::STOCK]==armory::LIGHTWEIGHT_STOCK?.63f:c.attachments[armory::STOCK]==armory::STABLE_STOCK?1.12f:1.f;
+}
+Mat4 scaleAt(const Vec3& p,const Vec3& scale) { return Mat4::translation(p)*Mat4::scaling(scale)*Mat4::translation(-p); }
+Mat4 barrelMatrix(const armory::WeaponConfig& c,float z) { return scaleAt({0,0,z},{1,1,barrelScale(c)}); }
+Mat4 magazineMatrix(const armory::WeaponConfig& c,const ArmoryBounds& b) {
+    if(reloadProfile(c.weapon).magKind==1)return Mat4(); // Internal feed capacity must never stretch loose cartridges.
+    float s=c.attachments[armory::MAGAZINE]==armory::EXTENDED_MAG?1.4f:c.attachments[armory::MAGAZINE]==armory::QUICK_MAG?.8f:1.f;
+    // Keep the feed lips seated, including during the magazine's animated hand transform.
+    return scaleAt({0,b.valid()?b.hi.y:0,0},{1,s,1});
+}
+bool replaceOptic(const armory::WeaponConfig& c) {
+    const auto* d=armory::attachmentDef(c.attachments[armory::OPTIC]);
+    return d&&d->optic>=0&&d->optic!=weaponStockOptic(c.weapon);
+}
+bool bakedOptic(int w,const Vec3& p) {
+    if(w==0)return p.y>.0918f&&p.z>-.61f&&p.z<-.34f;
+    if(w==7)return p.y>.060f&&p.z>-.39f&&p.z<-.19f;
+    return false; // Signature/sniper scopes are fixed by the compatibility table.
+}
+Vertex interpolate(const Vertex& a,const Vertex& b,float t) {
+    return {lerp(a.pos,b.pos,t),normalize(lerp(a.normal,b.normal,t)),a.uv+(b.uv-a.uv)*t,lerp(a.color,b.color,t)};
+}
+// Clip at the actual joint so scaling never opens a seam through a receiver triangle.
+std::vector<Vertex> clipZ(const std::vector<Vertex>& in,float z,bool above) {
+    std::vector<Vertex> out;
+    for(size_t i=0;i<in.size();i++) {
+        const Vertex& a=in[i];const Vertex& b=in[(i+1)%in.size()];
+        // Half-open sides give faces lying on the joint exactly one owner.
+        bool ia=above?a.pos.z>=z:a.pos.z<z,ib=above?b.pos.z>=z:b.pos.z<z;
+        if(ia)out.push_back(a);
+        if(ia!=ib) {
+            Vertex cut=interpolate(a,b,(z-a.pos.z)/(b.pos.z-a.pos.z));
+            cut.pos.z=z;
+            out.push_back(cut);
+        }
+    }
+    return out;
+}
+void polygon(MeshBuilder& b,const std::vector<Vertex>& p) {
+    if(p.size()<3)return;
+    uint32_t n=(uint32_t)b.vertices.size();b.vertices.insert(b.vertices.end(),p.begin(),p.end());
+    for(size_t i=1;i+1<p.size();i++){b.indices.push_back(n);b.indices.push_back(n+(uint32_t)i);b.indices.push_back(n+(uint32_t)i+1);}
+}
+void partition(int w,const MeshBuilder& source,const ArmorySockets& sockets,MeshBuilder* out) {
+    for(size_t i=0;i+2<source.indices.size();i+=3) {
+        std::vector<Vertex> p={source.vertices[source.indices[i]],source.vertices[source.indices[i+1]],source.vertices[source.indices[i+2]]};
+        if(bakedOptic(w,(p[0].pos+p[1].pos+p[2].pos)/3.f)){polygon(out[3],p);continue;}
+        polygon(out[1],clipZ(p,sockets.stockZ,true));
+        auto front=clipZ(p,sockets.stockZ,false);
+        polygon(out[2],clipZ(front,sockets.barrelZ,false));
+        polygon(out[0],clipZ(front,sockets.barrelZ,true));
+    }
+}
+float actionBarrelJoint(int w,const ArmorySockets& s) { return w==2?s.barrelZ+.70f:s.barrelZ; }
+void addBounds(ArmoryBounds& b,const MeshBuilder& mesh,const Mat4& m=Mat4()) { for(const auto& v:mesh.vertices)b.add(m.transformPoint(v.pos)); }
+void corners(ArmoryBounds& b,const ArmoryBounds& source,const Mat4& m) {
+    if(!source.valid())return;
+    for(int i=0;i<8;i++)b.add(m.transformPoint({i&1?source.hi.x:source.lo.x,i&2?source.hi.y:source.lo.y,i&4?source.hi.z:source.lo.z}));
+}
+void buildGeometry(ArmoryGeometry& g,int w) {
+    if(g.built)return;
+    auto sockets=armoryWeaponSockets(w);MeshBuilder base[VMM_COUNT];buildWeaponModel(w,base);
+    for(int k=0;k<3;k++) {
+        MeshBuilder parts[4];partition(w,base[k],sockets,parts);
+        g.body[k]=parts[0].build();g.stock[k]=parts[1].build();g.barrel[k]=parts[2].build();g.optic[k]=parts[3].build();
+        addBounds(g.bounds,base[k]);
+    }
+    MeshBuilder mag,action;buildViewMagazine(mag,w);buildViewMag(action,w);
+    addBounds(g.magazine,mag);
+    WorldWeaponPose p=worldWeaponPose(w,WeaponPresentation{});
+    // Gun-space assembly bounds include moving parts in their complete resting pose.
+    Mat4 gunInverse=Mat4::translation({-p.gun.m[12],-p.gun.m[13],-p.gun.m[14]});
+    if(p.drawMagazine)addBounds(g.bounds,mag,gunInverse*p.magazine);
+    if(w!=7)addBounds(g.bounds,action,gunInverse*p.action); // MP7 extra is transparent optic glass.
+    MeshBuilder a[2];float joint=actionBarrelJoint(w,sockets);
+    for(size_t i=0;i+2<action.indices.size();i+=3) {
+        std::vector<Vertex> tri={action.vertices[action.indices[i]],action.vertices[action.indices[i+1]],action.vertices[action.indices[i+2]]};
+        polygon(a[0],clipZ(tri,joint,true));polygon(a[1],clipZ(tri,joint,false));
+    }
+    g.actionBody=a[0].build();g.actionBarrel=a[1].build();g.built=true;
+}
+
+void buildAccessories(ArmoryPreview& p) {
+    if(p.accessoriesBuilt)return;
+    const Vec3 steel(.60f,.63f,.66f),dark(.23f,.25f,.27f),gold(.95f,.65f,.26f);
+    MeshBuilder sleeve;
+    sleeve.addCylinderMat(Mat4::rotationX(-PI*.5f),.016f,.11f,20,steel,.12f);
+    for(int i=0;i<4;i++)sleeve.addCylinderMat(Mat4::translation({0,0,-.015f-i*.025f})*Mat4::rotationX(-PI*.5f),.019f,.007f,20,dark,.12f);
+    p.barrelSleeve=sleeve.build();
+    MeshBuilder brake;
+    brake.addLathe({{.024f,0},{.024f,.062f},{.010f,.062f},{.010f,0},{.024f,0}},20,steel,Vec3(),false,.12f);
+    for(auto& v:brake.vertices){v.pos={v.pos.x,v.pos.z,-v.pos.y};v.normal={v.normal.x,v.normal.z,-v.normal.y};}
+    for(int i=0;i<3;i++)for(int side:{-1,1})brake.addBox({side*.0225f,0,-.012f-i*.018f},{.003f,.020f,.008f},Vec3(.035f));
+    p.compensator=brake.build();
+    MeshBuilder cheek;cheek.addRoundedBox({0,.050f,-.15f},{.078f,.034f,.20f},.010f,dark,3);p.cheekRest=cheek.build();
+    for(int c=0;c<8;c++) {
+        MeshBuilder b;
+        b.addCapsule({0,0,0},{0,-.032f,0},.0018f,8,steel);
+        const Vec3 center(0,-.053f,0);
+        if(c==0)b.addRoundedBox(center,{.026f,.036f,.004f},.006f,steel,3);
+        else if(c==1){b.addCapsule({0,-.039f,0},{0,-.067f,0},.006f,12,gold);}
+        else if(c==2||c==7){
+            if(c==7)b.addSphere(center,{.019f,.025f,.010f},dark,14,10);
+            b.addSphere(center,{.014f,.017f,.007f},steel,14,10);
+            for(int side:{-1,1})b.addSphere({side*.0055f,-.052f,.006f},{.004f,.004f,.002f},Vec3(.02f),10,6);
+            b.addBox({0,-.069f,0},{.016f,.009f,.009f},steel);
+        } else if(c==3){
+            for(int i=0;i<4;i++){float a=i*PI*.5f;b.addSphere(center+Vec3(std::cos(a)*.009f,std::sin(a)*.009f,0),{.009f,.009f,.004f},Vec3(.28f,.64f,.32f),12,8);}
+        } else if(c==4){
+            for(int i=0;i<5;i++){float a=i*PI*.4f;b.addCapsule(center,center+Vec3(std::sin(a)*.020f,std::cos(a)*.020f,0),.004f,8,gold);}
+        } else if(c==5){
+            b.addSphere(center,{.011f,.019f,.006f},Vec3(.85f,.27f,.07f),14,10);
+            b.addCapsule(center,{.008f,-.026f,0},.004f,10,gold);
+        } else {
+            b.addBox(center,{.034f,.015f,.006f},gold);
+            for(int i=-1;i<=1;i++)b.addCapsule(center+Vec3(i*.012f,0,0),center+Vec3(i*.016f,.019f,0),.003f,8,gold);
+        }
+        p.charms[c]=b.build();
+    }
+    p.accessoriesBuilt=true;
+}
+void material(Shader& shader,const GunMaterial& m,GLuint albedo,bool scene) {
+    shader.set1i("uUseTex",1);shader.set1i("uUseNormal",m.normal?1:0);shader.set3f("uBaseColor",{1,1,1});
+    glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,albedo?albedo:m.albedo);
+    glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,m.normal);
+    if(scene){shader.set1i("uOperatorSurface",0);shader.set1i("uUseRough",0);shader.set1f("uRoughness",m.rough);shader.set1f("uSpecular",.25f+.5f*m.metal);}
+    else{shader.set1i("uGlass",0);shader.set1f("uRough",m.rough);shader.set1f("uMetal",m.metal);}
+}
+}
+
+void ArmoryBounds::add(const Vec3& p){lo=minv(lo,p);hi=maxv(hi,p);}
+bool ArmoryBounds::valid() const{return std::isfinite(lo.x)&&std::isfinite(hi.x)&&lo.x<=hi.x&&lo.y<=hi.y&&lo.z<=hi.z;}
+
+Vec3 armoryMuzzle(const armory::WeaponConfig& input) {
+    auto c=input;armory::normalize(c);auto s=armoryWeaponSockets(c.weapon);
+    Vec3 muzzle=barrelMatrix(c,s.barrelZ).transformPoint(s.muzzle);
+    if(c.attachments[armory::MUZZLE]==armory::SUPPRESSOR)muzzle.z-=SUPPRESSOR_CAN_LEN;
+    else if(c.attachments[armory::MUZZLE]==armory::COMPENSATOR)muzzle.z-=.062f;
+    return muzzle;
+}
+
+void ArmoryPreview::destroy() {
+    if(fbo)glDeleteFramebuffers(1,&fbo);if(color)glDeleteTextures(1,&color);if(depth)glDeleteTextures(1,&depth);
+    fbo=color=depth=0;width=height=0;valid=false;
+    for(auto& g:geometry){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g=ArmoryGeometry();}
+    barrelSleeve.destroy();compensator.destroy();cheekRest.destroy();for(auto& c:charms)c.destroy();accessoriesBuilt=false;
+    shader.destroy();
+}
+
+armory::WeaponConfig armoryAppearance(const WeaponState& state,int w) {
+    if(state.armoryConfigured&&state.configuration.weapon==w)return state.configuration;
+    // Legacy/special-mode cosmetics are snapshotted at spawn independently of gameplay attachments.
+    bool snapshot=state.configuration.weapon==w;
+    return armory::fromLegacy(w,state.optic,state.suppressor,state.grip,snapshot?state.configuration.skin:0,snapshot?state.configuration.charm:-1);
+}
+
+struct ArmoryPreviewAccess {
+    static void draw(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& input,int slot,bool scene) {
+        armory::WeaponConfig c=input;armory::normalize(c);
+        const int w=c.weapon;if(w<0||w>=WEAPON_COUNT||slot<0||slot>5)return;
+        if(!game.vm.extrasBuilt)game.buildViewmodelExtras();
+        auto& preview=game.armoryPreview;auto& geo=preview.geometry[w];
+        bool reshaped=replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
+        if(reshaped)buildGeometry(geo,w);
+        if(reshaped||c.charm>=0||c.attachments[armory::MUZZLE]==armory::COMPENSATOR)buildAccessories(preview);
+        const auto sockets=armoryWeaponSockets(w);
+        auto draw=[&](const Mesh& mesh,const Mat4& m){if(mesh.indexCount){shader.setMat4("uModel",m);mesh.draw();}};
+        auto m=gunMaterial(w,slot==3?2:slot>=4?0:slot,slot>=4);
+        GLuint camo=slot<3&&!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
+        material(shader,m,camo,scene);
+        if(slot<3) {
+            // Stock builds retain the exact engine mesh and its original draw count.
+            if(!replaceOptic(c)&&barrelScale(c)==1&&stockScale(c)==1)draw(game.vmGun[w][slot],model);
+            else {
+                draw(geo.body[slot],model);
+                draw(geo.stock[slot],model*scaleAt({0,0,sockets.stockZ},{1,1,stockScale(c)}));
+                draw(geo.barrel[slot],model*barrelMatrix(c,sockets.barrelZ));
+                if(!replaceOptic(c))draw(geo.optic[slot],model);
+            }
+        } else if(slot==3)draw(game.vmMag[w],model*magazineMatrix(c,geo.magazine));
+        else if(slot==4) {
+            if(w==7)return; // MP7 extra is glass, never an opaque moving action.
+            if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
+            else draw(game.vmExtra[w],model);
+        } else if(w==W_BASTION)draw(game.vmBastionCover,model);
+        if(slot==4&&w==2) {
+            // Gatling accessories belong to the rotating barrel cluster, not its central axle.
+            material(shader,{game.texWhite.id,0,.44f,.45f},0,scene);
+            float end=barrelMatrix(c,actionBarrelJoint(w,sockets)).transformPoint({0,0,-.635f}).z;
+            for(int i=0;i<6;i++) {
+                float angle=i*PI/3;Vec3 muzzle(std::cos(angle)*.05f,std::sin(angle)*.05f,end);
+                if(c.attachments[armory::MUZZLE]==armory::COMPENSATOR)draw(preview.compensator,model*Mat4::translation(muzzle));
+                if(barrelScale(c)!=1)draw(preview.barrelSleeve,model*Mat4::translation(muzzle+Vec3(0,0,.11f)));
+            }
+        }
+        if(slot!=0)return;
+        if(!game.vm.attBuilt)game.buildAttachmentMeshes();
+        material(shader,{game.texWhite.id,0,.44f,.45f},0,scene);
+        if(replaceOptic(c)) {
+            int optic=armory::attachmentDef(c.attachments[armory::OPTIC])->optic;
+            if(optic==OPT_REDDOT||optic==OPT_ACOG)draw(game.vm.attOptic[optic==OPT_REDDOT?0:1],model*Mat4::translation(sockets.optic));
+            else if(optic==OPT_IRON)draw(game.vm.attOptic[2],model*Mat4::translation(sockets.optic));
+        }
+        Vec3 muzzle=barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle);
+        if(c.attachments[armory::MUZZLE]==armory::SUPPRESSOR)draw(game.vm.attSupp,model*Mat4::translation(muzzle));
+        if(c.attachments[armory::MUZZLE]==armory::COMPENSATOR&&w!=2)draw(preview.compensator,model*Mat4::translation(muzzle));
+        if(c.attachments[armory::UNDERBARREL]==armory::FOREGRIP)draw(game.vm.attGrip,model*Mat4::translation(sockets.grip));
+        if(barrelScale(c)!=1&&w!=2)draw(preview.barrelSleeve,model*Mat4::translation(muzzle+Vec3(0,0,.11f))*Mat4::scaling({1,1,barrelScale(c)>1?1.f:.7f}));
+        if(c.attachments[armory::STOCK]==armory::STABLE_STOCK)draw(preview.cheekRest,model);
+        if(c.charm>=0&&c.charm<8)draw(preview.charms[c.charm],model*Mat4::translation(sockets.charm)*Mat4::rotationY(-PI*.5f));
+    }
+
+    static GLuint render(Game& game,const armory::WeaponConfig& input,float yaw,float pitch,float zoom,int width,int height) {
+        if(!game.vmShader.prog)return 0;
+        armory::WeaponConfig c=input;armory::normalize(c);
+        yaw=std::isfinite(yaw)?std::remainder(yaw,PI*2):1.15f;
+        pitch=std::isfinite(pitch)?clampf(pitch,-1.3f,1.3f):-.12f;
+        zoom=std::isfinite(zoom)?clampf(zoom,.65f,1.8f):1.f;
+        width=clampInt(width,64,1536);height=clampInt(height,64,1536);
+        auto& p=game.armoryPreview;
+        if(p.valid&&p.width==width&&p.height==height&&p.yaw==yaw&&p.pitch==pitch&&p.zoom==zoom&&sameConfig(p.configuration,c))return p.color;
+        PreviewGLState saved;
+        glActiveTexture(GL_TEXTURE0);
+        if(!p.fbo)glGenFramebuffers(1,&p.fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER,p.fbo);
+        if(!p.color)glGenTextures(1,&p.color);if(!p.depth)glGenTextures(1,&p.depth);
+        if(p.width!=width||p.height!=height) {
+            glBindTexture(GL_TEXTURE_2D,p.color);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+            glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,p.color,0);
+            glBindTexture(GL_TEXTURE_2D,p.depth);glTexImage2D(GL_TEXTURE_2D,0,GL_DEPTH_COMPONENT24,width,height,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);
+            glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,p.depth,0);
+            p.width=width;p.height=height;
+        }
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);glReadBuffer(GL_COLOR_ATTACHMENT0);
+        if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){p.valid=false;return 0;}
+        glViewport(0,0,width,height);glDisable(GL_SCISSOR_TEST);glDisable(GL_BLEND);glDisable(GL_CULL_FACE);
+        glPolygonMode(GL_FRONT_AND_BACK,GL_FILL);
+        glDisable(FRAMEBUFFER_SRGB);glDisable(GL_STENCIL_TEST);glDisable(GL_POLYGON_OFFSET_FILL);
+        glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LESS);glDepthMask(GL_TRUE);glDepthRange(0,1);glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glClearColor(.055f,.071f,.068f,1);glClearDepth(1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        if(!game.vmGun[c.weapon][0].indexCount&&!game.vmGun[c.weapon][2].indexCount)game.buildWeaponMesh(c.weapon);
+        auto& geometry=p.geometry[c.weapon];buildGeometry(geometry,c.weapon);
+        const auto sockets=armoryWeaponSockets(c.weapon);
+        ArmoryBounds bounds=geometry.bounds;
+        // Conservative full-build bounds keep the muzzle and extended magazine inside the orbit frame.
+        bounds.add(barrelMatrix(c,sockets.barrelZ).transformPoint({bounds.lo.x,bounds.lo.y,bounds.lo.z}));
+        bounds.add(scaleAt({0,0,sockets.stockZ},{1,1,stockScale(c)}).transformPoint({bounds.hi.x,bounds.hi.y,bounds.hi.z}));
+        Vec3 muzzle=barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle);
+        if(c.attachments[armory::MUZZLE])bounds.add(muzzle+Vec3(0,0,c.attachments[armory::MUZZLE]==armory::SUPPRESSOR?-SUPPRESSOR_CAN_LEN:-.065f));
+        WorldWeaponPose pose=worldWeaponPose(c.weapon,WeaponPresentation{});
+        Mat4 inverseGun=Mat4::translation({-pose.gun.m[12],-pose.gun.m[13],-pose.gun.m[14]});
+        if(pose.drawMagazine)corners(bounds,geometry.magazine,inverseGun*pose.magazine*magazineMatrix(c,geometry.magazine));
+        if(c.charm>=0){bounds.add(sockets.charm+Vec3(-.012f,-.083f,-.022f));bounds.add(sockets.charm+Vec3(.012f,0,.022f));}
+        Vec3 center=(bounds.lo+bounds.hi)*.5f;
+        Mat4 orbit=Mat4::rotationX(pitch)*Mat4::rotationY(yaw)*Mat4::translation(-center);
+        ArmoryBounds rotated;corners(rotated,bounds,orbit);
+        const float aspect=(float)width/height,tanY=std::tan(deg2rad(32.f)*.5f);
+        float fit=std::max((rotated.hi.x-rotated.lo.x)*.5f/(tanY*aspect),(rotated.hi.y-rotated.lo.y)*.5f/tanY);
+        float distance=std::max(.35f,fit*1.18f/zoom+rotated.hi.z);
+        Mat4 view=Mat4::translation({0,0,-distance})*orbit*inverseGun;
+        if(!p.shader.prog){std::string error;if(!p.shader.compile(SCENE_VS,VM_FS,error)){logLine("armory preview shader: %s",error.c_str());p.valid=false;return 0;}}
+        Shader& shader=p.shader;shader.use();shader.setMat4("uVP",Mat4::perspective(deg2rad(32.f),aspect,.015f,12.f));
+        shader.set1i("uTex",0);shader.set1i("uNormalMap",2);shader.set1i("uTonemap",1);shader.set1i("uGlass",0);
+        // vmShader's neutral key, warm fill and cool rim are independent of map lighting.
+        shader.set1f("uLightScale",2.1f);shader.set3f("uFlashPos",{0,0,0});shader.set3f("uFlashColor",{1,1,1});shader.set1f("uFlashIntensity",0);
+        for(int slot=0;slot<3;slot++)draw(game,shader,view*pose.gun,c,slot,false);
+        if(pose.drawMagazine)draw(game,shader,view*pose.magazine,c,3,false);
+        draw(game,shader,view*pose.action,c,4,false);
+        if(c.weapon==W_BASTION)draw(game,shader,view*pose.cover,c,5,false);
+        p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=true;++p.renders;
+        return p.color;
+    }
+};
+
+GLuint armoryPreviewTexture(Game& game,const armory::WeaponConfig& c,float yaw,float pitch,float zoom,int width,int height) {
+    return ArmoryPreviewAccess::render(game,c,yaw,pitch,zoom,width,height);
+}
+void drawArmoryWeaponPart(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& c,int slot,bool scene) {
+    ArmoryPreviewAccess::draw(game,shader,model,c,slot,scene);
+}
+
+int runArmoryPreviewTests(Game& game) {
+    int failures=0,checks=0,testWeapon=-1;
+    auto check=[&](bool ok,const char* name){++checks;if(!ok){++failures;
+        if(testWeapon>=0)logLine("[armory-preview-test] FAIL weapon=%d (%s): %s",testWeapon,armory::weaponName(testWeapon),name);
+        else logLine("[armory-preview-test] FAIL %s",name);
+    }};
+    auto area=[](const MeshBuilder& b){double sum=0;for(size_t i=0;i+2<b.indices.size();i+=3){
+        Vec3 a=b.vertices[b.indices[i]].pos,c=b.vertices[b.indices[i+1]].pos,d=b.vertices[b.indices[i+2]].pos;
+        sum+=length(cross(c-a,d-a))*.5;}return sum;};
+    for(int w=0;w<WEAPON_COUNT;w++) {
+        testWeapon=w;
+        MeshBuilder original[VMM_COUNT];buildWeaponModel(w,original);auto sockets=armoryWeaponSockets(w);
+        ArmoryBounds bounds;double before=0,after=0;int opticTriangles=0;
+        for(int i=0;i<3;i++) {
+            MeshBuilder parts[4];partition(w,original[i],sockets,parts);
+            double sourceArea=area(original[i]),partitionArea=0;
+            for(const auto& part:parts)partitionArea+=area(part);
+            before+=sourceArea;after+=partitionArea;
+            if(std::fabs(sourceArea-partitionArea)>=std::max(.00001,sourceArea*.0001))
+                logLine("[armory-preview-test] partition weapon=%d (%s) material=%d stockZ=%.9g barrelZ=%.9g before=%.12g after=%.12g",
+                    w,armory::weaponName(w),i,sockets.stockZ,sockets.barrelZ,sourceArea,partitionArea);
+            opticTriangles+=(int)parts[3].indices.size()/3;addBounds(bounds,original[i]);
+        }
+        check(bounds.valid()&&length(bounds.hi-bounds.lo)>.1f&&length(bounds.hi-bounds.lo)<3.f,"actual mesh bounds");
+        check(std::fabs(before-after)<std::max(.00001,before*.0001),"partition preserves authored surface area");
+        if(w==0||w==7)check(opticTriangles>20,"baked optic is removable");
+        armory::WeaponConfig c;c.weapon=w;c.attachments[armory::BARREL]=armory::LONG_BARREL;
+        check(length(barrelMatrix(c,sockets.barrelZ).transformPoint({0,0,sockets.barrelZ})-Vec3(0,0,sockets.barrelZ))<.00001f,"barrel joint fixed");
+        check(barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle).z<sockets.muzzle.z,"long barrel moves muzzle forward");
+        c.attachments[armory::BARREL]=armory::COMPACT_BARREL;
+        check(barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle).z>sockets.muzzle.z,"compact barrel moves muzzle back");
+        MeshBuilder magazine;buildViewMagazine(magazine,w);ArmoryBounds mag;addBounds(mag,magazine);
+        if(mag.valid()&&reloadProfile(w).magKind==0) {
+            c.attachments[armory::MAGAZINE]=armory::EXTENDED_MAG;Mat4 scale=magazineMatrix(c,mag);
+            check(std::fabs(scale.transformPoint({0,mag.hi.y,0}).y-mag.hi.y)<.00001f,"extended magazine feed lips anchored");
+            check(scale.transformPoint(mag.lo).y<mag.lo.y,"extended magazine grows below seat");
+        }
+    }
+    testWeapon=-1;
+    const float clipCases[][3]={{0,0,0},{0,0,-1},{0,0,1},{0,-1,1}};
+    for(const auto& zs:clipCases) {
+        std::vector<Vertex> triangle={{{0,0,zs[0]},{0,0,1},{0,0},{1,1,1}},
+            {{1,0,zs[1]},{0,0,1},{1,0},{1,1,1}},{{0,1,zs[2]},{0,0,1},{0,1},{1,1,1}}};
+        MeshBuilder source,above,below;polygon(source,triangle);
+        polygon(above,clipZ(triangle,0,true));polygon(below,clipZ(triangle,0,false));
+        check(std::fabs(area(source)-area(above)-area(below))<.00001,"clipping preserves plane faces, edges and vertices");
+        if(zs[1]==0&&zs[2]==0)check(above.indices.size()==3&&below.indices.empty(),"coplanar face has exactly one owner");
+    }
+    armory::WeaponConfig a,b;check(sameConfig(a,b),"equal inputs reuse cache");
+    for(int slot=0;slot<armory::SLOT_COUNT;slot++){b=a;b.attachments[slot]=1;check(!sameConfig(a,b),"every attachment invalidates cache");}
+    b=a;b.skin=1;check(!sameConfig(a,b),"skin invalidates cache");b=a;b.charm=0;check(!sameConfig(a,b),"charm invalidates cache");
+    if(game.vmShader.prog&&wglGetCurrentContext()) {
+        int weapon=game.curWeapon,mag=game.weapons[weapon].mag,reserve=game.weapons[weapon].reserve;
+        float yaw=game.player.yaw,pitch=game.player.pitch;
+        PreviewGLState before;glActiveTexture(before.active);
+        GLuint first=armoryPreviewTexture(game,a,1.15f,-.12f,1,320,240);unsigned renders=game.armoryPreview.renders;
+        GLuint second=armoryPreviewTexture(game,a,1.15f,-.12f,1,320,240);
+        check(first&&first==second&&renders==game.armoryPreview.renders,"identical preview performs no second render");
+        if(first) {
+            std::vector<unsigned char> pixels(320*240*4);
+            glBindFramebuffer(READ_FBO,game.armoryPreview.fbo);glReadPixels(0,0,320,240,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+            glBindFramebuffer(READ_FBO,before.read);
+            int covered=0;for(size_t i=0;i<pixels.size();i+=4)if(pixels[i]>30||pixels[i+1]>34||pixels[i+2]>34)++covered;
+            check(covered>500,"material-lit actual geometry reaches the preview target");
+        }
+        armoryPreviewTexture(game,a,1.25f,-.12f,1,320,240);check(game.armoryPreview.renders==renders+1,"orbit invalidates render");
+        PreviewGLState after;
+        check(before.draw==after.draw&&before.read==after.read&&before.program==after.program&&before.vao==after.vao&&before.array==after.array&&
+            before.active==after.active&&before.depthFunc==after.depthFunc&&before.depthMask==after.depthMask&&before.unpack==after.unpack&&
+            before.polygon[0]==after.polygon[0]&&before.polygon[1]==after.polygon[1]&&
+            before.clearDepth==after.clearDepth&&std::equal(before.texture,before.texture+3,after.texture)&&
+            std::equal(before.viewport,before.viewport+4,after.viewport)&&std::equal(before.enabled,before.enabled+7,after.enabled)&&
+            std::equal(before.colorMask,before.colorMask+4,after.colorMask)&&std::equal(before.clear,before.clear+4,after.clear)&&
+            std::equal(before.depthRange,before.depthRange+2,after.depthRange),"preview restores framebuffer, textures, buffers and raster state");
+        check(game.curWeapon==weapon&&game.weapons[weapon].mag==mag&&game.weapons[weapon].reserve==reserve&&game.player.yaw==yaw&&game.player.pitch==pitch,"preview leaves gameplay and camera untouched");
+    }
+    logLine("[armory-preview-test] %d checks, %d failures",checks,failures);return failures;
+}

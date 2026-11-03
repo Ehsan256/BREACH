@@ -70,16 +70,6 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey(vk, true, repeat);
             if (repeat && (vk == VK_ESCAPE || vk == VK_F11)) return 0;
             if (vk == VK_F11) toggleFullscreen();
-            if(vk==VK_ESCAPE&&pvpOn()&&pvpm.over)return 0; // results screen owns leave-session input
-            if (vk == VK_ESCAPE && state == ST_PLAY && upg.open) { upg.open = false; upg.autoOpened = false; return 0; }   // Esc closes the upgrade menu first
-            if (vk == VK_ESCAPE && state == ST_PLAY && wpnMenuOpen) { wpnMenuOpen = false; wpnMenuSticky = false; return 0; }   // Esc closes the X weapon menu first
-            if (vk == VK_ESCAPE && gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
-                net.leave();netChoice=0;netAutoDeploy=false;state=ST_MENU;menuGo(0);captureMouse(false);return 0;
-            }
-            if (vk == VK_ESCAPE) {
-                if (state == ST_PLAY) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); audio.play(SND_UI, 0.5f); }
-                else if (state == ST_PAUSE && mu.pausePage == 0 && !mu.operatorChoosing && !mu.confirm) { state = ST_PLAY; captureMouse(true); audio.play(SND_UI, 0.5f); }   // (settings sub-page: ESC goes back, see menuFrame)
-            }
             return 0;
         }
         case WM_KEYUP:
@@ -113,7 +103,8 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             inputKey(HIWORD(wp) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2, false, false);
             return TRUE;
         case WM_MOUSEWHEEL:
-            if (state == ST_PLAY) {
+            if (armoryVisible()) armoryUi.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
+            else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
                 if (curWeapon == 3 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
                 else wheelQueue += dir;                               // applied in updateWeapons (one notch per frame)
@@ -149,6 +140,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE) {
+                armoryFocusLost();
                 if (state == ST_PLAY && shotPath.empty()) { state = ST_PAUSE; mu.pausePage = 0; mu.row = 0; mu.capturing = false; mu.confirm = 0; mu.selY = -1; captureMouse(false); }
                 clearGameplayInput();
             }
@@ -630,7 +622,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     }
     if (getenv("MW4_PAUSE") && !menuShot) {                // screenshot hook: MW4_PAUSE=1 pause menu, =2 pause > settings, MW4_MENUPAGE sets the tab,row
         state = ST_PAUSE; captureMouse(false);
-        mu.pausePage = atoi(getenv("MW4_PAUSE")) >= 2 ? 1 : 0;
+        mu.pausePage = clampInt(atoi(getenv("MW4_PAUSE"))-1,0,2);
         if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
     }
     if (getenv("MW4_OPERATOR_MENU")) {
@@ -681,6 +673,7 @@ void Game::saveScreenshot(const char* path) {
 void Game::shutdown() {
     extern void dust2Clear();dust2Clear();
     if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
+    if (prog::g_profDirty) prog::profileSave(); // Includes pending XP and retriable Armory edits; read-only sessions remain protected.
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
@@ -703,6 +696,7 @@ void Game::shutdown() {
     if (skyVbo) glDeleteBuffers(1, &skyVbo);
     if (skyVao) glDeleteVertexArrays(1, &skyVao);
     if (glrc) {
+        armoryPreview.destroy();
         wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(glrc);
         glrc = nullptr;
@@ -738,6 +732,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--netxtest")) return runNetxTests() ? 1 : 0;   // headless network extras test (netx_test.cpp)
     if (cmdline && strstr(cmdline, "--nettest")) return runNetTests() ? 1 : 0;   // headless network test (net_test.cpp)
     if (cmdline && strstr(cmdline, "--lobbytest")) return runLobbyTests() ? 1 : 0;   // headless lobby browser test (lobby_test.cpp)
+    if (cmdline && strstr(cmdline, "--armory-test")) { extern int runArmoryIntegrationTests(Game&); return runArmoryIntegrationTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--progtest")) { extern int runProgTests(); return runProgTests() ? 1 : 0; }   // headless progression test (prog_test.cpp)
     if (cmdline && strstr(cmdline, "--settingstest")) return runSettingsTests() ? 1 : 0;   // headless settings test (settings_test.cpp)
     if (cmdline && strstr(cmdline, "--reloadtest")) {   // headless weapon / reload logic test (weapon_test.cpp), results in mw4.log
