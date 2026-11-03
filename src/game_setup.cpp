@@ -104,6 +104,7 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case WM_MOUSEWHEEL:
             if (armoryVisible()) armoryUi.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
+            else if (state==ST_MENU || state==ST_PAUSE) mu.wheel += (short)HIWORD(wp) / WHEEL_DELTA;
             else if (state == ST_PLAY) {
                 int dir = ((short)HIWORD(wp) > 0) ? +1 : -1;          // wheel up = next weapon, down = previous
                 if (curWeapon == 3 && vm.scoped) vm.zoomStep = dir > 0 ? 1 : 0;   // sniper scope: wheel = 4x / 8x
@@ -553,7 +554,10 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     resetGame();
     state = ST_MENU;
-    if (netChoice != 0) mu.page = 2;                       // --net host|join starts on the Multiplayer page
+    if(netChoice!=0 && !demo && cmd.find("--play")==std::string::npos && !getenv("MW4_MENUPAGE")) {
+        if(netChoice==1) { menuGo(2); menuSetRole(1); }
+        else { lobbyOpen(); lobbyAddr=joinIp; lobbyAddrFocus=!joinIp.empty(); }
+    }
     player.pos = Vec3(0, 0, 25);
     player.yaw = 0;
     player.pitch = 0;
@@ -623,7 +627,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (getenv("MW4_PAUSE") && !menuShot) {                // screenshot hook: MW4_PAUSE=1 pause menu, =2 pause > settings, MW4_MENUPAGE sets the tab,row
         state = ST_PAUSE; captureMouse(false);
         mu.pausePage = clampInt(atoi(getenv("MW4_PAUSE"))-1,0,2);
-        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 3); mu.row = rw; }
+        if (const char* mp = getenv("MW4_MENUPAGE")) { int pg = 0, tb = 0, rw = 0; sscanf(mp, "%d,%d,%d", &pg, &tb, &rw); mu.tab = clampInt(tb, 0, 5); mu.row = rw; }
     }
     if (getenv("MW4_OPERATOR_MENU")) {
         mu.operatorChoosing = true;
@@ -728,6 +732,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
+    if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
     if (cmdline && strstr(cmdline, "--padtest")) { extern int runPadTests(); return runPadTests() ? 1 : 0; }   // controller math (pad_test.cpp)
     if (cmdline && strstr(cmdline, "--tutorialtest")) { extern int runTutorialTests(); return runTutorialTests() ? 1 : 0; }   // tutorial step engine (tutorial.cpp)

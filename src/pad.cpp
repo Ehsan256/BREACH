@@ -159,6 +159,16 @@ void padFrame(Game& g, float dt) {
             if (edge(0x4000)) g.inputKey('Q',true,false);
             if (edge(0x8000)) g.inputKey('E',true,false);
         }
+        else if ((g.state==ST_MENU && g.mu.page==3) || (g.state==ST_PAUSE && g.mu.pausePage==1)) {
+            if(!g.mu.capturing && !g.mu.operatorChoosing && !g.mu.confirm) {
+                if(edge(0x0100))g.inputKey('Q',true,false);
+                if(edge(0x0200))g.inputKey('E',true,false);
+            }
+        } else if(g.state==ST_MENU && g.mu.page==5) {
+            if(edge(0x0100))g.inputKey('T',true,false);
+            if(edge(0x0200))g.inputKey(VK_TAB,true,false);
+            if(edge(0x4000))g.inputKey(VK_F5,true,false);
+        }
         if (ch & 0x1000) g.keys[VK_RETURN] = (b & 0x1000) != 0;
         if (ch & (0x2000|0x0010)) g.keys[VK_ESCAPE] = (b & (0x2000|0x0010)) != 0;
     }

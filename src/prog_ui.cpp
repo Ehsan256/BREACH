@@ -162,7 +162,6 @@ void Game::progProfileFrame(float dt) {
     if (pressed[VK_ESCAPE] || pressed[VK_BACK]) {
         if (g_profDirty) profileSave();
         menuGo(0);   // PG_MAIN
-        mu.row = 1;
         snd(SND_UI_CLICK, 0.5f);
     }
 }

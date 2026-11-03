@@ -1,0 +1,118 @@
+#include "game.h"
+#include "menu_layout.h"
+#include "mapdef.h"
+#include <cstring>
+#include <memory>
+#include <set>
+
+int Game::runMenuTests() {
+    auto fixture=std::make_unique<Game>(); Game& t=*fixture;
+    t.mute=true; t.state=ST_MENU; t.width=1280; t.height=720;
+    Settings saved=g_set; bool dirty=g_setDirty; g_setDirty=false;
+    int pass=0,fail=0;
+    auto check=[&](const char* name,bool ok) { logLine("[menutest] %s %s",ok?"PASS":"FAIL",name); ok?++pass:++fail; };
+    auto reset=[&](int page) {
+        t.mu=MenuUi(); t.mu.page=page; t.state=ST_MENU; t.clicked=false;
+        t.net.leave(); t.netChoice=0; t.gameMode=MODE_SURVIVAL; t.mapIndex=0;
+        std::memset(t.pressed,0,sizeof(t.pressed)); std::memset(t.keys,0,sizeof(t.keys)); g_setDirty=false;
+    };
+    auto rows=[&]() { std::vector<MenuRow> r; t.menuBuildRows(r); return r; };
+    auto select=[&](int id) { auto r=rows(); for(int i=0;i<(int)r.size();i++)if(r[i].id==id) { t.mu.row=i; return true; } return false; };
+    auto key=[&](int vk) {
+        std::memset(t.pressed,0,sizeof(t.pressed)); t.pressed[vk]=true;
+        t.menuFrame(.016f,t.state==ST_PAUSE); std::memset(t.pressed,0,sizeof(t.pressed));
+    };
+    auto click=[&](float x,float y) { t.mu.mx=x; t.mu.my=y; t.mu.pmx=x; t.mu.pmy=y; t.clicked=true; t.menuFrame(.016f,t.state==ST_PAUSE); t.clicked=false; };
+
+    reset(PG_MAIN); select(RID_SETTINGS); int settingsRow=t.mu.row;
+    key(VK_RETURN); key(VK_ESCAPE);
+    check("Settings returns to its originating home selection",t.mu.page==PG_MAIN && t.mu.row==settingsRow);
+    select(RID_ARSENAL); int armoryRow=t.mu.row; key(VK_RETURN); t.armoryBack();
+    check("Armory restores the selected home entry",t.mu.page==PG_MAIN && t.mu.row==armoryRow);
+    select(RID_PROFILE); int profileRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
+    check("Profile restores the selected home entry",t.mu.page==PG_MAIN && t.mu.row==profileRow);
+    select(RID_PLAY); key(VK_RETURN);
+    check("Solo opens the mode browser without deploying",t.mu.page==PG_MODES && t.state==ST_MENU);
+    select(RID_MODE0+MODE_PRACTICE); key(VK_RETURN);
+    check("Mode selection opens its setup",t.mu.page==PG_PLAY && t.gameMode==MODE_PRACTICE && t.state==ST_MENU);
+    select(RID_DIFF); auto diff=t.difficulty; key(VK_RETURN);
+    check("Enter adjusts a selected setup choice without deploying",t.state==ST_MENU && t.difficulty!=diff);
+    select(RID_MODE); int modeRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
+    check("Cancelling mode selection returns to setup",t.mu.page==PG_PLAY && t.mu.row==modeRow);
+    select(RID_MAP); int mapRow=t.mu.row; key(VK_RETURN);
+    check("Enter on Map opens the browser",t.mu.page==PG_MAPS);
+    select(RID_MAP0+1); key(VK_RETURN);
+    check("Map selection returns to the same setup control",t.mu.page==PG_PLAY && t.mapIndex==1 && t.mu.row==mapRow);
+    t.menuActivate(RID_BACK);
+    check("Solo setup returns to the mode list",t.mu.page==PG_MODES);
+
+    reset(PG_MAIN); select(RID_MULTI); key(VK_RETURN);
+    check("Multiplayer gateway does not open a host socket",t.mu.page==PG_NETWORK && !t.net.active() && t.netChoice==0);
+    select(RID_JOIN); int joinRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
+    check("Leaving Join restores gateway without starting a host",t.mu.page==PG_NETWORK && t.mu.row==joinRow && !t.net.active() && t.netChoice==0);
+
+    reset(PG_MULTI); t.netChoice=1; select(RID_LOBBYNAME); t.lobbyName="TEAM";
+    key('S'); key(VK_SPACE); key('A'); key(VK_RETURN);
+    check("Lobby name supports navigation letters and Enter only finishes editing",t.lobbyName=="TEAMS A" && !t.lobbyNameSel && t.state==ST_MENU);
+
+    reset(PG_SETTINGS);
+    bool tabs=true; std::set<int> ids;
+    for(int tab=0;tab<MENU_TAB_COUNT;tab++) {
+        t.mu.tab=tab;
+        for(auto& r:rows())if(r.id!=RID_BACK)tabs=tabs && ids.insert(r.id).second && !t.menuHelp(r.id).empty();
+    }
+    for(int a=0;a<ACT_COUNT;a++)tabs=tabs && ids.count(RID_KEY0+a);
+    check("Six settings sections expose each option once and retain all bindings",tabs);
+    t.mu.tab=0; t.mu.row=0; key(VK_NEXT);
+    check("Page Down scrolls bindings without switching sections",t.mu.tab==0 && t.mu.row>0 && t.mu.scroll>0);
+    t.mu.wheel=-3; key(0);
+    check("Mouse wheel advances the visible binding list",t.mu.scroll>=9 && t.mu.wheel==0);
+    int selected=t.mu.row; key('E');
+    check("Section changes reset scroll and focus",t.mu.tab==1 && t.mu.row==0 && t.mu.scroll==0);
+    key('Q'); key('Q');
+    check("Section navigation wraps across all six tabs",t.mu.tab==5);
+    t.mu.tab=0; t.mu.row=0; t.mu.scroll=0;
+    auto r=rows(); auto layout=menuLayout(2,1280,720,(int)r.size(),true,false,0);
+    click(layout.px+layout.pw+10,layout.py+layout.capacity*layout.rh-1);
+    check("Scrollbar reaches the final binding rows",t.mu.scroll==layout.body-layout.capacity);
+    layout=menuLayout(2,1280,720,(int)r.size(),true,false,t.mu.scroll);
+    auto first=layout.row(t.mu.scroll,(int)r.size()); int binding=r[t.mu.scroll].id;
+    click(first.x+first.w*.7f,first.y+first.h*.5f);
+    check("Scrolled mouse target activates the visible binding",t.mu.capturing && t.mu.capRow==binding);
+    key(VK_ESCAPE);
+    click(layout.back.x+10,layout.back.y+10);
+    check("Pinned Back works after scrolling",t.mu.page==PG_MAIN);
+
+    reset(PG_SETTINGS); t.mu.tab=1; r=rows(); layout=menuLayout(2,1280,720,(int)r.size(),true,false,0);
+    click(layout.trackX0,layout.py+layout.rh*.5f);
+    check("Slider click uses the rendered track",g_set.master==0 && t.mu.drag==0);
+    g_setDirty=false; t.mu.drag=-1;
+    g_set.quality=2; t.menuAdjust(RID_QUALITY,1);
+    check("Graphics quality can select Ultra",g_set.quality==3); g_setDirty=false;
+
+    bool bounds=true,reachable=true;
+    const int sizes[][2]={{1280,720},{1920,1080},{1024,768},{800,600},{2560,1080}};
+    for(auto& size:sizes)for(int page:{PG_MAIN,PG_MODES,PG_NETWORK,PG_PLAY,PG_MULTI,PG_MAPS,PG_SETTINGS}) {
+        reset(page); t.netChoice=page==PG_MULTI?1:0;
+        for(int tab=0;tab<(page==PG_SETTINGS?MENU_TAB_COUNT:1);tab++) {
+            t.mu.tab=tab; r=rows(); int n=(int)r.size(); bool setup=page==PG_PLAY || page==PG_MULTI;
+            int style=page==PG_SETTINGS?2:setup?1:page==PG_MAPS?3:0;
+            for(int i=0;i<n;i++) {
+                auto l=menuLayout(style,(float)size[0],(float)size[1],n,r.back().id==RID_BACK,setup,0);
+                l.first=menuVisibleScroll(l,i); auto box=l.row(i,n);
+                bounds=bounds && box.x>=0 && box.y>=0 && box.x+box.w<=size[0]+.1f && box.y+box.h<=size[1]+.1f;
+                reachable=reachable && box.contains(box.x+box.w*.5f,box.y+box.h*.5f);
+                if(i<l.body)bounds=bounds && box.y+box.h<=l.bottom+.1f;
+                if(setup)bounds=bounds && l.deploy.y>=l.bottom;
+            }
+        }
+    }
+    check("Every menu control fits at five supported aspect ratios and sizes",bounds);
+    check("Every control becomes visible and mouse-reachable through focus scrolling",reachable);
+    reset(PG_MAIN); t.state=ST_PAUSE; t.mu.row=3; key(VK_RETURN); key(VK_ESCAPE);
+    check("Pause settings return to Settings without resuming",t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==3);
+    t.mu.row=4; key(VK_RETURN); key(VK_ESCAPE);
+    check("Leaving a match defaults to cancellation and restores focus",t.state==ST_PAUSE && !t.mu.confirm && t.mu.row==4);
+    t.lobby.close(); t.net.leave(); g_set=saved; g_setDirty=dirty;
+    logLine("[menutest] %d passed, %d failed",pass,fail); return fail;
+}

@@ -71,6 +71,14 @@ and tonal fills. No new decorative emblem or imported artwork is required.
 
 ## Components
 
+- Main navigation pairs a left-hand destination list with contextual help and
+  the current match setup. Retain the live battlefield behind the menu.
+- Settings have six sections, a scrollable row list and a separate help column.
+  `MenuLayout` shares physical-coordinate targets between drawing and input.
+- Back and Deploy are pinned outside the scrolling body. Focus is amber with
+  dark text; disabled options remain legible and explain their restrictions.
+- Menu text and hit targets are independent of the gameplay HUD scale.
+
 - Weapon cards show the existing model thumbnail, ownership, restrictions,
   equipped status, XP, and skin information.
 - All seven slot selectors remain discoverable; unsupported choices are labeled.

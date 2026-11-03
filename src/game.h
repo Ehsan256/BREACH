@@ -1029,6 +1029,9 @@ private:
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)
     void menuBuildRows(std::vector<MenuRow>& rows);
+    void menuDrawPage(bool pauseCtx);
+    std::string menuHelp(int id) const;
+    int runMenuTests();
     void menuAdjust(int rowId, int dir);
     void menuActivate(int rowId);
     void menuSetRole(int role);

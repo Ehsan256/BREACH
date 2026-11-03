@@ -118,8 +118,10 @@ struct MenuUi {
     int page = 0;                   // main-menu page: 0 MAIN, 1 PLAY, 2 MULTIPLAYER, 3 SETTINGS, 4 ARMORY, 7 PROFILE
     int pausePage = 0;              // pause menu: 0 MAIN, 1 SETTINGS, 2 ARMORY
     int row = 0;                    // selected row (-1 = tab bar on the settings page)
-    int tab = 0;                    // settings tab: 0 CONTROLS, 1 AUDIO, 2 VIDEO, 3 GAMEPLAY
-    int rowMem[5] = {0, 0, 0, 0, 0};   // remembered row per page when going back
+    int tab = 0;                    // Controls, Audio, Video, Gameplay, Viewmodel, HUD
+    int rowMem[10] = {};            // remembered row per page when going back
+    int scroll = 0, wheel = 0;
+    int modeReturn = 1, modeBack = 0, mapReturn = 1, setupReturn = 0;
     bool capturing = false;         // waiting for a key to bind
     int capRow = -1;
     int drag = -1;                  // slider row being dragged

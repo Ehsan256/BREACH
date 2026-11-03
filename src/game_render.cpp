@@ -293,9 +293,9 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        const bool fixedUi=aerial||(pvpOn()&&pvpm.over)||(state==ST_MENU&&mu.page==4)||(state==ST_PAUSE&&mu.pausePage==2);
+        const bool fixedUi=aerial||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE;
         hud.userScale = fixedUi?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
-        g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and Armory hit targets share client coordinates.
+        g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and menu hit targets share client coordinates.
         drawHUD(vp);
         if (!aerial && state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it

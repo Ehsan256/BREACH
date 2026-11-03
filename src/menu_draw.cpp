@@ -1,0 +1,262 @@
+#include "game.h"
+#include "menu_layout.h"
+#include "mapdef.h"
+#include "pad.h"
+#include <algorithm>
+#include <sstream>
+
+namespace {
+const Vec4 INK(.95f,.94f,.89f,1), DIM(.68f,.74f,.71f,1), ACCENT(.95f,.62f,.24f,1);
+const Vec4 PANEL(.025f,.038f,.035f,.97f), LINE(.19f,.24f,.21f,1);
+std::string shortened(const Font& font,std::string text,float scale,float width) {
+    if(font.measure(text,scale)<=width)return text;
+    while(!text.empty() && font.measure(text+"...",scale)>width)text.pop_back();
+    return text+"...";
+}
+const char* modeHelp(int mode) {
+    switch(mode) {
+        case MODE_SURVIVAL:return "Hold out against escalating enemy waves. Recover supplies and complete optional field contracts between firefights.";
+        case MODE_DEATHMATCH:return "Fight for the score limit. Competitive maps offer team and objective modes, with up to seven offline bots.";
+        case MODE_PRACTICE:return "Learn the weapons at your own pace. Unlimited reserve ammo, configurable targets and accuracy feedback help you find your aim.";
+        case MODE_ZOMBIE:return "Survive increasingly dangerous rounds, special infected and bosses. Earn supplies, buy upgrades and keep an escape route open.";
+        default:return "Explore Blackwater Quarantine, complete objectives and reach helicopter extraction. A seven-sector horror campaign for solo or LAN co-op.";
+    }
+}
+}
+
+std::string Game::menuHelp(int id) const {
+    if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
+    if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
+        const auto& d=mapDef(id-RID_MAP0);
+        return d.meta.blurb && *d.meta.blurb?d.meta.blurb:"Select this battlefield for your match.";
+    }
+    if(id>=RID_KEY0 && id<RID_KEY0+ACT_COUNT)return mu.capturing?
+        "Press a key or mouse button. Escape cancels. If that key is already assigned, press it again to confirm a swap.":
+        "Select to rebind this action, then press a key or mouse button. Existing assignments are checked before a swap.";
+    switch(id) {
+        case RID_PLAY:return "Choose how you want to play. Survival, Deathmatch, Practice, Zombie and Extraction each have their own match setup.";
+        case RID_MULTI:return "Play together over LAN. Create a match for your friends, or browse available lobbies and join by address.";
+        case RID_EXTRACTION:return modeHelp(MODE_EXTRACTION);
+        case RID_WW2:return "Allies versus Axis on Saint-Martin 1944. Choose a faction and host or join a match with six period weapons.";
+        case RID_ARSENAL:return "Inspect your collection, customize weapons in Gunsmith and activate a saved loadout. Changes apply at your next deployment or respawn.";
+        case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
+        case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
+        case RID_QUIT:case RID_QUITDESK:return "Close BREACH and return to the desktop.";
+        case RID_HOST:return "Create a discoverable LAN lobby. Choose your mode, map and team, then invite friends on the same network. A joining player starts the session.";
+        case RID_JOIN:return "Find your friend's lobby on the local network. You can also enter a host IP address and port to connect directly.";
+        case RID_MODE:return "Enter or click to browse every mode and its rules. Left and right cycle modes without leaving setup.";
+        case RID_MAP:return gameMode==MODE_EXTRACTION?"Blackwater Quarantine is the campaign's fixed battlefield.":
+            gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"World War 2 uses the Saint-Martin 1944 battlefield.":
+            "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
+        case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Armory from the main menu.";
+        case RID_DIFF:return "Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";
+        case RID_HOSTILES:return gameMode==MODE_EXTRACTION?"Campaign threats are part of the operation and cannot be disabled.":"Turn hostile forces off for an empty battlefield. Practice still provides training targets.";
+        case RID_ROLE:return "Host creates a LAN match. Join opens the lobby browser.";
+        case RID_ADDR:return "Type the host's IP address, or leave it empty to browse nearby lobbies. Use the Connect button when ready.";
+        case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
+        case RID_PVPMODE:return PVP_MODE_DESC[clampInt(pvpSel,0,PVP_COUNT-1)];
+        case RID_PERK:return "Choose a match perk: faster reloads, sprinting, health regeneration, quiet steps or ammunition scavenging.";
+        case RID_BOTS:return "Add up to seven offline opponents. Bots respawn and pursue the selected objectives. Zero leaves the arena empty.";
+        case RID_TEAM:return "Choose your side before deployment. Friends can choose the same team. Individual modes do not use teams.";
+        case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";
+        case RID_DEPLOY:return netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
+        case RID_SENS:return "Mouse-look speed. Aimed sensitivity below multiplies this value while aiming down sights.";
+        case RID_SCOPESENS:return "Sensitivity multiplier while aiming. Lower values make precise adjustments easier without slowing ordinary mouse look.";
+        case RID_RAWINPUT:return "Read mouse movement directly, bypassing Windows pointer acceleration.";
+        case RID_INVERT:return "When enabled, moving the mouse forward looks down.";
+        case RID_ADSTOG:return "Hold requires keeping the aim button pressed. Toggle switches aiming on or off with each press.";
+        case RID_CROUCHTOG:return "Hold to crouch, or press once to crouch and again to stand.";
+        case RID_SPRINTTOG:return "Hold to sprint, or press once to toggle sprinting.";
+        case RID_RESETKEYS:return "Restore the default keyboard and mouse bindings.";
+        case RID_MASTER:return "Overall game volume. The other channels keep their relative levels.";
+        case RID_SFX:return "Gunfire, footsteps, impacts and interface sounds.";
+        case RID_MUSIC:return "Background music and environmental ambience.";
+        case RID_VOICE:return "Character and enemy voices.";
+        case RID_PRESET:return "Low, Medium, High and Ultra bundle graphics quality and resolution settings. Individual changes may show as Custom.";
+        case RID_QUALITY:return "Shadow quality, bloom and anti-aliasing. Higher quality uses more GPU time.";
+        case RID_AUTOSCALE:return "Automatically lower internal rendering resolution when the frame rate drops. Menu text stays at native resolution.";
+        case RID_RSCALE:return "Internal scene resolution. Lower values improve performance; higher values give a sharper image.";
+        case RID_FOV:return "How much of the world you see without aiming. Higher values show more peripheral space. Aimed zoom remains independent.";
+        case RID_FPS:return "Display the frame rate and frame time during play.";
+        case RID_VMFOV:return "Field of view for your weapon and hands. A lower value brings them closer without changing the world view.";
+        case RID_VMPRESET:return "Classic, Wide or Close weapon framing. Selecting a preset resets the weapon offsets and viewmodel field of view.";
+        case RID_VMOFFX:return "Move the first-person weapon left or right.";
+        case RID_VMOFFY:return "Move the first-person weapon up or down.";
+        case RID_VMOFFZ:return "Move the first-person weapon toward or away from the camera.";
+        case RID_CHSTYLE:return "Choose your hip-fire crosshair shape. See the preview below.";
+        case RID_CHCOLOR:return "Choose a crosshair color that stands out against the battlefield.";
+        case RID_CHSIZE:return "Adjust crosshair size. The preview reflects your current choice.";
+        case RID_DMGNUM:return "Show damage values when you hit an enemy.";
+        case RID_AUTORELOAD:return "Begin reloading automatically when the magazine is empty.";
+        case RID_AUTOUPGRADE:return "In wave modes, automatically upgrade the weapon you hold when you have enough points.";
+        case RID_SKIN:return gameMode==MODE_EXTRACTION && state!=ST_MENU?"Choose your operator before starting an Extraction operation.":"Choose Ghost, Captain Price, Soap or Farah. Each has a signature weapon; other players see your selected operator.";
+        case RID_FX:return "Reduce camera bob, shake and field-of-view kicks. Set to zero for minimal camera effects.";
+        case RID_HUDSCALE:return "Resize the in-game HUD. Menu layout and mouse targets remain independent of this setting.";
+        case RID_HUDOPAC:return "Adjust in-game HUD transparency. Menus stay readable.";
+        case RID_RESUME:return net.active()?"Return to the match. The network session continues while this menu is open.":"Return to your current match.";
+        case RID_RESTART:return net.active()?"Restart is unavailable during a LAN match.":"Start this match again with the current setup. You will be asked before restarting.";
+        case RID_TOMENU:return "Leave the current match and return to the main menu.";
+        case RID_CONFIRM_YES:return "End the current match and carry out the selected action.";
+        case RID_CONFIRM_NO:return "Keep the current match and return to the pause menu.";
+        case RID_BACK:return "Return to the previous screen. Settings are saved automatically.";
+        default:return "Select an option to see what it does.";
+    }
+}
+
+void Game::menuDrawPage(bool pauseCtx) {
+    const float W=(float)width,H=(float)height;
+    const bool settingsView=!mu.confirm && (pauseCtx?mu.pausePage==1:mu.page==PG_SETTINGS);
+    const bool setup=!pauseCtx && (mu.page==PG_PLAY || mu.page==PG_MULTI);
+    const int style=settingsView?2:setup?1:mu.page==PG_MAPS&&!pauseCtx?3:0;
+    std::vector<MenuRow> rows; menuBuildRows(rows);
+    const int n=(int)rows.size();
+    const bool back=n && rows.back().id==RID_BACK;
+    MenuLayout l=menuLayout(style,W,H,n,back,setup,mu.scroll);
+    l.first=menuVisibleScroll(l,mu.row);
+    const float s=l.ui;
+    const bool home=!pauseCtx && mu.page==PG_MAIN;
+    const Vec4 dark(.025f,.033f,.030f,1);
+    hud.rect(0,0,W,H,Vec4(.013f,.022f,.019f,settingsView?.91f:pauseCtx?.83f:.72f));
+    hud.rect(0,0,l.px+l.pw+18*s,H,Vec4(.019f,.028f,.026f,.90f));
+
+    const char* title=home?"BREACH":mu.confirm?"LEAVE THIS MATCH?":settingsView?"SETTINGS":pauseCtx?"PAUSED":
+        mu.page==PG_MODES?"CHOOSE YOUR MODE":mu.page==PG_NETWORK?"MULTIPLAYER":
+        mu.page==PG_MAPS?"CHOOSE YOUR MAP":mu.page==PG_MULTI?"HOST MATCH":"MATCH SETUP";
+    if(mu.confirm==RID_RESTART)title="RESTART THIS MATCH?";
+    if(mu.confirm==RID_QUITDESK)title="QUIT TO DESKTOP?";
+    float heading=(home?.92f:.62f)*s;
+    heading=std::min(heading,(l.pw+28*s)/std::max(1.f,fontBig.measure(title,1)));
+    hud.text(fontBig,l.px,36*s,heading,INK,title);
+    const char* subtitle=home?"TACTICAL SHOOTER  /  SOLO + LAN":settingsView?"Changes save automatically.":
+        mu.confirm?"Your current match will end.":pauseCtx?(net.active()?"The LAN match is still running.":"Take a moment. Resume when you're ready."):
+        mu.page==PG_MODES?"Pick an experience. Fine-tune it on the next screen.":
+        mu.page==PG_NETWORK?"Create a lobby or find your friends.":mu.page==PG_MAPS?"Browse battlefields. Select one to return to setup.":
+        "Choose your rules and equipment, then deploy.";
+    hud.text(fontSmall,l.px,(home?118:98)*s,.48f*s,DIM,shortened(fontSmall,subtitle,.48f*s,l.pw));
+
+    if(settingsView) {
+        const float tw=l.pw/MENU_TAB_COUNT;
+        for(int t=0;t<MENU_TAB_COUNT;t++) {
+            const bool on=t==mu.tab;
+            const float x=l.px+t*tw;
+            hud.rect(x,l.tabY,tw-2*s,l.tabH,on?Vec4(.18f,.16f,.10f,1):PANEL);
+            if(on)hud.rect(x,l.tabY+l.tabH-2*s,tw-2*s,2*s,ACCENT);
+            hud.centered(fontSmall,x+(tw-2*s)*.5f,l.tabY+11*s,.46f*s,on?INK:DIM,MENU_TABS[t]);
+        }
+        if(mu.row==-1)hud.rect(l.px,l.tabY-3*s,l.pw,s,INK);
+    }
+
+    for(int i=0;i<n;i++) {
+        const auto& r=rows[i]; const auto box=l.row(i,n);
+        if(box.h<=0)continue;
+        const bool focused=mu.row==i, selected=focused && r.enabled, primary=r.id==RID_DEPLOY || r.id==RID_RESUME;
+        Vec4 text=r.enabled?INK:Vec4(.48f,.53f,.50f,1);
+        if(selected)text=dark;
+        hud.rect(box.x,box.y,box.w,box.h,selected?ACCENT:primary?Vec4(.40f,.31f,.15f,1):PANEL);
+        if(!selected && !primary && r.id!=RID_BACK)hud.rect(box.x,box.y+box.h-s,box.w,s,LINE);
+        if(selected) {
+            hud.rect(box.x,box.y,box.w,s,INK);
+            hud.rect(box.x,box.y+box.h-s,box.w,s,INK);
+        }
+        if(focused && !r.enabled)hud.rect(box.x,box.y,3*s,box.h,DIM);
+        const float ty=box.y+(box.h-30*.54f*s)*.5f-2*s;
+        if(r.id==RID_BACK) {
+            hud.centered(fontSmall,box.x+box.w*.5f,ty,.52f*s,text,"<  BACK"); continue;
+        }
+        if(r.id==RID_DEPLOY) {
+            const char* action=netChoice==2?(net.status()==NET_READY?"DEPLOY":"CONNECT"):"DEPLOY";
+            hud.text(fontSmall,box.x+16*s,box.y+11*s,.68f*s,text,action);
+            hud.text(fontSmall,box.x+box.w-60*s,box.y+16*s,.45f*s,selected?dark:DIM,"F5"); continue;
+        }
+        if(style==0) {
+            hud.text(fontSmall,box.x+16*s,box.y+(r.value.empty()?14:4)*s,.67f*s,text,shortened(fontSmall,r.label,.67f*s,box.w-48*s));
+            if(!r.value.empty())hud.text(fontSmall,box.x+16*s,box.y+31*s,.43f*s,selected?dark:DIM,shortened(fontSmall,r.value,.43f*s,box.w-48*s));
+            if(selected)hud.text(fontSmall,box.x+box.w-25*s,box.y+14*s,.60f*s,text,">");
+            continue;
+        }
+        const float labelW=(r.kind==KIND_BUTTON && r.value.empty())?box.w-32*s:l.pw*.43f;
+        hud.text(fontSmall,box.x+12*s,ty,.52f*s,text,shortened(fontSmall,r.label,.52f*s,labelW));
+        const Vec4 valueColor=selected?dark:r.enabled?INK:DIM;
+        if(r.kind==KIND_SLIDER) {
+            const float y=box.y+box.h*.5f, tw=l.trackX1-l.trackX0;
+            hud.rect(l.trackX0,y-2*s,tw,4*s,selected?Vec4(.45f,.32f,.15f,1):LINE);
+            hud.rect(l.trackX0,y-2*s,tw*clampf(r.frac,0,1),4*s,selected?dark:ACCENT);
+            hud.rect(l.trackX0+tw*clampf(r.frac,0,1)-4*s,y-8*s,8*s,16*s,valueColor);
+            hud.text(fontSmall,l.trackX1+16*s,ty,.51f*s,valueColor,r.value);
+        } else {
+            const float valueW=l.pw*.45f-44*s;
+            const std::string value=shortened(fontSmall,r.value,.52f*s,valueW);
+            hud.centered(fontSmall,l.valX,ty,.52f*s,valueColor,value);
+            if(r.kind==KIND_CHOICE && r.enabled) {
+                hud.text(fontSmall,box.x+l.pw*.48f,ty,.52f*s,valueColor,"<");
+                hud.text(fontSmall,box.x+box.w-24*s,ty,.52f*s,valueColor,">");
+            } else if(r.kind==KIND_TOGGLE) {
+                hud.rect(box.x+box.w-23*s,box.y+box.h*.5f-4*s,8*s,8*s,selected?dark:r.value=="ON"?ACCENT:DIM);
+            }
+        }
+    }
+    if(l.body>l.capacity) {
+        const float trackH=l.capacity*l.rh, thumbH=trackH*l.capacity/l.body;
+        const float thumbY=l.py+(trackH-thumbH)*l.first/(l.body-l.capacity);
+        hud.rect(l.px+l.pw+8*s,l.py,5*s,trackH,LINE);
+        hud.rect(l.px+l.pw+8*s,thumbY,5*s,thumbH,ACCENT);
+        const std::string range=std::to_string(l.first+1)+"-"+std::to_string(std::min(l.body,l.first+l.capacity))+" / "+std::to_string(l.body);
+        hud.text(fontSmall,l.px,l.py+trackH+8*s,.42f*s,DIM,range+"   Scroll for more");
+    }
+
+    const MenuRow* selected=mu.row>=0 && mu.row<n?&rows[mu.row]:nullptr;
+    const int id=selected?selected->id:RID_NONE;
+    const float hx=l.helpX, hw=l.helpW;
+    float hy=l.py+8*s;
+    auto wrap=[&](const std::string& text,float scale,Vec4 color,float gap) {
+        std::istringstream input(text); std::string word,line;
+        while(input>>word) {
+            const std::string next=line.empty()?word:line+" "+word;
+            if(!line.empty() && fontSmall.measure(next,scale)>hw-32*s) {
+                hud.text(fontSmall,hx+16*s,hy,scale,color,line); hy+=gap; line=word;
+            } else line=next;
+        }
+        if(!line.empty()) { hud.text(fontSmall,hx+16*s,hy,scale,color,shortened(fontSmall,line,scale,hw-32*s)); hy+=gap; }
+    };
+    hud.rect(hx,l.py,hw,H-l.py-120*s,Vec4(.019f,.028f,.026f,.88f));
+    std::string helpTitle=selected?selected->label:settingsView?MENU_TABS[mu.tab]:"READY WHEN YOU ARE";
+    if(id==RID_DEPLOY)helpTitle="READY TO DEPLOY";
+    if(id==RID_BACK)helpTitle="BACK";
+    wrap(helpTitle,.74f*s,INK,30*s);
+    hy+=14*s;
+    wrap(menuHelp(id),.52f*s,DIM,24*s);
+    if(selected && !selected->enabled) { hy+=12*s; wrap("Unavailable with the current match rules.",.48f*s,ACCENT,22*s); }
+    if(selected && !selected->value.empty() && style!=0) {
+        hy+=14*s; wrap(selected->value,.52f*s,ACCENT,24*s);
+    }
+    if(settingsView && mu.tab==5 && hy+126*s<H-140*s) {
+        hy+=16*s;
+        hud.rect(hx+16*s,hy,hw-32*s,100*s,Vec4(.07f,.10f,.085f,1));
+        drawCrosshair(hx+hw*.5f,hy+50*s,6*s,9*s,1,.9f);
+        hy+=108*s;
+        wrap("Live crosshair preview",.44f*s,DIM,22*s);
+    } else if(!settingsView && !mu.confirm && hy+146*s<H-130*s) {
+        hy=std::max(hy+32*s,H-306*s);
+        hud.rect(hx+16*s,hy,hw-32*s,s,LINE); hy+=18*s;
+        wrap("CURRENT SETUP",.42f*s,DIM,24*s);
+        wrap(mapDisplayName(mapIndex),.58f*s,INK,25*s);
+        wrap(MODE_NAMES[(int)gameMode],.47f*s,DIM,23*s);
+        if(const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))wrap("Loadout: "+loadout->name,.47f*s,DIM,23*s);
+        else wrap(startWeapon>=0?std::string("Weapon: ")+WEAPONS[startWeapon].name:"Weapon: Random",.47f*s,DIM,23*s);
+        if(setup && mu.page==PG_MULTI)wrap(net.isHost()?"LAN lobby open  /  "+std::to_string(net.peerCount())+" players":"Lobby not open",.47f*s,ACCENT,23*s);
+    }
+
+    if(menuNoticeT>0 && !menuNotice.empty()) {
+        hud.rect(l.px,H-76*s,W-2*l.px,28*s,PANEL);
+        hud.text(fontSmall,l.px+10*s,H-72*s,.46f*s,ACCENT,shortened(fontSmall,menuNotice,.46f*s,W-2*l.px-20*s));
+    }
+    hud.rect(l.px,H-42*s,W-2*l.px,s,LINE);
+    std::string footer=padAvailable()?"D-PAD  Navigate    A  Select":"ARROWS  Navigate    ENTER  Select";
+    if(!home)footer+=pauseCtx && !settingsView && !mu.confirm?(padAvailable()?"    B  Resume":"    ESC  Resume"):
+        (padAvailable()?"    B  Back":"    ESC  Back");
+    if(settingsView)footer+=padAvailable()?"    LB / RB  Section":"    Q / E  Section    WHEEL  Scroll";
+    else if(setup)footer+="    LEFT / RIGHT  Adjust    F5  Deploy";
+    else if(mu.page==PG_MAPS)footer+="    WHEEL / PAGE UP / DOWN  Browse";
+    if(settingsView && mu.tab==2)footer+="    F11  Fullscreen";
+    hud.text(fontSmall,l.px,H-28*s,.43f*s,DIM,shortened(fontSmall,footer,.43f*s,W-2*l.px));
+}

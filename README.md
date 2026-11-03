@@ -3,6 +3,7 @@
 Native C++17 / OpenGL 3.3 tactical shooter for Windows (Win32 + WGL, no engine dependency).
 Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (port 25900).
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
+Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
 ## Build
 
@@ -46,7 +47,9 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 
 `--demo --mute --shot <png> --frames N --map 0-4 --weapon 0-9 --quality 0-2 --net host|join --ip <addr>`
 
-Screenshot hooks: `MW4_MENUPAGE=page,tab,row` (page 0 main, 1 play, 2 multiplayer, 3 settings), `MW4_MENUANG=<rad>` (menu camera sweep),
+Screenshot hooks: `MW4_MENUPAGE=page,tab,row` (pages: 0 home, 1 solo setup, 2 host setup, 3 settings,
+4 Armory, 5 Join, 6 modes, 7 Profile, 8 multiplayer, 9 maps; settings tabs: 0 Controls,
+1 Audio, 2 Video, 3 Gameplay, 4 Viewmodel, 5 HUD), `MW4_MENUANG=<rad>` (menu camera sweep),
 `MW4_PAUSE=1|2` (pause menu / pause settings), `MW4_SHOTLOAD=1` (loading card).
 
 ## Tests
@@ -59,6 +62,7 @@ Headless, no window, no GPU needed:
     Breach.exe --settingstest --mute      # breach.cfg and key bindings
     Breach.exe --stairtest --mute         # stairs and landings on every map
     Breach.exe --maptest --mute           # map bounds, spawn clearance/reachability and PvP layouts
+    Breach.exe --menu-test --mute         # navigation, safe activation, scrolling and responsive menu targets
     Breach.exe --ww2-test --mute          # WWII loadouts, faction restrictions, weapons, map and round lifecycle
     Breach.exe --ww2-nettest --mute       # real loopback UDP combat with all six WWII weapons
     Breach.exe --native-polish-test --mute # mesh/material audit, portrait mapping and mode regressions

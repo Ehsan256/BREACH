@@ -296,7 +296,7 @@ void Game::lobbyHostSync() {
 }
 
 // ------------------------------------------------------------------ JOIN page
-static const int LOBBY_PAGE = 5, MULTI_PAGE = 2;   // menu.cpp PG_LOBBY / PG_MULTI
+static const int LOBBY_PAGE = 5, MULTI_PAGE = 8;   // menu_layout.h PG_LOBBY / PG_NETWORK
 
 void Game::lobbyOpen() {
     if(net.preferredTeam()<0)net.setPreferredTeam(0);
@@ -348,11 +348,11 @@ void Game::lobbyJoin(const std::string& ip, int port) {
 
 void Game::lobbyFrame(float dt) {
     POINT pt;
-    if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
+    if (hwnd && GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
     mu.pageT += dt;
     if (menuNoticeT > 0) menuNoticeT -= dt;
     const float W = (float)width, H = (float)height;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    const float us = std::max(.35f,std::min(W/1280.f,H/720.f));
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
     double now = lobbyClock();
     if (!lobby.isOpen()) lobby.open(LOBBY_PORT);
@@ -386,7 +386,7 @@ void Game::lobbyFrame(float dt) {
     if (pressed[VK_ESCAPE]) {
         if (lobbyAddrFocus) lobbyAddrFocus = false;
         else if (connecting) { net.leave(); netAutoDeploy = false; menuNotice = "JOIN CANCELLED"; menuNoticeT = 3.0f; }
-        else { lobby.close(); menuGo(MULTI_PAGE); mu.row = 0; menuSetRole(1); snd(SND_UI_CLICK, 0.5f); }
+        else { lobby.close(); net.leave(); netChoice=0; netAutoDeploy=false; menuGo(MULTI_PAGE); snd(SND_UI_CLICK, 0.5f); }
         return;
     }
     if (connecting) return;   // waiting for the handshake: only ESC does anything
@@ -418,6 +418,10 @@ void Game::lobbyFrame(float dt) {
         if (pressed[VK_F5] || pressed['R']) { lobby.refreshNow(); snd(SND_UI_CLICK, 0.4f); }
     }
     if (sel >= 0) { if (sel < lobbyScroll) lobbyScroll = sel; if (sel >= lobbyScroll + vis) lobbyScroll = sel - vis + 1; }
+    if(mu.wheel) {
+        lobbyScroll=clampInt(lobbyScroll-mu.wheel*3,0,std::max(0,(int)rows.size()-vis)); mu.wheel=0;
+        if(!rows.empty()) { sel=clampInt(sel,lobbyScroll,std::min((int)rows.size()-1,lobbyScroll+vis-1)); lobbySel=rows[sel].key(); }
+    }
     lobbyScroll = clampInt(lobbyScroll, 0, std::max(0, (int)rows.size() - vis));
 
     if (clicked) {
@@ -432,7 +436,7 @@ void Game::lobbyFrame(float dt) {
         }
         if (inRect(refX, by, bw, bh)) { lobby.refreshNow(); snd(SND_UI_CLICK, 0.5f); }
         else if (inRect(joinX, by, bw, bh)) { if (lobbyAddrFocus && !lobbyAddr.empty()) joinAddr = true; else joinSel = true; }
-        else if (inRect(backX, by, bw, bh)) { lobby.close(); menuGo(MULTI_PAGE); mu.row = 0; menuSetRole(1); snd(SND_UI_CLICK, 0.5f); return; }
+        else if (inRect(backX, by, bw, bh)) { lobby.close(); net.leave(); netChoice=0; netAutoDeploy=false; menuGo(MULTI_PAGE); snd(SND_UI_CLICK, 0.5f); return; }
         else if (inRect(px, by, addrW, bh)) { lobbyAddrFocus = true; snd(SND_UI_HOVER, 0.5f); }
         else if (!onRow) lobbyAddrFocus = false;
     }
@@ -455,15 +459,13 @@ void Game::lobbyFrame(float dt) {
 
 void Game::lobbyDraw() {
     const float W = (float)width, H = (float)height, cx = W * 0.5f;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
+    const float us = std::max(.35f,std::min(W/1280.f,H/720.f));
     float fade = clampf(mu.pageT / 0.22f, 0.0f, 1.0f);
     fade = fade * fade * (3.0f - 2.0f * fade);
     double now = lobbyClock();
     const Vec4 dim(0.62f, 0.68f, 0.66f, 0.9f), white(0.95f, 0.96f, 0.94f, 1), amber(1.0f, 0.82f, 0.42f, 1), red(1.0f, 0.45f, 0.32f, 1), cyan(0.52f, 0.84f, 1.0f, 1);
-    hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.62f));
-    hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
-    hud.centered(fontBig, cx, H * 0.045f, 0.95f, Vec4(0.96f, 0.94f, 0.88f, fade), "JOIN A LOBBY");
-    hud.rect(cx - 60, std::max(H * 0.125f, H * 0.045f + 80.0f), 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
+    hud.rect(0, 0, W, H, Vec4(0.019f, 0.028f, 0.026f, 0.94f));
+    hud.text(fontBig,W*.05f,36*us,.62f*us,white,"JOIN A MATCH");
 
     std::vector<LobbyHost> rows = lobby.list.sorted(now);
     float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = H * 0.20f;
@@ -488,12 +490,10 @@ void Game::lobbyDraw() {
     const bool connecting = net.role() == NET_CLIENT && net.status() == NET_SEARCHING;
     if (rows.empty()) {
         float y = listTop + 30 * us;
-        int dots = (int)(gameTime * 2.5f) % 4;
-        hud.centered(fontSmall, cx, y, 0.62f * us, amber, std::string("NO HOSTS FOUND") + std::string(dots, '.'));
-        hud.centered(fontSmall, cx, y + 40 * us, 0.42f * us, white, "SEARCHING THE LAN ONCE A SECOND - ASK A FRIEND TO HOST (MULTIPLAYER > ROLE: HOST)");
-        hud.centered(fontSmall, cx, y + 68 * us, 0.40f * us, dim, "NOTHING SHOWS UP? WINDOWS FIREWALL IS USUALLY BLOCKING UDP 25900 ON THE HOST PC:");
-        hud.centered(fontSmall, cx, y + 92 * us, 0.40f * us, cyan, "RIGHT-CLICK allow-lan-firewall.ps1 IN THE GAME FOLDER > RUN WITH POWERSHELL (AS ADMINISTRATOR), ON BOTH PCS");
-        hud.centered(fontSmall, cx, y + 120 * us, 0.40f * us, dim, "OR TYPE THE HOST'S IP BELOW (A.B.C.D OR A.B.C.D:PORT) AND PRESS ENTER");
+        hud.centered(fontSmall, cx, y+24*us, .72f*us, white, "NO MATCHES FOUND YET");
+        hud.centered(fontSmall, cx, y+72*us, .52f*us, dim, "Ask a friend to choose Multiplayer > Host match on the same network.");
+        hud.centered(fontSmall, cx, y+104*us, .52f*us, dim, "Lobbies appear here automatically. You can also enter their address below.");
+        hud.centered(fontSmall, cx, y+158*us, .46f*us, amber, "Still empty? Check that BREACH is allowed through the host's firewall (UDP 25900).");
     }
     for (int k = 0; k < vis && lobbyScroll + k < (int)rows.size(); k++) {
         const LobbyHost& h = rows[lobbyScroll + k];

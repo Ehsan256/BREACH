@@ -295,7 +295,7 @@ void Game::armoryBack() {
     }
     u.cancelTransient(); u.initialized=false;
     if (state==ST_PAUSE) { mu.pausePage=0; mu.row=2; mu.selY=-1; }
-    else { menuGo(u.returnPage); if (u.returnPage==7) { prt.uiTab=0; prt.uiRow=0; } else mu.row=3; }
+    else { menuGo(u.returnPage); if (u.returnPage==7) { prt.uiTab=0; prt.uiRow=0; } }
     clearGameplayInput();
 }
 
