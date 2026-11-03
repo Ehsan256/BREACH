@@ -62,9 +62,31 @@ int runCastelNetTests(Game&) {
     place(c,red-Vec3(0,5,0));check("remote delivery on wrong floor does not win",!h.pvpm.over&&!c.pvpm.over);
     place(c,red);drain(350);
     check("home fourth-floor delivery synchronizes the same team winner to every peer",h.pvpm.over&&c.pvpm.over&&o.pvpm.over&&h.pvpm.winnerTeam==1&&c.pvpm.winnerTeam==1&&o.pvpm.winnerTeam==1&&h.pvpm.winnerPlayer==cid&&c.pvpm.winnerPlayer==cid);
+    auto restartTrace=[&](const char* stage){
+        for(const auto* peer:{&c,&o}) {
+            const auto* p=h.pvpm.find(peer->net.myId());const auto* np=h.net.findById(peer->net.myId());
+            logLine("[castelnet] restart %s peer=%d epoch=%d/%d throwEpoch=%d/%d state=%d applied/grant/host/ownerLife=%d/%d/%d/%d pos=(%.2f,%.2f,%.2f) hostPos=(%.2f,%.2f,%.2f) queuedPV=%u flag=%d",
+                stage,peer->net.myId(),h.pvpm.epoch,peer->pvpm.epoch,h.throwEpoch,peer->throwEpoch,(int)peer->state,peer->pvpAppliedLife,peer->pvpGrantLife,p?p->life:-1,np?np->ownerLife:-1,peer->player.pos.x,peer->player.pos.y,peer->player.pos.z,p?p->pos.x:0,p?p->pos.y:0,p?p->pos.z:0,(unsigned)peer->net.evPvp.size(),h.pvpm.castleCarrier[0]);
+        }
+    };
     const int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_CASTEL);drain(700);
     check("network rematch advances epoch and resets flags and score everywhere",h.pvpm.epoch>oldEpoch&&c.pvpm.epoch==h.pvpm.epoch&&o.pvpm.epoch==h.pvpm.epoch&&!h.pvpm.over&&!c.pvpm.over&&!o.pvpm.over&&h.pvpm.castleCarrier[0]<0&&c.pvpm.castleCarrier[0]<0&&o.pvpm.castleCarrier[0]<0&&h.pvpm.teamScore[1]==0&&c.pvpm.teamScore[1]==0);
-    place(c,blue);check("restarted remote player can begin a fresh flag run",h.pvpm.castleCarrier[0]==cid);
+    // The two Palace rebuilds may consume the initial wall-time drain in one
+    // update. Wait for actual PS application and the returning P life stamp;
+    // moving earlier would correctly be undone by the still-pending spawn.
+    auto spawned=[&](){
+        for(const auto* peer:{&c,&o}) {
+            const auto* p=h.pvpm.find(peer->net.myId());const auto* np=h.net.findById(peer->net.myId());
+            if(!p||!np||!p->alive||p->life<=0||peer->state!=ST_PLAY||peer->pvpm.epoch!=h.pvpm.epoch||peer->throwEpoch!=h.throwEpoch||peer->pvpAppliedLife!=p->life||np->ownerLife!=p->life||!h.pvpm.rules->castleHome(p->team,peer->player.pos))return false;
+        }
+        return true;
+    };
+    const DWORD spawnDeadline=GetTickCount()+5000;
+    while(!spawned()&&(int)(spawnDeadline-GetTickCount())>0)step(0);
+    const bool rematchReady=spawned();if(!rematchReady)restartTrace("spawn-timeout");
+    check("rematch spawn grants reach both clients and are acknowledged by the host",rematchReady);
+    place(c,blue);if(h.pvpm.castleCarrier[0]!=cid)restartTrace("flag-pickup-failed");
+    check("restarted remote player can begin a fresh flag run",h.pvpm.castleCarrier[0]==cid);
     c.pvpStop();c.net.leave();drain(500);advance(.3f);
     check("disconnect returns carried flag for remaining host and observer",!h.pvpm.find(cid)&&h.pvpm.castleCarrier[0]<0&&o.pvpm.castleCarrier[0]<0&&!h.pvpm.over);
     cleanup();logLine("[castelnet] ---- %d pass, %d fail ----",pass,fail);return fail;

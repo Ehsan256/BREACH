@@ -37,6 +37,8 @@ enum SoundId {
     SND_SHOTGUN, SND_SMG,
     SND_EX_STALKER, SND_EX_CHOIR, SND_EX_ROTORS, SND_EX_AMBIENCE,
     SND_EX_TOXIC_LAUNCH, SND_EX_TOXIC_SPLASH, SND_EX_HEAVY_IMPACT, SND_EX_SLAM, SND_EX_ATTACK_VOICE,
+    // Original layered AC130 cues; append to preserve all existing sound IDs.
+    SND_AIR_ENGINE, SND_AIR_RELEASE, SND_AIR_INCOMING, SND_AIR_IMPACT, SND_AIR_RUMBLE, SND_AIR_DEBRIS,
     SND_COUNT
 };
 
@@ -54,7 +56,7 @@ public:
     bool init();
     void shutdown();
     void play(SoundId id, float volume = 1.0f, float pan = 0.0f, float pitch = 1.0f);
-    void playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume = 1.0f, float pitch = 1.0f);
+    void playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume = 1.0f, float pitch = 1.0f, float occlusion = 0.0f);
     void setAmbientVolume(float v);
     // ---- volume API (0..1, thread-safe). Ambient + music follow the music volume; enemy/zombie/boss voices follow the voice volume.
     void setMasterVolume(float v);

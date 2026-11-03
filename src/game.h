@@ -29,6 +29,7 @@
 #include "extraction_effects.h"
 #include "experience.h"
 #include "air_support.h"
+#include "air_effects.h"
 #include "gunship.h"
 #include "anti_air.h"
 #include "wooden_palace.h"
@@ -538,6 +539,8 @@ class Game {
     friend int runArmoryIntegrationTests(Game&);
     friend int runWorldWarTests(Game&);
     friend int runAirSupportTests(Game&);
+    friend int runAirEffectsTests(Game&);
+    friend void airstrikeNativeProbe(Game&,float);
     friend int runAirSupportNetTests(Game&);
     friend int runGunshipTests(Game&);
     friend int runGunshipNetTests(Game&);
@@ -602,6 +605,7 @@ private:
     unsigned remoteGeneration=0;
     void throwReset();
     AirSupport air;
+    AirEffectState airEffects;
     GunshipState gunship;
     AntiAirState antiAir;
     PalaceHazards palaceHazards;
@@ -670,6 +674,7 @@ private:
     float gunshipFov() const;
     bool gunshipTarget(Vec3& target) const;
     void gunshipDrawWorld();
+    void gunshipDrawShadows();
     void gunshipDrawHud(const Mat4& vp);
     bool airAvailable() const;
     bool airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const;
@@ -677,11 +682,17 @@ private:
     bool airReserve(int owner,int life);
     void airBegin(const Grenade& g,float age=0);
     void airUpdate(float dt);
-    void airDamage(AirStrike& strike);
-    bool airExposed(const AirStrike& strike,const Vec3& feet) const;
-    void airSync(bool reliable);
+    bool airPrepareStrike(AirStrike& strike,const GunshipFlight& flight);
+    void airDamage(AirStrike& strike,const AirBomb* bomb=nullptr);
+    bool airExposed(const AirStrike& strike,const Vec3& feet,const AirBomb* bomb=nullptr) const;
+    void airBombImpact(const AirStrike&,const AirBomb&,int index,float effectAge=0);
+    void airBombCue(const AirStrike&,const AirBomb&,int index,bool incoming);
+    void airEffectsUpdate(float dt);
+    void airEffectsReset();
+    void airSync(bool reliable,bool includePlans=false);
     bool airRead(const std::string& line);
     void airDrawWorld();
+    void airDrawShadows();
     void airDrawHud(const Mat4& vp);
     int gadgetSlot(int slot) const;
     int gadgetSlots() const;

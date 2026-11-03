@@ -93,6 +93,12 @@ static const SndParam PARAMS[] = {
     {"ex_heavy_impact",3, 3, .035f, .035f, .65f},
     {"ex_slam",        3, 2, .025f, .025f, .40f},
     {"ex_attack_voice",4, 2, .045f, .04f, .70f},
+    {"air_engine",     2, 4, .003f, .015f,.10f},
+    {"air_release",    3, 3, .012f, .025f,.50f},
+    {"air_incoming",   3, 3, .008f, .025f,.30f},
+    {"air_impact",     3, 4, .018f, .025f,.16f},
+    {"air_rumble",     3, 2, .015f, .025f,.12f},
+    {"air_debris",     3, 2, .025f, .035f,.62f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1499,6 +1505,12 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_EX_HEAVY_IMPACT: peak=.78f; fade=100; break;
     case SND_EX_SLAM: peak=.84f; fade=180; break;
     case SND_EX_ATTACK_VOICE: peak=.63f; fade=80; break;
+    case SND_AIR_ENGINE: peak=.50f; fade=160; break;
+    case SND_AIR_RELEASE: peak=.53f; fade=40; break;
+    case SND_AIR_INCOMING: peak=.57f; fade=55; break;
+    case SND_AIR_IMPACT: peak=.94f; fade=180; break;
+    case SND_AIR_RUMBLE: peak=.68f; fade=320; break;
+    case SND_AIR_DEBRIS: peak=.43f; fade=250; break;
     default: break;
     }
 }
@@ -1549,6 +1561,60 @@ static Buf synthExtractionCombat(int sr,int var,int kind) {
             v=(std::sin(phase)*.25f+std::sin(phase*2.01f)*.12f+mid*.62f)*breath*std::exp(-t*2.1f);
         }
         b[i]=v*attack*std::min(1.f,(dur-t)/.05f);
+    }
+    return b;
+}
+
+// Original aircraft/ordnance recordings synthesized at startup. Each cue is
+// layered into one mixer voice; sample loading can still replace it later.
+static Buf synthAir(int sr,int var,int kind) {
+    const float duration[]={1.28f,.34f,.78f,1.75f,3.25f,2.2f};
+    const float dur=duration[kind];Buf b=mk(sr,dur);Rng random(0x30ac130u+var*197+kind*877);
+    if(kind==1) {
+        noiseBand(b,sr,random,0,.11f,.37f,1180+var*80,1.1f,45);
+        noiseBand(b,sr,random,.035f,.22f,.20f,310,.8f,17);
+        noiseHP(b,sr,random,.025f,.28f,.08f,2600,13);
+    } else if(kind==3) {
+        noiseHP(b,sr,random,0,.12f,.20f,1800,65);
+        noiseLP(b,sr,random,0,1.3f,.83f,3700,110,13,3.8f);
+        noiseBand(b,sr,random,.018f,1.6f,.35f,83+var*6,.72f,3.8f);
+        // Sparse, dark environmental reflections, never repeated full blasts.
+        for(int echo=0;echo<3;echo++)noiseLP(b,sr,random,.13f+echo*.19f,.65f,.13f/(echo+1),570,90,7,7);
+    } else if(kind==5) {
+        for(int shard=0;shard<12;shard++) {
+            float at=.08f+shard*.137f+random.r(0,.10f);
+            noiseBand(b,sr,random,at,.15f,random.r(.05f,.17f)*(1-at/dur),random.r(340,2300),random.r(.7f,1.5f),random.r(24,43));
+        }
+        noiseLP(b,sr,random,.04f,2.f,.14f,700,130,4,2.5f,.08f);
+    }
+    float low=0,body=0,phase=0,phase2=0;
+    const float lowCoef=rcoef(kind==0?190.f:kind==4?95.f:650.f,sr);
+    const float bodyCoef=rcoef(kind==0?1400.f:kind==4?390.f:3700.f,sr);
+    for(size_t i=0;i<b.size();i++) {
+        const float t=float(i)/sr,u=t/dur,n=random.f();
+        low+=(n-low)*lowCoef;
+        body+=(n-body)*bodyCoef;
+        float v=0;
+        if(kind==0) {
+            // Four engines form a broad propeller/turbine band, not helicopter chopping.
+            phase+=TAU*(83.f+var*2.f)/sr;phase2+=TAU*121.f/sr;
+            const float envelope=std::min(1.f,t/.15f)*std::min(1.f,(dur-t)/.19f);
+            v=(low*1.3f+body*.30f+std::sin(phase)*.12f+std::sin(phase*2.013f)*.055f+
+               std::sin(phase2)*.065f)*envelope*(.91f+.09f*std::sin(t*9));
+        } else if(kind==2) {
+            phase+=TAU*(420+var*25+1250*u*u)/sr;
+            const float envelope=std::pow(std::sin(PI*clampf(u,0,1)),.55f);
+            v=(std::sin(phase)*.16f+std::sin(phase*1.017f)*.08f+(n-body)*.07f+body*.22f)*envelope*(.38f+.62f*u);
+        } else if(kind==3) {
+            phase+=TAU*(44+64*std::exp(-t*15)+var*2)/sr;
+            v=.46f*std::sin(phase)*std::exp(-t*5.2f)*std::min(1.f,t/.002f);
+        } else if(kind==4) {
+            phase+=TAU*(38+var*2+12*std::exp(-t*2.2f))/sr;
+            phase2+=TAU*(63+var*1.5f)/sr;
+            const float env=std::min(1.f,t/.045f)*std::exp(-t*1.3f);
+            v=(low*2.1f+body*.40f+std::sin(phase)*.16f+std::sin(phase2)*.055f)*env;
+        }
+        b[i]+=v;
     }
     return b;
 }
@@ -1625,6 +1691,12 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_EX_HEAVY_IMPACT: b=synthExtractionCombat(sr,var,2);break;
     case SND_EX_SLAM: b=synthExtractionCombat(sr,var,3);break;
     case SND_EX_ATTACK_VOICE: b=synthExtractionCombat(sr,var,4);break;
+    case SND_AIR_ENGINE: b=synthAir(sr,var,0);break;
+    case SND_AIR_RELEASE: b=synthAir(sr,var,1);break;
+    case SND_AIR_INCOMING: b=synthAir(sr,var,2);break;
+    case SND_AIR_IMPACT: b=synthAir(sr,var,3);break;
+    case SND_AIR_RUMBLE: b=synthAir(sr,var,4);break;
+    case SND_AIR_DEBRIS: b=synthAir(sr,var,5);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1727,6 +1799,7 @@ static const float kSynthLoud[] = {
     0.0483f, 0.1404f, 0.3446f, 0.1287f,
     0.12f, 0.20f, 0.16f, 0.10f, // extraction fallback targets (no imported samples)
     .18f,.17f,.23f,.27f,.16f, // attack cues, conservative recorded-replacement targets
+    .16f,.10f,.15f,.30f,.22f,.10f, // original aircraft / ordnance cues
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {
@@ -1843,6 +1916,22 @@ bool combatAudioRegression() {
     return std::all_of(silence.begin(),silence.end(),[](short s){return s==0;});
 }
 
+bool airAudioRegression() {
+    for(int sr:{22050,44100})for(int id=SND_AIR_ENGINE;id<=SND_AIR_DEBRIS;id++) {
+        double previousEnergy=-1;
+        for(int variation=0;variation<PARAMS[id].vars;variation++) {
+            const auto pcm=synthSound(id,variation,sr);
+            if(pcm.size()<size_t(sr*.25f)||pcm.size()>size_t(sr*3.5f))return false;
+            double energy=0,mean=0;float peak=0;
+            for(short sample:pcm) {float value=sample/32768.f;energy+=value*value;mean+=value;peak=std::max(peak,std::fabs(value));}
+            if(!std::isfinite(energy)||peak<.1f||peak>.95f||std::sqrt(energy/pcm.size())<.006||std::fabs(mean/pcm.size())>.012||std::abs(int(pcm.back()))>32)return false;
+            if(previousEnergy>=0&&std::fabs(previousEnergy-energy)<.001)return false;
+            previousEnergy=energy;
+        }
+    }
+    return true;
+}
+
 void Audio::generateSounds() {
     bank.clear();
     bank.resize(SND_COUNT);
@@ -1949,8 +2038,9 @@ void Audio::playVariation(SoundId id, int variation, float volume, float pan, fl
     trigger(id, variation, volume, pan, pitch, 1.0f);
 }
 
-void Audio::playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume, float pitch) {
+void Audio::playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3& listenerRight, float volume, float pitch, float occlusion) {
     if (!initialized || id < 0 || id >= SND_COUNT) return;
+    if(!std::isfinite(pos.x+pos.y+pos.z+listener.x+listener.y+listener.z+volume+pitch+occlusion))return;
     const SndParam& P = PARAMS[id];
     Vec3 d = pos - listener;
     float dist = length(d);
@@ -1972,6 +2062,9 @@ void Audio::playAt(SoundId id, const Vec3& pos, const Vec3& listener, const Vec3
     }
     float fc = 16000.0f / (1.0f + dist * 0.07f / std::max(0.5f, P.carry * 1.2f));   // air absorption
     fc = std::max(fc, 1000.0f) * (1.0f - 0.5f * behind);                            // head shadow when behind
+    occlusion=clampf(occlusion,0.f,1.f);
+    fc=lerpf(fc,std::min(fc,720.f),occlusion);
+    vol*=lerpf(1.f,.30f,occlusion);
     float coef = fc >= 15000.0f ? 1.0f : rcoef(fc, sampleRate);
     vol *= 1.0f - 0.22f * behind;
     trigger(id, -1, vol, clampf(pan, -1.0f, 1.0f), pitch, coef);

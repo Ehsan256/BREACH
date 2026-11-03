@@ -735,6 +735,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--gunship-test"))return runGunshipTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--air-support-nettest"))return runAirSupportNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--air-support-test"))return runAirSupportTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--air-fx-test"))return runAirEffectsTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--ww2-nettest"))return runWorldWarNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--ww2-test"))return runWorldWarTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;

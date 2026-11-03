@@ -18,6 +18,13 @@ void rememberUsage(GunshipState& state,int owner,int life,int remaining) {
     // but only an actual new life may restore it.
     use.used=std::max(use.used,GUNSHIP_SORTIES-clampInt(remaining,0,GUNSHIP_SORTIES));
 }
+bool releasesPending(const AirSupport& air,const GunshipFlight& f){
+    if(f.destroyed)return false;
+    for(const auto& s:air.strikes)if(s.planned&&s.owner==f.owner&&s.flight==f.id)
+        for(int i=0;i<AIR_BOMB_COUNT;i++)if(s.bombs[i].valid&&!(s.cancelMask&(1<<i))&&f.age<s.flightAge+s.bombs[i].releaseAt)return true;
+    return false;
+}
+constexpr float ORBIT_RADIUS=64.f,ORBIT_RATE=.22f;
 }
 
 int gunshipRemaining(const GunshipState& state,int owner,int life) {
@@ -28,13 +35,16 @@ int gunshipRemaining(const GunshipState& state,int owner,int life) {
     return clampInt(GUNSHIP_SORTIES-it->second.used,0,GUNSHIP_SORTIES);
 }
 Vec3 gunshipPlanePosition(const GunshipFlight& f) {
-    const float a=f.age*.075f+(f.owner%8)*.785398f;
-    Vec3 p=f.center+Vec3(std::cos(a)*32,f.altitude,std::sin(a)*32);
+    const float a=f.age*ORBIT_RATE+(f.owner%8)*.785398f;
+    Vec3 p=f.center+Vec3(std::cos(a)*ORBIT_RADIUS,f.altitude,std::sin(a)*ORBIT_RADIUS);
     if(f.destroyed)p+=Vec3(-std::sin(a),0,std::cos(a))*f.depart*18-Vec3(0,f.depart*8+f.depart*f.depart*7,0);
     else if(!f.active)p+=Vec3(-std::sin(a),.22f,std::cos(a))*f.depart*24;
     return p;
 }
-float gunshipPlaneYaw(const GunshipFlight& f){return PI-f.age*.075f-(f.owner%8)*.785398f+(f.destroyed?f.depart*.20f:0);}
+float gunshipPlaneYaw(const GunshipFlight& f){return PI-f.age*ORBIT_RATE-(f.owner%8)*.785398f+(f.destroyed?f.depart*.20f:0);}
+Mat4 gunshipPlaneTransform(const GunshipFlight& f){const float crash=f.destroyed?f.depart:0;return Mat4::translation(gunshipPlanePosition(f))*Mat4::rotationY(gunshipPlaneYaw(f))*Mat4::rotationX(-std::min(1.f,crash*.30f))*Mat4::rotationZ(-.09f-crash*.72f);}
+Vec3 gunshipPlaneVelocity(const GunshipFlight& f){const float a=f.age*ORBIT_RATE+(f.owner%8)*.785398f;return Vec3(-std::sin(a),0,std::cos(a))*(ORBIT_RADIUS*ORBIT_RATE);}
+Vec3 gunshipBombRelease(const GunshipFlight& f,int index){return gunshipPlaneTransform(f).transformPoint({index%2?1.f:-1.f,-2.8f,1.5f});}
 Vec3 gunshipColor(int slot) {
     static const Vec3 colors[]={{.16f,.70f,1},{1,.40f,.12f},{.42f,.90f,.24f},{.94f,.25f,.68f},{1,.82f,.17f},{.56f,.40f,1},{.12f,.90f,.80f},{.94f,.94f,.92f}};
     return colors[clampInt(slot,0,NET_MAX_PLAYERS-1)];
@@ -87,7 +97,7 @@ bool Game::gunshipBegin(int owner,int life,int request) {
     const int available=gunshipRemaining(gunship,owner,life);
     if(!available)return false;
     if(auto old=gunship.flights.find(owner);old!=gunship.flights.end()&&
-       ((old->second.life==life&&old->second.active)||request<=old->second.request))return false;
+       ((old->second.life==life&&old->second.active)||releasesPending(air,old->second)||request<=old->second.request))return false;
     if(gunship.flights.size()>=NET_MAX_PLAYERS&&!gunship.flights.count(owner))return false;
     GunshipFlight f;f.owner=owner;f.life=life;f.request=request;f.name=callSign(playerName);
     if(pvpOn()) {
@@ -173,6 +183,7 @@ bool Game::gunshipStrike(int owner,int life,int flight,int request,const Vec3& t
     if(!airRay(target+Vec3(0,1,0),{0,-1,0},2,hit,normal)||std::fabs(hit-1)>.8f||normal.y<.3f)return false;
     if(airRay(plane,normalize(delta),length(delta),hit,normal)&&hit<length(delta)-.8f)return false;
     AirStrike s;s.id=throwNext++;s.owner=owner;s.life=life;s.team=f.team;s.name=f.name;s.pos=target;s.ww2=worldWarOn();s.gunship=true;
+    if(!airPrepareStrike(s,f))return false;
     air.strikes.push_back(s);throwDead[s.id]|=8;
     f.request=request;f.shots--;f.cooldown=GUNSHIP_SHOT_DELAY;
     if(owner==gunshipLocalId())gunship.request=std::max(gunship.request,request);
@@ -215,7 +226,7 @@ void Game::gunshipUpdate(float dt) {
     if(!mouseDown[0])gunship.blockFire=false;
     gunship.syncT+=dt;
     for(auto& pair:gunship.flights) {
-        auto& f=pair.second;const float previous=f.age;
+        auto& f=pair.second;
         f.damageFlash=std::max(0.f,f.damageFlash-dt*2);
         if(f.active) {
             f.age=std::min(GUNSHIP_DURATION,f.age+dt);f.cooldown=std::max(0.f,f.cooldown-dt);
@@ -224,8 +235,8 @@ void Game::gunshipUpdate(float dt) {
                 if(auto* p=net.findById(f.owner)){p->gunshipLocked=true;p->x=f.body.x;p->y=f.body.y;p->z=f.body.z;p->yaw=f.bodyYaw;p->pitch=-.55f;p->presentation.flags=WP_CROUCH;}
                 if(pvpOn())if(auto* p=pvpm.find(f.owner))p->pos=f.body;
             }
-            if(f.active&&((int)(f.age/6)!=(int)(previous/6)||previous==0))audio.playAt(SND_EX_ROTORS,gunshipPlanePosition(f),cameraPos(),cameraRight(),.55f,.65f);
-        } else f.depart=std::min(6.f,f.depart+dt);
+        } else if(releasesPending(air,f)){f.age=std::min(GUNSHIP_DURATION+2.f,f.age+dt);f.depart=0;}
+        else f.depart=std::min(6.f,f.depart+dt);
     }
     // Disconnected roster IDs cannot accumulate flights forever. Old packets
     // cannot recreate them: GS accepts only current authenticated roster IDs.
@@ -299,7 +310,7 @@ bool Game::gunshipRead(int sender,const std::string& line) {
     if(tag!="GS")return false;
     GunshipFlight f;int active,destroyed;
     if(!(in>>f.owner>>f.life>>f.id>>f.seq>>f.request>>active>>f.shots>>f.age>>f.body.x>>f.body.y>>f.body.z>>f.bodyYaw>>f.center.x>>f.center.y>>f.center.z>>f.altitude>>std::quoted(f.name)>>f.team>>f.depart>>f.remaining>>f.health>>destroyed>>f.colorSlot>>f.lockCount>>f.incoming>>f.damageFlash)||in>>extra)return false;
-    if(f.owner<=0||f.life<=0||f.life>10000000||f.id<=0||f.id>10000000||f.seq<=0||f.request<=0||f.request>10000000||(active!=0&&active!=1)||f.shots<0||f.shots>GUNSHIP_STRIKES||(active&&!f.shots)||f.remaining<0||f.remaining>=GUNSHIP_SORTIES||!finitePoint(f.body)||!finitePoint(f.center)||!std::isfinite(f.age+f.altitude+f.depart+f.bodyYaw)||f.age<0||f.age>GUNSHIP_DURATION||f.depart<0||f.depart>6||f.altitude<40||f.altitude>1000||f.team< -1||f.team>1||f.name!=callSign(f.name))return false;
+    if(f.owner<=0||f.life<=0||f.life>10000000||f.id<=0||f.id>10000000||f.seq<=0||f.request<=0||f.request>10000000||(active!=0&&active!=1)||f.shots<0||f.shots>GUNSHIP_STRIKES||(active&&!f.shots)||f.remaining<0||f.remaining>=GUNSHIP_SORTIES||!finitePoint(f.body)||!finitePoint(f.center)||!std::isfinite(f.age+f.altitude+f.depart+f.bodyYaw)||f.age<0||f.age>GUNSHIP_DURATION+(active?0.f:2.f)||f.depart<0||f.depart>6||f.altitude<40||f.altitude>1000||f.team< -1||f.team>1||f.name!=callSign(f.name))return false;
     if(!std::isfinite(f.health+f.damageFlash)||f.health<0||f.health>GUNSHIP_HEALTH||(destroyed!=0&&destroyed!=1)||f.colorSlot<0||f.colorSlot>=NET_MAX_PLAYERS||f.lockCount<0||f.lockCount>NET_MAX_PLAYERS||f.incoming<0||f.incoming>64||f.damageFlash<0||f.damageFlash>1)return false;
     if((destroyed&&(active||f.health!=0||f.shots||f.remaining))||(!destroyed&&f.health<=0))return false;
     // A destroyed aircraft is a match-wide loss, including after its owner
