@@ -15,16 +15,19 @@ int runGunshipTests(Game& g) {
     auto floor=[&](){g.ballisticWorld.clear();g.colliders.clear();g.colliders.push_back({{-500,-2,-500},{500,0,500}});g.buildCollisionGrid();};
     auto ready=[&](int mode){g.pvpStop();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.clearGameplayInput();g.pvpStart(mode);floor();g.player.pos={0,0,0};g.player.vel={};g.player.onGround=true;g.spawnShield=0;if(auto* p=g.pvpm.find(g.pvpLocalId())){p->pos=g.player.pos;p->protectUntil=0;}g.throwTimer=g.meleeTimer=0;};
     auto age=[&](float seconds){for(int i=0;i<(int)std::ceil(seconds/.02f);i++){g.gameTime+=.02f;g.gunshipUpdate(.02f);}};
+    const PvpRules originalRules=*pvpRulesForMap(g.mapIndex);
+    PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
         ready(mode);bool selectable=false;for(int i=0;i<g.gadgetSlots();i++)selectable|=g.gadgetSlot(i)==GT_GUNSHIP;
-        ck(PVP_MODE_NAMES[mode],selectable==(mode!=PVP_EVOLUTION)&&g.grenadeCount(GT_GUNSHIP)==(mode==PVP_EVOLUTION?0:1));
+        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==(mode!=PVP_EVOLUTION)&&g.grenadeCount(GT_GUNSHIP)==(mode==PVP_EVOLUTION?0:2));
     }
+    pvpRegisterRules(g.mapIndex,originalRules);
     ready(PVP_WW2);g.grenadeType=GT_AIR;g.cycleGrenadeType();bool selected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();
     ck("WWII Y selector includes C130 and wraps to frag",selected&&g.grenadeType==GT_FRAG);
     int owner=g.gunshipLocalId(),life=g.airLife(owner);
-    ck("unknown and stale-life owners cannot reserve a gunship",!g.gunshipBegin(999,life,1)&&!g.gunshipBegin(owner,life+1,1)&&g.grenadeCount(GT_GUNSHIP)==1);
+    ck("unknown and stale-life owners cannot reserve a gunship",!g.gunshipBegin(999,life,1)&&!g.gunshipBegin(owner,life+1,1)&&g.grenadeCount(GT_GUNSHIP)==2);
     g.grenadeType=GT_GUNSHIP;g.throwGrenade();
-    ck("selecting and deploying C130 consumes one life charge and enters camera",g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==3&&g.grenadesList.empty());
+    ck("selecting and deploying C130 consumes one life charge and enters camera",g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==2&&g.grenadesList.empty());
     if(!g.gunshipLocalFlight()){g.pvpStop();prog::g_prof=profile;prog::g_profReadOnly=ro;prog::g_profDirty=dirty;return fail+1;}
     int flight=g.gunshipLocalFlight()->id;
     ck("gameplay eye stays with vulnerable ground body while render camera is airborne",g.cameraPos().y<3&&g.gunshipCameraPos().y>40&&length(g.player.pos-g.gunshipLocalFlight()->body)<.01f);
@@ -36,17 +39,27 @@ int runGunshipTests(Game& g) {
     int magazine=g.weapons[g.curWeapon].mag;g.tryFire();
     ck("operator cannot fire the handheld weapon while linked",g.weapons[g.curWeapon].mag==magazine);
     Vec3 outOfBounds(g.bounds.maxX+100,0,0);float nan=std::numeric_limits<float>::quiet_NaN();
-    ck("nonfinite, off-map and elevated fake strike targets are rejected",!g.gunshipStrike(owner,life,flight,3,{nan,0,0})&&!g.gunshipStrike(owner,life,flight,4,outOfBounds)&&!g.gunshipStrike(owner,life,flight,5,{0,25,0})&&g.gunshipLocalFlight()->shots==3);
-    ck("first accepted command creates one red air-support strike",g.gunshipStrike(owner,life,flight,6,{0,0,0})&&g.air.strikes.size()==1&&g.air.strikes[0].gunship&&g.gunshipLocalFlight()->shots==2);
+    ck("nonfinite, off-map and elevated fake strike targets are rejected",!g.gunshipStrike(owner,life,flight,3,{nan,0,0})&&!g.gunshipStrike(owner,life,flight,4,outOfBounds)&&!g.gunshipStrike(owner,life,flight,5,{0,25,0})&&g.gunshipLocalFlight()->shots==2);
+    ck("first accepted command creates one red air-support strike",g.gunshipStrike(owner,life,flight,6,{0,0,0})&&g.air.strikes.size()==1&&g.air.strikes[0].gunship&&g.gunshipLocalFlight()->shots==1);
     ck("duplicate request and fire-rate bypass cannot consume more rounds",!g.gunshipStrike(owner,life,flight,6,{0,0,0})&&!g.gunshipStrike(owner,life,flight,7,{2,0,0})&&g.air.strikes.size()==1);
-    age(GUNSHIP_SHOT_DELAY+.1f);bool second=g.gunshipStrike(owner,life,flight,8,{2,0,0});age(GUNSHIP_SHOT_DELAY+.1f);bool third=g.gunshipStrike(owner,life,flight,9,{-2,0,0});
-    ck("exactly three independent strikes exhaust the flight and restore ground view",second&&third&&g.air.strikes.size()==3&&!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
-    ck("fourth strike and forged inventory refill cannot reactivate this life",!g.gunshipStrike(owner,life,flight,10,{0,0,0})&&!g.gunshipBegin(owner,life,11));
+    ck("an active flight cannot consume the second sortie",!g.gunshipBegin(owner,life,8)&&g.grenadeCount(GT_GUNSHIP)==1);
+    age(GUNSHIP_SHOT_DELAY+.1f);bool second=g.gunshipStrike(owner,life,flight,9,{2,0,0});
+    ck("two strikes end the first sortie while preserving its unused life charge",second&&g.air.strikes.size()==2&&!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);
+    ck("third strike and replayed launch cannot refill the first sortie",!g.gunshipStrike(owner,life,flight,10,{0,0,0})&&!g.gunshipBegin(owner,life,1));
+    g.gunship.request=11;g.gunshipLaunch();
+    const int secondFlight=g.gunshipLocalFlight()?g.gunshipLocalFlight()->id:0;
+    ck("second sortie in the same life gets a new aircraft and two rounds",g.gunshipActive()&&secondFlight>flight&&g.grenadeCount(GT_GUNSHIP)==0&&g.gunshipLocalFlight()->shots==2);
+    age(GUNSHIP_LINK_TIME+.1f);bool third=g.gunshipStrike(owner,life,secondFlight,13,{4,0,0});
+    age(GUNSHIP_SHOT_DELAY+.1f);bool fourth=g.gunshipStrike(owner,life,secondFlight,14,{-4,0,0});
+    ck("four total strikes exhaust exactly two sorties",third&&fourth&&g.air.strikes.size()==4&&!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
+    ck("third sortie and fifth strike are refused",!g.gunshipBegin(owner,life,15)&&!g.gunshipStrike(owner,life,secondFlight,16,{0,0,0}));
     g.pvpSpawnLocal();g.gunshipUpdate(0);
-    ck("normal authoritative respawn grants one fresh C130",g.airLife(owner)>life&&g.grenadeCount(GT_GUNSHIP)==1);
+    ck("normal authoritative respawn grants two fresh sorties",g.airLife(owner)>life&&g.grenadeCount(GT_GUNSHIP)==2);
     g.player.pos={0,0,0};g.player.vel={};g.player.onGround=true;g.pvpm.find(owner)->pos=g.player.pos;g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
     g.pressed[g_set.key[ACT_GRENADE_TYPE]]=true;g.update(.02f);g.clearGameplayInput();
-    ck("Y exits a linked flight without refunding its charge",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
+    ck("Y exit forfeits that sortie but preserves the second charge",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);
+    g.gunshipLaunch();g.gunshipExit();
+    ck("leaving both sorties cannot refund either per-life charge",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
 
     ready(PVP_TDM);owner=g.gunshipLocalId();life=g.airLife(owner);const int team=g.pvpm.find(owner)->team;
     for(int id=20;id<=25;id++){auto& p=g.pvpm.addPlayer(id,id==20?team:1-team,"TARGET");p.life=1;p.alive=true;p.health=100;p.armor=80;p.protectUntil=0;p.pos={(float)(id-20),0,0};}
@@ -55,13 +68,12 @@ int runGunshipTests(Game& g) {
     g.colliders.push_back({{-1,2.4f,4},{1,3,6}});g.buildCollisionGrid();g.pvpm.find(owner)->armor=80;
     AirStrike strike;strike.id=700;strike.owner=owner;strike.team=team;strike.life=life;strike.gunship=true;strike.pos={0,.1f,0};strike.age=AIR_WARNING;
     g.airDamage(strike);
-    ck("C130 deals exactly 95 health to operator, ally and enemy despite armor",g.player.health==5&&g.pvpm.find(20)->health==5&&g.pvpm.find(24)->health==5&&g.pvpm.find(24)->armor==80);
+    ck("one C130 strike kills full-health armored operator, ally and enemy",g.player.health==0&&!g.pvpm.find(owner)->alive&&g.pvpm.find(20)->health==0&&g.pvpm.find(24)->health==0&&g.pvpm.find(24)->armor==80);
     ck("radius, real roof cover and legitimate spawn protection remain effective",g.pvpm.find(21)->health==100&&g.pvpm.find(22)->health==100&&g.pvpm.find(23)->health==100);
-    ck("an injured enemy is killed through normal authoritative scoring",!g.pvpm.find(25)->alive&&g.pvpm.find(owner)->kills==1);
-    g.airDamage(strike);ck("repeated barrage callbacks never damage a life twice",g.player.health==5&&g.pvpm.find(20)->health==5&&g.pvpm.find(24)->health==5);
-    g.player.pos=g.pvpm.find(owner)->pos={30,0,0};g.pvpm.find(24)->pos={30,0,3};
-    AirStrike next=strike;next.id++;next.hit.clear();g.airDamage(next);
-    ck("friendly-fire death is recorded without awarding an enemy kill",!g.pvpm.find(20)->alive&&g.pvpm.find(owner)->kills==1&&g.pvpm.find(owner)->teamKills==1);
+    ck("only enemy deaths award kills while friendly death is recorded separately",!g.pvpm.find(25)->alive&&g.pvpm.find(owner)->kills==2&&g.pvpm.find(owner)->teamKills==1);
+    const int scored=g.pvpm.find(owner)->kills,teamKills=g.pvpm.find(owner)->teamKills;
+    g.airDamage(strike);
+    ck("repeated barrage callbacks never repeat death or kill credit",g.player.health==0&&g.pvpm.find(owner)->kills==scored&&g.pvpm.find(owner)->teamKills==teamKills);
     auto& ally=g.pvpm.addPlayer(30,team,"NORMAL_AIR_ALLY");ally.life=1;ally.health=100;ally.alive=true;ally.protectUntil=0;ally.pos={0,0,0};
     AirStrike ordinary=strike;ordinary.id+=2;ordinary.hit.clear();ordinary.gunship=false;g.airDamage(ordinary);
     ck("ordinary purple air support still protects teammates",g.pvpm.find(30)->health==100);
@@ -71,7 +83,7 @@ int runGunshipTests(Game& g) {
     const bool hurt=g.pvpDamage(31,owner,30,false,attacker.pos,0);const float injured=g.player.health;
     const bool killed=g.pvpDamage(31,owner,150,false,attacker.pos,0);g.gunshipUpdate(.02f);
     ck("a seated operator takes real weapon damage and death cancels the uplink",hurt&&injured<100&&killed&&g.state==ST_DEAD&&!g.gunshipActive());
-    ready(PVP_TDM);g.gunshipLaunch();age(GUNSHIP_DURATION+.2f);ck("unused gunship expires after its bounded sortie",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
+    ready(PVP_TDM);g.gunshipLaunch();age(GUNSHIP_DURATION+.2f);ck("unused gunship expires after its bounded sortie",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);
     ready(PVP_TDM);g.curWeapon=4;g.weapons[4]=WeaponState();g.grenadeType=GT_GUNSHIP;g.player.stamina=1;
     g.pressed[g_set.key[ACT_GRENADE]]=g.keys[g_set.key[ACT_GRENADE]]=true;
     g.pressed[g_set.key[ACT_AIM]]=g.keys[g_set.key[ACT_AIM]]=true;g.mousePressed[1]=g.mouseDown[1]=true;
@@ -85,7 +97,23 @@ int runGunshipTests(Game& g) {
     g.pvpStop();
     for(int mode:{MODE_SURVIVAL,MODE_DEATHMATCH,MODE_PRACTICE,MODE_ZOMBIE,MODE_EXTRACTION}) {
         g.gameMode=(GameMode)mode;g.resetGame();g.state=ST_PLAY;g.ex.result=0;g.hostilesEnabled=false;g.player.pos={0,0,0};g.player.vel={};g.player.onGround=true;floor();if(mode==MODE_EXTRACTION)g.extractionLifeReset();
-        g.gunshipLaunch();ck(MODE_NAMES[mode],g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);g.gunshipExit();
+        g.gunshipLaunch();ck(MODE_NAMES[mode],g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);g.gunshipExit();
+        g.gunshipLaunch();ck("each solo mode permits the second sortie",g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);g.gunshipExit();
+        if(mode==MODE_SURVIVAL||mode==MODE_ZOMBIE||mode==MODE_EXTRACTION) {
+            g.enemies.clear();Enemy target;target.netId=1800;target.pos={0,0,2};target.health=target.maxHealth=1000;target.passive=true;
+            if(mode==MODE_ZOMBIE){target.zombie=true;target.zKind=ZK_TANK;target.armorMul=.22f;}
+            if(mode==MODE_EXTRACTION){target.creature=XC_BRUTE;target.health=target.maxHealth=EX_CREATURES[XC_BRUTE].hp;target.exArmor=target.maxHealth*.20f;}
+            g.enemies.push_back(target);g.player.pos={30,0,0};
+            AirStrike ai;ai.id=1800;ai.owner=1;ai.life=g.airLife(1);ai.pos={0,.1f,0};ai.gunship=true;
+            g.airDamage(ai);
+            ck(mode==MODE_EXTRACTION?"one C130 strike breaks and kills a full-health Extraction brute":mode==MODE_ZOMBIE?"one C130 strike kills a full-health armored zombie tank":"one C130 strike kills a full-health PvE soldier",!g.enemies.front().alive);
+        }
+        g.player.pos={0,0,0};g.player.health=100;g.player.armor=80;g.spawnShield=0;
+        if(mode==MODE_EXTRACTION){auto& local=g.exLife.slots[1];local.health=100;local.armor=80;local.shield=0;local.status=XL_ACTIVE;}
+        AirStrike lethal;lethal.id=1900;lethal.owner=1;lethal.life=g.airLife(1);lethal.pos={0,.1f,0};lethal.gunship=true;g.airDamage(lethal);
+        ck(mode==MODE_EXTRACTION?"lethal C130 damage preserves Extraction downed state":"one C130 strike kills a full-health armored solo player",g.player.health==0&&g.state==ST_DEAD&&(mode!=MODE_EXTRACTION||g.exLife.slots[1].status==XL_DOWN));
+        const int deaths=g.netDeaths;const double deadline=g.exLife.slots[1].deadline;g.airDamage(lethal);
+        ck("repeated solo strike callback does not repeat death or reset bleed-out",g.netDeaths==deaths&&(mode!=MODE_EXTRACTION||g.exLife.slots[1].deadline==deadline));
         if(mode==MODE_EXTRACTION){g.exLife.slots[1].life++;g.exLife.slots[1].status=XL_ACTIVE;g.gunshipUpdate(0);ck("Blackwater reviving is not a fresh gunship respawn",g.grenadeCount(GT_GUNSHIP)==0&&!g.gunshipBegin(1,g.airLife(1),100));}
     }
     g.resetGame();g.state=ST_PLAY;g.gameMode=MODE_EXTRACTION;g.ex=ExtractionState();g.ex.stage=6;g.bounds={-50,50,-350,50};floor();g.player.pos=EX_MEDICINE[0];g.player.onGround=true;g.extractionLifeReset();
@@ -143,13 +171,13 @@ int runGunshipTests(Game& g) {
             designated=true;const auto* f=g.gunshipLocalFlight();validated=g.gunshipStrike(owner,f->life,f->id,++g.gunship.request,target);if(validated)break;
         }
         ck("real aerial camera reaches a visible Dust floor from aircraft altitude",designated);
-        ck("actual Dust ground designation validates and consumes exactly one of three rounds",validated&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==2&&g.air.strikes.size()==1);
+        ck("actual Dust ground designation consumes one of two rounds",validated&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==1&&g.air.strikes.size()==1);
         if(validated) {
             // Put real authoritative players on a designated courtyard and an
             // independent roofed floor. Both strikes use the identical damage path.
             auto& exposed=g.pvpm.addPlayer(20,1-g.pvpm.find(owner)->team,"DUST_EXPOSED");exposed.life=1;exposed.health=100;exposed.armor=80;exposed.alive=true;exposed.protectUntil=0;exposed.pos=target;
             g.airDamage(g.air.strikes.front());
-            ck("real Dust outdoor player loses 95 health through gunship damage",g.pvpm.find(20)->health==5&&g.pvpm.find(20)->armor==80);
+            ck("real Dust outdoor armored player is killed by one gunship strike",g.pvpm.find(20)->health==0&&g.pvpm.find(20)->armor==80);
             auto& sheltered=g.pvpm.addPlayer(21,1-g.pvpm.find(owner)->team,"DUST_SHELTERED");sheltered.life=1;sheltered.health=100;sheltered.armor=0;sheltered.alive=true;sheltered.protectUntil=0;sheltered.pos=roofed;
             roofStrike.owner=owner;roofStrike.id=900;roofStrike.gunship=true;roofStrike.team=g.pvpm.find(owner)->team;g.airDamage(roofStrike);
             ck("real Dust tunnel roof protects its player from the same gunship damage",g.pvpm.find(21)->health==100);
@@ -180,50 +208,63 @@ int runGunshipNetTests(Game&) {
     auto advance=[&](float s){for(int i=0;i<(int)std::ceil(s/.02f);i++)step(.02f);drain(120);};
     auto publish=[&](){for(auto* g:{&h,&c,&a}){g->player.vel={};g->player.onGround=true;g->netPushLocal();}drain(200);};
     drain(700);advance(2.2f);int cid=c.net.myId(),hid=h.net.myId(),aid=a.net.myId();
-    ck("all participants receive one C130 in WWII",h.grenadeCount(GT_GUNSHIP)==1&&c.grenadeCount(GT_GUNSHIP)==1&&a.grenadeCount(GT_GUNSHIP)==1&&c.worldWarOn());
+    ck("all participants receive two C130 sorties in WWII",h.grenadeCount(GT_GUNSHIP)==2&&c.grenadeCount(GT_GUNSHIP)==2&&a.grenadeCount(GT_GUNSHIP)==2&&c.worldWarOn());
     c.player.pos={25,0,0};h.player.pos={0,0,0};a.player.pos={2,0,0};publish();
     c.grenadeType=GT_GUNSHIP;c.throwTimer=c.meleeTimer=0;c.throwGrenade();drain(250);
-    ck("remote launch is authorized once and replicated to both observers",c.gunshipActive()&&h.gunshipOperator(cid)&&a.gunshipOperator(cid)&&c.grenadeCount(GT_GUNSHIP)==0);
+    ck("remote launch consumes exactly one sortie and replicates to both observers",c.gunshipActive()&&h.gunshipOperator(cid)&&a.gunshipOperator(cid)&&c.grenadeCount(GT_GUNSHIP)==1);
     if(!c.gunshipLocalFlight()){cleanup();return fail+1;}
     const int life=c.airLife(cid),flight=c.gunshipLocalFlight()->id;const Vec3 body=c.player.pos;
+    const GunshipFlight initial=*c.gunshipLocalFlight();
+    auto snapshot=[&](const GunshipFlight& f){std::ostringstream out;out<<"GS "<<c.throwEpoch<<' '<<f.owner<<' '<<f.life<<' '<<f.id<<' '<<f.seq<<' '<<f.request<<' '<<(f.active?1:0)<<' '<<f.shots<<' '<<f.age<<' '<<f.body.x<<' '<<f.body.y<<' '<<f.body.z<<' '<<f.bodyYaw<<' '<<f.center.x<<' '<<f.center.y<<' '<<f.center.z<<' '<<f.altitude<<' '<<std::quoted(f.name)<<' '<<f.team<<' '<<f.depart<<' '<<f.remaining;return out.str();};
     c.net.pushLocal(body.x+15,body.y,body.z+15,1,0,100,true,c.curWeapon,0,0);c.net.update(c.gameTime);
     c.net.hitPlayer(hid,10,false,false,c.curWeapon);drain(200);
     const auto* locked=h.net.findById(cid);
     ck("host rejects moving or firing the handheld weapon while remotely linked",locked&&locked->gunshipLocked&&length(Vec3(locked->x,locked->y,locked->z)-body)<.05f&&h.player.health==100);
+    c.net.hitPlayer(hid,475,false,false,GUNSHIP_WEAPON);drain(180);
+    ck("raw client damage cannot impersonate the lethal gunship weapon",h.player.health==100);
     auto request=[&](int op,int req,const Vec3& target,int requestLife=-1,int epoch=-1){std::ostringstream out;out<<"GR "<<(epoch<0?c.throwEpoch:epoch)<<' '<<(requestLife<0?life:requestLife)<<' '<<req<<' '<<op<<' '<<flight<<' '<<target.x<<' '<<target.y<<' '<<target.z;return out.str();};
     c.net.sendThrowable(request(0,++c.gunship.request,{}),true);drain(150);
-    ck("second client launch in the same life cannot refill or duplicate sortie",h.gunship.flights.size()==1&&c.grenadeCount(GT_GUNSHIP)==0);
+    ck("overlapping client launch cannot consume the second sortie",h.gunship.flights.size()==1&&c.grenadeCount(GT_GUNSHIP)==1&&h.gunship.flights[cid].id==flight);
     advance(GUNSHIP_LINK_TIME+.1f);
     const int firstRequest=++c.gunship.request;const std::string first=request(1,firstRequest,{0,0,0});c.net.sendThrowable(first,true);drain(200);
     ck("client ground designation creates the same red strike everywhere",h.air.strikes.size()==1&&c.air.strikes.size()==1&&a.air.strikes.size()==1&&h.air.strikes[0].gunship&&c.air.strikes[0].gunship&&h.air.strikes[0].id==c.air.strikes[0].id);
     c.net.sendThrowable(first,true);c.net.sendThrowable(request(1,++c.gunship.request,{0,0,0},life-1),true);c.net.sendThrowable(request(1,++c.gunship.request,{0,0,0},life,c.throwEpoch-1),true);drain(180);
-    ck("replay, stale life and old epoch do not create extra strikes",h.air.strikes.size()==1&&h.gunship.flights[cid].shots==2);
+    ck("replay, stale life and old epoch do not create extra strikes",h.air.strikes.size()==1&&h.gunship.flights[cid].shots==1);
     if(h.air.strikes.empty()){cleanup();return fail+1;}
     h.pvpm.find(hid)->armor=80;h.pvpm.find(aid)->armor=80;h.pvpSyncVitals(hid);h.pvpSyncVitals(aid);drain(100);
     while(h.air.strikes.front().age<AIR_WARNING-.15f)step(.02f);
     ck("all participants observe the real red warning before damage",h.player.health==100&&a.player.health==100&&c.player.health==100);
     advance(.35f);
-    ck("host enemy and remote teammate both lose 95 health",h.player.health==5&&a.player.health==5&&c.player.health==100&&c.pvpm.find(hid)->health==5&&c.pvpm.find(aid)->health==5);
+    ck("one strike kills full-health armored host enemy and remote teammate",h.player.health==0&&a.player.health==0&&c.player.health==100&&h.state==ST_DEAD&&a.state==ST_DEAD&&c.pvpm.find(hid)->health==0&&c.pvpm.find(aid)->health==0);
     ck("operator body stays seated at the published location during bombardment",c.gunshipActive()&&length(c.player.pos-body)<.01f&&length(Vec3(h.net.findById(cid)->x,h.net.findById(cid)->y,h.net.findById(cid)->z)-body)<.05f);
-    advance(.3f);ck("replication never duplicates a barrage health hit",h.player.health==5&&a.player.health==5);
-    float before=h.player.health;c.net.hitPlayer(hid,95,false,false,GUNSHIP_WEAPON);drain(180);ck("raw client damage cannot impersonate the friendly-fire gunship weapon",h.player.health==before);
+    advance(.3f);ck("replication never duplicates barrage deaths or team/enemy kill credit",h.pvpm.find(hid)->deaths==1&&h.pvpm.find(aid)->deaths==1&&h.pvpm.find(cid)->kills==1&&h.pvpm.find(cid)->teamKills==1);
     // Reconnect an observer during the active sortie: same flight, no stock reset.
     a.pvpStop();a.net.leave();a.throwReset();a.net.setPreferredTeam(1);a.net.beginJoin(port,"127.0.0.1","C130_LATE");drain(800);advance(.3f);
-    ck("late observer reconstructs current aircraft, operator pose and remaining rounds",a.gunshipOperator(cid)&&a.gunship.flights[cid].id==flight&&a.gunship.flights[cid].shots==2&&c.grenadeCount(GT_GUNSHIP)==0);
-    a.player.pos={-25,0,0};h.player.pos={-25,0,4};publish();
-    c.net.sendThrowable(request(1,++c.gunship.request,body),true);drain(180);advance(AIR_WARNING+.2f);
-    ck("operator can bomb their own vulnerable body for exactly 95 health",c.player.health==5&&h.pvpm.find(cid)->health==5&&c.gunshipActive());
-    c.net.sendThrowable(request(1,++c.gunship.request,body),true);drain(200);
-    ck("third strike consumes the final round and closes all remote operator poses",!c.gunshipActive()&&!h.gunshipOperator(cid)&&!a.gunshipOperator(cid)&&h.gunship.flights[cid].shots==0);
+    ck("late observer reconstructs the first aircraft, one round and one unused sortie",a.gunshipOperator(cid)&&a.gunship.flights[cid].id==flight&&a.gunship.flights[cid].shots==1&&a.gunship.flights[cid].remaining==1&&c.grenadeCount(GT_GUNSHIP)==1);
+    advance(2.2f);a.player.pos={-25,0,0};h.player.pos={-25,0,4};publish();
+    c.net.sendThrowable(request(1,++c.gunship.request,{15,0,-15}),true);drain(200);
+    ck("second strike closes the first flight and preserves one sortie",!c.gunshipActive()&&!h.gunshipOperator(cid)&&!a.gunshipOperator(cid)&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==1);
     {
-        const auto& ended=c.gunship.flights[cid];std::ostringstream stale;
-        stale<<"GS "<<c.throwEpoch<<' '<<ended.owner<<' '<<ended.life<<' '<<ended.id<<' '<<ended.seq+100<<' '<<ended.request<<" 1 1 "<<ended.age<<' '<<ended.body.x<<' '<<ended.body.y<<' '<<ended.body.z<<' '<<ended.bodyYaw<<' '<<ended.center.x<<' '<<ended.center.y<<' '<<ended.center.z<<' '<<ended.altitude<<' '<<std::quoted(ended.name)<<' '<<ended.team<<" 0";
-        ck("a delayed active snapshot cannot resurrect an acknowledged departure",!c.gunshipRead(0,stale.str())&&!c.gunshipActive());
-        ck("peer-origin snapshots cannot impersonate the host",!c.gunshipRead(cid,stale.str()));
+        GunshipFlight stale=c.gunship.flights[cid];stale.seq+=100;stale.active=true;stale.shots=1;stale.depart=0;
+        ck("a delayed active snapshot cannot resurrect an acknowledged departure",!c.gunshipRead(0,snapshot(stale))&&!c.gunshipActive());
+        ck("peer-origin snapshots cannot impersonate the host",!c.gunshipRead(cid,snapshot(stale)));
     }
-    advance(AIR_WARNING+.2f);
-    ck("already-fired ordnance persists after leaving and can kill the caller",c.player.health==0&&c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
-    advance(2.2f);ck("real two-second respawn grants exactly one new client gunship",c.airLife(cid)>life&&c.grenadeCount(GT_GUNSHIP)==1&&c.state==ST_PLAY);
+    c.net.sendThrowable(request(0,initial.request,{}),true);drain(150);
+    ck("replayed first launch cannot spend or duplicate the second sortie",!c.gunshipActive()&&c.grenadeCount(GT_GUNSHIP)==1&&h.gunship.flights[cid].id==flight);
+    c.gunshipLaunch();drain(200);advance(GUNSHIP_LINK_TIME+.1f);
+    const int secondFlight=c.gunshipLocalFlight()?c.gunshipLocalFlight()->id:0;
+    ck("same-life second launch gets a new aircraft with exactly two rounds",c.gunshipActive()&&secondFlight>flight&&c.airLife(cid)==life&&c.grenadeCount(GT_GUNSHIP)==0&&c.gunshipLocalFlight()->shots==2&&a.gunship.flights[cid].id==secondFlight);
+    const std::string oldAck="GA "+std::to_string(c.throwEpoch)+" "+std::to_string(life)+" "+std::to_string(initial.request)+" 1 1";
+    ck("older sortie snapshots and acknowledgements cannot refill the second sortie",!c.gunshipRead(0,snapshot(initial))&&!c.gunshipRead(0,oldAck)&&c.grenadeCount(GT_GUNSHIP)==0&&c.gunshipLocalFlight()->id==secondFlight);
+    auto secondRequest=[&](int op,const Vec3& target){std::ostringstream out;out<<"GR "<<c.throwEpoch<<' '<<life<<' '<<++c.gunship.request<<' '<<op<<' '<<secondFlight<<' '<<target.x<<' '<<target.y<<' '<<target.z;return out.str();};
+    c.net.sendThrowable(secondRequest(1,body),true);drain(200);advance(GUNSHIP_SHOT_DELAY+.1f);
+    c.net.sendThrowable(secondRequest(1,{15,0,-15}),true);drain(200);
+    ck("four accepted strikes exhaust both sorties and close operator poses",!c.gunshipActive()&&!h.gunshipOperator(cid)&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==0);
+    c.net.sendThrowable(secondRequest(0,{}),true);c.net.sendThrowable(secondRequest(1,{0,0,0}),true);drain(150);
+    ck("host refuses a third sortie and a fifth strike",!c.gunshipActive()&&h.gunship.flights[cid].id==secondFlight&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==0);
+    advance(AIR_WARNING-GUNSHIP_SHOT_DELAY+.2f);
+    ck("already-fired ordnance kills the full-health caller after camera exit",c.player.health==0&&c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
+    advance(2.2f);ck("real two-second respawn grants exactly two new client sorties",c.airLife(cid)>life&&c.grenadeCount(GT_GUNSHIP)==2&&c.state==ST_PLAY);
     c.gunshipLaunch();drain(200);advance(GUNSHIP_LINK_TIME+.1f);ck("new-life client can link again",c.gunshipActive());
     h.pvpm.find(cid)->protectUntil=0;h.pvpm.find(cid)->armor=0;h.pvpSyncVitals(cid);drain(100);
     const Vec3 seatedBody=c.player.pos;const float seatedYaw=c.gunshipLocalFlight()?c.gunshipLocalFlight()->bodyYaw:0;const Mat4 seatedRoot=Mat4::translation(seatedBody)*Mat4::rotationY(seatedYaw);
@@ -246,9 +287,8 @@ int runGunshipNetTests(Game&) {
     const int caller=a.net.myId();
     h.player.pos={0,0,0};a.player.pos={25,0,0};publish();
     h.spawnShield=0;a.throwTimer=a.meleeTimer=0;a.gunshipLaunch();drain(250);advance(GUNSHIP_LINK_TIME+.1f);
-    // Mark a recent injury so normal regeneration cannot undo the lethal setup
-    // during the four-second strike warning.
-    if(auto* target=h.pvpm.find(hid)){target->health=50;target->armor=0;target->lastDamage=0;target->protectUntil=0;h.pvpSyncVitals(hid);}
+    // Full health and armor must still produce one authoritative lethal strike.
+    if(auto* target=h.pvpm.find(hid)){target->health=100;target->armor=80;target->lastDamage=0;target->protectUntil=0;h.pvpSyncVitals(hid);}
     const auto beforeCredit=prog::g_prof;
     const int beforeConfirmation=a.hfx.pvpKill.newest;
     bool sent=false;
@@ -282,11 +322,11 @@ int runGunshipNetTests(Game&) {
     if(const auto* coop=c.gunshipLocalFlight()) {
         Enemy target;target.netId=1990;target.pos={0,0,2};target.health=target.maxHealth=100;target.armorMul=1;target.passive=true;h.enemies.push_back(target);
         std::ostringstream fire;fire<<"GR "<<c.throwEpoch<<' '<<coop->life<<' '<<++c.gunship.request<<" 1 "<<coop->id<<" 0 0 0";c.net.sendThrowable(fire.str(),true);drain(200);advance(AIR_WARNING+.2f);
-        ck("co-op gunship deliberately damages friendly host and remote player",h.player.health==5&&a.player.health==5&&c.player.health==100);
-        bool hostHit=false,mirrored=false;for(const auto& e:h.enemies)if(e.netId==1990)hostHit=e.health<100;for(const auto& e:c.enemies)if(e.netId==1990)mirrored=e.health<100;
-        ck("co-op gunship damages actual AI and replicates health",hostHit&&mirrored);
+        ck("co-op gunship kills full-health friendly host and remote player",h.player.health==0&&a.player.health==0&&c.player.health==100);
+        bool hostHit=false,mirrored=false;for(const auto& e:h.enemies)if(e.netId==1990)hostHit=!e.alive;for(const auto& e:c.enemies)if(e.netId==1990)mirrored=!e.alive;
+        ck("co-op gunship kills actual AI and replicates death",hostHit&&mirrored);
         c.pressed[g_set.key[ACT_GRENADE_TYPE]]=true;c.update(.02f);c.clearGameplayInput();drain(250);
-        ck("co-op Y exit synchronizes without refunding the per-life gadget",!c.gunshipActive()&&!h.gunshipOperator(c.net.myId())&&c.grenadeCount(GT_GUNSHIP)==0);
+        ck("co-op Y exit preserves its remaining sortie without refunding the used one",!c.gunshipActive()&&!h.gunshipOperator(c.net.myId())&&c.grenadeCount(GT_GUNSHIP)==1);
     }
     cleanup();logLine("[gunshipnet] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

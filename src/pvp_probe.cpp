@@ -26,7 +26,8 @@ void pvpNativeProbe(Game& game,float dt) {
         }
         bool lane=false;
         const bool distant=mode=="radar-far"||mode=="drone-far"||mode=="drone-far-expired";
-        const float separation=distant?30.f:6.f;
+        // Keep the camera operator outside the now-lethal impact capture.
+        const float separation=distant?30.f:mode=="gunship-impact"?AIR_RADIUS+4.f:6.f;
         // Far recon also works through cover. Prefer a visible lane, then use
         // two valid floor positions if the arena has no straight 30m sightline.
         for(int cover=0;cover<(distant?2:1)&&!lane;cover++)
