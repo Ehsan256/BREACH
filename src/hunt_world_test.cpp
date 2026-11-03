@@ -1,6 +1,7 @@
 #include "game.h"
 #include "mapdef.h"
 #include "models_hunt.h"
+#include "hunt_result.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -85,9 +86,28 @@ int runHuntWorldTests(Game& g){
     check("stale replay and wrong epoch snapshots rejected",!huntWorldDecode(client,received,999999,packets.front())&&!huntWorldDecode(client,received,999998,packets.back()));
     HuntWorld fresh;fresh.map=11;fresh.items.resize(12);std::vector<HuntTrap> empty;
     check("malformed fragments cannot partially change live state",!huntWorldDecode(fresh,empty,7,"HJ 7 1 3 0 2 1 1 0 0 0 1 0")&&!huntWorldDecode(fresh,empty,7,"HJ 7 1 33 0 0")&&!huntWorldDecode(fresh,empty,7,"HJ 7 1 2 0 2 1 1 0 0 0 1 0 1 1 0 0 0 1 0")&&empty.empty());
+    HuntState display;display.reset(77,HuntRules());display.phase=HUNT_FINISHED;display.started=true;display.winner=1;display.hunterId=3;
+    for(int id:{1,2,3,4}){display.admit(id);display.find(id)->status=HUNT_ALIVE;}
+    display.find(1)->status=HUNT_ELIMINATED;display.find(4)->admitted=false;
+    display.admit(5);display.find(5)->status=HUNT_ELIMINATED;display.find(5)->connected=false;
+    auto tableau=huntResultActors(display,2);
+    check("Hunter victory stage includes the winner and only publicly defeated opponents",tableau.size()==2&&tableau[0].id==3&&tableau[0].hunter&&tableau[1].id==1&&tableau[1].defeated);
+    display.winner=0;display.find(1)->status=HUNT_ALIVE;display.find(1)->extractions=1;display.find(2)->status=HUNT_DOWNED;
+    tableau=huntResultActors(display,2);
+    check("Survivor victory stage prioritizes extractors and preserves injured teammate presentation",tableau.size()==2&&tableau[0].id==1&&!tableau[0].hunter&&tableau[1].id==2&&tableau[1].downed);
+    for(auto& p:display.players)p.pos={1000.f+p.id*44.f,-100,900.f-p.id*73.f};
+    const auto moved=huntResultActors(display,2);bool privateStage=tableau.size()==moved.size();
+    for(size_t i=0;i<tableau.size()&&i<moved.size();i++)privateStage=privateStage&&tableau[i].id==moved[i].id&&length2(tableau[i].pos-moved[i].pos)==0;
+    check("Victory rigs never consume private live battlefield positions",privateStage);
+    bool stageFinite=true;for(float age:{0.f,.25f,1.4f,5.49f})for(const auto& actor:huntResultActors(display,age))stageFinite=stageFinite&&std::isfinite(actor.pos.x+actor.pos.y+actor.pos.z+actor.yaw)&&actor.pos.y==0&&actor.weapon>=0&&actor.weapon<WEAPON_COUNT;
+    display.winner=-1;check("Victory stage remains grounded and interrupted matches have no fabricated winner",stageFinite&&huntResultActors(display,2).empty());
+    display.winner=2;bool stageInvalid=huntResultActors(display,2).empty();display.winner=0;
+    for(float age:{-1.f,5.5f,99999.f,std::numeric_limits<float>::infinity(),std::numeric_limits<float>::quiet_NaN()})stageInvalid=stageInvalid&&huntResultActors(display,age).empty();
+    check("Victory stage rejects invalid winners and negative, expired, or nonfinite age",stageInvalid);
     MeshBuilder armor[SL_COUNT],helmet[SL_COUNT];buildHuntHelmet(helmet);buildHuntHarness(armor);size_t vertices=0;bool finite=true;
     for(int i=0;i<SL_COUNT;i++)for(const auto* part:{&armor[i],&helmet[i]})for(const auto& v:part->vertices){vertices++;finite=finite&&std::isfinite(v.pos.x+v.pos.y+v.pos.z+v.normal.x+v.normal.y+v.normal.z)&&length2(v.normal)>.5f;}
     check("Hunter armor and optics use real finite lit geometry",finite&&vertices>1000&&vertices<50000);
     g.mapIndex=oldMap;g.gameMode=oldMode;g.state=oldState;g.player=oldPlayer;g.pvpm=oldPvp;g.hunt=oldHunt;g.huntNet=oldNet;g.huntWorld=oldWorld;g.buildLevel();
+    fail+=runHuntAudioTests();
     logLine("[hunt-world-test] %d passed, %d failed",pass,fail);return fail?1:0;
 }

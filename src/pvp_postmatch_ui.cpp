@@ -7,7 +7,7 @@ void Game::pvpDrawSummary() {
     const auto summary=pvpm.summary();const auto l=pvpPostLayout(width,height);const float u=l.ui;
     const Vec4 dim(.56f,.65f,.71f,1),white(.91f,.95f,.98f,1),gold(.98f,.77f,.34f,1),green(.38f,.88f,.68f,1);
     const Vec4 accent=summary.draw?gold:pvpm.teamMode()?pvpTeamColor(summary.winnerTeam):green;
-    const bool huntSummary=huntOn();
+    const bool huntSummary=huntOn(),huntStage=huntResultActive();
     if(huntSummary)huntHud();
     else{hud.rect(0,0,(float)width,(float)height,{.007f,.015f,.025f,.94f});
         hud.rect(l.x,l.y,l.w,l.h,{.026f,.044f,.061f,1});hud.rect(l.x,l.y,l.w,3*u,accent);}
@@ -46,6 +46,7 @@ void Game::pvpDrawSummary() {
     if(local)text(left,l.y+360*u,.32f,gold,"YOUR MEDALS:  "+std::to_string(local->teamwork.revenge)+" REVENGE   /   "+std::to_string(local->teamwork.savior)+" SAVIOR   /   +"+std::to_string(local->teamwork.bonus)+" SUPPORT");
     if(pages>1)right(l.x+l.w-20*u,l.y+360*u,.30f,dim,"LEFT / RIGHT   PAGE "+std::to_string(page+1)+" / "+std::to_string(pages));
     }
+    if(!huntStage){
     text(left,l.voteY,.35f,white,"VOTE FOR THE NEXT MAP");
     int winner=pvpPost.lobby.winner();
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++) {
@@ -64,15 +65,16 @@ void Game::pvpDrawSummary() {
         if(selected)hud.rect(x,y+30*u,170*u,2*u,pvpTeamColor(team));
         text(x+12*u,y+6*u,.39f,pvpTeamColor(team),std::string(team?"[R] ":"[B] ")+pvpTeamName(team,pvpm.mode)+(selected?"  SELECTED":""));
     }
+    }
     const int total=(int)pvpPost.lobby.p.size(),ready=pvpPost.lobby.readyCount();
-    right(l.x+l.w-20*u,l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");
+    right(l.x+l.w-20*u,huntStage?l.readyY-18*u:l.teamY+24*u,.38f,dim,std::to_string(ready)+" / "+std::to_string(total)+" READY");
     const bool disconnected=net.active()&&net.status()!=NET_READY;
     std::string button=me&&me->ready?"[ENTER] READY / CLICK TO CANCEL":"[ENTER] READY FOR REMATCH";
     if(pvpPost.lobby.countdown>=0)button="NEXT ROUND IN "+std::to_string((int)std::ceil(pvpPost.lobby.countdown))+" / [ENTER] CANCEL READY";
     if(disconnected)button="HOST DISCONNECTED / [ENTER] RETURN TO MENU";
     hud.rect(left,l.readyY,l.w-40*u,43*u,disconnected?Vec4(.25f,.07f,.06f,1):Vec4(.08f,.26f,.23f,1));
     text(l.x+(l.w-fontSmall.measure(button,.47f*u))*.5f,l.readyY+9*u,.47f,disconnected?white:green,button);
-    text(left,l.y+624*u,.30f,dim,"EVERYONE READY STARTS A 5-SECOND COUNTDOWN. CHANGING A CHOICE CANCELS YOUR READY STATUS.");
+    text(left,l.y+624*u,.30f,dim,huntStage?"ROUND SUMMARY AND MAP VOTE FOLLOW / REMATCH CONTROLS ARE AVAILABLE NOW":"EVERYONE READY STARTS A 5-SECOND COUNTDOWN. CHANGING A CHOICE CANCELS YOUR READY STATUS.");
     right(l.x+l.w-20*u,l.y+624*u,.30f,dim,"[ESC] LEAVE SESSION");
     for(const auto& t:texts)hud.text(fontSmall,t.x,t.y,t.s,t.color,t.value);
 }

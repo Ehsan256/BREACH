@@ -125,7 +125,9 @@ const Geo& geoFor(int w) {
         g[1].sleeveLocal = slvP;
         g[1].cuffT = 0.060f * (0.95f / 1.22f);
         // M134
-        g[2].gripL = Vec3(0.0f, -0.125f, -0.71f);
+        // The modeled horizontal support grip spans -.60 .. -.82. Grip its
+        // rear half instead of forcing the receiver into the camera to reach.
+        g[2].gripL = Vec3(0.0f, -0.125f, -0.655f);
         g[2].muzzle = Vec3(0.0f, 0.0f, -1.335f);
         g[2].eject = Vec3(0.05f, -0.10f, -0.50f);
         g[2].hasMag = true;
@@ -192,7 +194,7 @@ const Geo& geoFor(int w) {
             g[w].eject = Vec3(w==W_SPECTRE?.045f:.057f,.024f,-.54f);
         }
         g[W_SPECTRE].muzzle = Vec3(0,.010f,-1.393f); g[W_SPECTRE].reach = 1.20f;
-        g[W_BASTION].muzzle = Vec3(0,.010f,-1.455f); g[W_BASTION].gripL = Vec3(0,-.018f,-.89f); g[W_BASTION].reach = 1.35f;
+        g[W_BASTION].muzzle = Vec3(0,.010f,-1.455f); g[W_BASTION].gripL = Vec3(0,-.018f,-.79f); g[W_BASTION].reach = 1.35f;
         g[W_THUNDER].muzzle = Vec3(0,.010f,-1.205f); g[W_THUNDER].gripL = Vec3(0,-.09f,-.90f); g[W_THUNDER].reach = 1.15f;
         g[W_SANDSTORM].muzzle = Vec3(0,.010f,-1.855f); g[W_SANDSTORM].gripL = Vec3(0,-.018f,-.98f); g[W_SANDSTORM].reach = 1.55f;
         for(int w=W_GARAND;w<WEAPON_COUNT;w++) {
@@ -311,13 +313,13 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 // Short guns already fit human reach. Long receivers need to
                 // come closer, paired with a raised ready stance so the palms
                 // and reload contacts remain in the gameplay viewport.
-                p.tune.hip.z+=p.geometry.pistolHand?0.f:w==7?.12f:w==6?.31f:w==W_SANDSTORM?.55f:w==2?.49f:.40f;
+                p.tune.hip.z+=p.geometry.pistolHand?0.f:w==7?.12f:w==6?.31f:w==W_SANDSTORM?.55f:w==2?.39f:w==W_BASTION?.30f:.40f;
                 p.tune.hip.y+=p.geometry.pistolHand?.025f:w==7?.035f:.13f;
             }
             // Palm depth differs from the receiver origin (especially the
             // deep M134 handle and long belt/sniper support spans). Individual
             // ready heights keep the firing hand visible without scaling it.
-            const float readyLift[WEAPON_COUNT]={0,0,.18f,.07f,.16f,.07f,0,0,.13f,0,.06f,.19f,.08f,.18f,0,.07f,0,0,0,0};
+            const float readyLift[WEAPON_COUNT]={0,0,.13f,.07f,.16f,.07f,0,0,.13f,0,.06f,.13f,.08f,.18f,0,.07f,0,0,0,0};
             p.tune.hip.y+=readyLift[w];
             if(w==2)p.tune.ads={-.0306f,-.1030f,.11f}; // modeled M134 front post; keep both grips in reach
             p.support.yaw=w==5?-.08f:w==8?.05f:w==W_BASTION?-.10f:0;

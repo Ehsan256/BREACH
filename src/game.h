@@ -1135,6 +1135,8 @@ private:
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
     int stepSoundAt(const Vec3& feet) const;     // SND_STEP_* SoundId for footsteps with feet at this point
 
+    bool huntResultActive() const;
+    void huntResultDraw();
     Vec3 cameraPos() const;
     Vec3 cameraForward(bool includeShake = true) const;
     Vec3 cameraRight() const;

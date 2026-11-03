@@ -42,6 +42,7 @@ struct HuntRotation { std::vector<int> served; unsigned random=0x615ad37u; int c
 struct HuntPlayer {
     int id=0,status=HUNT_SPECTATOR,klass=HUNT_SCOUT,revivesUsed=0,reviver=-1,lastRescuer=-1,holdTarget=-1,request=0;
     int abilityCharges=0,healCharges=0,revives=0,eliminations=0,traps=0,recon=0,extractions=0;
+    int scanAttempts=0,scanSuccesses=0; // Accepted scans; successes count scans finding at least one eligible target.
     float bleed=0,reviveProgress=0,holdLease=0,extractProgress=0,survival=0,undetected=0,damageDealt=0,damageReceived=0;
     float classReady=0,empUntil=0,disorientedUntil=0,jamUntil=0,reconUntil=0,scoutUntil=0,protectionUntil=0;
     Vec3 pos,previousPos; bool connected=true,moving=false,sprinting=false,admitted=false,classLocked=false;

@@ -112,19 +112,45 @@ void Game::huntHud(){
     const Vec4 orange(1,.42f,.18f,1),mint(.4f,.9f,.8f,1),white(.9f,.94f,.95f,1),muted(.55f,.64f,.67f,1);
     if(hunt.phase==HUNT_FINISHED){
         const auto l=pvpPostLayout(width,height);const float s=l.ui;const Vec4 accent=hunt.winner==1?orange:mint;
-        hud.rect(0,0,(float)width,(float)height,{.007f,.015f,.025f,.94f});hud.rect(l.x,l.y,l.w,l.h,{.026f,.044f,.061f,1});hud.rect(l.x,l.y,l.w,3*s,accent);
-        hud.text(fontSmall,l.x+20*s,l.y+17*s,.34f*s,muted,"HUNT COMPLETE / STAY TOGETHER");
-        hud.text(fontSmall,l.x+20*s,l.y+39*s,.84f*s,accent,huntOutcomeName(hunt.outcome));
-        hud.text(fontSmall,l.x+20*s,l.y+81*s,.34f*s,muted,huntScenarioName(mapIndex));
-        char row[220];if(me){snprintf(row,sizeof row,"YOUR ROUND / %s / SURVIVED %.0fs / UNDETECTED %.0fs / DAMAGE %.0f",hunter?"HUNTER":huntClassName(me->klass),me->survival,me->undetected,me->damageDealt);hud.text(fontSmall,l.x+20*s,l.y+108*s,.37f*s,white,row);}
+        const bool stage=huntResultActive();
+        if(stage){hud.rect(l.x,l.y,l.w,104*s,{.007f,.015f,.025f,.64f});hud.rect(l.x,l.readyY-76*s,l.w,67*s,{.007f,.015f,.025f,.64f});}
+        else{hud.rect(0,0,(float)width,(float)height,{.007f,.015f,.025f,.94f});hud.rect(l.x,l.y,l.w,l.h,{.026f,.044f,.061f,1});}
+        hud.rect(l.x,l.y,l.w,3*s,accent);
+        const bool participated=me&&me->admitted,won=participated&&hunt.winner==(hunter?1:0);
+        const char* title=hunt.winner<0?"MATCH INTERRUPTED":participated?(won?"VICTORY":"DEFEAT"):hunt.winner==1?"HUNTER WINS":"SURVIVORS WIN";
+        const Vec4 resultColor=hunt.winner<0?muted:participated&&!won?orange:accent;
+        int mobile=0,downed=0,lost=0;std::string extractedBy;
+        for(const auto& p:hunt.players)if(p.admitted&&!hunt.hunter(p.id)){
+            if(!p.connected||p.status>=HUNT_ELIMINATED)lost++;else if(p.status==HUNT_DOWNED)downed++;else mobile++;
+            if(p.extractions>0){const auto* person=pvpm.find(p.id);if(!extractedBy.empty())extractedBy+=", ";extractedBy+=person?person->name:"SURVIVOR";}
+        }
+        const std::string heading=std::string("HUNT COMPLETE / ")+huntScenarioName(mapIndex);
+        hud.text(fontSmall,l.x+20*s,l.y+17*s,.34f*s,muted,heading);
+        hud.text(fontSmall,l.x+20*s,l.y+39*s,.84f*s,resultColor,title);
+        std::string detail=huntOutcomeName(hunt.outcome);
+        if(!extractedBy.empty())detail+=" / EXTRACTED BY "+extractedBy;
+        else detail+=" / "+std::to_string(mobile)+" SURVIVING / "+std::to_string(downed)+" DOWNED / "+std::to_string(lost)+" LOST";
+        hud.text(fontSmall,l.x+20*s,l.y+81*s,hudFit(.34f*s,fontSmall.measure(detail,.34f*s),l.w-40*s),muted,detail);
+        char row[240];if(me){
+            if(hunter)snprintf(row,sizeof row,"YOUR ROUND / HUNTER / %d ELIMINATIONS / DAMAGE %.0f DEALT / %.0f RECEIVED",me->eliminations,me->damageDealt,me->damageReceived);
+            else snprintf(row,sizeof row,"YOUR ROUND / %s / SURVIVED %.0fs / UNDETECTED %.0fs / DAMAGE %.0f DEALT / %.0f RECEIVED",huntClassName(me->klass),me->survival,me->undetected,me->damageDealt,me->damageReceived);
+            hud.text(fontSmall,l.x+20*s,stage?l.readyY-64*s:l.y+108*s,hudFit(.37f*s,fontSmall.measure(row,.37f*s),l.w-40*s),white,row);
+        }
+        if(!stage){
         const float cols[]={20,385,650,870};const char* heads[]={"PLAYER","ROLE","ROUND STATUS","REVIVES USED"};for(int i=0;i<4;i++)hud.text(fontSmall,l.x+cols[i]*s,l.tableY-20*s,.31f*s,muted,heads[i]);
         int index=0;for(const auto& p:hunt.players)if(p.admitted&&index<8){const auto* name=pvpm.find(p.id);const float y=l.tableY+index++*l.row;const bool self=p.id==id;hud.rect(l.x+20*s,y-2*s,l.w-40*s,l.row-1*s,self?Vec4(.65f,.85f,1,.09f):Vec4(1,1,1,.025f));
             hud.text(fontSmall,l.x+28*s,y+2*s,.37f*s,self?white:muted,(name?name->name:"PLAYER")+(self?" (YOU)":""));
             hud.text(fontSmall,l.x+385*s,y+2*s,.36f*s,hunt.hunter(p.id)?orange:mint,hunt.hunter(p.id)?"HUNTER":huntClassName(p.klass));
-            hud.text(fontSmall,l.x+650*s,y+2*s,.36f*s,white,!p.connected?"DISCONNECTED":p.status==HUNT_ALIVE?"SURVIVED":p.status==HUNT_DOWNED?"DOWNED":"ELIMINATED");
+            hud.text(fontSmall,l.x+650*s,y+2*s,.36f*s,white,p.extractions>0?"EXTRACTED":!p.connected?"DISCONNECTED":p.status==HUNT_ALIVE?"SURVIVED":p.status==HUNT_DOWNED?"DOWNED":"ELIMINATED");
             hud.text(fontSmall,l.x+870*s,y+2*s,.36f*s,white,hunt.hunter(p.id)?"--":std::to_string(p.revivesUsed)+" / 1");
         }
-        if(me){snprintf(row,sizeof row,"YOUR CONTRIBUTION / %d REVIVES / %d ELIMINATIONS / %d TRAPS / %d RECON / %d EXTRACTIONS",me->revives,me->eliminations,me->traps,me->recon,me->extractions);hud.text(fontSmall,l.x+20*s,l.y+360*s,.31f*s,mint,row);}
+        }
+        if(me){
+            if(hunter&&me->scanAttempts>0)snprintf(row,sizeof row,"DETECTION ACCURACY / %.0f%% / %d OF %d SCANS FOUND MOVEMENT / %d TARGET CONTACTS",100.f*me->scanSuccesses/me->scanAttempts,me->scanSuccesses,me->scanAttempts,me->recon);
+            else if(hunter)snprintf(row,sizeof row,"DETECTION ACCURACY / NO SCANS USED / %d TARGET CONTACTS",me->recon);
+            else snprintf(row,sizeof row,"YOUR CONTRIBUTION / %d REVIVES / %d ELIMINATIONS / %d TRAPS / %d RECON / %d EXTRACTIONS",me->revives,me->eliminations,me->traps,me->recon,me->extractions);
+            hud.text(fontSmall,l.x+20*s,stage?l.readyY-38*s:l.y+360*s,hudFit(.31f*s,fontSmall.measure(row,.31f*s),l.w-40*s),mint,row);
+        }
         return;
     }
     char text[180];int seconds=(int)std::ceil(hunt.phaseLeft);snprintf(text,sizeof text,"%s  /  %02d:%02d",huntPhaseName(hunt.phase),seconds/60,seconds%60);
@@ -135,6 +161,12 @@ void Game::huntHud(){
     hud.rect(24*u,24*u,238*u,50*u,{.025f,.035f,.04f,.92f});
     hud.text(fontSmall,36*u,30*u,.50f*u,hunter?orange:mint,hunter?"THE HUNTER":me->admitted?"SURVIVOR":"SPECTATOR");
     hud.text(fontSmall,36*u,53*u,.30f*u,white,hunter?"HEAVY ARMOR / NO REINFORCEMENTS":huntClassName(me->klass));
+    if(hunt.phase==HUNT_PREPARATION&&hunt.started&&me->admitted&&hunt.clock<4.8f){
+        const float alpha=clampf(hunt.clock/.35f,0,1)*clampf((4.8f-hunt.clock)/.7f,0,1),y=height*.32f;
+        hud.rect(cx-280*u,y-12*u,560*u,81*u,{.01f,.025f,.035f,.85f*alpha});
+        Vec4 color=hunter?orange:mint;color.w=alpha;hud.centered(fontSmall,cx,y,.66f*u,color,hunter?"YOU ARE THE HUNTER":"YOU ARE BEING HUNTED");
+        hud.centered(fontSmall,cx,y+35*u,.30f*u,{.85f,.91f,.94f,alpha},hunter?"ARMOR / LIMITED TRACKING / ELIMINATE ALL SURVIVORS":"WORK TOGETHER / ONE REVIVE / KILL THE HUNTER OR EXTRACT");
+    }
     float y=91*u;
     if(!hunter){
         for(const auto& p:hunt.players)if(!hunt.hunter(p.id)&&p.admitted){const auto* q=pvpm.find(p.id);const char* status=p.status==HUNT_ALIVE?"ALIVE":p.status==HUNT_DOWNED?"DOWNED":p.status==HUNT_ELIMINATED?"LOST":"WATCHING";
@@ -175,5 +207,15 @@ void Game::huntHud(){
     if(me->holdTarget>0)if(const auto* target=hunt.find(me->holdTarget))if(target->status==HUNT_DOWNED&&target->reviveProgress>0){hud.centered(fontSmall,cx,height*.66f,.37f*u,mint,"HOLD F / REVIVING TEAMMATE");hud.rect(cx-150*u,height*.66f+26*u,300*u,7*u,{.07f,.1f,.1f,.9f});hud.rect(cx-150*u,height*.66f+26*u,300*u*clampf(target->reviveProgress,0,1),7*u,mint);}
     if(me->disorientedUntil>hunt.clock){hud.rect(0,0,(float)width,14*u,{.5f,.17f,.03f,.65f});hud.centered(fontSmall,cx,height*.3f,.45f*u,orange,"SHOCKWAVE / DISORIENTED");}
     if(me->empUntil>hunt.clock)hud.centered(fontSmall,cx,height*.33f,.34f*u,orange,"EMP / ELECTRONICS DISABLED");
+    const auto& feedback=huntWorld.audio;
+    if(me->status==HUNT_ALIVE&&feedback.feedback>=0&&feedback.feedbackUntil>hunt.clock){
+        static const char* labels[]={"THERMAL ONLINE","MOTION SCAN SENT","EMP DISCHARGED","SHOCKWAVE DISCHARGED","OVERDRIVE ONLINE","EQUIPMENT DEPLOYED","TREATMENT APPLIED","SYSTEMS DISRUPTED","EFFECT ENDED"};
+        const int cue=feedback.feedback;const float alpha=clampf((feedback.feedbackUntil-hunt.clock)*2,0,1);
+        std::string message=labels[std::min(HA_COUNT-1,cue)];
+        if(cue==HA_EMP||cue==HA_SHOCK){snprintf(text,sizeof text," / %.0fm RADIUS",cue==HA_EMP?hunt.rules.empRadius:hunt.rules.shockRadius);message+=text;
+            const float progress=clampf(1-(feedback.feedbackUntil-hunt.clock)/1.8f,0,1),radius=(45+100*progress)*u;
+            for(int i=0;i<32;i++){float a=i*2*PI/32,b=(i+.65f)*2*PI/32;hud.line(cx+std::cos(a)*radius,height*.43f+std::sin(a)*radius,cx+std::cos(b)*radius,height*.43f+std::sin(b)*radius,1.5f*u,{.65f,.82f,1,.3f*alpha*(1-progress)});}}
+        hud.centered(fontSmall,cx,height*.55f,.32f*u,{.72f,.89f,1,alpha},message);
+    }
     const auto& fs=huntFixtures(mapIndex);for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||length(f.pos-player.pos)>2.65f||f.kind==HD_LAMP)continue;Vec3 delta=f.pos+Vec3(0,f.size.y*.5f,0)-cameraPos();if(dot(normalize(delta),cameraForward(false))<.5f)continue;snprintf(text,sizeof text,"%s / %s",f.kind==HD_GLASS||f.kind==HD_POWDER?"SHOOT":"E",f.label);hud.centered(fontSmall,cx,height*.61f,.34f*u,white,text);break;}
 }

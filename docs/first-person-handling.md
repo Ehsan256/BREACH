@@ -16,7 +16,7 @@ The handling states cover movement, sprint, ADS, recoil, reload cancellation, bo
 
 The system remains procedural. The finite-pose checks do not prove that every possible camera offset, attachment combination or animation interruption is free from mesh intersection. The game has no prone movement state to validate.
 
-Native review still shows substantial screen coverage from the large M134 and Bastion meshes, particularly during the Bastion reload. The Sandstorm scope rim retains visible faceting. These are remaining weapon-mesh presentation limitations.
+Final native review prompted two additional corrections. The Sandstorm optic now uses separate inner, outer and rim surfaces with correct normals and triangle winding, removing the torn-looking scope rim. M134 and Bastion support contacts remain on their modeled grips while the ready poses sit farther from the camera. Their large receivers and stocks still occupy substantial space, especially during a Bastion reload; their geometry has not been shrunk to disguise that limitation.
 
 ## Native before and after captures
 
@@ -27,3 +27,5 @@ These are unretouched captures from the game's renderer at 1280×720, converted 
 | M4 ready | [Capture](images/handling/before-m4-idle.png) | [Capture](images/handling/after-m4-idle.png) |
 | MP7 ready | [Capture](images/handling/before-mp7-idle.png) | [Capture](images/handling/after-mp7-idle.png) |
 | G22 aiming | [Capture](images/handling/before-g22-ads.png) | [Capture](images/handling/after-g22-ads.png) |
+
+The final scope review is documented separately: [Sandstorm before the mesh correction](images/handling/before-sandstorm-idle.png) and [after correction](images/handling/after-sandstorm-idle.png). Its sniper ADS remains aligned and unobstructed.

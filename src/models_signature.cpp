@@ -20,13 +20,33 @@ void barrel(MeshBuilder& m,float y,float a,float b,float r,Vec3 c) {
 }
 // Open annular wall, including inner surface and rim; no solid end cap can obscure the aim.
 void tubeZ(MeshBuilder& m,float y,float z0,float z1,float r,float wall,Vec3 c) {
-    std::vector<Ring> rings;
-    for(int k=0;k<5;k++) {
-        Ring q; q.u=Vec3(1,0,0); q.v=Vec3(0,1,0);
-        q.c=Vec3(0,y,(k==0||k==3||k==4)?z0:z1);
-        q.a=q.b=(k<2||k==4)?r:r-wall; q.n=2; rings.push_back(q);
+    // A closed annulus cannot use loftRings: that helper intentionally points
+    // all normals away from its centerline, including what would be this
+    // tube's inner wall. Separate surfaces also keep the rim sharply defined.
+    const float nearZ=std::max(z0,z1),farZ=std::min(z0,z1),inner=std::max(.001f,r-wall);
+    const int segments=48;
+    auto quad=[&](const Vec3* p,const Vec3* normals,const Vec2* uv) {
+        uint32_t first=(uint32_t)m.vertices.size();
+        for(int k=0;k<4;k++){Vertex v;v.pos=p[k];v.normal=normals[k];v.uv=uv[k];v.color=c;m.vertices.push_back(v);}
+        addTriFix(m,first,first+1,first+2);addTriFix(m,first,first+2,first+3);
+    };
+    for(int j=0;j<segments;j++) {
+        const float a0=2*PI*j/segments,a1=2*PI*(j+1)/segments;
+        Vec3 d[2]={{std::cos(a0),std::sin(a0),0},{std::cos(a1),std::sin(a1),0}};
+        auto point=[&](int corner,float radius,float z){return Vec3(0,y,z)+d[corner]*radius;};
+        const float u0=a0*r/.12f,u1=a1*r/.12f,v1=(nearZ-farZ)/.12f;
+        Vec2 uv[4]={{u0,0},{u1,0},{u1,v1},{u0,v1}};
+        Vec3 p[4]={point(0,r,farZ),point(1,r,farZ),point(1,r,nearZ),point(0,r,nearZ)};
+        Vec3 n[4]={d[0],d[1],d[1],d[0]};quad(p,n,uv);
+        Vec3 inside[4]={point(0,inner,farZ),point(1,inner,farZ),point(1,inner,nearZ),point(0,inner,nearZ)};
+        Vec3 inNormal[4]={-d[0],-d[1],-d[1],-d[0]};quad(inside,inNormal,uv);
+        for(int end=0;end<2;end++) {
+            const float z=end?nearZ:farZ;
+            Vec3 rim[4]={point(0,r,z),point(1,r,z),point(1,inner,z),point(0,inner,z)};
+            Vec3 normal(0,0,end?1.f:-1.f),rimNormal[4]={normal,normal,normal,normal};
+            Vec2 rimUv[4]={{u0,0},{u1,0},{u1,wall/.12f},{u0,wall/.12f}};quad(rim,rimNormal,rimUv);
+        }
     }
-    loftRings(m,rings,48,c,.12f,false,false);
 }
 void screw(MeshBuilder& m,float side,float y,float z,float r=.004f) {
     cyl(m,basisZ(Vec3(0,y,z),Vec3(side<0?-1:1,0,0)),std::fabs(side),std::fabs(side)+.002f,r,steel*1.35f,12,.001f);

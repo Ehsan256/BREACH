@@ -287,10 +287,12 @@ void Game::huntLocalControls(float dt){
     if(pressed['E'])huntWorldUseNearby();
     for(int key:{'T','Q','Z','X','H'})pressed[key]=false;
     if(hunt.hunter(id))pressed['C']=false;
+    int target=-1;float nearest=hunt.rules.reviveRange;
+    if(keys['F']&&!hunt.hunter(id))for(const auto& b:hunt.players)if(b.id!=id&&!hunt.hunter(b.id)&&b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest&&lineOfSight(player.pos+Vec3(0,.8f,0),b.pos+Vec3(0,.5f,0))){target=b.id;nearest=d;}}
+    if(target>0)pressed['F']=false; // Rescue shares F with the flashlight; consume it on every valid rescue frame.
     huntNet.lease-=dt;
     if(huntNet.lease<=0){
-        huntNet.lease=.1f;int target=-1;float nearest=hunt.rules.reviveRange;
-        if(keys['F']&&!hunt.hunter(id))for(const auto& b:hunt.players)if(b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest){target=b.id;nearest=d;}}
+        huntNet.lease=.1f;
         if(target>0)huntSendInput(HUNT_HOLD_REVIVE,target);
         else if(p->holdTarget>0)huntSendInput(HUNT_CANCEL_HOLD);
     }

@@ -88,6 +88,37 @@ int runHandsTests(Game& g) {
     }
     check("trigger finger configurations differ with actual weapon geometry",distinct);
 
+    // Inspect the actual generated scope, not a substitute ring. A generic
+    // outward-facing loft previously inverted the inner wall of its annulus.
+    {
+        MeshBuilder model[VMM_COUNT];buildSignatureWeapon(W_SANDSTORM,model);
+        const auto& mesh=model[VMM_METAL];int innerCount=0,outerCount=0,rimCount=0;
+        bool normals=true,winding=true,boreClear=true;
+        auto radius=[](const Vertex& v){return std::sqrt(v.pos.x*v.pos.x+(v.pos.y-.170f)*(v.pos.y-.170f));};
+        for(const auto& v:mesh.vertices) {
+            float r=radius(v);
+            bool centralTube=v.pos.z>=-.78001f&&v.pos.z<=-.34999f&&(std::fabs(r-.023f)<.00001f||std::fabs(r-.027f)<.00001f);
+            if(!centralTube)continue;
+            Vec3 radial=normalize(Vec3(v.pos.x,v.pos.y-.170f,0));
+            if(std::fabs(v.normal.z)>.95f){rimCount++;continue;}
+            if(std::fabs(r-.023f)<.00001f){innerCount++;normals&=dot(v.normal,radial)<-.99f;}
+            else {outerCount++;normals&=dot(v.normal,radial)>.99f;}
+        }
+        const Vec3 origin(0,.170f,-.30f),direction(0,0,-1);
+        for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+            const Vertex &a=mesh.vertices[mesh.indices[i]],&b=mesh.vertices[mesh.indices[i+1]],&c=mesh.vertices[mesh.indices[i+2]];
+            Vec3 e1=b.pos-a.pos,e2=c.pos-a.pos,geometric=cross(e1,e2);
+            if(length2(geometric)>1.e-14f)winding&=dot(geometric,a.normal+b.normal+c.normal)>=-1.e-8f;
+            Vec3 p=cross(direction,e2);float det=dot(e1,p);if(std::fabs(det)<1.e-8f)continue;
+            float inv=1/det;Vec3 s=origin-a.pos;float u=dot(s,p)*inv;if(u<0||u>1)continue;
+            Vec3 q=cross(s,e1);float v=dot(direction,q)*inv;if(v<0||u+v>1)continue;
+            float distance=dot(e2,q)*inv;if(distance>0&&distance<.71f)boreClear=false;
+        }
+        check("Sandstorm scope has inward bore normals, outward exterior normals and separate flat rims",normals&&innerCount>=96&&outerCount>=96&&rimCount>=96);
+        check("generated Sandstorm opaque triangles have consistent face winding",winding);
+        check("generated Sandstorm scope retains a genuinely open optical bore",boreClear);
+    }
+
     bool skin=true,deforms=false;
     for(int side=0;side<2;side++) {
         std::vector<Vertex> open,closed;viewHandSkinCpu(side,handPreset(HP_OPEN),open);viewHandSkinCpu(side,handPreset(HP_TRIGGER),closed);

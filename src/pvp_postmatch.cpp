@@ -181,6 +181,7 @@ void Game::pvpPostInput() {
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
     const auto* me=localEntry(pvpPost,pvpLocalId());
     if(pressed[VK_RETURN]||inside(l.x+20*l.ui,l.readyY,l.w-40*l.ui,43*l.ui))pvpPostAction(0,me&&!me->ready?1:0);
+    if(huntResultActive())return; // Brief battlefield stage keeps ready/leave usable, but hides vote controls.
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++)if(pressed['1'+i]||pressed[VK_NUMPAD1+i]||inside(l.x+(20+i*370)*l.ui,l.voteY+24*l.ui,360*l.ui,69*l.ui))pvpPostAction(1,i);
     if(pvpm.teamMode())for(int team=0;team<2;team++)if(pressed[team?'R':'B']||inside(l.x+(20+team*180)*l.ui,l.teamY+20*l.ui,170*l.ui,32*l.ui))pvpPostAction(2,team);
     const int pages=std::max(1,((int)pvpm.summary().rows.size()+l.rows-1)/l.rows);

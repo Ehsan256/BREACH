@@ -292,6 +292,9 @@ void Game::render() {
         gfxperf::passEnd(GP_POST);
     }
 
+    // Display-only victory rigs use no live battlefield positions or gameplay camera changes.
+    if(huntResultActive())huntResultDraw();
+
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);

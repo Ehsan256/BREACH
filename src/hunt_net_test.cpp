@@ -53,6 +53,11 @@ int runHuntNetTests(Game&){
     check("reload transfers finite reserve into magazine once",h.huntNet.shooters[cid].ammo[cw].mag==WEAPONS[cw].magSize&&h.huntNet.shooters[cid].ammo[cw].reserve==huntKit(false,h.hunt.find(cid)->klass).primaryReserve-1);
     place(hid,{-30,0,0},-PI*.5f);place(cid,{-30,0,-15},0);drain(150);
     check("wall-separated hostile pose is withheld from receiving client",!h.huntCanObserve(cid,hid)&&c.net.findById(hid)&&!c.net.findById(hid)->huntVisible);
+    HuntAudioState quiet;huntAudioAdvance(c.hunt,cid,c.player.health/c.huntMaxHealth(cid),false,quiet);
+    const Vec3 cachedHidden=c.hunt.find(hid)->pos;
+    c.hunt.find(hid)->pos=c.player.pos;c.huntAudioUpdate(.016f);const float nearHiddenIntensity=c.huntWorld.audio.intensity;
+    c.hunt.find(hid)->pos=c.player.pos+Vec3(100,0,0);c.huntAudioUpdate(.016f);const float farHiddenIntensity=c.huntWorld.audio.intensity;c.hunt.find(hid)->pos=cachedHidden;
+    check("actual UDP hidden Hunter cannot reveal proximity through music or a stale cached position",std::fabs(nearHiddenIntensity-quiet.intensity)<.0001f&&std::fabs(farHiddenIntensity-quiet.intensity)<.0001f&&!c.net.findById(hid)->huntVisible);
     const int full=h.huntNet.shooters[cid].ammo[cw].mag;const float safeHp=h.pvpm.find(hid)->health;
     c.player.yaw=PI;c.player.pitch=0;c.huntShotIntent();advance(.2f);
     check("shot blocked by real map walls cannot hit Hunter",h.pvpm.find(hid)->health==safeHp&&h.huntNet.shooters[cid].ammo[cw].mag==full-1);
@@ -75,17 +80,34 @@ int runHuntNetTests(Game&){
     h.hunt.clock=h.hunt.rules.preparation+h.hunt.rules.active+h.hunt.rules.escalation+.1f;h.hunt.phase=HUNT_EXTRACTION;
     const Vec3 extraction=h.hunt.extractionPoint;place(mid,extraction,0);advance(h.hunt.rules.extractionHold+.5f);
     check("one living Survivor completes shared extraction victory over UDP",h.pvpm.over&&c.pvpm.over&&m.pvpm.over&&h.hunt.outcome==HUNT_EXTRACTED&&h.pvpm.winnerTeam==0&&c.pvpm.winnerTeam==0);
+    check("completed extraction identifies the successful Survivor to every result screen",c.hunt.find(mid)&&c.hunt.find(mid)->extractions==1&&m.hunt.find(mid)&&m.hunt.find(mid)->extractions==1&&h.hunt.find(mid)->extractions==1);
     const int resultEpoch=h.pvpm.epoch;
     h.pvpPostAction(1,0);c.pvpPostAction(1,0);m.pvpPostAction(1,0);
     h.pvpPostAction(0,1);c.pvpPostAction(0,1);drain(400);
     check("remote Hunt results votes and readiness reach the shared lobby",h.pvpPost.lobby.winner()==0&&h.pvpPost.lobby.countdown<0&&std::any_of(h.pvpPost.lobby.p.begin(),h.pvpPost.lobby.p.end(),[&](const auto& p){return p.id==cid&&p.ready&&p.vote==0;}));
     m.pvpPostAction(0,1);drain(400);advance(5.5f);drain(700);
     check("all-ready Hunt results start the next round over UDP",h.pvpm.epoch>resultEpoch&&c.pvpm.epoch==h.pvpm.epoch&&m.hunt.epoch==h.hunt.epoch&&!h.pvpm.over&&h.hunt.phase==HUNT_PREPARATION&&h.hunt.hunterId!=hid);
+    advance(60);
+    Game& scanner=h.hunt.hunterId==cid?c:m;Game& observer=h.hunt.hunterId==cid?m:c;const int scannerId=scanner.net.myId();
+    place(scannerId,{4,0,10.5f},0);place(hid,{0,0,12.5f},0);place(observer.net.myId(),{1.3f,0,12.5f},0);
+    // A motion scan needs advancing movement frames. The ordinary drain helper
+    // intentionally uses dt=0, which represents no physical displacement and
+    // therefore clears the authoritative movement sample before input dispatch.
+    const Vec3 beforeScanMove=h.player.pos;h.keys[g_set.key[ACT_FORWARD]]=true;
+    for(int frame=0;frame<3;frame++)step(.05f);
+    logLine("[huntnet] scan request hunter=%d phase=%d clock=%.3f target-moving=%d speed=%.3f range=%.3f jam-until=%.3f",scannerId,h.hunt.phase,h.hunt.clock,h.hunt.find(hid)->moving,length(h.player.vel),length(h.hunt.find(hid)->pos-h.hunt.find(scannerId)->pos),h.hunt.find(hid)->jamUntil);
+    scanner.huntSendInput(HUNT_SCAN);for(int frame=0;frame<8;frame++)step(.05f);
+    const float scanTravel=length(h.player.pos-beforeScanMove);h.clearGameplayInput();drain(300);
+    logLine("[huntnet] scan stats host=%d/%d client=%d/%d travel=%.3f phase=%d life=%d/%d",h.hunt.find(scannerId)->scanAttempts,h.hunt.find(scannerId)->scanSuccesses,scanner.hunt.find(scannerId)->scanAttempts,scanner.hunt.find(scannerId)->scanSuccesses,scanTravel,h.hunt.phase,h.pvpm.find(scannerId)->life,scanner.pvpm.find(scannerId)->life);
+    check("scanner fixture moves its target through real positive-time gameplay",scanTravel>.1f);
+    check("remote Hunter receives host-owned scanner attempt and success statistics",h.hunt.find(scannerId)->scanAttempts==1&&h.hunt.find(scannerId)->scanSuccesses==1&&scanner.hunt.find(scannerId)->scanAttempts==1&&scanner.hunt.find(scannerId)->scanSuccesses==1);
+    check("another client does not receive the Hunter's private detection statistics",observer.hunt.find(scannerId)&&observer.hunt.find(scannerId)->scanAttempts==0&&observer.hunt.find(scannerId)->scanSuccesses==0);
     int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_HUNT);h.huntUpdate(0);
     c.net.update(c.gameTime);m.net.update(m.gameTime);c.pvpUpdate(0);m.pvpUpdate(0);
     check("future-epoch reliable Hunt transitions wait for their matching PvP state",c.pvpm.epoch==oldEpoch&&std::any_of(c.net.evHunt.begin(),c.net.evHunt.end(),[](const std::string& line){return line.rfind("HT ",0)==0;}));
     drain(800);advance(.2f);
     check("rematch changes epoch and rotates Hunter fairly",h.pvpm.epoch>oldEpoch&&h.hunt.hunterId!=hid&&c.hunt.epoch==h.hunt.epoch);
+    bool resetScans=true;for(const auto& p:h.hunt.players)resetScans=resetScans&&p.scanAttempts==0&&p.scanSuccesses==0;check("Hunt rematch resets every participant's detection statistics",resetScans&&c.hunt.find(cid)->scanAttempts==0&&m.hunt.find(mid)->scanAttempts==0);
     std::vector<std::unique_ptr<Net>> guests;
     for(int i=0;i<5;++i){auto peer=std::make_unique<Net>();peer->beginJoin(port,"127.0.0.1","GUEST_"+std::to_string(i));guests.push_back(std::move(peer));}
     DWORD until=GetTickCount()+1300;
@@ -106,7 +128,7 @@ void huntNativeProbe(Game& g,float dt){
     const char* mode=getenv("MW4_HUNT_PROBE");if(!mode||!*mode||!g.demo)return;
     static Game* owner=nullptr;static int frames=0;if(owner!=&g){owner=&g;frames=0;}++frames;
     const std::string scenario=mode;
-    const bool survivor=scenario=="survivor"||scenario=="extraction"||scenario=="recon";
+    const bool survivor=scenario=="survivor"||scenario=="extraction"||scenario=="recon"||scenario=="result_survivor"||scenario=="result_defeat"||scenario=="intro_survivor";
     if(frames==1){
         if(!g.pvpStart(PVP_HUNT)){logLine("[huntnative] FAIL map does not support Hunt");return;}
         g.pvpm.addPlayer(2,0,"SURVIVOR");g.pvpm.addPlayer(3,0,"MEDIC");g.huntRotation.served={2,3};g.huntStart();g.huntUpdate(.01f);
@@ -117,6 +139,7 @@ void huntNativeProbe(Game& g,float dt){
         const float yaw=std::atan2(self.x-target.x,self.z-target.z);
         g.huntTeleport(1,{self,yaw},false);g.huntTeleport(2,{target,-.7f},false);g.huntTeleport(3,{helper,.8f},false);
         g.player.pitch=-.105f;
+        if(scenario=="intro_hunter"||scenario=="intro_survivor"){g.hunt.clock=.1f;g.hunt.phase=HUNT_PREPARATION;g.hunt.released=false;}
         if(scenario=="recon"){
             auto* operatorState=g.hunt.find(3);operatorState->klass=HUNT_RECON;operatorState->abilityCharges=g.hunt.rules.reconCharges;g.huntApplyLoadout(3);
             std::ostringstream request;request<<"MI U "<<g.hunt.epoch<<' '<<g.pvpm.find(3)->life<<" 1 "<<HUNT_CLASS_ABILITY<<" -1";g.huntInput(3,request.str());
@@ -144,6 +167,14 @@ void huntNativeProbe(Game& g,float dt){
         logLine("[huntnative] %s initialized gameplay fixture, %u articulated visual proxies",mode,(unsigned)g.enemies.size());
     }
     if(!g.huntOn()||!g.hunt.started)return;
+    if(frames==190&&scenario=="emp"){g.huntSendInput(HUNT_EMP);logLine("[huntnative] EMP actual activation ready=%.2f clock=%.2f",g.hunt.empReady,g.hunt.clock);}
+    if(frames==40&&(scenario=="result_hunter"||scenario=="result_survivor"||scenario=="result_defeat")){
+        if(scenario!="result_survivor"){
+            for(auto& p:g.hunt.players)if(!g.hunt.hunter(p.id)){p.status=HUNT_ELIMINATED;if(auto* vital=g.pvpm.find(p.id)){vital->alive=false;vital->health=0;}}
+            g.hunt.find(g.hunt.hunterId)->eliminations=2;g.hunt.finish(1,HUNT_ALL_ELIMINATED);
+        }else{g.hunt.find(1)->extractions=1;g.hunt.finish(0,HUNT_EXTRACTED);}
+        logLine("[huntnative] %s staged public outcome %d winner %d",mode,g.hunt.outcome,g.hunt.winner);
+    }
     if(frames==40&&(scenario=="damage"||scenario=="revive")){
         const float before=g.pvpm.find(2)->health;g.aiming=true;g.huntShotIntent();
         logLine("[huntnative] actual host bullet target hp %.1f -> %.1f, status %d",before,g.pvpm.find(2)->health,g.hunt.find(2)->status);
@@ -157,4 +188,5 @@ void huntNativeProbe(Game& g,float dt){
         enemyAnimUpdate(e,std::max(.001f,dt),g.gameTime);
     }
     if(frames==170)logLine("[huntnative] %s final hp %.1f, life=%d, status=%d, rescue=%.3f, extract=%.3f",mode,g.pvpm.find(2)->health,g.pvpm.find(2)->life,g.hunt.find(2)->status,g.hunt.find(2)->reviveProgress,g.hunt.find(1)->extractProgress);
+    if(frames==230&&(scenario=="result_hunter"||scenario=="result_survivor"||scenario=="result_defeat"))logLine("[huntnative] %s result scene active=%d age=%.2f winner=%d",mode,(int)g.huntResultActive(),g.pvpPost.age,g.hunt.winner);
 }

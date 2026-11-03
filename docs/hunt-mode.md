@@ -23,13 +23,13 @@ During preparation, choose a Survivor class once with F1–F6: Scout, Engineer, 
 
 Keys 1 and 2, or the mouse wheel, select the two weapons in the assigned kit. Overdrive briefly increases movement speed and reload handling by 30% and 20%, respectively, while disabling thermal vision. Normal cooldowns resume afterward.
 
-The HUD shows ability charges, cooldowns, role, round phase, and extraction progress. Tracking is limited by range, duration, movement, line of sight, and interference. Ordinary enemy radar, combat perks, killstreaks, air strikes, C130s, and anti-air equipment are unavailable in Hunt.
+The HUD shows ability charges, cooldowns, role, round phase, and extraction progress. Accepted equipment activations and timed effects have distinct sound cues; EMP and shockwave acknowledgements show their radius. Music responds to the phase, health, the last Survivor, and an already-visible nearby Hunter. Hidden enemy positions never drive this proximity cue. Tracking is limited by range, duration, movement, line of sight, and interference. Ordinary enemy radar, combat perks, killstreaks, air strikes, C130s, and anti-air equipment are unavailable in Hunt.
 
 The mode uses Hunt scenarios in Foundry Crossing, Saint-Martin, Breach Tower, and the Blackwater laboratory sector. These reuse existing maps with separate supplies, lights, power controls, alarms, doors, glass, and extraction points. Blackwater campaign progress does not drive the Hunt scenario.
 
 ## Hosting and balance
 
-All peers must use the same game version (network protocol 25). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt.
+All peers must use the same game version (network protocol 26). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt.
 
 Opponent poses are sent only when visible. Historical tracking contacts use approximate areas. Hunter trap updates are limited by line of sight. Dead players have a restricted teammate view, and the built-in voice relay blocks dead-to-living communication. The listen host necessarily owns the complete simulation; these restrictions cannot control external voice applications or a modified host.
 
@@ -39,6 +39,10 @@ All twenty weapon profiles share the revised hand rig and a fixed-size arm solve
 
 Regression entry points: `--hunt-test`, `--hunt-world-test`, `--hunt-nettest`, and `--hands-test`. The regular offline regression runner also includes the new core, world, and hands suites.
 
-## Presentation boundaries
+## Results and presentation
 
-The result presentation uses the existing match summary, personal Hunt statistics, and sound cues. There is no new cinematic replay or recorded announcer. Tracking records successful reconnaissance and time undetected; a separate detection-accuracy percentage is not implemented. Environmental interactions apply to the authored Hunt fixtures, not every original door or baked map light.
+The round opens with a role introduction. A 5.5-second animated battlefield scene presents the winning Hunter or Survivor team, followed by personal statistics and rematch voting. Ready and leave remain available during the scene. Display positions are authored independently of actual player coordinates. The summary distinguishes victory, defeat, and interrupted matches, names successful extractors, and shows damage, survival, revives, eliminations, reconnaissance, and tracking accuracy.
+
+Hunter scan accuracy counts successful motion scans divided by accepted scans. Finding several targets counts as one successful scan; misses count, while rejected and replayed requests do not. These statistics remain private to their owner and reset each round.
+
+There is no recorded announcer or gameplay replay. Environmental interactions apply to the authored Hunt fixtures, not every original door or baked map light.

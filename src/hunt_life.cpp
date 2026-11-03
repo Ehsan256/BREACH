@@ -33,7 +33,11 @@ void Game::huntInput(int id,const std::string& line){
     if(hunt.hunter(id)){
         if(!hunt.fighting())return;
         if(action==HUNT_THERMAL&&now>=hunt.thermalReady&&now>=hunt.overdriveUntil){hunt.thermalUntil=now+r.thermalSeconds;hunt.thermalReady=hunt.thermalUntil+r.thermalRecharge;}
-        else if(action==HUNT_SCAN&&now>=hunt.scannerReady){hunt.scannerReady=now+r.scannerCooldown;for(auto& s:hunt.players)if(hunt.live(s.id)&&!hunt.hunter(s.id)&&s.moving&&s.jamUntil<=now&&length(s.pos-p->pos)<=r.scannerRadius){hunt.evidenceAt(s.id,HUNT_NOISE_SCAN,s.pos,10);s.undetected=std::max(0.f,s.undetected-2);p->recon++;}}
+        else if(action==HUNT_SCAN&&now>=hunt.scannerReady){
+            hunt.scannerReady=now+r.scannerCooldown;p->scanAttempts++;bool detected=false;
+            for(auto& s:hunt.players)if(hunt.live(s.id)&&!hunt.hunter(s.id)&&s.moving&&s.jamUntil<=now&&length(s.pos-p->pos)<=r.scannerRadius){hunt.evidenceAt(s.id,HUNT_NOISE_SCAN,s.pos,10);s.undetected=std::max(0.f,s.undetected-2);p->recon++;detected=true;}
+            if(detected)p->scanSuccesses++;
+        }
         else if(action==HUNT_EMP&&now>=hunt.empReady){hunt.empReady=now+r.empCooldown;for(auto& s:hunt.players)if(hunt.live(s.id)&&!hunt.hunter(s.id)&&length(s.pos-p->pos)<=r.empRadius&&lineOfSight(p->pos+Vec3(0,1,0),s.pos+Vec3(0,1,0))){s.empUntil=now+r.empSeconds;s.reconUntil=s.jamUntil=0;}for(auto& t:hunt.traps)if(t.armed&&length(t.pos-p->pos)<=r.empRadius)t.disabledUntil=now+r.empSeconds;}
         else if(action==HUNT_SHOCK&&now>=hunt.shockReady){hunt.shockReady=now+r.shockCooldown;for(auto& s:hunt.players)if(hunt.live(s.id)&&!hunt.hunter(s.id)&&length(s.pos-p->pos)<=r.shockRadius&&lineOfSight(p->pos+Vec3(0,1,0),s.pos+Vec3(0,1,0))){s.disorientedUntil=now+r.shockSeconds;hunt.evidenceAt(s.id,HUNT_NOISE_SCAN,s.pos,8);}}
         else if(action==HUNT_OVERDRIVE&&now>=hunt.overdriveReady){hunt.overdriveReady=now+r.overdriveCooldown;hunt.overdriveUntil=now+r.overdriveSeconds;hunt.thermalUntil=0;}
@@ -85,11 +89,11 @@ std::string Game::huntSnapshot(int viewer)const{
         const bool allied=!hunter&&!hunt.hunter(p.id);const auto* target=hunt.find(p.holdTarget);
         const int helping=allied&&p.status==HUNT_ALIVE&&target&&target->status==HUNT_DOWNED&&target->reviver==p.id?p.holdTarget:-1;
         const bool visible=allied||(hunter&&huntCanObserve(viewer,p.id));
-        out<<' '<<p.id<<' '<<p.status<<' '<<p.klass<<' '<<p.revivesUsed<<' '<<p.connected<<' '<<p.admitted<<' '<<helping<<' '<<(allied?p.reviveProgress:0)<<' '<<(visible?p.reconUntil:0)<<' '<<(visible?p.jamUntil:0);
+        out<<' '<<p.id<<' '<<p.status<<' '<<p.klass<<' '<<p.revivesUsed<<' '<<p.connected<<' '<<p.admitted<<' '<<helping<<' '<<(allied?p.reviveProgress:0)<<' '<<(visible?p.reconUntil:0)<<' '<<(visible?p.jamUntil:0)<<' '<<(hunt.phase==HUNT_FINISHED?p.extractions:0);
     }
     const HuntPlayer empty;const auto& p=self?*self:empty;
     out<<' '<<p.id<<' '<<p.abilityCharges<<' '<<p.healCharges<<' '<<p.bleed<<' '<<p.reviveProgress<<' '<<p.reviver<<' '<<p.extractProgress<<' '<<p.classReady<<' '<<p.empUntil<<' '<<p.disorientedUntil<<' '<<p.jamUntil<<' '<<p.reconUntil<<' '<<p.scoutUntil<<' '<<p.protectionUntil<<' '<<p.classLocked;
-    out<<' '<<p.survival<<' '<<p.undetected<<' '<<p.damageDealt<<' '<<p.damageReceived<<' '<<p.revives<<' '<<p.eliminations<<' '<<p.traps<<' '<<p.recon<<' '<<p.extractions;
+    out<<' '<<p.survival<<' '<<p.undetected<<' '<<p.damageDealt<<' '<<p.damageReceived<<' '<<p.revives<<' '<<p.eliminations<<' '<<p.traps<<' '<<p.recon<<' '<<p.extractions<<' '<<p.scanAttempts<<' '<<p.scanSuccesses;
     out<<' '<<(hunter?hunt.thermalUntil:0)<<' '<<(hunter?hunt.thermalReady:0)<<' '<<(hunter?hunt.scannerReady:0)<<' '<<(hunter?hunt.empReady:0)<<' '<<(hunter?hunt.shockReady:0)<<' '<<(hunter?hunt.overdriveReady:0)<<' '<<(hunter?hunt.overdriveUntil:0);
     const auto contacts=huntContacts(viewer);out<<' '<<contacts.size();for(const auto& c:contacts)out<<' '<<c.id<<' '<<c.kind<<' '<<c.pos.x<<' '<<c.pos.y<<' '<<c.pos.z<<' '<<c.until<<' '<<c.radius;
     return out.str();
@@ -110,17 +114,18 @@ bool Game::huntReceive(const char* line){
     for(float* v:configFloats(next.rules))if(!(in>>*v))return false;for(int* v:configInts(next.rules))if(!(in>>*v))return false;
     std::string error;if(!huntValidateRules(next.rules,error)||next.clock>next.rules.total()+.1f)return false;
     int count;if(!(in>>count)||count<0||count>8)return false;std::vector<HuntPlayer> rows;
-    for(int n=0;n<count;n++){int id,status,klass,revived,connected,admitted,helping;float progress,recon,jam;
-        if(!(in>>id>>status>>klass>>revived>>connected>>admitted>>helping>>progress>>recon>>jam)||id<1||status<0||status>HUNT_SPECTATOR||klass<0||klass>=HUNT_CLASS_COUNT||revived<0||revived>1||(connected!=0&&connected!=1)||(admitted!=0&&admitted!=1)||helping< -1||helping==id||!std::isfinite(progress)||progress<0||progress>1||!std::isfinite(recon)||recon<0||recon>7200||!std::isfinite(jam)||jam<0||jam>7200)return false;
-        for(auto& r:rows)if(r.id==id)return false;HuntPlayer p;if(auto* prior=next.find(id))p=*prior;p.id=id;p.status=status;p.klass=klass;p.revivesUsed=revived;p.connected=connected!=0;p.admitted=admitted!=0;p.holdTarget=helping;p.reviveProgress=progress;p.reconUntil=recon;p.jamUntil=jam;rows.push_back(p);
+    for(int n=0;n<count;n++){int id,status,klass,revived,connected,admitted,helping,extracted;float progress,recon,jam;
+        if(!(in>>id>>status>>klass>>revived>>connected>>admitted>>helping>>progress>>recon>>jam>>extracted)||id<1||status<0||status>HUNT_SPECTATOR||klass<0||klass>=HUNT_CLASS_COUNT||revived<0||revived>1||(connected!=0&&connected!=1)||(admitted!=0&&admitted!=1)||helping< -1||helping==id||!std::isfinite(progress)||progress<0||progress>1||!std::isfinite(recon)||recon<0||recon>7200||!std::isfinite(jam)||jam<0||jam>7200||extracted<0||extracted>1||(next.phase!=HUNT_FINISHED&&extracted))return false;
+        for(auto& r:rows)if(r.id==id)return false;HuntPlayer p;if(auto* prior=next.find(id))p=*prior;p.id=id;p.status=status;p.klass=klass;p.revivesUsed=revived;p.connected=connected!=0;p.admitted=admitted!=0;p.holdTarget=helping;p.reviveProgress=progress;p.reconUntil=recon;p.jamUntil=jam;p.extractions=extracted;rows.push_back(p);
     }
     next.players=std::move(rows);int self,locked;if(!(in>>self))return false;auto* p=next.find(self);if(!p||self!=pvpLocalId())return false;
     if(!(in>>p->abilityCharges>>p->healCharges>>p->bleed>>p->reviveProgress>>p->reviver>>p->extractProgress>>p->classReady>>p->empUntil>>p->disorientedUntil>>p->jamUntil>>p->reconUntil>>p->scoutUntil>>p->protectionUntil>>locked))return false;
     for(float v:{p->bleed,p->reviveProgress,p->extractProgress,p->classReady,p->empUntil,p->disorientedUntil,p->jamUntil,p->reconUntil,p->scoutUntil,p->protectionUntil})if(!std::isfinite(v)||v<0||v>7200)return false;
     if(p->abilityCharges<0||p->abilityCharges>6||p->healCharges<0||p->healCharges>6||locked<0||locked>1||p->reviver< -1)return false;p->classLocked=locked!=0;
-    if(!(in>>p->survival>>p->undetected>>p->damageDealt>>p->damageReceived>>p->revives>>p->eliminations>>p->traps>>p->recon>>p->extractions))return false;
+    if(!(in>>p->survival>>p->undetected>>p->damageDealt>>p->damageReceived>>p->revives>>p->eliminations>>p->traps>>p->recon>>p->extractions>>p->scanAttempts>>p->scanSuccesses))return false;
     for(float v:{p->survival,p->undetected,p->damageDealt,p->damageReceived})if(!std::isfinite(v)||v<0||v>10000000)return false;
     for(int v:{p->revives,p->eliminations,p->traps,p->recon,p->extractions})if(v<0||v>10000)return false;
+    if(p->scanAttempts<0||p->scanAttempts>10000000||p->scanSuccesses<0||p->scanSuccesses>p->scanAttempts)return false;
     if(!(in>>next.thermalUntil>>next.thermalReady>>next.scannerReady>>next.empReady>>next.shockReady>>next.overdriveReady>>next.overdriveUntil))return false;
     for(float v:{next.thermalUntil,next.thermalReady,next.scannerReady,next.empReady,next.shockReady,next.overdriveReady,next.overdriveUntil})if(!std::isfinite(v)||v<0||v>7200)return false;
     if(!(in>>count)||count<0||count>6)return false;next.contacts.clear();for(int n=0;n<count;n++){HuntContact c;if(!(in>>c.id>>c.kind>>c.pos.x>>c.pos.y>>c.pos.z>>c.until>>c.radius)||c.kind<0||c.kind>8||!sane(c.pos)||!std::isfinite(c.until+c.radius)||c.until<0||c.radius<1||c.radius>100)return false;next.contacts.push_back(c);}if(in>>extra)return false;
