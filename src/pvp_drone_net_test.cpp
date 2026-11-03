@@ -107,7 +107,7 @@ int runPvpDroneNetTests(Game&) {
     check("client input and a direct fourth request both fail with zero drones remaining",c.pvpDroneCharges==0&&!c.pvpDroneScanning()&&c.pvpDroneScanEvent==finalEvent&&h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==0);
 
     const int oldLife=c.pvpAppliedLife;
-    h.net.hitPlayer(cid,500,false);until([&]{return c.state==ST_DEAD;});
+    h.pvpDamage(h.net.myId(),cid,500,false,h.player.pos,0);until([&]{return c.state==ST_DEAD;});
     check("death does not leave the scanner active",c.state==ST_DEAD&&!c.pvpDroneScanning());
     advance(2.1f);until([&]{return c.state==ST_PLAY&&c.pvpAppliedLife==oldLife+1;});
     check("one new life restores exactly three drones with no old reveal",c.state==ST_PLAY&&c.pvpDroneCharges==3&&!c.pvpDroneScanning()&&c.pvpAppliedLife==oldLife+1);

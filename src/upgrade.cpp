@@ -1,5 +1,6 @@
 // Weapon level upgrades (see upgrade.h): rules, wire lines, and the Game glue (menu, purchases, host/client sync, HUD).
 #include "game.h"
+#include "armory_game.h"
 
 #include <cmath>
 #include <cstdio>
@@ -175,7 +176,7 @@ void Game::upgApplyLevels(const UpgLevels& nl) {
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); return; }
     for (int w = 0; w < WEAPON_COUNT; w++) {
         if (nl.lvl[w] == g_upgLocal.lvl[w]) continue;
-        int oldMag = upgMagSizeAt(w, g_upgLocal.lvl[w]), newMag = upgMagSizeAt(w, nl.lvl[w]);
+        int oldMag = weaponMagSizeAt(weapons[w], w, g_upgLocal.lvl[w]), newMag = weaponMagSizeAt(weapons[w], w, nl.lvl[w]);
         int oldRes = upgMaxReserveAt(w, g_upgLocal.lvl[w]), newRes = upgMaxReserveAt(w, nl.lvl[w]);
         WeaponState& ws = weapons[w];
         if (WEAPONS[w].magSize > 0) ws.mag = std::max(0, std::min(newMag, ws.mag + std::max(0, newMag - oldMag)));
@@ -188,8 +189,8 @@ void Game::upgGrant(int kind) {
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); return; }
     if (kind == UK_AMMO) {
         for (int i = 0; i < WEAPON_COUNT; i++) {
-            weapons[i].reserve = upgMaxReserve(i);
-            if (WEAPONS[i].magSize > 0 && !weapons[i].reloading) weapons[i].mag = upgMagSize(i);
+            weapons[i].reserve = weaponMaxReserve(weapons[i], i);
+            if (WEAPONS[i].magSize > 0 && !weapons[i].reloading) weapons[i].mag = weaponMagSize(weapons[i], i);
         }
     } else if (kind == UK_ARMOR) {
         player.armor = std::min(ARMOR_MAX, player.armor + UPG_ARMOR_GIVE);
@@ -398,7 +399,7 @@ void Game::upgDraw() {
             y += 24 * us;
         };
         line("DAMAGE", fmtPct(c.damage), fmtPct(n.damage));
-        if (d.magSize > 1) line("MAGAZINE", std::to_string(upgMagSizeAt(w, L)), std::to_string(upgMagSizeAt(w, N)));
+        if (d.magSize > 1) line("MAGAZINE", std::to_string(weaponMagSizeAt(weapons[w], w, L)), std::to_string(weaponMagSizeAt(weapons[w], w, N)));
         if (d.maxReserve > 0 && mx.reserve != 1.0f) line("RESERVE", std::to_string(upgMaxReserveAt(w, L)), std::to_string(upgMaxReserveAt(w, N)));
         if (mx.rpm != 1.0f) { snprintf(b, sizeof(b), "%d RPM", (int)(d.rpm * c.rpm + 0.5f)); char b2[32]; snprintf(b2, sizeof(b2), "%d RPM", (int)(d.rpm * n.rpm + 0.5f)); line("FIRE RATE", b, b2); }
         if (mx.reloadTime != 1.0f) { snprintf(b, sizeof(b), "%.2fs", d.reloadTime * c.reloadTime); char b2[32]; snprintf(b2, sizeof(b2), "%.2fs", d.reloadTime * n.reloadTime); line("RELOAD", b, b2); }

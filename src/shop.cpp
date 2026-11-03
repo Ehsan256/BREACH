@@ -15,6 +15,7 @@
 #include <windows.h>
 #define private public
 #include "game.h"
+#include "armory_game.h"
 #undef private
 #include "mapdef.h"
 #include "shop.h"
@@ -182,7 +183,7 @@ static uint32_t& ownedOf(Game& g, int pid) { auto it = S.owned.find(pid); if (it
 
 static void grantWeapon(Game& g, int w, bool ammoOnly) {
     if (w < 0 || w >= WEAPON_COUNT) return;
-    g.weapons[w].mag = upgMagSize(w); g.weapons[w].reserve = upgMaxReserve(w);
+    g.weapons[w].mag = weaponMagSize(g.weapons[w], w); g.weapons[w].reserve = weaponMaxReserve(g.weapons[w], w);
     g.weapons[w].reloading = false;
     if (!ammoOnly && w != g.curWeapon) g.switchWeapon(w);
     if (!g.mute) g.audio.play(SND_PICKUP, 0.6f);

@@ -11,6 +11,7 @@
 #include "game.h"
 #undef private
 #include "level_kit.h"
+#include "level_audit.h"
 
 int runBallisticCoverTests(Game& g) {
     int failures=0;
@@ -27,6 +28,39 @@ int runBallisticCoverTests(Game& g) {
     auto proxyShot=[&](const Vec3& origin,const Vec3& direction,float distance) {
         float t=0;Vec3 normal;return g.rayWorldBrute(origin,direction,distance,t,normal);
     };
+    // Independent dimensions of the five civilian cabs; APC view slits are armour.
+    struct Cab { float width,sill,roof,z,len; };
+    const Cab cabs[]={{1.82f,.96f,1.41f,-.25f,2.f},{1.95f,1.12f,1.64f,-.55f,1.7f},
+        {2.f,1.35f,2.376f,1.425f,1.95f},{1.82f,1.12f,1.71f,-.2f,1.6f},{2.5f,1.62f,2.57f,2.3f,1.9f}};
+    for(int kind=0;kind<5;kind++)for(bool wreck:{false,true})for(float yaw:{0.f,.37f,PI*.5f,PI*1.23f}) {
+        clear();LevelKit k(g.colliders,g.lamps,g.ramps);
+        const Vec3 base(3,2,-5);const Mat4 m=matTY(base,yaw),r=Mat4::rotationY(yaw);const auto& c=cabs[kind];
+        k.car(base,yaw,Vec3(.5f),wreck,kind);g.buildCollisionGrid();g.buildBallisticWorld(k.mb,MAT_COUNT);
+        const float y=(c.sill+c.roof)*.5f;
+        bool open=true;
+        for(float z:{c.z-c.len*.23f,c.z+c.len*.23f})for(int side:{-1,1})
+            open&=!shot(m.transformPoint({side*(c.width*.5f+.06f),y,z}),r.transformPoint({(float)-side,0,0}),c.width+.12f);
+        // Windscreen to the empty cab centre, without extending into a van/truck's cargo.
+        open&=!shot(m.transformPoint({0,y,c.z+c.len*.5f+.1f}),r.transformPoint({0,0,-1}),c.len*.5f);
+        const Vec3 oblique(c.width+.12f,.04f,-c.len*.1f);
+        open&=!shot(m.transformPoint({-c.width*.5f-.06f,y,c.z+c.len*.28f}),r.transformDir(normalize(oblique)),length(oblique));
+        char name[160];snprintf(name,sizeof name,"vehicle %d wreck=%d yaw=%.2f: side windows and windscreen pass bullets",kind,wreck,yaw);
+        check(open,name);
+        const bool cover=shot(m.transformPoint({0,c.roof+.15f,c.z}),{0,-1,0},.3f)&&
+            shot(m.transformPoint({c.width*.5f+.1f,c.sill-.2f,c.z}),r.transformPoint({-1,0,0}),c.width+.2f)&&
+            shot(m.transformPoint({c.width*.5f+.1f,y,c.z+c.len*.5f-.06f}),r.transformDir({-1,0,0}),c.width+.2f);
+        snprintf(name,sizeof name,"vehicle %d wreck=%d yaw=%.2f: roof, body and pillars remain cover",kind,wreck,yaw);check(cover,name);
+    }
+    for(float yaw:{0.f,90.f,37.f})for(bool solid:{false,true}) {
+        clear();LevelKit k(g.colliders,g.lamps,g.ramps);GeoItem window;
+        window.id="window_regression";window.kind=GK_WINDOW;window.pos={3,1,4};window.dim={2,1.4f,.3f};window.yawDeg=yaw;
+        if(!solid)window.flags=0;
+        buildManifest(k,{window});g.buildCollisionGrid();g.buildBallisticWorld(k.mb,MAT_COUNT);
+        const Vec3 along(std::cos(yaw*PI/180),0,std::sin(yaw*PI/180)),normal(-along.z,0,along.x);
+        const Vec3 center=window.pos+Vec3(0,.7f,0);
+        check(shot(center+normal, -normal,2)==solid,"manifest window centre obeys open-frame / solid-pane authoring at every yaw");
+        check(shot(center+along+normal,-normal,2),"manifest window jamb remains solid cover at every yaw");
+    }
     {
         MeshBuilder mesh;mesh.addBox({0,0,0},{2,2,2},{1,1,1});
         BallisticWorld world;world.build(&mesh,1,{});
@@ -112,6 +146,64 @@ int runBallisticCoverTests(Game& g) {
         check(g.rayBallistic({0,2,0},{0,-1,0},4,t,normal)&&std::fabs(t-2)<.001f,
             "water's visual surface does not stop a bullet before the visible floor beneath it");
     }
+    {
+        clear();LevelKit k(g.colliders,g.lamps,g.ramps);
+        k.forklift({0,0,0},0,Vec3(.5f));k.shelf({5,0,0},0,2,3,1);
+        k.fenceLine({8,0,0},{12,0,0},2,Vec3(.5f));k.pallet({15,0,0},0);
+        g.buildCollisionGrid();g.buildBallisticWorld(k.mb,MAT_COUNT);
+        check(!shot({2,1.5f,0},{-1,0,0},4)&&shot({0,2.2f,-.1f},{0,-1,0},.4f),"forklift cab is open between its solid roof supports");
+        check(!shot({5,2.65f,1},{0,0,-1},2)&&shot({5.96f,2.65f,1},{0,0,-1},2),"shelf gaps pass bullets while the uprights remain cover");
+        check(!shot({9,.6f,1},{0,0,-1},2)&&shot({10,1,1},{0,0,-1},2),"fence gaps pass bullets while visible rails remain cover");
+        check(!shot({15.2f,.065f,1},{0,0,-1},2)&&shot({15.24f,.5f,0},{0,-1,0},.5f),"pallet openings pass bullets while wooden slats remain cover");
+    }
+    struct PlacedCar { Vec3 base;float yaw;int kind; };
+    std::vector<PlacedCar> cars;std::vector<GeoItem> windows;
+    auto savedCars=std::move(g_carAuditHook);auto savedManifest=std::move(g_manifestAuditHook);
+    g_carAuditHook=[&](Vec3 base,float yaw,int kind){cars.push_back({base,yaw,kind});};
+    g_manifestAuditHook=[&](const GeoItem& it){if(it.kind==GK_WINDOW)windows.push_back(it);};
+    int totalCars=0,totalWindows=0,totalGlass=0;
+    for(int map=0;map<mapDefCount();map++) {
+        cars.clear();windows.clear();g.mapIndex=map;g.buildLevel();
+        int bad=0,probes=0,glass=0;
+        auto probe=[&](const char* label,Vec3 from,Vec3 dir,float dist,bool wantHit) {
+            probes++;if(shot(from,dir,dist)==wantHit)return;
+            bad++;logLine("[ballistic-cover-test] map=%s %s at (%.2f,%.2f,%.2f) dir (%.2f,%.2f,%.2f) expected %s",
+                mapDef(map).key,label,from.x,from.y,from.z,dir.x,dir.y,dir.z,wantHit?"cover":"opening");
+        };
+        for(const auto& car:cars) {
+            const Mat4 m=matTY(car.base,car.yaw),r=Mat4::rotationY(car.yaw);
+            if(car.kind==5) {
+                probe("APC armour",m.transformPoint({2,1.5f,0}),r.transformDir({-1,0,0}),4,true);continue;
+            }
+            const auto& c=cabs[car.kind];const float y=(c.sill+c.roof)*.5f;
+            for(float z:{c.z-c.len*.23f,c.z+c.len*.23f})for(int side:{-1,1})
+                probe("vehicle side window",m.transformPoint({side*(c.width*.5f+.06f),y,z}),r.transformDir({(float)-side,0,0}),c.width+.12f,false);
+            probe("vehicle windscreen",m.transformPoint({0,y,c.z+c.len*.5f+.1f}),r.transformDir({0,0,-1}),c.len*.5f,false);
+            probe("vehicle roof",m.transformPoint({0,c.roof+.15f,c.z}),{0,-1,0},.3f,true);
+            probe("vehicle body",m.transformPoint({c.width*.5f+.1f,c.sill-.2f,c.z}),r.transformDir({-1,0,0}),c.width+.2f,true);
+        }
+        for(const auto& window:windows) {
+            const float yaw=window.yawDeg*PI/180;
+            const Vec3 along(std::cos(yaw),0,std::sin(yaw)),normal(-along.z,0,along.x);
+            const float depth=window.dim.z*.5f+.08f;
+            for(float side:{-.25f,0.f,.25f}) {
+                const Vec3 center=window.pos+Vec3(0,window.dim.y*.5f,0)+along*(side*window.dim.x);
+                probe(window.id.c_str(),center+normal*depth,-normal,2*depth,(window.flags&GF_BLOCK_BULLETS)!=0);
+                probe(window.id.c_str(),center-normal*depth,normal,2*depth,(window.flags&GF_BLOCK_BULLETS)!=0);
+            }
+        }
+        for(const auto& pane:g.colliders)if(pane.mat==MAT_WHITE&&(pane.flags&CF_NO_VISION)) {
+            const Vec3 size=pane.size(),center=pane.center();
+            const Vec3 normal=size.x<size.z?Vec3(1,0,0):Vec3(0,0,1);
+            if(std::min(size.x,size.z)>.1f)continue;
+            glass++;probe("authored glass",center+normal*.12f,-normal,.24f,!(pane.flags&CF_NO_BULLET));
+        }
+        char name[180];snprintf(name,sizeof name,"map %d %s: %d vehicles, %d manifest windows, %d glass panes, %d probes",map,mapDef(map).key,(int)cars.size(),(int)windows.size(),glass,probes);
+        check(g.ballisticWorld.ready()&&bad==0,name);
+        totalCars+=(int)cars.size();totalWindows+=(int)windows.size();totalGlass+=glass;
+    }
+    g_carAuditHook=std::move(savedCars);g_manifestAuditHook=std::move(savedManifest);
+    logLine("[ballistic-cover-test] audited %d maps, %d vehicles, %d manifest windows, %d glass panes",mapDefCount(),totalCars,totalWindows,totalGlass);
     g.smokes=savedSmoke;g.mapIndex=savedMap;g.buildLevel();
     logLine("[ballistic-cover-test] ---- %d failed ----",failures);
     return failures;

@@ -10,7 +10,7 @@
 
 int runGunshipTests(Game& g) {
     int pass=0,fail=0;auto ck=[&](const char* n,bool ok){(ok?pass:fail)++;logLine("[gunship] %s %s",ok?"PASS":"FAIL",n);};
-    auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
     auto floor=[&](){g.ballisticWorld.clear();g.colliders.clear();g.colliders.push_back({{-500,-2,-500},{500,0,500}});g.buildCollisionGrid();};
     auto ready=[&](int mode){g.pvpStop();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.clearGameplayInput();g.pvpStart(mode);floor();g.player.pos={0,0,0};g.player.vel={};g.player.onGround=true;g.spawnShield=0;if(auto* p=g.pvpm.find(g.pvpLocalId())){p->pos=g.player.pos;p->protectUntil=0;}g.throwTimer=g.meleeTimer=0;};
@@ -164,7 +164,7 @@ int runGunshipTests(Game& g) {
 
 int runGunshipNetTests(Game&) {
     int pass=0,fail=0;auto ck=[&](const char* n,bool ok){(ok?pass:fail)++;logLine("[gunshipnet] %s %s",ok?"PASS":"FAIL",n);};
-    auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),ally=std::make_unique<Game>();auto& h=*host;auto& c=*client;auto& a=*ally;
     auto cleanup=[&](){for(auto* g:{&h,&c,&a}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=ro;prog::g_profDirty=dirty;};
     for(auto* g:{&h,&c,&a}){g->mapIndex=worldWarMapId();g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->ballisticWorld.clear();g->colliders.clear();g->colliders.push_back({{-500,-2,-500},{500,0,500}});g->buildCollisionGrid();g->clearGameplayInput();}
@@ -237,6 +237,41 @@ int runGunshipNetTests(Game&) {
     advance(2.2f);c.gunshipLaunch();drain(200);ck("client sortie starts before disconnect test",c.gunshipActive());c.net.leave();drain(600);advance(.1f);
     ck("disconnect ends the abandoned aircraft control state",!h.gunshipOperator(cid)&&!a.gunshipOperator(cid)&&!c.gunshipActive());
     h.pvpStart(PVP_EVOLUTION);drain(700);ck("Gun Game match transition removes flights and disables C130",h.gunship.flights.empty()&&a.gunship.flights.empty()&&h.grenadeCount(GT_GUNSHIP)==0&&a.grenadeCount(GT_GUNSHIP)==0);
+    // A fresh match isolates remote kill attribution from the earlier self/team
+    // damage checks. The actual UDP PK event must survive the Armory weapon field.
+    h.pvpStart(PVP_WW2);drain(700);advance(2.2f);
+    // A mode change rebuilds client geometry. Restore this fixture's open test
+    // ground on every peer before placing the operator and strike target.
+    for(auto* g:{&h,&c,&a}){g->ballisticWorld.clear();g->colliders.clear();g->colliders.push_back({{-500,-2,-500},{500,0,500}});g->buildCollisionGrid();}
+    const int caller=a.net.myId();
+    h.player.pos={0,0,0};a.player.pos={25,0,0};publish();
+    h.spawnShield=0;a.throwTimer=a.meleeTimer=0;a.gunshipLaunch();drain(250);advance(GUNSHIP_LINK_TIME+.1f);
+    // Mark a recent injury so normal regeneration cannot undo the lethal setup
+    // during the four-second strike warning.
+    if(auto* target=h.pvpm.find(hid)){target->health=50;target->armor=0;target->lastDamage=0;target->protectUntil=0;h.pvpSyncVitals(hid);}
+    const auto beforeCredit=prog::g_prof;
+    const int beforeConfirmation=a.hfx.pvpKill.newest;
+    bool sent=false;
+    if(const auto* sortie=a.gunshipLocalFlight()) {
+        std::ostringstream fire;fire<<"GR "<<a.throwEpoch<<' '<<sortie->life<<' '<<++a.gunship.request<<" 1 "<<sortie->id<<" 0 0 0";
+        a.net.sendThrowable(fire.str(),true);sent=true;
+    }
+    drain(200);advance(AIR_WARNING+.2f);
+    const auto* creditedHost=h.pvpm.find(caller);const auto* creditedClient=a.pvpm.find(caller);
+    const int confirmed=a.hfx.pvpKill.newest;
+    logLine("[gunshipnet] remote credit sent=%d health=%.1f kills=%d/%d confirmation=%d/%d strikes=%u",
+            sent,h.player.health,creditedHost?creditedHost->kills:-1,creditedClient?creditedClient->kills:-1,confirmed,h.pvpKillSeq,(unsigned)h.air.strikes.size());
+    ck("remote C130 enemy kill replicates score and authoritative elimination feedback",
+       sent&&h.state==ST_DEAD&&creditedHost&&creditedHost->kills==1&&creditedClient&&creditedClient->kills==1&&
+       confirmed>beforeConfirmation&&confirmed==h.pvpKillSeq&&a.hfx.pvpKill.combo==1);
+    bool sameWeaponXp=true;for(int w=0;w<prog::WPN_MAX;w++)sameWeaponXp&=prog::g_prof.wxp[w]==beforeCredit.wxp[w];
+    ck("remote C130 kill grants player XP without attributing it to the held weapon",
+       confirmed>beforeConfirmation&&prog::g_prof.xp>beforeCredit.xp&&sameWeaponXp);
+    const long creditedXp=prog::g_prof.xp;
+    if(confirmed>beforeConfirmation)h.net.sendPvp(pvpEncodeKill(caller,hid,false,h.pvpm.epoch,confirmed,true,GUNSHIP_WEAPON),true);
+    drain(250);
+    ck("replayed C130 kill confirmation cannot duplicate feedback or progression",
+       confirmed>beforeConfirmation&&a.hfx.pvpKill.newest==confirmed&&a.hfx.pvpKill.combo==1&&prog::g_prof.xp==creditedXp);
     // The same transport and blast implementation must also work in real co-op.
     for(auto* g:{&h,&c,&a}){g->pvpStop();g->net.leave();g->gameMode=MODE_SURVIVAL;g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->player.pos={25,0,0};g->clearGameplayInput();}
     ck("co-op host binds the existing multiplayer transport",h.net.host(port,true,h.mapIndex,"GUNSHIP_COOP"));h.throwReset();

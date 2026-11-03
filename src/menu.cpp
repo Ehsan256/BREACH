@@ -245,6 +245,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     if (pauseCtx) {
         add(RID_RESUME, "RESUME", "", KIND_BUTTON);
         add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
+        add(RID_ARSENAL, "ARMORY", "CHANGES APPLY AT NEXT SPAWN", KIND_BUTTON);
         add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
         add(RID_TOMENU, "RETURN TO MAIN MENU", "", KIND_BUTTON);
         add(RID_QUITDESK, "QUIT TO DESKTOP", "", KIND_BUTTON);
@@ -258,7 +259,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
+            if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
+                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":loadout->name,KIND_BUTTON);
+            else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "", "", KIND_BUTTON);
@@ -275,7 +278,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && !net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
-            add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
+            if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
+                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":loadout->name,KIND_BUTTON);
+            else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_LANMODE, "LAN MODE", netMode == 0 ? "CO-OP VS BOTS" : "PVP VS PLAYERS", KIND_CHOICE);
             if(netMode!=0 && gameMode!=MODE_ZOMBIE && gameMode!=MODE_EXTRACTION) {
@@ -293,7 +298,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_PLAY, "PLAY", "", KIND_BUTTON);
             add(RID_EXTRACTION, "Extraction Mode", "", KIND_BUTTON);
             add(RID_WW2, "WORLD WAR 2", "", KIND_BUTTON);
-            add(RID_ARSENAL, "ARSENAL", "", KIND_BUTTON);
+            add(RID_ARSENAL, "ARMORY", "", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "", KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "", KIND_BUTTON);
             add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
@@ -364,6 +369,7 @@ void Game::menuAdjust(int id, int dir) {
             rehost();
             break;
         case RID_WEAPON:
+            if (armory::activeLoadout(prog::g_prof.inventory)) { menuNotice="ACTIVE LOADOUT CONTROLS YOUR WEAPONS - OPEN ARMORY"; menuNoticeT=4; break; }
             if (startWeapon >= 0 && !operatorCanUseWeapon(startWeapon,g_set.skin)) startWeapon=-1;
             if(dir>0) startWeapon=startWeapon<0 ? 0 : (startWeapon==signatureWeapon(g_set.skin)?-1:nextOperatorWeapon(startWeapon,1,g_set.skin));
             else startWeapon=startWeapon<0 ? signatureWeapon(g_set.skin) : (startWeapon==0?-1:nextOperatorWeapon(startWeapon,-1,g_set.skin));
@@ -447,7 +453,7 @@ void Game::menuActivate(int id) {
         return;
     }
     if (id == RID_CONFIRM_NO) {
-        int c = mu.confirm; mu.confirm = 0; mu.row = c == RID_RESTART ? 1 : (c == RID_TOMENU ? 3 : 4); mu.pageT = 0; mu.selY = -1;
+        int c = mu.confirm; mu.confirm = 0; mu.row = c == RID_RESTART ? 1 : (c == RID_TOMENU ? 4 : 5); mu.pageT = 0; mu.selY = -1;
         menuNoticeT = 0.0f;
         snd(SND_UI_CLICK, 0.5f);
         return;
@@ -469,8 +475,7 @@ void Game::menuActivate(int id) {
             snd(SND_UI_CLICK, 0.6f);
             break;
         case RID_ARSENAL:
-            mu.arsSel = g_set.primary >= 0 ? g_set.primary : 0;
-            menuGo(PG_ARSENAL);
+            armoryOpen(mu.page);
             snd(SND_UI_CLICK, 0.6f);
             break;
         case RID_PROFILE:
@@ -513,7 +518,7 @@ void Game::menuActivate(int id) {
             break;
         case RID_BACK:
             if (g_setDirty) settingsSave();
-            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 2; mu.pageT = 0; mu.selY = -1; mu.capturing = false; }
+            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 3; mu.pageT = 0; mu.selY = -1; mu.capturing = false; }
             else {
                 if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
                 int from = mu.page;
@@ -595,7 +600,7 @@ void Game::updatePause(float dt) {
 }
 
 void Game::menuFrame(float dt, bool pauseCtx) {
-    if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalFrame(dt); return; }
+    if (armoryVisible()) { arsenalFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyFrame(dt); return; }
     const float W = (float)width, H = (float)height;
@@ -762,7 +767,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         if (cur && cur->enabled && (enter || space)) {
             int id = cur->id;
             mu.flash = 0.22f; mu.flashY = L.py + mu.row * L.rh;
-            if (style == 1 && enter && id != RID_SKIN) menuActivate(id == RID_BACK ? RID_BACK : RID_DEPLOY);   // fast deploy like before
+            if (style == 1 && enter && id != RID_SKIN && id != RID_ARSENAL) menuActivate(id == RID_BACK ? RID_BACK : RID_DEPLOY);   // fast deploy like before
             else if (cur->kind == KIND_SLIDER || cur->kind == KIND_TEXT) {}
             else menuActivate(id);
             return;
@@ -817,7 +822,7 @@ void Game::drawMenu() { menuDraw(false); }
 void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
-    if (!pauseCtx && mu.page == PG_ARSENAL) { arsenalDraw(); return; }
+    if (armoryVisible()) { arsenalDraw(); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }
     const float W = (float)width, H = (float)height;
@@ -1050,7 +1055,7 @@ void Game::menuDraw(bool pauseCtx) {
         case RID_MULTI: desc = "HOST OR JOIN A LAN MATCH"; break;
         case RID_SETTINGS: desc = "CONTROLS, AUDIO, VIDEO AND GAMEPLAY OPTIONS"; break;
         case RID_PROFILE: desc = "LEVEL, STATS, CHALLENGES, CUSTOM CLASSES AND COSMETICS"; break;
-        case RID_ARSENAL: desc = "BROWSE THE TEN WEAPONS AND CHOOSE WHAT YOU DEPLOY WITH"; break;
+        case RID_ARSENAL: desc = "INSPECT WEAPONS AND SAVE BUILDS FOR YOUR NEXT DEPLOYMENT"; break;
         case RID_WW2: desc = "ALLIES VS AXIS - SIX PERIOD WEAPONS - SAINT-MARTIN 1944"; break;
         case RID_EXTRACTION: desc = "BLACKWATER QUARANTINE - SOLO OR LAN CO-OP HORROR CAMPAIGN"; break;
         case RID_QUIT: desc = "EXIT TO DESKTOP"; break;
@@ -1245,6 +1250,23 @@ void Game::drawFps() {
 // ------------------------------------------------------------------ input routing (window procedure)
 void Game::inputKey(int vk, bool down, bool repeat) {
     if (vk <= 0 || vk >= 256) return;
+    // Keyboard and controller use one Escape state machine; Armory owns back/cancel before resume.
+    if (vk==VK_ESCAPE && down && !repeat) {
+        if (armoryVisible()) { armoryBack(); return; }
+        if (pvpOn() && pvpm.over) { keys[vk]=true; pressed[vk]=true; return; }
+        if (state==ST_PLAY && upg.open) { upg.open=false; upg.autoOpened=false; clearGameplayInput(); return; }
+        if (state==ST_PLAY && wpnMenuOpen) { wpnMenuOpen=false; wpnMenuSticky=false; clearGameplayInput(); return; }
+        if (gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
+            net.leave(); netChoice=0; netAutoDeploy=false; state=ST_MENU; menuGo(0); captureMouse(false); clearGameplayInput(); return;
+        }
+        if (state==ST_PLAY) {
+            state=ST_PAUSE; mu.pausePage=0; mu.row=0; mu.capturing=false; mu.confirm=0; mu.selY=-1;
+            captureMouse(false); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
+        }
+        if (state==ST_PAUSE && mu.pausePage==0 && !mu.operatorChoosing && !mu.confirm) {
+            state=ST_PLAY; captureMouse(true); clearGameplayInput(); if (!mute) audio.play(SND_UI,.5f); return;
+        }
+    }
     keys[vk] = down;
     if (down && !repeat) pressed[vk] = true;
     if (vk == g_set.key[ACT_FIRE]) { mouseDown[0] = down; if (down && !repeat) mousePressed[0] = true; }
@@ -1440,87 +1462,4 @@ void Game::drawWeaponMenu() {
     drawWeaponPanel(px, py, pw, ph, wpnMenuSel, curWeapon, 1.0f, true);
     hud.text(fontSmall, px, py + ph + 10, 0.38f * us, Vec4(0.78f, 0.82f, 0.80f, 0.95f),
              "WHEEL / W S MOVE   CLICK OR ENTER EQUIP   RELEASE " + keyName(g_set.key[ACT_WEAPON_MENU]) + " EQUIPS   ESC CLOSES");
-}
-
-// ====================================================================================================
-//  Main-menu ARSENAL page
-// ====================================================================================================
-void Game::arsenalFrame(float dt) {
-    POINT pt;
-    if (GetCursorPos(&pt) && ScreenToClient(hwnd, &pt)) { mu.mx = (float)pt.x; mu.my = (float)pt.y; }
-    mu.pageT += dt;
-    mu.flash = std::max(0.0f, mu.flash - dt);
-    if (menuNoticeT > 0) menuNoticeT -= dt;
-    const float W = (float)width, H = (float)height;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
-    auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
-    float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
-    float px = (W - pw) * 0.5f, py = H * 0.20f;
-    WpLay L = wpLayout(px, py, pw, ph, false);
-    if(!operatorCanUseWeapon(mu.arsSel,g_set.skin)) mu.arsSel=signatureWeapon(g_set.skin);
-
-    int d = 0;
-    if (pressed[VK_DOWN] || pressed['S']) d = 1;
-    if (pressed[VK_UP] || pressed['W']) d = -1;
-    if (d) { mu.arsSel = nextOperatorWeapon(mu.arsSel,d,g_set.skin); snd(SND_UI_HOVER, 0.5f); }
-    for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) if (pressed[i < 9 ? '1' + i : '0']) { mu.arsSel = i; snd(SND_UI_HOVER, 0.5f); }
-
-    if(actPressed(ACT_SIGNATURE)) mu.arsSel=signatureWeapon(g_set.skin);
-    bool equip = pressed[VK_RETURN] || pressed[VK_SPACE];
-    float btnW = 260.0f * us, btnH = 44.0f * us, btnX = L.rx + (L.rw - btnW) * 0.5f, btnY = py + ph - btnH - 10.0f;
-    float rstW = 200.0f * us, rstX = px + L.listW - rstW, rstY = py + ph + 14.0f;
-    if (clicked) {
-        for (int row = 0; row <= STANDARD_WEAPON_COUNT; row++) {
-            int i=operatorWeaponRow(row,g_set.skin);
-            float ry = py + row * L.rowH;
-            if (mu.mx >= px && mu.mx < px + L.listW && mu.my >= ry && mu.my < ry + L.rowH) { mu.arsSel = i; snd(SND_UI_CLICK, 0.5f); }
-        }
-        if (mu.mx >= btnX && mu.mx < btnX + btnW && mu.my >= btnY && mu.my < btnY + btnH) equip = true;
-        if (mu.mx >= rstX && mu.mx < rstX + rstW && mu.my >= rstY && mu.my < rstY + 30.0f * us) pressed['R'] = true;
-    }
-    if (equip && operatorCanUseWeapon(mu.arsSel,g_set.skin)) {
-        g_set.primary = mu.arsSel; startWeapon = mu.arsSel; g_setDirty = true; settingsSave();
-        menuNotice = std::string("EQUIPPED: ") + WEAPONS[mu.arsSel].name + " - YOU DEPLOY WITH IT";
-        menuNoticeT = 3.0f; mu.flash = 0.22f;
-        snd(SND_UI_CLICK, 0.7f);
-    }
-    if (pressed['R']) {
-        g_set.primary = -1; startWeapon = -1; g_setDirty = true; settingsSave();
-        menuNotice = "DEPLOY WEAPON RESET TO THE DEFAULT"; menuNoticeT = 3.0f;
-        snd(SND_UI_CLICK, 0.5f);
-    }
-    if (pressed[VK_ESCAPE] || pressed[VK_BACK]) {
-        if (g_setDirty) settingsSave();
-        menuGo(PG_MAIN);
-        mu.row = 1;
-        snd(SND_UI_CLICK, 0.5f);
-    }
-}
-
-void Game::arsenalDraw() {
-    const float W = (float)width, H = (float)height, cx = W * 0.5f;
-    const float us = clampf(H / 900.0f, 0.7f, 1.5f);
-    float fade = clampf(mu.pageT / 0.22f, 0.0f, 1.0f);
-    fade = fade * fade * (3.0f - 2.0f * fade);
-    hud.rect(0, 0, W, H, Vec4(0.015f, 0.02f, 0.02f, 0.58f));
-    hud.rect(0, 0, W, 96, Vec4(0.01f, 0.01f, 0.01f, 0.40f));
-    hud.centered(fontBig, cx, H * 0.045f, 0.95f, Vec4(0.96f, 0.94f, 0.88f, fade), "ARSENAL");
-    hud.rect(cx - 60, std::max(H * 0.125f, H * 0.045f + 80.0f), 120, 2, Vec4(0.95f, 0.62f, 0.24f, 0.8f * fade));
-    float pw = std::min(W * 0.86f, 1100.0f * us), ph = std::min(H * 0.64f, 560.0f * us);
-    float px = (W - pw) * 0.5f, py = H * 0.20f;
-    WpLay L = wpLayout(px, py, pw, ph, false);
-    if(!operatorCanUseWeapon(mu.arsSel,g_set.skin)) mu.arsSel=signatureWeapon(g_set.skin);
-    drawWeaponPanel(px, py, pw, ph, mu.arsSel, g_set.primary, fade, false);
-    float btnW = 260.0f * us, btnH = 44.0f * us, btnX = L.rx + (L.rw - btnW) * 0.5f, btnY = py + ph - btnH - 10.0f;
-    bool isEq = g_set.primary == mu.arsSel;
-    bool hov = mu.mx >= btnX && mu.mx < btnX + btnW && mu.my >= btnY && mu.my < btnY + btnH;
-    Vec4 bc = isEq ? Vec4(0.30f, 0.62f, 0.34f, 0.9f) : (hov ? Vec4(0.98f, 0.70f, 0.26f, 0.95f) : Vec4(0.80f, 0.52f, 0.20f, 0.90f));
-    hud.rect(btnX, btnY, btnW, btnH, Vec4(bc.x, bc.y, bc.z, bc.w * fade));
-    hud.centered(fontSmall, btnX + btnW * 0.5f, btnY + (btnH - 30.0f * 0.62f * us) * 0.5f - 1, 0.62f * us, Vec4(0.06f, 0.05f, 0.04f, fade),
-                 isEq ? "EQUIPPED" : "EQUIP");
-    hud.text(fontSmall, px + L.listW - 200.0f * us, py + ph + 14.0f, 0.40f * us, Vec4(0.62f, 0.68f, 0.66f, fade),
-             std::string("R - DEFAULT") + (g_set.primary < 0 ? "  (ACTIVE)" : ""));
-    if (menuNoticeT > 0 && !menuNotice.empty())
-        hud.centered(fontSmall, cx, py + ph + 46.0f * us, 0.48f * us, Vec4(1.0f, 0.82f, 0.40f, 1), menuNotice);
-    hud.centered(fontSmall, cx, H * 0.915f, 0.40f * us, C_DIM2, "UP/DOWN OR CLICK SELECT     ENTER OR EQUIP BUTTON TAKES IT TO THE FIELD     R DEFAULT     ESC BACK");
 }

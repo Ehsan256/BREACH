@@ -202,6 +202,12 @@ void Game::extractionAmmoReset() {
         weapons[w].mag=std::min(a.total[w],EX_AMMO[w].loaded);
         weapons[w].reserve=a.total[w]-weapons[w].mag;
         weapons[w].grip=false; weapons[w].suppressor=false;
+        if(weapons[w].armoryConfigured) {
+            auto& config=weapons[w].configuration;
+            const auto stickers=config.stickers;
+            config=armory::fromLegacy(w,weapons[w].optic,false,false,config.skin,config.charm);
+            config.stickers=stickers; // Extraction retains appearance and sights, with its own fixed ammunition budget.
+        }
     }
     exAmmo.accounts[net.active()?net.myId():1]=a;
     g_upgLocal=UpgLevels();activePowerups.clear();

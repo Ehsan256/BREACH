@@ -17,6 +17,10 @@
 #include "traversal.h"
 #include "lobby.h"
 #include "progression.h"
+#include "armory.h"
+#include "armory_game.h"
+#include "armory_ui.h"
+#include "armory_preview.h"
 #include "extraction.h"
 #include "extraction_ammo.h"
 #include "extraction_life.h"
@@ -197,6 +201,8 @@ struct WeaponState {
     // Unknown / not allowed values fall back to the stock optic (weaponOpticOf), so an old or corrupt value can never crash.
     int  optic = -1;
     bool suppressor = false, grip = false;
+    armory::WeaponConfig configuration;
+    bool armoryConfigured = false; // Per-life snapshot; saved loadout edits do not change a live weapon.
 };
 
 // AI states of the enemy state machine (game_ai.cpp; the type hooks in enemy_types.cpp read them too)
@@ -512,6 +518,14 @@ bool netxVoiceTalking();
 int netxVoiceChannel();
 
 class Game {
+    friend struct ArmoryGameAccess;
+    friend struct ArmoryUiAccess;
+    friend struct ArmoryPreviewAccess;
+    friend struct ArmoryNetAccess;
+    friend int runArmoryGameTests(Game&);
+    friend int runArmoryNetTests(Game&);
+    friend int runArmoryPreviewTests(Game&);
+    friend int runArmoryIntegrationTests(Game&);
     friend int runWorldWarTests(Game&);
     friend int runAirSupportTests(Game&);
     friend int runAirSupportNetTests(Game&);
@@ -648,7 +662,7 @@ private:
     void extractionUpdate(float dt);
     void extractionEnemies(float dt);
     void extractionSpawn(int kind,const Vec3& at);
-    void extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit);
+    void extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit,int weapon=-1);
     void extractionHitTeam(const Vec3& at,float radius,float dmg,bool los=true);
     void extractionHazard(const Vec3& at,float radius,float damage,float delay,float life,int kind);
     void extractionGrant(unsigned mask);
@@ -907,6 +921,7 @@ private:
     void addFeed(const std::string& label, const Vec3& color);
     void spawnPickup(const Vec3& pos, int forceType = -1);
     void spawnSupplyDrop();
+    bool findSupplyPoint(const Vec3& from, Vec3& point, float radius = 14.0f);
     // --- enemy_types.cpp: soldier types, boss, zombie specials, power-ups
     void applyEnemyType(Enemy& e, int type);               // stats + scale for a freshly spawned soldier (RIFLEMAN = unchanged)
     int pickEnemyType();                                    // wave based type mix (survival only)
@@ -1138,13 +1153,20 @@ private:
     void  arsenalFrame(float dt);         // main-menu ARSENAL page
     void  arsenalDraw();
 public:
+    armory::UiState armoryUi;
+    ArmoryPreview armoryPreview;
+    int armoryMelee = 0;
+    bool armoryVisible() const;
+    void armoryOpen(int returnPage = 0);
+    void armoryBack();
+    void armoryFocusLost();
     friend struct ProgUi;                  // prog_ui.cpp
     friend struct ProgGameAccess;          // prog_game.cpp
     // profile / progression / cosmetics / spectate / killcam (prog_game.cpp, prog_ui.cpp, camo_gen.cpp)
     prog::Runtime prt;
     void  progInit(bool readOnly = false);     // load profile.dat (readOnly: tests / screenshots never write it), announce level / title to the lobby
     void  progSpawnApply();                    // deploy / respawn: apply the active class (zombie mode: secondary first)
-    void  progKill(bool head, bool pvp);       // XP for a kill by the held weapon (+ headshot bonus)
+    void  progKill(bool head, bool pvp, int weapon = -1); // Optional firing identity for delayed damage.
     void  progWaveClear();
     void  progObjective();
     void  progDeath();

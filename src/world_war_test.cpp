@@ -133,7 +133,9 @@ int runWorldWarNetTests(Game&){
     ck("actual village shooting lane found",found);if(!found){cleanup();return fail;}
     int hid=h.net.myId(),cid=c.net.myId();
     advance(2.1f);
-    float hp=h.player.health;c.net.hitPlayer(hid,100,false,false,W_GARAND);drain(180);c.net.hitPlayer(hid,100,false,false,0);drain(180);
+    c.player.pos=lane;h.player.pos=lane+Vec3(0,0,-6);c.player.yaw=0;c.player.pitch=0;
+    for(auto* g:{&h,&c}){g->player.vel={};g->netPushLocal();}drain(180);
+    float hp=h.player.health;c.net.hitPlayer(hid,20,false,false,W_GARAND);drain(180);c.net.hitPlayer(hid,20,false,false,0);drain(180);
     ck("host rejects wrong-faction and modern weapon reports over UDP",h.player.health==hp&&c.pvpm.find(hid)->health==hp);
     for(int w=W_GARAND;w<WEAPON_COUNT;w++){
         Game& shooter=w<W_KAR98?h:c;Game& victim=w<W_KAR98?c:h;

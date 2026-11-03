@@ -6,7 +6,10 @@
 #include "weapon_logic.h"
 #include "viewhand.h"
 #include "pvp_drone_model.h"
+#include "armory_preview.h"
+#include "armory_game.h"
 GLuint viewHandGloveTex();
+GLuint camoTextureId(int);
 
 #include <cmath>
 #include <cstdlib>
@@ -598,12 +601,11 @@ Pose evalTrack(const Track& tr, const ReloadState& r, int wi) {
     return out;
 }
 
-// Shell loading: hand goes to the loading port, then each 0.5 s cycle = pouch -> port (the shell is committed when it reaches the port).
-const float SHELL_CYC = 0.5f;
+// Shell loading uses the same per-reload cadence as its ammunition commits.
 bool shellCycle(const ReloadState& r, float& c) {
     float t0 = r.dur[RP_MAG_OUT], t1 = t0 + r.dur[RP_MAG_SWAP];
     if (r.t < t0 || r.t >= t1) return false;
-    c = (r.t - t0) / SHELL_CYC;
+    c = (r.t - t0) / std::max(r.shellTime,.001f);
     c -= std::floor(c);
     return true;
 }
@@ -703,15 +705,34 @@ HandPose leftFingerPose(int wi, const WeaponState& w, bool trackOn, float relax)
 
 } // namespace
 
+ArmorySockets armoryWeaponSockets(int w) {
+    w=clampInt(w,0,WEAPON_COUNT-1);
+    const Geo& g=geoFor(w);ArmorySockets s;
+    s.muzzle=g.muzzle;s.grip={0,-.035f,g.gripL.z};
+    // The mount is the receiver rail, not the top of the baked optic housing.
+    s.optic={0,.077f,-.46f};
+    if(w==0)s.optic={0,.092f,-.49f};
+    if(w==7)s.optic={0,.059f,-.30f};
+    if(w==1||w==9)s.optic={0,w==1?.0715f:.0935f,-.20f};
+    if(w==5)s.optic={0,.069f,-.40f};
+    if(w==8)s.optic={0,.085f,-.47f};
+    s.stockZ=w==7?-.19f:isSignatureWeapon(w)?-.38f:-.30f;
+    s.barrelZ=g.muzzle.z+(w==1||w==9?.10f:w==7?.17f:.28f);
+    s.charm={isSignatureWeapon(w)?-.061f:-.046f,-.012f,(w==1||w==9)?-.26f:w==7?-.36f:-.53f};
+    return s;
+}
+
 WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     wi=clampInt(wi,0,WEAPON_COUNT-1);
     const Geo& g=geoFor(wi);WorldWeaponPose out;
     WeaponState w;Pose p=restPose(wi);
+    if(state.armoryConfigured&&state.configuration.weapon==wi){w.configuration=state.configuration;w.armoryConfigured=true;}
     if((state.flags&WP_RELOAD)&&state.phase>RP_NONE) {
         w.mag=(state.flags&WP_EMPTY)?0:1;w.reserve=100;
-        reloadStart(w,wi);
+        auto config=state.armoryConfigured?w.configuration:armory::WeaponConfig();config.weapon=wi;
+        w.rl=weaponBuildReloadState(config,w.mag==0);w.reloading=true;
         if(reloadProfile(wi).shell&&state.shellCount>0){
-            w.rl.shellN=state.shellCount;w.rl.dur[RP_MAG_SWAP]=.5f*state.shellCount;
+            w.rl.shellN=state.shellCount;w.rl.dur[RP_MAG_SWAP]=w.rl.shellTime*state.shellCount;
             w.rl.total=0;for(float duration:w.rl.dur)w.rl.total+=duration;
         }
         w.rl.phase=state.phase;w.rl.empty=(state.flags&WP_EMPTY)!=0;
@@ -728,7 +749,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     out.gun=Mat4::translation(Vec3(p.v[GPX],p.v[GPY],p.v[GPZ]))*
         Mat4::rotationX(p.v[GRX])*Mat4::rotationY(p.v[GRY])*Mat4::rotationZ(p.v[GRZ])*Mat4::translation(-grip+Vec3(0,-.05f,0));
     out.right=out.gun.transformPoint(grip);out.left=out.gun.transformPoint({p.v[HPX],p.v[HPY],p.v[HPZ]});
-    out.muzzle=out.gun.transformPoint(g.muzzle);
+    out.muzzle=out.gun.transformPoint(state.armoryConfigured&&state.configuration.weapon==wi?armoryMuzzle(state.configuration):g.muzzle);
     int mode=magMode(wi,w);out.drawMagazine=g.hasMag&&mode!=MM_HIDDEN;
     Mat4 seat=Mat4::translation(g.seat)*Mat4::rotationX(g.seatTilt);
     Mat4 link=g.roundsMag?Mat4():rigidInv(handMat(g.grabP,g.grabR))*seat;
@@ -849,7 +870,7 @@ void Game::startReload() {
     if (state != ST_PLAY) return;
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
         const WeaponDef& d = WEAPONS[curWeapon];
-        if ((d.kind == 0 || d.kind == 2) && d.magSize > 0 && !w.reloading && w.mag < d.magSize && w.reserve > 0) queuePush(actQueue, QA_RELOAD);
+        if ((d.kind == 0 || d.kind == 2) && d.magSize > 0 && !w.reloading && w.mag < weaponMagSize(w,curWeapon) && w.reserve > 0) queuePush(actQueue, QA_RELOAD);
         return;
     }
     int ev = reloadStart(w, curWeapon);
@@ -974,10 +995,16 @@ void Game::drawDroppedMags() {
 void Game::updateViewmodel(float dtIn) {
     float dt = clampf(dtIn, 0.0f, 0.05f);
     const int wi = curWeapon;
-    const WeaponDef& def = WEAPONS[wi];
+    const WeaponDef def = armoryWeaponDef(weapons[wi],wi);
     WeaponState& w = weapons[wi];
     const Geo& geo = geoFor(wi);
     Tune tune = tuneFor(wi);
+    const auto appearance=armoryAppearance(w,wi);
+    const auto* optic=armory::attachmentDef(appearance.attachments[armory::OPTIC]);
+    if(optic&&optic->optic!=weaponStockOptic(wi)) {
+        ArmorySockets sockets=armoryWeaponSockets(wi);
+        tune.ads.y=-(optic->optic==OPT_IRON?sockets.optic.y:sockets.optic.y+.044f)*tune.scale;
+    }
     {   // MW4_VMTUNE="dx,dy,dz,scaleMul": global hip-pose experiment for composing the framing (screenshots only)
         static float tv[4] = {0, 0, 0, 1}; static bool tin = false;
         if (!tin) { tin = true; const char* e = getenv("MW4_VMTUNE"); if (e) sscanf(e, "%f,%f,%f,%f", &tv[0], &tv[1], &tv[2], &tv[3]); }
@@ -1453,11 +1480,7 @@ void Game::updateViewmodel(float dtIn) {
         }
     }
 
-    {   // a suppressor moves the muzzle out by the can length (flash / tracer start there)
-        Vec3 mz = geo.muzzle;
-        if (w.suppressor && weaponCanSuppress(wi)) mz.z -= SUPPRESSOR_CAN_LEN;
-        vm.muzzleV = vm.model.transformPoint(mz);
-    }
+    vm.muzzleV = vm.model.transformPoint(armoryMuzzle(appearance));
     vm.ejectV = vm.model.transformPoint(geo.eject);
     vm.poseValid = true;
 
@@ -1474,6 +1497,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (!vm.extrasBuilt) buildViewmodelExtras();
     if (!vm.poseValid) updateViewmodel(0.0f);
     const int wi = curWeapon;
+    const armory::WeaponConfig appearance=armoryAppearance(weapons[wi],wi);
     const WeaponDef& def = WEAPONS[wi];
     const Geo& geo = geoFor(wi);
     // debug orbit view (MW4_VMVIEW): everything is re-posed around the gun's middle
@@ -1526,12 +1550,13 @@ void Game::drawViewmodel(const Mat4& proj) {
     GLuint pistolMagTex = vmTex[VMM_BLACK]->id, pistolMagN = gunNormal[VMM_BLACK]; float pistolMagRough = vmRough[VMM_BLACK];
     vmShader.set1f("uMetal", 0.0f);
     const Mesh* meshes = vmGun[wi];
-    Texture camoTex; camoTex.id = isWorldWarWeapon(wi)?0:progCamoTexture(wi);       // selected weapon camo (camo_gen.cpp), replaces the metal textures
+    Texture camoTex; camoTex.id = isWorldWarWeapon(wi)?0:camoTextureId(appearance.skin);
     if (camoTex.id) for (int i = 0; i < 3; i++) vmTex[i] = &camoTex;
     const Vec3 gunTint(1, 1, 1);   // guns never change colour (upgrades included)
     static const bool hideGun = getenv("MW4_VMHIDE") && strstr(getenv("MW4_VMHIDE"), "gun");      // debug: gloves only
     for (int i = 0; i < VMM_COUNT; i++) {
         if (!meshes[i].indexCount || (hideGun && i < 3)) continue;
+        if(i<3){drawArmoryWeaponPart(*this,vmShader,model,appearance,i);continue;}
         vmShader.set3f("uBaseColor", i < 3 ? gunTint : Vec3(1, 1, 1));       // metal/wood parts only, hands and sleeves keep their colour
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, vmTex[i]->id);
@@ -1548,6 +1573,9 @@ void Game::drawViewmodel(const Mat4& proj) {
     for (int i = 0; i < VMM_COUNT; i++) if (meshes[i].indexCount) gunMeshOk = true;
     auto drawPart = [&](const Mesh& mesh, const Mat4& m, GLuint tex, float rough, GLuint nrm = 0) {
         if (!mesh.indexCount) return;
+        if(&mesh==&vmExtra[wi]){drawArmoryWeaponPart(*this,vmShader,m,appearance,4);return;}
+        if(&mesh==&vmMag[wi]){drawArmoryWeaponPart(*this,vmShader,m,appearance,3);return;}
+        if(&mesh==&vmBastionCover){drawArmoryWeaponPart(*this,vmShader,m,appearance,5);return;}
         vmShader.setMat4("uModel", m);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, tex);
@@ -1610,7 +1638,6 @@ void Game::drawViewmodel(const Mat4& proj) {
         pvpDrawDroneModel(vmShader,DV*g_droneM,gameTime*(pvpDroneLaunchT>0?136.f:17.f),1.15f);
         vmShader.set1i("uUseTex",1);
     }
-    drawAttachments(model);              // rail optic / suppressor can (WeaponState attachments)
     vmShader.set3f("uBaseColor", gunTint);
     vmShader.set1f("uMetal", isWorldWarWeapon(wi)?slotMetal[VMM_BLACK]:0.0f);
     if (vm.drawMag) drawPart(vmMag[wi], magM, pistolMagTex, pistolMagRough, pistolMagN);
@@ -1672,7 +1699,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     }
     vmShader.set1f("uMetal", 0.0f);
     const Mesh& opticGlass = isSignatureWeapon(wi) ? vmSignatureGlass[wi-W_SPECTRE] : (wi == 0 ? vmM4Glass : vmExtra[7]);
-    if ((wi == 0 || wi == 7 || isSignatureWeapon(wi)) && opticGlass.indexCount) {
+    if ((wi == 0 || wi == 7 || isSignatureWeapon(wi)) && opticGlass.indexCount && armory::resolve(appearance).optic==weaponStockOptic(wi)) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
         GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -1680,7 +1707,8 @@ void Game::drawViewmodel(const Mat4& proj) {
         glDisable(GL_CULL_FACE);
         glDepthMask(GL_FALSE);
         vmShader.set1i("uGlass", 1);
-        drawPart(opticGlass, model, texWhite.id, .05f);
+        // MP7's glass is stored in vmExtra[7], so bypass the opaque action dispatch.
+        vmShader.setMat4("uModel",model);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texWhite.id);opticGlass.draw();
         vmShader.set1i("uGlass", 0);
         glDepthMask(GL_TRUE);
         if (wasCull) glEnable(GL_CULL_FACE);
@@ -1695,8 +1723,7 @@ void Game::drawViewmodel(const Mat4& proj) {
 // ====================================================================================================
 
 float Game::adsDuration(int w) const {
-    const float gripK = (weapons[w].grip && weaponCanGrip(w)) ? 1.15f : 1.0f;     // foregrip: +15 % ADS time
-    return gripK * adsDurationBase(w);
+    return weaponAdsDuration(weapons[w],w);
 }
 
 float Game::adsDurationBase(int w) const {
@@ -1720,7 +1747,7 @@ float Game::sensScale() const {
 
 // called from updateWeapons after `aiming` has been decided (aiming keeps its old meaning: RMB held and allowed)
 void Game::updateAds(float dt) {
-    const WeaponDef& def = WEAPONS[curWeapon];
+    const WeaponDef def = armoryWeaponDef(weapons[curWeapon],curWeapon);
     WeaponState& w = weapons[curWeapon];
     if (vm.rechamberT > 0.0f) vm.rechamberT = std::max(0.0f, vm.rechamberT - dt);
 
@@ -1815,7 +1842,7 @@ void Game::drawAdsOverlay() {
         hud.rectTex(cx - 9, cy - 9, 18, 18, 0, 0, 1, 1, Vec4(1.0f, 0.18f, 0.12f, 0.95f * a));
     }
     // The M4 reticle sits inside its physical ocular; the receiver and optic remain visible.
-    if (curWeapon == 0 && adsE > .90f && scopeFade < .01f) {
+    if (opticNow()==OPT_ACOG && adsE > .90f && scopeFade < .01f) {
         float alpha=adsCurve((adsE-.90f)/.10f), r=H*.010f;
         Vec4 red(1,.13f,.08f,alpha*.95f), ink(.025f,.025f,.025f,alpha*.8f);
         hud.line(cx,cy,cx-r,cy+r,1.7f,red);
@@ -1900,6 +1927,7 @@ void Game::cycleOptic() {
         return;
     }
     if (!weaponOpticMask(curWeapon)) { addFeed("NO OPTIC RAIL ON THIS WEAPON", Vec3(0.9f, 0.7f, 0.4f)); return; }
+    if(w.armoryConfigured){addFeed("EDIT BUILD IN ARMORY / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     int nx = weaponNextOptic(curWeapon, opticNow());
     w.optic = nx;
     static const char* N[OPT_COUNT] = {"IRON SIGHTS", "RED DOT", "ACOG 2.4X", "SCOPE"};
@@ -1909,6 +1937,7 @@ void Game::cycleOptic() {
 
 void Game::toggleSuppressor() {
     if (pvpEvolutionOn()) return;
+    if(weapons[curWeapon].armoryConfigured){addFeed("EDIT BUILD IN ARMORY / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     if(curWeapon==W_SPECTRE) { addFeed("INTEGRAL SUPPRESSOR - ALWAYS QUIET",Vec3(.75f,.9f,1)); return; }
     WeaponState& w = weapons[curWeapon];
@@ -1921,6 +1950,7 @@ void Game::toggleSuppressor() {
 
 void Game::toggleGrip() {
     if (pvpEvolutionOn()) return;
+    if(weapons[curWeapon].armoryConfigured){addFeed("EDIT BUILD IN ARMORY / APPLIES NEXT SPAWN",{.9f,.75f,.45f});return;}
     if(gameMode==MODE_EXTRACTION) {addFeed("FIELD LOADOUT / ATTACHMENTS LOCKED",{.8f,.75f,.5f});return;}
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || WEAPONS[curWeapon].kind != 0 || w.reloading || w.switchTimer > 0.0f) return;
@@ -1934,22 +1964,24 @@ void Game::toggleGrip() {
 void Game::buildAttachmentMeshes() {
     if (vm.attBuilt) return;
     vm.attBuilt = true;
-    const Vec3 dark(0.09f, 0.09f, 0.10f), glass(0.20f, 0.30f, 0.34f), metal(0.20f, 0.21f, 0.22f);
-    {   // red dot: a low hooded housing on a short riser (open front = nothing in the way of the sight picture)
-        MeshBuilder b;
-        b.addRoundedBox(Vec3(0, 0.012f, 0), Vec3(0.034f, 0.024f, 0.070f), 0.004f, dark, 3);
-        b.addRoundedBox(Vec3(0, 0.040f, 0.022f), Vec3(0.036f, 0.034f, 0.028f), 0.004f, dark, 3);
-        b.addBox(Vec3(0, 0.040f, -0.018f), Vec3(0.004f, 0.034f, 0.004f), dark);
-        b.addBox(Vec3(0, 0.044f, -0.0185f), Vec3(0.026f, 0.030f, 0.0015f), glass);
-        vm.attOptic[0] = b.build();
+    const Vec3 dark(.16f,.18f,.20f), metal(.32f,.35f,.38f);
+    for(int optic=0;optic<2;optic++) {
+        MeshBuilder b,housing;
+        b.addRoundedBox({0,.010f,0},{.036f,.020f,optic?.10f:.065f},.004f,dark,3);
+        const float r=optic?.030f:.025f,z0=optic?-.083f:-.040f,z1=optic?.060f:.032f;
+        // Open annular housing: the centre stays genuinely transparent through ADS.
+        housing.addLathe({{r,z0},{r,z1},{r-.005f,z1},{r-.005f,z0},{r,z0}},32,dark,Vec3(),false,.10f);
+        for(auto v:housing.vertices){v.pos={v.pos.x,.044f-v.pos.z,v.pos.y};v.normal={v.normal.x,-v.normal.z,v.normal.y};b.vertices.push_back(v);}
+        uint32_t base=(uint32_t)b.vertices.size()-(uint32_t)housing.vertices.size();
+        for(auto index:housing.indices)b.indices.push_back(base+index);
+        b.addRoundedBox({r+.006f,.044f,-.008f},{.016f,.019f,.024f},.004f,metal,3);
+        vm.attOptic[optic]=b.build();
     }
-    {   // ACOG-style: a longer prism body with an objective tube
+    {   // Folding rear iron, used when a baked optical sight is removed.
         MeshBuilder b;
-        b.addRoundedBox(Vec3(0, 0.014f, 0), Vec3(0.036f, 0.028f, 0.090f), 0.004f, dark, 3);
-        b.addRoundedBox(Vec3(0, 0.046f, 0), Vec3(0.044f, 0.040f, 0.130f), 0.008f, dark, 3);
-        b.addCapsule(Vec3(0, 0.046f, -0.062f), Vec3(0, 0.046f, -0.082f), 0.019f, 12, metal);
-        b.addBox(Vec3(0, 0.046f, -0.1015f), Vec3(0.030f, 0.030f, 0.002f), glass);
-        vm.attOptic[1] = b.build();
+        b.addBox({0,.003f,0},{.034f,.006f,.018f},metal);
+        for(int side:{-1,1})b.addBox({side*.011f,.010f,0},{.007f,.016f,.007f},dark);
+        vm.attOptic[2]=b.build();
     }
     {   // suppressor can: a capsule from the muzzle forward (-Z)
         MeshBuilder b;
@@ -1961,14 +1993,7 @@ void Game::buildAttachmentMeshes() {
         vm.attMuzzleP[w] = geoFor(w).muzzle;
         vm.attGripP[w]=Vec3(0,-.035f,geoFor(w).gripL.z);
         if (!weaponOpticMask(w) && !weaponCanSuppress(w)) continue;
-        MeshBuilder mb[VMM_COUNT];
-        buildWeaponModel(w, mb);
-        float sightZ = geoFor(w).muzzle.z * 0.42f, top = -1e9f;
-        for (int k = 0; k < 3; k++)
-            for (const Vertex& v : mb[k].vertices)
-                if (std::fabs(v.pos.x) < 0.035f && std::fabs(v.pos.z - sightZ) < 0.06f && v.pos.y > top) top = v.pos.y;
-        if (top < -1e8f) continue;
-        vm.attMountP[w] = Vec3(0.0f, top - 0.004f, sightZ);
+        vm.attMountP[w] = armoryWeaponSockets(w).optic;
         vm.attOk[w] = true;
     }
     {

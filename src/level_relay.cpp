@@ -62,7 +62,7 @@ struct Builder {
     }
     GeoItem* window(const std::string& id, float x, float z, bool alongX, float w, float sill, float h, V3 col) {
         GeoItem* g = mk(id, GC_WINDOW, GK_WINDOW, V3(x, sill, z), alongX ? 0.0f : 90.0f, V3(w, h, 0.4f), MAT_WHITE, col);
-        g->flags = 0;      // open frame: pane is decoration, the sill/lintel are in the wall openings
+        g->flags = 0;      // open frame; the sill/lintel are in the wall openings
         return g;
     }
 };

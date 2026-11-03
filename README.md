@@ -62,7 +62,7 @@ Headless, no window, no GPU needed:
     Breach.exe --ww2-test --mute          # WWII loadouts, faction restrictions, weapons, map and round lifecycle
     Breach.exe --ww2-nettest --mute       # real loopback UDP combat with all six WWII weapons
     Breach.exe --native-polish-test --mute # mesh/material audit, portrait mapping and mode regressions
-    Breach.exe --experience-test --mute  # held weapons, handling snapshots, Practice, hold objectives and offline bots
+    Breach.exe --experience-test --mute  # held weapons, Practice, field contracts, all-map supply placement and offline bots
     Breach.exe --ballistic-cover-test --mute # visible cover, railing gaps, rotated props, glass/fences and water
     Breach.exe --katana-dash-test --mute # power cleave, stamina, cooldown, cover and physical dash
 
@@ -88,7 +88,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 20 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 21 (`src/net.h`). A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
@@ -109,7 +109,7 @@ Blackwater rescue rules, controls and configurable medical supplies: [rescue and
 
 ## OpenGL quality audit
 
-The native quality pass validates all 23 maps and writes `build/map-material-audit.csv`
+The native quality pass validates all 24 registered maps and writes `build/map-material-audit.csv`
 from `--native-polish-test` (also included in `--alltests`). The report covers every
 world material group: finite positions/normals/UVs, valid indices, nondegenerate
 triangles, matching face winding, and noncollapsed UVs. Spawn reachability and
@@ -148,9 +148,23 @@ See [combat balance](docs/combat-balance.md) for further mode-specific prioritie
 - Offline Deathmatch setup offers **OFFLINE BOTS (0–7)**. Bots share the match's
   health, armor, respawn, protection and score rules, and pursue mode objectives.
   LAN games retain the human roster.
-- Every third solo Survival/Zombie wave beginning with wave 2 may offer a reachable
-  optional supply point. Hold it uncontested for 12 seconds for +150 and resupply.
-  Ignoring it never stops wave progression; it expires when the wave clears.
+- **Field contracts** rotate every third solo Survival/Zombie wave, starting at wave 2:
+  - **Hold Supply** (waves 2, 8, ...): stay within 3 m for 12 uncontested seconds;
+    earn **+150**, ammunition and up to 15 health. Hold progress survives retreating.
+  - **Scavenger Run** (waves 5, 11, ...): recover three marked caches in sequence by
+    standing within 1.5 m for 0.75 uninterrupted seconds each. Finish for **+250**,
+    ammunition, up to 15 health and 25 armor, capped at normal limits.
+  - Nearby enemies in the same room contest recovery. Walls and separate floors
+    prevent remote captures or contests. Field cases, direction/distance labels,
+    a countdown and a progress bar identify the current objective; **F2** explains it.
+  - Contracts expire after 60 seconds or on wave clear and never delay the next wave.
+    Locations are clearance/hazard checked and connected by complete navigation routes;
+    cramped areas fall back to a hold contract when three distinct stops cannot fit.
+
+Supply drops now use each map's actual bounds, reachable floor heights and nearby
+positions, including Dust II's distant A/B sites. Offline grenades sweep against
+imported walls instead of passing through them. Spent casings settle on elevated
+floors rather than falling through any floor above 3 m.
 
 New function-key shortcuts defer to custom gameplay bindings. Existing Settings
 provide HUD scale/opacity, camera-effects strength, crosshair options, remapping and
@@ -163,12 +177,50 @@ rounded/rotated prop corners are shootable; actual posts, walls and vehicle bodi
 remain solid. Authored shoot-through panes/fences and water surfaces retain their
 policies. Movement and navigation continue to use their physical hulls.
 
+Civilian vehicles have real side-window and windscreen apertures, including
+wrecks, while roofs, pillars, bodywork, and APC armour remain solid. Open-frame
+building windows reveal their interiors. The Street pickup sits fully on the
+road; Blackwater's truck growth follows the vehicle's rotation and clears its cab.
+
+Latest-main map-only validation: **20/20 suites**, **140/140 ballistic checks**,
+and **304/304 map checks**, covering all **25 maps**, including WWII. Logs are in
+`C:\Users\CNE\mw4-openings-current-worktree\build_openings_current`.
+The separate Old Quarter 68.3 m sightline check is a reproduced pre-existing issue.
+
+## Armory and Gunsmith
+
+Open **ARMORY** from the main or pause menu. Browse eight categories, inspect
+the actual weapon model, configure seven attachment slots, and select independent
+skins and charms. Save the draft as a primary or secondary, then activate its
+named loadout. Three initial slots expand to twelve; existing XP and legacy
+classes migrate with a version-1 profile backup.
+
+Changes apply at deployment/respawn. WWII faction arsenals, Evolution's ladder,
+and Extraction's supply rules retain precedence. Multiplayer requires protocol
+**20** on every peer.
+
+Controls, source architecture, persistence, extension instructions, and feature
+limitations: [docs/armory.md](docs/armory.md).
+
+Armory validation: **21/21 regression suites**, **477 focused Armory checks**,
+and **27 visually reviewed GPU captures** at 1280x720, 1920x1080, and 1024x768.
+The integrated build also passes all 25 maps and 140 ballistic-cover checks.
+All **nine dedicated network suites** passed on the final linked build.
+The verified runtime is installed in `C:\Users\CNE\mw4-opengl-improvements\build`;
+binary-backup and checksum details are in the Armory documentation.
+
 For a direct launch, use `Breach.exe --play --mode 2` for Practice, or
 `Breach.exe --play --mode 1 --map 8` for an offline competitive match.
 
-Current experience build validation: **18/18 regression suites**, **274/274 map
-checks**, and **40/40 real loopback PvP network checks** passed. Focused coverage
-includes 19 visible-cover checks, 33 katana gameplay checks, 25 katana network
-checks and integrated bot objectives. The three five-minute zombie stress runs
-finished with no frozen walkers. Physical two-PC LAN and human balance playtests
-remain outside this automated validation.
+Map/contract pass validation: **18/18 regression suites**, **280/280 map checks**,
+**29/29 focused Dust II checks** and **47/47 contract/supply checks** passed. The
+three new Dust II regressions failed against the original implementation first.
+Supply placement was checked across all 24 registered maps. Logs are in
+`build_contracts_checks/{alltests,maptest}.log`; contract HUD/case renders at
+1280x720 and 1920x1080 are in `build_contracts_verify/`. Screenshot captures used
+an isolated Win32 desktop, without opening game windows on the user's desktop.
+
+Earlier network validation recorded 40/40 real loopback PvP checks and three
+five-minute zombie stress runs with no frozen walkers. Those runs were not
+repeated for this pass; physical two-PC LAN and human balance playtests remain
+outside this automated validation.

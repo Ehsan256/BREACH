@@ -1,5 +1,6 @@
 #include "game.h"
 #include "weapon_logic.h"
+#include "armory_game.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,18 +26,19 @@ const ReloadProfile PROF_THUNDER = {0.26f, 0.30f, 0.28f, 0.16f, 0.42f, false, 0.
 const ReloadProfile PROF_SANDSTORM = {0.24f, 0.30f, 0.26f, 0.20f, 0.48f, false, 0.22f, 0.62f, 0.50f, false, 0};
 const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
 
-float baseTime(int wi) { return WEAPONS[wi].reloadTime * upgReloadMul(wi); }       // upgrade.cpp: level shortens the reload
-
-void computeDurations(ReloadState& r, int wi, int mag = 0, int reserve = 1 << 20) {
+void computeDurations(ReloadState& r, int wi, int capacity, float scale, float chargeScale,
+                      int mag = 0, int reserve = 1 << 20) {
     const ReloadProfile& p = reloadProfile(wi);
-    float T = baseTime(wi);
+    const float T = WEAPONS[wi].reloadTime * scale;
+    r.capacity = capacity;
+    r.shellTime = SHELL_TIME * scale;
     for (int i = 0; i < RP_COUNT; i++) r.dur[i] = 0;
     if (p.shell) {
-        r.shellN = std::max(1, std::min(upgMagSize(wi) - mag, reserve));
-        r.dur[RP_MAG_OUT] = SHELL_OPEN;
-        r.dur[RP_MAG_SWAP] = r.shellN * SHELL_TIME;
-        r.dur[RP_CHARGE] = r.empty ? p.charge : 0.0f;
-        r.dur[RP_RETURN] = SHELL_RET;
+        r.shellN = std::max(1, std::min(r.capacity - mag, reserve));
+        r.dur[RP_MAG_OUT] = SHELL_OPEN * scale;
+        r.dur[RP_MAG_SWAP] = r.shellN * r.shellTime;
+        r.dur[RP_CHARGE] = r.empty ? p.charge * scale : 0.0f;
+        r.dur[RP_RETURN] = SHELL_RET * scale;
         r.total = 0;
         for (int i = RP_MAG_OUT; i <= RP_RETURN; i++) r.total += r.dur[i];
         return;
@@ -46,7 +48,7 @@ void computeDurations(ReloadState& r, int wi, int mag = 0, int reserve = 1 << 20
     r.dur[RP_MAG_IN]   = p.in * T;
     r.dur[RP_RETURN]   = p.ret * T;
     if (p.chargeAlways) r.dur[RP_CHARGE] = p.charge * T;
-    else if (r.empty)   r.dur[RP_CHARGE] = p.charge;
+    else if (r.empty)   r.dur[RP_CHARGE] = p.charge * chargeScale;
     r.total = 0;
     for (int i = RP_MAG_OUT; i <= RP_RETURN; i++) r.total += r.dur[i];
 }
@@ -84,8 +86,8 @@ int collectEvents(WeaponState& w, int wi) {
     if (p.shell) {
         // one shell at a time: each is committed (ammo +1) when it is pushed in; COMMIT = the last one
         float t0 = r.dur[RP_MAG_OUT];
-        while (r.shellDone < r.shellN && r.t >= t0 + (r.shellDone + 1) * SHELL_TIME - 1e-5f) {
-            if (!r.dbgFrozen && w.reserve > 0 && w.mag < upgMagSize(wi)) { w.mag++; w.reserve--; }
+        while (r.shellDone < r.shellN && r.t >= t0 + (r.shellDone + 1) * r.shellTime - 1e-5f) {
+            if (!r.dbgFrozen && w.reserve > 0 && w.mag < r.capacity) { w.mag++; w.reserve--; }
             r.shellDone++;
             ev |= RE_SHELL;
         }
@@ -101,7 +103,7 @@ int collectEvents(WeaponState& w, int wi) {
         ev |= RE_COMMIT;
         if (!r.dbgFrozen && !r.committed) {
             // ---- the ONE place where ammo changes ----
-            int need = upgMagSize(wi) - w.mag;
+            int need = r.capacity - w.mag;
             int take = std::max(0, std::min(need, w.reserve));
             w.mag += take;
             w.reserve -= take;
@@ -114,6 +116,20 @@ int collectEvents(WeaponState& w, int wi) {
 }
 
 } // namespace
+
+ReloadState weaponBuildReloadState(const armory::WeaponConfig& config, bool empty) {
+    const auto stats = armory::resolve(config);
+    if (stats.magazine <= 0) return {};
+    const float scale = stats.reload / WEAPONS[stats.weapon].reloadTime;
+    ReloadState r;
+    r.empty = empty;
+    computeDurations(r, stats.weapon, stats.magazine, scale, scale, empty ? 0 : 1);
+    r.phase = RP_MAG_OUT;
+    return r;
+}
+float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) {
+    return weaponBuildReloadState(config, empty).total;
+}
 
 const ReloadProfile& reloadProfile(int wi) {
     switch (wi) {
@@ -147,10 +163,11 @@ int reloadStart(WeaponState& w, int wi) {
     if (wi < 0 || wi >= WEAPON_COUNT) return 0;
     const WeaponDef& d = WEAPONS[wi];
     if ((d.kind != 0 && d.kind != 2) || d.magSize <= 0) return 0;
-    if (w.reloading || w.mag >= upgMagSize(wi) || w.reserve <= 0) return 0;
+    if (w.reloading || w.mag >= weaponMagSize(w, wi) || w.reserve <= 0) return 0;
     w.rl = ReloadState();
     w.rl.empty = (w.mag <= 0);
-    computeDurations(w.rl, wi, w.mag, w.reserve);
+    const float buildScale = armoryWeaponDef(w, wi).reloadTime / d.reloadTime;
+    computeDurations(w.rl, wi, weaponMagSize(w, wi), weaponReloadScale(w, wi), buildScale, w.mag, w.reserve);
     w.rl.phase = RP_MAG_OUT;
     w.reloading = true;
     w.reloadTimer = w.rl.total;
@@ -187,7 +204,8 @@ void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
     w.rl = ReloadState();
     w.rl.empty = empty;
     w.rl.dbgFrozen = true;
-    computeDurations(w.rl, wi);
+    const float buildScale = armoryWeaponDef(w, wi).reloadTime / WEAPONS[wi].reloadTime;
+    computeDurations(w.rl, wi, weaponMagSize(w, wi), weaponReloadScale(w, wi), buildScale);
     w.rl.t = std::min(std::max(f, 0.0f), 0.9999f) * w.rl.total;
     w.rl.phase = phaseAt(w.rl, w.rl.t);
     w.reloading = true;

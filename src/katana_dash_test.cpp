@@ -95,7 +95,11 @@ int runKatanaDashTests(Game&) {
         g.ex=ExtractionState();g.exLife=ExLifeState();
         for(int id:{1,2}){g.exLife.slots[id].present=true;g.exLife.slots[id].status=XL_ACTIVE;}
     };
-    auto reportBot=[&](int id,float damage,bool cleave){Net::EvHitBot hit;hit.bot=id;hit.shooter=2;hit.dmg=damage;hit.head=false;hit.cleave=cleave;g.net.evHitBots.push_back(hit);g.netHandleEvents();};
+    auto reportBot=[&](int id,float damage,bool cleave){
+        Net::EvHitBot hit;hit.bot=id;hit.shooter=2;hit.dmg=damage;hit.head=false;hit.cleave=cleave;
+        hit.weapon=4;hit.armoryConfig.weapon=4;hit.epoch=g.net.pvpEpoch;hit.life=g.net.findById(2)->pvpLife;
+        g.net.evHitBots.push_back(hit);g.netHandleEvents();
+    };
     fresh();remoteHost(MODE_EXTRACTION);enemy({0,0,-2},71);g.enemies.back().creature=XC_STALKER;
     reportBot(71,220,true);
     check(std::fabs(g.enemies[0].health-780)<.01f,"Extraction host applies the client's explicit power cleave at the full 220 damage");

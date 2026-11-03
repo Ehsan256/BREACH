@@ -34,6 +34,8 @@ struct ReloadState {
     bool  dbgFrozen = false;       // viewmodel debug freeze (never touches ammo)
     int   fired = 0;               // ReloadEvent bits that already fired (each fires once)
     int   shellN = 0, shellDone = 0;   // shell mode: shells to load / already loaded
+    int   capacity = 0;             // capacity when this reload began (never re-read a mutable build)
+    float shellTime = 0.5f;         // duration and commit cadence use the same snapshot
     int   commitCount = 0;         // how many times ammo was committed during this reload (must stay <= 1)
 };
 

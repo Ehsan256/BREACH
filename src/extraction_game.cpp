@@ -79,9 +79,9 @@ void Game::extractionHitTeam(const Vec3& at,float radius,float dmg,bool los) {
     if(player.health>0&&hit(player.pos))damagePlayer(dmg*mul,at);
     if(net.active()&&net.isHost())for(auto& p:net.players())if(!p.local&&p.alive&&hit({p.x,p.y,p.z}))net.damageClient(p.id,dmg*mul,at.x,at.z);
 }
-void Game::extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit) {
+void Game::extractionDamage(Enemy& e,float dmg,bool head,const Vec3& hit,int weapon) {
     if(!e.alive||ex.result||!std::isfinite(dmg)||dmg<=0)return;
-    if(net.active()&&!net.isHost()) {bool power=hfx.srcTag&&std::string(hfx.srcTag)=="KATANA POWER";net.hitBot(e.netId,power?220.f:dmg,head,power);e.hitFlash=.12f;addImpact(hit,normalize(hit-cameraPos()),true,dmg,head);return;}
+    if(net.active()&&!net.isHost()) {bool power=hfx.srcTag&&std::string(hfx.srcTag)=="KATANA POWER";net.hitBot(e.netId,power?220.f:dmg,head,power,weapon);e.hitFlash=.12f;addImpact(hit,normalize(hit-cameraPos()),true,dmg,head);return;}
     if(e.exArmor>0 && e.exRecover<=0) {
         e.exArmor=std::max(0.f,e.exArmor-dmg*(head?.9f:.55f));dmg*=head?.55f:.25f;
         if(e.exArmor<=0){interruptExtractionAttack(e,3.5f);addFeed("SHELL BROKEN / CORE EXPOSED",{1,.62f,.24f});}
@@ -184,7 +184,9 @@ void Game::extractionUpdate(float dt) {
                 if(!extractionDecode(line.c_str(),next))continue;
                 bool fresh=!exReceived||next.epoch!=ex.epoch;
                 if(fresh) {
-                    int loadout=exAmmo.primary;resetGame();curWeapon=loadout;extractionStart();exReceived=true;exHazardSeq=0;
+                    int loadout=exAmmo.primary;resetGame();
+                    progSpawnApply(); // Restore sights/cosmetics before the campaign ledger issues ammunition.
+                    curWeapon=loadout;extractionStart();exReceived=true;exHazardSeq=0;
                     exLootSeen=next.lootMask; // joining does not duplicate already claimed caches
                     int checkpoint=std::max(0,std::min(6,next.stage)-1);
                     player.pos=next.stage==0?spawnPoints[(net.myId()-1)%9]:EX_CHAPTERS[checkpoint].terminal+Vec3(0,0,5);

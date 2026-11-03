@@ -136,7 +136,7 @@ void padFrame(Game& g, float dt) {
         if (edge(g_pad.bSwitch)) g.wheelQueue += 1;
         if (edge(0x0004)) g.inputKey('Q', true, false);                         // d-pad left: quick swap
         if (edge(0x0002)) g.inputKey(g_set.key[ACT_WEAPON_MENU], true, false);  // d-pad down: weapon menu
-        if (edge(0x0010)) g.inputKey(VK_ESCAPE, true, false);                   // START = pause
+        if (edge(0x0010)) g.inputKey(VK_ESCAPE, true, false);                   // START = pause (same state machine as keyboard)
     } else {
         for (int i = 0; i < 4; i++) if (mvDown[i]) { g.inputKey(g_set.key[moveAct[i]], false, false); mvDown[i] = false; }
         if (prevFire) { g.inputKey(g_set.key[ACT_FIRE], false, false); prevFire = false; }
@@ -152,8 +152,15 @@ void padFrame(Game& g, float dt) {
         }
         if (edge(0x1000)) g.inputKey(VK_RETURN, true, false);
         if (edge(0x2000) || edge(0x0010)) g.inputKey(VK_ESCAPE, true, false);
+        if (g.armoryVisible() && !g.armoryUi.renaming && !g.armoryUi.confirm) {
+            armory::uiOrbit(g.armoryUi,lkx*dt*1.6f,-lky*dt*1.6f,(rt-lt)*dt*.7f);
+            if (edge(0x0100)) g.inputKey(VK_PRIOR,true,false);
+            if (edge(0x0200)) g.inputKey(VK_NEXT,true,false);
+            if (edge(0x4000)) g.inputKey('Q',true,false);
+            if (edge(0x8000)) g.inputKey('E',true,false);
+        }
         if (ch & 0x1000) g.keys[VK_RETURN] = (b & 0x1000) != 0;
-        if (ch & 0x2000) g.keys[VK_ESCAPE] = (b & 0x2000) != 0;
+        if (ch & (0x2000|0x0010)) g.keys[VK_ESCAPE] = (b & (0x2000|0x0010)) != 0;
     }
     prevBtn = b;
 }

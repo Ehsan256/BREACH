@@ -291,7 +291,7 @@ void Game::buildLevelStreet() {
     k.jersey({-5.2f, 0, -3.5f}, 0.25f, 3.0f); k.jersey({5.4f, 0, 4.0f}, -0.22f, 3.0f); k.jersey({-6.2f, 0, 21.0f}, 0.1f); k.jersey({6.6f, 0, 25.0f}, -0.1f);
     k.car({-3.4f, 0, -1.0f}, 0.35f, {0.58f, 0.55f, 0.5f}, true, 0);
     k.car({4.6f, 0, -15.5f}, -0.5f, {0.42f, 0.2f, 0.16f}, true, 2);
-    k.car({-9.5f, 0, 26.0f}, 1.4f, {0.3f, 0.36f, 0.42f}, true, 1);
+    k.car({-4.5f, 0, 26.0f}, 1.4f, {0.3f, 0.36f, 0.42f}, true, 1);
     k.car({10.5f, 0, 14.0f}, 0.2f, {0.5f, 0.5f, 0.46f}, true, 3);
     // E2 sightline breakers (guess positions, checked by --maptest): chicane pieces across the lanes so no axis run exceeds 60 m
     k.jersey({1.2f, 0, 19.5f}, 0.0f, 3.2f);

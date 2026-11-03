@@ -13,7 +13,7 @@ int runPvpNetTests(Game&) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[pvpnettest] %s %s",ok?"PASS":"FAIL",name);};
     auto savedProfile=g_prof;bool savedDirty=g_profDirty,savedReadOnly=g_profReadOnly;
     auto savedSettings=g_set;
-    g_profReadOnly=true;g_prof.activeClass=-1;
+    g_profReadOnly=true;g_prof.activeClass=-1;g_prof.inventory.active=-1;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),ally=std::make_unique<Game>();
     Game& h=*host;Game& c=*client;Game& a=*ally;
     auto cleanup=[&](){for(Game* g:{&h,&c,&a}){g->pvpStop();g->net.leave();}g_prof=savedProfile;g_profDirty=savedDirty;g_profReadOnly=savedReadOnly;g_set=savedSettings;};
@@ -39,6 +39,7 @@ int runPvpNetTests(Game&) {
         c.curWeapon=wi;g_set.skin=isSignatureWeapon(wi)?wi-W_SPECTRE:0;g_prof.camo[wi]=6;
         c.player.crouched=true;c.aiming=true;c.hfx.stats.shotsFired=wi+1;
         auto& weapon=c.weapons[wi];weapon.optic=OPT_REDDOT;weapon.suppressor=weaponCanSuppress(wi);weapon.grip=weaponCanGrip(wi);
+        weapon.configuration=armory::fromLegacy(wi,weapon.optic,weapon.suppressor,weapon.grip,6);weapon.armoryConfigured=true;
         if(wi!=4)reloadDebugFreeze(weapon,wi,true,.55f);
         c.netPushLocal();handshake(140);
         const auto* received=h.net.findById(cid);const auto* relayed=a.net.findById(cid);
@@ -50,7 +51,7 @@ int runPvpNetTests(Game&) {
         reloadCancel(weapon);
     }
     g_set=savedSettings;c.curWeapon=0;c.player.crouched=false;c.aiming=false;c.hfx.stats.shotsFired=0;
-    c.weapons[0].suppressor=c.weapons[0].grip=false;c.weapons[0].optic=-1;c.netPushLocal();
+    c.weapons[0].suppressor=c.weapons[0].grip=false;c.weapons[0].optic=-1;c.weapons[0].armoryConfigured=false;c.netPushLocal();
     h.playerName="PVP_HOST";c.playerName="PVP_CLIENT";a.playerName="PVP_ALLY";
     Game& friendlyShooter=h.net.myTeam()==a.net.myTeam()?h:c;
     check("real roster supplies an enemy pair and a same-team pair",h.net.myTeam()!=c.net.myTeam()&&friendlyShooter.net.myTeam()==a.net.myTeam());
@@ -94,19 +95,20 @@ int runPvpNetTests(Game&) {
         for(Game* g:{&h,&c,&a}){g->player.pitch=0;g->player.vel={};g->clearGameplayInput();g->netPushLocal();}
         drain(250);
     };
+    auto rifleHits=[](Game& shooter,int target,int count,bool head=false){for(int shot=0;shot<count;++shot)shooter.net.hitPlayer(target,20,head,false,0);};
     lineUp();
     int initialKills=h.pvpm.find(hid)?h.pvpm.find(hid)->kills:0;
-    h.net.hitPlayer(cid,500,false);drain(120);
+    rifleHits(h,cid,5);drain(120);
     check("spawn protection rejects damage and false kill credit on every peer",c.player.health==100&&c.state==ST_PLAY&&h.pvpm.find(hid)&&h.pvpm.find(hid)->kills==initialKills&&h.hfx.pvpKill.newest==0);
     advance(5.2f);lineUp();
-    friendlyShooter.net.hitPlayer(aid,500,false);drain(120);
+    rifleHits(friendlyShooter,aid,5);drain(120);
     check("friendly lethal reports never create damage or kill credit",a.player.health==100&&a.state==ST_PLAY&&h.pvpm.find(hid)->kills==initialKills&&h.hfx.pvpKill.newest==0&&c.hfx.pvpKill.newest==0);
     bool armorGrant=h.pvpPickupVitals(cid,3,100);drain(120);
     check("trusted host armor pickup reaches the actual remote player",armorGrant&&c.player.armor==100&&h.pvpm.find(cid)->armor==100);
-    h.net.hitPlayer(cid,100,false);drain(120);
+    rifleHits(h,cid,5);drain(120);
     check("armor mitigation cannot become a false lethal hit or kill confirmation",std::fabs(c.player.health-60)<.01f&&std::fabs(c.player.armor-40)<.01f&&c.state==ST_PLAY&&std::fabs(h.pvpm.find(cid)->health-60)<.01f&&h.pvpm.find(hid)->kills==initialKills&&h.hfx.pvpKill.newest==0);
     std::string previousLifeSpawn=lastSpawn;int firstLife=h.pvpm.find(cid)->life;
-    h.net.hitPlayer(cid,100,true);drain(120);
+    rifleHits(h,cid,5,true);drain(120);
     check("real host hit kills the client once and credits one enemy kill",c.state==ST_DEAD&&c.player.health==0&&h.pvpm.find(cid)&&!h.pvpm.find(cid)->alive&&h.pvpm.find(hid)->kills==initialKills+1);
     check("credited enemy kill produces one authoritative elimination confirmation",h.hfx.pvpKill.newest>0&&h.hfx.pvpKill.combo==1&&h.hfx.pvpKill.head);
     std::string previousLifeVitals=lastVitals;
@@ -152,7 +154,7 @@ int runPvpNetTests(Game&) {
         int attackerId=attacker.net.myId(),victimId=victim.net.myId();
         int priorKills=h.pvpm.find(attackerId)->kills,priorDeaths=h.pvpm.find(victimId)->deaths,priorLife=h.pvpm.find(victimId)->life;
         int previousConfirmation=attacker.hfx.pvpKill.newest;
-        attacker.net.hitPlayer(victimId,500,false);
+        rifleHits(attacker,victimId,5);
         for(int i=0;i<40&&victim.state!=ST_DEAD;i++)drain(25);
         repeated&=victim.state==ST_DEAD&&h.pvpm.find(attackerId)->kills==priorKills+1&&h.pvpm.find(victimId)->deaths==priorDeaths+1;
         const float diedAt=victim.gameTime-victim.player.deathTimer;
@@ -160,9 +162,9 @@ int runPvpNetTests(Game&) {
             const int expectedEvent=h.pvpKillSeq;DWORD until=GetTickCount()+1500;
             while(c.hfx.pvpKill.newest<expectedEvent&&(int)(until-GetTickCount())>0)drain(25);
             int newest=c.hfx.pvpKill.newest,combo=c.hfx.pvpKill.combo;
-            int pkKiller=0,pkVictim=0,pkEpoch=0,pkEvent=0;bool pkHead=false,pkCredited=false;
-            bool exact=pvpDecodeKill(lastKill.c_str(),pkKiller,pkVictim,pkHead,&pkEpoch,&pkEvent,&pkCredited)&&
-                pkEpoch==h.pvpm.epoch&&pkEvent==expectedEvent&&pkKiller==attackerId&&pkVictim==victimId&&pkCredited;
+            int pkKiller=0,pkVictim=0,pkEpoch=0,pkEvent=0,pkWeapon=-1;bool pkHead=false,pkCredited=false;
+            bool exact=pvpDecodeKill(lastKill.c_str(),pkKiller,pkVictim,pkHead,&pkEpoch,&pkEvent,&pkCredited,&pkWeapon)&&
+                pkEpoch==h.pvpm.epoch&&pkEvent==expectedEvent&&pkKiller==attackerId&&pkVictim==victimId&&pkCredited&&pkWeapon==0;
             remoteFeedback&=newest==expectedEvent&&newest>previousConfirmation&&exact;
             if(exact)for(int i=0;i<3;i++)h.net.sendPvp(lastKill,true);
             drain(450);remoteFeedback&=c.hfx.pvpKill.newest==newest&&c.hfx.pvpKill.combo==combo;
@@ -182,7 +184,7 @@ int runPvpNetTests(Game&) {
     // zero; a pending grant must not be mistaken for a second world death.
     advance(5.2f);lineUp();
     int hostLife=h.pvpm.find(hid)->life,hostDeaths=h.pvpm.find(hid)->deaths,clientKills=h.pvpm.find(cid)->kills;
-    c.net.hitPlayer(hid,500,false);Sleep(15);
+    rifleHits(c,hid,5);Sleep(15);
     h.frameTime=1.f/60;h.update(1.f/60); // deliberately no external host net.update
     const float hostDiedAt=h.gameTime;bool inFrameDeath=h.state==ST_DEAD&&h.player.deathTimer<.001f;
     for(int i=0;i<180&&h.state==ST_DEAD;i++)step(1.f/60);

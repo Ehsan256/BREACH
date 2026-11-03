@@ -22,6 +22,7 @@ std::string tmpPath(const char* n) {
 }
 void rmAll(const std::string& b) {
     DeleteFileA(b.c_str()); DeleteFileA((b + ".bak").c_str()); DeleteFileA((b + ".tmp").c_str()); DeleteFileA((b + ".corrupt").c_str());
+    DeleteFileA((b + ".v1.bak").c_str());
 }
 void writeFile(const std::string& p, const std::string& s) { FILE* f = fopen(p.c_str(), "wb"); if (f) { fwrite(s.data(), 1, s.size(), f); fclose(f); } }
 bool exists(const std::string& p) { return GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
@@ -189,16 +190,15 @@ int runProgTests() {
         { writeFile(path, ""); Profile r; int st3 = loadFrom(path, r); chk(st3 == PL_CORRUPT_DEFAULTS, "empty file falls back to defaults"); }
         rmAll(path);
         { Profile r; r.xp = 99; int st3 = loadFrom(path, r); chk(st3 == PL_MISSING && r.xp == 0 && r.cls[2].name == "CLASS 3", "missing file gives fresh defaults"); }
-        // hostile but checksummed content: out of range values are clamped, locked cosmetics dropped, newer version + unknown keys tolerated
+        // Unsupported versions must leave the destination untouched.
         {
             std::string body = "BREACHPROF 7\nxp 999999999999\nfuture_key 1 2 3\ncosm 99 99 99 99\nw 0 -50 77\nw 99 5 5\ncl 0 77 77 77 77 77 1 1 77 1 1 55 1\ncn 0 \xe4\xbd\xa0lower case\n";
             unsigned h = 2166136261u; for (unsigned char ch : body) { h ^= ch; h *= 16777619u; }
             char crc[32]; snprintf(crc, sizeof crc, "crc %08x\n", h);
             Profile r; bool ok = parse(body + crc, r);
-            bool clamped = ok && r.xp <= 100000000L && r.charm == -1 && r.emblem == 0 && r.title == 0 && r.activeClass == -1 && r.wxp[0] == 0 && r.camo[0] == 0 &&
-                           classIsValid(r.cls[0], r) && r.cls[0].primary == 0 && r.cls[0].perk == 0;
+            bool rejected = !ok && r.xp == 0;
             snprintf(d, sizeof d, "ok %d xp %ld", ok, r.xp);
-            chk(clamped, "hostile values are clamped / repaired, unknown keys and newer versions tolerated", d);
+            chk(rejected, "unsupported future profile rejected without modifying destination", d);
             Profile r2; chk(!parse(body + "crc 00000000\n", r2) && !parse("", r2) && !parse("BREACHPROF 1\n", r2), "wrong checksum, empty and missing crc are rejected");
             Profile r3; std::string z = "BREACHPROF 0\nxp 5\n"; unsigned h2 = 2166136261u; for (unsigned char ch : z) { h2 ^= ch; h2 *= 16777619u; } snprintf(crc, sizeof crc, "crc %08x\n", h2);
             chk(!parse(z + crc, r3), "version 0 is rejected");
@@ -277,7 +277,7 @@ int runProgTests() {
         chk(ok && kl == 3 && vi == 8 && back.size() == e.size() && maxErr < 0.04f && yawErr < 0.02f, "killcam wire format round trip is compact and accurate", d);
         chk(line.size() < 700 && line.find('\n') == std::string::npos, "killcam line fits one datagram");
         int a, b; std::vector<KcSample> junk;
-        chk(!kcDecode("CAM 1 2 5 AB", a, b, junk) && !kcDecode("CAM 1 2 999 A", a, b, junk) && !kcDecode("PK 1 2", a, b, junk) && !kcDecode("CAM 1 2 3 !!!!", a, b, junk) && !kcDecode(nullptr, a, b, junk), "truncated / hostile killcam lines are rejected");
+        chk(!kcDecode("CAM 1 2 5 AB", a, b, junk) && !kcDecode("CAM 1 2 999 A", a, b, junk) && !kcDecode("PK 1 2 0 0 1 1 6", a, b, junk) && !kcDecode("CAM 1 2 3 !!!!", a, b, junk) && !kcDecode(nullptr, a, b, junk), "truncated / hostile killcam lines are rejected");
         KcPlayer pl; pl.start(back);
         KcSample mid;
         pl.advance(1.0f);
@@ -295,6 +295,7 @@ int runProgTests() {
         chk(std::fabs(std::fabs(m4.yaw) - 3.14159f) < 0.1f, "yaw wrap interpolates the short way");
     }
     // ---- LAN: profile identity + killcam delivery over real loopback sockets
+#ifndef ARMORY_TEST_STANDALONE
     {
         const int PORT = 25963;
         Net host, c1, c2;
@@ -334,6 +335,7 @@ int runProgTests() {
             c1.leave(); c2.leave(); host.leave();
         }
     }
+#endif
     logLine("[progtest] %d passed, %d failed", s_pass, s_fail);
     return s_fail;
 }

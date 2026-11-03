@@ -2,6 +2,8 @@
 #include <cmath>
 
 LevelMeshAudit* g_levelMeshAudit=nullptr;
+std::function<void(Vec3,float,int)> g_carAuditHook;
+std::function<void(const GeoItem&)> g_manifestAuditHook;
 void auditLevelMeshes(const MeshBuilder* meshes,int count) {
     if(!g_levelMeshAudit)return;
     *g_levelMeshAudit=LevelMeshAudit();

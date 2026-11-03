@@ -1,4 +1,5 @@
 #include "level_kit.h"
+#include "level_audit.h"
 #include <cmath>
 #include <algorithm>
 #include <queue>
@@ -505,6 +506,7 @@ static void carWheel(LevelKit& k, Mat4 base, Vec3 p, float r, float w, bool flat
 }
 
 void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
+    if(g_carAuditHook)g_carAuditHook(b,yaw,kind);
     CarSpec s;
     switch (kind) {
         case 1: s = {4.9f, 1.95f, 0.78f, 0.34f, 1.7f, 0.62f, -0.55f, 0.38f, 1.5f, -1.4f, 0.0f}; break;     // pickup
@@ -518,19 +520,31 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
     Vec3 body = color;
     Vec3 glass(0.07f, 0.10f, 0.13f), dark(0.08f, 0.08f, 0.085f), rust(0.5f, 0.3f, 0.18f);
     if (wreck) { body = body * 0.72f; glass = V3(0.1f, 0.12f, 0.14f); }
-    float yb = s.clear + s.bodyH * 0.5f;
-    rbox(MAT_METAL, m * Mat4::translation(Vec3(0, yb, 0)), Vec3(s.W, s.bodyH, s.L), 0.16f, body, 2, 1.4f);
+    const float bodyH = kind == 2 ? 1.05f : s.bodyH;
+    float yb = s.clear + bodyH * 0.5f;
+    rbox(MAT_METAL, m * Mat4::translation(Vec3(0, yb, 0)), Vec3(s.W, bodyH, s.L), 0.16f, body, 2, 1.4f);
     // underbody / sills
     boxM(MAT_METAL, m * Mat4::translation(Vec3(0, s.clear * 0.6f, 0)), Vec3(s.W * 0.85f, s.clear * 0.8f, s.L * 0.9f), dark, 1.0f);
-    float yTop = s.clear + s.bodyH;
-    if (kind == 2) {   // van: tall rounded body
-        rbox(MAT_METAL, m * Mat4::translation(Vec3(0, yTop + 0.1f, -0.2f)), Vec3(s.W * 0.97f, s.bodyH * 0.55f, s.L * 0.82f), 0.2f, body, 2, 1.4f);
-        for (int sd = -1; sd <= 1; sd += 2) boxM(MAT_METAL, m * Mat4::translation(Vec3(sd * (s.W * 0.485f), yTop - 0.2f, 1.1f)), Vec3(0.04f, 0.45f, 0.9f), glass, 1.0f);
-        boxM(MAT_METAL, m * Mat4::translation(Vec3(0, yTop - 0.15f, s.L * 0.5f - 0.52f)), Vec3(s.W * 0.8f, 0.5f, 0.05f), glass, 1.0f);
+    float yTop = s.clear + bodyH;
+    // Real apertures keep the rendered cab and triangle-based shots in agreement.
+    auto cabin = [&](float cz, float len, float width, float roof) {
+        const float h = roof - yTop;
+        rbox(MAT_METAL, m * Mat4::translation({0,roof-.05f,cz}), {width,.10f,len}, .045f, body, 2, 1.4f);
+        for(int side:{-1,1}) {
+            const float x=side*(width*.5f-.06f);
+            boxM(MAT_METAL,m*Mat4::translation({x,yTop+.035f,cz}),{.12f,.07f,len},body,1.f);
+            for(int end:{-1,1})
+                boxM(MAT_METAL,m*Mat4::translation({x,yTop+h*.5f,cz+end*(len*.5f-.06f)}),{.12f,h,.12f},body,1.f);
+            if(kind==0)boxM(MAT_METAL,m*Mat4::translation({x,yTop+h*.5f,cz}),{.10f,h,.09f},dark,1.f);
+            boxM(MAT_METAL,m*Mat4::translation({side*width*.23f,yTop+.045f,cz-.18f}),{width*.32f,.09f,len*.28f},dark,1.f);
+        }
+        boxM(MAT_METAL,m*Mat4::translation({0,yTop+.045f,cz+len*.5f-.14f}),{width-.12f,.09f,.25f},dark,1.f);
+    };
+    if (kind == 2) {   // van: closed cargo, open-window cab
+        rbox(MAT_METAL,m*Mat4::translation({0,(yTop+2.376f)*.5f,-.975f}),{s.W*.97f,2.376f-yTop,2.85f},.12f,body,2,1.4f);
+        cabin(1.425f,1.95f,s.W*.97f,2.376f);
     } else if (kind == 4) {   // truck: cab + cargo with canvas
-        rbox(MAT_METAL, m * Mat4::translation(Vec3(0, yTop + s.cabH * 0.5f - 0.1f, s.cabZ)), Vec3(s.W * 0.92f, s.cabH, s.cabL), 0.2f, body, 2, 1.4f);
-        boxM(MAT_METAL, m * Mat4::translation(Vec3(0, yTop + s.cabH * 0.62f, s.cabZ + s.cabL * 0.5f - 0.0f)), Vec3(s.W * 0.78f, 0.5f, 0.05f), glass, 1.0f);
-        for (int sd = -1; sd <= 1; sd += 2) boxM(MAT_METAL, m * Mat4::translation(Vec3(sd * s.W * 0.465f, yTop + s.cabH * 0.62f, s.cabZ)), Vec3(0.04f, 0.5f, 1.2f), glass, 1.0f);
+        cabin(s.cabZ,s.cabL,s.W*.92f,yTop+s.cabH-.1f);
         // cargo bed with canvas vault
         boxM(MAT_METAL, m * Mat4::translation(Vec3(0, yTop - 0.05f, -1.2f)), Vec3(s.W * 0.96f, 0.14f, 4.6f), body * 0.8f, 1.2f);
         vault(MAT_SAND, m * Mat4::translation(Vec3(0, yTop + 0.02f, -1.2f)), s.W * 0.46f, 1.35f, 4.5f, V3(0.78f, 0.7f, 0.5f) * (wreck ? 0.75f : 1.0f), 10, 1.5f);
@@ -540,19 +554,12 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
         tube(MAT_METAL, m.transformPoint(Vec3(0, yTop + 0.8f, -0.4f)), m.transformPoint(Vec3(0, yTop + 0.84f, 1.4f)), 0.07f, dark, false, 8);
         for (int sd = -1; sd <= 1; sd += 2) boxM(MAT_METAL, m * Mat4::translation(Vec3(sd * 0.7f, yTop + 0.38f, 1.9f)), Vec3(0.5f, 0.07f, 0.04f), glass, 1.0f);
     } else {
-        // cabin
-        float cz = s.cabZ;
-        rbox(MAT_METAL, m * Mat4::translation(Vec3(0, yTop + s.cabH * 0.5f - 0.1f, cz)), Vec3(s.W * (kind == 3 ? 0.9f : 0.86f), s.cabH, s.cabL), 0.2f, body * (kind == 3 ? 1.0f : 1.05f), 2, 1.4f);
-        float gy = yTop + s.cabH * 0.5f + 0.0f;
-        for (int sd = -1; sd <= 1; sd += 2)
-            boxM(MAT_METAL, m * Mat4::translation(Vec3(sd * (s.W * 0.43f + 0.012f), gy, cz)), Vec3(0.03f, s.cabH * 0.55f, s.cabL * 0.78f), glass, 1.0f);
-        boxM(MAT_METAL, m * Mat4::translation(Vec3(0, gy, cz + s.cabL * 0.5f - 0.02f)) * Mat4::rotationX(-0.45f), Vec3(s.W * 0.7f, s.cabH * 0.6f, 0.04f), glass, 1.0f);
-        boxM(MAT_METAL, m * Mat4::translation(Vec3(0, gy, cz - s.cabL * 0.5f + 0.02f)) * Mat4::rotationX(0.45f), Vec3(s.W * 0.7f, s.cabH * 0.6f, 0.04f), glass, 1.0f);
+        cabin(s.cabZ,s.cabL,s.W*(kind==3?.9f:.86f),kind==3?1.71f:yTop+s.cabH-.1f);
         if (kind == 1) {   // pickup bed
-            float bz = -1.55f;
-            boxM(MAT_METAL, m * Mat4::translation(Vec3(0, yTop - 0.03f, bz)), Vec3(s.W * 0.92f, 0.06f, 1.85f), body * 0.7f, 1.0f);
-            for (int sd = -1; sd <= 1; sd += 2) rbox(MAT_METAL, m * Mat4::translation(Vec3(sd * s.W * 0.45f, yTop + 0.2f, bz)), Vec3(0.08f, 0.45f, 1.9f), 0.03f, body, 1, 1.0f);
-            rbox(MAT_METAL, m * Mat4::translation(Vec3(0, yTop + 0.2f, bz - 0.94f)), Vec3(s.W * 0.92f, 0.45f, 0.08f), 0.03f, body, 1, 1.0f);
+            const float rear=-s.L*.5f,front=s.cabZ-s.cabL*.5f,bz=(rear+front)*.5f,bedLen=front-rear;
+            boxM(MAT_METAL,m*Mat4::translation({0,yTop-.03f,bz}),{s.W*.92f,.06f,bedLen},body*.7f,1.f);
+            for(int sd:{-1,1})rbox(MAT_METAL,m*Mat4::translation({sd*s.W*.45f,yTop+.2f,bz}),{.08f,.45f,bedLen},.03f,body,1,1.f);
+            rbox(MAT_METAL,m*Mat4::translation({0,yTop+.2f,rear}),{s.W*.92f,.45f,.08f},.03f,body,1,1.f);
         }
         if (kind == 3) {   // jeep roll bar + spare
             tube(MAT_METAL, m.transformPoint(Vec3(-0.7f, yTop + 0.55f, -0.85f)), m.transformPoint(Vec3(0.7f, yTop + 0.55f, -0.85f)), 0.04f, dark, false, 6);
@@ -569,7 +576,7 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
         boxM(MAT_METAL,m*Mat4::translation({x,yTop+.12f,cab+.12f}),{.055f,.055f,.24f},dark,1.f);
         if(kind!=5) {
             boxM(MAT_METAL,m*Mat4::translation({x,yTop+.16f,cab-s.cabL*.22f}),{.045f,.045f,.25f},body*.65f,1.f);
-            for(int seam=0;seam<2;seam++)boxM(MAT_METAL,m*Mat4::translation({side*(s.W*.5f+.006f),s.clear+s.bodyH*.6f,cab+(seam?-.42f:.42f)}),{.012f,s.bodyH*.6f,.018f},body*.55f,1.f);
+            for(int seam=0;seam<2;seam++)boxM(MAT_METAL,m*Mat4::translation({side*(s.W*.5f+.006f),s.clear+bodyH*.6f,cab+(seam?-.42f:.42f)}),{.012f,bodyH*.6f,.018f},body*.55f,1.f);
         }
     }
     for(int bar=-2;bar<=2;bar++)boxM(MAT_METAL,m*Mat4::translation({bar*s.W*.065f,s.clear+s.bodyH*.45f,fz+.027f}),{.022f,.13f,.018f},body*.75f,1.f);
@@ -595,9 +602,7 @@ void LevelKit::car(Vec3 b, float yaw, Vec3 color, bool wreck, int kind) {
         boxM(MAT_METAL, m * Mat4::translation(Vec3(rr(-0.4f, 0.4f), yTop + 0.012f, s.L * 0.28f)), Vec3(0.8f, 0.012f, 0.9f), rust, 1.0f);
         boxM(MAT_METAL, m * Mat4::translation(Vec3(s.W * 0.4f, s.clear + s.bodyH * 0.5f, rr(-0.8f, 0.8f))), Vec3(0.012f, 0.3f, 0.9f), rust * 0.8f, 1.0f);
     }
-    // Collider: per-part volumes, not one full-height brick. The hull follows the real body / bed /
-    // hood height, so a shot just above the trunk hits nothing and the deck is walkable; only the
-    // greenhouse / cargo shell is solid up to the roof.
+    // Conservative walker volumes preserve hood/roof traversal; bullets use the visible mesh.
     static const float carTop[6] = {1.41f, 1.64f, 2.376f, 1.71f, 2.99f, 2.94f};
     const float roofH = (kind >= 0 && kind < 6) ? carTop[kind] : yTop + s.cabH;
     const float deckH = yTop;                                       // hood / trunk / bed floor

@@ -88,6 +88,32 @@ int runSiroccoTests(Game& g) {
     Vec3 tunnel(-43,8.802f,-29);
     check("tunnel ceiling blocks upward fire",g.rayWorld(tunnel+Vec3(0,1.6f,0),Vec3(0,1,0),20,hit,normal)&&hit<10);
     check("crouched hull has clearance in the tunnel",!g.circleBlocked(tunnel.x,tunnel.z,tunnel.y,.34f,1.0f,0));
+    {
+        g.net.leave();g.pvpStop();g.player.pos=mid;g.grenadesList.clear();g.casings.clear();g.pickups.clear();
+        Grenade grenade;grenade.pos=eye;grenade.vel={60,0,0};grenade.fuse=5;
+        g.grenadesList.push_back(grenade);g.updateGrenadesStep(.1f);
+        check("offline frag bounces off imported stone instead of crossing the wall",
+            g.grenadesList.size()==1&&g.grenadesList[0].pos.x<-5&&g.grenadesList[0].vel.x<0);
+        g.grenadesList.clear();
+        Casing casing;casing.pos=mid+Vec3(0,.06f,0);casing.vel={0,-1,0};casing.life=10;
+        g.casings.push_back(casing);
+        for(int frame=0;frame<150;frame++)g.updateCasings(.01f);
+        check("shell casing rests on the elevated mid floor",
+            g.casings.size()==1&&g.casings[0].rest&&std::fabs(g.casings[0].pos.y-mid.y-.0085f)<.03f);
+        g.casings.clear();
+        g.player.pos=rules->sites[1].pos;
+        bool nearby=true;
+        for(int sample=0;sample<12;sample++) {
+            g.spawnSupplyDrop();
+            if(g.pickups.empty()){nearby=false;continue;}
+            Vec3 p=g.pickups.back().pos-Vec3(0,.28f,0),delta=p-g.player.pos;delta.y=0;
+            std::vector<Vec3> route;
+            nearby&=length(delta)<=14.01f&&g.nav.findPath(g.player.pos,p,route)&&!g.nav.lastPathPartial()&&
+                !g.circleBlocked(p.x,p.z,p.y,.36f,1.82f,0)&&std::fabs(p.y-g.groundHeightAt(p.x,p.z,.36f,p.y,0))<.08f;
+            g.pickups.clear();
+        }
+        check("B-site supplies stay nearby and reachable beyond the old 32 m bounds",nearby);
+    }
     if(getenv("MW4_DUST2_DUMP")) {
         FILE* f=fopen("dust2-nav.csv","w");
         if(f){fprintf(f,"x,y,z\n");for(int c=0;c<g.nav.dimX*g.nav.dimZ;c++)for(int l=0;l<g.nav.nLay[c];l++){

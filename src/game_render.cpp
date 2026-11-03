@@ -293,8 +293,9 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        hud.userScale = aerial||(pvpOn()&&pvpm.over)?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = aerial||(pvpOn()&&pvpm.over)?1.f:g_set.hudOpacity;   // Sensor markers must stay registered to the rendered scene.
-        g_hudBoost = g_set.hudScale > 1.0f ? g_set.hudScale : 1.0f;
+        const bool fixedUi=aerial||(pvpOn()&&pvpm.over)||(state==ST_MENU&&mu.page==4)||(state==ST_PAUSE&&mu.pausePage==2);
+        hud.userScale = fixedUi?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
+        g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and Armory hit targets share client coordinates.
         drawHUD(vp);
         if (!aerial && state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
@@ -448,6 +449,20 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         sceneShader.set3f("uBaseColor", col);
         cubeMesh.draw();
     };
+
+    if (experience.rallyActive && state == ST_PLAY) {
+        const Vec3 at = experience.rally;
+        const Vec3 trim = experience.rallyContested ? Vec3(1,.72f,.18f) : Vec3(.25f,.85f,1);
+        // Compact field case; visual only so an objective cannot block a narrow route.
+        drawCube(at + Vec3(0,.17f,0), {.52f,.30f,.40f}, {.12f,.20f,.22f});
+        drawCube(at + Vec3(0,.34f,0), {.56f,.06f,.44f}, {.28f,.36f,.34f});
+        for (float x : {-.18f,.18f})
+            drawCube(at + Vec3(x,.19f,0), {.045f,.34f,.42f}, trim);
+        if (!experience.scavenger) {
+            drawCube(at + Vec3(.20f,.65f,.12f), {.025f,.58f,.025f}, {.32f,.38f,.40f});
+            drawCube(at + Vec3(.20f,.96f,.12f), {.08f,.06f,.08f}, trim);
+        }
+    }
 
     for (auto& p : pickups) {
         float bob = std::sin(gameTime * 2.0f + p.phase) * 0.07f;

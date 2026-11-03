@@ -69,19 +69,36 @@ void Game::respawnPlayer() {
 
 void Game::netPushLocal() {
     if (!net.active()) return;
+    net.localArmory=[this](int weapon) {
+        int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
+        armory::WeaponConfig c;c.weapon=w;
+        if(worldWarOn()||pvpEvolutionOn())return c;
+        const auto& ws=weapons[w];
+        c=armoryAppearance(ws,w);
+        if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
+        return c;
+    };
+    net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
+        const auto* peer=net.findById(shooter);if(!peer)return false;
+        auto policy=worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        const auto* p=pvpm.find(shooter);
+        return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpEvolutionWeapon(p->evolutionStage):-1);
+    };
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
     {   // B3: attachments of the current weapon ride on the P packet (optic / suppressor / grip, weapon_logic.h)
         const WeaponState& ws = weapons[curWeapon];
-        net.setLocalAttach(packAttach(ws.optic, ws.suppressor, ws.grip));
+        const auto config=net.localArmory(curWeapon);
+        net.setLocalArmory(config);
         WeaponPresentation pose;
+        pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|(ws.rl.empty?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
             (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0);
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
-        pose.camo=worldWarOn()?0:prog::g_prof.camo[curWeapon];
+        pose.camo=config.skin;
         pose.shot=std::max(0,hfx.stats.shotsFired);
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
@@ -102,6 +119,9 @@ void Game::netHandleEvents() {
 
     for (auto& hb : net.evHitBots) {
         if(gunshipOperator(hb.shooter))continue;
+        const auto* source=net.findById(hb.shooter);
+        if(!source||!source->alive||hb.epoch!=net.pvpEpoch||hb.life!=source->pvpLife||
+           (net.armoryGate&&!net.armoryGate(hb.shooter,hb.armoryConfig)))continue;
         if(gameMode==MODE_EXTRACTION&&!extractionActive(hb.shooter))continue;
         int idx = -1;
         for (size_t i = 0; i < enemies.size(); i++) {
@@ -116,21 +136,22 @@ void Game::netHandleEvents() {
             creditKill = mine;
             NetPlayer* shooterP = net.findById(hb.shooter);
             hfx.shooter = shooterP ? shooterP->name : std::string();       // kill feed credit (hud_fx.cpp)
-            hfx.shooterWeapon = shooterP ? shooterP->weapon : -1;
+            hfx.shooterWeapon = hb.weapon;
             float damage=hb.dmg;
             if(hb.cleave&&gameMode!=MODE_EXTRACTION) {
                 auto levels=upg.table.find(hb.shooter);int level=levels==upg.table.end()?0:levels->second.lvl[4];
                 damage=220.f*upgEffect(level,1).damage*powerupDamageMul();
             }
             if(gameMode==MODE_EXTRACTION) {
-                int w=shooterP?clampInt(shooterP->weapon,0,WEAPON_COUNT-1):0;
+                int w=hb.armoryConfig.weapon;
                 // Existing hit transport carries predicted damage. Cap it to fixed
                 // campaign stats so stale wave upgrades cannot cross a mode boundary.
-                float ceiling=std::max(55.f,WEAPONS[w].damage*(hb.head?WEAPONS[w].headMul:1.5f));
+                const auto def=armory::resolveWeapon(hb.armoryConfig);
+                float ceiling=std::max(55.f,def.damage*(hb.head?def.headMul:1.5f));
                 if(w==4)ceiling=hb.cleave?220:170;
                 damage=std::min(damage,ceiling);
             }
-            damageEnemy(enemies[idx], damage, hb.head, hp,hb.cleave);
+            damageEnemy(enemies[idx], damage, hb.head, hp,hb.cleave,hb.weapon);
             hfx.shooter.clear();
             hfx.shooterWeapon = -1;
             creditKill = true;
@@ -459,6 +480,7 @@ void Game::drawNetPlayers() {
         tmp.worldWarFaction=worldWarOn()?p.team:-1;
         tmp.operatorId = worldWarOn()?2:p.skin;
         tmp.operatorWeapon = p.weapon;
+        const bool suppressed=p.weapon==W_SPECTRE||(p.armoryConfigured?armory::resolve(p.armoryConfig).suppressed:(p.attach&4)!=0);
         const bool shot=!tmp.gunshipOperator&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
         if(!tmp.gunshipOperator&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
             SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
@@ -466,9 +488,10 @@ void Game::drawNetPlayers() {
         }
         if(shot) {
             SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40?SND_SMG:SND_RIFLE;
-            audio.playAt(sound,tmp.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
+            audio.playAt(sound,tmp.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:1.f);
         }
-        if(shot)tmp.muzzleFlash=.075f;
+        if(suppressed)tmp.muzzleFlash=0;
+        else if(shot)tmp.muzzleFlash=.075f;
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
         tmp.operatorPitch=clampf(p.motion.pitch,-1.4f,1.4f);
         tmp.presentation=p.presentation;

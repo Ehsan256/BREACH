@@ -1,6 +1,7 @@
 // Game glue for progression.h: class loadout at spawn, XP awards, dead-player spectating, killcam, HUD banners.
 // Rules (spectate / killcam) are pure and tested in prog_test.cpp; this file only feeds them live data.
 #include "game.h"
+#include "armory_game.h"
 #include "hud_layout.h"
 #include <algorithm>
 #include <cmath>
@@ -12,35 +13,61 @@ static const Vec3 kToastCol(0.95f, 0.78f, 0.30f);
 
 void Game::progInit(bool readOnly) {
     profileLoad();
-    g_profReadOnly = readOnly;
+    g_profReadOnly = readOnly || g_prof.storageReadOnly;
     prt = Runtime();
     net.setLocalIdent(g_prof.level(), g_prof.title, g_prof.emblem, g_prof.charm);
 }
 
 // ---------------------------------------------------------------------------------------------------- loadout
 void Game::progSpawnApply() {
+    prt.spawnApplied = false;
+    armoryMelee = 0;
+    for (int i = 0; i < WEAPON_COUNT; ++i) {
+        auto& w = weapons[i];
+        if (w.armoryConfigured) { w.optic = -1; w.suppressor = w.grip = false; }
+        w.configuration = armory::WeaponConfig();
+        w.configuration.weapon = i;
+        w.configuration.skin = g_prof.camo[i];
+        w.configuration.charm = g_prof.charm;
+        armory::normalize(w.configuration);
+        w.armoryConfigured = false;
+    }
     if(worldWarOn()){worldWarLoadout(true);return;}
     if(pvpEvolutionOn()){pvpEvolutionSyncLoadout(true);return;}
-    int ac = g_prof.activeClass;
-    prt.spawnApplied = false;
-    if (ac < 0 || ac >= CLASS_SLOTS || !g_prof.cls[ac].used) return;
     if (startWeapon != g_set.primary) return;                   // --weapon N on the command line wins for this run
-    Class c = g_prof.cls[ac];
-    classValidate(c, g_prof);                                    // unlocks may have changed since it was saved
-    const int gun[2] = {c.primary, c.secondary};
+
+    armory::refreshUnlocks(g_prof);
+    const auto* selected = armory::activeLoadout(g_prof.inventory);
+    if (!selected) return; // Legacy classes were migrated already; the sentinel means use the start weapon.
+    armory::Loadout loadout = *selected;
+    armory::normalize(loadout, g_prof);
     for (int g = 0; g < 2; g++) {
-        int w = gun[g];
-        if (!operatorCanUseWeapon(w, g_set.skin)) continue;
-        weapons[w].optic = c.optic[g];
-        weapons[w].suppressor = c.supp[g];
-        weapons[w].grip = c.grip[g];
+        auto& config = loadout.build[g];
+        if (!operatorCanUseWeapon(config.weapon, g_set.skin)) {
+            config = armory::WeaponConfig();
+            config.weapon = loadout.build[1-g].weapon == 0 ? 1 : 0;
+        }
+        if (gameMode == MODE_EXTRACTION) {
+            for (int slot = armory::MUZZLE; slot < armory::SLOT_COUNT; ++slot) config.attachments[slot] = 0;
+        }
+        WeaponState& w = weapons[config.weapon];
+        w.configuration = config;
+        w.armoryConfigured = true;
+        const auto stats = armory::resolve(config);
+        w.optic = stats.optic;
+        w.suppressor = stats.suppressed;
+        w.grip = config.attachments[armory::UNDERBARREL] == armory::FOREGRIP;
+        reloadCancel(w);
+        if (gameMode != MODE_EXTRACTION) w.mag = weaponMagSize(w, config.weapon);
     }
-    curWeapon = (gameMode == MODE_ZOMBIE) ? c.secondary : c.primary;   // zombie mode starts on the sidearm
-    if (!operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
+    curWeapon = loadout.build[gameMode == MODE_ZOMBIE ? 1 : 0].weapon;
+    lastWeapon = loadout.build[gameMode == MODE_ZOMBIE ? 0 : 1].weapon;
     weapons[curWeapon].switchTimer = 0.0f;
-    grenadeType = c.grenade;
+    if (gameMode == MODE_EXTRACTION) { prt.spawnApplied = true; return; } // The ledger issues ammunition and campaign equipment.
+    grenadeType = loadout.grenade;
+    armoryMelee = loadout.melee;
     prt.spawnApplied = true;
-    if (gameMode!=MODE_EXTRACTION && c.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(c.perk);
+    if (loadout.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(loadout.perk);
     prt.kcOffered = false;
     prt.spec = SpecState();
     prt.freeInit = false;
@@ -60,8 +87,8 @@ static std::string nameOfPlayer(Game& g, int id) {
     return "PLAYER";
 }
 };
-void Game::progKill(bool head, bool pvp) {
-    int w = curWeapon;
+void Game::progKill(bool head, bool pvp, int weapon) {
+    int w = weapon == -1 ? curWeapon : weapon;
     AwardResult a = award(g_prof, pvp ? XPE_PVP_KILL : XPE_KILL, w, wave, todayDay());
     AwardResult b;
     if (head) b = award(g_prof, XPE_HEADSHOT, w, wave, todayDay());

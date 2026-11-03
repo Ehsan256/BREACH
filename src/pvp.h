@@ -180,8 +180,8 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out);
 std::string pvpEncodeSpawn(int playerId, const PvpSpawn& sp, float protect, int epoch=0, int life=0);
 bool pvpDecodeSpawn(const char* line, int& playerId, PvpSpawn& sp, float& protect, int* epoch=nullptr, int* life=nullptr);
 
-std::string pvpEncodeKill(int killer, int victim, bool head, int epoch=0, int event=0, bool credited=true);
-bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head, int* epoch=nullptr, int* event=nullptr, bool* credited=nullptr);
+std::string pvpEncodeKill(int killer, int victim, bool head, int epoch=0, int event=0, bool credited=true, int weapon=-1);
+bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head, int* epoch=nullptr, int* event=nullptr, bool* credited=nullptr, int* weapon=nullptr);
 
 class Game;
 int runPvpTests(Game& g);                                                // pvp_test.cpp, Breach.exe --pvptest --mute
