@@ -29,6 +29,10 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
+    // Host-simulated traps and already-launched grenades survive their owner's
+    // death. Direct shots/melee still require an active, living participant.
+    if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=-2&&!huntCanAct(attacker))))return false;
+    if(huntOn()){const auto* h=hunt.find(victim);if(h&&h->protectionUntil>hunt.clock)return false;}
     if(attacker>=0) {
         const auto* shooter=pvpm.find(attacker);
         // Raw player hit reports reject dead shooters in Net. This entry also
@@ -38,15 +42,18 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpEvolutionWeapon(shooter->evolutionStage))return false;
     }
-    const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*ARMOR_ABSORB);
+    const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
     target->lastDamage=0;
     const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
     if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
     // Credit follows the armored result, never a raw-damage prediction.
-    if(target->health<=0)pvpHandleKill(attacker,victim,head,weapon);
-    pvpSyncVitals(victim,true,source);
+    const bool downed=target->health<=0&&huntOn()&&huntOnFatal(victim);
+    if(huntOn()){if(auto* h=hunt.find(victim))h->damageReceived+=healthLost+soaked;if(auto* h=hunt.find(attacker))h->damageDealt+=healthLost+soaked;hunt.dirty=true;}
+    combatPeerImpact(victim,source,healthLost+soaked,head,target->health<=0&&!downed);
+    if(target->health<=0&&!downed){if(huntOn())if(auto* h=hunt.find(attacker))h->eliminations++;pvpHandleKill(attacker,victim,head,weapon);}
+    pvpSyncVitals(victim,true,source,healthLost+soaked,head);
     if(target->health>0&&enemyHit) {
         const bool armored=soaked>0;
         if(attacker==pvpLocalId()) {
@@ -61,16 +68,20 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     return true;
 }
 
-void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source) {
+void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bool head) {
     if(!pvpOn()||(net.active()&&!net.isHost()))return;
     PvpPlayer* p=pvpm.find(id);if(!p)return;
-    p->health=clampf(p->health,0,100);p->armor=clampf(p->armor,0,ARMOR_MAX);
+    p->health=clampf(p->health,0,huntMaxHealth(id));p->armor=clampf(p->armor,0,huntMaxArmor(id));
     p->vitalSeq++;p->vitalRefresh=.5f;
+    if(impact>0){p->impactSeq=p->vitalSeq;p->impactLife=p->life;p->impactDamage=impact;p->impactHead=head;p->impactSource=source;}
     if(auto* peer=net.findById(id)){peer->health=p->health;peer->alive=p->alive&&p->health>0;}
     if(id==pvpLocalId())pvpApplyVitals(p->health,p->armor,feedback,source);
     if(net.active()) {
         std::ostringstream out;out.setf(std::ios::fixed);out.precision(3);
-        out<<"PH "<<pvpm.epoch<<' '<<id<<' '<<p->life<<' '<<p->vitalSeq<<' '<<p->health<<' '<<p->armor<<' '<<source.x<<' '<<source.z;
+        const bool recent=p->impactLife==p->life&&p->impactSeq>0;
+        const Vec3 origin=recent?p->impactSource:source;
+        out<<"PH "<<pvpm.epoch<<' '<<id<<' '<<p->life<<' '<<p->vitalSeq<<' '<<p->health<<' '<<p->armor<<' '<<origin.x<<' '<<origin.z
+           <<' '<<(recent?p->impactDamage:0.f)<<' '<<(recent&&p->impactHead?1:0)<<' '<<(recent?p->impactSeq:0);
         net.sendPvp(out.str(),true);
     }
 }
@@ -87,11 +98,23 @@ bool Game::pvpReadVitals(const char* line) {
         return true;
     }
     std::istringstream in(line);std::string tag,extra;int epoch,id,life,seq;float health,armor,x,z;
-    if(!(in>>tag>>epoch>>id>>life>>seq>>health>>armor>>x>>z)||tag!="PH"||in>>extra)return false;
-    if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>100||armor<0||armor>ARMOR_MAX||!finiteSource({x,0,z}))return false;
+    if(!(in>>tag>>epoch>>id>>life>>seq>>health>>armor>>x>>z)||tag!="PH")return false;
+    float impact=0;int head=0,impactSeq=0;
+    in>>std::ws;
+    if(!in.eof()) {
+        if(!(in>>impact>>head)||!std::isfinite(impact)||impact<0||impact>50000||(head!=0&&head!=1))return false;
+        impactSeq=impact>0?seq:0;in>>std::ws;
+        if(!in.eof()&&(!(in>>impactSeq)||in>>extra))return false;
+        if(impactSeq<0||impactSeq>seq||(impact>0&&impactSeq<=0)||(impact==0&&impactSeq!=0))return false;
+    }
+    if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>huntMaxHealth(id)||armor<0||armor>huntMaxArmor(id)||!finiteSource({x,0,z}))return false;
     PvpPlayer* p=pvpm.find(id);
     if(!p||life!=p->life||seq<=p->vitalSeq||(id==pvpLocalId()&&life!=pvpAppliedLife))return false;
     if(!p->alive&&health>0)return false; // a spawn grant, never same-life health, revives
+    if(impact>0&&(p->impactLife!=life||impactSeq>p->impactSeq)) {
+        combatPeerImpact(id,{x,p->pos.y+1.2f,z},impact,head!=0,health<=0);
+        p->impactSeq=impactSeq;p->impactLife=life;
+    }
     p->vitalSeq=seq;p->health=health;p->armor=armor;
     if(health<=0)p->alive=false;
     if(auto* peer=net.findById(id)){peer->health=health;peer->alive=p->alive&&health>0;}
@@ -101,6 +124,7 @@ bool Game::pvpReadVitals(const char* line) {
 
 void Game::pvpTickVitals(float dt) {
     if(!pvpOn()||!std::isfinite(dt)||dt<=0)return;
+    if(huntOn())return; // Hunt healing is a finite, host-owned class/world resource.
     dt=std::min(dt,.1f);
     if(net.active()&&!net.isHost()) {
         if(auto* me=pvpm.find(pvpLocalId()))if(me->life==pvpAppliedLife&&me->life>0&&me->alive) {
@@ -131,6 +155,7 @@ void Game::pvpTickVitals(float dt) {
 
 bool Game::pvpPickupVitals(int id,int type,float armor) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||type<0||type>3||!std::isfinite(armor)||armor<0||armor>ARMOR_MAX)return false;
+    if(huntOn())return false;
     auto* p=pvpm.find(id);if(!p||!p->alive||p->health<=0)return false;
     if(type==1&&p->health>=100)return false;
     if(type==3&&(p->armor>=ARMOR_MAX-.5f||armor<=0))return false;
@@ -143,6 +168,7 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
 
 void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
+    if(huntOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
         if(it->line.rfind("MI R ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,choice;

@@ -5,6 +5,7 @@
 #include "level_shipment.h"
 #include "level_sirocco.h"
 #include "classic_dust2.h"
+#include "wooden_palace.h"
 #include <stdexcept>
 #include <cmath>
 #include <cstring>
@@ -187,6 +188,7 @@ std::vector<MapDef>& registry() {
         R.push_back(d); pvpRegisterRules(d.id,siroccoRules(d));
     }
     { MapDef d;d.id=(int)R.size();worldWarDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();woodenPalaceDefine(d);R.push_back(d); }
     return R;
 }
 }

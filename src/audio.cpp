@@ -355,13 +355,13 @@ static Buf synthRifleTail(int sr, int var) {
     Rng R(4000 + var * 53);
     Buf b = mk(sr, 2.0f);
     float rt = R.r(2.2f, 2.9f);
-    noiseLP(b, sr, R, 0.03f, 1.9f, 0.55f, 3500, 600, 2.2f, rt, 0.03f);              // diffuse wash
+    noiseLP(b, sr, R, 0.055f, 1.85f, 0.34f, 2900, 480, 2.6f, rt, 0.035f);          // restrained diffuse tail
     int taps = 7;
     float tt = 0.04f;
     for (int k = 0; k < taps; k++) {                                                 // discrete reflections
         tt += R.r(0.035f, 0.11f);
-        float g = std::exp(-tt * 1.8f) * R.r(0.5f, 1.0f);
-        noiseLP(b, sr, R, tt, 0.14f, 0.9f * g, 2600, 500, 14, 18.0f, 0.004f);
+        float g = std::exp(-tt * 3.2f) * R.r(0.5f, 1.0f);
+        noiseLP(b, sr, R, tt, 0.095f, 0.72f * g, 2700, 420, 20, 26.0f, 0.0015f);
     }
     return b;
 }
@@ -1792,6 +1792,57 @@ static void layerRecordedAttack(std::vector<std::vector<std::vector<short>>>& ba
     }
 }
 
+// Preserve each recording's timbre and loudness ceiling while giving the first
+// pressure transient space ahead of its body. Applied to recorded AND fallback
+// banks, so bundled assets cannot silently bypass the combat audio refinement.
+static void polishGunReport(std::vector<short>& pcm,int sr,int id) {
+    if(pcm.empty()||sr<8000)return;
+    float peak=0;for(short s:pcm)peak=std::max(peak,std::fabs(s/32768.f));
+    if(peak<.0001f)return;
+    size_t onset=0;while(onset<pcm.size()&&std::fabs(pcm[onset]/32768.f)<peak*.025f)onset++;
+    if(onset==pcm.size())return;
+    const bool light=id==SND_PISTOL||id==SND_SMG;
+    const bool distant=id==SND_ENEMY_SHOT;
+    const float bite=distant?.07f:(light?.16f:.12f);
+    Buf dry(pcm.size()),out(pcm.size());float low=0,coefficient=rcoef(light?2600.f:2000.f,sr);
+    for(size_t i=0;i<pcm.size();i++) {
+        const float input=pcm[i]/32768.f;low+=(input-low)*coefficient;
+        const float t=i>=onset?float(i-onset)/sr:0;
+        const float transient=std::exp(-t*(light?125.f:95.f));
+        dry[i]=input*(.88f+.12f*transient)+(input-low)*bite*transient;
+        out[i]=dry[i];
+    }
+    // Quiet, spectrally dark early reflections make single shots readable at
+    // courtyard distances without extending the foreground muzzle blast.
+    const float delays[]={.043f,.091f,.147f};
+    const float gains[]={.085f,.048f,.023f};
+    for(int tap=0;tap<3;tap++) {
+        const size_t delay=size_t(delays[tap]*sr);float state=0;
+        const float coefficient=rcoef(1900.f/(1.f+tap*.45f),sr);
+        for(size_t i=delay;i<out.size();i++) {
+            const float t=float(i-delay)/sr;
+            state+=(dry[i-delay]-state)*coefficient;
+            out[i]+=state*gains[tap]*std::exp(-t*6.f)*(light?.65f:1.f);
+        }
+    }
+    float newPeak=.0001f;for(float s:out)newPeak=std::max(newPeak,std::fabs(s));
+    const float gain=std::min(1.f,peak/newPeak); // No increase in the original peak ceiling.
+    for(size_t i=0;i<pcm.size();i++)pcm[i]=(short)(clampf(out[i]*gain,-.98f,.98f)*32768.f);
+}
+
+bool combatAudioRegression() {
+    for(int sr:{22050,44100})for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG}) {
+        auto pcm=synthSound(id,0,sr);if(pcm.empty())return false;
+        float beforePeak=0;for(short s:pcm)beforePeak=std::max(beforePeak,std::fabs(s/32768.f));
+        polishGunReport(pcm,sr,id);
+        float peak=0;double energy=0,dc=0;
+        for(short s:pcm){const float v=s/32768.f;if(!std::isfinite(v))return false;peak=std::max(peak,std::fabs(v));energy+=v*v;dc+=v;}
+        if(peak>beforePeak+.0001f||peak<.1f||std::sqrt(energy/pcm.size())<.005||std::fabs(dc/pcm.size())>.01)return false;
+    }
+    std::vector<short> silence(100,0);polishGunReport(silence,44100,SND_RIFLE);
+    return std::all_of(silence.begin(),silence.end(),[](short s){return s==0;});
+}
+
 void Audio::generateSounds() {
     bank.clear();
     bank.resize(SND_COUNT);
@@ -1813,6 +1864,8 @@ void Audio::generateSounds() {
     genWorker(&g);   // this thread works too
     if (started) WaitForMultipleObjects(started, th, TRUE, INFINITE);
     for (int i = 0; i < started; i++) CloseHandle(th[i]);
+    for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG})
+        for(auto& variation:bank[id])polishGunReport(variation,sampleRate,id);
     // Reuse the already licensed concrete/explosion recordings as texture under
     // the new attack thuds. Custom ex_* recordings, if supplied, keep precedence.
     if(!sampledFlag[SND_EX_HEAVY_IMPACT]) {

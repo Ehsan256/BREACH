@@ -14,14 +14,15 @@ std::string safeName(const std::string& value) {
 }
 }
 
-int Game::gadgetSlots() const {return pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?7:6;}
+int Game::gadgetSlots() const {return huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?7:6;}
 int Game::gadgetSlot(int slot) const {
+    if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
     if(pvpEvolutionOn())return GT_DRONE;
     if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}
     if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:GT_ANTIAIR;
     return clampInt(slot,0,GT_COUNT-1);
 }
-bool Game::airAvailable() const {return !pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
+bool Game::airAvailable() const {return !huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
 bool Game::airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const {
     // GoldSource movement hulls seal the sky and the exterior as solid. Aerial
     // sensors and falling ordnance instead query its actual visible surfaces;
@@ -56,6 +57,10 @@ void Game::airBegin(const Grenade& g,float age) {
     // physical surface. Roofs remain roofs; never teleport it through a ceiling.
     float hit;Vec3 normal;
     if(airRay(s.pos+Vec3(0,.15f,0),{0,-1,0},100,hit,normal))s.pos.y+=.15f-hit+.08f;
+    if(!palaceAirTarget(s.pos)) {
+        if(s.owner==gunshipLocalId()&&age<AIR_WARNING)addFeed("AIR SUPPORT / COURTYARD TARGETS ONLY",{1,.65f,.25f});
+        return;
+    }
     s.name=playerName;
     if(pvpOn()){if(const auto* p=pvpm.find(s.owner)){s.team=p->team;s.name=p->name;}}
     else if(const auto* p=net.findById(s.owner)){s.team=p->team;s.name=p->name;}
@@ -64,6 +69,7 @@ void Game::airBegin(const Grenade& g,float age) {
 }
 
 bool Game::airExposed(const AirStrike& s,const Vec3& feet) const {
+    if(!palaceAirTarget(s.pos)||!palaceAirTarget(feet))return false;
     const float dx=feet.x-s.pos.x,dz=feet.z-s.pos.z;
     if(dx*dx+dz*dz>AIR_RADIUS*AIR_RADIUS||std::fabs(feet.y-s.pos.y)>8)return false;
     float hit;Vec3 normal;
@@ -131,12 +137,13 @@ void Game::airUpdate(float dt) {
         for(;s.impacts<7&&s.age>=AIR_WARNING+s.impacts*.34f;s.impacts++) {
             const float a=s.impacts*2.39996f,r=s.impacts?2.5f+(s.impacts%3)*2.1f:0;
             Vec3 at=s.pos+Vec3(std::cos(a)*r,0,std::sin(a)*r);float hit;Vec3 normal;
+            if(!palaceAirTarget(at))continue;
             Vec3 above=at+Vec3(0,90,0);if(airRay(above,{0,-1,0},100,hit,normal))at=above+Vec3(0,-hit+.12f,0);
-            if(fxRoom(100))explodeFx(at,5.5f);
+            palaceBlast(at,5.5f); // Gameplay must not depend on the particle budget.
+            if(fxRoom(100))explodeFx(at,5.5f);else combatBlast(at,5.5f);
             audio.playAt(SND_EXPLOSION,at,cameraPos(),cameraRight(),.9f,.75f+.04f*s.impacts);
             audio.playAt(SND_EXPLODE_TAIL,at,cameraPos(),cameraRight(),.5f,.8f);
             LightFx light;light.pos=at+Vec3(0,1,0);light.color={1,.43f,.12f};light.radius=14;light.t=light.maxT=.3f;lightFx.push_back(light);
-            player.shake=std::min(.8f,player.shake+.27f*clampf(1-length(player.pos-at)/35,0,1));
         }
         if(s.age>=AIR_WARNING&&s.age<AIR_WARNING+AIR_BARRAGE)airDamage(s);
     }
@@ -164,6 +171,7 @@ bool Game::airRead(const std::string& line) {
     std::istringstream in(line);std::string tag,extra;int epoch,era;AirStrike s;
     if(!(in>>tag>>epoch>>s.id>>s.owner>>s.team>>s.life>>s.age>>s.pos.x>>s.pos.y>>s.pos.z>>era>>std::quoted(s.name))||in>>extra||tag!="TX"||epoch!=throwEpoch||s.id<=0||s.owner<=0||s.team< -1||s.team>1||s.life<1||s.life>10000000||(era<0||era>3)||!std::isfinite(s.age+s.pos.x+s.pos.y+s.pos.z)||s.age<0||s.age>=AIR_LIFETIME||length(s.pos)>100000||s.name!=safeName(s.name))return false;
     s.ww2=(era&1)!=0;s.gunship=(era&2)!=0;
+    if(!palaceAirTarget(s.pos))return false;
     for(auto& current:air.strikes)if(current.id==s.id){current.age=std::max(current.age,s.age);current.pos=s.pos;current.owner=s.owner;current.team=s.team;current.life=s.life;current.name=s.name;current.ww2=s.ww2;current.gunship=s.gunship;return true;}
     if(throwDead[s.id]&8)return false; // finished strikes cannot be resurrected by a delayed snapshot
     throwDead[s.id]|=9;

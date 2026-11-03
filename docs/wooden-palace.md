@@ -1,0 +1,57 @@
+# Wooden Palace and Castel
+
+Wooden Palace is a 208 by 156 metre arena with two opposing timber-and-stone castles, four playable floors per castle, two independent stair routes, sheltered spawn rooms, open sniper windows and a large courtyard. It is available for ordinary PvP, Evolution, World War 2, Survival, Zombie and Practice. Blackwater keeps its authored campaign map.
+
+Choose **Castel** on the main menu for an offline setup, or select Wooden Palace and Castel in the multiplayer host setup. Choose Blue or Red before deployment. The existing LAN browser advertises Castel matches.
+
+## Flag rules
+
+- Take the enemy flag from its fourth-floor stand, then carry it back to your own fourth-floor stand. The first successful return wins the match for your team.
+- Dying, disconnecting or changing team returns the stolen flag to its original castle. The next runner must collect it again.
+- Taking the flag alone does not win. Delivery does not require your own flag to be home.
+- All initial and subsequent Castel spawns stay inside the player's own castle. Unsafe spawn selection never falls back to the courtyard or enemy castle. The existing two-second respawn delay remains.
+- Flags, capture checks, deaths and results are host controlled. Height and physical cover are checked at both stands. Late joiners receive current carrier state.
+- There is no score or time victory in Castel; kills help the assault but only a flag return wins.
+
+## Palace hazards and aerial cover
+
+The arena contains 18 powder kegs and 10 pressure charges. Shoot a keg to light its fuse, or trigger a charge by stepping on its plate. Pressure charges give a 1.25 second warning. Lit hazards flash and show a nearby countdown; moving away or getting behind solid cover can prevent damage. Each prop detonates once per match, with distance falloff and floor/wall protection. Nearby explosions can start delayed chain reactions. Props reset on a new match.
+
+Purple smoke support and C130 designations work only outside the two castle footprints. Castle rooms, stairwells and roofs reject aerial targeting, and their occupants cannot receive courtyard barrage damage. Ground weapons, grenades and environmental explosives still work inside. Markers thrown indoors are spent without summoning a barrage; rejected C130 designations do not spend a shot.
+
+## Combat presentation
+
+Directional hits produce bounded torso and head reactions. Fatal hits use attacker/blast direction to choose forward, backward or sideways falls, with real-floor fitting. Human PvP reactions follow sequenced, authoritative health events. Dropped corpse weapons retain the correct upper-floor height.
+
+Explosions generate delayed, cover-attenuated camera shock and lit wood or stone fragments from nearby physical surfaces. Fragments collide, settle and expire, with fixed effect budgets. These effects do not alter aim input, movement or damage. Firearm samples receive a short transient and low-frequency body pass; both recorded assets and synthesized fallback sounds use the same bounded processing.
+
+## Compatibility and checks
+
+This build uses network protocol 24. All participants must use this build; older peers are refused with the existing compatibility message. The existing UDP transport carries flag state in PV snapshots, accepted impact data in PH, and authenticated WR/WS/WX environmental prop messages.
+
+Focused checks are available as `--palace-test`, `--castel-test`, `--palace-hazard-test`, `--combat-reaction-test`, `--castel-nettest` and `--palace-nettest`, all with `--mute`. The first four are also part of `--alltests`. Network suites create actual loopback UDP sessions; they are not a substitute for testing separate PCs over a physical LAN.
+
+## Validation record — 2026-11-03
+
+The Windows build completed successfully in `build_ww2`. Focused map checks passed 13/13, including six complete connected journeys with 118 navigation legs, physical hull sweeps, all 12 stair flights, all 42 sniper apertures, roof protection and all hazard anchors. The navigation search budget remains bounded; bots stage long flag routes through the real doors and stair galleries.
+
+The final `--alltests --mute` run exited successfully: **all 28 suites passed**, with 2,977 logged passing checks including nested suites and zero failures. Castel passed 45 checks, hazards 27, combat reactions 36 and menus 32. This includes a complete bot theft-and-return run without teleportation, Blue/Red bot balancing, stale co-op setup recovery, and existing Zombie, Extraction, PvP, Evolution, WWII, C130 and anti-air regressions. Results are in `build_ww2/palace-release-alltests.log`.
+
+Actual UDP sessions passed these regression checks:
+
+| Suite | Passed | Coverage |
+| --- | ---: | --- |
+| Castel | 20 | Theft, delivery, death, two-second respawn, late join, restart, disconnect and spoof rejection |
+| Palace hazards | 21 | Remote rifle shots, shared health and explosions, pressure plates, replay rejection and late joins |
+| PvP | 46 | Authoritative damage, health and match lifecycle |
+| Evolution | 51 | Weapon progression and infinite launcher ammunition |
+| C130 | 38 | Strike lifecycle, seated operator hitboxes and headshots |
+| Anti-air | 39 | Aircraft damage, destruction and operator state |
+| Drones | 36 | Scan state and synchronized exposure |
+| Extraction combat | 22 | Enemy damage and health synchronization |
+| Air support | 25 | Strike damage and synchronized barrage state |
+| Base network / extras | 71 / 37 | Transport, compatibility, discovery and rendezvous |
+
+Native OpenGL captures were inspected for the courtyard, interior stairs, opposing sniper windows, stolen flag, flag stand, live pressure warning, explosion debris and directional corpse pose. Captures used the actual game renderer and gameplay damage paths on a private desktop. The final exterior was inspected again after the doorway navigation fix.
+
+These checks are scripted gameplay and render checks, not a human playtest on multiple PCs. Separate-PC LAN latency and subjective audio balance remain to be assessed in ordinary play.

@@ -1046,7 +1046,7 @@ static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const 
 }
 
 void Game::pvpDrawHud() {
-    if (!pvpm.active) return;
+    if (!pvpm.active || huntOn()) return;
     pvpEvolutionHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);
@@ -1084,7 +1084,7 @@ void Game::pvpDrawHud() {
     Vec4 timeColor=pvpm.timeLeft>0&&pvpm.timeLeft<=30?Vec4(1,.40f,.34f,1):H_WHITE;
     C(cx,y0+5*ui,.52f*ui,timeColor,pvpm.rules&&pvpm.rules->timeLimit[pvpm.mode]>0?clockS(pvpm.timeLeft):std::string("--:--"));
     C(cx,y0+27*ui,.25f*ui,own>=opponent?Vec4(.60f,.82f,.88f,1):Vec4(.95f,.52f,.45f,1),own==opponent?"TIED":own>opponent?"LEADING":"TRAILING");
-    C(cx,y0+46*ui,.35f*ui,H_DIM,std::string(PVP_MODE_NAMES[pvpm.mode])+(limit>0?"   FIRST TO "+numS(limit):std::string()));
+    C(cx,y0+46*ui,.35f*ui,H_DIM,std::string(PVP_MODE_NAMES[pvpm.mode])+(pvpm.mode==PVP_CASTEL?"   RETURN THEIR FLAG TO WIN":limit>0?"   FIRST TO "+numS(limit):std::string()));
     // domination points
     if (pvpm.mode == PVP_DOM) {
         for (size_t i = 0; i < pvpm.pts.size(); i++) {

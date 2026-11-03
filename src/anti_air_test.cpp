@@ -34,6 +34,13 @@ int runAntiAirTests(Game& g) {
     auto activeMissiles=[&](){return (int)std::count_if(g.antiAir.missiles.begin(),g.antiAir.missiles.end(),[](const AntiAirMissile& m){return m.active;});};
     const auto originalRules=*pvpRulesForMap(g.mapIndex);auto rules=originalRules;rules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,rules);
     for(int mode=0;mode<PVP_COUNT;mode++){
+        if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
+        if(mode==PVP_HUNT){
+            g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();ready(mode);bool listed=false;
+            for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
+            ck("Hunt disables anti-air and excludes its selector",g.huntOn()&&!listed&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),1,1,0,false));
+            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
+        }
         ready(mode);bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
         ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&listed==(mode!=PVP_EVOLUTION)&&g.antiAirCount()==(mode==PVP_EVOLUTION?0:3));
     }

@@ -6,6 +6,7 @@
 
 bool Game::pvpEvolutionOn() const { return pvpOn() && pvpm.mode==PVP_EVOLUTION; }
 bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
+    if(huntOn())return huntWeaponAllowed(pvpLocalId(),weapon);
     if(worldWarOn())return worldWarCanUseWeapon(weapon,worldWarTeam());
     if(!pvpEvolutionOn())return operatorCanUseWeapon(weapon,g_set.skin);
     const auto* p=pvpm.find(pvpLocalId());

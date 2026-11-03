@@ -31,6 +31,13 @@
 #include "air_support.h"
 #include "gunship.h"
 #include "anti_air.h"
+#include "wooden_palace.h"
+#include "palace_hazards.h"
+#include "combat_reactions.h"
+#include "hunt.h"
+#include "hunt_net.h"
+#include "hunt_world.h"
+#include "weapon_handling.h"
 
 #include <windows.h>
 #include <string>
@@ -317,6 +324,7 @@ struct Enemy {
     float animSlopeT = 0, animSlope = 0, animSlopeV = 0;   // ground slope along the facing (rise / run) sampled by the game, spring smoothed: drives the leg IK plant on slopes / stairs
     float animCrouch = 0, animCrouchV = 0;     // soldier crouch (hiding / taking cover), spring
     bool gunshipOperator = false;              // seated tablet/drone controller pose
+    bool huntHunter = false;
     float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
@@ -383,6 +391,7 @@ struct DropMag {
 
 // first-person weapon presentation state (viewmodel.cpp). All springs are critically damped.
 struct ViewmodelState {
+    WeaponHandlingRuntime handling;
     float swayX = 0, swayXv = 0, swayY = 0, swayYv = 0;         // weapon position lag behind view rotation
     float swayRY = 0, swayRYv = 0, swayRX = 0, swayRXv = 0;     // weapon rotation lag
     float kickZ = 0, kickZv = 0, kickRX = 0, kickRXv = 0;       // recoil kick (back / muzzle climb)
@@ -534,6 +543,20 @@ class Game {
     friend int runGunshipNetTests(Game&);
     friend int runAntiAirTests(Game&);
     friend int runAntiAirNetTests(Game&);
+    friend void buildWoodenPalaceLevel(Game&);
+    friend int runWoodenPalaceTests(Game&);
+    friend int runCastelTests(Game&);
+    friend int runCastelNetTests(Game&);
+    friend int runPalaceHazardTests(Game&);
+    friend int runPalaceHazardNetTests(Game&);
+    friend int runCombatReactionTests(Game&);
+    friend int runHandsTests(Game&);
+    friend int runHuntTests(Game&);
+    friend int runHuntGameTests(Game&);
+    friend int runHuntNetTests(Game&);
+    friend int runHuntWorldTests(Game&);
+    friend void huntNativeProbe(Game&,float);
+    friend void palaceNativeProbe(Game&,float);
     friend int runWorldWarNetTests(Game&);
     friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
@@ -581,6 +604,31 @@ private:
     AirSupport air;
     GunshipState gunship;
     AntiAirState antiAir;
+    PalaceHazards palaceHazards;
+    CombatReactionState combat;
+    void combatBlast(const Vec3& pos,float radius);
+    void combatUpdate(float dt);
+    void combatDrawWorld();
+    void combatReset();
+    void combatActorImpact(Enemy& actor,const Vec3& source,float damage,bool head,bool killed);
+    void combatPeerImpact(int id,const Vec3& source,float damage,bool head,bool killed);
+    bool palaceOn() const;
+    bool palaceAirTarget(const Vec3& pos) const;
+    void palaceReset();
+    void palaceUpdate(float dt);
+    int palaceRay(const Vec3& origin,const Vec3& dir,float range,float& distance) const;
+    bool palaceShot(int owner,int life,int request,int hazard,int weapon,const Vec3& origin,const Vec3& dir);
+    void palaceShoot(int hazard,int weapon,const Vec3& origin,const Vec3& dir);
+    void palaceBlast(const Vec3& pos,float radius);
+    void palaceDetonate(int index);
+    void palaceSync(bool reliable);
+    bool palaceRead(int sender,const std::string& line);
+    void palaceDrawWorld();
+    void palaceDrawHud();
+    bool castelOn() const;
+    void castelUpdate(float dt);
+    void castelDrawHud(const Mat4& vp);
+    void castelDrawWorld();
     bool antiAirAvailable() const;
     bool antiAirActive() const;
     bool antiAirHandsBusy() const;
@@ -733,6 +781,62 @@ private:
     void drawScoreboard();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    HuntState hunt;
+    HuntRotation huntRotation;
+    HuntNetRuntime huntNet;
+    HuntWorld huntWorld;
+    void huntWorldReset();
+    void huntWorldStop();
+    void huntWorldUpdate(float);
+    void huntWorldDraw();
+    void huntHud();
+    void huntAudioUpdate(float);
+    void huntWorldSync(bool,int recipient=0);
+    void huntWorldRefreshCollision();
+    bool huntWorldRead(int,const std::string&);
+    bool huntWorldUse(int id,int index,int request);
+    bool huntWorldHit(int owner,int index,float damage);
+    bool huntWorldUseNearby();
+    int huntWorldRay(const Vec3&,const Vec3&,float,float&) const;
+    bool huntThermalActive() const;
+    float huntHeat(int id,const Vec3&) const;
+    void huntTeleport(int id,const HuntSpawn&,bool newLife);
+    void huntAward(int id,int amount);
+    void huntAuthorityTeleport(int id,const Vec3&);
+    bool huntAddSupply(int id,int kind);
+    bool huntConsumeGrenade(int id,int type);
+    bool huntOn() const;
+    bool huntStart();
+    void huntUpdate(float dt);
+    void huntReset();
+    bool huntOnFatal(int id);
+    bool huntCanAct(int id) const;
+    float huntMoveScale(int id) const;
+    float huntMaxHealth(int id) const;
+    float huntMaxArmor(int id) const;
+    void huntApplyLocal();
+    void huntApplyLoadout(int id);
+    bool huntReceive(const char*);
+    std::string huntSnapshot(int viewer) const;
+    std::vector<HuntContact> huntContacts(int viewer) const;
+    void huntInput(int id,const std::string&);
+    void huntSendInput(int action,int target=-1);
+    void huntEvidence(int id,int kind,const Vec3&);
+    void huntNetReset();
+    void huntBindNet();
+    void huntNetUpdate(float dt);
+    void huntWeaponReset(int id);
+    bool huntWeaponAllowed(int id,int weapon) const;
+    void huntWeaponIntent(int action,int weapon);
+    void huntShotIntent();
+    void huntCombatInput(int id,const std::string&);
+    void huntSendAmmo(int id);
+    bool huntMoveAccept(int id,Vec3&,float&,float&,int&);
+    bool huntCanObserve(int viewer,int subject) const;
+    bool huntVoiceAllowed(int speaker,int viewer) const;
+    std::string huntFilterMessage(int viewer,const std::string&) const;
+    void huntLocalControls(float dt);
+    void huntSpectate(float dt);
     PvpPostMatch pvpPost;
     int pvpMedalSeq=0,pvpSeenMedal=0,pvpTeamworkSeq=0;
     float pvpTeamworkSync=0;
@@ -778,7 +882,7 @@ private:
     void pvpEvolutionHud();
     int evolutionStageApplied=-1, evolutionEpochApplied=0;
     float evolutionPromoteT=0;
-    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3());
+    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false);
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
@@ -1031,6 +1135,8 @@ private:
     int surfaceAt(const Vec3& hitPos) const;     // SND_IMPACT_* SoundId for a bullet hitting the world at hitPos
     int stepSoundAt(const Vec3& feet) const;     // SND_STEP_* SoundId for footsteps with feet at this point
 
+    bool huntResultActive() const;
+    void huntResultDraw();
     Vec3 cameraPos() const;
     Vec3 cameraForward(bool includeShake = true) const;
     Vec3 cameraRight() const;

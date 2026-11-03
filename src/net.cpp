@@ -647,6 +647,7 @@ void Net::relayVoice(const std::string& line, int srcId, int ch, const sockaddr_
         if (p.local || p.id == srcId) continue;
         if (except && p.addr.sin_addr.s_addr == except->sin_addr.s_addr && p.addr.sin_port == except->sin_port) continue;
         if (ch == VCH_TEAM && sp && p.team != sp->team) continue;
+        if(huntActive&&huntVoiceGate&&!huntVoiceGate(srcId,p.id))continue;
         sendTo(p.addr, line);
         voiceRelayed++;
     }
@@ -658,6 +659,7 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
     m_cleave.clear();meleeCover=nullptr;
@@ -775,7 +777,23 @@ void Net::noteDeath(int id) {
 NetStats Net::stats() const { return m_stats; }
 void Net::sendPvp(const std::string& line, bool reliable) {
     if (m_role != NET_HOST || m_peers.empty()) return;
-    if (reliable) sendRelAll(line); else sendAllPeers(line);
+    if(huntActive&&huntFilter) {
+        for(const auto& p:m_players)if(!p.local) {
+            const auto filtered=huntFilter(p.id,line);if(filtered.empty())continue;
+            if(reliable)sendRel(p.addr,filtered);else sendTo(p.addr,filtered);
+        }
+    }else if (reliable) sendRelAll(line); else sendAllPeers(line);
+}
+void Net::setAssignedTeam(int id,int team) {
+    if(team<0||team>1)return;
+    if(auto* p=find(id))p->team=team;
+    if(id==m_id)m_team=team;
+}
+void Net::sendHunt(const std::string& line,bool reliable,int recipient) {
+    if(m_role!=NET_HOST||line.empty()||line.size()>1000)return;
+    for(const auto& p:m_players)if(!p.local&&(!recipient||recipient==p.id)) {
+        if(reliable)sendRel(p.addr,line);else sendTo(p.addr,line);
+    }
 }
 void Net::sendExtraction(const std::string& line,bool reliable) {
     if(m_role!=NET_HOST || line.size()>1000) return;
@@ -864,10 +882,16 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         NetPlayer* own = findByAddr(*from);
         if (!own || own->id != id) return;
         p = own;
+        p->lastHeard=now; // Authenticated spectators/dead peers still send keepalives even when pose policy rejects them.
         team = p->team;                                     // host is the authority on teams
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
         if(!pvpHealth && (ep!=pvpEpoch || life<p->pvpLife))return;
         if(!acceptArmory(id,config))return;
+        if(huntActive&&huntMoveGate) {
+            Vec3 proposed(x,y,z);
+            if(!huntMoveGate(id,proposed,yaw,pitch,pose.flags))return;
+            x=proposed.x;y=proposed.y;z=proposed.z;
+        }
         if(p->gunshipLocked){x=p->x;y=p->y;z=p->z;yaw=p->yaw;pitch=-.55f;pose.flags=WP_CROUCH;}
     }
     if(p && p->local)return;
@@ -883,9 +907,11 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         m_players.push_back(np);
         p = &m_players.back();
     }
+    if(m_role==NET_CLIENT&&huntActive&&p->huntHideSeq&&seq<=p->huntHideSeq)return;
     NetMotion::Sample sample; sample.seq=seq;sample.time=stamp;sample.arrival=now;sample.pos=Vec3(x,y,z);sample.yaw=yaw;sample.pitch=pitch;sample.alive=alive!=0;
     p->lastHeard=now; // relays can repeat an owner's last sample while it is in flight
     if(!p->motion.push(sample))return;
+    p->huntVisible=true;p->huntSeen=now;
     p->moveSeq=seq;p->moveTime=stamp;
     p->ownerLife=life;p->armoryConfig=config;p->armoryConfigured=true;
     pose.camo=config.skin;
@@ -1080,6 +1106,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
+    if(line[0]=='W' && line[1] && line[2]==' ' && strchr("RSX",line[1])) {
+        auto* sender=findByAddr(from);
+        bool hostSource=from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(evThrowable.size()<256&&((m_role==NET_HOST&&sender&&line[1]=='R')||(m_role==NET_CLIENT&&hostSource&&line[1]!='R')))
+            evThrowable.push_back({sender?sender->id:0,line});
+        return;
+    }
     if(line[0]=='A' && line[1] && line[2]==' ' && strchr("RSM",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
@@ -1101,6 +1134,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "VC ", 3) == 0) {
+        if(huntActive&&m_role==NET_CLIENT&&(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port))return;
         int ch = 0, src = 0; uint32_t sq = 0; std::vector<uint8_t> fr;
         if (!voiceDecodeLine(line, ch, sq, fr, src)) return;
         if (m_role == NET_HOST) {
@@ -1112,10 +1146,21 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if (vr.tokens < 1.0f) { voiceDropped++; return; }
             vr.tokens -= 1.0f;
             relayVoice(voiceEncodeLine(ch, sq, fr, sp->id), sp->id, ch, &from);
-            if (sp->id != m_id && (ch == VCH_ALL || sp->team == m_team)) { if (evVoice.size() < 64) { EvVoice e; e.src = sp->id; e.ch = ch; e.seq = sq; e.frame = fr; evVoice.push_back(e); } }
+            if (sp->id != m_id && (ch == VCH_ALL || sp->team == m_team) && (!huntActive||!huntVoiceGate||huntVoiceGate(sp->id,m_id))) { if (evVoice.size() < 64) { EvVoice e; e.src = sp->id; e.ch = ch; e.seq = sq; e.frame = fr; evVoice.push_back(e); } }
         } else if (src > 0 && src != m_id) {
             if (evVoice.size() < 64) { EvVoice e; e.src = src; e.ch = ch; e.seq = sq; e.frame = fr; evVoice.push_back(e); }
         }
+        return;
+    }
+    if(line[0]=='H'&&line[1]&&line[2]==' '&&strchr("UATCWEZRKJ",line[1])&&m_role==NET_CLIENT) {
+        if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
+        if(line[1]=='Z') {
+            int epoch,id,life,team;unsigned move=0;char name[24]={};
+            if(sscanf(line,"HZ %d %d %d %d %u %23s",&epoch,&id,&life,&team,&move,name)!=6||epoch!=pvpEpoch||id==m_id||id<=0||team<0||team>1)return;
+            NetPlayer* p=find(id);
+            if(!p&&m_players.size()<NET_MAX_PLAYERS){NetPlayer n;n.id=id;m_players.push_back(n);p=&m_players.back();}
+            if(p&&life>=p->pvpLife){p->huntHideSeq=std::max(p->huntHideSeq,move);p->huntVisible=false;p->huntSeen=now;p->lastHeard=now;p->pvpLife=life;p->team=team;p->name=name;p->x=p->y=p->z=p->rx=p->ry=p->rz=0;p->motion=NetMotion();}
+        }else {if(evHunt.size()>=128)evHunt.erase(evHunt.begin());evHunt.push_back(line);}
         return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
@@ -1357,6 +1402,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "HB ", 3) == 0 && m_role == NET_HOST) {
+        if(huntActive)return;
         int bot = 0, head = 0, shooter = 0,cleave=0,weapon=0,ep=0,life=0;char token[29]={},trailing=0;
         float dmg = 0;
         armory::WeaponConfig config;
@@ -1377,6 +1423,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "HP ", 3) == 0 && m_role == NET_HOST) {
+        if(huntActive)return; // Hunt resolves authenticated shot intents against host collision and ammo.
         int shooter = 0, target = 0, head = 0,ep=0,sl=0,tl=0,cleave=0,weapon=-1;char token[29]={},trailing=0;
         float dmg = 0;
         armory::WeaponConfig config;
@@ -1486,7 +1533,17 @@ void Net::hostPlayerState() {
                  pose.flags,config.skin,pose.phase,pose.phaseU,pose.shellCount,pose.actionU,pose.shot,token.c_str());
         lines.push_back(pl);
     }
-    sendLinesAllPeers(lines);          // one datagram for the whole roster instead of players x peers tiny ones
+    if(huntActive&&huntVisibility) {
+        for(const auto& viewer:m_players)if(!viewer.local) {
+            std::vector<std::string> visible;
+            for(size_t i=0;i<m_players.size();++i) {
+                const auto& actor=m_players[i];
+                if(huntVisibility(viewer.id,actor.id))visible.push_back(lines[i]);
+                else visible.push_back("HZ "+std::to_string(pvpEpoch)+" "+std::to_string(actor.id)+" "+std::to_string(actor.pvpLife)+" "+std::to_string(actor.team)+" "+std::to_string(actor.moveSeq)+" "+actor.name);
+            }
+            sendLinesTo(viewer.addr,visible);
+        }
+    }else sendLinesAllPeers(lines);          // public modes use one batched roster
 }
 
 void Net::pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
@@ -1593,6 +1650,7 @@ void Net::setLocalIdent(int level, int title, int emblem, int charm) {
     }
 }
 void Net::sendToPlayer(int id, const std::string& line) {
+    if(huntActive&&line.rfind("CAM ",0)==0)return;
     if (m_role != NET_HOST) return;
     NetPlayer* p = find(id);
     if (!p || p->local) return;

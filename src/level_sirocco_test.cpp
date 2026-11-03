@@ -32,7 +32,7 @@ int runSiroccoTests(Game& g) {
     check("source face triangulation retained",g_kitLastVerts==17936&&g_kitLastIndices==29796);
     check("original texture/lightmap atlas pages loaded",dust2Atlas(0).w==4096&&dust2Atlas(1).w==4096&&dust2Atlas(2).w==4096);
     const PvpRules* rules=pvpRulesForMap(def->id);
-    check("all seven PvP modes supported",rules&&[&](){for(int m=0;m<PVP_COUNT;m++)if(!rules->supports(m))return false;return true;}());
+    check("all seven modern PvP modes supported",rules&&[&](){for(int m=0;m<=PVP_EVOLUTION;m++)if(!rules->supports(m))return false;return true;}());
     std::string err;bool valid=rules&&pvpValidateRules(*rules,err);
     check("spawn and objective rules valid",valid);if(!valid)logLine("[dust2] %s",err.c_str());
     check("bomb sites and hardpoint rotation valid",rules&&modeValidate(*rules,err));

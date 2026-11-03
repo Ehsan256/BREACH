@@ -190,6 +190,7 @@ int frSelfTest(Game& g) {
             PvpLosFn los = [&](const Vec3& a, const Vec3& b) { return g.lineOfSight(a, b); };   // pvpPickSpawn adds the eye height itself
             int unsafe = 0, picks = 0;
             for (int mode = 0; mode < PVP_COUNT; mode++) for (int team = 0; team < 2; team++) {
+                if(!pr->supports(mode))continue;
                 PvpSpawnHistory h;
                 std::vector<Vec3> enemies = { md->domPoints[0], md->domPoints[1], md->domPoints[2] };
                 for (int i = 0; i < 12; i++) { PvpSpawnResult r = pvpPickSpawn(*pr, mode, team, enemies, {}, los, h); picks++; if (!r.safe || r.fallback) unsafe++; if (!r.safe || r.fallback) logLine("[frtest]   unsafe pick mode %d team %d at (%.1f,%.1f) idx %d fb %d note %s", mode, team, r.spawn.pos.x, r.spawn.pos.z, r.index, (int)r.fallback, r.note.c_str()); h.recent.push_back(r.spawn.pos); if (h.recent.size() > 4) h.recent.erase(h.recent.begin()); }

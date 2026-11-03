@@ -51,6 +51,27 @@ int Game::runMenuTests() {
     select(RID_JOIN); int joinRow=t.mu.row; key(VK_RETURN); key(VK_ESCAPE);
     check("Leaving Join restores gateway without starting a host",t.mu.page==PG_NETWORK && t.mu.row==joinRow && !t.net.active() && t.netChoice==0);
 
+    reset(PG_MAIN);select(RID_CASTEL);key(VK_RETURN);
+    check("Castel shortcut selects its authored map and exposes team selection",t.mu.page==PG_PLAY&&t.pvpSel==PVP_CASTEL&&t.mapIndex==woodenPalaceMapId()&&select(RID_TEAM));
+    reset(PG_MULTI);t.netChoice=1;t.mu.modeReturn=PG_MULTI;t.mu.page=PG_MODES;
+    select(RID_CASTEL);key(VK_RETURN);
+    check("Castel mode selection preserves multiplayer setup",t.mu.page==PG_MULTI&&t.netChoice==1&&t.netMode==1&&t.pvpSel==PVP_CASTEL);
+    bool coopLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)coopLocked=!row.enabled&&row.value=="PVP VS PLAYERS";
+    t.menuAdjust(RID_LANMODE,1);
+    check("Castel multiplayer disables the incompatible co-op selector",coopLocked&&t.netMode==1);
+    t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
+    check("Castel rejects a stale co-op choice through direct menu input",t.netMode==1);
+    t.netMode=0;t.menuSetRole(1);
+    check("opening a Castel host repairs stale co-op configuration",t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
+    t.net.leave();
+
+    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;t.menuSetRole(1);
+    check("Hunt transition fixture opens the previous co-op lobby",t.net.isHost()&&t.net.coop());
+    t.menuAdjust(RID_PVPMODE,-1);
+    check("selecting Hunt on the same map replaces an incompatible co-op host",t.pvpSel==PVP_HUNT&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==huntDefaultMap());
+    t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
+    check("Hunt refuses stale co-op settings through direct menu input",t.netMode==1&&!t.net.coop());t.net.leave();
+
     reset(PG_MULTI); t.netChoice=1; select(RID_LOBBYNAME); t.lobbyName="TEAM";
     key('S'); key(VK_SPACE); key('A'); key(VK_RETURN);
     check("Lobby name supports navigation letters and Enter only finishes editing",t.lobbyName=="TEAMS A" && !t.lobbyNameSel && t.state==ST_MENU);

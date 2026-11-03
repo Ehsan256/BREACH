@@ -165,6 +165,7 @@ bool Game::gunshipStrike(int owner,int life,int flight,int request,const Vec3& t
     auto& f=gunship.flights.at(owner);
     if(f.life!=life||f.id!=flight||f.shots<=0||f.age<GUNSHIP_LINK_TIME||f.cooldown>0||request<=f.request||air.strikes.size()>=32)return false;
     if(target.x<bounds.minX||target.x>bounds.maxX||target.z<bounds.minZ||target.z>bounds.maxZ)return false;
+    if(!palaceAirTarget(target))return false;
     const Vec3 plane=gunshipPlanePosition(f)+Vec3(0,-3,0),delta=target-plane;
     if(delta.y>=-5||length(delta)>500)return false;
     float hit;Vec3 normal;
@@ -200,7 +201,7 @@ bool Game::gunshipTarget(Vec3& target) const {
     float hit;Vec3 normal;Vec3 eye=gunshipCameraPos(),fwd=gunshipCameraForward();
     if(!airRay(eye,fwd,500,hit,normal)||normal.y<.3f)return false;
     target=eye+fwd*hit+Vec3(0,.12f,0);
-    return target.x>=bounds.minX&&target.x<=bounds.maxX&&target.z>=bounds.minZ&&target.z<=bounds.maxZ;
+    return palaceAirTarget(target)&&target.x>=bounds.minX&&target.x<=bounds.maxX&&target.z>=bounds.minZ&&target.z<=bounds.maxZ;
 }
 void Game::gunshipUpdate(float dt) {
     if(!std::isfinite(dt)||dt<0)return;dt=std::min(dt,.1f);

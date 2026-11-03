@@ -354,7 +354,7 @@ int runPvpTests(Game& g) {
             !pvpDecodeKill("PK 1", k, v, h, &ep, &event, &credited, &weapon), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 23 (authoritative anti-air and C130 damage; older peers refused)", NET_PROTO == 23);
+        report("NET_PROTO is 26 (Hunt private statistics and result roster; older peers refused)", NET_PROTO == 26);
     }
 
     // ---- real engine line of sight (map 0 geometry)

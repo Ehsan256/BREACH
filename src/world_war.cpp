@@ -9,9 +9,13 @@ int Game::worldWarTeam() const {
     const auto* p=pvpm.find(pvpLocalId());
     return p&&worldWarOn()?p->team:std::max(0,net.preferredTeam());
 }
-int Game::weaponSlot(int row) const { return worldWarOn()?worldWarWeapon(worldWarTeam(),row):operatorWeaponRow(row,g_set.skin); }
-int Game::weaponRows() const { return worldWarOn()?3:STANDARD_WEAPON_COUNT+1; }
+int Game::weaponSlot(int row) const {
+    if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
+    return worldWarOn()?worldWarWeapon(worldWarTeam(),row):operatorWeaponRow(row,g_set.skin);
+}
+int Game::weaponRows() const { return huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+1; }
 int Game::nextMatchWeapon(int w,int dir) const {
+    if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
     if(!worldWarOn())return nextOperatorWeapon(w,dir,g_set.skin);
     int base=worldWarWeapon(worldWarTeam(),0);
     return base+((w-base+(dir<0?-1:1)+3)%3+3)%3;

@@ -134,7 +134,7 @@ void Game::progTick(float dt) {
     bool clr = waveClear && state == ST_PLAY && hostilesEnabled && gameMode != MODE_PRACTICE && !pvpOn();
     if (clr && !prt.lastClear) progWaveClear();
     prt.lastClear = clr || (waveClear && state != ST_PLAY && prt.lastClear);
-    if (pvpm.active && pvpm.over && !prt.matchAwarded) {
+    if (pvpm.active && pvpm.over && !prt.matchAwarded && !(huntOn()&&hunt.outcome==HUNT_ABORTED)) {
         prt.matchAwarded = true;
         const PvpPlayer* me = pvpm.find(pvpLocalId());
         bool won = me && ((pvpm.teamMode() && pvpm.winnerTeam == me->team && pvpm.winnerTeam >= 0) || (!pvpm.teamMode() && pvpm.winnerPlayer == me->id));
@@ -181,6 +181,7 @@ void Game::progKillcamOnKill(int killer, int victim) {
 
 // ---------------------------------------------------------------------------------------------------- dead: killcam, spectate, free cam
 void Game::progDeadUpdate(float dt) {
+    if(huntOn()){huntSpectate(dt);return;}
     prt.camOn = false;
     if (!net.active()) return;                                   // solo keeps the plain death screen
     prt.deadT += dt;
