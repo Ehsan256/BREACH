@@ -16,6 +16,8 @@ The handling states cover movement, sprint, ADS, recoil, reload cancellation, bo
 
 The system remains procedural. The finite-pose checks do not prove that every possible camera offset, attachment combination or animation interruption is free from mesh intersection. The game has no prone movement state to validate.
 
+Native review still shows substantial screen coverage from the large M134 and Bastion meshes, particularly during the Bastion reload. The Sandstorm scope rim retains visible faceting. These are remaining weapon-mesh presentation limitations.
+
 ## Native before and after captures
 
 These are unretouched captures from the game's renderer at 1280×720, converted losslessly from BMP to PNG. They show the actual first-person camera; the before captures precede this refactor.
