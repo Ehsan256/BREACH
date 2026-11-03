@@ -121,10 +121,10 @@ void Game::extractionLifeUpdate(float dt) {
     bool host=!net.active()||net.isHost();int me=extractionLocalId();
     if(me<1||me>=32)return;
     auto& mine=exLife.slots[me];
-    auto rescueInRange=[&](int a,int b){return a>0&&b>0&&a<32&&b<32&&extractionActive(a)&&!gunshipOperator(a)&&exLife.slots[b].present&&exLife.slots[b].status==XL_DOWN&&a!=b&&length(exLife.slots[a].pos-exLife.slots[b].pos)<2.2f&&lineOfSight(exLife.slots[a].pos+Vec3(0,.6f,0),exLife.slots[b].pos+Vec3(0,.4f,0));};
+    auto rescueInRange=[&](int a,int b){return a>0&&b>0&&a<32&&b<32&&extractionActive(a)&&!gunshipOperator(a)&&!antiAirOperator(a)&&exLife.slots[b].present&&exLife.slots[b].status==XL_DOWN&&a!=b&&length(exLife.slots[a].pos-exLife.slots[b].pos)<2.2f&&lineOfSight(exLife.slots[a].pos+Vec3(0,.6f,0),exLife.slots[b].pos+Vec3(0,.4f,0));};
     int target=-1;float closest=2.2f;
     for(int i=1;i<32;i++)if(rescueInRange(me,i)){float d=length(player.pos-exLife.slots[i].pos);if(d<closest){closest=d;target=i;}}
-    bool can=state==ST_PLAY&&extractionActive(me)&&!gunshipOperator(me)&&!wpnMenuOpen&&!upg.open&&!ex.result;
+    bool can=state==ST_PLAY&&extractionActive(me)&&!gunshipOperator(me)&&!antiAirOperator(me)&&!wpnMenuOpen&&!upg.open&&!ex.result;
     int hold=can&&keys['F']?target:-1;bool heal=can&&keys['H'];
     if(target>=0&&can)pressed['F']=false;
     if(!host) {
@@ -144,7 +144,7 @@ void Game::extractionLifeUpdate(float dt) {
         if(s.status==XL_ABSENT){s.present=true;s.status=XL_ELIMINATED;s.health=0;exLife.dirty=true;}
         if(s.status==XL_ACTIVE){if(id==me){s.pos=player.pos;s.yaw=player.yaw;}else if(auto* p=net.findById(id)){s.pos={p->x,p->y,p->z};s.yaw=p->yaw;}}
         s.age+=dt;s.shield=std::max(0.f,s.shield-dt);s.recovery=std::max(0.f,s.recovery-dt);s.quiet+=dt;s.holdLease=std::max(0.f,s.holdLease-dt);
-        if(s.holdLease<=0||gunshipOperator(id)){s.holdTarget=-1;s.healHeld=false;}
+        if(s.holdLease<=0||gunshipOperator(id)||antiAirOperator(id)){s.holdTarget=-1;s.healHeld=false;}
     }
     mine.holdTarget=hold;mine.healHeld=heal;mine.holdLease=.35f;
     for(auto& ev:net.evModeIn) {
@@ -159,7 +159,7 @@ void Game::extractionLifeUpdate(float dt) {
                     for(int old=1;old<32;old++)if(old!=ev.player&&exLife.identities[old]==token){s.status=XL_ELIMINATED;s.health=0;s.kits=0;exLife.dirty=true;break;}
                     exLife.identities[ev.player]=token;
                 }
-                if(extractionActive(ev.player)&&!gunshipOperator(ev.player)){s.holdTarget=t;s.healHeld=h!=0;s.holdLease=.35f;}
+                if(extractionActive(ev.player)&&!gunshipOperator(ev.player)&&!antiAirOperator(ev.player)){s.holdTarget=t;s.healHeld=h!=0;s.holdLease=.35f;}
             }
         }
         else {float dmg;if(in>>dmg&&std::isfinite(dmg)&&dmg>0&&dmg<=1000)extractionLifeDamage(ev.player,dmg,s.pos);}
@@ -175,13 +175,13 @@ void Game::extractionLifeUpdate(float dt) {
             if(event){exLife.dirty=true;logLine("[exlife] %s id=%d life=%d",event==1?"revived":"eliminated",id,s.life);}
         } else if(s.status==XL_ACTIVE) {
             if(s.quiet>12&&s.health<35)s.health=std::min(35.f,s.health+dt*1.5f);
-            if(!gunshipOperator(id)&&s.healHeld&&s.kits>0&&s.health<100&&s.holdTarget<0) {
+            if(!gunshipOperator(id)&&!antiAirOperator(id)&&s.healHeld&&s.kits>0&&s.health<100&&s.holdTarget<0) {
                 if(s.heal<=0)s.holdOrigin=s.pos;
                 if(length(s.pos-s.holdOrigin)>.35f||s.quiet<.2f)s.heal=0;
                 else s.heal+=dt/exLife.rules.healSeconds;
                 if(s.heal>=1){s.kits--;s.health=std::min(100.f,s.health+exLife.rules.healAmount);s.heal=0;exLife.dirty=true;}
             } else s.heal=0;
-            bool use=!gunshipOperator(id)&&(id==me?can&&keys['E']:exUseLease[id]>0);
+            bool use=!gunshipOperator(id)&&!antiAirOperator(id)&&(id==me?can&&keys['E']:exUseLease[id]>0);
             if(use&&s.kits<exLife.rules.carryLimit)for(int i=0;i<4;i++)if(exLife.medicine[i]>0&&EX_MEDICINE[i].z>=ex.gate()&&length(s.pos-EX_MEDICINE[i])<2.3f&&lineOfSight(s.pos+Vec3(0,.8f,0),EX_MEDICINE[i]+Vec3(0,.4f,0))){s.kits++;exLife.medicine[i]--;exLife.dirty=true;
                 int cache=i==0?2:i==2?6:-1;if(cache>=0&&!(ex.lootMask&(1u<<cache))){ex.lootMask|=1u<<cache;ex.caches++;exSyncT=0;}
                 break;}

@@ -53,6 +53,22 @@ void propeller(MeshBuilder& b) {
     }
     pod(b,{},.25f,.65f,{.32f,.34f,.31f});
 }
+void identificationPaint(MeshBuilder& b) {
+    // Broad underside and upper wing bands keep identification visible from the
+    // ground as well as from a second gunship. Each owner gets the same palette
+    // slot on every peer; glass, weapon metal and nav lights retain their finish.
+    for(int s:{-1,1}) {
+        const float x=(float)s;
+        for(int surface:{-1,1}) {
+            const float offset=surface*.188f;
+            plate(b,{x*12.6f,1.428f+offset,-3.90f},{x*16.9f,1.459f+offset,-3.59f},
+                {x*16.9f,1.429f+offset,-.42f},{x*12.6f,1.398f+offset,.02f},{0,(float)surface,0},.010f,{.90f,.90f,.90f});
+        }
+        plate(b,{s*.158f,3.60f,9.0f},{s*.158f,7.77f,10.65f},{s*.158f,7.60f,12.30f},{s*.158f,3.60f,12.62f},{(float)s,0,0},.012f,{.94f,.94f,.94f});
+        // Long shoulder stripe wraps the lower fuselage flank.
+        b.addRoundedBox({s*2.082f,-.49f,-1.7f},{.035f,.36f,6.2f},.014f,{.82f,.82f,.82f},2);
+    }
+}
 }
 
 void buildGunshipPlane(MeshBuilder& b) {
@@ -132,34 +148,66 @@ void buildGunshipController(MeshBuilder& b) {
 
 void Game::gunshipDrawWorld() {
     if(gunship.flights.empty())return;
-    static Mesh aircraft,prop;
-    if(!aircraft.indexCount){MeshBuilder b,p;buildGunshipPlane(b);propeller(p);aircraft=b.build();prop=p.build();}
+    static Mesh aircraft,prop,paint;
+    if(!aircraft.indexCount){MeshBuilder b,p,c;buildGunshipPlane(b);propeller(p);identificationPaint(c);aircraft=b.build();prop=p.build();paint=c.build();}
     sceneShader.use();sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uUseRough",0);sceneShader.set1i("uOperatorSurface",0);
     sceneShader.set1f("uRoughness",.67f);sceneShader.set1f("uSpecular",.18f);sceneShader.set1f("uHeat",0);
     for(const auto& entry:gunship.flights) {
-        const auto& f=entry.second;if(!f.active&&f.depart>=5)continue;
+        const auto& f=entry.second;if(!f.active&&f.depart>=(f.destroyed?6.f:5.f))continue;
         const float flightTime=f.age+f.depart;
         // The sensor is mounted under this aircraft; its own fuselage is naturally
         // out of the targeting camera but is a full world model for every observer.
         Vec3 p=gunshipPlanePosition(f);
-        Mat4 plane=Mat4::translation(p)*Mat4::rotationY(gunshipPlaneYaw(f))*Mat4::rotationZ(-.09f);
-        sceneShader.set3f("uBaseColor",1,1,1);sceneShader.setMat4("uModel",plane);aircraft.draw();
+        const float crash=f.destroyed?f.depart:0;
+        const Vec3 color=gunshipColor(f.colorSlot);
+        Mat4 plane=Mat4::translation(p)*Mat4::rotationY(gunshipPlaneYaw(f))*Mat4::rotationX(-std::min(1.0f,crash*.30f))*Mat4::rotationZ(-.09f-crash*.72f);
+        sceneShader.set1f("uEmissive",clampf(f.damageFlash,0,1)*.12f);
+        sceneShader.set3f("uBaseColor",f.destroyed?Vec3(.56f,.51f,.45f):lerp(Vec3(1),color,.13f));sceneShader.setMat4("uModel",plane);aircraft.draw();
+        sceneShader.set3f("uBaseColor",color*(f.destroyed?.54f:1.f));paint.draw();
+        sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uEmissive",0);
         for(int side:{-1,1})for(float x:{5.0f,10.3f}) {
-            sceneShader.setMat4("uModel",plane*Mat4::translation({side*x,.87f,-7.15f})*Mat4::rotationZ(flightTime*102.f+x));prop.draw();
+            const float spin=f.destroyed?f.age*102.f+std::min(crash,2.f)*25.f:flightTime*102.f;
+            sceneShader.setMat4("uModel",plane*Mat4::translation({side*x,.87f,-7.15f})*Mat4::rotationZ(spin+x));prop.draw();
             sceneShader.set1f("uHeat",.55f);sceneShader.set3f("uBaseColor",.17f,.13f,.09f);
             sceneShader.setMat4("uModel",plane*Mat4::translation({side*x,.7f,-.59f})*Mat4::scaling({.31f,.31f,.045f}));sphereMesh.draw();
             sceneShader.set1f("uHeat",0);sceneShader.set3f("uBaseColor",1,1,1);
         }
-        sceneShader.set1f("uEmissive",1.4f);
+        sceneShader.set1f("uEmissive",f.destroyed?.15f:1.4f);
         for(int side:{-1,1}) {
             sceneShader.set3f("uBaseColor",side<0?Vec3(1,.055f,.015f):Vec3(.1f,1,.3f));
             sceneShader.setMat4("uModel",plane*Mat4::translation({side*19.9f,1.52f,-1.4f})*Mat4::scaling({.17f,.11f,.20f}));sphereMesh.draw();
         }
-        if(std::fmod(flightTime,1.25f)<.13f) {
+        if(!f.destroyed&&std::fmod(flightTime,1.25f)<.13f) {
             sceneShader.set3f("uBaseColor",1,.22f,.1f);
             sceneShader.setMat4("uModel",plane*Mat4::translation({0,8.36f,11.4f})*Mat4::scaling({.14f,.09f,.14f}));sphereMesh.draw();
         }
         sceneShader.set1f("uEmissive",0);
+        if(f.health<GUNSHIP_HEALTH*.7f||f.destroyed) {
+            const float severity=f.destroyed?1.f:clampf(1-f.health/GUNSHIP_HEALTH,.2f,1);
+            // Sample the shared flight trajectory for an exhaust wake. The same
+            // bounded geometry is generated regardless of render frame rate.
+            for(int i=0;i<13;i++) {
+                const float lag=(i+.25f)*.14f;
+                GunshipFlight old=f;
+                if(f.destroyed)old.depart=std::max(0.f,f.depart-lag);
+                else old.age=std::max(0.f,f.age-lag);
+                Vec3 wake=gunshipPlanePosition(old);
+                Mat4 orient=Mat4::rotationY(gunshipPlaneYaw(old));
+                wake+=orient.transformDir({-5.f,.7f,-2.f})+Vec3(std::sin(i*2.7f+f.id)*.4f,lag*3.f,0);
+                const float radius=(.5f+lag*1.4f)*severity;
+                sceneShader.set3f("uBaseColor",.065f+lag*.035f,.063f+lag*.034f,.059f+lag*.032f);
+                sceneShader.setMat4("uModel",Mat4::translation(wake)*Mat4::rotationY(i*.7f)*Mat4::scaling({radius*1.3f,radius,radius}));sphereMesh.draw();
+            }
+            if(f.destroyed) {
+                sceneShader.set1f("uHeat",1);sceneShader.set1f("uEmissive",2.2f);
+                for(int i=0;i<6;i++) {
+                    float flicker=.8f+.2f*std::sin(gameTime*22+i*4.f),scale=(1.1f-i*.12f)*flicker;
+                    sceneShader.set3f("uBaseColor",1,i%2?.23f:.49f,.025f);
+                    sceneShader.setMat4("uModel",plane*Mat4::translation({-5.f+std::sin(i*3.f)*.35f,.7f+i*.1f,-2.f+i*.65f})*Mat4::scaling({scale,scale*.7f,scale*1.65f}));sphereMesh.draw();
+                }
+                sceneShader.set1f("uHeat",0);sceneShader.set1f("uEmissive",0);
+            }
+        }
     }
     sceneShader.set1f("uHeat",0);sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uRoughness",.88f);sceneShader.set1f("uSpecular",.02f);
 }

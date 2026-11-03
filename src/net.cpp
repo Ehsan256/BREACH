@@ -1080,6 +1080,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
+    if(line[0]=='A' && line[1] && line[2]==' ' && strchr("RSM",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(evThrowable.size()<256&&((m_role==NET_HOST&&sender&&line[1]=='R')||(m_role==NET_CLIENT&&hostSource&&line[1]!='R')))
+            evThrowable.push_back({sender?sender->id:0,line});
+        return;
+    }
     if(line[0]=='G' && line[1] && line[2]==' ' && strchr("RSA",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
@@ -1356,7 +1363,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         int fields=sscanf(line,"HB %d %d %f %d %d %d %d %d %28s %c",&shooter,&bot,&dmg,&head,&cleave,&weapon,&ep,&life,token,&trailing);
         if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==4&&dmg<=220.1f))) {
             EvHitBot e;
-            NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
+            NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||sender->gunshipLocked||sender->antiAirEquipped||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
             if(ep!=pvpEpoch||life!=sender->pvpLife||weapon < -2||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
                (weapon>=0&&config.weapon!=weapon)||!acceptArmory(shooter,config))return;
             e.bot = bot;
@@ -1385,7 +1392,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             float ceiling=weapon==-2?(head?0.f:55.f):netArmoryDamageCeiling(config,head!=0,cleave!=0);
             if(dmg>ceiling+.11f)return; // one-decimal wire rounding
         }
-        if(!blastEligible(shooter,target) || shooter==target || (find(shooter)&&find(shooter)->gunshipLocked))return;
+        if(!blastEligible(shooter,target) || shooter==target || (find(shooter)&&(find(shooter)->gunshipLocked||find(shooter)->antiAirEquipped)))return;
         if(pvpHealth) {
             auto* sp=find(shooter);auto* tp=find(target);
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;

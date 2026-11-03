@@ -22,8 +22,8 @@ int runGunshipTests(Game& g) {
         ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==(mode!=PVP_EVOLUTION)&&g.grenadeCount(GT_GUNSHIP)==(mode==PVP_EVOLUTION?0:2));
     }
     pvpRegisterRules(g.mapIndex,originalRules);
-    ready(PVP_WW2);g.grenadeType=GT_AIR;g.cycleGrenadeType();bool selected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();
-    ck("WWII Y selector includes C130 and wraps to frag",selected&&g.grenadeType==GT_FRAG);
+    ready(PVP_WW2);g.grenadeType=GT_AIR;g.cycleGrenadeType();bool selected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();bool aaSelected=g.grenadeType==GT_ANTIAIR;g.cycleGrenadeType();
+    ck("WWII Y selector includes C130 and anti-air before frag",selected&&aaSelected&&g.grenadeType==GT_FRAG);
     int owner=g.gunshipLocalId(),life=g.airLife(owner);
     ck("unknown and stale-life owners cannot reserve a gunship",!g.gunshipBegin(999,life,1)&&!g.gunshipBegin(owner,life+1,1)&&g.grenadeCount(GT_GUNSHIP)==2);
     g.grenadeType=GT_GUNSHIP;g.throwGrenade();
@@ -215,7 +215,7 @@ int runGunshipNetTests(Game&) {
     if(!c.gunshipLocalFlight()){cleanup();return fail+1;}
     const int life=c.airLife(cid),flight=c.gunshipLocalFlight()->id;const Vec3 body=c.player.pos;
     const GunshipFlight initial=*c.gunshipLocalFlight();
-    auto snapshot=[&](const GunshipFlight& f){std::ostringstream out;out<<"GS "<<c.throwEpoch<<' '<<f.owner<<' '<<f.life<<' '<<f.id<<' '<<f.seq<<' '<<f.request<<' '<<(f.active?1:0)<<' '<<f.shots<<' '<<f.age<<' '<<f.body.x<<' '<<f.body.y<<' '<<f.body.z<<' '<<f.bodyYaw<<' '<<f.center.x<<' '<<f.center.y<<' '<<f.center.z<<' '<<f.altitude<<' '<<std::quoted(f.name)<<' '<<f.team<<' '<<f.depart<<' '<<f.remaining;return out.str();};
+    auto snapshot=[&](const GunshipFlight& f){std::ostringstream out;out<<"GS "<<c.throwEpoch<<' '<<f.owner<<' '<<f.life<<' '<<f.id<<' '<<f.seq<<' '<<f.request<<' '<<(f.active?1:0)<<' '<<f.shots<<' '<<f.age<<' '<<f.body.x<<' '<<f.body.y<<' '<<f.body.z<<' '<<f.bodyYaw<<' '<<f.center.x<<' '<<f.center.y<<' '<<f.center.z<<' '<<f.altitude<<' '<<std::quoted(f.name)<<' '<<f.team<<' '<<f.depart<<' '<<f.remaining<<' '<<f.health<<' '<<f.destroyed<<' '<<f.colorSlot<<' '<<f.lockCount<<' '<<f.incoming<<' '<<f.damageFlash;return out.str();};
     c.net.pushLocal(body.x+15,body.y,body.z+15,1,0,100,true,c.curWeapon,0,0);c.net.update(c.gameTime);
     c.net.hitPlayer(hid,10,false,false,c.curWeapon);drain(200);
     const auto* locked=h.net.findById(cid);

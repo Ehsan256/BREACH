@@ -30,6 +30,7 @@
 #include "experience.h"
 #include "air_support.h"
 #include "gunship.h"
+#include "anti_air.h"
 
 #include <windows.h>
 #include <string>
@@ -531,6 +532,8 @@ class Game {
     friend int runAirSupportNetTests(Game&);
     friend int runGunshipTests(Game&);
     friend int runGunshipNetTests(Game&);
+    friend int runAntiAirTests(Game&);
+    friend int runAntiAirNetTests(Game&);
     friend int runWorldWarNetTests(Game&);
     friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
@@ -577,6 +580,27 @@ private:
     void throwReset();
     AirSupport air;
     GunshipState gunship;
+    AntiAirState antiAir;
+    bool antiAirAvailable() const;
+    bool antiAirActive() const;
+    bool antiAirHandsBusy() const;
+    bool antiAirOperator(int owner) const;
+    int antiAirCount(int owner=0) const;
+    bool antiAirActor(int owner,Vec3& eye,Vec3& forward) const;
+    int antiAirTarget(int owner) const;
+    bool antiAirRequest(int owner,int life,int request,int op,bool aim=false);
+    void antiAirToggle();
+    void antiAirInput(float dt);
+    void antiAirUpdate(float dt);
+    void antiAirReset();
+    void antiAirSync(bool reliable);
+    bool antiAirRead(int sender,const std::string& line);
+    void antiAirDrawWorld();
+    void antiAirDrawHud(const Mat4& vp);
+    void antiAirDrawViewmodel();
+    void antiAirDrawHeld(const Mat4& model,int owner);
+    bool gunshipBroken(int owner) const;
+    bool gunshipDamage(int attacker,int owner,int flight,float damage);
     bool gunshipAvailable() const;
     int gunshipLocalId() const;
     bool gunshipActive() const;

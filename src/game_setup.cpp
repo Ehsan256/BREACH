@@ -722,6 +722,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--anti-air-nettest"))return runAntiAirNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--anti-air-test"))return runAntiAirTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--gunship-nettest"))return runGunshipNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--gunship-test"))return runGunshipTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--air-support-nettest"))return runAirSupportNetTests(*this)?1:0;

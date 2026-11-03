@@ -20,8 +20,8 @@ void interruptExtractionAttack(Enemy& e,float recovery) {
 }
 std::vector<ExtractParticipant> Game::extractionTeam() {
     std::vector<ExtractParticipant> team;
-    if(!serverEnabled())team.push_back({net.active()?net.myId():1,player.pos,extractionActive(extractionLocalId()),state==ST_PLAY && keys['E'] && !wpnMenuOpen && !upg.open && !gunshipOperator(extractionLocalId())});
-    if(net.active())for(auto& p:net.players())if(!p.local)team.push_back({p.id,{p.x,p.y,p.z},extractionActive(p.id),p.id>=0&&p.id<32&&exUseLease[p.id]>0&&!gunshipOperator(p.id)});
+    if(!serverEnabled())team.push_back({net.active()?net.myId():1,player.pos,extractionActive(extractionLocalId()),state==ST_PLAY && keys['E'] && !wpnMenuOpen && !upg.open && !gunshipOperator(extractionLocalId())&&!antiAirHandsBusy()});
+    if(net.active())for(auto& p:net.players())if(!p.local)team.push_back({p.id,{p.x,p.y,p.z},extractionActive(p.id),p.id>=0&&p.id<32&&exUseLease[p.id]>0&&!gunshipOperator(p.id)&&!antiAirOperator(p.id)});
     return team;
 }
 void Game::extractionStart() {
@@ -203,7 +203,7 @@ void Game::extractionUpdate(float dt) {
         extractionAmmoUpdate(dt);
         extractionCombatUpdate(dt);
         exInputT-=dt;if(exInputT<=0) {
-            bool use=state==ST_PLAY&&keys['E']&&!wpnMenuOpen&&!upg.open&&!gunshipOperator(extractionLocalId());
+            bool use=state==ST_PLAY&&keys['E']&&!wpnMenuOpen&&!upg.open&&!gunshipOperator(extractionLocalId())&&!antiAirHandsBusy();
             int flags=(use?1:0)+(flashOn&&player.health>0?2:0);net.sendModeInput("MI X "+std::to_string(ex.epoch)+" "+std::to_string(flags));exInputT=.12f;
         }
     } else if(!ex.result) {
