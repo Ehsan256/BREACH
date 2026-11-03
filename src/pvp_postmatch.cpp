@@ -8,6 +8,7 @@
 namespace {
 bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
+    if(mode==PVP_HUNT)return huntMapFor(map)!=nullptr;
     const auto* rules=pvpRulesForMap(map);
     return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION)));
 }
@@ -51,7 +52,7 @@ bool Game::pvpPostRequest(int id,int epoch,int request,int action,int value) {
     auto row=std::find_if(lobby.p.begin(),lobby.p.end(),[&](const auto& p){return p.id==id;});
     if(row==lobby.p.end()||(net.active()&&!net.findById(id)))return false;
     if(action<0||action>2||(action==0&&(value<0||value>1))||(action==1&&(value<0||value>=(int)lobby.maps.size()))||
-       (action==2&&(!pvpm.teamMode()||value<0||value>1)))return false;
+       (action==2&&(!pvpm.teamMode()||huntOn()||value<0||value>1)))return false;
     auto old=std::find_if(post.requests.begin(),post.requests.end(),[&](const auto& pair){return pair.first==id;});
     if(old!=post.requests.end()){if(request<=old->second)return false;old->second=request;}
     else post.requests.push_back({id,request});
@@ -180,6 +181,7 @@ void Game::pvpPostInput() {
     const auto inside=[&](float x,float y,float w,float h){return clicked&&pt.x>=x&&pt.x<x+w&&pt.y>=y&&pt.y<y+h;};
     const auto* me=localEntry(pvpPost,pvpLocalId());
     if(pressed[VK_RETURN]||inside(l.x+20*l.ui,l.readyY,l.w-40*l.ui,43*l.ui))pvpPostAction(0,me&&!me->ready?1:0);
+    if(huntResultActive())return; // Brief battlefield stage keeps ready/leave usable, but hides vote controls.
     for(int i=0;i<(int)pvpPost.lobby.maps.size();i++)if(pressed['1'+i]||pressed[VK_NUMPAD1+i]||inside(l.x+(20+i*370)*l.ui,l.voteY+24*l.ui,360*l.ui,69*l.ui))pvpPostAction(1,i);
     if(pvpm.teamMode())for(int team=0;team<2;team++)if(pressed[team?'R':'B']||inside(l.x+(20+team*180)*l.ui,l.teamY+20*l.ui,170*l.ui,32*l.ui))pvpPostAction(2,team);
     const int pages=std::max(1,((int)pvpm.summary().rows.size()+l.rows-1)/l.rows);

@@ -9,6 +9,9 @@ struct HandPose {
     float thumb, index, middle, ring, pinky;   // curl 0 (straight) .. 1 (closed fist)
     float spread;                              // finger splay 0..1
     float thumbOut;                            // thumb abduction 0 (against the palm) .. 1 (wide open)
+    // Optional anatomical index articulation. A single curl cannot reach a
+    // trigger while keeping the rest of the hand around its pistol grip.
+    float indexMcp=-10, indexPip=-10, indexDip=-10, indexSplay=0;
 };
 
 enum HandPreset {
@@ -16,6 +19,14 @@ enum HandPreset {
 };
 HandPose handPreset(int id);
 HandPose handLerp(const HandPose& a, const HandPose& b, float t);
+HandPose fitViewTrigger(const HandPose& rest,const Vec3& targetInHand);
+
+// Exact joint locations produced by the same bones used to skin the visible
+// glove. This is a production-pose inspection interface, not a proxy wrist.
+struct HandLandmarks { Vec3 wrist; Vec3 joints[5][4]; };
+HandLandmarks viewHandLandmarks(int side,const HandPose& pose,const Mat4& wrist=Mat4());
+void viewHandSkinCpu(int side,const HandPose& pose,std::vector<Vertex>& vertices);
+GLuint viewHandGloveNormal();
 
 // Per-hand constants of the mesh (hand units): where a grip bar sits relative to the wrist when the fingers wrap it.
 const float HAND_BAR_Y = 0.085f;    // along the fingers
@@ -32,5 +43,8 @@ struct ViewHands {
 };
 extern ViewHands g_viewHands;
 
-struct ViewArmRig { Vec3 shoulder, elbow, wrist; float upper, forearm; };
+struct ViewArmRig {
+    Vec3 shoulder, elbow, wrist, requestedWrist;
+    float upper=.33f, forearm=.31f, reachError=0, protraction=0;
+};
 ViewArmRig solveViewArm(int side,const Mat4& hand);

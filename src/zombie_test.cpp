@@ -1488,15 +1488,27 @@ int Game::runZombieTests() {
         player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear(); toSpawn = 400; spawnTimer = 0.0f;
         const float dt = 1.0f / 30.0f; size_t maxTotal = 0; int maxDead = 0, maxAlive = 0, frozen = 0, farN = 0, kills0 = kills;
         std::unordered_map<float, Vec3> ref; double worstMs = 0.0;
+        struct TimingSample { double ms; ULONGLONG cycles; int step, alive; bool cyclesValid; };
+        std::vector<TimingSample> timings; timings.reserve(300 * 30);
+        int overBudget = 0;
+        const HANDLE testThread = GetCurrentThread();
         LARGE_INTEGER fq, t0, t1; QueryPerformanceFrequency(&fq);
         for (int step = 0; step < 300 * 30; step++) {
             gameTime += dt; player.health = 100.0f; player.pos = playerSpawn;
+            // Thread cycles exclude descheduling. Keep these diagnostic calls
+            // outside the original wall-clock interval and retain its assertion.
+            ULONGLONG cycles0 = 0, cycles1 = 0;
+            const bool cyclesStarted = QueryThreadCycleTime(testThread, &cycles0) != FALSE;
             QueryPerformanceCounter(&t0);
             updateWaves(dt); flushPendingSpawns(dt); updateEnemies(dt);
             QueryPerformanceCounter(&t1);
-            worstMs = std::max(worstMs, (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fq.QuadPart);
+            const bool cyclesFinished = QueryThreadCycleTime(testThread, &cycles1) != FALSE;
+            const double sampleMs = (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)fq.QuadPart;
+            worstMs = std::max(worstMs, sampleMs); if (sampleMs >= 25.0) overBudget++;
             // Measure the corpse cap after the cleanup tick, before a new death can chain-explode neighbours.
             int dead = 0, alive = 0; for (auto& e : enemies) (e.alive ? alive : dead)++;
+            const bool cyclesValid = cyclesStarted && cyclesFinished && cycles1 >= cycles0;
+            timings.push_back({sampleMs, cyclesValid ? cycles1 - cycles0 : 0, step, alive, cyclesValid});
             maxTotal = std::max(maxTotal, enemies.size()); maxDead = std::max(maxDead, dead); maxAlive = std::max(maxAlive, alive);
             if (step % 15 == 14) {                                    // the simulated player kills the nearest living zombie twice a second
                 int best = -1; float bd = 1.0e9f;
@@ -1514,6 +1526,20 @@ int Game::runZombieTests() {
                 }
                 ref.clear(); for (auto& e : enemies) if (e.alive) ref[e.seed] = e.pos;
             }
+        }
+        // Report after the soak; logging and percentile work never enter the measured update.
+        std::sort(timings.begin(), timings.end(), [](const TimingSample& a, const TimingSample& b) { return a.ms < b.ms; });
+        std::vector<ULONGLONG> cycleSamples; cycleSamples.reserve(timings.size());
+        for (const auto& sample : timings) if (sample.cyclesValid) cycleSamples.push_back(sample.cycles);
+        std::sort(cycleSamples.begin(), cycleSamples.end());
+        logLine("[T46-timing] map %d samples %u over25 %d p50 %.1f us p99 %.1f us validCycles %u cycleP50 %llu cycleP99 %llu cycleMax %llu",
+            m, (unsigned)timings.size(), overBudget, timings[timings.size()/2].ms*1000, timings[timings.size()*99/100].ms*1000,
+            (unsigned)cycleSamples.size(), cycleSamples.empty()?0ull:cycleSamples[cycleSamples.size()/2],
+            cycleSamples.empty()?0ull:cycleSamples[cycleSamples.size()*99/100], cycleSamples.empty()?0ull:cycleSamples.back());
+        for (size_t i = 0; i < std::min(size_t(4), timings.size()); i++) {
+            const auto& sample = timings[timings.size()-1-i];
+            logLine("[T46-timing] map %d slowRank %u step %d alive %d wall %.1f us cycles %llu valid %d",
+                m, (unsigned)i+1, sample.step, sample.alive, sample.ms*1000, sample.cycles, (int)sample.cyclesValid);
         }
         logLine("[T46-stat] map %d kills %d maxTotal %d maxDead %d maxAlive %d far %d frozen %d worst %d us pending %d", m, kills - kills0, (int)maxTotal, maxDead, maxAlive, farN, frozen, (int)(worstMs * 1000), (int)pendingSpawns.size());
         report("T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap",
