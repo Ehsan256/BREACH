@@ -1219,7 +1219,7 @@ int Game::runReloadTests() {
         resetAll(); selectWeapon(0); tick(30);
         report("optic rules: stock sights (M4 ACOG, MP7 red dot, M24 scope), unknown values fall back",
                weaponStockOptic(0) == OPT_ACOG && weaponStockOptic(7) == OPT_REDDOT && weaponStockOptic(3) == OPT_SCOPE && weaponOpticOf(0, -1) == OPT_ACOG &&
-               weaponOpticOf(0, 99) == OPT_ACOG && weaponOpticOf(1, OPT_ACOG) == OPT_IRON && weaponOpticOf(2, OPT_REDDOT) == OPT_IRON);
+               weaponOpticOf(0, 99) == OPT_ACOG && weaponOpticOf(1, OPT_ACOG) == OPT_IRON && weaponStockOptic(2) == OPT_REDDOT && weaponOpticOf(2, OPT_REDDOT) == OPT_REDDOT && weaponOpticOf(2, 99) == OPT_REDDOT);
         int o; bool s, g;
         unpackAttach(packAttach(OPT_REDDOT, true, true), 0, o, s, g);
         bool rt = o == OPT_REDDOT && s && g;

@@ -6,6 +6,7 @@
 #include <vector>
 
 void logLine(const char*,...);
+void buildM134Glass(MeshBuilder&);
 
 int runHandsTests(Game& g) {
     int passed=0,failed=0;
@@ -60,8 +61,8 @@ int runHandsTests(Game& g) {
         auto framed=handlingSample(g.vm.handling);bool visibleReady=true;
         for(int side=0;side<2;side++)if(framed.visible[side]) {
             Vec3 palm=framed.wrist[side].transformPoint({0,.05f,0});
-            float depth=-palm.z,ny=palm.y/(std::max(.001f,depth)*std::tan(deg2rad(31.f)));
-            float nx=palm.x/(std::max(.001f,depth)*std::tan(deg2rad(31.f))*(16.f/9));
+            float depth=-palm.z,ny=palm.y/(1.5f*std::max(.001f,depth)*std::tan(deg2rad(31.f)));
+            float nx=palm.x/(1.5f*std::max(.001f,depth)*std::tan(deg2rad(31.f))*(16.f/9));
             bool inFrame=depth>.12f&&ny> -1.12f&&ny<.5f&&std::fabs(nx)<1.12f;
             if(!inFrame)logLine("[hands-test] ready framing %s side %d: depth %.3f, normalized %.3f %.3f",WEAPONS[w].name,side,depth,nx,ny);
             visibleReady&=inFrame;
@@ -87,6 +88,57 @@ int runHandsTests(Game& g) {
         std::snprintf(name,sizeof name,"%s: movement, sprint, crouch, firing, jump, landing and hurt poses remain finite",WEAPONS[w].name);check(name,motion);
     }
     check("trigger finger configurations differ with actual weapon geometry",distinct);
+
+    // Exercise the production world-space conversion used by muzzle flashes,
+    // casings and projectiles. It must follow the smaller first-person framing
+    // through camera rotation and zoom, while preserving forward depth.
+    bool projection=true,directions=true;
+    for(int w=0;w<WEAPON_COUNT;w++)for(float vmFov:{50.f,62.f,90.f})for(float worldFov:{35.f,75.f,100.f}) {
+        setup(w);g_set.vmFov=vmFov;g.fovNow=worldFov;g.player.yaw=.83f;g.player.pitch=-.27f;tick();
+        const Vec3 f=g.cameraForward(),s=normalize(cross(f,{0,1,0})),u=cross(s,f);
+        const Vec3 point=g.vm.model.transformPoint(weaponHandling(w).primary.H);
+        const Vec3 world=g.vmToWorld(point)-g.cameraPos();
+        const float z=dot(world,f),worldTan=std::tan(deg2rad(worldFov)*.5f),vmTan=std::tan(deg2rad(vmFov)*.5f);
+        projection&=std::fabs(z+point.z)<.00001f&&z>.02f;
+        projection&=std::fabs(dot(world,s)/(z*worldTan)-point.x/(-point.z*vmTan)/1.5f)<.0001f;
+        projection&=std::fabs(dot(world,u)/(z*worldTan)-point.y/(-point.z*vmTan)/1.5f)<.0001f;
+        const Vec3 dir(.13f,.22f,-.8f),converted=g.vmDirToWorld(dir);
+        directions&=length(converted-(g.vmToWorld(point+dir)-g.vmToWorld(point)))<.00001f;
+    }
+    check("all weapons: world muzzle positions match two-thirds framing across viewmodel FOV, world zoom and camera rotation",projection);
+    check("muzzle and ejection directions use the same framing as positions",directions);
+
+    // Ray-test the actual opaque M134 mesh from the ADS eye through the centre
+    // and useful interior of its new sight. The old handle blocked this path.
+    {
+        MeshBuilder model[VMM_COUNT];buildWeaponModel(2,model);MeshBuilder glass;buildM134Glass(glass);
+        const auto& tune=weaponHandling(2).tune;
+        const Vec3 eye=-tune.ads/tune.scale;
+        bool clear=true,centred=true;
+        for(float x:{-.022f,0.f,.022f})for(float y:{-.018f,0.f,.018f}) {
+            const Vec3 ray=normalize(Vec3(x,.225f+y,-.334f)-eye);
+            for(const auto& mesh:model)for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+                const Vec3 a=mesh.vertices[mesh.indices[i]].pos,b=mesh.vertices[mesh.indices[i+1]].pos,c=mesh.vertices[mesh.indices[i+2]].pos;
+                const Vec3 e1=b-a,e2=c-a,p=cross(ray,e2);const float det=dot(e1,p);if(std::fabs(det)<1.e-9f)continue;
+                const Vec3 offset=eye-a;const float inv=1/det,u=dot(offset,p)*inv;if(u<0||u>1)continue;
+                const Vec3 q=cross(offset,e1);const float v=dot(ray,q)*inv;if(v<0||u+v>1)continue;
+                const float t=dot(e2,q)*inv;if(t>0&&t<2)clear=false;
+            }
+        }
+        for(const auto& v:glass.vertices)centred&=std::fabs(v.pos.z+.334f)<.00001f&&v.normal.z>.99f;
+        const Vec3 centre=tune.ads+Vec3(0,.225f,-.334f)*tune.scale;
+        centred&=std::fabs(centre.x)<.0001f&&std::fabs(centre.y)<.0001f&&centre.z<-.29f&&centre.z>-.32f;
+        check("M134 opaque receiver, carry handle and reflex hood leave nine ADS sight rays unobstructed",clear);
+        check("M134 uses one separate transparent lens centred on the aiming axis at usable eye relief",centred&&glass.vertices.size()==9&&glass.indices.size()==24);
+        bool presets=true;
+        for(int preset=0;preset<VMPRESET_COUNT;preset++) {
+            setup(2);g_set.vmPreset=preset;g.adsT=1;g.aiming=true;g.updateViewmodel(0);
+            const Vec3 rear=g.vm.model.transformPoint({0,.225f,-.330f});
+            presets&=std::fabs(rear.x)+std::fabs(rear.y)<.00001f&&std::fabs(rear.z+.30f)<.00001f;
+        }
+        g_set.vmPreset=0;
+        check("M134 actual ADS pose keeps the reflex centred with consistent eye relief in every framing preset",presets);
+    }
 
     // Inspect the actual generated scope, not a substitute ring. A generic
     // outward-facing loft previously inverted the inner wall of its annulus.

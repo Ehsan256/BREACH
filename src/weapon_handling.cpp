@@ -55,10 +55,10 @@ const HandSock& leftSock(int w) {
 Tune tuneFor(int w) {
     // ADS positions put the sight line on the view axis: x = 0, y = -(sight height * scale), z = eye relief - sight z * scale
     //   M4  3x ocular centre y 0.150, rear lens z -0.362        G22 top of front/rear sight y 0.0715, rear sight z -0.150
-    //   M134 front blade (0.030, 0.101, -0.58)                      M24 scope axis y 0.125, ocular z -0.325
+    //   M134 reflex axis y 0.225, rear window z -0.330              M24 scope axis y 0.125, ocular z -0.325
     Tune t{Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.1320f, 0.105f), 0.88f, 0.30f, -0.045f, 0.0f};
     if (w == 1) t = {Vec3(0.27f, -0.285f, -0.47f), Vec3(0.0f, -0.0715f, -0.150f), 1.0f, 0.20f, -0.02f, 0.0f};
-    else if (w == 2) t = {Vec3(0.40f, -0.39f, -0.74f), Vec3(0.14f, -0.265f, -0.36f), 1.02f, 0.26f, -0.03f, 0.0f};
+    else if (w == 2) t = {Vec3(0.40f, -0.39f, -0.74f), Vec3(0.0f, -.225f*1.02f, -.30f+.330f*1.02f), 1.02f, 0.26f, -0.03f, 0.0f};
     else if (w == 3) t = {Vec3(0.35f, -0.33f, -0.66f), Vec3(0.0f, -0.1150f, 0.139f), 0.92f, 0.30f, -0.04f, 0.0f};
     // katana: two-handed ready stance, blade angled up and forward (about 40 deg up, tip slightly left of centre), edge down.
     // The model origin sits between the hands; pos is chosen so the pommel hand is low right and the tip clears the crosshair.
@@ -321,7 +321,6 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             // ready heights keep the firing hand visible without scaling it.
             const float readyLift[WEAPON_COUNT]={0,0,.13f,.07f,.16f,.07f,0,0,.13f,0,.06f,.13f,.08f,.18f,0,.07f,0,0,0,0};
             p.tune.hip.y+=readyLift[w];
-            if(w==2)p.tune.ads={-.0306f,-.1030f,.11f}; // modeled M134 front post; keep both grips in reach
             p.support.yaw=w==5?-.08f:w==8?.05f:w==W_BASTION?-.10f:0;
             if(w==W_THUNDER){p.support=leftSock(6);p.support.scale=1;p.supportPose=handPreset(HP_VGRIP);}
             if(w==W_GARAND||w==W_KAR98) {

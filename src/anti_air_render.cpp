@@ -128,7 +128,10 @@ void Game::antiAirDrawViewmodel() {
     at.y-=.65f*(1-equip);at.y+=bob;at.z+=recoil*.085f;
     Mat4 model=Mat4::translation(at)*Mat4::rotationX(-.48f*(1-equip)+recoil*.075f)*Mat4::rotationZ((1-aim)*(-.035f+bob));
     glClear(GL_DEPTH_BUFFER_BIT);
-    vmShader.use();vmShader.setMat4("uVP",Mat4::perspective(deg2rad(g_set.vmFov),(float)width/std::max(1,height),.02f,20));
+    Mat4 projection=Mat4::perspective(deg2rad(g_set.vmFov),(float)width/std::max(1,height),.02f,20);
+    // Match the two-thirds framing of the ordinary first-person weapons.
+    projection.m[0]/=1.5f;projection.m[5]/=1.5f;
+    vmShader.use();vmShader.setMat4("uVP",projection);
     vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1i("uTex",0);vmShader.set1i("uNormalMap",2);
     vmShader.set1i("uTonemap",postEnabled?0:1);vmShader.set1i("uGlass",0);vmShader.set1f("uRough",.60f);vmShader.set1f("uMetal",.20f);
     vmShader.set3f("uFlashPos",model.transformPoint({0,.17f,-.94f}));vmShader.set3f("uFlashColor",1,.55f,.2f);

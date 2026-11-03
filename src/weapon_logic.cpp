@@ -243,7 +243,7 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
-    switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
+    switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 2: case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
 }
 
 int weaponOpticMask(int w) {
