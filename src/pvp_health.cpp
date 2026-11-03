@@ -34,19 +34,20 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // Raw player hit reports reject dead shooters in Net. This entry also
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
-        if(!shooter||(attacker!=victim&&pvpm.sameSide(*shooter,*target)))return false;
+        if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)))return false;
         if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpEvolutionWeapon(shooter->evolutionStage))return false;
     }
-    const float soaked=weapon==AIR_WEAPON?0.f:std::min(target->armor,damage*ARMOR_ABSORB);
+    const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*ARMOR_ABSORB);
     const float healthLost=std::min(target->health,damage-soaked);
     target->armor=std::max(0.f,target->armor-soaked);target->health=std::max(0.f,target->health-healthLost);
     target->lastDamage=0;
-    if(attacker>0&&attacker!=victim){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
+    const auto* scorer=pvpm.find(attacker);const bool enemyHit=scorer&&attacker!=victim&&!pvpm.sameSide(*scorer,*target);
+    if(enemyHit){pvpm.noteDamage(attacker,healthLost+soaked);pvpRecordContribution(pvpm,attacker,victim,healthLost+soaked);}
     // Credit follows the armored result, never a raw-damage prediction.
     if(target->health<=0)pvpHandleKill(attacker,victim,head,weapon);
     pvpSyncVitals(victim,true,source);
-    if(target->health>0&&attacker>0&&attacker!=victim) {
+    if(target->health>0&&enemyHit) {
         const bool armored=soaked>0;
         if(attacker==pvpLocalId()) {
             target->hitFeedbackSeq=target->vitalSeq;hudFxBulletHit();hudFxHitmarker(head,false);

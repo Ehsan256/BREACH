@@ -30,14 +30,14 @@ int runPvpLifecycleTests(Game&) {
     {
         int killer=0,victim=0,epoch=0,event=0,weapon=0;bool head=false,credited=false;
         bool roundtrip=true;
-        for(int w=AIR_WEAPON;w<WEAPON_COUNT;w++) {
+        for(int w=GUNSHIP_WEAPON;w<WEAPON_COUNT;w++) {
             const auto line=pvpEncodeKill(2,1,true,73,5,true,w);
             roundtrip&=pvpDecodeKill(line.c_str(),killer,victim,head,&epoch,&event,&credited,&weapon)&&
                 killer==2&&victim==1&&head&&epoch==73&&event==5&&credited&&weapon==w;
         }
         check("PK preserves every weapon and non-weapon identity",roundtrip);
         bool rejected=true;
-        for(const auto& line:std::vector<std::string>{"PK 2 1 0 73 5 1","PK 2 1 0 73 5 1 -4",
+        for(const auto& line:std::vector<std::string>{"PK 2 1 0 73 5 1","PK 2 1 0 73 5 1 -5",
                 "PK 2 1 0 73 5 1 "+std::to_string(WEAPON_COUNT),"PK 2 1 0 73 5 1 4294967302","PK 2 1 0 73 5 1 6 extra"})
             rejected&=!pvpDecodeKill(line.c_str(),killer,victim,head,&epoch,&event,&credited,&weapon);
         check("PK rejects missing out-of-range overflowing and trailing weapon data",rejected);

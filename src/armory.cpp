@@ -55,7 +55,7 @@ const char* slotName(int s) {
 const std::vector<EquipmentDef>& equipmentDefs() {
     static const std::vector<EquipmentDef> defs = {
         {GT_FRAG, "FRAG", true}, {GT_FLASH, "FLASH", true}, {GT_SMOKE, "SMOKE", true},
-        {GT_DRONE, "RECON DRONE", false}, {GT_AIR, "AIR SUPPORT", false}
+        {GT_DRONE, "RECON DRONE", false}, {GT_AIR, "AIR SUPPORT", false}, {GT_GUNSHIP, "C130 GUNSHIP", false}
     };
     return defs;
 }

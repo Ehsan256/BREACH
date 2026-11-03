@@ -25,7 +25,7 @@ enum Part {
     P_OP_GHOST, P_OP_PRICE, P_OP_SOAP, P_OP_FARAH,
     P_OP_PELVIS, P_OP_TORSO, P_OP_UARM, P_OP_FARM, P_OP_THIGH, P_OP_SHIN, P_OP_BOOT,
     P_WW_ALLIES, P_WW_AXIS, P_WW_PELVIS, P_WW_TORSO, P_WW_UARM, P_WW_FARM, P_WW_THIGH, P_WW_SHIN, P_WW_BOOT,
-    P_COUNT
+    P_GUNSHIP_CONTROLLER, P_COUNT
 };
 
 const float THIGH = 0.43f, SHIN = 0.415f, ANKLE = 0.085f;
@@ -424,6 +424,7 @@ void buildEnemyMeshes() {
     for (int part = 0; part < 7; part++) buildOperatorBody(mb[P_OP_PELVIS + part], part);
     for(int team=0;team<2;team++)buildWorldWarHead(mb[P_WW_ALLIES+team],team);
     for(int part=0;part<7;part++)buildWorldWarBody(mb[P_WW_PELVIS+part],part);
+    buildGunshipController(mb[P_GUNSHIP_CONTROLLER][SL_ACCENT]);
 
     for (int p = 0; p < P_COUNT; p++)
         for (int s = 0; s < SL_COUNT; s++)
@@ -618,6 +619,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     const int op = e.operatorId;
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
     const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
+    const float seated = clampf(e.gunshipSit,0,1)*(c.dead?1.0f-ease(c.t/.70f):1.0f);
+    if(seated>0) {c.amp*=1-seated;c.aim*=1-seated;c.flash=0;c.reload=c.thr=-1;}
     GunDef gd = gunFor(c.type, c.zombie);
     int held = e.operatorWeapon >= 0 ? e.operatorWeapon : signatureWeapon(op);
     bool signature = op >= 0 && op < SKIN_COUNT && operatorCanUseWeapon(held,op) && isSignatureWeapon(held);
@@ -788,6 +791,15 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         splayL = 0.10f * settle; splayR = -0.12f * settle;
     }
 
+    // Sit on the ground with raised knees and both boots planted. Derive pelvis
+    // height from the actual ankles, and retain this pose at the start of death
+    // so a killed controller operator does not suddenly stand up to fall down.
+    if(seated>0) {
+        thL=lerpf(thL,1.72f,seated);thR=lerpf(thR,1.72f,seated);
+        kL=lerpf(kL,1.05f,seated);kR=lerpf(kR,1.05f,seated);
+        legYawL=lerpf(legYawL,.22f,seated);legYawR=lerpf(legYawR,-.22f,seated);
+    }
+
     // Pelvis height + leg pose. Walking uses a stance / swing split with 2-bone IK: the leg that carries the body (left when co < 0) is straight
     // with its foot flat on the floor, the swinging leg follows the same foot-x path (thL / thR below) while its foot rises in an arch and
     // lands exactly at the end of the swing, with the thigh lifting and the knee bending to get there. (The old rule "pelvis follows the longer
@@ -891,6 +903,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         twist += 0.45f * wnd - 0.35f * stk;
         pitchT += 0.34f * stk - 0.10f * wnd;
     }
+    if(seated>0) {twist*=1-seated;pitchT=lerpf(pitchT,-.12f+.007f*breath,seated);rollT*=1-seated;}
     const Mat4 torsoL = T(0, 0.02f, 0) * RY(twist) * RX(pitchT) * RZ(rollT);   // torso frame relative to the pelvis
     Mat4 torsoM = pelvisM * torsoL;
     emit(torsoM, P_TORSO, (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0);
@@ -928,6 +941,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         hp += (c.dk == 1 ? -0.5f : 0.55f) * lb; hr += 0.3f * sgnRoll * lb; hy += 0.35f * sgnRoll * lb;
         if (tD > 0.80f) { float sv = std::exp(-5.5f * (tD - 0.80f)) * std::sin(20.0f * (tD - 0.80f)); hp += 0.16f * sv; hr += 0.10f * sv * sgnRoll; }   // head rebounds off the ground (damped spring)
     }
+    if(seated>0) {hp=lerpf(hp,-.42f,seated);hy*=1-seated;hr*=1-seated;}
     // Scale the head, helmet, type gear and face together about the neck attachment.
     Mat4 headM = torsoM * T(0, 0.51f, 0) * RX(hp) * RY(hy) * RZ(hr) * scaleM(0.78f, 0.78f, 0.78f);
     if(e.worldWarFaction>=0)emit(headM,P_WW_ALLIES+(e.worldWarFaction==1?1:0));
@@ -997,6 +1011,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     }
     // Rescue leaves the weapon slung against the torso, not floating under free hands.
     if(e.rescuePose>0 || e.rescueHelp>0)rifleM=torsoM*T(.22f,.13f,.08f)*RX(-.35f)*RZ(.18f)*scaleM(SC,SC,SC);
+    if(seated>0.01f)rifleM=torsoM*T(.27f,.15f,.20f)*RX(.80f)*RZ(-.20f);
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(playerWeapon?wp.muzzle:Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
     if(!c.zombie&&playerWeapon) {
@@ -1009,6 +1024,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         for(int slot=0;slot<3;slot++) (*cb)(rifleM*scaleM(signatureScale,signatureScale,signatureScale)*T(0,.115f,.505f),SIGNATURE_WORLD_ID+(held-W_SPECTRE)*3+slot);
     } else if (!c.zombie) emit(rifleM, gd.part);
     if (!c.zombie && !playerWeapon && gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
+    if(seated>0.01f)emit(torsoM*T(0,.08f,-.36f)*RX(-.18f),P_GUNSHIP_CONTROLLER);
     if (c.flash > 0.0f && !c.dead && !gd.knife) {
         Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
         (*cb)(fm, ENEMY_FLASH_ID);
@@ -1079,6 +1095,10 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         if(e.rescueHelp>0) {
             Vec3 aid=torsoM.transformPoint(Vec3(sg*.16f,-.18f+.035f*std::sin(time*3.5f+side),-.43f));
             grip=lerp(grip,aid,e.rescueHelp);curlAxis=torsoM.transformDir(Vec3(1,0,0));
+        }
+        if(seated>0) {
+            Vec3 controls=torsoM.transformPoint(Vec3(sg*.178f,.09f+(.0015f*std::sin(time*3+side)),-.34f));
+            grip=lerp(grip,controls,seated);curlAxis=torsoM.transformDir(Vec3(0,0,1));
         }
         Vec3 target = grip;
         if (c.dead) {
@@ -1305,6 +1325,8 @@ static inline void springCD(float& x, float& v, float target, float omega, float
 
 void enemyAnimUpdate(Enemy& e, float dt, float time) {
     dt = clampf(dt, 1.0f / 240.0f, 0.1f);
+    springCD(e.gunshipSit,e.gunshipSitV,e.gunshipOperator&&e.alive?1.f:0.f,10.f,dt);
+    e.gunshipSit=clampf(e.gunshipSit,0,1);
     if (!(e.pos.x == e.pos.x) || !(e.pos.y == e.pos.y) || !(e.pos.z == e.pos.z)) e.pos = e.animPos;      // NaN guard: a bad position must never reach the pose
     if (!(e.yaw == e.yaw)) e.yaw = e.animYaw;
     e.animAge += dt;

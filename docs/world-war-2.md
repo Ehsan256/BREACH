@@ -24,7 +24,11 @@ The Garand trades rapid follow-up shots for a smaller magazine. The Kar98k has h
 
 Six original 3D weapon meshes have separate moving actions and reload components: wood stocks, steel receivers, iron sights, magazines, rifle clips, pistol slides and the Kar98k bolt. Reloads use the existing animation/event and ammunition system. The Garand plays a metallic ping after its last round. Gunfire reuses existing audio samples with weapon-specific mixes.
 
-Allied khaki/olive and Axis field-grey uniforms have different helmets, tunics, webbing, ammunition pouches, boots and first-person sleeves. They reuse the existing anatomical head and limb assets and articulated animation system. Uniforms are selected by the authoritative faction, independent of the player's modern operator setting. The period meshes are authored in `models_world_war.cpp`; existing asset credits remain in `CREDITS.md`. This is a WWII-themed game mode, not an exact equipment or ballistics simulation.
+The weapon polish replaces the rounded placeholder receivers with machined planes, open muzzle bores, separate controls and barrel bands. The Garand has a double-stack en-bloc clip, the Kar98k a five-round stripper clip and bent bolt, the Thompson a side charging handle, and the MP40 a tubular receiver, folding stock and ribbed phenolic furniture. The pistols have distinct slides, ejection openings and grips; the P38's front sight stays on its exposed barrel while the slide cycles.
+
+Finishes use generated albedo and normal maps: oiled walnut, laminated rifle wood, checkered walnut grips, marbled phenolic resin, blued steel and matte phosphate steel. These materials are shared by first-person and remote weapons. Rear apertures/notches and front posts use a common sight-line definition, including camera eye relief, so all three viewmodel presets retain alignment. These are physical iron sights, with no full-screen scope overlay.
+
+Allied khaki/olive and Axis field-grey uniforms have different helmets, tunics, webbing, ammunition pouches, boots and first-person sleeves. They reuse the existing anatomical head and limb assets and articulated animation system. Uniforms are selected by the authoritative faction, independent of the player's modern operator setting. Weapon meshes are authored in `models_world_war_guns.cpp`, uniforms in `models_world_war.cpp`; existing asset credits remain in `CREDITS.md`. This is a WWII-themed game mode, not an exact equipment or ballistics simulation.
 
 ## Validation commands
 
@@ -70,3 +74,41 @@ Windows w64devkit build succeeded (`build_ww2/Breach.exe`). The following comman
 An earlier regression run had one Zombie soak timing failure (a 26.993 ms worst update); its gameplay checks passed. The complete rerun passed, with that scenario's worst update at 6.737 ms. No timing threshold was relaxed.
 
 Native OpenGL captures on Intel UHD Graphics 630 were inspected for all six first-person guns, both remote faction uniforms, the map overview, iron sights, rifle/SMG/pistol reload poses, the 720p menus, and a real UDP kill with the normal red elimination confirmation. Tests use loopback on one PC; separate physical LAN devices and a long human balance playtest remain unverified. Local logs and captures are retained in the ignored `build_ww2` directory.
+
+### Weapon polish validation — 2026-11-02
+
+Rebuilt `build_ww2/Breach.exe` and its engine DLL after incorporating the latest main-branch character changes. `--ww2-test` passes **80 checks**, including triangle-level sight clearance, recessed muzzle bores, mesh budgets, and actual ADS transforms for all six guns in all three framing presets. `--ww2-nettest` passes **20 checks**, including real shots, deaths and kill credit for every faction weapon on a loopback host/client pair.
+
+The final full regression run passes **19 of 20 suites**. The remaining failure is the Zombie T46 soak's 25 ms update-time budget: one run recorded 36.280 ms on map 4, the repeat recorded 30.152 ms on map 0. Corpse bounds and movement checks passed. An earlier full run passed all 20 suites; the timing threshold was not changed. This performance-test instability remains unresolved.
+
+Inspected native OpenGL hip-fire and ADS captures for every updated gun, plus reload captures for all six and their remote held models. Final hip/ADS captures are `build_ww2/polish-final-14..19-hip/ads.png`; test logs use the `polish-final-` prefix. The P38 front-sight pedestal and M1911 barrel opening were corrected during this review. No new downloaded assets are required. Separate-device LAN testing remains unverified.
+
+
+### C130 gunship support
+
+Cycle **Y** to C130 and press **G** while grounded to link. Each life receives one sortie with three separately targeted barrages. A 1.25-second link animation precedes targeting; the flight stays on station for up to 75 seconds. Move the mouse to aim the sensor, press **LMB** once per strike, use **RMB** or the wheel to zoom, and press **Y** to leave. Leaving forfeits unused rounds. The third strike automatically closes the sensor. Already-fired barrages continue after departure or the caller's death.
+
+The sensor renders the actual map from beneath an orbiting C130. Visible living characters glow red, terrain stays cold, and green identifiers mark visible friendlies. Solid buildings obscure the sensor; the display does not reveal players through walls. The aircraft has a full 3D airframe, four spinning propellers, navigation lights and a departure path. The caller sits on the ground holding a controller and can be shot, stabbed or bombed. Camera movement never moves the ground hitbox. Seated head, torso and extended-leg hitboxes follow the displayed pose.
+
+Each designation uses the existing 10-metre air-support area with four seconds of red smoke before seven visual impacts. An exposed PvP life takes 95 health damage once per barrage; repeated impacts cannot multiply the hit. These strikes intentionally damage friendlies and the caller as well as opponents. Friendly kills do not award enemy-kill points. Solid roof cover and existing spawn protection remain effective. Ordinary purple air support retains its previous friendly-fire rules. PvE uses the existing enemy damage/armor and player-health rules. Evolution excludes C130, and Blackwater revives do not refill the sortie.
+
+The host authorizes the life charge, three rounds, cooldown, surface/line-of-sight target and all damage. Requests carry match epochs, life IDs, flight IDs and increasing request IDs. Duplicate or stale commands cannot spend extra rounds, repeat damage or restore a finished flight. The host locks the operator's body and rejects normal firearm/throwable reports while linked. Late observers receive the current aircraft and remaining rounds; death, disconnection and match transitions close the link.
+
+All participants need protocol 21 builds. Run `--gunship-test` for gameplay/model checks and `--gunship-nettest` for real UDP host, client and teammate checks. Native OpenGL captures use `MW4_PVP_PROBE=gunship`, `gunship-ground`, `gunship-aircraft` or `gunship-impact` with the existing demo command; optional `MW4_GUNSHIP_ZOOM=0..1` inspects optical zoom.
+
+
+Classic Dust II uses its visible-geometry triangle tree for aerial target and cover queries because its original movement hull seals the sky as solid. Courtyards remain targetable from above, tunnels retain physical roof cover, and normal movement/firearm collision remains unchanged. The overhead pass renders both sides of its interior-facing ceiling surfaces so covered players are also visually hidden. Larger campaign maps raise the aircraft's orbit to keep their ground inside sensor range. Healing, reviving, resupplying and katana attacks are unavailable while operating the controller and resume after exit.
+
+#### Gunship validation — 2026-11-02
+
+The final Windows build succeeds and `--alltests` passes **all 21 suites** (including Zombie, Extraction, PvP, WWII and both support gadgets). `--gunship-test` passes **56 checks**, including actual Dust II assets (457 exposed floors and 76 roofed floors in the sampled grid), one-sortie/three-strike limits, replay rejection, body vulnerability, cover, friendly/self damage, seated mesh bounds, katana/input conflicts, and Blackwater healing/revive locks. `--gunship-nettest` passes **31 checks** on a real three-participant UDP session, including seated leg hits, seated headshot death, misses above the seated head, spoofed requests, late observers, disconnections, self damage and co-op damage. Existing air-support UDP passes **25**, WWII UDP **20**, base networking **34**, and network extensions **37** checks.
+
+Native OpenGL captures on this PC verify the thermal world at wide and optical zoom, green friendly indicators, the seated controller operator, the four-engine aircraft overhead, and real red-smoke barrages in both Saint-Martin and classic Dust II with the connected target's health falling to 5. Logs and captures are retained in the ignored `build_ww2` directory. Separate physical LAN devices and a prolonged human balance session remain untested.
+
+#### Main integration validation — 2026-11-03
+
+Merged the Armory update while preserving WWII weapon presentation and C130 controls, seated-body authority, thermal rendering and damage. Protocol 21 combines the two incompatible protocol 20 branches. The Armory equipment catalog includes C130 without changing its per-life allowance, and trusted kill notifications accept its weapon identity while raw client damage reports remain restricted.
+
+The Windows build succeeds. The final full run passes **21 of 22 suites**, including Armory, PvP, WWII, Extraction and gunship. The previously documented Zombie T46 timing check remains intermittent: the initial run recorded 36.733 ms on map 2, and the final run recorded 35.556 ms on map 4 against its unchanged 25 ms budget. Its corpse and movement checks pass; this timing failure remains unresolved.
+
+Real loopback UDP tests pass **34 gunship checks**, **20 WWII checks**, **25 air-support checks**, **34 base networking checks** and **37 network-extension checks**. Added gunship checks verify a remote caller receives enemy kill credit and player XP without held-weapon XP, and a repeated kill notification cannot award either twice. Native C130 thermal and Armory Gunsmith captures were inspected on a separate, never-activated desktop. Final logs and captures use the `pr18-final-` and `merge-validation-` prefixes in `build_ww2`; the unchanged transport checks use `pr18-merge-`. Separate-device LAN testing remains unverified.

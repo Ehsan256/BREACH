@@ -29,6 +29,7 @@
 #include "extraction_effects.h"
 #include "experience.h"
 #include "air_support.h"
+#include "gunship.h"
 
 #include <windows.h>
 #include <string>
@@ -314,6 +315,8 @@ struct Enemy {
     float animSnapS = 0, animSnapSV = 0;       // headSnap smoothed (headshot snap eases in)
     float animSlopeT = 0, animSlope = 0, animSlopeV = 0;   // ground slope along the facing (rise / run) sampled by the game, spring smoothed: drives the leg IK plant on slopes / stairs
     float animCrouch = 0, animCrouchV = 0;     // soldier crouch (hiding / taking cover), spring
+    bool gunshipOperator = false;              // seated tablet/drone controller pose
+    float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
     int type = 0;                // EnemyType (soldiers); zombies stay ET_RIFLEMAN and use zKind
@@ -526,6 +529,8 @@ class Game {
     friend int runWorldWarTests(Game&);
     friend int runAirSupportTests(Game&);
     friend int runAirSupportNetTests(Game&);
+    friend int runGunshipTests(Game&);
+    friend int runGunshipNetTests(Game&);
     friend int runWorldWarNetTests(Game&);
     friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
@@ -571,7 +576,31 @@ private:
     unsigned remoteGeneration=0;
     void throwReset();
     AirSupport air;
+    GunshipState gunship;
+    bool gunshipAvailable() const;
+    int gunshipLocalId() const;
+    bool gunshipActive() const;
+    bool gunshipOperator(int id) const;
+    const GunshipFlight* gunshipLocalFlight() const;
+    bool gunshipBegin(int owner,int life,int request);
+    void gunshipLaunch();
+    void gunshipEnd(int owner);
+    void gunshipExit();
+    void gunshipFire();
+    bool gunshipStrike(int owner,int life,int flight,int request,const Vec3& target);
+    void gunshipUpdate(float dt);
+    void gunshipReset();
+    void gunshipSync(bool reliable);
+    bool gunshipRead(int sender,const std::string& line);
+    Vec3 gunshipCameraPos() const;
+    Vec3 gunshipCameraForward() const;
+    Vec3 gunshipCameraRight() const;
+    float gunshipFov() const;
+    bool gunshipTarget(Vec3& target) const;
+    void gunshipDrawWorld();
+    void gunshipDrawHud(const Mat4& vp);
     bool airAvailable() const;
+    bool airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const;
     int airLife(int owner) const;
     bool airReserve(int owner,int life);
     void airBegin(const Grenade& g,float age=0);

@@ -500,7 +500,7 @@ bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* e
     std::istringstream in(line+3);std::string extra;
     int h=0,ep=0,ev=0,cr=0,w=-1;
     if(!(in>>killer>>victim>>h>>ep>>ev>>cr>>w) || in>>extra)return false;
-    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||w<AIR_WEAPON||w>=WEAPON_COUNT)return false;
+    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||w<GUNSHIP_WEAPON||w>=WEAPON_COUNT)return false;
     if(epoch)*epoch=ep;if(event)*event=ev;if(credited)*credited=cr!=0;if(weapon)*weapon=w;
     head = h != 0;
     return true;

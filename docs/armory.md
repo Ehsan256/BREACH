@@ -185,7 +185,7 @@ profile/settings files retained their original hashes.
 - Install receipt: `build_armory/install-receipt.json` in this worktree.
 - Engine SHA256: `DE3C99491FEA54B35A44ED119C85AECA8B2B14F341F74C762809BEB16628E59D`.
 - Source branch: `feature/armory-inventory`; `main` remains at `8ada16d`.
-- Multiplayer peers must use protocol 20 builds.
+- Multiplayer peers must use protocol 21 builds.
 
 ## Rendering and compatibility limits
 

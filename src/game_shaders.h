@@ -42,6 +42,8 @@ uniform int uUseNormal;
 uniform int uUseRough;
 uniform int uShadowOn;
 uniform int uTonemap;
+uniform int uThermal;       // aerial sensor, rendered with ordinary depth occlusion
+uniform float uHeat;        // 0 cold world / corpse, 1 living body
 uniform int uFaceMask;
 uniform vec3 uBaseColor;
 uniform vec3 uLightDir;      // normalised on the CPU
@@ -140,6 +142,24 @@ vec3 acesTM(vec3 x){
 void main(){
     vec3 vd = uViewPos - vWorld;
     float camDist = length(vd);
+    if(uThermal == 1){
+        // Render heat on the actual visible surfaces, never as a wall-penetrating
+        // outline. A stable directional relief preserves roofs, stairs and cover.
+        vec3 n = normalize(vNormal);
+        vec3 a = max(uBaseColor * vColor, vec3(0.0));
+        if(uUseTex == 1) a *= texture(uTex, vUV).rgb;
+        float luma = clamp(dot(a, vec3(.2126,.7152,.0722)), 0.0, 1.0);
+        float relief = .48 + .30 * max(dot(n, normalize(vec3(.35,.85,.4))), 0.0);
+        float heightShade = .92 + .08 * smoothstep(0.0, 10.0, vWorld.y);
+        vec3 cold = mix(vec3(.024,.039,.054), vec3(.16,.205,.235), luma) * relief * heightShade;
+        float rim = 1.0 - abs(dot(n, vd / max(camDist, .001)));
+        vec3 hot = mix(vec3(.85,.018,.008), vec3(1.8,.16,.025), .28+.52*max(n.y,0.0)+.20*rim);
+        vec3 sensor = mix(cold, hot, clamp(uHeat,0.0,1.0));
+        if(uEmissive > 0.0) sensor += vec3(.32,.025,.008) * min(uEmissive,2.0);
+        if(uTonemap == 1) sensor=pow(acesTM(sensor*1.15),vec3(.4545));
+        frag=vec4(sensor,1.0);
+        return;
+    }
     if(uEmissive > 0.0){
         float efd = camDist * uFogDensity * 0.60;
         float efog = clamp(1.0 - exp(-efd * efd), 0.0, 0.88);
@@ -653,6 +673,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform int uThermal;
 uniform int uClassic;
 uniform sampler2D uClassicSky;
 out vec4 frag;
@@ -743,6 +764,10 @@ vec3 nightSky(vec3 ray){
 
 void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
+    if(uThermal == 1){
+        vec3 cold=mix(vec3(.008,.015,.024),vec3(.025,.042,.060),1.0-max(ray.y,0.0));
+        frag=vec4(uTonemap==1?pow(acesTM(cold*1.15),vec3(.4545)):cold,1.0);return;
+    }
     if(uClassic == 1){
         vec3 q=vec3(ray.x,-ray.z,ray.y),a=abs(q);
         vec2 st;float face;

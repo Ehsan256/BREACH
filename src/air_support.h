@@ -14,7 +14,7 @@ struct AirStrike {
     int id=0,owner=0,team=-1,life=0;
     float age=0,puff=0;
     Vec3 pos;
-    bool ww2=false,flyby=false;
+    bool ww2=false,flyby=false,gunship=false;
     int impacts=0;
     std::string name;
     // A life can be hit once during this barrage, regardless of visual bombs.

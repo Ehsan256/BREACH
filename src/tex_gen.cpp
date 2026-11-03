@@ -774,6 +774,31 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
                 v = 0.80f + hard * 0.16f + band * 0.18f + fold * 0.10f + scratch * 0.25f;
                 a = 0.92f - hard * 0.28f + band * 0.06f + fold * 0.10f;
                 h = 0.5f + fold * 0.05f;
+            } else if (kind == 8 || kind == 9 || kind == 11) {
+                // Period stocks: fine longitudinal pores, restrained grain, no oversized orange rings.
+                float warp=pnoise(fx*5,fy*2,5,211)*.7f+pnoise(fx*11,fy*3,11,213)*.12f;
+                float fiber=pnoise(fx*180+warp,fy*5,180,215);
+                float line=std::pow(.5f+.5f*std::sin((fx*80+warp)*6.2831853f),12.f);
+                float pore=sstep(.70f,.88f,pnoise(fx*270,fy*19,270,217));
+                float laminate=kind==9?std::sin((fx*34+warp*.25f)*6.2831853f)*.055f:0;
+                v=.78f+(fiber-.5f)*.15f+(mott-.5f)*.12f-line*.07f-pore*.10f+laminate;
+                a=.18f+(mott-.5f)*.10f;
+                h=.5f+(fiber-.5f)*.035f-pore*.06f;
+                if(kind==11) {
+                    float u=std::fmod((x+y)/8.f+512.f,1.f),v1=std::fmod((x-y)/8.f+512.f,1.f);
+                    float diamond=std::min(1-std::fabs(2*u-1),1-std::fabs(2*v1-1));
+                    v*=.82f+diamond*.18f;h=.3f+diamond*.24f;ao=.82f+diamond*.18f;
+                }
+            } else if (kind == 10) {
+                // Marbled phenolic resin, with shallow wear rather than metallic wood grain.
+                float swirl=pfbm(fx*13+pfbm(fx*3,fy*3,3,221,3),fy*13,13,223,4);
+                v=.78f+(swirl-.5f)*.26f+grain*.035f+scratch*.06f;
+                a=.17f+(swirl-.5f)*.09f;h=.5f+grain*.018f;
+            } else if (kind == 12) {
+                // Matte phosphate finish: fine machining, dark oil, sparse bright handling wear.
+                float oil=pfbm(fx*8,fy*5,8,227,3);
+                v=.77f+grain*.10f+(mott-.5f)*.17f-oil*.06f+scratch*.28f+fleck*.14f;
+                a=.24f+oil*.13f+scratch*.28f;h=.5f+grain*.045f-scratch*.05f;
             } else {                    // diamond checkering
                 float a1 = std::fmod((x + y) / (float)P + 512.0f, 1.0f), b1 = std::fmod((x - y) / (float)P + 512.0f, 1.0f);
                 float ta = 1.0f - std::fabs(a1 * 2.0f - 1.0f), tb = 1.0f - std::fabs(b1 * 2.0f - 1.0f);
@@ -798,7 +823,7 @@ Texture genGunMaps(int kind, int size, Texture* normalOut) {
     std::vector<unsigned char> alb, nrm;
     flushAlbedo(s, alb);
     for (int i = 0; i < n * n; i++) alb[i * 4 + 3] = (unsigned char)(alpha[i] * 255.0f);
-    heightToNormal(s, (kind == 2 || kind == 3) ? 5.0f : (kind == 6 ? 3.5f : 2.6f), nrm);
+    heightToNormal(s, kind>=8 ? (kind==11?2.4f:1.5f) : (kind == 2 || kind == 3) ? 5.0f : (kind == 6 ? 3.5f : 2.6f), nrm);
     if (normalOut) *normalOut = makeTexBytes(size, nrm);
     return makeTexBytes(size, alb);
 }

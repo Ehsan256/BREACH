@@ -53,7 +53,7 @@ int runArmoryTests() {
         for (int w : {4, 6, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)
             unsupported &= !slotSupported(w, slot) && compatible(w, slot, 0);
         check(unsupported, "melee, launcher and WWII reject unsupported slots but retain stock");
-        check(equipmentDefs().size() == GT_COUNT && !equipmentDefs()[GT_DRONE].loadoutAllowed && !equipmentDefs()[GT_AIR].loadoutAllowed, "equipment remains a separate catalog with loadout rules");
+        check(equipmentDefs().size() == GT_COUNT && !equipmentDefs()[GT_DRONE].loadoutAllowed && !equipmentDefs()[GT_AIR].loadoutAllowed && !equipmentDefs()[GT_GUNSHIP].loadoutAllowed, "equipment remains a separate catalog with loadout rules");
     }
     {
         Profile p; auto& inv = p.inventory;

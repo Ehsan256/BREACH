@@ -6,6 +6,23 @@
 #include <cmath>
 #include <cstring>
 
+namespace {
+// Intersect the actual triangles, not just the sight dimensions. This catches a
+// capped aperture, a receiver crossing the aim line or a front post above it.
+bool weaponMeshRay(const MeshBuilder& mesh,Vec3 origin,Vec3 direction,float range) {
+    for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+        Vec3 a=mesh.vertices[mesh.indices[i]].pos;
+        Vec3 e=mesh.vertices[mesh.indices[i+1]].pos-a,f=mesh.vertices[mesh.indices[i+2]].pos-a;
+        Vec3 p=cross(direction,f);float determinant=dot(e,p);
+        if(std::fabs(determinant)<1e-10f)continue;
+        Vec3 t=origin-a;float u=dot(t,p)/determinant;if(u<0||u>1)continue;
+        Vec3 q=cross(t,e);float v=dot(direction,q)/determinant;if(v<0||u+v>1)continue;
+        float hit=dot(f,q)/determinant;if(hit>=0&&hit<range)return true;
+    }
+    return false;
+}
+}
+
 int runWorldWarTests(Game& g){
     int pass=0,fail=0;
     auto ck=[&](const std::string& n,bool ok){(ok?pass:fail)++;logLine("[ww2] %s %s",ok?"PASS":"FAIL",n.c_str());};
@@ -35,6 +52,32 @@ int runWorldWarTests(Game& g){
         MeshBuilder b[VMM_COUNT],mag,action;buildWorldWarWeapon(w,b);buildWorldWarMagazine(mag,w);buildWorldWarAction(action,w);
         size_t verts=0;bool finite=true;for(auto& mesh:b){verts+=mesh.vertices.size();for(auto& v:mesh.vertices)finite&=std::isfinite(v.pos.x+v.pos.y+v.pos.z);}
         ck(std::string(WEAPONS[w].name)+" full 3D gun, moving action and reload mesh",verts>1000&&finite&&mag.indices.size()>30&&action.indices.size()>30);
+        const auto sight=worldWarSight(w);
+        Vec3 eye(0,sight.height+.0008f,sight.rearZ+sight.eyeRelief);
+        Vec3 post(0,sight.height-.0015f,sight.frontZ+.020f);
+        bool clear=true,front=false;
+        for(auto* mesh:{&b[0],&b[1],&b[2],&action}) {
+            clear&=!weaponMeshRay(*mesh,eye,{0,0,-1},eye.z-sight.frontZ+.025f);
+            front|=weaponMeshRay(*mesh,post,{0,0,-1},.040f);
+        }
+        ck(std::string(WEAPONS[w].name)+" clear aim line with front post directly below it",clear&&front);
+        const float muzzle=w==W_GARAND?-1.29f:w==W_KAR98?-1.34f:w==W_THOMPSON?-1.13f:w==W_MP40?-1.08f:w==W_P38?-.53f:-.466f;
+        Vec3 bore(0,w==W_P38?.032f:w==W_M1911?.031f:.012f,muzzle-.005f);
+        bool hollow=true;for(auto* mesh:{&b[0],&b[1],&b[2],&action})hollow&=!weaponMeshRay(*mesh,bore,{0,0,1},.021f);
+        ck(std::string(WEAPONS[w].name)+" muzzle has an open recessed bore",hollow);
+        ck(std::string(WEAPONS[w].name)+" presentation mesh stays within vertex budget",verts+action.vertices.size()+mag.vertices.size()<60000);
+        auto aimGame=std::make_unique<Game>();auto& aim=*aimGame;
+        aim.curWeapon=w;aim.adsT=1;aim.aiming=true;aim.freecam=true;aim.gameTime=0;
+        aim.weapons[w]=WeaponState();aim.weapons[w].mag=WEAPONS[w].magSize;
+        bool aligned=true;
+        for(int preset=0;preset<VMPRESET_COUNT;preset++) {
+            g_set.vmPreset=preset;aim.vm=ViewmodelState();aim.updateViewmodel(0);
+            Vec3 rear=aim.vm.model.transformPoint({0,sight.height,sight.rearZ});
+            Vec3 front=aim.vm.model.transformPoint({0,sight.height,sight.frontZ});
+            aligned&=std::fabs(rear.x)+std::fabs(rear.y)+std::fabs(front.x)+std::fabs(front.y)<.00001f&&std::fabs(rear.z+sight.eyeRelief)<.00001f;
+        }
+        g_set=savedSettings;
+        ck(std::string(WEAPONS[w].name)+" actual ADS pose aligns both sights in every framing preset",aligned);
         WeaponState state;state.mag=0;state.reserve=WEAPONS[w].magSize*2;reloadStart(state,w);int commits=0;
         for(int i=0;i<1000&&state.reloading;i++)if(reloadAdvance(state,w,.016f)&RE_COMMIT)commits++;
         ck(std::string(WEAPONS[w].name)+" reload commits exactly once and conserves rounds",commits==1&&state.mag==WEAPONS[w].magSize&&state.reserve==WEAPONS[w].magSize&&!state.reloading);

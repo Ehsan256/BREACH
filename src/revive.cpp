@@ -26,7 +26,7 @@ int Game::reviveNearIdx() const {
 void Game::updateRevive(float dt) {
     if(gameMode==MODE_EXTRACTION){if(reviveNearIdx()>=0)pressed['F']=false;return;}
     const bool netOn = net.active();
-    const bool canRevive = state == ST_PLAY && player.health > 0.0f && !wpnMenuOpen;
+    const bool canRevive = state == ST_PLAY && player.health > 0.0f && !wpnMenuOpen && !gunshipOperator(gunshipLocalId());
     int nearIdx = reviveNearIdx();
     if (nearIdx >= 0 && canRevive) pressed['F'] = false;          // F revives instead of toggling the flashlight while a teammate is down in reach
     const bool holdingNow = canRevive && nearIdx >= 0 && keys['F'];
@@ -112,12 +112,12 @@ void Game::reviveNetHost(float dt) {
     // 2. hold reports from clients
     for (auto& h : net.evReviveHold) {
         if (h.target < 0 || h.target >= REVIVE_SLOTS) continue;
-        if (h.on) { R.holdBy[h.target] = h.player; R.holdT[h.target] = 0.45f; }
+        if (h.on && !gunshipOperator(h.player)) { R.holdBy[h.target] = h.player; R.holdT[h.target] = 0.45f; }
         else if (R.holdBy[h.target] == h.player) R.holdT[h.target] = 0.0f;
     }
     net.evReviveHold.clear();
     // 3. tick
-    const bool localCan = state == ST_PLAY && player.health > 0.0f;
+    const bool localCan = state == ST_PLAY && player.health > 0.0f && !gunshipOperator(gunshipLocalId());
     for (int i = 0; i < REVIVE_SLOTS; i++) {
         if (!revive[i].downed) continue;
         bool holding = false; int by = -1;
@@ -125,7 +125,7 @@ void Game::reviveNetHost(float dt) {
         else if (R.holdT[i] > 0.0f) {
             NetPlayer* np = net.findById(R.holdBy[i]);
             float dx = np ? np->x - revivePos[i].x : 99.0f, dz = np ? np->z - revivePos[i].z : 99.0f;
-            if (np && np->alive && R.holdBy[i] != i && std::sqrt(dx * dx + dz * dz) <= REVIVE_RANGE + 0.7f && std::fabs(np->y - revivePos[i].y) < 1.5f) { holding = true; by = R.holdBy[i]; }
+            if (np && np->alive && !gunshipOperator(np->id) && R.holdBy[i] != i && std::sqrt(dx * dx + dz * dz) <= REVIVE_RANGE + 0.7f && std::fabs(np->y - revivePos[i].y) < 1.5f) { holding = true; by = R.holdBy[i]; }
         }
         R.holdT[i] = std::max(0.0f, R.holdT[i] - dt);
         int ev = reviveTick(revive[i], dt, holding, by);

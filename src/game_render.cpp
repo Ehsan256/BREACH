@@ -129,6 +129,8 @@ void Game::sceneUploadFrame() {
     S.set1f("uEmissive", 0.0f);
     S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
     S.set1i("uTonemap", postEnabled ? 0 : 1);
+    S.set1i("uThermal", gunshipActive()?1:0);
+    S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
     if (sceneVarCur == 0 || sceneVarCur == 2) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
         int pc = sceneFrame.pc;
@@ -137,7 +139,7 @@ void Game::sceneUploadFrame() {
             glUniform4fv(S.u("uPointPos"), pc, pointPos);
             glUniform3fv(S.u("uPointColor"), pc, pointColor);
         }
-        if (flashLevel > 0.01f && state != ST_MENU) {
+        if (flashLevel > 0.01f && state != ST_MENU && !gunshipActive()) {
             Vec3 f = cameraForward(), r = cameraRight(), u = cross(r, f);
             S.set3f("uSpotPos", sceneFrame.camPos + r * 0.16f - u * 0.14f + f * 0.25f);
             S.set3f("uSpotDir", f);
@@ -161,6 +163,7 @@ void Game::render() {
     sceneShader.use();
     sceneShader.set1i("uOperatorSurface", 0);
     bool usePost = postEnabled && post.enabled;
+    const bool aerial=gunshipActive() && state!=ST_MENU;
     static int dbg = -1;   // MW4_DBG bits for profiling: 4 = skip shadow pass, 8 = skip level, 16 = skip enemies
     if (dbg < 0) { const char* d = getenv("MW4_DBG"); dbg = d ? atoi(d) : 0; }
 
@@ -179,19 +182,21 @@ void Game::render() {
         fwd = normalize(look - camPos);
         proj = Mat4::perspective(deg2rad(62.0f), (float)width / height, 0.08f, 400.0f);
     } else {
-        camPos = cameraPos();
-        fwd = cameraForward();
-        proj = Mat4::perspective(deg2rad(fovNow), (float)width / height, 0.045f, 400.0f);
+        // A render-only camera: AI, incoming hits and physics continue to use
+        // the seated operator's ordinary camera/body position on the ground.
+        camPos = aerial?gunshipCameraPos():cameraPos();
+        fwd = aerial?gunshipCameraForward():cameraForward();
+        proj = Mat4::perspective(deg2rad(aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, aerial?800.f:400.f);
     }
     Vec3 camUp(0, 1, 0);
-    if (state != ST_MENU && !freecam && std::fabs(player.camRoll) > 1e-5f) {      // subtle strafe roll
+    if (state != ST_MENU && !aerial && !freecam && std::fabs(player.camRoll) > 1e-5f) {      // subtle strafe roll
         Vec3 rr = normalize(cross(fwd, Vec3(0, 1, 0)));
         camUp = normalize(Vec3(0, 1, 0) * std::cos(player.camRoll) + rr * std::sin(player.camRoll));
     }
     view = Mat4::lookAt(camPos, camPos + fwd, camUp);
     Mat4 vp = proj * view;
     g_camFrustum.set(vp);
-    if (!noSun) fitShadowToCamera(camPos, fwd);        // camera-fit sun shadow box (texel snapped)
+    if (!noSun) fitShadowToCamera(aerial?player.pos+Vec3(0,1.7f,0):camPos, fwd);        // keep the shadow box on the terrain
     g_shadowFrustum.set(shadowVP);
 
     // ---- shadow pass (renders into its own target)
@@ -221,7 +226,7 @@ void Game::render() {
     } else {
         glViewport(0, 0, width, height);
     }
-    glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
+    if(aerial)glClearColor(.02f,.035f,.05f,1.f);else glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
 
@@ -237,7 +242,7 @@ void Game::render() {
     drawSky(fwd);
     gfxperf::passEnd(GP_SKY);
 
-    Vec3 right = cameraRight();
+    Vec3 right = aerial?gunshipCameraRight():cameraRight();
     Vec3 up = normalize(cross(right, fwd));
     if (state == ST_MENU) {
         right = normalize(cross(fwd, Vec3(0, 1, 0)));
@@ -267,19 +272,19 @@ void Game::render() {
         }
     }
 
-    if (state != ST_MENU) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient);
+    if (state != ST_MENU && !aerial) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient);
     gfxperf::passEnd(GP_FX);
 
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
-    if ((state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) drawViewmodel(proj);
+    if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) drawViewmodel(proj);
     gfxperf::passEnd(GP_VM);
 
     if (usePost) {
         gfxperf::passBegin(GP_POST);
         post.quality = gfxQuality;
-        post.bloomAmt = gfxBloom;
-        post.end(Vec4(1.0f, 1.0f, 1.0f, 1.0f - lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), gfxVignette, gameTime, gfxExposure);   // grade.w = saturation weight (low-health desaturation)
+        post.bloomAmt = aerial?std::min(.12f,gfxBloom):gfxBloom;
+        post.end(Vec4(1.0f, 1.0f, 1.0f, aerial?1.f:1.0f-lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), aerial?.20f:gfxVignette, gameTime, aerial?1.f:gfxExposure);
         glViewport(0, 0, width, height);
         glEnable(GL_DEPTH_TEST);
         gfxperf::passEnd(GP_POST);
@@ -288,11 +293,11 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        const bool fixedUi=(pvpOn()&&pvpm.over)||(state==ST_MENU&&mu.page==4)||(state==ST_PAUSE&&mu.pausePage==2);
+        const bool fixedUi=aerial||(pvpOn()&&pvpm.over)||(state==ST_MENU&&mu.page==4)||(state==ST_PAUSE&&mu.pausePage==2);
         hud.userScale = fixedUi?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
-        g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Armory controls and their hit targets share client coordinates.
+        g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and Armory hit targets share client coordinates.
         drawHUD(vp);
-        if (state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
+        if (!aerial && state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
         drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
         drawNetDiagnostics();
@@ -308,7 +313,7 @@ void Game::render() {
 void Game::drawSky(const Vec3& fwd) {
     Vec3 right = normalize(cross(fwd, Vec3(0, 1, 0)));
     Vec3 up = normalize(cross(right, fwd));
-    float tanHalf = std::tan(deg2rad(fovNow) * 0.5f);
+    float tanHalf = std::tan(deg2rad(gunshipActive()?gunshipFov():fovNow) * 0.5f);
     if (state == ST_MENU) tanHalf = std::tan(deg2rad(62.0f) * 0.5f);
 
     glEnable(GL_DEPTH_TEST);
@@ -325,6 +330,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
+    skyShader.set1i("uThermal",gunshipActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);
     skyShader.set1i("uClassicSky",0);
     if(dust2Active()){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,dust2Sky().id);}
@@ -378,6 +384,10 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneUploadFrame();
 
     // depth pre-pass: the expensive fragment shader then runs once per visible pixel instead of once per overlapping surface
+    // Classic BSP ceilings have inward-facing surfaces. From the aircraft,
+    // show their reverse side too so covered rooms remain visually occluded.
+    const bool aerialBsp=gunshipActive()&&dust2Active();
+    if(aerialBsp)glDisable(GL_CULL_FACE);
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
     shadowShader.use();
     shadowShader.setMat4("uVP", vp);
@@ -421,6 +431,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     glDepthFunc(GL_LESS);
+    if(aerialBsp)glEnable(GL_CULL_FACE);
     sceneShader.set1i("uBakedMap",0);
     sceneSelect(lite ? 3 : 2);                    // actor variant for props / enemies / net players: skin + fabric break-up, no bump mapping
     sceneShader.use();
@@ -566,16 +577,18 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1f("uDetail", 0.0f);
 
     // (enemy animation state is advanced in updateEnemies - logic tick, so stride follows real distance travelled)
-    const Vec3 ecam = cameraPos();
+    const Vec3 ecam = gunshipActive()?gunshipCameraPos():cameraPos();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_camFrustum, e)) continue;          // outside the view frustum: skip all its part draws
         if(e.creature>=0) {
             // Imported UV surfaces need the normal/roughness material variant.
             // Existing soldiers retain their original lightweight actor shader.
             actorShader(actorVariant==3?1:0);
+            sceneShader.set1f("uHeat",e.alive?1.f:0.f);
             if(extractionDrawImported(e,gameTime,sceneShader,false))continue;
         }
         actorShader(actorVariant);
+        sceneShader.set1f("uHeat",e.alive?1.f:0.f);
         sceneShader.set1i("uUseRough",0);
         sceneShader.set1f("uDetail",0.f);
         const float edx = e.pos.x - ecam.x, edz = e.pos.z - ecam.z;
@@ -654,15 +667,18 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uUseNormal",0);
     sceneShader.set1i("uUseRough",0);
     sceneShader.set1i("uOperatorSurface", 0);
+    sceneShader.set1f("uHeat",0.f);
     drawNetPlayers();
+    sceneShader.set1f("uHeat",0.f);
     pvpDrawDroneWorld();
     airDrawWorld();
+    gunshipDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
     drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
-    if (faceSheetOk) {
+    if (faceSheetOk && !gunshipActive()) {
         actorShader(actorVariant);
         sceneShader.set1i("uOperatorSurface",0);
         glActiveTexture(GL_TEXTURE0);
@@ -725,6 +741,7 @@ void Game::drawHUD(const Mat4& vp) {
         return;
     }
     if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
+    if(gunshipActive()){gunshipDrawHud(vp);if(keys[VK_TAB])drawScoreboard();return;}
     const bool pvpHud=pvpHudEnabled(pvpOn(),net.active(),net.coop(),gameMode==MODE_EXTRACTION);
     const bool ffaHud=pvpOn()?!pvpm.teamMode():net.ffa();
     const PvpPlayer* localMatch=pvpOn()?pvpm.find(pvpLocalId()):nullptr;
@@ -922,10 +939,10 @@ void Game::drawHUD(const Mat4& vp) {
             hud.rect(A.x, A.b() - 7 * ui, A.w * clampf(p, 0, 1), 7 * ui, C_ACCENT);
         }
 
-        // PvP adds the single-charge drone beside the three existing throwables.
+        // Shared equipment selector, including air support and the C130 link.
         const HudRect& G = HL[HE_GRENADE];
         const int gadgetCount=gadgetSlots();
-        T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":std::string(pvpOn()?"GADGETS":"GRENADES")+"   [" + keyName(g_set.key[ACT_GRENADE]) + (pvpOn()?"] USE   [":"] THROW   [") + keyName(g_set.key[ACT_GRENADE_TYPE]) + (pvpOn()?"] SWITCH":"] SWITCH TYPE"));
+        T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":"GADGETS   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / gadgetCount, cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
         for (int slot = 0; slot < gadgetCount; slot++) {
             int t=gadgetSlot(slot);
@@ -940,7 +957,7 @@ void Game::drawHUD(const Mat4& vp) {
             }
             Vec4 nc = sel ? C_WHITE : C_DIM;
             if (n <= 0) nc = Vec4(nc.x * 0.6f, nc.y * 0.6f, nc.z * 0.6f, 0.8f);
-            const char* label=t==GT_AIR?"SUPPORT":grenadeName(t);
+            const char* label=t==GT_AIR?"SUPPORT":t==GT_GUNSHIP?"C130":grenadeName(t);
             float labelScale=hudFit(.40f*ui,fontSmall.measure(label,.40f*ui),gcw-12*ui);
             hud.text(fontSmall, x + 6 * ui, cy0 + 3 * ui, labelScale, nc, label);
             hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
@@ -1208,7 +1225,13 @@ void Game::drawMinimap() {
         hud.centered(fontSmall,mx+ms*.5f,my+2,.32f*HL.ui,guide,"N");
     }
     for(const auto& strike:air.strikes)if(strike.age<AIR_WARNING+AIR_BARRAGE){
-        for(int i=0;i<32;i++){float a=2*PI*i/32,b=2*PI*(i+1)/32;Vec2 p=M(strike.pos.x+std::cos(a)*AIR_RADIUS,strike.pos.z+std::sin(a)*AIR_RADIUS),q=M(strike.pos.x+std::cos(b)*AIR_RADIUS,strike.pos.z+std::sin(b)*AIR_RADIUS);if(inside(p)&&inside(q))hud.line(p.x,p.y,q.x,q.y,1.6f*HL.ui,{.85f,.3f,1,.9f});}
+        const Vec4 danger=strike.gunship?Vec4(1,.20f,.10f,.95f):Vec4(.85f,.3f,1,.9f);
+        for(int i=0;i<32;i++){float a=2*PI*i/32,b=2*PI*(i+1)/32;Vec2 p=M(strike.pos.x+std::cos(a)*AIR_RADIUS,strike.pos.z+std::sin(a)*AIR_RADIUS),q=M(strike.pos.x+std::cos(b)*AIR_RADIUS,strike.pos.z+std::sin(b)*AIR_RADIUS);if(inside(p)&&inside(q))hud.line(p.x,p.y,q.x,q.y,1.6f*HL.ui,danger);}
+        if(strike.gunship){Vec2 p=M(strike.pos.x,strike.pos.z);if(inside(p)){
+            hud.line(p.x-3*ui,p.y-3*ui,p.x+3*ui,p.y+3*ui,1.5f*ui,danger);
+            hud.line(p.x-3*ui,p.y+3*ui,p.x+3*ui,p.y-3*ui,1.5f*ui,danger);
+            if(p.x>mx+18*ui&&p.x<mx+ms-18*ui&&p.y<my+ms-16*ui)hud.centered(fontSmall,p.x,p.y+5*ui,.22f*ui,danger,"C130");
+        }}
     }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
     if(pvp) {
