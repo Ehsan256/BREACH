@@ -13,7 +13,7 @@ int runHuntGameTests(Game&){
         g.pvpm=PvpMatch();g.pvpm.active=true;g.pvpm.mode=PVP_HUNT;g.pvpm.epoch=61;g.pvpm.rules=&rules;g.pvpm.pl.reserve(8);
         g.gameMode=MODE_DEATHMATCH;g.mapIndex=(MapId)huntDefaultMap();g.state=ST_PLAY;g.player.health=100;g.player.armor=0;g.player.pos={};g.player.vel={};g.player.deathTimer=0;g.spawnShield=0;g.pvpAppliedLife=1;g.pvpGrant=false;g.pvpLastEnd=false;g.pvpApplyingVitals=false;g.gameTime=20;g.hudFxReset();g.colliders.clear();g.buildCollisionGrid();
         g.hunt.reset(61,HuntRules());g.hunt.start({1,2,3},g.huntRotation,*huntMapFor(g.mapIndex));g.hunt.hunterId=2;g.hunt.clock=61;g.hunt.phase=HUNT_ACTIVE;g.hunt.phaseLeft=299;g.hunt.released=true;
-        for(int id:{1,2,3}){auto& p=g.pvpm.addPlayer(id,id==2?1:0,"TEST");p.life=1;p.health=id==2?400:100;p.armor=id==2?300:0;p.alive=true;p.protectUntil=0;p.pos={float(id-1),0,0};auto* h=g.hunt.find(id);h->pos=p.pos;h->status=HUNT_ALIVE;}
+        for(int id:{1,2,3}){auto& p=g.pvpm.addPlayer(id,id==2?1:0,"TEST");p.life=1;p.health=g.huntMaxHealth(id);p.armor=id==2?300:0;p.alive=true;p.protectUntil=0;p.pos={float(id-1),0,0};auto* h=g.hunt.find(id);h->pos=p.pos;h->status=HUNT_ALIVE;}
         g.huntNetReset();g.huntBindNet();for(int id:{1,2,3})g.huntWeaponReset(id);
     };
     for(int role=0;role<=HUNT_CLASS_COUNT;role++){
@@ -31,14 +31,14 @@ int runHuntGameTests(Game&){
     g.hunt.find(3)->pos={20,0,0};g.pressed['F']=true;g.huntLocalControls(.11f);check("leaving rescue range cancels hold and restores ordinary flashlight input",g.hunt.find(1)->holdTarget<0&&g.pressed['F']);g.clearGameplayInput();
     reset();g.armoryMelee=1;g.huntApplyLoadout(1);g.clearGameplayInput();g.player.yaw=-PI*.5f;g.player.pitch=0;g.meleeTimer=g.throwTimer=0;g.weapons[g.curWeapon].switchTimer=0;
     g.pressed[g_set.key[ACT_KNIFE]]=true;g.updateWeapons(.016f);g.clearGameplayInput();
-    check("saved Katana preference starts Hunt's ordinary knife animation without an instant hit",g.armoryMelee==0&&g.meleeTimer>0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&g.pvpm.find(2)->health==400);
+    check("saved Katana preference starts Hunt's ordinary knife animation without an instant hit",g.armoryMelee==0&&g.meleeTimer>0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&g.pvpm.find(2)->health==2000);
     for(int frame=0;frame<40;frame++){g.hunt.clock+=.016f;g.updateWeapons(.016f);}
-    check("Hunt knife damages once at its real animation contact and retains the assigned gun",g.meleeStruck&&g.meleeTimer==0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&std::fabs(g.pvpm.find(2)->health-386.25f)<.001f&&std::fabs(g.pvpm.find(2)->armor-258.75f)<.001f);
+    check("Hunt knife damages once at its real animation contact and retains the assigned gun",g.meleeStruck&&g.meleeTimer==0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&std::fabs(g.pvpm.find(2)->health-1986.25f)<.001f&&std::fabs(g.pvpm.find(2)->armor-258.75f)<.001f);
     reset();g.hunt.hunterId=1;g.hunt.overdriveUntil=g.hunt.clock+8;check("Overdrive improves Hunter weapon handling by20percent",std::fabs(g.modesReloadMul()-1.2f)<.001f);g.hunt.hunterId=2;check("Overdrive does not improve Survivor handling",g.modesReloadMul()==1);g.hunt.hunterId=1;g.hunt.clock+=8;check("Hunter handling returns to normal when Overdrive expires",g.modesReloadMul()==1);
     reset();g.hunt.overdriveUntil=g.hunt.clock+8;auto& hunterAmmo=g.huntNet.shooters[2].ammo[11];hunterAmmo.mag=0;g.huntCombatInput(2,"MI HW 61 1 1 1 11");g.huntNetUpdate(.1f);check("host-owned Hunter reload uses the same Overdrive handling multiplier",hunterAmmo.reloading&&std::fabs(hunterAmmo.reload.t-.12f)<.001f);
     reset();g.hunt.hunterId=1;g.hunt.thermalUntil=g.hunt.clock+6;const Vec3 visible=g.hunt.find(3)->pos;check("thermal renders an observed unjammed Survivor hot",g.huntHeat(3,visible)>0);g.hunt.find(3)->jamUntil=g.hunt.clock+2;check("Technician jam suppresses rendered thermal heat",g.huntHeat(3,visible)==0);g.hunt.clock+=2.1f;check("thermal heat returns only after electronic interference expires",g.huntHeat(3,visible)>0);
-    reset();g.pvpSyncVitals(2);check("canonical PvP vitals preserve Hunter 400HP and300armor",g.pvpm.find(2)->health==400&&g.pvpm.find(2)->armor==300);
-    check("Hunter damage absorbs75percent through armor",g.pvpDamage(1,2,100,false,{},0)&&std::fabs(g.pvpm.find(2)->health-375)<.01f&&std::fabs(g.pvpm.find(2)->armor-225)<.01f);
+    reset();g.pvpSyncVitals(2);check("canonical PvP vitals preserve Hunter 2000HP and300armor",g.pvpm.find(2)->health==2000&&g.pvpm.find(2)->armor==300);
+    check("Hunter damage absorbs75percent through armor",g.pvpDamage(1,2,100,false,{},0)&&std::fabs(g.pvpm.find(2)->health-1975)<.01f&&std::fabs(g.pvpm.find(2)->armor-225)<.01f);
     g.hunt.phase=HUNT_PREPARATION;float hp=g.pvpm.find(1)->health;check("preparation blocks enemy damage",!g.pvpDamage(2,1,90,false,{},11)&&g.pvpm.find(1)->health==hp);check("Hunter preparation disables actions and movement",!g.huntCanAct(2)&&g.huntMoveScale(2)==0);g.hunt.phase=HUNT_ACTIVE;
     check("first fatal real damage creates a damageable downed body",g.pvpDamage(2,1,150,false,{},11)&&g.hunt.find(1)->status==HUNT_DOWNED&&g.pvpm.find(1)->health==30&&g.pvpm.find(1)->alive&&g.pvpm.find(1)->deaths==0);
     check("downed actors cannot fire and crawl at bounded speed",!g.huntCanAct(1)&&g.huntMoveScale(1)==g.hunt.rules.crawlSpeed);
@@ -46,7 +46,7 @@ int runHuntGameTests(Game&){
     check("duplicate finishing damage cannot add a second death",!g.pvpDamage(2,1,50,false,{},11)&&g.pvpm.find(1)->deaths==1);
     reset();g.hunt.find(1)->revivesUsed=1;g.pvpDamage(2,1,150,false,{},11);
     check("eliminated owner cannot fire a direct shot",g.hunt.find(1)->status==HUNT_ELIMINATED&&!g.pvpDamage(1,2,100,false,{},0));
-    check("an already-launched host grenade still damages Hunter after its owner dies",g.pvpDamage(1,2,100,false,{},-2)&&g.pvpm.find(2)->health==375&&g.pvpm.find(2)->armor==225);
+    check("an already-launched host grenade still damages Hunter after its owner dies",g.pvpDamage(1,2,100,false,{},-2)&&g.pvpm.find(2)->health==1975&&g.pvpm.find(2)->armor==225);
     g.hunt.phase=HUNT_PREPARATION;check("delayed grenade damage still obeys Hunt phase protection",!g.pvpDamage(1,2,100,false,{},-2));
     reset();g.pvpm.find(1)->health=30;g.pvpTickVitals(60);check("Hunt does not inherit ordinaryPvP regeneration",g.pvpm.find(1)->health==30);check("ordinary healing pickups cannot bypass finite Hunt supplies",!g.pvpPickupVitals(1,1,0)&&g.pvpm.find(1)->health==30);
     reset();g.hunt.phase=HUNT_PREPARATION;auto input=[&](int id,int seq,int action,int target=-1){g.huntInput(id,"MI U 61 1 "+std::to_string(seq)+" "+std::to_string(action)+" "+std::to_string(target));};
@@ -76,7 +76,7 @@ int runHuntGameTests(Game&){
     g.hunt.find(2)->scanAttempts=10000000;g.hunt.find(2)->scanSuccesses=9999999;
     const auto snapshot=g.huntSnapshot(2);const auto survivorSnapshot=g.huntSnapshot(1);check("full eight-player private snapshots with six contacts and maximum drone timers fit bounded transport",snapshot.size()<=1000&&survivorSnapshot.size()<=1000);check("survivor snapshot does not inherit Hunter contact count",survivorSnapshot.size()<snapshot.size());
     reset();auto kit=huntKit(false,g.hunt.find(1)->klass);g.huntNet.shooters[1].ammo[kit.primary].reserve=3;g.huntTeleport(1,{{5,0,0},0},true);check("revive teleport increments life without refilling finite ammo",g.pvpm.find(1)->life==2&&g.huntNet.shooters[1].ammo[kit.primary].reserve==3);
-    reset();g.pvpDamage(1,2,1000,false,{},0);check("actual Hunter damage death establishes Survivor outcome",g.hunt.outcome==HUNT_HUNTER_DEAD&&g.hunt.winner==0&&!g.pvpm.find(2)->alive);
+    reset();g.pvpDamage(1,2,g.huntMaxHealth(2)+g.huntMaxArmor(2),false,{},0);check("actual Hunter damage death establishes Survivor outcome",g.hunt.outcome==HUNT_HUNTER_DEAD&&g.hunt.winner==0&&!g.pvpm.find(2)->alive);
     g.pvpm.over=true;g.pvpPost=PvpPostMatch();g.pvpPost.open=true;g.pvpPost.epoch=g.pvpm.epoch;g.pvpPost.age=1;g.pvpPost.lobby.maps={11,4};g.pvpPost.lobby.add(1,0);g.clearGameplayInput();g.pressed[VK_RETURN]=g.pressed['2']=true;g.pvpPostInput();
     check("Hunt result stage keeps ready usable and ignores hidden map votes",g.huntResultActive()&&g.pvpPost.lobby.p[0].ready&&g.pvpPost.lobby.p[0].vote==-1);
     g.clearGameplayInput();g.pvpPost.age=6;g.pressed['2']=true;g.pvpPostInput();g.clearGameplayInput();
