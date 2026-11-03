@@ -132,7 +132,9 @@ int runPvpNetTests(Game&) {
     const int deaths=c.netDeaths;const float deathClock=c.gameTime-c.player.deathTimer;float deadElapsed=0;bool early=false;
     for(int i=0;i<98;i++){step(.02f);deadElapsed+=.02f;if(c.state!=ST_DEAD)early=true;}
     check("dead client stays dead for at least two simulation seconds",!early&&c.state==ST_DEAD&&c.netDeaths==deaths);
-    for(int i=0;i<250&&c.state==ST_DEAD;i++){step(.02f);deadElapsed+=.02f;}
+    for(int i=0;i<20;i++)step(.02f);
+    check("client remains dead after delay until a manual respawn request",c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
+    for(int i=0;i<250&&c.state==ST_DEAD;i++){c.pressed[VK_SPACE]=true;step(.02f);c.pressed[VK_SPACE]=false;deadElapsed+=.02f;}
     drain(150);
     logLine("[pvpnettest] first lifecycle state=%d hp=%.3f elapsed=%.3f hostLife=%d applied=%d expected=%d deaths=%d expectedDeaths=%d grant=%d capturedPS=%d capturedPH=%d",c.state,c.player.health,c.gameTime-deathClock,h.pvpm.find(cid)->life,c.pvpAppliedLife,firstLife+1,c.netDeaths,deaths,c.pvpGrant?1:0,!lastSpawn.empty(),!lastVitals.empty());
     check("one host-authorized respawn returns the client with matching live state",c.state==ST_PLAY&&c.player.health==100&&c.netDeaths==deaths&&!c.pvpGrant&&h.pvpm.find(cid)->alive&&h.net.findById(cid)&&h.net.findById(cid)->alive&&h.pvpm.find(cid)->life==firstLife+1&&c.pvpAppliedLife==firstLife+1&&c.gameTime-deathClock>=1.999f);
@@ -171,7 +173,7 @@ int runPvpNetTests(Game&) {
             logLine("[pvpnettest] confirmation fight=%d previous=%d expected=%d received=%d captured=%d replayNewest=%d combo=%d->%d",round,previousConfirmation,expectedEvent,newest,exact?1:0,c.hfx.pvpKill.newest,combo,c.hfx.pvpKill.combo);
         }
         for(int i=0;i<98;i++){step(.02f);repeated&=victim.state==ST_DEAD;}
-        for(int i=0;i<300&&victim.state==ST_DEAD;i++)step(.02f);
+        for(int i=0;i<300&&victim.state==ST_DEAD;i++){victim.pressed[VK_SPACE]=victim.player.deathTimer>=2.f;step(.02f);victim.pressed[VK_SPACE]=false;}
         drain(200);
         logLine("[pvpnettest] fight=%d shooter=%d victim=%d state=%d hp=%.3f elapsed=%.3f hostLife=%d applied=%d expected=%d kills=%d expected=%d deaths=%d expected=%d grant=%d",round,attackerId,victimId,victim.state,victim.player.health,victim.gameTime-diedAt,h.pvpm.find(victimId)->life,victim.pvpAppliedLife,priorLife+1,h.pvpm.find(attackerId)->kills,priorKills+1,h.pvpm.find(victimId)->deaths,priorDeaths+1,victim.pvpGrant?1:0);
         repeated&=victim.state==ST_PLAY&&victim.player.health==100&&h.pvpm.find(attackerId)->kills==priorKills+1&&h.pvpm.find(victimId)->deaths==priorDeaths+1&&!victim.pvpGrant&&h.pvpm.find(victimId)->life==priorLife+1&&victim.pvpAppliedLife==priorLife+1&&victim.gameTime-diedAt>=1.999f;
@@ -187,7 +189,7 @@ int runPvpNetTests(Game&) {
     rifleHits(c,hid,5);Sleep(15);
     h.frameTime=1.f/60;h.update(1.f/60); // deliberately no external host net.update
     const float hostDiedAt=h.gameTime;bool inFrameDeath=h.state==ST_DEAD&&h.player.deathTimer<.001f;
-    for(int i=0;i<180&&h.state==ST_DEAD;i++)step(1.f/60);
+    for(int i=0;i<180&&h.state==ST_DEAD;i++){h.pressed[VK_SPACE]=h.player.deathTimer>=2.f;step(1.f/60);h.pressed[VK_SPACE]=false;}
     drain(120);
     logLine("[pvpnettest] in-frame host death entered=%d state=%d elapsed=%.3f deaths=%d expected=%d life=%d expected=%d applied=%d kills=%d expected=%d",inFrameDeath?1:0,h.state,h.gameTime-hostDiedAt,h.pvpm.find(hid)->deaths,hostDeaths+1,h.pvpm.find(hid)->life,hostLife+1,h.pvpAppliedLife,h.pvpm.find(cid)->kills,clientKills+1);
     check("death received inside PLAY cannot turn a pending respawn into a second world death",inFrameDeath&&h.state==ST_PLAY&&h.gameTime-hostDiedAt>=1.999f&&h.pvpm.find(hid)->deaths==hostDeaths+1&&h.pvpm.find(hid)->life==hostLife+1&&h.pvpAppliedLife==hostLife+1&&h.pvpm.find(cid)->kills==clientKills+1);

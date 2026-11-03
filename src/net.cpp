@@ -138,6 +138,10 @@ bool netDecodeM(const char* line, NetMatch& o) {
 }
 std::string netEncodeB(const NetBot& bot) {
     char msg[320];
+    if(bot.pvpId>0) {
+        snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f -1 0 0 100 0 0 0 0 0 0 %d %d %d %d %d",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.zkind,bot.type,bot.tele,bot.pvpId,bot.pvpTeam,bot.pvpWeapon,bot.pvpSkin,bot.pvpLife);
+        return msg;
+    }
     if(bot.creature<0) {
         snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.zkind,bot.type,bot.tele);
         return msg;
@@ -172,8 +176,9 @@ bool NetBotRepl::onLine(const char* line, float now) {
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100, muz = 0;
     int zkind = -1, btype = 0;
     float btele = 0; int creature=-1,phase=0,attack=0;float maxhp=0,tx=0,tz=0,recover=0,armor=0,charge=0,recoverMax=0;
+    int pvpId=0,pvpTeam=0,pvpWeapon=0,pvpSkin=0,pvpLife=0;
     // fields after `muz` (zkind, type, tele) are optional: an older host sends fewer
-    if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f %d %d %d %f %f %f %f %f %f %f", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele,&creature,&phase,&attack,&maxhp,&tx,&tz,&recover,&armor,&charge,&recoverMax) < 9) return false;
+    if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f %d %d %d %f %f %f %f %f %f %f %d %d %d %d %d", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele,&creature,&phase,&attack,&maxhp,&tx,&tz,&recover,&armor,&charge,&recoverMax,&pvpId,&pvpTeam,&pvpWeapon,&pvpSkin,&pvpLife) < 9) return false;
     for(float value:{x,y,z,yaw,hp,muz,btele,maxhp,tx,tz,recover,armor,charge,recoverMax})if(!std::isfinite(value))return false;
     if(std::fabs(x)>1000000||std::fabs(y)>1000000||std::fabs(z)>1000000||maxhp<0||recover<0||armor<0||charge<0||recoverMax<0||recoverMax>10)return false;
     if (alive) for (auto& t : tomb) if (t.first == id) return false;           // already announced dead: a late "alive" snapshot must not resurrect it
@@ -196,6 +201,8 @@ bool NetBotRepl::onLine(const char* line, float now) {
     found->tele = btele;
     found->creature=creature>=0&&creature<9?creature:-1;found->phase=phase>=0&&phase<=2?phase:0;found->attack=attack>=0&&attack<=6?attack:0;
     found->maxhp=maxhp;found->tx=tx;found->tz=tz;found->recover=recover;found->armor=armor;found->charge=charge;found->recoverMax=recoverMax;
+    if(pvpId!=0 && (pvpId<20||pvpId>=36||pvpTeam<0||pvpTeam>1||pvpWeapon<0||pvpWeapon>=WEAPON_COUNT||pvpSkin<0||pvpSkin>=4||pvpLife<1||pvpLife>10000000))return false;
+    found->pvpId=pvpId;found->pvpTeam=pvpTeam;found->pvpWeapon=pvpWeapon;found->pvpSkin=pvpSkin;found->pvpLife=pvpLife;
     found->seen = now;
     fresh = true;
     return true;
@@ -632,6 +639,14 @@ bool Net::kick(int id, bool ban, const std::string& reason) {
     return false;
 }
 
+void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules) {
+    if(!isHost())return;
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0);
+    std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags);
+    if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
+    if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
+}
+
 void Net::lobbySetReady(bool r) {
     if (m_role == NET_HOST) lobbyCtl.setReady(m_id, r);
     else if (m_role == NET_CLIENT && m_status == NET_READY) sendRel(m_hostAddr, std::string("LRDY ") + (r ? "1" : "0"));
@@ -660,6 +675,7 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    sessionStarted=sessionFresh=false;sessionRevision=0;m_sessionBody.clear();m_sessionJoined=-1;
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
     m_localArmory=armory::WeaponConfig();localArmory=nullptr;armoryGate=nullptr;
@@ -1183,6 +1199,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(p&&life>=p->pvpLife){p->huntHideSeq=std::max(p->huntHideSeq,move);p->huntVisible=false;p->huntSeen=now;p->lastHeard=now;p->pvpLife=life;p->team=team;p->name=name;p->x=p->y=p->z=p->rx=p->ry=p->rz=0;p->motion=NetMotion();}
         }else {if(evHunt.size()>=128)evHunt.erase(evHunt.begin());evHunt.push_back(line);}
         return;
+    }
+    if(strncmp(line,"LCFG ",5)==0) {
+        if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>11||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>31)return;
+        sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
         LobbyRep r;

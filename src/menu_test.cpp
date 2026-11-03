@@ -12,7 +12,7 @@ int Game::runMenuTests() {
     int pass=0,fail=0;
     auto check=[&](const char* name,bool ok) { logLine("[menutest] %s %s",ok?"PASS":"FAIL",name); ok?++pass:++fail; };
     auto reset=[&](int page) {
-        t.mu=MenuUi(); t.mu.page=page; t.state=ST_MENU; t.clicked=false;
+        t.mu=MenuUi(); t.msUi=MatchUi(); t.mu.page=page; t.state=ST_MENU; t.clicked=false;
         t.net.leave(); t.netChoice=0; t.gameMode=MODE_SURVIVAL; t.mapIndex=0;
         std::memset(t.pressed,0,sizeof(t.pressed)); std::memset(t.keys,0,sizeof(t.keys)); g_setDirty=false;
     };
@@ -54,7 +54,7 @@ int Game::runMenuTests() {
     reset(PG_MAIN);select(RID_CASTEL);key(VK_RETURN);
     check("Castel shortcut selects its authored map and exposes team selection",t.mu.page==PG_PLAY&&t.pvpSel==PVP_CASTEL&&t.mapIndex==woodenPalaceMapId()&&select(RID_TEAM));
     reset(PG_MULTI);t.netChoice=1;t.mu.modeReturn=PG_MULTI;t.mu.page=PG_MODES;
-    select(RID_CASTEL);key(VK_RETURN);
+    select(500+PVP_CASTEL);key(VK_RETURN);
     check("Castel mode selection preserves multiplayer setup",t.mu.page==PG_MULTI&&t.netChoice==1&&t.netMode==1&&t.pvpSel==PVP_CASTEL);
     bool coopLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)coopLocked=!row.enabled&&row.value=="PVP VS PLAYERS";
     t.menuAdjust(RID_LANMODE,1);
@@ -74,10 +74,24 @@ int Game::runMenuTests() {
 
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;t.menuSetRole(1);
     check("Hunt transition fixture opens the previous co-op lobby",t.net.isHost()&&t.net.coop());
-    t.menuAdjust(RID_PVPMODE,-1);
-    check("selecting Hunt on the same map replaces an incompatible co-op host",t.pvpSel==PVP_HUNT&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==huntDefaultMap());
+    const unsigned huntGeneration=t.net.generation;
+    t.mu.modeReturn=PG_MULTI;t.menuActivate(500+PVP_HUNT);
+    check("selecting Hunt repairs co-op configuration without resetting the session",t.pvpSel==PVP_HUNT&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==huntDefaultMap()&&t.net.generation==huntGeneration);
     t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
     check("Hunt refuses stale co-op settings through direct menu input",t.netMode==1&&!t.net.coop());t.net.leave();
+
+    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.netMode=1;t.menuSetRole(1);
+    const unsigned stableGeneration=t.net.generation;
+    t.menuAdjust(RID_DIFF,1);t.menuAdjust(RID_MAP,1);
+    check("Host setup edits preserve the open network session",t.net.isHost()&&t.net.generation==stableGeneration&&!t.net.sessionStarted);
+    check("Host rules can be edited before starting",t.msSettingsEditable());
+    t.menuActivate(RID_MATCHSET);
+    check("Lobby match rules open without deployment",t.msUi.open&&t.state==ST_MENU);
+    t.matchModalClose();t.net.leave();
+    reset(PG_MODES);t.mu.modeReturn=PG_PLAY;
+    check("Direct competitive modes are visible before choosing a map",select(500+PVP_DOM)&&select(500+PVP_SND));
+    t.menuActivate(500+PVP_DOM);
+    check("Direct mode selection selects compatible authored map",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_DOM&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_DOM)&&t.state==ST_MENU);
 
     reset(PG_MULTI); t.netChoice=1; select(RID_LOBBYNAME); t.lobbyName="TEAM";
     key('S'); key(VK_SPACE); key('A'); key(VK_RETURN);
@@ -124,7 +138,7 @@ int Game::runMenuTests() {
         reset(page); t.netChoice=page==PG_MULTI?1:0;
         for(int tab=0;tab<(page==PG_SETTINGS?MENU_TAB_COUNT:1);tab++) {
             t.mu.tab=tab; r=rows(); int n=(int)r.size(); bool setup=page==PG_PLAY || page==PG_MULTI;
-            int style=page==PG_SETTINGS?2:setup?1:page==PG_MAPS?3:0;
+            int style=page==PG_SETTINGS?2:setup?1:(page==PG_MAPS||page==PG_MODES)?3:0;
             for(int i=0;i<n;i++) {
                 auto l=menuLayout(style,(float)size[0],(float)size[1],n,r.back().id==RID_BACK,setup,0);
                 l.first=menuVisibleScroll(l,i); auto box=l.row(i,n);

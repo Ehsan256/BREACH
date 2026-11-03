@@ -31,14 +31,15 @@ struct MenuRect {
 struct MenuLayout {
     float ui, px, py, pw, rh, tabY, tabH, valX, trackX0, trackX1;
     float helpX, helpW, bottom;
-    int capacity, body, first;
+    int capacity, body, first, columns=1;
     bool hasBack, hasDeploy;
     MenuRect back, deploy;
     MenuRect row(int i,int count) const {
         if(hasBack && i==count-1)return back;
         if(hasDeploy && i==count-2)return deploy;
         if(i<first || i>=first+capacity)return {};
-        return {px,py+(i-first)*rh,pw,rh-2*ui};
+        const float gap=10*ui, cw=(pw-gap*(columns-1))/columns;
+        return {px+((i-first)%columns)*(cw+gap),py+((i-first)/columns)*rh,cw,rh-6*ui};
     }
 };
 inline MenuLayout menuLayout(int style,float W,float H,int count,bool back,bool deploy,int scroll) {
@@ -46,10 +47,11 @@ inline MenuLayout menuLayout(int style,float W,float H,int count,bool back,bool 
     l.ui=std::max(.35f,std::min(W/1280.f,H/720.f));
     const float s=l.ui, margin=48*s, gap=36*s;
     const float total=W-2*margin;
-    l.px=margin; l.pw=total*(style==0?.41f:.66f);
+    l.px=margin; l.pw=total*(style==0?.41f:style==2?.66f:style==3?.72f:.56f);
     l.helpX=l.px+l.pw+gap; l.helpW=W-margin-l.helpX;
     l.py=(style==2?184.f:160.f)*s;
-    l.rh=(style==0?54.f:40.f)*s;
+    l.rh=(style==0?54.f:style==3?96.f:40.f)*s;
+    l.columns=style==3?3:1;
     l.bottom=H-(deploy?160.f:120.f)*s;
     l.tabY=116*s; l.tabH=42*s;
     l.valX=l.px+l.pw*.73f;
@@ -58,11 +60,13 @@ inline MenuLayout menuLayout(int style,float W,float H,int count,bool back,bool 
     l.back={W-margin-144*s,42*s,144*s,40*s};
     l.deploy={l.px,H-136*s,l.pw,48*s};
     l.body=std::max(0,count-(back?1:0)-(deploy?1:0));
-    l.capacity=std::max(1,(int)((l.bottom-l.py-30*s)/l.rh));   // leaves room for the scrollbar caption above the help footer
+    l.capacity=std::max(1,(int)((l.bottom-l.py-30*s)/l.rh))*l.columns;
     l.first=std::max(0,std::min(scroll,std::max(0,l.body-l.capacity)));
     return l;
 }
 inline int menuVisibleScroll(const MenuLayout& l,int selected) {
     if(selected<0 || selected>=l.body)return l.first;
-    return selected<l.first?selected:selected>=l.first+l.capacity?selected-l.capacity+1:l.first;
+    const int columns=std::max(1,l.columns);
+    int first=selected<l.first?selected:selected>=l.first+l.capacity?selected-l.capacity+columns:l.first;
+    return (first/columns)*columns;
 }

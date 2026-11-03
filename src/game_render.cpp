@@ -1168,7 +1168,7 @@ void Game::drawHUD(const Mat4& vp) {
                      "KILLS " + num(kills) + "   HEADSHOTS " + num(headshots));
         if (player.deathTimer > RESPAWN_WAIT) {
             float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
-            hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), "CLICK TO REDEPLOY");
+            hud.centered(fontSmall, cx, H * 0.62f, 0.72f, Vec4(0.98f, 0.78f, 0.32f, a), "SPACE  RESPAWN     Y  CHANGE GADGETS");
         }
     }
 

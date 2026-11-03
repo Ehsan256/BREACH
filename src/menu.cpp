@@ -125,6 +125,7 @@ static void sliderSet(int id, float t) {
 void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     rows.clear();
     auto add = [&](int id, const char* label, const std::string& value, int kind, float frac = 0.0f, bool en = true) {
+        if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_DIFF||id==RID_PVPMODE||id==RID_LANMODE||id==RID_BOTS||id==RID_DEPLOY||id==RID_LOBBYNAME))en=false;
         MenuRow r; r.id = id; r.label = label; r.value = value; r.kind = kind; r.frac = frac; r.enabled = en;
         rows.push_back(r);
     };
@@ -203,7 +204,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     if (pauseCtx) {
         add(RID_RESUME, "RESUME", "", KIND_BUTTON);
-        add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? "TEAMS (LAN: HOST OWNS RULES)" : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
+        add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? (net.isHost()?"HOST RULES / BOTS / TEAMS / ACTIONS":"VIEW HOST RULES / TEAMS") : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
         add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
         add(RID_ARSENAL, "ARMORY", "CHANGES APPLY AT NEXT SPAWN", KIND_BUTTON);
         add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
@@ -213,13 +214,11 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     switch (mu.page) {
         case PG_MODES:
-            for(int mode=0;mode<MODE_COUNT;mode++)
+            for(int mode=0;mode<MODE_COUNT;mode++)if(mode!=MODE_DEATHMATCH)
                 add(RID_MODE0+mode,MODE_NAMES[mode],mode==MODE_PRACTICE?"Targets, weapons & unlimited reserve ammo":
                     mode==MODE_SURVIVAL?"Enemy waves & field contracts":mode==MODE_DEATHMATCH?"Competitive matches & offline bots":
                     mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":"Blackwater Quarantine campaign",KIND_BUTTON);
-            add(RID_CASTEL,"CASTEL","Steal their flag and bring it to your fourth floor",KIND_BUTTON);
-            add(RID_HUNT,"HUNT","One Hunter / seven Survivors / LAN multiplayer",KIND_BUTTON);
-            add(RID_TRAIN,"THE TRAIN","Moving battlefield / Red defends / Blue brakes",KIND_BUTTON);
+            for(int mode=0;mode<PVP_COUNT;mode++)add(500+mode,PVP_MODE_NAMES[mode],PVP_MODE_DESC[mode],KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_NETWORK:
@@ -228,7 +227,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_MAPS:
-            for(int map=0;map<mapDefCount();map++)if((!mapDef(map).hidden||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&huntMapFor(map))) &&
+            for(int map=0;map<mapDefCount();map++)if((gameMode!=MODE_DEATHMATCH||(pvpRulesForMap(map)&&pvpRulesForMap(map)->supports(pvpSel)))&&(!mapDef(map).hidden||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&huntMapFor(map))) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2&&map!=worldWarMapId()&&map!=woodenPalaceMapId()) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&!huntMapFor(map)) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&map!=trainMapId()) &&
@@ -239,11 +238,11 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_PLAY:
-            add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
+            add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)));
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
+
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
@@ -257,10 +256,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;
         case PG_MULTI: {
             add(RID_SKIN, "CHARACTER",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?(net.preferredTeam()==1?"AXIS FIELD UNIFORM":"ALLIED INFANTRY UNIFORM"):skinName(g_set.skin), KIND_BUTTON,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2));
-            add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
+            add(RID_MODE, "GAME MODE", gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode], KIND_BUTTON);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)));
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
+
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
@@ -274,6 +273,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 bool individual=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_FFA||pvpSel==PVP_EVOLUTION||pvpSel==PVP_KNIVES);
                 add(RID_TEAM,"YOUR TEAM",individual?"INDIVIDUAL MODE":pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE,0,!individual);
             }
+            add(RID_MATCHSET,"MATCH RULES",net.isHost()?"HOST CONTROLS":"VIEW HOST SETTINGS",KIND_BUTTON);
+            if(gameMode==MODE_DEATHMATCH&&pvpSel!=PVP_HUNT)add(RID_BOTS,"BOTS",std::to_string(pvpBotCount),KIND_CHOICE,0,net.isHost());
             add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
             add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
             add(RID_BACK, "BACK", "", KIND_BUTTON);
@@ -315,6 +316,10 @@ void Game::menuSetRole(int role) {
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN){netMode=1;mapIndex=trainMapId();}
     net.setLocalSkin(g_set.skin);
     netChoice = role;
+    if(role==1&&net.isHost()) {
+        net.configureSession(mapIndex,(gameMode==MODE_ZOMBIE||gameMode==MODE_EXTRACTION)||netMode==0,gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,false,matchApplied);
+        return;
+    }
     net.leave();
     if(net.preferredTeam()<0)net.setPreferredTeam(0);
     netAutoDeploy = false;
@@ -346,14 +351,12 @@ void Game::applyVideoSettings() {
 
 void Game::menuAdjust(int id, int dir) {
     if (dir == 0) return;
+    if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_PVPMODE||id==RID_DIFF||id==RID_LANMODE||id==RID_BOTS))return;
     auto rehost = [&]() {
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN){netMode=1;mapIndex=trainMapId();}
-        if (net.isHost()) {
-            net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);
-            net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
-        }
+        if(net.isHost())net.configureSession(mapIndex,(gameMode==MODE_ZOMBIE||gameMode==MODE_EXTRACTION)||netMode==0,gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,false,matchApplied);
     };
     bool click = true;
     switch (id) {
@@ -456,6 +459,16 @@ void Game::menuAdjust(int id, int dir) {
 
 void Game::menuActivate(int id) {
     auto snd = [&](SoundId s, float v) { if (!mute) audio.play(s, v); };
+    if(net.active()&&!net.isHost()&&(id==RID_MODE||id==RID_MAP||id==RID_PVPMODE||id==RID_LANMODE||(id>=500&&id<500+PVP_COUNT)||(id>=RID_MODE0&&id<RID_MODE0+MODE_COUNT)||(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())))return;
+    if(id>=500&&id<500+PVP_COUNT) {
+        pvpSel=id-500;gameMode=MODE_DEATHMATCH;netMode=1;
+        if(pvpSel==PVP_HUNT){mapIndex=(MapId)huntDefaultMap();pvpBotCount=0;}
+        else if(pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
+        else if(pvpSel==PVP_TRAIN)mapIndex=trainMapId();
+        else if(pvpSel==PVP_WW2)mapIndex=worldWarMapId();
+        else { const auto* r=pvpRulesForMap(mapIndex);if(!r||!r->supports(pvpSel))for(int m=0;m<mapDefCount();m++){const auto* c=pvpRulesForMap(m);if(!mapDef(m).hidden&&c&&c->supports(pvpSel)){mapIndex=m;break;}} }
+        buildLevel();if(net.isHost())menuSetRole(1);menuGo(mu.modeReturn);snd(SND_UI_CLICK,.6f);return;
+    }
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT) {
         int mode=id-RID_MODE0;
         menuAdjust(RID_MODE,(mode-(int)gameMode+MODE_COUNT)%MODE_COUNT);
@@ -582,7 +595,9 @@ void Game::menuActivate(int id) {
                 snd(SND_UI_CLICK, 0.6f);
                 break;
             }
+            if(net.active()&&!net.isHost()){menuNotice="WAITING FOR HOST TO START THE MATCH";menuNoticeT=4;break;}
             if (mu.page == PG_PLAY) { netChoice = 0; if (net.active()) net.leave(); }
+            if(net.isHost())net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,true,matchApplied);
             deploy();
             break;
         case RID_BACK:
@@ -651,10 +666,14 @@ void Game::updateMenu(float dt) {
     // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
     if (net.active()) net.update(gameTime);
     lobbyHostSync();   // lobby.cpp: keep the advertised lobby info current
-    if (netAutoDeploy && net.status() == NET_READY && !mu.operatorChoosing) {
-        netAutoDeploy = false;
-        deploy();
-        return;
+    if(net.active()&&!net.isHost()&&net.status()==NET_READY) {
+        if(net.sessionFresh){
+            gameMode=(GameMode)net.sessionMode;pvpSel=net.sessionPvp;difficulty=(Difficulty)net.sessionDifficulty;pvpBotCount=net.sessionBots;netMode=net.coop()?0:1;
+            if(net.netMap()>=0&&net.netMap()<mapDefCount()&&mapIndex!=net.netMap()){mapIndex=net.netMap();buildLevel();}
+            matchApplied=matchDraft=net.sessionRules;net.sessionFresh=false;
+        }
+        if(netAutoDeploy&&!net.sessionStarted){menuGo(PG_MULTI);netAutoDeploy=false;menuNotice="CONNECTED - WAITING FOR HOST";menuNoticeT=6;}
+        if(net.sessionStarted&&!mu.operatorChoosing){netAutoDeploy=false;deploy();return;}
     }
     if (net.active() && net.status() == NET_FAILED) {
         menuNotice = net.statusText();
@@ -662,10 +681,6 @@ void Game::updateMenu(float dt) {
         netAutoDeploy = false;
         net.leave();
         if (mu.page != PG_MULTI && mu.page != PG_LOBBY) netChoice = 0;
-    }
-    if (net.isHost() && net.peerCount() > 1 && !mu.operatorChoosing) {   // finish operator selection before deploying
-        deploy();
-        return;
     }
     menuFrame(dt, false);
 }
@@ -675,7 +690,7 @@ void Game::updatePause(float dt) {
 }
 
 void Game::menuFrame(float dt, bool pauseCtx) {
-    if (pauseCtx && matchModalVisible()) { matchModalFrame(dt); return; }
+    if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalFrame(dt); return; }
     if (armoryVisible()) { arsenalFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyFrame(dt); return; }
@@ -715,7 +730,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
 
     const bool settingsView = !mu.confirm && (pauseCtx ? mu.pausePage == 1 : mu.page == PG_SETTINGS);
     const bool setup=!pauseCtx && (mu.page==PG_PLAY || mu.page==PG_MULTI);
-    const int style = settingsView?2:setup?1:!pauseCtx && mu.page==PG_MAPS?3:0;
+    const int style = settingsView?2:setup?1:!pauseCtx && (mu.page==PG_MAPS||mu.page==PG_MODES)?3:0;
     MenuLayout L{};
     const int minRow = settingsView ? -1 : 0;
 
@@ -802,8 +817,9 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         mu.pageT = 0.1f;
         snd(SND_UI_HOVER, 0.6f);
     };
-    if (pressed[VK_DOWN] || (!nameEdit && pressed['S'])) moveSel(1);
-    if (pressed[VK_UP] || (!nameEdit && pressed['W'])) moveSel(-1);
+    if (pressed[VK_DOWN] || (!nameEdit && pressed['S'])) moveSel(L.columns);
+    if (pressed[VK_UP] || (!nameEdit && pressed['W'])) moveSel(-L.columns);
+    if(L.columns>1&&!typing){if(pressed[VK_LEFT]||pressed['A'])moveSel(-1);if(pressed[VK_RIGHT]||pressed['D'])moveSel(1);}
     if (pressed[VK_HOME]) { mu.row = minRow; if (mu.row >= 0 && !rows[mu.row].enabled) moveSel(1); else snd(SND_UI_HOVER, 0.5f); }          // I2: Home / End jump to the first / last enabled row
     if (pressed[VK_END]) { mu.row = n - 1; if (!rows[mu.row].enabled) moveSel(-1); else snd(SND_UI_HOVER, 0.5f); }
     if(pressed[VK_NEXT] || pressed[VK_PRIOR]) {
@@ -929,7 +945,7 @@ void Game::drawMenu() { menuDraw(false); }
 void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
-    if (pauseCtx && matchModalVisible()) { matchModalDraw(); return; }
+    if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalDraw(); return; }
     if (armoryVisible()) { arsenalDraw(); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }

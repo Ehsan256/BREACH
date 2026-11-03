@@ -74,6 +74,44 @@ int runPvpBotExperienceTests(Game&) {
         g.pvpBotWeapons[20].mag==WEAPONS[bot()->operatorWeapon].magSize,
         "respawn restores one matching body/life and replenishes its magazine");
 
+    // Human respawns require an explicit request; bots retain automatic lifecycle.
+    started=begin(PVP_TDM);g.player.deathTimer=0;
+    if(auto* localState=g.pvpm.find(g.pvpLocalId()))localState->protectUntil=0;
+    bool humanKilled=g.pvpDamage(20,g.pvpLocalId(),500,false,{10,0,0});
+    tick(2.2f);
+    auto* human=g.pvpm.find(g.pvpLocalId());
+    check(humanKilled&&human&&!human->alive&&!human->respawnRequested,"human stays dead after delay until Space is requested");
+    g.player.deathTimer=3;g.pressed[VK_SPACE]=true;g.pvpUpdate(.05f);g.pressed[VK_SPACE]=false;
+    check(human&&human->alive&&g.state!=ST_DEAD,"Space requests and consumes an authoritative human spawn");
+
+    // Real host session proves LAN bots survive participant cleanup and replicate identity.
+    g.pvpStop();g.enemies.clear();g.state=ST_PLAY;g.player.health=100;g.pvpBotCount=1;g.botRosterCustom=false;
+    bool hosting=g.net.host(25961,false,0,"BOT_HOST");
+    started=hosting&&g.pvpStart(PVP_TDM);if(started)g.startPvpBots();
+    g.pvpUpdate(.05f);
+    check(started&&bot()&&g.pvpm.find(20)&&g.pvpm.find(20)->present,"host starts a LAN bot that survives human disconnect cleanup");
+    if(started&&bot()) {
+        NetBot wire;wire.id=bot()->netId;wire.pvpId=20;wire.pvpTeam=g.pvpm.find(20)->team;
+        wire.pvpWeapon=bot()->operatorWeapon;wire.pvpSkin=bot()->operatorId;wire.pvpLife=bot()->pvpBotLife;
+        NetBotRepl replica;bool decoded=replica.onLine(netEncodeB(wire).c_str(),0);
+        check(decoded&&replica.bots.size()==1&&replica.bots[0].pvpId==20&&replica.bots[0].pvpWeapon==wire.pvpWeapon&&replica.bots[0].pvpLife==wire.pvpLife,
+            "LAN bot wire preserves participant, team, weapon, operator and life");
+        int oldNetId=bot()->netId;auto* peerBot=g.pvpm.find(20);peerBot->protectUntil=0;
+        bool down=g.pvpDamage(g.pvpLocalId(),20,500,false,g.player.pos);tick(2.2f);
+        check(down&&peerBot->alive&&bot()->netId!=oldNetId,"LAN bot respawns with a new replication identity after a death tombstone");
+        check(g.msAddBot(matchset::PICK_B,matchset::SKILL_NORMAL)>=20,"host can add a bot during LAN play");
+        auto remoteFixture=std::make_unique<Game>();Game& remote=*remoteFixture;
+        remote.net.beginJoin(25961,"127.0.0.1","BOT_CLIENT");
+        for(int i=0;i<100&&remote.net.status()!=NET_READY;i++){Sleep(2);g.net.update(g.gameTime);remote.net.update(g.gameTime);}
+        g.frameTime=.11f;g.netBotT=0;g.netSendBots();
+        for(int i=0;i<30;i++){Sleep(2);g.net.update(g.gameTime);remote.net.update(g.gameTime);}
+        remote.frameTime=.05f;remote.syncNetBots();
+        bool visible=false;for(const auto& actor:remote.enemies)if(actor.pvpBotId==20&&actor.pvpBotLife==g.pvpm.find(20)->life&&actor.operatorWeapon==bot()->operatorWeapon)visible=true;
+        check(remote.net.status()==NET_READY&&visible,"real UDP client receives the host bot body, equipment and respawn life");
+        remote.net.leave();
+    }
+    g.net.leave();
+
     g.pvpStop();if(original)pvpRegisterRules(0,savedRules);else pvpClearRules(0);
     prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;
     return failures;

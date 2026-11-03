@@ -10,10 +10,11 @@
 #include "net_motion.h"
 #include "weapon_presentation.h"
 #include "armory_net.h"
+#include "match_settings.h"
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 31;     // RPG launcher: weapon id 20, rocket throwables (impact=2), RK knockback impulses, WP_LAUNCHED presentation flag.
+    static const int NET_PROTO = 32;     // RPG launcher: weapon id 20, rocket throwables (impact=2), RK knockback impulses, WP_LAUNCHED presentation flag.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -135,6 +136,7 @@ struct NetPlayer {
 };
 
 struct NetBot {
+    int pvpId=0, pvpTeam=0, pvpWeapon=0, pvpSkin=0, pvpLife=0;
     int creature=-1, phase=0, attack=0;
     float maxhp=0, tx=0, tz=0, recover=0, armor=0, charge=0, recoverMax=0;
     int id = 0, face = 0;
@@ -179,6 +181,12 @@ public:
     void setAssignedTeam(int player,int team);
     void sendHunt(const std::string& line,bool reliable=true,int recipient=0);
     std::vector<std::string> evHunt;
+    // Host-owned lobby configuration. Received only from the authenticated host.
+    int sessionMode=0, sessionPvp=0, sessionDifficulty=1, sessionBots=0;
+    bool sessionStarted=false, sessionFresh=false;
+    unsigned sessionRevision=0;
+    matchset::Config sessionRules;
+    void configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules);
     bool host(int port, bool coop, int mapId, const std::string& name);
     void beginJoin(int port, const char* ip, const std::string& name);
     void leave();
@@ -395,6 +403,8 @@ private:
     NetBotRepl m_bots;
     bool m_haveMatch = false;
     int m_botTick = 0, m_matchSeq = 0, m_joinedTotal = 0;
+    int m_sessionJoined=-1;
+    std::string m_sessionBody;
     float m_tLoss = 0, m_tDup = 0; unsigned m_tSeed = 1;
     std::vector<sockaddr_in> m_peers;
     sockaddr_in m_hostAddr{};

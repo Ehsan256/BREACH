@@ -168,7 +168,7 @@ void Game::deploy() {
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
-    if (state == ST_MENU) msScopeReset();   // a new match from the main menu starts with default match settings and bot roster
+    if (state == ST_MENU && !net.active()) msScopeReset();
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
     showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
@@ -194,7 +194,7 @@ void Game::deploy() {
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
     const bool lanPvpHost = net.active() && !net.coop() && net.isHost();
     if (gameMode != MODE_EXTRACTION && (offlinePvp || lanPvpHost) && pvpStart(pvpSel)) { gameMode = MODE_PRACTICE; hostilesEnabled = false; }   // PvP match: no waves
-    if(pvpOn()&&!net.active()&&!demo)startPvpBots();
+    if(pvpOn()&&(!net.active()||net.isHost())&&!demo)startPvpBots();
     if (gameMode == MODE_EXTRACTION) { extractionStart(); }
     else if (gameMode == MODE_PRACTICE || !hostilesEnabled) {
         wave = 0;
@@ -382,7 +382,7 @@ void Game::update(float dt) {
         updateEnemies(dt);
         updateTimers(dt);
         const bool pickerHasInput = gadgetPickUpdate();   // Y on the death screen opens the gadget picker; it holds the respawn click
-        if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -1238,7 +1238,7 @@ void Game::tryFire() {
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
-    if (!mounted && !(matchApplied.infiniteAmmo && !net.active())) w.mag--;
+    if (!mounted && !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = 60.0f / (def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
@@ -2196,6 +2196,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         return; // Training never awards progression, kill rewards or loot.
     }
     if(e.pvpBotId&&pvpOn()) {
+        if(net.active()&&!net.isHost()) { net.hitBot(e.netId,dmg,head,false,weapon);e.hitFlash=.12f;return; }
         if(pvpDamage(pvpLocalId(),e.pvpBotId,dmg,head,cameraPos(),weapon)){e.hitFlash=.12f;addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);}
         if(const auto* p=pvpm.find(e.pvpBotId)){e.health=p->health;e.alive=p->alive;}
         return;

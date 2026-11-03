@@ -20,6 +20,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
     }
     player.health=health;player.armor=armor;
     if(health<=0&&state!=ST_DEAD) {
+        if(pvpm.mode!=PVP_SND&&!huntOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
         const bool previous=pvpApplyingVitals;pvpApplyingVitals=true;
         killPlayer();pvpApplyingVitals=previous;
     }
@@ -171,6 +172,13 @@ void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
     if(huntOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+        if(it->line.rfind("MI RESP ",0)==0) {
+            std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life;
+            auto* p=pvpm.find(it->player);
+            if((in>>mi>>kind>>epoch>>life)&&!(in>>extra)&&p&&!p->alive&&p->respawnAt>=0&&pvpm.t>=p->respawnAt&&epoch==pvpm.epoch&&life==p->life&&pvpm.mode!=PVP_SND)
+                p->respawnRequested=true;
+            it=net.evModeIn.erase(it);continue;
+        }
         if(it->line.rfind("MI R ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,choice;
             auto* p=pvpm.find(it->player);

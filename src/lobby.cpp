@@ -293,6 +293,7 @@ void Game::lobbyHostSync() {
         else { i.wave = wave; i.scoreA = std::max(0, score); i.scoreB = std::max(0, kills); }
     }
     net.setLobbyBody(lobbyEncodeBody(i));
+    net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,state!=ST_MENU,matchApplied);
 }
 
 // ------------------------------------------------------------------ JOIN page

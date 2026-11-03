@@ -21,31 +21,32 @@ void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
 void Game::msNotice(const std::string& text, bool good) { msUi.notice = text; msUi.noticeGood = good; msUi.noticeT = 4.0f; msUi.flash = .35f; }
 
 bool Game::msSettingsEditable(std::string* why) const {
-    if (net.active()) { if (why) *why = "LAN MATCH - THE HOST OWNS THE MATCH RULES"; return false; }
+    if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN CHANGE MATCH RULES"; return false; }
     return true;
 }
 bool Game::msBotsAvailable(std::string* why) const {
-    if (net.active()) { if (why) *why = "OFFLINE MATCHES ONLY - LAN LOBBIES USE HUMAN PLAYERS"; return false; }
+    if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
     return true;
 }
-int Game::msHumanCount() const { return 1; }
+int Game::msHumanCount() const { return net.active()?std::max(1,net.peerCount()):1; }
 int Game::msBotCount() const {
     int n = 0;
     for (const auto& b : botRoster) if (pvpm.find(b.id)) ++n;
     return n;
 }
-bool Game::msRoundBased() const { return pvpOn() && pvpm.mode == PVP_SND; }
+bool Game::msRoundBased() const { return pvpOn()?pvpm.mode==PVP_SND:gameMode==MODE_DEATHMATCH&&pvpSel==PVP_SND; }
 bool Game::msHasTimeLimit() const {
-    if (!pvpOn() || !pvpm.rules) return false;
-    const int m = pvpm.mode;
-    return m == PVP_SND || (!fixedMapMode(m) && m != PVP_EVOLUTION && pvpm.rules->timeLimit[m] > 0);
+    const auto* r=pvpOn()?pvpm.rules:gameMode==MODE_DEATHMATCH?pvpRulesForMap(mapIndex):nullptr;
+    if(!r)return false;
+    const int m=pvpOn()?pvpm.mode:pvpSel;
+    return m==PVP_SND||(!fixedMapMode(m)&&m!=PVP_EVOLUTION&&r->timeLimit[m]>0);
 }
 
 const PvpRules* Game::msRulesFor(const PvpRules& base, int mode) {
-    if (net.active() || (matchApplied.roundSeconds <= 0 && matchApplied.freezeSeconds < 0)) return &base;
+    if (matchApplied.roundSeconds <= 0 && matchApplied.freezeSeconds < 0) return &base;
     matchRules = base;
     applyRuleOverrides(matchRules, matchApplied, mode);
     return &matchRules;
@@ -186,6 +187,10 @@ void Game::msApplyDraft() {
     std::string why;
     if (!msSettingsEditable(&why)) { msNotice(why, false); return; }
     Config d = matchDraft; d.clamp();
+    if(net.active()){
+        d.cheats=d.godMode=false;
+        d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
+    }
     const Config old = matchApplied;
     if (d == old) { msNotice("NO CHANGES TO APPLY", false); return; }
     matchApplied = d; matchDraft = d;
@@ -224,6 +229,10 @@ void Game::msApplyDraft() {
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");
     if (d.cheats != old.cheats) note(d.cheats ? "CHEATS ON" : "CHEATS OFF");
     if (d.godActive() != old.godActive()) note(d.godActive() ? "GOD MODE ON" : "GOD MODE OFF");
+    if(net.isHost()) {
+        net.setMaxPlayers(std::min(d.maxPlayers,NET_MAX_PLAYERS));
+        net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,state!=ST_MENU,matchApplied);
+    }
     msNotice("APPLIED: " + changes, true);
     addFeed("MATCH SETTINGS UPDATED", Vec3(.95f, .62f, .24f));
 }
@@ -234,7 +243,7 @@ void Game::msResetDraft() {
 
 // ---------------------------------------------------------------------------------------------------------------- actions
 bool Game::msRestartMatch() {
-    if (net.active()) return false;
+    if (net.active()&&(!net.isHost()||!pvpOn())) return false;
     msUi.open = false;
     if (pvpOn()) {
         const int mode = pvpm.mode;
@@ -247,7 +256,7 @@ bool Game::msRestartMatch() {
 }
 
 bool Game::msRestartRound() {
-    if (!msRoundBased() || pvpm.over || net.active()) return false;
+    if (!pvpOn()||!msRoundBased() || pvpm.over || (net.active()&&!net.isHost())) return false;
     auto& ms = pvpm.ms;
     // Same path as a finished round without a result: the intermission timer expires next tick, sndStartRound re-deals everybody.
     ms.roundLive = false; ms.interLeft = 0.02f; ms.planted = false; ms.bombLeft = 0;
@@ -256,7 +265,7 @@ bool Game::msRestartRound() {
 }
 
 bool Game::msEndMatch() {
-    if (!pvpOn() || huntOn() || net.active() || pvpm.over) return false;
+    if (!pvpOn() || huntOn() || (net.active()&&!net.isHost()) || pvpm.over) return false;
     pvpm.forceEnd();
     msUi.open = false;
     state = ST_PLAY; captureMouse(true); clearGameplayInput();   // the end-of-match card takes over from here
@@ -264,7 +273,7 @@ bool Game::msEndMatch() {
 }
 
 bool Game::msChangeMap(int map) {
-    if (net.active() || map < 0 || map >= mapDefCount()) return false;
+    if ((net.active()&&(!net.isHost()||!pvpOn())) || map < 0 || map >= mapDefCount()) return false;
     msUi.open = false;
     if (pvpOn()) {
         if (!pvpLaunchRematch(map, pvpm.mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
@@ -277,7 +286,7 @@ bool Game::msChangeMap(int map) {
 }
 
 bool Game::msChangeMode(int pvpMode, int pveMode) {
-    if (net.active()) return false;
+    if (net.active()&&(!net.isHost()||!pvpOn()||pvpMode<0)) return false;
     msUi.open = false;
     if (pvpMode >= 0) {
         if (pvpOn()) {

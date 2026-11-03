@@ -86,10 +86,15 @@ bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& 
     if(operatorCanUseWeapon(startWeapon,g_set.skin))curWeapon=startWeapon;
     progSpawnApply();
     if(!pvpStart(mode))return false;
-    if(!net.active()&&!demo)startPvpBots();
+    if((!net.active()||net.isHost())&&!demo)startPvpBots();
     net.evModeIn.clear();clearGameplayInput();
     deployFade=.65f;captureMouse(!demo&&!serverEnabled());
     lobbyHostSync();
+    if(net.isHost()) {
+        std::ostringstream launch;launch<<"PN "<<pvpm.epoch<<' '<<map<<' '<<mode<<' '<<net.players().size();
+        for(const auto& player:net.players())launch<<' '<<player.id<<' '<<player.team;
+        net.sendPvp(launch.str(),true);
+    }
     return true;
 }
 

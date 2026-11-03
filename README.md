@@ -5,6 +5,14 @@ Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (p
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
+Menu rebuild: choose a game mode directly, then choose a compatible map using
+battlefield thumbnails. LAN players wait in the lobby until the host selects
+Start Match. The host can edit match rules and manage PvP bots. Both peers need
+network protocol **32**. Respawn requires **Space** after the cooldown; **Y** on
+the death screen opens the illustrated three-gadget selector. Save gadgets with
+Enter, then press Space to return to the match. Hunt and round-based modes retain
+their own life rules.
+
 ## Build
 
 Needs the w64devkit toolchain at `%USERPROFILE%\tools\w64devkit` (or `g++`/`windres` on PATH).
@@ -26,7 +34,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **30**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **32**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -95,7 +103,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 30 (`src/net.h`). Evolution snapshots now include the shared round shuffle, momentum rewards and comeback state. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 32 (`src/net.h`). Lobby configuration and PvP bot identity are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.

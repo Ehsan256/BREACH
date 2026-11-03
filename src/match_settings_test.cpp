@@ -81,7 +81,7 @@ int runMatchSettingsTests(Game&) {
     g.matchApplied.allowTeamSwitch = true; check(g.msSwitchLocalTeam() && g.pvpm.find(g.pvpLocalId())->team == 1 - mine && g.msPendingLocalRespawn, "local team switch");
     g.pvpUpdate(.05f); check(!g.msPendingLocalRespawn, "team switch re-spawns the player");
     g.matchApplied.roundSeconds = 120; begin(PVP_TDM);
-    check(g.pvpm.rules == &g.matchRules && g.pvpm.rules->timeLimit[PVP_TDM] == 120 && std::fabs(g.pvpm.timeLeft - 120) < .01f, "round duration override reaches the match clock");
+    check(g.pvpm.rules == &g.matchRules && g.pvpm.rules->timeLimit[PVP_TDM] == 120 && std::fabs(g.pvpm.timeLeft - 119.95f) < .01f, "round duration override reaches the match clock after the fixture's 50ms tick");
     g.matchDraft = g.matchApplied; g.matchDraft.roundSeconds = 300; g.msApplyDraft();
     check(std::fabs(g.pvpm.timeLeft - 300) < 1.f && g.pvpm.rules->timeLimit[PVP_TDM] == 300, "applying a new duration shifts the running clock");
     g.matchApplied = Config(); g.matchApplied.freezeSeconds = 7; g.matchApplied.roundSeconds = 75; begin(PVP_SND);

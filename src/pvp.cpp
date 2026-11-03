@@ -439,7 +439,7 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     checkEnd();
     if (over) return out;
     for (auto& p : pl)
-        if (p.present && !p.alive && p.respawnAt >= 0 && t >= p.respawnAt && mode != PVP_SND) out.push_back(spawnNow(p.id, los));
+        if (p.present && !p.alive && p.respawnAt >= 0 && p.respawnRequested && t >= p.respawnAt && mode != PVP_SND) out.push_back(spawnNow(p.id, los));
     return out;
 }
 
@@ -665,7 +665,7 @@ bool Game::pvpStart(int mode) {
     if (!r || !r->supports(mode)) return false;
     pvpm.pl.clear();
     if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
-    pvpm.friendlyFire=!net.active()&&matchApplied.friendlyFire;pvpm.infiniteWarmup=!net.active()&&matchApplied.infiniteWarmup;
+    pvpm.friendlyFire=matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
     thermalEnabled=false;
     // A joining client adopts the host's shuffle in its first PV snapshot.
     // Seed zero is only this uninitialized local state, never a hosted round.
@@ -746,6 +746,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!pvpm.active) return;
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
+    if(victim<matchset::BOT_ID_BASE&&pvpm.mode!=PVP_SND&&!huntOn())if(auto* victimState=pvpm.find(victim))victimState->respawnRequested=false;
     pvpTeamworkMedals(kr.medals);
     if(kr.droneGranted)pvpDroneResupplied(killer);
     const PvpPlayer* k = pvpm.find(killer); const PvpPlayer* v = pvpm.find(victim);
@@ -823,6 +824,12 @@ void Game::pvpUpdate(float dt) {
             }
         }
     }
+    if(state==ST_DEAD&&!gadgetPickOpen&&pressed[VK_SPACE]&&pvpm.mode!=PVP_SND&&!huntOn()&&pvpm.rules&&player.deathTimer+.0001f>=pvpm.rules->respawnDelay) {
+        if(auto* local=pvpm.find(me)) {
+            local->respawnRequested=true;
+            if(!authority)net.sendModeInput("MI RESP "+std::to_string(pvpm.epoch)+" "+std::to_string(local->life));
+        }
+    }
     if(!huntOn())progHostKillcam(dt);
     // roster + positions + stats
     if (PvpPlayer* lp = pvpm.find(me)) {
@@ -852,7 +859,7 @@ void Game::pvpUpdate(float dt) {
                 }
             }
         }
-        if(authority&&!pvpm.over)for(auto& q:pvpm.pl)if(q.present&&q.id!=me&&!net.findById(q.id))pvpm.removePlayer(q.id);
+        if(authority&&!pvpm.over)for(auto& q:pvpm.pl)if(q.present&&q.id!=me&&q.id<matchset::BOT_ID_BASE&&!net.findById(q.id))pvpm.removePlayer(q.id);
     }
     if(huntOn())huntUpdate(dt);
     if (authority) {
@@ -933,7 +940,7 @@ void Game::pvpUpdate(float dt) {
         }
     }
     // Spawn assignments are applied before health messages, even when UDP reordered them.
-    if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
+    if(state==ST_DEAD&&pvpLocalMayRespawn()&&(pvpm.mode==PVP_SND||(!gadgetPickOpen&&pvpm.find(me)&&pvpm.find(me)->respawnRequested)))respawnPlayer();
     if(!authority)for(auto& ln:net.evPvp) {
         int rewardEpoch=0;
         if(sscanf(ln.c_str(),"PTM %d",&rewardEpoch)==1&&rewardEpoch>pvpm.epoch){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);}
@@ -964,7 +971,7 @@ void Game::pvpUpdate(float dt) {
     modesUpdate(dt, authority);                                // streaks / S&D / KC / HP glue (modes_glue.cpp)
     if (pvpm.over) pvpLastEnd = true;
     // let a dead local player back in once the match granted a spawn
-    if (state == ST_DEAD && pvpGrant && !pvpm.over) respawnPlayer();
+    if (state == ST_DEAD && pvpGrant && !pvpm.over && (pvpm.mode==PVP_SND||(!gadgetPickOpen&&pvpm.find(me)&&pvpm.find(me)->respawnRequested))) respawnPlayer();
     if(auto* lp=pvpm.find(me)){spawnShield=lp->alive?std::max(0.f,lp->protectUntil-pvpm.t):0;netKills=lp->kills;netDeaths=lp->deaths;}
     if(huntOn())huntApplyLocal();
 }

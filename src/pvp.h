@@ -122,6 +122,7 @@ struct PvpPlayer {
     PvpEvolutionRun evolution;
     float damage = 0;
     float protectUntil = 0;     // match time
+    bool respawnRequested = true; // Game human deaths wait for explicit input; pure match users retain automatic respawn.
     float respawnAt = -1;       // match time when dead
     Vec3 pos;
 };

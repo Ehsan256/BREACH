@@ -408,7 +408,7 @@ int runPvpTests(Game& g) {
             !pvpDecodeKill("PK 1", k, v, h, &ep, &event, &credited, &weapon), pk.c_str());
         snprintf(buf, sizeof(buf), "%d bytes for 2 players + 3 points", (int)line.size());
         report("state line fits one datagram with room for 16 players", line.size() < 200 && line.size() + 14 * 30 < 1000, buf);
-        report("NET_PROTO is 31 (RPG rockets, RK impulses; older peers refused)", NET_PROTO == 31);
+        report("NET_PROTO is 32 (host session rules and PvP bot identity; older peers refused)", NET_PROTO == 32);
     }
 
     // ---- real engine line of sight (map 0 geometry)
@@ -466,9 +466,13 @@ int runPvpTests(Game& g) {
         g.state = ST_DEAD;
         report("kill credit: rival scored, local death counted, kill feed names + team tag", g.pvpm.find(2)->score == 1 && g.pvpm.find(me)->deaths == 1 && !g.hfx.killFeed.empty() && g.hfx.killFeed.front().killer == "RIVAL");
         for (int i = 0; i < 30; i++) {g.player.deathTimer+=.05f;g.pvpUpdate(0.05f);}
-        report("after the respawn delay the match respawns the local player", g.state == ST_PLAY && g.pvpm.find(me)->alive && g.player.health > 0);
+        report("after the respawn delay the local player waits for Space",g.state==ST_DEAD&&!g.pvpm.find(me)->alive);
+        g.gadgetPickOpen=true;g.pressed[VK_SPACE]=true;g.pvpUpdate(.05f);
+        report("gadget picker blocks the respawn request",g.state==ST_DEAD&&!g.pvpm.find(me)->alive);
+        g.gadgetPickOpen=false;g.pvpUpdate(.05f);g.pressed[VK_SPACE]=false;
+        report("Space requests an authoritative respawn", g.state == ST_PLAY && g.pvpm.find(me)->alive && g.player.health > 0);
         report("...with protection", g.pvpm.isProtected(me));
-        for (int i = 0; i < 2; i++) { g.pvpm.find(me)->alive = true; g.pvpHandleKill(2, me, false); g.state = ST_DEAD;g.player.deathTimer=0; for (int j = 0; j < 30; j++) {g.player.deathTimer+=.05f;g.pvpUpdate(0.05f);} }
+        for (int i = 0; i < 2; i++) { g.pvpm.find(me)->alive = true; g.pvpHandleKill(2, me, false); g.state = ST_DEAD;g.player.deathTimer=0; for (int j = 0; j < 30; j++) {g.player.deathTimer+=.05f;g.pvpUpdate(0.05f);} g.pressed[VK_SPACE]=true;g.pvpUpdate(.05f);g.pressed[VK_SPACE]=false; }
         report("score limit ends the match through the Game path", g.pvpm.over && g.pvpm.winnerPlayer == 2);
         PvpSummary s = g.pvpm.summary();
         report("summary headline from the game path", s.headline == "RIVAL WINS", s.headline.c_str());

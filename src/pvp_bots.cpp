@@ -62,11 +62,11 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
     e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
-    e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
+    e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
     enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
-    if(huntOn()||!pvpOn()||net.active()||!pvpm.rules)return;
+    if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
     // A roster edited in the match settings survives restarts / map / mode changes; otherwise it is rebuilt from the menu's bot count.
@@ -78,14 +78,14 @@ void Game::startPvpBots() {
             slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);
         }
     }
-    const int cap=matchset::botCap(matchApplied.maxPlayers,1);
+    const int cap=matchset::botCap(matchApplied.maxPlayers,msHumanCount());
     if((int)botRoster.size()>cap)botRoster.resize(cap);
     pvpBotCount=(int)botRoster.size();
     for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
     for(const auto& slot:botRoster)spawnPvpBot(slot);
 }
 void Game::updatePvpBots(float dt) {
-    if(huntOn()||!pvpOn()||net.active()||!pvpm.rules)return;
+    if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
     auto& ms=pvpm.ms;
     for(auto& e:enemies)if(e.pvpBotId) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
@@ -97,7 +97,7 @@ void Game::updatePvpBots(float dt) {
         }
         const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
         if(e.pvpBotLife!=bot->life) {
-            e.pvpBotLife=bot->life;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
+            e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;
         }
         if(!e.alive||pvpm.over){e.vel={};continue;}

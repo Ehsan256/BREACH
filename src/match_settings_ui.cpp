@@ -62,14 +62,16 @@ static std::vector<std::pair<std::pair<int, int>, std::string>> msModeCandidates
     const PvpRules* r = pvpRulesForMap((int)g.mapIndex);
     if (r) for (int m = 0; m < PVP_COUNT; m++)
         if (m != PVP_HUNT && m != PVP_TRAIN && m != PVP_CASTEL && r->supports(m)) out.push_back({ { m, -1 }, PVP_MODE_NAMES[m] });
-    out.push_back({ { -1, MODE_SURVIVAL }, "SURVIVAL" });
-    out.push_back({ { -1, MODE_ZOMBIE }, "ZOMBIE" });
-    out.push_back({ { -1, MODE_PRACTICE }, "PRACTICE" });
+    if(!g.net.active()) {
+        out.push_back({ { -1, MODE_SURVIVAL }, "SURVIVAL" });
+        out.push_back({ { -1, MODE_ZOMBIE }, "ZOMBIE" });
+        out.push_back({ { -1, MODE_PRACTICE }, "PRACTICE" });
+    }
     return out;
 }
 
 static bool msModeSwitchable(const Game& g, std::string* why) {
-    if (g.net.active()) { *why = "LAN MATCH - THE HOST CHOOSES THE MODE"; return false; }
+    if (g.net.active()&&(!g.net.isHost()||!g.pvpOn())) { *why = "HOST CONTROLS REQUIRE A RUNNING PVP MATCH"; return false; }
     if (g.gameMode == MODE_EXTRACTION) { *why = "EXTRACTION IS A FIXED CAMPAIGN"; return false; }
     if (g.pvpOn() && (g.pvpm.mode == PVP_HUNT || g.pvpm.mode == PVP_TRAIN || g.pvpm.mode == PVP_CASTEL)) { *why = "THIS MODE IS BOUND TO ITS OWN MAP"; return false; }
     return true;
@@ -140,19 +142,19 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         }
     } else if (g.msUi.tab == 1) {   // ------------------------------------------------------- MATCH
         header("MATCH RULES" + std::string(editable ? "   (APPLY TO CONFIRM)" : ""));
-        const bool pvp = g.pvpOn();
+        const bool pvp = g.pvpOn()||g.gameMode==MODE_DEATHMATCH;
         const std::string n = "NOT USED BY THIS MODE";
         row(M_MAXP, K_CHOICE, "MAXIMUM PLAYERS", std::to_string(d.maxPlayers), editable && pvp, editable ? "BOTS FILL PVP MATCHES ONLY" : lockWhy, d.maxPlayers != a.maxPlayers);
         const bool timed = g.msHasTimeLimit();
         const std::string rd = d.roundSeconds <= 0 ? "MAP DEFAULT" : std::to_string(d.roundSeconds / 60) + ":" + (d.roundSeconds % 60 < 10 ? "0" : "") + std::to_string(d.roundSeconds % 60);
         row(M_ROUND, K_CHOICE, g.msRoundBased() ? "ROUND DURATION" : "MATCH DURATION", rd, editable && timed, editable ? "THIS MODE HAS NO TIME LIMIT" : lockWhy, d.roundSeconds != a.roundSeconds);
         row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
-        row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && g.pvpm.teamMode(), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
+        row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         row(M_AMMO, K_TOGGLE, "INFINITE AMMO", onoff(d.infiniteAmmo), editable, lockWhy, d.infiniteAmmo != a.infiniteAmmo, false, d.infiniteAmmo);
         row(M_WARM, K_TOGGLE, "INFINITE WARMUP (NO MATCH END)", onoff(d.infiniteWarmup), editable && pvp, editable ? "PVP MATCHES ONLY" : lockWhy, d.infiniteWarmup != a.infiniteWarmup, false, d.infiniteWarmup);
-        row(M_BAL, K_TOGGLE, "AUTO TEAM BALANCE", onoff(d.autoBalance), editable && pvp && g.pvpm.teamMode(), editable ? "TEAM MODES ONLY" : lockWhy, d.autoBalance != a.autoBalance, false, d.autoBalance);
-        row(M_SWITCH, K_TOGGLE, "ALLOW TEAM SWITCHING", onoff(d.allowTeamSwitch), editable && pvp && g.pvpm.teamMode(), editable ? "TEAM MODES ONLY" : lockWhy, d.allowTeamSwitch != a.allowTeamSwitch, false, d.allowTeamSwitch);
-        row(M_CHEATS, K_TOGGLE, "CHEATS (PRIVATE OFFLINE MATCH)", onoff(d.cheats), editable, lockWhy, d.cheats != a.cheats, true, d.cheats);
+        row(M_BAL, K_TOGGLE, "AUTO TEAM BALANCE", onoff(d.autoBalance), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.autoBalance != a.autoBalance, false, d.autoBalance);
+        row(M_SWITCH, K_TOGGLE, "ALLOW TEAM SWITCHING", onoff(d.allowTeamSwitch), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.allowTeamSwitch != a.allowTeamSwitch, false, d.allowTeamSwitch);
+        row(M_CHEATS, K_TOGGLE, "CHEATS (PRIVATE OFFLINE MATCH)", onoff(d.cheats), editable&&!g.net.active(), g.net.active()?"OFFLINE ONLY":lockWhy, d.cheats != a.cheats, true, d.cheats);
         if (d.cheats) row(M_GOD, K_TOGGLE, "   GOD MODE", onoff(d.godMode), editable, lockWhy, d.godMode != a.godMode, true, d.godMode);
     } else if (g.msUi.tab == 2) {   // ------------------------------------------------------- TEAMS
         header("PLAYERS");
@@ -180,7 +182,7 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         info(team ? "CLICK A ROW: MOVE THAT PLAYER TO THE OTHER TEAM.   RIGHT-CLICK A BOT: KICK IT." : "FREE FOR ALL - EVERYONE FIGHTS ALONE.", DIM);
         info("SPECTATING IS NOT AVAILABLE IN OFFLINE MATCHES.", DIM);
     } else {   // ------------------------------------------------------------------------------ GAMEPLAY
-        const bool online = g.net.active();
+        const bool online = g.net.active()&&(!g.net.isHost()||!g.pvpOn());
         header("MATCH CONTROL");
         row(G_RESTART_MATCH, K_BUTTON, "RESTART MATCH", "", !online, "LAN MATCH - THE HOST RESTARTS IT", false, true);
         row(G_RESTART_ROUND, K_BUTTON, "RESTART ROUND", "", !online && g.msRoundBased() && !g.pvpm.over, online ? "LAN MATCH" : "ROUND-BASED MODES ONLY (SEARCH & DESTROY)", false, true);

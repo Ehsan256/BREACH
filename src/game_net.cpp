@@ -115,6 +115,16 @@ void Game::netPushLocal() {
 
 void Game::netHandleEvents() {
     if (!net.active()) return;
+    if(!net.isHost() && net.sessionFresh && state!=ST_MENU) {
+        matchApplied=matchDraft=net.sessionRules;
+        if(pvpOn()) {
+            pvpm.friendlyFire=matchApplied.friendlyFire;pvpm.infiniteWarmup=matchApplied.infiniteWarmup;
+            const auto* base=pvpRulesForMap(mapIndex);
+            if(base){matchRules=*base;if(matchApplied.roundSeconds>0){if(pvpm.mode==PVP_SND)matchRules.sndRound=(float)matchApplied.roundSeconds;else matchRules.timeLimit[pvpm.mode]=(float)matchApplied.roundSeconds;}
+                if(matchApplied.freezeSeconds>=0)matchRules.sndFreeze=(float)matchApplied.freezeSeconds;pvpm.rules=&matchRules;}
+        }
+        net.sessionFresh=false;
+    }
     netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
@@ -132,6 +142,13 @@ void Game::netHandleEvents() {
             if (enemies[i].netId == hb.bot) { idx = (int)i; break; }
         }
         if (idx >= 0 && enemies[idx].alive) {
+            if(enemies[idx].pvpBotId&&pvpOn()) {
+                const auto def=armory::resolveWeapon(hb.armoryConfig);
+                const float cap=hb.cleave?220.f:hb.weapon<0?170.f:def.damage*std::max(1,def.pellets)*std::max(1.f,def.headMul);
+                pvpDamage(hb.shooter,enemies[idx].pvpBotId,std::min(hb.dmg,cap),hb.head,{source->x,source->y,source->z},hb.weapon);
+                if(const auto* bot=pvpm.find(enemies[idx].pvpBotId)){enemies[idx].health=bot->health;enemies[idx].alive=bot->alive;}
+                continue;
+            }
             if(hb.cleave&&(hb.head||!net.katanaBotAccept(hb.shooter,hb.bot,enemies[idx].pos,hb.dmg)))continue;
             Vec3 hp = enemies[idx].pos + Vec3(0, 1.2f, 0);
             bool wasAlive = enemies[idx].alive;
@@ -332,6 +349,7 @@ void Game::netSendBots() {
         NetBot b;
         b.creature=e.creature;b.phase=e.exPhase;b.attack=e.atkKind;b.maxhp=e.maxHealth;b.tx=e.atkAim.x;b.tz=e.atkAim.z;b.recover=e.exRecover;b.armor=e.exArmor;b.charge=e.chargeT;b.recoverMax=e.exRecoverMax;
         b.id = e.netId;
+        if(e.pvpBotId)if(const auto* bot=pvpm.find(e.pvpBotId)){b.pvpId=bot->id;b.pvpTeam=bot->team;b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;b.pvpLife=bot->life;}
         b.face = e.faceId;
         b.x = e.pos.x;
         b.y = e.pos.y;
@@ -381,6 +399,10 @@ void Game::syncNetBots() {
         }
         Enemy& e = enemies[idx];
         e.creature=b.creature;
+        if(b.pvpId>0) {
+            e.pvpBotId=b.pvpId;e.pvpBotLife=b.pvpLife;e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;e.worldWarFaction=b.pvpTeam;
+            if(auto* bot=pvpm.find(b.pvpId)){bot->pos={b.x,b.y,b.z};bot->name="BOT "+std::to_string(b.pvpId-matchset::BOT_ID_BASE+1);}
+        }
         if(e.creature>=0) {
             // Animate between 10 Hz snapshots using their receive clock, never
             // frame accumulation (which would restart when this same B is read).

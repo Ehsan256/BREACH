@@ -1,4 +1,4 @@
-param([string]$Out = "build")
+param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3)
 # Incremental build: only recompiles .cpp files newer than their .o (or when any header changed). Use -Out <dir> for a private output dir.
 $ErrorActionPreference = "Continue"
 
@@ -29,19 +29,21 @@ foreach ($s in $sources) {
     $stale = !(Test-Path $obj) -or ((Get-Item $obj).LastWriteTime -lt $s.LastWriteTime) -or ((Get-Item $obj).LastWriteTime -lt $newestHeader)
     if ($stale) {
         Write-Host "CC $($s.Name)"
-        while (@($jobs | Where-Object { $_.State -eq 'Running' }).Count -ge 3) { Start-Sleep -Milliseconds 200 }
-        $jobs += Start-Job -ArgumentList $gpp, $common, $s.FullName, $obj -ScriptBlock {
-            param($gpp, $common, $f, $o)
-            $o2 = & $gpp @common "-c" $f "-o" $o 2>&1
-            [pscustomobject]@{ File = $f; Code = $LASTEXITCODE; Output = ($o2 -join "`n") }
-        }
+        while (@($jobs | Where-Object { !$_.Process.HasExited }).Count -ge $MaxJobs) { Start-Sleep -Milliseconds 100 }
+        $compileLog = Join-Path $objDir ($s.BaseName + '.compile.log')
+        $compileArgs = $common + @('-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
+        $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
+        # Cache the process handle before fast compiles exit so ExitCode remains
+        # available when the completed processes are collected below.
+        $null = $compileProcess.Handle
+        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog }
     }
 }
 $failed = $false
 foreach ($j in $jobs) {
-    $r = Receive-Job $j -Wait; Remove-Job $j
-    if ($r.Output) { Write-Host $r.Output }
-    if ($r.Code -ne 0) { $failed = $true; Write-Host "COMPILE FAILED: $($r.File)" }
+    $j.Process.WaitForExit()
+    if ((Get-Item -LiteralPath $j.Log).Length) { Get-Content -LiteralPath $j.Log | Write-Host }
+    if ($j.Process.ExitCode -ne 0) { $failed = $true; Write-Host "COMPILE FAILED: $($j.File)" }
 }
 if ($failed) { throw "compile failed" }
 

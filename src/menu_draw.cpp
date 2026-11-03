@@ -4,10 +4,32 @@
 #include "pad.h"
 #include <algorithm>
 #include <sstream>
+#include <map>
 
 namespace {
 const Vec4 INK(.95f,.94f,.89f,1), DIM(.68f,.74f,.71f,1), ACCENT(.95f,.62f,.24f,1);
 const Vec4 PANEL(.025f,.038f,.035f,.97f), LINE(.19f,.24f,.21f,1);
+// Small, immutable battlefield captures are loaded once. Browsing never builds
+// a level or changes the selected match. The plain panel remains the fallback.
+const Texture& menuMapArt(int map) {
+    static std::map<int,Texture> cache;
+    auto found=cache.find(map);
+    if(found!=cache.end())return found->second;
+    std::string path="assets/ui/maps/"+std::to_string(map)+".png";
+    Texture tex=loadTextureFile(path.c_str(),false,true);
+    if(!tex.id)tex=loadTextureFile(("../"+path).c_str(),false,true);
+    return cache.emplace(map,tex).first->second;
+}
+void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
+    const auto& tex=menuMapArt(map);
+    hud.rect(x,y,w,h,Vec4(.09f,.12f,.11f,alpha));
+    if(!tex.id)return;
+    float ar=(float)tex.w/std::max(1,tex.h), box=w/std::max(1.f,h);
+    float u=(1-std::min(1.f,box/ar))*.5f,v=(1-std::min(1.f,ar/box))*.5f;
+    hud.setTextureRGBA(tex.id);
+    hud.rectTex(x,y,w,h,u,v,1-u,1-v,Vec4(1,1,1,alpha));
+    hud.setTexture(hud.whiteTex);
+}
 std::string shortened(const Font& font,std::string text,float scale,float width) {
     if(font.measure(text,scale)<=width)return text;
     while(!text.empty() && font.measure(text+"...",scale)>width)text.pop_back();
@@ -25,6 +47,7 @@ const char* modeHelp(int mode) {
 }
 
 std::string Game::menuHelp(int id) const {
+    if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {
         const auto& d=mapDef(id-RID_MAP0);
@@ -46,7 +69,7 @@ std::string Game::menuHelp(int id) const {
         case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
         case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
         case RID_QUIT:case RID_QUITDESK:return "Close BREACH and return to the desktop.";
-        case RID_HOST:return "Create a discoverable LAN lobby. Choose your mode, map and team, then invite friends on the same network. A joining player starts the session.";
+        case RID_HOST:return "Create a discoverable LAN lobby. Choose the mode, battlefield and rules, then start when your friends are ready.";
         case RID_JOIN:return "Find your friend's lobby on the local network. You can also enter a host IP address and port to connect directly.";
         case RID_MODE:return "Enter or click to browse every mode and its rules. Left and right cycle modes without leaving setup.";
         case RID_MAP:return gameMode==MODE_EXTRACTION?"Blackwater Quarantine is the campaign's fixed battlefield.":
@@ -62,7 +85,8 @@ std::string Game::menuHelp(int id) const {
         case RID_LANMODE:return gameMode==MODE_EXTRACTION?"Extraction is a cooperative campaign.":"Co-op puts everyone against enemy waves. PvP puts players on opposing sides, using the selected competitive rules.";
         case RID_PVPMODE:return PVP_MODE_DESC[clampInt(pvpSel,0,PVP_COUNT-1)];
         case RID_PERK:return "Choose a match perk: faster reloads, sprinting, health regeneration, quiet steps or ammunition scavenging.";
-        case RID_BOTS:return "Add up to seven offline opponents. Bots respawn and pursue the selected objectives. Zero leaves the arena empty.";
+        case RID_BOTS:return "Choose AI opponents for the match. The host controls the bot roster, teams and skill. Hunt requires human players.";
+        case RID_MATCHSET:return net.active()&&!net.isHost()?"View the host's shared match rules and player roster. Only the host can apply changes.":"Configure match rules, player capacity and bot teams or skill. Apply changes when ready.";
         case RID_TEAM:return "Choose your side before deployment. Friends can choose the same team. Individual modes do not use teams.";
         case RID_LOBBYNAME:return "The name friends see in the lobby browser. Type to edit; use Backspace to delete. Enter finishes editing without starting the match.";
         case RID_DEPLOY:return netChoice==2?"Connect to the selected host. Escape cancels while connecting.":"Start with the mode, battlefield and loadout shown here. F5 also starts the match from this screen.";
@@ -113,7 +137,7 @@ void Game::menuDrawPage(bool pauseCtx) {
     const float W=(float)width,H=(float)height;
     const bool settingsView=!mu.confirm && (pauseCtx?mu.pausePage==1:mu.page==PG_SETTINGS);
     const bool setup=!pauseCtx && (mu.page==PG_PLAY || mu.page==PG_MULTI);
-    const int style=settingsView?2:setup?1:mu.page==PG_MAPS&&!pauseCtx?3:0;
+    const int style=settingsView?2:setup?1:(mu.page==PG_MAPS||mu.page==PG_MODES)&&!pauseCtx?3:0;
     std::vector<MenuRow> rows; menuBuildRows(rows);
     const int n=(int)rows.size();
     const bool back=n && rows.back().id==RID_BACK;
@@ -122,12 +146,12 @@ void Game::menuDrawPage(bool pauseCtx) {
     const float s=l.ui;
     const bool home=!pauseCtx && mu.page==PG_MAIN;
     const Vec4 dark(.025f,.033f,.030f,1);
-    hud.rect(0,0,W,H,Vec4(.013f,.022f,.019f,settingsView?.91f:pauseCtx?.83f:.72f));
-    hud.rect(0,0,l.px+l.pw+18*s,H,Vec4(.019f,.028f,.026f,.90f));
+    hud.rect(0,0,W,H,Vec4(.013f,.022f,.019f,settingsView?.95f:pauseCtx?.88f:.82f));
+    hud.rect(0,0,l.px+l.pw+18*s,H,Vec4(.019f,.028f,.026f,.96f));
 
     const char* title=home?"BREACH":mu.confirm?"LEAVE THIS MATCH?":settingsView?"SETTINGS":pauseCtx?"PAUSED":
         mu.page==PG_MODES?"CHOOSE YOUR MODE":mu.page==PG_NETWORK?"MULTIPLAYER":
-        mu.page==PG_MAPS?"CHOOSE YOUR MAP":mu.page==PG_MULTI?"HOST MATCH":"MATCH SETUP";
+        mu.page==PG_MAPS?"CHOOSE YOUR MAP":mu.page==PG_MULTI?"MATCH LOBBY":"MATCH SETUP";
     if(mu.confirm==RID_RESTART)title="RESTART THIS MATCH?";
     if(mu.confirm==RID_QUITDESK)title="QUIT TO DESKTOP?";
     float heading=(home?.92f:.62f)*s;
@@ -170,9 +194,32 @@ void Game::menuDrawPage(bool pauseCtx) {
             hud.centered(fontSmall,box.x+box.w*.5f,ty,.52f*s,text,"<  BACK"); continue;
         }
         if(r.id==RID_DEPLOY) {
-            const char* action=netChoice==2?(net.status()==NET_READY?"DEPLOY":"CONNECT"):"DEPLOY";
+            const char* action=netChoice==2?(net.status()==NET_READY?"WAITING FOR HOST":"CONNECT"):"START MATCH";
             hud.text(fontSmall,box.x+16*s,box.y+11*s,.68f*s,text,action);
             hud.text(fontSmall,box.x+box.w-60*s,box.y+16*s,.45f*s,selected?dark:DIM,"F5"); continue;
+        }
+        if(style==3) {
+            int artMap=mapIndex;
+            if(r.id>=RID_MAP0&&r.id<RID_MAP0+mapDefCount())artMap=r.id-RID_MAP0;
+            else if(r.id==RID_CASTEL)artMap=woodenPalaceMapId();
+            else if(r.id==RID_TRAIN)artMap=trainMapId();
+            else if(r.id==RID_WW2)artMap=worldWarMapId();
+            else if(r.id==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();artMap=extractionMapId();}
+            else if(r.id==RID_MODE0+MODE_ZOMBIE)artMap=3;
+            else if(r.id==RID_MODE0+MODE_PRACTICE)artMap=2;
+            else if(r.id>=500&&r.id<500+PVP_COUNT) {
+                const int mode=r.id-500;
+                if(mode==PVP_WW2)artMap=worldWarMapId();
+                else if(mode==PVP_CASTEL)artMap=woodenPalaceMapId();
+                else if(mode==PVP_TRAIN)artMap=trainMapId();
+                else { for(int m=6;m<mapDefCount();m++)if(!mapDef(m).hidden) {const auto* rules=pvpRulesForMap(m);if(rules&&rules->supports(mode)){artMap=m;break;}} }
+            }
+            const float imageH=box.h-32*s;
+            menuArt(hud,artMap,box.x+3*s,box.y+3*s,box.w-6*s,imageH);
+            if(selected)hud.rect(box.x,box.y,box.w,3*s,ACCENT);
+            hud.text(fontSmall,box.x+10*s,box.y+imageH+9*s,.47f*s,text,shortened(fontSmall,r.label,.47f*s,box.w-29*s));
+            if(focused)hud.text(fontSmall,box.x+box.w-18*s,box.y+imageH+9*s,.47f*s,text,">");
+            continue;
         }
         if(style==0) {
             hud.text(fontSmall,box.x+16*s,box.y+(r.value.empty()?14:4)*s,.67f*s,text,shortened(fontSmall,r.label,.67f*s,box.w-48*s));
@@ -202,7 +249,7 @@ void Game::menuDrawPage(bool pauseCtx) {
         }
     }
     if(l.body>l.capacity) {
-        const float trackH=l.capacity*l.rh, thumbH=trackH*l.capacity/l.body;
+        const float trackH=(l.capacity/l.columns)*l.rh, thumbH=trackH*l.capacity/l.body;
         const float thumbY=l.py+(trackH-thumbH)*l.first/(l.body-l.capacity);
         hud.rect(l.px+l.pw+8*s,l.py,5*s,trackH,LINE);
         hud.rect(l.px+l.pw+8*s,thumbY,5*s,thumbH,ACCENT);
@@ -219,20 +266,38 @@ void Game::menuDrawPage(bool pauseCtx) {
         while(input>>word) {
             const std::string next=line.empty()?word:line+" "+word;
             if(!line.empty() && fontSmall.measure(next,scale)>hw-32*s) {
+                if(hy+gap>H-116*s)return;
                 hud.text(fontSmall,hx+16*s,hy,scale,color,line); hy+=gap; line=word;
             } else line=next;
         }
-        if(!line.empty()) { hud.text(fontSmall,hx+16*s,hy,scale,color,shortened(fontSmall,line,scale,hw-32*s)); hy+=gap; }
+        if(!line.empty() && hy+gap<=H-116*s) { hud.text(fontSmall,hx+16*s,hy,scale,color,shortened(fontSmall,line,scale,hw-32*s)); hy+=gap; }
     };
     hud.rect(hx,l.py,hw,H-l.py-120*s,Vec4(.019f,.028f,.026f,.88f));
+    if(!settingsView&&!pauseCtx&&!mu.confirm) {
+        int preview=mapIndex;
+        if(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())preview=id-RID_MAP0;
+        if(id==RID_CASTEL||id==500+PVP_CASTEL)preview=woodenPalaceMapId();
+        if(id==RID_TRAIN||id==500+PVP_TRAIN)preview=trainMapId();
+        if(id==RID_WW2||id==500+PVP_WW2)preview=worldWarMapId();
+        if(id==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();preview=extractionMapId();}
+        const float imageH=(setup?112.f:188.f)*s;
+        menuArt(hud,preview,hx+12*s,l.py+12*s,hw-24*s,imageH);
+        hud.rect(hx+12*s,l.py+12*s+imageH-3*s,hw-24*s,3*s,ACCENT);
+        hy=l.py+imageH+30*s;
+        if(setup) {
+            wrap(mapDisplayName(mapIndex),.68f*s,INK,28*s);
+            const std::string mode=gameMode==MODE_DEATHMATCH?PVP_MODE_NAMES[clampInt(pvpSel,0,PVP_COUNT-1)]:MODE_NAMES[(int)gameMode];
+            wrap(mode,.47f*s,ACCENT,24*s);
+            hy+=14*s;
+        }
+    }
     std::string helpTitle=selected?selected->label:settingsView?MENU_TABS[mu.tab]:"READY WHEN YOU ARE";
     if(id==RID_DEPLOY)helpTitle="READY TO DEPLOY";
     if(id==RID_BACK)helpTitle="BACK";
-    wrap(helpTitle,.74f*s,INK,30*s);
-    hy+=14*s;
-    wrap(menuHelp(id),.52f*s,DIM,24*s);
+    if(!setup) { wrap(helpTitle,.74f*s,INK,30*s); hy+=14*s; }
+    wrap(menuHelp(id),setup?.44f*s:.48f*s,DIM,setup?20*s:22*s);
     if(selected && !selected->enabled && selected->value.empty()) { hy+=12*s; wrap("Unavailable with the current match rules.",.48f*s,ACCENT,22*s); }
-    if(selected && !selected->value.empty() && style!=0) {
+    if(selected && !selected->value.empty() && style!=0 && !setup) {
         hy+=14*s; wrap(selected->value,.52f*s,ACCENT,24*s);
     }
     if(settingsView && mu.tab==5 && hy+126*s<H-140*s) {
@@ -241,6 +306,21 @@ void Game::menuDrawPage(bool pauseCtx) {
         drawCrosshair(hx+hw*.5f,hy+50*s,6*s,9*s,1,.9f);
         hy+=108*s;
         wrap("Live crosshair preview",.44f*s,DIM,22*s);
+    } else if(setup && mu.page==PG_MULTI) {
+        hy=std::max(hy+16*s,H-250*s);
+        hud.rect(hx+16*s,hy,hw-32*s,s,LINE);hy+=14*s;
+        wrap(net.isHost()?"PLAYERS  /  YOU ARE HOST":net.active()?"PLAYERS  /  WAITING FOR HOST":"PLAYERS",.43f*s,ACCENT,22*s);
+        int shown=0; const float rosterY=hy, cellW=(hw-32*s)*.5f;
+        for(const auto& player:net.players()) {
+            const float rowY=rosterY+(shown/2)*22*s;
+            if(rowY>H-130*s)break;
+            const std::string name=player.name+(player.local?" (YOU)":"");
+            hud.text(fontSmall,hx+16*s+(shown%2)*cellW,rowY,.40f*s,INK,shortened(fontSmall,name,.40f*s,cellW-8*s));
+            ++shown;
+        }
+        hy=rosterY+((shown+1)/2)*22*s;
+        if(!shown)wrap(playerName+"  (YOU)",.49f*s,INK,23*s);
+        if(hy<H-130*s && gameMode==MODE_DEATHMATCH && pvpSel!=PVP_HUNT)wrap("AI BOTS: "+std::to_string(pvpBotCount),.40f*s,DIM,22*s);
     } else if(!settingsView && !mu.confirm && hy+146*s<H-130*s) {
         hy=std::max(hy+32*s,H-306*s);
         hud.rect(hx+16*s,hy,hw-32*s,s,LINE); hy+=18*s;
