@@ -73,6 +73,9 @@ bool Game::airExposed(const AirStrike& s,const Vec3& feet) const {
 }
 void Game::airDamage(AirStrike& s) {
     if(net.active()&&!net.isHost())return;
+    const float scale=s.gunship?GUNSHIP_DAMAGE_SCALE:1.f;
+    const float playerDamage=95.f*scale;
+    const int weapon=s.gunship?GUNSHIP_WEAPON:AIR_WEAPON;
     if(pvpOn()) {
         for(auto& p:pvpm.pl)if(p.present&&p.alive&&p.health>0) {
             auto key=std::make_pair(p.id,p.life);
@@ -81,7 +84,7 @@ void Game::airDamage(AirStrike& s) {
             // departing teammate's marker into unowned friendly-fire damage.
             if(!s.gunship&&p.id!=s.owner&&pvpm.teamMode()&&p.team==s.team)continue;
             int owner=pvpm.find(s.owner)?s.owner:-1;
-            if(pvpDamage(owner,p.id,95.f,false,s.pos,s.gunship?GUNSHIP_WEAPON:AIR_WEAPON))s.hit.insert(key);
+            if(pvpDamage(owner,p.id,playerDamage,false,s.pos,weapon))s.hit.insert(key);
         }
         return;
     }
@@ -91,7 +94,7 @@ void Game::airDamage(AirStrike& s) {
         auto& e=enemies[i];if(!e.alive||!airExposed(s,e.pos))continue;
         // Every spawned AI has a stable spawn ID; do not key by a reusable vector slot.
         auto key=std::make_pair(-1-e.netId,0);if(s.hit.count(key))continue;
-        s.hit.insert(key);damageEnemy(e,.95f*e.maxHealth,false,e.pos+Vec3(0,1,0),false,AIR_WEAPON);
+        s.hit.insert(key);damageEnemy(e,.95f*scale*e.maxHealth,false,e.pos+Vec3(0,1,0),false,weapon);
         if(!e.alive&&!creditKill&&net.isHost()){
             if(auto* owner=net.findById(s.owner)){owner->kills++;net.sendThrowable("TK "+std::to_string(throwEpoch)+" "+std::to_string(e.netId),true,s.owner);}
             if(e.creature<0)kills++; // Extraction already counts its shared campaign kills.
@@ -102,10 +105,10 @@ void Game::airDamage(AirStrike& s) {
     if(net.active()) {
         for(const auto& p:net.players())if(p.alive&&(s.gunship||net.blastEligible(s.owner,p.id,s.team))) {
             Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);auto key=std::make_pair(p.id,airLife(p.id));
-            if(!s.hit.count(key)&&airExposed(s,at)){s.hit.insert(key);if(s.gunship)net.damageClient(p.id,95,s.pos.x,s.pos.z);else net.blastHit(s.owner,p.id,95,s.pos.x,s.pos.z,s.team,AIR_WEAPON);}
+            if(!s.hit.count(key)&&airExposed(s,at)){s.hit.insert(key);if(s.gunship)net.damageClient(p.id,playerDamage,s.pos.x,s.pos.z);else net.blastHit(s.owner,p.id,playerDamage,s.pos.x,s.pos.z,s.team,weapon);}
         }
     } else if(player.health>0&&airExposed(s,player.pos)) {
-        auto key=std::make_pair(1,airLife(1));if(!s.hit.count(key)){s.hit.insert(key);damagePlayer(95,s.pos);}
+        auto key=std::make_pair(1,airLife(1));if(!s.hit.count(key)){s.hit.insert(key);damagePlayer(playerDamage,s.pos);}
     }
 }
 

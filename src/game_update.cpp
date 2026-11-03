@@ -1208,8 +1208,7 @@ int Game::grenadeCount(int type) const {
     if(type==GT_AIR)return airAvailable()?air.charges:0;
     if(type==GT_GUNSHIP){
         if(!gunshipAvailable())return 0;
-        const int life=airLife(gunshipLocalId());auto it=gunship.spentLife.find(gunshipLocalId());
-        return life>0&&(it==gunship.spentLife.end()||it->second<life)?1:0;
+        return gunshipRemaining(gunship,gunshipLocalId(),airLife(gunshipLocalId()));
     }
     return type == GT_FLASH ? flashGren : (type == GT_SMOKE ? smokeGren : grenades);
 }

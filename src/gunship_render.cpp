@@ -164,7 +164,7 @@ void Game::gunshipDrawHud(const Mat4& vp) {
     center(cx,bottom+30*ui,.27f,dim,"RED SMOKE / 4 SEC WARNING / 10m BLAST");
     center(cx,bottom+51*ui,.27f,ink,"LMB FIRE   RMB / WHEEL ZOOM   ["+keyName(g_set.key[ACT_GRENADE_TYPE])+"] EXIT");
     const float ammoX=W-m-212*ui;
-    label(ammoX,bottom+9*ui,.30f,dim,"AIR SUPPORT SALVOS");
+    label(ammoX,bottom+9*ui,.30f,dim,"STRIKES / RESERVE SORTIES");
     for(int i=0;i<GUNSHIP_STRIKES;i++) {
         float x=ammoX+i*65*ui;bool loaded=i<flight->shots;
         hud.rect(x,bottom+32*ui,54*ui,25*ui,loaded?Vec4(.24f,.08f,.05f,.8f):Vec4(.05f,.075f,.08f,.8f));
@@ -172,6 +172,9 @@ void Game::gunshipDrawHud(const Mat4& vp) {
         snprintf(text,sizeof text,"%02d",i+1);
         center(x+27*ui,bottom+36*ui,.34f,loaded?ink:dim,text);
     }
+    snprintf(text,sizeof text,"%d",grenadeCount(GT_GUNSHIP));
+    center(ammoX+163*ui,bottom+34*ui,.40f,ink,text);
+    center(ammoX+163*ui,bottom+51*ui,.23f,dim,"IN RESERVE");
 
     // The operator can be shot during control. Make the hit unmistakable even
     // though the sensor itself is nowhere near the source of incoming fire.

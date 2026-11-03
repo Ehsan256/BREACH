@@ -87,7 +87,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 15 | Radar uncertainty and drone inventory | three drones per life, four-second scans, revisioned charge acknowledgements and accepted request metadata |
 | 19 | Air support | marker life tokens and authoritative strike snapshots |
 | 20 | C130 gunship branch | GR requests, GS flight snapshots, GA acknowledgements, seated operator locks, red strike flag in TX |
-| 21 | Armory and C130 integration (current) | Combines validated active weapon builds and at-fire HP/HB configuration/life binding with C130 flight authority; refuses both incompatible protocol 20 branches |
+| 21 | Armory and C130 integration | Combines validated active weapon builds and at-fire HP/HB configuration/life binding with C130 flight authority; refuses both incompatible protocol 20 branches |
+| 22 | C130 rebalance (current) | GS snapshots append authoritative remaining sorties; two sorties per life, two strikes each, and five times C130 damage |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 
