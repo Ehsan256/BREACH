@@ -45,11 +45,14 @@ the platform's input model.
 
 Verified on Windows on 2026-11-03 using `build.ps1 -Out build_menu`:
 
-- `--alltests --mute`: all 22 suites passed, including 27 menu checks.
+- `--alltests --mute`: all 23 suites passed, including 27 menu checks and the
+  merged Armory, gunship, WWII, Extraction and PvP suites.
 - `--maptest --mute`: 292 checks passed.
 - `--nettest --mute`: network reliability, discovery, authentication and real
-  loopback sessions passed.
+  loopback sessions passed (34 + 37 checks).
 - `--pvp-nettest --mute`: 46 real-UDP gameplay checks passed.
+- `--gunship-test` and `--gunship-nettest --mute`: 56 and 34 checks passed on the
+  merged tree, confirming the menu rewrite did not disturb the new support gadget.
 - Menu tests exercise navigation, return focus, explicit deployment, text entry,
   scrolling, slider hit targets and reachable controls at five viewport sizes.
 

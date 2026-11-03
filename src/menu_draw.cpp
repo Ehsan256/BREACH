@@ -225,7 +225,7 @@ void Game::menuDrawPage(bool pauseCtx) {
     wrap(helpTitle,.74f*s,INK,30*s);
     hy+=14*s;
     wrap(menuHelp(id),.52f*s,DIM,24*s);
-    if(selected && !selected->enabled) { hy+=12*s; wrap("Unavailable with the current match rules.",.48f*s,ACCENT,22*s); }
+    if(selected && !selected->enabled && selected->value.empty()) { hy+=12*s; wrap("Unavailable with the current match rules.",.48f*s,ACCENT,22*s); }
     if(selected && !selected->value.empty() && style!=0) {
         hy+=14*s; wrap(selected->value,.52f*s,ACCENT,24*s);
     }
