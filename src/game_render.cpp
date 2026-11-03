@@ -922,7 +922,8 @@ void Game::drawHUD(const Mat4& vp) {
             std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
             TR_(fontSmall, ar, A.y + 88 * ui, 0.32f, C_DIM, power);
         } else {
-            std::string mags = num(w.mag), rest = " / " + num(w.reserve);
+            const bool infiniteReserve=pvpEvolutionOn()&&def.kind==2;
+            std::string mags = num(w.mag), rest = " / " + (infiniteReserve?std::string("INF"):num(w.reserve));
             float ms = 0.78f * ui, rs = 0.72f * ui;
             float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);
             float axx = ar - mw - rw;
@@ -935,7 +936,7 @@ void Game::drawHUD(const Mat4& vp) {
             }
             hud.text(fontBig, axx, A.y + 38 * ui, ms, magCol, mags);
             hud.text(fontSmall, axx + mw + 6 * ui, A.y + 70 * ui, rs, C_DIM, rest);
-            if (w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, pvpEvolutionOn()?"OUT OF AMMO - RESUPPLY ON RESPAWN":"OUT OF AMMO - FIND SUPPLIES");
+            if (!infiniteReserve && w.mag == 0 && w.reserve == 0) T(fontSmall, A.x + 10 * ui, A.y + 4 * ui, 0.44f, C_RED, pvpEvolutionOn()?"OUT OF AMMO - RESUPPLY ON RESPAWN":"OUT OF AMMO - FIND SUPPLIES");
         }
         if (gunsUpgraded && def.kind != 1 && !(w.mag == 0 && w.reserve == 0) && !w.reloading) {
             char upTxt[48];

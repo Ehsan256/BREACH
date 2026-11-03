@@ -732,6 +732,9 @@ void Game::updateWeapons(float dt) {
     }
     WeaponState& w = weapons[curWeapon];
     const WeaponDef& def = WEAPONS[curWeapon];
+    // The Evolution launcher stage must remain playable after missed shots.
+    // Replenish reserve only: the chamber, reload animation and fire rate stay real.
+    if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
 
     if (!vm.dbgInit) {      // debug hooks: MW4_RELOADT=0..1 freezes the reload at that fraction, MW4_VMDBG=nofire,sprint
         vm.dbgInit = true;

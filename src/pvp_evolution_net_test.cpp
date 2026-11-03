@@ -11,7 +11,7 @@ int runPvpEvolutionNetTests(Game&) {
     auto check=[&](const std::string& label,bool ok){(ok?passed:failed)++;logLine("[evolutionnet] %s %s",ok?"PASS":"FAIL",label.c_str());};
     const auto profile=prog::g_prof;const auto settings=g_set;
     const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
-    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_set.autoReload=true;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>();Game& h=*host;Game& c=*client;
     auto cleanup=[&](){for(auto* g:{&h,&c}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
     const auto* map=mapDefByKey("foundry");check("real authored arena is registered",map!=nullptr);
@@ -63,6 +63,23 @@ int runPvpEvolutionNetTests(Game&) {
             const float health=h.player.health;
             c.net.hitPlayer(hid,1000,false,false,6);drain(180);
             check("forged launcher hitscan cannot bypass host projectile simulation",h.player.health==health&&h.pvpm.find(cid)->evolutionStage==stage);
+            // Real input, ordinary reloads and authenticated TR requests. Aiming
+            // down hits the nearby floor inside the existing 3m arming distance,
+            // producing harmless duds without resetting ammo or advancing stage.
+            const float shooterHealth=c.player.health;bool accepted=true,chamber=true;
+            const int rounds=WEAPONS[wi].startReserve+WEAPONS[wi].magSize+2;
+            for(int shot=0;shot<rounds;shot++) {
+                for(int frame=0;frame<300&&(c.weapons[wi].mag<=0||c.weapons[wi].reloading||c.weapons[wi].cooldown>0||c.weapons[wi].switchTimer>0);frame++)step(.02f);
+                c.player.yaw=0;c.player.pitch=-1.25f;c.player.vel={};c.netPushLocal();drain(100);
+                const int next=h.throwNext;
+                c.mouseDown[0]=c.mousePressed[0]=true;step(.02f);c.mouseDown[0]=c.mousePressed[0]=false;
+                chamber&=c.weapons[wi].mag==0&&c.weapons[wi].cooldown>0;
+                drain(140);accepted&=h.throwNext==next+1;
+                advance(WEAPONS[wi].reloadTime+.9f);
+            }
+            check("remote launcher produces accepted projectiles beyond its original ammunition budget",accepted&&chamber&&c.weapons[wi].mag==1&&c.weapons[wi].reserve>0);
+            check("extra launcher shots retain arming distance and do not advance the ladder",h.player.health==health&&c.player.health==shooterHealth&&h.pvpm.find(cid)->evolutionStage==stage&&c.pvpm.find(cid)->evolutionStage==stage);
+
         }
         int attacks=0;
         for(;attacks<18&&!h.pvpm.over&&h.pvpm.find(cid)->score==stage;attacks++) {
