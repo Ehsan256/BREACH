@@ -38,6 +38,7 @@ std::string Game::menuHelp(int id) const {
         case RID_MULTI:return "Play together over LAN. Create a match for your friends, or browse available lobbies and join by address.";
         case RID_EXTRACTION:return modeHelp(MODE_EXTRACTION);
         case RID_WW2:return "Allies versus Axis on Saint-Martin 1944. Choose a faction and host or join a match with six period weapons.";
+        case RID_CASTEL:return "Wooden Palace: steal the enemy fourth-floor flag and return it to your fourth floor. Death returns their flag. Your team always spawns inside its own castle.";
         case RID_ARSENAL:return "Inspect your collection, customize weapons in Gunsmith and activate a saved loadout. Changes apply at your next deployment or respawn.";
         case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
         case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
@@ -46,7 +47,8 @@ std::string Game::menuHelp(int id) const {
         case RID_JOIN:return "Find your friend's lobby on the local network. You can also enter a host IP address and port to connect directly.";
         case RID_MODE:return "Enter or click to browse every mode and its rules. Left and right cycle modes without leaving setup.";
         case RID_MAP:return gameMode==MODE_EXTRACTION?"Blackwater Quarantine is the campaign's fixed battlefield.":
-            gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"World War 2 uses the Saint-Martin 1944 battlefield.":
+            gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL?"Two four-floor castles and an exposed courtyard. Air support strikes only the courtyard.":
+            gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
         case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Armory from the main menu.";
         case RID_DIFF:return "Recruit is the gentlest starting point. Regular, Veteran and Elite increase hostile toughness, speed and damage.";

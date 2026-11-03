@@ -31,6 +31,9 @@
 #include "air_support.h"
 #include "gunship.h"
 #include "anti_air.h"
+#include "wooden_palace.h"
+#include "palace_hazards.h"
+#include "combat_reactions.h"
 
 #include <windows.h>
 #include <string>
@@ -534,6 +537,14 @@ class Game {
     friend int runGunshipNetTests(Game&);
     friend int runAntiAirTests(Game&);
     friend int runAntiAirNetTests(Game&);
+    friend void buildWoodenPalaceLevel(Game&);
+    friend int runWoodenPalaceTests(Game&);
+    friend int runCastelTests(Game&);
+    friend int runCastelNetTests(Game&);
+    friend int runPalaceHazardTests(Game&);
+    friend int runPalaceHazardNetTests(Game&);
+    friend int runCombatReactionTests(Game&);
+    friend void palaceNativeProbe(Game&,float);
     friend int runWorldWarNetTests(Game&);
     friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
@@ -581,6 +592,31 @@ private:
     AirSupport air;
     GunshipState gunship;
     AntiAirState antiAir;
+    PalaceHazards palaceHazards;
+    CombatReactionState combat;
+    void combatBlast(const Vec3& pos,float radius);
+    void combatUpdate(float dt);
+    void combatDrawWorld();
+    void combatReset();
+    void combatActorImpact(Enemy& actor,const Vec3& source,float damage,bool head,bool killed);
+    void combatPeerImpact(int id,const Vec3& source,float damage,bool head,bool killed);
+    bool palaceOn() const;
+    bool palaceAirTarget(const Vec3& pos) const;
+    void palaceReset();
+    void palaceUpdate(float dt);
+    int palaceRay(const Vec3& origin,const Vec3& dir,float range,float& distance) const;
+    bool palaceShot(int owner,int life,int request,int hazard,int weapon,const Vec3& origin,const Vec3& dir);
+    void palaceShoot(int hazard,int weapon,const Vec3& origin,const Vec3& dir);
+    void palaceBlast(const Vec3& pos,float radius);
+    void palaceDetonate(int index);
+    void palaceSync(bool reliable);
+    bool palaceRead(int sender,const std::string& line);
+    void palaceDrawWorld();
+    void palaceDrawHud();
+    bool castelOn() const;
+    void castelUpdate(float dt);
+    void castelDrawHud(const Mat4& vp);
+    void castelDrawWorld();
     bool antiAirAvailable() const;
     bool antiAirActive() const;
     bool antiAirHandsBusy() const;
@@ -778,7 +814,7 @@ private:
     void pvpEvolutionHud();
     int evolutionStageApplied=-1, evolutionEpochApplied=0;
     float evolutionPromoteT=0;
-    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3());
+    void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false);
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);

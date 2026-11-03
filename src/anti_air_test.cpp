@@ -34,6 +34,7 @@ int runAntiAirTests(Game& g) {
     auto activeMissiles=[&](){return (int)std::count_if(g.antiAir.missiles.begin(),g.antiAir.missiles.end(),[](const AntiAirMissile& m){return m.active;});};
     const auto originalRules=*pvpRulesForMap(g.mapIndex);auto rules=originalRules;rules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,rules);
     for(int mode=0;mode<PVP_COUNT;mode++){
+        if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
         ready(mode);bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
         ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&listed==(mode!=PVP_EVOLUTION)&&g.antiAirCount()==(mode==PVP_EVOLUTION?0:3));
     }

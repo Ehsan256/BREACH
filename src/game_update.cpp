@@ -112,6 +112,16 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    // Castel is a team contest even if an earlier setup left LAN co-op selected.
+    // A host whose lobby still advertises old settings must reopen it correctly
+    // before deployment; joining clients continue to honor their chosen host.
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL&&(!net.active()||net.isHost())) {
+        netMode=1;mapIndex=woodenPalaceMapId();
+        if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex)) {
+            menuSetRole(1);
+            if(!net.isHost())return;
+        }
+    }
     if(gameMode==MODE_EXTRACTION && (!net.active() || net.isHost())) { extern int extractionMapId(); mapIndex=extractionMapId(); hostilesEnabled=true; netMode=0; }
     net.setLocalSkin(g_set.skin);
     if (netChoice != 0 && !net.active()) {
@@ -254,6 +264,7 @@ void Game::update(float dt) {
     deployFade = std::max(0.0f, deployFade - dt);
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
     if(demo)pvpNativeProbe(*this,dt);
+    if(demo)palaceNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
 
@@ -993,7 +1004,7 @@ void Game::tryFire() {
                     // seated operator must not retain an invisible standing head
                     // box, and their boots extend forward beyond the torso.
                     Enemy pose;auto cached=remoteAnimations.find(np.id);
-                    if(cached!=remoteAnimations.end())pose=cached->second;
+                    if(cached!=remoteAnimations.end()&&cached->second.animInit&&cached->second.gunshipOperator&&cached->second.pvpBotLife==airLife(np.id))pose=cached->second;
                     else {
                         auto flight=gunship.flights.find(np.id);
                         float age=flight!=gunship.flights.end()?flight->second.age:1.f;
@@ -1028,6 +1039,14 @@ void Game::tryFire() {
             }
         }
         auto falloff = [&](float d) { return weaponFalloff(def, d); };
+
+        float propT=0;
+        const int prop=palaceRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,pt)),propT);
+        if(prop>=0) {
+            palaceShoot(prop,shotWeapon,ro,dir);
+            const Vec3 impact=ro+dir*propT;addImpact(impact,-dir,false);
+            return impact;
+        }
 
         Vec3 end;
         bool playerHit = pi >= 0 && pt < maxT && pt < (eh ? et : 1.0e9f) && pt < (wh ? worldT : 1.0e9f);
@@ -1846,6 +1865,8 @@ void Game::addBlood(const Vec3& pos, const Vec3& normal, float dmg, bool head) {
 // grenade / M320 explosion visuals: fireball, dark smoke column, dust, debris, sparks, shock ring, scorch marks, light flash.
 // (damage, sound and camera shake stay in explode())
 void Game::explodeFx(const Vec3& pos, float radius) {
+    palaceBlast(pos,radius);
+    combatBlast(pos,radius);
     float sc = clampf(radius / 5.5f, 0.7f, 1.6f);
     float tt = 0; Vec3 gn(0, 1, 0);
     Vec3 base = pos;
@@ -2429,6 +2450,7 @@ void Game::updateFX(float dt) {
             }
         }
     }
+    combatUpdate(dt);
     fx.update(dt);
     vmFx.update(dt);
     fx.updateDecals(dt);

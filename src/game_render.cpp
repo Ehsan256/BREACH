@@ -676,6 +676,9 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
+    palaceDrawWorld();
+    castelDrawWorld();
+    combatDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
     sceneShader.set1f("uSpecular", 0.02f);
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
@@ -1092,6 +1095,7 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     airDrawHud(vp);
+    palaceDrawHud();castelDrawHud(vp);
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }

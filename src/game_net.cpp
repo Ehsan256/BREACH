@@ -466,7 +466,9 @@ void Game::drawNetPlayers() {
         if(pvpOn()&&state==ST_DEAD&&prt.camOn&&prt.kc.active&&p.id==prt.kcKiller)continue;
         bool freshActor=remoteAnimations.find(p.id)==remoteAnimations.end();
         Enemy& tmp = remoteAnimations[p.id];
-        if(length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8){tmp=Enemy();freshActor=true;}
+        const int actorLife=airLife(p.id);
+        if(tmp.pvpBotLife!=actorLife||length(tmp.pos-Vec3(p.rx,p.ry,p.rz))>8){tmp=Enemy();freshActor=true;}
+        tmp.pvpBotLife=actorLife;
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;
@@ -476,7 +478,8 @@ void Game::drawNetPlayers() {
             if(flight!=gunship.flights.end()){tmp.pos=flight->second.body;tmp.yaw=flight->second.bodyYaw;}
         }
         tmp.deathTime = p.alive ? 0.0f : tmp.deathTime + frameTime;
-        tmp.deathRoll = 1.0f;
+        tmp.flinch=std::max(0.f,tmp.flinch-frameTime*3.4f);
+        tmp.hitFlash=std::max(0.f,tmp.hitFlash-frameTime);
         tmp.faceId = 0;
         tmp.worldWarFaction=worldWarOn()?p.team:-1;
         tmp.operatorId = worldWarOn()?2:p.skin;

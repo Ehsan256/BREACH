@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_COUNT };
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_COUNT };
 inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION; }
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
@@ -30,8 +30,8 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75 };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600 }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -48,8 +48,18 @@ struct PvpRules {
     std::vector<int> hpOrder;                       // optional hardpoint rotation (indices into points)
     float sndRound = 100, sndFreeze = 5, sndPlant = 4, sndDefuse = 7, sndBomb = 40, sndInter = 5;
     float hpRotate = 60, tagLife = 30, tagRadius = 1.6f;
+    // Explicitly authored homes: Castel never borrows an opposing or courtyard spawn.
+    bool castleAuthored = false;
+    Vec3 castleFlag[2], castleHomeMin[2], castleHomeMax[2];
+    float castleCaptureRadius = 1.5f, castleCaptureVertical = .8f;
+    bool castleHome(int teamIndex, const Vec3& p) const {
+        if (!castleAuthored || teamIndex < 0 || teamIndex > 1) return false;
+        const Vec3& lo=castleHomeMin[teamIndex]; const Vec3& hi=castleHomeMax[teamIndex];
+        return p.x>lo.x && p.x<hi.x && p.z>lo.z && p.z<hi.z && p.y>=lo.y-.05f && p.y<hi.y;
+    }
     bool supports(int mode) const {
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
+        if (mode == PVP_CASTEL && (!castleAuthored || team[0].empty() || team[1].empty())) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
         if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
         if (mode == PVP_HP && points.size() < 2) return false;
@@ -90,6 +100,10 @@ struct PvpPlayer {
     std::vector<PvpDroneTarget> droneTargets;
     int id = 0, team = 0;
     int life = 0, vitalSeq = 0;
+    int impactSeq=0,impactLife=0;
+    float impactDamage=0;
+    bool impactHead=false;
+    Vec3 impactSource;
     float health = 100, armor = 0, lastDamage = 99;
     int lastWorldRequest = 0;
     float vitalRefresh = 0;
@@ -105,7 +119,7 @@ struct PvpPlayer {
     Vec3 pos;
 };
 struct PvpPointState { int owner = -1; float progress = 0; int present[2] = { 0, 0 }; };   // progress +1 = team 0 side, -1 = team 1 side
-struct PvpEvent { enum { KILL, CAPTURE, NEUTRAL, RESPAWN, END } type = KILL; int a = 0, b = 0; bool head = false; };
+struct PvpEvent { enum { KILL, CAPTURE, NEUTRAL, RESPAWN, END, FLAG_TAKEN, FLAG_RETURNED } type = KILL; int a = 0, b = 0; bool head = false; };
 struct PvpRespawn { int id = 0; PvpSpawnResult spawn; };
 
 struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false; int killerScore = 0; std::vector<PvpMedal> medals; };
@@ -130,6 +144,7 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     int epoch = 0, seq = 0;
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
+    int castleCarrier[2] = { -1, -1 }; // indexed by flag team; -1 means on its fourth-floor stand
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
     struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; };
@@ -144,6 +159,7 @@ struct PvpMatch {
     int winnerTeam = -1, winnerPlayer = -1;    // -1 = none / draw
     float t = 0, timeLeft = 0;
     int teamScore[2] = { 0, 0 };
+    int castleCarrier[2] = { -1, -1 };
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
@@ -167,6 +183,8 @@ struct PvpMatch {
     PvpKillResult kill(int killer, int victim, bool head, int weapon = -1); // Evolution requires the assigned weapon
     std::vector<PvpRespawn> tick(float dt, const PvpLosFn& los);   // time limit, domination, respawn queue
     void tickDomination(float dt);
+    void tickCastel(const PvpLosFn& los);
+    void castleRelease(int playerId);
     void checkEnd();
     PvpRespawn spawnNow(int id, const PvpLosFn& los);     // choose a spawn, grant protection, mark alive
     PvpSummary summary() const;

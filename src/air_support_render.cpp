@@ -74,6 +74,7 @@ void Game::airDrawWorld() {
             if(remaining<=0||remaining>1.2f)continue;
             float a=i*2.39996f,r=i?2.5f+(i%3)*2.1f:0;
             Vec3 at=s.pos+Vec3(std::cos(a)*r,0,std::sin(a)*r);float hit;Vec3 normal;
+            if(!palaceAirTarget(at))continue;
             const Vec3 above=at+Vec3(0,90,0);if(airRay(above,{0,-1,0},100,hit,normal))at=above+Vec3(0,-hit+.12f,0);
             const bool missile=(s.gunship||!s.ww2)&&(i%2==1);
             Vec3 p=at+Vec3(missile?remaining*6:0,remaining*remaining*22,0);

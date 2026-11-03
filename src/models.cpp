@@ -701,11 +701,13 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float tD = c.t;
     float deathK = 0.0f;
     if (c.dead) {
-        float u = clampf(tD / 0.80f, 0.0f, 1.0f);
+        // Brief loss of support, accelerated fall, then a damped ground impact.
+        // The terminal pose is still measured by enemyRestSink for each model.
+        float u = clampf((tD - 0.045f) / 0.735f, 0.0f, 1.0f);
         // the body comes to rest along the ground it lands on: dTilt > 0 = head end higher (ramp / stairs), dLift raises it clear of steps
         float thMax = PI * 0.5f - c.dTilt;
-        float th = thMax * std::pow(u, 1.7f);
-        if (tD > 0.80f) th += 0.07f * std::exp(-9.0f * (tD - 0.80f)) * std::sin((tD - 0.80f) * 22.0f);
+        float th = thMax * ease(u * u);
+        if (tD > 0.78f) th += 0.045f * std::exp(-11.0f * (tD - 0.78f)) * std::sin((tD - 0.78f) * 25.0f);
         deathK = u;
         float lift = 0.0f;
         float slide = 0.0f;
@@ -720,7 +722,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             deathXf = T(0, lift, slide) * RX(-th) * RZ(0.10f * c.roll);
         } else {                    // spins and drops sideways
             lift = 0.21f * std::sin(th) + gl;
-            deathXf = T(0, lift, 0) * RY(sgnRoll * 1.1f * ease(u)) * RZ(sgnRoll * th);
+            // Settle along the impact direction and the measured ground slope.
+            deathXf = T(0, lift, 0) * RY(sgnRoll * .24f * std::sin(PI * u)) * RZ(sgnRoll * th);
         }
     }
     Mat4 body = rootBase * deathXf * scaleM(L.bulk * SC, SC, L.bulk * SC);
@@ -840,7 +843,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     float sway = 0.022f * amp * s;                  // (pelvis translation / roll stay unscaled: the stance foot is attached to it and must not skate)
     float pyaw = 0.11f * amp * s * swingSign;
     float proll = 0.035f * amp * co * swingSign + 0.07f * limp * limpSide;
-    float hitK = c.hit * (c.hitAmt > 0.0f ? c.hitAmt : 0.6f);          // flinch strength (damage dependent)
+    float hitK = clampf(c.hit, 0.0f, 1.0f) * (c.hitAmt > 0.0f ? c.hitAmt : 0.6f);
     // push direction of the last hit in the enemy's frame (x right, z back); unknown -> a mild backwards flinch
     float hbx = c.hitAmt > 0.0f ? c.hitBx : (std::sin(c.seed * 12.9898f) < 0 ? -0.6f : 0.6f);
     float hbz = c.hitAmt > 0.0f ? c.hitBz : 0.8f;
@@ -871,7 +874,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     emit(pelvisM, P_PELVIS);
 
     // torso
-    float twist = -1.5f * pyaw - 0.20f * aim + hitK * 0.38f * hbx;
+    float twist = -1.5f * pyaw - 0.20f * aim + hitK * 0.44f * hbx;
     float pitchT = -0.22f * crE - c.leanF * 0.9f + 0.012f * breath - c.kick * 0.04f + hitK * 0.34f * hbz + 0.04f * amp * std::cos(2 * ph + 0.4f)
                    + 0.12f * startle;
     float rollT = -c.lean + 0.012f * std::sin(time2 * 1.1f + c.seed) - proll * 0.8f - hitK * 0.26f * hbx;
@@ -904,7 +907,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         pitchT += 0.34f * stk - 0.10f * wnd;
     }
     if(seated>0) {twist*=1-seated;pitchT=lerpf(pitchT,-.12f+.007f*breath,seated);rollT*=1-seated;}
-    const Mat4 torsoL = T(0, 0.02f, 0) * RY(twist) * RX(pitchT) * RZ(rollT);   // torso frame relative to the pelvis
+    // The chest absorbs the impact before the head follows, keeping planted feet.
+    const Mat4 torsoL = T(c.dead?0.f:.025f*hitK*hbx, 0.02f-(c.dead?0.f:.018f*hitK), c.dead?0.f:.025f*hitK*hbz) * RY(twist) * RX(pitchT) * RZ(rollT);
     Mat4 torsoM = pelvisM * torsoL;
     emit(torsoM, P_TORSO, (!c.zombie && c.type == ET_RUSHER) ? (1 << SL_VEST) : 0);
     if (L.pack == 1) emit(torsoM, P_PACK1);
@@ -987,7 +991,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         rp.y += 0.010f * amp * std::sin(2 * ph + 0.5f) + 0.003f * breath;
         rp.x += 0.008f * amp * s;
         rp.z += 0.045f * c.kick * (gd.part == P_MINIGUN ? 0.3f : 1.0f);
-        rpit += 0.07f * c.kick + hitK * 0.15f;
+        rpit += 0.07f * c.kick + hitK * 0.11f * hbz;
+        rrol -= hitK * .10f * hbx;
         if(playerWeapon) {
             rpit+=e.operatorPitch*.85f;
             if(e.presentation.flags&WP_SPRINT){rpit-=.65f;rp.y-=.12f;}
@@ -1005,7 +1010,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
             float g = clampf((tD - 0.10f) / 0.5f, 0.0f, 1.0f);
             Vec3 rest = rootBase.transformPoint(Vec3((0.5f + 0.15f * c.roll) * SC, 0.04f, (-0.35f - 0.2f * (float)c.dk) * SC));
             Vec3 pp = lerp(p0, rest, u);
-            pp.y = lerpf(p0.y, 0.04f, g * g) + 0.10f * std::sin(PI * u);
+            pp.y = lerpf(p0.y, rest.y, g * g) + 0.10f * std::sin(PI * u);
             rifleM = T(pp) * RY(c.yaw + 0.5f * u + c.roll) * RX(0.2f * (1.0f - u)) * RZ(sgnRoll * 1.55f * u) * scaleM(SC, SC, SC);
         }
     }
@@ -1432,12 +1437,17 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
         e.animCrouch = clampf(e.animCrouch, 0.0f, 1.0f);
         e.animReloadT = std::max(0.0f, e.animReloadT - dt);
     }
-    if (e.hitFlash > e.animHitPrev + 0.001f) { e.animHdPV += 3.2f; e.animSpYV += 0.9f * ((e.seed * 13.0f - std::floor(e.seed * 13.0f)) - 0.5f); }
+    if (e.hitFlash > e.animHitPrev + 0.001f) {
+        const float strength=e.flinch>0?e.flinch:.6f;
+        e.animHdPV=clampf(e.animHdPV+2.4f*std::cos(e.flinchDir)*strength,-4.5f,4.5f);
+        e.animSpYV=clampf(e.animSpYV+1.1f*std::sin(e.flinchDir)*strength,-2.f,2.f);
+    }
     e.animHdP = clampf(e.animHdP, -0.6f, 0.6f);
     if (e.hitFlash > e.animHitPrev + 0.001f) e.animHit = 1.0f;
     e.animHitPrev = e.hitFlash;
     e.animHit = std::max(0.0f, e.animHit - dt * 3.2f);
-    springCD(e.animHitS, e.animHitSV, e.animHit, 34.0f, dt);
+    springCD(e.animHitS, e.animHitSV, e.animHit, 30.0f, dt, .78f);
+    e.animHitS=clampf(e.animHitS,-.08f,1.05f);
     springCD(e.animSnapS, e.animSnapSV, e.headSnap, 38.0f, dt);
     if (e.alive && e.staggerT > 0.0f) e.animHit = std::max(e.animHit, std::min(1.0f, e.staggerT * 2.5f));   // D2: stagger holds the flinch pose and fades it out smoothly
     e.headSnap = std::max(0.0f, e.headSnap - dt * 4.5f);

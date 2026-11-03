@@ -1,16 +1,40 @@
 #include "game.h"
 #include "models.h"
+#include "wooden_palace.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
 float flat(const Vec3& a,const Vec3& b){Vec3 d=a-b;return std::sqrt(d.x*d.x+d.z*d.z);}
+Vec3 castleRoute(const Vec3& from,const Vec3& destination,int id) {
+    int home=-1,target=-1;
+    for(int team=0;team<2;team++) {
+        if(WoodenPalace::insideCastle(from,team))home=team;
+        if(WoodenPalace::insideCastle(destination,team))target=team;
+    }
+    const int route=id%2;const float z=route?WoodenPalace::stairZ:-WoodenPalace::stairZ;
+    // Constrain each A* search to an architectural leg. A single flag-to-flag
+    // search can exceed the navigation expansion budget on this huge four-level
+    // map. Every intermediate goal is on real walkable geometry, never a warp.
+    if(home>=0 && from.y>1.4f && (home!=target || from.y>destination.y+1.4f)) {
+        int below=clampInt((int)std::ceil((from.y-.15f)/WoodenPalace::floorHeight)-1,0,2);
+        return {WoodenPalace::side(home)*(WoodenPalace::stairFootX+1.8f),below*WoodenPalace::floorHeight,z};
+    }
+    if(target>=0 && home!=target)return {WoodenPalace::side(target)*47.f,0,z};
+    if(target>=0 && from.y<destination.y-.8f) {
+        int above=clampInt((int)std::floor((from.y+.15f)/WoodenPalace::floorHeight)+1,1,3);
+        return {WoodenPalace::side(target)*(WoodenPalace::stairEndX-.6f),above*WoodenPalace::floorHeight,z};
+    }
+    return destination;
+}
 }
 void Game::startPvpBots() {
     if(!pvpOn()||net.active()||!pvpm.rules)return;
     const int count=clampInt(pvpBotCount,0,7);
     static const int weapons[]={0,7,8,5,1,3,9};
-    for(int i=0;i<count;i++)pvpm.addPlayer(20+i,(i+1)%2,"BOT "+std::to_string(i+1));
+    const auto* local=pvpm.find(pvpLocalId());
+    const int localTeam=local?local->team:0;
+    for(int i=0;i<count;i++)pvpm.addPlayer(20+i,pvpm.teamMode()?(localTeam+i+1)%2:(i+1)%2,"BOT "+std::to_string(i+1));
     for(int i=0;i<count;i++) {
         const int id=20+i;auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
         if(rs.spawn.index<0){pvpm.find(id)->present=false;continue;}
@@ -46,7 +70,17 @@ void Game::updatePvpBots(float dt) {
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false;
-        if(pvpm.mode==PVP_DOM&&!pvpm.rules->points.empty()) {
+        if(pvpm.mode==PVP_CASTEL) {
+            const int enemy=1-bot->team;
+            goal=pvpm.rules->castleFlag[pvpm.castleCarrier[enemy]==bot->id?bot->team:enemy];
+            // Escort our flag runner; intercept an enemy runner when visible.
+            if(pvpm.castleCarrier[enemy]>=0 && pvpm.castleCarrier[enemy]!=bot->id)
+                if(const auto* carrier=pvpm.find(pvpm.castleCarrier[enemy]))goal=carrier->pos;
+            if(pvpm.castleCarrier[bot->team]>=0)
+                if(const auto* carrier=pvpm.find(pvpm.castleCarrier[bot->team]))
+                    if(lineOfSight(e.pos+Vec3(0,1.5f,0),carrier->pos+Vec3(0,1.4f,0)))goal=carrier->pos;
+            objective=true;
+        } else if(pvpm.mode==PVP_DOM&&!pvpm.rules->points.empty()) {
             float best=1e9f;
             for(size_t i=0;i<pvpm.rules->points.size();i++) {
                 const auto& p=pvpm.rules->points[i];float score=flat(e.pos,p.pos);
@@ -71,6 +105,7 @@ void Game::updatePvpBots(float dt) {
                 ms.setUse(bot->id,flat(e.pos,goal)<2.2f&&std::fabs(e.pos.y-goal.y)<1.3f&&(!target||nearest>10));
             }
         }
+        if(pvpm.mode==PVP_CASTEL&&mapIndex==woodenPalaceMapId())goal=castleRoute(e.pos,goal,bot->id);
         if(!target&&!objective&&(e.path.empty()||flat(e.pos,e.pathGoal)<1.5f)) {
             // Sweep authored spawn routes rather than knowing an unseen player's position.
             const auto& spawns=pvpm.rules->ffa;
@@ -86,7 +121,7 @@ void Game::updatePvpBots(float dt) {
         // In particular a dropped bomb needs <1.5 m, so stopping at 1.6 m stalls it.
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
-        if(pvpm.mode==PVP_SND&&objective)stop=.85f;
+        if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
         if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f))aiMoveTo(e,goal,speed,dt,stop);else aiAccelerate(e,{},dt);
         e.pos.y=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,STEP_HEIGHT);bot->pos=e.pos;
         if(target) {

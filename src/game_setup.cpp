@@ -486,6 +486,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if(cmd.find("--extraction")!=std::string::npos || gameMode==MODE_EXTRACTION) {gameMode=MODE_EXTRACTION;extern int extractionMapId();mapIndex=extractionMapId();}
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
     if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
     if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
@@ -723,6 +724,12 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--extraction-test")) return runExtractionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--native-polish-test")){extern int runNativePolishTests(Game&);return runNativePolishTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--anti-air-nettest"))return runAntiAirNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--palace-nettest"))return runPalaceHazardNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--palace-hazard-test"))return runPalaceHazardTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--palace-test"))return runWoodenPalaceTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--combat-reaction-test"))return runCombatReactionTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--castel-nettest"))return runCastelNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--castel-test"))return runCastelTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--anti-air-test"))return runAntiAirTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--gunship-nettest"))return runGunshipNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--gunship-test"))return runGunshipTests(*this)?1:0;
