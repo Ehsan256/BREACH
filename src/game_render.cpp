@@ -129,7 +129,7 @@ void Game::sceneUploadFrame() {
     S.set1f("uEmissive", 0.0f);
     S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
     S.set1i("uTonemap", postEnabled ? 0 : 1);
-    S.set1i("uThermal", (gunshipActive()||huntThermalActive())?1:0);
+    S.set1i("uThermal",sceneThermalActive()?1:0);
     S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
     if (sceneVarCur == 0 || sceneVarCur == 2) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
@@ -335,7 +335,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
-    skyShader.set1i("uThermal",(gunshipActive()||huntThermalActive())?1:0);
+    skyShader.set1i("uThermal",sceneThermalActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);
     skyShader.set1i("uClassicSky",0);
     if(dust2Active()){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,dust2Sky().id);}
@@ -556,7 +556,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
 
     // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
-    if (glowMesh.indexCount && !huntThermalActive()) {
+    if (glowMesh.indexCount && !sceneThermalActive()) {
         sceneShader.set1f("uEmissive", 1.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
         sceneShader.setMat4("uModel", Mat4());
@@ -692,7 +692,10 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     if(gameMode==MODE_EXTRACTION) extractionDrawWorld();
     drawSpecialsWorld();       // enemy_types.cpp: sniper lasers, acid globs / pools, rockets, power-up pickups
 
-    if (faceSheetOk && !gunshipActive()) {
+    // Thermal surfaces use the actual head geometry. The legacy face decals'
+    // alpha mask belongs to the normal shader path, so they would otherwise
+    // become opaque cold patches over a warm body.
+    if (faceSheetOk && !sceneThermalActive()) {
         actorShader(actorVariant);
         sceneShader.set1i("uOperatorSurface",0);
         glActiveTexture(GL_TEXTURE0);
@@ -756,6 +759,27 @@ void Game::drawHUD(const Mat4& vp) {
     }
     if (gameMode == MODE_EXTRACTION && ex.result) { extractionDrawHud(vp); return; }
     if(gunshipActive()){gunshipDrawHud(vp);if(keys[VK_TAB])drawScoreboard();return;}
+    auto thermalHint=[&]() {
+        if(!thermalActive()||scopeFade>.5f||wpnMenuOpen)return;
+        const HudLayout layout=hudLayout(W,H);const float u=layout.ui;
+        const HudRect& compass=layout[HE_COMPASS];
+        const std::string label="THERMAL ON / ["+keyName(g_set.key[ACT_THERMAL])+"] TOGGLE";
+        float scale=.36f*u,glyphHeight=0;
+        for(unsigned char c:label)if(c>=32&&c<=126)glyphHeight=std::max(glyphHeight,fontSmall.glyphs[c-32].h);
+        float bw=fontSmall.measure(label,scale)+16*u,bh=glyphHeight*scale+8*u;
+        float x=compass.x-bw-10*u,y=compass.y;
+        const float leftEdge=huntOn()?262*u:layout[HE_MINIMAP].r();
+        if(x<leftEdge+10*u) {
+            // At narrow resolutions the top margin is free in every mode;
+            // keep the badge out of the Hunt and Evolution objective stack.
+            scale=std::min(.30f*u,12*u/std::max(1.f,glyphHeight));
+            bw=fontSmall.measure(label,scale)+12*u;bh=glyphHeight*scale+6*u;
+            x=cx-bw*.5f;y=std::max(2*u,compass.y-bh-3*u);
+        }
+        hud.rect(x,y,bw,bh,{.015f,.03f,.04f,.88f});
+        hud.rect(x,y,2*u,bh,{1,.35f,.16f,.95f});
+        hud.centered(fontSmall,x+bw*.5f,y+(bh-glyphHeight*scale)*.5f,scale,{1,.75f,.55f,1},label);
+    };
     const bool pvpHud=pvpHudEnabled(pvpOn(),net.active(),net.coop(),gameMode==MODE_EXTRACTION);
     const bool ffaHud=pvpOn()?!pvpm.teamMode():net.ffa();
     const PvpPlayer* localMatch=pvpOn()?pvpm.find(pvpLocalId()):nullptr;
@@ -771,6 +795,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMinimap();antiAirDrawHud(vp);drawHudFx(vp);airDrawHud(vp);
         if(pvpOn()){pvpDrawHud();pvpDrawDroneHud(vp);}
         if(gameMode==MODE_EXTRACTION)extractionDrawHud(vp);
+        thermalHint();
         if(keys[VK_TAB])drawScoreboard();return;
     }
     experienceDraw(vp);
@@ -1077,7 +1102,7 @@ void Game::drawHUD(const Mat4& vp) {
     if(huntOn()) {
         if(state==ST_PLAY&&!lens){
             const HudRect& HP=HL[HE_HELP];
-            const std::string controls="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 OR WHEEL WEAPON   "+keyName(g_set.key[ACT_KNIFE])+" KNIFE   E INTERACT   TAB STATUS";
+            const std::string controls="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 OR WHEEL WEAPON   "+keyName(g_set.key[ACT_KNIFE])+" KNIFE   E INTERACT   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB STATUS";
             const float scale=hudFit(.40f*ui,fontSmall.measure(controls,.40f*ui),HP.w-16*ui);
             hud.rect(HP.x,HP.y,HP.w,HP.h,Vec4(.02f,.03f,.03f,.75f));
             hud.centered(fontSmall,HP.cx(),HP.y+3*ui,scale,C_DIM,controls);
@@ -1093,13 +1118,13 @@ void Game::drawHUD(const Mat4& vp) {
             if (s_helpOpen || intro) {
                 std::string t = "WASD MOVE   " + keyName(g_set.key[ACT_SPRINT]) + " SPRINT   " + keyName(g_set.key[ACT_CROUCH]) + " CROUCH   RMB AIM   " +
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
-                                " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   TAB SCORES   F1 HIDE";
-                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" DRONE   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   TAB SCORES   F1 HIDE";
+                                " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" DRONE   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);
             } else {
-                hud.centered(fontSmall, HP.cx(), HP.y + 3 * ui, 0.36f * ui, Vec4(0.70f, 0.76f, 0.74f, 0.75f), "F1 HELP");
+                hud.centered(fontSmall, HP.cx(), HP.y + 3 * ui, 0.36f * ui, Vec4(0.70f, 0.76f, 0.74f, 0.75f), "F1 HELP / "+keyName(g_set.key[ACT_THERMAL])+" THERMAL");
             }
         }
     }
@@ -1129,6 +1154,7 @@ void Game::drawHUD(const Mat4& vp) {
     airDrawHud(vp);
     palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
+    thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }
 

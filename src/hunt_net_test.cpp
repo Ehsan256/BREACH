@@ -145,7 +145,7 @@ void huntNativeProbe(Game& g,float dt){
             std::ostringstream request;request<<"MI U "<<g.hunt.epoch<<' '<<g.pvpm.find(3)->life<<" 1 "<<HUNT_CLASS_ABILITY<<" -1";g.huntInput(3,request.str());
             logLine("[huntnative] actual Recon ability duration %.2f, remaining charges %d",operatorState->reconUntil-g.hunt.clock,operatorState->abilityCharges);
         }
-        if(scenario=="thermal"){g.hunt.thermalUntil=100;g.hunt.rules.thermalRadius=35;}
+        if(scenario=="thermal"){g.thermalEnabled=true;g.hunt.rules.thermalRadius=35;}
         if(scenario=="damage"||scenario=="revive"){g.pvpm.find(2)->health=20;g.pvpm.find(2)->armor=0;g.pvpm.find(2)->protectUntil=0;g.hunt.find(2)->protectionUntil=0;}
         if(scenario=="device"){
             g.huntTeleport(1,{{-16,0,9.2f},.838f},false);g.player.pitch=-.15f;

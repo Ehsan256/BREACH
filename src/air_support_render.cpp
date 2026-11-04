@@ -238,7 +238,7 @@ void Game::airDrawWorld() {
         static Mesh trail;trail.upload(trails.vertices,trails.indices);sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uEmissive",1);
         glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE);trail.draw();glDisable(GL_BLEND);
     }
-    glEnable(GL_CULL_FACE);glDepthMask(GL_TRUE);sceneShader.set1i("uThermal",gunshipActive()?1:0);
+    glEnable(GL_CULL_FACE);glDepthMask(GL_TRUE);sceneShader.set1i("uThermal",sceneThermalActive()?1:0);
     sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uRoughness",.88f);sceneShader.set1f("uSpecular",.02f);
 }
 void Game::airDrawShadows() {

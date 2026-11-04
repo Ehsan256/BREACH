@@ -831,6 +831,12 @@ private:
     void updatePause(float dt);
     void drawPause();
     void drawScoreboard();
+    // Portable thermal is a local optical toggle, independent of aircraft sensors.
+    bool thermalEnabled=false;
+    bool thermalCanUse() const;
+    bool thermalActive() const;
+    bool sceneThermalActive() const;
+    void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
     HuntState hunt;

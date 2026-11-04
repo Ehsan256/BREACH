@@ -42,6 +42,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 | X | weapon quick menu | I | inspect weapon |
 | B | cycle optic | N | suppressor on / off |
 | H | foregrip on / off | F | flashlight / hold to operate Train controls |
+| T | unlimited thermal vision on / off | K (hold) | push-to-talk |
 | Esc | pause / back | F11 | fullscreen |
 | Tab | scoreboard (LAN) | | |
 

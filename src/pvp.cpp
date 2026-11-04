@@ -646,6 +646,7 @@ bool Game::pvpStart(int mode) {
     if (!r || !r->supports(mode)) return false;
     pvpm.pl.clear();
     if(!pvpm.start(*r,mode))return false;
+    thermalEnabled=false;
     // A joining client adopts the host's shuffle in its first PV snapshot.
     // Seed zero is only this uninitialized local state, never a hosted round.
     if(net.active()&&!net.isHost())pvpm.evolutionSeed=0;

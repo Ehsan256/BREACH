@@ -128,6 +128,6 @@ clients `RVLIST` / `RVCON ip:port`, both get `RVPUNCH` and punch the NAT. Host: 
 box, `--ip A.B.C.D`. Port forwarding: forward UDP 25900 (or your `--port`) to the host PC, allow Breach in the firewall (`allow-lan-firewall.ps1`), give players your public IP.
 Limits: hole punching needs full/restricted cone NAT; symmetric NAT (many mobile and corporate networks) will not work and there is no relay fallback, game traffic is never relayed.
 
-**Voice** (`voice.*`): hold T (V is the knife), F8 toggles ALL / TEAM, F9 mutes the last speaker. 8 kHz mono, IMA ADPCM, 40 ms frames of 163 bytes (~4.1 kB/s per talker),
+**Voice** (`voice.*`): hold K (rebindable in Controls); T toggles thermal vision. F8 toggles ALL / TEAM, F9 mutes the last speaker. 8 kHz mono, IMA ADPCM, 40 ms frames of 163 bytes (~4.1 kB/s per talker),
 `VC <ch> <seq> <base64> [src]` through the host, which rate limits to 25 frames/s (burst 8) and relays (team channel only to the speaker's team). Receive: per speaker
 jitter buffer (2 frame prefill, reorder, duplicates, concealment) -> mixer -> `Audio::pushVoiceChat`.

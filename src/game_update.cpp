@@ -9,12 +9,14 @@
 #include <algorithm>
 #include <string>
 void airstrikeNativeProbe(Game&,float);
+void thermalNativeProbe(Game&,float);
 
 static const float LAUNCHER_DMG = 252.0f;         // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    thermalEnabled=false;
     deployFade = 0;
     armoryMelee = 0;
     throwReset();
@@ -282,6 +284,7 @@ void Game::update(float dt) {
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
+    if(demo)thermalNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
 
@@ -387,6 +390,7 @@ void Game::update(float dt) {
         if (demoAds) mouseDown[1] = true;
     }
 
+    thermalInput();
     huntLocalControls(dt);
     updatePlayer(dt);
     if (huntOn()&&(!net.active()||net.isHost())) { int flags=(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0);huntMoveAccept(pvpLocalId(),player.pos,player.yaw,player.pitch,flags); }
