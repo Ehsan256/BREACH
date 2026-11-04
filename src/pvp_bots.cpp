@@ -70,7 +70,8 @@ void Game::updatePvpBots(float dt) {
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false;
-        if(pvpm.mode==PVP_CASTEL) {
+        if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
+        else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
             goal=pvpm.rules->castleFlag[pvpm.castleCarrier[enemy]==bot->id?bot->team:enemy];
             // Escort our flag runner; intercept an enemy runner when visible.

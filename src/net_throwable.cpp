@@ -41,7 +41,7 @@ void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
     if(!active() || line.size()>700)return;
     if(!isHost()) {
         if(line.compare(0,3,"TR ")==0||line.compare(0,3,"GR ")==0||line.compare(0,3,"WR ")==0||line.compare(0,3,"DR ")==0)sendRel(m_hostAddr,line);
-        else if(line.compare(0,3,"AR ")==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);}
+        else if(line.compare(0,3,"AR ")==0||line.compare(0,3,"QR ")==0){if(reliable)sendRel(m_hostAddr,line);else sendTo(m_hostAddr,line);}
         return;
     }
     for(auto& p:m_players)if(!p.local && (!recipient || p.id==recipient)) {
@@ -208,6 +208,7 @@ void Game::throwPump() {
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){
             if(!structureRead(ev.sender,s)&&!net.isHost()&&ev.sender==0&&s.compare(0,3,"DS ")==0&&s.size()<=700&&
                sscanf(s.c_str()+3,"%d",&epoch)==1&&epoch>throwEpoch&&structureDeferred.size()<32)structureDeferred.push_back(ev);

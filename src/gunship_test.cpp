@@ -19,6 +19,27 @@ int runGunshipTests(Game& g) {
     PvpRules allModeRules=originalRules;allModeRules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,allModeRules);
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
+        if(mode==PVP_TRAIN){
+            // Train requires its authored hull and home spawns. The generic
+            // all-modes WWII fixture correctly cannot manufacture this mode.
+            g.pvpStop();g.mapIndex=trainMapId();g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.clearGameplayInput();
+            const bool started=g.pvpStart(PVP_TRAIN);bool selectable=false;
+            for(int i=0;i<g.gadgetSlots();i++)selectable|=g.gadgetSlot(i)==GT_GUNSHIP;
+            ck(PVP_MODE_NAMES[mode],started&&g.trainOn()&&selectable&&g.grenadeCount(GT_GUNSHIP)==2);
+            if(started){
+                g.player.vel={};g.player.onGround=true;g.throwTimer=g.meleeTimer=0;g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
+                ck("authored Train home deck supports a real C130 launch and aerial camera",g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1&&g.gunshipLocalFlight()&&std::fabs(g.gunshipLocalFlight()->body.y-TrainLayout::deckY)<.05f&&g.gunshipCameraPos().y>100);
+                bool targeted=false,struck=false;
+                const Vec3 rooftops[]={{2,TrainLayout::roofY,-30},{0,TrainLayout::roofY,10},{0,TrainLayout::roofY,70},{0,TrainLayout::roofY,-90},{0,TrainLayout::roofY,120}};
+                for(const Vec3& roof:rooftops)if(g.gunshipActive()){
+                    const Vec3 d=normalize(roof-g.gunshipCameraPos());g.gunship.yaw=std::atan2(-d.x,-d.z);g.gunship.pitch=std::asin(clampf(d.y,-1,1));Vec3 target;
+                    if(!g.gunshipTarget(target)||length(target-roof)>.4f)continue;
+                    targeted=true;const auto* f=g.gunshipLocalFlight();struck=g.gunshipStrike(f->owner,f->life,f->id,++g.gunship.request,target);if(struck)break;
+                }
+                ck("real Train aerial view designates a visible carriage surface and creates a planned strike",targeted&&struck&&g.air.strikes.size()==1&&g.air.strikes[0].planned&&g.gunshipLocalFlight()&&g.gunshipLocalFlight()->shots==1);
+            }
+            g.pvpStop();g.gunshipReset();g.mapIndex=worldWarMapId();g.buildLevel();continue;
+        }
         if(mode==PVP_HUNT){
             g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();ready(mode);bool listed=false;
             for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_GUNSHIP;

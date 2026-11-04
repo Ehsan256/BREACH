@@ -65,6 +65,13 @@ int Game::runMenuTests() {
     check("opening a Castel host repairs stale co-op configuration",t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
     t.net.leave();
 
+    reset(PG_MAIN);select(RID_TRAIN);key(VK_RETURN);
+    check("Train shortcut selects team mode and its moving battlefield",t.mu.page==PG_PLAY&&t.pvpSel==PVP_TRAIN&&t.mapIndex==trainMapId()&&select(RID_TEAM)&&t.pvpBotCount==5);
+    bool mapLocked=false;for(const auto& row:rows())if(row.id==RID_MAP)mapLocked=!row.enabled;
+    check("Train map is fixed while ordinary practice can browse it",mapLocked);
+    t.netMode=0;t.menuSetRole(1);
+    check("Train LAN host repairs stale co-op settings",t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
+
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;t.menuSetRole(1);
     check("Hunt transition fixture opens the previous co-op lobby",t.net.isHost()&&t.net.coop());
     t.menuAdjust(RID_PVPMODE,-1);

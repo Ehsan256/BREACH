@@ -113,6 +113,10 @@ void Game::applyDifficulty() {
 }
 
 void Game::deploy() {
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&(!net.active()||net.isHost())){
+        netMode=1;mapIndex=trainMapId();
+        if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex)){menuSetRole(1);if(!net.isHost())return;}
+    }
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&(!net.active()||net.isHost())){
         netMode=1;pvpBotCount=0;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();
         if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex)){
@@ -273,6 +277,8 @@ void Game::update(float dt) {
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
+    if(demo)trainNativeProbe(*this,dt);
+    trainPresentationUpdate(dt);
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
@@ -865,7 +871,7 @@ void Game::updateWeapons(float dt) {
     if (actPressed(ACT_GRIP)) toggleGrip();
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
     { extern void shopUpdate(Game&, float); shopUpdate(*this, dt); }   // zombie shop (shop.cpp): wall buys / mystery box / pack-a-punch on E
-    if (pressed['F'] && state == ST_PLAY) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
+    if (pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];

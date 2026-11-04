@@ -10,7 +10,7 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN" };
 const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "TWO TEAMS - THE FIRST TEAM TO THE KILL LIMIT WINS",
     "EVERY PLAYER FOR THEMSELVES - FIRST TO THE KILL LIMIT WINS",
@@ -21,7 +21,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "ONE KILL PER WEAPON - ALL 14 WEAPONS - FINAL KATANA KILL WINS",
     "ALLIES VS AXIS - PERIOD ARSENALS - FIRST TO 75 KILLS",
     "STEAL THE ENEMY FOURTH-FLOOR FLAG - RETURN IT TO YOUR OWN FLAG POINT",
-    "ONE HUNTER - SEVEN SURVIVORS - PREPARE, EVADE AND EXTRACT"
+    "ONE HUNTER - SEVEN SURVIVORS - PREPARE, EVADE AND EXTRACT",
+    "RED ARMS THE DEAD END - BLUE HOLDS F AT THE BRAKES - TEN MINUTES"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -34,7 +35,8 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     if(!c.castleAuthored)c.modeMask &= ~(1u << PVP_CASTEL);
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
     if(c.huntAuthored)c.modeMask|=1u<<PVP_HUNT;else c.modeMask&=~(1u<<PVP_HUNT);
-    c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
+    if(!c.trainAuthored)c.modeMask &= ~(1u << PVP_TRAIN);
+    if(!c.trainAuthored)c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -125,9 +127,9 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
         all.push_back(c);
     };
     for (size_t i = 0; i < primary.size(); i++)
-        if (mode!=PVP_CASTEL || r.castleHome(team,primary[i].pos)) eval(primary[i], (int)i, false);
+        if ((mode!=PVP_CASTEL || r.castleHome(team,primary[i].pos)) && (mode!=PVP_TRAIN || TrainLayout::insideHome(primary[i].pos,team))) eval(primary[i], (int)i, false);
     size_t nPrimary = all.size();
-    if (mode!=PVP_CASTEL) for (size_t i = 0; i < r.fallback.size(); i++) eval(r.fallback[i], (int)i, true);
+    if (mode!=PVP_CASTEL && mode!=PVP_TRAIN) for (size_t i = 0; i < r.fallback.size(); i++) eval(r.fallback[i], (int)i, true);
 
     std::vector<const C*> pool;
     int tier = 1;
@@ -316,7 +318,7 @@ void PvpMatch::tickDomination(float dt) {
 }
 void PvpMatch::checkEnd() {
     if (!active || over || !rules) return;
-    if(mode==PVP_HUNT)return;
+    if(mode==PVP_HUNT||mode==PVP_TRAIN)return;
     int limit = mode == PVP_EVOLUTION ? PVP_EVOLUTION_STAGES : mode == PVP_CASTEL ? 1 : rules->scoreLimit[mode];
     bool end = false;
     if (pvpIndividualMode(mode)) {
@@ -359,7 +361,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     }
     int h = pvpIndividualMode(mode) ? 2 : (p->team ? 1 : 0);
     out.spawn = pvpPickSpawn(*rules, mode, p->team, enemies, friends, los, hist[h]);
-    if (mode==PVP_CASTEL && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
+    if ((mode==PVP_CASTEL||mode==PVP_TRAIN) && out.spawn.index<0) { p->alive=false; p->respawnAt=t+1; return out; }
     castleRelease(id);
     p->alive = true; p->respawnAt = -1;
     p->teamwork.incoming.clear();
@@ -375,7 +377,7 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     if (!active || over || !rules) return out;
     if(mode==PVP_HUNT)return out; // Hunt owns its phase clock and never schedules respawns.
     t += dt;
-    if (rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
+    if (mode!=PVP_TRAIN && rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
     tickCastel(los);
     std::vector<int> mr = ms.tickMode(*this, dt, los);
@@ -572,6 +574,10 @@ bool Game::pvpStart(int mode) {
     if (!r || !r->supports(mode)) return false;
     pvpm.pl.clear();
     if(!pvpm.start(*r,mode))return false;
+    // A reliable Train state may precede the first generic PvP snapshot.
+    // Preserve that validated dependency while adopting the new match.
+    const std::string pendingTrain=net.active()&&!net.isHost()?trainRt.pending:std::string();
+    trainReset();trainRt.pending=pendingTrain;
     worldWarLife=worldWarEpoch=0;worldWarAppliedTeam=-1;
     pvpGrant = false;
     pvpLastEnd = false;
@@ -622,6 +628,7 @@ bool Game::pvpStart(int mode) {
     return true;
 }
 void Game::pvpStop() {
+    trainReset();
     huntWorldStop();
     huntNetReset();
     net.meleeCover=nullptr;
@@ -729,7 +736,7 @@ void Game::pvpUpdate(float dt) {
             // A respawn grant may arrive before the peer publishes its new
             // body. Preserve the assigned home until movement acknowledges
             // this life; old death coordinates cannot pick up a new flag.
-            if((pvpm.mode!=PVP_CASTEL&&!huntOn()) || !authority || q->life<=0 || p.ownerLife==q->life)
+            if((pvpm.mode!=PVP_CASTEL&&!huntOn()&&!trainOn()) || !authority || q->life<=0 || p.ownerLife==q->life)
                 q->pos = Vec3(p.x, p.y, p.z);
             if(!pvpm.over&&!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
             if (authority) {
@@ -759,6 +766,7 @@ void Game::pvpUpdate(float dt) {
             else if (net.active()) net.sendPvp(pvpEncodeSpawn(r.id, r.spawn.spawn, std::max(0.f,q->protectUntil-pvpm.t),pvpm.epoch,q->life), true);
             if(r.id!=me)pvpSyncVitals(r.id);
         }
+        if(trainOn())trainUpdate(dt);
         const bool flagChanged=pvpm.mode==PVP_CASTEL&&std::any_of(pvpm.events.begin(),pvpm.events.end(),[](const PvpEvent& e){
             return e.type==PvpEvent::FLAG_TAKEN||e.type==PvpEvent::FLAG_RETURNED||e.type==PvpEvent::CAPTURE;
         });
@@ -778,8 +786,9 @@ void Game::pvpUpdate(float dt) {
         pvpm.events.clear();
     } else {
         pvpTickVitals(dt);
+        if(trainOn())trainUpdate(dt);
         pvpm.t += dt;                                          // client clock runs between snapshots
-        if (pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
+        if (!trainOn() && pvpm.timeLeft > 0 && !pvpm.over) pvpm.timeLeft = std::max(0.0f, pvpm.timeLeft - dt);
     }
     // Future-match grants can beat an unreliable initial snapshot. Keep them
     // until that epoch is adopted; reliable transport already acknowledged them.

@@ -40,6 +40,8 @@
 #include "hunt_net.h"
 #include "hunt_world.h"
 #include "weapon_handling.h"
+#include "train_layout.h"
+#include "train_game.h"
 
 #include <windows.h>
 #include <string>
@@ -547,6 +549,11 @@ class Game {
     friend int runGunshipNetTests(Game&);
     friend int runAntiAirTests(Game&);
     friend int runAntiAirNetTests(Game&);
+    friend void buildTrainLevel(Game&);
+    friend void trainNativeProbe(Game&,float);
+    friend int runTrainGameTests(Game&);
+    friend int runTrainMapTests(Game&);
+    friend int runTrainNetTests(Game&);
     friend void buildWoodenPalaceLevel(Game&);
     friend int runWoodenPalaceTests(Game&);
     friend int runCastelTests(Game&);
@@ -614,6 +621,22 @@ private:
     AntiAirState antiAir;
     PalaceHazards palaceHazards;
     PalaceStructures palaceStructures;
+    TrainMatch train;
+    TrainRuntime trainRt;
+    bool trainOn() const;
+    void trainReset();
+    void trainUpdate(float dt);
+    bool trainCanUseControl(int id) const;
+    Vec3 trainBotGoal(int id,const Vec3& from) const;
+    bool trainRead(int sender,const std::string& line);
+    std::string trainSnapshot() const;
+    void trainDrawWorld();
+    void trainDrawHud(const Mat4& vp);
+    void trainDrawShadows();
+    void trainPresentationUpdate(float dt);
+    double trainEnvironmentClock() const;
+    float trainSpeed() const;
+    bool trainEnvironmentRay(const Vec3&,const Vec3&,float,float&,Vec3&) const;
     void structureBuild();
     void structureReset();
     void structureUpdate(float dt);
