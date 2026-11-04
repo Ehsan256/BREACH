@@ -12,7 +12,11 @@
 
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
-float Game::modesReloadMul() const { if(huntOn())return hunt.hunter(pvpLocalId())&&hunt.overdriveUntil>hunt.clock?1.2f:1.f;return gameMode!=MODE_EXTRACTION && pvpm.active && !(pvpEvolutionOn() || worldWarOn()) ? 1.0f / perkReloadScale(perk) : 1.0f; }
+float Game::modesReloadMul() const {
+    if(huntOn())return hunt.hunter(pvpLocalId())&&hunt.overdriveUntil>hunt.clock?1.2f:1.f;
+    if(pvpEvolutionOn())return 1.f/pvpm.evolutionReloadScale(pvpLocalId());
+    return gameMode!=MODE_EXTRACTION && pvpm.active && !worldWarOn() ? 1.0f / perkReloadScale(perk) : 1.0f;
+}
 float Game::modesSprintMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn()) ? perkSprintScale(perk) : 1.0f; }
 float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn()) ? perkRegenScale(perk) : 1.0f; }
 float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn()) ? perkStepScale(perk) : 1.0f; }
@@ -232,13 +236,15 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
             if(ms.hpLeft<=10&&next!=active){Vec2 q=M(pvpm.rules->points[next].pos);diamond(q,6,{.75f,.8f,.75f,.55f});}
         }
     }
-    // Ordinary radar supplies area awareness. Exact enemy tracking belongs to
-    // an authenticated, life-bound drone scan; the raw contacts also serve its
+    // Ordinary radar supplies area awareness. Drones and Evolution's brief
+    // leader bounty pulse supply exact contacts; the raw contacts also serve
     // world boxes and therefore must not be quantized at their source.
     auto contacts=pvpRadarContacts(pvpm,net.players(),me,myTeam,net.active(),net.ffa());
     const bool droneScan=pvpDroneScanning();
     std::vector<int> revealed;
     if(droneScan)for(const auto& contact:contacts)if(!contact.friendly&&pvpDroneCanReveal(contact.id))revealed.push_back(contact.id);
+    const int bounty=pvpEvolutionOn()&&pvpm.evolutionPulseActive()?pvpm.evolutionLeader():-1;
+    if(bounty>0&&bounty!=me)revealed.push_back(bounty);
     const auto intel=pvpRadarIntel(contacts,player.pos,revealed);
     const float pulse=.5f+.5f*std::sin((pvpm.active?pvpm.t:gameTime)*4.f);
     for(const auto& region:intel.regions) {
@@ -279,6 +285,12 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
     }
     for(const auto& contact:intel.exact) {
         Vec2 q=M(contact.pos);Vec4 color=contact.friendly?ally:hostile;
+        if(contact.id==bounty) {
+            color=gold;
+            const float beat=.5f+.5f*std::sin(pvpm.t*9.f);
+            diamond(q,8.f+beat*2.f,{1,.72f,.2f,.6f+.3f*beat},1.7f);
+            hud.centered(fontSmall,q.x,q.y-19*ui,.25f*ui,gold,"BOUNTY");
+        }
         if(droneScan&&!contact.friendly&&pvpDroneCanReveal(contact.id)) {
             const float pulse=.5f+.5f*std::sin(pvpm.t*12+contact.id);
             diamond(q,6.5f+pulse*1.5f,{.35f,.94f,1,.55f+.4f*pulse},1.6f);

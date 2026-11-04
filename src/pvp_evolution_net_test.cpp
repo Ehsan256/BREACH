@@ -12,16 +12,16 @@ int runPvpEvolutionNetTests(Game&) {
     const auto profile=prog::g_prof;const auto settings=g_set;
     const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
     prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_set.autoReload=true;
-    auto host=std::make_unique<Game>(),client=std::make_unique<Game>();Game& h=*host;Game& c=*client;
-    auto cleanup=[&](){for(auto* g:{&h,&c}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
+    auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;bool observerJoined=false;
+    auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
     const auto* map=mapDefByKey("foundry");check("real authored arena is registered",map!=nullptr);
     if(!map){cleanup();return failed;}
-    for(auto* g:{&h,&c}) {
+    for(auto* g:{&h,&c,&o}) {
         g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();
         g->state=ST_PLAY;g->hostilesEnabled=false;g->demo=false;g->clearGameplayInput();
         g->net.setPreferredTeam(0);
     }
-    h.playerName="EVOLUTION_HOST";c.playerName="EVOLUTION_CHALLENGER";
+    h.playerName="EVOLUTION_HOST";c.playerName="EVOLUTION_CHALLENGER";o.playerName="EVOLUTION_OBSERVER";
     constexpr int port=25975;
     if(!h.net.host(port,false,map->id,h.playerName.c_str())){check("bind real Evolution UDP session",false);cleanup();return failed;}
     c.net.beginJoin(port,"127.0.0.1",c.playerName.c_str());
@@ -31,7 +31,7 @@ int runPvpEvolutionNetTests(Game&) {
     if(c.net.status()!=NET_READY){cleanup();return failed;}
     const int hid=h.net.myId(),cid=c.net.myId();
     check("host begins Evolution",h.pvpStart(PVP_EVOLUTION));
-    auto step=[&](float dt){for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}Sleep(2);};
+    auto step=[&](float dt){for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}if(observerJoined){o.frameTime=dt;o.update(dt);}Sleep(2);};
     auto drain=[&](int milliseconds){DWORD end=GetTickCount()+milliseconds;do{step(0);}while((int)(end-GetTickCount())>0);};
     auto advance=[&](float seconds){int n=(int)std::ceil(seconds/.02f);for(int i=0;i<n;i++)step(.02f);drain(100);};
     drain(600);
@@ -53,9 +53,12 @@ int runPvpEvolutionNetTests(Game&) {
     };
     advance(2.1f);lineUp(6);
     const int epoch=h.pvpm.epoch;
-    bool completed=true;
+    const unsigned seed=h.pvpm.evolutionSeed;
+    auto sameOrder=[&](const Game& peer){bool same=peer.pvpm.evolutionSeed==h.pvpm.evolutionSeed;for(int s=0;s<PVP_EVOLUTION_STAGES;s++)same&=peer.pvpm.evolutionWeapon(s)==h.pvpm.evolutionWeapon(s);return same;};
+    check("real UDP adopts the exact shared randomized weapon order",seed>0&&sameOrder(c));
+    bool completed=true,rewardsAgree=true;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++) {
-        const int wi=pvpEvolutionWeapon(stage);
+        const int wi=h.pvpm.evolutionWeapon(stage);
         if(stage){advance(4.15f);lineUp(wi==4?2.f:6.f);}
         check("stage "+std::to_string(stage+1)+" equips "+WEAPONS[wi].name+" on the remote player",
               c.curWeapon==wi&&h.pvpm.find(cid)&&h.pvpm.find(cid)->evolutionStage==stage&&c.pvpm.find(cid)->evolutionStage==stage);
@@ -91,14 +94,69 @@ int runPvpEvolutionNetTests(Game&) {
             if(h.pvpm.find(cid)->score==stage&&c.weapons[wi].mag==0&&wi!=4){c.startReload();advance(WEAPONS[wi].reloadTime+1);}
         }
         bool credited=h.pvpm.find(cid)->score==stage+1&&c.pvpm.find(cid)&&c.pvpm.find(cid)->score==stage+1;
+        if(credited)rewardsAgree&=h.pvpm.find(cid)->evolution.event==stage+1&&c.pvpm.find(cid)->evolution.event==stage+1&&
+            h.pvpm.find(cid)->evolution.combo==c.pvpm.find(cid)->evolution.combo&&h.pvpm.find(cid)->evolution.flags==c.pvpm.find(cid)->evolution.flags;
         logLine("[evolutionnet] stage=%d weapon=%d attacks=%d hostscore=%d clientscore=%d hosthealth=%.1f localhealth=%.1f",stage,wi,attacks,h.pvpm.find(cid)->score,c.pvpm.find(cid)?c.pvpm.find(cid)->score:-1,h.player.health,c.player.health);
         check(std::string("real ")+(wi==4?"katana melee":wi==6?"launcher projectile":"firearm")+" kill advances both peers exactly once: "+WEAPONS[wi].name,credited);
         if(!credited){completed=false;break;}
         if(stage+1<PVP_EVOLUTION_STAGES)check("promotion keeps the normal two-second victim respawn delay",h.state==ST_DEAD&&h.pvpm.find(hid)->respawnAt>=h.pvpm.t);
+        if(stage==3) {
+            observerJoined=true;o.net.beginJoin(port,"127.0.0.1",o.playerName.c_str());drain(850);
+            const DWORD deadline=GetTickCount()+4000;
+            while((!o.pvpEvolutionOn()||!o.pvpAppliedLife)&&(int)(deadline-GetTickCount())>0)step(0);
+            const auto* remote=o.pvpm.find(cid);
+            check("late joiner receives the current remix stage and reward event",o.net.status()==NET_READY&&o.pvpEvolutionOn()&&sameOrder(o)&&remote&&remote->evolutionStage==4&&remote->evolution.event==4);
+            if(o.pvpEvolutionOn()&&o.pvpAppliedLife) {
+                const auto* rules=pvpRulesForMap(map->id);Vec3 distant=o.player.pos;float furthestDistance=0;
+                if(rules)for(const auto& spawn:rules->ffa){const float distance=length(spawn.pos-lane);if(distance>furthestDistance){furthestDistance=distance;distant=spawn.pos;}}
+                o.player.pos=distant;o.player.vel={};o.netPushLocal();drain(150);
+            }
+        }
     }
+    check("all authoritative promotion reward events and combo states agree on the shooting client",rewardsAgree&&completed);
     check("only the final katana kill ends the complete synchronized match",completed&&h.pvpm.over&&c.pvpm.over&&h.pvpm.winnerPlayer==cid&&c.pvpm.winnerPlayer==cid&&h.pvpm.find(cid)->kills==PVP_EVOLUTION_STAGES);
+    auto previousRound=h.pvpm.snapshot();previousRound.seq=99999;
     h.pvpStart(PVP_EVOLUTION);drain(450);
     const auto* hs=h.pvpm.find(cid);const auto* cs=c.pvpm.find(cid);
     check("real rematch adopts a new epoch and clears both peers' previous kills and weapon stage",h.pvpm.epoch>epoch&&c.pvpm.epoch==h.pvpm.epoch&&hs&&cs&&hs->kills==0&&cs->kills==0&&hs->evolutionStage==0&&cs->evolutionStage==0&&c.netKills==0&&c.curWeapon==0);
+    check("rematch changes the shared ladder and resets combo comeback and reward events",h.pvpm.evolutionSeed!=seed&&sameOrder(c)&&(!observerJoined||sameOrder(o))&&
+          hs&&cs&&hs->evolution.event==0&&cs->evolution.event==0&&hs->evolution.combo==0&&cs->evolution.deathsAtStage==0);
+
+    // A host-owned leader defeat rewards the remote shooter through the normal
+    // health packets. A third peer observes the same health and reward state.
+    advance(2.3f);lineUp(6);
+    h.pvpm.find(hid)->evolutionStage=3;h.pvpm.find(hid)->score=3;h.pvpm.find(hid)->protectUntil=0;
+    h.pvpm.find(cid)->health=40;h.pvpm.find(cid)->armor=0;h.pvpm.find(cid)->lastDamage=0;h.pvpm.find(cid)->protectUntil=0;
+    h.pvpSyncVitals(cid,false,{});h.pvpSyncT=0;drain(200);
+    const bool leaderReady=h.pvpm.evolutionLeader()==hid;
+    const bool bountyKill=h.pvpDamage(cid,hid,1000,false,c.player.pos,h.pvpm.evolutionWeapon(0));drain(250);
+    const auto* rewarded=h.pvpm.find(cid);const auto* clientReward=c.pvpm.find(cid);
+    check("leader bounty health stage and reward flag synchronize through real UDP",
+          leaderReady&&bountyKill&&rewarded&&clientReward&&rewarded->health==90&&c.player.health==90&&rewarded->evolutionStage==1&&clientReward->evolutionStage==1&&
+          rewarded->evolution.heal==50&&clientReward->evolution.heal==50&&(clientReward->evolution.flags&PVP_EVO_BOUNTY)&&
+          (!observerJoined||(o.pvpm.find(cid)&&o.pvpm.find(cid)->health==90&&o.pvpm.find(cid)->evolution.event==1)));
+    const int bountyEvent=rewarded?rewarded->evolution.event:-1;
+    c.net.hitPlayer(hid,1000,false,false,0);drain(150);
+    check("duplicate previous-weapon hit cannot heal again advance again or repeat the bounty",
+          h.pvpm.find(cid)->health==90&&c.player.health==90&&h.pvpm.find(cid)->evolutionStage==1&&h.pvpm.find(cid)->evolution.event==bountyEvent);
+    auto forged=c.pvpm.snapshot();forged.seq+=100000;forged.evolutionSeed=h.pvpm.evolutionSeed==1?2:1;
+    c.net.sendPvp(pvpEncodeState(forged),true);drain(150);
+    check("client-authored remix snapshot cannot overwrite host rules or reward state",h.pvpm.evolutionSeed!=forged.evolutionSeed&&sameOrder(c)&&h.pvpm.find(cid)->evolution.event==bountyEvent&&c.player.health==90);
+    h.net.sendPvp(pvpEncodeState(previousRound),true);drain(150);
+    check("previous-round state cannot restore the old ladder final stage or reward event",c.pvpm.epoch==h.pvpm.epoch&&sameOrder(c)&&c.pvpm.find(cid)->evolutionStage==1&&c.pvpm.find(cid)->evolution.event==bountyEvent);
+    check("a client cannot apply its own authoritative promotion damage or health reward",!c.pvpDamage(cid,hid,1000,false,c.player.pos,c.curWeapon)&&c.player.health==90);
+
+    advance(2.3f);bool comebackSync=true;
+    for(int loss=1;loss<=3;loss++) {
+        h.pvpm.find(cid)->protectUntil=0;h.pvpm.find(hid)->protectUntil=0;
+        const int weapon=h.pvpm.evolutionWeapon(h.pvpm.find(hid)->evolutionStage);
+        comebackSync&=h.pvpDamage(hid,cid,1000,false,h.player.pos,weapon);drain(180);
+        comebackSync&=c.state==ST_DEAD&&h.pvpm.find(cid)->evolution.deathsAtStage==loss&&c.pvpm.find(cid)->evolution.deathsAtStage==loss;
+        advance(2.3f);
+        comebackSync&=c.state==ST_PLAY&&c.pvpm.find(cid)->evolutionStage==1&&
+            std::fabs(c.modesReloadMul()-(loss==3?1.25f:1.f))<.001f;
+    }
+    check("three authoritative deaths replicate comeback assistance across normal respawns",comebackSync&&h.pvpm.evolutionReloadScale(cid)==.8f&&c.pvpm.evolutionReloadScale(cid)==.8f);
+    if(observerJoined){const int departed=o.net.myId();o.pvpStop();o.net.leave();observerJoined=false;drain(500);check("observer disconnect preserves the active remix and never leaves a ghost bounty target",sameOrder(c)&&h.pvpm.evolutionLeader()!=departed&&!h.pvpm.find(departed));}
     cleanup();logLine("[evolutionnet] ---- %d pass, %d fail ----",passed,failed);return failed;
 }

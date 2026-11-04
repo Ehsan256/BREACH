@@ -90,7 +90,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 21 | Armory and C130 integration | Combines validated active weapon builds and at-fire HP/HB configuration/life binding with C130 flight authority; refuses both incompatible protocol 20 branches |
 | 22 | C130 rebalance | GS snapshots append authoritative remaining sorties; two sorties per life, two strikes each, and five times C130 damage |
 | 23 | Aircraft defense | Host-owned AR requests, AS launcher snapshots and AM guided missiles; GS adds health, destruction, unique owner color and threat indicators; destroyed C130 stays disabled until match reset |
-| 24 | Wooden Palace and Castel (current) | PV adds two flag carrier IDs; PH adds accepted impact strength and headshot flag; WR/WS/WX carry authenticated hazard shots, host snapshots and deduplicated detonations |
+| 24 | Wooden Palace and Castel | PV adds two flag carrier IDs; PH adds accepted impact strength and headshot flag; WR/WS/WX carry authenticated hazard shots, host snapshots and deduplicated detonations |
+| 30 | Evolution remix (current) | Evolution PV snapshots append the shared shuffled-ladder seed and bounded combo, comeback and reward state; healing uses existing host-owned PH vitals |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

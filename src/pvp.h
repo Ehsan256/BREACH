@@ -117,6 +117,7 @@ struct PvpPlayer {
     bool alive = true, present = true;
     int kills = 0, deaths = 0, score = 0, headshots = 0, shots = 0, hits = 0, objective = 0, teamKills = 0;
     int evolutionStage = 0;
+    PvpEvolutionRun evolution;
     float damage = 0;
     float protectUntil = 0;     // match time
     float respawnAt = -1;       // match time when dead
@@ -145,18 +146,20 @@ struct PvpSummary {
 
 struct PvpSnapshot {                           // what the host broadcasts ("PV")
     int map=-1;
+    unsigned evolutionSeed=0;
     int epoch = 0, seq = 0;
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
     int castleCarrier[2] = { -1, -1 }; // indexed by flag team; -1 means on its fourth-floor stand
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
-    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; };
+    struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; PvpEvolutionRun evolution; };
     std::vector<Pl> pl;
 };
 
 struct PvpMatch {
     int epoch = 0;
+    unsigned evolutionSeed=0;
     const PvpRules* rules = nullptr;
     int mode = PVP_TDM;
     bool active = false, over = false;
@@ -195,6 +198,10 @@ struct PvpMatch {
     PvpSnapshot snapshot() const;
     void apply(const PvpSnapshot& s);                     // client side
     int leaderScore() const;
+    int evolutionWeapon(int stage) const;
+    int evolutionLeader() const;
+    bool evolutionPulseActive() const;
+    float evolutionReloadScale(int playerId) const;
 };
 
 std::string pvpEncodeState(const PvpSnapshot& s);                               // "PV ..."

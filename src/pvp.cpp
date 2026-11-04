@@ -176,6 +176,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 // ---------------------------------------------------------------------------------------------------------------------
 bool PvpMatch::start(const PvpRules& r, int m) {
     if (!r.supports(m)) return false;
+    evolutionSeed=m==PVP_EVOLUTION?pvpEvolutionNextSeed(evolutionSeed):0;
     std::vector<PvpPlayer> keep;     // players survive a restart, stats do not
     for (auto& p : pl) if (p.present) { PvpPlayer q; q.id = p.id; q.team = p.team; q.name = p.name; keep.push_back(q); }
     rules = &r; mode = m; active = true; over = false; winnerTeam = winnerPlayer = -1;
@@ -233,6 +234,27 @@ int PvpMatch::leaderScore() const {
     for (auto& p : pl) if (p.present) b = std::max(b, p.score);
     return b;
 }
+int PvpMatch::evolutionWeapon(int stage) const { return pvpEvolutionWeapon(stage,evolutionSeed); }
+int PvpMatch::evolutionLeader() const {
+    if(!active||over||mode!=PVP_EVOLUTION)return -1;
+    int highest=-1,id=-1,ties=0;
+    // A dead or protected first-place player does not turn the runner-up into
+    // a bounty. Tied first place has no target, avoiding arbitrary ID tie-breaks.
+    for(const auto& p:pl)if(p.present) {
+        if(p.evolutionStage>highest){highest=p.evolutionStage;id=p.id;ties=1;}
+        else if(p.evolutionStage==highest)++ties;
+    }
+    const auto* leader=find(id);
+    return highest>=2&&ties==1&&leader&&leader->alive&&!isProtected(id)?id:-1;
+}
+bool PvpMatch::evolutionPulseActive() const {
+    if(evolutionLeader()<0||!std::isfinite(t)||t<0)return false;
+    return std::fmod(t,PVP_EVOLUTION_PULSE_PERIOD)>=PVP_EVOLUTION_PULSE_PERIOD-PVP_EVOLUTION_PULSE_SECONDS;
+}
+float PvpMatch::evolutionReloadScale(int id) const {
+    const auto* p=find(id);
+    return active&&!over&&mode==PVP_EVOLUTION&&p&&p->alive&&p->evolution.deathsAtStage>=PVP_EVOLUTION_COMEBACK_DEATHS?.8f:1.f;
+}
 PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     PvpKillResult kr;
     if (!active || over) return kr;
@@ -241,11 +263,13 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     PvpPlayer* k = killer == victim ? nullptr : find(killer);
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
-    if (mode == PVP_EVOLUTION && k && weapon != pvpEvolutionWeapon(k->evolutionStage)) return kr;
+    if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
     if(k && weapon>=0 && (mode==PVP_WW2?!worldWarCanUseWeapon(weapon,k->team):isWorldWarWeapon(weapon)))return kr;
+    const bool evolutionBounty=mode==PVP_EVOLUTION&&k&&k->alive&&evolutionLeader()==victim;
     kr.valid = true;
     castleRelease(victim);
     v->alive = false; v->health=0; v->deaths++; v->respawnAt = (mode == PVP_SND||mode==PVP_HUNT) ? -1.0f : t + (rules ? rules->respawnDelay : 2.0f); v->protectUntil = 0;
+    if(mode==PVP_EVOLUTION){v->evolution.combo=0;v->evolution.comboUntil=0;}
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
     if (!k) {
         kr.suicide = true;
@@ -262,6 +286,15 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         else if (mode == PVP_EVOLUTION) {
             k->score = k->evolutionStage + 1; kr.killerScore = 1;
             if (k->evolutionStage + 1 < PVP_EVOLUTION_STAGES) ++k->evolutionStage;
+            v->evolution.deathsAtStage=std::min(PVP_EVOLUTION_COMEBACK_DEATHS,v->evolution.deathsAtStage+1);
+            auto& run=k->evolution;run.deathsAtStage=0;
+            run.combo=k->alive?(t<run.comboUntil?std::min(PVP_EVOLUTION_STAGES,run.combo+1):1):0;
+            run.comboUntil=run.combo?t+PVP_EVOLUTION_COMBO_SECONDS:0;
+            ++run.event;run.eventAt=t;
+            run.flags=(evolutionBounty?PVP_EVO_BOUNTY:0)|(k->evolutionStage==PVP_EVOLUTION_STAGES-1?PVP_EVO_FINAL:0);
+            const float before=k->health;
+            if(k->alive&&k->health>0)k->health=std::min(100.f,k->health+(evolutionBounty?50.f:25.f));
+            run.heal=std::max(0.f,k->health-before);
         }
         else { k->score += 10; kr.killerScore = 10; }          // domination / KC / HP / S&D: kills only feed the player's own score
     }
@@ -366,6 +399,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     p->alive = true; p->respawnAt = -1;
     p->teamwork.incoming.clear();
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
+    if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
     p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
@@ -377,6 +411,7 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     if (!active || over || !rules) return out;
     if(mode==PVP_HUNT)return out; // Hunt owns its phase clock and never schedules respawns.
     t += dt;
+    if(mode==PVP_EVOLUTION)for(auto& p:pl)if(p.evolution.combo&&t>=p.evolution.comboUntil){p.evolution.combo=0;p.evolution.comboUntil=0;}
     if (mode!=PVP_TRAIN && rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
     tickCastel(los);
@@ -429,6 +464,7 @@ PvpSummary PvpMatch::summary() const {
 PvpSnapshot PvpMatch::snapshot() const {
     PvpSnapshot s;
     s.epoch=epoch;
+    s.evolutionSeed=evolutionSeed;
     s.mode = mode; s.over = over; s.winnerTeam = winnerTeam; s.winnerPlayer = winnerPlayer; s.t = t; s.timeLeft = timeLeft;
     s.teamScore[0] = teamScore[0]; s.teamScore[1] = teamScore[1];
     s.castleCarrier[0]=castleCarrier[0]; s.castleCarrier[1]=castleCarrier[1];
@@ -439,12 +475,19 @@ PvpSnapshot PvpMatch::snapshot() const {
         q.id = p.id; q.team = p.team; q.kills = p.kills; q.deaths = p.deaths; q.score = p.score; q.alive = p.alive;
         q.protect = p.alive ? std::max(0.0f, p.protectUntil - t) : 0.0f;
         q.respawn=p.respawnAt<0?-1:std::max(0.f,p.respawnAt-t); q.life=p.life; q.evolutionStage=p.evolutionStage;
+        q.evolution=p.evolution;
         s.pl.push_back(q);
     }
     return s;
 }
 void PvpMatch::apply(const PvpSnapshot& s) {
+    const bool sameEvolution=active&&mode==PVP_EVOLUTION&&s.mode==PVP_EVOLUTION&&epoch==s.epoch;
+    // The host selects one ladder per epoch. A client with seed zero has not
+    // adopted its first authoritative ladder yet (a spawn grant may arrive
+    // first); established rounds never reinterpret earned stages as new guns.
+    if(sameEvolution&&evolutionSeed&&s.evolutionSeed!=evolutionSeed)return;
     epoch=s.epoch;
+    evolutionSeed=s.evolutionSeed;
     mode = clampInt(s.mode, 0, PVP_COUNT - 1);
     over = s.over; winnerTeam = s.winnerTeam; winnerPlayer = s.winnerPlayer; t = s.t; timeLeft = s.timeLeft;
     teamScore[0] = s.teamScore[0]; teamScore[1] = s.teamScore[1];
@@ -454,7 +497,12 @@ void PvpMatch::apply(const PvpSnapshot& s) {
     for (auto& q : s.pl) {
         PvpPlayer* p = find(q.id);
         if (!p) { addPlayer(q.id, q.team, "PLAYER"); p = find(q.id); }
+        // Spawn/health grants can overtake PV. Never restore a previous life's
+        // combo or remove earned comeback assistance, and Evolution has no
+        // legitimate stage/reward rollback inside an epoch.
+        if(sameEvolution&&(q.life<p->life||q.evolutionStage<p->evolutionStage||q.evolution.event<p->evolution.event))continue;
         p->team = q.team; p->kills = q.kills; p->deaths = q.deaths; p->score = q.score; p->evolutionStage=q.evolutionStage;
+        p->evolution=q.evolution;
         if(mode==PVP_CASTEL)p->objective=over&&winnerPlayer==p->id?1:0;
         if(q.life>p->life) {
             p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;
@@ -477,6 +525,15 @@ std::string pvpEncodeState(const PvpSnapshot& s) {
     o << ' ' << s.pl.size();
     for (auto& p : s.pl) o << ' ' << p.id << ' ' << p.team << ' ' << p.kills << ' ' << p.deaths << ' ' << p.score << ' ' << (p.alive ? 1 : 0) << ' ' << (int)std::lround(p.protect * 10.0f) << ' ' << (int)std::ceil(p.respawn*100.f) << ' ' << p.life << ' ' << p.evolutionStage;
     o << ' ' << s.castleCarrier[0] << ' ' << s.castleCarrier[1];
+    if(s.mode==PVP_EVOLUTION) {
+        o << " EV " << s.evolutionSeed;
+        for(const auto& p:s.pl) {
+            const auto& e=p.evolution;
+            o << ' ' << e.deathsAtStage << ' ' << e.combo << ' ' << e.event << ' ' << e.flags
+              << ' ' << (int)std::lround(e.comboUntil*10.f) << ' ' << (int)std::lround(e.eventAt*10.f)
+              << ' ' << (int)std::lround(e.heal*10.f);
+        }
+    }
     return o.str();
 }
 bool pvpDecodeState(const char* line, PvpSnapshot& out) {
@@ -506,6 +563,21 @@ bool pvpDecodeState(const char* line, PvpSnapshot& out) {
         if(s.mode!=PVP_CASTEL || id<=0)return false;
         const auto it=std::find_if(s.pl.begin(),s.pl.end(),[&](const PvpSnapshot::Pl& p){return p.id==id;});
         if(it==s.pl.end() || !it->alive || it->team==flag || it->life<=0)return false;
+    }
+    if(s.mode==PVP_EVOLUTION) {
+        std::string extension;unsigned long long seed=0;
+        if(!(in>>extension>>seed)||extension!="EV"||seed==0||seed>0x7fffffffu)return false;
+        s.evolutionSeed=(unsigned)seed;
+        for(auto& p:s.pl) {
+            auto& e=p.evolution;int until10,at10,heal10;
+            if(!(in>>e.deathsAtStage>>e.combo>>e.event>>e.flags>>until10>>at10>>heal10))return false;
+            if(e.deathsAtStage<0||e.deathsAtStage>PVP_EVOLUTION_COMEBACK_DEATHS||e.combo<0||e.combo>PVP_EVOLUTION_STAGES||
+               e.event<0||e.event>PVP_EVOLUTION_STAGES||e.combo>e.event||e.flags<0||e.flags>(PVP_EVO_BOUNTY|PVP_EVO_FINAL)||
+               until10<0||at10<0||(long long)at10>(long long)t10+1||heal10<0||heal10>500)return false;
+            if((e.combo==0&&until10!=0)||(e.combo>0&&((long long)until10<(long long)t10-1||(long long)until10>(long long)t10+101)))return false;
+            if(!e.event&&(e.flags||at10||heal10))return false;
+            e.comboUntil=until10/10.f;e.eventAt=at10/10.f;e.heal=heal10/10.f;
+        }
     }
     std::string extra; if(in>>extra)return false;
     out = s;
@@ -574,6 +646,9 @@ bool Game::pvpStart(int mode) {
     if (!r || !r->supports(mode)) return false;
     pvpm.pl.clear();
     if(!pvpm.start(*r,mode))return false;
+    // A joining client adopts the host's shuffle in its first PV snapshot.
+    // Seed zero is only this uninitialized local state, never a hosted round.
+    if(net.active()&&!net.isHost())pvpm.evolutionSeed=0;
     // A reliable Train state may precede the first generic PvP snapshot.
     // Preserve that validated dependency while adopting the new match.
     const std::string pendingTrain=net.active()&&!net.isHost()?trainRt.pending:std::string();
@@ -652,6 +727,9 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!kr.valid) return;
     pvpTeamworkMedals(kr.medals);
     const PvpPlayer* k = pvpm.find(killer); const PvpPlayer* v = pvpm.find(victim);
+    // Match rules grant Evolution momentum once, before this authoritative
+    // health message. Replayed kill packets never enter the reward path.
+    if(pvpEvolutionOn()&&kr.credited&&k&&k->alive&&k->health>0)pvpSyncVitals(killer,false);
     int me = pvpLocalId();
     const int event=++pvpKillSeq;
     pvpFeedKill(k ? k->name : std::string("WORLD"), v ? v->name : std::string("PLAYER"), k ? k->team : -1, v ? v->team : -1, head, killer == me && kr.credited, victim == me);

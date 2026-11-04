@@ -57,7 +57,7 @@ void Game::startPvpBots() {
         const int id=20+i;auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
         if(rs.spawn.index<0){pvpm.find(id)->present=false;continue;}
         Enemy e;e.pvpBotId=id;e.pvpBotLife=pvpm.find(id)->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-        e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpEvolutionWeapon(0):weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+        e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
         if(worldWarOn()){e.worldWarFaction=pvpm.find(id)->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
         e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f;
         enemies.push_back(e);auto& w=pvpBotWeapons[id];w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
@@ -70,8 +70,8 @@ void Game::updatePvpBots(float dt) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
-        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpEvolutionWeapon(bot->evolutionStage)){
-            e.operatorWeapon=pvpEvolutionWeapon(bot->evolutionStage);w=WeaponState();
+        if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
+            e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
         }
         const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
@@ -88,6 +88,11 @@ void Game::updatePvpBots(float dt) {
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false;
+        // Bots get the same brief radar information as humans. Between pulses
+        // they resume their ordinary search rather than tracking through walls.
+        if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {
+            if(const auto* leader=pvpm.find(pvpm.evolutionLeader()))if(leader->id!=bot->id){goal=leader->pos;objective=true;}
+        }
         if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
@@ -149,7 +154,7 @@ void Game::updatePvpBots(float dt) {
             e.operatorPitch=std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)));
         }
         w.cooldown=std::max(0.f,w.cooldown-dt);
-        if(w.reloading)reloadAdvance(w,wi,dt);
+        if(w.reloading)reloadAdvance(w,wi,dt/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f));
         e.reaction=std::max(0.f,e.reaction-dt);
         if(def.kind==1){
             if(e.attackT>0){

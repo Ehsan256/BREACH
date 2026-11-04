@@ -246,7 +246,7 @@ void Game::throwPump() {
             if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE&&g.type!=GT_AIR))){reject();continue;}
             if(pvpEvolutionOn()) {
                 const auto* assigned=pvpm.find(p->id);
-                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpEvolutionWeapon(assigned->evolutionStage)!=6){reject();continue;}
+                if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionWeapon(assigned->evolutionStage)!=6){reject();continue;}
             }
             if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG)) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
             if(g.type==GT_AIR&&(g.impact||length(g.vel)>25||!airReserve(ev.sender,g.airLife))){reject();continue;}

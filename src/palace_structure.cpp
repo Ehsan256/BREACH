@@ -98,7 +98,7 @@ bool Game::structureShot(int owner,int life,int request,int index,int weapon,con
     if(held!=weapon||length(origin-eye)>2.5f||dot(normalize(direction),forward)<.92f)return false;
     if(pvpOn()) {
         const auto* p=pvpm.find(owner);if(!p||!p->alive||!p->present||
-            (pvpEvolutionOn()&&pvpEvolutionWeapon(p->evolutionStage)!=weapon)||
+            (pvpEvolutionOn()&&pvpm.evolutionWeapon(p->evolutionStage)!=weapon)||
             (worldWarOn()&&!worldWarCanUseWeapon(weapon,p->team)))return false;
     }
     const auto& def=WEAPONS[weapon];auto& shot=palaceStructures.shooters[owner];
