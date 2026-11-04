@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <chrono>
+#include <memory>
 
 // Real physics/nav/world-ray regression coverage. Run with --palace-test --mute.
 int runWoodenPalaceTests(Game& g) {
@@ -15,6 +16,8 @@ int runWoodenPalaceTests(Game& g) {
     const int oldMap=g.mapIndex,oldMode=g.gameMode;
     const GameState oldState=g.state;
     const PlayerState oldPlayer=g.player;
+    struct ProfileRestore {prog::Profile profile=prog::g_prof;bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;~ProfileRestore(){prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;}} profileRestore;
+    prog::g_profReadOnly=true;
     g.mapIndex=woodenPalaceMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
     const MapDef& d=mapDef(g.mapIndex);
     const PvpRules* rules=pvpRulesForMap(d.id);
@@ -86,8 +89,13 @@ int runWoodenPalaceTests(Game& g) {
     };
     auto crossYard=[&](std::vector<Vec3>& route,int fromTeam,int stairs) {
         const float s=WoodenPalace::side(fromTeam),z=stairs?30.f:-30.f;
-        route.push_back({s*47.f,0,z});route.push_back({s*38.f,0,z});
-        route.push_back({-s*38.f,0,z});route.push_back({-s*47.f,0,z});
+        route.push_back({s*47.f,0,z});
+        for(float x:{-38.f,-24.f,-20.f,0.f,20.f,24.f,38.f}) {
+            const float worldX=-s*x,laneSide=z>0?1.f:-1.f;
+            const float bend=(std::fabs(x)==24.f||std::fabs(x)==20.f)?(worldX<0?laneSide:-laneSide)*1.8f:0.f;
+            route.push_back({worldX,0,z+bend});
+        }
+        route.push_back({-s*47.f,0,z});
     };
     int routeLegs=0,failedLegs=0,completeRoutes=0;
     auto walkSegment=[&](Vec3& position,const Vec3& goal) {
@@ -143,6 +151,74 @@ int runWoodenPalaceTests(Game& g) {
     logLine("[palace-test] connected objective routes=%d/6 legs=%d failedLegs=%d (direct capped searches above are diagnostic)",
         completeRoutes,routeLegs,failedLegs);
     check("six complete connected routes reach own/enemy flags and return through real stair galleries",completeRoutes==6&&failedLegs==0);
+
+    auto playerRoute=[&](const Vec3& from,const std::vector<Vec3>& goals) {
+        g.player=PlayerState();g.player.pos=from;g.player.onGround=true;g.state=ST_PLAY;g.clearGameplayInput();g.mouseDX=g.mouseDY=0;
+        bool good=true;
+        for(const Vec3& goal:goals) {
+            bool reached=false;g.keys[g_set.key[ACT_FORWARD]]=true;
+            for(int tick=0;tick<1400;tick++) {
+                Vec3 delta=goal-g.player.pos;g.player.yaw=std::atan2(-delta.x,-delta.z);g.updatePlayer(1.f/60.f);
+                Vec3 flatDelta=goal-g.player.pos;flatDelta.y=0;
+                if(length(flatDelta)<.16f){reached=true;break;}
+                if(std::fabs(g.player.pos.y)>.12f||g.player.crouched){good=false;break;}
+            }
+            g.keys[g_set.key[ACT_FORWARD]]=false;
+            if(!reached||!good){logLine("[palace-test] tunnel player route blocked at(%.2f,%.2f,%.2f), goal(%.2f,%.2f,%.2f)",g.player.pos.x,g.player.pos.y,g.player.pos.z,goal.x,goal.y,goal.z);good=false;break;}
+        }
+        g.clearGameplayInput();return good&&g.player.onGround;
+    };
+    bool tunnelWalks=true;
+    for(int side=0;side<2;side++)for(int lane=0;lane<2;lane++) {
+        std::vector<Vec3> route;crossYard(route,side,lane);
+        tunnelWalks=playerRoute({WoodenPalace::side(side)*48.f,0,lane?30.f:-30.f},route)&&tunnelWalks;
+    }
+    check("both teams walk both entire covered lanes around alternating baffles using updatePlayer",tunnelWalks);
+    bool crossLink=true;
+    for(int direction:{-1,1}) {
+        std::vector<Vec3> route;for(float z:{-30.f,-20.f,-7.f,0.f,7.f,20.f,30.f})route.push_back({0,0,direction*z});
+        crossLink=playerRoute({0,0,direction*-31.f},route)&&crossLink;
+    }
+    check("covered cross-link and central cistern remain walkable in both directions",crossLink);
+    bool exits=true;
+    for(int lane:{-1,1})for(int side:{-1,1}) {
+        const Vec3 inside(side*10.f,0,lane*30.f),outside(side*10.f,0,lane*42.f);
+        exits=playerRoute(inside,{{side*10.f,0,lane*35.f},outside})&&exits;
+        exits=playerRoute(outside,{{side*10.f,0,lane*35.f},inside})&&exits;
+        exits=reach(inside,outside)&&exits;
+    }
+    check("all four sheltered sallyports have standing walk and navigation access in both directions",exits);
+    bool clearance=true;
+    for(int lane:{-1,1})for(int baffle:{-1,1})for(float offset:{-1.1f,0.f,1.1f}) {
+        const Vec3 p(baffle*22.f,0,lane*(30.f-baffle*1.8f)+offset);
+        clearance=clearance&&!g.circleBlocked(p.x,p.z,0,.34f,1.8f,.5f);
+    }
+    check("all four baffle gaps preserve the same generous standing clearance",clearance);
+    bool covered=true;
+    std::vector<Vec3> shelterSamples={{0,0,0},{0,0,-16},{0,0,16},{-10,0,-38},{10,0,-38},{-10,0,38},{10,0,38}};
+    for(int lane:{-1,1})for(float x:{-38.f,-30.f,-12.f,0.f,12.f,30.f,38.f})for(float dz:{-2.4f,0.f,2.4f})shelterSamples.push_back({x,0,lane*30.f+dz});
+    for(const auto& p:shelterSamples) {
+        float hit=0;Vec3 normal;AirStrike marker;marker.pos=p;
+        covered=covered&&g.rayWorld(p+Vec3(0,1.8f,0),{0,1,0},6,hit,normal)&&normal.y<-.5f&&hit>1.2f&&hit<3.f&&!g.airExposed(marker,p);
+    }
+    check("corridor vaults cross-link cistern and sallyports provide real overhead air-support cover",covered);
+    bool baffled=true;
+    for(float z:{-30.f,30.f}) {
+        const Vec3 a(-38,1.6f,z),b(38,1.6f,z);float hit;Vec3 normal;
+        baffled=baffled&&!g.lineOfSight(a,b)&&g.rayWorld(a,{1,0,0},76,hit,normal)&&hit<76;
+    }
+    float wallHit=0;Vec3 wallNormal;
+    check("solid tunnel walls and baffles block both vision and bullet rays",baffled&&!g.lineOfSight({0,1.6f,16},{10,1.6f,16})&&g.rayWorld({0,1.6f,16},{1,0,0},10,wallHit,wallNormal)&&wallHit<6);
+    bool chamberSealed=true;
+    for(int side:{-1,1})for(int end:{-1,1}) {
+        const Vec3 inside(side*5.3f,3.55f,end*6.f),outside(side*5.3f,3.55f,end*10.f);
+        float hit=0;Vec3 normal;
+        chamberSealed=chamberSealed&&!g.lineOfSight(inside,outside)&&g.rayWorld(inside,{0,0,(float)end},4,hit,normal);
+    }
+    check("cistern shoulders seal raised sight and bullet rays below the curved roof",chamberSealed);
+    g.player=PlayerState();g.player.pos={0,0,16};g.player.onGround=true;g.player.yaw=-PI*.5f;g.clearGameplayInput();g.keys[g_set.key[ACT_FORWARD]]=true;
+    for(int tick=0;tick<180;tick++)g.updatePlayer(1.f/60.f);g.clearGameplayInput();
+    check("a standing player cannot walk through a cross-link masonry side wall",g.player.pos.x>2&&g.player.pos.x<4.1f&&std::fabs(g.player.pos.z-16)<.2f);
 
     int walkFailures=0,headFailures=0,navFailures=0;
     const auto stairs=g_stairRecs;
@@ -206,6 +282,62 @@ int runWoodenPalaceTests(Game& g) {
         for(const Vec3& p:d.teamB)anchors=anchors&&length(p-h.pos)>7.f;
     }
     check("all 28 hazard anchors are on optional routes, clear of geometry and spawn rooms",anchors);
+
+    // Use an isolated real Game for damage and bot traversal. This exercises
+    // the production health/AI paths without changing the runner's live match.
+    prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    auto fixture=std::make_unique<Game>();Game& arena=*fixture;
+    arena.mapIndex=woodenPalaceMapId();arena.gameMode=MODE_PRACTICE;arena.buildLevel();arena.resetGame();arena.state=ST_PLAY;arena.hostilesEnabled=false;arena.demo=false;arena.clearGameplayInput();
+    const bool combatStarted=arena.pvpStart(PVP_TDM);check("covered-route combat fixture starts ordinary PvP on the real palace",combatStarted);
+    if(combatStarted) {
+        const int owner=arena.pvpLocalId(),otherTeam=1-arena.pvpm.find(owner)->team;
+        auto& target=arena.pvpm.addPlayer(80,otherTeam,"TUNNEL TARGET");target.life=1;target.alive=true;target.health=100;target.armor=0;target.protectUntil=0;
+        bool ordinarySafe=true,gunshipSafe=true;int strikeId=9000;
+        for(const Vec3& feet:std::vector<Vec3>{{-12,0,-30},{12,0,30},{0,0,16},{0,0,0},{-10,0,-38},{10,0,38}}) {
+            target.pos=feet;target.health=100;target.armor=0;target.alive=true;target.protectUntil=0;
+            AirStrike impact;impact.id=++strikeId;impact.owner=owner;impact.team=1-otherTeam;impact.life=arena.airLife(owner);impact.pos=feet;
+            arena.airDamage(impact);ordinarySafe=ordinarySafe&&target.health==100&&target.alive;
+            impact.id=++strikeId;impact.gunship=true;impact.hit.clear();arena.airDamage(impact);gunshipSafe=gunshipSafe&&target.health==100&&target.alive;
+        }
+        check("ordinary air-support damage cannot penetrate any covered tunnel section",ordinarySafe);
+        check("lethal C130 damage cannot penetrate vaults cross-link cistern or sallyport roofs",gunshipSafe);
+        target.pos={20,0,0};target.health=100;target.armor=0;target.alive=true;target.protectUntil=0;
+        AirStrike exposed;exposed.id=++strikeId;exposed.owner=owner;exposed.team=1-otherTeam;exposed.life=arena.airLife(owner);exposed.pos=target.pos;
+        const bool open=arena.airExposed(exposed,target.pos);arena.airDamage(exposed);
+        check("remaining open courtyard still exposes players to ordinary air-support damage",open&&target.health>0&&target.health<10);
+        target.health=100;target.alive=true;target.life++;exposed.id=++strikeId;exposed.gunship=true;exposed.hit.clear();arena.airDamage(exposed);
+        const int deaths=target.deaths;
+        check("C130 remains lethal in the uncovered courtyard",!target.alive&&target.health==0&&deaths>0);
+        arena.airDamage(exposed);check("repeated C130 callback does not repeat the exposed player's death",target.deaths==deaths);
+    }
+    bool botsCross=true,botsCovered=true;int completedBotRoutes=0;
+    for(int team=0;team<2;team++)for(int lane=0;lane<2;lane++) {
+        arena.pvpStop();arena.net.setPreferredTeam(lane?team:1-team);arena.state=ST_PLAY;arena.clearGameplayInput();
+        if(!arena.pvpStart(PVP_CASTEL)){botsCross=false;continue;}
+        arena.pvpBotCount=2;arena.startPvpBots();const int id=20+lane,unused=21-lane;
+        arena.pvpm.removePlayer(unused);arena.enemies.erase(std::remove_if(arena.enemies.begin(),arena.enemies.end(),[&](const Enemy& e){return e.pvpBotId==unused;}),arena.enemies.end());
+        auto* local=arena.pvpm.find(arena.pvpLocalId());local->alive=false;local->health=0;local->respawnAt=-1;
+        auto* participant=arena.pvpm.find(id);auto entity=std::find_if(arena.enemies.begin(),arena.enemies.end(),[&](const Enemy& e){return e.pvpBotId==id;});
+        if(!participant||entity==arena.enemies.end()){botsCross=false;continue;}
+        const float side=WoodenPalace::side(team),z=lane?30.f:-30.f;
+        entity->pos={side*48.f,0,z};entity->path.clear();entity->pathIdx=0;entity->pathGoal=entity->pos;entity->vel={};participant->pos=entity->pos;participant->protectUntil=0;
+        bool reached=false,stayedCovered=true,passedCenter=false;
+        for(int tick=0;tick<2400;tick++) {
+            arena.gameTime+=.05f;arena.pvpm.t+=.05f;arena.updatePvpBots(.05f);
+            const Vec3 p=entity->pos;
+            if(std::fabs(p.x)<40) {
+                float hit=0;Vec3 normal;passedCenter=passedCenter||std::fabs(p.x)<2;
+                stayedCovered=stayedCovered&&std::fabs(p.y)<.2f&&arena.rayWorld(p+Vec3(0,1.8f,0),{0,1,0},6,hit,normal)&&normal.y<-.5f;
+            }
+            if(p.x*-side>46.f){reached=true;break;}
+        }
+        if(reached&&passedCenter)++completedBotRoutes;
+        else logLine("[palace-test] covered bot route team=%d lane=%d stopped at(%.2f,%.2f,%.2f), goal(%.2f,%.2f,%.2f)",team,lane,entity->pos.x,entity->pos.y,entity->pos.z,entity->pathGoal.x,entity->pathGoal.y,entity->pathGoal.z);
+        botsCross=botsCross&&reached&&passedCenter;botsCovered=botsCovered&&stayedCovered;
+    }
+    check("real Castel bots traverse both protected lanes from both castles without doorway oscillation",botsCross&&completedBotRoutes==4);
+    check("Castel bot crossings remain beneath real roofs throughout the courtyard",botsCovered);
+    arena.pvpStop();
     logLine("[palace-test] %d passed, %d failed, stairs walk=%d headroom=%d nav=%d windows=%d",
         passed,failed,walkFailures,headFailures,navFailures,blockedWindows);
     std::memset(g.keys,0,sizeof(g.keys));g.player=oldPlayer;g.state=oldState;g.gameMode=oldMode;

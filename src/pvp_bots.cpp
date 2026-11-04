@@ -20,6 +20,24 @@ Vec3 castleRoute(const Vec3& from,const Vec3& destination,int id) {
         int below=clampInt((int)std::ceil((from.y-.15f)/WoodenPalace::floorHeight)-1,0,2);
         return {WoodenPalace::side(home)*(WoodenPalace::stairFootX+1.8f),below*WoodenPalace::floorHeight,z};
     }
+    if(target>=0 && from.y<1.4f && from.x*WoodenPalace::side(target)<46.f &&
+       (home!=target || destination.y>from.y+.8f)) {
+        // Use the covered courtyard lane assigned to this bot. Each successive
+        // X coordinate advances toward the destination; stopping just short of
+        // a waypoint cannot make the next update select the previous doorway.
+        // Keep routing until well beyond the facade's insideCastle boundary,
+        // so capsule motion across that boundary never alternates yard/stairs.
+        const float toward=WoodenPalace::side(target),laneSide=z>0?1.f:-1.f;
+        const float progress=from.x*toward;
+        const float xs[]={-47.f,-38.f,-24.f,-20.f,0.f,20.f,24.f,38.f,47.f};
+        for(int step=0;step<9;step++) {
+            const float x=xs[toward>0?step:8-step];
+            if(x*toward<=progress+1.05f)continue;
+            const float offset=(std::fabs(x)==24.f||std::fabs(x)==20.f)?(x<0?laneSide:-laneSide)*1.8f:0.f;
+            return {x,0,z+offset};
+        }
+        return {toward*47.f,0,z};
+    }
     if(target>=0 && home!=target)return {WoodenPalace::side(target)*47.f,0,z};
     if(target>=0 && from.y<destination.y-.8f) {
         int above=clampInt((int)std::floor((from.y+.15f)/WoodenPalace::floorHeight)+1,1,3);

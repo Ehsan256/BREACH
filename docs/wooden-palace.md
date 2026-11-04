@@ -4,6 +4,14 @@ Wooden Palace is a 208 by 156 metre arena with two opposing timber-and-stone cas
 
 Choose **Castel** on the main menu for an offline setup, or select Wooden Palace and Castel in the multiplayer host setup. Choose Blue or Red before deployment. The existing LAN browser advertises Castel matches.
 
+## Covered courtyard routes
+
+Two stone service tunnels connect the opposing ground-floor castle doors beside the north and south stair routes. Their vaulted ceilings shelter players from overhead sniper fire and air support. Staggered stone partitions break the end-to-end sightline while leaving wide passing spaces for advancing players and flag carriers.
+
+A covered central passage joins both tunnels through a cistern chamber. Four roofed sallyports lead back into the outer gardens, and the chamber has two side doors into the courtyard. Players can switch crossings or flank a defended entrance without committing to one long corridor. Blue and Red have matching geometry and travel distances; Castel bots use the covered crossings too.
+
+The tunnel masonry is permanent structural cover, like the existing stairs and floor decks. Castle timber remains destructible, and the open gardens remain vulnerable to aircraft. Tunnel mouths and side exits still require attention to enemy fire. Both peers must use this updated map build for LAN play.
+
 ## Flag rules
 
 - Take the enemy flag from its fourth-floor stand, then carry it back to your own fourth-floor stand. The first successful return wins the match for your team.
@@ -69,3 +77,15 @@ The full `--alltests` run passed all 33 suites (`palace-delivery-alltests.log`).
 Eleven native OpenGL scenes were captured and inspected on a private inactive Windows desktop: intact/breached walls, intact/shotgun doors, intact/rifle cover, intact/breached roofs, sheltered/exposed interiors, and extensive castle damage. The final executable's door and cover scenes were checked again after volley-order changes. The helper records each capture's binary hash, arguments and result in `build_palace_capture/structure-after-captures.json`. Floating fragments between adjoining roof holes were removed; surviving splinters attach to intact timber.
 
 These are authored breakable sections, not arbitrary destruction of every surface: floors, stairways, spawn sanctuaries and flag platforms remain structural. Human-only matches do not rebuild AI navigation. With bots or enemies present, ground-route changes trigger a batched navigation refresh (roughly 110–125 ms in isolated checks), which can briefly hitch; ordinary roof-only damage avoids that work. Earlier full runs also reproduced the existing intermittent Zombie T46 timing failure; its threshold was not changed, and the final full run passed. Captures use fixed simulation steps and do not establish stable frame rates. Separate-PC LAN testing remains outstanding.
+
+## Covered-route validation — 2026-11-04
+
+The review executable is `build_castel_tunnels_review/Breach.exe`. The final Windows build passed all **35 suites**, with **3,574 logged passing checks and zero failures** in `tunnels-release-alltests.log`. Palace coverage now contains 29 checks: both standing-player crossings from both teams, all four sallyports, the cistern cross-link, four real bot crossings, solid roof/wall protection, exposed-yard damage, and six complete flag journeys spanning 138 navigation legs. All 12 stair flights, 42 sniper apertures, hazard anchors and team spawns remain valid. Ordinary support and lethal C130 damage spare covered targets while still harming exposed targets.
+
+Castel UDP coverage has 24 checks, including a late peer sharing the new collision map and a single C130 blast killing the exposed host while sparing the remote tunnel occupant. Focused destruction, hazards, ordinary PvP, air support and C130 network suites also passed. These are actual loopback UDP sessions on one PC; a human match across separate PCs remains untested.
+
+The initial combined run exposed an unseeded random-shotgun fixture: its follow-up pellets could all miss the narrow target after earlier tests consumed random values. The structural test now uses the same seeded stream standalone and in the full suite, retaining real spread, ammo consumption and damage. Earlier Zombie T44/T46 freeze/timing failures were reproduced with the unchanged pre-tunnel build (`d373257`); the final full run passed without changing those tests or their thresholds.
+
+`tools/capture-tunnels.ps1` captures the actual renderer on a private inactive desktop and records standing clearance, floor support, overhead collision, binary hash and screenshot results. The first junction view exposed sky seams above the cistern shoulders; extending the end walls into the roof closed those seams, with a new raised-ray regression check. Capture timings use fixed simulation steps and are not frame-rate measurements.
+
+All five final views (overview, entry, interior, junction and exit) were captured and inspected with the delivered binary. The sealed junction and all standing/support/roof checks passed. Results and SHA256 provenance are recorded in `build_castel_tunnels_capture/tunnels-after-captures.json`.

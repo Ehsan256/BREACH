@@ -89,5 +89,32 @@ int runCastelNetTests(Game&) {
     check("restarted remote player can begin a fresh flag run",h.pvpm.castleCarrier[0]==cid);
     c.pvpStop();c.net.leave();drain(500);advance(.3f);
     check("disconnect returns carried flag for remaining host and observer",!h.pvpm.find(cid)&&h.pvpm.castleCarrier[0]<0&&o.pvpm.castleCarrier[0]<0&&!h.pvpm.over);
+    // The same blast must spare a remote tunnel occupant while killing an
+    // exposed player nearby. Use real map collision, authoritative area damage
+    // and the normal UDP health/death messages, including friendly C130 fire.
+    advance(2.2f);
+    const int oid=o.net.myId();
+    place(h,{8,0,16});place(o,{0,0,16});
+    h.pvpm.find(hid)->protectUntil=0;h.pvpm.find(oid)->protectUntil=0;
+    bool sameShelter=true;
+    for(Game* peer:{&h,&o}) {
+        float hit=0;Vec3 normal;
+        sameShelter&=peer->rayWorld({0,1.75f,16},{0,1,0},160,hit,normal)&&
+            !peer->rayWorld({8,1.75f,16},{0,1,0},160,hit,normal)&&
+            !peer->circleBlocked(0,16,0,.34f,1.8f,.5f);
+    }
+    check("host and late peer share walkable tunnel cover and exposed yard collision",sameShelter);
+    AirStrike tunnelStrike;tunnelStrike.id=810001;tunnelStrike.owner=hid;tunnelStrike.team=0;
+    tunnelStrike.life=h.airLife(hid);tunnelStrike.name=h.playerName;tunnelStrike.gunship=true;
+    AirBomb tunnelBomb;tunnelBomb.valid=true;tunnelBomb.impact={7,0,16};
+    const float protectedHealth=h.pvpm.find(oid)->health;
+    h.airDamage(tunnelStrike,&tunnelBomb);drain(350);
+    check("C130 kills exposed host but remote tunnel occupant retains health across UDP",
+        !h.pvpm.find(hid)->alive&&h.state==ST_DEAD&&o.pvpm.find(hid)&&!o.pvpm.find(hid)->alive&&
+        h.pvpm.find(oid)->alive&&h.pvpm.find(oid)->health==protectedHealth&&
+        o.player.health==protectedHealth&&o.state==ST_PLAY);
+    h.airDamage(tunnelStrike,&tunnelBomb);drain(150);
+    check("repeated blast cannot damage sheltered life or duplicate exposed-life hit",
+        tunnelStrike.hit.size()==1&&h.pvpm.find(oid)->health==protectedHealth&&o.player.health==protectedHealth);
     cleanup();logLine("[castelnet] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

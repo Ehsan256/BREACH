@@ -13,6 +13,9 @@ int nearestPart(int kind,Vec3 point) {
 }
 int runPalaceStructureTests(Game& g) {
     int passed=0,failed=0;auto check=[&](const char* text,bool ok){(ok?passed:failed)++;logLine("[structure-test] %s %s",ok?"PASS":"FAIL",text);};
+    // Pellet spread shares the gameplay RNG with AI and effects. Start from
+    // the same stream standalone and after the other suites in --alltests.
+    rnd01Seed(0);
     const auto saved=prog::g_prof;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;
     g.net.leave();g.pvpStop();g.mapIndex=woodenPalaceMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;
     g.hostilesEnabled=false;g.enemies.clear();g.clearGameplayInput();g.mute=true;g.pvpBotCount=0;
@@ -41,7 +44,8 @@ int runPalaceStructureTests(Game& g) {
     Enemy body;body.pvpBotId=20;body.pvpBotLife=1;body.netId=20;body.pos=sheltered.pos;body.alive=body.passive=true;body.health=body.maxHealth=100;g.enemies.push_back(body);
     aim(5,{57,0,-12.5f},defs[door].center);g.tryFire();
     check("one shotgun volley breaches cover without sending later pellets through it",g.palaceStructures.items[door].stage==2&&g.pvpm.find(20)->health==100);
-    g.gameTime+=1;aim(5,{57,0,-12.5f},{65,1.5f,-12.5f});g.tryFire();
+    g.gameTime+=1;aim(5,{57,0,-12.5f},{65,1.5f,-12.5f});const int followupShells=g.weapons[5].mag;g.tryFire();
+    if(g.pvpm.find(20)->health>=100)logLine("[structure-test] follow-up volley diagnostic: shells spent=%d health=%.2f door stage=%d",followupShells-g.weapons[5].mag,g.pvpm.find(20)->health,g.palaceStructures.items[door].stage);
     check("the following shotgun volley can hit through the open doorway",g.pvpm.find(20)->health<100);
     fresh();aim(0,{45.1f,0,18},defs[cover].center);
     for(int n=0;n<4&&g.palaceStructures.items[cover].stage<2;n++){g.gameTime+=.25f;aim(0,{45.1f,0,18},defs[cover].center);g.tryFire();}

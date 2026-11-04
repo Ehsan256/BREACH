@@ -166,24 +166,211 @@ void interior(LevelKit& k,int team) {
     }
 }
 
+// Protected courtyard routes use shallow masonry barrel vaults. Their flat
+// upper coping remains below first-floor windows; the curved soffit gives the
+// player a recognizable covered passage instead of a box with a low ceiling.
+void serviceVaultUv(LevelKit& k,size_t first,bool alongX,float fixed,float half,float scale) {
+    auto& vertices=k.mb[MAT_CONCRETE].vertices;
+    for(size_t i=first;i<vertices.size();i++) {
+        auto& v=vertices[i];const Vec3& p=v.pos;const Vec3& n=v.normal;
+        if(n.y<-.001f) {
+            const float across=alongX?fixed-p.z:p.x-fixed;
+            v.uv={half*std::asin(clampf(across/half,-1.f,1.f))/scale,(alongX?p.x:p.z)/scale};
+        } else v.uv=std::fabs(n.y)>.5f?Vec2(p.x/scale,-p.z/scale):
+            std::fabs(n.z)>.5f?Vec2((n.z>0?p.x:-p.x)/scale,p.y/scale):Vec2((n.x>0?-p.z:p.z)/scale,p.y/scale);
+    }
+}
+
+void serviceVault(LevelKit& k,bool alongX,float fixed,float a,float b,float half,float rise,float top) {
+    const float center=(a+b)*.5f;
+    const Mat4 frame=matTY(alongX?Vec3(center,0,fixed):Vec3(fixed,0,center),alongX?PI*.5f:0.f);
+    const int slices=64;
+    for(int i=0;i<slices;i++) {
+        const float t0=-PI*.5f+PI*i/slices,t1=-PI*.5f+PI*(i+1)/slices;
+        const float q0=half*std::sin(t0),q1=half*std::sin(t1);
+        const float y0=3.3f+rise*std::cos(t0),y1=3.3f+rise*std::cos(t1);
+        const size_t first=k.mb[MAT_CONCRETE].vertices.size();
+        k.prism(MAT_CONCRETE,frame,{{q0,y0},{q1,y1},{q1,top},{q0,top}},b-a,stone*.92f,1.7f);
+        // A prism normally restarts its texture on every strip. Use one shared
+        // arch coordinate and world-length coordinate for continuous masonry.
+        serviceVaultUv(k,first,alongX,fixed,half,1.7f);
+        // A 64-strip conservative hull follows the visible arch to within 5cm.
+        // Both overhead strike rays and ordinary bullets meet actual masonry.
+        Vec3 p0=frame.transformPoint({q0,std::min(y0,y1),-(b-a)*.5f});
+        Vec3 p1=frame.transformPoint({q1,top,(b-a)*.5f});
+        k.col.push_back({minv(p0,p1),maxv(p0,p1),MAT_CONCRETE});
+    }
+    // A half-metre shoulder joins the wall to the curved shell without cracks.
+    for(int edge:{-1,1}) {
+        Vec3 p=alongX?Vec3(center,(3.3f+top)*.5f,fixed+edge*(half+.25f)):
+            Vec3(fixed+edge*(half+.25f),(3.3f+top)*.5f,center);
+        k.box(MAT_CONCRETE,p,alongX?Vec3(b-a,top-3.3f,.5f):Vec3(.5f,top-3.3f,b-a),stone,true,1.8f);
+    }
+}
+
+void serviceRib(LevelKit& k,bool alongX,float fixed,float at,float half,float rise) {
+    const Mat4 frame=matTY(alongX?Vec3(at,0,fixed):Vec3(fixed,0,at),alongX?PI*.5f:0.f);
+    // Shallow voussoirs sit on the soffit, inside the same conservative roof
+    // collision. Their contrast and mortar joints outline the vault rhythm.
+    for(int i=0;i<20;i++) {
+        const float a0=-PI*.5f+PI*i/20.f,a1=-PI*.5f+PI*(i+1)/20.f;
+        const float q0=half*std::sin(a0),q1=half*std::sin(a1);
+        const float y0=std::max(3.3f,3.3f+rise*std::cos(a0)-.012f);
+        const float y1=std::max(3.3f,3.3f+rise*std::cos(a1)-.012f);
+        const size_t first=k.mb[MAT_CONCRETE].vertices.size();
+        k.prism(MAT_CONCRETE,frame,{{q0,y0},{q1,y1},{q1,y1+.11f},{q0,y0+.11f}},.29f,
+            plaster*(i%2?.85f:.92f),.8f);
+        serviceVaultUv(k,first,alongX,fixed,half,.8f);
+    }
+}
+
+void serviceLantern(LevelKit& k,Vec3 p,float anchorY=4.35f) {
+    const Vec3 warm(1.f,.69f,.35f);
+    k.box(MAT_METAL,p+Vec3(0,.26f,0),{.34f,.10f,.34f},iron,false,.5f);
+    k.box(MAT_METAL,p-Vec3(0,.25f,0),{.30f,.08f,.30f},iron,false,.5f);
+    k.box(MAT_WHITE,p,{.22f,.39f,.22f},warm*2.4f,false,.6f);
+    for(int x:{-1,1})for(int z:{-1,1})
+        k.tube(MAT_METAL,p+Vec3(x*.13f,-.25f,z*.13f),p+Vec3(x*.13f,.26f,z*.13f),.017f,iron,false,5);
+    k.tube(MAT_METAL,p+Vec3(0,.3f,0),{p.x,anchorY,p.z},.035f,iron,false,6);
+    k.lamps.push_back({p,warm*.82f});
+    k.glowPool({p.x,.025f,p.z},3.2f,warm*.16f,16);
+    k.glowHalo(p,.30f,warm*.16f);
+}
+
+void serviceGrate(LevelKit& k,Vec3 p,bool alongX,float width,float length) {
+    k.box(MAT_METAL,p,alongX?Vec3(length,.018f,width):Vec3(width,.018f,length),iron*.55f,false,.6f);
+    const int count=std::max(2,(int)(length/.19f));
+    for(int i=0;i<count;i++) {
+        const float v=-length*.5f+(i+.5f)*length/count;
+        Vec3 q=p+(alongX?Vec3(v,.013f,0):Vec3(0,.013f,v));
+        k.box(MAT_METAL,q,alongX?Vec3(.045f,.018f,width):Vec3(width,.018f,.045f),iron*1.5f,false,.5f);
+    }
+}
+
+void coveredCourtyard(LevelKit& k) {
+    constexpr float end=42.35f,half=3.6f,wall=3.85f;
+    // Both long routes are mirror images, including cover and side exits.
+    for(int route:{-1,1}) {
+        const float z=route*30.f;
+        // Castle floors begin at x=+/-42; meet them instead of laying a second
+        // coplanar surface over their entry strips.
+        k.box(MAT_CONCRETE,{0,-.12f,z},{84.f,.24f,8.2f},stone*.86f,true,1.9f);
+        for(int edge:{-1,1}) {
+            std::vector<Opening> exits;
+            if(edge==route)exits={{-11.8f,-8.2f,0,3.3f},{8.2f,11.8f,0,3.3f}};
+            else exits={{-4.f,4.f,0,3.3f}};
+            k.wall(MAT_CONCRETE,true,z+edge*wall,-end,end,.5f,0,3.3f,stone,exits,1.9f,false);
+            // The continuous coping and recessed lower course articulate the
+            // masonry without adding protrusions in a doorway or flank route.
+            for(float y:{.18f,1.10f,2.15f}) {
+                const float visible=z+edge*3.593f;
+                float cursor=-end;
+                for(const Opening& o:exits) {
+                    if(o.a>cursor)k.box(MAT_CONCRETE,{(cursor+o.a)*.5f,y,visible},{o.a-cursor,.035f,.025f},stone*.74f,false,1.f);
+                    cursor=o.b;
+                }
+                if(cursor<end)k.box(MAT_CONCRETE,{(cursor+end)*.5f,y,visible},{end-cursor,.035f,.025f},stone*.74f,false,1.f);
+            }
+        }
+        serviceVault(k,true,z,-end,end,half,.85f,4.4f);
+        for(float x:{-38.f,-30.f,-14.f,0.f,14.f,30.f,38.f})serviceRib(k,true,z,x,half,.85f);
+        // Each baffle reaches just across the old centerline. The opposite side
+        // retains a 3.45m clear gap, so squads can pass without a jump or squeeze.
+        for(int side:{-1,1}) {
+            const float x=side*22.f,offset=side*route*1.725f;
+            k.box(MAT_CONCRETE,{x,1.65f,z+offset},{.65f,3.3f,3.75f},stone*.94f,true,1.6f);
+            k.box(MAT_CONCRETE,{x,3.31f,z+offset},{.75f,.06f,3.85f},plaster*.86f,false,1.f);
+            k.box(MAT_WHITE,{x-side*.335f,1.65f,z+offset},{.018f,.16f,2.6f},(side<0?blue:red)*.68f,false,1.f);
+        }
+        for(float x:{-34.f,-14.f,14.f,34.f}) {
+            serviceLantern(k,{x,2.65f,z-route*3.35f});
+            const Vec3 herald=x<0?blue:red;
+            // Inlaid route markers are flush with the floor and remain useful
+            // after a player turns around while carrying the enemy flag.
+            for(float dx:{-.42f,0.f,.42f})
+                k.box(MAT_WHITE,{x+dx,.018f,z+route*2.8f},{.17f,.016f,.7f},herald*.68f,false,.6f);
+        }
+        for(float x:{-37.f,-6.f,6.f,37.f})serviceGrate(k,{x,.015f,z},false,1.2f,5.4f);
+
+        for(float x:{-10.f,10.f}) {
+            // The main shell already roofs/floors the threshold through34.1m.
+            const float a=route>0?34.1f:-40.5f,b=route>0?40.5f:-34.1f;
+            k.box(MAT_CONCRETE,{x,-.12f,(a+b)*.5f},{4.6f,.24f,b-a},stone*.86f,true,1.6f);
+            for(int edge:{-1,1})k.box(MAT_CONCRETE,{x+edge*2.05f,1.65f,(a+b)*.5f},
+                {.5f,3.3f,b-a},stone,true,1.7f);
+            serviceVault(k,false,x,a,b,1.8f,.45f,4.1f);
+            serviceRib(k,false,x,route*39.5f,1.8f,.45f);
+            serviceLantern(k,{x,2.7f,route*39.f},3.95f);
+            serviceGrate(k,{x,.015f,route*40.1f},true,.6f,3.2f);
+            for(int edge:{-1,1})k.box(MAT_CONCRETE,{x+edge*2.07f,1.7f,route*40.3f},
+                {.58f,3.4f,.36f},plaster*.82f,true,1.f);
+        }
+    }
+
+    // A broad covered cross-link lets attackers switch lanes out of sight of
+    // the opposing sniper galleries. Its center expands into a dry cistern hall.
+    for(int endSign:{-1,1}) {
+        // Join the lane and chamber envelopes edge-to-edge. The union is the
+        // same covered route, with no coincident floor or flat roof-cap faces.
+        const float a=endSign<0?-25.9f:7.5f,b=endSign<0?-7.5f:25.9f;
+        k.box(MAT_CONCRETE,{0,-.12f,(a+b)*.5f},{9.f,.24f,b-a},stone*.86f,true,1.8f);
+        for(int edge:{-1,1})k.box(MAT_CONCRETE,{edge*4.25f,1.65f,(a+b)*.5f},{.5f,3.3f,b-a},stone,true,1.9f);
+        serviceVault(k,false,0,a,b,4.f,.85f,4.4f);
+    }
+    for(float z:{-23.f,-15.f,15.f,23.f}) {
+        serviceRib(k,false,0,z,4.f,.85f);
+        for(int edge:{-1,1})serviceLantern(k,{edge*3.72f,2.65f,z});
+    }
+    k.box(MAT_CONCRETE,{0,-.14f,0},{15.f,.28f,15.f},stone*.85f,true,1.8f);
+    for(int edge:{-1,1}) {
+        // These are end walls across the barrel vault, so their solid shoulders
+        // must meet the crown as well as the springline. Stop inside the roof
+        // cap to close sky gaps without a coplanar top surface; retain the full
+        // 8m-wide, 3.3m-high doorway and all existing walking routes.
+        k.wall(MAT_CONCRETE,true,edge*7.25f,-7.5f,7.5f,.5f,0,4.38f,stone,
+            {{-4.f,4.f,0,3.3f}},1.8f,false);
+        k.wall(MAT_CONCRETE,false,edge*7.25f,-7.f,7.f,.5f,0,3.3f,stone,
+            {{-1.9f,1.9f,0,3.3f}},1.8f,false);
+    }
+    serviceVault(k,false,0,-7.5f,7.5f,7.f,.85f,4.4f);
+    for(float z:{-5.3f,0.f,5.3f})serviceRib(k,false,0,z,7.f,.85f);
+    for(int side:{-1,1})for(int end:{-1,1}) {
+        serviceLantern(k,{side*5.6f,2.65f,end*5.6f});
+        // Small dry cistern recesses flank a completely clear central crossing.
+        k.box(MAT_CONCRETE,{side*6.25f,.36f,end*4.65f},{1.15f,.72f,2.2f},plaster*.76f,true,1.f);
+        serviceGrate(k,{side*6.25f,.73f,end*4.65f},false,.86f,1.8f);
+    }
+    serviceGrate(k,{0,.015f,0},true,2.1f,3.5f);
+    // The old fountain's low ornament now sits above the hall. Its highest point
+    // is 4.95m, below every first-floor firing window (sill6.05m).
+    k.cyl(MAT_CONCRETE,{0,4.4f,0},3.3f,.20f,stone,true,12,1.6f);
+    k.cyl(MAT_CONCRETE,{0,4.6f,0},2.4f,.18f,plaster,true,12,1.3f);
+    k.cyl(MAT_CONCRETE,{0,4.78f,0},.65f,.17f,stone,true,12,1.f);
+}
+
 void courtyard(LevelKit& k) {
     k.box(MAT_GROUND,{0,-.46f,0},{210.f,.9f,158.f},{.37f,.39f,.29f},true,4.f);
-    for(float z:{-57.f,0.f,57.f})k.plane(MAT_CONCRETE,{0,0,z},205.f,9.f,{.52f,.50f,.43f},2.5f,.015f);
-    k.plane(MAT_CONCRETE,{0,0,0},10.f,154.f,{.52f,.50f,.43f},2.5f,.02f);
-    for(float x:{-29.f,29.f})k.plane(MAT_CONCRETE,{x,0,0},6.f,145.f,{.45f,.43f,.36f},2.f,.022f);
-    // Low broken garden walls leave three broad assault routes and exposed air
-    // support space; upper windows can still fire over every courtyard obstacle.
-    for(int side:{-1,1})for(float z:{-43.f,-22.f,22.f,43.f}) {
+    for(float z:{-57.f,57.f})k.plane(MAT_CONCRETE,{0,0,z},205.f,9.f,{.52f,.50f,.43f},2.5f,.015f);
+    // Outdoor paving stops at the new stone thresholds rather than bleeding
+    // through interior floors and their flush drainage grates.
+    for(int side:{-1,1}) {
+        k.plane(MAT_CONCRETE,{side*55.f,0,0},95.f,9.f,{.52f,.50f,.43f},2.5f,.015f);
+        k.plane(MAT_CONCRETE,{0,0,side*55.55f},10.f,42.9f,{.52f,.50f,.43f},2.5f,.02f);
+    }
+    for(float x:{-29.f,29.f}) {
+        k.plane(MAT_CONCRETE,{x,0,0},6.f,51.8f,{.45f,.43f,.36f},2.f,.022f);
+        for(int side:{-1,1})k.plane(MAT_CONCRETE,{x,0,side*53.3f},6.f,38.4f,{.45f,.43f,.36f},2.f,.022f);
+    }
+    // Outer gardens remain exposed. The former inner return walls at z=+/-22
+    // overlapped the new protected corridors and are intentionally removed.
+    for(int side:{-1,1})for(float z:{-43.f,43.f}) {
         float x=side*18.f;
         k.box(MAT_CONCRETE,{x,.62f,z},{9.f,1.24f,1.4f},stone,true,2.f);
         k.box(MAT_CONCRETE,{x,1.29f,z},{9.4f,.13f,1.8f},plaster,false,1.5f);
         k.box(MAT_CONCRETE,{x-side*4.2f,.65f,z+2.8f},{.9f,1.3f,5.3f},stone,true,2.f);
         k.bush({x,.6f,z+1.6f},1.3f,{.26f,.30f,.16f});
     }
-    // Octagonal dry fountain, with a solid plinth (no accidental water pit).
-    k.cyl(MAT_CONCRETE,{0,0,0},5.3f,.55f,stone,true,8,2.f);
-    k.cyl(MAT_CONCRETE,{0,.55f,0},3.6f,.55f,plaster,true,8,2.f);
-    k.cyl(MAT_CONCRETE,{0,1.1f,0},.85f,1.25f,stone,true,8,1.f);
+    coveredCourtyard(k);
     for(int side:{-1,1})for(float z:{-61.f,61.f}) {
         k.lampPost({side*33.f,0,z-8.f},5.f,{1.f,.86f,.62f},false);
     }
@@ -211,7 +398,7 @@ void woodenPalaceDefine(MapDef& d) {
     d.light={{.64f,.67f,.66f},.0022f,normalize(Vec3(-.45f,.72f,.40f)),
              {1.15f,1.05f,.86f},{.38f,.40f,.42f},0,false,8,1.f,11.f,1.2f};
     d.meta={"amb_street_wind_distant_fire","thumb_wooden_palace",
-        "Two four-storey oak palaces, sniper galleries, twin stairwells and a vast exposed courtyard.","large|vertical|castle|courtyard"};
+        "Twin four-storey palaces, vaulted assault tunnels, a cistern junction and exposed sniper gardens.","large|vertical|castle|courtyard|covered-routes"};
     d.modes=MM_COOP_ALL|MM_TDM|MM_FFA|MM_DOM;
     for(int team=0;team<2;team++)for(float x:{87.f,92.f})for(float z:{-7.f,-2.5f,2.5f,7.f})
         (team?d.teamB:d.teamA).push_back({WoodenPalace::side(team)*x,0,z});
@@ -245,5 +432,6 @@ void buildWoodenPalaceLevel(Game& g) {
     for(int team=0;team<2;team++){interior(k,team);timberFacade(k,team);}
     g.trav.addSafetyFloor(-105,-79,105,79,-.48f);
     k.finish(g.levelMeshes);
+    k.finishGlow(g.glowMesh);
     logLine("[wooden-palace] 208x156m, two four-floor castles, %d stair flights, %d colliders",(int)g_stairRecs.size(),(int)g.colliders.size());
 }
