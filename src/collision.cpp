@@ -149,6 +149,20 @@ static int gatherItems(const CollisionGrid& g, float x0, float x1, float z0, flo
 
 static const int GATHER_CAP = 384;
 
+// Choose the entering face from the ray, not the closest normalized box edge.
+// A vertical ray on the seam of two roof tiles still hits an upward surface.
+static Vec3 enteringNormal(const AABB& b,const Vec3& origin,const Vec3& direction,float distance) {
+    const float o[]={origin.x,origin.y,origin.z},d[]={direction.x,direction.y,direction.z};
+    const float low[]={b.mn.x,b.mn.y,b.mn.z},high[]={b.mx.x,b.mx.y,b.mx.z};
+    int selected=0;float best=-1;
+    for(int i=0;i<3;i++)if(std::fabs(d[i])>1e-8f) {
+        const float t=((d[i]>0?low[i]:high[i])-o[i])/d[i];
+        if(std::fabs(t-distance)<.005f&&std::fabs(d[i])>best){selected=i;best=std::fabs(d[i]);}
+    }
+    const float sign=d[selected]>0?-1.f:1.f;
+    return selected==0?Vec3(sign,0,0):selected==1?Vec3(0,sign,0):Vec3(0,0,sign);
+}
+
 // ===========================================================================
 // World rays
 // ===========================================================================
@@ -162,7 +176,7 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
             if (t0 > 0.001f && t0 < best) {
                 best = t0;
                 hit = true;
-                normal = hitNormal(b, ro + rd * t0);
+                normal = enteringNormal(b,ro,rd,t0);
             }
         }
     }
@@ -199,7 +213,7 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
             if (rayAABB(ro, rd, b, t0, t1) && t0 > 0.001f && t0 < best) {
                 best = t0;
                 hit = true;
-                if (!anyHit) normal = hitNormal(b, ro + rd * t0);
+                if (!anyHit) normal = enteringNormal(b,ro,rd,t0);
             }
         } else {
             float t; Vec3 n;
@@ -285,7 +299,10 @@ bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec
 
 bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
     if(!ballisticWorld.ready())return rayWorld(ro,rd,maxT,tHit,normal);
-    return ballisticWorld.ray(ro,rd,maxT,tHit,normal);
+    float nearest=maxT;bool hit=ballisticWorld.ray(ro,rd,maxT,nearest,normal);
+    float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
+    if(part>=0){nearest=partDistance;const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);hit=true;}
+    if(hit)tHit=nearest;return hit;
 }
 
 bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {

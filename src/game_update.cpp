@@ -273,6 +273,7 @@ void Game::update(float dt) {
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
+    if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
     gunshipUpdate(dt);
@@ -995,6 +996,7 @@ void Game::tryFire() {
     bool scoped = scopeFade >= 0.5f;       // nothing at the muzzle while looking through a scope lens
 
     bool splashDone = false; float splashR = 0.0f, splashF = 0.0f; int splashBudget = 40;     // SPAS-12 splash state for this trigger pull
+    int structureHit=-1;Vec3 structureDirection; // One structural volley per trigger.
     // one hitscan ray (bullet or pellet): applies the hit, returns the end point
     auto shootRay = [&](const Vec3& dir) -> Vec3 {
         float worldT = 0;
@@ -1060,6 +1062,13 @@ void Game::tryFire() {
 
         float propT=0;
         const int prop=palaceRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,pt)),propT);
+        float structureT=0;
+        const int structure=structureRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),structureT);
+        if(structure>=0&&(prop<0||structureT<=propT)) {
+            if(structureHit<0){structureHit=structure;structureDirection=dir;}
+            const Vec3 impact=ro+dir*structureT;addImpact(impact,-dir,false);
+            return impact;
+        }
         if(prop>=0) {
             palaceShoot(prop,shotWeapon,ro,dir);
             const Vec3 impact=ro+dir*propT;addImpact(impact,-dir,false);
@@ -1173,6 +1182,10 @@ void Game::tryFire() {
             Vec3 end = shootRay(randomDir());
             if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f);     // buckshot: the nine pellet lines stay for two frames
         }
+        // All pellets see the same pre-shot cover on host and client. Breaching
+        // a door with the first pellet must not let the host's remaining pellets
+        // hit a sheltered player while a remote shooter waits for its snapshot.
+        if(structureHit>=0)structureShoot(structureHit,shotWeapon,ro,structureDirection);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
     }
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
@@ -2099,6 +2112,9 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
         }
         player.vel.y += 2.0f * k;
     }
+    // Apply actor damage against the intact cover before opening a breach. The
+    // replicated visual-only explosion cannot damage the same panel again.
+    if(!throwEffectsOnly)structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?6:-2);
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {

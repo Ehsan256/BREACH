@@ -12,8 +12,9 @@ float blastRadius(const PalaceHazard& h){return h.kind?4.2f:6.5f;}
 }
 
 bool Game::palaceOn() const {return mapIndex==woodenPalaceMapId();}
-bool Game::palaceAirTarget(const Vec3& p) const {return !palaceOn()||woodenPalaceCourtyard({p.x,0,p.z});}
+bool Game::palaceAirTarget(const Vec3& p) const {return !palaceOn()||(p.x>WoodenPalace::minX+1&&p.x<WoodenPalace::maxX-1&&p.z>WoodenPalace::minZ+1&&p.z<WoodenPalace::maxZ-1);}
 void Game::palaceReset() {
+    structureReset();
     palaceHazards=PalaceHazards();palaceHazards.map=mapIndex;
     if(!palaceOn())return;
     for(const auto& a:WoodenPalace::hazards()) {
@@ -108,6 +109,7 @@ void Game::palaceDetonate(int index) {
         if(net.active())for(auto& p:net.players())if(p.alive){float d=amount(p.local?player.pos:Vec3(p.x,p.y,p.z));if(d>0)net.damageClient(p.id,d,at.x,at.z);}
         if(!net.active()&&player.health>0){float d=amount(player.pos);if(d>0)damagePlayer(d,at);}
     }
+    structureBlast(at,radius,damage,-1,-2);
     if(net.active()){
         net.sendThrowable("WX "+std::to_string(throwEpoch)+" "+std::to_string(index)+" "+std::to_string(h.seq),true);
         palaceSync(true);

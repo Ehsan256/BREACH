@@ -352,6 +352,7 @@ void Game::drawShadowCasters() {
     shadowShader.setMat4("uVP", shadowVP);
     airDrawShadows();
     gunshipDrawShadows();
+    structureDrawShadows();
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
     for (int i = 0; i < MAT_COUNT; i++) {
@@ -683,7 +684,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
-    palaceDrawWorld();huntWorldDraw();
+    structureDrawWorld();palaceDrawWorld();huntWorldDraw();
     castelDrawWorld();
     combatDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);

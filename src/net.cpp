@@ -1106,6 +1106,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         logLine("net: %s", kickedText.c_str());
         return;
     }
+    if(line[0]=='D' && line[1] && line[2]==' ' && strchr("RS",line[1])) {
+        NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(evThrowable.size()<256&&((m_role==NET_HOST&&sender&&line[1]=='R')||(m_role==NET_CLIENT&&hostSource&&line[1]=='S')))
+            evThrowable.push_back({sender?sender->id:0,line});
+        return;
+    }
     if(line[0]=='W' && line[1] && line[2]==' ' && strchr("RSX",line[1])) {
         auto* sender=findByAddr(from);
         bool hostSource=from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
@@ -1127,7 +1134,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
-    if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJBXKP",line[1])) {
+    if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJBXKPQU",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         if(evThrowable.size()<256 && ((m_role==NET_HOST && sender && line[1]=='R') || (m_role==NET_CLIENT && hostSource && line[1]!='R')))

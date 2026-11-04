@@ -23,6 +23,7 @@ struct AirBomb {
     Vec3 release,velocity,target,impact,normal={0,1,0};
     float releaseAt=0,flightTime=0,impactAt=0,radius=AIR_BOMB_RADIUS;
     bool valid=false;
+    int revision=0;
 };
 struct AirStrike {
     int id=0,owner=0,team=-1,life=0;
@@ -35,6 +36,8 @@ struct AirStrike {
     float flightAge=0;
     bool planned=false,fresh=false;
     std::array<AirBomb,AIR_BOMB_COUNT> bombs;
+    std::array<int,AIR_BOMB_COUNT> requiredRevisions{};
+    bool plansDirty=false;
     // A life can be hit once during this barrage, regardless of visual bombs.
     std::set<std::pair<int,int>> hit;
 };

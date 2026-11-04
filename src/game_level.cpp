@@ -50,6 +50,7 @@ void Game::buildLevel() {
         buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
     };
     md.build(*this);
+    structureBuild();
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
     buildNavGrid();

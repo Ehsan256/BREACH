@@ -17,7 +17,11 @@ Choose **Castel** on the main menu for an offline setup, or select Wooden Palace
 
 The arena contains 18 powder kegs and 10 pressure charges. Shoot a keg to light its fuse, or trigger a charge by stepping on its plate. Pressure charges give a 1.25 second warning. Lit hazards flash and show a nearby countdown; moving away or getting behind solid cover can prevent damage. Each prop detonates once per match, with distance falloff and floor/wall protection. Nearby explosions can start delayed chain reactions. Props reset on a new match.
 
-Purple smoke support and C130 designations work only outside the two castle footprints. Castle rooms, stairwells and roofs reject aerial targeting, and their occupants cannot receive courtyard barrage damage. Ground weapons, grenades and environmental explosives still work inside. Markers thrown indoors are spent without summoning a barrage; rejected C130 designations do not spend a shot.
+Purple smoke support and C130 designations can target either castle. Intact roofs and floor decks shelter occupants. A strike hits the real uppermost surface, breaks exposed timber, and leaves holes that later waves can enter. Bombs already in flight continue downward if their planned impact surface disappears. Lower floors remain sheltered by intact decks.
+
+Both castles have destructible doors, wooden cover, facade panels and roof tiles: 392 pieces across the arena. Close shotgun volleys breach doors; sustained rifle fire tears away cover; grenades, launchers, powder kegs and air support breach larger sections. A blast checks existing shelter before removing it, so a single explosion cannot tunnel through several intact rooms. Cracked boards, splinters, dust and rubble show the damage. Breaches open actual movement, sight and firing routes. Stairways, floor decks, flag platforms and rear spawn sanctuaries remain supported. Everything resets on a new round.
+
+The host validates structural hits and shares destruction with connected players and late joiners. Repeated requests cannot apply the same shot twice. All players must use the same build.
 
 ## Combat presentation
 
@@ -27,9 +31,9 @@ Explosions generate delayed, cover-attenuated camera shock and lit wood or stone
 
 ## Compatibility and checks
 
-This build uses network protocol 24. All participants must use this build; older peers are refused with the existing compatibility message. The existing UDP transport carries flag state in PV snapshots, accepted impact data in PH, and authenticated WR/WS/WX environmental prop messages.
+This build uses network protocol 28. Older peers are refused with the existing compatibility message. The existing UDP transport carries flag state in PV snapshots, accepted impact data in PH, authenticated WR/WS/WX environmental prop messages, DR/DS structure messages, and TP/TQ aircraft trajectories.
 
-Focused checks are available as `--palace-test`, `--castel-test`, `--palace-hazard-test`, `--combat-reaction-test`, `--castel-nettest` and `--palace-nettest`, all with `--mute`. The first four are also part of `--alltests`. Network suites create actual loopback UDP sessions; they are not a substitute for testing separate PCs over a physical LAN.
+Focused checks are available as `--palace-test`, `--castel-test`, `--palace-hazard-test`, `--combat-reaction-test`, `--structure-test`, `--structure-nettest`, `--castel-nettest` and `--palace-nettest`, all with `--mute`. Offline checks also run in `--alltests`. Network suites create actual loopback UDP sessions; they are not a substitute for testing separate PCs over a physical LAN.
 
 ## Validation record — 2026-11-03
 
@@ -55,3 +59,13 @@ Actual UDP sessions passed these regression checks:
 Native OpenGL captures were inspected for the courtyard, interior stairs, opposing sniper windows, stolen flag, flag stand, live pressure warning, explosion debris and directional corpse pose. Captures used the actual game renderer and gameplay damage paths on a private desktop. The final exterior was inspected again after the doorway navigation fix.
 
 These checks are scripted gameplay and render checks, not a human playtest on multiple PCs. Separate-PC LAN latency and subjective audio balance remain to be assessed in ordinary play.
+
+## Destruction validation — 2026-11-04
+
+The review executable is `build_ac130_review/Breach.exe`. New coverage passed 27 offline structural checks and 19 checks in an actual three-peer UDP session, including a late joiner. These exercise real shotgun/rifle inputs, grenade damage, collision removal, shared breaches, corrected in-flight bombs, seven authoritative purple-support impacts, replay rejection and round restoration. The breaching volley protects an actor behind the door; the following volley damages that actor through the opening.
+
+The full `--alltests` run passed all 33 suites (`palace-delivery-alltests.log`). Final shotgun-volley and menu adjustments were then checked with the focused structural, structure-network, palace, menu and reload suites. Additional passing runs covered Castel (45 offline / 21 UDP), palace hazards (27 / 21), air support (48 / 25), C130 (96 / 58), ballistic cover (141), base transport (71), PvP UDP (46), Evolution UDP (51), Extraction combat UDP (22), and LAN overhaul (59). Logs remain in the review folder under `palace-final-*`, `palace-release-*`, `palace-delivery-*` and `palace-shipping-*`.
+
+Eleven native OpenGL scenes were captured and inspected on a private inactive Windows desktop: intact/breached walls, intact/shotgun doors, intact/rifle cover, intact/breached roofs, sheltered/exposed interiors, and extensive castle damage. The final executable's door and cover scenes were checked again after volley-order changes. The helper records each capture's binary hash, arguments and result in `build_palace_capture/structure-after-captures.json`. Floating fragments between adjoining roof holes were removed; surviving splinters attach to intact timber.
+
+These are authored breakable sections, not arbitrary destruction of every surface: floors, stairways, spawn sanctuaries and flag platforms remain structural. Human-only matches do not rebuild AI navigation. With bots or enemies present, ground-route changes trigger a batched navigation refresh (roughly 110–125 ms in isolated checks), which can briefly hitch; ordinary roof-only damage avoids that work. Earlier full runs also reproduced the existing intermittent Zombie T46 timing failure; its threshold was not changed, and the final full run passed. Captures use fixed simulation steps and do not establish stable frame rates. Separate-PC LAN testing remains outstanding.

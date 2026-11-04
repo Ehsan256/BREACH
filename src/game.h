@@ -34,6 +34,7 @@
 #include "anti_air.h"
 #include "wooden_palace.h"
 #include "palace_hazards.h"
+#include "palace_structure.h"
 #include "combat_reactions.h"
 #include "hunt.h"
 #include "hunt_net.h"
@@ -560,6 +561,9 @@ class Game {
     friend int runHuntWorldTests(Game&);
     friend void huntNativeProbe(Game&,float);
     friend void palaceNativeProbe(Game&,float);
+    friend int runPalaceStructureTests(Game&);
+    friend int runPalaceStructureNetTests(Game&);
+    friend void palaceStructureNativeProbe(Game&,float);
     friend int runWorldWarNetTests(Game&);
     friend void buildWorldWarLevel(Game&);
     friend int runPvpEvolutionTests(Game&);
@@ -609,6 +613,20 @@ private:
     GunshipState gunship;
     AntiAirState antiAir;
     PalaceHazards palaceHazards;
+    PalaceStructures palaceStructures;
+    void structureBuild();
+    void structureReset();
+    void structureUpdate(float dt);
+    int structureRay(const Vec3& origin,const Vec3& dir,float range,float& distance) const;
+    bool structureShot(int owner,int life,int request,int piece,int weapon,const Vec3& origin,const Vec3& dir);
+    bool structureShoot(int piece,int weapon,const Vec3& origin,const Vec3& dir);
+    void structureBlast(const Vec3& pos,float radius,float damage,int owner,int weapon);
+    bool structureDamage(int piece,float damage,const Vec3& source);
+    void structureApply(int piece,float health,int seq,bool effects);
+    void structureSync(bool reliable,bool full=false);
+    bool structureRead(int sender,const std::string& line);
+    void structureDrawWorld();
+    void structureDrawShadows();
     CombatReactionState combat;
     void combatBlast(const Vec3& pos,float radius);
     void combatUpdate(float dt);

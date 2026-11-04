@@ -198,7 +198,7 @@ int runWoodenPalaceTests(Game& g) {
     check("continuous solid roofs cover both palaces including every stairwell",roofs);
     bool outdoor=woodenPalaceCourtyard({0,0,-12})&&woodenPalaceCourtyard({-30,0,55})&&
         !woodenPalaceCourtyard({-70,0,0})&&!woodenPalaceCourtyard({70,15,0})&&!woodenPalaceCourtyard({0,12,0});
-    check("air-support target region accepts only ground courtyard outside castles",outdoor);
+    check("courtyard classification distinguishes ground outdoors from castle interiors",outdoor);
     bool anchors=true;
     for(const auto& h:WoodenPalace::hazards()) {
         anchors=anchors&&!g.circleBlocked(h.pos.x,h.pos.z,h.pos.y,.2f,.7f,.5f);

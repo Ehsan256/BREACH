@@ -54,16 +54,17 @@ int runPalaceHazardTests(Game& g) {
     ck("uncovered courtyard player remains exposed to air support",g.airExposed(strike,{0,0,35}));
     ck("courtyard cover top does not become artificial air immunity",g.palaceAirTarget({0,2.5f,35}));
     bool sheltered=true;for(int team=0;team<2;team++)for(int floor=0;floor<4;floor++){
-        Vec3 inside={WoodenPalace::side(team)*44.f,floor*5.f,0};strike.pos=inside;sheltered&=!g.airExposed(strike,inside)&&!g.palaceAirTarget(inside);
+        Vec3 inside={WoodenPalace::side(team)*44.f,floor*5.f,0};strike.pos=inside;sheltered&=!g.airExposed(strike,inside)&&g.palaceAirTarget(inside);
     }
-    ck("all four floors of both castles reject aerial targets",sheltered);
+    ck("all four floors retain physical aerial shelter while castle targets are allowed",sheltered);
     Grenade marker;marker.type=GT_AIR;marker.throwId=900;marker.throwOwner=g.pvpLocalId();marker.airLife=g.airLife(marker.throwOwner);marker.pos=WoodenPalace::flag(0);
-    g.airBegin(marker);ck("purple smoke in a castle cannot summon a barrage",g.air.strikes.empty());
-    marker.throwId++;marker.pos={0,.1f,35};g.airBegin(marker);ck("purple smoke in the courtyard summons a real strike",g.air.strikes.size()==1);
+    g.airBegin(marker);ck("purple smoke in a castle summons a barrage against its roof",g.air.strikes.size()==1);
+    marker.throwId++;marker.pos={0,.1f,35};g.airBegin(marker);ck("purple smoke in the courtyard summons a real strike",g.air.strikes.size()==2);
     ck("C130 can link from a protected castle",g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));
     auto* flight=&g.gunship.flights[g.pvpLocalId()];flight->age=GUNSHIP_LINK_TIME+.1f;const int shots=flight->shots;
-    ck("C130 rejects castle roof designation without spending a shot",!g.gunshipStrike(flight->owner,flight->life,flight->id,2,{-69,20.62f,0})&&flight->shots==shots);
-    ck("C130 accepts a visible physical courtyard target",g.gunshipStrike(flight->owner,flight->life,flight->id,3,{0,.12f,35})&&flight->shots==shots-1);
+    ck("C130 accepts a physical castle roof target and spends one shot",g.gunshipStrike(flight->owner,flight->life,flight->id,2,{-69,20.62f,0})&&flight->shots==shots-1);
+    flight->cooldown=0;
+    ck("C130 accepts a visible physical courtyard target",g.gunshipStrike(flight->owner,flight->life,flight->id,3,{0,.12f,35})&&flight->shots==shots-2);
     g.pvpStart(PVP_CASTEL);ck("match restart rearms hazards and clears persistent destruction",!g.palaceHazards.items[keg].spent&&g.palaceHazards.items[keg].fuse<0);
     g.pvpStop();g.mapIndex=0;g.buildLevel();g.palaceReset();
     ck("other maps retain normal air target rules and no castle hazards",g.palaceHazards.items.empty()&&g.palaceAirTarget({0,15,0}));
