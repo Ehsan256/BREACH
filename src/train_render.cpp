@@ -321,9 +321,11 @@ void Game::trainDrawHud(const Mat4& vp) {
     hud.centered(fontSmall,rx+rw*.5f,top+77*ui,.24f*ui,train.routeArmed?red:gold,train.routeArmed?"DEAD-END ROUTE ARMED":"RED: ARM THE ROUTE");
     if(train.finished()) {
         const char* title=train.outcome==TRAIN_BRAKED?"EMERGENCY BRAKES ENGAGED":train.outcome==TRAIN_CRASHED?"DEAD-END COLLISION":train.outcome==TRAIN_DIVERTED?"TRAIN DIVERTED TO SAFETY":trainOutcomeName(train.outcome);
-        hud.rect(cx-264*ui,height*.31f,528*ui,66*ui,panel);
-        hud.centered(fontBig,cx,height*.31f+10*ui,.55f*ui,train.winner==0?blue:red,title);
-        hud.centered(fontSmall,cx,height*.31f+43*ui,.28f*ui,white,train.winner==0?"BLUE SAVED THE TRAIN":train.winner==1?"RED COMPLETED THE SABOTAGE":"MATCH ENDED");
+        hud.rect(cx-264*ui,height*.31f,528*ui,88*ui,panel);
+        const float titleScale=std::min(.55f*ui,488*ui/std::max(1.f,fontBig.measure(title,1.f)));
+        hud.centered(fontBig,cx,height*.31f+10*ui,titleScale,train.winner==0?blue:red,title);
+        const char* result=train.outcome==TRAIN_BRAKED||train.outcome==TRAIN_DIVERTED?"BLUE SAVED THE TRAIN":train.outcome==TRAIN_CRASHED?"RED COMPLETED THE SABOTAGE":train.winner==0?"BLUE WINS":train.winner==1?"RED WINS":"MATCH ENDED";
+        hud.centered(fontSmall,cx,height*.31f+62*ui,.28f*ui,white,result);
         return;
     }
     if(gunshipActive())return;
@@ -363,7 +365,7 @@ void trainNativeProbe(Game& g,float) {
     if(owner&&owner!=&g)return;
     if(!initialized) {
         mode=requested;
-        if(mode!="overview"&&mode!="rear"&&mode!="interior"&&mode!="roof"&&mode!="controls"&&mode!="station"&&mode!="tunnel"&&mode!="passing"&&mode!="braking"&&mode!="crash"&&mode!="walk")return;
+        if(mode!="overview"&&mode!="rear"&&mode!="interior"&&mode!="roof"&&mode!="controls"&&mode!="station"&&mode!="tunnel"&&mode!="passing"&&mode!="braking"&&mode!="crash"&&mode!="walk"&&mode!="stopped")return;
         owner=&g;initialized=true;g.demoStatic=true;g.clearGameplayInput();g.hostilesEnabled=false;g.pvpBotCount=0;
         if(!g.trainOn()&&!g.pvpStart(PVP_TRAIN)){logLine("[train-probe] FAILED to start Train");return;}
         std::vector<int> remove;for(const auto& p:g.pvpm.pl)if(p.id!=g.pvpLocalId())remove.push_back(p.id);
@@ -401,7 +403,7 @@ void trainNativeProbe(Game& g,float) {
     if(mode=="rear"){feet={0,2.2f,117};eye=feet+Vec3(0,1.7f,0);target={0,3.8f,90};floating=false;}
     else if(mode=="interior"){feet={1.7f,2.2f,89};eye=feet+Vec3(0,1.7f,0);target={-.8f,3.6f,73};floating=false;}
     else if(mode=="roof"){feet={1.8f,6.2f,83};eye=feet+Vec3(0,1.7f,0);target={0,6.5f,-90};floating=false;}
-    else if(mode=="controls"||mode=="braking"){feet=trainControlPosition()+Vec3(0,0,1.3f);eye=feet+Vec3(0,1.7f,0);target={0,3.35f,-111.4f};floating=false;time=157;}
+    else if(mode=="controls"||mode=="braking"||mode=="stopped"){feet=trainControlPosition()+Vec3(0,0,1.3f);eye=feet+Vec3(0,1.7f,0);target={0,3.35f,-111.4f};floating=false;time=157;}
     else if(mode=="station"){feet={0,6.2f,65};eye={15,15,100};target={0,3,-30};time=27;}
     else if(mode=="tunnel"){feet={0,6.2f,70};eye=feet+Vec3(0,1.7f,0);target={0,6.6f,-90};floating=false;time=70;}
     else if(mode=="passing"){eye={-24,17,76};target={13,3,-25};time=9;}
@@ -409,13 +411,14 @@ void trainNativeProbe(Game& g,float) {
     g.train.clock=time;g.trainRt.visualClock=time;g.trainRt.ready=true;
     if(mode=="braking"){g.train.brake=.68f;g.train.latched=.5f;g.train.operatorId=g.pvpLocalId();}
     if(mode=="crash"){g.train.finish(1,TRAIN_CRASHED);g.trainRt.resultAge=.5f;}
+    if(mode=="stopped"){g.train.brake=g.train.latched=1;g.train.finish(0,TRAIN_BRAKED);g.trainRt.resultAge=.5f;}
     g.player.pos=feet;g.player.vel={};g.player.onGround=true;g.state=ST_PLAY;
     g.freecam=floating;g.freecamPos=eye;const Vec3 view=normalize(target-eye);
     g.player.yaw=g.freecamYaw=std::atan2(-view.x,-view.z);g.player.pitch=g.freecamPitch=std::asin(clampf(view.y,-1.f,1.f));
     g.pvpm.setPos(g.pvpLocalId(),feet);
     if(!logged&&g.frameNo>=g.shotFrame-1) {
         logged=true;std::array<AABB,5> boxes;const int solidCount=trainEnvironmentSolids(g.trainEnvironmentClock(),boxes);
-        const bool valid=g.trainOn()&&solidCount==5&&(!g.train.finished()||g.train.winner==1);
+        const bool valid=g.trainOn()&&solidCount==5&&(!g.train.finished()||g.train.winner==(mode=="stopped"?0:1));
         logLine("[train-probe] mode=%s capture=%d frame=%d clock=%.2f speed=%.2f brake=%.2f latched=%.2f tunnel=%.1f..%.1f",mode.c_str(),valid?1:0,g.frameNo,g.train.clock,g.trainSpeed(),g.train.brake,g.train.latched,boxes[0].mn.z,boxes[0].mx.z);
     }
 }

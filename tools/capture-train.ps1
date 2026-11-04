@@ -96,7 +96,7 @@ public static class BreachTrainCapture {
 }
 
 # Scenarios use the native train fixture and actual world/objective rendering.
-$cases=@('overview','rear','interior','roof','controls','station','tunnel','passing','braking','crash','walk')
+$cases=@('overview','rear','interior','roof','controls','station','tunnel','passing','braking','crash','walk','stopped')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
