@@ -17,6 +17,10 @@ int pvpEvolutionWeapon(int stage);
 int pvpEvolutionWeapon(int stage,unsigned seed);
 unsigned pvpEvolutionNextSeed(unsigned previous);
 bool pvpEvolutionValidStage(int stage);
+struct PvpMatch;
+struct PvpPlayer;
+// Finalists stay exposed through spawn protection; ties do not hide them.
+bool pvpEvolutionKatanaMarked(const PvpMatch& match,const PvpPlayer& player);
 
 class Game;
 int runPvpEvolutionTests(Game&);

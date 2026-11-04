@@ -942,6 +942,7 @@ private:
     uint32_t evolutionSeedApplied=0;
     float evolutionPromoteT=0;
     int evolutionPresentationEpoch=0, evolutionRewardSeen=0, evolutionPulseCycle=-1;
+    int evolutionKatanaAlarmCycle=-1;
     bool evolutionVictorySeen=false;
     std::map<int,int> evolutionStagesSeen;
     float evolutionFinalistT=0, evolutionVictoryT=0;

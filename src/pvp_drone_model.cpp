@@ -80,4 +80,50 @@ void Game::pvpDrawDroneWorld() {
         Mat4 model=Mat4::translation(position)*Mat4::rotationY(p.droneYaw)*Mat4::rotationZ(lean)*Mat4::scaling(Vec3(scale));
         pvpDrawDroneModel(sceneShader,model,age*136.f,.85f+.15f*std::sin(age*15.f));
     }
+    // Finalists cannot hide their last stage behind a tied score, a spent
+    // recon charge, or spawn protection. The match state owns this warning;
+    // it never deploys a recon scan or mutates a player's equipment.
+    for(const auto& p:pvpm.pl) {
+        if(!pvpEvolutionKatanaMarked(pvpm,p))continue;
+        Vec3 feet=p.pos;float yaw=0,head=1.85f;
+        if(p.id==pvpLocalId()) {feet=player.pos;yaw=player.yaw;head=player.eye+.15f;}
+        else if(const auto* peer=net.findById(p.id)) {
+            const bool interpolated=peer->motion.accepted>0;
+            feet=interpolated?Vec3(peer->rx,peer->ry,peer->rz):Vec3(peer->x,peer->y,peer->z);
+            yaw=interpolated?peer->rYaw:peer->yaw;
+            auto pose=remoteAnimations.find(p.id);
+            head-=.75f*(pose!=remoteAnimations.end()?pose->second.animCrouch:(peer->presentation.flags&WP_CROUCH?1.f:0.f));
+        } else for(const auto& bot:enemies)if(bot.pvpBotId==p.id&&bot.pvpBotLife==p.life) {
+            feet=bot.pos;yaw=bot.yaw;head-=.75f*bot.animCrouch;break;
+        }
+        if(!std::isfinite(feet.x)||!std::isfinite(feet.y)||!std::isfinite(feet.z)||!std::isfinite(yaw))continue;
+        const float phase=gameTime*5.f+p.id*.7f;
+        float height=head+.65f+std::sin(phase)*.035f;
+        // Start below the crown, including while crouched, and probe the rotor
+        // footprint so the warning stays under tunnel roofs and stair landings.
+        const Vec3 probes[]={{0,0,0},{-.31f,0,-.31f},{.31f,0,-.31f},{-.31f,0,.31f},{.31f,0,.31f}};
+        for(const auto& offset:probes) {
+            float hit=0;Vec3 normal;
+            if(rayWorld(feet+offset+Vec3(0,.65f,0),{0,1,0},height-.65f+.18f,hit,normal))
+                height=std::min(height,std::max(.65f,hit+.65f-.18f));
+        }
+        const Mat4 model=Mat4::translation(feet+Vec3(0,height,0))*Mat4::rotationY(yaw+std::sin(phase*.3f)*.12f)*
+            Mat4::rotationZ(std::sin(phase)*.025f)*Mat4::scaling(Vec3(1.15f));
+        sceneShader.set1f("uHeat",0);
+        pvpDrawDroneModel(sceneShader,model,gameTime*152.f+p.id,0.f);
+        // Warning lamps remain red in thermal vision. They still use normal
+        // depth testing: only the minimap announces targets behind cover.
+        sceneShader.set1i("uThermal",0);
+        const float strobe=.22f+.78f*std::pow(std::max(0.f,std::sin(gameTime*10.f+p.id*.7f)),2.f);
+        sceneShader.set1f("uEmissive",1.1f*strobe);
+        sceneShader.set3f("uBaseColor",2.8f*strobe,.035f*strobe,.018f*strobe);
+        for(const auto& lamp:motor) {
+            sceneShader.setMat4("uModel",model*Mat4::translation(lamp+Vec3(0,.018f,0))*Mat4::scaling({.055f,.035f,.055f}));
+            cubeMesh.draw();
+        }
+        sceneShader.setMat4("uModel",model*Mat4::translation({0,.075f,0})*Mat4::scaling({.075f,.055f,.075f}));
+        sphereMesh.draw();
+        sceneShader.set1i("uThermal",sceneThermalActive()?1:0);
+        sceneShader.set1f("uEmissive",0);sceneShader.set3f("uBaseColor",1,1,1);
+    }
 }

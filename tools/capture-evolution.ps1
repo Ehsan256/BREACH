@@ -96,7 +96,7 @@ public static class BreachEvolutionCapture {
 }
 
 # Scenarios use the native Evolution fixture and authoritative combat rules.
-$cases=@('combo','comeback','bounty','bounty-kill','finalist','victory')
+$cases=@('combo','comeback','bounty','bounty-kill','finalist','victory','katana-beacon','katana-thermal','katana-roof')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
@@ -125,6 +125,10 @@ try {
         $valid=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[evolution-probe] mode=evo-$name capture=1" | ForEach-Object {$_.Line})
         $rules=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[evolution-probe] initialized mode=evo-$name damageAccepted=1" | ForEach-Object {$_.Line})
         if(!$saved.Count -or !$valid.Count -or !$rules.Count){throw "Native Evolution fixture did not validate $Phase/$name"}
+        if($name -like 'katana-*') {
+            $actor=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern '[evolution-probe] katana actor=1 marked=1' | ForEach-Object {$_.Line})
+            if(!$actor.Count){throw "Native Katana capture has no living modeled finalist: $Phase/$name"}
+        }
         $results=@($results|Where-Object {$_.Name -ne $name})+@{Phase=$Phase;Name=$name;ExitCode=$exitCode;Screenshot=$shotPath;Log=$resultLog;Arguments=$arguments;Settings=$settings;Saved=$saved;Validation=$valid;Rules=$rules;EngineSHA256=$binaryHash;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
         $results|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifest -Encoding UTF8
         Write-Output "$Phase/$name captured: $shotPath"

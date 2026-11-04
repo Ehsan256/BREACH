@@ -94,6 +94,31 @@ int runPvpEvolutionGameTests(Game&) {
     g.evolutionPresentationEpoch=0;g.pvpEvolutionSyncLoadout();
     check("late-join presentation baselines existing rewards and finalists without false announcements",
           g.evolutionRewardSeen==reward&&g.evolutionPromoteT==0&&g.evolutionFinalistT==0&&g.evolutionVictoryT==0);
+    // Exercise beacon lifetime through the real damage/respawn path. The
+    // automatic warning must not consume or launch a player's recon gadget.
+    g.pvpm.spawnNow(80,[&](const Vec3& a,const Vec3& b){return g.lineOfSight(a,b);});
+    g.pvpm.find(80)->protectUntil=0;g.pvpm.find(80)->health=100;
+    g.pvpm.find(80)->pos=g.player.pos+Vec3(0,0,-8);
+    const int reconCharges=g.pvpDroneCharges;
+    g.pvpEvolutionSyncLoadout();
+    const int alarmCycle=g.evolutionKatanaAlarmCycle;
+    g.pvpEvolutionSyncLoadout();
+    check("living remote finalist starts one periodic warning without spending recon charges",
+          pvpEvolutionKatanaMarked(g.pvpm,*g.pvpm.find(80))&&alarmCycle>=0&&g.evolutionKatanaAlarmCycle==alarmCycle&&g.pvpDroneCharges==reconCharges);
+    const float alarmTime=g.pvpm.t;
+    g.pvpm.t=std::max(0.f,alarmTime-1.3f);g.pvpEvolutionSyncLoadout();
+    bool clockStable=g.evolutionKatanaAlarmCycle==alarmCycle;
+    g.pvpm.t=alarmTime;g.pvpEvolutionSyncLoadout();clockStable&=g.evolutionKatanaAlarmCycle==alarmCycle;
+    g.pvpm.find(80)->pos=g.player.pos+Vec3(0,0,-60);g.pvpEvolutionSyncLoadout();
+    g.pvpm.find(80)->pos=g.player.pos+Vec3(0,0,-8);g.pvpEvolutionSyncLoadout();
+    check("clock reconciliation and alarm-distance jitter cannot replay the same pulse",clockStable&&g.evolutionKatanaAlarmCycle==alarmCycle);
+    const bool finalistKilled=g.pvpDamage(id,80,1000,false,g.player.pos,g.pvpm.evolutionWeapon(g.pvpm.find(id)->evolutionStage));
+    g.pvpEvolutionSyncLoadout();
+    check("real fatal damage immediately clears the finalist beacon and alarm source",
+          finalistKilled&&!pvpEvolutionKatanaMarked(g.pvpm,*g.pvpm.find(80))&&g.evolutionKatanaAlarmCycle==alarmCycle);
+    g.pvpm.spawnNow(80,[&](const Vec3& a,const Vec3& b){return g.lineOfSight(a,b);});
+    check("real respawn immediately reattaches the warning to the retained final stage",
+          pvpEvolutionKatanaMarked(g.pvpm,*g.pvpm.find(80))&&g.pvpm.isProtected(80));
     const unsigned previousSeed=g.pvpm.evolutionSeed,nextSeed=pvpEvolutionNextSeed(previousSeed);
     int changedStage=1;while(changedStage<PVP_EVOLUTION_STAGES-1&&pvpEvolutionWeapon(changedStage,previousSeed)==pvpEvolutionWeapon(changedStage,nextSeed))changedStage++;
     g.pvpm.find(id)->evolutionStage=changedStage;g.pvpEvolutionSyncLoadout();
@@ -130,15 +155,18 @@ int runPvpEvolutionGameTests(Game&) {
     readyLauncher();check("an exhausted Evolution launcher reloads through the normal state machine",g.weapons[6].mag==1&&!g.weapons[6].reloading);
     g.pvpStop();g.pvpStart(PVP_EVOLUTION);g.pvpBotCount=1;g.startPvpBots();
     g.player.pos={0,0,0};g.pvpm.setPos(id,g.player.pos);g.pvpm.find(id)->protectUntil=0;
-    bool botWon=false;
+    bool botWon=false,botMarked=false;
     if(!g.enemies.empty()){
         auto& bot=g.enemies.back();bot.pos={0,0,-2};
         auto* matchBot=g.pvpm.find(bot.pvpBotId);matchBot->pos=bot.pos;matchBot->protectUntil=0;
         matchBot->evolutionStage=PVP_EVOLUTION_STAGES-1;
+        botMarked=pvpEvolutionKatanaMarked(g.pvpm,*matchBot);
         for(int i=0;i<40&&!g.pvpm.over;i++)g.updatePvpBots(.05f);
         botWon=g.pvpm.over&&g.pvpm.winnerPlayer==bot.pvpBotId&&g.player.health==0;
     }
     check("a bot uses real katana swing timing to complete Evolution",botWon);
+    bool markedAfterVictory=false;for(const auto& racer:g.pvpm.pl)markedAfterVictory|=pvpEvolutionKatanaMarked(g.pvpm,racer);
+    check("bot finalist warning exists before its winning swing and ends with the round",botMarked&&botWon&&!markedAfterVictory);
     g.pvpEvolutionSyncLoadout();const float victoryEnds=g.evolutionVictoryT;g.gameTime+=.2f;g.pvpEvolutionSyncLoadout();
     check("the actual katana victory presents one bounded finish without replay",botWon&&g.evolutionVictorySeen&&victoryEnds>g.gameTime&&g.evolutionVictoryT==victoryEnds);
     g.evolutionPresentationEpoch=0;g.pvpEvolutionSyncLoadout();

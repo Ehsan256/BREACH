@@ -36,7 +36,7 @@ bool Game::pvpEvolutionAllowedWeapon(int weapon) const {
 void Game::pvpEvolutionSyncLoadout(bool force) {
     if(!pvpEvolutionOn()){
         evolutionStageApplied=-1;evolutionEpochApplied=0;evolutionSeedApplied=0;evolutionPromoteT=0;
-        evolutionPresentationEpoch=evolutionRewardSeen=0;evolutionPulseCycle=-1;evolutionVictorySeen=false;
+        evolutionPresentationEpoch=evolutionRewardSeen=0;evolutionPulseCycle=evolutionKatanaAlarmCycle=-1;evolutionVictorySeen=false;
         evolutionStagesSeen.clear();evolutionFinalistT=evolutionVictoryT=0;evolutionFinalistName.clear();return;
     }
     const auto* p=pvpm.find(pvpLocalId());if(!p)return;
@@ -45,7 +45,7 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
     if(evolutionPresentationEpoch!=pvpm.epoch) {
         evolutionPresentationEpoch=pvpm.epoch;evolutionRewardSeen=p->evolution.event;
         evolutionStagesSeen.clear();evolutionFinalistT=evolutionVictoryT=0;evolutionFinalistName.clear();
-        evolutionVictorySeen=pvpm.over;evolutionPulseCycle=-1;evolutionPromoteT=0;
+        evolutionVictorySeen=pvpm.over;evolutionPulseCycle=evolutionKatanaAlarmCycle=-1;evolutionPromoteT=0;
         for(const auto& racer:pvpm.pl)if(racer.present)evolutionStagesSeen[racer.id]=racer.evolutionStage;
     }
     for(const auto& racer:pvpm.pl)if(racer.present) {
@@ -73,6 +73,22 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
     if(pvpm.evolutionPulseActive()&&pvpm.evolutionLeader()==pvpLocalId()) {
         const int cycle=(int)(pvpm.t/PVP_EVOLUTION_PULSE_PERIOD);
         if(cycle!=evolutionPulseCycle){evolutionPulseCycle=cycle;audio.play(SND_UI_CLICK,.38f,0,.78f);}
+    }
+    // One nearby beacon per cadence keeps tied finalists from stacking alarms.
+    // The match clock skips missed beats after a stall instead of replaying them.
+    const PvpPlayer* alarm=nullptr;Vec3 alarmPos;float nearest=48.f*48.f;
+    if(state==ST_PLAY&&p->alive&&p->health>0)for(const auto& racer:pvpm.pl) {
+        if(!pvpEvolutionKatanaMarked(pvpm,racer))continue;
+        const Vec3 pos=(racer.id==pvpLocalId()?player.pos:racer.pos)+Vec3(0,2.3f,0);
+        const float distance=length2(pos-cameraPos());
+        if(distance<nearest){nearest=distance;alarm=&racer;alarmPos=pos;}
+    }
+    if(alarm) {
+        const int cycle=(int)(pvpm.t/1.2f);
+        if(cycle>evolutionKatanaAlarmCycle) {
+            evolutionKatanaAlarmCycle=cycle;
+            audio.playAt(SND_UI,alarmPos,cameraPos(),cameraRight(),.62f,cycle%2?1.35f:1.05f);
+        }
     }
     if(pvpm.over&&!evolutionVictorySeen) {
         evolutionVictorySeen=true;evolutionVictoryT=gameTime+2.4f;
@@ -148,6 +164,9 @@ void Game::pvpEvolutionHud() {
     std::string race=best==p->evolutionStage?"AT THE FRONT":std::to_string(best-p->evolutionStage)+" STAGES TO THE FRONT";
     if(leader)race=leaderId==p->id?"YOU LEAD / WATCH YOUR BACK":"LEADER: "+raceName(leader->name)+" / +"+std::to_string(best-p->evolutionStage);
     if(pulse&&leader)race=leaderId==p->id?"BOUNTY PULSE / YOUR POSITION IS EXPOSED":"BOUNTY PULSE / LEADER MARKED ON RADAR";
+    int finalists=0;for(const auto& racer:pvpm.pl)if(pvpEvolutionKatanaMarked(pvpm,racer))++finalists;
+    if(pvpEvolutionKatanaMarked(pvpm,*p))race="WARNING DRONE / YOUR LOCATION IS EXPOSED";
+    else if(finalists)race=finalists==1?"KATANA THREAT / FOLLOW THE RED RADAR MARK":"KATANA THREATS / FOLLOW THE RED RADAR MARKS";
     float tile=(w-24*ui)/PVP_EVOLUTION_STAGES;
     for(int i=0;i<PVP_EVOLUTION_STAGES;i++)hud.rect(x+12*ui+i*tile,y+69*ui,tile-3*ui,4*ui,i<=p->evolutionStage?accent:Vec4(.22f,.28f,.31f,.9f));
     // Evolution has no team list. Use that free side column for momentum so
@@ -160,7 +179,7 @@ void Game::pvpEvolutionHud() {
     }
     hud.centered(fontSmall,cx,y+7*ui,hudFit(.38f*ui,fontSmall.measure(title,.38f*ui),w-24*ui),accent,title);
     hud.centered(fontSmall,cx,y+25*ui,hudFit(.29f*ui,fontSmall.measure(next,.29f*ui),w-24*ui),{.83f,.88f,.9f,1},next);
-    hud.centered(fontSmall,cx,y+44*ui,hudFit(.29f*ui,fontSmall.measure(race,.29f*ui),w-24*ui),pulse?gold:Vec4(.68f,.78f,.84f,1),race);
+    hud.centered(fontSmall,cx,y+44*ui,hudFit(.29f*ui,fontSmall.measure(race,.29f*ui),w-24*ui),finalists?Vec4(1,.36f,.32f,1):pulse?gold:Vec4(.68f,.78f,.84f,1),race);
     if(combo||comeback) {
         const std::string line=combo?"MOMENTUM x"+std::to_string(p->evolution.combo):"COMEBACK ACTIVE";
         char detail[64];if(combo)std::snprintf(detail,sizeof detail,"CHAIN WINDOW  %.1fs",comboLeft);
@@ -191,6 +210,6 @@ void Game::pvpEvolutionHud() {
         hud.rect(cx-fw*.5f,fy,3*ui,53*ui,{1,.22f,.25f,a});
         const std::string warning=evolutionFinalistName=="YOU"?"YOUR KATANA / ONE KILL TO WIN":evolutionFinalistName+" HAS THE KATANA";
         hud.centered(fontSmall,cx,fy+8*ui,hudFit(.4f*ui,fontSmall.measure(warning,.4f*ui),fw-24*ui),{1,.58f,.51f,a},warning);
-        hud.centered(fontSmall,cx,fy+31*ui,.29f*ui,{1,.88f,.84f,a},evolutionFinalistName=="YOU"?"CLOSE THE DISTANCE. FINISH THE RACE.":"FINALIST ALERT / STOP THE WINNING STRIKE");
+        hud.centered(fontSmall,cx,fy+31*ui,.29f*ui,{1,.88f,.84f,a},evolutionFinalistName=="YOU"?"WARNING DRONE / EVERYONE CAN TRACK YOU":"RED DRONE + RADAR MARK / KEEP YOUR DISTANCE");
     }
 }

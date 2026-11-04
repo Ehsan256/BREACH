@@ -1,4 +1,5 @@
 #include "pvp_evolution.h"
+#include "pvp.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -34,3 +35,7 @@ unsigned pvpEvolutionNextSeed(unsigned previous) {
     return next;
 }
 bool pvpEvolutionValidStage(int stage) { return stage >= 0 && stage < PVP_EVOLUTION_STAGES; }
+bool pvpEvolutionKatanaMarked(const PvpMatch& match,const PvpPlayer& player) {
+    return match.active&&!match.over&&match.mode==PVP_EVOLUTION&&player.present&&
+        player.alive&&player.health>0&&player.life>0&&player.evolutionStage==PVP_EVOLUTION_STAGES-1;
+}

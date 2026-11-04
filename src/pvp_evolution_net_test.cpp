@@ -55,6 +55,7 @@ int runPvpEvolutionNetTests(Game&) {
     const int epoch=h.pvpm.epoch;
     const unsigned seed=h.pvpm.evolutionSeed;
     auto sameOrder=[&](const Game& peer){bool same=peer.pvpm.evolutionSeed==h.pvpm.evolutionSeed;for(int s=0;s<PVP_EVOLUTION_STAGES;s++)same&=peer.pvpm.evolutionWeapon(s)==h.pvpm.evolutionWeapon(s);return same;};
+    auto marked=[&](const Game& peer,int who){const auto* p=peer.pvpm.find(who);return p&&pvpEvolutionKatanaMarked(peer.pvpm,*p);};
     check("real UDP adopts the exact shared randomized weapon order",seed>0&&sameOrder(c));
     bool completed=true,rewardsAgree=true;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++) {
@@ -62,6 +63,11 @@ int runPvpEvolutionNetTests(Game&) {
         if(stage){advance(4.15f);lineUp(wi==4?2.f:6.f);}
         check("stage "+std::to_string(stage+1)+" equips "+WEAPONS[wi].name+" on the remote player",
               c.curWeapon==wi&&h.pvpm.find(cid)&&h.pvpm.find(cid)->evolutionStage==stage&&c.pvpm.find(cid)->evolutionStage==stage);
+        if(stage==PVP_EVOLUTION_STAGES-1)
+            check("naturally earned Katana marks the challenger on host client and observer before the winning swing",
+                  marked(h,cid)&&marked(c,cid)&&observerJoined&&marked(o,cid)&&!h.pvpm.over);
+        else if(stage==PVP_EVOLUTION_STAGES-2)
+            check("penultimate weapon is never prematurely marked on either peer",!marked(h,cid)&&!marked(c,cid)&&(!observerJoined||!marked(o,cid)));
         if(wi==6) {
             const float health=h.player.health;
             c.net.hitPlayer(hid,1000,false,false,6);drain(180);
@@ -115,12 +121,14 @@ int runPvpEvolutionNetTests(Game&) {
     }
     check("all authoritative promotion reward events and combo states agree on the shooting client",rewardsAgree&&completed);
     check("only the final katana kill ends the complete synchronized match",completed&&h.pvpm.over&&c.pvpm.over&&h.pvpm.winnerPlayer==cid&&c.pvpm.winnerPlayer==cid&&h.pvpm.find(cid)->kills==PVP_EVOLUTION_STAGES);
+    check("winning state removes the automatic warning simultaneously on every connected peer",completed&&!marked(h,cid)&&!marked(c,cid)&&(!observerJoined||!marked(o,cid)));
     auto previousRound=h.pvpm.snapshot();previousRound.seq=99999;
     h.pvpStart(PVP_EVOLUTION);drain(450);
     const auto* hs=h.pvpm.find(cid);const auto* cs=c.pvpm.find(cid);
     check("real rematch adopts a new epoch and clears both peers' previous kills and weapon stage",h.pvpm.epoch>epoch&&c.pvpm.epoch==h.pvpm.epoch&&hs&&cs&&hs->kills==0&&cs->kills==0&&hs->evolutionStage==0&&cs->evolutionStage==0&&c.netKills==0&&c.curWeapon==0);
     check("rematch changes the shared ladder and resets combo comeback and reward events",h.pvpm.evolutionSeed!=seed&&sameOrder(c)&&(!observerJoined||sameOrder(o))&&
           hs&&cs&&hs->evolution.event==0&&cs->evolution.event==0&&hs->evolution.combo==0&&cs->evolution.deathsAtStage==0);
+    check("rematch has no stale finalist drone on host client or observer",!marked(h,cid)&&!marked(c,cid)&&(!observerJoined||!marked(o,cid)));
 
     // A host-owned leader defeat rewards the remote shooter through the normal
     // health packets. A third peer observes the same health and reward state.
@@ -158,5 +166,33 @@ int runPvpEvolutionNetTests(Game&) {
     }
     check("three authoritative deaths replicate comeback assistance across normal respawns",comebackSync&&h.pvpm.evolutionReloadScale(cid)==.8f&&c.pvpm.evolutionReloadScale(cid)==.8f);
     if(observerJoined){const int departed=o.net.myId();o.pvpStop();o.net.leave();observerJoined=false;drain(500);check("observer disconnect preserves the active remix and never leaves a ghost bounty target",sameOrder(c)&&h.pvpm.evolutionLeader()!=departed&&!h.pvpm.find(departed));}
+    // Existing authoritative stage/life snapshots also cover tied finalists and
+    // a genuinely new connection arriving after the final weapon was earned.
+    for(int who:{hid,cid}) {
+        auto* p=h.pvpm.find(who);p->evolutionStage=PVP_EVOLUTION_STAGES-1;p->score=p->kills=PVP_EVOLUTION_STAGES-1;
+        p->evolution.event=PVP_EVOLUTION_STAGES-1;p->protectUntil=h.pvpm.t+2;
+    }
+    h.pvpSyncT=0;drain(250);
+    check("two protected tied finalists receive persistent marks on both real UDP peers",
+          h.pvpm.evolutionLeader()==-1&&marked(h,hid)&&marked(h,cid)&&marked(c,hid)&&marked(c,cid));
+    o.resetGame();o.state=ST_PLAY;o.clearGameplayInput();observerJoined=true;
+    o.net.beginJoin(port,"127.0.0.1",o.playerName.c_str());drain(850);
+    const DWORD finalJoinDeadline=GetTickCount()+4000;
+    while((!o.pvpEvolutionOn()||!o.pvpAppliedLife)&&(int)(finalJoinDeadline-GetTickCount())>0)step(0);
+    check("late join after Katana receives every existing finalist without a separate beacon packet",
+          o.net.status()==NET_READY&&sameOrder(o)&&marked(o,hid)&&marked(o,cid));
+    c.pvpStop();c.net.leave();drain(100);
+    auto traceDeparture=[&](const char* phase) {
+        logLine("[evolutionnet] finalist departure %s hostNet=%d observerNet=%d hostRoster=%d observerRoster=%d hostMarked=%d observerMarked=%d survivingHost=%d survivingObserver=%d syncIn=%.3f hostTime=%.2f observerTime=%.2f",
+            phase,h.net.findById(cid)?1:0,o.net.findById(cid)?1:0,h.pvpm.find(cid)?1:0,o.pvpm.find(cid)?1:0,
+            marked(h,cid)?1:0,marked(o,cid)?1:0,marked(h,hid)?1:0,marked(o,hid)?1:0,h.pvpSyncT,h.pvpm.t,o.pvpm.t);
+    };
+    traceDeparture("transport-drained");
+    // BYE/PX immediately remove the transport peer; authoritative roster PV is
+    // published every .25 simulation seconds. A zero-dt socket drain freezes
+    // that timer and cannot verify the normal gameplay replication deadline.
+    advance(.35f);traceDeparture("after-authoritative-snapshot");
+    check("disconnect of a marked finalist removes their drone on host and remaining client",
+          !h.pvpm.find(cid)&&!o.pvpm.find(cid)&&!marked(h,cid)&&!marked(o,cid)&&marked(h,hid)&&marked(o,hid));
     cleanup();logLine("[evolutionnet] ---- %d pass, %d fail ----",passed,failed);return failed;
 }

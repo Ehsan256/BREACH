@@ -236,15 +236,16 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
             if(ms.hpLeft<=10&&next!=active){Vec2 q=M(pvpm.rules->points[next].pos);diamond(q,6,{.75f,.8f,.75f,.55f});}
         }
     }
-    // Ordinary radar supplies area awareness. Drones and Evolution's brief
-    // leader bounty pulse supply exact contacts; the raw contacts also serve
-    // world boxes and therefore must not be quantized at their source.
+    // Ordinary radar supplies area awareness. Scans, brief leader bounties,
+    // and every living Katana finalist supply exact contacts. Raw contacts
+    // also serve world boxes and must not be quantized at their source.
     auto contacts=pvpRadarContacts(pvpm,net.players(),me,myTeam,net.active(),net.ffa());
     const bool droneScan=pvpDroneScanning();
     std::vector<int> revealed;
     if(droneScan)for(const auto& contact:contacts)if(!contact.friendly&&pvpDroneCanReveal(contact.id))revealed.push_back(contact.id);
     const int bounty=pvpEvolutionOn()&&pvpm.evolutionPulseActive()?pvpm.evolutionLeader():-1;
     if(bounty>0&&bounty!=me)revealed.push_back(bounty);
+    for(const auto& p:pvpm.pl)if(p.id!=me&&pvpEvolutionKatanaMarked(pvpm,p))revealed.push_back(p.id);
     const auto intel=pvpRadarIntel(contacts,player.pos,revealed);
     const float pulse=.5f+.5f*std::sin((pvpm.active?pvpm.t:gameTime)*4.f);
     for(const auto& region:intel.regions) {
@@ -285,13 +286,20 @@ void Game::modesMinimap(float mx, float my, float msz, float span, float padX, f
     }
     for(const auto& contact:intel.exact) {
         Vec2 q=M(contact.pos);Vec4 color=contact.friendly?ally:hostile;
-        if(contact.id==bounty) {
+        const auto* target=pvpm.find(contact.id);
+        const bool katana=target&&pvpEvolutionKatanaMarked(pvpm,*target);
+        if(katana) {
+            color={1,.08f,.055f,1};
+            const float beat=.5f+.5f*std::sin(gameTime*10.f+contact.id*.7f);
+            diamond(q,8.f+beat*2.f,{1,.08f,.055f,.65f+.35f*beat},1.9f);
+            hud.centered(fontSmall,q.x,q.y-19*ui,.25f*ui,color,"KATANA");
+        } else if(contact.id==bounty) {
             color=gold;
             const float beat=.5f+.5f*std::sin(pvpm.t*9.f);
             diamond(q,8.f+beat*2.f,{1,.72f,.2f,.6f+.3f*beat},1.7f);
             hud.centered(fontSmall,q.x,q.y-19*ui,.25f*ui,gold,"BOUNTY");
         }
-        if(droneScan&&!contact.friendly&&pvpDroneCanReveal(contact.id)) {
+        if(!katana&&droneScan&&!contact.friendly&&pvpDroneCanReveal(contact.id)) {
             const float pulse=.5f+.5f*std::sin(pvpm.t*12+contact.id);
             diamond(q,6.5f+pulse*1.5f,{.35f,.94f,1,.55f+.4f*pulse},1.6f);
             const float tick=7*ui;

@@ -99,6 +99,39 @@ int runPvpEvolutionTests(Game& testGame) {
     race.over=true;pulse&=!race.evolutionPulseActive();
     check("leader radar pulse lasts only the final two seconds of each twelve-second cycle",pulse);
 
+    ready();
+    check("ordinary rifle stages have no Katana warning drone",!pvpEvolutionKatanaMarked(race,*race.find(1)));
+    race.find(1)->evolutionStage=PVP_EVOLUTION_STAGES-1;race.t=24;
+    check("a living final-stage racer is continuously marked outside bounty pulse time",
+          pvpEvolutionKatanaMarked(race,*race.find(1))&&!race.evolutionPulseActive());
+    race.find(1)->protectUntil=race.t+2;
+    race.find(2)->evolutionStage=PVP_EVOLUTION_STAGES-1;
+    check("all tied finalists remain marked including a protected respawn",
+          race.evolutionLeader()==-1&&pvpEvolutionKatanaMarked(race,*race.find(1))&&pvpEvolutionKatanaMarked(race,*race.find(2)));
+    race.find(1)->protectUntil=0;frag(3,1);
+    check("authoritative death removes only the fallen finalist's warning drone",
+          !pvpEvolutionKatanaMarked(race,*race.find(1))&&pvpEvolutionKatanaMarked(race,*race.find(2)));
+    race.spawnNow(1,los);
+    check("normal respawn restores the earned Katana warning immediately during protection",
+          race.isProtected(1)&&pvpEvolutionKatanaMarked(race,*race.find(1)));
+    auto finalist=*race.find(1);
+    finalist.health=0;bool invalid=!pvpEvolutionKatanaMarked(race,finalist);
+    finalist=*race.find(1);finalist.life=0;invalid&=!pvpEvolutionKatanaMarked(race,finalist);
+    finalist=*race.find(1);finalist.present=false;invalid&=!pvpEvolutionKatanaMarked(race,finalist);
+    finalist=*race.find(1);finalist.evolutionStage=PVP_EVOLUTION_STAGES;invalid&=!pvpEvolutionKatanaMarked(race,finalist);
+    check("dead-health unspawned absent and invalid-stage actors cannot create ghost beacons",invalid);
+    race.removePlayer(2);
+    bool departedClear=true;for(const auto& p:race.pl)if(p.id==2)departedClear&=!pvpEvolutionKatanaMarked(race,p);
+    check("disconnect cannot retain a marked roster entry",departedClear);
+    race.addPlayer(2,0,"RETURNING RACER");
+    race.over=true;bool ended=!pvpEvolutionKatanaMarked(race,*race.find(1));race.over=false;race.active=false;
+    check("victory and inactive match state suppress all finalist beacons",ended&&!pvpEvolutionKatanaMarked(race,*race.find(1)));
+    ready();
+    check("rematch clears final-stage warning state with the earned weapon ladder",!pvpEvolutionKatanaMarked(race,*race.find(1)));
+    race.find(1)->evolutionStage=PVP_EVOLUTION_STAGES-1;
+    bool otherModes=true;for(int mode=0;mode<PVP_COUNT;mode++)if(mode!=PVP_EVOLUTION){race.mode=mode;otherModes&=!pvpEvolutionKatanaMarked(race,*race.find(1));}
+    check("Katana possession in every other PvP mode never creates an Evolution beacon",otherModes);
+
     ready();bool comeback=true;
     for(int loss=1;loss<=3;loss++) {
         comeback&=frag(2,1).credited&&race.find(1)->evolution.deathsAtStage==loss&&race.find(1)->evolution.combo==0&&race.evolutionReloadScale(1)==1;
