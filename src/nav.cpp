@@ -106,6 +106,13 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
             if (k > 0 && kept[k - 1] - a[i] <= stepHeight) continue;
             kept[k++] = a[i];
         }
+        // Closely stacked lintels and removable panels can contribute more
+        // surfaces than layers. Discard physically unusable tops before the
+        // limit, otherwise a valid ground doorway is lost below them.
+        if(k>MAXL&&blockFn) {
+            int usable=0;for(int j=0;j<k;j++)if(!blockFn(cellX(c%dimX),cellZ(c/dimX),kept[j]))kept[usable++]=kept[j];
+            k=usable;
+        }
         if (k > MAXL) { overflow++; k = MAXL; }
         for (int i = 0; i < k; i++) lay[(size_t)c * MAXL + i] = kept[k - 1 - i];   // ascending
         nLay[c] = (unsigned char)k;

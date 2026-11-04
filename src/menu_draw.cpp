@@ -50,7 +50,7 @@ std::string Game::menuHelp(int id) const {
         case RID_MODE:return "Enter or click to browse every mode and its rules. Left and right cycle modes without leaving setup.";
         case RID_MAP:return gameMode==MODE_EXTRACTION?"Blackwater Quarantine is the campaign's fixed battlefield.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_HUNT?"Choose an authored Hunt scenario with safe preparation positions, limited supplies and validated extraction points.":
-            gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL?"Two four-floor castles and an exposed courtyard. Air support strikes only the courtyard.":
+            gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL?"Breach wooden cover and castle walls. Destroy roofs to expose the fourth floor to air support.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
         case RID_WEAPON:return "Choose your starting weapon. To customize attachments and save a loadout, open Armory from the main menu.";

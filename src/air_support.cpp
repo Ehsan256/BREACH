@@ -19,6 +19,11 @@ Vec3 bombPath(const AirBomb& b,float t){
     p.x+=correction.x*u*u;p.z+=correction.z*u*u;p.y-=.5f*AIR_BOMB_GRAVITY*t*t;
     return p;
 }
+Vec3 continuedPath(const AirBomb& b,float t) {
+    const float u=b.flightTime>0?t/b.flightTime:0;
+    Vec3 p=b.release+b.velocity*t,correction=b.target-b.release-b.velocity*b.flightTime;
+    p.x+=correction.x*u*u;p.z+=correction.z*u*u;p.y-=.5f*AIR_BOMB_GRAVITY*t*t;return p;
+}
 bool finiteAirPoint(const Vec3& p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&length2(p)<100000000;}
 constexpr int ALL_BOMBS=(1<<AIR_BOMB_COUNT)-1;
 int countBits(int value){int n=0;for(;value;value>>=1)n+=value&1;return n;}
@@ -127,7 +132,7 @@ void Game::airBegin(const Grenade& g,float age) {
     float hit;Vec3 normal;
     if(airRay(s.pos+Vec3(0,.15f,0),{0,-1,0},100,hit,normal))s.pos.y+=.15f-hit+.08f;
     if(!palaceAirTarget(s.pos)) {
-        if(s.owner==gunshipLocalId()&&age<AIR_WARNING)addFeed("AIR SUPPORT / COURTYARD TARGETS ONLY",{1,.65f,.25f});
+        if(s.owner==gunshipLocalId()&&age<AIR_WARNING)addFeed("AIR SUPPORT / TARGET OUTSIDE BATTLEFIELD",{1,.65f,.25f});
         return;
     }
     s.name=playerName;
@@ -216,12 +221,33 @@ void Game::airUpdate(float dt) {
             const bool authority=!net.active()||net.isHost();
             const auto flight=gunship.flights.find(s.owner);
             for(int i=0;i<AIR_BOMB_COUNT;i++){
-                const int bit=1<<i;const auto& b=s.bombs[i];if(!b.valid||(s.cancelMask&bit))continue;
+                const int bit=1<<i;auto& b=s.bombs[i];if(!b.valid||(s.cancelMask&bit)||b.revision<s.requiredRevisions[i])continue;
                 if(authority&&!(s.releaseMask&bit)&&flight!=gunship.flights.end()&&flight->second.id==s.flight&&flight->second.destroyed){s.cancelMask|=bit;changed=true;continue;}
                 if(s.age>=b.releaseAt&&!(s.releaseMask&bit)){s.releaseMask|=bit;airBombCue(s,b,i,false);}
                 if(s.age>=b.impactAt-AIR_IMMINENT&&s.age<b.impactAt&&!(s.incomingMask&bit)){s.incomingMask|=bit;airBombCue(s,b,i,true);}
                 if(authority&&s.age>=b.impactAt&&!(s.impactMask&bit)){
-                    s.impactMask|=bit;airDamage(s,&b);palaceBlast(b.impact,b.radius);changed=true;
+                    // A prior bomb may have removed this surface. Continue the
+                    // existing flight through the hole, preserving velocity.
+                    float surface;Vec3 surfaceNormal;
+                    if(palaceOn()&&b.revision<8&&!airRay(b.impact+b.normal*.16f,-b.normal,.34f,surface,surfaceNormal)) {
+                        AirBomb next=b;bool found=false;float start=std::max(0.f,b.impactAt-b.releaseAt-.035f);
+                        Vec3 previous=continuedPath(b,start);
+                        for(float t=start+.025f;t<20.f;t+=.025f) {
+                            Vec3 point=continuedPath(b,t),delta=point-previous;float lengthStep=length(delta),hit;Vec3 normal;
+                            if(lengthStep>.0001f&&airRay(previous,delta/lengthStep,lengthStep+.001f,hit,normal)) {
+                                float impactTime=t-.025f+.025f*clampf(hit/lengthStep,0,1);
+                                next.flightTime=std::max(b.flightTime,impactTime);next.target=continuedPath(b,next.flightTime);
+                                next.impact=previous+delta*(hit/lengthStep)+normal*.04f;next.normal=normal;next.impactAt=b.releaseAt+impactTime;
+                                next.revision=b.revision+1;found=palaceAirTarget(next.impact);break;
+                            }
+                            previous=point;if(point.y< -10)break;
+                        }
+                        if(found){b=next;s.requiredRevisions[i]=b.revision;s.plansDirty=true;}
+                        else s.cancelMask|=bit;
+                        changed=true;continue;
+                    }
+                    s.impactMask|=bit;airDamage(s,&b);palaceBlast(b.impact,b.radius);
+                    structureBlast(b.impact,b.radius,95.f*(s.gunship?GUNSHIP_DAMAGE_SCALE:1.f),s.owner,s.gunship?GUNSHIP_WEAPON:AIR_WEAPON);changed=true;
                 }
                 // Clients wait for the host's impact bit. Predicted visual age
                 // can never create damage or duplicate an acknowledged blast.
@@ -231,17 +257,29 @@ void Game::airUpdate(float dt) {
         }
         if(!s.flyby&&s.age>=AIR_WARNING-1.5f){s.flyby=true;audio.playAt(SND_EX_ROTORS,s.pos+Vec3(0,12,0),cameraPos(),cameraRight(),.65f,s.ww2?.8f:1.3f);}
         for(;s.impacts<7&&s.age>=AIR_WARNING+s.impacts*.34f;s.impacts++) {
+            // Destruction changes the first surface. Clients must present the
+            // host's actual impact, never recast against a newer local roof.
+            if(palaceOn()&&net.active()&&!net.isHost())continue;
             const float a=s.impacts*2.39996f,r=s.impacts?2.5f+(s.impacts%3)*2.1f:0;
             Vec3 at=s.pos+Vec3(std::cos(a)*r,0,std::sin(a)*r);float hit;Vec3 normal;
             if(!palaceAirTarget(at))continue;
             Vec3 above=at+Vec3(0,90,0);if(airRay(above,{0,-1,0},100,hit,normal))at=above+Vec3(0,-hit+.12f,0);
+            if(palaceOn()) {
+                AirBomb impact;impact.impact=at;impact.normal=normal;impact.radius=AIR_RADIUS;impact.valid=true;
+                airDamage(s,&impact); // Existing roofs protect against this impact.
+            }
             palaceBlast(at,5.5f); // Gameplay must not depend on the particle budget.
+            structureBlast(at,5.5f,95.f,s.owner,AIR_WEAPON);
+            if(palaceOn()&&net.isHost()) {
+                std::ostringstream impact;impact<<std::fixed<<std::setprecision(3)<<"TU "<<throwEpoch<<' '<<s.id<<' '<<s.impacts<<' '<<at.x<<' '<<at.y<<' '<<at.z;
+                net.sendThrowable(impact.str(),true);
+            }
             if(fxRoom(100))explodeFx(at,5.5f);else combatBlast(at,5.5f);
             audio.playAt(SND_EXPLOSION,at,cameraPos(),cameraRight(),.9f,.75f+.04f*s.impacts);
             audio.playAt(SND_EXPLODE_TAIL,at,cameraPos(),cameraRight(),.5f,.8f);
             LightFx light;light.pos=at+Vec3(0,1,0);light.color={1,.43f,.12f};light.radius=14;light.t=light.maxT=.3f;lightFx.push_back(light);
         }
-        if(s.age>=AIR_WARNING&&s.age<AIR_WARNING+AIR_BARRAGE)airDamage(s);
+        if(!palaceOn()&&s.age>=AIR_WARNING&&s.age<AIR_WARNING+AIR_BARRAGE)airDamage(s);
     }
     // A reliable plan may arrive before/after its aircraft snapshot. Reconcile
     // the shared flight clock while releasing; rendering and AA use this same
@@ -262,21 +300,37 @@ void Game::airSync(bool reliable,bool includePlans) {
     if(!net.active()||!net.isHost())return;
     if(!reliable&&air.syncT<.25f)return;air.syncT=0;
     for(auto& s:air.strikes) {
-        // Immutable geometry is sent once when authorized, and again only to
-        // reconstruct a joining observer. Impact/cancel acknowledgements need
-        // just the compact header, not three duplicate trajectory packets.
-        const bool sendPlans=s.planned&&(includePlans||s.seq==0);
+        // Geometry is sent on authorization, roof correction and observer join.
+        // Ordinary impact/cancel acknowledgements need only the compact header.
+        const bool sendPlans=s.planned&&(includePlans||s.seq==0||s.plansDirty);
         std::ostringstream out;out<<std::fixed<<std::setprecision(3)<<"TX "<<throwEpoch<<' '<<s.id<<' '<<s.owner<<' '<<s.team<<' '<<s.life<<' '<<s.age<<' '<<s.pos.x<<' '<<s.pos.y<<' '<<s.pos.z<<' '<<((s.ww2?1:0)|(s.gunship?2:0))<<' '<<std::quoted(s.name);
-        if(s.planned)out<<' '<<++s.seq<<' '<<s.flight<<' '<<s.flightAge<<' '<<s.impactMask<<' '<<s.cancelMask;
+        if(s.planned){out<<' '<<++s.seq<<' '<<s.flight<<' '<<s.flightAge<<' '<<s.impactMask<<' '<<s.cancelMask;for(const auto& b:s.bombs)out<<' '<<b.revision;}
         net.sendThrowable(out.str(),reliable||sendPlans);
         if(sendPlans)for(int i=0;i<AIR_BOMB_COUNT;i++){
-            const auto& b=s.bombs[i];std::ostringstream plan;plan<<std::fixed<<std::setprecision(4)<<"TP "<<throwEpoch<<' '<<s.id<<' '<<s.flight<<' '<<i<<' '<<(b.valid?1:0);
+            const auto& b=s.bombs[i];std::ostringstream plan;plan<<std::fixed<<std::setprecision(4)<<(b.revision?"TQ ":"TP ")<<throwEpoch<<' '<<s.id<<' '<<s.flight<<' '<<i;
+            if(b.revision)plan<<' '<<b.revision;plan<<' '<<(b.valid?1:0);
             for(const Vec3* p:{&b.release,&b.velocity,&b.target,&b.impact,&b.normal})plan<<' '<<p->x<<' '<<p->y<<' '<<p->z;
             plan<<' '<<b.releaseAt<<' '<<b.flightTime<<' '<<b.impactAt<<' '<<b.radius;net.sendThrowable(plan.str(),true);
         }
+        s.plansDirty=false;
     }
 }
 bool Game::airRead(const std::string& line) {
+    if(line.rfind("TU ",0)==0) {
+        std::istringstream in(line.substr(3));int epoch,id,index;Vec3 at;std::string extra;
+        if(!palaceOn()||!(in>>epoch>>id>>index>>at.x>>at.y>>at.z)||in>>extra||epoch!=throwEpoch||id<1||id>10000000||index<0||index>=7||!finiteAirPoint(at)||!palaceAirTarget(at))return false;
+        for(auto& s:air.strikes)if(s.id==id) {
+            if(s.planned||(s.presentedMask&(1<<index)))return false;
+            s.presentedMask|=1<<index;
+            if(s.age>AIR_WARNING+index*.34f+1.f)return true;
+            if(fxRoom(100))explodeFx(at,5.5f);else combatBlast(at,5.5f);
+            audio.playAt(SND_EXPLOSION,at,cameraPos(),cameraRight(),.9f,.75f+.04f*index);
+            audio.playAt(SND_EXPLODE_TAIL,at,cameraPos(),cameraRight(),.5f,.8f);
+            LightFx light;light.pos=at+Vec3(0,1,0);light.color={1,.43f,.12f};light.radius=14;light.t=light.maxT=.3f;lightFx.push_back(light);
+            return true;
+        }
+        return false;
+    }
     if(!airAvailable()||!net.active()||net.isHost()||line.size()>700)return false;
     if(line.rfind("TK ",0)==0) {
         std::istringstream ack(line.substr(3));int epoch,id;std::string extra;
@@ -285,17 +339,20 @@ bool Game::airRead(const std::string& line) {
         while(air.creditedEnemies.size()>1024)air.creditedEnemies.erase(air.creditedEnemies.begin());
         return true;
     }
-    if(line.rfind("TP ",0)==0){
+    if(line.rfind("TP ",0)==0||line.rfind("TQ ",0)==0){
         std::istringstream in(line.substr(3));int epoch,id,flight,index,valid;AirBomb b;std::string extra;
-        if(!(in>>epoch>>id>>flight>>index>>valid)||epoch!=throwEpoch||id<1||id>10000000||flight<1||flight>10000000||index<0||index>=AIR_BOMB_COUNT||(valid!=0&&valid!=1))return false;
+        if(!(in>>epoch>>id>>flight>>index))return false;
+        if(line[1]=='Q'&&(!(in>>b.revision)||b.revision<1||b.revision>8))return false;
+        if(!(in>>valid)||epoch!=throwEpoch||id<1||id>10000000||flight<1||flight>10000000||index<0||index>=AIR_BOMB_COUNT||(valid!=0&&valid!=1))return false;
         for(Vec3* p:{&b.release,&b.velocity,&b.target,&b.impact,&b.normal})if(!(in>>p->x>>p->y>>p->z)||!finiteAirPoint(*p))return false;
         if(!(in>>b.releaseAt>>b.flightTime>>b.impactAt>>b.radius)||in>>extra||!std::isfinite(b.releaseAt+b.flightTime+b.impactAt+b.radius)||b.releaseAt<.5f||b.releaseAt>2||b.flightTime<0||b.flightTime>20||b.impactAt<0||b.impactAt>30||std::fabs(b.radius-AIR_BOMB_RADIUS)>.01f)return false;
         b.valid=valid!=0;
         if(b.valid&&(b.flightTime<.1f||b.impactAt<b.releaseAt||b.impactAt>b.releaseAt+b.flightTime+.01f||length(b.normal)<.9f||length(b.normal)>1.1f||length(b.velocity)>100||length(bombPath(b,b.impactAt-b.releaseAt)-b.impact)>.3f))return false;
         for(auto& s:air.strikes)if(s.id==id){
-            if(!s.planned||s.flight!=flight||(s.receivedMask&(1<<index)))return false;
+            if(!s.planned||s.flight!=flight||((s.receivedMask&(1<<index))&&b.revision<=s.bombs[index].revision))return false;
             s.bombs[index]=b;s.receivedMask|=1<<index;
-            if(s.receivedMask==ALL_BOMBS){
+            bool complete=s.receivedMask==ALL_BOMBS;for(int i=0;i<AIR_BOMB_COUNT;i++)complete&=s.bombs[i].revision>=s.requiredRevisions[i];
+            if(complete){
                 // A delayed initial plan reconstructs the current warning and
                 // aftermath without replaying historical release/impact sounds.
                 for(int i=0;i<AIR_BOMB_COUNT;i++)if(s.bombs[i].valid){
@@ -314,6 +371,7 @@ bool Game::airRead(const std::string& line) {
     s.ww2=(era&1)!=0;s.gunship=(era&2)!=0;
     if(s.gunship){
         if(!(in>>s.seq>>s.flight>>s.flightAge>>s.impactMask>>s.cancelMask)||s.seq<1||s.seq>10000000||s.flight<1||s.flight>10000000||!std::isfinite(s.flightAge)||s.flightAge<0||s.flightAge>GUNSHIP_DURATION||s.impactMask<0||s.impactMask>ALL_BOMBS||s.cancelMask<0||s.cancelMask>ALL_BOMBS||(s.impactMask&s.cancelMask))return false;
+        in>>std::ws;if(!in.eof())for(auto& revision:s.requiredRevisions)if(!(in>>revision)||revision<0||revision>8)return false;
         s.planned=true;s.presentedMask=s.impactMask;
     }
     if(in>>extra)return false;
@@ -322,8 +380,9 @@ bool Game::airRead(const std::string& line) {
         if(current.planned){
             if(!s.planned||s.seq<=current.seq||s.owner!=current.owner||s.life!=current.life||s.flight!=current.flight||s.team!=current.team||length(current.pos-s.pos)>.02f||(current.cancelMask&s.impactMask)||(current.impactMask&s.cancelMask))return false;
             const int newlyConfirmed=s.impactMask&~current.impactMask;
-            current.seq=s.seq;current.impactMask|=s.impactMask;current.cancelMask|=s.cancelMask;current.age=std::max(current.age,s.age);
-            if(current.receivedMask==ALL_BOMBS)for(int i=0;i<AIR_BOMB_COUNT;i++)if((newlyConfirmed&current.presentedMask&(1<<i))&&current.bombs[i].valid)airBombImpact(current,current.bombs[i],i,std::max(.55f,current.age-current.bombs[i].impactAt));
+            for(int i=0;i<AIR_BOMB_COUNT;i++)if(s.requiredRevisions[i]<current.requiredRevisions[i])return false;
+            current.requiredRevisions=s.requiredRevisions;current.seq=s.seq;current.impactMask|=s.impactMask;current.cancelMask|=s.cancelMask;current.age=std::max(current.age,s.age);
+            if(current.receivedMask==ALL_BOMBS)for(int i=0;i<AIR_BOMB_COUNT;i++)if((newlyConfirmed&current.presentedMask&(1<<i))&&current.bombs[i].valid&&current.bombs[i].revision>=current.requiredRevisions[i])airBombImpact(current,current.bombs[i],i,std::max(.55f,current.age-current.bombs[i].impactAt));
             return true;
         }
         if(s.planned)return false;

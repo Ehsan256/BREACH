@@ -74,6 +74,9 @@ void timberFacade(LevelKit& k,int team) {
             for(float z:{-15.f,15.f}) frontOpen.push_back({z-2.2f,z+2.2f,y+1.05f,y+3.65f});
         } else for(float z:{-36.f,-24.f,-12.f,0.f,12.f,24.f,36.f})
             frontOpen.push_back({z-2.5f,z+2.5f,y+1.05f,y+3.8f});
+        for(const auto& part:palaceStructureLayout())if(part.team==team&&part.kind==PS_WALL&&
+            std::fabs(part.center.x-front)<.01f&&std::fabs(part.center.y-(y+1.85f))<.01f)
+            frontOpen.push_back({part.center.z-part.size.z*.5f,part.center.z+part.size.z*.5f,y,y+part.size.y});
         k.wall(floor?MAT_WOOD:MAT_CONCRETE,false,front,-46,46,.8f,y,wallTop,
                floor?plaster:stone,frontOpen,2.4f,true,darkOak);
         std::vector<Opening> backOpen;
@@ -85,6 +88,9 @@ void timberFacade(LevelKit& k,int team) {
             // Ground flank entrances make either stairwell reachable from an
             // independent courtyard route; upper floors have firing windows.
             if(!floor)openings.push_back({s*58.f-2.f,s*58.f+2.f,y,y+3.5f});
+            for(const auto& part:palaceStructureLayout())if(part.team==team&&part.kind==PS_WALL&&
+                std::fabs(part.center.z-edge*46.f)<.01f&&std::fabs(part.center.y-(y+1.85f))<.01f)
+                openings.push_back({part.center.x-part.size.x*.5f,part.center.x+part.size.x*.5f,y,y+part.size.y});
             k.wall(MAT_WOOD,true,edge*46.f,std::min(front,back),std::max(front,back),.8f,y,wallTop,plaster,openings,2.2f,true,darkOak);
         }
         for(float z:{-45.f,-40.f,-28.f,-16.f,-4.f,4.f,16.f,28.f,40.f,45.f}) {
@@ -104,15 +110,10 @@ void timberFacade(LevelKit& k,int team) {
             for(int edge:{-1,1})k.box(MAT_WOOD,{front-s*.65f,y+2.35f,z+edge*3.05f},{.2f,2.6f,.9f},boards,false,1.f);
         }
     }
-    // The roof collider spans every stairwell and room; decorative pitched
-    // shingles sit above it. There are no unprotected holes above the flags.
-    k.box(MAT_WOOD,{s*69.f,20.2f,0},{55.6f,.6f,93.6f},darkOak,true,1.2f);
-    k.prism(MAT_WOOD,Mat4::translation({s*69.f,20.5f,0}),{{-29.f,0},{29.f,0},{0,5.2f}},96.f,oak*.8f,1.5f);
-    for(float z=-47.f;z<=47.f;z+=5.9f) {
-        k.tube(MAT_WOOD,{s*69.f-29.f,20.55f,z},{s*69.f,25.75f,z},.16f,darkOak,false,5);
-        k.tube(MAT_WOOD,{s*69.f,25.75f,z},{s*69.f+29.f,20.55f,z},.16f,darkOak,false,5);
-    }
-    k.tube(MAT_WOOD,{s*69.f,25.76f,-48.f},{s*69.f,25.76f,48.f},.24f,darkOak,false,6);
+    // Structural edge beams frame a destructible, tiled oak roof. The runtime
+    // supplies both its visible deck and its matching removable collision.
+    for(float z:{-47.15f,47.15f})k.box(MAT_WOOD,{s*69,20.2f,z},{56.5f,.8f,.35f},darkOak,true,1.2f);
+    for(float x:{40.9f,97.1f})k.box(MAT_WOOD,{s*x,20.2f,0},{.35f,.8f,94.6f},darkOak,true,1.2f);
     // Team heraldry and carved entry frames give each palace a recognizable side.
     for(float z:{-42.f,42.f}) {
         k.box(MAT_WOOD,{front-s*.6f,9.f,z},{.28f,5.f,2.4f},team?red:blue,false,1.f);
@@ -140,26 +141,15 @@ void interior(LevelKit& k,int team) {
             k.wall(MAT_WOOD,true,edge*12.f,a,b,.4f,y,y+4.5f,oak,{{s*89.f-2.5f,s*89.f+2.5f,y,y+3.3f}},1.4f,true,darkOak);
         }
         k.wall(MAT_WOOD,false,s*61.f,-23,23,.4f,y,y+3.7f,boards,
-               {{-15,-10,y,y+3.2f},{-3,3,y,y+3.2f},{10,15,y,y+3.2f}},1.6f,true,darkOak);
+               {{-15,-10,y,y+3.2f},{-9.25f,-3.75f,y,y+3.7f},{-3,3,y,y+3.2f},
+                {3.75f,9.25f,y,y+3.7f},{10,15,y,y+3.2f}},1.6f,true,darkOak);
         for(float x:{50.f,83.f})for(float z:{-39.f,-20.f,20.f,39.f}) {
             k.box(MAT_WOOD,{s*x,y+2.3f,z},{.5f,4.6f,.5f},darkOak,true,1.3f);
             k.box(MAT_CONCRETE,{s*x,y+.12f,z},{.85f,.24f,.85f},stone,true,1.f);
         }
         // Overhead structure is above standing head height, not invisible cover.
         for(float z:{-20.f,0.f,20.f})k.box(MAT_WOOD,{s*69.f,y+4.37f,z},{53.f,.3f,.4f},darkOak,false,1.3f);
-        for(float z:{-38.f,38.f}) {
-            for(float offset:{-.85f,.85f})k.crate({s*87.f+offset,y+.8f,z},1.6f,0,true);
-            k.box(MAT_WOOD,{s*55.f,y+.58f,z},{4.5f,1.16f,1.2f},oak,true,1.5f);
-            k.box(MAT_WOOD,{s*55.f,y+1.22f,z},{4.8f,.13f,1.5f},boards,false,1.2f);
-        }
-        for(float z:{-7.f,7.f}) {
-            k.box(MAT_WOOD,{s*53.f,y+.64f,z},{4.f,1.28f,1.1f},darkOak,true,1.4f);
-            k.box(MAT_WOOD,{s*71.f,y+.9f,z},{1.1f,1.8f,4.f},boards,true,1.3f);
-        }
-        for(float z:{-24.f,24.f}) {
-            k.box(MAT_WOOD,{s*45.1f,y+.46f,z},{1.f,.92f,4.4f},boards,true,1.f);
-            k.box(MAT_METAL,{s*45.1f,y+.95f,z},{1.1f,.06f,4.5f},iron,false,1.f);
-        }
+        // Wooden barricades, benches and crates are runtime destructibles.
         // Floor-level heraldic runner keeps both teams and return routes legible.
         k.plane(MAT_WHITE,{s*87.f,y,0},8.f,18.f,herald*.62f,1.f,y+.018f);
         for(float z:{-22.f,22.f}) {
@@ -195,8 +185,6 @@ void courtyard(LevelKit& k) {
     k.cyl(MAT_CONCRETE,{0,.55f,0},3.6f,.55f,plaster,true,8,2.f);
     k.cyl(MAT_CONCRETE,{0,1.1f,0},.85f,1.25f,stone,true,8,1.f);
     for(int side:{-1,1})for(float z:{-61.f,61.f}) {
-        for(float offset:{-1.45f,0.f,1.45f})k.crate({side*15.f+offset,.7f,z},1.4f,0,true);
-        k.crate({side*35.f,1.f,z+3.f},2.f,0,true);
         k.lampPost({side*33.f,0,z-8.f},5.f,{1.f,.86f,.62f},false);
     }
     // Boundary stone and squared watchtowers enclose the huge play area.
