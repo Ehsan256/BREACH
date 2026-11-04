@@ -7,22 +7,29 @@ int runHuntNetTests(Game&){
     int pass=0,fail=0;auto check=[&](const char* name,bool value){(value?pass:fail)++;logLine("[huntnet] %s %s",value?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const auto settings=g_set;const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
     prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
-    auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),medic=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& m=*medic;
-    auto cleanup=[&](){for(auto* g:{&h,&c,&m}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;g_set=settings;};
-    for(auto* g:{&h,&c,&m}){g->mapIndex=11;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}
-    h.playerName="HUNTER_TEST";c.playerName="SURVIVOR_TEST";m.playerName="MEDIC_TEST";
+    auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),medic=std::make_unique<Game>(),late=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& m=*medic;Game& j=*late;bool fourthJoined=false;
+    auto cleanup=[&](){for(auto* g:{&h,&c,&m,&j}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;g_set=settings;};
+    for(auto* g:{&h,&c,&m,&j}){g->mapIndex=11;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}
+    h.playerName="HUNTER_TEST";c.playerName="SURVIVOR_TEST";m.playerName="MEDIC_TEST";j.playerName="LATE_ESCAPER";
     constexpr int port=25984;check("real UDP host binds",h.net.host(port,false,11,h.playerName));
     if(!h.net.active()){cleanup();return fail;}
-    c.net.beginJoin(port,"127.0.0.1",c.playerName);m.net.beginJoin(port,"127.0.0.1",m.playerName);
-    auto handshake=[&](int ms){DWORD until=GetTickCount()+ms;do{h.net.update(h.gameTime);c.net.update(c.gameTime);m.net.update(m.gameTime);Sleep(2);}while((int)(until-GetTickCount())>0);};
-    handshake(800);check("three peers complete protocol handshake",c.net.status()==NET_READY&&m.net.status()==NET_READY&&h.net.peerCount()==3);
-    if(c.net.status()!=NET_READY||m.net.status()!=NET_READY){cleanup();return fail;}
-    const int hid=h.net.myId(),cid=c.net.myId(),mid=m.net.myId();h.huntRotation.served={cid,mid};
+    c.net.beginJoin(port,"127.0.0.1",c.playerName);
+    auto handshake=[&](int ms){DWORD until=GetTickCount()+ms;do{h.net.update(h.gameTime);c.net.update(c.gameTime);Sleep(2);}while((int)(until-GetTickCount())>0);};
+    handshake(800);check("initial two peers complete protocol handshake",c.net.status()==NET_READY&&h.net.peerCount()==2);
+    if(c.net.status()!=NET_READY){cleanup();return fail;}
+    const int hid=h.net.myId(),cid=c.net.myId();h.huntRotation.served={cid};
     check("ordinary PvP lifecycle starts Hunt",h.pvpStart(PVP_HUNT));
-    auto step=[&](float dt){for(auto* g:{&h,&c,&m}){g->frameTime=dt;g->update(dt);}Sleep(2);};
+    auto step=[&](float dt){for(auto* g:{&h,&c,&m}){g->frameTime=dt;g->update(dt);}if(fourthJoined){j.frameTime=dt;j.update(dt);}Sleep(2);};
     auto drain=[&](int ms){DWORD until=GetTickCount()+ms;do{step(0);}while((int)(until-GetTickCount())>0);};
     auto advance=[&](float sec){for(int n=0;n<(int)std::ceil(sec/.05f);++n)step(.05f);drain(100);};
     drain(900);advance(.2f);
+    const int joinEpoch=h.hunt.epoch,joinHunter=h.hunt.hunterId;const float beforeThird=h.hunt.clock;
+    m.net.beginJoin(port,"127.0.0.1",m.playerName);drain(900);advance(.3f);
+    const int mid=m.net.myId();
+    check("third player joins the running preparation as an escaper rather than spectator",
+          m.net.status()==NET_READY&&h.net.peerCount()==3&&h.hunt.live(mid)&&m.hunt.live(mid)&&!h.hunt.hunter(mid)&&m.state==ST_PLAY&&m.player.health==100&&m.pvpAppliedLife>0&&h.pvpm.find(mid)&&h.pvpm.find(mid)->team==0);
+    check("preparation join retains the Hunter epoch and elapsed phase time",
+          h.hunt.epoch==joinEpoch&&h.hunt.hunterId==joinHunter&&m.hunt.hunterId==joinHunter&&h.hunt.clock>=beforeThird&&h.hunt.clock<beforeThird+.5f&&h.hunt.phase==HUNT_PREPARATION);
     logLine("[huntnet] startup host epoch=%d hunter=%d, client on=%d epoch=%d hunter=%d, medic on=%d epoch=%d hunter=%d",h.hunt.epoch,h.hunt.hunterId,c.huntOn(),c.hunt.epoch,c.hunt.hunterId,m.huntOn(),m.hunt.epoch,m.hunt.hunterId);
     check("all clients adopt Hunt epoch and roles",c.huntOn()&&m.huntOn()&&c.hunt.epoch==h.hunt.epoch&&m.hunt.hunterId==hid&&h.hunt.hunterId==hid);
     check("Hunter has 2000 health and 300 armor without global cap on host or clients",h.player.health==2000&&h.player.armor==300&&h.pvpm.find(hid)->health==2000&&c.huntMaxHealth(hid)==2000&&m.huntMaxHealth(hid)==2000);
@@ -34,6 +41,41 @@ int runHuntNetTests(Game&){
     advance(60);
     check("60-second preparation releases same-life Hunter",h.hunt.phase==HUNT_ACTIVE&&c.hunt.phase==HUNT_ACTIVE&&h.pvpAppliedLife==1);
     auto place=[&](int id,const Vec3& p,float yaw){h.huntTeleport(id,{p,yaw},false);drain(220);};
+    fourthJoined=true;j.net.beginJoin(port,"127.0.0.1",j.playerName);drain(950);advance(.3f);
+    const int jid=j.net.myId();
+    bool fourPlayable=j.net.status()==NET_READY&&h.net.peerCount()==4&&h.hunt.hunterId==joinHunter&&h.hunt.epoch==joinEpoch;
+    for(auto* peer:{&h,&c,&m,&j})for(int who:{hid,cid,mid,jid}) {
+        const auto* p=peer->hunt.find(who);const auto* q=peer->pvpm.find(who);
+        fourPlayable=fourPlayable&&p&&q&&p->admitted&&p->status==HUNT_ALIVE&&q->life>0&&q->alive&&q->team==(who==hid?1:0)&&peer->hunt.hunterId==hid;
+    }
+    if(!fourPlayable)for(auto* peer:{&h,&c,&m,&j})for(int who:{hid,cid,mid,jid}) {
+        const auto* p=peer->hunt.find(who);const auto* q=peer->pvpm.find(who);
+        logLine("[huntnet] late-join diagnostic viewer=%d actor=%d hunter=%d admitted=%d status=%d life=%d alive=%d team=%d localState=%d appliedLife=%d",
+            peer->net.myId(),who,peer->hunt.hunterId,p&&p->admitted?1:0,p?p->status:-1,q?q->life:-1,q&&q->alive?1:0,q?q->team:-1,peer->state,peer->pvpAppliedLife);
+    }
+    check("four real Game peers agree on one Hunter and three living escapers after active late join",fourPlayable&&j.state==ST_PLAY&&j.player.health==100&&j.pvpAppliedLife>0);
+    if(!fourPlayable){cleanup();return fail;}
+    const auto lateKit=huntKit(false,j.hunt.find(jid)->klass);const int lateWeapon=j.curWeapon;
+    check("active late escaper receives a finite stock kit and usable class charges",
+          lateWeapon==lateKit.primary&&j.weapons[lateWeapon].mag==lateKit.primaryMag&&j.weapons[lateWeapon].reserve==lateKit.primaryReserve&&h.huntNet.shooters[jid].ammo[lateWeapon].mag==lateKit.primaryMag&&j.hunt.find(jid)->abilityCharges==h.hunt.rules.scoutCharges&&j.huntCanAct(jid)&&j.huntMoveScale(jid)>0);
+    place(hid,{4,0,10.5f},std::atan2(4.f,-2.f));place(jid,{0,0,12.5f},0);
+    const Vec3 lateStart=j.player.pos;j.keys[g_set.key[ACT_FORWARD]]=true;
+    for(int frame=0;frame<6;frame++)step(.05f);j.clearGameplayInput();drain(160);
+    check("late escaper can move through authoritative LAN validation",
+          length(j.player.pos-lateStart)>.25f&&length(h.pvpm.find(jid)->pos-lateStart)>.25f&&length(j.player.pos-h.pvpm.find(jid)->pos)<.4f);
+    place(jid,{0,0,12.5f},std::atan2(-4.f,2.f));j.player.pitch=0;j.netPushLocal();drain(140);
+    const float lateTargetVitals=h.pvpm.find(hid)->health+h.pvpm.find(hid)->armor;
+    j.huntShotIntent();advance(.2f);
+    check("late escaper fires an actual host-resolved shot and spends one finite round",
+          h.huntNet.shooters[jid].ammo[lateWeapon].mag==lateKit.primaryMag-1&&h.pvpm.find(hid)->health+h.pvpm.find(hid)->armor<lateTargetVitals);
+    j.huntSendInput(HUNT_CLASS_ABILITY);advance(.2f);
+    check("late escaper uses the normal finite Scout ability on both peers",
+          h.hunt.find(jid)->abilityCharges==h.hunt.rules.scoutCharges-1&&j.hunt.find(jid)->abilityCharges==h.hunt.rules.scoutCharges-1&&h.hunt.find(jid)->scoutUntil>h.hunt.clock);
+    const int lateLife=h.pvpm.find(jid)->life;advance(.5f);
+    check("repeated live snapshots never regrant the late escaper life ammo or equipment",
+          h.pvpm.find(jid)->life==lateLife&&j.pvpAppliedLife==lateLife&&h.huntNet.shooters[jid].ammo[lateWeapon].mag==lateKit.primaryMag-1&&j.weapons[lateWeapon].mag==lateKit.primaryMag-1&&j.hunt.find(jid)->abilityCharges==h.hunt.rules.scoutCharges-1);
+    j.pvpStop();j.net.leave();fourthJoined=false;advance(.4f);
+    check("late escaper departure leaves the original Hunt running with its Hunter unchanged",h.net.peerCount()==3&&!h.pvpm.over&&h.hunt.hunterId==hid);
     place(hid,{4,0,10.5f},std::atan2(4.f,-2.f));place(cid,{0,0,12.5f},std::atan2(-4.f,2.f));place(mid,{1.3f,0,12.5f},0);
     // Normal client shots carry aim only. The host chooses hit, damage, cadence and ammunition.
     c.player.yaw=std::atan2(-4.f,2.f);c.player.pitch=0;c.netPushLocal();drain(120);
@@ -102,18 +144,18 @@ int runHuntNetTests(Game&){
     check("scanner fixture moves its target through real positive-time gameplay",scanTravel>.1f);
     check("remote Hunter receives host-owned scanner attempt and success statistics",h.hunt.find(scannerId)->scanAttempts==1&&h.hunt.find(scannerId)->scanSuccesses==1&&scanner.hunt.find(scannerId)->scanAttempts==1&&scanner.hunt.find(scannerId)->scanSuccesses==1);
     check("another client does not receive the Hunter's private detection statistics",observer.hunt.find(scannerId)&&observer.hunt.find(scannerId)->scanAttempts==0&&observer.hunt.find(scannerId)->scanSuccesses==0);
-    int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_HUNT);h.huntUpdate(0);
+    int oldEpoch=h.pvpm.epoch,oldHunter=h.hunt.hunterId;h.pvpStart(PVP_HUNT);h.huntUpdate(0);
     c.net.update(c.gameTime);m.net.update(m.gameTime);c.pvpUpdate(0);m.pvpUpdate(0);
     check("future-epoch reliable Hunt transitions wait for their matching PvP state",c.pvpm.epoch==oldEpoch&&std::any_of(c.net.evHunt.begin(),c.net.evHunt.end(),[](const std::string& line){return line.rfind("HT ",0)==0;}));
     drain(800);advance(.2f);
-    check("rematch changes epoch and rotates Hunter fairly",h.pvpm.epoch>oldEpoch&&h.hunt.hunterId!=hid&&c.hunt.epoch==h.hunt.epoch);
+    check("rematch changes epoch and rotates Hunter fairly",h.pvpm.epoch>oldEpoch&&h.hunt.hunterId!=oldHunter&&c.hunt.epoch==h.hunt.epoch);
     bool resetScans=true;for(const auto& p:h.hunt.players)resetScans=resetScans&&p.scanAttempts==0&&p.scanSuccesses==0;check("Hunt rematch resets every participant's detection statistics",resetScans&&c.hunt.find(cid)->scanAttempts==0&&m.hunt.find(mid)->scanAttempts==0);
     std::vector<std::unique_ptr<Net>> guests;
     for(int i=0;i<5;++i){auto peer=std::make_unique<Net>();peer->beginJoin(port,"127.0.0.1","GUEST_"+std::to_string(i));guests.push_back(std::move(peer));}
     DWORD until=GetTickCount()+1300;
     do{step(.01f);for(auto& peer:guests)peer->update(h.gameTime);}while((int)(until-GetTickCount())>0);
-    bool joined=true,waiting=true;for(const auto& peer:guests){joined=joined&&peer->status()==NET_READY;const auto* p=h.hunt.find(peer->myId());waiting=waiting&&p&&p->status==HUNT_SPECTATOR&&!p->admitted;}
-    check("eight actual UDP peers fit the lobby and late joins remain spectators",joined&&waiting&&h.net.peerCount()==8);
+    bool joined=true,admitted=true;for(const auto& peer:guests){joined=joined&&peer->status()==NET_READY;const auto* p=h.hunt.find(peer->myId());const auto* q=h.pvpm.find(peer->myId());admitted=admitted&&p&&p->status==HUNT_ALIVE&&p->admitted&&!h.hunt.hunter(p->id)&&q&&q->life>0&&q->health==100&&q->alive&&q->team==0;}
+    check("eight actual UDP peers fit the lobby with all five late guests admitted as escapers",joined&&admitted&&h.net.peerCount()==8);
     h.pvpStart(PVP_HUNT);until=GetTickCount()+1100;
     do{step(.01f);for(auto& peer:guests)peer->update(h.gameTime);}while((int)(until-GetTickCount())>0);
     int participants=0;for(const auto& p:h.hunt.players)if(p.admitted&&p.connected)++participants;

@@ -32,7 +32,27 @@ int runHuntTests(Game&){
     h=make();h.tick(593,{});h.find(survivor)->pos=h.extractionPoint;h.tick(20,[](const Vec3&,const Vec3&){return true;});check("post-deadline dwell receives no extra time",h.outcome==HUNT_TIMEOUT);
     h=make();h.disconnect(h.hunterId);check("Hunter disconnect forfeits to Survivors",h.outcome==HUNT_HUNTER_LEFT&&h.winner==0);int outcome=h.outcome;h.finish(1,HUNT_TIMEOUT);check("match end is atomic and idempotent",h.outcome==outcome);
     h=make();for(auto& p:h.players)if(!h.hunter(p.id))h.disconnect(p.id);h.tick(.1f,{});check("all Survivors disconnected ends round predictably",h.outcome==HUNT_SURVIVORS_LEFT);
-    h=make();h.admit(19,true);check("late join receives spectator state",h.find(19)&&!h.find(19)->admitted&&h.find(19)->status==HUNT_SPECTATOR);
+    h=make();h.admit(19,true);check("a full eight-player round cannot admit a ninth active participant",h.find(19)&&!h.find(19)->admitted&&h.find(19)->status==HUNT_SPECTATOR);
+    HuntState joining;joining.reset(91,rules);joining.start({1,2},rotation,*map);
+    const int originalHunter=joining.hunterId,originalExtraction=joining.extractionIndex;
+    joining.tick(10,{});joining.admit(3,true);
+    check("third player joins preparation as a living escaper without replacing the Hunter",
+          joining.live(3)&&!joining.hunter(3)&&joining.hunterId==originalHunter&&joining.phase==HUNT_PREPARATION&&joining.clock==10&&joining.find(3)->abilityCharges==rules.scoutCharges);
+    joining.tick(51,{});joining.admit(4,true);
+    check("fourth player joins the active hunt with the same round clock and extraction",
+          joining.live(4)&&!joining.hunter(4)&&joining.hunterId==originalHunter&&joining.clock==61&&joining.extractionIndex==originalExtraction&&joining.phase==HUNT_ACTIVE);
+    joining.find(4)->abilityCharges=1;joining.find(4)->revivesUsed=1;joining.admit(4,true);
+    check("repeated admission does not replenish equipment or erase used revives",
+          joining.find(4)->abilityCharges==1&&joining.find(4)->revivesUsed==1&&joining.players.size()==4);
+    joining.fatal(4);joining.admit(4,true);
+    check("an eliminated escaper cannot rejoin the same participant identity to resurrect",
+          joining.find(4)->status==HUNT_ELIMINATED&&joining.find(4)->revivesUsed==1);
+    joining.tick(480,{});joining.admit(5,true);
+    check("new escaper may join extraction without restarting its timer",
+          joining.live(5)&&!joining.hunter(5)&&joining.phase==HUNT_EXTRACTION&&joining.clock==541&&joining.hunterId==originalHunter);
+    joining.finish(1,HUNT_TIMEOUT);joining.admit(6,true);
+    check("joining a completed round cannot reopen gameplay or replace the result",
+          joining.find(6)&&!joining.find(6)->admitted&&joining.find(6)->status==HUNT_SPECTATOR&&joining.phase==HUNT_FINISHED&&joining.outcome==HUNT_TIMEOUT);
     h=make();h.tick(61,{});h.evidenceAt(survivor,HUNT_NOISE_SHOT,{3,0,7});check("gunshot evidence is quantized rather than exact tracking",h.evidence.size()==1&&length(h.evidence[0].pos-Vec3(3,0,7))>1);h.tick(10,{});check("historical evidence expires",h.evidence.empty());
     bool kits=true;for(int c=0;c<HUNT_CLASS_COUNT;c++){auto k=huntKit(false,c);kits&=k.primary>=0&&k.primary<WEAPON_COUNT&&k.secondary==1&&k.primaryReserve>0&&k.primaryMag==WEAPONS[k.primary].magSize;}auto k=huntKit(true,0);check("all six class kits and Hunter kit use existing finite weapon definitions",kits&&k.primary==11&&k.primaryMag==80&&k.primaryReserve==160);
     logLine("[hunt-test] RESULT failures=%d",failures);return failures;

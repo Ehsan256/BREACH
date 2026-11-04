@@ -1,5 +1,17 @@
 # Hunt and first-person handling validation
 
+## Escaper late joins — 4 November 2026
+
+The protocol-30 build in `build_hunt_join_review` fixes the old policy that automatically started Hunt with two players and made subsequent arrivals spectators. The host now admits newcomers as living escapers and grants their spawn, movement authority, health and finite equipment without replacing the Hunter or restarting the clock. Existing eliminated identities cannot be readmitted; completed rounds still wait for rematch.
+
+The focused runs passed 182 Hunt gameplay checks, 129 Hunt world/audio checks and 46 real UDP checks, all with exit 0. The network fixture starts with two full game instances, joins a third during preparation and a fourth during the active hunt, and confirms one Hunter plus three living escapers on all four instances. The late escaper moves through host validation, fires a real host-resolved shot, spends ammunition, uses the Scout ability and receives repeated snapshots without equipment refills. The remaining revive, elimination, extraction and rematch scenarios pass. Five later transport peers also join as escapers, reaching the eight-player limit.
+
+The final full runner passed all 35 suites: 3,691 logged PASS lines, zero failures, exit 0. Logs are `hunt-join-*.log` and `hunt-join-final-alltests.log`; the result JSON files record process exit codes. Engine SHA256: `F6A60C4569D35E2FEB89C4952E4FF965BC66109D9C8E1CD9CAEB7579907B7217`.
+
+These are local game instances using real UDP sockets, not separate physical LAN computers. No manual graphical playtest was performed for this fix. Network connections still receive fresh participant IDs on reconnect; there is no persistent reconnect identity in the existing protocol.
+
+## Original validation — 3 November 2026
+
 Validated on Windows with the native C++17/OpenGL build on 3 November 2026. Rendering used Intel UHD Graphics 630. The final review build uses network protocol 26 and is produced by `build.ps1 -Out build_hunt_review`.
 
 ## Automated results

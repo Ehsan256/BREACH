@@ -83,7 +83,35 @@ void Game::huntUpdate(float dt){
         huntWorldUpdate(dt);huntApplyLocal();return;
     }
     const HuntMap* map=huntMapFor(mapIndex);if(!map){hunt.finish(-1,HUNT_ABORTED);return;}
-    for(const auto& q:pvpm.pl)if(q.present&&!hunt.find(q.id)){hunt.admit(q.id,hunt.started);if(auto* peer=pvpm.find(q.id)){peer->team=0;net.setAssignedTeam(q.id,0);peer->alive=false;peer->health=0;peer->respawnAt=-1;}}
+    // Release disconnected roster slots before admitting a replacement in the
+    // same network update. Historical entries must not count toward capacity.
+    for(const auto& p:hunt.players){const auto* q=pvpm.find(p.id);if(!q||!q->present)hunt.disconnect(p.id);}
+    for(auto& q:pvpm.pl)if(q.present&&!hunt.find(q.id)){
+        hunt.admit(q.id,hunt.started);
+        q.team=0;net.setAssignedTeam(q.id,0);q.alive=false;q.health=q.armor=0;q.respawnAt=-1;q.droneCharges=0;
+        if(!hunt.started||!hunt.live(q.id))continue;
+        // Join the running round as an escaper without resetting its hunter,
+        // timer, world supplies, or any existing participant's loadout.
+        HuntSpawn spawn=map->survivors[(size_t)q.id%map->survivors.size()];
+        float best=-1e30f;
+        for(size_t offset=0;offset<map->survivors.size();++offset){
+            const auto& candidate=map->survivors[((size_t)q.id+offset)%map->survivors.size()];
+            if(circleBlocked(candidate.pos.x,candidate.pos.z,candidate.pos.y+.05f,.36f,1.8f,0))continue;
+            float value=0;
+            for(const auto& other:hunt.players)if(other.id!=q.id&&hunt.participant(other.id)){
+                const float distance=length(other.pos-candidate.pos);
+                if(distance<1.5f)value-=10000;
+                if(hunt.hunter(other.id)){
+                    value+=std::min(distance,80.f);
+                    if(lineOfSight(other.pos+Vec3(0,1.6f,0),candidate.pos+Vec3(0,1.6f,0)))value-=100;
+                }
+            }
+            if(hunt.phase==HUNT_EXTRACTION&&length(candidate.pos-hunt.extractionPoint)<hunt.rules.extractionRadius+2)value-=1000;
+            if(value>best){best=value;spawn=candidate;}
+        }
+        q.health=hunt.rules.survivorHealth;q.alive=true;
+        huntTeleport(q.id,spawn,true);huntApplyLoadout(q.id);pvpSyncVitals(q.id);
+    }
     for(auto& p:hunt.players){const auto* q=pvpm.find(p.id);if(!q||!q->present){hunt.disconnect(p.id);continue;}if(!p.connected)continue;if(p.id==me){p.previousPos=p.pos;p.pos=q->pos;p.moving=length2(Vec3(player.vel.x,0,player.vel.z))>.04f;p.sprinting=player.sprinting&&p.moving;}else p.pos=q->pos;}
     if(!hunt.started){
         std::vector<int> roster;for(const auto& q:pvpm.pl)if(q.present)roster.push_back(q.id);

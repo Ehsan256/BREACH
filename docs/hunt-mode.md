@@ -1,6 +1,6 @@
 # Hunt
 
-Hunt is a LAN PvP mode for two to eight players. One Hunter faces the Survivor team. The host rotates the Hunter fairly between rematches. Players joining a running round spectate until the next round.
+Hunt is a LAN PvP mode for two to eight players. One Hunter faces the Survivor (escaper) team. The host rotates the Hunter fairly between rematches. New players joining a running round spawn immediately as escapers with 100 health and finite class equipment; the existing Hunter and round timer stay unchanged. Preparation arrivals can choose a class, while arrivals after preparation receive the Scout kit. The host chooses an authored Survivor spawn away from occupied positions and prefers cover from the Hunter. A finished round keeps new arrivals waiting for the next round. Joining updates never restore an already eliminated participant.
 
 The round lasts ten minutes: 60 seconds of preparation, five minutes of hunting, three minutes of escalation, and one minute of extraction. Escalation refreshes the Hunter's scanner once. Survivors win by killing the Hunter or completing extraction. The Hunter wins by eliminating the Survivors or preventing extraction until time expires.
 

@@ -27,7 +27,18 @@ const HuntPlayer* HuntState::find(int id)const{for(const auto& p:players)if(p.id
 bool HuntState::live(int id)const{auto* p=find(id);return p&&p->connected&&p->admitted&&p->status==HUNT_ALIVE;}
 bool HuntState::participant(int id)const{auto* p=find(id);return p&&p->connected&&p->admitted&&p->status<=HUNT_DOWNED;}
 void HuntState::reset(int e,const HuntRules& r){int choice=localClass;*this=HuntState();epoch=e;rules=r;localClass=choice;phaseLeft=r.preparation;}
-void HuntState::admit(int id,bool late){if(id<=0||find(id))return;HuntPlayer p;p.id=id;p.connected=true;p.admitted=!late;p.status=HUNT_SPECTATOR;players.push_back(p);dirty=true;}
+void HuntState::admit(int id,bool late){
+    // Only a new roster entry may receive a life and equipment. Repeated
+    // snapshots or admission attempts must not resurrect an eliminated player.
+    if(id<=0||find(id))return;
+    HuntPlayer p;p.id=id;p.connected=true;p.admitted=!late;
+    const int participants=(int)std::count_if(players.begin(),players.end(),[](const HuntPlayer& other){return other.connected&&other.admitted;});
+    if(late&&started&&phase>=HUNT_PREPARATION&&phase<HUNT_FINISHED&&participants<rules.maximumPlayers){
+        p.admitted=true;p.status=HUNT_ALIVE;p.abilityCharges=rules.scoutCharges;
+        p.classLocked=phase>HUNT_PREPARATION;
+    }
+    players.push_back(p);dirty=true;
+}
 bool HuntState::start(const std::vector<int>& roster,HuntRotation& rotation,const HuntMap& map){
     std::string error;if(started||!huntValidateRules(rules,error)||!huntMapValid(map,error))return false;
     std::vector<int> ids=roster;std::sort(ids.begin(),ids.end());ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
