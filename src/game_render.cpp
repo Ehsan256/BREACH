@@ -350,6 +350,8 @@ void Game::drawSky(const Vec3& fwd) {
 void Game::drawShadowCasters() {
     shadowShader.use();
     shadowShader.setMat4("uVP", shadowVP);
+    airDrawShadows();
+    gunshipDrawShadows();
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
     for (int i = 0; i < MAT_COUNT; i++) {

@@ -13,7 +13,7 @@ enum HuntAction { HUNT_SELECT_CLASS, HUNT_HOLD_REVIVE, HUNT_THERMAL, HUNT_SCAN, 
 enum HuntEvidenceKind { HUNT_NOISE_SHOT, HUNT_NOISE_SPRINT, HUNT_NOISE_DEVICE, HUNT_NOISE_TRAP, HUNT_NOISE_SCAN, HUNT_NOISE_RECON };
 struct HuntRules {
     float preparation=60, active=300, escalation=180, extraction=60;
-    float hunterHealth=400, hunterArmor=300, survivorHealth=100, hunterSpeed=.75f, survivorSpeed=1;
+    float hunterHealth=2000, hunterArmor=300, survivorHealth=100, hunterSpeed=.75f, survivorSpeed=1;
     float downedHealth=30, bleedSeconds=30, reviveSeconds=5, medicReviveSeconds=3, reviveHealth=45, reviveRange=2.1f, crawlSpeed=.16f;
     float extractionHold=8, extractionRadius=3, extractionVertical=1.1f;
     float thermalRadius=35, thermalSeconds=6, thermalRecharge=24, scannerRadius=55, scannerCooldown=25, evidenceSeconds=9;

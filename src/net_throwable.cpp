@@ -3,6 +3,34 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iomanip>
+#include <sstream>
+
+namespace {
+// Only fully formed, bounded host state may wait for its dependency. The real
+// airRead parser remains responsible for applying geometry and gameplay state.
+struct DeferredAirKey { int epoch=0,id=0,index=-1,seq=0; };
+bool deferredAirKey(const std::string& line,DeferredAirKey& key) {
+    if(line.size()>700)return false;
+    std::istringstream in(line);std::string tag,extra;
+    if(!(in>>tag>>key.epoch>>key.id)||key.epoch<=0||key.id<1||key.id>10000000)return false;
+    auto point=[&](Vec3& p){return bool(in>>p.x>>p.y>>p.z)&&std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&length2(p)<100000000;};
+    if(tag=="TP") {
+        int flight=0,valid=0;AirBomb b;
+        if(!(in>>flight>>key.index>>valid)||flight<1||flight>10000000||key.index<0||key.index>=AIR_BOMB_COUNT||(valid!=0&&valid!=1))return false;
+        for(Vec3* p:{&b.release,&b.velocity,&b.target,&b.impact,&b.normal})if(!point(*p))return false;
+        if(!(in>>b.releaseAt>>b.flightTime>>b.impactAt>>b.radius)||in>>extra||!std::isfinite(b.releaseAt+b.flightTime+b.impactAt+b.radius)||b.releaseAt<.5f||b.releaseAt>2||b.flightTime<0||b.flightTime>20||b.impactAt<0||b.impactAt>30||std::fabs(b.radius-AIR_BOMB_RADIUS)>.01f)return false;
+        if(valid&&(b.flightTime<.1f||b.impactAt<b.releaseAt||b.impactAt>b.releaseAt+b.flightTime+.01f||length(b.normal)<.9f||length(b.normal)>1.1f||length(b.velocity)>100))return false;
+        return true;
+    }
+    if(tag!="TX")return false;
+    int owner=0,team=0,life=0,era=0,flight=0,impact=0,cancel=0;float age=0,flightAge=0;Vec3 p;std::string name;
+    if(!(in>>owner>>team>>life>>age)||!point(p)||!(in>>era>>std::quoted(name))||owner<1||team< -1||team>1||life<1||life>10000000||era<0||era>3||!std::isfinite(age)||age<0||age>=((era&2)?40:AIR_LIFETIME)||name.empty()||name.size()>24)return false;
+    for(unsigned char c:name)if(c<32||c>=127)return false;
+    if(era&2)if(!(in>>key.seq>>flight>>flightAge>>impact>>cancel)||key.seq<1||key.seq>10000000||flight<1||flight>10000000||!std::isfinite(flightAge)||flightAge<0||flightAge>GUNSHIP_DURATION||impact<0||impact>7||cancel<0||cancel>7||(impact&cancel))return false;
+    return !(in>>extra);
+}
+}
 
 // Client requests share the authenticated throwable transport; snapshots are host-owned.
 void Net::sendThrowable(const std::string& line,bool reliable,int recipient) {
@@ -55,10 +83,15 @@ void Game::throwReset() {
     static int epoch=0;
     if(net.isHost()) {epoch=std::max(epoch+1,(int)(GetTickCount64()&0x3fffffff));throwEpoch=epoch;}
     else throwEpoch=0;
-    air=AirSupport();gunshipReset();palaceReset();combatReset();
+    air=AirSupport();airEffectsReset();gunshipReset();palaceReset();combatReset();
     throwNext=1;throwRequest=0;throwJoined=-1;throwSync=0;throwDetonations=0;
     throwDead.clear();throwRequests.clear();throwRate.clear();throwSmoke.clear();
-    net.evThrowable.clear();remoteAnimations.clear();remoteGeneration=net.generation;
+    // A client's authenticated snapshots can precede its initial/new PvP
+    // snapshot. They were already ACKed by the transport and must survive this
+    // local initialization; throwPump applies only the accepted host epoch.
+    // Hosts never preserve client requests across a round reset.
+    if(!net.active()||net.isHost())net.evThrowable.clear();
+    remoteAnimations.clear();remoteGeneration=net.generation;
 }
 void Game::throwSubmit(Grenade& g) {
     if(!net.active()){if(!g.throwOwner)g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR)g.throwId=throwNext++;return;}
@@ -138,6 +171,27 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     }
 }
 void Game::throwPump() {
+    if(net.active()&&!net.isHost()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
+        // updateTimers adopts PvP after netHandleEvents. Consuming immutable
+        // plans now would let pvpStart immediately erase their accepted state.
+        // Keep the already bounded transport queue until that adoption finishes.
+        for(const auto& line:net.evPvp){PvpSnapshot snapshot;if(pvpDecodeState(line.c_str(),snapshot)&&snapshot.epoch>pvpm.epoch)return;}
+        // Legacy transport-only human matches also use this pump without a
+        // PvpMatch lifecycle. Do not hold their ordinary grenades or smoke.
+        if(!pvpOn())for(const auto& event:net.evThrowable)if(event.line.compare(0,3,"TP ")==0){DeferredAirKey key;if(deferredAirKey(event.line,key))return;}
+        // A new throwable epoch itself can beat the lossy PvP snapshot. Wait
+        // for pvpStart to reset throwEpoch before accepting the new round.
+        if(pvpOn()&&throwEpoch>0)for(const auto& event:net.evThrowable)if(event.line.compare(0,3,"TY ")==0){int epoch=0;if(sscanf(event.line.c_str()+3,"%d",&epoch)==1&&epoch>throwEpoch)return;}
+    }
+    // Reliable events may be delivered after a later lossy header, or before
+    // the round's TY. Retain their dependency in this Game's existing queue;
+    // never use process-global state shared by host/client test instances.
+    std::vector<Net::ThrowableEvent> deferred;
+    auto defer=[&](const Net::ThrowableEvent& event,const DeferredAirKey& key){
+        for(auto& old:deferred){DeferredAirKey prior;if(deferredAirKey(old.line,prior)&&prior.epoch==key.epoch&&prior.id==key.id&&prior.index==key.index){if(key.index<0&&key.seq>prior.seq)old=event;return;}}
+        if(deferred.size()>=128)deferred.erase(deferred.begin());
+        deferred.push_back(event);
+    };
     auto refund=[&](Grenade& g){
         if(!g.alive || !g.requestId || g.throwId || g.throwOwner!=net.myId())return;
         if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(weaponMagSize(weapons[i],i),weapons[i].mag+1);break;}}
@@ -151,14 +205,24 @@ void Game::throwPump() {
         if(s.compare(0,3,"AR ")==0||s.compare(0,3,"AS ")==0||s.compare(0,3,"AM ")==0){antiAirRead(ev.sender,s);continue;}
         if(s.compare(0,3,"GR ")==0||s.compare(0,3,"GS ")==0||s.compare(0,3,"GA ")==0){gunshipRead(ev.sender,s);continue;}
         if(s.compare(0,3,"TY ")==0) {
-            if(sscanf(s.c_str()+3,"%d",&epoch)==1 && epoch>throwEpoch){throwEpoch=epoch;for(auto& g:grenadesList)refund(g);grenadesList.clear();smokes.clear();throwDead.clear();throwSmoke.clear();air.strikes.clear();air.creditedEnemies.clear();gunshipReset();palaceReset();flashBlind=flashBlindTotal=0;}
+            if(sscanf(s.c_str()+3,"%d",&epoch)==1 && epoch>throwEpoch){throwEpoch=epoch;for(auto& g:grenadesList)refund(g);grenadesList.clear();smokes.clear();throwDead.clear();throwSmoke.clear();air.strikes.clear();air.creditedEnemies.clear();airEffectsReset();gunshipReset();palaceReset();flashBlind=flashBlindTotal=0;}
             continue;
         }
         if(s.compare(0,3,"TJ ")==0){int life=0,charges=-1;int fields=sscanf(s.c_str()+3,"%d %d %d %d",&epoch,&id,&life,&charges);if(fields>=2&&epoch==throwEpoch)for(auto& g:grenadesList)if(g.requestId==id){refund(g);if(g.type==GT_AIR&&fields==4&&life==airLife(net.myId())&&charges>=0&&charges<=1)air.charges=charges;}continue;}
         if(s.compare(0,3,"TB ")==0){Vec3 pos;int seq=0;if(sscanf(s.c_str()+3,"%d %d %d %f %f %f",&epoch,&id,&seq,&pos.x,&pos.y,&pos.z)==6 && epoch==throwEpoch && std::isfinite(pos.x+pos.y+pos.z))for(auto& g:grenadesList)if(g.throwId==id && seq>g.netId){g.netId=seq;audio.playAt(SND_BOUNCE,pos,cameraPos(),cameraRight(),.4f);}continue;}
         if(s.compare(0,3,"TF ")==0){float blind=0;if(sscanf(s.c_str()+3,"%d %d %f",&epoch,&id,&blind)==3 && epoch==throwEpoch && std::isfinite(blind) && blind>0 && blind<=10 && !(throwDead[id]&2)) {throwDead[id]|=2;flashBlind=std::max(flashBlind,blind);flashBlindTotal=flashBlind;audio.playTinnitus(std::min(blind,4.5f));}continue;}
         if(s.compare(0,3,"TO ")==0){Vec3 pos;float age=0;if(sscanf(s.c_str()+3,"%d %d %f %f %f %f",&epoch,&id,&pos.x,&pos.y,&pos.z,&age)==6 && epoch==throwEpoch && std::isfinite(pos.x+pos.y+pos.z+age) && age>=0 && age<SMOKE_LIFE && !(throwDead[id]&1)) {Grenade g;g.type=GT_SMOKE;g.pos=pos;throwPresent(g,false,age);throwDead[id]|=1;}continue;}
-        if(s.compare(0,3,"TX ")==0||s.compare(0,3,"TK ")==0){if(!net.isHost())airRead(s);continue;}
+        if(s.compare(0,3,"TX ")==0||s.compare(0,3,"TP ")==0||s.compare(0,3,"TK ")==0){
+            if(!net.isHost()&&!airRead(s)&&airAvailable()) {
+                DeferredAirKey key;
+                if(deferredAirKey(s,key)&&key.epoch>=throwEpoch){
+                    const bool known=std::any_of(air.strikes.begin(),air.strikes.end(),[&](const AirStrike& strike){return strike.id==key.id;});
+                    const auto dead=throwDead.find(key.id);const bool retired=dead!=throwDead.end()&&(dead->second&8);
+                    if(key.epoch>throwEpoch||(key.index>=0&&!known&&!retired))defer(ev,key);
+                }
+            }
+            continue;
+        }
         Grenade g;int dud=0;if(!readThrow(s,epoch,g,dud))continue;
         if(net.isHost()) {
             NetPlayer* p=net.findById(ev.sender);
@@ -204,7 +268,18 @@ void Game::throwPump() {
             }
         }
     }
-    net.evThrowable.clear();
+    // Apply a dependency that arrived later in this same frame before retaining
+    // anything. Headers precede geometry here regardless of receive order.
+    std::stable_sort(deferred.begin(),deferred.end(),[](const Net::ThrowableEvent& a,const Net::ThrowableEvent& b){return a.line.compare(0,3,"TX ")==0&&b.line.compare(0,3,"TX ")!=0;});
+    deferred.erase(std::remove_if(deferred.begin(),deferred.end(),[&](const Net::ThrowableEvent& event){
+        DeferredAirKey key;if(!deferredAirKey(event.line,key)||key.epoch<throwEpoch)return true;
+        if(key.epoch>throwEpoch)return false;
+        if(airRead(event.line))return true;
+        if(key.index<0)return true;
+        const bool known=std::any_of(air.strikes.begin(),air.strikes.end(),[&](const AirStrike& strike){return strike.id==key.id;});
+        const auto dead=throwDead.find(key.id);return known||(dead!=throwDead.end()&&(dead->second&8));
+    }),deferred.end());
+    net.evThrowable.swap(deferred);
     // Keep enough tombstones to cover the reliable resend window, bounded even in long matches.
     while(throwDead.size()>1024)throwDead.erase(throwDead.begin());
 }
@@ -217,7 +292,7 @@ void Game::throwSyncState(float dt) {
     if(throwSync<1.0f/15 && !joined)return;
     throwSync=std::fmod(throwSync,1.0f/15);throwJoined=net.peersJoinedCount();
     net.sendThrowable("TY "+std::to_string(throwEpoch),joined);
-    airSync(joined);gunshipSync(joined);antiAirSync(joined);palaceSync(joined);
+    airSync(joined,joined);gunshipSync(joined);antiAirSync(joined);palaceSync(joined);
     for(auto& g:grenadesList)if(g.alive && g.throwId){g.throwSeq++;net.sendThrowable(throwLine("TS",throwEpoch,g),joined);}
     for(auto& pair:throwSmoke){auto& g=pair.second.first;char b[128];snprintf(b,sizeof b,"TO %d %d %.3f %.3f %.3f %.3f",throwEpoch,pair.first,g.pos.x,g.pos.y,g.pos.z,pair.second.second);net.sendThrowable(b,joined);}
 }

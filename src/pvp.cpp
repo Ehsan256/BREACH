@@ -628,7 +628,7 @@ void Game::pvpStop() {
     enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.pvpBotId!=0;}),enemies.end());
     pvpBotWeapons.clear();
     pvpm.active = false;
-    air=AirSupport();
+    air=AirSupport();airEffectsReset();
     worldWarLoadout();
     pvpPost=PvpPostMatch();hfx.pvpMedals=PvpMedalFeedback();
     net.hitGate = nullptr;

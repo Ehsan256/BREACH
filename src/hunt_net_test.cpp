@@ -25,7 +25,7 @@ int runHuntNetTests(Game&){
     drain(900);advance(.2f);
     logLine("[huntnet] startup host epoch=%d hunter=%d, client on=%d epoch=%d hunter=%d, medic on=%d epoch=%d hunter=%d",h.hunt.epoch,h.hunt.hunterId,c.huntOn(),c.hunt.epoch,c.hunt.hunterId,m.huntOn(),m.hunt.epoch,m.hunt.hunterId);
     check("all clients adopt Hunt epoch and roles",c.huntOn()&&m.huntOn()&&c.hunt.epoch==h.hunt.epoch&&m.hunt.hunterId==hid&&h.hunt.hunterId==hid);
-    check("Hunter has 400 health and 300 armor without global cap",h.player.health==400&&h.player.armor==300&&h.pvpm.find(hid)->health==400);
+    check("Hunter has 2000 health and 300 armor without global cap on host or clients",h.player.health==2000&&h.player.armor==300&&h.pvpm.find(hid)->health==2000&&c.huntMaxHealth(hid)==2000&&m.huntMaxHealth(hid)==2000);
     check("Survivor has stock class kit and no global support",c.curWeapon==huntKit(false,c.hunt.find(cid)?c.hunt.find(cid)->klass:0).primary&&!c.airAvailable()&&!c.gunshipAvailable()&&!c.pvpDroneActivate(cid,c.pvpAppliedLife,1));
     if(!c.huntOn()||!m.huntOn()||!h.hunt.started){cleanup();return fail;}
     const Vec3 prison=h.player.pos;h.player.pos.x+=8;advance(.1f);
@@ -86,7 +86,7 @@ int runHuntNetTests(Game&){
     h.pvpPostAction(0,1);c.pvpPostAction(0,1);drain(400);
     check("remote Hunt results votes and readiness reach the shared lobby",h.pvpPost.lobby.winner()==0&&h.pvpPost.lobby.countdown<0&&std::any_of(h.pvpPost.lobby.p.begin(),h.pvpPost.lobby.p.end(),[&](const auto& p){return p.id==cid&&p.ready&&p.vote==0;}));
     m.pvpPostAction(0,1);drain(400);advance(5.5f);drain(700);
-    check("all-ready Hunt results start the next round over UDP",h.pvpm.epoch>resultEpoch&&c.pvpm.epoch==h.pvpm.epoch&&m.hunt.epoch==h.hunt.epoch&&!h.pvpm.over&&h.hunt.phase==HUNT_PREPARATION&&h.hunt.hunterId!=hid);
+    check("all-ready Hunt results start the next round with a remote 2000HP Hunter over UDP",h.pvpm.epoch>resultEpoch&&c.pvpm.epoch==h.pvpm.epoch&&m.hunt.epoch==h.hunt.epoch&&!h.pvpm.over&&h.hunt.phase==HUNT_PREPARATION&&h.hunt.hunterId!=hid&&(h.hunt.hunterId==cid?c.player.health:m.player.health)==2000);
     advance(60);
     Game& scanner=h.hunt.hunterId==cid?c:m;Game& observer=h.hunt.hunterId==cid?m:c;const int scannerId=scanner.net.myId();
     place(scannerId,{4,0,10.5f},0);place(hid,{0,0,12.5f},0);place(observer.net.myId(),{1.3f,0,12.5f},0);

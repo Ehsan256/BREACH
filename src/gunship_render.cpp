@@ -134,8 +134,8 @@ void Game::gunshipDrawHud(const Mat4& vp) {
             friendMark(p.id,p.motion.accepted>0?Vec3(p.rx,p.ry,p.rz):Vec3(p.x,p.y,p.z),false);
     }
 
-    // The dashed ring is the actual ten-metre strike footprint, projected on
-    // each visible roof/terrain surface rather than a misleading screen circle.
+    // Ten metres is the requested cluster envelope. Accepted bombs receive
+    // their own authoritative, obstruction-adjusted boundaries in airDrawWorld.
     const bool linked=gunship.link>=GUNSHIP_LINK_TIME;
     const bool ready=validTarget&&linked&&flight->cooldown<=0&&!gunship.exitPending&&!gunship.pending;
     Vec4 aim=ready?(friendliesInZone?red:ink):dim;
@@ -159,7 +159,7 @@ void Game::gunshipDrawHud(const Mat4& vp) {
     hud.line(cx-9*ui,cy,cx-3*ui,cy,ui,aim);hud.line(cx+3*ui,cy,cx+9*ui,cy,ui,aim);
     hud.line(cx,cy-9*ui,cx,cy-3*ui,ui,aim);hud.line(cx,cy+3*ui,cx,cy+9*ui,ui,aim);
     hud.rect(cx-ui,cy-ui,2*ui,2*ui,aim);
-    center(cx,cy+42*ui,.31f,aim,!validTarget?"NO GROUND SOLUTION":!linked?"LINKING SENSOR":gunship.pending?"AWAITING FIRE AUTHORIZATION":flight->cooldown>0?"RECHARGING FIRE CONTROL":friendliesInZone?"FRIENDLY IN BLAST AREA":"FIRE SOLUTION READY");
+    center(cx,cy+42*ui,.31f,aim,!validTarget?"NO GROUND SOLUTION":!linked?"LINKING SENSOR":gunship.pending?"AWAITING FIRE AUTHORIZATION":flight->cooldown>0?"RECHARGING FIRE CONTROL":friendliesInZone?"FRIENDLY IN BLAST AREA":"DESIGNATE / THREE GUIDED BOMBS");
     if(validTarget) {
         snprintf(text,sizeof text,"GRID %+.0f / %+.0f    RANGE %.0fm",target.x,target.z,length(target-camera));
         center(cx,cy+60*ui,.25f,dim,text);
@@ -167,10 +167,6 @@ void Game::gunshipDrawHud(const Mat4& vp) {
 
     // Strike markers and countdowns remain visible through this camera.
     airDrawHud(vp);
-    for(const auto& strike:air.strikes)if(strike.owner==me&&strike.age<AIR_WARNING+AIR_BARRAGE) {
-        Vec2 p;if(!project(strike.pos+Vec3(0,.3f,0),p))continue;
-        bracket(p.x,p.y,12*ui,5*ui,red);
-    }
     if(hfx.hmT>0) {
         const float fade=clampf(hfx.hmT/std::max(.01f,hfx.hmDur),0,1);
         for(int x:{-1,1})for(int y:{-1,1})hud.line(cx+x*11*ui,cy+y*11*ui,cx+x*20*ui,cy+y*20*ui,2*ui,{1,hfx.hmKill?.16f:.8f,.12f,fade});
@@ -191,7 +187,7 @@ void Game::gunshipDrawHud(const Mat4& vp) {
     label(m+12*ui,bottom+47*ui,.27f,health,text);
 
     center(cx,bottom+9*ui,.37f,red,"FRIENDLY FIRE ACTIVE");
-    center(cx,bottom+30*ui,.27f,dim,"RED SMOKE / 4 SEC WARNING / 10m BLAST");
+    center(cx,bottom+30*ui,.25f,dim,"3 GUIDED BOMBS / 10m DESIGNATION ENVELOPE");
     center(cx,bottom+51*ui,.27f,ink,"LMB FIRE   RMB / WHEEL ZOOM   ["+keyName(g_set.key[ACT_GRENADE_TYPE])+"] EXIT");
     const float ammoX=W-m-212*ui;
     label(ammoX,bottom+9*ui,.30f,dim,"STRIKES / RESERVE SORTIES");

@@ -11,6 +11,7 @@
 #include "armory_game.h"
 GLuint viewHandGloveTex();
 GLuint camoTextureId(int);
+void buildM134Glass(MeshBuilder&);
 
 #include <cmath>
 #include <cstdlib>
@@ -21,6 +22,10 @@ GLuint camoTextureId(int);
 namespace {
 
 const float INSPECT_TIME = 2.8f;   // weapon inspect (I) length in seconds
+// Reduce first-person screen occupancy by 1.5x, without resizing world weapons
+// or disturbing the authored hand contacts and reload tracks. Projection and
+// world-space muzzle/casing conversion must use the same focal-length factor.
+constexpr float VM_SCREEN_SCALE = 1.0f / 1.5f;
 // Katana hands (gun space, handle axis = Z, tsuba at z -0.15, kashira cap at z +0.09..+0.11). Fist width along the handle is ~5 cm.
 const float KATANA_LEFT_Z = 0.062f;      // pommel hand: covers z 0.035..0.09, flush with the cap
 const float KATANA_RIGHT_Z = -0.112f;    // guard hand: covers z -0.14..-0.085, a finger-width behind the tsuba
@@ -559,7 +564,7 @@ Vec3 Game::vmToWorld(const Vec3& p) const {
     Vec3 eye = cameraPos(), f = cameraForward();
     Vec3 s = normalize(cross(f, Vec3(0, 1, 0)));
     Vec3 u = cross(s, f);
-    float r = std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);   // same screen position under the zoomed world projection
+    float r = VM_SCREEN_SCALE * std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);   // same screen position under the zoomed world projection
     return eye + (s * p.x + u * p.y) * r - f * p.z;
 }
 
@@ -567,7 +572,7 @@ Vec3 Game::vmDirToWorld(const Vec3& d) const {
     Vec3 f = cameraForward();
     Vec3 s = normalize(cross(f, Vec3(0, 1, 0)));
     Vec3 u = cross(s, f);
-    float r = std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);
+    float r = VM_SCREEN_SCALE * std::tan(deg2rad(fovNow) * 0.5f) / std::tan(deg2rad(VM_FOV) * 0.5f);
     return (s * d.x + u * d.y) * r - f * d.z;
 }
 
@@ -821,6 +826,11 @@ void Game::updateViewmodel(float dtIn) {
             const auto sight=worldWarSight(wi);
             tune.ads.y=-sight.height*tune.scale;
             tune.ads.z=-sight.eyeRelief-sight.rearZ*tune.scale;
+        } else if(wi==2) {
+            // Preset size changes must preserve the factory reflex sight axis
+            // and its 30 cm eye relief, including the CLOSE preset.
+            tune.ads.y=-.225f*tune.scale;
+            tune.ads.z=-.30f+.330f*tune.scale;
         }
         // the projection keeps a fixed vertical FOV, so the same view-space x lands at a different screen fraction per aspect ratio:
         // scale the hip x with the aspect (16:9 = 1) and keep the gun at the same place across 4:3, 16:10 and 21:9
@@ -1426,6 +1436,8 @@ void Game::drawViewmodel(const Mat4& proj) {
     if (scopeFade > 0.5f) return;                      // full-screen scope: no gun model
     (void)proj;
     Mat4 vmProj = Mat4::perspective(deg2rad(VM_FOV), (float)width / (float)height, 0.02f, 20.0f);
+    vmProj.m[0] *= VM_SCREEN_SCALE;
+    vmProj.m[5] *= VM_SCREEN_SCALE;
     vmShader.use();
     vmShader.setMat4("uVP", vmProj);
     vmShader.setMat4("uModel", model);
@@ -1632,8 +1644,10 @@ void Game::drawViewmodel(const Mat4& proj) {
         drawPart(vmExtra[3], bm, pistolSlideTex, pistolSlideRough, pistolSlideN);
     }
     vmShader.set1f("uMetal", 0.0f);
-    const Mesh& opticGlass = isSignatureWeapon(wi) ? vmSignatureGlass[wi-W_SPECTRE] : (wi == 0 ? vmM4Glass : vmExtra[7]);
-    if ((wi == 0 || wi == 7 || isSignatureWeapon(wi)) && opticGlass.indexCount && armory::resolve(appearance).optic==weaponStockOptic(wi)) {
+    static Mesh minigunGlass;
+    if(wi==2&&!minigunGlass.indexCount){MeshBuilder glass;buildM134Glass(glass);minigunGlass=glass.build();}
+    const Mesh& opticGlass = isSignatureWeapon(wi) ? vmSignatureGlass[wi-W_SPECTRE] : (wi == 0 ? vmM4Glass : wi==2 ? minigunGlass : vmExtra[7]);
+    if ((wi == 0 || wi == 2 || wi == 7 || isSignatureWeapon(wi)) && opticGlass.indexCount && armory::resolve(appearance).optic==weaponStockOptic(wi)) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
         GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -1769,7 +1783,7 @@ void Game::drawAdsOverlay() {
             return std::max(core, glow) * (1.0f - smoothstepf(0.85f, 1.0f, r));
         });
     }
-    // red-dot optic on the MP7: lit dot at the exact view centre (the sight axis is on the view axis)
+    // Fixed and attached reflex optics share the true aim centre, including M134.
     if (WEAPONS[curWeapon].kind == 0 && opticNow() == OPT_REDDOT && adsE > 0.5f && scopeFade < 0.01f) {
         float a = adsCurve((adsE - 0.5f) / 0.4f);
         hud.setTexture(vm.dotTex);

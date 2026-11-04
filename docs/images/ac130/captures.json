@@ -1,0 +1,410 @@
+[
+  {
+    "phase": "before",
+    "name": "aircraft",
+    "image": "airstrike-before-aircraft.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "75C0147512167EED1D69EEFC0D82585DACE52EF1DDF7329BBC79B0B65899FF38",
+    "source_bmp_sha256": "3A17FC7B1CA6BABECDBB87809F1A8A8142FBD1CE4509F204C123CA14EABE0C2F",
+    "png_sha256": "C86D0D0A2EC1D09A448CA48E8F81646BA567B848B5BCEC3000449B54FCE8E910",
+    "rgb_sha256": "FD9A5A4D05C604F14EFDCF9F553A80C44E712076B36A437D3597BF170BE54C3C",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 36.13,
+    "state": [
+      "[gunship-probe] mode=gunship-aircraft active=1 remoteOperator=1 charges=1 rounds=2 aircraft=-4.2,80.0,31.7 camera=-4.2,77.0,31.7 body=-8.0,0.0,-18.0 peerHealth=100.0 designated=0 redStrikes=0"
+    ],
+    "plan": [],
+    "gpu_query_ms": []
+  },
+  {
+    "phase": "before",
+    "name": "impact",
+    "image": "airstrike-before-impact.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "75C0147512167EED1D69EEFC0D82585DACE52EF1DDF7329BBC79B0B65899FF38",
+    "source_bmp_sha256": "D27B922A0AE870842AFB065CABF89AD904B78A2B0DCD0299A58EDCA968A3E592",
+    "png_sha256": "2A1E38027F8C9260E940E8787DECB652323191E03981DFDF67F78F1353E4EEA5",
+    "rgb_sha256": "D147DC909A03EAFDCDB5F168E365A48C948A543005CC31B41E57CA8BF5547C28",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 52.63,
+    "state": [
+      "[gunship-probe] mode=gunship-impact active=1 remoteOperator=1 charges=1 rounds=1 aircraft=11.4,80.0,29.9 camera=11.4,77.0,29.9 body=-4.0,0.0,-12.0 peerHealth=0.0 designated=1 redStrikes=1"
+    ],
+    "plan": [],
+    "gpu_query_ms": [
+      3.87
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "acquire",
+    "image": "airstrike-after-acquire.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "70B4BE7067D11804D42D17F8DEF613C564AC1CDE92A70F4D5F48D8C2203A4C1C",
+    "png_sha256": "01D03889CA556C8B7244AA776E050FFFE95E609AD3E7805A574354EEB1A22E37",
+    "rgb_sha256": "4A604A6F39C690553ECA490ADA74B79E2955043906F692ADE261CE1378AF1191",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 20.6,
+    "state": [
+      "[airstrike-probe] mode=acquire capture=1 age=0.333 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=2 debris=0 lights=0 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": []
+  },
+  {
+    "phase": "after",
+    "name": "release",
+    "image": "airstrike-after-release.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "49F9AB9A365E85E7A46F2D936E2F93A325870DC7A5D1D921E04190AFD6AAF81C",
+    "png_sha256": "6661EF7998AD5DE100B70A9A55325A66FE65FFC01D9C94C4AA58707573608C7A",
+    "rgb_sha256": "5CF8E09C27B3426915B238D83B0EABE6BFD1398EF0F715AC768374506648C86C",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 24.08,
+    "state": [
+      "[airstrike-probe] mode=release capture=1 age=0.883 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=6 debris=0 lights=0 camera=-9.74,67.54,37.08 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": []
+  },
+  {
+    "phase": "after",
+    "name": "separate",
+    "image": "airstrike-after-separate.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "132578D21E638C0FED08C22C06BA24289FF5FBCFC99C5A9B9CC95539F183E64F",
+    "png_sha256": "04742910F04C2D419214032EB8B12272930106DD921240B6074EAFB62E29DB4C",
+    "rgb_sha256": "D6BE1BE47544152015736DFC810B9A875D74932C9CC5F1C1238E9EE0A2061D0E",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 20.66,
+    "state": [
+      "[airstrike-probe] mode=separate capture=1 age=1.333 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=9 debris=0 lights=0 camera=-13.35,67.54,35.94 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": []
+  },
+  {
+    "phase": "after",
+    "name": "fall",
+    "image": "airstrike-after-fall.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "08DC4EBB696DB5C07F6946691503E000BD5A78F6281FF44F879E000255E4CA4A",
+    "png_sha256": "111E329F0B675E2C81CA7396C9BCB91919738452D3F9A1885EAE8905C2AA785A",
+    "rgb_sha256": "010FAD0B3668F4FEE1938D9F9A9F7CA8BA64B296F0FA72023F1496AC4F92CCF8",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 30.04,
+    "state": [
+      "[airstrike-probe] mode=fall capture=1 age=2.667 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=17 debris=0 lights=0 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      75.82
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "imminent",
+    "image": "airstrike-after-imminent.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "84C2CA22E5A24EBF1D3A2CBC16559E0735E838461963695A0740852CD602DF33",
+    "png_sha256": "39389EA2F9C32F90E84092C52290401C565A22EE14A221B5350B34F9D934188D",
+    "rgb_sha256": "45B5F9AB6A71C149FECB127D9EA96AE3E5C3D366610B3683E40985F2D5B49192",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 36.97,
+    "state": [
+      "[airstrike-probe] mode=imminent capture=1 age=4.183 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=24 debris=0 lights=0 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      100.51
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "impact",
+    "image": "airstrike-after-impact.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "5B4A366BB62B427E6F13C74FAC5AB133EFB936321E44DAAF7072DE7731529139",
+    "png_sha256": "7A984F7DC9D222A53A297009AB3CABB8F5F9168EFCCCEB323FAA249773AFC2FD",
+    "rgb_sha256": "765EB65D15AFC903F7E04C5CD4A7DD6DAFFF59EA684A9C5A671AEBA735B7C9F1",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 24.31,
+    "state": [
+      "[airstrike-probe] mode=impact capture=1 age=4.683 impacts=1 mask=1 targetHP=0.0 alive=0 deaths=1 localHP=100.0 strikes=1 particles=47 debris=6 lights=1 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      6.04
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "peak",
+    "image": "airstrike-after-peak.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "49FCCB00869A614D0335B52A2D2F9EE07FA0CD7049C0E45960883DB9EE8C3AAD",
+    "png_sha256": "49610EAC04BCB9D801530278085836942475C8563521929D020C10CE50D284E3",
+    "rgb_sha256": "968AC6EF1B1A9DE583FEC08C45D4C6620C677A5D04E5AF4289ABD2DDC1FF3581",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 48.48,
+    "state": [
+      "[airstrike-probe] mode=peak capture=1 age=4.933 impacts=2 mask=3 targetHP=0.0 alive=0 deaths=1 localHP=100.0 strikes=1 particles=71 debris=9 lights=3 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      46.81
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "aftermath",
+    "image": "airstrike-after-aftermath.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "417D28A955FA0221494276722F978F24932C9D1B272B44A1100EBBD52AF9E306",
+    "png_sha256": "58CF9BACB6A229B3F5E33A44085FBB64EDD5780C0BA2BB937185852C5337EA6D",
+    "rgb_sha256": "BC458D566A389856174EE84871908A5111BF9A14DAB8C32B415F5E5B1B8E0F19",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 47.8,
+    "state": [
+      "[airstrike-probe] mode=aftermath capture=1 age=8.383 impacts=3 mask=7 targetHP=100.0 alive=1 deaths=1 localHP=100.0 strikes=1 particles=19 debris=15 lights=0 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      186.69,
+      173.87
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "sensor-impact",
+    "image": "airstrike-after-sensor-impact.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "4BC35DC13A074017FC5F588ACEC041F7372A7F7755A927B6FC335987D4354E58",
+    "png_sha256": "C1A88CC11D5B71E64D280A9B6CC48F147B2895937A10E5F8273C7EB34FF4329F",
+    "rgb_sha256": "28E4A922DB3EC833FB9CD7E46630CCDC96EDBBB0CC1369D90FC7C10E31AEFB8A",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 21.99,
+    "state": [
+      "[airstrike-probe] mode=sensor-impact capture=1 age=4.683 impacts=1 mask=1 targetHP=0.0 alive=0 deaths=1 localHP=100.0 strikes=1 particles=47 debris=6 lights=1 camera=-4.00,1.11,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=18.978,77.314,62.445 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=14.411,77.134,61.611 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=10.594,77.314,64.399 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      4.2
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "roof",
+    "image": "airstrike-after-roof.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "17D9612202AFFFEDECF72DE64EC0B6BF141654D142B3672D8BA01DE46A1098C1",
+    "png_sha256": "19F09698B8165EA87B61E8B1A991C0C2BA0C03705EC721378F90089B27FD8A6E",
+    "rgb_sha256": "A522C6D15F326288F85B463F1718F12AA0E16E61155067BE45650A6F7D0E568B",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 23.9,
+    "state": [
+      "[airstrike-probe] mode=roof capture=1 age=4.600 impacts=1 mask=1 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=48 debris=9 lights=1 camera=-12.00,7.33,34.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-12.000,3.390,16.000 releaseAt=0.850 impactAt=4.486 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-13.475,3.390,17.351 releaseAt=1.150 impactAt=4.781 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-14.226,3.810,15.250 releaseAt=1.450 impactAt=5.075 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      18.62
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "small",
+    "image": "airstrike-after-small.png",
+    "width": 1024,
+    "height": 768,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "0F1DF8CAAAF38FEDA9B9A69DD88C1EEFB8ACC23F16BA4685F43DFEC7AF1C08C6",
+    "png_sha256": "FBED3634AB6F10A9495067E4998ABFCD8CAED7C82D5E01447AB0A056C1CAE9A5",
+    "rgb_sha256": "0E97EDA8D6E030062018D7E2EB68FBA582C6C96129162D5F92327316A398A67C",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 25.76,
+    "state": [
+      "[airstrike-probe] mode=small capture=1 age=0.333 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=2 debris=0 lights=0 camera=-4.00,1.70,18.00 dimensions=1024x768"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": []
+  },
+  {
+    "phase": "after",
+    "name": "night",
+    "image": "airstrike-after-night.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "C8E438FBEF792EBE76A387BD574DA8279B3619F0F8DAF183A7AB4EADDFB6A3C5",
+    "png_sha256": "033705F08CF4DA894E6A32EBA1D32AD9F9298FF328DC98DD40D7F487322935CA",
+    "rgb_sha256": "1A58E0005AFE92012B47E8679D01793A40AF2A6F7105081C5E47ED1A444C41CB",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 26.46,
+    "state": [
+      "[airstrike-probe] mode=night capture=1 age=4.183 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=24 debris=0 lights=0 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      140.87
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "night-impact",
+    "image": "airstrike-after-night-impact.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "F30FBF99AFF6625C7E5BF6D2FCFB8BC7A2FE12C02BCF462753C164AF53A127CA",
+    "png_sha256": "73953DD228250474505C43B4FBD7AD7F983F37BBB491217A0DB81F0C566C7C9D",
+    "rgb_sha256": "4AC62CA97DEA9C2F9A5B59B6F0691FCDBA49BCD2B9E5EFA53BCA08DC372B7DA2",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 29.91,
+    "state": [
+      "[airstrike-probe] mode=night-impact capture=1 age=4.683 impacts=1 mask=1 targetHP=0.0 alive=0 deaths=1 localHP=100.0 strikes=1 particles=47 debris=6 lights=1 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      138.67
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "ultrawide",
+    "image": "airstrike-after-ultrawide.png",
+    "width": 1920,
+    "height": 810,
+    "engine_sha256": "B31E660D939DD369AFA3196451972DBFDEC7F9842C692B2DCB09D7757EC436FE",
+    "source_bmp_sha256": "9E2C7673B16FE30379B0358EAFF2869FC9FA26C6AC79A267358366565DB77021",
+    "png_sha256": "8EB58F3202F8E3A2F5DCCD4818715C99EDF136E7367AF8D680AB05A9C5D18163",
+    "rgb_sha256": "BD8E327325963EAB4F4B2835F2635C6DE5FE210EB2B692E21217CDB7A6670DEB",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 7.53,
+    "state": [
+      "[airstrike-probe] mode=ultrawide capture=1 age=4.183 impacts=0 mask=0 targetHP=100.0 alive=1 deaths=0 localHP=100.0 strikes=1 particles=24 debris=0 lights=0 camera=-4.00,1.70,18.00 dimensions=1920x810"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      8.68
+    ]
+  },
+  {
+    "phase": "after",
+    "name": "multi",
+    "image": "airstrike-after-multi.png",
+    "width": 1280,
+    "height": 720,
+    "engine_sha256": "92EF0429CDA9B00BA1734544EF674F0C02C99B82DBF6B43C9757ED1B197434FA",
+    "source_bmp_sha256": "47E1ADCD7733D548F8C7C14B1DADA0C4C2D54D8B74DD1A663535A0ED7944E8DA",
+    "png_sha256": "55E3C3A23F8AC07589A7FFE841047B2E0BE40FDE526CCFC663119B40FF3D217C",
+    "rgb_sha256": "21365DDBE15500E7ADD6D78E9098C274CE60662731CBC7EB73325D127293698C",
+    "pixel_roundtrip_verified": true,
+    "native_exit_code": 0,
+    "capture_process_seconds": 8.97,
+    "state": [
+      "[airstrike-probe] mode=multi capture=1 age=5.017 impacts=2 mask=3 targetHP=0.0 alive=0 deaths=1 localHP=100.0 strikes=2 particles=90 debris=9 lights=2 camera=-4.00,1.70,18.00 dimensions=1280x720"
+    ],
+    "plan": [
+      "[airstrike-probe] bomb=0 valid=1 release=-30.735,77.314,57.575 impact=-4.000,0.090,0.000 releaseAt=0.850 impactAt=4.571 radius=8.00",
+      "[airstrike-probe] bomb=1 valid=1 release=-33.375,77.134,53.755 impact=-5.475,0.090,1.351 releaseAt=1.150 impactAt=4.867 radius=8.00",
+      "[airstrike-probe] bomb=2 valid=1 release=-38.046,77.314,53.028 impact=-3.825,0.090,-1.992 releaseAt=1.450 impactAt=5.171 radius=8.00"
+    ],
+    "gpu_query_ms": [
+      7.07
+    ]
+  }
+]

@@ -344,6 +344,28 @@ void buildG22Slide(MeshBuilder& m) {
 }
 
 // ---------------------------------------------------------------- M134 minigun
+// The shallow reflex hood has a real open aperture. Its separate blended lens
+// shares these chamfered corners, so no opaque disc can hide the sight picture.
+Vec3 m134SightCorner(int index,float border,float z) {
+    const float x=.037f+border,y=.030f+border,c=.006f;
+    const Vec2 corners[]={{x,y-c},{x-c,y},{-x+c,y},{-x,y-c},
+                          {-x,-y+c},{-x+c,-y},{x-c,-y},{x,-y+c}};
+    const auto& p=corners[index&7];return {p.x,.225f+p.y,z};
+}
+void m134SightHood(MeshBuilder& b) {
+    const Vec3 edge(.25f,.27f,.28f),inside(.085f,.090f,.092f);
+    auto quad=[&](Vec3 a,Vec3 c,Vec3 d,Vec3 e,Vec3 tint){
+        b.addQuad(a,c,d,e,normalize(cross(c-a,d-a)),{0,0},{1,0},{1,1},{0,1},tint);
+    };
+    for(int i=0;i<8;i++) {
+        const Vec3 ir=m134SightCorner(i,0,-.330f),jr=m134SightCorner(i+1,0,-.330f);
+        const Vec3 fr=m134SightCorner(i,.005f,-.330f),gr=m134SightCorner(i+1,.005f,-.330f);
+        const Vec3 ia=m134SightCorner(i,0,-.348f),ja=m134SightCorner(i+1,0,-.348f);
+        const Vec3 fa=m134SightCorner(i,.005f,-.348f),ga=m134SightCorner(i+1,.005f,-.348f);
+        quad(fr,gr,jr,ir,edge);quad(ga,fa,ia,ja,BLACK);
+        quad(fa,ga,gr,fr,BLACK);quad(ir,jr,ja,ia,inside);
+    }
+}
 void buildM134(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
     Vec3 metal = METAL, black = BLACK, steel = STEEL;
@@ -355,11 +377,23 @@ void buildM134(MeshBuilder* b) {
     // electric motor housing under the receiver
     pil(BK, Vec3(0, -0.092f, -0.47f), Vec3(0.120f, 0.075f, 0.24f), black, 0.022f, 3.2f);
     // carry handle arch
-    tube(BK, {Vec3(0, 0.070f, -0.31f), Vec3(0, 0.150f, -0.335f), Vec3(0, 0.178f, -0.40f), Vec3(0, 0.150f, -0.465f), Vec3(0, 0.070f, -0.49f)},
+    tube(BK, {Vec3(0, 0.070f, -0.31f), Vec3(0, 0.130f, -0.335f), Vec3(0, 0.158f, -0.40f), Vec3(0, 0.130f, -0.465f), Vec3(0, 0.070f, -0.49f)},
          {0.0155f, 0.0145f, 0.0145f, 0.0145f, 0.0155f}, black, 10);
     pil(MT, Vec3(0, 0.082f, -0.40f), Vec3(0.050f, 0.020f, 0.20f), metal, 0.008f, 3.2f);
-    // top rail / sight
-    pil(BK, Vec3(0.030f, 0.088f, -0.58f), Vec3(0.012f, 0.026f, 0.05f), black, 0.004f, 3.2f);
+    // Receiver-mounted bridge keeps the optic above the carry handle. The old
+    // low, offset front post was behind that arch in ADS and had no rear sight.
+    for(int side:{-1,1})for(float z:{-.345f,-.425f}) {
+        pil(MT,{side*.054f,.130f,z},{.014f,.108f,.023f},metal*.72f,.003f);
+        cylX(MT,.085f,z,side*.043f,side*.066f,.005f,steel*.55f,12);
+    }
+    pil(BK,{0,.184f,-.385f},{.124f,.012f,.150f},black,.003f);
+    for(float z:{-.366f,-.398f,-.430f})pil(MT,{0,.191f,z},{.070f,.004f,.009f},metal*.65f,.001f);
+    pil(BK,{0,.190f,-.397f},{.052f,.008f,.074f},black,.003f);
+    m134SightHood(BK);
+    // Battery, windage screw and brightness buttons sit outside the window.
+    cylX(BK,.221f,-.340f,.040f,.064f,.010f,black,16,.002f);
+    cylX(MT,.221f,-.340f,.062f,.066f,.007f,metal,12);
+    for(float y:{.212f,.230f})pil(MT,{-.046f,y,-.340f},{.008f,.007f,.010f},metal*.75f,.001f);
     // ammo box + feed chute
     // (the box itself is the separate magazine mesh, see buildViewMagazine)
     tube(TN, {Vec3(0.050f, -0.130f, -0.46f), Vec3(0.105f, -0.075f, -0.455f), Vec3(0.115f, 0.0f, -0.435f),
@@ -799,6 +833,18 @@ void buildNewMag(MeshBuilder& m, int which) {
 }
 
 } // namespace
+
+void buildM134Glass(MeshBuilder& m) {
+    // One glass plane, drawn only by the transparent viewmodel pass. Eight
+    // perimeter vertices match the physical hood; no stacked lenses darken ADS.
+    const uint32_t first=(uint32_t)m.vertices.size();
+    m.vertices.push_back({{0,.225f,-.334f},{0,0,1},{.5f,.5f},{1,1,1}});
+    for(int i=0;i<8;i++) {
+        const Vec3 p=m134SightCorner(i,0,-.334f);
+        m.vertices.push_back({p,{0,0,1},{.5f+p.x/.074f,.5f+(p.y-.225f)/.060f},{1,1,1}});
+    }
+    for(int i=0;i<8;i++){m.indices.push_back(first);m.indices.push_back(first+1+i);m.indices.push_back(first+1+(i+1)%8);}
+}
 
 // ---------------------------------------------------------------- commando knife (V melee viewmodel)
 // Fighting knife in the style of the classic commando dagger: black-coated single-edge blade with a

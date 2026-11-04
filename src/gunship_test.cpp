@@ -53,6 +53,7 @@ int runGunshipTests(Game& g) {
     age(GUNSHIP_SHOT_DELAY+.1f);bool second=g.gunshipStrike(owner,life,flight,9,{2,0,0});
     ck("two strikes end the first sortie while preserving its unused life charge",second&&g.air.strikes.size()==2&&!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);
     ck("third strike and replayed launch cannot refill the first sortie",!g.gunshipStrike(owner,life,flight,10,{0,0,0})&&!g.gunshipBegin(owner,life,1));
+    ck("next sortie waits for the previous aircraft's scheduled rack releases",!g.gunshipBegin(owner,life,11));age(AIR_RELEASE_DELAY+(AIR_BOMB_COUNT-1)*AIR_RELEASE_SPACING+.1f);
     g.gunship.request=11;g.gunshipLaunch();
     const int secondFlight=g.gunshipLocalFlight()?g.gunshipLocalFlight()->id:0;
     ck("second sortie in the same life gets a new aircraft and two rounds",g.gunshipActive()&&secondFlight>flight&&g.grenadeCount(GT_GUNSHIP)==0&&g.gunshipLocalFlight()->shots==2);
@@ -60,6 +61,7 @@ int runGunshipTests(Game& g) {
     age(GUNSHIP_SHOT_DELAY+.1f);bool fourth=g.gunshipStrike(owner,life,secondFlight,14,{-4,0,0});
     ck("four total strikes exhaust exactly two sorties",third&&fourth&&g.air.strikes.size()==4&&!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
     ck("third sortie and fifth strike are refused",!g.gunshipBegin(owner,life,15)&&!g.gunshipStrike(owner,life,secondFlight,16,{0,0,0}));
+    age(AIR_RELEASE_DELAY+(AIR_BOMB_COUNT-1)*AIR_RELEASE_SPACING+.1f);
     g.pvpSpawnLocal();g.gunshipUpdate(0);
     ck("normal authoritative respawn grants two fresh sorties",g.airLife(owner)>life&&g.grenadeCount(GT_GUNSHIP)==2);
     g.player.pos={0,0,0};g.player.vel={};g.player.onGround=true;g.pvpm.find(owner)->pos=g.player.pos;g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
@@ -67,6 +69,49 @@ int runGunshipTests(Game& g) {
     ck("Y exit forfeits that sortie but preserves the second charge",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==1);
     g.gunshipLaunch();g.gunshipExit();
     ck("leaving both sorties cannot refund either per-life charge",!g.gunshipActive()&&g.grenadeCount(GT_GUNSHIP)==0);
+
+    // Real host flight, planned trajectory and impact-driven gameplay agree.
+    ready(PVP_TDM);owner=g.gunshipLocalId();life=g.airLife(owner);
+    g.player.pos=g.pvpm.find(owner)->pos={30,0,0};g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
+    flight=g.gunshipLocalFlight()->id;
+    auto& impactTarget=g.pvpm.addPlayer(50,1-g.pvpm.find(owner)->team,"IMPACT_TARGET");impactTarget.life=1;impactTarget.alive=true;impactTarget.health=100;impactTarget.pos={0,0,0};impactTarget.protectUntil=0;
+    ck("real designation builds three immutable physical bomb paths",g.gunshipStrike(owner,life,flight,++g.gunship.request,{0,0,0})&&g.air.strikes.back().planned&&std::all_of(g.air.strikes.back().bombs.begin(),g.air.strikes.back().bombs.end(),[](const AirBomb& b){return b.valid;}));
+    auto physical=[&](float seconds){for(int i=0;i<(int)std::ceil(seconds/.01f);i++){g.gameTime+=.01f;g.gunshipUpdate(.01f);g.airUpdate(.01f);}};
+    if(!g.air.strikes.empty()){
+        auto& planned=g.air.strikes.back();const auto first=planned.bombs[0];GunshipFlight release=*g.gunshipLocalFlight();release.age=planned.flightAge+first.releaseAt;
+        ck("bomb begins at the real banked belly rack and inherits aircraft velocity",length(first.release-gunshipBombRelease(release,0))<.001f&&length(airBombVelocity(first,first.releaseAt)-(gunshipPlaneVelocity(release)+Vec3(0,-2.5f,0)))<.001f);
+        ck("flight gives readable acquisition time and accelerates under gravity",first.impactAt>=4&&first.impactAt<=7&&airWarningStage(planned,0)==AIR_ACQUIRED&&airBombVelocity(first,first.releaseAt+1).y<airBombVelocity(first,first.releaseAt).y-9);
+        bool transforms=true;
+        for(const auto& b:planned.bombs)for(float u:{0.f,.2f,.6f,.95f}){
+            const float t=b.releaseAt+(b.impactAt-b.releaseAt)*u;const Mat4 matrix=airBombTransform(b,t);
+            const Vec3 x=matrix.transformDir({1,0,0}),y=matrix.transformDir({0,1,0}),z=matrix.transformDir({0,0,1});
+            transforms=transforms&&length(matrix.transformPoint({})-airBombPosition(b,t))<.001f&&dot(normalize(matrix.transformDir({0,-1,0})),normalize(airBombVelocity(b,t)))>.999f&&std::fabs(length(x)-1)<.001f&&std::fabs(length(y)-1)<.001f&&std::fabs(length(z)-1)<.001f&&std::fabs(dot(x,y))<.001f&&dot(cross(x,y),z)>.999f;
+        }
+        ck("bomb model transforms align with physical velocity using a finite right-handed frame",transforms);
+        physical(first.releaseAt+.1f);ck("released bomb is incoming and the shared aircraft clock remains coupled",airWarningStage(planned,0)==AIR_INCOMING&&std::fabs(g.gunshipLocalFlight()->age-planned.flightAge-planned.age)<.015f);
+        while(planned.age<first.impactAt-.03f)physical(.01f);
+        ck("every warning frame before impact leaves the target undamaged",g.pvpm.find(50)->health==100&&planned.impactMask==0&&airWarningStage(planned,0)==AIR_IMMINENT_STAGE);
+        physical(.06f);ck("only the actual first physical impact applies lethal C130 damage",!g.pvpm.find(50)->alive&&(planned.impactMask&1)&&airWarningStage(planned,0)==AIR_IMPACTED);
+        const int deaths=g.pvpm.find(50)->deaths;g.airDamage(planned,&planned.bombs[0]);physical(.7f);
+        ck("staggered bombs and duplicate callbacks cannot repeat a life or kill credit",planned.impactMask==7&&planned.impacts==3&&g.pvpm.find(50)->deaths==deaths);
+        const Vec3 shielded=first.impact+Vec3(4,-first.impact.y,0);
+        g.colliders.push_back({{first.impact.x+1.8f,0,-3},{first.impact.x+2.2f,4,3}});g.buildCollisionGrid();
+        ck("a substantial wall protects an otherwise exposed target within the bomb radius",!g.airExposed(planned,shielded,&first));
+        floor();AirStrike obstructed;obstructed.gunship=true;obstructed.pos={0,0,0};g.airPrepareStrike(obstructed,*g.gunshipLocalFlight());const auto clear=obstructed.bombs[0];
+        const Vec3 intercept=airBombPosition(clear,clear.impactAt-.6f);g.colliders.push_back({intercept-Vec3(.6f,.1f,.6f),intercept+Vec3(.6f,.1f,.6f)});g.buildCollisionGrid();
+        g.airPrepareStrike(obstructed,*g.gunshipLocalFlight());
+        ck("trajectory sweep lands on an intervening solid surface instead of passing through it",obstructed.bombs[0].valid&&obstructed.bombs[0].impactAt<clear.impactAt-.3f&&obstructed.bombs[0].impact.y>1);
+        floor();physical(airStrikeEnd(planned)-planned.age+.1f);ck("physical strike and aftermath timeline retires its runtime state",g.air.strikes.empty());
+    }
+    ready(PVP_TDM);g.player.pos=g.pvpm.find(g.gunshipLocalId())->pos={30,0,0};g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
+    flight=g.gunshipLocalFlight()->id;g.gunshipStrike(g.gunshipLocalId(),g.airLife(g.gunshipLocalId()),flight,++g.gunship.request,{0,0,0});g.gunshipDamage(51,g.gunshipLocalId(),flight,GUNSHIP_HEALTH);physical(6);
+    ck("shooting down the aircraft before release cancels every planned bomb without impact",g.air.strikes.size()==1&&g.air.strikes[0].cancelMask==7&&g.air.strikes[0].impactMask==0&&g.air.strikes[0].hit.empty());
+    ready(PVP_TDM);owner=g.gunshipLocalId();g.player.pos=g.pvpm.find(owner)->pos={30,0,0};g.gunshipLaunch();age(GUNSHIP_LINK_TIME+.1f);
+    auto& releasedTarget=g.pvpm.addPlayer(52,1-g.pvpm.find(owner)->team,"RELEASED_TARGET");releasedTarget.life=1;releasedTarget.alive=true;releasedTarget.health=100;releasedTarget.pos={0,0,0};releasedTarget.protectUntil=0;
+    flight=g.gunshipLocalFlight()->id;g.gunshipStrike(owner,g.airLife(owner),flight,++g.gunship.request,{0,0,0});g.gunshipExit();physical(1.0f);
+    ck("operator exit leaves the actual aircraft present until scheduled rack releases finish",!g.gunshipActive()&&g.gunshipLocalFlight()->depart==0&&g.air.strikes.size()==1&&g.air.strikes[0].releaseMask==1);
+    g.gunshipDamage(51,owner,flight,GUNSHIP_HEALTH);physical(5);
+    ck("destroyed aircraft cancels only unreleased bombs while airborne ordnance still hits",g.air.strikes.size()==1&&g.air.strikes[0].cancelMask==6&&g.air.strikes[0].impactMask==1&&!g.pvpm.find(52)->alive);
 
     ready(PVP_TDM);owner=g.gunshipLocalId();life=g.airLife(owner);const int team=g.pvpm.find(owner)->team;
     for(int id=20;id<=25;id++){auto& p=g.pvpm.addPlayer(id,id==20?team:1-team,"TARGET");p.life=1;p.alive=true;p.health=100;p.armor=80;p.protectUntil=0;p.pos={(float)(id-20),0,0};}
@@ -130,6 +175,12 @@ int runGunshipTests(Game& g) {
     ck("long campaign raises aircraft while keeping ground within sensor range",g.gunshipLocalFlight()&&g.gunshipLocalFlight()->altitude>=200&&length(g.gunshipCameraPos()-g.player.pos)<500);
     g.gunshipExit();g.keys['E']=false;for(int i=0;i<180;i++)g.extractionLifeUpdate(.02f);g.keys['H']=false;g.keys['E']=true;g.extractionLifeUpdate(.02f);g.clearGameplayInput();
     ck("leaving the uplink restores normal healing and medical resupply",patient.health>50&&g.exLife.medicine[0]<medicine);
+    for(int variant=0;variant<2;variant++){
+        MeshBuilder ordnance;buildAirBomb(ordnance,variant!=0);bool valid=ordnance.vertices.size()>200&&ordnance.indices.size()>500;Vec3 lo(1e6f),hi(-1e6f);
+        for(const auto& v:ordnance.vertices){const float normal=length(v.normal);valid=valid&&std::isfinite(v.pos.x+v.pos.y+v.pos.z+normal)&&normal>.5f&&normal<1.5f;lo.x=std::min(lo.x,v.pos.x);lo.y=std::min(lo.y,v.pos.y);lo.z=std::min(lo.z,v.pos.z);hi.x=std::max(hi.x,v.pos.x);hi.y=std::max(hi.y,v.pos.y);hi.z=std::max(hi.z,v.pos.z);}
+        for(auto index:ordnance.indices)valid=valid&&index<ordnance.vertices.size();
+        ck("finned ordnance has complete finite geometry, lighting normals and consistent physical scale",valid&&hi.y-lo.y>2.2f&&hi.y-lo.y<2.8f&&hi.x-lo.x>.95f&&hi.x-lo.x<1.2f&&hi.z-lo.z>.95f&&hi.z-lo.z<1.2f);
+    }
     for(int model=0;model<2;model++) {
         MeshBuilder b;if(model)buildGunshipController(b);else buildGunshipPlane(b);bool valid=b.indices.size()>60&&b.vertices.size()<40000;
         Vec3 lo(1e6f),hi(-1e6f);
@@ -183,7 +234,8 @@ int runGunshipTests(Game& g) {
             // Put real authoritative players on a designated courtyard and an
             // independent roofed floor. Both strikes use the identical damage path.
             auto& exposed=g.pvpm.addPlayer(20,1-g.pvpm.find(owner)->team,"DUST_EXPOSED");exposed.life=1;exposed.health=100;exposed.armor=80;exposed.alive=true;exposed.protectUntil=0;exposed.pos=target;
-            g.airDamage(g.air.strikes.front());
+            const float remaining=g.air.strikes.front().bombs[0].impactAt-g.air.strikes.front().age+.05f;
+            for(int i=0;i<(int)std::ceil(remaining/.02f);i++){g.gunshipUpdate(.02f);g.airUpdate(.02f);}
             ck("real Dust outdoor armored player is killed by one gunship strike",g.pvpm.find(20)->health==0&&g.pvpm.find(20)->armor==80);
             auto& sheltered=g.pvpm.addPlayer(21,1-g.pvpm.find(owner)->team,"DUST_SHELTERED");sheltered.life=1;sheltered.health=100;sheltered.armor=0;sheltered.alive=true;sheltered.protectUntil=0;sheltered.pos=roofed;
             roofStrike.owner=owner;roofStrike.id=900;roofStrike.gunship=true;roofStrike.team=g.pvpm.find(owner)->team;g.airDamage(roofStrike);
@@ -235,11 +287,18 @@ int runGunshipNetTests(Game&) {
     advance(GUNSHIP_LINK_TIME+.1f);
     const int firstRequest=++c.gunship.request;const std::string first=request(1,firstRequest,{0,0,0});c.net.sendThrowable(first,true);drain(200);
     ck("client ground designation creates the same red strike everywhere",h.air.strikes.size()==1&&c.air.strikes.size()==1&&a.air.strikes.size()==1&&h.air.strikes[0].gunship&&c.air.strikes[0].gunship&&h.air.strikes[0].id==c.air.strikes[0].id);
+    if(!h.air.strikes.empty()&&!c.air.strikes.empty()&&!a.air.strikes.empty()){
+        bool equal=c.air.strikes[0].receivedMask==7&&a.air.strikes[0].receivedMask==7;
+        for(int i=0;i<AIR_BOMB_COUNT;i++)for(const auto* peer:{&c,&a}){const auto& first=h.air.strikes[0].bombs[i];const auto& other=peer->air.strikes[0].bombs[i];equal=equal&&first.valid==other.valid&&length(first.release-other.release)<.001f&&length(first.impact-other.impact)<.001f&&std::fabs(first.impactAt-other.impactAt)<.001f&&length(airBombPosition(first,first.releaseAt+1)-airBombPosition(other,first.releaseAt+1))<.003f;}
+        ck("reliable bomb plans reproduce every release, curved path and physical impact on both clients",equal);
+        const auto& s=c.air.strikes[0];std::ostringstream stale;stale<<"TX "<<c.throwEpoch<<' '<<s.id<<' '<<s.owner<<' '<<s.team<<' '<<s.life<<" 0 "<<s.pos.x<<' '<<s.pos.y<<' '<<s.pos.z<<' '<<((s.ww2?1:0)|2)<<' '<<std::quoted(s.name)<<' '<<s.seq<<' '<<s.flight<<' '<<s.flightAge<<" 0 0";
+        const float ageBefore=s.age;ck("duplicate plan headers and oversized payloads cannot rewind or replace ordnance",!c.airRead(stale.str())&&!c.airRead(std::string(701,'X'))&&c.air.strikes[0].age==ageBefore);
+    }
     c.net.sendThrowable(first,true);c.net.sendThrowable(request(1,++c.gunship.request,{0,0,0},life-1),true);c.net.sendThrowable(request(1,++c.gunship.request,{0,0,0},life,c.throwEpoch-1),true);drain(180);
     ck("replay, stale life and old epoch do not create extra strikes",h.air.strikes.size()==1&&h.gunship.flights[cid].shots==1);
     if(h.air.strikes.empty()){cleanup();return fail+1;}
     h.pvpm.find(hid)->armor=80;h.pvpm.find(aid)->armor=80;h.pvpSyncVitals(hid);h.pvpSyncVitals(aid);drain(100);
-    while(h.air.strikes.front().age<AIR_WARNING-.15f)step(.02f);
+    while(h.air.strikes.front().age<h.air.strikes.front().bombs[0].impactAt-.15f)step(.02f);
     ck("all participants observe the real red warning before damage",h.player.health==100&&a.player.health==100&&c.player.health==100);
     advance(.35f);
     ck("one strike kills full-health armored host enemy and remote teammate",h.player.health==0&&a.player.health==0&&c.player.health==100&&h.state==ST_DEAD&&a.state==ST_DEAD&&c.pvpm.find(hid)->health==0&&c.pvpm.find(aid)->health==0);
@@ -248,6 +307,8 @@ int runGunshipNetTests(Game&) {
     // Reconnect an observer during the active sortie: same flight, no stock reset.
     a.pvpStop();a.net.leave();a.throwReset();a.net.setPreferredTeam(1);a.net.beginJoin(port,"127.0.0.1","C130_LATE");drain(800);advance(.3f);
     ck("late observer reconstructs the first aircraft, one round and one unused sortie",a.gunshipOperator(cid)&&a.gunship.flights[cid].id==flight&&a.gunship.flights[cid].shots==1&&a.gunship.flights[cid].remaining==1&&c.grenadeCount(GT_GUNSHIP)==1);
+    for(const auto* peer:{&h,&a})for(const auto& s:peer->air.strikes)logLine("[gunshipnet] late-plan observer=%d epoch=%d id=%d seq=%d received=%d impact=%d presented=%d age=%.3f impactAt=%.3f/%.3f/%.3f queued=%u",peer->net.myId(),peer->throwEpoch,s.id,s.seq,s.receivedMask,s.impactMask,s.presentedMask,s.age,s.bombs[0].impactAt,s.bombs[1].impactAt,s.bombs[2].impactAt,(unsigned)peer->net.evThrowable.size());
+    ck("late observer receives immutable bomb geometry and suppresses past impact playback",!a.air.strikes.empty()&&a.air.strikes[0].receivedMask==7&&a.air.strikes[0].impactMask==7&&a.air.strikes[0].presentedMask==7);
     advance(2.2f);a.player.pos={-25,0,0};h.player.pos={-25,0,4};publish();
     c.net.sendThrowable(request(1,++c.gunship.request,{15,0,-15}),true);drain(200);
     ck("second strike closes the first flight and preserves one sortie",!c.gunshipActive()&&!h.gunshipOperator(cid)&&!a.gunshipOperator(cid)&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==1);
@@ -258,6 +319,7 @@ int runGunshipNetTests(Game&) {
     }
     c.net.sendThrowable(request(0,initial.request,{}),true);drain(150);
     ck("replayed first launch cannot spend or duplicate the second sortie",!c.gunshipActive()&&c.grenadeCount(GT_GUNSHIP)==1&&h.gunship.flights[cid].id==flight);
+    advance(AIR_RELEASE_DELAY+(AIR_BOMB_COUNT-1)*AIR_RELEASE_SPACING+.1f);
     c.gunshipLaunch();drain(200);advance(GUNSHIP_LINK_TIME+.1f);
     const int secondFlight=c.gunshipLocalFlight()?c.gunshipLocalFlight()->id:0;
     ck("same-life second launch gets a new aircraft with exactly two rounds",c.gunshipActive()&&secondFlight>flight&&c.airLife(cid)==life&&c.grenadeCount(GT_GUNSHIP)==0&&c.gunshipLocalFlight()->shots==2&&a.gunship.flights[cid].id==secondFlight);
@@ -269,7 +331,7 @@ int runGunshipNetTests(Game&) {
     ck("four accepted strikes exhaust both sorties and close operator poses",!c.gunshipActive()&&!h.gunshipOperator(cid)&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==0);
     c.net.sendThrowable(secondRequest(0,{}),true);c.net.sendThrowable(secondRequest(1,{0,0,0}),true);drain(150);
     ck("host refuses a third sortie and a fifth strike",!c.gunshipActive()&&h.gunship.flights[cid].id==secondFlight&&h.gunship.flights[cid].shots==0&&c.grenadeCount(GT_GUNSHIP)==0);
-    advance(AIR_WARNING-GUNSHIP_SHOT_DELAY+.2f);
+    float selfImpact=0;for(const auto& s:h.air.strikes)if(s.owner==cid&&length(s.pos-body)<.1f)selfImpact=std::max(0.f,s.bombs[0].impactAt-s.age);advance(selfImpact+.15f);
     ck("already-fired ordnance kills the full-health caller after camera exit",c.player.health==0&&c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
     advance(2.2f);ck("real two-second respawn grants exactly two new client sorties",c.airLife(cid)>life&&c.grenadeCount(GT_GUNSHIP)==2&&c.state==ST_PLAY);
     c.gunshipLaunch();drain(200);advance(GUNSHIP_LINK_TIME+.1f);ck("new-life client can link again",c.gunshipActive());
@@ -303,7 +365,7 @@ int runGunshipNetTests(Game&) {
         std::ostringstream fire;fire<<"GR "<<a.throwEpoch<<' '<<sortie->life<<' '<<++a.gunship.request<<" 1 "<<sortie->id<<" 0 0 0";
         a.net.sendThrowable(fire.str(),true);sent=true;
     }
-    drain(200);advance(AIR_WARNING+.2f);
+    drain(200);advance(h.air.strikes.empty()?6.f:h.air.strikes.back().bombs[0].impactAt-h.air.strikes.back().age+.2f);
     const auto* creditedHost=h.pvpm.find(caller);const auto* creditedClient=a.pvpm.find(caller);
     const int confirmed=a.hfx.pvpKill.newest;
     logLine("[gunshipnet] remote credit sent=%d health=%.1f kills=%d/%d confirmation=%d/%d strikes=%u",
@@ -328,12 +390,96 @@ int runGunshipNetTests(Game&) {
     ck("co-op client links and its vulnerable operator replicates",c.gunshipActive()&&h.gunshipOperator(c.net.myId())&&a.gunshipOperator(c.net.myId()));
     if(const auto* coop=c.gunshipLocalFlight()) {
         Enemy target;target.netId=1990;target.pos={0,0,2};target.health=target.maxHealth=100;target.armorMul=1;target.passive=true;h.enemies.push_back(target);
-        std::ostringstream fire;fire<<"GR "<<c.throwEpoch<<' '<<coop->life<<' '<<++c.gunship.request<<" 1 "<<coop->id<<" 0 0 0";c.net.sendThrowable(fire.str(),true);drain(200);advance(AIR_WARNING+.2f);
+        std::ostringstream fire;fire<<"GR "<<c.throwEpoch<<' '<<coop->life<<' '<<++c.gunship.request<<" 1 "<<coop->id<<" 0 0 0";c.net.sendThrowable(fire.str(),true);drain(200);advance(h.air.strikes.empty()?6.f:h.air.strikes.back().bombs[0].impactAt-h.air.strikes.back().age+.2f);
         ck("co-op gunship kills full-health friendly host and remote player",h.player.health==0&&a.player.health==0&&c.player.health==100);
         bool hostHit=false,mirrored=false;for(const auto& e:h.enemies)if(e.netId==1990)hostHit=!e.alive;for(const auto& e:c.enemies)if(e.netId==1990)mirrored=!e.alive;
         ck("co-op gunship kills actual AI and replicates death",hostHit&&mirrored);
         c.pressed[g_set.key[ACT_GRENADE_TYPE]]=true;c.update(.02f);c.clearGameplayInput();drain(250);
         ck("co-op Y exit preserves its remaining sortie without refunding the used one",!c.gunshipActive()&&!h.gunshipOperator(c.net.myId())&&c.grenadeCount(GT_GUNSHIP)==1);
+        c.gunshipLaunch();drain(200);advance(GUNSHIP_LINK_TIME+.1f);
+        if(const auto* second=c.gunshipLocalFlight();second&&second->active){
+            const int secondId=second->id;std::ostringstream pending;pending<<"GR "<<c.throwEpoch<<' '<<second->life<<' '<<++c.gunship.request<<" 1 "<<secondId<<" 0 0 0";c.net.sendThrowable(pending.str(),true);drain(200);
+            const int pendingId=h.air.strikes.empty()?0:h.air.strikes.back().id;h.gunshipDamage(h.net.myId(),c.net.myId(),secondId,GUNSHIP_HEALTH);drain(250);advance(6);
+            bool canceled=pendingId>0;for(const auto* peer:{&h,&c,&a}){bool found=false;for(const auto& s:peer->air.strikes)if(s.id==pendingId){found=true;canceled=canceled&&s.cancelMask==7&&s.impactMask==0;}canceled=canceled&&found;}
+            ck("host aircraft destruction cancels unreleased bombs consistently on all UDP peers",canceled);
+        }else ck("remaining co-op sortie launches for cancellation validation",false);
     }
+    // Exercise receive dependencies over the actual authenticated UDP channel,
+    // deliberately sending application packets in an order the normal sender
+    // does not choose. No synthetic damage or bypass of the receive pump.
+    if(!h.air.strikes.empty()) {
+        AirStrike fixture=h.air.strikes.back();fixture.id=9000001;fixture.seq=1;fixture.age=.2f;fixture.impactMask=fixture.cancelMask=0;
+        const int observer=a.net.myId(),epoch=h.throwEpoch;
+        auto header=[&](int round,const AirStrike& s){std::ostringstream out;out<<std::fixed<<std::setprecision(4)<<"TX "<<round<<' '<<s.id<<' '<<s.owner<<' '<<s.team<<' '<<s.life<<' '<<s.age<<' '<<s.pos.x<<' '<<s.pos.y<<' '<<s.pos.z<<' '<<((s.ww2?1:0)|2)<<' '<<std::quoted(s.name)<<' '<<s.seq<<' '<<s.flight<<' '<<s.flightAge<<' '<<s.impactMask<<' '<<s.cancelMask;return out.str();};
+        auto plan=[&](int round,const AirStrike& s,int index){const auto& b=s.bombs[index];std::ostringstream out;out<<std::fixed<<std::setprecision(4)<<"TP "<<round<<' '<<s.id<<' '<<s.flight<<' '<<index<<' '<<(b.valid?1:0);for(const Vec3* p:{&b.release,&b.velocity,&b.target,&b.impact,&b.normal})out<<' '<<p->x<<' '<<p->y<<' '<<p->z;out<<' '<<b.releaseAt<<' '<<b.flightTime<<' '<<b.impactAt<<' '<<b.radius;return out.str();};
+        auto find=[&](int id)->const AirStrike*{for(const auto& s:a.air.strikes)if(s.id==id)return &s;return nullptr;};
+        auto queued=[&](const char* tag){return (int)std::count_if(a.net.evThrowable.begin(),a.net.evThrowable.end(),[&](const Net::ThrowableEvent& e){return e.line.compare(0,3,tag)==0;});};
+        auto receiveOnly=[&](int ms){const DWORD end=GetTickCount()+ms;do{for(auto* g:{&h,&c,&a})g->net.update(g->gameTime);Sleep(2);}while((int)(end-GetTickCount())>0);};
+        // Compact state confirmations must not republish the immutable geometry.
+        drain(180);a.net.evThrowable.clear();h.airSync(true);receiveOnly(180);
+        ck("impact-state sync sends headers without redundant immutable plans",queued("TX ")>0&&queued("TP ")==0);
+        a.throwPump();c.throwPump();h.airSync(true,true);receiveOnly(180);
+        int planned=0;for(const auto& s:h.air.strikes)if(s.planned)planned++;
+        ck("explicit late-join sync republishes exactly three plans per active strike",planned>0&&queued("TP ")==planned*AIR_BOMB_COUNT);
+        a.throwPump();c.throwPump();drain(100);
+        for(int i:{2,0,1,2})h.net.sendThrowable(plan(epoch,fixture,i),true,observer);
+        drain(220);
+        ck("scrambled plans wait across frames for their delayed header without duplicates",!find(fixture.id)&&queued("TP ")==AIR_BOMB_COUNT);
+        h.net.sendThrowable(header(epoch,fixture),true,observer);drain(180);
+        const auto* reordered=find(fixture.id);
+        ck("delayed header immediately reconstructs every queued trajectory and warning",reordered&&reordered->receivedMask==7&&reordered->cancelMask==0&&airWarningStage(*reordered,0)==AIR_ACQUIRED&&queued("TP ")==0);
+        // The accepted cancellation is terminal even when old valid geometry or
+        // an older active header arrives after it.
+        AirStrike canceled=fixture;canceled.seq=3;canceled.cancelMask=7;
+        h.net.sendThrowable(header(epoch,canceled),true,observer);drain(100);
+        h.net.sendThrowable(header(epoch,fixture),true,observer);for(int i=0;i<AIR_BOMB_COUNT;i++)h.net.sendThrowable(plan(epoch,fixture,i),true,observer);drain(160);
+        const auto* terminal=find(fixture.id);
+        ck("late active headers and duplicate plans cannot undo a canceled release",terminal&&terminal->cancelMask==7&&terminal->impactMask==0&&airWarningStage(*terminal,0)==AIR_IMPACTED&&queued("TP ")==0);
+        const auto hostCount=h.air.strikes.size();c.net.sendModeInput(plan(epoch,fixture,0));receiveOnly(120);
+        ck("an authenticated client cannot inject authoritative bomb plans into the host",h.air.strikes.size()==hostCount&&h.net.evThrowable.empty());
+        SOCKET rogue=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);const auto* target=h.net.findById(observer);
+        bool forgedSent=false;
+        if(rogue!=INVALID_SOCKET&&target){AirStrike spoof=fixture;spoof.id+=25;const std::string forged=plan(epoch,spoof,0);forgedSent=sendto(rogue,forged.c_str(),(int)forged.size(),0,(const sockaddr*)&target->addr,sizeof target->addr)>0;}
+        if(rogue!=INVALID_SOCKET)closesocket(rogue);receiveOnly(120);
+        ck("a peer-origin UDP packet cannot impersonate host trajectory state",forgedSent&&queued("TP ")==0&&find(fixture.id)&&find(fixture.id)->cancelMask==7);
+        // Changing only the observer's epoch is intentional; the following
+        // independent PvP fixture reopens the sockets after these co-op checks.
+        const int future=epoch+1;fixture.id++;fixture.seq=1;
+        for(int i:{1,2,0})h.net.sendThrowable(plan(future,fixture,i),true,observer);
+        h.net.sendThrowable(header(future,fixture),true,observer);drain(180);
+        ck("future-round trajectories and header remain bounded while TY is delayed",a.throwEpoch==epoch&&!find(fixture.id)&&queued("TP ")==3&&queued("TX ")==1);
+        h.net.sendThrowable("TY "+std::to_string(future),true,observer);drain(180);
+        ck("round epoch arriving last reconstructs all three future-round trajectories",a.throwEpoch==future&&find(fixture.id)&&find(fixture.id)->receivedMask==7&&a.net.evThrowable.empty());
+        h.net.sendThrowable(plan(epoch,fixture,0),true,observer);
+        h.net.sendThrowable("TP "+std::to_string(future+1)+" 9000003 1 3 1",true,observer);
+        h.net.sendThrowable("TP "+std::to_string(future+1)+" 9000003 1 0 1 nan 0 0",true,observer);drain(120);
+        ck("stale and malformed future packets are discarded instead of retained forever",a.net.evThrowable.empty());
+        // Orphaned but structurally valid plans cannot starve unrelated events.
+        for(int i=0;i<132;i++){AirStrike orphan=fixture;orphan.id=9100000+i;h.net.sendThrowable(plan(future+1,orphan,0),true,observer);if(i%24==23)drain(40);}
+        drain(240);ck("orphaned plan buffer is bounded and leaves half the receive queue free",a.net.evThrowable.size()==128);
+        h.net.sendThrowable("TY "+std::to_string(future+2),true,observer);drain(180);
+        ck("a later round clears all abandoned trajectory dependencies",a.throwEpoch==future+2&&a.net.evThrowable.empty());
+        // The same epoch race during PvP must wait for match initialization,
+        // which resets throwable state after the network pump in the frame.
+        // A PvpMatch alone does not convert a co-op transport into a PvP lobby.
+        for(auto* g:{&h,&c,&a}){g->pvpStop();g->net.leave();g->gameMode=MODE_PRACTICE;g->resetGame();g->state=ST_PLAY;g->hostilesEnabled=false;g->clearGameplayInput();}
+        ck("round reorder fixture binds a non-coop UDP host",h.net.host(port,false,h.mapIndex,"ROUND_REORDER"));
+        c.net.beginJoin(port,"127.0.0.1","ROUND_CALLER");a.net.beginJoin(port,"127.0.0.1","ROUND_OBSERVER");drain(800);
+        h.pvpStart(PVP_WW2);drain(700);
+        const int roundObserver=a.net.myId();
+        ck("round reorder fixture adopts the same live PvP epoch on all peers",h.pvpOn()&&c.pvpOn()&&a.pvpOn()&&!h.net.coop()&&!c.net.coop()&&!a.net.coop()&&c.pvpm.epoch==h.pvpm.epoch&&a.pvpm.epoch==h.pvpm.epoch&&a.throwEpoch==h.throwEpoch);
+        const int pvpBefore=a.pvpm.epoch,throwBefore=a.throwEpoch,nextThrow=h.throwEpoch+1;
+        fixture.id=9200001;fixture.seq=1;fixture.impactMask=fixture.cancelMask=0;
+        fixture.owner=c.net.myId();fixture.team=c.net.myTeam();fixture.life=c.airLife(c.net.myId());
+        h.net.sendThrowable("TY "+std::to_string(nextThrow),true,roundObserver);
+        for(int i:{2,1,0})h.net.sendThrowable(plan(nextThrow,fixture,i),true,roundObserver);
+        h.net.sendThrowable(header(nextThrow,fixture),true,roundObserver);drain(160);
+        logLine("[gunshipnet] round-wait pvp=%d/%d throw=%d/%d/%d pendingPlans=%d strike=%d coop=%d",a.pvpm.epoch,pvpBefore,a.throwEpoch,throwBefore,nextThrow,queued("TP "),find(fixture.id)!=nullptr,a.net.coop());
+        ck("new PvP round plans wait without applying before the matching match transition",a.pvpm.epoch==pvpBefore&&a.throwEpoch==throwBefore&&!find(fixture.id)&&queued("TP ")==3);
+        PvpSnapshot next=h.pvpm.snapshot();next.epoch++;next.seq=1;next.map=h.mapIndex;
+        h.net.sendPvp(pvpEncodeState(next),true);drain(200);
+        logLine("[gunshipnet] round-adopt pvp=%d/%d throw=%d/%d received=%d pending=%u",a.pvpm.epoch,next.epoch,a.throwEpoch,nextThrow,find(fixture.id)?find(fixture.id)->receivedMask:-1,(unsigned)a.net.evThrowable.size());
+        ck("client match initialization preserves already acknowledged future-round plans",a.pvpm.epoch==next.epoch&&a.throwEpoch==nextThrow&&find(fixture.id)&&find(fixture.id)->receivedMask==7&&a.net.evThrowable.empty());
+    }else ck("physical strike fixture exists for ordered-delivery regression",false);
     cleanup();logLine("[gunshipnet] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

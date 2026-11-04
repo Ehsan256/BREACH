@@ -1,5 +1,7 @@
 # Air support
 
+This page describes purple-smoke support. The separate C130 gadget uses the [guided-bomb implementation](ac130-airstrike.md).
+
 Use **Y** to select **AIR SUPPORT**, then hold/release **G** to throw its purple smoke canister. Remapped keys use the existing gadget actions. There is **one marker per spawn**. Supplies, ammunition pickups, weapon changes and Blackwater revives do not refill it.
 
 Air support is available in all PvP variants except **Evolution / Gun Game**, and in Survival, Zombie, Practice and Blackwater Extraction. WWII keeps its faction weapon restrictions and receives air support alongside frag and smoke.
@@ -14,7 +16,7 @@ The marker, aircraft and ordnance are original in-engine meshes, with the existi
 
 ## Networking
 
-Network protocol **19** is required for every participant. The existing throwable channel carries marker requests, trajectories and reliable detonation events. The host validates the current life and spends its per-player charge before accepting a request. Replays, second requests in one life, old-round events and raw player-hit packets masquerading as air strikes are rejected. Rejections reconcile the predicted inventory.
+Network protocol **27** is required for every participant. The existing throwable channel carries marker requests, trajectories and reliable detonation events. The host validates the current life and spends its per-player charge before accepting a request. Replays, second requests in one life, old-round events and raw player-hit packets masquerading as air strikes are rejected. Rejections reconcile the predicted inventory.
 
 Damage is evaluated only by the host. PvP health and kill credit use the existing authoritative vitals/score paths. Observers receive periodic strike snapshots, so joining during an active barrage reconstructs its current phase without replaying previous damage. Round changes clear the support state. Accepted strikes continue after their caller dies or leaves, while retaining their original team protection.
 

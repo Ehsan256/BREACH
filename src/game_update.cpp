@@ -8,6 +8,7 @@
 #include <cstring>
 #include <algorithm>
 #include <string>
+void airstrikeNativeProbe(Game&,float);
 
 static const float LAUNCHER_DMG = 252.0f;         // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
@@ -273,6 +274,7 @@ void Game::update(float dt) {
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
+    if(demo)airstrikeNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
 
@@ -2425,6 +2427,11 @@ void Game::updatePickups(float dt) {
 }
 
 void Game::updateFX(float dt) {
+    // Presentation also advances on menus and match results, where gameplay
+    // timers stop. A final-kill blast must not leave permanent light or shake.
+    player.shake = std::max(0.0f, player.shake - dt * 1.35f);
+    for (auto& l : lightFx) l.t -= dt;
+    lightFx.erase(std::remove_if(lightFx.begin(), lightFx.end(), [](const LightFx& l) { return l.t <= 0; }), lightFx.end());
     if (!fx.groundFn) {      // debris / chips bounce on the real floor height (stairs, crates), not y = 0
         fx.groundCtx = this;
         fx.groundFn = [](void* c, float x, float z, float y) { return ((Game*)c)->groundHeightAt(x, z, 0.05f, y, 0.4f); };
@@ -2475,6 +2482,7 @@ void Game::updateFX(float dt) {
             }
         }
     }
+    airEffectsUpdate(dt);
     combatUpdate(dt);
     fx.update(dt);
     vmFx.update(dt);
@@ -2572,7 +2580,6 @@ void Game::updateTimers(float dt) {
     pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
     player.lastDamage += dt;
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);
-    player.shake = std::max(0.0f, player.shake - dt * 1.35f);
     vmFlash = std::max(0.0f, vmFlash - dt);
     muzzleLightT = std::max(0.0f, muzzleLightT - dt);
     flashLevel += ((flashOn ? 1.0f : 0.0f) - flashLevel) * std::min(1.0f, dt * 22.0f);       // flashlight fades in / out in ~0.1 s
@@ -2584,8 +2591,6 @@ void Game::updateTimers(float dt) {
     feeds.erase(std::remove_if(feeds.begin(), feeds.end(), [](const FeedEntry& f) { return f.t <= 0; }), feeds.end());
     for (auto& d : dmgInds) d.t -= dt;
     dmgInds.erase(std::remove_if(dmgInds.begin(), dmgInds.end(), [](const DamageInd& d) { return d.t <= 0; }), dmgInds.end());
-    for (auto& l : lightFx) l.t -= dt;
-    lightFx.erase(std::remove_if(lightFx.begin(), lightFx.end(), [](const LightFx& l) { return l.t <= 0; }), lightFx.end());
 
     if (audio.ready()) audio.setAmbientVolume(state == ST_PLAY ? 0.12f : 0.075f);
 }

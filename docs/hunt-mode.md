@@ -4,7 +4,7 @@ Hunt is a LAN PvP mode for two to eight players. One Hunter faces the Survivor t
 
 The round lasts ten minutes: 60 seconds of preparation, five minutes of hunting, three minutes of escalation, and one minute of extraction. Escalation refreshes the Hunter's scanner once. Survivors win by killing the Hunter or completing extraction. The Hunter wins by eliminating the Survivors or preventing extraction until time expires.
 
-The Hunter starts with 400 health, 300 armor, a Bastion and a Deagle, and moves at 75% of normal speed. Survivors have 100 health and class-specific equipment. Ammunition is finite. Shared supply containers can be collected once. The first lethal hit downs a Survivor; a teammate can revive them once. A later lethal hit permanently eliminates them. Holding a valid rescue pauses bleeding; leaving range, losing line of sight, or releasing the rescue interrupts it.
+The Hunter starts with 2,000 health, 300 armor, a Bastion and a Deagle, and moves at 75% of normal speed. Survivors have 100 health and class-specific equipment. Ammunition is finite. Shared supply containers can be collected once. The first lethal hit downs a Survivor; a teammate can revive them once. A later lethal hit permanently eliminates them. Holding a valid rescue pauses bleeding; leaving range, losing line of sight, or releasing the rescue interrupts it.
 
 ## Controls
 
@@ -29,7 +29,7 @@ The mode uses Hunt scenarios in Foundry Crossing, Saint-Martin, Breach Tower, an
 
 ## Hosting and balance
 
-All peers must use the same game version (network protocol 26). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt.
+All peers must use the same game version (network protocol 27). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt.
 
 Opponent poses are sent only when visible. Historical tracking contacts use approximate areas. Hunter trap updates are limited by line of sight. Dead players have a restricted teammate view, and the built-in voice relay blocks dead-to-living communication. The listen host necessarily owns the complete simulation; these restrictions cannot control external voice applications or a modified host.
 

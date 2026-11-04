@@ -118,6 +118,18 @@ void buildGunshipPlane(MeshBuilder& b) {
     b.addSphere({-.19f,-2.08f,-9.18f},{.22f,.24f,.12f},glass,16,10);
     b.addBox({0,2.45f,-1.8f},{.16f,.70f,1.1f},panel);
     b.addBoxMat(Mat4::translation({0,2.50f,5.0f})*Mat4::rotationX(-.35f),{.09f,.85f,.55f},panel);
+    // Twin belly ejectors share their release sockets with authoritative bomb
+    // planning. Recessed loading doors, rails and actuator shoes read from below.
+    for(int side:{-1,1}) {
+        b.addRoundedBox({side*1.f,-2.10f,1.5f},{.74f,.14f,3.05f},.06f,panel,3);
+        b.addBox({side*1.f,-2.19f,1.5f},{.55f,.09f,2.72f},metal*.55f);
+        for(int rail:{-1,1})b.addBox({side*1.f+rail*.24f,-2.38f,1.5f},{.075f,.34f,2.78f},paint*.8f);
+        for(float z:{.62f,2.33f}) {
+            b.addBox({side*1.f,-2.47f,z},{.55f,.10f,.16f},metal);
+            b.addCylinder({side*1.f,-2.72f,z},.065f,.23f,14,panel);
+        }
+        for(int n=0;n<4;n++)b.addBox({side*1.f-.19f+n*.13f,-2.56f,.12f},{.075f,.016f,.10f},{.65f,.49f,.14f});
+    }
     for(int i=0;i<2;i++) {
         const float z=i?3.7f:-2.2f;
         b.addSphere({-1.93f,-.45f,z},{.50f,.52f,.59f},panel,18,10);
@@ -146,10 +158,18 @@ void buildGunshipController(MeshBuilder& b) {
     b.addSphere({.145f,.034f,-.06f},{.006f,.003f,.006f},{1,.38f,.08f},8,6);
 }
 
+namespace {
+struct GunshipMeshes {Mesh aircraft,prop,paint,bomb;bool ready=false;};
+GunshipMeshes& gunshipMeshes() {
+    static GunshipMeshes m;if(!m.ready){MeshBuilder b,p,c,o;buildGunshipPlane(b);propeller(p);identificationPaint(c);buildAirBomb(o,true);m.aircraft=b.build();m.prop=p.build();m.paint=c.build();m.bomb=o.build();m.ready=true;}return m;
+}
+Mat4 ejectorPose(const Mat4& plane,int bomb,float remaining) {
+    const float deployment=smoothstepf(0,.30f,.30f-remaining);
+    return plane*Mat4::translation({bomb%2?1.f:-1.f,lerpf(-2.12f,-2.8f,deployment),1.5f})*Mat4::rotationX(PI*.5f)*Mat4::rotationY(PI);
+}
+}
 void Game::gunshipDrawWorld() {
-    if(gunship.flights.empty())return;
-    static Mesh aircraft,prop,paint;
-    if(!aircraft.indexCount){MeshBuilder b,p,c;buildGunshipPlane(b);propeller(p);identificationPaint(c);aircraft=b.build();prop=p.build();paint=c.build();}
+    if(gunship.flights.empty())return;auto& mesh=gunshipMeshes();
     sceneShader.use();sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uUseRough",0);sceneShader.set1i("uOperatorSurface",0);
     sceneShader.set1f("uRoughness",.67f);sceneShader.set1f("uSpecular",.18f);sceneShader.set1f("uHeat",0);
     for(const auto& entry:gunship.flights) {
@@ -157,20 +177,26 @@ void Game::gunshipDrawWorld() {
         const float flightTime=f.age+f.depart;
         // The sensor is mounted under this aircraft; its own fuselage is naturally
         // out of the targeting camera but is a full world model for every observer.
-        Vec3 p=gunshipPlanePosition(f);
         const float crash=f.destroyed?f.depart:0;
         const Vec3 color=gunshipColor(f.colorSlot);
-        Mat4 plane=Mat4::translation(p)*Mat4::rotationY(gunshipPlaneYaw(f))*Mat4::rotationX(-std::min(1.0f,crash*.30f))*Mat4::rotationZ(-.09f-crash*.72f);
+        Mat4 plane=gunshipPlaneTransform(f);
         sceneShader.set1f("uEmissive",clampf(f.damageFlash,0,1)*.12f);
-        sceneShader.set3f("uBaseColor",f.destroyed?Vec3(.56f,.51f,.45f):lerp(Vec3(1),color,.13f));sceneShader.setMat4("uModel",plane);aircraft.draw();
-        sceneShader.set3f("uBaseColor",color*(f.destroyed?.54f:1.f));paint.draw();
+        sceneShader.set3f("uBaseColor",f.destroyed?Vec3(.56f,.51f,.45f):lerp(Vec3(1),color,.13f));sceneShader.setMat4("uModel",plane);mesh.aircraft.draw();
+        sceneShader.set3f("uBaseColor",color*(f.destroyed?.54f:1.f));mesh.paint.draw();
         sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uEmissive",0);
         for(int side:{-1,1})for(float x:{5.0f,10.3f}) {
             const float spin=f.destroyed?f.age*102.f+std::min(crash,2.f)*25.f:flightTime*102.f;
-            sceneShader.setMat4("uModel",plane*Mat4::translation({side*x,.87f,-7.15f})*Mat4::rotationZ(spin+x));prop.draw();
+            sceneShader.setMat4("uModel",plane*Mat4::translation({side*x,.87f,-7.15f})*Mat4::rotationZ(spin+x));mesh.prop.draw();
             sceneShader.set1f("uHeat",.55f);sceneShader.set3f("uBaseColor",.17f,.13f,.09f);
             sceneShader.setMat4("uModel",plane*Mat4::translation({side*x,.7f,-.59f})*Mat4::scaling({.31f,.31f,.045f}));sphereMesh.draw();
             sceneShader.set1f("uHeat",0);sceneShader.set3f("uBaseColor",1,1,1);
+        }
+        if(!f.destroyed)for(const auto& strike:air.strikes)if(strike.gunship&&strike.planned&&strike.flight==f.id&&strike.owner==f.owner&&strike.receivedMask==(1<<AIR_BOMB_COUNT)-1)for(int i=0;i<AIR_BOMB_COUNT;i++) {
+            const auto& bomb=strike.bombs[i];const float remaining=bomb.releaseAt-strike.age;
+            if(!bomb.valid||(strike.cancelMask&(1<<i))||remaining<=0||remaining>.30f)continue;
+            sceneShader.set3f("uBaseColor",1,1,1);sceneShader.setMat4("uModel",ejectorPose(plane,i,remaining));mesh.bomb.draw();
+            sceneShader.set1f("uEmissive",1.1f);sceneShader.set3f("uBaseColor",1,.34f,.06f);
+            sceneShader.setMat4("uModel",plane*Mat4::translation({i%2?1.f:-1.f,-2.60f,.03f})*Mat4::scaling({.13f,.035f,.12f}));cubeMesh.draw();sceneShader.set1f("uEmissive",0);
         }
         sceneShader.set1f("uEmissive",f.destroyed?.15f:1.4f);
         for(int side:{-1,1}) {
@@ -210,4 +236,20 @@ void Game::gunshipDrawWorld() {
         }
     }
     sceneShader.set1f("uHeat",0);sceneShader.set3f("uBaseColor",1,1,1);sceneShader.set1f("uRoughness",.88f);sceneShader.set1f("uSpecular",.02f);
+}
+void Game::gunshipDrawShadows() {
+    if(gunship.flights.empty())return;auto& mesh=gunshipMeshes();
+    for(const auto& item:gunship.flights) {
+        const auto& f=item.second;if(!f.active&&f.depart>=(f.destroyed?6.f:5.f))continue;
+        const Mat4 plane=gunshipPlaneTransform(f);shadowShader.setMat4("uModel",plane);mesh.aircraft.draw();
+        for(int side:{-1,1})for(float x:{5.f,10.3f}) {
+            const float spin=f.destroyed?f.age*102.f+std::min(f.depart,2.f)*25.f:(f.age+f.depart)*102.f;
+            shadowShader.setMat4("uModel",plane*Mat4::translation({side*x,.87f,-7.15f})*Mat4::rotationZ(spin+x));mesh.prop.draw();
+        }
+        if(!f.destroyed)for(const auto& strike:air.strikes)if(strike.gunship&&strike.planned&&strike.flight==f.id&&strike.owner==f.owner&&strike.receivedMask==(1<<AIR_BOMB_COUNT)-1)for(int i=0;i<AIR_BOMB_COUNT;i++) {
+            const auto& bomb=strike.bombs[i];const float remaining=bomb.releaseAt-strike.age;
+            if(!bomb.valid||(strike.cancelMask&(1<<i))||remaining<=0||remaining>.30f)continue;
+            shadowShader.setMat4("uModel",ejectorPose(plane,i,remaining));mesh.bomb.draw();
+        }
+    }
 }
