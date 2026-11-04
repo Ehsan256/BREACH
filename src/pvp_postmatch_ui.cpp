@@ -21,7 +21,7 @@ void Game::pvpDrawSummary() {
     if(!huntSummary){
     text(left,l.y+17*u,.34f,dim,"MATCH COMPLETE / STAY TOGETHER");
     text(left,l.y+39*u,.87f,accent,fit(summary.headline,700*u,.87f));
-    text(left,l.y+81*u,.36f,dim,std::string(PVP_MODE_NAMES[pvpm.mode])+"  /  "+mapDisplayName(mapIndex));
+    text(left,l.y+81*u,.36f,dim,std::string(PVP_MODE_NAMES[pvpm.mode])+"  /  "+(trainOn()?trainOutcomeName(train.outcome):mapDisplayName(mapIndex)));
     if(pvpm.teamMode())right(l.x+l.w-20*u,l.y+43*u,.85f,white,std::to_string(summary.teamScore[0])+" : "+std::to_string(summary.teamScore[1]));
     for(const auto& row:summary.rows)if(row.mvp)
         text(left,l.y+108*u,.42f,gold,"MVP  "+row.name+"  /  KILLS "+std::to_string(row.kills)+"  /  ASSISTS "+std::to_string(row.teamwork.assists+row.teamwork.recon));

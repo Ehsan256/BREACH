@@ -352,7 +352,7 @@ void Game::drawShadowCasters() {
     shadowShader.setMat4("uVP", shadowVP);
     airDrawShadows();
     gunshipDrawShadows();
-    structureDrawShadows();
+    structureDrawShadows();trainDrawShadows();
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
     for (int i = 0; i < MAT_COUNT; i++) {
@@ -684,7 +684,7 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
-    structureDrawWorld();palaceDrawWorld();huntWorldDraw();
+    structureDrawWorld();trainDrawWorld();palaceDrawWorld();huntWorldDraw();
     castelDrawWorld();
     combatDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
@@ -748,7 +748,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if(pvpOn()&&pvpm.over){pvpDrawSummary();return;}
+    if(pvpOn()&&pvpm.over){if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else pvpDrawSummary();return;}
     if (state == ST_PAUSE && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
@@ -1127,7 +1127,7 @@ void Game::drawHUD(const Mat4& vp) {
     }
 
     airDrawHud(vp);
-    palaceDrawHud();castelDrawHud(vp);huntHud();
+    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
 }

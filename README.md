@@ -21,11 +21,12 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [Blackwater Quarantine](docs/extraction-mode.md): a seven-sector solo/LAN co-op horror campaign with nine creatures, three bosses, optional team caches and helicopter extraction. Launch with `--extraction` or the main menu entry. Hold E to operate mission terminals.
 - [World War 2](docs/world-war-2.md): Allies versus Axis team PvP, six exclusive period weapons, faction uniforms and the Saint-Martin 1944 village map. Open **WORLD WAR 2** from the main menu, choose a faction and host or join a LAN match.
 - [Wooden Palace and Castel](docs/wooden-palace.md): two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
+- [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **24**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **29**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -40,7 +41,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 | 1-9, 0 | select weapon | Q / wheel | quick swap / next weapon |
 | X | weapon quick menu | I | inspect weapon |
 | B | cycle optic | N | suppressor on / off |
-| H | foregrip on / off | F | flashlight (not rebindable) |
+| H | foregrip on / off | F | flashlight / hold to operate Train controls |
 | Esc | pause / back | F11 | fullscreen |
 | Tab | scoreboard (LAN) | | |
 

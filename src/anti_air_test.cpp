@@ -35,6 +35,27 @@ int runAntiAirTests(Game& g) {
     const auto originalRules=*pvpRulesForMap(g.mapIndex);auto rules=originalRules;rules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,rules);
     for(int mode=0;mode<PVP_COUNT;mode++){
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
+        if(mode==PVP_TRAIN){
+            // Exercise actual Train geometry instead of adding an unsupported
+            // Train bit to the unrelated WWII rules fixture.
+            g.pvpStop();g.mapIndex=trainMapId();g.buildLevel();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.clearGameplayInput();
+            const bool started=g.pvpStart(PVP_TRAIN);bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
+            ck(PVP_MODE_NAMES[mode],started&&g.trainOn()&&listed&&g.antiAirCount()==ANTIAIR_AMMO);
+            if(started){
+                const int shooter=g.pvpLocalId(),pilot=shooter==2?3:2;
+                g.player.pos={2,TrainLayout::roofY,-30};g.player.vel={};g.player.onGround=true;g.player.eye=1.7f;g.player.crouched=false;g.spawnShield=0;g.throwTimer=g.meleeTimer=0;
+                const int pilotTeam=1-g.pvpm.find(shooter)->team;g.pvpm.find(shooter)->pos=g.player.pos;g.pvpm.find(shooter)->protectUntil=0;
+                g.pvpm.addPlayer(pilot,pilotTeam,"TRAIN PILOT");g.pvpm.spawnNow(pilot,[&](const Vec3& a,const Vec3& b){return g.lineOfSight(a,b);});
+                const bool launched=g.gunshipBegin(pilot,g.airLife(pilot),1);g.grenadeType=GT_ANTIAIR;g.throwGrenade();advance(1.5f,pilot);
+                auto unit=g.antiAir.units.find(shooter);
+                ck("Train rooftop operator acquires a real aircraft above the moving hull",launched&&g.antiAirActive()&&unit!=g.antiAir.units.end()&&unit->second.target==pilot&&unit->second.lock>=ANTIAIR_LOCK_TIME-.001f&&g.gunship.flights.count(pilot)&&g.gunship.flights.at(pilot).lockCount>0);
+                fire();advance(3.f,pilot);
+                ck("actual guided missile launched from Train roof damages the C130 once",g.gunship.flights.count(pilot)&&g.gunship.flights.at(pilot).health==40&&g.antiAirCount()==ANTIAIR_AMMO-1&&g.pvpm.find(pilot)->alive&&g.player.health>0);
+                g.train.clock=70;advance(.4f,pilot);unit=g.antiAir.units.find(shooter);
+                ck("moving tunnel roof blocks Train anti-air acquisition",unit!=g.antiAir.units.end()&&unit->second.target==0&&unit->second.lock==0);
+            }
+            g.pvpStop();g.gunshipReset();g.clearGameplayInput();g.mapIndex=worldWarMapId();g.buildLevel();continue;
+        }
         if(mode==PVP_HUNT){
             g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();ready(mode);bool listed=false;
             for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;

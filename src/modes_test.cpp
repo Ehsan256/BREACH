@@ -340,9 +340,9 @@ int runModeTests(Game& g) {
         report("pvpStop leaves the game as before", !g.pvpOn());
     }
 
-    // ---------------------------------------------------------------- every PvP map: bomb sites reachable from both teams
+    // ---------------------------------------------------------------- advertised objective modes on each PvP map
     {
-        int checked = 0, bad = 0;
+        int checked = 0, checkedKC = 0, checkedHP = 0, bad = 0;
         int oldMap = g.mapIndex;
         for (int mi = 0; mi < mapDefCount(); mi++) {
             const MapDef& D = mapDef(mi);
@@ -350,7 +350,22 @@ int runModeTests(Game& g) {
             g.mapIndex = mi; g.buildLevel();
             const PvpRules* pr = pvpRulesForMap(mi);
             if (!pr && D.hidden) continue;     // the TEST_GREYBOX has teams but no PvpRules
-            if (!pr || !pr->supports(PVP_SND)) { bad++; logLine("[modetest]   map %d has no S&D support", mi); continue; }
+            if (!pr) { bad++; logLine("[modetest]   map %d has no PvP rules", mi); continue; }
+            // Specialized battlefields intentionally restrict their mode mask.
+            // Missing data is still a failure when that mode is advertised.
+            if (pr->modeMask & (1u << PVP_KC)) {
+                checkedKC++;
+                if (!pr->supports(PVP_KC)) { bad++; logLine("[modetest]   map %d advertises unsupported KC", mi); }
+            }
+            if (pr->modeMask & (1u << PVP_HP)) {
+                checkedHP++;
+                const auto order = modeHillOrder(*pr);
+                bool valid = pr->supports(PVP_HP) && !order.empty();
+                for (int point : pr->hpOrder) valid = valid && point >= 0 && point < (int)pr->points.size();
+                if (!valid) { bad++; logLine("[modetest]   map %d advertises HP without valid hills / rotation", mi); }
+            }
+            if (!(pr->modeMask & (1u << PVP_SND))) continue;
+            if (!pr->supports(PVP_SND)) { bad++; logLine("[modetest]   map %d advertises S&D without valid sites", mi); continue; }
             std::vector<Vec3> sites = modeBombSites(*pr);
             std::string err;
             auto pathTime = [&](const Vec3& a, const Vec3& b) {
@@ -363,12 +378,18 @@ int runModeTests(Game& g) {
             for (auto& s : sites) if (g.circleBlocked(s.x, s.z, s.y, 0.34f, 1.8f, 0.5f)) { ok = false; err = "site blocked"; }
             checked++;
             if (!ok) { bad++; logLine("[modetest]   map %d (%s): %s", mi, D.name, err.c_str()); }
-            const PvpRules* ph = pr;
-            if (!ph->supports(PVP_KC) || !ph->supports(PVP_HP)) { bad++; logLine("[modetest]   map %d lacks KC/HP", mi); }
         }
         g.mapIndex = oldMap; g.buildLevel();
-        snprintf(buf, sizeof buf, "%d PvP maps checked, %d bad", checked, bad);
-        report("every PvP map: S&D sites A/B reachable from both teams' spawns, free, outside spawn zones; KC + HP supported", checked >= 5 && bad == 0, buf);
+        snprintf(buf, sizeof buf, "%d S&D / %d KC / %d HP maps checked, %d bad", checked, checkedKC, checkedHP, bad);
+        report("advertised objective modes: S&D sites reachable and clear; KC supported; HP hills and rotation valid",
+            checked >= 5 && checkedKC >= 5 && checkedHP >= 5 && bad == 0, buf);
+        const MapDef* trainMap = mapDefByKey("the_train");
+        const PvpRules* trainRules = trainMap ? pvpRulesForMap(trainMap->id) : nullptr;
+        const unsigned unsupported = (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);
+        report("Train explicitly offers Train / TDM / FFA without advertising S&D, KC or HP",
+            trainRules && trainRules->trainAuthored && trainRules->supports(PVP_TRAIN) &&
+            trainRules->supports(PVP_TDM) && trainRules->supports(PVP_FFA) && !(trainRules->modeMask & unsupported) &&
+            !trainRules->supports(PVP_SND) && !trainRules->supports(PVP_KC) && !trainRules->supports(PVP_HP));
     }
 
     logLine("[modetest] ---- %d passed, %d failed ----", s_pass, s_fail);

@@ -171,7 +171,7 @@ void Game::pvpPostUpdate(float dt) {
 }
 
 void Game::pvpPostInput() {
-    if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f)return;
+    if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f))return;
     if(net.active()&&net.status()!=NET_READY) {
         if(pressed[VK_ESCAPE]||pressed[VK_RETURN]){pvpStop();net.leave();netChoice=0;state=ST_MENU;menuGo(0);captureMouse(false);}
         return;

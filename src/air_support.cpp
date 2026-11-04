@@ -225,11 +225,24 @@ void Game::airUpdate(float dt) {
                 if(authority&&!(s.releaseMask&bit)&&flight!=gunship.flights.end()&&flight->second.id==s.flight&&flight->second.destroyed){s.cancelMask|=bit;changed=true;continue;}
                 if(s.age>=b.releaseAt&&!(s.releaseMask&bit)){s.releaseMask|=bit;airBombCue(s,b,i,false);}
                 if(s.age>=b.impactAt-AIR_IMMINENT&&s.age<b.impactAt&&!(s.incomingMask&bit)){s.incomingMask|=bit;airBombCue(s,b,i,true);}
+                // The train can enter a tunnel after the release plan was sent.
+                // Sweep this flight step against the same moving ceiling used
+                // by the renderer, and publish a revised authoritative impact.
+                if(authority&&mapIndex==trainMapId()&&s.age>b.releaseAt&&s.age<b.impactAt&&!(s.impactMask&bit)&&b.revision<8){
+                    const float begin=std::max(0.f,s.age-b.releaseAt-std::min(dt,.1f));
+                    const Vec3 from=continuedPath(b,begin),to=continuedPath(b,s.age-b.releaseAt),delta=to-from;
+                    const float distance=length(delta);float hit;Vec3 normal;
+                    if(distance>.001f&&trainEnvironmentRay(from,delta/distance,distance+.001f,hit,normal)){
+                        b.impact=from+delta*(hit/distance)+normal*.04f;b.normal=normal;
+                        b.impactAt=b.releaseAt+begin+(s.age-b.releaseAt-begin)*clampf(hit/distance,0,1);
+                        ++b.revision;s.requiredRevisions[i]=b.revision;s.plansDirty=true;changed=true;
+                    }
+                }
                 if(authority&&s.age>=b.impactAt&&!(s.impactMask&bit)){
                     // A prior bomb may have removed this surface. Continue the
                     // existing flight through the hole, preserving velocity.
                     float surface;Vec3 surfaceNormal;
-                    if(palaceOn()&&b.revision<8&&!airRay(b.impact+b.normal*.16f,-b.normal,.34f,surface,surfaceNormal)) {
+                    if((palaceOn()||mapIndex==trainMapId())&&b.revision<8&&!airRay(b.impact+b.normal*.16f,-b.normal,.34f,surface,surfaceNormal)) {
                         AirBomb next=b;bool found=false;float start=std::max(0.f,b.impactAt-b.releaseAt-.035f);
                         Vec3 previous=continuedPath(b,start);
                         for(float t=start+.025f;t<20.f;t+=.025f) {
@@ -259,18 +272,20 @@ void Game::airUpdate(float dt) {
         for(;s.impacts<7&&s.age>=AIR_WARNING+s.impacts*.34f;s.impacts++) {
             // Destruction changes the first surface. Clients must present the
             // host's actual impact, never recast against a newer local roof.
-            if(palaceOn()&&net.active()&&!net.isHost())continue;
+            if((palaceOn()||mapIndex==trainMapId())&&net.active()&&!net.isHost())continue;
             const float a=s.impacts*2.39996f,r=s.impacts?2.5f+(s.impacts%3)*2.1f:0;
             Vec3 at=s.pos+Vec3(std::cos(a)*r,0,std::sin(a)*r);float hit;Vec3 normal;
             if(!palaceAirTarget(at))continue;
-            Vec3 above=at+Vec3(0,90,0);if(airRay(above,{0,-1,0},100,hit,normal))at=above+Vec3(0,-hit+.12f,0);
-            if(palaceOn()) {
+            Vec3 above=at+Vec3(0,90,0);
+            if(airRay(above,{0,-1,0},100,hit,normal))at=above+Vec3(0,-hit+.12f,0);
+            else if(mapIndex==trainMapId())continue; // Ordnance missing the moving hull falls away.
+            if(palaceOn()||mapIndex==trainMapId()) {
                 AirBomb impact;impact.impact=at;impact.normal=normal;impact.radius=AIR_RADIUS;impact.valid=true;
                 airDamage(s,&impact); // Existing roofs protect against this impact.
             }
             palaceBlast(at,5.5f); // Gameplay must not depend on the particle budget.
             structureBlast(at,5.5f,95.f,s.owner,AIR_WEAPON);
-            if(palaceOn()&&net.isHost()) {
+            if((palaceOn()||mapIndex==trainMapId())&&net.isHost()) {
                 std::ostringstream impact;impact<<std::fixed<<std::setprecision(3)<<"TU "<<throwEpoch<<' '<<s.id<<' '<<s.impacts<<' '<<at.x<<' '<<at.y<<' '<<at.z;
                 net.sendThrowable(impact.str(),true);
             }
@@ -279,7 +294,7 @@ void Game::airUpdate(float dt) {
             audio.playAt(SND_EXPLODE_TAIL,at,cameraPos(),cameraRight(),.5f,.8f);
             LightFx light;light.pos=at+Vec3(0,1,0);light.color={1,.43f,.12f};light.radius=14;light.t=light.maxT=.3f;lightFx.push_back(light);
         }
-        if(!palaceOn()&&s.age>=AIR_WARNING&&s.age<AIR_WARNING+AIR_BARRAGE)airDamage(s);
+        if(!palaceOn()&&mapIndex!=trainMapId()&&s.age>=AIR_WARNING&&s.age<AIR_WARNING+AIR_BARRAGE)airDamage(s);
     }
     // A reliable plan may arrive before/after its aircraft snapshot. Reconcile
     // the shared flight clock while releasing; rendering and AA use this same
@@ -318,7 +333,7 @@ void Game::airSync(bool reliable,bool includePlans) {
 bool Game::airRead(const std::string& line) {
     if(line.rfind("TU ",0)==0) {
         std::istringstream in(line.substr(3));int epoch,id,index;Vec3 at;std::string extra;
-        if(!palaceOn()||!(in>>epoch>>id>>index>>at.x>>at.y>>at.z)||in>>extra||epoch!=throwEpoch||id<1||id>10000000||index<0||index>=7||!finiteAirPoint(at)||!palaceAirTarget(at))return false;
+        if((!palaceOn()&&mapIndex!=trainMapId())||!(in>>epoch>>id>>index>>at.x>>at.y>>at.z)||in>>extra||epoch!=throwEpoch||id<1||id>10000000||index<0||index>=7||!finiteAirPoint(at)||!palaceAirTarget(at))return false;
         for(auto& s:air.strikes)if(s.id==id) {
             if(s.planned||(s.presentedMask&(1<<index)))return false;
             s.presentedMask|=1<<index;

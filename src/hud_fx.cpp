@@ -1056,6 +1056,7 @@ void Game::pvpDrawHud() {
     float y0 = HL[HE_STATUS].y;
     int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
     const PvpPlayer* local = pvpm.find(pvpLocalId());
+    if(!trainOn()){
     const float stripWidth=340*ui,stripX=cx-stripWidth*.5f;
     hud.rect(stripX,y0,stripWidth,42*ui,Vec4(.015f,.025f,.035f,.79f));
     hud.rect(cx-43*ui,y0+5*ui,1*ui,30*ui,Vec4(.55f,.65f,.72f,.18f));
@@ -1085,6 +1086,7 @@ void Game::pvpDrawHud() {
     C(cx,y0+5*ui,.52f*ui,timeColor,pvpm.rules&&pvpm.rules->timeLimit[pvpm.mode]>0?clockS(pvpm.timeLeft):std::string("--:--"));
     C(cx,y0+27*ui,.25f*ui,own>=opponent?Vec4(.60f,.82f,.88f,1):Vec4(.95f,.52f,.45f,1),own==opponent?"TIED":own>opponent?"LEADING":"TRAILING");
     C(cx,y0+46*ui,.35f*ui,H_DIM,std::string(PVP_MODE_NAMES[pvpm.mode])+(pvpm.mode==PVP_CASTEL?"   RETURN THEIR FLAG TO WIN":limit>0?"   FIRST TO "+numS(limit):std::string()));
+    }
     // domination points
     if (pvpm.mode == PVP_DOM) {
         for (size_t i = 0; i < pvpm.pts.size(); i++) {

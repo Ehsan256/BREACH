@@ -218,6 +218,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                     mode==MODE_ZOMBIE?"Infected, upgrades & boss rounds":"Blackwater Quarantine campaign",KIND_BUTTON);
             add(RID_CASTEL,"CASTEL","Steal their flag and bring it to your fourth floor",KIND_BUTTON);
             add(RID_HUNT,"HUNT","One Hunter / seven Survivors / LAN multiplayer",KIND_BUTTON);
+            add(RID_TRAIN,"THE TRAIN","Moving battlefield / Red defends / Blue brakes",KIND_BUTTON);
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_NETWORK:
@@ -229,6 +230,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             for(int map=0;map<mapDefCount();map++)if((!mapDef(map).hidden||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&huntMapFor(map))) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2&&map!=worldWarMapId()&&map!=woodenPalaceMapId()) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&!huntMapFor(map)) &&
+                !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&map!=trainMapId()) &&
+                !(map==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(map)->supports(pvpSel))) &&
                 !(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_WW2)&&
                   (!pvpRulesForMap(map)||!pvpRulesForMap(map)->supports(pvpSel))))
                 add(RID_MAP0+map,mapDisplayName(map),map==mapIndex?"SELECTED":"",KIND_BUTTON);
@@ -238,7 +241,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&!pvpIndividualMode(pvpSel)&&pvpSel!=PVP_HUNT)add(RID_TEAM,pvpSel==PVP_WW2?"YOUR FACTION":"YOUR TEAM",pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)));
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
@@ -255,7 +258,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_SKIN, "CHARACTER",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?(net.preferredTeam()==1?"AXIS FIELD UNIFORM":"ALLIED INFANTRY UNIFORM"):skinName(g_set.skin), KIND_BUTTON,0,!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2));
             add(RID_MODE, "MODE", MODE_NAMES[(int)gameMode], KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
-            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL));
+            add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)));
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
@@ -264,7 +267,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":loadout->name,KIND_BUTTON);
             else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
-            const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT);
+            const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT||pvpSel==PVP_TRAIN);
             add(RID_LANMODE, "LAN MODE", castelSetup||netMode!=0?"PVP VS PLAYERS":"CO-OP VS BOTS", KIND_CHOICE,0,gameMode!=MODE_EXTRACTION&&!castelSetup);
             if(netMode!=0 && gameMode!=MODE_ZOMBIE && gameMode!=MODE_EXTRACTION&&!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)) {
                 bool individual=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_FFA||pvpSel==PVP_EVOLUTION);
@@ -284,6 +287,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_WW2, "WORLD WAR 2", "Allies vs Axis / Saint-Martin 1944", KIND_BUTTON);
             add(RID_CASTEL, "CASTEL", "Wooden Palace / steal and return the enemy flag", KIND_BUTTON);
             add(RID_HUNT,"HUNT","One Hunter / seven Survivors / prepare and extract",KIND_BUTTON);
+            add(RID_TRAIN,"THE TRAIN","Ten minutes to stop the runaway train",KIND_BUTTON);
             add(RID_ARSENAL, "ARMORY", "Weapons, Gunsmith & loadouts", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "Progression, stats & challenges", KIND_BUTTON);
             add(RID_SETTINGS, "SETTINGS", "Controls, sound, graphics & HUD", KIND_BUTTON);
@@ -307,6 +311,7 @@ void Game::menuGo(int page) {
 void Game::menuSetRole(int role) {
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN){netMode=1;mapIndex=trainMapId();}
     net.setLocalSkin(g_set.skin);
     netChoice = role;
     net.leave();
@@ -343,6 +348,7 @@ void Game::menuAdjust(int id, int dir) {
     auto rehost = [&]() {
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(!huntMapFor(mapIndex))mapIndex=(MapId)huntDefaultMap();}
         if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){netMode=1;mapIndex=woodenPalaceMapId();}
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN){netMode=1;mapIndex=trainMapId();}
         if (net.isHost()) {
             net.host(25900, (gameMode == MODE_ZOMBIE || gameMode == MODE_EXTRACTION) || netMode == 0, mapIndex, playerName);
             net.setZombieMode(gameMode == MODE_EXTRACTION ? 2 : gameMode == MODE_ZOMBIE ? 1 : 0);
@@ -355,12 +361,15 @@ void Game::menuAdjust(int id, int dir) {
             else {extern int extractionMapId();if(mapIndex==extractionMapId())mapIndex=0;}
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2 && mapIndex!=woodenPalaceMapId())mapIndex=worldWarMapId();
             if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
+            if(gameMode==MODE_DEATHMATCH && pvpSel==PVP_TRAIN)mapIndex=trainMapId();
+            if(mapIndex==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(mapIndex)->supports(pvpSel)))mapIndex=0;
             if(mapIndex!=oldMap)buildLevel(); rehost(); break; }
         case RID_MAP:
-            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL))break;
+            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)))break;
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){for(int n=0;n<mapDefCount();n++){mapIndex=(MapId)((mapIndex+dir+mapDefCount())%mapDefCount());if(huntMapFor(mapIndex))break;}buildLevel();rehost();break;}
             for(int n=0;n<mapDefCount();n++) {
                 mapIndex = (MapId)mapMenuStep((int)mapIndex, dir);
+                if(mapIndex==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(mapIndex)->supports(pvpSel)))continue;
                 const auto* rules=pvpRulesForMap(mapIndex);
                 if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){if(huntMapFor(mapIndex))break;continue;}
                 if(gameMode!=MODE_DEATHMATCH||pvpSel!=PVP_WW2||(rules&&rules->supports(PVP_WW2)&&(mapIndex==worldWarMapId()||mapIndex==woodenPalaceMapId())))break;
@@ -381,7 +390,7 @@ void Game::menuAdjust(int id, int dir) {
         case RID_LANMODE:
             if(gameMode==MODE_EXTRACTION)break;
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT){netMode=1;if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex))rehost();break;}
-            if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL){if(netMode!=1){netMode=1;rehost();}break;}
+            if(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)){if(netMode!=1){netMode=1;rehost();}break;}
             netMode = 1 - netMode; rehost(); break;
         case RID_TEAM:
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)break;
@@ -395,6 +404,7 @@ void Game::menuAdjust(int id, int dir) {
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
             if(pvpSel==PVP_WW2&&mapIndex!=woodenPalaceMapId()){mapIndex=worldWarMapId();buildLevel();rehost();}
             if(pvpSel==PVP_CASTEL&&mapIndex!=woodenPalaceMapId()){mapIndex=woodenPalaceMapId();buildLevel();rehost();}
+            if(pvpSel==PVP_TRAIN){netMode=1;if(mapIndex!=trainMapId()){mapIndex=trainMapId();buildLevel();rehost();}}
             if(pvpSel==PVP_HUNT){netMode=1;pvpBotCount=0;if(!huntMapFor(mapIndex)){mapIndex=(MapId)huntDefaultMap();buildLevel();}if(net.isHost()&&(net.coop()||net.netMap()!=mapIndex))rehost();}
             if(mu.page==PG_MULTI&&netMode==0){netMode=1;rehost();}
             break;
@@ -454,6 +464,7 @@ void Game::menuActivate(int id) {
         int map=id-RID_MAP0;
         const bool huntSetup=gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT;
         if((mapDef(map).hidden&&!(huntSetup&&huntMapFor(map)))||(huntSetup&&!huntMapFor(map)))return;
+        if(map==trainMapId()&&gameMode!=MODE_PRACTICE&&(gameMode!=MODE_DEATHMATCH||!pvpRulesForMap(map)->supports(pvpSel)))return;
         mapIndex=map; buildLevel();
         if(net.isHost())menuSetRole(1);
         menuGo(mu.mapReturn); snd(SND_UI_CLICK,.6f); return;
@@ -486,7 +497,7 @@ void Game::menuActivate(int id) {
             mu.modeBack=mu.modeReturn=mu.page; menuGo(PG_MODES); mu.row=(int)gameMode;
             snd(SND_UI_CLICK,.5f); break;
         case RID_MAP: {
-            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL))break;
+            if(gameMode==MODE_EXTRACTION || (gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)))break;
             mu.mapReturn=mu.page; menuGo(PG_MAPS);
             std::vector<MenuRow> maps; menuBuildRows(maps);
             for(int i=0;i<(int)maps.size();i++)if(maps[i].id==RID_MAP0+mapIndex)mu.row=i;
@@ -533,6 +544,15 @@ void Game::menuActivate(int id) {
             if(!multiplayer){net.leave();netChoice=0;}
             gameMode=MODE_DEATHMATCH;pvpSel=PVP_CASTEL;netMode=1;
             mapIndex=woodenPalaceMapId();buildLevel();
+            if(multiplayer){if(net.isHost())menuSetRole(1);menuGo(PG_MULTI);}
+            else {mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);}
+            snd(SND_UI_CLICK,.6f);break;
+        }
+        case RID_TRAIN: {
+            const bool multiplayer=mu.page==PG_MODES&&mu.modeReturn==PG_MULTI;
+            if(!multiplayer){net.leave();netChoice=0;}
+            gameMode=MODE_DEATHMATCH;pvpSel=PVP_TRAIN;netMode=1;pvpBotCount=5;
+            mapIndex=trainMapId();buildLevel();
             if(multiplayer){if(net.isHost())menuSetRole(1);menuGo(PG_MULTI);}
             else {mu.setupReturn=PG_MAIN;menuGo(PG_PLAY);}
             snd(SND_UI_CLICK,.6f);break;

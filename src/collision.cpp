@@ -294,7 +294,10 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
 }
 
 bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec3& normal) const {
-    return rayWorldGrid(ro, rd, maxT, tHit, normal, false, CF_NO_BULLET);
+    bool hit=rayWorldGrid(ro, rd, maxT, tHit, normal, false, CF_NO_BULLET);
+    float distance=hit?tHit:maxT;Vec3 n;
+    if(trainEnvironmentRay(ro,rd,distance,distance,n)){tHit=distance;normal=n;hit=true;}
+    return hit;
 }
 
 bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
@@ -302,6 +305,7 @@ bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec
     float nearest=maxT;bool hit=ballisticWorld.ray(ro,rd,maxT,nearest,normal);
     float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
     if(part>=0){nearest=partDistance;const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);hit=true;}
+    if(trainEnvironmentRay(ro,rd,nearest,nearest,normal))hit=true;
     if(hit)tHit=nearest;return hit;
 }
 
@@ -316,7 +320,7 @@ bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
     if (lim <= 0.001f) return true;
     float t;
     Vec3 n;
-    return !rayWorldGrid(a, d, lim, t, n, true, CF_NO_VISION);
+    return !trainEnvironmentRay(a,d,lim,t,n) && !rayWorldGrid(a, d, lim, t, n, true, CF_NO_VISION);
 }
 
 // Melee gate. The AI used to compare only flat distances, so a zombie standing at the foot of a
