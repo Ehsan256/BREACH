@@ -831,6 +831,12 @@ private:
     void updatePause(float dt);
     void drawPause();
     void drawScoreboard();
+    // Portable thermal is a local optical toggle, independent of aircraft sensors.
+    bool thermalEnabled=false;
+    bool thermalCanUse() const;
+    bool thermalActive() const;
+    bool sceneThermalActive() const;
+    void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
     HuntState hunt;
@@ -933,7 +939,14 @@ private:
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();
     int evolutionStageApplied=-1, evolutionEpochApplied=0;
+    uint32_t evolutionSeedApplied=0;
     float evolutionPromoteT=0;
+    int evolutionPresentationEpoch=0, evolutionRewardSeen=0, evolutionPulseCycle=-1;
+    int evolutionKatanaAlarmCycle=-1;
+    bool evolutionVictorySeen=false;
+    std::map<int,int> evolutionStagesSeen;
+    float evolutionFinalistT=0, evolutionVictoryT=0;
+    std::string evolutionFinalistName;
     void pvpSyncVitals(int id,bool feedback=false,const Vec3& source=Vec3(),float impact=0,bool head=false);
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);

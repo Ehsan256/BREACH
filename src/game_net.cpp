@@ -83,7 +83,7 @@ void Game::netPushLocal() {
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
         auto policy=worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
         const auto* p=pvpm.find(shooter);
-        return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpEvolutionWeapon(p->evolutionStage):-1);
+        return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
     if(net.isHost())net.meleeCover=[this](int shooter,int target){return katanaCover(shooter,target);};
     net.setLocalSkin(g_set.skin);       // keep the operator skin in sync (changed in Settings / the lobby)
@@ -540,7 +540,7 @@ void Game::drawNetPlayers() {
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
-        sceneShader.set1f("uHeat",huntThermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);
+        sceneShader.set1f("uHeat",huntOn()&&thermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
             if(launcher&&id>=WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE&&id<WORLD_WEAPON_ID+7*WORLD_WEAPON_STRIDE) {
                 if(id==WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE)antiAirDrawHeld(m,p.id);

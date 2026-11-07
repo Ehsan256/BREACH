@@ -31,7 +31,7 @@ int Game::runSettingsTests() {
     g_set = Settings();
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
-    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'K'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'L'; g_set.key[ACT_FIRE] = VK_MBUTTON;
     g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
@@ -82,6 +82,42 @@ int Game::runSettingsTests() {
         bool ok = std::fabs(g_set.sens - d.sens) < 1e-6f && g_set.fov == d.fov && g_set.autoReload && g_set.showDamageNumbers;
         for (int a = 0; a < ACT_COUNT; a++) ok = ok && g_set.key[a] == d.key[a];
         report("missing file gives the defaults (W A S D, SPACE, CTRL, SHIFT, R, G, V, mouse 1 / 2)", ok);
+    }
+    {
+        auto loadText=[&](const char* contents){FILE* f=fopen(tmp.c_str(),"wb");if(f){fputs(contents,f);fclose(f);}settingsLoadFrom(tmp);};
+        auto uniqueKeys=[](){for(int a=0;a<ACT_COUNT;a++)for(int b=0;b<a;b++)if(g_set.key[a]==g_set.key[b])return false;return true;};
+        g_set=Settings();clearGameplayInput();
+        keys['T']=true;const bool thermalOnly=actDown(ACT_THERMAL)&&!actDown(ACT_VOICE);
+        keys['T']=false;keys['K']=true;const bool voiceOnly=!actDown(ACT_THERMAL)&&actDown(ACT_VOICE);clearGameplayInput();
+        report("thermal defaults to T and push-to-talk to K as independent actions",thermalOnly&&voiceOnly&&std::string(actionName(ACT_THERMAL))=="THERMAL VISION"&&std::string(actionName(ACT_VOICE))=="PUSH TO TALK");
+
+        loadText("key_reload=84\nkey_knife=75\nkey_forward=69\nkey_back=76\n");
+        report("legacy T and K conflicts move only those actions to their free defaults",
+               uniqueKeys()&&g_setDirty&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K'&&g_set.key[ACT_RELOAD]=='R'&&g_set.key[ACT_KNIFE]=='V'&&g_set.key[ACT_FORWARD]=='E'&&g_set.key[ACT_BACK]=='L');
+        loadText("key_reload=84\nkey_forward=82\nkey_knife=75\nkey_jump=86\nkey_back=80\n");
+        const Settings migrated=g_set;
+        report("legacy migration finds deterministic free keys when old defaults are occupied",
+               uniqueKeys()&&g_set.key[ACT_RELOAD]=='L'&&g_set.key[ACT_KNIFE]=='M'&&g_set.key[ACT_FORWARD]=='R'&&g_set.key[ACT_JUMP]=='V'&&g_set.key[ACT_BACK]=='P'&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K');
+        settingsSaveTo(tmp);settingsLoadFrom(tmp);bool migratedSaved=true;
+        for(int a=0;a<ACT_COUNT;a++)migratedSaved&=g_set.key[a]==migrated.key[a];
+        report("migrated controls save and reload without another reassignment",migratedSaved&&uniqueKeys());
+
+        loadText("key_voice=84\nkey_reload=75\nkey_back=76\n");
+        report("a partially upgraded file retains its explicit voice binding and unrelated controls",
+               uniqueKeys()&&g_set.key[ACT_VOICE]=='T'&&g_set.key[ACT_THERMAL]=='P'&&g_set.key[ACT_RELOAD]=='K'&&g_set.key[ACT_BACK]=='L');
+        loadText("key_thermal=80\nkey_voice=76\nkey_reload=84\nkey_knife=75\n");
+        report("explicit thermal and voice keys honor the saved custom layout",
+               uniqueKeys()&&g_set.key[ACT_THERMAL]=='P'&&g_set.key[ACT_VOICE]=='L'&&g_set.key[ACT_RELOAD]=='T'&&g_set.key[ACT_KNIFE]=='K');
+        loadText("key_thermal=82\nkey_voice=75\n");
+        report("explicit duplicate thermal bindings retain ordinary invalid-file fallback",
+               uniqueKeys()&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K'&&g_set.key[ACT_RELOAD]=='R');
+
+        g_set=Settings();int conflict=settingsBindKey(ACT_THERMAL,'R',false);
+        const bool unchanged=g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_RELOAD]=='R';
+        int swapped=settingsBindKey(ACT_THERMAL,'R',true);settingsSaveTo(tmp);settingsLoadFrom(tmp);
+        report("thermal rebinding warns before swapping and persists without changing voice",
+               conflict==ACT_RELOAD&&unchanged&&swapped==ACT_RELOAD&&g_set.key[ACT_THERMAL]=='R'&&g_set.key[ACT_RELOAD]=='T'&&g_set.key[ACT_VOICE]=='K'&&uniqueKeys());
+        DeleteFileA(tmp.c_str());g_set=Settings();
     }
 
     // ---- input routing through the settings
@@ -241,12 +277,12 @@ int Game::runSettingsTests() {
     {
         resetP();
         weapons[0].mag = 10; weapons[0].reserve = 90;
-        g_set.key[ACT_RELOAD] = 'T';
+        g_set.key[ACT_RELOAD] = 'L';
         pressed['R'] = true; updateWeapons(DT); pressed['R'] = false;
         bool rIgnored = !weapons[0].reloading;
-        pressed['T'] = true; updateWeapons(DT); pressed['T'] = false;
-        bool tReloads = weapons[0].reloading;
-        report("reload bound to T: R ignored, T reloads", rIgnored && tReloads);
+        pressed['L'] = true; updateWeapons(DT); pressed['L'] = false;
+        bool reboundReloads = weapons[0].reloading;
+        report("reload bound to L: R ignored, L reloads", rIgnored && reboundReloads);
         g_set = Settings();
 
         for (int on = 0; on < 2; on++) {
@@ -344,11 +380,11 @@ int Game::runSettingsTests() {
         bool untouched = g_set.key[ACT_RELOAD] == 'R' && g_set.key[ACT_FORWARD] == 'W';
         int b2 = settingsBindKey(ACT_RELOAD, 'W', true);               // confirmed swap
         bool swapped = g_set.key[ACT_RELOAD] == 'W' && g_set.key[ACT_FORWARD] == 'R';
-        int b3 = settingsBindKey(ACT_JUMP, 'K', false);
+        int b3 = settingsBindKey(ACT_JUMP, 'P', false);
         int b4 = settingsBindKey(ACT_JUMP, VK_ESCAPE, true);
         snprintf(buf, sizeof buf, "conflict %d, warn %d, swap %d, free %d, reserved %d", c1, b1, b2, b3, b4);
         report("C9: a used key warns first (no change), swaps only when confirmed; free keys bind, reserved are refused",
-               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == 'K' && b4 == -2, buf);
+               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == 'P' && b4 == -2, buf);
         g_set = Settings();
         // through the real menu: first press warns, the same key again confirms (RID_KEY0 = 100 in menu.cpp). The menu saves breach.cfg: back it up and restore.
         std::string cfgBackup;

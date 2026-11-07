@@ -48,7 +48,7 @@ bool Game::palaceShot(int owner,int life,int request,int hazard,int weapon,const
     }
     if(held!=weapon||length(origin-eye)>2.5f||length(direction)<.95f||length(direction)>1.05f||dot(normalize(direction),forward)<.92f)return false;
     if(pvpOn()){const auto* p=pvpm.find(owner);if(!p||!p->present||!p->alive||p->health<=0||
-        (pvpEvolutionOn()&&pvpEvolutionWeapon(p->evolutionStage)!=weapon)||
+        (pvpEvolutionOn()&&pvpm.evolutionWeapon(p->evolutionStage)!=weapon)||
         (worldWarOn()&&!worldWarCanUseWeapon(weapon,p->team)))return false;}
     const auto& def=WEAPONS[weapon];
     const auto previous=palaceHazards.shotTime.find(owner);

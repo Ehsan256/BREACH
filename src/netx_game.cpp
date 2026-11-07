@@ -1,7 +1,7 @@
 // In-game glue for the network extras: voice chat (push-to-talk, mixing, playback), map-change rejoin, map vote keys.
 // Called once per frame from Game::netHandleEvents (game_net.cpp).
-//   T (hold)  push-to-talk, F8 toggles the channel ALL / TEAM, F9 mutes / unmutes the player who spoke last, NumPad 1..9 vote for a map while a vote is open.
-//   (V is the knife key in this game, so the PTT default is T.)
+//   K (hold, rebindable) push-to-talk, F8 toggles the channel ALL / TEAM, F9 mutes / unmutes the player who spoke last, NumPad 1..9 vote for a map while a vote is open.
+//   T belongs to the thermal toggle; voice uses its own action binding.
 #include "game.h"
 #include "voice.h"
 
@@ -51,7 +51,7 @@ void netxGamePump(Game& g) {
 
     // ---- push-to-talk
     if (g.pressed[VK_F8]) { s_ch ^= 1; logLine("voice: channel %s", s_ch == VCH_TEAM ? "TEAM" : "ALL"); }
-    bool ptt = g.keys['T'] && (g.state == ST_PLAY || (g.pvpOn()&&g.pvpm.over));
+    bool ptt = g.actDown(ACT_VOICE) && (g.state == ST_PLAY || (g.pvpOn()&&g.pvpm.over));
     if (ptt) {
         if (!s_cap.active() && !s_cap.start()) { static bool warned = false; if (!warned) { warned = true; logLine("voice: no microphone available"); } }
         short f[VOICE_FRAME]; std::vector<uint8_t> enc;

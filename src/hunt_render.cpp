@@ -41,12 +41,11 @@ void buildProps(Mesh* out){
 }
 }
 bool Game::huntThermalActive()const{
-    const int id=gunshipLocalId();const auto* me=hunt.find(id);
-    return huntOn()&&hunt.fighting()&&hunt.hunter(id)&&hunt.live(id)&&hunt.thermalUntil>hunt.clock&&hunt.overdriveUntil<=hunt.clock&&me&&me->empUntil<=hunt.clock;
+    return huntOn()&&thermalActive();
 }
 float Game::huntHeat(int id,const Vec3& pos)const{
     const auto* target=hunt.find(id);
-    if(!huntThermalActive()||!target||hunt.hunter(id)||!hunt.live(id)||target->jamUntil>hunt.clock||length(pos-player.pos)>hunt.rules.thermalRadius||!huntCanObserve(gunshipLocalId(),id))return 0;
+    if(!huntThermalActive()||!target||!hunt.participant(id)||target->jamUntil>hunt.clock||length(pos-player.pos)>hunt.rules.thermalRadius||!huntCanObserve(gunshipLocalId(),id))return 0;
     return 1;
 }
 void Game::huntWorldDraw(){
@@ -190,9 +189,10 @@ void Game::huntHud(){
     if(hunt.phase==HUNT_FINISHED){hud.rect(cx-260*u,height*.35f,520*u,80*u,{.025f,.035f,.04f,.94f});hud.centered(fontSmall,cx,height*.35f+17*u,.65f*u,hunt.winner==1?orange:mint,huntOutcomeName(hunt.outcome));}
     const float abilityY=height-186*u;
     if(hunter){
-        struct Ability{const char* key;const char* label;float ready;};Ability abilities[]={{"T","THERMAL",hunt.thermalReady},{"Q","MOTION",hunt.scannerReady},{"Z","EMP",hunt.empReady},{"X","SHOCK",hunt.shockReady},{"C","OVERDRIVE",hunt.overdriveReady}};
-        for(int i=0;i<5;i++){const float x= cx-265*u+i*106*u,cd=std::max(0.f,abilities[i].ready-hunt.clock);hud.rect(x,abilityY,100*u,48*u,{.025f,.035f,.04f,.9f});snprintf(text,sizeof text,"%s  %s",abilities[i].key,abilities[i].label);hud.centered(fontSmall,x+50*u,abilityY+6*u,.27f*u,muted,text);snprintf(text,sizeof text,cd>0?"%.0fs":"READY",cd);hud.centered(fontSmall,x+50*u,abilityY+25*u,.35f*u,cd>0?muted:orange,text);}
-        if(huntThermalActive()){snprintf(text,sizeof text,"THERMAL / %.1fs / %.0fm / LINE OF SIGHT",hunt.thermalUntil-hunt.clock,hunt.rules.thermalRadius);hud.centered(fontSmall,cx,height-202*u,.32f*u,orange,text);}
+        const std::string thermalKey=keyName(g_set.key[ACT_THERMAL]);
+        struct Ability{const char* key;const char* label;float ready;};Ability abilities[]={{thermalKey.c_str(),"THERMAL",0},{"Q","MOTION",hunt.scannerReady},{"Z","EMP",hunt.empReady},{"X","SHOCK",hunt.shockReady},{"C","OVERDRIVE",hunt.overdriveReady}};
+        for(int i=0;i<5;i++){const float x= cx-265*u+i*106*u,cd=std::max(0.f,abilities[i].ready-hunt.clock);hud.rect(x,abilityY,100*u,48*u,{.025f,.035f,.04f,.9f});snprintf(text,sizeof text,"%s  %s",abilities[i].key,abilities[i].label);hud.centered(fontSmall,x+50*u,abilityY+6*u,.27f*u,muted,text);if(i==0)snprintf(text,sizeof text,"%s",thermalActive()?"ON":thermalEnabled?"DISRUPTED":"OFF");else snprintf(text,sizeof text,cd>0?"%.0fs":"READY",cd);hud.centered(fontSmall,x+50*u,abilityY+25*u,.35f*u,cd>0?muted:orange,text);}
+        if(huntThermalActive()){snprintf(text,sizeof text,"THERMAL / UNLIMITED / %.0fm / LINE OF SIGHT",hunt.rules.thermalRadius);hud.centered(fontSmall,cx,height-202*u,.32f*u,orange,text);}
     }else{
         static const char* ability[]={"FOCUS","PLACE TRAP","HEAL","JAMMER","EXTENDED AMMUNITION","RECON DRONE"};
         std::string control;

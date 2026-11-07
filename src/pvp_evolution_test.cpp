@@ -19,6 +19,11 @@ int runPvpEvolutionTests(Game& testGame) {
     PvpRules r;r.protectTime=2;r.respawnDelay=2;
     for(int i=0;i<10;i++){PvpSpawn s;s.pos={float(i*8-36),0,float(i%2?20:-20)};r.ffa.push_back(s);r.fallback.push_back(s);r.team[i%2].push_back(s);}
     PvpMatch m;m.addPlayer(1,0,"RACER");m.addPlayer(2,0,"SAME BLUE");m.start(r,PVP_EVOLUTION);
+    const auto firstSeed=m.evolutionSeed;
+    std::set<int> remixed;
+    for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)remixed.insert(m.evolutionWeapon(stage));
+    check("shared remix contains every real weapon once with fixed rifle start and katana finale",
+          firstSeed>0&&remixed==arsenal&&m.evolutionWeapon(0)==0&&m.evolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
     auto los=[](const Vec3&,const Vec3&){return false;};
     m.spawnNow(1,los);m.spawnNow(2,los);m.t=3;
     check("Evolution treats same-colored players as enemies and uses individual rules",!m.teamMode()&&m.canDamage(1,2)&&m.timeLeft==0);
@@ -26,7 +31,7 @@ int runPvpEvolutionTests(Game& testGame) {
     check("an unearned katana cannot kill or advance a rifle stage",!wrong.valid&&m.find(2)->alive&&m.find(1)->score==0);
     bool steps=true,duplicates=true,wire=true;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++) {
-        const int weapon=pvpEvolutionWeapon(stage);
+        const int weapon=m.evolutionWeapon(stage);
         auto result=m.kill(1,2,stage%2!=0,weapon);
         steps &= result.valid&&result.credited&&m.find(1)->score==stage+1&&m.find(1)->kills==stage+1&&
                  m.find(1)->evolutionStage==std::min(stage+1,PVP_EVOLUTION_STAGES-1);
@@ -35,7 +40,9 @@ int runPvpEvolutionTests(Game& testGame) {
         auto snap=m.snapshot();snap.seq=stage+1;PvpSnapshot decoded;
         wire &= pvpDecodeState(pvpEncodeState(snap).c_str(),decoded);
         PvpMatch mirror;mirror.active=true;mirror.rules=&r;mirror.apply(decoded);
-        wire &= mirror.find(1)&&mirror.find(1)->evolutionStage==m.find(1)->evolutionStage&&mirror.find(1)->score==stage+1;
+        wire &= mirror.find(1)&&mirror.find(1)->evolutionStage==m.find(1)->evolutionStage&&mirror.find(1)->score==stage+1&&
+                mirror.evolutionSeed==m.evolutionSeed&&mirror.evolutionWeapon(stage)==weapon&&
+                mirror.find(1)->evolution.event==m.find(1)->evolution.event;
         if(stage+1<PVP_EVOLUTION_STAGES){steps&=!m.over;m.spawnNow(2,los);m.t+=3;}
     }
     check("all fourteen valid weapon kills progress once and only final katana wins",steps&&m.over&&m.winnerPlayer==1&&m.winnerTeam==-1);
@@ -44,6 +51,7 @@ int runPvpEvolutionTests(Game& testGame) {
     check("Evolution kill streaks cannot grant combat rewards",m.ms.pls.empty()&&!m.ms.useStreak(m,1,STK_SENTRY,{},0));
     auto summary=m.summary();check("end card identifies the individual winner",summary.headline=="RACER WINS"&&summary.rows[0].id==1&&summary.rows[0].team==-1);
     m.start(r,PVP_EVOLUTION);m.spawnNow(1,los);m.spawnNow(2,los);m.t=3;
+    check("rematch replaces the shared weapon remix seed",m.evolutionSeed!=firstSeed&&m.evolutionSeed>0);
     check("rematch preserves chosen identity but resets all previous kills and stages",m.find(1)->name=="RACER"&&m.find(1)->team==0&&m.find(1)->kills==0&&m.find(1)->deaths==0&&m.find(1)->score==0&&m.find(1)->evolutionStage==0);
     m.kill(1,2,false,0);m.spawnNow(2,los);m.t+=3;
     m.kill(1,1,false,-1);const int retainedStage=m.find(1)->evolutionStage;
@@ -54,6 +62,158 @@ int runPvpEvolutionTests(Game& testGame) {
     check("late previous-weapon projectiles cannot advance a promoted player",!m.kill(1,2,false,0).valid&&m.find(1)->score==scoreBefore&&m.find(2)->alive);
     auto bad=m.snapshot();bad.pl[0].evolutionStage=PVP_EVOLUTION_STAGES;PvpSnapshot decoded;
     check("malformed stage in the network snapshot is rejected",!pvpDecodeState(pvpEncodeState(bad).c_str(),decoded));
+
+    PvpMatch race;
+    for(int id=1;id<=3;id++)race.addPlayer(id,0,"RACER "+std::to_string(id));
+    auto ready=[&](){race.start(r,PVP_EVOLUTION);for(int id=1;id<=3;id++)race.spawnNow(id,los);race.t=23;};
+    auto frag=[&](int killer,int victim){return race.kill(killer,victim,false,race.evolutionWeapon(race.find(killer)->evolutionStage));};
+    ready();race.find(1)->health=40;race.find(1)->armor=17;
+    frag(1,2);
+    check("valid promotion restores 25 health without adding armor or skipping a stage",
+          race.find(1)->health==65&&race.find(1)->armor==17&&race.find(1)->evolutionStage==1&&
+          race.find(1)->evolution.heal==25&&race.find(1)->evolution.event==1&&race.find(1)->evolution.combo==1);
+    const auto event=race.find(1)->evolution.event;
+    check("replayed death cannot grant a second health reward or combo event",
+          !frag(1,2).valid&&race.find(1)->health==65&&race.find(1)->evolution.event==event);
+    race.spawnNow(2,los);race.t+=3;frag(1,2);
+    check("two timely weapon kills build the same-life combo",race.find(1)->evolution.combo==2&&race.find(1)->evolution.event==2);
+    race.tick(10.01f,los);
+    check("combo expires on match time without further kills",race.find(1)->evolution.combo==0&&race.find(1)->evolution.comboUntil==0);
+    ready();race.find(1)->health=90;frag(1,2);
+    check("promotion health is capped and reports only the amount actually restored",race.find(1)->health==100&&race.find(1)->evolution.heal==10);
+
+    ready();race.find(1)->evolutionStage=1;race.find(2)->evolutionStage=3;race.find(1)->health=40;
+    check("a unique vulnerable racer two or more stages in becomes the bounty leader",race.evolutionLeader()==2&&race.evolutionPulseActive());
+    frag(1,2);
+    check("defeating the pre-kill leader restores 50 total health and still promotes exactly once",
+          race.find(1)->health==90&&race.find(1)->evolutionStage==2&&race.find(1)->evolution.heal==50&&
+          (race.find(1)->evolution.flags&PVP_EVO_BOUNTY)!=0&&race.find(1)->evolution.event==1);
+    check("a dead leader is never exposed on the bounty pulse",race.evolutionLeader()==-1&&!race.evolutionPulseActive());
+    ready();race.find(1)->evolutionStage=race.find(2)->evolutionStage=3;
+    check("tied leaders are not arbitrarily singled out",race.evolutionLeader()==-1&&!race.evolutionPulseActive());
+    race.find(2)->evolutionStage=4;race.find(2)->protectUntil=race.t+2;
+    check("spawn protection suppresses the leading player's bounty reveal",race.evolutionLeader()==-1);
+    race.find(2)->protectUntil=0;
+    race.t=9.99f;bool pulse=!race.evolutionPulseActive();race.t=10;pulse&=race.evolutionPulseActive();
+    race.t=11.99f;pulse&=race.evolutionPulseActive();race.t=12;pulse&=!race.evolutionPulseActive();
+    race.over=true;pulse&=!race.evolutionPulseActive();
+    check("leader radar pulse lasts only the final two seconds of each twelve-second cycle",pulse);
+
+    ready();
+    check("ordinary rifle stages have no Katana warning drone",!pvpEvolutionKatanaMarked(race,*race.find(1)));
+    race.find(1)->evolutionStage=PVP_EVOLUTION_STAGES-1;race.t=24;
+    check("a living final-stage racer is continuously marked outside bounty pulse time",
+          pvpEvolutionKatanaMarked(race,*race.find(1))&&!race.evolutionPulseActive());
+    race.find(1)->protectUntil=race.t+2;
+    race.find(2)->evolutionStage=PVP_EVOLUTION_STAGES-1;
+    check("all tied finalists remain marked including a protected respawn",
+          race.evolutionLeader()==-1&&pvpEvolutionKatanaMarked(race,*race.find(1))&&pvpEvolutionKatanaMarked(race,*race.find(2)));
+    race.find(1)->protectUntil=0;frag(3,1);
+    check("authoritative death removes only the fallen finalist's warning drone",
+          !pvpEvolutionKatanaMarked(race,*race.find(1))&&pvpEvolutionKatanaMarked(race,*race.find(2)));
+    race.spawnNow(1,los);
+    check("normal respawn restores the earned Katana warning immediately during protection",
+          race.isProtected(1)&&pvpEvolutionKatanaMarked(race,*race.find(1)));
+    auto finalist=*race.find(1);
+    finalist.health=0;bool invalid=!pvpEvolutionKatanaMarked(race,finalist);
+    finalist=*race.find(1);finalist.life=0;invalid&=!pvpEvolutionKatanaMarked(race,finalist);
+    finalist=*race.find(1);finalist.present=false;invalid&=!pvpEvolutionKatanaMarked(race,finalist);
+    finalist=*race.find(1);finalist.evolutionStage=PVP_EVOLUTION_STAGES;invalid&=!pvpEvolutionKatanaMarked(race,finalist);
+    check("dead-health unspawned absent and invalid-stage actors cannot create ghost beacons",invalid);
+    race.removePlayer(2);
+    bool departedClear=true;for(const auto& p:race.pl)if(p.id==2)departedClear&=!pvpEvolutionKatanaMarked(race,p);
+    check("disconnect cannot retain a marked roster entry",departedClear);
+    race.addPlayer(2,0,"RETURNING RACER");
+    race.over=true;bool ended=!pvpEvolutionKatanaMarked(race,*race.find(1));race.over=false;race.active=false;
+    check("victory and inactive match state suppress all finalist beacons",ended&&!pvpEvolutionKatanaMarked(race,*race.find(1)));
+    ready();
+    check("rematch clears final-stage warning state with the earned weapon ladder",!pvpEvolutionKatanaMarked(race,*race.find(1)));
+    race.find(1)->evolutionStage=PVP_EVOLUTION_STAGES-1;
+    bool otherModes=true;for(int mode=0;mode<PVP_COUNT;mode++)if(mode!=PVP_EVOLUTION){race.mode=mode;otherModes&=!pvpEvolutionKatanaMarked(race,*race.find(1));}
+    check("Katana possession in every other PvP mode never creates an Evolution beacon",otherModes);
+
+    ready();bool comeback=true;
+    for(int loss=1;loss<=3;loss++) {
+        comeback&=frag(2,1).credited&&race.find(1)->evolution.deathsAtStage==loss&&race.find(1)->evolution.combo==0&&race.evolutionReloadScale(1)==1;
+        race.spawnNow(1,los);race.t+=3;
+        comeback&=std::fabs(race.evolutionReloadScale(1)-(loss==3?.8f:1.f))<.001f&&race.find(1)->evolutionStage==0;
+    }
+    check("three enemy deaths at the same stage grant a bounded reload boost after respawn",comeback);
+    frag(1,2);
+    check("the earned promotion clears comeback assistance immediately",race.find(1)->evolutionStage==1&&race.find(1)->evolution.deathsAtStage==0&&race.evolutionReloadScale(1)==1);
+    ready();race.kill(1,1,false,-1);race.spawnNow(1,los);race.t+=3;race.kill(-1,1,false,-1);
+    check("suicide and world deaths cannot farm comeback reload assistance",race.find(1)->evolution.deathsAtStage==0);
+    ready();race.find(1)->alive=false;race.find(1)->health=0;race.find(1)->protectUntil=0;
+    frag(1,2);
+    check("a valid delayed projectile may advance a dead owner but never heals or resurrects them",
+          race.find(1)->evolutionStage==1&&!race.find(1)->alive&&race.find(1)->health==0&&race.find(1)->evolution.heal==0);
+
+    ready();race.find(1)->health=40;frag(1,2);
+    auto valid=race.snapshot();valid.seq=55;
+    bool malformed=true;
+    auto rejects=[&](PvpSnapshot state){PvpSnapshot untouched;untouched.epoch=7654321;return !pvpDecodeState(pvpEncodeState(state).c_str(),untouched)&&untouched.epoch==7654321;};
+    auto corrupt=valid;corrupt.evolutionSeed=0;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.deathsAtStage=4;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.combo=15;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.event=-1;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.flags=8;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.heal=60;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.eventAt=-1;malformed&=rejects(corrupt);
+    corrupt=valid;corrupt.pl[0].evolution.comboUntil=valid.t+11;malformed&=rejects(corrupt);
+    std::string packet=pvpEncodeState(valid);auto extension=packet.find(" EV ");
+    if(extension!=std::string::npos) {
+        auto seedEnd=packet.find(' ',extension+4);
+        for(const char* seed:{"-1","4294967296","0"}) {
+            const std::string forged=packet.substr(0,extension+4)+seed+packet.substr(seedEnd);
+            PvpSnapshot unchanged;unchanged.epoch=7654321;
+            malformed&=!pvpDecodeState(forged.c_str(),unchanged)&&unchanged.epoch==7654321;
+        }
+        malformed&=!pvpDecodeState(packet.substr(0,extension).c_str(),decoded);
+    } else malformed=false;
+    check("malformed remix and reward extensions are rejected atomically",malformed);
+    PvpMatch mirrored;mirrored.active=true;mirrored.rules=&r;
+    auto initial=valid;initial.epoch=40;initial.seq=1;initial.pl[0].life=5;mirrored.apply(initial);
+    PvpMatch spawnFirst;spawnFirst.addPlayer(1,0,"SPAWN FIRST");spawnFirst.start(r,PVP_EVOLUTION);
+    spawnFirst.epoch=40;spawnFirst.evolutionSeed=0;spawnFirst.find(1)->life=5;spawnFirst.apply(initial);
+    check("a client whose spawn grant arrives first can still adopt the host's initial remix",
+          spawnFirst.evolutionSeed==initial.evolutionSeed&&spawnFirst.find(1)->life==5&&spawnFirst.find(1)->evolutionStage==1);
+    auto rewind=initial;rewind.seq=1000;rewind.evolutionSeed=initial.evolutionSeed==1?2:1;rewind.t+=5;
+    mirrored.apply(rewind);
+    check("an established round refuses a different seed even in a higher-sequence state",
+          mirrored.evolutionSeed==initial.evolutionSeed&&mirrored.t==initial.t&&mirrored.find(1)->evolutionStage==1&&mirrored.find(1)->evolution.event==1);
+    rewind=initial;rewind.seq=1001;rewind.pl[0].life=4;rewind.pl[0].evolutionStage=2;rewind.pl[0].evolution.event=2;rewind.pl[0].score=2;
+    mirrored.apply(rewind);
+    check("higher-sequence state from an older life cannot overwrite current promotion or rewards",
+          mirrored.find(1)->life==5&&mirrored.find(1)->evolutionStage==1&&mirrored.find(1)->evolution.event==1&&mirrored.find(1)->score==1);
+    rewind=initial;rewind.seq=1002;rewind.pl[0].evolutionStage=0;rewind.pl[0].evolution.event=2;rewind.pl[0].score=0;mirrored.apply(rewind);
+    bool noRollback=mirrored.find(1)->evolutionStage==1&&mirrored.find(1)->evolution.event==1&&mirrored.find(1)->score==1;
+    rewind=initial;rewind.seq=1003;rewind.pl[0].evolutionStage=2;rewind.pl[0].evolution.event=0;rewind.pl[0].score=2;mirrored.apply(rewind);
+    noRollback&=mirrored.find(1)->evolutionStage==1&&mirrored.find(1)->evolution.event==1&&mirrored.find(1)->score==1;
+    check("stage or reward rollback never overwrites a newer same-round racer",noRollback);
+    auto progress=initial;progress.seq=1004;progress.pl[0].evolutionStage=2;progress.pl[0].evolution.event=2;progress.pl[0].score=2;mirrored.apply(progress);
+    check("valid same-life progression still adopts after stale state was rejected",mirrored.find(1)->evolutionStage==2&&mirrored.find(1)->evolution.event==2&&mirrored.find(1)->score==2);
+    progress.epoch=41;progress.evolutionSeed=pvpEvolutionNextSeed(initial.evolutionSeed);progress.t=0;
+    for(auto& racer:progress.pl){racer.life=1;racer.evolutionStage=racer.kills=racer.deaths=racer.score=0;racer.evolution={};}
+    mirrored.start(r,PVP_EVOLUTION);mirrored.apply(progress);
+    check("new round can legitimately replace the ladder and reset all earned progress",
+          mirrored.epoch==41&&mirrored.evolutionSeed==progress.evolutionSeed&&mirrored.find(1)->evolutionStage==0&&mirrored.find(1)->evolution.event==0&&mirrored.find(1)->life==1);
+    PvpMatch crowded;
+    for(int id=1;id<=NET_MAX_PLAYERS;id++)crowded.addPlayer(id,id%2,"NETWORK RACER");
+    crowded.start(r,PVP_EVOLUTION);crowded.t=36000;
+    for(auto& racer:crowded.pl) {
+        racer.life=1001;racer.kills=racer.score=racer.evolutionStage=PVP_EVOLUTION_STAGES-1;racer.deaths=1000;
+        racer.evolution.event=racer.evolution.combo=PVP_EVOLUTION_STAGES;racer.evolution.deathsAtStage=3;
+        racer.evolution.flags=PVP_EVO_BOUNTY|PVP_EVO_FINAL;racer.evolution.comboUntil=crowded.t+10;racer.evolution.eventAt=crowded.t;racer.evolution.heal=50;
+    }
+    auto crowdedSnapshot=crowded.snapshot();crowdedSnapshot.seq=100000;
+    const std::string crowdedPacket=pvpEncodeState(crowdedSnapshot);
+    check("full eight-player remix snapshot fits the real UDP receive budget with long-match counters",
+          crowdedPacket.size()<1000&&pvpDecodeState(crowdedPacket.c_str(),decoded)&&decoded.pl.size()==NET_MAX_PLAYERS);
+    race.start(r,PVP_FFA);for(int id=1;id<=3;id++)race.spawnNow(id,los);race.t=23;race.find(1)->health=40;
+    race.kill(1,2,false,0);
+    check("ordinary FFA receives no Evolution healing combo reload or bounty behavior",
+          race.find(1)->health==40&&race.find(1)->evolution.event==0&&race.find(2)->evolution.deathsAtStage==0&&
+          race.evolutionReloadScale(1)==1&&race.evolutionLeader()==-1&&!race.evolutionPulseActive());
 
     struct Restore {prog::Profile p=prog::g_prof;bool dirty=prog::g_profDirty,ro=prog::g_profReadOnly;Settings s=g_set;decltype(g_upgLocal) upgrades=g_upgLocal;~Restore(){g_upgLocal=upgrades;prog::g_prof=p;prog::g_profDirty=dirty;prog::g_profReadOnly=ro;g_set=s;}} restore;
     prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;

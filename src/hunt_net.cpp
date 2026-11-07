@@ -278,14 +278,15 @@ void Game::huntLocalControls(float dt){
     if(p->status==HUNT_DOWNED){player.crouched=true;player.sprinting=false;aiming=false;}
     if(!huntCanAct(id))return;
     if(hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id))for(int klass=0;klass<HUNT_CLASS_COUNT;++klass)if(pressed[VK_F1+klass])huntSendInput(HUNT_SELECT_CLASS,klass);
-    if(pressed['T'])huntSendInput(HUNT_THERMAL);
+    // Portable thermal is handled by thermalInput for both roles before this
+    // block; it has no host-owned charge, cooldown or extra radar contacts.
     if(pressed['Q']){huntSendInput(hunt.hunter(id)?HUNT_SCAN:HUNT_CLASS_ABILITY);huntNet.deviceUntil=hunt.clock+.75f;}
     if(pressed['Z'])huntSendInput(HUNT_EMP);
     if(pressed['X'])huntSendInput(HUNT_SHOCK);
     if(pressed['C']&&hunt.hunter(id))huntSendInput(HUNT_OVERDRIVE);
     if(pressed['H']){int target=-1;float nearest=hunt.rules.reviveRange;for(const auto& ally:hunt.players)if(ally.id!=id&&!hunt.hunter(ally.id)&&ally.status==HUNT_ALIVE){Vec3 delta=ally.pos-player.pos;float distance=length(delta);if(distance<nearest&&dot(normalize(delta),cameraForward(false))>.55f){nearest=distance;target=ally.id;}}huntSendInput(HUNT_HEAL,target);}
     if(pressed['E'])huntWorldUseNearby();
-    for(int key:{'T','Q','Z','X','H'})pressed[key]=false;
+    for(int key:{'Q','Z','X','H'})pressed[key]=false;
     if(hunt.hunter(id))pressed['C']=false;
     int target=-1;float nearest=hunt.rules.reviveRange;
     if(keys['F']&&!hunt.hunter(id))for(const auto& b:hunt.players)if(b.id!=id&&!hunt.hunter(b.id)&&b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest&&lineOfSight(player.pos+Vec3(0,.8f,0),b.pos+Vec3(0,.5f,0))){target=b.id;nearest=d;}}

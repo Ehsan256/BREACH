@@ -2,7 +2,7 @@
 
 Choose **The Train** from the main menu or mode browser. Choose Blue or Red,
 then deploy with offline bots or host/join through the existing LAN lobby.
-All peers need the same protocol-29 build. The authored train is also available
+All peers need the same current protocol build (see README). The authored train is also available
 in Practice, Team Deathmatch and Free-for-All.
 
 ## Rules

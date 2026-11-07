@@ -40,7 +40,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)))return false;
         if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpEvolutionWeapon(shooter->evolutionStage))return false;
+        if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);

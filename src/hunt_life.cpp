@@ -32,6 +32,8 @@ void Game::huntInput(int id,const std::string& line){
     const auto& r=hunt.rules;const float now=hunt.clock;
     if(hunt.hunter(id)){
         if(!hunt.fighting())return;
+        // Retain the protocol-30 timed scanner request for older peers. The
+        // portable T sensor is local, unlimited and never sends this request.
         if(action==HUNT_THERMAL&&now>=hunt.thermalReady&&now>=hunt.overdriveUntil){hunt.thermalUntil=now+r.thermalSeconds;hunt.thermalReady=hunt.thermalUntil+r.thermalRecharge;}
         else if(action==HUNT_SCAN&&now>=hunt.scannerReady){
             hunt.scannerReady=now+r.scannerCooldown;p->scanAttempts++;bool detected=false;

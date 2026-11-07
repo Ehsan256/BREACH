@@ -1,7 +1,8 @@
-// Opt-in native capture fixture: a real local UDP opponent uses normal weapons,
-// authoritative damage and respawn. No HUD events or kill counters are inserted.
+// Opt-in native capture fixtures. Ordinary cases use a real local UDP opponent;
+// evo-* cases build scripted race scenarios through authoritative match damage.
 #include "game.h"
 #include "classic_dust2.h"
+#include "models.h"
 #include <cmath>
 #include <cstdlib>
 #include <memory>
@@ -12,6 +13,117 @@ void pvpNativeProbe(Game& game,float dt) {
     if(owner&&owner!=&game)return;
     const char* request=std::getenv("MW4_PVP_PROBE");
     if(!request||!*request||!game.demo||game.shotPath.empty())return;
+    if(std::string(request).rfind("evo-",0)==0) {
+        owner=&game;
+        static bool initialized=false,reported=false;
+        static std::string scene;
+        static int captureFrame=0,local=0,target=80,rival=81;
+        static Vec3 camera,opponent;
+        static bool beacon=false,thermal=false,roof=false;
+        static float roofHeight=0;
+        if(!initialized&&game.frameNo>=2) {
+            scene=request;
+            beacon=scene=="evo-katana-beacon"||scene=="evo-katana-thermal"||scene=="evo-katana-roof";
+            thermal=scene=="evo-katana-thermal";roof=scene=="evo-katana-roof";
+            if(!beacon&&scene!="evo-combo"&&scene!="evo-comeback"&&scene!="evo-bounty"&&scene!="evo-bounty-kill"&&scene!="evo-finalist"&&scene!="evo-victory")return;
+            bool lane=false;
+            for(int z=beacon?-28:-12;z<=(beacon?28:20)&&!lane;z+=beacon?2:4)
+            for(int x=beacon?-28:-20;x<=(beacon?28:20)&&!lane;x+=beacon?2:4) {
+                Vec3 a(float(x),0,float(z)),b=a+Vec3(0,0,-6);
+                if(beacon) {
+                    float clearance;Vec3 normal;
+                    const bool covered=game.rayWorld(b+Vec3(0,1.8f,0),{0,1,0},8,clearance,normal);
+                    if(roof?(!covered||clearance<.6f||clearance>3.2f):covered)continue;
+                    roofHeight=covered?1.8f+clearance:0;
+                }
+                if(!game.circleBlocked(a.x,a.z,0,.4f,1.9f,0)&&!game.circleBlocked(b.x,b.z,0,.4f,1.9f,0)&&game.lineOfSight(a+Vec3(0,1.65f,0),b+Vec3(0,1.65f,0))){camera=a;opponent=b;lane=true;}
+            }
+            if(!lane){logLine("[evolution-probe] no native standing lane");return;}
+            game.pvpStop();game.net.leave();game.gameMode=MODE_PRACTICE;game.demoStatic=true;
+            game.hostilesEnabled=false;game.enemies.clear();game.pvpBotCount=0;game.clearGameplayInput();game.playerName="ALPHA";
+            const int debug=game.hfx.dbg;game.hfx=HudFx();game.hfx.dbg=debug;
+            if(!game.pvpStart(PVP_EVOLUTION)){logLine("[evolution-probe] unable to start Evolution");return;}
+            local=game.pvpLocalId();game.pvpm.addPlayer(target,1,"RANGE TARGET");game.pvpm.addPlayer(rival,1,"NIGHT RUNNER");
+            auto place=[&](int id,const Vec3& p){auto* racer=game.pvpm.find(id);racer->pos=p;racer->health=100;racer->armor=0;racer->alive=true;racer->life=std::max(1,racer->life);racer->protectUntil=0;};
+            place(local,camera);place(target,opponent);place(rival,opponent);
+            game.player.pos=camera;game.player.vel={};game.player.onGround=true;game.player.health=100;game.player.armor=0;game.state=ST_PLAY;
+            game.pvpEvolutionSyncLoadout();
+            auto eliminate=[&](int killer,int victim) {
+                auto* racer=game.pvpm.find(victim);
+                if(!racer->alive)game.pvpm.spawnNow(victim,[&](const Vec3& a,const Vec3& b){return game.lineOfSight(a,b);});
+                place(victim,victim==local?camera:opponent);
+                const auto* attacker=game.pvpm.find(killer);
+                return game.pvpDamage(killer,victim,300,false,attacker->pos,game.pvpm.evolutionWeapon(attacker->evolutionStage));
+            };
+            bool valid=true;
+            if(scene=="evo-combo") {
+                game.pvpm.find(local)->health=20;game.player.health=20;
+                game.pvpm.find(local)->lastDamage=0;game.player.lastDamage=0;
+                for(int n=0;n<3;n++)valid=eliminate(local,target)&&valid;
+            } else if(scene=="evo-comeback") {
+                for(int n=0;n<3;n++) {
+                    valid=eliminate(rival,local)&&valid;game.pvpm.t+=2.1f;game.pvpSpawnLocal();
+                    place(local,camera);
+                }
+            } else if(scene=="evo-bounty"||scene=="evo-bounty-kill") {
+                for(int n=0;n<4;n++)valid=eliminate(rival,target)&&valid;
+                valid=eliminate(local,target)&&valid;
+                if(scene=="evo-bounty-kill") {
+                    game.pvpm.find(local)->health=30;game.player.health=30;
+                    game.pvpm.find(local)->lastDamage=0;game.player.lastDamage=0;
+                    valid=eliminate(local,rival)&&valid;
+                } else game.pvpm.t=10.1f;
+            } else {
+                const int finalist=scene=="evo-victory"?local:rival;
+                for(int n=0;n<PVP_EVOLUTION_STAGES-1;n++)valid=eliminate(finalist,target)&&valid;
+                if(scene=="evo-victory")valid=eliminate(local,target)&&valid;
+            }
+            game.pvpm.find(target)->alive=false;game.pvpm.find(target)->respawnAt=-1;
+            if(scene=="evo-bounty-kill")game.pvpm.find(rival)->respawnAt=-1;
+            game.player.pos=camera;game.player.vel={};game.player.onGround=true;game.player.yaw=game.player.pitch=0;game.state=ST_PLAY;
+            game.pvpm.setPos(local,camera);game.player.health=game.pvpm.find(local)->health;game.player.armor=game.pvpm.find(local)->armor;
+            game.hitmarker=0;game.bannerTimer=0;game.dmgInds.clear();game.player.damageFlash=0;game.player.shake=0;game.deployFade=0;
+            if(beacon) {
+                Enemy actor;actor.pvpBotId=rival;actor.pvpBotLife=game.pvpm.find(rival)->life;
+                actor.pos=opponent;actor.yaw=PI;actor.operatorId=0;actor.operatorWeapon=4;
+                actor.type=ET_RIFLEMAN;actor.passive=true;actor.targetId=-2;actor.reaction=60;
+                actor.netId=99081;actor.seed=.37f;actor.health=actor.maxHealth=100;
+                enemyAnimUpdate(actor,.02f,game.gameTime);game.enemies.push_back(actor);
+                game.thermalEnabled=thermal;
+                // Keep the capture independent of the ordinary bounty pulse and
+                // transient promotion announcement: this is the ongoing beacon.
+                game.pvpm.t=24;
+            }
+            game.pvpEvolutionSyncLoadout();game.clearGameplayInput();
+            if(beacon)game.evolutionFinalistT=0;
+            initialized=true;captureFrame=game.frameNo+(scene=="evo-victory"?48:60);game.shotFrame=captureFrame;
+            logLine("[evolution-probe] initialized mode=%s damageAccepted=%d seed=%u",scene.c_str(),valid?1:0,game.pvpm.evolutionSeed);
+            if(!valid)logLine("[evolution-probe] FAILED authoritative damage setup");
+        }
+        if(initialized) {
+            game.player.pos=camera;game.player.vel={};game.player.yaw=game.player.pitch=0;game.pvpm.setPos(local,camera);game.clearGameplayInput();
+            if(beacon)for(auto& actor:game.enemies)if(actor.pvpBotId==rival) {
+                actor.pos=opponent;actor.vel={};actor.yaw=PI;actor.reaction=60;actor.attackT=0;
+                game.pvpm.setPos(rival,opponent);
+            }
+            if(!reported&&game.frameNo>=captureFrame-1) {
+                reported=true;const auto* racer=game.pvpm.find(local);const auto* other=game.pvpm.find(rival);
+                bool actorPresent=false;
+                for(const auto& actor:game.enemies)if(actor.pvpBotId==rival&&actor.alive&&actor.operatorWeapon==4&&actor.operatorId==0&&length(actor.pos-opponent)<.25f)actorPresent=true;
+                const bool visible=beacon?pvpEvolutionKatanaMarked(game.pvpm,*other)&&actorPresent&&!game.pvpm.evolutionPulseActive()&&game.thermalActive()==thermal:
+                    scene=="evo-combo"?racer->evolution.combo==3&&racer->evolution.comboUntil>game.pvpm.t:
+                    scene=="evo-comeback"?game.pvpm.evolutionReloadScale(local)<1:
+                    scene=="evo-bounty"?game.pvpm.evolutionPulseActive()&&game.pvpm.evolutionLeader()==rival:
+                    scene=="evo-bounty-kill"?(racer->evolution.flags&PVP_EVO_BOUNTY)&&racer->evolution.heal==50:
+                    scene=="evo-finalist"?other->evolutionStage==PVP_EVOLUTION_STAGES-1&&game.evolutionFinalistT>game.gameTime:
+                    game.pvpm.over&&game.pvpm.winnerPlayer==local&&game.evolutionVictoryT>game.gameTime;
+                logLine("[evolution-probe] mode=%s capture=%d stage=%d combo=%d comeback=%.2f leader=%d pulse=%d heal=%.1f finalist=%d winner=%d",scene.c_str(),visible?1:0,racer->evolutionStage,racer->evolution.combo,game.pvpm.evolutionReloadScale(local),game.pvpm.evolutionLeader(),game.pvpm.evolutionPulseActive()?1:0,racer->evolution.heal,other->evolutionStage,game.pvpm.winnerPlayer);
+                if(beacon)logLine("[evolution-probe] katana actor=%d marked=%d thermal=%d roof=%.2f camera=%.1f,%.1f,%.1f target=%.1f,%.1f,%.1f",
+                    actorPresent?1:0,pvpEvolutionKatanaMarked(game.pvpm,*other)?1:0,game.thermalActive()?1:0,roofHeight,camera.x,camera.y,camera.z,opponent.x,opponent.y,opponent.z);
+            }
+        }
+        return;
+    }
     static std::unique_ptr<Game> peer;
     static std::unique_ptr<Game> helper;
     static PvpRules resultsRules;

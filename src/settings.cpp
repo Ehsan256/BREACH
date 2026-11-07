@@ -16,12 +16,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice"
 };
 
 void settingsSetVmPreset(int p) {
@@ -62,11 +62,28 @@ bool keyReserved(int vk) {
     return false;
 }
 
+static int freeBinding(int action) {
+    auto available=[&](int vk){
+        if(vk<=0||vk>=256||keyReserved(vk))return false;
+        for(int a=0;a<ACT_COUNT;a++)if(a!=action&&g_set.key[a]==vk)return false;
+        return true;
+    };
+    const int preferred=settingsDefaultKey(action);
+    if(available(preferred))return preferred;
+    // Prefer ordinary unused keys over movement aliases or fixed mode controls.
+    const int fallback[]={'L','P','M',VK_OEM_4,VK_OEM_6,VK_OEM_1,VK_OEM_7,VK_OEM_COMMA,VK_OEM_PERIOD,VK_OEM_MINUS,VK_OEM_PLUS,VK_XBUTTON1,VK_XBUTTON2,VK_MBUTTON};
+    for(int vk:fallback)
+        if(available(vk))return vk;
+    for(int vk=1;vk<256;vk++)if(available(vk))return vk;
+    return preferred; // ACT_COUNT is far smaller than the available key space.
+}
+
 void settingsLoadFrom(const std::string& p) {
     g_set = Settings();
     g_setDirty = false;
     FILE* f = fopen(p.c_str(), "rb");
     if (!f) return;
+    bool bindingSeen[ACT_COUNT]={};
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         char* c = strchr(line, '#');
@@ -116,10 +133,26 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "character_skin")) g_set.skin = clampI(iv, 0, SKIN_COUNT - 1);
         else {
             for (int a = 0; a < ACT_COUNT; a++)
-                if (!strcmp(k, ACT_CFG[a]) && iv > 0 && iv < 256 && !keyReserved(iv)) g_set.key[a] = iv;
+                if (!strcmp(k, ACT_CFG[a]) && iv > 0 && iv < 256 && !keyReserved(iv)) {g_set.key[a] = iv;bindingSeen[a]=true;}
         }
     }
     fclose(f);
+    // Upgrade a valid legacy layout without discarding unrelated custom keys.
+    // A missing new action gets its default; an older action using T/K moves to
+    // its own free default or a deterministic unused key. Explicit new bindings
+    // retain the ordinary duplicate-file validation below.
+    bool oldDuplicate=false;
+    for(int a=0;a<ACT_THERMAL;a++)for(int b=0;b<a;b++)
+        if(g_set.key[a]==g_set.key[b])oldDuplicate=true;
+    if(!oldDuplicate)for(int action:{ACT_THERMAL,ACT_VOICE})if(!bindingSeen[action]) {
+        const int other=action==ACT_THERMAL?ACT_VOICE:ACT_THERMAL;
+        if(bindingSeen[other]&&g_set.key[other]==g_set.key[action]) {
+            g_set.key[action]=freeBinding(action);g_setDirty=true;
+        }
+        for(int old=0;old<ACT_THERMAL;old++)if(g_set.key[old]==g_set.key[action]) {
+            g_set.key[old]=freeBinding(old);g_setDirty=true;
+        }
+    }
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)

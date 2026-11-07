@@ -5,6 +5,8 @@
 #include <memory>
 #include <sstream>
 
+int runThermalTests(Game&);
+
 int runHuntGameTests(Game&){
     int failed=0;auto check=[&](const char* name,bool ok){logLine("[hunt-game] %s %s",ok?"PASS":"FAIL",name);if(!ok)failed++;};
     auto fixture=std::make_unique<Game>();auto& g=*fixture;const auto savedProfile=prog::g_prof;const bool dirty=prog::g_profDirty;
@@ -14,7 +16,7 @@ int runHuntGameTests(Game&){
         g.gameMode=MODE_DEATHMATCH;g.mapIndex=(MapId)huntDefaultMap();g.state=ST_PLAY;g.player.health=100;g.player.armor=0;g.player.pos={};g.player.vel={};g.player.deathTimer=0;g.spawnShield=0;g.pvpAppliedLife=1;g.pvpGrant=false;g.pvpLastEnd=false;g.pvpApplyingVitals=false;g.gameTime=20;g.hudFxReset();g.colliders.clear();g.buildCollisionGrid();
         g.hunt.reset(61,HuntRules());g.hunt.start({1,2,3},g.huntRotation,*huntMapFor(g.mapIndex));g.hunt.hunterId=2;g.hunt.clock=61;g.hunt.phase=HUNT_ACTIVE;g.hunt.phaseLeft=299;g.hunt.released=true;
         for(int id:{1,2,3}){auto& p=g.pvpm.addPlayer(id,id==2?1:0,"TEST");p.life=1;p.health=g.huntMaxHealth(id);p.armor=id==2?300:0;p.alive=true;p.protectUntil=0;p.pos={float(id-1),0,0};auto* h=g.hunt.find(id);h->pos=p.pos;h->status=HUNT_ALIVE;}
-        g.huntNetReset();g.huntBindNet();for(int id:{1,2,3})g.huntWeaponReset(id);
+        g.thermalEnabled=false;g.huntNetReset();g.huntBindNet();for(int id:{1,2,3})g.huntWeaponReset(id);
     };
     for(int role=0;role<=HUNT_CLASS_COUNT;role++){
         reset();const bool hunter=role==HUNT_CLASS_COUNT;g.hunt.hunterId=hunter?1:2;g.hunt.find(1)->klass=hunter?HUNT_SCOUT:role;g.huntApplyLoadout(1);g.meleeTimer=0;
@@ -36,7 +38,7 @@ int runHuntGameTests(Game&){
     check("Hunt knife damages once at its real animation contact and retains the assigned gun",g.meleeStruck&&g.meleeTimer==0&&g.curWeapon==huntKit(false,g.hunt.find(1)->klass).primary&&std::fabs(g.pvpm.find(2)->health-1986.25f)<.001f&&std::fabs(g.pvpm.find(2)->armor-258.75f)<.001f);
     reset();g.hunt.hunterId=1;g.hunt.overdriveUntil=g.hunt.clock+8;check("Overdrive improves Hunter weapon handling by20percent",std::fabs(g.modesReloadMul()-1.2f)<.001f);g.hunt.hunterId=2;check("Overdrive does not improve Survivor handling",g.modesReloadMul()==1);g.hunt.hunterId=1;g.hunt.clock+=8;check("Hunter handling returns to normal when Overdrive expires",g.modesReloadMul()==1);
     reset();g.hunt.overdriveUntil=g.hunt.clock+8;auto& hunterAmmo=g.huntNet.shooters[2].ammo[11];hunterAmmo.mag=0;g.huntCombatInput(2,"MI HW 61 1 1 1 11");g.huntNetUpdate(.1f);check("host-owned Hunter reload uses the same Overdrive handling multiplier",hunterAmmo.reloading&&std::fabs(hunterAmmo.reload.t-.12f)<.001f);
-    reset();g.hunt.hunterId=1;g.hunt.thermalUntil=g.hunt.clock+6;const Vec3 visible=g.hunt.find(3)->pos;check("thermal renders an observed unjammed Survivor hot",g.huntHeat(3,visible)>0);g.hunt.find(3)->jamUntil=g.hunt.clock+2;check("Technician jam suppresses rendered thermal heat",g.huntHeat(3,visible)==0);g.hunt.clock+=2.1f;check("thermal heat returns only after electronic interference expires",g.huntHeat(3,visible)>0);
+    reset();g.hunt.hunterId=1;g.thermalEnabled=true;const Vec3 visible=g.hunt.find(3)->pos;check("thermal renders an observed unjammed Survivor hot",g.huntHeat(3,visible)>0);g.hunt.find(3)->jamUntil=g.hunt.clock+2;check("Technician jam suppresses rendered thermal heat",g.huntHeat(3,visible)==0);g.hunt.clock+=2.1f;check("thermal heat returns only after electronic interference expires",g.huntHeat(3,visible)>0);
     reset();g.pvpSyncVitals(2);check("canonical PvP vitals preserve Hunter 2000HP and300armor",g.pvpm.find(2)->health==2000&&g.pvpm.find(2)->armor==300);
     check("Hunter damage absorbs75percent through armor",g.pvpDamage(1,2,100,false,{},0)&&std::fabs(g.pvpm.find(2)->health-1975)<.01f&&std::fabs(g.pvpm.find(2)->armor-225)<.01f);
     g.hunt.phase=HUNT_PREPARATION;float hp=g.pvpm.find(1)->health;check("preparation blocks enemy damage",!g.pvpDamage(2,1,90,false,{},11)&&g.pvpm.find(1)->health==hp);check("Hunter preparation disables actions and movement",!g.huntCanAct(2)&&g.huntMoveScale(2)==0);g.hunt.phase=HUNT_ACTIVE;
@@ -53,7 +55,8 @@ int runHuntGameTests(Game&){
     input(1,1,HUNT_SELECT_CLASS,HUNT_MEDIC);check("preparation class selection issues correct finite medical kit",g.hunt.find(1)->klass==HUNT_MEDIC&&g.hunt.find(1)->healCharges==2&&g.hunt.find(1)->classLocked);
     auto before=g.huntNet.shooters[1].ammo[7].reserve;input(1,2,HUNT_SELECT_CLASS,HUNT_ASSAULT);check("repeated class changes cannot replenish equipment",g.hunt.find(1)->klass==HUNT_MEDIC&&g.huntNet.shooters[1].ammo[7].reserve==before);
     g.hunt.phase=HUNT_ACTIVE;g.pvpm.find(3)->health=40;input(1,3,HUNT_HEAL,3);check("Medic spends one charge to heal nearby ally",g.hunt.find(1)->healCharges==1&&g.pvpm.find(3)->health==75);input(1,3,HUNT_HEAL,3);check("duplicate class input is rejected",g.hunt.find(1)->healCharges==1&&g.pvpm.find(3)->health==75);
-    reset();input(2,1,HUNT_THERMAL);check("thermal activation has finite duration and recharge",g.hunt.thermalUntil>g.hunt.clock&&g.hunt.thermalReady>g.hunt.thermalUntil);float ready=g.hunt.thermalReady;input(2,2,HUNT_THERMAL);check("new sequence cannot bypass thermal cooldown",g.hunt.thermalReady==ready);input(2,3,HUNT_OVERDRIVE);check("overdrive boosts Hunter movement while disabling thermal",g.hunt.overdriveUntil>g.hunt.clock&&g.hunt.thermalUntil==0&&g.huntMoveScale(2)>.75f);
+    // Retained protocol-30 requests remain bounded; the T sensor now runs locally.
+    reset();input(2,1,HUNT_THERMAL);check("legacy network thermal request retains its bounded duration",g.hunt.thermalUntil>g.hunt.clock&&g.hunt.thermalReady>g.hunt.thermalUntil);float ready=g.hunt.thermalReady;input(2,2,HUNT_THERMAL);check("legacy network request cannot bypass its compatibility cooldown",g.hunt.thermalReady==ready);input(2,3,HUNT_OVERDRIVE);check("overdrive boosts Hunter movement while clearing legacy sensor state",g.hunt.overdriveUntil>g.hunt.clock&&g.hunt.thermalUntil==0&&g.huntMoveScale(2)>.75f);
     reset();g.hunt.find(1)->moving=true;g.hunt.find(3)->moving=false;input(2,1,HUNT_SCAN);check("scanner detects moving Survivor but not stationary Survivor",g.hunt.evidence.size()==1&&g.hunt.evidence[0].subject==1&&g.hunt.evidence[0].radius>=6);
     check("an accepted scan records one attempt and one successful detection",g.hunt.find(2)->scanAttempts==1&&g.hunt.find(2)->scanSuccesses==1);
     input(2,1,HUNT_SCAN);input(2,2,HUNT_SCAN);check("duplicate and cooldown-rejected scans do not inflate accuracy statistics",g.hunt.find(2)->scanAttempts==1&&g.hunt.find(2)->scanSuccesses==1);
@@ -87,5 +90,6 @@ int runHuntGameTests(Game&){
     g.pvpStop();g.mu.mapReturn=PG_PLAY;g.menuActivate(RID_MAP0+22);check("Hunt map selection opens its otherwise hidden Blackwater scenario",g.mapIndex==22&&g.mu.page==PG_PLAY);
     g.menuActivate(RID_MAP0);check("Hunt map selection rejects unauthored maps",g.mapIndex==22);
     g.pvpStop();g.mapIndex=0;check("unsupported maps cannot bypass the authored Hunt deployment gate",!g.pvpStart(PVP_HUNT)&&!g.huntOn());
+    failed+=runThermalTests(g);
     prog::g_prof=savedProfile;prog::g_profDirty=dirty;logLine("[hunt-game] RESULT failures=%d",failed);return failed;
 }

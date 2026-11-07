@@ -1,6 +1,6 @@
 # Hunt
 
-Hunt is a LAN PvP mode for two to eight players. One Hunter faces the Survivor team. The host rotates the Hunter fairly between rematches. Players joining a running round spectate until the next round.
+Hunt is a LAN PvP mode for two to eight players. One Hunter faces the Survivor (escaper) team. The host rotates the Hunter fairly between rematches. New players joining a running round spawn immediately as escapers with 100 health and finite class equipment; the existing Hunter and round timer stay unchanged. Preparation arrivals can choose a class, while arrivals after preparation receive the Scout kit. The host chooses an authored Survivor spawn away from occupied positions and prefers cover from the Hunter. A finished round keeps new arrivals waiting for the next round. Joining updates never restore an already eliminated participant.
 
 The round lasts ten minutes: 60 seconds of preparation, five minutes of hunting, three minutes of escalation, and one minute of extraction. Escalation refreshes the Hunter's scanner once. Survivors win by killing the Hunter or completing extraction. The Hunter wins by eliminating the Survivors or preventing extraction until time expires.
 
@@ -12,7 +12,7 @@ During preparation, choose a Survivor class once with F1–F6: Scout, Engineer, 
 
 | Input | Hunter | Survivor |
 | --- | --- | --- |
-| T | Limited thermal vision | — |
+| T | Toggle unlimited thermal vision | Toggle unlimited thermal vision |
 | Q | Motion scanner | Class equipment |
 | Z | EMP | — |
 | X | Disorienting shockwave | — |
@@ -21,7 +21,7 @@ During preparation, choose a Survivor class once with F1–F6: Scout, Engineer, 
 | F, held | — | Revive a nearby downed teammate |
 | E | Use an authored fixture | Use a supply, door, generator, or alarm |
 
-Keys 1 and 2, or the mouse wheel, select the two weapons in the assigned kit. Overdrive briefly increases movement speed and reload handling by 30% and 20%, respectively, while disabling thermal vision. Normal cooldowns resume afterward.
+Keys 1 and 2, or the mouse wheel, select the two weapons in the assigned kit. Overdrive briefly increases movement speed and reload handling by 30% and 20%, respectively, while suppressing thermal vision. A selected thermal view resumes when Overdrive or an EMP ends; it has no charge limit, expiry or recharge. Technician jamming, the configured Hunt thermal radius and ordinary cover still restrict heat visibility. The thermal view does not add radar contacts or expose hidden opponent poses. Both T and push-to-talk (now K) can be rebound in Settings.
 
 The HUD shows ability charges, cooldowns, role, round phase, and extraction progress. Accepted equipment activations and timed effects have distinct sound cues; EMP and shockwave acknowledgements show their radius. Music responds to the phase, health, the last Survivor, and an already-visible nearby Hunter. Hidden enemy positions never drive this proximity cue. Tracking is limited by range, duration, movement, line of sight, and interference. Ordinary enemy radar, combat perks, killstreaks, air strikes, C130s, and anti-air equipment are unavailable in Hunt.
 
@@ -29,7 +29,7 @@ The mode uses Hunt scenarios in Foundry Crossing, Saint-Martin, Breach Tower, an
 
 ## Hosting and balance
 
-All peers must use the same game version (network protocol 28). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt.
+All peers should use the same current game build (network protocol 30). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt. Portable thermal is a local view over already-visible geometry; the legacy timed scanner fields remain in the protocol for compatibility and do not limit the T toggle.
 
 Opponent poses are sent only when visible. Historical tracking contacts use approximate areas. Hunter trap updates are limited by line of sight. Dead players have a restricted teammate view, and the built-in voice relay blocks dead-to-living communication. The listen host necessarily owns the complete simulation; these restrictions cannot control external voice applications or a modified host.
 
