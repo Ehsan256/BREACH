@@ -1,6 +1,6 @@
 # Wooden Palace and Castel
 
-Wooden Palace is a 208 by 156 metre arena with two opposing timber-and-stone castles, four playable floors per castle, two independent stair routes, sheltered spawn rooms, open sniper windows and a large courtyard. It is available for ordinary PvP, Evolution, World War 2, Survival, Zombie and Practice. Blackwater keeps its authored campaign map.
+Wooden Palace is a 208 by 156 metre arena with two opposing timber-and-stone castles, four playable floors per castle, two independent stair routes, sheltered spawn rooms, open sniper windows and a cover-lined courtyard. It is available for ordinary PvP, Evolution, World War 2, Survival, Zombie and Practice. Blackwater keeps its authored campaign map.
 
 Choose **Castel** on the main menu for an offline setup, or select Wooden Palace and Castel in the multiplayer host setup. Choose Blue or Red before deployment. The existing LAN browser advertises Castel matches.
 
@@ -21,13 +21,21 @@ The tunnel masonry is permanent structural cover, like the existing stairs and f
 - Flags, capture checks, deaths and results are host controlled. Height and physical cover are checked at both stands. Late joiners receive current carrier state.
 - There is no score or time victory in Castel; kills help the assault but only a flag return wins.
 
+## Courtyard cover
+
+The castles and arena bounds remain unchanged. Six timber-roofed stone shelters, eight standing-height stone barricade corners, and fourteen groups of tall supply-crate stacks add hiding cover outside the service tunnels. Four shelters sit in the outer gardens and two beside the central castle approaches; the tall midfield stacks stay outside the cistern walls. Cover is mirrored between teams, with clear tunnel crossings, side exits and exposed gaps between the garden pockets.
+
+Shelter roofs stop overhead fire and air exposure; side entrances and interior baffles provide accessible hiding pockets. Stone corners and tall stacks protect standing players who stay close behind them. Open gaps and flank routes remain, so cover is not invulnerability. Castle doors, stairways, spawn rooms, flag stands and optional hazard anchors stay clear.
+
+Stone cover and the courtyard shelter roofs are permanent. The wooden stacks use the existing synchronized destruction system and reset each round. Each vertical stack breaks as one piece rather than leaving a floating upper crate.
+
 ## Palace hazards and aerial cover
 
 The arena contains 18 powder kegs and 10 pressure charges. Shoot a keg to light its fuse, or trigger a charge by stepping on its plate. Pressure charges give a 1.25 second warning. Lit hazards flash and show a nearby countdown; moving away or getting behind solid cover can prevent damage. Each prop detonates once per match, with distance falloff and floor/wall protection. Nearby explosions can start delayed chain reactions. Props reset on a new match.
 
 Purple smoke support and C130 designations can target either castle. Intact roofs and floor decks shelter occupants. A strike hits the real uppermost surface, breaks exposed timber, and leaves holes that later waves can enter. Bombs already in flight continue downward if their planned impact surface disappears. Lower floors remain sheltered by intact decks.
 
-Both castles have destructible doors, wooden cover, facade panels and roof tiles: 392 pieces across the arena. Close shotgun volleys breach doors; sustained rifle fire tears away cover; grenades, launchers, powder kegs and air support breach larger sections. A blast checks existing shelter before removing it, so a single explosion cannot tunnel through several intact rooms. Cracked boards, splinters, dust and rubble show the damage. Breaches open actual movement, sight and firing routes. Stairways, floor decks, flag platforms and rear spawn sanctuaries remain supported. Everything resets on a new round.
+Both castles have destructible doors, wooden cover, facade panels and roof tiles: 420 pieces across the arena, including the courtyard supply stacks. Close shotgun volleys breach doors; sustained rifle fire tears away cover; grenades, launchers, powder kegs and air support breach larger sections. A blast checks existing shelter before removing it, so a single explosion cannot tunnel through several intact rooms. Cracked boards, splinters, dust and rubble show the damage. Breaches open actual movement, sight and firing routes. Stairways, floor decks, flag platforms and rear spawn sanctuaries remain supported. Everything resets on a new round.
 
 The host validates structural hits and shares destruction with connected players and late joiners. Repeated requests cannot apply the same shot twice. All players must use the same build.
 
@@ -77,6 +85,16 @@ The full `--alltests` run passed all 33 suites (`palace-delivery-alltests.log`).
 Eleven native OpenGL scenes were captured and inspected on a private inactive Windows desktop: intact/breached walls, intact/shotgun doors, intact/rifle cover, intact/breached roofs, sheltered/exposed interiors, and extensive castle damage. The final executable's door and cover scenes were checked again after volley-order changes. The helper records each capture's binary hash, arguments and result in `build_palace_capture/structure-after-captures.json`. Floating fragments between adjoining roof holes were removed; surviving splinters attach to intact timber.
 
 These are authored breakable sections, not arbitrary destruction of every surface: floors, stairways, spawn sanctuaries and flag platforms remain structural. Human-only matches do not rebuild AI navigation. With bots or enemies present, ground-route changes trigger a batched navigation refresh (roughly 110–125 ms in isolated checks), which can briefly hitch; ordinary roof-only damage avoids that work. Earlier full runs also reproduced the existing intermittent Zombie T46 timing failure; its threshold was not changed, and the final full run passed. Captures use fixed simulation steps and do not establish stable frame rates. Separate-PC LAN testing remains outstanding.
+
+## Courtyard cover validation before tunnel integration — 2026-11-07
+
+The cover changes were built separately in `build_courtyard_checks/Breach.exe`. All headless tests launched hidden; native captures ran on a private, inactive Windows desktop. The current `build/` was not replaced or used as a test working directory. Its executable, engine DLL, configuration and profile retain their original SHA-256 hashes.
+
+Focused checks passed: palace **20/20**, structural destruction **29/29**, Castel **45/45**, three-peer destruction UDP **23/23**, and Castel UDP **21/21**. Ballistic-cover checks reported zero failures, and `--alltests` passed **all 35 suites**. Coverage includes standing body/head protection, overhead shelter, physically replayed crossing routes, a complete bot flag theft and return, rifle destruction of an entire tall stack, late-join synchronization and round restoration. Logs are saved as `build_courtyard_checks/cover-*.log`.
+
+The separate `--maptest` audit still reports six pre-existing failures: palace survival-spawn clearance, capped cross-map spawn/stair searches, its legacy 40-metre sightline requirement, and Train's missing domination objectives. The same six failing checks were reproduced using an untouched binary copy in `build_courtyard_baseline`; no new failing checks were introduced and no test thresholds were weakened. The comparison is recorded in `build_courtyard_checks/maptest-baseline-comparison.json`.
+
+Five native OpenGL captures were inspected: the full arena, a courtyard crossing, shelter interior, stone-corner hiding pocket and tall crate group. They confirm grounded, standing-height cover and accessible entrances. Images, launch arguments and the tested engine hash are recorded in `build_courtyard_visual/captures/cover-captures.json`. These checks are not a substitute for a human playtest or separate-PC LAN testing.
 
 ## Covered-route validation — 2026-11-04
 

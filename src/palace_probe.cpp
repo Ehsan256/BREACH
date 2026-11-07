@@ -11,8 +11,9 @@ void palaceNativeProbe(Game& g,float) {
     if(owner&&owner!=&g)return;
     if(!initialized) {
         owner=&g;mode=requested;
-        if(mode!="overview"&&mode!="interior"&&mode!="sniper"&&mode!="flag"&&mode!="stand"&&mode!="trap"&&mode!="combat"&&mode!="death"&&
-            mode!="tunnel-overview"&&mode!="tunnel-entry"&&mode!="tunnel-interior"&&mode!="tunnel-junction"&&mode!="tunnel-exit")return;
+        if(mode!="overview"&&mode!="courtyard"&&mode!="shelter"&&mode!="barricade"&&mode!="crates"&&
+           mode!="interior"&&mode!="sniper"&&mode!="flag"&&mode!="stand"&&mode!="trap"&&mode!="combat"&&mode!="death"&&
+             mode!="tunnel-overview"&&mode!="tunnel-entry"&&mode!="tunnel-interior"&&mode!="tunnel-junction"&&mode!="tunnel-exit")return;
         initialized=true;g.demoStatic=true;g.clearGameplayInput();g.hostilesEnabled=false;g.pvpBotCount=0;
         if(!g.pvpOn()&&!g.pvpStart(PVP_CASTEL)){logLine("[palace-probe] FAILED to start Castel");return;}
         std::vector<int> remove;for(const auto& p:g.pvpm.pl)if(p.id!=g.pvpLocalId())remove.push_back(p.id);
@@ -37,7 +38,11 @@ void palaceNativeProbe(Game& g,float) {
     if(!initialized)return;
     Vec3 feet(-87,0,0),eye(0,54,128),target(0,5,0);
     bool floating=true;
-    if(mode=="interior"){feet={-79,5,-39};eye={-79,7,-39};target={-69,8,-30};}
+    if(mode=="courtyard"){feet={-39,0,-43};eye=feet+Vec3(0,1.7f,0);target={-16,1.8f,-55};floating=false;}
+    else if(mode=="shelter"){feet={-21,0,-54.5f};eye=feet+Vec3(0,1.7f,0);target={-24,1.6f,-61};floating=false;}
+    else if(mode=="barricade"){feet={-14.8f,0,-49.2f};eye=feet+Vec3(0,1.7f,0);target={-4,2,-49};floating=false;}
+    else if(mode=="crates"){feet={-18,0,-58};eye=feet+Vec3(0,1.7f,0);target={-14,1.5f,-55};floating=false;}
+    else if(mode=="interior"){feet={-79,5,-39};eye={-79,7,-39};target={-69,8,-30};}
     else if(mode=="sniper"){feet={-43.6f,15,-12};eye=feet+Vec3(0,1.7f,0);target={43.f,16.6f,-12};floating=false;}
     else if(mode=="flag"){feet={86,15,-4};eye={90,17.2f,8};target={83,16,-4};}
     else if(mode=="stand"){feet={-90,15,8};eye={-90,16.7f,8};target={-86,16,0};}
@@ -76,7 +81,17 @@ void palaceNativeProbe(Game& g,float) {
         const auto* victim=g.pvpm.find(20);
         bool valid=mode=="flag"?g.pvpm.castleCarrier[1]==g.pvpLocalId():mode=="trap"?g.palaceHazards.items[2].fuse>0:
             (mode=="combat"||mode=="death")?(triggered&&victim&&!victim->alive&&!g.combat.debris.empty()):true;
-        if(mode.rfind("tunnel-",0)==0) {
+        if(mode=="courtyard"||mode=="crates") {
+            float hit=5;Vec3 normal;
+            valid=g.rayBallistic({-17,1.7f,-55.8f},{1,0,0},5,hit,normal)&&hit<3;
+        } else if(mode=="shelter") {
+            float hit=5;Vec3 normal;
+            valid=g.rayWorld({-24,1.75f,-55},{0,1,0},5,hit,normal)&&
+                !g.circleBlocked(feet.x,feet.z,feet.y,.34f,1.8f,.5f);
+        } else if(mode=="barricade") {
+            float hit=5;Vec3 normal;
+            valid=g.rayBallistic({-14,1.7f,-49},{1,0,0},5,hit,normal)&&hit<3;
+        } else if(mode.rfind("tunnel-",0)==0) {
             const bool overview=mode=="tunnel-overview";
             float roof=0;Vec3 normal;
             const bool clear=overview||!g.circleBlocked(feet.x,feet.z,feet.y,.34f,1.8f,.5f);

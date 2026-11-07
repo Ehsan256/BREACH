@@ -39,6 +39,20 @@ int runPalaceStructureNetTests(Game&) {
     check("a malformed batch is rejected atomically",!c.structureRead(0,malformed)&&c.palaceStructures.items[other].health==previous);
     std::string old="DS "+std::to_string(c.throwEpoch)+" "+std::to_string(c.palaceStructures.items.size())+" 1 "+std::to_string(door)+" 1 80";
     c.structureRead(0,old);check("old intact health cannot restore a breached door",c.palaceStructures.items[door].stage==2);
+    int stack=-1;for(size_t i=0;i<palaceStructureLayout().size();i++) {
+        const auto& d=palaceStructureLayout()[i];
+        if(d.kind==PS_COVER&&d.size.y==3.2f&&length(d.center-Vec3(-14,1.6f,-55.8f))<.01f)stack=(int)i;
+    }
+    check("shared roster includes the new courtyard crate stack",stack>=0);
+    if(stack<0){cleanup();return fail;}
+    c.player.pos={-17,0,-55.8f};c.curWeapon=0;c.weapons[0]=WeaponState();c.weapons[0].mag=WEAPONS[0].magSize;
+    direction=normalize(palaceStructureLayout()[stack].center-c.cameraPos());
+    c.player.yaw=std::atan2(-direction.x,-direction.z);c.player.pitch=std::asin(direction.y);c.adsT=1;c.aiming=true;c.bloom=0;
+    c.netPushLocal();drain(300);
+    for(int n=0;n<8&&h.palaceStructures.items[stack].stage<2;n++){c.tryFire();advance(.25f);}
+    drain(250);
+    check("remote rifle fire synchronizes the complete courtyard stack breach",h.palaceStructures.items[stack].stage==2&&
+          c.palaceStructures.items[stack].stage==2&&!h.circleBlocked(-14,-55.8f,0,.34f,1.8f,0)&&!c.circleBlocked(-14,-55.8f,0,.34f,1.8f,0));
     // Replicate an initial flight, remove its roof, then deliver the corrected
     // plan through the same authenticated UDP queue used by real matches.
     AirStrike strike;strike.id=800001;strike.owner=hid;strike.life=h.airLife(hid);strike.team=0;strike.name="STRUCTURE_HOST";strike.flight=888;strike.flightAge=3;strike.planned=strike.gunship=true;strike.receivedMask=7;strike.pos={58,20.55f,12};
@@ -54,6 +68,8 @@ int runPalaceStructureNetTests(Game&) {
     joinedLate=true;l.net.beginJoin(port,"127.0.0.1",l.playerName.c_str());drain(850);advance(.6f);
     bool caught=l.palaceStructures.items.size()==h.palaceStructures.items.size();if(caught)for(size_t i=0;i<h.palaceStructures.items.size();i++)caught&=h.palaceStructures.items[i].stage==l.palaceStructures.items[i].stage;
     check("late observer receives existing breaches and collision state",l.net.status()==NET_READY&&l.throwEpoch==h.throwEpoch&&caught&&l.palaceStructures.items[door].stage==2);
+    check("late observer also receives the courtyard stack breach",l.palaceStructures.items[stack].stage==2&&
+          !l.circleBlocked(-14,-55.8f,0,.34f,1.8f,0));
     check("late observer receives the corrected aircraft plan",l.air.strikes.size()==1&&l.air.strikes[0].bombs[0].revision==1);
     // Purple support reports each real impact instead of having clients guess
     // the height after roof-removal snapshots have already arrived.
@@ -66,6 +82,8 @@ int runPalaceStructureNetTests(Game&) {
     check("duplicate barrage impact cannot replay effects",!c.airRead(replay)&&c.lightFx.size()==lights);
     const int epoch=h.throwEpoch;h.pvpStart(PVP_TDM);drain(700);advance(.6f);
     check("next round restores doors and roof protection on all peers",h.throwEpoch>epoch&&c.throwEpoch==h.throwEpoch&&l.throwEpoch==h.throwEpoch&&h.palaceStructures.items[door].stage==0&&c.palaceStructures.items[door].stage==0&&l.palaceStructures.items[door].stage==0);
+    check("next round restores the courtyard crate stack on all peers",h.palaceStructures.items[stack].stage==0&&
+          c.palaceStructures.items[stack].stage==0&&l.palaceStructures.items[stack].stage==0);
     check("previous-round snapshot cannot reopen a restored door",!c.structureRead(0,old)&&c.palaceStructures.items[door].stage==0);
     cleanup();logLine("[structurenet] %d passed, %d failed",pass,fail);return fail;
 }

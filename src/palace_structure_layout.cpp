@@ -42,6 +42,17 @@ const std::vector<PalaceStructureDef>& palaceStructureLayout() {
             for(float offset:{-1.45f,0.f,1.45f})add({side*15.f+offset,.7f,z},{1.4f,1.4f,1.4f},PS_COVER,-1,65,boards);
             add({side*35.f,1.f,z+3.f},{2.f,2.f,2.f},PS_COVER,-1,95,oak);
         }
+        // Tall supply stacks occupy open gardens and castle approaches, never
+        // the vaulted lanes or cistern. Each vertical stack is one piece, so a
+        // destroyed lower crate cannot leave unsupported upper cover floating.
+        auto stacks=[&](float x,float z) {
+            for(float offset:{-.8f,.8f})
+                add({x,1.6f,z+offset},{1.6f,3.2f,1.6f},PS_COVER,-1,140,boards);
+        };
+        for(int side:{-1,1}) {
+            for(float z:{-55.f,0.f,55.f})stacks(side*14.f,z);
+            for(float z:{-54.f,-14.f,14.f,54.f})stacks(side*35.f,z);
+        }
         return out;
     }();
     return pieces;

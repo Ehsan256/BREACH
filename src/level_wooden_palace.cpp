@@ -166,6 +166,37 @@ void interior(LevelKit& k,int team) {
     }
 }
 
+void courtyardShelter(LevelKit& k,const Vec3& foot) {
+    // Solid end walls face both castles. Wide side entrances and interior
+    // baffles give runners a sheltered pocket without sealing the assault lane.
+    k.plane(MAT_CONCRETE,foot,12.f,10.f,stone,2.f,.026f);
+    for(int edge:{-1,1}) {
+        k.box(MAT_CONCRETE,foot+Vec3(edge*5.25f,1.6f,0),{.5f,3.2f,9.f},stone,true,2.f);
+        k.wall(MAT_CONCRETE,true,foot.z+edge*4.25f,foot.x-5.5f,foot.x+5.5f,.5f,0,3.2f,stone,
+               {{foot.x-1.7f,foot.x+1.7f,0,2.7f}},2.f,true,darkOak);
+        k.box(MAT_CONCRETE,foot+Vec3(0,1.375f,edge*2.4f),{4.2f,2.75f,.55f},stone,true,2.f);
+        k.box(MAT_CONCRETE,foot+Vec3(0,2.82f,edge*2.4f),{4.4f,.14f,.7f},plaster,true,1.5f);
+        for(int corner:{-1,1})
+            k.box(MAT_CONCRETE,foot+Vec3(corner*5.25f,1.6f,edge*4.25f),{.7f,3.2f,.7f},stone,true,2.f);
+        k.box(MAT_WOOD,foot+Vec3(0,3.07f,edge*4.35f),{11.4f,.26f,.3f},darkOak,false,1.3f);
+    }
+    // A real collision roof, not a visual canopy: overhead windows and aerial
+    // bombardment must use the same shelter as the visible timber deck.
+    k.box(MAT_WOOD,foot+Vec3(0,3.4f,0),{12.f,.4f,10.f},darkOak,true,1.4f);
+    for(int board=-7;board<=7;board++)
+        k.box(MAT_WOOD,foot+Vec3(board*.78f,3.61f,0),{.74f,.04f,9.8f},oak*(board%3?1.f:1.12f),false,1.3f);
+}
+
+void courtyardCorner(LevelKit& k,const Vec3& foot,int side) {
+    // Standing-height masonry casts useful cover even from the fourth floor
+    // when a player stays close behind it. The short return protects a flank.
+    const float edge=foot.z<0?-1.f:1.f;
+    k.box(MAT_CONCRETE,foot+Vec3(0,1.4f,0),{1.1f,2.8f,7.f},stone,true,2.f);
+    k.box(MAT_CONCRETE,foot+Vec3(0,2.88f,0),{1.35f,.16f,7.3f},plaster,true,1.5f);
+    k.box(MAT_CONCRETE,foot+Vec3(side*2.f,1.4f,edge*3.f),{4.8f,2.8f,.9f},stone,true,2.f);
+    k.box(MAT_CONCRETE,foot+Vec3(side*2.f,2.88f,edge*3.f),{5.f,.16f,1.15f},plaster,true,1.5f);
+}
+
 // Protected courtyard routes use shallow masonry barrel vaults. Their flat
 // upper coping remains below first-floor windows; the curved soffit gives the
 // player a recognizable covered passage instead of a box with a low ceiling.
@@ -371,6 +402,14 @@ void courtyard(LevelKit& k) {
         k.bush({x,.6f,z+1.6f},1.3f,{.26f,.30f,.16f});
     }
     coveredCourtyard(k);
+    // Keep the vaulted lanes, cistern and sallyports intact. Extra hiding
+    // pockets live in the outer gardens and beside the central castle doors;
+    // the open midfield, castle thresholds and optional hazards stay clear.
+    for(int side:{-1,1}) {
+        for(float z:{-55.f,55.f})courtyardShelter(k,{side*24.f,0,z});
+        courtyardShelter(k,{side*33.f,0,0});
+        for(float z:{-49.f,-15.f,15.f,49.f})courtyardCorner(k,{side*11.f,0,z},side);
+    }
     for(int side:{-1,1})for(float z:{-61.f,61.f}) {
         k.lampPost({side*33.f,0,z-8.f},5.f,{1.f,.86f,.62f},false);
     }
@@ -398,7 +437,7 @@ void woodenPalaceDefine(MapDef& d) {
     d.light={{.64f,.67f,.66f},.0022f,normalize(Vec3(-.45f,.72f,.40f)),
              {1.15f,1.05f,.86f},{.38f,.40f,.42f},0,false,8,1.f,11.f,1.2f};
     d.meta={"amb_street_wind_distant_fire","thumb_wooden_palace",
-        "Twin four-storey palaces, vaulted assault tunnels, a cistern junction and exposed sniper gardens.","large|vertical|castle|courtyard|covered-routes"};
+        "Twin four-storey palaces, vaulted assault tunnels, a cistern junction and cover-lined sniper gardens.","large|vertical|castle|courtyard|covered-routes"};
     d.modes=MM_COOP_ALL|MM_TDM|MM_FFA|MM_DOM;
     for(int team=0;team<2;team++)for(float x:{87.f,92.f})for(float z:{-7.f,-2.5f,2.5f,7.f})
         (team?d.teamB:d.teamA).push_back({WoodenPalace::side(team)*x,0,z});
@@ -433,5 +472,5 @@ void buildWoodenPalaceLevel(Game& g) {
     g.trav.addSafetyFloor(-105,-79,105,79,-.48f);
     k.finish(g.levelMeshes);
     k.finishGlow(g.glowMesh);
-    logLine("[wooden-palace] 208x156m, two four-floor castles, %d stair flights, %d colliders",(int)g_stairRecs.size(),(int)g.colliders.size());
+    logLine("[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, %d stair flights, %d colliders",(int)g_stairRecs.size(),(int)g.colliders.size());
 }

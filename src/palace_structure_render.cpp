@@ -74,6 +74,12 @@ void buildPiece(MeshBuilder& mesh,const PalaceStructureDef& d,int stage,int seed
             Vec3 at=c+Vec3(-s.x*.5f-.046f,s.y*h,edge*(s.z*.5f-.2f));
             box(at,{.04f,.15f,.35f},{.14f,.16f,.17f});
         }
+        if(d.kind==PS_COVER&&s.y>=3.2f)for(int edge:{-1,1}) {
+            // The mid-height binding reads as two stacked supply crates; the
+            // whole bonded stack disappears together when its cover is broken.
+            box(c+Vec3(edge*(s.x*.5f+.014f),0,0),{.035f,.08f,s.z},dark);
+            box(c+Vec3(0,0,edge*(s.z*.5f+.014f)),{s.x,.08f,.035f},dark);
+        }
     }
     if(stage==1) {
         // Surface splits and exposed pale wood communicate structural damage.

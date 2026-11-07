@@ -50,6 +50,18 @@ int runPalaceStructureTests(Game& g) {
     fresh();aim(0,{45.1f,0,18},defs[cover].center);
     for(int n=0;n<4&&g.palaceStructures.items[cover].stage<2;n++){g.gameTime+=.25f;aim(0,{45.1f,0,18},defs[cover].center);g.tryFire();}
     check("actual rifle shots tear away wooden cover",g.palaceStructures.items[cover].stage==2);
+    fresh();const int stack=nearestPart(PS_COVER,{-14,1.6f,-55.8f});
+    check("tall courtyard stacks are single supported breakable cover pieces",stack>=0&&
+          length(defs[stack].center-Vec3(-14,1.6f,-55.8f))<.01f&&defs[stack].size.y==3.2f);
+    if(stack>=0&&defs[stack].size.y==3.2f) {
+        hit=5;const bool intact=g.rayBallistic({-17,1.7f,-55.8f},{1,0,0},5,hit,normal);
+        for(int n=0;n<8&&g.palaceStructures.items[stack].stage<2;n++) {
+            g.gameTime+=.25f;aim(0,{-17,0,-55.8f},defs[stack].center);g.tryFire();
+        }
+        Vec3 runner(-17,0,-55.8f);g.moveCircle(runner,.34f,{5,0,0},1.8f,.5f);hit=5;
+        check("rifle breach removes the entire courtyard stack from both shots and movement",intact&&
+              g.palaceStructures.items[stack].stage==2&&!g.rayBallistic({-17,1.7f,-55.8f},{1,0,0},5,hit,normal)&&runner.x>-12.1f);
+    }
     fresh();g.player.pos={-88,0,0};g.explode({41.45f,1.8f,22},5.5f,165,0);
     check("actual offline frag explosion opens a wall",g.palaceStructures.items[wall].stage==2);
     fresh();g.player.pos={-88,0,0};g.pvpStart(PVP_TDM);g.enemies.clear();

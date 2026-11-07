@@ -16,6 +16,7 @@ int runWoodenPalaceTests(Game& g) {
     const int oldMap=g.mapIndex,oldMode=g.gameMode;
     const GameState oldState=g.state;
     const PlayerState oldPlayer=g.player;
+    const auto oldSmoke=g.smokes;g.smokes.clear();
     struct ProfileRestore {prog::Profile profile=prog::g_prof;bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;~ProfileRestore(){prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;}} profileRestore;
     prog::g_profReadOnly=true;
     g.mapIndex=woodenPalaceMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
@@ -42,6 +43,61 @@ int runWoodenPalaceTests(Game& g) {
     for(const Vec3& a:d.teamA)for(const Vec3& b:d.teamB)
         if(g.lineOfSight(a+Vec3(0,1.6f,0),b+Vec3(0,1.6f,0)))++visibleSpawns;
     check("opposing team spawn rooms never see each other",visibleSpawns==0);
+
+    // Cover must stop both the physical world ray and the visible ballistic
+    // query. Smoke or a decorative prop must never make these checks pass.
+    auto sheltered=[&](const Vec3& origin,const Vec3& feet) {
+        for(float height:{.6f,1.15f,1.75f}) {
+            const Vec3 target=feet+Vec3(0,height,0),delta=target-origin;
+            const float distance=length(delta);float hit=distance;Vec3 normal;
+            if(g.lineOfSight(origin,target)||
+               !g.rayWorld(origin,delta/distance,distance-.08f,hit,normal)||
+               !g.rayBallistic(origin,delta/distance,distance-.08f,hit,normal))return false;
+        }
+        return true;
+    };
+    bool shelterClear=true,shelterShots=true,shelterRoofs=true;
+    for(int side:{-1,1})for(const Vec3& local:std::vector<Vec3>{{24,0,-55},{33,0,0},{24,0,55}}) {
+        const float z=local.z;const Vec3 feet(side*local.x,0,z);
+        shelterClear=shelterClear&&!g.circleBlocked(feet.x,feet.z,0,.34f,1.8f,.5f)&&
+            std::fabs(g.groundHeightAt(feet.x,feet.z,.34f,0,.5f))<.05f;
+        for(int attacker:{-1,1})for(float height:{1.6f,6.6f,16.6f})for(float offset:{-6.f,0.f,6.f})
+            shelterShots=sheltered({attacker*40.8f,height,z+offset},feet)&&shelterShots;
+        for(float x:{-1.f,0.f,1.f})for(float dz:{-1.f,0.f,1.f}) {
+            const Vec3 under=feet+Vec3(x,1.75f,dz);float hit=10;Vec3 normal;
+            const bool physical=g.rayWorld(under,{0,1,0},10,hit,normal)&&hit>1.3f&&hit<1.6f;
+            shelterRoofs=shelterRoofs&&physical&&g.rayBallistic(under,{0,1,0},10,hit,normal);
+        }
+        AirStrike strike;strike.pos=feet+Vec3(0,.1f,0);
+        shelterRoofs=shelterRoofs&&!g.airExposed(strike,feet)&&g.airExposed(strike,feet+Vec3(0,0,8));
+    }
+    check("six courtyard shelters retain dry standing clearance",shelterClear);
+    check("six shelter pockets block standing body/head shots from both castles and upper windows",shelterShots);
+    check("all six shelter roofs stop actual bullets and air exposure without shielding the open field",shelterRoofs);
+    bool stoneCover=true,crateCover=true,crateRoster=true;
+    for(int side:{-1,1}) {
+        for(float z:{-49.f,-15.f,15.f,49.f}) {
+            const Vec3 feet(side*12.3f,0,z);
+            stoneCover=stoneCover&&!g.circleBlocked(feet.x,feet.z,0,.34f,1.8f,.5f);
+            for(float height:{1.6f,6.6f,16.6f})
+                stoneCover=sheltered({-side*40.8f,height,z},feet)&&stoneCover;
+        }
+        auto crates=[&](float x,float z) {
+            const Vec3 feet(side*(x+1.5f),0,z-.8f);
+            crateCover=crateCover&&!g.circleBlocked(feet.x,feet.z,0,.34f,1.8f,.5f);
+            for(float height:{1.6f,6.6f,16.6f})
+                crateCover=sheltered({-side*40.8f,height,z-.8f},feet)&&crateCover;
+            bool authored=false;
+            for(const auto& part:palaceStructureLayout())if(part.kind==PS_COVER&&part.team<0&&
+                length(part.center-Vec3(side*x,1.6f,z-.8f))<.01f&&part.size.y>=3.2f)authored=true;
+            crateRoster=crateRoster&&authored;
+        };
+        for(float z:{-55.f,0.f,55.f})crates(14.f,z);
+        for(float z:{-54.f,-14.f,14.f,54.f})crates(35.f,z);
+    }
+    check("eight tall stone corners provide usable standing cover from ground and balcony fire",stoneCover);
+    check("fourteen crate groups protect standing players along midfield and castle approaches",crateCover);
+    check("new tall crate stacks use the shared breakable-cover roster on both sides",crateRoster);
 
     auto reach=[&](const Vec3& from,const Vec3& to) {
         std::vector<Vec3> path;
@@ -151,6 +207,16 @@ int runWoodenPalaceTests(Game& g) {
     logLine("[palace-test] connected objective routes=%d/6 legs=%d failedLegs=%d (direct capped searches above are diagnostic)",
         completeRoutes,routeLegs,failedLegs);
     check("six complete connected routes reach own/enemy flags and return through real stair galleries",completeRoutes==6&&failedLegs==0);
+
+    const int routesBeforeCover=completeRoutes,failuresBeforeCover=failedLegs;
+    for(int side:{-1,1})for(float z:{-55.f,0.f,55.f}) {
+        // Visit the garden/central-door shelters without using the tunnel
+        // centerlines as hiding pockets. Replay the hull through side doors.
+        const float x=z==0?33.f:24.f;
+        connectedRoute({side*40.f,0,z},{{side*x,0,z},{-side*x,0,z},{-side*40.f,0,z}});
+    }
+    check("all six relocated shelter pockets retain physically traversable courtyard approaches",
+          completeRoutes-routesBeforeCover==6&&failedLegs==failuresBeforeCover);
 
     auto playerRoute=[&](const Vec3& from,const std::vector<Vec3>& goals) {
         g.player=PlayerState();g.player.pos=from;g.player.onGround=true;g.state=ST_PLAY;g.clearGameplayInput();g.mouseDX=g.mouseDY=0;
@@ -340,6 +406,6 @@ int runWoodenPalaceTests(Game& g) {
     arena.pvpStop();
     logLine("[palace-test] %d passed, %d failed, stairs walk=%d headroom=%d nav=%d windows=%d",
         passed,failed,walkFailures,headFailures,navFailures,blockedWindows);
-    std::memset(g.keys,0,sizeof(g.keys));g.player=oldPlayer;g.state=oldState;g.gameMode=oldMode;
+    std::memset(g.keys,0,sizeof(g.keys));g.player=oldPlayer;g.state=oldState;g.gameMode=oldMode;g.smokes=oldSmoke;
     g.mapIndex=oldMap;g.buildLevel();return failed;
 }
