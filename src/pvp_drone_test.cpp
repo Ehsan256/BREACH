@@ -116,6 +116,21 @@ int runPvpDroneTests(Game&) {
     const int exhaustedEvent=g.pvpDroneScanEvent;
     g.pvpm.t=g.pvpDroneScanUntil;g.pvpDroneUpdate(0);g.throwTimer=0;g.pvpDroneRelease();
     check("a fourth launch is denied until the next life",g.pvpDroneCharges==0&&!g.pvpDroneScanning()&&g.pvpDroneScanEvent==exhaustedEvent);
+    {
+        // Kill resupply on the authority: the operator is out of drones, so an enemy kill earns one.
+        const int me=g.pvpLocalId();auto* self=g.pvpm.find(me);
+        g.pvpHandleKill(me,2,false);
+        check("an enemy kill with no drones left grants exactly one drone to the HUD and the authoritative stock",g.pvpDroneCharges==1&&self->droneCharges==1&&g.grenadeCount(GT_DRONE)==1&&self->droneGrant==1);
+        g.pvpm.find(2)->alive=true;g.pvpHandleKill(me,2,false);
+        check("a kill while a drone is still in stock grants nothing",g.pvpDroneCharges==1&&self->droneCharges==1&&self->droneGrant==1);
+        g.throwTimer=0;g.pvpDroneRelease();
+        check("the earned drone launches a normal four-second scan",g.pvpDroneCharges==0&&self->droneCharges==0&&g.pvpDroneScanning()&&std::fabs(g.pvpDroneScanUntil-g.pvpm.t-4.f)<.001f);
+        g.pvpm.find(2)->alive=true;g.pvpHandleKill(me,2,false);
+        check("emptying the stock again makes the next kill earn another drone, even mid-scan",g.pvpDroneCharges==1&&self->droneCharges==1&&self->droneGrant==2&&g.pvpDroneScanning());
+        g.pvpm.find(2)->alive=true;g.pvpm.find(me)->droneCharges=g.pvpDroneCharges=0;
+        g.pvpHandleKill(-1,2,false);
+        check("a non-player death never resupplies anyone",g.pvpDroneCharges==0&&self->droneCharges==0);
+    }
 
     ready();
     // Deliberately deliver inventory acknowledgements and accepted scans in
@@ -143,6 +158,24 @@ int runPvpDroneTests(Game&) {
     check("an acknowledgement alone never grants enemy reveal",acceptedWithoutScan&&g.pvpDronePending==1&&g.pvpDroneCharges==2&&!g.pvpDroneScanning()&&!g.pvpDroneCanReveal(2));
     g.pvpm.t=14;g.pvpDroneUpdate(0);
     check("a missing scan event cannot lock the two remaining drones past its deadline",g.pvpDronePending==0&&g.pvpDroneCharges==2&&!g.pvpDroneScanning());
+
+    ready();
+    {
+        // "PR" line: the host tells the killer a kill with an empty stock earned a drone.
+        const int rid=g.pvpLocalId(),rep=g.pvpm.epoch,rlife=g.pvpAppliedLife;auto* self=g.pvpm.find(rid);
+        auto supply=[&](int stock,int grant,int epoch,int owner,int lifeOf){return "PR "+std::to_string(epoch)+" "+std::to_string(owner)+" "+std::to_string(lifeOf)+" "+std::to_string(stock)+" "+std::to_string(grant);};
+        self->droneCharges=g.pvpDroneCharges=0;
+        check("a host resupply line gives the empty killer one drone",g.pvpDroneRead(supply(1,1,rep,rid,rlife).c_str())&&g.pvpDroneCharges==1&&self->droneCharges==1&&self->droneGrant==1);
+        g.pvpDroneCharges=0;self->droneCharges=0;
+        check("a replayed resupply line cannot refund a launched drone",!g.pvpDroneRead(supply(1,1,rep,rid,rlife).c_str())&&g.pvpDroneCharges==0&&self->droneCharges==0&&self->droneGrant==1);
+        const std::string bad[]={supply(1,2,rep+1,rid,rlife),supply(1,2,rep,rid+1,rlife),supply(1,2,rep,rid,rlife-1),supply(1,2,rep,rid,rlife+1),supply(0,2,rep,rid,rlife),
+            supply(PVP_DRONE_CHARGES,2,rep,rid,rlife),supply(1,0,rep,rid,rlife),supply(1,2,rep,rid,rlife)+" 9","PR x y z","PR "+std::to_string(rep)};
+        bool rejected=true;for(const auto& line:bad)rejected&=!g.pvpDroneRead(line.c_str());
+        check("wrong-epoch other-owner stale-life future-life empty full zero-grant trailing and malformed resupply lines are rejected",rejected&&g.pvpDroneCharges==0&&self->droneCharges==0&&self->droneGrant==1);
+        check("a newer resupply line is accepted after the older one",g.pvpDroneRead(supply(1,2,rep,rid,rlife).c_str())&&g.pvpDroneCharges==1&&self->droneGrant==2);
+        self->droneCharges=g.pvpDroneCharges=0;g.pvpDroneRequest=g.pvpDronePending=7;
+        check("a launch the host has not processed yet is still deducted from the resupplied stock",g.pvpDroneRead(supply(1,3,rep,rid,rlife).c_str())&&g.pvpDroneCharges==0&&self->droneCharges==1&&g.pvpDronePending==7);
+    }
 
     ready();const int life=g.pvpAppliedLife;
     check("invalid owners and wrong-life requests cannot spend a fresh charge",!g.pvpDroneActivate(999,life,1)&&!g.pvpDroneActivate(g.pvpLocalId(),life+1,1)&&g.pvpDroneCharges==3&&!g.pvpDroneScanning());

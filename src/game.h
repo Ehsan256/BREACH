@@ -960,6 +960,7 @@ private:
     void pvpDroneReset();
     void pvpDroneRelease();
     bool pvpDroneActivate(int owner,int life,int request);
+    void pvpDroneResupplied(int id);          // host/offline: a kill with an empty stock earned a drone; tells the killer ("PR" line)
     bool pvpDroneRead(const char* line);
     void pvpDroneUpdate(float dt);
     bool pvpDroneScanning() const;

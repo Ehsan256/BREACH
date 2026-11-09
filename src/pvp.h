@@ -21,6 +21,7 @@
 
 enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_COUNT };
 inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION; }
+inline bool pvpDronesInMode(int mode) { return mode != PVP_HUNT && mode != PVP_WW2; }   // Hunt and WWII have no recon drone gadget
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
@@ -99,6 +100,7 @@ PvpSpawnResult pvpPickSpawn(const PvpRules& r, int mode, int team, const std::ve
 struct PvpPlayer {
     PvpTeamwork teamwork;
     int droneCharges=PVP_DRONE_CHARGES,droneRequest=0,droneAcceptedRequest=0,droneEvent=0,droneLife=0;
+    int droneGrant=0;   // per-life count of kill resupplies (a drone earned with an empty stock); replayed grants never refund
     float droneStarted=0,droneUntil=0,droneYaw=0;
     Vec3 droneOrigin;
     std::vector<PvpDroneTarget> droneTargets;
@@ -127,7 +129,7 @@ struct PvpPointState { int owner = -1; float progress = 0; int present[2] = { 0,
 struct PvpEvent { enum { KILL, CAPTURE, NEUTRAL, RESPAWN, END, FLAG_TAKEN, FLAG_RETURNED } type = KILL; int a = 0, b = 0; bool head = false; };
 struct PvpRespawn { int id = 0; PvpSpawnResult spawn; };
 
-struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false; int killerScore = 0; std::vector<PvpMedal> medals; };
+struct PvpKillResult { bool valid = false, credited = false, suicide = false, teamKill = false, droneGranted = false; int killerScore = 0; std::vector<PvpMedal> medals; };
 
 struct PvpRow {
     PvpTeamwork teamwork;

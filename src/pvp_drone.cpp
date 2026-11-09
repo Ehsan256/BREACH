@@ -103,8 +103,31 @@ bool Game::pvpDroneActivate(int ownerId,int life,int request) {
     if(net.isHost())net.sendPvp(packet,true);
     return true;
 }
+void Game::pvpDroneResupplied(int id) {
+    // Authority only: PvpMatch::kill already added the drone to the killer's authoritative stock.
+    auto* owner=pvpm.find(id);
+    if(!pvpOn()||!owner||!pvpDronesInMode(pvpm.mode)||(net.active()&&!net.isHost()))return;
+    if(id==pvpLocalId()) {
+        if(owner->life!=pvpAppliedLife)return;
+        pvpDroneCharges=owner->droneCharges;
+        addFeed("RECON DRONE RESUPPLIED",{.55f,.9f,.75f});audio.play(SND_UI_CLICK,.5f);
+    } else if(net.active())
+        net.sendToPlayer(id,"PR "+std::to_string(pvpm.epoch)+" "+std::to_string(id)+" "+std::to_string(owner->life)+" "+std::to_string(owner->droneCharges)+" "+std::to_string(owner->droneGrant));
+}
 bool Game::pvpDroneRead(const char* line) {
     if(!pvpOn()||!line)return false;
+    if(!std::strncmp(line,"PR ",3)) {
+        // Host -> killer: a kill with an empty stock earned a drone. `charges` is the host's absolute stock and `grant` its per-life
+        // counter, so a replayed packet can never refund a drone that was already launched. The reliable channel keeps PA/PG/PR ordered.
+        std::istringstream in(line+3);int epoch,id,life,charges,grant;std::string extra;
+        if(!(in>>epoch>>id>>life>>charges>>grant)||in>>extra||epoch!=pvpm.epoch||!pvpDronesInMode(pvpm.mode)||id!=pvpLocalId()||life!=pvpAppliedLife||charges<1||charges>=PVP_DRONE_CHARGES||grant<1||grant>10000000)return false;
+        auto* owner=pvpm.find(id);if(!owner||owner->life!=life||grant<=owner->droneGrant)return false;
+        owner->droneGrant=grant;owner->droneCharges=charges;
+        // A launch the host has not processed yet is still deducted from the displayed stock (same rule as a scan event).
+        pvpDroneCharges=std::max(0,charges-(pvpDronePending>owner->droneRequest?1:0));
+        addFeed("RECON DRONE RESUPPLIED",{.55f,.9f,.75f});audio.play(SND_UI_CLICK,.5f);
+        return true;
+    }
     if(!std::strncmp(line,"PA ",3)) {
         std::istringstream in(line+3);int epoch,id,life,request,charges,accepted,end;std::string extra;
         if(!(in>>epoch>>id>>life>>request>>charges>>accepted>>end)||in>>extra||epoch!=pvpm.epoch||id!=pvpLocalId()||life!=pvpAppliedLife||request!=pvpDronePending||request<=0||charges<0||charges>PVP_DRONE_CHARGES||accepted<0||accepted>1||(accepted&&(charges==PVP_DRONE_CHARGES||end<=0))||(!accepted&&end!=0)||end>100000000)return false;

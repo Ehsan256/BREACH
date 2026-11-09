@@ -185,6 +185,60 @@ int runPvpTests(Game& g) {
         report("team balancing alternates joiners", n0 == 3);
     }
 
+    // ---- recon drone resupply: a credited kill by a killer with NO drones left earns exactly one drone
+    {
+        PvpRules r = makeRules();
+        r.modeMask = (1u << PVP_COUNT) - 1; r.huntAuthored = r.castleAuthored = r.trainAuthored = true;
+        std::string wrong;
+        int modesChecked = 0;
+        for (int mode = 0; mode < PVP_COUNT; mode++) {
+            if (!r.supports(mode)) continue;
+            modesChecked++;
+            const bool drones = pvpDronesInMode(mode);
+            PvpMatch m;
+            m.start(r, mode);
+            m.addPlayer(1, 0, "ONE"); m.addPlayer(2, 1, "TWO");
+            PvpPlayer* k = m.find(1);
+            auto shoot = [&]() { m.find(2)->alive = true; return m.kill(1, 2, false, mode == PVP_EVOLUTION ? m.evolutionWeapon(k->evolutionStage) : -1); };
+            PvpKillResult full = shoot();                                   // three drones in stock: nothing to resupply
+            const bool fullOk = full.credited && !full.droneGranted && k->droneCharges == PVP_DRONE_CHARGES && k->droneGrant == 0;
+            k->droneCharges = 0;
+            PvpKillResult empty = shoot();                                  // stock empty: one new drone
+            const bool emptyOk = empty.credited && empty.droneGranted == drones && k->droneCharges == (drones ? 1 : 0) && k->droneGrant == (drones ? 1 : 0);
+            PvpKillResult again = shoot();                                  // one drone in stock again: no second drone
+            const bool againOk = again.credited && !again.droneGranted && k->droneCharges == (drones ? 1 : 0) && k->droneGrant == (drones ? 1 : 0);
+            if (!fullOk || !emptyOk || !againOk) wrong += std::string(" ") + PVP_MODE_NAMES[mode];
+        }
+        report("drone resupply: empty-stock kill earns one drone in every drone mode, never in Hunt / WWII", modesChecked >= 10 && wrong.empty(), wrong.c_str());
+        report("drone resupply: the mode gate excludes only Hunt and WWII", !pvpDronesInMode(PVP_HUNT) && !pvpDronesInMode(PVP_WW2) && pvpDronesInMode(PVP_TDM) && pvpDronesInMode(PVP_EVOLUTION) && pvpDronesInMode(PVP_SND));
+
+        PvpMatch m;
+        m.start(r, PVP_TDM);
+        m.addPlayer(1, 0, "ONE"); m.addPlayer(2, 0, "TWO"); m.addPlayer(3, 1, "THREE"); m.addPlayer(4, 1, "FOUR");
+        PvpPlayer* k = m.find(1);
+        k->droneCharges = 0;
+        PvpKillResult tk = m.kill(1, 2, false);
+        report("drone resupply: a team kill earns nothing", tk.teamKill && !tk.credited && !tk.droneGranted && k->droneCharges == 0);
+        m.find(3)->droneCharges = 0;
+        PvpKillResult suicide = m.kill(3, 3, false);
+        report("drone resupply: a suicide earns nothing", suicide.suicide && !suicide.droneGranted && m.find(3)->droneCharges == 0);
+        m.find(3)->alive = true;
+        k->alive = false;                                                   // a trade: the killer died first (e.g. a grenade landing after death)
+        PvpKillResult trade = m.kill(1, 3, false);
+        report("drone resupply: a dead killer earns nothing (the next spawn refills the stock anyway)", trade.credited && !trade.droneGranted && k->droneCharges == 0);
+        k->alive = true; k->health = 100;
+        std::vector<int> victims = { 3, 4 }; int granted = 0;
+        m.find(3)->alive = m.find(4)->alive = true;
+        for (int v : victims) { PvpKillResult kr = m.kill(1, v, false); if (kr.droneGranted) granted++; }
+        report("drone resupply: a multi-kill with an empty stock earns one drone, not one per kill", granted == 1 && k->droneCharges == 1 && k->droneGrant == 1);
+        k->droneCharges = 0; m.find(3)->alive = true;
+        m.kill(1, 3, false);
+        report("drone resupply: after the earned drone is launched the next kill earns another", k->droneCharges == 1 && k->droneGrant == 2);
+        k->alive = false;
+        m.spawnNow(1, wallLos);
+        report("drone resupply: a new life restores the full stock and resets the grant counter", m.find(1)->droneCharges == PVP_DRONE_CHARGES && m.find(1)->droneGrant == 0);
+    }
+
     // ---- score / time limit end
     {
         PvpRules r = makeRules();

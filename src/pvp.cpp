@@ -280,6 +280,8 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         kr.credited = true;
         kr.medals=pvpAwardTeamwork(*this,killer,victim);
         k->kills++;
+        // Recon drone resupply: a living killer with an empty drone stock earns exactly one new drone.
+        if (pvpDronesInMode(mode) && k->alive && k->health > 0 && k->droneCharges <= 0) { k->droneCharges = 1; ++k->droneGrant; kr.droneGranted = true; }
         if (head) k->headshots++;
         if (mode == PVP_TDM || mode == PVP_WW2) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
         else if (mode == PVP_FFA) { k->score++; kr.killerScore = 1; }
@@ -400,7 +402,7 @@ PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     p->teamwork.incoming.clear();
     ++p->life; ++p->vitalSeq; p->health=100; p->armor=0; p->lastDamage=99;
     if(mode==PVP_EVOLUTION){p->evolution.combo=0;p->evolution.comboUntil=0;}
-    p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
+    p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
     p->protectUntil = t + rules->protectTime;
     if (out.spawn.index >= 0) p->pos = out.spawn.spawn.pos;
     PvpEvent e; e.type = PvpEvent::RESPAWN; e.a = id; events.push_back(e);
@@ -505,7 +507,7 @@ void PvpMatch::apply(const PvpSnapshot& s) {
         p->evolution=q.evolution;
         if(mode==PVP_CASTEL)p->objective=over&&winnerPlayer==p->id?1:0;
         if(q.life>p->life) {
-            p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;
+            p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;
             p->droneLife=0;p->droneUntil=0;p->droneTargets.clear();
         }
         if(q.life>=p->life) { p->alive=q.alive&&(q.life>p->life||p->alive);p->life=q.life; p->respawnAt=q.respawn<0?-1:t+q.respawn; }
@@ -727,6 +729,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     PvpKillResult kr = pvpm.kill(killer, victim, head, weapon);
     if (!kr.valid) return;
     pvpTeamworkMedals(kr.medals);
+    if(kr.droneGranted)pvpDroneResupplied(killer);
     const PvpPlayer* k = pvpm.find(killer); const PvpPlayer* v = pvpm.find(victim);
     // Match rules grant Evolution momentum once, before this authoritative
     // health message. Replayed kill packets never enter the reward path.
@@ -761,7 +764,7 @@ void Game::pvpApplyLocalSpawn() {
     pvpGrant = false;
     pvpAppliedLife=pvpGrantLife;
     pvpDroneCharges=PVP_DRONE_CHARGES;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
-    if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=0;p->droneUntil=0;p->droneTargets.clear();}
+    if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneUntil=0;p->droneTargets.clear();}
     if(auto* p=pvpm.find(pvpLocalId())) {p->life=pvpAppliedLife;p->alive=true;p->respawnAt=-1;spawnShield=std::max(0.f,p->protectUntil-pvpm.t);}
     if(auto* p=net.findById(pvpLocalId())){p->pvpLife=pvpAppliedLife;p->ownerLife=pvpAppliedLife;p->alive=true;p->health=100;}
     player.pos = pvpSpawn.pos;
@@ -922,6 +925,13 @@ void Game::pvpUpdate(float dt) {
                 if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);
             } else pvpDroneRead(ln.c_str());
         } else if(ln.rfind("PA ",0)==0)pvpDroneRead(ln.c_str());
+        else if(ln.rfind("PR ",0)==0) {
+            // A kill resupply for a life this client has not applied yet waits for that spawn, like a scan event.
+            int supplyEpoch=0,supplyId=0,supplyLife=0;
+            if(sscanf(ln.c_str(),"PR %d %d %d",&supplyEpoch,&supplyId,&supplyLife)==3&&(supplyEpoch>pvpm.epoch||(supplyEpoch==pvpm.epoch&&supplyId==me&&supplyLife>pvpAppliedLife))) {
+                if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);
+            } else pvpDroneRead(ln.c_str());
+        }
     }
     pvpTeamworkUpdate(dt);
     pvpPostUpdate(dt);
