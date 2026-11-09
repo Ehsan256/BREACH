@@ -128,7 +128,7 @@ int runArmoryUiTests() {
 #ifndef ARMORY_UI_STANDALONE
     prog::Profile p;
     UiState u;
-    check(uiWeaponList(u,p.inventory).size()==20,"all twenty existing weapons remain visible");
+    check(uiWeaponList(u,p.inventory).size()==21,"all existing weapons plus the RPG remain visible");
     u.filter=FILTER_LOCKED;
     check(uiWeaponList(u,p.inventory).empty(),"default ownership does not invent weapon locks");
     u.filter=FILTER_ALL;
@@ -139,7 +139,7 @@ int runArmoryUiTests() {
         check(!list.empty(),"every named category is populated");
         catalog.insert(list.begin(),list.end());
     }
-    check(catalog.size()==20,"category mapping loses no legacy or WWII entry");
+    check(catalog.size()==21,"category mapping loses no legacy or WWII entry");
     for (int w:{10,11,14,19}) {
         u.weapon=w;u.draft.weapon=w;
         auto controls=uiControls(u,p,uiLayout(1280,720),2);

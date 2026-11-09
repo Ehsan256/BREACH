@@ -968,6 +968,7 @@ void Game::hudFxDrawCrosshair(float cx, float cy, float gap, float len, float li
 }
 
 void Game::hudFxDrawFlash() {
+    rpgDrawHud();      // RPG close-blast white-out
     float a = flashWhiteAlpha(flashBlind, flashBlindTotal);
     if (a <= 0.01f) return;
     hud.rect(0, 0, (float)width, (float)height, Vec4(1.0f, 1.0f, 0.97f, a));

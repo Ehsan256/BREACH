@@ -4,7 +4,7 @@
 #include <cmath>
 
 namespace armory {
-static_assert(WEAPON_COUNT == 20 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
+static_assert(WEAPON_COUNT == 21 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
 constexpr uint32_t bit(int w) { return uint32_t(1) << w; }
 constexpr uint32_t rifles = bit(0) | bit(8) | bit(10);
@@ -35,7 +35,8 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {12, SHOTGUN, SIGNATURE, 2}, {13, SNIPER, SIGNATURE, 3},
         {14, ASSAULT_RIFLE, WORLD_WAR_II, -1}, {15, SMG, WORLD_WAR_II, -1},
         {16, PISTOL, WORLD_WAR_II, -1}, {17, SNIPER, WORLD_WAR_II, -1},
-        {18, SMG, WORLD_WAR_II, -1}, {19, PISTOL, WORLD_WAR_II, -1}
+        {18, SMG, WORLD_WAR_II, -1}, {19, PISTOL, WORLD_WAR_II, -1},
+        {20, LAUNCHER, STANDARD, -1}
     };
     return defs;
 }
@@ -220,7 +221,7 @@ EffectiveStats resolve(const WeaponConfig& input) {
     EffectiveStats r;
     r.weapon = c.weapon; r.magazine = w.magSize; r.damage = w.damage; r.rpm = w.rpm;
     r.range = w.range; r.spreadHip = w.spreadHip; r.spreadAds = w.spreadAds; r.recoil = w.recoil;
-    r.reload = w.reloadTime; r.ads = weaponAdsSettleTime(c.weapon); r.sprintDelay = sprintFireDelay(c.weapon);
+    r.reload = c.weapon == W_RPG ? rpg::config().reloadTime : w.reloadTime; r.ads = weaponAdsSettleTime(c.weapon); r.sprintDelay = sprintFireDelay(c.weapon);
     r.falloffStart = w.falloffStart; r.falloffEnd = w.falloffEnd; r.adsFov = w.adsFov;
     r.optic = weaponStockOptic(c.weapon);
     float mag = (float)w.magSize;

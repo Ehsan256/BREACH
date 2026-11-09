@@ -3,10 +3,11 @@
 #include "armory_preview.h"
 
 bool validWeaponPresentation(const WeaponPresentation& p) {
-    return p.flags>=0&&p.flags<=1023&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
+    return p.flags>=0&&p.flags<=2047&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
 GunMaterial gunMaterial(int weapon,int slot,bool action) {
+    if(weapon==W_RPG)weapon=6;   // RPG-7 shares the M320 materials
     struct Def { int kind; float rough,metal; };
     static const Def table[WEAPON_COUNT][3]={
         {{0,.48f,.30f},{2,.78f,0},{4,.40f,.55f}},{{0,.50f,.35f},{2,.80f,0},{2,.80f,0}},

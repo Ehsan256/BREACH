@@ -70,7 +70,7 @@ void Net::blastHit(int owner,int target,float damage,float x,float z,int ownerTe
 static std::string throwLine(const char* op,int epoch,const Grenade& g,bool dud=false) {
     char b[512];
     snprintf(b,sizeof b,"%s %d %d %d %d %d %d %d %d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.2f %.2f %.2f %d %d",
-        op,epoch,g.throwId,g.throwOwner,g.owner,g.type,(int)g.impact,g.throwSeq,g.requestId,
+        op,epoch,g.throwId,g.throwOwner,g.owner,g.type,g.rocket?2:(int)g.impact,g.throwSeq,g.requestId,
         g.pos.x,g.pos.y,g.pos.z,g.vel.x,g.vel.y,g.vel.z,g.fuse,g.radius,g.dmg,g.selfDmg,(int)dud,g.airLife);
     return b;
 }
@@ -79,9 +79,10 @@ static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud) {
     if(sscanf(line.c_str()+3,"%d %d %d %d %d %d %d %d %f %f %f %f %f %f %f %f %f %f %d %d",
        &epoch,&g.throwId,&g.throwOwner,&g.owner,&g.type,&impact,&g.throwSeq,&g.requestId,
        &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud,&g.airLife)!=20)return false;
-    g.impact=impact!=0;g.origin=g.pos;g.armDist=g.impact?LAUNCHER_ARM_DIST:0;
+    g.impact=impact!=0;g.rocket=impact==2;g.origin=g.pos;g.armDist=g.rocket?0:(g.impact?LAUNCHER_ARM_DIST:0);
+    if(g.rocket&&length2(g.vel)>1e-4f)g.heading=normalize(g.vel);
     return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
-        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=(g.rocket?20:10) && g.dmg>=0 && g.dmg<=1.e10f;
 }
 void Game::throwReset() {
     static int epoch=0;
@@ -111,6 +112,7 @@ void Game::throwSubmit(Grenade& g) {
 }
 void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
     if(dud){audio.playAt(SND_BOUNCE,source.pos,cameraPos(),cameraRight(),.6f,.6f);return;}
+    if(source.rocket){rpgBlastFx(source.pos,source.radius,length2(source.vel)>1e-4f?normalize(source.vel):Vec3(),false);return;}   // effects only; damage + RK impulses come from the host
     Grenade g=source;g.owner=0;
     throwEffectsOnly=true;
     bool eh=explodeHurtEnemies,ph=explodeHurtPlayer;
@@ -121,6 +123,17 @@ void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
 }
 void Game::throwDetonate(Grenade& g,bool dud) {
     g.alive=false;
+    if(g.rocket) {       // RPG rocket: the authority broadcasts TD once, then rpgBlast applies damage + knockback once
+        if(net.active()) {
+            if(!net.isHost() || throwDead.count(g.throwId))return;
+            if(!g.throwId)throwSubmit(g);
+            throwDead[g.throwId]=1;throwDetonations++;
+            net.sendThrowable(throwLine("TD",throwEpoch,g,dud));
+        }
+        if(dud){audio.playAt(SND_BOUNCE,g.pos,cameraPos(),cameraRight(),.6f,.6f);return;}
+        rpgBlast(g,g.pos);
+        return;
+    }
     if(pvpOn()&&!net.active()) {
         if(!dud&&g.type==GT_FLASH){flashBang(g.pos);return;}
         throwPresent(g,dud);if(dud||g.type!=GT_FRAG)return;
@@ -201,13 +214,15 @@ void Game::throwPump() {
     };
     auto refund=[&](Grenade& g){
         if(!g.alive || !g.requestId || g.throwId || g.throwOwner!=net.myId())return;
-        if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(weaponMagSize(weapons[i],i),weapons[i].mag+1);break;}}
+        if(g.rocket)weapons[W_RPG].mag=std::min(weaponMagSize(weapons[W_RPG],W_RPG),weapons[W_RPG].mag+1);
+        else if(g.impact){for(int i=0;i<WEAPON_COUNT;i++)if(WEAPONS[i].kind==2){weapons[i].mag=std::min(weaponMagSize(weapons[i],i),weapons[i].mag+1);break;}}
         else if(g.type==GT_AIR){if(g.airLife==airLife(net.myId()))air.charges=std::min(1,air.charges+1);}
         else if(g.type==GT_FLASH)flashGren++;else if(g.type==GT_SMOKE)smokeGren++;else grenades++;
         g.alive=false;
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
         if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){
             if(!structureRead(ev.sender,s)&&!net.isHost()&&ev.sender==0&&s.compare(0,3,"DS ")==0&&s.size()<=700&&
@@ -248,7 +263,7 @@ void Game::throwPump() {
                 const auto* assigned=pvpm.find(p->id);
                 if(!assigned||!assigned->alive||pvpm.over||!g.impact||g.type!=GT_FRAG||pvpm.evolutionWeapon(assigned->evolutionStage)!=6){reject();continue;}
             }
-            if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG)) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
+            if(length(g.pos-Vec3(p->x,p->y+1.6f,p->z))>4 || g.fuse<.001f || g.fuse>4.01f || (g.impact && (WEAPONS[p->weapon].kind!=2 || g.type!=GT_FRAG || g.rocket!=(p->weapon==W_RPG))) || (g.rocket && rpgs.shotRate[ev.sender]>0) || throwRate[ev.sender]>0 || grenadesList.size()>=64){reject();continue;}
             if(g.type==GT_AIR&&(g.impact||length(g.vel)>25||!airReserve(ev.sender,g.airLife))){reject();continue;}
             if(huntOn()){
                 Vec3 eye(p->x,p->y+1.6f,p->z);
@@ -266,6 +281,14 @@ void Game::throwPump() {
             }
             if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
             if(g.type==GT_AIR)g.fuse=grenadeFuse(GT_AIR);
+            if(g.rocket) {   // RPG: every blast number comes from the host's rpg.cfg, the request only chooses the aim
+                const rpg::Config& rc=rpg::config();
+                g.radius=rc.radius;g.selfDmg=rc.damage;g.dmg=rc.enemyDamage*(gameMode==MODE_EXTRACTION?1.f:gunDamageMul());
+                g.armDist=rc.armDistance;g.origin=g.pos;g.rocketAge=0;g.restT=-1;
+                float sp=length(g.vel);if(sp>rc.launchSpeed+12)g.vel=g.vel*((rc.launchSpeed+12)/sp);
+                if(sp>1e-3f)g.heading=normalize(g.vel);
+                rpgs.shotRate[ev.sender]=rc.reloadTime*.7f;
+            }
             throwRate[ev.sender]=.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
         } else {
             if(epoch!=throwEpoch || g.throwId<=0)continue;
@@ -305,6 +328,7 @@ void Game::throwSyncState(float dt) {
     if(!net.active() || !net.isHost())return;
     if(!throwEpoch)throwReset();
     for(auto it=throwRate.begin();it!=throwRate.end();){if(!net.findById(it->first)){throwRequests.erase(it->first);it=throwRate.erase(it);}else{it->second=std::max(0.0f,it->second-dt);++it;}}
+    for(auto& r:rpgs.shotRate)r.second=std::max(0.0f,r.second-dt);
     for(auto it=throwSmoke.begin();it!=throwSmoke.end();){it->second.second+=dt;if(it->second.second>=SMOKE_LIFE)it=throwSmoke.erase(it);else ++it;}
     throwSync+=dt;bool joined=throwJoined!=net.peersJoinedCount();
     if(throwSync<1.0f/15 && !joined)return;
@@ -322,7 +346,7 @@ void Game::updateGrenades(float dt) {
     for(auto& e:enemies)e.blindT=std::max(0.0f,e.blindT-dt);
     if(!net.active()){updateGrenadesStep(dt);return;} // retain solo trajectories and its existing simulation/RNG cadence
     if(net.active() && !net.isHost()) {
-        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.impact?11:15)*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.netAge>3)g.alive=false;}
+        for(auto& g:grenadesList)if(g.alive){g.netAge+=dt;float t=std::min(.1f,g.netAge);Vec3 target=g.netPos+g.netVel*t+Vec3(0,-.5f*(g.rocket?0.f:(g.impact?11.f:15.f))*t*t,0);g.pos=lerp(g.pos,target,1-std::exp(-30*dt));if(g.rocket){if(length2(g.netVel)>.01f)g.heading=normalize(g.netVel);rpgTrail(g,dt);}if(g.netAge>3)g.alive=false;}
         grenadesList.erase(std::remove_if(grenadesList.begin(),grenadesList.end(),[](const Grenade& g){return !g.alive;}),grenadesList.end());
         return;
     }

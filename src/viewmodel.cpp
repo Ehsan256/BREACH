@@ -316,7 +316,7 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_CHARGE, 0.40f).g(-0.015f, -0.04f, 0.025f).gr(0.03f, -0.07f, -0.14f).h(-0.15f, -0.04f, -0.64f).hr(-0.2f, 0.8f, 0).b(0.6f, 1));
         add(K(RP_CHARGE, 1.0f).g(-0.01f, -0.03f, 0.02f).gr(0.02f, -0.05f, -0.08f).h(-0.04f, -0.05f, -0.74f).hr(0, 0.2f, 0).b(0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == 6) {
+    } else if ((wi == 6 || wi == W_RPG)) {
         // ---------------- M320: break the barrel open (hand on the foregrip rides down with it), take a round, load, close
         Vec3 grabP = G.grabP, grabR = G.grabR;
         add(K(RP_MAG_OUT, 0.0f).b(0, 0));
@@ -546,7 +546,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     out.action=out.gun*Mat4::translation({0,0,slide});
     out.cover=out.gun*Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(-p.v[B1]*1.25f);
     if(wi==5)out.action=out.gun*Mat4::translation({0,0,-.62f+p.v[B0]*.14f});
-    if(wi==6)out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
+    if((wi==6||wi==W_RPG))out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
     if(wi==3)out.action=out.gun*Mat4::translation({0,.022f,-.50f+p.v[B0]*.10f})*Mat4::rotationZ(p.v[B1]*1.25f);
     if(wi==W_KAR98)out.action=out.gun*Mat4::translation({0,0,p.v[B0]*.10f})*Mat4::translation({0,.03f,-.49f})*Mat4::rotationZ(p.v[B1]*1.25f)*Mat4::translation({0,-.03f,.49f});
     if(wi==2)out.action=out.gun*Mat4::translation({0,0,-.70f})*Mat4::rotationZ(state.shot*.6f);
@@ -638,18 +638,18 @@ void Game::handleReloadEvents(int ev) {
     bool shell = reloadProfile(wi).shell;
     if (ev & RE_BOLT_OPEN) audio.play(SND_BOLT, 0.55f, 0.0f, 0.95f);
     if (ev & RE_MAG_CLEAR) {
-        audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, (wi == 2 || wi == 6) ? 0.8f : (shell ? 1.2f : 1.0f));
-        if (wi == 6) ejectCasing();            // break-open: the spent 40mm case pops out
+        audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, (wi == 2 || (wi == 6 || wi == W_RPG)) ? 0.8f : (shell ? 1.2f : 1.0f));
+        if ((wi == 6 || wi == W_RPG)) ejectCasing();            // break-open: the spent 40mm case pops out
     }
     if (ev & RE_DROP_MAG) spawnDroppedMag();
     if (ev & RE_SHELL) audio.play(SND_MAG_IN, 0.45f, 0.0f, 1.35f);
     if (ev & RE_COMMIT) {
         if (shell) {}
-        else if (reloadProfile(wi).magKind == 1) audio.play(SND_MAG_IN, 0.5f, 0.0f, wi == 6 ? 0.8f : 1.25f);
+        else if (reloadProfile(wi).magKind == 1) audio.play(SND_MAG_IN, 0.5f, 0.0f, (wi == 6 || wi == W_RPG) ? 0.8f : 1.25f);
         else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : (wi == 7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
-        if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || wi == 6) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : (wi == 6 ? 0.7f : 1.0f));
+        if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || (wi == 6 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : ((wi == 6 || wi == W_RPG) ? 0.7f : 1.0f));
         else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : (shell ? 0.75f : 1.05f));
         if (shell) { pumpChunkSnd(audio, true); ejectCasing(); }
     }
@@ -1178,7 +1178,7 @@ void Game::updateViewmodel(float dtIn) {
         }
         if (w.cooldown <= 0.0f) { vm.pumpSnd1 = vm.pumpSnd2 = false; }
         if (!trackOn) P.v[HPZ] += vm.pumpBack * 0.14f;          // the left hand rides the fore-end
-    } else if (wi == 6) {
+    } else if ((wi == 6 || wi == W_RPG)) {
         if (trackOn) vm.boltRot = P.v[B1];
     } else if (wi == 3 || wi==W_KAR98) {
         if (trackOn) { vm.boltBack = P.v[B0]; vm.boltRot = P.v[B1]; }
@@ -1627,7 +1627,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     } else if (wi == 5) {
         vmShader.set1f("uMetal", pistolSlideMetal);
         drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), pistolSlideTex, pistolSlideRough, pistolSlideN);
-    } else if (wi == 6) {
+    } else if ((wi == 6 || wi == W_RPG)) {
         vmShader.set1f("uMetal", pistolSlideMetal);
         drawPart(vmExtra[6], model * Mat4::translation(Vec3(0, 0.004f, -0.52f)) * Mat4::rotationX(-vm.boltRot * 0.55f), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (wi == 2) {
@@ -1675,6 +1675,7 @@ float Game::adsDuration(int w) const {
 }
 
 float Game::adsDurationBase(int w) const {
+    if (w == W_RPG) w = 6;   // handles like the M320
     switch (w) {
         case 1: return 0.18f;     // pistol
         case 2: return 0.28f;     // minigun

@@ -9,6 +9,7 @@
 #include "nav.h"
 #include "weapon_logic.h"
 #include "settings.h"
+#include "rpg.h"
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
@@ -75,7 +76,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38" };
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -143,7 +144,10 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "M1911A1", 7, 35, 56, 36, 330, false, deg2rad(2.3f), deg2rad(.32f), 1.75f, .95f, 120, 64, 0, 1, 0, 15, 55, .6f, 2, .75f },
     { "KAR98K", 5, 30, 50, 86, 55, false, deg2rad(3.1f), deg2rad(.06f), 3.2f, 2.2f, 320, 54, 0, 1, 0, 100, 260, .85f, 2, .75f },
     { "MP40", 32, 128, 192, 32, 500, true, deg2rad(1.9f), deg2rad(.28f), 2.6f, .65f, 160, 62, 0, 1, 0, 20, 70, .55f, 1.8f, .75f },
-    { "WALTHER P38", 8, 40, 64, 32, 360, false, deg2rad(2.2f), deg2rad(.30f), 1.8f, .8f, 120, 64, 0, 1, 0, 16, 55, .6f, 2, .75f }
+    { "WALTHER P38", 8, 40, 64, 32, 360, false, deg2rad(2.2f), deg2rad(.30f), 1.8f, .8f, 120, 64, 0, 1, 0, 16, 55, .6f, 2, .75f },
+    // RPG-7 (rpg.h / rpg.cpp, tuned in rpg.cfg): one rocket in the tube, no direct bullet damage, the rocket itself detonates.
+    // reloadTime / max ammo shown here are the shipped defaults; armory::resolve() and upgMaxReserve() read the live rpg.cfg values.
+    { "RPG-7", 1, 4, 4, 0.0f, 40.0f, false, deg2rad(0.90f), deg2rad(0.30f), 3.4f, 3.20f, 320.0f, 50.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -198,6 +202,7 @@ struct PlayerState {
     // --- anchor / trapper root effect (zombie_ext.cpp): seconds left, grace after it ends, source anchor ---
     float rootT = 0, rootImmuneT = 0, rootAnchorHp0 = 0;
     int rootSrc = 0;
+    rpg::Launch launch;                // RPG blast launch / tumble / recovery state (rpg_game.cpp)
     float mantleT = 0, mantleDur = 0.5f, mantleCd = 0;   // C2: seconds left in a mantle / vault, its duration, re-trigger cooldown
     Vec3 mantleFrom, mantleTo;
 };
@@ -359,6 +364,8 @@ struct Enemy {
     bool goalLevelMiss = false;  // the current path ends at the nearest reachable spot, not at the goal's own level (aiMoveTo)
     int hitPart = 0;             // last body part hit: 0 none, 1 head, 2 torso, 3 arm, 4 leg (enemyHitReact, D2)
     float staggerT = 0, barkCd = 0;   // torso/arm hit stagger (slows + blends the flinch), per-enemy bark cooldown (D2 / D8)
+    rpg::Launch launch;               // RPG blast: tumble state of this body (AI soldiers, PvP bots, remote players); rpg_game.cpp
+    Vec3 flyVel;                      // ballistic velocity while launch.active (the AI does not run meanwhile)
 };
 
 struct Casing {
@@ -477,6 +484,23 @@ struct Grenade {
     int   type = 0;                // GrenadeType (weapon_logic.h): 0 frag, 1 flash, 2 smoke
     int   owner = 0;               // 0 the player's, 1 a soldier's (enemy_grenade.cpp: hurts players only, replicated as NetProj kind 4 + type)
     int   netId = 0;               // owner 1: projectile snapshot id
+    bool  rocket = false;          // RPG rocket (rpg_game.cpp): thrust + trail, detonates on contact; replicated as impact = 2
+    float rocketAge = 0;           // seconds since launch (motor model, trail cadence, self-destruct)
+    float restT = -1;              // >= 0: resting on its impact point, counting down detonationDelay
+    Vec3  restAt;                  // impact point while resting
+    float trailT = 0;              // trail particle accumulator
+    Vec3  heading;                 // direction of flight at the last step (direct hit push)
+};
+
+struct RpgRuntime {
+    std::map<int,int> impulseSeen;        // client: rocket id -> RK serial already applied (a duplicate reliable message never pushes twice)
+    std::map<int,float> shotRate;         // host: owner -> seconds until the next accepted rocket request
+    int serial = 0;                       // host: RK serial
+    int blasts = 0, launches = 0;         // diagnostics / tests
+    unsigned seed = 1;                    // tumble direction seed
+    float flash = 0;                      // 0..1 white-out of a close blast
+    float ringing = 0;                    // seconds of reduced hearing feedback
+    Vec3 lastBlast;
 };
 
 struct Pickup {
@@ -561,6 +585,8 @@ class Game {
     friend int runPalaceHazardTests(Game&);
     friend int runPalaceHazardNetTests(Game&);
     friend int runCombatReactionTests(Game&);
+    friend int runRpgTests(Game&);
+    friend int runRpgNetTests(Game&);
     friend int runHandsTests(Game&);
     friend int runHuntTests(Game&);
     friend int runHuntGameTests(Game&);
@@ -743,6 +769,22 @@ private:
     void throwDetonate(Grenade& g,bool dud=false);
     void throwPresent(const Grenade& g,bool dud,float smokeAge=0);
     void updateGrenadesStep(float dt);
+    // ---- RPG launcher (rpg_game.cpp)
+    RpgRuntime rpgs;
+    void rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye);                 // trigger: spawns one rocket (solo / host) or requests it (client)
+    bool rpgStepRocket(Grenade& g, float dt, bool authority);                              // one flight step; true = the rocket ended this step
+    void rpgTrail(const Grenade& g, float dt);                                              // smoke + fire particles along the flight
+    void rpgBlast(Grenade& g, const Vec3& at);                                              // authority: damage + knockback + fx, exactly once
+    void rpgBlastFx(const Vec3& at, float radius, const Vec3& heading, bool local);       // visuals, camera shake, audio on any machine
+    void rpgLaunchLocal(const Vec3& impulse, const Vec3& blast);                           // push the local body (physics, not a teleport)
+    void rpgLaunchEnemy(Enemy& e, const rpg::Impulse& imp, const Vec3& blast);
+    void rpgUpdateLocal(float dt, bool grounded);                                          // tumble / recovery bookkeeping of the local body
+    bool rpgMoveLaunched(float dt, float hull, float radius);                              // launched player integration (collision, bounce, landing)
+    void rpgUpdateEnemyFlight(Enemy& e, float dt);
+    bool rpgRead(int sender, const std::string& line);                                      // "RK" impulse from the host
+    void rpgDrawRockets();
+    void rpgDrawHud();
+    float rpgNextSeed();
     void drawNetDiagnostics();
     ExtractionState ex;
     ExAmmoState exAmmo;

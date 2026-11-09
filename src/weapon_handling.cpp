@@ -11,6 +11,7 @@ using Tune=HandlingTune;
 using Geo=HandlingGeometry;
 const float KATANA_LEFT_Z=.062f, KATANA_RIGHT_Z=-.112f;
 const RightSock& rightSock(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 shares the M320 launcher handling
     static RightSock t[WEAPON_COUNT];
     static bool init = false;
     if (!init) {
@@ -53,6 +54,7 @@ const HandSock& leftSock(int w) {
 }
 
 Tune tuneFor(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 shares the M320 launcher handling
     // ADS positions put the sight line on the view axis: x = 0, y = -(sight height * scale), z = eye relief - sight z * scale
     //   M4  3x ocular centre y 0.150, rear lens z -0.362        G22 top of front/rear sight y 0.0715, rear sight z -0.150
     //   M134 reflex axis y 0.225, rear window z -0.330              M24 scope axis y 0.125, ocular z -0.325
@@ -87,6 +89,7 @@ Tune tuneFor(int w) {
 }
 
 const Geo& geoFor(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 shares the M320 launcher handling
     static Geo g[WEAPON_COUNT];
     static bool init = false;
     if (!init) {
@@ -282,6 +285,7 @@ Mat4 handlingFitRoot(const Mat4& root,const Mat4& right,const Mat4& left,float w
 }
 
 const WeaponHandlingProfile& weaponHandling(int weapon) {
+    if (weapon == W_RPG) weapon = 6;   // RPG-7 shares the M320 launcher handling
     static const std::array<WeaponHandlingProfile,WEAPON_COUNT> table=[] {
         std::array<WeaponHandlingProfile,WEAPON_COUNT> out{};
         const Vec3 trigger[WEAPON_COUNT]={

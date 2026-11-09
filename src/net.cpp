@@ -1141,6 +1141,11 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
+    if(line[0]=='R' && line[1]=='K' && line[2]==' ') {   // RPG knockback impulse: host -> one client only
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=200&&evThrowable.size()<256)evThrowable.push_back({0,line});
+        return;
+    }
     if(line[0]=='T' && line[1] && line[2]==' ' && strchr("YRSDFOJBXKPQU",line[1])) {
         NetPlayer* sender=m_role==NET_HOST?findByAddr(from):nullptr;
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
