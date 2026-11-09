@@ -1007,15 +1007,6 @@ private:
     void dshkDraw();                          // world pass: tripod, receiver, barrel, ammo box
     bool pvpPickupVitals(int id,int type,float armor);
     void pvpWorldRequests();
-    // DShK 38 emplacement gadget (dshk.cpp): the player is pinned behind a dropped gun for a fixed time.
-    struct DshkState { bool on=false; float t=0, yaw=0, flash=0, kick=0; Vec3 pos; int charges=0; } dshk;
-    bool dshkAvailable() const;               // solo / co-op only: PvP validates hits against the shooter's own weapon
-    void dshkReset();                         // new run / respawn: dismount and refill charges
-    bool dshkDeploy();                        // G with the DSHK gadget selected
-    void dshkDismount(bool announce);
-    bool dshkTick(float dt);                  // owns the weapon slot while mounted; true = skip normal weapon handling
-    void dshkClampLook();                     // traverse / elevation limits (updatePlayer)
-    void dshkDraw();                          // world pass: tripod, receiver, barrel, ammo box
     int sentryCharges=0;                      // GT_SENTRY gadget: refilled to SENTRY_GADGET_CHARGES on every PvP spawn
     int pvpDroneCharges=0,pvpDroneRequest=0,pvpDronePending=0,pvpDroneEventSeq=0,pvpDroneScanEvent=0;
     float pvpDroneLaunchT=0,pvpDroneScanUntil=0,pvpDroneExposedUntil=0;

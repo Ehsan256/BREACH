@@ -26,10 +26,13 @@ int runDshkTests(Game&) {
         g.clearGameplayInput();
     };
     auto target = [&](Vec3 at) { Enemy e; e.pos = at; e.passive = true; e.health = e.maxHealth = 1.0e6f; e.scale = 1; g.enemies.push_back(e); };
-    auto inGadgets = [&]() { bool f = false; for (int i = 0; i < g.gadgetSlots(); i++) f |= g.gadgetSlot(i) == GT_DSHK; return f; };
+    auto inGadgets = [&]() { bool f = false; for (int i = 0; i < g.gadgetPoolSize(); i++) f |= g.gadgetPoolSlot(i) == GT_DSHK; return f; };
 
     fresh();
     check(inGadgets(), "the DSHK 38 is in the gadget inventory");
+    { int pool = -1; for (int i = 0; i < g.gadgetPoolSize(); i++) if (g.gadgetPoolSlot(i) == GT_DSHK) pool = i;
+      const int saved = g.gadgetKit[0]; g.gadgetKit[0] = pool;
+      check(pool >= 0 && g.gadgetSlot(0) == GT_DSHK, "the DSHK 38 can be picked into the three-gadget kit"); g.gadgetKit[0] = saved; }
     check(g.grenadeCount(GT_DSHK) == dshk::CHARGES, "a fresh run carries the full set of deployments");
     check(std::string(grenadeName(GT_DSHK)) == "DSHK 38", "the gadget is named DSHK 38");
 
