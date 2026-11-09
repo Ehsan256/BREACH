@@ -4,6 +4,7 @@
 #include "models.h"
 #include "extraction_assets.h"
 #include "gfx_perf.h"
+#include "dshk.h"
 #include "level_kit.h"
 #include "pvp_visibility.h"
 float weatherWet(int mapIdx, int quality);
@@ -278,7 +279,7 @@ void Game::render() {
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
     if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) {
-        if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else drawViewmodel(proj);
+        if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on)drawViewmodel(proj);
     }
     gfxperf::passEnd(GP_VM);
 
@@ -553,6 +554,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         cubeMesh.draw();
     }
 
+    dshkDraw();             // dshk.cpp: the emplaced DShK 38 while the player is on it
     modesDrawWorld();       // modes_glue.cpp: dog tags, crates, sentries, bomb, hardpoint pillars (no-op without a PvP match)
 
     // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
@@ -1045,6 +1047,15 @@ void Game::drawHUD(const Mat4& vp) {
                          std::string(empty ? "RELOAD  [" : "LOW AMMO  -  RELOAD  [") + keyName(g_set.key[ACT_RELOAD]) + "]");
         else if (!empty)
             hud.centered(fontSmall, cx, cy + 66.0f * ui, 0.55f * ui, Vec4(1.0f, 0.72f, 0.18f, blink), "LOW AMMO");
+    }
+
+    if (dshk.on) {      // DShK 38: time left on the gun
+        const float bw = 260.0f * ui, bh = 8.0f * ui, bx = cx - bw * 0.5f, by = H * 0.80f;
+        const float left = clampf(dshk.t / dshk::SECONDS, 0.0f, 1.0f);
+        const Vec4 tc = dshk.t < 8.0f ? Vec4(C_RED.x, C_RED.y, C_RED.z, std::fmod(gameTime, 0.5f) < 0.3f ? 1.0f : 0.5f) : C_ACCENT;
+        hud.rect(bx, by, bw, bh, Vec4(0, 0, 0, 0.6f));
+        hud.rect(bx, by, bw * left, bh, tc);
+        hud.centered(fontSmall, cx, by - 22.0f * ui, 0.52f * ui, C_WHITE, "DSHK 38   " + num((int)std::ceil(dshk.t)) + "S   INFINITE AMMO   [" + keyName(g_set.key[ACT_GRENADE]) + "] LEAVE");
     }
 
     // crosshair

@@ -1,6 +1,7 @@
 #include "game.h"
 #include "models.h"
 #include "armory_game.h"
+#include "dshk.h"
 
 #include <cmath>
 #include <cstdio>
@@ -16,6 +17,7 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    dshkReset();
     thermalEnabled=false;
     deployFade = 0;
     armoryMelee = 0;
@@ -479,6 +481,18 @@ void Game::updatePlayer(float dt) {
 
     mouseDX = mouseDY = 0;
 
+    if (dshk.on) {      // pinned behind the DShK 38: look within the traverse arc, no movement
+        dshkClampLook();
+        player.vel = Vec3(0, 0, 0);
+        player.sprinting = player.walking = false;
+        player.crouched = true;
+        player.eyeTarget = dshk::EYE; player.eyeV = 0;
+        player.eye += (dshk::EYE - player.eye) * std::min(1.0f, dt * 12.0f);
+        player.camBob = player.bobAmt = 0;
+        updateHealthRegen(dt);
+        return;
+    }
+
     const float PR = 0.36f;                                  // player collision radius
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
     bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
@@ -834,11 +848,13 @@ void Game::updateWeapons(float dt) {
     if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
-    player.recoilPitch *= std::exp(-dt * 9.0f);
-    player.recoilYaw *= std::exp(-dt * 9.0f);
+    const float recoilRecovery = dshk.on ? dshk::RECOVERY : 9.0f;     // the emplacement kick lingers
+    player.recoilPitch *= std::exp(-dt * recoilRecovery);
+    player.recoilYaw *= std::exp(-dt * recoilRecovery);
     vmKick *= std::exp(-dt * 13.0f);
     if (vmKick < 0.001f) vmKick = 0;
 
+    if (dshkTick(dt)) return;                // mounted on the DShK 38: it owns the trigger, weapon switching and gadgets are suspended
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
@@ -967,9 +983,10 @@ void Game::tryFire() {
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
     const int shotWeapon=curWeapon;
     WeaponState& w = weapons[curWeapon];
-    const WeaponDef def = armoryWeaponDef(w, curWeapon);
+    const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
+    const WeaponDef def = mounted ? dshkWeaponDef() : armoryWeaponDef(w, curWeapon);
 
-    if (w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
+    if (!mounted && w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
         audio.play(SND_EMPTY, 0.55f);
         w.cooldown = 0.25f;
         if (w.reserve > 0 && g_set.autoReload) startReload();
@@ -978,7 +995,7 @@ void Game::tryFire() {
 
     if(huntOn())huntShotIntent();
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    const float spread = weaponShotSpread(w, curWeapon, adsT, adsCurve(adsT), hspeed, player.bobAmt, bloom);
+    const float spread = mounted ? dshk::SPREAD : weaponShotSpread(w, curWeapon, adsT, adsCurve(adsT), hspeed, player.bobAmt, bloom);
 
     Vec3 ro = cameraPos();
     Vec3 f = cameraForward();
@@ -990,12 +1007,14 @@ void Game::tryFire() {
         return normalize(f + r * (std::cos(ang) * rad) + u * (std::sin(ang) * rad));
     };
 
-    const bool supp = curWeapon == W_SPECTRE || (w.suppressor && weaponCanSuppress(curWeapon));
-    alertEnemies(ro, (curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : 1.0f) * weaponNoiseMul(w, curWeapon));
+    const bool supp = !mounted && (curWeapon == W_SPECTRE || (w.suppressor && weaponCanSuppress(curWeapon)));
+    alertEnemies(ro, (mounted ? 120.0f : curWeapon == 3 ? 70.0f : (def.kind == 2 ? 85.0f : (def.pellets > 1 ? 62.0f : 52.0f))) * (curWeapon == W_SPECTRE ? 0.20f : 1.0f) * weaponNoiseMul(w, curWeapon));
 
     // flash + tracer start at the real muzzle (viewmodel matrix); the bullets themselves are traced from the camera centre
     Vec3 muzzle, mdir = f;
-    if (vm.poseValid) {
+    if (mounted) {
+        muzzle = ro + f * 1.9f - u * 0.20f;           // end of the DShK barrel, just below the sight line
+    } else if (vm.poseValid) {
         muzzle = vmToWorld(vm.muzzleV);
         mdir = normalize(vmDirToWorld(vm.model.transformDir(Vec3(0, 0, -1))));
     } else if (adsT > 0.5f) {
@@ -1103,12 +1122,12 @@ void Game::tryFire() {
             const bool zombieHit = enemies[ei].zombie || enemies[ei].type == ET_BOSS;     // the boss takes damage exactly like any other zombie
             float hitDmg = def.damage * weaponPartMul(def, mult) * falloff(et);            // head / limb scaling is per weapon (game.h table)
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
-            const bool heavyShot = curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
+            const bool heavyShot = mounted || curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
             float shotDmg = zbal::capBodyShot(hitDmg * gunDamageMul(), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
             damageEnemy(enemies[ei], shotDmg, isHead, end, false, shotWeapon);
             hfx.nextLimb = false;
-            if (curWeapon == 5 && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
+            if (!mounted && curWeapon == 5 && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
                 splashDone = true;
                 int crowd = 0;
                 for (auto& o : enemies) if (o.alive && length(o.pos - end) < 6.0f) crowd++;
@@ -1201,8 +1220,8 @@ void Game::tryFire() {
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
-    w.mag--;
-    w.cooldown = 60.0f / (def.rpm * upgRpmMul(curWeapon));
+    if (!mounted) w.mag--;
+    w.cooldown = 60.0f / (def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil * upgRecoilMul(curWeapon));
@@ -1212,17 +1231,17 @@ void Game::tryFire() {
         if (recoilIdleT >= RECOIL_RESET_T) recoilShot = 0;
         recoilPatternStep(curWeapon, recoilShot, pm, ym);
         float k = kick * lerpf(1.0f, RECOIL_ADS_MUL, adsCurve(adsT));
-        player.recoilPitch += k * pm;
-        player.recoilYaw += k * ym;
+        if (mounted) { player.recoilPitch += dshk::KICK; player.recoilYaw += rndRange(-dshk::KICK_YAW, dshk::KICK_YAW); dshk.kick = 1.0f; }
+        else { player.recoilPitch += k * pm; player.recoilYaw += k * ym; }
         recoilShot++;
         recoilIdleT = 0.0f;
     }
-    player.shake = std::min(1.0f, player.shake + (def.kind == 2 ? 0.20f : (def.pellets > 1 ? 0.12f : 0.045f)));
+    player.shake = std::min(1.0f, player.shake + (mounted ? dshk::SHAKE : def.kind == 2 ? 0.20f : (def.pellets > 1 ? 0.12f : 0.045f)));
 
     {   // B23: per-weapon ejection (weapon_logic.cpp). Most guns throw the case as they fire; the bolt gun on the bolt cycle,
         // the pump on the rack, the launcher when the breech opens (those are driven from viewmodel.cpp).
         const EjectProfile ep = weaponEjectProfile(curWeapon);
-        if (ep.when == EJ_ON_FIRE) {
+        if (!mounted && ep.when == EJ_ON_FIRE) {
             Vec3 casPos = ro + f * 0.32f + r * 0.20f - u * 0.05f, gr = r, gu = u;
             if (vm.poseValid) {      // eject from the weapon's ejection port, relative to the gun's own axes
                 casPos = vmToWorld(vm.ejectV);
@@ -1233,7 +1252,7 @@ void Game::tryFire() {
             spawnCasing(casPos, gr * (ep.right * rndRange(0.7f, 1.3f)) + gu * (ep.up * rndRange(0.6f, 1.4f)) + (gf * ep.fwd + f * rndRange(-0.3f, 0.4f)) + player.vel * 0.5f, curWeapon);
         }
         if (curWeapon == 3 || curWeapon==W_KAR98) vm.pumpSnd1 = vm.pumpSnd2 = false;     // the bolt cycle that follows plays its own case eject + sounds
-        bloom = bloomAfterShot(curWeapon, bloom);                   // B7
+        if (!mounted) bloom = bloomAfterShot(curWeapon, bloom);                   // B7
     }
 
     // a suppressed shot is much quieter and a little duller / higher (a different "report": no crack, just the action and a hiss)
@@ -1241,7 +1260,11 @@ void Game::tryFire() {
         if (supp) audio.play(id, vol * 0.40f, pan, pitch * 1.22f);
         else audio.play(id, vol, pan, pitch);
     };
-    switch (curWeapon) {
+    if (mounted) {                                               // .50 class report: deep crack plus a heavy thump
+        audio.play(SND_RIFLE, 1.0f, 0.0f, 0.50f);
+        audio.play(SND_SHOTGUN, 0.60f, 0.0f, 0.55f);
+        audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.55f);
+    } else switch (curWeapon) {
         case W_GARAND: shot(SND_RIFLE,.9f,.04f,.83f);if(w.mag==0)audio.play(SND_IMPACT_METAL,.6f,0,1.7f);break;
         case W_KAR98: shot(SND_RIFLE,1.f,.04f,.70f);break;
         case W_THOMPSON: shot(SND_SMG,.82f,.04f,.8f);break;
@@ -1277,6 +1300,7 @@ int Game::grenadeCount(int type) const {
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
+    if(type==GT_DSHK)return dshkAvailable()?dshk.charges:0;
     if(type==GT_ANTIAIR)return antiAirAvailable()?antiAirCount():0;
     if(type==GT_AIR)return airAvailable()?air.charges:0;
     if(type==GT_GUNSHIP){
@@ -1306,6 +1330,7 @@ void Game::throwGrenade() {
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
     if(type==GT_ANTIAIR){cooking=false;cookT=0;antiAirToggle();return;}
     if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
+    if(type==GT_DSHK){cooking=false;cookT=0;if(dshk.on)dshkDismount(true);else dshkDeploy();return;}
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     const int caller=net.active()?net.myId():pvpOn()?pvpLocalId():1;
@@ -1353,7 +1378,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR)return 0;
+    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_DSHK)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;

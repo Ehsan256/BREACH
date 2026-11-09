@@ -951,6 +951,15 @@ private:
     bool pvpReadVitals(const char* line);
     void pvpTickVitals(float dt);
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
+    // DShK 38 emplacement gadget (dshk.cpp): the player is pinned behind a dropped gun for a fixed time.
+    struct DshkState { bool on=false; float t=0, yaw=0, flash=0, kick=0; Vec3 pos; int charges=0; } dshk;
+    bool dshkAvailable() const;               // solo / co-op only: PvP validates hits against the shooter's own weapon
+    void dshkReset();                         // new run / respawn: dismount and refill charges
+    bool dshkDeploy();                        // G with the DSHK gadget selected
+    void dshkDismount(bool announce);
+    bool dshkTick(float dt);                  // owns the weapon slot while mounted; true = skip normal weapon handling
+    void dshkClampLook();                     // traverse / elevation limits (updatePlayer)
+    void dshkDraw();                          // world pass: tripod, receiver, barrel, ammo box
     bool pvpPickupVitals(int id,int type,float armor);
     void pvpWorldRequests();
     int pvpDroneCharges=0,pvpDroneRequest=0,pvpDronePending=0,pvpDroneEventSeq=0,pvpDroneScanEvent=0;

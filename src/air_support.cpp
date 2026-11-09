@@ -88,12 +88,12 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetSlots() const {return huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?7:6;}
+int Game::gadgetSlots() const {return huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?7:7;}
 int Game::gadgetSlot(int slot) const {
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
     if(pvpEvolutionOn())return GT_DRONE;
     if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}
-    if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:GT_ANTIAIR;
+    if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:slot==5?GT_ANTIAIR:GT_DSHK;
     return clampInt(slot,0,GT_COUNT-1);
 }
 bool Game::airAvailable() const {return !huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}

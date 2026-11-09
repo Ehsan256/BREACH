@@ -785,6 +785,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--pvp-social-nettest")) return runPvpSocialNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--experience-test")) {extern int runPlayerExperienceTests(Game&);return runPlayerExperienceTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--ballistic-cover-test")) {extern int runBallisticCoverTests(Game&);return runBallisticCoverTests(*this)?1:0;}
+    if (cmdline && strstr(cmdline, "--dshk-test")) {extern int runDshkTests(Game&);return runDshkTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--katana-dash-test")) {extern int runKatanaDashTests(Game&);return runKatanaDashTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--pvp-drone-nettest")) return runPvpDroneNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--pvp-drone-test")) return runPvpDroneTests(*this) ? 1 : 0;

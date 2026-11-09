@@ -81,7 +81,7 @@ static bool readThrow(const std::string& line,int& epoch,Grenade& g,int& dud) {
        &g.pos.x,&g.pos.y,&g.pos.z,&g.vel.x,&g.vel.y,&g.vel.z,&g.fuse,&g.radius,&g.dmg,&g.selfDmg,&dud,&g.airLife)!=20)return false;
     g.impact=impact!=0;g.origin=g.pos;g.armDist=g.impact?LAUNCHER_ARM_DIST:0;
     return std::isfinite(g.pos.x+g.pos.y+g.pos.z+g.vel.x+g.vel.y+g.vel.z+g.fuse+g.radius+g.dmg+g.selfDmg)
-        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
+        && length(g.pos)<100000 && length(g.vel)<120 && g.type>=0 && g.type<GT_COUNT && g.type!=GT_DRONE && g.type!=GT_GUNSHIP && g.type!=GT_ANTIAIR && g.type!=GT_DSHK && g.airLife>=0 && g.airLife<=10000000 && g.radius>0 && g.radius<=10 && g.dmg>=0 && g.dmg<=1.e10f;
 }
 void Game::throwReset() {
     static int epoch=0;
