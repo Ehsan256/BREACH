@@ -1,0 +1,296 @@
+// Game glue for the in-match settings modal: bot roster management, match rule overrides and the quick match actions.
+// Everything here runs on the single-player / offline PvP simulation; LAN matches keep the host-owned rules (see msSettingsEditable).
+#include "game.h"
+#include "mapdef.h"
+#include <algorithm>
+#include <cmath>
+
+using namespace matchset;
+
+namespace {
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL; }
+void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
+    if (s.roundSeconds > 0) {
+        if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
+        else if (!fixedMapMode(mode) && mode != PVP_EVOLUTION && r.timeLimit[mode] > 0) r.timeLimit[mode] = (float)s.roundSeconds;
+    }
+    if (s.freezeSeconds >= 0 && mode == PVP_SND) r.sndFreeze = (float)s.freezeSeconds;
+}
+}
+
+void Game::msNotice(const std::string& text, bool good) { msUi.notice = text; msUi.noticeGood = good; msUi.noticeT = 4.0f; msUi.flash = .35f; }
+
+bool Game::msSettingsEditable(std::string* why) const {
+    if (net.active()) { if (why) *why = "LAN MATCH - THE HOST OWNS THE MATCH RULES"; return false; }
+    return true;
+}
+bool Game::msBotsAvailable(std::string* why) const {
+    if (net.active()) { if (why) *why = "OFFLINE MATCHES ONLY - LAN LOBBIES USE HUMAN PLAYERS"; return false; }
+    if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
+    if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
+    if (!pvpm.rules) return false;
+    return true;
+}
+int Game::msHumanCount() const { return 1; }
+int Game::msBotCount() const {
+    int n = 0;
+    for (const auto& b : botRoster) if (pvpm.find(b.id)) ++n;
+    return n;
+}
+bool Game::msRoundBased() const { return pvpOn() && pvpm.mode == PVP_SND; }
+bool Game::msHasTimeLimit() const {
+    if (!pvpOn() || !pvpm.rules) return false;
+    const int m = pvpm.mode;
+    return m == PVP_SND || (!fixedMapMode(m) && m != PVP_EVOLUTION && pvpm.rules->timeLimit[m] > 0);
+}
+
+const PvpRules* Game::msRulesFor(const PvpRules& base, int mode) {
+    if (net.active() || (matchApplied.roundSeconds <= 0 && matchApplied.freezeSeconds < 0)) return &base;
+    matchRules = base;
+    applyRuleOverrides(matchRules, matchApplied, mode);
+    return &matchRules;
+}
+
+void Game::msScopeReset() {
+    matchApplied = matchDraft = Config();
+    botRoster.clear(); botRosterCustom = false;
+    msUi = MatchUi();
+    msPendingLocalRespawn = false;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- bots
+int Game::msAddBot(int teamPick, int skill, std::string* why) {
+    auto refuse = [&](const char* text) { if (why) *why = text; return -1; };
+    std::string reason;
+    if (!msBotsAvailable(&reason)) return refuse(reason.c_str());
+    if (pvpm.over) return refuse("THE MATCH IS OVER");
+    if (msBotCount() >= botCap(matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS IN THE MATCH TAB");
+    // Only live roster slots count as used ids, so a removed bot's id and netId are free again.
+    std::vector<BotSlot> live;
+    for (const auto& b : botRoster) if (pvpm.find(b.id)) live.push_back(b);
+    botRoster = live;
+    const int id = nextBotId(botRoster);
+    if (id < 0) return refuse("NO FREE BOT SLOT");
+    int n[2] = { 0, 0 };
+    for (const auto& p : pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
+    BotSlot slot; slot.id = id; slot.skill = clampSkill(skill);
+    slot.team = pvpm.teamMode() ? pickTeam(teamPick, n[0], n[1], matchApplied.autoBalance, botRng) : 0;
+    pvpm.addPlayer(id, slot.team, "BOT " + std::to_string(id - BOT_ID_BASE + 1));
+    spawnPvpBot(slot);
+    if (!pvpm.find(id)) return refuse("NO SAFE SPAWN POINT AVAILABLE");
+    botRoster.push_back(slot);
+    botRosterCustom = true; pvpBotCount = (int)botRoster.size();
+    addFeed(pvpm.find(id)->name + " JOINED " + (pvpm.teamMode() ? pvpTeamName(slot.team, pvpm.mode) : "THE MATCH"), Vec3(.55f, .9f, .6f));
+    if (pvpm.teamMode() && matchApplied.autoBalance) msBalanceBots();
+    return id;
+}
+
+bool Game::msRemoveBot(int id) {
+    if (!msBotsAvailable()) return false;
+    auto* bot = pvpm.find(id);
+    auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
+    if (!bot || it == botRoster.end()) return false;
+    const std::string name = bot->name;
+    auto& ms = pvpm.ms;
+    // A leaving bot must not keep a bomb or an objective hostage.
+    if (ms.carrier == id) { ms.carrier = -1; ms.bombPos = bot->pos; }
+    if (ms.planter == id) { ms.planter = -1; ms.plantProg = 0; }
+    if (ms.defuser == id) { ms.defuser = -1; ms.defuseProg = 0; }
+    ms.setUse(id, false);
+    pvpm.removePlayer(id);
+    enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [&](const Enemy& e) { return e.pvpBotId == id; }), enemies.end());
+    pvpBotWeapons.erase(id);
+    botRoster.erase(it);
+    botRosterCustom = true; pvpBotCount = (int)botRoster.size();
+    addFeed(name + " REMOVED", Vec3(.95f, .62f, .24f));
+    if (pvpm.teamMode() && matchApplied.autoBalance) msBalanceBots();
+    return true;
+}
+
+int Game::msRemoveAllBots() {
+    if (!msBotsAvailable()) return 0;
+    std::vector<int> ids;
+    for (const auto& b : botRoster) ids.push_back(b.id);
+    const bool balance = matchApplied.autoBalance;
+    matchApplied.autoBalance = false;   // do not shuffle bots we are about to remove
+    int removed = 0;
+    for (int id : ids) if (msRemoveBot(id)) ++removed;
+    matchApplied.autoBalance = balance;
+    return removed;
+}
+
+bool Game::msSetBotTeam(int id, int team) {
+    if (!msBotsAvailable() || !pvpm.teamMode()) return false;
+    auto* bot = pvpm.find(id);
+    auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
+    if (!bot || it == botRoster.end()) return false;
+    team = team ? 1 : 0;
+    if (bot->team == team) return true;
+    auto& ms = pvpm.ms;
+    if (ms.carrier == id) { ms.carrier = -1; ms.bombPos = bot->pos; }
+    if (ms.planter == id) { ms.planter = -1; ms.plantProg = 0; }
+    if (ms.defuser == id) { ms.defuser = -1; ms.defuseProg = 0; }
+    pvpm.castleRelease(id);
+    bot->team = team; it->team = team;
+    botRosterCustom = true;
+    for (auto& e : enemies) if (e.pvpBotId == id && worldWarOn()) {
+        const int idx = id - BOT_ID_BASE;
+        e.worldWarFaction = team; e.operatorWeapon = worldWarWeapon(team, idx % 3);
+        auto& w = pvpBotWeapons[id]; w = WeaponState(); w.mag = WEAPONS[e.operatorWeapon].magSize; w.reserve = 1000;
+    }
+    // A living bot restarts its life at the new team's spawn (updatePvpBots notices the new life and moves the body).
+    if (bot->alive && !pvpm.over) pvpm.spawnNow(id, [this](const Vec3& a, const Vec3& b) { return lineOfSight(a, b); });
+    return true;
+}
+
+int Game::msBalanceBots() {
+    if (!msBotsAvailable() || !pvpm.teamMode()) return 0;
+    int moved = 0;
+    for (int guard = 0; guard < PLAYERS_MAX; guard++) {
+        int n[2] = { 0, 0 };
+        for (const auto& p : pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
+        const int donor = balanceDonor(n[0], n[1]);
+        if (donor < 0) break;
+        int pick = -1; bool pickDead = false;
+        for (const auto& b : botRoster) {                       // prefer a dead bot (no visible teleport), then the newest one
+            const auto* p = pvpm.find(b.id);
+            if (!p || (p->team ? 1 : 0) != donor) continue;
+            const bool dead = !p->alive;
+            if (pick < 0 || (dead && !pickDead) || (dead == pickDead && b.id > pick)) { pick = b.id; pickDead = dead; }
+        }
+        if (pick < 0) break;                                    // only humans left on the heavy side
+        if (!msSetBotTeam(pick, 1 - donor)) break;
+        ++moved;
+    }
+    if (moved) addFeed("TEAMS BALANCED (" + std::to_string(moved) + " BOT" + (moved > 1 ? "S" : "") + " MOVED)", Vec3(.45f, .82f, 1.f));
+    return moved;
+}
+
+bool Game::msSwitchLocalTeam() {
+    if (!pvpOn() || net.active() || huntOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch) return false;
+    auto* me = pvpm.find(pvpLocalId());
+    if (!me) return false;
+    const int team = me->team ? 0 : 1;
+    auto& ms = pvpm.ms;
+    if (ms.carrier == me->id) { ms.carrier = -1; ms.bombPos = me->pos; }
+    pvpm.castleRelease(me->id);
+    me->team = team;
+    net.setPreferredTeam(team);
+    msPendingLocalRespawn = true;    // pvpUpdate re-spawns the player at the new side once the game resumes
+    if (matchApplied.autoBalance) msBalanceBots();
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- settings
+void Game::msApplyDraft() {
+    std::string why;
+    if (!msSettingsEditable(&why)) { msNotice(why, false); return; }
+    Config d = matchDraft; d.clamp();
+    const Config old = matchApplied;
+    if (d == old) { msNotice("NO CHANGES TO APPLY", false); return; }
+    matchApplied = d; matchDraft = d;
+    if (pvpOn()) {
+        pvpm.friendlyFire = d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
+        // Round / freeze overrides: rebuild the per-match rules copy and shift the running clock by the difference.
+        const PvpRules* base = (pvpm.rules == &matchRules) ? pvpRulesForMap(mapIndex) : pvpm.rules;
+        if (base && !huntOn() && (d.roundSeconds != old.roundSeconds || d.freezeSeconds != old.freezeSeconds)) {
+            const int mode = pvpm.mode;
+            const float before = mode == PVP_SND ? pvpm.rules->sndRound : pvpm.rules->timeLimit[mode];
+            const PvpRules* use = msRulesFor(*base, mode);
+            pvpm.rules = use;
+            const float after = mode == PVP_SND ? use->sndRound : use->timeLimit[mode];
+            if (mode == PVP_SND) { if (pvpm.ms.roundLive) pvpm.ms.roundLeft = std::max(5.f, pvpm.ms.roundLeft + (after - before)); }
+            else if (before > 0 && after > 0) pvpm.timeLeft = std::max(1.f, pvpm.timeLeft + (after - before));
+        }
+        if (d.maxPlayers != old.maxPlayers) {
+            while (msBotCount() > botCap(d.maxPlayers, msHumanCount()) && !botRoster.empty()) {
+                // drop the newest bot first
+                int newest = botRoster.front().id;
+                for (const auto& b : botRoster) newest = std::max(newest, b.id);
+                if (!msRemoveBot(newest)) break;
+            }
+        }
+        if (d.autoBalance && !old.autoBalance && pvpm.teamMode()) msBalanceBots();
+    }
+    std::string changes;
+    auto note = [&](const char* name) { if (!changes.empty()) changes += ", "; changes += name; };
+    if (d.maxPlayers != old.maxPlayers) note("MAX PLAYERS");
+    if (d.roundSeconds != old.roundSeconds) note("ROUND TIME");
+    if (d.freezeSeconds != old.freezeSeconds) note("FREEZE TIME");
+    if (d.friendlyFire != old.friendlyFire) note(d.friendlyFire ? "FRIENDLY FIRE ON" : "FRIENDLY FIRE OFF");
+    if (d.infiniteAmmo != old.infiniteAmmo) note(d.infiniteAmmo ? "INFINITE AMMO ON" : "INFINITE AMMO OFF");
+    if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
+    if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");
+    if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");
+    if (d.cheats != old.cheats) note(d.cheats ? "CHEATS ON" : "CHEATS OFF");
+    if (d.godActive() != old.godActive()) note(d.godActive() ? "GOD MODE ON" : "GOD MODE OFF");
+    msNotice("APPLIED: " + changes, true);
+    addFeed("MATCH SETTINGS UPDATED", Vec3(.95f, .62f, .24f));
+}
+void Game::msResetDraft() {
+    matchDraft = Config();
+    msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- actions
+bool Game::msRestartMatch() {
+    if (net.active()) return false;
+    msUi.open = false;
+    if (pvpOn()) {
+        const int mode = pvpm.mode;
+        if (!pvpLaunchRematch((int)mapIndex, mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
+        return true;
+    }
+    state = ST_PLAY;
+    deploy();
+    return true;
+}
+
+bool Game::msRestartRound() {
+    if (!msRoundBased() || pvpm.over || net.active()) return false;
+    auto& ms = pvpm.ms;
+    // Same path as a finished round without a result: the intermission timer expires next tick, sndStartRound re-deals everybody.
+    ms.roundLive = false; ms.interLeft = 0.02f; ms.planted = false; ms.bombLeft = 0;
+    ms.plantProg = ms.defuseProg = 0; ms.planter = ms.defuser = -1; ms.carrier = -1;
+    return true;
+}
+
+bool Game::msEndMatch() {
+    if (!pvpOn() || huntOn() || net.active() || pvpm.over) return false;
+    pvpm.forceEnd();
+    msUi.open = false;
+    state = ST_PLAY; captureMouse(true); clearGameplayInput();   // the end-of-match card takes over from here
+    return true;
+}
+
+bool Game::msChangeMap(int map) {
+    if (net.active() || map < 0 || map >= mapDefCount()) return false;
+    msUi.open = false;
+    if (pvpOn()) {
+        if (!pvpLaunchRematch(map, pvpm.mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
+        return true;
+    }
+    mapIndex = (MapId)map;
+    state = ST_PLAY;
+    deploy();
+    return true;
+}
+
+bool Game::msChangeMode(int pvpMode, int pveMode) {
+    if (net.active()) return false;
+    msUi.open = false;
+    if (pvpMode >= 0) {
+        if (pvpOn()) {
+            if (!pvpLaunchRematch((int)mapIndex, pvpMode, {})) { state = ST_PLAY; captureMouse(true); return false; }
+            pvpSel = pvpMode;
+            return true;
+        }
+        gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
+        state = ST_PLAY; deploy();
+        return true;
+    }
+    if (pvpOn()) { pvpStop(); }
+    gameMode = (GameMode)pveMode; hostilesEnabled = true;
+    state = ST_PLAY; deploy();
+    return true;
+}

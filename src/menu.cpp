@@ -203,6 +203,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
     }
     if (pauseCtx) {
         add(RID_RESUME, "RESUME", "", KIND_BUTTON);
+        add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? "TEAMS (LAN: HOST OWNS RULES)" : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
         add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
         add(RID_ARSENAL, "ARMORY", "CHANGES APPLY AT NEXT SPAWN", KIND_BUTTON);
         add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
@@ -243,12 +244,12 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)));
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
-                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":loadout->name,KIND_BUTTON);
-            else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
+                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
+            else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
@@ -260,17 +261,17 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_HUNTCLASS,"SURVIVOR CLASS",huntClassName(hunt.localClass),KIND_CHOICE);
             add(RID_MAP, "MAP", mapDisplayName((int)mapIndex), KIND_CHOICE,0,gameMode!=MODE_EXTRACTION && !(gameMode==MODE_DEATHMATCH && (pvpSel==PVP_CASTEL||pvpSel==PVP_TRAIN)));
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex)) add(RID_PVPMODE, "PVP MODE", PVP_MODE_NAMES[clampInt(pvpSel, 0, PVP_COUNT - 1)], KIND_CHOICE);
-            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
+            if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_EVOLUTION && pvpSel!=PVP_KNIVES && pvpSel!=PVP_WW2&&pvpSel!=PVP_HUNT) add(RID_PERK, "PERK", PERK_NAMES[clampInt(perk, 0, PERK_COUNT - 1)], KIND_CHOICE);
             if (gameMode==MODE_DEATHMATCH && pvpRulesForMap(mapIndex) && pvpSel!=PVP_HUNT&&!net.active() && netChoice==0) add(RID_BOTS,"OFFLINE BOTS",std::to_string(pvpBotCount),KIND_CHOICE);
             if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)add(RID_WEAPON,"LOADOUT","FIXED BY HUNTER / SURVIVOR CLASS",KIND_CHOICE,0,false);
             else if (const auto* loadout=armory::activeLoadout(prog::g_prof.inventory))
-                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":loadout->name,KIND_BUTTON);
-            else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2)));
+                add(RID_ARSENAL,"ARMORY LOADOUT",gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"WWII USES FACTION ARSENAL":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION USES LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"KNIVES ONLY - NO FIREARMS":loadout->name,KIND_BUTTON);
+            else add(RID_WEAPON, "START WEAPON", gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2?"FACTION ARSENAL (1 / 2 / 3)":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_EVOLUTION?"EVOLUTION LADDER":gameMode==MODE_DEATHMATCH&&pvpSel==PVP_KNIVES?"THROWING KNIVES ONLY":(startWeapon >= 0 ? std::string(WEAPONS[startWeapon].name) : std::string("RANDOM")), KIND_CHOICE,0,!(gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_EVOLUTION||pvpSel==PVP_WW2||pvpSel==PVP_KNIVES)));
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             const bool castelSetup=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_CASTEL||pvpSel==PVP_HUNT||pvpSel==PVP_TRAIN);
             add(RID_LANMODE, "LAN MODE", castelSetup||netMode!=0?"PVP VS PLAYERS":"CO-OP VS BOTS", KIND_CHOICE,0,gameMode!=MODE_EXTRACTION&&!castelSetup);
             if(netMode!=0 && gameMode!=MODE_ZOMBIE && gameMode!=MODE_EXTRACTION&&!(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT)) {
-                bool individual=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_FFA||pvpSel==PVP_EVOLUTION);
+                bool individual=gameMode==MODE_DEATHMATCH&&(pvpSel==PVP_FFA||pvpSel==PVP_EVOLUTION||pvpSel==PVP_KNIVES);
                 add(RID_TEAM,"YOUR TEAM",individual?"INDIVIDUAL MODE":pvpTeamName(net.preferredTeam()==1?1:0,pvpSel),KIND_CHOICE,0,!individual);
             }
             add(RID_LOBBYNAME, "LOBBY NAME", (lobbyName.empty() && !lobbyNameSel ? lobbyDefaultName(playerName) : lobbyName) + (lobbyNameSel && ((int)(gameTime * 2.0f) % 2) ? "_" : ""), KIND_TEXT, 0, netChoice == 1);
@@ -398,7 +399,7 @@ void Game::menuAdjust(int id, int dir) {
             break;
         case RID_HUNTCLASS:hunt.localClass=(hunt.localClass+dir+HUNT_CLASS_COUNT)%HUNT_CLASS_COUNT;break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
-        case RID_BOTS:pvpBotCount=(pvpBotCount+dir+8)%8;break;
+        case RID_BOTS:pvpBotCount=(pvpBotCount+dir+8)%8;botRosterCustom=false;break;
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
@@ -486,7 +487,7 @@ void Game::menuActivate(int id) {
         return;
     }
     if (id == RID_CONFIRM_NO) {
-        int c = mu.confirm; mu.confirm = 0; mu.row = c == RID_RESTART ? 1 : (c == RID_TOMENU ? 4 : 5); mu.pageT = 0; mu.selY = -1;
+        int c = mu.confirm; mu.confirm = 0; mu.row = c == RID_RESTART ? 2 : (c == RID_TOMENU ? 5 : 6); mu.pageT = 0; mu.selY = -1;
         menuNoticeT = 0.0f;
         snd(SND_UI_CLICK, 0.5f);
         return;
@@ -586,7 +587,7 @@ void Game::menuActivate(int id) {
             break;
         case RID_BACK:
             if (g_setDirty) settingsSave();
-            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 3; mu.pageT = 0; mu.selY = -1; mu.capturing = false; }
+            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 4; mu.pageT = 0; mu.selY = -1; mu.capturing = false; }
             else {
                 if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
                 int target=mu.page==PG_MAPS?mu.mapReturn:mu.page==PG_MULTI?PG_NETWORK:
@@ -601,14 +602,18 @@ void Game::menuActivate(int id) {
             captureMouse(true);
             snd(SND_UI_CLICK, 0.5f);
             break;
+        case RID_MATCHSET:
+            matchModalOpen(false); snd(SND_UI_CLICK, 0.5f); break;
         case RID_RESTART:
-            if (!net.active()) {
+            if (!net.active() && pvpOn()) { msRestartMatch(); }
+            else if (!net.active()) {
                 state = ST_PLAY;
                 deploy();       // rebuilds the level, runs resetGame() and the mode setup, then captures the mouse
             }
             break;
         case RID_TOMENU:
             pvpStop();
+            msScopeReset();
             net.leave();
             resetGame();
             state = ST_MENU;
@@ -670,6 +675,7 @@ void Game::updatePause(float dt) {
 }
 
 void Game::menuFrame(float dt, bool pauseCtx) {
+    if (pauseCtx && matchModalVisible()) { matchModalFrame(dt); return; }
     if (armoryVisible()) { arsenalFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyFrame(dt); return; }
@@ -923,6 +929,7 @@ void Game::drawMenu() { menuDraw(false); }
 void Game::drawPause() { menuDraw(true); }
 
 void Game::menuDraw(bool pauseCtx) {
+    if (pauseCtx && matchModalVisible()) { matchModalDraw(); return; }
     if (armoryVisible()) { arsenalDraw(); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); return; }
     if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }
@@ -1073,6 +1080,11 @@ void Game::drawFps() {
 void Game::inputKey(int vk, bool down, bool repeat) {
     if (vk <= 0 || vk >= 256) return;
     // Keyboard and controller use one Escape state machine; Armory owns back/cancel before resume.
+    if (matchModalVisible() && vk==VK_ESCAPE) { if (down && !repeat) { keys[vk]=true; pressed[vk]=true; } return; }
+    if (vk==VK_F8 && down && !repeat && !net.active()) {
+        if (state==ST_PLAY && !(pvpOn() && pvpm.over) && !(gameMode==MODE_EXTRACTION && ex.result)) { matchModalOpen(true); return; }
+        if (matchModalVisible()) { matchModalClose(); return; }
+    }
     if (vk==VK_ESCAPE && down && !repeat) {
         if (armoryVisible()) { armoryBack(); return; }
         if (pvpOn() && pvpm.over) { keys[vk]=true; pressed[vk]=true; return; }

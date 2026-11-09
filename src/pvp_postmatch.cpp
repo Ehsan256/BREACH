@@ -10,7 +10,7 @@ bool available(int map,int mode,int current) {
     if(map<0||map>=mapDefCount())return false;
     if(mode==PVP_HUNT)return huntMapFor(map)!=nullptr;
     const auto* rules=pvpRulesForMap(map);
-    return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION)));
+    return (map==current||!mapDef(map).hidden)&&((rules&&rules->supports(mode))||(map==current&&(mode==PVP_TDM||mode==PVP_FFA||mode==PVP_EVOLUTION||mode==PVP_KNIVES)));
 }
 const NetLobbyPlayer* localEntry(const PvpPostMatch& post,int id) {
     for(const auto& p:post.lobby.p)if(p.id==id)return &p;

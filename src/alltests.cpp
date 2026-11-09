@@ -51,7 +51,8 @@ void scan(long from, const char* tag, int& pass, int& fail) {
 extern int runNativePolishTests(Game&);
 extern int runPlayerExperienceTests(Game&);
 extern int runArmoryIntegrationTests(Game&);
-static const int NSUITES = 35;
+extern int runMatchSettingsTests(Game&);
+static const int NSUITES = 36;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -61,7 +62,7 @@ int Game::runAllTests() {
     s[28]={"hunt-test",0,0,0};s[29]={"hunt-world-test",0,0,0};s[30]={"hands-test",0,0,0};
     s[31]={"air-fx-test",0,0,0};
     s[32]={"structure-test",0,0,0};
-    s[33]={"train-mode-test",0,0,0};s[34]={"train-map-test",0,0,0};
+    s[33]={"train-mode-test",0,0,0};s[34]={"train-map-test",0,0,0};s[35]={"matchsettings",0,0,0};
     for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
@@ -93,6 +94,7 @@ int Game::runAllTests() {
             case 32: s[i].rc=runPalaceStructureTests(*this);break;
             case 33: s[i].rc=runTrainModeTests()+runTrainGameTests(*this);break;
             case 34: s[i].rc=runTrainMapTests(*this);break;
+            case 35: s[i].rc=runMatchSettingsTests(*this);break;
             case 24: s[i].rc=runWoodenPalaceTests(*this);break;
             case 25: s[i].rc=runCastelTests(*this);break;
             case 26: s[i].rc=runPalaceHazardTests(*this);break;

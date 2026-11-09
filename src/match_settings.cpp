@@ -1,0 +1,65 @@
+#include "match_settings.h"
+#include <algorithm>
+#include <cstdlib>
+
+namespace matchset {
+
+const char* const SKILL_NAMES[SKILL_COUNT] = { "EASY", "NORMAL", "HARD", "EXPERT" };
+
+namespace {
+const int ROUND_PRESETS[] = { 0, 60, 90, 120, 180, 300, 420, 600, 900, 1200, 1800 };
+const int FREEZE_PRESETS[] = { -1, 0, 3, 5, 8, 10, 15, 20, 30 };
+template <size_t N> int nearest(const int (&a)[N], int v) {
+    int best = 0;
+    for (size_t i = 0; i < N; i++) if (std::abs(a[i] - v) < std::abs(a[best] - v)) best = (int)i;
+    return best;
+}
+}
+
+void Config::clamp() {
+    maxPlayers = std::max(PLAYERS_MIN, std::min(PLAYERS_MAX, maxPlayers));
+    roundSeconds = roundSeconds <= 0 ? 0 : ROUND_PRESETS[roundPresetIndex(roundSeconds)];
+    freezeSeconds = freezeSeconds < 0 ? -1 : FREEZE_PRESETS[freezePresetIndex(freezeSeconds)];
+    if (!cheats) godMode = false;
+}
+bool Config::operator==(const Config& o) const {
+    return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
+           infiniteAmmo == o.infiniteAmmo && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
+           allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode;
+}
+
+int roundPresetCount() { return (int)(sizeof(ROUND_PRESETS) / sizeof(int)); }
+int roundPresetValue(int i) { return ROUND_PRESETS[std::max(0, std::min(roundPresetCount() - 1, i))]; }
+int roundPresetIndex(int s) { return s <= 0 ? 0 : std::max(1, nearest(ROUND_PRESETS, s)); }
+int freezePresetCount() { return (int)(sizeof(FREEZE_PRESETS) / sizeof(int)); }
+int freezePresetValue(int i) { return FREEZE_PRESETS[std::max(0, std::min(freezePresetCount() - 1, i))]; }
+int freezePresetIndex(int s) { return s < 0 ? 0 : std::max(1, nearest(FREEZE_PRESETS, s)); }
+
+int nextBotId(const std::vector<BotSlot>& roster) {
+    for (int id = BOT_ID_BASE; id < BOT_ID_BASE + PLAYERS_MAX; id++) {
+        bool used = false;
+        for (const auto& b : roster) if (b.id == id) used = true;
+        if (!used) return id;
+    }
+    return -1;
+}
+int botCap(int maxPlayers, int humans) {
+    return std::max(0, std::min(maxPlayers, PLAYERS_MAX) - std::max(1, humans));
+}
+int pickTeam(int pick, int c0, int c1, bool autoBalance, unsigned& rng) {
+    if (autoBalance || (pick != PICK_A && pick != PICK_B)) {
+        if (c0 != c1) return c0 < c1 ? 0 : 1;
+        rng = rng * 1664525u + 1013904223u;
+        return (int)((rng >> 16) & 1u);
+    }
+    return pick == PICK_B ? 1 : 0;
+}
+int balanceDonor(int c0, int c1) {
+    if (c0 - c1 > 1) return 0;
+    if (c1 - c0 > 1) return 1;
+    return -1;
+}
+const char* skillName(int s) { return SKILL_NAMES[clampSkill(s)]; }
+int clampSkill(int s) { return std::max(0, std::min(SKILL_COUNT - 1, s)); }
+
+} // namespace matchset

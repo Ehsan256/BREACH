@@ -802,6 +802,7 @@ void Game::drawHudFx(const Mat4& vp) {
     // ---------------- C. emit text (one font at a time) ----------------
     for (auto& t : small) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
     for (auto& t : big) hud.text(*t.f, t.x, t.y, t.s, t.c, t.t);
+    hudKnifeDraw(vp);               // throwing knives: inventory plate, arc preview, hit X (throwing_knife.cpp)
     hudFxDrawGrenadeHud(vp);        // B10 cook bar + arc preview
     hudFxDrawFlash();               // B11 white-out on top of everything
     if (scopeHide) {         // give the queues back untouched (they keep ageing in hudFxUpdate)

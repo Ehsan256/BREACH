@@ -88,13 +88,92 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetSlots() const {return huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?7:7;}
-int Game::gadgetSlot(int slot) const {
+int Game::gadgetPoolSize() const {return huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?8:7;}
+int Game::gadgetPoolSlot(int slot) const {
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
     if(pvpEvolutionOn())return GT_DRONE;
     if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}
     if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:slot==5?GT_ANTIAIR:GT_DSHK;
     return clampInt(slot,0,GT_COUNT-1);
+}
+// Hunt and Evolution have fixed utility sets; every other mode carries a 3-gadget kit.
+bool Game::gadgetKitEditable() const {return !huntOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION&&gadgetPoolSize()>3;}
+int Game::gadgetSlots() const {return gadgetKitEditable()?3:gadgetPoolSize();}
+int Game::gadgetSlot(int slot) const {
+    if(!gadgetKitEditable())return gadgetPoolSlot(slot);
+    return gadgetPoolSlot(clampInt(gadgetKit[clampInt(slot,0,2)],0,gadgetPoolSize()-1));
+}
+
+void Game::gadgetPickOpenNow(){
+    gadgetPickOpen=true;
+    for(int i=0;i<16;i++)gadgetDraft[i]=false;
+    for(int s=0;s<3;s++)if(gadgetKit[s]>=0&&gadgetKit[s]<16)gadgetDraft[gadgetKit[s]]=true;
+}
+void Game::gadgetPickClose(bool commit){
+    if(commit){
+        int n=0,pick[3];
+        for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i]&&n<3)pick[n++]=i;
+        if(n==3){
+            for(int s=0;s<3;s++)gadgetKit[s]=pick[s];
+            bool held=false;for(int s=0;s<3;s++)if(gadgetSlot(s)==grenadeType)held=true;
+            if(!held)grenadeType=gadgetSlot(0);
+        }
+    }
+    gadgetPickOpen=false;
+}
+bool Game::gadgetPickUpdate(){
+    if(!gadgetKitEditable()){gadgetPickOpen=false;return false;}
+    if(actPressed(ACT_GRENADE_TYPE)){
+        if(gadgetPickOpen)gadgetPickClose(false);else gadgetPickOpenNow();
+        pressed[g_set.key[ACT_GRENADE_TYPE]]=false;
+        return true;
+    }
+    if(!gadgetPickOpen)return false;
+    int n=0;for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i])n++;
+    const bool ready=n==3&&player.deathTimer>RESPAWN_WAIT;
+    if(pressed[VK_RETURN]&&n==3){pressed[VK_RETURN]=false;gadgetPickClose(true);return !ready;}
+    if(clicked){
+        POINT pt;if(hwnd&&GetCursorPos(&pt)&&ScreenToClient(hwnd,&pt)){mu.mx=(float)pt.x;mu.my=(float)pt.y;}
+        const float W=(float)width,H=(float)height,ui=H/1080.f;
+        const int pool=gadgetPoolSize();
+        const float tw=250*ui,th=64*ui,gap=12*ui,x0=W*.5f-(tw*2+gap)*.5f,y0=H*.34f;
+        for(int i=0;i<pool&&i<16;i++){
+            const float x=x0+(i%2)*(tw+gap),y=y0+(i/2)*(th+gap);
+            if(mu.mx>=x&&mu.mx<=x+tw&&mu.my>=y&&mu.my<=y+th){
+                if(gadgetDraft[i])gadgetDraft[i]=false;else if(n<3)gadgetDraft[i]=true;
+                audio.play(SND_UI_HOVER,.35f);
+                return true;
+            }
+        }
+        const int rows=(pool+1)/2;
+        const float bx=W*.5f-130*ui,by=y0+rows*(th+gap)+10*ui,bw=260*ui,bh=54*ui;
+        if(n==3&&mu.mx>=bx&&mu.mx<=bx+bw&&mu.my>=by&&mu.my<=by+bh){gadgetPickClose(true);return !ready;}
+        return true;   // the modal swallows every other click: no accidental respawn
+    }
+    return true;
+}
+void Game::gadgetPickDraw(float W,float H){
+    const Vec4 C_WHITE(1,1,1,1),C_DIM(.62f,.66f,.66f,1),C_ACCENT(.98f,.78f,.32f,1);
+    if(!gadgetPickOpen)return;
+    const float ui=H/1080.f,cx=W*.5f;
+    int n=0;for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i])n++;
+    hud.rect(0,0,W,H,Vec4(0.01f,0.02f,0.02f,0.82f));
+    hud.centered(fontBig,cx,H*.15f,.9f*ui,C_WHITE,"CHOOSE 3 GADGETS");
+    hud.centered(fontSmall,cx,H*.25f,.5f*ui,C_DIM,"SELECTED "+std::to_string(n)+" / 3   -   LOCKED UNTIL YOU DIE AGAIN");
+    const int pool=gadgetPoolSize();
+    const float tw=250*ui,th=64*ui,gap=12*ui,x0=cx-(tw*2+gap)*.5f,y0=H*.34f;
+    for(int i=0;i<pool&&i<16;i++){
+        const float x=x0+(i%2)*(tw+gap),y=y0+(i/2)*(th+gap);
+        const bool on=gadgetDraft[i];
+        hud.rect(x,y,tw,th,on?Vec4(.30f,.22f,.06f,.95f):Vec4(.07f,.09f,.09f,.92f));
+        hud.rect(x,y+th-2*ui,tw,2*ui,on?Vec4(.98f,.78f,.32f,1):Vec4(.3f,.34f,.34f,.8f));
+        hud.centered(fontSmall,x+tw*.5f,y+th*.5f-6*ui,.56f*ui,on?C_ACCENT:C_WHITE,grenadeName(gadgetPoolSlot(i)));
+    }
+    const int rows=(pool+1)/2;
+    const float bx=cx-130*ui,by=y0+rows*(th+gap)+10*ui,bw=260*ui,bh=54*ui;
+    hud.rect(bx,by,bw,bh,n==3?Vec4(.18f,.45f,.22f,.95f):Vec4(.12f,.14f,.14f,.9f));
+    hud.centered(fontSmall,cx,by+bh*.5f-6*ui,.6f*ui,n==3?C_WHITE:C_DIM,player.deathTimer>RESPAWN_WAIT||pvpOn()?"CONFIRM & DEPLOY":"CONFIRM");
+    hud.centered(fontSmall,cx,by+bh+22*ui,.42f*ui,C_DIM,"CLICK TO TOGGLE   ENTER CONFIRM   Y CANCEL");
 }
 bool Game::airAvailable() const {return !huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
 bool Game::airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const {

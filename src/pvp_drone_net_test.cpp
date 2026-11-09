@@ -106,6 +106,28 @@ int runPvpDroneNetTests(Game&) {
     c.net.sendModeInput("MI D "+std::to_string(c.pvpm.epoch)+" "+std::to_string(c.pvpAppliedLife)+" "+std::to_string(c.pvpDroneRequest+1));drain(150);
     check("client input and a direct fourth request both fail with zero drones remaining",c.pvpDroneCharges==0&&!c.pvpDroneScanning()&&c.pvpDroneScanEvent==finalEvent&&h.pvpm.find(cid)&&h.pvpm.find(cid)->droneCharges==0);
 
+    {
+        // Kill resupply over the real wire: the scout has no drones left, so killing an enemy earns exactly one.
+        const auto* shooter=h.pvpm.find(cid);int enemyId=0;
+        for(int id:{hid,aid})if(!enemyId&&shooter&&h.pvpm.find(id)&&!h.pvpm.sameSide(*shooter,*h.pvpm.find(id)))enemyId=id;
+        check("the empty-handed scout has a living opponent to eliminate",enemyId!=0&&c.pvpDroneCharges==0);
+        if(enemyId) {
+            h.pvpm.find(enemyId)->protectUntil=0;h.pvpm.find(cid)->protectUntil=0;
+            h.pvpDamage(cid,enemyId,500,false,h.player.pos,0);
+            const bool earned=until([&]{return c.pvpDroneCharges==1&&c.pvpm.find(cid)&&c.pvpm.find(cid)->droneCharges==1;});
+            check("a client kill with no drones left earns exactly one drone over the wire",earned&&h.pvpm.find(cid)->droneCharges==1&&h.pvpm.find(cid)->droneGrant==1&&c.pvpm.find(cid)->droneGrant==1);
+            check("only the killer's drone stock changes",h.pvpDroneCharges==3&&a.pvpDroneCharges==3&&c.pvpDroneCharges==1);
+            const std::string resupply="PR "+std::to_string(c.pvpm.epoch)+" "+std::to_string(cid)+" "+std::to_string(c.pvpAppliedLife)+" 1 1";
+            c.grenadeType=GT_DRONE;c.throwTimer=c.meleeTimer=0;c.pvpDroneRequest=std::max(c.pvpDroneRequest,h.pvpm.find(cid)->droneRequest);
+            c.throwGrenade();
+            const bool launchedEarned=until([&]{return c.pvpDroneCharges==0&&c.pvpDroneScanning()&&h.pvpm.find(cid)->droneCharges==0;});
+            check("the host accepts the earned drone as a normal authoritative scan",launchedEarned);
+            for(int i=0;i<3;i++)h.net.sendToPlayer(cid,resupply);drain(300);
+            check("replaying the resupply packet cannot refund the launched drone",c.pvpDroneCharges==0&&c.pvpm.find(cid)->droneCharges==0&&h.pvpm.find(cid)->droneCharges==0);
+            advance(4.2f);
+            until([&]{return h.pvpm.find(enemyId)&&h.pvpm.find(enemyId)->alive;},3000);
+        }
+    }
     const int oldLife=c.pvpAppliedLife;
     h.pvpDamage(h.net.myId(),cid,500,false,h.player.pos,0);until([&]{return c.state==ST_DEAD;});
     check("death does not leave the scanner active",c.state==ST_DEAD&&!c.pvpDroneScanning());

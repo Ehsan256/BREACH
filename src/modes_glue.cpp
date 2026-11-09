@@ -94,6 +94,15 @@ void Game::modesUpdate(float dt, bool authority) {
         if (zp) { int t = firstReady(pvpm, me); if (t) ms.useStreak(pvpm, me, t, dropPos, yaw); }
         for (auto& in : net.evModeIn) {
             if (in.line.rfind("MI U ", 0) == 0) ms.setUse(in.player, in.line.size() > 5 && in.line[5] == '1');
+            else if (in.line.rfind("MI S ", 0) == 0) {
+                float x, y, z, ya;
+                if (sscanf(in.line.c_str(), "MI S %f %f %f %f", &x, &y, &z, &ya) == 4) {
+                    const PvpPlayer* rp = pvpm.find(in.player);
+                    Vec3 p(x, y, z);
+                    if (rp && std::sqrt((p.x - rp->pos.x) * (p.x - rp->pos.x) + (p.z - rp->pos.z) * (p.z - rp->pos.z)) < 6.0f) ms.deploySentry(pvpm, in.player, p, ya);
+                }
+            }
+            else if (in.line.rfind("MI K ", 0) == 0) knifeNetReceive(in.line.c_str(), in.player);   // a client threw a blade: show it to everyone
             else if (in.line.rfind("MI Z ", 0) == 0) {
                 int t; float x, y, z, ya;
                 if (sscanf(in.line.c_str(), "MI Z %d %f %f %f %f", &t, &x, &y, &z, &ya) == 5) {

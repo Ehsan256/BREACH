@@ -12,7 +12,7 @@
 void airstrikeNativeProbe(Game&,float);
 void thermalNativeProbe(Game&,float);
 
-static const float LAUNCHER_DMG = 252.0f;         // M320 blast damage
+static const float LAUNCHER_DMG = 504.0f;        // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
@@ -62,6 +62,8 @@ void Game::resetGame() {
     curWeapon = 0;
     grenades = 3;
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
+    knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
+    gadgetKit[0] = 0; gadgetKit[1] = 1; gadgetKit[2] = 2; gadgetPickOpen = false;
     smokes.clear(); flashBlind = flashBlindTotal = 0; bloom = 0; actQueue = ActionQueue(); lungeT = lungeLeft = 0;
     adsT = 0;
     aiming = false;
@@ -166,6 +168,7 @@ void Game::deploy() {
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
+    if (state == ST_MENU) msScopeReset();   // a new match from the main menu starts with default match settings and bot roster
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
     showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
@@ -369,15 +372,17 @@ void Game::update(float dt) {
             netPushLocal();
             net.update(gameTime);
             netHandleEvents();
-            updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);
+            updateGrenades(dt);updateKnives(dt);flashBlind=std::max(0.0f,flashBlind-dt);
             if (net.isHost()) netSendBots();
             else syncNetBots();
         }
         if(!net.active()&&pvpOn())updateGrenades(dt);
+        if(!net.active())updateKnives(dt);
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
-        if (!huntOn() && gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        const bool pickerHasInput = gadgetPickUpdate();   // Y on the death screen opens the gadget picker; it holds the respawn click
+        if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -385,6 +390,7 @@ void Game::update(float dt) {
     }
 
     // playing
+    if (gadgetPickOpen) gadgetPickClose(true);   // timed respawn (PvP) fired while the picker was open: apply a complete pick
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
         if (vm.dbgFlags & 2) keys[g_set.key[ACT_SPRINT]] = true;
@@ -412,6 +418,7 @@ void Game::update(float dt) {
     updateEnemies(dt);
     if(gameMode!=MODE_EXTRACTION) updateSpecials(dt);          // enemy projectiles, acid pools, zombie power-ups, boss tracking (enemy_types.cpp)
     updateGrenades(dt);
+    updateKnives(dt);
     updateCasings(dt);
     updatePickups(dt);
     updateFX(dt);
@@ -879,6 +886,7 @@ void Game::updateWeapons(float dt) {
     }
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
+    updateKnifeInput(dt);                                // throwing knife: hold to aim, release to throw (throwing_knife.cpp)
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
         if (armoryMelee == 1 && curWeapon != 4 && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
@@ -981,6 +989,7 @@ void Game::tryFire() {
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
+    if (knifeModeOn() || knifeBusy()) return;              // throwing-knife duel has no firearms; the raised blade owns the hands
     const int shotWeapon=curWeapon;
     WeaponState& w = weapons[curWeapon];
     const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
@@ -1220,7 +1229,7 @@ void Game::tryFire() {
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
-    if (!mounted) w.mag--;
+    if (!mounted && !(matchApplied.infiniteAmmo && !net.active())) w.mag--;
     w.cooldown = 60.0f / (def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
@@ -1297,10 +1306,12 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
+    if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
     if(type==GT_DSHK)return dshkAvailable()?dshk.charges:0;
+    if(type==GT_SENTRY)return pvpOn()&&!huntOn()&&!worldWarOn()&&!pvpm.over?sentryCharges:0;
     if(type==GT_ANTIAIR)return antiAirAvailable()?antiAirCount():0;
     if(type==GT_AIR)return airAvailable()?air.charges:0;
     if(type==GT_GUNSHIP){
@@ -1324,6 +1335,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
+    if(knifeModeOn()||knifeBusy())return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
@@ -1333,6 +1345,17 @@ void Game::throwGrenade() {
     if(type==GT_DSHK){cooking=false;cookT=0;if(dshk.on)dshkDismount(true);else dshkDeploy();return;}
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
+    if(type==GT_SENTRY){
+        cooking=false;cookT=0;
+        const float yaw=player.yaw;const Vec3 fwd(-std::sin(yaw),0,-std::cos(yaw));
+        const Vec3 at=player.pos+fwd*1.6f;
+        const int me=pvpLocalId();
+        if(!net.active()||net.isHost()){if(!pvpm.ms.deploySentry(pvpm,me,at,yaw))return;}
+        else{char b[120];snprintf(b,sizeof b,"MI S %.2f %.2f %.2f %.3f",at.x,at.y,at.z,yaw);net.sendModeInput(b);}
+        sentryCharges--;throwTimer=.62f;audio.play(SND_KNIFE,.42f,-.25f);
+        addFeed("SENTRY DEPLOYED - 60s",Vec3(.75f,.9f,.7f));
+        return;
+    }
     const int caller=net.active()?net.myId():pvpOn()?pvpLocalId():1;
     if(huntOn()&&(!net.active()||net.isHost())&&!huntConsumeGrenade(caller,type))return;
     if(type==GT_AIR&&(!net.active()||net.isHost())&&!airReserve(caller,airLife(caller)))return;
@@ -1378,7 +1401,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_DSHK)return 0;
+    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -1526,6 +1549,7 @@ void Game::runActionQueue(float dt) {
 void Game::melee() {
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
+    if(knifeModeOn()||knifeBusy())return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !extractionActive(extractionLocalId())))return;
     if (state != ST_PLAY || player.health <= 0) return;
     if (meleeTimer > 0 || throwTimer > 0) { queuePush(actQueue, QA_MELEE); return; }    // B6: buffered, runs when the hands are free
@@ -2212,6 +2236,7 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
 }
 
 void Game::damagePlayer(float dmg, const Vec3& source) {
+    if(matchApplied.godActive()&&!net.active())return;   // match settings cheat: god mode (offline only)
     if(gameMode==MODE_EXTRACTION){extractionLifeDamage(extractionLocalId(),dmg,source);return;}
     if(pvpOn()&&!pvpApplyingVitals) {
         if(state!=ST_PLAY&&!(state==ST_PAUSE&&net.active()))return;

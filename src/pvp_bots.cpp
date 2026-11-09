@@ -46,22 +46,43 @@ Vec3 castleRoute(const Vec3& from,const Vec3& destination,int id) {
     return destination;
 }
 }
+int Game::pvpBotSkill(int id) const {
+    for(const auto& b:botRoster)if(b.id==id)return matchset::clampSkill(b.skill);
+    return clampInt(difficulty,0,matchset::SKILL_COUNT-1);
+}
+// Creates the Enemy body + weapon state for a bot whose PvpPlayer already exists. Used by the match start and by the in-game
+// match settings (add bot / change team), so every PvP mode shares one code path.
+void Game::spawnPvpBot(const matchset::BotSlot& slot) {
+    static const int weapons[]={0,7,8,5,1,3,9};
+    const int id=slot.id,i=id-matchset::BOT_ID_BASE;
+    auto* bot=pvpm.find(id);if(!bot)return;
+    auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
+    if(rs.spawn.index<0){bot->present=false;return;}
+    const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
+    Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
+    e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
+    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+}
 void Game::startPvpBots() {
     if(huntOn()||!pvpOn()||net.active()||!pvpm.rules)return;
-    const int count=clampInt(pvpBotCount,0,7);
-    static const int weapons[]={0,7,8,5,1,3,9};
     const auto* local=pvpm.find(pvpLocalId());
     const int localTeam=local?local->team:0;
-    for(int i=0;i<count;i++)pvpm.addPlayer(20+i,pvpm.teamMode()?(localTeam+i+1)%2:(i+1)%2,"BOT "+std::to_string(i+1));
-    for(int i=0;i<count;i++) {
-        const int id=20+i;auto rs=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
-        if(rs.spawn.index<0){pvpm.find(id)->present=false;continue;}
-        Enemy e;e.pvpBotId=id;e.pvpBotLife=pvpm.find(id)->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-        e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
-        if(worldWarOn()){e.worldWarFaction=pvpm.find(id)->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
-        e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i;e.reaction=.4f;
-        enemies.push_back(e);auto& w=pvpBotWeapons[id];w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+    // A roster edited in the match settings survives restarts / map / mode changes; otherwise it is rebuilt from the menu's bot count.
+    if(!botRosterCustom) {
+        botRoster.clear();
+        const int count=clampInt(pvpBotCount,0,7);
+        for(int i=0;i<count;i++) {
+            matchset::BotSlot slot;slot.id=matchset::BOT_ID_BASE+i;slot.team=pvpm.teamMode()?(localTeam+i+1)%2:(i+1)%2;
+            slot.skill=clampInt(difficulty,0,matchset::SKILL_COUNT-1);botRoster.push_back(slot);
+        }
     }
+    const int cap=matchset::botCap(matchApplied.maxPlayers,1);
+    if((int)botRoster.size()>cap)botRoster.resize(cap);
+    pvpBotCount=(int)botRoster.size();
+    for(const auto& slot:botRoster)pvpm.addPlayer(slot.id,slot.team,"BOT "+std::to_string(slot.id-matchset::BOT_ID_BASE+1));
+    for(const auto& slot:botRoster)spawnPvpBot(slot);
 }
 void Game::updatePvpBots(float dt) {
     if(huntOn()||!pvpOn()||net.active()||!pvpm.rules)return;
@@ -156,6 +177,21 @@ void Game::updatePvpBots(float dt) {
         w.cooldown=std::max(0.f,w.cooldown-dt);
         if(w.reloading)reloadAdvance(w,wi,dt/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f));
         e.reaction=std::max(0.f,e.reaction-dt);
+        if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
+            w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
+            if(w.mag<KNIFE_MAX_COUNT){w.reloadTimer+=dt;if(w.reloadTimer>=KNIFE_REGEN_SECONDS){w.reloadTimer=0;w.mag++;}}
+            if(e.attackT>0)e.attackT=std::max(0.f,e.attackT-dt);
+            if(target&&nearest<34&&e.reaction<=0&&w.cooldown<=0&&w.mag>0&&e.attackT<=0){
+                const int skill=bot->id%4;                        // fixed per-bot aim quality, 0 rusty .. 3 sharp
+                const float err=(hashf((unsigned)(gameTime*97+bot->id*13))-.5f)*2*nearest*.035f*(1.5f-.3f*skill);
+                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=1.0f+.9f*hashf((unsigned)(gameTime*31+bot->id));
+                e.attackT=.4f;knifeBotThrow(bot->id,e.pos,target->id,err);
+                e.reaction=.25f*(skill==0?1.6f:skill==3?.5f:1.f);
+            }
+            e.presentation.flags=(target?WP_AIM:0)|(e.attackT>0?WP_THROW:0);
+            e.presentation.actionU=(int)(1000*clampf(1-e.attackT/.4f,0,1));
+            continue;
+        }
         if(def.kind==1){
             if(e.attackT>0){
                 float before=e.attackT;e.attackT=std::max(0.f,e.attackT-dt);
@@ -173,8 +209,8 @@ void Game::updatePvpBots(float dt) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
                 pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=std::max(.12f,60.f/def.rpm);e.muzzleFlash=.075f;e.presentation.shot++;
-                e.reaction=hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f:0;
-                float chance=clampf((.65f+.06f*(int)difficulty)/(1+nearest*.035f),.15f,.85f);
+                e.reaction=hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
+                float chance=clampf((.65f+.06f*pvpBotSkill(bot->id))/(1+nearest*.035f),.15f,.85f);
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
                 if(def.kind==2){
