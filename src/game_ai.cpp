@@ -208,6 +208,10 @@ void Game::updateEnemies(float dt) {
             e.walkPhase += dt * 0.5f;
             continue;
         }
+        if (e.launch.active || e.launch.recover > 0.0f) {     // RPG blast: airborne bodies fly instead of thinking (rpg_game.cpp)
+            rpgUpdateEnemyFlight(e, dt);
+            if (e.launch.active) { enemyAnimUpdate(e, dt, gameTime); continue; }
+        }
         enemyThink(e, dt);
     }
 

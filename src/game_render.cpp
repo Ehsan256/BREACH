@@ -190,9 +190,14 @@ void Game::render() {
         proj = Mat4::perspective(deg2rad(aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, aerial?800.f:400.f);
     }
     Vec3 camUp(0, 1, 0);
-    if (state != ST_MENU && !aerial && !freecam && std::fabs(player.camRoll) > 1e-5f) {      // subtle strafe roll
+    const float camRollNow = player.camRoll + (state == ST_PLAY && !aerial && !freecam ? rpg::cameraRoll(player.launch) * g_set.fxScale : 0.0f);   // + RPG launch tumble
+    if (state == ST_PLAY && !aerial && !freecam && std::fabs(rpg::cameraPitch(player.launch)) > 1e-4f) {
         Vec3 rr = normalize(cross(fwd, Vec3(0, 1, 0)));
-        camUp = normalize(Vec3(0, 1, 0) * std::cos(player.camRoll) + rr * std::sin(player.camRoll));
+        fwd = normalize(fwd + normalize(cross(rr, fwd)) * (rpg::cameraPitch(player.launch) * g_set.fxScale));
+    }
+    if (state != ST_MENU && !aerial && !freecam && std::fabs(camRollNow) > 1e-5f) {      // subtle strafe roll
+        Vec3 rr = normalize(cross(fwd, Vec3(0, 1, 0)));
+        camUp = normalize(Vec3(0, 1, 0) * std::cos(camRollNow) + rr * std::sin(camRollNow));
     }
     view = Mat4::lookAt(camPos, camPos + fwd, camUp);
     Mat4 vp = proj * view;
@@ -495,7 +500,9 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         }
     }
 
+    rpgDrawRockets();
     for (auto& g : grenadesList) {
+        if(g.rocket)continue;
         if(g.type==GT_AIR){static Mesh marker;if(!marker.indexCount){MeshBuilder b;buildAirMarker(b);marker=b.build();}sceneShader.set3f("uBaseColor",1,1,1);sceneShader.setMat4("uModel",Mat4::translation(g.pos)*Mat4::rotationZ(gameTime*4)*Mat4::scaling(Vec3(1.7f)));marker.draw();continue;}
         Mat4 m = Mat4::translation(g.pos) * (g.impact ? Mat4::scaling(Vec3(0.055f, 0.055f, 0.10f)) : Mat4::scaling(Vec3(0.11f, 0.13f, 0.11f)));
         sceneShader.setMat4("uModel", m);

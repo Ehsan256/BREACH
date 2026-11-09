@@ -702,6 +702,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
 
     // ---------------- root (death: pivot about the feet)
     Mat4 rootBase = T(c.pos) * RY(c.yaw);
+    if (e.launch.roll != 0.0f || e.launch.pitch != 0.0f)     // RPG launch tumble about the body centre (rpg.h)
+        rootBase = T(c.pos + Vec3(0, 0.9f, 0)) * RY(c.yaw) * RZ(e.launch.roll) * RX(e.launch.pitch) * T(0, -0.9f, 0);
     Mat4 deathXf;
     float tD = c.t;
     float deathK = 0.0f;

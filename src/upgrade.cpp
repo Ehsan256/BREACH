@@ -54,6 +54,7 @@ int upgMagSizeAt(int w, int level) {
 int upgMaxReserveAt(int w, int level) {
     if (w < 0 || w >= WEAPON_COUNT) return 0;
     const WeaponDef& d = WEAPONS[w];
+    if (w == W_RPG) return std::max(0, rpg::config().maxAmmo - 1);   // rpg.cfg: total rockets = tube + reserve
     if (d.maxReserve <= 0) return d.maxReserve;
     return (int)std::floor(d.maxReserve * upgEffect(level, d.kind).reserve + 0.5f);
 }

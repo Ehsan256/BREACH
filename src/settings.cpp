@@ -16,12 +16,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg"
 };
 
 void settingsSetVmPreset(int p) {
@@ -158,6 +158,13 @@ void settingsLoadFrom(const std::string& p) {
         for(int old=0;old<ACT_THROWKNIFE;old++)if(g_set.key[old]==g_set.key[ACT_THROWKNIFE]) {
             g_set.key[ACT_THROWKNIFE]=freeBinding(ACT_THROWKNIFE);g_setDirty=true;break;
         }
+    }
+    // RPG launcher key (added later): an older file without key_rpg keeps every custom binding; the RPG takes its default key
+    // unless another action already uses it, then the next free one.
+    if(!bindingSeen[ACT_RPG]) {
+        bool used=false;
+        for(int a=0;a<ACT_RPG;a++)if(g_set.key[a]==g_set.key[ACT_RPG])used=true;
+        if(used){g_set.key[ACT_RPG]=freeBinding(ACT_RPG);g_setDirty=true;}
     }
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;

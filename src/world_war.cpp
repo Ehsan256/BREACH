@@ -13,7 +13,7 @@ int Game::weaponSlot(int row) const {
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
     return worldWarOn()?worldWarWeapon(worldWarTeam(),row):operatorWeaponRow(row,g_set.skin);
 }
-int Game::weaponRows() const { return huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+1; }
+int Game::weaponRows() const { return huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
 int Game::nextMatchWeapon(int w,int dir) const {
     if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
     if(!worldWarOn())return nextOperatorWeapon(w,dir,g_set.skin);

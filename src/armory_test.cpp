@@ -47,7 +47,7 @@ int runArmoryTests() {
         bool access = weaponDefs().size() == WEAPON_COUNT;
         for (int w = 0; w < WEAPON_COUNT; w++) access &= ownsWeapon(p.inventory, w) && std::string(weaponName(w)) == WEAPONS[w].name;
         check(access, "all twenty weapon IDs retain access and use existing names");
-        check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && !weaponMeta(20), "explicit metadata covers melee, launcher and WWII");
+        check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(21), "explicit metadata covers melee, launcher and WWII");
         check(eligible(0, 3) && eligible(10, 0) && !eligible(10, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
         bool unsupported = true;
         for (int w : {4, 6, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)

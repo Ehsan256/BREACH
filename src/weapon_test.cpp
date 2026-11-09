@@ -666,7 +666,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: standard and signature weapons present", MODERN_WEAPON_COUNT == 14 && WEAPON_COUNT == 20 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: standard and signature weapons present", MODERN_WEAPON_COUNT == 14 && WEAPON_COUNT == 21 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1676,7 +1676,7 @@ int Game::runReloadTests() {
             cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==signatureWeapon(skin);
             for(int i=0;i<WEAPON_COUNT;i++) {
                 bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin);
-                owners &= operatorCanUseWeapon(i,skin)==allowed;
+                owners &= operatorCanUseWeapon(i,skin)==(allowed||i==W_RPG);
                 cycle &= seen[i]==(allowed?1:0);
             }
         }

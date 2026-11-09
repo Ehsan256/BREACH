@@ -57,7 +57,7 @@ void Game::resetGame() {
     for (int i = 0; i < WEAPON_COUNT; i++) {
         weapons[i] = WeaponState();
         weapons[i].mag = WEAPONS[i].magSize;
-        weapons[i].reserve = WEAPONS[i].startReserve;
+        weapons[i].reserve = i == W_RPG ? std::max(0, rpg::config().maxAmmo - 1) : WEAPONS[i].startReserve;
     }
     curWeapon = 0;
     grenades = 3;
@@ -454,6 +454,7 @@ void Game::update(float dt) {
 }
 
 void Game::updatePlayer(float dt) {
+    rpgUpdateLocal(dt, player.onGround);      // RPG launch tumble / recovery bookkeeping (rpg_game.cpp)
     if(gunshipOperator(gunshipLocalId())) {
         const auto* f=gunshipLocalFlight();player.pos=f->body;player.vel={};player.yaw=f->bodyYaw;player.pitch=-.55f;
         player.crouched=true;player.sprinting=player.walking=false;player.onGround=true;
@@ -564,6 +565,7 @@ void Game::updatePlayer(float dt) {
     if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
+        if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
         updateLocomotion(dt);
         updateHealthRegen(dt);
         return;
@@ -571,7 +573,7 @@ void Game::updatePlayer(float dt) {
 
     // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
-    if (player.mantleT <= 0.0f && player.mantleCd <= 0.0f && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
+    if (player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
         if (findMantle(player.pos, player.yaw, mTo, mTop)) {
@@ -609,7 +611,7 @@ void Game::updatePlayer(float dt) {
 
     float wishLen = std::min(1.0f, length(wish));
     Vec3 wishDir = wishLen > 0.001f ? wish / length(wish) : Vec3(0, 0, 0);
-    float wishSpeed = wishLen * maxSpeed;
+    float wishSpeed = wishLen * maxSpeed * rpg::controlScale(player.launch, rpg::config());   // RPG launch: reduced air control, recovery ramp
 
     // jump (before friction so chained hops keep their speed, like Source)
     if (actDown(ACT_JUMP) && player.onGround && player.rootT <= 0.0f) {
@@ -647,9 +649,12 @@ void Game::updatePlayer(float dt) {
             player.vel.z += wishDir.z * a;
         }
         float spd = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-        if (spd > MAX_AIR_SPEED) { player.vel.x *= MAX_AIR_SPEED / spd; player.vel.z *= MAX_AIR_SPEED / spd; }
+        if (spd > MAX_AIR_SPEED && !player.launch.active) { player.vel.x *= MAX_AIR_SPEED / spd; player.vel.z *= MAX_AIR_SPEED / spd; }
     }
 
+    if (player.launch.active) {
+        rpgMoveLaunched(dt, hull, PR);    // blast launch: substepped flight, wall bounce, landing (rpg_game.cpp)
+    } else {
     // horizontal collision (steps up to STEP_HEIGHT on the ground, almost none in the air)
     Vec3 delta(player.vel.x * dt, 0, player.vel.z * dt);
     Vec3 before = player.pos;
@@ -700,6 +705,7 @@ void Game::updatePlayer(float dt) {
             player.onGround = true;
         }
         player.pos.y = newY;
+    }
     }
     player.camStep *= std::exp(-14.0f * dt);
     if (std::fabs(player.camStep) < 0.001f) player.camStep = 0.0f;
@@ -867,6 +873,7 @@ void Game::updateWeapons(float dt) {
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
     for (int i = 0; i < (huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon((huntOn()||worldWarOn())?weaponSlot(i):i);   // Hunt uses its primary and secondary slots.
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
+    if (actPressed(ACT_RPG) && !wpnMenuOpen && !upg.open && !huntOn() && !worldWarOn()) switchWeapon(W_RPG);
     if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
         if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
         switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextMatchWeapon(curWeapon, 1));
@@ -1167,7 +1174,9 @@ void Game::tryFire() {
         return end;
     };
 
-    if (def.kind == 2) {
+    if (curWeapon == W_RPG) {
+        rpgFire(muzzle, f, ro);           // RPG-7: boosted rocket, rpg_game.cpp
+    } else if (def.kind == 2) {
         // ---- 40mm grenade: leaves the muzzle toward the point under the crosshair and arcs with gravity, detonating on contact
         float tHit = 0; Vec3 n;
         bool wh = rayBallistic(ro, f, 90.0f, tHit, n);
@@ -2314,6 +2323,15 @@ static float segSegDist2(const Vec3& p1, const Vec3& q1, const Vec3& p2, const V
 void Game::updateGrenadesStep(float dt) {
     for (auto& g : grenadesList) {
         if (!g.alive) continue;
+        if (g.rocket) {      // RPG rocket (rpg_game.cpp): thrust, swept contact, blast exactly once on the authority
+            if (rpgStepRocket(g, dt, true)) {
+                const bool dud = g.armDist > 0.0f && length(g.pos - g.origin) < g.armDist;
+                if (net.active() || pvpOn()) throwDetonate(g, dud);
+                else if (dud) { g.alive = false; audio.playAt(SND_BOUNCE, g.pos, cameraPos(), cameraRight(), 0.6f, 0.6f); }
+                else rpgBlast(g, g.pos);
+            } else if (g.restT < 0.0f) rpgTrail(g, dt);
+            continue;
+        }
         g.netAge+=dt;
         auto bounce=[&](float gain){
             if(net.active() && g.netAge<.10f)return;g.netAge=0;

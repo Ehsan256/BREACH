@@ -796,6 +796,7 @@ void buildDeagleSlide(MeshBuilder& m) {
 
 // ---------------------------------------------------------------- magazines / rounds for the new weapons
 void buildNewMag(MeshBuilder& m, int which) {
+    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
     if (which == 5) {              // 12 gauge shell, tip toward +Z (the hand's ring axis), brass head at -Z
         cylz(m, 0, 0, -0.030f, -0.004f, 0.0125f, BRASS * 0.9f, 14, 0.001f);
         cylz(m, 0, 0, -0.004f, 0.034f, 0.0120f, SHELLRED, 14, 0.002f);
@@ -909,6 +910,7 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
+    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
     if (isWorldWarWeapon(which)) { buildWorldWarWeapon(which,b); return; }
     if (isSignatureWeapon(which)) { buildSignatureWeapon(which,b); return; }
     g_skipFist = true;
@@ -961,6 +963,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
+    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
     if (isWorldWarWeapon(which)) { buildWorldWarAction(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureAction(m,which); return; }
     if (which == 0) {
@@ -1002,6 +1005,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
     if (isWorldWarWeapon(which)) { buildWorldWarMagazine(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureMagazine(m,which); return; }
     if (which >= 5) { buildNewMag(m, which); return; }

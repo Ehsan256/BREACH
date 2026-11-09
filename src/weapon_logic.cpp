@@ -132,6 +132,7 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
+    if (wi == W_RPG) wi = 6;   // RPG-7 handles like the M320
     switch (wi) {
         case 0: return PROF_M4;
         case 1: return PROF_G22;
@@ -227,6 +228,7 @@ void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) 
 }
 
 float sprintFireDelay(int weaponIdx) {
+    if (weaponIdx == W_RPG) weaponIdx = 6;   // RPG-7 handles like the M320
     switch (weaponIdx) {
         case 0: return 0.12f;     // M4 (rifle)
         case 1: return 0.08f;     // G22
@@ -247,6 +249,7 @@ int weaponStockOptic(int w) {
 }
 
 int weaponOpticMask(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 0: case 7: case 8: return (1 << OPT_IRON) | (1 << OPT_REDDOT) | (1 << OPT_ACOG);
         case 1: case 5: case 9: return (1 << OPT_IRON) | (1 << OPT_REDDOT);
@@ -304,6 +307,7 @@ bool queueTick(ActionQueue& q, float dt, bool ready, int& kind, int& arg) {
 namespace {
 struct BloomRow { float perShot, maxB, decay; };      // degrees, degrees, degrees / s  (GUESSES, plan 3 B7 gives no numbers)
 BloomRow bloomRow(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 0: return {0.18f, 1.00f, 1.2f};      // M4
         case 1: return {0.45f, 1.60f, 2.0f};      // G22
@@ -330,6 +334,7 @@ float weaponBloomDecay(int w)   { return bloomRow(w).decay * D2R; }
 float bloomAfterShot(int w, float b) { return std::min(weaponBloomMax(w), std::max(0.0f, b) + weaponBloomPerShot(w)); }
 float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBloomDecay(w) * std::max(0.0f, dt)); }
 float weaponAdsSettleTime(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 1: return 0.18f; case 2: return 0.28f; case 3: return 0.28f; case 5: return 0.26f;
         case W_SPECTRE: return 0.20f; case W_BASTION: return 0.32f; case W_THUNDER: return 0.25f; case W_SANDSTORM: return 0.35f;
@@ -390,6 +395,7 @@ bool smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b) {
 }
 
 int weaponCrosshairStyle(int w) {
+    if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 2: case 7: return 2;      // M134 / MP7: dynamic spread ring
         case 3: return 1;              // sniper: fixed dot
@@ -454,6 +460,7 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 
 EjectProfile weaponEjectProfile(int w) {
     if(w==W_KAR98)return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
+    if(w==W_RPG)w=6;
     if(isWorldWarWeapon(w))return {EJ_ON_FIRE,2.8f,1.8f,.1f,10.f};
     switch (w) {
         case 0: return {EJ_ON_FIRE, 3.0f, 1.8f, 0.0f, 9.0f};

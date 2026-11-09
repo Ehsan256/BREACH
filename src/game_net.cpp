@@ -55,7 +55,7 @@ void Game::respawnPlayer() {
     if (pvpOn()) pvpApplyLocalSpawn();
     for (int i = 0; i < WEAPON_COUNT; i++) {
         weapons[i].mag = WEAPONS[i].magSize;
-        weapons[i].reserve = WEAPONS[i].startReserve;
+        weapons[i].reserve = i == W_RPG ? std::max(0, rpg::config().maxAmmo - 1) : WEAPONS[i].startReserve;
         weapons[i].reloading = false;
         weapons[i].reloadTimer = 0;
     }
@@ -97,7 +97,7 @@ void Game::netPushLocal() {
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
             (ws.reloading?WP_RELOAD:0)|(ws.rl.empty?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
-            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0);
+            (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active?WP_LAUNCHED:0);
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
@@ -508,6 +508,12 @@ void Game::drawNetPlayers() {
         else tmp.muzzleFlash=std::max(0.f,tmp.muzzleFlash-frameTime);
         tmp.operatorPitch=clampf(p.motion.pitch,-1.4f,1.4f);
         tmp.presentation=p.presentation;
+        {   // RPG launch: the owner publishes WP_LAUNCHED, every observer plays the same tumble on its copy of the body
+            const bool fly=(p.presentation.flags&WP_LAUNCHED)!=0&&p.alive;
+            if(fly&&!tmp.launch.active)rpg::launchBegin(tmp.launch,Vec3(0,10,0),Vec3(0,1,0),(unsigned)p.id*7919u+(unsigned)tmp.launch.seq,rpg::config());
+            else if(!fly&&tmp.launch.active)rpg::launchLand(tmp.launch,8,rpg::config());
+            rpg::launchStep(tmp.launch,frameTime,!tmp.launch.active);
+        }
         if(launcher){tmp.presentation.flags&=(WP_AIM|WP_CROUCH);tmp.presentation.phase=RP_NONE;tmp.presentation.actionU=0;tmp.muzzleFlash=0;}
         if(tmp.gunshipOperator){tmp.presentation.flags=WP_CROUCH;tmp.presentation.phase=RP_NONE;tmp.presentation.actionU=0;tmp.operatorPitch=0;tmp.muzzleFlash=0;}
         tmp.animThrowT=(tmp.presentation.flags&WP_THROW)?.95f*(1-tmp.presentation.actionU/1000.f):0;

@@ -46,9 +46,9 @@ int runWorldWarTests(Game& g){
     ck("faction names retain blue=Allies / red=Axis",!strcmp(pvpTeamName(0,PVP_WW2),"ALLIES")&&!strcmp(pvpTeamName(1,PVP_WW2),"AXIS")&&!strcmp(pvpTeamName(0,PVP_TDM),"BLUE"));
     bool exclusive=true;
     for(int w=0;w<WEAPON_COUNT;w++)for(int t=0;t<2;t++)exclusive&=worldWarCanUseWeapon(w,t)==(w>=W_GARAND+t*3&&w<W_GARAND+t*3+3);
-    for(int w=W_GARAND;w<WEAPON_COUNT;w++)for(int skin=0;skin<SIGNATURE_COUNT;skin++)exclusive&=!operatorCanUseWeapon(w,skin);
+    for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++)for(int skin=0;skin<SIGNATURE_COUNT;skin++)exclusive&=!operatorCanUseWeapon(w,skin);
     ck("faction arsenals are disjoint and hidden in modern modes",exclusive);
-    for(int w=W_GARAND;w<WEAPON_COUNT;w++){
+    for(int w=W_GARAND;w<W_GARAND+WW2_WEAPON_COUNT;w++){
         MeshBuilder b[VMM_COUNT],mag,action;buildWorldWarWeapon(w,b);buildWorldWarMagazine(mag,w);buildWorldWarAction(action,w);
         size_t verts=0;bool finite=true;for(auto& mesh:b){verts+=mesh.vertices.size();for(auto& v:mesh.vertices)finite&=std::isfinite(v.pos.x+v.pos.y+v.pos.z);}
         ck(std::string(WEAPONS[w].name)+" full 3D gun, moving action and reload mesh",verts>1000&&finite&&mag.indices.size()>30&&action.indices.size()>30);

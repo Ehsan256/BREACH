@@ -471,6 +471,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     if (!shotPath.empty() && shotFrame <= 0) shotFrame = demo ? 100 : 40;
 
     const bool firstRun = GetFileAttributesA(settingsPath().c_str()) == INVALID_FILE_ATTRIBUTES;   // no breach.cfg yet: pick the default preset from the GPU below
+    rpg::loadDefaultConfig();                     // rpg.cfg next to the exe (created with the defaults on first run)
     settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
     progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
     gfxQuality = g_set.quality;
@@ -715,6 +716,7 @@ void Game::shutdown() {
 Game::~Game() {}
 
 struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handler + memory log
+int runRpgTests(Game&); int runRpgNetTests(Game&);
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
@@ -732,6 +734,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--structure-test"))return runPalaceStructureTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--palace-hazard-test"))return runPalaceHazardTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--palace-test"))return runWoodenPalaceTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--rpg-test"))return (runRpgTests(*this)+runRpgNetTests(*this))?1:0;
     if(cmdline && strstr(cmdline,"--combat-reaction-test"))return runCombatReactionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--castel-nettest"))return runCastelNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--castel-test"))return runCastelTests(*this)?1:0;
