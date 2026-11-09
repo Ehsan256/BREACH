@@ -16,6 +16,7 @@ static std::string num(int v) {
 }
 
 void Game::respawnPlayer() {
+    dshkReset();
     if(gameMode==MODE_EXTRACTION)return;
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
     if(pvpOn()) {
@@ -60,6 +61,7 @@ void Game::respawnPlayer() {
     }
     if (!huntOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
+    knifeRefill();
     progSpawnApply();        // active class loadout (prog_game.cpp)
     prt.camOn = false;
     state = ST_PLAY;

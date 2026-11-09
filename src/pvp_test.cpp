@@ -210,7 +210,7 @@ int runPvpTests(Game& g) {
             if (!fullOk || !emptyOk || !againOk) wrong += std::string(" ") + PVP_MODE_NAMES[mode];
         }
         report("drone resupply: empty-stock kill earns one drone in every drone mode, never in Hunt / WWII", modesChecked >= 10 && wrong.empty(), wrong.c_str());
-        report("drone resupply: the mode gate excludes only Hunt and WWII", !pvpDronesInMode(PVP_HUNT) && !pvpDronesInMode(PVP_WW2) && pvpDronesInMode(PVP_TDM) && pvpDronesInMode(PVP_EVOLUTION) && pvpDronesInMode(PVP_SND));
+        report("drone resupply: the mode gate excludes only Hunt and WWII", !pvpDronesInMode(PVP_HUNT) && !pvpDronesInMode(PVP_WW2) && pvpDronesInMode(PVP_TDM) && pvpDronesInMode(PVP_EVOLUTION) && pvpDronesInMode(PVP_KNIVES) && pvpDronesInMode(PVP_SND));
 
         PvpMatch m;
         m.start(r, PVP_TDM);

@@ -29,6 +29,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||!std::isfinite(damage)||damage<=0||damage>50000||!finiteSource(source))return false;
     PvpPlayer* target=pvpm.find(victim);
     if(!target||!target->alive||target->health<=0||pvpm.isProtected(victim))return false;
+    if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
     // Host-simulated traps and already-launched grenades survive their owner's
     // death. Direct shots/melee still require an active, living participant.
     if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=-2&&!huntCanAct(attacker))))return false;
@@ -38,7 +39,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // Raw player hit reports reject dead shooters in Net. This entry also
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
-        if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)))return false;
+        if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
     }

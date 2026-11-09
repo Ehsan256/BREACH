@@ -10,7 +10,7 @@
 #include <map>
 #include <sstream>
 
-const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN" };
+const char* const PVP_MODE_NAMES[PVP_COUNT] = { "TEAM DEATHMATCH", "FREE-FOR-ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "THE TRAIN", "THROWING KNIVES" };
 const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "TWO TEAMS - THE FIRST TEAM TO THE KILL LIMIT WINS",
     "EVERY PLAYER FOR THEMSELVES - FIRST TO THE KILL LIMIT WINS",
@@ -22,7 +22,8 @@ const char* const PVP_MODE_DESC[PVP_COUNT] = {
     "ALLIES VS AXIS - PERIOD ARSENALS - FIRST TO 75 KILLS",
     "STEAL THE ENEMY FOURTH-FLOOR FLAG - RETURN IT TO YOUR OWN FLAG POINT",
     "ONE HUNTER - SEVEN SURVIVORS - PREPARE, EVADE AND EXTRACT",
-    "RED ARMS THE DEAD END - BLUE HOLDS F AT THE BRAKES - TEN MINUTES"
+    "RED ARMS THE DEAD END - BLUE HOLDS F AT THE BRAKES - TEN MINUTES",
+    "KNIVES ONLY - ONE HIT KILLS - RECOVER YOUR BLADES FROM WALLS AND FLOORS - FIRST TO 20"
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -36,7 +37,7 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
     if(c.huntAuthored)c.modeMask|=1u<<PVP_HUNT;else c.modeMask&=~(1u<<PVP_HUNT);
     if(!c.trainAuthored)c.modeMask &= ~(1u << PVP_TRAIN);
-    if(!c.trainAuthored)c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP);     // every map offers the objective modes; supports() still needs the sites / zones (derived from points A/B/C)
+    if(!c.trainAuthored)c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);     // every map offers the objective modes (and the knife duel, which is plain FFA spawns); supports() still needs the sites / zones (derived from points A/B/C)
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
@@ -213,7 +214,7 @@ bool PvpMatch::canDamage(int attacker, int victim) const {
     const PvpPlayer* a = find(attacker); const PvpPlayer* v = find(victim);
     if (!a || !v || !a->alive || !v->alive) return false;
     if (a->id == v->id) return true;                         // self damage (fall, own grenade) is allowed
-    if (sameSide(*a, *v)) return false;
+    if (sameSide(*a, *v) && !friendlyFire) return false;
     return !(t < v->protectUntil);
 }
 void PvpMatch::noteFire(int id, bool hit, bool head) {
@@ -273,7 +274,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     PvpEvent ev; ev.type = PvpEvent::KILL; ev.a = k ? k->id : -1; ev.b = victim; ev.head = head;
     if (!k) {
         kr.suicide = true;
-        if (mode == PVP_FFA) { v->score = std::max(0, v->score - 1); kr.killerScore = -1; }
+        if (mode == PVP_FFA || mode == PVP_KNIVES) { v->score = std::max(0, v->score - 1); kr.killerScore = -1; }
     } else if (teamMode() && k->team == v->team) {
         kr.teamKill = true; k->teamKills++;
     } else {
@@ -284,7 +285,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
         if (pvpDronesInMode(mode) && k->alive && k->health > 0 && k->droneCharges <= 0) { k->droneCharges = 1; ++k->droneGrant; kr.droneGranted = true; }
         if (head) k->headshots++;
         if (mode == PVP_TDM || mode == PVP_WW2) { teamScore[k->team]++; k->score++; kr.killerScore = 1; }
-        else if (mode == PVP_FFA) { k->score++; kr.killerScore = 1; }
+        else if (mode == PVP_FFA || mode == PVP_KNIVES) { k->score++; kr.killerScore = 1; }
         else if (mode == PVP_EVOLUTION) {
             k->score = k->evolutionStage + 1; kr.killerScore = 1;
             if (k->evolutionStage + 1 < PVP_EVOLUTION_STAGES) ++k->evolutionStage;
@@ -352,7 +353,7 @@ void PvpMatch::tickDomination(float dt) {
     }
 }
 void PvpMatch::checkEnd() {
-    if (!active || over || !rules) return;
+    if (!active || over || !rules || infiniteWarmup) return;
     if(mode==PVP_HUNT||mode==PVP_TRAIN)return;
     int limit = mode == PVP_EVOLUTION ? PVP_EVOLUTION_STAGES : mode == PVP_CASTEL ? 1 : rules->scoreLimit[mode];
     bool end = false;
@@ -366,7 +367,7 @@ void PvpMatch::checkEnd() {
     }
     if (!end && mode != PVP_EVOLUTION && mode != PVP_CASTEL && rules->timeLimit[mode] > 0 && timeLeft <= 0) {
         end = true;
-        if (mode == PVP_FFA) {
+        if (mode == PVP_FFA || mode == PVP_KNIVES) {
             const PvpPlayer* best = nullptr; bool tie = false;
             for (auto& p : pl) {
                 if (!p.present) continue;
@@ -384,6 +385,22 @@ void PvpMatch::checkEnd() {
         over = true;
         PvpEvent e; e.type = PvpEvent::END; e.a = winnerTeam; e.b = winnerPlayer; events.push_back(e);
     }
+}
+void PvpMatch::forceEnd() {
+    if (!active || over) return;
+    if (pvpIndividualMode(mode)) {
+        const PvpPlayer* best = nullptr; bool tie = false;
+        for (auto& p : pl) {
+            if (!p.present) continue;
+            if (!best || p.score > best->score) { best = &p; tie = false; }
+            else if (p.score == best->score) tie = true;
+        }
+        winnerPlayer = (best && !tie) ? best->id : -1;
+    } else {
+        winnerTeam = teamScore[0] == teamScore[1] ? -1 : (teamScore[0] > teamScore[1] ? 0 : 1);
+    }
+    over = true;
+    PvpEvent e; e.type = PvpEvent::END; e.a = winnerTeam; e.b = winnerPlayer; events.push_back(e);
 }
 PvpRespawn PvpMatch::spawnNow(int id, const PvpLosFn& los) {
     PvpRespawn out; out.id = id;
@@ -414,7 +431,7 @@ std::vector<PvpRespawn> PvpMatch::tick(float dt, const PvpLosFn& los) {
     if(mode==PVP_HUNT)return out; // Hunt owns its phase clock and never schedules respawns.
     t += dt;
     if(mode==PVP_EVOLUTION)for(auto& p:pl)if(p.evolution.combo&&t>=p.evolution.comboUntil){p.evolution.combo=0;p.evolution.comboUntil=0;}
-    if (mode!=PVP_TRAIN && rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
+    if (mode!=PVP_TRAIN && !infiniteWarmup && rules->timeLimit[mode] > 0) timeLeft = std::max(0.0f, timeLeft - dt);
     tickDomination(dt);
     tickCastel(los);
     std::vector<int> mr = ms.tickMode(*this, dt, los);
@@ -609,7 +626,7 @@ bool pvpDecodeKill(const char* line, int& killer, int& victim, bool& head,int* e
     std::istringstream in(line+3);std::string extra;
     int h=0,ep=0,ev=0,cr=0,w=-1;
     if(!(in>>killer>>victim>>h>>ep>>ev>>cr>>w) || in>>extra)return false;
-    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||w<GUNSHIP_WEAPON||w>=WEAPON_COUNT)return false;
+    if(victim<=0||ep<0||ev<0||h<0||h>1||cr<0||cr>1||(w<GUNSHIP_WEAPON&&w!=KNIFE_WEAPON)||w>=WEAPON_COUNT)return false;
     if(epoch)*epoch=ep;if(event)*event=ev;if(credited)*credited=cr!=0;if(weapon)*weapon=w;
     head = h != 0;
     return true;
@@ -636,7 +653,7 @@ bool Game::pvpStart(int mode) {
     // later solo/co-op sessions on those maps.
     if(!r&&mode!=PVP_HUNT&&net.active()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {
         static std::map<int,PvpRules> legacy;
-        PvpRules fallback;fallback.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_EVOLUTION);
+        PvpRules fallback;fallback.modeMask=(1u<<PVP_TDM)|(1u<<PVP_FFA)|(1u<<PVP_EVOLUTION)|(1u<<PVP_KNIVES);
         for(int i=0;i<9;i++) {
             PvpSpawn s;s.pos=spawnPoints[i];s.yaw=i%2?3.14159265f:0;
             fallback.ffa.push_back(s);fallback.fallback.push_back(s);
@@ -647,7 +664,8 @@ bool Game::pvpStart(int mode) {
     }
     if (!r || !r->supports(mode)) return false;
     pvpm.pl.clear();
-    if(!pvpm.start(*r,mode))return false;
+    if(!pvpm.start(*msRulesFor(*r,mode),mode))return false;
+    pvpm.friendlyFire=!net.active()&&matchApplied.friendlyFire;pvpm.infiniteWarmup=!net.active()&&matchApplied.infiniteWarmup;
     thermalEnabled=false;
     // A joining client adopts the host's shuffle in its first PV snapshot.
     // Seed zero is only this uninitialized local state, never a hosted round.
@@ -683,7 +701,7 @@ bool Game::pvpStart(int mode) {
         net.hitGate = [this](int s, int t, float d, bool head, int weapon) {
             if(worldWarOn()) {
                 // Grenade damage enters pvpDamage from the host simulation, never HP.
-                if(weapon<0&&weapon!=-2)return false;
+                if(weapon<0&&weapon!=-2&&weapon!=KNIFE_WEAPON)return false;
                 const auto* peer=net.findById(s);
                 if(weapon>=0&&(!peer||!worldWarCanUseWeapon(weapon,peer->team)))return false;
                 // Net validates the at-fire build/damage; the current held gun may already have changed.
@@ -763,6 +781,8 @@ void Game::pvpApplyLocalSpawn() {
     if (!pvpm.active || !pvpGrant) return;
     pvpGrant = false;
     pvpAppliedLife=pvpGrantLife;
+    sentryCharges=2;
+    knifeRefill();
     pvpDroneCharges=PVP_DRONE_CHARGES;pvpDroneRequest=pvpDronePending=0;pvpDroneLaunchT=pvpDroneScanUntil=pvpDroneExposedUntil=0;pvpDroneExposedBy.clear();
     if(auto* p=pvpm.find(pvpLocalId())){p->droneCharges=PVP_DRONE_CHARGES;p->droneRequest=p->droneAcceptedRequest=p->droneGrant=0;p->droneUntil=0;p->droneTargets.clear();}
     if(auto* p=pvpm.find(pvpLocalId())) {p->life=pvpAppliedLife;p->alive=true;p->respawnAt=-1;spawnShield=std::max(0.f,p->protectUntil-pvpm.t);}
@@ -779,6 +799,7 @@ bool Game::pvpLocalMayRespawn() const {
 
 void Game::pvpUpdate(float dt) {
     if(pvpPostReceiveLaunch())return;
+    if(msPendingLocalRespawn){msPendingLocalRespawn=false;if(pvpOn()&&!pvpm.over&&!net.active()&&!huntOn())pvpSpawnLocal();}   // team switch from the match settings
     if (!pvpm.active) {
         // a client joins the host's PvP match when the first state line arrives
         if (net.active() && !net.isHost() && !net.coop() && !net.evPvp.empty() && gameMode!=MODE_EXTRACTION) {
@@ -918,6 +939,7 @@ void Game::pvpUpdate(float dt) {
         if(sscanf(ln.c_str(),"PTM %d",&rewardEpoch)==1&&rewardEpoch>pvpm.epoch){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);}
         else pvpTeamworkRead(ln.c_str());
         pvpReadVitals(ln.c_str());
+        if(ln.rfind("PX ",0)==0)knifeNetReceive(ln.c_str());          // another player's thrown blade (visual only)
         PvpDroneEvent drone;
         if(pvpDecodeDrone(ln.c_str(),drone)) {
             const auto* owner=pvpm.find(drone.owner);

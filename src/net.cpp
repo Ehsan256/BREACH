@@ -3,6 +3,7 @@
 #include "net.h"
 #include "settings.h"
 #include "voice.h"
+#include "throwing_knife.h"
 
 #include <iphlpapi.h>
 
@@ -1223,7 +1224,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         return;
     }
-    if ((strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         if (evPvp.size() >= 128) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);
@@ -1425,7 +1426,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (fields==9&&bot>0&&head>=0&&head<=1&&cleave>=0&&cleave<=1&&(!cleave||(!head&&weapon==4&&dmg<=220.1f))) {
             EvHitBot e;
             NetPlayer* sender=findByAddr(from);if(!sender||sender->id!=shooter||!sender->alive||sender->gunshipLocked||sender->antiAirEquipped||!std::isfinite(dmg)||dmg<=0||dmg>(m_zombie==2?50000.f:1.e10f)||evHitBots.size()>=256)return;
-            if(ep!=pvpEpoch||life!=sender->pvpLife||weapon < -2||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
+            if(ep!=pvpEpoch||life!=sender->pvpLife||(weapon < -2&&weapon!=KNIFE_WEAPON)||weapon==-1||weapon>=WEAPON_COUNT||!netArmoryDecode(token,config)||
                (weapon>=0&&config.weapon!=weapon)||!acceptArmory(shooter,config))return;
             e.bot = bot;
             e.shooter = shooter;
@@ -1443,7 +1444,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         float dmg = 0;
         armory::WeaponConfig config;
         int fields=sscanf(line, "HP %d %d %f %d %d %d %d %d %d %28s %c", &shooter, &target, &dmg, &head,&ep,&sl,&tl,&cleave,&weapon,token,&trailing);
-        if(fields!=10 || cleave<0 || cleave>1 || weapon < -2 || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4)||
+        if(fields!=10 || cleave<0 || cleave>1 || (weapon < -2 && weapon != KNIFE_WEAPON) || weapon >= WEAPON_COUNT || head<0 || head>1 || (cleave&&weapon!=4)||
            !netArmoryDecode(token,config)||(weapon>=0&&config.weapon!=weapon))return;
         if(!std::isfinite(dmg)||dmg<=0||dmg>50000)return;
         if(from.sin_family){
@@ -1451,8 +1452,9 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(!sender||sender->id!=shooter||!sender->alive||!victim||ep!=pvpEpoch||sl!=sender->pvpLife||tl!=victim->pvpLife||
                weapon==-1||!acceptArmory(shooter,config))return;
             // HP is a human firearm/knife report. Explosives and air support use host simulation.
-            float ceiling=weapon==-2?(head?0.f:55.f):netArmoryDamageCeiling(config,head!=0,cleave!=0);
+            float ceiling=weapon==-2?(head?0.f:55.f):weapon==KNIFE_WEAPON?KNIFE_DAMAGE:netArmoryDamageCeiling(config,head!=0,cleave!=0);   // KNIFE_WEAPON = thrown knife (throwing_knife.h)
             if(dmg>ceiling+.11f)return; // one-decimal wire rounding
+            if(weapon==KNIFE_WEAPON){const float dx=sender->rx-victim->rx,dz=sender->rz-victim->rz,reach=KNIFE_RANGE+8.f;if(dx*dx+dz*dz>reach*reach)return;}   // a blade cannot cross the map
         }
         if(!blastEligible(shooter,target) || shooter==target || (find(shooter)&&(find(shooter)->gunshipLocked||find(shooter)->antiAirEquipped)))return;
         if(pvpHealth) {
@@ -1460,7 +1462,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(ep!=pvpEpoch||!sp||!tp||sl!=sp->pvpLife||tl!=tp->pvpLife||!sp->alive||!tp->alive)return;
             if(cleave || weapon==4) {
                 if(!katanaAccept(sp,tp,dmg,head!=0,cleave!=0,now))return;
-            } else if(from.sin_family && !lagCompAccept(sp,tp,now))return;
+            } else if(from.sin_family && weapon!=KNIFE_WEAPON && !lagCompAccept(sp,tp,now))return;
         } else if(cleave||weapon==4) {
             if(!katanaAccept(find(shooter),find(target),dmg,head!=0,cleave!=0,now))return;
         }
@@ -1484,7 +1486,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         NetPlayer* tp = find(target);
         NetPlayer* sp = find(shooter);
         if (!tp || !tp->alive) return;
-        if (!cleave&&weapon!=4&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
+        if (!cleave&&weapon!=4&&weapon!=KNIFE_WEAPON&&!lagCompAccept(sp, tp, now)) return;      // firearm aim plausibility; katana uses its area cone above
         if (sp && sp->team == tp->team && !m_ffa) return;
         tp->health -= dmg;
         if (tp->health <= 0.0f) {

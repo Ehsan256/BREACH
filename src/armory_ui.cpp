@@ -294,7 +294,7 @@ void Game::armoryBack() {
         clearGameplayInput(); return;
     }
     u.cancelTransient(); u.initialized=false;
-    if (state==ST_PAUSE) { mu.pausePage=0; mu.row=2; mu.selY=-1; }
+    if (state==ST_PAUSE) { mu.pausePage=0; mu.row=3; mu.selY=-1; }
     else { menuGo(u.returnPage); if (u.returnPage==7) { prt.uiTab=0; prt.uiRow=0; } }
     clearGameplayInput();
 }
@@ -503,6 +503,7 @@ void Game::arsenalDraw() {
     status+=activeLoadout(inv)?"ACTIVE: "+activeLoadout(inv)->name:"LEGACY START ACTIVE";
     if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2) status+=" / WWII USES FACTION ARSENAL";
     else if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_EVOLUTION) status+=" / EVOLUTION USES LADDER";
+    else if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_KNIVES) status+=" / THROWING KNIVES ONLY";
     else if (gameMode==MODE_EXTRACTION) status+=" / EXTRACTION SUPPLY RULES APPLY";
     else if (gameMode==MODE_ZOMBIE) status+=" / ZOMBIE STARTS ON SECONDARY";
     text(hud,fontSmall,l.header.x,l.header.y+41*s,l.header.w,.45f*s,dim,status);

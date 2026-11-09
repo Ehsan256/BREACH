@@ -1,0 +1,52 @@
+#pragma once
+// In-game match settings (pure logic, no GL / Game dependency, unit tested by --matchsettingstest).
+//
+// The "MATCH SETTINGS" modal (match_settings_ui.cpp) edits a draft copy of `Settings`; APPLY copies it to the live copy that the game
+// systems read (match_settings_game.cpp). Bot roster helpers live here so the same rules are used by the UI, the game glue and the tests.
+#include <string>
+#include <vector>
+
+namespace matchset {
+
+constexpr int PLAYERS_MIN = 2, PLAYERS_MAX = 16, PLAYERS_DEFAULT = 8;   // humans + bots in an offline match
+constexpr int BOT_ID_BASE = 20;                                          // PvP player ids 20.. belong to offline bots (pvp_bots.cpp)
+
+enum TeamPick { PICK_A = 0, PICK_B = 1, PICK_RANDOM = 2 };
+enum Skill { SKILL_EASY = 0, SKILL_NORMAL, SKILL_HARD, SKILL_EXPERT, SKILL_COUNT };
+extern const char* const SKILL_NAMES[SKILL_COUNT];
+
+struct Config {
+    int  maxPlayers = PLAYERS_DEFAULT;
+    int  roundSeconds = 0;        // 0 = the map / mode default
+    int  freezeSeconds = -1;      // -1 = the map / mode default (Search & Destroy freeze phase)
+    bool friendlyFire = false;
+    bool infiniteAmmo = false;
+    bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
+    bool autoBalance = false;     // keeps both teams within one player of each other by steering / moving bots
+    bool allowTeamSwitch = true;
+    bool cheats = false;
+    bool godMode = false;         // only effective while cheats are on
+    void clamp();
+    bool godActive() const { return cheats && godMode; }
+    bool operator==(const Config& o) const;
+    bool operator!=(const Config& o) const { return !(*this == o); }
+};
+
+struct BotSlot { int id = 0, team = 0, skill = SKILL_NORMAL; };
+
+// preset lists the Round duration / Freeze time rows step through (index 0 = map default)
+int  roundPresetCount();
+int  roundPresetValue(int index);                 // seconds (index 0 -> 0)
+int  roundPresetIndex(int seconds);               // nearest preset
+int  freezePresetCount();
+int  freezePresetValue(int index);                // seconds (index 0 -> -1 = default)
+int  freezePresetIndex(int seconds);
+
+int  nextBotId(const std::vector<BotSlot>& roster);                 // lowest free id in [BOT_ID_BASE, BOT_ID_BASE + PLAYERS_MAX); -1 when full
+int  botCap(int maxPlayers, int humans);                            // how many bots fit
+int  pickTeam(int pick, int count0, int count1, bool autoBalance, unsigned& rng);   // 0 / 1; auto balance and random-with-tie use the smaller side
+int  balanceDonor(int count0, int count1);                          // team to take a bot from so the sides differ by <= 1; -1 when balanced
+const char* skillName(int skill);
+int  clampSkill(int skill);
+
+} // namespace matchset

@@ -12,6 +12,8 @@
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "match_settings.h"
+#include "throwing_knife.h"
 #include "pvp_postmatch.h"
 #include "upgrade.h"
 #include "traversal.h"
@@ -123,9 +125,9 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "M24 SNIPER", 5, 10, 20, 115.0f, 60.0f, false, deg2rad(3.20f), deg2rad(0.02f), 3.48f, 2.40f, 400.0f, 22.0f, 0, 1, 2, 0.0f, 1.0f, 1.00f, 2.4f, 0.90f },
     { "KATANA",        0,   0,   0,   0.0f, 90.0f, false, 0.0f, 0.0f, 0.01f, 0.0f, 2.90f, 70.0f, 1, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // Nine pellets: 144 damage only if the entire close-range pattern lands.
-    { "SPAS-12", 6, 18, 36, 16.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 1.4f, 0.80f },
+    { "SPAS-12", 6, 18, 36, 45.0f, 70.0f, false, deg2rad(6.80f), deg2rad(4.30f), 3.30f, 2.60f, 30.0f, 60.0f, 0, 9, 0, 8.0f, 18.0f, 0.10f, 1.4f, 0.80f },
     // 40mm launcher: no direct damage, the projectile itself detonates
-    { "M320 LAUNCHER", 1, 3, 6, 0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
+    { "M320 LAUNCHER", 4, 16, 32, 0.0f, 40.0f, false, deg2rad(1.20f), deg2rad(0.55f), 1.9975f, 2.30f, 320.0f, 52.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
     // 4.6mm PDW: light bullets, very fast, tight hip spread, small recoil, red dot
     { "MP7 SMG", 40, 120, 240, 21.0f, 900.0f, true,  deg2rad(1.30f), deg2rad(0.28f), 1.70f, 0.38f, 150.0f, 64.0f, 0, 1, 1, 0.0f, 30.0f, 0.55f, 1.8f, 0.75f },
     // 7.62x39: heavy hitter, heavy climb, irons
@@ -440,6 +442,7 @@ struct ViewmodelState {
     // ---- commando knife melee (V): the equipped gun lowers away, the knife hand slashes, everything recovers
     Mat4  knifeM;                             // knife + baked right fist, view space
     float knifeVis = 0;                       // 0..1 draw blend of the commando knife (1 while the swing is up)
+    float knifeUp = 0;                        // 0..1 throwing knife raised in the hand (aim hold / throw / knife duel idle); lowers the gun
     bool  knifeSnd = false;                   // strike whoosh already played for this swing
     bool  knifeSlash = false;                 // alternate straight stab / diagonal slash swings
     float dbgMeleeF = -1;                     // MW4_VMDBG=knife:f frozen swing fraction override (screenshots)
@@ -953,6 +956,16 @@ private:
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
     bool pvpPickupVitals(int id,int type,float armor);
     void pvpWorldRequests();
+    // DShK 38 emplacement gadget (dshk.cpp): the player is pinned behind a dropped gun for a fixed time.
+    struct DshkState { bool on=false; float t=0, yaw=0, flash=0, kick=0; Vec3 pos; int charges=0; } dshk;
+    bool dshkAvailable() const;               // solo / co-op only: PvP validates hits against the shooter's own weapon
+    void dshkReset();                         // new run / respawn: dismount and refill charges
+    bool dshkDeploy();                        // G with the DSHK gadget selected
+    void dshkDismount(bool announce);
+    bool dshkTick(float dt);                  // owns the weapon slot while mounted; true = skip normal weapon handling
+    void dshkClampLook();                     // traverse / elevation limits (updatePlayer)
+    void dshkDraw();                          // world pass: tripod, receiver, barrel, ammo box
+    int sentryCharges=0;                      // GT_SENTRY gadget: refilled to SENTRY_GADGET_CHARGES on every PvP spawn
     int pvpDroneCharges=0,pvpDroneRequest=0,pvpDronePending=0,pvpDroneEventSeq=0,pvpDroneScanEvent=0;
     float pvpDroneLaunchT=0,pvpDroneScanUntil=0,pvpDroneExposedUntil=0;
     std::string pvpDroneExposedBy;
@@ -993,6 +1006,50 @@ private:
     int pvpBotCount=5;
     std::map<int,WeaponState> pvpBotWeapons;
     void startPvpBots();
+    void spawnPvpBot(const matchset::BotSlot& slot);   // pvp_bots.cpp: creates one bot (pvpm player must already exist)
+    int  pvpBotSkill(int id) const;
+    // ---- in-match settings modal (match_settings_game.cpp: rules and actions, match_settings_ui.cpp: the modal)
+    struct MatchUi {
+        bool open=false, direct=false;      // direct: opened with F10 from play (closing resumes instead of returning to the pause menu)
+        int tab=0, hover=-1, pendingConfirm=0, scroll=0, wheelAcc=0, mapSel=0, modeSel=0, confirmFocus=1;
+        int botTeamPick=matchset::PICK_RANDOM, botSkill=matchset::SKILL_NORMAL, botBatch=1;
+        float openT=0, noticeT=0, flash=0;
+        std::string notice; bool noticeGood=true;
+        float mx=0, my=0;
+    };
+    matchset::Config matchApplied, matchDraft;
+    PvpRules matchRules;                    // per-match copy of the map rules with the round / freeze overrides applied
+    std::vector<matchset::BotSlot> botRoster; bool botRosterCustom=false; unsigned botRng=2463534242u;
+    MatchUi msUi;
+    friend struct MatchModalAccess;
+    bool msPendingLocalRespawn=false;
+    bool matchModalVisible() const { return state==ST_PAUSE && msUi.open; }
+    void matchModalOpen(bool direct);
+    void matchModalClose();
+    void matchModalFrame(float dt);         // input + notices (called from menuFrame while the modal is open)
+    void matchModalDraw();
+    bool msBotsAvailable(std::string* why=nullptr) const;
+    bool msSettingsEditable(std::string* why=nullptr) const;
+    int  msHumanCount() const;
+    int  msBotCount() const;
+    int  msAddBot(int teamPick,int skill,std::string* why=nullptr);   // new bot id, -1 on refusal
+    bool msRemoveBot(int id);
+    int  msRemoveAllBots();
+    int  msBalanceBots();                   // moves bots until the teams differ by <= 1; returns how many moved
+    bool msSetBotTeam(int id,int team);
+    bool msSwitchLocalTeam();
+    void msApplyDraft();
+    void msResetDraft();
+    void msScopeReset();                    // new match from the main menu: forget the previous match's settings and bot roster
+    const PvpRules* msRulesFor(const PvpRules& base,int mode);
+    bool msRestartMatch();
+    bool msRestartRound();
+    bool msEndMatch();
+    bool msChangeMap(int map);
+    bool msChangeMode(int pvpMode,int pveMode);
+    void msNotice(const std::string& text,bool good=true);
+    bool msRoundBased() const;
+    bool msHasTimeLimit() const;
     void updatePvpBots(float dt);
     void experienceUpdate(float dt);
     void experienceDraw(const Mat4& vp);
@@ -1312,8 +1369,47 @@ private:
     // ---- plan 3 grenades / flash / smoke / bloom / queue / lunge state (see weapon_logic.h for the pure rules)
     int   flashGren = GRENADE_START_COUNT, smokeGren = GRENADE_START_COUNT;
     int   grenadeType = 0;            // selected GrenadeType (Y cycles)
+    // Gadget kit: a player carries exactly 3 gadgets (indices into the mode's pool). Y in play only cycles
+    // them; the picker opens on Y from the death screen and is the only place the kit can change.
+    int   gadgetKit[3] = {0, 1, 2};
+    bool  gadgetPickOpen = false;
+    bool  gadgetDraft[16] = {};
+    bool  gadgetKitEditable() const;
+    int   gadgetPoolSize() const;
+    int   gadgetPoolSlot(int i) const;
+    void  gadgetPickOpenNow();
+    void  gadgetPickClose(bool commit);
+    bool  gadgetPickUpdate();         // dead-screen input; true = swallow the respawn click this frame
+    void  gadgetPickDraw(float W, float H);
     bool  cooking = false;            // G held: the pin is out
     float cookT = 0;                  // seconds cooked so far
+    // ---- throwing knives (throwing_knife.cpp): ACT_THROWKNIFE holds to aim, releases to throw; a direct hit kills outright
+    int   knives = KNIFE_START_COUNT;                // carried blades
+    bool  knifeAiming = false;                       // key held, blade raised, arc preview shown
+    float knifeThrowT = 0;                           // > 0 while the throw animation plays (throwTimer mirrors it so the hands count as busy)
+    bool  knifeReleased = false;                     // the blade of the current throw has already left the hand
+    float knifeRegenT = 0, knifeHitFlash = 0, knifeAimT = 0;
+    bool  knifeHitKill = false, knifeKeyPrev = false;
+    std::vector<ThrowKnife> knifeList;               // blades in flight / lying in the world
+    bool  knivesAvailable() const;                   // false in Hunt / Evolution and while a gadget owns the hands
+    bool  knifeModeOn() const { return pvpm.active && pvpm.mode == PVP_KNIVES; }   // the throwing-knife duel: no firearms at all
+    bool  knifeBusy() const { return knifeAiming || knifeThrowT > 0; }
+    void  knifeRefill();                             // new life / run: full inventory, nothing in flight
+    void  updateKnifeInput(float dt);                // aim / throw state machine (called from updateWeapons)
+    void  knifeSpawn();                              // the blade leaves the hand
+    void  updateKnives(float dt);                    // flight, hit detection, landing, pickup, duel regen
+    bool  knifeHitTargets(ThrowKnife& k, const Vec3& a, const Vec3& b);   // true when the blade was spent on a target
+    void  knifeBotThrow(int botId, const Vec3& from, int targetId, float aimError);   // offline knife-duel bots (pvp_bots.cpp)
+    void  knifeLand(ThrowKnife& k, const Vec3& at, const Vec3& normal, bool floor);
+    void  knifeImpactFx(const Vec3& at, const Vec3& normal, bool flesh, bool head);
+    float knifeAimDistance();                  // distance from the eye to whatever is under the crosshair (world / enemy / player)
+    int   knifeArc(Vec3* out, int maxPts, bool* onTarget = nullptr);     // predicted flight right now (arc preview)
+    void  knifeThrowInit(Vec3& pos, Vec3& vel);
+    void  drawKnives();                              // world pass (in flight, stuck, dropped, remote)
+    void  hudKnifeDraw(const Mat4& vp);              // arc preview + reticle + counter
+    void  knifeNetSend(const ThrowKnife& k);         // LAN PvP: tell the other players about a thrown blade (visual only)
+    void  knifeNetReceive(const char* line, int sender = 0);   // "PX owner ..." from the host (sender 0) or a client's "MI K ..." at the host (sender = its id)
+    Mesh  knifeMesh;
     std::vector<SmokeVol> smokes;
     float flashBlind = 0, flashBlindTotal = 0;     // player white-out seconds left / at start
     float bloom = 0;                  // B7 hip spread bloom (radians), added to the hip spread, scaled away by ADS

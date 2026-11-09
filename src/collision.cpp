@@ -442,7 +442,7 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
         if (!e.alive) continue;
         if(e.pvpBotId&&pvpOn()) {
             const auto* me=pvpm.find(pvpLocalId());const auto* bot=pvpm.find(e.pvpBotId);
-            if(!bot||!bot->alive||(me&&pvpm.sameSide(*me,*bot)))continue;
+            if(!bot||!bot->alive||(me&&pvpm.sameSide(*me,*bot)&&!pvpm.friendlyFire))continue;
         }
 
         if(e.creature>=0) { float t,m; if(extractionRay(e,ro,rd,best,t,m)) {best=t;bestIdx=i;bestMult=m;} continue; }

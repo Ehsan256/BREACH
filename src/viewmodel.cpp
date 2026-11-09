@@ -658,7 +658,7 @@ void Game::handleReloadEvents(int ev) {
 void Game::startReload() {
     if(huntOn()&&!huntCanAct(pvpLocalId()))return;
     WeaponState& w = weapons[curWeapon];
-    if (state != ST_PLAY) return;
+    if (state != ST_PLAY || knifeModeOn() || knifeBusy()) return;
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
         const WeaponDef& d = WEAPONS[curWeapon];
         if ((d.kind == 0 || d.kind == 2) && d.magSize > 0 && !w.reloading && w.mag < weaponMagSize(w,curWeapon) && w.reserve > 0) queuePush(actQueue, QA_RELOAD);
@@ -1012,7 +1012,7 @@ void Game::updateViewmodel(float dtIn) {
     }
     const bool droneHeld=pvpOn()&&cooking&&grenadeType==GT_DRONE&&pvpDroneCharges>0;
     const bool droneDeploy=pvpOn()&&pvpDroneLaunchT>0;
-    if (throwTimer > 0.0f && !droneDeploy) {
+    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
@@ -1080,6 +1080,38 @@ void Game::updateViewmodel(float dtIn) {
         vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) *
                     Mat4::rotationZ(kp.rz) * Mat4::scaling(Vec3(1.0f, 1.0f, 1.0f));
 
+    }
+
+    // ---- throwing knife (ACT_THROWKNIFE): the gun drops away, the blade is raised and cocked while the key is held, whips forward on release.
+    // Same commando-knife model / fist as the melee swing; the blade leaves the hand at KNIFE_RELEASE_AT (Game::knifeSpawn).
+    if (meleeTimer <= 0.0f && vm.knifeUp > 0.001f) {
+        const float up = sm01(vm.knifeUp);
+        pos.x += up * 0.36f; pos.y -= up * 0.68f; pos.z += up * 0.20f;
+        rotZ += up * 0.55f; rotX += up * 0.75f; rotY += up * 0.30f;
+        static const VmPose hide{Vec3(0.52f, -0.80f, -0.38f), 1.25f, -0.55f, -2.30f};
+        const VmPose ready{Vec3(0.40f, 0.02f, -0.36f), -0.50f, -0.42f, -0.62f};      // held up beside the head, point forward
+        const VmPose back{Vec3(0.47f, 0.12f, -0.27f), -0.78f, -0.52f, -0.28f};       // wind-up: pulled behind the ear
+        const VmPose whip{Vec3(0.05f, -0.10f, -0.68f), -0.10f, -0.16f, -1.32f};      // release: arm extended toward the target
+        const VmPose through{Vec3(-0.05f, -0.24f, -0.56f), 0.06f, -0.20f, -1.50f};
+        VmPose kp;
+        bool show = true;
+        if (knifeThrowT > 0.0f) {
+            const float u = clampf(1.0f - knifeThrowT / KNIFE_THROW_TIME, 0.0f, 1.0f);
+            if (u < 0.30f)      kp = lerpPose(ready, back, sm01(u / 0.30f));
+            else if (u < 0.50f) kp = lerpPose(back, whip, sm01((u - 0.30f) / 0.20f));
+            else if (u < 0.66f) kp = lerpPose(whip, through, sm01((u - 0.50f) / 0.16f));
+            else { kp = lerpPose(through, hide, sm01((u - 0.66f) / 0.22f)); show = u < 0.78f; }   // the blade is gone: hand sweeps out of view
+        } else {
+            kp = lerpPose(hide, ready, up);
+            if (knifeAiming) {                                    // a faint tremor builds the longer it is held
+                const float hold = clampf(knifeAimT / 0.8f, 0.0f, 1.0f);
+                kp.p.y += std::sin(gameTime * 9.0f) * 0.002f * hold; kp.rz += std::sin(gameTime * 7.0f) * 0.010f * hold;
+            }
+        }
+        if (show && up > 0.05f) {
+            vm.knifeVis = 1.0f;
+            vm.knifeM = Mat4::translation(kp.p) * Mat4::rotationX(kp.rx) * Mat4::rotationY(kp.ry) * Mat4::rotationZ(kp.rz);
+        }
     }
 
     // ---- weapon inspect (I): the gun turns in the hand, nothing else. Any action ends it.
@@ -1263,7 +1295,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- grenade throw: the gun hand leaves the gun, takes the grenade (pin pulled), winds back, throws and opens
     vm.handling.grenadeOn = false; vm.handling.throwHand.on = false; vm.handling.throwHandL.on = false; vm.handling.pinOn = false;
-    if (throwTimer > 0.0f && !droneDeploy) {
+    if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         struct K { float u; Vec3 p; };
         static const K ks[] = {{0.0f, Vec3(0.32f, -0.42f, -0.34f)}, {0.20f, Vec3(0.20f, -0.17f, -0.45f)}, {0.50f, Vec3(0.30f, -0.10f, -0.28f)},

@@ -19,6 +19,8 @@ float perkStepScale(int perk);       // footstep volume multiplier
 float perkScavengeAmmo(int perk);    // fraction of a magazine/reserve refunded on a kill
 
 // ---- streaks
+constexpr int SENTRY_GADGET_CHARGES = 2, SENTRY_GADGET_MAX = 2;
+constexpr float SENTRY_GADGET_SECONDS = 60.0f;
 enum Streak { STK_NONE = 0, STK_UAV, STK_CRATE, STK_SENTRY, STK_COUNT };
 extern const char* const STREAK_NAMES[STK_COUNT];
 static const int STREAK_AT[STK_COUNT] = { 0, 3, 5, 7 };      // consecutive kills that award each streak
@@ -79,6 +81,8 @@ struct ModeState {
     bool sndNearSite(const PvpMatch& m, const Vec3& p, int* siteOut = nullptr) const;
     // streaks
     bool useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float yaw);
+    // Sentry gadget: up to SENTRY_GADGET_MAX per owner, each lives SENTRY_GADGET_SECONDS and never runs dry. Not a streak.
+    bool deploySentry(PvpMatch& m, int id, const Vec3& pos, float yaw);
     bool hasStreak(int id, int type);
     void addStreak(int id, int type);
     bool teamSeesEnemies(const PvpMatch& m, int team) const;

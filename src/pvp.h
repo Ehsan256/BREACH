@@ -19,8 +19,8 @@
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_COUNT };
-inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION; }
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_COUNT };
+inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES; }
 inline bool pvpDronesInMode(int mode) { return mode != PVP_HUNT && mode != PVP_WW2; }   // Hunt and WWII have no recon drone gadget
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
@@ -31,8 +31,8 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1 };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600 }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -174,6 +174,8 @@ struct PvpMatch {
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
     std::vector<PvpEvent> events;              // drained by the caller
     float domAcc = 0;
+    bool friendlyFire = false;                 // match settings: teammates can hurt each other (offline matches only)
+    bool infiniteWarmup = false;               // match settings: no clock and no score limit, the match never ends
     ModeState ms;                              // S&D / KC / HP / streak state (modes.cpp)
 
     bool start(const PvpRules& r, int mode);   // false when the map does not support the mode
@@ -195,6 +197,7 @@ struct PvpMatch {
     void tickCastel(const PvpLosFn& los);
     void castleRelease(int playerId);
     void checkEnd();
+    void forceEnd();                                      // end the match now; the leader at this moment wins (draw when tied)
     PvpRespawn spawnNow(int id, const PvpLosFn& los);     // choose a spawn, grant protection, mark alive
     PvpSummary summary() const;
     PvpSnapshot snapshot() const;
