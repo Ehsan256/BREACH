@@ -62,6 +62,7 @@ void Game::resetGame() {
     flashGren = smokeGren = GRENADE_START_COUNT; grenadeType = 0; cooking = false; cookT = 0;
     smokes.clear(); flashBlind = flashBlindTotal = 0; bloom = 0; actQueue = ActionQueue(); lungeT = lungeLeft = 0;
     adsT = 0;
+    knifeRefill(); knifeList.clear();                    // new run: full blade inventory, nothing lying in the world
     aiming = false;
     vmKick = vmSwayX = vmSwayY = vmFlash = 0;
     throwTimer = meleeTimer = 0;
@@ -367,7 +368,7 @@ void Game::update(float dt) {
             netPushLocal();
             net.update(gameTime);
             netHandleEvents();
-            updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);
+            updateGrenades(dt);updateKnives(dt);flashBlind=std::max(0.0f,flashBlind-dt);
             if (net.isHost()) netSendBots();
             else syncNetBots();
         }
@@ -376,6 +377,7 @@ void Game::update(float dt) {
         updateEnemies(dt);
         updateTimers(dt);
         if (!huntOn() && gameMode!=MODE_EXTRACTION && clicked && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
+        if(!net.active())updateKnives(dt);
             if (net.active()) respawnPlayer();
             else if (!pvpOn()) { gunScoreCarry += score; keepGunTier = true; deploy(); }
         }
@@ -416,6 +418,7 @@ void Game::update(float dt) {
     updateWaves(dt);
     experienceUpdate(dt);
     updateTimers(dt);
+    updateKnives(dt);
 
     fovNow = currentFov();      // already smoothed in updateAds so zoom stays in sync with the gun
 
@@ -883,6 +886,7 @@ void Game::updateWeapons(float dt) {
     bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
     if (wpnMenuOpen || upg.open) wantFire = false;       // the menus own the mouse buttons
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
+    updateKnifeInput(dt);                                // throwing knife: hold to aim, release to throw (throwing_knife.cpp)
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
     if (cdef.kind == 0 || cdef.kind == 2) {
         const float sd = weaponSprintFireDelay(cw, curWeapon);
@@ -965,6 +969,7 @@ void Game::tryFire() {
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
+    if (knifeModeOn() || knifeBusy()) return;              // throwing-knife duel has no firearms; the raised blade owns the hands
     const int shotWeapon=curWeapon;
     WeaponState& w = weapons[curWeapon];
     const WeaponDef def = armoryWeaponDef(w, curWeapon);
@@ -1274,6 +1279,7 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
+    if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
@@ -1329,6 +1335,7 @@ void Game::throwGrenade() {
     grenadesList.push_back(g);
     cooking = false; cookT = 0;
     audio.play(SND_KNIFE, 0.42f, -0.25f);
+    if(knifeModeOn()||knifeBusy())return;
 }
 
 // G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
@@ -1542,6 +1549,7 @@ void Game::melee() {
         }
     }
     vm.knifeSlash = !vm.knifeSlash;         // alternate straight stab / diagonal slash (commando knife viewmodel)
+    if(knifeModeOn()||knifeBusy())return;
     if (audio.ready()) audio.play(SND_KNIFE, 0.45f, 0.0f, 1.15f);
 }
 

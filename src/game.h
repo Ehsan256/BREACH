@@ -12,6 +12,7 @@
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "throwing_knife.h"
 #include "pvp_postmatch.h"
 #include "upgrade.h"
 #include "traversal.h"
@@ -441,6 +442,7 @@ struct ViewmodelState {
     Mat4  knifeM;                             // knife + baked right fist, view space
     float knifeVis = 0;                       // 0..1 draw blend of the commando knife (1 while the swing is up)
     bool  knifeSnd = false;                   // strike whoosh already played for this swing
+    float knifeUp = 0;                        // 0..1 throwing knife raised in the hand (aim hold / throw / knife duel idle); lowers the gun
     bool  knifeSlash = false;                 // alternate straight stab / diagonal slash swings
     float dbgMeleeF = -1;                     // MW4_VMDBG=knife:f frozen swing fraction override (screenshots)
     float dbgAds = -1;                        // MW4_ADS=0..1 forces the ADS progress (screenshots)
@@ -1381,6 +1383,33 @@ private:
     LobbyBrowser lobby;
     std::string lobbyName, lobbySel, lobbyAddr;     // host: player-chosen lobby name (empty = "<NAME>'S GAME"); join page: selected host key, typed IP
     bool lobbyAddrFocus = false, lobbyNameSel = false;   // lobbyNameSel: the host-page LOBBY NAME row is selected (typing)
+    // ---- throwing knives (throwing_knife.cpp): ACT_THROWKNIFE holds to aim, releases to throw; a direct hit kills outright
+    int   knives = KNIFE_START_COUNT;                // carried blades
+    bool  knifeAiming = false;                       // key held, blade raised, arc preview shown
+    float knifeThrowT = 0;                           // > 0 while the throw animation plays (throwTimer mirrors it so the hands count as busy)
+    bool  knifeReleased = false;                     // the blade of the current throw has already left the hand
+    float knifeRegenT = 0, knifeHitFlash = 0, knifeAimT = 0;
+    bool  knifeHitKill = false, knifeKeyPrev = false;
+    std::vector<ThrowKnife> knifeList;               // blades in flight / lying in the world
+    bool  knivesAvailable() const;                   // false in Hunt / Evolution and while a gadget owns the hands
+    bool  knifeModeOn() const { return pvpm.active && pvpm.mode == PVP_KNIVES; }   // the throwing-knife duel: no firearms at all
+    bool  knifeBusy() const { return knifeAiming || knifeThrowT > 0; }
+    void  knifeRefill();                             // new life / run: full inventory, nothing in flight
+    void  updateKnifeInput(float dt);                // aim / throw state machine (called from updateWeapons)
+    void  knifeSpawn();                              // the blade leaves the hand
+    void  updateKnives(float dt);                    // flight, hit detection, landing, pickup, duel regen
+    bool  knifeHitTargets(ThrowKnife& k, const Vec3& a, const Vec3& b);   // true when the blade was spent on a target
+    void  knifeBotThrow(int botId, const Vec3& from, int targetId, float aimError);   // offline knife-duel bots (pvp_bots.cpp)
+    void  knifeLand(ThrowKnife& k, const Vec3& at, const Vec3& normal, bool floor);
+    void  knifeImpactFx(const Vec3& at, const Vec3& normal, bool flesh, bool head);
+    float knifeAimDistance();                  // distance from the eye to whatever is under the crosshair (world / enemy / player)
+    int   knifeArc(Vec3* out, int maxPts, bool* onTarget = nullptr);     // predicted flight right now (arc preview)
+    void  knifeThrowInit(Vec3& pos, Vec3& vel);
+    void  drawKnives();                              // world pass (in flight, stuck, dropped, remote)
+    void  hudKnifeDraw(const Mat4& vp);              // arc preview + reticle + counter
+    void  knifeNetSend(const ThrowKnife& k);         // LAN PvP: tell the other players about a thrown blade (visual only)
+    void  knifeNetReceive(const char* line, int sender = 0);   // "PX owner ..." from the host (sender 0) or a client's "MI K ..." at the host (sender = its id)
+    Mesh  knifeMesh;
     int lobbyScroll = 0;
     double lobbyClickT = -10;
     void  lobbyOpen();

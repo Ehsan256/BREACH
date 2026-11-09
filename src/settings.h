@@ -8,6 +8,7 @@ enum Action {
     ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_FIRE, ACT_AIM,
     ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP, ACT_GRENADE_TYPE, ACT_SIGNATURE,   // (Y = grenade type) // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
     ACT_THERMAL, ACT_VOICE,          // unlimited thermal toggle (T), push-to-talk (K)
+    ACT_THROWKNIFE,                  // throwing knife: hold to aim, release to throw (C)
     ACT_COUNT
 };
 
@@ -25,7 +26,7 @@ struct Settings {
     float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K'};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'C'};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video

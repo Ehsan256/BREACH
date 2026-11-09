@@ -177,6 +177,21 @@ void Game::updatePvpBots(float dt) {
                 float chance=clampf((.65f+.06f*(int)difficulty)/(1+nearest*.035f),.15f,.85f);
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
+        if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
+            w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
+            if(w.mag<KNIFE_MAX_COUNT){w.reloadTimer+=dt;if(w.reloadTimer>=KNIFE_REGEN_SECONDS){w.reloadTimer=0;w.mag++;}}
+            if(e.attackT>0)e.attackT=std::max(0.f,e.attackT-dt);
+            if(target&&nearest<34&&e.reaction<=0&&w.cooldown<=0&&w.mag>0&&e.attackT<=0){
+                const int skill=bot->id%4;                        // fixed per-bot aim quality, 0 rusty .. 3 sharp
+                const float err=(hashf((unsigned)(gameTime*97+bot->id*13))-.5f)*2*nearest*.035f*(1.5f-.3f*skill);
+                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=1.0f+.9f*hashf((unsigned)(gameTime*31+bot->id));
+                e.attackT=.4f;knifeBotThrow(bot->id,e.pos,target->id,err);
+                e.reaction=.25f*(skill==0?1.6f:skill==3?.5f:1.f);
+            }
+            e.presentation.flags=(target?WP_AIM:0)|(e.attackT>0?WP_THROW:0);
+            e.presentation.actionU=(int)(1000*clampf(1-e.attackT/.4f,0,1));
+            continue;
+        }
                 if(def.kind==2){
                     Grenade round;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=252;round.selfDmg=150*(58.f/165.f);round.fuse=4;

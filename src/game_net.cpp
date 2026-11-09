@@ -61,6 +61,7 @@ void Game::respawnPlayer() {
     if (!huntOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
     progSpawnApply();        // active class loadout (prog_game.cpp)
+    knifeRefill();
     prt.camOn = false;
     state = ST_PLAY;
     captureMouse(true);
