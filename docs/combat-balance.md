@@ -23,7 +23,32 @@ The M320's table damage is zero because its projectile owns the 252-point blast.
 
 ## Wave progression
 
-Zombie shamblers start at 200 health. Existing tapered enemy growth remains. Damage calibration occurs at waves 6, 11, 16, and subsequent five-wave milestones; damage is constant between milestones. Survival uses the same schedule after its initial ten-wave soldier ramp. Milestones announce themselves in the feed. Score tiers and the existing U upgrade menu remain bounded, deliberate progression opportunities for damage, magazine size and handling. The base wave boss budget is 2,400, scaled with the encounter. There are no flat sniper/deagle headshot overrides.
+Zombie shamblers start at 200 health. Gun damage now tracks the same health curve
+every wave. The extra ammunition cost approaches a bounded 40% instead of
+accumulating five-wave calibration cliffs. Survival uses the same continuous
+calibration after its initial ten-wave soldier ramp. Purchased weapon damage
+grows from +16.8% at level one to +100% at level five, while score tiers and
+handling improvements remain bounded. Normal direct body shots retain a
+two-hit minimum; headshots, heavy weapons, explosives and bosses retain their
+separate rules. Tank health/armor no longer multiply ordinary body-shot cost
+more than twentyfold; exposed heads remain the efficient counterplay.
+
+The host freezes a plan at each wave boundary using living connected humans,
+friendly bots, previous wave duration, damage taken and downs. Struggling squads
+receive gradually reduced count/durability and modest damage support; strong
+squads receive at most 12% additional pressure. A solo Zombie wave tops out at
+48 ordinary enemies before encounter adjustments, and eight-human waves at 96;
+concurrent and summoned populations have separate bounded limits. Enemy health
+never changes in the middle of a wave. Purchased upgrades do not make the
+director immediately increase enemy stats to cancel the purchase.
+
+Ordinary Zombie damage also approaches a bounded late-wave multiplier rather
+than growing indefinitely into unavoidable one-hit attacks.
+
+The base wave boss budget remains 2,400. Later boss tier power and escort counts
+are capped to avoid endless exponential durability or summon queues. PvP and
+Practice do not use this adaptive plan; Extraction retains its finite supply
+ledger and mission encounter rules.
 
 Blackwater explicitly rejects shop level tables, ammo purchases, damage/max-ammo powerups, class perk hooks, scavenger and care-package rewards, and wave damage scaling. Its issue loadout removes stat-changing attachments. Optional armories grant finite ammunition and protection, never weapon upgrades.
 

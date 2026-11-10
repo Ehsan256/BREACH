@@ -316,7 +316,16 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_CHARGE, 0.40f).g(-0.015f, -0.04f, 0.025f).gr(0.03f, -0.07f, -0.14f).h(-0.15f, -0.04f, -0.64f).hr(-0.2f, 0.8f, 0).b(0.6f, 1));
         add(K(RP_CHARGE, 1.0f).g(-0.01f, -0.03f, 0.02f).gr(0.02f, -0.05f, -0.08f).h(-0.04f, -0.05f, -0.74f).hr(0, 0.2f, 0).b(0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if ((wi == 6 || wi == W_RPG)) {
+    } else if (wi == W_RPG) {
+        // Front-loaded rocket: support hand fetches a round, seats it in the tube, returns to the grip.
+        add(K(RP_MAG_OUT,0));
+        add(K(RP_MAG_OUT,1).g(-.02f,-.03f,.02f).gr(.04f,-.08f,-.12f).h(-.13f,-.24f,-.62f));
+        add(K(RP_MAG_SWAP,.55f).g(-.03f,-.04f,.025f).gr(.05f,-.10f,-.14f).h(-.25f,-.46f,-.42f));
+        add(K(RP_MAG_SWAP,1).g(-.03f,-.04f,.025f).gr(.05f,-.10f,-.14f).h(-.05f,-.04f,-1.08f));
+        add(K(RP_MAG_IN,1).g(-.03f,-.04f,.025f).gr(.05f,-.10f,-.14f).h(-.03f,-.04f,-.70f));
+        add(K(RP_CHARGE,1).h(G.gripL).hr(G.restR));
+        add(K(RP_RETURN,1));
+    } else if (wi == 6) {
         // ---------------- M320: break the barrel open (hand on the foregrip rides down with it), take a round, load, close
         Vec3 grabP = G.grabP, grabR = G.grabR;
         add(K(RP_MAG_OUT, 0.0f).b(0, 0));
@@ -546,7 +555,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     out.action=out.gun*Mat4::translation({0,0,slide});
     out.cover=out.gun*Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(-p.v[B1]*1.25f);
     if(wi==5)out.action=out.gun*Mat4::translation({0,0,-.62f+p.v[B0]*.14f});
-    if((wi==6||wi==W_RPG))out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
+    if(wi==6)out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
     if(wi==3)out.action=out.gun*Mat4::translation({0,.022f,-.50f+p.v[B0]*.10f})*Mat4::rotationZ(p.v[B1]*1.25f);
     if(wi==W_KAR98)out.action=out.gun*Mat4::translation({0,0,p.v[B0]*.10f})*Mat4::translation({0,.03f,-.49f})*Mat4::rotationZ(p.v[B1]*1.25f)*Mat4::translation({0,-.03f,.49f});
     if(wi==2)out.action=out.gun*Mat4::translation({0,0,-.70f})*Mat4::rotationZ(state.shot*.6f);
@@ -639,7 +648,7 @@ void Game::handleReloadEvents(int ev) {
     if (ev & RE_BOLT_OPEN) audio.play(SND_BOLT, 0.55f, 0.0f, 0.95f);
     if (ev & RE_MAG_CLEAR) {
         audio.play(SND_MAG_OUT, wi == 2 ? 0.70f : 0.55f, 0.0f, (wi == 2 || (wi == 6 || wi == W_RPG)) ? 0.8f : (shell ? 1.2f : 1.0f));
-        if ((wi == 6 || wi == W_RPG)) ejectCasing();            // break-open: the spent 40mm case pops out
+        if (wi == 6) ejectCasing();            // RPG rockets leave no ejected 40 mm case.
     }
     if (ev & RE_DROP_MAG) spawnDroppedMag();
     if (ev & RE_SHELL) audio.play(SND_MAG_IN, 0.45f, 0.0f, 1.35f);
@@ -1659,7 +1668,15 @@ void Game::drawViewmodel(const Mat4& proj) {
     } else if (wi == 5) {
         vmShader.set1f("uMetal", pistolSlideMetal);
         drawPart(vmExtra[5], model * Mat4::translation(Vec3(0, 0, -0.62f + vm.pumpBack * 0.14f)), pistolSlideTex, pistolSlideRough, pistolSlideN);
-    } else if ((wi == 6 || wi == W_RPG)) {
+    } else if (wi == W_RPG) {
+        // Front-load the rocket along the tube instead of hinging a 40 mm breech.
+        const auto& reload=weapons[wi].rl;
+        const bool seating=weapons[wi].reloading&&reload.phase>=RP_MAG_IN;
+        if(weapons[wi].mag>0||seating) {
+            const float insert=seating&&reload.phase==RP_MAG_IN?1.f-clampf((reload.t-reloadPhaseStart(reload,RP_MAG_IN))/std::max(.001f,reload.dur[RP_MAG_IN]),0.f,1.f):0.f;
+            drawPart(vmExtra[wi],model*Mat4::translation({0,0,-insert*.38f}),pistolSlideTex,pistolSlideRough,pistolSlideN);
+        }
+    } else if (wi == 6) {
         vmShader.set1f("uMetal", pistolSlideMetal);
         drawPart(vmExtra[6], model * Mat4::translation(Vec3(0, 0.004f, -0.52f)) * Mat4::rotationX(-vm.boltRot * 0.55f), pistolSlideTex, pistolSlideRough, pistolSlideN);
     } else if (wi == 2) {

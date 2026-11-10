@@ -36,6 +36,7 @@ int runTrainNetTests(Game&){
     const int firstLife=c.pvpAppliedLife;place(c,{8.5f,TrainLayout::deckY,118});advance(.1f);
     check("host detects a remote player leaving the hull and replicates the fall death",c.state==ST_DEAD&&h.pvpm.find(cid)&&!h.pvpm.find(cid)->alive&&h.pvpm.find(cid)->deaths==1);
     advance(1.7f);check("remote fall cannot bypass the ordinary respawn countdown",c.state==ST_DEAD&&c.pvpAppliedLife==firstLife);
+    c.inputKey(VK_SPACE,true,false);step(.02f);c.inputKey(VK_SPACE,false,false);c.pressed[VK_SPACE]=false;
     advance(.4f);check("remote fall respawn returns to the rear without repeating the fall",c.state==ST_PLAY&&c.pvpAppliedLife>firstLife&&TrainLayout::insideHome(c.player.pos,0)&&h.pvpm.find(cid)->deaths==1);
     advance(2.5f);const Vec3 console=trainControlPosition();place(h,console);h.keys['F']=true;advance(3.2f);h.keys['F']=false;
     check("host F operation arms the route and replicates it over UDP",h.train.routeArmed&&c.train.routeArmed&&h.train.routeProgress==1&&c.train.routeProgress==1);
@@ -73,6 +74,7 @@ int runTrainNetTests(Game&){
     const int oldLife=c.pvpAppliedLife;check("host damage can kill the remote control operator",h.pvpDamage(hid,cid,150,false,h.player.pos,0));drain(300);
     check("remote death stops objective use and replicates the dead state",!h.pvpm.find(cid)->alive&&c.state==ST_DEAD);
     advance(1.7f);check("client cannot respawn before two seconds",c.state==ST_DEAD&&c.pvpAppliedLife==oldLife);
+    c.inputKey(VK_SPACE,true,false);step(.02f);c.inputKey(VK_SPACE,false,false);c.pressed[VK_SPACE]=false;
     advance(.5f);check("remote respawn grants a new life strictly at the Blue rear",c.state==ST_PLAY&&c.pvpAppliedLife>oldLife&&TrainLayout::insideHome(c.player.pos,0));
     const int accepted=h.trainRt.leases[cid].request;
     c.net.sendThrowable("QR "+std::to_string(h.pvpm.epoch)+" "+std::to_string(accepted+100)+" "+std::to_string(oldLife)+" 1",true);drain(200);

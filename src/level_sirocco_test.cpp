@@ -85,6 +85,28 @@ int runSiroccoTests(Game& g) {
     check("same stone wall blocks firearm triangles",g.rayBallistic(eye,Vec3(1,0,0),12,hit,normal)&&hit<8);
     Vec3 wallMove=mid;g.moveCircle(wallMove,.34f,Vec3(12,0,0),1.8f);
     check("large movement cannot tunnel through the mid wall",wallMove.x<-5);
+    {
+        Vec3 edge=wallMove;
+        // Reproduce tiny hull overlap after sliding/ground adjustment at a
+        // compiled wall boundary. Moving away must not require a new life.
+        for(int i=0;i<12&&!dust2Blocked(edge.x,edge.z,edge.y,1.8f,0);i++)edge.x+=.002f;
+        const Vec3 embedded=edge;
+        g.moveCircle(edge,.34f,Vec3(-.15f,0,0),1.8f,0);
+        check("a shallow wall overlap recovers locally when moving away",!dust2Blocked(edge.x,edge.z,edge.y,1.8f,0)&&edge.x<embedded.x-.05f&&length(edge-embedded)<.4f);
+        int inside=0,trials=0;
+        const int stride=std::max(1,g.nav.dimX*g.nav.dimZ/128);
+        for(int cell=0;cell<g.nav.dimX*g.nav.dimZ;cell+=stride)for(int layer=0;layer<g.nav.nLay[cell];layer++) {
+            Vec3 start=g.nav.cellCenter(cell%g.nav.dimX,cell/g.nav.dimX);start.y=g.nav.lay[cell*NavGrid::MAXL+layer];
+            if(dust2Blocked(start.x,start.z,start.y,1.8f,0))continue;
+            for(int direction=0;direction<8;direction++) {
+                Vec3 p=start,delta(std::cos(direction*PI*.25f)*.12f,0,std::sin(direction*PI*.25f)*.12f);
+                for(int step=0;step<16;step++){g.moveCircle(p,.34f,delta,1.8f);p.y=g.groundHeightAt(p.x,p.z,.34f,p.y);}
+                if(dust2Blocked(p.x,p.z,p.y,1.8f,0)){if(inside<4)logLine("[dust2] stuck sweep %.4f %.4f %.4f from %.3f %.3f %.3f",p.x,p.y,p.z,start.x,start.y,start.z);inside++;}
+                trials++;
+            }
+        }
+        check("sampled repeated wall slides never leave a standing hull embedded",trials>100&&inside==0);
+    }
     Vec3 tunnel(-43,8.802f,-29);
     check("tunnel ceiling blocks upward fire",g.rayWorld(tunnel+Vec3(0,1.6f,0),Vec3(0,1,0),20,hit,normal)&&hit<10);
     check("crouched hull has clearance in the tunnel",!g.circleBlocked(tunnel.x,tunnel.z,tunnel.y,.34f,1.0f,0));

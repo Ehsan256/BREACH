@@ -6,19 +6,23 @@
 namespace dshk {
 constexpr int   CHARGES   = 2;           // deployments per life
 constexpr float SECONDS   = 30.0f;       // time on the gun
-constexpr float DAMAGE    = 112.0f;      // per round: one body shot drops a 100 hp player
-constexpr float RPM       = 170.0f;      // low cadence, each round counts
+constexpr float DAMAGE    = 76.0f;       // game balance: heavy rounds, bounded by belt and heat
+constexpr float RPM       = 600.0f;      // cyclic cadence: USAF National Museum DShK-1938/46 technical notes
+constexpr int BELT        = 150;
+constexpr float HEALTH   = 360.0f;
+constexpr float HEAT_SHOT= .045f, COOLING=.19f, RESUME_HEAT=.35f;
 constexpr float RANGE     = 420.0f;
 constexpr float SPREAD    = 0.0075f;     // radians (about 0.43 deg): a stable platform
-constexpr float KICK      = 0.060f;      // radians of view climb per round (about 3.4 deg)
-constexpr float KICK_YAW  = 0.014f;      // random sideways kick per round
-constexpr float RECOVERY  = 5.0f;        // view recoil decay per second (stock guns use 9)
-constexpr float SHAKE     = 0.34f;       // camera shake added per round
-constexpr float ARC_YAW   = 1.22f;       // traverse limit either side of the deploy heading (about 70 deg)
+constexpr float KICK      = .018f;
+constexpr float KICK_YAW  = .0045f;
+constexpr float RECOVERY  = 9.0f;
+constexpr float SHAKE     = .14f;
+constexpr float ARC_YAW   = PI*.5f;      // total 180 degrees, centred on deployment heading
 constexpr float PITCH_MIN = -0.55f, PITCH_MAX = 0.80f;
 constexpr float EYE       = 1.12f;       // kneeling behind the gun
 constexpr float STANDOFF  = 1.15f;       // gun distance in front of the operator
 }
+void buildDshkModel(MeshBuilder& mount,MeshBuilder& gun,MeshBuilder& belt);
 
 // Same table shape as every other weapon, so tryFire() can read it unchanged.
 inline WeaponDef dshkWeaponDef() {

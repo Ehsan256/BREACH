@@ -41,6 +41,28 @@ never starts a match. Returning from a page restores the originating selection.
 The existing ASCII renderer and keyboard-binding conflict confirmation remain
 the platform's input model.
 
+## Multiplayer and equipment improvements
+
+The mode browser offers competitive modes directly and uses distinct battlefield
+artwork with objective emblems. Highlighting a card shows that same artwork in
+the large preview; browsing does not change the selected match map.
+
+Joining players wait for the host to start. Match Settings exposes host rules,
+bots and a Teams list. With team switching enabled, clicking your own team row
+requests an authenticated change; the host validates it and assigns the new
+spawn. It preserves scores/deaths and the connection. Hunt and live Search &
+Destroy rounds restrict changes. Incoming humans displace the newest bots when
+needed; a full human roster rejects another join without removing existing humans.
+
+Space queues a respawn request and waits for the host's cooldown and spawn grant.
+The screen shows a pending request; it never requires repeated key presses.
+Controller A requests respawn. On the death screen, Y opens the illustrated
+gadget picker. Use arrows and Space to select, Enter to save, and Y/Escape to
+cancel. Controller equivalents are arrows/D-pad and A to select, X to save,
+Y to open/cancel and B to cancel. Saved kits belong to the selected Armory loadout,
+with a separate fallback for Arsenal. Unsupported mode equipment uses a temporary
+compatible selection without overwriting the saved preferences.
+
 ## Verification
 
 Verified on Windows on 2026-11-03 using `build.ps1 -Out build_menu`:

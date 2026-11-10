@@ -6,6 +6,7 @@
 int runAirSupportTests(Game& g) {
     int pass=0,fail=0;auto ck=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[airsupport] %s %s",ok?"PASS":"FAIL",name);};
     auto profile=prog::g_prof;bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;
+    prog::g_prof.inventory.active=-1;prog::g_prof.arsenalGadgets={{GT_SMOKE,GT_AIR,GT_FRAG}};
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();g.resetGame();g.state=ST_PLAY;
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
@@ -16,9 +17,13 @@ int runAirSupportTests(Game& g) {
             ck("Hunt disables air support and excludes its selector",g.huntOn()&&!listed&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),1));
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
         }
-        g.pvpStart(mode);ck(PVP_MODE_NAMES[mode],g.grenadeCount(GT_AIR)==(mode==PVP_EVOLUTION?0:1));
+        if(mode==PVP_TRAIN){g.pvpStop();g.mapIndex=trainMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();}
+        ck("support fixture starts its requested authored mode",g.pvpStart(mode));const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
+        ck(PVP_MODE_NAMES[mode],g.grenadeCount(GT_AIR)==(eligible?1:0));
         bool found=false;for(int i=0;i<g.gadgetSlots();i++)found|=g.gadgetSlot(i)==GT_AIR;
-        ck("selector matches mode eligibility",found==(mode!=PVP_EVOLUTION));
+        ck("saved three-gadget selector matches mode eligibility",found==eligible&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?1:3));
+        if(mode==PVP_KNIVES)ck("knife-only matches reject direct host air-support authorization",!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
+        if(mode==PVP_TRAIN){g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();}
     }
     g.pvpStart(PVP_WW2);g.grenadeType=GT_SMOKE;g.cycleGrenadeType();ck("WWII cycles to air support beside smoke",g.grenadeType==GT_AIR);
     g.grenadeType=GT_AIR;g.throwTimer=g.meleeTimer=0;g.player.pos={0,0,0};g.player.yaw=0;g.player.pitch=.2f;g.throwGrenade();

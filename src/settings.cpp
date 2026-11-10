@@ -16,12 +16,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command"
 };
 
 void settingsSetVmPreset(int p) {
@@ -137,6 +137,9 @@ void settingsLoadFrom(const std::string& p) {
         }
     }
     fclose(f);
+    // Let older migrations choose their established fallback keys first; the
+    // newly introduced command action must not steal P from a saved layout.
+    if(!bindingSeen[ACT_COOP_COMMAND])g_set.key[ACT_COOP_COMMAND]=0;
     // Upgrade a valid legacy layout without discarding unrelated custom keys.
     // A missing new action gets its default; an older action using T/K moves to
     // its own free default or a deterministic unused key. Explicit new bindings
@@ -166,6 +169,13 @@ void settingsLoadFrom(const std::string& p) {
         for(int a=0;a<ACT_RPG;a++)if(g_set.key[a]==g_set.key[ACT_RPG])used=true;
         if(used){g_set.key[ACT_RPG]=freeBinding(ACT_RPG);g_setDirty=true;}
     }
+    // Adding squad ping must not reset a legacy layout that already uses Mouse3.
+    if(!bindingSeen[ACT_PING]) {
+        for(int old=0;old<ACT_PING;old++)if(g_set.key[old]==g_set.key[ACT_PING]) {
+            g_set.key[ACT_PING]=freeBinding(ACT_PING);g_setDirty=true;break;
+        }
+    }
+    if(!bindingSeen[ACT_COOP_COMMAND]){g_set.key[ACT_COOP_COMMAND]=settingsDefaultKey(ACT_COOP_COMMAND);for(int old=0;old<ACT_COOP_COMMAND;old++)if(g_set.key[old]==g_set.key[ACT_COOP_COMMAND]){g_set.key[ACT_COOP_COMMAND]=freeBinding(ACT_COOP_COMMAND);g_setDirty=true;break;}}
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)

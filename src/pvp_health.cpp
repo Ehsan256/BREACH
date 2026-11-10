@@ -33,7 +33,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
     if(victim==pvpLocalId()&&!net.active()&&matchApplied.godActive())return false;   // match settings cheat: god mode
     // Host-simulated traps and already-launched grenades survive their owner's
     // death. Direct shots/melee still require an active, living participant.
-    if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=-2&&!huntCanAct(attacker))))return false;
+    if(huntOn()&&(!hunt.fighting()||!hunt.participant(victim)||(attacker>=0&&weapon!=-1&&weapon!=PVP_FRAG_WEAPON&&!huntCanAct(attacker))))return false;
     if(huntOn()){const auto* h=hunt.find(victim);if(h&&h->protectionUntil>hunt.clock)return false;}
     if(attacker>=0) {
         const auto* shooter=pvpm.find(attacker);
@@ -172,10 +172,19 @@ void Game::pvpWorldRequests() {
     if(!pvpOn()||!net.isHost())return;
     if(huntOn()){net.evModeIn.erase(std::remove_if(net.evModeIn.begin(),net.evModeIn.end(),[](const auto& e){return e.line.rfind("MI R ",0)==0||e.line.rfind("MI H ",0)==0;}),net.evModeIn.end());return;}
     for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();) {
+        if(it->line.rfind("MI TEAM ",0)==0) {
+            std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life,team;
+            const auto* p=pvpm.find(it->player);
+            if((in>>mi>>kind>>epoch>>life>>team)&&!(in>>extra)&&p&&epoch==pvpm.epoch&&life==p->life)
+                msSwitchPlayerTeam(it->player,team);
+            it=net.evModeIn.erase(it);continue;
+        }
         if(it->line.rfind("MI RESP ",0)==0) {
             std::istringstream in(it->line);std::string mi,kind,extra;int epoch,life;
             auto* p=pvpm.find(it->player);
-            if((in>>mi>>kind>>epoch>>life)&&!(in>>extra)&&p&&!p->alive&&p->respawnAt>=0&&pvpm.t>=p->respawnAt&&epoch==pvpm.epoch&&life==p->life&&pvpm.mode!=PVP_SND)
+            // Queue a valid request even if the client's displayed countdown
+            // leads ours. PvpMatch::tick still enforces respawnAt on the host.
+            if((in>>mi>>kind>>epoch>>life)&&!(in>>extra)&&p&&p->present&&!p->alive&&p->respawnAt>=0&&epoch==pvpm.epoch&&life==p->life&&pvpm.mode!=PVP_SND)
                 p->respawnRequested=true;
             it=net.evModeIn.erase(it);continue;
         }

@@ -177,7 +177,7 @@ void Game::extractionUpdate(float dt) {
         else if(p=="dead"){e.alive=false;e.deathTime=std::min(gameTime,6.f);}
     }
     if(!authority) {
-        if(net.status()==NET_LOST){ex.fail(3);}
+        if(net.status()==NET_FAILED){ex.fail(3);}
         for(auto& line:net.evExtraction) {
             if(line.rfind("XR ",0)==0) {
                 ExtractionState next=ex;

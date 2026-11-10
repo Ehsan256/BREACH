@@ -297,6 +297,7 @@ bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec
     bool hit=rayWorldGrid(ro, rd, maxT, tHit, normal, false, CF_NO_BULLET);
     float distance=hit?tHit:maxT;Vec3 n;
     if(trainEnvironmentRay(ro,rd,distance,distance,n)){tHit=distance;normal=n;hit=true;}
+    float buildT=0;const int build=coopBuildRay(ro,rd,hit?tHit:maxT,buildT);if(build>=0){tHit=buildT;normal=-rd;hit=true;}
     return hit;
 }
 
@@ -306,6 +307,7 @@ bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec
     float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
     if(part>=0){nearest=partDistance;const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);hit=true;}
     if(trainEnvironmentRay(ro,rd,nearest,nearest,normal))hit=true;
+    float buildT=0;if(coopBuildRay(ro,rd,nearest,buildT)>=0){nearest=buildT;normal=-rd;hit=true;}
     if(hit)tHit=nearest;return hit;
 }
 
@@ -318,6 +320,7 @@ bool Game::lineOfSight(const Vec3& a, const Vec3& b) const {
     // old behaviour: nearest hit t < dist blocks only if t < dist - 0.15  <=>  any hit in (0.001, dist-0.15)
     float lim = dist - 0.15f;
     if (lim <= 0.001f) return true;
+    float buildT=0;if(coopBuildRay(a,d,lim,buildT)>=0)return false;
     float t;
     Vec3 n;
     return !trainEnvironmentRay(a,d,lim,t,n) && !rayWorldGrid(a, d, lim, t, n, true, CF_NO_VISION);
@@ -440,6 +443,7 @@ bool Game::rayEnemy(const Vec3& ro, const Vec3& rd, float maxT, float& tOut, int
     for (int i = 0; i < (int)enemies.size(); i++) {
         const Enemy& e = enemies[i];
         if (!e.alive) continue;
+        if(e.coopBotId)continue;
         if(e.pvpBotId&&pvpOn()) {
             const auto* me=pvpm.find(pvpLocalId());const auto* bot=pvpm.find(e.pvpBotId);
             if(!bot||!bot->alive||(me&&pvpm.sameSide(*me,*bot)&&!pvpm.friendlyFire))continue;
@@ -507,7 +511,8 @@ static bool rampSurface(const Ramp& r, float x, float z, float radius, float& hH
     return true;
 }
 
-void Game::moveCircle(Vec3& pos, float radius, const Vec3& delta, float height, float stepH) const {
+void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height, float stepH) const {
+    const Vec3 delta=coopBuildDelta(pos,deltaIn,radius,height,stepH);
     if(dust2Active()){dust2Move(pos,delta,height,stepH);return;}
     // Bound each sweep so a slow frame cannot jump through a thin fence.
     const float travel=std::max(std::fabs(delta.x),std::fabs(delta.z));
@@ -743,6 +748,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 // True if a walker (circle radius, feet at y, hull `height`) at (x,z) would be pushed out by the world -
 // the same overlap test moveCircle applies. Used by the navigation graph to validate stair / ramp edges.
 bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
+    if(coopBuildBlocked({x,y,z},radius,height,stepH))return true;
     if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);

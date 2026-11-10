@@ -29,6 +29,14 @@ weapons, and receiving appearance updates must not grant ammunition. WWII
 faction arsenals, Evolution stages, and Extraction's finite ammunition rules
 take precedence over ordinary loadouts.
 
+Saving a primary or secondary activates that named loadout for the next spawn.
+The Armory collection number-key buttons assign the selected weapon to 1–9 or 0; an
+existing assignment swaps places. The default 0 assignment is RPG. These
+bindings apply immediately, persist in the optional profile-v3 `wk` record,
+and determine the normal wheel order. Unassigned weapons remain in the X menu.
+The live weapon assembly uses saved skin, charm and attachment configuration,
+including moving magazines and action parts.
+
 Extraction deploys the selected primary with saved optics and cosmetics, strips
 other attachment effects, and lets its existing supply ledger issue ammunition.
 Loadouts configure weapons within the existing accessible arsenal; they do not
@@ -185,7 +193,7 @@ profile/settings files retained their original hashes.
 - Install receipt: `build_armory/install-receipt.json` in this worktree.
 - Engine SHA256: `DE3C99491FEA54B35A44ED119C85AECA8B2B14F341F74C762809BEB16628E59D`.
 - Source branch: `feature/armory-inventory`; `main` remains at `8ada16d`.
-- Multiplayer peers must use protocol 23 builds.
+- Multiplayer peers must use protocol 35 builds.
 
 ## Rendering and compatibility limits
 

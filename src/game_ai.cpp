@@ -199,6 +199,7 @@ void Game::updateEnemies(float dt) {
         e.hitFlash = std::max(0.0f, e.hitFlash - dt);
         e.muzzleFlash = std::max(0.0f, e.muzzleFlash - dt);
 
+        if(e.coopBotId){zombieCompanionThink(e,dt);continue;}
         if ((e.passive || (demo && !aiDebug)) && !e.zombie) {
             Vec3 to = player.pos - e.pos;
             if (length2(to) > 0.01f && e.targetId != -2) {          // (targetId -2 = MW4_LINEUP staging: keeps its own yaw)
@@ -1079,8 +1080,14 @@ void Game::enemyShoot(Enemy& e) {
 
     PlayerHit ph;
     if (e.targetId < 0) ph = rayPlayer(muzzle, dir, maxT);
+    float emplacementT=0;
+    const int emplacement=sentryRay(muzzle,dir,std::min(maxT,ph.hit?ph.t:length(ppos-muzzle)),emplacementT);
     Vec3 end;
-    if (e.targetId >= 0) {
+    if(emplacement) {
+        end=muzzle+dir*emplacementT;
+        const float dmg=(5.2f+std::min(wave*.45f,6.f))*difficultyDamage*td.dmg;
+        sentryApply(emplacement,dmg,-1);addImpact(end,-dir,false);
+    } else if (e.targetId >= 0) {
         float dmg = (5.2f + std::min(wave * 0.45f, 6.0f)) * rndRange(0.82f, 1.18f) * difficultyDamage * td.dmg;
         NetPlayer* tp = net.findById(e.targetId);
         if (tp && lineOfSight(muzzle, ppos + Vec3(0, 1.0f, 0))) {
@@ -1272,7 +1279,7 @@ void Game::spawnEnemy() {
     e.targetId = -1;
     e.pos = p;
     e.yaw = std::atan2(-(player.pos.x - p.x), -(player.pos.z - p.z));
-    e.health = e.maxHealth = (100.0f + std::min(wave * 12.0f, 120.0f)) * zbal::enemyHpScale(std::max(wave - 10, 0) + 1) * difficultyHealth;   // the 100..220 ramp covers waves 1-10, then the shared enemy HP scale takes over
+    e.health = e.maxHealth = (100.0f + std::min(wave * 12.0f, 120.0f)) * zbal::enemyHpScale(std::max(wave - 10, 0) + 1) * difficultyHealth * pveHealthMul();
     e.lastHp = e.health;
     e.speed = (2.5f + std::min(wave * 0.12f, 1.3f)) * difficultySpeed;
     e.reaction = rndRange(0.35f, 0.8f) * difficultyReaction;
@@ -1466,7 +1473,7 @@ void Game::aiDebugTick(float dt) {
 
 int Game::aliveEnemies() const {
     int n = 0;
-    for (auto& e : enemies) if (e.alive) n++;
+    for (auto& e : enemies) if (e.alive&&!e.coopBotId) n++;
     return n;
 }
 

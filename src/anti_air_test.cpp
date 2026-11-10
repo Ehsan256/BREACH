@@ -10,6 +10,7 @@ int runAntiAirTests(Game& g) {
     auto ck=[&](const char* name,bool ok){(ok?pass:fail)++;logLine("[antiair] %s %s",ok?"PASS":"FAIL",name);};
     const auto profile=prog::g_prof;const bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;
     prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_prof.arsenalGadgets={{GT_ANTIAIR,GT_FRAG,GT_SMOKE}};
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
     auto floor=[&](){g.ballisticWorld.clear();g.colliders.clear();g.colliders.push_back({{-500,-2,-500},{500,0,500}});g.buildCollisionGrid();};
     auto ready=[&](int mode){
@@ -63,7 +64,9 @@ int runAntiAirTests(Game& g) {
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         ready(mode);bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_ANTIAIR;
-        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&listed==(mode!=PVP_EVOLUTION)&&g.antiAirCount()==(mode==PVP_EVOLUTION?0:3));
+        const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
+        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&listed==eligible&&g.antiAirCount()==(eligible?3:0)&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?1:3));
+        if(mode==PVP_KNIVES)ck("knife-only matches reject direct host anti-air authorization",!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1,0,false));
     }
     pvpRegisterRules(g.mapIndex,originalRules);
     ready(PVP_TDM);const int owner=g.gunshipLocalId();int life=g.airLife(owner);

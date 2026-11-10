@@ -106,7 +106,7 @@ bool Game::huntWorldHit(int owner,int index,float damage){
         if(f.kind==HD_POWDER){
             const Vec3 at=f.pos+Vec3(0,.5f,0);explodeFx(at,4.5f);audio.playAt(SND_EXPLOSION,at,cameraPos(),cameraRight(),.7f,.9f);
             for(const auto& p:hunt.players)if(hunt.participant(p.id)){const Vec3 target=p.pos+Vec3(0,.8f,0),delta=target-at;const float d=length(delta);float t=0;Vec3 normal;
-                if(d<4.5f&&(!rayWorld(at,normalize(delta),std::max(.01f,d-.1f),t,normal)))pvpDamage(-1,p.id,100*(1-d/4.5f),false,at,-2);}
+                if(d<4.5f&&(!rayWorld(at,normalize(delta),std::max(.01f,d-.1f),t,normal)))pvpDamage(-1,p.id,100*(1-d/4.5f),false,at,-1);}
         }else audio.playAt(f.kind==HD_GLASS?SND_IMPACT_CONCRETE:SND_IMPACT_METAL,midpoint(f),cameraPos(),cameraRight(),.65f,f.kind==HD_GLASS?1.7f:.8f);
     }
     huntWorldSync(true);return true;

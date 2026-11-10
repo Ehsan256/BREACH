@@ -91,7 +91,9 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 22 | C130 rebalance | GS snapshots append authoritative remaining sorties; two sorties per life, two strikes each, and five times C130 damage |
 | 23 | Aircraft defense | Host-owned AR requests, AS launcher snapshots and AM guided missiles; GS adds health, destruction, unique owner color and threat indicators; destroyed C130 stays disabled until match reset |
 | 24 | Wooden Palace and Castel | PV adds two flag carrier IDs; PH adds accepted impact strength and headshot flag; WR/WS/WX carry authenticated hazard shots, host snapshots and deduplicated detonations |
-| 30 | Evolution remix (current) | Evolution PV snapshots append the shared shuffled-ladder seed and bounded combo, comeback and reward state; healing uses existing host-owned PH vitals |
+| 30 | Evolution remix | Evolution PV snapshots append the shared shuffled-ladder seed and bounded combo, comeback and reward state; healing uses existing host-owned PH vitals |
+| 33 | Zombie squad and trials | Bot snapshots include companion identity; match snapshots carry optional wave trial position, progress, time and reward generation. |
+| 34 | Squad support and transport recovery (current) | Authenticated resume credentials, reserved damageable bodies, squad/team support extension messages and frozen adaptive wave snapshots. Named reliable controls are distinct from nested envelopes. All LAN peers must use the same protocol. |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

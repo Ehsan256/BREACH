@@ -26,6 +26,11 @@ std::string bodyOf(const std::string& s) { return s.substr(0, s.rfind("crc ")); 
 std::string legacy(const prog::Profile& p) {
     std::string s = prog::serialize(p);
     s = s.substr(0, s.find("armory "));
+    // Version 1 predates both Armory and the independent Arsenal gadget kit.
+    // Build the original schema, rather than relabeling a newer gk record.
+    const size_t kit=s.find("gk ");
+    if(kit!=std::string::npos)s.erase(kit,s.find('\n',kit)-kit+1);
+    const size_t keys=s.find("wk ");if(keys!=std::string::npos)s.erase(keys,s.find('\n',keys)-keys+1);
     s.replace(0, s.find('\n'), "BREACHPROF 1");
     return checksum(s);
 }
@@ -41,6 +46,27 @@ int runArmoryTests() {
     using prog::Profile;
     passed = failed = 0;
     logLine("[armorytest] ---- begin ----");
+    {
+        Profile p;
+        check(p.weaponKeys[9]==W_RPG,"fresh profile equips RPG with the zero number key");
+        check(assignWeaponKey(p.weaponKeys,0,W_RPG)&&p.weaponKeys[0]==W_RPG&&p.weaponKeys[9]==0,
+            "assigning a weapon swaps its old number slot without duplicate bindings");
+        check(assignWeaponKey(p.weaponKeys,4,9)&&p.weaponKeys[4]==9,
+            "previously unbound arsenal gun can replace any numbered slot");
+        const auto keys=p.weaponKeys;
+        check(!assignWeaponKey(p.weaponKeys,10,0)&&!assignWeaponKey(p.weaponKeys,0,W_GARAND)&&p.weaponKeys==keys,
+            "invalid slots and faction weapons cannot corrupt modern bindings");
+        Profile restored;
+        check(prog::parse(prog::serialize(p),restored)&&restored.weaponKeys==p.weaponKeys,
+            "custom weapon order survives profile serialization");
+        std::string old=bodyOf(prog::serialize(p));const auto start=old.find("wk ");old.erase(start,old.find('\n',start)-start+1);
+        check(prog::parse(checksum(old),restored)&&restored.weaponKeys[9]==W_RPG,
+            "existing version three profiles without weapon order retain safe defaults");
+        p.weaponKeys={{-1,999,0,0,14,11,3,3,20,20}};normalizeWeaponKeys(p.weaponKeys);
+        bool unique=true;for(int i=0;i<10;i++)for(int j=0;j<i;j++)unique&=p.weaponKeys[i]!=p.weaponKeys[j];
+        check(unique&&p.weaponKeys[2]==0&&p.weaponKeys[6]==3&&p.weaponKeys[8]==W_RPG,
+            "malformed bindings repair duplicates while preserving valid assigned slots");
+    }
     {
         Profile p;
         check(p.inventory.loadouts.size() == INITIAL_LOADOUTS && p.inventory.active == -1, "three fresh loadouts preserve Arsenal deployment");
@@ -153,7 +179,22 @@ int runArmoryTests() {
         Profile fourth; p.cls[4].used = false; p.activeClass = 3;
         check(prog::parse(legacy(p), fourth) && fourth.inventory.loadouts.size() == 4 && fourth.inventory.active == 3, "used fourth legacy class is retained independently");
         std::string text = prog::serialize(q); Profile r;
-        check(prog::parse(text, r) && prog::serialize(r) == text, "migrated version 2 round trip is byte-stable");
+        check(prog::parse(text, r) && prog::serialize(r) == text, "migrated current-version round trip is byte-stable");
+        Profile gadgetProfile=q;
+        gadgetProfile.inventory.loadouts[0].gadgets={{GT_DRONE,GT_AIR,GT_DSHK}};
+        gadgetProfile.arsenalGadgets={{GT_SMOKE,GT_GUNSHIP,GT_ANTIAIR}};
+        check(prog::parse(prog::serialize(gadgetProfile),r)&&r.inventory.loadouts[0].gadgets==gadgetProfile.inventory.loadouts[0].gadgets&&r.arsenalGadgets==gadgetProfile.arsenalGadgets,
+            "loadout and Arsenal gadget type IDs survive profile serialization");
+        auto damagedKit=gadgetProfile;damagedKit.inventory.loadouts[0].gadgets={{999,GT_AIR,GT_AIR}};
+        check(prog::parse(prog::serialize(damagedKit),r)&&r.inventory.loadouts[0].gadgets[1]==GT_AIR&&r.inventory.loadouts[0].gadgets[0]!=r.inventory.loadouts[0].gadgets[2]&&r.inventory.loadouts[0].gadgets[2]!=GT_AIR,
+            "invalid and duplicate saved gadgets repair to distinct valid equipment");
+        std::string oldBody=bodyOf(text);oldBody.replace(0,oldBody.find('\n'),"BREACHPROF 2");
+        for(const std::string prefix:{"gk ","lg ","wk "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
+        check(prog::parse(checksum(oldBody),r)&&r.inventory.loadouts[0].gadgets[0]==r.inventory.loadouts[0].grenade&&r.arsenalGadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}},
+            "version 2 profiles migrate grenade choice and receive safe gadget defaults");
+        auto missingKit=bodyOf(prog::serialize(gadgetProfile));size_t kitPos=missingKit.find("lg 0 ");missingKit.erase(kitPos,missingKit.find('\n',kitPos)-kitPos+1);
+        Profile kitSentinel;kitSentinel.xp=123;
+        check(!prog::parse(checksum(missingKit),kitSentinel)&&kitSentinel.xp==123,"incomplete current-version kit records reject without changing the profile");
         auto invalid = [&](const std::string& s) { Profile sentinel; sentinel.xp = 123; return !prog::parse(s, sentinel) && sentinel.xp == 123; };
         std::string body = bodyOf(text);
         std::string missing = body; size_t start = missing.find("lc 0 0 "); missing.erase(start, missing.find('\n', start) - start + 1);

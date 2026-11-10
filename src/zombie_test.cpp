@@ -33,6 +33,7 @@ int Game::runZombieTests() {
 
     auto resetAll = [&]() {
         resetGame();
+        botRoster.clear(); // this fixture tests the hostile director; co-op roster cases use their own fixture
         waveScaling = false; reviveEnabled = true;
         state = ST_PLAY;
         gameMode = MODE_ZOMBIE;
@@ -86,6 +87,7 @@ int Game::runZombieTests() {
         for (int w = 1; w <= 12; w++) {
             startWave();
             int want = (w % 5 == 0 && hostilesEnabled) ? std::max(2, expect[w - 1] * 6 / 10) : expect[w - 1];   // boss rounds (Phase 6) spawn 60%
+            if(w>=2&&w%5!=0&&1+(w-2)%3==3)want=std::max(8,want*3/4); // runner surges exchange count for speed
             if (wave != w || toSpawn != want) {
                 ok = false;
                 badWave = w;
@@ -93,7 +95,7 @@ int Game::runZombieTests() {
                 break;
             }
         }
-        report("T2 wave count: round(8 * 1.15^(w-1)) over waves 1..12", ok, "bad wave %d got %d", badWave, badGot);
+        report("T2 wave count: base growth with authored boss and runner-surge budgets", ok, "bad wave %d got %d", badWave, badGot);
     }
 
     // ------------------------------------------------------------------ T5: brute rebalance
@@ -667,19 +669,23 @@ int Game::runZombieTests() {
         tickWorld(60);                                  // 1 s: boss not out yet, nothing spawns, wave cannot clear
         bool held = bossPending && enemies.empty() && !waveClear && toSpawn == ts;
         toSpawn = 0;                                    // only the boss and its escorts count below
-        tickWorld(120);                                 // boss spawns at 2.5 s
+        // Stop exactly on the spawn tick so queued positions still describe
+        // the authored escort ring rather than a second of chasing/moving boss.
+        for(int i=0;i<180&&bossPending;i++)tickWorld(1);
         int bosses = 0;
         for (auto& e : enemies) if (e.alive && e.type == ET_BOSS && !e.zombie) bosses++;
         float expectHp = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth;
         bool hpOk = bosses == 1 && std::fabs(enemies[0].maxHealth - expectHp) < 1.0f;
-        tickWorld(60);                                  // escorts flush (8 x 0.15 s)
-        Vec3 bp = enemies[0].pos;
+        bool ring=pendingSpawns.size()==8;
+        const Vec3 origin=enemies[0].pos;
+        for(const auto& escort:pendingSpawns) {
+            const float d=length(Vec3(escort.pos.x-origin.x,0,escort.pos.z-origin.z));
+            if(d<1.5f||d>8.f)ring=false;
+        }
+        tickWorld(72);                                  // last escort is delayed 7 * 0.15 = 1.05 s; allow the full queue to flush
         int esc = 0;
-        bool ring = true;
         for (auto& e : enemies) if (e.alive && e.zombie) {
             esc++;
-            float d = length(Vec3(e.pos.x - bp.x, 0, e.pos.z - bp.z));
-            if (d < 1.5f || d > 8.0f) ring = false;     // placement snaps to free cells: allow a margin around 3..6 m
         }
         report("T13 wave 5: boss pending, wave held, exactly one boss with zombie-scale HP, 8 escorts around it",
                pend && held && bosses == 1 && hpOk && esc == 8 && ring,
@@ -876,7 +882,7 @@ int Game::runZombieTests() {
     // ------------------------------------------------------------------ T18b: balance table - body shots to kill (STK) per wave and difficulty
     {
         static const float hpD[4] = {0.80f, 1.00f, 1.30f, 1.45f}, gunD[4] = {1.10f, 1.00f, 0.95f, 0.90f};
-        static const float lo[4] = {3, 4, 6, 7}, hi[4] = {11, 15, 20, 24};
+        static const float lo[4] = {2, 2, 3, 3}, hi[4] = {9, 11, 13, 15};
         static const int waves[] = {1, 5, 10, 15, 20, 30, 40, 50, 75, 100};
         bool inBand = true, monoHp = true, smooth = true;
         int badD = 0, badW = 0;
@@ -885,8 +891,9 @@ int Game::runZombieTests() {
             std::string row;
             for (int w : waves) {
                 const int tier = std::min(GUN_TIER_CAP, w * 2 / 3), lvl = std::min(5, w / 4);    // what a normal run has by wave w
-                const float dmg = WEAPONS[0].damage * zbal::tierDamageMul(tier) * zbal::gunWaveScale(w) * gunD[d] * (1.0f + 0.10f * (float)lvl);
-                const float stk = 200.0f * zbal::enemyHpScale(w) * hpD[d] / dmg;                   // M4A1 body shots on a shambler
+                const float hp=200.f*zbal::enemyHpScale(w)*hpD[d];
+                const float dmg=zbal::capBodyShot(WEAPONS[0].damage*zbal::tierDamageMul(tier)*zbal::gunWaveScale(w)*gunD[d]*upgEffect(lvl,0).damage,hp,false,false,false,true);
+                const float stk=std::ceil(hp/dmg);
                 if (stk < lo[d] || stk > hi[d]) { inBand = false; badD = d; badW = w; badV = stk; }
                 char c[24]; snprintf(c, sizeof c, " w%d:%.1f", w, stk); row += c;
             }
@@ -894,10 +901,10 @@ int Game::runZombieTests() {
         }
         for (int w = 1; w < 200; w++) {
             if (zbal::enemyHpScale(w + 1) < zbal::enemyHpScale(w)) monoHp = false;
-            if (zbal::enemyHpScale(w + 1) / zbal::enemyHpScale(w) > 1.151f || zbal::gunWaveScale(w + 1) / zbal::gunWaveScale(w) > 2.02f || (w%5!=0 && zbal::gunWaveScale(w+1)!=zbal::gunWaveScale(w))) smooth = false;   // the old +1000 % wave-10 jump would fail this
+            if(zbal::enemyHpScale(w+1)/zbal::enemyHpScale(w)>1.151f||zbal::gunWaveScale(w+1)/zbal::gunWaveScale(w)>1.151f||zbal::gunWaveScale(w+1)<zbal::gunWaveScale(w))smooth=false;
         }
         report("T18b M4 body shots to kill stay in the band for every difficulty, waves 1-100", inBand, "diff %d wave %d stk x10 %d", badD, badW, (int)(badV * 10.0f));
-        report("T18b enemy HP grows at most 15%, weapon damage changes only at five-wave milestones", monoHp && smooth);
+        report("T18b health and damage track smoothly every wave without calibration cliffs",monoHp&&smooth);
 
         // zbal::capBodyShot: the guard the real bullet-hit path applies (game_update.cpp); nukes, explosions and debug kills never call it
         bool never = true; bool headUnaffected = true; bool heavyUnaffected = true; bool bossUnaffected = true; bool nonWaveUnaffected = true;
@@ -1283,12 +1290,12 @@ int Game::runZombieTests() {
             wave = w;
             float hp = zombieHpBase(w);
             wave = w - 1; startWave();                                         // the real spawn count (x1.15 to wave 12, then +3 a wave, cap 100)
-            int cnt = (w % 5 == 0 && hostilesEnabled) ? prevCount : toSpawn;   // boss rounds spawn only 60 %, skip them in the monotonic check
+            int cnt = ((w % 5 == 0 && hostilesEnabled)||zombieEvent==3) ? prevCount : toSpawn; // special waves trade horde size for a distinct threat
             float sp[3] = { makeZombie(ZK_SHAMBLER, Vec3(0, 0, 10)).speed, makeZombie(ZK_RUNNER, Vec3(0, 0, 10)).speed, makeZombie(ZK_BRUTE, Vec3(0, 0, 10)).speed };
             if (w > 1 && (hp < prevHp || cnt < prevCount || sp[0] < prevSp[0] - 1e-4f || sp[1] < prevSp[1] - 1e-4f || sp[2] < prevSp[2] - 1e-4f)) { mono = false; badW = w; }
             prevHp = hp; prevCount = cnt; for (int k = 0; k < 3; k++) prevSp[k] = sp[k];
         }
-        report("T40 waves 1-40: health, count and speed never decrease (late waves keep ramping)", mono, "first bad wave %d", badW);
+        report("T40 waves 1-40: health, ordinary-wave count and speed keep ramping", mono, "first bad wave %d", badW);
     }
 
     // ------------------------------------------------------------------ T41: spawn placement, alive cap, every kind dies, exploder blast, single kill credit
@@ -1757,6 +1764,7 @@ int Game::runZombieTests() {
     { extern int runEnemyGrenadeChecks(Game&); g_fail += runEnemyGrenadeChecks(*this); }   // enemy_grenade.cpp: soldier grenades
     { extern int runShopChecks(Game&); g_fail += runShopChecks(*this); }   // shop.cpp: wall buys, mystery box, pack-a-punch
     { extern int runZombieVarietyChecks(Game&); g_fail += runZombieVarietyChecks(*this); }   // zombie_boss.cpp: screamer + boss wave
+    { extern int runZombieCoopChecks(Game&); g_fail += runZombieCoopChecks(*this); }
 
     resetAll();
     logLine("[zombietest] ---- %d passed, %d failed ----", g_pass, g_fail);

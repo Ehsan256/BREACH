@@ -11,6 +11,7 @@
 int runGunshipTests(Game& g) {
     int pass=0,fail=0;auto ck=[&](const char* n,bool ok){(ok?pass:fail)++;logLine("[gunship] %s %s",ok?"PASS":"FAIL",n);};
     auto profile=prog::g_prof;bool ro=prog::g_profReadOnly,dirty=prog::g_profDirty;prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    prog::g_prof.arsenalGadgets={{GT_GUNSHIP,GT_ANTIAIR,GT_FRAG}};
     g.pvpStop();g.net.leave();g.mapIndex=worldWarMapId();g.gameMode=MODE_PRACTICE;g.buildLevel();
     auto floor=[&](){g.ballisticWorld.clear();g.colliders.clear();g.colliders.push_back({{-500,-2,-500},{500,0,500}});g.buildCollisionGrid();};
     auto ready=[&](int mode){g.pvpStop();g.resetGame();g.state=ST_PLAY;g.hostilesEnabled=false;g.clearGameplayInput();g.pvpStart(mode);floor();g.player.pos={0,0,0};g.player.vel={};g.player.onGround=true;g.spawnShield=0;if(auto* p=g.pvpm.find(g.pvpLocalId())){p->pos=g.player.pos;p->protectUntil=0;}g.throwTimer=g.meleeTimer=0;};
@@ -47,11 +48,13 @@ int runGunshipTests(Game& g) {
             g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
         }
         ready(mode);bool selectable=false;for(int i=0;i<g.gadgetSlots();i++)selectable|=g.gadgetSlot(i)==GT_GUNSHIP;
-        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==(mode!=PVP_EVOLUTION)&&g.grenadeCount(GT_GUNSHIP)==(mode==PVP_EVOLUTION?0:2));
+        const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
+        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==eligible&&g.grenadeCount(GT_GUNSHIP)==(eligible?2:0)&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?1:3));
+        if(mode==PVP_KNIVES)ck("knife-only matches reject direct host gunship authorization",!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));
     }
     pvpRegisterRules(g.mapIndex,originalRules);
-    ready(PVP_WW2);g.grenadeType=GT_AIR;g.cycleGrenadeType();bool selected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();bool aaSelected=g.grenadeType==GT_ANTIAIR;g.cycleGrenadeType();
-    ck("WWII Y selector includes C130 and anti-air before frag",selected&&aaSelected&&g.grenadeType==GT_FRAG);
+    ready(PVP_WW2);g.grenadeType=GT_FRAG;g.cycleGrenadeType();bool selected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();bool aaSelected=g.grenadeType==GT_ANTIAIR;g.cycleGrenadeType();
+    ck("WWII Y selector cycles the three equipped C130 anti-air and frag gadgets",selected&&aaSelected&&g.grenadeType==GT_FRAG);
     int owner=g.gunshipLocalId(),life=g.airLife(owner);
     ck("unknown and stale-life owners cannot reserve a gunship",!g.gunshipBegin(999,life,1)&&!g.gunshipBegin(owner,life+1,1)&&g.grenadeCount(GT_GUNSHIP)==2);
     g.grenadeType=GT_GUNSHIP;g.throwGrenade();

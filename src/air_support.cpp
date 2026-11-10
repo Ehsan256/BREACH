@@ -1,5 +1,6 @@
 #include "game.h"
 #include "mapdef.h"
+#include "pad.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -101,7 +102,7 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetPoolSize() const {return huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?8:7;}
+int Game::gadgetPoolSize() const {return knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?9:7;}
 int Game::gadgetPoolSlot(int slot) const {
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
     if(pvpEvolutionOn())return GT_DRONE;
@@ -129,6 +130,12 @@ void Game::gadgetPickClose(bool commit){
         for(int i=0;i<gadgetPoolSize()&&i<16;i++)if(gadgetDraft[i]&&n<3)pick[n++]=i;
         if(n==3){
             for(int s=0;s<3;s++)gadgetKit[s]=pick[s];
+            std::array<int,3> saved;
+            for(int s=0;s<3;s++)saved[s]=gadgetPoolSlot(pick[s]);
+            auto& inventory=prog::g_prof.inventory;
+            auto& stored=inventory.active>=0&&inventory.active<(int)inventory.loadouts.size()?
+                inventory.loadouts[inventory.active].gadgets:prog::g_prof.arsenalGadgets;
+            if(stored!=saved){stored=saved;if(!prog::g_profReadOnly&&!prog::g_prof.storageReadOnly)prog::g_profDirty=true;}
             bool held=false;for(int s=0;s<3;s++)if(gadgetSlot(s)==grenadeType)held=true;
             if(!held)grenadeType=gadgetSlot(0);
         }
@@ -209,9 +216,9 @@ void Game::gadgetPickDraw(float W,float H){
     const float bx=cx-130*ui,by=y0+rows*(th+gap)+10*ui,bw=260*ui,bh=54*ui;
     hud.rect(bx,by,bw,bh,n==3?Vec4(.18f,.45f,.22f,.95f):Vec4(.12f,.14f,.14f,.9f));
     hud.centered(fontSmall,cx,by+bh*.5f-6*ui,.6f*ui,n==3?C_WHITE:C_DIM,"SAVE GADGETS");
-    hud.centered(fontSmall,cx,by+bh+22*ui,.42f*ui,C_DIM,"ARROWS MOVE   SPACE SELECT   ENTER SAVE   Y CANCEL");
+    hud.centered(fontSmall,cx,by+bh+22*ui,.42f*ui,C_DIM,padAvailable()?"D-PAD MOVE   A SELECT   X SAVE   B CANCEL":"ARROWS MOVE   SPACE SELECT   ENTER SAVE   Y CANCEL");
 }
-bool Game::airAvailable() const {return !huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
+bool Game::airAvailable() const {return !knifeModeOn()&&!huntOn()&&!pvpEvolutionOn()&&!(pvpOn()&&pvpm.over)&&!(gameMode==MODE_EXTRACTION&&ex.result);}
 bool Game::airRay(const Vec3& origin,const Vec3& direction,float limit,float& distance,Vec3& normal) const {
     // GoldSource movement hulls seal the sky and the exterior as solid. Aerial
     // sensors and falling ordnance instead query its actual visible surfaces;

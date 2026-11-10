@@ -16,7 +16,7 @@
 
 namespace prog {
 
-static const int VERSION = 2;
+static const int VERSION = 3;
 static const int MAX_LEVEL = 55;
 static const int CLASS_SLOTS = 5;
 static const int WPN_MAX = 32;            // profile arrays are sized for this many weapons (includes operator signature slots)
@@ -62,6 +62,8 @@ struct Profile {
     long wxp[WPN_MAX] = {};
     Class cls[CLASS_SLOTS];
     int activeClass = -1;                                   // -1 = no class: deploy with the ARSENAL choice
+    std::array<int, 3> arsenalGadgets{{0, 1, 2}};             // Kit used without an active Armory loadout.
+    std::array<int, 10> weaponKeys{{0,1,2,3,4,5,6,7,8,20}}; // Slots 1..9,0; RPG has a normal number key.
     int camo[WPN_MAX] = {};                                 // selected camo per weapon (0 = none)
     int charm = -1, emblem = 0, title = 0;                  // -1 = no charm
     int dayStamp = -1, weekStamp = -1;

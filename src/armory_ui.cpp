@@ -1,6 +1,7 @@
 #include "game.h"
 #include "armory_ui.h"
 #include "armory_preview.h"
+#include "menu_layout.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -225,6 +226,13 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
     bool melee=u.equipment==-2 || (u.equipment==-1 && weaponMeta(u.weapon) && weaponMeta(u.weapon)->category==MELEE);
     bool equippable=u.equipment!=-1 || (ownsWeapon(p.inventory,u.weapon) && restriction(u.weapon,op).empty());
     float dx=l.details.x+12*s, dw=l.details.w-24*s, bottom=l.details.bottom();
+    if(u.screen==COLLECTION&&u.equipment==-1&&!isWorldWarWeapon(u.weapon)&&!isSignatureWeapon(u.weapon)) {
+        for(int slot=0;slot<10;slot++) {
+            const float kw=(dw-4*5*s)/5;
+            add({dx+(slot%5)*(kw+5*s),bottom-190*s+(slot/5)*31*s,kw,27*s},A_WEAPON_KEY,slot,
+                std::string("KEY ")+(slot<9?char('1'+slot):'0'),p.weaponKeys[slot]==u.weapon,equippable,weaponName(p.weaponKeys[slot]));
+        }
+    }
     if (u.equipment!=-1 || melee) {
         add({dx,bottom-42*s,dw,32*s},A_PRIMARY,0,melee?"SAVE MELEE TO LOADOUT":"SAVE TACTICAL TO LOADOUT",false,equippable);
     } else {
@@ -294,7 +302,7 @@ void Game::armoryBack() {
         clearGameplayInput(); return;
     }
     u.cancelTransient(); u.initialized=false;
-    if (state==ST_PAUSE) { mu.pausePage=0; mu.row=3; mu.selY=-1; }
+    if (state==ST_PAUSE) { mu.pausePage=0; mu.row=0; mu.selY=-1; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_ARSENAL){mu.row=i;break;} }
     else { menuGo(u.returnPage); if (u.returnPage==7) { prt.uiTab=0; prt.uiRow=0; } }
     clearGameplayInput();
 }
@@ -326,6 +334,12 @@ void Game::arsenalFrame(float dt) {
             case A_FILTER: u.filter=value; u.cardPage=0; break;
             case A_WEAPON: choose(value); break;
             case A_EQUIPMENT: u.equipment=value; break;
+            case A_WEAPON_KEY:
+                if(!ownsWeapon(inv,u.weapon)||!restriction(u.weapon,g_set.skin).empty())break;
+                if(assignWeaponKey(p.weaponKeys,value,u.weapon)) {
+                    mutation=true;saved="NUMBER KEY SAVED - APPLIES IMMEDIATELY; OTHER GUNS STAY IN X MENU";
+                }
+                break;
             case A_KNIFE: u.equipment=-2; break;
             case A_OPEN:
                 if (u.equipment!=-1 || !weaponMeta(u.weapon) || weaponMeta(u.weapon)->category==MELEE) break;
@@ -359,6 +373,8 @@ void Game::arsenalFrame(float dt) {
                         u.draft=load.build[slot]; u.draftChanged=false;
                     }
                 }
+                activateLoadout(inv,u.loadout);
+                saved="BUILD SAVED / LOADOUT ACTIVE - APPLIES AT NEXT SPAWN";
                 mutation=true; break;
             }
             case A_CARD_PAGE: {
@@ -529,7 +545,7 @@ void Game::arsenalDraw() {
         if (u.equipment==-1) {
             text(hud,fontSmall,x,y,w,.43f*s,dim,"WEAPON XP  "+std::to_string(p.wxp[u.weapon])); y+=27*s;
             if (u.screen==COLLECTION) {
-                icon(u.weapon,{x,y,w,80*s}); y+=89*s;
+                icon(u.weapon,{x,y,w,65*s}); y+=74*s;
                 auto stats=resolve(u.draft);
                 char b[160];
                 snprintf(b,sizeof b,"DAMAGE %.1f   /   %.0f RPM",stats.damage,stats.rpm);
@@ -641,6 +657,10 @@ void Game::arsenalDraw() {
                 std::string why=restriction(c.value,g_set.skin);
                 if (!why.empty()) text(hud,fontSmall,r.x+10*s,r.bottom()-16*s,r.w-20*s,.34f*s,amber,why);
             } else text(hud,fontSmall,r.x+10*s,r.bottom()-47*s,r.w-20*s,.40f*s,green,"AVAILABLE / LOADOUT EQUIPMENT");
+        } else if(c.action==A_WEAPON_KEY) {
+            // Ten compact assignments show both the digit and its current gun.
+            text(hud,fontSmall,r.x+4*s,r.y+2*s,r.w-8*s,.32f*s,c.selected?amber:ink,c.label);
+            text(hud,fontSmall,r.x+4*s,r.y+14*s,r.w-8*s,.27f*s,dim,c.detail);
         } else if (c.action==A_LOADOUT) {
             const auto& v=inv.loadouts[c.value];
             text(hud,fontSmall,r.x+10*s,r.y+6*s,r.w-20*s,.47f*s,ink,c.label);

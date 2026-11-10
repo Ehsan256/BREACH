@@ -78,12 +78,19 @@ int runPvpNetTests(Game&) {
     Vec3 firingPosition;bool lane=false;
     for(int z=-36;z<=36&&!lane;z+=4)for(int x=-36;x<=36&&!lane;x+=4) {
         Vec3 p(float(x),0,float(z)),target=p+Vec3(0,0,-5),friendPos=p+Vec3(5,0,0);
+        auto inside=[&](const Vec3& v){return v.x>=h.bounds.minX+1.2f&&v.x<=h.bounds.maxX-1.2f&&v.z>=h.bounds.minZ+1.2f&&v.z<=h.bounds.maxZ-1.2f;};
+        if(!inside(p)||!inside(target)||!inside(friendPos))continue;
         if(dust2Active()) {
             std::vector<float> floors;dust2Floors(p.x,p.z,floors);if(floors.empty())continue;
             p.y=floors.front();target.y=h.groundHeightAt(target.x,target.z,.4f,p.y,0);friendPos.y=h.groundHeightAt(friendPos.x,friendPos.z,.4f,p.y,0);
             if(std::fabs(p.y-target.y)>.05f||std::fabs(p.y-friendPos.y)>.05f)continue;
         }
-        if(!h.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!h.circleBlocked(target.x,target.z,target.y,.4f,1.9f,0)&&
+        bool aimClear=true;
+        for(float height:{1.15f,1.72f}) {
+            const Vec3 delta=target+Vec3(0,height,0)-(p+Vec3(0,1.66f,0));float hit=0;Vec3 normal;
+            if(h.rayBallistic(p+Vec3(0,1.66f,0),normalize(delta),length(delta),hit,normal))aimClear=false;
+        }
+        if(aimClear&&!h.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!h.circleBlocked(target.x,target.z,target.y,.4f,1.9f,0)&&
            !h.circleBlocked(friendPos.x,friendPos.z,friendPos.y,.4f,1.9f,0)&&h.lineOfSight(p+Vec3(0,1.6f,0),target+Vec3(0,1.6f,0))&&
            h.lineOfSight(p+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))&&
            h.lineOfSight(target+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))){firingPosition=p;lane=true;}
@@ -97,6 +104,7 @@ int runPvpNetTests(Game&) {
     };
     auto rifleHits=[](Game& shooter,int target,int count,bool head=false){for(int shot=0;shot<count;++shot)shooter.net.hitPlayer(target,20,head,false,0);};
     lineUp();
+    check("real update preserves distinct in-bounds firing positions",length(h.player.pos-c.player.pos)>4.5f&&length(h.player.pos-a.player.pos)>4.5f);
     int initialKills=h.pvpm.find(hid)?h.pvpm.find(hid)->kills:0;
     rifleHits(h,cid,5);drain(120);
     check("spawn protection rejects damage and false kill credit on every peer",c.player.health==100&&c.state==ST_PLAY&&h.pvpm.find(hid)&&h.pvpm.find(hid)->kills==initialKills&&h.hfx.pvpKill.newest==0);
@@ -134,11 +142,23 @@ int runPvpNetTests(Game&) {
     check("dead client stays dead for at least two simulation seconds",!early&&c.state==ST_DEAD&&c.netDeaths==deaths);
     for(int i=0;i<20;i++)step(.02f);
     check("client remains dead after delay until a manual respawn request",c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
-    for(int i=0;i<250&&c.state==ST_DEAD;i++){c.pressed[VK_SPACE]=true;step(.02f);c.pressed[VK_SPACE]=false;deadElapsed+=.02f;}
+    // A real keyboard press lasts one frame. Simulate the host clock trailing
+    // the client's displayed cooldown: rejecting this one request used to
+    // strand the client as a corpse unless Space was pressed repeatedly.
+    h.pvpm.find(cid)->respawnAt=h.pvpm.t+.35f;
+    c.inputKey(VK_SPACE,true,false);step(.02f);
+    c.inputKey(VK_SPACE,false,false);c.pressed[VK_SPACE]=false;
+    check("one Space tap cannot bypass the host respawn cooldown",c.state==ST_DEAD&&!h.pvpm.find(cid)->alive);
+    // Opening a picker after submitting the request must not hold a granted
+    // life on the death screen while other peers consider that player alive.
+    c.gadgetPickOpen=true;
+    for(int i=0;i<250&&c.state==ST_DEAD;i++){step(.02f);deadElapsed+=.02f;}
     drain(150);
     logLine("[pvpnettest] first lifecycle state=%d hp=%.3f elapsed=%.3f hostLife=%d applied=%d expected=%d deaths=%d expectedDeaths=%d grant=%d capturedPS=%d capturedPH=%d",c.state,c.player.health,c.gameTime-deathClock,h.pvpm.find(cid)->life,c.pvpAppliedLife,firstLife+1,c.netDeaths,deaths,c.pvpGrant?1:0,!lastSpawn.empty(),!lastVitals.empty());
     check("one host-authorized respawn returns the client with matching live state",c.state==ST_PLAY&&c.player.health==100&&c.netDeaths==deaths&&!c.pvpGrant&&h.pvpm.find(cid)->alive&&h.net.findById(cid)&&h.net.findById(cid)->alive&&h.pvpm.find(cid)->life==firstLife+1&&c.pvpAppliedLife==firstLife+1&&c.gameTime-deathClock>=1.999f);
+    check("an accepted spawn closes the picker and restores the third peer's live actor",!c.gadgetPickOpen&&a.net.findById(cid)&&a.net.findById(cid)->alive&&a.net.findById(cid)->pvpLife==c.pvpAppliedLife);
     check("respawn clears ADS cooking buffered attacks reload killcam and death pose",!c.adsLatch&&!c.aiming&&c.adsT<.01f&&c.scopeFade<.01f&&!c.cooking&&c.meleeTimer<=0&&c.throwTimer<=0&&c.fireBufT<=0&&c.wheelQueue==0&&!c.weapons[c.curWeapon].reloading&&!c.prt.kc.active&&!c.prt.camOn&&c.player.mantleT==0&&std::fabs(c.player.pitch)<.001f&&c.player.stamina==1);
+    if(std::getenv("MW4_RESPAWN_TEST_ONLY")){cleanup();logLine("[pvpnettest] respawn probe: %d pass, %d fail",passed,failed);return failed;}
     Vec3 beforeReplay=c.player.pos;int confirmed=c.hfx.pvpKill.newest;size_t seenKills=c.pvpSeenKills.size();
     if(!lastSpawn.empty())for(int i=0;i<3;i++)h.net.sendPvp(lastSpawn,true);
     if(!lastKill.empty())for(int i=0;i<3;i++)h.net.sendPvp(lastKill,true);
@@ -173,7 +193,9 @@ int runPvpNetTests(Game&) {
             logLine("[pvpnettest] confirmation fight=%d previous=%d expected=%d received=%d captured=%d replayNewest=%d combo=%d->%d",round,previousConfirmation,expectedEvent,newest,exact?1:0,c.hfx.pvpKill.newest,combo,c.hfx.pvpKill.combo);
         }
         for(int i=0;i<98;i++){step(.02f);repeated&=victim.state==ST_DEAD;}
-        for(int i=0;i<300&&victim.state==ST_DEAD;i++){victim.pressed[VK_SPACE]=victim.player.deathTimer>=2.f;step(.02f);victim.pressed[VK_SPACE]=false;}
+        victim.inputKey(VK_SPACE,true,false);step(.02f);
+        victim.inputKey(VK_SPACE,false,false);victim.pressed[VK_SPACE]=false;
+        for(int i=0;i<300&&victim.state==ST_DEAD;i++)step(.02f);
         drain(200);
         logLine("[pvpnettest] fight=%d shooter=%d victim=%d state=%d hp=%.3f elapsed=%.3f hostLife=%d applied=%d expected=%d kills=%d expected=%d deaths=%d expected=%d grant=%d",round,attackerId,victimId,victim.state,victim.player.health,victim.gameTime-diedAt,h.pvpm.find(victimId)->life,victim.pvpAppliedLife,priorLife+1,h.pvpm.find(attackerId)->kills,priorKills+1,h.pvpm.find(victimId)->deaths,priorDeaths+1,victim.pvpGrant?1:0);
         repeated&=victim.state==ST_PLAY&&victim.player.health==100&&h.pvpm.find(attackerId)->kills==priorKills+1&&h.pvpm.find(victimId)->deaths==priorDeaths+1&&!victim.pvpGrant&&h.pvpm.find(victimId)->life==priorLife+1&&victim.pvpAppliedLife==priorLife+1&&victim.gameTime-diedAt>=1.999f;
@@ -189,10 +211,43 @@ int runPvpNetTests(Game&) {
     rifleHits(c,hid,5);Sleep(15);
     h.frameTime=1.f/60;h.update(1.f/60); // deliberately no external host net.update
     const float hostDiedAt=h.gameTime;bool inFrameDeath=h.state==ST_DEAD&&h.player.deathTimer<.001f;
-    for(int i=0;i<180&&h.state==ST_DEAD;i++){h.pressed[VK_SPACE]=h.player.deathTimer>=2.f;step(1.f/60);h.pressed[VK_SPACE]=false;}
+    h.inputKey(VK_SPACE,true,false);step(1.f/60);
+    h.inputKey(VK_SPACE,false,false);h.pressed[VK_SPACE]=false;
+    for(int i=0;i<180&&h.state==ST_DEAD;i++)step(1.f/60);
     drain(120);
     logLine("[pvpnettest] in-frame host death entered=%d state=%d elapsed=%.3f deaths=%d expected=%d life=%d expected=%d applied=%d kills=%d expected=%d",inFrameDeath?1:0,h.state,h.gameTime-hostDiedAt,h.pvpm.find(hid)->deaths,hostDeaths+1,h.pvpm.find(hid)->life,hostLife+1,h.pvpAppliedLife,h.pvpm.find(cid)->kills,clientKills+1);
     check("death received inside PLAY cannot turn a pending respawn into a second world death",inFrameDeath&&h.state==ST_PLAY&&h.gameTime-hostDiedAt>=1.999f&&h.pvpm.find(hid)->deaths==hostDeaths+1&&h.pvpm.find(hid)->life==hostLife+1&&h.pvpAppliedLife==hostLife+1&&h.pvpm.find(cid)->kills==clientKills+1);
+    // Live team switches are requests, never owner-side team preferences.
+    const int oldTeam=h.pvpm.find(cid)->team,oldTeamLife=c.pvpAppliedLife,oldTeamDeaths=c.netDeaths;
+    h.matchApplied.allowTeamSwitch=false;
+    c.net.sendModeInput("MI TEAM "+std::to_string(h.pvpm.epoch)+" "+std::to_string(oldTeamLife)+" "+std::to_string(1-oldTeam));
+    drain(180);
+    check("host rejects a live team change when switching is locked",h.pvpm.find(cid)->team==oldTeam&&h.pvpm.find(cid)->life==oldTeamLife);
+    h.matchApplied.allowTeamSwitch=c.matchApplied.allowTeamSwitch=true;
+    check("client can request an enabled live team change",c.msSwitchLocalTeam());
+    drain(350);
+    check("team change synchronizes spawn faction and third-peer roster without counting a death",h.pvpm.find(cid)->team==1-oldTeam&&
+        c.net.myTeam()==1-oldTeam&&a.net.findById(cid)&&a.net.findById(cid)->team==1-oldTeam&&
+        c.pvpAppliedLife==oldTeamLife+1&&c.state==ST_PLAY&&c.player.health==100&&c.netDeaths==oldTeamDeaths);
+    c.net.sendModeInput("MI TEAM "+std::to_string(h.pvpm.epoch)+" "+std::to_string(oldTeamLife)+" "+std::to_string(oldTeam));drain(150);
+    check("replayed previous-life team requests cannot switch again",h.pvpm.find(cid)->team==1-oldTeam&&h.pvpm.find(cid)->life==oldTeamLife+1);
+    const int oldHostTeam=h.net.myTeam(),oldHostLife=h.pvpAppliedLife;
+    check("host can change its own live team without reconnecting",h.msSwitchLocalTeam()&&h.net.myTeam()==1-oldHostTeam&&h.pvpAppliedLife==oldHostLife+1&&h.state==ST_PLAY&&h.net.peerCount()==3);
+    drain(180);
+
+    h.matchApplied.maxPlayers=4;h.net.setMaxPlayers(4);
+    const int replacedBot=h.msAddBot(matchset::PICK_RANDOM,matchset::SKILL_NORMAL);
+    check("one bot fills the fourth combined player slot",replacedBot>=matchset::BOT_ID_BASE&&h.msBotCount()==1&&h.msHumanCount()==3);
+    Net fourth,overflow;fourth.beginJoin(port,"127.0.0.1","LATE_HUMAN");
+    for(int i=0;i<150&&fourth.status()!=NET_READY;i++){fourth.update(0);step(.01f);}
+    for(int i=0;i<50;i++){fourth.update(0);step(.01f);}
+    check("a late human replaces a bot while preserving the combined capacity",fourth.status()==NET_READY&&h.msHumanCount()==4&&h.msBotCount()==0&&!h.pvpm.find(replacedBot)&&h.pvpm.find(fourth.myId()));
+    overflow.beginJoin(port,"127.0.0.1","OVER_CAPACITY");
+    for(int i=0;i<100;i++){fourth.update(0);overflow.update(0);step(.01f);}
+    check("a full human roster refuses another join without kicking anyone",overflow.status()==NET_FAILED&&h.net.peerCount()==4);
+    fourth.leave();overflow.leave();drain(180);
+    check("removing the replacement human does not silently re-add a removed bot",h.net.peerCount()==3&&h.msBotCount()==0);
+
     check("the same connected session switches to free-for-all",h.pvpStart(PVP_FFA));
     drain(500);advance(5.2f);lineUp();
     friendlyShooter.player.yaw=std::atan2(friendlyShooter.player.pos.x-a.player.pos.x,friendlyShooter.player.pos.z-a.player.pos.z);
@@ -201,5 +256,33 @@ int runPvpNetTests(Game&) {
     friendlyShooter.netPushLocal();drain(160);float allyHealth=a.player.health;
     friendlyShooter.tryFire();drain(180);
     check("actual firearm raycast can hit a same-team human in free-for-all",a.player.health<allyHealth&&a.player.health>0);
+    // Trace actual rifle rounds rather than trusting a synthetic HP head flag.
+    // A formerly overlapping torso box swallowed ordinary face-height shots.
+    lineUp();
+    auto aimedRound=[&](float targetHeight) {
+        h.curWeapon=0;h.aiming=true;h.adsT=1;h.player.recoilPitch=h.player.recoilYaw=0;h.player.shake=0;h.bloom=0;
+        h.weapons[0].armoryConfigured=false;h.weapons[0].mag=WEAPONS[0].magSize;
+        h.weapons[0].cooldown=h.weapons[0].switchTimer=0;
+        h.hfx.hmT=0;h.hfx.hmKill=h.hfx.hmHead=false;
+        const Vec3 aim=normalize(c.player.pos+Vec3(0,targetHeight,0)-h.cameraPos());
+        h.player.yaw=std::atan2(-aim.x,-aim.z);h.player.pitch=std::asin(clampf(aim.y,-1,1));
+        h.netPushLocal();drain(100);
+        // The real update clears aiming when no physical mouse button is held.
+        // Freeze ADS immediately before tracing this deliberately aimed round.
+        h.aiming=true;h.adsT=1;h.player.recoilPitch=h.player.recoilYaw=0;h.player.shake=0;h.bloom=0;
+        const Vec3 freshAim=normalize(c.player.pos+Vec3(0,targetHeight,0)-h.cameraPos());
+        h.player.yaw=std::atan2(-freshAim.x,-freshAim.z);h.player.pitch=std::asin(clampf(freshAim.y,-1,1));
+        const int beforeMagazine=h.weapons[0].mag;
+        const Vec3 origin=h.cameraPos(),direction=h.cameraForward(false);
+        float obstruction=0;Vec3 normal;const bool wall=h.rayWorld(origin,direction,5.5f,obstruction,normal);
+        h.tryFire();drain(150);
+        logLine("[pvpnettest] aimed round height=%.2f mag=%d->%d pitch=%.4f time=%.3f wall=%d distance=%.2f hostHealth=%.2f target=%.2f,%.2f,%.2f",targetHeight,beforeMagazine,h.weapons[0].mag,std::asin(direction.y),h.gameTime,wall?1:0,obstruction,h.pvpm.find(cid)->health,c.player.pos.x,c.player.pos.y,c.player.pos.z);
+    };
+    float beforeBody=c.player.health;aimedRound(1.15f);float bodyLoss=beforeBody-c.player.health;
+    check("actual chest-height round remains a body hit",bodyLoss>0&&!h.hfx.hmHead&&c.state==ST_PLAY);
+    advance(.25f);lineUp(); // Respect normal weapon/authority clocks between independent shots.
+    float beforeHead=c.player.health;aimedRound(1.72f);float headLoss=beforeHead-c.player.health;
+    logLine("[pvpnettest] aimed classification bodyBefore=%.2f bodyLoss=%.2f headBefore=%.2f headLoss=%.2f headFlag=%d health=%.2f armor=%.2f state=%d",beforeBody,bodyLoss,beforeHead,headLoss,h.hfx.hmHead?1:0,c.player.health,c.player.armor,c.state);
+    check("actual face-height round classifies headshot before wider torso",headLoss>bodyLoss*1.5f&&h.hfx.hmHead);
     cleanup();logLine("[pvpnettest] end: %d pass, %d fail",passed,failed);return failed;
 }

@@ -328,7 +328,7 @@ int Game::runReloadTests() {
         WeaponState w; w.mag = 0; w.reserve = 30;
         int a = reloadStart(w, 4);            // katana
         report("melee weapon cannot reload", a == 0 && !w.reloading, "ev %d", a);
-        WeaponState l; l.mag = WEAPONS[6].magSize; l.reserve = 9;   // M320 holds 6 rounds now: the full-mag guard is the same rule
+        WeaponState l; l.mag = WEAPONS[6].magSize; l.reserve = 9;   // The full-magazine guard also applies to the four-round launcher.
         int b = reloadStart(l, 6);            // launcher (kind 2)
         report("launcher cannot reload a full magazine", b == 0 && !l.reloading, "ev %d", b);
         WeaponState x; x.mag = 3; x.reserve = 20;
@@ -558,7 +558,7 @@ int Game::runReloadTests() {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
         report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[3].damage==115 && WEAPONS[3].magSize==5 && WEAPONS[3].rpm==60 && WEAPONS[13].damage==180 && WEAPONS[13].rpm==45);
         report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[0].damage==30 && WEAPONS[2].damage==18 && WEAPONS[9].damage==62 && WEAPONS[9].rpm==220);
-        report("shotgun pattern and single-shot launcher have finite per-trigger budgets",WEAPONS[5].damage*WEAPONS[5].pellets==144 && WEAPONS[6].magSize==1);
+        report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[5].damage*WEAPONS[5].pellets==405 && WEAPONS[6].magSize==4);
         // end to end through tryFire against a passive 100000 HP target at 20 m (inside every falloff)
         auto shotDmg = [&](int wi, float aimY, bool ads, bool boss = false) {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 50);
@@ -631,7 +631,7 @@ int Game::runReloadTests() {
             cadence(9, .26f, .30f, "DEAGLE 220 rpm: deliberate semi-auto cadence");
             cadence(5, .84f, .90f, "SPAS-12 70 rpm: pump cadence");
         }
-        // launcher: 252 at the blast centre (dmg carried by the round, radius 7.2)
+        // Launcher: current 504-point blast carried by one round, radius 7.2.
         {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(6); setAmmo(6, 1, 5);
             player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0; player.eye = 1.2f; player.eyeTarget = 1.2f;
@@ -639,7 +639,7 @@ int Game::runReloadTests() {
             Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -12.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             enemies.push_back(t);
             adsT = 0.0f; weapons[6].cooldown = 0; tryFire();
-            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 252.0f) && approx(grenadesList.back().radius, 7.2f);
+            bool round = !grenadesList.empty() && approx(grenadesList.back().dmg, 504.0f) && approx(grenadesList.back().radius, 7.2f);
             if (round) {
                 enemies[0].pos.y = 0.5f;                       // lift the target so the round can sit exactly at its feet centre
                 Grenade& g = grenadesList.back();
@@ -647,7 +647,7 @@ int Game::runReloadTests() {
                 for (int i = 0; i < 10 && !grenadesList.empty(); i++) updateGrenades(DT);
             }
             float d = 1.0e6f - enemies[0].health;
-            report("M320 blast centre deals 252, radius 7.2", round && d > 250.f && d <= 252.1f, "round %d dmg %d", round, (int)d);
+            report("M320 blast centre deals 504, radius 7.2", round && d > 502.f && d <= 504.1f, "round %d dmg %d", round, (int)d);
         }
         // splash end to end: a pellet that hits enemy A also hurts a crowd standing next to it, never the player
         {
@@ -687,14 +687,15 @@ int Game::runReloadTests() {
         }
         report("all 10 weapons: viewmodel matrices finite in idle / ADS / reload / sprint", finite, "bad weapon %d", badW);
 
-        // number keys: 1..9 and 0 keep the original ten slots
+        // Number keys follow the saved Armory order (RPG is on zero by default).
         bool keysOk = true;
         for (int i = 0; i < STANDARD_WEAPON_COUNT; i++) {
-            resetAll(); selectWeapon(i == 0 ? 1 : 0);
+            const int expected=prog::g_prof.weaponKeys[i];
+            resetAll(); selectWeapon(expected == 0 ? 1 : 0);
             press(i < 9 ? (char)('1' + i) : '0'); tick(1);
-            if (curWeapon != i) keysOk = false;
+            if (curWeapon != expected) keysOk = false;
         }
-        report("keys 1-9 and 0 select all weapons", keysOk, "last cur %d", curWeapon);
+        report("keys 1-9 and 0 select the saved Armory slots", keysOk, "last cur %d", curWeapon);
 
         // ---- auto reload
         resetAll(); selectWeapon(0); setAmmo(0, 2, 60); tick(30);
@@ -811,7 +812,7 @@ int Game::runReloadTests() {
             enemies.clear();
             int st = 0; bool pr = false;
             for (int i = 0; i < 400; i++) { tick(1); if (W(6).reloading && !pr) st++; pr = W(6).reloading; }
-            report("M320: auto reload after the shot loads the round (ammo conserved)", st == 1 && W(6).mag == 1 && W(6).reserve == 8 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
+            report("M320: empty partial magazine auto reloads to four rounds without creating ammo", st == 1 && W(6).mag == 4 && W(6).reserve == 5 && total(6)==9 && !W(6).reloading, "starts %d mag %d res %d", st, W(6).mag, W(6).reserve);
             // close wall: explosion near the player hurts the player
             resetAll(); selectWeapon(6); setAmmo(6, 1, 9); player.pos = Vec3(0, 0, 25); player.yaw = 0; player.pitch = 0; tick(30);
             colliders.clear(); colliders.push_back(AABB{Vec3(-8, 0, 18.8f), Vec3(8, 6, 19.8f)}); buildCollisionGrid();      // wall ~5 m away: armed (3 m arming distance)
@@ -1401,16 +1402,19 @@ int Game::runReloadTests() {
 
     // ------------------------------------------------------------------ B10: grenade types, cook, arc preview
     {
-        resetAll(); enemies.clear(); selectWeapon(0);
+        resetAll(); enemies.clear(); selectWeapon(0);gameMode=MODE_SURVIVAL;
+        gadgetKit[0]=0;gadgetKit[1]=1;gadgetKit[2]=2;grenadeType=GT_FRAG;
         press('Y'); tick(1);
         bool t1 = grenadeType == GT_FLASH;
         press('Y'); tick(1);
         bool t2 = grenadeType == GT_SMOKE;
         press('Y'); tick(1);
-        bool t3=grenadeType==GT_AIR;press('Y');tick(1);
-        bool t4=grenadeType==GT_GUNSHIP;press('Y');tick(1);
-        bool t5=grenadeType==GT_ANTIAIR;press('Y');tick(1);
-        report("B10 Y cycles frag -> flash -> smoke -> air support -> C130 -> anti-air -> frag", t1 && t2 && t3 && t4 && t5 && grenadeType == GT_FRAG, "type %d", grenadeType);
+        report("B10 Y cycles only the three equipped frag, flash and smoke gadgets", t1 && t2 && grenadeType == GT_FRAG, "type %d", grenadeType);
+        gadgetKit[0]=3;gadgetKit[1]=4;gadgetKit[2]=5;grenadeType=GT_AIR;
+        press('Y');tick(1);const bool shipSelected=grenadeType==GT_GUNSHIP;
+        press('Y');tick(1);const bool antiAirSelected=grenadeType==GT_ANTIAIR;
+        press('Y');tick(1);
+        report("B10 a custom equipped support kit cycles C130, anti-air and air strike without unselected grenades",shipSelected&&antiAirSelected&&grenadeType==GT_AIR,"type %d",grenadeType);
 
         resetAll(); enemies.clear(); selectWeapon(0);
         grenadeType = GT_FLASH; throwGrenade();

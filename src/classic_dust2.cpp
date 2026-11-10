@@ -186,18 +186,52 @@ float dust2Ceiling(float x,float z,float feet) {
 
 void dust2Move(Vec3& pos,const Vec3& delta,float height,float step) {
     int hull=height<1.4f?3:1;float half=hull==3?.45f:.9f;
+    const float lower=half+.003f,upper=std::max(half,height-half)+.003f;
+    auto blocked=[&](const Vec3& p){return occupied(hull,p+Vec3(0,lower,0))||occupied(hull,p+Vec3(0,upper,0));};
+    // Ground snapping runs after horizontal movement. On a ramp its support
+    // can raise the hull into an overhang even though the horizontal sweep
+    // itself is clear. Validate that eventual standing position as well.
+    auto safePosition=[&](const Vec3& p){
+        if(blocked(p))return false;
+        Vec3 supported=p;supported.y=std::max(p.y,dust2Ground(p.x,p.z,p.y,step));
+        return !blocked(supported);
+    };
+    // A trace starting inside an expanded BSP hull has no contact normal.
+    // Recover small numerical overlaps locally instead of making every later
+    // move return fraction zero forever. Point traces prevent crossing a wall.
+    if(blocked(pos)) {
+        const float radii[]={.002f,.004f,.008f,.016f,.032f,.064f,.128f,.192f};
+        const float angle=std::atan2(delta.z,delta.x);
+        bool found=false;
+        for(float radius:radii) {
+            for(int side=0;side<32;side++) {
+                const int turn=side%2?(side+1)/2:-(side/2);
+                const float a=angle+turn*(2*PI/32);
+                Vec3 candidate=pos+Vec3(std::cos(a)*radius,0,std::sin(a)*radius);
+                if(!safePosition(candidate))continue;
+                bool clear=true;
+                for(float y:{.2f,std::max(.2f,height-.2f)}) {
+                    Trace sight=trace(0,candidate+Vec3(0,y,0),pos+Vec3(0,y,0));
+                    if(sight.startSolid||sight.fraction<1){clear=false;break;}
+                }
+                if(clear){pos=candidate;found=true;break;}
+            }
+            if(found)break;
+        }
+        if(!found)return;
+    }
     int steps=std::max(1,(int)std::ceil(std::max(std::fabs(delta.x),std::fabs(delta.z))/.12f));
     steps=std::min(steps,512);Vec3 part=delta/(float)steps;part.y=0;
     auto sweep=[&](const Vec3& p,const Vec3& d) {
-        Trace a=trace(hull,p+Vec3(0,half+.003f,0),p+d+Vec3(0,half+.003f,0));
-        Trace b=trace(hull,p+Vec3(0,std::max(half,height-half),0),p+d+Vec3(0,std::max(half,height-half),0));
+        Trace a=trace(hull,p+Vec3(0,lower,0),p+d+Vec3(0,lower,0));
+        Trace b=trace(hull,p+Vec3(0,upper,0),p+d+Vec3(0,upper,0));
         return a.fraction<b.fraction?a:b;
     };
     for(int s=0;s<steps;s++) {
         Vec3 remaining=part;
         for(int slide=0;slide<3&&length2(remaining)>1e-8f;slide++) {
             Trace t=sweep(pos,remaining);
-            if(t.fraction>=1){pos+=remaining;break;}
+            if(t.fraction>=1){const Vec3 next=pos+remaining;if(safePosition(next))pos=next;break;}
             // Step only from supported ground. Airborne players must not climb
             // a wall by repeatedly raising the collision test.
             float floor=dust2Ground(pos.x,pos.z,pos.y,.01f);
@@ -206,13 +240,15 @@ void dust2Move(Vec3& pos,const Vec3& delta,float height,float step) {
                 if(rise.fraction>=1) {
                     Vec3 raised=pos+up;Trace over=sweep(raised,remaining);
                     float landing=dust2Ground(raised.x+remaining.x,raised.z+remaining.z,raised.y,0);
-                    if(over.fraction>=1&&landing>pos.y+.003f&&landing<=pos.y+step+.01f) {
+                    if(over.fraction>=1&&landing>pos.y+.003f&&landing<=pos.y+step+.01f&&safePosition(Vec3(pos.x+remaining.x,landing,pos.z+remaining.z))) {
                         pos+=remaining;pos.y=landing;break;
                     }
                 }
             }
             float safe=std::max(0.f,t.fraction-.001f/std::max(.001f,length(remaining)));
-            pos+=remaining*safe;remaining=remaining*(1-safe);
+            const Vec3 next=pos+remaining*safe;
+            if(!safePosition(next))break;
+            pos=next;remaining=remaining*(1-safe);
             Vec3 n=t.normal;n.y=0;
             if(length2(n)<.01f)break;n=normalize(n);
             remaining-=n*std::min(0.f,dot(remaining,n));

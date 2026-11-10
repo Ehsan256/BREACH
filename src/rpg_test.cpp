@@ -1,4 +1,5 @@
 #include "game.h"
+#include "models.h"
 #include <cmath>
 
 // RPG launcher tests: tuning table, blast maths, knockback physics, launched-body integration, rocket flight and blast through Game.
@@ -76,6 +77,38 @@ int runRpgTests(Game& g) {
     ck("blast ran once and hurt the nearby player", g.rpgs.blasts == before + 1 && g.player.health < hp);
     ck("blast launched the nearby player", g.player.launch.active || g.player.vel.y > 1 || g.player.health <= 0);
     g.player.launch = rpg::Launch();
+
+    // Point rays skip an entry at zero; contact rockets must not escape from
+    // a face or a muzzle embedded in a close wall, on authority and mirrors.
+    bool contactStops=true;
+    for(bool authority:{false,true})for(float start:{14.f,14.0005f,14.35f}) {
+        Grenade close;close.rocket=close.impact=true;close.pos={start,1.2f,0};close.origin=close.pos;
+        close.vel={c.launchSpeed,0,0};close.heading={1,0,0};
+        contactStops &= g.rpgStepRocket(close,1.f/60,authority)&&close.pos.x<start+.01f;
+    }
+    ck("surface and embedded rockets detonate immediately on host and mirrors",contactStops);
+    g.player.health=100;g.player.vel={};g.grenadesList.clear();
+    g.rpgFire({14.6f,1.6f,0},{1,0,0},{13.6f,1.6f,0});
+    bool launchBlocked=!g.grenadesList.empty()&&g.grenadesList.back().pos.x<14;
+    bool closeExploded=false;
+    if(launchBlocked)for(int frame=0;frame<15&&!closeExploded;frame++)closeExploded=g.rpgStepRocket(g.grenadesList.back(),1.f/120,true);
+    ck("clipped viewmodel muzzle launches before close wall and detonates",launchBlocked&&closeExploded);
+    g.grenadesList.clear();g.fx.ps.clear();
+    MeshBuilder tube[VMM_COUNT],rocket;
+    buildWeaponModel(W_RPG,tube);buildViewMag(rocket,W_RPG);
+    float nose=0,rear=0,warheadWidth=0;
+    for(const auto& v:tube[VMM_METAL].vertices)rear=std::max(rear,v.pos.z);
+    for(const auto& v:rocket.vertices){nose=std::min(nose,v.pos.z);warheadWidth=std::max(warheadWidth,std::fabs(v.pos.x));}
+    ck("RPG has long shoulder tube and distinct exposed HEAT warhead",rear>.30f&&nose<-1.f&&warheadWidth>.07f);
+    auto savedEnemies=std::move(g.enemies);g.enemies.clear();
+    Enemy ally;ally.coopBotId=1;ally.pos={.3f,0,0};ally.alive=true;ally.health=ally.maxHealth=100;
+    g.enemies.push_back(ally);
+    Grenade friendly;friendly.rocket=friendly.impact=true;friendly.pos={0,1.2f,0};friendly.origin=friendly.pos;
+    friendly.vel={c.launchSpeed,0,0};friendly.heading={1,0,0};friendly.radius=c.radius;friendly.dmg=c.enemyDamage;friendly.selfDmg=c.damage;
+    const bool ignoresAlly=!g.rpgStepRocket(friendly,.02f,true);
+    g.rpgBlast(friendly,{0,1.2f,0});
+    ck("friendly zombie teammate neither intercepts rockets nor receives blast launch",ignoresAlly&&g.enemies[0].health==100&&!g.enemies[0].launch.active&&length2(g.enemies[0].vel)<.001f);
+    g.enemies=std::move(savedEnemies);
 
     logLine("[rpg] %d passed, %d failed", passed, failed);
     return failed;

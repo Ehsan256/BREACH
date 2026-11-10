@@ -144,9 +144,10 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         for(auto& p:pvpm.pl)if(p.present&&p.alive){
             float d=length(p.pos-g.pos);
             if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),p.pos+Vec3(0,1,0)))
-                pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?6:-2);
+                pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
         }
         structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?6:-2);
+        sentryBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner);
         return;
     }
     if(!net.isHost() || throwDead.count(g.throwId))return;
@@ -183,11 +184,12 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
         Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);float d=length(at-g.pos);
         if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0))){
-            if(pvpOn())pvpDamage(g.throwOwner>0?g.throwOwner:-1,p.id,damage*(1-d/radius),false,g.pos,g.impact?6:-2);
+            if(pvpOn())pvpDamage(g.throwOwner>0?g.throwOwner:-1,p.id,damage*(1-d/radius),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
             else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?6:-2);
         }
     }
     structureBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.throwOwner,g.impact?6:-2);
+    sentryBlast(g.pos,g.radius,g.dmg*((pvpOn()&&!g.impact&&!g.owner)?PVP_FRAG_DAMAGE_MULTIPLIER:1.f),g.owner?-1:g.throwOwner);
 }
 void Game::throwPump() {
     if(net.active()&&!net.isHost()&&!net.coop()&&gameMode!=MODE_EXTRACTION) {

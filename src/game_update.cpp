@@ -17,6 +17,11 @@ static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
 
 void Game::resetGame() {
+    sentryRuntime=SentryRuntime();
+    pveBalance=pve::State();
+    runProgress=RunProgress();
+    playerRecovery=PlayerRecovery();
+    squadReset();
     dshkReset();
     thermalEnabled=false;
     deployFade = 0;
@@ -71,6 +76,9 @@ void Game::resetGame() {
     throwTimer = meleeTimer = 0;
     meleeStruck = false;
     wave = 0;
+    zombieEvent=zombieEventWave=zombieRewardWave=0;zombieEventProgress=zombieEventTime=0;
+    waveSupportReset();
+    coopTacticsReset();
     toSpawn = 0;
     score = 0;
     kills = 0;
@@ -239,14 +247,12 @@ void Game::startWave() {
         first = false;
     }
     wave++;
-    int calibration=gameMode==MODE_SURVIVAL?std::max(wave-10,0)+1:wave;
-    if((gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)&&waveScaling&&calibration>1&&(calibration-1)%5==0)
-        addFeed("AMMUNITION CALIBRATED / DAMAGE MILESTONE / U FOR WEAPON UPGRADES",{.95f,.8f,.35f});
+    pveWaveStart();
     hudFxWaveStart();   // snapshot for the end-of-wave summary card
     if (gameMode == MODE_ZOMBIE) {
         toSpawn = 8 + (int)std::lround(8.0 * (std::pow((double)ZOMBIE_COUNT_GROWTH, (double)std::min(wave - 1, 11)) - 1.0)) + 3 * std::max(0, wave - 12);   // x1.15 a wave to wave 12 (~37), then +3 a wave
         toSpawn = std::min(100, std::max(8, toSpawn));   // never more than 100 zombies in one wave
-        toSpawn = std::min(toSpawn, 600);
+        toSpawn = pveAdaptiveOn()?pveBalance.total:std::min(toSpawn,600);
         spawnTimer = 0.15f;
         bannerTimer = 4.2f;
         waveClear = false;
@@ -261,9 +267,11 @@ void Game::startWave() {
             bannerTimer = 4.8f;
             addFeed("BOSS ROUND - STAY ALIVE", Vec3(1.0f, 0.35f, 0.25f));
         }
+        zombieDirectorStart();
         return;
     }
     toSpawn = std::min(3 + wave * 2, 30);
+    if(pveAdaptiveOn())toSpawn=pveBalance.total;
     spawnTimer = 0.5f;
     bannerTimer = 3.6f;
     waveClear = false;
@@ -279,9 +287,21 @@ void Game::startWave() {
 }
 
 void Game::update(float dt) {
+    if(hostHandoffTick())return; // Explicit transfer freezes simulation, never equipment or life state.
+    if(net.status()==NET_LOST||net.status()==NET_FAILED) {
+        if(net.status()==NET_LOST){net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
+        if(state==ST_PAUSE)updatePause(dt);else if(state==ST_MENU)updateMenu(dt);
+        clearGameplayInput();
+        return;
+    }
+    if(state==ST_DEAD||(state==ST_PAUSE&&net.active()))dshkTick(dt);
     gameTime += dt;
     deployFade = std::max(0.0f, deployFade - dt);
     progTick(dt);          // profile XP / save / killcam lines (prog_game.cpp)
+    squadUpdate(dt);
+    sentryUpdate(dt);
+    pveUpdate(dt);
+    playerRecoveryUpdate(dt);
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
@@ -337,21 +357,22 @@ void Game::update(float dt) {
         return;
     }
     if(gameMode==MODE_EXTRACTION && ex.result) {
-        if(net.active()) { netPushLocal(); net.update(gameTime); netHandleEvents(); if(!net.isHost()) syncNetBots(); }
+        if(net.active()) { netPushLocal(); net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;} netHandleEvents(); if(!net.isHost()) syncNetBots(); }
         extractionUpdate(dt); updateFX(dt);
         if(exEndT > .8f && pressed[VK_RETURN] && (!net.active() || net.isHost())) deploy();
         return;
     }
     if(pvpOn()&&pvpm.over) {
-        if(net.active()){netPushLocal();net.update(gameTime);netHandleEvents();}
+        if(net.active()){netPushLocal();net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}netHandleEvents();}
         pvpUpdate(dt);pvpPostInput();updateFX(dt);hudFxUpdate(dt);
         return;
     }
     if (state == ST_PAUSE) {
         updatePause(dt);
+        if(net.handoffBusy()){clearGameplayInput();return;}
         if (net.active()) {
             netPushLocal();
-            net.update(gameTime);
+            net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
             if(gameMode==MODE_EXTRACTION) { if(!net.isHost()) syncNetBots(); extractionUpdate(dt); extractionEnemies(dt); }
             if (net.isHost()) netSendBots();     // keep the snapshots coming: silence made every client delete the whole wave as ghosts
@@ -370,7 +391,7 @@ void Game::update(float dt) {
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
-            net.update(gameTime);
+            net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();
             updateGrenades(dt);updateKnives(dt);flashBlind=std::max(0.0f,flashBlind-dt);
             if (net.isHost()) netSendBots();
@@ -409,7 +430,7 @@ void Game::update(float dt) {
     updateWeapons(dt);
     if (net.active()) {
         netPushLocal();
-        net.update(gameTime);
+        net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
         netHandleEvents();
         if (net.isHost()) netSendBots();
         else syncNetBots();
@@ -423,6 +444,7 @@ void Game::update(float dt) {
     updatePickups(dt);
     updateFX(dt);
     updateWaves(dt);
+    runProgressTick(dt);
     experienceUpdate(dt);
     updateTimers(dt);
 
@@ -489,7 +511,8 @@ void Game::updatePlayer(float dt) {
 
     mouseDX = mouseDY = 0;
 
-    if (dshk.on) {      // pinned behind the DShK 38: look within the traverse arc, no movement
+    if(dshk.on&&(actDown(ACT_FORWARD)||actDown(ACT_BACK)||actDown(ACT_LEFT)||actDown(ACT_RIGHT)||actPressed(ACT_JUMP)))dshkDismount(true);
+    if (dshk.on) {      // movement deliberately leaves the mount; looking traverses its 180-degree sector
         dshkClampLook();
         player.vel = Vec3(0, 0, 0);
         player.sprinting = player.walking = false;
@@ -528,7 +551,9 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
-    if(gameMode==MODE_EXTRACTION)player.rootT=std::max(player.rootT,exLife.slots[extractionLocalId()].recovery);
+    // Extraction owns its recovery clock and skips the zombie-special timer
+    // update. Keeping the previous maximum made one revive root permanent.
+    if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
     if (player.rootT > 0.0f) { ix = iz = 0; player.vel.x = player.vel.z = 0; }   // anchor root: can still look and shoot
 
     Vec3 fwd(-std::sin(player.yaw), 0, -std::cos(player.yaw));
@@ -760,6 +785,7 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    if(coopTactics.wheel){aiming=adsLatch=false;updateAds(dt);return;}
     if(antiAirHandsBusy()) {
         antiAirInput(dt);adsLatch=cooking=false;adsT=scopeFade=0;vm.scoped=false;
         wheelQueue=0;return;
@@ -871,7 +897,7 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon((huntOn()||worldWarOn())?weaponSlot(i):i);   // Hunt uses its primary and secondary slots.
+    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (actPressed(ACT_RPG) && !wpnMenuOpen && !upg.open && !huntOn() && !worldWarOn()) switchWeapon(W_RPG);
     if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
@@ -891,6 +917,7 @@ void Game::updateWeapons(float dt) {
     } else if (wheelQueue != 0 && state != ST_PLAY) {
         wheelQueue = 0;
     }
+    if(!waveSupport.open) {
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
     updateKnifeInput(dt);                                // throwing knife: hold to aim, release to throw (throwing_knife.cpp)
@@ -904,15 +931,17 @@ void Game::updateWeapons(float dt) {
     if (actPressed(ACT_OPTIC)) cycleOptic();
     if (actPressed(ACT_SUPPRESSOR)) toggleSuppressor();
     if (actPressed(ACT_GRIP)) toggleGrip();
+    }
     updateRevive(dt);                                              // C15: hold F near a downed teammate (eats the F press)
+    waveSupportInput();
     { extern void shopUpdate(Game&, float); shopUpdate(*this, dt); }   // zombie shop (shop.cpp): wall buys / mystery box / pack-a-punch on E
     if (pressed['F'] && state == ST_PLAY && !trainCanUseControl(pvpLocalId())) toggleFlashlight();      // flashlight (F, not rebindable; works on every map)
 
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
-    if(curWeapon==4&&actPressed(ACT_AIM))katanaPowerAttack();
+    if(curWeapon==4&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
     bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
-    if (wpnMenuOpen || upg.open) wantFire = false;       // the menus own the mouse buttons
+    if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
     if (cdef.kind == 0 || cdef.kind == 2) {
@@ -974,7 +1003,7 @@ void Game::updateWeaponMenu(float dt) {
         for (int n = 0; n < std::abs(step); ++n) wpnMenuSel = nextMatchWeapon(wpnMenuSel, step);
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < (worldWarOn()?3:STANDARD_WEAPON_COUNT); i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = worldWarOn()?weaponSlot(i):i;      // number keys pick a slot
+    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = weaponSlot(i);
     if (!worldWarOn() && actPressed(ACT_SIGNATURE)) wpnMenuSel = signatureWeapon(g_set.skin);
     bool equip = mousePressed[0] || pressed[VK_RETURN] || pressed[VK_SPACE];
     if (!xDown && !wpnMenuSticky) {                 // X released
@@ -997,9 +1026,12 @@ void Game::tryFire() {
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
     if (knifeModeOn() || knifeBusy()) return;              // throwing-knife duel has no firearms; the raised blade owns the hands
-    const int shotWeapon=curWeapon;
+    const int shotWeapon=dshk.on?PVP_DSHK_WEAPON:curWeapon;
     WeaponState& w = weapons[curWeapon];
     const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
+    if(mounted&&(dshk.ammo<=0||dshk.overheated||dshk.fireCd>.0001f||(net.active()&&!net.isHost())))return;
+    struct ShotTagRestore { HudFx& feedback;const char* tag;~ShotTagRestore(){feedback.srcTag=tag;} } restoreShotTag{hfx,hfx.srcTag};
+    if(mounted)hfx.srcTag="DSHK";
     const WeaponDef def = mounted ? dshkWeaponDef() : armoryWeaponDef(w, curWeapon);
 
     if (!mounted && w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
@@ -1042,8 +1074,10 @@ void Game::tryFire() {
 
     bool splashDone = false; float splashR = 0.0f, splashF = 0.0f; int splashBudget = 40;     // SPAS-12 splash state for this trigger pull
     int structureHit=-1;Vec3 structureDirection; // One structural volley per trigger.
+    const int emplacementRequest=++sentryRuntime.request;int emplacementPellet=0;
     // one hitscan ray (bullet or pellet): applies the hit, returns the end point
     auto shootRay = [&](const Vec3& dir) -> Vec3 {
+        const int pellet=emplacementPellet++;
         float worldT = 0;
         Vec3 worldN;
         bool wh = rayBallistic(ro, dir, def.range, worldT, worldN);
@@ -1061,7 +1095,9 @@ void Game::tryFire() {
             for (auto& np : net.players()) {
                 if (np.local || !np.alive || (!net.ffa() && np.team == net.myTeam())) continue;
                 Vec3 base(np.rx, np.ry, np.rz);
-                AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.88f, 0.38f)};
+                // The wider torso must end at the head's lower boundary;
+                // otherwise it intercepts face-height rays before the head.
+                AABB body{base + Vec3(-0.38f, 0.0f, -0.38f), base + Vec3(0.38f, 1.55f, 0.38f)};
                 AABB head{base + Vec3(-0.20f, 1.55f, -0.20f), base + Vec3(0.20f, 1.94f, 0.20f)};
                 AABB seatedLegs;bool seated=false;
                 if(gunshipOperator(np.id)) {
@@ -1104,11 +1140,19 @@ void Game::tryFire() {
             }
         }
         auto falloff = [&](float d) { return weaponFalloff(def, d); };
+        float buildT=0;int built=coopBuildRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),buildT);
+        if(built>=0){coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}
 
         float propT=0;
         const int prop=palaceRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,pt)),propT);
         float structureT=0;
         const int structure=structureRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),structureT);
+        float emplacementT=0;
+        const int emplacement=sentryRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,structure>=0?structureT:1.e9f)))),emplacementT);
+        if(emplacement) {
+            sentrySubmit(emplacement,shotWeapon,0,pellet,emplacementRequest,ro,dir);
+            const Vec3 impact=ro+dir*emplacementT;addImpact(impact,-dir,false);return impact;
+        }
         if(structure>=0&&(prop<0||structureT<=propT)) {
             if(structureHit<0){structureHit=structure;structureDirection=dir;}
             const Vec3 impact=ro+dir*structureT;addImpact(impact,-dir,false);
@@ -1140,7 +1184,7 @@ void Game::tryFire() {
             hfx.nextLimb = isLimb;                                                         // damage number colour (hud_fx.cpp)
             const bool heavyShot = mounted || curWeapon == 3 || curWeapon == 6 || curWeapon == 13;   // M24 / launcher / .50 are meant to kill in one hit
             const bool waveMode = gameMode == MODE_ZOMBIE || gameMode == MODE_SURVIVAL;
-            float shotDmg = zbal::capBodyShot(hitDmg * gunDamageMul(), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
+            float shotDmg = zbal::capBodyShot(hitDmg * (mounted?dshkDamageMul():gunDamageMul()), enemies[ei].maxHealth, isHead, heavyShot, enemies[ei].type == ET_BOSS, waveMode);
             damageEnemy(enemies[ei], shotDmg, isHead, end, false, shotWeapon);
             hfx.nextLimb = false;
             if (!mounted && curWeapon == 5 && !pvpOn() && !splashDone) {                                // Wave-only crowd splash; PvP pellets must connect.
@@ -1174,7 +1218,7 @@ void Game::tryFire() {
         return end;
     };
 
-    if (curWeapon == W_RPG) {
+    if (!mounted && curWeapon == W_RPG) {
         rpgFire(muzzle, f, ro);           // RPG-7: boosted rocket, rpg_game.cpp
     } else if (def.kind == 2) {
         // ---- 40mm grenade: leaves the muzzle toward the point under the crosshair and arcs with gravity, detonating on contact
@@ -1238,7 +1282,8 @@ void Game::tryFire() {
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
-    if (!mounted && !matchApplied.infiniteAmmo) w.mag--;
+    if(mounted)dshkShot();
+    else if (!matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = 60.0f / (def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
@@ -1331,6 +1376,7 @@ int Game::grenadeCount(int type) const {
 }
 
 void Game::cycleGrenadeType() {
+    if(gadgetSlots()<=0)return;
     int slot=0;for(int i=0;i<gadgetSlots();i++)if(gadgetSlot(i)==grenadeType){slot=(i+1)%gadgetSlots();break;}
     if(huntOn()){
         bool available=false;
@@ -1359,8 +1405,10 @@ void Game::throwGrenade() {
         const float yaw=player.yaw;const Vec3 fwd(-std::sin(yaw),0,-std::cos(yaw));
         const Vec3 at=player.pos+fwd*1.6f;
         const int me=pvpLocalId();
-        if(!net.active()||net.isHost()){if(!pvpm.ms.deploySentry(pvpm,me,at,yaw))return;}
-        else{char b[120];snprintf(b,sizeof b,"MI S %.2f %.2f %.2f %.3f",at.x,at.y,at.z,yaw);net.sendModeInput(b);}
+        if(circleBlocked(at.x,at.z,at.y,.35f,1.6f,0)||!lineOfSight(cameraPos(),at+Vec3(0,1,0)))return;
+        const int request=++sentryRuntime.request;
+        if(!net.active()||net.isHost()){if(!sentryDeploy(me,throwEpoch,airLife(me),request,at,yaw))return;}
+        else{std::string command="MI SD "+std::to_string(throwEpoch)+" "+std::to_string(airLife(me))+" "+std::to_string(request)+" "+std::to_string(at.x)+" "+std::to_string(at.y)+" "+std::to_string(at.z)+" "+std::to_string(yaw);net.sendModeInput(command);}
         sentryCharges--;throwTimer=.62f;audio.play(SND_KNIFE,.42f,-.25f);
         addFeed("SENTRY DEPLOYED - 60s",Vec3(.75f,.9f,.7f));
         return;
@@ -1617,6 +1665,8 @@ void Game::meleeStrike() {
 
     struct Hit { int idx; float dist; };
     Hit hits[4];
+    float emplacementDistance=0;
+    const int emplacement=sentryRay(ro,f,reach,emplacementDistance);
     int nHits = 0;
     Vec3 feet(ro.x, player.pos.y, ro.z);
     for (int i = 0; i < (int)enemies.size(); i++) {
@@ -1644,7 +1694,7 @@ void Game::meleeStrike() {
             if (!canMelee(feet, 1.0f, pp, reach + 0.6f)) continue;
             pd = d; peer = np.id;
         }
-        if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)) {
+        if (peer >= 0 && (nHits == 0 || pd < hits[0].dist)&&(!emplacement||pd<emplacementDistance)) {
             net.hitPlayer(peer, baseDmg * dmgMul, false, false, katana?4:-2);
             audio.play(SND_KNIFE, 0.65f, 0.0f, 1.0f);
             if(!pvpOn()){hitmarker = 0.22f; hitmarkerHead = false;}
@@ -1653,6 +1703,10 @@ void Game::meleeStrike() {
         }
     }
 
+    if(emplacement&&(nHits==0||emplacementDistance<hits[0].dist)) {
+        sentrySubmit(emplacement,curWeapon,1,0,++sentryRuntime.request,ro,f);
+        audio.play(SND_IMPACT_METAL,.6f);return;
+    }
     audio.play(SND_KNIFE, 0.65f, 0.0f, katana ? (stage == 2 ? 0.72f : (stage == 1 ? 1.10f : 1.0f)) : 1.0f);
     if (nHits > 0) {
         const int victims = stage == 2 ? nHits : 1;            // only the finisher cleaves
@@ -2134,6 +2188,10 @@ void Game::spawnSupplyDrop() {
 }
 
 void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxDmg) {
+    if(waveSupportActive()&&(!net.active()||net.isHost())&&!throwEffectsOnly&&radius>0)for(auto&build:coopTactics.builds)if(build.hp>0) {
+        const float distance=length(build.pos+Vec3(0,.6f,0)-pos);
+        if(distance<radius){Vec3 direction=build.pos+Vec3(0,.6f,0)-pos;float wall;Vec3 normal;const float lengthTo=length(direction);if(lengthTo<.01f||!rayWorldGrid(pos,direction/lengthTo,std::max(0.f,lengthTo-.1f),wall,normal,true,CF_NO_VISION))build.hp=std::max(0.f,build.hp-maxDmg*(1-distance/radius));}
+    }
     audio.playAt(SND_EXPLOSION, pos, cameraPos(), cameraRight(), 1.0f);
     alertEnemies(pos, 60.0f);
 
@@ -2182,10 +2240,11 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     // Apply actor damage against the intact cover before opening a breach. The
     // replicated visual-only explosion cannot damage the same panel again.
-    if(!throwEffectsOnly)structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?6:-2);
+    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?6:-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
+    if(e.coopBotId)return; // companions are always friendly, including splash and peer reports
     if(e.targetId==-77&&gameMode==MODE_PRACTICE&&!pvpOn()&&!net.active()) {
         if(!e.alive)return;
         dmg=enemyIncomingDamage(e,dmg,head,melee);e.health-=dmg;e.hitFlash=.12f;
@@ -2212,6 +2271,8 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         net.hitBot(e.netId,power?220.f:netDmg,head,power,weapon);
     }
     dmg = enemyIncomingDamage(e, dmg, head, melee);      // armor / tank shrug / insta-kill (enemy_types.cpp; the host applies it to the raw LAN hit)
+    dmg=coopBossDamage(e,dmg,head);
+    if((gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)&&(!net.active()||net.isHost()))runProgress.waveDamage+=std::min(std::max(0.f,e.health),std::max(0.f,dmg));
     e.health -= dmg;
     e.hitFlash = 0.12f;
     addImpact(hitPos, normalize(hitPos - cameraPos()), true, dmg, head);
@@ -2605,6 +2666,7 @@ void Game::updateWaves(float dt) {
 
     if (gameMode == MODE_ZOMBIE) {
         if (wave <= 0) return;
+        zombieDirectorUpdate(dt);
         if (bossPending) {
             spawnTimer -= dt;
             if (spawnTimer <= 0.0f) { spawnZombieBoss(); bossPending = false; spawnTimer = 1.0f; }
@@ -2612,7 +2674,7 @@ void Game::updateWaves(float dt) {
         }
         if (toSpawn > 0) {
             spawnTimer -= dt;
-            int cap = std::min(9 + wave * 2, ZOMBIE_ALIVE_CAP_MAX);
+            int cap = pveAdaptiveOn()?pveBalance.aliveCap:std::min(9 + wave * 2,ZOMBIE_ALIVE_CAP_MAX);
             if (spawnTimer <= 0 && aliveEnemies() < cap) {
                 spawnZombie();
                 toSpawn--;
@@ -2643,7 +2705,7 @@ void Game::updateWaves(float dt) {
         if (spawnTimer <= 0) { spawnBoss(); bossPending = false; spawnTimer = 1.5f; }
     } else if (toSpawn > 0) {
         spawnTimer -= dt;
-        int cap = std::min(4 + wave, 10);
+        int cap = pveAdaptiveOn()?pveBalance.aliveCap:std::min(4+wave,10);
         if (spawnTimer <= 0 && aliveEnemies() < cap) {
             spawnEnemy();
             toSpawn--;
@@ -2673,6 +2735,8 @@ void Game::updateTimers(float dt) {
     if(state==ST_PLAY || (state==ST_PAUSE&&net.active()))
         spawnShield=std::max(0.f,spawnShield-dt);
     pvpUpdate(dt);                         // PvP match tick (pvp.cpp), returns at once when no match runs
+    waveSupportUpdate(dt);
+    coopTacticsUpdate(dt);
     player.lastDamage += dt;
     player.damageFlash = std::max(0.0f, player.damageFlash - dt * 1.7f);
     vmFlash = std::max(0.0f, vmFlash - dt);

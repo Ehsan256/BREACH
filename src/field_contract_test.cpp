@@ -64,7 +64,7 @@ int runFieldContractTests(Game& g) {
     hold();g.gameMode=MODE_SURVIVAL;g.net.m_role=NET_HOST;g.experienceUpdate(.1f);g.net.m_role=NET_OFF;
     check(!g.experience.rallyActive,"solo contracts never award private LAN bonuses");
     hold();g.gameMode=MODE_ZOMBIE;g.wave=8;g.experience.wave=-1;g.experienceUpdate(.01f);
-    check(g.experience.rallyActive&&!g.experience.scavenger,"wave eight rotates back to the hold contract in Zombie");
+    check(!g.experience.rallyActive,"Zombie closes legacy solo contracts so its shared wave trials own the objective HUD");
 
     g.player.pos={0,0,0};g.pickups.clear();g.trav.addKillVolume({{-40,-1,-40},{40,4,40}});g.spawnSupplyDrop();
     check(g.pickups.empty(),"supply placement refuses lethal ground even when the nav mesh is open");

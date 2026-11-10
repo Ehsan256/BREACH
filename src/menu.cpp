@@ -206,6 +206,8 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         add(RID_RESUME, "RESUME", "", KIND_BUTTON);
         add(RID_MATCHSET, "MATCH SETTINGS", net.active() ? (net.isHost()?"HOST RULES / BOTS / TEAMS / ACTIONS":"VIEW HOST RULES / TEAMS") : "BOTS / RULES / TEAMS / ACTIONS   [F8]", KIND_BUTTON);
         add(RID_RESTART, "RESTART MATCH", "", KIND_BUTTON, 0, !net.active());
+        if(gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)add(RID_CHECKPOINT_SAVE,"SAVE RUN CHECKPOINT",runCheckpointSafe()?"PRESERVE THIS INTERMISSION":"AVAILABLE AFTER CLEARING THE WAVE",KIND_BUTTON,0,runCheckpointSafe());
+        if(net.isHost()&&net.coop())add(RID_TRANSFER_HOST,"TRANSFER HOST AND LEAVE",hostHandoffSafe()?"PASS THIS RUN TO THE NEXT CONNECTED PLAYER":"AVAILABLE AT A SAFE INTERMISSION",KIND_BUTTON,0,hostHandoffSafe());
         add(RID_ARSENAL, "ARMORY", "CHANGES APPLY AT NEXT SPAWN", KIND_BUTTON);
         add(RID_SETTINGS, "SETTINGS", "", KIND_BUTTON);
         add(RID_TOMENU, "RETURN TO MAIN MENU", "", KIND_BUTTON);
@@ -227,7 +229,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_BACK,"BACK","",KIND_BUTTON);
             break;
         case PG_MAPS:
-            for(int map=0;map<mapDefCount();map++)if((gameMode!=MODE_DEATHMATCH||(pvpRulesForMap(map)&&pvpRulesForMap(map)->supports(pvpSel)))&&(!mapDef(map).hidden||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&huntMapFor(map))) &&
+            for(int map=0;map<mapDefCount();map++)if((gameMode!=MODE_DEATHMATCH||(pvpSel==PVP_HUNT?huntMapFor(map)!=nullptr:(pvpRulesForMap(map)&&pvpRulesForMap(map)->supports(pvpSel))))&&(!mapDef(map).hidden||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&huntMapFor(map))) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_WW2&&map!=worldWarMapId()&&map!=woodenPalaceMapId()) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_HUNT&&!huntMapFor(map)) &&
                 !(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_TRAIN&&map!=trainMapId()) &&
@@ -252,6 +254,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_DIFF, "DIFFICULTY", DIFF_NAMES[(int)difficulty], KIND_CHOICE);
             add(RID_HOSTILES, "HOSTILES", onoff(hostilesEnabled), KIND_TOGGLE,0,gameMode!=MODE_EXTRACTION);
             add(RID_DEPLOY, "DEPLOY", "", KIND_BUTTON);
+            if(net.isHost()&&net.coop())add(RID_TRANSFER_HOST,"TRANSFER HOST AND LEAVE","NEXT CONNECTED PLAYER KEEPS THE LOBBY",KIND_BUTTON,0,hostHandoffSafe());
             add(RID_BACK, "BACK", "", KIND_BUTTON);
             break;
         case PG_MULTI: {
@@ -284,6 +287,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             break;   // handled above
         default:
             add(RID_PLAY, "SOLO PLAY", "Choose a mode & set up a match", KIND_BUTTON);
+            if(runCheckpointAvailable())add(RID_CHECKPOINT_LOAD,"RESUME SAVED RUN","Restore the last saved wave intermission",KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "Host or join friends on LAN", KIND_BUTTON);
             add(RID_EXTRACTION, "EXTRACTION", "Blackwater Quarantine campaign", KIND_BUTTON);
             add(RID_WW2, "WORLD WAR 2", "Allies vs Axis / Saint-Martin 1944", KIND_BUTTON);
@@ -402,7 +406,7 @@ void Game::menuAdjust(int id, int dir) {
             break;
         case RID_HUNTCLASS:hunt.localClass=(hunt.localClass+dir+HUNT_CLASS_COUNT)%HUNT_CLASS_COUNT;break;
         case RID_PERK: perk = (perk + dir + PERK_COUNT) % PERK_COUNT; break;   // modes.h
-        case RID_BOTS:pvpBotCount=(pvpBotCount+dir+8)%8;botRosterCustom=false;break;
+        case RID_BOTS:{const int cap=std::min(7,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));pvpBotCount=(std::min(pvpBotCount,cap)+dir+cap+1)%(cap+1);botRosterCustom=false;break;}
         case RID_PVPMODE: {   // pvp.h: cycle the modes this map supports
             const PvpRules* pr = pvpRulesForMap(mapIndex);
             for (int i = 0; pr && i < PVP_COUNT; i++) { pvpSel = (pvpSel + dir + PVP_COUNT) % PVP_COUNT; if (pr->supports(pvpSel)) break; }
@@ -500,7 +504,9 @@ void Game::menuActivate(int id) {
         return;
     }
     if (id == RID_CONFIRM_NO) {
-        int c = mu.confirm; mu.confirm = 0; mu.row = c == RID_RESTART ? 2 : (c == RID_TOMENU ? 5 : 6); mu.pageT = 0; mu.selY = -1;
+        int c = mu.confirm; mu.confirm = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1;
+        std::vector<MenuRow> choices; menuBuildRows(choices);
+        for(int i=0;i<(int)choices.size();i++)if(choices[i].id==c){mu.row=i;break;}
         menuNoticeT = 0.0f;
         snd(SND_UI_CLICK, 0.5f);
         return;
@@ -602,7 +608,7 @@ void Game::menuActivate(int id) {
             break;
         case RID_BACK:
             if (g_setDirty) settingsSave();
-            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 4; mu.pageT = 0; mu.selY = -1; mu.capturing = false; }
+            if (state == ST_PAUSE) { mu.pausePage = 0; mu.row = 0; mu.pageT = 0; mu.selY = -1; mu.capturing = false; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_SETTINGS){mu.row=i;break;} }
             else {
                 if (mu.page == PG_MULTI) { net.leave(); netChoice = 0; netAutoDeploy = false; }
                 int target=mu.page==PG_MAPS?mu.mapReturn:mu.page==PG_MULTI?PG_NETWORK:
@@ -617,6 +623,12 @@ void Game::menuActivate(int id) {
             captureMouse(true);
             snd(SND_UI_CLICK, 0.5f);
             break;
+        case RID_CHECKPOINT_SAVE:
+            runCheckpointSave();menuNotice=runProgress.message;menuNoticeT=4;break;
+        case RID_TRANSFER_HOST:
+            hostHandoffBegin();menuNotice=net.handoffStatus;menuNoticeT=5;break;
+        case RID_CHECKPOINT_LOAD:
+            if(!runCheckpointLoad()){menuNotice=runProgress.message;menuNoticeT=4;}break;
         case RID_MATCHSET:
             matchModalOpen(false); snd(SND_UI_CLICK, 0.5f); break;
         case RID_RESTART:
@@ -665,6 +677,7 @@ void Game::updateMenu(float dt) {
 
     // keep the LAN socket alive in the menu: hosting stays discoverable and a join finishes without freezing
     if (net.active()) net.update(gameTime);
+    if(net.handoffBusy()){clearGameplayInput();return;}
     lobbyHostSync();   // lobby.cpp: keep the advertised lobby info current
     if(net.active()&&!net.isHost()&&net.status()==NET_READY) {
         if(net.sessionFresh){
@@ -1217,7 +1230,7 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
     bakeWeaponIcons();
     const float us = clampf((float)height / 900.0f, 0.7f, 1.5f);
     WpLay L = wpLayout(x, y, w, h, compact);
-    if(worldWarOn())L.rowH=(h-L.hdr)/weaponRows();
+    L.rowH=(h-L.hdr)/weaponRows();
     auto A = [&](Vec4 c) { c.w *= alpha; return c; };
     hud.rect(x, y, w, h, A(Vec4(0.02f, 0.025f, 0.025f, 0.80f)));
     hud.rect(x, y, w, 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.9f)));
@@ -1240,7 +1253,7 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
             hud.rect(x + 6, ry + 1, L.listW, L.rowH - 2, A(Vec4(0.95f, 0.62f, 0.24f, 0.20f)));
             hud.rect(x + 6, ry + 1, 3, L.rowH - 2, A(Vec4(0.98f, 0.72f, 0.28f, 1.0f)));
         }
-        std::string chip = worldWarOn()?std::to_string(row+1):isSignatureWeapon(i) ? keyName(g_set.key[ACT_SIGNATURE]) : std::string(1,(char)(i<9?'1'+i:'0'));
+        std::string chip = worldWarOn()?std::to_string(row+1):row<10?std::string(1,row<9?char('1'+row):'0'):isSignatureWeapon(i)?keyName(g_set.key[ACT_SIGNATURE]):"X";
         hud.text(fontSmall, x + 16, ry + (L.rowH - 30.0f * 0.40f * us) * 0.5f - 1, 0.40f * us, A(Vec4(0.62f, 0.66f, 0.64f, 1)), chip);
         float th = std::min(L.rowH - 4.0f,56.f*us), tw = th * 2.0f;
         icon(i, x + 34, ry + 2, tw, th, alpha * (s ? 1.0f : 0.80f));

@@ -11,12 +11,23 @@ int Game::worldWarTeam() const {
 }
 int Game::weaponSlot(int row) const {
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
-    return worldWarOn()?worldWarWeapon(worldWarTeam(),row):operatorWeaponRow(row,g_set.skin);
+    if(worldWarOn())return worldWarWeapon(worldWarTeam(),row);
+    if(row<0||row>=STANDARD_WEAPON_COUNT+2)return -1;
+    if(row<10)return prog::g_prof.weaponKeys[row];
+    if(row==11)return signatureWeapon(g_set.skin);
+    for(int w=0;w<WEAPON_COUNT;w++)if(!isSignatureWeapon(w)&&!isWorldWarWeapon(w)) {
+        bool assigned=false;for(int key:prog::g_prof.weaponKeys)if(key==w)assigned=true;
+        if(!assigned)return w;
+    }
+    return W_RPG;
 }
 int Game::weaponRows() const { return huntOn()?2:worldWarOn()?3:STANDARD_WEAPON_COUNT+2; }
 int Game::nextMatchWeapon(int w,int dir) const {
     if(huntOn())return w==weaponSlot(0)?weaponSlot(1):weaponSlot(0);
-    if(!worldWarOn())return nextOperatorWeapon(w,dir,g_set.skin);
+    if(!worldWarOn()) {
+        int row=0;for(int r=0;r<weaponRows();r++)if(weaponSlot(r)==w){row=r;break;}
+        return weaponSlot((row+(dir<0?-1:1)+weaponRows())%weaponRows());
+    }
     int base=worldWarWeapon(worldWarTeam(),0);
     return base+((w-base+(dir<0?-1:1)+3)%3+3)%3;
 }

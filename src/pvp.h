@@ -11,6 +11,9 @@
 // World coordinates are the engine's: X / Z ground plane, Y up (the map pack's X / Y top-down maps to X / Z).
 // Game glue (Game::pvp*) lives at the bottom of pvp.cpp.
 #include "math.h"
+// Host-simulated frag damage has its own kill method; -2 is melee.
+constexpr int PVP_FRAG_WEAPON = -6;
+constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may issue this method.
 #include "modes.h"
 #include "pvp_drone.h"
 #include "pvp_evolution.h"

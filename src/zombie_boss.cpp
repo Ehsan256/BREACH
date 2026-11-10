@@ -32,6 +32,7 @@ int zombieScreamCount() { return g_screamCount; }
 
 void zombieVariantApply(Enemy& e) {
     if (e.zVariant == 1) e.scale = zbal::SCREAMER_SCALE;
+    if (e.zVariant == 2) e.armorMul=.35f;
 }
 
 // spawnZombie hook: maybe turns a freshly made plain shambler into a screamer. Uses its own hash, never rnd01(), so the spawn RNG stream is unchanged.

@@ -3,6 +3,7 @@
 #include <cstdio>
 void logLine(const char* fmt, ...);
 #include "pad.h"
+int padMenuKey(unsigned short button,bool dead,int gadgetKey);
 static int p_, f_;
 static void rep(const char* n, bool ok) { if (ok) p_++; else f_++; logLine("[padtest] %s  %s", ok ? "PASS" : "FAIL", n); }
 int runPadTests() {
@@ -18,6 +19,12 @@ int runPadTests() {
     rep("trigger below dead = 0", padShapeTrigger(0.1f, 0.12f) == 0);
     rep("trigger full = 1", std::fabs(padShapeTrigger(1.0f, 0.12f) - 1) < 1e-5f);
     rep("trigger monotonic", padShapeTrigger(0.5f, 0.12f) < padShapeTrigger(0.7f, 0.12f));
+    rep("death screen A requests Space respawn or selects a gadget",padMenuKey(0x1000,true,'Y')==0x20);
+    rep("menu and results A retains Enter confirmation",padMenuKey(0x1000,false,'Y')==0x0d);
+    rep("death screen X saves the gadget draft",padMenuKey(0x4000,true,'Y')==0x0d);
+    rep("death screen Y uses the player's gadget binding",padMenuKey(0x8000,true,'U')=='U');
+    rep("B and Start retain cancel without requesting respawn",padMenuKey(0x2000,true,'Y')==0x1b&&padMenuKey(0x0010,true,'Y')==0x1b);
+    rep("ordinary menus do not steal X or Y",padMenuKey(0x4000,false,'Y')==0&&padMenuKey(0x8000,false,'Y')==0);
     padConfigLoad(); rep("config values sane", g_pad.stickDead >= 0 && g_pad.stickDead <= 0.5f && g_pad.curve >= 1);
     return f_;
 }

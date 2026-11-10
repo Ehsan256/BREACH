@@ -219,7 +219,7 @@ struct ArmoryPreviewAccess {
         const auto sockets=armoryWeaponSockets(w);
         auto draw=[&](const Mesh& mesh,const Mat4& m){if(mesh.indexCount){shader.setMat4("uModel",m);mesh.draw();}};
         auto m=gunMaterial(w,slot==3?2:slot>=4?0:slot,slot>=4);
-        GLuint camo=slot<3&&!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
+        GLuint camo=!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
         material(shader,m,camo,scene);
         if(slot<3) {
             // Stock builds retain the exact engine mesh and its original draw count.

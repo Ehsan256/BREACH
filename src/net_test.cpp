@@ -212,6 +212,11 @@ int runNetTests() {
         int seq = 0, base = 0; std::string pl;
         bool a = netDecodeR(netEncodeR(7, 5, "D 3 1 1.00 2.00 3.00 65535 2").c_str(), seq, base, pl) && seq == 7 && base == 5 && pl == "D 3 1 1.00 2.00 3.00 65535 2";
         bool b = !netDecodeR("R 3 4 x", seq, base, pl) && !netDecodeR("R 0 0 x", seq, base, pl) && !netDecodeR("R 3 1 R 1 1 x", seq, base, pl) && !netDecodeR("R 3", seq, base, pl);
+        bool named=true;
+        for(const char* message:{"RCS","RCN 2 0 1 0 0 0 0 30 1 credential","RCA 2 credential","RK 2 1 1 4 5 6 0 0 0","KICK K reason"})
+            named&=netDecodeR(netEncodeR(7,5,message).c_str(),seq,base,pl)&&pl==message;
+        bool nested=!netDecodeR("R 7 5 R\t1 1 nested",seq,base,pl)&&!netDecodeR("R 7 5 K 1 0",seq,base,pl);
+        report("named recovery impulse and kick controls pass reliable codec while nested envelopes stay forbidden",named&&nested,"");
         int cum = 0; unsigned mask = 0;
         bool c = netDecodeK(netEncodeK(12, 0x80000005u).c_str(), cum, mask) && cum == 12 && mask == 0x80000005u && !netDecodeK("K x", cum, mask);
         report("R / K wrappers round-trip, nesting and bad input rejected", a && b && c, "");
@@ -330,7 +335,7 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==30;
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==35;
         for(int version=1;version<NET_PROTO;version++) {
             snprintf(hello,sizeof hello,"HELLO PLAYER %d",version);
             v=v&&!netHelloVersionOk(hello);
@@ -479,6 +484,9 @@ int runNetTests() {
                 report("loopback: forged BYE / P / HB from an unknown address change nothing", host.peerCount() == peersBefore && noGhostPlayer && host.evHitBots.size() == 20, "");
 
                 // a client leaves: the others drop it right away (reliable PX), no ghost player
+                const auto blade="PX "+std::to_string(c2.myId())+" 1 1 1 0 0 -20";
+                c1.evPvp.clear();host.sendPvp(blade,true);pump(host,c1,&c2,1.f);
+                report("loopback: multipart PX remains a knife event and does not remove its owner",c1.findById(c2.myId())&&std::find(c1.evPvp.begin(),c1.evPvp.end(),blade)!=c1.evPvp.end(),"");
                 int before = (int)c1.players().size();
                 c2.leave();
                 pump(host, c1, nullptr, 2.0f);

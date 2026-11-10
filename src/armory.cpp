@@ -4,6 +4,22 @@
 #include <cmath>
 
 namespace armory {
+void normalizeWeaponKeys(std::array<int,10>& keys) {
+    bool used[WEAPON_CAP]={};
+    for(int& w:keys) {
+        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||used[w])w=-1;
+        else used[w]=true;
+    }
+    for(int& w:keys)if(w<0)for(int candidate=0;candidate<WEAPON_COUNT;candidate++)
+        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
+}
+bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
+    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon))return false;
+    normalizeWeaponKeys(keys);
+    const int old=keys[slot];
+    for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
+    keys[slot]=weapon;return true;
+}
 static_assert(WEAPON_COUNT == 21 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
 constexpr uint32_t bit(int w) { return uint32_t(1) << w; }
@@ -56,7 +72,8 @@ const char* slotName(int s) {
 const std::vector<EquipmentDef>& equipmentDefs() {
     static const std::vector<EquipmentDef> defs = {
         {GT_FRAG, "FRAG", true}, {GT_FLASH, "FLASH", true}, {GT_SMOKE, "SMOKE", true},
-        {GT_DRONE, "RECON DRONE", false}, {GT_AIR, "AIR SUPPORT", false}, {GT_GUNSHIP, "C130 GUNSHIP", false}, {GT_ANTIAIR, "ANTI-AIR LAUNCHER", false}
+        {GT_DRONE, "RECON DRONE", false}, {GT_AIR, "AIR SUPPORT", false}, {GT_GUNSHIP, "C130 GUNSHIP", false}, {GT_ANTIAIR, "ANTI-AIR LAUNCHER", false},
+        {GT_SENTRY, "SENTRY TURRET", false}, {GT_DSHK, "DSHK 38", false}
     };
     return defs;
 }
@@ -177,6 +194,16 @@ int normalize(WeaponConfig& c, const Inventory* inv, ValidationMode mode) {
     for (auto& s : c.stickers) if (s < 0 || s >= STICKER_COUNT || (owned && (!inv || !ownsSticker(*inv, s)))) set(s, 0);
     return fixes;
 }
+int normalizeGadgets(std::array<int, 3>& kit) {
+    int fixes=0; std::set<int> used;
+    for(int& type:kit) {
+        if(type<0||type>=GT_COUNT||used.count(type)) {
+            type=0;while(used.count(type))++type;++fixes;
+        }
+        used.insert(type);
+    }
+    return fixes;
+}
 int normalize(Loadout& l, const prog::Profile& p, ValidationMode mode) {
     int fixes = 0;
     auto set = [&](int& v, int n) { if (v != n) { v = n; fixes++; } };
@@ -196,6 +223,7 @@ int normalize(Loadout& l, const prog::Profile& p, ValidationMode mode) {
         const auto* pk = prog::progPerk(l.perk);
         if (!pk || p.level() < pk->minLevel) set(l.perk, 0);
     }
+    fixes += normalizeGadgets(l.gadgets);
     return fixes;
 }
 void sanitize(prog::Profile& p) {
@@ -265,6 +293,7 @@ void migrateLegacy(prog::Profile& p) {
         const auto& c = p.cls[n]; auto& l = p.inventory.loadouts[n];
         l.name = c.used ? c.name : defaultLoadout(n).name;
         l.melee = c.melee; l.grenade = c.grenade; l.perk = c.perk;
+        l.gadgets = {{c.grenade, GT_FRAG, GT_FLASH}}; normalizeGadgets(l.gadgets);
         const int guns[] = {c.primary, c.secondary};
         for (int g = 0; g < 2; g++) {
             const int w = guns[g];

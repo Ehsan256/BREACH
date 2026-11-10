@@ -47,3 +47,5 @@ bool shopDecodeBox(const char* line, int& obj, int& weapon, int& player);
 
 class Game;
 int runShopChecks(Game& g);    // zombie_test.cpp calls it; log tag [zombietest]
+std::string shopHandoffEncode(int retiringHost);
+bool shopHandoffRestore(const std::string& line,int newHost,bool validateOnly=false);

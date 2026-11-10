@@ -94,14 +94,6 @@ void Game::modesUpdate(float dt, bool authority) {
         if (zp) { int t = firstReady(pvpm, me); if (t) ms.useStreak(pvpm, me, t, dropPos, yaw); }
         for (auto& in : net.evModeIn) {
             if (in.line.rfind("MI U ", 0) == 0) ms.setUse(in.player, in.line.size() > 5 && in.line[5] == '1');
-            else if (in.line.rfind("MI S ", 0) == 0) {
-                float x, y, z, ya;
-                if (sscanf(in.line.c_str(), "MI S %f %f %f %f", &x, &y, &z, &ya) == 4) {
-                    const PvpPlayer* rp = pvpm.find(in.player);
-                    Vec3 p(x, y, z);
-                    if (rp && std::sqrt((p.x - rp->pos.x) * (p.x - rp->pos.x) + (p.z - rp->pos.z) * (p.z - rp->pos.z)) < 6.0f) ms.deploySentry(pvpm, in.player, p, ya);
-                }
-            }
             else if (in.line.rfind("MI K ", 0) == 0) knifeNetReceive(in.line.c_str(), in.player);   // a client threw a blade: show it to everyone
             else if (in.line.rfind("MI Z ", 0) == 0) {
                 int t; float x, y, z, ya;
@@ -348,12 +340,7 @@ void Game::modesDrawWorld() {
         box(c.pos + Vec3(0, 0.3f + fall * 12.0f, 0), Vec3(0.7f, 0.6f, 0.7f), Vec3(0.25f, 0.35f, 0.18f));
         box(c.pos + Vec3(0, 0.62f + fall * 12.0f, 0), Vec3(0.74f, 0.06f, 0.74f), Vec3(0.2f, 2.5f, 0.2f));
     }
-    for (auto& s : ms.sentries) {
-        Vec3 col = s.team == myTeam ? Vec3(0.2f, 0.45f, 0.7f) : Vec3(0.7f, 0.2f, 0.15f);
-        box(s.pos + Vec3(0, 0.25f, 0), Vec3(0.5f, 0.5f, 0.5f), col);
-        Vec3 d(std::cos(s.yaw), 0, std::sin(s.yaw));
-        box(s.pos + Vec3(0, 0.75f, 0) + d * 0.35f, Vec3(0.12f, 0.12f, 0.7f) , Vec3(0.12f));
-    }
+    for (const auto& sentry : ms.sentries) sentryDraw(sentry,pvpm.t);
     if (pvpm.mode == PVP_SND && (ms.planted || ms.carrier < 0) && ms.roundLive) {
         bool blink = !ms.planted || std::fmod(pvpm.t, std::max(0.2f, ms.bombLeft / 20.0f)) < 0.1f;
         box(ms.bombPos + Vec3(0, 0.12f, 0), Vec3(0.4f, 0.24f, 0.25f), blink ? Vec3(3.0f, 0.4f, 0.2f) : Vec3(0.3f, 0.1f, 0.1f));

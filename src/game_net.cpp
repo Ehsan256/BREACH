@@ -19,6 +19,10 @@ void Game::respawnPlayer() {
     dshkReset();
     if(gameMode==MODE_EXTRACTION)return;
     if (!pvpLocalMayRespawn()) return;     // PvP: the match decides when and where (pvp.cpp)
+    // Once the host grants a requested life, do not leave its owner behind in
+    // a corpse/menu state while the other peers already see an alive player.
+    if (gadgetPickOpen) gadgetPickClose(true);
+    if(pvpOn())msUi.open=false;
     if(pvpOn()) {
         clearGameplayInput();crouchLatch=false;aiming=false;adsT=scopeFade=0;
         cooking=false;cookT=throwTimer=meleeTimer=lungeT=lungeLeft=0;
@@ -113,8 +117,29 @@ void Game::netPushLocal() {
     net.setLocalStats(headshots, hfx.stats.shotsFired, hfx.stats.shotsHit, score);   // scoreboard columns for the other players
 }
 
+void Game::netReconnectApply() {
+    if(!net.reconnectPending)return;
+    net.reconnectPending=false;
+    const auto& body=net.reconnectState;
+    clearGameplayInput();player.vel={};player.pos={body.x,body.y,body.z};player.yaw=body.yaw;
+    prt.camOn=false;prt.kc.skip();prt.kcPending.clear();
+    // No respawnPlayer/progSpawnApply: ammo, purchases, gadgets and configured guns stay exactly as carried.
+    const float health=(pvpOn()||gameMode==MODE_EXTRACTION)?body.health:std::min(player.health,body.health);
+    if(pvpOn())pvpApplyVitals(body.alive?health:0,player.armor,false,player.pos);
+    else if(gameMode==MODE_EXTRACTION){player.health=health;state=body.alive&&health>0?ST_PLAY:ST_DEAD;}
+    else if(!body.alive||health<=0){player.health=0;if(state!=ST_DEAD)killPlayer();}
+    else {player.health=health;state=ST_PLAY;}
+    addFeed("RECONNECTED / EXISTING LIFE AND EQUIPMENT RESTORED",Vec3(.55f,.9f,.65f));
+}
+
 void Game::netHandleEvents() {
     if (!net.active()) return;
+    squadNetPump(); // Consume only squad extensions before mode handlers drain their queues.
+    sentryNetPump();
+    pveNetPump();
+    runProgressTick(0);
+    playerRecoveryNetPump();
+    netReconnectApply();
     if(!net.isHost() && net.sessionFresh && state!=ST_MENU) {
         matchApplied=matchDraft=net.sessionRules;
         if(pvpOn()) {
@@ -127,6 +152,8 @@ void Game::netHandleEvents() {
     }
     netxGamePump(*this);              // voice chat / map-change rejoin (netx_game.cpp)
     if (!net.active()) return;
+    waveSupportNet();
+    dshkNetPump(); // Host-owned emplacements and finite mounted fire, before shared mode queues drain.
     upgNetPump();                     // weapon upgrades (upgrade.cpp): host validates purchases, client applies answers
     throwPump();
     if (net.isHost()) reviveNetHost(frameTime); else reviveNetClient();     // co-op revive sync (revive.cpp)
@@ -310,24 +337,41 @@ void Game::netMatchHost() {
     m.diff = (int)difficulty; m.mode = (int)gameMode; m.killGoal = killGoal;
     m.elapsed = (int)(std::max(0.0f, gameTime - hfx.runT0) * 10.0f);
     m.alive = aliveEnemies(); m.boss = bossPending ? 1 : 0; m.over = matchOver ? 1 : 0;
+    m.zEvent=zombieEvent;m.zProgress=(int)(clampf(zombieEventProgress,0,1)*1000);m.zTime=(int)(std::max(0.f,zombieEventTime)*10);m.zReward=zombieRewardWave;
+    m.zx=zombieEventPos.x;m.zy=zombieEventPos.y;m.zz=zombieEventPos.z;
     net.sendMatch(m, change);              // reliable on a wave / intermission / join change, plain 4 Hz refresh otherwise (loss, late joiners)
     s_mxLastWave = wave; s_mxLastClear = waveClear ? 1 : 0; s_mxLastOver = matchOver ? 1 : 0; s_mxJoined = net.peersJoinedCount();
 }
 
 void Game::netMatchClient() {
-    static int prevWave = -1, prevClear = -1;
     if (!net.repMatchFresh) return;
+    const int prevWave=wave;
+    const bool prevClear=waveClear;
     net.repMatchFresh = false;
     const NetMatch& m = net.repMatch;
     if (m.mode>=0 && m.mode<MODE_COUNT && m.mode != (int)gameMode) gameMode = m.mode;
     if (m.diff != (int)difficulty) { difficulty = m.diff; applyDifficulty(); }
     wave = m.wave; toSpawn = m.toSpawn; waveClear = m.clear != 0; waveClearTimer = m.clearT / 10.0f;
+    zombieEvent=m.zEvent;zombieEventWave=m.wave;zombieEventProgress=m.zProgress/1000.f;zombieEventTime=m.zTime/10.f;zombieEventPos={m.zx,m.zy,m.zz};
+    if(gameMode==MODE_ZOMBIE&&m.zReward>zombieRewardWave) {
+        zombieRewardWave=m.zReward;
+        if(player.health>0) {
+            for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=std::min(weaponMaxReserve(weapons[i],i),weapons[i].reserve+WEAPONS[i].startReserve/2);
+            player.health=std::min(100.f,player.health+35.f);
+            addFeed("TEAM TRIAL COMPLETE / HEALTH + AMMO DELIVERED",{.5f,1,.65f});
+        }
+    }
     bossPending = m.boss != 0; matchOver = m.over != 0; killGoal = m.killGoal;
     if (net.coop() && gameMode!=MODE_EXTRACTION) { score = m.score; kills = m.kills; }          // team totals belong to the host
     hfx.runT0 = gameTime - m.elapsed / 10.0f;
     if (m.wave != prevWave && prevWave >= 0 && m.wave > 0) bannerTimer = 4.0f;
-    if (m.clear && prevClear == 0) bannerTimer = 4.0f;
-    prevWave = m.wave; prevClear = m.clear;
+    if (m.clear && prevClear == 0) {
+        bannerTimer = 4.0f;
+        if(gameMode==MODE_ZOMBIE&&player.health>0) {
+            for(int i=0;i<WEAPON_COUNT;i++)weapons[i].reserve=std::min(weaponMaxReserve(weapons[i],i),weapons[i].reserve+WEAPONS[i].startReserve/3);
+            player.health=std::min(100.f,player.health+25.f);
+        }
+    }
 }
 
 void Game::netSendBots() {
@@ -349,6 +393,8 @@ void Game::netSendBots() {
         NetBot b;
         b.creature=e.creature;b.phase=e.exPhase;b.attack=e.atkKind;b.maxhp=e.maxHealth;b.tx=e.atkAim.x;b.tz=e.atkAim.z;b.recover=e.exRecover;b.armor=e.exArmor;b.charge=e.chargeT;b.recoverMax=e.exRecoverMax;
         b.id = e.netId;
+        b.coopId=e.coopBotId;
+        if(e.coopBotId){b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;}
         if(e.pvpBotId)if(const auto* bot=pvpm.find(e.pvpBotId)){b.pvpId=bot->id;b.pvpTeam=bot->team;b.pvpWeapon=e.operatorWeapon;b.pvpSkin=e.operatorId;b.pvpLife=bot->life;}
         b.face = e.faceId;
         b.x = e.pos.x;
@@ -392,12 +438,14 @@ void Game::syncNetBots() {
             e.zKind = b.zkind >= 0 ? clampInt(b.zkind, 0, ZK_COUNT - 1) : 0;
             e.type = (!e.zombie && b.type >= 0 && b.type < ET_COUNT) ? b.type : ET_RIFLEMAN;     // unknown type from a newer host -> rifleman
             e.scale = enemyScaleFor(e.type, e.zombie, e.zKind);
-            if (e.zombie) { e.zVariant = (b.type >= 0 && b.type <= 1) ? b.type : 0; extern void zombieVariantApply(Enemy&); zombieVariantApply(e); }
+            if (e.zombie) { e.zVariant = (b.type >= 0 && b.type <= 3) ? b.type : 0; extern void zombieVariantApply(Enemy&); zombieVariantApply(e); }
             e.reaction = 99.0f;
             enemies.push_back(e);
             idx = (int)enemies.size() - 1;
         }
         Enemy& e = enemies[idx];
+        e.coopBotId=b.coopId;
+        if(b.coopId){e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;}
         e.creature=b.creature;
         if(b.pvpId>0) {
             e.pvpBotId=b.pvpId;e.pvpBotLife=b.pvpLife;e.operatorId=b.pvpSkin;e.operatorWeapon=b.pvpWeapon;e.worldWarFaction=b.pvpTeam;
@@ -514,16 +562,23 @@ void Game::drawNetPlayers() {
         tmp.worldWarFaction=worldWarOn()?p.team:-1;
         tmp.operatorId = worldWarOn()?2:p.skin;
         const bool launcher=antiAirOperator(p.id);
-        tmp.operatorWeapon = launcher?6:p.weapon;
+        const auto mountedGun=dshkRemotes.find(p.id);
+        const bool mountedDshk=p.alive&&mountedGun!=dshkRemotes.end()&&mountedGun->second.deployed&&mountedGun->second.on;
+        tmp.operatorWeapon = mountedDshk?PVP_DSHK_WEAPON:launcher?6:p.weapon;
         const bool suppressed=p.weapon==W_SPECTRE||(p.armoryConfigured?armory::resolve(p.armoryConfig).suppressed:(p.attach&4)!=0);
-        const bool shot=!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
-        if(!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
+        const bool shot=!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.presentation.shot>tmp.presentation.shot&&p.alive;
+        if(!mountedDshk&&!tmp.gunshipOperator&&!launcher&&!freshActor&&p.alive&&p.presentation.phase!=tmp.presentation.phase&&p.presentation.phase>RP_NONE&&length2(tmp.pos-player.pos)<18*18) {
             SoundId sound=p.presentation.phase==RP_MAG_IN?SND_MAG_IN:p.presentation.phase==RP_CHARGE?SND_BOLT:SND_MAG_OUT;
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
         if(shot) {
             SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40?SND_SMG:SND_RIFLE;
-            audio.playAt(sound,tmp.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:1.f);
+            const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
+            const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;
+            if(p.weapon==W_RPG) {
+                audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f,cover);
+                audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f,cover);
+            } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:1.f,cover);
         }
         if(suppressed)tmp.muzzleFlash=0;
         else if(shot)tmp.muzzleFlash=.075f;
@@ -542,10 +597,17 @@ void Game::drawNetPlayers() {
         tmp.seed = (float)(p.id % 10) + 0.37f;
         tmp.passive = true;
         enemyAnimUpdate(tmp, frameTime, gameTime);          // phase follows the distance the (interpolated) remote player travelled
+        if(mountedDshk){tmp.animCrouch=1;tmp.presentation.flags=WP_CROUCH;tmp.muzzleFlash=0;tmp.operatorPitch=mountedGun->second.pitch;}
         if (tmp.animSteps != tmp.animStepsHeard) {          // remote footsteps (same sound as enemies, nearby only)
             tmp.animStepsHeard = tmp.animSteps;
-            if (p.alive && length2(tmp.pos - player.pos) < 25.0f * 25.0f)
-                audio.playAt(SND_ENEMY_STEP, tmp.pos + Vec3(0, 0.08f, 0), cameraPos(), cameraRight(), 0.2f, 0.95f + 0.1f * hashf((unsigned)(tmp.animSteps * 17 + p.id)));
+            if (p.alive && length2(tmp.pos - player.pos) < 28.0f * 28.0f) {
+                const Vec3 foot=tmp.pos+Vec3(0,.08f,0);
+                const bool crouched=(p.presentation.flags&WP_CROUCH)!=0,sprint=(p.presentation.flags&WP_SPRINT)!=0;
+                const float gain=crouched?.11f:sprint?.44f:.28f;
+                const float cover=lineOfSight(cameraPos(),tmp.pos+Vec3(0,1.2f,0))?0.f:.7f;
+                audio.playAt((SoundId)stepSoundAt(tmp.pos),foot,cameraPos(),cameraRight(),gain,
+                    .94f+.10f*hashf((unsigned)(tmp.animSteps*17+p.id)),cover);
+            }
         }
         if(gameMode==MODE_EXTRACTION&&p.id>0&&p.id<32) {
             auto& life=exLife.slots[p.id];if(!life.present)continue;

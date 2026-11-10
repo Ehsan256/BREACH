@@ -603,6 +603,36 @@ void buildSPASForend(MeshBuilder& m) {
     cylz(m, 0, -0.012f, -0.0f, -0.012f, 0.0405f, METAL * 0.8f, 22);
 }
 
+// RPG-7 tube and exposed HEAT rocket, with full gun-space action coordinates.
+void buildRpgRocket(MeshBuilder& m) {
+    const Vec3 olive(.33f,.39f,.16f);
+    exz(m,{Sec(.59f,.019f,.019f,0,.04f),Sec(.70f,.020f,.020f,0,.04f),
+           Sec(.76f,.066f,.066f,0,.04f),Sec(.81f,.074f,.074f,0,.04f),
+           Sec(.91f,.050f,.050f,0,.04f),Sec(1.025f,.008f,.008f,0,.04f)},olive,28);
+    cylz(m,0,.04f,-1.025f,-1.045f,.009f,METAL,16);
+    cylz(m,0,.04f,-.78f,-.792f,.075f,olive*.67f,28);
+}
+void buildRpg(MeshBuilder* b) {
+    auto& mt=b[VMM_METAL];auto& wood=b[VMM_TAN];auto& bk=b[VMM_BLACK];
+    const Vec3 steel(.32f,.35f,.30f), walnut(.46f,.26f,.12f);
+    cylz(mt,0,.04f,.32f,-.68f,.032f,steel,28);
+    exz(mt,{Sec(-.32f,.066f,.066f,0,.04f),Sec(-.25f,.040f,.040f,0,.04f),Sec(-.17f,.033f,.033f,0,.04f)},steel,28);
+    cylz(bk,0,.04f,.321f,.324f,.052f,BLACK*.45f,28);
+    cylz(wood,0,.04f,.08f,-.35f,.040f,walnut,24);
+    for(float z:{.075f,-.35f,-.65f})cylz(bk,0,.04f,z,z-.013f,.043f,DARK,24);
+    pil(wood,{0,-.110f,-.385f},{.042f,.150f,.064f},walnut,.009f,3.2f,RX(-.28f));
+    pil(wood,{0,-.09f,-.64f},{.040f,.13f,.05f},walnut,.009f);
+    tube(bk,{{0,-.035f,-.46f},{0,-.105f,-.46f},{0,-.105f,-.405f},{0,-.04f,-.39f}},
+         {.004f,.004f,.004f,.004f},DARK,8);
+    for(float z:{-.34f,-.65f}) {
+        pil(bk,{-.016f,.103f,z},{.009f,.065f,.014f},DARK,.001f);
+        pil(bk,{.016f,.103f,z},{.009f,.065f,.014f},DARK,.001f);
+        pil(bk,{0,.135f,z},{.040f,.008f,.014f},DARK,.001f);
+    }
+    pil(mt,{0,.118f,-.65f},{.003f,.027f,.006f},STEEL,.001f);
+    for(int i=0;i<5;i++)pil(mt,{.0405f,.04f,-.10f-i*.026f},{.001f,.004f,.018f},walnut*1.8f,.0003f);
+}
+
 // ---------------------------------------------------------------- M320 launcher (break-open barrel is vmExtra[6], hinge at z -0.52)
 void buildM320(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& TN = b[VMM_TAN]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
@@ -910,7 +940,7 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
-    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
+    if (which == W_RPG) { buildRpg(b); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarWeapon(which,b); return; }
     if (isSignatureWeapon(which)) { buildSignatureWeapon(which,b); return; }
     g_skipFist = true;
@@ -963,7 +993,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
-    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
+    if (which == W_RPG) { buildRpgRocket(m); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarAction(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureAction(m,which); return; }
     if (which == 0) {
@@ -1005,7 +1035,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
-    if (which == W_RPG) which = 6;   // RPG-7 shares the M320 launcher model
+    if (which == W_RPG) return;
     if (isWorldWarWeapon(which)) { buildWorldWarMagazine(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureMagazine(m,which); return; }
     if (which >= 5) { buildNewMag(m, which); return; }
@@ -1042,6 +1072,7 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
     for (int i = 0; i < cw * ch * 4; i++) rgba[i] = 0;
     MeshBuilder mb[VMM_COUNT];
     if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
+    if(weapon==W_RPG) buildRpgRocket(mb[VMM_METAL]);
     if(isWorldWarWeapon(weapon)) {
         buildWorldWarAction(mb[0],weapon);
         if(weapon!=W_GARAND&&weapon!=W_KAR98){

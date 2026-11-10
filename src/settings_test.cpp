@@ -32,6 +32,7 @@ int Game::runSettingsTests() {
     g_set.sens = 1.75f; g_set.invertY = true; g_set.fov = 95; g_set.master = 0.5f; g_set.sfx = 0.25f; g_set.music = 0.75f; g_set.voice = 0.1f;
     g_set.quality = 1; g_set.autoScale = false; g_set.showFps = true; g_set.chStyle = 3; g_set.chColor = 4; g_set.chSize = 1.5f;
     g_set.showDamageNumbers = false; g_set.autoReload = false; g_set.key[ACT_FORWARD] = 'U'; g_set.key[ACT_RELOAD] = 'L'; g_set.key[ACT_FIRE] = VK_MBUTTON;
+    g_set.key[ACT_PING] = VK_OEM_3; // Mouse 3 belongs to FIRE in this fixture; P belongs to companion orders.
     g_set.key[ACT_WEAPON_MENU] = 'Z'; g_set.key[ACT_OPTIC] = 'O'; g_set.primary = 7; g_set.skin = 3;
     g_set.vmPreset = 2; g_set.vmOffX = 0.05f; g_set.vmOffY = -0.04f; g_set.vmOffZ = 0.12f; g_set.vmFov = 71.0f;
     bool wrote = settingsSaveTo(tmp);
@@ -112,6 +113,12 @@ int Game::runSettingsTests() {
         report("explicit duplicate thermal bindings retain ordinary invalid-file fallback",
                uniqueKeys()&&g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_VOICE]=='K'&&g_set.key[ACT_RELOAD]=='R');
 
+        loadText("key_fire=4\nkey_back=76\n");
+        report("legacy Mouse3 combat binding survives adding squad ping",uniqueKeys()&&g_setDirty&&g_set.key[ACT_FIRE]==VK_MBUTTON&&g_set.key[ACT_BACK]=='L'&&g_set.key[ACT_PING]=='P');
+        settingsSaveTo(tmp);settingsLoadFrom(tmp);
+        report("migrated ping and legacy combat bindings persist together",uniqueKeys()&&g_set.key[ACT_FIRE]==VK_MBUTTON&&g_set.key[ACT_BACK]=='L'&&g_set.key[ACT_PING]=='P');
+        loadText("key_back=80\n");
+        report("adding companion commands preserves an older P binding and assigns the command a free key",uniqueKeys()&&g_set.key[ACT_BACK]=='P'&&g_set.key[ACT_COOP_COMMAND]!='P');
         g_set=Settings();int conflict=settingsBindKey(ACT_THERMAL,'R',false);
         const bool unchanged=g_set.key[ACT_THERMAL]=='T'&&g_set.key[ACT_RELOAD]=='R';
         int swapped=settingsBindKey(ACT_THERMAL,'R',true);settingsSaveTo(tmp);settingsLoadFrom(tmp);
@@ -380,11 +387,11 @@ int Game::runSettingsTests() {
         bool untouched = g_set.key[ACT_RELOAD] == 'R' && g_set.key[ACT_FORWARD] == 'W';
         int b2 = settingsBindKey(ACT_RELOAD, 'W', true);               // confirmed swap
         bool swapped = g_set.key[ACT_RELOAD] == 'W' && g_set.key[ACT_FORWARD] == 'R';
-        int b3 = settingsBindKey(ACT_JUMP, 'P', false);
+        int b3 = settingsBindKey(ACT_JUMP, VK_OEM_3, false);
         int b4 = settingsBindKey(ACT_JUMP, VK_ESCAPE, true);
         snprintf(buf, sizeof buf, "conflict %d, warn %d, swap %d, free %d, reserved %d", c1, b1, b2, b3, b4);
         report("C9: a used key warns first (no change), swaps only when confirmed; free keys bind, reserved are refused",
-               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == 'P' && b4 == -2, buf);
+               c1 == ACT_FORWARD && b1 == ACT_FORWARD && untouched && b2 == ACT_FORWARD && swapped && b3 == -1 && g_set.key[ACT_JUMP] == VK_OEM_3 && b4 == -2, buf);
         g_set = Settings();
         // through the real menu: first press warns, the same key again confirms (RID_KEY0 = 100 in menu.cpp). The menu saves breach.cfg: back it up and restore.
         std::string cfgBackup;

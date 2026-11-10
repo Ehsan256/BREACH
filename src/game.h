@@ -17,6 +17,9 @@
 #include "throwing_knife.h"
 #include "pvp_postmatch.h"
 #include "upgrade.h"
+#include "pve_balance.h"
+#include "run_progress.h"
+#include "player_recovery.h"
 #include "traversal.h"
 #include "lobby.h"
 #include "progression.h"
@@ -37,6 +40,8 @@
 #include "anti_air.h"
 #include "wooden_palace.h"
 #include "palace_hazards.h"
+#include "wave_support.h"
+#include "coop_tactics.h"
 #include "palace_structure.h"
 #include "combat_reactions.h"
 #include "hunt.h"
@@ -45,6 +50,8 @@
 #include "weapon_handling.h"
 #include "train_layout.h"
 #include "train_game.h"
+#include "squad_support.h"
+#include "sentry_render.h"
 
 #include <windows.h>
 #include <string>
@@ -274,6 +281,7 @@ struct Enemy {
     int faceId = 0;
     int operatorWeapon = -1;      // replicated held weapon; only operators use this
     int pvpBotId=0,pvpBotLife=0;
+    int coopBotId=0; // friendly Zombie companion; never a hostile or PvP participant
     WeaponPresentation presentation;
     float operatorPitch=0;
     float rescuePose=0, rescueHelp=0; // Blackwater local articulated recovery / helping blend
@@ -564,6 +572,8 @@ class Game {
     friend struct ArmoryPreviewAccess;
     friend struct ArmoryNetAccess;
     friend int runArmoryGameTests(Game&);
+    friend int runSquadSupportTests(Game&);
+    friend int runSentryTests(Game&);
     friend int runArmoryNetTests(Game&);
     friend int runArmoryPreviewTests(Game&);
     friend int runArmoryIntegrationTests(Game&);
@@ -871,7 +881,57 @@ private:
     void deploy();
     void respawnPlayer();
     void startWave();
+    void zombieCompanionSpawn(const matchset::BotSlot& slot);
+    void zombieCompanionThink(Enemy& e,float dt);
+    bool zombieCompanionHit(int id,float damage);
+    void zombieTargetDamage(Enemy& attacker,bool local,float damage);
+    void zombieDirectorStart();
+    void zombieDirectorUpdate(float dt);
+    void zombieDirectorReward();
+    void zombieDirectorHud(const Mat4& vp);
+    void waveSupportReset();
+    bool waveSupportActive() const;
+    void coopTacticsReset();
+    void coopTacticsUpdate(float dt);
+    void coopTacticsInput();
+    bool coopTacticsRequest(int player,const std::string& line);
+    void coopTacticsSend(int action,const Vec3& point,int target=0,float yaw=0);
+    void coopTacticsSync(bool reliable);
+    std::string coopTacticsEncode() const;
+    bool coopTacticsDecode(const std::string& line,bool trustedRestore=false);
+    bool coopBuildBlocked(const Vec3& pos,float radius,float height,float step) const;
+    Vec3 coopBuildDelta(const Vec3& pos,const Vec3& delta,float radius,float height,float step) const;
+    int coopBuildRay(const Vec3& origin,const Vec3& direction,float limit,float& hit) const;
+    void coopBuildNav(std::vector<AABB>& boxes) const;
+    void coopBuildShoot(int id,const Vec3& direction);
+    void coopTacticsDrawWorld();
+    void coopTacticsHud(const Mat4& vp);
+    float coopBossDamage(Enemy& enemy,float damage,bool head);
+    bool coopBossThink(Enemy& enemy,float dt);
+    void coopBossSource(Enemy& enemy);
+    void waveSupportStart();
+    void waveSupportUpdate(float dt);
+    void waveSupportInput();
+    void waveSupportNet();
+    void waveSupportSync(bool reliable);
+    std::string waveSupportEncode() const;
+    bool waveSupportRestore(const std::string& line);
+    bool waveSupportLine(const std::string& line);
+    bool waveSupportBuy(int player,int epoch,int life,int sequence,int action);
+    void waveSupportGrant();
+    void waveSupportDrawWorld();
+    void waveSupportHud(const Mat4& vp);
+    float waveEncounterFog() const;
+    float waveEncounterLight() const;
+    void waveEncounterSpawn(Enemy& enemy);
     void update(float dt);
+    bool hostHandoffSafe() const;
+    bool hostHandoffReady();
+    bool hostHandoffBegin(int candidate=0);
+    bool hostHandoffTick();
+    std::string hostHandoffEncode() const;
+    bool hostHandoffValidate(const std::string& payload);
+    void hostHandoffAdopt(const std::string& payload);
     void updateMenu(float dt);
     void updatePause(float dt);
     void drawPause();
@@ -997,7 +1057,15 @@ private:
     void pvpTickVitals(float dt);
     void pvpApplyVitals(float health,float armor,bool feedback,const Vec3& source);
     // DShK 38 emplacement gadget (dshk.cpp): the player is pinned behind a dropped gun for a fixed time.
-    struct DshkState { bool on=false; float t=0, yaw=0, flash=0, kick=0; Vec3 pos; int charges=0; } dshk;
+    struct DshkState {
+        bool on=false,deployed=false,overheated=false,pending=false;
+        float t=0,yaw=0,aimYaw=0,pitch=0,flash=0,kick=0,health=360,heat=0,fireCd=0;
+        Vec3 pos,anchor;
+        int charges=0,ammo=150,life=0,request=0,sequence=0;
+    } dshk;
+    std::map<int,DshkState> dshkRemotes;
+    int dshkEpoch=0,dshkSequence=0,dshkRequest=0,dshkMatchEpoch=-1,dshkRayIgnore=0;
+    float dshkSync=0;
     bool dshkAvailable() const;               // solo / co-op only: PvP validates hits against the shooter's own weapon
     void dshkReset();                         // new run / respawn: dismount and refill charges
     bool dshkDeploy();                        // G with the DSHK gadget selected
@@ -1005,6 +1073,19 @@ private:
     bool dshkTick(float dt);                  // owns the weapon slot while mounted; true = skip normal weapon handling
     void dshkClampLook();                     // traverse / elevation limits (updatePlayer)
     void dshkDraw();                          // world pass: tripod, receiver, barrel, ammo box
+    void dshkNetPump();
+    void dshkShot();
+    void dshkRemoteFire(int owner,DshkState& gun);
+    bool dshkPlace(DshkState& gun,const Vec3& anchor,float yaw);
+    void dshkDrawHud();
+    float dshkRay(const Vec3& origin,const Vec3& direction,float maxT,int& owner) const;
+    bool dshkDamage(int owner,float damage,int attacker);
+    void dshkBlast(const Vec3& at,float radius,float damage,int attacker);
+    void dshkAdoptHost();
+    void dshkHostChanged();
+    std::string dshkCheckpointEncode() const;
+    bool dshkCheckpointRestore(const std::string& data);
+    float dshkDamageMul() const;
     bool pvpPickupVitals(int id,int type,float armor);
     void pvpWorldRequests();
     int sentryCharges=0;                      // GT_SENTRY gadget: refilled to SENTRY_GADGET_CHARGES on every PvP spawn
@@ -1039,6 +1120,8 @@ private:
     void netMatchClient();
     void netPushLocal();
     void netHandleEvents();
+    void netReconnectApply();
+    friend int runReconnectTests(Game&);
     void netSendBots();
     void netPickupHost();                 // game_net.cpp: host side of the synced armor / health / ammo pickups
     void netPickupClient();
@@ -1078,8 +1161,10 @@ private:
     bool msRemoveBot(int id);
     int  msRemoveAllBots();
     int  msBalanceBots();                   // moves bots until the teams differ by <= 1; returns how many moved
+    int  msReserveHumanSlots();             // host removes newest bots when incoming humans need their slots
     bool msSetBotTeam(int id,int team);
     bool msSwitchLocalTeam();
+    bool msSwitchPlayerTeam(int id,int team); // authority validates live LAN team changes and owns spawn grants
     void msApplyDraft();
     void msResetDraft();
     void msScopeReset();                    // new match from the main menu: forget the previous match's settings and bot roster
@@ -1134,7 +1219,7 @@ private:
     int gunScoreCarry = 0;                                              // score banked from earlier lives of this run (milestones count the run total)
     bool keepGunTier = false;                                           // set by the death -> redeploy path so resetGame keeps the earned gun tier
     bool waveScaling = true;                                            // zombie damage +5 % per wave and gun damage tracking the enemy HP curve (zbal::gunWaveScale; tests switch it off to check the base numbers)
-    float zombieDmgMul() const;                                         // difficulty damage x 1.05^(wave-1): zombie hits grow 5 % per wave (zombie mode)
+    float zombieDmgMul() const;                                         // bounded late-wave damage and frozen squad pressure
     float gunDamageMul() const;                                         // Phase 7: wave scale x score tiers (+5 % each, zbal::tierScore) x difficulty x shop level
     float powerupDamageMul() const;                                     // Phase 7: 2x damage power-up
     void spawnEnemy();
@@ -1355,6 +1440,25 @@ private:
         return alt && k == settingsDefaultKey(a) && pressed[alt];
     }
     void drawMinimap();
+    SentryRuntime sentryRuntime;
+    void sentryDraw(const ModeSentry&,float clock);
+    void sentryUpdate(float dt);
+    int sentryRay(const Vec3& origin,const Vec3& direction,float maximum,float& hit) const;
+    bool sentrySubmit(int target,int weapon,int kind,int pellet,int request,const Vec3& origin,const Vec3& direction);
+    bool sentryShot(int owner,int epoch,int life,int request,int target,int weapon,int kind,int pellet,const Vec3& origin,const Vec3& direction);
+    void sentryNetPump();
+    bool sentryApply(int target,float damage,int attacker);
+    bool sentryDeploy(int owner,int epoch,int life,int request,const Vec3& pos,float yaw);
+    void sentryBlast(const Vec3& pos,float radius,float damage,int owner);
+    squad::State squadState;
+    void squadReset();
+    void squadUpdate(float dt);
+    void squadNetPump();
+    bool squadInput(int sender,const std::string&);
+    bool squadEnabled() const;
+    bool squadFriendly(int id) const;
+    void squadDraw(const Mat4& vp);
+    void squadMinimap(float x,float y,float size,float span,float originX,float originZ,float padX,float padZ);
     void drawCompass();
     void projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bool& visible) const;
 
@@ -1535,8 +1639,33 @@ private:
     int   opticNow() const;               // effective optic of the current gun
 
     int wave = 0, toSpawn = 0, score = 0, kills = 0, headshots = 0;
+    pve::State pveBalance;
+    RunProgress runProgress;
+    bool runCheckpointSafe() const;
+    bool runCheckpointSave(const std::string& path="");
+    bool runCheckpointLoad(const std::string& path="");
+    bool runCheckpointAvailable();
+    void runProgressTick(float dt);
+    void runRecapClear();
+    void runRecapStart();
+    PlayerRecovery playerRecovery;
+    friend struct RecoveryRules;
+    void playerRecoveryUpdate(float dt);
+    void playerRecoveryNetPump();
+    bool playerRecoveryTry(int id,Vec3& pos,float height);
+    bool pveAdaptiveOn() const;
+    void pveWaveStart();
+    void pveUpdate(float dt);
+    void pveNetPump();
+    float pveHealthMul(bool boss=false) const;
+    float pveDamageMul() const;
     float spawnTimer = 0, bannerTimer = 0, waveClearTimer = 0;
     bool waveClear = false;
+    int zombieEvent=0, zombieEventWave=0, zombieRewardWave=0;
+    float zombieEventProgress=0, zombieEventTime=0;
+    Vec3 zombieEventPos;
+    WaveSupportState waveSupport;
+    tactics::State coopTactics;
 
     int gameMode = MODE_SURVIVAL;
     int difficulty = DIFF_REGULAR;

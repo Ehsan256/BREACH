@@ -21,7 +21,7 @@ struct ExLifeState {
     ExLifeRules rules;
     std::array<int,4> medicine{{2,2,2,2}};
     double clock=0;
-    int sequence=0, medSeen=0, request=0, joined=-1;
+    int sequence=0, medSeen=0, request=0, joined=-1, appliedLife=0;
     float sync=0, input=0, heartbeat=0;
     bool dirty=true;
 };

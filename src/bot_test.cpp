@@ -202,7 +202,12 @@ int runBotTests(Game& g) {
         snprintf(nm, sizeof nm, "m%d pvp: TDM starts", m); report(nm, started, "");
         if (!started) continue;
         int me = g.pvpLocalId();
-        for (int i = 0; i < 5; i++) g.pvpm.addPlayer(100 + i, -1, "BOT" + std::to_string(i));
+        g.botRoster.clear();
+        for (int i = 0; i < 5; i++) {
+            const int id=matchset::BOT_ID_BASE+i;
+            auto& participant=g.pvpm.addPlayer(id,-1,"BOT"+std::to_string(i));
+            g.botRoster.push_back({id,participant.team,matchset::SKILL_NORMAL});
+        }
         unsigned rng = 12345u + m; auto rnd = [&]() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) & 0xFFFF; };
         float t = 0, hitT = 0; int kills = 0, respawns = 0; bool nan = false;
         int limit = r->scoreLimit[PVP_TDM] > 0 ? r->scoreLimit[PVP_TDM] : 50;

@@ -11,6 +11,9 @@ struct WeaponDef;
 namespace prog { struct Profile; struct Class; }
 
 namespace armory {
+// Assigning an occupied weapon swaps slots, keeping number keys unambiguous.
+bool assignWeaponKey(std::array<int,10>& keys, int slot, int weapon);
+void normalizeWeaponKeys(std::array<int,10>& keys);
 constexpr int WEAPON_CAP = 32, INITIAL_LOADOUTS = 3, MAX_LOADOUTS = 12, STICKER_COUNT = 8;
 enum Slot { OPTIC, MUZZLE, BARREL, UNDERBARREL, MAGAZINE, STOCK, AMMUNITION, SLOT_COUNT };
 // Persisted IDs: never reorder. Zero means the weapon's stock part in every slot.
@@ -39,6 +42,7 @@ struct Loadout {
     std::string name = "LOADOUT";
     WeaponConfig build[2];
     int melee = 0, grenade = 0, perk = 0;
+    std::array<int, 3> gadgets{{0, 1, 2}}; // Stable GrenadeType IDs, never mode-pool indices.
     Loadout() { build[1].weapon = 1; }
 };
 struct Inventory {
@@ -83,6 +87,7 @@ bool grantSticker(Inventory&, int sticker);
 void refreshUnlocks(prog::Profile&); // additive XP/level grants, never revokes ownership
 int normalize(WeaponConfig&, const Inventory* inventory = nullptr, ValidationMode mode = COMPATIBILITY_ONLY);
 int normalize(Loadout&, const prog::Profile&, ValidationMode mode = OWNED);
+int normalizeGadgets(std::array<int, 3>&);
 void sanitize(prog::Profile&);
 EffectiveStats resolve(const WeaponConfig&); // compatibility-only; cosmetics never affect stats
 WeaponDef resolveWeapon(const WeaponConfig&); // copy of WEAPONS with effective scalar balance

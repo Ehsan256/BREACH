@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <set>
+int menuArtworkMap(int row,int current);
 
 int Game::runMenuTests() {
     auto fixture=std::make_unique<Game>(); Game& t=*fixture;
@@ -11,6 +12,18 @@ int Game::runMenuTests() {
     Settings saved=g_set; bool dirty=g_setDirty; g_setDirty=false;
     int pass=0,fail=0;
     auto check=[&](const char* name,bool ok) { logLine("[menutest] %s %s",ok?"PASS":"FAIL",name); ok?++pass:++fail; };
+    {
+        std::set<int> competitiveArt;bool stable=true;
+        for(int mode=0;mode<PVP_COUNT;mode++) {
+            const int art=menuArtworkMap(500+mode,0);
+            competitiveArt.insert(art);
+            stable&=art>=0&&art<mapDefCount()&&art==menuArtworkMap(500+mode,mapDefCount()-1);
+        }
+        check("Mode cards and previews share stable distinct representative battlefields",stable&&competitiveArt.size()>=10);
+        bool mapArt=true;for(int map=0;map<mapDefCount();map++)mapArt&=menuArtworkMap(RID_MAP0+map,0)==map;
+        check("Map card and highlighted preview use the exact selected battlefield",mapArt);
+        check("Practice preview matches its desert card rather than the current match",menuArtworkMap(RID_MODE0+MODE_PRACTICE,0)==2&&menuArtworkMap(RID_MODE0+MODE_PRACTICE,3)==2);
+    }
     auto reset=[&](int page) {
         t.mu=MenuUi(); t.msUi=MatchUi(); t.mu.page=page; t.state=ST_MENU; t.clicked=false;
         t.net.leave(); t.netChoice=0; t.gameMode=MODE_SURVIVAL; t.mapIndex=0;
@@ -151,10 +164,15 @@ int Game::runMenuTests() {
     }
     check("Every menu control fits at five supported aspect ratios and sizes",bounds);
     check("Every control becomes visible and mouse-reachable through focus scrolling",reachable);
-    reset(PG_MAIN); t.state=ST_PAUSE; t.mu.row=3; key(VK_RETURN); key(VK_ESCAPE);
-    check("Pause settings return to Settings without resuming",t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==3);
-    t.mu.row=4; key(VK_RETURN); key(VK_ESCAPE);
-    check("Leaving a match defaults to cancellation and restores focus",t.state==ST_PAUSE && !t.mu.confirm && t.mu.row==4);
+    reset(PG_MAIN); t.state=ST_PAUSE; select(RID_SETTINGS); const int pauseSettingsRow=t.mu.row; key(VK_RETURN);
+    const bool openedPauseSettings=t.mu.pausePage==1; key(VK_ESCAPE);
+    check("Pause settings return to Settings without resuming",openedPauseSettings && t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==pauseSettingsRow && rows()[t.mu.row].id==RID_SETTINGS);
+    select(RID_ARSENAL); const int pauseArmoryRow=t.mu.row; key(VK_RETURN);
+    const bool openedPauseArmory=t.mu.pausePage==2; t.armoryBack();
+    check("Pause Armory returns to its original action after optional checkpoint rows",openedPauseArmory && t.state==ST_PAUSE && t.mu.pausePage==0 && t.mu.row==pauseArmoryRow && rows()[t.mu.row].id==RID_ARSENAL);
+    select(RID_TOMENU); const int leaveRow=t.mu.row; key(VK_RETURN);
+    const bool cancelDefault=t.mu.confirm==RID_TOMENU && rows()[t.mu.row].id==RID_CONFIRM_NO; key(VK_ESCAPE);
+    check("Leaving a match defaults to cancellation and restores focus",cancelDefault && t.state==ST_PAUSE && !t.mu.confirm && t.mu.row==leaveRow && rows()[t.mu.row].id==RID_TOMENU);
     t.lobby.close(); t.net.leave(); g_set=saved; g_setDirty=dirty;
     logLine("[menutest] %d passed, %d failed",pass,fail); return fail;
 }

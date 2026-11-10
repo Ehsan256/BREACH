@@ -41,6 +41,28 @@ int runExtractionTests(Game& g) {
     injured=initial;exLifeTick(injured,lifeRules,19,19,-1);
     for(int i=1;i<=80;i++)exLifeTick(injured,lifeRules,19+i*.05,.05f,2);
     check("late continuous rescue completes after the original deadline",injured.status==XL_ACTIVE&&injured.health==lifeRules.reviveHealth);
+    {
+        auto revivedFixture=std::make_unique<Game>();Game& revived=*revivedFixture;
+        revived.mute=true;revived.gameMode=MODE_EXTRACTION;revived.state=ST_DEAD;revived.ex.reset(500);revived.exReceived=true;
+        revived.colliders.clear();revived.ramps.clear();revived.buildCollisionGrid();revived.extractionLifeReset();
+        auto& self=revived.exLife.slots[1];self.present=true;self.life=2;self.status=XL_ACTIVE;
+        self.health=40;self.armor=0;self.recovery=1.1f;self.pos={0,0,0};revived.exLife.appliedLife=1;
+        revived.player.rootT=9;revived.player.mantleT=.4f;revived.player.launch.active=true;
+        revived.wpnMenuOpen=revived.wpnMenuSticky=revived.upg.open=revived.cooking=true;
+        revived.weapons[0].mag=3;revived.weapons[0].reserve=5;revived.curWeapon=0;
+        revived.extractionLifeApply();
+        check("a new rescue life clears dead menus, launch and mantle without issuing ammunition",revived.state==ST_PLAY&&!revived.wpnMenuOpen&&!revived.upg.open&&!revived.cooking&&!revived.player.launch.active&&revived.player.mantleT==0&&revived.weapons[0].mag==3&&revived.weapons[0].reserve==5);
+        const Vec3 before=revived.player.pos;
+        revived.keys[g_set.key[ACT_FORWARD]]=true;
+        for(int frame=0;frame<30;frame++){revived.extractionLifeUpdate(.1f);revived.updatePlayer(.1f);}
+        revived.keys[g_set.key[ACT_FORWARD]]=false;
+        check("rescue recovery expires and restores real movement rather than permanently rooting the operator",self.recovery==0&&revived.player.rootT==0&&length(revived.player.pos-before)>.4f&&revived.state==ST_PLAY);
+        revived.weapons[0].switchTimer=revived.weapons[0].cooldown=0;revived.player.sprinting=false;
+        revived.tryFire();
+        check("a recovered operator can fire its preserved loaded weapon",revived.weapons[0].mag==2&&revived.weapons[0].reserve==5);
+        revived.extractionLifeLine("XV 500 100 1 1 1 0 0 10 0 -1 0 0 2 0 0 0 0 0 0 0");
+        check("a newer packet cannot regress the operator to an earlier dead life",self.life==2&&self.status==XL_ACTIVE&&revived.state==ST_PLAY);
+    }
     ExAmmoAccount account;exAmmoIssue(account,0,10);
     check("issue loadout contains only primary, sidearm and a small signature allocation",account.total[0]==90&&account.total[1]==45&&account.total[10]==12&&account.total[3]==0&&account.total[6]==0);
     auto totals=account.total;totals[0]-=30;
@@ -582,6 +604,14 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<140;i++){g.updateRevive(.05f);tick();}
     check("existing teammate revive restores the remote operator",c.player.health>0&&c.state==ST_PLAY);
     check("co-op revive preserves scarce ammunition",c.weapons[0].mag==3&&c.weapons[0].reserve==5);
+    g.keys['F']=false;g.enemies.clear();g.exHazards.clear();g.exSpawnT=999;g.exBudget=0;
+    c.clearGameplayInput();const Vec3 recoveredAt=c.player.pos;
+    c.inputKey(g_set.key[ACT_FORWARD],true,false);
+    for(int frame=0;frame<45;frame++)playTick();
+    c.inputKey(g_set.key[ACT_FORWARD],false,false);c.pressed[g_set.key[ACT_FORWARD]]=false;
+    check("a remotely revived operator moves again through the complete game loop",c.state==ST_PLAY&&c.exLife.slots[cid].recovery==0&&c.player.rootT==0&&length(c.player.pos-recoveredAt)>.4f);
+    c.curWeapon=0;c.weapons[0].switchTimer=c.weapons[0].cooldown=0;c.player.sprinting=false;const int recoveredRounds=c.weapons[0].mag;
+    c.tryFire();check("a remotely revived operator can shoot after recovery",recoveredRounds>0&&c.weapons[0].mag==recoveredRounds-1);
     float revivedHp=c.player.health;
     c.net.sendModeInput("MI D "+std::to_string(g.ex.epoch)+" 1 999999 1000");for(int i=0;i<15;i++)tick();
     check("stale damage from an earlier life cannot re-down a revived client",c.player.health==revivedHp&&g.exLife.slots[cid].status==XL_ACTIVE);
@@ -644,6 +674,15 @@ int runExtractionNetTests(Game& g) {
     for(int i=0;i<80;i++)tick();check("simultaneous downings retain the full rescue window",!g.ex.result&&g.exLife.slots[hid].status==XL_DOWN&&g.exLife.slots[cid].status==XL_DOWN);
     for(int i=0;i<345;i++)tick();check("all eliminated operators produce one shared team defeat",g.ex.result==2&&c.ex.result==2&&g.ex.reason==1&&c.ex.reason==1);
     restart();
+    g.exLife.slots[cid].health=57;g.exLife.slots[cid].shield=0;g.exLife.slots[cid].quiet=0;g.exLife.slots[cid].kits=1;g.exLife.dirty=true;
+    for(int i=0;i<10;i++)tick();
+    c.weapons[0].mag=3;c.weapons[0].reserve=5;
+    const int reconnectEpoch=g.ex.epoch,reconnectLife=g.exLife.slots[cid].life;
+    auto* reconnectBody=g.net.findById(cid);reconnectBody->disconnected=true;reconnectBody->lastHeard-=3.f;
+    check("Extraction transport can reconnect in place without a fresh deployment",c.net.reconnectTransport());c.net.m_reconnectNext=0;
+    for(int i=0;i<80;i++)tick();
+    check("short grace keeps Extraction identity campaign and carried equipment",c.net.status()==NET_READY&&c.net.myId()==cid&&g.ex.epoch==reconnectEpoch&&c.ex.epoch==reconnectEpoch&&g.exLife.slots[cid].life==reconnectLife&&
+        g.exLife.slots[cid].status==XL_ACTIVE&&c.state==ST_PLAY&&c.player.health==57&&c.weapons[0].mag==3&&c.weapons[0].reserve==5&&c.exLife.slots[cid].kits==1);
     g.extractionLifeDamage(cid,1000,c.player.pos);for(int i=0;i<10;i++)tick();
     g.keys['F']=false;c.net.leave();for(int i=0;i<30;i++){g.net.update(0);g.extractionUpdate(.05f);Sleep(2);}
     check("downed disconnect updates participant count and clears revive markers",g.ex.participants==1&&!g.exLife.slots[cid].present&&!g.revive[cid].downed);
@@ -658,7 +697,9 @@ int runExtractionNetTests(Game& g) {
     int previous=g.ex.epoch;g.extractionStart();g.player.pos={0,0,25};
     for(int i=0;i<25;i++)tick();
     check("host restart resets the client after failure",g.ex.epoch>previous&&c.ex.epoch==g.ex.epoch&&!c.ex.result&&c.state==ST_PLAY);
-    g.net.leave();pump(8500);c.extractionUpdate(.05f);
+    g.net.leave();c.net.update(0);c.net.m_lastHost-=8.1f;c.net.update(0);c.extractionUpdate(.05f);
+    check("temporary host loss preserves mission while reconnect grace remains",c.net.status()==NET_LOST&&!c.ex.result);
+    c.net.m_reconnectStarted-=20.1f;c.net.update(0);c.extractionUpdate(.05f);
     check("host loss ends the client mission explicitly",c.ex.result==2&&c.ex.reason==3);
     c.net.leave();g.keys['E']=false;g.resetGame();g.ex=ExtractionState();g.gameMode=MODE_SURVIVAL;
     check("emergency supplies replicate and claim atomically under packet loss",runExtractionSupplyNetTests(g)==0);

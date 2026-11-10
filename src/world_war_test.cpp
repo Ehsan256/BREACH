@@ -99,7 +99,9 @@ int runWorldWarTests(Game& g){
         for(int i=0;i<3;i++)g.pvpDamage(id,30,48,false,g.player.pos,worldWarWeapon(t,0));
         ck("period weapon kill adds exactly one team score",!g.pvpm.find(30)->alive&&g.pvpm.teamScore[t]==1&&g.pvpm.find(id)->kills==1);
         g.pvpm.tick(1.99f,{});ck("respawn waits two seconds",!g.pvpm.find(30)->alive);
-        g.pvpm.tick(.02f,{});ck("respawn restores opponent health",g.pvpm.find(30)->alive&&g.pvpm.find(30)->health==100);
+        g.pvpm.tick(.02f,{});ck("opponent waits for its manual respawn request",!g.pvpm.find(30)->alive);
+        g.pvpm.find(30)->respawnRequested=true;g.pvpm.tick(.01f,{});
+        ck("requested respawn restores opponent health",g.pvpm.find(30)->alive&&g.pvpm.find(30)->health==100);
         g.pvpm.teamScore[t]=74;g.pvpm.find(30)->protectUntil=0;g.pvpDamage(id,30,120,false,g.player.pos,worldWarWeapon(t,0));
         ck("75th team kill ends match with faction winner",g.pvpm.over&&g.pvpm.winnerTeam==t&&g.pvpm.summary().headline==std::string(t?"AXIS":"ALLIES")+" WINS");
         g.pvpStart(PVP_WW2);ck("new round resets kills and team totals",!g.pvpm.over&&g.pvpm.find(id)->kills==0&&g.pvpm.teamScore[0]==0&&g.pvpm.teamScore[1]==0);
@@ -126,6 +128,11 @@ int runWorldWarNetTests(Game&){
     auto step=[&](float dt){for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}Sleep(2);};
     auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
     auto advance=[&](float s){for(int i=0;i<(int)std::ceil(s/.02f);i++)step(.02f);drain(100);};
+    auto requestRespawns=[&](){
+        for(auto* g:{&h,&c})if(g->state==ST_DEAD)g->inputKey(VK_SPACE,true,false);
+        step(.02f);
+        for(auto* g:{&h,&c}){g->inputKey(VK_SPACE,false,false);g->pressed[VK_SPACE]=false;}
+    };
     drain(700);ck("client adopts WWII and Axis loadout",c.worldWarOn()&&c.curWeapon==W_KAR98&&h.curWeapon==W_GARAND&&c.pvpAppliedLife>0);
     if(!c.worldWarOn()){cleanup();return fail;}
     Vec3 lane;bool found=false;
@@ -137,9 +144,9 @@ int runWorldWarNetTests(Game&){
     for(auto* g:{&h,&c}){g->player.vel={};g->netPushLocal();}drain(180);
     float hp=h.player.health;c.net.hitPlayer(hid,20,false,false,W_GARAND);drain(180);c.net.hitPlayer(hid,20,false,false,0);drain(180);
     ck("host rejects wrong-faction and modern weapon reports over UDP",h.player.health==hp&&c.pvpm.find(hid)->health==hp);
-    for(int w=W_GARAND;w<WEAPON_COUNT;w++){
+    for(int w=W_GARAND;w<=W_P38;w++){
         Game& shooter=w<W_KAR98?h:c;Game& victim=w<W_KAR98?c:h;
-        advance(4.2f);shooter.player.pos=lane;victim.player.pos=lane+Vec3(0,0,-6);
+        requestRespawns();advance(4.2f);shooter.player.pos=lane;victim.player.pos=lane+Vec3(0,0,-6);
         shooter.player.yaw=0;shooter.player.pitch=.035f;victim.player.yaw=PI;victim.player.pitch=0;
         for(auto* g:{&h,&c}){g->clearGameplayInput();g->player.vel={};g->netPushLocal();}drain(180);
         shooter.switchWeapon(w);advance(.45f);shooter.netPushLocal();drain(140);
@@ -153,8 +160,9 @@ int runWorldWarNetTests(Game&){
         }
         ck(std::string("real shots kill and credit both peers: ")+WEAPONS[w].name,h.pvpm.find(sid)->kills==before+1&&c.pvpm.find(sid)->kills==before+1&&!h.pvpm.find(vid)->alive&&victim.player.health==0);
         ck(std::string("death delay and remote weapon identity: ")+WEAPONS[w].name,victim.state==ST_DEAD&&h.net.findById(sid)->weapon==w&&c.net.findById(sid)->weapon==w);
+        if(w==W_GARAND){advance(2.2f);ck("WWII waits for a manual respawn request after the cooldown",victim.state==ST_DEAD);}
     }
-    advance(4.2f);ck("respawns restore each faction's original loadout",h.curWeapon==W_GARAND&&c.curWeapon>=W_KAR98&&c.curWeapon<=W_P38&&h.weapons[W_GARAND].mag==8&&!h.grenadeCount(GT_DRONE)&&!c.grenadeCount(GT_DRONE));
+    requestRespawns();advance(4.2f);ck("manual respawns restore each faction's original loadout",h.curWeapon==W_GARAND&&c.curWeapon>=W_KAR98&&c.curWeapon<=W_P38&&h.weapons[W_GARAND].mag==8&&!h.grenadeCount(GT_DRONE)&&!c.grenadeCount(GT_DRONE));
     int epoch=h.pvpm.epoch;h.pvpStart(PVP_WW2);drain(500);
     ck("LAN rematch resets both teams and kills",c.pvpm.epoch==h.pvpm.epoch&&h.pvpm.epoch>epoch&&h.pvpm.teamScore[0]==0&&c.pvpm.teamScore[1]==0&&c.pvpm.find(cid)->kills==0);
     h.pvpStart(PVP_TDM);drain(500);ck("LAN can return to normal PvP without WWII loadout leaking",!c.worldWarOn()&&c.curWeapon<MODERN_WEAPON_COUNT&&h.curWeapon<MODERN_WEAPON_COUNT&&c.pvpDroneCharges==3);

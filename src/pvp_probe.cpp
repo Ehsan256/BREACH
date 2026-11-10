@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <memory>
+#include <sstream>
 #include <string>
 
 void pvpNativeProbe(Game& game,float dt) {
@@ -13,6 +14,31 @@ void pvpNativeProbe(Game& game,float dt) {
     if(owner&&owner!=&game)return;
     const char* request=std::getenv("MW4_PVP_PROBE");
     if(!request||!*request||!game.demo||game.shotPath.empty())return;
+    if(std::string(request).rfind("dshk-",0)==0) {
+        owner=&game;static bool placed=false,reported=false;static Vec3 observer;static float observerYaw=0,observerPitch=0;
+        const std::string scene=request;
+        if(!placed&&game.frameNo>=2) {
+            game.pvpStop();game.net.leave();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.hostilesEnabled=false;game.enemies.clear();game.clearGameplayInput();game.state=ST_PLAY;game.player.health=100;game.player.onGround=true;game.player.yaw=game.player.pitch=0;game.dshkReset();
+            bool available=false;
+            for(int z=int(game.bounds.minZ)+4;z<int(game.bounds.maxZ)-4&&!available;z+=3)for(int x=int(game.bounds.minX)+4;x<int(game.bounds.maxX)-4&&!available;x+=3) {
+                Vec3 at(float(x),0,float(z));at.y=game.groundHeightAt(at.x,at.z,.4f,3,.5f);
+                if(game.circleBlocked(at.x,at.z,at.y,.36f,1.8f,.3f))continue;
+                game.player.pos=at;available=game.dshkDeploy();
+            }
+            if(!available){logLine("[dshk-probe] no valid deployment surface");return;}
+            placed=true;game.deployFade=0;
+            if(scene=="dshk-side") {
+                game.dshkDismount(false);observer=game.dshk.pos+Vec3(2.5f,0,2.2f);observer.y=game.groundHeightAt(observer.x,observer.z,.3f,game.dshk.pos.y+.3f,.6f);
+                const Vec3 direction=normalize(game.dshk.pos+Vec3(0,.9f,-.45f)-(observer+Vec3(0,1.7f,0)));observerYaw=std::atan2(-direction.x,-direction.z);observerPitch=std::asin(direction.y);
+            }
+        }
+        if(placed) {
+            game.mouseDown[0]=scene=="dshk-hot";game.mouseDown[1]=scene=="dshk-view";
+            if(scene=="dshk-side"){game.player.pos=observer;game.player.yaw=observerYaw;game.player.pitch=observerPitch;game.player.vel={};}
+            if(!reported&&game.frameNo>=game.shotFrame-1){reported=true;logLine("[dshk-probe] mode=%s capture=%d mounted=%d ammo=%d hp=%.1f heat=%.3f overheated=%d rounds=%d",scene.c_str(),game.dshk.deployed?1:0,game.dshk.on?1:0,game.dshk.ammo,game.dshk.health,game.dshk.heat,game.dshk.overheated?1:0,game.hfx.stats.shotsFired);}
+        }
+        return;
+    }
     if(std::string(request).rfind("evo-",0)==0) {
         owner=&game;
         static bool initialized=false,reported=false;
@@ -225,6 +251,17 @@ void pvpNativeProbe(Game& game,float dt) {
         game.player.pos=localPos;peer->player.pos=remotePos;
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
         game.player.vel=peer->player.vel={};
+        if(std::getenv("MW4_PROBE_COSMETIC")) {
+            // Render-only fixture: use the same configured state as an Armory
+            // spawn, without altering the saved profile or unlock inventory.
+            auto& w=game.weapons[game.curWeapon];
+            w.configuration=armory::WeaponConfig();w.configuration.weapon=game.curWeapon;
+            w.configuration.skin=8;w.configuration.charm=3;w.configuration.stickers[0]=2;
+            w.configuration.attachments[armory::OPTIC]=armory::RED_DOT;
+            w.configuration.attachments[armory::MUZZLE]=armory::SUPPRESSOR;
+            w.configuration.attachments[armory::UNDERBARREL]=armory::FOREGRIP;
+            armory::normalize(w.configuration);w.armoryConfigured=true;
+        }
         if(helper){helper->player.pos=helperPos;helper->player.pitch=0;helper->player.vel={};}
         logLine("[pvp-probe] real opponent ready id=%d team=%d",peer->net.myId(),peer->net.myTeam());
     }
@@ -320,6 +357,50 @@ void pvpNativeProbe(Game& game,float dt) {
         return;
     }
     if(helper) {
+        const char* squadScene=std::getenv("MW4_SQUAD_PROBE");
+        if(squadScene&&*squadScene&&!game.shotPath.empty()) {
+            // Opt-in screenshot fixture on the already-authenticated UDP helper.
+            // Enemy/ammo/supply markers still pass through the client's real MI
+            // request and the ordinary host validation; no markers are inserted.
+            static bool squadSent=false,squadReported=false;
+            const std::string scene=squadScene;const int id=helper->net.myId();
+            const bool help=scene=="help",ammo=scene=="ammo",supply=scene=="supply",objective=scene=="objective";
+            const int expected=help?squad::HELP:ammo?squad::AMMO:supply?squad::SUPPLY:objective?squad::OBJECTIVE:squad::ENEMY;
+            game.player.pos=localPos;game.player.vel={};game.player.yaw=game.player.pitch=0;game.player.health=100;
+            helper->player.pos=helperPos;helper->player.vel={};helper->player.health=help?24.f:48.f;
+            peer->player.pos=remotePos;peer->player.vel={};
+            if(auto* mate=game.pvpm.find(id)){mate->pos=helperPos;mate->health=helper->player.health;mate->alive=true;}
+            if(auto* target=game.pvpm.find(peer->net.myId()))target->pos=remotePos;
+            if(auto* mate=game.net.findById(id)){mate->health=helper->player.health;mate->alive=true;}
+            // TDM has no downed state. This case is explicitly a synthetic
+            // rendering fixture; the log distinguishes it from co-op life tests.
+            if(help&&id>0&&id<REVIVE_SLOTS){game.revive[id].downed=true;game.revive[id].bleed=16;game.revive[id].progress=0;}
+            Vec3 target=remotePos+Vec3(0,1,0);
+            if(ammo||help)target=helperPos+Vec3(0,1,0);
+            if(supply) {
+                target=localPos+Vec3(0,.2f,-2);
+                if(game.pickups.empty())game.pickups.push_back(Pickup());
+                game.pickups[0].pos=target-Vec3(0,.2f,0);game.pickups[0].life=30;game.pickups[0].granted=false;
+            }
+            if(objective)target=localPos+Vec3(-1,.2f,-1);
+            if(!squadSent&&game.frameNo>=game.shotFrame-90) {
+                const auto* mate=game.pvpm.find(id);
+                if(mate&&game.squadState.epoch>0) {
+                    std::ostringstream request;
+                    request<<"MI PING "<<game.squadState.epoch<<' '<<mate->life<<" 1 "<<expected<<' '<<target.x<<' '<<target.y<<' '<<target.z;
+                    helper->net.sendModeInput(request.str());squadSent=true;
+                }
+            }
+            game.bannerTimer=0;game.deployFade=0;game.player.damageFlash=0;
+            if(!squadReported&&game.frameNo>=game.shotFrame-1) {
+                bool actual=false;for(const auto& ping:game.squadState.pings)actual|=ping.owner==id&&ping.kind==expected;
+                const bool valid=actual&&game.squadFriendly(id)&&game.net.peerCount()==3;
+                logLine("[squad-probe] mode=%s capture=%d actualHostMarker=%d kind=%d owner=%d connected=%d syntheticDown=%d",
+                    scene.c_str(),valid?1:0,actual?1:0,expected,id,game.net.peerCount(),help?1:0);
+                squadReported=true;
+            }
+            return;
+        }
         if(!droneReleased&&game.frameNo>=game.shotFrame-145){game.grenadeType=GT_DRONE;game.throwGrenade();droneReleased=true;}
         if(!fired&&game.frameNo>=game.shotFrame-85&&!game.pvpm.over) {
             game.player.yaw=0;game.player.pitch=0;game.weapons[0].cooldown=0;int magazine=game.weapons[0].mag;game.tryFire();fired=game.weapons[0].mag<magazine;
@@ -397,6 +478,10 @@ void pvpNativeProbe(Game& game,float dt) {
     if(!radarMode&&game.frameNo>=beginFrame&&!wasDead&&victim.state==ST_PLAY) {
         // Keep the two real operators facing one another during the exchange.
         game.player.yaw=0;peer->player.yaw=PI;game.player.pitch=peer->player.pitch=0;
+        if(std::getenv("MW4_PROBE_HEADSHOT")) {
+            const Vec3 aim=normalize(victim.player.pos+Vec3(0,1.72f,0)-shooter.cameraPos());
+            shooter.player.yaw=std::atan2(-aim.x,-aim.z);shooter.player.pitch=std::asin(clampf(aim.y,-1,1));
+        }
         shooter.aiming=true;shooter.adsT=1;
         int magazine=shooter.weapons[shooter.curWeapon].mag;
         shooter.tryFire();fired|=shooter.weapons[shooter.curWeapon].mag<magazine;
@@ -408,6 +493,11 @@ void pvpNativeProbe(Game& game,float dt) {
         logLine("[pvp-probe] result mode=%s fired=%d died=%d victimState=%d health=%.1f deathTime=%.2f kills=%d confirmation=%d separation=%.2f",
             mode.c_str(),fired?1:0,wasDead?1:0,victim.state,victim.player.health,victim.player.deathTimer,
             stats?stats->kills:-1,shooter.hfx.pvpKill.newest,length(peer->player.pos-game.player.pos));
+        if(std::getenv("MW4_PROBE_HEADSHOT")) {
+            bool actualHeadshot=false;for(const auto& row:game.hfx.killFeed)actualHeadshot|=row.head&&row.weapon==WEAPON_SHORT[shooter.curWeapon];
+            logLine("[combat-review-probe] headshot=%d weapon=%d configured=%d charm=%d skin=%d",actualHeadshot?1:0,shooter.curWeapon,
+                shooter.weapons[shooter.curWeapon].armoryConfigured?1:0,shooter.weapons[shooter.curWeapon].configuration.charm,shooter.weapons[shooter.curWeapon].configuration.skin);
+        }
         if(mode=="evolution")logLine("[pvp-probe] evolution stage=%d weapon=%d promotionVisible=%d",stats?stats->evolutionStage:-1,shooter.curWeapon,shooter.evolutionPromoteT>shooter.gameTime);
     }
 }

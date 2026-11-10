@@ -30,7 +30,7 @@ int upgArmorCost() { return 300; }
 UpgEffect upgEffect(int level, int weaponKind) {
     UpgEffect e;
     int L = level < 0 ? 0 : (level > UPG_MAX_LEVEL ? UPG_MAX_LEVEL : level);
-    e.damage = 1.0f + 0.10f * L;                       // every weapon (melee, launcher blast included)
+    e.damage = 1.0f + 0.16f * L + 0.008f * L * L;      // +16.8% at L1, +100% at L5; wave modes only
     if (weaponKind == 1) return e;                     // melee: damage only
     e.mag = 1.0f + 0.10f * L;
     e.reserve = 1.0f + 0.15f * L;

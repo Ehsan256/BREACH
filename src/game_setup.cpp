@@ -702,6 +702,7 @@ void Game::shutdown() {
     if (skyVbo) glDeleteBuffers(1, &skyVbo);
     if (skyVao) glDeleteVertexArrays(1, &skyVao);
     if (glrc) {
+        sentryRenderRelease();
         armoryPreview.destroy();
         wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(glrc);
@@ -720,6 +721,14 @@ int runRpgTests(Game&); int runRpgNetTests(Game&);
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
+    if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--coop-tactics-test")){extern int runCoopTacticsTests(Game&);return runCoopTacticsTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--run-progress-test")){extern int runProgressTests(Game&);return runProgressTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--host-handoff-test")){extern int runHostHandoffTests(Game&);return runHostHandoffTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--squad-test"))return runSquadSupportTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--wave-support-test"))return runWaveSupportTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--pve-balance-test")){extern int runPveBalanceTests(Game&);return runPveBalanceTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--recovery-test")){extern int runPlayerRecoveryTests(Game&);return runPlayerRecoveryTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--extraction-nettest")) return runExtractionNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--extraction-combat-nettest")) return runExtractionCombatNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--lan-overhaul-test")) {extern int runLanOverhaulTests(Game&);return runLanOverhaulTests(*this)?1:0;}

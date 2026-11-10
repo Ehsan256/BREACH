@@ -14,7 +14,7 @@ static const float TANK_CHARGE_MAX_DY = 1.5f;    // a tank charge stops when the
 // Special zombies (plan 5.3): SPITTER (ranged acid glob), TANK (charges, shrugs body shots), EXPLODER (swells, blows up).
 // Unlock schedule (zombie rounds):  runner 3, brute 5 (unchanged) | spitter 4 | exploder 6 | tank 8
 float Game::zombieHpBase(int w) const {   // wave 1 = 200, then zbal::enemyHpScale (x1.15 to wave 15, x1.07 to 50, x1.03 beyond)
-    return 200.0f * zbal::enemyHpScale(w);
+    return 200.0f * zbal::enemyHpScale(w) * (w==wave?pveHealthMul():1.f);
 }
 
 Enemy Game::makeZombie(int kind, const Vec3& p) {
@@ -32,9 +32,9 @@ Enemy Game::makeZombie(int kind, const Vec3& p) {
     // kind-specific stats: zombie base health grows +20% per wave (zombieHpBase); the per-kind multipliers sit on top of it
     const float hpBase = zombieHpBase(wave);
     if (kind == ZK_TANK) {
-        e.health = e.maxHealth = hpBase * 5.0f * difficultyHealth;
+        e.health = e.maxHealth = hpBase * 3.2f * difficultyHealth;
         e.speed = 1.7f * difficultySpeed;
-        e.armorMul = 0.22f;                       // bullets to the body barely hurt; headshots do full damage
+        e.armorMul = 0.45f;                       // armored body, clearly weaker head; finite magazine cost
     } else if (kind == ZK_EXPLODER) {
         e.health = e.maxHealth = hpBase * 0.45f * difficultyHealth;
         e.speed = (3.1f + std::min(wave * 0.04f, 0.5f)) * difficultySpeed;
@@ -128,9 +128,11 @@ void Game::spawnZombie() {
         else if (forced == -1) kind = cycle++ % ZK_COUNT;
     }
     {
+        if(zombieEvent==3&&zombieEventWave==wave&&kind<=ZK_BRUTE)kind=ZK_RUNNER;
         Enemy z = makeZombie(kind, p);
         extern bool zombieMaybeScreamer(Game&, Enemy&);
         zombieMaybeScreamer(*this, z);               // zombie_boss.cpp: wave 4+, ~4.5 % of plain shamblers become screamers
+        waveEncounterSpawn(z);
         enemies.push_back(z);
     }
 }
@@ -153,6 +155,10 @@ void Game::zombieThink(Enemy& e, float dt) {
         }
     }
 
+    float nearest=localTarget&&player.health<=0?1e9f:length2(tpos-e.pos);
+    for(const auto& ally:enemies)if(ally.coopBotId&&ally.alive&&length2(ally.pos-e.pos)<nearest) {
+        nearest=length2(ally.pos-e.pos);tpos=ally.pos;e.targetId=-ally.coopBotId;localTarget=false;
+    }
     Vec3 to = tpos - e.pos;
     to.y = 0;
     float dist = length(to);
@@ -170,8 +176,40 @@ void Game::zombieThink(Enemy& e, float dt) {
         e.wdT += dt;
         if (e.wdT >= 8.0f) {
             if (dist > 3.5f && !(e.goalLevelMiss && tpos.y - e.pos.y > 1.2f) && e.climbLad < 0 && ((e.pos.x - e.wdPos.x) * (e.pos.x - e.wdPos.x) + (e.pos.z - e.wdPos.z) * (e.pos.z - e.wdPos.z)) < 9.0f && e.atkKind == 0) {
-                e.pos = aiPickSpawn(16.0f);
-                e.path.clear(); e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
+                // A random authored spawn may be the very pocket we are
+                // recovering from. Reusing it restarts the same failed route
+                // forever, especially when most other spawns are crowded.
+                const Vec3 jammed=e.pos;Vec3 replacement=jammed;bool found=false;
+                // Prefer a route with a clear approach to the target. Merely
+                // choosing a different authored spawn can cycle a chaser between
+                // blocked pockets and repeatedly restart the same failed route.
+                auto clearBody=[&](const Vec3& candidate) {
+                    const float scale=std::max(1.f,e.scale);
+                    if(circleBlocked(candidate.x,candidate.z,candidate.y,.34f*scale,1.82f*scale,.5f))return false;
+                    for(const auto& other:enemies)if(&other!=&e&&other.alive&&
+                        std::fabs(other.pos.y-candidate.y)<1.5f&&
+                        length2(Vec3(other.pos.x-candidate.x,0,other.pos.z-candidate.z))<1.4f*1.4f)return false;
+                    return true;
+                };
+                if(nav.ready())for(int attempt=0;attempt<32;attempt++) {
+                    Vec3 candidate;
+                    if(nav.randomFreeNear(tpos,20.f,candidate)&&
+                       length2(Vec3(candidate.x-jammed.x,0,candidate.z-jammed.z))>36.f&&
+                       length2(Vec3(candidate.x-tpos.x,0,candidate.z-tpos.z))>144.f&&
+                       std::fabs(candidate.y-tpos.y)<1.2f&&clearBody(candidate)&&nav.los(candidate,tpos)) {
+                        replacement=candidate;found=true;break;
+                    }
+                }
+                if(!found)for(int attempt=0;attempt<4;attempt++) {
+                    Vec3 candidate=aiPickSpawn(16.f);std::vector<Vec3> route;
+                    if(length2(Vec3(candidate.x-jammed.x,0,candidate.z-jammed.z))>36.f&&clearBody(candidate)&&
+                       (!nav.ready()||(nav.findPath(candidate,tpos,route)&&!nav.lastPathPartial()))) {
+                        replacement=candidate;found=true;break;
+                    }
+                }
+                e.pos=replacement;
+                e.path.clear();e.pathIdx=0;e.repathT=0;e.stuckT=0;e.stuckRef=e.pos;e.goalLevelMiss=false;
+                e.stuckRun = 0; e.vel = Vec3(0, 0, 0);
                 aiSetState(e, AI_CHASE);
             }
             e.wdPos = e.pos; e.wdT = 0.0f;
@@ -258,11 +296,7 @@ void Game::zombieThink(Enemy& e, float dt) {
             e.swingT = 0.3f;
             if (!e.passive) {
                 float dmg = (e.zKind == 2 ? 40.0f : (e.zKind == 1 ? 9.0f : 15.0f)) * zombieDmgMul();
-                if (localTarget) {
-                    damagePlayer(dmg, e.pos);
-                } else if (net.active() && net.isHost()) {
-                    net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
-                }
+                zombieTargetDamage(e,localTarget,dmg);
                 audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.55f);
             }
         }
@@ -293,8 +327,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         if (e.passive) return;
         if (!canMelee(e.pos, e.scale, tpos, 2.45f)) return;      // never through a floor / wall (all specials share this)
         dmg *= zombieDmgMul();
-        if (localTarget) damagePlayer(dmg, e.pos);
-        else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
+        zombieTargetDamage(e,localTarget,dmg);
         audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.6f, 0.85f);
     };
 
@@ -371,7 +404,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
                 if (!e.passive) {
                     float dmg = 36.0f * zombieDmgMul();
                     if (localTarget) { damagePlayer(dmg, e.pos); player.vel += ch * 9.0f + Vec3(0, 3.5f, 0); }
-                    else if (net.active() && net.isHost()) net.damageClient(e.targetId, dmg, e.pos.x, e.pos.z);
+                    else zombieTargetDamage(e,false,dmg);
                     audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.8f, 0.6f);
                     player.shake = std::min(1.2f, player.shake + 0.5f);
                 }
@@ -527,8 +560,7 @@ void Game::zombieSpecialThink(Enemy& e, float dt, Vec3 tpos, bool localTarget, f
         bool canRoot = !localTarget || (player.rootT <= 0.0f && player.rootImmuneT <= 0.0f);
         if (los && dist >= 8.0f && dist <= 30.0f && e.atkCd <= 0.0f && !e.passive && canRoot) {
             if (!localTarget) {                                        // LAN client: damage only, no root (D12)
-                if (net.active() && net.isHost())
-                    net.damageClient(e.targetId, ANCHOR_TENDRIL_DMG * zombieDmgMul(), e.pos.x, e.pos.z);
+                zombieTargetDamage(e,false,ANCHOR_TENDRIL_DMG * zombieDmgMul());
                 e.atkCd = rndRange(ANCHOR_CD_MIN, ANCHOR_CD_MAX);
                 e.swingT = 0.3f;
                 audio.playAt(SND_KNIFE, e.pos + Vec3(0, 1.3f, 0), cameraPos(), cameraRight(), 0.55f, 1.3f);

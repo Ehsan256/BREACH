@@ -9,10 +9,9 @@
 #include <algorithm>
 #include <cmath>
 namespace zbal {
-// Enemy durability grows every wave. Weapon damage calibrates only at five-wave
-// milestones, using that milestone's health scale and bounded ammunition-cost
-// drift. Pressure rises between upgrades without increasing every gun statistic.
-// Score and purchased upgrades remain bounded and preserve weapon identity.
+// Health and ammunition damage track the same smooth curve each wave. The
+// additional ammunition cost saturates at 40%, so later waves add tactical
+// pressure rather than unbounded magazines-per-kill. Purchases remain useful.
 constexpr int DRIFT_CAP_WAVE = 30;
 inline float enemyHpScale(int w) {
     w = std::max(w, 1);
@@ -21,10 +20,10 @@ inline float enemyHpScale(int w) {
     const int c = std::max(0, w - 50);                       // beyond 50: x1.03 a wave
     return std::pow(1.15f, (float)a) * std::pow(1.07f, (float)b) * std::pow(1.03f, (float)std::min(c, 200));
 }
-inline float gunDrift(int w) { return 1.0f + 0.06f * (float)std::min(std::max(w, 1) - 1, DRIFT_CAP_WAVE - 1); }
-// Ammunition calibration arrives every five waves; no per-wave stat drift.
+inline float gunDrift(int w) { return 1.0f+.40f*(1.0f-std::exp(-std::min(std::max(w,1)-1,200)*.1f)); }
+// Kept for compatible UI labels; damage calibration itself is continuous.
 inline int gunMilestone(int w) { return 1 + std::max(0,w-1)/5*5; }
-inline float gunWaveScale(int w) { int m=gunMilestone(w); return enemyHpScale(m) / gunDrift(m); }
+inline float gunWaveScale(int w) { return enemyHpScale(w) / gunDrift(w); }
 
 // SCORE TIERS: bounded bonus on top of the wave scale. Tier n needs 4000 * n^1.35 run score (x the difficulty pace), each adds +5 % of base damage.
 constexpr int   GUN_TIER_CAP = 20;
@@ -34,7 +33,7 @@ inline float tierDamageMul(int tier) { return 1.0f + GUN_TIER_BONUS * (float)std
 
 // Damage per body hit is capped at this share of the victim's max health (power-ups, insta-kill and explosives are exempt: this is applied
 // only to the direct bullet-hit path in tryFire, game_update.cpp, never inside damageEnemy/enemyIncomingDamage which nukes/blasts/debug-kills also use).
-constexpr float ONE_SHOT_GUARD = 0.35f;
+constexpr float ONE_SHOT_GUARD = 0.55f;
 inline float capBodyShot(float dmg, float maxHealth, bool head, bool heavyShot, bool boss, bool waveMode) {
     if (head || heavyShot || boss || !waveMode) return dmg;
     return std::min(dmg, maxHealth * ONE_SHOT_GUARD);

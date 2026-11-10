@@ -18,7 +18,8 @@
 #include "game.h"
 #undef private
 
-int runPvpLifecycleTests(Game&) {
+int runReconnectTests(Game&);
+int runPvpLifecycleTests(Game& game) {
     struct ProfileRestore {
         prog::Profile profile=prog::g_prof;
         bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;
@@ -30,14 +31,14 @@ int runPvpLifecycleTests(Game&) {
     {
         int killer=0,victim=0,epoch=0,event=0,weapon=0;bool head=false,credited=false;
         bool roundtrip=true;
-        for(int w=GUNSHIP_WEAPON;w<WEAPON_COUNT;w++) {
+        for(int w=PVP_DSHK_WEAPON;w<WEAPON_COUNT;w++) {
             const auto line=pvpEncodeKill(2,1,true,73,5,true,w);
             roundtrip&=pvpDecodeKill(line.c_str(),killer,victim,head,&epoch,&event,&credited,&weapon)&&
                 killer==2&&victim==1&&head&&epoch==73&&event==5&&credited&&weapon==w;
         }
         check("PK preserves every weapon and non-weapon identity",roundtrip);
         bool rejected=true;
-        for(const auto& line:std::vector<std::string>{"PK 2 1 0 73 5 1","PK 2 1 0 73 5 1 -5",
+        for(const auto& line:std::vector<std::string>{"PK 2 1 0 73 5 1","PK 2 1 0 73 5 1 "+std::to_string(PVP_DSHK_WEAPON-1),
                 "PK 2 1 0 73 5 1 "+std::to_string(WEAPON_COUNT),"PK 2 1 0 73 5 1 4294967302","PK 2 1 0 73 5 1 6 extra"})
             rejected&=!pvpDecodeKill(line.c_str(),killer,victim,head,&epoch,&event,&credited,&weapon);
         check("PK rejects missing out-of-range overflowing and trailing weapon data",rejected);
@@ -114,15 +115,22 @@ int runPvpLifecycleTests(Game&) {
     check("delayed host PK credits the launcher after the client switches weapons",
         prog::g_prof.kills==beforeLauncher.kills+1&&prog::g_prof.wxp[6]==beforeLauncher.wxp[6]+prog::weaponXpValue(prog::XPE_PVP_KILL)&&
         prog::g_prof.wxp[1]==beforeLauncher.wxp[1]);
+    check("LAN kill feed retains actual launcher after shooter switches weapon",!c.hfx.killFeed.empty()&&c.hfx.killFeed.front().weapon=="M320");
     const auto afterLauncher=prog::g_prof;
     host.sendPvp(launcherKill,true);pump(80);c.pvpUpdate(0);
     check("replayed launcher PK cannot repeat player or weapon XP",prog::g_prof.xp==afterLauncher.xp&&
         prog::g_prof.kills==afterLauncher.kills&&prog::g_prof.wxp[6]==afterLauncher.wxp[6]);
-    for(int w:{-2,AIR_WEAPON,-1})host.sendPvp(pvpEncodeKill(local,remote,true,73,2-w,true,w),true);
+    for(int w:{-2,AIR_WEAPON,-1,PVP_FRAG_WEAPON})host.sendPvp(pvpEncodeKill(local,remote,true,73,2-w,true,w),true);
     pump(80);c.pvpUpdate(0);
-    check("client frag air-support and non-weapon kills award player XP without weapon XP",
-        prog::g_prof.kills==afterLauncher.kills+3&&prog::g_prof.xp>afterLauncher.xp&&
+    check("client melee frag air-support and non-weapon kills award player XP without weapon XP",
+        prog::g_prof.kills==afterLauncher.kills+4&&prog::g_prof.xp>afterLauncher.xp&&
         std::equal(std::begin(prog::g_prof.wxp),std::end(prog::g_prof.wxp),std::begin(afterLauncher.wxp)));
+    bool methods=true;
+    for(const char* label:{"MELEE","FRAG","AIRSTRIKE","WORLD"}) {
+        bool present=false;for(const auto& row:c.hfx.killFeed)present|=row.weapon==label&&row.head;
+        methods&=present;
+    }
+    check("LAN feed distinguishes melee frag airstrike and world methods with headshot flag",methods);
     const auto afterNonWeapon=prog::g_prof;
     host.sendPvp(pvpEncodeKill(local,remote,false,73,6,false,6),true);
     host.sendPvp(pvpEncodeKill(remote,local,false,73,7,true,6),true);pump(80);c.pvpUpdate(0);
@@ -185,6 +193,9 @@ int runPvpLifecycleTests(Game&) {
         const auto* player=legacy.pvpm.find(legacy.net.myId());
         bool assigned=false;for(const auto& spawn:fallback.team[legacy.net.myTeam()])assigned|=length(legacy.player.pos-spawn.pos)<.001f;
         check("legacy deployment applies a healthy protected authoritative first life",assigned&&player&&player->alive&&player->health==100&&player->armor==0&&player->life==1&&legacy.pvpAppliedLife==1&&legacy.pvpm.isProtected(player->id));
+        legacy.pvpm.addPlayer(99,1-legacy.net.myTeam(),"FEED_TARGET");
+        legacy.pvpHandleKill(legacy.net.myId(),99,true,W_RPG);
+        check("host feed publishes actual RPG and headshot method",!legacy.hfx.killFeed.empty()&&legacy.hfx.killFeed.front().weapon=="RPG-7"&&legacy.hfx.killFeed.front().head);
         legacy.pvpStop();
         const bool ffa=legacy.pvpStart(PVP_FFA);
         check("legacy human LAN also supports managed free-for-all",ffa&&legacy.pvpm.mode==PVP_FFA&&legacy.net.ffa());
@@ -239,5 +250,5 @@ int runPvpLifecycleTests(Game&) {
         legacy.net.leave();
     } else check("co-op XP host binds",false);
     logLine("[pvplifecycle] ---- %d pass, %d fail ----",passed,failed);
-    return failed;
+    return failed+runReconnectTests(game);
 }

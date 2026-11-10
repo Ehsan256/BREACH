@@ -261,6 +261,7 @@ void LobbyBrowser::update(double now) {
 // ------------------------------------------------------------------ host side: keep the advertised info current
 void Game::lobbyHostSync() {
     if (!net.isHost()) return;
+    if(state==ST_MENU)pvpBotCount=std::min(pvpBotCount,matchset::botCap(matchApplied.maxPlayers,msHumanCount()));
     static double last = -10;
     double now = lobbyClock();
     if (now - last < 0.4) return;

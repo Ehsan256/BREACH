@@ -78,7 +78,9 @@ int runPvpDroneRenderTests(Game&) {
         for(size_t i=0;i+3<g.hud.verts.size();i+=4){const auto& a=g.hud.verts[i];const auto& b=g.hud.verts[i+2];if(std::fabs(a.y-y)<.01f&&std::fabs(b.x-a.x-expectedWidth)<.01f&&std::fabs(b.y-a.y-height)<.01f)found++;}
         return found;
     };
-    g.hud.verts.clear();g.drawHUD(vp);check("PvP gadget panel draws seven correctly sized slots including anti-air",slots(7)==7);
-    g.pvpStop();g.net.leave();g.hud.verts.clear();g.drawHUD(vp);check("ordinary modes draw three grenades, two support gadgets and anti-air",slots(6)==6);
+    g.gadgetKit[0]=GT_FRAG;g.gadgetKit[1]=GT_DRONE;g.gadgetKit[2]=GT_ANTIAIR;
+    g.hud.verts.clear();g.drawHUD(vp);check("PvP gadget panel draws exactly the three equipped slots including anti-air",g.gadgetSlots()==3&&g.gadgetSlot(2)==GT_ANTIAIR&&slots(3)==3);
+    g.pvpStop();g.net.leave();g.gadgetKit[0]=2;g.gadgetKit[1]=3;g.gadgetKit[2]=5;
+    g.hud.verts.clear();g.drawHUD(vp);check("ordinary modes draw exactly the three equipped smoke and support gadgets",g.gadgetSlots()==3&&g.gadgetSlot(0)==GT_SMOKE&&g.gadgetSlot(1)==GT_AIR&&g.gadgetSlot(2)==GT_ANTIAIR&&slots(3)==3);
     cleanup();logLine("[dronerender] end: %d pass, %d fail",passed,failed);return failed;
 }

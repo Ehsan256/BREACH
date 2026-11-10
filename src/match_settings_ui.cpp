@@ -115,15 +115,17 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         else {
             int n[2] = { 0, 0 }, bn = g.msBotCount();
             for (const auto& p : g.pvpm.pl) if (p.present) n[p.team ? 1 : 0]++;
-            const bool team = g.pvpm.teamMode();
+            const bool team = g.gameMode!=MODE_ZOMBIE&&g.pvpm.teamMode();
             header("ROSTER");
             std::string s = std::to_string(bn) + " / " + std::to_string(botCap(a.maxPlayers, g.msHumanCount())) + " BOTS";
             if (team) s += "     " + std::string(pvpTeamName(0, g.pvpm.mode)) + " " + std::to_string(n[0]) + "  -  " + pvpTeamName(1, g.pvpm.mode) + " " + std::to_string(n[1]);
             info(s, INK);
             header("NEW BOT");
+            if(g.gameMode==MODE_ZOMBIE)info("Friendly squadmates fight the horde and return next round if downed.", DIM);
             const bool autoB = d.autoBalance;
             std::string teamTxt = !team ? "FREE FOR ALL" : autoB ? "AUTO (SMALLER TEAM)" :
                 g.msUi.botTeamPick == PICK_A ? pvpTeamName(0, g.pvpm.mode) : g.msUi.botTeamPick == PICK_B ? pvpTeamName(1, g.pvpm.mode) : "RANDOM";
+            if(g.gameMode==MODE_ZOMBIE)teamTxt="YOUR SQUAD";
             row(B_TEAM, K_CHOICE, "BOT TEAM", teamTxt, team && !autoB, !team ? "NO TEAMS IN THIS MODE" : "AUTO BALANCE PICKS THE TEAM");
             row(B_SKILL, K_CHOICE, "BOT DIFFICULTY", skillName(g.msUi.botSkill), true, "");
             row(B_ADD, K_BUTTON, "ADD BOT", "", true, "");
@@ -142,7 +144,7 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         }
     } else if (g.msUi.tab == 1) {   // ------------------------------------------------------- MATCH
         header("MATCH RULES" + std::string(editable ? "   (APPLY TO CONFIRM)" : ""));
-        const bool pvp = g.pvpOn()||g.gameMode==MODE_DEATHMATCH;
+        const bool pvp = g.pvpOn()||g.gameMode==MODE_DEATHMATCH||g.gameMode==MODE_ZOMBIE;
         const std::string n = "NOT USED BY THIS MODE";
         row(M_MAXP, K_CHOICE, "MAXIMUM PLAYERS", std::to_string(d.maxPlayers), editable && pvp, editable ? "BOTS FILL PVP MATCHES ONLY" : lockWhy, d.maxPlayers != a.maxPlayers);
         const bool timed = g.msHasTimeLimit();
@@ -174,8 +176,9 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
             c.label = p.name; c.tint = team ? pvpTeamColor(p.team) : INK;
             c.value = std::string(me ? "YOU" : bot ? "BOT " : "HUMAN") + (bot ? std::string(" ") + skillName(g.pvpBotSkill(p.id)) : "") + "   " + std::to_string(p.kills) + " / " + std::to_string(p.deaths) + (p.alive ? "" : "   DEAD");
             c.on = me; c.danger = bot; c.reason = std::to_string(p.id);
-            c.enabled = team && ((me && g.matchApplied.allowTeamSwitch && !g.net.active()) || (bot && botsOk));
-            if (team && !c.enabled) c.reason = me ? (g.net.active() ? "LAN MATCH" : "TEAM SWITCHING IS LOCKED IN THE MATCH TAB") : "";
+            const bool switchable=g.matchApplied.allowTeamSwitch&&!g.huntOn()&&!(g.pvpm.mode==PVP_SND&&g.pvpm.ms.roundLive)&&!g.pvpm.over;
+            c.enabled = team && ((me && switchable) || (bot && botsOk));
+            if (team && !c.enabled) c.reason = me ? "TEAM SWITCHING IS LOCKED OR THE ROUND IS LIVE" : "";
             add(c); y += 30 * ui;
         }
         if ((int)list.size() > perPage) info("SCROLL FOR MORE PLAYERS (" + std::to_string(list.size()) + " TOTAL)", DIM);
@@ -324,18 +327,18 @@ void Game::matchModalFrame(float dt) {
             const int id = msAddBot(pick, u.botSkill, &why);
             matchApplied.autoBalance = savedBalance;
             if (id < 0) msNotice(why, false);
-            else { const auto* p = pvpm.find(id); msNotice(p->name + " ADDED" + (pvpm.teamMode() ? std::string(" TO ") + pvpTeamName(p->team, pvpm.mode) : "") + " (" + skillName(u.botSkill) + ")", true); }
+            else { const auto* p = pvpm.find(id); msNotice((gameMode==MODE_ZOMBIE?"ALLY "+std::to_string(id-19):p->name) + " ADDED" + (gameMode!=MODE_ZOMBIE&&pvpm.teamMode() ? std::string(" TO ") + pvpTeamName(p->team, pvpm.mode) : "") + " (" + skillName(u.botSkill) + ")", true); }
             break;
         }
         case B_REMOVE: {
-            int newest = -1; for (const auto& b : botRoster) if (pvpm.find(b.id)) newest = std::max(newest, b.id);
-            if (newest >= 0) { std::string n = pvpm.find(newest)->name; msRemoveBot(newest); msNotice(n + " REMOVED", true); }
+            int newest = -1; for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) newest = std::max(newest, b.id);
+            if (newest >= 0) { std::string n = gameMode==MODE_ZOMBIE?"ALLY "+std::to_string(newest-19):pvpm.find(newest)->name; msRemoveBot(newest); msNotice(n + " REMOVED", true); }
             break;
         }
         case B_COUNT: {
             std::string why;
             if (dir > 0) { int id = msAddBot(u.botTeamPick, u.botSkill, &why); if (id < 0) msNotice(why, false); else msNotice("BOT COUNT " + std::to_string(msBotCount()), true); }
-            else { int newest = -1; for (const auto& b : botRoster) if (pvpm.find(b.id)) newest = std::max(newest, b.id); if (newest >= 0 && msRemoveBot(newest)) msNotice("BOT COUNT " + std::to_string(msBotCount()), true); }
+            else { int newest = -1; for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) newest = std::max(newest, b.id); if (newest >= 0 && msRemoveBot(newest)) msNotice("BOT COUNT " + std::to_string(msBotCount()), true); }
             break;
         }
         case B_CLEAR: u.pendingConfirm = CF_CLEAR; u.confirmFocus = 1; break;
@@ -364,7 +367,7 @@ void Game::matchModalFrame(float dt) {
                 const int pid = atoi(c.reason.c_str());
                 const bool bot = c.danger;
                 if (adjust < 0 && bot && pressed[VK_RBUTTON]) { std::string n = c.label; msRemoveBot(pid); msNotice(n + " KICKED", true); }
-                else if (pid == pvpLocalId()) { if (msSwitchLocalTeam()) msNotice("SWITCHED TEAM - YOU RESPAWN WHEN THE GAME RESUMES", true); }
+                else if (pid == pvpLocalId()) { if (msSwitchLocalTeam()) msNotice(net.active()&&!net.isHost()?"TEAM CHANGE REQUESTED FROM HOST":"TEAM CHANGED", true); }
                 else { const auto* p = pvpm.find(pid); if (p && msSetBotTeam(pid, p->team ? 0 : 1)) msNotice(c.label + " MOVED TO " + pvpTeamName(pvpm.find(pid)->team, pvpm.mode), true); }
             }
             break;

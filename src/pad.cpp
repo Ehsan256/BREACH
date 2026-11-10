@@ -14,6 +14,16 @@
 
 PadConfig g_pad;
 
+// Shared by the physical controller path and the headless routing tests.
+// A remains the usual menu confirmation everywhere except the death screen.
+int padMenuKey(unsigned short button,bool dead,int gadgetKey) {
+    if(button==0x1000)return dead?VK_SPACE:VK_RETURN;
+    if(button==0x2000||button==0x0010)return VK_ESCAPE;
+    if(dead&&button==0x4000)return VK_RETURN; // X saves the gadget draft.
+    if(dead&&button==0x8000)return gadgetKey; // Y opens/cancels the picker.
+    return 0;
+}
+
 namespace {
 struct XState { DWORD packet; WORD buttons; BYTE lt, rt; SHORT lx, ly, rx, ry; };
 struct XVib { WORD l, r; };
@@ -151,8 +161,11 @@ void padFrame(Game& g, float dt) {
             } else if (navDown[i]) g.inputKey(vk[i], false, false);
             navDown[i] = want[i];
         }
-        if (edge(0x1000)) g.inputKey(VK_RETURN, true, false);
-        if (edge(0x2000) || edge(0x0010)) g.inputKey(VK_ESCAPE, true, false);
+        const bool deadControls=g.state==ST_DEAD&&!(g.pvpOn()&&g.pvpm.over);
+        for(WORD button:{WORD(0x1000),WORD(0x2000),WORD(0x0010),WORD(0x4000),WORD(0x8000)}) {
+            const int key=padMenuKey(button,deadControls,g_set.key[ACT_GRENADE_TYPE]);
+            if(key&&(ch&button))g.inputKey(key,(b&button)!=0,false);
+        }
         if (g.armoryVisible() && !g.armoryUi.renaming && !g.armoryUi.confirm) {
             armory::uiOrbit(g.armoryUi,lkx*dt*1.6f,-lky*dt*1.6f,(rt-lt)*dt*.7f);
             if (edge(0x0100)) g.inputKey(VK_PRIOR,true,false);
@@ -170,8 +183,6 @@ void padFrame(Game& g, float dt) {
             if(edge(0x0200))g.inputKey(VK_TAB,true,false);
             if(edge(0x4000))g.inputKey(VK_F5,true,false);
         }
-        if (ch & 0x1000) g.keys[VK_RETURN] = (b & 0x1000) != 0;
-        if (ch & (0x2000|0x0010)) g.keys[VK_ESCAPE] = (b & (0x2000|0x0010)) != 0;
     }
     prevBtn = b;
 }

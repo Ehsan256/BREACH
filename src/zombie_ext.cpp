@@ -50,11 +50,12 @@ void Game::queueZombie(int kind, const Vec3& pos, float delay) {
 void Game::flushPendingSpawns(float dt) {
     // called at the top of updateEnemies (host / offline), so enemies stays stable while loops run
     int alive = aliveEnemies();
+    const int cap=pveAdaptiveOn()?std::min(MAX_ZOMBIES_ALIVE,pveBalance.aliveCap+8):MAX_ZOMBIES_ALIVE;
     for (size_t i = 0; i < pendingSpawns.size();) {
         PendingZombie& p = pendingSpawns[i];
         p.delay -= dt;
         if (p.delay > 0.0f) { i++; continue; }
-        if (alive < MAX_ZOMBIES_ALIVE) {
+        if (alive < cap) {
             Vec3 pos = p.pos;
             if (nav.ready()) { Vec3 s; if (nav.nearestFree(pos, s, 4)) pos = s; }
             clampToWorld(pos);

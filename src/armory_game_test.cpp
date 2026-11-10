@@ -1,5 +1,6 @@
 #include "game.h"
 #include "armory_game.h"
+#include "armory_preview.h"
 #include "mapdef.h"
 #include <algorithm>
 #include <cmath>
@@ -102,6 +103,15 @@ int runArmoryGameTests(Game&) {
         target.clearGameplayInput(); target.vm.dbgInit = true; target.vm.dbgReload = -1; target.vm.dbgFlags = 0;
     };
     auto& inventory = prog::g_prof.inventory;
+    fresh(g);
+    check("RPG is on zero by default and unassigned guns remain in the quick menu",
+        g.weaponSlot(9)==W_RPG&&g.weaponSlot(10)==9&&g.weaponSlot(11)==signatureWeapon(g_set.skin));
+    armory::assignWeaponKey(prog::g_prof.weaponKeys,1,W_RPG);
+    g.pressed['2']=true;g.updateWeapons(.016f);
+    check("actual number-key input selects the customized RPG slot",g.curWeapon==W_RPG);
+    g.clearGameplayInput();
+    check("wheel order follows the customized number slots",g.nextMatchWeapon(g.weaponSlot(0),1)==W_RPG);
+    prog::g_prof.weaponKeys=prog::Profile().weaponKeys;
     inventory.active = 0;
     auto& loadout = inventory.loadouts[0];
     loadout.build[0].weapon = 0;
@@ -117,6 +127,30 @@ int runArmoryGameTests(Game&) {
         g.weapons[0].armoryConfigured && g.weapons[7].armoryConfigured &&
         g.weapons[0].mag == weaponMagSize(g.weapons[0], 0) && g.pvpEvolutionAllowedWeapon(3) && g.pvpEvolutionAllowedWeapon(4));
     const auto deployed = g.weapons[0].configuration;
+    {
+        WeaponState displayed=g.weapons[0];displayed.configuration.skin=2;displayed.configuration.charm=3;
+        auto appearance=armoryAppearance(displayed,0);
+        check("held weapon consumes the complete spawned build including finish charm and every attachment",
+            appearance.skin==2&&appearance.charm==3&&appearance.attachments==deployed.attachments);
+    }
+    loadout.gadgets={{GT_AIR,GT_GUNSHIP,GT_ANTIAIR}};
+    fresh(g);g.progSpawnApply();
+    check("redeployment maps saved support gadget IDs into the co-op pool",
+        g.gadgetSlot(0)==GT_AIR&&g.gadgetSlot(1)==GT_GUNSHIP&&g.gadgetSlot(2)==GT_ANTIAIR&&g.grenadeType==GT_AIR);
+    g.gadgetPickOpenNow();for(bool& selected:g.gadgetDraft)selected=false;
+    g.gadgetDraft[0]=g.gadgetDraft[2]=g.gadgetDraft[6]=true;g.gadgetPickClose(true);
+    check("saving a gadget picker updates only the active saved loadout",
+        loadout.gadgets==std::array<int,3>{{GT_FRAG,GT_SMOKE,GT_DSHK}}&&inventory.loadouts[1].gadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}});
+    fresh(g);g.progSpawnApply();
+    check("a saved picker kit survives match reset and deployment",g.gadgetSlot(0)==GT_FRAG&&g.gadgetSlot(1)==GT_SMOKE&&g.gadgetSlot(2)==GT_DSHK);
+    loadout.gadgets={{GT_DRONE,GT_DSHK,GT_FLASH}};
+    fresh(g);g.progSpawnApply();
+    bool available=true;for(int slot=0;slot<3;slot++)available&=g.gadgetSlot(slot)!=GT_DRONE;
+    check("restricted modes use available fallback gadgets without destroying the saved kit",available&&loadout.gadgets[0]==GT_DRONE&&loadout.gadgets[1]==GT_DSHK);
+    inventory.active=-1;prog::g_prof.arsenalGadgets={{GT_AIR,GT_GUNSHIP,GT_ANTIAIR}};
+    fresh(g);g.progSpawnApply();
+    check("the Arsenal sentinel restores its own persistent gadget kit",g.gadgetSlot(0)==GT_AIR&&g.gadgetSlot(1)==GT_GUNSHIP&&g.gadgetSlot(2)==GT_ANTIAIR);
+    inventory.active=0;loadout.gadgets={{GT_FRAG,GT_FLASH,GT_SMOKE}};fresh(g);g.progSpawnApply();
     const auto stats = armory::resolve(deployed);
     check("mobility, ADS, sprint handling and damage use the deployed resolver",
         close(weaponMovementMul(g.weapons[0], 0), stats.move) && stats.move > 1 &&

@@ -89,8 +89,14 @@ int runPvpDroneTests(Game&) {
     };
     ready();
     check("a fresh PvP life has three selectable named drones",g.pvpDroneCharges==3&&g.grenadeCount(GT_DRONE)==3&&std::string(grenadeName(GT_DRONE))=="DRONE");
+    g.gadgetKit[0]=GT_SMOKE;g.gadgetKit[1]=GT_DRONE;g.gadgetKit[2]=GT_GUNSHIP;
     g.grenadeType=GT_SMOKE;g.cycleGrenadeType();const bool selected=g.grenadeType==GT_DRONE;
-    g.cycleGrenadeType();bool airSelected=g.grenadeType==GT_AIR;g.cycleGrenadeType();bool shipSelected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();bool aaSelected=g.grenadeType==GT_ANTIAIR;g.cycleGrenadeType();check("PvP cycles smoke, drone, air support, C130, anti-air, then frag",selected&&airSelected&&shipSelected&&aaSelected&&g.grenadeType==GT_FRAG);
+    g.cycleGrenadeType();const bool shipSelected=g.grenadeType==GT_GUNSHIP;g.cycleGrenadeType();
+    check("PvP cycles only the three equipped gadgets and wraps back to the first",g.gadgetSlots()==3&&selected&&shipSelected&&g.grenadeType==GT_SMOKE);
+    g.gadgetKit[0]=GT_FRAG;g.gadgetKit[1]=GT_AIR;g.gadgetKit[2]=GT_ANTIAIR;
+    g.grenadeType=GT_FRAG;g.cycleGrenadeType();const bool airSelected=g.grenadeType==GT_AIR;
+    g.cycleGrenadeType();const bool aaSelected=g.grenadeType==GT_ANTIAIR;g.cycleGrenadeType();
+    check("changing the kit exposes selected support equipment without leaking unequipped gadgets",airSelected&&aaSelected&&g.grenadeType==GT_FRAG);
     g.grenadeType=GT_DRONE;
     const int key=g_set.key[ACT_GRENADE];g.keys[key]=g.pressed[key]=true;g.updateGrenadeInput(.02f);g.pressed[key]=false;
     g.updateGrenadeInput(5.f);
@@ -186,8 +192,10 @@ int runPvpDroneTests(Game&) {
     check("operator death disables an active scan immediately",!g.pvpDroneScanning());
 
     g.pvpStop();g.net.leave();g.state=ST_PLAY;g.gameMode=MODE_SURVIVAL;g.grenadeType=GT_SMOKE;
-    g.cycleGrenadeType();g.pvpDroneRelease();
-    check("ordinary modes include air support and cannot deploy a drone",g.grenadeType==GT_AIR&&g.grenadeCount(GT_DRONE)==0&&!g.pvpDroneScanning()&&g.grenadesList.empty());
+    g.gadgetKit[0]=2;g.gadgetKit[1]=3;g.gadgetKit[2]=5; // smoke / air / anti-air in the ordinary pool
+    g.cycleGrenadeType();const bool ordinaryAir=g.grenadeType==GT_AIR;g.cycleGrenadeType();const bool ordinaryAntiAir=g.grenadeType==GT_ANTIAIR;
+    g.pvpDroneRelease();
+    check("ordinary equipped support gadgets cycle correctly and cannot deploy a drone",ordinaryAir&&ordinaryAntiAir&&g.grenadeCount(GT_DRONE)==0&&!g.pvpDroneScanning()&&g.grenadesList.empty());
 
     g.pvpStop();g.net.leave();
     check("drone rendered HUD and exposure regressions",runPvpDroneRenderTests(g)==0);

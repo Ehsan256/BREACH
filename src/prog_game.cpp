@@ -3,6 +3,7 @@
 #include "game.h"
 #include "armory_game.h"
 #include "hud_layout.h"
+#include "pad.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -21,6 +22,19 @@ void Game::progInit(bool readOnly) {
 // ---------------------------------------------------------------------------------------------------- loadout
 void Game::progSpawnApply() {
     prt.spawnApplied = false;
+    // Saved kits contain stable gadget IDs. Runtime slots are indices into the
+    // current mode's pool, which differs between ordinary PvP, WWII and co-op.
+    if(gadgetKitEditable()) {
+        const auto* kitLoadout=armory::activeLoadout(g_prof.inventory);
+        auto kit=kitLoadout?kitLoadout->gadgets:g_prof.arsenalGadgets;
+        armory::normalizeGadgets(kit);
+        bool used[16]={};int count=0;
+        for(int type:kit)for(int i=0;i<gadgetPoolSize();++i)
+            if(gadgetPoolSlot(i)==type&&!used[i]){gadgetKit[count++]=i;used[i]=true;break;}
+        for(int i=0;count<3&&i<gadgetPoolSize();++i)if(!used[i])gadgetKit[count++]=i;
+        bool held=false;for(int s=0;s<3;s++)if(gadgetSlot(s)==grenadeType)held=true;
+        if(!held)grenadeType=gadgetSlot(0);
+    }
     armoryMelee = 0;
     for (int i = 0; i < WEAPON_COUNT; ++i) {
         auto& w = weapons[i];
@@ -32,7 +46,12 @@ void Game::progSpawnApply() {
         armory::normalize(w.configuration);
         w.armoryConfigured = false;
     }
-    if(worldWarOn()){worldWarLoadout(true);return;}
+    if(worldWarOn()){
+        worldWarLoadout(true);
+        bool equipped=false;for(int s=0;s<gadgetSlots();s++)if(gadgetSlot(s)==grenadeType)equipped=true;
+        if(!equipped)grenadeType=gadgetSlot(0);
+        return;
+    }
     if(pvpEvolutionOn()){pvpEvolutionSyncLoadout(true);return;}
     if (startWeapon != g_set.primary) return;                   // --weapon N on the command line wins for this run
 
@@ -64,7 +83,8 @@ void Game::progSpawnApply() {
     lastWeapon = loadout.build[gameMode == MODE_ZOMBIE ? 0 : 1].weapon;
     weapons[curWeapon].switchTimer = 0.0f;
     if (gameMode == MODE_EXTRACTION) { prt.spawnApplied = true; return; } // The ledger issues ammunition and campaign equipment.
-    grenadeType = loadout.grenade;
+    if(!gadgetKitEditable())grenadeType=loadout.grenade;
+    else {for(int s=0;s<3;s++)if(gadgetSlot(s)==loadout.grenade)grenadeType=loadout.grenade;}
     armoryMelee = loadout.melee;
     prt.spawnApplied = true;
     if (loadout.perk > 0 && progPerkSpawnHook) progPerkSpawnHook(loadout.perk);
@@ -268,7 +288,7 @@ void Game::progOverlayDraw() {
         if (prt.kc.active) {
             title = "KILLCAM";
             sub = prt.kcKillerName;
-            help = "SPACE  SKIP";
+            help = padAvailable()?"A  SKIP":"SPACE  SKIP";
         } else {
             title = prt.spec.free || prt.spec.target < 0 ? "FREE CAMERA" : "SPECTATING";
             sub = (prt.spec.free || prt.spec.target < 0) ? std::string("WASD FLY   ARROWS LOOK   SHIFT FAST") : ProgGameAccess::nameOfPlayer(*this, prt.spec.target);
@@ -284,7 +304,7 @@ void Game::progOverlayDraw() {
         hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, hs, Vec4(0.86f, 0.90f, 0.88f, 1), help);
         if (!prt.kc.active && player.deathTimer > RESPAWN_WAIT && !(pvpOn() && !pvpm.over)) {
             float a = 0.55f + 0.45f * std::sin(gameTime * 4.0f);
-            hud.centered(fontSmall, PR.cx(), PR.y, 0.5f * ui, Vec4(0.98f, 0.78f, 0.32f, a), "SPACE  RESPAWN     Y  CHANGE GADGETS");
+            hud.centered(fontSmall, PR.cx(), PR.y, 0.5f * ui, Vec4(0.98f, 0.78f, 0.32f, a), padAvailable()?"A  RESPAWN     Y  CHANGE GADGETS":"SPACE  RESPAWN     Y  CHANGE GADGETS");
         }
     }
 }

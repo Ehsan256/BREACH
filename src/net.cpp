@@ -12,11 +12,21 @@
 #include <cmath>
 #include <cstring>
 #include <cstdlib>
+#include <cctype>
 
 void logLine(const char* fmt, ...);
 
 static bool g_wsa = false;
 bool g_netNeedPassword = false;   // set when a host answered with AUTH and no join password was set (the lobby menu then prompts)
+static std::string resumeSecret() {
+    // SystemFunction036 (RtlGenRandom) avoids predictable names/time-based reclaim credentials.
+    using RandomFn=BOOLEAN (WINAPI*)(void*,ULONG);
+    HMODULE library=LoadLibraryA("advapi32.dll");if(!library)return {};
+    auto random=reinterpret_cast<RandomFn>(GetProcAddress(library,"SystemFunction036"));
+    unsigned char bytes[24];bool ok=random&&random(bytes,sizeof(bytes));FreeLibrary(library);
+    if(!ok)return {};
+    std::string key;char pair[3];for(unsigned char byte:bytes){snprintf(pair,sizeof(pair),"%02x",byte);key+=pair;}return key;
+}
 
 // real wall-clock seconds: net timers must not depend on game time (frozen in pause) or on the frame rate
 static float realNow() {
@@ -123,21 +133,26 @@ bool netHelloVersionOk(const char* line) {
 }
 
 std::string netEncodeM(const NetMatch& m) {
-    char b[200];
-    snprintf(b, sizeof(b), "M %d %d %d %d %d %d %d %d %d %d %d %d %d %d", m.seq, m.wave, m.toSpawn, m.score, m.kills, m.clear, m.clearT,
-             m.diff, m.mode, m.killGoal, m.elapsed, m.alive, m.boss, m.over);
+    char b[320];
+    snprintf(b, sizeof(b), "M %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %.2f %.2f %.2f", m.seq, m.wave, m.toSpawn, m.score, m.kills, m.clear, m.clearT,
+             m.diff, m.mode, m.killGoal, m.elapsed, m.alive, m.boss, m.over,m.zEvent,m.zProgress,m.zTime,m.zReward,m.zx,m.zy,m.zz);
     return b;
 }
 bool netDecodeM(const char* line, NetMatch& o) {
     NetMatch m;
-    if (sscanf(line, "M %d %d %d %d %d %d %d %d %d %d %d %d %d %d", &m.seq, &m.wave, &m.toSpawn, &m.score, &m.kills, &m.clear, &m.clearT,
-               &m.diff, &m.mode, &m.killGoal, &m.elapsed, &m.alive, &m.boss, &m.over) != 14) return false;
+    if (sscanf(line, "M %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %f %f %f", &m.seq, &m.wave, &m.toSpawn, &m.score, &m.kills, &m.clear, &m.clearT,
+               &m.diff, &m.mode, &m.killGoal, &m.elapsed, &m.alive, &m.boss, &m.over,&m.zEvent,&m.zProgress,&m.zTime,&m.zReward,&m.zx,&m.zy,&m.zz) < 14) return false;
+    if(m.zEvent<0||m.zEvent>3||m.zProgress<0||m.zProgress>1000||m.zTime<0||m.zTime>6000||m.zReward<0||!std::isfinite(m.zx)||!std::isfinite(m.zy)||!std::isfinite(m.zz))return false;
     if (m.wave < 0 || m.wave > 100000 || m.toSpawn < 0 || m.diff < 0 || m.diff > 16 || m.mode < 0 || m.mode > 16) return false;
     o = m;
     return true;
 }
 std::string netEncodeB(const NetBot& bot) {
     char msg[320];
+    if(bot.coopId>0) {
+        snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f -1 0 0 -1 0 0 100 0 0 0 0 0 0 0 0 %d %d 0 %d",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.pvpWeapon,bot.pvpSkin,bot.coopId);
+        return msg;
+    }
     if(bot.pvpId>0) {
         snprintf(msg,sizeof(msg),"B %d %d %.2f %.2f %.2f %.3f %.1f %d %.2f %d %d %.2f -1 0 0 100 0 0 0 0 0 0 %d %d %d %d %d",bot.id,bot.face,bot.x,bot.y,bot.z,bot.yaw,bot.hp,bot.alive?1:0,bot.muzzle,bot.zkind,bot.type,bot.tele,bot.pvpId,bot.pvpTeam,bot.pvpWeapon,bot.pvpSkin,bot.pvpLife);
         return msg;
@@ -176,9 +191,10 @@ bool NetBotRepl::onLine(const char* line, float now) {
     float x = 0, y = 0, z = 0, yaw = 0, hp = 100, muz = 0;
     int zkind = -1, btype = 0;
     float btele = 0; int creature=-1,phase=0,attack=0;float maxhp=0,tx=0,tz=0,recover=0,armor=0,charge=0,recoverMax=0;
-    int pvpId=0,pvpTeam=0,pvpWeapon=0,pvpSkin=0,pvpLife=0;
+    int pvpId=0,pvpTeam=0,pvpWeapon=0,pvpSkin=0,pvpLife=0,coopId=0;
     // fields after `muz` (zkind, type, tele) are optional: an older host sends fewer
-    if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f %d %d %d %f %f %f %f %f %f %f %d %d %d %d %d", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele,&creature,&phase,&attack,&maxhp,&tx,&tz,&recover,&armor,&charge,&recoverMax,&pvpId,&pvpTeam,&pvpWeapon,&pvpSkin,&pvpLife) < 9) return false;
+    if (sscanf(line, "B %d %d %f %f %f %f %f %d %f %d %d %f %d %d %d %f %f %f %f %f %f %f %d %d %d %d %d %d", &id, &face, &x, &y, &z, &yaw, &hp, &alive, &muz, &zkind, &btype, &btele,&creature,&phase,&attack,&maxhp,&tx,&tz,&recover,&armor,&charge,&recoverMax,&pvpId,&pvpTeam,&pvpWeapon,&pvpSkin,&pvpLife,&coopId) < 9) return false;
+    if(coopId!=0&&(coopId<20||coopId>=36||pvpId!=0||pvpWeapon<0||pvpWeapon>=WEAPON_COUNT||pvpSkin<0||pvpSkin>=4))return false;
     for(float value:{x,y,z,yaw,hp,muz,btele,maxhp,tx,tz,recover,armor,charge,recoverMax})if(!std::isfinite(value))return false;
     if(std::fabs(x)>1000000||std::fabs(y)>1000000||std::fabs(z)>1000000||maxhp<0||recover<0||armor<0||charge<0||recoverMax<0||recoverMax>10)return false;
     if (alive) for (auto& t : tomb) if (t.first == id) return false;           // already announced dead: a late "alive" snapshot must not resurrect it
@@ -203,6 +219,7 @@ bool NetBotRepl::onLine(const char* line, float now) {
     found->maxhp=maxhp;found->tx=tx;found->tz=tz;found->recover=recover;found->armor=armor;found->charge=charge;found->recoverMax=recoverMax;
     if(pvpId!=0 && (pvpId<20||pvpId>=36||pvpTeam<0||pvpTeam>1||pvpWeapon<0||pvpWeapon>=WEAPON_COUNT||pvpSkin<0||pvpSkin>=4||pvpLife<1||pvpLife>10000000))return false;
     found->pvpId=pvpId;found->pvpTeam=pvpTeam;found->pvpWeapon=pvpWeapon;found->pvpSkin=pvpSkin;found->pvpLife=pvpLife;
+    found->coopId=coopId;
     found->seen = now;
     fresh = true;
     return true;
@@ -290,7 +307,12 @@ bool netDecodeR(const char* line, int& seq, int& base, std::string& payload) {
     int off = 0;
     if (sscanf(line, "R %d %d %n", &seq, &base, &off) < 2 || off <= 0 || seq <= 0 || base <= 0 || base > seq) return false;
     payload = line + off;
-    return !payload.empty() && payload[0] != 'R' && payload[0] != 'K';
+    if(payload.empty())return false;
+    // Forbid nested reliable/ACK envelopes, not named controls such as RCN,
+    // RCA, RCS, RK or KICK. Those are ordinary authenticated game messages.
+    const bool envelope=(payload[0]=='R'||payload[0]=='K')&&
+        (payload.size()==1||std::isspace(static_cast<unsigned char>(payload[1])));
+    return !envelope;
 }
 std::string netEncodeK(int cum, unsigned mask) { return "K " + std::to_string(cum) + " " + std::to_string(mask); }
 bool netDecodeK(const char* line, int& cum, unsigned& mask) {
@@ -460,6 +482,8 @@ bool Net::host(int port, bool coop, int mapId, const std::string& name) {
 }
 
 void Net::beginJoin(int port, const char* ip, const std::string& name) {
+    std::string explicitAddress=ip?ip:"";const size_t colon=explicitAddress.find(':');
+    if(colon!=std::string::npos){const std::string suffix=explicitAddress.substr(colon+1);char* end=nullptr;const long specified=strtol(suffix.c_str(),&end,10);if(end&&!*end&&specified>0&&specified<65536){port=(int)specified;explicitAddress.resize(colon);ip=explicitAddress.c_str();}}
     leave();
     if (!openSocket(0)) {
         m_status = NET_FAILED;
@@ -481,6 +505,22 @@ void Net::beginJoin(int port, const char* ip, const std::string& name) {
     m_haveHost = false;
     m_authNonce.clear(); kickedText.clear(); g_netNeedPassword = false;
     logLine("net: searching for host on udp %d (%s)", port, m_joinDirect ? m_joinIp.c_str() : "LAN broadcast");
+}
+
+bool Net::reconnectTransport() {
+    if(m_role!=NET_CLIENT||!m_haveHost||m_resumeToken.empty()||!kickedText.empty())return false;
+    if(m_sock!=INVALID_SOCKET)closesocket(m_sock);
+    m_sock=INVALID_SOCKET;
+    if(!openSocket(0)){m_status=NET_FAILED;m_statusText="RECONNECT SOCKET FAILED";return false;}
+    m_status=NET_LOST;m_reconnectStarted=realNow();m_reconnectNext=m_reconnectStarted+2.05f;
+    m_statusText="RECONNECTING - YOUR BODY REMAINS VULNERABLE";
+    return true;
+}
+void Net::sendReconnectState(const NetPlayer& body) {
+    const auto key=m_resumeKeys.find(body.id);if(key==m_resumeKeys.end()||key->second.empty())return;
+    char message[384];
+    snprintf(message,sizeof(message),"RCN %d %d %d %.3f %.3f %.3f %.4f %.2f %d %s",body.id,pvpEpoch,body.pvpLife,body.x,body.y,body.z,body.yaw,body.health,body.alive?1:0,key->second.c_str());
+    sendRel(body.addr,message);
 }
 
 void Net::joinTick() {
@@ -545,7 +585,7 @@ void Net::beginJoinRdv(const std::string& rdvIp, int rdvPort, const std::string&
 }
 
 std::string Net::hostAddrText() const { return m_haveHost ? netxIpToString(m_hostAddr.sin_addr.s_addr) : std::string(); }
-int Net::hostPort() const { return m_haveHost ? (int)ntohs(m_hostAddr.sin_port) : 0; }
+int Net::hostPort() const { if(m_haveHost)return (int)ntohs(m_hostAddr.sin_port);if(isHost()&&m_sock!=INVALID_SOCKET){sockaddr_in local{};int size=sizeof local;if(getsockname(m_sock,(sockaddr*)&local,&size)==0)return ntohs(local.sin_port);}return 0; }
 
 bool Net::rewindPos(int id, float ago, float& x, float& y, float& z) const {
     auto it = m_hist.find(id);
@@ -641,6 +681,7 @@ bool Net::kick(int id, bool ban, const std::string& reason) {
 
 void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules) {
     if(!isHost())return;
+    setMaxPlayers(rules.maxPlayers);
     int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0);
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags);
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
@@ -675,6 +716,8 @@ void Net::sendVoice(int ch, uint32_t seq, const std::vector<uint8_t>& frame) {
     else if (m_role == NET_HOST) relayVoice(voiceEncodeLine(ch, seq, frame, m_id), m_id, ch, nullptr);
 }
 void Net::leave() {
+    m_handoff=NetHandoffState();handoffPromoted=handoffRetired=handoffChanged=false;handoffPayload.clear();handoffStatus.clear();
+    m_resumeToken.clear();m_resumeKeys.clear();reconnectPending=false;m_reconnectStarted=m_reconnectNext=0;
     sessionStarted=sessionFresh=false;sessionRevision=0;m_sessionBody.clear();m_sessionJoined=-1;
     huntActive=false;huntMoveGate=nullptr;huntVisibility=nullptr;huntVoiceGate=nullptr;huntFilter=nullptr;evHunt.clear();
     m_localPresentation=WeaponPresentation();
@@ -748,6 +791,7 @@ void Net::sendLinesAllPeers(const std::vector<std::string>& lines, const std::st
 void Net::removePlayerByIndex(size_t i, const char* why) {
     if (i >= m_players.size() || m_players[i].local) return;
     NetPlayer p = m_players[i];
+    m_resumeKeys.erase(p.id);
     for (size_t k = 0; k < m_peers.size(); k++)
         if (m_peers[k].sin_addr.s_addr == p.addr.sin_addr.s_addr && m_peers[k].sin_port == p.addr.sin_port) { m_peers.erase(m_peers.begin() + k); break; }
     relDrop(p.addr);
@@ -800,6 +844,12 @@ void Net::sendPvp(const std::string& line, bool reliable) {
             if(reliable)sendRel(p.addr,filtered);else sendTo(p.addr,filtered);
         }
     }else if (reliable) sendRelAll(line); else sendAllPeers(line);
+}
+void Net::sendSquad(const std::string& line,int team,bool reliable) {
+    if(m_role!=NET_HOST||line.empty()||line.size()>1000)return;
+    for(const auto& p:m_players)if(!p.local&&(m_coop||p.team==team)) {
+        if(reliable)sendRel(p.addr,line);else sendTo(p.addr,line);
+    }
 }
 void Net::setAssignedTeam(int id,int team) {
     if(team<0||team>1)return;
@@ -899,7 +949,9 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         NetPlayer* own = findByAddr(*from);
         if (!own || own->id != id) return;
         p = own;
+        if(p->disconnected)return; // A stale owner pose cannot heal/teleport a reserved body; token reclaim comes first.
         p->lastHeard=now; // Authenticated spectators/dead peers still send keepalives even when pose policy rejects them.
+        p->disconnected=false;
         team = p->team;                                     // host is the authority on teams
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
         if(!pvpHealth && (ep!=pvpEpoch || life<p->pvpLife))return;
@@ -953,6 +1005,10 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
 }
 
 void Net::handle(const char* line, const sockaddr_in& from, float now) {
+    if(handoffHandle(line,from,now))return;
+    // During transfer only authenticated control and reliable acknowledgements
+    // may advance. Dropped gameplay intents must never spend after promotion.
+    if(handoffBusy()&&strncmp(line,"R ",2)&&strncmp(line,"K ",2))return;
     if (strncmp(line, "DISC", 4) == 0 && m_role == NET_HOST) {
         logLine("net: discovery ping from %d.%d.%d.%d:%d", (from.sin_addr.s_addr & 255), (from.sin_addr.s_addr >> 8) & 255,
                 (from.sin_addr.s_addr >> 16) & 255, (from.sin_addr.s_addr >> 24) & 255, (int)ntohs(from.sin_port));
@@ -1006,7 +1062,8 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if (strncmp(line, "WELCOME", 7) == 0 && m_role == NET_CLIENT) {
         if(m_status==NET_READY || !m_haveHost || from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr || from.sin_port!=m_hostAddr.sin_port)return;
         int id = 0, team = 0, coop = 1, mapId = 0, zomb = 0, ver = -1;
-        int got = sscanf(line, "WELCOME %d %d %d %d %d %d", &id, &team, &coop, &mapId, &zomb, &ver);
+        char resume[49]={};int resumed=0;
+        int got = sscanf(line, "WELCOME %d %d %d %d %d %d %48s %d", &id, &team, &coop, &mapId, &zomb, &ver,resume,&resumed);
         if (got < 4) return;
         if (got < 6 || ver != NET_PROTO) {            // host without / with another protocol version
             m_status = NET_FAILED;
@@ -1015,6 +1072,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             logLine("net: host protocol %d != %d, refusing", got >= 6 ? ver : 0, NET_PROTO);
             return;
         }
+        if(resumed) {
+            if(id!=m_id||m_resumeToken.empty()||m_resumeToken!=resume)return;
+            // RCN carries the authoritative body state on the existing reliable channel.
+            return;
+        }
+        m_resumeToken=got>=7&&strcmp(resume,"-")?resume:"";
         m_zombie = zomb>=0 && zomb<=2 ? zomb : 0;
         m_bots.clear();
         m_haveMatch = false; repMatchFresh = false;
@@ -1044,11 +1107,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if (strncmp(line, "DENY", 4) == 0 && m_role == NET_CLIENT) {
         if(m_status==NET_READY || !m_haveHost || from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr || from.sin_port!=m_hostAddr.sin_port)return;
         m_status = NET_FAILED;
-        m_statusText = strstr(line, "version") ? "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS" : (strstr(line, "password") ? "WRONG PASSWORD" : (strstr(line, "banned") ? "YOU ARE BANNED FROM THIS SERVER" : "HOST REFUSED - SERVER FULL"));
+        m_statusText = strstr(line,"resume") ? "RECONNECT GRACE EXPIRED" : (strstr(line, "version") ? "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS" : (strstr(line, "password") ? "WRONG PASSWORD" : (strstr(line, "banned") ? "YOU ARE BANNED FROM THIS SERVER" : "HOST REFUSED - SERVER FULL")));
         m_joinPhase = 0;
         return;
     }
     if (strncmp(line, "HELLO", 5) == 0 && m_role == NET_HOST) {
+        if(handoffBusy()){sendTo(from,"DENY transfer");return;}
         if (!netHelloVersionOk(line)) {               // old / unknown client: refuse before it joins the peer list
             sendTo(from, "DENY version");
             logLine("net: refused a client with a different protocol version (host is %d)", NET_PROTO);
@@ -1057,20 +1121,31 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         bool known = false;
         for (auto& p : m_peers) if (p.sin_addr.s_addr == from.sin_addr.s_addr && p.sin_port == from.sin_port) known = true;
         if (!known && bans.banned(from.sin_addr.s_addr)) { sendTo(from, "DENY banned"); return; }
-        if (!known && (int)m_peers.size() >= m_maxPlayers - 1) {
-            sendTo(from, "DENY full");
-            return;
-        }
-        char helloName[24] = {0}, proof[80] = {0}; int helloVersion = 0, preferred = -1;
-        int helloFields = sscanf(line, "HELLO %23s %d %d %79s", helloName, &helloVersion, &preferred, proof);
+        char helloName[24] = {0}, proof[80] = {0},resume[49]={}; int helloVersion = 0, preferred = -1;
+        int helloFields = sscanf(line, "HELLO %23s %d %d %79s %48s", helloName, &helloVersion, &preferred, proof,resume);
         if (helloFields < 3 || preferred < -1 || preferred > 1) { sendTo(from, "DENY team"); return; }
-        if (!known && !m_password.empty()) {                 // challenge / response: AUTH <nonce>, then HELLO name proto team <proof>
+        NetPlayer* reclaim=nullptr;
+        if(helloFields>=5&&strcmp(resume,"-")) {
+            for(const auto& key:m_resumeKeys)if(key.second==resume){reclaim=find(key.first);break;}
+            if(!reclaim||now-reclaim->lastHeard>27.f){sendTo(from,"DENY resume");return;}
+            // A bearer credential may reclaim a stale body, never replace a healthy live connection.
+            if(!known&&!reclaim->disconnected&&now-reclaim->lastHeard<2.f){sendTo(from,"DENY resume");return;}
+        }
+        if (!known && !reclaim && (int)m_peers.size() >= m_maxPlayers - 1) {sendTo(from,"DENY full");return;}
+        if (!known && !reclaim && !m_password.empty()) {     // A resume credential was issued only after the original password check.
             std::pair<float, int>& pf = m_pwFail[from.sin_addr.s_addr];
             if (now - pf.first > 60.0f) { pf.first = now; pf.second = 0; }
             if (pf.second >= 8) return;                       // brute force guard: 8 wrong proofs per minute per IP, then silence
             std::string nonce = netxMakeNonce(m_secret, from.sin_addr.s_addr, from.sin_port);
             if (helloFields < 4) { sendTo(from, "AUTH " + nonce); return; }
             if (netxPasswordProof(nonce, m_password) != proof) { pf.second++; sendTo(from, "DENY password"); logLine("net: wrong password from %s", netxIpToString(from.sin_addr.s_addr).c_str()); return; }
+        }
+        if(reclaim) {
+            const sockaddr_in previous=reclaim->addr;
+            for(auto& address:m_peers)if(address.sin_addr.s_addr==previous.sin_addr.s_addr&&address.sin_port==previous.sin_port)address=from;
+            for(auto& channel:m_rel)if(channel.addr.sin_addr.s_addr==previous.sin_addr.s_addr&&channel.addr.sin_port==previous.sin_port)channel.addr=from;
+            reclaim->addr=from;reclaim->lastHeard=now;reclaim->disconnected=true;
+            m_joinedTotal++;known=true;
         }
         if (!known) { m_peers.push_back(from); m_joinedTotal++; }
         int id = 0, team = 0;
@@ -1083,6 +1158,10 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             }
         }
         if (id == 0) {
+            // Reserve the entire bot identity range even after many humans
+            // have joined/left the same session. IDs are never reused here.
+            if(m_nextId>=matchset::BOT_ID_BASE&&m_nextId<matchset::BOT_ID_BASE+matchset::PLAYERS_MAX)
+                m_nextId=matchset::BOT_ID_BASE+matchset::PLAYERS_MAX;
             id = m_nextId++;
             m_players.push_back(NetPlayer{});
             NetPlayer& np = m_players.back();
@@ -1105,16 +1184,55 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             np.lastHeard = now;
             np.addr = from;
             team = np.team;
+            m_resumeKeys[id]=resumeSecret();
         }
-        char msg[96];
-        snprintf(msg, sizeof(msg), "WELCOME %d %d %d %d %d %d", id, team, m_coop ? 1 : 0, m_map, m_zombie, NET_PROTO);
+        char msg[384];
+        const auto key=m_resumeKeys.find(id);const std::string credential=key!=m_resumeKeys.end()&&!key->second.empty()?key->second:"-";
+        snprintf(msg, sizeof(msg), "WELCOME %d %d %d %d %d %d %s %d", id, team, m_coop ? 1 : 0, m_map, m_zombie, NET_PROTO,credential.c_str(),reclaim?1:0);
         sendTo(from, msg);
+        if(reclaim) {
+            sendReconnectState(*reclaim);
+            logLine("net: resumed existing vulnerable slot %d",id);
+        }
         logLine("net: player %d (%s) joined team %d from port %d", id, find(id) ? find(id)->name.c_str() : nm, team, (int)ntohs(from.sin_port));
+        return;
+    }
+    if(strncmp(line,"RCN ",4)==0&&m_role==NET_CLIENT) {
+        if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||(m_status!=NET_LOST&&m_status!=NET_READY))return;
+        int id=0,epoch=0,life=0,alive=0;float x=0,y=0,z=0,yaw=0,hp=0;char credential[49]={},extra=0;
+        if(sscanf(line,"RCN %d %d %d %f %f %f %f %f %d %48s %c",&id,&epoch,&life,&x,&y,&z,&yaw,&hp,&alive,credential,&extra)!=10||
+           id!=m_id||m_resumeToken.empty()||m_resumeToken!=credential||epoch<0||life<0||alive<0||alive>1||!std::isfinite(x+y+z+yaw+hp)||hp<0||hp>10000)return;
+        reconnectState=NetPlayer();reconnectState.id=id;reconnectState.pvpLife=life;reconnectState.x=x;reconnectState.y=y;reconnectState.z=z;reconnectState.yaw=yaw;reconnectState.health=hp;reconnectState.alive=alive;
+        if(m_status==NET_LOST)logLine("net: recovered existing slot %d life %d health %.1f",id,life,hp);
+        reconnectPending=true;
+        m_local[0]=x;m_local[1]=y;m_local[2]=z;m_local[3]=yaw;m_localHp=hp;m_localAlive=alive!=0;
+        if(auto* own=find(m_id)){own->health=hp;own->alive=alive;own->pvpLife=life;own->x=own->rx=x;own->y=own->ry=y;own->z=own->rz=z;}
+        m_status=NET_READY;m_statusText="RECONNECTED - EXISTING LIFE RESTORED";m_lastHost=now;m_reconnectStarted=m_reconnectNext=0;
+        sendRel(m_hostAddr,"RCA "+std::to_string(m_id)+" "+m_resumeToken);
         return;
     }
     if (from.sin_family != 0) {                                  // source gate (family 0 = internal call): only the host / known peers may talk to us
         if (m_role == NET_HOST && !isPeer(from)) return;
         if (m_role == NET_CLIENT && !(m_haveHost && m_hostAddr.sin_addr.s_addr == from.sin_addr.s_addr && m_hostAddr.sin_port == from.sin_port)) return;
+    }
+    if(strncmp(line,"RCA ",4)==0&&m_role==NET_HOST) {
+        int id=0;char key[49]={},extra=0;
+        if(sscanf(line,"RCA %d %48s %c",&id,key,&extra)!=2)return;
+        auto* body=findByAddr(from);auto credential=m_resumeKeys.find(id);
+        if(!body||body->id!=id||credential==m_resumeKeys.end()||credential->second!=key)return;
+        const bool awaiting=body->disconnected;body->disconnected=false;body->lastHeard=now;
+        if(awaiting)sendReconnectState(*body); // Includes damage received while the client awaited its first correction.
+        return;
+    }
+    if(m_role==NET_HOST&&from.sin_family) {
+        const auto* owner=findByAddr(from);
+        if(owner&&owner->disconnected&&strncmp(line,"R ",2)!=0&&strncmp(line,"K ",2)!=0&&strncmp(line,"BYE",3)!=0)
+            return; // Wrapper/ACK/leave remain live; gameplay waits for authenticated body recovery.
+    }
+    if(strcmp(line,"RCS")==0&&m_role==NET_CLIENT&&!m_resumeToken.empty()&&kickedText.empty()) {
+        m_status=NET_LOST;m_statusText="RECONNECTING - YOUR BODY REMAINS VULNERABLE";
+        if(!m_reconnectStarted)m_reconnectStarted=now;
+        m_reconnectNext=0;return;
     }
     if (strncmp(line, "KICK ", 5) == 0 && m_role == NET_CLIENT) {
         kickedText = line[5] == 'B' ? "BANNED: " : "KICKED: ";
@@ -1246,13 +1364,22 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         return;
     }
     if (strncmp(line, "NM ", 3) == 0 && m_role == NET_CLIENT) { evNextMap = atoi(line + 3); return; }
-    if((strncmp(line,"XR ",3)==0 || strncmp(line,"XH ",3)==0 || strncmp(line,"XG ",3)==0 || strncmp(line,"XC ",3)==0 || strncmp(line,"XS ",3)==0 || strncmp(line,"XV ",3)==0 || strncmp(line,"XM ",3)==0 || strncmp(line,"XE ",3)==0 || strncmp(line,"XP ",3)==0) && m_role==NET_CLIENT) {
+    if(((line[0]=='X'&&line[1]>='A'&&line[1]<='Z'&&(line[2]==' '||(line[2]>='A'&&line[2]<='Z'&&line[3]==' ')))||strncmp(line,"ZW ",3)==0) && m_role==NET_CLIENT) {
         if(m_haveHost && from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr && from.sin_port==m_hostAddr.sin_port && strlen(line)<=1000) {
             if(evExtraction.size()>=128)evExtraction.erase(evExtraction.begin());evExtraction.push_back(line);
         }
         return;
     }
-    if ((strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
+    if(strncmp(line,"PX ",3)==0&&m_role==NET_CLIENT) {
+        int id=0;char extra=0;
+        // PX <id> is transport roster removal; multipart PX is a thrown-knife
+        // event. Handle removals here even when no Game/PvP consumer runs.
+        if(sscanf(line,"PX %d %c",&id,&extra)==1) {
+            if(id>0&&id!=m_id)for(size_t i=0;i<m_players.size();i++)if(m_players[i].id==id&&!m_players[i].local){m_players.erase(m_players.begin()+i);break;}
+            return;
+        }
+    }
+    if ((strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
         if (evPvp.size() >= 128) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);
@@ -1411,12 +1538,6 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if (strncmp(line, "BD ", 3) == 0 && m_role == NET_CLIENT) {      // reliable kill notice: the lossy snapshots may never say "dead"
         int id = 0;
         if (sscanf(line, "BD %d", &id) == 1) m_bots.markDead(id, now);
-        return;
-    }
-    if (strncmp(line, "PX ", 3) == 0 && m_role == NET_CLIENT) {      // a player left (BYE / timeout on the host)
-        int id = 0;
-        if (sscanf(line, "PX %d", &id) == 1 && id != m_id)
-            for (size_t k = 0; k < m_players.size(); k++) if (m_players[k].id == id && !m_players[k].local) { m_players.erase(m_players.begin() + k); break; }
         return;
     }
     if (strncmp(line, "Q ", 2) == 0 && m_role == NET_CLIENT) {
@@ -1679,6 +1800,15 @@ bool Net::setPreferredTeam(int team) {
     return true;
 }
 
+bool Net::applyPvpTeam(int id,int team) {
+    if(team<0||team>1)return false;
+    auto* player=find(id);if(!player)return false;
+    if(player->team!=team){player->team=team;player->motion=NetMotion();m_hist.erase(id);}
+    if(id==m_id){m_team=team;m_preferredTeam=team;}
+    for(auto& row:lobbyCtl.p)if(row.id==id)row.team=team;
+    return true;
+}
+
 void Net::setLocalSkin(int skin) {
     m_skin = skin >= 0 && skin < SKIN_COUNT ? skin : 0;
     if (active()) {
@@ -1768,6 +1898,14 @@ void Net::damageClient(int targetId, float dmg, float sx, float sz) {
     }
     NetPlayer* tp = find(targetId);
     if (!tp || tp->local) return;
+    if(tp->disconnected) {
+        // A disconnected co-op body is still a target. Commit its damage on
+        // the host; replaying queued DMG after RCN would apply that hit twice.
+        const bool wasAlive=tp->alive;
+        tp->health=std::max(0.f,tp->health-dmg);tp->alive=tp->health>0;
+        if(wasAlive&&!tp->alive)noteDeath(tp->id);
+        return;
+    }
     char msg[64];
     snprintf(msg, sizeof(msg), "DMG %d %.1f %.2f %.2f", targetId, dmg,sx,sz);
     sendRel(tp->addr, msg);
@@ -1779,6 +1917,15 @@ void Net::update(float) {
     float dt = m_lastNow > 0.0f ? std::min(0.25f, std::max(0.0f, now - m_lastNow)) : 0.016f;
     m_lastNow = now;
     joinTick();
+    if(m_role==NET_CLIENT&&m_status==NET_LOST&&!m_resumeToken.empty()&&kickedText.empty()) {
+        if(!m_reconnectStarted)m_reconnectStarted=now;
+        if(now-m_reconnectStarted>20.f){m_status=NET_FAILED;m_statusText="RECONNECT GRACE EXPIRED";m_resumeToken.clear();}
+        else if(now>=m_reconnectNext) {
+            m_reconnectNext=now+.35f;
+            std::string proof=m_authNonce.empty()?"-":netxPasswordProof(m_authNonce,m_joinPw);
+            sendTo(m_hostAddr,"HELLO "+m_name+" "+std::to_string(NET_PROTO)+" "+std::to_string(m_preferredTeam)+" "+proof+" "+m_resumeToken);
+        }
+    }
 
     for (int guard = 0; guard < 1024; guard++) {
         char buf[1024];
@@ -1803,6 +1950,7 @@ void Net::update(float) {
         }
     }
 
+    handoffTick(now);
     if (m_status != NET_READY) return;
 
     for(auto& p:m_players)if(!p.local){
@@ -1811,6 +1959,7 @@ void Net::update(float) {
     }
 
     relTick(now);
+    if(handoffBusy())return;
     if (m_role == NET_HOST) {
         recordHistory(now);
         for (auto& p : m_players) lobbyCtl.add(p.id, p.team);
@@ -1897,13 +2046,15 @@ void Net::update(float) {
         // drop clients that stopped talking (crashed / unplugged) so they don't linger and soak up bandwidth
         for (size_t i = 0; i < m_players.size();) {
             NetPlayer& p = m_players[i];
-            if (!p.local && now - p.lastHeard > 12.0f) removePlayerByIndex(i, "timed out");
+            if (!p.local && now - p.lastHeard > 27.0f) removePlayerByIndex(i, "reconnect grace expired");
+            else if(!p.local&&now-p.lastHeard>12.f){if(!p.disconnected){p.disconnected=true;sendRel(p.addr,"RCS");}i++;}
             else i++;
         }
     } else {
         if (now - m_lastHost > 8.0f) {
             m_status = NET_LOST;
-            m_statusText = "CONNECTION TO HOST LOST";
+            m_statusText = "RECONNECTING - YOUR BODY REMAINS VULNERABLE";
+            if(!m_reconnectStarted)m_reconnectStarted=now;
         }
         m_bots.prune(now, NET_BOT_TIMEOUT);                         // ghost bots: killed / despawned on the host, the packets that said so were lost
         for (size_t i = 0; i < m_players.size();) {                 // ghost players: the host stopped listing them

@@ -1,4 +1,4 @@
-// Headless checks for the DShK 38 emplacement gadget:  Breach.exe --dshk-test --mute
+// Actual mounted-fire, traversal, resource and UDP authority regressions.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -9,101 +9,91 @@
 #include "dshk.h"
 
 int runDshkTests(Game&) {
-    int failures = 0;
-    auto check = [&](bool ok, const char* name) { logLine("[dshktest] %s %s", ok ? "PASS" : "FAIL", name); if (!ok) failures++; };
-    const auto profile = prog::g_prof; const bool dirty = prog::g_profDirty, readOnly = prog::g_profReadOnly;
-    const Settings settings = g_set; const UpgLevels levels = g_upgLocal;
-    prog::g_profReadOnly = true; prog::g_prof.activeClass = -1; g_upgLocal = UpgLevels();
-    auto fixture = std::make_unique<Game>(); Game& g = *fixture;
-    auto fresh = [&]() {
-        g.pvpStop(); g.net.leave(); g.resetGame(); g.enemies.clear(); g.colliders.clear(); g.ramps.clear(); g.trav.clear();
-        g.activePowerups.clear(); g.pickups.clear(); g.eProjs.clear(); g.pendingSpawns.clear(); g.bounds = {-60, 60, -60, 60}; g.buildCollisionGrid();
-        g.state = ST_PLAY; g.gameMode = MODE_PRACTICE; g.demo = false; g.mute = true; g.curWeapon = 0;
-        g.player.pos = {0, 0, 0}; g.player.yaw = g.player.pitch = 0; g.player.onGround = true; g.player.health = 100; g.player.stamina = 1;
-        g.player.rootT = g.player.mantleT = 0; g.player.recoilPitch = g.player.recoilYaw = 0; g.meleeTimer = g.throwTimer = 0;
-        g.weapons[0] = WeaponState(); g.weapons[0].mag = WEAPONS[0].magSize; g.weapons[0].reserve = WEAPONS[0].startReserve;
-        g.upg.open = false; g.wpnMenuOpen = false; g.showScores = false; g.grenadeType = GT_DSHK;
-        g.clearGameplayInput();
-    };
-    auto target = [&](Vec3 at) { Enemy e; e.pos = at; e.passive = true; e.health = e.maxHealth = 1.0e6f; e.scale = 1; g.enemies.push_back(e); };
-    auto inGadgets = [&]() { bool f = false; for (int i = 0; i < g.gadgetPoolSize(); i++) f |= g.gadgetPoolSlot(i) == GT_DSHK; return f; };
+    int failures=0,passed=0;auto check=[&](bool ok,const char* label){(ok?passed:failures)++;logLine("[dshktest] %s %s",ok?"PASS":"FAIL",label);};
+    const auto profile=prog::g_prof;const bool dirty=prog::g_profDirty,readOnly=prog::g_profReadOnly;const Settings settings=g_set;const UpgLevels levels=g_upgLocal;
+    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_upgLocal=UpgLevels();
+    auto fixture=std::make_unique<Game>();Game& g=*fixture;
+    auto fresh=[&](){g.pvpStop();g.net.leave();g.gameMode=MODE_PRACTICE;g.resetGame();g.enemies.clear();g.colliders.clear();g.ramps.clear();g.ballisticWorld.clear();g.trav.clear();g.activePowerups.clear();g.pickups.clear();g.eProjs.clear();g.pendingSpawns.clear();g.bounds.minX=g.bounds.minZ=-60;g.bounds.maxX=g.bounds.maxZ=60;g.buildCollisionGrid();
+        g.state=ST_PLAY;g.demo=false;g.mute=true;g.curWeapon=0;g.player.pos={0,0,0};g.player.yaw=g.player.pitch=0;g.player.onGround=true;g.player.health=100;g.player.stamina=1;g.player.eye=g.player.eyeTarget=dshk::EYE;
+        g.player.rootT=g.player.mantleT=g.player.recoilPitch=g.player.recoilYaw=0;g.meleeTimer=g.throwTimer=0;g.weapons[0]=WeaponState();g.weapons[0].mag=30;g.weapons[0].reserve=90;g.upg.open=false;g.wpnMenuOpen=false;g.showScores=false;g.grenadeType=GT_DSHK;g.clearGameplayInput();};
+    fresh();check(g.grenadeCount(GT_DSHK)==dshk::CHARGES,"fresh life carries deployment charges");
+    g.throwGrenade();check(g.dshk.on&&g.dshk.deployed&&g.dshk.ammo==dshk::BELT&&g.dshk.charges==dshk::CHARGES-1,"deploy creates finite belt and spends exactly one charge");
+    check(std::fabs(g.dshk.pos.z+dshk::STANDOFF)<.01f,"emplacement pivot is ahead of operator");
+    g.player.yaw=3;g.player.pitch=1.4f;g.updatePlayer(1.f/60);
+    check(std::fabs(std::remainder(g.player.yaw-g.dshk.yaw,2*PI)-PI*.5f)<.001f&&g.player.pitch<=dshk::PITCH_MAX+.001f,"right traverse stops at ninety degrees");
+    check(std::fabs(length(g.player.pos-g.dshk.pos)-dshk::STANDOFF)<.01f&&g.player.pos.x>.9f,"operator moves behind rotating cradle instead of losing sight of gun");
+    g.player.yaw=-3;g.player.pitch=-2;g.updatePlayer(1.f/60);
+    check(std::fabs(std::remainder(g.player.yaw-g.dshk.yaw,2*PI)+PI*.5f)<.001f&&g.player.pitch>=dshk::PITCH_MIN-.001f,"left traverse stops at ninety degrees");
+    g.keys[g_set.key[ACT_FORWARD]]=true;g.updatePlayer(.05f);g.clearGameplayInput();
+    check(!g.dshk.on&&g.dshk.deployed,"movement deliberately dismounts while leaving the emplacement available");
+    const int charges=g.dshk.charges;g.player.pos=g.dshk.anchor;g.dshk.ammo=73;g.dshk.heat=.5f;g.pressed['F']=true;g.updateWeapons(.01f);
+    check(g.dshk.on&&g.dshk.charges==charges&&g.dshk.ammo==73&&g.dshk.heat>.49f,"F remount preserves belt heat and deployment charge");
+    const auto checkpoint=g.dshkCheckpointEncode();g.dshk.ammo=150;g.dshk.health=dshk::HEALTH;g.dshk.on=false;
+    check(g.dshkCheckpointRestore(checkpoint)&&g.dshk.ammo==73&&g.dshk.heat>.49f&&!g.dshk.on&&g.dshk.deployed,"checkpoint restores finite emplacement resources dismounted");
+    const auto preserved=g.dshkCheckpointEncode();check(!g.dshkCheckpointRestore(checkpoint+" corrupt")&&g.dshkCheckpointEncode()==preserved,"invalid checkpoint leaves emplacement state atomic");
 
-    fresh();
-    check(inGadgets(), "the DSHK 38 is in the gadget inventory");
-    { int pool = -1; for (int i = 0; i < g.gadgetPoolSize(); i++) if (g.gadgetPoolSlot(i) == GT_DSHK) pool = i;
-      const int saved = g.gadgetKit[0]; g.gadgetKit[0] = pool;
-      check(pool >= 0 && g.gadgetSlot(0) == GT_DSHK, "the DSHK 38 can be picked into the three-gadget kit"); g.gadgetKit[0] = saved; }
-    check(g.grenadeCount(GT_DSHK) == dshk::CHARGES, "a fresh run carries the full set of deployments");
-    check(std::string(grenadeName(GT_DSHK)) == "DSHK 38", "the gadget is named DSHK 38");
+    fresh();g.gameMode=MODE_SURVIVAL;g.throwGrenade();Enemy target;target.pos={0,0,-12};target.passive=true;target.health=target.maxHealth=1.e6f;g.enemies.push_back(target); // Finite-reserve mode: Practice intentionally replenishes all carried reserves each update.
+    g.curWeapon=W_RPG;g.weapons[W_RPG].mag=1;g.weapons[W_RPG].reserve=2;g.weapons[W_RPG].cooldown=.3f;g.updateWeapons(.31f);
+    g.mouseDown[0]=true;const int beforeShots=g.hfx.stats.shotsFired;g.updateWeapons(.01f);
+    check(g.enemies[0].health<1.e6f&&g.dshk.ammo==dshk::BELT-1,"actual mounted round damages an enemy and consumes one belt round");
+    check(g.weapons[W_RPG].mag==1&&g.weapons[W_RPG].reserve==2&&g.grenadesList.empty(),"mounting with RPG selected never launches a rocket or spends carried ammunition");
+    check(g.player.recoilPitch>=dshk::KICK*.9f&&std::fabs(g.weapons[W_RPG].cooldown-.1f)<.002f,"mounted fire uses heavy recoil and six-hundred RPM cadence");
+    for(int i=0;i<60;i++)g.updateWeapons(1.f/60);
+    check(g.hfx.stats.shotsFired-beforeShots>=10&&g.hfx.stats.shotsFired-beforeShots<=12,"actual sixty-Hz trigger maintains approximately ten rounds per second");
+    for(int i=0;i<6*60;i++)g.updateWeapons(1.f/60);
+    check(g.dshk.overheated||g.dshk.heat>dshk::RESUME_HEAT,"continuous fire accumulates heat and forces burst management");
+    g.mouseDown[0]=false;for(int i=0;i<4*60;i++)g.updateWeapons(1.f/60);
+    check(!g.dshk.overheated&&g.dshk.heat<dshk::RESUME_HEAT,"release allows a hot barrel to recover");
+    g.dshk.ammo=1;g.dshk.heat=0;g.dshk.fireCd=g.weapons[W_RPG].cooldown=0;g.mouseDown[0]=true;const int last=g.hfx.stats.shotsFired;g.updateWeapons(.01f);for(int i=0;i<60;i++)g.updateWeapons(1.f/60);
+    check(g.dshk.ammo==0&&g.hfx.stats.shotsFired==last+1,"empty belt cannot manufacture additional shots");
+    g.mouseDown[0]=false;while(g.dshk.deployed)g.updateWeapons(.1f);
+    check(!g.dshk.on&&g.dshk.t==0&&g.weapons[W_RPG].mag==1,"lifetime removes emplacement without touching personal ammunition");
 
-    // ---- deploy
-    fresh();
-    g.throwGrenade();
-    check(g.dshk.on && std::fabs(g.dshk.t - dshk::SECONDS) < 0.01f, "using the gadget mounts the gun for thirty seconds");
-    check(g.grenadeCount(GT_DSHK) == dshk::CHARGES - 1, "a deployment spends one charge");
-    check(std::fabs(g.dshk.pos.z + dshk::STANDOFF) < 0.05f && std::fabs(g.dshk.pos.x) < 0.01f, "the gun is dropped in front of the operator");
+    fresh();g.throwGrenade();g.dshkDismount(false);int owner=0;
+    const float ray=g.dshkRay(g.dshk.pos+Vec3(0,1,3),{0,0,-1},10,owner);
+    check(owner==1&&ray<10,"receiver hit region is hittable from the world");
+    check(g.dshkDamage(1,100,0)&&g.dshk.health==dshk::HEALTH-100,"authoritative emplacement damage reduces shared health");
+    g.player.pos=g.dshk.anchor;g.dshkDeploy();g.dshkDamage(1,1000,0);
+    check(!g.dshk.on&&!g.dshk.deployed&&g.dshk.health==0,"destroying a mounted gun immediately releases its operator");
+    fresh();g.colliders={{{-8,0,-1.1f},{8,4,-1.f}}};g.buildCollisionGrid();g.throwGrenade();check(!g.dshk.on&&g.dshk.charges==dshk::CHARGES,"wall refusal preserves charge");
+    fresh();g.player.onGround=false;g.throwGrenade();check(!g.dshk.on,"airborne operator cannot deploy");
+    fresh();g.pvpm.active=true;g.pvpm.mode=PVP_TDM;check(g.dshkAvailable()&&g.gadgetPoolSize()==9&&g.gadgetPoolSlot(8)==GT_DSHK,"ordinary PvP exposes host-authoritative DShK in its gadget kit");g.pvpm.mode=PVP_EVOLUTION;check(!g.dshkAvailable(),"Evolution retains its assigned weapon restrictions");g.pvpm.active=false;
+    MeshBuilder a,b,c;buildDshkModel(a,b,c);check(a.vertices.size()>200&&b.vertices.size()>1000&&c.vertices.size()>300,"distinct mount finned barrel spade grips and linked belt have actual geometry");
+    float earlierScale=0;
+    for(int testedWave:{30,100}) {
+        fresh();g.gameMode=MODE_ZOMBIE;g.wave=testedWave;g.gunUpgradeTier=6;g.difficultyGun=1.1f;g.curWeapon=W_RPG;
+        g_upgLocal.lvl[W_RPG]=0;const float scale=g.dshkDamageMul();g_upgLocal.lvl[W_RPG]=UPG_MAX_LEVEL;
+        check(scale>1&&std::fabs(g.dshkDamageMul()-scale)<scale*.0001f,"wave-calibrated DShK ignores selected gun upgrade multiplier");
+        if(earlierScale>0)check(scale>earlierScale*1.5f,"DShK keeps late-wave pressure and tier calibration through wave one hundred");earlierScale=scale;
+        g.throwGrenade();g.dshk.fireCd=0;g.weapons[W_RPG].mag=1;g.weapons[W_RPG].cooldown=0;
+        Enemy sample;sample.pos={0,0,-12};sample.passive=true;sample.health=sample.maxHealth=1.e7f;g.enemies.push_back(sample);
+        g.tryFire();const float localDamage=1.e7f-g.enemies[0].health;g.enemies[0]=sample;g.dshkRemoteFire(2,g.dshk);const float remoteDamage=1.e7f-g.enemies[0].health;
+        logLine("[dshktest] calibration wave=%d scale=%.4f local=%.1f remote=%.1f",testedWave,scale,localDamage,remoteDamage);
+        check(localDamage>0&&std::fabs(localDamage-remoteDamage)<=std::max(2.f,localDamage*.03f),"local and host-simulated remote DShK rounds share calibrated damage");
+    }
 
-    // ---- pinned behind it
-    g.keys[g_set.key[ACT_FORWARD]] = true; g.keys[g_set.key[ACT_SPRINT]] = true;
-    for (int i = 0; i < 30; i++) g.updatePlayer(1.f / 60.f);
-    check(std::fabs(g.player.pos.x) < 0.001f && std::fabs(g.player.pos.z) < 0.001f, "the operator cannot walk away from the gun");
-    g.clearGameplayInput();
-    g.player.yaw = 3.0f; g.player.pitch = 1.4f; g.updatePlayer(1.f / 60.f);
-    check(std::fabs(std::remainder(g.player.yaw - g.dshk.yaw, 2 * PI)) <= dshk::ARC_YAW + 0.001f && g.player.pitch <= dshk::PITCH_MAX + 0.001f, "traverse and elevation are limited");
-    g.player.yaw = 0; g.player.pitch = 0;
-
-    // ---- firing: infinite rounds, high damage, low cadence, heavy kick
-    target({0, 0, -12});
-    const int mag = g.weapons[0].mag, shotsBefore = g.hfx.stats.shotsFired;
-    g.updateWeapons(0.35f);                      // deployment locks the trigger briefly
-    check(g.hfx.stats.shotsFired == shotsBefore, "the trigger is locked for a moment after deploying");
-    g.mouseDown[0] = true; g.mousePressed[0] = true;
-    g.updateWeapons(0.01f);
-    const float dealt = 1.0e6f - g.enemies[0].health;
-    check(dealt >= 100.0f, "one DShK round does heavy damage");
-    check(g.weapons[0].mag == mag, "firing does not draw on the equipped weapon's magazine");
-    check(g.player.recoilPitch >= dshk::KICK * 0.9f, "each round kicks the view hard");
-    check(std::fabs(g.weapons[0].cooldown - 60.0f / dshk::RPM) < 0.02f, "cadence is the slow DShK rate");
-    g.updateWeapons(0.01f);
-    check(g.hfx.stats.shotsFired == shotsBefore + 1, "the trigger respects the low fire rate");
-
-    // ---- thirty seconds of sustained fire, then it is gone
-    g.enemies[0].health = g.enemies[0].maxHealth = 1.0e9f;
-    int frames = 0, rounds0 = g.hfx.stats.shotsFired;
-    const float window = g.dshk.t;
-    for (; g.dshk.on && frames < 60 * 40; frames++) { g.mouseDown[0] = true; g.updateWeapons(1.f / 60.f); }
-    const int fired = g.hfx.stats.shotsFired - rounds0;
-    const float expected = window * dshk::RPM / 60.0f;
-    check(!g.dshk.on && std::fabs(frames / 60.0f - window) < 0.1f, "the gun is stowed when the thirty seconds run out");
-    check(std::fabs(fired - expected) <= 4.0f, "the full window is thirty seconds of continuous fire");
-    check(g.weapons[0].mag == mag, "the whole burst never touched the magazine");
-    check(std::fabs(g.player.recoilPitch) < 0.001f, "view kick is cleared when the gun is stowed");
-
-    // ---- charges, early exit, death, walls
-    g.mouseDown[0] = false;
-    g.throwTimer = 0; g.throwGrenade();
-    check(g.dshk.on && g.grenadeCount(GT_DSHK) == 0, "the second deployment spends the last charge");
-    g.pressed[g_set.key[ACT_GRENADE]] = true; g.updateWeapons(0.01f); g.clearGameplayInput();
-    check(!g.dshk.on, "pressing use again leaves the gun early");
-    g.throwTimer = 0; g.throwGrenade();
-    check(!g.dshk.on, "no charges left means no deployment");
-
-    fresh(); g.player.health = 0; g.throwGrenade(); g.updateWeapons(0.01f);
-    check(!g.dshk.on, "a dead player cannot man the gun");
-
-    fresh(); g.throwGrenade(); g.player.health = 0; g.updateWeapons(0.01f);
-    check(!g.dshk.on, "dying while mounted drops the gun");
-
-    fresh(); g.colliders = {{{-8, 0, -1.1f}, {8, 4, -1.0f}}}; g.buildCollisionGrid(); g.throwGrenade();
-    check(!g.dshk.on && g.grenadeCount(GT_DSHK) == dshk::CHARGES, "it cannot be dropped into a wall and costs nothing when refused");
-
-    fresh(); g.player.onGround = false; g.throwGrenade();
-    check(!g.dshk.on, "it cannot be deployed mid-air");
-
-    fresh(); g.throwGrenade(); g.resetGame(); g.grenadeType = GT_DSHK;
-    check(!g.dshk.on && g.grenadeCount(GT_DSHK) == dshk::CHARGES, "a new run dismounts and refills the charges");
-
-    prog::g_prof = profile; prog::g_profDirty = dirty; prog::g_profReadOnly = readOnly; g_set = settings; g_upgLocal = levels;
-    logLine("[dshktest] %s (%d failure%s)", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
-    return failures;
+    // Real UDP request/state path; host chooses deployment, damage, cadence and resources.
+    fresh();auto remote=std::make_unique<Game>();Game& client=*remote;client.gameMode=MODE_PRACTICE;client.resetGame();client.state=ST_PLAY;client.bounds=g.bounds;client.player.onGround=true;client.player.health=100;client.player.pos={3,0,0};client.player.yaw=client.player.pitch=0;client.curWeapon=0;client.weapons[0].mag=30;
+    const bool hosted=g.net.host(0,false,0,"DSHK_HOST");sockaddr_in address{};int addressSize=sizeof(address);if(hosted)getsockname(g.net.m_sock,reinterpret_cast<sockaddr*>(&address),&addressSize);
+    if(hosted)client.net.beginJoin(ntohs(address.sin_port),"127.0.0.1","DSHK_CLIENT");
+    auto pump=[&](int milliseconds,bool fire=false){DWORD end=GetTickCount()+milliseconds;do{g.frameTime=client.frameTime=1.f/60;g.gameTime+=1.f/60;client.gameTime+=1.f/60;g.netPushLocal();client.netPushLocal();g.net.update(0);client.net.update(0);g.dshkNetPump();client.dshkNetPump();if(fire)client.updateWeapons(1.f/60);Sleep(3);}while(static_cast<int>(end-GetTickCount())>0);};
+    pump(600);check(hosted&&client.net.status()==NET_READY&&client.dshkEpoch>0,"real UDP peer receives host equipment epoch and charges");
+    if(hosted&&client.net.status()==NET_READY) {
+        const int id=client.net.myId();client.grenadeType=GT_DSHK;client.dshkDeploy();pump(300);
+        auto found=g.dshkRemotes.find(id);check(client.dshk.on&&found!=g.dshkRemotes.end()&&found->second.on&&found->second.charges==1,"host validates and replicates remote deployment once");
+        target.pos={3,0,-12};target.health=target.maxHealth=10000;g.enemies.push_back(target);client.mouseDown[0]=true;const int carried=client.weapons[0].mag;pump(320,true);client.mouseDown[0]=false;pump(120);
+        check(g.enemies.back().health<10000&&client.dshk.ammo<dshk::BELT&&client.weapons[0].mag==carried,"remote mounted intent damages on host without spoofing held-gun damage or ammunition");
+        auto& canonical=g.dshkRemotes[id];const int ammunition=canonical.ammo,sequence=canonical.request,life=canonical.life;
+        const std::string prefix="MI DSK "+std::to_string(g.dshkEpoch)+" ";
+        client.net.sendModeInput(prefix+std::to_string(life)+" "+std::to_string(sequence)+" F 0 0");client.net.sendModeInput(prefix+std::to_string(life+1)+" "+std::to_string(sequence+1)+" F 0 0");client.net.sendModeInput(prefix+std::to_string(life)+" "+std::to_string(sequence+2)+" F 3.14 0");pump(160);
+        check(canonical.ammo==ammunition,"duplicate wrong-life and out-of-traverse fire cannot spend or create shots");
+        check(!client.dshkDamage(id,1000,0)&&canonical.health==dshk::HEALTH,"client cannot directly choose emplacement damage");
+        const int chargesBefore=client.dshk.charges,ammoBefore=client.dshk.ammo;const float healthBefore=client.dshk.health;client.dshkHostChanged();check(client.dshk.charges==chargesBefore&&client.dshk.ammo==ammoBefore&&client.dshk.health==healthBefore,"host endpoint change preserves all carried emplacement resources");pump(100);
+        PvpRules rules;g.pvpm.active=true;g.pvpm.rules=&rules;g.pvpm.mode=PVP_TDM;g.pvpm.t=1;g.pvpm.addPlayer(g.net.myId(),0,"DSHK_HOST");g.pvpm.addPlayer(id,1,"DSHK_CLIENT");g.pvpm.find(g.net.myId())->pos={3,0,-8};g.pvpm.find(id)->pos={3,0,0};g.player.pos={3,0,-8};g.player.armor=0;g.spawnShield=0;g.enemies.clear();
+        canonical.heat=0;canonical.overheated=false;canonical.fireCd=0;canonical.ammo=50;g.dshkSync=0;pump(120);client.mouseDown[0]=true;pump(300,true);client.mouseDown[0]=false;
+        check(g.player.health<=0&&!g.hfx.killFeed.empty()&&g.hfx.killFeed.front().weapon=="DSHK","host-simulated remote DShK resolves PvP health and exact kill method");
+        g.dshkDamage(id,1000,0);pump(160);check(!client.dshk.on&&!client.dshk.deployed&&client.dshk.health==0,"destroyed remote emplacement releases its owner and converges shared health");
+    }
+    client.net.leave();g.pvpStop();g.net.leave();prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;g_upgLocal=levels;
+    logLine("[dshktest] %d passed, %d failed",passed,failures);return failures;
 }

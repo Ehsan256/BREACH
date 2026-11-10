@@ -6,6 +6,25 @@
 #include <sstream>
 #include <map>
 
+// One resolver supplies both card artwork and the highlighted preview. These
+// are representative authored battlefields, not a change to the match map.
+int menuArtworkMap(int row,int current) {
+    if(row>=RID_MAP0&&row<RID_MAP0+mapDefCount())return row-RID_MAP0;
+    if(row==RID_CASTEL||row==500+PVP_CASTEL)return woodenPalaceMapId();
+    if(row==RID_TRAIN||row==500+PVP_TRAIN)return trainMapId();
+    if(row==RID_WW2||row==500+PVP_WW2)return worldWarMapId();
+    if(row==RID_HUNT||row==500+PVP_HUNT)return huntDefaultMap();
+    if(row==RID_EXTRACTION||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
+    if(row==RID_MODE0+MODE_SURVIVAL)return 0;
+    if(row==RID_MODE0+MODE_PRACTICE)return 2;
+    if(row==RID_MODE0+MODE_ZOMBIE)return 3;
+    if(row>=500&&row<500+PVP_COUNT) {
+        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise"};
+        if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
+    }
+    return current;
+}
+
 namespace {
 const Vec4 INK(.95f,.94f,.89f,1), DIM(.68f,.74f,.71f,1), ACCENT(.95f,.62f,.24f,1);
 const Vec4 PANEL(.025f,.038f,.035f,.97f), LINE(.19f,.24f,.21f,1);
@@ -29,6 +48,34 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
     hud.setTextureRGBA(tex.id);
     hud.rectTex(x,y,w,h,u,v,1-u,1-v,Vec4(1,1,1,alpha));
     hud.setTexture(hud.whiteTex);
+}
+// Small objective emblems are drawn natively over the renderer-captured scene.
+// They remain crisp at both card and preview sizes, with no new raster assets.
+void modeObjective(HUD& hud,int row,float x,float y,float size) {
+    int mode=row>=500&&row<500+PVP_COUNT?row-500:-1;
+    if(mode<0&&!(row>=RID_MODE0&&row<RID_MODE0+MODE_COUNT))return;
+    const Vec4 ink(.95f,.94f,.89f,1),shadow(.015f,.024f,.02f,.87f),amber(.95f,.62f,.24f,1);
+    hud.rect(x,y,size,size,shadow);
+    const float u=size/48.f;
+    auto line=[&](float a,float b,float c,float d){hud.line(x+a*u,y+b*u,x+c*u,y+d*u,2*u,ink);};
+    auto rect=[&](float a,float b,float w,float h){hud.rect(x+a*u,y+b*u,w*u,h*u,ink);};
+    auto diamond=[&](float a,float b,float r){line(a,b-r,a+r,b);line(a+r,b,a,b+r);line(a,b+r,a-r,b);line(a-r,b,a,b-r);};
+    if(mode==PVP_TDM) {for(int i=0;i<2;i++){rect(9+i*21,11,8,8);rect(7+i*21,23,12,14);}line(22,14,26,34);}
+    else if(mode==PVP_FFA) {diamond(24,24,15);rect(20,15,8,8);rect(18,26,12,9);}
+    else if(mode==PVP_DOM) {diamond(12,24,7);diamond(24,24,7);diamond(36,24,7);}
+    else if(mode==PVP_SND) {rect(15,18,20,19);line(22,18,22,12);line(22,12,30,9);line(30,9,35,12);hud.rect(x+23*u,y+24*u,4*u,7*u,amber);}
+    else if(mode==PVP_KC) {line(12,12,25,12);line(25,12,29,17);line(29,17,29,33);line(29,33,12,33);line(12,33,12,12);rect(15,16,3,3);line(23,27,29,33);line(29,33,38,21);}
+    else if(mode==PVP_HP) {diamond(24,24,15);diamond(24,24,8);rect(21,21,6,6);}
+    else if(mode==PVP_EVOLUTION) {for(int i=0;i<3;i++){line(12,31-i*8,24,23-i*8);line(24,23-i*8,36,31-i*8);}}
+    else if(mode==PVP_WW2) {line(10,12,38,36);line(38,12,10,36);rect(9,8,6,11);rect(33,8,6,11);}
+    else if(mode==PVP_CASTEL) {rect(10,20,28,18);rect(10,10,6,12);rect(21,13,6,9);rect(32,10,6,12);hud.rect(x+20*u,y+28*u,8*u,10*u,shadow);}
+    else if(mode==PVP_HUNT) {diamond(24,24,13);line(24,7,24,17);line(24,31,24,41);line(7,24,17,24);line(31,24,41,24);}
+    else if(mode==PVP_TRAIN) {rect(13,10,22,25);hud.rect(x+17*u,y+14*u,14*u,9*u,shadow);line(18,35,11,41);line(30,35,37,41);rect(17,28,4,3);rect(27,28,4,3);}
+    else if(mode==PVP_KNIVES) {line(12,10,34,34);line(36,10,14,34);line(9,29,20,39);line(28,39,39,29);}
+    else if(row==RID_MODE0+MODE_PRACTICE) {diamond(24,24,16);diamond(24,24,9);rect(22,22,4,4);}
+    else if(row==RID_MODE0+MODE_ZOMBIE) {rect(12,12,24,19);rect(17,31,14,6);hud.rect(x+16*u,y+18*u,5*u,6*u,shadow);hud.rect(x+27*u,y+18*u,5*u,6*u,shadow);}
+    else if(row==RID_MODE0+MODE_EXTRACTION) {line(12,10,12,38);line(12,38,29,38);line(27,17,37,24);line(37,24,27,31);line(17,24,37,24);}
+    else {for(int i=0;i<3;i++){line(10,16+i*8,19,12+i*8);line(19,12+i*8,29,19+i*8);line(29,19+i*8,38,14+i*8);}}
 }
 std::string shortened(const Font& font,std::string text,float scale,float width) {
     if(font.measure(text,scale)<=width)return text;
@@ -199,23 +246,10 @@ void Game::menuDrawPage(bool pauseCtx) {
             hud.text(fontSmall,box.x+box.w-60*s,box.y+16*s,.45f*s,selected?dark:DIM,"F5"); continue;
         }
         if(style==3) {
-            int artMap=mapIndex;
-            if(r.id>=RID_MAP0&&r.id<RID_MAP0+mapDefCount())artMap=r.id-RID_MAP0;
-            else if(r.id==RID_CASTEL)artMap=woodenPalaceMapId();
-            else if(r.id==RID_TRAIN)artMap=trainMapId();
-            else if(r.id==RID_WW2)artMap=worldWarMapId();
-            else if(r.id==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();artMap=extractionMapId();}
-            else if(r.id==RID_MODE0+MODE_ZOMBIE)artMap=3;
-            else if(r.id==RID_MODE0+MODE_PRACTICE)artMap=2;
-            else if(r.id>=500&&r.id<500+PVP_COUNT) {
-                const int mode=r.id-500;
-                if(mode==PVP_WW2)artMap=worldWarMapId();
-                else if(mode==PVP_CASTEL)artMap=woodenPalaceMapId();
-                else if(mode==PVP_TRAIN)artMap=trainMapId();
-                else { for(int m=6;m<mapDefCount();m++)if(!mapDef(m).hidden) {const auto* rules=pvpRulesForMap(m);if(rules&&rules->supports(mode)){artMap=m;break;}} }
-            }
+            const int artMap=menuArtworkMap(r.id,mapIndex);
             const float imageH=box.h-32*s;
             menuArt(hud,artMap,box.x+3*s,box.y+3*s,box.w-6*s,imageH);
+            modeObjective(hud,r.id,box.x+box.w-44*s,box.y+9*s,32*s);
             if(selected)hud.rect(box.x,box.y,box.w,3*s,ACCENT);
             hud.text(fontSmall,box.x+10*s,box.y+imageH+9*s,.47f*s,text,shortened(fontSmall,r.label,.47f*s,box.w-29*s));
             if(focused)hud.text(fontSmall,box.x+box.w-18*s,box.y+imageH+9*s,.47f*s,text,">");
@@ -274,14 +308,10 @@ void Game::menuDrawPage(bool pauseCtx) {
     };
     hud.rect(hx,l.py,hw,H-l.py-120*s,Vec4(.019f,.028f,.026f,.88f));
     if(!settingsView&&!pauseCtx&&!mu.confirm) {
-        int preview=mapIndex;
-        if(id>=RID_MAP0&&id<RID_MAP0+mapDefCount())preview=id-RID_MAP0;
-        if(id==RID_CASTEL||id==500+PVP_CASTEL)preview=woodenPalaceMapId();
-        if(id==RID_TRAIN||id==500+PVP_TRAIN)preview=trainMapId();
-        if(id==RID_WW2||id==500+PVP_WW2)preview=worldWarMapId();
-        if(id==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();preview=extractionMapId();}
+        const int preview=menuArtworkMap(id,mapIndex);
         const float imageH=(setup?112.f:188.f)*s;
         menuArt(hud,preview,hx+12*s,l.py+12*s,hw-24*s,imageH);
+        modeObjective(hud,id,hx+hw-68*s,l.py+24*s,44*s);
         hud.rect(hx+12*s,l.py+12*s+imageH-3*s,hw-24*s,3*s,ACCENT);
         hy=l.py+imageH+30*s;
         if(setup) {

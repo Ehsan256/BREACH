@@ -52,7 +52,7 @@ static const int   BOSS_PELLETS = 9;
 static const float BOSS_SHOTGUN_WINDUP = 1.0f, BOSS_PELLET_DMG = zbal::BOSS_HIT_DMG / (float)BOSS_PELLETS;   // a full burst connects for BOSS_HIT_DMG
 static const float BOSS_SLAM_WINDUP = zbal::SLAM_WINDUP, BOSS_SLAM_DMG = zbal::SLAM_DMG, BOSS_SLAM_RADIUS = zbal::SLAM_RADIUS;   // new: ground slam when the player is close
 static const float BOSS_TIER_MUL = zbal::BOSS_TIER_MUL;       // every boss power (health, damage, speed, fire rate) grows by this per earlier boss
-static float bossPower(int tier) { return std::pow(BOSS_TIER_MUL, (float)tier); }
+static float bossPower(int tier) { return std::pow(BOSS_TIER_MUL,(float)std::min(std::max(tier,0),6)); }
 static const float BOSS_CHARGE_WINDUP = zbal::CHARGE_WINDUP, BOSS_CHARGE_TIME = zbal::CHARGE_TIME, BOSS_CHARGE_DMG = zbal::CHARGE_DMG;   // new: telegraphed rush that hits whoever it reaches
 static float bossWindup(int kind) { return kind == 1 ? BOSS_ROCKET_WINDUP : (kind == 3 ? BOSS_SLAM_WINDUP : (kind == 4 ? BOSS_CHARGE_WINDUP : BOSS_SHOTGUN_WINDUP)); }
 static const float SNIPER_WINDUP = 1.0f;       // seconds of laser before the shot
@@ -157,7 +157,7 @@ void Game::spawnBoss() {
     bossName = BOSS_NAMES[((std::max(wave, 5) / 5) - 1 + 5) % 5];
     b.bossTier = bossSpawns++;
     const float pw = bossPower(b.bossTier);
-    b.health = b.maxHealth = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth * pw;   // tracks the shared enemy HP curve so the boss cannot fall behind trash as guns scale, +25 % every later spawn on top
+    b.health = b.maxHealth = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth * pw * pveHealthMul(true);
     b.lastHp = b.health;
     b.speed *= std::min(pw, 1.8f);
     if (b.bossTier > 0) bossName += " MK" + std::to_string(b.bossTier + 1);
@@ -176,12 +176,12 @@ void Game::spawnZombieBoss() {
     if (enemies.empty()) return;
     Enemy& b = enemies.back();
     if (b.type != ET_BOSS) return;
-    b.health = b.maxHealth = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth * bossPower(b.bossTier);   // same shared curve as spawnBoss, so the zombie-mode boss stays ahead of trash too
+    b.health = b.maxHealth = zbal::BOSS_BASE_HP * zbal::enemyHpScale(wave) * difficultyHealth * bossPower(b.bossTier) * pveHealthMul(true);
     b.lastHp = b.health;
     bossMaxHp = b.maxHealth;
     bossHp = b.health;
     Vec3 bp = b.pos;
-    int n = BOSS_ESCORTS_BASE + BOSS_ESCORTS_PER_5_WAVES * (wave / 5);
+    int n = std::min(16,BOSS_ESCORTS_BASE+BOSS_ESCORTS_PER_5_WAVES*(wave/5));
     for (int i = 0; i < n; i++) {                   // ordinary mix only: shambler / runner / brute by the usual wave rules
         float r = rnd01();
         int kind = ZK_SHAMBLER;
@@ -251,6 +251,10 @@ void Game::enemyKilledHook(Enemy& e, bool head) {
 
 // explode() with a switch for the target: boss rockets and exploders (zombies take part in the blast, soldiers' own shots do not)
 void Game::enemyExplosion(const Vec3& pos, float radius, float playerDmg, bool hurtEnemies) {
+    for(auto& actor:enemies)if(actor.coopBotId&&actor.alive) {
+        const float distance=length(actor.pos+Vec3(0,.9f,0)-pos),reach=radius*.875f;
+        if(distance<reach&&lineOfSight(pos,actor.pos+Vec3(0,.9f,0)))zombieCompanionHit(actor.coopBotId,playerDmg*(1-distance/reach)*difficultyDamage);
+    }
     explodeHurtEnemies = hurtEnemies;
     // explode() gives the player maxDmg * 58/165 at the centre, so scale to the requested player damage
     float maxDmg = playerDmg * (165.0f / 58.0f);
@@ -437,6 +441,7 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
     }
     // ------------------------------------------------------------------------------------------------ BOSS
     case ET_BOSS: {
+        if(coopBossThink(e,dt))return true;
         bool phase2 = e.health < e.maxHealth * 0.5f;
         const bool enraged = e.health < e.maxHealth * 0.25f;                   // last quarter: attacks come much faster
         const float pw = bossPower(e.bossTier);
@@ -524,10 +529,7 @@ bool Game::enemyTypeThink(Enemy& e, float dt, EnemyCtx& c) {
                 }
                 e.atkCd = (phase2 ? rndRange(1.6f, 2.6f) : rndRange(2.8f, 4.2f)) / pw * (enraged ? 0.6f : 1.0f);
                 if (gameMode == MODE_ZOMBIE && phase2 && e.bossSummonCd <= 0.0f) {   // new: calls an escort of zombies once hurt
-                    e.bossSummonCd = 18.0f;
-                    int n = 3 + e.bossTier * 2;
-                    for (int i = 0; i < n; i++) queueZombie(i % 3 == 2 ? ZK_RUNNER : ZK_SHAMBLER, ringPoint(e.pos, 3.0f, 6.0f), (float)i * 0.2f);
-                    addFeed(std::string(bossName) + " SUMMONS REINFORCEMENTS", Vec3(1.0f, 0.35f, 0.25f));
+                    coopBossSource(e);
                 }
             }
             return true;                                                      // plants its feet while charging an attack
@@ -839,8 +841,9 @@ void enemyResetStatics() {     // new run: the power-up drop counter and the nuk
 
 float Game::powerupDamageMul() const { return gameMode!=MODE_EXTRACTION && powerupActive(PU_DOUBLE_DAMAGE) ? 2.0f : 1.0f; }
 float Game::zombieDmgMul() const {
-    const float ramp = std::pow(1.05f, (float)std::min(std::max(0, wave - 1), 24)) * (1.0f + 0.01f * (float)std::max(0, wave - 25));   // +5 % a wave to wave 25 (~3.2x), then +1 % a wave
-    return difficultyDamage * (gameMode == MODE_ZOMBIE && waveScaling ? ramp : 1.0f);
+    const float ramp=1.f+1.2f*(1.f-std::exp(-std::min(std::max(wave-1,0),1000)/18.f));
+    const float pressure=pveAdaptiveOn()&&pveBalance.wave==wave?clampf(pveBalance.pressure,.86f,1.04f):1.f;
+    return difficultyDamage*(gameMode==MODE_ZOMBIE&&waveScaling?ramp*pressure:1.f);
 }
 float Game::gunDamageMul() const {
     if(gameMode==MODE_EXTRACTION) return 1.0f;
@@ -848,7 +851,7 @@ float Game::gunDamageMul() const {
     const float scoreMul = waveMode ? zbal::tierDamageMul(gunUpgradeTier) : 1.0f;                // +5 % of base per score tier, capped
     const int scaleWave = gameMode == MODE_SURVIVAL ? std::max(wave - 10, 0) + 1 : wave;          // survival soldiers only start scaling after wave 10 (game_ai.cpp)
     const float waveMul = waveMode && waveScaling ? zbal::gunWaveScale(scaleWave) : 1.0f;          // S(w) / D(w): tracks the enemy health curve
-    return scoreMul * waveMul * difficultyGun * powerupDamageMul() * upgDamageMul(curWeapon);
+    return scoreMul * waveMul * difficultyGun * powerupDamageMul() * upgDamageMul(curWeapon) * pveDamageMul();
 }
 
 bool Game::puHostPickup(int dropId, const Vec3& pickerPos, int pickerId) {

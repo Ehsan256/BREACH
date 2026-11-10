@@ -48,8 +48,8 @@ int runHuntGameTests(Game&){
     check("duplicate finishing damage cannot add a second death",!g.pvpDamage(2,1,50,false,{},11)&&g.pvpm.find(1)->deaths==1);
     reset();g.hunt.find(1)->revivesUsed=1;g.pvpDamage(2,1,150,false,{},11);
     check("eliminated owner cannot fire a direct shot",g.hunt.find(1)->status==HUNT_ELIMINATED&&!g.pvpDamage(1,2,100,false,{},0));
-    check("an already-launched host grenade still damages Hunter after its owner dies",g.pvpDamage(1,2,100,false,{},-2)&&g.pvpm.find(2)->health==1975&&g.pvpm.find(2)->armor==225);
-    g.hunt.phase=HUNT_PREPARATION;check("delayed grenade damage still obeys Hunt phase protection",!g.pvpDamage(1,2,100,false,{},-2));
+    check("an already-launched host grenade still damages Hunter after its owner dies",g.pvpDamage(1,2,100,false,{},PVP_FRAG_WEAPON)&&g.pvpm.find(2)->health==1975&&g.pvpm.find(2)->armor==225);
+    g.hunt.phase=HUNT_PREPARATION;check("delayed grenade damage still obeys Hunt phase protection",!g.pvpDamage(1,2,100,false,{},PVP_FRAG_WEAPON));
     reset();g.pvpm.find(1)->health=30;g.pvpTickVitals(60);check("Hunt does not inherit ordinaryPvP regeneration",g.pvpm.find(1)->health==30);check("ordinary healing pickups cannot bypass finite Hunt supplies",!g.pvpPickupVitals(1,1,0)&&g.pvpm.find(1)->health==30);
     reset();g.hunt.phase=HUNT_PREPARATION;auto input=[&](int id,int seq,int action,int target=-1){g.huntInput(id,"MI U 61 1 "+std::to_string(seq)+" "+std::to_string(action)+" "+std::to_string(target));};
     input(1,1,HUNT_SELECT_CLASS,HUNT_MEDIC);check("preparation class selection issues correct finite medical kit",g.hunt.find(1)->klass==HUNT_MEDIC&&g.hunt.find(1)->healCharges==2&&g.hunt.find(1)->classLocked);
@@ -84,9 +84,18 @@ int runHuntGameTests(Game&){
     check("Hunt result stage keeps ready usable and ignores hidden map votes",g.huntResultActive()&&g.pvpPost.lobby.p[0].ready&&g.pvpPost.lobby.p[0].vote==-1);
     g.clearGameplayInput();g.pvpPost.age=6;g.pressed['2']=true;g.pvpPostInput();g.clearGameplayInput();
     check("Hunt result stage restores map voting and ready confirmation afterward",!g.huntResultActive()&&g.pvpPost.lobby.p[0].vote==1&&!g.pvpPost.lobby.p[0].ready);
-    g.pvpSel=PVP_HUNT;g.mu.page=PG_PLAY;std::vector<MenuRow> rows;g.menuBuildRows(rows);auto row=[&](int id){return std::any_of(rows.begin(),rows.end(),[&](const MenuRow& r){return r.id==id;});};
+    g.pvpStop();g.state=ST_MENU;g.mu.page=PG_MODES;g.mu.modeReturn=PG_PLAY;g.menuActivate(500+PVP_HUNT);
+    std::vector<MenuRow> rows;g.menuBuildRows(rows);auto row=[&](int id){return std::any_of(rows.begin(),rows.end(),[&](const MenuRow& r){return r.id==id;});};
+    check("direct Hunt mode card opens the authored scenario setup",g.mu.page==PG_PLAY&&g.gameMode==MODE_DEATHMATCH&&g.pvpSel==PVP_HUNT&&g.mapIndex==huntDefaultMap());
     check("Hunt setup exposes class choice without manual teams, perks or bots",row(RID_HUNTCLASS)&&!row(RID_TEAM)&&!row(RID_PERK)&&!row(RID_BOTS));
-    g.mu.page=PG_MAPS;rows.clear();g.menuBuildRows(rows);check("all four authored Hunt scenarios are selectable including campaign bunker",row(RID_MAP0+4)&&row(RID_MAP0+11)&&row(RID_MAP0+22)&&row(RID_MAP0+24));
+    bool scenarios=true;g.mu.mapReturn=PG_PLAY;
+    for(int map:{4,11,22,24}) {
+        g.mu.page=PG_MAPS;rows.clear();g.menuBuildRows(rows);
+        scenarios&=row(RID_MAP0+map);
+        g.menuActivate(RID_MAP0+map);
+        scenarios&=g.mapIndex==map&&g.mu.page==PG_PLAY&&huntMapFor(g.mapIndex)!=nullptr;
+    }
+    check("all four authored Hunt scenarios can be browsed and selected including campaign bunker",scenarios);
     g.pvpStop();g.mu.mapReturn=PG_PLAY;g.menuActivate(RID_MAP0+22);check("Hunt map selection opens its otherwise hidden Blackwater scenario",g.mapIndex==22&&g.mu.page==PG_PLAY);
     g.menuActivate(RID_MAP0);check("Hunt map selection rejects unauthored maps",g.mapIndex==22);
     g.pvpStop();g.mapIndex=0;check("unsupported maps cannot bypass the authored Hunt deployment gate",!g.pvpStart(PVP_HUNT)&&!g.huntOn());

@@ -4,6 +4,7 @@
 #include "models.h"
 #include "models_prims.h"
 #include "models_hunt.h"
+#include "dshk.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -622,6 +623,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     // The Hunter's fitted armor uses the covered operator head. Personal hats
     // and scarves must not poke through its ballistic helmet and cheek plates.
     const int op = e.huntHunter ? 0 : e.operatorId;
+    const bool mountedDshk=e.alive&&e.operatorWeapon==PVP_DSHK_WEAPON;
+    if(mountedDshk){c.flash=0;c.reload=c.thr=-1;}
     float sgnRoll = c.roll < 0 ? -1.0f : 1.0f;
     const float SC = c.S;                                   // model scale (heavy / boss / tank / exploder swell)
     const float seated = clampf(e.gunshipSit,0,1)*(c.dead?1.0f-ease(c.t/.70f):1.0f);
@@ -1028,16 +1031,16 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
     if(seated>0.01f)rifleM=torsoM*T(.27f,.15f,.20f)*RX(.80f)*RZ(-.20f);
     if (muzzleOut) *muzzleOut = rifleM.transformPoint(playerWeapon?wp.muzzle:Vec3(0, gd.flashY, gd.flashZ));
     if (!cb) return;
-    if(!c.zombie&&playerWeapon) {
+    if(!c.zombie&&playerWeapon&&!mountedDshk) {
         for(int slot=0;slot<3;slot++)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+slot);
         if(wp.drawMagazine)(*cb)(rifleM*wp.magazine,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+3);
         Mat4 action=held==2?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
         (*cb)(rifleM*action,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+4);
         if(held==W_BASTION)(*cb)(rifleM*wp.cover,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
-    } else if (!c.zombie && signature) {
+    } else if (!c.zombie && signature&&!mountedDshk) {
         for(int slot=0;slot<3;slot++) (*cb)(rifleM*scaleM(signatureScale,signatureScale,signatureScale)*T(0,.115f,.505f),SIGNATURE_WORLD_ID+(held-W_SPECTRE)*3+slot);
-    } else if (!c.zombie) emit(rifleM, gd.part);
-    if (!c.zombie && !playerWeapon && gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
+    } else if (!c.zombie&&!mountedDshk) emit(rifleM, gd.part);
+    if (!c.zombie && !playerWeapon && !mountedDshk&&gd.part == P_MINIGUN) emit(rifleM * T(0, 0.030f, 0) * RZ(c.spin), P_MGBARRELS);
     if(seated>0.01f)emit(torsoM*T(0,.08f,-.36f)*RX(-.18f),P_GUNSHIP_CONTROLLER);
     if (c.flash > 0.0f && !c.dead && !gd.knife) {
         Mat4 fm = rifleM * T(0, gd.flashY, gd.flashZ) * scaleM(0.13f * gd.flashS, 0.13f * gd.flashS, 0.34f * gd.flashS);
@@ -1113,6 +1116,10 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         if(seated>0) {
             Vec3 controls=torsoM.transformPoint(Vec3(sg*.178f,.09f+(.0015f*std::sin(time*3+side)),-.34f));
             grip=lerp(grip,controls,seated);curlAxis=torsoM.transformDir(Vec3(0,0,1));
+        }
+        if(mountedDshk) {
+            const Mat4 mount=T(e.pos+Vec3(0,.98f,0))*RY(e.yaw)*T(0,0,-dshk::STANDOFF)*RX(e.operatorPitch);
+            grip=mount.transformPoint({sg*.20f,0,.28f});curlAxis=mount.transformDir({0,1,0});
         }
         Vec3 target = grip;
         if (c.dead) {

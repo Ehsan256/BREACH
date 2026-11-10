@@ -67,7 +67,7 @@ void Game::experienceUpdate(float dt) {
         }
     }
     // Contracts are optional: wave progression never waits for a side objective.
-    if(!net.active()&&!pvpOn()&&!demo&&player.health>0&&(gameMode==MODE_SURVIVAL||gameMode==MODE_ZOMBIE)) {
+    if(!net.active()&&!pvpOn()&&!demo&&player.health>0&&gameMode==MODE_SURVIVAL) {
         if(x.wave!=wave) {
             x.wave=wave;x.rallyActive=x.rallyDone=false;x.rallyProgress=0;
             x.rallyStage=0;x.rallyLeft=60;x.rallyInZone=x.rallyContested=false;
@@ -222,8 +222,8 @@ void Game::experienceDraw(const Mat4& vp) {
     }
     if(net.active()) {
         NetStats stats=net.stats();
-        if(net.status()==NET_LOST||stats.lossPct>=5||stats.ping>=150) {
-            std::string label=net.status()==NET_LOST?"CONNECTION LOST - ESC: LEAVE / REJOIN":stats.lossPct>=5?"PACKET LOSS - MOVEMENT MAY STUTTER":"HIGH PING";
+        if(net.status()!=NET_LOST&&(stats.lossPct>=5||stats.ping>=150)) {
+            std::string label=stats.lossPct>=5?"PACKET LOSS - MOVEMENT MAY STUTTER":"HIGH PING";
             hud.centered(fontSmall,cx,145*ui,.4f*ui,gold,label);
         }
     }
@@ -243,12 +243,13 @@ void Game::experienceDraw(const Mat4& vp) {
     line(1,keyName(g_set.key[ACT_FIRE])+" FIRE   "+keyName(g_set.key[ACT_AIM])+" AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD",white);
     line(2,keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   "+keyName(g_set.key[ACT_JUMP])+" JUMP / MANTLE",white);
     line(3,keyName(g_set.key[ACT_WEAPON_MENU])+" WEAPONS   "+keyName(g_set.key[ACT_INSPECT])+" INSPECT   E INTERACT",white);
-    std::string goal=gameMode==MODE_EXTRACTION?"FOLLOW OBJECTIVES / HOLD E: INTERACT OR REVIVE":gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL?"OPTIONAL CONTRACTS: HOLD SUPPLY / COLLECT 3 CACHES":"SCORE THE OBJECTIVE / TAB: MATCH DETAILS";
+    std::string goal=gameMode==MODE_EXTRACTION?"FOLLOW OBJECTIVES / HOLD E: INTERACT OR REVIVE":gameMode==MODE_ZOMBIE?"OPTIONAL TRIALS: RELAY / SUPPLIES / RUNNER SURGE":gameMode==MODE_SURVIVAL?"OPTIONAL CONTRACTS: HOLD SUPPLY / COLLECT 3 CACHES":"SCORE THE OBJECTIVE / TAB: MATCH DETAILS";
     if(practice)goal="AIM AT THE TARGET / F12 RESETS THE SHOOTING REPORT";
     else if(pvpOn())goal=PVP_MODE_DESC[pvpm.mode];
     line(4,goal,cyan);
     line(5,"SETTINGS: HUD SIZE / CAMERA EFFECTS / KEY BINDINGS",white);
-    line(6,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":x.rallyActive?
+    line(6,practice?"FACE A CLEAR LANE / F12 TO PLACE YOUR TARGET":gameMode==MODE_ZOMBIE?
+        "TRIALS: TEAM AMMO + HEALTH / HOST: MATCH SETTINGS FOR ALLIES":x.rallyActive?
         (x.scavenger?"STAND WITHIN 1.5 M OF EACH CACHE / CLEAR NEARBY ENEMIES":"STAND WITHIN 3 M FOR 12 SEC / CLEAR NEARBY ENEMIES"):
         "F3 PERFORMANCE GRAPH   F4 LAN STATUS   TAB SCORES",white);
 }

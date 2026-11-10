@@ -4,6 +4,7 @@
 #include "game.h"
 #include "armory_game.h"
 #include "hud_layout.h"
+#include "pad.h"
 
 #include <algorithm>
 #include <cmath>
@@ -322,6 +323,7 @@ void Game::hudFxPlayerDied(const std::string& by) {
 }
 
 void Game::hudFxWaveStart() {
+    runRecapStart();
     HudFx& h = hfx;
     h.snap.kills = kills;
     h.snap.headshots = headshots;
@@ -345,6 +347,7 @@ void Game::hudFxWaveClear() {
     s.score = score - h.snap.score;
     s.time = gameTime - h.snap.t0;
     s.maxT = s.t = std::max(2.6f, waveClearTimer);
+    if(!net.active()||net.isHost())runRecapClear();
 }
 
 void Game::hudFxPickup(int type) {
@@ -446,6 +449,10 @@ void Game::hudFxUpdate(float dt) {
             s.zombie = gameMode == MODE_ZOMBIE; s.wave = std::max(1, wave); s.kills = 12; s.headshots = 5; s.accuracy = 63;
             s.score = 1840; s.time = 74.0f; s.maxT = 6.0f; s.t = 3.0f;
             bannerTimer = 3.0f; waveClear = true;
+            if(!shotPath.empty()&&getenv("MW4_RUN_RECAP_SHOT")) {
+                auto& r=runProgress.last;r.wave=s.wave;r.damage=32840;r.taken=184;r.downs=2;r.rescues=2;r.shots=410;r.hits=258;r.humans=3;r.pressure=1;r.nextPressure=.92f;
+                static bool logged=false;if(!logged){logLine("[run-recap-probe] capture=1 synthetic=1");logged=true;}
+            }
         }
         if (h.dbg & 64) {      // pickups ahead of the player: ammo, medkit, armor vest, armored supply crate (kept alive)
             static bool spawned = false;
@@ -642,8 +649,8 @@ void Game::drawHudFx(const Mat4& vp) {
         float widest = 0.0f;
         for (auto& k : h.killFeed) {
             std::string wk = k.weapon.empty() ? "" : "[" + k.weapon + "]";
-            float t = fontSmall.measure(k.killer, fs) + 10.0f * ui + (wk.empty() ? 0.0f : fontSmall.measure(wk, fs) + 10.0f * ui) +
-                      (k.head ? fontSmall.measure("HS", fs) + 10.0f * ui : 0.0f) + fontSmall.measure(k.victim, fs) + 16.0f * ui + 28.0f * ui;
+            float t = fontSmall.measure(k.killer, fs) + 10.0f * ui + (wk.empty() ? 0.0f : fontSmall.measure(wk, fs) + 52.0f * ui) +
+                      (k.head ? 28.0f * ui : 0.0f) + fontSmall.measure(k.victim, fs) + 16.0f * ui + 28.0f * ui;
             widest = std::max(widest, t);
         }
         fs = hudFit(fs, widest, KF.w);
@@ -654,8 +661,8 @@ void Game::drawHudFx(const Mat4& vp) {
         std::string wk = k.weapon.empty() ? "" : "[" + k.weapon + "]";
         FeedLayout L;
         L.wK = fontSmall.measure(k.killer, fs);
-        L.wW = wk.empty() ? 0.0f : fontSmall.measure(wk, fs) + 10.0f * ui;
-        L.wHS = k.head ? fontSmall.measure("HS", fs) + 10.0f * ui : 0.0f;
+        L.wW = wk.empty() ? 0.0f : fontSmall.measure(wk, fs) + 52.0f * ui;
+        L.wHS = k.head ? 28.0f * ui : 0.0f;
         L.wV = fontSmall.measure(k.victim, fs) + 16.0f * ui;       // + arrow
         float total = L.wK + 10.0f * ui + L.wW + L.wHS + L.wV;
         L.x0 = feedR - total - 8.0f * ui;
@@ -664,6 +671,44 @@ void Game::drawHudFx(const Mat4& vp) {
         Vec4 bg = k.victimYou ? Vec4(0.45f, 0.04f, 0.03f, 0.62f * a) : (k.byYou ? Vec4(0.20f, 0.14f, 0.03f, 0.58f * a) : Vec4(0.02f, 0.03f, 0.03f, 0.55f * a));
         hud.rect(L.x0 - 6.0f * ui, fy - 3.0f * ui, total + 20.0f * ui, rowH - 2.0f * ui, bg);
         hud.rect(L.x0 - 6.0f * ui, fy - 3.0f * ui, 2.0f * ui, rowH - 2.0f * ui, k.byYou ? withA(H_ACCENT, a) : (k.victimYou ? withA(H_RED, a) : Vec4(0.5f, 0.6f, 0.65f, a)));
+        const float iconX=L.x0+L.wK+10*ui,iconY=fy+9*ui;
+        int weapon=-1;
+        for(int w=0;w<WEAPON_COUNT;w++)if(k.weapon==WEAPON_SHORT[w]){weapon=w;break;}
+        if(k.weapon=="RPG")weapon=W_RPG;
+        if(L.wW>0) {
+            if(weapon>=0) {
+                bakeWeaponIcons();
+                if(texWeaponIcon) {
+                    hud.setTextureRGBA(texWeaponIcon);
+                    hud.rectTex(iconX,fy-1*ui,40*ui,20*ui,weaponIconUV[weapon][0],weaponIconUV[weapon][1],weaponIconUV[weapon][2],weaponIconUV[weapon][3],Vec4(1,1,1,a));
+                    hud.setTexture(hud.whiteTex);
+                }
+            } else {
+                // Action glyph: blade for knife, blast rays for explosions/world.
+                const Vec4 col(.88f,.85f,.73f,a);
+                if(k.weapon=="DSHK") {
+                    hud.rect(iconX+6*ui,iconY-4*ui,15*ui,7*ui,col);hud.line(iconX+20*ui,iconY-2*ui,iconX+37*ui,iconY-2*ui,2.5f*ui,col);
+                    hud.line(iconX+17*ui,iconY+3*ui,iconX+10*ui,iconY+10*ui,1.5f*ui,col);hud.line(iconX+17*ui,iconY+3*ui,iconX+24*ui,iconY+10*ui,1.5f*ui,col);
+                } else if(k.weapon.find("KNIFE")!=std::string::npos||k.weapon=="MELEE") {
+                    hud.line(iconX+10*ui,iconY+7*ui,iconX+28*ui,iconY-7*ui,3*ui,col);
+                    hud.line(iconX+14*ui,iconY-2*ui,iconX+22*ui,iconY+6*ui,2*ui,col);
+                } else for(int ray=0;ray<8;ray++) {
+                    const float angle=ray*PI*.25f;
+                    hud.line(iconX+(20+std::cos(angle)*4)*ui,iconY+std::sin(angle)*4*ui,
+                             iconX+(20+std::cos(angle)*9)*ui,iconY+std::sin(angle)*9*ui,2*ui,col);
+                }
+            }
+        }
+        if(k.head) {
+            const float hx=iconX+L.wW+10*ui,hy=iconY;
+            const Vec4 gold(1,.80f,.22f,a);
+            for(int edge=0;edge<12;edge++) {
+                const float angle=edge*PI/6,next=(edge+1)*PI/6;
+                hud.line(hx+std::cos(angle)*6*ui,hy+std::sin(angle)*6*ui,hx+std::cos(next)*6*ui,hy+std::sin(next)*6*ui,1.5f*ui,gold);
+            }
+            hud.line(hx-10*ui,hy,hx+10*ui,hy,1.4f*ui,gold);
+            hud.line(hx,hy-10*ui,hx,hy+10*ui,1.4f*ui,gold);
+        }
         fy += rowH;
     }
     // notices (pickups, wave messages): small, no background
@@ -674,7 +719,7 @@ void Game::drawHudFx(const Mat4& vp) {
     float cardA = 0;
     if (h.sum.t > 0.0f && (gameMode == MODE_SURVIVAL || gameMode == MODE_ZOMBIE) && state == ST_PLAY) {
         cardA = clampf(h.sum.t / 0.5f, 0.0f, 1.0f) * clampf((h.sum.maxT - h.sum.t) / 0.25f + 0.0f, 0.0f, 1.0f);
-        cardH = 196.0f * ui;
+        cardH = (runProgress.last.wave==h.sum.wave?326.0f:196.0f)*ui;
         hud.rect(cardX, cardY, cardW, cardH, Vec4(0.02f, 0.03f, 0.03f, 0.74f * cardA));
         hud.rect(cardX, cardY, cardW, 3.0f * ui, Vec4(0.95f, 0.62f, 0.24f, 0.95f * cardA));
         hud.rect(cardX + 16 * ui, cardY + 48.0f * ui, cardW - 32 * ui, 1.0f, Vec4(0.8f, 0.8f, 0.8f, 0.25f * cardA));
@@ -736,8 +781,8 @@ void Game::drawHudFx(const Mat4& vp) {
             if (k.kTeam >= 0) kc = withA(pvpTeamColor(k.kTeam), a);      // PvP team colours
             small.push_back({&fontSmall, x, L.y, fs, kc, k.killer});
             x += L.wK + 10.0f * ui;
-            if (L.wW > 0.0f) { small.push_back({&fontSmall, x, L.y, fs, Vec4(0.66f, 0.70f, 0.68f, a), "[" + k.weapon + "]"}); x += L.wW; }
-            if (L.wHS > 0.0f) { small.push_back({&fontSmall, x, L.y, fs, Vec4(1.0f, 0.80f, 0.22f, a), "HS"}); x += L.wHS; }
+            if (L.wW > 0.0f) { small.push_back({&fontSmall, x+42*ui, L.y, fs, Vec4(0.76f, 0.79f, 0.77f, a), "[" + k.weapon + "]"}); x += L.wW; }
+            x += L.wHS;
             small.push_back({&fontSmall, x, L.y, fs, Vec4(0.6f, 0.62f, 0.6f, a), ">"});
             small.push_back({&fontSmall, x + 16.0f * ui, L.y, fs, k.vTeam >= 0 ? withA(pvpTeamColor(k.vTeam), a) : (k.victimYou ? Vec4(1.0f, 0.42f, 0.36f, a) : Vec4(0.95f, 0.50f, 0.42f, a)), k.victim});
         }
@@ -787,6 +832,12 @@ void Game::drawHudFx(const Mat4& vp) {
             float yy = cardY + 60.0f * ui + i * 26.0f * ui;
             small.push_back({&fontSmall, x0, yy, 0.52f * ui, withA(H_DIM, cardA), rows[i].l});
             small.push_back({&fontSmall, x1 - fontSmall.measure(rows[i].v, 0.56f * ui), yy, 0.56f * ui, withA(rows[i].c, cardA), rows[i].v});
+        }
+        if(runProgress.last.wave==s.wave) {
+            const auto& r=runProgress.last;
+            const std::string pressure=std::to_string((int)std::lround(r.pressure*100))+"% > "+std::to_string((int)std::lround(r.nextPressure*100))+"%";
+            Rw extra[5]={{"TEAM DAMAGE",std::to_string((long long)std::llround(r.damage)),H_WHITE},{"DOWNS / RESCUES",numS(r.downs)+" / "+numS(r.rescues),H_WHITE},{"TEAM SHOTS",numS(r.shots),H_WHITE},{"DAMAGE TAKEN",std::to_string((int)std::lround(r.taken)),H_WHITE},{"NEXT PRESSURE",pressure,r.nextPressure<r.pressure?Vec4(.5f,1,.7f,1):H_GOLD}};
+            for(int i=0;i<5;i++){const float y=cardY+(190+i*26)*ui;small.push_back({&fontSmall,x0,y,.46f*ui,withA(H_DIM,cardA),extra[i].l});small.push_back({&fontSmall,x1-fontSmall.measure(extra[i].v,.48f*ui),y,.48f*ui,withA(extra[i].c,cardA),extra[i].v});}
         }
     }
     // streak / multi-kill banners (big font)
@@ -1119,7 +1170,7 @@ void Game::pvpDrawHud() {
             hud.rect(rx+18*ui,ry+65*ui,rw-36*ui,3*ui,Vec4(.35f,.38f,.40f,.45f));
             hud.rect(rx+18*ui,ry+65*ui,(rw-36*ui)*respawn.progress,3*ui,accent);
         } else {
-            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":"SPACE TO RESPAWN";
+            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":local&&local->respawnRequested?"RESPAWN REQUESTED":padAvailable()?"A TO RESPAWN":"SPACE TO RESPAWN";
             C(cx,ry+13*ui,.57f*ui,accent,title);
             C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":"Y  CHANGE GADGETS");
         }

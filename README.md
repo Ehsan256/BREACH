@@ -5,13 +5,45 @@ Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (p
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
+Squad support: tap **Mouse 3** to ping a visible threat/location, hold it to
+request ammunition; the binding is editable in Controls. Teammate health,
+downed status and rescue distance appear below the minimap. Brief transport
+interruptions attempt authenticated reconnect in the running client, retaining
+the existing vulnerable body and equipment. Explicit Leave revokes that reclaim.
+
+Zombie and Survival use smooth per-wave damage calibration and bounded adaptive
+wave budgets; purchased level-five damage is now double base damage. Zombie adds
+seeded plated, fog and blackout encounters plus warned elites. Its green support
+station offers a paid team sentry, repairs and team ammunition through **E**.
+Details: [balance](docs/combat-balance.md), [Zombie support](docs/zombie-support.md),
+[network validation](docs/multiplayer-validation.md).
+
+Hold **P** for companion orders. The support station's Fieldwork page offers
+barricades, arc traps, repair and clearance. Boss plates, interruptible windups
+and destructible summon sources provide aimed counterplay. Cleared-wave
+checkpoints preserve the local operator's depleted equipment and run progress;
+the host can explicitly transfer a safe co-op lobby/intermission to another
+connected player. See [companion tactics](docs/coop-tactics.md),
+[checkpoints and recaps](docs/run-checkpoints.md),
+[host transfer](docs/host-transfer.md), and [DShK controls](docs/dshk-overhaul.md).
+
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **32**. Respawn requires **Space** after the cooldown; **Y** on
+network protocol **35**. Respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules.
+
+Controller death-screen controls are **A** to request respawn/select a gadget,
+**X** to save the gadget kit, **Y** to open/cancel the picker, and **B** to cancel.
+Gadget kits save with each Armory loadout (or the Arsenal fallback) and restore
+on later deployments. Existing profile versions 1 and 2 migrate to version 3.
+In supported team modes, **Match Settings > Teams** requests a host-approved
+team change when Allow Team Switching is enabled; live Search & Destroy rounds
+and Hunt keep their own team rules. Joining humans replace bots as needed to
+respect the combined player limit. LAN supports up to 8 humans and 16 total
+participants, subject to the host's configured limit.
 
 ## Build
 
@@ -103,12 +135,12 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 32 (`src/net.h`). Lobby configuration and PvP bot identity are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 34 (`src/net.h`). Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 
-C130 gunship support is available beside the other gadgets in every mode except Evolution. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
+C130 gunship support is available in supported gadget modes; Evolution, Hunt and Knives exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
 
 To counter aircraft, select **ANTI-AIR** with **Y**, equip with **G**, hold **RMB** on an aircraft to lock, and fire with **LMB**. Each life has three missiles; two hits destroy a C130. Each owner has a distinct aircraft color. The operator receives lock and incoming-missile warnings plus an airframe-health display. A destroyed aircraft leaves its owner's C130 gadget **BROKEN** for the rest of the match, including respawns. Starting a new match restores it. Friendly aircraft can also be shot down.
 
@@ -165,7 +197,7 @@ See [combat balance](docs/combat-balance.md) for further mode-specific prioritie
 - Offline Deathmatch setup offers **OFFLINE BOTS (0–7)**. Bots share the match's
   health, armor, respawn, protection and score rules, and pursue mode objectives.
   LAN games retain the human roster.
-- **Field contracts** rotate every third solo Survival/Zombie wave, starting at wave 2:
+- **Field contracts** rotate every third solo Survival wave, starting at wave 2:
   - **Hold Supply** (waves 2, 8, ...): stay within 3 m for 12 uncontested seconds;
     earn **+150**, ammunition and up to 15 health. Hold progress survives retreating.
   - **Scavenger Run** (waves 5, 11, ...): recover three marked caches in sequence by
@@ -177,6 +209,13 @@ See [combat balance](docs/combat-balance.md) for further mode-specific prioritie
   - Contracts expire after 60 seconds or on wave clear and never delay the next wave.
     Locations are clearance/hazard checked and connected by complete navigation routes;
     cramped areas fall back to a hold contract when three distinct stops cannot fit.
+
+- **Zombie wave trials** rotate relay holds, supply recovery and runner surges
+  between boss rounds. They are optional, share progress in co-op, and award the
+  squad ammunition and up to 35 health. Their timer, progress and destination are
+  visible on the HUD and minimap. Zombie uses these trials instead of solo contracts.
+  The host can add friendly AI teammates in Match Settings; downed allies return
+  next round, and new humans take priority over bots when the roster fills.
 
 Supply drops now use each map's actual bounds, reachable floor heights and nearby
 positions, including Dust II's distant A/B sites. Offline grenades sweep against
@@ -208,13 +247,15 @@ The separate Old Quarter 68.3 m sightline check is a reproduced pre-existing iss
 
 Open **ARMORY** from the main or pause menu. Browse eight categories, inspect
 the actual weapon model, configure seven attachment slots, and select independent
-skins and charms. Save the draft as a primary or secondary, then activate its
-named loadout. Three initial slots expand to twelve; existing XP and legacy
+skins and charms. Saving a primary or secondary also activates that named
+loadout for the next deployment. Assign the selected gun to any number key in
+Armory; assignments swap and persist, and the selection wheel follows that order.
+RPG defaults to **0**. Three initial slots expand to twelve; existing XP and legacy
 classes migrate with a version-1 profile backup.
 
 Changes apply at deployment/respawn. WWII faction arsenals, Evolution's ladder,
 and Extraction's supply rules retain precedence. Multiplayer requires protocol
-**20** on every peer.
+**34** on every peer.
 
 Controls, source architecture, persistence, extension instructions, and feature
 limitations: [docs/armory.md](docs/armory.md).

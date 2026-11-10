@@ -14,9 +14,9 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 32;     // RPG launcher: weapon id 20, rocket throwables (impact=2), RK knockback impulses, WP_LAUNCHED presentation flag.
+    static const int NET_PROTO = 35;     // Finite emplacements, tactics and authenticated explicit co-op host handoff.
 
-// Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), a client is dropped after 12 s of silence, the host is
+// Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
 // Bandwidth is NOT capped: the host sends one "B" line per replicated bot to every peer 10x/s (~85 bytes, ~11 lines per datagram), see netEstimateHostBytesPerSec.
 static const int NET_MAX_PLAYERS = 8;
@@ -78,6 +78,8 @@ struct NetMatch {
     int diff = 0, mode = 0, killGoal = 0;
     int elapsed = 0;                      // round clock, deciseconds since the run started
     int alive = 0, boss = 0, over = 0;    // live enemies, boss pending, match over
+    int zEvent=0,zProgress=0,zTime=0,zReward=0;
+    float zx=0,zy=0,zz=0;
 };
 std::string netEncodeM(const NetMatch& m);
 bool netDecodeM(const char* line, NetMatch& out);
@@ -106,6 +108,7 @@ enum NetRole { NET_OFF = 0, NET_HOST, NET_CLIENT };
 enum NetStatus { NET_IDLE = 0, NET_SEARCHING, NET_READY, NET_FAILED, NET_LOST };
 
 struct NetPlayer {
+    bool disconnected=false; // Host keeps the vulnerable body and reserved slot during reconnect grace.
     bool huntVisible=true;        // Hidden Hunt actors retain public roster identity, never their pose.
     float huntSeen=0;
     uint32_t huntHideSeq=0;
@@ -135,8 +138,11 @@ struct NetPlayer {
     sockaddr_in addr{};      // host side: where this remote player's packets come from
 };
 
+#include "net_handoff.h"
+
 struct NetBot {
     int pvpId=0, pvpTeam=0, pvpWeapon=0, pvpSkin=0, pvpLife=0;
+    int coopId=0;
     int creature=-1, phase=0, attack=0;
     float maxhp=0, tx=0, tz=0, recover=0, armor=0, charge=0, recoverMax=0;
     int id = 0, face = 0;
@@ -173,6 +179,8 @@ extern bool g_netNeedPassword;   // net.cpp: the last join was refused with AUTH
 class Net {
     friend int runTeamSelectionTests();
     friend int runArmoryNetTests(Game&);
+    friend int runReconnectTests(Game&);
+    friend int runExtractionNetTests(Game&);
 public:
     bool huntActive=false;
     std::function<bool(int,Vec3&,float&,float&,int&)> huntMoveGate;
@@ -189,14 +197,26 @@ public:
     void configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules);
     bool host(int port, bool coop, int mapId, const std::string& name);
     void beginJoin(int port, const char* ip, const std::string& name);
+    bool reconnectTransport(); // Same Game state; never sends BYE or grants a new life.
+    bool reconnectPending=false;
+    NetPlayer reconnectState;
+    void sendSquad(const std::string& line,int team,bool reliable=true);
     void leave();
     void update(float now);
+    bool beginHandoff(int candidate,const std::string& payload);
+    bool handoffBusy() const { return m_handoff.phase!=0; }
+    std::string handoffStatus;
+    std::function<bool()> handoffReady;
+    std::function<bool(const std::string&)> handoffValidate;
+    bool handoffPromoted=false,handoffRetired=false,handoffChanged=false;
+    std::string handoffPayload;
 
     void pushLocal(float x, float y, float z, float yaw, float pitch, float hp,
                    bool alive, int weapon, int kills, int deaths);
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
     void resetMatchStats();                                           // clear match counters without touching lifetime profile identity
     void applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster); // trusted Game transition; keeps sockets/identity/password
+    bool applyPvpTeam(int id,int team); // trusted authoritative snapshot/action; never an owner movement preference
     bool setPreferredTeam(int team);                                  // BLUE=0 / RED=1, before joining or while hosting the lobby
     int preferredTeam() const { return m_preferredTeam; }
     void setLocalAttach(int packed) { m_localAttach = packed & 15; }    // appended to the "P" packet (B3)
@@ -368,6 +388,12 @@ private:
     NetPlayer* find(int id);
     void hostPlayerState();
     void joinTick();
+    void sendReconnectState(const NetPlayer& player);
+    bool handoffHandle(const char* line,const sockaddr_in& from,float now);
+    void handoffTick(float now);
+    void handoffAdopt();
+    void handoffAbort();
+    NetHandoffState m_handoff;
 
     SOCKET m_sock = INVALID_SOCKET;
     int m_role = NET_OFF;
@@ -382,6 +408,9 @@ private:
     int m_status = NET_IDLE;
     std::string m_statusText;
     std::string m_name = "PLAYER";
+    std::string m_resumeToken;
+    std::map<int,std::string> m_resumeKeys;
+    float m_reconnectStarted=0,m_reconnectNext=0;
     float m_sendT = 0, m_botT = 0, m_lastHost = 0, m_lastNow = 0;
     uint32_t m_moveSeq=0;
     int m_joinPhase = 0;

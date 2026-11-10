@@ -13,6 +13,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <windows.h>
+#include <sstream>
 #define private public
 #include "game.h"
 #include "armory_game.h"
@@ -101,6 +102,21 @@ struct ShopState {
 };
 ShopState S;
 const uint32_t START_OWNED = 3u;          // M4A1 + G22
+}
+
+bool shopHandoffReady() { return S.pendingT<=0; }
+
+std::string shopHandoffEncode(int retiringHost) {
+    std::ostringstream out;int count=0;for(const auto&entry:S.owned)if(entry.first>0&&entry.first!=retiringHost)count++;
+    out<<"SHF "<<S.rng<<' '<<count;for(const auto&entry:S.owned)if(entry.first>0&&entry.first!=retiringHost)out<<' '<<entry.first<<' '<<entry.second;return out.str();
+}
+bool shopHandoffRestore(const std::string&line,int newHost,bool validateOnly) {
+    std::istringstream in(line);std::string tag,extra;uint32_t rng;int count;std::map<int,uint32_t> owned;
+    if(!(in>>tag>>rng>>count)||tag!="SHF"||count<0||count>16)return false;
+    for(int i=0;i<count;i++){int id;uint32_t mask;if(!(in>>id>>mask)||id<1||id>1000000||mask>=(1u<<WEAPON_COUNT)||owned.count(id))return false;owned[id]=mask;}
+    if(in>>extra)return false;
+    if(!validateOnly){const auto local=owned.find(newHost);const uint32_t localOwned=local==owned.end()?START_OWNED:local->second;owned.erase(newHost);owned[0]=localOwned;S.owned=owned;S.rng=rng;S.pendingT=S.cooldown=0;}
+    return true;
 }
 
 static bool shopActive(const Game& g) {

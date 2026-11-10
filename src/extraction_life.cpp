@@ -93,10 +93,22 @@ void Game::extractionLifeApply() {
             state=ST_DEAD;player.pos=s.pos;player.vel=Vec3(0,0,0);player.rootT=0;
             aiming=false;mouseDown[0]=false;meleeTimer=throwTimer=0;cooking=false;actQueue=ActionQueue();
             for(auto& w:weapons)w.reloading=false;
-        } else if(state==ST_DEAD) {
-            state=ST_PLAY;player.vel=Vec3(0,0,0);player.lastDamage=0;prt.camOn=false;player.deathTimer=0;
-            player.eye=.4f;player.eyeV=0;spawnShield=0;captureMouse(true);audio.play(SND_UI,.45f);
+        } else if(state==ST_DEAD||(exLife.appliedLife>0&&s.life>exLife.appliedLife)) {
+            // Apply an authoritative rescue atomically to the actual operator,
+            // not only its visible corpse/vitals. Preserve scarce ammunition.
+            state=ST_PLAY;player.pos=s.pos;player.vel=Vec3();player.launch=rpg::Launch();player.lastDamage=0;
+            prt.camOn=false;prt.kc.skip();prt.kcPending.clear();prt.kcOffered=false;player.deathTimer=0;
+            player.rootT=std::max(0.f,s.recovery);player.rootImmuneT=0;
+            player.mantleT=player.mantleCd=0;player.eye=.4f;player.eyeV=0;
+            player.crouched=player.sprinting=player.walking=crouchLatch=false;
+            player.stamina=1;player.staminaDelay=0;player.landDip=player.landDipV=0;
+            aiming=adsLatch=cooking=false;adsT=scopeFade=cookT=0;
+            meleeTimer=throwTimer=lungeT=lungeLeft=0;wpnMenuOpen=wpnMenuSticky=false;upg.open=false;
+            gadgetPickOpen=false;msUi.open=false;actQueue=ActionQueue();
+            for(auto& w:weapons){reloadCancel(w);w.switchTimer=0;}
+            spawnShield=0;clearGameplayInput();captureMouse(true);audio.play(SND_UI,.45f);
         }
+        if(s.status==XL_ACTIVE)exLife.appliedLife=s.life;
     }
 }
 void Game::extractionLifeLine(const std::string& line) {
@@ -106,7 +118,7 @@ void Game::extractionLifeLine(const std::string& line) {
         int id;ExLifeSlot s;
         if(!(in>>id>>s.status>>s.life>>s.health>>s.armor>>s.bleed>>s.progress>>s.reviver>>s.kits>>s.recovery>>s.age>>s.pos.x>>s.pos.y>>s.pos.z>>s.yaw>>s.tilt>>s.lift>>s.heal)||id<1||id>=32||seq<=exLife.slots[id].seen)return;
         for(float f:{s.health,s.armor,s.bleed,s.progress,s.recovery,s.age,s.pos.x,s.pos.y,s.pos.z,s.yaw,s.tilt,s.lift,s.heal})if(!std::isfinite(f)||std::fabs(f)>100000)return;
-        if(s.status<0||s.status>3||s.life<1||s.health<0||s.health>100||s.armor<0||s.armor>100||s.bleed<0||s.bleed>20||s.progress<0||s.progress>1||s.kits<0||s.kits>3||s.reviver< -1||s.reviver>=32)return;
+        if(s.status<0||s.status>3||s.life<1||s.health<0||s.health>100||(s.status==XL_ACTIVE&&s.health<=0)||s.armor<0||s.armor>100||s.bleed<0||s.bleed>20||s.progress<0||s.progress>1||s.kits<0||s.kits>3||s.reviver< -1||s.reviver>=32||s.recovery<0||s.recovery>1.1001f||s.life<exLife.slots[id].life)return;
         s.present=s.status!=XL_ABSENT;s.seen=seq;s.holdLease=exLife.slots[id].holdLease;exLife.slots[id]=s;
         if(!s.present&&id<REVIVE_SLOTS)reviveClear(revive[id]);
     } else if(tag=="XM"&&seq>exLife.medSeen) {

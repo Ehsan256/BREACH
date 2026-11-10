@@ -26,6 +26,7 @@ bool Game::msSettingsEditable(std::string* why) const {
 }
 bool Game::msBotsAvailable(std::string* why) const {
     if (net.active()&&!net.isHost()) { if (why) *why = "ONLY THE HOST CAN MANAGE BOTS"; return false; }
+    if(gameMode==MODE_ZOMBIE)return true;
     if (!pvpOn()) { if (why) *why = "THIS MODE HAS NO TEAM BOTS - ITS ENEMIES COME FROM THE WAVE DIRECTOR"; return false; }
     if (huntOn()) { if (why) *why = "HUNT IS A HUMAN-ONLY MODE"; return false; }
     if (!pvpm.rules) return false;
@@ -34,7 +35,7 @@ bool Game::msBotsAvailable(std::string* why) const {
 int Game::msHumanCount() const { return net.active()?std::max(1,net.peerCount()):1; }
 int Game::msBotCount() const {
     int n = 0;
-    for (const auto& b : botRoster) if (pvpm.find(b.id)) ++n;
+    for (const auto& b : botRoster) if (gameMode==MODE_ZOMBIE||pvpm.find(b.id)) ++n;
     return n;
 }
 bool Game::msRoundBased() const { return pvpOn()?pvpm.mode==PVP_SND:gameMode==MODE_DEATHMATCH&&pvpSel==PVP_SND; }
@@ -64,6 +65,12 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
     auto refuse = [&](const char* text) { if (why) *why = text; return -1; };
     std::string reason;
     if (!msBotsAvailable(&reason)) return refuse(reason.c_str());
+    if(gameMode==MODE_ZOMBIE) {
+        if(msBotCount()>=botCap(matchApplied.maxPlayers,msHumanCount()))return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS");
+        const int id=nextBotId(botRoster);if(id<0)return refuse("NO FREE BOT SLOT");
+        BotSlot slot;slot.id=id;slot.team=0;slot.skill=clampSkill(skill);botRoster.push_back(slot);botRosterCustom=true;
+        zombieCompanionSpawn(slot);addFeed("ALLY "+std::to_string(id-19)+" JOINED THE SQUAD",{.45f,1,.65f});return id;
+    }
     if (pvpm.over) return refuse("THE MATCH IS OVER");
     if (msBotCount() >= botCap(matchApplied.maxPlayers, msHumanCount())) return refuse("PLAYER LIMIT REACHED - RAISE MAXIMUM PLAYERS IN THE MATCH TAB");
     // Only live roster slots count as used ids, so a removed bot's id and netId are free again.
@@ -88,6 +95,13 @@ int Game::msAddBot(int teamPick, int skill, std::string* why) {
 
 bool Game::msRemoveBot(int id) {
     if (!msBotsAvailable()) return false;
+    if(gameMode==MODE_ZOMBIE) {
+        auto slot=std::find_if(botRoster.begin(),botRoster.end(),[&](const BotSlot& b){return b.id==id;});
+        if(slot==botRoster.end())return false;
+        if(net.isHost())for(const auto& actor:enemies)if(actor.coopBotId==id)net.sendBotDead(actor.netId);
+        enemies.erase(std::remove_if(enemies.begin(),enemies.end(),[&](const Enemy& e){return e.coopBotId==id;}),enemies.end());
+        botRoster.erase(slot);botRosterCustom=true;return true;
+    }
     auto* bot = pvpm.find(id);
     auto it = std::find_if(botRoster.begin(), botRoster.end(), [&](const BotSlot& b) { return b.id == id; });
     if (!bot || it == botRoster.end()) return false;
@@ -99,6 +113,7 @@ bool Game::msRemoveBot(int id) {
     if (ms.defuser == id) { ms.defuser = -1; ms.defuseProg = 0; }
     ms.setUse(id, false);
     pvpm.removePlayer(id);
+    if(net.isHost())for(const auto& enemy:enemies)if(enemy.pvpBotId==id)net.sendBotDead(enemy.netId);
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [&](const Enemy& e) { return e.pvpBotId == id; }), enemies.end());
     pvpBotWeapons.erase(id);
     botRoster.erase(it);
@@ -117,6 +132,21 @@ int Game::msRemoveAllBots() {
     int removed = 0;
     for (int id : ids) if (msRemoveBot(id)) ++removed;
     matchApplied.autoBalance = balance;
+    return removed;
+}
+
+int Game::msReserveHumanSlots() {
+    if(!net.isHost()||!msBotsAvailable())return 0;
+    const int cap=botCap(matchApplied.maxPlayers,msHumanCount());
+    const bool balance=matchApplied.autoBalance;matchApplied.autoBalance=false;
+    int removed=0;
+    while(msBotCount()>cap) {
+        int newest=-1;for(const auto& slot:botRoster)if(gameMode==MODE_ZOMBIE||pvpm.find(slot.id))newest=std::max(newest,slot.id);
+        if(newest<0||!msRemoveBot(newest))break;
+        ++removed;
+    }
+    matchApplied.autoBalance=balance;
+    if(removed&&balance)msBalanceBots();
     return removed;
 }
 
@@ -168,10 +198,15 @@ int Game::msBalanceBots() {
 }
 
 bool Game::msSwitchLocalTeam() {
-    if (!pvpOn() || net.active() || huntOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch) return false;
+    if (!pvpOn() || pvpm.over || huntOn() || !pvpm.teamMode() || !matchApplied.allowTeamSwitch || (pvpm.mode==PVP_SND&&pvpm.ms.roundLive)) return false;
     auto* me = pvpm.find(pvpLocalId());
     if (!me) return false;
     const int team = me->team ? 0 : 1;
+    if(net.active()) {
+        if(net.isHost())return msSwitchPlayerTeam(me->id,team);
+        net.sendModeInput("MI TEAM "+std::to_string(pvpm.epoch)+" "+std::to_string(pvpAppliedLife)+" "+std::to_string(team));
+        return true;
+    }
     auto& ms = pvpm.ms;
     if (ms.carrier == me->id) { ms.carrier = -1; ms.bombPos = me->pos; }
     pvpm.castleRelease(me->id);
@@ -179,6 +214,32 @@ bool Game::msSwitchLocalTeam() {
     net.setPreferredTeam(team);
     msPendingLocalRespawn = true;    // pvpUpdate re-spawns the player at the new side once the game resumes
     if (matchApplied.autoBalance) msBalanceBots();
+    return true;
+}
+
+bool Game::msSwitchPlayerTeam(int id,int team) {
+    if(!pvpOn()||!net.isHost()||pvpm.over||huntOn()||!pvpm.teamMode()||!matchApplied.allowTeamSwitch||team<0||team>1||
+       (pvpm.mode==PVP_SND&&pvpm.ms.roundLive))return false;
+    auto* p=pvpm.find(id);if(!p||!net.findById(id)||p->team==team)return false;
+    auto& ms=pvpm.ms;
+    if(ms.carrier==id){ms.carrier=-1;ms.bombPos=p->pos;}
+    if(ms.planter==id){ms.planter=-1;ms.plantProg=0;}
+    if(ms.defuser==id){ms.defuser=-1;ms.defuseProg=0;}
+    ms.setUse(id,false);pvpm.castleRelease(id);p->team=team;net.applyPvpTeam(id,team);
+    const bool spawn=p->alive&&pvpm.mode!=PVP_SND;
+    PvpRespawn grant;if(spawn)grant=pvpm.spawnNow(id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
+    // Publish the team with its life before the reliable spawn assignment. A
+    // client adopts authoritative teams without accepting owner-side spoofing.
+    auto snapshot=pvpm.snapshot();snapshot.map=mapIndex;snapshot.seq=++pvpSnapshotSeq;
+    net.sendPvp(pvpEncodeState(snapshot),true);pvpSyncT=0;
+    if(spawn&&grant.spawn.index>=0) {
+        if(auto* peer=net.findById(id)){peer->pvpLife=p->life;peer->alive=true;peer->health=100;}
+        if(id==pvpLocalId()){pvpSpawn=grant.spawn.spawn;pvpGrant=true;pvpGrantLife=p->life;respawnPlayer();}
+        else net.sendPvp(pvpEncodeSpawn(id,grant.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,p->life),true);
+        pvpSyncVitals(id);
+    }
+    if(matchApplied.autoBalance)msBalanceBots();
+    addFeed(p->name+" SWITCHED TO "+pvpTeamName(team,pvpm.mode),{.95f,.7f,.3f});
     return true;
 }
 
@@ -194,6 +255,7 @@ void Game::msApplyDraft() {
     const Config old = matchApplied;
     if (d == old) { msNotice("NO CHANGES TO APPLY", false); return; }
     matchApplied = d; matchDraft = d;
+    if(gameMode==MODE_ZOMBIE)while(msBotCount()>botCap(d.maxPlayers,msHumanCount())&&!botRoster.empty())msRemoveBot(botRoster.back().id);
     if (pvpOn()) {
         pvpm.friendlyFire = d.friendlyFire; pvpm.infiniteWarmup = d.infiniteWarmup;
         // Round / freeze overrides: rebuild the per-match rules copy and shift the running clock by the difference.
@@ -230,6 +292,7 @@ void Game::msApplyDraft() {
     if (d.cheats != old.cheats) note(d.cheats ? "CHEATS ON" : "CHEATS OFF");
     if (d.godActive() != old.godActive()) note(d.godActive() ? "GOD MODE ON" : "GOD MODE OFF");
     if(net.isHost()) {
+        if(!pvpOn())pvpBotCount=std::min(pvpBotCount,botCap(d.maxPlayers,msHumanCount()));
         net.setMaxPlayers(std::min(d.maxPlayers,NET_MAX_PLAYERS));
         net.configureSession(mapIndex,net.coop(),gameMode==MODE_EXTRACTION?2:gameMode==MODE_ZOMBIE?1:0,gameMode,pvpSel,difficulty,pvpBotCount,state!=ST_MENU,matchApplied);
     }

@@ -129,7 +129,7 @@ void Game::reviveNetHost(float dt) {
         }
         R.holdT[i] = std::max(0.0f, R.holdT[i] - dt);
         int ev = reviveTick(revive[i], dt, holding, by);
-        if (ev == REV_REVIVED) { R.revivedFlag[i] = true; R.rev[i]++; changed[i] = revivedNow[i] = true; R.clearT[i] = 3.0f; R.died[i] = true; logLine("revive: player %d revived by %d", i, by); }
+        if (ev == REV_REVIVED) { if(gameMode==MODE_ZOMBIE||gameMode==MODE_SURVIVAL)runProgress.waveRescues++; R.revivedFlag[i] = true; R.rev[i]++; changed[i] = revivedNow[i] = true; R.clearT[i] = 3.0f; R.died[i] = true; logLine("revive: player %d revived by %d", i, by); }
         else if (ev == REV_BLED_OUT) { R.revivedFlag[i] = false; R.rev[i]++; changed[i] = true; R.clearT[i] = 3.0f; logLine("revive: player %d bled out", i); }
     }
     if (me >= 0 && me < REVIVE_SLOTS && revivedNow[me]) reviveLocalRevived(revivePos[me]);

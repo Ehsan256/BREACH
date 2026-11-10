@@ -1,11 +1,13 @@
 // Search & Destroy, Kill Confirmed, Hardpoint, killstreaks and perks (see modes.h). Pure logic.
 #include "modes.h"
+#include "sentry_render.h"
 #include "pvp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
+#include <iomanip>
 
 const char* const PERK_NAMES[PERK_COUNT] = { "NONE", "QUICK RELOAD", "FAST SPRINT", "EXTRA REGEN", "SILENT STEPS", "SCAVENGER" };
 const char* const STREAK_NAMES[STK_COUNT] = { "-", "UAV", "CARE PACKAGE", "SENTRY GUN" };
@@ -169,7 +171,7 @@ bool ModeState::useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float 
         crates.push_back(c);
     } else if (type == STK_SENTRY) {
         sentries.erase(std::remove_if(sentries.begin(), sentries.end(), [&](const ModeSentry& x) { return x.owner == id; }), sentries.end());
-        ModeSentry t; t.id = nextId++; t.owner = id; t.team = p->team; t.pos = pos; t.yaw = yaw; t.expire = m.t + 45.0f;
+        ModeSentry t; t.id = nextId++; t.owner = id; t.team = p->team; t.pos = pos; t.yaw = -yaw-PI*.5f; t.expire = m.t + 45.0f;
         sentries.push_back(t);
     } else return false;
     events.push_back({ ModeEvent::STREAK_USED, id, type });
@@ -181,18 +183,18 @@ bool ModeState::deploySentry(PvpMatch& m, int id, const Vec3& pos, float yaw) {
     if (!p || !p->alive || m.over) return false;
     int mine = 0; size_t oldest = sentries.size();
     for (size_t i = 0; i < sentries.size(); i++) if (sentries[i].owner == id && ++mine && (oldest == sentries.size() || sentries[i].expire < sentries[oldest].expire)) oldest = i;
+    if(sentries.size()>=16&&mine<SENTRY_GADGET_MAX)return false;
     if (mine >= SENTRY_GADGET_MAX && oldest < sentries.size()) sentries.erase(sentries.begin() + oldest);
-    ModeSentry t; t.id = nextId++; t.owner = id; t.team = p->team; t.pos = pos; t.yaw = yaw; t.expire = m.t + SENTRY_GADGET_SECONDS;
+    ModeSentry t; t.id = nextId++; t.owner = id; t.team = p->team; t.pos = pos; t.yaw = -yaw-PI*.5f; t.expire = m.t + SENTRY_GADGET_SECONDS;
     sentries.push_back(t);
     events.push_back({ ModeEvent::STREAK_USED, id, STK_SENTRY });
     return true;
 }
 void ModeState::damageSentry(int sid, float dmg, int attacker, const PvpMatch& m) {
-    const PvpPlayer* a = m.find(attacker);
     for (auto& s : sentries) {
         if (s.id != sid) continue;
-        if (a && (m.teamMode() ? a->team == s.team : a->id == s.owner)) return;
-        s.hp -= dmg;
+        if(!sentryDamageAllowed(s,dmg,attacker,m))return;
+        s.hp = std::max(0.f,s.hp-dmg);
         return;
     }
 }
@@ -316,21 +318,25 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
         if (s.hp > 0 && m.t < s.expire) {
             const PvpPlayer* owner = m.find(s.owner);
             const PvpPlayer* best = nullptr; float bd = 22.0f;
-            Vec3 eye = s.pos + Vec3(0, 1.0f, 0);
+            Vec3 eye = s.pos + Vec3(0, 1.13f, 0);
             for (auto& p : m.pl) {
                 if (!p.present || !p.alive || m.isProtected(p.id)) continue;
                 if (owner ? !enemyOf(m, *owner, p) : p.team == s.team) continue;
                 float d = d2(p.pos, s.pos);
                 if (d < bd && (!los || los(eye, p.pos + Vec3(0, 1.4f, 0)))) { bd = d; best = &p; }
             }
-            s.target = best ? best->id : -1;
-            if (best) {
-                s.yaw = std::atan2(best->pos.z - s.pos.z, best->pos.x - s.pos.x);
-                if (s.fireCd <= 0) {
+            s.target = best&&s.ammo>0 ? best->id : -1;
+            if (best&&s.ammo>0) {
+                const Vec3 delta=best->pos+Vec3(0,1.4f,0)-eye;
+                const float yaw=std::atan2(delta.z,delta.x),pitch=std::atan2(delta.y,std::sqrt(delta.x*delta.x+delta.z*delta.z));
+                const float turn=std::remainder(yaw-s.yaw,2*PI);
+                s.yaw+=clampf(turn,-dt*3.5f,dt*3.5f);s.pitch=clampf(s.pitch+clampf(pitch-s.pitch,-dt*2.5f,dt*2.5f),-.55f,.8f);
+                if (s.fireCd <= 0&&std::fabs(turn)<.18f&&std::fabs(pitch-s.pitch)<.12f) {
                     s.fireCd = 0.2f;
+                    s.ammo--;s.shots++;
                     if (rand01() < 0.6f) hits.push_back({ s.owner, best->id, 7.0f, true });
                 }
-            }
+            } else if(s.ammo>0){s.yaw+=dt*.35f;s.pitch*=std::max(0.f,1-dt*2);}
             i++;
         } else {
             events.push_back({ ModeEvent::SENTRY_DOWN, s.id, s.owner });
@@ -361,7 +367,7 @@ std::string modeEncode(const PvpMatch& m) {
     for (size_t i = 0; i < n; i++) { const ModeCrate& c = s.crates[i]; o << ' ' << c.id << ' ' << c.owner << ' ' << c.team << ' ' << c.reward << ' ' << c.pos.x << ' ' << c.pos.y << ' ' << c.pos.z << ' ' << ds(c.landT - m.t) << ' ' << ds(c.expire - m.t); }
     n = std::min<size_t>(s.sentries.size(), 16);
     o << ' ' << n;
-    for (size_t i = 0; i < n; i++) { const ModeSentry& t = s.sentries[i]; o << ' ' << t.id << ' ' << t.owner << ' ' << t.team << ' ' << t.pos.x << ' ' << t.pos.y << ' ' << t.pos.z << ' ' << (int)t.hp << ' ' << t.yaw << ' ' << ds(t.expire - m.t); }
+    for (size_t i = 0; i < n; i++) { const ModeSentry& t = s.sentries[i]; o << ' ' << t.id << ' ' << t.owner << ' ' << t.team << ' ' << t.pos.x << ' ' << t.pos.y << ' ' << t.pos.z << ' ' << (int)t.hp << ' ' << std::setprecision(3) << t.yaw << std::setprecision(1) << ' ' << ds(t.expire - m.t) << ' ' << std::setprecision(3) << t.pitch << std::setprecision(1) << ' ' << t.ammo << ' ' << t.shots; }
     std::vector<const ModeState::PlStreak*> sp;
     for (auto& p : s.pls) if (p.kills > 0 || !p.ready.empty()) sp.push_back(&p);
     n = std::min<size_t>(sp.size(), 10);
@@ -385,8 +391,10 @@ bool modeDecode(const char* line, PvpMatch& m) {
     for (size_t i = 0; i < n; i++) { ModeTag t; int e; if (!(in >> t.id >> t.victim >> t.team >> t.pos.x >> t.pos.y >> t.pos.z >> e)) return false; t.expire = m.t + e / 10.0f; s.tags.push_back(t); }
     if (!(in >> n) || n > 4) return false;
     for (size_t i = 0; i < n; i++) { ModeCrate c; int l, e; if (!(in >> c.id >> c.owner >> c.team >> c.reward >> c.pos.x >> c.pos.y >> c.pos.z >> l >> e)) return false; c.landT = m.t + l / 10.0f; c.expire = m.t + e / 10.0f; s.crates.push_back(c); }
-    if (!(in >> n) || n > 4) return false;
-    for (size_t i = 0; i < n; i++) { ModeSentry t; int hp, e; if (!(in >> t.id >> t.owner >> t.team >> t.pos.x >> t.pos.y >> t.pos.z >> hp >> t.yaw >> e)) return false; t.hp = (float)hp; t.expire = m.t + e / 10.0f; s.sentries.push_back(t); }
+    if (!(in >> n) || n > 16) return false;
+    for (size_t i = 0; i < n; i++) { ModeSentry t; int hp, e; if (!(in >> t.id >> t.owner >> t.team >> t.pos.x >> t.pos.y >> t.pos.z >> hp >> t.yaw >> e >> t.pitch >> t.ammo >> t.shots)) return false;
+        if(t.id<=0||hp<0||hp>SENTRY_MAX_HP||t.ammo<0||t.ammo>SENTRY_ROUNDS||t.shots<0||t.shots>SENTRY_ROUNDS||!std::isfinite(t.pitch+t.yaw+t.pos.x+t.pos.y+t.pos.z)||std::fabs(t.pitch)>1.5f)return false;
+        t.hp = (float)hp; t.expire = m.t + e / 10.0f; s.sentries.push_back(t); }
     if (!(in >> n) || n > 10) return false;
     for (size_t i = 0; i < n; i++) {
         ModeState::PlStreak p; size_t nr;
@@ -395,6 +403,9 @@ bool modeDecode(const char* line, PvpMatch& m) {
         s.pls.push_back(p);
     }
     s.events = m.ms.events; s.hits = m.ms.hits; s.rewards = m.ms.rewards; s.use = m.ms.use;
+    for(const auto& sentry:s.sentries)s.nextId=std::max(s.nextId,sentry.id+1);
+    for(const auto& tag:s.tags)s.nextId=std::max(s.nextId,tag.id+1);
+    for(const auto& crate:s.crates)s.nextId=std::max(s.nextId,crate.id+1);
     m.ms = s;
     if (m.mode == PVP_SND) { m.teamScore[0] = s.wins[0]; m.teamScore[1] = s.wins[1]; }
     return true;

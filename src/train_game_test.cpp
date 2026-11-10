@@ -88,7 +88,10 @@ int runTrainGameTests(Game&){
     advanceGame(1.8f);
     check("fall death retains the full two-second respawn delay",g.state==ST_DEAD&&g.pvpAppliedLife==oldLife);
     advanceGame(.4f);
-    check("fall respawn returns Blue to rear home in a new life",g.state==ST_PLAY&&g.pvpAppliedLife>oldLife&&TrainLayout::insideHome(g.player.pos,0));
+    check("fall death waits for manual input after the cooldown",g.state==ST_DEAD&&g.pvpAppliedLife==oldLife);
+    g.inputKey(VK_SPACE,true,false);advanceGame(.02f);
+    g.inputKey(VK_SPACE,false,false);g.pressed[VK_SPACE]=false;advanceGame(.1f);
+    check("one Space tap returns Blue to rear home in a new life",g.state==ST_PLAY&&g.pvpAppliedLife>oldLife&&TrainLayout::insideHome(g.player.pos,0));
     const Vec3 botGoal=g.trainBotGoal(local,{0,TrainLayout::deckY,110});
     check("bot navigation breaks the train push into reachable forward segments",botGoal.z<110&&botGoal.z>=85&&botGoal.y==TrainLayout::deckY);
     g.pvpStop();check("stopping Train clears objective state and leaves no active match",!g.trainOn()&&!g.train.started&&g.train.clock==0&&g.trainRt.leases.empty());

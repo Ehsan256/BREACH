@@ -56,6 +56,14 @@ float Game::rpgNextSeed() {
 // ---------------------------------------------------------------------------------------------- firing
 void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     const rpg::Config& c = rpg::config();
+    // The viewmodel muzzle may extend through a close wall. Spawn on the
+    // shooter's side of that wall, so the first sweep can actually hit it.
+    Vec3 launch = muzzle;
+    const Vec3 eyeToMuzzle = muzzle - eye;
+    const float muzzleDistance = length(eyeToMuzzle);
+    float obstruction = 0; Vec3 obstructionNormal;
+    if (muzzleDistance > 1e-5f && rayWorld(eye, eyeToMuzzle / muzzleDistance, muzzleDistance + .06f, obstruction, obstructionNormal))
+        launch = eye + eyeToMuzzle / muzzleDistance * std::max(0.f, obstruction - .08f);
     // aim at the point under the crosshair, with the small drop of the boosted flight compensated
     float tHit = 0; Vec3 n;
     float dist = rayBallistic(eye, aimDir, 120.0f, tHit, n) ? tHit : 90.0f;
@@ -64,13 +72,13 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     dist = std::max(dist, 2.0f);
     const float tFlight = dist / std::max(1.0f, 0.5f * (c.launchSpeed + c.speed));
     Vec3 target = eye + aimDir * dist + Vec3(0, 0.5f * c.gravity * tFlight * tFlight, 0);
-    Vec3 dir = normalize(target - muzzle);
+    Vec3 dir = normalize(target - launch);
     if (dot(dir, aimDir) < 0.5f) dir = aimDir;      // muzzle inside a wall: fly straight
 
     rpg::Flight f;
-    rpg::flightLaunch(f, muzzle, dir, player.vel, c);
+    rpg::flightLaunch(f, launch, dir, player.vel, c);
     Grenade g;
-    g.pos = muzzle; g.vel = f.vel; g.origin = muzzle;
+    g.pos = launch; g.vel = f.vel; g.origin = launch;
     g.rocket = true; g.impact = true; g.type = GT_FRAG;
     g.fuse = std::min(4.0f, c.lifetime);            // the wire format bounds the fuse; the rocket uses rocketAge / lifetime
     g.radius = c.radius;
@@ -132,6 +140,16 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
             boom = true;
             at = prev + (d / len) * std::max(0.0f, tHit - 0.05f) + n * 0.25f;   // blast centre just in front of the surface
         }
+        // Hitscan intentionally ignores entry distances <= .001. Rockets
+        // cannot: a clipped muzzle or a contact exactly on a face must end
+        // the flight rather than letting it travel through the solid.
+        if (!boom) for (const auto& box : colliders) {
+            if (box.flags & CF_NO_BULLET) continue;
+            float enter = 0, leave = 0;
+            if (rayAABB(prev, d / len, box, enter, leave) && enter <= .001f && leave > .001f) {
+                boom = true; at = prev - d / len * .08f; break;
+            }
+        }
     }
     if (!boom) {                                  // ground (terrain, ramps, upper floors)
         float gy = groundHeightAt(f.pos.x, f.pos.z, 0.05f, prev.y + 0.3f, 0.6f);
@@ -142,7 +160,7 @@ bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
         if (length2(clamped - f.pos) > 1e-6f) { boom = true; at = clamped; }
     }
     if (!boom) for (auto& e : enemies) {
-        if (!e.alive) continue;
+        if (!e.alive || e.coopBotId) continue;
         if (e.pvpBotId && e.pvpBotId == g.throwOwner) continue;
         float sc = e.scale > 0.0f ? e.scale : 1.0f, rr = 0.55f * sc;
         if (segDist2(prev, f.pos, e.pos, e.pos + Vec3(0, 1.9f * sc, 0)) < rr * rr) { boom = true; at = f.pos; break; }
@@ -268,7 +286,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
         NetPlayer* shooter = lan ? net.findById(g.throwOwner) : nullptr;
         hfx.shooter = shooter ? shooter->name : std::string(); hfx.shooterWeapon = shooter ? shooter->weapon : -1; hfx.srcTag = "RPG";
         for (auto& e : enemies) {
-            if (!e.alive) continue;
+            if (!e.alive || e.coopBotId) continue;
             if (pvpOn() && e.pvpBotId) continue;               // PvP bots are participants: handled through pvpm below
             float sc = e.scale > 0 ? e.scale : 1.0f;
             Vec3 centre = e.pos + Vec3(0, 0.9f * sc, 0);
@@ -340,6 +358,7 @@ void Game::rpgBlast(Grenade& g, const Vec3& at) {
         o.vel += dv / d * (14.0f * rpg::falloff(d, R, c.knockbackFalloff)) + Vec3(0, 3.0f * rpg::falloff(d, R, 1), 0);
     }
     structureBlast(at, R, c.enemyDamage, owner, W_RPG);
+    sentryBlast(at,R,c.enemyDamage,g.owner?-1:owner);
 }
 
 // ---------------------------------------------------------------------------------------------- launched bodies

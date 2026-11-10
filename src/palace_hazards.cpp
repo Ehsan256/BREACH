@@ -101,7 +101,7 @@ void Game::palaceDetonate(int index) {
     };
     if(pvpOn()) {
         // Neutral environmental damage affects either team without advancing Gun Game.
-        for(auto& p:pvpm.pl)if(p.present&&p.alive){float d=amount(p.pos);if(d>0)pvpDamage(-1,p.id,d,false,at,-2);}
+        for(auto& p:pvpm.pl)if(p.present&&p.alive){float d=amount(p.pos);if(d>0)pvpDamage(-1,p.id,d,false,at,-1);}
     } else {
         bool saved=creditKill;creditKill=false;
         for(auto& e:enemies)if(e.alive){float d=amount(e.pos);if(d>0)damageEnemy(e,d,false,e.pos+Vec3(0,1,0),false,-2);}

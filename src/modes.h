@@ -29,7 +29,7 @@ extern const char* const CRATE_NAMES[CR_COUNT];
 
 struct ModeTag    { int id = 0, victim = 0, killer = 0, team = 0; Vec3 pos; float expire = 0; };   // Kill Confirmed dog tag (team = victim's team)
 struct ModeCrate  { int id = 0, owner = 0, team = 0, reward = 0; Vec3 pos; float landT = 0, expire = 0; };
-struct ModeSentry { int id = 0, owner = 0, team = 0; Vec3 pos; float hp = 150, fireCd = 0, expire = 0, yaw = 0; int target = -1; };
+struct ModeSentry { int id = 0, owner = 0, team = 0; Vec3 pos; float hp = 150, fireCd = 0, expire = 0, yaw = 0, pitch = 0; int target = -1, ammo = 180, shots = 0; };
 struct ModeHit    { int attacker = 0, victim = 0; float dmg = 0; bool sentry = false; };
 struct ModeEvent  { enum { PLANT, DEFUSE, EXPLODE, ROUND_END, ROUND_START, SWAP, TAG_CONFIRM, TAG_DENY, STREAK_EARNED, STREAK_USED, CRATE_CLAIMED, SENTRY_DOWN, HP_MOVE, BOMB_DROP, BOMB_PICKUP } type = PLANT; int a = 0, b = 0; };
 
@@ -81,7 +81,7 @@ struct ModeState {
     bool sndNearSite(const PvpMatch& m, const Vec3& p, int* siteOut = nullptr) const;
     // streaks
     bool useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float yaw);
-    // Sentry gadget: up to SENTRY_GADGET_MAX per owner, each lives SENTRY_GADGET_SECONDS and never runs dry. Not a streak.
+    // Sentry gadget: limited lifetime and ammunition, up to two per owner.
     bool deploySentry(PvpMatch& m, int id, const Vec3& pos, float yaw);
     bool hasStreak(int id, int type);
     void addStreak(int id, int type);

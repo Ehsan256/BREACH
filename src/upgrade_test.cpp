@@ -61,8 +61,8 @@ int runUpgradeTests(Game& g) {
         UpgEffect e0 = upgEffect(0, 0), e5 = upgEffect(5, 0), m5 = upgEffect(5, 1), l5 = upgEffect(5, 2);
         bool id = e0.damage == 1 && e0.mag == 1 && e0.reserve == 1 && e0.rpm == 1 && e0.reloadTime == 1 && e0.spread == 1 && e0.recoil == 1;
         report("level 0 changes nothing", id, "");
-        report("level 5 firearm: +50% damage, bigger mag + reserve, faster fire + reload, less spread + recoil",
-               e5.damage > 1.49f && e5.mag > 1.0f && e5.reserve > 1.0f && e5.rpm > 1.0f && e5.reloadTime < 1.0f && e5.spread < 1.0f && e5.recoil < 1.0f, "");
+        report("level 5 firearm: double damage, bigger mag and reserve, faster fire and reload, less spread and recoil",
+               std::fabs(e5.damage-2.f)<.001f && e5.mag > 1.0f && e5.reserve > 1.0f && e5.rpm > 1.0f && e5.reloadTime < 1.0f && e5.spread < 1.0f && e5.recoil < 1.0f, "");
         report("melee gets damage only, launcher keeps its cadence",
                m5.damage > 1.0f && m5.mag == 1 && m5.rpm == 1 && m5.reloadTime == 1 && l5.rpm == 1 && l5.reloadTime < 1.0f && l5.damage > 1.0f, "");
         bool grow = true;
@@ -128,7 +128,7 @@ int runUpgradeTests(Game& g) {
         g.score = upgCost(0, 1) + 10;
         bool bought = g.upgBuy(0, UK_LEVEL);
         report("game: purchase spends points and raises the level", bought && g_upgLocal.lvl[0] == 1 && g.score == 10, "lvl %d score %d", g_upgLocal.lvl[0], g.score);
-        report("game: damage multiplier follows the level (host damage code)", g.gunDamageMul() > dmg0 * 1.09f && g.gunDamageMul() < dmg0 * 1.11f, "");
+        report("game: first purchased level adds exactly 16.8% damage through the host damage code",std::fabs(g.gunDamageMul()/dmg0-1.168f)<.0001f,"");
         int ownedMag = g.weapons[0].mag, cap1 = upgMagSize(0);
         report("game: a bigger magazine is filled right away", cap1 > WEAPONS[0].magSize && ownedMag == cap1, "mag %d cap %d", ownedMag, cap1);
         g.score = 1000000;

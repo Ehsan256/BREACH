@@ -7,7 +7,6 @@ bool validWeaponPresentation(const WeaponPresentation& p) {
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
 GunMaterial gunMaterial(int weapon,int slot,bool action) {
-    if(weapon==W_RPG)weapon=6;   // RPG-7 shares the M320 materials
     struct Def { int kind; float rough,metal; };
     static const Def table[WEAPON_COUNT][3]={
         {{0,.48f,.30f},{2,.78f,0},{4,.40f,.55f}},{{0,.50f,.35f},{2,.80f,0},{2,.80f,0}},
@@ -21,6 +20,10 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     static Texture tex[13],normal[13];static bool built[13]={};
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
     Def d=table[weapon][slot];
+    if(weapon==W_RPG) {
+        static const Def launcher[3]={{12,.63f,.42f},{8,.70f,0},{0,.69f,.22f}};
+        d=launcher[slot];
+    }
     if(isWorldWarWeapon(weapon)) {
         static const Def period[WW2_WEAPON_COUNT][3]={
             {{12,.62f,.42f},{8,.66f,0},{12,.65f,.40f}}, // Garand: phosphate steel / oiled walnut

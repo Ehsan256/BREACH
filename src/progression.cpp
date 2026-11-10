@@ -293,6 +293,8 @@ std::string serialize(const Profile& p) {
     snprintf(b, sizeof b, "BREACHPROF %d\n", VERSION); o += b;
     snprintf(b, sizeof b, "xp %ld\nstats %d %d %d %d %d %d %d %ld\n", p.xp, p.kills, p.headshots, p.deaths, p.waves, p.objectives, p.matches, p.wins, p.playSec); o += b;
     snprintf(b, sizeof b, "cosm %d %d %d %d\n", p.charm, p.emblem, p.title, p.activeClass); o += b;
+    snprintf(b, sizeof b, "gk %d %d %d\n", p.arsenalGadgets[0], p.arsenalGadgets[1], p.arsenalGadgets[2]); o += b;
+    o += "wk"; for(int w:p.weaponKeys)o += " "+std::to_string(w); o += "\n";
     snprintf(b, sizeof b, "chal %d %d\n", p.dayStamp, p.weekStamp); o += b;
     snprintf(b, sizeof b, "dprog %d %d %d %d %d %d\n", p.dprog[0], p.dprog[1], p.dprog[2], p.ddone[0], p.ddone[1], p.ddone[2]); o += b;
     snprintf(b, sizeof b, "wprog %d %d %d %d %d %d\n", p.wprog[0], p.wprog[1], p.wprog[2], p.wdone[0], p.wdone[1], p.wdone[2]); o += b;
@@ -316,6 +318,7 @@ std::string serialize(const Profile& p) {
         const auto& l = inv.loadouts[n];
         o += "ln " + std::to_string(n) + " " + l.name + "\n";
         snprintf(b, sizeof b, "ll %zu %d %d %d\n", n, l.melee, l.grenade, l.perk); o += b;
+        snprintf(b, sizeof b, "lg %zu %d %d %d\n", n, l.gadgets[0], l.gadgets[1], l.gadgets[2]); o += b;
         for (int g = 0; g < 2; g++) {
             const auto& c = l.build[g];
             o += "lc " + std::to_string(n) + " " + std::to_string(g) + " " + std::to_string(c.weapon);
@@ -345,7 +348,7 @@ bool parse(const std::string& text, Profile& out) {
     Profile p;
     int fields = 0, names = 0, classes = 0;
     unsigned wxSeen = 0;
-    bool hasArmory = false, hasOwned = false;
+    bool hasArmory = false, hasOwned = false, hasGadgets = false, hasWeaponKeys = false;
     std::array<int, armory::MAX_LOADOUTS> loadFields{};
     size_t pos = first + 1;
     while (pos < cp) {
@@ -359,6 +362,15 @@ bool parse(const std::string& text, Profile& out) {
         if (key == "xp") { if (!once(1) || !(in >> p.xp)) return false; }
         else if (key == "stats") { if (!once(2) || !(in >> p.kills >> p.headshots >> p.deaths >> p.waves >> p.objectives >> p.matches >> p.wins >> p.playSec)) return false; }
         else if (key == "cosm") { if (!once(4) || !(in >> p.charm >> p.emblem >> p.title >> p.activeClass)) return false; }
+        else if (ver >= 3 && key == "gk") {
+            if(hasGadgets || !(in >> p.arsenalGadgets[0] >> p.arsenalGadgets[1] >> p.arsenalGadgets[2])) return false;
+            hasGadgets=true;
+        }
+        else if (ver >= 3 && key == "wk") {
+            if(hasWeaponKeys)return false;
+            for(int& w:p.weaponKeys)if(!(in>>w))return false;
+            hasWeaponKeys=true;
+        }
         else if (key == "chal") { if (!once(8) || !(in >> p.dayStamp >> p.weekStamp)) return false; }
         else if (key == "dprog" || key == "wprog") {
             const bool daily = key == "dprog";
@@ -389,34 +401,35 @@ bool parse(const std::string& text, Profile& out) {
                 for (int b : {s0, g0, s1, g1, used}) if (b != 0 && b != 1) return false;
                 c.supp[0] = s0 != 0; c.grip[0] = g0 != 0; c.supp[1] = s1 != 0; c.grip[1] = g1 != 0; c.used = used != 0;
             }
-        } else if (ver == 2 && key == "armory") {
+        } else if (ver >= 2 && key == "armory") {
             int count;
             if (hasArmory || !(in >> count >> p.inventory.active) || count < 1 || count > armory::MAX_LOADOUTS) return false;
             hasArmory = true;
             p.inventory.loadouts.assign(count, armory::Loadout());
             p.inventory.weapons.fill(false);
-        } else if (ver == 2 && hasArmory && key == "owned") {
+        } else if (ver >= 2 && hasArmory && key == "owned") {
             unsigned long long mask;
             if (hasOwned || !(in >> mask) || mask > 0xffffffffULL) return false;
             hasOwned = true;
             for (int w = 0; w < armory::WEAPON_CAP; w++) p.inventory.weapons[w] = (mask & (1ULL << w)) != 0;
-        } else if (ver == 2 && hasArmory && (key == "oa" || key == "os")) {
+        } else if (ver >= 2 && hasArmory && (key == "oa" || key == "os")) {
             int w, id;
             if (!(in >> w >> id) || !armory::weaponMeta(w)) return false;
             if (key == "oa") { if (!armory::grantAttachment(p.inventory, w, id)) return false; }
             else if (!armory::grantSkin(p.inventory, w, id)) return false;
-        } else if (ver == 2 && hasArmory && (key == "oc" || key == "ot")) {
+        } else if (ver >= 2 && hasArmory && (key == "oc" || key == "ot")) {
             int id;
             if (!(in >> id)) return false;
             if (key == "oc") { if (!armory::grantCharm(p.inventory, id)) return false; }
             else if (!armory::grantSticker(p.inventory, id)) return false;
-        } else if (ver == 2 && hasArmory && (key == "ln" || key == "ll" || key == "lc")) {
+        } else if (ver >= 2 && hasArmory && (key == "ln" || key == "ll" || key == "lc" || (ver >= 3 && key == "lg"))) {
             int n;
             if (!(in >> n) || n < 0 || n >= (int)p.inventory.loadouts.size()) return false;
             auto& l = p.inventory.loadouts[n];
             int flag = key == "ln" ? 1 : 2;
             if (key == "ln") { std::getline(in >> std::ws, l.name); if (l.name.empty()) return false; }
             else if (key == "ll") { if (!(in >> l.melee >> l.grenade >> l.perk)) return false; }
+            else if (key == "lg") { flag=16; if(!(in >> l.gadgets[0] >> l.gadgets[1] >> l.gadgets[2])) return false; }
             else {
                 int g;
                 if (!(in >> g) || g < 0 || g > 1) return false;
@@ -435,15 +448,21 @@ bool parse(const std::string& text, Profile& out) {
         if (in >> extra) return false;
     }
     if (fields != 63 || names != 31 || classes != 31) return false;
-    if (ver == 2) {
+    if (ver >= 2) {
         if (!hasArmory || !hasOwned) return false;
-        for (size_t n = 0; n < p.inventory.loadouts.size(); n++) if (loadFields[n] != 15) return false;
+        if(ver >= 3 && !hasGadgets) return false;
+        for (size_t n = 0; n < p.inventory.loadouts.size(); n++) {
+            if (loadFields[n] != (ver >= 3 ? 31 : 15)) return false;
+            if(ver == 2) { auto& l=p.inventory.loadouts[n]; l.gadgets={{l.grenade,GT_FRAG,GT_FLASH}};armory::normalizeGadgets(l.gadgets); }
+        }
     } else armory::migrateLegacy(p);
     sanitize(p);
     out = p;
     return true;
 }
 void sanitize(Profile& p) {
+    armory::normalizeGadgets(p.arsenalGadgets);
+    armory::normalizeWeaponKeys(p.weaponKeys);
     p.xp = std::max(0L, std::min(p.xp, 100000000L));
     auto cl = [](int& v, int hi) { v = std::max(0, std::min(v, hi)); };
     cl(p.kills, 100000000); cl(p.headshots, 100000000); cl(p.deaths, 100000000); cl(p.waves, 100000000);
