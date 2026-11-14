@@ -137,6 +137,29 @@ int runPvpNetTests(Game&) {
     }
     c.netPushLocal();
     check("stale live movement reports cannot heal or resurrect a dead authoritative player",c.state==ST_DEAD&&h.pvpm.find(cid)->health==0&&!h.pvpm.find(cid)->alive&&h.net.findById(cid)&&!h.net.findById(cid)->alive&&h.net.findById(cid)->health==0);
+    // Freeze the authoritative corpse even when the owner never processed its
+    // death and keeps publishing a live pose at a new location.
+    {
+        const NetPlayer* pinned=h.net.findById(cid);const PvpPlayer* matchBody=h.pvpm.find(cid);
+        const Vec3 bodyPose(pinned->x,pinned->y,pinned->z),matchPose=matchBody->pos,walked=bodyPose+Vec3(6,0,6);
+        for(int i=0;i<12;i++) {
+            c.net.pushLocal(walked.x,walked.y,walked.z,c.player.yaw,0,100,true,c.curWeapon,c.netKills,c.netDeaths);
+            c.net.update(0);h.net.update(0);h.netHandleEvents();h.pvpUpdate(0);Sleep(10);
+        }
+        pinned=h.net.findById(cid);matchBody=h.pvpm.find(cid);
+        check("a dead owner still publishing a live pose cannot walk the authoritative corpse",
+            pinned&&matchBody&&!pinned->alive&&!matchBody->alive&&
+            length(Vec3(pinned->x,pinned->y,pinned->z)-bodyPose)<.001f&&
+            length(Vec3(pinned->rx,pinned->ry,pinned->rz)-bodyPose)<.001f&&length(matchBody->pos-matchPose)<.001f);
+        const Vec3 localPose=c.player.pos;c.player.pos=walked;
+        for(int i=0;i<12;i++) {
+            c.netPushLocal();c.net.update(0);h.net.update(0);h.netHandleEvents();h.pvpUpdate(0);Sleep(10);
+        }
+        pinned=h.net.findById(cid);
+        check("a client already on the death screen cannot move its corpse with dead pose packets",
+            pinned&&length(Vec3(pinned->x,pinned->y,pinned->z)-bodyPose)<.001f);
+        c.player.pos=localPose;c.netPushLocal();
+    }
     const int deaths=c.netDeaths;const float deathClock=c.gameTime-c.player.deathTimer;float deadElapsed=0;bool early=false;
     for(int i=0;i<98;i++){step(.02f);deadElapsed+=.02f;if(c.state!=ST_DEAD)early=true;}
     check("dead client stays dead for at least two simulation seconds",!early&&c.state==ST_DEAD&&c.netDeaths==deaths);
@@ -158,7 +181,6 @@ int runPvpNetTests(Game&) {
     check("one host-authorized respawn returns the client with matching live state",c.state==ST_PLAY&&c.player.health==100&&c.netDeaths==deaths&&!c.pvpGrant&&h.pvpm.find(cid)->alive&&h.net.findById(cid)&&h.net.findById(cid)->alive&&h.pvpm.find(cid)->life==firstLife+1&&c.pvpAppliedLife==firstLife+1&&c.gameTime-deathClock>=1.999f);
     check("an accepted spawn closes the picker and restores the third peer's live actor",!c.gadgetPickOpen&&a.net.findById(cid)&&a.net.findById(cid)->alive&&a.net.findById(cid)->pvpLife==c.pvpAppliedLife);
     check("respawn clears ADS cooking buffered attacks reload killcam and death pose",!c.adsLatch&&!c.aiming&&c.adsT<.01f&&c.scopeFade<.01f&&!c.cooking&&c.meleeTimer<=0&&c.throwTimer<=0&&c.fireBufT<=0&&c.wheelQueue==0&&!c.weapons[c.curWeapon].reloading&&!c.prt.kc.active&&!c.prt.camOn&&c.player.mantleT==0&&std::fabs(c.player.pitch)<.001f&&c.player.stamina==1);
-    if(std::getenv("MW4_RESPAWN_TEST_ONLY")){cleanup();logLine("[pvpnettest] respawn probe: %d pass, %d fail",passed,failed);return failed;}
     Vec3 beforeReplay=c.player.pos;int confirmed=c.hfx.pvpKill.newest;size_t seenKills=c.pvpSeenKills.size();
     if(!lastSpawn.empty())for(int i=0;i<3;i++)h.net.sendPvp(lastSpawn,true);
     if(!lastKill.empty())for(int i=0;i<3;i++)h.net.sendPvp(lastKill,true);
@@ -166,6 +188,63 @@ int runPvpNetTests(Game&) {
     drain(150);
     check("duplicate spawn and kill payloads cannot arm a future respawn or repeat feedback",!lastSpawn.empty()&&!lastKill.empty()&&!c.pvpGrant&&c.state==ST_PLAY&&c.netDeaths==deaths&&c.hfx.pvpKill.newest==confirmed&&c.pvpSeenKills.size()==seenKills&&length(c.player.pos-beforeReplay)<.05f);
     check("late death vitals from an older life cannot kill the respawned client",!previousLifeVitals.empty()&&c.player.health==100&&c.state==ST_PLAY&&c.netDeaths==deaths);
+    // A spawn grant is a persistent assignment, not one reliable packet. Drop
+    // an acknowledged PS before the game consumes it (queue loss / discard) and
+    // verify the host's repeated grant revives the owner without another input.
+    advance(5.2f);lineUp();
+    const int lostLife=h.pvpm.find(cid)?h.pvpm.find(cid)->life+1:0;
+    rifleHits(h,cid,5,true);drain(150);
+    const bool lostDeath=c.state==ST_DEAD;
+    for(int i=0;i<118;i++)step(.02f);
+    bool dropSpawn=true,spawnLost=false;
+    auto stepLostSpawn=[&](float dt){
+        h.frameTime=dt;h.update(dt);
+        c.net.update(c.gameTime);
+        for(auto it=c.net.evPvp.begin();it!=c.net.evPvp.end();) {
+            int spawnId=0,spawnEpoch=0,spawnLife=0;PvpSpawn assignment;float protect=0;
+            if(dropSpawn&&pvpDecodeSpawn(it->c_str(),spawnId,assignment,protect,&spawnEpoch,&spawnLife)&&
+               spawnId==cid&&spawnLife>c.pvpAppliedLife) {
+                spawnLost=true;it=c.net.evPvp.erase(it);continue;
+            }
+            ++it;
+        }
+        for(Game* g:{&c,&a}){g->frameTime=dt;g->update(dt);}Sleep(2);
+    };
+    c.inputKey(VK_SPACE,true,false);stepLostSpawn(.02f);
+    c.inputKey(VK_SPACE,false,false);c.pressed[VK_SPACE]=false;
+    for(int i=0;i<80;i++)stepLostSpawn(.02f);
+    check("acknowledged but discarded PS leaves the owner unacknowledged despite new-life snapshots",
+        spawnLost&&c.state==ST_DEAD&&c.pvpAppliedLife==lostLife-1&&
+        c.net.findById(cid)->pvpLife==lostLife-1&&h.net.findById(cid)->ownerLife<lostLife&&
+        h.pvpm.find(cid)->alive&&h.pvpm.find(cid)->life==lostLife);
+    int grantedId=0;PvpSpawn grantedSpawn;float grantedProtection=0;
+    const auto assignment=h.pvpSpawnResend.find(cid);
+    const bool haveAssignment=assignment!=h.pvpSpawnResend.end()&&
+        pvpDecodeSpawn(assignment->second.second.c_str(),grantedId,grantedSpawn,grantedProtection);
+    check("an unacknowledged respawn stays at its granted position instead of its old corpse",
+        haveAssignment&&grantedId==cid&&length(h.pvpm.find(cid)->pos-grantedSpawn.pos)<.01f&&
+        length(Vec3(h.net.findById(cid)->x,h.net.findById(cid)->y,h.net.findById(cid)->z)-grantedSpawn.pos)<.01f);
+    const bool reconnectStarted=c.net.reconnectTransport();
+    const DWORD reconnectDeadline=GetTickCount()+4000;
+    while(c.net.status()!=NET_READY&&(int)(reconnectDeadline-GetTickCount())>0)stepLostSpawn(0);
+    for(int i=0;i<30;i++)stepLostSpawn(.02f);
+    check("reconnecting before PS cannot falsely acknowledge or revive the unapplied spawn",
+        reconnectStarted&&c.net.status()==NET_READY&&c.net.myId()==cid&&c.state==ST_DEAD&&c.player.health==0&&
+        c.pvpAppliedLife==lostLife-1&&c.net.findById(cid)->pvpLife==lostLife-1&&
+        h.net.findById(cid)->ownerLife<lostLife&&h.pvpSpawnResend.count(cid)==1);
+    dropSpawn=false;
+    for(int i=0;i<200&&c.state==ST_DEAD;i++)step(.02f);
+    drain(150);
+    logLine("[pvpnettest] lost spawn death=%d dropped=%d state=%d applied=%d expected=%d grant=%d",lostDeath?1:0,spawnLost?1:0,c.state,c.pvpAppliedLife,lostLife,c.pvpGrant?1:0);
+    check("a spawn grant lost after reliable delivery is repeated until the owner applies it",
+        lostDeath&&spawnLost&&c.state==ST_PLAY&&c.player.health==100&&h.pvpm.find(cid)&&
+        h.pvpm.find(cid)->life==lostLife&&c.pvpAppliedLife==lostLife&&!c.pvpGrant);
+    advance(.3f);
+    check("the host stops repeating a spawn once the owner reports its applied life",
+        h.net.findById(cid)->ownerLife==lostLife&&h.pvpSpawnResend.count(cid)==0);
+    check("a pending spawn still arrives after replacing the owner's UDP transport",
+        c.net.myId()==cid&&c.state==ST_PLAY&&haveAssignment&&length(c.player.pos-grantedSpawn.pos)<.05f);
+    if(std::getenv("MW4_RESPAWN_TEST_ONLY")){cleanup();logLine("[pvpnettest] respawn probe: %d pass, %d fail",passed,failed);return failed;}
     // Sustain repeated human-v-human fights through the real transport rather
     // than setting alive/health or inserting kill events directly.
     h.net.setTestImpairment(.08f,.12f,731);c.net.setTestImpairment(.08f,.12f,732);a.net.setTestImpairment(.08f,.12f,733);

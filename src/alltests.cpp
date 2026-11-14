@@ -59,7 +59,7 @@ extern int runDshkTests(Game&);
 extern int runCoopTacticsTests(Game&);
 extern int runProgressTests(Game&);
 extern int runHostHandoffTests(Game&);
-static const int NSUITES = 45;
+static const int NSUITES = 46;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -72,6 +72,7 @@ int Game::runAllTests() {
     s[33]={"train-mode-test",0,0,0};s[34]={"train-map-test",0,0,0};s[35]={"matchsettings",0,0,0};
     s[36]={"squad-test",0,0,0};s[37]={"wave-support-test",0,0,0};s[38]={"pve-balance-test",0,0,0};s[39]={"recovery-test",0,0,0};
     s[40]={"sentrytest",0,0,0};s[41]={"dshktest",0,0,0};s[42]={"coop-tactics",0,0,0};s[43]={"run-progress-test",0,0,0};s[44]={"hosthandoff",0,0,0};
+    s[45]={"pvpnettest",0,0,0};
     for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
@@ -112,6 +113,7 @@ int Game::runAllTests() {
             case 42: s[i].rc=runCoopTacticsTests(*this);break;
             case 43: s[i].rc=runProgressTests(*this);break;
             case 44: s[i].rc=runHostHandoffTests(*this);break;
+            case 45: s[i].rc=runPvpNetTests(*this);break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
             case 24: s[i].rc=runWoodenPalaceTests(*this);break;
             case 25: s[i].rc=runCastelTests(*this);break;

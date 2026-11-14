@@ -953,6 +953,10 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         p->lastHeard=now; // Authenticated spectators/dead peers still send keepalives even when pose policy rejects them.
         p->disconnected=false;
         team = p->team;                                     // host is the authority on teams
+        // The host owns life and death in PvP. A dead body stays where it
+        // fell: accepting later poses would let an owner that missed its death
+        // message walk the authoritative corpse across the map.
+        if(pvpHealth && !p->alive)return;
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
         if(!pvpHealth && (ep!=pvpEpoch || life<p->pvpLife))return;
         if(!acceptArmory(id,config))return;
@@ -1954,6 +1958,8 @@ void Net::update(float) {
     if (m_status != NET_READY) return;
 
     for(auto& p:m_players)if(!p.local){
+        // Death also stops interpolation/extrapolation of the last live pose.
+        if(pvpHealth&&!p.alive){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.rYaw=p.yaw;continue;}
         Vec3 prev(p.rx,p.ry,p.rz);p.motion.render(now);
         if(!p.motion.samples.empty()){p.rx=p.motion.pos.x;p.ry=p.motion.pos.y;p.rz=p.motion.pos.z;p.rYaw=p.motion.yaw;p.anim+=std::min(1.0f,length(p.motion.pos-prev))*3;}
     }

@@ -161,6 +161,66 @@ int runPvpLifecycleTests(Game& game) {
     c.net.evPvp.push_back(pvpEncodeState(restart));c.pvpUpdate(0);
     check("the later restart snapshot consumes the retained first-life grant",c.pvpm.epoch==74&&c.pvpm.mode==PVP_FFA&&c.state==ST_PLAY&&c.pvpAppliedLife==1&&!c.pvpGrant&&c.player.health==100&&length(c.player.pos-restartSpawn.pos)<.001f&&std::fabs(c.player.yaw-restartSpawn.yaw)<.001f);
     check("future kill confirmation is delivered once after adopting the new match",c.net.evPvp.empty()&&c.pvpSeenKills.size()==1&&c.pvpSeenKills[0]==1&&c.hfx.pvpKill.newest==1);
+    // PH can be lost or refer to an unapplied life. Death is persistent host state, so
+    // a repeated snapshot for the same life must still put the owner on the
+    // death screen instead of leaving it controlling a host-side corpse.
+    auto deadOwnLife=restart;deadOwnLife.seq=2;deadOwnLife.pl[1].alive=false;deadOwnLife.pl[1].life=1;
+    const int deathsBeforeSnapshot=c.netDeaths;
+    deadOwnLife.pl[1].deaths=deathsBeforeSnapshot+1;
+    c.net.evPvp={pvpEncodeState(deadOwnLife)};c.pvpUpdate(0);
+    check("a same-life snapshot-only death still enters the local death state",
+        c.state==ST_DEAD&&c.player.health==0&&c.netDeaths==deathsBeforeSnapshot+1&&
+        c.pvpm.find(local)&&!c.pvpm.find(local)->alive&&!c.pvpm.find(local)->respawnRequested);
+    auto staleLive=deadOwnLife;staleLive.seq=3;staleLive.pl[1].alive=true;
+    c.net.evPvp={pvpEncodeState(staleLive),futureSpawn};c.pvpUpdate(0);
+    check("repeated death and stale live snapshot cannot recount death or revive its life",
+        c.state==ST_DEAD&&c.player.health==0&&c.netDeaths==deathsBeforeSnapshot+1&&!c.pvpGrant);
+    auto nextLife=staleLive;nextLife.seq=4;nextLife.pl[1].life=2;
+    c.net.evPvp={pvpEncodeState(nextLife)};c.pvpUpdate(0);
+    check("a next-life snapshot without PS cannot acknowledge an unapplied local spawn",
+        c.state==ST_DEAD&&c.pvpAppliedLife==1&&c.net.findById(local)->pvpLife==1);
+    const auto nextSpawn=pvpEncodeSpawn(local,restartSpawn,2,74,2);
+    c.player.deathTimer=0;c.net.evPvp={nextSpawn};c.pvpUpdate(0);
+    check("a grant ahead of the local cooldown remains pending and marks its new match life alive",
+        c.state==ST_DEAD&&c.pvpGrant&&c.pvpGrantLife==2&&c.pvpm.find(local)->alive);
+    nextLife.seq=5;nextLife.pl[1].alive=false;
+    c.net.evPvp={pvpEncodeState(nextLife),nextSpawn};c.pvpUpdate(0);
+    c.player.deathTimer=3;c.pvpUpdate(0);
+    check("a newer snapshot death cancels its pending grant and rejects a replayed dead-life PS",
+        c.state==ST_DEAD&&!c.pvpGrant&&c.pvpAppliedLife==1&&c.netDeaths==deathsBeforeSnapshot+1);
+    nextLife.seq=6;nextLife.pl[1].life=3;
+    c.net.evPvp={pvpEncodeState(nextLife),pvpEncodeSpawn(local,restartSpawn,2,74,3)};c.pvpUpdate(0);
+    check("an unapplied dead life cannot be revived by a delayed spawn assignment",
+        c.state==ST_DEAD&&!c.pvpGrant&&c.pvpAppliedLife==1&&c.pvpm.find(local)->life==3);
+    host.evModeIn.clear();c.pressed[VK_SPACE]=true;c.pvpUpdate(0);c.pressed[VK_SPACE]=false;pump(80);
+    bool requestedLatest=false;
+    for(const auto& input:host.evModeIn)requestedLatest|=input.player==local&&input.line=="MI RESP 74 3";
+    check("respawn intent targets the authoritative dead life even when the applied spawn trails it",requestedLatest);
+    // Reclaim packets authenticate a connection, not a new PvP deployment.
+    auto liveReconnect=nextLife;liveReconnect.seq=7;liveReconnect.pl[1].life=4;liveReconnect.pl[1].alive=true;
+    c.net.evPvp={pvpEncodeState(liveReconnect)};c.pvpUpdate(0);
+    host.pvpHealth=true;host.pvpEpoch=74;
+    auto* reclaimed=host.findById(local);reclaimed->pvpLife=4;reclaimed->alive=true;reclaimed->health=100;
+    host.sendReconnectState(*reclaimed);pump(120);c.netReconnectApply();
+    check("RCN for a not-yet-applied PvP life does not acknowledge its missing spawn",
+        c.net.status()==NET_READY&&c.state==ST_DEAD&&c.player.health==0&&
+        c.pvpAppliedLife==1&&c.net.findById(local)->pvpLife==1&&host.findById(local)->ownerLife<4);
+    c.net.evPvp={pvpEncodeSpawn(local,restartSpawn,2,74,4)};c.pvpUpdate(0);
+    c.curWeapon=0;c.weapons[0].mag=7;c.weapons[0].reserve=11;c.grenades=1;
+    reclaimed=host.findById(local);reclaimed->health=43;reclaimed->x=4;reclaimed->y=0;reclaimed->z=-2;
+    host.sendReconnectState(*reclaimed);pump(80);c.netReconnectApply();
+    check("same-life PvP reclaim restores the damaged body without refilling equipment",
+        c.state==ST_PLAY&&c.player.health==43&&length(c.player.pos-Vec3(4,0,-2))<.01f&&
+        c.weapons[0].mag==7&&c.weapons[0].reserve==11&&c.grenades==1);
+    host.pvpEpoch=73;reclaimed=host.findById(local);reclaimed->health=100;reclaimed->x=20;
+    host.sendReconnectState(*reclaimed);pump(80);c.netReconnectApply();
+    check("old-epoch RCN cannot heal or teleport a current PvP life",
+        c.state==ST_PLAY&&c.player.health==43&&length(c.player.pos-Vec3(4,0,-2))<.01f&&c.pvpAppliedLife==4);
+    host.pvpEpoch=74;reclaimed=host.findById(local);reclaimed->pvpLife=3;
+    host.sendReconnectState(*reclaimed);pump(80);c.netReconnectApply();
+    check("old-life RCN cannot roll back the applied spawn or restore stale health",
+        c.player.health==43&&c.pvpAppliedLife==4&&c.net.findById(local)->pvpLife==4&&
+        length(c.player.pos-Vec3(4,0,-2))<.01f);
     c.net.evPvp={pvpEncodeState(restart),futureSpawn};
     c.net.hitGate=[](int,int,float,bool,int){return false;};
     c.net.killHook=[](int,int,bool){};

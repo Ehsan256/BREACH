@@ -235,7 +235,7 @@ bool Game::msSwitchPlayerTeam(int id,int team) {
     if(spawn&&grant.spawn.index>=0) {
         if(auto* peer=net.findById(id)){peer->pvpLife=p->life;peer->alive=true;peer->health=100;}
         if(id==pvpLocalId()){pvpSpawn=grant.spawn.spawn;pvpGrant=true;pvpGrantLife=p->life;respawnPlayer();}
-        else net.sendPvp(pvpEncodeSpawn(id,grant.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,p->life),true);
+        else {const auto line=pvpEncodeSpawn(id,grant.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,p->life);net.sendPvp(line,true);pvpQueueSpawnResend(id,p->life,line);}
         pvpSyncVitals(id);
     }
     if(matchApplied.autoBalance)msBalanceBots();

@@ -686,6 +686,7 @@ bool Game::pvpStart(int mode) {
     trainReset();trainRt.pending=pendingTrain;
     worldWarLife=worldWarEpoch=0;worldWarAppliedTeam=-1;
     pvpGrant = false;
+    pvpSpawnResend.clear();pvpSpawnResendT=0;
     pvpLastEnd = false;
     pvpPost=PvpPostMatch();
     pvpMedalSeq=pvpSeenMedal=pvpTeamworkSeq=0;pvpTeamworkSync=0;hfx.pvpMedals=PvpMedalFeedback();
@@ -750,6 +751,7 @@ void Game::pvpStop() {
     net.pvpHealth=false;net.pvpEpoch=0;net.damageAuthority=nullptr;
     net.evPvp.clear();
     pvpGrant=false;pvpAppliedLife=pvpGrantLife=0;hfx.pvpKill.reset();
+    pvpSpawnResend.clear();pvpSpawnResendT=0;
     pvpDroneReset();
 }
 void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
@@ -810,6 +812,10 @@ bool Game::pvpLocalMayRespawn() const {
     return !pvpm.over&&pvpGrant&&pvpGrantLife>pvpAppliedLife&&
         (state!=ST_DEAD||pvpAppliedLife==0||pvpm.mode==PVP_SND||huntOn()||player.deathTimer+.0001f>=pvpm.rules->respawnDelay);
 }
+void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
+    if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
+    pvpSpawnResend[id]=std::make_pair(life,line);
+}
 
 void Game::pvpUpdate(float dt) {
     if(pvpPostReceiveLaunch())return;
@@ -833,7 +839,17 @@ void Game::pvpUpdate(float dt) {
             if(pvpm.epoch>0&&newest.epoch>pvpm.epoch)pvpStart(newest.mode);
             if(newest.seq>pvpSeenSnapshot){
                 pvpSeenSnapshot=newest.seq;pvpm.apply(newest);net.pvpEpoch=pvpm.epoch;
-                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->pvpLife=q.life;np->alive=q.alive;if(np->name!="PLAYER")q.name=np->name;}
+                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
+            }
+        }
+        // Death is persistent host state, not a one-shot notification. If the
+        // reliable PH was dropped (or raced a life change), the repeated
+        // snapshot must still put this client on the death screen instead of
+        // leaving it in control of a host-side corpse.
+        if(const PvpPlayer* local=pvpm.find(me)) {
+            if(!local->alive&&local->life>0&&local->life>=pvpAppliedLife) {
+                if(pvpGrant&&pvpGrantLife<=local->life)pvpGrant=false;
+                if(state!=ST_DEAD)pvpApplyVitals(0,local->armor,false,local->pos);
             }
         }
     }
@@ -845,12 +861,14 @@ void Game::pvpUpdate(float dt) {
             local->respawnRequested=true;
         }
     }
-    if(respawnInput&&!authority&&pvpAppliedLife>0)if(const auto* local=pvpm.find(me)) {
+    if(respawnInput&&!authority)if(const auto* local=pvpm.find(me)) {
         // Retry the intent at 4 Hz until a grant arrives. A request can be
         // acknowledged before the host has processed the matching death.
-        // Use the applied life: PV may advertise the next life before PS.
-        if(local->respawnRequested&&(pressed[VK_SPACE]||(int)(gameTime*4)!=(int)((gameTime-dt)*4)))
-            net.sendModeInput("MI RESP "+std::to_string(pvpm.epoch)+" "+std::to_string(pvpAppliedLife));
+        // The snapshot's life is authoritative; the applied life can trail it
+        // when a spawn packet was lost.
+        const int requestLife=local->life>0?local->life:pvpAppliedLife;
+        if(local->respawnRequested&&requestLife>0&&(pressed[VK_SPACE]||(int)(gameTime*4)!=(int)((gameTime-dt)*4)))
+            net.sendModeInput("MI RESP "+std::to_string(pvpm.epoch)+" "+std::to_string(requestLife));
     }
     if(!huntOn())progHostKillcam(dt);
     // roster + positions + stats
@@ -877,7 +895,10 @@ void Game::pvpUpdate(float dt) {
                 if(q->life==0&&!pvpm.over&&!huntOn()) {
                     const auto rs=pvpm.spawnNow(p.id,[this](const Vec3& a,const Vec3& b){return lineOfSight(a,b);});
                     p.pvpLife=q->life;p.alive=true;p.health=100;
-                    if(rs.spawn.index>=0)net.sendPvp(pvpEncodeSpawn(p.id,rs.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,q->life),true);
+                    if(rs.spawn.index>=0) {
+                        const auto line=pvpEncodeSpawn(p.id,rs.spawn.spawn,pvpm.rules->protectTime,pvpm.epoch,q->life);
+                        net.sendPvp(line,true);pvpQueueSpawnResend(p.id,q->life,line);
+                    }
                     pvpSyncVitals(p.id);pvpSyncT=0;
                 }
             }
@@ -897,8 +918,26 @@ void Game::pvpUpdate(float dt) {
             auto* q=pvpm.find(r.id);if(!q)continue;
             if(auto* np=net.findById(r.id)){np->pvpLife=q->life;np->alive=true;np->health=100;}
             if (r.id == me) { pvpSpawn = r.spawn.spawn; pvpGrant = true;pvpGrantLife=q->life;if(state!=ST_DEAD)respawnPlayer(); }
-            else if (net.active()) net.sendPvp(pvpEncodeSpawn(r.id, r.spawn.spawn, std::max(0.f,q->protectUntil-pvpm.t),pvpm.epoch,q->life), true);
+            else if (net.active()) {
+                const auto line=pvpEncodeSpawn(r.id, r.spawn.spawn, std::max(0.f,q->protectUntil-pvpm.t),pvpm.epoch,q->life);
+                net.sendPvp(line, true);pvpQueueSpawnResend(r.id,q->life,line);
+            }
             if(r.id!=me)pvpSyncVitals(r.id);
+        }
+        // Believable spawn positions must survive a lost/dropped reliable
+        // packet: keep repeating the grant until the owner reports that life.
+        if(net.active()&&!pvpSpawnResend.empty()) {
+            pvpSpawnResendT-=dt;
+            if(pvpSpawnResendT<=0) {
+                pvpSpawnResendT=.25f;
+                for(auto it=pvpSpawnResend.begin();it!=pvpSpawnResend.end();) {
+                    const int id=it->first,life=it->second.first;
+                    NetPlayer* np=net.findById(id);PvpPlayer* q=pvpm.find(id);
+                    if(!np||np->local||!q||!q->alive||q->life!=life||np->ownerLife>=life) {it=pvpSpawnResend.erase(it);continue;}
+                    if(!np->disconnected)net.sendPvp(it->second.second,true);
+                    ++it;
+                }
+            }
         }
         if(trainOn())trainUpdate(dt);
         const bool flagChanged=pvpm.mode==PVP_CASTEL&&std::any_of(pvpm.events.begin(),pvpm.events.end(),[](const PvpEvent& e){
@@ -934,7 +973,7 @@ void Game::pvpUpdate(float dt) {
             if(pvpm.epoch>0&&s.epoch>pvpm.epoch){pvpStart(s.mode);}
             if((pvpm.epoch==0 || s.epoch==pvpm.epoch) && s.seq>pvpSeenSnapshot) {
                 pvpSeenSnapshot=s.seq;pvpm.apply(s);net.pvpEpoch=pvpm.epoch;
-                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->pvpLife=q.life;np->alive=q.alive;if(np->name!="PLAYER")q.name=np->name;}
+                for(auto& q:pvpm.pl)if(auto* np=net.findById(q.id)){if(q.id==me&&q.team!=net.myTeam())msPendingLocalRespawn=true;net.applyPvpTeam(q.id,q.team);np->alive=q.alive;if(q.id!=me)np->pvpLife=q.life;if(np->name!="PLAYER")q.name=np->name;}
             }
         }
         else if (!authority && pvpDecodeSpawn(ln.c_str(), id, sp, pr,&ep,&life)) {
@@ -944,12 +983,13 @@ void Game::pvpUpdate(float dt) {
                 // A live team change needs its authoritative team snapshot
                 // before applying a new life; PS can overtake that snapshot.
                 const auto* local=pvpm.find(me);
+                if(local&&(life<local->life||(life==local->life&&!local->alive)))continue;
                 if(pvpAppliedLife>0&&state!=ST_DEAD&&pvpm.mode!=PVP_SND&&local&&local->life<life){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);continue;}
                 if(pvpAppliedLife>0&&state!=ST_DEAD&&pvpm.mode!=PVP_SND&&!msPendingLocalRespawn) {
                     pvpApplyingVitals=true;killPlayer();pvpApplyingVitals=false;
                 }
                 pvpSpawn=sp;pvpGrant=true;pvpGrantLife=life;
-                if(auto* q=pvpm.find(me)){q->life=life;q->protectUntil=pvpm.t+pr;}
+                if(auto* q=pvpm.find(me)){q->life=life;q->alive=true;q->respawnAt=-1;q->protectUntil=pvpm.t+pr;}
                 // Initial deployment and S&D round starts also consume their grant now.
                 if(state!=ST_DEAD)respawnPlayer();
             }

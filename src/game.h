@@ -1016,6 +1016,11 @@ private:
     PvpSpawn pvpSpawn;                     // spawn the match granted the local player
     bool pvpGrant = false, pvpLastEnd = false;
     int pvpAppliedLife=0, pvpGrantLife=0, pvpKillSeq=0, pvpSnapshotSeq=0, pvpSeenSnapshot=-1;
+    // A spawn assignment is a persistent grant, not one reliable packet. The
+    // host repeats it until the owner's movement reports the applied life.
+    std::map<int,std::pair<int,std::string>> pvpSpawnResend;   // owner -> (life, PS line)
+    float pvpSpawnResendT=0;
+    void pvpQueueSpawnResend(int id,int life,const std::string& line);
     bool pvpApplyingVitals=false;
     std::vector<int> pvpSeenKills;
     float pvpSyncT = 0;
