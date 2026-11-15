@@ -31,6 +31,7 @@ void Game::buildLevel() {
     LARGE_INTEGER t0, t1, freq;
     QueryPerformanceCounter(&t0);
     QueryPerformanceFrequency(&freq);
+    const long long meshBytesBefore = gfxMeshBytes;
     dust2Clear();
     ballisticWorld.clear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
@@ -60,12 +61,10 @@ void Game::buildLevel() {
     ballisticWorld=std::move(pendingBallistics);
     // graphics overhaul (Phase 0): load-time + resource accounting and a spawn marker the capture scripts can read
     QueryPerformanceCounter(&t1);
-    long long meshBytes = 0;
-    for (int i = 0; i < MAT_COUNT; i++) meshBytes += levelMeshes[i].indexCount > 0 ? levelMeshes[i].indexCount * 4 : 0;
-    logLine("[load] map=%d (%s) buildLevel %.1f ms | colliders %zu, ramps %zu, lamps %zu | meshes %lld KiB, textures %lld MiB, shaderCompile %.1f ms | spawn %.1f, %.1f, %.1f | bounds %.0f..%.0f x %.0f..%.0f",
+    logLine("[load] map=%d (%s) buildLevel %.1f ms | colliders %zu, ramps %zu, lamps %zu | meshUpload %lld KiB, textureUploadTotal %lld MiB, shaderCompile %.1f ms | spawn %.1f, %.1f, %.1f | bounds %.0f..%.0f x %.0f..%.0f",
             (int)mapIndex, md.name, (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart,
             colliders.size(), ramps.size(), lamps.size(),
-            meshBytes / 1024, gfxTextureBytes / (1024 * 1024), gfxShaderCompileMs,
+            (gfxMeshBytes - meshBytesBefore) / 1024, gfxTextureBytes / (1024 * 1024), gfxShaderCompileMs,
             playerSpawn.x, playerSpawn.y, playerSpawn.z,
             md.bounds.minX, md.bounds.maxX, md.bounds.minZ, md.bounds.maxZ);
 }

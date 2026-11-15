@@ -28,6 +28,7 @@ namespace gfxperf {
 bool gpuOn = false;
 double gpuMs[GP_COUNT] = {0};
 double gpuTotalMs = 0;
+double cpuUpdateMs = 0, cpuSubmitMs = 0;
 int lastDraws = 0; long lastTris = 0;
 bool graphOn = false;
 
@@ -133,7 +134,7 @@ struct Bench {
     std::vector<int> maps;
     int mi = -1, f = 0;
     std::vector<float> ms;
-    double gpu[GP_COUNT] = {0}; double gpuTot = 0; long draws = 0, tris = 0; int nSamp = 0;
+    double gpu[GP_COUNT] = {0}; double gpuTot = 0, cpuUpdate = 0, cpuSubmit = 0; long draws = 0, tris = 0; int nSamp = 0;
     static const int WARM = 90, N = 360;
 } B;
 }
@@ -141,7 +142,7 @@ struct Bench {
 bool benchActive() { return B.on; }
 
 void Game::benchInit(const std::string& cmd) {
-    B.on = true; demo = true; autoScale = false;
+    B.on = true; demo = true; demoStatic = true; autoScale = false;
     size_t p = cmd.find("--bench");
     std::string rest = cmd.substr(p + 7);
     B.maps.clear();
@@ -161,14 +162,15 @@ bool Game::benchTick(float dt) {
             double avg = 0; for (float x : s) avg += x; avg /= std::max<size_t>(1, s.size());
             float p95 = s.empty() ? 0 : s[(size_t)(s.size() * 0.95)], p99 = s.empty() ? 0 : s[(size_t)(s.size() * 0.99)];
             int n = std::max(1, B.nSamp);
-            logLine("bench: map=%d %-16s q=%d scale=%.2f %dx%d avg %.2f ms (%.0f fps) p95 %.2f p99 %.2f worst %.2f | draws %ld tris %ldK | gpu %.2f ms [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f]",
+            logLine("bench: map=%d %-16s q=%d scale=%.2f %dx%d avg %.2f ms (%.0f fps) p95 %.2f p99 %.2f worst %.2f | draws %ld tris %ldK | gpu %.2f ms [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f] | cpu update %.3f submit %.3f ms",
                     B.maps[B.mi], mapDef(B.maps[B.mi]).name, gfxQuality, renderScale, width, height, avg, 1000.0 / avg, p95, p99, s.empty() ? 0.f : s.back(),
                     B.draws / n, B.tris / n / 1000, B.gpuTot / n,
-                    B.gpu[0] / n, B.gpu[1] / n, B.gpu[2] / n, B.gpu[3] / n, B.gpu[4] / n, B.gpu[5] / n, B.gpu[6] / n);
+                    B.gpu[0] / n, B.gpu[1] / n, B.gpu[2] / n, B.gpu[3] / n, B.gpu[4] / n, B.gpu[5] / n, B.gpu[6] / n,
+                    B.cpuUpdate / n, B.cpuSubmit / n);
         }
         B.mi++;
         if (B.mi >= (int)B.maps.size()) { logLine("bench: done"); return false; }
-        B.f = 0; B.ms.clear(); B.nSamp = 0; B.draws = 0; B.tris = 0; B.gpuTot = 0; for (double& g : B.gpu) g = 0;
+        B.f = 0; B.ms.clear(); B.nSamp = 0; B.draws = 0; B.tris = 0; B.gpuTot = 0; B.cpuUpdate = B.cpuSubmit = 0; for (double& g : B.gpu) g = 0;
         mapIndex = (MapId)clampInt(B.maps[B.mi], 0, mapDefCount() - 1);
         deploy();
         enemies.clear();
@@ -204,6 +206,7 @@ bool Game::benchTick(float dt) {
         B.draws += gfxperf::lastDraws; B.tris += gfxperf::lastTris; B.nSamp++;
         for (int p = 0; p < GP_COUNT; p++) B.gpu[p] += gfxperf::gpuMs[p];
         B.gpuTot += gfxperf::gpuTotalMs;
+        B.cpuUpdate += gfxperf::cpuUpdateMs; B.cpuSubmit += gfxperf::cpuSubmitMs;
     }
     B.f++;
     return true;

@@ -102,10 +102,6 @@ void logLine(const char* fmt, ...);
 extern long long gfxTextureBytes;
 extern long long gfxMeshBytes;
 
-static bool glHasExtension(const char* name, const char* extString) {
-    return extString && std::strstr(extString, name) != nullptr;
-}
-
 void glLogEnvironment() {
     const GLubyte* ver = glGetString(GL_VERSION);
     const GLubyte* renderer = glGetString(GL_RENDERER);
@@ -116,7 +112,7 @@ void glLogEnvironment() {
     GLint numExt = 0;
     glGetIntegerv(GL_NUM_EXTENSIONS, &numExt);
     std::string all;
-    bool s3tc = false, rgtc = false, bptc = false, aniso = false, texStorage = false, timerQuery = false, memNvx = false;
+    bool s3tc = false, rgtc = false, bptc = false, aniso = false, texStorage = false, timerQuery = false, memNvx = false, memAti = false;
     for (GLint i = 0; i < numExt; i++) {
         const GLubyte* ext = glGetStringi ? glGetStringi(GL_EXTENSIONS, (GLuint)i) : nullptr;
         if (!ext) continue;
@@ -128,23 +124,27 @@ void glLogEnvironment() {
         if (std::strstr(e, "ARB_texture_storage")) texStorage = true;
         if (std::strstr(e, "timer_query")) timerQuery = true;
         if (std::strstr(e, "gpu_memory_info")) memNvx = true;
+        if (std::strcmp(e, "GL_ATI_meminfo") == 0) memAti = true;
         all += e; all += ' ';
     }
     logLine("[gfx] extensions %d: s3tc=%d rgtc=%d bptc=%d aniso=%d texstorage=%d timerquery=%d meminfo_nvx=%d", numExt,
             s3tc ? 1 : 0, rgtc ? 1 : 0, bptc ? 1 : 0, aniso ? 1 : 0, texStorage ? 1 : 0, timerQuery ? 1 : 0, memNvx ? 1 : 0);
     logLine("[gfx] entry points: instancing=%d ubo=%d compressed=%d texstorage=%d blit=%d drawbuffers=%d fbtex=%d stringi=%d maprange=%d",
-            glDrawElementsInstanced ? 1 : 0, (glGetUniformBlockIndex && glBindBufferBase) ? 1 : 0, glCompressedTexImage2D ? 1 : 0,
-            glTexStorage2D ? 1 : 0, glBlitFramebuffer ? 1 : 0, glDrawBuffers ? 1 : 0,
+            (glDrawArraysInstanced && glDrawElementsInstanced && glVertexAttribDivisor) ? 1 : 0,
+            (glGetUniformBlockIndex && glUniformBlockBinding && glBindBufferBase && glBindBufferRange) ? 1 : 0, glCompressedTexImage2D ? 1 : 0,
+            (texStorage && glTexStorage2D) ? 1 : 0, glBlitFramebuffer ? 1 : 0, glDrawBuffers ? 1 : 0,
             (glFramebufferTexture && glFramebufferTextureLayer) ? 1 : 0, glGetStringi ? 1 : 0, glMapBufferRange ? 1 : 0);
     if (memNvx) {
         GLint totalKb = 0, freeKb = 0;
         glGetIntegerv(GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX, &totalKb);
         glGetIntegerv(GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, &freeKb);
         if (totalKb > 0) logLine("[gfx] vram dedicated %d MiB, available %d MiB", totalKb / 1024, freeKb / 1024);
-    } else {
+    } else if (memAti) {
         GLint atiKb[4] = {0, 0, 0, 0};
         glGetIntegerv(GL_TEXTURE_FREE_MEMORY_ATI, atiKb);
         if (atiKb[0] > 0) logLine("[gfx] vram free (ATI) %d MiB", atiKb[0] / 1024);
+    } else {
+        logLine("[gfx] vram unavailable (no NVX/ATI memory extension); upload counters are not resident VRAM");
     }
     if (!all.empty()) logLine("[gfx] extension list: %s", all.c_str());
 }
