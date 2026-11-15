@@ -1,0 +1,54 @@
+{
+  "folder": "gravel",
+  "provider": "Poly Haven",
+  "asset": "sandy_gravel",
+  "url": "https://polyhaven.com/a/sandy_gravel",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Charlotte Baglioni": "All"
+  },
+  "physical_size_m": [
+    2.1,
+    2.1
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandy_gravel/sandy_gravel_diff_1k.jpg",
+      "md5": "9808ac7c155cff11314a4fe200255c50",
+      "sha256": "38829e669dc246e86b7ce94c4141485709988450b13f82cfc4bc6067dd69ed48"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandy_gravel/sandy_gravel_nor_gl_1k.jpg",
+      "md5": "df94f818fdfab5afdaf11add554f51e7",
+      "sha256": "f2a4c48f31cd5ad5e2b0488e89c94d284c5a2acd4367bec49a5f48f832b7e3da"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/sandy_gravel/sandy_gravel_arm_1k.png",
+      "md5": "9c09596b12c1b745906f6a14afd1deba",
+      "sha256": "e03bcecca00cc87cbda62756e8163e046282c44f74a7e2f1ad5586d4ee383939"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandy_gravel/sandy_gravel_disp_1k.jpg",
+      "md5": "9de8fb955857b1cc429dc9fd7ac6cfe8",
+      "sha256": "dff3335ebe448d3d154087d71699462ea70c694c5d8b0a328476532b429066db"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "55a172b92246fc4f85bb2b2f171ebe6fdd1291d44133581b6335863dc5a0faf7",
+    "color.dds": "f326bcf0d7191911796b48c9dea209abfcc1d28eb99b7d375787846067eaa254",
+    "color.jpg": "e62fe8e9df773ced262f99a97208754185d76950f5a86dc6b83a3618b7f44288",
+    "height.jpg": "ddae88373e3e38b9af542eda4e069d241cc6be8381d6c8fb4d56a9a5c1c70b53",
+    "normal.dds": "842b6297bceee74f4501c38a0d7bb471c8096870f0eb222cbc1131fdcd3c8b9a",
+    "normal.jpg": "571c118b45773f649d52459781e73a03c7a68b9fe3e45544984c432845b342b4",
+    "orm.dds": "4a3beca0f4e0eceb11a1bc6ba9b5de6e4ac94e118fb7298dd345e02fee722c50",
+    "orm.png": "876f015f864b5432d4abcbc9b16c7670f7ca8719ffbb87abc654275192886776",
+    "rough.jpg": "7eb65a7ec6b89acb4c4d1b4176f72ae780fb2d911fc10cee391e6d787d6b3c2b"
+  }
+}

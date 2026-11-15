@@ -1,5 +1,7 @@
 #include "render.h"
 #include "gfx_perf.h"
+#include "material_loader.h"
+#include "depth_mesh.h"
 #include "game_shaders.h"
 #include <windows.h>
 #include <gdiplus.h>
@@ -92,7 +94,9 @@ void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx
     if (!ebo) glGenBuffers(1, &ebo);
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(v.size() * sizeof(Vertex)), v.data(), GL_STATIC_DRAW);
+    std::vector<Vertex> uploadVertices=v;
+    if(!getenv("MW4_NOTANGENTS"))buildMeshTangents(uploadVertices,idx);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(uploadVertices.size() * sizeof(Vertex)), uploadVertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(idx.size() * sizeof(uint32_t)), idx.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
@@ -103,8 +107,13 @@ void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, uv));
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(4,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)offsetof(Vertex,tangent));
+    glEnableVertexAttribArray(5);
+    glVertexAttribPointer(5,1,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)offsetof(Vertex,bakedAO));
     glBindVertexArray(0);
     indexCount = (int)idx.size();
+    depthMeshUploaded(*this,v);
     gfxMeshBytes += (long long)v.size() * sizeof(Vertex) + (long long)idx.size() * 4;
 }
 
@@ -116,6 +125,7 @@ void Mesh::draw() const {
 }
 
 void Mesh::destroy() {
+    depthMeshReleased(vao);
     if (ebo) glDeleteBuffers(1, &ebo);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
@@ -484,8 +494,7 @@ static float maxAnisotropy() {
     static float cached = -1.0f;
     if (cached >= 0.0f) return cached;
     cached = 0.0f;
-    const char* ext = (const char*)glGetString(GL_EXTENSIONS);
-    if (ext && std::strstr(ext, "GL_EXT_texture_filter_anisotropic")) {
+    if (gfxHasExtension("GL_EXT_texture_filter_anisotropic")) {
         float m = 0.0f;
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &m);
         glGetError();
@@ -555,7 +564,8 @@ void MatMaps::destroy() {
     if (albedo.id) glDeleteTextures(1, &albedo.id);
     if (normal.id) glDeleteTextures(1, &normal.id);
     if (rough.id) glDeleteTextures(1, &rough.id);
-    albedo.id = normal.id = rough.id = 0;
+    gfxMaterialResidentBytes-=static_cast<long long>(residentBytes);
+    *this=MatMaps();
 }
 
 Texture texGround(int size) {

@@ -1,0 +1,42 @@
+{
+  "asset": "shrub_01",
+  "provider": "Poly Haven",
+  "url": "https://polyhaven.com/a/shrub_01",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+      "sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484"
+    },
+    "Alpha": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+      "sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_nor_gl_1k.png",
+      "sha256": "52a5590f756e4a30de0ec755adaa50d9b3f9b2cffdc362263747dd4227213cb5"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_arm_1k.png",
+      "sha256": "e2d5f2305a1a3bf1da530c6850c991e29bca7f70da79aefa39e611334e2a7de5"
+    },
+    "gltf": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_01/shrub_01_1k.gltf",
+      "md5": "4ac1312e5ea687b321b78382f5f209c8"
+    }
+  },
+  "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+  "runtime_sha256": {
+    "color.dds": "fd8c4449cbac9a7bfc469cc20dd6d7210dd2df59b8378bc3756b3b6cfea9899c",
+    "color.png": "baba5851ecda2e9bb43dc1e10d778191a6f3cf516b9506ab593cf238bb795059",
+    "normal.dds": "662956b42e50d5546609d76e2a5fde764b15d51ac4a0cb69354c5b74b5fc0911",
+    "normal.jpg": "724c54f254b50abdbff8f19c20e176372fafa19e98ccefb2fde3b5bcc69f38b2",
+    "orm.dds": "01969f736fc7700b6707a8424e0b4a9f466326f41c72504a54bf107f88eb2613",
+    "orm.png": "21cd372550cc868312fc1652496d3921f4065a7932a211db8a21c42a41dcd938"
+  }
+}

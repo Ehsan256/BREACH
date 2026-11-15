@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Build,
     [string]$OutDir,
     [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Low','Medium','High','Ultra'),
-    [ValidateRange(1,10)][int]$Runs=1
+    [ValidateRange(1,10)][int]$Runs=1,
+    [string]$ExtraEnvironment=''
 )
 # Serial, isolated 1080p runs. Never run alongside captures or compilation when collecting results.
 $ErrorActionPreference='Stop'
@@ -28,14 +29,17 @@ try {
             $configHash=if(Test-Path -LiteralPath $config){(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash}else{'absent'}
             if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
             Write-Output "Benchmarking $tier, run $run/$Runs (1920x1080)"
-            $exitCode=[BreachGraphicsCapture]::Run($desktopName,$executable,$arguments,$buildRoot,'MW4_RES=1920x1080;MW4_NOVSYNC=1',300000)
+            $environment='MW4_RES=1920x1080;MW4_NOVSYNC=1'
+            if($ExtraEnvironment){$environment+=';'+$ExtraEnvironment}
+            $assets=Get-GraphicsAssetHashes $buildRoot
+            $exitCode=[BreachGraphicsCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$environment,300000)
             $stem="bench-$($tier.ToLowerInvariant())-$run"
             Copy-Item -LiteralPath $log -Destination (Join-Path $OutDir "$stem.log") -Force
             # ReadAllLines returns plain strings; Get-Content adds provider properties that
             # Windows PowerShell 5 otherwise serializes into each JSON result.
             $lines=@([IO.File]::ReadAllLines($log) | Where-Object {$_ -match '^bench: map='})
             if($exitCode -ne 0 -or $lines.Count -ne 5 -or !(Select-String -LiteralPath $log -SimpleMatch 'bench: done')){throw "$tier run $run failed: exit $exitCode, $($lines.Count)/5 maps"}
-            [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;Resolution='1920x1080';Arguments=$arguments;Environment='MW4_RES=1920x1080;MW4_NOVSYNC=1';EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Results=$lines} |
+            [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;Resolution='1920x1080';Arguments=$arguments;Environment=$environment;EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Assets=$assets;Results=$lines} |
                 ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir "$stem.json") -Encoding UTF8
             $lines | Write-Output
         }

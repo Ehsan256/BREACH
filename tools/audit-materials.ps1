@@ -10,6 +10,20 @@ if(!$OutFile){$OutFile=Join-Path $PSScriptRoot '..\docs\maps\native-material-aud
 Add-Type -AssemblyName System.Drawing
 $repoRoot=Split-Path -Parent $PSScriptRoot
 $sourceByMaterial=@{}
+$scannedByMaterial=@{}
+$descriptors=@{}
+foreach($line in Get-Content -LiteralPath (Join-Path $repoRoot 'src/material_ids.cpp')) {
+    if($line -match '\{"([^"]+)",(MAT_\w+),([\d.]+)f?,([\d.]+)f?,([\d.]+)f?,(true|false)\}') {
+        $descriptors[$Matches[1]]=@{Parent=$Matches[2];Repeat=$Matches[3];WorldUV=$Matches[6] -eq 'true'}
+    }
+}
+$sourceManifest=Join-Path $repoRoot 'assets/pbr/sources.json'
+if(Test-Path -LiteralPath $sourceManifest) {
+    foreach($item in (Get-Content -LiteralPath $sourceManifest -Raw | ConvertFrom-Json).materials) {
+        $scannedByMaterial[$item.folder]=$item
+        $sourceByMaterial[$item.folder]=@{Id=$item.asset;Url=$item.url}
+    }
+}
 foreach($line in Get-Content -LiteralPath (Join-Path $repoRoot 'assets\pbr\LICENSES.txt')){
     if($line -match '^(ground|asphalt|concrete|metal|wood|sand)\s+(\S+)\s+(https://\S+)\s+CC0'){
         $sourceByMaterial[$Matches[1]]=@{Id=$Matches[2];Url=$Matches[3]}
@@ -17,6 +31,7 @@ foreach($line in Get-Content -LiteralPath (Join-Path $repoRoot 'assets\pbr\LICEN
 }
 $rows=foreach($row in Import-Csv -LiteralPath $GeometryCsv){
     $material=$row.material
+    $physical=$scannedByMaterial.ContainsKey($material)
     $out=[ordered]@{}
     foreach($column in @('map','material','vertices','triangles','invalid','degenerate','reversed','unmapped','area_m2')){$out[$column]=$row.$column}
     $out.source_type=if($material -eq 'white'){'self-made constant'}else{'CC0 scanned set'}
@@ -36,11 +51,11 @@ $rows=foreach($row in Import-Csv -LiteralPath $GeometryCsv){
             try {$out[$channel+'_path']=$relative;$out[$channel+'_resolution']="$($image.Width)x$($image.Height)"} finally {$image.Dispose()}
         }
     }
-    $out.runtime_resolution=if($material -eq 'white'){'1x1'}else{'1024x1024 (all tiers)'}
-    $out.runtime_layout=if($material -eq 'white'){'RGBA8 white; no normal/roughness'}else{'sRGB RGBA8 albedo; linear RGBA8 normal with optional AO in alpha; linear R8 roughness; mipmapped'}
-    $out.fallback=if($material -eq 'white'){'constant white'}else{'procedural 512x512 when missing/invalid or MW4_NOPBR'}
-    $out.orm_path=''
-    $out.uv_scale='per primitive uvWorld; not normalized per material'
+    $out.runtime_resolution=if($material -eq 'white'){'1x1'}elseif($physical){'LOW 512; MEDIUM+ 1024; budget may select coarser mips'}else{'1024x1024 (all tiers)'}
+    $out.runtime_layout=if($material -eq 'white'){'RGBA8 white; no normal/roughness'}elseif($physical){'sRGB BC1 albedo; linear BC5 normal; linear BC1 ORM; full mip chains; GGX'}else{'sRGB RGBA8 albedo; linear RGBA8 normal with optional AO in alpha; linear R8 roughness; mipmapped'}
+    $out.fallback=if($material -eq 'white'){'constant white'}elseif($physical){'512px JPG/PNG when DDS unsupported or MW4_NODDS; coarser under budget pressure'}else{'procedural 512x512 when missing/invalid or MW4_NOPBR'}
+    $out.orm_path=if($physical){"assets/pbr/$material/orm.dds"}else{''}
+    $out.uv_scale=if($physical -and $descriptors[$material].WorldUV){"$($descriptors[$material].Repeat)m world projection; hashed multi-scale blend"}else{'per primitive uvWorld; mesh UVs'}
     $out.known_gap=switch($material){
         'ground' {'Ground079S reused for soil, dunes and bushes; no leaf atlas'}
         'asphalt' {'Asphalt026C also used as packed dirt road'}
@@ -50,6 +65,7 @@ $rows=foreach($row in Import-Csv -LiteralPath $GeometryCsv){
         'sand' {'Fabric066 is canvas; material name does not mean actual sand'}
         'white' {'Flat vertex tint/emissive; palm fronds have no foliage texture'}
     }
+    if($physical){$out.known_gap=if([int]$row.triangles -gt 0){'Physical material assigned; geometry/UV/silhouette visual review required'}else{'Available material; unused on this map'}}
     [pscustomobject]$out
 }
 $rows | Export-Csv -LiteralPath $OutFile -NoTypeInformation -Encoding UTF8

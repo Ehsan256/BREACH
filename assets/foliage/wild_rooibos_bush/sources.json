@@ -1,0 +1,43 @@
+{
+  "asset": "wild_rooibos_bush",
+  "provider": "Poly Haven",
+  "url": "https://polyhaven.com/a/wild_rooibos_bush",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "James Ray Cock": "modeling",
+    "Jenelle van Heerden": "photography"
+  },
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_diff_1k.png",
+      "sha256": "dcf56cf2f4eb0698166f8678272a814a2cabb7ec9003a11fda6ecebcfc5dad37"
+    },
+    "Alpha": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_alpha_1k.png",
+      "sha256": "6a9fcd7a62aab1366b0ae50273c4a638591e932049a647ccadce6687ce657b72"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_nor_gl_1k.png",
+      "sha256": "94e2141de06035313d96c3cd66230c31a5bd643278a41305b62dd3f35730732f"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_arm_1k.png",
+      "sha256": "fd717244f75d9a1feed460f725e7e0087c5d4e0ef22f99f3e3f1c02df0378e41"
+    },
+    "gltf": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wild_rooibos_bush/wild_rooibos_bush_1k.gltf",
+      "md5": "589911681acc2ebac68ff12ded20460d"
+    }
+  },
+  "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+  "runtime_sha256": {
+    "color.dds": "10f601215d1f9124e9f27f3cb7e18a171ec5f9a71a456c569899e7501d720076",
+    "color.png": "628bf9ec7355ca9d90943b9e66afaf6427be87b8c31be20d7f4d16dca325079c",
+    "normal.dds": "a1747a7bd8c7639234075177ab28ab6d41155c71601e14565d7c22bb1f30217d",
+    "normal.jpg": "6897655ad3a973382232e9db8c08a15986bfe1e035d78c433eb85d01bfced669",
+    "orm.dds": "f0098a5c061197e895120f5808b73464d0f0b6e6aca41f0347a2be668f953b02",
+    "orm.png": "998c1bd0352dba03fddf9a084709be6660712bdfda8d61430885e0f37bf26c54"
+  }
+}

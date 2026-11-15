@@ -12,12 +12,16 @@ All new assets must be CC0 / CC-BY / self-made and recorded in `CREDITS.md` + th
 - **Phase 0 measurements recorded:** all four tiers x maps 0-4 at 1920x1080 in `docs/PERF.md`, with GPU passes, raw wall percentiles, CPU update/submit split, load times and upload accounting. MEDIUM: 69-78 FPS, GPU 10.74-12.42 ms after the main game was closed. Benchmark-only GPU completion prevents private-desktop queueing from falsifying FPS; demo autofire is disabled. LOW currently ignores its requested render scale because post is off.
 - **Phase 0 audit/architecture:** native CSV extended to 189 material slots across 27 maps, with actual file dimensions, provenance, optional AO and fallback/mismatch notes. `docs/graphics-architecture.md` records the pipeline decisions and memory-counter limits; resident VRAM is unavailable on this Intel driver.
 - **Validation still required before closing Phase 0:** build passes; first full tests 44/46, final full run 43/46. PvP reconnect/spawn failures reproduce with pre-change implementations. The additional T44 zombie movement audit passes standalone in both builds but failed once in the full suite. Details: `docs/images/graphics/baseline/validation.txt`. Gameplay, networking and protocol 34 are unchanged.
-- **Next:** resolve the existing test gate, then start Phase 1's complete Desert Outpost material/PBR slice. No PBR shading, new art or foliage overhaul is claimed by this instrumentation checkpoint.
-
+- **Main integrated (2026-11-15):** fetched origin and merged `origin/main` (`3432ac4`) as `765c302`, retaining PR #28 graphics performance/reconnect fixes and PR #29's six Evolution weapons. Current existing roster is 27 and protocol is 36. Local duplicate reconnect work was superseded by upstream. Fresh merged validation is running; Phase 1 material source preparation is underway.
+- **Phase 5W (new, see below):** 50-weapon arsenal from `docs/WEAPON_ARSENAL_SPEC.md`. Not started.
+- **Updated main validation (2026-11-16):** clean merged build passes all 46 suites. The first post-merge crash was a mixed-header object build and is excluded; content fingerprints now guard incremental builds. Fresh 1080p references in `docs/images/graphics/post-main/`: 20 benchmark rows, 18 reviewed Desert Outpost PNGs. MEDIUM 69-80 FPS; Desert GPU 10.37 ms, world 2.98 ms. LOW now honors 0.75 scale. This supersedes the earlier Phase 0 test/scaling limitations.
+- **Phase 1 implementation in progress:** 20 attributed scanned CC0 sets with BC1/BC5 mip chains and image fallbacks; material table and separate physical surface parents; tangent/AO vertex extension with compatible Dust II disk decoding; modular GGX shader and Desert palette; compressed loader/residency policy; graphics headless checks. First PBR build/visual/performance validation remains pending. Vegetation, IBL, full surface migration and the 50 additions are not yet complete.
+- **Material foundation validated (2026-11-16):** 22 physical sets (20 new scans + two dedicated existing canvas/plank exports), all 47 suites pass, 783 native audit rows, 18 scene + 54 isolated material/fallback images reviewed. MEDIUM 71-78 FPS; Desert 10.48 ms GPU (+0.11 ms), largest MEDIUM GPU delta +0.47 ms. See `docs/images/graphics/phase1/`. Shader specialization, position-only world depth streams and tiered smooth macro/full map blending meet the cost gate; a noisy pixel-stochastic trial was rejected. This is a foundation checkpoint, not completion of the full slice: triplanar rock, vegetation, terrain, lighting, remaining surfaces and all 50 weapons remain.
+- **Plant import preparation:** 51 Poly Haven variants plus two original-trunk/CC0-frond palms are converted with three LOD ranges and wind weights. All 53 files pass the model-reader validation; source/runtime hashes and licences are recorded. The instancing/foliage renderer is being wired into Desert; no placed-vegetation upgrade is claimed yet.
 
 ## 0. Ground rules
 
-- **Do not rewrite working systems.** Gameplay, physics, networking (`NET_PROTO` 34), weapons, animation, menus, tests stay intact.
+- **Do not rewrite working systems.** Gameplay, physics, networking (`NET_PROTO` 36), weapons, animation, menus, tests stay intact.
   Rendering changes must never alter the wire format or simulation. No `NET_PROTO` bump should be needed.
 - **Stack is fixed: C++17, Win32/WGL, OpenGL 3.3 core, no engine.** Anything above 3.3 must be a *runtime-detected extension with a fallback*
   (check `glGetString(GL_EXTENSIONS)` / `GL_NUM_EXTENSIONS`, log the result). `glDrawElementsInstanced`, `glVertexAttribDivisor`, UBOs and
@@ -204,6 +208,28 @@ Phases 1-3 are the core deliverable; later phases are only worth starting once t
    cheaper LOD (enemy = 25K tris / 31 draws today: add LODs and a merged-draw path *before* adding detail). Keep skeletal/pose system and hit-reaction code; only add visual-only blends.
 4. Acceptance: close-up weapon and enemy screenshots on all four tiers; enemy draw cost no worse than baseline at 14 enemies (LOD + merge pays for the detail).
 
+### Phase 5W - 50-weapon arsenal (priority 5, runs with/after Phase 5 item 1; source: `docs/WEAPON_ARSENAL_SPEC.md`)
+The spec describes 50 fictional weapons (10 AR, 8 SMG, 6 SG, 6 SR, 6 LMG, 6 pistols, 4 revolvers, 4 specialty/heavy). The game now has 27 (`WEAPON_COUNT`, `game.h`,
+`models_weapons.cpp`). Read the spec fully before starting; its per-weapon shape briefs are the acceptance criteria. Treat each as its own design, never a recolor.
+**Engine adaptation (the spec assumes Blender; we have none):**
+- No Blender export: build every weapon procedurally in C++ with the existing `MeshBuilder` helpers (`exz`, `cylX`, `pil`, `loftPath`) in new files
+  `src/models_arsenal_*.cpp` (split by class, e.g. rifles/smg/shotgun/sniper/lmg/pistol/revolver/heavy) so `models_weapons.cpp` does not balloon. Convert axes in code (spec: muzzle +X / top +Z).
+- Use the shared PBR material set from Phase 1 (map spec materials `M_Metal_Black`, `M_Polymer_*`, `M_Rubber`, `M_Wood`, `M_Glass`, ... to engine material IDs); do not invent per-weapon textures.
+- LODs: LOD0/LOD1/LOD2 by dropping small parts first (screws, grooves), keep silhouette. World/third-person model = simplified LOD0.
+- Sockets (`Socket_Optic/Muzzle/Underbarrel/Side/Stock/Magazine`) map to existing `attMountP/attMuzzleP/attGripP`; extend arrays, do not break the attachment system.
+**Integration constraints (do these first, they are the real work):**
+1. Arrays sized by `WEAPON_COUNT` (`WEAPONS`, `WEAPON_SHORT`, `vmGun`, `vmMag`, `vmExtra`, `weaponIconUV`, `attMountP`...), `progression.h` `WPN_MAX=32`, `upgrade.h` `UPG_SLOTS=32`,
+   `weapon_roster.h` (STANDARD/SIGNATURE/MODERN/WW2 counts), `pvp_evolution.h`, save profiles, and net serialization all assume <=32 weapons. Raising to 77 touches saves and netcode:
+   add a save-version migration, bump the net protocol version, and keep `--alltests` green. Decide the roster layout in `docs/graphics-architecture.md` before coding.
+2. Each new weapon needs a `WeaponDef` (damage/RPM/mag/recoil/reload timing) balanced against existing classes, HUD icon (auto-render from the model), pickup/loadout/armory UI entry,
+   and viewmodel presentation (`weapon_presentation`: aim/reload/inspect/equip poses). Reuse class templates per family so animation timing stays within `weapon_test.cpp`.
+3. Existing 27 weapons stay; spec weapons are additions (AR-01 etc. may replace placeholders only if the user approves).
+**Process (from the spec, mandatory):** batches of 5 weapons. After each batch render a side-by-side silhouette sheet (flat black side view, via capture tooling) into
+`docs/images/graphics/arsenal/batch-NN.png`, check no two silhouettes look alike, revise, and only then continue. One commit per batch.
+**Per-weapon acceptance:** the spec's Quality checklist (distinct silhouette, no floating parts, correct scale/pivot, sockets named, LODs keep outline, FP and TP match),
+plus `--alltests` green, a viewmodel screenshot at MEDIUM, and no frame-time regression vs baseline. Suggested batch order = spec order (ARs first, they validate the pipeline).
+**Vertical slice first:** do batch 1 (AR-01..AR-05) end to end including roster/save/net changes, get user sign-off on art direction, then scale to the other 9 batches.
+
 ### Phase 6 - Combat FX & particles (priority 6)
 1. Replace generated blob sprites with authored flipbook/atlas sheets (CC0 smoke/fire/explosion sheets), soft particles (depth-fade against scene depth), lit smoke (sample sun + ambient cheaply),
    heat distortion on explosions (HIGH+), proper additive fire + alpha smoke layering, sparks with streak + light, ground dust rings, debris meshes with bounce, rocket/grenade trails, blood (existing) refined.
@@ -266,7 +292,7 @@ Phase 3's CSM/IBL can start early if Phase 1 is blocked on asset downloads. Opti
 ## 6. Definition of done (per the brief)
 - Terrain, trees, grass, rocks, buildings, weapons, characters, shadows, explosions and full outdoor scenes all have before/after screenshot pairs in `docs/images/graphics/`.
 - PERF.md updated with FPS, GPU pass ms, draws/tris, VRAM, load time per preset; MEDIUM on the iGPU still >= 60 fps at 1080p.
-- `--alltests --mute` passes; all existing maps/weapons/modes load; LAN protocol unchanged (34).
+- `--alltests --mute` passes; all existing maps/weapons/modes load; LAN protocol unchanged (36, except the deliberate Phase 5W arsenal expansion).
 - Every new feature has a tier switch, a fallback and an env-var kill switch; `docs/graphics-architecture.md` describes the pipeline, materials, asset conversion tools and settings.
 - A final "remaining weaknesses" list is written honestly (what still does not reach Serious Sam 4 quality and why).
 

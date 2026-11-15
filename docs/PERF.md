@@ -227,3 +227,39 @@ Last build per map in the benchmark run (initial menu/demo builds excluded):
 Clean merged build `765c302` includes origin/main `3432ac4`, PR #28 culling/scaling/profiling and PR #29 Evolution models. All **46 suites pass**. The mixed-object post-merge crash is excluded; incremental builds now use source/header content fingerprints and reject edits during compilation.
 
 Twenty accepted serial 1080p benchmark rows and 18 reviewed Desert Outpost captures: [reference report](images/graphics/post-main/report.md), [CSV](images/graphics/post-main/benchmarks.csv), [validation](images/graphics/post-main/validation.txt), [visual review](images/graphics/post-main/review.md). These replace the older Phase 0 reference for subsequent deltas. LOW now actually uses 0.75 scale. MEDIUM uses 0.85 and achieves **69-80 FPS**, GPU **10.21-12.03 ms**; Desert Outpost is **12.77 ms wall / 10.37 ms GPU / 2.98 ms world**. HIGH Night Depot remains above the desired budget (**17.83 ms wall / 15.55 ms GPU**), so new passes need measurement. Resident VRAM remains unavailable.
+
+
+## Graphics overhaul - material foundation (2026-11-16)
+
+All 47 suites pass, including 21 material/tangent/model-reader checks. The final
+20-row 1080p measurement set, load/upload accounting, raw commands and binary /
+shader / manifest hashes are in the [phase report](images/graphics/phase1/report.md)
+and [CSV](images/graphics/phase1/benchmarks.csv). The reference is the merged-main
+set above; passive actors, camera sweep, scale, configuration and synchronization
+are unchanged.
+
+MEDIUM holds **71-78 FPS** across all five maps. Desert is **12.85 ms wall /
+10.48 ms GPU / 3.28 ms world**, versus **12.77 / 10.37 / 2.98** on updated main.
+Its total GPU delta is **+0.11 ms**; the largest MEDIUM GPU delta is **+0.47 ms**
+(Street), within the material-pass limit. HIGH Desert is 14.83 ms GPU; HIGH Night
+is 16.02 ms, so additional HIGH passes still need optimization. ULTRA Night is
+18.79 ms GPU; expensive later effects remain gated.
+
+The first material trial reached 13.01 ms GPU on MEDIUM Desert. Separate legacy /
+PBR vertex and fragment programs and immutable position-only world depth streams
+reduced overhead. Full two-patch map sampling remains costly on this iGPU;
+MEDIUM's homogeneous sand/soil/plaster uses smooth two-scale macro albedo over
+coherent fine normals/ORM, while patterned rock/masonry and HIGH/ULTRA keep the
+full map blend. A single-patch pixel-stochastic alternative was visually rejected
+because it produced grain. `MW4_FULLTILING`, `MW4_NOTILING`,
+`MW4_NODEPTHSTREAM` and `MW4_OLDPBR` support narrower comparisons.
+
+The first LOW measurement had a large transient on Night; the next overlapped
+the material audit and is excluded. Both remain in ignored build diagnostics.
+The accepted LOW rows were rerun after those tasks finished. Resident driver VRAM
+is still unavailable. New-material logs report actual texture payload residency
+plus a separately labelled 72 MiB legacy-material estimate, not total VRAM.
+
+The full Desert art gate remains open: native vegetation/rock silhouettes,
+projection seams, water, patterned shadow edges and weather still need their
+planned passes. [Visual review](images/graphics/phase1/review.md).

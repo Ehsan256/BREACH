@@ -1,0 +1,54 @@
+{
+  "folder": "sandstone",
+  "provider": "Poly Haven",
+  "asset": "sandstone_cracks",
+  "url": "https://polyhaven.com/a/sandstone_cracks",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    2.0,
+    2.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_cracks/sandstone_cracks_diff_1k.jpg",
+      "md5": "94619de4f4d33ad9fe6711d3ad88ec4a",
+      "sha256": "cf381bbcf60aac570ce895719025a2b7adae7c03369b3d545b4f52f94e57e0e9"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_cracks/sandstone_cracks_nor_gl_1k.jpg",
+      "md5": "e778ce4e2ecc6a2837800022196b4118",
+      "sha256": "cb983540cae33979e79862fe27b4ec23a5d41c627230d3730e9d5ff6671859f9"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/sandstone_cracks/sandstone_cracks_arm_1k.png",
+      "md5": "6beced2d9ece3afc69fe5be95861ede0",
+      "sha256": "a37f4645eceebd348d97b7b30ac399d902ca2195970222b894cb8c74087d884e"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandstone_cracks/sandstone_cracks_disp_1k.jpg",
+      "md5": "cfd90a952ba666e01817243f5e01b77e",
+      "sha256": "a59cdb9b8be1b35e645cdc580366d2d0ec9e6d13c9a7a27324fdee73750b3719"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "591a92f91063047167bd6dfccf8ac09141de3ab8c2766ec2c6ad00fe3b25aca5",
+    "color.dds": "a8cbc775441179ac254a9d3d676bba2e82a27ec5e503b90c7ba972df2f8b118c",
+    "color.jpg": "89e88a63833fbe7bc4ea5c9bbea7a6870ed3a6d672217e12c7b05c28033aff26",
+    "height.jpg": "5f4a731c7e4a6fb25c44fb7610a123d3f859dbc06ddf06487ceb2b72e2965602",
+    "normal.dds": "e59c2a7b5bcb048c3d70cc2ace6e90b54528ec05ffb2d96388a49b24a2d3f455",
+    "normal.jpg": "be35ffc6e16f5c4ba71643221698a181863f8897e8e942d167f5a327feb330c9",
+    "orm.dds": "742f93dd108509edc657a86d8620e8cca09cd50e2a745effa2876ecbd3942ec6",
+    "orm.png": "01e886301c1b2945b181f2339fbd87a0361f72bc18b513d9329d6f8ea51e0134",
+    "rough.jpg": "73dd3df2c36422c8d32c47ad9a74f43b5e1a4fe903a75538bb001e2e54c557d8"
+  }
+}

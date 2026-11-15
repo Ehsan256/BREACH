@@ -2,7 +2,7 @@
 
 Work happens in `D:\Game\BREACH`, branch `graphics-overhaul`. The separate
 `D:\Game\BREACH-main` worktree remains untouched. C++17, Win32/WGL and OpenGL
-3.3 core remain the supported stack. Rendering phases preserve protocol 34.
+3.3 core remain the supported stack. Rendering phases preserve protocol 36.
 
 ## Phase 0: measurements and repeatable captures
 
@@ -94,8 +94,81 @@ These are implementation decisions, not claims that the features already exist.
 ## Arsenal boundary
 
 The 50 additions in `WEAPON_ARSENAL_SPEC.md` are Phase 5W, after the shared material
-pipeline. Keep existing weapon indices 0..20; reserve appended indices 21..70 in
+pipeline. Keep existing weapon indices 0..26; reserve appended indices 27..76 in
 spec order. Before adding entries, migrate profile/save arrays and all fixed
 32-slot assumptions, then deliberately version the affected network/save format.
-Protocol 34 remains unchanged during the graphics foundation phases. The first
+Protocol 36 remains unchanged during the graphics foundation phases. The first
 five rifles must pass integration tests and silhouette review before scaling up.
+
+## Main integration (2026-11-15)
+
+Fetched `origin` and merged `origin/main` at `3432ac4` in merge `765c302`.
+This includes PR #28 (spatial world culling, remote-actor submission/caching,
+actual LOW scaling, reconnect/spawn authority and CPU/presentation profiling) and
+PR #29 (six Evolution weapons and protocol 36). Keep those changes during the
+overhaul. The baseline tables/captures under `baseline/` predate this integration;
+collect the next comparison from the merged renderer. There are now 27 existing
+weapons; the 50 spec designs append at 27..76 for 77 total.
+
+The main worktree was not checked out or written. Local duplicate reconnect
+repairs were superseded by upstream fixes, with their patch retained only in
+ignored build diagnostics. The integrated profiler preserves raw frame deltas,
+separate input/update/render/presentation statistics, and benchmark-only GPU
+completion on inactive desktops.
+
+## Phase 1 implementation checkpoint (2026-11-16)
+
+`material_ids.h` preserves physics IDs 0..6 and appends 22 physical visual materials (20 new scans and two dedicated canvas/plank exports).
+Each descriptor explicitly names its original physical parent. Desert's palette
+changes visual mesh buckets; collider/ramp/footstep material tags remain original.
+Other maps retain their existing material assignments pending the complete slice.
+
+Runtime `Vertex` is 64 bytes: the original 44 bytes plus tangent/handedness and
+separate baked AO. Dust II still reads its original 44-byte disk vertices, then
+converts them; its binary format is unchanged. Upload computes UV tangents, with
+zero tangent handedness selecting derivative TBN for degenerate UVs/dynamic data.
+PBR vertex tints are linearized once after removing the baked AO multiplication;
+AO affects ambient lighting independently. Existing actor/viewmodel shading
+keeps its original color convention until its dedicated pass.
+
+Scanned materials use sRGB BC1 albedo, linear BC5 normals and BC1 ORM. DDS parsing
+validates all dimensions, mip counts and payload bounds before allocating GL
+textures. S3TC requires the runtime extension; BC5/RGTC is core in GL 3.3. JPG/PNG
+fallbacks use a smaller image size. LOW drops a compressed mip. Map changes unload
+unused new sets; quality changes reload them. Residency reports are texture
+payload estimates plus a separately labelled 72 MiB legacy-material estimate,
+not driver VRAM measurements. Render targets and specialized textures are outside
+that material budget.
+
+`assets/shaders/scene.frag.glsl` includes `pbr.glsl`; sibling includes are assembled
+with depth/path checks. `tools/embed-scene-shader.py` regenerates the packaged
+fallback. Existing shader overrides remain supported. `MW4_OLDPBR=1` restores the
+previous scene shader and Desert palette; `MW4_OLDMATERIALS`, `MW4_NODDS`,
+`MW4_NOTILING`, and `MW4_NOTANGENTS` isolate narrower comparisons. Normal maps use
+the same hashed patch rotations as albedo/ORM, with tangent XY rotated back.
+
+The clean pre-PBR merge passes all 46 suites; see `post-main/validation.txt`.
+The new implementation is not accepted until its 47-suite run, image review and
+GPU comparison pass. GPU baseline for Desert MEDIUM is 10.37 ms total / 2.98 ms
+world at 1920x1080 output and 0.85 scale.
+
+
+The material foundation now passes all 47 suites; its MEDIUM Desert result is
+10.48 ms GPU (+0.11 ms over merged main). Legacy and PBR vertex/fragment programs
+are specialized; PBR permutations are cached outside the four legacy/actor slots
+and prepared when a map actually uses them. MEDIUM homogeneous materials use a
+smooth macro albedo layer with coherent fine normals/ORM; patterned stone/brick
+and HIGH/ULTRA blend full rotated/offset patches. `MW4_FULLTILING` forces that
+more expensive path. Pixel-stochastic map selection was rejected for visible
+close-up grain. Immutable world shadows/depth use an identical position-only
+stream, with `MW4_NODEPTHSTREAM` as its A/B fallback.
+
+The import foundation contains 53 plants: 51 Poly Haven variants and two palms
+with original tapered trunks plus Yughues/Nobiax CC0 fronds. BMESH001 explicitly
+stores 56-byte disk vertices, bounds, three distance ranges, named parts,
+cutout/two-sided flags, tangent handedness and two wind weights. It converts into
+the runtime Vertex ABI rather than reading that ABI from disk. LODs thin whole
+alpha sprigs and preserve opaque skeletons and silhouette extrema; tiny grass
+retains already-small topology. Imported glTF atlases keep top-first rows and
+original UVs; palm OBJ V/normal-Y conversion is recorded separately. Actual
+placement/instancing and the full slice remain under implementation.

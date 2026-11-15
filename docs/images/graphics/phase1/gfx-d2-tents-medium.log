@@ -1,0 +1,78 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 3 MB, peak commit 3 MB
+profile: loaded (status 1) level 1 xp 0
+[shipment] PvpRules check ok (id 7)
+GL_VERSION: 3.3.0 - Build 30.0.101.1109
+GL_RENDERER: Intel(R) UHD Graphics 730
+[gfx] version=3.3.0 - Build 30.0.101.1109 renderer=Intel(R) UHD Graphics 730 vendor=Intel glsl=3.30 - Build 30.0.101.1109
+[gfx] extensions 245: s3tc=1 rgtc=1 bptc=1 aniso=1 texstorage=1 timerquery=1 meminfo_nvx=0
+[gfx] entry points: instancing=1 ubo=1 compressed=1 texstorage=1 blit=1 drawbuffers=1 fbtex=1 stringi=1 maprange=1
+[gfx] vram unavailable (no NVX/ATI memory extension); upload counters are not resident VRAM
+[gfx] extension list: GL_3DFX_texture_compression_FXT1 GL_AMD_depth_clamp_separate GL_AMD_vertex_shader_layer GL_AMD_vertex_shader_viewport_index GL_ARB_ES2_compatibility GL_ARB_ES3_1_compatibility GL_ARB_ES3_compatibility GL_ARB_arrays_of_arrays GL_ARB_base_instance GL_ARB_bindless_texture GL_ARB_blend_func_extended GL_ARB_buffer_storage GL_ARB_cl_event GL_ARB_clear_buffer_object GL_ARB_clear_texture GL_ARB_clip_control GL_ARB_color_buffer_float GL_ARB_compressed_texture_pixel_storage GL_ARB_compute_shader GL_ARB_conditional_render_inverted GL_ARB_conservative_depth GL_ARB_copy_buffer GL_ARB_copy_image GL_ARB_cull_distance GL_ARB_debug_output GL_ARB_depth_buffer_float GL_ARB_depth_clamp GL_ARB_depth_texture GL_ARB_derivative_control GL_ARB_direct_state_access GL_ARB_draw_buffers GL_ARB_draw_buffers_blend GL_ARB_draw_elements_base_vertex GL_ARB_draw_indirect GL_ARB_draw_instanced GL_ARB_enhanced_layouts GL_ARB_explicit_attrib_location GL_ARB_explicit_uniform_location GL_ARB_fragment_coord_conventions GL_ARB_fragment_layer_viewport GL_ARB_fragment_program GL_ARB_fragment_program_shadow GL_ARB_fragment_shader GL_ARB_fragment_shader_interlock GL_ARB_framebuffer_no_attachments GL_ARB_framebuffer_object GL_ARB_framebuffer_sRGB GL_ARB_geometry_shader4 GL_ARB_get_program_binary GL_ARB_get_texture_sub_image GL_ARB_gl_spirv GL_ARB_gpu_shader5 GL_ARB_gpu_shader_fp64 GL_ARB_half_float_pixel GL_ARB_half_float_vertex GL_ARB_indirect_parameters GL_ARB_instanced_arrays GL_ARB_internalformat_query GL_ARB_internalformat_query2 GL_ARB_invalidate_subdata GL_ARB_map_buffer_alignment GL_ARB_map_buffer_range GL_ARB_multi_bind GL_ARB_multi_draw_indirect GL_ARB_multisample GL_ARB_multitexture GL_ARB_occlusion_query GL_ARB_occlusion_query2 GL_ARB_pipeline_statistics_query GL_ARB_pixel_buffer_object GL_ARB_point_parameters GL_ARB_point_sprite GL_ARB_polygon_offset_clamp GL_ARB_post_depth_coverage GL_ARB_program_interface_query GL_ARB_provoking_vertex GL_ARB_query_buffer_object GL_ARB_robust_buffer_access_behavior GL_ARB_robustness GL_ARB
+GPU class 1 (Intel(R) UHD Graphics 730)
+pbr ground: 1024x1024 mean lum 0.338 gain 0.89
+pbr asphalt: 1024x1024 mean lum 0.032 gain 3.44
+pbr concrete: 1024x1024 mean lum 0.299 gain 1.34
+pbr metal: 1024x1024 mean lum 0.238 gain 1.05
+pbr wood: 1024x1024 mean lum 0.082 gain 3.88
+pbr sand: 1024x1024 mean lum 0.242 gain 1.65
+[load] materialTextures 483.2 ms | textureUpload 72.00 MiB (six world sets, including mips)
+chunks: spatial triangles=108469 extent=183.6x191.7
+bake: ao 24 ms (verts 180256 -> 313551), chunks 136 in 66 ms
+[level desert] triangles=108469
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[material] desert_sand 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 2.7 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] stucco 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 5.3 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] sandstone 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 8.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] rock 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 10.7 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] dry_soil 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 13.3 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] palm_bark 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 16.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] painted_metal 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 18.7 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] canvas 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 21.3 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] wood_planks 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 502.9 ms | colliders 317, ramps 1, lamps 4 | meshUpload 40417 KiB, textureUploadTotal 99 MiB, shaderCompile 834.8 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+Face sheet loaded: ..\assets\faces.png (1312x1199) -> 1280x1024 padded atlas
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Face meshes built: 20/20 (sheet ok)
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[material] desert_sand 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] stucco 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] sandstone 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] rock 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] dry_soil 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] palm_bark 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] painted_metal 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] canvas 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+[material] wood_planks 1024x1024 normal=BC5 payload=2730 KiB | scanned resident 24.0 MiB + legacy estimate 72 MiB / budget 192 MiB
+chunks: spatial triangles=108469 extent=183.6x191.7
+bake: ao 26 ms (verts 180256 -> 313551), chunks 136 in 69 ms
+[level desert] triangles=108469
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 146.4 ms | colliders 317, ramps 1, lamps 4 | meshUpload 40417 KiB, textureUploadTotal 212 MiB, shaderCompile 1002.3 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[weapon-capture] selected=0 name=M4A1 CARBINE
+Demo mode active, screenshot frame 90
+MW4 engine running 1920x1080
+hand glove side 0: 3342 verts, 5156 tris
+hand glove side 1: 3342 verts, 5156 tris
+Screenshot saved: gfx-d2-tents-medium.bmp (1920x1080)
+[weapon-capture] rendered=0 shots=0 name=M4A1 CARBINE
+MW4 engine shutdown
+[mem] exit: working set 73 MB, peak working set 849 MB, commit 32 MB, peak commit 798 MB

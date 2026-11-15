@@ -1,0 +1,45 @@
+{
+  "bounds": [
+    [
+      -2.363222122192383,
+      0.0,
+      -2.290466785430908
+    ],
+    [
+      2.3440799713134766,
+      9.501124382019043,
+      2.3514089584350586
+    ]
+  ],
+  "source_origin_m": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lod_triangles": [
+    1368,
+    1228,
+    1128
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "6bc11b110599790994a3583cd338928f7af1008910e1806d2a8a276a61dfc9f6",
+  "name": "desert_palm_1",
+  "file": "models/plants/desert_palm_1.bmesh",
+  "source_url": "https://opengameart.org/content/free-palm-treez-v3",
+  "license": "Project original geometry with CC0-1.0 fronds",
+  "source_license": "CC0-1.0",
+  "authors": {
+    "Yughues / Nobiax": "Frond meshes/atlas",
+    "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
+  },
+  "atlas": "foliage/palm_v3",
+  "bark": "pbr/palm_bark",
+  "nominal_trunk_height_m": 8,
+  "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
+}

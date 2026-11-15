@@ -3,7 +3,8 @@ param(
     [string]$OutDir,                       # default: repo docs/images/graphics/<phase>
     [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
     [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
-    [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720'
+    [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720',
+    [string]$ExtraEnvironment=''
 )
 # Fixed-pose screenshot harness for the graphics overhaul (Phase 0 baseline and per-phase A/B).
 # Modeled on capture-weapons.ps1: one private desktop, one process per shot, no configuration changes.
@@ -95,6 +96,7 @@ try {
             }
             $arguments="--demo --static --noai --weapon 0 --operator 0 --map $map --quality $q --scale $scale --frames 90 $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
             $settings="MW4_RES=$resolution"
+            if($ExtraEnvironment){$settings+=';'+$ExtraEnvironment}
             if($pose.Environment){$settings+=';'+$pose.Environment}
             if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
             $started=Get-Date
@@ -110,7 +112,7 @@ try {
             try {$bitmap.Save($png,[System.Drawing.Imaging.ImageFormat]::Png)} finally {$bitmap.Dispose()}
             if(Test-Path -LiteralPath $png){Remove-Item -LiteralPath $shotPath -Force; $shotPath=$png}
             $results=@($results | Where-Object {!($_.Pose -eq $name -and $_.Tier -eq $tier)})
-            $results+=[pscustomobject][ordered]@{Pose=$name;Tier=$tier;Map=$map;Quality=$q;Scale=$scale;Screenshot=[IO.Path]::GetFileName($shotPath);Log=[IO.Path]::GetFileName($resultLog);Resolution=$Resolution;Arguments=$arguments;Environment=$settings;EngineSHA256=$engineHash;ConfigSHA256=$configHash;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
+            $results+=[pscustomobject][ordered]@{Pose=$name;Tier=$tier;Map=$map;Quality=$q;Scale=$scale;Screenshot=[IO.Path]::GetFileName($shotPath);Log=[IO.Path]::GetFileName($resultLog);Resolution=$Resolution;Arguments=$arguments;Environment=$settings;EngineSHA256=$engineHash;ConfigSHA256=$configHash;Assets=(Get-GraphicsAssetHashes $buildRoot);Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
             $results|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $manifest -Encoding UTF8
             Write-Output "$name ($tier): $shotPath"
         }

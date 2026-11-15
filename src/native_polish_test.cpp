@@ -98,12 +98,11 @@ int runNativePolishTests(Game& g) {
         char path[MAX_PATH]={};GetModuleFileNameA(nullptr,path,MAX_PATH);char* slash=strrchr(path,'\\');if(slash)slash[1]=0;
         FILE* csv=fopen((std::string(path)+"map-material-audit.csv").c_str(),"wb");
         check(csv!=nullptr,"map material audit report can be written");
-        static const char* materials[]={"ground","asphalt","concrete","metal","wood","sand","white"};
         if(csv)fprintf(csv,"map,material,vertices,triangles,invalid,degenerate,reversed,unmapped,area_m2\n");
         for(int m=0;m<mapDefCount();m++) {
             g.mapIndex=m;g.buildLevel();size_t invalid=0,triangles=0;
             for(int mat=0;mat<MAT_COUNT;mat++){auto& a=audit.material[mat];invalid+=a.invalid+a.degenerate+a.reversed+a.unmapped;triangles+=a.triangles;
-                if(csv)fprintf(csv,"%s,%s,%zu,%zu,%zu,%zu,%zu,%zu,%.3f\n",mapDef(m).key,materials[mat],a.vertices,a.triangles,a.invalid,a.degenerate,a.reversed,a.unmapped,a.area);}
+                if(csv)fprintf(csv,"%s,%s,%zu,%zu,%zu,%zu,%zu,%zu,%.3f\n",mapDef(m).key,materialDesc(mat).name,a.vertices,a.triangles,a.invalid,a.degenerate,a.reversed,a.unmapped,a.area);}
             for(auto& b:g.colliders)if(!std::isfinite(b.mn.x+b.mn.y+b.mn.z+b.mx.x+b.mx.y+b.mx.z)||b.mn.x>b.mx.x||b.mn.y>b.mx.y||b.mn.z>b.mx.z||b.mat < -1||b.mat>=MAT_COUNT)invalid++;
             char name[160];snprintf(name,sizeof name,"%s: valid world geometry/UVs/winding, ordered colliders and material tags",mapDef(m).key);check(invalid==0&&triangles>0,name);
             int nodes=0,blocked=0;

@@ -1,0 +1,5 @@
+fern_02 by Rob Tuytel, Rico Cilliers / Poly Haven
+https://polyhaven.com/a/fern_02
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Licence: https://polyhaven.com/license (verified 2026-11-16).
+Powered by Poly Haven. See sources.json for conversions and hashes.

@@ -55,7 +55,11 @@ struct Vertex {
     Vec3 normal;
     Vec2 uv;
     Vec3 color;
+    Vec4 tangent = {0,0,0,0};
+    float bakedAO = 1.0f;
 };
+static_assert(sizeof(Vertex)==64,"Keep the expanded vertex layout explicit");
+void buildMeshTangents(std::vector<Vertex>& vertices,const std::vector<uint32_t>& indices);
 
 struct Mesh {
     GLuint vao = 0, vbo = 0, ebo = 0;
@@ -114,6 +118,9 @@ Texture loadTextureFile(const char* path, bool repeat = false, bool mip = true);
 // ---- material map set (albedo + normal + roughness/AO) ----
 struct MatMaps {
     Texture albedo, normal, rough;
+    // Physical materials store AO/roughness/metallic in rough.rgb. Legacy sets keep rough.r.
+    bool physical=false,normalRG=false;
+    size_t residentBytes=0;
     void destroy();
 };
 MatMaps genMaterialMaps(int kind, int size);

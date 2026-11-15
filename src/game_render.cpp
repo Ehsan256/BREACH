@@ -1,5 +1,7 @@
 #include "game.h"
 #include "classic_dust2.h"
+#include "material_loader.h"
+#include "depth_mesh.h"
 #include "hud_layout.h"
 #include "pad.h"
 #include "models.h"
@@ -97,9 +99,12 @@ void Game::fitShadowToCamera(const Vec3& cam, const Vec3& fwd) {
 }
 
 void Game::sceneSelect(int v) {
-    if (v == sceneVarCur || !sceneVar[v].prog) return;
-    std::swap(sceneShader, sceneVar[sceneVarCur]);       // park the current program (with its uniform-location cache)
-    std::swap(sceneShader, sceneVar[v]);                 // check the wanted one out
+    if(v==sceneVarCur)return;
+    Shader& target=v<4?sceneVar[v]:physicalSceneShader(v-4);
+    if(!target.prog)return;
+    Shader& current=sceneVarCur<4?sceneVar[sceneVarCur]:physicalSceneShader(sceneVarCur-4);
+    std::swap(sceneShader,current);
+    std::swap(sceneShader,target);
     sceneVarCur = v;
 }
 
@@ -113,6 +118,9 @@ void Game::sceneUploadFrame() {
     S.setMat4("uVP", sceneFrame.vp);
     S.setMat4("uModel", Mat4());
     S.set1i("uTex", 0);
+    S.set1i("uPhysicalMaterial",0);
+    S.set1i("uLegacyShading",getenv("MW4_OLDPBR")?1:0);
+    S.set1i("uAntiTile",gfxQuality>0&&!getenv("MW4_NOTILING")?1:0);
     S.set3f("uLightDir", L);
     S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
     S.set3f("uLightColor", sunColor*waveEncounterLight());
@@ -134,7 +142,7 @@ void Game::sceneUploadFrame() {
     S.set1i("uThermal",sceneThermalActive()?1:0);
     S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
-    if (sceneVarCur == 0 || sceneVarCur == 2) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
+    if (sceneVarCur == 0 || sceneVarCur == 2 || sceneVarCur == 4) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
         int pc = sceneFrame.pc;
         S.set1i("uPointCount", pc);
         if (pc > 0) {
@@ -393,7 +401,7 @@ void Game::drawShadowCasters() {
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
         shadowShader.setMat4("uModel", id);
-        levelMeshes[i].draw();
+        drawMeshDepth(levelMeshes[i]);
     }
     const Vec3 cp = cameraPos();
     for (auto& e : enemies) {
@@ -436,10 +444,10 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     shadowShader.setMat4("uVP", vp);
     shadowShader.setMat4("uModel", Mat4());
     const bool chunked = !g_levelChunks.empty();
-    if (chunked) { for (auto& c : g_levelChunks) if (c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) c.m.draw(); }
+    if (chunked) { for (auto& c : g_levelChunks) if (c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) drawMeshDepth(c.m); }
     else
     for (int i = 0; i < MAT_COUNT; i++) {
-        if (levelMeshes[i].indexCount) levelMeshes[i].draw();
+        if (levelMeshes[i].indexCount) drawMeshDepth(levelMeshes[i]);
     }
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     sceneShader.use();
@@ -447,12 +455,13 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
     static const float specs[MAT_COUNT] = {0.02f, 0.10f, 0.03f, 0.46f, 0.02f, 0.01f, 0.34f};
     const float wet = weatherWet(mapIndex, gfxQuality);
-    static const float roughness[MAT_COUNT] = {0.94f, 0.90f, 0.92f, 0.44f, 0.88f, 0.96f, 0.72f};
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
-        glActiveTexture(GL_TEXTURE0);
         MatMaps& maps=(gameMode==MODE_EXTRACTION && (i==MAT_CONCRETE||i==MAT_METAL) && exMaterials[i==MAT_METAL?1:0].albedo.id)?exMaterials[i==MAT_METAL?1:0]:matMaps[i];
         const bool classic=dust2Active();
+        int variant=!classic&&maps.physical?(lite?5:4):(lite?1:0);
+        if(sceneVarCur!=variant){sceneSelect(variant);sceneShader.use();sceneUploadFrame();}
+        glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uBakedMap",classic?1:0);
         glBindTexture(GL_TEXTURE_2D,classic?dust2Atlas(i).id:maps.albedo.id);
         glActiveTexture(GL_TEXTURE2);
@@ -464,10 +473,17 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         int hasMaps = !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
         sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
+        sceneShader.set1i("uPhysicalMaterial",!classic&&maps.physical?1:0);
+        sceneShader.set1i("uNormalRG",maps.normalRG?1:0);
+        sceneShader.set1i("uWorldUV",materialDesc(i).worldUV?1:0);
+        bool homogeneous=i==MAT_DESERT_SAND||i==MAT_DRY_SOIL||i==MAT_GRAVEL||i==MAT_MUD||i==MAT_GRASS_DIRT||i==MAT_STUCCO||i==MAT_PLASTER;
+        int tileMode=gfxQuality==1&&homogeneous&&!getenv("MW4_FULLTILING")?2:1;
+        sceneShader.set1i("uAntiTile",gfxQuality>0&&materialDesc(i).worldUV&&!getenv("MW4_NOTILING")?tileMode:0);
+        sceneShader.set1f("uRepeatMeters",materialDesc(i).repeatMeters);
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
         sceneShader.set1f("uSpecular", specs[i] + wet * (i == MAT_ASPHALT ? 0.30f : i == MAT_GROUND || i == MAT_CONCRETE || i == MAT_SAND ? 0.16f : 0.08f));
-        sceneShader.set1f("uRoughness", roughness[i] * (1.0f - 0.45f * wet));
+        sceneShader.set1f("uRoughness", materialDesc(i).roughness * (1.0f - 0.45f * wet));
         sceneShader.setMat4("uModel", Mat4());
         if (chunked) { for (auto& c : g_levelChunks) if (c.mat == i && c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) c.m.draw(); }
         else levelMeshes[i].draw();

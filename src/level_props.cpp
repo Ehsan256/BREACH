@@ -368,14 +368,14 @@ void LevelKit::bush(Vec3 c, float s, Vec3 color) {
         float d = i == 0 ? 0.0f : s * 0.38f;
         Vec3 off(std::cos(a) * d, 0, std::sin(a) * d);
         float rs = s * (i == 0 ? 0.62f : rr(0.36f, 0.5f));
-        ellipsoid(MAT_GROUND, Mat4::translation(c + off + Vec3(0, rs * 0.6f, 0)), Vec3(rs, rs * 0.78f, rs), color * rr(0.85f, 1.15f), 12, 8, 0.22f, seed + i, 1.5f);
+        ellipsoid(desertPalette?MAT_WHITE:MAT_GROUND, Mat4::translation(c + off + Vec3(0, rs * 0.6f, 0)), Vec3(rs, rs * 0.78f, rs), color * rr(0.85f, 1.15f), 12, 8, 0.22f, seed + i, 1.5f);
     }
     col.push_back({c - Vec3(s * 0.3f, 0, s * 0.3f), c + Vec3(s * 0.3f, s * 0.7f, s * 0.3f)});
 }
 
 void LevelKit::rock(Vec3 c, Vec3 r, Vec3 color, bool collide) {
     unsigned seed = (unsigned)(rnd() * 1e6f);
-    ellipsoid(MAT_CONCRETE, Mat4::translation(c + Vec3(0, r.y * 0.55f, 0)) * Mat4::rotationY(rnd() * 6.0f), r, color, 14, 10, 0.26f, seed, 2.0f);
+    ellipsoid(desertPalette?MAT_ROCK:MAT_CONCRETE, Mat4::translation(c + Vec3(0, r.y * 0.55f, 0)) * Mat4::rotationY(rnd() * 6.0f), r, color, 14, 10, 0.26f, seed, 2.0f);
     if (collide) col.push_back({c - Vec3(r.x * 0.72f, 0, r.z * 0.72f), c + Vec3(r.x * 0.72f, r.y * 1.05f, r.z * 0.72f)});
 }
 
@@ -388,7 +388,7 @@ void LevelKit::palm(Vec3 base, float h, float lean, float yaw) {
         pts.push_back(base + dir * (lean * h * t * t) + Vec3(0, h * t, 0));
         rad.push_back(lerpf(0.24f, 0.12f, t) + ((i & 1) ? 0.012f : 0.0f));
     }
-    loft(MAT_WOOD, pts, rad, 8, V3(0.78f, 0.62f, 0.44f), false, 1.2f);
+    loft(desertPalette?MAT_PALM_BARK:MAT_WOOD, pts, rad, 8, V3(0.78f, 0.62f, 0.44f), false, 1.2f);
     Vec3 top = pts.back();
     // crown frond leaves
     int fronds = 10;
@@ -686,7 +686,7 @@ void LevelKit::tent(Vec3 c, float yaw, float w, float l, float h, Vec3 color) {
 
 void LevelKit::netCanopy(Vec3 c, float w, float l, float h, Vec3 color) {
     int nx = 9, nz = 9;
-    MeshBuilder& B = mb[MAT_GROUND];
+    MeshBuilder& B = mb[desertPalette?MAT_CANVAS:MAT_GROUND];
     std::vector<Vec3> P((nx + 1) * (nz + 1));
     for (int i = 0; i <= nz; i++) for (int j = 0; j <= nx; j++) {
         float u = (float)j / nx, v = (float)i / nz;

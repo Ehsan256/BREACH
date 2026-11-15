@@ -1,4 +1,5 @@
 #include "game.h"
+#include "material_loader.h"
 #include "gfx_perf.h"
 #include "game_shaders.h"
 
@@ -325,10 +326,9 @@ void Game::captureMouse(bool on) {
 // SCENE_FS is an uber shader with feature macros; the 4 variants drop the code a draw never needs (point lights on day maps, bump mapping on
 // characters, skin / fabric break-up on the world). Index: 0 level full, 1 level lite, 2 actor full, 3 actor lite.
 static std::string sceneFsVariant(const char* defs) {
-    std::string s = SCENE_FS;
-    if (const char* sf = getenv("MW4_SCENEFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); s = t; } }   // shader iteration aid
+    std::string s = loadSceneFragment(SCENE_FS);
     size_t nl = s.find('\n');
-    return s.substr(0, nl + 1) + defs + s.substr(nl + 1);
+    return s.substr(0, nl + 1) + "#define F_LEGACY_ONLY\n" + defs + s.substr(nl + 1);
 }
 
 bool Game::compileShaders() {
@@ -356,6 +356,10 @@ void Game::setupFonts() {
 void Game::applyGfxQuality() {
     if (gfxQuality < 0) gfxQuality = 0;
     if (gfxQuality > 3) gfxQuality = 3;      // 3 = ULTRA (a real tier: 4096 shadows, wider camera-fit box, sharpened native output)
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
+        if(levelMeshes[id].indexCount)loadScannedMaterial(id,gfxQuality,matMaps[id]);
+        else matMaps[id].destroy();
+    }
     post.quality = gfxQuality;
     post.sharpenNative = gfxQuality >= 3;
     {   static const float fitR[4] = {36.0f, 40.0f, 48.0f, 58.0f};    // camera-fit shadow box half extent per tier (metres)
@@ -709,7 +713,9 @@ void Game::shutdown() {
     if (prog::g_profDirty) prog::profileSave(); // Includes pending XP and retriable Armory edits; read-only sessions remain protected.
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
+    sceneSelect(2);releasePhysicalSceneShaders();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
+    for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
     cylMesh.destroy();
     sphereMesh.destroy();
@@ -747,6 +753,7 @@ struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handle
 int runRpgTests(Game&); int runRpgNetTests(Game&);
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
+    if(cmdline&&strstr(cmdline,"--graphicstest")){extern int runGraphicsTests();return runGraphicsTests()?1:0;}
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--coop-tactics-test")){extern int runCoopTacticsTests(Game&);return runCoopTacticsTests(*this)?1:0;}
