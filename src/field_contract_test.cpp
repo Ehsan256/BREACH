@@ -10,6 +10,7 @@
 #include "game.h"
 #undef private
 #include "mapdef.h"
+#include "level_pool.h"
 
 int runFieldContractTests(Game& g) {
     rnd01Seed(0xC047u);
@@ -76,6 +77,10 @@ int runFieldContractTests(Game& g) {
     check(g.pickups.empty(),"unreachable nearby cells do not receive supply drops");
 
     for(int m=0;m<mapDefCount();m++) {
+        if(m==poolMapId()&&!poolAssetsAvailable()) {
+            logLine("[contracts] SKIP Pool Day: optional original assets not installed");
+            continue;
+        }
         g.mapIndex=m;g.buildLevel();g.player.pos=g.playerSpawn;g.pickups.clear();
         rnd01Seed(0xC047u+m);
         bool safe=true;int placed=0;

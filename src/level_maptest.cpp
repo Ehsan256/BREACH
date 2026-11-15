@@ -21,6 +21,7 @@
 #undef private
 #include "level_kit.h"
 #include "classic_dust2.h"
+#include "level_pool.h"
 
 namespace {
 int g_pass = 0, g_fail = 0;
@@ -35,6 +36,7 @@ int runMapTests(Game& g) {
     logLine("[maptest] ---- begin ----");
     char nm[160], buf[200];
     for (int m = 0; m < mapDefCount(); m++) {
+        if(m==poolMapId()&&!poolAssetsAvailable()){logLine("[maptest] SKIP Pool Day: optional original assets not installed");continue;}
         g.mapIndex = m;
         g.buildLevel();
         std::vector<Vec3> pts;
@@ -75,6 +77,7 @@ int runMapTests(Game& g) {
     }
     // E2 sightline: longest axis-aligned clear run at eye height (1.6 m) from a 2 m grid of free start points; street + dock must stay <= 60 m
     for (int m = 0; m < mapDefCount(); m++) {
+        if(m==poolMapId()&&!poolAssetsAvailable())continue;
         g.mapIndex = m; g.buildLevel();
         float best = 0; Vec3 bs(0,0,0); int bd = 0;
         for (float x = g.bounds.minX + 3; x <= g.bounds.maxX - 3; x += 2) for (float z = g.bounds.minZ + 3; z <= g.bounds.maxZ - 3; z += 2) {
@@ -290,6 +293,7 @@ int runMapTests(Game& g) {
     }
     // ======================================================== PvP layout validation (every registered map that defines teams)
     for (int m = 0; m < mapDefCount(); m++) {
+        if(m==poolMapId()&&!poolAssetsAvailable())continue;
         const MapDef& D = mapDef(m);
         if (D.teamA.empty() || D.teamB.empty()) continue;
         g.mapIndex = m; g.buildLevel();
@@ -300,7 +304,7 @@ int runMapTests(Game& g) {
             // need the real multi-layer graph and physical hull walks. Keep the
             // legacy checks unchanged for every procedurally authored arena.
             extern int runSiroccoTests(Game&);
-            g_fail+=runSiroccoTests(g);
+            g_fail+=m==poolMapId()?runPoolTests(g):runSiroccoTests(g);
             continue;
         }
         // coarse 1 m walk grid from the real collision test
