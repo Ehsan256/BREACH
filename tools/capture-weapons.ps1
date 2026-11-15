@@ -96,11 +96,16 @@ public static class BreachWeaponCapture {
 
 # Use the existing weapon/ADS/reload hooks. No new gameplay state is injected.
 $cases=[ordered]@{}
-foreach($weapon in 0..19) {
+foreach($weapon in 0..26) {
     $cases["w$weapon-idle"]=@{Weapon=$weapon;Ads=0;Reload=-1;Resolution='1280x720'}
     if($weapon -ne 4){$cases["w$weapon-ads"]=@{Weapon=$weapon;Ads=1;Reload=-1;Resolution='1280x720'}}
 }
 foreach($weapon in @(0,1,2,7,11,14)){$cases["w$weapon-reload"]=@{Weapon=$weapon;Ads=0;Reload=.42;Resolution='1280x720'}}
+foreach($weapon in 21..26){
+    $cases["w$weapon-reload"]=@{Weapon=$weapon;Ads=0;Reload=.42;Resolution='1280x720'}
+    $cases["w$weapon-reload-late"]=@{Weapon=$weapon;Ads=0;Reload=.70;Resolution='1280x720'}
+    $cases["w$weapon-fire"]=@{Weapon=$weapon;Ads=.6;Reload=-1;Resolution='1280x720';Fire=$true}
+}
 $cases['w3-transition']=@{Weapon=3;Ads=.7;Reload=-1;Resolution='1280x720'}
 $cases['w2-ads-small']=@{Weapon=2;Ads=1;Reload=-1;Resolution='1024x768'}
 $cases['w2-ads-wide']=@{Weapon=2;Ads=1;Reload=-1;Resolution='1920x810'}
@@ -123,11 +128,11 @@ try {
     foreach($name in $requested) {
         $case=$cases[$name];$shot="$prefix-$name.bmp";$log=Join-Path $buildRoot 'mw4.log'
         if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
-        $settings="MW4_RES=$($case.Resolution);MW4_VMDBG=$(if($case.Fire){''}else{'nofire'});MW4_ADS=$($case.Ads)"
+        $settings="MW4_RES=$($case.Resolution);MW4_VMDBG=$(if($case.Fire){'pull'}else{'nofire'});MW4_ADS=$($case.Ads)"
         if($case.Reload -ge 0){$settings+=";MW4_RELOADT=$($case.Reload)"}
         if($case.Probe){$settings+=";MW4_PVP_PROBE=$($case.Probe)"}
         $weapon=[int]$case.Weapon;$operator=if($weapon -ge 10 -and $weapon -le 13){$weapon-10}else{0}
-        $modeArgs=if($case.Probe){'--mode 1 --map 20'}elseif($weapon -ge 14){if($weapon -ge 17){'--mode 1 --pvp-mode 7 --map 24 --team red'}else{'--mode 1 --pvp-mode 7 --map 24 --team blue'}}else{'--mode 2 --map 0'}
+        $modeArgs=if($case.Probe){'--mode 1 --map 20'}elseif($weapon -ge 14 -and $weapon -le 19){if($weapon -ge 17){'--mode 1 --pvp-mode 7 --map 24 --team red'}else{'--mode 1 --pvp-mode 7 --map 24 --team blue'}}else{'--mode 2 --map 0'}
         $staticFlag=if($case.Fire){''}else{'--static'}
         $frames=if($case.Frames){$case.Frames}else{90}
         $arguments="--demo $staticFlag --noai $modeArgs --weapon $weapon --operator $operator --quality 1 --scale 1 --frames $frames --shot $shot --mute"
@@ -140,6 +145,8 @@ try {
         if(!(Test-Path -LiteralPath $shotPath) -or (Get-Item -LiteralPath $shotPath).LastWriteTime -lt $started){throw "No fresh screenshot for $Phase/$name"}
         $saved=@((Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "Screenshot saved: $shot").Line)
         if(!$saved.Count){throw "Native renderer did not save $Phase/$name"}
+        if($weapon -ge 21 -and !(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[weapon-capture] rendered=$weapon ")){throw "Native fixture did not render weapon $weapon for $Phase/$name"}
+        if($weapon -ge 21 -and $case.Fire -and !(Select-String -LiteralPath $resultLog -Pattern "\[weapon-capture\] rendered=$weapon shots=[1-9][0-9]* ")){throw "Native fixture did not fire weapon $weapon for $Phase/$name"}
         if($case.Probe -and !(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[antiair-probe] mode=$($case.Probe) capture=1")){throw "Native probe did not reach $($case.Probe)"}
         $results=@($results|Where-Object {$_.Name -ne $name})+@{Phase=$Phase;Name=$name;Weapon=$weapon;ADS=$case.Ads;Reload=$case.Reload;Resolution=$case.Resolution;ExitCode=$exitCode;Screenshot=$shotPath;Log=$resultLog;Arguments=$arguments;Settings=$settings;Saved=$saved;EngineSHA256=$binaryHash;ConfigSHA256=$configHash;ViewmodelConfig=$viewmodelConfig;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
         $results|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifest -Encoding UTF8

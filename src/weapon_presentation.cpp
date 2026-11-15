@@ -39,6 +39,22 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
         };
         d=period[weapon-W_GARAND][slot];
     }
+    if(isEvolutionWeapon(weapon)) {
+        // Reuse the prewarmed material maps: no new texture generation during
+        // the kill-to-next-weapon transition. Mesh colour carries each finish.
+        static const Def evolution[6][3]={
+            {{5,.43f,.61f},{2,.77f,0},{0,.54f,.32f}}, // Kestrel: blued upper / charcoal polymer
+            {{12,.57f,.47f},{2,.78f,0},{2,.73f,0}},  // Trident: phosphate / olive composite
+            {{4,.44f,.64f},{2,.69f,.04f},{0,.58f,.30f}}, // Atlas: steel / FDE ceramic coating
+            {{5,.34f,.70f},{8,.59f,0},{0,.62f,.24f}}, // Frontier: blued steel / oiled walnut
+            {{5,.32f,.72f},{8,.57f,0},{0,.66f,.20f}}, // Coach: polished blue / walnut
+            {{5,.29f,.76f},{11,.61f,0},{0,.56f,.30f}} // Marshal: blue / checkered walnut
+        };
+        d=evolution[weapon-W_KESTREL][slot];
+        // Coach's hinged assembly includes both barrels and the wooden fore-end.
+        // A neutral fine-grain finish retains the vertex-defined wood/steel distinction.
+        if(action&&weapon==W_COACH)d={0,.53f,.17f};
+    }
     if(action&&weapon==9)d={1,.22f,.85f};
     if(!built[d.kind]) {
         const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();

@@ -34,6 +34,21 @@ int runPvpEvolutionNetTests(Game&) {
     auto step=[&](float dt){for(auto* g:{&h,&c}){g->frameTime=dt;g->update(dt);}if(observerJoined){o.frameTime=dt;o.update(dt);}Sleep(2);};
     auto drain=[&](int milliseconds){DWORD end=GetTickCount()+milliseconds;do{step(0);}while((int)(end-GetTickCount())>0);};
     auto advance=[&](float seconds){int n=(int)std::ceil(seconds/.02f);for(int i=0;i<n;i++)step(.02f);drain(100);};
+    auto respawnAfterDelay=[&](Game& peer){
+        if(peer.state!=ST_DEAD)return peer.state==ST_PLAY;
+        const int life=peer.pvpAppliedLife;const float delay=peer.pvpm.rules?peer.pvpm.rules->respawnDelay:2.f;
+        const float remaining=delay-peer.player.deathTimer;
+        if(remaining>.06f){advance(remaining-.04f);check("Evolution victim stays dead before the two-second cooldown",peer.state==ST_DEAD);}
+        advance(std::max(.06f,delay-peer.player.deathTimer+.04f));
+        const bool awaitingInput=peer.state==ST_DEAD;
+        peer.inputKey(VK_SPACE,true,false);step(.02f);peer.inputKey(VK_SPACE,false,false);peer.pressed[VK_SPACE]=false;
+        for(int frame=0;frame<150&&peer.state==ST_DEAD;frame++)step(.02f);
+        drain(150);
+        const auto* authoritative=h.pvpm.find(peer.pvpLocalId());
+        const bool granted=awaitingInput&&peer.state==ST_PLAY&&peer.pvpAppliedLife==life+1&&authoritative&&authoritative->alive&&authoritative->life==peer.pvpAppliedLife;
+        check("Space after the cooldown receives exactly one authoritative Evolution respawn",granted);
+        return granted;
+    };
     drain(600);
     check("client adopts host mode and starting weapon without local match authority",c.pvpEvolutionOn()&&c.curWeapon==0&&c.pvpAppliedLife>0&&c.net.ffa()&&h.net.ffa());
     if(!c.pvpEvolutionOn()||!c.pvpAppliedLife){cleanup();return failed;}
@@ -60,7 +75,7 @@ int runPvpEvolutionNetTests(Game&) {
     bool completed=true,rewardsAgree=true;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++) {
         const int wi=h.pvpm.evolutionWeapon(stage);
-        if(stage){advance(4.15f);lineUp(wi==4?2.f:6.f);}
+        if(stage){respawnAfterDelay(h);advance(2.1f);lineUp(wi==4?2.f:6.f);}
         check("stage "+std::to_string(stage+1)+" equips "+WEAPONS[wi].name+" on the remote player",
               c.curWeapon==wi&&h.pvpm.find(cid)&&h.pvpm.find(cid)->evolutionStage==stage&&c.pvpm.find(cid)->evolutionStage==stage);
         if(stage==PVP_EVOLUTION_STAGES-1)
@@ -80,13 +95,13 @@ int runPvpEvolutionNetTests(Game&) {
             for(int shot=0;shot<rounds;shot++) {
                 for(int frame=0;frame<300&&(c.weapons[wi].mag<=0||c.weapons[wi].reloading||c.weapons[wi].cooldown>0||c.weapons[wi].switchTimer>0);frame++)step(.02f);
                 c.player.yaw=0;c.player.pitch=-1.25f;c.player.vel={};c.netPushLocal();drain(100);
-                const int next=h.throwNext;
+                const int next=h.throwNext,loaded=c.weapons[wi].mag;
                 c.mouseDown[0]=c.mousePressed[0]=true;step(.02f);c.mouseDown[0]=c.mousePressed[0]=false;
-                chamber&=c.weapons[wi].mag==0&&c.weapons[wi].cooldown>0;
+                chamber&=loaded>0&&c.weapons[wi].mag==loaded-1&&c.weapons[wi].cooldown>0;
                 drain(140);accepted&=h.throwNext==next+1;
                 advance(WEAPONS[wi].reloadTime+.9f);
             }
-            check("remote launcher produces accepted projectiles beyond its original ammunition budget",accepted&&chamber&&c.weapons[wi].mag==1&&c.weapons[wi].reserve>0);
+            check("remote launcher produces accepted projectiles beyond its original ammunition budget",accepted&&chamber&&c.weapons[wi].mag>0&&c.weapons[wi].reserve>0);
             check("extra launcher shots retain arming distance and do not advance the ladder",h.player.health==health&&c.player.health==shooterHealth&&h.pvpm.find(cid)->evolutionStage==stage&&c.pvpm.find(cid)->evolutionStage==stage);
 
         }
@@ -154,17 +169,74 @@ int runPvpEvolutionNetTests(Game&) {
     check("previous-round state cannot restore the old ladder final stage or reward event",c.pvpm.epoch==h.pvpm.epoch&&sameOrder(c)&&c.pvpm.find(cid)->evolutionStage==1&&c.pvpm.find(cid)->evolution.event==bountyEvent);
     check("a client cannot apply its own authoritative promotion damage or health reward",!c.pvpDamage(cid,hid,1000,false,c.player.pos,c.curWeapon)&&c.player.health==90);
 
-    advance(2.3f);bool comebackSync=true;
+    respawnAfterDelay(h);advance(2.1f);bool comebackSync=true;
     for(int loss=1;loss<=3;loss++) {
         h.pvpm.find(cid)->protectUntil=0;h.pvpm.find(hid)->protectUntil=0;
         const int weapon=h.pvpm.evolutionWeapon(h.pvpm.find(hid)->evolutionStage);
         comebackSync&=h.pvpDamage(hid,cid,1000,false,h.player.pos,weapon);drain(180);
         comebackSync&=c.state==ST_DEAD&&h.pvpm.find(cid)->evolution.deathsAtStage==loss&&c.pvpm.find(cid)->evolution.deathsAtStage==loss;
-        advance(2.3f);
+        comebackSync&=respawnAfterDelay(c);
         comebackSync&=c.state==ST_PLAY&&c.pvpm.find(cid)->evolutionStage==1&&
             std::fabs(c.modesReloadMul()-(loss==3?1.25f:1.f))<.001f;
     }
     check("three authoritative deaths replicate comeback assistance across normal respawns",comebackSync&&h.pvpm.evolutionReloadScale(cid)==.8f&&c.pvpm.evolutionReloadScale(cid)==.8f);
+    // The real input loop must finish the three-round burst after a tap, and
+    // all three reliable hit reports must survive host cadence validation.
+    advance(2.1f);lineUp(6);
+    auto assignRemote=[&](int weapon){
+        int stage=0;while(stage<PVP_EVOLUTION_STAGES&&h.pvpm.evolutionWeapon(stage)!=weapon)stage++;
+        h.pvpm.find(cid)->evolutionStage=stage;h.pvpSyncT=0;drain(250);advance(.5f);
+        h.pvpm.find(hid)->health=100;h.pvpm.find(hid)->armor=100;h.pvpm.find(hid)->protectUntil=0;
+        h.pvpm.find(cid)->protectUntil=0;h.pvpSyncVitals(hid,false,{});drain(150);
+        c.player.yaw=0;c.player.pitch=-.055f;c.player.recoilPitch=c.player.recoilYaw=0;c.player.vel={};
+        c.aiming=true;c.adsT=1;c.bloom=0;c.weapons[weapon].switchTimer=0;c.weapons[weapon].cooldown=0;
+        c.mouseDown[1]=true;c.netPushLocal();drain(150);
+    };
+    assignRemote(W_TRIDENT);const int burstBefore=c.hfx.stats.shotsFired;
+    c.mouseDown[0]=c.mousePressed[0]=true;step(.02f);c.mouseDown[0]=c.mousePressed[0]=false;advance(.32f);
+    const auto* burstVictim=h.pvpm.find(hid);
+    check("real remote Trident tap completes three shots and host validates their combined damage",
+          c.hfx.stats.shotsFired-burstBefore==3&&burstVictim->health<90&&burstVictim->health>0&&
+          std::fabs(h.player.health-burstVictim->health)<.01f&&std::fabs(c.pvpm.find(hid)->health-burstVictim->health)<.02f);
+    c.clearGameplayInput();assignRemote(W_COACH);h.pvpm.find(hid)->armor=0;h.pvpSyncVitals(hid,false,{});drain(100);
+    c.net.hitPlayer(hid,5,false,false,W_COACH);drain(180);
+    check("remote raw Coach pellet receives its five-times multiplier exactly once on host and clients",
+          std::fabs(h.player.health-75)<.1f&&std::fabs(c.pvpm.find(hid)->health-75)<.1f&&
+          (!observerJoined||std::fabs(o.pvpm.find(hid)->health-75)<.1f));
+    c.clearGameplayInput();
+    // A real host-created launcher bot must own its replicated projectile and
+    // receive the impact credit even while the host holds a different gun.
+    h.pvpBotCount=1;h.startPvpBots();
+    bool botOwner=false,botImpact=false,botOnce=false;
+    if(!h.enemies.empty()) {
+        auto& body=h.enemies.back();const int botId=body.pvpBotId;
+        auto* racer=h.pvpm.find(botId);int launcherStage=0;
+        while(launcherStage<PVP_EVOLUTION_STAGES&&h.pvpm.evolutionWeapon(launcherStage)!=6)launcherStage++;
+        racer->evolutionStage=launcherStage;racer->protectUntil=0;
+        body.operatorWeapon=6;body.pos=lane+Vec3(0,0,-5);body.reaction=0;racer->pos=body.pos;
+        auto& ammo=h.pvpBotWeapons[botId];ammo=WeaponState();ammo.mag=4;ammo.reserve=32;
+        h.pvpm.find(hid)->health=100;h.pvpm.find(hid)->armor=0;h.pvpm.find(hid)->protectUntil=0;
+        const size_t before=h.grenadesList.size();h.updatePvpBots(0);
+        if(h.grenadesList.size()==before+1) {
+            Grenade shot=h.grenadesList.back();h.grenadesList.pop_back();
+            botOwner=shot.throwOwner==botId&&shot.throwId>0;
+            // Stop AI after the actual launch, keeping its match identity for credit.
+            h.enemies.erase(std::remove_if(h.enemies.begin(),h.enemies.end(),[&](const Enemy& e){return e.pvpBotId==botId;}),h.enemies.end());
+            drain(150);bool replicated=false;for(const auto& projectile:c.grenadesList)replicated|=projectile.throwId==shot.throwId&&projectile.throwOwner==botId;
+            botOwner&=replicated;
+            shot.pos=h.player.pos+Vec3(0,0,-.25f);const int killsBefore=h.pvpm.find(botId)->kills;
+            h.throwDetonate(shot,false);drain(180);
+            botImpact=h.state==ST_DEAD&&h.pvpm.find(botId)->kills==killsBefore+1&&h.pvpm.find(botId)->evolutionStage==launcherStage+1&&c.pvpm.find(botId)&&c.pvpm.find(botId)->kills==killsBefore+1;
+            h.throwDetonate(shot,false);drain(100);
+            botOnce=h.pvpm.find(botId)->kills==killsBefore+1;
+        }
+        h.pvpm.removePlayer(botId);h.pvpBotWeapons.erase(botId);
+        h.enemies.erase(std::remove_if(h.enemies.begin(),h.enemies.end(),[&](const Enemy& e){return e.pvpBotId==botId;}),h.enemies.end());
+    }
+    h.pvpBotCount=0;h.botRoster.clear();h.pvpSyncT=0;
+    check("actual host bot launcher is replicated with the bot owner",botOwner);
+    check("host bot launcher impact earns exactly one synchronized kill and stage",botImpact&&botOnce);
+    respawnAfterDelay(h);advance(2.1f);
     if(observerJoined){const int departed=o.net.myId();o.pvpStop();o.net.leave();observerJoined=false;drain(500);check("observer disconnect preserves the active remix and never leaves a ghost bounty target",sameOrder(c)&&h.pvpm.evolutionLeader()!=departed&&!h.pvpm.find(departed));}
     // Existing authoritative stage/life snapshots also cover tied finalists and
     // a genuinely new connection arriving after the final weapon was earned.

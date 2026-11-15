@@ -2,7 +2,22 @@
 
 Choose **Deathmatch**, then **PvP Mode: Evolution**. It supports offline practice bots and human LAN matches. Everyone competes individually, regardless of their preferred blue or red team.
 
-One kill with the assigned weapon advances to the next stage. Every round starts with the **M4A1** and ends with the **Katana**. The twelve middle weapons are shuffled together for each new round: MP7, AK-47, SPAS-12, Spectre .300, Bastion 7.62, Thunder-12, M134, M320, M24, Sandstorm .50, Deagle and G22. Every weapon appears exactly once, every participant receives the same order, and a rematch produces a different order. The HUD previews the next weapon.
+One kill with the assigned weapon advances to the next stage. Every round starts with the **M4A1** and ends with the **Katana**. The eighteen middle weapons are shuffled together for each new round: MP7, AK-47, SPAS-12, Spectre .300, Bastion 7.62, Thunder-12, M134, M320, M24, Sandstorm .50, Deagle, G22, Kestrel .45, Trident 5.56, Atlas 7.62, Frontier .45-70, Coach 12 and Marshal .357. Every weapon appears exactly once, every participant receives the same order, and a rematch produces a different order. The HUD previews the next weapon.
+
+## Six Evolution firearms
+
+| Weapon | Handling | Magazine | Design |
+|---|---|---:|---|
+| Kestrel .45 | Fast compact SMG | 30 | Blued receiver, charcoal polymer, telescoping stock |
+| Trident 5.56 | Three-shot burst, then a recovery pause | 30 | Olive bullpup, rear magazine, carry handle |
+| Atlas 7.62 | Slow, heavy automatic fire | 20 | FDE battle rifle, metal upper, box magazine |
+| Frontier .45-70 | Deliberate lever-action precision | 6 | Walnut stock, tube magazine, moving lever |
+| Coach 12 | Two close-range blasts | 2 | Side-by-side bores, walnut furniture, hinged barrels |
+| Marshal .357 | Heavy six-shot sidearm | 6 | Blued steel, checkered wood grip, fluted swing-out cylinder |
+
+These weapons appear only in Evolution matches. They share their actual 3D geometry between first-person views, remote operators, previews and icons. Each has its own reload, recoil, aiming, inspection and firing sound tuning. The Trident finishes a three-round burst after a trigger tap; holding fire repeats bursts. Switching, reloading or interrupting combat cancels the pending burst.
+
+In Evolution, armed M320 explosions deal **3x** their previous player damage. Shotgun pellets deal **5x within six metres**, with the bonus fading smoothly to normal damage at twelve metres. Pellet spread, ordinary range falloff, walls, blast radius and armor still apply. The host applies these bonuses once after hit validation. Other modes keep their existing damage values.
 
 The **final katana kill wins**. Death keeps the current stage, with the usual two-second respawn delay. A new match resets everyone to the M4A1. There is no timer-based substitute for the final kill.
 
@@ -16,7 +31,7 @@ The **final katana kill wins**. Death keeps the current stage, with the usual tw
 
 Health rewards are host controlled and happen once per accepted kill; they never revive a dead attacker. All race, combo, bounty and comeback state resets on a rematch. These rules apply only to Evolution.
 
-The HUD shows the current weapon, stage, next weapon and distance from the front of the race. Promotions equip a fresh weapon with a short draw animation. The M320 launcher has unlimited reserve ammunition in Evolution, shown as **INF** on the HUD. Its single-round chamber, cooldown and timed reload still apply, including the earned comeback reload bonus. Other weapons retain finite ammunition; promotion and respawn replenish the assigned weapon. Number keys, the weapon wheel, classes, upgrades, and weapon pickups cannot replace the assigned weapon. Operator signature stages are available to every character in this mode. Ordinary perks, streak rewards, and frag/flash/smoke equipment remain disabled. The three four-second drones remain available on each life.
+The HUD shows the current weapon, stage, next weapon and distance from the front of the race. Promotions equip a fresh weapon with a short draw animation. The M320 launcher has unlimited reserve ammunition in Evolution, shown as **INF** on the HUD. Its four-round capacity, cooldown and timed reload still apply, including the earned comeback reload bonus. Other weapons retain finite ammunition; promotion and respawn replenish the assigned weapon. Number keys, the weapon wheel, classes, upgrades, and weapon pickups cannot replace the assigned weapon. Operator signature stages are available to every character in this mode. Ordinary perks, streak rewards, and frag/flash/smoke equipment remain disabled. The three four-second drones remain available on each life.
 
 The host owns progression and victory. A stale firearm hit or launcher projectile cannot advance a player after they have already moved to the next weapon. Repeated death reports cannot award multiple stages. Launcher damage is resolved by the host projectile simulation; a hitscan report claiming to be a launcher does not count. Katana hits retain the existing range, cover, timing, and life checks.
 
@@ -26,7 +41,7 @@ Starting a new match resets the match roster, local counters, network scoreboard
 
 ## Compatibility and checks
 
-Use matching protocol **30** builds on every LAN participant. The host sends the shared round seed and bounded reward/comeback state in Evolution snapshots; older builds are refused at the handshake. Once a round is established, a conflicting seed or backward player progression cannot replace its loadout.
+Use matching protocol **36** builds on every LAN participant. The host sends the shared round seed and bounded reward/comeback state in Evolution snapshots; older builds are refused at the handshake. Once a round is established, a conflicting seed or backward player progression cannot replace its loadout. Existing weapon IDs, profiles and version-one PvE checkpoints remain compatible; the six appended IDs do not enter PvE saves or ordinary loadouts.
 
 - `Breach.exe --evolution-test --mute`: shared shuffle, stage snapshots, healing, combos, bounty pulses, measured comeback reload timing, duplicate credit, respawn, counter reset, and gameplay input/loadout checks.
 - `Breach.exe --evolution-nettest --mute`: two local game instances complete the real firearm, launcher, and katana ladder through UDP, with a third late-joining observer; then test rematches, bounty healing, comeback respawns and disconnects.
