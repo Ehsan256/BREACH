@@ -2,7 +2,9 @@ param(
     [Parameter(Mandatory=$true)][string]$Build,
     [ValidateSet('Before','After')][string]$Phase='After',
     [string[]]$Only=@(),
-    [int]$Map=11
+    [int]$Map=11,
+    [ValidateRange(0,3)][int]$Quality=1,
+    [ValidateRange(0.4,1.0)][double]$Scale=1.0
 )
 # Run against an isolated build copy. Native screenshots use a fixed simulation
 # step, so their capture duration and log FPS are not performance benchmarks.
@@ -110,8 +112,9 @@ try {
     foreach($name in $requested) {
         $shot="$prefix-$name.bmp";$log=Join-Path $buildRoot 'mw4.log'
         if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
-        $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_PVP_PROBE=evo-$name"
-        $arguments="--demo --static --noai --mode 2 --map $Map --weapon 0 --quality 1 --scale 1 --frames 120 --shot $shot --mute"
+        $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_PVP_PROBE=evo-$name;MW4_PERF=1"
+        $scaleText=$Scale.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
+        $arguments="--demo --static --noai --mode 2 --map $Map --weapon 0 --quality $Quality --scale $scaleText --frames 120 --shot $shot --mute"
         $started=Get-Date;Write-Output "Capturing $Phase/$name on a private desktop"
         $exitCode=[BreachEvolutionCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)
         $resultLog=Join-Path $buildRoot "$prefix-$name.log"

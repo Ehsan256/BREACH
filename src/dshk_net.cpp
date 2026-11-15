@@ -50,7 +50,7 @@ void Game::dshkNetPump() {
     if(net.isHost()) {
         const int match=gameMode==MODE_EXTRACTION?ex.epoch:mapIndex*8+gameMode;
         if(!dshkEpoch||dshkMatchEpoch!=match){dshkEpoch=int((GetTickCount64()>>2)&0x3fffffff)+1;dshkMatchEpoch=match;dshkSequence=0;dshkRemotes.clear();dshkSync=0;}
-        if(auto* own=net.findById(me))dshk.life=own->pvpLife;
+        if(auto* own=net.findById(me))if(dshk.life!=own->pvpLife){dshk.life=own->pvpLife;dshkSync=0;}
         for(const auto& peer:net.players())if(!peer.local) {
             auto inserted=dshkRemotes.emplace(peer.id,DshkState());auto& gun=inserted.first->second;
             if(inserted.second||gun.life!=peer.pvpLife){gun=DshkState();gun.life=peer.pvpLife;gun.charges=dshk::CHARGES;dshkSync=0;}
@@ -84,9 +84,20 @@ void Game::dshkNetPump() {
         }
         dshkSync-=dt;
         if(dshkSync<=0) {
-            dshkSync=.1f;
-            auto send=[&](int owner,const DshkState& gun){std::ostringstream out;out<<"XD "<<dshkEpoch<<' '<<++dshkSequence<<' '<<owner<<' '<<gun.life<<' '<<gun.request<<' '<<gun.deployed<<' '<<gun.on<<' '<<gun.t<<' '<<gun.pos.x<<' '<<gun.pos.y<<' '<<gun.pos.z<<' '<<gun.anchor.x<<' '<<gun.anchor.y<<' '<<gun.anchor.z<<' '<<gun.yaw<<' '<<gun.aimYaw<<' '<<gun.pitch<<' '<<gun.health<<' '<<gun.ammo<<' '<<gun.heat<<' '<<gun.overheated<<' '<<gun.charges;net.sendExtraction(out.str(),false);};
+            // Gameplay mutations set dshkSync=0, so deploy/fire/damage/expiry,
+            // joins and life changes still publish immediately. Undeployed
+            // equipment only needs a slow repair heartbeat for lost UDP state.
+            const bool deployed=dshk.deployed||std::any_of(dshkRemotes.begin(),dshkRemotes.end(),[](const auto& entry){return entry.second.deployed;});
+            dshkSync=deployed?.1f:1.f;
+            // Net::update splits newline-delimited datagrams before dispatch.
+            // Keep the same XD records/sequence validation and the transport's
+            // 1000-byte payload limit, rather than one UDP packet per owner.
+            std::string packet;
+            auto flush=[&](){if(!packet.empty()){net.sendExtraction(packet,false);packet.clear();}};
+            auto send=[&](int owner,const DshkState& gun){std::ostringstream out;out<<"XD "<<dshkEpoch<<' '<<++dshkSequence<<' '<<owner<<' '<<gun.life<<' '<<gun.request<<' '<<gun.deployed<<' '<<gun.on<<' '<<gun.t<<' '<<gun.pos.x<<' '<<gun.pos.y<<' '<<gun.pos.z<<' '<<gun.anchor.x<<' '<<gun.anchor.y<<' '<<gun.anchor.z<<' '<<gun.yaw<<' '<<gun.aimYaw<<' '<<gun.pitch<<' '<<gun.health<<' '<<gun.ammo<<' '<<gun.heat<<' '<<gun.overheated<<' '<<gun.charges;
+                const std::string line=out.str();if(!packet.empty()&&packet.size()+1+line.size()>1000)flush();if(!packet.empty())packet+='\n';packet+=line;};
             send(me,dshk);for(const auto& gun:dshkRemotes)send(gun.first,gun.second);
+            flush();
         }
     } else {
         for(auto it=net.evExtraction.begin();it!=net.evExtraction.end();) {

@@ -55,6 +55,17 @@ std::string settingsPath() {
 
 static float clampF(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 static int clampI(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
+// Preserve the renderer's supported scale, including the CLI's 40% setting.
+// A saved 50% menu choice must not silently become 90% on the next launch.
+static float validRenderScale(float v) { return std::isfinite(v) ? clampF(v, 0.4f, 1.0f) : 1.0f; }
+static float parseRenderScale(const char* value) {
+    char* end = nullptr;
+    const double parsed = std::strtod(value, &end);
+    // Some Windows CRTs do not recognize nan/inf. Reject failed or partial
+    // conversions as well as nonfinite values instead of treating them as 0%.
+    if (end == value || *end != 0 || !std::isfinite(parsed)) return 1.0f;
+    return (float)std::max(0.4, std::min(1.0, parsed));
+}
 
 bool keyReserved(int vk) {
     if (vk == VK_ESCAPE || vk == VK_F11 || vk == VK_TAB || vk == 'Q') return true;
@@ -115,7 +126,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "camera_effects")) g_set.fxScale = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "hud_scale")) g_set.hudScale = clampF(fv, 0.7f, 1.3f);
         else if (!strcmp(k, "hud_opacity")) g_set.hudOpacity = clampF(fv, 0.3f, 1.0f);
-        else if (!strcmp(k, "render_scale")) g_set.renderScale = clampF(fv, 0.9f, 1.0f);
+        else if (!strcmp(k, "render_scale")) g_set.renderScale = parseRenderScale(v);
         else if (!strcmp(k, "volume_master")) g_set.master = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_sfx")) g_set.sfx = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_music")) g_set.music = clampF(fv, 0.0f, 1.0f);
@@ -202,7 +213,7 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "camera_effects=%.2f\r\n", g_set.fxScale);
     fprintf(f, "hud_scale=%.2f\r\n", g_set.hudScale);
     fprintf(f, "hud_opacity=%.2f\r\n", g_set.hudOpacity);
-    fprintf(f, "render_scale=%.2f\r\n", g_set.renderScale);
+    fprintf(f, "render_scale=%.2f\r\n", validRenderScale(g_set.renderScale));
     fprintf(f, "volume_master=%.3f\r\n", g_set.master);
     fprintf(f, "volume_sfx=%.3f\r\n", g_set.sfx);
     fprintf(f, "volume_music=%.3f\r\n", g_set.music);
