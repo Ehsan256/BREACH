@@ -1,6 +1,10 @@
 #include "weapon_presentation.h"
 #include "game.h"
 #include "armory_preview.h"
+#include "gfx_perf.h"
+#include <cstdlib>
+
+namespace { bool preparingGunMaterials = false; }
 
 bool validWeaponPresentation(const WeaponPresentation& p) {
     return p.flags>=0&&p.flags<=2047&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
@@ -35,9 +39,51 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
         };
         d=period[weapon-W_GARAND][slot];
     }
+    if(isEvolutionWeapon(weapon)) {
+        // Reuse the prewarmed material maps: no new texture generation during
+        // the kill-to-next-weapon transition. Mesh colour carries each finish.
+        static const Def evolution[6][3]={
+            {{5,.43f,.61f},{2,.77f,0},{0,.54f,.32f}}, // Kestrel: blued upper / charcoal polymer
+            {{12,.57f,.47f},{2,.78f,0},{2,.73f,0}},  // Trident: phosphate / olive composite
+            {{4,.44f,.64f},{2,.69f,.04f},{0,.58f,.30f}}, // Atlas: steel / FDE ceramic coating
+            {{5,.34f,.70f},{8,.59f,0},{0,.62f,.24f}}, // Frontier: blued steel / oiled walnut
+            {{5,.32f,.72f},{8,.57f,0},{0,.66f,.20f}}, // Coach: polished blue / walnut
+            {{5,.29f,.76f},{11,.61f,0},{0,.56f,.30f}} // Marshal: blue / checkered walnut
+        };
+        d=evolution[weapon-W_KESTREL][slot];
+        // Coach's hinged assembly includes both barrels and the wooden fore-end.
+        // A neutral fine-grain finish retains the vertex-defined wood/steel distinction.
+        if(action&&weapon==W_COACH)d={0,.53f,.17f};
+    }
     if(action&&weapon==9)d={1,.22f,.85f};
-    if(!built[d.kind]){tex[d.kind]=genGunMaps(d.kind,512,&normal[d.kind]);built[d.kind]=true;}
+    if(!built[d.kind]) {
+        const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();
+        LARGE_INTEGER start{},end{},frequency{};
+        if(timing){QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&start);}
+        tex[d.kind]=genGunMaps(d.kind,512,&normal[d.kind]);built[d.kind]=true;
+        if(timing) {
+            QueryPerformanceCounter(&end);
+            logLine("gun-material: phase=%s kind=%d generated=%.2f ms",preparingGunMaterials?"loading":"runtime",d.kind,
+                    1000.0*(end.QuadPart-start.QuadPart)/frequency.QuadPart);
+        }
+    }
     return {tex[d.kind].id,normal[d.kind].id,d.rough,d.metal};
+}
+
+// Run with the loading screen visible and the GL context current. Visit the real
+// weapon definitions; gunMaterial's shared-kind cache avoids duplicate textures.
+void prepareGunMaterials() {
+    GLint texture=0,unpack=4;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT,&unpack);
+    preparingGunMaterials=true;
+    for(int weapon=0;weapon<WEAPON_COUNT;weapon++) {
+        for(int slot=0;slot<3;slot++)gunMaterial(weapon,slot);
+        gunMaterial(weapon,0,true);
+    }
+    preparingGunMaterials=false;
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,unpack);
 }
 
 bool Game::drawHeldWeaponPart(const Mat4& model,int id,const WeaponPresentation& pose,int attach) {

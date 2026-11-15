@@ -21,7 +21,7 @@ enum AttachmentId { ATT_STOCK = 0, IRON_SIGHT, RED_DOT, ACOG, SCOPE, SUPPRESSOR,
     LONG_BARREL, COMPACT_BARREL, EXTENDED_MAG, LIGHTWEIGHT_STOCK, STABLE_STOCK,
     HIGH_VELOCITY_AMMO, SOFT_POINT_AMMO, COMPENSATOR, QUICK_MAG, ATTACHMENT_COUNT };
 enum Category { ASSAULT_RIFLE, SMG, LMG, SNIPER, SHOTGUN, PISTOL, LAUNCHER, MELEE, CATEGORY_COUNT };
-enum Collection { STANDARD, SIGNATURE, WORLD_WAR_II };
+enum Collection { STANDARD, SIGNATURE, WORLD_WAR_II, EVOLUTION_COLLECTION };
 struct WeaponMeta { int weapon; Category category; Collection collection; int operatorId; };
 struct EquipmentDef { int id; const char* name; bool loadoutAllowed; };
 struct Effects {

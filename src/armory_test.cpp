@@ -72,8 +72,14 @@ int runArmoryTests() {
         check(p.inventory.loadouts.size() == INITIAL_LOADOUTS && p.inventory.active == -1, "three fresh loadouts preserve Arsenal deployment");
         bool access = weaponDefs().size() == WEAPON_COUNT;
         for (int w = 0; w < WEAPON_COUNT; w++) access &= ownsWeapon(p.inventory, w) && std::string(weaponName(w)) == WEAPONS[w].name;
-        check(access, "all twenty weapon IDs retain access and use existing names");
-        check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(21), "explicit metadata covers melee, launcher and WWII");
+        check(access, "all registered weapon IDs retain access and use existing names");
+        check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
+        bool evolutionOnly=true;
+        for(int w=W_KESTREL;w<WEAPON_COUNT;++w){
+            evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
+            auto keys=p.weaponKeys;evolutionOnly &= !assignWeaponKey(keys,0,w);
+        }
+        check(evolutionOnly,"six Evolution weapons remain outside ordinary loadouts and bindings");
         check(eligible(0, 3) && eligible(10, 0) && !eligible(10, 1) && !eligible(14, 0) && eligible(14, 0, true, 0) && !eligible(14, 0, true, 1), "mode and signature eligibility are separate from ownership");
         bool unsupported = true;
         for (int w : {4, 6, 14, 15, 16, 17, 18, 19}) for (int slot = 0; slot < SLOT_COUNT; slot++)

@@ -100,7 +100,7 @@ void Game::updatePvpBots(float dt) {
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
             e.yaw=0;w=WeaponState();w.mag=def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;
         }
-        if(!e.alive||pvpm.over){e.vel={};continue;}
+        if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
         const PvpPlayer* target=nullptr;float nearest=1e9f;
         for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
@@ -175,6 +175,8 @@ void Game::updatePvpBots(float dt) {
             e.operatorPitch=std::atan2(d.y,std::max(.1f,flat(e.pos,target->pos)));
         }
         w.cooldown=std::max(0.f,w.cooldown-dt);
+        if(!target)weaponBurstCancel(w);
+        if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
         if(w.reloading)reloadAdvance(w,wi,dt/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f));
         e.reaction=std::max(0.f,e.reaction-dt);
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
@@ -208,26 +210,31 @@ void Game::updatePvpBots(float dt) {
         if(target&&nearest<def.range&&e.reaction<=0&&w.cooldown<=0&&!w.reloading) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
-                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=std::max(.12f,60.f/def.rpm);e.muzzleFlash=.075f;e.presentation.shot++;
-                e.reaction=hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
+                pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
+                if(wi!=W_TRIDENT)w.cooldown=std::max(.12f,w.cooldown);
+                e.muzzleFlash=.075f;e.presentation.shot++;
+                e.reaction=w.burstLeft>0?0:hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
                 float chance=clampf((.65f+.06f*pvpBotSkill(bot->id))/(1+nearest*.035f),.15f,.85f);
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
                 if(def.kind==2){
                     Grenade round;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
-                    round.radius=7.2f;round.dmg=252;round.selfDmg=150*(58.f/165.f);round.fuse=4;
+                    round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
                     round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
+                    if(pvpEvolutionOn()&&net.active())throwSubmit(round);
                     grenadesList.push_back(round);
                 }else addTracer(from,to);
-                SoundId sound=wi==1||wi==9||wi==W_M1911||wi==W_P38?SND_PISTOL:wi==5||wi==W_THUNDER?SND_SHOTGUN:wi==7||wi==W_THOMPSON||wi==W_MP40?SND_SMG:SND_RIFLE;
+                SoundId sound=wi==1||wi==9||wi==W_M1911||wi==W_P38||wi==W_MARSHAL?SND_PISTOL:wi==5||wi==W_THUNDER||wi==W_COACH?SND_SHOTGUN:wi==7||wi==W_THOMPSON||wi==W_MP40||wi==W_KESTREL?SND_SMG:SND_RIFLE;
                 audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;}
             }
         }
         e.presentation.flags=(target?WP_AIM:0)|(w.reloading?WP_RELOAD:0)|(w.rl.empty?WP_EMPTY:0)|(w.cooldown>0?WP_FIRE:0);
-        e.presentation.actionU=(int)(1000*clampf(1-w.cooldown/std::max(.001f,60.f/def.rpm),0,1));
+        const float shotInterval=std::max(.001f,60.f/def.rpm);
+        const float cooldownSpan=wi==W_TRIDENT&&w.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
+        e.presentation.actionU=(int)(1000*clampf((cooldownSpan-w.cooldown)/shotInterval,0,1));
         e.presentation.phase=w.reloading?w.rl.phase:RP_NONE;
         if(e.presentation.phase>0)e.presentation.phaseU=(int)(1000*clampf((w.rl.t-reloadPhaseStart(w.rl,w.rl.phase))/std::max(.001f,w.rl.dur[w.rl.phase]),0,1));
         e.presentation.shellCount=w.rl.shellN;

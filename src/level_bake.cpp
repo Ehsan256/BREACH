@@ -131,18 +131,26 @@ void levelBakeAO(MeshBuilder* mb, const std::vector<AABB>& cols) {
 
 void levelBuildChunks(MeshBuilder* mb) {
     levelChunksClear();
+    g_bakeChunkMs=0;
     static const bool noChunk = getenv("MW4_NOCHUNK") != nullptr;
     if (noChunk) return;
-    {   // measured on the 5 bench maps chunking added ~37 % draw calls and removed no triangles, so it is opt-in
+    const float CELL = 28.0f;
+    {   // Sparse/compact worlds are cheaper as material batches. Dense, broad
+        // worlds benefit from dropping offscreen triangles in both color/depth
+        // passes (measured on Foundry and Wooden Palace). Use source geometry,
+        // not previous-map AO counters: imported lightmapped maps skip AO.
         float ex = 0, ez = 0, mnx = 1e9f, mxx = -1e9f, mnz = 1e9f, mxz = -1e9f;
+        size_t indices=0;
+        for(int m=0;m<MAT_COUNT;m++)indices+=mb[m].indices.size();
         for (int m = 0; m < MAT_COUNT; m++) for (size_t t = 0; t + 2 < mb[m].indices.size(); t += 3) {      // triangle centroids: a huge ground quad must not count as level extent
             Vec3 c = (mb[m].vertices[mb[m].indices[t]].pos + mb[m].vertices[mb[m].indices[t + 1]].pos + mb[m].vertices[mb[m].indices[t + 2]].pos) * (1.0f / 3.0f);
             if (std::fabs(c.x) > 400 || std::fabs(c.z) > 400) continue;
             mnx = std::min(mnx, c.x); mxx = std::max(mxx, c.x); mnz = std::min(mnz, c.z); mxz = std::max(mxz, c.z); }
         ex = mxx - mnx; ez = mxz - mnz;
         static const bool force = getenv("MW4_CHUNK") != nullptr;
-        (void)ex; (void)ez;
-        if (!force) {      // default: one chunk per material (no culling); the AO copy still replaces the plain mesh in the colour pass
+        const bool denseWorld=indices>=300000&&std::max(ex,ez)>=3*CELL&&std::min(ex,ez)>=2*CELL;
+        logLine("chunks: %s triangles=%zu extent=%.1fx%.1f",force?"forced-spatial":denseWorld?"spatial":"material",indices/3,std::max(0.f,ex),std::max(0.f,ez));
+        if (!force&&!denseWorld) {      // keep inexpensive worlds, including classic Dust II, in material batches
             for (int m = 0; m < MAT_COUNT; m++) {
                 if (mb[m].indices.empty()) continue;
                 LevelChunk ch; ch.mat = m; ch.mn = Vec3(-1e8f, -1e8f, -1e8f); ch.mx = Vec3(1e8f, 1e8f, 1e8f);
@@ -153,15 +161,16 @@ void levelBuildChunks(MeshBuilder* mb) {
         }
     }
     auto t0 = std::chrono::steady_clock::now();
-    const float CELL = 28.0f;
     for (int m = 0; m < MAT_COUNT; m++) {
         const MeshBuilder& B = mb[m];
         if (B.indices.empty()) continue;
         struct Acc { std::vector<Vertex> v; std::vector<uint32_t> i; std::unordered_map<uint32_t, uint32_t> remap; Vec3 mn{1e9f,1e9f,1e9f}, mx{-1e9f,-1e9f,-1e9f}; };
-        std::unordered_map<long long, Acc> cells;
+        std::unordered_map<uint64_t, Acc> cells;
         for (size_t t = 0; t + 2 < B.indices.size(); t += 3) {
             Vec3 c = (B.vertices[B.indices[t]].pos + B.vertices[B.indices[t + 1]].pos + B.vertices[B.indices[t + 2]].pos) * (1.0f / 3.0f);
-            long long key = ((long long)(int)std::floor(c.x / CELL) << 32) ^ (unsigned)(int)std::floor(c.z / CELL);
+            // Preserve both signed cell coordinates without shifting a negative
+            // signed integer (undefined behavior for the western half of maps).
+            const uint64_t key=(uint64_t(uint32_t((int)std::floor(c.x/CELL)))<<32)|uint32_t((int)std::floor(c.z/CELL));
             Acc& a = cells[key];
             for (int k = 0; k < 3; k++) {
                 uint32_t oi = B.indices[t + k];

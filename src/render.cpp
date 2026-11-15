@@ -1691,6 +1691,27 @@ void PostPipeline::end(const Vec4& grade, const Vec3& vignetteColor, float vigne
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
     glActiveTexture(GL_TEXTURE0);
+    if(quality==0) {
+        // LOW still renders its original display-referred colors in the scene,
+        // sky and weapon shaders. This target exists only for render scaling;
+        // compositing it again would add a second tonemap and change LOW's look.
+        // Keep the HUD at output resolution and use one plain bilinear resolve,
+        // with no bloom, grading, vignette, grain, FXAA or sharpening passes.
+        const int ow=outW>0?outW:w,oh=outH>0?outH:h;
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        glViewport(0,0,ow,oh);
+        upscaleShader.use();
+        glBindTexture(GL_TEXTURE_2D,sceneColor);
+        upscaleShader.set1i("uTex",0);
+        upscaleShader.set2f("uScale",(float)rw/fw,(float)rh/fh);
+        upscaleShader.set2f("uTexel",1.f/fw,1.f/fh);
+        upscaleShader.set2f("uMax",(rw-.5f)/fw,(rh-.5f)/fh);
+        upscaleShader.set1f("uSharp",0.f);
+        postQuad(quadVao);
+        glBindVertexArray(0);
+        glEnable(GL_DEPTH_TEST);
+        return;
+    }
     const int first = quality >= 2 ? 0 : 1;            // MEDIUM starts the chain at quarter res (cheaper, same look as the old 1/4-res blur)
     if (doBloom) {
         const int levels = quality >= 2 ? BLOOM_MAX : first + 3;   // chain = levels [first, levels): 5 levels on HIGH / ULTRA, 3 on MEDIUM

@@ -6,9 +6,13 @@ static const int SIGNATURE_COUNT = 4;
 static const int MODERN_WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
 static const int WW2_WEAPON_COUNT = 6;
 static const int RPG_WEAPON_COUNT = 1;   // the RPG-7 launcher is appended after the WWII arsenals so every saved / wired weapon id stays valid
-static const int WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT;
+static const int EVOLUTION_EXTRA_COUNT = 6;
+static const int WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
 enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_M1911, W_KAR98, W_MP40, W_P38 };
 enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
+// Appended IDs preserve every existing save, attachment and network weapon ID.
+enum EvolutionWeapon { W_KESTREL = W_RPG + 1, W_TRIDENT, W_ATLAS, W_FRONTIER, W_COACH, W_MARSHAL };
+inline bool isEvolutionWeapon(int w) { return w >= W_KESTREL && w < W_KESTREL + EVOLUTION_EXTRA_COUNT; }
 inline bool isWorldWarWeapon(int w) { return w >= W_GARAND && w < W_GARAND + WW2_WEAPON_COUNT; }
 inline int worldWarWeapon(int team, int slot) { return W_GARAND + (team == 1 ? 3 : 0) + (slot >= 0 && slot < 3 ? slot : 0); }
 inline bool worldWarCanUseWeapon(int w, int team) { return w >= worldWarWeapon(team,0) && w <= worldWarWeapon(team,2); }

@@ -52,6 +52,10 @@ struct ReloadProfile {
 
 struct WeaponState;
 const ReloadProfile& reloadProfile(int weaponIdx);
+// Trident commits a three-shot burst; holding the trigger starts another after
+// a recovery interval. A canceled action must never retain pending shots.
+void weaponBurstCancel(WeaponState& w);
+float weaponShotCooldown(WeaponState& w,int weaponIdx,float rpm);
 
 // Returns a non-zero event mask (RE_STARTED | events due at t=0) when the reload began, 0 when refused.
 int  reloadStart(WeaponState& w, int weaponIdx);

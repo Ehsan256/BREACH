@@ -981,6 +981,10 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         p = &m_players.back();
     }
     if(m_role==NET_CLIENT&&huntActive&&p->huntHideSeq&&seq<=p->huntHideSeq)return;
+    // A new authoritative life is a discontinuity, even if its first roster
+    // relay carries the previous owner's movement sequence. Never blend its
+    // spawn with a corpse or reject that first position as an old pose.
+    if(pvpHealth&&life!=p->ownerLife)p->motion=NetMotion();
     NetMotion::Sample sample; sample.seq=seq;sample.time=stamp;sample.arrival=now;sample.pos=Vec3(x,y,z);sample.yaw=yaw;sample.pitch=pitch;sample.alive=alive!=0;
     p->lastHeard=now; // relays can repeat an owner's last sample while it is in flight
     if(!p->motion.push(sample))return;
@@ -1206,12 +1210,21 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         int id=0,epoch=0,life=0,alive=0;float x=0,y=0,z=0,yaw=0,hp=0;char credential[49]={},extra=0;
         if(sscanf(line,"RCN %d %d %d %f %f %f %f %f %d %48s %c",&id,&epoch,&life,&x,&y,&z,&yaw,&hp,&alive,credential,&extra)!=10||
            id!=m_id||m_resumeToken.empty()||m_resumeToken!=credential||epoch<0||life<0||alive<0||alive>1||!std::isfinite(x+y+z+yaw+hp)||hp<0||hp>10000)return;
-        reconnectState=NetPlayer();reconnectState.id=id;reconnectState.pvpLife=life;reconnectState.x=x;reconnectState.y=y;reconnectState.z=z;reconnectState.yaw=yaw;reconnectState.health=hp;reconnectState.alive=alive;
+        NetPlayer* own=find(m_id);
+        if(pvpHealth&&(epoch<pvpEpoch||(epoch==pvpEpoch&&own&&life<own->pvpLife)))return;
+        // Reclaim authenticates the transport, not a new PvP spawn. Its body
+        // correction is valid only for the life the owner already applied.
+        // A future life/match still completes RCA so the host can resume PS/PV
+        // delivery; it must not make our next pose falsely acknowledge PS.
+        const bool restoreBody=!pvpHealth||(epoch==pvpEpoch&&own&&life==own->pvpLife&&(own->alive||!alive));
+        if(restoreBody) {
+            reconnectState=NetPlayer();reconnectState.id=id;reconnectState.pvpLife=life;reconnectState.x=x;reconnectState.y=y;reconnectState.z=z;reconnectState.yaw=yaw;reconnectState.health=hp;reconnectState.alive=alive;
+            m_local[0]=x;m_local[1]=y;m_local[2]=z;m_local[3]=yaw;m_localHp=hp;m_localAlive=alive!=0;
+            if(own){own->health=hp;own->alive=alive;own->pvpLife=life;own->x=own->rx=x;own->y=own->ry=y;own->z=own->rz=z;}
+        }
         if(m_status==NET_LOST)logLine("net: recovered existing slot %d life %d health %.1f",id,life,hp);
-        reconnectPending=true;
-        m_local[0]=x;m_local[1]=y;m_local[2]=z;m_local[3]=yaw;m_localHp=hp;m_localAlive=alive!=0;
-        if(auto* own=find(m_id)){own->health=hp;own->alive=alive;own->pvpLife=life;own->x=own->rx=x;own->y=own->ry=y;own->z=own->rz=z;}
-        m_status=NET_READY;m_statusText="RECONNECTED - EXISTING LIFE RESTORED";m_lastHost=now;m_reconnectStarted=m_reconnectNext=0;
+        reconnectPending=restoreBody;
+        m_status=NET_READY;m_statusText=restoreBody?"RECONNECTED - EXISTING LIFE RESTORED":"RECONNECTED - WAITING FOR SPAWN ASSIGNMENT";m_lastHost=now;m_reconnectStarted=m_reconnectNext=0;
         sendRel(m_hostAddr,"RCA "+std::to_string(m_id)+" "+m_resumeToken);
         return;
     }

@@ -42,7 +42,16 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
         if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
+        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
+    }
+    if(pvpEvolutionOn()) {
+        // Raw client damage keeps the normal weapon ceiling. This authority is
+        // the sole multiplier for local shots, remote hits, bots and M320 blasts.
+        auto* shooter=pvpm.find(attacker);
+        if(weapon==W_TRIDENT&&shooter&&attacker!=victim&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
+        const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
+        damage*=pvpEvolutionDamageMultiplier(weapon,distance);
     }
     const float soaked=(weapon==AIR_WEAPON||weapon==GUNSHIP_WEAPON)?0.f:std::min(target->armor,damage*(huntOn()&&hunt.hunter(victim)?.75f:ARMOR_ABSORB));
     const float healthLost=std::min(target->health,damage-soaked);
