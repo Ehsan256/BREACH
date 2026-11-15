@@ -1,0 +1,41 @@
+{
+  "bounds": [
+    [
+      -0.0219690203666687,
+      0.0,
+      -0.03462663292884827
+    ],
+    [
+      0.0219690203666687,
+      0.043633755296468735,
+      0.03462663292884827
+    ]
+  ],
+  "source_origin_m": [
+    -0.677509605884552,
+    -0.0019496417371556163,
+    -0.03548027575016022
+  ],
+  "lod_triangles": [
+    19,
+    19,
+    19
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "a8dbd088ee45795a1f05d1c908c919d6e10f2c3ef3f2f09616078392addb736c",
+  "name": "grass_bermuda_01_flattened_a",
+  "file": "models/plants/grass_bermuda_01_flattened_a.bmesh",
+  "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+  "license": "CC0-1.0",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "atlas": "foliage/grass_bermuda_01",
+  "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+}

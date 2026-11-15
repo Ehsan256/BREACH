@@ -89,3 +89,18 @@ function Get-GraphicsAim([double[]]$Eye,[double[]]$Focus) {
     $pitch=[math]::Asin([math]::Max(-1.0,[math]::Min(1.0,$dy/$distance)))
     return [string]::Format([Globalization.CultureInfo]::InvariantCulture,'{0:F6},{1:F6}',$yaw,$pitch)
 }
+
+# External shader/material edits do not change the engine DLL hash. Record them
+# alongside it, resolving loose assets in the same order as the runtime loader.
+function Get-GraphicsAssetHashes([string]$BuildRoot) {
+    $hashes=[ordered]@{}
+    $roots=@((Join-Path $BuildRoot 'assets'),(Join-Path $BuildRoot '../assets'),(Join-Path $PSScriptRoot '../assets'))
+    foreach($relative in @('shaders/scene.frag.glsl','shaders/pbr.glsl','shaders/shadow.glsl','shaders/ibl.glsl','shaders/fog.glsl','pbr/sources.json','foliage/sources.json','models/manifest.json')) {
+        $hashes[$relative]='absent/embedded'
+        foreach($root in $roots) {
+            $path=Join-Path $root $relative
+            if(Test-Path -LiteralPath $path -PathType Leaf){$hashes[$relative]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash;break}
+        }
+    }
+    return $hashes
+}

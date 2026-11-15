@@ -9,4 +9,6 @@ shots/
 *.exe
 /obj/
 /dist/
+/assets_src/
+__pycache__/
 /BREACH-Review-*.zip

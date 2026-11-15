@@ -2,6 +2,7 @@
 #include "gl_loader.h"
 #include "net.h"
 #include "render.h"
+#include "material_ids.h"
 #include "ballistic_world.h"
 #include "audio.h"
 #include "math.h"
@@ -61,7 +62,6 @@
 static const int DEFAULT_W = 1600;
 static const int DEFAULT_H = 900;
 
-enum MatId { MAT_GROUND = 0, MAT_ASPHALT, MAT_CONCRETE, MAT_METAL, MAT_WOOD, MAT_SAND, MAT_WHITE, MAT_COUNT };
 enum GameState { ST_MENU, ST_PLAY, ST_PAUSE, ST_DEAD };
 enum VmMat { VMM_METAL = 0, VMM_TAN, VMM_BLACK, VMM_GLOVE, VMM_SLEEVE, VMM_COUNT };
 enum GameMode { MODE_SURVIVAL = 0, MODE_DEATHMATCH, MODE_PRACTICE, MODE_ZOMBIE, MODE_EXTRACTION, MODE_COUNT };

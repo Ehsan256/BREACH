@@ -1,0 +1,55 @@
+#include "static_model.h"
+#include "material_loader.h"
+#include <windows.h>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+
+void logLine(const char*,...);
+
+int runStaticModelTests() {
+    int failed=0;
+    auto check=[&](bool result,const char* name){logLine("[graphicstest] %s %s",result?"PASS":"FAIL",name);if(!result)failed++;};
+    const auto reference=graphicsAssetPath("models/plants/shrub_03_a.bmesh");
+    const auto slash=reference.find_last_of("\\/");
+    const auto root=slash==std::string::npos?std::string():reference.substr(0,slash+1);
+    WIN32_FIND_DATAA entry{};HANDLE search=root.empty()?INVALID_HANDLE_VALUE:FindFirstFileA((root+"*.bmesh").c_str(),&entry);
+    int count=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true;
+    if(search!=INVALID_HANDLE_VALUE) {
+        do {
+            if(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
+            std::ifstream file(root+entry.cFileName,std::ios::binary);
+            std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
+            StaticModel model;std::string error;
+            if(!parseStaticModel(bytes,model,error)) {valid=false;logLine("[graphicstest] model error %s: %s",entry.cFileName,error.c_str());continue;}
+            count++;ordered&=model.lods.size()==3;
+            size_t previous=static_cast<size_t>(-1);
+            for(const auto& lod:model.lods) {
+                size_t triangles=0;for(const auto& part:lod.parts)triangles+=part.indices.size()/3;
+                ordered&=triangles>0&&triangles<=previous;previous=triangles;
+            }
+        } while(FindNextFileA(search,&entry));
+        FindClose(search);
+    }
+    check(valid&&count>=51,"all imported plant variants decode independently of the runtime Vertex layout");
+    check(count>0&&ordered,"every plant has three valid LOD ranges with non-increasing triangle counts");
+    std::ifstream file(reference,std::ios::binary);
+    std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
+    if(bytes.size()>124) {
+        auto rejects=[&](const std::vector<unsigned char>& data){StaticModel model;std::string error;return !parseStaticModel(data,model,error)&&model.lods.empty()&&!error.empty();};
+        bool truncated=true;
+        for(size_t length:{size_t(0),size_t(8),size_t(39),size_t(47),size_t(111),size_t(123),bytes.size()/2,bytes.size()-1}) {
+            std::vector<unsigned char> copy(bytes.begin(),bytes.begin()+length);truncated&=rejects(copy);
+        }
+        check(truncated,"truncated model headers, vertices and final indices fail without partial publication");
+        auto countBytes=bytes;std::memset(countBytes.data()+116,255,4);
+        check(rejects(countBytes),"malicious model vertex count fails before allocation");
+        uint32_t vertices=0;std::memcpy(&vertices,bytes.data()+116,4);
+        auto indexBytes=bytes;std::memset(indexBytes.data()+124+size_t(vertices)*56,255,4);
+        check(rejects(indexBytes),"out-of-range model indices are rejected");
+        auto bounds=bytes;uint32_t nan=0x7fc00000u;std::memcpy(bounds.data()+16,&nan,4);
+        check(rejects(bounds),"non-finite declared model bounds are rejected");
+        auto trailing=bytes;trailing.push_back(0);check(rejects(trailing),"unexpected model trailing bytes are rejected");
+    } else check(false,"static model corruption fixture exists");
+    return failed;
+}

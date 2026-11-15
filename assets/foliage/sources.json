@@ -1,0 +1,297 @@
+{
+  "atlases": [
+    {
+      "asset": "fern_02",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/fern_02",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Rob Tuytel": "scanning",
+        "Rico Cilliers": "modeling"
+      },
+      "source_files": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_diff_1k.png",
+          "sha256": "f8f504bce117647f1df386cd7bc99a79c664bb49f82d1dd6412c83a700c48e94"
+        },
+        "Alpha": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png",
+          "sha256": "ea3c64284c7ebdeedf484d2d816eae92825ec526140c3bb83859ddc7a64001f9"
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_nor_gl_1k.png",
+          "sha256": "438c065c60754ad410c5b4690df6547d06d9907b8d2c9c3a908cb135ffd52b97"
+        },
+        "arm": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_arm_1k.png",
+          "sha256": "669019fa5996ed6ba0423b63e3d61a021dd07b192d93c683ac4ee1ad7790a66b"
+        },
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
+          "md5": "cf276874d37bfb73c299504a6b355b77"
+        }
+      },
+      "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+      "runtime_sha256": {
+        "color.dds": "4f149dfad3c0af7b13db47dd839d4f4c9de09193d80a2f4f2056251741934091",
+        "color.png": "871b875ef0f13ba4d9739f650980b28db94135262369cdebdb08663a7f46a61f",
+        "normal.dds": "265c5f8f1b14273d0081096a08bbb5204c7d75e356b407e2880f736c88928116",
+        "normal.jpg": "e09fd73533f11dcc3f0ce2b3d1bc23d43c27e4f85873cabc10234cee04a8df8e",
+        "orm.dds": "4b3e4ae1283417a77def2e17d5346b28a6b3ffc590e134d8e79d080cd88b2a9e",
+        "orm.png": "13557d563814ba3115d1eb03d14285040ea72a878077003e0b2274e3fd62262e"
+      }
+    },
+    {
+      "asset": "grass_bermuda_01",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "source_files": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_bermuda_01/grass_bermuda_01_diff_1k.png",
+          "sha256": "7ea0fb20949e3f5ef6a4d0c17976ea929b875e4c71fa71cd76894883f0bb2f2b"
+        },
+        "Alpha": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_bermuda_01/grass_bermuda_01_alpha_1k.png",
+          "sha256": "e58b3052aad2f107cdd763e437f80ed8fb5a31bcc43b44023f7f767cb3d9888e"
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_bermuda_01/grass_bermuda_01_nor_gl_1k.png",
+          "sha256": "a76b2da43fd741ffbf37e9fd7f37db241d6684afcbe84962dac08cfdc59ff385"
+        },
+        "arm": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_bermuda_01/grass_bermuda_01_arm_1k.png",
+          "sha256": "8ee85a2cee5647129141fc5bdfab470a8de8b7953425bffe92550bba72ce1951"
+        },
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_bermuda_01/grass_bermuda_01_1k.gltf",
+          "md5": "a1bdd74118d2387a42dba4f605226f87"
+        }
+      },
+      "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+      "runtime_sha256": {
+        "color.dds": "a555b1a28a01ad130822852b4da6f89ad36821d7c1bd78be4f0ed4a39e83f5a4",
+        "color.png": "0d5ec291b81419848469db58689d6bbce805d6f1610055be19f00bb3492aa829",
+        "normal.dds": "acb056031e98a8ed800bc386000dd68c8da33472f8d91a2e14f3540fee25210d",
+        "normal.jpg": "4fe9a64a397bbade4b9aef2c873f1aa9b69762e3707f3d94930fb02758d423bb",
+        "orm.dds": "e00e87feb0d8d16f93184fa16c55e01bd59221db301880d7a085453c4b469791",
+        "orm.png": "80b800b91c7ec2b0728717adc09a8490dc16ee39799594bbf1df59d7be85729d"
+      }
+    },
+    {
+      "asset": "grass_medium_01",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "source_files": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+          "sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106"
+        },
+        "Alpha": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+          "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff"
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_nor_gl_1k.png",
+          "sha256": "33caffef5ef221202d9d3b79198093c9f53a5389ecb48e6bac98ce0faa1a2b65"
+        },
+        "arm": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_arm_1k.png",
+          "sha256": "e6a43adddd2379befaebfcbd8ba965e7a3ad95c156fb225261b0a4f7af80849f"
+        },
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_01/grass_medium_01_1k.gltf",
+          "md5": "28dd8247f3faa749bf87a0b84be01e7e"
+        }
+      },
+      "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+      "runtime_sha256": {
+        "color.dds": "e7d19c9142136ce3f2b7a43434fa0b317df8b8d4f7c90804306110cfbe3c9670",
+        "color.png": "324d93415bfb279817553763165d8850b19e6736723d8060f10c9b114cb3274f",
+        "normal.dds": "b830fdf69b5b0644b58bce03edadf5705f61aec2f32bd0e7a89f4d4a912947bc",
+        "normal.jpg": "b6505e2c20b7fc796c1e9e740c7027f9535417fc51fa0b4324aa057894a92d12",
+        "orm.dds": "88dff3a91e90be36bbb8a2e3f40dd22fc3a1ad4130ee78c226179d5f9136b65b",
+        "orm.png": "bad8837726b2e4c7a0b510afb0cf46f172377b94a56a2ad83d0f5de86a77bfcb"
+      }
+    },
+    {
+      "asset": "shrub_01",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/shrub_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "source_files": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+          "sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484"
+        },
+        "Alpha": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+          "sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603"
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_nor_gl_1k.png",
+          "sha256": "52a5590f756e4a30de0ec755adaa50d9b3f9b2cffdc362263747dd4227213cb5"
+        },
+        "arm": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_arm_1k.png",
+          "sha256": "e2d5f2305a1a3bf1da530c6850c991e29bca7f70da79aefa39e611334e2a7de5"
+        },
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_01/shrub_01_1k.gltf",
+          "md5": "4ac1312e5ea687b321b78382f5f209c8"
+        }
+      },
+      "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+      "runtime_sha256": {
+        "color.dds": "fd8c4449cbac9a7bfc469cc20dd6d7210dd2df59b8378bc3756b3b6cfea9899c",
+        "color.png": "baba5851ecda2e9bb43dc1e10d778191a6f3cf516b9506ab593cf238bb795059",
+        "normal.dds": "662956b42e50d5546609d76e2a5fde764b15d51ac4a0cb69354c5b74b5fc0911",
+        "normal.jpg": "724c54f254b50abdbff8f19c20e176372fafa19e98ccefb2fde3b5bcc69f38b2",
+        "orm.dds": "01969f736fc7700b6707a8424e0b4a9f466326f41c72504a54bf107f88eb2613",
+        "orm.png": "21cd372550cc868312fc1652496d3921f4065a7932a211db8a21c42a41dcd938"
+      }
+    },
+    {
+      "asset": "shrub_03",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/shrub_03",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "source_files": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_diff_1k.png",
+          "sha256": "e4bcfd373b67f4bfecea93f2b3f2b51139438b09425983a665b61c78b24dfd5e"
+        },
+        "Alpha": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_alpha_1k.png",
+          "sha256": "daef00278879a024fd05216aaa1376067a5f25f1b911d08d9bbdc50fda4a0d66"
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_nor_gl_1k.png",
+          "sha256": "6d98578f0dc1ca247c705d62035107288e2b862739c7d00b0063e061c5bbb89d"
+        },
+        "arm": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_arm_1k.png",
+          "sha256": "1b7bb07c3ad3bb474da312b97447d90b3a741aade05057058134bf12270f47e9"
+        },
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_03/shrub_03_1k.gltf",
+          "md5": "2c1ef10ff17e23f81d29c851d1409c9a"
+        }
+      },
+      "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+      "runtime_sha256": {
+        "color.dds": "410fedfb9eebf96e2d34d6f5cd2e0e5d7267f46a1e68b9441a3822c1c2adaaa3",
+        "color.png": "6614f0c42363aaf7f8a96b0cdc7cab53029e000aa61da3cbdebf49f0d763e0b1",
+        "normal.dds": "bff684c19bc59c37567577ec938fdb8ec89925a71e9ecacb3043c24284beaec9",
+        "normal.jpg": "e1b18b61d0504639e644853cad14447981239c737b54b0aa4e493dd7b4e05607",
+        "orm.dds": "e67e24a3c849174ef0329877800bf90a23ab189ade8d424b1cf8878713b030e3",
+        "orm.png": "207c101fff81b82429dcc3dbc82134c600203fd73e58e4153aeef004ad9e042c"
+      }
+    },
+    {
+      "asset": "wild_rooibos_bush",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "source_files": {
+        "Diffuse": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_diff_1k.png",
+          "sha256": "dcf56cf2f4eb0698166f8678272a814a2cabb7ec9003a11fda6ecebcfc5dad37"
+        },
+        "Alpha": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_alpha_1k.png",
+          "sha256": "6a9fcd7a62aab1366b0ae50273c4a638591e932049a647ccadce6687ce657b72"
+        },
+        "nor_gl": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_nor_gl_1k.png",
+          "sha256": "94e2141de06035313d96c3cd66230c31a5bd643278a41305b62dd3f35730732f"
+        },
+        "arm": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/wild_rooibos_bush/wild_rooibos_bush_arm_1k.png",
+          "sha256": "fd717244f75d9a1feed460f725e7e0087c5d4e0ef22f99f3e3f1c02df0378e41"
+        },
+        "gltf": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wild_rooibos_bush/wild_rooibos_bush_1k.gltf",
+          "md5": "589911681acc2ebac68ff12ded20460d"
+        }
+      },
+      "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+      "runtime_sha256": {
+        "color.dds": "10f601215d1f9124e9f27f3cb7e18a171ec5f9a71a456c569899e7501d720076",
+        "color.png": "628bf9ec7355ca9d90943b9e66afaf6427be87b8c31be20d7f4d16dca325079c",
+        "normal.dds": "a1747a7bd8c7639234075177ab28ab6d41155c71601e14565d7c22bb1f30217d",
+        "normal.jpg": "6897655ad3a973382232e9db8c08a15986bfe1e035d78c433eb85d01bfced669",
+        "orm.dds": "f0098a5c061197e895120f5808b73464d0f0b6e6aca41f0347a2be668f953b02",
+        "orm.png": "998c1bd0352dba03fddf9a084709be6660712bdfda8d61430885e0f37bf26c54"
+      }
+    },
+    {
+      "asset": "palm_v3",
+      "provider": "OpenGameArt",
+      "url": "https://opengameart.org/content/free-palm-treez-v3",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Yughues / Nobiax": "Original palm frond meshes and atlas"
+      },
+      "source_files": {
+        "archive": {
+          "url": "https://opengameart.org/sites/default/files/PACK%20V3_0.7z",
+          "sha256": "3d50fc508d289fbe56254235955cf5c38c35ddba7064a3c7931a9852b3f8e98f"
+        },
+        "diffuse.tga": {
+          "sha256": "cd3260c4e930dad8c68c6c2733909d97893ee5fc3959930c16334c4b014f0ef1"
+        },
+        "normal.tga": {
+          "sha256": "b7b63b40ba23d18a39f14f0716c0cf21d706caf863753cc462873fe99ae27871"
+        },
+        "specular.tga": {
+          "sha256": "6d641a27b702f87948678d34f8ea5cbe9e3d64fafae41520fd8c0f9f123cf6c9"
+        },
+        "translucency.tga": {
+          "sha256": "5529240204b39d4af622799a8bc49f8f3d9e7f41a80a262d08b16df8bf70dd82"
+        }
+      },
+      "conversion": "1K RGBA BC3 atlas with coverage-preserving mips; BC5 normals, green flipped with OBJ V conversion; BC1 ORM; AO absent uses 1, metallic 0; roughness conservatively derived from legacy specular (not a measured roughness scan); top-first rows match imported UVs",
+      "runtime_sha256": {
+        "color.dds": "e9c68b660cbb5b7c5231bc36267693bdbb80ab37fb93128c68f0fee775cf1605",
+        "color.png": "2c6620bd7ee43a4230a1b3f2e90b2166eefca35f9cb1c4e56e614c4d7307ad4a",
+        "normal.dds": "f3d7a2a691967ff5e82ee15dc6b82a548bdf8fbb655c7e1b57c8d506dc6ceb4b",
+        "normal.jpg": "f87aeb41b4b73b3c118c4bbe24813de170d39301ab7b2059b5302b54a07cf3df",
+        "orm.dds": "d2ced4a33c86f5ea90b702c6bce78d77a6dd4bc6b5c66e713fa012f1d8330ff3",
+        "orm.png": "2063ed3b6cb58d3a9d8bd662a127ef05890d6fd1cefa223e959742adf4ccae75"
+      }
+    }
+  ]
+}

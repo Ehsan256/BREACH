@@ -1,0 +1,55 @@
+{
+  "folder": "rock",
+  "provider": "Poly Haven",
+  "asset": "rock_boulder_dry",
+  "url": "https://polyhaven.com/a/rock_boulder_dry",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Dimitrios Savva": "Photography",
+    "Rico Cilliers": "Processing"
+  },
+  "physical_size_m": [
+    1.8,
+    1.8
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+      "md5": "da794cd9be3db91e3160cf081109f322",
+      "sha256": "20f653a42fb24f42aa40641663070d578678da49af18cc1049dbdd4ed8679f3c"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+      "md5": "6f1c575ceed560ae253f65518cf748e2",
+      "sha256": "5915fea28a97357c78a04fb31c2516f1f7ed1b3a9cef4ae25aa93e4655e6c595"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rock_boulder_dry/rock_boulder_dry_arm_1k.png",
+      "md5": "0cb996b0201a03d46588f2052f27b9fe",
+      "sha256": "577f8e95d91e83e4786d1706f3136ea6f2435829e8699533857723ae254981f9"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_disp_1k.jpg",
+      "md5": "a1d49d14ad2948ccdeb692d53b0664a8",
+      "sha256": "072b971e9f9e829cb616819f1de8a33484c01f3fb47bcdc6afee8b90dccc707c"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "93cc0471ea96597b05014c079a224b1455c04e0e8cb812ed90fd8c7d7b63585d",
+    "color.dds": "53ff6f72eea9d7bce80ee93c1a13ce1683cc3e694e13d962b9497fd12e30a70b",
+    "color.jpg": "124c41516dad026ff2e37201a67452201ef448c4720788b8955b5d3dd2c125c0",
+    "height.jpg": "d9316cc5de9ab3c81d60d71853de2be3e43c11e422afc71700e5c3fa16c024d6",
+    "normal.dds": "2d8e341c0886798cff643c8848c86949c3043b1d060e97775cf0dd85d93f2e76",
+    "normal.jpg": "aa42f422ece3541536d1e20015f0400008e0274439375839c7936b75e3f241d5",
+    "orm.dds": "522c19708a9e7d689c4e79104a6c31994408a54ac33b58c97e138c1496abf983",
+    "orm.png": "33574af9acd24701aea2fc6aa77897e8ac3aade6b712b85a94f0f728050be580",
+    "rough.jpg": "b051d7ede8453a5847213230a204a4af68979847742cfc6d03d9b1aec9cb2aef"
+  }
+}

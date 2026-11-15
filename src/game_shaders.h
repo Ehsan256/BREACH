@@ -5,12 +5,17 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
 layout(location=3) in vec3 aColor;
+layout(location=4) in vec4 aTangent;
+layout(location=5) in float aBakedAO;
 uniform mat4 uVP;
 uniform mat4 uModel;
+uniform int uPhysicalMaterial;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
 out vec3 vColor;
+out vec4 vTangent;
+out float vAmbientAO;
 invariant gl_Position;   // must match SHADOW_VS exactly: the depth pre-pass relies on identical depth values
 void main(){
     vec4 wp = uModel * vec4(aPos, 1.0);
@@ -20,7 +25,15 @@ void main(){
     vec3 s2 = max(vec3(dot(m3[0],m3[0]), dot(m3[1],m3[1]), dot(m3[2],m3[2])), vec3(1e-8));
     vNormal = m3 * (aNormal / s2);
     vUV = aUV;
+#ifdef F_PBR_VERTEX
+    vAmbientAO = aBakedAO > 0.0 ? aBakedAO : 1.0;
+    vColor = pow(max(aColor / vAmbientAO,vec3(0.0)),vec3(2.2));
+    vTangent = vec4(m3*aTangent.xyz,aTangent.w*sign(determinant(m3)));
+#else
     vColor = aColor;
+    vAmbientAO = 1.0;
+    vTangent = vec4(0.0);
+#endif
     gl_Position = uVP * wp;
 }
 )";

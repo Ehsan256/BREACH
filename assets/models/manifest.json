@@ -1,0 +1,2213 @@
+{
+  "format": "BMESH001",
+  "version": 1,
+  "models": [
+    {
+      "bounds": [
+        [
+          -0.10031192004680634,
+          0.0,
+          -0.07560151815414429
+        ],
+        [
+          0.10031192004680634,
+          0.4027838110923767,
+          0.07560151815414429
+        ]
+      ],
+      "source_origin_m": [
+        0.02676810324192047,
+        -0.0018257149495184422,
+        0.0028959251940250397
+      ],
+      "lod_triangles": [
+        2385,
+        1537,
+        825
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "25971dc99a2f86952ea0fab3cdf6f2703d6c32c533d6f7c7139924d9982f20aa",
+      "name": "shrub_03_a",
+      "file": "models/plants/shrub_03_a.bmesh",
+      "source_url": "https://polyhaven.com/a/shrub_03",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/shrub_03",
+      "source_gltf_sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+    },
+    {
+      "bounds": [
+        [
+          -0.09215152263641357,
+          0.0,
+          -0.06128007918596268
+        ],
+        [
+          0.09215152263641357,
+          0.35250383615493774,
+          0.06128007918596268
+        ]
+      ],
+      "source_origin_m": [
+        0.45717406272888184,
+        -0.0008460530661977828,
+        -0.0008299518376588821
+      ],
+      "lod_triangles": [
+        2134,
+        1416,
+        720
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "4fc789ed89e5afb1a696a3ee70feb724d58a049520485c5c759f3584cbe3ec42",
+      "name": "shrub_03_b",
+      "file": "models/plants/shrub_03_b.bmesh",
+      "source_url": "https://polyhaven.com/a/shrub_03",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/shrub_03",
+      "source_gltf_sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+    },
+    {
+      "bounds": [
+        [
+          -0.047906577587127686,
+          0.0,
+          -0.05657792091369629
+        ],
+        [
+          0.047906577587127686,
+          0.30439478158950806,
+          0.05657792091369629
+        ]
+      ],
+      "source_origin_m": [
+        0.8639906048774719,
+        -0.0008309875847771764,
+        0.003833578899502754
+      ],
+      "lod_triangles": [
+        1790,
+        1314,
+        834
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "04abcd17e2fd5c658e7050eaff668e5d267f7e79a77416647c8a82fc19ffcdd3",
+      "name": "shrub_03_c",
+      "file": "models/plants/shrub_03_c.bmesh",
+      "source_url": "https://polyhaven.com/a/shrub_03",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/shrub_03",
+      "source_gltf_sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+    },
+    {
+      "bounds": [
+        [
+          -0.05638623237609863,
+          0.0,
+          -0.04463928937911987
+        ],
+        [
+          0.05638623237609863,
+          0.25555121898651123,
+          0.04463928937911987
+        ]
+      ],
+      "source_origin_m": [
+        1.2369893789291382,
+        -0.0009536516736261547,
+        0.009550761431455612
+      ],
+      "lod_triangles": [
+        1978,
+        1558,
+        838
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "46adb8162bdf7c036991b7c1563191fa300dc29423af2e4ea8b27ce7a90284af",
+      "name": "shrub_03_d",
+      "file": "models/plants/shrub_03_d.bmesh",
+      "source_url": "https://polyhaven.com/a/shrub_03",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/shrub_03",
+      "source_gltf_sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea"
+    },
+    {
+      "bounds": [
+        [
+          -0.34828710556030273,
+          0.0,
+          -0.4217149615287781
+        ],
+        [
+          0.3482872247695923,
+          0.5394943356513977,
+          0.4217149615287781
+        ]
+      ],
+      "source_origin_m": [
+        1.5980772972106934,
+        -0.0020769955590367317,
+        -0.11526763439178467
+      ],
+      "lod_triangles": [
+        13151,
+        9698,
+        6628
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "a98d021f47250423ba984ad3020656b54d0af2f69174f2b8a48699dbc7e16e2d",
+      "name": "wild_rooibos_bush_a",
+      "file": "models/plants/wild_rooibos_bush_a.bmesh",
+      "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "license": "CC0-1.0",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "atlas": "foliage/wild_rooibos_bush",
+      "source_gltf_sha256": "7f3fb17e4606e33d0bc4239c4901c9610b4bd17fe26b6780ba11ab4493f25d29"
+    },
+    {
+      "bounds": [
+        [
+          -0.26215946674346924,
+          0.0,
+          -0.23734751343727112
+        ],
+        [
+          0.2621595859527588,
+          0.5412663221359253,
+          0.23734751343727112
+        ]
+      ],
+      "source_origin_m": [
+        1.0270366668701172,
+        -0.002358302241191268,
+        -0.02304505556821823
+      ],
+      "lod_triangles": [
+        6287,
+        5005,
+        3878
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "3d1f6dd9666132d7f025f033c08dd8eb7e45861ceec49e501d044a142cab543c",
+      "name": "wild_rooibos_bush_b",
+      "file": "models/plants/wild_rooibos_bush_b.bmesh",
+      "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "license": "CC0-1.0",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "atlas": "foliage/wild_rooibos_bush",
+      "source_gltf_sha256": "7f3fb17e4606e33d0bc4239c4901c9610b4bd17fe26b6780ba11ab4493f25d29"
+    },
+    {
+      "bounds": [
+        [
+          -0.2126833200454712,
+          0.0,
+          -0.23605448007583618
+        ],
+        [
+          0.21268337965011597,
+          0.44835135340690613,
+          0.23605448007583618
+        ]
+      ],
+      "source_origin_m": [
+        0.5089255571365356,
+        -0.0019698990508913994,
+        -0.005105510354042053
+      ],
+      "lod_triangles": [
+        4204,
+        3250,
+        2450
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "e5eec8fe05baf50b31cb9b922674b309cb9a0664457907c343b5e632bd535f91",
+      "name": "wild_rooibos_bush_c",
+      "file": "models/plants/wild_rooibos_bush_c.bmesh",
+      "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "license": "CC0-1.0",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "atlas": "foliage/wild_rooibos_bush",
+      "source_gltf_sha256": "7f3fb17e4606e33d0bc4239c4901c9610b4bd17fe26b6780ba11ab4493f25d29"
+    },
+    {
+      "bounds": [
+        [
+          -0.1637125015258789,
+          0.0,
+          -0.19177508354187012
+        ],
+        [
+          0.1637124866247177,
+          0.41994303464889526,
+          0.19177508354187012
+        ]
+      ],
+      "source_origin_m": [
+        0.12199686467647552,
+        -0.001182745909318328,
+        -0.03314916789531708
+      ],
+      "lod_triangles": [
+        2684,
+        2051,
+        1537
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "17e9ce6e049ed4f69045e262a3adf9877c40be42eb6145a536dbbdbeb8f92371",
+      "name": "wild_rooibos_bush_d",
+      "file": "models/plants/wild_rooibos_bush_d.bmesh",
+      "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "license": "CC0-1.0",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "atlas": "foliage/wild_rooibos_bush",
+      "source_gltf_sha256": "7f3fb17e4606e33d0bc4239c4901c9610b4bd17fe26b6780ba11ab4493f25d29"
+    },
+    {
+      "bounds": [
+        [
+          -0.13880807161331177,
+          0.0,
+          -0.08285193890333176
+        ],
+        [
+          0.13880805671215057,
+          0.3061642050743103,
+          0.08285193890333176
+        ]
+      ],
+      "source_origin_m": [
+        -0.1937638521194458,
+        -0.0009769063908606768,
+        0.037770822644233704
+      ],
+      "lod_triangles": [
+        1193,
+        913,
+        742
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "de9f541b832da8806871e312e019fb06863edcf6f461e150f279c3a9f84cabe6",
+      "name": "wild_rooibos_bush_e",
+      "file": "models/plants/wild_rooibos_bush_e.bmesh",
+      "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+      "license": "CC0-1.0",
+      "authors": {
+        "James Ray Cock": "modeling",
+        "Jenelle van Heerden": "photography"
+      },
+      "atlas": "foliage/wild_rooibos_bush",
+      "source_gltf_sha256": "7f3fb17e4606e33d0bc4239c4901c9610b4bd17fe26b6780ba11ab4493f25d29"
+    },
+    {
+      "bounds": [
+        [
+          -0.0924200564622879,
+          0.0,
+          -0.08115652203559875
+        ],
+        [
+          0.0924200564622879,
+          0.14042668044567108,
+          0.08115652203559875
+        ]
+      ],
+      "source_origin_m": [
+        0.012492012232542038,
+        -0.0024811276234686375,
+        -0.0014254078269004822
+      ],
+      "lod_triangles": [
+        833,
+        533,
+        406
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "7c391e351e3a2c6d58bcacf3ededb9188296f97e586cb3d1a432bf707703a2e7",
+      "name": "grass_medium_01_small_a_LOD0",
+      "file": "models/plants/grass_medium_01_small_a_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.14204883575439453,
+          0.0,
+          -0.1378699392080307
+        ],
+        [
+          0.14204871654510498,
+          0.1692626178264618,
+          0.1378699392080307
+        ]
+      ],
+      "source_origin_m": [
+        -2.0039608478546143,
+        -0.025613101199269295,
+        0.00403362512588501
+      ],
+      "lod_triangles": [
+        4626,
+        2789,
+        1565
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "b21d7a0b5f1f56f4f75d16276cf95d9539c5f80aa8a220fc24a7283e79910ce8",
+      "name": "grass_medium_01_large_b_LOD0",
+      "file": "models/plants/grass_medium_01_large_b_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.09389442205429077,
+          0.0,
+          -0.10051430016756058
+        ],
+        [
+          0.09389442205429077,
+          0.17772157490253448,
+          0.10051430016756058
+        ]
+      ],
+      "source_origin_m": [
+        -0.7825602889060974,
+        -0.003344380995258689,
+        0.012829549610614777
+      ],
+      "lod_triangles": [
+        1257,
+        905,
+        498
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "87c0c8473849f2b8d60233828ed3bb18aeb9c1c9d3d8eeecaf5722f6e04098a8",
+      "name": "grass_medium_01_mid_b_LOD0",
+      "file": "models/plants/grass_medium_01_mid_b_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.0749741792678833,
+          0.0,
+          -0.06739483773708344
+        ],
+        [
+          0.07497429847717285,
+          0.28566300868988037,
+          0.06739483773708344
+        ]
+      ],
+      "source_origin_m": [
+        1.191054344177246,
+        -0.0018983071204274893,
+        0.007096648216247559
+      ],
+      "lod_triangles": [
+        310,
+        270,
+        188
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "73eea34e9eb75a6f9c421a3a3714fe39b036d6828769f62f32eebdd6071f3b8e",
+      "name": "grass_medium_01_tall_b_LOD0",
+      "file": "models/plants/grass_medium_01_tall_b_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.08047819137573242,
+          0.0,
+          -0.07926574349403381
+        ],
+        [
+          0.08047819137573242,
+          0.3225463926792145,
+          0.07926574349403381
+        ]
+      ],
+      "source_origin_m": [
+        0.800894021987915,
+        -0.005577980075031519,
+        0.004762772470712662
+      ],
+      "lod_triangles": [
+        290,
+        204,
+        140
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "2347ab05325f52cfce4907338eafa0dc934ee8ebdada4f4dae1781d599fe0139",
+      "name": "grass_medium_01_tall_a_LOD0",
+      "file": "models/plants/grass_medium_01_tall_a_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.07651543617248535,
+          0.0,
+          -0.0640784502029419
+        ],
+        [
+          0.07651543617248535,
+          0.2362561821937561,
+          0.0640784502029419
+        ]
+      ],
+      "source_origin_m": [
+        1.609886884689331,
+        -0.00573160033673048,
+        0.0135155338793993
+      ],
+      "lod_triangles": [
+        340,
+        266,
+        155
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "6029615aeaf69eda8c130703cded5ad773692216d1fbcf32a2e8efca0b6d7ea2",
+      "name": "grass_medium_01_tall_c_LOD0",
+      "file": "models/plants/grass_medium_01_tall_c_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.08297836780548096,
+          0.0,
+          -0.09494605660438538
+        ],
+        [
+          0.08297833800315857,
+          0.09989527612924576,
+          0.09494605660438538
+        ]
+      ],
+      "source_origin_m": [
+        0.3908226490020752,
+        -0.007656285539269447,
+        -0.002896275371313095
+      ],
+      "lod_triangles": [
+        653,
+        473,
+        376
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "cb18841fb6573ed07dfa46dbc7b90c931c3f4d8e3d5e1b498a03f07d3458019c",
+      "name": "grass_medium_01_small_b_LOD0",
+      "file": "models/plants/grass_medium_01_small_b_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.0961652398109436,
+          0.0,
+          -0.10142773389816284
+        ],
+        [
+          0.0961652398109436,
+          0.1446356624364853,
+          0.10142773389816284
+        ]
+      ],
+      "source_origin_m": [
+        -0.3839908838272095,
+        -0.02140900306403637,
+        -0.006594181060791016
+      ],
+      "lod_triangles": [
+        1466,
+        970,
+        554
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "aac964f1f641f6d56627bf999d303ba0c023dc10455980a6c984b0f41b29ae76",
+      "name": "grass_medium_01_mid_c_LOD0",
+      "file": "models/plants/grass_medium_01_mid_c_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.10780763626098633,
+          0.0,
+          -0.1106889396905899
+        ],
+        [
+          0.10780763626098633,
+          0.21774429082870483,
+          0.1106889396905899
+        ]
+      ],
+      "source_origin_m": [
+        -1.2040408849716187,
+        -0.02293974906206131,
+        -0.0016692876815795898
+      ],
+      "lod_triangles": [
+        2287,
+        1472,
+        645
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "22c72fd2e2d2f6408f7c1bf413d3254811b571efdebd973725466ab48149fa49",
+      "name": "grass_medium_01_mid_a_LOD0",
+      "file": "models/plants/grass_medium_01_mid_a_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.15850448608398438,
+          0.0,
+          -0.16327941417694092
+        ],
+        [
+          0.15850448608398438,
+          0.1466887891292572,
+          0.16327941417694092
+        ]
+      ],
+      "source_origin_m": [
+        -2.394289970397949,
+        -0.007504553068429232,
+        0.0055709108710289
+      ],
+      "lod_triangles": [
+        6422,
+        4160,
+        2109
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "6b5db576c0645ed645462a8133608fc91cb386200d3870c6460594d65a504c9e",
+      "name": "grass_medium_01_large_a_LOD0",
+      "file": "models/plants/grass_medium_01_large_a_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.1393955945968628,
+          0.0,
+          -0.12753494083881378
+        ],
+        [
+          0.13939547538757324,
+          0.14234741032123566,
+          0.12753494083881378
+        ]
+      ],
+      "source_origin_m": [
+        -1.605802059173584,
+        -0.021477332338690758,
+        -0.007833212614059448
+      ],
+      "lod_triangles": [
+        5945,
+        3942,
+        1552
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "c2ef728605c17b25a20ca498d3f187b08a236c2087e6500b4981d1ee2a449b42",
+      "name": "grass_medium_01_large_c_LOD0",
+      "file": "models/plants/grass_medium_01_large_c_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.008015632629394531,
+          0.0,
+          -0.014501886442303658
+        ],
+        [
+          0.008015871047973633,
+          0.08238869905471802,
+          0.014501886442303658
+        ]
+      ],
+      "source_origin_m": [
+        2.4059839248657227,
+        -0.0015277046477422118,
+        0.013840820640325546
+      ],
+      "lod_triangles": [
+        40,
+        40,
+        40
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "a79ad2327520c4d82de211ffa806dcaa9feb4201cce3a0b768ec2fe875fd67aa",
+      "name": "grass_medium_01_tiny_c_LOD0",
+      "file": "models/plants/grass_medium_01_tiny_c_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.033673763275146484,
+          0.0,
+          -0.036884378641843796
+        ],
+        [
+          0.033674001693725586,
+          0.11245334148406982,
+          0.036884378641843796
+        ]
+      ],
+      "source_origin_m": [
+        2.010373115539551,
+        -0.0026543086860328913,
+        -0.0141221322119236
+      ],
+      "lod_triangles": [
+        79,
+        79,
+        79
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "f8681aea14eaefd23557f86136e5645e3972b562c6a02664918c9466d441cd94",
+      "name": "grass_medium_01_tiny_a_LOD0",
+      "file": "models/plants/grass_medium_01_tiny_a_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.011785030364990234,
+          0.0,
+          -0.01719936728477478
+        ],
+        [
+          0.011784791946411133,
+          0.060208480805158615,
+          0.01719936728477478
+        ]
+      ],
+      "source_origin_m": [
+        2.207611560821533,
+        -0.002296786056831479,
+        -0.016935013234615326
+      ],
+      "lod_triangles": [
+        28,
+        28,
+        28
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "ba74f340d80d6453a27bcf1efa024ad0cd7d6b16820c971c4ed9bef205108a51",
+      "name": "grass_medium_01_tiny_b_LOD0",
+      "file": "models/plants/grass_medium_01_tiny_b_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.021519899368286133,
+          0.0,
+          -0.044291239231824875
+        ],
+        [
+          0.021519899368286133,
+          0.04782668501138687,
+          0.044291239231824875
+        ]
+      ],
+      "source_origin_m": [
+        2.6205434799194336,
+        -0.00266977958381176,
+        -0.010046340525150299
+      ],
+      "lod_triangles": [
+        32,
+        32,
+        32
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "dbf859af1fdbd06f210418d9be9dda845ec64bca7694c5f3820130dda0adbe6d",
+      "name": "grass_medium_01_tiny_d_LOD0",
+      "file": "models/plants/grass_medium_01_tiny_d_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.0426328182220459,
+          0.0,
+          -0.037075966596603394
+        ],
+        [
+          0.0426328182220459,
+          0.04945078864693642,
+          0.037075966596603394
+        ]
+      ],
+      "source_origin_m": [
+        2.8158788681030273,
+        -0.0046236226335167885,
+        0.014735606499016285
+      ],
+      "lod_triangles": [
+        62,
+        62,
+        62
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "8b59d313e1e020eba40bf819aea05cd01fa5cfa20ec3014e641bdfdfc5c482f9",
+      "name": "grass_medium_01_tiny_e_LOD0",
+      "file": "models/plants/grass_medium_01_tiny_e_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.027597904205322266,
+          0.0,
+          -0.03444506973028183
+        ],
+        [
+          0.027597904205322266,
+          0.047074805945158005,
+          0.03444506973028183
+        ]
+      ],
+      "source_origin_m": [
+        3.0245912075042725,
+        -0.0029108894523233175,
+        -0.011063726618885994
+      ],
+      "lod_triangles": [
+        60,
+        60,
+        60
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "40f8542ce5d1dc2a1a67d8e819cea399f9d45c10db981fb696ca40100856c755",
+      "name": "grass_medium_01_tiny_f_LOD0",
+      "file": "models/plants/grass_medium_01_tiny_f_LOD0.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_medium_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "Photography",
+        "Rico Cilliers": "Modeling"
+      },
+      "atlas": "foliage/grass_medium_01",
+      "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+    },
+    {
+      "bounds": [
+        [
+          -0.033869028091430664,
+          0.0,
+          -0.04215507209300995
+        ],
+        [
+          0.03386896848678589,
+          0.02474112994968891,
+          0.04215507209300995
+        ]
+      ],
+      "source_origin_m": [
+        -0.605518102645874,
+        -0.005760090425610542,
+        0.014875197783112526
+      ],
+      "lod_triangles": [
+        12,
+        12,
+        12
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "0cc4a78c42eea56fd00c8fb11137d72fd4c6fd305a4bd0c00ab54926196c4fe4",
+      "name": "grass_bermuda_01_dead_a",
+      "file": "models/plants/grass_bermuda_01_dead_a.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.035050153732299805,
+          0.0,
+          -0.02751307189464569
+        ],
+        [
+          0.035050153732299805,
+          0.04334356635808945,
+          0.02751307189464569
+        ]
+      ],
+      "source_origin_m": [
+        -0.5182498097419739,
+        -0.004449555650353432,
+        -0.01929366961121559
+      ],
+      "lod_triangles": [
+        12,
+        12,
+        12
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "a40040aad9de65f1a2743786712e7b3f603d7a27cf28c1702b33a14090e3886d",
+      "name": "grass_bermuda_01_dead_b",
+      "file": "models/plants/grass_bermuda_01_dead_b.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.0219690203666687,
+          0.0,
+          -0.03462663292884827
+        ],
+        [
+          0.0219690203666687,
+          0.043633755296468735,
+          0.03462663292884827
+        ]
+      ],
+      "source_origin_m": [
+        -0.677509605884552,
+        -0.0019496417371556163,
+        -0.03548027575016022
+      ],
+      "lod_triangles": [
+        19,
+        19,
+        19
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "a8dbd088ee45795a1f05d1c908c919d6e10f2c3ef3f2f09616078392addb736c",
+      "name": "grass_bermuda_01_flattened_a",
+      "file": "models/plants/grass_bermuda_01_flattened_a.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.019256114959716797,
+          0.0,
+          -0.014283666387200356
+        ],
+        [
+          0.019256114959716797,
+          0.09775002300739288,
+          0.01428366731852293
+        ]
+      ],
+      "source_origin_m": [
+        -0.7396461367607117,
+        -0.0007399478345178068,
+        -0.009186917915940285
+      ],
+      "lod_triangles": [
+        17,
+        17,
+        17
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "debe88b60cb5c45b1fd91c7d7879db766aae3fd6be1e57fbd0193901566d1858",
+      "name": "grass_bermuda_01_medium_a",
+      "file": "models/plants/grass_bermuda_01_medium_a.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.025581836700439453,
+          0.0,
+          -0.010932174511253834
+        ],
+        [
+          0.02558189630508423,
+          0.0745726078748703,
+          0.010932174511253834
+        ]
+      ],
+      "source_origin_m": [
+        0.7313034534454346,
+        -0.001052365405485034,
+        0.005320741795003414
+      ],
+      "lod_triangles": [
+        8,
+        8,
+        8
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "a62af89e45a49eae7ed86089112d932d9196274121c4b9817527966f771ab5cb",
+      "name": "grass_bermuda_01_medium_b",
+      "file": "models/plants/grass_bermuda_01_medium_b.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.028490714728832245,
+          0.0,
+          -0.04580944776535034
+        ],
+        [
+          0.028490707278251648,
+          0.06667335331439972,
+          0.04580944776535034
+        ]
+      ],
+      "source_origin_m": [
+        0.06442910432815552,
+        -0.004552933387458324,
+        -0.0024277623742818832
+      ],
+      "lod_triangles": [
+        20,
+        20,
+        20
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "3d1926ce14d1c1bdab8b9e4a14902aec7893bf35a4a32e715f3fdfae416576fd",
+      "name": "grass_bermuda_01_medium_c",
+      "file": "models/plants/grass_bermuda_01_medium_c.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.027486801147460938,
+          0.0,
+          -0.008149642497301102
+        ],
+        [
+          0.027486801147460938,
+          0.10206569731235504,
+          0.008149642497301102
+        ]
+      ],
+      "source_origin_m": [
+        0.8218593597412109,
+        -0.0008517793612554669,
+        0.004190369043499231
+      ],
+      "lod_triangles": [
+        14,
+        14,
+        14
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "15d193f9a7d60598cbe78be70149ddc41f13411be3a472a1649b1a3f1d4e60e5",
+      "name": "grass_bermuda_01_medium_d",
+      "file": "models/plants/grass_bermuda_01_medium_d.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.033018216490745544,
+          0.0,
+          -0.01843762956559658
+        ],
+        [
+          0.033018216490745544,
+          0.0826614648103714,
+          0.01843762770295143
+        ]
+      ],
+      "source_origin_m": [
+        0.15503239631652832,
+        -0.011469792574644089,
+        0.015368851833045483
+      ],
+      "lod_triangles": [
+        24,
+        24,
+        24
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "72a340fc6406384d035da2950d2396d5ad1f5862ba9bff19b5ceb9a9b9f69d10",
+      "name": "grass_bermuda_01_medium_e",
+      "file": "models/plants/grass_bermuda_01_medium_e.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.02035042643547058,
+          0.0,
+          -0.01305130124092102
+        ],
+        [
+          0.02035042643547058,
+          0.11300424486398697,
+          0.01305130124092102
+        ]
+      ],
+      "source_origin_m": [
+        0.2474159300327301,
+        -0.0034410571679472923,
+        0.006433438044041395
+      ],
+      "lod_triangles": [
+        30,
+        30,
+        30
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "3759481510b6dc35c56e4a10f0893724e53896128f27df91c885207b1180c8e9",
+      "name": "grass_bermuda_01_medium_f",
+      "file": "models/plants/grass_bermuda_01_medium_f.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.033917516469955444,
+          0.0,
+          -0.02279060333967209
+        ],
+        [
+          0.033917516469955444,
+          0.1508864462375641,
+          0.02279060333967209
+        ]
+      ],
+      "source_origin_m": [
+        0.33426591753959656,
+        -0.0043368106707930565,
+        0.013164833188056946
+      ],
+      "lod_triangles": [
+        147,
+        147,
+        147
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "61619d9373d4219f03aab631fb8bc737e2f413df5fa30be1d29ae67a5c195938",
+      "name": "grass_bermuda_01_seedling_a",
+      "file": "models/plants/grass_bermuda_01_seedling_a.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.0382976233959198,
+          0.0,
+          -0.024633273482322693
+        ],
+        [
+          0.0382976233959198,
+          0.127205029129982,
+          0.024633273482322693
+        ]
+      ],
+      "source_origin_m": [
+        0.45845094323158264,
+        -0.005493218079209328,
+        0.005349325947463512
+      ],
+      "lod_triangles": [
+        140,
+        140,
+        140
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "77e93a0c3fe6c7a278640cab9dd39b8a10cc41af814124f0939796b008ecb103",
+      "name": "grass_bermuda_01_seedling_b",
+      "file": "models/plants/grass_bermuda_01_seedling_b.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.018581092357635498,
+          0.0,
+          -0.02225598692893982
+        ],
+        [
+          0.018581151962280273,
+          0.09225825220346451,
+          0.02225598692893982
+        ]
+      ],
+      "source_origin_m": [
+        0.5543094873428345,
+        -0.002134819980710745,
+        0.011113837361335754
+      ],
+      "lod_triangles": [
+        128,
+        128,
+        128
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "bd961426d1fae09f22cafde6ef4098bd07e57fa8652724f721b48f88349aac09",
+      "name": "grass_bermuda_01_seedling_c",
+      "file": "models/plants/grass_bermuda_01_seedling_c.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.03482353687286377,
+          0.0,
+          -0.041566889733076096
+        ],
+        [
+          0.03482353687286377,
+          0.15218901634216309,
+          0.041566893458366394
+        ]
+      ],
+      "source_origin_m": [
+        0.6286652088165283,
+        -0.006892947480082512,
+        0.030520731583237648
+      ],
+      "lod_triangles": [
+        268,
+        268,
+        268
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "e03b179c655ab5419db9f79263dd4cf0dc0adfea39a163796262e7dcd6280b09",
+      "name": "grass_bermuda_01_seedling_d",
+      "file": "models/plants/grass_bermuda_01_seedling_d.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.0017876029014587402,
+          0.0,
+          -0.0068483008071780205
+        ],
+        [
+          0.0017876029014587402,
+          0.14941485226154327,
+          0.006848299875855446
+        ]
+      ],
+      "source_origin_m": [
+        0.9164029955863953,
+        -0.002628959948197007,
+        0.010627096518874168
+      ],
+      "lod_triangles": [
+        15,
+        15,
+        15
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "7d031d390b483cb8efed5d577a35126cd5bcea5f087895414dd41e77e8afe6f2",
+      "name": "grass_bermuda_01_single_a",
+      "file": "models/plants/grass_bermuda_01_single_a.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.0017876029014587402,
+          0.0,
+          -0.006848298944532871
+        ],
+        [
+          0.0017876029014587402,
+          0.14941483736038208,
+          0.006848298013210297
+        ]
+      ],
+      "source_origin_m": [
+        0.9257864952087402,
+        -0.0026289448142051697,
+        0.01066582277417183
+      ],
+      "lod_triangles": [
+        15,
+        15,
+        15
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "dbbe611e398496ad650b77fabc0493623cc1d6d6bb714d13b89a4f1a112e5ff8",
+      "name": "grass_bermuda_01_single_b",
+      "file": "models/plants/grass_bermuda_01_single_b.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.0399327278137207,
+          0.0,
+          -0.013876937329769135
+        ],
+        [
+          0.039932698011398315,
+          0.03223959356546402,
+          0.013876937329769135
+        ]
+      ],
+      "source_origin_m": [
+        -0.4282549023628235,
+        -0.0038261297158896923,
+        -0.0021781534887850285
+      ],
+      "lod_triangles": [
+        12,
+        12,
+        12
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "ff0f524c83c4ce5749a353e47ac5cefe56f2c236d79a7d26625b53bd47435f36",
+      "name": "grass_bermuda_01_small_a",
+      "file": "models/plants/grass_bermuda_01_small_a.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.04134373366832733,
+          0.0,
+          -0.018016859889030457
+        ],
+        [
+          0.04134373366832733,
+          0.04585026204586029,
+          0.018016859889030457
+        ]
+      ],
+      "source_origin_m": [
+        -0.2060878425836563,
+        0.00013711117208003998,
+        -8.928589522838593e-06
+      ],
+      "lod_triangles": [
+        12,
+        12,
+        12
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "d443d5da9e3883d558a9e9a35af2f1af97aa3227f199e7a072642975c1aeef36",
+      "name": "grass_bermuda_01_small_b",
+      "file": "models/plants/grass_bermuda_01_small_b.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.026999816298484802,
+          0.0,
+          -0.020732959732413292
+        ],
+        [
+          0.02699980139732361,
+          0.055165212601423264,
+          0.020732959732413292
+        ]
+      ],
+      "source_origin_m": [
+        -0.12797722220420837,
+        -0.0022268102038651705,
+        -0.0016961321234703064
+      ],
+      "lod_triangles": [
+        18,
+        18,
+        18
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "3502c51cf9722b60faf4d137a1860fc291ec20e00aa14da4a4cf70c2ffedf20e",
+      "name": "grass_bermuda_01_small_c",
+      "file": "models/plants/grass_bermuda_01_small_c.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.02910584956407547,
+          0.0,
+          -0.016734544187784195
+        ],
+        [
+          0.02910584956407547,
+          0.05464456230401993,
+          0.016734544187784195
+        ]
+      ],
+      "source_origin_m": [
+        -0.022863484919071198,
+        -0.00021776906214654446,
+        -0.002511615864932537
+      ],
+      "lod_triangles": [
+        10,
+        10,
+        10
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "6a8418c6a1f82526209c10340ba8d16d7d30c1a930b778139b2a0af8481119e6",
+      "name": "grass_bermuda_01_small_d",
+      "file": "models/plants/grass_bermuda_01_small_d.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.014355957508087158,
+          0.0,
+          -0.008831357583403587
+        ],
+        [
+          0.014355957508087158,
+          0.09073731303215027,
+          0.008831357583403587
+        ]
+      ],
+      "source_origin_m": [
+        -0.3475731909275055,
+        -0.0028400481678545475,
+        -0.0004058252088725567
+      ],
+      "lod_triangles": [
+        10,
+        10,
+        10
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "256967b3549536603f7a09f074579f70fb53d249ca512ad4e0dd21469f7ab648",
+      "name": "grass_bermuda_01_small_e",
+      "file": "models/plants/grass_bermuda_01_small_e.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.01776885986328125,
+          0.0,
+          -0.01230643130838871
+        ],
+        [
+          0.01776885986328125,
+          0.06905271857976913,
+          0.01230643130838871
+        ]
+      ],
+      "source_origin_m": [
+        -0.28894609212875366,
+        -0.005279341712594032,
+        -0.000495376531034708
+      ],
+      "lod_triangles": [
+        10,
+        10,
+        10
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "e9dfd402924cc1753fc16ffd20b816dde505a3e752633c193234599860003173",
+      "name": "grass_bermuda_01_small_f",
+      "file": "models/plants/grass_bermuda_01_small_f.bmesh",
+      "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rico Cilliers": "All"
+      },
+      "atlas": "foliage/grass_bermuda_01",
+      "source_gltf_sha256": "a1e5bb7fcf33721dc4844d7acacab80759fccec659f1ea643f8701afc542e207"
+    },
+    {
+      "bounds": [
+        [
+          -0.49487370252609253,
+          0.0,
+          -0.4468448758125305
+        ],
+        [
+          0.49487370252609253,
+          0.427694708108902,
+          0.4468448758125305
+        ]
+      ],
+      "source_origin_m": [
+        -0.033268868923187256,
+        -0.030510280281305313,
+        0.024970397353172302
+      ],
+      "lod_triangles": [
+        2384,
+        1488,
+        1024
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "52bf1415a9b31ee7e047fa9bdbac55fc0a679a05cc85fc9ab8b59a4f33ff3312",
+      "name": "fern_02_b",
+      "file": "models/plants/fern_02_b.bmesh",
+      "source_url": "https://polyhaven.com/a/fern_02",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "scanning",
+        "Rico Cilliers": "modeling"
+      },
+      "atlas": "foliage/fern_02",
+      "source_gltf_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+    },
+    {
+      "bounds": [
+        [
+          -0.43716293573379517,
+          0.0,
+          -0.38261282444000244
+        ],
+        [
+          0.4371628761291504,
+          0.3490203619003296,
+          0.38261282444000244
+        ]
+      ],
+      "source_origin_m": [
+        1.0072243213653564,
+        -0.028773672878742218,
+        -0.03466896712779999
+      ],
+      "lod_triangles": [
+        2248,
+        1960,
+        1312
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "439d8c78cf5c9b0fd8ec3931b9e6bd3ff2050032c9c87552a02059ceda32f399",
+      "name": "fern_02_c",
+      "file": "models/plants/fern_02_c.bmesh",
+      "source_url": "https://polyhaven.com/a/fern_02",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "scanning",
+        "Rico Cilliers": "modeling"
+      },
+      "atlas": "foliage/fern_02",
+      "source_gltf_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+    },
+    {
+      "bounds": [
+        [
+          -0.27597030997276306,
+          0.0,
+          -0.30671054124832153
+        ],
+        [
+          0.27597030997276306,
+          0.28680354356765747,
+          0.30671054124832153
+        ]
+      ],
+      "source_origin_m": [
+        -0.021686822175979614,
+        -0.028773518279194832,
+        0.9954425692558289
+      ],
+      "lod_triangles": [
+        784,
+        656,
+        560
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "64e20b782a6228a6f4d46fa2cb603b1e576634eff620269e4326044efb1d9560",
+      "name": "fern_02_a",
+      "file": "models/plants/fern_02_a.bmesh",
+      "source_url": "https://polyhaven.com/a/fern_02",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "scanning",
+        "Rico Cilliers": "modeling"
+      },
+      "atlas": "foliage/fern_02",
+      "source_gltf_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+    },
+    {
+      "bounds": [
+        [
+          -0.28639107942581177,
+          0.0,
+          -0.2966391444206238
+        ],
+        [
+          0.28639107942581177,
+          0.2130875587463379,
+          0.2966391444206238
+        ]
+      ],
+      "source_origin_m": [
+        0.9956108927726746,
+        -0.013578944839537144,
+        0.944502055644989
+      ],
+      "lod_triangles": [
+        816,
+        816,
+        816
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "e9ef40e98cc6b4cedd97d576b2777daf73ade13be3d0a330f22afc61cf170eb3",
+      "name": "fern_02_d",
+      "file": "models/plants/fern_02_d.bmesh",
+      "source_url": "https://polyhaven.com/a/fern_02",
+      "license": "CC0-1.0",
+      "authors": {
+        "Rob Tuytel": "scanning",
+        "Rico Cilliers": "modeling"
+      },
+      "atlas": "foliage/fern_02",
+      "source_gltf_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+    },
+    {
+      "bounds": [
+        [
+          -2.363222122192383,
+          0.0,
+          -2.290466785430908
+        ],
+        [
+          2.3440799713134766,
+          9.501124382019043,
+          2.3514089584350586
+        ]
+      ],
+      "source_origin_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lod_triangles": [
+        1368,
+        1228,
+        1128
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "6bc11b110599790994a3583cd338928f7af1008910e1806d2a8a276a61dfc9f6",
+      "name": "desert_palm_1",
+      "file": "models/plants/desert_palm_1.bmesh",
+      "source_url": "https://opengameart.org/content/free-palm-treez-v3",
+      "license": "Project original geometry with CC0-1.0 fronds",
+      "source_license": "CC0-1.0",
+      "authors": {
+        "Yughues / Nobiax": "Frond meshes/atlas",
+        "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
+      },
+      "atlas": "foliage/palm_v3",
+      "bark": "pbr/palm_bark",
+      "nominal_trunk_height_m": 8,
+      "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
+    },
+    {
+      "bounds": [
+        [
+          -2.6468088626861572,
+          0.0,
+          -2.5653228759765625
+        ],
+        [
+          2.6253695487976074,
+          9.170877456665039,
+          2.633578062057495
+        ]
+      ],
+      "source_origin_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lod_triangles": [
+        1368,
+        1228,
+        1128
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "b45c80e8545b77edaa2e0a4d2fd553f60a64d3f4039cdb797b312ceb0cb1d444",
+      "name": "desert_palm_2",
+      "file": "models/plants/desert_palm_2.bmesh",
+      "source_url": "https://opengameart.org/content/free-palm-treez-v3",
+      "license": "Project original geometry with CC0-1.0 fronds",
+      "source_license": "CC0-1.0",
+      "authors": {
+        "Yughues / Nobiax": "Frond meshes/atlas",
+        "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
+      },
+      "atlas": "foliage/palm_v3",
+      "bark": "pbr/palm_bark",
+      "nominal_trunk_height_m": 8,
+      "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
+    }
+  ]
+}

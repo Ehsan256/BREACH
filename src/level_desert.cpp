@@ -8,9 +8,20 @@
 void Game::buildLevelDesert() {
     LevelKit k(colliders, lamps, ramps);
     k.rngState = 0xDE5E27u;
+    k.desertPalette=getenv("MW4_OLDMATERIALS")==nullptr&&getenv("MW4_OLDPBR")==nullptr&&getenv("MW4_NOPBR")==nullptr;
+    // Render-only material review fixture: a one-metre cube, sphere and plane.
+    // Ordinary map construction never enters this opt-in capture path.
+    if(const char* sample=getenv("MW4_MATERIALCHECK")) {
+        int material=clampInt(atoi(sample),0,MAT_COUNT-1);k.desertPalette=false;
+        k.plane(material,{0,0,0},14,14,{1,1,1},materialDesc(material).repeatMeters,0);
+        k.box(material,{2,.5f,0},{1,1,1},{1,1,1},false,materialDesc(material).repeatMeters);
+        k.ellipsoid(material,Mat4::translation({-1.5f,1,0}),{1,1,1},{1,1,1},32,20,0,1,materialDesc(material).repeatMeters);
+        k.finish(levelMeshes);return;
+    }
 
     const Vec3 adobe(0.86f, 0.72f, 0.54f), adobeDark(0.70f, 0.58f, 0.42f), adobeLight(0.94f, 0.82f, 0.64f);
     const Vec3 rockC(0.66f, 0.55f, 0.42f);
+    const int cliffMaterial=k.desertPalette?MAT_SANDSTONE:MAT_CONCRETE;
 
     // ---------------------------------------------------------------- ground
     k.plane(MAT_GROUND, {0, 0, 0}, 150, 150, {0.98f, 0.86f, 0.62f}, 8.0f, 0.0f);
@@ -51,10 +62,10 @@ void Game::buildLevelDesert() {
         float d = 62.0f + k.rr(0, 14);
         k.ellipsoid(MAT_GROUND, Mat4::translation({std::cos(a) * d, -1.5f, std::sin(a) * d}) * Mat4::rotationY(a), {k.rr(18, 28), k.rr(6, 10), k.rr(10, 16)}, {0.98f, 0.84f, 0.6f}, 12, 8, 0.06f, i + 40, 8.0f);
     }
-    k.ellipsoid(MAT_CONCRETE, Mat4::translation({-62.0f, 4.0f, -40.0f}), {10.0f, 9.0f, 8.0f}, rockC * 0.9f, 12, 8, 0.12f, 77, 8.0f);
-    k.ellipsoid(MAT_CONCRETE, Mat4::translation({64.0f, 3.0f, -30.0f}), {9.0f, 7.0f, 9.0f}, rockC * 0.85f, 12, 8, 0.12f, 78, 8.0f);
-    k.box(MAT_CONCRETE, {-20.0f, 7.0f, -78.0f}, {26.0f, 14.0f, 10.0f}, rockC * 0.8f, false, 10.0f);
-    k.box(MAT_CONCRETE, {30.0f, 5.0f, -80.0f}, {30.0f, 10.0f, 10.0f}, rockC * 0.75f, false, 10.0f);
+    k.ellipsoid(cliffMaterial, Mat4::translation({-62.0f, 4.0f, -40.0f}), {10.0f, 9.0f, 8.0f}, rockC * 0.9f, 12, 8, 0.12f, 77, 8.0f);
+    k.ellipsoid(cliffMaterial, Mat4::translation({64.0f, 3.0f, -30.0f}), {9.0f, 7.0f, 9.0f}, rockC * 0.85f, 12, 8, 0.12f, 78, 8.0f);
+    k.box(cliffMaterial, {-20.0f, 7.0f, -78.0f}, {26.0f, 14.0f, 10.0f}, rockC * 0.8f, false, 10.0f);
+    k.box(cliffMaterial, {30.0f, 5.0f, -80.0f}, {30.0f, 10.0f, 10.0f}, rockC * 0.75f, false, 10.0f);
     // distant ruined buildings
     for (int i = 0; i < 4; i++) k.rbox(MAT_CONCRETE, Mat4::translation({-48.0f + i * 32.0f, 3.0f, 56.0f}), {10.0f, 6.0f + (i % 2) * 3.0f, 8.0f}, 0.5f, adobeDark, 1, 6.0f);
 
@@ -131,9 +142,9 @@ void Game::buildLevelDesert() {
 
     // ---------------------------------------------------------------- ROCK PLATEAU (north-west) with a long ramp
     {
-        k.rbox(MAT_CONCRETE, Mat4::translation({-30.0f, 1.2f, -31.0f}), {8.6f, 2.4f, 6.4f}, 0.45f, rockC, 2, 4.0f);
+        k.rbox(cliffMaterial, Mat4::translation({-30.0f, 1.2f, -31.0f}), {8.6f, 2.4f, 6.4f}, 0.45f, rockC, 2, 4.0f);
         k.col.push_back({{-34.3f, 0, -34.2f}, {-25.7f, 2.4f, -27.8f}});
-        k.ramp(MAT_CONCRETE, {-22.7f, 0, -31.0f}, {5.9f, 0, 2.6f}, 1, 2.4f, rockC * 1.05f);
+        k.ramp(cliffMaterial, {-22.7f, 0, -31.0f}, {5.9f, 0, 2.6f}, 1, 2.4f, rockC * 1.05f);
         for (int i = 0; i < 4; i++) k.rock({-33.0f + i * 2.0f, 2.2f, -33.6f + (i & 1) * 0.6f}, {1.1f, 0.7f, 0.9f}, rockC * 0.95f, false);
         k.sandbagWall({-26.4f, 2.4f, -29.0f}, {-26.4f, 2.4f, -33.0f}, 2);
         k.rock({-26.0f, 0, -27.0f}, {1.8f, 1.2f, 1.4f}, rockC, true);
@@ -164,7 +175,7 @@ void Game::buildLevelDesert() {
     // ---------------------------------------------------------------- OASIS (south-east): pond, palms, bushes
     {
         const Vec3 oc(24.0f, 0, 24.0f);
-        k.cylM(MAT_METAL, Mat4::translation({oc.x, 0.02f, oc.z}), 4.4f, 0.015f, {0.12f, 0.36f, 0.42f}, 22, 3.0f, true);
+        k.cylM(k.desertPalette?MAT_WHITE:MAT_METAL, Mat4::translation({oc.x, 0.02f, oc.z}), 4.4f, 0.015f, {0.12f, 0.36f, 0.42f}, 22, 3.0f, true);
         for (int i = 0; i < 10; i++) {
             float a = i * PI * 0.2f + 0.2f;
             k.rock({oc.x + std::cos(a) * 4.7f, 0, oc.z + std::sin(a) * 4.7f}, {k.rr(0.5f, 0.8f), k.rr(0.3f, 0.5f), k.rr(0.5f, 0.8f)}, rockC, false);

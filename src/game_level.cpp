@@ -1,4 +1,6 @@
 #include "game.h"
+#include "material_loader.h"
+#include "depth_mesh.h"
 #include "face_atlas.h"
 #include "models.h"
 #include "mapdef.h"
@@ -8,6 +10,7 @@ float weatherFogMul(int mapIdx, int quality);
 
 #include <cmath>
 #include <algorithm>
+#include <stdexcept>
 
 void Game::buildPropMeshes() {
     {
@@ -53,7 +56,16 @@ void Game::buildLevel() {
     g_buildBallisticHook=[this,&pendingBallistics](const MeshBuilder* meshes,int count){
         buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
     };
+    DepthMeshCapture captureWorldPositions;
     md.build(*this);
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
+        if(!levelMeshes[id].indexCount)matMaps[id].destroy();
+        else if(!matMaps[id].physical&&!loadScannedMaterial(id,gfxQuality,matMaps[id]))
+            throw std::runtime_error(std::string("Missing required scanned material: ")+materialDesc(id).name);
+    }
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++)if(levelMeshes[id].indexCount) {
+        physicalSceneShader(0);physicalSceneShader(1);break;
+    }
     structureBuild();
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();

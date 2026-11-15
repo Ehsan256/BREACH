@@ -1,0 +1,54 @@
+{
+  "folder": "roof_tiles",
+  "provider": "Poly Haven",
+  "asset": "clay_roof_tiles_02",
+  "url": "https://polyhaven.com/a/clay_roof_tiles_02",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "physical_size_m": [
+    2.5,
+    2.5
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_diff_1k.jpg",
+      "md5": "43c45fa3ac4c68ffb28aa813cec32608",
+      "sha256": "227a062b38b170e02c27eaa513dae45dc8bc893a62cbd8d0c08e2c32b381fc25"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_1k.jpg",
+      "md5": "9e24ddc6fbf048291f8e24bfb1f16e6d",
+      "sha256": "1548d3ebce335a4590d9e421556c4189a7b63852c793a568c71b9e533f8b62d5"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/clay_roof_tiles_02/clay_roof_tiles_02_arm_1k.png",
+      "md5": "0131077bafc172048df5b3a9354dd920",
+      "sha256": "ffe73fa9fa37122cfbcb689fe91b7dc0b2d5070e41a99983f47989350862c816"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_roof_tiles_02/clay_roof_tiles_02_disp_1k.jpg",
+      "md5": "bbec827c788a4652f11e8f59122dd567",
+      "sha256": "9db154c7a9876a8572c19be25834632549928daff01c84e017302c9d656614b6"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "2a49f0c2a199fbff0f5c3f530f2c939aa4c8bbda7888a6abbb0ceee336ff402f",
+    "color.dds": "d57c238143dac0ec0d1e2e141098fab8dbeb2a51d594885a882226220057902c",
+    "color.jpg": "4bf0bbf21ea3cd1ed81819b98197a4c43448356f47914e64b53b0a0344b928d4",
+    "height.jpg": "33843f129b9bf768eb48a4cd4c2f83988248f25cd3ff757bab5f4a9d4ddbbc81",
+    "normal.dds": "ce6e10ede810dbad348cc31b826cef4b8ed1fa62ab265db0df419d8c127a3370",
+    "normal.jpg": "2e987c27ed913ec918d35c0470a862a337ffdf49ed951a2ab08cb5d1a606eedd",
+    "orm.dds": "8f72dcb2fd141a3b75e1665773f7d7093044fc29914c563f5dd452ff4247e163",
+    "orm.png": "52ea1aa73bdfc3df9372831a45708d3d05e15c64c0e3cbedf0af0ed8d671f425",
+    "rough.jpg": "44012e9b8fbcaf5a845fc070e53018324366cfb2e8014a28d3a4134f7184cdf3"
+  }
+}

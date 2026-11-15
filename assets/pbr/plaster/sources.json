@@ -1,0 +1,54 @@
+{
+  "folder": "plaster",
+  "provider": "Poly Haven",
+  "asset": "clay_plaster",
+  "url": "https://polyhaven.com/a/clay_plaster",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "physical_size_m": [
+    2.0,
+    2.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_diff_1k.jpg",
+      "md5": "aab6ac83dcf134a370279825de143c26",
+      "sha256": "82e43c68bddebb55a18577ae3cb0d01c02c23f086d342a854ff8a174d9f4fd73"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_nor_gl_1k.jpg",
+      "md5": "82e9cc526a00b3b8fddf7e43c40bdb38",
+      "sha256": "359f814292005ab16be86807678a4a51e8256a87c282ebf5f5333ce18c428fba"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/clay_plaster/clay_plaster_arm_1k.png",
+      "md5": "35621940178c1c50425d64fc8bea1604",
+      "sha256": "65213e15c115a2575df8153c5bb42c17043d53d36d7a75fc3b7c5e49755352cb"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/clay_plaster/clay_plaster_disp_1k.jpg",
+      "md5": "8456f3161594b47eda0828f0deefa191",
+      "sha256": "63ef77917491199b7e9a2895c29a665e192c6a8b8a10e9bcd800f9b34a91734d"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "f8f86cf881e60383a5200c792191bfcb50d76660fb199d4261c1c6071e5ff4ea",
+    "color.dds": "1080646876965dca4a7809ad6745929a6351b9628117738e8dc444159125bc60",
+    "color.jpg": "3cbcafdfed49ce1e38c2e042f1a8a0b539c5e55988ec5df56d120be8fe16a2ba",
+    "height.jpg": "973d22489148e3bc4b4f194a81d746bf1bf70972ad57cbce49286dcf779932b1",
+    "normal.dds": "a735423ad3976e6e0f80f5baed5b7316e8873670f22fc4067c60fd85123398c9",
+    "normal.jpg": "1c294d56fb5ae92c7216d951bb0ed06d2fd5ed5f192f609966565a6f22f235a7",
+    "orm.dds": "c457dac75a607fc595945f3c56d37502a69fabdd1e021993b9183a3e51a67496",
+    "orm.png": "a94fd037613f327edc0e85aac715a1e231c450e5e8b9debd3243ec59b7f6b940",
+    "rough.jpg": "ca253b19dd7c822d523669a93c4746a77ba501e6d77264b6f82c746f5770e10b"
+  }
+}

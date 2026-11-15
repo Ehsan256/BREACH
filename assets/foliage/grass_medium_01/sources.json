@@ -1,0 +1,43 @@
+{
+  "asset": "grass_medium_01",
+  "provider": "Poly Haven",
+  "url": "https://polyhaven.com/a/grass_medium_01",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+  },
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+      "sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106"
+    },
+    "Alpha": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+      "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_nor_gl_1k.png",
+      "sha256": "33caffef5ef221202d9d3b79198093c9f53a5389ecb48e6bac98ce0faa1a2b65"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_arm_1k.png",
+      "sha256": "e6a43adddd2379befaebfcbd8ba965e7a3ad95c156fb225261b0a4f7af80849f"
+    },
+    "gltf": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_01/grass_medium_01_1k.gltf",
+      "md5": "28dd8247f3faa749bf87a0b84be01e7e"
+    }
+  },
+  "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+  "runtime_sha256": {
+    "color.dds": "e7d19c9142136ce3f2b7a43434fa0b317df8b8d4f7c90804306110cfbe3c9670",
+    "color.png": "324d93415bfb279817553763165d8850b19e6736723d8060f10c9b114cb3274f",
+    "normal.dds": "b830fdf69b5b0644b58bce03edadf5705f61aec2f32bd0e7a89f4d4a912947bc",
+    "normal.jpg": "b6505e2c20b7fc796c1e9e740c7027f9535417fc51fa0b4324aa057894a92d12",
+    "orm.dds": "88dff3a91e90be36bbb8a2e3f40dd22fc3a1ad4130ee78c226179d5f9136b65b",
+    "orm.png": "bad8837726b2e4c7a0b510afb0cf46f172377b94a56a2ad83d0f5de86a77bfcb"
+  }
+}

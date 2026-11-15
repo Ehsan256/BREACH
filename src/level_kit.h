@@ -36,6 +36,13 @@ struct LevelKit {
     std::vector<Ramp>& ramps;
     unsigned rngState = 0x1234567u;
     int tagMat = -1;          // material stamped on colliders added through colYaw / colYawChunks
+    bool desertPalette=false;
+    int visualMaterial(int mat) const {
+        if(!desertPalette)return mat;
+        return mat==MAT_GROUND?MAT_DESERT_SAND:mat==MAT_ASPHALT?MAT_DRY_SOIL:mat==MAT_CONCRETE?MAT_STUCCO:
+            mat==MAT_METAL?MAT_PAINTED_METAL:mat==MAT_WOOD?MAT_WOOD_PLANKS:mat==MAT_SAND?MAT_CANVAS:mat;
+    }
+    MeshBuilder& mesh(int mat) { return mb[visualMaterial(mat)]; }
 
     LevelKit(std::vector<AABB>& c, std::vector<Lamp>& l, std::vector<Ramp>& r) : col(c), lamps(l), ramps(r) { surfZonesReset(); g_stairRecs.clear(); }
 

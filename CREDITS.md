@@ -30,3 +30,38 @@ Original archive checksums, converted-file checksums, source URLs, complete lice
 - Every file in `assets/sfx` is covered by `assets/sfx/LICENSES.txt` (listed by sound group); it states all sources were checked as CC0 on the OpenGameArt page on 2026-10-25. That is a page check, not legal review, and sample content was verified by waveform statistics only.
 - Open items: licence of `faces.png` (reference sheet owner) and provenance of `operators.png`. Names such as "Captain Price", "Soap", "Ghost", "Farah" and real firearm names (M4A1, AK47, Deagle, MP7, SPAS) are third-party marks; fine for a hobby build, review before any commercial release.
 - The in-game Credits screen (plan I12) is not part of this change; this file is its source text.
+
+## Graphics overhaul material sources
+
+Powered by [Poly Haven](https://polyhaven.com/our-api). Twenty additional scanned
+material sets (sand, soil, gravel, mud, grass/soil, plaster/stucco, brick, sandstone,
+rocks, moss, three barks, painted/rusted/corrugated metal, roof tile and rubber)
+are supplied under [CC0 1.0](https://polyhaven.com/license). Artist names, original
+asset URLs, physical dimensions, checksums and conversion notes are recorded in
+`assets/pbr/sources.json` and each material folder's `sources.json` / `LICENSES.txt`.
+The source downloads remain outside distribution in ignored `assets_src/`; the
+runtime set includes BC1/BC5 DDS mip chains and JPG/PNG fallbacks prepared with
+`tools/prepare-pbr.py`. No third-party game assets are used.
+
+The existing ambientCG [Fabric066](https://ambientcg.com/a/Fabric066) and
+[Planks023A](https://ambientcg.com/a/Planks023A) scans also have dedicated physical
+canvas/plank exports, with ORM and compressed mips prepared by
+`tools/prepare-legacy-pbr.py`. Their original CC0 attribution remains in
+`assets/pbr/LICENSES.txt`; each derived folder records input/output checksums.
+
+Six [Poly Haven](https://polyhaven.com/license) CC0 foliage atlas sets are prepared
+for the graphics overhaul: `shrub_01`, `shrub_03`, `wild_rooibos_bush`,
+`grass_medium_01`, `grass_bermuda_01`, and `fern_02`. Individual artists, source
+URLs and conversion details appear in `assets/foliage/*/sources.json` and
+`LICENSES.txt`. The pipeline packs alpha-cutout color into BC3 with
+coverage-preserving mips, plus BC5 normals and BC1 ORM. Original glTF models and
+downloads stay in ignored `assets_src/` until conversion into runtime meshes.
+
+Palm frond meshes and their alpha/normal atlas are by **Yughues / Nobiax**, from
+[Free palm treeZ v3](https://opengameart.org/content/free-palm-treez-v3), released
+under CC0 1.0. The original author page and bundled licence were checked before
+import. The new palms combine those fronds with original tapered bark trunks and
+the separately credited Poly Haven palm-bark scan. Source/archive checksums,
+UV/normal conversion, conservative legacy-specular-to-roughness conversion, LODs
+and original licence text are in `assets/foliage/palm_v3/` and
+`assets/models/manifest.json`; the converter is `tools/gen_tree.py`.

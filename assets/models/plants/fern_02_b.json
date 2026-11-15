@@ -1,0 +1,42 @@
+{
+  "bounds": [
+    [
+      -0.49487370252609253,
+      0.0,
+      -0.4468448758125305
+    ],
+    [
+      0.49487370252609253,
+      0.427694708108902,
+      0.4468448758125305
+    ]
+  ],
+  "source_origin_m": [
+    -0.033268868923187256,
+    -0.030510280281305313,
+    0.024970397353172302
+  ],
+  "lod_triangles": [
+    2384,
+    1488,
+    1024
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "52bf1415a9b31ee7e047fa9bdbac55fc0a679a05cc85fc9ab8b59a4f33ff3312",
+  "name": "fern_02_b",
+  "file": "models/plants/fern_02_b.bmesh",
+  "source_url": "https://polyhaven.com/a/fern_02",
+  "license": "CC0-1.0",
+  "authors": {
+    "Rob Tuytel": "scanning",
+    "Rico Cilliers": "modeling"
+  },
+  "atlas": "foliage/fern_02",
+  "source_gltf_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
+}
