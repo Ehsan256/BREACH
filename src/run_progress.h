@@ -1,6 +1,7 @@
 #pragma once
 #include "math.h"
 #include "armory.h"
+#include "weapon_roster.h"
 #include "upgrade.h"
 #include "pve_balance.h"
 #include "match_settings.h"
@@ -13,7 +14,7 @@ struct SavedRun {
     int mode=0,map=0,difficulty=1,wave=1,score=0,kills=0,heads=0,tier=0,weapon=0,skin=0;
     float elapsed=0,health=100,armor=0,yaw=0,pitch=0;
     Vec3 position;
-    std::array<SavedRunWeapon,21> weapons;
+    std::array<SavedRunWeapon,WEAPON_COUNT> weapons;
     std::array<int,3> gadgets{{0,1,2}};
     std::array<int,16> charges{};
     pve::State balance;

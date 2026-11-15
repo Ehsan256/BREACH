@@ -2,6 +2,7 @@
 // Coordinates are gun-local: +X right, +Y up, muzzle toward -Z (same as the old box models).
 #include "game.h"
 #include "models.h"
+#include "models_evolution.h"
 #include "models_prims.h"
 
 #include <cmath>
@@ -940,6 +941,7 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
+    if (isEvolutionWeapon(which)) { buildEvolutionWeapon(which,b); return; }
     if (which == W_RPG) { buildRpg(b); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarWeapon(which,b); return; }
     if (isSignatureWeapon(which)) { buildSignatureWeapon(which,b); return; }
@@ -993,6 +995,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
+    if (isEvolutionWeapon(which)) { buildEvolutionAction(m,which); return; }
     if (which == W_RPG) { buildRpgRocket(m); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarAction(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureAction(m,which); return; }
@@ -1035,6 +1038,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if (isEvolutionWeapon(which)) { buildEvolutionMagazine(m,which); return; }
     if (which == W_RPG) return;
     if (isWorldWarWeapon(which)) { buildWorldWarMagazine(m,which); return; }
     if (isSignatureWeapon(which)) { buildSignatureMagazine(m,which); return; }
@@ -1071,7 +1075,8 @@ void buildViewMagazine(MeshBuilder& m, int which) {
 int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
     for (int i = 0; i < cw * ch * 4; i++) rgba[i] = 0;
     MeshBuilder mb[VMM_COUNT];
-    if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
+    if(isEvolutionWeapon(weapon)) buildEvolutionComplete(weapon,mb);
+    else if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
     if(weapon==W_RPG) buildRpgRocket(mb[VMM_METAL]);
     if(isWorldWarWeapon(weapon)) {
         buildWorldWarAction(mb[0],weapon);

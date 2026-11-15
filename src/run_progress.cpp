@@ -8,7 +8,9 @@
 #include <iomanip>
 #include <sstream>
 #include <memory>
-static_assert(WEAPON_COUNT == 21, "Update the checkpoint weapon catalog");
+// Evolution-only guns never enter a PvE checkpoint. Preserve the v1 on-disk roster.
+static constexpr int CHECKPOINT_WEAPONS = W_RPG + 1;
+static_assert(CHECKPOINT_WEAPONS == 21, "Update the checkpoint weapon catalog");
 
 namespace {
 unsigned checksum(const std::string& text){unsigned h=2166136261u;for(unsigned char c:text){h^=c;h*=16777619u;}return h;}
@@ -23,7 +25,7 @@ std::string runCheckpointPath(){char path[MAX_PATH]{};GetModuleFileNameA(nullptr
 std::string runEncode(const SavedRun& s) {
     std::ostringstream body;body<<std::setprecision(9);
     body<<s.mode<<' '<<s.map<<' '<<s.difficulty<<' '<<s.wave<<' '<<s.score<<' '<<s.kills<<' '<<s.heads<<' '<<s.tier<<' '<<s.weapon<<' '<<s.skin<<' '<<s.elapsed<<' '<<s.health<<' '<<s.armor<<' '<<s.yaw<<' '<<s.pitch<<' '<<s.position.x<<' '<<s.position.y<<' '<<s.position.z<<'\n';
-    for(const auto& w:s.weapons)body<<w.mag<<' '<<w.reserve<<' '<<w.level<<' '<<netArmoryEncode(w.build)<<'\n';
+    for(int i=0;i<CHECKPOINT_WEAPONS;i++){const auto& w=s.weapons[i];body<<w.mag<<' '<<w.reserve<<' '<<w.level<<' '<<netArmoryEncode(w.build)<<'\n';}
     for(int g:s.gadgets)body<<g<<' ';body<<'\n';for(int c:s.charges)body<<c<<' ';body<<'\n';
     body<<s.balance.pressure<<' '<<s.balance.hpMul<<' '<<s.balance.damageMul<<' '<<s.balance.countMul<<' '<<s.balance.humans<<' '<<s.balance.bots<<' '<<s.balance.total<<' '<<s.balance.aliveCap<<'\n';
     body<<s.balance.result.seconds<<' '<<s.balance.result.damage<<' '<<s.balance.result.downs<<' '<<s.balance.result.budget<<' '<<s.balance.result.humans<<'\n';
@@ -41,7 +43,9 @@ bool runDecode(const std::string& text,SavedRun& out,std::string& why) {
     std::istringstream in(payload);SavedRun s;
     if(!(in>>s.mode>>s.map>>s.difficulty>>s.wave>>s.score>>s.kills>>s.heads>>s.tier>>s.weapon>>s.skin>>s.elapsed>>s.health>>s.armor>>s.yaw>>s.pitch>>s.position.x>>s.position.y>>s.position.z)){why="TRUNCATED CHECKPOINT";return false;}
     if((s.mode!=MODE_ZOMBIE&&s.mode!=MODE_SURVIVAL)||s.map<0||s.map>=mapDefCount()||s.difficulty<0||s.difficulty>=DIFF_COUNT||s.wave<1||s.wave>100000||s.score<0||s.score>1000000000||s.kills<0||s.heads<0||s.heads>s.kills||s.tier<0||s.tier>zbal::GUN_TIER_CAP||s.weapon<0||s.weapon>=WEAPON_COUNT||s.skin<0||s.skin>=SKIN_COUNT||!finite(s.elapsed,10000000)||s.elapsed<0||!finite(s.health)||s.health<=0||s.health>100||!finite(s.armor)||s.armor<0||s.armor>ARMOR_MAX||!finite(s.yaw)||!finite(s.pitch)||!finite(s.position.x)||!finite(s.position.y)||!finite(s.position.z)){why="CHECKPOINT VALUES OUT OF RANGE";return false;}
-    for(int i=0;i<WEAPON_COUNT;i++){auto& w=s.weapons[i];std::string token;if(!(in>>w.mag>>w.reserve>>w.level>>token)||w.mag<0||w.mag>10000||w.reserve<0||w.reserve>100000||w.level<0||w.level>UPG_MAX_LEVEL||!netArmoryDecode(token,w.build)||w.build.weapon!=i){why="INVALID SAVED WEAPON";return false;}}
+    if(isEvolutionWeapon(s.weapon)){why="EVOLUTION WEAPON IN PVE CHECKPOINT";return false;}
+    for(int i=0;i<WEAPON_COUNT;i++)s.weapons[i].build.weapon=i;
+    for(int i=0;i<CHECKPOINT_WEAPONS;i++){auto& w=s.weapons[i];std::string token;if(!(in>>w.mag>>w.reserve>>w.level>>token)||w.mag<0||w.mag>10000||w.reserve<0||w.reserve>100000||w.level<0||w.level>UPG_MAX_LEVEL||!netArmoryDecode(token,w.build)||w.build.weapon!=i){why="INVALID SAVED WEAPON";return false;}}
     bool kit[GT_COUNT]{};for(int& g:s.gadgets){if(!(in>>g)||g<0||g>=GT_COUNT||kit[g]||g==GT_DRONE||g==GT_SENTRY){why="INVALID GADGET KIT";return false;}kit[g]=true;}
     for(int& c:s.charges)if(!(in>>c)||c<0||c>100){why="INVALID GADGET COUNTS";return false;}
     if(!(in>>s.balance.pressure>>s.balance.hpMul>>s.balance.damageMul>>s.balance.countMul>>s.balance.humans>>s.balance.bots>>s.balance.total>>s.balance.aliveCap>>s.balance.result.seconds>>s.balance.result.damage>>s.balance.result.downs>>s.balance.result.budget>>s.balance.result.humans)){why="INVALID DIFFICULTY SNAPSHOT";return false;}

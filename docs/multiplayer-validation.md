@@ -21,7 +21,7 @@ folder during validation.
 
 ## Physical two-PC checklist
 
-Both PCs need the same protocol-35 build. Use a copy of the build on the second
+Both PCs need the same protocol-36 build. Use a copy of the build on the second
 PC; compare the engine SHA-256 hashes before testing. Automated loopback checks
 are separate from the following physical checks.
 

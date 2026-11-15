@@ -135,7 +135,9 @@ void Game::netPushLocal() {
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
         pose.camo=config.skin;
         pose.shot=std::max(0,hfx.stats.shotsFired);
-        pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
+        const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
+        const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
+        pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
@@ -601,13 +603,14 @@ void Game::drawNetPlayers() {
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
         if(shot) {
-            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40?SND_SMG:SND_RIFLE;
+            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38||p.weapon==W_MARSHAL?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER||p.weapon==W_COACH?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40||p.weapon==W_KESTREL?SND_SMG:SND_RIFLE;
+            const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:1.f;
             const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
             const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;
             if(p.weapon==W_RPG) {
                 audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f,cover);
                 audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f,cover);
-            } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:1.f,cover);
+            } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
         }
         if(suppressed)tmp.muzzleFlash=0;
         else if(shot)tmp.muzzleFlash=.075f;

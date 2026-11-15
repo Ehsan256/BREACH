@@ -1,4 +1,5 @@
 #pragma once
+#include "weapon_roster.h"
 #include "math.h"
 #include "weapon_logic.h"
 #include <array>
@@ -13,7 +14,7 @@ struct HuntAmmo {
     ReloadState reload;
 };
 struct HuntShooter {
-    std::array<HuntAmmo,20> ammo;
+    std::array<HuntAmmo,WEAPON_COUNT> ammo;
     int life=0,selected=0,shotSeq=0,weaponSeq=0,ammoSeq=0,seenAmmo=0;
     float fireAt=0,equipUntil=0,lastMove=0,moveBudget=.15f,airSince=-1,airBase=0;
     Vec3 accepted;
