@@ -1,5 +1,6 @@
 #include "level_kit.h"
 #include "level_audit.h"
+#include "vegetation.h"
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -33,7 +34,18 @@ void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
     for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
     auditLevelMeshes(mb,MAT_COUNT);
-    if(g_buildBallisticHook)g_buildBallisticHook(mb,MAT_COUNT);
+    vegetationPhysicsProxy(naturePhysics);
+    if(g_buildBallisticHook) {
+        // Only the CPU bullet world sees the retained primitive triangles. Never
+        // upload them into the visible world or its opaque shadow/depth streams.
+        auto& proxy=mb[MAT_WHITE];
+        const auto vertices=proxy.vertices.size(),indices=proxy.indices.size();
+        proxy.vertices.insert(proxy.vertices.end(),naturePhysics.vertices.begin(),naturePhysics.vertices.end());
+        for(auto index:naturePhysics.indices)proxy.indices.push_back(static_cast<uint32_t>(vertices)+index);
+        try {g_buildBallisticHook(mb,MAT_COUNT);}
+        catch(...) {proxy.vertices.resize(vertices);proxy.indices.resize(indices);throw;}
+        proxy.vertices.resize(vertices);proxy.indices.resize(indices);
+    }
     levelBakeAO(mb, col);          // then a split + AO-shaded copy for the depth pre-pass and colour pass (g_levelChunks)
     levelBuildChunks(mb);
     logLine("bake: ao %.0f ms (verts %zu -> %zu), chunks %zu in %.0f ms", g_bakeAoMs, g_bakeAoVertsBefore, g_bakeAoVertsAfter, g_levelChunks.size(), g_bakeChunkMs);

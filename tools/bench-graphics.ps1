@@ -3,6 +3,7 @@ param(
     [string]$OutDir,
     [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Low','Medium','High','Ultra'),
     [ValidateRange(1,10)][int]$Runs=1,
+    [ValidateRange(0,255)][int[]]$Maps=@(0,1,2,3,4),
     [string]$ExtraEnvironment=''
 )
 # Serial, isolated 1080p runs. Never run alongside captures or compilation when collecting results.
@@ -22,7 +23,8 @@ try {
     foreach($tier in $Tiers){
         for($run=1;$run -le $Runs;$run++){
             $q,$scale=$tierArgs[$tier]
-            $arguments="--bench 0,1,2,3,4 --weapon 0 --operator 0 --quality $q --scale $scale --mute"
+            $mapList=$Maps -join ','
+            $arguments="--bench $mapList --weapon 0 --operator 0 --quality $q --scale $scale --mute"
             $startedUtc=[datetime]::UtcNow.ToString('o')
             $otherInstances=@(Get-Process Breach -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
             $config=Join-Path $buildRoot 'breach.cfg'
@@ -38,7 +40,7 @@ try {
             # ReadAllLines returns plain strings; Get-Content adds provider properties that
             # Windows PowerShell 5 otherwise serializes into each JSON result.
             $lines=@([IO.File]::ReadAllLines($log) | Where-Object {$_ -match '^bench: map='})
-            if($exitCode -ne 0 -or $lines.Count -ne 5 -or !(Select-String -LiteralPath $log -SimpleMatch 'bench: done')){throw "$tier run $run failed: exit $exitCode, $($lines.Count)/5 maps"}
+            if($exitCode -ne 0 -or $lines.Count -ne $Maps.Count -or !(Select-String -LiteralPath $log -SimpleMatch 'bench: done')){throw "$tier run $run failed: exit $exitCode, $($lines.Count)/$($Maps.Count) maps"}
             [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;Resolution='1920x1080';Arguments=$arguments;Environment=$environment;EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Assets=$assets;Results=$lines} |
                 ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir "$stem.json") -Encoding UTF8
             $lines | Write-Output

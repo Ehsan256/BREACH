@@ -263,3 +263,42 @@ plus a separately labelled 72 MiB legacy-material estimate, not total VRAM.
 The full Desert art gate remains open: native vegetation/rock silhouettes,
 projection seams, water, patterned shadow edges and weather still need their
 planned passes. [Visual review](images/graphics/phase1/review.md).
+
+## Graphics overhaul - Desert vegetation foundation (2026-11-16)
+
+All 47 suites pass, including eight new vegetation checks for culling, shared
+alpha source, deterministic queues, original RNG/triangle preservation, collider
+flags/materials, sampled bullet hits, proxy exclusion and map-switch cleanup.
+The stripped frozen validation copy and benchmark binary have identical mapped
+runtime sections/ABI fields: [validation](images/graphics/vegetation/validation.txt).
+
+The final 20-row full sweep is retained: [report](images/graphics/vegetation/report.md),
+[CSV](images/graphics/vegetation/benchmarks.csv). MEDIUM across maps 0-4 is
+**62-76 FPS**. Desert is **16.18 ms wall / 13.25 ms GPU / 4.42 ms world**, with
+p95/p99 **18.49 / 19.15 ms**. Its GPU delta against the material foundation is
+**+2.77 ms**, consuming most remaining MEDIUM headroom. The average 60 FPS target
+passes, but percentile smoothness and the full slice performance gate remain
+open. HIGH Desert is **15.64 ms GPU / 54 FPS**; ULTRA **17.54 ms / 49 FPS**;
+LOW **7.26 ms / 102 FPS**. No midrange discrete GPU result is inferred from the iGPU.
+
+The first renderer trial fell to 37 FPS. Buffer-store renaming and caching
+Windows CRT environment lookups outside the placement loop removed a large CPU
+stall. Narrow pre-clump trials reached 72-74 FPS; the final denser full sweep above
+is the conservative accepted reference, not a substituted favorable rerun.
+GPU timings vary across unrelated passes too, so subsequent work must compare
+all passes and recover budget before adding effects. Sky/cloud and weather cost
+are immediate optimization candidates.
+
+MEDIUM uses 630 placements / 13 cells / 14 mesh variants / six atlases; LOW uses
+nine variants / four atlases and no grass. Material payload residency is about
+40.7 MiB plus the separately labelled 72 MiB legacy estimate, not driver VRAM.
+All 61 prepared model files decode; eight rock shapes are prepared but unplaced.
+The native audit remains 783 slots, with a separate 16-binding instance audit.
+
+There are 48 logged/hashed images covering scene, distances, all tiers, wind and
+resource/draw fallbacks: [review](images/graphics/vegetation/review.md). The tent
+camera now clears an existing canopy post; fresh updated-main references are
+included for that changed pose. The complete Desert slice, species/impostors,
+shared weather wind, terrain/rock geometry, sky/IBL, water and remaining phases
+are still open. Sky/IBL and weather optimization follow this foundation before
+further terrain/rendering cost, consistent with the early sky/IBL delivery priority.

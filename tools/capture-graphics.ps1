@@ -4,6 +4,7 @@ param(
     [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
     [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
     [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720',
+    [ValidateRange(2,600)][int]$Frames=90,
     [string]$ExtraEnvironment=''
 )
 # Fixed-pose screenshot harness for the graphics overhaul (Phase 0 baseline and per-phase A/B).
@@ -36,11 +37,15 @@ $poses['d2-spawnview']  =@{Map=2;PlayerView=$true}                              
 $poses['d2-oasis']      =@{Map=2;Eye=@(16.0,5.0,16.0);Focus=@(24.0,2.5,24.0)}                               # palms, pond, bushes
 $poses['d2-rocks']      =@{Map=2;Eye=@(-24.0,2.2,-23.0);Focus=@(-30.0,1.2,-31.0)}                           # rock plateau + ramp + shrub
 $poses['d2-market']     =@{Map=2;Eye=@(2.0,2.0,-15.0);Focus=@(-2.0,1.0,-22.0)}                              # stalls (wood + sand awnings)
-$poses['d2-tents']      =@{Map=2;Eye=@(12.0,2.5,-10.0);Focus=@(23.0,1.5,-20.0)}                             # tents, camo net, sandbag ring
+$poses['d2-tents']      =@{Map=2;Eye=@(13.0,2.5,-10.0);Focus=@(23.0,1.5,-20.0)}                             # clear of the existing canopy post at 12,-10.5
 $poses['d2-fort']       =@{Map=2;Eye=@(-4.0,3.0,0.0);Focus=@(-20.0,4.0,-13.0)}                               # fort house
 $poses['d2-overview']   =@{Map=2;Eye=@(0.0,52.0,-60.0);Focus=@(0.0,2.0,5.0)}                                 # wide outdoor
 $poses['d2-enemy']      =@{Map=2;PlayerView=$true;ExtraArguments='--face 0'}                                  # existing passive close-up lineup
 $poses['d2-explosion']  =@{Map=2;Eye=@(0.0,3.0,13.0);Focus=@(0.0,0.0,3.0);Environment='MW4_FXTEST=explode;MW4_FXAT=0'} # six frames after detonation
+$poses['d2-plants-close']=@{Map=2;Eye=@(18.0,1.3,23.3);Focus=@(18.0,0.7,25.0);Environment='MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-palms-close'] =@{Map=2;Eye=@(17.5,8.0,20.0);Focus=@(19.0,8.0,21.0);Environment='MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-plants-mid']  =@{Map=2;Eye=@(16.0,5.0,16.0);Focus=@(24.0,2.5,24.0);Environment='MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-plants-far']  =@{Map=2;Eye=@(-16.0,20.0,-16.0);Focus=@(24.0,4.0,24.0);Environment='MW4_DBG=112;MW4_WEATHER=0'}
 # spawn-relative poses for maps 0-4: the script probes the [load] spawn once per map
 foreach($m in 0..4){
     $poses["m$m-spawnview"]=@{Map=$m;PlayerView=$true}
@@ -94,7 +99,7 @@ try {
                 $aim=Get-GraphicsAim $pose.Eye $pose.Focus
                 $freecamArg=[string]::Format([Globalization.CultureInfo]::InvariantCulture,'--freecam {0},{1},{2},{3}',$pose.Eye[0],$pose.Eye[1],$pose.Eye[2],$aim)
             }
-            $arguments="--demo --static --noai --weapon 0 --operator 0 --map $map --quality $q --scale $scale --frames 90 $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
+            $arguments="--demo --static --noai --weapon 0 --operator 0 --map $map --quality $q --scale $scale --frames $Frames $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
             $settings="MW4_RES=$resolution"
             if($ExtraEnvironment){$settings+=';'+$ExtraEnvironment}
             if($pose.Environment){$settings+=';'+$pose.Environment}

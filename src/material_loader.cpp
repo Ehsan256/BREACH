@@ -161,7 +161,7 @@ Shader& physicalSceneShader(int variant) {
 void releasePhysicalSceneShaders() {for(int i=0;i<2;i++){physicalVariants[i].destroy();physicalPrepared[i]=false;}}
 
 bool loadScannedMaterial(int id,int quality,MatMaps& out) {
-    if(id<MAT_DESERT_SAND||id>=MAT_COUNT||!glGenTextures)return false;
+    if(id<MAT_DESERT_SAND||id>=MAT_COUNT||!glGenVertexArrays)return false;
     const auto& desc=materialDesc(id);const std::string base=std::string("pbr/")+desc.name+"/";
     // A bounded residency policy. These are texture payload bytes, not a driver VRAM query.
     static const long long budgets[]={96ll<<20,192ll<<20,384ll<<20,512ll<<20};
@@ -186,6 +186,7 @@ bool loadScannedMaterial(int id,int quality,MatMaps& out) {
 }
 
 bool loadFoliageMaps(const std::string& atlas,int quality,MatMaps& out) {
+    if(!glGenVertexArrays)return false;
     if(atlas.empty()||atlas.find_first_of("/\\:")!=std::string::npos||atlas.find("..")!=std::string::npos)return false;
     const std::string base="foliage/"+atlas+"/";
     int mip=quality<=0?1:0;size_t allocated=0;bool ignored=false,normalRG=false;

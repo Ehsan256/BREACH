@@ -28,7 +28,7 @@
   ],
   "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
   "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-  "sha256": "3502c51cf9722b60faf4d137a1860fc291ec20e00aa14da4a4cf70c2ffedf20e",
+  "sha256": "ab7f10e97e3e561b7fc949deae2105916c1f3bca6928f4ff4bacf3381850661a",
   "name": "grass_bermuda_01_small_c",
   "file": "models/plants/grass_bermuda_01_small_c.bmesh",
   "source_url": "https://polyhaven.com/a/grass_bermuda_01",

@@ -144,6 +144,11 @@ def convert(path,slug,maximum):
         node=gltf.data['nodes'][index];matrix=parent@node_matrix(node)
         if 'mesh' in node:
             mesh=gltf.data['meshes'][node['mesh']];parts=[part(gltf,p,matrix) for p in mesh['primitives']]
+            # Poly Haven's glTF bundle references RGB JPEGs and can omit alphaMode.
+            # Our matching foliage atlas restores the separately supplied Alpha
+            # image. Its leaf/sprig meshes must therefore opt into cutout/two-sided
+            # rendering even when the source JPEG material was tagged OPAQUE.
+            for surface in parts:surface['flags']|=3
             count=sum(len(p['triangles']) for p in parts)
             name=node.get('name',slug+'_'+str(index))
             if count>maximum:print(f'Skipped {name}: {count} triangles exceeds {maximum}',flush=True)
@@ -168,4 +173,8 @@ if __name__=='__main__':
     by_name={item['name']:item for item in prior if item['atlas'].split('/')[-1] not in args.assets}
     by_name.update({item['name']:item for item in records})
     manifest.write_text(json.dumps({'format':'BMESH001','version':1,'models':list(by_name.values())},indent=2)+'\n')
-    (folder/'LICENSES.txt').write_text('Imported plant models: Poly Haven / CC0 1.0 Universal.\nhttps://polyhaven.com/license\nPowered by Poly Haven. Artist credits and source URLs: manifest.json.\nAtlas provenance: assets/foliage/*/sources.json and LICENSES.txt.\nConverted/centered with tools/convert-static-model.py. LODs thin whole connected sprigs and preserve silhouette extrema; vertex wind weights are derived from height.\n')
+    licenses=folder/'LICENSES.txt'
+    text=licenses.read_text(encoding='utf-8') if licenses.exists() else ''
+    if 'Poly Haven' not in text:
+        text+='Imported plant models: Poly Haven / CC0 1.0 Universal.\nhttps://polyhaven.com/license\nPowered by Poly Haven. Artist credits and source URLs: manifest.json.\nAtlas provenance: assets/foliage/*/sources.json and LICENSES.txt.\nConverted/centered with tools/convert-static-model.py. LODs thin whole connected sprigs and preserve silhouette extrema; vertex wind weights are derived from height.\n'
+        licenses.write_text(text,encoding='utf-8')

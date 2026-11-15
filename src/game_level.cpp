@@ -1,6 +1,7 @@
 #include "game.h"
 #include "material_loader.h"
 #include "depth_mesh.h"
+#include "vegetation.h"
 #include "face_atlas.h"
 #include "models.h"
 #include "mapdef.h"
@@ -56,8 +57,13 @@ void Game::buildLevel() {
     g_buildBallisticHook=[this,&pendingBallistics](const MeshBuilder* meshes,int count){
         buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
     };
-    DepthMeshCapture captureWorldPositions;
-    md.build(*this);
+    vegetationBeginMap(mapIndex==MAP_DESERT&&!getenv("MW4_MATERIALCHECK"));
+    {
+        DepthMeshCapture captureWorldPositions;
+        md.build(*this);
+        structureBuild();
+    }
+    vegetationPrepare(gfxQuality);
     if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
         if(!levelMeshes[id].indexCount)matMaps[id].destroy();
         else if(!matMaps[id].physical&&!loadScannedMaterial(id,gfxQuality,matMaps[id]))
@@ -66,7 +72,6 @@ void Game::buildLevel() {
     if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++)if(levelMeshes[id].indexCount) {
         physicalSceneShader(0);physicalSceneShader(1);break;
     }
-    structureBuild();
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
     buildNavGrid();
