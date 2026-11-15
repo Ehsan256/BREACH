@@ -64,9 +64,10 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
+- [Pool Day - Classic](docs/pool-day-map.md): optional import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. Install the third-party assets locally using the included importer; they are not distributed in this repository.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need protocol **32**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **37**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)

@@ -19,6 +19,7 @@
 #include "game.h"
 #undef private
 #include "mapdef.h"
+#include "level_pool.h"
 #include "settings.h"
 
 static Vec3 ladFwd(int d) { return d == 0 ? Vec3(1, 0, 0) : d == 1 ? Vec3(-1, 0, 0) : d == 2 ? Vec3(0, 0, 1) : Vec3(0, 0, -1); }
@@ -26,6 +27,7 @@ static Vec3 ladFwd(int d) { return d == 0 ? Vec3(1, 0, 0) : d == 1 ? Vec3(-1, 0,
 int runLadderChecks(Game& g) {
     int fails = 0, total = 0;
     for (int m = 0; m < mapDefCount(); m++) {
+        if(m==poolMapId()&&!poolAssetsAvailable())continue;
         g.mapIndex = m; g.buildLevel();
         int bad = 0, n = (int)g.trav.ladders.size();
         for (int i = 0; i < n; i++) {

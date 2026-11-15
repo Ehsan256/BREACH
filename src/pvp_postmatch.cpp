@@ -76,7 +76,7 @@ void Game::pvpPostAction(int action,int value) {
 bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
     if(!available(map,mode,mapIndex))return false;
     pvpStop();
-    net.applyPvpRematch(map,roster);
+    if(!net.applyPvpRematch(map,roster))return false;
     if(!net.active())for(const auto& row:roster)if(row.id==pvpLocalId())net.setPreferredTeam(row.team);
     pvpSel=mode;mapIndex=(MapId)map;gameMode=MODE_PRACTICE;hostilesEnabled=false;
     if(hwnd)showLoading(mapDisplayName(map));

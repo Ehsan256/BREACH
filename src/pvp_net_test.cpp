@@ -76,15 +76,18 @@ int runPvpNetTests(Game&) {
     check("both clients enter the shared PvP match without local spawn authority",c.pvpOn()&&a.pvpOn()&&c.pvpm.mode==PVP_TDM&&a.pvpm.mode==PVP_TDM);
     check("initial spawn assignments are consumed while alive",!c.pvpGrant&&!a.pvpGrant&&c.state==ST_PLAY&&a.state==ST_PLAY);
     Vec3 firingPosition;bool lane=false;
-    for(int z=-36;z<=36&&!lane;z+=4)for(int x=-36;x<=36&&!lane;x+=4) {
-        Vec3 p(float(x),0,float(z)),target=p+Vec3(0,0,-5),friendPos=p+Vec3(5,0,0);
+    for(float z=std::ceil(map->bounds.minZ+1.2f);z<=map->bounds.maxZ-1.2f&&!lane;z+=2)
+        for(float x=std::ceil(map->bounds.minX+1.2f);x<=map->bounds.maxX-1.2f&&!lane;x+=2) {
+        Vec3 p(x,0,z),target=p+Vec3(0,0,-5),friendPos=p+Vec3(5,0,0);
         auto inside=[&](const Vec3& v){return v.x>=h.bounds.minX+1.2f&&v.x<=h.bounds.maxX-1.2f&&v.z>=h.bounds.minZ+1.2f&&v.z<=h.bounds.maxZ-1.2f;};
         if(!inside(p)||!inside(target)||!inside(friendPos))continue;
-        if(dust2Active()) {
-            std::vector<float> floors;dust2Floors(p.x,p.z,floors);if(floors.empty())continue;
-            p.y=floors.front();target.y=h.groundHeightAt(target.x,target.z,.4f,p.y,0);friendPos.y=h.groundHeightAt(friendPos.x,friendPos.z,.4f,p.y,0);
+        std::vector<float> floors;
+        if(dust2Active())dust2Floors(p.x,p.z,floors);
+        else floors.push_back(h.groundHeightAt(p.x,p.z,.4f,0,0));
+        for(float floor:floors) {
+            p.y=floor;target.y=h.groundHeightAt(target.x,target.z,.4f,p.y,0);friendPos.y=h.groundHeightAt(friendPos.x,friendPos.z,.4f,p.y,0);
             if(std::fabs(p.y-target.y)>.05f||std::fabs(p.y-friendPos.y)>.05f)continue;
-        }
+            if(h.trav.waterAt(p)||h.trav.waterAt(target)||h.trav.waterAt(friendPos))continue;
         bool aimClear=true;
         for(float height:{1.15f,1.72f}) {
             const Vec3 delta=target+Vec3(0,height,0)-(p+Vec3(0,1.66f,0));float hit=0;Vec3 normal;
@@ -93,9 +96,12 @@ int runPvpNetTests(Game&) {
         if(aimClear&&!h.circleBlocked(p.x,p.z,p.y,.4f,1.9f,0)&&!h.circleBlocked(target.x,target.z,target.y,.4f,1.9f,0)&&
            !h.circleBlocked(friendPos.x,friendPos.z,friendPos.y,.4f,1.9f,0)&&h.lineOfSight(p+Vec3(0,1.6f,0),target+Vec3(0,1.6f,0))&&
            h.lineOfSight(p+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))&&
-           h.lineOfSight(target+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))){firingPosition=p;lane=true;}
+           h.lineOfSight(target+Vec3(0,1.6f,0),friendPos+Vec3(0,1.6f,0))){firingPosition=p;lane=true;break;}
+        }
     }
     check("fixture locates an unobstructed firing lane in the real map",lane);
+    if(!lane){cleanup();return failed;}
+    logLine("[pvpnettest] arena=%s lane=%.3f,%.3f,%.3f",map->key,firingPosition.x,firingPosition.y,firingPosition.z);
     auto lineUp=[&](){
         h.player.pos=firingPosition;c.player.pos=firingPosition+Vec3(0,0,-5);a.player.pos=firingPosition+Vec3(5,0,0);
         h.player.yaw=0;c.player.yaw=PI;a.player.yaw=PI*.5f;
