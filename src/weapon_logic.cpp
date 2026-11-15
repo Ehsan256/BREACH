@@ -24,6 +24,12 @@ const ReloadProfile PROF_SPECTRE = {0.18f, 0.30f, 0.30f, 0.22f, 0.32f, false, 0.
 const ReloadProfile PROF_BASTION = {0.26f, 0.28f, 0.26f, 0.10f, 0.10f, true, 0.20f, 0.62f, 0.65f, false, 0};
 const ReloadProfile PROF_THUNDER = {0.26f, 0.30f, 0.28f, 0.16f, 0.42f, false, 0.22f, 0.62f, 0.50f, false, 0};
 const ReloadProfile PROF_SANDSTORM = {0.24f, 0.30f, 0.26f, 0.20f, 0.48f, false, 0.22f, 0.62f, 0.50f, false, 0};
+const ReloadProfile PROF_KESTREL = {0.18f,0.28f,0.31f,0.23f,0.22f,false,0.20f,0.56f,0.48f,false,0};
+const ReloadProfile PROF_TRIDENT = {0.25f,0.28f,0.25f,0.22f,0.30f,false,0.18f,0.58f,0.55f,false,0};
+const ReloadProfile PROF_ATLAS = {0.24f,0.30f,0.28f,0.18f,0.38f,false,0.20f,0.60f,0.55f,false,0};
+const ReloadProfile PROF_FRONTIER = {0,0,0,0,0.32f,false,0,0,0.55f,false,1,true};
+const ReloadProfile PROF_COACH = {0.24f,0.34f,0.25f,0.08f,0.09f,true,0,0.55f,0.55f,true,1};
+const ReloadProfile PROF_MARSHAL = {0.22f,0.30f,0.28f,0.10f,0.10f,true,0,0.54f,0.60f,true,1};
 const float SHELL_TIME = 0.5f, SHELL_OPEN = 0.30f, SHELL_RET = 0.25f;
 
 void computeDurations(ReloadState& r, int wi, int capacity, float scale, float chargeScale,
@@ -31,7 +37,7 @@ void computeDurations(ReloadState& r, int wi, int capacity, float scale, float c
     const ReloadProfile& p = reloadProfile(wi);
     const float T = WEAPONS[wi].reloadTime * scale;
     r.capacity = capacity;
-    r.shellTime = SHELL_TIME * scale;
+    r.shellTime = (wi==W_FRONTIER?.55f:SHELL_TIME) * scale;
     for (int i = 0; i < RP_COUNT; i++) r.dur[i] = 0;
     if (p.shell) {
         r.shellN = std::max(1, std::min(r.capacity - mag, reserve));
@@ -150,6 +156,12 @@ const ReloadProfile& reloadProfile(int wi) {
         case W_BASTION: return PROF_BASTION;
         case W_THUNDER: return PROF_THUNDER;
         case W_SANDSTORM: return PROF_SANDSTORM;
+        case W_KESTREL: return PROF_KESTREL;
+        case W_TRIDENT: return PROF_TRIDENT;
+        case W_ATLAS: return PROF_ATLAS;
+        case W_FRONTIER: return PROF_FRONTIER;
+        case W_COACH: return PROF_COACH;
+        case W_MARSHAL: return PROF_MARSHAL;
         default: return PROF_M4;
     }
 }
@@ -165,6 +177,7 @@ int reloadStart(WeaponState& w, int wi) {
     const WeaponDef& d = WEAPONS[wi];
     if ((d.kind != 0 && d.kind != 2) || d.magSize <= 0) return 0;
     if (w.reloading || w.mag >= weaponMagSize(w, wi) || w.reserve <= 0) return 0;
+    weaponBurstCancel(w);
     w.rl = ReloadState();
     w.rl.empty = (w.mag <= 0);
     const float buildScale = armoryWeaponDef(w, wi).reloadTime / d.reloadTime;
@@ -196,9 +209,20 @@ int reloadAdvance(WeaponState& w, int wi, float dt) {
 }
 
 bool reloadCancel(WeaponState& w) {
+    weaponBurstCancel(w);
     bool was = w.reloading || w.rl.phase != RP_NONE;
     clearRl(w);
     return was;
+}
+
+void weaponBurstCancel(WeaponState& w) { w.burstLeft=0; }
+float weaponShotCooldown(WeaponState& w,int wi,float rpm) {
+    const float interval=60.f/std::max(1.f,rpm);
+    if(wi!=W_TRIDENT){w.burstLeft=0;return interval;}
+    if(w.burstLeft<=0)w.burstLeft=3;
+    --w.burstLeft;
+    if(w.mag<=0)w.burstLeft=0;
+    return w.burstLeft>0?interval:std::max(interval,.24f);
 }
 
 void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
@@ -239,6 +263,8 @@ float sprintFireDelay(int weaponIdx) {
         case 7: return 0.08f;     // MP7 (SMG)
         case 8: return 0.12f;     // AK (rifle)
         case W_SPECTRE: return 0.10f; case W_BASTION: return 0.24f; case W_THUNDER: return 0.16f; case W_SANDSTORM: return 0.32f;
+        case W_KESTREL: return .075f; case W_TRIDENT: return .11f; case W_ATLAS: return .16f;
+        case W_FRONTIER: return .14f; case W_COACH: return .12f; case W_MARSHAL: return .08f;
         case 9: return 0.10f;     // deagle
         default: return 0.0f;
     }
@@ -321,6 +347,12 @@ BloomRow bloomRow(int w) {
         case W_BASTION: return {0.28f, 1.90f, 1.0f};
         case W_THUNDER: return {0.65f, 1.60f, 1.2f};
         case W_SANDSTORM: return {1.50f, 2.80f, 1.0f};
+        case W_KESTREL: return {.24f,1.65f,1.8f};
+        case W_TRIDENT: return {.13f,.85f,1.9f};
+        case W_ATLAS: return {.40f,1.65f,1.25f};
+        case W_FRONTIER: return {.65f,1.3f,1.8f};
+        case W_COACH: return {.80f,1.6f,1.8f};
+        case W_MARSHAL: return {.65f,1.7f,2.2f};
         case 9: return {0.70f, 1.80f, 1.5f};      // Deagle
         default: return {0, 0, 1.0f};
     }
@@ -338,6 +370,8 @@ float weaponAdsSettleTime(int w) {
     switch (w) {
         case 1: return 0.18f; case 2: return 0.28f; case 3: return 0.28f; case 5: return 0.26f;
         case W_SPECTRE: return 0.20f; case W_BASTION: return 0.32f; case W_THUNDER: return 0.25f; case W_SANDSTORM: return 0.35f;
+        case W_KESTREL: return .16f; case W_TRIDENT: return .21f; case W_ATLAS: return .27f;
+        case W_FRONTIER: return .23f; case W_COACH: return .22f; case W_MARSHAL: return .17f;
         case 6: return 0.30f; case 7: return 0.17f; case 9: return 0.14f; default: return 0.22f;
     }
 }
@@ -397,7 +431,7 @@ bool smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b) {
 int weaponCrosshairStyle(int w) {
     if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
-        case 2: case 7: return 2;      // M134 / MP7: dynamic spread ring
+        case 2: case 7: case W_KESTREL: case W_COACH: return 2;      // SMGs / shotguns: dynamic spread ring
         case 3: return 1;              // sniper: fixed dot
         case 5: return 2;              // shotgun: ring that shows the pellet cone
         case 6: return 3;              // launcher: T-shape, nothing covers the target
@@ -475,6 +509,12 @@ EjectProfile weaponEjectProfile(int w) {
         case W_BASTION: return {EJ_ON_FIRE, 3.2f, 1.2f, 0.0f, 8.0f};
         case W_THUNDER: return {EJ_ON_FIRE, 2.8f, 2.2f, 0.0f, 8.0f};
         case W_SANDSTORM: return {EJ_ON_FIRE, 3.5f, 2.4f, 0.0f, 7.0f};
+        case W_KESTREL: return {EJ_ON_FIRE,2.7f,1.5f,.3f,13.f};
+        case W_TRIDENT: return {EJ_ON_FIRE,2.6f,1.2f,-.2f,10.f};
+        case W_ATLAS: return {EJ_ON_FIRE,3.4f,2.1f,.1f,8.f};
+        case W_FRONTIER: return {EJ_ON_CYCLE,2.1f,2.8f,-.2f,9.f};
+        case W_COACH: return {EJ_ON_OPEN,.9f,1.1f,.2f,5.f};
+        case W_MARSHAL: return {EJ_ON_OPEN,.6f,.6f,.1f,8.f};
         case 9: return {EJ_ON_FIRE, 3.4f, 2.6f, 0.0f, 12.0f};
         default: return {EJ_NONE, 0, 0, 0, 0};
     }

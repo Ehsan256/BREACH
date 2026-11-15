@@ -1,12 +1,15 @@
 #include "game.h"
 #include "weapon_handling.h"
 #include "models.h"
+#include "models_evolution.h"
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
 void logLine(const char*,...);
 void buildM134Glass(MeshBuilder&);
+// Diagnostic readback shares the production sleeve builder and skinning.
+void buildPosedViewSleeve(MeshBuilder&,int,const Mat4&);
 
 int runHandsTests(Game& g) {
     int passed=0,failed=0;
@@ -226,6 +229,68 @@ int runHandsTests(Game& g) {
         bolts&=length(modeled-handlingBoltPoint(w,back,turn))<.0001f;
     }
     check("M24 and Kar98 hand targets follow their distinct rendered bolt knobs",bolts);
+    // Test the production mechanical assemblies, not separate debug markers.
+    // Every firearm has a clear optical lane just above its front blade.
+    for(int weapon=W_KESTREL;weapon<=W_MARSHAL;weapon++) {
+        MeshBuilder model[VMM_COUNT];buildEvolutionComplete(weapon,model);
+        const auto& profile=weaponHandling(weapon);const auto& tune=profile.tune;
+        const float height[]={.105f,.132f,.108f,.068f,.059f,.086f};
+        Vec3 eye=-tune.ads/tune.scale;eye.y+=.003f;bool clear=true;
+        for(const auto& mesh:model)for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+            const Vec3 a=mesh.vertices[mesh.indices[i]].pos,b=mesh.vertices[mesh.indices[i+1]].pos,c=mesh.vertices[mesh.indices[i+2]].pos;
+            const Vec3 dir(0,0,-1),e1=b-a,e2=c-a,p=cross(dir,e2);float det=dot(e1,p);
+            if(std::fabs(det)<1.e-9f)continue;const Vec3 from=eye-a;float inv=1/det,u=dot(from,p)*inv;if(u<0||u>1)continue;
+            const Vec3 q=cross(from,e1);float v=dot(dir,q)*inv;if(v<0||u+v>1)continue;
+            float distance=dot(e2,q)*inv;if(distance>0&&distance<2)clear=false;
+        }
+        char label[160];std::snprintf(label,sizeof label,"%s: modeled iron sights have clear aiming lane and centered ADS axis",WEAPONS[weapon].name);
+        check(label,clear&&std::fabs(tune.ads.y+height[weapon-W_KESTREL]*tune.scale)<.0001f);
+    }
+    bool leverContacts=true,remoteActions=true;
+    setup(W_FRONTIER);
+    for(float progress:{.12f,.3f,.42f,.62f,.8f}) {
+        g.weapons[W_FRONTIER].cooldown=(1-progress)*60.f/WEAPONS[W_FRONTIER].rpm;tick();
+        const auto& p=weaponHandling(W_FRONTIER);const auto sample=handlingSample(g.vm.handling);
+        Vec3 contact=sample.wrist[0].transformPoint({0,HAND_BAR_Y,p.primary.s.radius});
+        Vec3 expected=g.vm.model.transformPoint(handlingActionTransform(W_FRONTIER,0,0,g.vm.boltRot,0).transformPoint(p.primary.H));
+        leverContacts&=length(contact-expected)<.001f&&validPose(sample);
+        WeaponPresentation state;state.flags=WP_FIRE;state.actionU=(int)(progress*1000);
+        WorldWeaponPose remote=worldWeaponPose(W_FRONTIER,state);
+        Vec3 remoteContact=handlingRigidInverse(remote.gun).transformPoint(remote.right);
+        remoteActions&=length(remoteContact-handlingActionTransform(W_FRONTIER,0,0,g.vm.boltRot,0).transformPoint(p.primary.H))<.001f;
+    }
+    check("Frontier firing glove rides the lever through the complete cycle",leverContacts);
+    check("remote Frontier lever and firing hand use the replicated action clock",remoteActions);
+    check("Frontier lever opens down and forward away from its receiver",handlingActionTransform(W_FRONTIER,0,0,1,0).transformPoint({0,-.12f,-.40f}).y<-.17f);
+    const Vec3 closedCoach=weaponHandling(W_COACH).geometry.muzzle;
+    const Vec3 openCoach=handlingActionTransform(W_COACH,0,0,1,0).transformPoint(closedCoach);
+    check("Coach opens its actual barrel assembly downwards around the breech hinge",openCoach.y<closedCoach.y-.25f&&openCoach.z>closedCoach.z+.10f);
+    const Vec3 cylinder(0,.009f,-.295f);
+    const Vec3 swung=handlingActionTransform(W_MARSHAL,0,0,1,0).transformPoint(cylinder);
+    check("Marshal cylinder clears the frame to the left for its speedloader",swung.x<-.06f&&std::fabs(swung.z-cylinder.z)<.001f);
+    bool burstBolt=true;
+    for(int remaining:{2,1,0}) {
+        setup(W_TRIDENT);auto& w=g.weapons[W_TRIDENT];w.burstLeft=remaining;
+        const float cooldown=remaining?60.f/WEAPONS[W_TRIDENT].rpm:.24f;
+        w.cooldown=cooldown-.020f;tick();burstBolt&=g.vm.slideBack>.045f;
+        if(!remaining){w.cooldown=cooldown-.090f;tick();burstBolt&=std::fabs(g.vm.slideBack)<.001f;}
+    }
+    check("Trident bolt cycles immediately on all three rounds and settles during burst recovery",burstBolt);
+    for(int weapon:{(int)W_FRONTIER,(int)W_COACH}) {
+        setup(weapon);g.adsT=1;g.aiming=true;for(int n=0;n<30;n++)tick();
+        bool clear=true;const auto sample=handlingSample(g.vm.handling);
+        for(int side=0;side<2;side++) {
+            MeshBuilder sleeve;buildPosedViewSleeve(sleeve,side,sample.wrist[side]);
+            for(float offset:{-.004f,0.f,.004f})for(size_t i=0;i+2<sleeve.indices.size();i+=3) {
+                const Vec3 a=sleeve.vertices[sleeve.indices[i]].pos,b=sleeve.vertices[sleeve.indices[i+1]].pos,c=sleeve.vertices[sleeve.indices[i+2]].pos;
+                const Vec3 origin(offset,0,0),dir(0,0,-1),e1=b-a,e2=c-a,p=cross(dir,e2);float det=dot(e1,p);
+                if(std::fabs(det)<1.e-9f)continue;const Vec3 from=origin-a;float inv=1/det,u=dot(from,p)*inv;if(u<0||u>1)continue;
+                const Vec3 q=cross(from,e1);float v=dot(dir,q)*inv;if(v<0||u+v>1)continue;
+                float distance=dot(e2,q)*inv;if(distance>0&&distance<2)clear=false;
+            }
+        }
+        char label[150];std::snprintf(label,sizeof label,"%s: actual skinned sleeves leave the ADS aiming lane clear",WEAPONS[weapon].name);check(label,clear);
+    }
     setup(0);for(int n=0;n<30;n++)tick();Mat4 old=g.vm.model;g.switchWeapon(1);
     check("switch preserves the outgoing gun and hand pose before incoming draw",g.vm.handling.holster&&g.vm.handling.holsterWeapon==0&&length(g.vm.handling.holsterGun.transformPoint({})-old.transformPoint({}))<.001f&&g.curWeapon==1);
     for(int n=0;n<60;n++){g.weapons[1].switchTimer=std::max(0.f,g.weapons[1].switchTimer-1.f/120);tick();}

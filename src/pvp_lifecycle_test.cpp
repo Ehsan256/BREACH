@@ -101,6 +101,28 @@ int runPvpLifecycleTests(Game& game) {
     c.net.evPvp={pvpEncodeState(older),"PH 73 "+std::to_string(remote)+" 1 99 0 0 0 0"};c.pvpUpdate(0);
     check("old snapshot and old-life death vitals cannot kill the respawned remote actor",peer&&peer->alive&&peer->health==100&&peer->pvpLife==2&&c.pvpSeenSnapshot==4);
 
+    // The host can publish the assigned new-life body before its owner sends
+    // a new movement sequence. A nearby spawn must snap even when neither the
+    // distance nor the alive bit would trigger the generic teleport detector.
+    if(peer) {
+        const NetPlayer saved=*peer;
+        auto pose=[&](int sequence,int life,float x){
+            std::ostringstream line;line<<"P "<<remote<<" 0 "<<x<<" 0 0 0 0 100 1 0 0 0 HOST 0 "
+                <<sequence<<' '<<sequence*.05<<" 73 "<<life<<" 0 0 0 0 0 0 0 "<<netArmoryEncode(armory::WeaponConfig());
+            c.net.addPlayerLine(line.str(),10.f,nullptr);
+        };
+        peer->motion=NetMotion();peer->ownerLife=peer->pvpLife=2;
+        pose(100,2,0);pose(101,2,1);
+        const bool moving=peer->motion.samples.size()==2;
+        pose(101,3,3);peer->motion.render(10.f);
+        check("new-life spawn replaces old interpolation even with unchanged owner sequence",
+            moving&&peer->pvpLife==3&&peer->ownerLife==3&&length(peer->motion.pos-Vec3(3,0,0))<.001f);
+        pose(102,2,-5);peer->motion.render(10.1f);
+        check("delayed old-life movement cannot pull a respawn back toward its corpse",
+            peer->pvpLife==3&&peer->ownerLife==3&&length(peer->motion.pos-Vec3(3,0,0))<.001f);
+        *peer=saved;
+    }
+
     // Several snapshots in one receive batch must resolve to the newest state,
     // regardless of their order in that batch.
     auto newest=state;newest.seq=6;newest.pl[0].alive=false;
@@ -221,6 +243,14 @@ int runPvpLifecycleTests(Game& game) {
     check("old-life RCN cannot roll back the applied spawn or restore stale health",
         c.player.health==43&&c.pvpAppliedLife==4&&c.net.findById(local)->pvpLife==4&&
         length(c.player.pos-Vec3(4,0,-2))<.01f);
+    auto confirmedDead=liveReconnect;confirmedDead.seq=8;confirmedDead.pl[1].alive=false;
+    c.net.evPvp={pvpEncodeState(confirmedDead)};c.pvpUpdate(0);
+    const Vec3 corpse=c.player.pos;
+    reclaimed=host.findById(local);reclaimed->pvpLife=4;reclaimed->alive=true;reclaimed->health=100;reclaimed->x=20;
+    host.sendReconnectState(*reclaimed);pump(80);c.netReconnectApply();
+    check("a delayed same-life alive reclaim cannot heal or relocate a confirmed corpse",
+        c.state==ST_DEAD&&c.player.health==0&&!c.net.findById(local)->alive&&
+        c.pvpAppliedLife==4&&length(c.player.pos-corpse)<.001f);
     c.net.evPvp={pvpEncodeState(restart),futureSpawn};
     c.net.hitGate=[](int,int,float,bool,int){return false;};
     c.net.killHook=[](int,int,bool){};

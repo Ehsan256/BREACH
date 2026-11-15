@@ -155,6 +155,73 @@ int runPvpEvolutionGameTests(Game&) {
     g.weapons[6].mag=g.weapons[6].reserve=0;g.weapons[6].emptyT=0;weaponTick(1);
     check("an already exhausted Evolution launcher regains reserve without a free chamber",g.weapons[6].reserve>0&&g.weapons[6].mag==0&&!g.weapons[6].reloading);
     readyLauncher();check("an exhausted Evolution launcher reloads its full magazine through the normal state machine",g.weapons[6].mag==weaponMagSize(g.weapons[6],6)&&!g.weapons[6].reloading);
+    // Exercise the actual input loop, not just a fabricated cooldown: a tap
+    // commits three rounds, holding repeats with recovery, actions cancel it.
+    g.grenadesList.clear();g.enemies.clear();
+    auto selectWeapon=[&](int wi){
+        int stage=0;while(stage<PVP_EVOLUTION_STAGES&&g.pvpm.evolutionWeapon(stage)!=wi)stage++;
+        g.pvpm.find(id)->evolutionStage=stage;g.pvpEvolutionSyncLoadout();g.clearGameplayInput();
+        g.weapons[wi]=WeaponState();g.weapons[wi].mag=WEAPONS[wi].magSize;g.weapons[wi].reserve=WEAPONS[wi].maxReserve;
+        g.player.sprinting=false;g.player.vel={};g.pvpDroneLaunchT=0;g.meleeTimer=g.throwTimer=0;g.cooking=false;g.state=ST_PLAY;
+    };
+    selectWeapon(W_TRIDENT);int shots=g.hfx.stats.shotsFired;
+    g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;weaponTick(14);
+    check("one real Trident tap commits exactly three shots after releasing the trigger",g.hfx.stats.shotsFired-shots==3&&g.weapons[W_TRIDENT].mag==WEAPONS[W_TRIDENT].magSize-3&&g.weapons[W_TRIDENT].burstLeft==0);
+    selectWeapon(W_TRIDENT);shots=g.hfx.stats.shotsFired;g.mouseDown[0]=true;weaponTick(60);g.mouseDown[0]=false;
+    check("held Trident trigger repeats bounded three-round bursts with recovery gaps",g.hfx.stats.shotsFired-shots>=9&&g.hfx.stats.shotsFired-shots<=12);
+    selectWeapon(W_TRIDENT);shots=g.hfx.stats.shotsFired;
+    g.mouseDown[0]=g.mousePressed[0]=true;weaponTick(1);g.mouseDown[0]=g.mousePressed[0]=false;g.startReload();weaponTick(10);
+    check("reload cancels unspent Trident burst rounds without delayed shots",g.hfx.stats.shotsFired-shots==1&&g.weapons[W_TRIDENT].burstLeft==0&&g.weapons[W_TRIDENT].reloading);
+    selectWeapon(W_TRIDENT);g.mouseDown[0]=true;weaponTick(1);shots=g.hfx.stats.shotsFired;
+    g.clearGameplayInput();weaponTick(20);
+    check("focus and menu input reset discard committed burst rounds",g.hfx.stats.shotsFired==shots&&g.weapons[W_TRIDENT].burstLeft==0);
+    selectWeapon(W_TRIDENT);g.mouseDown[0]=true;weaponTick(1);g.mouseDown[0]=false;shots=g.hfx.stats.shotsFired;
+    selectWeapon(W_ATLAS);weaponTick(20);
+    check("stage change discards the old burst instead of firing the promoted weapon",g.hfx.stats.shotsFired==shots&&g.weapons[W_TRIDENT].burstLeft==0);
+    selectWeapon(W_TRIDENT);g.mouseDown[0]=true;weaponTick(1);g.mouseDown[0]=false;
+    g.pvpm.find(id)->protectUntil=0;
+    const bool burstDeath=g.pvpDamage(-1,id,1000,false,g.player.pos,-1)&&g.state==ST_DEAD&&g.weapons[W_TRIDENT].burstLeft==0;
+    g.pvpm.t+=3;g.gameTime+=3;g.player.deathTimer=3;g.pvpSpawnLocal();shots=g.hfx.stats.shotsFired;weaponTick(20);
+    check("actual death and respawn cannot retain pending burst shots from the previous life",burstDeath&&g.hfx.stats.shotsFired==shots&&g.weapons[W_TRIDENT].burstLeft==0);
+    bool reloadsNew=true,ammoNew=true;
+    for(int wi=W_KESTREL;wi<=W_MARSHAL;wi++) {
+        selectWeapon(wi);g.weapons[wi].mag=0;const int reserveBefore=g.weapons[wi].reserve;
+        g.startReload();reloadsNew&=g.weapons[wi].reloading;
+        weaponTick(350);
+        ammoNew&=g.weapons[wi].mag==WEAPONS[wi].magSize&&g.weapons[wi].reserve==reserveBefore-WEAPONS[wi].magSize&&!g.weapons[wi].reloading;
+    }
+    check("all six new guns complete their own timed reload and conserve ammunition",reloadsNew&&ammoNew);
+    selectWeapon(W_FRONTIER);g.weapons[W_FRONTIER].mag=0;g.startReload();weaponTick(44);
+    const int loadedFrontier=g.weapons[W_FRONTIER].mag;reloadCancel(g.weapons[W_FRONTIER]);
+    check("Frontier interruption retains only individually inserted rounds",loadedFrontier==1&&g.weapons[W_FRONTIER].mag==1&&!g.weapons[W_FRONTIER].reloading);
+
+    auto& damageTarget=g.pvpm.addPlayer(95,0,"DAMAGE TARGET");
+    damageTarget.life=1;damageTarget.present=damageTarget.alive=true;damageTarget.protectUntil=0;
+    g.player.pos={};g.pvpm.setPos(id,g.player.pos);
+    bool closeDamage=true,farDamage=true;
+    for(int wi:{5,(int)W_THUNDER,(int)W_COACH}) {
+        selectWeapon(wi);
+        auto* target=g.pvpm.find(95);target->alive=true;target->health=100;target->armor=0;target->pos={0,0,-6};
+        closeDamage&=g.pvpDamage(id,95,5,false,g.player.pos,wi)&&std::fabs(target->health-75)<.001f;
+        target->health=100;target->pos={0,0,-12};
+        farDamage&=g.pvpDamage(id,95,5,false,g.player.pos,wi)&&std::fabs(target->health-95)<.001f;
+    }
+    check("real host health receives five-times shotgun damage at six meters for every pellet gun",closeDamage);
+    check("real host health receives ordinary shotgun damage at twelve meters",farDamage);
+    selectWeapon(6);auto* blastTarget=g.pvpm.find(95);blastTarget->health=100;blastTarget->armor=0;blastTarget->pos={0,0,-12};
+    Grenade blast;blast.type=GT_FRAG;blast.impact=true;blast.radius=7.2f;blast.dmg=504;blast.selfDmg=150*(58.f/165.f);
+    blast.throwOwner=id;blast.pos=blastTarget->pos+Vec3(0,0,3.15f);
+    g.throwDetonate(blast,false);
+    check("actual armed Evolution launcher blast applies its triple damage once with radius falloff",std::fabs(blastTarget->health-(100-blast.selfDmg*1.5f))<.01f);
+    blastTarget->health=100;Grenade dud=blast;dud.alive=true;g.throwDetonate(dud,true);
+    check("an unarmed launcher dud cannot apply the Evolution damage multiplier",blastTarget->health==100);
+    Grenade outside=blast;outside.alive=true;outside.pos={0,0,-20};g.throwDetonate(outside,false);
+    check("triple launcher damage does not enlarge the valid blast radius",blastTarget->health==100);
+    const auto blastColliders=g.colliders;
+    g.colliders.push_back(AABB{Vec3(-2,0,-10.6f),Vec3(2,3,-10.2f)});g.buildCollisionGrid();
+    Grenade blockedBlast=blast;blockedBlast.alive=true;g.throwDetonate(blockedBlast,false);
+    check("solid cover blocks the triple-damage launcher blast before health changes",blastTarget->health==100);
+    g.colliders=blastColliders;g.buildCollisionGrid();
     g.pvpStop();g.pvpStart(PVP_EVOLUTION);g.pvpBotCount=1;g.startPvpBots();
     g.player.pos={0,0,0};g.pvpm.setPos(id,g.player.pos);g.pvpm.find(id)->protectUntil=0;
     bool botWon=false,botMarked=false;
@@ -178,6 +245,12 @@ int runPvpEvolutionGameTests(Game&) {
     check("leaving Evolution clears finalist combo and victory presentation state",g.evolutionPresentationEpoch==0&&g.evolutionRewardSeen==0&&g.evolutionStagesSeen.empty()&&g.evolutionFinalistT==0&&g.evolutionVictoryT==0);
     check("Evolution preserves the chosen perk for later ordinary matches",g.perk==PERK_COUNT-1);
     g.pvpStart(PVP_TDM);g.player.yaw=0;g.player.pitch=0;g.flashBlind=0;
+    auto& ordinaryTarget=g.pvpm.addPlayer(95,1-g.pvpm.find(g.pvpLocalId())->team,"ORDINARY TARGET");
+    ordinaryTarget.team=1-g.pvpm.find(g.pvpLocalId())->team;
+    ordinaryTarget.life=1;ordinaryTarget.present=ordinaryTarget.alive=true;ordinaryTarget.health=100;ordinaryTarget.armor=0;ordinaryTarget.protectUntil=0;
+    ordinaryTarget.pos=g.player.pos+Vec3(0,0,-2);g.pvpm.find(g.pvpLocalId())->protectUntil=0;
+    check("normal PvP keeps its original shotgun damage",g.pvpDamage(g.pvpLocalId(),95,5,false,g.player.pos,5)&&ordinaryTarget.health==95);
+    check("normal PvP rejects Evolution-only firearm damage",!g.pvpDamage(g.pvpLocalId(),95,5,false,g.player.pos,W_COACH)&&ordinaryTarget.health==95);
     Grenade flash;flash.type=GT_FLASH;flash.pos=g.player.pos+Vec3(0,1.5f,-1);g.detonateGrenade(flash);
     check("ordinary offline PvP flash still applies actual blindness",g.flashBlind>0&&!flash.alive);
     // A normal PvP launcher must still spend its last reserve round and stop.

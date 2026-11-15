@@ -291,6 +291,7 @@ void Game::clearGameplayInput() {
     for (int i=0;i<3;i++) mouseDown[i]=mousePressed[i]=false;
     mouseDX=mouseDY=0;wheelQueue=0;clicked=false;
     adsLatch=sprintLatch=false;fireBufT=0;actQueue=ActionQueue();
+    for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }
 
 void Game::captureMouse(bool on) {
@@ -362,7 +363,10 @@ void Game::applyGfxQuality() {
     gfxBloom = gfxQuality >= 3 ? 0.36f : (gfxQuality == 2 ? 0.34f : (gfxQuality == 1 ? 0.26f : 0.0f));
     gfxExposure = 1.08f;
     gfxVignette = gfxQuality >= 2 ? 0.26f : (gfxQuality == 1 ? 0.20f : 0.14f);
-    postEnabled = gfxQuality > 0;
+    // Allocate once even on LOW so changing the scale slider or governor does
+    // not recreate targets in a match. LOW at native resolution bypasses it;
+    // scaled LOW only copies the already-tonemapped scene, without bloom.
+    postEnabled = true;
     int sz = gfxQuality >= 3 ? 4096 : (gfxQuality == 2 ? 2048 : 1024);   // camera-fit box (+-36..58 m) makes the texels finer than the old fixed 116 m / 2048 at every tier
     if (!shadow.create(sz)) {
         if (!shadow.create(sz > 1024 ? sz / 2 : 512)) logLine("shadow map failed");
@@ -410,7 +414,17 @@ bool Game::initResources() {
     buildLevel();
     buildWeaponMeshes();
     buildHandMeshes();
+    // All peers can introduce a new weapon/skin mid-match. Prepare shared
+    // procedural textures and common attachments behind the loading card,
+    // rather than blocking the first visible shot or weapon switch.
+    showLoading("PREPARING EQUIPMENT");
+    { extern void prepareGunMaterials(); prepareGunMaterials(); }
+    { extern GLuint camoTextureId(int); for(int skin=1;skin<prog::CAMO_COUNT;skin++)camoTextureId(skin); }
+    { extern GLuint viewHandGloveTex(); extern GLuint viewHandGloveNormal(); viewHandGloveTex();viewHandGloveNormal(); }
+    buildViewmodelExtras();
+    buildAttachmentMeshes();
     buildEnemyFaceAssets();
+    { extern void prepareActorAssets(); prepareActorAssets(); }
 
 
     updateShadowVP();
@@ -587,10 +601,13 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.yaw = 0.04f;
         player.pitch = 0.0f;
         if(gameMode!=MODE_EXTRACTION) {weapons[0].mag = 30;weapons[0].reserve = 120;}
+        // Offline render fixtures can inspect the Evolution-only models without
+        // changing inventory eligibility or a live match's assigned stage.
         if (pvpEvolutionAllowedWeapon(startWeapon)) {
             curWeapon = startWeapon;
             weapons[curWeapon].switchTimer = 0.0f;
             if(gameMode!=MODE_EXTRACTION) {weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;}
+            logLine("[weapon-capture] selected=%d name=%s",curWeapon,WEAPONS[curWeapon].name);
         }
         if (demoReload && curWeapon != 4 && gameMode!=MODE_EXTRACTION) {
             weapons[curWeapon].mag = 0;
@@ -683,6 +700,7 @@ void Game::saveScreenshot(const char* path) {
     }
     fclose(f);
     logLine("Screenshot saved: %s (%dx%d)", path, w, h);
+    logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,hfx.stats.shotsFired,WEAPONS[curWeapon].name);
 }
 
 void Game::shutdown() {
@@ -772,6 +790,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline&&strstr(cmdline,"--hunt-nettest"))return runHuntNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--hunt-world-test"))return runHuntWorldTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--hunt-test"))return (runHuntTests(*this)+runHuntGameTests(*this))?1:0;
+    if (cmdline && strstr(cmdline, "--pvp-perf-test")) { extern int runPvpPerfTests(Game&); return runPvpPerfTests(*this) ? 1 : 0; }
     if (cmdline && strstr(cmdline, "--alltests")) return runAllTests() ? 1 : 0;   // alltests.cpp
     if (cmdline && strstr(cmdline, "--menu-test")) return runMenuTests() ? 1 : 0;
     if (cmdline && strstr(cmdline, "--bottest")) { extern int runBotTests(Game&); return runBotTests(*this) ? 1 : 0; }   // scripted bot matches (bot_test.cpp)
@@ -841,6 +860,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         if (!serverEnabled() && !val("--password ").empty()) net.setPassword(val("--password "));
     }
 
+    const bool profileFrames=getenv("MW4_PERF")!=nullptr||benchActive();
+    double profilePad=0,profileUpdate=0,profileRender=0,profilePadMax=0,profileUpdateMax=0,profileRenderMax=0;
+    double profilePresent=0,profilePresentMax=0;
+    int profileSamples=0;
     while (running) {
         MSG msg;
         while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -854,7 +877,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         QueryPerformanceCounter(&now);
         float dt = (float)((double)(now.QuadPart - perfLast.QuadPart) / (double)perfFreq.QuadPart);
         perfLast = now;
-        const float wallDt = dt; // Instrumentation must not hide stalls behind the simulation's 100 ms clamp.
+        const float wallFrameSeconds=dt;
         if (dt < 0.0005f) dt = 0.0005f;
         if (dt > 0.1f) dt = 0.1f;
         if (!shotPath.empty()) { static float sdt = getenv("MW4_SHOTDT") ? (float)atof(getenv("MW4_SHOTDT")) : (1.0f / 60.0f); dt = sdt; }   // screenshots: fixed time step = reproducible frames (clouds, animation) across builds
@@ -867,21 +890,31 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
             gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();
         }
-        gfxperf::pushFrame(wallDt * 1000.0f);
-        if (!benchTick(wallDt)) { running = false; break; }
-        LARGE_INTEGER cpuStart = {}, cpuUpdated = {}, cpuSubmitted = {};
-        const bool timeCpu = gfxperf::gpuOn && !serverEnabled();
-        if (timeCpu) QueryPerformanceCounter(&cpuStart);
+        gfxperf::pushFrame(wallFrameSeconds * 1000.0f);
+        if (!benchTick(wallFrameSeconds)) { running = false; break; }
+        LARGE_INTEGER profileStart{},profileAfterPad{},profileAfterUpdate{},profileAfterRender{};
+        const bool timeCpu=profileFrames || (gfxperf::gpuOn && !serverEnabled());
+        if(timeCpu)QueryPerformanceCounter(&profileStart);
         { extern void padFrame(Game&, float); padFrame(*this, dt); }   // XInput controller -> inputKey / mouse deltas (pad.cpp)
+        if(timeCpu)QueryPerformanceCounter(&profileAfterPad);
         update(dt);
         { extern void tutorialFrame(Game&, float); tutorialFrame(*this, dt); }   // guided tutorial steps + target dummies (tutorial_game.cpp), only on the TRAINING GROUNDS map
-        if (timeCpu) QueryPerformanceCounter(&cpuUpdated);
+        if(timeCpu)QueryPerformanceCounter(&profileAfterUpdate);
         if (serverEnabled()) { serverTick(*this, dt); Sleep(4); } else render();   // dedicated server (server.cpp): simulate only, never draw
         gfxperf::frameEnd();
-        if (timeCpu) {
-            QueryPerformanceCounter(&cpuSubmitted);
-            gfxperf::cpuUpdateMs = (cpuUpdated.QuadPart - cpuStart.QuadPart) * 1000.0 / perfFreq.QuadPart;
-            gfxperf::cpuSubmitMs = (cpuSubmitted.QuadPart - cpuUpdated.QuadPart) * 1000.0 / perfFreq.QuadPart;
+        if(timeCpu){
+            QueryPerformanceCounter(&profileAfterRender);
+            const double clockToMs=1000.0/(double)perfFreq.QuadPart;
+            gfxperf::cpuUpdateMs=(profileAfterUpdate.QuadPart-profileStart.QuadPart)*clockToMs;
+            gfxperf::cpuSubmitMs=(profileAfterRender.QuadPart-profileAfterUpdate.QuadPart)*clockToMs;
+        }
+        if(profileFrames){
+            const double toMs=1000.0/(double)perfFreq.QuadPart;
+            const double padMs=(profileAfterPad.QuadPart-profileStart.QuadPart)*toMs;
+            const double updateMs=(profileAfterUpdate.QuadPart-profileAfterPad.QuadPart)*toMs;
+            const double renderMs=(profileAfterRender.QuadPart-profileAfterUpdate.QuadPart)*toMs;
+            profilePad+=padMs;profileUpdate+=updateMs;profileRender+=renderMs;
+            profilePadMax=std::max(profilePadMax,padMs);profileUpdateMax=std::max(profileUpdateMax,updateMs);profileRenderMax=std::max(profileRenderMax,renderMs);
         }
 
         // dynamic-resolution governor: keep ~60 fps by lowering the internal render scale when frames run long
@@ -914,7 +947,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             static double acc = 0, worst = 0, cpuUpdate = 0, cpuSubmit = 0; static int cnt = 0;
             if (perfOn < 0) perfOn = getenv("MW4_PERF") ? 1 : 0;
             if (perfOn) {
-                acc += wallDt; if (wallDt > worst) worst = wallDt; cnt++;
+                acc += wallFrameSeconds; if (wallFrameSeconds > worst) worst = wallFrameSeconds; cnt++;
                 cpuUpdate += gfxperf::cpuUpdateMs; cpuSubmit += gfxperf::cpuSubmitMs;
                 if (cnt >= 240) {
                     logLine("perf: q=%d %dx%d scale %.2f avg %.2f ms (%.0f fps) worst %.1f ms | draws %d tris %ldK | gpu %.2f [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f] | cpu update %.3f submit %.3f ms", gfxQuality, width, height, renderScale, acc / cnt * 1000.0, cnt / acc, worst * 1000.0,
@@ -929,10 +962,22 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             running = false;
         }
 
+        LARGE_INTEGER presentStart{},presentEnd{};
+        if(profileFrames)QueryPerformanceCounter(&presentStart);
         if (!serverEnabled()) SwapBuffers(hdc);
-        // Hidden/private desktops do not reliably throttle swaps. Complete each benchmark
-        // frame so wall timings and delayed GPU queries cannot run ahead into later maps.
+        // Private desktops can otherwise queue frames far ahead of the GPU.
         if (benchActive() && !serverEnabled()) glFinish();
+        if(profileFrames){
+            QueryPerformanceCounter(&presentEnd);
+            const double ms=1000.0*(presentEnd.QuadPart-presentStart.QuadPart)/(double)perfFreq.QuadPart;
+            profilePresent+=ms;profilePresentMax=std::max(profilePresentMax,ms);
+            if(ms>50)logLine("cpu-stall: frame=%d present %.3f ms",frameNo,ms);
+            if(++profileSamples==240){
+                logLine("cpu-perf: input avg %.3f max %.3f | update avg %.3f max %.3f | render-submit avg %.3f max %.3f | present avg %.3f max %.3f ms",profilePad/240,profilePadMax,profileUpdate/240,profileUpdateMax,profileRender/240,profileRenderMax,profilePresent/240,profilePresentMax);
+                profilePad=profileUpdate=profileRender=profilePadMax=profileUpdateMax=profileRenderMax=0;profileSamples=0;
+                profilePresent=profilePresentMax=0;
+            }
+        }
         frameNo++;
 
         for (int i = 0; i < 256; i++) pressed[i] = false;

@@ -85,7 +85,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7" };
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -156,7 +156,15 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "WALTHER P38", 8, 40, 64, 32, 360, false, deg2rad(2.2f), deg2rad(.30f), 1.8f, .8f, 120, 64, 0, 1, 0, 16, 55, .6f, 2, .75f },
     // RPG-7 (rpg.h / rpg.cpp, tuned in rpg.cfg): one rocket in the tube, no direct bullet damage, the rocket itself detonates.
     // reloadTime / max ammo shown here are the shipped defaults; armory::resolve() and upgMaxReserve() read the live rpg.cfg values.
-    { "RPG-7", 1, 4, 4, 0.0f, 40.0f, false, deg2rad(0.90f), deg2rad(0.30f), 3.4f, 3.20f, 320.0f, 50.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f }
+    { "RPG-7", 1, 4, 4, 0.0f, 40.0f, false, deg2rad(0.90f), deg2rad(0.30f), 3.4f, 3.20f, 320.0f, 50.0f, 2, 1, 0, 0.0f, 1.0f, 1.00f, 1.0f, 1.0f },
+    // Evolution's expanded arsenal: distinct actions and silhouettes, shared
+    // definitions for local, bot and host-authoritative multiplayer combat.
+    { "KESTREL .45", 30, 90, 180, 22, 1100, true, deg2rad(1.55f), deg2rad(.28f), 2.15f, .42f, 150, 62, 0, 1, 0, 18, 65, .52f, 1.8f, .75f },
+    { "TRIDENT 5.56", 30, 90, 180, 36, 900, true, deg2rad(2.0f), deg2rad(.13f), 2.75f, .78f, 260, 58, 0, 1, 0, 45, 150, .72f, 2.0f, .78f },
+    { "ATLAS 7.62", 20, 60, 120, 46, 450, true, deg2rad(2.5f), deg2rad(.18f), 2.65f, 1.55f, 300, 56, 0, 1, 0, 65, 220, .78f, 2.0f, .80f },
+    { "FRONTIER .45-70", 6, 24, 48, 88, 100, false, deg2rad(2.8f), deg2rad(.10f), 3.60f, 2.10f, 280, 55, 0, 1, 0, 75, 230, .78f, 2.2f, .85f },
+    { "COACH 12", 2, 16, 32, 12, 150, false, deg2rad(7.5f), deg2rad(5.4f), 2.55f, 3.00f, 28, 62, 0, 10, 0, 6, 20, .10f, 1.4f, .80f },
+    { "MARSHAL .357", 6, 24, 48, 68, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
@@ -217,6 +225,7 @@ struct PlayerState {
 };
 
 struct WeaponState {
+    int burstLeft = 0; // Remaining shots in a committed burst, canceled on switch/reload.
     int mag = 0, reserve = 0;
     float cooldown = 0, reloadTimer = 0;
     bool reloading = false;

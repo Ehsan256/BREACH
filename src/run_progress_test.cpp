@@ -42,10 +42,13 @@ int runProgressTests(Game&) {
     const auto wire=runEncode(sample);
     check(runDecode(wire,decoded,why)&&decoded.wave==6&&decoded.weapons[0].mag==7&&decoded.weapons[0].reserve==43&&decoded.gadgets==sample.gadgets,"checkpoint codec preserves weapon ammunition upgrades and stable gadget ids");
     check(runEncode(decoded)==wire,"valid checkpoint round-trip has stable serialized content");
+    bool cleanEvolution=true;for(int w=W_KESTREL;w<WEAPON_COUNT;++w)cleanEvolution &= decoded.weapons[w].build.weapon==w && decoded.weapons[w].mag==0 && decoded.weapons[w].reserve==0;
+    check(cleanEvolution && wire.find("BREACH_RUN 1 ")==0,"existing v1 PvE checkpoint roster stays compatible without Evolution ammunition");
     std::string corrupt=wire;corrupt.back()=corrupt.back()=='0'?'1':'0';SavedRun sentinel;sentinel.score=765432;
     check(!runDecode(corrupt,sentinel,why)&&sentinel.score==765432&&!why.empty(),"checksum corruption fails atomically with a useful reason");
     check(!runDecode(wire.substr(0,wire.size()/2),sentinel,why)&&sentinel.score==765432,"truncated checkpoint cannot partially replace destination state");
     auto invalid=[&](const SavedRun& bad){SavedRun out;out.score=765432;return !runDecode(runEncode(bad),out,why)&&out.score==765432;};
+    auto evolutionRun=sample;evolutionRun.weapon=W_COACH;check(invalid(evolutionRun),"Evolution-only gun cannot be selected by a PvE checkpoint");
     auto bad=sample;bad.health=std::numeric_limits<float>::infinity();check(invalid(bad),"nonfinite player health is rejected even with a valid checksum");
     bad=sample;bad.position.x=10000001;check(invalid(bad),"extreme saved world positions are rejected");
     bad=sample;bad.health=0;check(invalid(bad),"dead-player checkpoint values cannot be restored as a playable run");

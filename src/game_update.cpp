@@ -940,7 +940,10 @@ void Game::updateWeapons(float dt) {
     WeaponState& cw = weapons[curWeapon];     // may have changed through switchWeapon
     const WeaponDef& cdef = WEAPONS[curWeapon];
     if(curWeapon==4&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
-    bool wantFire = cdef.automatic ? mouseDown[0] : mousePressed[0];
+    if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
+       cooking||knifeBusy()||player.sprinting||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0)
+        weaponBurstCancel(cw);
+    bool wantFire = (cdef.automatic ? mouseDown[0] : mousePressed[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
     if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
     // sprint-to-fire delay: the gun has to come out of the sprint pose first (SMG 0.08 s, rifle 0.12 s, sniper 0.3 s).
     // The delay is armed while sprinting; it only runs down once the trigger is held or the sprint has ended.
@@ -1028,6 +1031,7 @@ void Game::tryFire() {
     if (knifeModeOn() || knifeBusy()) return;              // throwing-knife duel has no firearms; the raised blade owns the hands
     const int shotWeapon=dshk.on?PVP_DSHK_WEAPON:curWeapon;
     WeaponState& w = weapons[curWeapon];
+    if(curWeapon==W_TRIDENT&&w.cooldown>0)return;
     const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
     if(mounted&&(dshk.ammo<=0||dshk.overheated||dshk.fireCd>.0001f||(net.active()&&!net.isHost())))return;
     struct ShotTagRestore { HudFx& feedback;const char* tag;~ShotTagRestore(){feedback.srcTag=tag;} } restoreShotTag{hfx,hfx.srcTag};
@@ -1035,6 +1039,7 @@ void Game::tryFire() {
     const WeaponDef def = mounted ? dshkWeaponDef() : armoryWeaponDef(w, curWeapon);
 
     if (!mounted && w.mag <= 0) {               // dry fire: one click, then the reload starts (instead of clicking forever)
+        weaponBurstCancel(w);
         audio.play(SND_EMPTY, 0.55f);
         w.cooldown = 0.25f;
         if (w.reserve > 0 && g_set.autoReload) startReload();
@@ -1284,7 +1289,7 @@ void Game::tryFire() {
 
     if(mounted)dshkShot();
     else if (!matchApplied.infiniteAmmo) w.mag--;
-    w.cooldown = 60.0f / (def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
+    w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil * upgRecoilMul(curWeapon));
@@ -1314,7 +1319,7 @@ void Game::tryFire() {
             Vec3 gf = normalize(cross(gu, gr)) ;
             spawnCasing(casPos, gr * (ep.right * rndRange(0.7f, 1.3f)) + gu * (ep.up * rndRange(0.6f, 1.4f)) + (gf * ep.fwd + f * rndRange(-0.3f, 0.4f)) + player.vel * 0.5f, curWeapon);
         }
-        if (curWeapon == 3 || curWeapon==W_KAR98) vm.pumpSnd1 = vm.pumpSnd2 = false;     // the bolt cycle that follows plays its own case eject + sounds
+        if (curWeapon == 3 || curWeapon==W_KAR98 || curWeapon==W_FRONTIER) vm.pumpSnd1 = vm.pumpSnd2 = false;     // bolt / lever cycle owns the case and sounds
         if (!mounted) bloom = bloomAfterShot(curWeapon, bloom);                   // B7
     }
 
@@ -1338,6 +1343,12 @@ void Game::tryFire() {
         case W_BASTION: shot(SND_RIFLE,.92f,.04f,.72f); break;
         case W_THUNDER: shot(SND_SHOTGUN,.95f,.04f,.86f); break;
         case W_SANDSTORM: shot(SND_RIFLE,1.0f,.04f,.54f); audio.play(SND_BOUNCE,.24f,0,.65f); break;
+        case W_KESTREL: shot(SND_SMG,.72f,.04f,.81f);break;
+        case W_TRIDENT: shot(SND_RIFLE,.76f,.04f,1.08f);break;
+        case W_ATLAS: shot(SND_RIFLE,.91f,.04f,.76f);audio.play(SND_BOUNCE,.10f,0,.80f);break;
+        case W_FRONTIER: shot(SND_RIFLE,.94f,.04f,.66f);break;
+        case W_COACH: shot(SND_SHOTGUN,1.f,.04f,.76f);audio.play(SND_BOUNCE,.15f,0,.60f);break;
+        case W_MARSHAL: shot(SND_PISTOL,.96f,.04f,.78f);audio.play(SND_IMPACT_METAL,.08f,0,1.35f);break;
         case 1: shot(SND_PISTOL, 0.72f, 0.04f); break;
         case 2: shot(SND_RIFLE, 0.58f, 0.04f); break;
         case 5: shot(SND_SHOTGUN, 0.90f, 0.04f); break;                       // 12 gauge boom (real shotgun recordings, synth fallback)
@@ -2347,6 +2358,7 @@ void Game::killPlayer() {
         damagePlayer(1000,player.pos);return;
     }
     if (state == ST_DEAD) return;
+    for(auto& w:weapons)weaponBurstCancel(w);
     player.health = 0;
     player.rootT = 0.0f;
     player.rootImmuneT = 0.0f;

@@ -1,5 +1,6 @@
 #include "game.h"
 #include "models.h"
+#include "gfx_perf.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,6 +9,33 @@
 
 static const Vec4 C_WHITE(0.94f, 0.95f, 0.92f, 1.0f);
 static const Vec4 C_DIM(0.60f, 0.66f, 0.62f, 1.0f);
+
+namespace {
+struct RemoteActorView {
+    float plane[6][4];
+    explicit RemoteActorView(const Mat4& vp) {
+        for(int axis=0;axis<3;axis++)for(int side=0;side<2;side++) {
+            float* p=plane[axis*2+side];
+            for(int col=0;col<4;col++)p[col]=vp.m[col*4+3]+(side?-1.f:1.f)*vp.m[col*4+axis];
+            const float length=std::sqrt(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]);
+            if(length>1e-8f)for(int col=0;col<4;col++)p[col]/=length;
+        }
+    }
+    bool visible(const Enemy& actor) const {
+        // Death rolls, RPG tumbling and rescue poses have moving roots. Keep
+        // those exceptional poses rather than risk clipping a displaced limb.
+        if(!actor.alive||actor.rescuePose>0||actor.launch.active||
+           std::fabs(actor.launch.roll)>1e-4f||std::fabs(actor.launch.pitch)>1e-4f)return true;
+        const float scale=std::max(1.f,actor.scale);
+        const Vec3 center=actor.pos+Vec3(0,.95f*scale,0);
+        // Includes extended arms, the longest rifle/launcher, crouching and
+        // seated controls. This is only a view cull, never a distance/LOD cut.
+        const float radius=4.f*scale+std::fabs(actor.deathLift);
+        for(const auto& p:plane)if(p[0]*center.x+p[1]*center.y+p[2]*center.z+p[3]<-radius)return false;
+        return true;
+    }
+};
+}
 
 static std::string num(int v) {
     char b[32];
@@ -107,7 +135,9 @@ void Game::netPushLocal() {
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
         pose.camo=config.skin;
         pose.shot=std::max(0,hfx.stats.shotsFired);
-        pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:1-ws.cooldown/std::max(.001f,60.f/WEAPONS[curWeapon].rpm),0,1));
+        const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
+        const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
+        pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
         if(gunshipActive()){pose.flags=WP_CROUCH;pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         if(antiAirHandsBusy()){const auto aa=antiAir.units.find(gunshipLocalId());pose.flags=(aa!=antiAir.units.end()&&aa->second.aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0);pose.phase=RP_NONE;pose.phaseU=pose.actionU=0;}
         net.setLocalPresentation(pose);
@@ -521,7 +551,8 @@ void Game::projectToScreen(const Mat4& vp, const Vec3& p, float& x, float& y, bo
 }
 
 void Game::drawNetPlayers() {
-    if (!net.active()&&!gunshipActive()) return;
+    if (!net.active()&&!gunshipActive()&&!benchActive()) return;
+    const RemoteActorView actorView(sceneFrame.vp);
     sceneShader.use();
     sceneShader.set1i("uUseTex", 0);
     sceneShader.set1i("uUseNormal", 0);
@@ -572,13 +603,14 @@ void Game::drawNetPlayers() {
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
         if(shot) {
-            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40?SND_SMG:SND_RIFLE;
+            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38||p.weapon==W_MARSHAL?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER||p.weapon==W_COACH?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40||p.weapon==W_KESTREL?SND_SMG:SND_RIFLE;
+            const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:1.f;
             const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
             const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;
             if(p.weapon==W_RPG) {
                 audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f,cover);
                 audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f,cover);
-            } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:1.f,cover);
+            } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
         }
         if(suppressed)tmp.muzzleFlash=0;
         else if(shot)tmp.muzzleFlash=.075f;
@@ -628,38 +660,51 @@ void Game::drawNetPlayers() {
             if(helping){tmp.atkAim=target->pos+Vec3(0,.35f,0);Vec3 d=target->pos-tmp.pos;float yaw=std::atan2(-d.x,-d.z);tmp.yaw+=std::atan2(std::sin(yaw-tmp.yaw),std::cos(yaw-tmp.yaw))*tmp.rescueHelp;}
             tmp.animCrouch=std::max(tmp.animCrouch,std::max(down,tmp.rescueHelp));tmp.animAim*=1-tmp.rescueHelp;
         }
+        // Animation, footsteps, remote shots and rescue state above must advance
+        // for offscreen peers too. Only their draw submissions may be skipped.
+        if(!actorView.visible(tmp))continue;
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         sceneShader.set1f("uHeat",huntOn()&&thermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);
+        int lastSlot=-1,lastSurface=-1;
+        GLuint lastTexture=0;
+        bool lastWhite=false;
         drawEnemyParts(tmp, [&](const Mat4& m, int id) {
             if(launcher&&id>=WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE&&id<WORLD_WEAPON_ID+7*WORLD_WEAPON_STRIDE) {
                 if(id==WORLD_WEAPON_ID+6*WORLD_WEAPON_STRIDE)antiAirDrawHeld(m,p.id);
+                lastSlot=-1;
                 return;
             }
-            if(drawHeldWeaponPart(m,id,tmp.presentation,p.attach))return;
+            if(drawHeldWeaponPart(m,id,tmp.presentation,p.attach)){lastSlot=-1;return;}
             sceneShader.setMat4("uModel", m);
             if (id == ENEMY_FLASH_ID) {
                 sceneShader.set1i("uUseTex",0);sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uOperatorSurface",0);
                 sceneShader.set3f("uBaseColor", Vec3(4.0f, 2.8f, 1.2f));
                 sphereMesh.draw();
+                lastSlot=-1;
                 return;
             }
             int slot = enemyMeshSlot(id);
             GLuint headTex = operatorHeadTextureForMesh(id);
             bool cloth = slot==SL_UNI || slot==SL_UNI2 || slot==SL_VEST || slot==SL_HELM;
             GLuint surfaceTex=headTex ? headTex : (cloth && !worldWarOn() ? texCamo.id : 0);
-            sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
-            if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
-            sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
-            if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
-
-            sceneShader.set1i("uOperatorSurface", id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3 ? 0 : headTex && slot==SL_HELM ? 3 : (slot == SL_ACCENT ? 0 : (slot == SL_SKIN ? 1 : 2)));
-            EnemySurface surface = enemySurfaceForSlot(slot);
-            sceneShader.set1f("uRoughness", surface.roughness);
-            sceneShader.set1f("uSpecular", surface.specular);
-            sceneShader.set3f("uBaseColor", (headTex || (id>=SIGNATURE_WORLD_ID && id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3)) ? Vec3(1,1,1) : look.col[slot]);
+            const bool signature=id>=SIGNATURE_WORLD_ID&&id<SIGNATURE_WORLD_ID+SIGNATURE_COUNT*3;
+            const int surfaceKind=signature?0:headTex&&slot==SL_HELM?3:slot==SL_ACCENT?0:slot==SL_SKIN?1:2;
+            const bool white=headTex||signature;
+            if(slot!=lastSlot||surfaceTex!=lastTexture||surfaceKind!=lastSurface||white!=lastWhite) {
+                lastSlot=slot;lastTexture=surfaceTex;lastSurface=surfaceKind;lastWhite=white;
+                sceneShader.set1i("uUseTex",surfaceTex ? 1 : 0);
+                if(surfaceTex) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,surfaceTex); }
+                sceneShader.set1i("uUseNormal",cloth && matMaps[MAT_SAND].normal.id ? 1 : 0);
+                if(cloth) { glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D,matMaps[MAT_SAND].normal.id); }
+                sceneShader.set1i("uOperatorSurface",surfaceKind);
+                EnemySurface surface = enemySurfaceForSlot(slot);
+                sceneShader.set1f("uRoughness", surface.roughness);
+                sceneShader.set1f("uSpecular", surface.specular);
+                sceneShader.set3f("uBaseColor",white?Vec3(1,1,1):look.col[slot]);
+            }
             enemyDrawMesh(id);
         });
     }
