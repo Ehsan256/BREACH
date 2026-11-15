@@ -220,3 +220,10 @@ Last build per map in the benchmark run (initial menu/demo builds excluded):
   Existing PvP spawn/reconnect failures reproduce with pre-change implementations;
   the rerun also reports the T44 map-0 zombie movement audit. The green-test phase
   gate remains open. See [validation](images/graphics/baseline/validation.txt).
+
+
+## Graphics overhaul - updated main reference (2026-11-16)
+
+Clean merged build `765c302` includes origin/main `3432ac4`, PR #28 culling/scaling/profiling and PR #29 Evolution models. All **46 suites pass**. The mixed-object post-merge crash is excluded; incremental builds now use source/header content fingerprints and reject edits during compilation.
+
+Twenty accepted serial 1080p benchmark rows and 18 reviewed Desert Outpost captures: [reference report](images/graphics/post-main/report.md), [CSV](images/graphics/post-main/benchmarks.csv), [validation](images/graphics/post-main/validation.txt), [visual review](images/graphics/post-main/review.md). These replace the older Phase 0 reference for subsequent deltas. LOW now actually uses 0.75 scale. MEDIUM uses 0.85 and achieves **69-80 FPS**, GPU **10.21-12.03 ms**; Desert Outpost is **12.77 ms wall / 10.37 ms GPU / 2.98 ms world**. HIGH Night Depot remains above the desired budget (**17.83 ms wall / 15.55 ms GPU**), so new passes need measurement. Resident VRAM remains unavailable.

@@ -1,5 +1,5 @@
 param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3)
-# Incremental build: only recompiles .cpp files newer than their .o (or when any header changed). Use -Out <dir> for a private output dir.
+# Incremental build: content fingerprints + compiler-recorded transitive headers. Use -Out <dir> for a private output dir.
 $ErrorActionPreference = "Continue"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -9,6 +9,10 @@ if (!(Test-Path $gpp)) { $gpp = "g++" }
 $src = Join-Path $root "src"
 $out = Join-Path $root $Out
 New-Item -ItemType Directory -Force -Path $out | Out-Null
+try {
+    $buildLock = [System.IO.File]::Open((Join-Path $out '.build.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+} catch { throw "Build output is already locked or unavailable: $out. $($_.Exception.Message)" }
+try {
 
 $common = @(
     "-std=c++17", "-O2", "-g", "-w",
@@ -18,7 +22,40 @@ $common = @(
 
 # every engine .cpp except the exe host
 $sources = Get-ChildItem $src -Filter *.cpp | Where-Object { $_.Name -ne "host.cpp" } | Sort-Object Name
-$newestHeader = (Get-ChildItem $src -Filter *.h | Measure-Object LastWriteTime -Maximum).Maximum
+# Content fingerprints survive checkout timestamps and detect source edits during compilation.
+# An object completed after a header changes can otherwise look fresh while using an old Game layout.
+function Get-BuildInputs {
+    $inputs = @{}
+    Get-ChildItem $src -File -ErrorAction Stop | Where-Object { $_.Extension -in '.h', '.cpp' } | ForEach-Object {
+        $inputs[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
+    }
+    return $inputs
+}
+$inputPath = Join-Path $out '.build-inputs.json'
+$previousInputs = @{}
+if (Test-Path -LiteralPath $inputPath) {
+    (Get-Content -LiteralPath $inputPath -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $previousInputs[$_.Name] = $_.Value }
+}
+$buildInputs = Get-BuildInputs
+$headersChanged = $previousInputs.Count -eq 0
+foreach ($name in $buildInputs.Keys) {
+    if ($name.EndsWith('.h') -and $buildInputs[$name] -ne $previousInputs[$name]) { $headersChanged = $true }
+}
+foreach ($name in $previousInputs.Keys) {
+    if ($name.EndsWith('.h') -and !$buildInputs.ContainsKey($name)) { $headersChanged = $true }
+}
+function Read-BuildDependencies([string]$DependencyPath) {
+    if (!(Test-Path -LiteralPath $DependencyPath)) { return @() }
+    $content = [System.IO.File]::ReadAllText($DependencyPath) -replace '\\\r?\n', ' '
+    $content = $content -replace '^object:\s*', ''
+    $dependencies = @()
+    foreach ($token in [regex]::Matches($content, '(?:\\.|[^\s])+')) {
+        $path = $token.Value -replace '\\ ', ' ' -replace '\\#', '#' -replace '\\:', ':'
+        $name = [System.IO.Path]::GetFileName($path)
+        if ($buildInputs.ContainsKey($name) -or $previousInputs.ContainsKey($name)) { $dependencies += $name }
+    }
+    return $dependencies
+}
 $objDir = Join-Path $out "obj"
 New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 
@@ -26,12 +63,19 @@ $jobs = @(); $objects = @()
 foreach ($s in $sources) {
     $obj = Join-Path $objDir ($s.BaseName + ".o")
     $objects += $obj
-    $stale = !(Test-Path $obj) -or ((Get-Item $obj).LastWriteTime -lt $s.LastWriteTime) -or ((Get-Item $obj).LastWriteTime -lt $newestHeader)
+    $dependencyPath = $obj + '.d'
+    $dependencies = @(Read-BuildDependencies $dependencyPath)
+    $stale = !(Test-Path $obj) -or !$dependencies.Count -or $buildInputs[$s.Name] -ne $previousInputs[$s.Name]
+    if ($headersChanged) {
+        foreach ($name in $dependencies) {
+            if ($buildInputs[$name] -ne $previousInputs[$name]) { $stale = $true; break }
+        }
+    }
     if ($stale) {
         Write-Host "CC $($s.Name)"
         while (@($jobs | Where-Object { !$_.Process.HasExited }).Count -ge $MaxJobs) { Start-Sleep -Milliseconds 100 }
         $compileLog = Join-Path $objDir ($s.BaseName + '.compile.log')
-        $compileArgs = $common + @('-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
+        $compileArgs = $common + @('-MMD', '-MF', ('"' + $dependencyPath + '"'), '-MT', 'object', '-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
         $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
         # Cache the process handle before fast compiles exit so ExitCode remains
         # available when the completed processes are collected below.
@@ -46,12 +90,18 @@ foreach ($j in $jobs) {
     if ($j.Process.ExitCode -ne 0) { $failed = $true; Write-Host "COMPILE FAILED: $($j.File)" }
 }
 if ($failed) { throw "compile failed" }
+$finishedInputs = Get-BuildInputs
+if ($finishedInputs.Count -ne $buildInputs.Count) { throw 'Sources changed during compilation. Run the build again before testing.' }
+foreach ($name in $buildInputs.Keys) {
+    if ($buildInputs[$name] -ne $finishedInputs[$name]) { throw "Source changed during compilation: $name. Run the build again before testing." }
+}
 
 Write-Host "Linking mw4_engine.dll..."
 & $gpp @common "-shared" "-o" (Join-Path $out "mw4_engine.dll") $objects `
     "-lopengl32" "-lgdi32" "-lwinmm" "-luser32" "-lole32" "-lgdiplus" "-lws2_32" "-liphlpapi" `
     "-Wl,--out-implib,$(Join-Path $out 'libmw4_engine.a')"
 if ($LASTEXITCODE -ne 0) { throw "dll link failed" }
+$buildInputs | ConvertTo-Json | Set-Content -LiteralPath $inputPath -Encoding UTF8
 
 $exe = Join-Path $out "Breach.exe"
 $rc = Join-Path $src "breach.rc"
@@ -81,3 +131,4 @@ if ((Test-Path $rdvSrc) -and (!(Test-Path $rdvExe) -or ((Get-Item $rdvExe).LastW
 # legacy alias so older scripts that call MW4.exe keep working
 Copy-Item $exe (Join-Path $out "MW4.exe") -Force -ErrorAction SilentlyContinue
 Write-Host "Build complete: $out"
+} finally { $buildLock.Dispose() }
