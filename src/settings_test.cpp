@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 
 static int s_pass = 0, s_fail = 0;
@@ -372,13 +373,49 @@ int Game::runSettingsTests() {
                   std::fabs(g_set.fxScale - 0.25f) < 0.01f && std::fabs(g_set.hudScale - 1.2f) < 0.01f && std::fabs(g_set.hudOpacity - 0.5f) < 0.01f && std::fabs(g_set.renderScale - 0.95f) < 0.01f;
         FILE* f = fopen(tmp.c_str(), "wb"); fputs("scope_sensitivity=50\ncamera_effects=-4\nhud_scale=9\nhud_opacity=0\nrender_scale=0.1\n", f); fclose(f);
         settingsLoadFrom(tmp);
-        bool cl = g_set.scopeSens == 2.0f && g_set.fxScale == 0.0f && g_set.hudScale == 1.3f && std::fabs(g_set.hudOpacity - 0.3f) < 1e-5f && g_set.renderScale == 0.9f;
+        bool cl = g_set.scopeSens == 2.0f && g_set.fxScale == 0.0f && g_set.hudScale == 1.3f && std::fabs(g_set.hudOpacity - 0.3f) < 1e-5f && g_set.renderScale == 0.4f;
         f = fopen(tmp.c_str(), "wb"); fputs("sensitivity=1.5\n", f); fclose(f);
         settingsLoadFrom(tmp);
         bool df = g_set.rawInput && !g_set.adsToggle && !g_set.crouchToggle && !g_set.sprintToggle && g_set.fxScale == 1.0f && g_set.hudScale == 1.0f && g_set.renderScale == 1.0f && g_set.scopeSens == 1.0f;
         DeleteFileA(tmp.c_str());
         report("C10/C12/C13/I6/G14: new settings round-trip, clamp, and default when absent", rt && cl && df);
         g_set = Settings();
+    }
+    {
+        // A restart must retain the selected workload at every quality tier,
+        // independently of whether the runtime governor is enabled.
+        bool roundTrip=true;
+        for(int quality=0;quality<4;quality++)for(bool dynamic:{false,true})for(float scale:{.4f,.5f,.7f,1.f}) {
+            g_set=Settings();g_set.quality=quality;g_set.autoScale=dynamic;g_set.renderScale=scale;
+            const bool savedScale=settingsSaveTo(tmp);
+            g_set=Settings();settingsLoadFrom(tmp);
+            roundTrip&=savedScale&&std::fabs(g_set.renderScale-scale)<.0001f&&g_set.quality==quality&&g_set.autoScale==dynamic;
+        }
+        report("resolution scale: 40/50/70/100 percent survive restart at every quality and governor setting",roundTrip);
+        bool loaded=true;
+        const struct InvalidScale {const char* value;float expected;} invalid[]={
+            {"-2",.4f},{"0",.4f},{"0.39",.4f},{"1.2",1.f},{"nan",1.f},{"inf",1.f},{"-inf",1.f},
+            {"",1.f},{"bad",1.f},{"0.5oops",1.f},{"1e9999",1.f},{"-1e100",.4f}
+        };
+        for(const auto& scale:invalid) {
+            FILE* f=fopen(tmp.c_str(),"wb");
+            if(!f){loaded=false;logLine("[settingstest] render_scale '%s': fixture file could not be opened",scale.value);continue;}
+            fprintf(f,"render_scale=%s\nquality=0\nauto_scale=0\n",scale.value);fclose(f);
+            settingsLoadFrom(tmp);
+            const bool valid=std::isfinite(g_set.renderScale)&&std::fabs(g_set.renderScale-scale.expected)<.0001f&&g_set.quality==0&&!g_set.autoScale;
+            if(!valid)logLine("[settingstest] render_scale '%s': got %.4f expected %.4f quality=%d auto_scale=%d",scale.value,g_set.renderScale,scale.expected,g_set.quality,g_set.autoScale?1:0);
+            loaded&=valid;
+        }
+        report("resolution scale: invalid file values clamp safely without changing quality or governor",loaded);
+        bool savedFinite=true;
+        for(float invalidValue:{-2.f,1.2f,std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity()}) {
+            g_set=Settings();g_set.renderScale=invalidValue;
+            const float expected=std::isfinite(invalidValue)&&invalidValue<.4f?.4f:1.f;
+            const bool savedScale=settingsSaveTo(tmp);settingsLoadFrom(tmp);
+            savedFinite&=savedScale&&std::isfinite(g_set.renderScale)&&std::fabs(g_set.renderScale-expected)<.0001f;
+        }
+        report("resolution scale: saved invalid runtime values reload as finite supported settings",savedFinite);
+        DeleteFileA(tmp.c_str());g_set=Settings();
     }
     {   // C9: conflict detection never swaps silently
         g_set = Settings();

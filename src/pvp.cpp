@@ -814,6 +814,17 @@ bool Game::pvpLocalMayRespawn() const {
 }
 void Game::pvpQueueSpawnResend(int id,int life,const std::string& line) {
     if(!net.active()||!net.isHost()||id==pvpLocalId()||life<=0||line.empty())return;
+    // Initial joins, respawns and live team switches all pass through here.
+    // Publish the assigned body immediately, retaining ownerLife until a real
+    // pose confirms the owner has consumed the grant. RCN and third-party
+    // roster snapshots must never advertise the previous corpse's position.
+    auto* peer=net.findById(id);const auto* player=pvpm.find(id);
+    int assignedId=0,epoch=0,assignedLife=0;PvpSpawn spawn;float protection=0;
+    if(peer&&player&&player->life==life&&pvpDecodeSpawn(line.c_str(),assignedId,spawn,protection,&epoch,&assignedLife)&&
+       assignedId==id&&assignedLife==life&&epoch==pvpm.epoch) {
+        peer->x=peer->rx=player->pos.x;peer->y=peer->ry=player->pos.y;peer->z=peer->rz=player->pos.z;
+        peer->yaw=peer->rYaw=spawn.yaw;peer->pitch=0;peer->motion=NetMotion();
+    }
     pvpSpawnResend[id]=std::make_pair(life,line);
 }
 
@@ -885,9 +896,9 @@ void Game::pvpUpdate(float dt) {
             if (!q) continue;
             q->name=p.name;
             // A respawn grant may arrive before the peer publishes its new
-            // body. Preserve the assigned home until movement acknowledges
-            // this life; old death coordinates cannot pick up a new flag.
-            if((pvpm.mode!=PVP_CASTEL&&!huntOn()&&!trainOn()) || !authority || q->life<=0 || p.ownerLife==q->life)
+            // body. Preserve the assignment in every mode until movement
+            // acknowledges this life, including ordinary TDM/FFA respawns.
+            if(!authority || q->life<=0 || p.ownerLife==q->life)
                 q->pos = Vec3(p.x, p.y, p.z);
             if(!pvpm.over&&!authority&&p.pvpLife==q->life){q->shots=p.shots;q->hits=p.hits;q->headshots=p.headshots;}
             if (authority) {

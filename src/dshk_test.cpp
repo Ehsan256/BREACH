@@ -76,11 +76,54 @@ int runDshkTests(Game&) {
     fresh();auto remote=std::make_unique<Game>();Game& client=*remote;client.gameMode=MODE_PRACTICE;client.resetGame();client.state=ST_PLAY;client.bounds=g.bounds;client.player.onGround=true;client.player.health=100;client.player.pos={3,0,0};client.player.yaw=client.player.pitch=0;client.curWeapon=0;client.weapons[0].mag=30;
     const bool hosted=g.net.host(0,false,0,"DSHK_HOST");sockaddr_in address{};int addressSize=sizeof(address);if(hosted)getsockname(g.net.m_sock,reinterpret_cast<sockaddr*>(&address),&addressSize);
     if(hosted)client.net.beginJoin(ntohs(address.sin_port),"127.0.0.1","DSHK_CLIENT");
-    auto pump=[&](int milliseconds,bool fire=false){DWORD end=GetTickCount()+milliseconds;do{g.frameTime=client.frameTime=1.f/60;g.gameTime+=1.f/60;client.gameTime+=1.f/60;g.netPushLocal();client.netPushLocal();g.net.update(0);client.net.update(0);g.dshkNetPump();client.dshkNetPump();if(fire)client.updateWeapons(1.f/60);Sleep(3);}while(static_cast<int>(end-GetTickCount())>0);};
+    Game* observerPeer=nullptr;
+    auto pump=[&](int milliseconds,bool fire=false){DWORD end=GetTickCount()+milliseconds;do{g.frameTime=client.frameTime=1.f/60;g.gameTime+=1.f/60;client.gameTime+=1.f/60;g.netPushLocal();client.netPushLocal();g.net.update(0);client.net.update(0);g.dshkNetPump();client.dshkNetPump();if(fire)client.updateWeapons(1.f/60);if(observerPeer){observerPeer->net.update(0);observerPeer->dshkNetPump();}Sleep(3);}while(static_cast<int>(end-GetTickCount())>0);};
     pump(600);check(hosted&&client.net.status()==NET_READY&&client.dshkEpoch>0,"real UDP peer receives host equipment epoch and charges");
     if(hosted&&client.net.status()==NET_READY) {
-        const int id=client.net.myId();client.grenadeType=GT_DSHK;client.dshkDeploy();pump(300);
+        const int id=client.net.myId();
+        // Count real socket sends around only the equipment pump. Net's
+        // ordinary pose/score/keepalive traffic is outside this measurement.
+        int receivedStates=0;
+        auto equipmentStep=[&](float dt){
+            g.net.update(0);g.frameTime=dt;
+            const long long before=g.net.m_winTxP;g.dshkNetPump();
+            const long long sent=g.net.m_winTxP-before;
+            client.net.update(0);
+            for(const auto& line:client.net.evExtraction)if(line.rfind("XD ",0)==0)++receivedStates;
+            client.dshkNetPump();return sent;
+        };
+        long long idlePackets=0;receivedStates=0;
+        for(int i=0;i<100;i++)idlePackets+=equipmentStep(.1f);
+        logLine("[dshktest] idle replication: simulated_s=10 updates=100 peers=%d actual_datagrams=%lld received_XD_states=%d prior_unbatched_10Hz_estimate=%d",
+            g.net.peerCount(),idlePackets,receivedStates,100*g.net.peerCount()*(g.net.peerCount()-1));
+        check(idlePackets>0&&idlePackets<=12&&receivedStates>=2&&receivedStates<=24,
+            "idle equipment uses bounded batched one-second heartbeats over real UDP");
+        client.dshk.charges=0;client.dshkRemotes.erase(g.net.myId());
+        for(int i=0;i<12;i++)equipmentStep(.1f);
+        check(client.dshk.charges==dshk::CHARGES&&client.dshkRemotes.count(g.net.myId())==1,
+            "idle heartbeat repairs stale owner resources and missing remote state");
+        // Drop the dirty update itself; a later heartbeat must still converge.
+        g.dshk.charges=1;g.dshkSync=0;g.net.setTestImpairment(1,0,77);equipmentStep(.001f);g.net.setTestImpairment(0,0,1);
+        const bool remainedStale=client.dshkRemotes[g.net.myId()].charges==dshk::CHARGES;
+        for(int i=0;i<12;i++)equipmentStep(.1f);
+        check(remainedStale&&client.dshkRemotes[g.net.myId()].charges==1,
+            "lost immediate UDP update is repaired without another gameplay mutation");
+        auto* hostOwner=g.net.findById(g.net.myId());++hostOwner->pvpLife;
+        const long long localLifePackets=equipmentStep(.001f);
+        check(localLifePackets>0&&client.dshkRemotes[g.net.myId()].life==hostOwner->pvpLife,
+            "host-local life change publishes immediately during idle heartbeat interval");
+        g.dshkSync=.9f;g.dshkAdoptHost();
+        check(equipmentStep(.001f)>0,"adopting host ownership immediately republishes canonical equipment");
+        client.grenadeType=GT_DSHK;client.dshkDeploy();pump(300);
         auto found=g.dshkRemotes.find(id);check(client.dshk.on&&found!=g.dshkRemotes.end()&&found->second.on&&found->second.charges==1,"host validates and replicates remote deployment once");
+        long long activePackets=0;receivedStates=0;
+        for(int i=0;i<10;i++)activePackets+=equipmentStep(.05f);
+        check(activePackets>=4&&receivedStates>=8,"deployed emplacements retain frequent aim and resource updates");
+        auto observerFixture=std::make_unique<Game>();Game& observer=*observerFixture;observer.mute=true;observer.gameMode=MODE_PRACTICE;observer.bounds=g.bounds;observerPeer=&observer;
+        observer.net.beginJoin(ntohs(address.sin_port),"127.0.0.1","DSHK_OBSERVER");
+        for(int i=0;i<200&&(observer.net.status()!=NET_READY||observer.dshkRemotes.count(id)==0);i++){pump(3);observer.net.update(0);observer.dshkNetPump();}
+        check(observer.net.status()==NET_READY&&observer.dshkRemotes.count(id)&&observer.dshkRemotes[id].deployed,
+            "late join receives complete batched deployed and undeployed owner states");
         target.pos={3,0,-12};target.health=target.maxHealth=10000;g.enemies.push_back(target);client.mouseDown[0]=true;const int carried=client.weapons[0].mag;pump(320,true);client.mouseDown[0]=false;pump(120);
         check(g.enemies.back().health<10000&&client.dshk.ammo<dshk::BELT&&client.weapons[0].mag==carried,"remote mounted intent damages on host without spoofing held-gun damage or ammunition");
         auto& canonical=g.dshkRemotes[id];const int ammunition=canonical.ammo,sequence=canonical.request,life=canonical.life;
@@ -89,10 +132,28 @@ int runDshkTests(Game&) {
         check(canonical.ammo==ammunition,"duplicate wrong-life and out-of-traverse fire cannot spend or create shots");
         check(!client.dshkDamage(id,1000,0)&&canonical.health==dshk::HEALTH,"client cannot directly choose emplacement damage");
         const int chargesBefore=client.dshk.charges,ammoBefore=client.dshk.ammo;const float healthBefore=client.dshk.health;client.dshkHostChanged();check(client.dshk.charges==chargesBefore&&client.dshk.ammo==ammoBefore&&client.dshk.health==healthBefore,"host endpoint change preserves all carried emplacement resources");pump(100);
-        PvpRules rules;g.pvpm.active=true;g.pvpm.rules=&rules;g.pvpm.mode=PVP_TDM;g.pvpm.t=1;g.pvpm.addPlayer(g.net.myId(),0,"DSHK_HOST");g.pvpm.addPlayer(id,1,"DSHK_CLIENT");g.pvpm.find(g.net.myId())->pos={3,0,-8};g.pvpm.find(id)->pos={3,0,0};g.player.pos={3,0,-8};g.player.armor=0;g.spawnShield=0;g.enemies.clear();
+        // Start the actual match clock; merely setting active left timeLeft=0,
+        // so the kill ended the fixture and correctly disabled later gadgets.
+        PvpRules rules;check(g.pvpm.start(rules,PVP_TDM),"equipment combat fixture starts a live timed PvP round");g.pvpm.t=1;g.pvpm.addPlayer(g.net.myId(),0,"DSHK_HOST");g.pvpm.addPlayer(id,1,"DSHK_CLIENT");g.pvpm.find(g.net.myId())->pos={3,0,-8};g.pvpm.find(id)->pos={3,0,0};g.player.pos={3,0,-8};g.player.armor=0;g.spawnShield=0;g.enemies.clear();
         canonical.heat=0;canonical.overheated=false;canonical.fireCd=0;canonical.ammo=50;g.dshkSync=0;pump(120);client.mouseDown[0]=true;pump(300,true);client.mouseDown[0]=false;
         check(g.player.health<=0&&!g.hfx.killFeed.empty()&&g.hfx.killFeed.front().weapon=="DSHK","host-simulated remote DShK resolves PvP health and exact kill method");
         g.dshkDamage(id,1000,0);pump(160);check(!client.dshk.on&&!client.dshk.deployed&&client.dshk.health==0,"destroyed remote emplacement releases its owner and converges shared health");
+        auto* remoteOwner=g.net.findById(id);++remoteOwner->pvpLife;client.net.findById(id)->pvpLife=remoteOwner->pvpLife;
+        const long long respawnPackets=equipmentStep(.001f);
+        check(respawnPackets>0&&client.dshk.life==remoteOwner->pvpLife&&client.dshk.charges==dshk::CHARGES&&client.dshk.ammo==dshk::BELT&&!client.dshk.deployed,
+            "remote respawn immediately refills one authoritative life and removes old emplacement");
+        const bool redeployed=client.dshkDeploy();pump(160);observer.net.update(0);observer.dshkNetPump();
+        const bool visibleBeforeLeave=observer.dshkRemotes.count(id)&&observer.dshkRemotes[id].deployed;
+        check(redeployed&&client.dshk.on&&g.dshkRemotes[id].on&&visibleBeforeLeave&&!g.pvpm.over,
+            "respawned owner redeploys a genuine live emplacement before departure");
+        logLine("[dshktest] departure precondition request=%d ownerOn=%d hostOn=%d observerVisible=%d life=%d/%d pending=%d state=%d",
+            redeployed?1:0,client.dshk.on?1:0,g.dshkRemotes[id].on?1:0,visibleBeforeLeave?1:0,client.dshk.life,g.dshkRemotes[id].life,client.dshk.pending?1:0,client.state);
+        client.net.leave();pump(160);observer.net.update(0);observer.dshkNetPump();
+        logLine("[dshktest] departure result hostPeer=%d hostDeployed=%d observerState=%d observerDeployed=%d observerOn=%d",
+            g.net.findById(id)?1:0,g.dshkRemotes[id].deployed?1:0,observer.net.status(),observer.dshkRemotes[id].deployed?1:0,observer.dshkRemotes[id].on?1:0);
+        check(visibleBeforeLeave&&observer.dshkRemotes.count(id)&&!observer.dshkRemotes[id].deployed&&!observer.dshkRemotes[id].on,
+            "owner departure promptly removes its deployed gun from other peers");
+        observer.net.leave();observerPeer=nullptr;
     }
     client.net.leave();g.pvpStop();g.net.leave();prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;g_upgLocal=levels;
     logLine("[dshktest] %d passed, %d failed",passed,failures);return failures;

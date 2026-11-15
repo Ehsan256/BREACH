@@ -130,7 +130,7 @@ void Game::sceneUploadFrame() {
     S.set1f("uDetailDist", detD[tier]);
     S.set1f("uEmissive", 0.0f);
     S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
-    S.set1i("uTonemap", postEnabled ? 0 : 1);
+    S.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     S.set1i("uThermal",sceneThermalActive()?1:0);
     S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
@@ -161,10 +161,20 @@ void Game::sceneUploadFrame() {
 }
 
 void Game::render() {
+    static const bool profileStalls=getenv("MW4_PERF")!=nullptr;
+    LARGE_INTEGER stageStart{};
+    if(profileStalls)QueryPerformanceCounter(&stageStart);
+    auto stage=[&](const char* name){
+        if(!profileStalls)return;
+        LARGE_INTEGER end{};QueryPerformanceCounter(&end);
+        const double ms=1000.0*(end.QuadPart-stageStart.QuadPart)/(double)perfFreq.QuadPart;
+        if(ms>50)logLine("cpu-stall: frame=%d %s %.3f ms",frameNo,name,ms);
+        stageStart=end;
+    };
     gfxperf::frameBegin();
     sceneShader.use();
     sceneShader.set1i("uOperatorSurface", 0);
-    bool usePost = postEnabled && post.enabled;
+    bool usePost = postEnabled && post.enabled && (gfxQuality > 0 || renderScale < .999f);
     const bool aerial=gunshipActive() && state!=ST_MENU;
     static int dbg = -1;   // MW4_DBG bits for profiling: 4 = skip shadow pass, 8 = skip level, 16 = skip enemies
     if (dbg < 0) { const char* d = getenv("MW4_DBG"); dbg = d ? atoi(d) : 0; }
@@ -205,6 +215,7 @@ void Game::render() {
     g_camFrustum.set(vp);
     if (!noSun) fitShadowToCamera(aerial?player.pos+Vec3(0,1.7f,0):camPos, fwd);        // keep the shadow box on the terrain
     g_shadowFrustum.set(shadowVP);
+    stage("camera");
 
     // ---- shadow pass (renders into its own target)
     gfxperf::passBegin(GP_SHADOW);
@@ -212,6 +223,7 @@ void Game::render() {
     if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
     shadow.end(width, height);
     gfxperf::passEnd(GP_SHADOW);
+    stage("shadow");
 
     if (usePost) {
         // dynamic resolution = a sub-viewport of targets allocated once at the window size (no FBO re-creation per governor step)
@@ -233,6 +245,15 @@ void Game::render() {
     } else {
         glViewport(0, 0, width, height);
     }
+    if(profileStalls){
+        static int lastW=0,lastH=0,lastQ=-1,lastOutW=0,lastOutH=0;
+        const int expectedW=usePost?post.rw:width,expectedH=usePost?post.rh:height;
+        if(lastW!=expectedW||lastH!=expectedH||lastQ!=gfxQuality||lastOutW!=width||lastOutH!=height){
+            GLint viewport[4]={};glGetIntegerv(GL_VIEWPORT,viewport);
+            logLine("render-target: output=%dx%d viewport=%dx%d quality=%d hdr=%d",width,height,viewport[2],viewport[3],gfxQuality,usePost&&gfxQuality>0?1:0);
+            lastW=expectedW;lastH=expectedH;lastQ=gfxQuality;lastOutW=width;lastOutH=height;
+        }
+    }
     if(aerial)glClearColor(.02f,.035f,.05f,1.f);else glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
@@ -242,12 +263,15 @@ void Game::render() {
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
     gfxperf::passEnd(GP_WORLD);
+    stage("world");
     gfxperf::passBegin(GP_ENEMY);
     if (!(dbg & 16)) drawEnemies(vp, false);
     gfxperf::passEnd(GP_ENEMY);
+    stage("actors");
     gfxperf::passBegin(GP_SKY);
     drawSky(fwd);
     gfxperf::passEnd(GP_SKY);
+    stage("sky");
 
     Vec3 right = aerial?gunshipCameraRight():cameraRight();
     Vec3 up = normalize(cross(right, fwd));
@@ -281,6 +305,7 @@ void Game::render() {
 
     if (state != ST_MENU && !aerial) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient);
     gfxperf::passEnd(GP_FX);
+    stage("effects");
 
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
@@ -288,6 +313,7 @@ void Game::render() {
         if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on)drawViewmodel(proj);
     }
     gfxperf::passEnd(GP_VM);
+    stage("viewmodel");
 
     if (usePost) {
         gfxperf::passBegin(GP_POST);
@@ -301,6 +327,7 @@ void Game::render() {
 
     // Display-only victory rigs use no live battlefield positions or gameplay camera changes.
     if(huntResultActive())huntResultDraw();
+    stage("post");
 
     // ---- hud
     if (!(dbg & 64)) {
@@ -320,6 +347,7 @@ void Game::render() {
         }
         hud.end();
     }
+    stage("hud");
 }
 
 void Game::drawSky(const Vec3& fwd) {
@@ -340,7 +368,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set1f("uAspect", (float)width / height);
     skyShader.set1f("uTime", gameTime);
     skyShader.set3f("uSunDir", sunDir);
-    skyShader.set1i("uTonemap", postEnabled ? 0 : 1);
+    skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
     skyShader.set1i("uThermal",sceneThermalActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);

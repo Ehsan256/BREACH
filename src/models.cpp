@@ -5,6 +5,7 @@
 #include "models_prims.h"
 #include "models_hunt.h"
 #include "dshk.h"
+#include "gfx_perf.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -1483,6 +1484,42 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
         e.spinT += e.spinV * dt;
         if (e.spinT > 6283.0f) e.spinT -= 6283.185f;
     }
+}
+
+// The first visible operator must not import/build the whole shared body rig or
+// decode a new face texture in the middle of a match. Called with a current GL
+// context while the loading card is visible; headless tests retain lazy builds.
+void prepareActorAssets() {
+    GLint texture=0,unpack=4,vao=0,arrayBuffer=0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT,&unpack);
+    glGetIntegerv(0x85B5,&vao);         // GL_VERTEX_ARRAY_BINDING
+    glGetIntegerv(0x8894,&arrayBuffer); // GL_ARRAY_BUFFER_BINDING
+    const float previousDetail=mp::g_detail;
+    const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();
+    LARGE_INTEGER start{},end{},frequency{};
+    if(timing){QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&start);}
+    buildEnemyMeshes();
+    if(timing) {
+        QueryPerformanceCounter(&end);
+        logLine("actor-assets: phase=loading rig=%.2f ms",1000.0*(end.QuadPart-start.QuadPart)/frequency.QuadPart);
+    }
+    // Four operator heads plus Farah's separately mapped wrap; these are the
+    // exact same cached surfaces used by remote players, NPCs and WWII models.
+    for(int surface=0;surface<5;surface++) {
+        if(timing)QueryPerformanceCounter(&start);
+        const GLuint textureId=operatorHeadTexture(surface);
+        if(timing) {
+            QueryPerformanceCounter(&end);
+            logLine("actor-assets: phase=loading surface=%d ready=%d %.2f ms",surface,textureId?1:0,
+                    1000.0*(end.QuadPart-start.QuadPart)/frequency.QuadPart);
+        }
+    }
+    mp::g_detail=previousDetail;
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER,arrayBuffer);
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT,unpack);
 }
 
 void enemyEmitParts(const Enemy& e, float time, bool faceFallback,

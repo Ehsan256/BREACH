@@ -1488,7 +1488,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1i("uUseTex", 1);
     vmShader.set1i("uUseNormal", 0);
     vmShader.set1f("uRough", 0.4f);
-    vmShader.set1i("uTonemap", postEnabled ? 0 : 1);
+    vmShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     vmShader.set1i("uGlass", 0);
     vmShader.set3f("uFlashPos", vm.muzzleV);
     vmShader.set3f("uFlashColor", Vec3(1.0f, 0.62f, 0.24f));
