@@ -1,0 +1,118 @@
+param(
+    [Parameter(Mandatory=$true)][string]$Build,
+    [string]$OutDir,                       # default: repo docs/images/graphics/<phase>
+    [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
+    [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
+    [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720'
+)
+# Fixed-pose screenshot harness for the graphics overhaul (Phase 0 baseline and per-phase A/B).
+# Modeled on capture-weapons.ps1: one private desktop, one process per shot, no configuration changes.
+# Poses come from the [load] spawn line (maps 0-4) or absolute coordinates (Desert Outpost subjects).
+$ErrorActionPreference='Stop'
+$resolved=(Resolve-Path -LiteralPath $Build).Path
+$buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}else{Split-Path -Parent $resolved}
+$executable=Join-Path $buildRoot 'Breach.exe'
+$engine=Join-Path $buildRoot 'mw4_engine.dll'
+if(!(Test-Path -LiteralPath $executable) -or !(Test-Path -LiteralPath $engine)){throw 'Build must contain Breach.exe and mw4_engine.dll.'}
+if(!$OutDir){
+    $repoRoot=Split-Path -Parent $buildRoot
+    if(!(Test-Path -LiteralPath (Join-Path $repoRoot 'docs'))){$repoRoot=(Split-Path -Parent $repoRoot)}
+    $OutDir=Join-Path $repoRoot 'docs\images\graphics\capture'
+}
+if(!(Test-Path -LiteralPath $OutDir)){New-Item -ItemType Directory -Path $OutDir -Force | Out-Null}
+
+. (Join-Path $PSScriptRoot 'graphics-common.ps1')
+Add-Type -AssemblyName System.Drawing
+
+# quality tier -> --quality / --scale (matches the presets in breach.cfg and docs/PERF.md)
+$tierArgs=@{Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
+# Resolution defaults to compact baseline PNGs; use 1920x1080 for material acceptance.
+
+# Absolute poses for map 2 (DESERT OUTPOST, spawn 0,0,28, walls +-35): subjects from level_desert.cpp
+$poses=[ordered]@{}
+# Desert Outpost subjects (map 2)
+$poses['d2-spawnview']  =@{Map=2;PlayerView=$true}                                                          # player view at spawn (includes viewmodel)
+$poses['d2-oasis']      =@{Map=2;Eye=@(16.0,5.0,16.0);Focus=@(24.0,2.5,24.0)}                               # palms, pond, bushes
+$poses['d2-rocks']      =@{Map=2;Eye=@(-24.0,2.2,-23.0);Focus=@(-30.0,1.2,-31.0)}                           # rock plateau + ramp + shrub
+$poses['d2-market']     =@{Map=2;Eye=@(2.0,2.0,-15.0);Focus=@(-2.0,1.0,-22.0)}                              # stalls (wood + sand awnings)
+$poses['d2-tents']      =@{Map=2;Eye=@(12.0,2.5,-10.0);Focus=@(23.0,1.5,-20.0)}                             # tents, camo net, sandbag ring
+$poses['d2-fort']       =@{Map=2;Eye=@(-4.0,3.0,0.0);Focus=@(-20.0,4.0,-13.0)}                               # fort house
+$poses['d2-overview']   =@{Map=2;Eye=@(0.0,52.0,-60.0);Focus=@(0.0,2.0,5.0)}                                 # wide outdoor
+$poses['d2-enemy']      =@{Map=2;PlayerView=$true;ExtraArguments='--face 0'}                                  # existing passive close-up lineup
+$poses['d2-explosion']  =@{Map=2;Eye=@(0.0,3.0,13.0);Focus=@(0.0,0.0,3.0);Environment='MW4_FXTEST=explode;MW4_FXAT=0'} # six frames after detonation
+# spawn-relative poses for maps 0-4: the script probes the [load] spawn once per map
+foreach($m in 0..4){
+    $poses["m$m-spawnview"]=@{Map=$m;PlayerView=$true}
+    $poses["m$m-field"]    =@{Map=$m;SpawnRel=$true;Eye=@(12.0,2.2,0.0);Focus=@(0.0,1.0,0.0)}                 # ground level toward spawn
+    $poses["m$m-overview"] =@{Map=$m;SpawnRel=$true;Eye=@(24.0,42.0,24.0);Focus=@(0.0,0.0,0.0)}               # wide view of the spawn area
+}
+# Indoor map: stay in the double-height atrium instead of looking at walls or the outside roof.
+$poses['m3-field']=@{Map=3;Eye=@(-6.0,2.2,27.0);Focus=@(-6.0,1.0,9.0)} # clear of the spawn-plaza flatbed truck
+$poses['m4-field']=@{Map=4;Eye=@(4.5,1.7,0.0);Focus=@(-4.0,1.0,0.0)}
+$poses['m4-overview']=@{Map=4;Eye=@(4.0,6.0,4.0);Focus=@(-2.0,0.5,-2.0)}
+$requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
+if(!$requested.Count){$requested=@($poses.Keys)}
+foreach($name in $requested){if(!$poses.Contains($name)){throw "Unknown pose: $name. Available: $($poses.Keys -join ', ')"}}
+
+$desktopName='BreachGfx_'+[guid]::NewGuid().ToString('N')
+$desktop=[BreachGraphicsCapture]::Open($desktopName)
+$log=Join-Path $buildRoot 'mw4.log'
+$results=@()
+$manifest=Join-Path $OutDir 'captures.json'
+if(Test-Path -LiteralPath $manifest){$results=Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json}
+$spawns=@{}
+$engineHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
+$config=Join-Path $buildRoot 'breach.cfg'
+$configHash=if(Test-Path -LiteralPath $config){(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash}else{'absent'}
+try {
+    foreach($name in $requested) {
+        $pose=$poses[$name]
+        $map=[int]$pose.Map
+        # probe the spawn point once per map (one short run, log is cleared first)
+        if($pose.SpawnRel -and !$spawns.ContainsKey($map)){
+            $probeArgs="--demo --static --noai --map $map --quality 1 --frames 2 --shot gfxprobe.bmp --mute"
+            if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
+            $probeExit=[BreachGraphicsCapture]::Run($desktopName,$executable,$probeArgs,$buildRoot,'MW4_RES=320x240')
+            if($probeExit -ne 0){throw "Spawn probe failed for map $map (exit $probeExit)"}
+            $spawnLine=@(Select-String -LiteralPath $log -SimpleMatch -Pattern '[load] map' | Select-Object -Last 1)
+            if(!$spawnLine){throw "No [load] spawn line for map $map"}
+            $m=[regex]::Match($spawnLine.Line,'spawn (-?[\d.]+), (-?[\d.]+), (-?[\d.]+)')
+            if(!$m.Success){throw "Cannot parse spawn from: $($spawnLine.Line)"}
+            $spawns[$map]=@($m.Groups[1..3] | ForEach-Object {[double]::Parse($_.Value,[Globalization.CultureInfo]::InvariantCulture)})
+        }
+        foreach($tier in $Tiers){
+            $q=$tierArgs[$tier][0]; $scale=$tierArgs[$tier][1]
+            $shot="gfx-$name-$($tier.ToLowerInvariant())"
+            $freecamArg=''
+            if($pose.PlayerView){ $freecamArg='' }
+            elseif($pose.SpawnRel){
+                $sx,$sy,$sz=$spawns[$map]
+                $aim=Get-GraphicsAim @(($sx+$pose.Eye[0]),($sy+$pose.Eye[1]),($sz+$pose.Eye[2])) @(($sx+$pose.Focus[0]),($sy+$pose.Focus[1]),($sz+$pose.Focus[2]))
+                $freecamArg=[string]::Format([Globalization.CultureInfo]::InvariantCulture,'--freecam {0},{1},{2},{3}',($sx+$pose.Eye[0]),($sy+$pose.Eye[1]),($sz+$pose.Eye[2]),$aim)
+            } else {
+                $aim=Get-GraphicsAim $pose.Eye $pose.Focus
+                $freecamArg=[string]::Format([Globalization.CultureInfo]::InvariantCulture,'--freecam {0},{1},{2},{3}',$pose.Eye[0],$pose.Eye[1],$pose.Eye[2],$aim)
+            }
+            $arguments="--demo --static --noai --weapon 0 --operator 0 --map $map --quality $q --scale $scale --frames 90 $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
+            $settings="MW4_RES=$resolution"
+            if($pose.Environment){$settings+=';'+$pose.Environment}
+            if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
+            $started=Get-Date
+            Write-Output "Capturing $name ($tier) on a private desktop"
+            $exitCode=[BreachGraphicsCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)
+            $resultLog=Join-Path $OutDir "$shot.log"
+            if(Test-Path -LiteralPath $log){Copy-Item -LiteralPath $log -Destination $resultLog -Force}
+            $shotPath=Join-Path $buildRoot "$shot.bmp"
+            if($exitCode -ne 0){throw "$name ($tier) failed with native exit $exitCode"}
+            if(!(Test-Path -LiteralPath $shotPath) -or (Get-Item -LiteralPath $shotPath).LastWriteTime -lt $started){throw "No fresh screenshot for $name ($tier)"}
+            $png=Join-Path $OutDir "$shot.png"
+            $bitmap=[System.Drawing.Image]::FromFile($shotPath)
+            try {$bitmap.Save($png,[System.Drawing.Imaging.ImageFormat]::Png)} finally {$bitmap.Dispose()}
+            if(Test-Path -LiteralPath $png){Remove-Item -LiteralPath $shotPath -Force; $shotPath=$png}
+            $results=@($results | Where-Object {!($_.Pose -eq $name -and $_.Tier -eq $tier)})
+            $results+=[pscustomobject][ordered]@{Pose=$name;Tier=$tier;Map=$map;Quality=$q;Scale=$scale;Screenshot=[IO.Path]::GetFileName($shotPath);Log=[IO.Path]::GetFileName($resultLog);Resolution=$Resolution;Arguments=$arguments;Environment=$settings;EngineSHA256=$engineHash;ConfigSHA256=$configHash;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
+            $results|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $manifest -Encoding UTF8
+            Write-Output "$name ($tier): $shotPath"
+        }
+    }
+} finally {[BreachGraphicsCapture]::Close($desktop)}

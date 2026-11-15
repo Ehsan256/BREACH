@@ -7,6 +7,14 @@ Serious Sam 4 is a **reference for quality only**. Never copy or import its asse
 All new assets must be CC0 / CC-BY / self-made and recorded in `CREDITS.md` + the per-folder `LICENSES.txt`/`sources.json`
 (follow the existing `assets/pbr/LICENSES.txt` pattern).
 
+## Status log (update as you go)
+- **Phase 0 harness and references implemented (2026-11-15; validation gate open):** corrected yaw/pitch and blocked camera poses; 96 reviewed 1280x720 PNGs (24 poses x four tiers), including enemy/explosion fixtures, in `docs/images/graphics/baseline/`. Added serial benchmark/review tools, subset-safe manifests and engine/config hashes.
+- **Phase 0 measurements recorded:** all four tiers x maps 0-4 at 1920x1080 in `docs/PERF.md`, with GPU passes, raw wall percentiles, CPU update/submit split, load times and upload accounting. MEDIUM: 69-78 FPS, GPU 10.74-12.42 ms after the main game was closed. Benchmark-only GPU completion prevents private-desktop queueing from falsifying FPS; demo autofire is disabled. LOW currently ignores its requested render scale because post is off.
+- **Phase 0 audit/architecture:** native CSV extended to 189 material slots across 27 maps, with actual file dimensions, provenance, optional AO and fallback/mismatch notes. `docs/graphics-architecture.md` records the pipeline decisions and memory-counter limits; resident VRAM is unavailable on this Intel driver.
+- **Validation still required before closing Phase 0:** build passes; first full tests 44/46, final full run 43/46. PvP reconnect/spawn failures reproduce with pre-change implementations. The additional T44 zombie movement audit passes standalone in both builds but failed once in the full suite. Details: `docs/images/graphics/baseline/validation.txt`. Gameplay, networking and protocol 34 are unchanged.
+- **Next:** resolve the existing test gate, then start Phase 1's complete Desert Outpost material/PBR slice. No PBR shading, new art or foliage overhaul is claimed by this instrumentation checkpoint.
+
+
 ## 0. Ground rules
 
 - **Do not rewrite working systems.** Gameplay, physics, networking (`NET_PROTO` 34), weapons, animation, menus, tests stay intact.

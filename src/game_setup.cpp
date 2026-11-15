@@ -375,7 +375,11 @@ void Game::applyGfxQuality() {
 }
 
 bool Game::initResources() {
-    // real PBR sets (assets\pbr) are 1K; low/medium quality sample them at 512 to save bandwidth (procedural fallback is always 512)
+    LARGE_INTEGER textureStart, textureEnd, textureFrequency;
+    QueryPerformanceFrequency(&textureFrequency);
+    QueryPerformanceCounter(&textureStart);
+    const long long textureBytesBefore = gfxTextureBytes;
+    // Real sets are loaded at 1K on every current tier; the procedural fallback is capped at 512.
     const int matSize = 1024;
     matMaps[MAT_GROUND]   = genMaterialMaps(MAT_GROUND, matSize);
     matMaps[MAT_ASPHALT]  = genMaterialMaps(MAT_ASPHALT, matSize);
@@ -383,6 +387,10 @@ bool Game::initResources() {
     matMaps[MAT_METAL]    = genMaterialMaps(MAT_METAL, matSize);
     matMaps[MAT_WOOD]     = genMaterialMaps(MAT_WOOD, matSize);
     matMaps[MAT_SAND]     = genMaterialMaps(MAT_SAND, matSize);
+    QueryPerformanceCounter(&textureEnd);
+    logLine("[load] materialTextures %.1f ms | textureUpload %.2f MiB (six world sets, including mips)",
+            (textureEnd.QuadPart - textureStart.QuadPart) * 1000.0 / textureFrequency.QuadPart,
+            (gfxTextureBytes - textureBytesBefore) / (1024.0 * 1024.0));
     texGround = matMaps[MAT_GROUND].albedo;
     texAsphalt = matMaps[MAT_ASPHALT].albedo;
     texConcrete = matMaps[MAT_CONCRETE].albedo;
@@ -846,6 +854,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         QueryPerformanceCounter(&now);
         float dt = (float)((double)(now.QuadPart - perfLast.QuadPart) / (double)perfFreq.QuadPart);
         perfLast = now;
+        const float wallDt = dt; // Instrumentation must not hide stalls behind the simulation's 100 ms clamp.
         if (dt < 0.0005f) dt = 0.0005f;
         if (dt > 0.1f) dt = 0.1f;
         if (!shotPath.empty()) { static float sdt = getenv("MW4_SHOTDT") ? (float)atof(getenv("MW4_SHOTDT")) : (1.0f / 60.0f); dt = sdt; }   // screenshots: fixed time step = reproducible frames (clouds, animation) across builds
@@ -858,13 +867,22 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
             gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();
         }
-        gfxperf::pushFrame(dt * 1000.0f);
-        if (!benchTick(dt)) { running = false; break; }
+        gfxperf::pushFrame(wallDt * 1000.0f);
+        if (!benchTick(wallDt)) { running = false; break; }
+        LARGE_INTEGER cpuStart = {}, cpuUpdated = {}, cpuSubmitted = {};
+        const bool timeCpu = gfxperf::gpuOn && !serverEnabled();
+        if (timeCpu) QueryPerformanceCounter(&cpuStart);
         { extern void padFrame(Game&, float); padFrame(*this, dt); }   // XInput controller -> inputKey / mouse deltas (pad.cpp)
         update(dt);
         { extern void tutorialFrame(Game&, float); tutorialFrame(*this, dt); }   // guided tutorial steps + target dummies (tutorial_game.cpp), only on the TRAINING GROUNDS map
+        if (timeCpu) QueryPerformanceCounter(&cpuUpdated);
         if (serverEnabled()) { serverTick(*this, dt); Sleep(4); } else render();   // dedicated server (server.cpp): simulate only, never draw
         gfxperf::frameEnd();
+        if (timeCpu) {
+            QueryPerformanceCounter(&cpuSubmitted);
+            gfxperf::cpuUpdateMs = (cpuUpdated.QuadPart - cpuStart.QuadPart) * 1000.0 / perfFreq.QuadPart;
+            gfxperf::cpuSubmitMs = (cpuSubmitted.QuadPart - cpuUpdated.QuadPart) * 1000.0 / perfFreq.QuadPart;
+        }
 
         // dynamic-resolution governor: keep ~60 fps by lowering the internal render scale when frames run long
         if (autoScale && postEnabled && post.enabled && state == ST_PLAY && dt < 0.09f) {
@@ -893,14 +911,15 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         // perf log: set MW4_PERF=1 -> avg/max frame time every 240 frames in mw4.log
         {
             static int perfOn = -1;
-            static double acc = 0, worst = 0; static int cnt = 0;
+            static double acc = 0, worst = 0, cpuUpdate = 0, cpuSubmit = 0; static int cnt = 0;
             if (perfOn < 0) perfOn = getenv("MW4_PERF") ? 1 : 0;
             if (perfOn) {
-                acc += dt; if (dt > worst) worst = dt; cnt++;
+                acc += wallDt; if (wallDt > worst) worst = wallDt; cnt++;
+                cpuUpdate += gfxperf::cpuUpdateMs; cpuSubmit += gfxperf::cpuSubmitMs;
                 if (cnt >= 240) {
-                    logLine("perf: q=%d %dx%d scale %.2f avg %.2f ms (%.0f fps) worst %.1f ms | draws %d tris %ldK | gpu %.2f [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f]", gfxQuality, width, height, renderScale, acc / cnt * 1000.0, cnt / acc, worst * 1000.0,
-                            gfxperf::lastDraws, gfxperf::lastTris / 1000, gfxperf::gpuTotalMs, gfxperf::gpuMs[0], gfxperf::gpuMs[1], gfxperf::gpuMs[2], gfxperf::gpuMs[3], gfxperf::gpuMs[4], gfxperf::gpuMs[5], gfxperf::gpuMs[6]);
-                    acc = 0; worst = 0; cnt = 0;
+                    logLine("perf: q=%d %dx%d scale %.2f avg %.2f ms (%.0f fps) worst %.1f ms | draws %d tris %ldK | gpu %.2f [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f] | cpu update %.3f submit %.3f ms", gfxQuality, width, height, renderScale, acc / cnt * 1000.0, cnt / acc, worst * 1000.0,
+                            gfxperf::lastDraws, gfxperf::lastTris / 1000, gfxperf::gpuTotalMs, gfxperf::gpuMs[0], gfxperf::gpuMs[1], gfxperf::gpuMs[2], gfxperf::gpuMs[3], gfxperf::gpuMs[4], gfxperf::gpuMs[5], gfxperf::gpuMs[6], cpuUpdate / cnt, cpuSubmit / cnt);
+                    acc = 0; worst = 0; cpuUpdate = cpuSubmit = 0; cnt = 0;
                 }
             }
         }
@@ -911,6 +930,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         }
 
         if (!serverEnabled()) SwapBuffers(hdc);
+        // Hidden/private desktops do not reliably throttle swaps. Complete each benchmark
+        // frame so wall timings and delayed GPU queries cannot run ahead into later maps.
+        if (benchActive() && !serverEnabled()) glFinish();
         frameNo++;
 
         for (int i = 0; i < 256; i++) pressed[i] = false;

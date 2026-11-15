@@ -88,3 +88,135 @@ Measured on a busy shared PC (other agents building/running), 1080p MEDIUM 0.85,
 - **Chunk culling**: implemented (28 m cells per material, AABB frustum test, `MW4_CHUNK=1`) but **measured worse on the bench maps** (draws 517 -> 708, no triangle reduction, shadow pass 0.87 -> 1.24 ms), so it is **off by default**. Enemy draw merge (31 -> 12) was not attempted.
 - **Weather** (`weather.cpp`, keyed by `MapDef::key`): rain (street, dock, oldquarter), snow (night, summit), dust (desert, rust, nuketown), wet-surface specular up / roughness down, fog multiplier per map. Screen-space additive overlay, 1/2/3 layers for MEDIUM/HIGH/ULTRA, off on LOW or when render scale < 0.7. Cost about +0.4 ms (fx pass 0.08 -> 0.5 ms) on weather maps. `MW4_WEATHER=0` off, `=1` forces rain.
 - **Upscale pass**: `post.upscaleOn` now turns on automatically when render scale < 0.84 (off again above 0.87); the composite sharpening is skipped while it is on (no double sharpen). `MW4_FSR=0/1` forces. Cost not separately measured (previous estimate about 1 ms at 1080p).
+
+## Graphics overhaul - Phase 0 reference (2026-11-15)
+
+Intel UHD Graphics 730, driver 30.0.101.1109, GL 3.3 core. One serial run per tier at
+1920x1080, 90 warm-up + 360 measured frames per map, fixed camera sweep and 14 passive
+soldiers. The other game instance was closed before these accepted runs; all four JSON
+files record an empty concurrent-game PID list. Builds, captures and tests were not
+running during collection. Earlier shared-load/unsynchronized trials are excluded.
+
+The harness now disables demo movement/autofire, completes GPU work after each benchmark
+frame, and uses raw wall-clock deltas instead of the simulation's 100 ms clamp. Private
+desktops otherwise let the CPU queue far ahead and report impossible wall FPS. This
+synchronization is benchmark-only and makes wall times conservative by removing CPU/GPU
+overlap; normal play is unchanged. Compare future work against this corrected baseline,
+not the historical tables above. GPU pass times remain the primary rendering metric.
+
+LOW requests scale 0.75, but its existing direct-render path ignores that value because
+post processing is disabled: it renders at native 1920x1080. MEDIUM uses 1632x918 (0.85),
+and HIGH/ULTRA use native resolution. Vsync and the governor are disabled.
+
+Raw logs, commands, engine/config hashes and CSV: [baseline artifacts](images/graphics/baseline/README.md).
+CPU submit includes driver work/query collection, excludes swaps and the benchmark GPU
+completion wait. GPU sums can differ from the rounded pass columns.
+
+
+### Frame statistics and submitted geometry
+
+| Tier | Map | Avg ms | FPS | p95 ms | p99 ms | Worst ms | GPU ms | Draws | Triangles K | CPU update ms | CPU submit ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Low | 0 | 10.78 | 93 | 11.66 | 12.19 | 12.27 | 8.91 | 589 | 1529 | 0.103 | 1.457 |
+| Low | 1 | 10.77 | 93 | 11.86 | 13.51 | 13.82 | 8.92 | 583 | 1527 | 0.103 | 1.444 |
+| Low | 2 | 9.96 | 100 | 10.87 | 11.41 | 11.74 | 8.15 | 583 | 1406 | 0.100 | 1.408 |
+| Low | 3 | 12.77 | 78 | 13.76 | 14.29 | 14.36 | 10.86 | 640 | 1608 | 0.101 | 1.511 |
+| Low | 4 | 11.63 | 86 | 12.71 | 13.26 | 13.34 | 9.95 | 392 | 832 | 0.100 | 1.319 |
+| Medium | 0 | 13.00 | 77 | 14.04 | 14.43 | 14.95 | 10.89 | 596 | 1529 | 0.102 | 1.485 |
+| Medium | 1 | 13.09 | 76 | 13.96 | 14.84 | 17.11 | 10.95 | 590 | 1527 | 0.102 | 1.532 |
+| Medium | 2 | 12.93 | 77 | 13.68 | 14.42 | 15.20 | 10.74 | 590 | 1406 | 0.102 | 1.592 |
+| Medium | 3 | 14.55 | 69 | 15.31 | 15.74 | 16.90 | 12.42 | 647 | 1608 | 0.101 | 1.565 |
+| Medium | 4 | 12.84 | 78 | 13.76 | 14.29 | 14.76 | 11.00 | 398 | 832 | 0.101 | 1.282 |
+| High | 0 | 15.78 | 63 | 16.54 | 16.86 | 17.12 | 13.86 | 600 | 1529 | 0.101 | 1.496 |
+| High | 1 | 16.18 | 62 | 16.81 | 17.17 | 19.87 | 14.20 | 594 | 1527 | 0.099 | 1.564 |
+| High | 2 | 16.09 | 62 | 16.87 | 17.22 | 17.84 | 14.10 | 594 | 1406 | 0.101 | 1.579 |
+| High | 3 | 18.32 | 55 | 19.15 | 19.55 | 19.91 | 16.39 | 651 | 1608 | 0.102 | 1.527 |
+| High | 4 | 15.75 | 63 | 16.96 | 17.28 | 18.45 | 13.93 | 402 | 832 | 0.102 | 1.427 |
+| Ultra | 0 | 17.27 | 58 | 18.19 | 18.57 | 18.96 | 15.34 | 600 | 1529 | 0.102 | 1.467 |
+| Ultra | 1 | 18.15 | 55 | 19.08 | 19.45 | 20.22 | 16.17 | 594 | 1527 | 0.100 | 1.561 |
+| Ultra | 2 | 17.79 | 56 | 18.77 | 19.11 | 19.34 | 15.85 | 594 | 1406 | 0.100 | 1.508 |
+| Ultra | 3 | 21.61 | 46 | 22.81 | 23.65 | 24.14 | 19.62 | 651 | 1608 | 0.102 | 1.583 |
+| Ultra | 4 | 15.89 | 63 | 16.85 | 17.14 | 17.43 | 14.09 | 402 | 832 | 0.103 | 1.401 |
+
+### GPU pass times (ms)
+
+| Tier | Map | Shadow | World | Enemy | Sky | FX | Viewmodel | Post |
+|---|---|---|---|---|---|---|---|---|
+| Low | 0 | 0.96 | 4.45 | 1.02 | 1.85 | 0.00 | 0.63 | 0.00 |
+| Low | 1 | 0.94 | 4.66 | 1.03 | 1.67 | 0.00 | 0.63 | 0.00 |
+| Low | 2 | 0.84 | 3.96 | 1.01 | 1.70 | 0.00 | 0.63 | 0.00 |
+| Low | 3 | 1.05 | 6.58 | 1.18 | 1.41 | 0.00 | 0.64 | 0.00 |
+| Low | 4 | 0.00 | 8.68 | 0.65 | 0.03 | 0.00 | 0.59 | 0.00 |
+| Medium | 0 | 0.99 | 3.82 | 0.96 | 1.29 | 0.41 | 0.47 | 2.96 |
+| Medium | 1 | 1.00 | 4.06 | 0.84 | 1.17 | 0.41 | 0.45 | 3.02 |
+| Medium | 2 | 1.02 | 3.43 | 0.73 | 1.19 | 0.49 | 0.45 | 3.43 |
+| Medium | 3 | 1.09 | 5.40 | 0.98 | 0.99 | 0.49 | 0.46 | 3.01 |
+| Medium | 4 | 0.00 | 6.32 | 0.94 | 0.02 | 0.00 | 0.46 | 3.27 |
+| High | 0 | 1.17 | 4.94 | 1.06 | 1.79 | 0.84 | 0.57 | 3.49 |
+| High | 1 | 1.48 | 5.21 | 0.82 | 1.61 | 0.83 | 0.56 | 3.69 |
+| High | 2 | 1.35 | 4.47 | 0.87 | 1.64 | 1.09 | 0.56 | 4.12 |
+| High | 3 | 1.50 | 6.90 | 1.21 | 1.36 | 1.09 | 0.59 | 3.73 |
+| High | 4 | 0.00 | 8.75 | 0.62 | 0.03 | 0.00 | 0.55 | 3.99 |
+| Ultra | 0 | 2.22 | 5.03 | 1.06 | 1.79 | 1.12 | 0.58 | 3.55 |
+| Ultra | 1 | 3.66 | 4.74 | 0.76 | 1.61 | 1.12 | 0.57 | 3.71 |
+| Ultra | 2 | 2.47 | 4.53 | 0.96 | 1.64 | 1.50 | 0.58 | 4.17 |
+| Ultra | 3 | 4.37 | 6.82 | 1.01 | 1.36 | 1.51 | 0.58 | 3.96 |
+| Ultra | 4 | 0.00 | 8.92 | 0.62 | 0.03 | 0.00 | 0.55 | 3.98 |
+
+### Loading and upload accounting
+
+Resident VRAM is **unavailable**: this driver exposes neither NVX nor ATI memory-info
+extensions. Upload counters are not live allocations: deletions are not subtracted,
+and render targets/specialized uploads are excluded. World texture uploads include mips.
+The shader value below is cumulative compile/link time at the final map.
+
+
+| Tier | Material load ms | World texture upload MiB | Cumulative shader compile ms |
+|---|---|---|---|
+| Low | 552.0 | 72.00 | 587.8 |
+| Medium | 480.9 | 72.00 | 721.3 |
+| High | 467.8 | 72.00 | 702.3 |
+| Ultra | 491.6 | 72.00 | 735.0 |
+
+Last build per map in the benchmark run (initial menu/demo builds excluded):
+
+| Tier | Map | Build ms | Mesh upload KiB | Cumulative texture upload MiB |
+|---|---|---|---|---|
+| Low | 0 | 104.0 | 34754 | 83 |
+| Low | 1 | 89.5 | 33678 | 102 |
+| Low | 2 | 63.8 | 24282 | 102 |
+| Low | 3 | 100.8 | 39222 | 102 |
+| Low | 4 | 90.7 | 31243 | 102 |
+| Medium | 0 | 82.6 | 34754 | 83 |
+| Medium | 1 | 92.2 | 33678 | 102 |
+| Medium | 2 | 60.7 | 24282 | 102 |
+| Medium | 3 | 86.6 | 39222 | 102 |
+| Medium | 4 | 107.4 | 31243 | 102 |
+| High | 0 | 81.3 | 34754 | 83 |
+| High | 1 | 86.5 | 33678 | 102 |
+| High | 2 | 60.1 | 24282 | 102 |
+| High | 3 | 99.8 | 39222 | 102 |
+| High | 4 | 102.5 | 31243 | 102 |
+| Ultra | 0 | 86.7 | 34754 | 83 |
+| Ultra | 1 | 81.8 | 33678 | 102 |
+| Ultra | 2 | 59.3 | 24282 | 102 |
+| Ultra | 3 | 98.1 | 39222 | 102 |
+| Ultra | 4 | 101.4 | 31243 | 102 |
+
+### Acceptance and remaining limits
+
+- MEDIUM: **69-78 FPS**, GPU totals **10.74-12.42 ms**, p95 frame time **13.68-15.31 ms**.
+  The reference benchmark meets 60 FPS on all five maps. Desert Outpost's Phase 1 GPU
+  comparison starts at **10.74 ms**, with world pass **3.43 ms**.
+- HIGH Night Depot already costs **18.32 ms wall / 16.39 ms GPU**. Optimize it before
+  adding a full-screen pass or promoting expensive effects beyond ULTRA.
+- ULTRA ranges from **46 to 63 FPS**; Night Depot shadows alone cost **4.37 ms**.
+- The native material audit covers **189 map/material slots across 27 maps**, with
+  source IDs/URLs, dimensions, missing optional AO and procedural fallbacks. Specialized
+  imported/character/FX textures still need a complete per-surface audit.
+- All 96 reference PNGs have per-image review notes. Primitive vegetation, material
+  reuse, tiling, flat water, conspicuous weather and HUD/viewmodel obstruction remain.
+- Build succeeds. Full tests were **44/46** initially and **43/46** on the final rerun.
+  Existing PvP spawn/reconnect failures reproduce with pre-change implementations;
+  the rerun also reports the T44 map-0 zombie movement audit. The green-test phase
+  gate remains open. See [validation](images/graphics/baseline/validation.txt).
