@@ -525,6 +525,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     if (!createNativeWindow()) return false;
     if (!createGLContext()) return false;
+    glLogEnvironment();   // graphics overhaul (Phase 0): GL environment + VRAM + extension report into mw4.log
     {   // first run on this PC: choose the default preset from GL_RENDERER (integrated GPU -> MEDIUM at 0.85 scale with the governor on)
         const char* gr = (const char*)glGetString(GL_RENDERER);
         int cls = gfxClassifyGpu(gr);

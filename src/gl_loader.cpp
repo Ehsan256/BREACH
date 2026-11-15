@@ -1,5 +1,7 @@
 #include "gl_loader.h"
 #include <cstdio>
+#include <cstring>
+#include <string>
 
 PFNGLGENVERTEXARRAYSPROC glGenVertexArrays = nullptr;
 PFNGLBINDVERTEXARRAYPROC glBindVertexArray = nullptr;
@@ -42,6 +44,23 @@ PFNGLFRAMEBUFFERTEXTURE2DPROC glFramebufferTexture2D = nullptr;
 PFNGLCHECKFRAMEBUFFERSTATUSPROC glCheckFramebufferStatus = nullptr;
 PFNGLDELETEFRAMEBUFFERSPROC glDeleteFramebuffers = nullptr;
 
+// graphics overhaul (Phase 0): optional entry points; a null pointer means the feature is unavailable at runtime.
+PFNGLDRAWARRAYSINSTANCEDPROC glDrawArraysInstanced = nullptr;
+PFNGLDRAWELEMENTSINSTANCEDPROC glDrawElementsInstanced = nullptr;
+PFNGLVERTEXATTRIBDIVISORPROC glVertexAttribDivisor = nullptr;
+PFNGLGETUNIFORMBLOCKINDEXPROC glGetUniformBlockIndex = nullptr;
+PFNGLUNIFORMBLOCKBINDINGPROC glUniformBlockBinding = nullptr;
+PFNGLBINDBUFFERBASEPROC glBindBufferBase = nullptr;
+PFNGLBINDBUFFERRANGEPROC glBindBufferRange = nullptr;
+PFNGLCOMPRESSEDTEXIMAGE2DPROC glCompressedTexImage2D = nullptr;
+PFNGLTEXSTORAGE2DPROC glTexStorage2D = nullptr;
+PFNGLBLITFRAMEBUFFERPROC glBlitFramebuffer = nullptr;
+PFNGLDRAWBUFFERSPROC glDrawBuffers = nullptr;
+PFNGLFRAMEBUFFERTEXTUREPROC glFramebufferTexture = nullptr;
+PFNGLFRAMEBUFFERTEXTURELAYERPROC glFramebufferTextureLayer = nullptr;
+PFNGLGETSTRINGIPROC glGetStringi = nullptr;
+PFNGLMAPBUFFERRANGEPROC glMapBufferRange = nullptr;
+
 void* wglGetProc(const char* name) {
     void* p = (void*)wglGetProcAddress(name);
     if (p == nullptr || p == (void*)1 || p == (void*)2 || p == (void*)3 || p == (void*)-1)
@@ -50,6 +69,7 @@ void* wglGetProc(const char* name) {
 }
 
 #define LOAD(name) do { name = (decltype(name))wglGetProc(#name); if (!name) { missing++; OutputDebugStringA("Missing GL function: " #name "\n"); } } while(0)
+#define LOAD_OPTIONAL(name) do { name = (decltype(name))wglGetProc(#name); if (!name) OutputDebugStringA("Optional GL function missing: " #name "\n"); } while(0)
 
 bool glLoadFunctions() {
     int missing = 0;
@@ -65,5 +85,66 @@ bool glLoadFunctions() {
     LOAD(glActiveTexture); LOAD(glGenerateMipmap);
     LOAD(glGenFramebuffers); LOAD(glBindFramebuffer); LOAD(glFramebufferTexture2D);
     LOAD(glCheckFramebufferStatus); LOAD(glDeleteFramebuffers);
+    // graphics overhaul (Phase 0): all core GL 3.1/3.3 on a conforming driver; loaded so gaps are visible in the [gfx] report
+    LOAD_OPTIONAL(glDrawArraysInstanced); LOAD_OPTIONAL(glDrawElementsInstanced); LOAD_OPTIONAL(glVertexAttribDivisor);
+    LOAD_OPTIONAL(glGetUniformBlockIndex); LOAD_OPTIONAL(glUniformBlockBinding);
+    LOAD_OPTIONAL(glBindBufferBase); LOAD_OPTIONAL(glBindBufferRange);
+    LOAD_OPTIONAL(glCompressedTexImage2D); LOAD_OPTIONAL(glTexStorage2D);
+    LOAD_OPTIONAL(glBlitFramebuffer); LOAD_OPTIONAL(glDrawBuffers);
+    LOAD_OPTIONAL(glFramebufferTexture); LOAD_OPTIONAL(glFramebufferTextureLayer);
+    LOAD_OPTIONAL(glGetStringi); LOAD_OPTIONAL(glMapBufferRange);
     return missing == 0;
+}
+
+void logLine(const char* fmt, ...);
+
+// Byte counters for the [gfx]/[load] reports: defined in render.cpp (incremented by Mesh::upload / createTexture*).
+extern long long gfxTextureBytes;
+extern long long gfxMeshBytes;
+
+static bool glHasExtension(const char* name, const char* extString) {
+    return extString && std::strstr(extString, name) != nullptr;
+}
+
+void glLogEnvironment() {
+    const GLubyte* ver = glGetString(GL_VERSION);
+    const GLubyte* renderer = glGetString(GL_RENDERER);
+    const GLubyte* vendor = glGetString(GL_VENDOR);
+    const GLubyte* glsl = glGetString(GL_SHADING_LANGUAGE_VERSION);
+    logLine("[gfx] version=%s renderer=%s vendor=%s glsl=%s", ver ? (const char*)ver : "?", renderer ? (const char*)renderer : "?",
+            vendor ? (const char*)vendor : "?", glsl ? (const char*)glsl : "?");
+    GLint numExt = 0;
+    glGetIntegerv(GL_NUM_EXTENSIONS, &numExt);
+    std::string all;
+    bool s3tc = false, rgtc = false, bptc = false, aniso = false, texStorage = false, timerQuery = false, memNvx = false;
+    for (GLint i = 0; i < numExt; i++) {
+        const GLubyte* ext = glGetStringi ? glGetStringi(GL_EXTENSIONS, (GLuint)i) : nullptr;
+        if (!ext) continue;
+        const char* e = (const char*)ext;
+        if (std::strstr(e, "texture_compression_s3tc")) s3tc = true;
+        if (std::strstr(e, "texture_compression_rgtc")) rgtc = true;
+        if (std::strstr(e, "texture_compression_bptc")) bptc = true;
+        if (std::strstr(e, "texture_filter_anisotropic")) aniso = true;
+        if (std::strstr(e, "ARB_texture_storage")) texStorage = true;
+        if (std::strstr(e, "timer_query")) timerQuery = true;
+        if (std::strstr(e, "gpu_memory_info")) memNvx = true;
+        all += e; all += ' ';
+    }
+    logLine("[gfx] extensions %d: s3tc=%d rgtc=%d bptc=%d aniso=%d texstorage=%d timerquery=%d meminfo_nvx=%d", numExt,
+            s3tc ? 1 : 0, rgtc ? 1 : 0, bptc ? 1 : 0, aniso ? 1 : 0, texStorage ? 1 : 0, timerQuery ? 1 : 0, memNvx ? 1 : 0);
+    logLine("[gfx] entry points: instancing=%d ubo=%d compressed=%d texstorage=%d blit=%d drawbuffers=%d fbtex=%d stringi=%d maprange=%d",
+            glDrawElementsInstanced ? 1 : 0, (glGetUniformBlockIndex && glBindBufferBase) ? 1 : 0, glCompressedTexImage2D ? 1 : 0,
+            glTexStorage2D ? 1 : 0, glBlitFramebuffer ? 1 : 0, glDrawBuffers ? 1 : 0,
+            (glFramebufferTexture && glFramebufferTextureLayer) ? 1 : 0, glGetStringi ? 1 : 0, glMapBufferRange ? 1 : 0);
+    if (memNvx) {
+        GLint totalKb = 0, freeKb = 0;
+        glGetIntegerv(GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX, &totalKb);
+        glGetIntegerv(GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, &freeKb);
+        if (totalKb > 0) logLine("[gfx] vram dedicated %d MiB, available %d MiB", totalKb / 1024, freeKb / 1024);
+    } else {
+        GLint atiKb[4] = {0, 0, 0, 0};
+        glGetIntegerv(GL_TEXTURE_FREE_MEMORY_ATI, atiKb);
+        if (atiKb[0] > 0) logLine("[gfx] vram free (ATI) %d MiB", atiKb[0] / 1024);
+    }
+    if (!all.empty()) logLine("[gfx] extension list: %s", all.c_str());
 }

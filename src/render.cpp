@@ -11,7 +11,22 @@
 
 // ------------------------------------------------------------------ shaders / mesh
 
+// graphics overhaul (Phase 0): upload / compile accounting for the [gfx] and [load] reports.
+long long gfxTextureBytes = 0;   // cumulative texture bytes uploaded (deletions not subtracted; compare deltas)
+long long gfxMeshBytes = 0;      // cumulative VBO+IBO bytes uploaded
+double gfxShaderCompileMs = 0;   // cumulative Shader::compile wall time
+void logLine(const char* fmt, ...);
+
+static long long texAllocBytes(int w, int h, int channels, bool mip) {
+    // one level plus the standard mip chain (about 1/3 of the base level); GL driver may allocate more
+    long long base = (long long)w * h * (channels == 1 ? 1 : 4);
+    return mip ? base + base / 3 : base;
+}
+
 bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
+    LARGE_INTEGER t0, t1, freq;
+    QueryPerformanceCounter(&t0);
+    QueryPerformanceFrequency(&freq);
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vs, 1, &vsSrc, nullptr);
     glCompileShader(vs);
@@ -22,6 +37,8 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glGetShaderInfoLog(vs, 4095, nullptr, log);
         err = std::string("Vertex shader:\n") + log;
         glDeleteShader(vs);
+        QueryPerformanceCounter(&t1);
+        gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
         return false;
     }
     GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
@@ -34,6 +51,8 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         err = std::string("Fragment shader:\n") + log;
         glDeleteShader(fs);
         glDeleteShader(vs);
+        QueryPerformanceCounter(&t1);
+        gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
         return false;
     }
     prog = glCreateProgram();
@@ -49,10 +68,14 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         prog = 0;
         glDeleteShader(vs);
         glDeleteShader(fs);
+        QueryPerformanceCounter(&t1);
+        gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
         return false;
     }
     glDeleteShader(vs);
     glDeleteShader(fs);
+    QueryPerformanceCounter(&t1);
+    gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
     return true;
 }
 
@@ -82,6 +105,7 @@ void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
     glBindVertexArray(0);
     indexCount = (int)idx.size();
+    gfxMeshBytes += (long long)v.size() * sizeof(Vertex) + (long long)idx.size() * 4;
 }
 
 void Mesh::draw() const {
@@ -477,6 +501,7 @@ GLuint createTextureRGBA(int w, int h, const unsigned char* rgba, bool repeat, b
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     if (mip) glGenerateMipmap(GL_TEXTURE_2D);
+    gfxTextureBytes += texAllocBytes(w, h, 4, mip);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mip ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
@@ -497,6 +522,7 @@ GLuint createTextureEx(int w, int h, const unsigned char* data, int channels, bo
     if (channels == 1) glTexImage2D(GL_TEXTURE_2D, 0, 0x8229 /*GL_R8*/, w, h, 0, 0x1903 /*GL_RED*/, GL_UNSIGNED_BYTE, data);
     else glTexImage2D(GL_TEXTURE_2D, 0, srgb ? 0x8C43 /*GL_SRGB8_ALPHA8*/ : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
     glGenerateMipmap(GL_TEXTURE_2D);
+    gfxTextureBytes += texAllocBytes(w, h, channels, true);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);

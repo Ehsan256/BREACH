@@ -101,6 +101,11 @@ struct Texture {
 
 GLuint createTextureRGBA(int w, int h, const unsigned char* rgba, bool repeat = true, bool mip = true);
 GLuint createTextureEx(int w, int h, const unsigned char* data, int channels, bool srgb);   // PBR maps: R8 or sRGB RGBA8, mipmapped + anisotropic
+
+// graphics overhaul (Phase 0): upload / compile accounting (see gl_loader.h glLogEnvironment note)
+extern long long gfxTextureBytes;
+extern long long gfxMeshBytes;
+extern double gfxShaderCompileMs;
 Texture makeWhiteTexture();
 Texture makeTexBytes(int size, const std::vector<unsigned char>& data);
 bool loadImagePixels(const char* path, std::vector<unsigned char>& px, int& w, int& h);   // decoded RGBA8, top row first
