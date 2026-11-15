@@ -1,0 +1,20 @@
+﻿{
+    "Tier":  "Ultra",
+    "Run":  1,
+    "StartedUtc":  "2026-11-15T20:06:47.7508312Z",
+    "ConcurrentBreachPids":  [
+
+                             ],
+    "Resolution":  "1920x1080",
+    "Arguments":  "--bench 0,1,2,3,4 --weapon 0 --operator 0 --quality 3 --scale 1.0 --mute",
+    "Environment":  "MW4_RES=1920x1080;MW4_NOVSYNC=1",
+    "EngineSHA256":  "233A43A769CBCE188E590D3FC71A4722BFB12D54F35B08D29C912E85F5BD03A3",
+    "ConfigSHA256":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "Results":  [
+                    "bench: map=0 BLACKOUT STREET  q=3 scale=1.00 1920x1080 avg 17.01 ms (59 fps) p95 18.56 p99 19.02 worst 20.24 | draws 705 tris 1371K | gpu 14.76 ms [shadow 2.59 world 4.43 enemy 0.70 sky 1.80 fx 1.13 vm 0.56 post 3.55] | cpu update 0.104 submit 1.827 ms",
+                    "bench: map=1 DOCKYARD         q=3 scale=1.00 1920x1080 avg 17.75 ms (56 fps) p95 18.95 p99 19.68 worst 19.92 | draws 678 tris 1374K | gpu 15.60 ms [shadow 3.65 world 4.22 enemy 0.69 sky 1.61 fx 1.13 vm 0.57 post 3.72] | cpu update 0.102 submit 1.751 ms",
+                    "bench: map=2 DESERT OUTPOST   q=3 scale=1.00 1920x1080 avg 17.47 ms (57 fps) p95 18.63 p99 19.16 worst 23.30 | draws 682 tris 1294K | gpu 15.23 ms [shadow 2.66 world 3.95 enemy 0.73 sky 1.64 fx 1.50 vm 0.57 post 4.16] | cpu update 0.105 submit 1.834 ms",
+                    "bench: map=3 NIGHT DEPOT      q=3 scale=1.00 1920x1080 avg 20.98 ms (48 fps) p95 22.56 p99 23.36 worst 23.76 | draws 791 tris 1415K | gpu 18.66 ms [shadow 4.32 world 6.02 enemy 0.83 sky 1.37 fx 1.53 vm 0.58 post 4.00] | cpu update 0.104 submit 1.938 ms",
+                    "bench: map=4 BREACH TOWER     q=3 scale=1.00 1920x1080 avg 16.11 ms (62 fps) p95 17.22 p99 17.73 worst 18.12 | draws 402 tris 832K | gpu 14.18 ms [shadow 0.00 world 9.00 enemy 0.61 sky 0.03 fx 0.00 vm 0.54 post 3.99] | cpu update 0.107 submit 1.543 ms"
+                ]
+}
