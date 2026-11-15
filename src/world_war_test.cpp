@@ -107,7 +107,7 @@ int runWorldWarTests(Game& g){
         g.pvpStart(PVP_WW2);ck("new round resets kills and team totals",!g.pvpm.over&&g.pvpm.find(id)->kills==0&&g.pvpm.teamScore[0]==0&&g.pvpm.teamScore[1]==0);
     }
     g.pvpStop();g.pvpStart(PVP_TDM);ck("leaving WWII restores modern arsenal and drones",g.pvpEvolutionAllowedWeapon(0)&&!g.pvpEvolutionAllowedWeapon(W_GARAND)&&g.pvpDroneCharges==3);
-    g.pvpStop();g.pvpStart(PVP_EVOLUTION);ck("Evolution retains its original fourteen stages",PVP_EVOLUTION_STAGES==14&&g.curWeapon==0&&pvpEvolutionWeapon(13)==4);g.pvpStop();
+    g.pvpStop();g.pvpStart(PVP_EVOLUTION);ck("Evolution has twenty stages and still finishes with katana",PVP_EVOLUTION_STAGES==20&&g.curWeapon==0&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);g.pvpStop();
     g_set=savedSettings;prog::g_prof=profile;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;
     logLine("[ww2] ---- %d pass, %d fail ----",pass,fail);return fail;
 }

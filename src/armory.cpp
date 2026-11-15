@@ -7,20 +7,20 @@ namespace armory {
 void normalizeWeaponKeys(std::array<int,10>& keys) {
     bool used[WEAPON_CAP]={};
     for(int& w:keys) {
-        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||used[w])w=-1;
+        if(w<0||w>=WEAPON_CAP||!weaponMeta(w)||isWorldWarWeapon(w)||isSignatureWeapon(w)||isEvolutionWeapon(w)||used[w])w=-1;
         else used[w]=true;
     }
     for(int& w:keys)if(w<0)for(int candidate=0;candidate<WEAPON_COUNT;candidate++)
-        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
+        if(weaponMeta(candidate)&&!isWorldWarWeapon(candidate)&&!isSignatureWeapon(candidate)&&!isEvolutionWeapon(candidate)&&!used[candidate]){w=candidate;used[w]=true;break;}
 }
 bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
-    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon))return false;
+    if(slot<0||slot>=10||!weaponMeta(weapon)||isWorldWarWeapon(weapon)||isSignatureWeapon(weapon)||isEvolutionWeapon(weapon))return false;
     normalizeWeaponKeys(keys);
     const int old=keys[slot];
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
     keys[slot]=weapon;return true;
 }
-static_assert(WEAPON_COUNT == 21 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
+static_assert(WEAPON_COUNT == 27 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
 constexpr uint32_t bit(int w) { return uint32_t(1) << w; }
 constexpr uint32_t rifles = bit(0) | bit(8) | bit(10);
@@ -33,7 +33,7 @@ bool validWeapon(int w) { return weaponMeta(w) != nullptr; }
 bool indexOk(const Inventory& i, int n) { return n >= 0 && n < (int)i.loadouts.size(); }
 bool loadoutWeapon(int w) {
     const auto* m = weaponMeta(w);
-    return m && m->category != MELEE && m->collection != WORLD_WAR_II;
+    return m && m->category != MELEE && m->collection != WORLD_WAR_II && m->collection != EVOLUTION_COLLECTION;
 }
 int fallback(const Inventory* inv, int avoid = -1) {
     for (const auto& m : weaponDefs())
@@ -52,7 +52,13 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {14, ASSAULT_RIFLE, WORLD_WAR_II, -1}, {15, SMG, WORLD_WAR_II, -1},
         {16, PISTOL, WORLD_WAR_II, -1}, {17, SNIPER, WORLD_WAR_II, -1},
         {18, SMG, WORLD_WAR_II, -1}, {19, PISTOL, WORLD_WAR_II, -1},
-        {20, LAUNCHER, STANDARD, -1}
+        {20, LAUNCHER, STANDARD, -1},
+        {W_KESTREL, SMG, EVOLUTION_COLLECTION, -1},
+        {W_TRIDENT, ASSAULT_RIFLE, EVOLUTION_COLLECTION, -1},
+        {W_ATLAS, ASSAULT_RIFLE, EVOLUTION_COLLECTION, -1},
+        {W_FRONTIER, SNIPER, EVOLUTION_COLLECTION, -1},
+        {W_COACH, SHOTGUN, EVOLUTION_COLLECTION, -1},
+        {W_MARSHAL, PISTOL, EVOLUTION_COLLECTION, -1}
     };
     return defs;
 }
