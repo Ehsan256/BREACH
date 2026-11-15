@@ -102,7 +102,11 @@ void Game::throwSubmit(Grenade& g) {
     if(!net.active()){if(!g.throwOwner)g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR)g.throwId=throwNext++;return;}
     if(net.isHost()) {
         if(!throwEpoch)throwReset();
-        g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();g.throwId=throwNext++;g.throwSeq=1;
+        // Only host-created Evolution bots may retain a non-human owner here.
+        // Remote TR requests are authenticated and overwritten in throwPump.
+        const bool botRound=pvpEvolutionOn()&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);
+        if(!botRound){g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();}
+        g.throwId=throwNext++;g.throwSeq=1;
         net.sendThrowable("TY "+std::to_string(throwEpoch));
         net.sendThrowable(throwLine("TS",throwEpoch,g));
     } else {
@@ -171,16 +175,25 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         if(!g.owner)for(auto& e:enemies)if(e.alive){Vec3 head=e.pos+Vec3(0,1.6f,0);e.blindT=std::max(e.blindT,flashEnemyBlind(length(head-g.pos),lineOfSight(g.pos+Vec3(0,.15f,0),head)));}
         return;
     }
+    float radius=g.radius*.875f,damage=g.owner?g.dmg:(g.selfDmg>=0?g.selfDmg:g.dmg*(58.0f/165.0f));
+    // Evolution humans and bots use the same authoritative blast budget.
+    if(pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner)damage*=PVP_FRAG_DAMAGE_MULTIPLIER;
     if(!g.owner) {
         bool savedCredit=creditKill;creditKill=g.throwOwner==net.myId();
         NetPlayer* shooter=net.findById(g.throwOwner);hfx.shooter=shooter?shooter->name:std::string();hfx.shooterWeapon=shooter?shooter->weapon:-1;hfx.srcTag=g.impact?"M320":"FRAG";
-        for(auto& e:enemies)if(e.alive){float d=length(e.pos-g.pos);if(d<g.radius && lineOfSight(g.pos+Vec3(0,.18f,0),e.pos+Vec3(0,1,0)))damageEnemy(e,g.dmg*(1-d/g.radius),false,e.pos+Vec3(0,1,0),false,g.impact?6:-2);}
+        for(auto& e:enemies)if(e.alive){
+            const bool pvpBot=pvpEvolutionOn()&&e.pvpBotId;
+            const float range=pvpBot?radius:g.radius,base=pvpBot?damage:g.dmg;
+            const float d=length(e.pos-g.pos);
+            if(d<range&&lineOfSight(g.pos+Vec3(0,.18f,0),e.pos+Vec3(0,1,0))) {
+                if(pvpBot) {
+                    pvpDamage(g.throwOwner>0?g.throwOwner:-1,e.pvpBotId,base*(1-d/range),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
+                    if(const auto* target=pvpm.find(e.pvpBotId)){e.health=target->health;e.alive=target->alive;}
+                } else damageEnemy(e,base*(1-d/range),false,e.pos+Vec3(0,1,0),false,g.impact?6:-2);
+            }
+        }
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
     }
-    float radius=g.radius*.875f,damage=g.owner?g.dmg:(g.selfDmg>=0?g.selfDmg:g.dmg*(58.0f/165.0f));
-    // Apply once to human PvP frags; launchers, soldier explosives and co-op
-    // retain their existing damage and blast falloff.
-    if(pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner)damage*=PVP_FRAG_DAMAGE_MULTIPLIER;
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
         Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);float d=length(at-g.pos);
         if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0))){
@@ -279,7 +292,7 @@ void Game::throwPump() {
             else {
                 float scale=gameMode==MODE_EXTRACTION?1.f:gunDamageMul()/upgDamageMul(curWeapon);
                 int level=upg.table[ev.sender].lvl[6];
-                g.dmg=252*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
+                g.dmg=(pvpEvolutionOn()?504.f:252.f)*scale*(gameMode==MODE_EXTRACTION?1.f:upgEffect(level,2).damage);
             }
             if(g.type!=GT_FRAG)g.dmg=g.selfDmg=0;
             if(g.type==GT_AIR)g.fuse=grenadeFuse(GT_AIR);

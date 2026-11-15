@@ -291,6 +291,7 @@ void Game::clearGameplayInput() {
     for (int i=0;i<3;i++) mouseDown[i]=mousePressed[i]=false;
     mouseDX=mouseDY=0;wheelQueue=0;clicked=false;
     adsLatch=sprintLatch=false;fireBufT=0;actQueue=ActionQueue();
+    for(auto& weapon:weapons)weaponBurstCancel(weapon);
 }
 
 void Game::captureMouse(bool on) {
@@ -591,10 +592,13 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         player.yaw = 0.04f;
         player.pitch = 0.0f;
         if(gameMode!=MODE_EXTRACTION) {weapons[0].mag = 30;weapons[0].reserve = 120;}
+        // Offline render fixtures can inspect the Evolution-only models without
+        // changing inventory eligibility or a live match's assigned stage.
         if (pvpEvolutionAllowedWeapon(startWeapon)) {
             curWeapon = startWeapon;
             weapons[curWeapon].switchTimer = 0.0f;
             if(gameMode!=MODE_EXTRACTION) {weapons[curWeapon].mag = WEAPONS[curWeapon].magSize;weapons[curWeapon].reserve = WEAPONS[curWeapon].maxReserve;}
+            logLine("[weapon-capture] selected=%d name=%s",curWeapon,WEAPONS[curWeapon].name);
         }
         if (demoReload && curWeapon != 4 && gameMode!=MODE_EXTRACTION) {
             weapons[curWeapon].mag = 0;
@@ -687,6 +691,7 @@ void Game::saveScreenshot(const char* path) {
     }
     fclose(f);
     logLine("Screenshot saved: %s (%dx%d)", path, w, h);
+    logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,hfx.stats.shotsFired,WEAPONS[curWeapon].name);
 }
 
 void Game::shutdown() {

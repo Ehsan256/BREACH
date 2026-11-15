@@ -32,6 +32,7 @@ std::string restriction(int w, int op) {
     const auto* m = weaponMeta(w);
     if (!m) return "UNKNOWN WEAPON";
     if (m->collection == WORLD_WAR_II) return "WWII FACTION ARSENAL ONLY";
+    if (m->collection == EVOLUTION_COLLECTION) return "EVOLUTION RACE ONLY";
     if (m->collection == SIGNATURE && m->operatorId != op) return std::string("REQUIRES ") + skinName(m->operatorId);
     return "";
 }

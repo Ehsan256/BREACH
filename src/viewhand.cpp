@@ -317,6 +317,18 @@ HandPose fitViewTrigger(const HandPose& rest,const Vec3& target) {
     best.indexSplay=splay-baseSplay;return best;
 }
 
+static void buildSleeveRest(MeshBuilder& mb) {
+    std::vector<Ring> rings;
+    for(int i=0;i<=48;i++) {
+        float t=i*.64f/48;
+        float r=t<.04f?lerpf(.031f,.038f,t/.04f):t<.19f?lerpf(.038f,.057f,(t-.04f)/.15f):t<.30f?lerpf(.057f,.047f,(t-.19f)/.11f):lerpf(.047f,.073f,(t-.30f)/.32f);
+        float fold=1+.035f*std::sin(t*175)*std::sin(t*39);
+        Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r*fold;v.b=r*.86f*fold;v.n=2.15f;v.shade=t<.025f?.48f:.9f;
+        rings.push_back(v);
+    }
+    loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,false,false);
+}
+
 void ViewHands::build() {
     if (built) return;
     built = true;
@@ -325,15 +337,7 @@ void ViewHands::build() {
     // Continuous sleeve, densely sampled around the elbow and cuff. Rest pose is
     // straight; wrist, forearm and upper-arm skin weights deform it at draw time.
     for(int side=0;side<2;side++) {
-        MeshBuilder mb;std::vector<Ring> rings;
-        for(int i=0;i<=48;i++) {
-            float t=i*.64f/48;
-            float r=t<.04f?lerpf(.031f,.038f,t/.04f):t<.19f?lerpf(.038f,.057f,(t-.04f)/.15f):t<.30f?lerpf(.057f,.047f,(t-.19f)/.11f):lerpf(.047f,.073f,(t-.30f)/.32f);
-            float fold=1+.035f*std::sin(t*175)*std::sin(t*39);
-            Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r*fold;v.b=r*.86f*fold;v.n=2.15f;v.shade=t<.025f?.48f:.9f;
-            rings.push_back(v);
-        }
-        loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,false,false);
+        MeshBuilder mb;buildSleeveRest(mb);
         g_arm[side].rest=mb.vertices;g_arm[side].out=mb.vertices;g_arm[side].mesh=mb.build();
     }
 }
@@ -434,8 +438,7 @@ ViewArmRig solveViewArm(int side,const Mat4& hand) {
     pole=normalize(pole);float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
     r.elbow=r.shoulder+axis*along+pole*std::sqrt(std::max(0.f,r.upper*r.upper-along*along));return r;
 }
-void ViewHands::poseArm(int side,const Mat4& hand) {
-    ArmMesh& a=g_arm[side];if(!a.mesh.vbo)return;
+static void skinSleeve(int side,const Mat4& hand,const std::vector<Vertex>& rest,std::vector<Vertex>& out) {
     auto r=solveViewArm(side,hand);float scale=1.f;
     Vec3 fy=normalize(r.wrist-r.elbow),uy=normalize(r.elbow-r.shoulder);
     Vec3 ref=normalize(hand.transformDir({0,0,1}));
@@ -447,14 +450,22 @@ void ViewHands::poseArm(int side,const Mat4& hand) {
         m.m[12]=origin.x;m.m[13]=origin.y;m.m[14]=origin.z;return m;
     };
     Mat4 fore=frame(fy,r.wrist,ref),upper=frame(uy,r.elbow+uy*r.forearm,{0,0,1});
-    for(size_t i=0;i<a.rest.size();i++) {
-        const Vertex& v=a.rest[i];float t=-v.pos.y;
+    for(size_t i=0;i<rest.size();i++) {
+        const Vertex& v=rest[i];float t=-v.pos.y;
         float elbow=smoothstepf(.265f,.355f,t),wrist=1-smoothstepf(.008f,.075f,t);
         Vec3 pos=lerp(fore.transformPoint(v.pos),upper.transformPoint(v.pos),elbow);
         Vec3 normal=lerp(fore.transformDir(v.normal),upper.transformDir(v.normal),elbow);
-        a.out[i].pos=lerp(pos,hand.transformPoint(v.pos),wrist);
-        a.out[i].normal=normalize(lerp(normal,hand.transformDir(v.normal),wrist));
+        out[i].pos=lerp(pos,hand.transformPoint(v.pos),wrist);
+        out[i].normal=normalize(lerp(normal,hand.transformDir(v.normal),wrist));
     }
+}
+void buildPosedViewSleeve(MeshBuilder& mesh,int side,const Mat4& hand) {
+    MeshBuilder rest;buildSleeveRest(rest);mesh=rest;
+    skinSleeve(side,hand,rest.vertices,mesh.vertices);
+}
+void ViewHands::poseArm(int side,const Mat4& hand) {
+    ArmMesh& a=g_arm[side];if(!a.mesh.vbo)return;
+    skinSleeve(side,hand,a.rest,a.out);
     glBindBuffer(GL_ARRAY_BUFFER,a.mesh.vbo);
     glBufferSubData(GL_ARRAY_BUFFER,0,(GLsizeiptr)(a.out.size()*sizeof(Vertex)),a.out.data());
 }

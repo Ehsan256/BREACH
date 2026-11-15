@@ -13,8 +13,29 @@ int runPvpEvolutionTests(Game& testGame) {
     auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[evolutiontest] %s %s",ok?"PASS":"FAIL",name);};
     std::set<int> arsenal;
     for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)arsenal.insert(pvpEvolutionWeapon(stage));
+    std::set<int> expected;for(int w=0;w<MODERN_WEAPON_COUNT;w++)expected.insert(w);
+    for(int w=W_KESTREL;w<=W_MARSHAL;w++)expected.insert(w);
     check("ladder showcases every real weapon exactly once, with katana last",
-          arsenal.size()==MODERN_WEAPON_COUNT&&*arsenal.begin()==0&&*arsenal.rbegin()==MODERN_WEAPON_COUNT-1&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
+          PVP_EVOLUTION_STAGES==20&&arsenal==expected&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1)==4);
+    bool completeRemixes=true;
+    for(unsigned seed=1;seed<=128;seed++) {
+        std::set<int> mixed;for(int stage=0;stage<PVP_EVOLUTION_STAGES;stage++)mixed.insert(pvpEvolutionWeapon(stage,seed));
+        completeRemixes&=mixed==expected&&pvpEvolutionWeapon(0,seed)==0&&pvpEvolutionWeapon(PVP_EVOLUTION_STAGES-1,seed)==4;
+    }
+    check("128 deterministic remixes retain all twenty unique weapons and exclude WWII and RPG",completeRemixes&&!arsenal.count(W_RPG)&&!arsenal.count(W_GARAND));
+    bool shotgunCurve=true;
+    for(int w:{5,(int)W_THUNDER,(int)W_COACH}) {
+        shotgunCurve&=pvpEvolutionDamageMultiplier(w,0)==5&&pvpEvolutionDamageMultiplier(w,6)==5&&
+            std::fabs(pvpEvolutionDamageMultiplier(w,9)-3)<.0001f&&pvpEvolutionDamageMultiplier(w,12)==1&&pvpEvolutionDamageMultiplier(w,50)==1;
+        float previous=5;
+        for(int n=0;n<=120;n++){const float value=pvpEvolutionDamageMultiplier(w,n*.1f);shotgunCurve&=value<=previous+.00001f;previous=value;}
+    }
+    check("all three shotguns get five-times close damage with a smooth bounded six-to-twelve-meter taper",shotgunCurve);
+    check("only the actual M320 receives the launcher multiplier",pvpEvolutionDamageMultiplier(6,200)==3&&pvpEvolutionDamageMultiplier(W_RPG,1)==1&&pvpEvolutionDamageMultiplier(W_ATLAS,1)==1);
+    PvpEvolutionRun burstBudget;
+    const bool burst3=pvpEvolutionAcceptBurst(burstBudget,1,1)&&pvpEvolutionAcceptBurst(burstBudget,1,1)&&pvpEvolutionAcceptBurst(burstBudget,1,1);
+    check("host accepts a bunched three-round burst and rejects an impossible fourth report",burst3&&!pvpEvolutionAcceptBurst(burstBudget,1,1));
+    check("host burst budget refills at real cadence and resets on a new life",pvpEvolutionAcceptBurst(burstBudget,1,1.14f)&&!pvpEvolutionAcceptBurst(burstBudget,1,1.14f)&&pvpEvolutionAcceptBurst(burstBudget,2,1.14f));
     check("stage validation rejects out-of-bounds progression",!pvpEvolutionValidStage(-1)&&!pvpEvolutionValidStage(PVP_EVOLUTION_STAGES));
     PvpRules r;r.protectTime=2;r.respawnDelay=2;
     for(int i=0;i<10;i++){PvpSpawn s;s.pos={float(i*8-36),0,float(i%2?20:-20)};r.ffa.push_back(s);r.fallback.push_back(s);r.team[i%2].push_back(s);}
@@ -45,7 +66,7 @@ int runPvpEvolutionTests(Game& testGame) {
                 mirror.find(1)->evolution.event==m.find(1)->evolution.event;
         if(stage+1<PVP_EVOLUTION_STAGES){steps&=!m.over;m.spawnNow(2,los);m.t+=3;}
     }
-    check("all fourteen valid weapon kills progress once and only final katana wins",steps&&m.over&&m.winnerPlayer==1&&m.winnerTeam==-1);
+    check("all twenty valid weapon kills progress once and only final katana wins",steps&&m.over&&m.winnerPlayer==1&&m.winnerTeam==-1);
     check("replayed deaths never skip weapon stages",duplicates);
     check("every weapon promotion and final result survive full snapshot encoding",wire);
     check("Evolution kill streaks cannot grant combat rewards",m.ms.pls.empty()&&!m.ms.useStreak(m,1,STK_SENTRY,{},0));
