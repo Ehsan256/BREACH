@@ -130,6 +130,8 @@ void Game::drawPerfGraph() {
 namespace {
 struct Bench {
     bool on = false;
+    int renderPlayers = -1; // -1: original NPC scene; 0..7: isolated remote-operator rendering fixtures.
+    int mode = MODE_SURVIVAL;
     std::vector<int> maps;
     int mi = -1, f = 0;
     std::vector<float> ms;
@@ -142,6 +144,10 @@ bool benchActive() { return B.on; }
 
 void Game::benchInit(const std::string& cmd) {
     B.on = true; demo = true; autoScale = false;
+    B.mode = gameMode;
+    const char* players = getenv("MW4_BENCH_PLAYERS");
+    B.renderPlayers = players ? clampInt(atoi(players), 0, 7) : -1;
+    if (B.renderPlayers >= 0) demoStatic = true;
     size_t p = cmd.find("--bench");
     std::string rest = cmd.substr(p + 7);
     B.maps.clear();
@@ -150,9 +156,12 @@ void Game::benchInit(const std::string& cmd) {
     if (B.maps.empty()) B.maps = {0, 1, 2, 3, 4};
     gfxperf::gpuOn = true;
     _putenv("MW4_NOVSYNC=1");
+    logLine("bench: timing=wall-unclamped actors=%s count=%d",
+            B.renderPlayers >= 0 ? "remote-operators" : "passive-npc", B.renderPlayers >= 0 ? B.renderPlayers : 14);
+    if (B.renderPlayers >= 0) logLine("bench: transport=none (render fixtures do not test LAN synchronization)");
 }
 
-// Fixed deterministic camera path + 14 passive soldiers around the spawn; returns false when finished (caller quits).
+// Fixed camera path with passive NPCs or opt-in native remote-player rendering fixtures.
 bool Game::benchTick(float dt) {
     if (!B.on) return true;
     if (B.mi < 0 || B.f >= B.WARM + B.N) {
@@ -170,6 +179,14 @@ bool Game::benchTick(float dt) {
         if (B.mi >= (int)B.maps.size()) { logLine("bench: done"); return false; }
         B.f = 0; B.ms.clear(); B.nSamp = 0; B.draws = 0; B.tris = 0; B.gpuTot = 0; for (double& g : B.gpu) g = 0;
         mapIndex = (MapId)clampInt(B.maps[B.mi], 0, mapDefCount() - 1);
+        if (B.renderPlayers >= 0) {
+            // These peers exist only to measure rendering. Never open a socket or simulate fake network ownership.
+            if (net.active()) net.leave();
+            netChoice = 0;
+            net.players().clear();
+            remoteAnimations.clear();
+            gameMode = B.mode;
+        }
         deploy();
         enemies.clear();
         mouseDown[0] = false;
@@ -178,7 +195,7 @@ bool Game::benchTick(float dt) {
             ex.stage=sector;playerSpawn=EX_CHAPTERS[sector].terminal+Vec3(0,0,15);player.pos=playerSpawn;
         }
         Vec3 c = playerSpawn;
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; B.renderPlayers < 0 && i < 14; i++) {
             Enemy e;
             float a = i * 0.449f, r = 5.0f + (i % 5) * 2.6f;
             if(gameMode==MODE_EXTRACTION) {
@@ -190,8 +207,22 @@ bool Game::benchTick(float dt) {
             e.maxHealth = e.health = 100; e.passive = true; e.yaw = a + 3.14159f; e.walkPhase = i * 1.7f; e.lastSeen = c;
             enemies.push_back(e);
         }
+        for (int i = 0; i < B.renderPlayers; i++) {
+            NetPlayer p;
+            p.id = i + 2; p.team = i % 2; p.skin = i % 4;
+            static const int held[] = {0, 7, 8};
+            p.weapon = held[i % 3]; p.pvpLife = p.ownerLife = 1;
+            p.alive = true; p.health = 100; p.name = "BENCH " + std::to_string(i + 1);
+            p.attach = packAttach(weaponStockOptic(p.weapon), false, false);
+            net.players().push_back(p);
+            if (pvpOn()) {
+                auto& q = pvpm.addPlayer(p.id, p.team, p.name);
+                q.life = 1; q.alive = q.present = true; q.health = 100; q.respawnAt = -1;
+            }
+        }
         freecam = true;
-        logLine("bench: map %d (%s) start", B.maps[B.mi], mapDef(B.maps[B.mi]).name);
+        logLine("bench: map %d (%s) start actors=%s count=%d pvp=%d", B.maps[B.mi], mapDef(B.maps[B.mi]).name,
+                B.renderPlayers >= 0 ? "remote-operators" : "passive-npc", B.renderPlayers >= 0 ? B.renderPlayers : 14, pvpOn() ? 1 : 0);
     }
     // path: slow 360 degree sweep while orbiting 3 m around the spawn point, small pitch wobble
     float t = B.f < B.WARM ? 0.0f : (float)(B.f - B.WARM) / (float)B.N;
@@ -199,6 +230,21 @@ bool Game::benchTick(float dt) {
     Vec3 c = playerSpawn;
     freecamPos = Vec3(c.x + std::cos(a) * 3.0f, c.y + 1.7f, c.z + std::sin(a) * 3.0f);
     freecamYaw = a; freecamPitch = -0.05f + 0.06f * std::sin(a * 2.0f);
+    if (B.renderPlayers >= 0) {
+        // Frame-based poses are repeatable across A/B runs. The usual renderer advances body/weapon animation.
+        const float poseTime = B.f / 60.0f;
+        for (int i = 0; i < (int)net.players().size(); i++) {
+            auto& p = net.players()[i];
+            const float angle = i * 6.2831853f / std::max(1, B.renderPlayers), radius = 7.0f + (i % 3) * 4.0f;
+            const float pace = std::sin(poseTime * .9f + i) * .8f;
+            p.x = p.rx = c.x + std::cos(angle) * radius - std::sin(angle) * pace;
+            p.y = p.ry = c.y;
+            p.z = p.rz = c.z + std::sin(angle) * radius + std::cos(angle) * pace;
+            p.yaw = p.rYaw = std::atan2(c.x - p.x, c.z - p.z) + 3.14159265f;
+            p.motion.pos = Vec3(p.x, p.y, p.z); p.motion.yaw = p.yaw;
+            if (pvpOn()) if (auto* q = pvpm.find(p.id)) q->pos = p.motion.pos;
+        }
+    }
     if (B.f >= B.WARM) {
         B.ms.push_back(dt * 1000.0f);
         B.draws += gfxperf::lastDraws; B.tris += gfxperf::lastTris; B.nSamp++;

@@ -133,7 +133,7 @@ void Game::antiAirDrawViewmodel() {
     projection.m[0]/=1.5f;projection.m[5]/=1.5f;
     vmShader.use();vmShader.setMat4("uVP",projection);
     vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1i("uTex",0);vmShader.set1i("uNormalMap",2);
-    vmShader.set1i("uTonemap",postEnabled?0:1);vmShader.set1i("uGlass",0);vmShader.set1f("uRough",.60f);vmShader.set1f("uMetal",.20f);
+    vmShader.set1i("uTonemap",postEnabled&&gfxQuality>0?0:1);vmShader.set1i("uGlass",0);vmShader.set1f("uRough",.60f);vmShader.set1f("uMetal",.20f);
     vmShader.set3f("uFlashPos",model.transformPoint({0,.17f,-.94f}));vmShader.set3f("uFlashColor",1,.55f,.2f);
     vmShader.set1f("uFlashIntensity",recoil*.12f);vmShader.set1f("uLightScale",vmLightScale+flashLevel*.3f);
     vmShader.set3f("uBaseColor",1,1,1);vmShader.setMat4("uModel",model);mesh.body.draw();
