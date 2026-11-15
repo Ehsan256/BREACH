@@ -100,6 +100,53 @@ spec order. Before adding entries, migrate profile/save arrays and all fixed
 Protocol 36 remains unchanged during the graphics foundation phases. The first
 five rifles must pass integration tests and silhouette review before scaling up.
 
+## Desert vegetation renderer
+
+`vegetation.cpp` owns immutable imported plant meshes, per-map placements and
+24 m culling cells. The model list contains four shrub variants, three dry
+shrubs, five grass variants and two palms. Only referenced variants/atlases load.
+The scanned green sprigs form five-stem clumps, and dry shrubs keep a lower
+profile near their original native envelope. MEDIUM prepares 630 placements in
+13 cells; LOW excludes grass and its atlases.
+The imported Poly Haven glTFs sometimes reference RGB JPEGs without `alphaMode`;
+the converter explicitly restores cutout/two-sided flags for the separately
+supplied alpha atlas. This is covered by the model tests.
+
+One common vertex shader deforms both color and shadow positions. Height-derived
+branch/leaf weights drive sway/flutter; crown-envelope normals soften leaf-card
+lighting. The fragment shader uses linear albedo, normal/ORM, GGX, two-sided
+transmission, the existing Intel-safe PCF shape, fog and thermal presentation.
+Shared hashed alpha and complementary LOD coverage avoid a different cutout rule
+between color/shadow programs. LOW drops grass; MEDIUM uses a 25 m grass range;
+HIGH/ULTRA extend it to 44/70 m and allow reduced-range grass shadows. Palms and
+shrubs retain three LOD ranges on every tier.
+
+Each visible model/LOD uses an `InstanceBatch` with matrix, tint/seed and fade /
+wind / lean parameters. GL 3.3 instanced attributes have a per-object draw
+fallback. Streaming uploads orphan their backing storage before reuse by the
+second pass. Environment switches are cached outside placement loops: repeated
+Windows CRT environment lookups caused a multi-millisecond CPU submission cost
+in the first trial. `MW4_NOBUFFERORPHAN` isolates the streaming policy.
+
+Replacement is deliberately visual. `NatureMeshScope` routes the original
+primitive generation into `LevelKit::naturePhysics` while executing every
+original RNG call and collider registration. `finish` temporarily includes those
+triangles only when publishing the CPU ballistic world, then removes them before
+visible AO/chunk baking. A failed model/shader/atlas preparation renders that
+retained native mesh. Decorative grass has independent deterministic seeds and
+does not enter collision, navigation or ballistics. The vegetation tests compare
+triangle positions, final RNG state, collider flags/materials and sampled bullet
+hits, and verify map-switch cleanup. GPU resources/atlases release on leaving
+Desert and before deleting the GL context.
+
+Controls: `MW4_NOVEG`, `MW4_NOGRASS`, `MW4_NOWIND`, `MW4_NOLODFADE`,
+`MW4_NOINSTANCING`, `MW4_NODDS`; old material/PBR switches also retain native
+vegetation. `capture-graphics.ps1` has close/mid/far plant views and a `-Frames`
+option for repeatable wind comparisons. This renderer does not yet implement
+cacti, yucca/tumbleweed, distant impostors, temperate trees, the shared weather-wind
+connection or the global rollout. The full-sweep MEDIUM Desert result is 62 FPS /
+13.25 ms GPU, with p95 wall 18.49 ms; additional passes require recovered headroom.
+
 ## Main integration (2026-11-15)
 
 Fetched `origin` and merged `origin/main` at `3432ac4` in merge `765c302`.

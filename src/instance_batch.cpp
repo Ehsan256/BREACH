@@ -14,10 +14,14 @@ void InstanceBatch::upload(const std::vector<InstanceData>& data) {
     if(data.empty()||!glGenBuffers||!hardwareInstancing())return;
     if(!buffer)glGenBuffers(1,&buffer);
     glBindBuffer(GL_ARRAY_BUFFER,buffer);
-    if(data.size()>capacity) {
+    bool grew=data.size()>capacity;
+    if(grew) {
         capacity=16;while(capacity<data.size())capacity*=2;
-        glBufferData(GL_ARRAY_BUFFER,capacity*sizeof(InstanceData),nullptr,GL_STREAM_DRAW);
     }
+    // A batch is uploaded in both shadow and colour passes. Rename its backing
+    // store so updating the colour instances cannot wait for the shadow draw.
+    static const bool keepBacking=getenv("MW4_NOBUFFERORPHAN")!=nullptr;
+    if(grew||!keepBacking)glBufferData(GL_ARRAY_BUFFER,capacity*sizeof(InstanceData),nullptr,GL_STREAM_DRAW);
     glBufferSubData(GL_ARRAY_BUFFER,0,data.size()*sizeof(InstanceData),data.data());
     glBindBuffer(GL_ARRAY_BUFFER,0);
 }

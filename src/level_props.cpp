@@ -1,5 +1,6 @@
 #include "level_kit.h"
 #include "level_audit.h"
+#include "vegetation.h"
 #include <cmath>
 #include <algorithm>
 #include <queue>
@@ -360,8 +361,22 @@ void LevelKit::hydrant(Vec3 base) {
 
 // ------------------------------------------------------------------ nature
 
+namespace {
+struct NatureMeshScope {
+    LevelKit& kit;MeshBuilder* previous;
+    bool replaced;
+    explicit NatureMeshScope(LevelKit& value):kit(value),previous(value.meshOverride),
+        replaced(value.desertPalette&&vegetationUseInstances()) {
+        if(replaced)kit.meshOverride=&kit.naturePhysics;
+    }
+    ~NatureMeshScope(){kit.meshOverride=previous;}
+};
+}
+
 void LevelKit::bush(Vec3 c, float s, Vec3 color) {
+    NatureMeshScope visual(*this);
     unsigned seed = (unsigned)(rnd() * 1e6f);
+    if(visual.replaced)vegetationAdd(VEG_SHRUB,c,s,seed);
     int n = 3 + (int)(rnd() * 2.0f);
     for (int i = 0; i < n; i++) {
         float a = i * 2.4f + rnd();
@@ -380,6 +395,8 @@ void LevelKit::rock(Vec3 c, Vec3 r, Vec3 color, bool collide) {
 }
 
 void LevelKit::palm(Vec3 base, float h, float lean, float yaw) {
+    NatureMeshScope visual(*this);
+    if(visual.replaced)vegetationAddPalm(base,h,lean,yaw,hashU(rngState));
     Vec3 dir(std::cos(yaw), 0, std::sin(yaw));
     std::vector<Vec3> pts; std::vector<float> rad;
     int n = 10;
@@ -415,7 +432,7 @@ void LevelKit::palm(Vec3 base, float h, float lean, float yaw) {
                 Vertex a0 = Vertex{prevL, nn, Vec2(0, (float)(i - 1) / seg), cc}, a1 = Vertex{prevR, nn, Vec2(1, (float)(i - 1) / seg), cc};
                 Vertex b0 = Vertex{r, nn, Vec2(1, t), cc}, b1 = Vertex{l, nn, Vec2(0, t), cc};
                 // emit with the given normal
-                MeshBuilder& B = mb[MAT_WHITE];
+                MeshBuilder& B = mesh(MAT_WHITE);
                 for (int tri = 0; tri < 2; tri++) {
                     Vertex q[3] = {tri ? a0 : a0, tri ? b0 : a1, tri ? b1 : b0};
                     if (tri) { q[0] = a0; q[1] = b0; q[2] = b1; } else { q[0] = a0; q[1] = a1; q[2] = b0; }
@@ -451,7 +468,9 @@ void LevelKit::cactus(Vec3 base, float h) {
 }
 
 void LevelKit::dryShrub(Vec3 c, float s) {
+    NatureMeshScope visual(*this);
     unsigned seed = (unsigned)(rnd() * 1e6f);
+    if(visual.replaced)vegetationAdd(VEG_DRY_SHRUB,c,s,seed);
     for (int i = 0; i < 3; i++) {
         float a = i * 2.1f + rnd();
         ellipsoid(MAT_GROUND, Mat4::translation(c + Vec3(std::cos(a) * s * 0.25f, s * 0.22f, std::sin(a) * s * 0.25f)),

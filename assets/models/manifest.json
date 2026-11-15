@@ -5,6 +5,416 @@
     {
       "bounds": [
         [
+          -2.363222122192383,
+          0.0,
+          -2.290466785430908
+        ],
+        [
+          2.3440799713134766,
+          9.501124382019043,
+          2.3514089584350586
+        ]
+      ],
+      "source_origin_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lod_triangles": [
+        1368,
+        1228,
+        1128
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "6bc11b110599790994a3583cd338928f7af1008910e1806d2a8a276a61dfc9f6",
+      "name": "desert_palm_1",
+      "file": "models/plants/desert_palm_1.bmesh",
+      "source_url": "https://opengameart.org/content/free-palm-treez-v3",
+      "license": "Project original geometry with CC0-1.0 fronds",
+      "source_license": "CC0-1.0",
+      "authors": {
+        "Yughues / Nobiax": "Frond meshes/atlas",
+        "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
+      },
+      "atlas": "foliage/palm_v3",
+      "bark": "pbr/palm_bark",
+      "nominal_trunk_height_m": 8,
+      "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
+    },
+    {
+      "bounds": [
+        [
+          -2.6468088626861572,
+          0.0,
+          -2.5653228759765625
+        ],
+        [
+          2.6253695487976074,
+          9.170877456665039,
+          2.633578062057495
+        ]
+      ],
+      "source_origin_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lod_triangles": [
+        1368,
+        1228,
+        1128
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+      "sha256": "b45c80e8545b77edaa2e0a4d2fd553f60a64d3f4039cdb797b312ceb0cb1d444",
+      "name": "desert_palm_2",
+      "file": "models/plants/desert_palm_2.bmesh",
+      "source_url": "https://opengameart.org/content/free-palm-treez-v3",
+      "license": "Project original geometry with CC0-1.0 fronds",
+      "source_license": "CC0-1.0",
+      "authors": {
+        "Yughues / Nobiax": "Frond meshes/atlas",
+        "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
+      },
+      "atlas": "foliage/palm_v3",
+      "bark": "pbr/palm_bark",
+      "nominal_trunk_height_m": 8,
+      "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
+    },
+    {
+      "name": "fractured_rock_01",
+      "file": "models/rocks/fractured_rock_01.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "27a0863513f0a8f550938f20ac124e7e949230b7c490012f90b8f98a8a6f814c"
+    },
+    {
+      "name": "fractured_rock_02",
+      "file": "models/rocks/fractured_rock_02.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "3b45cc14ef1f5e2eb2410e0b51fc653ba805629580c20ebab3f1b0dfc2a6cb21"
+    },
+    {
+      "name": "fractured_rock_03",
+      "file": "models/rocks/fractured_rock_03.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "9413a14e5ab8aab4e317413a0c1298058bcf662d4a8f622b7ac8662e39e8902d"
+    },
+    {
+      "name": "fractured_rock_04",
+      "file": "models/rocks/fractured_rock_04.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "665e45850c9153ead2e851e8bb810c0fe78db112a7021198065781e65fe19930"
+    },
+    {
+      "name": "fractured_rock_05",
+      "file": "models/rocks/fractured_rock_05.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "5cb26bd08dffedbb222caebc8d020379f755906fca16aa5d026adba0924b7e00"
+    },
+    {
+      "name": "fractured_rock_06",
+      "file": "models/rocks/fractured_rock_06.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "88139223b5189877bae7783dbaadd4399c619797ed2a683ace4653d4d93e4279"
+    },
+    {
+      "name": "fractured_rock_07",
+      "file": "models/rocks/fractured_rock_07.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "f4ce41763180b34bb06d5b1b14d60995fbb8dc9e8680eb2cbf662c7ce014ee3f"
+    },
+    {
+      "name": "fractured_rock_08",
+      "file": "models/rocks/fractured_rock_08.bmesh",
+      "source_url": "project:tools/gen-rocks.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Fractured icosphere geometry, erosion, normals and LODs"
+      },
+      "atlas": "pbr/rock",
+      "bounds": [
+        [
+          -1.0,
+          -1.0,
+          -1.0
+        ],
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        1280,
+        320,
+        80
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "independently sampled shared analytic fracture/erosion shape at three icosphere subdivisions",
+      "vertex_layout": "BMESH001 56-byte floats; wind weights zero; world triplanar UV intended",
+      "sha256": "8b0f4a875f2b0a66ae14c99f08ac4191a1910d6f41043b115d58db1026072def"
+    },
+    {
+      "bounds": [
+        [
           -0.10031192004680634,
           0.0,
           -0.07560151815414429
@@ -186,8 +596,8 @@
       ],
       "lod_triangles": [
         13151,
-        9698,
-        6628
+        8242,
+        3916
       ],
       "lod_distances_m": [
         0,
@@ -196,7 +606,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "a98d021f47250423ba984ad3020656b54d0af2f69174f2b8a48699dbc7e16e2d",
+      "sha256": "b862000f6cde329fb0c98c470c2d94cab9775afcaa318f46a559656479db3148",
       "name": "wild_rooibos_bush_a",
       "file": "models/plants/wild_rooibos_bush_a.bmesh",
       "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
@@ -228,8 +638,8 @@
       ],
       "lod_triangles": [
         6287,
-        5005,
-        3878
+        4293,
+        2262
       ],
       "lod_distances_m": [
         0,
@@ -238,7 +648,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "3d1f6dd9666132d7f025f033c08dd8eb7e45861ceec49e501d044a142cab543c",
+      "sha256": "2eb3c081d38800838d7e6c3de506dc5525684071c3b7f28bb34674264349a57e",
       "name": "wild_rooibos_bush_b",
       "file": "models/plants/wild_rooibos_bush_b.bmesh",
       "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
@@ -270,8 +680,8 @@
       ],
       "lod_triangles": [
         4204,
-        3250,
-        2450
+        2798,
+        1482
       ],
       "lod_distances_m": [
         0,
@@ -280,7 +690,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "e5eec8fe05baf50b31cb9b922674b309cb9a0664457907c343b5e632bd535f91",
+      "sha256": "810f255f8762b51af0abe904ff17a246ac84c6a723f9826261ec924381eb5be6",
       "name": "wild_rooibos_bush_c",
       "file": "models/plants/wild_rooibos_bush_c.bmesh",
       "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
@@ -312,8 +722,8 @@
       ],
       "lod_triangles": [
         2684,
-        2051,
-        1537
+        1783,
+        1077
       ],
       "lod_distances_m": [
         0,
@@ -322,7 +732,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "17e9ce6e049ed4f69045e262a3adf9877c40be42eb6145a536dbbdbeb8f92371",
+      "sha256": "533113f2b2fa17c633eafe9eb59aaa08e036db197996e49ae4204b21a897e605",
       "name": "wild_rooibos_bush_d",
       "file": "models/plants/wild_rooibos_bush_d.bmesh",
       "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
@@ -354,8 +764,8 @@
       ],
       "lod_triangles": [
         1193,
-        913,
-        742
+        729,
+        534
       ],
       "lod_distances_m": [
         0,
@@ -364,7 +774,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "de9f541b832da8806871e312e019fb06863edcf6f461e150f279c3a9f84cabe6",
+      "sha256": "057114458040644abc90afce6d7ff0c5f544c9dabdd8d6727bd2a6a1d60f997d",
       "name": "wild_rooibos_bush_e",
       "file": "models/plants/wild_rooibos_bush_e.bmesh",
       "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
@@ -1120,7 +1530,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "0cc4a78c42eea56fd00c8fb11137d72fd4c6fd305a4bd0c00ab54926196c4fe4",
+      "sha256": "197d10cf67f2e32a339552c28dead4e1c898cd8752bb9639e0e318a81f6d3312",
       "name": "grass_bermuda_01_dead_a",
       "file": "models/plants/grass_bermuda_01_dead_a.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1161,7 +1571,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "a40040aad9de65f1a2743786712e7b3f603d7a27cf28c1702b33a14090e3886d",
+      "sha256": "27333497036744d96c1b1c2f0ee4231c28a2fc7c811a72cf764625c8a7b1350a",
       "name": "grass_bermuda_01_dead_b",
       "file": "models/plants/grass_bermuda_01_dead_b.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1202,7 +1612,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "a8dbd088ee45795a1f05d1c908c919d6e10f2c3ef3f2f09616078392addb736c",
+      "sha256": "3edd36bdef38b188860e0fc36b9bd62a449df8054da98e2282c5116f7f53f5d2",
       "name": "grass_bermuda_01_flattened_a",
       "file": "models/plants/grass_bermuda_01_flattened_a.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1243,7 +1653,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "debe88b60cb5c45b1fd91c7d7879db766aae3fd6be1e57fbd0193901566d1858",
+      "sha256": "42a73229d61a24f37791a0b58f300a9bceafacd561ca088c9c1d7572d6b1f551",
       "name": "grass_bermuda_01_medium_a",
       "file": "models/plants/grass_bermuda_01_medium_a.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1284,7 +1694,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "a62af89e45a49eae7ed86089112d932d9196274121c4b9817527966f771ab5cb",
+      "sha256": "fda77f7b5e37c1a145a267dbb6263d7ea7303f7322c8bd5d0b217f1b5b3e191f",
       "name": "grass_bermuda_01_medium_b",
       "file": "models/plants/grass_bermuda_01_medium_b.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1325,7 +1735,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "3d1926ce14d1c1bdab8b9e4a14902aec7893bf35a4a32e715f3fdfae416576fd",
+      "sha256": "c84122de92d64df50cbdcdde52c8d44d3c0fc3666ca3ba6c5e11774f7fd27ea6",
       "name": "grass_bermuda_01_medium_c",
       "file": "models/plants/grass_bermuda_01_medium_c.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1366,7 +1776,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "15d193f9a7d60598cbe78be70149ddc41f13411be3a472a1649b1a3f1d4e60e5",
+      "sha256": "6e7d924d892b27e89ed4dcf8c64d351bf80b1a6fa77e49295cdc294fa4cb3a56",
       "name": "grass_bermuda_01_medium_d",
       "file": "models/plants/grass_bermuda_01_medium_d.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1407,7 +1817,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "72a340fc6406384d035da2950d2396d5ad1f5862ba9bff19b5ceb9a9b9f69d10",
+      "sha256": "1439e8d56f71d8e21b69015d1694a52a77b3229dbf2a46c01326a545efc54a49",
       "name": "grass_bermuda_01_medium_e",
       "file": "models/plants/grass_bermuda_01_medium_e.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1448,7 +1858,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "3759481510b6dc35c56e4a10f0893724e53896128f27df91c885207b1180c8e9",
+      "sha256": "59efdae832390258ded86b2f4232bcaaa4bc205c9c4c76a9e7641a315cceebf3",
       "name": "grass_bermuda_01_medium_f",
       "file": "models/plants/grass_bermuda_01_medium_f.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1479,8 +1889,8 @@
       ],
       "lod_triangles": [
         147,
-        147,
-        147
+        134,
+        134
       ],
       "lod_distances_m": [
         0,
@@ -1489,7 +1899,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "61619d9373d4219f03aab631fb8bc737e2f413df5fa30be1d29ae67a5c195938",
+      "sha256": "7057e3575334bbee9cbfe63e6aca37d3d6e02893af6a5557e2e743bf65fabe97",
       "name": "grass_bermuda_01_seedling_a",
       "file": "models/plants/grass_bermuda_01_seedling_a.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1530,7 +1940,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "77e93a0c3fe6c7a278640cab9dd39b8a10cc41af814124f0939796b008ecb103",
+      "sha256": "41afdb7c3801dacd2dfda8a37d70aa453d8eea77e4d5c857c6fd7d8f76751da5",
       "name": "grass_bermuda_01_seedling_b",
       "file": "models/plants/grass_bermuda_01_seedling_b.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1571,7 +1981,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "bd961426d1fae09f22cafde6ef4098bd07e57fa8652724f721b48f88349aac09",
+      "sha256": "cce79febffc13a0eb11ff124b851e69a6d06b652544ef6a85d953ed33b3b1d5d",
       "name": "grass_bermuda_01_seedling_c",
       "file": "models/plants/grass_bermuda_01_seedling_c.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1602,8 +2012,8 @@
       ],
       "lod_triangles": [
         268,
-        268,
-        268
+        196,
+        196
       ],
       "lod_distances_m": [
         0,
@@ -1612,7 +2022,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "e03b179c655ab5419db9f79263dd4cf0dc0adfea39a163796262e7dcd6280b09",
+      "sha256": "07a2fabf5436166025a9e5d26622de0abb5417f6fc961288ece11f413d6e0571",
       "name": "grass_bermuda_01_seedling_d",
       "file": "models/plants/grass_bermuda_01_seedling_d.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1653,7 +2063,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "7d031d390b483cb8efed5d577a35126cd5bcea5f087895414dd41e77e8afe6f2",
+      "sha256": "45637ca87971cceeaf74b5ee2b64f8631627f83f7a4680b12b5297f81c4e33f8",
       "name": "grass_bermuda_01_single_a",
       "file": "models/plants/grass_bermuda_01_single_a.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1694,7 +2104,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "dbbe611e398496ad650b77fabc0493623cc1d6d6bb714d13b89a4f1a112e5ff8",
+      "sha256": "226ee3f0426ee11f0e0e20ae3075eeb78444e9f56cf1f3fefe9ae148ba11dce4",
       "name": "grass_bermuda_01_single_b",
       "file": "models/plants/grass_bermuda_01_single_b.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1735,7 +2145,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "ff0f524c83c4ce5749a353e47ac5cefe56f2c236d79a7d26625b53bd47435f36",
+      "sha256": "bdf5b3f8d51602132515dc6c3eb3115e14f3fa94a78b847eee95449470bc5dd7",
       "name": "grass_bermuda_01_small_a",
       "file": "models/plants/grass_bermuda_01_small_a.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1776,7 +2186,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "d443d5da9e3883d558a9e9a35af2f1af97aa3227f199e7a072642975c1aeef36",
+      "sha256": "fc40762589f8030d9368d3fa692f426ebe80bb581bf69dbe2452391c882fac48",
       "name": "grass_bermuda_01_small_b",
       "file": "models/plants/grass_bermuda_01_small_b.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1817,7 +2227,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "3502c51cf9722b60faf4d137a1860fc291ec20e00aa14da4a4cf70c2ffedf20e",
+      "sha256": "ab7f10e97e3e561b7fc949deae2105916c1f3bca6928f4ff4bacf3381850661a",
       "name": "grass_bermuda_01_small_c",
       "file": "models/plants/grass_bermuda_01_small_c.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1858,7 +2268,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "6a8418c6a1f82526209c10340ba8d16d7d30c1a930b778139b2a0af8481119e6",
+      "sha256": "fa249ec6427803a81523f94fab67e81e9acd30c7d2a36198b22b344c8daf0cce",
       "name": "grass_bermuda_01_small_d",
       "file": "models/plants/grass_bermuda_01_small_d.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1899,7 +2309,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "256967b3549536603f7a09f074579f70fb53d249ca512ad4e0dd21469f7ab648",
+      "sha256": "08fb0f0ee0b86632e857a48b3e3932d22c6c72d41a00aa30fcff3ccee1e7be72",
       "name": "grass_bermuda_01_small_e",
       "file": "models/plants/grass_bermuda_01_small_e.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -1940,7 +2350,7 @@
       ],
       "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
       "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "e9dfd402924cc1753fc16ffd20b816dde505a3e752633c193234599860003173",
+      "sha256": "51011a853cb44ccb4818a3bf900412b9f944cd01ed89b43492321b3e07a5b56f",
       "name": "grass_bermuda_01_small_f",
       "file": "models/plants/grass_bermuda_01_small_f.bmesh",
       "source_url": "https://polyhaven.com/a/grass_bermuda_01",
@@ -2118,96 +2528,6 @@
       },
       "atlas": "foliage/fern_02",
       "source_gltf_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f"
-    },
-    {
-      "bounds": [
-        [
-          -2.363222122192383,
-          0.0,
-          -2.290466785430908
-        ],
-        [
-          2.3440799713134766,
-          9.501124382019043,
-          2.3514089584350586
-        ]
-      ],
-      "source_origin_m": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "lod_triangles": [
-        1368,
-        1228,
-        1128
-      ],
-      "lod_distances_m": [
-        0,
-        18,
-        40
-      ],
-      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
-      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "6bc11b110599790994a3583cd338928f7af1008910e1806d2a8a276a61dfc9f6",
-      "name": "desert_palm_1",
-      "file": "models/plants/desert_palm_1.bmesh",
-      "source_url": "https://opengameart.org/content/free-palm-treez-v3",
-      "license": "Project original geometry with CC0-1.0 fronds",
-      "source_license": "CC0-1.0",
-      "authors": {
-        "Yughues / Nobiax": "Frond meshes/atlas",
-        "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
-      },
-      "atlas": "foliage/palm_v3",
-      "bark": "pbr/palm_bark",
-      "nominal_trunk_height_m": 8,
-      "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
-    },
-    {
-      "bounds": [
-        [
-          -2.6468088626861572,
-          0.0,
-          -2.5653228759765625
-        ],
-        [
-          2.6253695487976074,
-          9.170877456665039,
-          2.633578062057495
-        ]
-      ],
-      "source_origin_m": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "lod_triangles": [
-        1368,
-        1228,
-        1128
-      ],
-      "lod_distances_m": [
-        0,
-        18,
-        40
-      ],
-      "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
-      "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-      "sha256": "b45c80e8545b77edaa2e0a4d2fd553f60a64d3f4039cdb797b312ceb0cb1d444",
-      "name": "desert_palm_2",
-      "file": "models/plants/desert_palm_2.bmesh",
-      "source_url": "https://opengameart.org/content/free-palm-treez-v3",
-      "license": "Project original geometry with CC0-1.0 fronds",
-      "source_license": "CC0-1.0",
-      "authors": {
-        "Yughues / Nobiax": "Frond meshes/atlas",
-        "BREACH": "Original tapered trunk, crown variant, LODs and wind weights"
-      },
-      "atlas": "foliage/palm_v3",
-      "bark": "pbr/palm_bark",
-      "nominal_trunk_height_m": 8,
-      "conversion": "Source fronds separated from legacy trunk; centimetres to metres; original tapered bark trunk; roots remain at origin; runtime lean deforms the centreline to the existing palm placement"
     }
   ]
 }

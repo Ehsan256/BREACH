@@ -4,5 +4,7 @@ Powered by Poly Haven. Artist credits and source URLs: manifest.json.
 Atlas provenance: assets/foliage/*/sources.json and LICENSES.txt.
 Converted/centered with tools/convert-static-model.py. LODs thin whole connected sprigs and preserve silhouette extrema; vertex wind weights are derived from height.
 
-Palm fronds: Yughues / Nobiax, CC0 1.0 Universal, https://opengameart.org/content/free-palm-treez-v3
+Palm fronds: Yughues / Nobiax, CC0 1.0 Universal.
+https://opengameart.org/content/free-palm-treez-v3
 Original tapered trunk/crown adjustments: BREACH project geometry; see tools/gen_tree.py and plants/LICENSES.txt.
+Rock geometry: original BREACH fractured/eroded shapes, tools/gen-rocks.py; see rocks/LICENSES.txt.

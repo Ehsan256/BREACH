@@ -1,0 +1,7 @@
+{
+  "screenshots": 48,
+  "source_engine_sha256": "04D4109BD1A264FE496C0C9E9ADBB307ABFBE428F082007CA05A112C397A77F7",
+  "all_pngs_have_log_and_manifest": true,
+  "nonreference_images_match_source_engine": true,
+  "intentionally_failed_shader_case": "native-fallback; valid shader restored after capture"
+}

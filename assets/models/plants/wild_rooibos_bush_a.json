@@ -18,8 +18,8 @@
   ],
   "lod_triangles": [
     13151,
-    9698,
-    6628
+    8242,
+    3916
   ],
   "lod_distances_m": [
     0,
@@ -28,7 +28,7 @@
   ],
   "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
   "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-  "sha256": "a98d021f47250423ba984ad3020656b54d0af2f69174f2b8a48699dbc7e16e2d",
+  "sha256": "b862000f6cde329fb0c98c470c2d94cab9775afcaa318f46a559656479db3148",
   "name": "wild_rooibos_bush_a",
   "file": "models/plants/wild_rooibos_bush_a.bmesh",
   "source_url": "https://polyhaven.com/a/wild_rooibos_bush",

@@ -31,6 +31,9 @@ struct Opening { float a, b, y0, y1; };   // along-wall interval + vertical rang
 
 struct LevelKit {
     MeshBuilder mb[MAT_COUNT];
+    // Original nature triangles remain available to ballistics and the render fallback.
+    MeshBuilder naturePhysics;
+    MeshBuilder* meshOverride=nullptr;
     std::vector<AABB>& col;
     std::vector<Lamp>& lamps;
     std::vector<Ramp>& ramps;
@@ -42,7 +45,7 @@ struct LevelKit {
         return mat==MAT_GROUND?MAT_DESERT_SAND:mat==MAT_ASPHALT?MAT_DRY_SOIL:mat==MAT_CONCRETE?MAT_STUCCO:
             mat==MAT_METAL?MAT_PAINTED_METAL:mat==MAT_WOOD?MAT_WOOD_PLANKS:mat==MAT_SAND?MAT_CANVAS:mat;
     }
-    MeshBuilder& mesh(int mat) { return mb[visualMaterial(mat)]; }
+    MeshBuilder& mesh(int mat) { return meshOverride?*meshOverride:mb[visualMaterial(mat)]; }
 
     LevelKit(std::vector<AABB>& c, std::vector<Lamp>& l, std::vector<Ramp>& r) : col(c), lamps(l), ramps(r) { surfZonesReset(); g_stairRecs.clear(); }
 

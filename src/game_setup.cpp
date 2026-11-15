@@ -1,5 +1,7 @@
 #include "game.h"
 #include "material_loader.h"
+#include "vegetation.h"
+#include "level_kit.h"
 #include "gfx_perf.h"
 #include "game_shaders.h"
 
@@ -714,6 +716,7 @@ void Game::shutdown() {
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     sceneSelect(2);releasePhysicalSceneShaders();
+    vegetationRelease();levelChunksClear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();

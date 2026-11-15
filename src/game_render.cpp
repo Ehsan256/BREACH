@@ -2,6 +2,7 @@
 #include "classic_dust2.h"
 #include "material_loader.h"
 #include "depth_mesh.h"
+#include "vegetation.h"
 #include "hud_layout.h"
 #include "pad.h"
 #include "models.h"
@@ -61,6 +62,7 @@ struct Frustum {
     }
 };
 static Frustum g_camFrustum, g_shadowFrustum;
+static VegetationFrame g_vegetationFrame;
 
 // conservative enemy bounds: feet position + a body-sized sphere (covers death rolls and swinging limbs), scaled for heavies / bosses
 static bool enemyInFrustum(const Frustum& f, const Enemy& e) {
@@ -223,6 +225,17 @@ void Game::render() {
     g_camFrustum.set(vp);
     if (!noSun) fitShadowToCamera(aerial?player.pos+Vec3(0,1.7f,0):camPos, fwd);        // keep the shadow box on the terrain
     g_shadowFrustum.set(shadowVP);
+    g_vegetationFrame.vp=vp;g_vegetationFrame.shadowVP=shadowVP;
+    g_vegetationFrame.camera=camPos;g_vegetationFrame.lightDir=sunDir;
+    g_vegetationFrame.lightColor=sunColor*waveEncounterLight();
+    g_vegetationFrame.ambient=ambient*waveEncounterLight();
+    g_vegetationFrame.fogColor=fogColor;g_vegetationFrame.fogDensity=waveEncounterFog();
+    g_vegetationFrame.time=gameTime;g_vegetationFrame.quality=gfxQuality;
+    g_vegetationFrame.shadowTexture=shadow.tex;g_vegetationFrame.shadowSize=shadow.size;
+    g_vegetationFrame.shadowSpan=shadowFitSpan;g_vegetationFrame.shadowFit=shadowFitOn?1.f:0.f;
+    g_vegetationFrame.shadowTaps=gfxQuality>=2?8:gfxQuality==1?4:1;
+    g_vegetationFrame.sun=!noSun;g_vegetationFrame.tonemap=!(postEnabled&&gfxQuality>0);
+    g_vegetationFrame.thermal=sceneThermalActive();
     stage("camera");
 
     // ---- shadow pass (renders into its own target)
@@ -404,6 +417,8 @@ void Game::drawShadowCasters() {
         drawMeshDepth(levelMeshes[i]);
     }
     const Vec3 cp = cameraPos();
+    vegetationDrawShadow(g_vegetationFrame,shadowShader);
+    shadowShader.use();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
         if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
@@ -501,6 +516,11 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.set1f("uDetail", 0.0f);
     sceneShader.set1f("uSpecular", 0.02f);
     sceneShader.set1f("uRoughness", 0.88f);
+
+    if(vegetationUseInstances()) {
+        vegetationDraw(g_vegetationFrame,sceneShader);
+        sceneShader.use();sceneUploadFrame();
+    }
 
     auto drawCube = [&](const Vec3& c, const Vec3& s, const Vec3& col, float ry = 0.0f) {
         Mat4 m = Mat4::translation(c) * Mat4::rotationY(ry) * Mat4::scaling(s);

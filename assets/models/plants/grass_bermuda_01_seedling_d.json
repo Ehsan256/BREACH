@@ -18,8 +18,8 @@
   ],
   "lod_triangles": [
     268,
-    268,
-    268
+    196,
+    196
   ],
   "lod_distances_m": [
     0,
@@ -28,7 +28,7 @@
   ],
   "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
   "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
-  "sha256": "e03b179c655ab5419db9f79263dd4cf0dc0adfea39a163796262e7dcd6280b09",
+  "sha256": "07a2fabf5436166025a9e5d26622de0abb5417f6fc961288ece11f413d6e0571",
   "name": "grass_bermuda_01_seedling_d",
   "file": "models/plants/grass_bermuda_01_seedling_d.bmesh",
   "source_url": "https://polyhaven.com/a/grass_bermuda_01",

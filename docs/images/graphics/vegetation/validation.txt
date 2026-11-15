@@ -1,0 +1,216 @@
+Desert vegetation foundation: clumped shrub candidate.
+Source engine SHA256: 04D4109BD1A264FE496C0C9E9ADBB307ABFBE428F082007CA05A112C397A77F7
+Stripped validation copy SHA256: C8A0BAE6A806DB96B4FB956005D55D3C4EB7A4FB182822AE303C77218CB32837
+The ten mapped runtime sections, entry point, ABI flags and image base match; see runtime-copy.json.
+Alltests exit 0; all 47 suites pass. Graphics: 22 material/model checks and 8 vegetation checks.
+
+[alltests] ---- begin ----
+[alltests] running coltest
+[alltests] running reloadtest
+[alltests] running zombietest
+[alltests] running settingstest
+[alltests] running stairtest
+[alltests] running traveltest
+[alltests] running pvptest
+[alltests] running hudtest
+[alltests] running upgradetest
+[alltests] running lobbytest
+[alltests] running padtest
+[alltests] running tutorialtest
+[alltests] running bottest
+[alltests] running modetest
+[alltests] running progtest
+[alltests] running extractiontest
+[alltests] running polishtest
+[alltests] running experiencetest
+[alltests] running ww2
+[alltests] running airsupport
+[alltests] running gunship
+[alltests] running armory
+[alltests] running menutest
+[alltests] running antiair
+[alltests] running palace-test
+[alltests] running castel
+[alltests] running palacehazards
+[alltests] running combat
+[alltests] running hunt-test
+[alltests] running hunt-world-test
+[alltests] running hands-test
+[alltests] running air-fx-test
+[alltests] running structure-test
+[alltests] running train-mode-test
+[alltests] running train-map-test
+[alltests] running matchsettings
+[alltests] running squad-test
+[alltests] running wave-support-test
+[alltests] running pve-balance-test
+[alltests] running recovery-test
+[alltests] running sentrytest
+[alltests] running dshktest
+[alltests] running coop-tactics
+[alltests] running run-progress-test
+[alltests] running hosthandoff
+[alltests] running pvpnettest
+[alltests] running graphicstest
+[vegetationtest] PASS cell bounds retain intersecting cells and reject both clipped sides
+[vegetationtest] PASS color and shadow variants resolve the shared alpha/LOD coverage source
+[vegetationtest] PASS three placed replacements queue independently of decorative grass and restore the mesh target
+[vegetationtest] PASS visual replacement preserves every original bullet triangle and subsequent map RNG state
+[vegetationtest] PASS placed model changes preserve walker bounds, flags and physical materials
+[vegetationtest] PASS finish publishes the retained geometry to ballistics with identical sampled hits and normals
+[vegetationtest] PASS retained nature triangles are removed before visible AO/chunk baking
+[vegetationtest] PASS map switch clears placements and restores native geometry routing
+[vegetationtest] done: 8 passed, 0 failed
+[alltests] coltest       OK    (30 pass, 0 fail, rc=0)
+[alltests] reloadtest    OK    (296 pass, 0 fail, rc=0)
+[alltests] zombietest    OK    (183 pass, 0 fail, rc=0)
+[alltests] settingstest  OK    (72 pass, 0 fail, rc=0)
+[alltests] stairtest     OK    (130 pass, 0 fail, rc=0)
+[alltests] traveltest    OK    (54 pass, 0 fail, rc=0)
+[alltests] pvptest       OK    (87 pass, 0 fail, rc=0)
+[alltests] hudtest       OK    (142 pass, 0 fail, rc=0)
+[alltests] upgradetest   OK    (35 pass, 0 fail, rc=0)
+[alltests] lobbytest     OK    (26 pass, 0 fail, rc=0)
+[alltests] padtest       OK    (17 pass, 0 fail, rc=0)
+[alltests] tutorialtest  OK    (20 pass, 0 fail, rc=0)
+[alltests] bottest       OK    (36 pass, 0 fail, rc=0)
+[alltests] modetest      OK    (74 pass, 0 fail, rc=0)
+[alltests] progtest      OK    (80 pass, 0 fail, rc=0)
+[alltests] extractiontest OK    (206 pass, 0 fail, rc=0)
+[alltests] polishtest    OK    (75 pass, 0 fail, rc=0)
+[alltests] experiencetest OK    (132 pass, 0 fail, rc=0)
+[alltests] ww2           OK    (82 pass, 0 fail, rc=0)
+[alltests] airsupport    OK    (63 pass, 0 fail, rc=0)
+[alltests] gunship       OK    (101 pass, 0 fail, rc=0)
+[alltests] armory        OK    (5 pass, 0 fail, rc=0)
+[alltests] menutest      OK    (47 pass, 0 fail, rc=0)
+[alltests] antiair       OK    (57 pass, 0 fail, rc=0)
+[alltests] palace-test   OK    (36 pass, 0 fail, rc=0)
+[alltests] castel        OK    (45 pass, 0 fail, rc=0)
+[alltests] palacehazards OK    (27 pass, 0 fail, rc=0)
+[alltests] combat        OK    (36 pass, 0 fail, rc=0)
+[alltests] hunt-test     OK    (131 pass, 0 fail, rc=0)
+[alltests] hunt-world-test OK    (61 pass, 0 fail, rc=0)
+[alltests] hands-test    OK    (201 pass, 0 fail, rc=0)
+[alltests] air-fx-test   OK    (29 pass, 0 fail, rc=0)
+[alltests] structure-test OK    (29 pass, 0 fail, rc=0)
+[alltests] train-mode-test OK    (66 pass, 0 fail, rc=0)
+[alltests] train-map-test OK    (17 pass, 0 fail, rc=0)
+[alltests] matchsettings OK    (34 pass, 0 fail, rc=0)
+[alltests] squad-test    OK    (28 pass, 0 fail, rc=0)
+[alltests] wave-support-test OK    (24 pass, 0 fail, rc=0)
+[alltests] pve-balance-test OK    (16 pass, 0 fail, rc=0)
+[alltests] recovery-test OK    (8 pass, 0 fail, rc=0)
+[alltests] sentrytest    OK    (29 pass, 0 fail, rc=0)
+[alltests] dshktest      OK    (50 pass, 0 fail, rc=0)
+[alltests] coop-tactics  OK    (31 pass, 0 fail, rc=0)
+[alltests] run-progress-test OK    (38 pass, 0 fail, rc=0)
+[alltests] hosthandoff   OK    (24 pass, 0 fail, rc=0)
+[alltests] pvpnettest    OK    (76 pass, 0 fail, rc=0)
+[alltests] graphicstest  OK    (22 pass, 0 fail, rc=0)
+[alltests] ---- ALL PASSED: 0 of 47 suites failed ----
+[alltests] ---- begin ----
+[alltests] running coltest
+[alltests] running reloadtest
+[alltests] running zombietest
+[alltests] running settingstest
+[alltests] running stairtest
+[alltests] running traveltest
+[alltests] running pvptest
+[alltests] running hudtest
+[alltests] running upgradetest
+[alltests] running lobbytest
+[alltests] running padtest
+[alltests] running tutorialtest
+[alltests] running bottest
+[alltests] running modetest
+[alltests] running progtest
+[alltests] running extractiontest
+[alltests] running polishtest
+[alltests] running experiencetest
+[alltests] running ww2
+[alltests] running airsupport
+[alltests] running gunship
+[alltests] running armory
+[alltests] running menutest
+[alltests] running antiair
+[alltests] running palace-test
+[alltests] running castel
+[alltests] running palacehazards
+[alltests] running combat
+[alltests] running hunt-test
+[alltests] running hunt-world-test
+[alltests] running hands-test
+[alltests] running air-fx-test
+[alltests] running structure-test
+[alltests] running train-mode-test
+[alltests] running train-map-test
+[alltests] running matchsettings
+[alltests] running squad-test
+[alltests] running wave-support-test
+[alltests] running pve-balance-test
+[alltests] running recovery-test
+[alltests] running sentrytest
+[alltests] running dshktest
+[alltests] running coop-tactics
+[alltests] running run-progress-test
+[alltests] running hosthandoff
+[alltests] running pvpnettest
+[alltests] running graphicstest
+[vegetationtest] PASS cell bounds retain intersecting cells and reject both clipped sides
+[vegetationtest] PASS color and shadow variants resolve the shared alpha/LOD coverage source
+[vegetationtest] PASS bush clump, palm and dry shrub queue independently of decorative grass and restore the mesh target
+[vegetationtest] PASS visual replacement preserves every original bullet triangle and subsequent map RNG state
+[vegetationtest] PASS placed model changes preserve walker bounds, flags and physical materials
+[vegetationtest] PASS finish publishes the retained geometry to ballistics with identical sampled hits and normals
+[vegetationtest] PASS retained nature triangles are removed before visible AO/chunk baking
+[vegetationtest] PASS map switch clears placements and restores native geometry routing
+[vegetationtest] done: 8 passed, 0 failed
+[alltests] coltest       OK    (30 pass, 0 fail, rc=0)
+[alltests] reloadtest    OK    (296 pass, 0 fail, rc=0)
+[alltests] zombietest    OK    (183 pass, 0 fail, rc=0)
+[alltests] settingstest  OK    (72 pass, 0 fail, rc=0)
+[alltests] stairtest     OK    (130 pass, 0 fail, rc=0)
+[alltests] traveltest    OK    (54 pass, 0 fail, rc=0)
+[alltests] pvptest       OK    (87 pass, 0 fail, rc=0)
+[alltests] hudtest       OK    (142 pass, 0 fail, rc=0)
+[alltests] upgradetest   OK    (35 pass, 0 fail, rc=0)
+[alltests] lobbytest     OK    (26 pass, 0 fail, rc=0)
+[alltests] padtest       OK    (17 pass, 0 fail, rc=0)
+[alltests] tutorialtest  OK    (20 pass, 0 fail, rc=0)
+[alltests] bottest       OK    (36 pass, 0 fail, rc=0)
+[alltests] modetest      OK    (74 pass, 0 fail, rc=0)
+[alltests] progtest      OK    (80 pass, 0 fail, rc=0)
+[alltests] extractiontest OK    (206 pass, 0 fail, rc=0)
+[alltests] polishtest    OK    (75 pass, 0 fail, rc=0)
+[alltests] experiencetest OK    (132 pass, 0 fail, rc=0)
+[alltests] ww2           OK    (82 pass, 0 fail, rc=0)
+[alltests] airsupport    OK    (63 pass, 0 fail, rc=0)
+[alltests] gunship       OK    (101 pass, 0 fail, rc=0)
+[alltests] armory        OK    (5 pass, 0 fail, rc=0)
+[alltests] menutest      OK    (47 pass, 0 fail, rc=0)
+[alltests] antiair       OK    (57 pass, 0 fail, rc=0)
+[alltests] palace-test   OK    (36 pass, 0 fail, rc=0)
+[alltests] castel        OK    (45 pass, 0 fail, rc=0)
+[alltests] palacehazards OK    (27 pass, 0 fail, rc=0)
+[alltests] combat        OK    (36 pass, 0 fail, rc=0)
+[alltests] hunt-test     OK    (131 pass, 0 fail, rc=0)
+[alltests] hunt-world-test OK    (61 pass, 0 fail, rc=0)
+[alltests] hands-test    OK    (201 pass, 0 fail, rc=0)
+[alltests] air-fx-test   OK    (29 pass, 0 fail, rc=0)
+[alltests] structure-test OK    (29 pass, 0 fail, rc=0)
+[alltests] train-mode-test OK    (66 pass, 0 fail, rc=0)
+[alltests] train-map-test OK    (17 pass, 0 fail, rc=0)
+[alltests] matchsettings OK    (34 pass, 0 fail, rc=0)
+[alltests] squad-test    OK    (28 pass, 0 fail, rc=0)
+[alltests] wave-support-test OK    (24 pass, 0 fail, rc=0)
+[alltests] pve-balance-test OK    (16 pass, 0 fail, rc=0)
+[alltests] recovery-test OK    (8 pass, 0 fail, rc=0)
+[alltests] sentrytest    OK    (29 pass, 0 fail, rc=0)
+[alltests] dshktest      OK    (50 pass, 0 fail, rc=0)
+[alltests] coop-tactics  OK    (31 pass, 0 fail, rc=0)
+[alltests] run-progress-test OK    (38 pass, 0 fail, rc=0)
+[alltests] hosthandoff   OK    (24 pass, 0 fail, rc=0)
+[alltests] pvpnettest    OK    (76 pass, 0 fail, rc=0)
+[alltests] graphicstest  OK    (22 pass, 0 fail, rc=0)
+[alltests] ---- ALL PASSED: 0 of 47 suites failed ----
