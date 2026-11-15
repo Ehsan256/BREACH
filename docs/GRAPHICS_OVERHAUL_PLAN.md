@@ -1,0 +1,341 @@
+# BREACH Graphics Overhaul Plan (Serious Sam 4 quality target)
+
+Audience: the implementing agent. Read this whole file, then `docs/ARCHITECTURE.md` and `docs/PERF.md` before touching code.
+Goal: lift BREACH toward the *visual quality bar* of Serious Sam 4 (rich PBR materials, dense believable outdoor
+environments, strong lighting, powerful combat FX) while staying playable on integrated GPUs.
+Serious Sam 4 is a **reference for quality only**. Never copy or import its assets, maps, textures or designs.
+All new assets must be CC0 / CC-BY / self-made and recorded in `CREDITS.md` + the per-folder `LICENSES.txt`/`sources.json`
+(follow the existing `assets/pbr/LICENSES.txt` pattern).
+
+## 0. Ground rules
+
+- **Do not rewrite working systems.** Gameplay, physics, networking (`NET_PROTO` 34), weapons, animation, menus, tests stay intact.
+  Rendering changes must never alter the wire format or simulation. No `NET_PROTO` bump should be needed.
+- **Stack is fixed: C++17, Win32/WGL, OpenGL 3.3 core, no engine.** Anything above 3.3 must be a *runtime-detected extension with a fallback*
+  (check `glGetString(GL_EXTENSIONS)` / `GL_NUM_EXTENSIONS`, log the result). `glDrawElementsInstanced`, `glVertexAttribDivisor`, UBOs and
+  `glTexImage2D` with compressed formats are core 3.1/3.3 or widely available but are **not yet loaded** in `gl_loader.cpp` - add them there.
+- **Every expensive feature = quality-tier switch + cheaper fallback + env-var A/B kill switch** (house style: `MW4_NOAO`, `MW4_FSR`, `MW4_WEATHER`).
+- **Measure before and after** with the existing tools (`--bench`, F3 graph, `MW4_PERF=1`, `--shot` with `--static`). The dev machine is an
+  Intel UHD 730 iGPU, MEDIUM tier, 0.85 render scale, ~90 fps at 1080p. Use GPU pass ms, not wall ms (machine is noisy). Budget: **MEDIUM must stay
+  >= 60 fps at 1080p on that iGPU**; HIGH/ULTRA may spend more.
+- Respect `docs/PERF.md` findings: do not restructure `shadowCalc` (Intel compiler penalty), avoid the `cov > 0` branch around cloud noise
+  (miscompiles on Intel), full-screen passes cost ~1-1.4 ms each at 1080p on the iGPU, so every new full-screen pass needs a justification.
+- Build: `powershell -File build.ps1`; tests: `Breach.exe --alltests --mute` must stay green after every phase. New logic gets a headless
+  `[tag] PASS/FAIL` line in the matching `*_test.cpp`. Work in a feature branch; small commits per phase. **Commit messages must not mention
+  Claude/Anthropic/AI and carry no co-author trailer** (user's global rule).
+- Where the brief's ideal conflicts with reality (e.g. SSR, TAA, volumetrics on an iGPU) the rule is: implement it for HIGH/ULTRA only, or
+  implement the cheapest faithful approximation, and say so in the phase report. Do not silently skip and do not fake it.
+
+## 0b. Realistic limits (read before planning any work)
+
+1. **Geometry is code-built.** Props, weapons and soldiers are assembled from primitives (`models.cpp`, `models_weapons.cpp`, `level_props.cpp`).
+   Serious Sam 4 uses hand-sculpted studio art. Lighting, materials and textures will lift the look a lot, but **silhouettes only improve if real
+   model files are brought in or far more detailed models are hand-built.** Therefore "new 3D art" is an explicit, separately tracked step (Phase 2.5
+   and Phase 5), not an implied side effect of shader work. Do not claim a weapon/prop/character is "upgraded" if only its shader changed.
+2. **Frame budget is nearly spent.** `docs/PERF.md`: about 13 ms/frame on HIGH at 1080p on the dev iGPU (UHD 730); 60 fps allows 16.7 ms, so only
+   ~3 ms of headroom on HIGH. Therefore:
+   - Cheap, high-impact work ships first and must fit inside MEDIUM/HIGH: PBR textures, vegetation/terrain/rocks, sky, IBL ambient, colour grade.
+   - **Expensive effects are ULTRA-only by default: SSR, TAA, volumetric light shafts, motion blur, DoF, PCSS, heat distortion.** They may be promoted
+     to HIGH only if measured within budget on the dev iGPU-class reference (state the numbers).
+   - Any new full-screen pass must show its measured GPU ms; reject it if it pushes HIGH over 16 ms on the reference machine.
+3. **OpenGL 3.3 core limits**: no compute shaders (so no compute-based culling, GPU particles via compute, or clustered lighting), no SSBOs, no
+   `glMultiDrawIndirect`, no bindless textures, no tessellation. Use transform feedback / instancing / texture-based tricks instead, and gate anything
+   newer behind runtime extension checks with a 3.3 fallback.
+4. **Already done (don't redo):** HDR target, tonemap, soft-edged PCF shadows, bloom, sharpening, some real PBR texture sets, baked vertex AO.
+   **Truly missing:** physically based shading model, vegetation, terrain blending, screen-space/ambient occlusion from the sky, better sky, real models.
+
+**Delivery order is therefore: textures/materials -> sky + IBL ambient -> terrain + vegetation + rocks -> CSM/SSAO -> real-model art passes -> Ultra-only extras.**
+
+## 1. Audit summary (what already exists, verified in the repo)
+
+| Area | Current state | Where |
+|---|---|---|
+| API | GL 3.3 core via `wglCreateContextAttribsARB`, hand-rolled loader (42 entry points, **no instancing, no UBO, no compressed-texture entry points**) | `gl_loader.*`, `game_setup.cpp:231` |
+| Scene shader | One uber shader, 4 compiled variants (`F_NORMAL`, `F_OPSURF`, `F_LIGHTS`). Blinn-Phong-style sun + hemispheric ambient + bounce, **not PBR**: `uRoughness`/`uSpecular` floats, roughness map, normal map via **screen-derivative TBN (no tangents)**, 12 point lights, flashlight cone, fog | `game_shaders.h` |
+| Materials | 7 `MatId`s (ground, asphalt, concrete, metal, wood, sand, white). `assets/pbr/*` has 5 CC0 sets (color/normal/rough/ao, JPG, 1K-2K). Many props/guns/skins use **procedural generated textures** (`tex_gen.cpp`, `camo_gen.cpp`, `genGunMaps`). No metallic map, no AO map sampled in scene shader, no height/parallax | `tex_gen.cpp`, `render.cpp:470-500`, `assets/pbr` |
+| Textures | RGBA8 / sRGB RGBA8 + mipmaps + anisotropy (`createTextureEx`). **No texture compression**, no streaming, no atlas/array | `render.cpp` |
+| Shadows | Single 2048/4096 depth map, camera-fit ortho box (R 36-58 m), texel snapping, hardware PCF poisson (4-12 taps by tier). **No cascades**, no contact shadows | `render.cpp:1430+`, `PERF.md` |
+| HDR / post | `R11F_G11F_B10F` scene FBO, dual-filter bloom, ACES tonemap, FXAA, vignette/grain, CAS sharpen, optional upscale pass, dynamic-resolution governor. **No SSAO, SSR, TAA, DoF, motion blur, grading LUT, god rays** | `PostPipeline` in `render.h`, `COMPOSITE_FS` |
+| AO | Baked analytic vertex AO near colliders (`level_bake.cpp`) | `level_bake.cpp` |
+| Sky | Procedural gradient + sun halo + 2-octave noise clouds; Dust2 uses a classic sky PNG | `SKY_FS` |
+| Weather | Screen-space rain/snow/dust overlay, wet-surface spec | `weather.cpp` |
+| Particles | CPU particles, camera-facing sprites + streaks, soft textures (generated), additive/alpha, decals (bullet hole atlas) | `render.cpp` `ParticleSystem` |
+| Geometry | Levels are built from **primitives** (boxes, cylinders, lathe, capsules, rounded boxes) via `MeshBuilder`/`level_kit`. 20+ maps, 5 menu maps + many hidden. **No vegetation system, no terrain/heightmap, no instancing, no LOD, no mesh file importer for levels** (only `.bwm` creatures, `.obj` heads, BSP-style dust2 `world.bin`) | `level_*.cpp`, `models*.cpp` |
+| Culling | Enemy frustum culling; level chunk culling exists but is **off** (measured worse) | `PERF.md` Wave 2 |
+| Presets | `quality` 0-3 (LOW/MEDIUM/HIGH/ULTRA), render scale, auto governor, GPU auto-classify on first run | `gfx_perf.*`, `settings.*` |
+| Instrumentation | GPU timer ring per pass, F3 graph, `--bench`, `--shot`, `--freecam`, `--static`, `--demo`, `MW4_RES` | `gfx_perf.*` |
+
+### Biggest visual gaps (drive the priority order)
+1. Surfaces are not physically based (no metallic, no energy-conserving spec, no IBL), and many materials are procedural noise.
+2. Levels are primitive boxes - flat walls, no props density, no vegetation, no rocks/terrain, no real trees/grass.
+3. Lighting: one shadow map, flat hemispheric ambient (no IBL/probe, no SSAO), no sky-driven ambient.
+4. Viewmodels/enemies are low-poly procedural assemblies with generated textures.
+5. FX are CPU sprites with generated blobs; no light from explosions on world besides point lights (verify), no heat/refraction.
+6. No texture compression/streaming -> VRAM and load time will explode if textures are simply upscaled.
+
+## 2. Architecture decisions (make these first, document in `docs/graphics-architecture.md`)
+
+1. **Material system**: introduce `Material` struct (`albedo, normal(+optional packed), orm (R=AO,G=Roughness,B=Metallic), emissive, height?`,
+   scalar fallbacks, `uvScale`, `detail`, flags). Keep the `MatId` enum as an index into a material table so all level code keeps working.
+   Packing ORM into one texture cuts samplers and bandwidth (important for iGPU).
+2. **Tangents**: add a tangent attribute to `Vertex`/`MeshBuilder` (or compute per-mesh at upload). Keep the derivative-TBN path as the
+   fallback for meshes without tangents. Verify `Vertex` stride changes against every user of `Mesh::upload` (armory preview, viewmodel, extraction models).
+3. **Shader structure**: split `game_shaders.h` into per-feature GLSL chunks (`pbr.glsl`, `shadow.glsl`, `ibl.glsl`, `fog.glsl`) assembled with `#define`
+   variants. Keep `MW4_SCENEFS` hot-reload working. Add a shader-variant cache so only used permutations compile (startup time).
+4. **Per-frame UBO** for constants (camera, sun, fog, shadow cascades, IBL params) to cut uniform churn.
+5. **Render order** (target): shadow cascades -> depth pre-pass (already exists) -> [SSAO + blur at half res] -> opaque scene (PBR + IBL + CSM) ->
+   sky -> transparents/particles/decals -> [SSR/volumetric HIGH+ only] -> viewmodel -> post (bloom, DoF?, motion blur?, TAA/FXAA, grade, tonemap).
+6. **Asset pipeline**: keep loose files under `assets/`; add an offline `tools/` script (Python, like `convert_creature_textures.py`) that converts source
+   PBR sets to **BC1/BC3/BC5/BC7 DDS with mips** (or at minimum KTX/DDS) plus packs ORM. Runtime loads DDS if `GL_EXT_texture_compression_s3tc`
+   (+`GL_ARB_texture_compression_rgtc` for BC4/5) is present, else falls back to the JPG/PNG path with a lower mip bias. Write a small loader
+   (no new heavy dependency; `stb_image.h` already vendored; `stb_dxt.h` is a small single-header acceptable for the offline tool).
+7. **Mesh asset format**: reuse the existing `.bwm` pattern or add a compact `.bmesh` (positions, normals, tangents, uv, indices, LOD ranges, material ids)
+   with an offline converter from glTF/OBJ. Needed for trees, rocks, props, weapons. `.obj` import already exists for heads (`models_operators.h`) - extend, don't duplicate.
+
+## 3. Phased roadmap
+
+Each phase ends with: green `--alltests`, bench numbers at LOW/MEDIUM/HIGH/ULTRA appended to `docs/PERF.md`, before/after screenshots in
+`docs/images/graphics/<phase>/`, and a short note listing remaining weaknesses. Do the phases in this order (matches the brief's priority list).
+Phases 1-3 are the core deliverable; later phases are only worth starting once those look right.
+
+### Phase 0 - Baseline & harness (small, do first)
+- Record baseline bench (all 4 tiers, maps 0-4) and screenshot set with fixed camera poses per map and per subject
+  (terrain, vegetation-area, rocks, building, weapon, enemy, shadows, explosion, wide outdoor). Script it: `tools/capture-graphics.ps1`
+  modeled on `tools/capture-weapons.ps1`. Commit baseline images (small, e.g. 1280x720 PNG) under `docs/images/graphics/baseline/`.
+- Add VRAM + load-time reporting: log `GL_NVX_gpu_memory_info` / `GL_ATI_meminfo` when present, plus own texture/mesh byte counters, and time
+  `buildLevel` + shader compile + texture load into `mw4.log` (`[load]` lines). Add CPU frame ms split (update vs render submit).
+- Extend `gl_loader` with: instancing, UBO, `glCompressedTexImage2D`, `glTexStorage2D` (if available), `glBlitFramebuffer`, `glDrawBuffers` (MRT), `glFramebufferTexture` variants. Log an extension report at startup.
+- Material audit: `docs/maps/native-material-audit.csv` already exists - extend it to list every texture/material per map, its source (CC0 file vs procedural), and resolution.
+
+### Phase 1 - PBR materials & real textures (priority 1)
+1. Implement the PBR shading model in the scene shader: GGX NDF, Smith-Schlick visibility, Schlick Fresnel, metallic workflow (F0 = mix(0.04, albedo, metallic)),
+   energy-conserving diffuse. Linear-space throughout: albedo textures as sRGB (already supported by `createTextureEx`), vertex colours converted to linear
+   once, output through the existing ACES path. Keep the old shader as `MW4_OLDPBR=1` A/B path for one release.
+2. Material table + ORM packing; update `genMaterialMaps`/loaders; migrate the 7 `MatId`s to real PBR sets first, then split generic buckets:
+   *do not reuse one texture for unrelated materials* - add distinct sets for brick, plaster/stucco, painted metal, rusted metal, corrugated sheet,
+   asphalt, cracked concrete, gravel, dry soil, mud, sand, grass-dirt, rock, bark, wood planks, roof tiles, glass, rubber, fabric.
+3. **Source textures**: pull CC0 sets (ambientCG / Poly Haven - both CC0) at 1K-2K, hero 4K only for terrain/rock/weapon. Record each in `sources.json`.
+   If the agent has no internet access it must say so and use the best available existing sets rather than inventing noise textures.
+4. Anti-tiling for large surfaces: world-space UV with **two-scale blend** (macro/detail) + per-tile random rotation/offset ("texture bombing" or hex tiling)
+   in the shader behind a flag; low-frequency macro colour variation map to break repetition. Detail normal map at close range.
+5. Parallax/height: only for hero surfaces on HIGH+ (cheap steep parallax with few steps) or skip; vertex displacement not needed yet.
+6. Mipmaps + anisotropic (already) + mip bias per tier. Add DDS/BC compression path from section 2.6 and **texture memory budget** with a log of total VRAM.
+7. Acceptance: no visible stretch on world-space-UV surfaces; roughness never uniform (maps carry variation); no surface brighter than physically plausible;
+   side-by-side screenshots of concrete, metal, asphalt, wood, sand before/after; MEDIUM frame time within +0.5 ms of baseline.
+
+### Phase 2 - Terrain, vegetation, rocks (priority 2; the biggest visual leap) - exact method in section 7
+1. **Terrain system** (new `terrain.cpp/.h`): heightmap-based chunked mesh (e.g. 32 m chunks, 3 LODs, skirts), generated from a per-map definition
+   (fractal + hand-placed features, seeded for determinism) or imported PNG height. Splat map (RGBA = 4 layers) blending 4 PBR layers with
+   **height-based blending** (use each layer's height/AO for crisp transitions), world-space triplanar only on steep slopes. Must feed `colliders`
+   / ground-height queries (`bounce` particles already ask for "real ground height"; `collision.cpp`) - reuse the existing ground-height hook; add a
+   `terrain.heightAt(x,z)` and make collision/nav consult it. Keep flat-floor maps unchanged. Start with one outdoor map (Desert Outpost or a new map) as the proving ground.
+2. **Instancing infrastructure**: `InstanceBatch` (per-mesh per-LOD buffer of mat4 + per-instance tint/seed), drawn with `glDrawElementsInstanced`.
+   CPU frustum culling per chunk cell (28 m cells were measured *worse* for static level geometry, but instanced vegetation is different - cull cells, not objects, and measure).
+   Distance-based density + LOD switching + dithered cross-fade; optional billboard impostors for far trees.
+3. **Trees**: 4-6 species/variants (pine, broadleaf, dead tree, palm/scrub for desert) built as real meshes (CC0 meshes from Poly Haven/Quaternius, or generated with
+   a procedural L-system tool in `tools/` that outputs `.bmesh` with trunk/branch/leaf-card submeshes). Leaf cards with alpha-tested + alpha-to-coverage
+   (MSAA not available -> use hashed/dithered alpha), translucency term (back-lit foliage), vertex-colour wind weights, GPU wind in the vertex shader (global wind direction
+   shared with `weather.cpp`), per-instance random scale/rotation/colour tint. 3 LODs + billboard.
+4. **Grass & ground cover**: GPU-instanced crossed-quad or blade-cluster meshes (3-5 variants incl. flowers/dry tufts), density driven by a per-terrain
+   density map and distance, colour variation from a low-frequency noise (and terrain albedo match), wind sway, fade/cull by distance. Strict budget on iGPU: LOW = off or sparse,
+   MEDIUM = short range. Plus **scatter pass** for pebbles, debris, twigs, shrubs using the same instancing.
+5. **Rocks/cliffs**: 6-10 sculpted-looking rock meshes (CC0 scans or generated by displaced icospheres with the displacement baked into real normals + detail) in several sizes,
+   proper rock PBR set with triplanar/blend of moss/sand on up-facing normals (slope/normal-based material blend in shader). Larger cliff pieces for map borders so
+   edges are never visible walls; distant mountain silhouettes (low-poly ring meshes with atmospheric fog).
+6. Decals & contact shadows: ground-contact darkening under rocks/trees/props (bake-time AO decal or blob + the SSAO from Phase 3).
+7. Collision: trees = capsule/cylinder colliders at the trunk, rocks = simplified hull/box set; register in `colliders`; extend `collision_test.cpp`/`stair_test.cpp` expectations (maps are iterated by tests - all must still pass).
+8. Acceptance: a dedicated "vista" camera on the proving map shows varied (non-repeating-looking) vegetation, no obvious tiling; HIGH holds >= 60 fps on a mid GPU, MEDIUM >= 60 on the iGPU with reduced density; vegetation never blocks navigation (nav mesh tests `nav.cpp`).
+
+### Phase 2.5 - New 3D art (explicit step; geometry won't improve without it)
+- Build a model import path first (`.bmesh` + glTF/OBJ converter, section 2.7) and a **model manifest** (`assets/models/manifest.json`: name, source URL, licence, tri count, LODs).
+- Source real CC0 / CC-BY meshes (Poly Haven, Quaternius, Kenney, Sketchfab CC0 where verifiable) for: trees, rocks/cliffs, shrubs, barrels/crates/pipes/vehicles,
+  building modules. If internet access is unavailable, say so and hand-build the highest-impact items procedurally instead (trees via L-system, rocks via displaced icospheres).
+- Replace the worst code-built props first, ranked by on-screen frequency per map; keep collider footprints identical so tests and nav don't change.
+- Track progress as a count in the phase report ("N of M prop types replaced"), so shader-only changes are never reported as model upgrades.
+
+### Phase 3 - Lighting & shadows (priority 3)
+1. **Cascaded shadow maps**: replace the single camera-fit box by 3 cascades (2 on MEDIUM, 1 + fade on LOW) in a `sampler2DArrayShadow` or atlas, with
+   stable texel-snapped cascades (reuse the snapping logic from `PERF.md` item 4), cascade blend band, and per-tier resolution. Keep PCF poisson with per-cascade tap counts
+   (respect the `shadowCalc` structure warning). Static-geometry shadow caching optional (flagged "not done" in PERF.md).
+2. **IBL / sky-driven ambient**: render the procedural sky into a small cube map (once on map load and when time-of-day changes), prefilter to a roughness-mip chain
+   (GGX, cheap importance-sampled or convolution) plus 9-coefficient SH irradiance; replace the flat hemispheric `uAmbient`/bounce with
+   `diffuse = irradiance(N)`, `spec = prefiltered(R, rough) * envBRDF` (analytic split-sum approximation, no LUT texture needed). Cost is mostly one cube fetch; per-tier size 32/64/128.
+   Interiors/dark maps: per-map ambient probe colour override (a few hand-placed local probes or just a per-room tint) instead of the sky.
+3. **SSAO** (GTAO-lite or HBAO-lite) at half-res on the existing depth texture (reconstruct view-space normals from depth or use the depth pre-pass),
+   edge-aware blur (bilateral, 1 pass separable if budget allows), applied to *ambient/IBL only* (not direct sun). Tiers: LOW off (keep baked vertex AO), MEDIUM 6 samples half-res,
+   HIGH 12 samples, ULTRA 16 + full-res blur. Remember "baked AO" already exists - avoid double-darkening (reduce bake strength when SSAO is on).
+4. Soft shadows: contact-hardening PCSS only on ULTRA if cheap enough; otherwise tuned PCF radius per cascade.
+5. Lights: keep the 12-point-light cap, but add per-tier caps; muzzle flash as a short-lived dynamic light (verify existing); explosions spawn an intense, fast-decaying
+   point light + warm bounce on surroundings; flashlight spot with optional shadow on ULTRA only. Weapon light on viewmodel with its own cheap shadow/AO term.
+6. **Fog & atmosphere** (cheap, all tiers): height fog + distance haze with sun in-scatter (extend existing exponential fog), aerial perspective that shifts colour toward sky horizon with distance
+   (cheap analytic Rayleigh-ish gradient). **Volumetric light shafts** (ULTRA only): screen-space radial (god-ray) pass from the sun, quarter-res, skipped when the sun is off-screen.
+7. SSR (ULTRA only): half-res, linear ray-march in view space limited to ~30-40 steps, fall back to IBL where rays miss; apply to wet/metal/glass surfaces only
+   (roughness gate). On HIGH and below use IBL reflections plus a cheap fake for puddles/water. Promote to HIGH only if measured within budget.
+8. Colour grading: add a small 3D LUT or analytic grade (lift/gamma/gain, saturation, subtle filmic contrast) into `COMPOSITE_FS`, per-map grade presets (desert warm, night cold, etc.).
+   Avoid oversaturation and crushed black shadows - check histograms of screenshots.
+9. Acceptance: shadows stable (no shimmer when rotating), no light leaks at walls, no black-pit interiors, no overexposure; HDR exposure auto/tuned per map.
+
+### Phase 4 - Buildings & environmental detail (priority 4)
+1. Upgrade `level_kit` helpers so walls/floors get: per-surface PBR material, bevels (use `addRoundedBox`-style small chamfers), trim pieces (baseboards, cornices),
+   window frames with real glass material (glass = transparent PBR + SSR/IBL reflection), roof structures, parapets.
+2. Prop library (`.bmesh`): pipes, cables, vents, AC units, barrels, crates, pallets, sandbags, barriers, tires, signs, lamps, debris piles. Place via data-driven scatter
+   rules (`level_props.cpp` already has props; extend with density-based dressing so large flat walls/ground never stay empty). All props instanced where repeated.
+3. Decal system upgrade: cracks, stains, dirt, graffiti, damage, burn marks, puddles (projected onto world via box decal or pre-baked quads); bullet holes already exist (extend to PBR-aware material look).
+   Vertex-colour dirt/weathering variation baked at build time (generalize `level_bake.cpp`).
+4. Destruction details where the game supports them (shootable props): reuse existing destruction hooks only; add debris particle spawns, don't change gameplay.
+5. Acceptance: every map: no 4+ m x 4+ m flat untextured/uniform surface in the default player view; screenshot review per map.
+
+### Phase 5 - Weapons & characters (priority 5)
+1. Weapons (21 weapons in `models_weapons.cpp`, attachments in `viewmodel.cpp`): replace primitive assemblies with higher-poly meshes carrying ORM/normal textures.
+   Realistic approach given no 3D art pipeline: (a) CC0/CC-BY weapon models converted to `.bmesh`, **or** (b) improved procedural modeling with bevels/more detail plus
+   proper per-part PBR material sets (nitride steel, polymer, anodized alu, wood, rubber) and baked wear maps. Pick per weapon, keep silhouettes recognisable, keep attachment mount points (`attMountP` etc.).
+   Viewmodel gets its own FOV, depth range, and lighting (IBL + a fixed fill light) so metal reads well; wear/scratch via detail normal + roughness variation.
+2. FX on weapons: muzzle flash (multi-layer: flash cards + volumetric-ish smoke puff + dynamic light), shell ejection (physical casings with bounce/sound - verify existing),
+   better recoil/reload animation polish only if cheap and without breaking `weapon_test.cpp` timings (animation timing is part of tests/net `reload phase`).
+3. Characters/enemies: improve skin/fabric shading (subsurface-ish wrap lighting for skin, fabric sheen), higher-res albedo/normal for heads (`assets/operators`), armour/gear detail,
+   cheaper LOD (enemy = 25K tris / 31 draws today: add LODs and a merged-draw path *before* adding detail). Keep skeletal/pose system and hit-reaction code; only add visual-only blends.
+4. Acceptance: close-up weapon and enemy screenshots on all four tiers; enemy draw cost no worse than baseline at 14 enemies (LOD + merge pays for the detail).
+
+### Phase 6 - Combat FX & particles (priority 6)
+1. Replace generated blob sprites with authored flipbook/atlas sheets (CC0 smoke/fire/explosion sheets), soft particles (depth-fade against scene depth), lit smoke (sample sun + ambient cheaply),
+   heat distortion on explosions (HIGH+), proper additive fire + alpha smoke layering, sparks with streak + light, ground dust rings, debris meshes with bounce, rocket/grenade trails, blood (existing) refined.
+2. Particle perf: batch by texture/blend (already batches), move large simulations to GPU only if CPU becomes the bottleneck (measure first; the iGPU may prefer CPU sim for small counts). Cap particles per tier.
+3. Explosion lighting: strong short point light + brief exposure kick + screen shake hook (shake exists via `fxScale`) + scorch decals.
+4. Acceptance: explosion screenshot sequence (t=0, 0.1, 0.4, 1.0 s) per tier; no frame spike > 4 ms on explosion at MEDIUM.
+
+### Phase 7 - Sky, clouds, background (can run in parallel with Phase 3 after the cube map exists)
+- Sky: Preetham/Hosek-style analytic sky or improved gradient with proper sun disk, Mie halo, horizon haze; layered clouds (2 noise layers + wind scroll + lit edges) with a
+  cheaper variant for MEDIUM (precomputed cloud noise texture instead of per-pixel octaves - keep the Intel-safe code shape). Night maps: stars + moon.
+- Distant landscape: mountain ring meshes with atmospheric tint, far haze layer, fog colour = sky horizon colour so there is no visible seam.
+- Remove flat-colour sky usage on every map (audit per-map sky params in level builders).
+
+### Phase 8 - Advanced post (ULTRA-only by default; see section 0b)
+- Motion blur (per-object velocity is too costly; use camera-motion blur from depth reprojection, 4-8 taps, user toggle default off on LOW/MEDIUM).
+- Depth of field: selective only (ADS/scope, death/cinematics), not always-on.
+- TAA: needs velocity/jitter and a history buffer and handling of alpha-tested foliage and the viewmodel; **evaluate against FXAA+CAS quality first**.
+  If implemented, ULTRA only, with FXAA as the fallback (no ghosting on viewmodel: render it outside the TAA resolve).
+- Bloom tuning (avoid excessive bloom), lens dirt optional, chromatic aberration subtle at screen edges only for ULTRA.
+
+### Phase 9 - Optimisation, presets, validation (continuous, final pass here)
+- Culling: cell-based frustum culling for instanced content, software occlusion not required; consider portal/room culling for indoor maps if draw calls dominate.
+- Static batching of level meshes by material (draw calls 517 -> lower), LOD for all new meshes, texture streaming at least as *mip-level budget by distance* + load textures on map load only for that map (unload previous - check leaks via `[mem]` logs).
+- Texture compression (Phase 1) and, if possible, `GL_ARB_texture_storage`; PBO async uploads optional.
+- **Presets** (extend the existing four tiers, same menu selector and `quality=0..3` in `breach.cfg`; add a "Custom" row exposing the toggles if not present):
+
+| Feature | LOW | MEDIUM | HIGH | ULTRA |
+|---|---|---|---|---|
+| Render scale / governor | 0.70-0.75 | 0.85 | 1.0 | 1.0 + sharpen |
+| Texture res (mip bias) / aniso | -1 mip / 2x | 0 / 4x | 0 / 8x | 0 / 16x, 4K heroes |
+| Shadows | 1 cascade, 1024, 2 taps | 2 casc, 2048, 4 taps | 3 casc, 2048, 8 taps | 4 casc, 4096, 12 taps |
+| IBL | SH ambient only | 32 cube | 64 cube | 128 cube |
+| SSAO | baked only | half-res 6 | half-res 12 | full 16 |
+| SSR / god rays | off | off | off (IBL reflections) | on (half-res) |
+| Vegetation | sparse, no grass | grass short range | full | full + long range |
+| Terrain/props LOD bias | aggressive | normal | far | max |
+| Particles cap / soft particles | low / off | mid / on | high / on | high / on + heat haze |
+| Post | FXAA | FXAA+bloom+grade | FXAA+bloom+grade | + TAA, motion blur, selective DoF |
+
+- `gfxPresetForGpu` keeps classifying iGPUs into MEDIUM; update its mapping if costs change; update `settings_test.cpp` expectations.
+- Final validation per tier: FPS avg/p95/p99, GPU pass ms, draw calls/tris, VRAM, load time, CPU frame ms -> table in `docs/PERF.md` ("Graphics overhaul" section).
+- Visual QA: fixed-pose screenshot set (same list as Phase 0) for every phase end + final. Review against Serious Sam 4 *general* look (saturated-but-natural outdoor lighting,
+  dense detail, strong contrast, convincing foliage) using the authors' own memory/reference images; list remaining weaknesses honestly.
+
+## 4. Priority/ordering (do not reorder without a reason)
+1. Phase 0 harness -> 2. Phase 1 PBR/textures -> 3. Phase 2 terrain/vegetation/rocks -> 4. Phase 3 lighting/shadows/sky ambient -> 5. Phase 4 buildings/props ->
+6. Phase 5 weapons/characters -> 7. Phase 6 FX -> 8. Phase 7 sky polish -> 9. Phase 8 post -> 10. Phase 9 final optimisation/validation.
+Phase 3's CSM/IBL can start early if Phase 1 is blocked on asset downloads. Optimise as you go; do not leave all perf work to the end.
+
+## 5. Risks & how to handle them
+- **iGPU budget**: UHD 730 is sampler-bound. Every new texture fetch in the scene shader costs. Mitigate: ORM packing, fewer shadow taps, half-res SSAO, instanced vegetation with tight density limits, impostors.
+- **Intel driver miscompiles**: test every new shader on the dev iGPU, keep structures simple, keep `MW4_*` kill-switches.
+- **Asset sourcing / licensing**: only CC0 or properly attributed CC-BY; never ripped game assets. If downloads are impossible, report and use the best procedural/CC0 stock already in `assets/`.
+- **Repo size**: textures are heavy. Keep source 4K files out of git (`.gitignore` a `assets_src/`), commit only the runtime-compressed outputs and the conversion scripts. `dist/` is already ignored.
+- **Collision/nav regressions** from new geometry: tests iterate all maps; nav must treat vegetation as obstacles or non-blocking (decide per object type).
+- **Network determinism**: vegetation/props placement must be seeded and identical on host/clients if they affect collision. Purely visual scatter may differ per client but must not touch colliders.
+- **Menu thumbnails / armory preview / extraction renderer** use their own GL state and shaders (`armory_preview.cpp`, `extraction_render.cpp`, `hunt_result.cpp`): re-test them when the scene shader, vertex format or colour space changes.
+- **TAA/SSR scope creep**: they are the riskiest items. Ship only if the quality bar is met; otherwise document why not.
+
+## 6. Definition of done (per the brief)
+- Terrain, trees, grass, rocks, buildings, weapons, characters, shadows, explosions and full outdoor scenes all have before/after screenshot pairs in `docs/images/graphics/`.
+- PERF.md updated with FPS, GPU pass ms, draws/tris, VRAM, load time per preset; MEDIUM on the iGPU still >= 60 fps at 1080p.
+- `--alltests --mute` passes; all existing maps/weapons/modes load; LAN protocol unchanged (34).
+- Every new feature has a tier switch, a fallback and an env-var kill switch; `docs/graphics-architecture.md` describes the pipeline, materials, asset conversion tools and settings.
+- A final "remaining weaknesses" list is written honestly (what still does not reach Serious Sam 4 quality and why).
+
+## 7. Implementation playbook (HOW to do it correctly - follow literally)
+
+### 7.1 What is wrong today (verified in `src/level_props.cpp`) - this is what must be replaced
+- `LevelKit::bush` = 3-4 overlapping **ellipsoids** textured with the *ground* material (`MAT_GROUND`) and a flat tint. No leaves, no leaf texture.
+- `LevelKit::rock` = one **noise-displaced ellipsoid** with the *concrete* material (`MAT_CONCRETE`). Smooth, painted-looking, wrong material.
+- `LevelKit::palm` = lofted trunk with *wood* material + fronds as **flat-coloured strips with `MAT_WHITE`** (no texture, no alpha edge).
+- `dryShrub`, `cactus` = ellipsoids / lofts with flat colour. There is **no bark, leaf, grass, rock, moss or foliage texture anywhere** in `assets/`
+  (`assets/pbr` only has ground, asphalt, concrete, metal, wood, sand(fabric)), and `MatId` has only 7 entries.
+- Every map places these by hand (`level_desert.cpp:164-225` etc.), so each map's dressing must be replaced, not only the engine.
+
+So the "amateur" look is mostly **missing textures and primitive shapes**, not only lighting. Both must be fixed. Scope = yes: the plan covers trees, bushes,
+rocks, ground and all map materials; this section says how.
+
+### 7.2 Material replacement checklist (do per map, track in `docs/maps/native-material-audit.csv`)
+For EVERY surface in a map, the CSV row must end with: albedo + normal + ORM from a real scanned CC0 set, correct physical scale, no reuse across unrelated materials.
+New sets to source (ambientCG / Poly Haven, CC0, 1K-2K; 4K only for terrain/rock/bark heroes):
+
+| Needed | Suggested search terms | Used for |
+|---|---|---|
+| Tree bark (pine, broadleaf, palm) | "Bark0xx", "palm bark" | trunks |
+| Leaf / foliage atlas with alpha | Poly Haven foliage, Quaternius, Kenney nature packs | tree crowns, bushes, palm fronds |
+| Grass blade / tuft atlas (alpha) | Poly Haven grass, Kenney, Quaternius | grass, ground cover |
+| Rock (granite, sandstone, limestone, cliff) | "Rock0xx", "Cliff", "Sandstone" | rocks, cliffs |
+| Soil / mud / gravel / forest floor / cracked earth / sand | "Ground0xx", "Gravel0xx", "Mud", "Sand" | terrain layers |
+| Brick, plaster, stucco, tile, corrugated metal, rust, painted metal | "Bricks0xx", "Plaster", "Tiles", "Metal" | buildings, props |
+| Moss / lichen / dirt overlay | "Moss", "Dirt" | blend layers on rocks and walls |
+
+Rules: one folder per set under `assets/pbr/<name>/` with color, normal (OpenGL +Y), rough or orm, ao; add a row to `assets/pbr/LICENSES.txt`
+(id, URL, CC0). Check the licence on the asset page: CC0 only, or CC-BY with attribution in `CREDITS.md`. Never use game rips or Serious Sam assets.
+
+### 7.3 Getting textures right (order matters)
+1. **Colour space**: albedo is sRGB; normal, rough, AO, metallic, height are LINEAR. Wrong space is the #1 cause of washed-out or too-dark results.
+2. **Normal convention**: the engine uses OpenGL (+Y up). If bumps look inverted, flip the green channel in the converter.
+3. **Physical scale**: set UV world size per material (brick ~1 m per repeat, bark ~1 m, rock ~2 m, ground ~4 m with a macro layer at ~20 m). Check with a 1 m reference cube.
+4. **Anti-tiling** (mandatory for ground, asphalt, sand, large walls): blend two UV scales/rotations by low-frequency noise; verify from 30 m looking along the ground.
+5. **Roughness must vary**: never constant; add subtle macro variation and darker crevices. Non-metals F0 about 0.04; metallic only where truly metal.
+6. **No oversaturation**: foliage is olive/yellow-green, not pure green. Keep grass/leaf albedo around sRGB lightness 25-45 %.
+7. **Convert and compress** with a script in `tools/` (Python 3.13 is installed): resize, pack ORM, mips, BC DDS; keep source files out of git.
+8. **Verify each material in isolation** (sphere + plane + cube, e.g. `--map greybox`) under sun at 3 angles and in shade before placing it on a map.
+
+### 7.4 Realistic trees, bushes, grass, rocks (never ellipsoid blobs again)
+1. Use **real meshes with alpha-cutout leaf cards**. Either (a) import CC0 tree/bush/palm meshes (Quaternius, Poly Haven, Kenney) and convert to `.bmesh` with LODs,
+   or (b) generate with `tools/gen_tree.py` (L-system / space colonisation -> tapered bark cylinders with UVs, leaves = 2-sided alpha cards using a real leaf-cluster atlas).
+2. Each species needs: trunk (bark PBR, UV along length, taper, root flare), 2-3 branch levels, leaf cards in clusters (normals bent outward/up like a sphere for soft lighting, NOT the flat card normal),
+   2-3 LODs, far billboard impostor, per-instance colour/scale/rotation variation.
+3. Foliage shader: hashed/dithered alpha test, translucency (back-lit), wind (vertex colour R = branch weight, G = leaf flutter), fog and shadows working, backface culling off for leaves.
+4. Species list (no single model reused everywhere): desert = 2 palms, 3 dry shrubs, 2 cacti, yucca, tumbleweed; temperate = pine, broadleaf, birch, dead tree, 3 bushes, ferns;
+   urban = street trees, planters, hedges, weeds in cracks. Each map's `bush`/`palm`/`dryShrub`/`rock` call is replaced by the instanced scatter API with the same collider footprint.
+5. **Grass**: 3-5 alpha tuft variants, instanced, density map, colour variation, distance fade; place around trees and along walls.
+6. **Rocks**: at least 6 scanned/sculpted shapes (or high-res displaced icospheres) with real rock PBR + normal, triplanar, buried base, moss on up-facing faces. Never use the concrete texture for rock.
+7. **Layout**: groups of 3-7, size variation 0.8-1.3x, random rotation and small tilt, bases buried, ground-cover and dirt decals around bases, no grids, no identical neighbours.
+
+### 7.5 Quality gates - the agent must self-verify (compiling is not done)
+After every material/asset batch:
+1. Rebuild and run `Breach.exe --alltests --mute` (must pass).
+2. Capture fixed-pose before/after screenshots (`--demo --static --freecam ... --shot`, see `tools/capture-weapons.ps1`) on each affected map at 1920x1080, MEDIUM and ULTRA.
+3. **Open the PNGs with the Read tool** and write a verdict per image: visible tiling? stretched UVs? too shiny? too saturated? flat/painted? black shadows? floating objects? Fix and re-shoot until clean.
+4. Check close (1.5 m), mid (10 m) and far (60 m) views; a texture that only works at one distance is wrong (mips, aniso, detail).
+5. Run `--bench`; record GPU pass ms and VRAM; reduce or revert if MEDIUM exceeds budget.
+6. Update the audit CSV; commit one small change set per material batch or per map.
+
+### 7.6 Common mistakes (what a wrong implementation looks like)
+- New PBR on a few props while the rest of the map stays procedural: looks worse than uniformly mediocre. Finish a whole map's surfaces before moving on.
+- Tinting the ground or concrete texture as "leaves", "rock" or "bark". Every material needs its own correct source.
+- Albedo loaded linear or normals loaded sRGB; flipped normal green; inverted roughness.
+- Foliage with backface culling on, no alpha edge, or lit with the flat card normal (looks like paper); leaf colour too uniform or saturated.
+- Wrong physical texture scale; visible repeat lines; stretched UVs on lofts/rotated meshes (check `uvWorld` in `level_kit`).
+- Specular too strong on dirt, rock, foliage; wet look everywhere; overexposed sun with crushed shadows. Natural surfaces: roughness 0.6-0.95.
+- 4K textures everywhere (VRAM and load time on the iGPU). Heroes only, BC-compressed, check the memory log.
+- Breaking colliders or navigation: keep original footprints; run map and nav tests.
+- Judging from one angle/distance, or skipping screenshots.
+- Committing large source textures to git, or mentioning AI tools in commit messages (forbidden by the user's rule).
+- Changing vertex format or colour space without re-testing armory preview, extraction renderer and menu thumbnails.
+
+### 7.7 First deliverable: one vertical slice, then scale
+Pick ONE map (Desert Outpost: palms, bushes, shrubs, rocks, oasis) and do the full slice: PBR shading model -> 10-15 new material sets -> real palm/shrub/bush/rock meshes + grass scatter ->
+sky + IBL ambient -> shadows -> screenshots. Show before/after to the user for approval of the art direction. Only then roll out to the other maps, one map per commit series.
