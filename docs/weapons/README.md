@@ -5,10 +5,10 @@ append-only IDs 27-76, required sockets, three LODs and reversible authoring axe
 Run `python tools/prepare-arsenal-catalog.py --check` to check freshness.
 
 The source registry contains 47 weapons: the unchanged original 27, ten new
-rifles, eight new SMGs and two new shotguns. Forty original models / 120 LODs
+rifles, eight new SMGs and two new shotguns. Forty-five original models / 135 LODs
 are packaged under `assets/weapons/models`. Twenty are registered in gameplay;
-four shotguns, six precision rifles, six LMGs and four pistols are authored but
-unregistered. Ten designs remain unbuilt. Registration and geometry alone do not
+four shotguns, six precision rifles, six LMGs, six pistols and three revolvers are
+authored but unregistered. Five designs remain unbuilt. Registration and geometry alone do not
 satisfy gameplay, visual and performance acceptance.
 
 Storage reserves 96 inventory/XP/upgrade slots and three ownership words.

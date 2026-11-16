@@ -498,7 +498,7 @@ identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
 Current source roster is 47, profile version 7 and combined protocol 43. The
 roster-count handshake rejects older staged builds even when protocol matches.
-Twenty additions are registered; twenty further authored models await integration.
+Twenty additions are registered; twenty-five further authored models await integration.
 
 Atlas shadow comparison uses explicit base-level `textureLod` in `shadowCascade`.
 Implicit derivatives through varying cascade-selection branches caused corrupt

@@ -3914,17 +3914,17 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/hg_01_lod0.obj",
-          "sha256": "83f4463c11a54132534e59fcc1f78e463671d92cb8de9603928d8700c3c484e3",
+          "sha256": "7e8cbf4e120fab8ef7fb48a58d039033dc7a151a6310b9439a41aa57d166e72e",
           "triangles": 11168
         },
         {
           "path": "assets/weapons/models/hg_01_lod1.obj",
-          "sha256": "d42032309c9f69bc552c4f23b85f9fe23eec89478d7fadc35351402bc345203c",
+          "sha256": "f90b78469a8c2ebef83e13a36470eac4b9659b0d4881b6f4e39cf1e6dd018f93",
           "triangles": 2960
         },
         {
           "path": "assets/weapons/models/hg_01_lod2.obj",
-          "sha256": "4edee4d0126879f35afda57c097abcf24c5c8b2ba6aa68f656c322ddf6c6c1da",
+          "sha256": "f243c3ebd67a6a74268be7dd5cb71e8b1869e753a97999a0d5f5f9a73943a6c0",
           "triangles": 728
         }
       ],
@@ -3980,7 +3980,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/hg_01.json",
-        "sha256": "fef8fa430f1fde0f2f2f8dc813a7a4a80cf0566c83760e2f162364c9ee361d46"
+        "sha256": "f9a4892dd3ded6e2af92961dd0093df0648b359afe539c0a427deb6716c01ac0"
       }
     },
     {
@@ -4014,17 +4014,17 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/hg_02_lod0.obj",
-          "sha256": "a9ba6a92dc6f6c2912e0c20dcbd640e7a71950311e256eef3427a20036a2b8bc",
+          "sha256": "49f5a8fd2a186ba136a0037b13aebf5c84d6c06db8b8cdcc840e9a9a1dfa7f1c",
           "triangles": 10448
         },
         {
           "path": "assets/weapons/models/hg_02_lod1.obj",
-          "sha256": "cf42cecc9fd54cf11251b65b2095f50439829a92cb4373c8ca8e26bcf5378c0d",
+          "sha256": "0c1bba78eef05dbfcc323c8181f97086ac9286e54a0eb289e3240720033cc394",
           "triangles": 2600
         },
         {
           "path": "assets/weapons/models/hg_02_lod2.obj",
-          "sha256": "2ce6dc0d6889bccec2cf7c09b20ab8fbf19d7d969726a886cc3b635f11c769f0",
+          "sha256": "0a5237da1ac8b02cbe5b420fb2997140d15af6ae2dd5ba9595f737289e1f0fd5",
           "triangles": 716
         }
       ],
@@ -4080,7 +4080,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/hg_02.json",
-        "sha256": "fa69fc61797297bc880ed3a85e4ffac90351f0018c7525f58a1d1a28e736af1c"
+        "sha256": "167c88ea37769b6755586da31b9f11edd857541937af7ae30f708ff823337378"
       }
     },
     {
@@ -4114,17 +4114,17 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/hg_03_lod0.obj",
-          "sha256": "92870bfe09bb16813bdea7782d5deac20b9d83ec5c6bc04b2596c2944c979c9b",
+          "sha256": "47df88780580e93402c036c6522c2e5404ad81b0d8cac42b759678d73e594f35",
           "triangles": 11168
         },
         {
           "path": "assets/weapons/models/hg_03_lod1.obj",
-          "sha256": "b49c481e38637616e4153d468c0307ead349409bff2008ffd96a696d75ed2228",
+          "sha256": "6fee7c60f8ce9ae1498ae0a4871586e16be7bcedcb58642b87f3a31768fb7441",
           "triangles": 2960
         },
         {
           "path": "assets/weapons/models/hg_03_lod2.obj",
-          "sha256": "47c8b301a617ab59d5ed248117b5e8dacd6238dc83c3d6d6d40dab61054a1647",
+          "sha256": "4ce89459d3ecd2053a078834041fa709ae632f94a0729a16aa5e214dd09cc0f0",
           "triangles": 836
         }
       ],
@@ -4180,7 +4180,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/hg_03.json",
-        "sha256": "ab2a276e4adee921b17b51d59c0af976f032b8bbea9e19a9c0ac4f6326b08912"
+        "sha256": "353e3c4fdea4f701418837bca24580b0be44778128aaf52b14290f4fca3f9b70"
       }
     },
     {
@@ -4214,17 +4214,17 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/hg_04_lod0.obj",
-          "sha256": "c0edbbbfa799d7d0e9a675c49ffae5360ccb1259f521e495d8f745202178291a",
+          "sha256": "7289748528f3961baf08880c457d7f9b5785d3ba634ac4d98e78248d3da0eb21",
           "triangles": 12048
         },
         {
           "path": "assets/weapons/models/hg_04_lod1.obj",
-          "sha256": "596810fecff5f544da8050902e51bb845344580d6907f070af995f926b34aee8",
+          "sha256": "670f47f267de5b9150d2fb953bcdb4c30ebdb2aaabcd6e69d43e7fc024dfa331",
           "triangles": 3416
         },
         {
           "path": "assets/weapons/models/hg_04_lod2.obj",
-          "sha256": "e90e566213243cf2d5696b99071c8ad4c1adfe24897a770e15d4a49a99805aa3",
+          "sha256": "d0c96254b76c98c4ec88508a28632941d15c4e39a339c3823417cce4498bf6ec",
           "triangles": 776
         }
       ],
@@ -4280,7 +4280,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/hg_04.json",
-        "sha256": "ee6fe53e1a7d150594a633dee4023813630d39ad1031d954eda36fa0b718eb07"
+        "sha256": "a103b9358dc3e77a4557ba1c62750d11519b130b42d0e6b501972f15f2142c6b"
       }
     },
     {
@@ -4294,7 +4294,7 @@
       "symbol": "W_ARSENAL_HG_05",
       "asset_slug": "hg_05_outrider",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Full-size classic-inspired pistol with a rounded slide and traditional grip shape.",
         "shape_brief": "- Use a rounded rectangular slide with a smooth curved top and a modestly tapered front. - Add short rear serrations and a small front sight. - Make the frame slightly longer than the slide, with a curved grip and a rounded trigger guard. - Use separate textured grip panels with visible panel boundaries. - Add a modestly extended magazine base and a visible hammer-like rear detail. - Keep all transitions smooth and understated.",
@@ -4311,8 +4311,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_05_lod0.obj",
+          "sha256": "4faedae2686ce6d87b936b9c687da0e0aad6bd3cdc66c7df6dac7b10fd3d5099",
+          "triangles": 11984
+        },
+        {
+          "path": "assets/weapons/models/hg_05_lod1.obj",
+          "sha256": "9743ad76ce1201e1f088114a5a16c32cf0b8d2435404dc9b569e5f7e169b53ec",
+          "triangles": 3080
+        },
+        {
+          "path": "assets/weapons/models/hg_05_lod2.obj",
+          "sha256": "d8942ad4f9089bb0f59efdd9f4e0b0514d14c503cd0f1f057d6e9d789869945a",
+          "triangles": 824
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.029999993999999988,
+            0,
+            0.1620000004
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.24499999000000003,
+            0,
+            0.1259999983
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000011000000012,
+            0,
+            0.0629999973
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.10799999718
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.0799999984,
+            0,
+            0.0979999974
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999994999999979,
+            0,
+            -0.03400000160000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_05.json",
+        "sha256": "64adde35380b0b3a01857164e6f9c7faccf22b54a13c64e3549af53001b70032"
+      }
     },
     {
       "spec_number": 42,
@@ -4325,7 +4394,7 @@
       "symbol": "W_ARSENAL_HG_06",
       "asset_slug": "hg_06_palisade",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Heavy competition-style game pistol with a long slide and distinctive under-frame profile.",
         "shape_brief": "- Create a long slide with a squared front, broad side flats, and deep rear serrations. - Add a prominent top sight channel and a compact optic mount. - Build a frame with a large trigger guard, sculpted dust-cover area, and a broad grip. - Add a flared magazine base and a slightly extended grip. - Use a pronounced beavertail and a broad rear contour. - Keep the muzzle face visually substantial.",
@@ -4343,8 +4412,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_06_lod0.obj",
+          "sha256": "3e76aaf6ce3589006e528b019db7464a20713eebabeaae3f02c7197d4de26175",
+          "triangles": 12880
+        },
+        {
+          "path": "assets/weapons/models/hg_06_lod1.obj",
+          "sha256": "c447aaa1e002e4643e5fbeddbb27fe0a0537b3516193d79f8c597635ae9884d4",
+          "triangles": 3800
+        },
+        {
+          "path": "assets/weapons/models/hg_06_lod2.obj",
+          "sha256": "a3c290dcea9becbaa3f4944dba05ea99dcba72517cbd24e5b190b1fe47316755",
+          "triangles": 896
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.034999996000000005,
+            0,
+            0.1960000025
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.295000017,
+            0,
+            0.1410000028
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000010999999984,
+            0,
+            0.0730000029
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000599999999,
+            0.0500000007,
+            0.11800000278
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.10199999770000001,
+            0,
+            0.108000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999995000000007,
+            0,
+            -0.036999992999999995
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_06.json",
+        "sha256": "75c9b43ff38aad27c059a14793b4700bda9d23aaa1875de65010607d11c05b71"
+      }
     },
     {
       "spec_number": 43,
@@ -4357,7 +4495,7 @@
       "symbol": "W_ARSENAL_RV_01",
       "asset_slug": "rv_01_outlaw",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Classic six-chamber revolver with a long barrel and traditional grip.",
         "shape_brief": "- Build a rounded top strap and a distinct central frame with a large circular cylinder. - The cylinder should read clearly as a separate rotating drum, with evenly spaced chamber circles as shallow visual recesses only. - Use a long rounded barrel with a simple front sight. - Add a curved wooden-style grip with a broad palm swell and a narrow neck. - Shape the trigger guard as a smooth oval loop. - Add a visible hammer silhouette at the rear.",
@@ -4371,8 +4509,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_01_lod0.obj",
+          "sha256": "16bcd0ca8cb3c19c1f5cc5b9d521386daa6f62c9ceb9fa997375664eb0677ba1",
+          "triangles": 5768
+        },
+        {
+          "path": "assets/weapons/models/rv_01_lod1.obj",
+          "sha256": "d523755cdf75f23d8496c52417ef6560b9f540dd044912f9f24ec9314903cb56",
+          "triangles": 2052
+        },
+        {
+          "path": "assets/weapons/models/rv_01_lod2.obj",
+          "sha256": "c58c67d4642863d019d520aaec826c60fcfdb9a7c0ac618ad5d156f1191989a1",
+          "triangles": 884
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.050000005000000014,
+            0,
+            0.1939999979
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.37000001299999996,
+            0,
+            0.17499999659999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000004000000016,
+            0,
+            0.0749999989
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999998999999995,
+            0.0500000007,
+            0.11999999878
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.044999994,
+            0,
+            0.109999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10499999700000001,
+            0,
+            0.1379999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_01.json",
+        "sha256": "a8e60a9d719037a734023f2752243de3ca3521cdf2dcb9218df94a0abfe94688"
+      }
     },
     {
       "spec_number": 44,
@@ -4385,7 +4592,7 @@
       "symbol": "W_ARSENAL_RV_02",
       "asset_slug": "rv_02_sundown",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Short-barrel revolver with a chunky frame and compact grip.",
         "shape_brief": "- Use a thick compact frame with a broad top strap and a short barrel. - Make the cylinder large relative to the body, with deep outer flutes and a clear front face. - Add a compact rounded grip with a textured backstrap. - Use a simple rounded trigger guard and a low-profile front sight. - Keep the hammer small and visually integrated into the rear contour.",
@@ -4399,8 +4606,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_02_lod0.obj",
+          "sha256": "30953b4621129b82871a2f1ad75c778525504f803efcce33dffaaa7961a4c0b8",
+          "triangles": 5384
+        },
+        {
+          "path": "assets/weapons/models/rv_02_lod1.obj",
+          "sha256": "0b2ef0cea5698d6e50d3a9e01c7458a523b988ca89d87f54130a2c5b04ad9b49",
+          "triangles": 1848
+        },
+        {
+          "path": "assets/weapons/models/rv_02_lod2.obj",
+          "sha256": "db664d428807cc7a383100cdcb2c7df5db460c1a2f9b0567d110c6974bb9c620",
+          "triangles": 800
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.044999994,
+            0,
+            0.1890000025
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.229999997,
+            0,
+            0.164000004
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000003000000002,
+            0,
+            0.06500000090000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499999900000001,
+            0.0500000007,
+            0.11000000078000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.0450000017,
+            0,
+            0.100000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10000000199999999,
+            0,
+            0.1270000017
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_02.json",
+        "sha256": "818f7985061d282bf3b9a3ec71205ba509599b55e0367b21542cae7435dd9a53"
+      }
     },
     {
       "spec_number": 45,
@@ -4413,7 +4689,7 @@
       "symbol": "W_ARSENAL_RV_03",
       "asset_slug": "rv_03_kingsnake",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Oversized hand cannon with an elongated barrel and an exaggerated heavy frame.",
         "shape_brief": "- Create a massive angular frame with a thick top strap and broad side plates. - Use an oversized cylinder with deep flutes and a broad central hub. - Add a long polygonal barrel with a stepped front shroud. - Build a large ergonomic grip with a pronounced palm swell and a flared base. - Use a large trigger guard and a prominent rear hammer shape. - Make the front sight bold and easy to read.",
@@ -4427,8 +4703,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_03_lod0.obj",
+          "sha256": "dfd1906050c2a6431ac86ab552bd404661ae971cbdefa18a33f8dce278943487",
+          "triangles": 5480
+        },
+        {
+          "path": "assets/weapons/models/rv_03_lod1.obj",
+          "sha256": "569c0a98ecc1af3e779eb7d033242c6687ccdbb70889da6120bad0ef1867d1e3",
+          "triangles": 1944
+        },
+        {
+          "path": "assets/weapons/models/rv_03_lod2.obj",
+          "sha256": "4a618dcbd98d28be7db6f6b1dd4fd5fbbc896f3a6d4a62f64efc59acbd7753d5",
+          "triangles": 836
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.04500000200000001,
+            0,
+            0.238999992
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.439999983,
+            0,
+            0.20399999600000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000011000000012,
+            0,
+            0.09499999490000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.13999999478
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.069999993,
+            0,
+            0.129999995
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10999999899999999,
+            0,
+            0.1639999968
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_03.json",
+        "sha256": "ce7f9d953d0bd7bd0f2eebac95d93306b137242d52155c1350a1498cf73b0968"
+      }
     },
     {
       "spec_number": 46,

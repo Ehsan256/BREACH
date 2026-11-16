@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 43,
+  "weapon_id": 69,
+  "code": "RV-01",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.020000004000000016,
+      0.0170000009,
+      -0.019999996000000006
+    ],
+    "Socket_Optic": [
+      0.050000005000000014,
+      0,
+      0.1939999979
+    ],
+    "Socket_Muzzle": [
+      0.37000001299999996,
+      0,
+      0.17499999659999999
+    ],
+    "Socket_Underbarrel": [
+      0.020000004000000016,
+      0,
+      0.0749999989
+    ],
+    "Socket_Side": [
+      0.024999998999999995,
+      0.0500000007,
+      0.11999999878
+    ],
+    "Socket_Stock": [
+      -0.044999994,
+      0,
+      0.109999999
+    ],
+    "Socket_Magazine": [
+      0.10499999700000001,
+      0,
+      0.1379999999
+    ],
+    "optic_axis": [
+      0.050000005000000014,
+      0,
+      0.23799999
+    ],
+    "optic_eye": [
+      0.018000000000000016,
+      0,
+      0.23799999
+    ],
+    "action": [
+      -0.042999997400000003,
+      0,
+      0.1859999966
+    ],
+    "eject": [
+      0.10499999700000001,
+      0.0549999997,
+      0.13499999940000001
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        0.10499999700000001,
+        0,
+        0.1379999999
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Wood",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.109999999,
+      -0.119999997
+    ]
+  },
+  "native_metadata_sha256": "b8e25eecbaa1d7190f4a9fbad33c75c5025ab6983a09059d5978d8f2d624ea8e",
+  "lods": [
+    {
+      "file": "rv_01_lod0.obj",
+      "vertices": 4729,
+      "triangles": 5768,
+      "sha256": "16bcd0ca8cb3c19c1f5cc5b9d521386daa6f62c9ceb9fa997375664eb0677ba1",
+      "native_sha256": "a89f73f21fa9a115a263589e0a59cfb13a995981f39eeba98bdbfe390aa8fa86"
+    },
+    {
+      "file": "rv_01_lod1.obj",
+      "vertices": 1711,
+      "triangles": 2052,
+      "sha256": "d523755cdf75f23d8496c52417ef6560b9f540dd044912f9f24ec9314903cb56",
+      "native_sha256": "f2dd5b7bf46ddb530338a7c4136db0b40b17c5d83194ee570b5f040b157a0f1c"
+    },
+    {
+      "file": "rv_01_lod2.obj",
+      "vertices": 931,
+      "triangles": 884,
+      "sha256": "c58c67d4642863d019d520aaec826c60fcfdb9a7c0ac618ad5d156f1191989a1",
+      "native_sha256": "9ea51087167a11aa7be85a9161de04e239f55fb774307c84c1201348c9fb35aa"
+    }
+  ]
+}

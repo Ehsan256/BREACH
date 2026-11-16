@@ -10,7 +10,8 @@ const ArsenalGeometry& arsenalGeometry(int number) {
     if(number>=19&&number<=24)return arsenalShotgunGeometry(number-18);
     if(number>=25&&number<=30)return arsenalSniperGeometry(number-24);
     if(number>=31&&number<=36)return arsenalLmgGeometry(number-30);
-    if(number>=37&&number<=40)return arsenalPistolGeometry(number-36);
+    if(number>=37&&number<=42)return arsenalPistolGeometry(number-36);
+    if(number>=43&&number<=45)return arsenalRevolverGeometry(number-42);
     throw std::out_of_range("Unbuilt arsenal geometry");
 }
 const ArsenalModel& arsenalModel(int number,int lod) {
@@ -19,7 +20,8 @@ const ArsenalModel& arsenalModel(int number,int lod) {
     if(number>=19&&number<=24)return arsenalShotgunModel(number-18,lod);
     if(number>=25&&number<=30)return arsenalSniperModel(number-24,lod);
     if(number>=31&&number<=36)return arsenalLmgModel(number-30,lod);
-    if(number>=37&&number<=40)return arsenalPistolModel(number-36,lod);
+    if(number>=37&&number<=42)return arsenalPistolModel(number-36,lod);
+    if(number>=43&&number<=45)return arsenalRevolverModel(number-42,lod);
     throw std::out_of_range("Unbuilt arsenal model");
 }
 namespace {
