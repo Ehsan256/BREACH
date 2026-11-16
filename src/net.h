@@ -14,7 +14,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 40;     // Append-only 50-weapon arsenal expansion; old rosters must not share live weapon IDs.
+    static const int NET_PROTO = 41;     // Expanded Hunt props/scans plus append-only arsenal roster; incompatible peers are refused.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.

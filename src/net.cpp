@@ -143,7 +143,7 @@ bool netRosterCompatible(const char* line) {
 const char* netMapError(int map) {
     extern int mapDefCount();extern int poolMapId();extern bool poolAssetsAvailable();
     if(map<0||map>=mapDefCount())return "MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS";
-    if(map==poolMapId()&&!poolAssetsAvailable())return "POOL DAY MAP FILES ARE MISSING. INSTALL THE MAP ON THIS PC.";
+    if(map==poolMapId()&&!poolAssetsAvailable())return "POOL DAY IS MISSING. RUN INSTALL-POOL-MAP.BAT IN THE GAME FOLDER, THEN RESTART.";
     return nullptr;
 }
 

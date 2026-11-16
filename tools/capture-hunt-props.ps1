@@ -97,7 +97,14 @@ public static class BreachHuntCapture {
 
 # Each fixture exercises the ordinary NetPlayer renderer on an ephemeral locked
 # host. Disguise and scanner changes go through the actual host action handler.
-$cases=@('prop_human','prop_case','prop_medical','prop_generator','prop_cylinder','prop_local','scan_area','scan_expired')
+$cases=@(
+    'prop_human','prop_case','prop_medical','prop_generator','prop_cylinder',
+    'prop_crate','prop_drum','prop_bin','prop_jerrycan','prop_extinguisher',
+    'prop_toolchest','prop_toolbox','prop_cartons','prop_pallets','prop_cable_reel',
+    'prop_tires','prop_sandbags','prop_chair','prop_stool','prop_cabinet',
+    'prop_filing_cabinet','prop_radiator','prop_vent','prop_cement_bags','prop_paint_cans',
+    'prop_local','scan_area','scan_expired'
+)
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=if($HideViewmodel){@($cases|Where-Object {$_ -ne 'prop_local'})}else{$cases}}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}

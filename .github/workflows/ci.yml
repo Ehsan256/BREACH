@@ -23,7 +23,10 @@ jobs:
         shell: pwsh
         run: |
           g++ --version
-          powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
+          # Optional third-party maps are installed on players' PCs. Keep the
+          # compiler/test job independent of external asset download services.
+          powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -SkipOptionalMaps
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
           if (!(Test-Path build\Breach.exe)) { throw "build produced no Breach.exe" }
       - name: Headless tests (--alltests: every suite incl. padtest, tutorialtest, bottest)
         shell: pwsh
