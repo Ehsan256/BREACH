@@ -98,7 +98,7 @@ public static class BreachEvolutionCapture {
 }
 
 # Scenarios use the native Evolution fixture and authoritative combat rules.
-$cases=@('combo','comeback','bounty','bounty-kill','finalist','victory','katana-beacon','katana-thermal','katana-roof')
+$cases=@('combo','comeback','bounty','bounty-kill','finalist','victory','katana-beacon','katana-thermal','katana-roof','rush','domination','revenge','awards','decoy-held','decoy-launch','decoy-run','decoy-shatter','chaos-warning','chaos-gravity','chaos-pads','chaos-overclock','replay')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
@@ -113,8 +113,13 @@ try {
         $shot="$prefix-$name.bmp";$log=Join-Path $buildRoot 'mw4.log'
         if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
         $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_PVP_PROBE=evo-$name;MW4_PERF=1"
+        $frameCount=120;$arcade=$false;$marker=''
+        if($name -in @('rush','domination','revenge','awards')){$arcade=$true;$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_ARCADE_PROBE=$name";$marker='[evolution-arcade-probe]'}
+        elseif($name -like 'decoy-*'){$arcade=$true;$scene=$name.Substring(6);$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_DECOY_PROBE=$scene";$marker='[evolution-decoy-probe]'}
+        elseif($name -like 'chaos-*'){$arcade=$true;$scene=$name.Substring(6);$settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_CHAOS_PROBE=$scene";$marker='[evolution-chaos-probe]'}
+        elseif($name -eq 'replay'){$arcade=$true;$frameCount=800;$settings='MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_EVO_REPLAY_PROBE=1';$marker='[evo-replay-probe]'}
         $scaleText=$Scale.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
-        $arguments="--demo --static --noai --mode 2 --map $Map --weapon 0 --quality $Quality --scale $scaleText --frames 120 --shot $shot --mute"
+        $arguments="--demo --static --noai --mode 2 --map $Map --weapon 0 --quality $Quality --scale $scaleText --frames $frameCount --shot $shot --mute"
         $started=Get-Date;Write-Output "Capturing $Phase/$name on a private desktop"
         $exitCode=[BreachEvolutionCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)
         $resultLog=Join-Path $buildRoot "$prefix-$name.log"
@@ -127,6 +132,10 @@ try {
         $saved=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "Screenshot saved: $shot" | ForEach-Object {$_.Line})
         $valid=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[evolution-probe] mode=evo-$name capture=1" | ForEach-Object {$_.Line})
         $rules=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[evolution-probe] initialized mode=evo-$name damageAccepted=1" | ForEach-Object {$_.Line})
+        if($arcade){
+            $valid=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern $marker | Where-Object {$_.Line -match 'capture=1'} | ForEach-Object {$_.Line})
+            $rules=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern $marker | Where-Object {$_.Line -match 'initialized|recorded=1'} | ForEach-Object {$_.Line})
+        }
         if(!$saved.Count -or !$valid.Count -or !$rules.Count){throw "Native Evolution fixture did not validate $Phase/$name"}
         if($name -like 'katana-*') {
             $actor=@(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern '[evolution-probe] katana actor=1 marked=1' | ForEach-Object {$_.Line})

@@ -14,7 +14,7 @@ enum Id {
     C_NONE = 0,
     C_TAB0 = 10,                                             // 10..13
     B_TEAM = 100, B_SKILL, B_ADD, B_ADD_A, B_ADD_B, B_REMOVE, B_COUNT, B_CLEAR, B_BALANCE,
-    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD,
+    M_MAXP = 200, M_ROUND, M_FREEZE, M_FF, M_AMMO, M_WARM, M_BAL, M_SWITCH, M_CHEATS, M_GOD, M_EVO_CHAOS,
     G_RESTART_MATCH = 300, G_RESTART_ROUND, G_END, G_MAP, G_MAP_GO, G_MODE, G_MODE_GO,
     T_SWITCH = 400,                                          // + row index
     T_KICK = 500,                                            // + row index
@@ -153,6 +153,9 @@ static void msBuild(Game& g, std::vector<Ctl>& cs, Layout& L) {
         row(M_FREEZE, K_CHOICE, "FREEZE TIME", d.freezeSeconds < 0 ? "MAP DEFAULT" : std::to_string(d.freezeSeconds) + " S", editable && g.msRoundBased(), editable ? "ONLY MODES WITH A ROUND FREEZE (SEARCH & DESTROY)" : lockWhy, d.freezeSeconds != a.freezeSeconds);
         row(M_FF, K_TOGGLE, "FRIENDLY FIRE", onoff(d.friendlyFire), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.friendlyFire != a.friendlyFire, false, d.friendlyFire);
         row(M_AMMO, K_TOGGLE, "INFINITE AMMO", onoff(d.infiniteAmmo), editable, lockWhy, d.infiniteAmmo != a.infiniteAmmo, false, d.infiniteAmmo);
+        if((g.pvpOn()?g.pvpm.mode:g.pvpSel)==PVP_EVOLUTION)
+            row(M_EVO_CHAOS,K_TOGGLE,"EVOLUTION ARENA CHAOS",onoff(d.evolutionChaos),editable&&g.state==ST_MENU,
+                editable?"CHOOSE IN THE LOBBY BEFORE DEPLOYING":lockWhy,d.evolutionChaos!=a.evolutionChaos,false,d.evolutionChaos);
         row(M_WARM, K_TOGGLE, "INFINITE WARMUP (NO MATCH END)", onoff(d.infiniteWarmup), editable && pvp, editable ? "PVP MATCHES ONLY" : lockWhy, d.infiniteWarmup != a.infiniteWarmup, false, d.infiniteWarmup);
         row(M_BAL, K_TOGGLE, "AUTO TEAM BALANCE", onoff(d.autoBalance), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.autoBalance != a.autoBalance, false, d.autoBalance);
         row(M_SWITCH, K_TOGGLE, "ALLOW TEAM SWITCHING", onoff(d.allowTeamSwitch), editable && pvp && (g.pvpOn()?g.pvpm.teamMode():!pvpIndividualMode(g.pvpSel)), editable ? "TEAM MODES ONLY" : lockWhy, d.allowTeamSwitch != a.allowTeamSwitch, false, d.allowTeamSwitch);
@@ -348,6 +351,7 @@ void Game::matchModalFrame(float dt) {
         case M_FREEZE: d.freezeSeconds = freezePresetValue(cycle(freezePresetIndex(d.freezeSeconds), freezePresetCount())); break;
         case M_FF: d.friendlyFire = !d.friendlyFire; break;
         case M_AMMO: d.infiniteAmmo = !d.infiniteAmmo; break;
+        case M_EVO_CHAOS: if(state==ST_MENU)d.evolutionChaos=!d.evolutionChaos; break;
         case M_WARM: d.infiniteWarmup = !d.infiniteWarmup; break;
         case M_SWITCH: d.allowTeamSwitch = !d.allowTeamSwitch; break;
         case M_CHEATS: d.cheats = !d.cheats; if (!d.cheats) d.godMode = false; break;

@@ -46,7 +46,7 @@ bool runDecode(const std::string& text,SavedRun& out,std::string& why) {
     if(isEvolutionWeapon(s.weapon)){why="EVOLUTION WEAPON IN PVE CHECKPOINT";return false;}
     for(int i=0;i<WEAPON_COUNT;i++)s.weapons[i].build.weapon=i;
     for(int i=0;i<CHECKPOINT_WEAPONS;i++){auto& w=s.weapons[i];std::string token;if(!(in>>w.mag>>w.reserve>>w.level>>token)||w.mag<0||w.mag>10000||w.reserve<0||w.reserve>100000||w.level<0||w.level>UPG_MAX_LEVEL||!netArmoryDecode(token,w.build)||w.build.weapon!=i){why="INVALID SAVED WEAPON";return false;}}
-    bool kit[GT_COUNT]{};for(int& g:s.gadgets){if(!(in>>g)||g<0||g>=GT_COUNT||kit[g]||g==GT_DRONE||g==GT_SENTRY){why="INVALID GADGET KIT";return false;}kit[g]=true;}
+    bool kit[GT_COUNT]{};for(int& g:s.gadgets){if(!(in>>g)||g<0||g>=GT_COUNT||kit[g]||g==GT_DECOY||g==GT_DRONE||g==GT_SENTRY){why="INVALID GADGET KIT";return false;}kit[g]=true;}
     for(int& c:s.charges)if(!(in>>c)||c<0||c>100){why="INVALID GADGET COUNTS";return false;}
     if(!(in>>s.balance.pressure>>s.balance.hpMul>>s.balance.damageMul>>s.balance.countMul>>s.balance.humans>>s.balance.bots>>s.balance.total>>s.balance.aliveCap>>s.balance.result.seconds>>s.balance.result.damage>>s.balance.result.downs>>s.balance.result.budget>>s.balance.result.humans)){why="INVALID DIFFICULTY SNAPSHOT";return false;}
     s.balance.wave=s.wave;s.balance.mode=s.mode;s.balance.seq=1;int map,mode;pve::State valid;

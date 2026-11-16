@@ -21,7 +21,7 @@ int runAirSupportTests(Game& g) {
         ck("support fixture starts its requested authored mode",g.pvpStart(mode));const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
         ck(PVP_MODE_NAMES[mode],g.grenadeCount(GT_AIR)==(eligible?1:0));
         bool found=false;for(int i=0;i<g.gadgetSlots();i++)found|=g.gadgetSlot(i)==GT_AIR;
-        ck("saved three-gadget selector matches mode eligibility",found==eligible&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?1:3));
+        ck("saved three-gadget selector matches mode eligibility",found==eligible&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?2:3));
         if(mode==PVP_KNIVES)ck("knife-only matches reject direct host air-support authorization",!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
         if(mode==PVP_TRAIN){g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();}
     }
