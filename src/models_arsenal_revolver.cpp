@@ -1,0 +1,88 @@
+#include "arsenal_art.h"
+#include <stdexcept>
+using namespace arsenal_art;
+namespace {
+const Vec3 metal(.17f,.18f,.20f),edge(.34f,.35f,.37f),poly(.085f,.09f,.10f),rubber(.035f,.039f,.045f),wood(.27f,.135f,.06f),dark(.014f,.017f,.022f);
+const ArsenalGeometry definitions[]={
+ {"RV-01",{0,-.11f,-.12f},{-.017f,-.13f,-.14f},{0,.028f,-.225f},{0,.065f,-.49f},{0,.084f,-.17f},{0,.076f,-.077f},{-.055f,.025f,-.225f},.095f,-.151f,.87f,-.075f,-.32f,false,false},
+ {"RV-02",{0,-.10f,-.115f},{-.019f,-.12f,-.135f},{0,.027f,-.215f},{0,.064f,-.345f},{0,.089f,-.16f},{0,.066f,-.078f},{-.058f,.025f,-.215f},.101f,-.141f,.79f,-.070f,-.29f,false,false},
+ {"RV-03",{0,-.13f,-.145f},{-.023f,-.15f,-.165f},{0,.034f,-.255f},{0,.074f,-.585f},{0,.109f,-.19f},{0,.105f,-.085f},{-.071f,.03f,-.255f},.124f,-.168f,1.16f,-.075f,-.35f,false,false}
+};
+void flutedCylinder(MeshBuilder& m,float radius,float half,float depth,int lod){
+ const int segments=dseg(72,24);const unsigned base=unsigned(m.vertices.size());
+ for(int ring=0;ring<2;ring++)for(int i=0;i<=segments;i++){
+  const float a=2*PI*i/segments,c=std::cos(a),s=std::sin(a),flute=std::max(0.f,std::cos(a*6));
+  const float f2=flute*flute,f4=f2*f2,r=radius-depth*f4*f4;
+  const float derivative=flute>0?depth*48*std::sin(a*6)*f4*f2*flute:0;
+  Vec3 normal=normalize(Vec3(r*c+derivative*s,r*s-derivative*c,0));
+  m.vertices.push_back({{r*c,r*s,ring?half:-half},normal,{float(i)/segments,float(ring)},metal});
+ }
+ for(int i=0;i<segments;i++){
+  unsigned a=base+i,b=a+1,c=a+segments+1,d=c+1;
+  for(unsigned index:{a,b,c,b,d,c})m.indices.push_back(index);
+ }
+ for(int end:{-1,1}){
+  unsigned centre=unsigned(m.vertices.size());m.vertices.push_back({{0,0,end*half},{0,0,float(end)},{.5f,.5f},metal});
+  unsigned start=unsigned(m.vertices.size());
+  for(int i=0;i<=segments;i++){float a=2*PI*i/segments,f=std::max(0.f,std::cos(a*6)),r=radius-depth*std::pow(f,8.f);m.vertices.push_back({{r*std::cos(a),r*std::sin(a),end*half},{0,0,float(end)},{.5f+.5f*std::cos(a),.5f+.5f*std::sin(a)},metal});}
+  for(int i=0;i<segments;i++){m.indices.push_back(centre);m.indices.push_back(start+i+(end>0?0:1));m.indices.push_back(start+i+(end>0?1:0));}
+ }
+ if(lod==0)for(int i=0;i<6;i++){
+  float a=2*PI*i/6;Vec3 p(std::cos(a)*radius*.59f,std::sin(a)*radius*.59f,-half-.0006f);
+  arRing(m,p,radius*.18f,radius*.115f,.001f,edge*.7f,16);
+  m.addDisc(p+Vec3(0,0,.00015f),{0,0,-1},{1,0,0},{0,-1,0},radius*.115f,16,dark,.30f);
+ }
+}
+ArsenalModel buildRevolver(int n,int lod){
+ const auto& g=definitions[n-1];ArsenalModel out;DetailScope detail(lod);
+ const bool shortGun=n==2,heavy=n==3;const float rear=g.stockJoint,cy=g.magazineSeat.y,cz=g.magazineSeat.z,radius=heavy?.053f:shortGun?.040f:.034f,half=heavy?.073f:.060f,width=heavy?.043f:shortGun?.036f:.030f;
+ {
+  auto& m=arPart(out,"Body_Main",ARS_METAL).mesh;
+  // The exterior frame surrounds the cosmetic cylinder; no internal action is modelled.
+  arBlock(m,{0,cy+radius+.010f,cz},{width*2,.024f,half*2+.055f},metal,heavy?.006f:.004f);
+  arBlock(m,{0,cy-radius-.010f,cz},{width*2,.024f,half*2+.055f},metal,.004f);
+  for(float z:{cz-half-.014f,cz+half+.014f})arBlock(m,{0,cy,z},{width*2,radius*2+.035f,.034f},metal,heavy?.006f:.004f);
+  extrude(m,Mat4(),{Sec(rear+.030f,width*.95f,.0275f,0,-.017f,3.5f),Sec(cz+half+.020f,width*.95f,.020f,0,-.023f,3.5f),Sec(cz+half-.020f,width*.80f,.010f,0,cy-radius-.022f,3.5f)},16,metal,.24f);
+  arBlock(m,{0,.030f,rear-.018f},{width*1.6f,.055f,.045f},metal,.004f);
+  if(heavy)for(int side:{-1,1})arBlock(m,{side*(width+.002f),cy,cz+half+.015f},{.010f,.11f,.050f},poly,.004f);
+  if(lod==0)for(int side:{-1,1})for(float z:{rear-.015f,cz-half-.014f})cyl(m,basisZ({side*(width+.001f),.019f,z},{float(side),0,0}),0,.002f,.0035f,edge,12,.0005f);
+  auto& rail=arPart(out,"Top_Rail",ARS_METAL).mesh;
+  arBlock(rail,{0,g.opticRail.y-.005f,cz},{width*1.7f,.015f,half*2+.04f},metal,.002f);
+ }
+ {
+  auto& m=arPart(out,"Barrel_Outer",ARS_METAL).mesh;
+  const float barrelRear=cz-half-.012f;
+  arRing(m,g.muzzle+Vec3(0,0,.045f),heavy?.038f:shortGun?.026f:.018f,heavy?.012f:.008f,.090f,metal,heavy?8:32);
+  if(barrelRear>g.muzzle.z+.075f)cyl(m,T(0,g.muzzle.y,0),g.muzzle.z+.075f,barrelRear+.02f,heavy?.033f:shortGun?.022f:.018f,metal,heavy?16:32,.001f,.23f);
+  if(heavy)arBlock(m,{0,.021f,(g.muzzle.z+.09f+barrelRear)*.5f},{.068f,.065f,barrelRear-g.muzzle.z-.07f},metal,.005f);
+  else arStrut(m,{0,g.muzzle.y-.018f,g.muzzle.z+.07f},{0,g.muzzle.y-.018f,barrelRear+.01f},shortGun?.010f:.006f,metal);
+  auto& crown=arPart(out,"Muzzle_Device",ARS_METAL).mesh;
+  arRing(crown,g.muzzle+Vec3(0,0,.002f),heavy?.040f:shortGun?.028f:.020f,heavy?.012f:.008f,.004f,edge*.8f,heavy?8:32);
+  auto& sights=arPart(out,"Sights",ARS_METAL).mesh;
+  const float stem=g.muzzle.y+(heavy?.035f:shortGun?.023f:.017f);
+  arBlock(sights,{0,(stem+g.ironHeight)*.5f,g.muzzle.z+.032f},{heavy?.012f:.007f,g.ironHeight-stem+.004f,heavy?.022f:.016f},metal,.001f);
+  for(int side:{-1,1})arBlock(sights,{side*.012f,(g.ironHeight+g.opticRail.y)*.5f,g.ironRearZ},{.006f,g.ironHeight-g.opticRail.y+.006f,.016f},metal,.001f);
+ }
+ {
+  auto& p=arPart(out,"Magazine",ARS_METAL);p.local=T(g.magazineSeat);
+  flutedCylinder(p.mesh,radius,half,shortGun?.007f:heavy?.006f:.0025f,lod);
+  auto& grip=arPart(out,"Grip",shortGun?ARS_RUBBER:ARS_POLYMER).mesh;
+  const Vec3 furniture=shortGun?rubber:heavy?poly:wood;
+  extrude(grip,T(g.primaryGrip)*RX(PI*.5f),{Sec(shortGun?-.075f:-.095f,heavy?.028f:.023f,.030f,0,-.020f,2.8f),Sec(-.025f,heavy?.035f:.028f,.040f,0,0,2.8f),Sec(shortGun?.065f:.085f,heavy?.039f:.030f,heavy?.050f:.043f,0,-.018f,2.8f)},24,furniture,.29f);
+  if(lod<2)for(int side:{-1,1}){
+   arBlock(grip,{side*(heavy?.036f:.029f),g.primaryGrip.y-.007f,g.primaryGrip.z+.004f},{.004f,shortGun?.075f:.11f,.047f},furniture*.78f,.003f);
+   if(lod==0)cyl(grip,basisZ({side*(heavy?.039f:.032f),g.primaryGrip.y-.015f,g.primaryGrip.z+.004f},{float(side),0,0}),0,.002f,.004f,edge,12,.0005f);
+  }
+  auto& trigger=arPart(out,"Trigger_Group",ARS_METAL).mesh;
+  const float z=g.primaryGrip.z;
+  for(int side:{-1,1})tube(trigger,{{side*.015f,-.027f,z-.026f},{side*.015f,-.077f,z-.040f},{side*.015f,-.092f,z-.085f},{side*.015f,-.065f,z-.125f},{side*.015f,-.025f,z-.115f}},{.004f,.004f,.004f,.004f,.004f},metal,12);
+  arBlock(trigger,{0,-.085f,z-.075f},{.033f,.007f,.070f},metal,.002f);tube(trigger,{{0,-.025f,z-.080f},{0,-.052f,z-.086f},{0,-.066f,z-.071f}},{.0035f,.0035f,.0025f},edge,12);
+  auto& action=arPart(out,"Action",ARS_METAL).mesh;
+  arStrut(action,{0,.007f,rear-.010f},g.charge,heavy?.011f:.008f,metal);
+  arBlock(action,g.charge+Vec3(0,.003f,.004f),{heavy?.033f:.025f,.014f,.025f},edge,.002f);
+ }
+ return out;
+}
+}
+const ArsenalGeometry& arsenalRevolverGeometry(int n){if(n<1||n>3)throw std::out_of_range("Unbuilt arsenal revolver");return definitions[n-1];}
+const ArsenalModel& arsenalRevolverModel(int n,int lod){if(n<1||n>3||lod<0||lod>2)throw std::out_of_range("Unbuilt arsenal revolver/LOD");static std::array<std::array<ArsenalModel,3>,3> cache;static bool ready[3][3]={};if(!ready[n-1][lod]){cache[n-1][lod]=buildRevolver(n,lod);ready[n-1][lod]=true;}return cache[n-1][lod];}
