@@ -1572,7 +1572,7 @@ static Buf synthExtractionCombat(int sr,int var,int kind) {
 // Original aircraft/ordnance recordings synthesized at startup. Each cue is
 // layered into one mixer voice; sample loading can still replace it later.
 static Buf synthAir(int sr,int var,int kind) {
-    const float duration[]={1.28f,.34f,.78f,1.75f,3.25f,2.2f};
+    const float duration[]={1.28f,.34f,.78f,1.75f,3.15f,2.2f};
     const float dur=duration[kind];Buf b=mk(sr,dur);Rng random(0x30ac130u+var*197+kind*877);
     if(kind==1) {
         noiseBand(b,sr,random,0,.11f,.37f,1180+var*80,1.1f,45);
