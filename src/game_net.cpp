@@ -129,7 +129,7 @@ void Game::netPushLocal() {
         WeaponPresentation pose;
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
-            (ws.reloading?WP_RELOAD:0)|(ws.rl.empty?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
+            (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==9&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
             (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active?WP_LAUNCHED:0);
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
@@ -620,6 +620,11 @@ void Game::drawNetPlayers() {
             if(p.weapon==W_RPG) {
                 audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f,cover);
                 audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f,cover);
+            } else if(p.weapon==9) {
+                const float volume=suppressed?.4f:1.f,rate=suppressed?1.22f:1.f;
+                audio.playAt(SND_PISTOL,from,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
+                audio.playAt(SND_RIFLE,from,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
+                audio.playAt(SND_SLIDE,from,cameraPos(),cameraRight(),.068f,.83f,cover);
             } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
         }
         if(suppressed)tmp.muzzleFlash=0;

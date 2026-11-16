@@ -311,6 +311,7 @@ void Game::update(float dt) {
     pveUpdate(dt);
     playerRecoveryUpdate(dt);
     if(demo)pvpNativeProbe(*this,dt);
+    if(demo)deagleNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
     trainPresentationUpdate(dt);
@@ -916,7 +917,7 @@ void Game::updateWeapons(float dt) {
     if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
 
-    const float recoilRecovery = dshk.on ? dshk::RECOVERY : 9.0f;     // the emplacement kick lingers
+    const float recoilRecovery = dshk.on ? dshk::RECOVERY : curWeapon == 9 ? 8.4f : 9.0f;
     player.recoilPitch *= std::exp(-dt * recoilRecovery);
     player.recoilYaw *= std::exp(-dt * recoilRecovery);
     vmKick *= std::exp(-dt * 13.0f);
@@ -1385,7 +1386,11 @@ void Game::tryFire() {
         case 6: audio.play(SND_RIFLE, 0.70f, 0.04f, 0.45f); audio.play(SND_BOUNCE, 0.35f, 0.0f, 0.7f); break;   // launcher thump
         case 7: shot(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
         case 8: shot(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
-        case 9: shot(SND_PISTOL, 1.00f, 0.04f, 0.70f); break;                // hand cannon
+        case 9:
+            shot(SND_PISTOL, .94f, .04f, .76f); // defined crack above a low pressure report
+            shot(SND_RIFLE, .28f, 0, .57f);
+            audio.play(SND_SLIDE, .16f, .06f, .83f);
+            break;
         default: shot(SND_RIFLE, 0.72f, 0.04f); break;
     }
 }
