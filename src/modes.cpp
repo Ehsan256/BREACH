@@ -81,7 +81,7 @@ void ModeState::addStreak(int id, int type) {
 }
 bool ModeState::teamSeesEnemies(const PvpMatch& m, int team) const { return team >= 0 && team < 2 && m.t < uavUntil[team]; }
 
-static bool enemyOf(const PvpMatch& m, const PvpPlayer& a, const PvpPlayer& b) { return m.teamMode() ? a.team != b.team : a.id != b.id; }
+static bool enemyOf(const PvpMatch& m, const PvpPlayer& a, const PvpPlayer& b) { return !m.sameSide(a,b); }
 
 int ModeState::sndAlive(const PvpMatch& m, int team) const {
     int n = 0;
@@ -264,7 +264,7 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
             if (!gone) {
                 for (auto& p : m.pl) {
                     if (!p.present || !p.alive || d2(p.pos, tg.pos) > R.tagRadius || std::fabs(p.pos.y - tg.pos.y) > 2.5f) continue;
-                    if (p.team == tg.team) { p.score += 10; events.push_back({ ModeEvent::TAG_DENY, p.id, tg.victim }); }
+                    if (p.team == tg.team) { if(m.mode!=PVP_JUGGERNAUT)p.score += 10; events.push_back({ ModeEvent::TAG_DENY, p.id, tg.victim }); }
                     else { m.teamScore[p.team ? 1 : 0]++; p.score += 50; p.objective++; events.push_back({ ModeEvent::TAG_CONFIRM, p.id, tg.victim }); }
                     gone = true;
                     break;
@@ -304,7 +304,7 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
                 if (!p.present || !p.alive || d2(p.pos, c.pos) > 1.8f) continue;
                 if (c.reward == CR_HEALTH || c.reward == CR_AMMO) rewards.push_back({ p.id, c.reward });
                 else addStreak(p.id, c.reward == CR_UAV ? STK_UAV : STK_SENTRY);
-                p.score += 10;
+                if(m.mode!=PVP_JUGGERNAUT)p.score += 10;
                 events.push_back({ ModeEvent::CRATE_CLAIMED, c.reward, p.id });
                 gone = true;
                 break;

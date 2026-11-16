@@ -22,20 +22,24 @@ constexpr int PVP_DSHK_WEAPON = -7; // Only host-simulated emplacement fire may 
 #include <string>
 #include <vector>
 
-enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_COUNT };
-inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES; }
+enum PvpMode { PVP_TDM = 0, PVP_FFA, PVP_DOM, PVP_SND, PVP_KC, PVP_HP, PVP_EVOLUTION, PVP_WW2, PVP_CASTEL, PVP_HUNT, PVP_TRAIN, PVP_KNIVES, PVP_JUGGERNAUT, PVP_COUNT };
+inline bool pvpIndividualMode(int mode) { return mode == PVP_FFA || mode == PVP_EVOLUTION || mode == PVP_KNIVES || mode == PVP_JUGGERNAUT; }
 inline bool pvpDronesInMode(int mode) { return mode != PVP_HUNT && mode != PVP_WW2; }   // Hunt and WWII have no recon drone gadget
 extern const char* const PVP_MODE_NAMES[PVP_COUNT];
 extern const char* const PVP_MODE_DESC[PVP_COUNT];
 static const int PVP_MAX_PLAYERS = 16;
+constexpr int PVP_JUGGERNAUT_KILL_POINTS = 25;
+constexpr int PVP_JUGGERNAUT_MAX_HEALTH = 2400;
+constexpr float PVP_JUGGERNAUT_ARMOR = 150.f;
+constexpr float PVP_JUGGERNAUT_PROTECTION = .75f;
 
 struct PvpSpawn { Vec3 pos; float yaw = 0; };
 struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20 };
-    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480 }; // Evolution ends only with the final katana kill
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0 };
+    float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
     float dangerRadius = 12.0f;                     // candidates closer than this to a living enemy are rejected
@@ -67,6 +71,7 @@ struct PvpRules {
         if (mode < 0 || mode >= PVP_COUNT || !(modeMask & (1u << mode))) return false;
         if (mode == PVP_HUNT && !huntAuthored) return false;
         if (mode == PVP_TRAIN && !trainAuthored) return false;
+        if (mode == PVP_JUGGERNAUT && (trainAuthored || ffa.empty())) return false;
         if (mode == PVP_CASTEL && (!castleAuthored || team[0].empty() || team[1].empty())) return false;
         if (mode == PVP_DOM && points.size() != 3) return false;
         if (mode == PVP_SND && sites.size() < 2 && points.size() < 2) return false;
@@ -120,8 +125,10 @@ struct PvpPlayer {
     float regenSendT = 0;
     std::string name;
     bool alive = true, present = true;
+    bool connected = true; // host transport state; a reclaimable body remains present
     int kills = 0, deaths = 0, score = 0, headshots = 0, shots = 0, hits = 0, objective = 0, teamKills = 0;
     int evolutionStage = 0;
+    int juggernautTurns = 0;       // host-only fair replacement ordering, reset each match
     PvpEvolutionRun evolution;
     float damage = 0;
     float protectUntil = 0;     // match time
@@ -157,6 +164,7 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
     int castleCarrier[2] = { -1, -1 }; // indexed by flag team; -1 means on its fourth-floor stand
+    int juggernautId = -1, juggernautEvent = 0, juggernautHealth = 600;
     struct Pt { int owner = -1; float progress = 0; };
     std::vector<Pt> pts;
     struct Pl { int id = 0, team = 0, kills = 0, deaths = 0, score = 0; bool alive = true; float protect = 0, respawn = -1; int life = 0, evolutionStage = 0; PvpEvolutionRun evolution; };
@@ -173,6 +181,9 @@ struct PvpMatch {
     float t = 0, timeLeft = 0;
     int teamScore[2] = { 0, 0 };
     int castleCarrier[2] = { -1, -1 };
+    int juggernautId = -1, juggernautEvent = 0, juggernautHealth = 600;
+    int juggernautLast = -1;
+    float juggernautSecond = 0;
     std::vector<PvpPlayer> pl;
     std::vector<PvpPointState> pts;
     PvpSpawnHistory hist[3];                   // team 0, team 1, ffa
@@ -188,7 +199,11 @@ struct PvpMatch {
     PvpPlayer& addPlayer(int id, int team, const std::string& name);   // team < 0 = balance (ignored in FFA)
     void removePlayer(int id);
     bool teamMode() const { return !pvpIndividualMode(mode); }
-    bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const { return a.id == b.id || (teamMode() && a.team == b.team); }
+    bool sameSide(const PvpPlayer& a, const PvpPlayer& b) const {
+        if (a.id == b.id) return true;
+        if (mode == PVP_JUGGERNAUT) return a.id != juggernautId && b.id != juggernautId;
+        return teamMode() && a.team == b.team;
+    }
     bool isProtected(int id) const;
     bool canDamage(int attacker, int victim) const;       // alive, not friendly, victim not under spawn protection
     void noteFire(int id, bool hit, bool head);           // shots / hits / headshots; the first shot ends spawn protection
@@ -207,6 +222,12 @@ struct PvpMatch {
     PvpSnapshot snapshot() const;
     void apply(const PvpSnapshot& s);                     // client side
     int leaderScore() const;
+    int juggernautParticipants() const;
+    int juggernautMaxHealth() const;
+    // Host only. Prefer a living killer; otherwise rotate among players with the
+    // fewest role acquisitions. A grant changes vitals, never life or equipment.
+    bool juggernautAssign(int preferred = -1);
+    void juggernautTick(float dt);
     int evolutionWeapon(int stage) const;
     int evolutionLeader() const;
     bool evolutionPulseActive() const;
@@ -227,4 +248,5 @@ int runPvpTests(Game& g);                                                // pvp_
 int runPvpNetTests(Game& g);
 int runPvpVisibilityTests(Game& g);
 int runPvpFeedbackTests();
+int runJuggernautTests();
 void pvpNativeProbe(Game& g, float dt);

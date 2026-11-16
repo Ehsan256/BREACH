@@ -14,12 +14,13 @@ int menuArtworkMap(int row,int current) {
     if(row==RID_TRAIN||row==500+PVP_TRAIN)return trainMapId();
     if(row==RID_WW2||row==500+PVP_WW2)return worldWarMapId();
     if(row==RID_HUNT||row==500+PVP_HUNT)return huntDefaultMap();
+    if(row==RID_JUGGERNAUT||row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
     if(row==RID_EXTRACTION||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
     if(row==RID_MODE0+MODE_SURVIVAL)return 0;
     if(row==RID_MODE0+MODE_PRACTICE)return 2;
     if(row==RID_MODE0+MODE_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
-        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise"};
+        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment"};
         if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
     }
     return current;
@@ -53,6 +54,7 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
 // They remain crisp at both card and preview sizes, with no new raster assets.
 void modeObjective(HUD& hud,int row,float x,float y,float size) {
     int mode=row>=500&&row<500+PVP_COUNT?row-500:-1;
+    if(row==RID_JUGGERNAUT)mode=PVP_JUGGERNAUT;
     if(mode<0&&!(row>=RID_MODE0&&row<RID_MODE0+MODE_COUNT))return;
     const Vec4 ink(.95f,.94f,.89f,1),shadow(.015f,.024f,.02f,.87f),amber(.95f,.62f,.24f,1);
     hud.rect(x,y,size,size,shadow);
@@ -72,6 +74,11 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(mode==PVP_HUNT) {diamond(24,24,13);line(24,7,24,17);line(24,31,24,41);line(7,24,17,24);line(31,24,41,24);}
     else if(mode==PVP_TRAIN) {rect(13,10,22,25);hud.rect(x+17*u,y+14*u,14*u,9*u,shadow);line(18,35,11,41);line(30,35,37,41);rect(17,28,4,3);rect(27,28,4,3);}
     else if(mode==PVP_KNIVES) {line(12,10,34,34);line(36,10,14,34);line(9,29,20,39);line(28,39,39,29);}
+    else if(mode==PVP_JUGGERNAUT) {
+        line(11,13,24,8);line(24,8,37,13);line(37,13,35,30);line(35,30,24,40);line(24,40,13,30);line(13,30,11,13);
+        rect(17,16,14,6);hud.rect(x+19*u,y+18*u,10*u,2*u,amber);
+        line(18,27,24,31);line(24,31,30,27);
+    }
     else if(row==RID_MODE0+MODE_PRACTICE) {diamond(24,24,16);diamond(24,24,9);rect(22,22,4,4);}
     else if(row==RID_MODE0+MODE_ZOMBIE) {rect(12,12,24,19);rect(17,31,14,6);hud.rect(x+16*u,y+18*u,5*u,6*u,shadow);hud.rect(x+27*u,y+18*u,5*u,6*u,shadow);}
     else if(row==RID_MODE0+MODE_EXTRACTION) {line(12,10,12,38);line(12,38,29,38);line(27,17,37,24);line(37,24,27,31);line(17,24,37,24);}
@@ -94,6 +101,7 @@ const char* modeHelp(int mode) {
 }
 
 std::string Game::menuHelp(int id) const {
+    if(id==RID_JUGGERNAUT||id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {

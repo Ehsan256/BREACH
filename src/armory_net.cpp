@@ -32,6 +32,10 @@ bool netArmoryDecode(const std::string& token,armory::WeaponConfig& out) {
 
 bool netArmoryAllowed(const armory::WeaponConfig& config,ArmoryNetPolicy policy,int op,int team,int evolutionWeapon) {
     auto c=config;if(armory::normalize(c)!=0)return false;
+    // Relay shares the complete existing arsenal across operators and factions.
+    // Compatibility is still normalized above; clients cannot invent attachments
+    // or supply arbitrary damage stats when using an unrestricted weapon.
+    if(policy==ARMORY_NET_JUGGERNAUT)return armory::weaponMeta(c.weapon)!=nullptr;
     if(policy==ARMORY_NET_EXTRACTION) {
         for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)if(c.attachments[slot]!=armory::ATT_STOCK)return false;
     } else if(policy!=ARMORY_NET_MODERN) {
