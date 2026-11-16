@@ -62,6 +62,6 @@ across five maps. The watchdog and audit recognize screamers holding their
 intentional 11-20 metre band; normal chasers and screamers outside that band
 still require progress. Dedicated live-behavior checks verify both cases.
 The expanded run finds no frozen chasers, but retains a 26.849 ms CPU outlier
-above its unchanged 25 ms limit while captures were active. A quiet full run
-is pending. Earlier near-melee jam evidence remains archived; a passing run
+above its unchanged 25 ms limit while captures were active. The quiet full run passes all 51 suites / 4,946 checks, followed by 80
+network checks and 201 standalone zombie checks. Earlier near-melee jam evidence remains archived; a passing run
 does not erase that historical failure.
