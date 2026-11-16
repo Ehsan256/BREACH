@@ -27,13 +27,27 @@
 #include <vector>
 #include <cstdint>
 #include <unordered_map>
+#include <string_view>
+#include <cstdlib>
 
 struct Shader {
     GLuint prog = 0;
     std::unordered_map<std::string, GLint> cache;
+    // Own names in each hash bucket: copies/moves remain safe, including the
+    // temporary scene-program swap used by physical third-person weapons.
+    std::unordered_map<size_t,std::vector<std::pair<std::string,GLint>>> uniformLocations;
     bool compile(const char* vsSrc, const char* fsSrc, std::string& err);
     void use() const { glUseProgram(prog); }
     GLint u(const char* name) {
+        static const bool oldLookup=std::getenv("MW4_OLDUNIFORMLOOKUP")!=nullptr;
+        if(!oldLookup) {
+            const size_t hash=std::hash<std::string_view>{}(std::string_view(name));
+            auto found=uniformLocations.find(hash);
+            if(found!=uniformLocations.end())for(const auto& item:found->second)if(item.first==name)return item.second;
+            const GLint location=glGetUniformLocation(prog,name);
+            uniformLocations[hash].emplace_back(name,location);
+            return location;
+        }
         auto it = cache.find(name);
         if (it != cache.end()) return it->second;
         GLint l = glGetUniformLocation(prog, name);

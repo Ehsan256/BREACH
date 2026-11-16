@@ -125,20 +125,27 @@ Texture fallbackImage(const std::string& path,bool srgb,int maxSize,size_t& allo
     return result;
 }
 
+std::string shaderOptions(std::string source) {
+    if(getenv("MW4_NOLOCALLIGHTCULL")) {
+        const auto newline=source.find('\n');
+        if(newline!=std::string::npos)source.insert(newline+1,"#define F_NO_LOCAL_LIGHT_CULL\n");
+    }
+    return source;
+}
 }
 
 std::string loadGraphicsShader(const std::string& relative) {
     auto path=graphicsAssetPath(relative);
     if(path.empty())throw std::runtime_error("missing graphics shader: "+relative);
-    return expandShader(path,0);
+    return shaderOptions(expandShader(path,0));
 }
 
 std::string loadSceneFragment(const char* fallback) {
-    if(const char* overridePath=getenv("MW4_SCENEFS"))return expandShader(overridePath,0);
+    if(const char* overridePath=getenv("MW4_SCENEFS"))return shaderOptions(expandShader(overridePath,0));
     if(getenv("MW4_OLDPBR"))return fallback;
     auto path=graphicsAssetPath("shaders/scene.frag.glsl");
     if(path.empty()){logLine("[graphics] external scene shader absent; using embedded PBR shader");return PBR_SCENE_FS;}
-    return expandShader(path,0);
+    return shaderOptions(expandShader(path,0));
 }
 
 namespace { Shader physicalVariants[2];bool physicalPrepared[2]={false,false}; }

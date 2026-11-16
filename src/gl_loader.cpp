@@ -120,7 +120,7 @@ bool glLoadFunctions() {
     LOAD_OPTIONAL(glBlitFramebuffer); LOAD_OPTIONAL(glDrawBuffers);
     LOAD_OPTIONAL(glFramebufferTexture); LOAD_OPTIONAL(glFramebufferTextureLayer);
     LOAD_OPTIONAL(glGetStringi); LOAD_OPTIONAL(glMapBufferRange);
-    if(!missing&&!getenv("MW4_NOUNIFORMGUARD")) {
+    if(!missing&&getenv("MW4_UNIFORMGUARD")&&!getenv("MW4_NOUNIFORMGUARD")) {
         rawUniform1i=glUniform1i;glUniform1i=uniform1i;rawUniform1f=glUniform1f;glUniform1f=uniform1f;
         rawUniform2f=glUniform2f;glUniform2f=uniform2f;rawUniform3f=glUniform3f;glUniform3f=uniform3f;
         rawUniform4f=glUniform4f;glUniform4f=uniform4f;rawUniform3fv=glUniform3fv;glUniform3fv=uniform3fv;

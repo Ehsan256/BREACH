@@ -20,16 +20,17 @@ bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
     keys[slot]=weapon;return true;
 }
-static_assert(WEAPON_COUNT == 32 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
+static_assert(WEAPON_COUNT == 37 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
-constexpr uint32_t bit(int w) { return uint32_t(1) << w; }
-constexpr uint32_t arsenalRifles=bit(W_ARSENAL_AR_01)|bit(W_ARSENAL_AR_02)|bit(W_ARSENAL_AR_03)|bit(W_ARSENAL_AR_04)|bit(W_ARSENAL_AR_05);
-constexpr uint32_t rifles = bit(0) | bit(8) | bit(10) | arsenalRifles;
-constexpr uint32_t pistols = bit(1) | bit(9);
-constexpr uint32_t snipers = bit(3) | bit(13);
-constexpr uint32_t shotguns = bit(5) | bit(12);
-constexpr uint32_t longGuns = rifles | snipers | shotguns | bit(7) | bit(11);
-constexpr uint32_t firearms = longGuns | pistols | bit(2);
+constexpr WeaponBits bit(int w) { return weaponBit(w); }
+constexpr WeaponBits arsenalRifles=weaponBitsBelow(std::min(WEAPON_COUNT,PRE_ARSENAL_WEAPON_COUNT+10))&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT);
+constexpr WeaponBits woodenRifle=bit(PRE_ARSENAL_WEAPON_COUNT+5),fixedMagazine=bit(PRE_ARSENAL_WEAPON_COUNT+6);
+constexpr WeaponBits rifles = bit(0) | bit(8) | bit(10) | arsenalRifles;
+constexpr WeaponBits pistols = bit(1) | bit(9);
+constexpr WeaponBits snipers = bit(3) | bit(13);
+constexpr WeaponBits shotguns = bit(5) | bit(12);
+constexpr WeaponBits longGuns = rifles | snipers | shotguns | bit(7) | bit(11);
+constexpr WeaponBits firearms = longGuns | pistols | bit(2);
 bool validWeapon(int w) { return weaponMeta(w) != nullptr; }
 bool indexOk(const Inventory& i, int n) { return n >= 0 && n < (int)i.loadouts.size(); }
 bool loadoutWeapon(int w) {
@@ -62,7 +63,10 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {W_MARSHAL, PISTOL, EVOLUTION_COLLECTION, -1},
         {W_ARSENAL_AR_01,ASSAULT_RIFLE,STANDARD,-1},{W_ARSENAL_AR_02,ASSAULT_RIFLE,STANDARD,-1},
         {W_ARSENAL_AR_03,ASSAULT_RIFLE,STANDARD,-1},{W_ARSENAL_AR_04,ASSAULT_RIFLE,STANDARD,-1},
-        {W_ARSENAL_AR_05,ASSAULT_RIFLE,STANDARD,-1}
+        {W_ARSENAL_AR_05,ASSAULT_RIFLE,STANDARD,-1},
+        {W_ARSENAL_AR_06,ASSAULT_RIFLE,STANDARD,-1},{W_ARSENAL_AR_07,ASSAULT_RIFLE,STANDARD,-1},
+        {W_ARSENAL_AR_08,ASSAULT_RIFLE,STANDARD,-1},{W_ARSENAL_AR_09,ASSAULT_RIFLE,STANDARD,-1},
+        {W_ARSENAL_AR_10,ASSAULT_RIFLE,STANDARD,-1}
     };
     return defs;
 }
@@ -90,10 +94,10 @@ const std::vector<EquipmentDef>& equipmentDefs() {
 const std::vector<AttachmentDef>& attachmentDefs() {
     static const std::vector<AttachmentDef> defs = [] {
         std::vector<AttachmentDef> d;
-        auto add = [&](int id, Slot slot, const char* name, const char* desc, uint32_t mask, long xp, Effects e, int optic = -1, bool suppressed = false) {
+        auto add = [&](int id, Slot slot, const char* name, const char* desc, WeaponBits mask, long xp, Effects e, int optic = -1, bool suppressed = false) {
             d.push_back({id, slot, name, desc, mask, xp, e, optic, suppressed});
         };
-        const uint32_t optics = bit(0) | bit(1) | bit(5) | bit(7) | bit(8) | bit(9) | arsenalRifles;
+        const WeaponBits optics = bit(0) | bit(1) | bit(5) | bit(7) | bit(8) | bit(9) | arsenalRifles;
         Effects e;
         add(IRON_SIGHT, OPTIC, "IRON SIGHTS", "OPEN SIGHT PICTURE", optics, 0, e, OPT_IRON);
         add(RED_DOT, OPTIC, "RED DOT", "UNMAGNIFIED PRECISION SIGHT", optics, 400, e, OPT_REDDOT);
@@ -102,13 +106,13 @@ const std::vector<AttachmentDef>& attachmentDefs() {
         e.damage = SUPPRESSOR_DMG_MUL; e.noise = .5f;
         add(SUPPRESSOR, MUZZLE, "SUPPRESSOR", "QUIETER SHOTS / LESS DAMAGE", optics | bit(3), 600, e, -1, true);
         e = Effects(); e.recoil = RECOIL_GRIP_MUL; e.ads = 1.15f;
-        add(FOREGRIP, UNDERBARREL, "FOREGRIP", "REDUCED RECOIL / SLOWER AIM", bit(0) | bit(5) | bit(7) | bit(8) | arsenalRifles, 200, e);
+        add(FOREGRIP, UNDERBARREL, "FOREGRIP", "REDUCED RECOIL / SLOWER AIM", bit(0) | bit(5) | bit(7) | bit(8) | (arsenalRifles&~woodenRifle), 200, e);
         e = Effects(); e.range = 1.18f; e.spread = .92f; e.ads = 1.12f; e.movement = .97f;
         add(LONG_BARREL, BARREL, "LONG BARREL", "MORE RANGE / SLOWER HANDLING", firearms, 800, e);
         e = Effects(); e.range = .85f; e.spread = 1.08f; e.ads = .86f; e.sprintDelay = .88f;
         add(COMPACT_BARREL, BARREL, "COMPACT BARREL", "FASTER HANDLING / LESS RANGE", firearms, 500, e);
         e = Effects(); e.magazine = 1.4f; e.reload = 1.15f; e.ads = 1.08f; e.movement = .97f;
-        add(EXTENDED_MAG, MAGAZINE, "EXTENDED MAGAZINE", "MORE ROUNDS / SLOWER RELOAD", firearms&~bit(W_ARSENAL_AR_04), 700, e);
+        add(EXTENDED_MAG, MAGAZINE, "EXTENDED MAGAZINE", "MORE ROUNDS / SLOWER RELOAD", firearms&~bit(W_ARSENAL_AR_04)&~fixedMagazine, 700, e);
         e = Effects(); e.movement = 1.05f; e.ads = .9f; e.recoil = 1.12f;
         add(LIGHTWEIGHT_STOCK, STOCK, "LIGHTWEIGHT STOCK", "FASTER MOVEMENT / MORE RECOIL", longGuns&~bit(W_ARSENAL_AR_04), 900, e);
         e = Effects(); e.recoil = .85f; e.spread = .95f; e.ads = 1.14f; e.movement = .96f;
@@ -120,7 +124,7 @@ const std::vector<AttachmentDef>& attachmentDefs() {
         e = Effects(); e.recoil = .88f; e.noise = 1.15f; e.ads = 1.04f;
         add(COMPENSATOR, MUZZLE, "COMPENSATOR", "LESS RECOIL / LOUDER SHOTS", firearms, 450, e);
         e = Effects(); e.reload = .82f; e.magazine = .8f;
-        add(QUICK_MAG, MAGAZINE, "QUICK MAGAZINE", "FASTER RELOAD / FEWER ROUNDS", firearms&~bit(W_ARSENAL_AR_04), 1100, e);
+        add(QUICK_MAG, MAGAZINE, "QUICK MAGAZINE", "FASTER RELOAD / FEWER ROUNDS", firearms&~bit(W_ARSENAL_AR_04)&~fixedMagazine, 1100, e);
         return d;
     }();
     return defs;

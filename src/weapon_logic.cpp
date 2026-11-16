@@ -271,7 +271,7 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
-    if(isArsenalWeapon(w))return w==W_ARSENAL_AR_02?OPT_IRON:OPT_REDDOT;
+    if(isArsenalWeapon(w)){const int number=w-PRE_ARSENAL_WEAPON_COUNT+1;return number==2||number==6?OPT_IRON:number==8?OPT_ACOG:OPT_REDDOT;}
     switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 2: case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
 }
 

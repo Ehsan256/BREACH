@@ -41,6 +41,9 @@ bool prepareWorldWeaponShader() {
 }
 
 struct PreviewGLState {
+    using BlendSeparate=void(APIENTRY*)(GLenum,GLenum,GLenum,GLenum);
+    BlendSeparate blendSeparate=reinterpret_cast<BlendSeparate>(wglGetProcAddress("glBlendFuncSeparate"));
+    GLint blend[4]={};
     GLint draw=0,read=0,program=0,vao=0,array=0,active=0,texture[5]={},cube[5]={},viewport[4]={},depthFunc=0,unpack=4,polygon[2]={};
     GLfloat clear[4]={}; GLdouble clearDepth=1,depthRange[2]={};
     GLboolean depthMask=0,colorMask[4]={};
@@ -51,6 +54,8 @@ struct PreviewGLState {
         glGetIntegerv(CURRENT_PROGRAM,&program);glGetIntegerv(VAO_BINDING,&vao);glGetIntegerv(ARRAY_BINDING,&array);
         glGetIntegerv(ACTIVE_TEXTURE,&active);glGetIntegerv(GL_VIEWPORT,viewport);glGetIntegerv(GL_DEPTH_FUNC,&depthFunc);
         glGetIntegerv(GL_UNPACK_ALIGNMENT,&unpack);
+        const GLenum blendState[]={0x80C9,0x80C8,0x80CB,0x80CA}; // source/destination RGB, source/destination alpha
+        for(int i=0;i<4;i++)glGetIntegerv(blendState[i],&blend[i]);
         glGetIntegerv(GL_POLYGON_MODE,polygon);
         glGetFloatv(GL_COLOR_CLEAR_VALUE,clear);glGetDoublev(GL_DEPTH_CLEAR_VALUE,&clearDepth);glGetDoublev(GL_DEPTH_RANGE,depthRange);
         glGetBooleanv(GL_DEPTH_WRITEMASK,&depthMask);glGetBooleanv(GL_COLOR_WRITEMASK,colorMask);
@@ -62,6 +67,7 @@ struct PreviewGLState {
         glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
         glClearColor(clear[0],clear[1],clear[2],clear[3]);glClearDepth(clearDepth);glDepthRange(depthRange[0],depthRange[1]);
         glDepthFunc(depthFunc);glDepthMask(depthMask);glColorMask(colorMask[0],colorMask[1],colorMask[2],colorMask[3]);
+        if(blendSeparate)blendSeparate(blend[0],blend[1],blend[2],blend[3]);
         for(int i=0;i<7;i++){if(enabled[i])glEnable(caps[i]);else glDisable(caps[i]);}
         for(int i=0;i<5;i++){glActiveTexture(GL_TEXTURE0+i);glBindTexture(GL_TEXTURE_2D,texture[i]);glBindTexture(0x8513,cube[i]);}
         glActiveTexture(active);glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,array);glUseProgram(program);
@@ -398,6 +404,13 @@ struct ArmoryPreviewAccess {
         if(pose.drawMagazine)draw(game,shader,view*pose.magazine,c,3,false);
         draw(game,shader,view*pose.action,c,4,false);
         if(c.weapon==W_BASTION)draw(game,shader,view*pose.cover,c,5,false);
+        if(saved.blendSeparate&&isArsenalWeapon(c.weapon)&&weaponStockOptic(c.weapon)!=OPT_IRON&&!replaceOptic(c)) {
+            if(!game.vmExtra[7].indexCount)game.buildWeaponMesh(7);
+            const auto& g=arsenalRifleGeometry(arsenalWeaponSpec(c.weapon));
+            shader.set1i("uGlass",1);shader.setMat4("uModel",view*pose.gun*Mat4::translation(g.opticRail+Vec3(0,.044f,.030f))*Mat4::scaling(Vec3(.020f/.0244f))*Mat4::translation({0,-.087f,.207f}));
+            glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+            game.vmExtra[7].draw();glDepthMask(GL_TRUE);glDisable(GL_BLEND);shader.set1i("uGlass",0);
+        }
         p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=true;++p.renders;
         return p.color;
     }
@@ -485,6 +498,7 @@ int runArmoryPreviewTests(Game& game) {
             before.active==after.active&&before.depthFunc==after.depthFunc&&before.depthMask==after.depthMask&&before.unpack==after.unpack&&
             before.polygon[0]==after.polygon[0]&&before.polygon[1]==after.polygon[1]&&
             before.clearDepth==after.clearDepth&&std::equal(before.texture,before.texture+5,after.texture)&&std::equal(before.cube,before.cube+5,after.cube)&&
+            std::equal(before.blend,before.blend+4,after.blend)&&
             std::equal(before.viewport,before.viewport+4,after.viewport)&&std::equal(before.enabled,before.enabled+7,after.enabled)&&
             std::equal(before.colorMask,before.colorMask+4,after.colorMask)&&std::equal(before.clear,before.clear+4,after.clear)&&
             std::equal(before.depthRange,before.depthRange+2,after.depthRange),"preview restores framebuffer, textures, buffers and raster state");

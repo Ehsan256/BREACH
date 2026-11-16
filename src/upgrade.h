@@ -8,8 +8,9 @@
 #include <string>
 #include <map>
 #include <vector>
+#include "weapon_bits.h"
 
-static const int UPG_SLOTS = 32;          // >= WEAPON_COUNT (static_assert in upgrade.cpp)
+static const int UPG_SLOTS = WEAPON_STORAGE_CAP; // >= WEAPON_COUNT (static_assert in upgrade.cpp)
 static const int UPG_MAX_LEVEL = 5;
 
 enum UpgKind { UK_LEVEL = 0, UK_AMMO = 1, UK_ARMOR = 2, UK_COUNT };

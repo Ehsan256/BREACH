@@ -8,8 +8,9 @@ param(
     [ValidatePattern('^[a-zA-Z0-9_-]*$')][string]$Label='',
     [string]$ExtraEnvironment='',
     [switch]$RequirePbr,
+    [switch]$Preview,
     [switch]$World,
-    [ValidateRange(1,70)][double]$WorldDistance=3.2
+    [ValidateRange(1,70)][double]$WorldDistance=2.2
 )
 # Run against an isolated build copy. Native screenshots use a fixed simulation
 # step, so their capture duration and log FPS are not performance benchmarks.
@@ -130,6 +131,14 @@ $cases['w2-fire']=@{Weapon=2;Ads=1;Reload=-1;Resolution='1280x720';Fire=$true}
 $cases['w0-idle-small']=@{Weapon=0;Ads=0;Reload=-1;Resolution='1024x768'}
 $cases['w0-idle-wide']=@{Weapon=0;Ads=0;Reload=-1;Resolution='1920x810'}
 $cases['aa-lock']=@{Weapon=0;Ads=0;Reload=-1;Resolution='1280x720';Probe='aa-lock';Frames=400}
+if($Preview -and $World){throw 'Select either preview or world captures.'}
+if($Preview){
+    if(!$WeaponIds.Count){throw 'Select explicit WeaponIds for preview captures.'}
+    $cases=[ordered]@{}
+    foreach($weapon in $WeaponIds){$variant=0;foreach($pose in @('stock','optic','modified','skin')){
+        $cases["w$weapon-preview-$pose"]=@{Weapon=$weapon;Ads=0;Reload=-1;Resolution=$Resolution;Preview=$true;Variant=$variant++}
+    }}
+}
 if($World){
     if(!$WeaponIds.Count){throw 'Select explicit WeaponIds for world-model captures.'}
     $cases=[ordered]@{}
@@ -142,6 +151,7 @@ $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=@($cases.Keys|Where-Object {!$WeaponIds.Count -or $cases[$_].Weapon -in $WeaponIds})}
 foreach($name in $requested){if(!$cases.Contains($name)){throw "Unknown capture: $name. Available: $($cases.Keys -join ', ')"}}
 $desktopName='BreachWeapon_'+[guid]::NewGuid().ToString('N')
+$runtimeLock=[IO.File]::Open((Join-Path $buildRoot '.qa.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $desktop=[BreachWeaponCapture]::Open($desktopName)
 $results=@();$prefix='weapon-'+$(if($Label){$Label}else{$Phase.ToLowerInvariant()});$binaryHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
 $configPath=Join-Path $buildRoot 'breach.cfg'
@@ -161,6 +171,7 @@ try {
         if($case.Reload -ge 0){$settings+=";MW4_RELOADT=$($case.Reload)"}
         if($case.Probe){$settings+=";MW4_PVP_PROBE=$($case.Probe)"}
         if($ExtraEnvironment){$settings+=';'+$ExtraEnvironment}
+        if($case.Preview){$settings+=";MW4_ARMORY_PREVIEW=$($case.Weapon);MW4_ARMORY_PREVIEW_VARIANT=$($case.Variant)"}
         if($case.World){$settings+=";MW4_FACEWEAPON=$($case.Weapon);MW4_FACEDIST=$($WorldDistance.ToString([Globalization.CultureInfo]::InvariantCulture));MW4_FACEYAW=1.2;MW4_FACEPOSE=$($case.WorldPose);MW4_VMHIDE=gun,left,right,sleeve"}
         $weapon=[int]$case.Weapon;$operator=if($weapon -ge 10 -and $weapon -le 13){$weapon-10}else{0}
         $modeArgs=if($case.Probe){'--mode 1 --map 20'}elseif($weapon -ge 14 -and $weapon -le 19){if($weapon -ge 17){'--mode 1 --pvp-mode 7 --map 24 --team red'}else{'--mode 1 --pvp-mode 7 --map 24 --team blue'}}else{'--mode 2 --map 0'}
@@ -180,14 +191,20 @@ try {
         if(!(Test-Path -LiteralPath $shotPath) -or (Get-Item -LiteralPath $shotPath).LastWriteTime -lt $started){throw "No fresh screenshot for $Phase/$name"}
         $saved=@((Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "Screenshot saved: $shot").Line)
         if(!$saved.Count){throw "Native renderer did not save $Phase/$name"}
-        if($case.World){if(!(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[arsenal-world] weapon=$weapon actors=3 pose=$($case.WorldPose)") -or !(Select-String -LiteralPath $resultLog -SimpleMatch "[arsenal-world] rendered=$weapon actors=3")){throw "Native world fixture did not retain weapon $weapon through rendering"}}
+        if($case.Preview){if(!(Select-String -LiteralPath $resultLog -SimpleMatch "[arsenal-preview] rendered=$weapon variant=$($case.Variant) checks=pass")){throw "Native preview fixture did not render weapon $weapon and pass live GL checks"}}
+        elseif($case.World){if(!(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[arsenal-world] weapon=$weapon actors=3 pose=$($case.WorldPose)") -or !(Select-String -LiteralPath $resultLog -SimpleMatch "[arsenal-world] rendered=$weapon actors=3") -or !(Select-String -LiteralPath $resultLog -SimpleMatch "[arsenal-world] pose-verified=3 flags=$($case.WorldPose)")){throw "Native world fixture did not retain weapon $weapon and its requested pose through rendering"}}
         elseif($weapon -ge 21 -and !(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[weapon-capture] rendered=$weapon ")){throw "Native fixture did not render weapon $weapon for $Phase/$name"}
+        if($case.Reload -ge 0){
+            $poseProof=Select-String -LiteralPath $resultLog -Pattern '\[weapon-capture\] reload=1 frozen=1 phase=[1-9][0-9]* fraction=([0-9.]+)'
+            if(!$poseProof -or [math]::Abs([double]::Parse($poseProof.Matches[0].Groups[1].Value,[Globalization.CultureInfo]::InvariantCulture)-$case.Reload) -gt .002){throw "Native reload did not retain its requested fraction for $name"}
+        }
         if($weapon -ge 21 -and $case.Fire -and !(Select-String -LiteralPath $resultLog -Pattern "\[weapon-capture\] rendered=$weapon shots=[1-9][0-9]* ")){throw "Native fixture did not fire weapon $weapon for $Phase/$name"}
         if($RequirePbr -and (!(Select-String -LiteralPath $resultLog -SimpleMatch '[weapon-pbr] shader=physical') -or @(Select-String -LiteralPath $resultLog -Pattern '^\[weapon-pbr\] finish=').Count -lt 4)){throw "Physical weapon shader/finishes were not active for $name"}
         if($RequirePbr -and (Select-String -LiteralPath $resultLog -SimpleMatch '[frame-ubo] individual uniform fallback selected')){throw "Weapon shader caused a shared-frame fallback in $name; inspect the native compile diagnostics."}
+        if($RequirePbr -and $case.World -and (Select-String -LiteralPath $resultLog -SimpleMatch '[weapon-pbr] world shader fallback')){throw "Physical world weapon shader was unavailable for $name"}
         if($case.Probe -and !(Select-String -LiteralPath $resultLog -SimpleMatch -Pattern "[antiair-probe] mode=$($case.Probe) capture=1")){throw "Native probe did not reach $($case.Probe)"}
         $results=@($results|Where-Object {$_.Name -ne $name})+@{Phase=$Phase;Name=$name;Weapon=$weapon;ADS=$case.Ads;Reload=$case.Reload;Resolution=$case.Resolution;Quality=$Quality;ExitCode=$exitCode;Screenshot=$shotPath;Log=$resultLog;Arguments=$arguments;Settings=$settings;Saved=$saved;EngineSHA256=$binaryHash;Assets=$caseAssets;ConfigSHA256=$configHash;ViewmodelConfig=$viewmodelConfig;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
         $results|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifest -Encoding UTF8
         Write-Output "$Phase/$name captured: $shotPath"
     }
-} finally {[BreachWeaponCapture]::Close($desktop)}
+} finally {[BreachWeaponCapture]::Close($desktop);$runtimeLock.Dispose()}

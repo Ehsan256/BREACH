@@ -350,11 +350,24 @@ int runProgTests() {
         std::string legacy=current;legacy.replace(0,legacy.find('\n')+1,"BREACHPROF 3\n");
         auto roster=legacy.find("roster ");bool hadRoster=roster!=std::string::npos;
         if(hadRoster)legacy.erase(roster,legacy.find('\n',roster)-roster+1);
+        auto extra=legacy.find("owned_extra ");if(extra!=std::string::npos)legacy.erase(extra,legacy.find('\n',extra)-extra+1);
         Profile migrated;bool migratedOk=hadRoster&&parse(seal(legacy),migrated)&&migrated.wxp[0]==1234&&migrated.inventory.weapons[0];
         for(int w=1;w<PRE_ARSENAL_WEAPON_COUNT;w++)migratedOk&=!migrated.inventory.weapons[w];
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)migratedOk&=migrated.inventory.weapons[w];
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
         Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
+        if(WEAPON_COUNT>32) {
+            auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 4\n");
+            auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 32");
+            at=older.find("owned_extra ");older.erase(at,older.find('\n',at)-at+1);
+            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
+            for(int w=0;w<32;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=32;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
+            chk(ok,"version 4 migration preserves the first rifle batch's explicit ownership and grants only newer IDs");
+            Profile high;high.inventory.weapons.fill(false);high.inventory.weapons[32]=true;high.wxp[32]=8765;
+            Profile back;bool highOk=parse(serialize(high),back)&&back.inventory.weapons[32]&&back.wxp[32]==8765&&!back.inventory.weapons[0];
+            chk(highOk,"second ownership word and weapon XP survive a current-profile save/load");
+        }
     }
     logLine("[progtest] %d passed, %d failed", s_pass, s_fail);
     return s_fail;

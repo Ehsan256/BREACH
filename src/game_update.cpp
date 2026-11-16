@@ -2850,8 +2850,11 @@ float Game::currentFov() const {
 
 void Game::updatePointLights() {
     pointCount = 0;
+    static const bool unlimited=getenv("MW4_NOLIGHTCAPS")!=nullptr;
+    const int caps[]={2,4,6,12};
+    const int budget=unlimited?12:caps[clampInt(gfxQuality,0,3)];
     auto add = [&](const Vec3& p, const Vec3& c, float radius) {
-        if (pointCount >= 12) return;
+        if (pointCount >= budget) return;
         int i = pointCount++;
         pointPos[i * 4 + 0] = p.x;
         pointPos[i * 4 + 1] = p.y;
@@ -2872,7 +2875,7 @@ void Game::updatePointLights() {
     }
     if (pointLimit > 0) {
         Vec3 cp = cameraPos();
-        int free = std::min(pointLimit, 12) - pointCount;
+        int free = std::min(pointLimit, budget) - pointCount;
         if (free > 0 && !lamps.empty()) {
             std::vector<std::pair<float, int>> byDist;
             byDist.reserve(lamps.size());

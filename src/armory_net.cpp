@@ -33,6 +33,7 @@ bool netArmoryDecode(const std::string& token,armory::WeaponConfig& out) {
 bool netArmoryAllowed(const armory::WeaponConfig& config,ArmoryNetPolicy policy,int op,int team,int evolutionWeapon) {
     auto c=config;if(armory::normalize(c)!=0)return false;
     if(policy==ARMORY_NET_EXTRACTION) {
+        if(c.weapon<0||c.weapon>=MODERN_WEAPON_COUNT)return false; // Campaign supply ledger owns its original finite arsenal.
         for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)if(c.attachments[slot]!=armory::ATT_STOCK)return false;
     } else if(policy!=ARMORY_NET_MODERN) {
         for(int a:c.attachments)if(a!=armory::ATT_STOCK)return false;

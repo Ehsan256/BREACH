@@ -64,6 +64,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         if(framed){logLine("[frame-ubo] fragment compile fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
+    cache.clear();uniformLocations.clear();
     prog = glCreateProgram();
     glAttachShader(prog, vs);
     glAttachShader(prog, fs);
@@ -96,6 +97,7 @@ void Shader::destroy() {
     if (prog) glDeleteProgram(prog);
     prog = 0;
     cache.clear();
+    uniformLocations.clear();
 }
 
 void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx) {

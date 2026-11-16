@@ -71,6 +71,7 @@ if(!$requested.Count){$requested=@($poses.Keys)}
 foreach($name in $requested){if(!$poses.Contains($name)){throw "Unknown pose: $name. Available: $($poses.Keys -join ', ')"}}
 
 $desktopName='BreachGfx_'+[guid]::NewGuid().ToString('N')
+$runtimeLock=[IO.File]::Open((Join-Path $buildRoot '.qa.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $desktop=[BreachGraphicsCapture]::Open($desktopName)
 $log=Join-Path $buildRoot 'mw4.log'
 $results=@()
@@ -146,4 +147,4 @@ try {
             Write-Output "$name ($tier): $shotPath"
         }
     }
-} finally {[BreachGraphicsCapture]::Close($desktop)}
+} finally {[BreachGraphicsCapture]::Close($desktop);$runtimeLock.Dispose()}

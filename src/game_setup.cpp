@@ -657,11 +657,13 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
                     char* end=nullptr;long w=strtol(weapon,&end,10);
                     if(!*weapon||*end||w<0||w>=WEAPON_COUNT)throw std::runtime_error("Invalid face-scene weapon ID");
                     e.operatorId=isSignatureWeapon(int(w))?int(w)-W_SPECTRE:i%SKIN_COUNT;e.operatorWeapon=int(w);
+                    e.targetId=-2; // Same fixed-facing convention as MW4_LINEUP; passive AI must not turn this fixture.
                     if(const char* yaw=getenv("MW4_FACEYAW"))e.yaw=clampf(float(atof(yaw)),-6.3f,6.3f);
                     if(const char* pose=getenv("MW4_FACEPOSE")) {
                         int flags=atoi(pose);e.presentation.flags=flags&(WP_AIM|WP_RELOAD|WP_EMPTY);
                         if(flags&WP_RELOAD){e.presentation.phase=RP_MAG_IN;e.presentation.phaseU=550;}
                     }
+                    e.animAim=(e.presentation.flags&WP_AIM)?1.f:.7f;
                     if(i==0)logLine("[arsenal-world] weapon=%d actors=3 pose=%d",int(w),e.presentation.flags);
                 }
                 enemies.push_back(e);
@@ -704,9 +706,27 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
 void Game::saveScreenshot(const char* path) {
     int w = width, h = height;
+    GLint savedReadFramebuffer=0;
+    const bool previewCapture=getenv("MW4_ARMORY_PREVIEW")!=nullptr;
+    if(previewCapture) {
+        char* end=nullptr;const char* requested=getenv("MW4_ARMORY_PREVIEW");long selected=strtol(requested,&end,10);
+        if(!*requested||*end||selected<0||selected>=WEAPON_COUNT)throw std::runtime_error("Invalid preview weapon ID");
+        if(runArmoryPreviewTests(*this))throw std::runtime_error("Live Armory preview validation failed");
+        armory::WeaponConfig config;config.weapon=int(selected);
+        int variant=getenv("MW4_ARMORY_PREVIEW_VARIANT")?atoi(getenv("MW4_ARMORY_PREVIEW_VARIANT")):0;
+        auto equip=[&](int slot,int id){if(armory::compatible(config.weapon,slot,id))config.attachments[slot]=id;};
+        if(variant==1)equip(armory::OPTIC,armory::ACOG);
+        else if(variant==2){equip(armory::BARREL,armory::LONG_BARREL);equip(armory::STOCK,armory::STABLE_STOCK);equip(armory::MAGAZINE,armory::EXTENDED_MAG);equip(armory::MUZZLE,armory::COMPENSATOR);}
+        else if(variant==3){config.skin=3;config.charm=0;config.stickers[0]=1;}
+        else if(variant!=0)throw std::runtime_error("Invalid preview variant");
+        if(armory::normalize(config)!=0||!armoryPreviewTexture(*this,config,1.15f,-.12f,1,w,h))throw std::runtime_error("Preview capture target failed");
+        glGetIntegerv(0x8CAA,&savedReadFramebuffer);glBindFramebuffer(0x8CA8,armoryPreview.fbo);
+        logLine("[arsenal-preview] rendered=%d variant=%d checks=pass",config.weapon,variant);
+    }
     std::vector<unsigned char> pix((size_t)w * h * 3);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pix.data());
+    if(previewCapture)glBindFramebuffer(0x8CA8,savedReadFramebuffer);
     int rowSize = (w * 3 + 3) & ~3;
     int dataSize = rowSize * h;
     FILE* f = fopen(path, "wb");
@@ -739,10 +759,18 @@ void Game::saveScreenshot(const char* path) {
     fclose(f);
     logLine("Screenshot saved: %s (%dx%d)", path, w, h);
     logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,hfx.stats.shotsFired,WEAPONS[curWeapon].name);
+    if(getenv("MW4_RELOADT")) {
+        const auto& state=weapons[curWeapon];
+        logLine("[weapon-capture] reload=%d frozen=%d phase=%d fraction=%.5f",state.reloading?1:0,state.rl.dbgFrozen?1:0,state.rl.phase,state.rl.total>0?state.rl.t/state.rl.total:0);
+    }
     if(const char* selected=getenv("MW4_FACEWEAPON")) {
         const int weapon=atoi(selected);int actors=0;
         for(const auto& e:enemies)if(e.operatorId>=0&&e.operatorWeapon==weapon)actors++;
         logLine("[arsenal-world] rendered=%d actors=%d",weapon,actors);
+        const int flags=getenv("MW4_FACEPOSE")?atoi(getenv("MW4_FACEPOSE")):0;
+        const float yaw=getenv("MW4_FACEYAW")?float(atof(getenv("MW4_FACEYAW"))):PI;
+        int posed=0;for(const auto& e:enemies)if(e.operatorWeapon==weapon&&e.presentation.flags==flags&&std::fabs(e.yaw-yaw)<.001f&&std::fabs(e.animAim-((flags&WP_AIM)?1.f:.7f))<.01f)posed++;
+        logLine("[arsenal-world] pose-verified=%d flags=%d yaw=%.3f",posed,flags,yaw);
     }
 }
 

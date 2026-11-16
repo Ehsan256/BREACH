@@ -76,6 +76,7 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | NET_PROTO | Introduced by | Notes |
 |---|---|---|
 | 41 | Graphics arsenal branch | Includes main protocol 40 Hunt props/scans plus append-only arsenal IDs; HELLO/WELCOME require a matching ARSENAL count during staged production. |
+| 42 | Arsenal storage expansion | 96-entry upgrade tables and three-word shop handoff ownership; preserves the Hunt and arsenal roster checks from 41. |
 | 3 | Plan 2 commit `7b5179b` | team power-ups (Q), drops (D), replicated enemy projectiles (E); HELLO/WELCOME carry the version |
 | 7 | Blackwater Quarantine | campaign, creature and hazard snapshots |
 | 8 | LAN synchronization | sequenced player motion and host-owned throwables |

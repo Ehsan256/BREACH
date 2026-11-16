@@ -21,7 +21,7 @@ namespace prog {
 static const int VERSION = 3+(ARSENAL_WEAPON_COUNT+4)/5;
 static const int MAX_LEVEL = 55;
 static const int CLASS_SLOTS = 5;
-static const int WPN_MAX = 32;            // profile arrays are sized for this many weapons (includes operator signature slots)
+static const int WPN_MAX = WEAPON_STORAGE_CAP;
 static const int CAMO_COUNT = 12, CHARM_COUNT = 8, EMBLEM_COUNT = 8, TITLE_COUNT = 10;
 static const int NAME_MAX = 12;
 

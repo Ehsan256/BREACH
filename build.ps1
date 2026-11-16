@@ -1,4 +1,4 @@
-param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps)
+param([string]$Out = "build", [ValidateRange(1,32)][int]$MaxJobs = 3, [switch]$SkipOptionalMaps, [switch]$UsePch)
 # Incremental build: content fingerprints + compiler-recorded transitive headers. Use -Out <dir> for a private output dir.
 $ErrorActionPreference = "Continue"
 
@@ -67,8 +67,39 @@ function Read-BuildDependencies([string]$DependencyPath) {
 $objDir = Join-Path $out "obj"
 New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 
+# Optional output-local PCH, only where game.h is already the first include.
+$pchHeader='';$pchDependencies=@()
+if($UsePch) {
+    $pchDirectory=Join-Path $objDir 'pch'
+    New-Item -ItemType Directory -Force -Path $pchDirectory | Out-Null
+    $pchHeader=Join-Path $pchDirectory 'game_pch.h'
+    $pchBinary=$pchHeader+'.gch';$pchDependencyPath=$pchHeader+'.d';$pchReceiptPath=$pchHeader+'.inputs.json'
+    $pchContent='#include "'+(Join-Path $src 'game.h').Replace('\','/')+'"'+"`n"
+    if(!(Test-Path -LiteralPath $pchHeader) -or [IO.File]::ReadAllText($pchHeader) -ne $pchContent){[IO.File]::WriteAllText($pchHeader,$pchContent)}
+    $pchInputs=@{};foreach($name in $buildInputs.Keys){if($name.EndsWith('.h')){$pchInputs[$name]=$buildInputs[$name]}}
+    $pchFresh=$false
+    if((Test-Path -LiteralPath $pchBinary) -and (Test-Path -LiteralPath $pchReceiptPath)) {
+        try {
+            $savedPch=Get-Content -LiteralPath $pchReceiptPath -Raw | ConvertFrom-Json
+            $pchFresh=$savedPch.Compiler -eq $compilerHash -and $savedPch.Options -eq $compilerOptions -and $savedPch.Header -eq $pchContent -and @($savedPch.Inputs.PSObject.Properties).Count -eq $pchInputs.Count
+            foreach($pchInput in $savedPch.Inputs.PSObject.Properties){if($pchInputs[$pchInput.Name] -ne $pchInput.Value){$pchFresh=$false;break}}
+            if($pchFresh){$pchFresh=(Get-FileHash -LiteralPath $pchBinary -Algorithm SHA256).Hash -eq $savedPch.BinarySHA256}
+        }catch{$pchFresh=$false}
+    }
+    if(!$pchFresh) {
+        Write-Host 'PCH game.h...'
+        & $gpp @common '-x' 'c++-header' '-c' '-MMD' '-MF' $pchDependencyPath '-MT' 'object' $pchHeader '-o' $pchBinary
+        if($LASTEXITCODE -ne 0){throw 'Precompiled game header failed; retry without -UsePch for the ordinary compiler path.'}
+        @{Compiler=$compilerHash;Options=$compilerOptions;Header=$pchContent;Inputs=$pchInputs;BinarySHA256=(Get-FileHash -LiteralPath $pchBinary -Algorithm SHA256).Hash} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $pchReceiptPath -Encoding UTF8
+    }
+    $pchDependencies=@(Read-BuildDependencies $pchDependencyPath)
+    if(!($pchDependencies -contains 'game.h')){throw 'Precompiled header dependency receipt is incomplete.'}
+}
+
 $jobs = @(); $objects = @()
 foreach ($s in $sources) {
+    $pchEligible=$UsePch -and [IO.File]::ReadAllText($s.FullName).TrimStart([char]0xfeff) -match '^(?:\s|//[^\r\n]*\r?\n|/\*[\s\S]*?\*/)*#\s*include\s+"[Gg]ame\.h"'
+    $objectOptions=$compilerOptions+$(if($pchEligible){' | PCH '+$pchHeader}else{''})
     $obj = Join-Path $objDir ($s.BaseName + ".o")
     $objects += $obj
     $dependencyPath = $obj + '.d'
@@ -86,7 +117,7 @@ foreach ($s in $sources) {
     if (Test-Path -LiteralPath $objectInputPath) {
         try {
             $receipt = Get-Content -LiteralPath $objectInputPath -Raw | ConvertFrom-Json
-            $matches = $receipt.Compiler -eq $compilerHash -and $receipt.Options -eq $compilerOptions -and (Test-Path -LiteralPath $obj)
+            $matches = $receipt.Compiler -eq $compilerHash -and $receipt.Options -eq $objectOptions -and (Test-Path -LiteralPath $obj)
             $saved = @($receipt.Inputs.PSObject.Properties)
             if (!$saved.Count -or !($saved.Name -contains $s.Name)) { $matches = $false }
             foreach ($savedInput in $saved) {
@@ -99,12 +130,12 @@ foreach ($s in $sources) {
         Write-Host "CC $($s.Name)"
         while (@($jobs | Where-Object { !$_.Process.HasExited }).Count -ge $MaxJobs) { Start-Sleep -Milliseconds 100 }
         $compileLog = Join-Path $objDir ($s.BaseName + '.compile.log')
-        $compileArgs = $common + @('-MMD', '-MF', ('"' + $dependencyPath + '"'), '-MT', 'object', '-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
+        $compileArgs = $common + $(if($pchEligible){@('-include',('"'+$pchHeader+'"'),'-fpch-deps')}else{@()}) + @('-MMD', '-MF', ('"' + $dependencyPath + '"'), '-MT', 'object', '-c', ('"' + $s.FullName + '"'), '-o', ('"' + $obj + '"'))
         $compileProcess = Start-Process -FilePath $gpp -ArgumentList $compileArgs -WindowStyle Hidden -PassThru -RedirectStandardError $compileLog
         # Cache the process handle before fast compiles exit so ExitCode remains
         # available when the completed processes are collected below.
         $null = $compileProcess.Handle
-        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog; Object = $obj; Dependencies = $dependencyPath; Receipt = $objectInputPath }
+        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog; Object = $obj; Dependencies = $dependencyPath; Receipt = $objectInputPath; Options=$objectOptions; Pch=$pchEligible }
     }
 }
 $failed = $false
@@ -121,15 +152,16 @@ foreach ($name in $buildInputs.Keys) {
 foreach ($j in $jobs) {
     if ($j.Process.ExitCode -ne 0) {
         # An old object may survive an unsuccessful compiler invocation.
-        @{ Compiler='FAILED'; Options=$compilerOptions; Inputs=@{} } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
+        @{ Compiler='FAILED'; Options=$j.Options; Inputs=@{} } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
         continue
     }
     $objectInputs = @{}
     $dependencies = @(Read-BuildDependencies $j.Dependencies)
+    if($j.Pch){$dependencies+=@($pchDependencies)}
     if (!$dependencies.Count) { throw "Compiler dependencies unavailable: $($j.File)" }
     foreach ($name in $dependencies) { $objectInputs[$name] = $buildInputs[$name] }
     $objectInputs[[IO.Path]::GetFileName($j.File)] = $buildInputs[[IO.Path]::GetFileName($j.File)]
-    @{ Compiler=$compilerHash; Options=$compilerOptions; Inputs=$objectInputs } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
+    @{ Compiler=$compilerHash; Options=$j.Options; Inputs=$objectInputs } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
 }
 if ($failed) { throw "compile failed" }
 
