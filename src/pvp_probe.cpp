@@ -421,7 +421,8 @@ void pvpNativeProbe(Game& game,float dt) {
         }
         game.player.pos=localPos;peer->player.pos=localPos+Vec3(-.7f,0,-2.6f);game.player.yaw=0;peer->player.yaw=PI+.45f;
         peer->curWeapon=wi;if(isSignatureWeapon(wi))g_set.skin=wi-W_SPECTRE;
-        peer->weapons[wi].suppressor=weaponCanSuppress(wi);peer->weapons[wi].optic=OPT_REDDOT;
+        const bool stock=std::getenv("MW4_REMOTE_STOCK")!=nullptr;
+        peer->weapons[wi].suppressor=!stock&&weaponCanSuppress(wi);peer->weapons[wi].optic=stock?-1:OPT_REDDOT;
         const char* reload=getenv("MW4_REMOTE_RELOAD");
         if(reload)reloadDebugFreeze(peer->weapons[wi],wi,true,(float)atof(reload));
         peer->aiming=true;peer->netPushLocal();
