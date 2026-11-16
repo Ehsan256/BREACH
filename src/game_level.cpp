@@ -35,6 +35,7 @@ void Game::buildPropMeshes() {
 }
 
 void Game::buildLevel() {
+    releaseShadowDepthBatches();
     LARGE_INTEGER t0, t1, freq;
     QueryPerformanceCounter(&t0);
     QueryPerformanceFrequency(&freq);

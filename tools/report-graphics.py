@@ -18,7 +18,7 @@ def collect(folder: Path, maps=(0,1,2,3,4)) -> list[dict]:
     rows, hashes = [], set()
     for metadata_path in sorted(folder.glob('bench-*.json')):
         meta = json.loads(metadata_path.read_text(encoding='utf-8-sig'))
-        if meta['ConcurrentBreachPids']:
+        if meta['ConcurrentBreachPids'] or meta.get('ConcurrentBreachPidsAtEnd'):
             raise ValueError('Benchmark overlaps another game: '+metadata_path.name)
         hashes.add(meta['EngineSHA256'])
         log = metadata_path.with_suffix('.log').read_text(errors='replace')

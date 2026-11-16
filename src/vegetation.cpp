@@ -1,6 +1,7 @@
 #include "vegetation.h"
 #include "environment_probe.h"
 #include "frame_constants.h"
+#include "cascaded_shadow.h"
 #include "instance_batch.h"
 #include "material_loader.h"
 #include "static_model.h"
@@ -92,6 +93,7 @@ void frameUniforms(Shader& shader,const VegetationFrame& f,bool shadow) {
     shader.set1f("uTime",f.time);shader.set3f("uWind",getenv("MW4_NOWIND")?Vec3():f.wind);
     if(shadow)return;
     bool sharedFrame=frameConstantsBound(shader.prog);
+    cascadedShadowUniforms(shader,f.cascades);
     shader.set1i("uNormalMap",2);shader.set1i("uOrmMap",3);shader.set1i("uShadowMap",1);
     if(!sharedFrame){
         shader.set3f("uViewPos",f.camera);shader.set3f("uLightDir",normalize(f.lightDir));
@@ -134,6 +136,7 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
     const float lodScale=quality==0?.65f:quality==1?1.f:quality==2?1.5f:2.1f;
     for(const auto& cell:cells) {
         if(!instanceBoundsVisible(cull,cell.low,cell.high))continue;
+        if(shadow&&!cascadedShadowCasterVisible(frame.cascades,frame.shadowCascade,frame.camera,frame.lightDir,cell.low,cell.high,-2.f))continue;
         for(size_t index:cell.placements) {
             const auto& p=placements[index];float maximum=drawDistance(p.model,quality,shadow);if(maximum<=0)continue;
             float distance=length(p.base-frame.camera);if(distance>maximum)continue;
@@ -150,6 +153,16 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
                 instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(stretch)*Mat4::translation(pivot*-1);
             }
             instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,(rock(p.model)||cactus)?0.f:grass(p.model)?1.3f:.8f,p.lean};
+            if(shadow&&frame.shadowCascade>=0) {
+                Vec3 localHalf=span*.5f,localCenter=model->second.low+localHalf;
+                if(palm)localHalf.x+=std::fabs(p.lean)*8.f;
+                Vec3 center=instance.model.transformPoint(localCenter);const auto& m=instance.model.m;
+                Vec3 half(std::fabs(m[0])*localHalf.x+std::fabs(m[4])*localHalf.y+std::fabs(m[8])*localHalf.z,
+                          std::fabs(m[1])*localHalf.x+std::fabs(m[5])*localHalf.y+std::fabs(m[9])*localHalf.z,
+                          std::fabs(m[2])*localHalf.x+std::fabs(m[6])*localHalf.y+std::fabs(m[10])*localHalf.z);
+                half+=Vec3(.4f); // full shared-wind envelope, applied after the model transform
+                if(!cascadedShadowCasterVisible(frame.cascades,frame.shadowCascade,frame.camera,frame.lightDir,center-half,center+half,-2.f))continue;
+            }
             if(!shadow&&distance>maximum-5)instance.params.x=clampf((maximum-distance)/5,0,1);
             float first=18*lodScale,second=40*lodScale;
             int lod=distance<first?0:distance<second?1:2;if(quality==0)lod=std::max(lod,1);

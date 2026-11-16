@@ -9,6 +9,8 @@ layout(std140) uniform BreachFrameConstants {
     vec4 framePointPositions[12],framePointColors[12];
     vec4 frameSpotPositionIntensity,frameSpotDirection;
     vec4 frameIblParameters,frameIblCoefficients[9];
+    mat4 frameCascadeVP[4];
+    vec4 frameCascadeRect[4],frameCascadeSample[4],frameCascadeSplits,frameCascadeForward;
 };
 #define uLightDir frameLightDirection.xyz
 #define uLightColor frameLightColor.xyz
@@ -34,6 +36,12 @@ layout(std140) uniform BreachFrameConstants {
 #define uIblSpecular frameCounts.z
 #define uIblGain frameIblParameters.x
 #define uIblMaxLod frameIblParameters.y
+#define uCascadeCount frameCounts.w
+#define uCascadeVP frameCascadeVP
+#define uCascadeRect frameCascadeRect
+#define uCascadeSample frameCascadeSample
+#define uCascadeSplits frameCascadeSplits
+#define uCascadeForward frameCascadeForward.xyz
 #else
 uniform vec3 uLightDir,uLightColor,uAmbient,uViewPos,uFogColor;
 uniform float uTime,uFogDensity;
@@ -43,4 +51,8 @@ uniform int uShadowOn,uShadowTaps,uTonemap,uThermal,uPointCount;
 uniform vec4 uPointPos[12];
 uniform vec3 uPointColor[12],uSpotPos,uSpotDir;
 uniform float uSpotI;
+uniform int uCascadeCount;
+uniform mat4 uCascadeVP[4];
+uniform vec4 uCascadeRect[4],uCascadeSample[4],uCascadeSplits;
+uniform vec3 uCascadeForward;
 #endif

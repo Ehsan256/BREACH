@@ -5,12 +5,19 @@ param(
     [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
     [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720',
     [ValidateRange(2,600)][int]$Frames=90,
+    [ValidateRange(1,48)][int]$SequenceFrames=1,
+    [ValidateRange(1,4)][int]$SequenceStep=1,
+    [double[]]$CameraMotion=@(0,0,0,0,0), # world metres / radians per rendered frame: x,y,z,yaw,pitch
     [string]$ExtraEnvironment=''
 )
 # Fixed-pose screenshot harness for the graphics overhaul (Phase 0 baseline and per-phase A/B).
 # Modeled on capture-weapons.ps1: one private desktop, one process per shot, no configuration changes.
 # Poses come from the [load] spawn line (maps 0-4) or absolute coordinates (Desert Outpost subjects).
 $ErrorActionPreference='Stop'
+if($CameraMotion.Count -ne 5){throw 'CameraMotion requires x,y,z,yaw,pitch.'}
+for($i=0;$i -lt 5;$i++){
+    if([double]::IsNaN($CameraMotion[$i]) -or [double]::IsInfinity($CameraMotion[$i]) -or [math]::Abs($CameraMotion[$i]) -gt $(if($i -lt 3){1}else{.2})){throw 'Camera motion must be finite and bounded to 1 metre / 0.2 radians per frame.'}
+}
 $resolved=(Resolve-Path -LiteralPath $Build).Path
 $buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}else{Split-Path -Parent $resolved}
 $executable=Join-Path $buildRoot 'Breach.exe'
@@ -104,6 +111,11 @@ try {
             }
             $arguments="--demo --static --noai --weapon 0 --operator 0 --map $map --quality $q --scale $scale --frames $Frames $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
             $settings="MW4_RES=$resolution"
+            if($SequenceFrames -gt 1){
+                if(!$freecamArg){throw 'Continuous sequences require a free-camera pose.'}
+                $motion=($CameraMotion | ForEach-Object {$_.ToString('R',[Globalization.CultureInfo]::InvariantCulture)}) -join ','
+                $settings+=";MW4_CAPTURE_SEQUENCE=$SequenceFrames,$SequenceStep,$motion"
+            }
             if($ExtraEnvironment){$settings+=';'+$ExtraEnvironment}
             if($pose.Environment){$settings+=';'+$pose.Environment}
             if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
@@ -112,15 +124,24 @@ try {
             $exitCode=[BreachGraphicsCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)
             $resultLog=Join-Path $OutDir "$shot.log"
             if(Test-Path -LiteralPath $log){Copy-Item -LiteralPath $log -Destination $resultLog -Force}
-            $shotPath=Join-Path $buildRoot "$shot.bmp"
             if($exitCode -ne 0){throw "$name ($tier) failed with native exit $exitCode"}
-            if(!(Test-Path -LiteralPath $shotPath) -or (Get-Item -LiteralPath $shotPath).LastWriteTime -lt $started){throw "No fresh screenshot for $name ($tier)"}
-            $png=Join-Path $OutDir "$shot.png"
-            $bitmap=[System.Drawing.Image]::FromFile($shotPath)
-            try {$bitmap.Save($png,[System.Drawing.Imaging.ImageFormat]::Png)} finally {$bitmap.Dispose()}
-            if(Test-Path -LiteralPath $png){Remove-Item -LiteralPath $shotPath -Force; $shotPath=$png}
             $results=@($results | Where-Object {!($_.Pose -eq $name -and $_.Tier -eq $tier)})
-            $results+=[pscustomobject][ordered]@{Pose=$name;Tier=$tier;Map=$map;Quality=$q;Scale=$scale;Screenshot=[IO.Path]::GetFileName($shotPath);Log=[IO.Path]::GetFileName($resultLog);Resolution=$Resolution;Arguments=$arguments;Environment=$settings;EngineSHA256=$engineHash;ConfigSHA256=$configHash;Assets=(Get-GraphicsAssetHashes $buildRoot);Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
+            $sequenceCsv=$null
+            if($SequenceFrames -gt 1){
+                $sequenceCsv="$shot.sequence.csv";$trace=Join-Path $buildRoot $sequenceCsv
+                if(!(Test-Path -LiteralPath $trace) -or (Get-Item -LiteralPath $trace).LastWriteTime -lt $started){throw 'Missing fresh continuous camera trace.'}
+                Copy-Item -LiteralPath $trace -Destination (Join-Path $OutDir $sequenceCsv) -Force
+            }
+            for($sample=0;$sample -lt $SequenceFrames;$sample++){
+                $sampleName=if($sample -eq 0){$shot}else{'{0}-seq{1:D3}' -f $shot,$sample}
+                $shotPath=Join-Path $buildRoot "$sampleName.bmp"
+                if(!(Test-Path -LiteralPath $shotPath) -or (Get-Item -LiteralPath $shotPath).LastWriteTime -lt $started){throw "No fresh screenshot for $name ($tier), sequence $sample"}
+                $png=Join-Path $OutDir "$sampleName.png"
+                $bitmap=[System.Drawing.Image]::FromFile($shotPath)
+                try {$bitmap.Save($png,[System.Drawing.Imaging.ImageFormat]::Png)} finally {$bitmap.Dispose()}
+                if(Test-Path -LiteralPath $png){Remove-Item -LiteralPath $shotPath -Force; $shotPath=$png}
+                $results+=[pscustomobject][ordered]@{Pose=$name;Tier=$tier;Map=$map;Quality=$q;Scale=$scale;Screenshot=[IO.Path]::GetFileName($shotPath);Log=[IO.Path]::GetFileName($resultLog);Resolution=$Resolution;Arguments=$arguments;Environment=$settings;EngineSHA256=$engineHash;ConfigSHA256=$configHash;Assets=(Get-GraphicsAssetHashes $buildRoot);SequenceIndex=$sample;SequenceCount=$SequenceFrames;SequenceCSV=$sequenceCsv;CaptureFrame=($Frames+6+$sample*$SequenceStep);Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
+            }
             $results|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $manifest -Encoding UTF8
             Write-Output "$name ($tier): $shotPath"
         }

@@ -383,9 +383,11 @@ previous resources. `MW4_OLDWATER`/`MW4_NOWATER` select the old surface, and
 
 ### Shared surface frame data
 
-`frame_constants.*` packs a 768-byte std140 uniform block using complete 16-byte slots:
+`frame_constants.*` now packs a 1,184-byte std140 uniform block using complete 16-byte slots:
 camera/time, sun/ambient/fog, the shadow matrix/settings, twelve point lights,
-the flashlight, and nine sky SH coefficients with their gain/specular settings.
+the flashlight, nine sky SH coefficients with their gain/specular settings,
+and four shadow-cascade matrices/atlas/split/blend fields. The first 768 bytes
+retain the original offsets; the cascade extension begins at byte 768.
 RGB point colours and SH coefficients expand to vec4 stride explicitly; static
 layout assertions and headless packing checks guard the CPU/GLSL contract.
 The GL driver reports each linked block's minimum size before it is bound.
@@ -397,7 +399,8 @@ programs keep their existing contract. Arbitrary `MW4_SCENEFS` sources without
 the named block are left unchanged. Shader objects register/forget block use on
 compile/destruction so recycled GL program IDs cannot keep a stale classification.
 Initial allocation, missing entry points, block/link failure or `MW4_NOUBO=1`
-select the original path. All 47 suites / 4,371 checks pass. Twenty-eight images
+select the original path. The original 768-byte checkpoint passed all 47 suites /
+4,371 checks. Twenty-eight images
 validate, including five pixel-identical default/uniform/recovery/custom-source
 pairs. The full MEDIUM sweep is 69-82 FPS; Desert 11.50 ms GPU / p95 15.80 ms.
 The same-binary sample adds 0.25/0.28 ms GPU at MEDIUM/HIGH and does not establish
@@ -413,3 +416,40 @@ This change uses GL 3.1 API block binding, supported by the fixed GL 3.3 target;
 it does not use the newer GLSL `layout(binding=...)` syntax. See the
 [Khronos API reference](https://wikis.khronos.org/opengl/GLAPI/glUniformBlockBinding)
 and [standard block layout](https://registry.khronos.org/OpenGL/specs/gl/glspec31.pdf).
+
+### Desert cascaded shadows
+
+`cascaded_shadow_math.*` creates two/three/four overlapping camera slices on
+MEDIUM/HIGH/ULTRA. Spherical fits keep radius independent of camera rotation;
+light-space XY snaps to whole texels. A compact D16 atlas has 2048/1024 near/far
+tiles on MEDIUM, adds another 1024 tile on HIGH, and uses 4096/2048/1024/1024 on
+ULTRA. FBO allocation checks precision and falls back through D24 to the
+existing single-map renderer. LOW and other maps keep the old camera fit/fade.
+
+The Intel-safe original PCF kernel remains available. Atlas taps clamp within
+tile boundaries and a bounded 12% overlap blends the two cascades. The final
+overlap fades to sunlight. Matrix/depth bias uses bounded world-space offsets;
+the normal kernel radius stays constant because several alternative GLSL
+shapes produced blank frames on the target driver. A full atlas clear avoids
+the submission stalls seen with separately cleared tiles.
+
+`depth_mesh.*` builds additional position-only static shadow batches in 16-metre
+cells before AO tessellation. Geometry and oriented triangle positions remain
+unchanged. Conservative depth-interval culling sweeps actors/patches/plants away
+from the sun to Desert's lowest receiver floor; horizon directions skip this
+additional cull. Per-plant bounds include palm lean and shared wind. This floor
+assumption is deliberately limited to Desert pending global-map validation.
+
+CSM requires valid shared surface constants on this driver. `MW4_NOUBO` or an
+automatic block/compiler fallback selects the working single-map path; legacy
+actors retain individual cascade uniforms when surface blocks are valid.
+`MW4_CSMFAILALLOC` tests actual failed texture/FBO allocation cleanup.
+`MW4_NOCSM` selects the single-map control. Atlas payload is additional to the
+retained fallback shadow texture, not total driver-resident memory.
+
+The final code passes 47 suites / 4,381 checks (71 dedicated graphics checks).
+Continuous capture now records multiple frames in one process/context with a
+native camera CSV; validation checks frame correspondence and rejects blank PNGs.
+Preset benchmarks refuse concurrent game instances and record both start/end
+process lists. See [the CSM checkpoint](images/graphics/csm/README.md) for visual
+evidence, measured costs and outstanding budget/rollout limits.

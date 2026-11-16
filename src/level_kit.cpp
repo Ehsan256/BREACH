@@ -1,4 +1,5 @@
 #include "level_kit.h"
+#include "depth_mesh.h"
 #include "level_audit.h"
 #include "vegetation.h"
 #include <cmath>
@@ -34,6 +35,7 @@ void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
     for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
     auditLevelMeshes(mb,MAT_COUNT);
+    if(desertPalette)uploadShadowDepthBatches(mb,MAT_COUNT);else releaseShadowDepthBatches();
     vegetationPhysicsProxy(naturePhysics);
     if(g_buildBallisticHook) {
         // Only the CPU bullet world sees the retained primitive triangles. Never

@@ -7,6 +7,7 @@
 #include "depth_mesh.h"
 #include "environment_probe.h"
 #include "frame_constants.h"
+#include "cascaded_shadow.h"
 #include "terrain_vertex_embedded.h"
 #include "terrain_fragment_embedded.h"
 #include <array>
@@ -55,6 +56,7 @@ void bindFrame(Shader& shader,const TerrainFrame& frame) {
         shader.set1f("uShadowFit",frame.shadowFit);shader.set1i("uShadowTaps",frame.shadowTaps);
     }
     shader.set2f("uShadowLod",frame.quality>=2?28.f:22.f,frame.quality>=2?55.f:45.f);
+    cascadedShadowUniforms(shader,frame.cascades);
     shader.set1i("uShadowMap",1);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,frame.shadowTexture);
     bindEnvironmentProbe(shader,frame.ambient);
     shader.set1i("uContactOn",contactTexture?1:0);shader.set1i("uContactAO",6);
@@ -152,7 +154,8 @@ void terrainBakeContactAO(int quality,const std::vector<AABB>& occluders) {
 void terrainDrawDepth(const TerrainFrame& frame,Shader& depthShader,bool sunPass) {
     if(!active||patches.empty())return;
     depthShader.use();depthShader.setMat4("uVP",sunPass?frame.shadowVP:frame.vp);depthShader.setMat4("uModel",Mat4());
-    for(const auto& patch:patches)if(instanceBoundsVisible(sunPass?frame.shadowVP:frame.vp,patch.low,patch.high))
+    for(const auto& patch:patches)if(instanceBoundsVisible(sunPass?frame.shadowVP:frame.vp,patch.low,patch.high)&&
+        (!sunPass||cascadedShadowCasterVisible(frame.cascades,frame.shadowCascade,frame.camera,frame.lightDir,patch.low,patch.high,-2.f)))
         drawMeshDepth(patch.mesh[lodFor(patch,frame,sunPass)]);
 }
 

@@ -6,6 +6,9 @@
 #include "terrain_render.h"
 #include "water_surface.h"
 #include "frame_constants.h"
+#include "cascaded_shadow.h"
+#include "depth_mesh.h"
+#include "graphics_capture.h"
 #include "weather.h"
 #include "level_kit.h"
 #include "gfx_perf.h"
@@ -733,7 +736,7 @@ void Game::shutdown() {
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     sceneSelect(2);releasePhysicalSceneShaders();
-    vegetationRelease();terrainRelease();waterSurfaceRelease();frameConstantsRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
+    vegetationRelease();terrainRelease();waterSurfaceRelease();releaseShadowDepthBatches();cascadedShadowRelease();frameConstantsRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
@@ -984,7 +987,11 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             }
         }
 
-        if (!shotPath.empty() && frameNo >= shotFrame + 6 && frameNo > 0) {
+        std::string sequenceImage;bool sequenceFinished=false;
+        const bool sequenceActive=graphicsCaptureFrame(frameNo,shotFrame,shotPath,sequenceImage,sequenceFinished);
+        if(!sequenceImage.empty())saveScreenshot(sequenceImage.c_str());
+        if(sequenceFinished)running=false;
+        if (!sequenceActive && !shotPath.empty() && frameNo >= shotFrame + 6 && frameNo > 0) {
             saveScreenshot(shotPath.c_str());
             running = false;
         }
