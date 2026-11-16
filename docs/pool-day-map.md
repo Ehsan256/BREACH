@@ -30,7 +30,9 @@ from the bottom of the pool. Ordinary dry-ground mantle limits stay unchanged.
 
 ### Install or repair on each player's PC
 
-Run **`build.bat`** after pulling the latest source. Both `build.bat` and
+Run **`build.bat`** after pulling the latest source. It automatically calls
+`install-pool-map.bat` before compiling, with no separate installer keypress.
+Friends do not need to run both batch files. Both `build.bat` and
 `build.ps1` install Pool Day when needed and copy the runtime assets beside the
 executable. An existing valid installation is reused. Building code alone with
 the older script did not install this map: its converted files are local and

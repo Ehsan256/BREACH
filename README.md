@@ -49,6 +49,9 @@ participants, subject to the host's configured limit.
 
 Needs the w64devkit toolchain at `%USERPROFILE%\tools\w64devkit` (or `g++`/`windres` on PATH).
 Double-click `build.bat` to install the toolchain if needed and build the game.
+It calls `install-pool-map.bat` automatically before compiling, without an
+extra keypress. Friends only need to run `build.bat`; map setup failure stops
+the build and reports an error.
 
     powershell -File build.ps1            # builds build\Breach.exe + build\mw4_engine.dll
     powershell -File build.ps1 -Out mybuild
