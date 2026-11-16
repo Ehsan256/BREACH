@@ -2,7 +2,7 @@
 
 Specs 31-35 have original named assemblies, three LODs and documented sockets.
 They are registered as candidate gameplay IDs 57-61. Build, focused checks and
-native visual review are complete; quiet full-suite and GPU acceptance remain
+native visual review are complete. The quiet full suite passes; GPU acceptance remains
 pending. Native geometry passes; the
 [five-view sheets](../images/graphics/arsenal/batch07/review/) use actual exported
 triangles at one shared metre scale.
@@ -15,8 +15,7 @@ has the longest narrow front and an open folding stock.
 
 The first Forge outline was too close to Atlas. Its open front was replaced
 by an armored shroud and its handle moved rearward; the revised side sheet was
-opened and reviewed. LODs preserve these primary differences. Gameplay, feed
-handling, FP/world/preview rendering and performance acceptance remain open.
+opened and reviewed. LODs preserve these primary differences. Gameplay feed handling and FP/world/preview rendering have since been implemented and reviewed; GPU acceptance remains open.
 
 ## Gameplay candidate
 
@@ -33,8 +32,7 @@ their own authored contacts. Goliath's box lifts upward and seats from above;
 the lower containers withdraw downward. Drumline's glove holds the drum hub.
 Atlas, Forge and Tempest accept foregrips; Atlas, Goliath and Drumline retain
 fixed container capacity and cosmetic customization. Profile version 10
-migrates the prior 57-weapon roster. No gameplay or performance acceptance is
-claimed before the pending full-suite and performance checks.
+migrates the prior 57-weapon roster. The full functional suite passes; performance acceptance remains deferred.
 
 ## Native evidence
 
@@ -49,4 +47,5 @@ The candidate passes 468 weapon, 411 hand/anatomy, 179 Armory, 91 profile and
 grasp contacts against their modeled outer surfaces, in addition to upward or
 downward withdrawal. Precision and support rifles now have class-specific aim
 settling and sprint-to-fire delays; original weapon timings are unchanged.
-The quiet full run is pending. GPU benchmarks remain deferred by the user.
+The quiet full run passes all 51 suites / 5,097 checks, 80 networking checks and
+201 standalone zombie checks. Logs and manifests are in [validation](../images/graphics/arsenal/batch07/validation/). GPU benchmarks remain deferred by the user.
