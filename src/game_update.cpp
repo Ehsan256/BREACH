@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include "models.h"
 #include "armory_game.h"
 #include "dshk.h"
@@ -15,6 +16,11 @@ void thermalNativeProbe(Game&,float);
 static const float LAUNCHER_DMG = 504.0f;        // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
+
+static bool disguiseBlocksCombat(const HuntState& hunt,int id) {
+    const auto* p=hunt.find(id);
+    return p&&(p->prop>=0||(p->propChangedAt>0&&hunt.clock<p->propChangedAt+.3f));
+}
 
 void Game::resetGame() {
     sentryRuntime=SentryRuntime();
@@ -524,7 +530,11 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float PR = 0.36f;                                  // player collision radius
+    const auto* huntPlayer=huntOn()?hunt.find(pvpLocalId()):nullptr;
+    const bool disguised=huntPlayer&&huntPlayer->prop>=0;
+    // Keep full standing clearance while disguised, including the real prop's
+    // wider corners, so returning to human cannot strand the player in a wall.
+    const float PR = disguised?.53f:.36f;
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
     bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
     if (!wantCrouch && player.crouched) {
@@ -533,9 +543,10 @@ void Game::updatePlayer(float dt) {
         if (ceil - player.pos.y < HULL_STAND) wantCrouch = true;
     }
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)wantCrouch=true;}
+    if(disguised)wantCrouch=false;
     player.crouched = wantCrouch;
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
-    player.eyeTarget = wantCrouch ? 1.12f : 1.70f;
+    player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? 1.12f : 1.70f;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
         const float w = 15.0f;
@@ -598,7 +609,7 @@ void Game::updatePlayer(float dt) {
 
     // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
-    if (player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
+    if (!disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
         if (findMantle(player.pos, player.yaw, mTo, mTop)) {
@@ -811,7 +822,11 @@ void Game::updateWeapons(float dt) {
     }
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
-    if(huntOn()&&!huntCanAct(pvpLocalId())){aiming=false;adsLatch=false;updateAds(dt);updateViewmodel(dt);return;}
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||disguiseBlocksCombat(hunt,pvpLocalId()))){
+        aiming=false;adsLatch=false;adsT=scopeFade=0;wpnMenuOpen=false;actQueue=ActionQueue();
+        mouseDown[0]=mouseDown[1]=mousePressed[0]=mousePressed[1]=false;
+        vmFlash=muzzleLightT=0;updateAds(dt);updateViewmodel(dt);return;
+    }
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
         if(worldWarOn()){worldWarLoadout();}
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
@@ -1023,7 +1038,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
-    if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()))return;
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if(gunshipOperator(gunshipLocalId())||gunship.blockFire||antiAirHandsBusy()||antiAir.equipBlend>.02f||antiAir.blockFire)return;
     if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
@@ -1402,7 +1417,7 @@ void Game::cycleGrenadeType() {
 
 void Game::throwGrenade() {
     if(knifeModeOn()||knifeBusy())return;
-    if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE))return;
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
@@ -1663,7 +1678,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
-    if(huntOn()){if(huntCanAct(pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
+    if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;
     const int stage = meleeStage;

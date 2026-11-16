@@ -978,6 +978,12 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         if(pvpHealth && !p->alive)return;
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
         if(!pvpHealth && (ep!=pvpEpoch || life<p->pvpLife))return;
+        // Reject stale ownership samples before a mode gate changes its
+        // authoritative position, movement budget or hit-test state. The
+        // interpolation queue also checks ordering, but it runs too late to
+        // undo side effects in Hunt's movement validator.
+        if(p->ownerLife==life&&p->moveSeq&&
+           ((int32_t)(seq-p->moveSeq)<=0||stamp<p->moveTime))return;
         if(!acceptArmory(id,config))return;
         if(huntActive&&huntMoveGate) {
             Vec3 proposed(x,y,z);
@@ -1354,7 +1360,13 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(sscanf(line,"HZ %d %d %d %d %u %23s",&epoch,&id,&life,&team,&move,name)!=6||epoch!=pvpEpoch||id==m_id||id<=0||team<0||team>1)return;
             NetPlayer* p=find(id);
             if(!p&&m_players.size()<NET_MAX_PLAYERS){NetPlayer n;n.id=id;m_players.push_back(n);p=&m_players.back();}
-            if(p&&life>=p->pvpLife){p->huntHideSeq=std::max(p->huntHideSeq,move);p->huntVisible=false;p->huntSeen=now;p->lastHeard=now;p->pvpLife=life;p->team=team;p->name=name;p->x=p->y=p->z=p->rx=p->ry=p->rz=0;p->motion=NetMotion();}
+            if(p&&life>=p->pvpLife){
+                // A delayed visibility-loss packet must not erase a newer
+                // visible pose, nor carry its sequence barrier into a new life.
+                if(life==p->pvpLife&&p->moveSeq&&(int32_t)(move-p->moveSeq)<0)return;
+                if(life>p->pvpLife)p->huntHideSeq=0;
+                p->huntHideSeq=std::max(p->huntHideSeq,move);p->huntVisible=false;p->huntSeen=now;p->lastHeard=now;p->pvpLife=life;p->team=team;p->name=name;p->x=p->y=p->z=p->rx=p->ry=p->rz=0;p->motion=NetMotion();
+            }
         }else {if(evHunt.size()>=128)evHunt.erase(evHunt.begin());evHunt.push_back(line);}
         return;
     }

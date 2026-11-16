@@ -114,11 +114,6 @@ bool Game::huntWorldHit(int owner,int index,float damage){
 void Game::huntWorldUpdate(float dt){
     if(!huntOn())return;if(huntWorld.map!=mapIndex||huntWorld.epoch!=hunt.epoch)huntWorldReset();
     if(!std::isfinite(dt)||dt<0)return;const bool authority=!net.active()||net.isHost();const auto& fs=huntFixtures(mapIndex);
-    if(authority&&hunt.empReady>huntWorld.lastEmp&&hunt.empReady-hunt.clock>hunt.rules.empCooldown-.5f){
-        huntWorld.lastEmp=hunt.empReady;const auto* h=hunt.find(hunt.hunterId);
-        if(h)for(size_t i=0;i<fs.size();i++)if(electronic(fs[i].kind)&&length(fs[i].pos-h->pos)<=hunt.rules.empRadius){huntWorld.items[i].disabledUntil=hunt.clock+hunt.rules.empSeconds;huntWorld.items[i].seq++;huntWorld.sequence++;}
-        huntWorldSync(true);
-    }
     for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){
         const auto& s=huntWorld.items[i];if(s.lamp<0||s.lamp>=(int)lamps.size())continue;
         const bool enabled=!s.broken&&s.on&&s.disabledUntil<=hunt.clock&&power(fs,huntWorld,fs[i].group,hunt.clock);

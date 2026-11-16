@@ -2,6 +2,7 @@
 // machine in weapon_logic.cpp), critically-damped viewmodel springs (sway, kick, bob, sprint, landing, wall),
 // muzzle / ejection port transforms, dropped magazines and the viewmodel draw call.
 #include "game.h"
+#include "hunt_props.h"
 #include "models.h"
 #include "weapon_logic.h"
 #include "viewhand.h"
@@ -756,7 +757,7 @@ void Game::handleReloadEvents(int ev) {
 }
 
 void Game::startReload() {
-    if(huntOn()&&!huntCanAct(pvpLocalId()))return;
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||huntPlayerDisguised(hunt,pvpLocalId())))return;
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || knifeModeOn() || knifeBusy()) return;
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
@@ -779,7 +780,7 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
-    if(huntOn()&&!huntWeaponAllowed(pvpLocalId(),idx))return;
+    if(huntOn()&&(!huntWeaponAllowed(pvpLocalId(),idx)||huntPlayerDisguised(hunt,pvpLocalId())))return;
     if (pvpEvolutionOn()) return; // Only an authoritative promotion can change the assigned weapon.
     if (!pvpEvolutionAllowedWeapon(idx) || idx == curWeapon) return;
     if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment

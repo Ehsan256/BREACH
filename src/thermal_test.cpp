@@ -52,7 +52,7 @@ int runThermalTests(Game&) {
         tap();check("game mode "+std::to_string(mode)+" switches thermal off on a second press",!g.thermalEnabled&&!g.thermalActive());
     }
     for(int mode=0;mode<PVP_COUNT;mode++){
-        reset(MODE_DEATHMATCH,mode);tap();check("PvP variant "+std::to_string(mode)+" supports the same thermal toggle",g.thermalActive());
+        reset(MODE_DEATHMATCH,mode);tap();check("PvP variant "+std::to_string(mode)+" uses its intended thermal policy",g.thermalActive()==(mode!=PVP_HUNT));
     }
     reset();g.inputKey('T',true,false);g.thermalInput();g.pressed['T']=false;
     for(int i=0;i<120;i++){g.inputKey('T',true,true);g.thermalInput();}
@@ -76,23 +76,17 @@ int runThermalTests(Game&) {
     const bool aerial=g.gunshipActive()&&g.sceneThermalActive();tap();
     check("C130 keeps its own thermal sensor when portable thermal is off",aerial&&g.sceneThermalActive()&&!g.thermalEnabled&&!g.thermalActive());
     g.gunship.flights[1].active=false;check("leaving C130 restores the ordinary non-thermal view",!g.sceneThermalActive());
-    reset(MODE_DEATHMATCH,PVP_HUNT);tap();const Vec3 hunter=g.hunt.find(2)->pos;
-    check("a living Survivor can see an observed Hunter as warm",g.thermalActive()&&g.huntHeat(2,hunter)>0);
-    g.hunt.hunterId=1;const Vec3 survivor=g.hunt.find(3)->pos;
-    check("a living Hunter can see an observed Survivor as warm",g.thermalActive()&&g.huntHeat(3,survivor)>0);
-    g.hunt.find(3)->jamUntil=g.hunt.clock+5;check("Hunt jamming still suppresses the target's thermal signature",g.huntHeat(3,survivor)==0);
-    g.hunt.clock+=6;check("a target becomes warm again after its jammer expires",g.huntHeat(3,survivor)>0);
-    g.hunt.find(1)->empUntil=g.hunt.clock+5;check("EMP temporarily suppresses the sensor without spending the toggle",g.thermalEnabled&&!g.thermalActive());
-    g.hunt.clock+=6;check("thermal resumes after EMP without another charge or cooldown",g.thermalActive());
-    g.hunt.overdriveUntil=g.hunt.clock+5;check("Hunt overdrive retains its thermal interference",g.thermalEnabled&&!g.thermalActive());g.hunt.clock+=6;
-    g.hunt.thermalUntil=0;g.hunt.thermalReady=g.hunt.clock+1000;
-    check("portable thermal ignores the retired ability's duration and recharge",g.thermalActive());
-    const int sequence=g.hunt.localRequest;g.clearGameplayInput();g.inputKey('T',true,false);g.thermalInput();g.huntLocalControls(.01f);g.clearGameplayInput();
-    check("Hunt handles T once without sending a legacy thermal request",!g.thermalEnabled&&g.hunt.localRequest==sequence);
-    tap();g.hunt.find(3)->pos={100,0,0};check("Hunt thermal retains its sensor range limit",g.huntHeat(3,g.hunt.find(3)->pos)==0);
-    g.hunt.find(3)->pos=survivor;g.colliders.push_back({{2,0,-2},{3,3,2}});g.buildCollisionGrid();
-    check("Hunt thermal does not reveal a target behind real collision cover",!g.huntCanObserve(1,3)&&g.huntHeat(3,survivor)==0);
-    g.hunt.find(1)->status=HUNT_DOWNED;check("Hunt downed state suppresses thermal",!g.thermalActive());
+    reset(MODE_DEATHMATCH,PVP_HUNT);tap();
+    check("Survivor cannot bypass prop hiding with portable thermal",!g.thermalEnabled&&!g.thermalActive());
+    g.hunt.hunterId=1;tap();
+    check("Hunter has no unlimited thermal alongside the limited area scan",!g.thermalEnabled&&!g.thermalActive());
+    g.thermalEnabled=true;g.hunt.thermalUntil=g.hunt.clock+100;g.hunt.overdriveUntil=g.hunt.clock+100;
+    check("stale legacy thermal and overdrive state cannot expose Hunt players",!g.thermalActive()&&g.huntHeat(3,g.hunt.find(3)->pos)==0);
+    const int sequence=g.hunt.localRequest,charges=g.hunt.scanCharges;
+    g.clearGameplayInput();g.inputKey('T',true,false);g.thermalInput();g.huntLocalControls(.01f);g.clearGameplayInput();
+    check("T sends no legacy Hunt request and consumes no scan charge",g.hunt.localRequest==sequence&&g.hunt.scanCharges==charges);
+    reset(MODE_DEATHMATCH,PVP_FFA);tap();
+    check("leaving Hunt restores ordinary PvP thermal",g.thermalActive());
     g_set=savedSettings;g_setDirty=savedDirty;g_upgLocal=savedUpgrades;prog::g_prof=savedProfile;prog::g_profDirty=profileDirty;prog::g_profReadOnly=profileReadOnly;
     logLine("[thermaltest] ---- %d pass, %d fail ----",passed,failed);return failed;
 }
@@ -154,7 +148,7 @@ void thermalNativeProbe(Game& g,float dt) {
     g.clearGameplayInput();g.player.pos=camera;g.player.vel={};g.player.yaw=g.player.pitch=0;g.hostilesEnabled=false;g.toSpawn=0;
     for(size_t i=0;i<g.enemies.size();i++){auto& e=g.enemies[i];e.pos=i?covered:visible;e.speed=0;e.passive=true;e.attackT=e.swingT=0;enemyAnimUpdate(e,std::max(.001f,dt),g.gameTime);}
     if(!reported&&g.frameNo>=captureFrame-1){
-        reported=true;const bool active=g.thermalActive(),expected=scene!="pvp-off";
+        reported=true;const bool active=g.thermalActive(),expected=scene!="pvp-off"&&scene!="hunt-on";
         const bool targetVisible=!g.enemies.empty()&&g.enemies.front().alive&&g.lineOfSight(g.cameraPos(),g.enemies.front().pos+Vec3(0,1.6f,0));
         const bool phase=scene!="hunt-on"||(g.hunt.started&&g.hunt.phase==HUNT_ACTIVE&&g.hunt.hunterId==2&&g.hunt.live(1)&&g.hunt.live(2));
         const bool framed=length(g.cameraPos()-(camera+Vec3(0,g.player.eye,0)))<.25f;
