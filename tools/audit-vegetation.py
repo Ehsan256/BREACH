@@ -29,10 +29,10 @@ def main():
                 geometry_license=model['license'],geometry_source=model['source_url'],
                 material_license=record['license'],material_source=record['url'],
                 albedo='assets/'+folder+'/color.dds',normal='assets/'+folder+'/normal.dds',orm='assets/'+folder+'/orm.dds',
-                color_space='sRGB albedo; linear normal/ORM',cutout=not physical,two_sided=not physical,
+                color_space='sRGB albedo; linear normal/ORM',cutout=not physical and kind!='VEG_CACTUS',two_sided=not physical and kind!='VEG_CACTUS',
                 role='up-facing dust; MEDIUM color/roughness; HIGH+ normal/ORM' if dust else 'base surface',
                 base_color_factor='1.9/2.36/1.9; legacy palm diffuse calibration' if kind=='VEG_PALM' and not bark else '1/1/1',
-                uv='signed world triplanar; coherent normal/ORM' if rigid else 'authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
+                uv='signed world triplanar; coherent normal/ORM' if rigid else 'ribbed stem/arm UV; spines sample an areole; V downward; top-first rows and matching normal-Y conversion' if kind=='VEG_CACTUS' else 'authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
                 lod_triangles='/'.join(map(str,model['lod_triangles'])),
                 collision='independent visual scatter' if kind in ('VEG_GRASS','VEG_TALL_GRASS') else 'retained original collider policy and native ballistic triangles'))
     path=ROOT/'docs/maps/instance-material-audit.csv'
@@ -57,6 +57,19 @@ def main():
     with (ROOT/'docs/maps/terrain-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
         writer=csv.DictWriter(output,fieldnames=terrain[0].keys());writer.writeheader();writer.writerows(terrain)
     print(f'Audited {len(terrain)} terrain material-array layers.')
+    water_source=(ROOT/'src/water_surface.cpp').read_text(encoding='utf-8')
+    water_material=re.search(r'loadScannedMaterial\(MAT_([A-Z_]+),quality,bed\)',water_source).group(1).lower()
+    record=materials[water_material]
+    water=[dict(map='desert',surface='oasis pond',bed_material=water_material,license=record['license'],source=record['url'],
+        albedo=f'assets/pbr/{water_material}/color.dds',color_space='sRGB bed albedo; linear optics/lighting',
+        normals='analytic travelling ripple derivatives; no new bitmap',
+        reflection='sky GGX cubemap; LOW/disabled probe ambient fallback; no scene reflections yet',
+        composition='opaque bed/Beer absorption/Fresnel composition; no scene-colour copy or full-screen pass',
+        depth='analytic visual basin up to 1.1 m; does not change simulation depth',
+        collision='original cylinder collider, surface height and native ballistic proxy retained')]
+    with (ROOT/'docs/maps/water-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
+        writer=csv.DictWriter(output,fieldnames=water[0].keys());writer.writeheader();writer.writerows(water)
+    print(f'Audited {len(water)} water bed/reflection binding.')
 
 
 if __name__=='__main__':main()

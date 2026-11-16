@@ -6,6 +6,7 @@
 #include "sky_environment.h"
 #include "environment_probe.h"
 #include "terrain_render.h"
+#include "water_surface.h"
 #include "weather.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -488,6 +489,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         if (levelMeshes[i].indexCount) drawMeshDepth(levelMeshes[i]);
     }
     terrainDrawDepth(g_terrainFrame,shadowShader,false);
+    waterSurfaceDrawDepth(g_terrainFrame,shadowShader);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     sceneShader.use();
     glDepthFunc(GL_LEQUAL);
@@ -529,6 +531,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     terrainDraw(g_terrainFrame);
+    waterSurfaceDraw(g_terrainFrame);
     sceneShader.use();
     glDepthFunc(GL_LESS);
     if(aerialBsp)glEnable(GL_CULL_FACE);

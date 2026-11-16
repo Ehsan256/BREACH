@@ -292,6 +292,49 @@
         "orm.dds": "d2ced4a33c86f5ea90b702c6bce78d77a6dd4bc6b5c66e713fa012f1d8330ff3",
         "orm.png": "2063ed3b6cb58d3a9d8bd662a127ef05890d6fd1cefa223e959742adf4ccae75"
       }
+    },
+    {
+      "asset": "cactus_001",
+      "provider": "3DTextures.me",
+      "url": "https://3dtextures.me/2024/06/26/cactus-001/",
+      "license": "CC0-1.0",
+      "license_url": "https://3dtextures.me/about/",
+      "verified_date": "2026-11-16",
+      "authors": {
+        "Katsukagi": "authored seamless cactus PBR material"
+      },
+      "source_files": {
+        "ambientOcclusion": {
+          "url": "https://drive.usercontent.google.com/download?id=1o4Z4fqvOh_K8mtWmAvWH5jRu70tGEFr-&export=download",
+          "sha256": "aa3ac28cdadf50ed8493d5a1cab59ee7206a55c9d7ed874e29c2faacdcab6851"
+        },
+        "basecolor": {
+          "url": "https://drive.usercontent.google.com/download?id=1U6cnEMRkvckcGuIBGH0F8INOGItaeDWL&export=download",
+          "sha256": "73a594e2cf2fc60819284e970f42bb02072de50cf77ec8448fbcd6240409f5ab"
+        },
+        "height": {
+          "url": "https://drive.usercontent.google.com/download?id=1OS63E6lFl4GeSfvd-o6WkkgyPCeRLZlV&export=download",
+          "sha256": "4c5f11b6dcf21d13a290a0c9779179851df405c7a1a575ab0b82090a46ef69d9"
+        },
+        "normal": {
+          "url": "https://drive.usercontent.google.com/download?id=16UPEFyCpSQQVzHOtr1Dl4c_bMtPz-LNY&export=download",
+          "sha256": "f7a5b584b19d0895aa7b6b2239ab670a15bf186dc169c4731675c8d7c41cd8b1"
+        },
+        "roughness": {
+          "url": "https://drive.usercontent.google.com/download?id=1JcZlgP9vW0CLmtK9Ie6UjxWTXx-seQa9&export=download",
+          "sha256": "a5397bb66c89d317ab5f2112c91a455643b5d9414ce98f149b7505ad128b6a72"
+        }
+      },
+      "conversion": "1024 opaque skin; ORM=AO/roughness/zero metal; BC1/BC5/BC1 full mips; top-first rows, V downward; green normal channel flipped for that UV basis; linear-light colour mips; height retained for provenance, not displacement",
+      "runtime_sha256": {
+        "color.dds": "672da25c97f898e41889355e81b8c62f94b3d4003a24037434c77a981358a6d3",
+        "color.png": "2b346b09addb0bf46a138315f654b13f303c29e2b0c915acd8292d415ddca4b1",
+        "height.png": "9f63224bccfd88d29d52de4b3ee0b6ed7c393c6c412ffc0cf0afdb72773a9004",
+        "normal.dds": "0c16e50ff112719917841313a1af2f6f68c7477e8bf840c8ed68cc97dadba3a4",
+        "normal.jpg": "7e9d3687fe7268eb937c958d7011812e317b8b248c65dd1c2216bb40e8595af7",
+        "orm.dds": "c30ff1b72f51046ed46bd0b65b28e7af0ffe77117aba7526cd08cce85548876c",
+        "orm.png": "1bc8aa18115ef0294fa1a816a0557d31ebff18ed23919a1e29375478322590f7"
+      }
     }
   ]
 }

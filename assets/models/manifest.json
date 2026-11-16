@@ -2568,6 +2568,126 @@
       "lod_method": "shared superellipse cap outline, progressively thinned side rings and perimeter",
       "vertex_layout": "BMESH001 56-byte floats; wind weights zero; root at ground; flat top at y=1",
       "sha256": "0965dccb54069f84ea09deca46e3aff26f5d5f8451c594fd04f1f580638dee2b"
+    },
+    {
+      "name": "column_cactus_01",
+      "file": "models/plants/column_cactus_01.bmesh",
+      "source_url": "project:tools/prepare-cacti.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Ribbed stems, curved arms, taper caps, near-range spines and three LODs"
+      },
+      "atlas": "foliage/cactus_001",
+      "bounds": [
+        [
+          -0.7618967890739441,
+          -0.003752306569367647,
+          -0.22779452800750732
+        ],
+        [
+          0.76341712474823,
+          2.4000000953674316,
+          0.23414547741413116
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        6170,
+        1600,
+        620
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "shared analytic stem/arm profiles, thinner ring/perimeter sampling; spines only LOD0",
+      "vertex_layout": "BMESH001 56-byte floats; zero wind; opaque one-sided skin and spines; UV V downward",
+      "sha256": "f5d57be6a51220893328944d9be9da039cab7cb0b3255fa5e62d83bac45cb99d"
+    },
+    {
+      "name": "column_cactus_02",
+      "file": "models/plants/column_cactus_02.bmesh",
+      "source_url": "project:tools/prepare-cacti.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Ribbed stems, curved arms, taper caps, near-range spines and three LODs"
+      },
+      "atlas": "foliage/cactus_001",
+      "bounds": [
+        [
+          -0.7902607917785645,
+          -0.004546663258224726,
+          -0.2309289425611496
+        ],
+        [
+          0.793389618396759,
+          2.4000000953674316,
+          0.2355148196220398
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        6170,
+        1600,
+        620
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "shared analytic stem/arm profiles, thinner ring/perimeter sampling; spines only LOD0",
+      "vertex_layout": "BMESH001 56-byte floats; zero wind; opaque one-sided skin and spines; UV V downward",
+      "sha256": "465725a3993dbfa2b099e47f8e5dd427a97846fad5819e3520f3925661d633ab"
+    },
+    {
+      "name": "column_cactus_03",
+      "file": "models/plants/column_cactus_03.bmesh",
+      "source_url": "project:tools/prepare-cacti.py",
+      "license": "Project original geometry",
+      "authors": {
+        "BREACH": "Ribbed stems, curved arms, taper caps, near-range spines and three LODs"
+      },
+      "atlas": "foliage/cactus_001",
+      "bounds": [
+        [
+          -0.8199484944343567,
+          -0.0011120985727757215,
+          -0.23296277225017548
+        ],
+        [
+          0.8217859268188477,
+          2.4000000953674316,
+          0.2338227778673172
+        ]
+      ],
+      "source_origin_m": [
+        0,
+        0,
+        0
+      ],
+      "lod_triangles": [
+        6170,
+        1600,
+        620
+      ],
+      "lod_distances_m": [
+        0,
+        18,
+        40
+      ],
+      "lod_method": "shared analytic stem/arm profiles, thinner ring/perimeter sampling; spines only LOD0",
+      "vertex_layout": "BMESH001 56-byte floats; zero wind; opaque one-sided skin and spines; UV V downward",
+      "sha256": "2ac7bb2b37032673e739f91722a05be4ecd4114517a138390da62f9fac5a1dfc"
     }
   ]
 }

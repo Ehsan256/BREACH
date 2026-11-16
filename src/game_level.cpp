@@ -5,6 +5,7 @@
 #include "weather.h"
 #include "environment_probe.h"
 #include "terrain_render.h"
+#include "water_surface.h"
 #include "face_atlas.h"
 #include "models.h"
 #include "mapdef.h"
@@ -61,6 +62,7 @@ void Game::buildLevel() {
     };
     vegetationBeginMap(mapIndex==MAP_DESERT&&!getenv("MW4_MATERIALCHECK"));
     terrainBeginMap(mapIndex,gfxQuality);
+    waterSurfaceBeginMap(mapIndex,gfxQuality);
     {
         DepthMeshCapture captureWorldPositions;
         md.build(*this);

@@ -339,3 +339,44 @@ objects. SSAO integration must reduce this bake's strength to avoid stacking
 occlusion. `MW4_NOTERRAIN`, `MW4_NOARRAYS`, `MW4_NOTERRAINAO` and `MW4_NOROCKS`
 provide independent comparisons; existing old-material/instancing controls retain
 their native fallbacks. The terrain module remains Desert-only during the slice.
+
+### Cactus models and the oasis surface
+
+`tools/prepare-cacti.py` prepares three original ribbed column cactus variants
+with curved Hermite arm paths, rounded caps and close-range spine geometry.
+The three LODs contain 6,170 / 1,600 / 620 triangles; spines appear only at LOD0.
+Skin and spines are opaque, one-sided, zero-wind geometry, unlike leaf cards.
+An opaque material branch in the existing plant shader retains the same GGX/
+IBL/point/spot pipeline with a lower waxy roughness floor. Rooted nonuniform
+instances preserve the original cactus height and approximate its old width.
+The old procedural cactus still executes into the retained native ballistic
+proxy, with the same collider and no extra map RNG consumption. `MW4_NOCACTI`
+selects the old cactus independently of other vegetation.
+
+The dedicated Cactus 001 skin is authored by Katsukagi / 3DTextures.me under CC0;
+it is not presented as a scan. Source hashes and provider licence links are
+recorded alongside the runtime atlas. It uses BC1 colour, BC5 normals and BC1
+ORM with image fallbacks. Each stem/arm maps the vertical skin once, avoiding
+obvious repeated wax bands. Top-first atlas rows and downward V require the
+documented green-normal conversion. The imported material's height map remains
+in provenance; runtime geometry supplies the ribs, rather than displacement.
+
+`water_surface.*` replaces the Desert oasis's opaque cyan disc with an opaque
+optical composition of a scanned dry-soil bed, wavelength-dependent Beer
+absorption, water-IOR Fresnel reflection and sky-cube radiance. One/two/three
+analytic travelling ripple terms supply LOW/MEDIUM/HIGH+ normals and a small
+bed-UV refraction offset, without another texture or full-screen colour copy.
+Direct sun and local lights add restrained water glints; existing PCF shadows
+reach the bed while indirect reflections stay independent of those shadows.
+LOW and disabled probes use an ambient reflection fallback. This is the cheap
+sky-reflection path, not dynamic scene SSR or screen-space refraction.
+
+An 80-triangle disk renders at the unchanged native Y=0.0275 surface, including
+the depth prepass. The original pond cylinder still builds into retained
+ballistic geometry and emits its original collider. The analytic 1.1 m visual
+basin affects colour only; swimming, movement, bullets and simulation water
+depths do not change. A separate water material audit records that distinction.
+Resources are prepared before map geometry selects replacement; shader/material
+failure restores the native pond, and a failed quality reload retains valid
+previous resources. `MW4_OLDWATER`/`MW4_NOWATER` select the old surface, and
+`MW4_NOWIND` freezes ripple travel. Other maps remain on their native water path.

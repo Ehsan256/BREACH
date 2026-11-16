@@ -1,5 +1,6 @@
 #include "level_kit.h"
 #include "terrain_render.h"
+#include "water_surface.h"
 #include <cmath>
 
 // DESERT OUTPOST - adobe compound under a hard sun: crenellated walls with corner towers, a two-storey fort house with
@@ -199,7 +200,12 @@ void Game::buildLevelDesert() {
     // ---------------------------------------------------------------- OASIS (south-east): pond, palms, bushes
     {
         const Vec3 oc(24.0f, 0, 24.0f);
-        k.cylM(k.desertPalette?MAT_WHITE:MAT_METAL, Mat4::translation({oc.x, 0.02f, oc.z}), 4.4f, 0.015f, {0.12f, 0.36f, 0.42f}, 22, 3.0f, true);
+        bool water=waterSurfaceUseReplacement();
+        {
+            TerrainMeshScope retainedWater(k,k.retainedStaticPhysics,water);
+            k.cylM(k.desertPalette?MAT_WHITE:MAT_METAL, Mat4::translation({oc.x, 0.02f, oc.z}), 4.4f, 0.015f, {0.12f, 0.36f, 0.42f}, 22, 3.0f, true);
+        }
+        if(water)waterSurfaceAddDisk({oc.x,.0275f,oc.z},4.4f,1.1f);
         for (int i = 0; i < 10; i++) {
             float a = i * PI * 0.2f + 0.2f;
             k.rock({oc.x + std::cos(a) * 4.7f, 0, oc.z + std::sin(a) * 4.7f}, {k.rr(0.5f, 0.8f), k.rr(0.3f, 0.5f), k.rr(0.5f, 0.8f)}, rockC, false);

@@ -31,12 +31,14 @@ void natureFixture(LevelKit& kit,bool retainGround=false) {
     if(retainGround)kit.meshOverride=&kit.retainedStaticPhysics;
     kit.plane(MAT_GROUND,{0,0,0},14,14,{1,1,1},2,0);
     kit.puddle({2,0,2},1,.8f,.3f);
+    kit.cylM(MAT_WHITE,Mat4::translation({2,.02f,2}),1.4f,.015f,{.12f,.36f,.42f},22,3,true);
     kit.meshOverride=nullptr;
     kit.box(MAT_CONCRETE,{8,1,8},{1,2,1},{1,1,1},true);
     kit.bush({0,0,0},1.4f,{.22f,.4f,.16f});
     kit.palm({4,0,0},8,.15f,2.4f);
     kit.dryShrub({-4,0,0},1.1f);
     kit.rock({0,0,4},{1,.8f,1},{.6f,.5f,.4f},true);
+    kit.cactus({-3,0,3},2.1f);
 }
 }
 
@@ -62,9 +64,9 @@ int runVegetationTests() {
     vegetationBeginMap(true);
     const size_t decorative=vegetationCount();
     LevelKit instanced(instanceCols,lamps,ramps);natureFixture(instanced,true);
-    check(vegetationUseInstances()&&vegetationCount()==decorative+8&&
+    check(vegetationUseInstances()&&vegetationCount()==decorative+9&&
         !instanced.naturePhysics.indices.empty()&&instanced.meshOverride==nullptr,
-        "bush clump, palm, dry shrub and rock queue independently of decorative grass and restore the mesh target");
+        "bush clump, palm, dry shrub, rock and cactus queue independently of decorative grass and restore the mesh target");
     check(original.rngState==instanced.rngState&&reference==triangles(instanced),
         "visual replacement preserves every original bullet triangle and subsequent map RNG state");
     bool same=originalCols.size()==instanceCols.size();
