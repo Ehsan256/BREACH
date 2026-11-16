@@ -1,0 +1,27 @@
+{
+  "projection": "Orthographic, identical metre scale; no automatic per-weapon stretching",
+  "pixels_per_metre": 900,
+  "models": [
+    {
+      "spec_number": 46,
+      "lod": 0,
+      "triangles": 6176,
+      "source_sha256": "6f35c86890ee51f3befd4d28e6ecb821e9a404106636679f322dc724d7aacc8f"
+    },
+    {
+      "spec_number": 46,
+      "lod": 1,
+      "triangles": 2184,
+      "source_sha256": "29056f9b57d305b6403066863aa98ab6eb81f9f6390402f2e6776c91ae9cc770",
+      "side_silhouette_iou_with_lod0": 0.9855975590836221
+    },
+    {
+      "spec_number": 46,
+      "lod": 2,
+      "triangles": 956,
+      "source_sha256": "906a5d0c34e7a7fce9eae0d6742a4385a65c9ee053bf29999497f03487b38309",
+      "side_silhouette_iou_with_lod0": 0.9578686493184635
+    }
+  ],
+  "pairwise_near_silhouettes": []
+}

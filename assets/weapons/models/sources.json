@@ -105,6 +105,10 @@
       "sha256": "ce7f9d953d0bd7bd0f2eebac95d93306b137242d52155c1350a1498cf73b0968"
     },
     {
+      "file": "rv_04.json",
+      "sha256": "7bca3d435e987995ab01b3901adf85b65fbb36332409e336631871a3d5ce708a"
+    },
+    {
       "file": "sg_01.json",
       "sha256": "7d4e238ca614c4b180e3d362aa715e066c08247b2a637c8492f95b9fe314d569"
     },
@@ -122,7 +126,7 @@
     },
     {
       "file": "sg_05.json",
-      "sha256": "fd32911dbd72f6d3be9fa5671fb038e14fdb4f240f09dfdef02afb61f961a8ca"
+      "sha256": "b8976426d3324d92877fad238d0a1854c58efdc00c653af5a189c28cea5d9c3e"
     },
     {
       "file": "sg_06.json",
@@ -159,6 +163,22 @@
     {
       "file": "smg_08.json",
       "sha256": "a0307fb7cfd63cd7adffe6d9260eebf54902365d844c3fd56729d7708cba7bda"
+    },
+    {
+      "file": "sp_01.json",
+      "sha256": "88662405d20464723541a835f346b54688a59920e84dde1e10beeae60162f072"
+    },
+    {
+      "file": "sp_02.json",
+      "sha256": "306b0ab070977737dfdf8e40fe83c48dc244155280fd2fb5a7e27823a1e73873"
+    },
+    {
+      "file": "sp_03.json",
+      "sha256": "3613cab6a0231a0aa96e2cabb55b1e0656a66a554196d12b21cf5c5e538e085c"
+    },
+    {
+      "file": "sp_04.json",
+      "sha256": "a52b9350146d8a36b565f1bb8934ca2139ca97881014d0783b093cce65ed6091"
     },
     {
       "file": "sr_01.json",
