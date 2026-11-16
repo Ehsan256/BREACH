@@ -270,6 +270,11 @@ int runArmoryTests() {
             compatible(w,OPTIC,SCOPE)&&compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_SR_05);
         check(precision&&!compatible(W_ARSENAL_SR_03,MAGAZINE,EXTENDED_MAG)&&!compatible(W_ARSENAL_SR_03,STOCK,STABLE_STOCK),
               "all six precision rifles retain scoped category and authored magazine/stock/underbarrel compatibility");
+        bool lmgs=true;
+        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_05;w++)lmgs&=weaponMeta(w)->category==LMG&&weaponStockOptic(w)==OPT_REDDOT&&
+            compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)&&
+            compatible(w,MAGAZINE,EXTENDED_MAG)==(w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05);
+        check(lmgs,"five LMGs retain class optics and their fixed or configurable feed containers");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

@@ -89,7 +89,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -199,7 +199,12 @@ static const WeaponDef WEAPONS[] = {
     { "SR-03 MONARCH", 5, 25, 50, 112, 45, false, deg2rad(3.5f), deg2rad(.042f), 3.20f, 3.1f, 650, 28, 0, 1, 1, 110, 460, .79f, 2.6f, .74f },
     { "SR-04 NIGHTJAR", 10, 30, 60, 76, 150, false, deg2rad(3.0f), deg2rad(.075f), 2.70f, 2.2f, 420, 34, 0, 1, 1, 80, 300, .71f, 2.3f, .74f },
     { "SR-05 PEREGRINE", 20, 60, 120, 61, 240, false, deg2rad(2.6f), deg2rad(.085f), 2.55f, 1.7f, 480, 36, 0, 1, 1, 70, 330, .70f, 2.3f, .74f },
-    { "SR-06 COLOSSUS", 5, 10, 25, 155, 42, false, deg2rad(5.2f), deg2rad(.050f), 4.20f, 4.6f, 850, 22, 0, 1, 1, 160, 600, .84f, 2.5f, .72f }
+    { "SR-06 COLOSSUS", 5, 10, 25, 155, 42, false, deg2rad(5.2f), deg2rad(.050f), 4.20f, 4.6f, 850, 22, 0, 1, 1, 160, 600, .84f, 2.5f, .72f },
+    { "LMG-01 ATLAS", 90, 180, 360, 33, 680, true, deg2rad(2.55f), deg2rad(.24f), 5.40f, 1.35f, 300, 58, 0, 1, 1, 45, 170, .68f, 2.0f, .72f },
+    { "LMG-02 GOLIATH", 120, 240, 480, 36, 560, true, deg2rad(3.20f), deg2rad(.32f), 6.50f, 1.70f, 330, 56, 0, 1, 1, 50, 190, .70f, 2.0f, .72f },
+    { "LMG-03 DRUMLINE", 75, 225, 450, 29, 820, true, deg2rad(2.90f), deg2rad(.33f), 4.80f, 1.20f, 240, 61, 0, 1, 1, 35, 135, .65f, 2.0f, .72f },
+    { "LMG-04 FORGE", 100, 200, 400, 35, 650, true, deg2rad(2.85f), deg2rad(.28f), 5.80f, 1.55f, 310, 57, 0, 1, 1, 50, 180, .69f, 2.0f, .72f },
+    { "LMG-05 TEMPEST", 60, 180, 360, 30, 760, true, deg2rad(2.10f), deg2rad(.22f), 4.00f, 1.10f, 320, 60, 0, 1, 1, 45, 170, .67f, 2.0f, .72f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
