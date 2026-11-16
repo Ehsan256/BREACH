@@ -336,7 +336,7 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==42;
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==43;
         for(int version=1;version<NET_PROTO;version++) {
             snprintf(hello,sizeof hello,"HELLO PLAYER %d",version);
             v=v&&!netHelloVersionOk(hello);
