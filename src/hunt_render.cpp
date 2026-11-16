@@ -132,7 +132,7 @@ void Game::huntHud(){
         const float alpha=clampf(hunt.clock/.35f,0,1)*clampf((4.8f-hunt.clock)/.7f,0,1),y=height*.32f;
         hud.rect(cx-280*u,y-12*u,560*u,81*u,{.01f,.025f,.035f,.85f*alpha});
         Vec4 color=hunter?orange:mint;color.w=alpha;hud.centered(fontSmall,cx,y,.66f*u,color,hunter?"YOU ARE THE HUNTER":"YOU ARE BEING HUNTED");
-        hud.centered(fontSmall,cx,y+35*u,.30f*u,{.85f,.91f,.94f,alpha},hunter?"THREE AREA SCANS / WATCH FOR MOVING OBJECTS":"X DISGUISE / WORK TOGETHER / KILL THE HUNTER OR EXTRACT");
+        hud.centered(fontSmall,cx,y+35*u,.30f*u,{.85f,.91f,.94f,alpha},hunter?"SIX AREA SCANS / WATCH FOR MOVING OBJECTS":"X DISGUISE / WORK TOGETHER / KILL THE HUNTER OR EXTRACT");
     }
     float y=91*u;
     if(!hunter){
@@ -191,7 +191,7 @@ void Game::huntHud(){
     // Survivor recon keeps its existing authorized observations. Hunter scans
     // intentionally have no world marker, bearing, target name or distance readout.
     if(!hunter){int contactCount=0;for(const auto& c:hunt.contacts)if(c.until>hunt.clock&&contactCount++<4){Vec3 d=c.pos-player.pos;snprintf(text,sizeof text,"%s  ~%dm  /  +/- %dm  %.0fs",bearing(d),(int)(length(d)/5)*5,(int)c.radius,c.until-hunt.clock);hud.text(fontSmall,30*u,y,.31f*u,orange,text);y+=20*u;}}
-    if(hunt.phase==HUNT_PREPARATION){hud.centered(fontSmall,cx,88*u,.36f*u,white,hunter?"CONTAINMENT LOCKED / THREE AREA SCANS":"SCAVENGE / F1-F6 SELECT CLASS / ONE REVIVE");}
+    if(hunt.phase==HUNT_PREPARATION){hud.centered(fontSmall,cx,88*u,.36f*u,white,hunter?"CONTAINMENT LOCKED / SIX AREA SCANS":"SCAVENGE / F1-F6 SELECT CLASS / ONE REVIVE");}
     if(hunt.phase==HUNT_PREPARATION&&!hunter)hud.centered(fontSmall,cx,109*u,.27f*u,muted,huntPlayerDisguised(hunt,id)?"X RETURN TO HUMAN BEFORE CHANGING CLASS":me->classLocked?"CLASS LOCKED FOR THIS ROUND":"F1 SCOUT  F2 ENGINEER  F3 MEDIC  F4 TECHNICIAN  F5 ASSAULT  F6 RECON");
     if(hunt.phase==HUNT_EXTRACTION){
         Vec3 d=hunt.extractionPoint-player.pos;
@@ -242,6 +242,6 @@ void Game::huntHud(){
         hud.centered(fontSmall,cx,height*.55f,.32f*u,{.72f,.89f,1,alpha},message);
     }
     if(!hunter&&me->status==HUNT_ALIVE&&!huntPlayerDisguised(hunt,id)){
-        const auto& fs=huntFixtures(mapIndex);for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||length(f.pos-player.pos)>2.65f||f.kind==HD_LAMP)continue;Vec3 delta=f.pos+Vec3(0,f.size.y*.5f,0)-cameraPos();if(dot(normalize(delta),cameraForward(false))<.5f)continue;snprintf(text,sizeof text,"%s / %s",f.kind==HD_GLASS||f.kind==HD_POWDER?"SHOOT":"E",f.label);hud.centered(fontSmall,cx,height*.61f,.34f*u,white,text);break;}
+        const auto& fs=huntFixtures(mapIndex);for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||length(f.pos-player.pos)>2.65f||f.kind==HD_LAMP||f.kind>=HD_CRATE)continue;Vec3 delta=f.pos+Vec3(0,f.size.y*.5f,0)-cameraPos();if(dot(normalize(delta),cameraForward(false))<.5f)continue;snprintf(text,sizeof text,"%s / %s",f.kind==HD_GLASS||f.kind==HD_POWDER?"SHOOT":"E",f.label);hud.centered(fontSmall,cx,height*.61f,.34f*u,white,text);break;}
     }
 }

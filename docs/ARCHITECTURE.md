@@ -93,7 +93,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 24 | Wooden Palace and Castel | PV adds two flag carrier IDs; PH adds accepted impact strength and headshot flag; WR/WS/WX carry authenticated hazard shots, host snapshots and deduplicated detonations |
 | 30 | Evolution remix | Evolution PV snapshots append the shared shuffled-ladder seed and bounded combo, comeback and reward state; healing uses existing host-owned PH vitals |
 | 33 | Zombie squad and trials | Bot snapshots include companion identity; match snapshots carry optional wave trial position, progress, time and reward generation. |
-| 34 | Squad support and transport recovery (current) | Authenticated resume credentials, reserved damageable bodies, squad/team support extension messages and frozen adaptive wave snapshots. Named reliable controls are distinct from nested envelopes. All LAN peers must use the same protocol. |
+| 34 | Squad support and transport recovery | Authenticated resume credentials, reserved damageable bodies, squad/team support extension messages and frozen adaptive wave snapshots. Named reliable controls are distinct from nested envelopes. All LAN peers must use the same protocol. |
+| 40 | Hunt disguise variety (current) | Appended map-prop IDs, 32 authored fixture states per Hunt map and six match-owned Hunter scans. Older builds reject these expanded enums and limits, so every peer must update. |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 
