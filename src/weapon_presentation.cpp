@@ -56,6 +56,16 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
         if(action&&weapon==W_COACH)d={0,.53f,.17f};
     }
     if(action&&weapon==9)d={1,.22f,.85f};
+    if(isArsenalWeapon(weapon)) {
+        static const Def arsenal[5][3]={
+            {{12,.48f,.60f},{2,.78f,0},{3,.88f,0}},
+            {{5,.42f,.66f},{2,.80f,0},{3,.88f,0}},
+            {{12,.58f,.54f},{2,.85f,0},{3,.90f,0}},
+            {{0,.52f,.55f},{2,.85f,0},{3,.88f,0}},
+            {{5,.36f,.65f},{2,.74f,0},{3,.86f,0}}
+        };
+        d=arsenal[weapon-PRE_ARSENAL_WEAPON_COUNT][slot];
+    }
     if(!built[d.kind]) {
         const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();
         LARGE_INTEGER start{},end{},frequency{};

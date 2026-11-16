@@ -50,7 +50,7 @@ int runReconnectTests(Game&) {
     host.setTestImpairment(0,0);client.net.setTestImpairment(0,0);
     SOCKET stranger=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);u_long nonblocking=1;ioctlsocket(stranger,FIONBIO,&nonblocking);
     auto forged=[&](const std::string& key){
-        const auto line="HELLO RECONNECT_PLAYER "+std::to_string(NET_PROTO)+" -1 - "+key;
+        const auto line="HELLO RECONNECT_PLAYER "+std::to_string(NET_PROTO)+" -1 - "+key+netRosterTag();
         sendto(stranger,line.c_str(),static_cast<int>(line.size()),0,reinterpret_cast<sockaddr*>(&address),sizeof(address));
         pump(120,3);
         char response[128]={};int got=recv(stranger,response,sizeof(response)-1,0);

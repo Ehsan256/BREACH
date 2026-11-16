@@ -7,7 +7,11 @@ static const int MODERN_WEAPON_COUNT = STANDARD_WEAPON_COUNT + SIGNATURE_COUNT;
 static const int WW2_WEAPON_COUNT = 6;
 static const int RPG_WEAPON_COUNT = 1;   // the RPG-7 launcher is appended after the WWII arsenals so every saved / wired weapon id stays valid
 static const int EVOLUTION_EXTRA_COUNT = 6;
-static const int WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
+static const int PRE_ARSENAL_WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
+static const int ARSENAL_WEAPON_COUNT = 5; // Only fully authored batches receive gameplay IDs.
+static const int WEAPON_COUNT = PRE_ARSENAL_WEAPON_COUNT + ARSENAL_WEAPON_COUNT;
+enum ArsenalWeapon { W_ARSENAL_AR_01=PRE_ARSENAL_WEAPON_COUNT,W_ARSENAL_AR_02,W_ARSENAL_AR_03,W_ARSENAL_AR_04,W_ARSENAL_AR_05 };
+inline bool isArsenalWeapon(int w){return w>=PRE_ARSENAL_WEAPON_COUNT&&w<WEAPON_COUNT;}
 enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_M1911, W_KAR98, W_MP40, W_P38 };
 enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
 // Appended IDs preserve every existing save, attachment and network weapon ID.
@@ -20,7 +24,7 @@ enum SignatureWeapon { W_SPECTRE = 10, W_BASTION, W_THUNDER, W_SANDSTORM };
 inline int signatureWeapon(int skin) { return STANDARD_WEAPON_COUNT + (skin >= 0 && skin < SIGNATURE_COUNT ? skin : 0); }
 inline bool isSignatureWeapon(int w) { return w >= STANDARD_WEAPON_COUNT && w < MODERN_WEAPON_COUNT; }
 inline bool operatorCanUseWeapon(int w, int skin) {
-    return w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
+    return isArsenalWeapon(w) || w == W_RPG || (w >= 0 && w < MODERN_WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT || w == signatureWeapon(skin)));
 }
 inline int nextOperatorWeapon(int w, int dir, int skin) {
     for (int n = 0; n < WEAPON_COUNT; ++n) {

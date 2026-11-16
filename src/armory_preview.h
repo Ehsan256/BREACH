@@ -1,6 +1,7 @@
 #pragma once
 #include "armory.h"
 #include "render.h"
+#include <map>
 
 class Game;
 struct WeaponState;
@@ -23,6 +24,7 @@ struct ArmoryGeometry {
     // Exact base geometry partitioned at the stock/barrel joints, plus removable baked optic.
     Mesh body[3], stock[3], barrel[3], optic[3];
     Mesh actionBody, actionBarrel;
+    Mesh magazineFull,actionFull;
     ArmoryBounds bounds, magazine;
     bool built = false;
 };
@@ -35,6 +37,7 @@ struct ArmoryPreview {
     bool valid = false;
     unsigned renders = 0;
     ArmoryGeometry geometry[armory::WEAPON_CAP];
+    std::map<std::pair<int,int>,ArmoryGeometry> arsenalLods;
     Mesh barrelSleeve, compensator, cheekRest, charms[8];
     bool accessoriesBuilt = false;
     void destroy(); // Call before destroying the owning Game's GL context.
@@ -43,4 +46,5 @@ struct ArmoryPreview {
 // Explicit configuration and pose: no player camera, progression or live ammunition mutation.
 GLuint armoryPreviewTexture(Game&, const armory::WeaponConfig&, float yaw, float pitch, float zoom, int width, int height);
 void drawArmoryWeaponPart(Game&, Shader&, const Mat4& model, const armory::WeaponConfig&, int slot, bool scene = false);
+void prepareArsenalWorldLods(Game&);
 int runArmoryPreviewTests(Game&);

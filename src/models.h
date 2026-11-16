@@ -58,6 +58,7 @@ void buildFacePatch(MeshBuilder& b, float u0, float v0, float u1, float v1);
 
 // Viewmodel pieces. b[] has VMM_COUNT builders (METAL, TAN, BLACK, GLOVE, SLEEVE).
 void buildWeaponModel(int which, MeshBuilder* b);
+void buildRailOpticModel(MeshBuilder& mesh,bool magnified,int lod=0);
 void buildSignatureWeapon(int weapon, MeshBuilder* b);
 void buildSignatureMagazine(MeshBuilder& b, int weapon);
 void buildSignatureAction(MeshBuilder& b, int weapon);

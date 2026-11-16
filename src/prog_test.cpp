@@ -336,6 +336,26 @@ int runProgTests() {
         }
     }
 #endif
+    {
+        Profile original;original.inventory.weapons.fill(false);original.inventory.weapons[0]=true;original.wxp[0]=1234;
+        std::string current=serialize(original);Profile same;
+        bool explicitOwnership=parse(current,same)&&same.inventory.weapons[0];
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)explicitOwnership&=!same.inventory.weapons[w];
+        chk(explicitOwnership,"current roster saves preserve explicit weapon ownership choices");
+        auto seal=[](std::string body){
+            auto crc=body.rfind("crc ");if(crc!=std::string::npos)body.resize(crc);
+            unsigned hash=2166136261u;for(unsigned char c:body){hash^=c;hash*=16777619u;}
+            char suffix[32];snprintf(suffix,sizeof(suffix),"crc %08x\n",hash);return body+suffix;
+        };
+        std::string legacy=current;legacy.replace(0,legacy.find('\n')+1,"BREACHPROF 3\n");
+        auto roster=legacy.find("roster ");bool hadRoster=roster!=std::string::npos;
+        if(hadRoster)legacy.erase(roster,legacy.find('\n',roster)-roster+1);
+        Profile migrated;bool migratedOk=hadRoster&&parse(seal(legacy),migrated)&&migrated.wxp[0]==1234&&migrated.inventory.weapons[0];
+        for(int w=1;w<PRE_ARSENAL_WEAPON_COUNT;w++)migratedOk&=!migrated.inventory.weapons[w];
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)migratedOk&=migrated.inventory.weapons[w];
+        chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
+        Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
+    }
     logLine("[progtest] %d passed, %d failed", s_pass, s_fail);
     return s_fail;
 }

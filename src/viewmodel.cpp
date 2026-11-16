@@ -3,6 +3,8 @@
 // muzzle / ejection port transforms, dropped magazines and the viewmodel draw call.
 #include "game.h"
 #include "models.h"
+#include "arsenal_model.h"
+#include "models_arsenal.h"
 #include "weapon_logic.h"
 #include "viewhand.h"
 #include "weapon_handling.h"
@@ -593,6 +595,10 @@ ArmorySockets armoryWeaponSockets(int w) {
         const Vec3 rails[]={{0,.068f,-.44f},{0,.09f,-.40f},{0,.071f,-.45f},{0,.035f,-.53f},{0,.042f,-.45f},{0,.058f,-.24f}};
         s.optic=rails[w-W_KESTREL];
     }
+    if(isArsenalWeapon(w)) {
+        const auto& d=arsenalRifleGeometry(arsenalWeaponSpec(w));s.optic=d.opticRail;s.stockZ=d.stockJoint;s.barrelZ=d.barrelJoint;
+        s.charm={-.05f,.01f,d.primaryGrip.z-.025f};return s;
+    }
     s.stockZ=w==7?-.19f:isSignatureWeapon(w)?-.38f:-.30f;
     s.barrelZ=g.muzzle.z+(w==1||w==9?.10f:w==7?.17f:.28f);
     s.charm={isSignatureWeapon(w)?-.061f:-.046f,-.012f,(w==1||w==9)?-.26f:w==7?-.36f:-.53f};
@@ -926,6 +932,9 @@ void Game::updateViewmodel(float dtIn) {
     if(optic&&optic->optic!=weaponStockOptic(wi)) {
         ArmorySockets sockets=armoryWeaponSockets(wi);
         tune.ads.y=-(optic->optic==OPT_IRON?sockets.optic.y:sockets.optic.y+.044f)*tune.scale;
+        if(isArsenalWeapon(wi)&&optic->optic==OPT_IRON) {
+            const auto& d=arsenalRifleGeometry(arsenalWeaponSpec(wi));tune.ads.y=-d.ironHeight*tune.scale;tune.ads.z=-.25f-d.ironRearZ*tune.scale;
+        }
     }
     {   // MW4_VMTUNE="dx,dy,dz,scaleMul": global hip-pose experiment for composing the framing (screenshots only)
         static float tv[4] = {0, 0, 0, 1}; static bool tin = false;
@@ -2091,15 +2100,7 @@ void Game::buildAttachmentMeshes() {
     vm.attBuilt = true;
     const Vec3 dark(.16f,.18f,.20f), metal(.32f,.35f,.38f);
     for(int optic=0;optic<2;optic++) {
-        MeshBuilder b,housing;
-        b.addRoundedBox({0,.010f,0},{.036f,.020f,optic?.10f:.065f},.004f,dark,3);
-        const float r=optic?.030f:.025f,z0=optic?-.083f:-.040f,z1=optic?.060f:.032f;
-        // Open annular housing: the centre stays genuinely transparent through ADS.
-        housing.addLathe({{r,z0},{r,z1},{r-.005f,z1},{r-.005f,z0},{r,z0}},32,dark,Vec3(),false,.10f);
-        for(auto v:housing.vertices){v.pos={v.pos.x,.044f-v.pos.z,v.pos.y};v.normal={v.normal.x,-v.normal.z,v.normal.y};b.vertices.push_back(v);}
-        uint32_t base=(uint32_t)b.vertices.size()-(uint32_t)housing.vertices.size();
-        for(auto index:housing.indices)b.indices.push_back(base+index);
-        b.addRoundedBox({r+.006f,.044f,-.008f},{.016f,.019f,.024f},.004f,metal,3);
+        MeshBuilder b;buildRailOpticModel(b,optic!=0);
         vm.attOptic[optic]=b.build();
     }
     {   // Folding rear iron, used when a baked optical sight is removed.

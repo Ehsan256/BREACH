@@ -67,7 +67,7 @@ long attXpNeeded(int k, int v) {
     if (k == ATT_OPTIC) { if (v == OPT_REDDOT) return 400; if (v == OPT_ACOG) return 1000; if (v == OPT_SCOPE) return 1800; }
     return 0;
 }
-static bool wOk(int w) { return w >= 0 && w < WPN_MAX && w < MODERN_WEAPON_COUNT; }
+static bool wOk(int w) { return w >= 0 && w < WPN_MAX && (w < MODERN_WEAPON_COUNT||isArsenalWeapon(w)); }
 bool attUnlocked(const Profile& p, int w, int k, int v) {
     if (!wOk(w)) return false;
     if (k == ATT_OPTIC && (v < 0 || v == weaponStockOptic(w) || v == OPT_IRON)) return true;
@@ -291,6 +291,7 @@ std::string serialize(const Profile& p) {
     std::string o;
     char b[256];
     snprintf(b, sizeof b, "BREACHPROF %d\n", VERSION); o += b;
+    o += "roster "+std::to_string(WEAPON_COUNT)+"\n";
     snprintf(b, sizeof b, "xp %ld\nstats %d %d %d %d %d %d %d %ld\n", p.xp, p.kills, p.headshots, p.deaths, p.waves, p.objectives, p.matches, p.wins, p.playSec); o += b;
     snprintf(b, sizeof b, "cosm %d %d %d %d\n", p.charm, p.emblem, p.title, p.activeClass); o += b;
     snprintf(b, sizeof b, "gk %d %d %d\n", p.arsenalGadgets[0], p.arsenalGadgets[1], p.arsenalGadgets[2]); o += b;
@@ -349,6 +350,7 @@ bool parse(const std::string& text, Profile& out) {
     int fields = 0, names = 0, classes = 0;
     unsigned wxSeen = 0;
     bool hasArmory = false, hasOwned = false, hasGadgets = false, hasWeaponKeys = false;
+    bool hasRoster=false;int savedRoster=PRE_ARSENAL_WEAPON_COUNT;
     std::array<int, armory::MAX_LOADOUTS> loadFields{};
     size_t pos = first + 1;
     while (pos < cp) {
@@ -359,7 +361,10 @@ bool parse(const std::string& text, Profile& out) {
         std::istringstream in(ln);
         if (!(in >> key)) return false;
         auto once = [&](int bit) { if (fields & bit) return false; fields |= bit; return true; };
-        if (key == "xp") { if (!once(1) || !(in >> p.xp)) return false; }
+        if(ver>=4&&key=="roster") {
+            if(hasRoster||!(in>>savedRoster)||savedRoster<PRE_ARSENAL_WEAPON_COUNT||savedRoster>WEAPON_COUNT)return false;hasRoster=true;
+        }
+        else if (key == "xp") { if (!once(1) || !(in >> p.xp)) return false; }
         else if (key == "stats") { if (!once(2) || !(in >> p.kills >> p.headshots >> p.deaths >> p.waves >> p.objectives >> p.matches >> p.wins >> p.playSec)) return false; }
         else if (key == "cosm") { if (!once(4) || !(in >> p.charm >> p.emblem >> p.title >> p.activeClass)) return false; }
         else if (ver >= 3 && key == "gk") {
@@ -448,6 +453,7 @@ bool parse(const std::string& text, Profile& out) {
         if (in >> extra) return false;
     }
     if (fields != 63 || names != 31 || classes != 31) return false;
+    if(ver>=4&&!hasRoster)return false;
     if (ver >= 2) {
         if (!hasArmory || !hasOwned) return false;
         if(ver >= 3 && !hasGadgets) return false;
@@ -456,6 +462,7 @@ bool parse(const std::string& text, Profile& out) {
             if(ver == 2) { auto& l=p.inventory.loadouts[n]; l.gadgets={{l.grenade,GT_FRAG,GT_FLASH}};armory::normalizeGadgets(l.gadgets); }
         }
     } else armory::migrateLegacy(p);
+    for(int w=savedRoster;w<WEAPON_COUNT;w++)p.inventory.weapons[w]=true;
     sanitize(p);
     out = p;
     return true;

@@ -666,7 +666,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: standard and signature weapons present", MODERN_WEAPON_COUNT == 14 && WEAPON_COUNT == 27 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and first five arsenal rifles present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 32 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1747,6 +1747,41 @@ int Game::runReloadTests() {
         UpgLevels lv, decoded; lv.lvl[W_SPECTRE]=2; lv.lvl[W_SANDSTORM]=5; int pid=0;
         report("signature: extended upgrade table round-trips all new slots",upgDecodeLevels(upgEncodeLevels(3,lv).c_str(),pid,decoded) && pid==3 && decoded.lvl[W_SPECTRE]==2 && decoded.lvl[W_SANDSTORM]==5);
         g_set.skin=savedSkin; nextEnemyNetId=savedEnemyNetId;
+    }
+    {
+        const UpgLevels savedLevels=g_upgLocal;
+        for(int wi=PRE_ARSENAL_WEAPON_COUNT;wi<WEAPON_COUNT;wi++) {
+            g_upgLocal.lvl[wi]=0;
+            bool finite=true;
+            for(int mode=0;mode<5;mode++) {
+                resetAll();selectWeapon(wi);W(wi).owned=true;W(wi).armoryConfigured=false;
+                setAmmo(wi,mode==3?0:WEAPONS[wi].magSize/2,120);tick(20);
+                if(mode==1)mouseDown[1]=true;
+                if(mode==2||mode==3)press('R');
+                if(mode==4){player.sprinting=true;player.vel={0,0,-7.9f};}
+                for(int frame=0;frame<400;frame++) {
+                    tick();
+                    for(int k=0;k<16;k++)finite&=std::isfinite(vm.model.m[k])&&std::isfinite(vm.handM.m[k])&&std::isfinite(vm.magM.m[k]);
+                }
+            }
+            report("arsenal: finite idle ADS tactical/empty reload and sprint poses",finite,"weapon %d",wi);
+            for(bool empty:{false,true}) {
+                resetAll();selectWeapon(wi);W(wi).owned=true;W(wi).armoryConfigured=false;
+                setAmmo(wi,empty?0:WEAPONS[wi].magSize/2,120);tick(30);int before=total(wi);
+                Run result=fullReload(wi,DT);
+                report("arsenal: reload commits once and conserves ammunition",!W(wi).reloading&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before&&result.changes==1,
+                       "weapon %d empty %d changes %d",wi,empty?1:0,result.changes);
+            }
+            resetAll();selectWeapon(wi);W(wi).owned=true;W(wi).armoryConfigured=false;
+            colliders.clear();buildCollisionGrid();enemies.clear();player.pos={0,0,0};player.yaw=player.pitch=0;
+            setAmmo(wi,WEAPONS[wi].magSize,120);tick(60);mouseDown[1]=true;tick(90);
+            Enemy target=makeZombie(ZK_SHAMBLER,{0,0,-3});target.passive=true;target.health=target.maxHealth=100000;enemies.push_back(target);
+            int rounds=W(wi).mag;tryFire();float damage=100000-enemies[0].health;
+            report("arsenal: live shot damages a target and spends one round",damage>=WEAPONS[wi].damage*.7f&&W(wi).mag==rounds-1,"weapon %d damage %d",wi,int(damage));
+        }
+        UpgLevels levels,decoded;levels.lvl[W_ARSENAL_AR_05]=5;int playerId=0;
+        report("arsenal: last-slot upgrades survive wire serialization",upgDecodeLevels(upgEncodeLevels(3,levels).c_str(),playerId,decoded)&&playerId==3&&decoded.lvl[W_ARSENAL_AR_05]==5);
+        g_upgLocal=savedLevels;
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

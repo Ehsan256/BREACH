@@ -1,6 +1,8 @@
 #include "armory_preview.h"
 #include "game.h"
 #include "models.h"
+#include "models_arsenal.h"
+#include "arsenal_model.h"
 #include "weapon_presentation.h"
 #include "game_shaders.h"
 #include <algorithm>
@@ -110,15 +112,26 @@ void corners(ArmoryBounds& b,const ArmoryBounds& source,const Mat4& m) {
     if(!source.valid())return;
     for(int i=0;i<8;i++)b.add(m.transformPoint({i&1?source.hi.x:source.lo.x,i&2?source.hi.y:source.lo.y,i&4?source.hi.z:source.lo.z}));
 }
-void buildGeometry(ArmoryGeometry& g,int w) {
+void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     if(g.built)return;
-    auto sockets=armoryWeaponSockets(w);MeshBuilder base[VMM_COUNT];buildWeaponModel(w,base);
+    auto sockets=armoryWeaponSockets(w);MeshBuilder base[VMM_COUNT];
+    if(isArsenalWeapon(w))buildArsenalWeapon(w,base,lod);else buildWeaponModel(w,base);
     for(int k=0;k<3;k++) {
-        MeshBuilder parts[4];partition(w,base[k],sockets,parts);
+        MeshBuilder parts[4];
+        if(isArsenalWeapon(w)) {
+            for(const auto& source:arsenalRifleModel(arsenalWeaponSpec(w),lod).parts)if(source.material==k&&source.name!="Magazine"&&source.name!="Action") {
+                MeshBuilder mesh;appendArsenalPart(mesh,source);
+                if(source.name=="Optic")appendArsenalPart(parts[3],source);
+                else partition(w,mesh,sockets,parts);
+            }
+        } else partition(w,base[k],sockets,parts);
         g.body[k]=parts[0].build();g.stock[k]=parts[1].build();g.barrel[k]=parts[2].build();g.optic[k]=parts[3].build();
         addBounds(g.bounds,base[k]);
     }
-    MeshBuilder mag,action;buildViewMagazine(mag,w);buildViewMag(action,w);
+    MeshBuilder mag,action;
+    if(isArsenalWeapon(w)){buildArsenalMagazine(mag,w,lod);buildArsenalAction(action,w,lod);}
+    else {buildViewMagazine(mag,w);buildViewMag(action,w);}
+    if(lod>0){g.magazineFull=mag.build();g.actionFull=action.build();}
     addBounds(g.magazine,mag);
     WorldWeaponPose p=worldWeaponPose(w,WeaponPresentation{});
     // Gun-space assembly bounds include moving parts in their complete resting pose.
@@ -195,7 +208,9 @@ Vec3 armoryMuzzle(const armory::WeaponConfig& input) {
 void ArmoryPreview::destroy() {
     if(fbo)glDeleteFramebuffers(1,&fbo);if(color)glDeleteTextures(1,&color);if(depth)glDeleteTextures(1,&depth);
     fbo=color=depth=0;width=height=0;valid=false;
-    for(auto& g:geometry){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g=ArmoryGeometry();}
+    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.magazineFull.destroy();g.actionFull.destroy();g=ArmoryGeometry();};
+    for(auto& g:geometry)release(g);
+    for(auto& item:arsenalLods)release(item.second);arsenalLods.clear();
     barrelSleeve.destroy();compensator.destroy();cheekRest.destroy();for(auto& c:charms)c.destroy();accessoriesBuilt=false;
     shader.destroy();
 }
@@ -208,33 +223,40 @@ armory::WeaponConfig armoryAppearance(const WeaponState& state,int w) {
 }
 
 struct ArmoryPreviewAccess {
+    static void prepareArsenal(Game& game) {
+        if(!glGenVertexArrays)return;
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)for(int lod=1;lod<3;lod++)buildGeometry(game.armoryPreview.arsenalLods[{w,lod}],w,lod);
+    }
     static void draw(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& input,int slot,bool scene) {
         armory::WeaponConfig c=input;armory::normalize(c);
         const int w=c.weapon;if(w<0||w>=WEAPON_COUNT||slot<0||slot>5)return;
         if(!game.vm.extrasBuilt)game.buildViewmodelExtras();
-        auto& preview=game.armoryPreview;auto& geo=preview.geometry[w];
-        bool reshaped=replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
-        if(reshaped)buildGeometry(geo,w);
+        int lod=0;if(scene&&isArsenalWeapon(w)) {
+            float distance=length(Vec3(model.m[12],model.m[13],model.m[14])-game.sceneFrame.camPos);lod=distance>30?2:distance>12?1:0;
+        }
+        auto& preview=game.armoryPreview;auto& geo=lod?preview.arsenalLods[{w,lod}]:preview.geometry[w];
+        bool reshaped=lod>0||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
+        if(reshaped)buildGeometry(geo,w,lod);
         if(reshaped||c.charm>=0||c.attachments[armory::MUZZLE]==armory::COMPENSATOR)buildAccessories(preview);
         const auto sockets=armoryWeaponSockets(w);
         auto draw=[&](const Mesh& mesh,const Mat4& m){if(mesh.indexCount){shader.setMat4("uModel",m);mesh.draw();}};
-        auto m=gunMaterial(w,slot==3?2:slot>=4?0:slot,slot>=4);
+        auto m=gunMaterial(w,slot==3?(isArsenalWeapon(w)?0:2):slot>=4?0:slot,slot>=4);
         GLuint camo=!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
         material(shader,m,camo,scene);
         if(slot<3) {
             // Stock builds retain the exact engine mesh and its original draw count.
-            if(!replaceOptic(c)&&barrelScale(c)==1&&stockScale(c)==1)draw(game.vmGun[w][slot],model);
+            if(lod==0&&!replaceOptic(c)&&barrelScale(c)==1&&stockScale(c)==1)draw(game.vmGun[w][slot],model);
             else {
                 draw(geo.body[slot],model);
                 draw(geo.stock[slot],model*scaleAt({0,0,sockets.stockZ},{1,1,stockScale(c)}));
                 draw(geo.barrel[slot],model*barrelMatrix(c,sockets.barrelZ));
                 if(!replaceOptic(c))draw(geo.optic[slot],model);
             }
-        } else if(slot==3)draw(game.vmMag[w],model*magazineMatrix(c,geo.magazine));
+        } else if(slot==3)draw(lod?geo.magazineFull:game.vmMag[w],model*magazineMatrix(c,geo.magazine));
         else if(slot==4) {
             if(w==7)return; // MP7 extra is glass, never an opaque moving action.
             if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
-            else draw(game.vmExtra[w],model);
+            else draw(lod?geo.actionFull:game.vmExtra[w],model);
         } else if(w==W_BASTION)draw(game.vmBastionCover,model);
         if(slot==4&&w==2) {
             // Gatling accessories belong to the rotating barrel cluster, not its central axle.
@@ -252,7 +274,7 @@ struct ArmoryPreviewAccess {
         if(replaceOptic(c)) {
             int optic=armory::attachmentDef(c.attachments[armory::OPTIC])->optic;
             if(optic==OPT_REDDOT||optic==OPT_ACOG)draw(game.vm.attOptic[optic==OPT_REDDOT?0:1],model*Mat4::translation(sockets.optic));
-            else if(optic==OPT_IRON)draw(game.vm.attOptic[2],model*Mat4::translation(sockets.optic));
+            else if(optic==OPT_IRON&&!isArsenalWeapon(w))draw(game.vm.attOptic[2],model*Mat4::translation(sockets.optic));
         }
         Vec3 muzzle=barrelMatrix(c,sockets.barrelZ).transformPoint(sockets.muzzle);
         if(c.attachments[armory::MUZZLE]==armory::SUPPRESSOR)draw(game.vm.attSupp,model*Mat4::translation(muzzle));
@@ -334,6 +356,7 @@ GLuint armoryPreviewTexture(Game& game,const armory::WeaponConfig& c,float yaw,f
 void drawArmoryWeaponPart(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& c,int slot,bool scene) {
     ArmoryPreviewAccess::draw(game,shader,model,c,slot,scene);
 }
+void prepareArsenalWorldLods(Game& game){ArmoryPreviewAccess::prepareArsenal(game);}
 
 int runArmoryPreviewTests(Game& game) {
     int failures=0,checks=0,testWeapon=-1;
