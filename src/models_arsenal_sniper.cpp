@@ -102,7 +102,7 @@ ArsenalModel buildSniper(int n,int lod){
    arBlock(m,{0,0,0},{.058f,.015f,.105f},metal,.003f);
    // Longview's short box is recessed in the stock when seated. Keep the
    // visible floorplate restrained while giving the reload a real magazine.
-   if(n==1)arBlock(m,{0,.025f,0},{.045f,.050f,.085f},metal,.002f);
+   if(n==1||n==3)arBlock(m,{0,.025f,0},{.045f,.050f,.085f},metal,.002f);
   }
   else{
    const float tall=heavy?.25f:marksman?.21f:.19f;

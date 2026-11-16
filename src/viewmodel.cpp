@@ -170,7 +170,7 @@ Track buildTrack(int wi, bool empty) {
     auto add = [&](const KB& k) { T.push_back(k.k); };
     auto K = [&](int ph, float u) { return KB(ph, u, R); };
 
-    if(wi==W_ARSENAL_SR_01) {
+    if(isArsenalBoltAction(wi)) {
         // The support hand carries the stock while the firing hand opens
         // the bolt, then exchanges the short box while the bolt stays open.
         const auto& profile=reloadProfile(wi);
@@ -539,10 +539,10 @@ Pose evalShell(const ReloadState& r, int wi) {
         hp = lerp(from, foreEnd, e); hr = Vec3(afterRack ? 0.0f : -1.2f * (1.0f - e), 0, 0);
     }
     float kk = sm01(k);
-    p.v[GPX] = -0.05f * kk; p.v[GPY] = (arsenal?.045f:-.07f) * kk; p.v[GPZ] = (arsenal?-.18f:.04f) * kk;
+    p.v[GPX] = (wi==W_ARSENAL_SG_03?-.20f:-.05f) * kk; p.v[GPY] = (arsenal?.045f:-.07f) * kk; p.v[GPZ] = (wi==W_ARSENAL_SG_03?-.28f:arsenal?-.18f:.04f) * kk;
     // The bullpup port is on the right of the rear housing. A nearly axial
     // view shows only the butt pad; turn that side toward the loading hand.
-    p.v[GRX] = 0.12f * kk; p.v[GRY] = (wi==W_ARSENAL_SG_03?-.92f:arsenal?-.32f:-.12f) * kk; p.v[GRZ] = -0.42f * kk;
+    p.v[GRX] = 0.12f * kk; p.v[GRY] = (wi==W_ARSENAL_SG_03?-1.55f:arsenal?-.32f:-.12f) * kk; p.v[GRZ] = -0.42f * kk;
     p.v[HPX] = hp.x; p.v[HPY] = hp.y; p.v[HPZ] = hp.z;
     p.v[HRX] = hr.x; p.v[HRY] = hr.y; p.v[HRZ] = hr.z;
     p.v[B0] = pump;
@@ -589,7 +589,7 @@ HandPose leftFingerPose(int wi, const WeaponState& w, bool trackOn, float relax)
     float u = (r.t - reloadPhaseStart(r, r.phase)) / std::max(r.dur[r.phase], 1e-4f);
     u = clampf(u, 0.0f, 1.0f);
     const int mm = magMode(wi, w);
-    if(wi==W_ARSENAL_SR_01) {
+    if(isArsenalBoltAction(wi)) {
         if(r.phase==RP_CHARGE||r.phase==RP_RETURN||(r.phase==RP_MAG_OUT&&u<.42f))return base;
     }
     if(wi==W_KAR98) {
@@ -671,7 +671,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
         Mat4::rotationX(p.v[GRX])*Mat4::rotationY(p.v[GRY])*Mat4::rotationZ(p.v[GRZ])*Mat4::translation(-grip+Vec3(0,-.05f,0));
     out.right=out.gun.transformPoint(grip);out.left=out.gun.transformPoint({p.v[HPX],p.v[HPY],p.v[HPZ]});
     if(wi==W_FRONTIER)out.right=out.gun.transformPoint(handlingActionTransform(wi,0,0,p.v[B1],0).transformPoint(grip));
-    if(wi==W_ARSENAL_SR_01) {
+    if(isArsenalBoltAction(wi)) {
         bool handOnBolt=p.v[B0]>.02f||p.v[B1]>.02f;
         if(w.reloading){const auto& r=w.rl;const float u=(r.t-reloadPhaseStart(r,r.phase))/std::max(.001f,r.dur[r.phase]);
             handOnBolt=handOnBolt&&(r.phase==RP_CHARGE||(r.phase==RP_MAG_OUT&&u<.5f));}
@@ -1440,7 +1440,7 @@ void Game::updateViewmodel(float dtIn) {
             vm.handling.bolt=0;
         } else if (isBoltActionWeapon(wi)) {
             bool eng = vm.boltRot > 0.02f || vm.boltBack > 0.02f;
-            if(wi==W_ARSENAL_SR_01&&trackOn) {
+            if(isArsenalBoltAction(wi)&&trackOn) {
                 const auto& r=w.rl;const float u=(r.t-reloadPhaseStart(r,r.phase))/std::max(.001f,r.dur[r.phase]);
                 eng=eng&&(r.phase==RP_CHARGE||(r.phase==RP_MAG_OUT&&u<.5f));
             }

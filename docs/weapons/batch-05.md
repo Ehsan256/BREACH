@@ -49,6 +49,11 @@ Three additional Riptide reload images record a subsequent turn of the rear
 housing. Its bulky butt still limits loading-port visibility; further pose
 polish remains open. Separate source hashes identify both binaries.
 
+The later `port2/` views, produced alongside batch 06, turn the rear side fully
+toward the camera and move the gun across the chest. They improve receiver
+visibility; the loading hand still needs its pouch contact moved to the visible
+side. The earlier candidates remain diagnostic evidence.
+
 The corrected support contacts use the rear portion of Undertow's long pump
 and Longview's broad fore-end, without changing anatomy, sight alignment or
 reach limits. The candidate passes 411 weapon checks, 351 hand checks,

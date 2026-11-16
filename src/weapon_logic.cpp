@@ -150,7 +150,7 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
-    if(wi==W_ARSENAL_SR_01)return PROF_BOLT_BOX;
+    if(isArsenalBoltAction(wi))return PROF_BOLT_BOX;
     if(wi==W_ARSENAL_SG_03)return PROF_TUBE_AUTO;
     if(wi==W_ARSENAL_SG_04)return PROF_M4;
     if(isArsenalSmg(wi))return PROF_MP7;
@@ -323,7 +323,7 @@ int weaponNextOptic(int w, int cur) {
 }
 
 bool weaponCanSuppress(int w) { return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
-bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04)) || w == 0 || w == 7 || w == 8 || w == 5; }
+bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04||w==W_ARSENAL_SR_05)) || w == 0 || w == 7 || w == 8 || w == 5; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
     int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;
@@ -517,7 +517,7 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 }
 
 EjectProfile weaponEjectProfile(int w) {
-    if(w==W_ARSENAL_SR_01)return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
+    if(isArsenalBoltAction(w))return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
     if(isPumpWeapon(w))return {EJ_ON_PUMP,2.6f,2.f,-.2f,7.f};
     if(isArsenalShotgun(w))return {EJ_ON_FIRE,2.6f,2.f,-.2f,7.f};
     if(isArsenalWeapon(w))return isArsenalSmg(w)?EjectProfile{EJ_ON_FIRE,2.4f,1.4f,.5f,14.f}:EjectProfile{EJ_ON_FIRE,3.f,1.8f,0,9.f};

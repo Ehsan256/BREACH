@@ -357,24 +357,30 @@ int runProgTests() {
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
         Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
         if(WEAPON_COUNT>37) {
+            auto versionEight=current;versionEight.replace(0,versionEight.find('\n')+1,"BREACHPROF 8\n");
+            auto atEight=versionEight.find("roster ");versionEight.replace(atEight,versionEight.find('\n',atEight)-atEight,"roster 52");
+            Profile batchSix;bool kept=parse(seal(versionEight),batchSix)&&batchSix.wxp[0]==1234;
+            for(int w=0;w<52;w++)kept&=batchSix.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=52;w<WEAPON_COUNT;w++)kept&=batchSix.inventory.weapons[w];
+            chk(kept,"version 8 migration preserves prior ownership and grants the later precision rifles");
             auto versionSeven=current;versionSeven.replace(0,versionSeven.find('\n')+1,"BREACHPROF 7\n");
             auto atSeven=versionSeven.find("roster ");versionSeven.replace(atSeven,versionSeven.find('\n',atSeven)-atSeven,"roster 47");
             Profile batchFive;bool retained=parse(seal(versionSeven),batchFive)&&batchFive.wxp[0]==1234;
             for(int w=0;w<47;w++)retained&=batchFive.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=47;w<WEAPON_COUNT;w++)retained&=batchFive.inventory.weapons[w];
-            chk(retained,"version 7 migration preserves prior ownership and grants only the fifth batch");
+            chk(retained,"version 7 migration preserves prior ownership and grants subsequent additions");
             auto previous=current;previous.replace(0,previous.find('\n')+1,"BREACHPROF 6\n");
             auto previousRoster=previous.find("roster ");previous.replace(previousRoster,previous.find('\n',previousRoster)-previousRoster,"roster 42");
             Profile batchFour;bool preserved=parse(seal(previous),batchFour)&&batchFour.wxp[0]==1234;
             for(int w=0;w<42;w++)preserved&=batchFour.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=42;w<WEAPON_COUNT;w++)preserved&=batchFour.inventory.weapons[w];
-            chk(preserved,"version 6 migration preserves prior ownership and grants only the fourth batch");
+            chk(preserved,"version 6 migration preserves prior ownership and grants subsequent additions");
             auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 5\n");
             auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 37");
             Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
             for(int w=0;w<37;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=37;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
-            chk(ok,"version 5 migration preserves rifle ownership and grants only newer SMG IDs");
+            chk(ok,"version 5 migration preserves rifle ownership and grants subsequent additions");
         }
         if(WEAPON_COUNT>32) {
             auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 4\n");

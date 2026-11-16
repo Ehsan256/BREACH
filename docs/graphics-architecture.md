@@ -496,10 +496,10 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 52, profile version 8 and combined protocol 43. The
+Current source roster is 57, profile version 9 and combined protocol 43. The
 roster-count handshake rejects older staged builds even when protocol matches.
-Twenty-five additions are registered; twenty-five further authored models await
-integration. The fifth gameplay batch remains a candidate pending validation.
+Thirty additions are registered; twenty further authored models await
+integration. The sixth gameplay batch remains a candidate pending validation.
 
 Atlas shadow comparison uses explicit base-level `textureLod` in `shadowCascade`.
 Explicit lookup restores corrupt Desert output on the development driver,
