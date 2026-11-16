@@ -14,7 +14,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 36;     // Expanded Evolution arsenal and twenty-stage seeded races.
+    static const int NET_PROTO = 37;     // Append-only 50-weapon arsenal expansion; old rosters must not share live weapon IDs.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -39,6 +39,8 @@ bool netDecodeG(const char* line, int& dropId);
 std::string netEncodeE(const std::vector<NetProj>& v);
 bool netDecodeE(const char* line, std::vector<NetProj>& out);
 bool netHelloVersionOk(const char* helloLine);                         // "HELLO <name> <proto>" carries exactly NET_PROTO
+std::string netRosterTag();
+bool netRosterCompatible(const char* line); // Protocol 37 content count also separates intermediate production batches.
 
 // ---- J4: reliable channel (pure, no sockets). Wire: "R <seq> <base> <payload>" and the ack "K <cum> <mask>".
 // Sender: numbered messages stay queued until acked and are resent with a growing timeout. `base` is the oldest seq still queued, so a receiver

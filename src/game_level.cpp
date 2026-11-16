@@ -577,6 +577,7 @@ void Game::buildEnemyFaceAssets() {
 
 void Game::buildWeaponMeshes() {
     for (int i = 0; i < WEAPON_COUNT; i++) buildWeaponMesh(i);
+    prepareArsenalWorldLods(*this);
 }
 
 void Game::buildWeaponMesh(int which) {

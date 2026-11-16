@@ -1,6 +1,7 @@
 // Headless network tests (J1/J4/J9/J10/J12).   Breach.exe --nettest --mute   (results in mw4.log, exit code = failures)
 // Pure functions only: the reliable layer is driven through a simulated lossy / delayed / reordering link, NO sockets.
 #include "net.h"
+#include "weapon_roster.h"
 #include "revive.h"
 
 #include <algorithm>
@@ -335,7 +336,12 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==36;
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==37;
+        const std::string tagged=std::string(hello)+netRosterTag();
+        report("matching arsenal roster passes; missing, different and duplicate roster tags fail",
+               netRosterCompatible(tagged.c_str())&&!netRosterCompatible(hello)&&
+               !netRosterCompatible((std::string(hello)+" ARSENAL="+std::to_string(WEAPON_COUNT+1)).c_str())&&
+               !netRosterCompatible((tagged+netRosterTag()).c_str()),"");
         for(int version=1;version<NET_PROTO;version++) {
             snprintf(hello,sizeof hello,"HELLO PLAYER %d",version);
             v=v&&!netHelloVersionOk(hello);

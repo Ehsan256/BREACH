@@ -85,7 +85,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL" };
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -164,7 +164,12 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "ATLAS 7.62", 20, 60, 120, 46, 450, true, deg2rad(2.5f), deg2rad(.18f), 2.65f, 1.55f, 300, 56, 0, 1, 0, 65, 220, .78f, 2.0f, .80f },
     { "FRONTIER .45-70", 6, 24, 48, 88, 100, false, deg2rad(2.8f), deg2rad(.10f), 3.60f, 2.10f, 280, 55, 0, 1, 0, 75, 230, .78f, 2.2f, .85f },
     { "COACH 12", 2, 16, 32, 12, 150, false, deg2rad(7.5f), deg2rad(5.4f), 2.55f, 3.00f, 28, 62, 0, 10, 0, 6, 20, .10f, 1.4f, .80f },
-    { "MARSHAL .357", 6, 24, 48, 68, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f }
+    { "MARSHAL .357", 6, 24, 48, 68, 200, false, deg2rad(2.1f), deg2rad(.17f), 2.85f, 1.80f, 190, 62, 0, 1, 0, 30, 110, .75f, 2.0f, .80f },
+    { "AR-01 VANGUARD", 30, 120, 240, 30, 720, true, deg2rad(1.85f), deg2rad(.16f), 2.18f, 1.02f, 240, 58, 0, 1, 1, 35, 125, .66f, 2.0f, .72f },
+    { "AR-02 MORROW", 28, 112, 224, 28, 790, true, deg2rad(1.65f), deg2rad(.14f), 2.00f, .83f, 235, 60, 0, 1, 0, 30, 115, .64f, 2.0f, .72f },
+    { "AR-03 BASTION", 25, 100, 200, 36, 600, true, deg2rad(2.15f), deg2rad(.19f), 2.68f, 1.33f, 270, 57, 0, 1, 1, 45, 155, .72f, 2.0f, .75f },
+    { "AR-04 KESTREL", 30, 120, 240, 30, 760, true, deg2rad(1.90f), deg2rad(.17f), 2.58f, 1.08f, 235, 59, 0, 1, 1, 30, 120, .65f, 2.0f, .72f },
+    { "AR-05 SABLE", 32, 128, 256, 28, 810, true, deg2rad(1.80f), deg2rad(.15f), 2.22f, .92f, 240, 59, 0, 1, 1, 35, 125, .64f, 2.0f, .72f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----

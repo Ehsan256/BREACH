@@ -3,6 +3,7 @@
 #include "game.h"
 #include "models.h"
 #include "models_evolution.h"
+#include "models_arsenal.h"
 #include "models_prims.h"
 
 #include <cmath>
@@ -940,7 +941,21 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
     addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0, 1), armD, s, normalize(Vec3(0.34f, -0.80f, 0.48f)), 1.05f);
 }
 
+void buildRailOpticModel(MeshBuilder& b,bool magnified,int lod) {
+    const Vec3 dark(.16f,.18f,.20f),metal(.32f,.35f,.38f);MeshBuilder housing;
+    if(lod>=2)b.addBox({0,.010f,0},{.036f,.020f,magnified?.10f:.065f},dark);
+    else b.addRoundedBox({0,.010f,0},{.036f,.020f,magnified?.10f:.065f},.004f,dark,lod==0?3:2);
+    const float r=magnified?.030f:.025f,z0=magnified?-.083f:-.040f,z1=magnified?.060f:.032f;
+    housing.addLathe({{r,z0},{r,z1},{r-.005f,z1},{r-.005f,z0},{r,z0}},lod==0?32:lod==1?20:12,dark,Vec3(),false,.10f);
+    for(auto v:housing.vertices){v.pos={v.pos.x,.044f-v.pos.z,v.pos.y};v.normal={v.normal.x,-v.normal.z,v.normal.y};b.vertices.push_back(v);}
+    uint32_t base=uint32_t(b.vertices.size())-uint32_t(housing.vertices.size());
+    for(auto index:housing.indices)b.indices.push_back(base+index);
+    if(lod>=2)b.addBox({r+.006f,.044f,-.008f},{.016f,.019f,.024f},metal);
+    else b.addRoundedBox({r+.006f,.044f,-.008f},{.016f,.019f,.024f},.004f,metal,lod==0?3:2);
+}
+
 void buildWeaponModel(int which, MeshBuilder* b) {
+    if(isArsenalWeapon(which)){buildArsenalWeapon(which,b);return;}
     if (isEvolutionWeapon(which)) { buildEvolutionWeapon(which,b); return; }
     if (which == W_RPG) { buildRpg(b); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarWeapon(which,b); return; }
@@ -995,6 +1010,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
+    if(isArsenalWeapon(which)){buildArsenalAction(m,which);return;}
     if (isEvolutionWeapon(which)) { buildEvolutionAction(m,which); return; }
     if (which == W_RPG) { buildRpgRocket(m); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarAction(m,which); return; }
@@ -1038,6 +1054,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if(isArsenalWeapon(which)){buildArsenalMagazine(m,which);return;}
     if (isEvolutionWeapon(which)) { buildEvolutionMagazine(m,which); return; }
     if (which == W_RPG) return;
     if (isWorldWarWeapon(which)) { buildWorldWarMagazine(m,which); return; }
@@ -1075,7 +1092,8 @@ void buildViewMagazine(MeshBuilder& m, int which) {
 int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
     for (int i = 0; i < cw * ch * 4; i++) rgba[i] = 0;
     MeshBuilder mb[VMM_COUNT];
-    if(isEvolutionWeapon(weapon)) buildEvolutionComplete(weapon,mb);
+    if(isArsenalWeapon(weapon))buildArsenalComplete(weapon,mb);
+    else if(isEvolutionWeapon(weapon)) buildEvolutionComplete(weapon,mb);
     else if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
     if(weapon==W_RPG) buildRpgRocket(mb[VMM_METAL]);
     if(isWorldWarWeapon(weapon)) {

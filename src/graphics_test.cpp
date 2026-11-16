@@ -81,5 +81,6 @@ int runGraphicsTests() {
     extern int runWaterSurfaceTests();
     extern int runFrameConstantsTests();
     extern int runCascadedShadowTests();
-    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests()+runTerrainTests()+runMaterialArrayTests()+runWaterSurfaceTests()+runFrameConstantsTests()+runCascadedShadowTests();
+    extern int runArsenalModelTests();
+    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests()+runTerrainTests()+runMaterialArrayTests()+runWaterSurfaceTests()+runFrameConstantsTests()+runCascadedShadowTests()+runArsenalModelTests();
 }

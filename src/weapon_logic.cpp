@@ -271,10 +271,12 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
+    if(isArsenalWeapon(w))return w==W_ARSENAL_AR_02?OPT_IRON:OPT_REDDOT;
     switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 2: case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
 }
 
 int weaponOpticMask(int w) {
+    if(isArsenalWeapon(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG);
     if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 0: case 7: case 8: return (1 << OPT_IRON) | (1 << OPT_REDDOT) | (1 << OPT_ACOG);
@@ -300,8 +302,8 @@ int weaponNextOptic(int w, int cur) {
     return weaponStockOptic(w);
 }
 
-bool weaponCanSuppress(int w) { return w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
-bool weaponCanGrip(int w) { return w == 0 || w == 7 || w == 8 || w == 5; }
+bool weaponCanSuppress(int w) { return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
+bool weaponCanGrip(int w) { return isArsenalWeapon(w) || w == 0 || w == 7 || w == 8 || w == 5; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
     int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;

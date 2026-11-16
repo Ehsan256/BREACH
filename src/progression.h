@@ -13,10 +13,12 @@
 #include <string>
 #include <vector>
 #include "armory.h"
+#include "weapon_roster.h"
 
 namespace prog {
 
-static const int VERSION = 3;
+// Earlier production batches must reject future roster saves read-only.
+static const int VERSION = 3+(ARSENAL_WEAPON_COUNT+4)/5;
 static const int MAX_LEVEL = 55;
 static const int CLASS_SLOTS = 5;
 static const int WPN_MAX = 32;            // profile arrays are sized for this many weapons (includes operator signature slots)
