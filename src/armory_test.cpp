@@ -244,15 +244,22 @@ int runArmoryTests() {
     }
     {
         bool ok=true;
-        for(int w=W_ARSENAL_SMG_01;w<=W_ARSENAL_SMG_05;w++) {
+        for(int w=W_ARSENAL_SMG_01;w<=W_ARSENAL_SMG_08;w++) {
             const auto* meta=weaponMeta(w);
             ok&=meta&&meta->category==SMG&&compatible(w,OPTIC,RED_DOT)&&compatible(w,MAGAZINE,EXTENDED_MAG);
-            ok&=compatible(w,UNDERBARREL,FOREGRIP)==(w==W_ARSENAL_SMG_05);
-            ok&=weaponCanGrip(w)==(w==W_ARSENAL_SMG_05);
+            ok&=compatible(w,UNDERBARREL,FOREGRIP)==(w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07);
+            ok&=weaponCanGrip(w)==(w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07);
         }
-        check(ok,"five SMGs retain their category and only Rook accepts a foregrip");
+        check(ok,"eight SMGs retain their category; Rook and Badger accept foregrips");
         check(weaponStockOptic(W_ARSENAL_SMG_01)==OPT_IRON&&weaponStockOptic(W_ARSENAL_SMG_03)==OPT_IRON&&
             weaponStockOptic(W_ARSENAL_SMG_04)==OPT_REDDOT,"SMG stock optics match their authored sights");
+        bool pumps=true;
+        for(int w:{W_ARSENAL_SG_01,W_ARSENAL_SG_02}){
+            const auto* meta=weaponMeta(w);
+            pumps&=meta&&meta->category==SHOTGUN&&compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&
+                !compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!weaponCanGrip(w);
+        }
+        check(pumps,"tube shotguns retain their category and reject detachable magazines and pump-blocking foregrips");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

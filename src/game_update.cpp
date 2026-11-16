@@ -1315,7 +1315,7 @@ void Game::tryFire() {
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
     }
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
-    if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
+    if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
     else if (!matchApplied.infiniteAmmo) w.mag--;
@@ -1386,7 +1386,7 @@ void Game::tryFire() {
         case 7: shot(SND_SMG, 0.66f, 0.04f); break;                          // SMG (PPSh recordings, synth fallback)
         case 8: shot(SND_RIFLE, 0.80f, 0.04f, 0.86f); break;                  // AK: deeper crack
         case 9: shot(SND_PISTOL, 1.00f, 0.04f, 0.70f); break;                // hand cannon
-        default: shot(SND_RIFLE, 0.72f, 0.04f); break;
+        default: shot(weaponFireSound(curWeapon), isPumpWeapon(curWeapon)?.90f:.72f, 0.04f); break;
     }
 }
 

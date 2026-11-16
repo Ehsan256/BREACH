@@ -89,6 +89,17 @@ int runGraphicsTests() {
               "physical viewmodel shader assembles with world-space probe and BC5-normal contracts");
         check(source.find(brdf)!=std::string::npos&&weapon.find(brdf)!=std::string::npos,"world surfaces and viewmodels use the identical shared GGX BRDF source");
     } catch(const std::exception& error){logLine("[graphicstest] FAIL shader assembly: %s",error.what());failed++;}
+    {
+        extern int arsenalMaterialFinish(int number,int slot);
+        bool bounded=true;
+        for(int number=1;number<=50;number++)for(int slot=0;slot<3;slot++) {
+            int finish=arsenalMaterialFinish(number,slot);bounded&=finish>=0&&finish<10;
+        }
+        check(bounded&&arsenalMaterialFinish(0,0)==-1&&arsenalMaterialFinish(51,0)==-1&&
+              arsenalMaterialFinish(1,3)==-1,"all 50 arsenal briefs map to bounded shared finish/fallback indices");
+        check(arsenalMaterialFinish(6,1)==6&&arsenalMaterialFinish(19,1)==6&&arsenalMaterialFinish(41,1)==6&&arsenalMaterialFinish(46,1)==6&&arsenalMaterialFinish(39,0)==1&&arsenalMaterialFinish(15,2)==5,
+              "wood furniture and rubber retain their material roles in procedural fallback");
+    }
     logLine("[graphicstest] done: %d passed, %d failed",passed,failed);
     extern int runEnvironmentProbeTests();
     extern int runTerrainTests();

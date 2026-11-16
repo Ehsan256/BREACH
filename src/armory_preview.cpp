@@ -35,7 +35,7 @@ struct GlassGLState {
     ~GlassGLState(){if(separate)separate(blend[0],blend[1],blend[2],blend[3]);glDepthMask(depthWrite);if(enabled)glEnable(GL_BLEND);else glDisable(GL_BLEND);if(cull)glEnable(GL_CULL_FACE);else glDisable(GL_CULL_FACE);glUseProgram(program);}
 };
 bool prepareWorldWeaponShader() {
-    if(!weaponPbrShaderReady()||getenv("MW4_SCENEFS")||getenv("MW4_OLDPBR"))return false;
+    if(!weaponPbrShaderReady()||getenv("MW4_SCENEFS")||getenv("MW4_OLDPBR")||getenv("MW4_NOWORLDWEAPONPBR"))return false;
     if(arsenalWorldContext!=wglGetCurrentContext()) {
         arsenalWorldShader=Shader();arsenalWorldContext=wglGetCurrentContext();arsenalWorldFrame=-1;arsenalWorldAttempted=false;
     }
@@ -349,7 +349,7 @@ struct ArmoryPreviewAccess {
         auto draw=[&](const Mesh& mesh,const Mat4& m){if(mesh.indexCount){shader.setMat4("uModel",m);mesh.draw();}};
         auto applyMaterial=[&](const GunMaterial& value,GLuint overrideColor){if(!depth)material(shader,value,overrideColor,scene);};
         auto m=depth?GunMaterial():gunMaterial(w,slot==3?(isArsenalWeapon(w)?0:2):slot>=4?0:slot,slot>=4);
-        auto accessoryMaterial=isArsenalWeapon(w)&&m.physical?gunMaterial(w,0,true):GunMaterial{game.texWhite.id,0,.44f,.45f};
+        auto accessoryMaterial=isArsenalWeapon(w)&&m.physical?gunMaterial(w,0,false):GunMaterial{game.texWhite.id,0,.44f,.45f};
         GLuint camo=!depth&&!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
         applyMaterial(m,camo);
         if(slot<3) {

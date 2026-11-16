@@ -35,6 +35,8 @@ float shadowSingleMap(vec3 wp, vec3 n, float camD){
     return mix(sum / float(taps), 1.0, edge);
 }
 
+// Cascade selection diverges per fragment. The non-mipmapped atlas must use
+// explicit base-level lookups; implicit derivatives are undefined in that flow.
 // Atlas PCF retains the early-return / function-level-loop form of the Intel
 // single-map kernel. Clamp taps inside each tile, including hardware PCF's rim.
 float shadowCascade(vec3 wp,vec3 n,float camD,int cascade){
@@ -57,13 +59,13 @@ float shadowCascade(vec3 wp,vec3 n,float camD,int cascade){
     int taps=uShadowTaps;
     if(camD>uShadowLod.y)taps=min(taps,2);
     else if(camD>uShadowLod.x)taps=min(taps,5);
-    if(taps<=1)return texture(uShadowMap,vec3(clamp(uv,low,high),z));
+    if(taps<=1)return textureLod(uShadowMap,vec3(clamp(uv,low,high),z),0.0);
     float sum=0.0;
     for(int i=0;i<taps;i++){
         // Keep a constant kernel radius: making this a division/clamp of the
         // cascade footprint produced repeatable black captures on UHD 730.
         vec2 o=rot*pd[i]*1.55*stepUV;
-        sum+=texture(uShadowMap,vec3(clamp(uv+o,low,high),z));
+        sum+=textureLod(uShadowMap,vec3(clamp(uv+o,low,high),z),0.0);
     }
     return sum/float(taps);
 }

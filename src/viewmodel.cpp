@@ -486,7 +486,8 @@ Pose evalShell(const ReloadState& r, int wi) {
         p.v[HPX]=hp.x;p.v[HPY]=hp.y;p.v[HPZ]=hp.z;p.v[HRY]=-.22f*weight;p.v[B1]=lever;
         return p;
     }
-    Vec3 port(0.01f, -0.10f, -0.42f), pouch(-0.22f, -0.46f, -0.25f), foreEnd = G.gripL;
+    const bool arsenal=isArsenalWeapon(wi);
+    Vec3 port=arsenal?G.grabP:Vec3(0.01f, -0.10f, -0.42f), pouch(-0.22f,arsenal?-.30f:-.46f,arsenal?-.38f:-.25f), foreEnd = G.gripL;
     float tOut = r.dur[RP_MAG_OUT], tSw = tOut + r.dur[RP_MAG_SWAP], tCh = tSw + r.dur[RP_CHARGE];
     float k = 0;                       // 0 = rest pose, 1 = full loading pose (gun tilt)
     Vec3 hp = foreEnd, hr(0, 0, 0);
@@ -515,8 +516,8 @@ Pose evalShell(const ReloadState& r, int wi) {
         hp = lerp(from, foreEnd, e); hr = Vec3(afterRack ? 0.0f : -1.2f * (1.0f - e), 0, 0);
     }
     float kk = sm01(k);
-    p.v[GPX] = -0.05f * kk; p.v[GPY] = -0.07f * kk; p.v[GPZ] = 0.04f * kk;
-    p.v[GRX] = 0.12f * kk; p.v[GRY] = -0.12f * kk; p.v[GRZ] = -0.42f * kk;     // gun canted so the port faces the camera
+    p.v[GPX] = -0.05f * kk; p.v[GPY] = (arsenal?.045f:-.07f) * kk; p.v[GPZ] = (arsenal?-.18f:.04f) * kk;
+    p.v[GRX] = 0.12f * kk; p.v[GRY] = (arsenal?-.32f:-.12f) * kk; p.v[GRZ] = -0.42f * kk;     // gun canted so the port faces the camera
     p.v[HPX] = hp.x; p.v[HPY] = hp.y; p.v[HPZ] = hp.z;
     p.v[HRX] = hr.x; p.v[HRY] = hr.y; p.v[HRZ] = hr.z;
     p.v[B0] = pump;
@@ -629,7 +630,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     if(!(state.flags&WP_RELOAD)&&(state.flags&WP_FIRE)) {
         float u=clampf(state.actionU/1000.f,0,1);
         p.v[B0]=std::sin(PI*clampf(u/.6f,0,1));
-        if(wi==5){p.v[B0]=smoothstepf(.12f,.32f,u)*(1-smoothstepf(.4f,.62f,u));p.v[HPZ]+=p.v[B0]*.14f;}
+        if(isPumpWeapon(wi)){p.v[B0]=smoothstepf(.12f,.32f,u)*(1-smoothstepf(.4f,.62f,u));p.v[HPZ]+=p.v[B0]*.14f;}
         if(wi==3||wi==W_KAR98){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
         if(wi==W_FRONTIER)p.v[B1]=smoothstepf(.16f,.37f,u)*(1-smoothstepf(.48f,.76f,u));
         if(wi==W_MARSHAL)p.v[B0]=sm01(u/.38f);
@@ -1330,7 +1331,7 @@ void Game::updateViewmodel(float dtIn) {
     } else if(wi==W_COACH||wi==W_MARSHAL) {
         if(trackOn||handling.trackReturnAge>0){vm.boltRot=P.v[B1];vm.boltBack=P.v[B0];}
         else if(wi==W_MARSHAL&&w.cooldown>0)vm.boltBack=sm01((1-w.cooldown/(60.f/std::max(1.f,def.rpm)))/.38f);
-    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS) {
+    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||(isArsenalWeapon(wi)&&!isPumpWeapon(wi))) {
         const float travel=wi==W_KESTREL?.055f:wi==W_TRIDENT?.065f:.075f;
         if(trackOn)vm.slideBack=P.v[B0]*travel;
         else if(w.mag==0)vm.slideBack=travel;
@@ -1357,7 +1358,7 @@ void Game::updateViewmodel(float dtIn) {
         if (trackOn) vm.slideBack = P.v[B0] * geo.slideTravel;
         else if (w.mag == 0) vm.slideBack = geo.slideTravel;
         else vm.slideBack = clampf(vmKick * 0.06f, 0.0f, geo.slideTravel + 0.004f);
-    } else if (wi == 5) {
+    } else if (isPumpWeapon(wi)) {
         if (trackOn) vm.pumpBack = P.v[B0];
         else if (w.cooldown > 0.0f && !w.reloading) {          // pump rack after every shot: back, eject the shell, forward
             float total = 60.0f / std::max(def.rpm, 1.0f);
@@ -1432,7 +1433,7 @@ void Game::updateViewmodel(float dtIn) {
             Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
             if(!trackOn&&handling.trackReturnAge<=0) {
                 // The pump is an actual moving socket, not a second animation.
-                if(wi==5&&!foregrip)held=vm.model*Mat4::translation({0,0,vm.pumpBack*.14f})*handFrame(1,ls,geo.gripL,tune.scale);
+                if(isPumpWeapon(wi)&&!foregrip)held=vm.model*Mat4::translation({0,0,vm.pumpBack*.14f})*handFrame(1,ls,geo.gripL,tune.scale);
                 L.glove=held;L.pose=foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose;
             } else if(trackOn&&w.rl.phase==RP_MAG_OUT) {
                 float phase=clampf((w.rl.t-reloadPhaseStart(w.rl,RP_MAG_OUT))/std::max(.001f,w.rl.dur[RP_MAG_OUT]),0,1);
@@ -1843,7 +1844,7 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     // ---- moving weapon parts
     float dtf = clampf(frameTime, 0.0f, 0.05f);
-    if(isWorldWarWeapon(wi)||isEvolutionWeapon(wi)) {
+    if(isWorldWarWeapon(wi)||isEvolutionWeapon(wi)||isArsenalWeapon(wi)) {
         vmShader.set1f("uMetal",pistolSlideMetal);
         Mat4 action=model*handlingActionTransform(wi,vm.slideBack,vm.boltBack,vm.boltRot,vm.pumpBack);
         drawPart(vmExtra[wi],action,pistolSlideTex,pistolSlideRough,pistolSlideN);

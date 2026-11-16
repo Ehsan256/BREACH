@@ -666,7 +666,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs, ten arsenal rifles and five SMGs present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 42 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and twenty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 47 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1768,8 +1768,9 @@ int Game::runReloadTests() {
             for(bool empty:{false,true}) {
                 resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
                 setAmmo(wi,empty?0:WEAPONS[wi].magSize/2,120);tick(30);int before=total(wi);
+                const int expectedChanges=reloadProfile(wi).shell?WEAPONS[wi].magSize-W(wi).mag:1;
                 Run result=fullReload(wi,DT);
-                report("arsenal: reload commits once and conserves ammunition",!W(wi).reloading&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before&&result.changes==1,
+                report("arsenal: reload commits each magazine or shell exactly once and conserves ammunition",!W(wi).reloading&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before&&result.changes==expectedChanges,
                        "weapon %d empty %d changes %d",wi,empty?1:0,result.changes);
             }
             resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
@@ -1782,6 +1783,13 @@ int Game::runReloadTests() {
         UpgLevels levels,decoded;levels.lvl[W_ARSENAL_AR_05]=5;int playerId=0;
         report("arsenal: last-slot upgrades survive wire serialization",upgDecodeLevels(upgEncodeLevels(3,levels).c_str(),playerId,decoded)&&playerId==3&&decoded.lvl[W_ARSENAL_AR_05]==5);
         g_upgLocal=savedLevels;
+    }
+    for(int wi:{W_ARSENAL_SG_01,W_ARSENAL_SG_02}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        int rounds=W(wi).mag;casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal pump: spends one shell and ejects once during the rack",W(wi).mag==rounds-1&&atFire==0&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN,"weapon %d casings %d",wi,int(casings.size()));
+        report("arsenal pump: shell reload, report and moving fore-end share the authored class",reloadProfile(wi).shell&&weaponFireSound(wi)==SND_SHOTGUN&&
+            std::fabs(handlingActionTransform(wi,0,0,0,1).transformPoint({}).z-.14f)<1e-5f);
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

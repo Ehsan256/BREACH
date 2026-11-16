@@ -613,7 +613,7 @@ void Game::drawNetPlayers() {
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
         if(shot) {
-            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38||p.weapon==W_MARSHAL?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER||p.weapon==W_COACH?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40||p.weapon==W_KESTREL?SND_SMG:SND_RIFLE;
+            SoundId sound=weaponFireSound(p.weapon);
             const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:1.f;
             const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
             const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;

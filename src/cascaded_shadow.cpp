@@ -17,7 +17,9 @@ bool allocate(int quality) {
     GLuint nextTexture=0,nextFbo=0;GLint depthBits=0;bool valid=false;
     const bool faultProbe=getenv("MW4_CSMFAILALLOC")!=nullptr;
     glGenTextures(1,&nextTexture);glGenFramebuffers(1,&nextFbo);
-    for(GLint format:{GLint(0x81A5),GLint(GL_DEPTH_COMPONENT24)}) { // GL_DEPTH_COMPONENT16, bandwidth first
+    const bool prefer24=getenv("MW4_CSMD24")!=nullptr;
+    const GLint formats[]={prefer24?GLint(GL_DEPTH_COMPONENT24):GLint(0x81A5),prefer24?GLint(0x81A5):GLint(GL_DEPTH_COMPONENT24)};
+    for(GLint format:formats) { // GL_DEPTH_COMPONENT16, bandwidth first
         while(glGetError()!=GL_NO_ERROR){}
         glBindTexture(GL_TEXTURE_2D,nextTexture);
         glTexImage2D(GL_TEXTURE_2D,0,faultProbe?0:format,wanted.width,wanted.height,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,nullptr);

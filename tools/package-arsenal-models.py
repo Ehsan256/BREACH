@@ -73,7 +73,7 @@ def package(raw, output):
                 f'norm ../materials/{finish}/normal.jpg', '']
         if name=='M_Glass':mtl+=['d 0.10','# Runtime uses thin Fresnel transparency; this is an authoring preview approximation.','']
     (output/'arsenal.mtl').write_text('\n'.join(mtl),encoding='utf-8')
-    (output/'LICENSES.txt').write_text('Original BREACH fictional weapon geometry and metadata. Dedicated to CC0 1.0.\nCanonical source: src/models_arsenal_rifles.cpp, src/models_arsenal_smg.cpp and src/arsenal_art.h.\nNo third-party firearm models or marks. See ../materials/*/LICENSES.txt for original finishes.\n',encoding='utf-8')
+    (output/'LICENSES.txt').write_text('Original BREACH fictional weapon geometry and metadata. Dedicated to CC0 1.0.\nCanonical source: src/models_arsenal_*.cpp and src/arsenal_art.h.\nNo third-party firearm models or marks. See ../materials/*/LICENSES.txt for original finishes.\n',encoding='utf-8')
     (output/'sources.json').write_text(json.dumps(dict(schema_version=1,license='CC0-1.0',
         status='authored; gameplay, visual and performance acceptance is tracked separately',
         tool='tools/package-arsenal-models.py',models=receipts),indent=2)+'\n',encoding='utf-8')

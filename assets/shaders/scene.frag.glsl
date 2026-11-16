@@ -14,7 +14,6 @@ uniform sampler2DShadow uShadowMap;
 uniform sampler2D uNormalMap;
 uniform sampler2D uRoughMap;
 uniform int uPhysicalMaterial;
-uniform int uCamoAlbedo;
 uniform int uLegacyShading;
 uniform int uNormalRG;
 uniform int uAntiTile;
@@ -36,6 +35,9 @@ uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / le
 uniform float uDetail;
 uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / cones baked in the vertex colour), fog-faded
 uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
+#ifdef F_WEAPON_MATERIAL
+uniform int uCamoAlbedo;
+#endif
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }

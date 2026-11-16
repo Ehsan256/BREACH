@@ -6,12 +6,20 @@
 static_assert(ARS_METAL==VMM_METAL&&ARS_POLYMER==VMM_TAN&&ARS_RUBBER==VMM_BLACK,"Native material bucket adaptation changed");
 const ArsenalGeometry& arsenalGeometry(int number) {
     if(number>=1&&number<=10)return arsenalRifleGeometry(number);
-    if(number>=11&&number<=15)return arsenalSmgGeometry(number-10);
+    if(number>=11&&number<=18)return arsenalSmgGeometry(number-10);
+    if(number>=19&&number<=24)return arsenalShotgunGeometry(number-18);
+    if(number>=25&&number<=30)return arsenalSniperGeometry(number-24);
+    if(number>=31&&number<=36)return arsenalLmgGeometry(number-30);
+    if(number>=37&&number<=40)return arsenalPistolGeometry(number-36);
     throw std::out_of_range("Unbuilt arsenal geometry");
 }
 const ArsenalModel& arsenalModel(int number,int lod) {
     if(number>=1&&number<=10)return arsenalRifleModel(number,lod);
-    if(number>=11&&number<=15)return arsenalSmgModel(number-10,lod);
+    if(number>=11&&number<=18)return arsenalSmgModel(number-10,lod);
+    if(number>=19&&number<=24)return arsenalShotgunModel(number-18,lod);
+    if(number>=25&&number<=30)return arsenalSniperModel(number-24,lod);
+    if(number>=31&&number<=36)return arsenalLmgModel(number-30,lod);
+    if(number>=37&&number<=40)return arsenalPistolModel(number-36,lod);
     throw std::out_of_range("Unbuilt arsenal model");
 }
 namespace {

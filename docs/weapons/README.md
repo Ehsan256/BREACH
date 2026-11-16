@@ -4,24 +4,32 @@
 append-only IDs 27-76, required sockets, three LODs and reversible authoring axes.
 Run `python tools/prepare-arsenal-catalog.py --check` to check freshness.
 
-The source registry contains 42 weapons: the unchanged original 27, ten new
-rifles and five new SMGs. Fifteen original models / 45 LODs are packaged under
-`assets/weapons/models`. Their status is `implemented_pending_acceptance`;
-registration and geometry alone do not satisfy gameplay, visual and performance
-acceptance. Thirty-five designs remain unimplemented.
+The source registry contains 47 weapons: the unchanged original 27, ten new
+rifles, eight new SMGs and two new shotguns. Forty original models / 120 LODs
+are packaged under `assets/weapons/models`. Twenty are registered in gameplay;
+four shotguns, six precision rifles, six LMGs and four pistols are authored but
+unregistered. Ten designs remain unbuilt. Registration and geometry alone do not
+satisfy gameplay, visual and performance acceptance.
 
 Storage reserves 96 inventory/XP/upgrade slots and three ownership words.
 Profiles migrate each five-weapon roster step while retaining prior ownership
-and XP. The current source profile version is 6. Protocol 43 combines upstream
+and XP. The current source profile version is 7. Protocol 43 combines upstream
 Hunt rotation with the deliberate arsenal storage expansion; a roster-count
 handshake additionally rejects incompatible live builds.
 
-The 42-weapon build passes all 51 suites / 4,781 checks plus 80 standalone
-networking checks. Native SMG captures and fresh performance acceptance are
-in progress. The 37-weapon predecessor's initial sweep failed Desert at 57 FPS;
-its later cache build reaches 63-79 FPS. An intervening full-run zombie movement
-failure and a successful standalone rerun are retained alongside the new full pass.
-The separate main working directory is untouched.
+The earlier 42-weapon build passes all 51 suites / 4,781 checks plus 80 standalone
+networking checks. Later PBR arsenal runtimes have corrupt Desert CSM output, so
+their affected benchmark acceptance is withdrawn. Explicit base-level shadow
+sampling restores the scene in twelve reviewed four-tier captures; a separate
+legacy material table overrun is fixed, with two pixel-identical recovery pairs.
+See [recovery evidence](../images/graphics/arsenal/csm-recovery/README.md).
+The 47-weapon build passes 50 of 51 suites (4,855 PASS lines); the remaining
+failure is the zombie T44 movement audit. All 80 standalone network checks pass.
+The revised shotgun poses pass 381 weapon checks; 83 graphics checks cover all
+forty authored models. Fourth-batch native captures are reviewed, with corrected
+shotgun reload/optic and Wisp firing cases retained separately. GPU benchmarks
+are deferred at the user's request while the main game stays open. The separate
+main working directory is untouched.
 
 See `batch-01.md`, `batch-02.md`, `batch-03.md` and the evidence directories under
 `../images/graphics/arsenal`. This is not completion of the 50 additions or the

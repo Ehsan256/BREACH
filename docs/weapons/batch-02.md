@@ -1,5 +1,14 @@
 # Arsenal batch 02: integration and validation
 
+**Open regression:** later Desert scene captures are corrupt with CSM enabled
+in these PBR arsenal candidates. The earlier frozen CSM/legacy-rifle runtime
+and the newer single-shadow control render correctly. Desert timing rows are
+retained as diagnostic data, not performance acceptance. No affected runtime
+has been promoted. A separate fallback prewarming crash was traced to a
+five-entry material table and corrected with shared finish definitions;
+forced-shader-failure and explicit-legacy poses are now pixel-identical.
+
+
 Append-only IDs 32-36 are AR-06 Redwood, AR-07 Nomad, AR-08 Halcyon,
 AR-09 Cinder and AR-10 Aegis. Redwood has wood furniture and iron sights;
 Nomad a long shroud and hinged open stock; Halcyon a long barrel, adjustable

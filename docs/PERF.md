@@ -462,6 +462,21 @@ recovery is required before adding a HIGH full-screen pass.
 
 ### Arsenal renderer checkpoint - 2026-11-16
 
+**Recovery update:** explicit base-level atlas comparison restores normal
+Desert rendering in twelve reviewed captures across all presets and two new
+world-weapon scenes. [Evidence](images/graphics/arsenal/csm-recovery/README.md).
+These functional captures do not replace measurements. The user explicitly
+requested keeping the main game open and deferring GPU benchmarks; current
+performance acceptance remains pending. Earlier corrupt rows remain withdrawn.
+
+**Acceptance withdrawn for the Desert rows below:** later native scene review
+finds corrupt/black output with CSM enabled in the arsenal PBR candidates.
+The earlier frozen CSM and first legacy-rifle runtimes render correctly;
+`MW4_NOCSM=1` restores the scene in the newer runtime. The issue is under
+investigation. Counts/timings are retained diagnostically and are not accepted
+full-feature graphics evidence. Other map-0 weapon captures remain valid.
+
+
 Native 37-weapon/protocol-43 controls and evidence are in
 [the arsenal reports](weapons/batch-02.md) and
 [cache benchmark logs](images/graphics/arsenal/batch03/bench-value-cache-full/).

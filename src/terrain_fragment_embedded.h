@@ -69,7 +69,7 @@ uniform vec3 uCascadeForward;
 out vec4 frag;
 uniform sampler2DArray uColorLayers,uNormalLayers,uOrmLayers;
 uniform vec4 uRepeat;
-uniform int uNormalMask;
+uniform int uNormalMask,uFullTerrainBlend;
 uniform float uNormalDist;
 uniform sampler2D uContactAO;
 uniform int uContactOn;
@@ -107,9 +107,9 @@ vec3 surfacePerturb(vec3 ng,vec3 n,vec3 t,vec3 b) {
     return ng*max(n.z,.08)+perturb;
 }
 SurfaceData surfaceSample(SURFACE_SAMPLER colorMap,SURFACE_SAMPLER normalMap,SURFACE_SAMPLER ormMap,
-                          vec3 ng,float repeatMeters,bool rg,bool triplanar,bool normalOn,int layer) {
+                          vec3 ng,float repeatMeters,bool rg,bool triplanar,bool normalOn,int layer,vec3 worldDx,vec3 worldDy) {
     SurfaceData s;vec3 signN=mix(vec3(-1),vec3(1),step(vec3(0),ng));
-    vec3 p=vWorld/repeatMeters,dx=dFdx(vWorld)/repeatMeters,dy=dFdy(vWorld)/repeatMeters;
+    vec3 p=vWorld/repeatMeters,dx=worldDx/repeatMeters,dy=worldDy/repeatMeters;
     if(!triplanar) {
         vec2 uv=vec2(p.x,-p.z*signN.y),ux=vec2(dx.x,-dx.z*signN.y),uy=vec2(dy.x,-dy.z*signN.y);
         vec3 tangent=vec3(1,0,0),bitangent=vec3(0,0,-signN.y),an=abs(ng);
@@ -242,6 +242,8 @@ float shadowSingleMap(vec3 wp, vec3 n, float camD){
     return mix(sum / float(taps), 1.0, edge);
 }
 
+// Cascade selection diverges per fragment. The non-mipmapped atlas must use
+// explicit base-level lookups; implicit derivatives are undefined in that flow.
 // Atlas PCF retains the early-return / function-level-loop form of the Intel
 // single-map kernel. Clamp taps inside each tile, including hardware PCF's rim.
 float shadowCascade(vec3 wp,vec3 n,float camD,int cascade){
@@ -264,13 +266,13 @@ float shadowCascade(vec3 wp,vec3 n,float camD,int cascade){
     int taps=uShadowTaps;
     if(camD>uShadowLod.y)taps=min(taps,2);
     else if(camD>uShadowLod.x)taps=min(taps,5);
-    if(taps<=1)return texture(uShadowMap,vec3(clamp(uv,low,high),z));
+    if(taps<=1)return textureLod(uShadowMap,vec3(clamp(uv,low,high),z),0.0);
     float sum=0.0;
     for(int i=0;i<taps;i++){
         // Keep a constant kernel radius: making this a division/clamp of the
         // cascade footprint produced repeatable black captures on UHD 730.
         vec2 o=rot*pd[i]*1.55*stepUV;
-        sum+=texture(uShadowMap,vec3(clamp(uv+o,low,high),z));
+        sum+=textureLod(uShadowMap,vec3(clamp(uv+o,low,high),z),0.0);
     }
     return sum/float(taps);
 }
@@ -292,12 +294,13 @@ float shadowCalc(vec3 wp,vec3 n,float camD){
     return mix(shade,next,smoothstep(blend,end,depth));
 }
 
-SurfaceData materialSample(int layer,vec3 ng,bool tri,bool normalOn) {
+SurfaceData materialSample(int layer,vec3 ng,bool tri,bool normalOn,vec3 worldDx,vec3 worldDy) {
     bool rg=(uNormalMask&(1<<layer))!=0;
-    return surfaceSample(uColorLayers,uNormalLayers,uOrmLayers,ng,uRepeat[layer],rg,tri,normalOn,layer);
+    return surfaceSample(uColorLayers,uNormalLayers,uOrmLayers,ng,uRepeat[layer],rg,tri,normalOn,layer,worldDx,worldDy);
 }
 vec3 terrainTonemap(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.0,1.0);}
 void main() {
+    vec3 worldDx=dFdx(vWorld),worldDy=dFdy(vWorld);
     vec3 ng=normalize(vNormal),viewVector=uViewPos-vWorld;
 #ifdef F_TERRAIN_FLAT
     ng=vec3(0,1,0);
@@ -312,22 +315,27 @@ void main() {
     // layers when they contribute; LOW samples one and keeps mips/shadow fading.
     int first=0;float strongest=weights.x;
     for(int i=1;i<4;i++)if(weights[i]>strongest){first=i;strongest=weights[i];}
-    SurfaceData a=materialSample(first,ng,tri,normalOn),mixed=a;
+    SurfaceData a=materialSample(first,ng,tri,normalOn,worldDx,worldDy),mixed=a;
     if(TERRAIN_TIER>0) {
         vec3 color=vec3(0),n=vec3(0),orm=vec3(0);float total=0;
         int second=first==0?1:0;float secondWeight=weights[second];
         for(int i=0;i<4;i++)if(i!=first&&weights[i]>secondWeight){second=i;secondWeight=weights[i];}
-        SurfaceData b=materialSample(second,ng,tri,normalOn);
+        // AO lies in [0,1]. If even its largest possible height cannot
+        // enter the 0.20 blend band, the second layer has exactly zero weight.
+        // Explicit gradients above keep sampling valid across this varying branch.
+        if(uFullTerrainBlend==1||TERRAIN_TIER>=3||secondWeight+.38>weights[first]+a.orm.r*.18) {
+        SurfaceData b=materialSample(second,ng,tri,normalOn,worldDx,worldDy);
         // AO is the available scanned height proxy: expose high portions across
         // transitions instead of uniformly interpolating through their cavities.
         float ha=weights[first]+a.orm.r*.18,hb=weights[second]+b.orm.r*.18,top=max(ha,hb)-.20;
         float wa=max(ha-top,0.0),wb=max(hb-top,0.0);
         color=a.color*wa+b.color*wb;n=a.normal*wa+b.normal*wb;orm=a.orm*wa+b.orm*wb;total=wa+wb;
         if(TERRAIN_TIER>=3&&!tri)for(int i=0;i<4;i++)if(i!=first&&i!=second&&weights[i]>.035) {
-            SurfaceData other=materialSample(i,ng,false,normalOn);float w=weights[i]*.35;
+            SurfaceData other=materialSample(i,ng,false,normalOn,worldDx,worldDy);float w=weights[i]*.35;
             color+=other.color*w;n+=other.normal*w;orm+=other.orm*w;total+=w;
         }
         mixed.color=color/max(total,.001);mixed.normal=normalize(n);mixed.orm=orm/max(total,.001);
+        }
     }
     vec3 base=mixed.color,N=mixed.normal;float rough=clamp(mixed.orm.g,.55,1.0),metal=clamp(mixed.orm.b,0.0,1.0);
     if(uThermal==1) {

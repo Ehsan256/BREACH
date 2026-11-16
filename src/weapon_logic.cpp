@@ -5,6 +5,15 @@
 #include <algorithm>
 #include <cmath>
 
+SoundId weaponFireSound(int w) {
+    if(w<0||w>=WEAPON_COUNT)return SND_RIFLE;
+    if(w==4)return SND_KNIFE;
+    if(w==1||w==9||w==W_M1911||w==W_P38||w==W_MARSHAL)return SND_PISTOL;
+    if(WEAPONS[w].pellets>1)return SND_SHOTGUN;
+    if(w==7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w))return SND_SMG;
+    return SND_RIFLE;
+}
+
 namespace {
 
 // out, swap, in, ret (fractions of reloadTime), charge, chargeAlways, dropAt, grabAt, chargeSndAt, boltOpenSnd, magKind
@@ -138,7 +147,8 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
-    if(wi>=W_ARSENAL_SMG_01&&wi<=W_ARSENAL_SMG_05)return PROF_MP7;
+    if(isArsenalSmg(wi))return PROF_MP7;
+    if(isPumpWeapon(wi))return PROF_PUMP;
     if (wi == W_RPG) wi = 6;   // RPG-7 handles like the M320
     switch (wi) {
         case 0: return PROF_M4;
@@ -272,12 +282,12 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
-    if(isArsenalWeapon(w)){const int number=w-PRE_ARSENAL_WEAPON_COUNT+1;return number==2||number==6||number==11||number==13?OPT_IRON:number==8?OPT_ACOG:OPT_REDDOT;}
+    if(isArsenalWeapon(w)){const int number=w-PRE_ARSENAL_WEAPON_COUNT+1;return number==2||number==6||number==11||number==13||number==16||isPumpWeapon(w)?OPT_IRON:number==8?OPT_ACOG:OPT_REDDOT;}
     switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 2: case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
 }
 
 int weaponOpticMask(int w) {
-    if(isArsenalWeapon(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG);
+    if(isArsenalWeapon(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(isPumpWeapon(w)?0:1<<OPT_ACOG);
     if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 0: case 7: case 8: return (1 << OPT_IRON) | (1 << OPT_REDDOT) | (1 << OPT_ACOG);
@@ -304,7 +314,7 @@ int weaponNextOptic(int w, int cur) {
 }
 
 bool weaponCanSuppress(int w) { return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
-bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05)) || w == 0 || w == 7 || w == 8 || w == 5; }
+bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07)) || w == 0 || w == 7 || w == 8 || w == 5; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
     int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;
@@ -432,6 +442,7 @@ bool smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b) {
 }
 
 int weaponCrosshairStyle(int w) {
+    if(isArsenalSmg(w)||isPumpWeapon(w))return 2;
     if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 2: case 7: case W_KESTREL: case W_COACH: return 2;      // SMGs / shotguns: dynamic spread ring
@@ -496,6 +507,8 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 }
 
 EjectProfile weaponEjectProfile(int w) {
+    if(isPumpWeapon(w))return {EJ_ON_PUMP,2.6f,2.f,-.2f,7.f};
+    if(isArsenalWeapon(w))return isArsenalSmg(w)?EjectProfile{EJ_ON_FIRE,2.4f,1.4f,.5f,14.f}:EjectProfile{EJ_ON_FIRE,3.f,1.8f,0,9.f};
     if(w==W_KAR98)return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
     if(w==W_RPG)w=6;
     if(isWorldWarWeapon(w))return {EJ_ON_FIRE,2.8f,1.8f,.1f,10.f};

@@ -1471,6 +1471,9 @@ int Game::runZombieTests() {
         Enemy stuck=makeZombie(ZK_SHAMBLER,enemySpawns[0]);stuck.passive=false;stuck.wdPos=stuck.pos;stuck.wdT=7.99f;stuck.stuckRun=3;
         zombieThink(stuck,.02f);
         report("T44 failed watchdog relocation retains a short retry instead of claiming recovery",stuck.wdT>=6.f&&stuck.wdT<8.f);
+        stuck.pos=stuck.wdPos+Vec3(3.1f,0,0);stuck.wdT=3.f;const Vec3 milestone=stuck.pos;
+        zombieThink(stuck,.02f);
+        report("T44 real movement resets the progress timeout immediately instead of waiting for its poll",stuck.wdT<.1f&&length2(stuck.wdPos-milestone)<1e-8f);
         nav=std::move(savedNav);
     }
     // ------------------------------------------------------------------ T44: horde audit on every real map: a wave-12 horde chases a stationary player; nobody may stand frozen far away
@@ -1499,7 +1502,7 @@ int Game::runZombieTests() {
             if (step % 300 == 299) {                                   // every 10 s: who has not moved 1.5 m and is not already at the player?
                 progress.sample(enemies,player.pos);frozenNow=int(progress.stalled.size());aliveNow=progress.alive;farNow=progress.farCount;
                 if(step==90*30-1)for(const auto& bad:progress.stalled)for(const auto& e:enemies)if(e.netId==bad.id)
-                    logLine("[T44-diag] map %d id %d kind %d dist %.1f moved %.2f stuckRun %d state %d path %d atkKind %d pos (%.1f,%.1f,%.1f)",m,e.netId,e.zKind,bad.distance,bad.moved,e.stuckRun,int(e.ai),int(e.path.size()),e.atkKind,e.pos.x,e.pos.y,e.pos.z);
+                    logLine("[T44-diag] map %d id %d kind %d dist %.1f moved %.2f stuckRun %d state %d path %d atkKind %d wdT %.2f wdMove %.2f pos (%.1f,%.1f,%.1f)",m,e.netId,e.zKind,bad.distance,bad.moved,e.stuckRun,int(e.ai),int(e.path.size()),e.atkKind,e.wdT,length(Vec3(e.pos.x-e.wdPos.x,0,e.pos.z-e.wdPos.z)),e.pos.x,e.pos.y,e.pos.z);
             }
         }
         report("T44 map horde audit: no chasing zombie is left standing frozen after 90 s", frozenNow == 0,
