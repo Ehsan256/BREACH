@@ -29,6 +29,8 @@ def catalog():
     legacy=re.findall(r'"([^"]+)"',names[1])[:LEGACY_COUNT]
     if len(legacy)!=LEGACY_COUNT or legacy[-1]!='MARSHAL':raise ValueError('Review the append-only ID boundary before regenerating')
     entries=[]
+    registry=(ROOT/'src/weapon_roster.h').read_text(encoding='utf-8-sig')
+    registered=LEGACY_COUNT+int(re.search(r'ARSENAL_WEAPON_COUNT\s*=\s*(\d+)',registry)[1])
     for index,match in enumerate(matches):
         number,code,name=int(match[1]),match[2],match[3]
         categories=list(re.finditer(r'^## (.+)$',text[:match.start()],re.M))
@@ -50,10 +52,22 @@ def catalog():
             status='planned_not_registered',brief=sections,
             required_sockets=[socket for word,socket in SOCKETS.items() if word in zones],
             required_lods=['LOD0','LOD1','LOD2'],authored_models=[],authored_socket_transforms={}))
+        metadata_path=ROOT/'assets/weapons/models'/(code.lower().replace('-','_')+'.json')
+        if metadata_path.is_file():
+            metadata=json.loads(metadata_path.read_text(encoding='utf-8'))
+            if metadata['spec_number']!=number or metadata['weapon_id']!=LEGACY_COUNT+index:raise ValueError('Model identity mismatch: '+code)
+            entry=entries[-1]
+            entry['status']='implemented_pending_acceptance' if LEGACY_COUNT+index<registered else 'authored_not_registered'
+            entry['model_metadata']=dict(path=metadata_path.relative_to(ROOT).as_posix(),sha256=hashlib.sha256(metadata_path.read_bytes()).hexdigest())
+            for lod in metadata['lods']:
+                path=metadata_path.parent/lod['file']
+                if hashlib.sha256(path.read_bytes()).hexdigest()!=lod['sha256']:raise ValueError('Model checksum mismatch: '+str(path))
+                entry['authored_models'].append(dict(path=path.relative_to(ROOT).as_posix(),sha256=lod['sha256'],triangles=lod['triangles']))
+            entry['authored_socket_transforms']={k:dict(position=v,axes='authoring') for k,v in metadata['anchors'].items() if k.startswith('Socket_')}
     if len({e['code'] for e in entries})!=50 or len({e['asset_slug'] for e in entries})!=50:raise ValueError('Duplicate stable asset identity')
     return dict(schema_version=1,source=dict(path='docs/WEAPON_ARSENAL_SPEC.md',sha256=hashlib.sha256(raw).hexdigest()),
         scope='Production catalog only: no gameplay weapon/model is registered by this file.',
-        legacy_weapon_count=LEGACY_COUNT,target_weapon_count=77,
+        legacy_weapon_count=LEGACY_COUNT,target_weapon_count=77,registered_weapon_count=registered,
         legacy_ids=[dict(id=i,name=name) for i,name in enumerate(legacy)],
         units='metres',authoring_axes=dict(muzzle='+X',up='+Z',character_facing_side='+Y'),
         engine_axes=dict(muzzle='-Z',up='+Y'),
@@ -73,7 +87,7 @@ def main():
         OUTPUT.parent.mkdir(parents=True,exist_ok=True);OUTPUT.write_text(expected,encoding='utf-8')
     collisions=', '.join(e['code']+' '+e['name'] for e in data['weapons'] if e['legacy_name_collision'])
     print(f'Validated 50 briefs / 10 batches / planned IDs 27..76; name qualifiers: {collisions}')
-    print('Gameplay additions registered by this catalog: 0')
+    print(f"Gameplay additions in native registry: {data['registered_weapon_count']-LEGACY_COUNT}; catalog itself registers none")
 
 
 if __name__=='__main__':main()

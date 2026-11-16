@@ -134,6 +134,7 @@ public static class BreachHeadlessTest {
 }
 
 $desktopName='BreachHeadless_'+[guid]::NewGuid().ToString('N')
+$runtimeLock=[IO.File]::Open((Join-Path $buildRoot '.qa.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $desktop=[BreachHeadlessTest]::Open($desktopName)
 $bad=0
 try{
@@ -168,6 +169,6 @@ try{
         foreach($line in $failures){Write-Output $line}
         if(!$success){$bad++}
     }
-}finally{[BreachHeadlessTest]::Close($desktop)}
+}finally{[BreachHeadlessTest]::Close($desktop);$runtimeLock.Dispose()}
 Write-Output "Headless test manifest: $manifest"
 if($bad){throw "$bad native test invocation(s) failed; see $manifest"}

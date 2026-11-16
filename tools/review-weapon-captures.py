@@ -29,8 +29,11 @@ def main():
         log_text = log.read_text(encoding='utf-8', errors='replace')
         if entry['ExitCode'] != 0 or ('Screenshot saved: '+source.name) not in log_text:
             raise ValueError('Native screenshot proof missing: '+name)
-        if '-world-' in name:
-            if f'[arsenal-world] weapon={weapon} actors=3 pose=' not in log_text or f'[arsenal-world] rendered={weapon} actors=3' not in log_text:
+        if '-preview-' in name:
+            if f'[arsenal-preview] rendered={weapon} variant=' not in log_text or 'checks=pass' not in log_text:
+                raise ValueError('Requested native preview proof missing: '+name)
+        elif '-world-' in name:
+            if f'[arsenal-world] weapon={weapon} actors=3 pose=' not in log_text or f'[arsenal-world] rendered={weapon} actors=3' not in log_text or '[arsenal-world] pose-verified=3 flags=' not in log_text:
                 raise ValueError('Requested native world-model proof missing: '+name)
         elif weapon >= 21:
             match = re.search(r'\[weapon-capture\] rendered='+str(weapon)+r' shots=(\d+) ', log_text)

@@ -90,3 +90,7 @@ colour multipliers, +Y normal maps, packed ORM and compressed mip chains.
 Per-finish licences and checksums appear in that folder's `LICENSES.txt`
 files and `sources.json`. Runtime integration and visual acceptance are tracked
 in the graphics plan separately from asset preparation.
+
+Authoring handoff models in `assets/weapons/models/` preserve the original
+geometry, vertex colours, UVs, normals and named assemblies. Their CC0 licence,
+LOD hashes and reversible axis/pivot conversion are recorded beside the files.

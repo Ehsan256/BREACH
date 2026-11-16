@@ -19,6 +19,7 @@ if(!(Test-Path -LiteralPath $executable) -or !(Test-Path -LiteralPath (Join-Path
 $null=New-Item -ItemType Directory -Path $OutDir -Force
 $tierArgs=@{Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
 $desktopName='BreachBench_'+[guid]::NewGuid().ToString('N')
+$runtimeLock=[IO.File]::Open((Join-Path $buildRoot '.qa.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $desktop=[BreachGraphicsCapture]::Open($desktopName)
 $log=Join-Path $buildRoot 'mw4.log'
 try {
@@ -54,4 +55,4 @@ try {
             if($instancesAtEnd.Count){throw 'Another Breach instance started during measurement; the saved results are invalid for GPU acceptance.'}
         }
     }
-} finally {[BreachGraphicsCapture]::Close($desktop)}
+} finally {[BreachGraphicsCapture]::Close($desktop);$runtimeLock.Dispose()}

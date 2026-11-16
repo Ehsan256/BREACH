@@ -30,6 +30,11 @@ int runArmoryNetTests(Game&) {
     auto extraction=build;
     for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)extraction.attachments[slot]=armory::ATT_STOCK;
     check("Extraction allows a compatible optic, skin, charm and stickers with stock combat stats",netArmoryAllowed(extraction,ARMORY_NET_EXTRACTION,0,0)&&armory::resolve(extraction).damage==WEAPONS[0].damage&&armory::resolve(extraction).magazine==WEAPONS[0].magSize);
+    {
+        bool campaign=true,modern=true;
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){armory::WeaponConfig gun;gun.weapon=w;campaign&=!netArmoryAllowed(gun,ARMORY_NET_EXTRACTION,0,0);modern&=netArmoryAllowed(gun,ARMORY_NET_MODERN,0,0);}
+        check("additional rifles use modern matches while Extraction retains its finite campaign supply roster",campaign&&modern);
+    }
     bool noCombatMods=true;
     for(const auto& attachment:armory::attachmentDefs())if(attachment.slot!=armory::OPTIC&&armory::compatible(0,attachment.slot,attachment.id)) {
         auto modified=extraction;modified.attachments[attachment.slot]=attachment.id;

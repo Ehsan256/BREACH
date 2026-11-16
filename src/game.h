@@ -89,7 +89,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE" };
+static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS" };
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -173,7 +173,12 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "AR-02 MORROW", 28, 112, 224, 28, 790, true, deg2rad(1.65f), deg2rad(.14f), 2.00f, .83f, 235, 60, 0, 1, 0, 30, 115, .64f, 2.0f, .72f },
     { "AR-03 BASTION", 25, 100, 200, 36, 600, true, deg2rad(2.15f), deg2rad(.19f), 2.68f, 1.33f, 270, 57, 0, 1, 1, 45, 155, .72f, 2.0f, .75f },
     { "AR-04 KESTREL", 30, 120, 240, 30, 760, true, deg2rad(1.90f), deg2rad(.17f), 2.58f, 1.08f, 235, 59, 0, 1, 1, 30, 120, .65f, 2.0f, .72f },
-    { "AR-05 SABLE", 32, 128, 256, 28, 810, true, deg2rad(1.80f), deg2rad(.15f), 2.22f, .92f, 240, 59, 0, 1, 1, 35, 125, .64f, 2.0f, .72f }
+    { "AR-05 SABLE", 32, 128, 256, 28, 810, true, deg2rad(1.80f), deg2rad(.15f), 2.22f, .92f, 240, 59, 0, 1, 1, 35, 125, .64f, 2.0f, .72f },
+    { "AR-06 REDWOOD", 30, 120, 240, 35, 620, true, deg2rad(2.30f), deg2rad(.13f), 2.60f, 1.19f, 265, 60, 0, 1, 1, 40, 140, .68f, 2.0f, .74f },
+    { "AR-07 NOMAD", 30, 120, 240, 32, 700, true, deg2rad(1.90f), deg2rad(.15f), 2.45f, 1.04f, 250, 59, 0, 1, 1, 35, 130, .66f, 2.0f, .72f },
+    { "AR-08 HALCYON", 20, 80, 160, 38, 590, false, deg2rad(2.20f), deg2rad(.08f), 2.65f, 1.23f, 300, 56, 0, 1, 1, 50, 175, .73f, 2.0f, .76f },
+    { "AR-09 CINDER", 25, 100, 200, 29, 830, true, deg2rad(2.20f), deg2rad(.18f), 2.10f, 1.05f, 205, 62, 0, 1, 1, 25, 100, .61f, 2.0f, .70f },
+    { "AR-10 AEGIS", 30, 120, 240, 31, 740, true, deg2rad(1.75f), deg2rad(.12f), 2.32f, .99f, 255, 59, 0, 1, 1, 35, 135, .67f, 2.0f, .72f }
 };
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----

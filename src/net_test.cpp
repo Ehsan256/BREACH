@@ -337,7 +337,7 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==41;
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==42;
         const std::string tagged=std::string(hello)+netRosterTag();
         report("matching arsenal roster passes; missing, different and duplicate roster tags fail",
                netRosterCompatible(tagged.c_str())&&!netRosterCompatible(hello)&&

@@ -317,7 +317,7 @@ void Game::render() {
 
     // ---- world (sky is drawn last, only where nothing covers it: saves a full-screen cloud shader)
     updatePointLights();
-    g_terrainFrame.pointCount=std::min(pointCount,pointLimit);
+    g_terrainFrame.pointCount=pointCount;
     g_terrainFrame.pointPositions=pointPos;g_terrainFrame.pointColors=pointColor;
     g_terrainFrame.spotIntensity=0;
     if(flashLevel>.01f&&state!=ST_MENU&&!gunshipActive()) {
@@ -521,7 +521,7 @@ void Game::drawShadowCasters() {
 
 void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     (void)view;
-    const int pc = std::min(pointCount, pointLimit);
+    const int pc = pointCount;
     const bool flash = flashLevel > 0.01f && state != ST_MENU;
     const bool lite = pc == 0 && !flash;          // day maps: the point-light / flashlight code is compiled out of the shader variant
     sceneFrame.vp = vp; sceneFrame.camPos = camPos; sceneFrame.pc = pc;

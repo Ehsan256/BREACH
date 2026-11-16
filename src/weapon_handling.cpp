@@ -105,7 +105,7 @@ Tune tuneFor(int w) {
     }
     if(isArsenalWeapon(w)) {
         const auto& g=arsenalRifleGeometry(arsenalWeaponSpec(w));float scale=.9f;
-        bool iron=w==W_ARSENAL_AR_02;float height=iron?g.ironHeight:g.opticRail.y+.044f,rear=iron?g.ironRearZ:g.opticRail.z+.032f;
+        bool iron=weaponStockOptic(w)==OPT_IRON;float height=iron?g.ironHeight:g.opticRail.y+.044f,rear=iron?g.ironRearZ:g.opticRail.z+(arsenalWeaponSpec(w)==8?.070f:.032f);
         t={Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,.28f,-.035f,0};
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched

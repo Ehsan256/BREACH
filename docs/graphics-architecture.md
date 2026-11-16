@@ -453,3 +453,30 @@ native camera CSV; validation checks frame correspondence and rejects blank PNGs
 Preset benchmarks refuse concurrent game instances and record both start/end
 process lists. See [the CSM checkpoint](images/graphics/csm/README.md) for visual
 evidence, measured costs and outstanding budget/rollout limits.
+
+## Arsenal storage expansion
+
+The playable roster remains append-only, with original IDs 0–26 and additional
+brief IDs 27–76. Storage reserves 96 entries independently of which batches are
+registered. Inventory and XP arrays use that capacity; attachment compatibility
+and shop ownership use three explicit 32-bit words. No shift uses an entire
+weapon ID as its shift count. Word boundaries 31/32 and 63/64 are tested.
+
+Profile versions through 4 retain their original decimal `owned` low word.
+When a batch grows the roster beyond 32, its version 5 or later profile adds
+`owned_extra <middle> <high>`. Missing extra words, duplicates and overflows are
+rejected. Explicit prior ownership stays intact; only newly introduced roster
+entries are granted by migration. Older executables continue treating future
+profile versions as read-only.
+
+Protocol 42 carries the 96-entry upgrade table and `SHF2` shop handoff with three
+ownership words. These bounded lines fit the existing datagram limit. The
+protocol and roster-count handshake reject incompatible live builds. Capacity
+work is under validation; it does not register unbuilt weapon models.
+
+`build.ps1 -UsePch` optionally precompiles an output-local shim that includes
+the original `game.h`, following the [GCC precompiled-header workflow](https://gcc.gnu.org/onlinedocs/gcc/Precompiled-Headers.html).
+Only files that already include `game.h` first use it. Compiler/options/header
+hashes and the PCH binary checksum guard reuse; object receipts include its
+transitive dependencies. The ordinary build path remains available. A native
+probe confirmed PCH consumption and identical object disassembly.

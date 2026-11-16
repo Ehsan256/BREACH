@@ -38,37 +38,37 @@ int shopWallPrice(int w) {
     return 0;
 }
 int shopWallAmmoPrice(int w) { int p = shopWallPrice(w); return p > 0 ? std::max(50, (p / 2 / 50) * 50) : 0; }
-bool shopBoxEligible(int w) { return w >= 0 && w < STANDARD_WEAPON_COUNT && WEAPONS[w].kind != 1; }
+bool shopBoxEligible(int w) { return w >= 0 && w < WEAPON_COUNT && (w < STANDARD_WEAPON_COUNT||isArsenalWeapon(w)) && WEAPONS[w].kind != 1; }
 static uint32_t rngNext(uint32_t& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
-int shopBoxRoll(uint32_t& rng, int held, uint32_t owned) {
-    int pool[32], n = 0;
-    for (int w = 0; w < WEAPON_COUNT && n < 32; w++) if (shopBoxEligible(w) && w != held) pool[n++] = w;
+int shopBoxRoll(uint32_t& rng, int held, WeaponBits owned) {
+    int pool[WEAPON_STORAGE_CAP], n = 0;
+    for (int w = 0; w < WEAPON_COUNT; w++) if (shopBoxEligible(w) && w != held) pool[n++] = w;
     if (n == 0) return held;
     // weapons the buyer does not own yet are twice as likely (the box is how you get the ones the walls do not sell)
-    int weights[32], tot = 0;
-    for (int i = 0; i < n; i++) { weights[i] = (owned >> pool[i] & 1u) ? 1 : 2; tot += weights[i]; }
+    int weights[WEAPON_STORAGE_CAP], tot = 0;
+    for (int i = 0; i < n; i++) { weights[i] = owned.test(pool[i]) ? 1 : 2; tot += weights[i]; }
     int r = (int)(rngNext(rng) % (uint32_t)tot);
     for (int i = 0; i < n; i++) { if (r < weights[i]) return pool[i]; r -= weights[i]; }
     return pool[n - 1];
 }
 
-ShopResult shopPurchase(const ShopObj& o, int held, int* lvl, int& points, uint32_t& owned, uint32_t& rng, bool inRange) {
+ShopResult shopPurchase(const ShopObj& o, int held, int* lvl, int& points, WeaponBits& owned, uint32_t& rng, bool inRange) {
     ShopResult r;
     if (!inRange) { r.why = "TOO FAR AWAY"; return r; }
     if (o.kind == SH_WALL) {
         int w = o.weapon;
-        bool has = (owned >> w & 1u) != 0;
+        bool has = owned.test(w);
         r.cost = has ? shopWallAmmoPrice(w) : shopWallPrice(w);
         r.ammoOnly = has; r.weapon = w;
         if (r.cost <= 0) { r.why = "NOT FOR SALE"; return r; }
         if (points < r.cost) { r.why = "NOT ENOUGH POINTS"; return r; }
-        points -= r.cost; owned |= 1u << w; r.ok = true;
+        points -= r.cost; owned.set(w); r.ok = true;
     } else if (o.kind == SH_BOX) {
         r.cost = SHOP_BOX_COST;
         if (points < r.cost) { r.why = "NOT ENOUGH POINTS"; return r; }
         points -= r.cost;
         r.weapon = shopBoxRoll(rng, held, owned);
-        owned |= 1u << r.weapon; r.ok = true;
+        owned.set(r.weapon); r.ok = true;
     } else if (o.kind == SH_PAP) {
         r.cost = SHOP_PAP_COST;
         if (held < 0 || held >= WEAPON_COUNT || WEAPONS[held].kind == 1) { r.why = "HOLD A GUN"; return r; }
@@ -94,30 +94,29 @@ struct ShopState {
     std::vector<ShopObj> objs;
     int placedMap = -1; size_t placedCols = 0;
     uint32_t rng = 0xB0C5u;
-    std::map<int, uint32_t> owned;        // host: per net player id; id 0 = the local player when offline
+    std::map<int, WeaponBits> owned;        // host: per net player id; id 0 = the local player when offline
     float msgT = 0; std::string msg; bool msgOk = true;
     float pendingT = 0, cooldown = 0;
     int boxFlashObj = -1; float boxFlashT = 0; int boxFlashWeapon = -1;
     int boughtTotal = 0;
 };
 ShopState S;
-const uint32_t START_OWNED = 3u;          // M4A1 + G22
+const WeaponBits START_OWNED = 3u;          // M4A1 + G22
 }
 
 bool shopHandoffReady() { return S.pendingT<=0; }
 
 std::string shopHandoffEncode(int retiringHost) {
     std::ostringstream out;int count=0;for(const auto&entry:S.owned)if(entry.first>0&&entry.first!=retiringHost)count++;
-    out<<"SHF "<<S.rng<<' '<<count;for(const auto&entry:S.owned)if(entry.first>0&&entry.first!=retiringHost)out<<' '<<entry.first<<' '<<entry.second;return out.str();
+    out<<"SHF2 "<<S.rng<<' '<<count;for(const auto&entry:S.owned)if(entry.first>0&&entry.first!=retiringHost){out<<' '<<entry.first;for(auto word:entry.second.words)out<<' '<<word;}return out.str();
 }
 bool shopHandoffRestore(const std::string&line,int newHost,bool validateOnly) {
-    std::istringstream in(line);std::string tag,extra;uint32_t rng;int count;std::map<int,uint32_t> owned;
-    if(!(in>>tag>>rng>>count)||tag!="SHF"||count<0||count>16)return false;
-    static_assert(WEAPON_COUNT<=32,"Migrate the shop ownership mask before adding more weapons");
-    constexpr uint32_t allWeaponBits=~uint32_t(0)>>(32-WEAPON_COUNT);
-    for(int i=0;i<count;i++){int id;uint32_t mask;if(!(in>>id>>mask)||id<1||id>1000000||(mask&~allWeaponBits)||owned.count(id))return false;owned[id]=mask;}
+    std::istringstream in(line);std::string tag,extra;uint32_t rng;int count;std::map<int,WeaponBits> owned;
+    if(!(in>>tag>>rng>>count)||tag!="SHF2"||count<0||count>16)return false;
+    constexpr WeaponBits allWeaponBits=weaponBitsBelow(WEAPON_COUNT);
+    for(int i=0;i<count;i++){int id;WeaponBits mask;if(!(in>>id)||id<1||id>1000000||owned.count(id))return false;for(auto& word:mask.words){unsigned long long value;if(!(in>>value)||value>0xffffffffULL)return false;word=uint32_t(value);}if(bool(mask&~allWeaponBits))return false;owned[id]=mask;}
     if(in>>extra)return false;
-    if(!validateOnly){const auto local=owned.find(newHost);const uint32_t localOwned=local==owned.end()?START_OWNED:local->second;owned.erase(newHost);owned[0]=localOwned;S.owned=owned;S.rng=rng;S.pendingT=S.cooldown=0;}
+    if(!validateOnly){const auto local=owned.find(newHost);const WeaponBits localOwned=local==owned.end()?START_OWNED:local->second;owned.erase(newHost);owned[0]=localOwned;S.owned=owned;S.rng=rng;S.pendingT=S.cooldown=0;}
     return true;
 }
 
@@ -197,7 +196,7 @@ void shopPlace(Game& g) {
 
 const std::vector<ShopObj>& shopObjects() { return S.objs; }
 
-static uint32_t& ownedOf(Game& g, int pid) { auto it = S.owned.find(pid); if (it == S.owned.end()) it = S.owned.emplace(pid, START_OWNED).first; return it->second; }
+static WeaponBits& ownedOf(Game& g, int pid) { auto it = S.owned.find(pid); if (it == S.owned.end()) it = S.owned.emplace(pid, START_OWNED).first; return it->second; }
 
 static void grantWeapon(Game& g, int w, bool ammoOnly) {
     if (w < 0 || w >= WEAPON_COUNT) return;
@@ -222,7 +221,7 @@ static std::string hostBuy(Game& g, int pid, int objId, int held, bool local) {
     if (!local) for (auto& p : g.net.players()) if (p.id == pid) { pp = Vec3(p.x, p.y, p.z); found = true; }
     UpgLevels nl; bool isLocal = local || pid == g.net.myId();
     nl = isLocal ? g_upgLocal : g.upg.table[pid];
-    uint32_t& own = ownedOf(g, isLocal ? 0 : pid);
+    WeaponBits& own = ownedOf(g, isLocal ? 0 : pid);
     int pts = g.score;
     ShopResult r = shopPurchase(o, held, nl.lvl, pts, own, S.rng, found && inRange(o, pp, 0.8f));
     if (!r.ok) return shopEncodeReply(false, objId, -1, -1, g.score);
@@ -259,7 +258,7 @@ static bool tryBuy(Game& g, int objId) {
         return true;
     }
     // offline / host: run the same host code path. A pre-check yields the reason text for the refusal.
-    UpgLevels probe = g_upgLocal; int pts = g.score; uint32_t own = ownedOf(g, 0), rg = S.rng;
+    UpgLevels probe = g_upgLocal; int pts = g.score; WeaponBits own = ownedOf(g, 0); uint32_t rg = S.rng;
     ShopResult pre = shopPurchase(o, held, probe.lvl, pts, own, rg, true);
     std::string reply = hostBuy(g, g.net.active() ? g.net.myId() : 0, objId, held, true);
     bool ok = false; int ob = 0, w = 0, lv = 0, p2 = 0;
@@ -309,8 +308,8 @@ void shopDrawPrompt(Game& g, float W, float promptY, float ui) {
     if (id >= 0 && !g.upg.open) {
         const ShopObj& o = S.objs[id];
         char b[128]; int cost; std::string label;
-        uint32_t own = ownedOf(g, 0);
-        if (o.kind == SH_WALL) { bool has = own >> o.weapon & 1u; cost = has ? shopWallAmmoPrice(o.weapon) : shopWallPrice(o.weapon); label = std::string(has ? "AMMO " : "BUY ") + WEAPONS[o.weapon].name; }
+        WeaponBits own = ownedOf(g, 0);
+        if (o.kind == SH_WALL) { bool has = own.test(o.weapon); cost = has ? shopWallAmmoPrice(o.weapon) : shopWallPrice(o.weapon); label = std::string(has ? "AMMO " : "BUY ") + WEAPONS[o.weapon].name; }
         else if (o.kind == SH_BOX) { cost = SHOP_BOX_COST; label = "MYSTERY BOX"; }
         else { cost = SHOP_PAP_COST; label = std::string("PACK-A-PUNCH ") + WEAPONS[g.curWeapon].name; }
         snprintf(b, sizeof b, "[E] %s    %d", label.c_str(), cost);
@@ -344,6 +343,18 @@ int runShopChecks(Game& g) {
     int fail = 0, pass = 0;
     char buf[200];
     auto rep = [&](const char* name, bool ok, const char* detail) { if (ok) pass++; else fail++; logLine("[zombietest] %s  %s  (%s)", ok ? "PASS" : "FAIL", name, detail); };
+    {
+        const auto previous=S.owned;const uint32_t previousRng=S.rng;
+        const WeaponBits expected=START_OWNED|weaponBit(WEAPON_COUNT-1);
+        S.owned.clear();S.owned[7]=expected;
+        const auto line=shopHandoffEncode(99);
+        bool roundtrip=shopHandoffRestore(line,7,true)&&shopHandoffRestore(line,7)&&S.owned.size()==1&&S.owned[0]==expected;
+        bool rejected=!shopHandoffRestore("SHF2 7 1 7 4294967296 0 0",7,true)&&!shopHandoffRestore("SHF2 7 1 7 3 0",7,true)&&!shopHandoffRestore(line+" trailing",7,true);
+        std::ostringstream future;future<<"SHF2 7 1 7";for(auto word:weaponBit(WEAPON_COUNT).words)future<<' '<<word;
+        rejected&=!shopHandoffRestore(future.str(),7,true);
+        rep("shop: three-word handoff preserves highest registered ownership and rejects truncated, overflowing or future IDs",roundtrip&&rejected,"");
+        S.owned=previous;S.rng=previousRng;
+    }
 
     // ---- prices
     bool pricesOk = true;
@@ -352,19 +363,19 @@ int runShopChecks(Game& g) {
     rep("shop: wall prices > ammo prices, box-only guns not sold on walls", pricesOk && shopWallPrice(2) == 0 && shopWallPrice(4) == 0 && shopWallPrice(6) == 0, buf);
 
     // ---- box pool
-    uint32_t rg = 12345u; int hits[32] = {0}; bool heldRepeat = false;
-    for (int i = 0; i < 600; i++) { int w = shopBoxRoll(rg, 8, START_OWNED); if (w == 8) heldRepeat = true; if (w >= 0 && w < 32) hits[w]++; }
+    uint32_t rg = 12345u; int hits[WEAPON_STORAGE_CAP] = {0}; bool heldRepeat = false;
+    for (int i = 0; i < 600; i++) { int w = shopBoxRoll(rg, 8, START_OWNED); if (w == 8) heldRepeat = true; if (w >= 0 && w < WEAPON_STORAGE_CAP) hits[w]++; }
     int distinct = 0; for (int w = 0; w < WEAPON_COUNT; w++) if (hits[w]) distinct++;
     snprintf(buf, sizeof buf, "%d distinct, held repeated %d, minigun %d launcher %d katana %d", distinct, (int)heldRepeat, hits[2], hits[6], hits[4]);
     rep("shop: mystery box rolls every non-melee gun but never the held one", !heldRepeat && hits[4] == 0 && hits[2] > 0 && hits[6] > 0 && distinct >= 7, buf);
 
     // ---- purchases
     ShopObj wall; wall.kind = SH_WALL; wall.weapon = 8; ShopObj box; box.kind = SH_BOX; ShopObj pap; pap.kind = SH_PAP;
-    int lvl[UPG_SLOTS] = {0}; uint32_t own = START_OWNED; uint32_t rr = 7u; int pts = 1000;
+    int lvl[UPG_SLOTS] = {0}; WeaponBits own = START_OWNED; uint32_t rr = 7u; int pts = 1000;
     ShopResult r = shopPurchase(wall, 0, lvl, pts, own, rr, true);
-    bool poor = !r.ok && pts == 1000 && !(own >> 8 & 1u);
+    bool poor = !r.ok && pts == 1000 && !own.test(8);
     pts = 2000; r = shopPurchase(wall, 0, lvl, pts, own, rr, true);
-    bool bought = r.ok && pts == 2000 - 1500 && (own >> 8 & 1u) && !r.ammoOnly;
+    bool bought = r.ok && pts == 2000 - 1500 && own.test(8) && !r.ammoOnly;
     pts = 1000; r = shopPurchase(wall, 0, lvl, pts, own, rr, true);          // again: owned -> half-price ammo
     bool ammo = r.ok && r.ammoOnly && r.cost == shopWallAmmoPrice(8) && pts == 1000 - r.cost;
     pts = 5000; r = shopPurchase(wall, 0, lvl, pts, own, rr, false);

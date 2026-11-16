@@ -48,6 +48,16 @@ int runArmoryTests() {
     passed = failed = 0;
     logLine("[armorytest] ---- begin ----");
     {
+        constexpr auto future=weaponBit(31)|weaponBit(32)|weaponBit(63)|weaponBit(64)|weaponBit(76);
+        static_assert(future.test(31)&&future.test(32)&&future.test(63)&&future.test(64)&&future.test(76),"Weapon IDs must cross storage words without aliasing");
+        WeaponBits bits=future;bits.set(32,false);bits.set(-1);bits.set(96);
+        check(bits.test(31)&&!bits.test(32)&&bits.test(63)&&bits.test(64)&&bits.test(76)&&!bits.test(0)&&!bits.test(95),
+              "ownership and attachment masks preserve IDs across 31/32 and 63/64 boundaries without wrapped shifts");
+        check(bool(future&weaponBitsBelow(77))&&!bool(future&~weaponBitsBelow(77))&&bool(future&~weaponBitsBelow(76)),
+              "registered-roster mask rejects future IDs without losing high ownership words");
+        check(WEAPON_CAP>=77&&prog::WPN_MAX>=77&&UPG_SLOTS>=77,"inventory, XP and upgrades reserve every ID in the 50-weapon expansion");
+    }
+    {
         Profile p;
         check(p.weaponKeys[9]==W_RPG,"fresh profile equips RPG with the zero number key");
         check(assignWeaponKey(p.weaponKeys,0,W_RPG)&&p.weaponKeys[0]==W_RPG&&p.weaponKeys[9]==0,
@@ -196,7 +206,7 @@ int runArmoryTests() {
         check(prog::parse(prog::serialize(damagedKit),r)&&r.inventory.loadouts[0].gadgets[1]==GT_AIR&&r.inventory.loadouts[0].gadgets[0]!=r.inventory.loadouts[0].gadgets[2]&&r.inventory.loadouts[0].gadgets[2]!=GT_AIR,
             "invalid and duplicate saved gadgets repair to distinct valid equipment");
         std::string oldBody=bodyOf(text);oldBody.replace(0,oldBody.find('\n'),"BREACHPROF 2");
-        for(const std::string prefix:{"gk ","lg ","wk ","roster "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
+        for(const std::string prefix:{"gk ","lg ","wk ","roster ","owned_extra "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
         check(prog::parse(checksum(oldBody),r)&&r.inventory.loadouts[0].gadgets[0]==r.inventory.loadouts[0].grenade&&r.arsenalGadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}},
             "version 2 profiles migrate grenade choice and receive safe gadget defaults");
         auto missingKit=bodyOf(prog::serialize(gadgetProfile));size_t kitPos=missingKit.find("lg 0 ");missingKit.erase(kitPos,missingKit.find('\n',kitPos)-kitPos+1);

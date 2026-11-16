@@ -521,7 +521,7 @@ void Game::arsenalDraw() {
     if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2) status+=" / WWII USES FACTION ARSENAL";
     else if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_EVOLUTION) status+=" / EVOLUTION USES LADDER";
     else if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_KNIVES) status+=" / THROWING KNIVES ONLY";
-    else if (gameMode==MODE_EXTRACTION) status+=" / EXTRACTION SUPPLY RULES APPLY";
+    else if (gameMode==MODE_EXTRACTION) status+=" / EXTRACTION USES ITS CAMPAIGN ARSENAL";
     else if (gameMode==MODE_ZOMBIE) status+=" / ZOMBIE STARTS ON SECONDARY";
     text(hud,fontSmall,l.header.x,l.header.y+41*s,l.header.w,.45f*s,dim,status);
     hud.rect(l.header.x,l.header.bottom(),l.header.w,1,Vec4(.21f,.28f,.25f,1));

@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 10,
+  "weapon_id": 36,
+  "code": "AR-10",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.34000003300000003,
+      0,
+      0.09800000110000001
+    ],
+    "Socket_Optic": [
+      -0.059999972999999984,
+      0,
+      0.2010000049
+    ],
+    "Socket_Muzzle": [
+      0.7100000390000001,
+      0,
+      0.1330000012
+    ],
+    "Socket_Underbarrel": [
+      0.34000003300000003,
+      0,
+      0.0800000019
+    ],
+    "Socket_Side": [
+      0.024999976000000035,
+      0.0500000007,
+      0.12500000178
+    ],
+    "Socket_Stock": [
+      -0.17999997699999998,
+      0,
+      0.115000002
+    ],
+    "Socket_Magazine": [
+      0.10000002399999997,
+      0,
+      -0.044999994
+    ],
+    "action": [
+      -0.029999971000000014,
+      0.0599999987,
+      0.1550000011
+    ],
+    "eject": [
+      -0.039999991999999984,
+      -0.0579999983,
+      0.1460000015
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Handguard",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Stock",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Stock_Pad",
+      "material": "M_Rubber",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Black",
+      "pivot": [
+        0.10000002399999997,
+        0,
+        -0.044999994
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.519999981,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Optic",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.059999972999999984,
+        0,
+        0.2010000049
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.115000002,
+      -0.519999981
+    ]
+  },
+  "native_metadata_sha256": "d228c304087dd1920e220cf87dfd86af58ed3fec8fe9e49f2c19af289cf9289b",
+  "lods": [
+    {
+      "file": "ar_10_lod0.obj",
+      "vertices": 11448,
+      "triangles": 14732,
+      "sha256": "6c0b2c1b8fc60aa23d9da6089dcaf37c94a04cb1226d433b2f0a30683a864362",
+      "native_sha256": "8e840d10972d8451bb155814906c4cedf7ac60d8acbd94c165ccb2a3ae5c4a97"
+    },
+    {
+      "file": "ar_10_lod1.obj",
+      "vertices": 4534,
+      "triangles": 5476,
+      "sha256": "21d5fdf0c391df34a8c918590dbbfe53c15851483a0a830c242e1a3a76009d9b",
+      "native_sha256": "f5aea017e520032c2a7e8dafca0f630edf01cd2fb20cb6df6956269093df5841"
+    },
+    {
+      "file": "ar_10_lod2.obj",
+      "vertices": 2142,
+      "triangles": 1548,
+      "sha256": "8cda4c32df9fcb7da644eaee343a503e5946aff52bcd64ec961d36391a663e67",
+      "native_sha256": "39158bb0cc4c2e26454d0a2ac347757513ea498d2a39a8da54bb2cb8fb7a3e46"
+    }
+  ]
+}

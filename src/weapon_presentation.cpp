@@ -62,7 +62,8 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     if(action&&weapon==9)d={1,.22f,.85f};
     if(isArsenalWeapon(weapon)) {
         if(weaponPbrShaderReady()) {
-            int finish=slot==2?5:slot==1?3:weapon==W_ARSENAL_AR_02||weapon==W_ARSENAL_AR_05?1:0;
+            const int number=weapon-PRE_ARSENAL_WEAPON_COUNT+1;
+            int finish=slot==2?5:slot==1?(number==6?6:3):number==2||number==5||number==6||number==8?1:0;
             int tier=weaponMaterialQuality<=0?1:0;auto& maps=arsenalFinishes[tier][finish];
             if(!finishTried[tier][finish]){finishTried[tier][finish]=true;loadWeaponFinish(finish,weaponMaterialQuality,maps);}
             if(maps.physical)return {maps.albedo.id,maps.normal.id,slot==2?.9f:slot==1?.8f:.5f,slot==0?.6f:0,maps.rough.id,true,maps.normalRG};

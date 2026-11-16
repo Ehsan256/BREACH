@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "license": "CC0-1.0",
+  "status": "authored; gameplay, visual and performance acceptance is tracked separately",
+  "tool": "tools/package-arsenal-models.py",
+  "models": [
+    {
+      "file": "ar_01.json",
+      "sha256": "7fed8b9b7407426992b4407426e3b95435ce1f44373529d09634039908ebd59f"
+    },
+    {
+      "file": "ar_02.json",
+      "sha256": "01144e8a665678efbe139d74f9d0a85f126f7f53dbc0575ac330d6e56de9daba"
+    },
+    {
+      "file": "ar_03.json",
+      "sha256": "589e634fb2a4e0fb8474048a48f7b03804f25b0c21c0a68024d790a16bbc174b"
+    },
+    {
+      "file": "ar_04.json",
+      "sha256": "0edbfef280d7fb310afa826fa85738e0200501a515f16f07ddf8339139e579a4"
+    },
+    {
+      "file": "ar_05.json",
+      "sha256": "d0c5bbfdb5b52f32106ae33341b66e72a319a0d9f1459c4ccfe335dd117f293c"
+    },
+    {
+      "file": "ar_06.json",
+      "sha256": "6a7178d7a1e01d7e9bf33aa6f70707aeabd341703656f35793e65692422fb01e"
+    },
+    {
+      "file": "ar_07.json",
+      "sha256": "476cfb629f309e1d5349d7880a059cbc7c3ec2ac2d72c607c7c27c800a0aaa38"
+    },
+    {
+      "file": "ar_08.json",
+      "sha256": "7970de7029adb4e0e34f59028f754507752ddd6fb081b8d5f38facacbad5cd22"
+    },
+    {
+      "file": "ar_09.json",
+      "sha256": "613211b8e3906acefdcd1a14809cc5f338548b01dfbf684fd52675f97ce0c72a"
+    },
+    {
+      "file": "ar_10.json",
+      "sha256": "04490477f49282fbda68c359d498044da560e6d5a8d49fa47687ea7b35984488"
+    }
+  ]
+}

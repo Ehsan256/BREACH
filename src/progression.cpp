@@ -308,9 +308,10 @@ std::string serialize(const Profile& p) {
     }
     const auto& inv = p.inventory;
     snprintf(b, sizeof b, "armory %zu %d\n", inv.loadouts.size(), inv.active); o += b;
-    unsigned mask = 0;
-    for (int w = 0; w < armory::WEAPON_CAP; w++) if (inv.weapons[w]) mask |= 1u << w;
-    o += "owned " + std::to_string(mask) + "\n";
+    WeaponBits mask;
+    for (int w = 0; w < armory::WEAPON_CAP; w++) if (inv.weapons[w]) mask.set(w);
+    o += "owned " + std::to_string(mask.words[0]) + "\n";
+    if(WEAPON_COUNT>32)o+="owned_extra "+std::to_string(mask.words[1])+" "+std::to_string(mask.words[2])+"\n";
     for (auto a : inv.attachments) o += "oa " + std::to_string(a.first) + " " + std::to_string(a.second) + "\n";
     for (auto s : inv.skins) o += "os " + std::to_string(s.first) + " " + std::to_string(s.second) + "\n";
     for (int c : inv.charms) o += "oc " + std::to_string(c) + "\n";
@@ -348,8 +349,8 @@ bool parse(const std::string& text, Profile& out) {
     if (!(header >> key >> ver) || key != "BREACHPROF" || ver < 1 || ver > VERSION || (header >> extra)) return false;
     Profile p;
     int fields = 0, names = 0, classes = 0;
-    unsigned wxSeen = 0;
-    bool hasArmory = false, hasOwned = false, hasGadgets = false, hasWeaponKeys = false;
+    WeaponBits wxSeen;
+    bool hasArmory = false, hasOwned = false, hasOwnedExtra=false, hasGadgets = false, hasWeaponKeys = false;
     bool hasRoster=false;int savedRoster=PRE_ARSENAL_WEAPON_COUNT;
     std::array<int, armory::MAX_LOADOUTS> loadFields{};
     size_t pos = first + 1;
@@ -386,8 +387,8 @@ bool parse(const std::string& text, Profile& out) {
             for (int n = 0; n < 3; n++) { if (a[n] != 0 && a[n] != 1) return false; done[n] = a[n] != 0; }
         } else if (key == "w") {
             int n;
-            if (!(in >> n) || n < 0 || n >= WPN_MAX || (wxSeen & (1u << n))) return false;
-            wxSeen |= 1u << n;
+            if (!(in >> n) || n < 0 || n >= WEAPON_COUNT || wxSeen.test(n)) return false;
+            wxSeen.set(n);
             if (!(in >> p.wxp[n] >> p.camo[n])) return false;
         } else if (key == "cn" || key == "cl") {
             int n;
@@ -416,7 +417,12 @@ bool parse(const std::string& text, Profile& out) {
             unsigned long long mask;
             if (hasOwned || !(in >> mask) || mask > 0xffffffffULL) return false;
             hasOwned = true;
-            for (int w = 0; w < armory::WEAPON_CAP; w++) p.inventory.weapons[w] = (mask & (1ULL << w)) != 0;
+            for (int w = 0; w < 32; w++) p.inventory.weapons[w] = (mask & (1ULL << w)) != 0;
+        } else if(ver>=5&&hasArmory&&key=="owned_extra") {
+            unsigned long long middle,high;
+            if(hasOwnedExtra||!(in>>middle>>high)||middle>0xffffffffULL||high>0xffffffffULL)return false;
+            hasOwnedExtra=true;
+            for(int w=32;w<armory::WEAPON_CAP;w++)p.inventory.weapons[w]=((w<64?middle:high)>>(w%32)&1ULL)!=0;
         } else if (ver >= 2 && hasArmory && (key == "oa" || key == "os")) {
             int w, id;
             if (!(in >> w >> id) || !armory::weaponMeta(w)) return false;
@@ -454,6 +460,7 @@ bool parse(const std::string& text, Profile& out) {
     }
     if (fields != 63 || names != 31 || classes != 31) return false;
     if(ver>=4&&!hasRoster)return false;
+    if(ver>=5&&savedRoster>32&&!hasOwnedExtra)return false;
     if (ver >= 2) {
         if (!hasArmory || !hasOwned) return false;
         if(ver >= 3 && !hasGadgets) return false;
