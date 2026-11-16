@@ -109,21 +109,25 @@ def part(gltf,primitive,matrix):
     flags=int(material.get('alphaMode','OPAQUE')!='OPAQUE') | (int(material.get('doubleSided',False))<<1)
     return {'name':material.get('name','surface'),'flags':flags,'vertices':vertices,'triangles':triangles}
 
-def write_model(path,parts,origin_override=None):
+def write_model(path,parts,origin_override=None,lod_parts=None):
+    if lod_parts is not None and (len(lod_parts)!=3 or lod_parts[0] is not parts):
+        raise ValueError('Explicit LODs must contain three independent part lists, starting with parts')
     positions=np.concatenate([p['vertices'][:,:3] for p in parts]);low=positions.min(axis=0);high=positions.max(axis=0)
     origin=np.array([(low[0]+high[0])/2,low[1],(low[2]+high[2])/2]) if origin_override is None else np.asarray(origin_override,dtype='float64')
     height=max(float(high[1]-low[1]),.001)
-    for p in parts:
+    all_parts=parts if lod_parts is None else [part for level in lod_parts for part in level]
+    for p in all_parts:
         p['vertices'][:,:3]-=origin
         weight=np.clip(p['vertices'][:,1]/height,0,1)
         p['vertices'][:,12]=weight**1.5
         p['vertices'][:,13]=weight*.75 if p['flags']&1 else 0
     low-=origin;high-=origin
     payload=bytearray(b'BMESH001'+struct.pack('<II6f',1,3,*low,*high));counts=[]
-    for distance,fraction in [(0,1.),(18,.60),(40,.25)]:
-        payload.extend(struct.pack('<fI',distance,len(parts)));tri_count=0
-        for p in parts:
-            vertices,triangles=thin_sprigs(p['vertices'],p['triangles'],fraction if p['flags']&1 else 1.)
+    for level,(distance,fraction) in enumerate([(0,1.),(18,.60),(40,.25)]):
+        selected=parts if lod_parts is None else lod_parts[level]
+        payload.extend(struct.pack('<fI',distance,len(selected)));tri_count=0
+        for p in selected:
+            vertices,triangles=thin_sprigs(p['vertices'],p['triangles'],fraction if lod_parts is None and p['flags']&1 else 1.)
             label=p['name'].encode('utf8')
             if len(label)>63:raise ValueError('Part name exceeds runtime budget')
             payload.extend(label.ljust(64,b'\0'))
@@ -133,7 +137,7 @@ def write_model(path,parts,origin_override=None):
         counts.append(tri_count)
     path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(payload)
     return {'bounds':[low.tolist(),high.tolist()],'source_origin_m':origin.tolist(),'lod_triangles':counts,
-            'lod_distances_m':[0,18,40],'lod_method':'whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology',
+            'lod_distances_m':[0,18,40],'lod_method':'explicit authored branch/card LODs; shared metric frame' if lod_parts is not None else 'whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology',
             'vertex_layout':'56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention',
             'sha256':hashlib.sha256(payload).hexdigest()}
 

@@ -16,25 +16,25 @@ def main():
     for name,atlas,kind in definitions:
         model=models[name]
         rigid=kind in ('VEG_ROCK','VEG_CLIFF')
-        bindings=[atlas,'pbr:palm_bark'] if kind=='VEG_PALM' else [atlas]
+        bindings=[atlas,'pbr:palm_bark'] if kind=='VEG_PALM' else [atlas,'pbr:bark'] if kind=='VEG_TREE' else [atlas]
         if rigid:bindings+=['pbr:desert_sand']
         for binding in bindings:
             physical=binding.startswith('pbr:');material=binding.removeprefix('pbr:')
-            bark=material=='palm_bark';dust=rigid and material=='desert_sand'
+            bark=material in ('palm_bark','bark');dust=rigid and material=='desert_sand'
             record=materials[material] if physical else atlases[material]
             folder=('pbr/' if physical else 'foliage/')+material
             for file in ['color.dds','normal.dds','orm.dds']:
                 if not (ROOT/'assets'/folder/file).is_file():raise ValueError('Missing declared vegetation map: '+folder+'/'+file)
-            rows.append(dict(map='desert',model=name,kind=kind,material=material,
+            rows.append(dict(map='tree-review stage; not placed on ordinary maps' if kind=='VEG_TREE' else 'desert',model=name,kind=kind,material=material,
                 geometry_license=model['license'],geometry_source=model['source_url'],
                 material_license=record['license'],material_source=record['url'],
                 albedo='assets/'+folder+'/color.dds',normal='assets/'+folder+'/normal.dds',orm='assets/'+folder+'/orm.dds',
                 color_space='sRGB albedo; linear normal/ORM',cutout=not physical and kind!='VEG_CACTUS',two_sided=not physical and kind!='VEG_CACTUS',
                 role='up-facing dust; MEDIUM color/roughness; HIGH+ normal/ORM' if dust else 'base surface',
                 base_color_factor='1.9/2.36/1.9; legacy palm diffuse calibration' if kind=='VEG_PALM' and not bark else '1/1/1',
-                uv='signed world triplanar; coherent normal/ORM' if rigid else 'ribbed stem/arm UV; spines sample an areole; V downward; top-first rows and matching normal-Y conversion' if kind=='VEG_CACTUS' else 'authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
+                uv='signed world triplanar; coherent normal/ORM' if rigid else 'ribbed stem/arm UV; spines sample an areole; V downward; top-first rows and matching normal-Y conversion' if kind=='VEG_CACTUS' else 'authored 0.9 m repeat' if kind=='VEG_TREE' and bark else 'original curved needle cards; isolated source alpha island; top-first rows' if kind=='VEG_TREE' else 'authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
                 lod_triangles='/'.join(map(str,model['lod_triangles'])),
-                collision='independent visual scatter' if kind in ('VEG_GRASS','VEG_TALL_GRASS') else 'retained original collider policy and native ballistic triangles'))
+                collision='independent visual scatter; review stage only' if kind=='VEG_TREE' else 'independent visual scatter' if kind in ('VEG_GRASS','VEG_TALL_GRASS') else 'retained original collider policy and native ballistic triangles'))
     path=ROOT/'docs/maps/instance-material-audit.csv'
     with path.open('w',newline='',encoding='utf-8') as output:
         writer=csv.DictWriter(output,fieldnames=rows[0].keys());writer.writeheader();writer.writerows(rows)

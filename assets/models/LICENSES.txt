@@ -8,3 +8,5 @@ Palm fronds: Yughues / Nobiax, CC0 1.0 Universal.
 https://opengameart.org/content/free-palm-treez-v3
 Original tapered trunk/crown adjustments: BREACH project geometry; see tools/gen_tree.py and plants/LICENSES.txt.
 Rock geometry: original BREACH fractured/eroded shapes, tools/gen-rocks.py; see rocks/LICENSES.txt.
+
+Temperate pine variants: original BREACH geometry (tools/gen-temperate-trees.py); Poly Haven CC0 needle maps in foliage/pine_needles and scanned bark in pbr/bark. No source tree geometry imported.

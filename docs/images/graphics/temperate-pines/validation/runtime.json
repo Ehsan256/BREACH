@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_temperate_pines",
+    "EngineSHA256":  "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  979,
+    "AssetSetSHA256":  "2824153D4A61D10DD947C9ADE6BAE29324CA14B1E6C65418B038EC026FFB9F92",
+    "RuntimePEReceipt":  "runtime.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

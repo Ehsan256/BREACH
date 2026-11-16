@@ -335,6 +335,61 @@
         "orm.dds": "c30ff1b72f51046ed46bd0b65b28e7af0ffe77117aba7526cd08cce85548876c",
         "orm.png": "1bc8aa18115ef0294fa1a816a0557d31ebff18ed23919a1e29375478322590f7"
       }
+    },
+    {
+      "asset": "pine_needles",
+      "provider": "Poly Haven",
+      "url": "https://polyhaven.com/a/pine_tree_01",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "verified_date": "2026-11-17",
+      "authors": {
+        "Rob Tuytel": "photography",
+        "Rico Cilliers": "modeling"
+      },
+      "source_files": {
+        "twig_diff": {
+          "map": "twig_diff",
+          "file": "twig_diff.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pine_tree_01/pine_tree_01_twig_diff_1k.png",
+          "bytes": 3208228,
+          "md5": "a4fa4a55aab9231915a4023ea9841577",
+          "sha256": "d02c031de64b8ad671f3dd0da19870fa4783d912ae6674aeab0702871deeaeaa"
+        },
+        "twig_alpha": {
+          "map": "twig_alpha",
+          "file": "twig_alpha.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pine_tree_01/pine_tree_01_twig_alpha_1k.png",
+          "bytes": 351928,
+          "md5": "641911a5a3f543911dad04ebb26e7bca",
+          "sha256": "6f91aa99f2c27108d6f817f874954aa7df8bfbb4dea2673e9322555a6ae79d99"
+        },
+        "twig_nor_gl": {
+          "map": "twig_nor_gl",
+          "file": "twig_nor_gl.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pine_tree_01/pine_tree_01_twig_nor_gl_1k.png",
+          "bytes": 3021524,
+          "md5": "1c437201b679e4b5e6a10af8e9b9b523",
+          "sha256": "4b79eda7fe8843d71f9289bd0d3897a1b0a7310b1872b390a589a04b510b0597"
+        },
+        "twig_arm": {
+          "map": "twig_arm",
+          "file": "twig_arm.png",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/pine_tree_01/pine_tree_01_twig_arm_1k.png",
+          "bytes": 1587106,
+          "md5": "daaeae809143a9dbd43951d18557d0fc",
+          "sha256": "a6db742a445f6ba0d2d324b657d4880ba492b5415458beda6defd797f1eb01be"
+        }
+      },
+      "conversion": "Connected needle alpha island; crop (31, 40, 230, 457); 256x512, original top-first atlas UVs; coverage-preserving BC3, +Y BC5 normal, BC1 ORM; no source model geometry",
+      "runtime_sha256": {
+        "color.dds": "27964deaa71935c19aaf392f70bc94e2f3946c1c695a859124d7bcc7e56232b8",
+        "color.png": "713dbbb14af170d25f045e016944de4f55381aeb867b5a4eb81db4bf64772f81",
+        "normal.dds": "d55d450405ec3f2727ecc4476773814fb6fa3a643bc05910743eb189f3640f32",
+        "normal.jpg": "7fa153127d20888c92c50d4d7320999163c790ba019e7a80cdf2af2468d3ea89",
+        "orm.dds": "8a675d208be773c5969b989755ab8a93c2d373ff31d126215a3746658ebf2f2e",
+        "orm.png": "f21ee25c764240216ba7d0246df8568b7f987ec4966f94a32dc99277fac71be3"
+      }
     }
   ]
 }

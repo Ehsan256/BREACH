@@ -14,7 +14,7 @@ int runStaticModelTests() {
     const auto slash=reference.find_last_of("\\/");
     const auto root=slash==std::string::npos?std::string():reference.substr(0,slash+1);
     WIN32_FIND_DATAA entry{};HANDLE search=root.empty()?INVALID_HANDLE_VALUE:FindFirstFileA((root+"*.bmesh").c_str(),&entry);
-    int count=0,cactusParts=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true,cutouts=true,opaqueCacti=true;
+    int count=0,cactusParts=0,pines=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true,cutouts=true,opaqueCacti=true,pineLods=true;
     if(search!=INVALID_HANDLE_VALUE) {
         do {
             if(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
@@ -31,9 +31,24 @@ int runStaticModelTests() {
                     if(cactus) {
                         cactusParts++;opaqueCacti&=part.flags==0;
                         for(const auto& vertex:part.vertices)opaqueCacti&=vertex.color.x==0&&vertex.color.y==0;
-                    } else if(part.name!="palm_bark")cutouts&=(part.flags&3)==3;
+                    } else if(part.name!="palm_bark"&&part.name!="bark")cutouts&=(part.flags&3)==3;
+                    if(part.name=="bark")pineLods&=part.flags==0;
                 }
                 ordered&=triangles>0&&triangles<=previous;previous=triangles;
+            }
+            if(std::strncmp(entry.cFileName,"temperate_pine_",15)==0) {
+                pines++;size_t nearTriangles=0,farTriangles=0;
+                for(size_t lod=0;lod<model.lods.size();lod++) {
+                    bool bark=false,needles=false;
+                    for(const auto& part:model.lods[lod].parts) {
+                        bark|=part.name=="bark"&&part.flags==0;
+                        needles|=part.name=="pine_needles"&&(part.flags&3)==3;
+                        if(lod==0)nearTriangles+=part.indices.size()/3;
+                        if(lod==2)farTriangles+=part.indices.size()/3;
+                    }
+                    pineLods&=bark&&needles;
+                }
+                pineLods&=model.high.y>7&&model.high.y<10&&std::fabs(model.low.y)<.05f&&farTriangles*4<nearTriangles;
             }
         } while(FindNextFileA(search,&entry));
         FindClose(search);
@@ -42,6 +57,7 @@ int runStaticModelTests() {
     check(count>0&&ordered,"every plant has three valid LOD ranges with non-increasing triangle counts");
     check(count>0&&cutouts,"foliage atlas parts retain cutout and two-sided flags even when source glTF JPEG omitted alphaMode");
     check(cactusParts>=12&&opaqueCacti,"cactus skin and near-range spine parts remain opaque one-sided geometry with zero wind weights at every LOD");
+    check(pines==2&&pineLods,"both metric pine variants retain opaque bark and cutout needles while dropping over three quarters of far geometry");
     std::ifstream file(reference,std::ios::binary);
     std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
     if(bytes.size()>124) {

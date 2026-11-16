@@ -62,7 +62,7 @@ void waterSurfaceSetQuality(int quality) {
 
 void waterSurfaceBeginMap(int map,int quality) {
     for(auto& surface:surfaces)surface.mesh.destroy();surfaces.clear();
-    static const bool disabled=getenv("MW4_NOWATER")||getenv("MW4_OLDWATER")||getenv("MW4_OLDMATERIALS")||getenv("MW4_OLDPBR")||getenv("MW4_NOPBR")||getenv("MW4_MATERIALCHECK");
+    static const bool disabled=getenv("MW4_NOWATER")||getenv("MW4_OLDWATER")||getenv("MW4_OLDMATERIALS")||getenv("MW4_OLDPBR")||getenv("MW4_NOPBR")||getenv("MW4_MATERIALCHECK")||getenv("MW4_TREECHECK");
     active=map==2&&!disabled;
     if(!active){waterSurfaceRelease();return;}
     waterSurfaceSetQuality(quality);

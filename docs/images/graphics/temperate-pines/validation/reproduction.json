@@ -1,0 +1,21 @@
+{
+  "files": {
+    "assets/foliage/pine_needles/color.dds": "27964deaa71935c19aaf392f70bc94e2f3946c1c695a859124d7bcc7e56232b8",
+    "assets/foliage/pine_needles/color.png": "713dbbb14af170d25f045e016944de4f55381aeb867b5a4eb81db4bf64772f81",
+    "assets/foliage/pine_needles/LICENSES.txt": "14c1bc9bb053b1d0ec5e4ca6502e7995dabf0a7acf082496bfa5393f4a7c015a",
+    "assets/foliage/pine_needles/normal.dds": "d55d450405ec3f2727ecc4476773814fb6fa3a643bc05910743eb189f3640f32",
+    "assets/foliage/pine_needles/normal.jpg": "7fa153127d20888c92c50d4d7320999163c790ba019e7a80cdf2af2468d3ea89",
+    "assets/foliage/pine_needles/orm.dds": "8a675d208be773c5969b989755ab8a93c2d373ff31d126215a3746658ebf2f2e",
+    "assets/foliage/pine_needles/orm.png": "f21ee25c764240216ba7d0246df8568b7f987ec4966f94a32dc99277fac71be3",
+    "assets/foliage/pine_needles/sources.json": "bffc4ace5a20edcce254185d538fcbc6185526b6666dab0a7f4a1ca1cd9e15e0",
+    "assets/models/plants/temperate_pine_1.bmesh": "09252cdeee305baa924af6630c23b81eb7b3e4e9afaf04c5c7bb271e6809117a",
+    "assets/models/plants/temperate_pine_1.json": "04b70780ca152a062a815264aaf506d621b52e289ef532364340ced453c1b725",
+    "assets/models/plants/temperate_pine_2.bmesh": "da250670011f6c831218960fe82aa393462ab8626b764d49eb3f4ee5c73b0f92",
+    "assets/models/plants/temperate_pine_2.json": "63865e3223b2be334f4a02a58d1bcb4b49f151ff9bf9c80fd33be0c47671a336",
+    "assets/models/manifest.json": "b8f1b7b481e916e955daa3695d67a2c20109332282999b6fe92e590c73dc3ee1",
+    "assets/models/LICENSES.txt": "294582a5172957ea4cc4e78e21267803a4c96264d59345a24b9088c2f15ab5f4",
+    "assets/foliage/sources.json": "e002295eeebdbcc9d80649083194112f198595403a308c66b2007936ab2976fd"
+  },
+  "changed": [],
+  "reproduced": true
+}

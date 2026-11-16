@@ -1,0 +1,905 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 2 MB, peak commit 2 MB
+[zombietest] ---- begin ----
+[shipment] PvpRules check ok (id 7)
+[zombietest] PASS  T1 wave health: 200 / 230 / 264.5 / 349.8 (x1.15 a wave)  (2000 2300 2645 3498 (x10))
+[zombietest] PASS  T1 spawned shambler matches the table, difficulty still multiplies  (hp 264 scaled 343)
+[zombietest] PASS  T2 wave count: base growth with authored boss and runner-surge budgets  (bad wave 0 got 0)
+[zombietest] PASS  T5 brute health x1.6, speed 2.7  (hp 559 speed 270)
+[zombietest] PASS  T5 brute melee deals 40 (REGULAR)  (damage 40)
+[zombietest] PASS  T5 runner is faster than the brute on waves 5..30, all difficulties  (difficulty 0 wave 0)
+[zombietest] PASS  T10 queue does not grow enemies mid-loop and flushes all on free cells  (before 5 after 10)
+[zombietest] PASS  T10 resetGame clears the pending queue  (left 0)
+[zombietest] PASS  T12 all 11 kinds build with sane stats, ZK_COUNT == 11  (bad kind -1)
+[zombietest] PASS  T9 host bursts exactly 4 crawlers at 66% and 33%  (at 66% 4, at 33% 4)
+[zombietest] PASS  T9 host telegraphs, then spawns 1-2 zombies and counts them  (queued 1 spawned 1)
+[zombietest] PASS  T9 host never spawns past its lifetime limit  (queued 0)
+[zombietest] PASS  T9 host never spawns at the MAX_ZOMBIES_ALIVE ceiling  (alive 71 queued 0)
+[zombietest] PASS  T9 host death burst releases exactly 7 crawlers (wave < 10)  (queued 7 crawlers 7)
+[zombietest] PASS  T9 200 host death bursts inside an enemies loop do not invalidate it  (last size 8)
+[zombietest] PASS  T6 volatile is faster than the runner on waves 1..40, all difficulties  (difficulty 0 wave 0)
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[zombietest] PASS  T6 volatile deals exactly 10 (REGULAR, 3 m), 0 at 6 m, 13.5 on VETERAN  (near 100 far 0 vet 135)
+[zombietest] PASS  T6 volatile explodes exactly once (fuse+shot, both orders)  (blast then shot 100, shot then blast 100)
+[zombietest] PASS  T6 chain: both volatiles explode once, only the near one hurts the player  (both 1 dmg 100 after repeat 100)
+[zombietest] PASS  T8 anchor winds up, then fires a straight tendril (kind 3, src = anchor netId)  (windup 1 projs 1)
+[zombietest] PASS  T8 passive anchor never winds up or fires  (atkT 0 projs 0)
+[zombietest] PASS  T8 tendril hit roots for 2.5 s and deals exactly 4  (root 25 hp 960)
+[zombietest] PASS  T8 rooted player cannot walk or jump, but can still look  (moved 0 jumpV 0 look 1)
+[zombietest] PASS  T8 root ends at 2.5 s and starts the 1.5 s grace period  (time 251 grace 150)
+[zombietest] PASS  T8 tendril during the grace period damages but does not root  (root 0 hp 960)
+[zombietest] PASS  T8 killing the anchor breaks the root immediately  (rooted 1 root 0)
+[zombietest] PASS  T8 20% anchor damage breaks the root, 19% does not  (at19 1 at21 1)
+Player killed on wave 6, score 0
+[zombietest] PASS  T8 death and respawn clear the root  (death 1 respawn 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2896 ground-blocked, 19024 nodes (16 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  T7 teleporter blinks more than 2 m within 8 s and never lands in a collider  (jump 158 inCollider 0)
+[zombietest] PASS  T7 teleporter melees for exactly 5, then not again before 5.0 s  (dmg 50 second hit 50)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T11 brute consumes the donor without credit and fires a flung-zombie projectile  (proj 1 donorGone 1 unpaid 1)
+[zombietest] PASS  T11 flung zombie deals 14 damage on a hit  (dmg 140 (x10))
+[zombietest] PASS  T11 brute without a donor melees for 40 and throws nothing  (dmg 400 (x10) noProj 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+boss spawned: wave 5 hp 4198 at (21.9,-26.9)
+[zombietest] PASS  T13 wave 5: boss pending, wave held, exactly one boss with zombie-scale HP, 8 escorts around it  (pend 1 held 1 bosses 1 esc 8)
+[zombietest] PASS  T14 waves 5, 10, 15 are boss waves, all others are not; survival still boss-pends on wave 5  (boss 3 other 0 surv 1)
+boss spawned: wave 5 hp 4198 at (28.6,22.8)
+boss spawned: wave 5 hp 5247 at (25.6,-2.2)
+boss spawned: wave 5 hp 6559 at (26.3,-24.2)
+boss spawned: wave 5 hp 4198 at (27.0,-19.5)
+[zombietest] PASS  T14b each boss spawn is 25% stronger (health, speed); tier restarts after a reset  (tiers 1 hp 4197 5247 6558)
+boss spawned: wave 5 hp 4198 at (23.4,-22.6)
+[zombietest] PASS  T15 zombie boss death drops one 2x damage power-up lasting 60 s  (drops 1 life 60)
+[zombietest] PASS  T16 2x damage lasts 60 s and a second pickup refreshes instead of stacking  (t1 60 count 1 t2 60)
+[zombietest] PASS  T16 hand grenade deals 165 normally and 330 with 2x damage, self damage stays 58  (g1 1 g2 1)
+[shop] map 0: placed 0 objects (0 candidates)
+[zombietest] PASS  T16 melee damage doubles with the power-up  (m1 55 m2 110)
+[zombietest] PASS  T16 random zombie drops never produce 2x damage  (drops 1103 never4 1)
+[zombietest] PASS  T17 multiplier: 27 -> 27 / 28.35 (t1) / 29.7 (t2) / 54 (2x) / 56.7 (t1+2x) / 28.35 (survival)  (270 283 540 567 (x10))
+[zombietest] PASS  gun tier survives death (score banked), clears on a new run  ()
+[zombietest] PASS  5 s spawn immunity blocks damage; 3 s respawn wait  ()
+[zombietest] PASS  T18 score tiers at 4000 * n^1.35, +5 % of base each (additive), capped at 20, once per tier  (4999 1 5000 1 10k 1 20k 1)
+[zombietest] PASS  T18 upgrade resets to tier 0 on a new run and also applies in survival  (cleared 1 surv 1)
+[zombietest] PASS  T18b M4 body shots to kill stay in the band for every difficulty, waves 1-100  (diff 0 wave 0 stk x10 0)
+[zombietest] PASS  T18b health and damage track smoothly every wave without calibration cliffs  ()
+[zombietest] PASS  T18b no stacked body shot one-shots a full-health enemy, headshots/heavy guns/boss/non-wave-modes stay unguarded  ()
+boss spawned: wave 5 hp 4198 at (21.8,-26.0)
+boss spawned: wave 5 hp 5247 at (-26.4,21.9)
+boss spawned: wave 5 hp 6559 at (-26.3,12.6)
+[zombietest] PASS  T13c boss spawns and scales (sanity before the ratio check)  ()
+[zombietest] PASS  T13c boss stays at least 12x a trash zombie's health at every boss wave, every tier, and the first-boss ratio never drops with wave  (ratio lo x10 119 hi x10 234 grows 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T19 a 58 m/s launcher round at 20 fps detonates on a zombie in its path (scale 1.0 and 1.6)  (a 1 b 1)
+[zombietest] PASS  T20 hand grenade rests on top of a 1 m crate, not at y = 0.12  (y 112 (x100))
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T21 80 zombies cost under 4 ms per updateEnemies and corpses are capped at 40  (ms*100 6 dead 20)
+[zombietest] PASS  T23 two overlapping acid pools deal the same damage as one (3.6 per 0.5 s)  (one 143 two 143 (x10))
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T24 120 s soak at wave 12: no NaN, nobody outside the map  (ok 1 alive 21)
+[zombietest] PASS  T26 a zombie at the foot of the building cannot melee a player on the roof  (hp 100)
+[zombietest] PASS  T27 the same zombie on the roof still hits (reach is not broken)  (hp 55)
+[zombietest] PASS  T28 a 1.2 m elevation difference is still inside melee reach  (hp 55)
+[zombietest] PASS  T29 Q/D/G packets round-trip and bad input is rejected  (q 111 d 1)
+[zombietest] PASS  T29 E (projectile) packet round-trips; an old unversioned HELLO is refused  (e 11 hello 1)
+[zombietest] PASS  T30 pickup is validated by distance (<= 2.2 m), applied once, timer = 15 s  (farOk 1 nearOk 1 active 1 twice 1)
+[zombietest] PASS  T30 host list carries the team timer (deciseconds)  (n 1 t 150)
+[zombietest] PASS  T30 at most 8 drops with unique ids 1..255  (n 8 uniq 1 ids 1)
+[zombietest] PASS  T31 client mirror adopts the host timer list, a mirrored pickup adds no timer and the nuke only kills on the host  (adopt 1 clr 1 notimer 1 nokill 1)
+[zombietest] PASS  T31 mirrored max ammo refills locally  (ammo 1)
+[zombietest] PASS  T32 projectile snapshot spawns / updates a visual glob and the landing leaves an acid pool (no direct damage)  (spawn 1 upd 1 impact 1 dmg 1)
+[zombietest] PASS  T33 a spitter spits at a target 3 m above but not at one 12 m above  (low 1 roof 0)
+[zombietest] PASS  T34 tank charge ends (stun) when the target's floor changes > 1.5 m, and never starts against another floor  (charged 1 after 3 never 1)
+[zombietest] PASS  T35 a zombie under a roof groans instead of swinging; a soldier cannot shoot through the slab  (groan 1 hp 100)
+[zombietest] PASS  T40 every zombie kind spawns after its unlock wave and never before  (missing kind -1 early kind -1)
+[zombietest] PASS  T40 waves 1-40: health, ordinary-wave count and speed keep ramping  (first bad wave 0)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2960 ground-blocked, 19008 nodes (64 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  T41 spawns are >= 16 m away, on walkable ground, and clear of props  (built 1 far 1 walk 1 clear 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T41 wave spawner respects ZOMBIE_ALIVE_CAP_MAX  (alive 40->40 queue 5->5)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T41 all 11 kinds die from damage with finite corpse state and no in-loop pushes  (die 1 finite 1 noPush 1 bad -1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T41 exploder death blast hurts a nearby zombie, not the far player  (blast dmg 82 player 100)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T41 overkill credits exactly one kill and one score award  (kills 1 score 100)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T42 zombie corpses: capped at 20 in zombie mode and all gone after 10 s  (capped 20 left 0)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T42 a zombie stuck 6x in plain sight (12 m away) is relocated instead of standing still  (moved 200 dm)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  T43 nuke kills every zombie including the armored tank  (alive 0)
+[zombietest] PASS  T44 failed watchdog relocation retains a short retry instead of claiming recovery  ()
+[zombietest] PASS  T44 real movement resets the progress timeout immediately instead of waiting for its poll  ()
+[zombietest] PASS  T44 screamer intentionally holding its distance is not relocated by the chaser watchdog  ()
+[zombietest] PASS  T44 screamer stalled beyond its preferred range still uses chaser recovery  ()
+[zombietest] PASS  T44 progress audit tracks stable IDs through spawn, reorder and duplicate cosmetic seeds  ()
+[zombietest] PASS  T44 progress audit replaces stale failure counts after despawn and cohort changes  ()
+[zombietest] PASS  T44 audit distinguishes an intentional screamer band from ordinary and out-of-range stalls  ()
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 44 ms (verts 262236 -> 468573), chunks 132 in 48 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 130.6 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[T44-scenario] map 0 seed 1000 idBase 39200
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 0 alive 70 far 17 frozen 0)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 42 ms (verts 224868 -> 488886), chunks 104 in 48 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 121.5 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[T44-scenario] map 1 seed 1001 idBase 39200
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 1 alive 51 far 3 frozen 0)
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 17 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 139.2 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T44-scenario] map 2 seed 1002 idBase 39200
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 2 alive 42 far 3 frozen 0)
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 44 ms (verts 264064 -> 544188), chunks 183 in 56 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 138.7 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T44-scenario] map 3 seed 1003 idBase 39200
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 3 alive 70 far 12 frozen 0)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 43 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 82.6 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[T44-scenario] map 4 seed 1004 idBase 39200
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 4 alive 51 far 9 frozen 0)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 127.8 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[T44-scenario] map 0 seed 1000 idBase 39300
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 0 alive 68 far 16 frozen 0)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 43 ms (verts 224868 -> 488886), chunks 104 in 48 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 123.2 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[T44-scenario] map 1 seed 1001 idBase 39300
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 1 alive 70 far 11 frozen 0)
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 17 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 46.0 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T44-scenario] map 2 seed 1002 idBase 39300
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 2 alive 39 far 3 frozen 0)
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 44 ms (verts 264064 -> 544188), chunks 183 in 58 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 139.5 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T44-scenario] map 3 seed 1003 idBase 39300
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 3 alive 70 far 13 frozen 0)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 43 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 84.7 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[T44-scenario] map 4 seed 1004 idBase 39300
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 4 alive 51 far 9 frozen 0)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 124.1 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[T44-scenario] map 0 seed 1000 idBase 440000
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 0 alive 70 far 12 frozen 0)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 46 ms (verts 224868 -> 488886), chunks 104 in 51 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 129.7 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[T44-scenario] map 1 seed 1001 idBase 441000
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 1 alive 70 far 11 frozen 0)
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 17 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 48.1 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T44-scenario] map 2 seed 1002 idBase 442000
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 2 alive 39 far 3 frozen 0)
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 43 ms (verts 264064 -> 544188), chunks 183 in 60 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 141.8 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T44-scenario] map 3 seed 1003 idBase 443000
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 3 alive 44 far 3 frozen 0)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 44 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 88.1 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[T44-scenario] map 4 seed 1004 idBase 444000
+[zombietest] PASS  T44 map horde audit: no chasing zombie is left standing frozen after 90 s  (map 4 alive 68 far 13 frozen 0)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 3536 ground-blocked, 18944 nodes (576 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  T45 roof player: hit box sits at roof height and zombies on the ground below cannot hurt them  (roof hit 1 ground-level hit 0 hp 100)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 44 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.5 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[T46-scenario] map 0 seed 4600 idBase 460000
+Player killed on wave 25, score 124315
+[T46-timing] map 0 samples 9000 over25 0 p50 120.1 us p99 1505.3 us validCycles 9000 cycleP50 296774 cycleP99 3745997 cycleMax 9432884
+[T46-timing] map 0 slowRank 1 step 503 alive 20 wall 3812.6 us cycles 9432884 valid 1
+[T46-timing] map 0 slowRank 2 step 5899 alive 40 wall 2723.2 us cycles 6762912 valid 1
+[T46-timing] map 0 slowRank 3 step 7038 alive 37 wall 2617.2 us cycles 6390757 valid 1
+[T46-timing] map 0 slowRank 4 step 7528 alive 39 wall 2538.2 us cycles 6297408 valid 1
+[T46-stat] map 0 kills 577 maxTotal 70 maxDead 20 maxAlive 50 far 6 frozen 0 worst 3812 us pending 0
+[zombietest] PASS  T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap  (map 0 dead 20 frozen 0 worst 3812 us)
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 18 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 45.6 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[T46-scenario] map 2 seed 4602 idBase 462000
+[T46-timing] map 2 samples 9000 over25 0 p50 113.2 us p99 1477.2 us validCycles 9000 cycleP50 280550 cycleP99 3663381 cycleMax 6943624
+[T46-timing] map 2 slowRank 1 step 824 alive 29 wall 2856.8 us cycles 6943624 valid 1
+[T46-timing] map 2 slowRank 2 step 6427 alive 33 wall 2614.1 us cycles 6460646 valid 1
+[T46-timing] map 2 slowRank 3 step 4174 alive 40 wall 2416.4 us cycles 5748287 valid 1
+[T46-timing] map 2 slowRank 4 step 2101 alive 40 wall 2413.0 us cycles 5580809 valid 1
+[T46-stat] map 2 kills 555 maxTotal 70 maxDead 20 maxAlive 50 far 34 frozen 0 worst 2856 us pending 0
+[zombietest] PASS  T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap  (map 2 dead 20 frozen 0 worst 2856 us)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 46 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 91.0 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[T46-scenario] map 4 seed 4604 idBase 464000
+[T46-diag] t 119 map 4 id 464235 kind 4 variant 0 dist 15.3 moved 0.67 stuckRun 1 wdT 2.1 pos (-9.4,0.0,-8.9)
+[T46-timing] map 4 samples 9000 over25 0 p50 109.0 us p99 4137.0 us validCycles 9000 cycleP50 270566 cycleP99 10174446 cycleMax 28399236
+[T46-timing] map 4 slowRank 1 step 6165 alive 40 wall 11478.8 us cycles 28399236 valid 1
+[T46-timing] map 4 slowRank 2 step 4819 alive 38 wall 10558.8 us cycles 26231961 valid 1
+[T46-timing] map 4 slowRank 3 step 4859 alive 38 wall 10077.1 us cycles 24990953 valid 1
+[T46-timing] map 4 slowRank 4 step 4839 alive 38 wall 9107.9 us cycles 22480472 valid 1
+[T46-stat] map 4 kills 569 maxTotal 68 maxDead 20 maxAlive 48 far 11 frozen 0 worst 11478 us pending 0
+[zombietest] PASS  T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap  (map 4 dead 20 frozen 0 worst 11478 us)
+[zombietest] PASS  T47 zombie 4 m below / at the foot of a 3 m block cannot melee a player on it  (below 0 base 0)
+[zombietest] PASS  T48 zombie on the same level still melees  (same 1)
+[zombietest] PASS  T49 stairs-adjacent (0.7 m up) melee still works  (stairs 1)
+[zombietest] PASS  T25 DEAGLE does 62 body damage at 220 rpm  (dmg 62 rpm 220)
+[zombietest]   D1 type 0 1.2 m/s: planted ankle mean 0.067 max 0.139 m/s over 124 samples
+[zombietest]   D1 type 0 2.5 m/s: planted ankle mean 0.187 max 0.359 m/s over 124 samples
+[zombietest]   D1 type 0 4.0 m/s: planted ankle mean 0.330 max 0.630 m/s over 124 samples
+[zombietest]   D1 type 1 1.2 m/s: planted ankle mean 0.069 max 0.143 m/s over 124 samples
+[zombietest]   D1 type 1 2.5 m/s: planted ankle mean 0.189 max 0.434 m/s over 124 samples
+[zombietest]   D1 type 1 4.0 m/s: planted ankle mean 0.342 max 0.801 m/s over 124 samples
+[zombietest] PASS  A1 D1 stance-foot world speed stays under 11% of the walking speed (rifleman + heavy at 1.2 / 2.5 / 4 m/s)  (worst 8.6% of speed, mean 342 mm/s, max 801 mm/s)
+[zombietest]   anim zombie kind 0 1.2 m/s: planted ankle mean 0.070 max 0.151 over 124 samples
+[zombietest]   anim zombie kind 0 2.5 m/s: planted ankle mean 0.187 max 0.356 over 124 samples
+[zombietest]   anim zombie kind 0 4.0 m/s: planted ankle mean 0.331 max 0.686 over 124 samples
+[zombietest]   anim zombie kind 1 1.2 m/s: planted ankle mean 0.074 max 0.197 over 124 samples
+[zombietest]   anim zombie kind 1 2.5 m/s: planted ankle mean 0.195 max 0.435 over 124 samples
+[zombietest]   anim zombie kind 1 4.0 m/s: planted ankle mean 0.346 max 0.808 over 124 samples
+[zombietest]   anim zombie kind 2 1.2 m/s: planted ankle mean 0.074 max 0.189 over 124 samples
+[zombietest]   anim zombie kind 2 2.5 m/s: planted ankle mean 0.195 max 0.423 over 124 samples
+[zombietest]   anim zombie kind 2 4.0 m/s: planted ankle mean 0.347 max 0.815 over 124 samples
+[zombietest]   anim zombie kind 3 1.2 m/s: planted ankle mean 0.072 max 0.184 over 124 samples
+[zombietest]   anim zombie kind 3 2.5 m/s: planted ankle mean 0.191 max 0.401 over 124 samples
+[zombietest]   anim zombie kind 3 4.0 m/s: planted ankle mean 0.336 max 0.629 over 124 samples
+[zombietest]   anim zombie kind 4 1.2 m/s: planted ankle mean 0.082 max 0.328 over 124 samples
+[zombietest]   anim zombie kind 4 2.5 m/s: planted ankle mean 0.206 max 0.570 over 124 samples
+[zombietest]   anim zombie kind 4 4.0 m/s: planted ankle mean 0.346 max 0.887 over 124 samples
+[zombietest]   anim zombie kind 5 1.2 m/s: planted ankle mean 0.069 max 0.205 over 124 samples
+[zombietest]   anim zombie kind 5 2.5 m/s: planted ankle mean 0.194 max 0.586 over 124 samples
+[zombietest]   anim zombie kind 5 4.0 m/s: planted ankle mean 0.342 max 0.703 over 124 samples
+[zombietest]   anim zombie kind 7 1.2 m/s: planted ankle mean 0.102 max 0.600 over 124 samples
+[zombietest]   anim zombie kind 7 2.5 m/s: planted ankle mean 0.187 max 0.357 over 124 samples
+[zombietest]   anim zombie kind 7 4.0 m/s: planted ankle mean 0.329 max 0.608 over 124 samples
+[zombietest]   anim zombie kind 8 1.2 m/s: planted ankle mean 0.074 max 0.260 over 124 samples
+[zombietest]   anim zombie kind 8 2.5 m/s: planted ankle mean 0.182 max 0.490 over 124 samples
+[zombietest]   anim zombie kind 8 4.0 m/s: planted ankle mean 0.341 max 0.700 over 124 samples
+[zombietest] PASS  AN1 anim: zombie kinds keep the stance foot planted (under 12% of the walking speed at 1.2 / 2.5 / 4 m/s)  (worst 8.7%)
+[zombietest]     worst at t=6.65 s entry 3 part 43  a(-0.07 -0.10 -0.11) b(-0.08 -0.12 -0.21) phase 50.93 amp 1.00
+[zombietest]   anim continuity soldier 0: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.22 s entry 3 part 43  a(-0.08 -0.11 -0.10) b(-0.09 -0.12 -0.20) phase 38.27 amp 1.00
+[zombietest]   anim continuity soldier 1: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=9.27 s entry 11 part 39  a(0.39 1.17 -0.25) b(0.34 1.07 -0.13) phase 67.19 amp 0.00
+[zombietest]   anim continuity soldier 3: max per-frame limb point move 0.160 m
+[zombietest]     worst at t=6.50 s entry 1 part 43  a(0.12 -0.15 -0.18) b(0.13 -0.17 -0.28) phase 28.83 amp 1.00
+[zombietest]   anim continuity soldier 5: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.85 s entry 1 part 8  a(0.07 -0.10 -0.09) b(0.08 -0.11 -0.19) phase 54.02 amp 1.00
+[zombietest]   anim continuity zombie 0: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.82 s entry 1 part 8  a(0.07 -0.10 -0.09) b(0.08 -0.11 -0.19) phase 54.02 amp 1.00
+[zombietest]   anim continuity zombie 1: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.42 s entry 3 part 8  a(-0.06 -0.10 -0.08) b(-0.07 -0.11 -0.18) phase 50.88 amp 1.00
+[zombietest]   anim continuity zombie 2: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.53 s entry 1 part 8  a(0.06 -0.09 -0.08) b(0.07 -0.11 -0.18) phase 54.02 amp 1.00
+[zombietest]   anim continuity zombie 3: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.18 s entry 1 part 8  a(0.11 -0.14 -0.16) b(0.12 -0.16 -0.26) phase 28.84 amp 1.00
+[zombietest]   anim continuity zombie 4: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.60 s entry 3 part 8  a(-0.08 -0.11 -0.09) b(-0.08 -0.12 -0.20) phase 44.56 amp 1.00
+[zombietest]   anim continuity zombie 5: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=4.72 s entry 15 part 4  a(-0.33 0.23 -0.31) b(-0.30 0.20 -0.22) phase 41.52 amp 1.00
+[zombietest]   anim continuity zombie 6: max per-frame limb point move 0.101 m
+[zombietest]     worst at t=6.75 s entry 1 part 8  a(0.10 -0.14 -0.17) b(0.11 -0.15 -0.27) phase 35.15 amp 1.00
+[zombietest]   anim continuity zombie 7: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.45 s entry 13 part 4  a(0.44 1.12 -0.49) b(0.39 1.00 -0.43) phase 45.01 amp 1.00
+[zombietest]   anim continuity zombie 8: max per-frame limb point move 0.141 m
+[zombietest]     worst at t=6.35 s entry 1 part 8  a(0.07 -0.10 -0.10) b(0.08 -0.12 -0.20) phase 47.76 amp 1.00
+[zombietest]   anim continuity zombie 9: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=6.88 s entry 3 part 8  a(-0.07 -0.10 -0.10) b(-0.08 -0.12 -0.20) phase 57.22 amp 1.00
+[zombietest]   anim continuity zombie 10: max per-frame limb point move 0.102 m
+[zombietest]     worst at t=9.07 s entry 15 part 4  a(-0.52 1.26 -0.18) b(-0.45 1.55 0.12) phase 59.88 amp 0.00
+[zombietest]     worst at t=9.07 s entry 15 part 4  a(-0.53 1.33 -0.21) b(-0.37 1.56 0.15) phase 60.37 amp 0.00
+[zombietest]     worst at t=9.17 s entry 15 part 4  a(-0.42 1.55 -0.07) b(-0.47 1.36 -0.39) phase 62.99 amp 0.00
+[zombietest]     worst at t=9.05 s entry 15 part 4  a(-0.35 1.08 -0.22) b(-0.49 1.42 -0.13) phase 64.85 amp 0.00
+[zombietest]     worst at t=9.07 s entry 15 part 4  a(-0.66 1.64 -0.04) b(-0.68 2.15 0.26) phase 38.11 amp 0.00
+[zombietest]     worst at t=9.17 s entry 17 part 4  a(-0.47 1.73 -0.10) b(-0.49 1.50 -0.44) phase 52.57 amp 0.00
+[zombietest]     worst at t=4.72 s entry 15 part 4  a(-0.33 0.23 -0.31) b(-0.30 0.20 -0.22) phase 41.52 amp 1.00
+[zombietest]     worst at t=9.17 s entry 15 part 4  a(-0.64 2.16 -0.13) b(-0.66 1.85 -0.58) phase 39.93 amp 0.00
+[zombietest]     worst at t=9.07 s entry 17 part 4  a(-0.57 1.41 -0.15) b(-0.43 1.62 0.12) phase 55.23 amp 0.00
+[zombietest]     worst at t=9.07 s entry 15 part 4  a(-0.53 1.39 -0.16) b(-0.41 1.63 0.18) phase 60.22 amp 0.00
+[zombietest]     worst at t=9.17 s entry 15 part 4  a(-0.42 1.56 -0.06) b(-0.46 1.35 -0.37) phase 62.91 amp 0.00
+[zombietest] PASS  AN2 anim: soldier pose continuity, no limb point moves more than 18 cm per 60 Hz frame (relative to the body) through idle/walk/run/alert/fire/hit/turn  (worst 16.0 cm)
+[zombietest] PASS  AN3 anim: zombie pose continuity (all kinds, idle/walk/run/stop/alert/hit/turn): no limb point moves more than 25 cm per 60 Hz frame  (worst 14.1 cm)
+[zombietest] PASS  AN3b anim: zombie melee strike (fast on purpose) stays under 60 cm per frame  (worst 58.6 cm)
+[zombietest] PASS  AN4 anim: 400 random enemies x 40 random frames (extreme dt, scale, state) never produce NaN / inf limb points  (0)
+[zombietest] PASS  AN5 anim: face expression follows the state (boss 20, hit 7, aiming 6, dead 8..10) and is always a valid sheet id  (boss 0 hit 0 aim 0 dead 0)
+[zombietest] PASS  AN6 anim: leg IK keeps the stance foot on a 30% slope (lowest ankle never sinks more than 5 cm and never floats more than 11 cm off the sloped ground, up and down)  (lowest 0.3 cm .. 9.7 cm)
+[zombietest] PASS  A2 D9 reaction time and spread fall, aim speed rises: recruit > regular > veteran  (reaction 170/100/68 (x100))
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  A3 D9 startled pause: recruit longer than veteran, regular unchanged (0.34 s)  (544 / 340 / 231 ms)
+[zombietest] PASS  A4 D6 noise radii: rifle 52 (26 suppressed), shotgun 62, sniper 70, sprint 16, walk 8, crouch / slow silent  (radii 1 foot 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  A5 D6 an unsuppressed shot alerts enemies at 20 m and 40 m, a suppressed one only the 20 m one  (loud 1 quiet 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  A6 D2 hit part classified (head / leg / torso / arm) with its own reaction: snap / limp / long stagger / short stagger  (parts 1 fx 1 stagger torso 400 ms arm 200 ms)
+[zombietest] PASS  A7 D2 stagger slows the enemy (speed ~0.55x) and blends the flinch in and out  (vel 1650 vs 3000 mm/s, blend 1000 -> 0 permille)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  A8 D3 death fall follows the shot direction (front -> thrown back, back -> face down, side -> spins) and the body slides 0.1-0.7 m away from the shooter  (kinds 0/1/2 slide 600 mm)
+[zombietest] PASS  A9 D3 the death slide never pushes a corpse into a wall  (dz 0 mm)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  A10 D8 a nearby enemy calls out man down (+ hears it), per-enemy cooldown blocks a second shout, then a flank call works  (barked 1 limited 1 again 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2896 ground-blocked, 19024 nodes (16 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  A11 D14 stuck run < 3 does nothing, run 3 hops to a free nav cell (path cleared) and counts a recovery  (hop 1 free 1 moved 900 mm)
+[zombietest] PASS  A12 D14 stuck run 5 abandons the route: INVESTIGATE toward a random free spot  (wander 1 state 1)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 44 ms (verts 262236 -> 468573), chunks 132 in 48 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.9 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 42 ms (verts 224868 -> 488886), chunks 104 in 48 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 121.6 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 17 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 46.3 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 43 ms (verts 264064 -> 544188), chunks 183 in 57 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 138.6 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 43 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 82.0 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[zombietest] PASS  A13 D16 no ground-walkable nav cell inside a tall collider on any map (cars, containers, walls)  (0 of 5074 sampled cells)
+[zombietest] PASS  A14 D16 paths from the player spawn to every enemy spawn exist and never route through a collider  (60 paths, 0 bad, 0 missing)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 44 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 87.2 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 3184 ground-blocked, 18976 nodes (256 above 1m, 0 reachable from spawn), 1 colliders
+Player killed on wave 3, score 0
+[zombietest] PASS  T50 ladder: the shambler climbs onto the 3 m block and attacks the player there  (maxY 30 y 30 hp 1)
+[zombietest] PASS  T50 ladders are optional per zombie, and brutes / tanks never climb them  (0 0 0)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 3184 ground-blocked, 18976 nodes (256 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  T50 no climbable route: the horde gathers at the foot of the block (nobody clips up or wanders off) and spreads out, player untouched  (maxY 0 near 6 minDist 94 hp 100)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25981)
+net: hosting on udp 25981 (coop=1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25981)
+net: searching for host on udp 25981 (127.0.0.1)
+net: discovery ping from 127.0.0.1:61819
+net: host found, handshaking
+net: player 2 (ONE) joined team 1 from port 61819
+net: joined as id 2 team 1
+[zombietest] PASS  T51 revive host: client joined, nobody is downed while everyone lives  (id 2)
+revive: player 2 is down (bleeds out in 10 s)
+[zombietest] PASS  T51 revive host: a teammate's death makes them downed (host state) and every client is told  (host downed 1 lines 13 bleed 71)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25981)
+net: searching for host on udp 25981 (127.0.0.1)
+net: discovery ping from 127.0.0.1:49730
+net: host found, handshaking
+net: player 3 (TWO) joined team 1 from port 49730
+net: joined as id 3 team 1
+[zombietest] PASS  T51 revive host: a late joiner is told who is downed  (c2 status 2 lines 24)
+revive: player 2 revived by 1
+[zombietest] PASS  T51 revive host: holding F revives in ~4 s (progress shown on the way), the notice reaches clients  (mid 49% downed 0 notice 1/1)
+revive: player 2 is down (bleeds out in 10 s)
+revive: player 2 bled out
+[zombietest] PASS  T51 revive host: left alone, the downed player bleeds out after 30 s and every client sees them cleared  (again 1 now 0)
+revive: player 1 is down (bleeds out in 10 s)
+revive: player 1 revived by 2
+revive: you were revived (+40 hp)
+[zombietest] PASS  T51 revive host: a client holding F (VH) revives the downed host; respawn is blocked while bleeding  (downed 1 blocked 1 state 1 hp 40)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: hosting on udp 25983 (coop=1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery ping from 127.0.0.1:61226
+net: host found, handshaking
+net: player 2 (CLI) joined team 1 from port 61226
+net: joined as id 2 team 1
+[zombietest] PASS  T52 revive client: VR state is mirrored, a stale one is ignored, holding F near a downed teammate is reported to the host  (applied 1 stale 1 reported 1)
+revive: you were revived (+40 hp)
+[zombietest] PASS  T52 revive client: own downed state blocks the respawn click; the host's revive notice stands the player up at that spot with 40 hp  (down 1 state 1 hp 40 posx 3)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: the planned arc lands on the target  (ok 1 flight 1.07 s lands (0.00, 0.10, 0.00))
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 3592 ground-blocked, 18792 nodes (480 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  enemy grenade: with a wall in the way the planner lobs over it or refuses, never throws into it  (plan 1 clear 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 3592 ground-blocked, 18792 nodes (480 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  enemy grenade: a 6 m wall right in front of the thrower has no clear arc (refused)  (wall at x 0..1, 6 m high)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: a planted player in the open is winded-up on (telegraph + pose), grenade thrown, detonates  (tele 1 pose 1 thrown at frame 142, detonations 1, player hp 78, squad mate hp 100, mate flankCd 0.0)
+[zombietest] PASS  enemy grenade: frag hurts the player (range-limited) and never the thrower's squad  (tele 1 pose 1 thrown at frame 142, detonations 1, player hp 78, squad mate hp 100, mate flankCd 0.0)
+[zombietest] PASS  enemy grenade: the same soldier waits 16+ s before the next throw  (5 s after a throw)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: a target that keeps moving is never grenaded  (6 s of strafing)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: no throw inside 8 m (self frag range)  (5 m)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: out of sight, a soldier flushes the last known position  (lostT 2.5 s)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: a flash in the face blinds the player, smoke deploys a volume  (blind 4.3 smokes 1)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  enemy grenade: only soldier grenades go into the replicated projectile snapshot (kind 4 + type)  (owner filter)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2944 ground-blocked, 19008 nodes (48 above 1m, 0 reachable from spawn), 1 colliders
+[zombietest] PASS  soldier AI: standing still in the open under the player's eyes for 3 s sends the soldier to cover  (state after 6 s: 4 (AI_TAKE_COVER=4))
+[zombietest] enemy grenade checks: 12 passed, 0 failed
+[zombietest] PASS  shop: three-word handoff preserves highest registered ownership and rejects truncated, overflowing or future IDs  ()
+[zombietest] PASS  shop: wall prices > ammo prices, box-only guns not sold on walls  (m4 1200 g22 500 sniper 2500 box 950 pap 2500)
+[zombietest] PASS  shop: mystery box rolls every non-melee gun but never the held one  (58 distinct, held repeated 0, minigun 8 launcher 7 katana 0)
+[zombietest] PASS  shop: wall buy charges full then half price, refuses when poor or out of range  (poor 1 bought 1 ammo 1 range 1)
+[zombietest] PASS  shop: mystery box takes 950 and rolls a weapon; refuses below 950  (box ok 1, poor refused 1)
+[zombietest] PASS  shop: pack-a-punch adds 2 levels (cap 5), refuses a max weapon without charging  (cap 1 maxRefused 1 +2 2)
+[zombietest] PASS  shop: pack-a-punch refuses the knife  (katana)
+[zombietest] PASS  shop: wire lines round-trip and never collide with the upgrade lines  (UP S B/R/X)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 43 ms (verts 262236 -> 468573), chunks 132 in 46 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 124.6 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[shop] map 0: placed 6 objects (61 candidates)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 49 ms (verts 224868 -> 488886), chunks 104 in 48 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 130.9 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[shop] map 1: placed 6 objects (69 candidates)
+[water-surface] disk 24.00 0.027 24.00 radius 4.40, visual basin 1.10m; native traversal/ballistics retained
+chunks: material triangles=66684 extent=106.0x95.4
+bake: ao 18 ms (verts 141410 -> 198972), chunks 6 in 0 ms
+[level desert] triangles=66684
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 47.2 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[shop] map 2: placed 6 objects (56 candidates)
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 42 ms (verts 264064 -> 544188), chunks 183 in 54 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 135.0 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[shop] map 3: placed 6 objects (75 candidates)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 43 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 82.6 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[shop] map 4: placed 6 objects (80 candidates)
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 7 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 15.8 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+[shop] map 5: placed 6 objects (57 candidates)
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 14 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 23.5 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[shop] map 6: placed 6 objects (80 candidates)
+[shipment] manifest 79 items: wall=18 floor=8 door=0 window=0 stairs=4 cover=35 prop=8 volume=6 | containers=12 fences=4 cars=1 barrels=8 crates=6
+chunks: material triangles=54882 extent=91.7x91.7
+bake: ao 12 ms (verts 95436 -> 163170), chunks 6 in 0 ms
+[level shipment] triangles=54882
+[level shipment] colliders=162 free=16337 reachable=1909 (12%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[shipment] perf: colliders=162 draw calls=6 triangles=35664 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 76x76 cells (0.50m), 3309 ground-blocked, 3516 nodes (1117 above 1m, 24 reachable from spawn), 162 colliders
+[load] map=7 (CLAMP YARD) buildLevel 24.9 ms | colliders 162, ramps 0, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 0.0 | bounds -17..17 x -17..17
+[shop] map 7: placed 6 objects (80 candidates)
+chunks: spatial triangles=101181 extent=125.0x125.0
+bake: ao 28 ms (verts 177573 -> 302067), chunks 60 in 26 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5795 ground-blocked, 10775 nodes (2901 above 1m, 549 reachable from spawn), 434 colliders
+[load] map=8 (SALT FLAT DERRICK) buildLevel 77.5 ms | colliders 434, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -25.5, 0.0, 2.0 | bounds -29..29 x -26..26
+[shop] map 8: placed 6 objects (80 candidates)
+chunks: material triangles=98938 extent=100.8x82.5
+bake: ao 24 ms (verts 191100 -> 294342), chunks 7 in 0 ms
+[level shoothouse] enemy spawn 0 (-35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 1 (-33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 2 (-19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 3 (-22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 4 (-35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 5 (-34.5,20.3) blocked/unreachable
+[level shoothouse] enemy spawn 6 (35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 7 (33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 8 (19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 9 (22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 10 (35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 11 (34.5,20.3) blocked/unreachable
+[level shoothouse] triangles=98938
+[level shoothouse] colliders=408 free=12321 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 160x120 cells (0.50m), 6497 ground-blocked, 14983 nodes (2531 above 1m, 380 reachable from spawn), 408 colliders
+[load] map=9 (THREE LANES YARD) buildLevel 51.4 ms | colliders 408, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -35.5, 0.0, -4.5 | bounds -38..38 x -28..28
+[shop] map 9: placed 6 objects (75 candidates)
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 32 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=10 (DUSTLINE RANGE) buildLevel 62.2 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[shop] map 10: placed 6 objects (80 candidates)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 30 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 78.3 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[shop] map 11: placed 6 objects (80 candidates)
+chunks: material triangles=49884 extent=108.3x91.7
+bake: ao 15 ms (verts 83552 -> 146340), chunks 7 in 0 ms
+[level nuketown] triangles=31266 draw calls=7 colliders=357 (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 116x92 cells (0.50m), 4058 ground-blocked, 9243 nodes (2690 above 1m, 850 reachable from spawn), 357 colliders
+[load] map=12 (ELM COURT) buildLevel 30.3 ms | colliders 357, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, 0.0 | bounds -27..27 x -21..21
+[shop] map 12: placed 6 objects (68 candidates)
+[level standoff] triangles=73086 drawcalls=7 colliders=893
+chunks: spatial triangles=112848 extent=137.5x110.0
+bake: ao 34 ms (verts 198820 -> 334332), chunks 101 in 30 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 188x148 cells (0.50m), 9659 ground-blocked, 25889 nodes (8118 above 1m, 1728 reachable from spawn), 893 colliders
+[load] map=13 (ASHFORD JUNCTION) buildLevel 97.8 ms | colliders 893, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -1.5 | bounds -45..45 x -35..35
+[shop] map 13: placed 6 objects (80 candidates)
+chunks: material triangles=90144 extent=119.2x100.8
+bake: ao 27 ms (verts 116244 -> 265272), chunks 7 in 0 ms
+[level oldquarter] triangles=90144 drawCalls=7 colliders=702 lamps=9
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 200x152 cells (0.50m), 9755 ground-blocked, 34456 nodes (14527 above 1m, 896 reachable from spawn), 702 colliders
+[load] map=14 (HALDEN ROW) buildLevel 51.2 ms | colliders 702, ramps 0, lamps 9 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -45.0, 0.0, -6.0 | bounds -48..48 x -36..36
+[shop] map 14: placed 6 objects (79 candidates)
+chunks: material triangles=56008 extent=110.0x100.0
+bake: ao 14 ms (verts 88632 -> 166212), chunks 7 in 0 ms
+[level relay] enemy spawn 1 (11.0,20.0) blocked/unreachable
+[level relay] triangles=56008
+[level relay] colliders=334 free=12786 reachable=12786 (100%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5667 ground-blocked, 10763 nodes (2782 above 1m, 318 reachable from spawn), 334 colliders
+[load] map=15 (RELAY TOWER) buildLevel 26.5 ms | colliders 334, ramps 2, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -1.0, 0.0, 19.9 | bounds -29..29 x -26..26
+[shop] map 15: placed 6 objects (80 candidates)
+chunks: material triangles=69674 extent=119.2x100.8
+bake: ao 18 ms (verts 48224 -> 205086), chunks 7 in 0 ms
+[level terminal] triangles=69674 drawCalls=7 colliders=441 lamps=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 208x152 cells (0.50m), 10100 ground-blocked, 34856 nodes (13532 above 1m, 1110 reachable from spawn), 441 colliders
+[load] map=16 (HALVERN GATES) buildLevel 35.5 ms | colliders 441, ramps 0, lamps 6 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -36.0, 0.0, -27.0 | bounds -50..50 x -36..36
+[shop] map 16: placed 6 objects (80 candidates)
+chunks: material triangles=61048 extent=120.0x112.0
+bake: ao 17 ms (verts 89832 -> 181320), chunks 7 in 0 ms
+[level raid] enemy spawn 0 (-37.5,21.8) blocked/unreachable
+[level raid] enemy spawn 1 (38.0,-30.0) blocked/unreachable
+[level raid] enemy spawn 2 (-40.0,-4.0) blocked/unreachable
+[level raid] enemy spawn 3 (-38.0,-21.0) blocked/unreachable
+[level raid] enemy spawn 4 (-14.0,26.0) blocked/unreachable
+[level raid] enemy spawn 5 (-5.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 6 (16.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 7 (26.0,26.0) blocked/unreachable
+[level raid] enemy spawn 8 (43.0,3.0) blocked/unreachable
+[level raid] enemy spawn 9 (-14.0,8.0) blocked/unreachable
+[level raid] enemy spawn 10 (14.0,-8.0) blocked/unreachable
+[level raid] enemy spawn 11 (37.5,-7.0) blocked/unreachable
+[level raid] triangles=61048
+[level raid] colliders=536 free=13275 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x148 cells (0.50m), 8469 ground-blocked, 27890 nodes (8148 above 1m, 1530 reachable from spawn), 536 colliders
+[load] map=17 (SALTWIND VILLA) buildLevel 36.0 ms | colliders 536, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -44.0, 0.0, 31.5 | bounds -46..46 x -35..35
+[shop] map 17: placed 6 objects (61 candidates)
+chunks: spatial triangles=116946 extent=183.3x174.0
+bake: ao 33 ms (verts 87276 -> 348354), chunks 141 in 31 ms
+[level highrise] colliders=600 tris=33354 verts=88932 draw calls=6 lamps=3 ladders=2 volumes=7 stairs=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 196x144 cells (0.50m), 22660 ground-blocked, 25132 nodes (19568 above 1m, 15456 reachable from spawn), 600 colliders
+[load] map=18 (SKYLINE SPAN) buildLevel 90.6 ms | colliders 600, ramps 0, lamps 3 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.0, 8.0, -6.0 | bounds -47..47 x -34..34
+[shop] map 18: placed 6 objects (71 candidates)
+chunks: material triangles=78040 extent=113.7x91.7
+bake: ao 19 ms (verts 114364 -> 231048), chunks 7 in 0 ms
+[level skyworks] triangles=78040 drawCalls=7 colliders=470 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 216x168 cells (0.50m), 10484 ground-blocked, 31026 nodes (5416 above 1m, 1614 reachable from spawn), 470 colliders
+[load] map=19 (GIRDERLINE) buildLevel 40.7 ms | colliders 470, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -50.0, 0.0, 21.0 | bounds -52..52 x -40..40
+[shop] map 19: placed 6 objects (80 candidates)
+chunks: spatial triangles=105929 extent=91.6x67.0
+bake: ao 29 ms (verts 125560 -> 309963), chunks 64 in 29 ms
+[level summit] triangles=105929 glowTriangles=1392 drawMeshes=6 colliders=537 lamps=25
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 184x140 cells (0.50m), 9780 ground-blocked, 26888 nodes (11122 above 1m, 160 reachable from spawn), 537 colliders
+[load] map=20 (HOARFROST STATION) buildLevel 80.4 ms | colliders 537, ramps 0, lamps 25 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -6.5 | bounds -44..44 x -33..33
+[shop] map 20: placed 6 objects (80 candidates)
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 290 ms (verts 186360 -> 1489956), chunks 196 in 161 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 570.2 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[shop] map 25: placed 6 objects (80 candidates)
+[zombietest] PASS  shop: every zombie map gets 4 wall buys + box + pap on reachable, spread-out wall spots  (22 maps, 0 bad: )
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 45 ms (verts 262236 -> 468573), chunks 132 in 49 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 132.4 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[shop] map 0: placed 6 objects (61 candidates)
+[zombietest] PASS  shop: local interaction buys the box and pack-a-punch through the host path and re-checks range  (box 1 pap 1 host range check 1)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 45 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 86.2 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[zombietest] shop checks: 10 passed, 0 failed
+[zombietest] PASS  boss table: base boss 2400 hp / 25 dmg, telegraphs >= 0.6 s, sprint escapes the slam circle, tiers grow 1.25x  (slam 25/0.9s r7.0 charge 25/0.7s rocket 25/1.5s tier3 x1.95)
+[zombietest] PASS  boss table: time to kill rises with the tier but stays inside 20 s .. 8 min  (ttk@100 sustained base dps t0 27s t1 37s t2 49s)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  screamer: none before wave 4, ~4.5% of shambler spawns after, one at a time (two from wave 12), only shamblers convert  (early 0, rate 0.043 (target 0.045), dup 0)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  screamer: closes to the 11-20 m band, never into melee range, telegraphs 1.2 s and screams on its timer, calls 3 shamblers per scream  (approach settles at 19.9 m (min after 6 s 19.9), telegraph 146 frames, screams 208, adds queued 6)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  screamer: the scream enrages zombies inside 42 m and leaves farther ones alone  (in range rageT 6.0, out of range 0.0)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  screamer: enraged zombies cover ~35% more ground  (calm moved 5.74 m, enraged 7.58 m in 3 s)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 2860 ground-blocked, 19044 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS  screamer: the pulse costs a player within 9 m about 6 hp and spares one farther away  (near hp 94, far hp 100)
+[zombietest] PASS  screamer: variant sets the thinner scale, plain zombies are untouched  (scale)
+[zombietest] variety checks: 8 passed, 0 failed
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 144x144 cells (0.50m), 2780 ground-blocked, 17956 nodes (0 above 1m, 0 reachable from spawn), 0 colliders
+[zombietest] PASS coop director: companions share the human/bot capacity and stable roster slots
+[zombietest] PASS coop director: friendly teammates never keep a zombie wave alive
+[zombietest] PASS coop director: player fire and blast callbacks cannot damage a teammate
+[zombietest] PASS coop director: companion fires at a visible zombie without shooting the human
+[zombietest] PASS coop director: nearby zombies can target and hurt the friendly squadmate
+[zombietest] PASS coop director: a downed ally returns next round with a fresh network identity
+[zombietest] PASS coop director: optional hold trial awards health and ammo once
+[zombietest] PASS coop director: completed trial cannot award score twice
+[zombietest] PASS coop director: trial progress cannot be captured through a solid wall
+[zombietest] PASS coop director: supply recovery rotates into the next non-boss wave
+[zombietest] PASS coop director: runner surge changes composition and lowers horde count
+[zombietest] PASS coop director: boss rounds leave room for the existing boss encounter
+[zombietest] PASS coop director: companion identity and held weapon survive the real snapshot codec
+[zombietest] PASS coop director: late snapshots cannot resurrect the companion corpse
+[zombietest] PASS coop director: a new companion life bypasses the old corpse tombstone
+[zombietest] PASS coop director: shared trial position, time, progress and reward survive the match codec
+[zombietest] PASS coop director: joining clients reconstruct the friendly operator and current objective
+[zombietest] PASS coop director: clients cannot add or remove companions
+[zombietest] PASS coop director: host/offline roster removal removes its bodies and slot
+[zombietest] PASS coop director: watchdog escapes the original jam pocket even when it is the only authored spawn
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25981)
+net: hosting on udp 25981 (coop=1)
+[zombietest] PASS coop director: real UDP zombie host binds
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25981)
+net: searching for host on udp 25981 (127.0.0.1)
+net: discovery ping from 127.0.0.1:61228
+net: host found, handshaking
+net: player 2 (ZOMBIE_ONE) joined team 1 from port 61228
+net: joined as id 2 team 1
+[zombietest] PASS coop director: first human joins the actual UDP zombie session
+[zombietest] PASS coop director: real snapshots deliver both friendly operators and accumulated trial progress
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25981)
+net: searching for host on udp 25981 (127.0.0.1)
+net: discovery ping from 127.0.0.1:51262
+net: host found, handshaking
+net: player 3 (ZOMBIE_LATE) joined team 1 from port 51262
+net: joined as id 3 team 1
+[zombietest] PASS coop director: late join reconstructs objective and reserves the human slot by removing newest bot
+[zombietest] PASS coop director: authoritative removal reaches the already-connected client
+[zombietest] PASS coop director: both clients receive a missed-wave trial reward after the host already advanced
+[zombietest] PASS coop director: repeated UDP snapshots never grant trial health twice
+[zombietest] PASS coop director: a connected client cannot manage the host companion roster
+[zombietest] PASS coop director: real UDP recovery restores a new live companion on both peers after its death tombstone
+[zombietest] ---- 142 passed, 0 failed ----
+[mem] exit: working set 62 MB, peak working set 243 MB, commit 52 MB, peak commit 293 MB

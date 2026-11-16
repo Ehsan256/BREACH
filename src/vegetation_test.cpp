@@ -94,6 +94,10 @@ int runVegetationTests() {
     for(int mat=0;mat<MAT_COUNT;mat++)if(mat!=MAT_STUCCO)restored&=instanced.mb[mat].indices.empty();
     check(restored&&instanced.mb[MAT_WHITE].indices.empty(),"retained nature triangles are removed before visible AO/chunk baking");
     for(auto& mesh:output)mesh.destroy();levelChunksClear();
+    const size_t beforeTrees=vegetationCount();
+    vegetationAdd(VEG_TREE,{-3,0,0},9.5f,19);vegetationAdd(VEG_TREE,{3,0,0},7.8f,20);
+    check(vegetationCount()==beforeTrees+2&&original.rngState==instanced.rngState,
+        "temperate trees queue independently without consuming the map construction RNG");
     vegetationBeginMap(false);
     check(!vegetationUseInstances()&&vegetationCount()==0,"map switch clears placements and restores native geometry routing");
     vegetationRelease();
