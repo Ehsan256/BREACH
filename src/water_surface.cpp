@@ -4,6 +4,7 @@
 #include "environment_probe.h"
 #include "depth_mesh.h"
 #include "frame_constants.h"
+#include "cascaded_shadow.h"
 #include <array>
 #include <algorithm>
 #include <cmath>
@@ -102,6 +103,7 @@ void waterSurfaceDraw(const VegetationFrame& frame) {
         shader.set1f("uShadowFit",frame.shadowFit);shader.set1i("uShadowTaps",frame.shadowTaps);
     }
     shader.set2f("uShadowLod",28,55);
+    cascadedShadowUniforms(shader,frame.cascades);
     shader.set1i("uShadowMap",1);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,frame.shadowTexture);
     bindEnvironmentProbe(shader,frame.ambient);shader.set1i("uTex",0);shader.set1f("uBedRepeat",materialDesc(MAT_DRY_SOIL).repeatMeters);
     if(!sharedFrame){

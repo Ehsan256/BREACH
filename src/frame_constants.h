@@ -14,11 +14,15 @@ struct alignas(16) FrameConstants {
     Vec4 spotPositionIntensity,spotDirection;
     Vec4 iblParameters;
     std::array<Vec4,9> iblCoefficients{};
+    std::array<Mat4,4> cascadeMatrices{};
+    std::array<Vec4,4> cascadeRectangles{},cascadeSampling{};
+    Vec4 cascadeSplits,cascadeForward;
 };
 FrameConstants buildFrameConstants(const VegetationFrame& frame);
 std::string frameConstantsShaderSource(const char* source);
 bool frameConstantsAttach(unsigned program);
 bool frameConstantsBound(unsigned program);
+bool frameConstantsReady();
 void frameConstantsDisable();
 void frameConstantsForget(unsigned program);
 void frameConstantsUpdate(const VegetationFrame& frame);

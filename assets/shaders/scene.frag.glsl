@@ -42,41 +42,7 @@ float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.005
 // rotated poisson PCF on a hardware-compare shadow map (each tap is already a 2x2 bilinear PCF).
 // NOTE: keep this exact structure (early returns, loop at function level, no temporaries around it): restructuring it into if/else with a
 // result variable made the Intel UHD compiler generate a ~20 % slower scene shader.
-float shadowCalc(vec3 wp, vec3 n, float camD){
-    if(uShadowOn == 0) return 1.0;
-    float ndl = clamp(dot(n, uLightDir), 0.0, 1.0);
-    if(ndl <= 0.0) return 0.0;   // facing away from the sun: already unlit, skip the lookup
-    float ts = uShadowTexel;
-    float texelWorld = uShadowSpan * ts;
-    // normal-offset bias: push the lookup off the surface in proportion to the texel footprint
-    vec3 off = n * texelWorld * (1.1 + 2.4 * (1.0 - ndl));
-    vec3 p = (uShadowVP * vec4(wp + off, 1.0)).xyz * 0.5 + 0.5;
-    if(p.x < 0.002 || p.x > 0.998 || p.y < 0.002 || p.y > 0.998 || p.z > 1.0) return 1.0;
-    float bias = 0.00018 + 0.00045 * (1.0 - ndl);
-    float z = p.z - bias;
-    // camera-fit box: fade the shadow out towards the box edge instead of a hard cut
-    vec2 e2 = abs(p.xy * 2.0 - 1.0);
-    float edge = uShadowFit * smoothstep(0.80, 0.98, max(e2.x, e2.y));
-    const vec2 pd[12] = vec2[](
-        vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696,  0.457), vec2(-0.203,  0.621),
-        vec2( 0.962, -0.195), vec2( 0.473, -0.480), vec2( 0.519,  0.767), vec2( 0.185, -0.893),
-        vec2( 0.507,  0.064), vec2( 0.896,  0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
-    float ang = ign(gl_FragCoord.xy) * 6.2831853;
-    float cs = cos(ang), sn = sin(ang);
-    mat2 rot = mat2(cs, sn, -sn, cs);
-    float rad = 1.55;
-    // fewer taps on lower quality and for distant pixels (shadow detail is invisible there)
-    int taps = uShadowTaps;
-    if(camD > uShadowLod.y) taps = min(taps, 2);
-    else if(camD > uShadowLod.x) taps = min(taps, 5);
-    if(taps <= 1) return mix(texture(uShadowMap, vec3(p.xy, z)), 1.0, edge);
-    float sum = 0.0;
-    for(int i = 0; i < taps; i++){
-        vec2 o = rot * pd[i] * rad * ts;
-        sum += texture(uShadowMap, vec3(p.xy + o, z));
-    }
-    return mix(sum / float(taps), 1.0, edge);
-}
+#include "foliage_shadow_filter.glsl"
 
 #ifdef F_NORMAL
 // bump mapping without explicit tangents (uses screen-space derivatives)

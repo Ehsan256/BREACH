@@ -1,9 +1,12 @@
 #pragma once
 #include "render.h"
+#include "cascaded_shadow_math.h"
 
 enum VegetationKind {VEG_SHRUB,VEG_DRY_SHRUB,VEG_GRASS,VEG_TALL_GRASS,VEG_PALM,VEG_ROCK,VEG_CLIFF,VEG_CACTUS};
 struct VegetationFrame {
     Mat4 vp,shadowVP;
+    CascadedShadowFrame cascades;
+    int shadowCascade=-1;
     Vec3 camera,lightDir,lightColor,ambient,fogColor,wind={.92f,0,.35f};
     float time=0,fogDensity=0,shadowSpan=116,shadowFit=0;
     int quality=1,shadowSize=1024,shadowTaps=4;

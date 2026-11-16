@@ -442,3 +442,19 @@ surface-specific distances/material controls remain separate. Loader enum,
 oversized-block and compile-error recovery, plus an old custom scene source,
 are documented in [the checkpoint](images/graphics/frame-ubo/README.md).
 More budget recovery is required before adding a HIGH full-screen pass.
+
+
+### Desert CSM checkpoint ? 2026-11-16
+
+[Full report](images/graphics/csm/report.md): final 20-row 1080p sweep, MEDIUM
+63?77 FPS. Desert LOW/MEDIUM/HIGH/ULTRA GPU **10.16 / 12.41 / 16.91 / 17.97 ms**.
+MEDIUM p95 **18.38 ms**, HIGH p95 **24.01 ms**: smoothness and the HIGH 16 ms budget
+remain open. An earlier same-binary control adds **1.20 / 1.90 ms** MEDIUM/HIGH.
+Caster culling and static batches reduce the first HIGH trial's 1,692 draws to
+848 in the final sweep; no cross-run timing speedup is inferred from that count.
+
+All 47 suites / 4,381 checks pass; 126 images validate, with continuous capture
+and three pixel-identical single-map recovery pairs. [Checkpoint details](images/graphics/csm/README.md)
+include smaller far tiles, retained fallback memory, rejected shader shapes,
+full-clear behaviour and excluded concurrent-game measurements. More budget
+recovery is required before adding a HIGH full-screen pass.

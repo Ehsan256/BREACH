@@ -27,6 +27,7 @@ try {
             $arguments="--bench $mapList --weapon 0 --operator 0 --quality $q --scale $scale --mute"
             $startedUtc=[datetime]::UtcNow.ToString('o')
             $otherInstances=@(Get-Process Breach -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+            if($otherInstances.Count){throw "GPU benchmark deferred: another Breach instance is running (PID $($otherInstances -join ', ')). Close it before measuring; it has been left untouched."}
             $config=Join-Path $buildRoot 'breach.cfg'
             $configHash=if(Test-Path -LiteralPath $config){(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash}else{'absent'}
             if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
@@ -35,15 +36,17 @@ try {
             if($ExtraEnvironment){$environment+=';'+$ExtraEnvironment}
             $assets=Get-GraphicsAssetHashes $buildRoot
             $exitCode=[BreachGraphicsCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$environment,300000)
+            $instancesAtEnd=@(Get-Process Breach -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
             $stem="bench-$($tier.ToLowerInvariant())-$run"
             Copy-Item -LiteralPath $log -Destination (Join-Path $OutDir "$stem.log") -Force
             # ReadAllLines returns plain strings; Get-Content adds provider properties that
             # Windows PowerShell 5 otherwise serializes into each JSON result.
             $lines=@([IO.File]::ReadAllLines($log) | Where-Object {$_ -match '^bench: map='})
             if($exitCode -ne 0 -or $lines.Count -ne $Maps.Count -or !(Select-String -LiteralPath $log -SimpleMatch 'bench: done')){throw "$tier run $run failed: exit $exitCode, $($lines.Count)/$($Maps.Count) maps"}
-            [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;Resolution='1920x1080';Arguments=$arguments;Environment=$environment;EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Assets=$assets;Results=$lines} |
+            [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;ConcurrentBreachPidsAtEnd=$instancesAtEnd;Resolution='1920x1080';Arguments=$arguments;Environment=$environment;EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Assets=$assets;Results=$lines} |
                 ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir "$stem.json") -Encoding UTF8
             $lines | Write-Output
+            if($instancesAtEnd.Count){throw 'Another Breach instance started during measurement; the saved results are invalid for GPU acceptance.'}
         }
     }
 } finally {[BreachGraphicsCapture]::Close($desktop)}

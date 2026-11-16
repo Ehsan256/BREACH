@@ -8,6 +8,8 @@
 #include "terrain_render.h"
 #include "water_surface.h"
 #include "frame_constants.h"
+#include "cascaded_shadow.h"
+#include "graphics_capture.h"
 #include "weather.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -136,6 +138,7 @@ void Game::sceneUploadFrame() {
         S.set3f("uAmbient", ambient*waveEncounterLight());
     }
     bindEnvironmentProbe(S,ambient*waveEncounterLight());
+    cascadedShadowUniforms(S,g_vegetationFrame.cascades);
     if(!sharedFrame){
         S.set3f("uViewPos", sceneFrame.camPos);
         S.set3f("uFogColor", fogColor);
@@ -174,7 +177,7 @@ void Game::sceneUploadFrame() {
         }
     }
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, shadow.tex);
+    glBindTexture(GL_TEXTURE_2D, g_vegetationFrame.shadowTexture);
     S.set1i("uShadowMap", 1);
     glActiveTexture(GL_TEXTURE2);
     S.set1i("uNormalMap", 2);
@@ -184,6 +187,7 @@ void Game::sceneUploadFrame() {
 }
 
 void Game::render() {
+    graphicsCaptureCamera(freecamPos,freecamYaw,freecamPitch,freecam,shotPath,shotFrame,frameNo);
     static const bool profileStalls=getenv("MW4_PERF")!=nullptr;
     LARGE_INTEGER stageStart{};
     if(profileStalls)QueryPerformanceCounter(&stageStart);
@@ -250,14 +254,30 @@ void Game::render() {
     g_vegetationFrame.shadowTaps=gfxQuality>=2?8:gfxQuality==1?4:1;
     g_vegetationFrame.sun=!noSun;g_vegetationFrame.tonemap=!(postEnabled&&gfxQuality>0);
     g_vegetationFrame.thermal=sceneThermalActive();
+    GLuint cascadeTexture=cascadedShadowPrepare(mapIndex,gfxQuality,!noSun,camPos,fwd,camUp,1.f/proj.m[0],1.f/proj.m[5],sunDir,g_vegetationFrame.cascades);
+    if(cascadeTexture)g_vegetationFrame.shadowTexture=cascadeTexture;
     static_cast<VegetationFrame&>(g_terrainFrame)=g_vegetationFrame;
     stage("camera");
 
     // ---- shadow pass (renders into its own target)
     gfxperf::passBegin(GP_SHADOW);
-    shadow.begin();
-    if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
-    shadow.end(width, height);
+    if(cascadeTexture) {
+        Mat4 singleVP=shadowVP;
+        cascadedShadowBegin();
+        for(int i=0;i<g_vegetationFrame.cascades.count;i++) {
+            cascadedShadowTile(i);shadowVP=g_vegetationFrame.cascades.matrices[i];
+            g_vegetationFrame.shadowCascade=g_terrainFrame.shadowCascade=i;
+            g_vegetationFrame.shadowVP=g_terrainFrame.shadowVP=shadowVP;g_shadowFrustum.set(shadowVP);
+            if(!(dbg&4))drawShadowCasters();
+        }
+        cascadedShadowEnd(width,height);
+        shadowVP=singleVP;g_vegetationFrame.shadowVP=g_terrainFrame.shadowVP=singleVP;g_shadowFrustum.set(singleVP);
+        g_vegetationFrame.shadowCascade=g_terrainFrame.shadowCascade=-1;
+    } else {
+        shadow.begin();
+        if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
+        shadow.end(width, height);
+    }
     gfxperf::passEnd(GP_SHADOW);
     stage("shadow");
 
@@ -443,7 +463,10 @@ void Game::drawShadowCasters() {
     structureDrawShadows();trainDrawShadows();
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
-    for (int i = 0; i < MAT_COUNT; i++) {
+    shadowShader.setMat4("uModel",id);
+    const bool batched=g_vegetationFrame.shadowCascade>=0&&drawShadowDepthBatches(shadowVP,g_vegetationFrame.cascades,
+        g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir);
+    if(!batched)for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
         shadowShader.setMat4("uModel", id);
         drawMeshDepth(levelMeshes[i]);
@@ -454,6 +477,10 @@ void Game::drawShadowCasters() {
     shadowShader.use();
     for (auto& e : enemies) {
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
+        float casterScale=e.scale>.1f?e.scale:1.f,casterRadius=2.2f*casterScale+.3f;
+        Vec3 casterCenter=e.pos+Vec3(0,.95f*casterScale,0);
+        if(!cascadedShadowCasterVisible(g_vegetationFrame.cascades,g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir,
+                                       casterCenter-Vec3(casterRadius),casterCenter+Vec3(casterRadius),-2.f))continue;
         if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow

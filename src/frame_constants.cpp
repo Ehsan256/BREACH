@@ -7,10 +7,13 @@
 
 void logLine(const char*,...);
 static_assert(GL_UNIFORM_BUFFER==0x8A11,"Uniform buffer target must match the Khronos registry");
-static_assert(sizeof(FrameConstants)==768,"Frame std140 size changed");
+static_assert(sizeof(FrameConstants)==1184,"Frame std140 size changed");
 static_assert(offsetof(FrameConstants,shadowVP)==80&&offsetof(FrameConstants,pointPositions)==192&&
               offsetof(FrameConstants,pointColors)==384&&offsetof(FrameConstants,spotPositionIntensity)==576&&
               offsetof(FrameConstants,iblParameters)==608&&offsetof(FrameConstants,iblCoefficients)==624,"Frame std140 offsets changed");
+static_assert(offsetof(FrameConstants,cascadeMatrices)==768&&offsetof(FrameConstants,cascadeRectangles)==1024&&
+              offsetof(FrameConstants,cascadeSampling)==1088&&offsetof(FrameConstants,cascadeSplits)==1152&&
+              offsetof(FrameConstants,cascadeForward)==1168,"Cascade std140 offsets changed");
 namespace {
 GLuint buffer=0;bool unavailable=false;
 std::unordered_set<GLuint> programs;
@@ -44,6 +47,9 @@ FrameConstants buildFrameConstants(const VegetationFrame& frame) {
     auto environment=environmentProbeFrame(frame.ambient);data.counts[1]=environment.available?1:0;data.counts[2]=environment.specular?1:0;
     data.iblParameters={environment.gain,environment.maxLod,0,0};
     for(int i=0;i<9;i++)data.iblCoefficients[i]=Vec4(environment.coefficients[i],0);
+    data.counts[3]=clampInt(frame.cascades.count,0,4);
+    data.cascadeMatrices=frame.cascades.matrices;data.cascadeRectangles=frame.cascades.rectangles;data.cascadeSampling=frame.cascades.sampling;
+    data.cascadeSplits=frame.cascades.splits;data.cascadeForward=frame.cascades.forward;
     return data;
 }
 
@@ -64,6 +70,7 @@ bool frameConstantsAttach(unsigned program) {
     logLine("[frame-ubo] program %u bound, driver block %d bytes",program,bytes);return true;
 }
 bool frameConstantsBound(unsigned program){return programs.count(program)!=0;}
+bool frameConstantsReady(){return buffer!=0&&!unavailable;}
 void frameConstantsDisable(){unavailable=true;logLine("[frame-ubo] individual uniform fallback selected; existing valid blocks remain updated");}
 void frameConstantsForget(unsigned program){programs.erase(program);}
 void frameConstantsUpdate(const VegetationFrame& frame) {
