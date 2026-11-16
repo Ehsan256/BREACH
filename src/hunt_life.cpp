@@ -14,13 +14,31 @@ bool sane(const Vec3& p){return std::isfinite(p.x+p.y+p.z)&&std::fabs(p.x)+std::
 void Game::huntSendInput(int action,int target){
     if(!huntOn())return;auto* q=pvpm.find(pvpLocalId());if(!q)return;
     std::string line="MI U "+std::to_string(pvpm.epoch)+" "+std::to_string(q->life)+" "+std::to_string(++hunt.localRequest)+" "+std::to_string(action)+" "+std::to_string(target);
+    if(action==HUNT_ROTATE){const auto* p=hunt.find(pvpLocalId());if(!p)return;line+=' '+std::to_string(p->propChangedAt);}
     if(net.active()&&!net.isHost())net.sendModeInput(line);else huntInput(pvpLocalId(),line);
 }
 void Game::huntInput(int id,const std::string& line){
     if(!huntOn()||(net.active()&&!net.isHost())||hunt.phase==HUNT_FINISHED)return;
     std::istringstream in(line);std::string mi,tag,extra;int epoch,life,sequence,action,target;
-    if(!(in>>mi>>tag>>epoch>>life>>sequence>>action>>target)||in>>extra||mi!="MI"||tag!="U"||epoch!=pvpm.epoch||sequence<1||sequence>10000000||action<HUNT_SELECT_CLASS||action>HUNT_DISGUISE)return;
-    auto* p=hunt.find(id);auto* q=pvpm.find(id);if(!p||!q||!p->connected||life!=q->life||sequence<=p->request)return;p->request=sequence;
+    if(!(in>>mi>>tag>>epoch>>life>>sequence>>action>>target)||mi!="MI"||tag!="U"||epoch!=pvpm.epoch||sequence<1||sequence>10000000||action<HUNT_SELECT_CLASS||action>HUNT_ROTATE)return;
+    float form=0;if(action==HUNT_ROTATE&&(!(in>>form)||!std::isfinite(form)))return;
+    if(in>>extra)return;
+    auto* p=hunt.find(id);auto* q=pvpm.find(id);if(!p||!q||!p->connected||life!=q->life||sequence<=p->request)return;
+    if(action==HUNT_ROTATE){
+        // Streamed angles cannot consume the discrete action sequence: a later
+        // angle may arrive before X, which must still be allowed to change form.
+        // The form timestamp prevents a delayed angle affecting a later disguise.
+        // HU rounds timestamps to six significant digits; .02s is far below the
+        // .8s minimum between transformations while tolerating that rounding.
+        auto it=huntNet.shooters.find(id);
+        if(it==huntNet.shooters.end()||sequence<=it->second.rotateSeq||!huntCanAct(id)||hunt.hunter(id)||
+           p->prop<0||std::fabs(form-p->propChangedAt)>.02f||target< -3142||target>3142)return;
+        it->second.rotateSeq=sequence;p->propYaw=std::remainder(target*.001f,2*PI);
+        // Use the existing unreliable snapshots, without restarting the disguise
+        // animation, emitting ability events or flooding reliable world updates.
+        hunt.sync=std::min(hunt.sync,.05f);return;
+    }
+    p->request=sequence;
     if(p->prop>=0&&action!=HUNT_DISGUISE&&action!=HUNT_CANCEL_HOLD)return;
     if(action==HUNT_SELECT_CLASS){
         if(target<0||target>=HUNT_CLASS_COUNT||hunt.phase>HUNT_PREPARATION||hunt.hunter(id)||p->classLocked)return;
@@ -63,7 +81,7 @@ void Game::huntInput(int id,const std::string& line){
             auto& seed=huntRotation.random;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
             p->prop=kinds[seed%kinds.size()];p->lastProp=p->prop;p->propYaw=yaw;
         }
-        p->propChangedAt=now;p->propReady=now+HUNT_PROP_COOLDOWN;
+        p->propChangedAt=now;p->propReady=now+HUNT_PROP_COOLDOWN;p->propVisualValid=false;
         if(p->prop>=0)p->reconUntil=0; // A stowed drone must not audibly reveal a hidden prop.
         p->holdTarget=-1;p->holdLease=0;p->extractProgress=0;
         if(auto it=huntNet.shooters.find(id);it!=huntNet.shooters.end()){
@@ -162,6 +180,7 @@ bool Game::huntReceive(const char* line){
         if(!(in>>prop>>changed>>ready>>yaw)||prop< -1||(prop>=0&&!huntPropValid(mapIndex,prop))||!std::isfinite(changed+ready+yaw)||changed<0||changed>next.clock+.1f||ready<changed||ready>changed+HUNT_PROP_COOLDOWN+.02f||ready>next.clock+HUNT_PROP_COOLDOWN+.1f||std::fabs(yaw)>PI+.001f)return false;
         if((prop>=0&&(status!=HUNT_ALIVE||!admitted||id==next.hunterId))||((status!=HUNT_ALIVE||!admitted||id==next.hunterId)&&(changed!=0||ready!=0||yaw!=0)))return false;
         for(auto& r:rows)if(r.id==id)return false;HuntPlayer p;if(auto* prior=next.find(id))p=*prior;p.id=id;p.status=status;p.klass=klass;p.revivesUsed=revived;p.connected=connected!=0;p.admitted=admitted!=0;p.holdTarget=helping;p.reviveProgress=progress;p.reconUntil=recon;p.jamUntil=jam;p.extractions=extracted;
+        if(p.prop!=prop||std::fabs(p.propChangedAt-changed)>.02f)p.propVisualValid=false;
         p.prop=prop;p.propChangedAt=changed;p.propReady=ready;p.propYaw=yaw;if(prop>=0)p.lastProp=prop;else if(changed==0||status!=HUNT_ALIVE||!admitted||id==next.hunterId||next.phase==HUNT_FINISHED)p.lastProp=-1;rows.push_back(p);
     }
     next.players=std::move(rows);int self,locked;if(!(in>>self))return false;auto* p=next.find(self);if(!p||self!=pvpLocalId())return false;

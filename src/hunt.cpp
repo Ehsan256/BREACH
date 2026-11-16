@@ -2,7 +2,7 @@
 #include <cmath>
 
 namespace {
-void clearProp(HuntPlayer& p){p.prop=p.lastProp=-1;p.propChangedAt=p.propReady=p.propYaw=0;}
+void clearProp(HuntPlayer& p){p.prop=p.lastProp=-1;p.propChangedAt=p.propReady=p.propYaw=p.propVisualYaw=0;p.propVisualValid=false;}
 void clearScanSubject(HuntState& h,int id){
     auto gone=[&](const HuntContact& c){return c.id==id;};
     h.scanContacts.erase(std::remove_if(h.scanContacts.begin(),h.scanContacts.end(),gone),h.scanContacts.end());
