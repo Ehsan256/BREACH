@@ -79,6 +79,16 @@ bool waterSwim(Game& g, float dt, float iz, bool crouch, bool jumpPressed) {
     else if (depth < Traversal::SWIM_DEPTH - 0.1f) { g_sw.swimming = false; return false; }
     if (P.health <= 0 || P.mantleT > 0.0f || P.rootT > 0.0f) return false;
 
+    // Let the existing collision-checked mantle animation take a surface
+    // swimmer over a reachable rim. Swimming otherwise returns before the
+    // normal jump/mantle path, leaving deep pools impossible to exit.
+    P.mantleCd=std::max(0.f,P.mantleCd-dt);
+    if(!crouch&&iz>.1f&&P.mantleCd<=0&&!P.launch.active&&depth<=1.55f&&
+       (jumpPressed||g.actDown(ACT_JUMP))) {
+        Vec3 landing;float ledge;
+        if(g.findMantle(P.pos,P.yaw,landing,ledge)){g_sw.swimming=false;return false;}
+    }
+
     // ---- horizontal: wish direction, sprint drains stamina
     float ix = 0;
     if (g.actDown(ACT_RIGHT)) ix += 1.0f;
