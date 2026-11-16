@@ -9,7 +9,7 @@ enum HuntPhase { HUNT_WAITING, HUNT_PREPARATION, HUNT_ACTIVE, HUNT_ESCALATION, H
 enum HuntLife { HUNT_ALIVE, HUNT_DOWNED, HUNT_ELIMINATED, HUNT_SPECTATOR };
 enum HuntClass { HUNT_SCOUT, HUNT_ENGINEER, HUNT_MEDIC, HUNT_TECHNICIAN, HUNT_ASSAULT, HUNT_RECON, HUNT_CLASS_COUNT };
 enum HuntOutcome { HUNT_NO_RESULT, HUNT_HUNTER_DEAD, HUNT_EXTRACTED, HUNT_ALL_ELIMINATED, HUNT_TIMEOUT, HUNT_HUNTER_LEFT, HUNT_SURVIVORS_LEFT, HUNT_ABORTED };
-enum HuntAction { HUNT_SELECT_CLASS, HUNT_HOLD_REVIVE, HUNT_THERMAL, HUNT_SCAN, HUNT_EMP, HUNT_SHOCK, HUNT_OVERDRIVE, HUNT_CLASS_ABILITY, HUNT_HEAL, HUNT_CANCEL_HOLD, HUNT_DISGUISE };
+enum HuntAction { HUNT_SELECT_CLASS, HUNT_HOLD_REVIVE, HUNT_THERMAL, HUNT_SCAN, HUNT_EMP, HUNT_SHOCK, HUNT_OVERDRIVE, HUNT_CLASS_ABILITY, HUNT_HEAL, HUNT_CANCEL_HOLD, HUNT_DISGUISE, HUNT_ROTATE };
 constexpr int HUNT_SCAN_CHARGES=6;
 constexpr float HUNT_SCAN_SECONDS=6.f,HUNT_SCAN_CELL=24.f,HUNT_PROP_COOLDOWN=.8f;
 enum HuntEvidenceKind { HUNT_NOISE_SHOT, HUNT_NOISE_SPRINT, HUNT_NOISE_DEVICE, HUNT_NOISE_TRAP, HUNT_NOISE_SCAN, HUNT_NOISE_RECON };
@@ -47,6 +47,7 @@ struct HuntPlayer {
     int scanAttempts=0,scanSuccesses=0; // Accepted scans; successes count scans finding at least one eligible target.
     int prop=-1,lastProp=-1;
     float propChangedAt=0,propReady=0,propYaw=0;
+    float propVisualYaw=0; bool propVisualValid=false; // Presentation only; damage uses authoritative propYaw.
     float bleed=0,reviveProgress=0,holdLease=0,extractProgress=0,survival=0,undetected=0,damageDealt=0,damageReceived=0;
     float classReady=0,empUntil=0,disorientedUntil=0,jamUntil=0,reconUntil=0,scoutUntil=0,protectionUntil=0;
     Vec3 pos,previousPos; bool connected=true,moving=false,sprinting=false,admitted=false,classLocked=false;

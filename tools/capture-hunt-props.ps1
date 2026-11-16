@@ -103,7 +103,7 @@ $cases=@(
     'prop_toolchest','prop_toolbox','prop_cartons','prop_pallets','prop_cable_reel',
     'prop_tires','prop_sandbags','prop_chair','prop_stool','prop_cabinet',
     'prop_filing_cabinet','prop_radiator','prop_vent','prop_cement_bags','prop_paint_cans',
-    'prop_local','scan_area','scan_expired'
+    'prop_local','prop_rotate_left','prop_rotate_right','prop_rotate_wrap','scan_area','scan_expired'
 )
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=if($HideViewmodel){@($cases|Where-Object {$_ -ne 'prop_local'})}else{$cases}}

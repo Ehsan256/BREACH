@@ -211,7 +211,12 @@ void Game::huntHud(){
         if(me->admitted&&me->status==HUNT_ALIVE){
             const bool disguised=huntPlayerDisguised(hunt,id);const float cooldown=std::max(0.f,me->propReady-hunt.clock);
             hud.rect(cx-232*u,height-211*u,464*u,52*u,{.025f,.035f,.04f,.90f});
-            hud.centered(fontSmall,cx,height-205*u,.35f*u,mint,disguised?huntPropName(me->prop):"HUMAN FORM");
+            if(disguised){
+                const float yaw=me->propVisualValid?me->propVisualYaw:me->propYaw;
+                const float degrees=std::fmod(std::round((yaw*180.f/PI+360.f)*10.f)/10.f,360.f);
+                snprintf(text,sizeof text,"%s / %05.1f DEG",huntPropName(me->prop),degrees);
+            }else snprintf(text,sizeof text,"HUMAN FORM");
+            hud.centered(fontSmall,cx,height-205*u,.35f*u,mint,text);
             if(cooldown>0)snprintf(text,sizeof text,"FORM SETTLING / %.1fs",cooldown);
             else snprintf(text,sizeof text,"X  %s",disguised?"RETURN TO HUMAN":"DISGUISE AS A MAP OBJECT");
             hud.centered(fontSmall,cx,height-184*u,.30f*u,muted,text);
@@ -221,7 +226,7 @@ void Game::huntHud(){
         std::string control;
         if(me->klass==HUNT_ASSAULT)control=ability[me->klass];
         else {const bool medic=me->klass==HUNT_MEDIC;control=std::string(medic?"H ":"Q ")+ability[me->klass]+" / "+std::to_string(medic?me->healCharges:me->abilityCharges);if(me->classReady>hunt.clock)control+=" / "+std::to_string((int)std::ceil(me->classReady-hunt.clock))+"s";}
-        if(huntPlayerDisguised(hunt,id))control="EQUIPMENT STOWED / RETURN TO HUMAN TO USE YOUR CLASS OR REVIVE";
+        if(huntPlayerDisguised(hunt,id))control="HOLD RMB + MOUSE ROTATE / RELEASE TO LOCK / EQUIPMENT STOWED";
         else control+="     F HOLD REVIVE     E INTERACT";
         hud.rect(cx-325*u,height-150*u,650*u,29*u,{.025f,.035f,.04f,.88f});
         const float scale=hudFit(.36f*u,fontSmall.measure(control,.36f*u),630*u);

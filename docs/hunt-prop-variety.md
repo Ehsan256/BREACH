@@ -13,16 +13,24 @@ supplies, introduce explosive fuel behavior or block existing navigation.
 The host still selects disguises, rejects invalid clearance and prevents a
 consecutive repeat when an escaper switches back from human.
 
+While disguised, hold RMB and move the mouse horizontally to rotate the object
+smoothly through 360 degrees. Release RMB to lock the chosen angle; ordinary
+mouse look remains independent. The HUD displays the object's angle in degrees.
+Rotation keeps the existing form, ammunition, health and transformation cooldown.
+
 Hunter E now has six charges per match. Each scan still shows approximate
 24-metre areas for six seconds. Overlapping requests do not consume another
 charge; reconnecting and phase changes do not refill the allowance. A rematch
 restores six. Menu descriptions, introduction text, HUD and control hints use
 the updated allowance.
 
-Protocol 40 is required on every participating PC. The expanded prop enum and
-32-fixture world state would be rejected by older Hunt builds.
+Protocol 41 is required on every participating PC. The expanded prop enum,
+32-fixture world state and object-rotation requests require updated Hunt builds.
 
 ## Validation — 16 November 2026
+
+The first results below record the original disguise-variety update, before
+continuous object rotation was added. Rotation validation follows that record.
 
 Built with `build.ps1 -Out build_hunt_variety_review -MaxJobs 4` on Windows.
 Review executable: `build_hunt_variety_review/Breach.exe`.
@@ -71,3 +79,45 @@ UDP; separate-PC LAN play was not available in this environment.
 Reproduce with `tools/run-headless-tests.ps1` and
 `tools/capture-hunt-props.ps1 -Build build_hunt_variety_review -HideViewmodel`.
 The build folder contains the native logs, JSON manifests and BMP captures.
+
+## Object rotation validation — 16 November 2026
+
+Rebuilt the same review folder with protocol 41. Hold RMB and move the mouse
+horizontally to turn; release to lock the angle. The camera can look around
+independently. Local presentation responds immediately, and remote meshes and
+shadows interpolate toward the host's accepted angle. Spectator and LAN pause
+views continue updating. Authoritative hit bounds use the accepted angle.
+
+Rotation requests are capped at ten updates per second while turning, with a
+final update on release. Each request carries the current disguise timestamp,
+match epoch and player life. Rotation ordering is separate from X actions, so
+an angle packet arriving first cannot discard a pending return-to-human request.
+Stale packets cannot rotate a later disguise. Rotation does not restart the
+transformation animation, spend resources or trigger reliable ability events.
+
+| Check | Result |
+| --- | --- |
+| Hunt gameplay, input, interpolation and lifecycle | 224 passed, 0 failed |
+| Hunt world and audio | 136 passed, 0 failed |
+| Hunt localhost UDP | 81 passed, 0 failed |
+| General networking | 79 passed, 0 failed |
+| PvP regressions | 463 passed, 0 failed |
+| Menu regressions | 47 passed, 0 failed |
+| Native render captures | Three rotated chair views and the local disguise HUD inspected |
+
+The UDP test confirmed full turns in both directions and arbitrary final angles
+on the host and both connected clients, then checked hitscan and blast damage
+against the rotated disguise. The first run's two rotation assertions mistakenly
+included a fourth participant that had intentionally disconnected earlier in
+the test. Correcting those assertions to the connected roster produced the
+passing rerun; angle tolerances and waits were unchanged.
+
+Captures `prop_rotate_left`, `prop_rotate_right` and `prop_rotate_wrap` used real
+host rotation requests and finished at -2.18, 1.10 and 2.72 radians. The chair
+remained grounded in each orientation. `prop_local` showed the angle readout,
+rotation controls and stowed weapon. Separate-PC LAN play was not performed;
+network validation used the existing UDP transport on localhost.
+
+Evidence: `headless-hunt-rotation.json`,
+`headless-hunt-rotation-verified.json`, `hunt-clear-prop-captures.json` and
+`hunt-prop-captures.json` in `build_hunt_variety_review`.
