@@ -3,6 +3,7 @@
 #include "material_ids.h"
 #include "environment_probe.h"
 #include "depth_mesh.h"
+#include "frame_constants.h"
 #include <array>
 #include <algorithm>
 #include <cmath>
@@ -88,18 +89,26 @@ void waterSurfaceDraw(const VegetationFrame& frame) {
     if(!active||surfaces.empty()||preparedTier<0)return;
     int tier=clampInt(frame.quality,0,3);Shader& shader=shaders[shaders[tier].prog?tier:preparedTier];
     shader.use();shader.setMat4("uVP",frame.vp);shader.setMat4("uModel",Mat4());
-    shader.set3f("uViewPos",frame.camera);shader.set3f("uLightDir",normalize(frame.lightDir));shader.set3f("uLightColor",frame.lightColor);
-    shader.set3f("uAmbient",frame.ambient);shader.set3f("uFogColor",frame.fogColor);shader.set1f("uFogDensity",frame.fogDensity);
-    shader.set1i("uThermal",frame.thermal?1:0);shader.set1i("uTonemap",frame.tonemap?1:0);shader.set1f("uTime",frame.time);
+    bool sharedFrame=frameConstantsBound(shader.prog);
+    if(!sharedFrame){
+        shader.set3f("uViewPos",frame.camera);shader.set3f("uLightDir",normalize(frame.lightDir));shader.set3f("uLightColor",frame.lightColor);
+        shader.set3f("uAmbient",frame.ambient);shader.set3f("uFogColor",frame.fogColor);shader.set1f("uFogDensity",frame.fogDensity);
+        shader.set1i("uThermal",frame.thermal?1:0);shader.set1i("uTonemap",frame.tonemap?1:0);shader.set1f("uTime",frame.time);
+    }
     shader.set3f("uWind",getenv("MW4_NOWIND")?Vec3():frame.wind);
-    shader.setMat4("uShadowVP",frame.shadowVP);shader.set1i("uShadowOn",frame.sun&&frame.shadowTexture?1:0);
-    shader.set1f("uShadowTexel",1.f/std::max(frame.shadowSize,1));shader.set1f("uShadowSpan",frame.shadowSpan);
-    shader.set1f("uShadowFit",frame.shadowFit);shader.set1i("uShadowTaps",frame.shadowTaps);shader.set2f("uShadowLod",28,55);
+    if(!sharedFrame){
+        shader.setMat4("uShadowVP",frame.shadowVP);shader.set1i("uShadowOn",frame.sun&&frame.shadowTexture?1:0);
+        shader.set1f("uShadowTexel",1.f/std::max(frame.shadowSize,1));shader.set1f("uShadowSpan",frame.shadowSpan);
+        shader.set1f("uShadowFit",frame.shadowFit);shader.set1i("uShadowTaps",frame.shadowTaps);
+    }
+    shader.set2f("uShadowLod",28,55);
     shader.set1i("uShadowMap",1);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,frame.shadowTexture);
     bindEnvironmentProbe(shader,frame.ambient);shader.set1i("uTex",0);shader.set1f("uBedRepeat",materialDesc(MAT_DRY_SOIL).repeatMeters);
-    int count=frame.pointPositions&&frame.pointColors?clampInt(frame.pointCount,0,12):0;shader.set1i("uPointCount",count);
-    if(count){glUniform4fv(shader.u("uPointPos"),count,frame.pointPositions);glUniform3fv(shader.u("uPointColor"),count,frame.pointColors);}
-    shader.set3f("uSpotPos",frame.spotPosition);shader.set3f("uSpotDir",frame.spotDirection);shader.set1f("uSpotI",frame.spotIntensity);
+    if(!sharedFrame){
+        int count=frame.pointPositions&&frame.pointColors?clampInt(frame.pointCount,0,12):0;shader.set1i("uPointCount",count);
+        if(count){glUniform4fv(shader.u("uPointPos"),count,frame.pointPositions);glUniform3fv(shader.u("uPointColor"),count,frame.pointColors);}
+        shader.set3f("uSpotPos",frame.spotPosition);shader.set3f("uSpotDir",frame.spotDirection);shader.set1f("uSpotI",frame.spotIntensity);
+    }
     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,bed.albedo.id);
     glEnable(GL_DEPTH_TEST);glEnable(GL_CULL_FACE);glDisable(GL_BLEND);
     for(const auto& surface:surfaces) {

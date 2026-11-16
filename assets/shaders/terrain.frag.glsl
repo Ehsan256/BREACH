@@ -5,23 +5,16 @@
 #endif
 in vec3 vWorld,vNormal;
 in vec4 vWeights;
+#include "frame_constants.glsl"
 out vec4 frag;
 uniform sampler2DArray uColorLayers,uNormalLayers,uOrmLayers;
 uniform vec4 uRepeat;
-uniform int uNormalMask,uThermal,uTonemap;
-uniform vec3 uViewPos,uLightDir,uLightColor,uAmbient,uFogColor;
-uniform float uFogDensity,uNormalDist;
+uniform int uNormalMask;
+uniform float uNormalDist;
 uniform sampler2D uContactAO;
 uniform int uContactOn;
 uniform sampler2DShadow uShadowMap;
-uniform mat4 uShadowVP;
-uniform int uShadowOn,uShadowTaps;
-uniform float uShadowTexel,uShadowSpan,uShadowFit;
 uniform vec2 uShadowLod;
-uniform int uPointCount;
-uniform vec4 uPointPos[12];
-uniform vec3 uPointColor[12],uSpotPos,uSpotDir;
-uniform float uSpotI;
 #include "surface_sampling.glsl"
 #include "foliage_brdf.glsl"
 #include "ibl.glsl"
@@ -80,7 +73,12 @@ void main() {
     for(int i=0;i<uPointCount;i++) {
         vec3 delta=uPointPos[i].xyz-vWorld;float distanceToLight=length(delta);
         float attenuation=clamp(1.0-distanceToLight/uPointPos[i].w,0.0,1.0);
-        color+=pbrBrdf(base,metal,rough,N,V,delta/max(distanceToLight,.001))*uPointColor[i]*(PBR_PI*1.5*attenuation*attenuation);
+#ifdef F_FRAME_UBO
+        vec3 lightColor=framePointColors[i].xyz;
+#else
+        vec3 lightColor=uPointColor[i];
+#endif
+        color+=pbrBrdf(base,metal,rough,N,V,delta/max(distanceToLight,.001))*lightColor*(PBR_PI*1.5*attenuation*attenuation);
     }
     if(uSpotI>0.0) {
         vec3 delta=uSpotPos-vWorld;float distanceToLight=length(delta);vec3 L=delta/max(distanceToLight,.001);

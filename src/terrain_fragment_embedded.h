@@ -7,23 +7,62 @@ static const char* TERRAIN_FS = R"BREACHTERRAINFS(#version 330 core
 #endif
 in vec3 vWorld,vNormal;
 in vec4 vWeights;
-out vec4 frag;
-uniform sampler2DArray uColorLayers,uNormalLayers,uOrmLayers;
-uniform vec4 uRepeat;
-uniform int uNormalMask,uThermal,uTonemap;
-uniform vec3 uViewPos,uLightDir,uLightColor,uAmbient,uFogColor;
-uniform float uFogDensity,uNormalDist;
-uniform sampler2D uContactAO;
-uniform int uContactOn;
-uniform sampler2DShadow uShadowMap;
+// OpenGL 3.1+ API binding, not the GL 4.2 layout(binding=...) qualifier.
+// https://wikis.khronos.org/opengl/GLAPI/glUniformBlockBinding
+#ifdef F_FRAME_UBO
+layout(std140) uniform BreachFrameConstants {
+    vec4 frameLightDirection,frameLightColor,frameAmbient,frameViewTime,frameFog;
+    mat4 frameShadowVP;
+    vec4 frameShadowInfo;
+    ivec4 frameFlags,frameCounts;
+    vec4 framePointPositions[12],framePointColors[12];
+    vec4 frameSpotPositionIntensity,frameSpotDirection;
+    vec4 frameIblParameters,frameIblCoefficients[9];
+};
+#define uLightDir frameLightDirection.xyz
+#define uLightColor frameLightColor.xyz
+#define uAmbient frameAmbient.xyz
+#define uViewPos frameViewTime.xyz
+#define uTime frameViewTime.w
+#define uFogColor frameFog.xyz
+#define uFogDensity frameFog.w
+#define uShadowVP frameShadowVP
+#define uShadowTexel frameShadowInfo.x
+#define uShadowSpan frameShadowInfo.y
+#define uShadowFit frameShadowInfo.z
+#define uShadowOn frameFlags.x
+#define uShadowTaps frameFlags.y
+#define uTonemap frameFlags.z
+#define uThermal frameFlags.w
+#define uPointCount frameCounts.x
+#define uPointPos framePointPositions
+#define uSpotPos frameSpotPositionIntensity.xyz
+#define uSpotI frameSpotPositionIntensity.w
+#define uSpotDir frameSpotDirection.xyz
+#define uIblOn frameCounts.y
+#define uIblSpecular frameCounts.z
+#define uIblGain frameIblParameters.x
+#define uIblMaxLod frameIblParameters.y
+#else
+uniform vec3 uLightDir,uLightColor,uAmbient,uViewPos,uFogColor;
+uniform float uTime,uFogDensity;
 uniform mat4 uShadowVP;
-uniform int uShadowOn,uShadowTaps;
 uniform float uShadowTexel,uShadowSpan,uShadowFit;
-uniform vec2 uShadowLod;
-uniform int uPointCount;
+uniform int uShadowOn,uShadowTaps,uTonemap,uThermal,uPointCount;
 uniform vec4 uPointPos[12];
 uniform vec3 uPointColor[12],uSpotPos,uSpotDir;
 uniform float uSpotI;
+#endif
+
+out vec4 frag;
+uniform sampler2DArray uColorLayers,uNormalLayers,uOrmLayers;
+uniform vec4 uRepeat;
+uniform int uNormalMask;
+uniform float uNormalDist;
+uniform sampler2D uContactAO;
+uniform int uContactOn;
+uniform sampler2DShadow uShadowMap;
+uniform vec2 uShadowLod;
 // Geometric-normal-preserving triplanar mapping, shared by terrain and rocks.
 // Projection bases are right-handed on positive and negative faces. A flat
 // normal map returns the geometric normal on every axis and at blend seams.
@@ -124,16 +163,21 @@ vec3 pbrBrdf(vec3 base, float metal, float rough, vec3 N, vec3 V, vec3 L) {
 // Sky irradiance / pi in 3-band real spherical harmonics. All coefficients and
 // the GGX-prefiltered cubemap are linear HDR. AO is applied by the caller only
 // to these indirect terms, never to the direct sun/lamps.
+uniform samplerCube uIblCube;
+#ifdef F_FRAME_UBO
+#define IBL_SH(i) frameIblCoefficients[i].xyz
+#else
 uniform int uIblOn,uIblSpecular;
 uniform vec3 uIblSH[9];
-uniform samplerCube uIblCube;
 uniform float uIblGain,uIblMaxLod;
+#define IBL_SH(i) uIblSH[i]
+#endif
 vec3 iblDiffuse(vec3 n) {
-    vec3 c=uIblSH[0]*.282094792;
-    c+=uIblSH[1]*(.488602512*n.y)+uIblSH[2]*(.488602512*n.z)+uIblSH[3]*(.488602512*n.x);
-    c+=uIblSH[4]*(1.092548431*n.x*n.y)+uIblSH[5]*(1.092548431*n.y*n.z);
-    c+=uIblSH[6]*(.315391565*(3.0*n.z*n.z-1.0))+uIblSH[7]*(1.092548431*n.x*n.z);
-    c+=uIblSH[8]*(.546274215*(n.x*n.x-n.y*n.y));
+    vec3 c=IBL_SH(0)*.282094792;
+    c+=IBL_SH(1)*(.488602512*n.y)+IBL_SH(2)*(.488602512*n.z)+IBL_SH(3)*(.488602512*n.x);
+    c+=IBL_SH(4)*(1.092548431*n.x*n.y)+IBL_SH(5)*(1.092548431*n.y*n.z);
+    c+=IBL_SH(6)*(.315391565*(3.0*n.z*n.z-1.0))+IBL_SH(7)*(1.092548431*n.x*n.z);
+    c+=IBL_SH(8)*(.546274215*(n.x*n.x-n.y*n.y));
     return max(c,vec3(0))*uIblGain;
 }
 vec3 iblSpecular(vec3 n,vec3 v,vec3 f0,float roughness) {
@@ -239,7 +283,12 @@ void main() {
     for(int i=0;i<uPointCount;i++) {
         vec3 delta=uPointPos[i].xyz-vWorld;float distanceToLight=length(delta);
         float attenuation=clamp(1.0-distanceToLight/uPointPos[i].w,0.0,1.0);
-        color+=pbrBrdf(base,metal,rough,N,V,delta/max(distanceToLight,.001))*uPointColor[i]*(PBR_PI*1.5*attenuation*attenuation);
+#ifdef F_FRAME_UBO
+        vec3 lightColor=framePointColors[i].xyz;
+#else
+        vec3 lightColor=uPointColor[i];
+#endif
+        color+=pbrBrdf(base,metal,rough,N,V,delta/max(distanceToLight,.001))*lightColor*(PBR_PI*1.5*attenuation*attenuation);
     }
     if(uSpotI>0.0) {
         vec3 delta=uSpotPos-vWorld;float distanceToLight=length(delta);vec3 L=delta/max(distanceToLight,.001);

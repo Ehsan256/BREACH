@@ -4,16 +4,13 @@ in vec2 vUV;
 in vec4 vTangent;
 flat in vec4 vParams;
 flat in float vSeed;
+#include "frame_constants.glsl"
 uniform sampler2D uTex,uNormalMap,uOrmMap;
 uniform sampler2DShadow uShadowMap;
-uniform int uCutout,uNormalRG,uTonemap,uThermal;
-uniform vec3 uViewPos,uLightDir,uLightColor,uAmbient,uFogColor;
+uniform int uCutout,uNormalRG;
 uniform vec3 uBaseColorFactor;
-uniform float uFogDensity,uNormalDist,uRoughnessFloor;
-uniform int uShadowOn,uShadowTaps;
-uniform float uShadowTexel,uShadowSpan,uShadowFit;
+uniform float uNormalDist,uRoughnessFloor;
 uniform vec2 uShadowLod;
-uniform mat4 uShadowVP;
 out vec4 frag;
 #include "foliage_alpha.glsl"
 #include "foliage_brdf.glsl"

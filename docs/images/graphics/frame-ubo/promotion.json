@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_frame_ubo",
+    "Destination":  "D:\\Game\\BREACH\\build",
+    "EngineSHA256":  "BE42F75CBC661E560A5728D203C57E4FBE4DD0489108A37538B5FBDC14485764",
+    "ConfigBefore":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "ConfigAfter":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "VerifiedLocalAssetFiles":  681,
+    "AssetSetSHA256":  "1F7B72FEA8BDFE7B88BFD3B20CE90284798EAB963DE1E3E9B2C54ACC702A1685",
+    "RuntimePEReceipt":  "promotion.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  false,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

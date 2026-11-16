@@ -8,6 +8,7 @@ in vec2 vUV;
 in vec3 vColor;
 in vec4 vTangent;
 in float vAmbientAO;
+#include "frame_constants.glsl"
 uniform sampler2D uTex;
 uniform sampler2DShadow uShadowMap;
 uniform sampler2D uNormalMap;
@@ -21,23 +22,10 @@ uniform float uRepeatMeters;
 uniform int uUseTex;
 uniform int uUseNormal;
 uniform int uUseRough;
-uniform int uShadowOn;
-uniform int uTonemap;
-uniform int uThermal;       // aerial sensor, rendered with ordinary depth occlusion
 uniform float uHeat;        // 0 cold world / corpse, 1 living body
 uniform int uFaceMask;
 uniform vec3 uBaseColor;
-uniform vec3 uLightDir;      // normalised on the CPU
 uniform vec3 uBounceDir;     // normalised on the CPU: normalize(-L.x, 0.15, -L.z)
-uniform vec3 uLightColor;
-uniform vec3 uAmbient;
-uniform vec3 uViewPos;
-uniform vec3 uFogColor;
-uniform float uFogDensity;
-uniform mat4 uShadowVP;
-uniform float uShadowTexel;  // 1 / shadow map size
-uniform float uShadowSpan;   // world metres across the shadow map (116 default / camera-fit span)
-uniform float uShadowFit;    // 1: camera-fit shadow box (soften the box edge)
 uniform vec2 uShadowLod;     // distances where the tap count drops to 5 and 2
 uniform float uNormalDist;   // bump mapping only within this distance
 uniform float uDetailDist;   // micro detail only within this distance
@@ -45,15 +33,8 @@ uniform float uSpecular;
 uniform float uRoughness;    // base roughness for untextured props and character material slots
 uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / leather
 uniform float uDetail;
-uniform int uShadowTaps;
-uniform int uPointCount;
-uniform vec4 uPointPos[12];
-uniform vec3 uPointColor[12];
 uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / cones baked in the vertex colour), fog-faded
 uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
-uniform vec3 uSpotPos;       // flashlight: one cheap cone light (no shadow); uSpotI = 0 means off
-uniform vec3 uSpotDir;
-uniform float uSpotI;
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }

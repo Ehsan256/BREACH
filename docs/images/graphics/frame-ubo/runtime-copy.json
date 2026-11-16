@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_frame_ubo",
+    "EngineSHA256":  "BE42F75CBC661E560A5728D203C57E4FBE4DD0489108A37538B5FBDC14485764",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  681,
+    "AssetSetSHA256":  "1F7B72FEA8BDFE7B88BFD3B20CE90284798EAB963DE1E3E9B2C54ACC702A1685",
+    "RuntimePEReceipt":  "runtime-copy.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}
