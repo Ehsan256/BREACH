@@ -171,12 +171,15 @@ int runHuntNetTests(Game&){
     check("reload transfers finite reserve into magazine once",h.huntNet.shooters[cid].ammo[cw].mag==WEAPONS[cw].magSize&&h.huntNet.shooters[cid].ammo[cw].reserve==huntKit(false,h.hunt.find(cid)->klass).primaryReserve-1);
     const int beforeFormAmmo=h.huntNet.shooters[cid].ammo[cw].mag;
     c.huntShotIntent(); // A real shot immediately before X must remain spent.
+    // Force an appended catalog ID through the real random choice and wire path.
+    const auto availableProps=huntPropKinds(h.mapIndex);
+    for(unsigned seed=1;seed<4096;++seed){unsigned next=seed;next^=next<<13;next^=next>>17;next^=next<<5;if(availableProps[next%availableProps.size()]==HD_FILING_CABINET){h.huntRotation.random=seed;break;}}
     c.huntSendInput(HUNT_DISGUISE);c.huntShotIntent();
     const int pendingFormShots=(int)c.huntNet.pendingShots.size();
     drain(200);advance(.4f);
     check("X plus immediate fire reconciles the rejected prediction while preserving an earlier real shot",pendingFormShots>=2&&h.huntNet.shooters[cid].ammo[cw].mag==beforeFormAmmo-1&&c.weapons[cw].mag==beforeFormAmmo-1&&c.huntNet.pendingShots.empty());
     const int prop=h.hunt.find(cid)->prop;const int propAmmo=h.huntNet.shooters[cid].ammo[cw].mag;
-    check("remote disguise uses one replicated map fixture on host and both clients",prop>=0&&huntPropValid(h.mapIndex,prop)&&c.hunt.find(cid)->prop==prop&&m.hunt.find(cid)->prop==prop&&std::fabs(c.hunt.find(cid)->propYaw-h.hunt.find(cid)->propYaw)<.001f&&std::fabs(m.hunt.find(cid)->propYaw-h.hunt.find(cid)->propYaw)<.001f);
+    check("appended filing-cabinet disguise replicates on host and both clients",prop==HD_FILING_CABINET&&huntPropValid(h.mapIndex,prop)&&c.hunt.find(cid)->prop==prop&&m.hunt.find(cid)->prop==prop&&std::fabs(c.hunt.find(cid)->propYaw-h.hunt.find(cid)->propYaw)<.001f&&std::fabs(m.hunt.find(cid)->propYaw-h.hunt.find(cid)->propYaw)<.001f);
     if(prop>=0){
         traceVitals("before prop combat");
         const float hunterVitals=h.pvpm.find(hid)->health+h.pvpm.find(hid)->armor;
@@ -270,20 +273,22 @@ int runHuntNetTests(Game&){
     check("another client does not receive the Hunter's private detection statistics",observer.hunt.find(scannerId)&&observer.hunt.find(scannerId)->scanAttempts==0&&observer.hunt.find(scannerId)->scanSuccesses==0);
     bool coarseScan=scanner.hunt.contacts.size()==2;
     for(const auto& contact:scanner.hunt.contacts)coarseScan=coarseScan&&contact.kind==HUNT_NOISE_SCAN+1&&contact.radius==HUNT_SCAN_CELL*.5f&&std::fabs((contact.pos.x-HUNT_SCAN_CELL*.5f)/HUNT_SCAN_CELL-std::round((contact.pos.x-HUNT_SCAN_CELL*.5f)/HUNT_SCAN_CELL))<.001f&&std::fabs((contact.pos.z-HUNT_SCAN_CELL*.5f)/HUNT_SCAN_CELL-std::round((contact.pos.z-HUNT_SCAN_CELL*.5f)/HUNT_SCAN_CELL))<.001f;
-    check("E scan spends one of three charges and replicates coarse areas for moving and stationary escapers",coarseScan&&h.hunt.scanCharges==2&&scanner.hunt.scanCharges==2&&scanner.hunt.scanUntil>scanner.hunt.clock);
+    check("E scan spends one of six charges and replicates coarse areas for moving and stationary escapers",coarseScan&&h.hunt.scanCharges==5&&scanner.hunt.scanCharges==5&&scanner.hunt.scanUntil>scanner.hunt.clock);
     scanner.huntSendInput(HUNT_SCAN);drain(150);
-    check("repeated scan input during the six-second effect spends no extra charge",h.hunt.scanCharges==2&&h.hunt.find(scannerId)->scanAttempts==1);
-    for(int use=0;use<2;++use){advance(HUNT_SCAN_SECONDS+.2f);scanner.pressed['E']=true;step(.05f);scanner.pressed['E']=false;drain(200);}
-    check("all three real UDP scans exhaust the round-owned budget consistently",h.hunt.scanCharges==0&&scanner.hunt.scanCharges==0&&h.hunt.find(scannerId)->scanAttempts==3&&scanner.hunt.find(scannerId)->scanAttempts==3);
+    check("repeated scan input during the six-second effect spends no extra charge",h.hunt.scanCharges==5&&h.hunt.find(scannerId)->scanAttempts==1);
+    const int scannerLife=scanner.pvpAppliedLife;const bool scanReconnected=scanner.net.reconnectTransport();drain(3200);
+    check("Hunter reconnect preserves five remaining scans and the accepted attempt",scanReconnected&&scanner.net.status()==NET_READY&&scanner.net.myId()==scannerId&&scanner.pvpAppliedLife==scannerLife&&h.hunt.scanCharges==5&&scanner.hunt.scanCharges==5&&h.hunt.find(scannerId)->scanAttempts==1&&scanner.hunt.find(scannerId)->scanAttempts==1);
+    for(int use=1;use<6;++use){advance(HUNT_SCAN_SECONDS+.2f);scanner.pressed['E']=true;step(.05f);scanner.pressed['E']=false;drain(200);}
+    check("all six real UDP scans exhaust the round-owned budget consistently",h.hunt.scanCharges==0&&scanner.hunt.scanCharges==0&&h.hunt.find(scannerId)->scanAttempts==6&&scanner.hunt.find(scannerId)->scanAttempts==6);
     advance(HUNT_SCAN_SECONDS+.2f);scanner.huntSendInput(HUNT_SCAN);drain(150);
-    check("exhausted scans stay unavailable and contacts expire without refilling",h.hunt.scanCharges==0&&scanner.hunt.scanCharges==0&&scanner.hunt.contacts.empty()&&h.hunt.find(scannerId)->scanAttempts==3);
+    check("exhausted scans stay unavailable and contacts expire without refilling",h.hunt.scanCharges==0&&scanner.hunt.scanCharges==0&&scanner.hunt.contacts.empty()&&h.hunt.find(scannerId)->scanAttempts==6);
     int oldEpoch=h.pvpm.epoch,oldHunter=h.hunt.hunterId;h.pvpStart(PVP_HUNT);h.huntUpdate(0);
     c.net.update(c.gameTime);m.net.update(m.gameTime);c.pvpUpdate(0);m.pvpUpdate(0);
     check("future-epoch reliable Hunt transitions wait for their matching PvP state",c.pvpm.epoch==oldEpoch&&std::any_of(c.net.evHunt.begin(),c.net.evHunt.end(),[](const std::string& line){return line.rfind("HT ",0)==0;}));
     drain(800);advance(.2f);
     check("rematch changes epoch and rotates Hunter fairly",h.pvpm.epoch>oldEpoch&&h.hunt.hunterId!=oldHunter&&c.hunt.epoch==h.hunt.epoch);
     bool resetScans=true;for(const auto& p:h.hunt.players)resetScans=resetScans&&p.scanAttempts==0&&p.scanSuccesses==0;check("Hunt rematch resets every participant's detection statistics",resetScans&&c.hunt.find(cid)->scanAttempts==0&&m.hunt.find(mid)->scanAttempts==0);
-    check("a new Hunt round restores exactly three scan charges",h.hunt.scanCharges==HUNT_SCAN_CHARGES&&(h.hunt.hunterId==cid?c.hunt.scanCharges:h.hunt.hunterId==mid?m.hunt.scanCharges:h.hunt.scanCharges)==HUNT_SCAN_CHARGES);
+    check("a new Hunt round restores exactly six scan charges",h.hunt.scanCharges==HUNT_SCAN_CHARGES&&(h.hunt.hunterId==cid?c.hunt.scanCharges:h.hunt.hunterId==mid?m.hunt.scanCharges:h.hunt.scanCharges)==HUNT_SCAN_CHARGES);
     std::vector<std::unique_ptr<Net>> guests;
     for(int i=0;i<5;++i){auto peer=std::make_unique<Net>();peer->beginJoin(port,"127.0.0.1","GUEST_"+std::to_string(i));guests.push_back(std::move(peer));}
     DWORD until=GetTickCount()+1300;
@@ -299,7 +304,7 @@ int runHuntNetTests(Game&){
     h.hunt.clock=h.hunt.rules.preparation+.01f;h.huntUpdate(0);drain(200);
     c.pressed['E']=true;step(.05f);c.pressed['E']=false;until=GetTickCount()+350;
     do{step(0);for(auto& peer:guests)peer->update(h.gameTime);}while((int)(until-GetTickCount())>0);
-    bool seven=h.hunt.hunterId==cid&&h.hunt.scanContacts.size()==7&&c.hunt.contacts.size()==7&&c.hunt.scanCharges==2;
+    bool seven=h.hunt.hunterId==cid&&h.hunt.scanContacts.size()==7&&c.hunt.contacts.size()==7&&c.hunt.scanCharges==5;
     for(const auto& contact:c.hunt.contacts)seven=seven&&contact.kind==HUNT_NOISE_SCAN+1&&contact.radius==HUNT_SCAN_CELL*.5f&&contact.id!=cid;
     check("full eight-player UDP state carries all seven private coarse scan contacts",seven&&h.huntSnapshot(cid).size()<=1000);
     for(auto& peer:guests)peer->leave();
@@ -338,14 +343,21 @@ void huntNativeProbe(Game& g,float dt){
         if(!g.huntOn()||!g.hunt.started)return;
         auto input=[&](int who,int action){auto* p=g.hunt.find(who);const auto* q=g.pvpm.find(who);if(!p||!q)return;std::ostringstream request;request<<"MI U "<<g.hunt.epoch<<' '<<q->life<<' '<<p->request+1<<' '<<action<<" -1";g.huntInput(who,request.str());};
         if(frames==20&&!human){
-            const int desired=scenario=="prop_medical"?HD_MEDICAL:scenario=="prop_generator"?HD_GENERATOR:scenario=="prop_cylinder"?HD_POWDER:HD_SUPPLY;
+            const std::pair<const char*,int> catalog[]={
+                {"prop_case",HD_SUPPLY},{"prop_medical",HD_MEDICAL},{"prop_generator",HD_GENERATOR},{"prop_cylinder",HD_POWDER},
+                {"prop_crate",HD_CRATE},{"prop_drum",HD_DRUM},{"prop_bin",HD_BIN},{"prop_jerrycan",HD_JERRYCAN},
+                {"prop_extinguisher",HD_EXTINGUISHER},{"prop_toolchest",HD_TOOLCHEST},{"prop_toolbox",HD_TOOLBOX},{"prop_cartons",HD_CARTONS},
+                {"prop_pallets",HD_PALLETS},{"prop_cable_reel",HD_CABLE_REEL},{"prop_tires",HD_TIRES},{"prop_sandbags",HD_SANDBAGS},
+                {"prop_chair",HD_CHAIR},{"prop_stool",HD_STOOL},{"prop_cabinet",HD_CABINET},{"prop_filing_cabinet",HD_FILING_CABINET},
+                {"prop_radiator",HD_RADIATOR},{"prop_vent",HD_VENT},{"prop_cement_bags",HD_CEMENT_BAGS},{"prop_paint_cans",HD_PAINT_CANS}};
+            int desired=HD_SUPPLY;for(const auto& entry:catalog)if(scenario==entry.first)desired=entry.second;
             const auto kinds=huntPropKinds(g.mapIndex);
             for(unsigned seed=1;seed<4096&&!kinds.empty();seed++){unsigned next=seed;next^=next<<13;next^=next>>17;next^=next<<5;if(kinds[next%kinds.size()]==desired){g.huntRotation.random=seed;break;}}
             input(subject,HUNT_DISGUISE);
             const auto* p=g.hunt.find(subject);
             logLine("[huntnative] %s %s actual disguise kind=%d expected=%d yaw=%.3f",mode,p&&p->prop==desired?"PASS":"FAIL",p?p->prop:-1,desired,p?p->propYaw:0);
         }
-        if(frames==35&&scanner){input(1,HUNT_SCAN);logLine("[huntnative] %s %s actual scan charges=%d areas=%u",mode,g.hunt.scanCharges==2&&g.hunt.scanContacts.size()==2?"PASS":"FAIL",g.hunt.scanCharges,(unsigned)g.hunt.scanContacts.size());}
+        if(frames==35&&scanner){input(1,HUNT_SCAN);logLine("[huntnative] %s %s actual scan charges=%d areas=%u",mode,g.hunt.scanCharges==5&&g.hunt.scanContacts.size()==2?"PASS":"FAIL",g.hunt.scanCharges,(unsigned)g.hunt.scanContacts.size());}
         if(frames==70&&scanner){
             // Move after capture: the highlighted region must remain the
             // historical snapshot rather than following this actor.

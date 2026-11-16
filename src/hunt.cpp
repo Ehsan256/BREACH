@@ -76,7 +76,7 @@ bool HuntState::fatal(int id){auto* p=find(id);if(!p||!participant(id)||phase==H
 }
 void HuntState::evidenceAt(int,int,const Vec3&,float){
     // Gunfire, sprinting and map devices remain audible in the world, but do
-    // not grant additional map markers beyond the Hunter's three area scans.
+    // not grant additional map markers beyond the Hunter's six area scans.
 }
 void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>& los){
     if(!started||phase==HUNT_FINISHED||!std::isfinite(dt)||dt<0)return;

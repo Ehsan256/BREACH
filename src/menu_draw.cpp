@@ -110,7 +110,7 @@ std::string Game::menuHelp(int id) const {
         case RID_WW2:return "Allies versus Axis on Saint-Martin 1944. Choose a faction and host or join a match with six period weapons.";
         case RID_TRAIN:return "Red: hold F at the locomotive to arm the dead end, then defend for ten minutes. Blue: reach the controls and hold F to brake. Each quarter locks in. Roofs and side catwalks offer flanks.";
         case RID_CASTEL:return "Wooden Palace: steal the enemy fourth-floor flag and return it to your fourth floor. Death returns their flag. Your team always spawns inside its own castle.";
-        case RID_HUNT:return "LAN Hunt for 2 to 8 players. Escapers use X to hide as local props; return to human to fight. The Hunter gets three E area scans per match. Prepare for 60 seconds, survive and extract. One revive, no respawns.";
+        case RID_HUNT:return "LAN Hunt for 2 to 8 players. Escapers use X to hide as 24 local props; return to human to fight. The Hunter gets six E area scans per match. Prepare for 60 seconds, survive and extract. One revive, no respawns.";
         case RID_HUNTCLASS:return "Choose a Survivor kit. While human, F1-F6 can change it once during preparation before spending equipment. Return to human to use weapons, equipment or revive; Medics revive faster and carry limited healing.";
         case RID_ARSENAL:return "Inspect your collection, customize weapons in Gunsmith and activate a saved loadout. Changes apply at your next deployment or respawn.";
         case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
