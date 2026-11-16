@@ -9,6 +9,7 @@
 #include <set>
 
 int runThermalTests(Game&);
+void huntAdvancePropVisuals(HuntState&,int,bool,float);
 
 int runHuntGameTests(Game&){
     int failed=0;auto check=[&](const char* name,bool ok){logLine("[hunt-game] %s %s",ok?"PASS":"FAIL",name);if(!ok)failed++;};
@@ -54,7 +55,11 @@ int runHuntGameTests(Game&){
     check("an already-launched host grenade still damages Hunter after its owner dies",g.pvpDamage(1,2,100,false,{},PVP_FRAG_WEAPON)&&g.pvpm.find(2)->health==1975&&g.pvpm.find(2)->armor==225);
     g.hunt.phase=HUNT_PREPARATION;check("delayed grenade damage still obeys Hunt phase protection",!g.pvpDamage(1,2,100,false,{},PVP_FRAG_WEAPON));
     reset();g.pvpm.find(1)->health=30;g.pvpTickVitals(60);check("Hunt does not inherit ordinaryPvP regeneration",g.pvpm.find(1)->health==30);check("ordinary healing pickups cannot bypass finite Hunt supplies",!g.pvpPickupVitals(1,1,0)&&g.pvpm.find(1)->health==30);
-    reset();g.hunt.phase=HUNT_PREPARATION;auto input=[&](int id,int seq,int action,int target=-1){g.huntInput(id,"MI U 61 1 "+std::to_string(seq)+" "+std::to_string(action)+" "+std::to_string(target));};
+    reset();g.hunt.phase=HUNT_PREPARATION;auto input=[&](int id,int seq,int action,int target=-1){
+        std::string request="MI U 61 1 "+std::to_string(seq)+" "+std::to_string(action)+" "+std::to_string(target);
+        if(action==HUNT_ROTATE)if(const auto* actor=g.hunt.find(id))request+=' '+std::to_string(actor->propChangedAt);
+        g.huntInput(id,request);
+    };
     input(1,1,HUNT_SELECT_CLASS,HUNT_MEDIC);check("preparation class selection issues correct finite medical kit",g.hunt.find(1)->klass==HUNT_MEDIC&&g.hunt.find(1)->healCharges==2&&g.hunt.find(1)->classLocked);
     auto before=g.huntNet.shooters[1].ammo[7].reserve;input(1,2,HUNT_SELECT_CLASS,HUNT_ASSAULT);check("repeated class changes cannot replenish equipment",g.hunt.find(1)->klass==HUNT_MEDIC&&g.huntNet.shooters[1].ammo[7].reserve==before);
     g.hunt.phase=HUNT_ACTIVE;g.pvpm.find(3)->health=40;input(1,3,HUNT_HEAL,3);check("Medic spends one charge to heal nearby ally",g.hunt.find(1)->healCharges==1&&g.pvpm.find(3)->health==75);input(1,3,HUNT_HEAL,3);check("duplicate class input is rejected",g.hunt.find(1)->healCharges==1&&g.pvpm.find(3)->health==75);
@@ -85,6 +90,70 @@ int runHuntGameTests(Game&){
     g.hunt.clock+=.81f;input(1,4,HUNT_DISGUISE);check("the next prop is different from the previous disguise",huntPropValid(g.mapIndex,survivor.prop)&&survivor.prop!=firstProp&&std::fabs(survivor.propYaw-2)<.001f);
     const int currentProp=survivor.prop;g.hunt.clock+=.81f;g.huntInput(1,"MI U 60 1 5 10 -1");g.huntInput(1,"MI U 61 2 5 10 -1");input(1,5,HUNT_DISGUISE,999);
     check("wrong epoch life and forged requested prop cannot change disguise",survivor.prop==currentProp);
+    const auto sameAngle=[](float a,float b){return std::fabs(std::remainder(a-b,2*PI))<.002f;};
+    reset();g.clearGameplayInput();g.player.yaw=.73f;g.huntSendInput(HUNT_DISGUISE);
+    const float turnStart=g.hunt.find(1)->propYaw,turnChanged=g.hunt.find(1)->propChangedAt,turnReady=g.hunt.find(1)->propReady;
+    const int turnForm=g.hunt.find(1)->prop,turnEvent=g.hunt.event,turnAmmo=g.weapons[g.curWeapon].mag,turnScans=g.hunt.scanCharges;
+    const float turnHealth=g.player.health;g.hunt.dirty=false;
+    g.huntRotateLocal(1.25f,.016f);
+    check("ordinary mouse look keeps a disguised object at its chosen heading",sameAngle(g.hunt.find(1)->propYaw,turnStart));
+    g.mouseDown[1]=true;g.huntRotateLocal(0,.016f);
+    check("holding aim without mouse movement never snaps the prop toward the camera",sameAngle(g.hunt.find(1)->propYaw,turnStart));
+    float expectedTurn=turnStart;
+    for(int frame=0;frame<40;++frame){g.hunt.clock+=.016f;g.huntRotateLocal(.41f,.016f);expectedTurn=std::remainder(expectedTurn+.41f,2*PI);}
+    g.mouseDown[1]=false;g.huntRotateLocal(0,.016f);
+    check("held aim rotates through multiple full turns and release retains an arbitrary angle",sameAngle(g.hunt.find(1)->propYaw,expectedTurn));
+    g.mouseDown[1]=true;
+    for(int frame=0;frame<43;++frame){g.hunt.clock+=.016f;g.huntRotateLocal(-.37f,.016f);expectedTurn=std::remainder(expectedTurn-.37f,2*PI);}
+    g.mouseDown[1]=false;g.huntRotateLocal(0,.016f);
+    check("reverse rotation crosses the angle wrap without a ninety-degree restriction",sameAngle(g.hunt.find(1)->propYaw,expectedTurn));
+    const float lockedTurn=g.hunt.find(1)->propYaw;g.huntRotateLocal(-1.7f,.1f);
+    check("releasing aim locks the prop while subsequent free look stays independent",sameAngle(g.hunt.find(1)->propYaw,lockedTurn));
+    check("rotation preserves the disguise cooldown resources and event stream",g.hunt.find(1)->prop==turnForm&&g.hunt.find(1)->propChangedAt==turnChanged&&g.hunt.find(1)->propReady==turnReady&&g.hunt.event==turnEvent&&!g.hunt.dirty&&g.weapons[g.curWeapon].mag==turnAmmo&&g.player.health==turnHealth&&g.hunt.scanCharges==turnScans);
+    g.mouseDown[0]=g.mouseDown[1]=true;g.aiming=true;g.adsT=.5f;g.updateWeapons(.016f);
+    check("disguised weapon suppression preserves held rotation without allowing ADS or fire",g.mouseDown[1]&&!g.mouseDown[0]&&!g.aiming&&g.adsT==0&&g.weapons[g.curWeapon].mag==turnAmmo);
+    g.clearGameplayInput();g.mouseDown[1]=true;g.mouseDX=120;const float cameraBefore=g.player.yaw,propBefore=g.hunt.find(1)->propYaw;g.updatePlayer(.016f);
+    const float actualMouseTurn=g.player.yaw-cameraBefore;g.mouseDown[1]=false;g.huntRotateLocal(0,.016f);
+    check("the real mouse-look update routes its relative yaw into held prop rotation",std::fabs(actualMouseTurn)>.01f&&sameAngle(g.hunt.find(1)->propYaw,propBefore+actualMouseTurn));
+    reset();g.clearGameplayInput();g.player.yaw=0;input(1,1,HUNT_DISGUISE);g.hunt.dirty=false;const int authorityEvent=g.hunt.event;
+    input(1,2,HUNT_ROTATE,1234);
+    check("host accepts an arbitrary milliradian prop heading without a transform event",sameAngle(g.hunt.find(1)->propYaw,1.234f)&&g.hunt.event==authorityEvent&&!g.hunt.dirty);
+    input(1,2,HUNT_ROTATE,-2000);g.huntInput(1,"MI U 60 1 99 11 2000 61");g.huntInput(1,"MI U 61 2 99 11 2000 61");
+    input(1,3,HUNT_ROTATE,3143);input(1,4,HUNT_ROTATE,-3143);input(1,5,HUNT_ROTATE,999999);
+    check("duplicate wrong-epoch wrong-life and out-of-range rotations leave authority unchanged",sameAngle(g.hunt.find(1)->propYaw,1.234f));
+    input(1,6,HUNT_ROTATE,-3142);const float edgeTurn=g.hunt.find(1)->propYaw;
+    check("rounded endpoints normalize to the snapshot-safe signed angle range",sameAngle(edgeTurn,-3.142f)&&std::fabs(edgeTurn)<=PI);
+    g.hunt.clock+=1;input(1,7,HUNT_DISGUISE);input(1,8,HUNT_ROTATE,2500);
+    check("human escapers cannot rotate a stowed disguise",g.hunt.find(1)->prop<0&&sameAngle(g.hunt.find(1)->propYaw,edgeTurn));
+    g.hunt.clock+=1;input(1,9,HUNT_DISGUISE);const float newerTurn=g.hunt.find(1)->propYaw;input(1,8,HUNT_ROTATE,-1000);
+    check("a delayed rotation from the previous form cannot rotate a newer disguise",sameAngle(g.hunt.find(1)->propYaw,newerTurn));
+    input(2,1,HUNT_ROTATE,1000);input(3,1,HUNT_ROTATE,1000);
+    check("Hunter and undisguised teammate rotation requests have no effect",g.hunt.find(2)->propYaw==0&&g.hunt.find(3)->propYaw==0);
+    g.hunt.find(1)->connected=false;input(1,10,HUNT_ROTATE,1800);g.hunt.find(1)->connected=true;
+    check("disconnected escapers cannot change their last accepted heading",sameAngle(g.hunt.find(1)->propYaw,newerTurn));
+    g.hunt.fatal(1);input(1,11,HUNT_ROTATE,2000);
+    check("downing clears orientation and rejects further rotation",g.hunt.find(1)->status==HUNT_DOWNED&&g.hunt.find(1)->prop<0&&g.hunt.find(1)->propYaw==0);
+    g.hunt.fatal(1);input(1,12,HUNT_ROTATE,-2000);
+    check("eliminated escapers cannot rotate or restore a disguise",g.hunt.find(1)->status==HUNT_ELIMINATED&&g.hunt.find(1)->prop<0&&g.hunt.find(1)->propYaw==0);
+    reset();g.clearGameplayInput();g.player.yaw=0;input(1,1,HUNT_DISGUISE);const float firstFormToken=g.hunt.find(1)->propChangedAt;
+    input(1,3,HUNT_ROTATE,1700);g.hunt.clock+=1;input(1,2,HUNT_DISGUISE);
+    check("a newer angle packet cannot suppress an earlier reliable human-form request",g.hunt.find(1)->prop<0&&g.hunt.find(1)->request==2);
+    g.hunt.clock+=1;input(1,4,HUNT_DISGUISE);const float laterFormYaw=g.hunt.find(1)->propYaw;
+    g.huntInput(1,"MI U 61 1 5 11 -1900 "+std::to_string(firstFormToken));
+    check("even a later-sequenced stale angle cannot rotate a different disguise generation",g.hunt.find(1)->prop>=0&&sameAngle(g.hunt.find(1)->propYaw,laterFormYaw));
+    input(1,6,HUNT_ROTATE,-1900);
+    check("the current disguise generation still accepts a valid angle after stale input",sameAngle(g.hunt.find(1)->propYaw,-1.9f));
+    reset();auto& localTurn=*g.hunt.find(1);auto& remoteTurn=*g.hunt.find(3);
+    localTurn.prop=remoteTurn.prop=HD_CHAIR;localTurn.propYaw=.2f;localTurn.propVisualYaw=-.9f;localTurn.propVisualValid=true;
+    remoteTurn.propYaw=-3.1f;remoteTurn.propVisualYaw=3.1f;remoteTurn.propVisualValid=true;
+    const float wrapDistance=std::fabs(std::remainder(remoteTurn.propYaw-remoteTurn.propVisualYaw,2*PI));
+    huntAdvancePropVisuals(g.hunt,1,true,.016f);
+    check("remote prop presentation takes the short path across the signed-angle boundary",remoteTurn.propVisualYaw>3.1f&&std::fabs(std::remainder(remoteTurn.propYaw-remoteTurn.propVisualYaw,2*PI))<wrapDistance&&remoteTurn.propYaw==-3.1f);
+    check("remote interpolation leaves a locally predicted object heading untouched",localTurn.propVisualYaw==-.9f&&localTurn.propYaw==.2f);
+    for(int frame=0;frame<64;++frame)huntAdvancePropVisuals(g.hunt,1,false,.016f);
+    check("an observer without local prediction keeps both object headings up to date",sameAngle(localTurn.propVisualYaw,localTurn.propYaw)&&sameAngle(remoteTurn.propVisualYaw,remoteTurn.propYaw));
+    remoteTurn.status=HUNT_DOWNED;huntAdvancePropVisuals(g.hunt,1,false,.016f);
+    check("a removed disguise cannot retain a stale rendered rotation",!remoteTurn.propVisualValid&&localTurn.propVisualValid);
     for(int mapId:{4,11,22,24}){
         reset();g.mapIndex=mapId;g.huntRotation.random=0x1aceb00cu;const auto kinds=huntPropKinds(mapId);std::set<int> seen;
         bool transforms=true;int last=-1,seq=0;
