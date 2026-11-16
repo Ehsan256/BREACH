@@ -228,24 +228,24 @@
   "lods": [
     {
       "file": "sr_01_lod0.obj",
-      "vertices": 6029,
-      "triangles": 6952,
-      "sha256": "d23fdd8c7bf58b1105ccb836449f33447147c50c039b8cc7a7da829d3314437c",
-      "native_sha256": "f701e8c8f63a7704fa420bbb86bb567337848b453ee58a63dc575b50dc52f94a"
+      "vertices": 6133,
+      "triangles": 7096,
+      "sha256": "8f270c16d6357254c9b5d91f05197066c1c5798527853b20b7b6c2f3425c4014",
+      "native_sha256": "b92da5898f8369dd5230932a1d2dc305ba45282c9b23bbf90b3869008a1ef901"
     },
     {
       "file": "sr_01_lod1.obj",
-      "vertices": 2770,
-      "triangles": 3254,
-      "sha256": "bec3c65b49c7f928bba4ba452e4d8d88a8e57efcdf47da584ffbc4720fbdf445",
-      "native_sha256": "27c9afa46a2c37385b35c97c5f92b56110d3de7cf6719beba1b1c0e85099e1e9"
+      "vertices": 2826,
+      "triangles": 3326,
+      "sha256": "a5adc67ddb3ee92c948518f261625887f337e8634b8d55682cab3de4ae4c773f",
+      "native_sha256": "3556b00ef4b10ee87d869fc7482d12240c91c364e316b005cc573d4dbe00352c"
     },
     {
       "file": "sr_01_lod2.obj",
-      "vertices": 1574,
-      "triangles": 1534,
-      "sha256": "e861786f40765b9d91bed164f5a1a9d43cb37b0b0651ba135562af548130c198",
-      "native_sha256": "94900d8657a1ab8065fa4e8e5e91599d565b2a1a540af0a4f4fd1c65495a861e"
+      "vertices": 1598,
+      "triangles": 1546,
+      "sha256": "15d8c82c2aa1cc743184fd88a7f630ffea88eb7ce17f09b7bf61109aacd983f2",
+      "native_sha256": "d829fd620d0d4fd41b93087795719608f2dd2b0f7a5bf02f4e324ac743fd306a"
     }
   ]
 }

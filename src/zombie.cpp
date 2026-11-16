@@ -172,7 +172,8 @@ void Game::zombieThink(Enemy& e, float dt) {
 
     // progress watchdog: a chaser that has covered under 3 m net in 8 s (a walker does ~10 m) outside melee reach is jammed (geometry, a horde pile-up or a
     // side-to-side loop that the per-second stuck check never sees): put it on a fresh spawn point. Range-holders (spitter, anchor ...) stand still on purpose.
-    if (!e.passive && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
+    extern bool zombieVariantHoldsRange(const Enemy&,float);
+    if (!e.passive && !zombieVariantHoldsRange(e,dist) && (e.zKind == ZK_SHAMBLER || e.zKind == ZK_RUNNER || e.zKind == ZK_BRUTE || e.zKind == ZK_TANK || e.zKind == ZK_EXPLODER || e.zKind == ZK_CRAWLER)) {
         // Start the timeout at actual progress, rather than at a periodic poll.
         // An eight-second poll that included old movement could otherwise grant
         // a newly jammed chaser another eight seconds without recovery.

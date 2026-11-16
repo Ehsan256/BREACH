@@ -716,9 +716,12 @@ void Game::saveScreenshot(const char* path) {
         int variant=getenv("MW4_ARMORY_PREVIEW_VARIANT")?atoi(getenv("MW4_ARMORY_PREVIEW_VARIANT")):0;
         auto equip=[&](int slot,int id){if(armory::compatible(config.weapon,slot,id))config.attachments[slot]=id;};
         if(variant==1){
-            const int optic=armory::compatible(config.weapon,armory::OPTIC,armory::ACOG)?armory::ACOG:
-                armory::compatible(config.weapon,armory::OPTIC,armory::RED_DOT)?armory::RED_DOT:armory::SCOPE;
-            if(!armory::compatible(config.weapon,armory::OPTIC,optic))throw std::runtime_error("Preview weapon has no compatible optic");
+            int optic=armory::ATT_STOCK;
+            for(int candidate:{armory::ACOG,armory::RED_DOT,armory::SCOPE,armory::IRON_SIGHT}) {
+                const auto* def=armory::attachmentDef(candidate);
+                if(armory::compatible(config.weapon,armory::OPTIC,candidate)&&def&&def->optic!=weaponStockOptic(config.weapon)){optic=candidate;break;}
+            }
+            if(optic==armory::ATT_STOCK)throw std::runtime_error("Preview weapon has no alternate compatible optic");
             equip(armory::OPTIC,optic);
         }
         else if(variant==2){equip(armory::BARREL,armory::LONG_BARREL);equip(armory::STOCK,armory::STABLE_STOCK);equip(armory::MAGAZINE,armory::EXTENDED_MAG);equip(armory::MUZZLE,armory::COMPENSATOR);}

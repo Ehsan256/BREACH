@@ -496,13 +496,15 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 47, profile version 7 and combined protocol 43. The
+Current source roster is 52, profile version 8 and combined protocol 43. The
 roster-count handshake rejects older staged builds even when protocol matches.
-Twenty additions are registered; thirty further authored models await integration.
+Twenty-five additions are registered; twenty-five further authored models await
+integration. The fifth gameplay batch remains a candidate pending validation.
 
 Atlas shadow comparison uses explicit base-level `textureLod` in `shadowCascade`.
-Implicit derivatives through varying cascade-selection branches caused corrupt
-Desert output on the development driver. The single-map filter and PCF loop are
+Explicit lookup restores corrupt Desert output on the development driver,
+consistent with undefined implicit derivatives through varying cascade-selection
+branches. The single-map filter and PCF loop are
 unchanged; see [recovery evidence](images/graphics/arsenal/csm-recovery/README.md).
 
 Terrain and rock surface sampling receive explicit world-position derivatives
@@ -512,7 +514,10 @@ layer only when its maximum height contribution cannot enter the blend band.
 Performance and matched-image acceptance for that optimization remain pending.
 
 Tube-fed arsenal shotguns use individual ammunition commits, hidden idle shell
-meshes, gun-local loading-port contacts and a moving fore-end. Magazine upgrades
+meshes and gun-local loading-port contacts. Pump actions move the fore-end;
+Riptide keeps its vertical grip fixed and charges a separate action. Magazine upgrades
 and blocking underbarrel grips are rejected. Local, bot, replay and remote fire
 use the same sound-family selector. Arsenal rifles/SMGs eject on fire; pumps
-eject once during the rack. Native action meshes share FP/world transforms.
+eject once during the rack. Longview uses a short recessed box and a firing-hand
+bolt cycle; its heavy casing ejects during that cycle. Native action meshes share
+FP/world transforms.

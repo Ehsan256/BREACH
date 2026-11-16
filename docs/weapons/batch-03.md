@@ -1,7 +1,9 @@
-# Arsenal batch 03: build and validation in progress
+# Arsenal batch 03: authored and integrated, acceptance pending
 
-**Open regression:** later Desert scene captures are corrupt with CSM enabled
-in these PBR arsenal candidates. The earlier frozen CSM/legacy-rifle runtime
+**Historical regression:** later Desert scene captures were corrupt with CSM enabled
+in these PBR arsenal candidates. Explicit base-level shadow sampling fixes current
+source output; see [recovery evidence](../images/graphics/arsenal/csm-recovery/README.md).
+The earlier frozen CSM/legacy-rifle runtime
 and the newer single-shadow control render correctly. Desert timing rows are
 retained as diagnostic data, not performance acceptance. No affected runtime
 has been promoted. A separate fallback prewarming crash was traced to a
@@ -11,7 +13,11 @@ forced-shader-failure and explicit-legacy poses are now pixel-identical.
 
 Source IDs 37-41 register SMG-01 Piper, SMG-02 Mantis, SMG-03 Switchback,
 SMG-04 Vesper and SMG-05 Rook. The 42-weapon build passes all 51 suites / 4,781 checks and 80 standalone
-network checks. Native capture and performance acceptance remain in progress.
+network checks. The [60 historical Street captures](../images/graphics/arsenal/batch03/)
+are now archived with logs, image hashes, source hashes and runtime receipts:
+25 first-person, 15 world and 20 Gunsmith views. They predate the shadow recovery
+and later action/pose corrections and remain diagnostic evidence. Current visual
+and performance acceptance is still pending.
 
 The five designs have 15 native LODs: straight compact Piper, wedge-shaped
 Mantis, long-magazine Switchback, smooth Vesper with a smoked magazine window,

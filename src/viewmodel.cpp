@@ -170,7 +170,29 @@ Track buildTrack(int wi, bool empty) {
     auto add = [&](const KB& k) { T.push_back(k.k); };
     auto K = [&](int ph, float u) { return KB(ph, u, R); };
 
-    if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||isArsenalWeapon(wi)) {
+    if(wi==W_ARSENAL_SR_01) {
+        // The support hand carries the stock while the firing hand opens
+        // the bolt, then exchanges the short box while the bolt stays open.
+        const auto& profile=reloadProfile(wi);
+        const Vec3 grab=G.grabP,hold=G.grabR,pull=grab+Vec3(-.025f,-.16f,.02f),pouch(-.24f,-.38f,-.31f);
+        auto M=[&](int ph,float u){return K(ph,u).g(-.055f,.025f,-.18f).gr(.06f,-.32f,-.28f).b(1,1);};
+        add(K(RP_MAG_OUT,0));
+        add(M(RP_MAG_OUT,.20f).h(G.gripL).b(0,1));
+        add(M(RP_MAG_OUT,.42f).h(G.gripL));
+        add(M(RP_MAG_OUT,GRAB_U).h(grab).hr(hold));
+        add(M(RP_MAG_OUT,1).h(pull).hr(hold));
+        add(M(RP_MAG_SWAP,profile.dropAt).h(pull+Vec3(-.05f,-.08f,.04f)).hr(hold));
+        add(M(RP_MAG_SWAP,profile.grabAt).h(pouch).hr(-1.35f,.1f,0));
+        add(M(RP_MAG_SWAP,1).h(pull).hr(hold));
+        add(M(RP_MAG_IN,.88f).h(grab).hr(hold));
+        add(M(RP_MAG_IN,1).h(grab).hr(hold));
+        add(M(RP_CHARGE,0).h(G.gripL));
+        add(M(RP_CHARGE,.30f).h(G.gripL));
+        add(M(RP_CHARGE,.60f).h(G.gripL).b(0,1));
+        add(M(RP_CHARGE,.84f).h(G.gripL).b(0,0));
+        add(M(RP_CHARGE,1).h(G.gripL).b(0,0));
+        add(K(RP_RETURN,1));
+    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||isArsenalWeapon(wi)) {
         // Rear-loading bullpup and two forward magwells share the event
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
@@ -505,19 +527,22 @@ Pose evalShell(const ReloadState& r, int wi) {
         float mv = sm01(u / 0.35f);                                         // hand travels from the port to the fore-end
         k = 1.0f - 0.6f * mv;
         pump = sm01((u - 0.35f) / 0.25f) * (1.0f - sm01((u - 0.65f) / 0.25f));
-        hp = lerp(port, foreEnd, mv); hp.z += pump * 0.14f; hr = Vec3(-1.2f * (1.0f - mv), 0, 0);
+        const Vec3 chargeGrip=isPumpWeapon(wi)?foreEnd:G.chargeP;
+        hp = lerp(port, chargeGrip, mv); hp.z += pump * (isPumpWeapon(wi)?.14f:.066f); hr = Vec3(-1.2f * (1.0f - mv), 0, 0);
     } else {
         float tot = r.total;
         float u = clampf((r.t - tCh) / std::max(tot - tCh, 1e-4f), 0.0f, 1.0f);
         float e = sm01(u);
         bool afterRack = r.dur[RP_CHARGE] > 0;
-        Vec3 from = afterRack ? foreEnd : port;
+        Vec3 from = afterRack ? (isPumpWeapon(wi)?foreEnd:G.chargeP) : port;
         k = afterRack ? 0.4f * (1.0f - e) : 1.0f - e;
         hp = lerp(from, foreEnd, e); hr = Vec3(afterRack ? 0.0f : -1.2f * (1.0f - e), 0, 0);
     }
     float kk = sm01(k);
     p.v[GPX] = -0.05f * kk; p.v[GPY] = (arsenal?.045f:-.07f) * kk; p.v[GPZ] = (arsenal?-.18f:.04f) * kk;
-    p.v[GRX] = 0.12f * kk; p.v[GRY] = (arsenal?-.32f:-.12f) * kk; p.v[GRZ] = -0.42f * kk;     // gun canted so the port faces the camera
+    // The bullpup port is on the right of the rear housing. A nearly axial
+    // view shows only the butt pad; turn that side toward the loading hand.
+    p.v[GRX] = 0.12f * kk; p.v[GRY] = (wi==W_ARSENAL_SG_03?-.92f:arsenal?-.32f:-.12f) * kk; p.v[GRZ] = -0.42f * kk;
     p.v[HPX] = hp.x; p.v[HPY] = hp.y; p.v[HPZ] = hp.z;
     p.v[HRX] = hr.x; p.v[HRY] = hr.y; p.v[HRZ] = hr.z;
     p.v[B0] = pump;
@@ -564,6 +589,9 @@ HandPose leftFingerPose(int wi, const WeaponState& w, bool trackOn, float relax)
     float u = (r.t - reloadPhaseStart(r, r.phase)) / std::max(r.dur[r.phase], 1e-4f);
     u = clampf(u, 0.0f, 1.0f);
     const int mm = magMode(wi, w);
+    if(wi==W_ARSENAL_SR_01) {
+        if(r.phase==RP_CHARGE||r.phase==RP_RETURN||(r.phase==RP_MAG_OUT&&u<.42f))return base;
+    }
     if(wi==W_KAR98) {
         // The right hand owns this bolt; the left supports the stock except
         // while feeding the clip. Do not reuse a left-hand charging gesture.
@@ -631,7 +659,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
         float u=clampf(state.actionU/1000.f,0,1);
         p.v[B0]=std::sin(PI*clampf(u/.6f,0,1));
         if(isPumpWeapon(wi)){p.v[B0]=smoothstepf(.12f,.32f,u)*(1-smoothstepf(.4f,.62f,u));p.v[HPZ]+=p.v[B0]*.14f;}
-        if(wi==3||wi==W_KAR98){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
+        if(isBoltActionWeapon(wi)){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
         if(wi==W_FRONTIER)p.v[B1]=smoothstepf(.16f,.37f,u)*(1-smoothstepf(.48f,.76f,u));
         if(wi==W_MARSHAL)p.v[B0]=sm01(u/.38f);
     }
@@ -643,6 +671,12 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
         Mat4::rotationX(p.v[GRX])*Mat4::rotationY(p.v[GRY])*Mat4::rotationZ(p.v[GRZ])*Mat4::translation(-grip+Vec3(0,-.05f,0));
     out.right=out.gun.transformPoint(grip);out.left=out.gun.transformPoint({p.v[HPX],p.v[HPY],p.v[HPZ]});
     if(wi==W_FRONTIER)out.right=out.gun.transformPoint(handlingActionTransform(wi,0,0,p.v[B1],0).transformPoint(grip));
+    if(wi==W_ARSENAL_SR_01) {
+        bool handOnBolt=p.v[B0]>.02f||p.v[B1]>.02f;
+        if(w.reloading){const auto& r=w.rl;const float u=(r.t-reloadPhaseStart(r,r.phase))/std::max(.001f,r.dur[r.phase]);
+            handOnBolt=handOnBolt&&(r.phase==RP_CHARGE||(r.phase==RP_MAG_OUT&&u<.5f));}
+        if(handOnBolt)out.right=out.gun.transformPoint(handlingBoltPoint(wi,p.v[B0],p.v[B1]));
+    }
     out.muzzle=out.gun.transformPoint(state.armoryConfigured&&state.configuration.weapon==wi?armoryMuzzle(state.configuration):g.muzzle);
     int mode=magMode(wi,w);out.drawMagazine=g.hasMag&&mode!=MM_HIDDEN;
     Mat4 seat=Mat4::translation(g.seat)*Mat4::rotationX(g.seatTilt);
@@ -1331,7 +1365,7 @@ void Game::updateViewmodel(float dtIn) {
     } else if(wi==W_COACH||wi==W_MARSHAL) {
         if(trackOn||handling.trackReturnAge>0){vm.boltRot=P.v[B1];vm.boltBack=P.v[B0];}
         else if(wi==W_MARSHAL&&w.cooldown>0)vm.boltBack=sm01((1-w.cooldown/(60.f/std::max(1.f,def.rpm)))/.38f);
-    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||(isArsenalWeapon(wi)&&!isPumpWeapon(wi))) {
+    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||(isArsenalWeapon(wi)&&!isPumpWeapon(wi)&&!isBoltActionWeapon(wi))) {
         const float travel=wi==W_KESTREL?.055f:wi==W_TRIDENT?.065f:.075f;
         if(trackOn)vm.slideBack=P.v[B0]*travel;
         else if(w.mag==0)vm.slideBack=travel;
@@ -1371,7 +1405,7 @@ void Game::updateViewmodel(float dtIn) {
         if (!trackOn) P.v[HPZ] += vm.pumpBack * 0.14f;          // the left hand rides the fore-end
     } else if ((wi == 6 || wi == W_RPG)) {
         if (trackOn) vm.boltRot = P.v[B1];
-    } else if (wi == 3 || wi==W_KAR98) {
+    } else if (isBoltActionWeapon(wi)) {
         if (trackOn) { vm.boltBack = P.v[B0]; vm.boltRot = P.v[B1]; }
         else if (w.cooldown > 0.0f) {
             float total = 60.0f / std::max(def.rpm, 1.0f);
@@ -1404,8 +1438,12 @@ void Game::updateViewmodel(float dtIn) {
             const Mat4 lever=handlingActionTransform(wi,0,0,vm.boltRot,0);
             ringR=lever.transformPoint(rs.H);rsk.a=lever.transformDir(rs.s.a);rsk.n0=lever.transformDir(rs.s.n0);
             vm.handling.bolt=0;
-        } else if (wi == 3 || wi==W_KAR98) {
+        } else if (isBoltActionWeapon(wi)) {
             bool eng = vm.boltRot > 0.02f || vm.boltBack > 0.02f;
+            if(wi==W_ARSENAL_SR_01&&trackOn) {
+                const auto& r=w.rl;const float u=(r.t-reloadPhaseStart(r,r.phase))/std::max(.001f,r.dur[r.phase]);
+                eng=eng&&(r.phase==RP_CHARGE||(r.phase==RP_MAG_OUT&&u<.5f));
+            }
             vm.handling.bolt += ((eng ? 1.0f : 0.0f) - vm.handling.bolt) * (1.0f - std::exp(-dt * 14.0f));
             boltEase = sm01(vm.handling.bolt);
             if (boltEase > 0.001f) {

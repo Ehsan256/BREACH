@@ -254,12 +254,17 @@ int runArmoryTests() {
         check(weaponStockOptic(W_ARSENAL_SMG_01)==OPT_IRON&&weaponStockOptic(W_ARSENAL_SMG_03)==OPT_IRON&&
             weaponStockOptic(W_ARSENAL_SMG_04)==OPT_REDDOT,"SMG stock optics match their authored sights");
         bool pumps=true;
-        for(int w:{W_ARSENAL_SG_01,W_ARSENAL_SG_02}){
+        for(int w:{W_ARSENAL_SG_01,W_ARSENAL_SG_02,W_ARSENAL_SG_03,W_ARSENAL_SG_05,W_ARSENAL_SG_06}){
             const auto* meta=weaponMeta(w);
             pumps&=meta&&meta->category==SHOTGUN&&compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&
                 !compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!weaponCanGrip(w);
         }
         check(pumps,"tube shotguns retain their category and reject detachable magazines and pump-blocking foregrips");
+        check(weaponMeta(W_ARSENAL_SR_01)->category==SNIPER&&weaponStockOptic(W_ARSENAL_SR_01)==OPT_SCOPE&&
+              compatible(W_ARSENAL_SR_01,OPTIC,ACOG)&&compatible(W_ARSENAL_SR_01,OPTIC,SCOPE)&&
+              compatible(W_ARSENAL_SG_04,MAGAZINE,EXTENDED_MAG)&&weaponCanGrip(W_ARSENAL_SG_04)&&
+              !compatible(W_ARSENAL_SG_03,STOCK,STABLE_STOCK)&&weaponStockOptic(W_ARSENAL_SG_06)==OPT_REDDOT,
+              "fifth batch uses authored optic, box-magazine and fixed bullpup stock compatibility");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

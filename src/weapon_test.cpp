@@ -666,7 +666,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and twenty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 47 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and twenty-five arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 52 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1780,16 +1780,32 @@ int Game::runReloadTests() {
             int rounds=W(wi).mag;tryFire();float damage=100000-enemies[0].health;
             report("arsenal: live shot damages a target and spends one round",damage>=WEAPONS[wi].damage*.7f&&W(wi).mag==rounds-1,"weapon %d damage %d",wi,int(damage));
         }
-        UpgLevels levels,decoded;levels.lvl[W_ARSENAL_AR_05]=5;int playerId=0;
-        report("arsenal: last-slot upgrades survive wire serialization",upgDecodeLevels(upgEncodeLevels(3,levels).c_str(),playerId,decoded)&&playerId==3&&decoded.lvl[W_ARSENAL_AR_05]==5);
+        UpgLevels levels,decoded;levels.lvl[WEAPON_COUNT-1]=5;int playerId=0;
+        report("arsenal: last-slot upgrades survive wire serialization",upgDecodeLevels(upgEncodeLevels(3,levels).c_str(),playerId,decoded)&&playerId==3&&decoded.lvl[WEAPON_COUNT-1]==5);
         g_upgLocal=savedLevels;
     }
-    for(int wi:{W_ARSENAL_SG_01,W_ARSENAL_SG_02}) {
+    for(int wi:{W_ARSENAL_SG_01,W_ARSENAL_SG_02,W_ARSENAL_SG_05,W_ARSENAL_SG_06}) {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         int rounds=W(wi).mag;casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
         report("arsenal pump: spends one shell and ejects once during the rack",W(wi).mag==rounds-1&&atFire==0&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN,"weapon %d casings %d",wi,int(casings.size()));
         report("arsenal pump: shell reload, report and moving fore-end share the authored class",reloadProfile(wi).shell&&weaponFireSound(wi)==SND_SHOTGUN&&
             std::fabs(handlingActionTransform(wi,0,0,0,1).transformPoint({}).z-.14f)<1e-5f);
+    }
+    for(int wi:{W_ARSENAL_SG_03,W_ARSENAL_SG_04}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal semi shotgun: ejects one shell on the shot without a pump cycle",atFire==1&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN&&vm.pumpBack==0&&weaponFireSound(wi)==SND_SHOTGUN,
+               "weapon %d casings %d",wi,int(casings.size()));
+        report("arsenal semi shotgun: tube and detachable box use separate reloads",reloadProfile(wi).shell==(wi==W_ARSENAL_SG_03));
+    }
+    {
+        const int wi=W_ARSENAL_SR_01;
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("Longview: heavy case leaves on the manual bolt cycle",atFire==0&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&weaponEjectProfile(wi).when==EJ_ON_CYCLE);
+        const Vec3 closed=handlingBoltPoint(wi,0,0),back=handlingBoltPoint(wi,1,0),raised=handlingBoltPoint(wi,0,1);
+        report("Longview: bolt knob rotates about the receiver and translates ten centimetres",std::fabs(back.z-closed.z-.10f)<1e-5f&&length(raised-closed)>.05f&&
+               !reloadProfile(wi).shell&&reloadProfile(wi).magKind==0&&reloadProfile(wi).chargeAlways);
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

@@ -7,7 +7,7 @@
   "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
   "legacy_weapon_count": 27,
   "target_weapon_count": 77,
-  "registered_weapon_count": 47,
+  "registered_weapon_count": 52,
   "legacy_ids": [
     {
       "id": 0,
@@ -2270,7 +2270,7 @@
       "symbol": "W_ARSENAL_SG_03",
       "asset_slug": "sg_03_riptide",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Bullpup-style shotgun with a compact overall length and a deep rear housing.",
         "shape_brief": "- Create a long upper shell with a broad rear section and a tapered front handguard. - Make the rear housing a separate, softly faceted body with a rounded butt end. - Use a short front barrel sleeve that sits inside a protective outer shroud. - Add a vertical, slightly curved fore-end with deep horizontal grip bands. - Keep the grip forward of the rear housing; use a large trigger guard. - Use a compact optic bridge and a short top rail.",
@@ -2371,7 +2371,7 @@
       "symbol": "W_ARSENAL_SG_04",
       "asset_slug": "sg_04_ironclad",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Heavy semi-automatic-style shotgun with a thick receiver and a box magazine.",
         "shape_brief": "- Build a deep rectangular receiver with broad side plates and a pronounced upper cover. - Use a thick barrel with a long angular shroud and a compact muzzle end. - Add a large detachable box magazine with a broad rectangular silhouette and a reinforced base. - Create a sturdy adjustable stock with twin side supports and a thick butt pad. - Use a broad ergonomic grip and a large trigger guard. - Add a compact enclosed optic housing.",
@@ -2473,7 +2473,7 @@
       "symbol": "W_ARSENAL_SG_05",
       "asset_slug": "sg_05_undertow",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Sleek, modern shotgun with a long smooth fore-end and a slender stock.",
         "shape_brief": "- Use a low-profile receiver with rounded edges and a smooth upper cover. - Create a long fore-end with an oval cross-section, shallow grooves, and a narrow underside. - Add a slim barrel with a subtle front collar. - Use a lightweight stock with a curved cheek rest and a thin rubber butt surface. - Keep the grip slim and gently curved. - Add a small open sight and a clean top plane.",
@@ -2574,7 +2574,7 @@
       "symbol": "W_ARSENAL_SG_06",
       "asset_slug": "sg_06_thunderhead",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Oversized, industrial-looking shotgun with a broad receiver and pronounced front shroud.",
         "shape_brief": "- Create a large blocky receiver with stepped side armor and a deep underside. - Use a thick barrel assembly surrounded by a polygonal shroud with broad cooling cutouts. - Add a heavy pump/fore-end with large grip blocks and visible seam lines. - Use a reinforced stock with a broad cheek surface and thick butt pad. - Make the grip oversized, with a rounded palm swell and deep molded texture. - Fit a rugged optic with a protective hood.",
@@ -2676,7 +2676,7 @@
       "symbol": "W_ARSENAL_SR_01",
       "asset_slug": "sr_01_longview",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Classic bolt-action-inspired precision rifle with a long barrel and a traditional stock.",
         "shape_brief": "- Build a slim receiver with a rounded top and a clean side profile. - Use a long, slender barrel with a subtle taper and a simple muzzle end. - Create a full-length precision stock with a raised cheek rest, broad fore-end, and adjustable-looking butt section. - Add a prominent tubular scope with a long central body, two lens bells, and simple adjustment turrets. - Include a clearly visible bolt-handle silhouette as an exterior cosmetic part. - Use a broad trigger guard and a restrained magazine floorplate.",
@@ -2697,18 +2697,18 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/sr_01_lod0.obj",
-          "sha256": "d23fdd8c7bf58b1105ccb836449f33447147c50c039b8cc7a7da829d3314437c",
-          "triangles": 6952
+          "sha256": "8f270c16d6357254c9b5d91f05197066c1c5798527853b20b7b6c2f3425c4014",
+          "triangles": 7096
         },
         {
           "path": "assets/weapons/models/sr_01_lod1.obj",
-          "sha256": "bec3c65b49c7f928bba4ba452e4d8d88a8e57efcdf47da584ffbc4720fbdf445",
-          "triangles": 3254
+          "sha256": "a5adc67ddb3ee92c948518f261625887f337e8634b8d55682cab3de4ae4c773f",
+          "triangles": 3326
         },
         {
           "path": "assets/weapons/models/sr_01_lod2.obj",
-          "sha256": "e861786f40765b9d91bed164f5a1a9d43cb37b0b0651ba135562af548130c198",
-          "triangles": 1534
+          "sha256": "15d8c82c2aa1cc743184fd88a7f630ffea88eb7ce17f09b7bf61109aacd983f2",
+          "triangles": 1546
         }
       ],
       "authored_socket_transforms": {
@@ -2763,7 +2763,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/sr_01.json",
-        "sha256": "28298931d6eb1a6be7d9d48eb9b2b92d7269de185015c81cc2f1d831709fac5f"
+        "sha256": "47ead90b8efeca181ef47d17c28aa632453ae9c6a7547832cab911d37c0fcc9a"
       }
     },
     {
