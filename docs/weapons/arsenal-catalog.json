@@ -7,7 +7,7 @@
   "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
   "legacy_weapon_count": 27,
   "target_weapon_count": 77,
-  "registered_weapon_count": 72,
+  "registered_weapon_count": 77,
   "legacy_ids": [
     {
       "id": 0,
@@ -4512,7 +4512,7 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/rv_01_lod0.obj",
-          "sha256": "fdece4085994e3b235508cfbc940e83fba4b97f74c41b1a7c9fd9754ca9562f1",
+          "sha256": "14f6b3c8c49a8baf36e5aca5fb07b71b87f11fa8adc478877ee25bcfa624cd62",
           "triangles": 7448
         },
         {
@@ -4578,7 +4578,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/rv_01.json",
-        "sha256": "b793e7db99ab4e1da31888ba4f005e7cc2a12cc9c9d2c3321a7ecf02aea97158"
+        "sha256": "2db1ab823816ec36ad2ecaf7a64b1093e908008ac4453125d616b53757e3c42f"
       }
     },
     {
@@ -4609,7 +4609,7 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/rv_02_lod0.obj",
-          "sha256": "766ae3efe1e0ab4d60604891a44d3f8f255799091bd2daefdcc823d304057570",
+          "sha256": "bdfc525d8f884918e7ee87c20c0f4e4b6ec713bd2ac66ae8680e7af4558df706",
           "triangles": 7064
         },
         {
@@ -4675,7 +4675,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/rv_02.json",
-        "sha256": "edecf4973d67e7fa87913e8a68ae407cb3c98ed8aa28a1b6d91bfa8bed117757"
+        "sha256": "da7b2782e0f796f025d2ce6f6d4d29d6f1061d6b34224e6bc74cea435f2e11d0"
       }
     },
     {
@@ -4706,7 +4706,7 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/rv_03_lod0.obj",
-          "sha256": "5986f400b8033dc692e576c19155961dd1a1c60fde1a99972133704547541938",
+          "sha256": "f3d605dccf0b5c68e05e3529479c69cc559d47528b2553d4241e0d6c19184c82",
           "triangles": 7160
         },
         {
@@ -4772,7 +4772,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/rv_03.json",
-        "sha256": "944ea3cccfdd51f5388a6982100a4a92a50724f4e5b7b694a0b5caa6e01688a4"
+        "sha256": "fadc03c6b2f9e7d9ae98f400a6947731e42b0de45a2f85a0152ddb4beb3a6709"
       }
     },
     {
@@ -4786,7 +4786,7 @@
       "symbol": "W_ARSENAL_RV_04",
       "asset_slug": "rv_04_pilgrim",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Refined heritage revolver with a medium barrel and elegant curved grip.",
         "shape_brief": "- Use a rounded frame with a smooth top strap and clean side plates. - Create a medium-length barrel with a gentle taper. - Add a cylinder with shallow flutes and a polished outer rim. - Make the grip a continuous curved wooden form with a narrow waist and rounded base. - Use a slim oval trigger guard and a small hammer silhouette. - Add a tiny front sight bead and minimal rear notch.",
@@ -4803,7 +4803,7 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/rv_04_lod0.obj",
-          "sha256": "979e5a1ad1474b08a148601f6334bc715952e7de2d8c89cb368218d76aa9bd6c",
+          "sha256": "7ed7241312e5aba73ed7d7e4539423221a0285e94dfeae109155eb667f9470d9",
           "triangles": 7856
         },
         {
@@ -4869,7 +4869,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/rv_04.json",
-        "sha256": "ee8f657bbf6a8fb843bf2b6e1f9ec444e416f56240fdfec399bea389e9ec90f5"
+        "sha256": "cb646423fadd2d30a1dbe9cd172afc679c56bca24c49b0737191dacf090ff322"
       }
     },
     {
@@ -4883,7 +4883,7 @@
       "symbol": "W_ARSENAL_SP_01",
       "asset_slug": "sp_01_javelin",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Fictional single-shot launcher-style power weapon; long tube, large shoulder structure, and unmistakable oversized profile.",
         "shape_brief": "- Create a long outer tube with a broad rear housing and a stepped front collar. - Keep the front opening dark and visually deep, but do not model internal components. - Add a large top bridge with a compact sight unit. - Build a substantial shoulder stock with a broad pad and a raised cheek surface. - Add a lower forward grip/handle as a separate ergonomic piece. - Use a large carry handle and two reinforced side plates to make the weapon readable at a distance.",
@@ -4982,7 +4982,7 @@
       "symbol": "W_ARSENAL_SP_02",
       "asset_slug": "sp_02_cyclone",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Fictional rotary-barrel sci-fi support weapon with a broad central housing and dramatic front cluster.",
         "shape_brief": "- Build a large central receiver as a rounded hexagonal housing with broad side armor. - At the front, create a cluster of several evenly spaced cylindrical outer barrels arranged around a central axis. Keep them as clean exterior tubes with capped ends; internal geometry is unnecessary. - Add a large rear stock with a broad shoulder pad and an ergonomic grip. - Use a prominent top carry handle that follows the central housing. - Add a side-mounted box-like cosmetic power/ammo module. - Use a wide forward support grip beneath the body.",
@@ -5003,17 +5003,17 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/sp_02_lod0.obj",
-          "sha256": "46656c556009e255bbbe0b46a4c97830da34bc69f058c2f11918d4a67d92cf82",
+          "sha256": "85d14cdc78ef68c06aac98161b363f242ddb214229402d9cea87e235ffc4c694",
           "triangles": 11912
         },
         {
           "path": "assets/weapons/models/sp_02_lod1.obj",
-          "sha256": "3e48cde0fcceb3c577aa38d6bc10db63c0523fe258af2485d8625b4f9db5522b",
+          "sha256": "f15c6ed2a9a1bd5ae445d4c97ab811a377de5bc8dd27d017a66a7b7bc3b1f415",
           "triangles": 5508
         },
         {
           "path": "assets/weapons/models/sp_02_lod2.obj",
-          "sha256": "1bd86a471e65a359537f2d6293c5abe8d85e54dfb83210c62012c8767196f88e",
+          "sha256": "555e68a148c3946f1483039dfb7b2a1883d55dc1e535b7a2602850605bfd1dad",
           "triangles": 1620
         }
       ],
@@ -5022,7 +5022,7 @@
           "position": [
             -0.05000001100000001,
             0,
-            0.344999999
+            0.325000003
           ],
           "axes": "authoring"
         },
@@ -5030,7 +5030,7 @@
           "position": [
             0.739999949,
             0,
-            0.20500000210000002
+            0.1850000061
           ],
           "axes": "authoring"
         },
@@ -5038,7 +5038,7 @@
           "position": [
             0.37000000499999997,
             0,
-            0.1350000019
+            0.1150000059
           ],
           "axes": "authoring"
         },
@@ -5046,7 +5046,7 @@
           "position": [
             0.024999977000000007,
             0.0500000007,
-            0.18000000178
+            0.16000000577999998
           ],
           "axes": "authoring"
         },
@@ -5054,7 +5054,7 @@
           "position": [
             -0.17000001599999998,
             0,
-            0.170000002
+            0.150000006
           ],
           "axes": "authoring"
         },
@@ -5062,14 +5062,14 @@
           "position": [
             0.08999997400000004,
             -0.135000005,
-            0.1520000028
+            0.13200000679999999
           ],
           "axes": "authoring"
         }
       },
       "model_metadata": {
         "path": "assets/weapons/models/sp_02.json",
-        "sha256": "306b0ab070977737dfdf8e40fe83c48dc244155280fd2fb5a7e27823a1e73873"
+        "sha256": "1222603f81d072a05cb5d14af978d7376c8afd7e50bda539ab397cd6b3bbf9ff"
       }
     },
     {
@@ -5083,7 +5083,7 @@
       "symbol": "W_ARSENAL_SP_03",
       "asset_slug": "sp_03_quake",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Fictional heavy grenade-launcher-inspired game weapon with a thick barrel housing and drum-like visual mass.",
         "shape_brief": "- Create a broad upper receiver with a large cylindrical front shroud and a stepped rear body. - Add a prominent round drum-shaped module beneath the receiver; use a solid exterior shell with shallow segment lines. - Build a compact stock with a thick butt pad and a broad cheek surface. - Use a large curved grip and a separate forward support handle. - Add a compact optic on a raised top bridge. - Keep the silhouette dense and weighty, with clear separation between receiver, drum, and stock.",
@@ -5184,7 +5184,7 @@
       "symbol": "W_ARSENAL_SP_04",
       "asset_slug": "sp_04_asterion",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Fictional energy rifle / experimental heavy weapon. It should feel like a premium endgame item without looking like a generic plastic sci-fi prop.",
         "shape_brief": "- Create a long central body with a faceted upper shell and a deep lower chassis. - Use a distinctive front emitter shroud: layered concentric polygonal rings around a dark central aperture, with no visible internal mechanism. - Add a side-mounted elongated energy-cell housing as a separate removable-looking module. - Build a sculpted rear stock with a sharp upper cheek line and a broad rubberized shoulder pad. - Use a large ergonomic grip and a broad forward hand support. - Add a raised top optic bridge with a small angular sight. - Use a few restrained luminous strips recessed into the shell; they should read as embedded indicators, not glowing tubes glued onto the surface.",

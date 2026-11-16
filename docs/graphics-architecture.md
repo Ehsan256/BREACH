@@ -496,10 +496,11 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 72, profile version 12 and combined protocol 43. The
+Current source roster is 77, profile version 13 and combined protocol 44. The
 roster-count handshake rejects older staged builds even when protocol matches.
-Forty-five additions are registered in source; five further authored models await
-integration. The ninth gameplay batch remains a candidate pending validation.
+All fifty additions compile and pass focused functional/native validation. The
+complete 77-weapon build passes all 51 suites / 5,349 checks. GPU acceptance is
+deferred; see the batch-10 evidence for the remaining visual/performance limits.
 Pistol sights, slide rails and mounted optics belong to the moving action;
 frame accessories retain frame sockets. Source grouping is shared across
 first-person, world and Gunsmith render paths.
@@ -533,3 +534,24 @@ holds the independently posed cylinder crane. This stride is renderer dispatch,
 not a network field. No extra network fields
 are required; the existing reload phase, action fraction and shot serial drive
 these cosmetic assemblies. Ammunition remains owned by the existing event machine.
+
+The final specialty integration carries the firing weapon in throwable snapshots.
+The host checks it against the authenticated equipped launcher and derives blast
+rules from its own weapon profile; client damage, radius and velocity are bounded
+by those rules. Flight state retains the weapon through switching, rejection
+refunds and delayed blast/XP credit. Protocol 44 deliberately rejects older peers;
+legacy 20-field fixture records retain the M320 fallback. Original M320 and RPG
+blast behavior is preserved. Javelin and Quake have distinct speed, gravity,
+arming distance and blast budgets.
+
+Cyclone's cluster rotates around its authored axis. Its right-side ammo module
+and Asterion's left-side cell withdraw laterally; Javelin's single projectile is
+hidden at idle and loaded through the front. Asterion emits no cartridge cases;
+its cyan pulse, tracer and startup-synthesized report are distinct from ballistic
+weapons. Embedded `Indicators` are drawn as opaque emission, separately from
+optic glass. `MW4_NOARSENALEMISSION=1` disables that lighting term. The viewmodel
+shader uses the same bounded emission control; legacy shader fallback retains
+colored inserts. Sixty final-batch native views and four emission/legacy controls
+are reviewed. Actual firing serials include projectile weapons without changing
+hitscan accuracy statistics; host launcher cooldowns are separate from the
+ordinary throwable request throttle.

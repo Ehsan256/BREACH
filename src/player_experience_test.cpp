@@ -125,6 +125,13 @@ int runPlayerExperienceTests(Game& g) {
     g.hfx.stats.shotsFired++;g.enemies[0].health=1000;
     for(int pellet=0;pellet<3;pellet++)g.damageEnemy(g.enemies[0],1,false,g.enemies[0].pos+Vec3(0,1,0));
     check(g.experience.practiceHits==1,"shotgun pellets count as one accurate trigger pull in the Practice report");
+    const int launcherHits=g.experience.practiceHits,accuracyShots=g.hfx.stats.shotsFired;
+    for(int round=0;round<2;round++) {
+        g.presentationShots=std::max(g.presentationShots,g.hfx.stats.shotsFired)+1;
+        for(int fragment=0;fragment<3;fragment++)g.damageEnemy(g.enemies[0],1,false,g.enemies[0].pos+Vec3(0,1,0));
+    }
+    check(g.experience.practiceHits==launcherHits+2&&g.hfx.stats.shotsFired==accuracyShots,"successive launcher impacts advance Practice once per actual shot without changing hitscan accuracy");
+
     {
         const auto savedSettings=g_set;g_set.key[ACT_RELOAD]=VK_F2;g.experience.map=-1;
         g.experienceUpdate(.1f);check(!g.experience.help,"a rebound F2 does not trap the player behind an automatically opened guide");g_set=savedSettings;

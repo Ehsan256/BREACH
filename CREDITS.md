@@ -94,3 +94,8 @@ in the graphics plan separately from asset preparation.
 Authoring handoff models in `assets/weapons/models/` preserve the original
 geometry, vertex colours, UVs, normals and named assemblies. Their CC0 licence,
 LOD hashes and reversible axis/pivot conversion are recorded beside the files.
+
+The specialty launcher and energy reports are original BREACH synthesis in
+`src/audio.cpp` (`synthArsenalReport`); they are generated at startup under the
+project licence. The fictional energy pulse and indicator geometry are original
+project effects; no additional recorded samples are introduced.

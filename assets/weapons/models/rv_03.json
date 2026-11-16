@@ -194,8 +194,8 @@
       "file": "rv_03_lod0.obj",
       "vertices": 5933,
       "triangles": 7160,
-      "sha256": "5986f400b8033dc692e576c19155961dd1a1c60fde1a99972133704547541938",
-      "native_sha256": "aab2824f5ab67b179eb3b007825ff1665a0908cb86f302620b3e286a3e4b6b1f"
+      "sha256": "f3d605dccf0b5c68e05e3529479c69cc559d47528b2553d4241e0d6c19184c82",
+      "native_sha256": "daa5e2d044c76a5a07d3ebf60b4e73226421c8a8af0236fcb315eeeba8d1d3d6"
     },
     {
       "file": "rv_03_lod1.obj",

@@ -87,7 +87,7 @@ ArsenalModel buildRevolver(int n,int lod){
   extrude(grip,T(g.primaryGrip)*RX(PI*.5f),{Sec(shortGun?-.075f:-.095f,heavy?.028f:heritage?.020f:.023f,heritage?.026f:.030f,0,heritage?-.024f:-.020f,2.8f),Sec(-.025f,heavy?.035f:heritage?.021f:.028f,heritage?.031f:.040f,0,heritage?.008f:0,2.8f),Sec(shortGun?.065f:.085f,heavy?.039f:.030f,heavy?.050f:.043f,0,heritage?-.038f:-.018f,2.8f)},24,furniture,.29f);
   if(lod<2)for(int side:{-1,1}){
    arBlock(grip,{side*(heavy?.036f:.029f),g.primaryGrip.y-.007f,g.primaryGrip.z+.004f},{.004f,shortGun?.075f:.11f,.047f},furniture*.78f,.003f);
-   if(lod==0)cyl(grip,basisZ({side*(heavy?.039f:.032f),g.primaryGrip.y-.015f,g.primaryGrip.z+.004f},{float(side),0,0}),0,.002f,.004f,edge,12,.0005f);
+   if(lod==0)cyl(grip,basisZ({side*(heavy?.0375f:.0305f),g.primaryGrip.y-.015f,g.primaryGrip.z+.004f},{float(side),0,0}),0,.002f,.004f,edge,12,.0005f);
   }
   auto& trigger=arPart(out,"Trigger_Group",ARS_METAL).mesh;
   const float z=g.primaryGrip.z;

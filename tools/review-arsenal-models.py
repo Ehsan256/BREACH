@@ -21,8 +21,7 @@ def read_obj(path):
     return vertices,faces
 
 
-def silhouette(vertices,faces,view,scale=320):
-    # All weapons and LODs use identical axes, pixel scale and framing.
+def project(vertices,view):
     if view=='side':x=-vertices[:,2];y=vertices[:,1]
     elif view=='top':x=-vertices[:,2];y=vertices[:,0]
     elif view in ('front','rear'):
@@ -31,6 +30,19 @@ def silhouette(vertices,faces,view,scale=320):
         yaw,pitch=np.deg2rad([20,17])
         x=-vertices[:,2]*np.cos(yaw)+vertices[:,0]*np.sin(yaw)
         y=vertices[:,1]*np.cos(pitch)-(vertices[:,2]*np.sin(yaw)+vertices[:,0]*np.cos(yaw))*np.sin(pitch)
+    return x,y
+
+
+def silhouette(vertices,faces,view,scale=320,frame=None):
+    # A supplied frame is shared across the entire sheet, never fitted per gun.
+    x,y=project(vertices,view)
+    if frame is not None:
+        left,right,bottom,top=frame
+        points=np.column_stack(((x-left)*scale+20,(top-y)*scale+20)).round().astype(np.int32)
+        result=Image.new('1',(int(np.ceil((right-left)*scale))+41,int(np.ceil((top-bottom)*scale))+41),0)
+        draw=ImageDraw.Draw(result)
+        for face in faces:draw.polygon([tuple(points[i]) for i in face],fill=1)
+        return result
     top=.40 if scale<=400 else .18
     height=max(300,int((top+.30)*scale*1.125)+20)
     if view in ('front','rear'):
@@ -51,16 +63,24 @@ def main():
     catalog=json.loads((Path(__file__).resolve().parents[1]/'docs/weapons/arsenal-catalog.json').read_text(encoding='utf-8'))
     briefs={entry['spec_number']:entry for entry in catalog['weapons']}
     batch=(a.first-1)//5+1
-    top=.40 if a.pixels_per_metre<=400 else .18
-    row_height=max(300,int((top+.30)*a.pixels_per_metre*1.125)+20)+30
-    for view in ['side','top','front','rear','threequarter']:
-        sheet=Image.new('RGB',(760*3,row_height*a.count),'white');draw=ImageDraw.Draw(sheet)
+    views=['side','top','front','rear','threequarter'];geometry={};extents=[]
+    for number in range(a.first,a.first+a.count):
+        for lod in range(3):
+            code=briefs[number]['code'];path=a.raw/f"{code.lower().replace('-','_')}_lod{lod}.obj"
+            vertices,faces=read_obj(path);geometry[number,lod]=(path,vertices,faces)
+            for view in views:
+                x,y=project(vertices,view);extents.append((x.min(),x.max(),y.min(),y.max()))
+    frame=(min(e[0] for e in extents),max(e[1] for e in extents),min(e[2] for e in extents),max(e[3] for e in extents))
+    tile_width=int(np.ceil((frame[1]-frame[0])*a.pixels_per_metre))+41
+    row_height=int(np.ceil((frame[3]-frame[2])*a.pixels_per_metre))+71
+    for view in views:
+        sheet=Image.new('RGB',(tile_width*3,row_height*a.count),'white');draw=ImageDraw.Draw(sheet)
         for number in range(a.first,a.first+a.count):
             masks=[]
             for lod in range(3):
-                code=briefs[number]['code'];path=a.raw/f"{code.lower().replace('-','_')}_lod{lod}.obj";vertices,faces=read_obj(path);mask=silhouette(vertices,faces,view,a.pixels_per_metre);masks.append(np.asarray(mask,dtype=bool))
+                path,vertices,faces=geometry[number,lod];mask=silhouette(vertices,faces,view,a.pixels_per_metre,frame);masks.append(np.asarray(mask,dtype=bool))
                 image=Image.new('RGB',mask.size,'white');image.paste((0,0,0),mask=mask)
-                sheet.paste(image,(lod*760,(number-a.first)*row_height+25));draw.text((lod*760+15,(number-a.first)*row_height+6),f"{briefs[number]['display_name']} | LOD{lod} | {len(faces):,} triangles",fill='black')
+                sheet.paste(image,(lod*tile_width,(number-a.first)*row_height+25));draw.text((lod*tile_width+15,(number-a.first)*row_height+6),f"{briefs[number]['display_name']} | LOD{lod} | {len(faces):,} triangles",fill='black')
                 if view=='side':stats.append(dict(spec_number=number,lod=lod,triangles=len(faces),source_sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
             if view=='side':
                 near_side_masks[number]=masks[0]
@@ -71,7 +91,7 @@ def main():
     for first,second in itertools.combinations(near_side_masks,2):
         x,y=near_side_masks[first],near_side_masks[second]
         comparisons.append(dict(first=first,second=second,side_silhouette_iou=float(np.logical_and(x,y).sum()/np.logical_or(x,y).sum())))
-    (a.out/'geometry-review.json').write_text(json.dumps(dict(projection='Orthographic, identical metre scale; no automatic per-weapon stretching',pixels_per_metre=a.pixels_per_metre,models=stats,pairwise_near_silhouettes=comparisons),indent=2)+'\n',encoding='utf-8')
+    (a.out/'geometry-review.json').write_text(json.dumps(dict(projection='Orthographic, identical metre scale in both axes and all views; shared batch bounds with padding',pixels_per_metre=a.pixels_per_metre,frame_metres=frame,models=stats,pairwise_near_silhouettes=comparisons),indent=2)+'\n',encoding='utf-8')
     print(f'Rendered {3*a.count} native model/LOD silhouettes in five views; source hashes and side IoU recorded.')
 
 

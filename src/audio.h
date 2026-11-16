@@ -39,6 +39,7 @@ enum SoundId {
     SND_EX_TOXIC_LAUNCH, SND_EX_TOXIC_SPLASH, SND_EX_HEAVY_IMPACT, SND_EX_SLAM, SND_EX_ATTACK_VOICE,
     // Original layered AC130 cues; append to preserve all existing sound IDs.
     SND_AIR_ENGINE, SND_AIR_RELEASE, SND_AIR_INCOMING, SND_AIR_IMPACT, SND_AIR_RUMBLE, SND_AIR_DEBRIS,
+    SND_LAUNCHER, SND_ENERGY,
     SND_COUNT
 };
 SoundId weaponFireSound(int weapon);
