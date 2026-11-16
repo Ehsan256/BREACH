@@ -39,7 +39,7 @@ int runArmoryNetTests(Game&) {
     check("non-head neck ceiling allows the actual 1.5 damage multiplier",std::fabs(netArmoryDamageCeiling(build,false)-armory::resolve(build).damage*1.5f)<.001f);
     check("Evolution accepts exactly the current stock stage",netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,0)&&!netArmoryAllowed(stock,ARMORY_NET_EVOLUTION,0,0,1));
     bool newRoster=true;
-    for(int w=W_KESTREL;w<WEAPON_COUNT;++w){
+    for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
         armory::WeaponConfig gun;gun.weapon=w;armory::WeaponConfig back;
         newRoster &= netArmoryDecode(netArmoryEncode(gun),back)&&back.weapon==w;
         newRoster &= netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,w)&&!netArmoryAllowed(gun,ARMORY_NET_EVOLUTION,0,0,0);

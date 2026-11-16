@@ -145,7 +145,9 @@ ArsenalModel build(int number,int lod) {
             {side*.014f,-.085f,z-.058f},{side*.014f,-.085f,z+.009f},{side*.014f,-.045f,z+.026f}},
             {.003f,.003f,.003f,.003f,.003f},steel,10);
         block(m,{0,-.084f,z-.018f},{.029f,.006f,.072f},steel,.001f);
-        tube(m,{{0,-.033f,z-.035f},{0,-.053f,z-.042f},{0,-.069f,z-.032f}},{.003f,.003f,.002f},edge,10);
+        const Vec3 trigger=g.primaryGrip+Vec3(0,.04f,-.06f);
+        tube(m,{trigger+Vec3(0,.040f,0),trigger+Vec3(0,.014f,-.006f),trigger+Vec3(0,-.002f,.004f)},
+            {.003f,.003f,.002f},edge,10);
     }
     {
         auto& magazine=part(result,"Magazine",ARS_METAL);magazine.local=T(g.magazineSeat);auto& m=magazine.mesh;

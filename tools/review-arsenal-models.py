@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import itertools
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw
@@ -24,8 +25,12 @@ def silhouette(vertices,faces,view):
     # All weapons and LODs use identical axes, pixel scale and framing.
     if view=='side':x=-vertices[:,2];y=vertices[:,1]
     elif view=='top':x=-vertices[:,2];y=vertices[:,0]
+    elif view in ('front','rear'):
+        x=vertices[:,0]*(1 if view=='rear' else -1);y=vertices[:,1]
     else:x=-vertices[:,2]*.94+vertices[:,0]*.34;y=vertices[:,1]*.94-vertices[:,2]*.12-vertices[:,0]*.28
-    points=np.column_stack(((x+.10)*500+25,(.18-y)*500+10)).round().astype(np.int32)
+    if view in ('front','rear'):
+        points=np.column_stack((x*1800+380,(.18-y)*500+10)).round().astype(np.int32)
+    else:points=np.column_stack(((x+.10)*500+25,(.18-y)*500+10)).round().astype(np.int32)
     result=Image.new('1',(760,300),0);draw=ImageDraw.Draw(result)
     for face in faces:draw.polygon([tuple(points[i]) for i in face],fill=1)
     return result
@@ -33,9 +38,9 @@ def silhouette(vertices,faces,view):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('raw',type=Path);p.add_argument('out',type=Path);a=p.parse_args()
-    a.out.mkdir(parents=True,exist_ok=True);stats=[]
-    names=['Vanguard','Morrow','AR-03 Bastion','AR-04 Kestrel','Sable']
-    for view in ['side','top','threequarter']:
+    a.out.mkdir(parents=True,exist_ok=True);stats=[];near_side_masks={}
+    names=['Vanguard','Morrow','Bastion','Kestrel','Sable']
+    for view in ['side','top','front','rear','threequarter']:
         sheet=Image.new('RGB',(760*3,330*5),'white');draw=ImageDraw.Draw(sheet)
         for number in range(1,6):
             masks=[]
@@ -45,11 +50,16 @@ def main():
                 sheet.paste(image,(lod*760,(number-1)*330+25));draw.text((lod*760+15,(number-1)*330+6),f'AR-{number:02} {names[number-1]} | LOD{lod} | {len(faces):,} triangles',fill='black')
                 if view=='side':stats.append(dict(spec_number=number,lod=lod,triangles=len(faces),source_sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
             if view=='side':
+                near_side_masks[number]=masks[0]
                 iou=[float(np.logical_and(masks[0],mask).sum()/np.logical_or(masks[0],mask).sum()) for mask in masks[1:]]
                 for lod,value in enumerate(iou,1):stats[(number-1)*3+lod]['side_silhouette_iou_with_lod0']=value
         sheet.save(a.out/f'batch01-{view}-silhouettes.png')
-    (a.out/'geometry-review.json').write_text(json.dumps(dict(projection='Orthographic, identical metre scale; no automatic per-weapon stretching',models=stats),indent=2)+'\n',encoding='utf-8')
-    print('Rendered 15 native model/LOD silhouettes in three views; source hashes and side IoU recorded.')
+    comparisons=[]
+    for first,second in itertools.combinations(near_side_masks,2):
+        x,y=near_side_masks[first],near_side_masks[second]
+        comparisons.append(dict(first=first,second=second,side_silhouette_iou=float(np.logical_and(x,y).sum()/np.logical_or(x,y).sum())))
+    (a.out/'geometry-review.json').write_text(json.dumps(dict(projection='Orthographic, identical metre scale; no automatic per-weapon stretching',models=stats,pairwise_near_silhouettes=comparisons),indent=2)+'\n',encoding='utf-8')
+    print('Rendered 15 native model/LOD silhouettes in five views; source hashes and side IoU recorded.')
 
 
 if __name__=='__main__':main()

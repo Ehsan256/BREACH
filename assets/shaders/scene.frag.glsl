@@ -14,6 +14,7 @@ uniform sampler2DShadow uShadowMap;
 uniform sampler2D uNormalMap;
 uniform sampler2D uRoughMap;
 uniform int uPhysicalMaterial;
+uniform int uCamoAlbedo;
 uniform int uLegacyShading;
 uniform int uNormalRG;
 uniform int uAntiTile;

@@ -2,9 +2,13 @@
 #include "game.h"
 #include "armory_preview.h"
 #include "gfx_perf.h"
+#include "material_loader.h"
 #include <cstdlib>
 
-namespace { bool preparingGunMaterials = false; }
+namespace { bool preparingGunMaterials = false;MatMaps arsenalFinishes[2][10];bool finishTried[2][10]={};int weaponMaterialQuality=1; }
+void setGunMaterialQuality(int quality){weaponMaterialQuality=clampInt(quality,0,3);}
+
+void releaseArsenalMaterials(){for(auto& tier:arsenalFinishes)for(auto& maps:tier)maps.destroy();for(auto& tier:finishTried)for(bool& tried:tier)tried=false;}
 
 bool validWeaponPresentation(const WeaponPresentation& p) {
     return p.flags>=0&&p.flags<=2047&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
@@ -57,6 +61,12 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     }
     if(action&&weapon==9)d={1,.22f,.85f};
     if(isArsenalWeapon(weapon)) {
+        if(weaponPbrShaderReady()) {
+            int finish=slot==2?5:slot==1?3:weapon==W_ARSENAL_AR_02||weapon==W_ARSENAL_AR_05?1:0;
+            int tier=weaponMaterialQuality<=0?1:0;auto& maps=arsenalFinishes[tier][finish];
+            if(!finishTried[tier][finish]){finishTried[tier][finish]=true;loadWeaponFinish(finish,weaponMaterialQuality,maps);}
+            if(maps.physical)return {maps.albedo.id,maps.normal.id,slot==2?.9f:slot==1?.8f:.5f,slot==0?.6f:0,maps.rough.id,true,maps.normalRG};
+        }
         static const Def arsenal[5][3]={
             {{12,.48f,.60f},{2,.78f,0},{3,.88f,0}},
             {{5,.42f,.66f},{2,.80f,0},{3,.88f,0}},

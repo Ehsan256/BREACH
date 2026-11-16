@@ -10,4 +10,7 @@ Shader& physicalSceneShader(int variant);
 void releasePhysicalSceneShaders();
 bool loadScannedMaterial(int material,int quality,MatMaps& result);
 bool loadFoliageMaps(const std::string& atlas,int quality,MatMaps& result);
+bool loadWeaponFinish(int finish,int quality,MatMaps& result);
+bool compileWeaponShader(Shader&,const char* vertex,const char* legacy,std::string& error);
+bool weaponPbrShaderReady();
 extern long long gfxMaterialResidentBytes;

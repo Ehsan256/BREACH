@@ -31,6 +31,7 @@ std::string legacy(const prog::Profile& p) {
     const size_t kit=s.find("gk ");
     if(kit!=std::string::npos)s.erase(kit,s.find('\n',kit)-kit+1);
     const size_t keys=s.find("wk ");if(keys!=std::string::npos)s.erase(keys,s.find('\n',keys)-keys+1);
+    const size_t roster=s.find("roster ");if(roster!=std::string::npos)s.erase(roster,s.find('\n',roster)-roster+1);
     s.replace(0, s.find('\n'), "BREACHPROF 1");
     return checksum(s);
 }
@@ -75,7 +76,7 @@ int runArmoryTests() {
         check(access, "all registered weapon IDs retain access and use existing names");
         check(weaponMeta(4)->category == MELEE && weaponMeta(6)->category == LAUNCHER && weaponMeta(19)->category == PISTOL && !weaponMeta(-1) && weaponMeta(W_RPG)->category == LAUNCHER && !weaponMeta(WEAPON_COUNT), "explicit metadata covers melee, launcher and WWII");
         bool evolutionOnly=true;
-        for(int w=W_KESTREL;w<WEAPON_COUNT;++w){
+        for(int w=W_KESTREL;w<W_KESTREL+EVOLUTION_EXTRA_COUNT;++w){
             evolutionOnly &= weaponMeta(w)->collection==EVOLUTION_COLLECTION && !eligible(w,0) && !eligible(w,0,true,0) && !operatorCanUseWeapon(w,0);
             auto keys=p.weaponKeys;evolutionOnly &= !assignWeaponKey(keys,0,w);
         }
@@ -195,7 +196,7 @@ int runArmoryTests() {
         check(prog::parse(prog::serialize(damagedKit),r)&&r.inventory.loadouts[0].gadgets[1]==GT_AIR&&r.inventory.loadouts[0].gadgets[0]!=r.inventory.loadouts[0].gadgets[2]&&r.inventory.loadouts[0].gadgets[2]!=GT_AIR,
             "invalid and duplicate saved gadgets repair to distinct valid equipment");
         std::string oldBody=bodyOf(text);oldBody.replace(0,oldBody.find('\n'),"BREACHPROF 2");
-        for(const std::string prefix:{"gk ","lg ","wk "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
+        for(const std::string prefix:{"gk ","lg ","wk ","roster "})for(size_t pos=oldBody.find(prefix);pos!=std::string::npos;pos=oldBody.find(prefix))oldBody.erase(pos,oldBody.find('\n',pos)-pos+1);
         check(prog::parse(checksum(oldBody),r)&&r.inventory.loadouts[0].gadgets[0]==r.inventory.loadouts[0].grenade&&r.arsenalGadgets==std::array<int,3>{{GT_FRAG,GT_FLASH,GT_SMOKE}},
             "version 2 profiles migrate grenade choice and receive safe gadget defaults");
         auto missingKit=bodyOf(prog::serialize(gadgetProfile));size_t kitPos=missingKit.find("lg 0 ");missingKit.erase(kitPos,missingKit.find('\n',kitPos)-kitPos+1);

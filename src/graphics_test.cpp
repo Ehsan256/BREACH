@@ -30,6 +30,17 @@ int runGraphicsTests() {
         assets&=ok;if(valid.empty()&&ok)valid=bytes;
     }
     check(assets,"all shipped compressed material maps have validated complete 1K mip chains");
+    bool weaponMaps=true;
+    for(const char* finish:{"metal_black","metal_blued","aluminum","polymer_black","polymer_tan","rubber","wood","glass","painted_color","worn_edges"})
+    for(const char* map:{"color.dds","normal.dds","orm.dds"}) {
+        auto path=graphicsAssetPath(std::string("weapons/materials/")+finish+"/"+map);
+        std::ifstream file(path,std::ios::binary);std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
+        DdsImage image;std::string error;
+        bool ok=parseDds(bytes,image,error)&&image.mips.size()==9&&image.mips.front().width==256&&image.mips.back().width==1&&
+            image.format==(std::string(map)=="normal.dds"?DdsFormat::BC5:DdsFormat::BC1);
+        if(!ok)logLine("[graphicstest] weapon finish error %s: %s",path.c_str(),error.c_str());weaponMaps&=ok;
+    }
+    check(weaponMaps,"all ten original arsenal finishes have validated 256-square BC1/BC5 semantic mip chains");
     if(!valid.empty()) {
         auto rejects=[&](std::vector<unsigned char> bytes){DdsImage image;std::string error;return !parseDds(bytes,image,error)&&image.mips.empty()&&!error.empty();};
         auto truncated=valid;truncated.pop_back();check(rejects(truncated),"truncated final mip is rejected before upload");
@@ -73,6 +84,10 @@ int runGraphicsTests() {
     try {
         auto source=loadSceneFragment("");
         check(!source.empty()&&source.find("#include")==std::string::npos&&source.find("pbrBrdf")!=std::string::npos,"runtime PBR shader includes resolve completely (run without shader A/B overrides)");
+        auto weapon=loadGraphicsShader("shaders/weapon.frag.glsl"),brdf=loadGraphicsShader("shaders/brdf.glsl");
+        check(weapon.find("#include")==std::string::npos&&weapon.find("uViewToWorld")!=std::string::npos&&weapon.find("uNormalRG")!=std::string::npos,
+              "physical viewmodel shader assembles with world-space probe and BC5-normal contracts");
+        check(source.find(brdf)!=std::string::npos&&weapon.find(brdf)!=std::string::npos,"world surfaces and viewmodels use the identical shared GGX BRDF source");
     } catch(const std::exception& error){logLine("[graphicstest] FAIL shader assembly: %s",error.what());failed++;}
     logLine("[graphicstest] done: %d passed, %d failed",passed,failed);
     extern int runEnvironmentProbeTests();
