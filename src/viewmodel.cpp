@@ -192,7 +192,7 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_CHARGE,.84f).h(G.gripL).b(0,0));
         add(M(RP_CHARGE,1).h(G.gripL).b(0,0));
         add(K(RP_RETURN,1));
-    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||isArsenalWeapon(wi)) {
+    } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||(isArsenalWeapon(wi)&&!isArsenalPistol(wi))) {
         // Rear-loading bullpup and two forward magwells share the event
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
@@ -333,7 +333,7 @@ Track buildTrack(int wi, bool empty) {
         }
         add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(G.gripL + Vec3(0.0f, 0.02f, 0.14f)).hr(-0.12f, 0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38) {
+    } else if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38||isArsenalPistol(wi)) {
         // ---------------- pistols (G22, Deagle): support hand pulls the mag from the base of the grip, racks the slide when empty
         Vec3 down(0.0f, -0.943f, 0.333f);
         Vec3 grabP = G.grabP;
@@ -631,7 +631,7 @@ ArmorySockets armoryWeaponSockets(int w) {
     }
     if(isArsenalWeapon(w)) {
         const auto& d=arsenalGeometry(arsenalWeaponSpec(w));s.optic=d.opticRail;s.stockZ=d.stockJoint;s.barrelZ=d.barrelJoint;
-        s.charm={-.05f,.01f,d.primaryGrip.z-.025f};return s;
+        s.charm=arsenalSideSocket(arsenalWeaponSpec(w));return s;
     }
     s.stockZ=w==7?-.19f:isSignatureWeapon(w)?-.38f:-.30f;
     s.barrelZ=g.muzzle.z+(w==1||w==9?.10f:w==7?.17f:.28f);
@@ -683,7 +683,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     Mat4 seat=Mat4::translation(g.seat)*Mat4::rotationX(g.seatTilt);
     Mat4 link=g.roundsMag?Mat4():rigidInv(handMat(g.grabP,g.grabR))*seat;
     out.magazine=out.gun*(mode==MM_HAND?handMat({p.v[HPX],p.v[HPY],p.v[HPZ]},{p.v[HRX],p.v[HRY],p.v[HRZ]})*link:seat);
-    float slide=p.v[B0]*(wi==W_KESTREL?.055f:wi==W_TRIDENT?.065f:wi==W_ATLAS?.075f:g.slideTravel>0?g.slideTravel:.066f);
+    float slide=p.v[B0]*handlingSlideTravel(wi);
     out.action=out.gun*Mat4::translation({0,0,slide});
     out.cover=out.gun*Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(-p.v[B1]*1.25f);
     if(wi==5)out.action=out.gun*Mat4::translation({0,0,-.62f+p.v[B0]*.14f});
@@ -795,7 +795,7 @@ void Game::handleReloadEvents(int ev) {
         else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : (wi == 7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
-        if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || (wi == 6 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : ((wi == 6 || wi == W_RPG) ? 0.7f : 1.0f));
+        if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 ||isArsenalPistol(wi)|| (wi == 6 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : ((wi == 6 || wi == W_RPG) ? 0.7f : 1.0f));
         else audio.play(SND_BOLT, 0.55f, 0.0f, wi == 3 ? 1.0f : (shell ? 0.75f : 1.05f));
         if (shell&&wi!=W_FRONTIER) { pumpChunkSnd(audio, true); ejectCasing(); }
     }
@@ -1114,7 +1114,7 @@ void Game::updateViewmodel(float dtIn) {
     rotX += vm.kickRX + player.recoilPitch * 0.10f * (1.0f - adsE);
     rotY += vm.kickRY; rotZ += vm.kickRZ;
 
-    if (wi == 1 || wi == 7 || wi == 9 || wi==W_KESTREL || wi==W_MARSHAL) {  // compact weapons: compressed ready position
+    if (wi == 1 || wi == 7 || wi == 9 || wi==W_KESTREL || wi==W_MARSHAL||isArsenalPistol(wi)) {  // compact weapons: compressed ready position
         pos.y -= .020f * sp; pos.x -= .030f * sp; pos.z += .040f * sp;
         rotX -= .12f * sp; rotY += .08f * sp; rotZ -= .30f * sp;
     } else if (wi == 4) {  // keep the blade angled clear of the centre of the view
@@ -1145,7 +1145,7 @@ void Game::updateViewmodel(float dtIn) {
     for(int c=0;c<NP;c++)handling.track[c]=P.v[c];
     {   // the weapon rises / pushes out while reloading so the magwell and the sweeping support hand stay inside the window
         float k = sm01(vm.reloadBlend);
-        bool compact = (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || wi==W_MARSHAL);
+        bool compact = (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || wi==W_MARSHAL||isArsenalPistol(wi));
         const bool periodClip=wi==W_GARAND||wi==W_KAR98;
         pos.x -= 0.03f * k; pos.y += (periodClip?.04f:compact ? 0.05f : 0.10f) * k;
         // Bring the clip receiver within arm reach instead of exposing the shoulder cap.
@@ -1367,7 +1367,7 @@ void Game::updateViewmodel(float dtIn) {
         if(trackOn||handling.trackReturnAge>0){vm.boltRot=P.v[B1];vm.boltBack=P.v[B0];}
         else if(wi==W_MARSHAL&&w.cooldown>0)vm.boltBack=sm01((1-w.cooldown/(60.f/std::max(1.f,def.rpm)))/.38f);
     } else if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||(isArsenalWeapon(wi)&&!isPumpWeapon(wi)&&!isBoltActionWeapon(wi))) {
-        const float travel=wi==W_KESTREL?.055f:wi==W_TRIDENT?.065f:.075f;
+        const float travel=handlingSlideTravel(wi);
         if(trackOn)vm.slideBack=P.v[B0]*travel;
         else if(w.mag==0)vm.slideBack=travel;
         else if(w.cooldown>0) {
@@ -1928,7 +1928,8 @@ void Game::drawViewmodel(const Mat4& proj) {
     static Mesh minigunGlass;
     if(wi==2&&!minigunGlass.indexCount){MeshBuilder glass;buildM134Glass(glass);minigunGlass=glass.build();}
     if(isArsenalWeapon(wi)) {
-        drawArmoryWeaponGlass(*this,vmShader,model,appearance);
+        const Mat4 glassModel=isArsenalPistol(wi)?model*handlingActionTransform(wi,vm.slideBack,vm.boltBack,vm.boltRot,vm.pumpBack):model;
+        drawArmoryWeaponGlass(*this,vmShader,glassModel,appearance);
         if(vm.drawMag)drawArmoryWeaponGlass(*this,vmShader,magM,appearance,true);
     }
     const Mesh& opticGlass = isSignatureWeapon(wi) ? vmSignatureGlass[wi-W_SPECTRE] : (wi == 0 ? vmM4Glass : wi==2 ? minigunGlass : vmExtra[7]);

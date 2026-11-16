@@ -271,10 +271,17 @@ int runArmoryTests() {
         check(precision&&!compatible(W_ARSENAL_SR_03,MAGAZINE,EXTENDED_MAG)&&!compatible(W_ARSENAL_SR_03,STOCK,STABLE_STOCK),
               "all six precision rifles retain scoped category and authored magazine/stock/underbarrel compatibility");
         bool lmgs=true;
-        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_05;w++)lmgs&=weaponMeta(w)->category==LMG&&weaponStockOptic(w)==OPT_REDDOT&&
+        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_06;w++)lmgs&=weaponMeta(w)->category==LMG&&weaponStockOptic(w)==OPT_REDDOT&&
             compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)&&
-            compatible(w,MAGAZINE,EXTENDED_MAG)==(w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05);
-        check(lmgs,"five LMGs retain class optics and their fixed or configurable feed containers");
+            compatible(w,MAGAZINE,EXTENDED_MAG)==(w>=W_ARSENAL_LMG_04);
+        check(lmgs,"six LMGs retain class optics and their fixed or configurable feed containers");
+        bool pistols=true;
+        for(int w=W_ARSENAL_HG_01;w<=W_ARSENAL_HG_04;w++)pistols&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==OPT_IRON&&
+            compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,OPTIC,SCOPE)&&!weaponCanGrip(w)&&
+            !compatible(w,STOCK,STABLE_STOCK)&&!compatible(w,BARREL,LONG_BARREL)&&
+            compatible(w,MUZZLE,SUPPRESSOR)==(w==W_ARSENAL_HG_01)&&compatible(w,MUZZLE,COMPENSATOR)==(w==W_ARSENAL_HG_01)&&
+            compatible(w,MAGAZINE,EXTENDED_MAG)==(w!=W_ARSENAL_HG_04);
+        check(pistols,"four pistols use compact optics and their authored muzzle and magazine zones");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

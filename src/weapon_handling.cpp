@@ -14,7 +14,7 @@ using Geo=HandlingGeometry;
 const float KATANA_LEFT_Z=.062f, KATANA_RIGHT_Z=-.112f;
 float lmgMagazineContactX(int w) {
     // Outer rib/hub faces at the grasp height, including the future sixth box.
-    const float contact[]={-.072f,-.063f,-.069f,-.072f,-.051f,-.100f};
+    const float contact[]={-.072f,-.063f,-.069f,-.072f,-.051f,-.094f};
     return contact[clampInt(w-W_ARSENAL_LMG_01,0,5)];
 }
 const RightSock& rightSock(int w) {
@@ -46,6 +46,10 @@ const RightSock& rightSock(int w) {
         t[W_COACH].H={0,-.080f,-.34f};
         t[W_MARSHAL]=t[1];t[W_MARSHAL].H={0,-.105f,-.19f};
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){t[w]=t[0];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalPistol(w)) {
+            const int i=arsenalWeaponSpec(w)-37;const float angle[]={-.22f,-.16f,-.28f,-.22f,-.28f,-.22f},radius[]={.024f,.021f,.030f,.025f,.025f,.028f};
+            t[w]=t[1];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,std::cos(angle[i]),std::sin(angle[i])};t[w].s.radius=radius[i];
+        }
         t[W_ARSENAL_SR_01].s.a=normalize(Vec3(0,.887f,-.462f));
         t[W_ARSENAL_SG_05].s.a=normalize(Vec3(0,.887f,-.462f));
     }
@@ -62,6 +66,7 @@ const HandSock& leftSock(int w) {
         t[9] = t[1]; t[9].scale = 1.1f;
         t[W_M1911]=t[W_P38]=t[1];
         t[W_MARSHAL]=t[1];
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalPistol(w)){t[w]=t[1];t[w].a=rightSock(w).s.a;}
         t[5].preset = HP_PUMP;
         t[W_ARSENAL_SG_01].preset=t[W_ARSENAL_SG_02].preset=HP_PUMP;
         t[W_ARSENAL_SG_05].preset=t[W_ARSENAL_SG_06].preset=HP_PUMP;
@@ -114,13 +119,13 @@ Tune tuneFor(int w) {
             Vec3(0,-sights[i]*sc,-eye-rear[i]*sc),sc,.26f,-.035f,0};
     }
     if(isArsenalWeapon(w)) {
-        const auto& g=arsenalGeometry(arsenalWeaponSpec(w));float scale=.9f;
+        const auto& g=arsenalGeometry(arsenalWeaponSpec(w));float scale=isArsenalPistol(w)?1.f:.9f;
         bool iron=weaponStockOptic(w)==OPT_IRON;float height=iron?g.ironHeight:g.opticRail.y+g.opticAxisHeight,rear=iron?g.ironRearZ:g.opticRail.z+(arsenalWeaponSpec(w)==8?.070f:g.opticRearOffset);
-        t={Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,.28f,-.035f,0};
+        t={isArsenalPistol(w)?Vec3(.27f,-.285f,-.47f):Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,isArsenalPistol(w)?.20f:.28f,isArsenalPistol(w)?-.02f:-.035f,0};
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == 4) t.hip.z += 0.05f;
-    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_M1911 || w==W_P38 || w==W_MARSHAL) ? 0.085f : 0.03f, 0.17f);
+    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_M1911 || w==W_P38 || w==W_MARSHAL||isArsenalPistol(w)) ? 0.085f : 0.03f, 0.17f);
     return t;
 }
 
@@ -257,9 +262,14 @@ const Geo& geoFor(int w) {
             g[w].restR={};g[w].seatTilt=0;
         }
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
-            const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[0];
+            const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[isArsenalPistol(w)?1:0];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
-            g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=1.05f;
+            g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalPistol(w)?.70f:1.05f;
+            if(isArsenalPistol(w)) {
+                const int i=arsenalWeaponSpec(w)-37;const float travel[]={.036f,.032f,.046f,.036f,.035f,.044f};
+                g[w].seatTilt=0;g[w].grabR={};g[w].grabP=d.magazineSeat+Vec3(0,i==1?-.058f:-.052f,.010f);
+                g[w].slideP=d.charge;g[w].slideTravel=travel[i];
+            }
             if(isTubeFedShotgun(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
         }
         // The palms grasp the rear portion of these long support surfaces.
@@ -270,7 +280,7 @@ const Geo& geoFor(int w) {
         g[W_ARSENAL_SR_03].gripL.z+=.10f;
         g[W_ARSENAL_SR_05].gripL.z+=.10f;
         g[W_ARSENAL_SR_06].gripL.z+=.18f;
-        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_05;w++) {
+        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_06;w++) {
             const bool drum=w==W_ARSENAL_LMG_03;
             if(!drum)g[w].gripL.z+=.15f;
             g[w].grabP=g[w].seat+Vec3(lmgMagazineContactX(w),0,0);
@@ -384,6 +394,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineSocket={{0,1,0},{1,0,0},0,0,1,HP_PINCH};
             p.magazineSocket.radius=p.geometry.pistolHand?.021f:.029f;
             p.magazineContact={0,-.018f,0};
+            if(isArsenalPistol(w))p.magazineContact={0,arsenalWeaponSpec(w)==38?-.058f:-.052f,.010f};
             if(isArsenalLmg(w)) {
                 p.magazineContact={lmgMagazineContactX(w),0,0};
                 p.magazineSocket.radius=w==W_ARSENAL_LMG_03?.032f:.028f;
@@ -399,6 +410,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(isEvolutionWeapon(w)){const float mass[]={.76f,.94f,1.22f,1.07f,1.10f,.80f};p.mass=mass[w-W_KESTREL];}
             if(isArsenalWeapon(w)) {
                 const auto& d=arsenalGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.04f,-.06f);
+                if(isArsenalPistol(w))p.trigger={0,-.062f,d.primaryGrip.z-.090f};
             }
             // Bring the hip stance into human reach. ADS remains on the exact
             // modeled sight axis; framing does not change aim or projectile rays.
@@ -469,6 +481,10 @@ Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump)
     return Mat4::translation({0,0,slide});
 }
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn) {return handlingActionTransform(weapon,0,bolt,turn,0).transformPoint(weaponHandling(weapon).boltContact);}
+float handlingSlideTravel(int w) {
+    const float authored=weaponHandling(w).geometry.slideTravel;
+    return authored>0?authored:w==W_KESTREL?.055f:w==W_TRIDENT?.065f:w==W_ATLAS||isArsenalWeapon(w)?.075f:.066f;
+}
 
 HandlingPoseSample handlingSample(const WeaponHandlingRuntime& r) {
     HandlingPoseSample sample;

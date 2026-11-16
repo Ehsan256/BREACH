@@ -47,7 +47,7 @@ void exportModels(const std::filesystem::path& root) {
             auto anchor=[&](const char* label,Vec3 p,bool last=false){fprintf(file,"    \"%s\": [%.9g, %.9g, %.9g]%s\n",label,p.x,p.y,p.z,last?"":",");};
             anchor("primary_grip",g.primaryGrip);anchor("support_grip",g.supportGrip);
             anchor("Socket_Optic",g.opticRail);anchor("Socket_Muzzle",g.muzzle);
-            anchor("Socket_Underbarrel",{0,-.035f,g.supportGrip.z});anchor("Socket_Side",{-.05f,.01f,g.primaryGrip.z-.025f});
+            anchor("Socket_Underbarrel",{0,-.035f,g.supportGrip.z});anchor("Socket_Side",arsenalSideSocket(number));
             anchor("Socket_Stock",{0,0,g.stockJoint});anchor("Socket_Magazine",g.magazineSeat);
             anchor("optic_axis",g.opticRail+Vec3(0,g.opticAxisHeight,0));
             anchor("optic_eye",g.opticRail+Vec3(0,g.opticAxisHeight,number==8?.070f:g.opticRearOffset));

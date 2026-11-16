@@ -682,7 +682,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and thirty-five arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 62 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and forty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 67 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1783,7 +1783,7 @@ int Game::runReloadTests() {
             report("arsenal: finite idle ADS tactical/empty reload and sprint poses",finite,"weapon %d",wi);
             for(bool empty:{false,true}) {
                 resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
-                setAmmo(wi,empty?0:WEAPONS[wi].magSize/2,120);tick(30);int before=total(wi);
+                setAmmo(wi,empty?0:WEAPONS[wi].magSize/2,WEAPONS[wi].magSize*2);tick(30);int before=total(wi);
                 const int expectedChanges=reloadProfile(wi).shell?WEAPONS[wi].magSize-W(wi).mag:1;
                 Run result=fullReload(wi,DT);
                 report("arsenal: reload commits each magazine or shell exactly once and conserves ammunition",!W(wi).reloading&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before&&result.changes==expectedChanges,
@@ -1827,7 +1827,7 @@ int Game::runReloadTests() {
         casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
         report("arsenal semi precision rifle: ejects one heavy case on fire without a manual turn",atFire==1&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&vm.boltRot==0&&weaponEjectProfile(wi).when==EJ_ON_FIRE,"weapon %d",wi);
     }
-    for(int wi=W_ARSENAL_LMG_01;wi<=W_ARSENAL_LMG_05;wi++) {
+    for(int wi=W_ARSENAL_LMG_01;wi<=W_ARSENAL_LMG_06;wi++) {
         WeaponPresentation state;state.flags=WP_RELOAD|WP_EMPTY;state.phase=RP_MAG_OUT;state.phaseU=1000;
         const auto pose=worldWeaponPose(wi,state);
         const Vec3 centre=(handlingRigidInverse(pose.gun)*pose.magazine).transformPoint({});
@@ -1837,7 +1837,16 @@ int Game::runReloadTests() {
         const auto& profile=weaponHandling(wi);const Vec3 contact=profile.magazineContact;
         const float gap=std::fabs(leftMagazineSurface(magazine,contact.y,contact.z)-contact.x);
         report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
-               "weapon %d gap tenths mm %d",wi,int(gap*10000));
+               "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
+    }
+    for(int wi=W_ARSENAL_HG_01;wi<=W_ARSENAL_HG_04;wi++) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();float peak=0;for(int frame=0;frame<8;frame++){tick();peak=std::max(peak,vm.slideBack);}
+        const float travel=handlingSlideTravel(wi);
+        report("arsenal pistol: cycles the authored slide and ejects one matching case",casings.size()==1&&casings[0].kind==(wi==W_ARSENAL_HG_03?CAS_HEAVY:CAS_PISTOL)&&
+               weaponFireSound(wi)==SND_PISTOL&&peak>travel*.8f&&vm.slideBack<.001f,"weapon %d peak mm %d",wi,int(peak*1000));
+        tick(60);setAmmo(wi,1,20);tryFire();tick(3);
+        report("arsenal pistol: final shot locks the moving assembly open",W(wi).mag==0&&vm.slideBack>=travel*.9f,"weapon %d",wi);
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

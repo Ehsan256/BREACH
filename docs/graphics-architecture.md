@@ -496,10 +496,13 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 62, profile version 10 and combined protocol 43. The
+Current source roster is 67, profile version 11 and combined protocol 43. The
 roster-count handshake rejects older staged builds even when protocol matches.
-Thirty-five additions are registered; fifteen further authored models await
-integration. The seventh gameplay batch remains a candidate pending validation.
+Forty additions are registered in source; ten further authored models await
+integration. The eighth gameplay batch remains a candidate pending validation.
+Pistol sights, slide rails and mounted optics belong to the moving action;
+frame accessories retain frame sockets. Source grouping is shared across
+first-person, world and Gunsmith render paths.
 
 Atlas shadow comparison uses explicit base-level `textureLod` in `shadowCascade`.
 Explicit lookup restores corrupt Desert output on the development driver,

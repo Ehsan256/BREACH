@@ -32,14 +32,22 @@ const ArsenalModel& model(int weapon,int lod) {
     return arsenalModel(arsenalWeaponSpec(weapon),lod);
 }
 }
+Vec3 arsenalSideSocket(int number) {
+    const auto& g=arsenalGeometry(number);Vec3 socket(-.05f,.01f,g.primaryGrip.z-.025f);
+    if(number>=37&&number<=42){const float width[]={.026f,.022f,.034f,.027f,.026f,.030f};socket.x=-width[number-37]-.001f;socket.y=-.02f;}
+    return socket;
+}
+bool arsenalPartIsAction(int number,const std::string& name) {
+    return name=="Action"||(number>=37&&number<=42&&(name=="Sights"||name=="Top_Rail"||name=="Optic"));
+}
 void buildArsenalWeapon(int weapon,MeshBuilder* slots,int lod) {
-    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&part.name!="Magazine"&&part.name!="Action")appendArsenalPart(slots[part.material],part);
+    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&part.name!="Magazine"&&!arsenalPartIsAction(arsenalWeaponSpec(weapon),part.name))appendArsenalPart(slots[part.material],part);
 }
 void buildArsenalMagazine(MeshBuilder& mesh,int weapon,int lod) {
     for(const auto& part:model(weapon,lod).parts)if(part.name=="Magazine")appendArsenalPart(mesh,part,false);
 }
 void buildArsenalAction(MeshBuilder& mesh,int weapon,int lod) {
-    for(const auto& part:model(weapon,lod).parts)if(part.name=="Action")appendArsenalPart(mesh,part);
+    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&arsenalPartIsAction(arsenalWeaponSpec(weapon),part.name))appendArsenalPart(mesh,part);
 }
 void buildArsenalComplete(int weapon,MeshBuilder* slots,int lod) {
     for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS)appendArsenalPart(slots[part.material],part);

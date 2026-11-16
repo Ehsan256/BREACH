@@ -46,27 +46,27 @@
     },
     {
       "file": "hg_01.json",
-      "sha256": "f9a4892dd3ded6e2af92961dd0093df0648b359afe539c0a427deb6716c01ac0"
+      "sha256": "21b7c5e40f78fe14ec8ffdca1864e3e56ff5363881c7ece04cac03785a5fa443"
     },
     {
       "file": "hg_02.json",
-      "sha256": "167c88ea37769b6755586da31b9f11edd857541937af7ae30f708ff823337378"
+      "sha256": "8a87dda92069713fd9414b46cf2d831ced4319f6945bb015fec346886f3e4adf"
     },
     {
       "file": "hg_03.json",
-      "sha256": "353e3c4fdea4f701418837bca24580b0be44778128aaf52b14290f4fca3f9b70"
+      "sha256": "fcad6762ea24204892fb0c45037b4932efe3d536cc64cc7cb5ee41a4bd9f9e5c"
     },
     {
       "file": "hg_04.json",
-      "sha256": "a103b9358dc3e77a4557ba1c62750d11519b130b42d0e6b501972f15f2142c6b"
+      "sha256": "544b0fd217f2941320519ca935bffe5a694a8fd2b399771b966a815c6a03a0a0"
     },
     {
       "file": "hg_05.json",
-      "sha256": "64adde35380b0b3a01857164e6f9c7faccf22b54a13c64e3549af53001b70032"
+      "sha256": "208caa04c2511018420ea3d230ceca86cc594cee15144a3d9630c1e94617c698"
     },
     {
       "file": "hg_06.json",
-      "sha256": "75c9b43ff38aad27c059a14793b4700bda9d23aaa1875de65010607d11c05b71"
+      "sha256": "85da22493e979fe00031dcc7cab517b422257b1aa5f9908396001e38bac80b49"
     },
     {
       "file": "lmg_01.json",

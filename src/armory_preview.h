@@ -23,7 +23,7 @@ struct ArmoryBounds {
 struct ArmoryGeometry {
     // Exact base geometry partitioned at the stock/barrel joints, plus removable baked optic.
     Mesh body[3], stock[3], barrel[3], optic[3];
-    Mesh actionBody, actionBarrel;
+    Mesh actionBody, actionBarrel, actionOptic;
     Mesh magazineFull,actionFull;
     Mesh glass,magazineGlass;
     ArmoryBounds bounds, magazine;

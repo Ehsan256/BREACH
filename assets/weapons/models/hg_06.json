@@ -32,8 +32,8 @@
     ],
     "Socket_Side": [
       0.02500000599999999,
-      0.0500000007,
-      0.11800000278
+      0.0309999995,
+      0.0880000034
     ],
     "Socket_Stock": [
       -0.10199999770000001,
@@ -197,7 +197,7 @@
       -0.159999996
     ]
   },
-  "native_metadata_sha256": "a9b6fac43bc36bcc979956e947ba95c962f1174fce582baaa754c37166fcb15e",
+  "native_metadata_sha256": "dc7aceddb9c5830d6848539205a118fcc1a1435e847e6f57e05468f54d72e446",
   "lods": [
     {
       "file": "hg_06_lod0.obj",
