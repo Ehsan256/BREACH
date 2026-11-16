@@ -30,10 +30,10 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **42**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **43**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
-their own life rules. Juggernaut Relay automatically respawns players after two seconds.
+their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.
 
 Controller death-screen controls are **A** to request respawn/select a gadget,
 **X** to save the gadget kit, **Y** to open/cancel the picker, and **B** to cancel.
@@ -80,12 +80,13 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [Wooden Palace and Castel](docs/wooden-palace.md): two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
 - [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - [Juggernaut Relay](docs/juggernaut-relay.md): choose **JUGGERNAUT RELAY** on the main menu, then select an arena and offline bots or a LAN lobby. Earn one point per second as the armored Juggernaut and 25 points for defeating the current owner; the highest personal score after five minutes wins. All 27 weapons and ten gadget choices are available. Challengers cooperate until the role changes; deaths have a two-second automatic respawn.
-- [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution.
+- [Rocket Riot](docs/rocket-riot.md): launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Hold rotating blast zones to score; first to 75 points or the five-minute leader wins, with overtime for ties. Supports offline bots and LAN lobbies.
+- [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **42**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **43**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -130,6 +131,10 @@ Headless, no window, no GPU needed:
     Breach.exe --juggernaut-test --mute   # scoring, ownership, respawns, complete arsenal and bounded snapshots
     Breach.exe --juggernaut-game-test --mute # runtime health, equipment and role-transfer integration
     Breach.exe --juggernaut-nettest --mute # real localhost UDP role, health, late-join and respawn synchronization
+    Breach.exe --rocket-riot-test --mute # zone scoring, overtime, respawns and bounded mode snapshots
+    Breach.exe --rocket-riot-game-test --mute # launcher damage, rocket jumping and offline bot gameplay
+    Breach.exe --rocket-riot-arena-test --mute # roof routes, physical cover and destructible geometry
+    Breach.exe --rocket-riot-nettest --mute # real localhost UDP objectives, blasts, cover and late joins
     Breach.exe --native-polish-test --mute # mesh/material audit, portrait mapping and mode regressions
     Breach.exe --experience-test --mute  # held weapons, Practice, field contracts, all-map supply placement and offline bots
     Breach.exe --ballistic-cover-test --mute # visible cover, railing gaps, rotated props, glass/fences and water
@@ -160,12 +165,12 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 42 (`src/net.h`). Juggernaut Relay adds host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 43 (`src/net.h`). Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.
 
-C130 gunship support is available in supported gadget modes; Evolution, Hunt and Knives exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
+C130 gunship support is available in supported gadget modes; Evolution, Hunt, Knives and Rocket Riot exclude it. Select **C130** with **Y**, press **G** to link, aim with the mouse and use **LMB** for each of two strikes. **RMB** or the wheel changes optical zoom; **Y** leaves the aircraft camera. Two sorties are issued per respawn. Red smoke warns everyone before the bombardment: its damage is five times the original C130 damage (475 against players), and it can kill teammates and the caller with one exposed hit. The seated operator remains vulnerable on the ground. See [WWII and support details](docs/world-war-2.md).
 
 To counter aircraft, select **ANTI-AIR** with **Y**, equip with **G**, hold **RMB** on an aircraft to lock, and fire with **LMB**. Each life has three missiles; two hits destroy a C130. Each owner has a distinct aircraft color. The operator receives lock and incoming-missile warnings plus an airframe-health display. A destroyed aircraft leaves its owner's C130 gadget **BROKEN** for the rest of the match, including respawns. Starting a new match restores it. Friendly aircraft can also be shot down.
 

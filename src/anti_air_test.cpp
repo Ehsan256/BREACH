@@ -1,4 +1,5 @@
 #include "game.h"
+#include "level_rocket_riot.h"
 #include "models.h"
 #include <algorithm>
 #include <cmath>
@@ -36,6 +37,11 @@ int runAntiAirTests(Game& g) {
     const auto originalRules=*pvpRulesForMap(g.mapIndex);auto rules=originalRules;rules.modeMask=(1u<<PVP_COUNT)-1;pvpRegisterRules(g.mapIndex,rules);
     for(int mode=0;mode<PVP_COUNT;mode++){
         if(mode==PVP_CASTEL)continue; // Actual authored castle is covered by --palace-hazard-test.
+        if(mode==PVP_ROCKET_RIOT){
+            g.pvpStop();g.mapIndex=rocketRiotMapId();g.buildLevel();ready(mode);
+            ck("authored Rocket Riot rejects anti-air and every gadget slot",g.rocketRiotOn()&&g.gadgetSlots()==0&&g.antiAirCount()==0&&!g.antiAirAvailable()&&!g.antiAirRequest(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1,0,false));
+            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();continue;
+        }
         if(mode==PVP_TRAIN){
             // Exercise actual Train geometry instead of adding an unsupported
             // Train bit to the unrelated WWII rules fixture.

@@ -317,6 +317,7 @@ void Game::update(float dt) {
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
     if(demo)juggernautNativeProbe(*this,dt);
+    if(demo)rocketRiotNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
     if(demo)thermalNativeProbe(*this,dt);
     if(demo)evolutionDecoyNativeProbe(*this,dt);
@@ -384,6 +385,9 @@ void Game::update(float dt) {
         updatePause(dt);
         if(net.handoffBusy()){clearGameplayInput();return;}
         if (net.active()) {
+            // Opening the pause menu cannot anchor a live Riot player against
+            // a blast. Resolve its existing airborne velocity without input.
+            if(rocketRiotOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f)){clearGameplayInput();updatePlayer(dt);}
             netPushLocal();
             net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
@@ -747,7 +751,7 @@ void Game::updatePlayer(float dt) {
                 audio.play(SND_LAND, lv, 0.0f, rndRange(0.94f, 1.06f));
                 audio.play((SoundId)stepSoundAt(player.pos), lv * 0.55f, 0.0f, rndRange(0.85f, 0.95f));
             }
-            if (impact > FALL_SAFE_SPEED)
+            if (impact > FALL_SAFE_SPEED && !rocketRiotOn())
                 damagePlayer(fallDamage(impact), player.pos + Vec3(0, 0.1f, 0));
             newY = gA;
             player.vel.y = 0.0f;
@@ -809,6 +813,7 @@ void Game::updateLocomotion(float dt) {
 }
 
 void Game::updateWeapons(float dt) {
+    rocketRiotUpdate(dt);
     if(coopTactics.wheel){aiming=adsLatch=false;updateAds(dt);return;}
     if(antiAirHandsBusy()) {
         antiAirInput(dt);adsLatch=cooking=false;adsT=scopeFade=0;vm.scoped=false;
@@ -843,7 +848,8 @@ void Game::updateWeapons(float dt) {
         vmFlash=muzzleLightT=0;updateAds(dt);updateViewmodel(dt);return;
     }
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
-        if(worldWarOn()){worldWarLoadout();}
+        if(rocketRiotOn()){rocketRiotLoadout();}
+        else if(worldWarOn()){worldWarLoadout();}
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
         else {
         if(curWeapon>=0 && curWeapon<WEAPON_COUNT) reloadCancel(weapons[curWeapon]);
@@ -855,7 +861,7 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
+    if((pvpEvolutionOn()||rocketRiotOn())&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
 
     if (!vm.dbgInit) {      // debug hooks: MW4_RELOADT=0..1 freezes the reload at that fraction, MW4_VMDBG=nofire,sprint
         vm.dbgInit = true;
@@ -910,6 +916,7 @@ void Game::updateWeapons(float dt) {
 
     if (w.reloading) {const int mag=w.mag,reserve=w.reserve;handleReloadEvents(reloadAdvance(w, curWeapon, dt * modesReloadMul()));if(huntOn()){w.mag=mag;w.reserve=reserve;}}
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
+    if(rocketRiotOn())w.mag=std::min(w.mag,1); // One live round; refill only through the real reload action.
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
     const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
@@ -950,7 +957,7 @@ void Game::updateWeapons(float dt) {
     if(!waveSupport.open) {
     if (actPressed(ACT_RELOAD)) startReload();          // ignored while a reload is running / mag full / no reserve
     updateGrenadeInput(dt);                              // G hold = cook / aim, release = throw; Y = gadget type
-    updateKnifeInput(dt);                                // throwing knife: hold to aim, release to throw (throwing_knife.cpp)
+    if(!rocketRiotOn())updateKnifeInput(dt);              // Rocket Riot has only the launcher.
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy())return; // Linking takes the hands before same-frame weapon actions.
     if (actPressed(ACT_KNIFE)) {
         if (armoryMelee == 1 && curWeapon != 4 && !worldWarOn() && !pvpEvolutionOn() && gameMode != MODE_EXTRACTION) switchWeapon(4);
@@ -1053,6 +1060,7 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
+    if(rocketRiotOn()&&(curWeapon!=RIOT_WEAPON||pvpm.over))return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if(gunshipOperator(gunshipLocalId())||gunship.blockFire||antiAirHandsBusy()||antiAir.equipBlend>.02f||antiAir.blockFire)return;
     if(pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY))))return;
@@ -1276,6 +1284,17 @@ void Game::tryFire() {
         g.origin = muzzle;
         g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
+        if(rocketRiotOn()) {
+            // Keep the muzzle on the shooter's side of a nearby wall/floor.
+            const Vec3 offset=muzzle-ro;const float span=length(offset);float wall;Vec3 normal;
+            if(span>.001f&&rayWorld(ro,offset/span,span+.06f,wall,normal))g.pos=ro+offset/span*std::max(0.f,wall-.08f);
+            g.origin=g.pos;g.armDist=0;g.radius=RIOT_BLAST_RADIUS;g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;
+            if(const auto* me=pvpm.find(pvpLocalId()))g.airLife=me->life;
+            hfx.stats.shotsFired++;
+            if(!net.active()||net.isHost())pvpm.noteFire(pvpLocalId(),false,false);
+            // Aim at the actual collision point after clamping a clipped muzzle.
+            Vec3 aim=target-g.pos;if(length2(aim)>.001f)g.vel=normalize(aim)*speed+Vec3(0,.5f*grav*(dist/speed),0)+player.vel*.3f;
+        }
         throwSubmit(g);
         grenadesList.push_back(g);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
@@ -1319,7 +1338,7 @@ void Game::tryFire() {
     if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
-    else if (!matchApplied.infiniteAmmo) w.mag--;
+    else if (rocketRiotOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
@@ -1402,6 +1421,7 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 }
 
 int Game::grenadeCount(int type) const {
+    if(rocketRiotOn())return 0;
     if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
     if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
@@ -1433,6 +1453,7 @@ void Game::cycleGrenadeType() {
 }
 
 void Game::throwGrenade() {
+    if(rocketRiotOn())return;
     if(knifeModeOn()||knifeBusy())return;
     if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
@@ -1482,6 +1503,7 @@ void Game::throwGrenade() {
 
 // G: hold = pin out (frag cooks), release = throw. A tap that begins and ends inside one frame throws at once.
 void Game::updateGrenadeInput(float dt) {
+    if(rocketRiotOn()){cooking=false;cookT=0;return;}
     if (state != ST_PLAY) { cooking = false; cookT = 0; return; }
     const bool press = actPressed(ACT_GRENADE), down = actDown(ACT_GRENADE);
     if (actPressed(ACT_GRENADE_TYPE) && !cooking) cycleGrenadeType();
@@ -1648,6 +1670,7 @@ void Game::runActionQueue(float dt) {
 }
 
 void Game::melee() {
+    if(rocketRiotOn())return;
     if(gunshipOperator(gunshipLocalId())||antiAirHandsBusy()||antiAir.equipBlend>.02f)return;
     if(pvpEvolutionOn()&&curWeapon!=4)return;
     if(knifeModeOn()||knifeBusy())return;
@@ -1696,6 +1719,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
+    if(rocketRiotOn())return;
     if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;
