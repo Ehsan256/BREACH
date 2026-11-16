@@ -21,13 +21,14 @@ float ign(vec2 p){return foliageNoise(p);}
 #include "foliage_shadow_filter.glsl"
 vec3 rockTonemap(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.0,1.0);}
 void main() {
+    vec3 worldDx=dFdx(vWorld),worldDy=dFdy(vWorld);
     foliageCoverage(1.0);
     vec3 ng=normalize(vNormal),viewVector=uViewPos-vWorld;float distanceToCamera=length(viewVector);
     vec3 V=viewVector/max(distanceToCamera,.001);bool normalOn=distanceToCamera<uNormalDist;
-    SurfaceData surface=surfaceSample(uTex,uNormalMap,uOrmMap,ng,uRepeatMeters,uNormalRG==1,uSurfaceTier>0,normalOn,0);
+    SurfaceData surface=surfaceSample(uTex,uNormalMap,uOrmMap,ng,uRepeatMeters,uNormalRG==1,uSurfaceTier>0,normalOn,0,worldDx,worldDy);
     float dust=smoothstep(.42,.91,ng.y)*(.12+.12*sin(dot(vWorld,vec3(.8,.13,.6))));
     if(uSurfaceTier>=2) {
-        SurfaceData sand=surfaceSample(uDustColor,uDustNormal,uDustOrm,ng,uDustRepeatMeters,uDustNormalRG==1,false,normalOn,0);
+        SurfaceData sand=surfaceSample(uDustColor,uDustNormal,uDustOrm,ng,uDustRepeatMeters,uDustNormalRG==1,false,normalOn,0,worldDx,worldDy);
         surface.color=mix(surface.color,sand.color,dust);surface.orm=mix(surface.orm,sand.orm,dust);
         surface.normal=normalize(mix(surface.normal,sand.normal,dust));
     } else {

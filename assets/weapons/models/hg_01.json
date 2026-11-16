@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 37,
+  "weapon_id": 63,
+  "code": "HG-01",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.020000011000000012,
+      0.0160000008,
+      -0.024999998199999998
+    ],
+    "Socket_Optic": [
+      -0.024999998999999995,
+      0,
+      0.16300000250000002
+    ],
+    "Socket_Muzzle": [
+      0.215000018,
+      0,
+      0.1229999997
+    ],
+    "Socket_Underbarrel": [
+      0.020000011000000012,
+      0,
+      0.0599999987
+    ],
+    "Socket_Side": [
+      0.02500000600000002,
+      0.0500000007,
+      0.10499999858
+    ],
+    "Socket_Stock": [
+      -0.069999993,
+      0,
+      0.0949999988
+    ],
+    "Socket_Magazine": [
+      -0.004999994999999979,
+      0,
+      -0.0300000012
+    ],
+    "optic_axis": [
+      -0.024999998999999995,
+      0,
+      0.2070000018
+    ],
+    "optic_eye": [
+      -0.0569999965,
+      0,
+      0.2070000018
+    ],
+    "action": [
+      -0.024999998999999995,
+      0.0260000005,
+      0.1219999995
+    ],
+    "eject": [
+      0.05500000700000002,
+      -0.0260000005,
+      0.1249999981
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.004999994999999979,
+        0,
+        -0.0300000012
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.144999996,
+        0,
+        0.0949999988
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.0949999988,
+      -0.144999996
+    ]
+  },
+  "native_metadata_sha256": "5e4087cef8389785b16275fdc33d82e711ecbdb5b17246e2f5d1b1b3d134b53e",
+  "lods": [
+    {
+      "file": "hg_01_lod0.obj",
+      "vertices": 9198,
+      "triangles": 11168,
+      "sha256": "83f4463c11a54132534e59fcc1f78e463671d92cb8de9603928d8700c3c484e3",
+      "native_sha256": "ca2791c42ac3ca34d91819619636809aee26480c317a256e4e6f7f80db625036"
+    },
+    {
+      "file": "hg_01_lod1.obj",
+      "vertices": 2374,
+      "triangles": 2960,
+      "sha256": "d42032309c9f69bc552c4f23b85f9fe23eec89478d7fadc35351402bc345203c",
+      "native_sha256": "5a97296b99dd2c5184f0d8b50b14b37dac04813ea82ed7d0daef30ab3eaf67d9"
+    },
+    {
+      "file": "hg_01_lod2.obj",
+      "vertices": 850,
+      "triangles": 728,
+      "sha256": "4edee4d0126879f35afda57c097abcf24c5c8b2ba6aa68f656c322ddf6c6c1da",
+      "native_sha256": "55ab902368cfb0d156e6d5b54b160604998855edcd977433653cbae7ec400e9a"
+    }
+  ]
+}

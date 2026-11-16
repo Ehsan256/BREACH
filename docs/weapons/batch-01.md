@@ -1,5 +1,14 @@
 # Arsenal batch 01: validation in progress
 
+**Open regression:** later Desert scene captures are corrupt with CSM enabled
+in these PBR arsenal candidates. The earlier frozen CSM/legacy-rifle runtime
+and the newer single-shadow control render correctly. Desert timing rows are
+retained as diagnostic data, not performance acceptance. No affected runtime
+has been promoted. A separate fallback prewarming crash was traced to a
+five-entry material table and corrected with shared finish definitions;
+forced-shader-failure and explicit-legacy poses are now pixel-identical.
+
+
 Five additional fictional rifles occupy append-only IDs 27–31. The original
 27 weapons retain their IDs. This batch is implemented, but final visual and
 performance acceptance is still open. It does not complete the 50-weapon brief.

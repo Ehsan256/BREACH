@@ -95,6 +95,9 @@ uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / le
 uniform float uDetail;
 uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / cones baked in the vertex colour), fog-faded
 uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
+#ifdef F_WEAPON_MATERIAL
+uniform int uCamoAlbedo;
+#endif
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -139,6 +142,8 @@ float shadowSingleMap(vec3 wp, vec3 n, float camD){
     return mix(sum / float(taps), 1.0, edge);
 }
 
+// Cascade selection diverges per fragment. The non-mipmapped atlas must use
+// explicit base-level lookups; implicit derivatives are undefined in that flow.
 // Atlas PCF retains the early-return / function-level-loop form of the Intel
 // single-map kernel. Clamp taps inside each tile, including hardware PCF's rim.
 float shadowCascade(vec3 wp,vec3 n,float camD,int cascade){
@@ -161,13 +166,13 @@ float shadowCascade(vec3 wp,vec3 n,float camD,int cascade){
     int taps=uShadowTaps;
     if(camD>uShadowLod.y)taps=min(taps,2);
     else if(camD>uShadowLod.x)taps=min(taps,5);
-    if(taps<=1)return texture(uShadowMap,vec3(clamp(uv,low,high),z));
+    if(taps<=1)return textureLod(uShadowMap,vec3(clamp(uv,low,high),z),0.0);
     float sum=0.0;
     for(int i=0;i<taps;i++){
         // Keep a constant kernel radius: making this a division/clamp of the
         // cascade footprint produced repeatable black captures on UHD 730.
         vec2 o=rot*pd[i]*1.55*stepUV;
-        sum+=texture(uShadowMap,vec3(clamp(uv+o,low,high),z));
+        sum+=textureLod(uShadowMap,vec3(clamp(uv+o,low,high),z),0.0);
     }
     return sum/float(taps);
 }
@@ -213,8 +218,6 @@ vec3 acesTM(vec3 x){
 }
 
 #if defined(F_NORMAL) && !defined(F_LEGACY_ONLY)
-// Metallic/roughness BRDF. Values and lighting stay linear until the HDR composite.
-const float PBR_PI = 3.14159265359;
 // Sky irradiance / pi in 3-band real spherical harmonics. All coefficients and
 // the GGX-prefiltered cubemap are linear HDR. AO is applied by the caller only
 // to these indirect terms, never to the direct sun/lamps.
@@ -247,6 +250,8 @@ vec3 iblSpecular(vec3 n,vec3 v,vec3 f0,float roughness) {
     return radiance*max(f0*ab.x+ab.y,vec3(0))*uIblGain;
 }
 
+// Metallic/roughness BRDF. Values and lighting stay linear until the HDR composite.
+const float PBR_PI = 3.14159265359;
 vec3 pbrFresnel(vec3 f0, float cosine) {
     float x = 1.0 - clamp(cosine, 0.0, 1.0);
     float x2 = x*x;
@@ -264,6 +269,7 @@ vec3 pbrBrdf(vec3 base, float metal, float rough, vec3 N, vec3 V, vec3 L) {
     vec3 F = pbrFresnel(mix(vec3(.04), base, metal), vh);
     return ((1.0-F)*(1.0-metal)*base/PBR_PI + D*visibility*F)*nl;
 }
+
 
 // Shared stochastic coordinates for all three maps. No trigonometric hash and
 // no repeated hash work per sampler; normals rotate back into the same basis.
@@ -353,6 +359,11 @@ vec3 shadePbr(float camDist, vec3 vd) {
     // Existing level colors supplied most of the old material's color. Retain a
     // restrained tint so the scanned albedo, rather than that legacy paint, leads.
     vec3 base = pbrSample(uTex,coordinates,uvDx,uvDy,0).rgb * uBaseColor * mix(vec3(1.0),vColor,.35);
+#ifdef F_WEAPON_MATERIAL
+    vec3 finish=pbrSample(uTex,coordinates,uvDx,uvDy,0).rgb;
+    if(uCamoAlbedo == 1)finish=pow(max(finish,vec3(0)),vec3(2.2));
+    base=finish*pow(max(uBaseColor*vColor,vec3(0)),vec3(2.2));
+#endif
     vec3 N = Ng;
     if(camDist < uNormalDist && uUseNormal == 1) {
         vec3 nm = pbrSample(uNormalMap,coordinates,uvDx,uvDy,1).xyz*2.0-1.0;

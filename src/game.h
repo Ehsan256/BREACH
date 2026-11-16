@@ -89,7 +89,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -184,7 +184,12 @@ static const WeaponDef WEAPONS[] = {
     { "SMG-02 MANTIS", 30, 120, 240, 24, 790, true, deg2rad(1.70f), deg2rad(.24f), 1.98f, .55f, 165, 63, 0, 1, 1, 18, 60, .53f, 1.8f, .74f },
     { "SMG-03 SWITCHBACK", 42, 126, 252, 20, 940, true, deg2rad(1.65f), deg2rad(.31f), 2.30f, .41f, 140, 64, 0, 1, 1, 13, 47, .47f, 1.8f, .72f },
     { "SMG-04 VESPER", 28, 112, 224, 23, 820, true, deg2rad(1.40f), deg2rad(.21f), 1.85f, .48f, 155, 64, 0, 1, 1, 17, 57, .52f, 1.8f, .74f },
-    { "SMG-05 ROOK", 30, 120, 240, 29, 620, true, deg2rad(1.95f), deg2rad(.25f), 2.28f, .76f, 180, 61, 0, 1, 1, 20, 70, .56f, 1.9f, .76f }
+    { "SMG-05 ROOK", 30, 120, 240, 29, 620, true, deg2rad(1.95f), deg2rad(.25f), 2.28f, .76f, 180, 61, 0, 1, 1, 20, 70, .56f, 1.9f, .76f },
+    { "SMG-06 LUMEN", 24, 120, 240, 26, 700, true, deg2rad(1.45f), deg2rad(.23f), 1.70f, .44f, 155, 65, 0, 1, 0, 17, 58, .51f, 1.8f, .73f },
+    { "SMG-07 BADGER", 36, 108, 216, 24, 730, true, deg2rad(1.85f), deg2rad(.27f), 2.30f, .66f, 165, 62, 0, 1, 1, 18, 62, .54f, 1.8f, .75f },
+    { "SMG-08 WISP", 20, 120, 240, 21, 960, true, deg2rad(1.50f), deg2rad(.30f), 1.55f, .39f, 130, 66, 0, 1, 1, 12, 43, .46f, 1.8f, .72f },
+    { "SG-01 MASTIFF", 6, 24, 48, 18, 80, false, deg2rad(6.2f), deg2rad(4.0f), 3.30f, 2.60f, 38, 60, 0, 9, 0, 8, 25, .14f, 1.4f, .80f },
+    { "SG-02 BREACH", 5, 25, 50, 16, 100, false, deg2rad(7.0f), deg2rad(4.8f), 2.90f, 2.40f, 32, 62, 0, 9, 0, 6, 21, .12f, 1.4f, .80f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -418,6 +423,8 @@ struct Casing {
 };
 enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
 inline int casingKindFor(int weapon) {
+    if(isArsenalSmg(weapon))return CAS_PISTOL;
+    if(isPumpWeapon(weapon))return CAS_SHOTGUN;
     if (weapon == W_SPECTRE || weapon == W_BASTION) return CAS_RIFLE;
     if (weapon == W_THUNDER) return CAS_SHOTGUN;
     if (weapon == W_SANDSTORM) return CAS_HEAVY;   // weapon index -> casing type (0 M4, 1 G22, 2 M134, 3 M24, 5 SPAS, 6 M320, 7 MP7, 8 AK, 9 DEAGLE)

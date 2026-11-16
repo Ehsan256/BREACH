@@ -50,6 +50,8 @@ void bindFrame(Shader& shader,const TerrainFrame& frame) {
     static const float normalDistances[]={12,24,40,55};shader.set1f("uNormalDist",normalDistances[clampInt(frame.quality,0,3)]);
     static const bool noTiling=getenv("MW4_NOTILING")!=nullptr;
     shader.set1i("uAntiTile",frame.quality>0&&!noTiling?1:0);
+    static const bool fullBlend=getenv("MW4_FULLTERRAINBLEND")!=nullptr;
+    shader.set1i("uFullTerrainBlend",fullBlend?1:0);
     if(!sharedFrame){
         shader.setMat4("uShadowVP",frame.shadowVP);shader.set1i("uShadowOn",frame.sun&&frame.shadowTexture?1:0);
         shader.set1f("uShadowTexel",1.f/std::max(frame.shadowSize,1));shader.set1f("uShadowSpan",frame.shadowSpan);

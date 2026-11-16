@@ -715,17 +715,39 @@ void Game::saveScreenshot(const char* path) {
         armory::WeaponConfig config;config.weapon=int(selected);
         int variant=getenv("MW4_ARMORY_PREVIEW_VARIANT")?atoi(getenv("MW4_ARMORY_PREVIEW_VARIANT")):0;
         auto equip=[&](int slot,int id){if(armory::compatible(config.weapon,slot,id))config.attachments[slot]=id;};
-        if(variant==1)equip(armory::OPTIC,armory::ACOG);
+        if(variant==1){
+            const int optic=armory::compatible(config.weapon,armory::OPTIC,armory::ACOG)?armory::ACOG:
+                armory::compatible(config.weapon,armory::OPTIC,armory::RED_DOT)?armory::RED_DOT:armory::SCOPE;
+            if(!armory::compatible(config.weapon,armory::OPTIC,optic))throw std::runtime_error("Preview weapon has no compatible optic");
+            equip(armory::OPTIC,optic);
+        }
         else if(variant==2){equip(armory::BARREL,armory::LONG_BARREL);equip(armory::STOCK,armory::STABLE_STOCK);equip(armory::MAGAZINE,armory::EXTENDED_MAG);equip(armory::MUZZLE,armory::COMPENSATOR);}
         else if(variant==3){config.skin=3;config.charm=0;config.stickers[0]=1;}
         else if(variant!=0)throw std::runtime_error("Invalid preview variant");
         if(armory::normalize(config)!=0||!armoryPreviewTexture(*this,config,1.15f,-.12f,1,w,h))throw std::runtime_error("Preview capture target failed");
         glGetIntegerv(0x8CAA,&savedReadFramebuffer);glBindFramebuffer(0x8CA8,armoryPreview.fbo);
-        logLine("[arsenal-preview] rendered=%d variant=%d checks=pass",config.weapon,variant);
+        logLine("[arsenal-preview] rendered=%d variant=%d checks=pass optic=%d magazine=%d",config.weapon,variant,config.attachments[armory::OPTIC],config.attachments[armory::MAGAZINE]);
+    }
+    if(getenv("MW4_SHOT_TRACE")) {
+        GLint readFbo=0,drawFbo=0,readBuffer=0;glGetIntegerv(0x8CAA,&readFbo);glGetIntegerv(0x8CA6,&drawFbo);glGetIntegerv(GL_READ_BUFFER,&readBuffer);
+        logLine("[shot-trace] read=%d draw=%d buffer=0x%x size=%dx%d error=0x%x",readFbo,drawFbo,readBuffer,w,h,glGetError());
     }
     std::vector<unsigned char> pix((size_t)w * h * 3);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    // Complete queued rendering before reading evidence on a private WGL desktop.
+    glFinish();
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pix.data());
+    if(getenv("MW4_SHOT_TRACE"))logLine("[shot-trace] read error=0x%x",glGetError());
+    if(getenv("MW4_SHOT_TRACE")&&!previewCapture&&post.sceneFbo) {
+        GLint readFbo=0;glGetIntegerv(0x8CAA,&readFbo);
+        std::vector<unsigned char> scene(pix.size());glBindFramebuffer(0x8CA8,post.sceneFbo);
+        glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,scene.data());
+        logLine("[shot-trace] scene fbo=%u color=%u quad=%u composite=%u rect=%dx%d error=0x%x",post.sceneFbo,post.sceneColor,post.quadVao,post.compositeShader.prog,post.rw,post.rh,glGetError());
+        glBindFramebuffer(0x8CA8,readFbo);
+        const std::string file=std::string(path)+".scene.ppm";
+        if(FILE* dump=fopen(file.c_str(),"wb")){fprintf(dump,"P6\n%d %d\n255\n",w,h);for(int y=h-1;y>=0;y--)fwrite(scene.data()+size_t(y)*w*3,1,size_t(w)*3,dump);fclose(dump);}
+    }
+
     if(previewCapture)glBindFramebuffer(0x8CA8,savedReadFramebuffer);
     int rowSize = (w * 3 + 3) & ~3;
     int dataSize = rowSize * h;

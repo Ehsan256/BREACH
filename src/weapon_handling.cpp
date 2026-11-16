@@ -56,6 +56,7 @@ const HandSock& leftSock(int w) {
         t[W_M1911]=t[W_P38]=t[1];
         t[W_MARSHAL]=t[1];
         t[5].preset = HP_PUMP;
+        t[W_ARSENAL_SG_01].preset=t[W_ARSENAL_SG_02].preset=HP_PUMP;
         t[6] = {Vec3(0, 1, 0), Vec3(1, 0, 0), -0.35f, 0.0f, 1.1f, HP_VGRIP};
         t[7] = t[6]; t[7].scale = 1.0f;
         t[4] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_KATANA};
@@ -105,7 +106,7 @@ Tune tuneFor(int w) {
     }
     if(isArsenalWeapon(w)) {
         const auto& g=arsenalGeometry(arsenalWeaponSpec(w));float scale=.9f;
-        bool iron=weaponStockOptic(w)==OPT_IRON;float height=iron?g.ironHeight:g.opticRail.y+.044f,rear=iron?g.ironRearZ:g.opticRail.z+(arsenalWeaponSpec(w)==8?.070f:.032f);
+        bool iron=weaponStockOptic(w)==OPT_IRON;float height=iron?g.ironHeight:g.opticRail.y+g.opticAxisHeight,rear=iron?g.ironRearZ:g.opticRail.z+(arsenalWeaponSpec(w)==8?.070f:g.opticRearOffset);
         t={Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,.28f,-.035f,0};
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
@@ -250,6 +251,7 @@ const Geo& geoFor(int w) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[0];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
             g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=1.05f;
+            if(isPumpWeapon(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
         }
         g[W_KESTREL].gripL={0,-.015f,-.66f};g[W_KESTREL].muzzle={0,.012f,-.94f};
         g[W_KESTREL].seat={0,-.15f,-.53f};g[W_KESTREL].chargeP={-.052f,.026f,-.46f};g[W_KESTREL].reach=.90f;
@@ -362,7 +364,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineContact={0,-.018f,0};
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
-            if(w==3||w==5||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
+            if(w==3||isPumpWeapon(w)||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
             if(w==W_GARAND||w==W_KAR98){p.magazineContact={0,0,-.015f};p.magazineSocket.radius=.020f;}
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
             p.foregrip={0,-.080f,p.geometry.gripL.z};
@@ -432,6 +434,7 @@ Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump)
     if(w==3)return Mat4::translation({0,.022f,-.50f+bolt*.10f})*Mat4::rotationZ(turn*1.25f);
     if(w==W_KAR98)return Mat4::translation({0,0,bolt*.10f})*Mat4::translation({0,.03f,-.49f})*Mat4::rotationZ(turn*1.25f)*Mat4::translation({0,-.03f,.49f});
     if(w==5)return Mat4::translation({0,0,-.62f+pump*.14f});
+    if(isPumpWeapon(w))return Mat4::translation({0,0,pump*.14f});
     if(w==6)return Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-turn*.55f);
     return Mat4::translation({0,0,slide});
 }

@@ -45,6 +45,16 @@
       0,
       -0.039999998999999994
     ],
+    "optic_axis": [
+      -0.05000001199999998,
+      0,
+      0.242000006
+    ],
+    "optic_eye": [
+      -0.08200001699999998,
+      0,
+      0.242000006
+    ],
     "action": [
       -0.030000001,
       0.0590000004,
@@ -214,7 +224,7 @@
       -0.469999999
     ]
   },
-  "native_metadata_sha256": "2edb8fabd0fde6a9c7dfbfdc5ec82fa7c6700df15af3acafcbbb7637cb4a5411",
+  "native_metadata_sha256": "89b653cf5723cbea549befec08f23b5d6a26ca0ca2607b6b342950a47d54c454",
   "lods": [
     {
       "file": "ar_09_lod0.obj",

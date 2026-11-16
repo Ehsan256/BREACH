@@ -30,9 +30,9 @@ vec3 surfacePerturb(vec3 ng,vec3 n,vec3 t,vec3 b) {
     return ng*max(n.z,.08)+perturb;
 }
 SurfaceData surfaceSample(SURFACE_SAMPLER colorMap,SURFACE_SAMPLER normalMap,SURFACE_SAMPLER ormMap,
-                          vec3 ng,float repeatMeters,bool rg,bool triplanar,bool normalOn,int layer) {
+                          vec3 ng,float repeatMeters,bool rg,bool triplanar,bool normalOn,int layer,vec3 worldDx,vec3 worldDy) {
     SurfaceData s;vec3 signN=mix(vec3(-1),vec3(1),step(vec3(0),ng));
-    vec3 p=vWorld/repeatMeters,dx=dFdx(vWorld)/repeatMeters,dy=dFdy(vWorld)/repeatMeters;
+    vec3 p=vWorld/repeatMeters,dx=worldDx/repeatMeters,dy=worldDy/repeatMeters;
     if(!triplanar) {
         vec2 uv=vec2(p.x,-p.z*signN.y),ux=vec2(dx.x,-dx.z*signN.y),uy=vec2(dy.x,-dy.z*signN.y);
         vec3 tangent=vec3(1,0,0),bitangent=vec3(0,0,-signN.y),an=abs(ng);

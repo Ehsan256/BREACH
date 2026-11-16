@@ -41,6 +41,7 @@ enum SoundId {
     SND_AIR_ENGINE, SND_AIR_RELEASE, SND_AIR_INCOMING, SND_AIR_IMPACT, SND_AIR_RUMBLE, SND_AIR_DEBRIS,
     SND_COUNT
 };
+SoundId weaponFireSound(int weapon);
 
 // Existing mode values stay stable; the Blackwater score uses its own recordings.
 enum AudioMusicMode {

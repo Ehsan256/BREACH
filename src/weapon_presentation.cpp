@@ -14,6 +14,12 @@ bool validWeaponPresentation(const WeaponPresentation& p) {
     return p.flags>=0&&p.flags<=2047&&p.camo>=0&&p.camo<=11&&p.phase>=0&&p.phase<RP_COUNT&&
         p.phaseU>=0&&p.phaseU<=1000&&p.shellCount>=0&&p.shellCount<=64&&p.actionU>=0&&p.actionU<=1000&&p.shot>=0;
 }
+int arsenalMaterialFinish(int number,int slot) {
+    if(number<1||number>50||slot<0||slot>2)return -1;
+    if(slot==2)return 5; // rubber
+    if(slot==1)return number==6||number==19||number==25||number==27||number==41||number==43||number==46?6:3;
+    return number==2||number==5||number==6||number==8||number==19||number==25||number==27||number==39||number==41||number==43||number==46?1:0;
+}
 GunMaterial gunMaterial(int weapon,int slot,bool action) {
     struct Def { int kind; float rough,metal; };
     static const Def table[WEAPON_COUNT][3]={
@@ -27,6 +33,7 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     };
     static Texture tex[13],normal[13];static bool built[13]={};
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
+    if(action&&isArsenalWeapon(weapon)&&isPumpWeapon(weapon))slot=1;
     Def d=table[weapon][slot];
     if(weapon==W_RPG) {
         static const Def launcher[3]={{12,.63f,.42f},{8,.70f,0},{0,.69f,.22f}};
@@ -63,19 +70,19 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     if(isArsenalWeapon(weapon)) {
         if(weaponPbrShaderReady()) {
             const int number=weapon-PRE_ARSENAL_WEAPON_COUNT+1;
-            int finish=slot==2?5:slot==1?(number==6?6:3):number==2||number==5||number==6||number==8?1:0;
+            const int finish=arsenalMaterialFinish(number,slot);
             int tier=weaponMaterialQuality<=0?1:0;auto& maps=arsenalFinishes[tier][finish];
             if(!finishTried[tier][finish]){finishTried[tier][finish]=true;loadWeaponFinish(finish,weaponMaterialQuality,maps);}
             if(maps.physical)return {maps.albedo.id,maps.normal.id,slot==2?.9f:slot==1?.8f:.5f,slot==0?.6f:0,maps.rough.id,true,maps.normalRG};
         }
-        static const Def arsenal[5][3]={
-            {{12,.48f,.60f},{2,.78f,0},{3,.88f,0}},
-            {{5,.42f,.66f},{2,.80f,0},{3,.88f,0}},
-            {{12,.58f,.54f},{2,.85f,0},{3,.90f,0}},
-            {{0,.52f,.55f},{2,.85f,0},{3,.88f,0}},
-            {{5,.36f,.65f},{2,.74f,0},{3,.86f,0}}
+        // Shared finish IDs, independent of roster size. The original five-row
+        // table was indexed by every new weapon during fallback prewarming.
+        static const Def fallback[]={
+            {12,.48f,.60f},{5,.42f,.66f},{1,.25f,.80f},{2,.80f,0},{2,.80f,0},
+            {3,.90f,0},{8,.60f,0},{0,.08f,0},{4,.55f,.25f},{0,.62f,.30f}
         };
-        d=arsenal[weapon-PRE_ARSENAL_WEAPON_COUNT][slot];
+        static_assert(sizeof(fallback)/sizeof(fallback[0])==10,"Every shared finish needs a procedural fallback");
+        d=fallback[arsenalMaterialFinish(weapon-PRE_ARSENAL_WEAPON_COUNT+1,slot)];
     }
     if(!built[d.kind]) {
         const bool timing=getenv("MW4_PERF")!=nullptr||benchActive();

@@ -1,0 +1,157 @@
+{
+  "projection": "Orthographic, identical metre scale; no automatic per-weapon stretching",
+  "models": [
+    {
+      "spec_number": 21,
+      "lod": 0,
+      "triangles": 7896,
+      "source_sha256": "db199ad7b576d3a8f43b5cf9c7ba4fd38768fb1ce1ad155ab088dba240754241"
+    },
+    {
+      "spec_number": 21,
+      "lod": 1,
+      "triangles": 3144,
+      "source_sha256": "2f840423020f3dfbbe85266ad12b03c8b68e1ff69acac3f3b2316cbc88d13d91",
+      "side_silhouette_iou_with_lod0": 0.9883574575204531
+    },
+    {
+      "spec_number": 21,
+      "lod": 2,
+      "triangles": 932,
+      "source_sha256": "00f195cfc37865c8e22ea0c37ff5c1a96a70cafbb09994b10e5d7227f833e0fb",
+      "side_silhouette_iou_with_lod0": 0.964992772295896
+    },
+    {
+      "spec_number": 22,
+      "lod": 0,
+      "triangles": 10472,
+      "source_sha256": "a51c9e31594cc6d87ff00da8f99b9610e4ce7ef5c5e339035a81df3157b67393"
+    },
+    {
+      "spec_number": 22,
+      "lod": 1,
+      "triangles": 4432,
+      "source_sha256": "cf38f2525eaa41df8ddd41af4a45960e0d46998bb50f972df29fe191f875a326",
+      "side_silhouette_iou_with_lod0": 0.9756583963868849
+    },
+    {
+      "spec_number": 22,
+      "lod": 2,
+      "triangles": 1124,
+      "source_sha256": "bbbc11be26df81baf1323adef617c615762afe5c1f397b54f1446f895e673374",
+      "side_silhouette_iou_with_lod0": 0.9799109757526063
+    },
+    {
+      "spec_number": 23,
+      "lod": 0,
+      "triangles": 7592,
+      "source_sha256": "9f54898063fd199cb642533ef7a9c11f014ce9bf7fcbdc4ee8f0d6414fbd81bb"
+    },
+    {
+      "spec_number": 23,
+      "lod": 1,
+      "triangles": 3092,
+      "source_sha256": "e4ddc8665cbd08c10ecfe337446c52c9aa5b1be9d144ee1812bd5297b494495d",
+      "side_silhouette_iou_with_lod0": 0.9882352941176471
+    },
+    {
+      "spec_number": 23,
+      "lod": 2,
+      "triangles": 1320,
+      "source_sha256": "d71322c718099e919597ee159c1fbc3bfd3b9d946f9d5be30c131f9328faeca5",
+      "side_silhouette_iou_with_lod0": 0.9595110316040548
+    },
+    {
+      "spec_number": 24,
+      "lod": 0,
+      "triangles": 13056,
+      "source_sha256": "c1002d36a0829e122488fc7c4ba7fc519482772d3b521002cef7f268dad0667a"
+    },
+    {
+      "spec_number": 24,
+      "lod": 1,
+      "triangles": 5156,
+      "source_sha256": "611fd34afccde3747a3581c627cb87dbeea618acced1ec9526edbc734e0d7ce7",
+      "side_silhouette_iou_with_lod0": 0.9766907911155478
+    },
+    {
+      "spec_number": 24,
+      "lod": 2,
+      "triangles": 1224,
+      "source_sha256": "bab8f92668df121218761c16617f2c05deb67143f0109c265e4562afed10f95f",
+      "side_silhouette_iou_with_lod0": 0.9828488806900334
+    },
+    {
+      "spec_number": 25,
+      "lod": 0,
+      "triangles": 6952,
+      "source_sha256": "f701e8c8f63a7704fa420bbb86bb567337848b453ee58a63dc575b50dc52f94a"
+    },
+    {
+      "spec_number": 25,
+      "lod": 1,
+      "triangles": 3254,
+      "source_sha256": "27c9afa46a2c37385b35c97c5f92b56110d3de7cf6719beba1b1c0e85099e1e9",
+      "side_silhouette_iou_with_lod0": 0.9924730628447698
+    },
+    {
+      "spec_number": 25,
+      "lod": 2,
+      "triangles": 1534,
+      "source_sha256": "94900d8657a1ab8065fa4e8e5e91599d565b2a1a540af0a4f4fd1c65495a861e",
+      "side_silhouette_iou_with_lod0": 0.9599732124459097
+    }
+  ],
+  "pairwise_near_silhouettes": [
+    {
+      "first": 21,
+      "second": 22,
+      "side_silhouette_iou": 0.4121152362170968
+    },
+    {
+      "first": 21,
+      "second": 23,
+      "side_silhouette_iou": 0.392278156996587
+    },
+    {
+      "first": 21,
+      "second": 24,
+      "side_silhouette_iou": 0.5095806370283217
+    },
+    {
+      "first": 21,
+      "second": 25,
+      "side_silhouette_iou": 0.4647378689137022
+    },
+    {
+      "first": 22,
+      "second": 23,
+      "side_silhouette_iou": 0.46237396685274135
+    },
+    {
+      "first": 22,
+      "second": 24,
+      "side_silhouette_iou": 0.6004488369082043
+    },
+    {
+      "first": 22,
+      "second": 25,
+      "side_silhouette_iou": 0.4534795613160518
+    },
+    {
+      "first": 23,
+      "second": 24,
+      "side_silhouette_iou": 0.6283703015008634
+    },
+    {
+      "first": 23,
+      "second": 25,
+      "side_silhouette_iou": 0.5839943901476969
+    },
+    {
+      "first": 24,
+      "second": 25,
+      "side_silhouette_iou": 0.5857797796187565
+    }
+  ]
+}

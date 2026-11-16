@@ -45,6 +45,16 @@
       0,
       -0.037000008000000015
     ],
+    "optic_axis": [
+      -0.0,
+      0,
+      0.217
+    ],
+    "optic_eye": [
+      -0.032000005,
+      0,
+      0.217
+    ],
     "action": [
       0.009999990000000014,
       0.0410000011,
@@ -196,7 +206,7 @@
       -0.300000012
     ]
   },
-  "native_metadata_sha256": "e92469e01d7dc30c2edc9bcb06a661691f5e8dc54a27fd7c293b8c882e38a6c6",
+  "native_metadata_sha256": "6f31d81c2d2ade5127ed3bcc139d068d6b3e99be46c45818d7926cdc2c9a77a4",
   "lods": [
     {
       "file": "smg_01_lod0.obj",

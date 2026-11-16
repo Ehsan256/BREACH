@@ -496,5 +496,23 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 42, profile version 6 and combined protocol 43. The
-37-weapon validation predecessor remains frozen while the SMG build is checked.
+Current source roster is 47, profile version 7 and combined protocol 43. The
+roster-count handshake rejects older staged builds even when protocol matches.
+Twenty additions are registered; twenty further authored models await integration.
+
+Atlas shadow comparison uses explicit base-level `textureLod` in `shadowCascade`.
+Implicit derivatives through varying cascade-selection branches caused corrupt
+Desert output on the development driver. The single-map filter and PCF loop are
+unchanged; see [recovery evidence](images/graphics/arsenal/csm-recovery/README.md).
+
+Terrain and rock surface sampling receive explicit world-position derivatives
+computed before varying layer branches. Medium/High may omit a secondary terrain
+layer only when its maximum height contribution cannot enter the blend band.
+`MW4_FULLTERRAINBLEND=1` restores both samples; Ultra always samples both.
+Performance and matched-image acceptance for that optimization remain pending.
+
+Tube-fed arsenal shotguns use individual ammunition commits, hidden idle shell
+meshes, gun-local loading-port contacts and a moving fore-end. Magazine upgrades
+and blocking underbarrel grips are rejected. Local, bot, replay and remote fire
+use the same sound-family selector. Arsenal rifles/SMGs eject on fire; pumps
+eject once during the rack. Native action meshes share FP/world transforms.

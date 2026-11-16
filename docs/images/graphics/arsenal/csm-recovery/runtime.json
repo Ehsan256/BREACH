@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_arsenal_final42",
+    "EngineSHA256":  "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  827,
+    "AssetSetSHA256":  "77F3243FF554DE706FA4A980F39762F8613B05E2FA7721502F42C5682DDB23C6",
+    "RuntimePEReceipt":  "runtime.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

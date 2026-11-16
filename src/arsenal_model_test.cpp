@@ -9,8 +9,8 @@
 
 void logLine(const char*,...);
 namespace {
-bool rayHits(const ArsenalModel& model,Vec3 origin,Vec3 direction,float maximum) {
-    for(const auto& part:model.parts)for(size_t i=0;i+2<part.mesh.indices.size();i+=3) {
+bool rayHits(const ArsenalModel& model,Vec3 origin,Vec3 direction,float maximum,bool includeGlass=true) {
+    for(const auto& part:model.parts)if(includeGlass||part.material!=ARS_GLASS)for(size_t i=0;i+2<part.mesh.indices.size();i+=3) {
         Vec3 a=part.local.transformPoint(part.mesh.vertices[part.mesh.indices[i]].pos),
              b=part.local.transformPoint(part.mesh.vertices[part.mesh.indices[i+1]].pos),
              c=part.local.transformPoint(part.mesh.vertices[part.mesh.indices[i+2]].pos);
@@ -49,11 +49,13 @@ void exportModels(const std::filesystem::path& root) {
             anchor("Socket_Optic",g.opticRail);anchor("Socket_Muzzle",g.muzzle);
             anchor("Socket_Underbarrel",{0,-.035f,g.supportGrip.z});anchor("Socket_Side",{-.05f,.01f,g.primaryGrip.z-.025f});
             anchor("Socket_Stock",{0,0,g.stockJoint});anchor("Socket_Magazine",g.magazineSeat);
+            anchor("optic_axis",g.opticRail+Vec3(0,g.opticAxisHeight,0));
+            anchor("optic_eye",g.opticRail+Vec3(0,g.opticAxisHeight,number==8?.070f:g.opticRearOffset));
             anchor("action",g.charge);anchor("eject",g.eject,true);
             fputs("  },\n  \"parts\": [\n",file);
             for(size_t i=0;i<model.parts.size();i++) {
                 const auto& part=model.parts[i];const Vec3 pivot=part.local.transformPoint({});
-                const char* material=part.material==ARS_GLASS?"M_Glass":part.material==ARS_RUBBER?"M_Rubber":part.material==ARS_POLYMER?(number==6?"M_Wood":"M_Polymer_Black"):number==2||number==5||number==6||number==8?"M_Metal_Blued":"M_Metal_Black";
+                const char* material=part.material==ARS_GLASS?"M_Glass":part.material==ARS_RUBBER?"M_Rubber":part.material==ARS_POLYMER?((number==6||number==19||number==25||number==27||number==41||number==43||number==46)?"M_Wood":"M_Polymer_Black"):number==2||number==5||number==6||number==8||number==19||number==25||number==27||number==39||number==41||number==43||number==46?"M_Metal_Blued":"M_Metal_Black";
                 fprintf(file,"    {\"name\": \"%s\", \"material\": \"%s\", \"pivot\": [%.9g, %.9g, %.9g]}%s\n",part.name.c_str(),material,pivot.x,pivot.y,pivot.z,i+1<model.parts.size()?",":"");
             }
             fputs("  ]\n}\n",file);fclose(file);
@@ -63,7 +65,7 @@ void exportModels(const std::filesystem::path& root) {
 }
 int runArsenalModelTests() {
     int failed=0;auto check=[&](bool ok,const char* text){logLine("[arsenal-art] %s %s",ok?"PASS":"FAIL",text);if(!ok)failed++;};
-    bool valid=true,parts=true,lods=true,anchors=true,connected=true;
+    bool valid=true,parts=true,lods=true,anchors=true,connected=true,openScopes=true;
     const std::set<std::string> required={"Body_Main","Handguard","Barrel_Outer","Muzzle_Device","Top_Rail","Stock","Stock_Pad","Grip","Trigger_Group","Magazine","Action","Sights"};
     for(int number=1;number<=ARSENAL_AUTHORED_COUNT;number++) {
         const auto& geometry=arsenalGeometry(number);size_t previous=size_t(-1);
@@ -98,20 +100,32 @@ int runArsenalModelTests() {
                    bounds[i].mn.y<=bounds[j].mx.y+.002f&&bounds[i].mx.y>=bounds[j].mn.y-.002f&&
                    bounds[i].mn.z<=bounds[j].mx.z+.002f&&bounds[i].mx.z>=bounds[j].mn.z-.002f)reached[j]=true;
             for(size_t i=0;i<reached.size();i++)if(!reached[i]){connected=false;logLine("[arsenal-art] disconnected bounds: %s LOD%d %s",geometry.code,lod,model.parts[i].name.c_str());}
-            auto expected=required;if(number!=2&&number!=6&&number!=11&&number!=13){expected.insert("Optic");if(lod==0)expected.insert("Optic_Lens");}
+            auto expected=required;if(number!=2&&number!=6&&number!=11&&number!=13&&number!=16&&number!=19&&number!=20&&number!=23&&number<37){expected.insert("Optic");if(lod==0)expected.insert("Optic_Lens");}
             if(number==6){expected.erase("Top_Rail");expected.insert("Retaining_Bands");}
             if(number==14&&lod==0)expected.insert("Magazine_Window");
+            if(number==28||number==30)expected.insert("Carry_Handle");
+            if(number==30)expected.insert("Stock_Foot");
+            if(number==21)expected.insert("Foregrip");
+            if(number==31||number==34)expected.insert("Carry_Handle");
+            if(number==32||number==36)expected.insert("Support_Legs");
+            if(number>=37&&number<=42){expected.erase("Stock");expected.erase("Stock_Pad");expected.erase("Handguard");}
+            if(number==39)expected.insert("Hammer");
             parts&=names==expected;lods&=triangles<previous&&triangles>500;previous=triangles;
-            valid&=low.z> -1.45f&&low.z<-.35f&&high.z<.1f&&high.z>-.15f&&high.x-low.x<.20f&&high.y-low.y<.65f;
+            const bool precision=number>=25&&number<=30;
+            const bool support=number>=31&&number<=36;
+            const bool pistol=number>=37&&number<=42;
+            valid&=low.z>(precision?-2.f:support?-1.8f:pistol?-.55f:-1.45f)&&low.z<(pistol?-.22f:-.35f)&&high.z<.1f&&high.z>-.15f&&high.x-low.x<(precision||support?.30f:pistol?.15f:.20f)&&high.y-low.y<(support?.75f:pistol?.40f:.65f);
             anchors&=std::fabs(low.z-geometry.muzzle.z)<.012f;
             logLine("[arsenal-art] %s LOD%d: %zu triangles, %zu named parts",geometry.code,lod,triangles,model.parts.size());
         }
         anchors&=!rayHits(arsenalModel(number,0),geometry.muzzle-Vec3(0,0,.015f),{0,0,1},.025f);
+        if(number>=25&&number<=30)openScopes&=!rayHits(arsenalModel(number,0),geometry.opticRail+Vec3(0,geometry.opticAxisHeight,geometry.opticRearOffset+.02f),{0,0,-1},geometry.opticRearOffset+.35f,false);
     }
     check(valid,"all authored LODs have finite normalized geometry, valid winding/indices and handheld bounds");
     check(parts&&anchors,"named material parts, detachable magazine origins and open muzzle crowns match handling anchors");
-    check(lods,"each rifle reduces triangle count across three nonempty LODs");
+    check(lods,"each authored weapon reduces triangle count across three nonempty LODs");
     check(connected,"all major assembly bounds connect to the receiver within a two-millimetre tolerance");
+    check(openScopes,"all six precision scopes keep a clear optical axis through their solid housings and mounting hardware");
     check(!rayHits(arsenalModel(2,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
           rayHits(arsenalModel(3,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
           arsenalGeometry(4).magazineSeat.z>arsenalGeometry(4).primaryGrip.z+.15f,
