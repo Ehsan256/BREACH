@@ -52,7 +52,13 @@ Focused native checks pass: 438 weapon, 381 hand/anatomy, 178 Armory, 90 profile
 and 83 graphics checks. A 201-check zombie run passes after isolating the long
 soak's seed and ID sequence as well as the shorter horde fixture. Its behavior
 can now be compared between full and standalone runs independently of earlier
-suites. CPU timing thresholds are unchanged. The quiet full run is pending.
+suites. CPU timing thresholds are unchanged. The quiet full run passes all 51
+suites / 5,020 checks, followed by 80 networking checks. The same binary passes
+201 standalone zombie checks before captures; a later standalone run retains a
+27.065 ms wall-time outlier above its unchanged 25 ms ceiling. All fifteen T44
+encounter outcomes and all three T46 gameplay outcomes match between full and
+standalone runs; their comparison is archived. Performance acceptance remains
+open, and the timing failure is retained rather than discarded.
 
 The primary playable checkpoint and the separate main folder remain untouched.
 GPU benchmarks remain deferred at the user's request.
