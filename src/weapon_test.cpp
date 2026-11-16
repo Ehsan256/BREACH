@@ -666,7 +666,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and twenty-five arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 52 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and thirty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 57 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1798,14 +1798,18 @@ int Game::runReloadTests() {
                "weapon %d casings %d",wi,int(casings.size()));
         report("arsenal semi shotgun: tube and detachable box use separate reloads",reloadProfile(wi).shell==(wi==W_ARSENAL_SG_03));
     }
-    {
-        const int wi=W_ARSENAL_SR_01;
+    for(int wi:{W_ARSENAL_SR_01,W_ARSENAL_SR_02,W_ARSENAL_SR_03}) {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
-        report("Longview: heavy case leaves on the manual bolt cycle",atFire==0&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&weaponEjectProfile(wi).when==EJ_ON_CYCLE);
+        report("arsenal bolt rifle: heavy case leaves on the manual cycle",atFire==0&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&weaponEjectProfile(wi).when==EJ_ON_CYCLE,"weapon %d",wi);
         const Vec3 closed=handlingBoltPoint(wi,0,0),back=handlingBoltPoint(wi,1,0),raised=handlingBoltPoint(wi,0,1);
-        report("Longview: bolt knob rotates about the receiver and translates ten centimetres",std::fabs(back.z-closed.z-.10f)<1e-5f&&length(raised-closed)>.05f&&
+        report("arsenal bolt rifle: knob rotates about the receiver and translates ten centimetres",std::fabs(back.z-closed.z-.10f)<1e-5f&&length(raised-closed)>.05f&&
                !reloadProfile(wi).shell&&reloadProfile(wi).magKind==0&&reloadProfile(wi).chargeAlways);
+    }
+    for(int wi:{W_ARSENAL_SR_04,W_ARSENAL_SR_05,W_ARSENAL_SR_06}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal semi precision rifle: ejects one heavy case on fire without a manual turn",atFire==1&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&vm.boltRot==0&&weaponEjectProfile(wi).when==EJ_ON_FIRE,"weapon %d",wi);
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

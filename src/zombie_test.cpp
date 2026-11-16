@@ -1547,8 +1547,11 @@ int Game::runZombieTests() {
 
     // ------------------------------------------------------------------ T46: long high-wave soak: real wave spawner, a player who keeps killing, 5 simulated minutes per map
     for (int m = 0; m < MAP_COUNT; m += 2) {
+        rnd01Seed(4600u+m);
         resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 25; hostilesEnabled = true; difficultyHealth = 1.0f;
         player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear(); toSpawn = 400; spawnTimer = 0.0f;
+        const int savedEnemyId=nextEnemyNetId;nextEnemyNetId=460000+m*1000;
+        logLine("[T46-scenario] map %d seed %u idBase %d",m,4600u+m,nextEnemyNetId);
         const float dt = 1.0f / 30.0f; size_t maxTotal = 0; int maxDead = 0, maxAlive = 0, frozen = 0, farN = 0, kills0 = kills;
         HordeProgressWindow progress;progress.snapshot(enemies);double worstMs = 0.0;
         struct TimingSample { double ms; ULONGLONG cycles; int step, alive; bool cyclesValid; };
@@ -1602,6 +1605,7 @@ int Game::runZombieTests() {
         report("T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap",
                maxDead <= 21 && frozen == 0 && worstMs < 25.0 && pendingSpawns.size() < 200,
                "map %d dead %d frozen %d worst %d us", m, maxDead, frozen, (int)(worstMs * 1000));
+        nextEnemyNetId=savedEnemyId;
     }
 
     // ------------------------------------------------------------------ T47-T49: melee gate vs elevated players (block, same level, stairs-adjacent)

@@ -261,6 +261,10 @@ const Geo& geoFor(int w) {
         // Their authored centre remains the component's modeling origin.
         g[W_ARSENAL_SG_05].gripL.z+=.14f;
         g[W_ARSENAL_SR_01].gripL.z+=.10f;
+        g[W_ARSENAL_SR_02].gripL.z+=.10f;
+        g[W_ARSENAL_SR_03].gripL.z+=.10f;
+        g[W_ARSENAL_SR_05].gripL.z+=.10f;
+        g[W_ARSENAL_SR_06].gripL.z+=.18f;
         g[W_KESTREL].gripL={0,-.015f,-.66f};g[W_KESTREL].muzzle={0,.012f,-.94f};
         g[W_KESTREL].seat={0,-.15f,-.53f};g[W_KESTREL].chargeP={-.052f,.026f,-.46f};g[W_KESTREL].reach=.90f;
         g[W_TRIDENT].gripL={0,-.02f,-.78f};g[W_TRIDENT].muzzle={0,.012f,-1.03f};
@@ -402,7 +406,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 p.primary.s.a=normalize(Vec3(0,.48f,-.88f));p.primary.s.n0={-1,0,0};
                 p.primary.s.tilt=-.08f;p.primaryPose.thumbOut=.30f;p.primaryPose.thumb=.30f;
             }
-            if(w==W_FRONTIER||w==W_COACH) {
+            if(w==W_FRONTIER||w==W_COACH||w==W_ARSENAL_SR_03) {
                 // Straight wooden wrists need a low palm and an extended wrist.
                 // The steep downward finger frame used by older clip rifles
                 // folded the cuff back above these shallow receivers in ADS.
@@ -442,7 +446,7 @@ Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump)
         Mat4::translation({0,.009f,-.295f})*Mat4::rotationZ(clampf(bolt,0,1)*PI/3)*Mat4::translation({0,-.009f,.295f});}
     if(w==3)return Mat4::translation({0,.022f,-.50f+bolt*.10f})*Mat4::rotationZ(turn*1.25f);
     if(w==W_KAR98)return Mat4::translation({0,0,bolt*.10f})*Mat4::translation({0,.03f,-.49f})*Mat4::rotationZ(turn*1.25f)*Mat4::translation({0,-.03f,.49f});
-    if(w==W_ARSENAL_SR_01){const auto& d=arsenalGeometry(arsenalWeaponSpec(w));Vec3 pivot(0,.036f,d.charge.z);
+    if(isArsenalBoltAction(w)){const auto& d=arsenalGeometry(arsenalWeaponSpec(w));Vec3 pivot(0,.036f,d.charge.z);
         return Mat4::translation({0,0,bolt*.10f})*Mat4::translation(pivot)*Mat4::rotationZ(turn*1.25f)*Mat4::translation(-pivot);}
     if(w==5)return Mat4::translation({0,0,-.62f+pump*.14f});
     if(isPumpWeapon(w))return Mat4::translation({0,0,pump*.14f});

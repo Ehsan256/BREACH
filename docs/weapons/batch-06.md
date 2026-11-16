@@ -1,7 +1,9 @@
 # Batch 06: Glacier, Monarch, Nightjar, Peregrine and Colossus
 
 Specs 26-30 have original source models, three LODs and documented sockets.
-They are not registered in gameplay. The [five-view geometry sheets](../images/graphics/arsenal/batch06/geometry/)
+They are registered as candidate gameplay IDs 52-56. The build, focused checks
+and native capture review are complete; quiet full-suite and GPU acceptance
+remain pending. The [five-view geometry sheets](../images/graphics/arsenal/batch06/geometry/)
 use one shared metre scale, including Colossus's longer outline without automatic
 stretching. Native tests use precision-rifle bounds rather than carbine limits.
 
@@ -20,3 +22,37 @@ the native two-millimetre connectivity check now passes for all assemblies.
 Scopes use open annuli with separate glass. Their sight-axis/rear offsets are
 stored in geometry metadata for later handling integration. Native geometry passes;
 gameplay, lens/aim behaviour, FP/world/preview captures and performance remain open.
+
+## Gameplay candidate
+
+| ID | Weapon | Action | Capacity | RPM | Stock sight |
+|---|---|---|---:|---:|---|
+| 52 | Glacier | Manual bolt, detachable box | 8 | 55 | Scope |
+| 53 | Monarch | Manual bolt, recessed short box | 5 | 45 | Scope |
+| 54 | Nightjar | Semi-automatic, detachable box | 10 | 150 | Scope |
+| 55 | Peregrine | Semi-automatic, detachable box | 20 | 240 | Scope |
+| 56 | Colossus | Heavy semi-automatic, detachable box | 5 | 42 | Scope |
+
+Glacier and Monarch share the bolt/box event machine with Longview but use their
+own grip, magazine, bolt-knob and sight coordinates. Monarch's box is concealed
+in its stock at idle; magazine and stock reshaping are disabled. Peregrine is
+the only precision rifle that accepts a foregrip. Colossus has limited reserve,
+slower loading, greater recoil and the largest handling mass. Source profile
+version 9 migrates the prior 52-weapon roster. No acceptance is claimed yet.
+
+## Validation evidence
+
+The [native capture set](../images/graphics/arsenal/batch06/) contains 25
+first-person, 15 world and 20 Gunsmith views, with source/binary/asset hashes and
+logs. Sheets were opened and reviewed. The five scopes preserve separate clear
+lenses; custom optic, barrel, magazine and cosmetic previews use the actual
+registered models. Monarch keeps its continuous wooden wrist.
+
+Focused native checks pass: 438 weapon, 381 hand/anatomy, 178 Armory, 90 profile
+and 83 graphics checks. A 201-check zombie run passes after isolating the long
+soak's seed and ID sequence as well as the shorter horde fixture. Its behavior
+can now be compared between full and standalone runs independently of earlier
+suites. CPU timing thresholds are unchanged. The quiet full run is pending.
+
+The primary playable checkpoint and the separate main folder remain untouched.
+GPU benchmarks remain deferred at the user's request.

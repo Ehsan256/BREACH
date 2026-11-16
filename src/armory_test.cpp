@@ -265,6 +265,11 @@ int runArmoryTests() {
               compatible(W_ARSENAL_SG_04,MAGAZINE,EXTENDED_MAG)&&weaponCanGrip(W_ARSENAL_SG_04)&&
               !compatible(W_ARSENAL_SG_03,STOCK,STABLE_STOCK)&&weaponStockOptic(W_ARSENAL_SG_06)==OPT_REDDOT,
               "fifth batch uses authored optic, box-magazine and fixed bullpup stock compatibility");
+        bool precision=true;
+        for(int w=W_ARSENAL_SR_01;w<=W_ARSENAL_SR_06;w++)precision&=weaponMeta(w)->category==SNIPER&&weaponStockOptic(w)==OPT_SCOPE&&
+            compatible(w,OPTIC,SCOPE)&&compatible(w,OPTIC,ACOG)&&weaponCanGrip(w)==(w==W_ARSENAL_SR_05);
+        check(precision&&!compatible(W_ARSENAL_SR_03,MAGAZINE,EXTENDED_MAG)&&!compatible(W_ARSENAL_SR_03,STOCK,STABLE_STOCK),
+              "all six precision rifles retain scoped category and authored magazine/stock/underbarrel compatibility");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

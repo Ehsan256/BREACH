@@ -7,7 +7,7 @@
   "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
   "legacy_weapon_count": 27,
   "target_weapon_count": 77,
-  "registered_weapon_count": 52,
+  "registered_weapon_count": 57,
   "legacy_ids": [
     {
       "id": 0,
@@ -2777,7 +2777,7 @@
       "symbol": "W_ARSENAL_SR_02",
       "asset_slug": "sr_02_glacier",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Modern precision rifle with a straight chassis and skeletal adjustable stock.",
         "shape_brief": "- Create a long angular chassis with a flat underside and faceted side panels. - Use a long exposed barrel with a slim profile and a small front collar. - Add a full-length top rail and a large tubular optic with a broad objective bell. - Build a skeletal stock with two side struts, an open center, a cheek pad, and a broad butt plate. - Use a vertical-ish ergonomic grip with textured panels. - Add a broad magazine silhouette beneath the receiver.",
@@ -2878,7 +2878,7 @@
       "symbol": "W_ARSENAL_SR_03",
       "asset_slug": "sr_03_monarch",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Elegant long-range rifle with a refined wooden stock and restrained metalwork.",
         "shape_brief": "- Use a slim receiver with a gently curved top and a polished but non-reflective finish. - Create a long tapered barrel with a simple front sight detail. - Make the stock a continuous sculpted wooden form with a high cheek line, narrow wrist, and broad shoulder end. - Add a medium-length scope with classic cylindrical proportions and minimal external clutter. - Include a small bolt-handle shape and a clean trigger guard. - Keep the magazine nearly flush with the underside.",
@@ -2899,18 +2899,18 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/sr_03_lod0.obj",
-          "sha256": "335c0fe08b1fb891d2dec771309021bab8e762b9101b2955863ed2c4d8b7d4d9",
-          "triangles": 6184
+          "sha256": "ca59fc3dc36902d5d953bb4bc5cd75f0da240b54756c9db76e071f4f2645265a",
+          "triangles": 6328
         },
         {
           "path": "assets/weapons/models/sr_03_lod1.obj",
-          "sha256": "e92a4770675d28c2172406250d75fecf94e5b4887183d00df48b2c9f640a22b9",
-          "triangles": 2870
+          "sha256": "44c2ee4ba2b2a306e27aa67afe96624055f1d099921b62a264ac23b8f4834194",
+          "triangles": 2942
         },
         {
           "path": "assets/weapons/models/sr_03_lod2.obj",
-          "sha256": "0067d6daa933bcbec86c8aa165626c88aefa65429bfc8c29dd2c2153f6fc93e2",
-          "triangles": 1270
+          "sha256": "f679c9e0a619bc9d2b72c7eb7f96a68f73b72783a0809bda6f90202ebd6b5c97",
+          "triangles": 1282
         }
       ],
       "authored_socket_transforms": {
@@ -2965,7 +2965,7 @@
       },
       "model_metadata": {
         "path": "assets/weapons/models/sr_03.json",
-        "sha256": "21500714fcff3715f6d0f4a6bd6d3d6026a896ebd58e3c645ac7d81301ca369b"
+        "sha256": "268c50d9f28a86f042886a0328426540155e091e1a8ec5f774d70bd5b1cfa4c4"
       }
     },
     {
@@ -2979,7 +2979,7 @@
       "symbol": "W_ARSENAL_SR_04",
       "asset_slug": "sr_04_nightjar",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Compact precision rifle with a thick barrel shroud and folding skeletal stock.",
         "shape_brief": "- Build a short, deep receiver with a long top plane. - Use a thick polygonal barrel shroud that transitions into a narrower exposed barrel section. - Add a folding-style skeletal stock with two slim arms and a compact shoulder plate. - Fit a medium optic with a protective bridge and a slightly oversized front lens. - Use a broad magazine and a sharply angled grip. - Add a short fore-end with a flat underside and small accessory slots.",
@@ -3080,7 +3080,7 @@
       "symbol": "W_ARSENAL_SR_05",
       "asset_slug": "sr_05_peregrine",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Lightweight marksman rifle with a long narrow barrel and a clean, modern stock.",
         "shape_brief": "- Use a slim receiver with a gently sloped rear and a clean side plate. - Add a long narrow barrel that projects clearly beyond the handguard. - Create a narrow handguard with longitudinal ribs and a flat top rail. - Use an adjustable stock with a raised cheek rest, slim supports, and a compact butt pad. - Add a medium curved magazine with a smooth front face. - Fit a long, slender optic with two small turrets. - Keep the grip narrow with fine stippling.",
@@ -3183,7 +3183,7 @@
       "symbol": "W_ARSENAL_SR_06",
       "asset_slug": "sr_06_colossus",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Oversized anti-materiel-inspired game rifle; extremely long and visually heavy, designed as a rare power weapon.",
         "shape_brief": "- Create a long, thick central receiver with a broad upper spine and deep lower body. - Use an oversized barrel shroud with a clear stepped transition from receiver to barrel. - Add a large muzzle assembly with a dramatic but purely decorative faceted profile. - Build a heavy chassis stock with a broad cheek rest, thick shoulder pad, and a visible lower support foot. - Use a large box magazine with reinforced corners. - Fit an oversized scope with a long tube and broad protective lens rings. - Add a large carry handle or top bridge as a defining silhouette feature.",
