@@ -1,6 +1,7 @@
 #include "game.h"
 #include "models.h"
 #include "gfx_perf.h"
+#include "hunt_props.h"
 
 #include <algorithm>
 #include <cmath>
@@ -579,6 +580,15 @@ void Game::drawNetPlayers() {
         tmp.pos = Vec3(p.rx, p.ry, p.rz);
         tmp.yaw = p.rYaw;
         tmp.alive = p.alive;
+        if(huntOn()&&huntPlayerDisguised(hunt,p.id)) {
+            // Never retain a human/weapon animation at an older position when
+            // a player changes form. Props follow the same interpolated actor
+            // root used by normal operators, with the host's locked prop yaw.
+            tmp.presentation=p.presentation;tmp.muzzleFlash=0;tmp.rescuePose=tmp.rescueHelp=0;
+            tmp.animStepsHeard=tmp.animSteps;tmp.animInit=false;
+            if(actorView.visible(tmp))huntDrawProp(sceneShader,*hunt.find(p.id),tmp.pos,hunt.clock);
+            continue;
+        }
         tmp.huntHunter=huntOn()&&hunt.hunter(p.id);
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         tmp.gunshipOperator=gunshipOperator(p.id);

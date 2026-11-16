@@ -292,7 +292,7 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
             add(RID_EXTRACTION, "EXTRACTION", "Blackwater Quarantine campaign", KIND_BUTTON);
             add(RID_WW2, "WORLD WAR 2", "Allies vs Axis / Saint-Martin 1944", KIND_BUTTON);
             add(RID_CASTEL, "CASTEL", "Wooden Palace / steal and return the enemy flag", KIND_BUTTON);
-            add(RID_HUNT,"HUNT","One Hunter / seven Survivors / prepare and extract",KIND_BUTTON);
+            add(RID_HUNT,"HUNT","Hide as props / three Hunter scans / survive and extract",KIND_BUTTON);
             add(RID_TRAIN,"THE TRAIN","Ten minutes to stop the runaway train",KIND_BUTTON);
             add(RID_ARSENAL, "ARMORY", "Weapons, Gunsmith & loadouts", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "Progression, stats & challenges", KIND_BUTTON);

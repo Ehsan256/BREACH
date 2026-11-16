@@ -1,6 +1,9 @@
 #include "game.h"
 
 bool Game::thermalCanUse() const {
+    // Prop Hunt has one hunter tracking tool: the limited approximate-area scan.
+    // A portable heat overlay would reveal the disguises and bypass that limit.
+    if(huntOn())return false;
     if(state!=ST_PLAY||player.health<=0||freecam||prt.camOn||prt.kc.active||gunshipActive())return false;
     if(pvpOn()) {
         if(pvpm.over)return false;
@@ -15,17 +18,11 @@ bool Game::thermalCanUse() const {
             if(life.present&&life.status!=XL_ACTIVE)return false;
         }
     }
-    if(huntOn()&&(!hunt.live(pvpLocalId())||hunt.phase==HUNT_FINISHED))return false;
     return true;
 }
 
 bool Game::thermalActive() const {
     if(!thermalEnabled||!thermalCanUse())return false;
-    if(huntOn()) {
-        const auto* me=hunt.find(pvpLocalId());
-        if(me&&me->empUntil>hunt.clock)return false;
-        if(hunt.hunter(pvpLocalId())&&hunt.overdriveUntil>hunt.clock)return false;
-    }
     return true;
 }
 

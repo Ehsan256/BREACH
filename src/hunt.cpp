@@ -1,6 +1,15 @@
 #include "hunt.h"
 #include <cmath>
 
+namespace {
+void clearProp(HuntPlayer& p){p.prop=p.lastProp=-1;p.propChangedAt=p.propReady=p.propYaw=0;}
+void clearScanSubject(HuntState& h,int id){
+    auto gone=[&](const HuntContact& c){return c.id==id;};
+    h.scanContacts.erase(std::remove_if(h.scanContacts.begin(),h.scanContacts.end(),gone),h.scanContacts.end());
+    h.contacts.erase(std::remove_if(h.contacts.begin(),h.contacts.end(),gone),h.contacts.end());
+}
+}
+
 const char* huntClassName(int c){static const char* n[]={"SCOUT","ENGINEER","MEDIC","TECHNICIAN","ASSAULT","RECON"};return c>=0&&c<HUNT_CLASS_COUNT?n[c]:"SURVIVOR";}
 const char* huntPhaseName(int p){static const char* n[]={"WAITING FOR PLAYERS","PREPARATION","THE HUNT","ESCALATION","EXTRACTION","ROUND COMPLETE"};return p>=0&&p<=HUNT_FINISHED?n[p]:"HUNT";}
 const char* huntOutcomeName(int r){static const char* n[]={"","HUNTER ELIMINATED","SURVIVOR EXTRACTED","ALL SURVIVORS ELIMINATED","TIME EXPIRED","HUNTER DISCONNECTED","SURVIVORS DISCONNECTED","MATCH INTERRUPTED"};return r>=0&&r<=HUNT_ABORTED?n[r]:"";}
@@ -48,26 +57,26 @@ bool HuntState::start(const std::vector<int>& roster,HuntRotation& rotation,cons
         p.healCharges=klass==HUNT_MEDIC?rules.medicCharges:0;p.abilityCharges=klass==HUNT_ENGINEER?rules.engineerTraps:klass==HUNT_TECHNICIAN?rules.technicianCharges:klass==HUNT_RECON?rules.reconCharges:klass==HUNT_SCOUT?rules.scoutCharges:0;
     }
     started=true;clock=0;phase=HUNT_PREPARATION;phaseLeft=rules.preparation;winner=-1;outcome=0;released=false;
+    scanCharges=HUNT_SCAN_CHARGES;scanUntil=0;scanContacts.clear();contacts.clear();evidence.clear();
     rotation.random^=rotation.random<<13;rotation.random^=rotation.random>>17;rotation.random^=rotation.random<<5;
     extractionIndex=(int)(rotation.random%map.extractions.size());extractionPoint=map.extractions[extractionIndex];dirty=true;event++;return true;
 }
-void HuntState::finish(int team,int reason){if(phase==HUNT_FINISHED)return;phase=HUNT_FINISHED;winner=team;outcome=reason;thermalUntil=overdriveUntil=0;dirty=true;event++;}
+void HuntState::finish(int team,int reason){if(phase==HUNT_FINISHED)return;phase=HUNT_FINISHED;winner=team;outcome=reason;thermalUntil=overdriveUntil=scanUntil=0;scanContacts.clear();contacts.clear();for(auto& p:players)clearProp(p);dirty=true;event++;}
 void HuntState::disconnect(int id){auto* p=find(id);if(!p||!p->connected)return;p->connected=false;p->holdTarget=-1;p->extractProgress=0;
+    clearProp(*p);clearScanSubject(*this,id);
     if(p->admitted)p->status=HUNT_ELIMINATED;dirty=true;
     if(started&&hunter(id))finish(0,HUNT_HUNTER_LEFT);
 }
 bool HuntState::fatal(int id){auto* p=find(id);if(!p||!participant(id)||phase==HUNT_FINISHED)return false;
     p->holdTarget=-1;p->extractProgress=0;p->reviveProgress=0;p->reviver=-1;
+    clearProp(*p);clearScanSubject(*this,id);
     if(hunter(id)){p->status=HUNT_ELIMINATED;finish(0,HUNT_HUNTER_DEAD);return false;}
     if(p->status==HUNT_ALIVE&&p->revivesUsed==0){p->status=HUNT_DOWNED;p->bleed=rules.bleedSeconds;dirty=true;event++;return true;}
     p->status=HUNT_ELIMINATED;p->bleed=0;dirty=true;event++;return false;
 }
-void HuntState::evidenceAt(int subject,int kind,const Vec3& at,float radius){if(!fighting()||hunter(subject)||!live(subject))return;
-    auto* p=find(subject);if(p&&p->jamUntil>clock)return;
-    // Quantized historical position cannot become a live wallhack.
-    Vec3 cell(std::floor(at.x/8)*8+4,at.y,std::floor(at.z/8)*8+4);
-    for(auto& e:evidence)if(e.subject==subject&&e.kind==kind&&e.until>clock&&length2(e.pos-cell)<1){e.until=clock+rules.evidenceSeconds;return;}
-    if(evidence.size()>=32)evidence.erase(evidence.begin());evidence.push_back({nextEvidence++,kind,subject,cell,clock+rules.evidenceSeconds,std::max(6.f,radius)});dirty=true;
+void HuntState::evidenceAt(int,int,const Vec3&,float){
+    // Gunfire, sprinting and map devices remain audible in the world, but do
+    // not grant additional map markers beyond the Hunter's three area scans.
 }
 void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>& los){
     if(!started||phase==HUNT_FINISHED||!std::isfinite(dt)||dt<0)return;
@@ -76,10 +85,10 @@ void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>
     float prep=rules.preparation,escalate=prep+rules.active,extract=escalate+rules.escalation;
     phase=clock<prep?HUNT_PREPARATION:clock<escalate?HUNT_ACTIVE:clock<extract?HUNT_ESCALATION:HUNT_EXTRACTION;
     phaseLeft=std::max(0.f,(phase==HUNT_PREPARATION?prep:phase==HUNT_ACTIVE?escalate:phase==HUNT_ESCALATION?extract:rules.total())-clock);
-    if(previous<HUNT_ESCALATION&&phase>=HUNT_ESCALATION)scannerReady=std::min(scannerReady,clock);
     if(previous!=phase){dirty=true;event++;}
     evidence.erase(std::remove_if(evidence.begin(),evidence.end(),[&](const HuntEvidence& e){return e.until<=clock;}),evidence.end());
     contacts.erase(std::remove_if(contacts.begin(),contacts.end(),[&](const HuntContact& e){return e.until<=clock;}),contacts.end());
+    if(scanUntil>0&&scanUntil<=clock){scanUntil=0;scanContacts.clear();dirty=true;}
     int remaining=0,connected=0;
     for(auto& p:players){
         p.holdLease=std::max(0.f,p.holdLease-dt);if(p.holdLease<=0)p.holdTarget=-1;
@@ -89,7 +98,7 @@ void HuntState::tick(float dt,const std::function<bool(const Vec3&,const Vec3&)>
             int rescuer=-1;for(auto& a:players)if(a.id!=p.id&&!hunter(a.id)&&live(a.id)&&a.holdTarget==p.id&&a.holdLease>0&&length(a.pos-p.pos)<=rules.reviveRange&&std::fabs(a.pos.y-p.pos.y)<1.1f&&(!los||los(a.pos+Vec3(0,.8f,0),p.pos+Vec3(0,.35f,0)))){rescuer=a.id;break;}
             if(rescuer<0){p.bleed=std::max(0.f,p.bleed-dt);p.reviveProgress=0;p.reviver=-1;}
             else{if(p.reviver!=rescuer)p.reviveProgress=0;p.reviver=rescuer;auto* a=find(rescuer);p.reviveProgress+=dt/(a->klass==HUNT_MEDIC?rules.medicReviveSeconds:rules.reviveSeconds);
-                if(p.reviveProgress>=1){p.status=HUNT_ALIVE;p.revivesUsed++;p.bleed=0;p.reviveProgress=0;p.lastRescuer=rescuer;p.reviver=-1;p.protectionUntil=clock+.75f;a->revives++;a->holdTarget=-1;dirty=true;event++;}}
+                if(p.reviveProgress>=1){p.status=HUNT_ALIVE;p.revivesUsed++;p.bleed=0;p.reviveProgress=0;p.lastRescuer=rescuer;p.reviver=-1;p.protectionUntil=clock+.75f;clearProp(p);clearScanSubject(*this,p.id);a->revives++;a->holdTarget=-1;dirty=true;event++;}}
             if(p.status==HUNT_DOWNED&&p.bleed<=0){p.status=HUNT_ELIMINATED;p.reviveProgress=0;p.reviver=-1;dirty=true;event++;}
         }
         if(p.status<=HUNT_DOWNED)remaining++;
