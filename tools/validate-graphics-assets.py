@@ -35,8 +35,16 @@ def validate():
     spec=importlib.util.spec_from_file_location('embed',ROOT/'tools/embed-scene-shader.py')
     embed=importlib.util.module_from_spec(spec);spec.loader.exec_module(embed)
     expanded=embed.expand(ROOT/'assets/shaders/scene.frag.glsl')
-    header=(ROOT/'src/scene_fragment_embedded.h').read_text()
+    header=(ROOT/'src/scene_fragment_embedded.h').read_text(encoding='utf-8')
     if 'R"BREACHPBR('+expanded+')BREACHPBR"' not in header:errors.append('Embedded scene shader is stale; run tools/embed-scene-shader.py')
+    for file,header,delimiter in [('sky.frag.glsl','sky_fragment_embedded.h','BREACHSKY'),
+                                  ('weather_dust.vert.glsl','weather_dust_vertex_embedded.h','BREACHDUSTVS'),
+                                  ('weather_dust.frag.glsl','weather_dust_fragment_embedded.h','BREACHDUSTFS')]:
+        shader=ROOT/'assets/shaders'/file
+        if shader.exists():
+            embedded=(ROOT/'src'/header).read_text(encoding='utf-8')
+            if 'R"'+delimiter+'('+embed.expand(shader)+')'+delimiter+'"' not in embedded:
+                errors.append('Embedded '+file+' is stale; run tools/embed-scene-shader.py')
     return {'payloads':checks,'errors':errors}
 
 if __name__=='__main__':

@@ -39,7 +39,7 @@ foreach($key in $Environment.Keys){
 }
 $binaryHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
 $configPath=Join-Path $buildRoot 'breach.cfg'
-$configBefore=if(Test-Path -LiteralPath $configPath){Get-Content -LiteralPath $configPath -Raw}else{$null}
+$configBefore=if(Test-Path -LiteralPath $configPath){[IO.File]::ReadAllText($configPath)}else{$null}
 $manifest=Join-Path $buildRoot "headless-$Label.json"
 $record=[ordered]@{EngineSHA256=$binaryHash;Executable=$executable;Environment=$settings;ConfigBefore=$configBefore;Results=@()}
 
@@ -137,7 +137,10 @@ try{
         try{$exitCode=[BreachHeadlessTest]::Run($desktopName,$executable,$case.Arguments,$buildRoot,$settings,$TimeoutSeconds)}
         catch{$failure=$_.Exception.Message;$timedOut=$_.Exception.ToString().Contains('TimeoutException')}
         finally{if(Test-Path -LiteralPath $log){Copy-Item -LiteralPath $log -Destination $saved -Force}}
-        $lines=if(Test-Path -LiteralPath $saved){@(Get-Content -LiteralPath $saved)}else{@()}
+        # Provider-decorated Get-Content strings recursively serialize filesystem
+        # metadata inside failure/performance arrays. Plain CLR strings keep the
+        # report bounded even for the long alltests log.
+        $lines=if(Test-Path -LiteralPath $saved){@([IO.File]::ReadAllLines($saved))}else{@()}
         $passes=@($lines|Where-Object {$_ -cmatch '\] PASS(?:\s|$)'}).Count
         $failures=@($lines|Where-Object {$_ -cmatch '\] FAIL(?:\s|$)|\[alltests\].*FAILED'})
         $success=$exitCode -eq 0 -and !$failure -and $lines.Count -gt 0 -and $failures.Count -eq 0

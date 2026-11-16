@@ -95,7 +95,7 @@ function Get-GraphicsAim([double[]]$Eye,[double[]]$Focus) {
 function Get-GraphicsAssetHashes([string]$BuildRoot) {
     $hashes=[ordered]@{}
     $roots=@((Join-Path $BuildRoot 'assets'),(Join-Path $BuildRoot '../assets'),(Join-Path $PSScriptRoot '../assets'))
-    foreach($relative in @('shaders/scene.frag.glsl','shaders/pbr.glsl','shaders/shadow.glsl','shaders/ibl.glsl','shaders/fog.glsl','shaders/foliage.vert.glsl','shaders/foliage.frag.glsl','shaders/foliage_shadow.frag.glsl','shaders/foliage_alpha.glsl','shaders/foliage_brdf.glsl','shaders/foliage_shadow_filter.glsl','pbr/sources.json','foliage/sources.json','models/manifest.json')) {
+    foreach($relative in @('shaders/scene.frag.glsl','shaders/sky.frag.glsl','shaders/weather_dust.vert.glsl','shaders/weather_dust.frag.glsl','shaders/pbr.glsl','shaders/shadow.glsl','shaders/ibl.glsl','shaders/fog.glsl','shaders/foliage.vert.glsl','shaders/foliage.frag.glsl','shaders/foliage_shadow.frag.glsl','shaders/foliage_alpha.glsl','shaders/foliage_brdf.glsl','shaders/foliage_shadow_filter.glsl','pbr/sources.json','foliage/sources.json','models/manifest.json')) {
         $hashes[$relative]='absent/embedded'
         foreach($root in $roots) {
             $path=Join-Path $root $relative

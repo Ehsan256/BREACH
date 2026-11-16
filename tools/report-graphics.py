@@ -14,7 +14,7 @@ PATTERNS = {
     'cpu_update_ms': r'cpu update ([\d.]+)', 'cpu_submit_ms': r'submit ([\d.]+)',
 }
 
-def collect(folder: Path) -> list[dict]:
+def collect(folder: Path, maps=(0,1,2,3,4)) -> list[dict]:
     rows, hashes = [], set()
     for metadata_path in sorted(folder.glob('bench-*.json')):
         meta = json.loads(metadata_path.read_text(encoding='utf-8-sig'))
@@ -43,8 +43,8 @@ def collect(folder: Path) -> list[dict]:
             row.update(dict(zip(('build_ms','mesh_upload_kib','cumulative_texture_upload_mib','shader_compile_ms'),loads[row['map']])))
             row.update(material_load_ms=texture[1] if texture else '',legacy_world_texture_upload_mib=texture[2] if texture else '',resident_vram='unavailable',engine_sha256=meta['EngineSHA256'],source_json=metadata_path.name)
             current.append(row)
-        if {row['map'] for row in current}!={'0','1','2','3','4'} or len(current)!=5:
-            raise ValueError('Expected exactly maps 0 through 4: '+metadata_path.name)
+        if {row['map'] for row in current}!={str(m) for m in maps} or len(current)!=len(maps):
+            raise ValueError('Expected exactly maps '+','.join(str(m) for m in maps)+': '+metadata_path.name)
         rows.extend(current)
     if not rows or len(hashes)!=1:
         raise ValueError('Benchmark set is empty or mixes engine binaries')
@@ -63,10 +63,11 @@ def main():
     parser.add_argument('folder',type=Path)
     parser.add_argument('--baseline',type=Path)
     parser.add_argument('--label',default='Graphics benchmark')
+    parser.add_argument('--maps',type=int,nargs='+',default=[0,1,2,3,4])
     args=parser.parse_args()
-    rows=collect(args.folder)
+    rows=collect(args.folder,args.maps)
     if args.baseline:
-        before={(row['quality'],row['map'],row['run']):row for row in collect(args.baseline)}
+        before={(row['quality'],row['map'],row['run']):row for row in collect(args.baseline,args.maps)}
         for row in rows:
             reference=before[(row['quality'],row['map'],row['run'])]
             if row['scale']!=reference['scale']:raise ValueError('Comparison changes render scale')

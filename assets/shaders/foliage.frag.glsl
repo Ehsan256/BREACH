@@ -16,6 +16,7 @@ uniform mat4 uShadowVP;
 out vec4 frag;
 #include "foliage_alpha.glsl"
 #include "foliage_brdf.glsl"
+#include "ibl.glsl"
 float ign(vec2 p){return foliageNoise(p);}
 #include "foliage_shadow_filter.glsl"
 vec3 foliageTonemap(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.0,1.0);}
@@ -45,6 +46,7 @@ void main() {
     vec3 lightFacing=dot(geometric,uLightDir)>=0.0?geometric:-geometric;
     float shadow=shadowCalc(vWorld,lightFacing,distanceToCamera);
     vec3 color=base*uAmbient*mix(.55,1.10,N.y*.5+.5)*orm.r;
+    if(uIblOn==1)color=(base*.96*iblDiffuse(N)+iblSpecular(N,V,vec3(.04),rough))*orm.r;
     color+=pbrBrdf(base,0.0,rough,N,V,uLightDir)*uLightColor*PBR_PI*shadow;
     if(uCutout==1) {
         float transmission=pow(max(dot(-V,uLightDir),0.0),3.0)*max(dot(-N,uLightDir),0.0);

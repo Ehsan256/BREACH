@@ -1,5 +1,6 @@
 // Metallic/roughness BRDF. Values and lighting stay linear until the HDR composite.
 const float PBR_PI = 3.14159265359;
+#include "ibl.glsl"
 vec3 pbrFresnel(vec3 f0, float cosine) {
     float x = 1.0 - clamp(cosine, 0.0, 1.0);
     float x2 = x*x;
@@ -120,6 +121,7 @@ vec3 shadePbr(float camDist, vec3 vd) {
     vec3 f0 = mix(vec3(.04),base,metal);
     vec3 F = pbrFresnel(f0,max(dot(N,V),0.0));
     vec3 color = (base*(1.0-metal)*(1.0-F)*ambient + ambient*F*(1.0-rough*.65))*orm.r*vAmbientAO;
+    if(uIblOn==1)color=(base*(1.0-metal)*(1.0-F)*iblDiffuse(N)+iblSpecular(N,V,f0,rough))*orm.r*vAmbientAO;
     color += pbrBrdf(base,metal,rough,N,V,uLightDir)*uLightColor*PBR_PI*shadow*facing;
 #ifdef F_LIGHTS
     for(int i=0;i<uPointCount;i++) {
