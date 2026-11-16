@@ -29,8 +29,16 @@
 #include <unordered_map>
 #include <string_view>
 #include <cstdlib>
+#include <array>
+#include <memory>
+#include <cstring>
+#include <cstdint>
 
 struct Shader {
+    struct UniformValue {int kind=0;uint64_t epoch=0;std::array<unsigned char,16> bytes{};};
+    struct UniformState {GLuint program=0;uint64_t epoch=1;std::unordered_map<GLint,UniformValue> values;};
+    // Aliases of one GL program must share its actual uniform state.
+    std::shared_ptr<UniformState> uniformValues;
     GLuint prog = 0;
     std::unordered_map<std::string, GLint> cache;
     // Own names in each hash bucket: copies/moves remain safe, including the
@@ -38,7 +46,7 @@ struct Shader {
     std::unordered_map<size_t,std::vector<std::pair<std::string,GLint>>> uniformLocations;
     bool compile(const char* vsSrc, const char* fsSrc, std::string& err);
     void use() const { glUseProgram(prog); }
-    GLint u(const char* name) {
+    GLint location(const char* name) {
         static const bool oldLookup=std::getenv("MW4_OLDUNIFORMLOOKUP")!=nullptr;
         if(!oldLookup) {
             const size_t hash=std::hash<std::string_view>{}(std::string_view(name));
@@ -54,13 +62,26 @@ struct Shader {
         cache[name] = l;
         return l;
     }
-    void set1i(const char* n, int v) { glUniform1i(u(n), v); }
-    void set1f(const char* n, float v) { glUniform1f(u(n), v); }
-    void set2f(const char* n, float a, float b) { glUniform2f(u(n), a, b); }
-    void set3f(const char* n, float a, float b, float c) { glUniform3f(u(n), a, b, c); }
-    void set3f(const char* n, const Vec3& v) { glUniform3f(u(n), v.x, v.y, v.z); }
-    void set4f(const char* n, float a, float b, float c, float d) { glUniform4f(u(n), a, b, c, d); }
-    void setMat4(const char* n, const Mat4& m) { glUniformMatrix4fv(u(n), 1, GL_FALSE, m.m); }
+    GLint u(const char* name) {
+        // Public location access may precede a raw array write. Invalidate all
+        // cached scalars, including locations covered by that array's tail.
+        if(uniformValues)++uniformValues->epoch;
+        return location(name);
+    }
+    bool writeUniform(GLint loc,int kind,const void* bytes,size_t size) {
+        if(loc==-1)return false;
+        if(!uniformValues||uniformValues->program!=prog)return true;
+        auto& value=uniformValues->values[loc];
+        if(value.epoch==uniformValues->epoch&&value.kind==kind&&!std::memcmp(value.bytes.data(),bytes,size))return false;
+        value.epoch=uniformValues->epoch;value.kind=kind;std::memcpy(value.bytes.data(),bytes,size);return true;
+    }
+    void set1i(const char* n,int v){GLint l=location(n);if(writeUniform(l,1,&v,sizeof v))glUniform1i(l,v);}
+    void set1f(const char* n,float v){GLint l=location(n);if(writeUniform(l,2,&v,sizeof v))glUniform1f(l,v);}
+    void set2f(const char* n,float a,float b){float v[]={a,b};GLint l=location(n);if(writeUniform(l,3,v,sizeof v))glUniform2f(l,a,b);}
+    void set3f(const char* n,float a,float b,float c){float v[]={a,b,c};GLint l=location(n);if(writeUniform(l,4,v,sizeof v))glUniform3f(l,a,b,c);}
+    void set3f(const char* n,const Vec3& v){set3f(n,v.x,v.y,v.z);}
+    void set4f(const char* n,float a,float b,float c,float d){float v[]={a,b,c,d};GLint l=location(n);if(writeUniform(l,5,v,sizeof v))glUniform4f(l,a,b,c,d);}
+    void setMat4(const char* n,const Mat4& m){GLint l=location(n);if(l!=-1)glUniformMatrix4fv(l,1,GL_FALSE,m.m);}
     void destroy();
 };
 

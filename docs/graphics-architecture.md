@@ -480,3 +480,21 @@ Only files that already include `game.h` first use it. Compiler/options/header
 hashes and the PCH binary checksum guard reuse; object receipts include its
 transitive dependencies. The ordinary build path remains available. A native
 probe confirmed PCH consumption and identical object disassembly.
+
+
+## Arsenal glass and uniform state
+
+Arsenal geometry has opaque metal/polymer/rubber plus separately named glass.
+Near world glass is queued and sorted after world sky/translucency; first-person
+and preview glass use their actual magazine/optic transforms. This is tinted
+Fresnel alpha, not refraction. `MW4_NOARSENALGLASS=1` disables it.
+
+Scalar uniform values are cached by program, type, exact value and invalidation
+epoch. Shader aliases share that program state. Public raw location access
+invalidates all scalars because array writes can cover several locations; relink
+and destruction reset ownership. Matrices remain uncached. Driver readbacks
+exercise aliases, array tails and relinking; four cache-control captures have
+identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
+
+Current source roster is 42, profile version 6 and combined protocol 43. The
+37-weapon validation predecessor remains frozen while the SMG build is checked.

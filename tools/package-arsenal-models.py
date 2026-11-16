@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 
@@ -16,10 +17,12 @@ def digest(path):
 def package(raw, output):
     output.mkdir(parents=True, exist_ok=True)
     receipts = []
-    for source in sorted(raw.glob('ar_*.json')):
+    for source in sorted(raw.glob('*.json')):
+        if not re.fullmatch(r'[a-z]+_\d{2}',source.stem):continue
         native = json.loads(source.read_text(encoding='utf-8-sig'))
         if native.get('schema_version') != 1 or native.get('units') != 'metres':
             raise ValueError('Unsupported native model metadata: '+str(source))
+        if 'authoring_axes' in native:raise ValueError('Input must be native exports, not already-converted authoring models')
         grip = native['anchors']['primary_grip']
         parts = native['parts']
         entry = dict(native)
@@ -32,7 +35,7 @@ def package(raw, output):
         entry['lods'] = []
         materials = {p['name']: p['material'] for p in parts}
         for lod in range(3):
-            obj = raw/f"ar_{native['spec_number']:02}_lod{lod}.obj"
+            obj = raw/f"{native['code'].lower().replace('-','_')}_lod{lod}.obj"
             target = output/obj.name
             lines = ['# Original BREACH arsenal geometry; metres; +X forward, +Z up; primary grip origin', 'mtllib arsenal.mtl']
             vertices = triangles = 0
@@ -63,13 +66,14 @@ def package(raw, output):
         receipts.append(dict(file=metadata.name,sha256=digest(metadata)))
     if not receipts: raise ValueError('No native model metadata; export with MW4_ARSENAL_EXPORT first')
     finishes = {'M_Metal_Black':'metal_black','M_Metal_Blued':'metal_blued',
-                'M_Polymer_Black':'polymer_black','M_Rubber':'rubber','M_Wood':'wood'}
+                'M_Polymer_Black':'polymer_black','M_Rubber':'rubber','M_Wood':'wood','M_Glass':'glass'}
     mtl = ['# Shared original CC0 arsenal finishes; ORM: R=AO, G=roughness, B=metallic']
     for name,finish in finishes.items():
         mtl += [f'newmtl {name}', 'Kd 1 1 1', f'map_Kd ../materials/{finish}/color.jpg',
-                f'map_Bump ../materials/{finish}/normal.jpg', '']
+                f'norm ../materials/{finish}/normal.jpg', '']
+        if name=='M_Glass':mtl+=['d 0.10','# Runtime uses thin Fresnel transparency; this is an authoring preview approximation.','']
     (output/'arsenal.mtl').write_text('\n'.join(mtl),encoding='utf-8')
-    (output/'LICENSES.txt').write_text('Original BREACH fictional weapon geometry and metadata. Dedicated to CC0 1.0.\nCanonical source: src/models_arsenal_rifles.cpp and shared src/models_weapons.cpp optic builder.\nNo third-party firearm models or marks. See ../materials/*/LICENSES.txt for original finishes.\n',encoding='utf-8')
+    (output/'LICENSES.txt').write_text('Original BREACH fictional weapon geometry and metadata. Dedicated to CC0 1.0.\nCanonical source: src/models_arsenal_rifles.cpp, src/models_arsenal_smg.cpp and src/arsenal_art.h.\nNo third-party firearm models or marks. See ../materials/*/LICENSES.txt for original finishes.\n',encoding='utf-8')
     (output/'sources.json').write_text(json.dumps(dict(schema_version=1,license='CC0-1.0',
         status='authored; gameplay, visual and performance acceptance is tracked separately',
         tool='tools/package-arsenal-models.py',models=receipts),indent=2)+'\n',encoding='utf-8')

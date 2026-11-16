@@ -7,7 +7,7 @@ using namespace mp;
 namespace {
 const Vec3 steel(.20f,.225f,.24f),edge(.31f,.335f,.35f),graphite(.12f,.145f,.16f),
     polymer(.105f,.115f,.12f),rubber(.035f,.039f,.04f),recess(.019f,.022f,.025f);
-const ArsenalRifleGeometry definitions[]={
+const ArsenalGeometry definitions[]={
     {"AR-01",{0,-.115f,-.505f},{0,-.017f,-.83f},{0,-.15f,-.605f},{0,.018f,-1.18f},{0,.075f,-.45f},{-.048f,.035f,-.48f},{.045f,.025f,-.48f},.103f,-.39f,.97f,-.34f,-1.04f,false,false},
     {"AR-02",{0,-.112f,-.505f},{0,-.012f,-.83f},{0,-.15f,-.60f},{0,.018f,-1.22f},{0,.067f,-.45f},{-.041f,.030f,-.48f},{.040f,.025f,-.47f},.085f,-.35f,.83f,-.34f,-1.01f,true,false},
     {"AR-03",{0,-.12f,-.505f},{0,-.023f,-.81f},{0,-.158f,-.605f},{0,.018f,-1.15f},{0,.085f,-.45f},{-.056f,.040f,-.47f},{.055f,.030f,-.47f},.113f,-.39f,1.19f,-.31f,-1.00f,false,false},
@@ -226,6 +226,10 @@ ArsenalModel buildAdditionalRifle(int number,int lod) {
             block(m,{.033f,.029f,0},{.012f,.017f,.022f},edge,.002f);
         }
     }
+    if(number!=6&&lod==0) {
+        auto& lens=part(result,"Optic_Lens",ARS_GLASS);lens.local=T(g.opticRail);
+        lens.mesh.addDisc({0,.044f,precision?.079f:.030f},{0,0,1},{1,0,0},{0,1,0},precision?.0245f:.020f,32,Vec3(1),.05f);
+    }
     return result;
 }
 
@@ -364,11 +368,12 @@ ArsenalModel build(int number,int lod) {
     }
     if(number!=2) {
         auto& optic=part(result,"Optic",ARS_METAL);optic.local=T(g.opticRail);buildRailOpticModel(optic.mesh,false,lod);
+        if(lod==0){auto& lens=part(result,"Optic_Lens",ARS_GLASS);lens.local=T(g.opticRail);lens.mesh.addDisc({0,.044f,.030f},{0,0,1},{1,0,0},{0,1,0},.020f,32,Vec3(1),.05f);}
     }
     return result;
 }
 }
-const ArsenalRifleGeometry& arsenalRifleGeometry(int number) {
+const ArsenalGeometry& arsenalRifleGeometry(int number) {
     if(number<1||number>10)throw std::out_of_range("Unbuilt arsenal rifle");return definitions[number-1];
 }
 const ArsenalModel& arsenalRifleModel(int number,int lod) {

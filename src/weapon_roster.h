@@ -8,10 +8,11 @@ static const int WW2_WEAPON_COUNT = 6;
 static const int RPG_WEAPON_COUNT = 1;   // the RPG-7 launcher is appended after the WWII arsenals so every saved / wired weapon id stays valid
 static const int EVOLUTION_EXTRA_COUNT = 6;
 static const int PRE_ARSENAL_WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
-static const int ARSENAL_WEAPON_COUNT = 10; // Only fully authored batches receive gameplay IDs.
+static const int ARSENAL_WEAPON_COUNT = 15; // Only fully authored batches receive gameplay IDs.
 static const int WEAPON_COUNT = PRE_ARSENAL_WEAPON_COUNT + ARSENAL_WEAPON_COUNT;
 enum ArsenalWeapon { W_ARSENAL_AR_01=PRE_ARSENAL_WEAPON_COUNT,W_ARSENAL_AR_02,W_ARSENAL_AR_03,W_ARSENAL_AR_04,W_ARSENAL_AR_05,
-    W_ARSENAL_AR_06,W_ARSENAL_AR_07,W_ARSENAL_AR_08,W_ARSENAL_AR_09,W_ARSENAL_AR_10 };
+    W_ARSENAL_AR_06,W_ARSENAL_AR_07,W_ARSENAL_AR_08,W_ARSENAL_AR_09,W_ARSENAL_AR_10,
+    W_ARSENAL_SMG_01,W_ARSENAL_SMG_02,W_ARSENAL_SMG_03,W_ARSENAL_SMG_04,W_ARSENAL_SMG_05 };
 inline bool isArsenalWeapon(int w){return w>=PRE_ARSENAL_WEAPON_COUNT&&w<WEAPON_COUNT;}
 enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_M1911, W_KAR98, W_MP40, W_P38 };
 enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };

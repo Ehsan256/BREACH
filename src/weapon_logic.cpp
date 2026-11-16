@@ -138,6 +138,7 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
+    if(wi>=W_ARSENAL_SMG_01&&wi<=W_ARSENAL_SMG_05)return PROF_MP7;
     if (wi == W_RPG) wi = 6;   // RPG-7 handles like the M320
     switch (wi) {
         case 0: return PROF_M4;
@@ -271,7 +272,7 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
-    if(isArsenalWeapon(w)){const int number=w-PRE_ARSENAL_WEAPON_COUNT+1;return number==2||number==6?OPT_IRON:number==8?OPT_ACOG:OPT_REDDOT;}
+    if(isArsenalWeapon(w)){const int number=w-PRE_ARSENAL_WEAPON_COUNT+1;return number==2||number==6||number==11||number==13?OPT_IRON:number==8?OPT_ACOG:OPT_REDDOT;}
     switch (w) { case 0: return OPT_ACOG; case 3: return OPT_SCOPE; case 2: case 7: case W_SPECTRE: case W_BASTION: case W_THUNDER: return OPT_REDDOT; case W_SANDSTORM: return OPT_SCOPE; default: return OPT_IRON; }
 }
 
@@ -303,7 +304,7 @@ int weaponNextOptic(int w, int cur) {
 }
 
 bool weaponCanSuppress(int w) { return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
-bool weaponCanGrip(int w) { return isArsenalWeapon(w) || w == 0 || w == 7 || w == 8 || w == 5; }
+bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05)) || w == 0 || w == 7 || w == 8 || w == 5; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
     int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;

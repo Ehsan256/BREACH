@@ -24,7 +24,7 @@ def catalog():
     if len(matches)!=50 or [int(m[1]) for m in matches]!=list(range(1,51)):
         raise ValueError('The source must contain exactly the ordered 50 weapon briefs')
     roster=(ROOT/'src/game.h').read_text(encoding='utf-8-sig')
-    names=re.search(r'WEAPON_SHORT\[WEAPON_COUNT\]\s*=\s*\{([^}]+)\}',roster)
+    names=re.search(r'WEAPON_SHORT\[(?:WEAPON_COUNT)?\]\s*=\s*\{([^}]+)\}',roster)
     if not names:raise ValueError('Cannot find the legacy name/ID table')
     legacy=re.findall(r'"([^"]+)"',names[1])[:LEGACY_COUNT]
     if len(legacy)!=LEGACY_COUNT or legacy[-1]!='MARSHAL':raise ValueError('Review the append-only ID boundary before regenerating')

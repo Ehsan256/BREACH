@@ -242,6 +242,18 @@ int runArmoryTests() {
         check(prog::loadFrom(path, r) == prog::PL_CORRUPT_DEFAULTS && r.inventory.loadouts.size() == 3, "truncated primary without backup loads safe Armory defaults");
         removeFiles(path);
     }
+    {
+        bool ok=true;
+        for(int w=W_ARSENAL_SMG_01;w<=W_ARSENAL_SMG_05;w++) {
+            const auto* meta=weaponMeta(w);
+            ok&=meta&&meta->category==SMG&&compatible(w,OPTIC,RED_DOT)&&compatible(w,MAGAZINE,EXTENDED_MAG);
+            ok&=compatible(w,UNDERBARREL,FOREGRIP)==(w==W_ARSENAL_SMG_05);
+            ok&=weaponCanGrip(w)==(w==W_ARSENAL_SMG_05);
+        }
+        check(ok,"five SMGs retain their category and only Rook accepts a foregrip");
+        check(weaponStockOptic(W_ARSENAL_SMG_01)==OPT_IRON&&weaponStockOptic(W_ARSENAL_SMG_03)==OPT_IRON&&
+            weaponStockOptic(W_ARSENAL_SMG_04)==OPT_REDDOT,"SMG stock optics match their authored sights");
+    }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;
 }

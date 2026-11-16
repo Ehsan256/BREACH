@@ -24,11 +24,12 @@ bool rayHits(const ArsenalModel& model,Vec3 origin,Vec3 direction,float maximum)
 }
 void exportModels(const std::filesystem::path& root) {
     std::filesystem::create_directories(root);
-    for(int number=1;number<=10;number++)for(int lod=0;lod<3;lod++) {
-        char name[80];snprintf(name,sizeof(name),"ar_%02d_lod%d.obj",number,lod);auto path=root/name;
+    for(int number=1;number<=ARSENAL_AUTHORED_COUNT;number++)for(int lod=0;lod<3;lod++) {
+        std::string stem=arsenalGeometry(number).code;for(auto& c:stem){if(c=='-')c='_';else if(c>='A'&&c<='Z')c+=char('a'-'A');}
+        char name[80];snprintf(name,sizeof(name),"%s_lod%d.obj",stem.c_str(),lod);auto path=root/name;
         FILE* file=fopen(path.string().c_str(),"w");if(!file)throw std::runtime_error("Cannot export arsenal geometry");
         fputs("# Original BREACH arsenal geometry; metres, +Y up, muzzle -Z\n",file);unsigned base=1;
-        const auto& model=arsenalRifleModel(number,lod);
+        const auto& model=arsenalModel(number,lod);
         for(const auto& part:model.parts) {
             fprintf(file,"o %s\n",part.name.c_str());
             for(const auto& vertex:part.mesh.vertices) {Vec3 p=part.local.transformPoint(vertex.pos);fprintf(file,"v %.9g %.9g %.9g %.9g %.9g %.9g\n",p.x,p.y,p.z,vertex.color.x,vertex.color.y,vertex.color.z);}
@@ -39,8 +40,8 @@ void exportModels(const std::filesystem::path& root) {
         }
         fclose(file);
         if(lod==0) {
-            const auto& g=arsenalRifleGeometry(number);
-            snprintf(name,sizeof(name),"ar_%02d.json",number);file=fopen((root/name).string().c_str(),"w");
+            const auto& g=arsenalGeometry(number);
+            snprintf(name,sizeof(name),"%s.json",stem.c_str());file=fopen((root/name).string().c_str(),"w");
             if(!file)throw std::runtime_error("Cannot export arsenal metadata");
             fprintf(file,"{\n  \"schema_version\": 1, \"units\": \"metres\", \"spec_number\": %d, \"weapon_id\": %d,\n  \"code\": \"%s\", \"anchors\": {\n",number,26+number,g.code);
             auto anchor=[&](const char* label,Vec3 p,bool last=false){fprintf(file,"    \"%s\": [%.9g, %.9g, %.9g]%s\n",label,p.x,p.y,p.z,last?"":",");};
@@ -52,7 +53,7 @@ void exportModels(const std::filesystem::path& root) {
             fputs("  },\n  \"parts\": [\n",file);
             for(size_t i=0;i<model.parts.size();i++) {
                 const auto& part=model.parts[i];const Vec3 pivot=part.local.transformPoint({});
-                const char* material=part.material==ARS_RUBBER?"M_Rubber":part.material==ARS_POLYMER?(number==6?"M_Wood":"M_Polymer_Black"):number==2||number==5||number==6||number==8?"M_Metal_Blued":"M_Metal_Black";
+                const char* material=part.material==ARS_GLASS?"M_Glass":part.material==ARS_RUBBER?"M_Rubber":part.material==ARS_POLYMER?(number==6?"M_Wood":"M_Polymer_Black"):number==2||number==5||number==6||number==8?"M_Metal_Blued":"M_Metal_Black";
                 fprintf(file,"    {\"name\": \"%s\", \"material\": \"%s\", \"pivot\": [%.9g, %.9g, %.9g]}%s\n",part.name.c_str(),material,pivot.x,pivot.y,pivot.z,i+1<model.parts.size()?",":"");
             }
             fputs("  ]\n}\n",file);fclose(file);
@@ -64,15 +65,16 @@ int runArsenalModelTests() {
     int failed=0;auto check=[&](bool ok,const char* text){logLine("[arsenal-art] %s %s",ok?"PASS":"FAIL",text);if(!ok)failed++;};
     bool valid=true,parts=true,lods=true,anchors=true,connected=true;
     const std::set<std::string> required={"Body_Main","Handguard","Barrel_Outer","Muzzle_Device","Top_Rail","Stock","Stock_Pad","Grip","Trigger_Group","Magazine","Action","Sights"};
-    for(int number=1;number<=10;number++) {
-        const auto& geometry=arsenalRifleGeometry(number);size_t previous=size_t(-1);
+    for(int number=1;number<=ARSENAL_AUTHORED_COUNT;number++) {
+        const auto& geometry=arsenalGeometry(number);size_t previous=size_t(-1);
         for(int lod=0;lod<3;lod++) {
-            const auto& model=arsenalRifleModel(number,lod);std::set<std::string> names;size_t triangles=0;
+            const auto& model=arsenalModel(number,lod);std::set<std::string> names;size_t triangles=0;
             std::vector<AABB> bounds;
             Vec3 low(1e9f),high(-1e9f);
             for(const auto& part:model.parts) {
+                const bool before=valid;
                 AABB bound;bound.mn=Vec3(1e9f);bound.mx=Vec3(-1e9f);
-                parts&=names.insert(part.name).second&&part.material>=0&&part.material<=2&&!part.mesh.indices.empty()&&part.mesh.indices.size()%3==0;
+                parts&=names.insert(part.name).second&&part.material>=0&&part.material<=ARS_GLASS&&!part.mesh.indices.empty()&&part.mesh.indices.size()%3==0;
                 for(const auto& vertex:part.mesh.vertices) {
                     Vec3 p=part.local.transformPoint(vertex.pos);low=minv(low,p);high=maxv(high,p);
                     bound.mn=minv(bound.mn,p);bound.mx=maxv(bound.mx,p);
@@ -88,6 +90,7 @@ int runArsenalModelTests() {
                 if(part.name=="Magazine")anchors&=length2(part.local.transformPoint({})-geometry.magazineSeat)<1e-10f;
                 triangles+=part.mesh.indices.size()/3;
                 bounds.push_back(bound);
+                if(before&&!valid)logLine("[arsenal-art] invalid geometry: %s LOD%d %s",geometry.code,lod,part.name.c_str());
             }
             std::vector<bool> reached(bounds.size(),false);reached[0]=true;
             for(size_t pass=0;pass<bounds.size();pass++)for(size_t i=0;i<bounds.size();i++)if(reached[i])for(size_t j=0;j<bounds.size();j++)
@@ -95,25 +98,26 @@ int runArsenalModelTests() {
                    bounds[i].mn.y<=bounds[j].mx.y+.002f&&bounds[i].mx.y>=bounds[j].mn.y-.002f&&
                    bounds[i].mn.z<=bounds[j].mx.z+.002f&&bounds[i].mx.z>=bounds[j].mn.z-.002f)reached[j]=true;
             for(size_t i=0;i<reached.size();i++)if(!reached[i]){connected=false;logLine("[arsenal-art] disconnected bounds: %s LOD%d %s",geometry.code,lod,model.parts[i].name.c_str());}
-            auto expected=required;if(number!=2&&number!=6)expected.insert("Optic");
+            auto expected=required;if(number!=2&&number!=6&&number!=11&&number!=13){expected.insert("Optic");if(lod==0)expected.insert("Optic_Lens");}
             if(number==6){expected.erase("Top_Rail");expected.insert("Retaining_Bands");}
+            if(number==14&&lod==0)expected.insert("Magazine_Window");
             parts&=names==expected;lods&=triangles<previous&&triangles>500;previous=triangles;
-            valid&=low.z> -1.45f&&low.z<-.9f&&high.z<.1f&&high.z>-.15f&&high.x-low.x<.20f&&high.y-low.y<.65f;
+            valid&=low.z> -1.45f&&low.z<-.35f&&high.z<.1f&&high.z>-.15f&&high.x-low.x<.20f&&high.y-low.y<.65f;
             anchors&=std::fabs(low.z-geometry.muzzle.z)<.012f;
             logLine("[arsenal-art] %s LOD%d: %zu triangles, %zu named parts",geometry.code,lod,triangles,model.parts.size());
         }
-        anchors&=!rayHits(arsenalRifleModel(number,0),geometry.muzzle-Vec3(0,0,.015f),{0,0,1},.025f);
+        anchors&=!rayHits(arsenalModel(number,0),geometry.muzzle-Vec3(0,0,.015f),{0,0,1},.025f);
     }
-    check(valid,"all 30 rifle LODs have finite normalized geometry, valid winding/indices and handheld bounds");
+    check(valid,"all authored LODs have finite normalized geometry, valid winding/indices and handheld bounds");
     check(parts&&anchors,"named material parts, detachable magazine origins and open muzzle crowns match handling anchors");
     check(lods,"each rifle reduces triangle count across three nonempty LODs");
     check(connected,"all major assembly bounds connect to the receiver within a two-millimetre tolerance");
-    check(!rayHits(arsenalRifleModel(2,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
-          rayHits(arsenalRifleModel(3,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
-          arsenalRifleGeometry(4).magazineSeat.z>arsenalRifleGeometry(4).primaryGrip.z+.15f,
+    check(!rayHits(arsenalModel(2,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
+          rayHits(arsenalModel(3,0),{-.2f,-.015f,-.18f},{1,0,0},.4f)&&
+          arsenalGeometry(4).magazineSeat.z>arsenalGeometry(4).primaryGrip.z+.15f,
           "Morrow keeps an open stock window, Bastion a solid stock, and Kestrel a rear bullpup magazine");
-    bool rejected=false;try{arsenalRifleModel(11,0);}catch(...){rejected=true;}
+    bool rejected=false;try{arsenalModel(ARSENAL_AUTHORED_COUNT+1,0);}catch(...){rejected=true;}
     check(rejected,"unbuilt arsenal models are rejected instead of silently aliasing an existing weapon");
-    if(const char* path=getenv("MW4_ARSENAL_EXPORT"))try{exportModels(path);logLine("[arsenal-art] exported all 30 OBJ LODs to %s",path);}catch(const std::exception& e){check(false,e.what());}
+    if(const char* path=getenv("MW4_ARSENAL_EXPORT"))try{exportModels(path);logLine("[arsenal-art] exported all %d OBJ LODs to %s",ARSENAL_AUTHORED_COUNT*3,path);}catch(const std::exception& e){check(false,e.what());}
     return failed;
 }

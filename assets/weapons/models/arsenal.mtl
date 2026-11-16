@@ -2,24 +2,32 @@
 newmtl M_Metal_Black
 Kd 1 1 1
 map_Kd ../materials/metal_black/color.jpg
-map_Bump ../materials/metal_black/normal.jpg
+norm ../materials/metal_black/normal.jpg
 
 newmtl M_Metal_Blued
 Kd 1 1 1
 map_Kd ../materials/metal_blued/color.jpg
-map_Bump ../materials/metal_blued/normal.jpg
+norm ../materials/metal_blued/normal.jpg
 
 newmtl M_Polymer_Black
 Kd 1 1 1
 map_Kd ../materials/polymer_black/color.jpg
-map_Bump ../materials/polymer_black/normal.jpg
+norm ../materials/polymer_black/normal.jpg
 
 newmtl M_Rubber
 Kd 1 1 1
 map_Kd ../materials/rubber/color.jpg
-map_Bump ../materials/rubber/normal.jpg
+norm ../materials/rubber/normal.jpg
 
 newmtl M_Wood
 Kd 1 1 1
 map_Kd ../materials/wood/color.jpg
-map_Bump ../materials/wood/normal.jpg
+norm ../materials/wood/normal.jpg
+
+newmtl M_Glass
+Kd 1 1 1
+map_Kd ../materials/glass/color.jpg
+norm ../materials/glass/normal.jpg
+
+d 0.10
+# Runtime uses thin Fresnel transparency; this is an authoring preview approximation.

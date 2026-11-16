@@ -173,6 +173,15 @@
         0,
         0.2049999979
       ]
+    },
+    {
+      "name": "Optic_Lens",
+      "material": "M_Glass",
+      "pivot": [
+        -0.05500000700000002,
+        0,
+        0.2049999979
+      ]
     }
   ],
   "authoring_axes": {
@@ -205,14 +214,14 @@
       -0.504999995
     ]
   },
-  "native_metadata_sha256": "b3a32e00206bbec622f65610ac3582c8c500d06cbef4debf09b59e8ce8b57c18",
+  "native_metadata_sha256": "0afa71138dd325527f6ece4d33a860d998c1819a3919366cb53cc602ec4b77d6",
   "lods": [
     {
       "file": "ar_03_lod0.obj",
-      "vertices": 13598,
-      "triangles": 16776,
-      "sha256": "3102aeceba3170393437f162e30b1328dddccaf4d823f4fe0a9e77814388957a",
-      "native_sha256": "9cda02672228484f6d148111a74a012669da1283d1050bd19cbff0c64d6e5c04"
+      "vertices": 13632,
+      "triangles": 16808,
+      "sha256": "650cf06a97084f05ed6da519a41f0f1388078b965ed79684d1be30e6414c5f11",
+      "native_sha256": "0f0d8aeddd243c8cd15cc5ba5bec179a3ced03cc9d57f4df503c2aebd698e27d"
     },
     {
       "file": "ar_03_lod1.obj",

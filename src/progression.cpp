@@ -460,6 +460,7 @@ bool parse(const std::string& text, Profile& out) {
     }
     if (fields != 63 || names != 31 || classes != 31) return false;
     if(ver>=4&&!hasRoster)return false;
+    if(ver>=4&&savedRoster>PRE_ARSENAL_WEAPON_COUNT+5*(ver-3))return false;
     if(ver>=5&&savedRoster>32&&!hasOwnedExtra)return false;
     if (ver >= 2) {
         if (!hasArmory || !hasOwned) return false;

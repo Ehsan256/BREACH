@@ -174,7 +174,7 @@ Track buildTrack(int wi, bool empty) {
         // Rear-loading bullpup and two forward magwells share the event
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
-        const bool rear=wi==W_TRIDENT||(isArsenalWeapon(wi)&&arsenalRifleGeometry(arsenalWeaponSpec(wi)).bullpup);
+        const bool rear=wi==W_TRIDENT||(isArsenalWeapon(wi)&&arsenalGeometry(arsenalWeaponSpec(wi)).bullpup);
         const bool heavy=wi==W_ATLAS||wi==W_ARSENAL_AR_03;
         const Vec3 grab=G.grabP,hold=G.grabR,charge=G.chargeP;
         const Vec3 pull=grab+Vec3(rear?-.055f:-.018f,heavy?-.20f:-.17f,.025f);
@@ -600,7 +600,7 @@ ArmorySockets armoryWeaponSockets(int w) {
         s.optic=rails[w-W_KESTREL];
     }
     if(isArsenalWeapon(w)) {
-        const auto& d=arsenalRifleGeometry(arsenalWeaponSpec(w));s.optic=d.opticRail;s.stockZ=d.stockJoint;s.barrelZ=d.barrelJoint;
+        const auto& d=arsenalGeometry(arsenalWeaponSpec(w));s.optic=d.opticRail;s.stockZ=d.stockJoint;s.barrelZ=d.barrelJoint;
         s.charm={-.05f,.01f,d.primaryGrip.z-.025f};return s;
     }
     s.stockZ=w==7?-.19f:isSignatureWeapon(w)?-.38f:-.30f;
@@ -938,7 +938,7 @@ void Game::updateViewmodel(float dtIn) {
         ArmorySockets sockets=armoryWeaponSockets(wi);
         tune.ads.y=-(optic->optic==OPT_IRON?sockets.optic.y:sockets.optic.y+.044f)*tune.scale;
         if(isArsenalWeapon(wi)&&optic->optic==OPT_IRON) {
-            const auto& d=arsenalRifleGeometry(arsenalWeaponSpec(wi));tune.ads.y=-d.ironHeight*tune.scale;tune.ads.z=-.25f-d.ironRearZ*tune.scale;
+            const auto& d=arsenalGeometry(arsenalWeaponSpec(wi));tune.ads.y=-d.ironHeight*tune.scale;tune.ads.z=-.25f-d.ironRearZ*tune.scale;
         }
     }
     {   // MW4_VMTUNE="dx,dy,dz,scaleMul": global hip-pose experiment for composing the framing (screenshots only)
@@ -1660,6 +1660,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1f("uRough", 0.4f);
     vmShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     vmShader.set1i("uGlass", 0);
+    vmShader.set3f("uGlassCam",{0,0,0});
     vmShader.set3f("uFlashPos", vm.muzzleV);
     vmShader.set3f("uFlashColor", Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
@@ -1886,9 +1887,12 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set1f("uMetal", 0.0f);
     static Mesh minigunGlass;
     if(wi==2&&!minigunGlass.indexCount){MeshBuilder glass;buildM134Glass(glass);minigunGlass=glass.build();}
-    const bool arsenalGlass=isArsenalWeapon(wi)&&weaponStockOptic(wi)!=OPT_IRON;
+    if(isArsenalWeapon(wi)) {
+        drawArmoryWeaponGlass(*this,vmShader,model,appearance);
+        if(vm.drawMag)drawArmoryWeaponGlass(*this,vmShader,magM,appearance,true);
+    }
     const Mesh& opticGlass = isSignatureWeapon(wi) ? vmSignatureGlass[wi-W_SPECTRE] : (wi == 0 ? vmM4Glass : wi==2 ? minigunGlass : vmExtra[7]);
-    if ((wi == 0 || wi == 2 || wi == 7 || isSignatureWeapon(wi)||arsenalGlass) && opticGlass.indexCount && armory::resolve(appearance).optic==weaponStockOptic(wi)) {
+    if ((wi == 0 || wi == 2 || wi == 7 || isSignatureWeapon(wi)) && opticGlass.indexCount && armory::resolve(appearance).optic==weaponStockOptic(wi)) {
         // Blend the glass over the already-rendered world and weapon without hiding geometry behind it.
         GLboolean wasBlend = glIsEnabled(GL_BLEND), wasCull = glIsEnabled(GL_CULL_FACE);
         glEnable(GL_BLEND);
@@ -1898,7 +1902,6 @@ void Game::drawViewmodel(const Mat4& proj) {
         vmShader.set1i("uGlass", 1);
         // MP7's glass is stored in vmExtra[7], so bypass the opaque action dispatch.
         Mat4 lensModel=model;
-        if(arsenalGlass)lensModel=model*Mat4::translation(arsenalRifleGeometry(arsenalWeaponSpec(wi)).opticRail+Vec3(0,.044f,.030f))*Mat4::scaling(Vec3(.020f/.0244f))*Mat4::translation({0,-.087f,.207f});
         vmShader.setMat4("uModel",lensModel);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texWhite.id);opticGlass.draw();
         vmShader.set1i("uGlass", 0);
         glDepthMask(GL_TRUE);
