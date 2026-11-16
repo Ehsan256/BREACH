@@ -4,18 +4,19 @@
 append-only IDs 27-76, required sockets, three LODs and reversible authoring axes.
 Run `python tools/prepare-arsenal-catalog.py --check` to check freshness.
 
-The source registry contains 62 weapons: the unchanged original 27, ten new
-rifles, eight new SMGs, six new shotguns, six new precision rifles and five new LMGs. Fifty
-original models / 150 LODs are packaged under `assets/weapons/models`.
-Thirty-five are registered in gameplay; one LMG, six pistols, four revolvers and
-four specialty weapons remain unregistered.
-The seventh gameplay batch is a candidate awaiting build, functional and native
-visual review. All fifty designs have source geometry; fifteen await integration. Registration and geometry alone do not
-satisfy gameplay, visual and performance acceptance.
+The source registry contains 67 weapons: the unchanged original 27, ten new
+rifles, eight SMGs, six shotguns, six precision rifles, six LMGs and four pistols.
+All 50 original models / 150 LODs are packaged under `assets/weapons/models`.
+Forty are registered in source; two pistols, four revolvers and four specialty
+weapons remain unregistered. The eighth gameplay batch passes focused checks and awaits
+native review and the quiet full suite. The preceding 62-weapon build passes all 51 suites /
+5,097 checks, plus 80 networking and 201 standalone zombie checks; its 60 batch
+views are reviewed. GPU acceptance remains deferred. Registration and geometry
+alone do not satisfy gameplay, visual and performance acceptance.
 
 Storage reserves 96 inventory/XP/upgrade slots and three ownership words.
 Profiles migrate each five-weapon roster step while retaining prior ownership
-and XP. The current source profile version is 10. Protocol 43 combines upstream
+and XP. The current source profile version is 11. Protocol 43 combines upstream
 Hunt rotation with the deliberate arsenal storage expansion; a roster-count
 handshake additionally rejects incompatible live builds.
 

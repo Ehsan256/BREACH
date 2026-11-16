@@ -32,6 +32,7 @@ Vec3 handlingSupportPoint(int weapon,bool foregrip);
 Mat4 handlingMagazineHand(int weapon,const Mat4& magazine,float rootScale);
 // Both renderers and hand contacts use the same moving-part transform.
 Mat4 handlingActionTransform(int weapon,float slide,float bolt,float turn,float pump);
+float handlingSlideTravel(int weapon);
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn);
 Mat4 handlingHandFrame(int side,const HandlingSocket& socket,const Vec3& contact,float rootScale=1);
 Mat4 handlingRigidBlend(const Mat4& a,const Mat4& b,float amount);

@@ -2,6 +2,7 @@
 #include "material_loader.h"
 #include "material_ids.h"
 #include "level_kit.h"
+#include "models_arsenal.h"
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -99,6 +100,17 @@ int runGraphicsTests() {
               arsenalMaterialFinish(1,3)==-1,"all 50 arsenal briefs map to bounded shared finish/fallback indices");
         check(arsenalMaterialFinish(6,1)==6&&arsenalMaterialFinish(19,1)==6&&arsenalMaterialFinish(41,1)==6&&arsenalMaterialFinish(46,1)==6&&arsenalMaterialFinish(39,0)==1&&arsenalMaterialFinish(15,2)==5,
               "wood furniture and rubber retain their material roles in procedural fallback");
+    }
+    {
+        bool complete=true;
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
+            MeshBuilder body[3],whole[3],magazine,action;
+            buildArsenalWeapon(w,body);buildArsenalComplete(w,whole);buildArsenalMagazine(magazine,w);buildArsenalAction(action,w);
+            size_t assembled=magazine.indices.size()+action.indices.size(),authored=0;
+            for(int slot=0;slot<3;slot++){assembled+=body[slot].indices.size();authored+=whole[slot].indices.size();}
+            complete&=assembled==authored;
+        }
+        check(complete,"native body, magazine and moving action own every authored opaque triangle exactly once");
     }
     logLine("[graphicstest] done: %d passed, %d failed",passed,failed);
     extern int runEnvironmentProbeTests();

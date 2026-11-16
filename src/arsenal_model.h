@@ -26,6 +26,7 @@ const ArsenalGeometry& arsenalSmgGeometry(int number);
 const ArsenalModel& arsenalSmgModel(int number,int lod);
 const ArsenalGeometry& arsenalGeometry(int specNumber);
 const ArsenalModel& arsenalModel(int specNumber,int lod);
+Vec3 arsenalSideSocket(int specNumber);
 void appendArsenalPart(MeshBuilder& output,const ArsenalPart& part,bool applyLocal=true);
 
 const ArsenalGeometry& arsenalShotgunGeometry(int number);

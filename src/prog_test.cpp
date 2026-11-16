@@ -357,6 +357,12 @@ int runProgTests() {
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
         Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
         if(WEAPON_COUNT>37) {
+            auto versionTen=current;versionTen.replace(0,versionTen.find('\n')+1,"BREACHPROF 10\n");
+            auto atTen=versionTen.find("roster ");versionTen.replace(atTen,versionTen.find('\n',atTen)-atTen,"roster 62");
+            Profile batchEight;bool keptTen=parse(seal(versionTen),batchEight)&&batchEight.wxp[0]==1234;
+            for(int w=0;w<62;w++)keptTen&=batchEight.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=62;w<WEAPON_COUNT;w++)keptTen&=batchEight.inventory.weapons[w];
+            chk(keptTen,"version 10 migration crosses ownership word boundaries and grants subsequent additions");
             auto versionNine=current;versionNine.replace(0,versionNine.find('\n')+1,"BREACHPROF 9\n");
             auto atNine=versionNine.find("roster ");versionNine.replace(atNine,versionNine.find('\n',atNine)-atNine,"roster 57");
             Profile batchSeven;bool keptNine=parse(seal(versionNine),batchSeven)&&batchSeven.wxp[0]==1234;

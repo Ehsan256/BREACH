@@ -724,12 +724,16 @@ void Game::saveScreenshot(const char* path) {
             if(optic==armory::ATT_STOCK)throw std::runtime_error("Preview weapon has no alternate compatible optic");
             equip(armory::OPTIC,optic);
         }
-        else if(variant==2){equip(armory::BARREL,armory::LONG_BARREL);equip(armory::STOCK,armory::STABLE_STOCK);equip(armory::MAGAZINE,armory::EXTENDED_MAG);equip(armory::MUZZLE,armory::COMPENSATOR);}
+        else if(variant==2){
+            equip(armory::BARREL,armory::LONG_BARREL);equip(armory::STOCK,armory::STABLE_STOCK);equip(armory::MAGAZINE,armory::EXTENDED_MAG);equip(armory::MUZZLE,armory::COMPENSATOR);
+            bool changed=false;for(int attachment:config.attachments)changed|=attachment!=armory::ATT_STOCK;
+            if(!changed)config.skin=1; // Models with cosmetic-only zones still get a distinct permitted preview.
+        }
         else if(variant==3){config.skin=3;config.charm=0;config.stickers[0]=1;}
         else if(variant!=0)throw std::runtime_error("Invalid preview variant");
         if(armory::normalize(config)!=0||!armoryPreviewTexture(*this,config,1.15f,-.12f,1,w,h))throw std::runtime_error("Preview capture target failed");
         glGetIntegerv(0x8CAA,&savedReadFramebuffer);glBindFramebuffer(0x8CA8,armoryPreview.fbo);
-        logLine("[arsenal-preview] rendered=%d variant=%d checks=pass optic=%d magazine=%d",config.weapon,variant,config.attachments[armory::OPTIC],config.attachments[armory::MAGAZINE]);
+        logLine("[arsenal-preview] rendered=%d variant=%d checks=pass optic=%d magazine=%d skin=%d",config.weapon,variant,config.attachments[armory::OPTIC],config.attachments[armory::MAGAZINE],config.skin);
     }
     if(getenv("MW4_SHOT_TRACE")) {
         GLint readFbo=0,drawFbo=0,readBuffer=0;glGetIntegerv(0x8CAA,&readFbo);glGetIntegerv(0x8CA6,&drawFbo);glGetIntegerv(GL_READ_BUFFER,&readBuffer);
