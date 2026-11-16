@@ -68,9 +68,9 @@ int runHuntWorldTests(Game& g){
     check("invalid and nonfinite damage is rejected",!g.huntWorldHit(1,door,-1)&&!g.huntWorldHit(1,door,std::numeric_limits<float>::quiet_NaN()));
     place(1,fs[generator].pos);g.hunt.empReady=g.hunt.clock+g.hunt.rules.empCooldown;g.huntWorldUpdate(.01f);
     const int li=g.huntWorld.items[lamp].lamp;
-    check("EMP disables real authored electrical lighting",g.huntWorld.items[generator].disabledUntil>g.hunt.clock&&li>=0&&length2(g.lamps[li].color)==0);
+    check("obsolete Hunter EMP state cannot disable authored electrical lighting",g.huntWorld.items[generator].disabledUntil<=g.hunt.clock&&li>=0&&length2(g.lamps[li].color)>0);
     g.hunt.clock+=g.hunt.rules.empSeconds+1;g.huntWorldUpdate(.01f);
-    check("electrical lighting restores after finite EMP duration",length2(g.lamps[li].color)>0);
+    check("authored lighting remains powered after obsolete EMP duration",g.huntWorld.items[generator].disabledUntil<=g.hunt.clock&&length2(g.lamps[li].color)>0);
     g.hunt.traps.push_back({1,2,{0,0,10.5f},true,0});
     check("engineer trap can be destroyed through the authoritative world hit path",g.huntWorldHit(1,(int)fs.size(),1)&&!g.hunt.traps.front().armed);
 

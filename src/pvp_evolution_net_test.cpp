@@ -1,8 +1,10 @@
 // Complete weapon ladder through the real Game attack, projectile and UDP paths.
 #include "game.h"
 #include "mapdef.h"
+#include "classic_dust2.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <string>
 
@@ -14,7 +16,8 @@ int runPvpEvolutionNetTests(Game&) {
     prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;g_set.autoReload=true;
     auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();Game& h=*host;Game& c=*client;Game& o=*observer;bool observerJoined=false;
     auto cleanup=[&](){for(auto* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}prog::g_prof=profile;prog::g_profDirty=dirty;prog::g_profReadOnly=readOnly;g_set=settings;};
-    const auto* map=mapDefByKey("foundry");check("real authored arena is registered",map!=nullptr);
+    const char* arena=std::getenv("MW4_PVP_TEST_MAP");
+    const auto* map=mapDefByKey(arena&&*arena?arena:"foundry");check("real authored arena is registered",map&&pvpRulesForMap(map->id));
     if(!map){cleanup();return failed;}
     for(auto* g:{&h,&c,&o}) {
         g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();
@@ -53,11 +56,29 @@ int runPvpEvolutionNetTests(Game&) {
     check("client adopts host mode and starting weapon without local match authority",c.pvpEvolutionOn()&&c.curWeapon==0&&c.pvpAppliedLife>0&&c.net.ffa()&&h.net.ffa());
     if(!c.pvpEvolutionOn()||!c.pvpAppliedLife){cleanup();return failed;}
     Vec3 lane;bool found=false;
-    for(int z=-32;z<=32&&!found;z+=4)for(int x=-32;x<=32&&!found;x+=4) {
-        Vec3 from(float(x),0,float(z)),target=from+Vec3(0,0,-6);
-        if(!h.circleBlocked(from.x,from.z,0,.4f,1.9f,0)&&!h.circleBlocked(target.x,target.z,0,.4f,1.9f,0)&&
-           h.lineOfSight(from+Vec3(0,1.6f,0),target+Vec3(0,1.4f,0))) {lane=from;found=true;}
-    }
+    // Imported maps need their actual floors, rather than a synthetic y=0
+    // plane. Check the entire lane so katana spacing, the launcher bot and all
+    // intermediate respawn lineups stand on the same dry, unobstructed floor.
+    for(float z=std::ceil(map->bounds.minZ+8);z<=map->bounds.maxZ-2&&!found;z+=2)
+        for(float x=std::ceil(map->bounds.minX+2);x<=map->bounds.maxX-2&&!found;x+=2) {
+            std::vector<float> floors;
+            if(dust2Active())dust2Floors(x,z,floors);
+            else floors.push_back(h.groundHeightAt(x,z,.4f,0,0));
+            for(float floor:floors) {
+                const Vec3 from(x,floor,z),target=from+Vec3(0,0,-6);
+                bool clear=true;
+                for(float distance=0;distance<=6.5f&&clear;distance+=.5f) {
+                    const Vec3 at=from+Vec3(0,0,-distance);
+                    clear=!h.trav.waterAt(at)&&!h.circleBlocked(at.x,at.z,at.y,.4f,1.9f,0)&&
+                        std::fabs(h.groundHeightAt(at.x,at.z,.4f,at.y,0)-floor)<.05f;
+                }
+                for(float height:{1.15f,1.72f}) {
+                    const Vec3 delta=target+Vec3(0,height,0)-(from+Vec3(0,1.66f,0));float hit=0;Vec3 normal;
+                    if(h.rayBallistic(from+Vec3(0,1.66f,0),normalize(delta),length(delta),hit,normal))clear=false;
+                }
+                if(clear&&h.lineOfSight(from+Vec3(0,1.6f,0),target+Vec3(0,1.4f,0))) {lane=from;found=true;break;}
+            }
+        }
     check("fixture finds an unobstructed actual-map shooting lane",found);
     if(!found){cleanup();return failed;}
     auto lineUp=[&](float distance){
@@ -138,7 +159,23 @@ int runPvpEvolutionNetTests(Game&) {
     check("only the final katana kill ends the complete synchronized match",completed&&h.pvpm.over&&c.pvpm.over&&h.pvpm.winnerPlayer==cid&&c.pvpm.winnerPlayer==cid&&h.pvpm.find(cid)->kills==PVP_EVOLUTION_STAGES);
     check("winning state removes the automatic warning simultaneously on every connected peer",completed&&!marked(h,cid)&&!marked(c,cid)&&(!observerJoined||!marked(o,cid)));
     auto previousRound=h.pvpm.snapshot();previousRound.seq=99999;
+    const DWORD rematchStarted=GetTickCount();
     h.pvpStart(PVP_EVOLUTION);drain(450);
+    auto traceRematch=[&](const char* phase) {
+        logLine("[evolutionnet] rematch %s elapsed=%lums epoch=%d/%d/%d seed=%u/%u/%u snapshot=%d/%d queued=%zu/%zu",
+            phase,(unsigned long)(GetTickCount()-rematchStarted),h.pvpm.epoch,c.pvpm.epoch,o.pvpm.epoch,
+            h.pvpm.evolutionSeed,c.pvpm.evolutionSeed,o.pvpm.evolutionSeed,c.pvpSeenSnapshot,o.pvpSeenSnapshot,c.net.evPvp.size(),o.net.evPvp.size());
+    };
+    traceRematch("after-map-rebuild");
+    // Map rebuilds are synchronous and may consume the whole wall-clock drain
+    // in one update. That transition deliberately retains PV for the NEXT
+    // frame; wait for its application, not for a particular loading duration.
+    auto adoptedRematch=[&](const Game& peer) {
+        return peer.pvpm.epoch==h.pvpm.epoch&&peer.pvpSeenSnapshot>=0&&peer.pvpm.evolutionSeed!=0;
+    };
+    const DWORD rematchDeadline=GetTickCount()+2500;
+    while((!adoptedRematch(c)||(observerJoined&&!adoptedRematch(o)))&&(int)(rematchDeadline-GetTickCount())>0)step(0);
+    traceRematch("after-snapshot-application");
     const auto* hs=h.pvpm.find(cid);const auto* cs=c.pvpm.find(cid);
     check("real rematch adopts a new epoch and clears both peers' previous kills and weapon stage",h.pvpm.epoch>epoch&&c.pvpm.epoch==h.pvpm.epoch&&hs&&cs&&hs->kills==0&&cs->kills==0&&hs->evolutionStage==0&&cs->evolutionStage==0&&c.netKills==0&&c.curWeapon==0);
     check("rematch changes the shared ladder and resets combo comeback and reward events",h.pvpm.evolutionSeed!=seed&&sameOrder(c)&&(!observerJoined||sameOrder(o))&&

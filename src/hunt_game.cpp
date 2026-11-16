@@ -5,7 +5,7 @@
 
 bool Game::huntOn()const{return pvpm.active&&pvpm.mode==PVP_HUNT;}
 bool Game::huntCanAct(int id)const{return !huntOn()||(hunt.started&&hunt.live(id)&&hunt.phase!=HUNT_FINISHED&&(!hunt.hunter(id)||hunt.phase>HUNT_PREPARATION));}
-float Game::huntMoveScale(int id)const{if(!huntOn())return 1;auto* p=hunt.find(id);if(!p||!hunt.participant(id)||hunt.phase==HUNT_FINISHED)return 0;if(p->status==HUNT_DOWNED)return hunt.rules.crawlSpeed;if(hunt.hunter(id))return hunt.phase==HUNT_PREPARATION?0:hunt.rules.hunterSpeed*(hunt.overdriveUntil>hunt.clock?1.3f:1.f);return hunt.rules.survivorSpeed;}
+float Game::huntMoveScale(int id)const{if(!huntOn())return 1;auto* p=hunt.find(id);if(!p||!hunt.participant(id)||hunt.phase==HUNT_FINISHED)return 0;if(p->status==HUNT_DOWNED)return hunt.rules.crawlSpeed;if(hunt.hunter(id))return hunt.phase==HUNT_PREPARATION?0:hunt.rules.hunterSpeed;return hunt.rules.survivorSpeed*(p->prop>=0?.65f:1.f);}
 float Game::huntMaxHealth(int id)const{return huntOn()?(hunt.hunter(id)?hunt.rules.hunterHealth:hunt.rules.survivorHealth):100.f;}
 float Game::huntMaxArmor(int id)const{return huntOn()?(hunt.hunter(id)?hunt.rules.hunterArmor:100.f):ARMOR_MAX;}
 void Game::huntReset(){hunt.reset(pvpm.epoch,huntLoadRules());huntNetReset();huntWorldReset();}
@@ -22,7 +22,9 @@ bool Game::huntStart(){
 }
 void Game::huntTeleport(int id,const HuntSpawn& spawn,bool newLife){
     auto* q=pvpm.find(id);auto* h=hunt.find(id);if(!q||!h)return;
-    if(newLife){q->life++;q->vitalSeq=0;q->alive=true;q->respawnAt=-1;}
+    // PH ordering is monotonic across lives, including for remote observers.
+    // Resetting it here makes every post-revive health update look stale.
+    if(newLife){q->life++;q->alive=true;q->respawnAt=-1;}
     q->pos=h->pos=h->previousPos=spawn.pos;q->protectUntil=0;
     if(auto* p=net.findById(id)){p->x=spawn.pos.x;p->y=spawn.pos.y;p->z=spawn.pos.z;p->rx=p->x;p->ry=p->y;p->rz=p->z;p->yaw=spawn.yaw;p->pvpLife=q->life;p->alive=q->alive;}
     huntAuthorityTeleport(id,spawn.pos);

@@ -110,8 +110,8 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
     curWeapon=lastWeapon=weapon;
     auto& w=weapons[weapon];w.mag=WEAPONS[weapon].magSize;
     w.reserve=std::max(WEAPONS[weapon].startReserve,WEAPONS[weapon].magSize*3);
-    w.switchTimer=promotion?.42f:0;
-    grenades=flashGren=smokeGren=0;grenadeType=GT_DRONE;
+    w.switchTimer=promotion?.26f:0;
+    grenades=flashGren=smokeGren=0;if(grenadeType!=GT_DECOY)grenadeType=GT_DRONE;
     cooking=false;cookT=throwTimer=meleeTimer=lungeT=lungeLeft=0;
     katanaDashT=0;katanaDashHits.clear();katanaChain=0;katanaChainT=0;
     aiming=adsLatch=false;adsT=scopeFade=0;actQueue=ActionQueue();wheelQueue=0;
@@ -175,6 +175,17 @@ void Game::pvpEvolutionHud() {
     // Evolution has no team list. Use that free side column for momentum so
     // the existing red elimination mark keeps its central banner space.
     const float extraX=layout[HE_TEAMMATES].x,extraY=layout[HE_TEAMMATES].y+16*ui,extraW=layout[HE_TEAMMATES].w;
+    if(pvpm.evolutionRushScale(p->id)>1){
+        const float remain=clampf(2.f-(pvpm.t-p->evolution.eventAt),0,2),a=clampf(remain/.25f,0,1);
+        hud.rect(extraX,extraY+59*ui,extraW,30*ui,{.025f,.11f,.13f,.86f*a});
+        hud.rect(extraX,extraY+87*ui,extraW*remain*.5f,2*ui,{.3f,.94f,1,a});
+        hud.centered(fontSmall,extraX+extraW*.5f,extraY+65*ui,.31f*ui,{.5f,.96f,1,a},"PROMOTION RUSH  /  +20% SPEED");
+        for(int i=0;i<8;i++){
+            const float phase=std::fmod(gameTime*1.7f+i*.17f,1.f),yy=height*(.28f+i*.055f),len=(12+28*phase)*ui;
+            hud.line(8*ui+len,yy,8*ui,yy+12*ui,1.5f*ui,{.35f,.9f,1,.26f*a*(1-phase)});
+            hud.line(width-8*ui-len,yy,width-8*ui,yy+12*ui,1.5f*ui,{.35f,.9f,1,.26f*a*(1-phase)});
+        }
+    }
     if(combo||comeback) {
         hud.rect(extraX,extraY,extraW,50*ui,{.018f,.035f,.045f,.87f});
         if(combo)hud.rect(extraX,extraY+48*ui,extraW*clampf(comboLeft/PVP_EVOLUTION_COMBO_SECONDS,0,1),2*ui,accent);

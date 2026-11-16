@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include "models.h"
 #include "armory_game.h"
 #include "dshk.h"
@@ -11,10 +12,17 @@
 #include <string>
 void airstrikeNativeProbe(Game&,float);
 void thermalNativeProbe(Game&,float);
+void evolutionChaosNativeProbe(Game&,float);
+void evoReplayNativeProbe(Game&,float);
 
 static const float LAUNCHER_DMG = 504.0f;        // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
 static const float LAUNCHER_SELF_BASE = 150.0f;   // un-boosted launcher blast damage for the player's own self damage
+
+static bool disguiseBlocksCombat(const HuntState& hunt,int id) {
+    const auto* p=hunt.find(id);
+    return p&&(p->prop>=0||(p->propChangedAt>0&&hunt.clock<p->propChangedAt+.3f));
+}
 
 void Game::resetGame() {
     sentryRuntime=SentryRuntime();
@@ -176,7 +184,7 @@ void Game::deploy() {
         mapIndex = (MapId)clampInt(net.netMap(), 0, mapDefCount() - 1);
         hostilesEnabled = net.coop();
     }
-    if (state == ST_MENU && !net.active()) msScopeReset();
+    if(state==ST_MENU&&!net.active()){const bool chaos=matchApplied.evolutionChaos;msScopeReset();matchApplied.evolutionChaos=chaos;}
     pvpStop();                 // Retire the previous match before resetting and applying this deployment's loadout.
     applyDifficulty();
     showLoading(mapDisplayName((int)mapIndex));   // menu.cpp: draw one frame (tip card) before the heavy level build
@@ -310,6 +318,10 @@ void Game::update(float dt) {
     if(demo)huntNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
     if(demo)thermalNativeProbe(*this,dt);
+    if(demo)evolutionDecoyNativeProbe(*this,dt);
+    if(demo)evolutionArcadeNativeProbe(*this,dt);
+    if(demo)evolutionChaosNativeProbe(*this,dt);
+    if(demo)evoReplayNativeProbe(*this,dt);
     gunshipUpdate(dt);
     antiAirUpdate(dt);
 
@@ -524,7 +536,11 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float PR = 0.36f;                                  // player collision radius
+    const auto* huntPlayer=huntOn()?hunt.find(pvpLocalId()):nullptr;
+    const bool disguised=huntPlayer&&huntPlayer->prop>=0;
+    // Keep full standing clearance while disguised, including the real prop's
+    // wider corners, so returning to human cannot strand the player in a wall.
+    const float PR = disguised?.53f:.36f;
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
     bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
     if (!wantCrouch && player.crouched) {
@@ -533,9 +549,10 @@ void Game::updatePlayer(float dt) {
         if (ceil - player.pos.y < HULL_STAND) wantCrouch = true;
     }
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)wantCrouch=true;}
+    if(disguised)wantCrouch=false;
     player.crouched = wantCrouch;
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
-    player.eyeTarget = wantCrouch ? 1.12f : 1.70f;
+    player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? 1.12f : 1.70f;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
         const float w = 15.0f;
@@ -588,6 +605,7 @@ void Game::updatePlayer(float dt) {
     const float weaponMove = weaponMovementMul(weapons[curWeapon], curWeapon);
     maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
     if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
+    maxSpeed *= pvpm.evolutionRushScale(pvpLocalId());
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
@@ -598,7 +616,7 @@ void Game::updatePlayer(float dt) {
 
     // ---- C2: mantle / vault over waist-high cover and car trunks (findMantle in collision.cpp). Jump into a ledge 0.5..1.25 m above the feet
     player.mantleCd = std::max(0.0f, player.mantleCd - dt);
-    if (player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
+    if (!disguised && player.mantleT <= 0.0f && player.mantleCd <= 0.0f && !player.launch.active && iz > 0.1f && !wantCrouch && player.rootT <= 0.0f && state == ST_PLAY &&
         ((player.onGround && actPressed(ACT_JUMP)) || (!player.onGround && actDown(ACT_JUMP) && player.vel.y > -4.0f))) {
         Vec3 mTo; float mTop = 0.0f;
         if (findMantle(player.pos, player.yaw, mTo, mTop)) {
@@ -629,7 +647,7 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f, JUMP_SPEED = 7.0f;
+    const float GRAVITY = 20.0f*evolutionChaosGravityScale(), JUMP_SPEED = 7.0f;
     const float GROUND_ACCEL = 6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
     const float FRICTION = 6.0f, STOP_SPEED = 1.9f, MAX_AIR_SPEED = 11.5f;
     // fall damage: fallDamage() in collision.h (C6)
@@ -638,6 +656,9 @@ void Game::updatePlayer(float dt) {
     Vec3 wishDir = wishLen > 0.001f ? wish / length(wish) : Vec3(0, 0, 0);
     float wishSpeed = wishLen * maxSpeed * rpg::controlScale(player.launch, rpg::config());   // RPG launch: reduced air control, recovery ramp
 
+    const auto* chaosPlayer=pvpm.find(pvpLocalId());
+    const float padImpulse=player.rootT<=0?evolutionChaosPadImpulse(pvpLocalId(),chaosPlayer?chaosPlayer->life:0,player.pos,player.onGround):0;
+    if(padImpulse>0){player.vel.y=padImpulse;player.onGround=false;}
     // jump (before friction so chained hops keep their speed, like Source)
     if (actDown(ACT_JUMP) && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
@@ -661,7 +682,7 @@ void Game::updatePlayer(float dt) {
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
         if (add > 0.0f) {
-            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * dt);
+            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * pvpm.evolutionRushScale(pvpLocalId()) * dt);
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
@@ -811,7 +832,11 @@ void Game::updateWeapons(float dt) {
     }
     if(gameMode==MODE_EXTRACTION) { g_upgLocal=UpgLevels(); for(auto& w:weapons) w.grip=false; }
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
-    if(huntOn()&&!huntCanAct(pvpLocalId())){aiming=false;adsLatch=false;updateAds(dt);updateViewmodel(dt);return;}
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||disguiseBlocksCombat(hunt,pvpLocalId()))){
+        aiming=false;adsLatch=false;adsT=scopeFade=0;wpnMenuOpen=false;actQueue=ActionQueue();
+        mouseDown[0]=mouseDown[1]=mousePressed[0]=mousePressed[1]=false;
+        vmFlash=muzzleLightT=0;updateAds(dt);updateViewmodel(dt);return;
+    }
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {
         if(worldWarOn()){worldWarLoadout();}
         else if(pvpEvolutionOn()){pvpEvolutionSyncLoadout();}
@@ -882,7 +907,7 @@ void Game::updateWeapons(float dt) {
     else if (w.rl.phase != RP_NONE) reloadCancel(w);
 
     bool adsIn = inputToggled(g_set.adsToggle, adsLatch, mouseDown[1], mousePressed[1]);   // C12: hold or toggle
-    const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE));
+    const bool droneHands=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY)));
     aiming = adsIn && !droneHands && !player.sprinting && !w.reloading && w.switchTimer <= 0 && meleeTimer <= 0 && (def.kind == 0 || def.kind == 2);
     if (g_set.adsToggle && !aiming) adsLatch = false;       // anything that ends the aim (sprint, reload, swap, melee) releases the latch
     updateAds(dt);            // viewmodel.cpp: fixed-time ADS progress, scope state, FOV, breathing
@@ -941,7 +966,7 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& cdef = WEAPONS[curWeapon];
     if(curWeapon==4&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
     if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
-       cooking||knifeBusy()||player.sprinting||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0)
+       cooking||knifeBusy()||player.sprinting||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
         weaponBurstCancel(cw);
     bool wantFire = (cdef.automatic ? mouseDown[0] : mousePressed[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
     if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
@@ -1023,9 +1048,9 @@ void Game::updateWeaponMenu(float dt) {
 }
 
 void Game::tryFire() {
-    if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()))return;
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||!hunt.fighting()||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if(gunshipOperator(gunshipLocalId())||gunship.blockFire||antiAirHandsBusy()||antiAir.equipBlend>.02f||antiAir.blockFire)return;
-    if(pvpOn()&&(pvpDroneLaunchT>0||(cooking&&grenadeType==GT_DRONE)))return;
+    if(pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0||(cooking&&(grenadeType==GT_DRONE||grenadeType==GT_DECOY))))return;
     if(gameMode==MODE_EXTRACTION && (ex.result || !exReceived)) return;
     if (!pvpEvolutionAllowedWeapon(curWeapon)) return;
     if (knifeModeOn() || knifeBusy()) return;              // throwing-knife duel has no firearms; the raised blade owns the hands
@@ -1146,7 +1171,7 @@ void Game::tryFire() {
         }
         auto falloff = [&](float d) { return weaponFalloff(def, d); };
         float buildT=0;int built=coopBuildRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),buildT);
-        if(built>=0){coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}
+        if(built>=0){evoDecoyShot(ro,dir,buildT,shotWeapon,emplacementRequest,pellet);coopBuildShoot(built,dir);const Vec3 impact=ro+dir*buildT;addImpact(impact,-dir,false);return impact;}
 
         float propT=0;
         const int prop=palaceRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,pt)),propT);
@@ -1154,6 +1179,7 @@ void Game::tryFire() {
         const int structure=structureRay(ro,dir,std::min(maxT+.002f,std::min(eh?et:1.e9f,pt)),structureT);
         float emplacementT=0;
         const int emplacement=sentryRay(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,structure>=0?structureT:1.e9f)))),emplacementT);
+        evoDecoyShot(ro,dir,std::min(maxT,std::min(eh?et:1.e9f,std::min(pt,std::min(prop>=0?propT:1.e9f,std::min(structure>=0?structureT:1.e9f,emplacement?emplacementT:1.e9f))))),shotWeapon,emplacementRequest,pellet);
         if(emplacement) {
             sentrySubmit(emplacement,shotWeapon,0,pellet,emplacementRequest,ro,dir);
             const Vec3 impact=ro+dir*emplacementT;addImpact(impact,-dir,false);return impact;
@@ -1373,7 +1399,8 @@ void Game::grenadeThrowInit(Vec3& pos, Vec3& vel) const {
 int Game::grenadeCount(int type) const {
     if(knifeModeOn())return 0;                           // knife duel: blades only
     if(worldWarOn()&&(type==GT_DRONE||type==GT_FLASH))return 0;
-    if(pvpEvolutionOn()&&type!=GT_DRONE)return 0;
+    if(pvpEvolutionOn()&&type!=GT_DRONE&&type!=GT_DECOY)return 0;
+    if(type==GT_DECOY)return evoDecoyCharges();
     if(type==GT_DRONE)return pvpOn()?pvpDroneCharges:0;
     if(type==GT_DSHK)return dshkAvailable()?dshk.charges:0;
     if(type==GT_SENTRY)return pvpOn()&&!huntOn()&&!worldWarOn()&&!pvpm.over?sentryCharges:0;
@@ -1402,13 +1429,14 @@ void Game::cycleGrenadeType() {
 
 void Game::throwGrenade() {
     if(knifeModeOn()||knifeBusy())return;
-    if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE))return;
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||grenadeType>GT_SMOKE||disguiseBlocksCombat(hunt,pvpLocalId())))return;
     if (meleeTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     if (throwTimer > 0) { if (grenadeCount(grenadeType) > 0) queuePush(actQueue, QA_GRENADE); return; }
     const int type = clampInt(grenadeType, 0, GT_COUNT - 1);
     if(type==GT_ANTIAIR){cooking=false;cookT=0;antiAirToggle();return;}
     if (grenadeCount(type) <= 0) { cooking = false; cookT = 0; return; }
     if(type==GT_DSHK){cooking=false;cookT=0;if(dshk.on)dshkDismount(true);else dshkDeploy();return;}
+    if(type==GT_DECOY){evoDecoyRelease();return;}
     if(type==GT_DRONE){pvpDroneRelease();return;}
     if(type==GT_GUNSHIP){cooking=false;cookT=0;gunshipLaunch();return;}
     if(type==GT_SENTRY){
@@ -1469,7 +1497,7 @@ void Game::updateGrenadeInput(float dt) {
 }
 
 int Game::grenadeArc(Vec3* out, int maxPts) const {
-    if(grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK)return 0;
+    if(grenadeType==GT_DECOY||grenadeType==GT_DRONE||grenadeType==GT_GUNSHIP||grenadeType==GT_ANTIAIR||grenadeType==GT_SENTRY||grenadeType==GT_DSHK)return 0;
     Vec3 p, v;
     grenadeThrowInit(p, v);
     int n = 0;
@@ -1573,7 +1601,7 @@ void Game::detonateGrenade(Grenade& g) {
         }
         return;
     }
-    if(g.type==GT_DRONE)return;
+    if(g.type==GT_DRONE||g.type==GT_DECOY)return;
     const float pvpFrag=pvpOn()&&g.type==GT_FRAG&&!g.impact&&!g.owner?PVP_FRAG_DAMAGE_MULTIPLIER:1.f;
     const float self=g.selfDmg>=0?g.selfDmg:g.dmg*(58.f/165.f);
     explode(g.pos, g.radius, g.dmg*pvpFrag, self*pvpFrag);
@@ -1663,7 +1691,7 @@ void Game::melee() {
 }
 
 void Game::meleeStrike() {
-    if(huntOn()){if(huntCanAct(pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
+    if(huntOn()){if(huntCanAct(pvpLocalId())&&!disguiseBlocksCombat(hunt,pvpLocalId()))huntWeaponIntent(4,curWeapon);return;}
     if (player.health <= 0 || state != ST_PLAY) return;
     const bool katana = curWeapon == 4;
     const int stage = meleeStage;
@@ -2767,6 +2795,7 @@ void Game::updateTimers(float dt) {
 }
 
 Vec3 Game::cameraPos() const {
+    if(evoReplayActive()&&evoReplay.ready&&evoReplay.started)return evoReplay.camera;
     if (freecam) return freecamPos;
     if (prt.camOn) return Vec3(prt.camX, prt.camY, prt.camZ);     // spectate / killcam (prog_game.cpp)
     const float fx = g_set.fxScale;   // C13: camera effects slider (bob, shake, landing dip)
@@ -2785,6 +2814,7 @@ Vec3 Game::cameraPos() const {
 }
 
 Vec3 Game::cameraForward(bool includeShake) const {
+    if(evoReplayActive()&&evoReplay.ready&&evoReplay.started)return evoReplay.forward;
     float yaw = player.yaw + player.recoilYaw;
     float pitch = player.pitch + player.recoilPitch;
     if (freecam) { yaw = freecamYaw; pitch = freecamPitch; }
@@ -2798,6 +2828,7 @@ Vec3 Game::cameraForward(bool includeShake) const {
 }
 
 Vec3 Game::cameraRight() const {
+    if(evoReplayActive()&&evoReplay.ready&&evoReplay.started)return normalize(cross(evoReplay.forward,Vec3(0,1,0)));
     float yaw = player.yaw + player.recoilYaw;
     if (freecam) yaw = freecamYaw;
     if (prt.camOn) yaw = prt.camYaw;
@@ -2811,6 +2842,7 @@ Vec3 Game::cameraUp() const {
 }
 
 float Game::currentFov() const {
+    if(evoReplayActive()&&evoReplay.ready&&evoReplay.started)return 58.f;
     if(antiAirHandsBusy()||antiAir.aimBlend>.01f)return lerpf(g_set.fov,55.f,antiAir.aimBlend);
     // world FOV: hip FOV (with the sprint kick) -> the weapon's zoom FOV, on the same eased ADS value as the gun pose
     return lerpf(vm.fovBase, vm.zoomFov, adsCurve(adsT));

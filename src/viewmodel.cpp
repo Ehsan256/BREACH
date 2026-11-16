@@ -2,6 +2,7 @@
 // machine in weapon_logic.cpp), critically-damped viewmodel springs (sway, kick, bob, sprint, landing, wall),
 // muzzle / ejection port transforms, dropped magazines and the viewmodel draw call.
 #include "game.h"
+#include "hunt_props.h"
 #include "models.h"
 #include "arsenal_model.h"
 #include "models_arsenal.h"
@@ -762,7 +763,7 @@ void Game::handleReloadEvents(int ev) {
 }
 
 void Game::startReload() {
-    if(huntOn()&&!huntCanAct(pvpLocalId()))return;
+    if(huntOn()&&(!huntCanAct(pvpLocalId())||huntPlayerDisguised(hunt,pvpLocalId())))return;
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || knifeModeOn() || knifeBusy()) return;
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
@@ -785,7 +786,7 @@ void Game::finishReload() {
 }
 
 void Game::switchWeapon(int idx) {
-    if(huntOn()&&!huntWeaponAllowed(pvpLocalId(),idx))return;
+    if(huntOn()&&(!huntWeaponAllowed(pvpLocalId(),idx)||huntPlayerDisguised(hunt,pvpLocalId())))return;
     if (pvpEvolutionOn()) return; // Only an authoritative promotion can change the assigned weapon.
     if (!pvpEvolutionAllowedWeapon(idx) || idx == curWeapon) return;
     if (meleeTimer > 0 || weapons[curWeapon].switchTimer > 0.28f) {      // B6: hands busy - remember the request for a moment
@@ -1133,15 +1134,18 @@ void Game::updateViewmodel(float dtIn) {
         }
         if (g_dbgThrow > -1.0f) throwTimer = 0.62f * (1.0f - clampf(g_dbgThrow, 0.0f, 0.999f));
     }
-    const bool droneHeld=pvpOn()&&cooking&&grenadeType==GT_DRONE&&pvpDroneCharges>0;
-    const bool droneDeploy=pvpOn()&&pvpDroneLaunchT>0;
+    const bool decoyDevice=pvpEvolutionOn()&&(evoDecoy.launchT>0||(pvpDroneLaunchT<=0&&grenadeType==GT_DECOY));
+    const bool droneHeld=pvpOn()&&cooking&&((grenadeType==GT_DRONE&&pvpDroneCharges>0)||(grenadeType==GT_DECOY&&evoDecoyCharges()>0));
+    const bool droneDeploy=pvpOn()&&(pvpDroneLaunchT>0||evoDecoy.launchT>0);
+    const float deviceDuration=decoyDevice?.58f:PVP_DRONE_LAUNCH_SECONDS;
+    const float deviceRemaining=decoyDevice?evoDecoy.launchT:pvpDroneLaunchT;
     if (throwTimer > 0.0f && knifeThrowT <= 0.0f && !droneDeploy) {
         float u = clampf(1.0f - throwTimer / 0.62f, 0.0f, 1.0f);
         float k = sm01(u / 0.22f) * (1.0f - sm01((u - 0.55f) / 0.45f));
         pos.y -= k * 0.26f; rotZ += k * 0.5f; rotX += k * 0.15f;
     }
     if(droneHeld||droneDeploy) {
-        float u=droneHeld?0:clampf(1-pvpDroneLaunchT/PVP_DRONE_LAUNCH_SECONDS,0,1);
+        float u=droneHeld?0:clampf(1-deviceRemaining/deviceDuration,0,1);
         float lower=droneHeld?1:1-sm01((u-.55f)/.45f);
         pos.y-=.23f*lower;pos.x+=.07f*lower;rotZ+=.24f*lower;rotX+=.10f*lower;
     }
@@ -1483,7 +1487,7 @@ void Game::updateViewmodel(float dtIn) {
     // It never borrows the frag's pin or clenched throwing hand.
     vm.handling.droneOn=false;
     if(droneHeld||droneDeploy) {
-        float age=droneHeld?0:PVP_DRONE_LAUNCH_SECONDS-pvpDroneLaunchT;
+        float age=droneHeld?0:(deviceDuration-deviceRemaining)*(PVP_DRONE_LAUNCH_SECONDS/deviceDuration);
         float lift=sm01(age/.34f),withdraw=sm01((age-.36f)/.44f);
         Vec3 palm=lerp(Vec3(-.18f,-.24f,-.47f),Vec3(-.10f,-.13f,-.68f),lift);
         palm+=Vec3(-.14f,-.40f,.18f)*withdraw;
@@ -1493,7 +1497,7 @@ void Game::updateViewmodel(float dtIn) {
         vm.handling.throwHandL.pose=handLerp(handPreset(HP_CUP),handPreset(HP_OPEN),sm01((age-.12f)/.20f));
         vm.handling.hands[1].on=false;vm.handling.throwHand.on=false;vm.handling.grenadeOn=vm.handling.pinOn=false;
         vm.handling.droneOn=droneHeld||age<.30f;
-        vm.handling.drone=Mat4::translation(palm+Vec3(0,.066f,-.035f))*Mat4::rotationX(-.04f)*Mat4::scaling(Vec3(.64f));
+        vm.handling.drone=Mat4::translation(palm+Vec3(0,decoyDevice?.036f:.066f,-.035f))*Mat4::rotationX(decoyDevice?-.12f:-.04f)*Mat4::scaling(Vec3(.64f));
     }
     {   // (kept for the headless tests: grip-point frames of the two hands, rigid with the gun / the reload tracks)
         Vec3 hp(P.v[HPX], P.v[HPY], P.v[HPZ]), hrot(P.v[HRX], P.v[HRY], P.v[HRZ]);
@@ -1770,7 +1774,26 @@ void Game::drawViewmodel(const Mat4& proj) {
         }
     }
     if(vm.handling.droneOn) {
-        pvpDrawDroneModel(vmShader,DV*vm.handling.drone,gameTime*(pvpDroneLaunchT>0?136.f:17.f),1.15f);
+        if(pvpEvolutionOn()&&(evoDecoy.launchT>0||(pvpDroneLaunchT<=0&&grenadeType==GT_DECOY))) {
+            static Mesh projector,signal;static HGLRC projectorContext=nullptr;
+            if(projectorContext!=wglGetCurrentContext()){projector=Mesh();signal=Mesh();projectorContext=wglGetCurrentContext();}
+            if(!projector.indexCount) {
+                MeshBuilder b,l;
+                b.addRoundedBox({0,0,0},{.205f,.052f,.153f},.020f,{.075f,.095f,.115f},4);
+                b.addRoundedBox({0,.028f,0},{.173f,.012f,.121f},.012f,{.28f,.32f,.35f},3);
+                b.addCylinder({0,.036f,0},.045f,.008f,24,{.025f,.06f,.075f});
+                l.addCylinder({0,.041f,0},.030f,.003f,24,{.10f,.85f,1.35f});
+                for(int side:{-1,1})for(int i=0;i<3;i++) {
+                    b.addBox({side*.091f,.013f,-.032f+i*.032f},{.006f,.020f,.018f},{.015f,.02f,.025f});
+                    l.addBox({side*.075f,.036f,-.025f+i*.025f},{.012f,.003f,.008f},{.12f,1.f,1.4f});
+                }
+                for(int x:{-1,1})for(int z:{-1,1})b.addCylinder({x*.071f,.035f,z*.046f},.004f,.004f,8,{.52f,.55f,.57f});
+                projector=b.build();signal=l.build();
+            }
+            drawPart(projector,DV*vm.handling.drone,texWhite.id,.42f);
+            vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1f("uEmissive",.8f);
+            vmShader.set3f("uBaseColor",1,1,1);vmShader.setMat4("uModel",DV*vm.handling.drone);signal.draw();vmShader.set1f("uEmissive",0);
+        } else pvpDrawDroneModel(vmShader,DV*vm.handling.drone,gameTime*(pvpDroneLaunchT>0?136.f:17.f),1.15f);
         vmShader.set1i("uUseTex",1);
     }
     vmShader.set3f("uBaseColor", gunTint);

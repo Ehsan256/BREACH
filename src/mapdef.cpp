@@ -4,6 +4,7 @@
 #include "mapdef.h"
 #include "level_shipment.h"
 #include "level_sirocco.h"
+#include "level_pool.h"
 #include "classic_dust2.h"
 #include "wooden_palace.h"
 #include "train_layout.h"
@@ -32,6 +33,12 @@ void summitBuild(Game&); void summitFillDef(MapDef&); void summitRegisterRules(i
 
 // ============================================================================== registry
 struct MapDefAccess {
+    static void pool(Game& g) {
+        LevelKit k(g.colliders,g.lamps,g.ramps);
+        poolAddWater(g.trav);
+        if(!dust2Load(g.levelMeshes,"assets/maps/pool_day/",mapDef(g.mapIndex).bounds,"Pool Day"))
+            throw std::runtime_error("Pool Day is not installed. Import the original fy_pool_day map with tools/import_pool.py.");
+    }
     static void sirocco(Game& g) {
         LevelKit k(g.colliders,g.lamps,g.ramps);
         if(!dust2Load(g.levelMeshes))throw std::runtime_error("Dust II assets are missing or damaged. Restore assets/maps/dust2.");
@@ -191,13 +198,14 @@ std::vector<MapDef>& registry() {
     { MapDef d;d.id=(int)R.size();worldWarDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();woodenPalaceDefine(d);R.push_back(d); }
     { MapDef d;d.id=(int)R.size();trainDefine(d);R.push_back(d); }
+    { MapDef d;d.id=(int)R.size();d.build=MapDefAccess::pool;poolFillDef(d);R.push_back(d);pvpRegisterRules(d.id,poolRules(d)); }
     return R;
 }
 }
 
 const MapDef& mapDef(int id) { auto& R = registry(); return R[id < 0 ? 0 : id >= (int)R.size() ? (int)R.size() - 1 : id]; }
 int mapDefCount() { return (int)registry().size(); }
-const MapDef* mapDefByKey(const char* key) { if(!strcmp(key,"dust2"))key="sirocco";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
+const MapDef* mapDefByKey(const char* key) { if(!strcmp(key,"dust2"))key="sirocco";if(!strcmp(key,"pool")||!strcmp(key,"fy_pool_day"))key="pool_day";for (auto& d : registry()) if (!strcmp(d.key, key)) return &d; return nullptr; }
 const char* mapDisplayName(int id) { return mapDef(id).name; }
 int mapMenuStep(int cur, int dir) {
     int n = mapDefCount();

@@ -12,3 +12,7 @@ shots/
 /assets_src/
 __pycache__/
 /BREACH-Review-*.zip
+
+# Optional third-party Pool Day assets are imported locally, not redistributed.
+/assets/maps/pool_day/
+__pycache__/

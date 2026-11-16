@@ -32,11 +32,36 @@ int runPlayerRecoveryTests(Game&) {
     h.player.pos={-3,0,0};
     if(h.net.host(25987,true,h.mapIndex,"RECOVERY_HOST")) {
         c.net.beginJoin(25987,"127.0.0.1","RECOVERY_CLIENT");
-        auto pump=[&](int ms,bool sample){auto end=GetTickCount64()+ms;do{h.net.update(0);c.net.update(0);h.playerRecoveryNetPump();c.playerRecoveryNetPump();if(sample)h.playerRecoveryUpdate(.1f);Sleep(10);}while(GetTickCount64()<end);};
-        pump(400,false);c.netPushLocal();pump(100,true);
-        c.player.pos={-.25f,0,0};c.netPushLocal();pump(250,true);
+        auto step=[&](bool sample){h.net.update(0);c.net.update(0);h.playerRecoveryNetPump();c.playerRecoveryNetPump();if(sample)h.playerRecoveryUpdate(.1f);c.netPushLocal();Sleep(10);};
+        auto pump=[&](int ms,bool sample){auto end=GetTickCount64()+ms;do{step(sample);}while(GetTickCount64()<end);};
+        // UDP poses use real time, but recovery advances by simulation samples. A
+        // short wall-clock sleep can finish after one sample on a loaded PC.
+        auto waitFor=[&](auto ready,bool sample,int minimumSteps=0){
+            const auto deadline=GetTickCount64()+2500;int steps=0;
+            do{step(sample);++steps;}while((steps<minimumSteps||!ready())&&GetTickCount64()<deadline);
+            return steps;
+        };
+        auto trace=[&](const char* phase,int steps){
+            const auto* peer=h.net.findById(c.net.myId());
+            const auto actor=h.playerRecovery.actors.find(c.net.myId());
+            const auto* a=actor==h.playerRecovery.actors.end()?nullptr:&actor->second;
+            logLine("[recoverytest] %s steps=%d status=%d clientX=%.3f hostX=%.3f safe=%d blocked=%.2f cooldown=%.2f sent=%d seen=%d health=%.1f armor=%.1f mag=%d reserve=%d",
+                phase,steps,(int)c.net.status(),c.player.pos.x,peer?peer->x:999.f,a?(int)a->safe.size():0,a?a->blocked:0,a?a->cooldown:0,h.playerRecovery.sequence,c.playerRecovery.seen,c.player.health,c.player.armor,c.weapons[0].mag,c.weapons[0].reserve);
+        };
+        waitFor([&]{return c.net.status()==NET_READY&&h.net.findById(c.net.myId());},false);
+        c.netPushLocal();
+        const int safeSteps=waitFor([&]{
+            const auto* peer=h.net.findById(c.net.myId());
+            const auto actor=h.playerRecovery.actors.find(c.net.myId());
+            return peer&&std::fabs(peer->x+.6f)<.01f&&actor!=h.playerRecovery.actors.end()&&!actor->second.safe.empty();
+        },true);
+        trace("before embedded pose",safeSteps);
+        c.player.pos={-.25f,0,0};c.netPushLocal();
+        const int recoverySteps=waitFor([&]{return c.player.pos.x<-.5f&&c.playerRecovery.seen>0;},true,10);
+        trace("after authoritative recovery",recoverySteps);
         check(c.net.status()==NET_READY&&c.player.pos.x<-.5f&&c.weapons[0].mag==7&&c.weapons[0].reserve==12&&c.player.health==80,"actual host history recovers a remote embedded player without healing or refilling");
-        const int serial=h.playerRecovery.sequence;c.netPushLocal();pump(100,true);
+        const int serial=h.playerRecovery.sequence;c.netPushLocal();
+        waitFor([&]{const auto* peer=h.net.findById(c.net.myId());return peer&&peer->x<-.5f;},true);
         c.net.sendModeInput("MI UR "+std::to_string(h.mapIndex)+" "+std::to_string(MODE_SURVIVAL)+" 1 0 999");pump(100,false);
         check(h.playerRecovery.sequence==serial,"forged unstuck requests from a valid clear position grant no teleport");
         h.net.leave();c.net.leave();

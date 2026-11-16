@@ -14,6 +14,10 @@
 #include "revive.h"
 #include "hud_fx.h"
 #include "pvp.h"
+#include "evolution_decoy.h"
+#include "evolution_chaos.h"
+#include "evolution_replay.h"
+#include "evolution_rivalry.h"
 #include "match_settings.h"
 #include "throwing_knife.h"
 #include "pvp_postmatch.h"
@@ -629,6 +633,18 @@ class Game {
     friend int runPvpEvolutionTests(Game&);
     friend int runPvpEvolutionNetTests(Game&);
     friend int runPvpEvolutionGameTests(Game&);
+    friend struct EvolutionDecoyAccess;
+    friend int runEvolutionReplayTests(Game&);
+    friend void evoReplayNativeProbe(Game&,float);
+    friend int runEvolutionChaosTests(Game&);
+    friend int runEvolutionChaosNetTests(Game&);
+    friend void evolutionChaosNativeProbe(Game&,float);
+    friend int runEvolutionDecoyTests(Game&);
+    friend int runEvolutionDecoyNetTests(Game&);
+    friend void evolutionDecoyNativeProbe(Game&,float);
+    friend int runEvolutionArcadeTests(Game&);
+    friend int runEvolutionArcadeNetTests(Game&);
+    friend void evolutionArcadeNativeProbe(Game&,float);
     friend int runSiroccoTests(Game&);
     friend int runExtractionSupplyTests(Game&);
     friend int runExtractionSupplyNetTests(Game&);
@@ -1062,6 +1078,44 @@ private:
     bool pvpEvolutionAllowedWeapon(int weapon) const;
     void pvpEvolutionSyncLoadout(bool force=false);
     void pvpEvolutionHud();
+    EvoDecoyState evoDecoy;
+    void evoDecoyReset();
+    void evoDecoyUpdate(float dt);
+    bool evoDecoyRead(const char*);
+    void evoDecoyRelease();
+    int evoDecoyCharges() const;
+    bool evoDecoyActivate(int owner,int life,int request);
+    void evoDecoyShot(const Vec3& origin,const Vec3& dir,float maxDistance,int weapon,int request,int pellet=0);
+    void evoDecoyDrawWorld();
+    void evoDecoyDrawHud();
+    bool evoDecoyBot(Enemy&,WeaponState&,float dt);
+    EvoChaosState evoChaos;
+    void evolutionChaosReset();
+    void evolutionChaosUpdate(float dt);
+    bool evolutionChaosRead(const std::string&);
+    float evolutionChaosGravityScale() const;
+    float evolutionChaosReloadMul() const;
+    float evolutionChaosPadImpulse(int id,int life,const Vec3& feet,bool grounded);
+    void evolutionChaosDrawWorld();
+    void evolutionChaosDrawHud();
+    EvoReplayState evoReplay;
+    void evoReplayReset();
+    EvoReplayFrame evoReplayCapture();
+    void evoReplayUpdate(float dt);
+    void evoReplayOnKill(int killer,int victim,int weapon,int event);
+    bool evoReplayRead(const char* line);
+    bool evoReplayActive() const;
+    bool evoReplaySkip();
+    void evoReplayDrawActors(bool shadow=false);
+    void evoReplayDrawHud();
+    EvoRivalryState evoRivalry;
+    void evoRivalryReset();
+    void evoRivalryUpdate(float dt);
+    void evoRivalryOnKill(int killer,int victim,int event);
+    bool evoRivalryRead(const char*);
+    void evoRivalryPresent(const EvoRivalryEvent&);
+    void evoRivalryDrawHud();
+    void evoRivalryDrawAwards();
     int evolutionStageApplied=-1, evolutionEpochApplied=0;
     uint32_t evolutionSeedApplied=0;
     float evolutionPromoteT=0;
