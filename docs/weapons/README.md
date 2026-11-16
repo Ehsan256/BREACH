@@ -4,20 +4,23 @@
 append-only IDs 27-76, required sockets, three LODs and reversible authoring axes.
 Run `python tools/prepare-arsenal-catalog.py --check` to check freshness.
 
-The source registry contains 72 weapons: the unchanged original 27, ten new
-rifles, eight SMGs, six shotguns, six precision rifles, six LMGs, six pistols and
-three revolvers. All 50 original models / 150 LODs are packaged under
-`assets/weapons/models`. Forty-five are registered in source; one revolver and
-four specialty weapons remain unregistered. The ninth gameplay batch is building
-and awaiting functional/native validation. The preceding 67-weapon build passes
-all 51 suites / 5,175 checks, plus 80 networking and 201 standalone zombie checks;
-its 60 batch views are reviewed. GPU acceptance remains deferred. Registration
-and geometry alone do not satisfy gameplay, visual and performance acceptance.
+The source registry contains 77 weapons: the unchanged original 27 plus all 50
+new designs (ten rifles, eight SMGs, six shotguns, six precision rifles, six LMGs,
+six pistols, four revolvers and four specialty weapons). All models / 150 LODs
+are authored, packaged and integrated. The complete 77-weapon build passes all
+51 suites / 5,349 checks, 80 standalone networking and 201 standalone zombie
+checks. The final batch also passes focused handling, Armory,
+profile and LAN checks, with 60 native views and four fallback controls reviewed.
+
+The preceding 72-weapon build passes all 51 suites / 5,265 checks, plus 80
+networking and 201 standalone zombie checks. GPU acceptance remains deferred.
+The broader graphics overhaul remains in progress, and the primary runtime has
+not been promoted. See [batch 10](batch-10.md) for the current evidence and limits.
 
 Storage reserves 96 inventory/XP/upgrade slots and three ownership words.
 Profiles migrate each five-weapon roster step while retaining prior ownership
-and XP. The current source profile version is 12. Protocol 43 combines upstream
-Hunt rotation with the deliberate arsenal storage expansion; a roster-count
+and XP. The current source profile version is 13. Protocol 44 adds authenticated launcher identity to the expanded arsenal
+transport; a roster-count
 handshake additionally rejects incompatible live builds.
 
 The earlier 42-weapon build passes all 51 suites / 4,781 checks plus 80 standalone
@@ -35,5 +38,5 @@ are deferred at the user's request while the main game stays open. The separate
 main working directory is untouched.
 
 See `batch-01.md`, `batch-02.md`, `batch-03.md` and the evidence directories under
-`../images/graphics/arsenal`. This is not completion of the 50 additions or the
-remaining graphics overhaul.
+`../images/graphics/arsenal`. Gameplay integration of all 50 additions is complete;
+deferred performance acceptance and the remaining graphics overhaul stay open.

@@ -57,7 +57,7 @@ void buildArsenalComplete(int weapon,MeshBuilder* slots,int lod) {
 
 void buildArsenalLoader(MeshBuilder& mesh,int weapon) {
     buildEvolutionMagazine(mesh,W_MARSHAL);
-    const float radius=weapon==W_ARSENAL_RV_03?.053f:weapon==W_ARSENAL_RV_02?.040f:.034f;
+    const float radius=weapon==W_ARSENAL_RV_03?.053f:weapon==W_ARSENAL_RV_02?.040f:weapon==W_ARSENAL_RV_04?.035f:.034f;
     const float xy=radius*.59f/.029f,z=weapon==W_ARSENAL_RV_03?1.4f:1.f;
     for(auto& vertex:mesh.vertices){vertex.pos.x*=xy;vertex.pos.y*=xy;vertex.pos.z*=z;vertex.normal=normalize(Vec3(vertex.normal.x/xy,vertex.normal.y/xy,vertex.normal.z/z));}
 }

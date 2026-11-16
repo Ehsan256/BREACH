@@ -135,7 +135,7 @@ void Game::netPushLocal() {
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
         pose.camo=config.skin;
-        pose.shot=std::max(0,hfx.stats.shotsFired);
+        pose.shot=std::max(0,std::max(presentationShots,hfx.stats.shotsFired));
         const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
         const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));

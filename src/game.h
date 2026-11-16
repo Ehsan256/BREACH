@@ -89,7 +89,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE", "RV-04 PILGRIM", "SP-01 JAVELIN", "SP-02 CYCLONE", "SP-03 QUAKE", "SP-04 ASTERION" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -214,7 +214,12 @@ static const WeaponDef WEAPONS[] = {
     { "HG-06 PALISADE", 14, 56, 112, 40, 330, false, deg2rad(2.70f), deg2rad(.23f), 2.05f, .72f, 140, 62, 0, 1, 0, 15, 70, .63f, 2.0f, .72f },
     { "RV-01 OUTLAW", 6, 36, 72, 68, 180, false, deg2rad(3.30f), deg2rad(.23f), 2.95f, 1.35f, 160, 62, 0, 1, 1, 20, 85, .65f, 2.0f, .72f },
     { "RV-02 SUNDOWN", 6, 36, 72, 59, 240, false, deg2rad(3.70f), deg2rad(.40f), 2.65f, 1.20f, 110, 67, 0, 1, 0, 12, 55, .57f, 2.0f, .72f },
-    { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f }
+    { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f },
+    { "RV-04 PILGRIM", 6, 36, 72, 64, 195, false, deg2rad(3.20f), deg2rad(.25f), 2.85f, 1.25f, 145, 64, 0, 1, 1, 18, 75, .63f, 2.0f, .72f },
+    { "SP-01 JAVELIN", 1, 5, 10, 640, 30, false, deg2rad(5.0f), deg2rad(.70f), 3.80f, 3.10f, 650, 58, 2, 1, 0, 50, 250, .70f, 1.0f, 1.0f },
+    { "SP-02 CYCLONE", 160, 320, 640, 24, 1100, true, deg2rad(3.90f), deg2rad(.65f), 6.40f, .85f, 250, 56, 0, 1, 1, 30, 120, .60f, 2.0f, .72f },
+    { "SP-03 QUAKE", 6, 18, 36, 360, 100, false, deg2rad(5.10f), deg2rad(.85f), 4.50f, 2.40f, 250, 58, 2, 1, 0, 35, 140, .70f, 1.0f, 1.0f },
+    { "SP-04 ASTERION", 30, 90, 180, 54, 360, true, deg2rad(2.40f), deg2rad(.16f), 3.20f, .85f, 500, 54, 0, 1, 1, 65, 240, .82f, 2.2f, .72f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -449,6 +454,7 @@ struct Casing {
 enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
 inline int casingKindFor(int weapon) {
     if(isArsenalRevolver(weapon))return CAS_HEAVY;
+    if(isArsenalLauncher(weapon))return CAS_40MM;
     if(isArsenalPistol(weapon))return weapon==W_ARSENAL_HG_03?CAS_HEAVY:CAS_PISTOL;
     if(isArsenalSmg(weapon))return CAS_PISTOL;
     if(isPumpWeapon(weapon)||isArsenalShotgun(weapon))return CAS_SHOTGUN;
@@ -545,6 +551,7 @@ static inline float adsCurve(float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return 
 
 struct Grenade {
     int airLife=0;
+    int sourceWeapon=-1; // authenticated launcher identity retained through flight, refund and blast credit
     int throwId=0,throwOwner=0,throwTeam=-1,requestId=0,throwSeq=0;
     bool mirror=false;
     float netAge=0;
@@ -567,6 +574,12 @@ struct Grenade {
     float trailT = 0;              // trail particle accumulator
     Vec3  heading;                 // direction of flight at the last step (direct hit push)
 };
+inline int grenadeWeaponId(const Grenade& g) {
+    if(g.rocket)return W_RPG;
+    if(!g.impact)return -2;
+    return g.sourceWeapon>=0&&g.sourceWeapon<WEAPON_COUNT&&WEAPONS[g.sourceWeapon].kind==2?g.sourceWeapon:6;
+}
+
 
 struct RpgRuntime {
     std::map<int,int> impulseSeen;        // client: rocket id -> RK serial already applied (a duplicate reliable message never pushes twice)
@@ -727,6 +740,7 @@ private:
     bool throwEffectsOnly=false,netOverlay=false;
     std::map<int,int> throwDead,throwRequests;
     std::map<int,float> throwRate;
+    std::map<std::pair<int,int>,float> launcherFireRate; // owner/weapon cadence, independent of hand grenades
     std::map<int,std::pair<Grenade,float>> throwSmoke;
     std::map<int,Enemy> remoteAnimations;
     unsigned remoteGeneration=0;
@@ -1407,7 +1421,7 @@ private:
     void damagePlayer(float dmg, const Vec3& source);
     void killPlayer();
     void addImpact(const Vec3& pos, const Vec3& normal, bool flesh, float dmg = 0.0f, bool head = false);   // dmg/head scale the blood burst (flesh only)
-    void addTracer(const Vec3& a, const Vec3& b, float spread = 0.0f);
+    void addTracer(const Vec3& a, const Vec3& b, float spread = 0.0f,int weapon=-1);
     void addMuzzleFlash(const Vec3& pos, const Vec3& dir);
     // --- fx (game_update.cpp): weapon-specific flash + smoke, casings with floor collision, per-surface impacts, explosion visuals
     void addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon);
@@ -1696,6 +1710,7 @@ private:
     bool meleeStruck = false;
     float scopeFade = 0;     // 0..1 optic overlay fade (lags adsT for a smooth scope-in)
     // ---- weapon overhaul (plan 1.2 / 1.5 / 1.6): recoil pattern, sprint-out delay, quick menu, arsenal thumbnails
+    int presentationShots=0; // actual shots, including launchers; separate from hitscan accuracy
     int   recoilShot = 0;                 // shot index inside the current burst (recoil pattern step)
     float recoilIdleT = 0;                // seconds since the last shot; the pattern restarts after RECOIL_RESET_T
     float sprintOutT = 0, fireBufT = 0;   // sprint-to-fire delay left / buffered semi-auto click
@@ -1911,7 +1926,7 @@ private:
     float lampGain = 1.0f;              // brightness multiplier of lamp point lights
     std::vector<MapPickup> mapPickups;  // initial pickups of the night / indoor maps (deploy() spawns them after resetGame)
     float muzzleLightT = 0;
-    Vec3 muzzleLightPos;
+    Vec3 muzzleLightPos,muzzleLightColor={1.f,.62f,.22f};
     float muzzleLightGain = 1.0f, muzzleLightRadius = 7.0f;   // per-weapon flash light (suppressed = dim, shotgun = big)
 
     Net net;
@@ -1943,6 +1958,7 @@ private:
     bool explodeHurtEnemies = true;           // explode() skips enemies when false (boss rockets)
     float acidTickT = 0.0f;                   // shared acid pool damage tick (reset when the player is in no pool)
     bool explodeHurtPlayer = true;            // explode() skips the player's self damage when false (volatile blast)
+    int explodeWeapon=-1;
     bool explodeIsLauncher = false;           // kill feed label: true only for the M320 detonation (radius test replaced)
     int dbgEnemyType = -1;                    // MW4_ETYPE=n forces the soldier type of every spawn (testing)
     int scoreAtHit = 0;                       // score before the current damageEnemy call (double points awards the difference again)

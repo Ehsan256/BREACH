@@ -98,7 +98,7 @@ void Game::resetGame() {
     waveClear = false;
     hitmarker = 0;
     pointCount = 0;
-    muzzleLightT = 0;
+    muzzleLightT = 0;presentationShots=0;
     fovNow = 80;
     matchWon = false;
     matchOver = false;
@@ -1253,6 +1253,7 @@ void Game::tryFire() {
         return end;
     };
 
+    if(!mounted)presentationShots=std::max(presentationShots,hfx.stats.shotsFired)+1;
     if (!mounted && curWeapon == W_RPG) {
         rpgFire(muzzle, f, ro);           // RPG-7: boosted rocket, rpg_game.cpp
     } else if (def.kind == 2) {
@@ -1262,19 +1263,20 @@ void Game::tryFire() {
         float dist = wh ? tHit : 70.0f;
         float et = 0, mult = 1; int ei = -1;
         if (rayEnemy(ro, f, dist, et, ei, mult)) dist = et;
-        const float speed = 58.0f, grav = 11.0f;
+        const auto launch=weaponLauncherProfile(curWeapon);
+        const float speed = launch.speed, grav = launch.gravity;
         Vec3 target = ro + f * dist;
         Vec3 dirv = normalize(target - muzzle);
         Grenade g;
         g.pos = muzzle;
         g.vel = dirv * speed + Vec3(0.0f, 0.5f * grav * (dist / speed), 0.0f) + player.vel * 0.3f;   // lob so the arc lands on the crosshair
         g.fuse = 4.0f;
-        g.impact = true;
-        g.radius = LAUNCHER_RADIUS;
-        g.dmg = LAUNCHER_DMG * gunDamageMul();      // one blast budget, with wave progression only in wave modes
+        g.impact = true;g.sourceWeapon=curWeapon;
+        g.radius = isArsenalLauncher(curWeapon)?launch.radius:LAUNCHER_RADIUS;
+        g.dmg = (isArsenalLauncher(curWeapon)?launch.damage:LAUNCHER_DMG) * gunDamageMul();      // one blast budget, with wave progression only in wave modes
         g.origin = muzzle;
-        g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
-        g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
+        g.armDist = isArsenalLauncher(curWeapon)?launch.armDistance:LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
+        g.selfDmg = isArsenalLauncher(curWeapon)?launch.selfDamage:LAUNCHER_SELF_BASE * (58.0f / 165.0f);
         throwSubmit(g);
         grenadesList.push_back(g);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
@@ -1306,7 +1308,7 @@ void Game::tryFire() {
         hfx.stats.shotsFired++;         // one per trigger pull (accuracy counts a shotgun blast once)
         for (int i = 0; i < n; i++) {
             Vec3 end = shootRay(randomDir());
-            if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f);     // buckshot: the nine pellet lines stay for two frames
+            if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f,curWeapon);     // buckshot: the nine pellet lines stay for two frames
         }
         // All pellets see the same pre-shot cover on host and client. Breaching
         // a door with the first pellet must not let the host's remaining pellets
@@ -1811,6 +1813,15 @@ bool Game::fxRoom(int margin) const {
 }
 
 void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
+    muzzleLightColor={1.f,.62f,.22f};
+    if(weapon==W_ARSENAL_SP_04) {
+        for(int i=0;i<(gfxQuality>0?2:1);i++){
+            Particle pulse=fxP(pos+dir*(.04f+i*.035f),dir*.6f,{.16f,.66f,1.f},.055f,.09f+i*.045f,.16f+i*.05f,.8f,1,i?6:0);
+            pulse.rot=fxRnd01()*6.28f;fx.ps.push_back(pulse);
+        }
+        muzzleLightT=.055f;muzzleLightGain=.80f;muzzleLightRadius=5.f;muzzleLightPos=pos+dir*.10f;muzzleLightColor={.16f,.66f,1.f};return;
+    }
+
     const bool enemy = weapon < 0;
     const bool supp = weapon == 7 || weapon == W_SPECTRE;                  // MP7 is the suppressed gun: dim flash, no cross
     float big = 1.0f;
@@ -1903,7 +1914,7 @@ void Game::spawnCasing(const Vec3& pos, const Vec3& vel, int weapon) {
     casings.push_back(c);
 }
 
-void Game::addTracer(const Vec3& a, const Vec3& b, float spread) {
+void Game::addTracer(const Vec3& a, const Vec3& b, float spread,int weapon) {
     Vec3 d = b - a;
     float len = length(d);
     if (len < 0.1f) return;
@@ -1914,7 +1925,7 @@ void Game::addTracer(const Vec3& a, const Vec3& b, float spread) {
         Particle p;
         p.pos = lerp(a, b, t) + Vec3(rndRange(-spread, spread), rndRange(-spread, spread), rndRange(-spread, spread));
         p.vel = n * rndRange(10.0f, 24.0f);
-        p.color = Vec3(1.0f, rndRange(0.72f, 0.9f), 0.48f);
+        p.color = weapon==W_ARSENAL_SP_04?Vec3(.16f,.66f,1.f):Vec3(1.0f, rndRange(0.72f, 0.9f), 0.48f);
         p.life = p.maxLife = rndRange(0.035f, 0.075f);
         p.size0 = 0.035f;
         p.size1 = 0.02f;
@@ -2252,13 +2263,13 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     if (pd < 8.0f && state == ST_PLAY) audio.playTinnitus(1.0f + 2.0f * (1.0f - pd / 8.0f));   // ear ringing after a close blast
     { float sk = clampf(1.0f - pd / 32.0f, 0.0f, 1.0f); player.shake = std::min(1.3f, player.shake + sk * (0.45f + 0.75f * sk)); }   // camera shake falls off with distance
 
-    hfx.srcTag = explodeIsLauncher ? "M320" : "FRAG";     // kill feed label
+    hfx.srcTag = explodeIsLauncher ? WEAPON_SHORT[explodeWeapon>=0?explodeWeapon:6] : "FRAG";     // kill feed label
     for (auto& e : enemies) {
         if (!e.alive || !explodeHurtEnemies) continue;     // (boss rockets / acid do not hurt their own side)
         float d = length(e.pos - pos);
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
-            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?6:-2);
+            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:6):-2);
             if (e.alive) e.hurtT = std::max(e.hurtT, 0.5f);          // blast stagger (45% speed)
         }
     }
@@ -2283,7 +2294,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     // Apply actor damage against the intact cover before opening a breach. The
     // replicated visual-only explosion cannot damage the same panel again.
-    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?6:-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
+    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:6):-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
@@ -2294,7 +2305,8 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         const bool killed=e.health<=0;e.alive=!killed;if(killed)e.deathTime=0;
         addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);enemyHitReact(e,dmg,head,hitPos);
         hudFxBulletHit();hudFxHitmarker(head,killed);hudFxHitConfirm(head,killed,experience.armor&&!head);
-        if(!melee&&experience.lastHitShot!=hfx.stats.shotsFired){experience.practiceHits++;experience.lastHitShot=hfx.stats.shotsFired;}
+        const int fireSerial=std::max(presentationShots,hfx.stats.shotsFired);
+        if(!melee&&experience.lastHitShot!=fireSerial){experience.practiceHits++;experience.lastHitShot=fireSerial;}
         return; // Training never awards progression, kill rewards or loot.
     }
     if(e.pvpBotId&&pvpOn()) {
@@ -2446,7 +2458,7 @@ void Game::updateGrenadesStep(float dt) {
         };
         g.fuse -= dt;
         Vec3 prev = g.pos;
-        g.vel.y -= (g.impact ? 11.0f : 15.0f) * dt;
+        g.vel.y -= (g.impact ? weaponLauncherProfile(grenadeWeaponId(g)).gravity : 15.0f) * dt;
         g.pos += g.vel * dt;
 
         if (g.impact) {      // 40mm launcher round: explodes on the first thing it touches (world, enemy, or its fuse)
@@ -2491,9 +2503,9 @@ void Game::updateGrenadesStep(float dt) {
             if (boom || g.fuse <= 0.0f) {
                 if(net.active()||pvpOn()){g.pos=boom?at:g.pos;throwDetonate(g);continue;}
                 g.alive = false;
-                explodeIsLauncher = true;
+                explodeIsLauncher = true;explodeWeapon=grenadeWeaponId(g);
                 explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
-                explodeIsLauncher = false;
+                explodeIsLauncher = false;explodeWeapon=-1;
                 continue;
             }
             if(net.active() && rnd01()>dt*60)continue; // keep LAN trail density independent of physics substeps
@@ -2871,7 +2883,7 @@ void Game::updatePointLights() {
     // transient lights first (muzzle flash, explosions), then the lamps nearest to the camera fill the remaining slots
     if (muzzleLightT > 0) {
         float k = clampf(muzzleLightT / 0.065f, 0.0f, 1.5f) * muzzleLightGain;
-        add(muzzleLightPos, Vec3(1.0f, 0.62f, 0.22f) * (0.95f * k), muzzleLightRadius);
+        add(muzzleLightPos, muzzleLightColor * (0.95f * k), muzzleLightRadius);
     }
     for (auto& l : lightFx) {
         float k = clampf(l.t / l.maxT, 0.0f, 1.0f);

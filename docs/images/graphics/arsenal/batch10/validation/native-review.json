@@ -1,0 +1,33 @@
+{
+  "standard_views": 60,
+  "control_views": 4,
+  "reviewed": true,
+  "verdict": "Five distinct silhouettes across three LODs, with full frame bounds. All 25 FP, 15 world and 20 preview views opened as pose sheets; Javelin/Asterion reloads additionally inspected at full size. Cylinders/cranes remain attached; side modules/drum keep hand contact; no floating accessories or lost idle parts observed. Asterion indicators brighten in preview and remain colored with emission off. Legacy weapon fallback renders. Screenshots are functional visual evidence, not GPU benchmarks.",
+  "reviews": [
+    {
+      "folder": "medium",
+      "review_sha256": "72301daa0e2e8147541faed381adf9a8387822c81b4a948573a2a03912db851b"
+    },
+    {
+      "folder": "world",
+      "review_sha256": "e7f27e6334a06b719e5f4d25e5d2c4adccd193e341390c35ff0dc733c4e45f94"
+    },
+    {
+      "folder": "preview",
+      "review_sha256": "56b2c753c1c8862fa5809952d04103be425cb6a0ac7a4bf886e1bde87ce3685f"
+    },
+    {
+      "folder": "no-emission",
+      "review_sha256": "c7b0122fdd9f0aa49c189ebf6134e69c9d49159745810f6c2868de36c1d77e9b"
+    },
+    {
+      "folder": "preview-no-emission",
+      "review_sha256": "a6650191bb48e06a5b4f321c4e8525f310374ae96f628a631688d5515303c8fc"
+    },
+    {
+      "folder": "legacy-weapon",
+      "review_sha256": "822d3c950234aafe450dde29f2f0e4e4ce73955377883735502b0e798a8fdf02"
+    }
+  ],
+  "remaining": "GPU costs and continuous motion/LOD acceptance remain deferred; other graphics phases are open."
+}

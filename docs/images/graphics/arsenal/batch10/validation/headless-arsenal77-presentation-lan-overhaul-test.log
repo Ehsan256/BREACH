@@ -1,0 +1,109 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 4 MB, peak commit 4 MB
+[lantest] PASS 20 Hz snapshots render continuously at 30 FPS (max step 0.133m)
+[lantest] PASS starved stream extrapolates at most 100ms, then holds
+[lantest] PASS duplicate and out-of-order movement cannot rewind pose
+[lantest] PASS teleport resets interpolation without a streak across the map
+[lantest] PASS 20 Hz snapshots render continuously at 60 FPS (max step 0.075m)
+[lantest] PASS starved stream extrapolates at most 100ms, then holds
+[lantest] PASS duplicate and out-of-order movement cannot rewind pose
+[lantest] PASS teleport resets interpolation without a streak across the map
+[lantest] PASS 20 Hz snapshots render continuously at 144 FPS (max step 0.029m)
+[lantest] PASS starved stream extrapolates at most 100ms, then holds
+[lantest] PASS duplicate and out-of-order movement cannot rewind pose
+[lantest] PASS teleport resets interpolation without a streak across the map
+[lantest] PASS yaw wraps along shortest arc and source time tolerates long uptime
+[lantest] PASS non-finite movement is rejected
+[lantest] PASS jitter/reorder/loss/dup stream stays bounded and converges to a stop
+[shipment] PvpRules check ok (id 7)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: hosting on udp 25939 (coop=1)
+[lantest] PASS bind real UDP host
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: searching for host on udp 25939 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: searching for host on udp 25939 (127.0.0.1)
+net: discovery ping from 127.0.0.1:50239
+net: discovery ping from 127.0.0.1:50240
+net: host found, handshaking
+net: host found, handshaking
+net: player 2 (LAN_ONE) joined team 1 from port 50239
+net: player 3 (LAN_TWO) joined team 1 from port 50240
+net: joined as id 2 team 1
+net: joined as id 3 team 1
+[lantest] PASS two clients join and receive current throwable epoch
+[lantest] PASS actual client-to-host-to-client motion advances between incoming poses
+[lantest] PASS remote stop converges without modifying local position
+[lantest] PASS specialty launcher: host authenticates the weapon and derives bounded blast and velocity rules
+[lantest] PASS specialty launcher: authenticated snapshots retain the firing identity on other clients
+[lantest] PASS specialty launcher: host authenticates the weapon and derives bounded blast and velocity rules
+[lantest] PASS specialty launcher: authenticated snapshots retain the firing identity on other clients
+[lantest] PASS specialty launcher: weapon mismatch is rejected and refunds the original launcher after switching
+[lantest] PASS specialty launcher: real firing publishes its pose to UDP observers without entering hitscan accuracy
+[lantest] PASS host grenade exists once on both clients before detonation
+[lantest] PASS host frag detonates once everywhere, self damage on / co-op friendly damage off
+[lantest] FAIL client request creates one host entity and reconciles predicted visual
+[lantest] FAIL client frag damage occurs only after host detonation
+[lantest] PASS host grenade exists once on both clients before detonation
+[lantest] PASS host frag detonates once everywhere, self damage on / co-op friendly damage off
+[lantest] PASS client request creates one host entity and reconciles predicted visual
+[lantest] PASS client frag damage occurs only after host detonation
+[lantest] PASS host grenade exists once on both clients before detonation
+[lantest] PASS host frag detonates once everywhere, self damage on / co-op friendly damage off
+[lantest] PASS client request creates one host entity and reconciles predicted visual
+[lantest] PASS client frag damage occurs only after host detonation
+[lantest] PASS new Extraction remote slots receive join protection before isolated blast setup clears it
+[lantest] PASS host grenade exists once on both clients before detonation
+[lantest] PASS host frag detonates once everywhere, self damage on / co-op friendly damage off
+[lantest] PASS client request creates one host entity and reconciles predicted visual
+[lantest] isolated Extraction client blast health=100.000/83.468/100.000 host slot shields=0.000/0.000/0.000
+[lantest] PASS client frag damage occurs only after host detonation
+[lantest] PASS client flash affects host and teammate despite friendly-fire protection
+[lantest] PASS looking away reduces flash exposure
+[lantest] PASS solid cover blocks flash for every peer
+[lantest] PASS solid cover blocks blast damage
+[lantest] PASS paused clients still receive flash exposure
+[lantest] PASS simultaneous throws survive 25% loss/dup with exactly one detonation each
+[lantest] PASS loss cannot create a phantom grenade or duplicate smoke volume
+net: player 3 (LAN_TWO) left
+[lantest] PASS departed peer is removed from host roster
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: searching for host on udp 25939 (127.0.0.1)
+net: discovery ping from 127.0.0.1:53687
+net: host found, handshaking
+net: player 4 (LAN_REJOIN) joined team 0 from port 53687
+net: joined as id 4 team 0
+[lantest] PASS late join/rejoin receives active smoke with elapsed lifetime
+[lantest] isolated soldier blast health=68.006/87.203/87.203
+[lantest] PASS soldier grenade uses shared lifecycle and damages all participants
+[lantest] PASS launcher inside arming distance replicates a dud without damage
+[lantest] PASS new match epoch clears old projectiles and flash/smoke state
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: hosting on udp 25939 (coop=0)
+[lantest] PASS start real PvP lobby
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: searching for host on udp 25939 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25939)
+net: searching for host on udp 25939 (127.0.0.1)
+net: discovery ping from 127.0.0.1:53688
+net: discovery ping from 127.0.0.1:53689
+net: host found, handshaking
+net: host found, handshaking
+net: player 2 (PVP_ONE) joined team 1 from port 53688
+net: player 3 (PVP_TWO) joined team 1 from port 53689
+net: joined as id 2 team 1
+net: joined as id 3 team 1
+[lantest] PASS fresh PvP blast fixture has no campaign damage owner or stale health
+[lantest] isolated TDM before blast hp=100.000/100.000/100.000 teams=0/1/0 alive=1/1/1 managed=0 hook=0 shields=0.000/0.000/0.000
+[lantest] isolated TDM after blast hp=59.115/59.100/100.000
+[lantest] PASS TDM blast hurts opposing player and self, protects teammate
+[lantest] PASS FFA client grenade hurts host and other client regardless of team
+[lantest] PASS reliable damage is not applied twice after acknowledgement
+[lantest] PASS armed client launcher hits a remote player capsule and applies blast
+[lantest] PASS one host blast resolves AI and player damage together
+[lantest] PASS blast-damaged AI health reaches the observing client
+[lantest] PASS out-of-range request rejected, pending visual removed and ammo refunded
+[lantest] PASS foreign endpoint cannot inject damage, movement, or bot snapshot ticks
+net: player 2 (PVP_ONE) left
+[lantest] PASS in-flight grenade survives thrower disconnect and still resolves on host
+[lantest] end: 63 pass, 2 fail
+[mem] exit: working set 16 MB, peak working set 16 MB, commit 7 MB, peak commit 8 MB

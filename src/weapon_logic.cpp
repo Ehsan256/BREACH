@@ -8,6 +8,8 @@
 SoundId weaponFireSound(int w) {
     if(w<0||w>=WEAPON_COUNT)return SND_RIFLE;
     if(w==4)return SND_KNIFE;
+    if(isArsenalLauncher(w))return SND_LAUNCHER;
+    if(w==W_ARSENAL_SP_04)return SND_ENERGY;
     if(w==1||w==9||w==W_M1911||w==W_P38||w==W_MARSHAL||isArsenalPistol(w)||isArsenalRevolver(w))return SND_PISTOL;
     if(WEAPONS[w].pellets>1)return SND_SHOTGUN;
     if(w==7||w==W_THOMPSON||w==W_MP40||w==W_KESTREL||isArsenalSmg(w))return SND_SMG;
@@ -152,6 +154,8 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
+    if(wi==W_ARSENAL_SP_01)return PROF_M320;
+    if(wi==W_ARSENAL_SP_02)return PROF_LMG_BOX;
     if(isArsenalRevolver(wi))return PROF_REVOLVER;
     if(isArsenalPistol(wi))return wi==W_ARSENAL_HG_03?PROF_DEAGLE:PROF_G22;
     if(isArsenalLmg(wi))return PROF_LMG_BOX;
@@ -274,6 +278,7 @@ void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) 
 }
 
 float sprintFireDelay(int weaponIdx) {
+    if(isArsenalHeavy(weaponIdx)){const float delay[]={.30f,.28f,.23f,.19f};return delay[weaponIdx-W_ARSENAL_SP_01];}
     if(isArsenalRevolver(weaponIdx))return weaponIdx==W_ARSENAL_RV_03?.15f:.10f;
     if(isArsenalPistol(weaponIdx)){const float delay[]={.08f,.07f,.11f,.08f,.09f,.08f};return delay[weaponIdx-W_ARSENAL_HG_01];}
     if(isArsenalPrecision(weaponIdx)){const float delay[]={.25f,.28f,.26f,.20f,.18f,.36f};return delay[weaponIdx-W_ARSENAL_SR_01];}
@@ -297,6 +302,7 @@ float sprintFireDelay(int weaponIdx) {
 }
 
 int weaponStockOptic(int w) {
+    if(isArsenalHeavy(w))return OPT_REDDOT;
     if(isArsenalRevolver(w))return OPT_IRON;
     if(isArsenalPistol(w))return w-PRE_ARSENAL_WEAPON_COUNT+1==42?OPT_REDDOT:OPT_IRON;
     if(isArsenalPrecision(w))return OPT_SCOPE;
@@ -306,6 +312,7 @@ int weaponStockOptic(int w) {
 }
 
 int weaponOpticMask(int w) {
+    if(isArsenalHeavy(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT)|(1<<OPT_ACOG);
     if(isArsenalRevolver(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT);
     if(isArsenalPistol(w))return (1<<OPT_IRON)|(1<<OPT_REDDOT);
     if(isArsenalPrecision(w))return (1<<OPT_IRON)|(1<<OPT_ACOG)|(1<<OPT_SCOPE);
@@ -335,7 +342,7 @@ int weaponNextOptic(int w, int cur) {
     return weaponStockOptic(w);
 }
 
-bool weaponCanSuppress(int w) { if(isArsenalRevolver(w))return false; if(isArsenalPistol(w))return w==W_ARSENAL_HG_01||w-PRE_ARSENAL_WEAPON_COUNT+1==42;return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
+bool weaponCanSuppress(int w) { if(isArsenalHeavy(w))return false; if(isArsenalRevolver(w))return false; if(isArsenalPistol(w))return w==W_ARSENAL_HG_01||w-PRE_ARSENAL_WEAPON_COUNT+1==42;return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
 bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04||w==W_ARSENAL_SR_05||w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)) || w == 0 || w == 7 || w == 8 || w == 5; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
@@ -401,6 +408,7 @@ float weaponBloomDecay(int w)   { return bloomRow(w).decay * D2R; }
 float bloomAfterShot(int w, float b) { return std::min(weaponBloomMax(w), std::max(0.0f, b) + weaponBloomPerShot(w)); }
 float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBloomDecay(w) * std::max(0.0f, dt)); }
 float weaponAdsSettleTime(int w) {
+    if(isArsenalHeavy(w)){const float delay[]={.38f,.42f,.34f,.29f};return delay[w-W_ARSENAL_SP_01];}
     if(isArsenalRevolver(w))return w==W_ARSENAL_RV_03?.29f:w==W_ARSENAL_RV_02?.20f:.24f;
     if(isArsenalPistol(w)){const float delay[]={.18f,.15f,.22f,.18f,.18f,.20f};return delay[w-W_ARSENAL_HG_01];}
     if(isArsenalPrecision(w)){const float delay[]={.29f,.31f,.30f,.24f,.23f,.38f};return delay[w-W_ARSENAL_SR_01];}
@@ -534,6 +542,9 @@ float meleeLungeDist(float dist, float gap, float maxLunge) {
 }
 
 EjectProfile weaponEjectProfile(int w) {
+    if(w==W_ARSENAL_SP_04)return {EJ_NONE,0,0,0,0};
+    if(w==W_ARSENAL_SP_01)return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
+    if(w==W_ARSENAL_SP_03)return {EJ_ON_FIRE,2.f,1.f,.1f,5.f};
     if(isArsenalRevolver(w))return {EJ_ON_OPEN,-.7f,-.3f,-.5f,5.f};
     if(isArsenalPistol(w))return {EJ_ON_FIRE,2.4f,2.f,.1f,14.f};
     if(isArsenalBoltAction(w))return {EJ_ON_CYCLE,2.3f,2.4f,-.2f,10.f};
@@ -570,4 +581,10 @@ EjectProfile weaponEjectProfile(int w) {
 int shellInHandPhase(float c) {
     if (c < 0.0f || c >= 1.0f) return 0;
     return c >= 0.5f ? 1 : 0;       // first half: the hand travels to the pouch (empty), second half: the shell rides to the port
+}
+
+LauncherProfile weaponLauncherProfile(int w) {
+    if(w==W_ARSENAL_SP_01)return {72.f,6.f,8.f,WEAPONS[w].damage,65.f,4.f};
+    if(w==W_ARSENAL_SP_03)return {48.f,11.f,5.2f,WEAPONS[w].damage,38.f,3.f};
+    return {58.f,11.f,7.2f,504.f,150.f*(58.f/165.f),3.f};
 }

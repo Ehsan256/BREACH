@@ -283,10 +283,15 @@ int runArmoryTests() {
             compatible(w,MAGAZINE,EXTENDED_MAG)==(w!=W_ARSENAL_HG_04);
         check(pistols,"six pistols use compact optics and their authored muzzle and magazine zones");
         bool revolvers=true;
-        for(int w=W_ARSENAL_RV_01;w<=W_ARSENAL_RV_03;w++)revolvers&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==OPT_IRON&&
+        for(int w=W_ARSENAL_RV_01;w<=W_ARSENAL_RV_04;w++)revolvers&=weaponMeta(w)->category==PISTOL&&weaponStockOptic(w)==OPT_IRON&&
             compatible(w,OPTIC,RED_DOT)&&!compatible(w,OPTIC,ACOG)&&!compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MUZZLE,COMPENSATOR)&&
             !compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!compatible(w,BARREL,LONG_BARREL)&&!weaponCanGrip(w);
         check(revolvers,"revolvers preserve their fixed cylinders, open sights and compact optic adapters");
+        bool heavy=true;
+        for(int w=W_ARSENAL_SP_01;w<=W_ARSENAL_SP_04;w++)heavy&=weaponStockOptic(w)==OPT_REDDOT&&compatible(w,OPTIC,ACOG)&&
+            !compatible(w,MUZZLE,SUPPRESSOR)&&!compatible(w,MAGAZINE,EXTENDED_MAG)&&!compatible(w,MAGAZINE,QUICK_MAG)&&!compatible(w,BARREL,LONG_BARREL)&&!weaponCanGrip(w);
+        check(heavy&&weaponMeta(W_ARSENAL_SP_01)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_03)->category==LAUNCHER&&weaponMeta(W_ARSENAL_SP_02)->category==LMG&&weaponMeta(W_ARSENAL_SP_04)->category==ASSAULT_RIFLE,
+              "specialty weapons retain their class, fixed feed modules and authored optic bridges");
     }
     logLine("[armorytest] %d passed, %d failed", passed, failed);
     return failed;

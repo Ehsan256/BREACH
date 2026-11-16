@@ -248,13 +248,14 @@ void Game::updatePvpBots(float dt) {
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
                 if(def.kind==2){
-                    Grenade round;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
+                    Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
                     round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
+                    if(isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
                     if(pvpEvolutionOn()&&net.active())throwSubmit(round);
                     grenadesList.push_back(round);
-                }else addTracer(from,to);
+                }else addTracer(from,to,0,wi);
                 SoundId sound=weaponFireSound(wi);
                 audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}

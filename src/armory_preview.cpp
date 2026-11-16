@@ -157,7 +157,7 @@ void corners(ArmoryBounds& b,const ArmoryBounds& source,const Mat4& m) {
 void buildGlass(ArmoryGeometry& g,int w,int lod=0) {
     if(g.glassBuilt||!isArsenalWeapon(w))return;
     MeshBuilder body,magazine;
-    for(const auto& p:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(p.material==ARS_GLASS) {
+    for(const auto& p:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(p.material==ARS_GLASS&&p.name!="Indicators") {
         if(p.name=="Magazine_Window")appendArsenalPart(magazine,p,false);else appendArsenalPart(body,p);
     }
     if(!body.indices.empty())g.glass=body.build();if(!magazine.indices.empty())g.magazineGlass=magazine.build();g.glassBuilt=true;
@@ -179,7 +179,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
         g.body[k]=parts[0].build();g.stock[k]=parts[1].build();g.barrel[k]=parts[2].build();g.optic[k]=parts[3].build();
         addBounds(g.bounds,base[k]);
     }
-    MeshBuilder mag,action,movingOptic,crane;
+    MeshBuilder mag,action,movingOptic,crane,indicators;
     if(isArsenalWeapon(w)){buildArsenalMagazine(mag,w,lod);buildArsenalAction(action,w,lod);buildArsenalCrane(crane,w,lod);}
     else {buildViewMagazine(mag,w);buildViewMag(action,w);}
     if(isArsenalPistol(w)) {
@@ -190,6 +190,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
         action=std::move(core);g.actionOptic=movingOptic.build();
     }
     if(isArsenalRevolver(w)){MeshBuilder loader;buildArsenalLoader(loader,w);g.loader=loader.build();g.crane=crane.build();}
+    if(w==W_ARSENAL_SP_04){for(const auto& part:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(part.name=="Indicators")appendArsenalPart(indicators,part);g.indicators=indicators.build();addBounds(g.bounds,indicators);}
     if(lod>0)g.magazineFull=mag.build();
     if(lod>0||isArsenalPistol(w))g.actionFull=action.build();
     addBounds(g.magazine,mag);
@@ -248,6 +249,7 @@ void buildAccessories(ArmoryPreview& p) {
     p.accessoriesBuilt=true;
 }
 void material(Shader& shader,const GunMaterial& m,GLuint albedo,bool scene) {
+    shader.set1f("uEmissive",0);
     shader.set1i("uUseTex",1);shader.set1i("uUseNormal",m.normal?1:0);shader.set3f("uBaseColor",{1,1,1});
     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,albedo?albedo:m.albedo);
     glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,m.normal);
@@ -274,7 +276,7 @@ void ArmoryPreview::destroy() {
     arsenalWorldShader.destroy();arsenalWorldContext=nullptr;arsenalWorldFrame=-1;arsenalWorldAttempted=false;
     if(fbo)glDeleteFramebuffers(1,&fbo);if(color)glDeleteTextures(1,&color);if(depth)glDeleteTextures(1,&depth);
     fbo=color=depth=0;width=height=0;valid=false;
-    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.actionOptic.destroy();g.magazineFull.destroy();g.actionFull.destroy();g.loader.destroy();g.crane.destroy();g.glass.destroy();g.magazineGlass.destroy();g=ArmoryGeometry();};
+    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.actionOptic.destroy();g.magazineFull.destroy();g.actionFull.destroy();g.loader.destroy();g.crane.destroy();g.indicators.destroy();g.glass.destroy();g.magazineGlass.destroy();g=ArmoryGeometry();};
     for(auto& g:geometry)release(g);
     for(auto& item:arsenalLods)release(item.second);arsenalLods.clear();
     barrelSleeve.destroy();compensator.destroy();cheekRest.destroy();for(auto& c:charms)c.destroy();accessoriesBuilt=false;
@@ -355,7 +357,7 @@ struct ArmoryPreviewAccess {
                 worldGlass.push_back({glass,transform,length2(Vec3(transform.m[12],transform.m[13],transform.m[14])-game.sceneFrame.camPos)});
             }
         }
-        bool reshaped=lod>0||isArsenalHandgun(w)||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
+        bool reshaped=lod>0||isArsenalHandgun(w)||w==W_ARSENAL_SP_04||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
         if(reshaped)buildGeometry(geo,w,lod);
         if(barrelScale(c)!=1||c.charm>=0||c.attachments[armory::MUZZLE]==armory::COMPENSATOR||c.attachments[armory::STOCK]==armory::STABLE_STOCK)buildAccessories(preview);
         const auto sockets=armoryWeaponSockets(w);
@@ -386,6 +388,10 @@ struct ArmoryPreviewAccess {
         } else if(w==W_BASTION)draw(game.vmBastionCover,model);
         else if(slot==5&&isArsenalRevolver(w))draw(geo.loader,model);
         else if(slot==6&&isArsenalRevolver(w))draw(geo.crane,model);
+        else if(slot==6&&w==W_ARSENAL_SP_04&&!depth) {
+            static const bool noEmission=getenv("MW4_NOARSENALEMISSION")!=nullptr;
+            shader.set1f("uEmissive",noEmission?0.f:3.f);draw(geo.indicators,model);shader.set1f("uEmissive",0);
+        }
         if(slot==4&&w==2) {
             // Gatling accessories belong to the rotating barrel cluster, not its central axle.
             applyMaterial(accessoryMaterial,0);
@@ -483,6 +489,7 @@ struct ArmoryPreviewAccess {
         if(c.weapon==W_BASTION)draw(game,shader,view*pose.cover,c,5,false);
         if(pose.drawLoader)draw(game,shader,view*pose.loader,c,5,false);
         if(isArsenalRevolver(c.weapon))draw(game,shader,view*pose.crane,c,6,false);
+        if(c.weapon==W_ARSENAL_SP_04)draw(game,shader,view*pose.gun,c,6,false);
         glass(game,shader,view*pose.gun,c,false);
         if(pose.drawMagazine)glass(game,shader,view*pose.magazine,c,true);
         p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=true;++p.renders;

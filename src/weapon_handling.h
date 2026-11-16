@@ -69,7 +69,7 @@ struct WeaponHandlingRuntime {
     bool holster=false;
     int holsterWeapon=-1;
     float holsterAge=0;
-    Mat4 holsterGun,holsterMagazine,holsterAction;
+    Mat4 holsterGun,holsterMagazine,holsterAction,holsterCrane;
     HandlingHand holsterHands[2];
     bool holsterMag=false;
 };

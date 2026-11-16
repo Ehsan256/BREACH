@@ -16,6 +16,7 @@ uniform float uFlashIntensity;
 uniform float uLightScale;
 uniform int uTonemap;
 uniform int uGlass;
+uniform float uEmissive;
 uniform vec3 uGlassCam;
 uniform int uPhysicalMaterial;
 uniform int uCamoAlbedo;
@@ -46,6 +47,11 @@ vec3 acesTM(vec3 x){
 }
 
 void main(){
+    if(uEmissive>0.0){
+        vec3 glow=uBaseColor*vColor*uEmissive;
+        if(uTonemap==1)glow=pow(acesTM(glow),vec3(.4545));
+        frag=vec4(glow,1.0);return;
+    }
     if(uGlass == 1){
         float facing = abs(dot(normalize(vNormal), normalize(uGlassCam-vWorld)));
         float edge = pow(1.0 - facing, 4.0);

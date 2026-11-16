@@ -357,6 +357,12 @@ int runProgTests() {
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
         Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
         if(WEAPON_COUNT>37) {
+            auto versionTwelve=current;versionTwelve.replace(0,versionTwelve.find('\n')+1,"BREACHPROF 12\n");
+            auto atTwelve=versionTwelve.find("roster ");versionTwelve.replace(atTwelve,versionTwelve.find('\n',atTwelve)-atTwelve,"roster 72");
+            Profile batchTen;bool keptTwelve=parse(seal(versionTwelve),batchTen)&&batchTen.wxp[0]==1234;
+            for(int w=0;w<72;w++)keptTwelve&=batchTen.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=72;w<WEAPON_COUNT;w++)keptTwelve&=batchTen.inventory.weapons[w];
+            chk(keptTwelve,"version 12 migration preserves prior ownership and grants the final five additions");
             auto versionEleven=current;versionEleven.replace(0,versionEleven.find('\n')+1,"BREACHPROF 11\n");
             auto atEleven=versionEleven.find("roster ");versionEleven.replace(atEleven,versionEleven.find('\n',atEleven)-atEleven,"roster 67");
             Profile batchNine;bool keptEleven=parse(seal(versionEleven),batchNine)&&batchNine.wxp[0]==1234;
@@ -410,7 +416,7 @@ int runProgTests() {
             chk(ok,"version 4 migration preserves the first rifle batch's explicit ownership and grants only newer IDs");
             auto wrongRoster=older;at=wrongRoster.find("roster 32");wrongRoster.replace(at,9,"roster "+std::to_string(WEAPON_COUNT));
             Profile rejected;chk(!parse(seal(wrongRoster),rejected),"an older profile schema cannot claim a roster that needs missing high ownership words");
-            for(int slot:{32,64})if(slot<WEAPON_COUNT) {
+            for(int slot:{32,64,WEAPON_COUNT-1})if(slot<WEAPON_COUNT) {
                 Profile high;high.inventory.weapons.fill(false);high.inventory.weapons[slot]=true;high.wxp[slot]=8765;
                 Profile back;bool highOk=parse(serialize(high),back)&&back.inventory.weapons[slot]&&back.wxp[slot]==8765;
                 for(int w=0;w<WEAPON_COUNT;w++)if(w!=slot)highOk&=!back.inventory.weapons[w];

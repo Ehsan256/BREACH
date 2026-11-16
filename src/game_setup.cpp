@@ -787,7 +787,7 @@ void Game::saveScreenshot(const char* path) {
     }
     fclose(f);
     logLine("Screenshot saved: %s (%dx%d)", path, w, h);
-    logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,hfx.stats.shotsFired,WEAPONS[curWeapon].name);
+    logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,std::max(presentationShots,hfx.stats.shotsFired),WEAPONS[curWeapon].name);
     if(getenv("MW4_RELOADT")) {
         const auto& state=weapons[curWeapon];
         logLine("[weapon-capture] reload=%d frozen=%d phase=%d fraction=%.5f",state.reloading?1:0,state.rl.dbgFrozen?1:0,state.rl.phase,state.rl.total>0?state.rl.t/state.rl.total:0);
