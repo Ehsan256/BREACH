@@ -42,6 +42,9 @@ void LevelKit::finish(Mesh* out) {
         const auto vertices=proxy.vertices.size(),indices=proxy.indices.size();
         proxy.vertices.insert(proxy.vertices.end(),naturePhysics.vertices.begin(),naturePhysics.vertices.end());
         for(auto index:naturePhysics.indices)proxy.indices.push_back(static_cast<uint32_t>(vertices)+index);
+        auto staticBase=static_cast<uint32_t>(proxy.vertices.size());
+        proxy.vertices.insert(proxy.vertices.end(),retainedStaticPhysics.vertices.begin(),retainedStaticPhysics.vertices.end());
+        for(auto index:retainedStaticPhysics.indices)proxy.indices.push_back(staticBase+index);
         try {g_buildBallisticHook(mb,MAT_COUNT);}
         catch(...) {proxy.vertices.resize(vertices);proxy.indices.resize(indices);throw;}
         proxy.vertices.resize(vertices);proxy.indices.resize(indices);

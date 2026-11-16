@@ -1,5 +1,6 @@
 #include "game.h"
 #include "classic_dust2.h"
+#include "terrain.h"
 
 #include <cmath>
 #include <cstring>
@@ -186,7 +187,10 @@ bool Game::rayWorldBrute(const Vec3& ro, const Vec3& rd, float maxT, float& tHit
             best = t; hit = true; normal = n;
         }
     }
-    if (rd.y < -0.00001f) {
+    if(terrainEnabledForMap(mapIndex)) {
+        float groundT;Vec3 groundNormal;
+        if(terrainRayForMap(mapIndex,ro,rd,best,groundT,groundNormal,.01f)&&groundT<best){best=groundT;normal=groundNormal;hit=true;}
+    } else if (rd.y < -0.00001f) {
         float tg = (0.01f - ro.y) / rd.y;
         if (tg > 0.001f && tg < best) {
             best = tg;
@@ -281,7 +285,10 @@ bool Game::rayWorldGrid(const Vec3& ro, const Vec3& rd, float maxT, float& tHit,
         for (int i = 0; i < (int)(colliders.size() + ramps.size()); i++) testItem(i);
     }
 
-    if (rd.y < -0.00001f) {
+    if(terrainEnabledForMap(mapIndex)) {
+        float groundT;Vec3 groundNormal;
+        if(terrainRayForMap(mapIndex,ro,rd,best,groundT,groundNormal,.01f)&&groundT<best){best=groundT;normal=groundNormal;hit=true;}
+    } else if (rd.y < -0.00001f) {
         float tg = (0.01f - ro.y) / rd.y;
         if (tg > 0.001f && tg < best) {
             best = tg;
@@ -304,6 +311,8 @@ bool Game::rayWorld(const Vec3& ro, const Vec3& rd, float maxT, float& tHit, Vec
 bool Game::rayBallistic(const Vec3& ro,const Vec3& rd,float maxT,float& tHit,Vec3& normal) const {
     if(!ballisticWorld.ready())return rayWorld(ro,rd,maxT,tHit,normal);
     float nearest=maxT;bool hit=ballisticWorld.ray(ro,rd,maxT,nearest,normal);
+    float groundT;Vec3 groundNormal;
+    if(terrainRayForMap(mapIndex,ro,rd,nearest,groundT,groundNormal)&&groundT<nearest){nearest=groundT;normal=groundNormal;hit=true;}
     float partDistance=nearest;int part=structureRay(ro,rd,nearest,partDistance);
     if(part>=0){nearest=partDistance;const auto& d=palaceStructureLayout()[part];normal=enteringNormal({d.center-d.size*.5f,d.center+d.size*.5f},ro,rd,nearest);hit=true;}
     if(trainEnvironmentRay(ro,rd,nearest,nearest,normal))hit=true;
@@ -534,6 +543,7 @@ void Game::moveCircle(Vec3& pos, float radius, const Vec3& deltaIn, float height
         float d = axis == 0 ? delta.x : delta.z;
         float oldCoord = coord;
         coord += d;
+        if(terrainWalkBlocked(mapIndex,pos.x,pos.z,pos.y,radius,stepH)){coord=oldCoord;continue;}
         for (int k = 0; k < n; k++) {
             int id = ids[k];
             float mnx, mxx, mnz, mxz, top, bottom, sh = stepH;
@@ -586,6 +596,7 @@ float Game::groundHeightAt(float x, float z, float radius, float currentY, float
     if(dust2Active())return dust2Ground(x,z,currentY,stepH);
     float limit = currentY + stepH;
     float best = trav.waters.empty() ? 0.0f : trav.sunkenFloorAt(x, z);   // ground plane (sunk to the sea bed under deep water volumes)
+    if(terrainEnabledForMap(mapIndex))best=terrainSupportHeight(mapIndex,x,z,radius);
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
     const int nb = colGrid.nBoxes;
@@ -750,6 +761,7 @@ int Game::stepSoundAt(const Vec3& feet) const {
 bool Game::circleBlocked(float x, float z, float y, float radius, float height, float stepH) const {
     if(coopBuildBlocked({x,y,z},radius,height,stepH))return true;
     if(dust2Active())return dust2Blocked(x,z,y,height,stepH);
+    if(terrainWalkBlocked(mapIndex,x,z,y,radius,stepH))return true;
     int ids[GATHER_CAP];
     int n = gatherItems(colGrid, x - radius, x + radius, z - radius, z + radius, ids, GATHER_CAP);
     const int nb = colGrid.nBoxes;

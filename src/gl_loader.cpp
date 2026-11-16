@@ -53,6 +53,8 @@ PFNGLUNIFORMBLOCKBINDINGPROC glUniformBlockBinding = nullptr;
 PFNGLBINDBUFFERBASEPROC glBindBufferBase = nullptr;
 PFNGLBINDBUFFERRANGEPROC glBindBufferRange = nullptr;
 PFNGLCOMPRESSEDTEXIMAGE2DPROC glCompressedTexImage2D = nullptr;
+PFNGLCOMPRESSEDTEXIMAGE3DPROC glCompressedTexImage3D = nullptr;
+PFNGLTEXIMAGE3DPROC glTexImage3D = nullptr;
 PFNGLTEXSTORAGE2DPROC glTexStorage2D = nullptr;
 PFNGLBLITFRAMEBUFFERPROC glBlitFramebuffer = nullptr;
 PFNGLDRAWBUFFERSPROC glDrawBuffers = nullptr;
@@ -90,6 +92,7 @@ bool glLoadFunctions() {
     LOAD_OPTIONAL(glGetUniformBlockIndex); LOAD_OPTIONAL(glUniformBlockBinding);
     LOAD_OPTIONAL(glBindBufferBase); LOAD_OPTIONAL(glBindBufferRange);
     LOAD_OPTIONAL(glCompressedTexImage2D); LOAD_OPTIONAL(glTexStorage2D);
+    LOAD_OPTIONAL(glCompressedTexImage3D); LOAD_OPTIONAL(glTexImage3D);
     LOAD_OPTIONAL(glBlitFramebuffer); LOAD_OPTIONAL(glDrawBuffers);
     LOAD_OPTIONAL(glFramebufferTexture); LOAD_OPTIONAL(glFramebufferTextureLayer);
     LOAD_OPTIONAL(glGetStringi); LOAD_OPTIONAL(glMapBufferRange);
@@ -134,6 +137,7 @@ void glLogEnvironment() {
             (glGetUniformBlockIndex && glUniformBlockBinding && glBindBufferBase && glBindBufferRange) ? 1 : 0, glCompressedTexImage2D ? 1 : 0,
             (texStorage && glTexStorage2D) ? 1 : 0, glBlitFramebuffer ? 1 : 0, glDrawBuffers ? 1 : 0,
             (glFramebufferTexture && glFramebufferTextureLayer) ? 1 : 0, glGetStringi ? 1 : 0, glMapBufferRange ? 1 : 0);
+    logLine("[gfx] material arrays: image3d=%d compressed3d=%d",glTexImage3D?1:0,glCompressedTexImage3D?1:0);
     if (memNvx) {
         GLint totalKb = 0, freeKb = 0;
         glGetIntegerv(GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX, &totalKb);

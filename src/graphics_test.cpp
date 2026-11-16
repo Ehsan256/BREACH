@@ -76,5 +76,7 @@ int runGraphicsTests() {
     } catch(const std::exception& error){logLine("[graphicstest] FAIL shader assembly: %s",error.what());failed++;}
     logLine("[graphicstest] done: %d passed, %d failed",passed,failed);
     extern int runEnvironmentProbeTests();
-    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests();
+    extern int runTerrainTests();
+    extern int runMaterialArrayTests();
+    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests()+runTerrainTests()+runMaterialArrayTests();
 }

@@ -26,13 +26,18 @@ const Definition definitions[]={
     {"grass_bermuda_01_small_c","grass_bermuda_01",VEG_GRASS},
     {"grass_medium_01_tall_a_LOD0","grass_medium_01",VEG_TALL_GRASS},
     {"grass_medium_01_tall_b_LOD0","grass_medium_01",VEG_TALL_GRASS},
-    {"desert_palm_1","palm_v3",VEG_PALM},{"desert_palm_2","palm_v3",VEG_PALM}
+    {"desert_palm_1","palm_v3",VEG_PALM},{"desert_palm_2","palm_v3",VEG_PALM},
+    {"fractured_rock_01","pbr:rock",VEG_ROCK},{"fractured_rock_02","pbr:rock",VEG_ROCK},
+    {"fractured_rock_03","pbr:rock",VEG_ROCK},{"fractured_rock_04","pbr:rock",VEG_ROCK},
+    {"fractured_rock_05","pbr:rock",VEG_ROCK},{"fractured_rock_06","pbr:rock",VEG_ROCK},
+    {"fractured_rock_07","pbr:rock",VEG_ROCK},{"fractured_rock_08","pbr:rock",VEG_ROCK},
+    {"plateau_cliff_01","pbr:sandstone",VEG_CLIFF}
 };
 struct Placement {int model=0;Vec3 base,size,tint;float yaw=0,lean=0;unsigned seed=0;};
 struct Cell {Vec3 low={1e9f,1e9f,1e9f},high={-1e9f,-1e9f,-1e9f};std::vector<size_t> placements;};
-struct PartGpu {Mesh mesh;unsigned flags=0;std::string material;};
+struct PartGpu {Mesh mesh;unsigned flags=0;std::string material;Vec3 baseFactor={1,1,1};};
 struct LodGpu {std::vector<PartGpu> parts;};
-struct ModelGpu {Vec3 span;std::vector<LodGpu> lods;void destroy(){for(auto& lod:lods)for(auto& part:lod.parts)part.mesh.destroy();lods.clear();}};
+struct ModelGpu {Vec3 low,span;std::vector<LodGpu> lods;void destroy(){for(auto& lod:lods)for(auto& part:lod.parts)part.mesh.destroy();lods.clear();}};
 std::vector<Placement> placements;
 std::vector<Cell> cells;
 std::map<int,ModelGpu> models;
@@ -40,13 +45,18 @@ std::map<std::string,MatMaps> atlases;
 std::map<std::pair<int,int>,InstanceBatch> batches;
 MeshBuilder physicsProxy;
 Mesh fallbackMesh;
-Shader colorShader,shadowShader;
+Shader colorShader,colorLitShader,rockShader,rockLitShader,shadowShader;
 bool active=false,failed=false,dirty=true;
 int preparedQuality=-1;
 
 bool grass(int id){return definitions[id].kind==VEG_GRASS||definitions[id].kind==VEG_TALL_GRASS;}
+bool rock(int id){return definitions[id].kind==VEG_ROCK||definitions[id].kind==VEG_CLIFF;}
 float drawDistance(int id,int quality,bool shadows) {
     static const bool noGrass=getenv("MW4_NOGRASS")||getenv("MW4_NOINSTANCING");
+    if(rock(id)) {
+        static const float ranges[]={100,150,220,300};
+        return shadows?std::min(ranges[quality],quality>=2?100.f:65.f):ranges[quality];
+    }
     if(definitions[id].kind==VEG_PALM) {
         static const float ranges[]={120,200,260,320};return shadows?std::min(ranges[quality],quality>=2?90.f:50.f):ranges[quality];
     }
@@ -65,8 +75,10 @@ void buildCells() {
         auto found=index.find(key);size_t cell;
         if(found==index.end()){cell=cells.size();index[key]=cell;cells.push_back(Cell());}else cell=found->second;
         float radius=std::max(p.size.x,p.size.z)*.75f+.3f;
-        cells[cell].low=minv(cells[cell].low,p.base-Vec3(radius,.2f,radius));
-        cells[cell].high=maxv(cells[cell].high,p.base+Vec3(radius,p.size.y*1.2f+.3f,radius));
+        float below=rock(p.model)&&definitions[p.model].kind!=VEG_CLIFF?p.size.y*.5f+.05f:.2f;
+        float above=rock(p.model)?(definitions[p.model].kind==VEG_CLIFF?p.size.y+.05f:p.size.y*.5f+.05f):p.size.y*1.2f+.3f;
+        cells[cell].low=minv(cells[cell].low,p.base-Vec3(radius,below,radius));
+        cells[cell].high=maxv(cells[cell].high,p.base+Vec3(radius,above,radius));
         cells[cell].placements.push_back(i);
     }
     dirty=false;
@@ -87,6 +99,12 @@ void frameUniforms(Shader& shader,const VegetationFrame& f,bool shadow) {
     shader.set1f("uShadowFit",f.shadowFit);shader.set1i("uShadowTaps",f.shadowTaps);
     shader.set2f("uShadowLod",f.quality>=2?28.f:22.f,f.quality>=2?55.f:45.f);
     shader.set1f("uNormalDist",f.quality>=2?25.f:16.f);
+    int count=f.pointPositions&&f.pointColors?clampInt(f.pointCount,0,12):0;
+    shader.set1i("uPointCount",count);
+    if(count){glUniform4fv(shader.u("uPointPos"),count,f.pointPositions);glUniform3fv(shader.u("uPointColor"),count,f.pointColors);}
+    shader.set3f("uSpotPos",f.spotPosition);shader.set3f("uSpotDir",f.spotDirection);shader.set1f("uSpotI",f.spotIntensity);
+    static const bool noTiling=getenv("MW4_NOTILING")!=nullptr;
+    shader.set1i("uAntiTile",f.quality>0&&!noTiling?1:0);shader.set1i("uSurfaceTier",f.quality);
     glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,f.shadowTexture);glActiveTexture(GL_TEXTURE0);
 }
 
@@ -114,7 +132,13 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             bool palm=definitions[p.model].kind==VEG_PALM;
             float scale=palm?p.size.y/8.f:std::min(p.size.x/std::max(span.x,.01f),std::min(p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f)));
             InstanceData instance;instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(Vec3(scale));
-            instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,grass(p.model)?1.3f:.8f,p.lean};
+            if(rock(p.model)) {
+                Vec3 pivot=models[p.model].low+span*.5f;
+                if(definitions[p.model].kind==VEG_CLIFF)pivot.y=models[p.model].low.y;
+                Vec3 stretch(p.size.x/std::max(span.x,.01f),p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f));
+                instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(stretch)*Mat4::translation(pivot*-1);
+            }
+            instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,rock(p.model)?0.f:grass(p.model)?1.3f:.8f,p.lean};
             if(!shadow&&distance>maximum-5)instance.params.x=clampf((maximum-distance)/5,0,1);
             float first=18*lodScale,second=40*lodScale;
             int lod=distance<first?0:distance<second?1:2;if(quality==0)lod=std::max(lod,1);
@@ -131,12 +155,15 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             if(!transition)visible[{p.model,lod}].push_back(instance);
         }
     }
-    Shader& shader=shadow?shadowShader:colorShader;frameUniforms(shader,frame,shadow);
+    Shader* previousShader=nullptr;
+    bool lit=frame.pointCount>0||frame.spotIntensity>.001f;
     glDisable(GL_BLEND);
     for(auto& group:visible) {
         int id=group.first.first,lod=group.first.second;
         auto model=models.find(id);
         if(model==models.end())continue;
+        Shader& shader=shadow?shadowShader:rock(id)?(lit?rockLitShader:rockShader):(lit?colorLitShader:colorShader);
+        if(previousShader!=&shader){frameUniforms(shader,frame,shadow);previousShader=&shader;}
         auto& batch=batches[group.first];batch.upload(group.second);
         shader.set1f("uPlantHeight",definitions[id].kind==VEG_PALM?8.f:model->second.span.y);
         for(const auto& part:model->second.lods[lod].parts) {
@@ -145,6 +172,18 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,maps.albedo.id);
             if(!shadow){glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,maps.normal.id);glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,maps.rough.id);glActiveTexture(GL_TEXTURE0);shader.set1i("uNormalRG",maps.normalRG?1:0);}
             shader.set1i("uCutout",part.flags&1?1:0);
+            if(!shadow) {
+                shader.set3f("uBaseColorFactor",part.baseFactor);
+                shader.set1f("uRepeatMeters",materialDesc(definitions[id].kind==VEG_CLIFF?MAT_SANDSTONE:MAT_ROCK).repeatMeters);
+                if(rock(id)) {
+                    auto& dust=atlases.at("pbr:desert_sand");
+                    GLuint textures[]={dust.albedo.id,dust.normal.id,dust.rough.id};
+                    for(int i=0;i<3;i++){glActiveTexture(GL_TEXTURE0+5+i);glBindTexture(GL_TEXTURE_2D,textures[i]);}
+                    shader.set1i("uDustColor",5);shader.set1i("uDustNormal",6);shader.set1i("uDustOrm",7);
+                    shader.set1i("uDustNormalRG",dust.normalRG?1:0);shader.set1f("uDustRepeatMeters",materialDesc(MAT_DESERT_SAND).repeatMeters);
+                    glActiveTexture(GL_TEXTURE0);
+                }
+            }
             if(part.flags&2)glDisable(GL_CULL_FACE);else glEnable(GL_CULL_FACE);
             batch.draw(part.mesh,shader);
         }
@@ -174,7 +213,32 @@ void vegetationBeginMap(bool desert) {
     }
 }
 bool vegetationUseInstances(){return active;}
+bool vegetationUseRocks(){static const bool disabled=getenv("MW4_NOROCKS")!=nullptr;return active&&!disabled;}
 size_t vegetationCount(){return placements.size();}
+
+void vegetationAddRock(const Vec3& pivot,const Vec3& fullSize,float yaw,const Vec3& tint,unsigned seed,bool cliff) {
+    if(!vegetationUseRocks())return;
+    int candidates[16],count=0;
+    for(int i=0;i<int(sizeof(definitions)/sizeof(definitions[0]));i++)if(definitions[i].kind==(cliff?VEG_CLIFF:VEG_ROCK))candidates[count++]=i;
+    if(!count)return;
+    Placement placement;placement.model=candidates[hashU(seed)%count];placement.base=pivot;placement.size=fullSize;placement.yaw=yaw;placement.seed=seed;
+    Vec3 linear(std::pow(clampf(tint.x,0,1),2.2f),std::pow(clampf(tint.y,0,1),2.2f),std::pow(clampf(tint.z,0,1),2.2f));
+    float variation=.94f+.10f*hashf(seed+91);placement.tint=(Vec3(.65f)+linear*.35f)*variation;
+    placements.push_back(placement);dirty=true;
+}
+
+std::vector<AABB> vegetationRockContacts() {
+    std::vector<AABB> result;
+    if(!active||failed)return result;
+    for(const auto& p:placements)if(rock(p.model)) {
+        float c=std::fabs(std::cos(p.yaw)),s=std::fabs(std::sin(p.yaw));
+        float halfX=.5f*(c*p.size.x+s*p.size.z),halfZ=.5f*(s*p.size.x+c*p.size.z);
+        float below=definitions[p.model].kind==VEG_CLIFF?0:p.size.y*.5f;
+        float above=definitions[p.model].kind==VEG_CLIFF?p.size.y:p.size.y*.5f;
+        result.push_back({p.base-Vec3(halfX,below,halfZ),p.base+Vec3(halfX,above,halfZ)});
+    }
+    return result;
+}
 
 void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed) {
     if(!active)return;
@@ -226,22 +290,31 @@ bool vegetationPrepare(int quality) {
         if(!colorShader.prog) {
             std::string vertex=loadGraphicsShader("shaders/foliage.vert.glsl"),color=loadGraphicsShader("shaders/foliage.frag.glsl"),shadow=loadGraphicsShader("shaders/foliage_shadow.frag.glsl"),error;
             if(!colorShader.compile(vertex.c_str(),color.c_str(),error)||!shadowShader.compile(vertex.c_str(),shadow.c_str(),error))throw std::runtime_error(error);
+            color.insert(color.find('\n')+1,"#define F_LIGHTS\n");
+            if(!colorLitShader.compile(vertex.c_str(),color.c_str(),error))throw std::runtime_error(error);
+            auto rockSource=loadGraphicsShader("shaders/rock.frag.glsl");
+            if(!rockShader.compile(vertex.c_str(),rockSource.c_str(),error))throw std::runtime_error(error);
+            rockSource.insert(rockSource.find('\n')+1,"#define F_LIGHTS\n");
+            if(!rockLitShader.compile(vertex.c_str(),rockSource.c_str(),error))throw std::runtime_error(error);
         }
         std::set<int> needed;std::set<std::string> neededAtlases;
-        for(const auto& p:placements)if(!grass(p.model)||drawDistance(p.model,quality,false)>0){needed.insert(p.model);neededAtlases.insert(definitions[p.model].atlas);if(definitions[p.model].kind==VEG_PALM)neededAtlases.insert("pbr:palm_bark");}
+        for(const auto& p:placements)if(!grass(p.model)||drawDistance(p.model,quality,false)>0){needed.insert(p.model);neededAtlases.insert(definitions[p.model].atlas);if(definitions[p.model].kind==VEG_PALM)neededAtlases.insert("pbr:palm_bark");if(rock(p.model))neededAtlases.insert("pbr:desert_sand");}
         for(auto i=models.begin();i!=models.end();)if(!needed.count(i->first)){i->second.destroy();i=models.erase(i);}else ++i;
         for(auto i=atlases.begin();i!=atlases.end();)if(!neededAtlases.count(i->first)){i->second.destroy();i=atlases.erase(i);}else ++i;
         for(const auto& name:neededAtlases)if(!atlases.count(name)||preparedQuality!=quality) {
-            bool loaded=name=="pbr:palm_bark"?loadScannedMaterial(MAT_PALM_BARK,quality,atlases[name]):loadFoliageMaps(name,quality,atlases[name]);
+            int material=-1;if(name.compare(0,4,"pbr:")==0)for(int i=MAT_DESERT_SAND;i<MAT_COUNT;i++)if(name.substr(4)==materialDesc(i).name){material=i;break;}
+            bool loaded=material>=0?loadScannedMaterial(material,quality,atlases[name]):loadFoliageMaps(name,quality,atlases[name]);
             if(!loaded)throw std::runtime_error("cannot load foliage atlas: "+name);
         }
         for(int id:needed)if(!models.count(id)) {
             StaticModel source;std::string error;
-            if(!loadStaticModel(std::string("models/plants/")+definitions[id].model+".bmesh",source,error))throw std::runtime_error(error);
-            ModelGpu model;model.span=source.high-source.low;
+            if(!loadStaticModel(std::string(rock(id)?"models/rocks/":"models/plants/")+definitions[id].model+".bmesh",source,error))throw std::runtime_error(error);
+            ModelGpu model;model.low=source.low;model.span=source.high-source.low;
             for(const auto& lod:source.lods) {
                 LodGpu gpu;
-                for(const auto& part:lod.parts){PartGpu result;result.flags=part.flags;result.material=part.name=="palm_bark"?"pbr:palm_bark":definitions[id].atlas;result.mesh.upload(part.vertices,part.indices);gpu.parts.push_back(result);}
+                for(const auto& part:lod.parts){PartGpu result;result.flags=part.flags;result.material=part.name=="palm_bark"?"pbr:palm_bark":definitions[id].atlas;
+                    if(result.material=="palm_v3")result.baseFactor={1.9f,2.36f,1.9f};
+                    result.mesh.upload(part.vertices,part.indices);gpu.parts.push_back(result);}
                 model.lods.push_back(std::move(gpu));
             }
             models.emplace(id,std::move(model));
@@ -252,7 +325,7 @@ bool vegetationPrepare(int quality) {
     } catch(const std::exception& error) {
         for(auto& model:models)model.second.destroy();models.clear();
         for(auto& atlas:atlases)atlas.second.destroy();atlases.clear();
-        colorShader.destroy();shadowShader.destroy();
+        colorShader.destroy();colorLitShader.destroy();rockShader.destroy();rockLitShader.destroy();shadowShader.destroy();
         failed=true;logLine("[vegetation] native geometry fallback: %s",error.what());return false;
     }
 }
@@ -263,6 +336,6 @@ void vegetationRelease() {
     for(auto& model:models)model.second.destroy();models.clear();
     for(auto& atlas:atlases)atlas.second.destroy();atlases.clear();
     for(auto& batch:batches)batch.second.destroy();batches.clear();
-    fallbackMesh.destroy();colorShader.destroy();shadowShader.destroy();
+    fallbackMesh.destroy();colorShader.destroy();colorLitShader.destroy();rockShader.destroy();rockLitShader.destroy();shadowShader.destroy();
     placements.clear();cells.clear();physicsProxy=MeshBuilder();active=false;preparedQuality=-1;failed=false;dirty=true;
 }

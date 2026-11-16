@@ -18,7 +18,9 @@ if __name__ == '__main__':
     for file,header,variable,delimiter in [('scene.frag.glsl','scene_fragment_embedded.h','PBR_SCENE_FS','BREACHPBR'),
                                          ('sky.frag.glsl','sky_fragment_embedded.h','FAST_SKY_FS','BREACHSKY'),
                                          ('weather_dust.vert.glsl','weather_dust_vertex_embedded.h','WORLD_DUST_VS','BREACHDUSTVS'),
-                                         ('weather_dust.frag.glsl','weather_dust_fragment_embedded.h','WORLD_DUST_FS','BREACHDUSTFS')]:
+                                         ('weather_dust.frag.glsl','weather_dust_fragment_embedded.h','WORLD_DUST_FS','BREACHDUSTFS'),
+                                         ('terrain.vert.glsl','terrain_vertex_embedded.h','TERRAIN_VS','BREACHTERRAINVS'),
+                                         ('terrain.frag.glsl','terrain_fragment_embedded.h','TERRAIN_FS','BREACHTERRAINFS')]:
         path=ROOT/'assets/shaders'/file
         if not path.exists():continue
         source=expand(path);target=ROOT/'src'/header

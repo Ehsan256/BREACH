@@ -5,6 +5,7 @@
 #include "vegetation.h"
 #include "sky_environment.h"
 #include "environment_probe.h"
+#include "terrain_render.h"
 #include "weather.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -64,6 +65,7 @@ struct Frustum {
 };
 static Frustum g_camFrustum, g_shadowFrustum;
 static VegetationFrame g_vegetationFrame;
+static TerrainFrame g_terrainFrame;
 
 // conservative enemy bounds: feet position + a body-sized sphere (covers death rolls and swinging limbs), scaled for heavies / bosses
 static bool enemyInFrustum(const Frustum& f, const Enemy& e) {
@@ -239,6 +241,7 @@ void Game::render() {
     g_vegetationFrame.shadowTaps=gfxQuality>=2?8:gfxQuality==1?4:1;
     g_vegetationFrame.sun=!noSun;g_vegetationFrame.tonemap=!(postEnabled&&gfxQuality>0);
     g_vegetationFrame.thermal=sceneThermalActive();
+    static_cast<VegetationFrame&>(g_terrainFrame)=g_vegetationFrame;
     stage("camera");
 
     // ---- shadow pass (renders into its own target)
@@ -284,6 +287,15 @@ void Game::render() {
 
     // ---- world (sky is drawn last, only where nothing covers it: saves a full-screen cloud shader)
     updatePointLights();
+    g_terrainFrame.pointCount=std::min(pointCount,pointLimit);
+    g_terrainFrame.pointPositions=pointPos;g_terrainFrame.pointColors=pointColor;
+    g_terrainFrame.spotIntensity=0;
+    if(flashLevel>.01f&&state!=ST_MENU&&!gunshipActive()) {
+        Vec3 forward=cameraForward(),right=cameraRight(),up=cross(right,forward);
+        g_terrainFrame.spotPosition=camPos+right*.16f-up*.14f+forward*.25f;
+        g_terrainFrame.spotDirection=forward;g_terrainFrame.spotIntensity=flashLevel;
+    }
+    g_vegetationFrame=g_terrainFrame;
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
     gfxperf::passEnd(GP_WORLD);
@@ -427,6 +439,7 @@ void Game::drawShadowCasters() {
         drawMeshDepth(levelMeshes[i]);
     }
     const Vec3 cp = cameraPos();
+    terrainDrawDepth(g_terrainFrame,shadowShader,true);
     vegetationDrawShadow(g_vegetationFrame,shadowShader);
     shadowShader.use();
     for (auto& e : enemies) {
@@ -474,6 +487,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     for (int i = 0; i < MAT_COUNT; i++) {
         if (levelMeshes[i].indexCount) drawMeshDepth(levelMeshes[i]);
     }
+    terrainDrawDepth(g_terrainFrame,shadowShader,false);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     sceneShader.use();
     glDepthFunc(GL_LEQUAL);
@@ -514,6 +528,8 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         else levelMeshes[i].draw();
     }
 
+    terrainDraw(g_terrainFrame);
+    sceneShader.use();
     glDepthFunc(GL_LESS);
     if(aerialBsp)glEnable(GL_CULL_FACE);
     sceneShader.set1i("uBakedMap",0);

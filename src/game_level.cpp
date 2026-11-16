@@ -4,6 +4,7 @@
 #include "vegetation.h"
 #include "weather.h"
 #include "environment_probe.h"
+#include "terrain_render.h"
 #include "face_atlas.h"
 #include "models.h"
 #include "mapdef.h"
@@ -59,12 +60,14 @@ void Game::buildLevel() {
         buildBallisticWorld(meshes,count);pendingBallistics=std::move(ballisticWorld);
     };
     vegetationBeginMap(mapIndex==MAP_DESERT&&!getenv("MW4_MATERIALCHECK"));
+    terrainBeginMap(mapIndex,gfxQuality);
     {
         DepthMeshCapture captureWorldPositions;
         md.build(*this);
         structureBuild();
     }
     vegetationPrepare(gfxQuality);
+    terrainBakeContactAO(gfxQuality,colliders);
     weatherPrepare(mapIndex,gfxQuality);
     prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
     if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {

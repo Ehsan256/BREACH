@@ -23,10 +23,15 @@ std::vector<Triangle> triangles(const LevelKit& kit) {
     };
     for(const auto& mesh:kit.mb)append(mesh);
     append(kit.naturePhysics);
+    append(kit.retainedStaticPhysics);
     std::sort(result.begin(),result.end());return result;
 }
-void natureFixture(LevelKit& kit) {
+void natureFixture(LevelKit& kit,bool retainGround=false) {
     kit.desertPalette=true;
+    if(retainGround)kit.meshOverride=&kit.retainedStaticPhysics;
+    kit.plane(MAT_GROUND,{0,0,0},14,14,{1,1,1},2,0);
+    kit.puddle({2,0,2},1,.8f,.3f);
+    kit.meshOverride=nullptr;
     kit.box(MAT_CONCRETE,{8,1,8},{1,2,1},{1,1,1},true);
     kit.bush({0,0,0},1.4f,{.22f,.4f,.16f});
     kit.palm({4,0,0},8,.15f,2.4f);
@@ -56,10 +61,10 @@ int runVegetationTests() {
     const auto reference=triangles(original);
     vegetationBeginMap(true);
     const size_t decorative=vegetationCount();
-    LevelKit instanced(instanceCols,lamps,ramps);natureFixture(instanced);
-    check(vegetationUseInstances()&&vegetationCount()==decorative+7&&
+    LevelKit instanced(instanceCols,lamps,ramps);natureFixture(instanced,true);
+    check(vegetationUseInstances()&&vegetationCount()==decorative+8&&
         !instanced.naturePhysics.indices.empty()&&instanced.meshOverride==nullptr,
-        "bush clump, palm and dry shrub queue independently of decorative grass and restore the mesh target");
+        "bush clump, palm, dry shrub and rock queue independently of decorative grass and restore the mesh target");
     check(original.rngState==instanced.rngState&&reference==triangles(instanced),
         "visual replacement preserves every original bullet triangle and subsequent map RNG state");
     bool same=originalCols.size()==instanceCols.size();
@@ -84,7 +89,7 @@ int runVegetationTests() {
     }
     check(sameRays&&hits>30,"finish publishes the retained geometry to ballistics with identical sampled hits and normals");
     bool restored=true;
-    for(int mat=0;mat<MAT_COUNT;mat++)if(mat!=MAT_STUCCO&&mat!=MAT_ROCK)restored&=instanced.mb[mat].indices.empty();
+    for(int mat=0;mat<MAT_COUNT;mat++)if(mat!=MAT_STUCCO)restored&=instanced.mb[mat].indices.empty();
     check(restored&&instanced.mb[MAT_WHITE].indices.empty(),"retained nature triangles are removed before visible AO/chunk baking");
     for(auto& mesh:output)mesh.destroy();levelChunksClear();
     vegetationBeginMap(false);

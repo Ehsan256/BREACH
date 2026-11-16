@@ -15,5 +15,5 @@ EnvironmentSH environmentProject(const EnvironmentCube& cube);
 Vec3 environmentDiffuse(const EnvironmentSH& sh,const Vec3& normal);
 EnvironmentCube environmentPrefilter(const EnvironmentCube& cube,int size,float roughness,int samples=64);
 void prepareEnvironmentProbe(int map,int quality,Shader& sky,const Vec3& sun,float night,const Vec3& ambient);
-void bindEnvironmentProbe(Shader& shader,const Vec3& ambient);
+void bindEnvironmentProbe(Shader& shader,const Vec3& ambient,int textureUnit=4);
 void releaseEnvironmentProbe();

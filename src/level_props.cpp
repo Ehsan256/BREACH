@@ -365,8 +365,8 @@ namespace {
 struct NatureMeshScope {
     LevelKit& kit;MeshBuilder* previous;
     bool replaced;
-    explicit NatureMeshScope(LevelKit& value):kit(value),previous(value.meshOverride),
-        replaced(value.desertPalette&&vegetationUseInstances()) {
+    explicit NatureMeshScope(LevelKit& value,bool enabled=true):kit(value),previous(value.meshOverride),
+        replaced(enabled&&value.desertPalette&&vegetationUseInstances()) {
         if(replaced)kit.meshOverride=&kit.naturePhysics;
     }
     ~NatureMeshScope(){kit.meshOverride=previous;}
@@ -389,8 +389,11 @@ void LevelKit::bush(Vec3 c, float s, Vec3 color) {
 }
 
 void LevelKit::rock(Vec3 c, Vec3 r, Vec3 color, bool collide) {
+    NatureMeshScope visual(*this,vegetationUseRocks());
     unsigned seed = (unsigned)(rnd() * 1e6f);
-    ellipsoid(desertPalette?MAT_ROCK:MAT_CONCRETE, Mat4::translation(c + Vec3(0, r.y * 0.55f, 0)) * Mat4::rotationY(rnd() * 6.0f), r, color, 14, 10, 0.26f, seed, 2.0f);
+    float yaw=rnd()*6.0f;
+    if(visual.replaced)vegetationAddRock(c+Vec3(0,r.y*.55f,0),r*2,yaw,color,seed);
+    ellipsoid(desertPalette?MAT_ROCK:MAT_CONCRETE, Mat4::translation(c + Vec3(0, r.y * 0.55f, 0)) * Mat4::rotationY(yaw), r, color, 14, 10, 0.26f, seed, 2.0f);
     if (collide) col.push_back({c - Vec3(r.x * 0.72f, 0, r.z * 0.72f), c + Vec3(r.x * 0.72f, r.y * 1.05f, r.z * 0.72f)});
 }
 
@@ -479,7 +482,7 @@ void LevelKit::dryShrub(Vec3 c, float s) {
 }
 
 void LevelKit::puddle(Vec3 c, float rx, float rz, float yaw) {
-    MeshBuilder& B = mb[MAT_ASPHALT];
+    MeshBuilder& B = meshOverride?*meshOverride:mb[MAT_ASPHALT];
     int n = 16;
     Vec3 dark(0.34f, 0.37f, 0.42f);
     float cy = std::cos(yaw), sy = std::sin(yaw);
