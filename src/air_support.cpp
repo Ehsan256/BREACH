@@ -102,13 +102,13 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetPoolSize() const {return knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?1:worldWarOn()?5:pvpOn()?9:7;}
+int Game::gadgetPoolSize() const {return knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:worldWarOn()?5:pvpOn()?9:7;}
 int Game::gadgetPoolSlot(int slot) const {
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
-    if(pvpEvolutionOn())return GT_DRONE;
+    if(pvpEvolutionOn())return slot==1?GT_DECOY:GT_DRONE;
     if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}
     if(!pvpOn()&&slot>=3)return slot==3?GT_AIR:slot==4?GT_GUNSHIP:slot==5?GT_ANTIAIR:GT_DSHK;
-    return clampInt(slot,0,GT_COUNT-1);
+    return clampInt(slot,0,GT_DSHK);
 }
 // Hunt and Evolution have fixed utility sets; every other mode carries a 3-gadget kit.
 bool Game::gadgetKitEditable() const {return !huntOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION&&gadgetPoolSize()>3;}

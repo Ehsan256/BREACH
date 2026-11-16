@@ -1027,7 +1027,7 @@ void Game::hudFxDrawFlash() {
 }
 
 void Game::hudFxDrawGrenadeHud(const Mat4& vp) {
-    if (!cooking || state != ST_PLAY || grenadeType==GT_DRONE) return;
+    if (!cooking || state != ST_PLAY || (grenadeType==GT_DRONE||grenadeType==GT_DECOY)) return;
     float W = (float)width, H = (float)height;
     float ui = hudUi(W, H);
     // cook bar under the crosshair (frag: fuse burning down; flash / smoke: just the type name)
@@ -1101,6 +1101,7 @@ static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const 
 void Game::pvpDrawHud() {
     if (!pvpm.active || huntOn()) return;
     pvpEvolutionHud();
+    evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
     float ui = hudUi(W, H);
     std::vector<HfxText> small;

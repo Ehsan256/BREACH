@@ -211,6 +211,7 @@ struct PvpMatch {
     int evolutionLeader() const;
     bool evolutionPulseActive() const;
     float evolutionReloadScale(int playerId) const;
+    float evolutionRushScale(int playerId) const;
 };
 
 std::string pvpEncodeState(const PvpSnapshot& s);                               // "PV ..."
