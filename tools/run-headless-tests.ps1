@@ -6,12 +6,21 @@ param(
     [Parameter(Mandatory=$true,ParameterSetName='Command')][string]$Arguments,
     [Parameter(ParameterSetName='Suites')][string]$ExtraArguments='',
     [Alias('ExtraEnvironment')][hashtable]$Environment=@{},
-    [ValidateRange(10,3600)][int]$TimeoutSeconds=900
+    [ValidateRange(10,3600)][int]$TimeoutSeconds=900,
+    [ValidateSet('Normal','AboveNormal')][string]$Priority='Normal'
 )
 # Default to the isolated review build, never the user's playable build/config.
 # --alltests includes collision checks; standalone --coltest opens a graphical
 # fixture and is deliberately excluded here. No screenshots or input injection.
 $ErrorActionPreference='Stop'
+# A misspelled suite otherwise starts the ordinary game and waits until timeout.
+# Derive the accepted names from native early-return dispatch, before initApp.
+$dispatchSource=[IO.File]::ReadAllText((Join-Path $PSScriptRoot '../src/game_setup.cpp'))
+$dispatchStart=$dispatchSource.IndexOf('int Game::run(')
+$dispatchEnd=$dispatchSource.IndexOf('if (!initApp(inst, cmdline))',$dispatchStart)
+if($dispatchStart -lt 0 -or $dispatchEnd -lt 0){throw 'Native headless dispatch could not be identified.'}
+$dispatchSource=$dispatchSource.Substring($dispatchStart,$dispatchEnd-$dispatchStart)
+$nativeSuites=@([regex]::Matches($dispatchSource,'strstr\(cmdline,\s*"--([a-zA-Z0-9-]+)"')|ForEach-Object {$_.Groups[1].Value}|Select-Object -Unique)
 $resolved=(Resolve-Path -LiteralPath $Build).Path
 $buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}else{Split-Path -Parent $resolved}
 $executable=Join-Path $buildRoot 'Breach.exe'
@@ -27,6 +36,7 @@ if($PSCmdlet.ParameterSetName -eq 'Command'){
     if(!$Suites.Count){throw 'Select at least one suite.'}
     foreach($suite in $Suites){
         if($suite -notmatch '^[a-zA-Z0-9-]+$'){throw "Invalid suite name: $suite"}
+        if($suite -notin $nativeSuites){throw "Unknown native headless suite: $suite. Check Game::run dispatch in src/game_setup.cpp."}
         $cases+=@{Name=$suite;Arguments="--$suite --mute $ExtraArguments"}
     }
 }
@@ -41,7 +51,7 @@ $binaryHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
 $configPath=Join-Path $buildRoot 'breach.cfg'
 $configBefore=if(Test-Path -LiteralPath $configPath){[IO.File]::ReadAllText($configPath)}else{$null}
 $manifest=Join-Path $buildRoot "headless-$Label.json"
-$record=[ordered]@{EngineSHA256=$binaryHash;Executable=$executable;Environment=$settings;ConfigBefore=$configBefore;Results=@()}
+$record=[ordered]@{EngineSHA256=$binaryHash;Executable=$executable;Environment=$settings;Priority=$Priority;ConfigBefore=$configBefore;Results=@()}
 
 # The desktop is never activated. The helper cannot switch desktops, raise
 # windows, or inject keyboard/mouse input. Only processes it owns can time out.
@@ -96,11 +106,11 @@ public static class BreachHeadlessTest {
     public static void Close(IntPtr desktop) {
         if(!CloseDesktop(desktop))throw new Win32Exception(Marshal.GetLastWin32Error(),"Private desktop cleanup failed");
     }
-    public static int Run(string desktopName,string executable,string args,string directory,string settings,int timeoutSeconds) {
+    public static int Run(string desktopName,string executable,string args,string directory,string settings,int timeoutSeconds,bool aboveNormal) {
         STARTUPINFO si=new STARTUPINFO();si.cb=Marshal.SizeOf(typeof(STARTUPINFO));si.desktop="winsta0\\"+desktopName;si.flags=1;si.show=0;
         PROCESS_INFORMATION pi;IntPtr environment=EnvironmentBlock(settings);
         bool started=false;
-        try {started=CreateProcess(executable,new StringBuilder("\""+executable+"\" "+args),IntPtr.Zero,IntPtr.Zero,false,0x08000400,environment,directory,ref si,out pi);}
+        try {started=CreateProcess(executable,new StringBuilder("\""+executable+"\" "+args),IntPtr.Zero,IntPtr.Zero,false,0x08000400u|(aboveNormal?0x8000u:0u),environment,directory,ref si,out pi);}
         finally {Marshal.FreeHGlobal(environment);}
         if(!started)throw new Win32Exception(Marshal.GetLastWin32Error(),"Private test launch failed");
         CloseHandle(pi.thread);
@@ -134,7 +144,7 @@ try{
         if(Test-Path -LiteralPath $saved){Clear-Content -LiteralPath $saved}
         $started=[DateTime]::UtcNow;$exitCode=$null;$failure=$null;$timedOut=$false
         Write-Output ("Running "+$case.Arguments+" on a private inactive desktop")
-        try{$exitCode=[BreachHeadlessTest]::Run($desktopName,$executable,$case.Arguments,$buildRoot,$settings,$TimeoutSeconds)}
+        try{$exitCode=[BreachHeadlessTest]::Run($desktopName,$executable,$case.Arguments,$buildRoot,$settings,$TimeoutSeconds,$Priority -eq 'AboveNormal')}
         catch{$failure=$_.Exception.Message;$timedOut=$_.Exception.ToString().Contains('TimeoutException')}
         finally{if(Test-Path -LiteralPath $log){Copy-Item -LiteralPath $log -Destination $saved -Force}}
         # Provider-decorated Get-Content strings recursively serialize filesystem

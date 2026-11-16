@@ -1676,16 +1676,16 @@ int Game::runReloadTests() {
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
             int seen[WEAPON_COUNT]={}, w=0;
-            for(int n=0;n<STANDARD_WEAPON_COUNT+1;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
-            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==signatureWeapon(skin);
+            for(int n=0;n<STANDARD_WEAPON_COUNT+1+ARSENAL_WEAPON_COUNT;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
+            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==(ARSENAL_WEAPON_COUNT?WEAPON_COUNT-1:signatureWeapon(skin));
             for(int i=0;i<WEAPON_COUNT;i++) {
-                bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin);
+                bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i);
                 owners &= operatorCanUseWeapon(i,skin)==(allowed||i==W_RPG);
                 cycle &= seen[i]==(allowed?1:0);
             }
         }
-        report("signature: every operator exclusively owns one extra gun",owners);
-        report("signature: wheel cycles all ten standard guns and only the owner's signature",cycle);
+        report("signature: only the owner's signature is allowed alongside shared standard and arsenal guns",owners);
+        report("signature: wheel visits each shared gun and the owner's signature exactly once",cycle);
         report("signature: rebindable J action has a label",settingsDefaultKey(ACT_SIGNATURE)=='J' && std::string(actionName(ACT_SIGNATURE))=="SIGNATURE WEAPON");
         for(int skin=0;skin<SKIN_COUNT;skin++) {
             resetAll(); g_set.skin=skin; int wi=signatureWeapon(skin);
@@ -1754,7 +1754,7 @@ int Game::runReloadTests() {
             g_upgLocal.lvl[wi]=0;
             bool finite=true;
             for(int mode=0;mode<5;mode++) {
-                resetAll();selectWeapon(wi);W(wi).owned=true;W(wi).armoryConfigured=false;
+                resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
                 setAmmo(wi,mode==3?0:WEAPONS[wi].magSize/2,120);tick(20);
                 if(mode==1)mouseDown[1]=true;
                 if(mode==2||mode==3)press('R');
@@ -1766,13 +1766,13 @@ int Game::runReloadTests() {
             }
             report("arsenal: finite idle ADS tactical/empty reload and sprint poses",finite,"weapon %d",wi);
             for(bool empty:{false,true}) {
-                resetAll();selectWeapon(wi);W(wi).owned=true;W(wi).armoryConfigured=false;
+                resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
                 setAmmo(wi,empty?0:WEAPONS[wi].magSize/2,120);tick(30);int before=total(wi);
                 Run result=fullReload(wi,DT);
                 report("arsenal: reload commits once and conserves ammunition",!W(wi).reloading&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before&&result.changes==1,
                        "weapon %d empty %d changes %d",wi,empty?1:0,result.changes);
             }
-            resetAll();selectWeapon(wi);W(wi).owned=true;W(wi).armoryConfigured=false;
+            resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
             colliders.clear();buildCollisionGrid();enemies.clear();player.pos={0,0,0};player.yaw=player.pitch=0;
             setAmmo(wi,WEAPONS[wi].magSize,120);tick(60);mouseDown[1]=true;tick(90);
             Enemy target=makeZombie(ZK_SHAMBLER,{0,0,-3});target.passive=true;target.health=target.maxHealth=100000;enemies.push_back(target);

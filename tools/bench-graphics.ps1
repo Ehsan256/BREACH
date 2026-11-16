@@ -4,7 +4,9 @@ param(
     [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Low','Medium','High','Ultra'),
     [ValidateRange(1,10)][int]$Runs=1,
     [ValidateRange(0,255)][int[]]$Maps=@(0,1,2,3,4),
-    [string]$ExtraEnvironment=''
+    [string]$ExtraEnvironment='',
+    [ValidateRange(0,76)][int]$Weapon=0,
+    [ValidateRange(0,4)][int]$Mode=0
 )
 # Serial, isolated 1080p runs. Never run alongside captures or compilation when collecting results.
 $ErrorActionPreference='Stop'
@@ -24,7 +26,7 @@ try {
         for($run=1;$run -le $Runs;$run++){
             $q,$scale=$tierArgs[$tier]
             $mapList=$Maps -join ','
-            $arguments="--bench $mapList --weapon 0 --operator 0 --quality $q --scale $scale --mute"
+            $arguments="--bench $mapList --weapon $Weapon --operator 0 --mode $Mode --pvp-mode 0 --quality $q --scale $scale --mute"
             $startedUtc=[datetime]::UtcNow.ToString('o')
             $otherInstances=@(Get-Process Breach -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
             if($otherInstances.Count){throw "GPU benchmark deferred: another Breach instance is running (PID $($otherInstances -join ', ')). Close it before measuring; it has been left untouched."}
@@ -43,9 +45,12 @@ try {
             # Windows PowerShell 5 otherwise serializes into each JSON result.
             $lines=@([IO.File]::ReadAllLines($log) | Where-Object {$_ -match '^bench: map='})
             if($exitCode -ne 0 -or $lines.Count -ne $Maps.Count -or !(Select-String -LiteralPath $log -SimpleMatch 'bench: done')){throw "$tier run $run failed: exit $exitCode, $($lines.Count)/$($Maps.Count) maps"}
-            [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;ConcurrentBreachPidsAtEnd=$instancesAtEnd;Resolution='1920x1080';Arguments=$arguments;Environment=$environment;EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Assets=$assets;Results=$lines} |
+            if($Weapon -ne 0 -and @(Select-String -LiteralPath $log -Pattern "^bench: map [0-9]+ .* start .* held=$Weapon(?: |$)").Count -ne $Maps.Count){throw 'Native benchmark did not confirm the requested held weapon on every map.'}
+            $frameFallback=[bool](Select-String -LiteralPath $log -SimpleMatch '[frame-ubo] individual uniform fallback selected')
+            [ordered]@{Tier=$tier;Run=$run;StartedUtc=$startedUtc;ConcurrentBreachPids=$otherInstances;ConcurrentBreachPidsAtEnd=$instancesAtEnd;Resolution='1920x1080';Arguments=$arguments;Environment=$environment;EngineSHA256=(Get-FileHash -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll') -Algorithm SHA256).Hash;ConfigSHA256=$configHash;Assets=$assets;FrameUniformFallback=$frameFallback;Results=$lines} |
                 ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir "$stem.json") -Encoding UTF8
             $lines | Write-Output
+            if($frameFallback){throw 'Unexpected shared-frame shader fallback; raw measurements are retained for diagnosis and are not a full-feature performance acceptance.'}
             if($instancesAtEnd.Count){throw 'Another Breach instance started during measurement; the saved results are invalid for GPU acceptance.'}
         }
     }

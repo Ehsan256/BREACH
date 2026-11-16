@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <cstdlib>
 
 PFNGLGENVERTEXARRAYSPROC glGenVertexArrays = nullptr;
 PFNGLBINDVERTEXARRAYPROC glBindVertexArray = nullptr;
@@ -36,6 +37,27 @@ PFNGLUNIFORM4FPROC glUniform4f = nullptr;
 PFNGLUNIFORM3FVPROC glUniform3fv = nullptr;
 PFNGLUNIFORM4FVPROC glUniform4fv = nullptr;
 PFNGLUNIFORMMATRIX4FVPROC glUniformMatrix4fv = nullptr;
+
+namespace {
+// OpenGL defines location -1 as an ignored uniform write. Avoid sending these
+// optimized-out fields through the driver on every material/actor draw.
+PFNGLUNIFORM1IPROC rawUniform1i=nullptr;
+PFNGLUNIFORM1FPROC rawUniform1f=nullptr;
+PFNGLUNIFORM2FPROC rawUniform2f=nullptr;
+PFNGLUNIFORM3FPROC rawUniform3f=nullptr;
+PFNGLUNIFORM4FPROC rawUniform4f=nullptr;
+PFNGLUNIFORM3FVPROC rawUniform3fv=nullptr;
+PFNGLUNIFORM4FVPROC rawUniform4fv=nullptr;
+PFNGLUNIFORMMATRIX4FVPROC rawUniformMatrix4fv=nullptr;
+void APIENTRY uniform1i(GLint l,GLint v){if(l!=-1)rawUniform1i(l,v);}
+void APIENTRY uniform1f(GLint l,GLfloat v){if(l!=-1)rawUniform1f(l,v);}
+void APIENTRY uniform2f(GLint l,GLfloat a,GLfloat b){if(l!=-1)rawUniform2f(l,a,b);}
+void APIENTRY uniform3f(GLint l,GLfloat a,GLfloat b,GLfloat c){if(l!=-1)rawUniform3f(l,a,b,c);}
+void APIENTRY uniform4f(GLint l,GLfloat a,GLfloat b,GLfloat c,GLfloat d){if(l!=-1)rawUniform4f(l,a,b,c,d);}
+void APIENTRY uniform3fv(GLint l,GLsizei n,const GLfloat* v){if(l!=-1)rawUniform3fv(l,n,v);}
+void APIENTRY uniform4fv(GLint l,GLsizei n,const GLfloat* v){if(l!=-1)rawUniform4fv(l,n,v);}
+void APIENTRY uniformMatrix4fv(GLint l,GLsizei n,GLboolean t,const GLfloat* v){if(l!=-1)rawUniformMatrix4fv(l,n,t,v);}
+}
 PFNGLACTIVETEXTUREPROC glActiveTexture = nullptr;
 PFNGLGENERATEMIPMAPPROC glGenerateMipmap = nullptr;
 PFNGLGENFRAMEBUFFERSPROC glGenFramebuffers = nullptr;
@@ -98,6 +120,12 @@ bool glLoadFunctions() {
     LOAD_OPTIONAL(glBlitFramebuffer); LOAD_OPTIONAL(glDrawBuffers);
     LOAD_OPTIONAL(glFramebufferTexture); LOAD_OPTIONAL(glFramebufferTextureLayer);
     LOAD_OPTIONAL(glGetStringi); LOAD_OPTIONAL(glMapBufferRange);
+    if(!missing&&!getenv("MW4_NOUNIFORMGUARD")) {
+        rawUniform1i=glUniform1i;glUniform1i=uniform1i;rawUniform1f=glUniform1f;glUniform1f=uniform1f;
+        rawUniform2f=glUniform2f;glUniform2f=uniform2f;rawUniform3f=glUniform3f;glUniform3f=uniform3f;
+        rawUniform4f=glUniform4f;glUniform4f=uniform4f;rawUniform3fv=glUniform3fv;glUniform3fv=uniform3fv;
+        rawUniform4fv=glUniform4fv;glUniform4fv=uniform4fv;rawUniformMatrix4fv=glUniformMatrix4fv;glUniformMatrix4fv=uniformMatrix4fv;
+    }
     return missing == 0;
 }
 

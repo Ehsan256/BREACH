@@ -1,4 +1,5 @@
 #include "game.h"
+#include <stdexcept>
 #include "material_loader.h"
 #include "vegetation.h"
 #include "sky_environment.h"
@@ -352,7 +353,7 @@ bool Game::compileShaders() {
     }
     std::swap(sceneShader, sceneVar[2]); sceneVarCur = 2;      // sceneShader always holds the checked-out variant (Game::sceneSelect)
     if (!shadowShader.compile(SHADOW_VS, SHADOW_FS, err)) { logLine("shadow shader: %s", err.c_str()); return false; }
-    if (!vmShader.compile(SCENE_VS, VM_FS, err)) { logLine("vm shader: %s", err.c_str()); return false; }
+    if (!compileWeaponShader(vmShader,SCENE_VS,VM_FS,err)) { logLine("vm shader: %s", err.c_str()); return false; }
     std::string skySrc = loadSkyFragment(SKY_FS);
     if (const char* sf = getenv("MW4_SKYFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); skySrc = t; logLine("sky shader override: %s", sf); } }   // shader iteration aid
     if (!skyShader.compile(SKY_VS, skySrc.c_str(), err)) {
@@ -444,7 +445,7 @@ bool Game::initResources() {
     // procedural textures and common attachments behind the loading card,
     // rather than blocking the first visible shot or weapon switch.
     showLoading("PREPARING EQUIPMENT");
-    { extern void prepareGunMaterials(); prepareGunMaterials(); }
+    { extern void prepareGunMaterials();setGunMaterialQuality(gfxQuality);prepareGunMaterials(); }
     { extern GLuint camoTextureId(int); for(int skin=1;skin<prog::CAMO_COUNT;skin++)camoTextureId(skin); }
     { extern GLuint viewHandGloveTex(); extern GLuint viewHandGloveNormal(); viewHandGloveTex();viewHandGloveNormal(); }
     buildViewmodelExtras();
@@ -652,6 +653,17 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
                 e.yaw = 3.14159265f;
                 e.walkPhase = (float)i * 1.3f;
                 e.passive = true;
+                if(const char* weapon=getenv("MW4_FACEWEAPON")) {
+                    char* end=nullptr;long w=strtol(weapon,&end,10);
+                    if(!*weapon||*end||w<0||w>=WEAPON_COUNT)throw std::runtime_error("Invalid face-scene weapon ID");
+                    e.operatorId=isSignatureWeapon(int(w))?int(w)-W_SPECTRE:i%SKIN_COUNT;e.operatorWeapon=int(w);
+                    if(const char* yaw=getenv("MW4_FACEYAW"))e.yaw=clampf(float(atof(yaw)),-6.3f,6.3f);
+                    if(const char* pose=getenv("MW4_FACEPOSE")) {
+                        int flags=atoi(pose);e.presentation.flags=flags&(WP_AIM|WP_RELOAD|WP_EMPTY);
+                        if(flags&WP_RELOAD){e.presentation.phase=RP_MAG_IN;e.presentation.phaseU=550;}
+                    }
+                    if(i==0)logLine("[arsenal-world] weapon=%d actors=3 pose=%d",int(w),e.presentation.flags);
+                }
                 enemies.push_back(e);
             }
             player.pos = Vec3(0, 0, -6.0f + (getenv("MW4_FACEDIST") ? (float)atof(getenv("MW4_FACEDIST")) : 1.5f));   // MW4_FACEDIST=metres: debug viewing distance
@@ -727,6 +739,11 @@ void Game::saveScreenshot(const char* path) {
     fclose(f);
     logLine("Screenshot saved: %s (%dx%d)", path, w, h);
     logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,hfx.stats.shotsFired,WEAPONS[curWeapon].name);
+    if(const char* selected=getenv("MW4_FACEWEAPON")) {
+        const int weapon=atoi(selected);int actors=0;
+        for(const auto& e:enemies)if(e.operatorId>=0&&e.operatorWeapon==weapon)actors++;
+        logLine("[arsenal-world] rendered=%d actors=%d",weapon,actors);
+    }
 }
 
 void Game::shutdown() {
@@ -760,6 +777,7 @@ void Game::shutdown() {
     if (glrc) {
         sentryRenderRelease();
         armoryPreview.destroy();
+        releaseArsenalMaterials();
         wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(glrc);
         glrc = nullptr;

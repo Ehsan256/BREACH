@@ -352,9 +352,10 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
         for(int w=0;w<WEAPON_COUNT;w++) {
             auto& p=out[w];p.primary=rightSock(w);p.support=leftSock(w);p.geometry=geoFor(w);p.tune=tuneFor(w);
             p.primary.s.scale=p.support.scale=1; // one soldier, one hand size
-            p.primaryPose=handPreset(w==4?HP_KATANA:HP_PISTOL);p.primaryPose.middle=curl[w];p.primaryPose.ring=curl[w]+.035f;p.primaryPose.pinky=curl[w]+.065f;
+            float gripCurl=isArsenalWeapon(w)?.76f:curl[w],supportCurl=isArsenalWeapon(w)?.65f:support[w];
+            p.primaryPose=handPreset(w==4?HP_KATANA:HP_PISTOL);p.primaryPose.middle=gripCurl;p.primaryPose.ring=gripCurl+.035f;p.primaryPose.pinky=gripCurl+.065f;
             p.triggerPose=p.primaryPose;p.triggerPose.index=.42f;
-            p.supportPose=handPreset(p.support.preset);p.supportPose.index=support[w];p.supportPose.middle=support[w]+.02f;p.supportPose.ring=support[w]+.04f;p.supportPose.pinky=support[w]+.055f;
+            p.supportPose=handPreset(p.support.preset);p.supportPose.index=supportCurl;p.supportPose.middle=supportCurl+.02f;p.supportPose.ring=supportCurl+.04f;p.supportPose.pinky=supportCurl+.055f;
             p.magazinePose=handPreset(HP_PINCH);p.trigger=trigger[w];
             p.magazineSocket={{0,1,0},{1,0,0},0,0,1,HP_PINCH};
             p.magazineSocket.radius=p.geometry.pistolHand?.021f:.029f;
@@ -368,7 +369,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.mass=(w==2||w==W_BASTION)?1.35f:(w==3||w==W_SANDSTORM||w==W_GARAND||w==W_KAR98)?1.12f:p.geometry.pistolHand?.64f:1.f;
             if(isEvolutionWeapon(w)){const float mass[]={.76f,.94f,1.22f,1.07f,1.10f,.80f};p.mass=mass[w-W_KESTREL];}
             if(isArsenalWeapon(w)) {
-                const auto& d=arsenalRifleGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.06f,-.035f);
+                const auto& d=arsenalRifleGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.04f,-.06f);
             }
             // Bring the hip stance into human reach. ADS remains on the exact
             // modeled sight axis; framing does not change aim or projectile rays.

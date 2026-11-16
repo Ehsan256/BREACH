@@ -508,6 +508,10 @@ void Game::drawShadowCasters() {
             shadowShader.setMat4("uModel", m);
             if(mat>=WORLD_WEAPON_ID&&mat<WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE) {
                 int w=(mat-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE,s=(mat-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE;
+                if(isArsenalWeapon(w)) {
+                    auto config=e.presentation.armoryConfigured&&e.presentation.configuration.weapon==w?e.presentation.configuration:armory::fromLegacy(w,-1,false,false,e.presentation.camo);
+                    drawArmoryWeaponShadow(*this,shadowShader,m,config,s);return;
+                }
                 if(s<3)vmGun[w][s].draw();else if(s==3)vmMag[w].draw();else if(s==4)vmExtra[w].draw();else vmBastionCover.draw();return;
             }
             enemyDrawMesh(mat);

@@ -37,6 +37,9 @@ if (Test-Path -LiteralPath $inputPath) {
     (Get-Content -LiteralPath $inputPath -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $previousInputs[$_.Name] = $_.Value }
 }
 $buildInputs = Get-BuildInputs
+$compilerPath = (Get-Command $gpp -ErrorAction Stop).Source
+$compilerHash = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash
+$compilerOptions = $common -join ' '
 $headersChanged = $previousInputs.Count -eq 0
 foreach ($name in $buildInputs.Keys) {
     if ($name.EndsWith('.h') -and $buildInputs[$name] -ne $previousInputs[$name]) { $headersChanged = $true }
@@ -64,12 +67,28 @@ foreach ($s in $sources) {
     $obj = Join-Path $objDir ($s.BaseName + ".o")
     $objects += $obj
     $dependencyPath = $obj + '.d'
+    $objectInputPath = $obj + '.inputs.json'
     $dependencies = @(Read-BuildDependencies $dependencyPath)
     $stale = !(Test-Path $obj) -or !$dependencies.Count -or $buildInputs[$s.Name] -ne $previousInputs[$s.Name]
     if ($headersChanged) {
         foreach ($name in $dependencies) {
             if ($buildInputs[$name] -ne $previousInputs[$name]) { $stale = $true; break }
         }
+    }
+    # Receipts belong to individual successful compiles, even when another
+    # source fails or DLL linking fails. This avoids repeating an entire header
+    # rebuild after fixing one compiler error. Never infer freshness from time.
+    if (Test-Path -LiteralPath $objectInputPath) {
+        try {
+            $receipt = Get-Content -LiteralPath $objectInputPath -Raw | ConvertFrom-Json
+            $matches = $receipt.Compiler -eq $compilerHash -and $receipt.Options -eq $compilerOptions -and (Test-Path -LiteralPath $obj)
+            $saved = @($receipt.Inputs.PSObject.Properties)
+            if (!$saved.Count -or !($saved.Name -contains $s.Name)) { $matches = $false }
+            foreach ($savedInput in $saved) {
+                if ($buildInputs[$savedInput.Name] -ne $savedInput.Value) { $matches = $false; break }
+            }
+            $stale = !$matches
+        } catch { $stale = $true }
     }
     if ($stale) {
         Write-Host "CC $($s.Name)"
@@ -80,7 +99,7 @@ foreach ($s in $sources) {
         # Cache the process handle before fast compiles exit so ExitCode remains
         # available when the completed processes are collected below.
         $null = $compileProcess.Handle
-        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog }
+        $jobs += [pscustomobject]@{ Process = $compileProcess; File = $s.FullName; Log = $compileLog; Object = $obj; Dependencies = $dependencyPath; Receipt = $objectInputPath }
     }
 }
 $failed = $false
@@ -89,12 +108,25 @@ foreach ($j in $jobs) {
     if ((Get-Item -LiteralPath $j.Log).Length) { Get-Content -LiteralPath $j.Log | Write-Host }
     if ($j.Process.ExitCode -ne 0) { $failed = $true; Write-Host "COMPILE FAILED: $($j.File)" }
 }
-if ($failed) { throw "compile failed" }
 $finishedInputs = Get-BuildInputs
 if ($finishedInputs.Count -ne $buildInputs.Count) { throw 'Sources changed during compilation. Run the build again before testing.' }
 foreach ($name in $buildInputs.Keys) {
     if ($buildInputs[$name] -ne $finishedInputs[$name]) { throw "Source changed during compilation: $name. Run the build again before testing." }
 }
+foreach ($j in $jobs) {
+    if ($j.Process.ExitCode -ne 0) {
+        # An old object may survive an unsuccessful compiler invocation.
+        @{ Compiler='FAILED'; Options=$compilerOptions; Inputs=@{} } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
+        continue
+    }
+    $objectInputs = @{}
+    $dependencies = @(Read-BuildDependencies $j.Dependencies)
+    if (!$dependencies.Count) { throw "Compiler dependencies unavailable: $($j.File)" }
+    foreach ($name in $dependencies) { $objectInputs[$name] = $buildInputs[$name] }
+    $objectInputs[[IO.Path]::GetFileName($j.File)] = $buildInputs[[IO.Path]::GetFileName($j.File)]
+    @{ Compiler=$compilerHash; Options=$compilerOptions; Inputs=$objectInputs } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $j.Receipt -Encoding UTF8
+}
+if ($failed) { throw "compile failed" }
 
 Write-Host "Linking mw4_engine.dll..."
 & $gpp @common "-shared" "-o" (Join-Path $out "mw4_engine.dll") $objects `

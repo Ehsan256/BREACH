@@ -46,7 +46,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glDeleteShader(vs);
         QueryPerformanceCounter(&t1);
         gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
-        if(framed){frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
+        if(framed){logLine("[frame-ubo] vertex compile fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
@@ -61,7 +61,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glDeleteShader(vs);
         QueryPerformanceCounter(&t1);
         gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
-        if(framed){frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
+        if(framed){logLine("[frame-ubo] fragment compile fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     prog = glCreateProgram();
@@ -79,7 +79,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glDeleteShader(fs);
         QueryPerformanceCounter(&t1);
         gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
-        if(framed){frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
+        if(framed){logLine("[frame-ubo] link fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     glDeleteShader(vs);
@@ -87,7 +87,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
     QueryPerformanceCounter(&t1);
     gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
     bool bound=frameConstantsAttach(prog);
-    if(framed&&!bound){frameConstantsDisable();destroy();return compile(vsSrc,originalFragment,err);}
+    if(framed&&!bound){logLine("[frame-ubo] program %u has no compatible active frame block",prog);frameConstantsDisable();destroy();return compile(vsSrc,originalFragment,err);}
     return true;
 }
 

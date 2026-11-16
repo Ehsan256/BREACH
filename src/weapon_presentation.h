@@ -19,6 +19,8 @@ struct WorldWeaponPose {
     bool drawMagazine=false;
 };
 WorldWeaponPose worldWeaponPose(int weapon, const WeaponPresentation& state);
-struct GunMaterial { GLuint albedo=0, normal=0; float rough=.5f, metal=0; };
+struct GunMaterial { GLuint albedo=0, normal=0; float rough=.5f, metal=0; GLuint orm=0;bool physical=false,normalRG=false; };
 GunMaterial gunMaterial(int weapon, int slot, bool action=false);
+void releaseArsenalMaterials();
+void setGunMaterialQuality(int quality);
 static const int WORLD_WEAPON_ID=90000, WORLD_WEAPON_STRIDE=6;

@@ -160,6 +160,38 @@ Shader& physicalSceneShader(int variant) {
 }
 void releasePhysicalSceneShaders() {for(int i=0;i<2;i++){physicalVariants[i].destroy();physicalPrepared[i]=false;}}
 
+namespace {bool weaponShaderPhysical=false;}
+bool weaponPbrShaderReady(){return weaponShaderPhysical&&!getenv("MW4_NOWEAPONPBR");}
+bool compileWeaponShader(Shader& shader,const char* vertex,const char* legacy,std::string& error) {
+    if(!getenv("MW4_NOWEAPONPBR"))try {
+        const char* overridePath=getenv("MW4_VMFS");
+        const auto source=overridePath?expandShader(overridePath,0):loadGraphicsShader("shaders/weapon.frag.glsl");
+        if(shader.compile(vertex,source.c_str(),error)) {
+            weaponShaderPhysical=source.find("uPhysicalMaterial")!=std::string::npos&&source.find("uNormalRG")!=std::string::npos;
+            logLine("[weapon-pbr] shader=%s",weaponShaderPhysical?"physical":"custom legacy");return true;
+        }
+        logLine("[weapon-pbr] compile failed, selecting legacy shader: %s",error.c_str());
+    }catch(const std::exception& e){logLine("[weapon-pbr] shader unavailable, selecting legacy: %s",e.what());}
+    weaponShaderPhysical=false;error.clear();return shader.compile(vertex,legacy,error);
+}
+
+bool loadWeaponFinish(int finish,int quality,MatMaps& out) {
+    static const char* names[]={"metal_black","metal_blued","aluminum","polymer_black","polymer_tan","rubber","wood","glass","painted_color","worn_edges"};
+    if(finish<0||finish>=10||!glGenVertexArrays||!weaponPbrShaderReady())return false;
+    const std::string base=std::string("weapons/materials/")+names[finish]+"/";
+    int mip=quality<=0?1:0;size_t allocated=0;bool ignored=false,normalRG=false;MatMaps next;
+    next.albedo=compressed(graphicsAssetPath(base+"color.dds"),true,mip,ignored,allocated);
+    if(!next.albedo.id)next.albedo=fallbackImage(graphicsAssetPath(base+"color.jpg"),true,256>>mip,allocated);
+    next.normal=compressed(graphicsAssetPath(base+"normal.dds"),false,mip,normalRG,allocated);
+    if(!next.normal.id)next.normal=fallbackImage(graphicsAssetPath(base+"normal.jpg"),false,256>>mip,allocated);
+    next.rough=compressed(graphicsAssetPath(base+"orm.dds"),false,mip,ignored,allocated);
+    if(!next.rough.id)next.rough=fallbackImage(graphicsAssetPath(base+"orm.png"),false,256>>mip,allocated);
+    if(!next.albedo.id||!next.normal.id||!next.rough.id){next.destroy();logLine("[weapon-pbr] incomplete finish %s, using procedural fallback",names[finish]);return false;}
+    next.physical=true;next.normalRG=normalRG;next.residentBytes=allocated;
+    out.destroy();out=next;gfxMaterialResidentBytes+=allocated;
+    logLine("[weapon-pbr] finish=%s size=%d normal=%s payload=%zu bytes",names[finish],out.albedo.w,normalRG?"BC5":"RGB",allocated);return true;
+}
+
 bool loadScannedMaterial(int id,int quality,MatMaps& out) {
     if(id<MAT_DESERT_SAND||id>=MAT_COUNT||!glGenVertexArrays)return false;
     const auto& desc=materialDesc(id);const std::string base=std::string("pbr/")+desc.name+"/";

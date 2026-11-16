@@ -46,5 +46,6 @@ struct ArmoryPreview {
 // Explicit configuration and pose: no player camera, progression or live ammunition mutation.
 GLuint armoryPreviewTexture(Game&, const armory::WeaponConfig&, float yaw, float pitch, float zoom, int width, int height);
 void drawArmoryWeaponPart(Game&, Shader&, const Mat4& model, const armory::WeaponConfig&, int slot, bool scene = false);
+void drawArmoryWeaponShadow(Game&,Shader&,const Mat4&,const armory::WeaponConfig&,int slot);
 void prepareArsenalWorldLods(Game&);
 int runArmoryPreviewTests(Game&);

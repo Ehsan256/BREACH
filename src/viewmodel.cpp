@@ -5,6 +5,7 @@
 #include "hunt_props.h"
 #include "models.h"
 #include "arsenal_model.h"
+#include "environment_probe.h"
 #include "models_arsenal.h"
 #include "weapon_logic.h"
 #include "viewhand.h"
@@ -169,11 +170,12 @@ Track buildTrack(int wi, bool empty) {
     auto add = [&](const KB& k) { T.push_back(k.k); };
     auto K = [&](int ph, float u) { return KB(ph, u, R); };
 
-    if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS) {
+    if(wi==W_KESTREL||wi==W_TRIDENT||wi==W_ATLAS||isArsenalWeapon(wi)) {
         // Rear-loading bullpup and two forward magwells share the event
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
-        const bool rear=wi==W_TRIDENT,heavy=wi==W_ATLAS;
+        const bool rear=wi==W_TRIDENT||(isArsenalWeapon(wi)&&arsenalRifleGeometry(arsenalWeaponSpec(wi)).bullpup);
+        const bool heavy=wi==W_ATLAS||wi==W_ARSENAL_AR_03;
         const Vec3 grab=G.grabP,hold=G.grabR,charge=G.chargeP;
         const Vec3 pull=grab+Vec3(rear?-.055f:-.018f,heavy?-.20f:-.17f,.025f);
         const Vec3 pouch(-.25f,-.46f,rear?-.10f:-.25f);
@@ -917,6 +919,7 @@ void Game::drawDroppedMags() {
 void Game::updateViewmodel(float dtIn) {
     float dt = clampf(dtIn, 0.0f, 0.05f);
     const int wi = curWeapon;
+    setGunMaterialQuality(gfxQuality);
     auto& handling=vm.handling;
     if(handling.weapon!=wi) {
         handling.weapon=wi;handling.trigger=handling.bolt=0;
@@ -1635,6 +1638,21 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.setMat4("uModel", model);
     vmShader.set1i("uTex", 0);
     vmShader.set1i("uNormalMap", 2);
+    vmShader.set1i("uRoughMap",3);vmShader.set1i("uIblCube",4);
+    vmShader.set1i("uPhysicalMaterial",0);vmShader.set1i("uNormalRG",0);
+    Mat4 viewToWorld;
+    Vec3 worldForward=cameraForward(),worldRight=cameraRight(),worldUp=cross(worldRight,worldForward);
+    for(int axis=0;axis<3;axis++) {
+        viewToWorld.m[axis]=axis==0?worldRight.x:axis==1?worldRight.y:worldRight.z;
+        viewToWorld.m[4+axis]=axis==0?worldUp.x:axis==1?worldUp.y:worldUp.z;
+        viewToWorld.m[8+axis]=axis==0?-worldForward.x:axis==1?-worldForward.y:-worldForward.z;
+    }
+    viewToWorld=viewToWorld*rigidInv(DV);
+    vmShader.setMat4("uViewToWorld",viewToWorld);
+    vmShader.set3f("uPbrLightDir",rigidInv(viewToWorld).transformDir(normalize(sunDir)));
+    vmShader.set3f("uPbrLightColor",noSun?Vec3(0):sunColor*waveEncounterLight());
+    vmShader.set3f("uPbrAmbient",ambient*waveEncounterLight()+Vec3(flashLevel*.08f));
+    bindEnvironmentProbe(vmShader,ambient*waveEncounterLight(),4);
     vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
     vmShader.set1i("uUseTex", 1);
     vmShader.set1i("uUseNormal", 0);
@@ -1657,7 +1675,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         if(h.holsterMag)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterMagazine,config,3);
         drawArmoryWeaponPart(*this,vmShader,lower*h.holsterAction,config,4);
         if(previous==W_BASTION)drawArmoryWeaponPart(*this,vmShader,lower*h.holsterGun*Mat4::translation({0,.062f,-.47f}),config,5);
-        g_viewHands.build();vmShader.set1f("uMetal",0);
+        g_viewHands.build();vmShader.set1f("uMetal",0);vmShader.set1i("uPhysicalMaterial",0);vmShader.set1i("uNormalRG",0);
         for(int side=0;side<2;side++)if(h.holsterHands[side].on) {
             const auto& hand=h.holsterHands[side];Mat4 wrist=lower*hand.glove;
             g_viewHands.pose(side,hand.pose);vmShader.setMat4("uModel",wrist);
@@ -1716,6 +1734,7 @@ void Game::drawViewmodel(const Mat4& proj) {
         if(&mesh==&vmMag[wi]){drawArmoryWeaponPart(*this,vmShader,m,appearance,3);return;}
         if(&mesh==&vmBastionCover){drawArmoryWeaponPart(*this,vmShader,m,appearance,5);return;}
         vmShader.setMat4("uModel", m);
+        vmShader.set1i("uPhysicalMaterial",0);vmShader.set1i("uNormalRG",0);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, tex);
         glActiveTexture(GL_TEXTURE2);
@@ -1803,6 +1822,7 @@ void Game::drawViewmodel(const Mat4& proj) {
 
     // ---- commando knife (V melee): drawn with the same slot materials while the gun is lowered away
     if (vm.knifeVis > 0.0f) {
+        vmShader.set1i("uPhysicalMaterial",0);vmShader.set1i("uNormalRG",0);
         vmShader.set3f("uBaseColor", 1, 1, 1);
         for (int i = 0; i < VMM_COUNT; i++) {
             if (!vmKnife[i].indexCount) continue;
