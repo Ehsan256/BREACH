@@ -62,7 +62,19 @@ diagnostic evidence. Source now adds a fixed hinge bracket, a separately posed
 independent of the arm; extra checks verify the hinge stays fixed. The corrected build and exports pass 540 weapon, 471 hand, 84 graphics and
 136 Hunt world checks. Three corrected Outlaw views in
 [medium-crane](../images/graphics/arsenal/batch09/medium-crane/) are reviewed; the
-remaining native views and quiet full suite are pending. The updated
+remaining native views and quiet full suite are complete. The updated
 [model sheets](../images/graphics/arsenal/batch09/crane-models/) preserve the
 side/three-quarter designs and closed crane connection across all three LODs. Outgoing holster snapshots still
 need to retain this new crane assembly during the final integration pass.
+
+## Corrected native and full-suite validation
+
+All 25 first-person, 15 world and 20 Gunsmith views are reviewed and archived in
+[medium-crane](../images/graphics/arsenal/batch09/medium-crane/),
+[world](../images/graphics/arsenal/batch09/world/) and
+[preview](../images/graphics/arsenal/batch09/preview/). The corrected runtime keeps
+the crane attached, exposes rear chamber markings and retains loader hand contact.
+The frozen 72-weapon build passes all 51 suites / 5,265 checks, 80 standalone
+networking checks and 201 standalone zombie checks. GPU acceptance remains
+deferred. The outgoing-holster crane snapshot fix is included in the next source
+candidate and awaits its final integration validation.
