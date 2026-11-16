@@ -516,6 +516,8 @@ void Game::updatePlayer(float dt) {
     player.pitch -= mouseDY * sens * (g_set.invertY ? -1.0f : 1.0f);
     player.pitch = clampf(player.pitch, -1.52f, 1.52f);
 
+    if(huntOn())huntRotateLocal(-mouseDX*sens,dt);
+
     float swayTX = clampf(-mouseDX * 0.0011f, -0.055f, 0.055f);
     float swayTY = clampf(mouseDY * 0.0008f, -0.04f, 0.04f);
     vmSwayX = lerpf(vmSwayX, swayTX, std::min(1.0f, dt * 14.0f));
@@ -834,7 +836,9 @@ void Game::updateWeapons(float dt) {
     // Settings can change the operator while paused. Never keep another operator's signature equipped or queued.
     if(huntOn()&&(!huntCanAct(pvpLocalId())||disguiseBlocksCombat(hunt,pvpLocalId()))){
         aiming=false;adsLatch=false;adsT=scopeFade=0;wpnMenuOpen=false;actQueue=ActionQueue();
-        mouseDown[0]=mouseDown[1]=mousePressed[0]=mousePressed[1]=false;
+        mouseDown[0]=mousePressed[0]=mousePressed[1]=false;
+        // A live prop uses held RMB to turn; it still cannot aim or fire.
+        if(!huntCanAct(pvpLocalId())||!huntPlayerDisguised(hunt,pvpLocalId()))mouseDown[1]=false;
         vmFlash=muzzleLightT=0;updateAds(dt);updateViewmodel(dt);return;
     }
     if (!pvpEvolutionAllowedWeapon(curWeapon)) {

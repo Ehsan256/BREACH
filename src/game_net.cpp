@@ -583,7 +583,7 @@ void Game::drawNetPlayers() {
         if(huntOn()&&huntPlayerDisguised(hunt,p.id)) {
             // Never retain a human/weapon animation at an older position when
             // a player changes form. Props follow the same interpolated actor
-            // root used by normal operators, with the host's locked prop yaw.
+            // root used by normal operators, with the replicated prop rotation.
             tmp.presentation=p.presentation;tmp.muzzleFlash=0;tmp.rescuePose=tmp.rescueHelp=0;
             tmp.animStepsHeard=tmp.animSteps;tmp.animInit=false;
             if(actorView.visible(tmp))huntDrawProp(sceneShader,*hunt.find(p.id),tmp.pos,hunt.clock);

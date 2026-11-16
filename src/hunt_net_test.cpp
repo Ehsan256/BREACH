@@ -181,6 +181,28 @@ int runHuntNetTests(Game&){
     const int prop=h.hunt.find(cid)->prop;const int propAmmo=h.huntNet.shooters[cid].ammo[cw].mag;
     check("appended filing-cabinet disguise replicates on host and both clients",prop==HD_FILING_CABINET&&huntPropValid(h.mapIndex,prop)&&c.hunt.find(cid)->prop==prop&&m.hunt.find(cid)->prop==prop&&std::fabs(c.hunt.find(cid)->propYaw-h.hunt.find(cid)->propYaw)<.001f&&std::fabs(m.hunt.find(cid)->propYaw-h.hunt.find(cid)->propYaw)<.001f);
     if(prop>=0){
+        const auto sameAngle=[](float a,float b){return std::fabs(std::remainder(a-b,2*PI))<.002f;};
+        auto traceRotation=[&](const char* stage,float target){const auto& turn=c.huntNet.propTurn;
+            logLine("[huntnet] rotation %s target=%.6f host=%.6f owner=%.6f observer=%.6f predicted=%.6f sent=%.6f pending=%d held=%d RMB=%d request=%d accepted=%d peers=%d departedActive=%d",
+                stage,target,h.hunt.find(cid)->propYaw,c.hunt.find(cid)->propYaw,m.hunt.find(cid)->propYaw,turn.yaw,turn.sentYaw,(int)turn.pending,(int)turn.held,(int)c.mouseDown[1],c.hunt.localRequest,h.huntNet.shooters[cid].rotateSeq,h.net.peerCount(),(int)j.net.active());
+        };
+        const float originalYaw=h.hunt.find(cid)->propYaw,originalChanged=h.hunt.find(cid)->propChangedAt,originalReady=h.hunt.find(cid)->propReady;
+        c.mouseDown[1]=false;c.huntRotateLocal(.83f,.11f);advance(.25f);
+        check("remote free look does not rotate the authoritative disguise",sameAngle(h.hunt.find(cid)->propYaw,originalYaw)&&sameAngle(c.hunt.find(cid)->propYaw,originalYaw)&&sameAngle(m.hunt.find(cid)->propYaw,originalYaw));
+        float targetYaw=originalYaw;c.mouseDown[1]=true;
+        for(int frame=0;frame<14;++frame){c.huntRotateLocal(.53f,.11f);targetYaw=std::remainder(targetYaw+.53f,2*PI);step(.11f);}
+        c.mouseDown[1]=false;c.huntRotateLocal(0,.016f);advance(.3f);drain(180);
+        traceRotation("full-turn",targetYaw);
+        check("held rotation crosses a full turn and agrees on host and both connected clients",h.net.peerCount()==3&&sameAngle(h.hunt.find(cid)->propYaw,targetYaw)&&sameAngle(c.hunt.find(cid)->propYaw,targetYaw)&&sameAngle(m.hunt.find(cid)->propYaw,targetYaw));
+        c.mouseDown[1]=true;
+        for(int frame=0;frame<9;++frame){c.huntRotateLocal(-.37f,.11f);targetYaw=std::remainder(targetYaw-.37f,2*PI);step(.11f);}
+        c.mouseDown[1]=false;c.huntRotateLocal(0,.016f);advance(.3f);drain(180);
+        traceRotation("reverse-turn",targetYaw);
+        check("reverse rotation retains an arbitrary released angle across UDP snapshots",sameAngle(h.hunt.find(cid)->propYaw,targetYaw)&&sameAngle(c.hunt.find(cid)->propYaw,targetYaw)&&sameAngle(m.hunt.find(cid)->propYaw,targetYaw));
+        const float releasedYaw=h.hunt.find(cid)->propYaw;c.huntRotateLocal(1.8f,.11f);advance(.25f);
+        check("released remote prop stays fixed without resetting form timing or ammunition",sameAngle(h.hunt.find(cid)->propYaw,releasedYaw)&&h.hunt.find(cid)->prop==prop&&h.hunt.find(cid)->propChangedAt==originalChanged&&h.hunt.find(cid)->propReady==originalReady&&h.huntNet.shooters[cid].ammo[cw].mag==propAmmo);
+        const auto authoritativeBox=huntPropBounds(prop,h.pvpm.find(cid)->pos,releasedYaw),initialBox=huntPropBounds(prop,h.pvpm.find(cid)->pos,originalYaw);
+        check("the turned non-circular prop updates its authoritative hit bounds",length2(authoritativeBox.mx-initialBox.mx)+length2(authoritativeBox.mn-initialBox.mn)>.001f);
         traceVitals("before prop combat");
         const float hunterVitals=h.pvpm.find(hid)->health+h.pvpm.find(hid)->armor;
         c.huntShotIntent();c.huntWeaponIntent(4,cw);
@@ -191,7 +213,7 @@ int runHuntNetTests(Game&){
         check("shots above a prop miss the removed human head and torso",h.pvpm.find(cid)->health==propHealth);
         const auto box=huntPropBounds(prop,h.pvpm.find(cid)->pos,h.hunt.find(cid)->propYaw);fireAt((box.mn+box.mx)*.5f);
         traceVitals("after prop hitscan");
-        check("actual fixture geometry receives host-owned damage without a human headshot",h.pvpm.find(cid)->health<propHealth&&c.player.health==h.pvpm.find(cid)->health);
+        check("rotated fixture geometry receives host-owned damage without a human headshot",h.pvpm.find(cid)->health<propHealth&&c.player.health==h.pvpm.find(cid)->health);
         const Vec3 target=h.pvpm.find(cid)->pos;const float beforeBlast=h.pvpm.find(cid)->health;
         auto blast=[&](){Grenade grenade;grenade.pos=target+Vec3(0,.1f,1.5f);grenade.type=GT_FRAG;grenade.radius=4;grenade.dmg=20;grenade.selfDmg=8;grenade.owner=0;h.throwDetonate(grenade);drain(180);};
         const size_t collisionCount=h.colliders.size();h.colliders.push_back({target+Vec3(-1,0,.65f),target+Vec3(1,3,.85f)});h.buildCollisionGrid();blast();traceVitals("after covered prop blast");
@@ -320,6 +342,7 @@ void huntNativeProbe(Game& g,float dt){
     if(propCapture){
         const bool localProp=scenario=="prop_local",human=scenario=="prop_human";
         const bool scanner=scenario=="scan_area"||scenario=="scan_expired";
+        const bool rotating=scenario=="prop_rotate_left"||scenario=="prop_rotate_right"||scenario=="prop_rotate_wrap";
         const int subject=localProp?1:2;
         if(frames==1){
             // These are deterministic visual fixtures, not a substitute for the
@@ -341,7 +364,7 @@ void huntNativeProbe(Game& g,float dt){
             logLine("[huntnative] %s initialized NetPlayer renderer fixture, %u actors, local role %s",mode,(unsigned)g.net.players().size(),localProp?"SURVIVOR":"HUNTER");
         }
         if(!g.huntOn()||!g.hunt.started)return;
-        auto input=[&](int who,int action){auto* p=g.hunt.find(who);const auto* q=g.pvpm.find(who);if(!p||!q)return;std::ostringstream request;request<<"MI U "<<g.hunt.epoch<<' '<<q->life<<' '<<p->request+1<<' '<<action<<" -1";g.huntInput(who,request.str());};
+        auto input=[&](int who,int action,int target=-1){auto* p=g.hunt.find(who);const auto* q=g.pvpm.find(who);if(!p||!q)return;std::ostringstream request;request.precision(9);request<<"MI U "<<g.hunt.epoch<<' '<<q->life<<' '<<std::max(p->request+1,frames*4+1)<<' '<<action<<' '<<target;if(action==HUNT_ROTATE)request<<' '<<p->propChangedAt;g.huntInput(who,request.str());};
         if(frames==20&&!human){
             const std::pair<const char*,int> catalog[]={
                 {"prop_case",HD_SUPPLY},{"prop_medical",HD_MEDICAL},{"prop_generator",HD_GENERATOR},{"prop_cylinder",HD_POWDER},
@@ -350,12 +373,17 @@ void huntNativeProbe(Game& g,float dt){
                 {"prop_pallets",HD_PALLETS},{"prop_cable_reel",HD_CABLE_REEL},{"prop_tires",HD_TIRES},{"prop_sandbags",HD_SANDBAGS},
                 {"prop_chair",HD_CHAIR},{"prop_stool",HD_STOOL},{"prop_cabinet",HD_CABINET},{"prop_filing_cabinet",HD_FILING_CABINET},
                 {"prop_radiator",HD_RADIATOR},{"prop_vent",HD_VENT},{"prop_cement_bags",HD_CEMENT_BAGS},{"prop_paint_cans",HD_PAINT_CANS}};
-            int desired=HD_SUPPLY;for(const auto& entry:catalog)if(scenario==entry.first)desired=entry.second;
+            int desired=rotating?HD_CHAIR:HD_SUPPLY;for(const auto& entry:catalog)if(scenario==entry.first)desired=entry.second;
             const auto kinds=huntPropKinds(g.mapIndex);
             for(unsigned seed=1;seed<4096&&!kinds.empty();seed++){unsigned next=seed;next^=next<<13;next^=next>>17;next^=next<<5;if(kinds[next%kinds.size()]==desired){g.huntRotation.random=seed;break;}}
             input(subject,HUNT_DISGUISE);
             const auto* p=g.hunt.find(subject);
             logLine("[huntnative] %s %s actual disguise kind=%d expected=%d yaw=%.3f",mode,p&&p->prop==desired?"PASS":"FAIL",p?p->prop:-1,desired,p?p->propYaw:0);
+        }
+        if(rotating&&frames>=30&&frames<=80){
+            const float turn=scenario=="prop_rotate_left"?-1.73f:scenario=="prop_rotate_right"?1.55f:2*PI+3.17f;
+            const float yaw=std::remainder(-.45f+turn*(frames-30)/50.f,2*PI);
+            input(subject,HUNT_ROTATE,(int)std::lround(yaw*1000));
         }
         if(frames==35&&scanner){input(1,HUNT_SCAN);logLine("[huntnative] %s %s actual scan charges=%d areas=%u",mode,g.hunt.scanCharges==5&&g.hunt.scanContacts.size()==2?"PASS":"FAIL",g.hunt.scanCharges,(unsigned)g.hunt.scanContacts.size());}
         if(frames==70&&scanner){
@@ -366,6 +394,8 @@ void huntNativeProbe(Game& g,float dt){
         if(frames==90&&scenario=="scan_expired"){g.hunt.clock=g.hunt.scanUntil+.02f;g.huntUpdate(0);}
         if(frames==100){
             const auto* p=g.hunt.find(subject);
+            if(rotating){const float desired=scenario=="prop_rotate_left"?-2.18f:scenario=="prop_rotate_right"?1.10f:2.72f;
+                logLine("[huntnative] %s %s rotated chair yaw=%.3f expected=%.3f",mode,p&&p->prop==HD_CHAIR&&std::fabs(std::remainder(p->propYaw-desired,2*PI))<.002f?"PASS":"FAIL",p?p->propYaw:0,desired);}
             logLine("[huntnative] %s final prop=%d localHandsHidden=%d charges=%d areas=%u scanLeft=%.2f thermal=%d",mode,p?p->prop:-1,(int)huntPlayerDisguised(g.hunt,1),g.hunt.scanCharges,(unsigned)g.huntContacts(1).size(),std::max(0.f,g.hunt.scanUntil-g.hunt.clock),(int)g.thermalActive());
         }
         g.mouseDown[0]=g.mouseDown[1]=false;return;

@@ -30,7 +30,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **40**. Respawn requires **Space** after the cooldown; **Y** on
+network protocol **41**. Respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules.
@@ -49,6 +49,9 @@ participants, subject to the host's configured limit.
 
 Needs the w64devkit toolchain at `%USERPROFILE%\tools\w64devkit` (or `g++`/`windres` on PATH).
 Double-click `build.bat` to install the toolchain if needed and build the game.
+It calls `install-pool-map.bat` automatically before compiling, without an
+extra keypress. Friends only need to run `build.bat`; map setup failure stops
+the build and reports an error.
 
     powershell -File build.ps1            # builds build\Breach.exe + build\mw4_engine.dll
     powershell -File build.ps1 -Out mybuild
@@ -153,7 +156,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 40 (`src/net.h`). Hunt includes 24 map-prop disguises and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 41 (`src/net.h`). Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.

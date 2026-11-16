@@ -14,6 +14,7 @@ During preparation, choose a Survivor class once with F1---F6: Scout, Engineer, 
 | --- | --- | --- |
 | E | Area scan: six uses per match | Use a supply, door, generator, or alarm while human |
 | X | - | Toggle between human and a random local prop |
+| RMB + horizontal mouse movement | Aim | Rotate the disguise through 360 degrees; aim while human |
 | Q | - | Class equipment while human |
 | H | - | Medic treatment while human; aim at a nearby teammate |
 | F, held | - | Revive a nearby downed teammate while human |
@@ -23,7 +24,7 @@ Each Hunter scan captures the approximate 24-metre map area occupied by every li
 
 Each Hunt map has **24 disguise forms**: ammunition case, medical case, generator, pressure cylinder, wooden crate, steel drum, bin, jerrycan, fire extinguisher, tool chest, toolbox, cartons, pallet stack, cable reel, tire stack, sandbags, chair, stool, cabinet, filing cabinet, radiator, ventilation unit, cement bags and paint cans. Matching objects are placed in the scenario and use the same meshes as disguised players, so each form has genuine scenery counterparts.
 
-Press X to return to human, then X again for a different random prop. The host chooses the form and validates clearance; transformations have a 0.8-second cooldown and require supported feet with standing headroom. Props can move at reduced speed and retain their fixed orientation when the player looks around. They cannot shoot, reload, melee, throw equipment, use fixtures, heal or revive. Returning to human briefly raises the weapon before firing is allowed. Transforming cancels unfinished reloads and queued attacks without replenishing ammunition or health. Death, revive and rematch clear the disguise.
+Press X to return to human, then X again for a different random prop. The host chooses the form and validates clearance; transformations have a 0.8-second cooldown and require supported feet with standing headroom. Props can move at reduced speed. Hold RMB and move the mouse horizontally to rotate the object continuously through 360 degrees, then release RMB to keep the chosen angle. Ordinary mouse look leaves the disguise still. The HUD shows its current angle in degrees. Turning does not change the form or reset its transformation cooldown. Props cannot shoot, reload, melee, throw equipment, use fixtures, heal or revive. Returning to human briefly raises the weapon before firing is allowed. Transforming cancels unfinished reloads and queued attacks without replenishing ammunition or health. Death, revive and rematch clear the disguise.
 
 Keys 1 and 2, or the mouse wheel, select the two weapons in a human player's assigned kit. The Hunter has normal firearm and melee combat plus the E scan; thermal, EMP, shockwave and overdrive are unavailable. The Hunter can shoot through destructible Hunt doors and glass rather than spending E on fixture interaction. Other modes retain their existing thermal controls.
 
@@ -33,7 +34,7 @@ The mode uses Hunt scenarios in Foundry Crossing, Saint-Martin, Breach Tower, an
 
 ## Hosting and balance
 
-All peers should use the same current game build (network protocol 40). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt. The host also chooses disguises and captures fixed scan areas. Obsolete hunter ability requests are rejected. The new Hunt snapshot is versioned with the network protocol; all peers need the updated build.
+All peers should use the same current game build (network protocol 41). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt. The host also chooses disguises, accepts object-rotation requests and captures fixed scan areas. Obsolete hunter ability requests are rejected. The Hunt snapshot is versioned with the network protocol; all peers need the updated build.
 
 Opponent poses are sent only when visible. Hunter scan contacts use fixed approximate areas for six seconds. Hunter trap updates are limited by line of sight. Dead players have a restricted teammate view, and the built-in voice relay blocks dead-to-living communication. The listen host necessarily owns the complete simulation; these restrictions cannot control external voice applications or a modified host.
 

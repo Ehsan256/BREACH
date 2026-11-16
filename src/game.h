@@ -1034,6 +1034,7 @@ private:
     bool huntVoiceAllowed(int speaker,int viewer) const;
     std::string huntFilterMessage(int viewer,const std::string&) const;
     void huntLocalControls(float dt);
+    void huntRotateLocal(float deltaYaw,float dt);
     void huntSpectate(float dt);
     PvpPostMatch pvpPost;
     int pvpMedalSeq=0,pvpSeenMedal=0,pvpTeamworkSeq=0;
