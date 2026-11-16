@@ -40,6 +40,7 @@ $poses['d2-market']     =@{Map=2;Eye=@(2.0,2.0,-15.0);Focus=@(-2.0,1.0,-22.0)}  
 $poses['d2-tents']      =@{Map=2;Eye=@(13.0,2.5,-10.0);Focus=@(23.0,1.5,-20.0)}                             # clear of the existing canopy post at 12,-10.5
 $poses['d2-fort']       =@{Map=2;Eye=@(-4.0,3.0,0.0);Focus=@(-20.0,4.0,-13.0)}                               # fort house
 $poses['d2-overview']   =@{Map=2;Eye=@(0.0,52.0,-60.0);Focus=@(0.0,2.0,5.0)}                                 # wide outdoor
+$poses['d2-terrain-cliff']=@{Map=2;Eye=@(-43.0,10.0,-39.0);Focus=@(-61.0,15.0,-58.0);Environment='MW4_DBG=112;MW4_WEATHER=0'} # relief and signed triplanar seams
 $poses['d2-enemy']      =@{Map=2;PlayerView=$true;ExtraArguments='--face 0'}                                  # existing passive close-up lineup
 $poses['d2-explosion']  =@{Map=2;Eye=@(0.0,3.0,13.0);Focus=@(0.0,0.0,3.0);Environment='MW4_FXTEST=explode;MW4_FXAT=0'} # six frames after detonation
 $poses['d2-plants-close']=@{Map=2;Eye=@(18.0,1.3,23.3);Focus=@(18.0,0.7,25.0);Environment='MW4_DBG=112;MW4_WEATHER=0'}

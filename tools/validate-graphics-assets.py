@@ -39,7 +39,9 @@ def validate():
     if 'R"BREACHPBR('+expanded+')BREACHPBR"' not in header:errors.append('Embedded scene shader is stale; run tools/embed-scene-shader.py')
     for file,header,delimiter in [('sky.frag.glsl','sky_fragment_embedded.h','BREACHSKY'),
                                   ('weather_dust.vert.glsl','weather_dust_vertex_embedded.h','BREACHDUSTVS'),
-                                  ('weather_dust.frag.glsl','weather_dust_fragment_embedded.h','BREACHDUSTFS')]:
+                                  ('weather_dust.frag.glsl','weather_dust_fragment_embedded.h','BREACHDUSTFS'),
+                                  ('terrain.vert.glsl','terrain_vertex_embedded.h','BREACHTERRAINVS'),
+                                  ('terrain.frag.glsl','terrain_fragment_embedded.h','BREACHTERRAINFS')]:
         shader=ROOT/'assets/shaders'/file
         if shader.exists():
             embedded=(ROOT/'src'/header).read_text(encoding='utf-8')

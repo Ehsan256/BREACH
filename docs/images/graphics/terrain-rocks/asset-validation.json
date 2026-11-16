@@ -1,0 +1,1205 @@
+{
+  "payloads": [
+    {
+      "file": "assets/pbr/desert_sand/ao.jpg",
+      "sha256": "5ea7eaa951a2c8056ee87dc4824f7218df20d883a112d101a44e4830acdcb2a3"
+    },
+    {
+      "file": "assets/pbr/desert_sand/color.dds",
+      "sha256": "ddc85b20905570a0e0f282ae17b03f2ab5ef5b30cb2aa027ea7540f6bc83a19e"
+    },
+    {
+      "file": "assets/pbr/desert_sand/color.jpg",
+      "sha256": "dd68404b8eda411c938916a74a2f01b42094f18d37d02d38a40c2a664b444f22"
+    },
+    {
+      "file": "assets/pbr/desert_sand/height.jpg",
+      "sha256": "c1226e6a1899fd1ec4657eab5e97db039efc9cedd375bd05c19021656b983412"
+    },
+    {
+      "file": "assets/pbr/desert_sand/normal.dds",
+      "sha256": "0a46e3e830adde64e51aec1a4143b8a8f693e1493168b242f43ae6969eaa96f1"
+    },
+    {
+      "file": "assets/pbr/desert_sand/normal.jpg",
+      "sha256": "e47e90efb8d5b0b95b7d97e4644644b97b88a4ca09e93e9a09ff3ac37589b130"
+    },
+    {
+      "file": "assets/pbr/desert_sand/orm.dds",
+      "sha256": "35ef6ee722626ae1926bd1009c7c8f02774a6462659031602ba6900d012fcc8c"
+    },
+    {
+      "file": "assets/pbr/desert_sand/orm.png",
+      "sha256": "421037bca4b5fc3f62699150cc89078af39a64bb988a23e1c5eb6f6d43a50520"
+    },
+    {
+      "file": "assets/pbr/desert_sand/rough.jpg",
+      "sha256": "1caeda2a233420b0654569d2efaf8f1f80edc8b77fba7b707ecd1822d5daadb2"
+    },
+    {
+      "file": "assets/pbr/plaster/ao.jpg",
+      "sha256": "f8f86cf881e60383a5200c792191bfcb50d76660fb199d4261c1c6071e5ff4ea"
+    },
+    {
+      "file": "assets/pbr/plaster/color.dds",
+      "sha256": "1080646876965dca4a7809ad6745929a6351b9628117738e8dc444159125bc60"
+    },
+    {
+      "file": "assets/pbr/plaster/color.jpg",
+      "sha256": "3cbcafdfed49ce1e38c2e042f1a8a0b539c5e55988ec5df56d120be8fe16a2ba"
+    },
+    {
+      "file": "assets/pbr/plaster/height.jpg",
+      "sha256": "973d22489148e3bc4b4f194a81d746bf1bf70972ad57cbce49286dcf779932b1"
+    },
+    {
+      "file": "assets/pbr/plaster/normal.dds",
+      "sha256": "a735423ad3976e6e0f80f5baed5b7316e8873670f22fc4067c60fd85123398c9"
+    },
+    {
+      "file": "assets/pbr/plaster/normal.jpg",
+      "sha256": "1c294d56fb5ae92c7216d951bb0ed06d2fd5ed5f192f609966565a6f22f235a7"
+    },
+    {
+      "file": "assets/pbr/plaster/orm.dds",
+      "sha256": "c457dac75a607fc595945f3c56d37502a69fabdd1e021993b9183a3e51a67496"
+    },
+    {
+      "file": "assets/pbr/plaster/orm.png",
+      "sha256": "a94fd037613f327edc0e85aac715a1e231c450e5e8b9debd3243ec59b7f6b940"
+    },
+    {
+      "file": "assets/pbr/plaster/rough.jpg",
+      "sha256": "ca253b19dd7c822d523669a93c4746a77ba501e6d77264b6f82c746f5770e10b"
+    },
+    {
+      "file": "assets/pbr/stucco/ao.jpg",
+      "sha256": "53ed73c02a3211353b706b873089fbd13ab4112041a5658ec3e322b9f53af76c"
+    },
+    {
+      "file": "assets/pbr/stucco/color.dds",
+      "sha256": "971112e3a99160f618e65bbfc97cc19c728a33361271ad262ff5da6a498e9e21"
+    },
+    {
+      "file": "assets/pbr/stucco/color.jpg",
+      "sha256": "376895e7b636b9d84f9aa4ab220ffa115ee1919fc803e02d130e89fd797468f6"
+    },
+    {
+      "file": "assets/pbr/stucco/height.jpg",
+      "sha256": "5ab5e3f8dd7ef764d5aabe8121276ee2106d79f483837d2fe995315a7877fd7a"
+    },
+    {
+      "file": "assets/pbr/stucco/normal.dds",
+      "sha256": "ad978f975d72121aa161bf680f859634dcc8b48856280e59d651a8b7a5bcb62b"
+    },
+    {
+      "file": "assets/pbr/stucco/normal.jpg",
+      "sha256": "631d7c4c6f288d93d44404c9cdf08b44fcc117a3e59c1719a1825667131ba244"
+    },
+    {
+      "file": "assets/pbr/stucco/orm.dds",
+      "sha256": "8c05bf90cd4ccc86991b0a616d8489f9272fcdd213a22ad39e869c19f89e5118"
+    },
+    {
+      "file": "assets/pbr/stucco/orm.png",
+      "sha256": "61a76f5b56528a9eb2e217cc0c8f2c60c5908eb274e09bb02b33fc79e120a0b5"
+    },
+    {
+      "file": "assets/pbr/stucco/rough.jpg",
+      "sha256": "c15722e1a83a82c9bd3e8c356f96fe5ad1e15615b4fa31757bef999f0bfc1952"
+    },
+    {
+      "file": "assets/pbr/sandstone/ao.jpg",
+      "sha256": "591a92f91063047167bd6dfccf8ac09141de3ab8c2766ec2c6ad00fe3b25aca5"
+    },
+    {
+      "file": "assets/pbr/sandstone/color.dds",
+      "sha256": "a8cbc775441179ac254a9d3d676bba2e82a27ec5e503b90c7ba972df2f8b118c"
+    },
+    {
+      "file": "assets/pbr/sandstone/color.jpg",
+      "sha256": "89e88a63833fbe7bc4ea5c9bbea7a6870ed3a6d672217e12c7b05c28033aff26"
+    },
+    {
+      "file": "assets/pbr/sandstone/height.jpg",
+      "sha256": "5f4a731c7e4a6fb25c44fb7610a123d3f859dbc06ddf06487ceb2b72e2965602"
+    },
+    {
+      "file": "assets/pbr/sandstone/normal.dds",
+      "sha256": "e59c2a7b5bcb048c3d70cc2ace6e90b54528ec05ffb2d96388a49b24a2d3f455"
+    },
+    {
+      "file": "assets/pbr/sandstone/normal.jpg",
+      "sha256": "be35ffc6e16f5c4ba71643221698a181863f8897e8e942d167f5a327feb330c9"
+    },
+    {
+      "file": "assets/pbr/sandstone/orm.dds",
+      "sha256": "742f93dd108509edc657a86d8620e8cca09cd50e2a745effa2876ecbd3942ec6"
+    },
+    {
+      "file": "assets/pbr/sandstone/orm.png",
+      "sha256": "01e886301c1b2945b181f2339fbd87a0361f72bc18b513d9329d6f8ea51e0134"
+    },
+    {
+      "file": "assets/pbr/sandstone/rough.jpg",
+      "sha256": "73dd3df2c36422c8d32c47ad9a74f43b5e1a4fe903a75538bb001e2e54c557d8"
+    },
+    {
+      "file": "assets/pbr/rock/ao.jpg",
+      "sha256": "93cc0471ea96597b05014c079a224b1455c04e0e8cb812ed90fd8c7d7b63585d"
+    },
+    {
+      "file": "assets/pbr/rock/color.dds",
+      "sha256": "53ff6f72eea9d7bce80ee93c1a13ce1683cc3e694e13d962b9497fd12e30a70b"
+    },
+    {
+      "file": "assets/pbr/rock/color.jpg",
+      "sha256": "124c41516dad026ff2e37201a67452201ef448c4720788b8955b5d3dd2c125c0"
+    },
+    {
+      "file": "assets/pbr/rock/height.jpg",
+      "sha256": "d9316cc5de9ab3c81d60d71853de2be3e43c11e422afc71700e5c3fa16c024d6"
+    },
+    {
+      "file": "assets/pbr/rock/normal.dds",
+      "sha256": "2d8e341c0886798cff643c8848c86949c3043b1d060e97775cf0dd85d93f2e76"
+    },
+    {
+      "file": "assets/pbr/rock/normal.jpg",
+      "sha256": "aa42f422ece3541536d1e20015f0400008e0274439375839c7936b75e3f241d5"
+    },
+    {
+      "file": "assets/pbr/rock/orm.dds",
+      "sha256": "522c19708a9e7d689c4e79104a6c31994408a54ac33b58c97e138c1496abf983"
+    },
+    {
+      "file": "assets/pbr/rock/orm.png",
+      "sha256": "33574af9acd24701aea2fc6aa77897e8ac3aade6b712b85a94f0f728050be580"
+    },
+    {
+      "file": "assets/pbr/rock/rough.jpg",
+      "sha256": "b051d7ede8453a5847213230a204a4af68979847742cfc6d03d9b1aec9cb2aef"
+    },
+    {
+      "file": "assets/pbr/gravel/ao.jpg",
+      "sha256": "55a172b92246fc4f85bb2b2f171ebe6fdd1291d44133581b6335863dc5a0faf7"
+    },
+    {
+      "file": "assets/pbr/gravel/color.dds",
+      "sha256": "f326bcf0d7191911796b48c9dea209abfcc1d28eb99b7d375787846067eaa254"
+    },
+    {
+      "file": "assets/pbr/gravel/color.jpg",
+      "sha256": "e62fe8e9df773ced262f99a97208754185d76950f5a86dc6b83a3618b7f44288"
+    },
+    {
+      "file": "assets/pbr/gravel/height.jpg",
+      "sha256": "ddae88373e3e38b9af542eda4e069d241cc6be8381d6c8fb4d56a9a5c1c70b53"
+    },
+    {
+      "file": "assets/pbr/gravel/normal.dds",
+      "sha256": "842b6297bceee74f4501c38a0d7bb471c8096870f0eb222cbc1131fdcd3c8b9a"
+    },
+    {
+      "file": "assets/pbr/gravel/normal.jpg",
+      "sha256": "571c118b45773f649d52459781e73a03c7a68b9fe3e45544984c432845b342b4"
+    },
+    {
+      "file": "assets/pbr/gravel/orm.dds",
+      "sha256": "4a3beca0f4e0eceb11a1bc6ba9b5de6e4ac94e118fb7298dd345e02fee722c50"
+    },
+    {
+      "file": "assets/pbr/gravel/orm.png",
+      "sha256": "876f015f864b5432d4abcbc9b16c7670f7ca8719ffbb87abc654275192886776"
+    },
+    {
+      "file": "assets/pbr/gravel/rough.jpg",
+      "sha256": "7eb65a7ec6b89acb4c4d1b4176f72ae780fb2d911fc10cee391e6d787d6b3c2b"
+    },
+    {
+      "file": "assets/pbr/dry_soil/ao.jpg",
+      "sha256": "1246e56a3d7b3a2933e3a90baed4e34b7c430d26761dabfc693f6444ecddad7b"
+    },
+    {
+      "file": "assets/pbr/dry_soil/color.dds",
+      "sha256": "224df5fa41914e0ed924bb26cd7a37d1504a8abebc65e67bce3be6f789e5d970"
+    },
+    {
+      "file": "assets/pbr/dry_soil/color.jpg",
+      "sha256": "39d877b4c8f633bd7101b53a2815a1ca447502eb10d6d76fa576d7600afd7b36"
+    },
+    {
+      "file": "assets/pbr/dry_soil/height.jpg",
+      "sha256": "0e4162b45a5d108b179b7b412913f5cebde1a103012038a14ef7561c1bd6b708"
+    },
+    {
+      "file": "assets/pbr/dry_soil/normal.dds",
+      "sha256": "80a0f45c0a55e72b40e94a0de30c30ad59c05f06cc2f2592b0ae99012273b8eb"
+    },
+    {
+      "file": "assets/pbr/dry_soil/normal.jpg",
+      "sha256": "ce969b873bcbd72584786b403427b80cba3c70b6beb459e9eb209cdf062ccd56"
+    },
+    {
+      "file": "assets/pbr/dry_soil/orm.dds",
+      "sha256": "6ac585bc02c39954e6f814aedaccd39cb34c4c8136ca8ce71cbea9a2be020690"
+    },
+    {
+      "file": "assets/pbr/dry_soil/orm.png",
+      "sha256": "14f9bd4d79425776c16020e06929d7b861eec265c1030c471ad172c40dcaf66b"
+    },
+    {
+      "file": "assets/pbr/dry_soil/rough.jpg",
+      "sha256": "a62d465c7304c534bcdbec33b9b802200a63c7fb59f045fb03f8b1423cd3047a"
+    },
+    {
+      "file": "assets/pbr/mud/ao.jpg",
+      "sha256": "0c1eb729924ecf0f5bf0128d7952f41f90fb610631e393f6eaaef6917fad70c9"
+    },
+    {
+      "file": "assets/pbr/mud/color.dds",
+      "sha256": "71f8163e52ea866b70a9059feefc3acab48d4faa25c31bc7b728e59b33e8046f"
+    },
+    {
+      "file": "assets/pbr/mud/color.jpg",
+      "sha256": "97554c3034317db1188d6bac8be3c28a111e6f65db006c6b01a588fb4bc9a936"
+    },
+    {
+      "file": "assets/pbr/mud/height.jpg",
+      "sha256": "ba3d839f16ff56cb8844065371d1ebe6f778901f50a7a80ec5152b2d2191ab34"
+    },
+    {
+      "file": "assets/pbr/mud/normal.dds",
+      "sha256": "0af2f8f07e48aac5cc576b546903fcac5eebf41c419a388128d1161c1475e82c"
+    },
+    {
+      "file": "assets/pbr/mud/normal.jpg",
+      "sha256": "14f2202512ed263a702719acff722a5a9743a28f087223c14fe1b9b36e7424be"
+    },
+    {
+      "file": "assets/pbr/mud/orm.dds",
+      "sha256": "4c3c20ea9f7693069b269c49ebb79abd9c6c424aa56f9e8b1f4c902045d99f76"
+    },
+    {
+      "file": "assets/pbr/mud/orm.png",
+      "sha256": "b2f58004ae5a94caeeb46701a4691eb5e0d58025817bdc176dd781cc8ab0878c"
+    },
+    {
+      "file": "assets/pbr/mud/rough.jpg",
+      "sha256": "afd1763527cec7c1274d61509a55fd53f4d6e092435745e494d600296182325e"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/ao.jpg",
+      "sha256": "546fb65b4b42867b6fa706d9adb4e2c96c1162dda68db27116af3e82ea5c627a"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/color.dds",
+      "sha256": "8d12e3967eb606ef8015192d8518a0c0c161950d0b6caf70f6c7951aafe27e1f"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/color.jpg",
+      "sha256": "ba3eb3b3d3501417159a4a0263bce299aad4fd4fb4e0152dcd131554cfbcdfbc"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/height.jpg",
+      "sha256": "883a0c706ceb1a59b2bcfa06e08022a0e85a63c3cde8fe9bf4f4437663f27d73"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/normal.dds",
+      "sha256": "998d32989ae9faf92a8a008db947471ccc6210147fd4e58b89aeb0895ecf3756"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/normal.jpg",
+      "sha256": "2f2b6f8f54d42f7ea935a9ac48714cefacd3e14c3c72a07630b6db8fc5560fab"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/orm.dds",
+      "sha256": "8ede7d291e847dbd1cd77175abdbd288cf862db275099976382fbca3c659315d"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/orm.png",
+      "sha256": "abe40ff9b4a36fa357cdbee27427ee7e7dc88a5b60a359bf547883d6416f5c72"
+    },
+    {
+      "file": "assets/pbr/grass_dirt/rough.jpg",
+      "sha256": "cf5a0a3a2cf42e1f4de0ec0324cab358c0ecad8f89d7f40dc7b3d00bd19a31b6"
+    },
+    {
+      "file": "assets/pbr/palm_bark/ao.jpg",
+      "sha256": "547144d9f4f358d0186e9d1815e42dfafbb483acd2d10f29c65d9d08f2135372"
+    },
+    {
+      "file": "assets/pbr/palm_bark/color.dds",
+      "sha256": "5ac4a5f3ca20939cc15665279dc3d86ab1b81604fd6b81f89fe73b45f99ff98b"
+    },
+    {
+      "file": "assets/pbr/palm_bark/color.jpg",
+      "sha256": "c3ebf53d166d7f0366ffcf3f238ff1eae39d3462755f9a742637ca4e0cfb6337"
+    },
+    {
+      "file": "assets/pbr/palm_bark/height.jpg",
+      "sha256": "2d5d41b31e8f9a276b240e3638e2e4c58feb420743b3d644278cb198a09550b9"
+    },
+    {
+      "file": "assets/pbr/palm_bark/normal.dds",
+      "sha256": "f8b0667c59b04646cbc6b46edaf6699eb66ac27b1dac6c38c4b8377492c53326"
+    },
+    {
+      "file": "assets/pbr/palm_bark/normal.jpg",
+      "sha256": "9c89d27f938f5259ff015aefada87d8bcce157e3312eab3b3365c5725dcd69b8"
+    },
+    {
+      "file": "assets/pbr/palm_bark/orm.dds",
+      "sha256": "7807779dfa20ddf120c4820f1eda728ec5dba37713cb403e638ee1964c6dc28d"
+    },
+    {
+      "file": "assets/pbr/palm_bark/orm.png",
+      "sha256": "d95b5e83ddc8dedb51daa788d0713b7c5520c1a17ea948f618ce17ac99c6ef66"
+    },
+    {
+      "file": "assets/pbr/palm_bark/rough.jpg",
+      "sha256": "6bbf94d2753f8c2b6748a08ed75bb32b0d719d95d51b4e446a73097c3fdf3654"
+    },
+    {
+      "file": "assets/pbr/bark/ao.jpg",
+      "sha256": "c228fea568013ce88d86090c6f538aa7942ee219569888ac86d55a12e52c4c52"
+    },
+    {
+      "file": "assets/pbr/bark/color.dds",
+      "sha256": "abe01560c6d433ccb4c240be41598dd3b8e6b622026be71fe480d442d9551544"
+    },
+    {
+      "file": "assets/pbr/bark/color.jpg",
+      "sha256": "d8af319e7248d3352491bde40908c5ef237d550c2de16d2933eaf7e0e754b65f"
+    },
+    {
+      "file": "assets/pbr/bark/height.jpg",
+      "sha256": "10a30f765467f6a27a2a15d497be0d4f71fe70222f8415361019094b6a16ee8e"
+    },
+    {
+      "file": "assets/pbr/bark/normal.dds",
+      "sha256": "96055bc23d2e47a720da304ff500e3756f87c476d1748a39950a62a979dda5a4"
+    },
+    {
+      "file": "assets/pbr/bark/normal.jpg",
+      "sha256": "8ca1ec8e3c65da8089ff86c0c0a73fd064511cb1a74b5437993c75a4497da540"
+    },
+    {
+      "file": "assets/pbr/bark/orm.dds",
+      "sha256": "b4b7bb829f9e2a0e8da5dd441716ef3eaefbe049329ef91331f7c4c575a2f67e"
+    },
+    {
+      "file": "assets/pbr/bark/orm.png",
+      "sha256": "0cb53c7007e8b151501f0eaa181cd72486a52619e55258624394e22ac51b391c"
+    },
+    {
+      "file": "assets/pbr/bark/rough.jpg",
+      "sha256": "d8f9320486ccbf9f3aef93fb1d2187186d026384c47c75456a48c460b2669782"
+    },
+    {
+      "file": "assets/pbr/willow_bark/ao.jpg",
+      "sha256": "0664e2304efc9fe9db970bcfbbed08f2938e19f61e70e7059a1032e32419b1c2"
+    },
+    {
+      "file": "assets/pbr/willow_bark/color.dds",
+      "sha256": "b95199395be7173a214e4d0855c31d70428dedb659dbfe5f4d1d138a37acb3a7"
+    },
+    {
+      "file": "assets/pbr/willow_bark/color.jpg",
+      "sha256": "cb1bf9fd43ba15826bf18a1791863cd308a60a3dc5fc950d797dfedc235e662a"
+    },
+    {
+      "file": "assets/pbr/willow_bark/height.jpg",
+      "sha256": "47cee0ba45dde6b4ac41d64ffa1dec98d827c994681769727b75727d686f7be2"
+    },
+    {
+      "file": "assets/pbr/willow_bark/normal.dds",
+      "sha256": "e49bc0aaf50c0fe8d17a0c6af479179b3b63923ece79abb6be2ff91f56d5774c"
+    },
+    {
+      "file": "assets/pbr/willow_bark/normal.jpg",
+      "sha256": "64d1f976378fb83de23c8d83d2103e0f9de41a6c546f083ec25bb3851f41a6b8"
+    },
+    {
+      "file": "assets/pbr/willow_bark/orm.dds",
+      "sha256": "aced1c27d57f00a0e4fa4a7e2d6ec20a78b5917ea31a9ba0730e5588fe822e72"
+    },
+    {
+      "file": "assets/pbr/willow_bark/orm.png",
+      "sha256": "395986c3753be7198a27e2c01da41c1d274691294c33cee562e53eff7c40214e"
+    },
+    {
+      "file": "assets/pbr/willow_bark/rough.jpg",
+      "sha256": "fa6b8a62d8cdd76f6abe68f74284ce70ba0f01e411f0df0f8b3b10fc0593b95f"
+    },
+    {
+      "file": "assets/pbr/brick/ao.jpg",
+      "sha256": "332adc655d8070269d025abf0e47d2289bd08f301698119f2d9d1c39109ce5cc"
+    },
+    {
+      "file": "assets/pbr/brick/color.dds",
+      "sha256": "cce559ff6182b13d774876225319a8f3c6792aa1bef73fc60f754b4177aaa7d9"
+    },
+    {
+      "file": "assets/pbr/brick/color.jpg",
+      "sha256": "99f3f2db225486f848a598a4afb9db98c10dcf2bc4cde6248adac1713b9512fd"
+    },
+    {
+      "file": "assets/pbr/brick/height.jpg",
+      "sha256": "5203a4221c5c50bb8b372519850700cc4753cdf37017eceda4b262427a4a6c90"
+    },
+    {
+      "file": "assets/pbr/brick/normal.dds",
+      "sha256": "10e7488b7603683d5672fcaa3350f3199cc5ad9566cb1c245601887a0c9a6b0d"
+    },
+    {
+      "file": "assets/pbr/brick/normal.jpg",
+      "sha256": "535a5823e4f5ecfe3beb5a62b2f92e147fbd8921e24b980a043fc64deda61d1b"
+    },
+    {
+      "file": "assets/pbr/brick/orm.dds",
+      "sha256": "3b074fb49a4e0045159941bdfb1db52f8c094b68d262b6c0c0b78eb79cbad1f8"
+    },
+    {
+      "file": "assets/pbr/brick/orm.png",
+      "sha256": "25f9bdff6c84ab84782294b9a5c43f12326d36fa80e09f7ddba3f4199afda901"
+    },
+    {
+      "file": "assets/pbr/brick/rough.jpg",
+      "sha256": "ebcf0ce9de9d688a0122232afa223cbf914369dec670d1d26f1c419d4cec024c"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/ao.jpg",
+      "sha256": "44c2c3a9a6df97c6f9e79b12fdb125ce1289d9831c9ee715e9536ccb32aea6d9"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/color.dds",
+      "sha256": "715ddf3777770396831b6b401cd8ec99eb7ed97b31ba4f5783aa988748416fd6"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/color.jpg",
+      "sha256": "b8d6e06f15537a4fe54e85a6d64da224540d9380026095820ab9d42004ede69f"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/height.jpg",
+      "sha256": "4344fa22a10251aa484a2cc102d7a7d8d782992aa336058ed25a417823c7adc4"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/normal.dds",
+      "sha256": "dfaf23a18c655b8f231dfe020e33dd56c4b0abc62327df5c11b924edba68b344"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/normal.jpg",
+      "sha256": "90fd0ceb7f5d68fba7919447a790dd2ccfe3eafaa81763403ac11b828d46d938"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/orm.dds",
+      "sha256": "cdc99475a3ff8bc19cb175540b7a87b1d47e35ccec6d29046849cbcf8c0cac89"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/orm.png",
+      "sha256": "78d013051c4d08bad0109ba0beed0771a7d4204878549f93fa3c471094512570"
+    },
+    {
+      "file": "assets/pbr/rusted_metal/rough.jpg",
+      "sha256": "0cf69e5efe08bf9825a4c66360520628b37b3c356e6d31234db01bbbdbda48aa"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/ao.jpg",
+      "sha256": "64f76b68700ebb63f20921f28508ee2eb408911a1c73989bc6508feda74deab2"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/color.dds",
+      "sha256": "1a80717d60ab18141aaa8ce80b410f6482ed5f4053a3f07497538c44f4d04119"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/color.jpg",
+      "sha256": "1901b1d5f53c6ebc44b864a7dbf5d2d3bac7d662d4cf75f7ae7930cf57c401ff"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/height.jpg",
+      "sha256": "88e9094ad0d70711f7ba626db4d0a9f400ba3842d56aa0fea0ede36710a8ac11"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/normal.dds",
+      "sha256": "ae08884e3858cc3a236eb268a169a46a02143c6071688d593803118b58a622a5"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/normal.jpg",
+      "sha256": "be72f08c71b41d2230a966490aaea2fd477e431b03550daa743326040b656534"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/orm.dds",
+      "sha256": "9b472e7e25d62550968b270318065d3abaf9bdc47f5b4f2439352a66d8c037be"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/orm.png",
+      "sha256": "a948faf96671a55fba9f614ce59c3a5a047955f1865ff1bad7ab4bf6c2aa2f1b"
+    },
+    {
+      "file": "assets/pbr/corrugated_metal/rough.jpg",
+      "sha256": "16b1a55b0c828aa45d200c09fe95d66b61eb8a11ffaf43cf66ea4942bb4d8543"
+    },
+    {
+      "file": "assets/pbr/painted_metal/ao.jpg",
+      "sha256": "a066ebaadeeb398755f92d910ec560324c1eaf03e872bbcb6b913896924b1b28"
+    },
+    {
+      "file": "assets/pbr/painted_metal/color.dds",
+      "sha256": "d02d9b3ffeda6bbdc398fe79bfdb7f82236ff585a8fcab013a777b7baa1df355"
+    },
+    {
+      "file": "assets/pbr/painted_metal/color.jpg",
+      "sha256": "9b0471670b92972e65f2618e145215960e418ef6b957fd36865bf32758008a64"
+    },
+    {
+      "file": "assets/pbr/painted_metal/height.jpg",
+      "sha256": "5012809adf6b3be6cec153799036f1bee906d6e55c7eb4096be05351f824b878"
+    },
+    {
+      "file": "assets/pbr/painted_metal/normal.dds",
+      "sha256": "116b1ed814d2e5762417705f8f907ed5a64cb9b83ae48dab9cce152231d37b5a"
+    },
+    {
+      "file": "assets/pbr/painted_metal/normal.jpg",
+      "sha256": "da2afbc2f53c51c152a4db7c34e3655e21dded1c63470c8a599850ae01185795"
+    },
+    {
+      "file": "assets/pbr/painted_metal/orm.dds",
+      "sha256": "cd7591b6bc2750712e248220de62f1c1967d939ef26a4f93a44b9adeebcd64d9"
+    },
+    {
+      "file": "assets/pbr/painted_metal/orm.png",
+      "sha256": "1bac8393fb54a325e28d246cdc981e7c7f38c854083a22cb1976f5f03d406945"
+    },
+    {
+      "file": "assets/pbr/painted_metal/rough.jpg",
+      "sha256": "7022b1913413bd6269ee11e89afab49b3f7286af5e32da927f34f8b23f2ec4a8"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/ao.jpg",
+      "sha256": "2a49f0c2a199fbff0f5c3f530f2c939aa4c8bbda7888a6abbb0ceee336ff402f"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/color.dds",
+      "sha256": "d57c238143dac0ec0d1e2e141098fab8dbeb2a51d594885a882226220057902c"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/color.jpg",
+      "sha256": "4bf0bbf21ea3cd1ed81819b98197a4c43448356f47914e64b53b0a0344b928d4"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/height.jpg",
+      "sha256": "33843f129b9bf768eb48a4cd4c2f83988248f25cd3ff757bab5f4a9d4ddbbc81"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/normal.dds",
+      "sha256": "ce6e10ede810dbad348cc31b826cef4b8ed1fa62ab265db0df419d8c127a3370"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/normal.jpg",
+      "sha256": "2e987c27ed913ec918d35c0470a862a337ffdf49ed951a2ab08cb5d1a606eedd"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/orm.dds",
+      "sha256": "8f72dcb2fd141a3b75e1665773f7d7093044fc29914c563f5dd452ff4247e163"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/orm.png",
+      "sha256": "52ea1aa73bdfc3df9372831a45708d3d05e15c64c0e3cbedf0af0ed8d671f425"
+    },
+    {
+      "file": "assets/pbr/roof_tiles/rough.jpg",
+      "sha256": "44012e9b8fbcaf5a845fc070e53018324366cfb2e8014a28d3a4134f7184cdf3"
+    },
+    {
+      "file": "assets/pbr/rubber/ao.jpg",
+      "sha256": "5a3bc98556e93518f25e4a0a919feb9f0577155252efa016fc502e307a1d5e55"
+    },
+    {
+      "file": "assets/pbr/rubber/color.dds",
+      "sha256": "2e8e3104488cf1f0f57e5df76ec4e139ec1083ee4baf8d8e24401d8d34f99ad3"
+    },
+    {
+      "file": "assets/pbr/rubber/color.jpg",
+      "sha256": "8a064dfbbefeaac698a93c266be11ab3e4df7c6b80ba142df95ffb6d34d66682"
+    },
+    {
+      "file": "assets/pbr/rubber/height.jpg",
+      "sha256": "37dd64b5e8d3dbcece7a7ab8c43cd33af6726321aec99a6b206805c0084ac358"
+    },
+    {
+      "file": "assets/pbr/rubber/normal.dds",
+      "sha256": "7c3f617573045ebf1971974c55e7e4a1ec5712fb37789ff8c3c796c209b3a861"
+    },
+    {
+      "file": "assets/pbr/rubber/normal.jpg",
+      "sha256": "01ce0ee78b89f66ca8f3580964fd1d67531debe89f05ddde01273bfe574846e2"
+    },
+    {
+      "file": "assets/pbr/rubber/orm.dds",
+      "sha256": "74d98240166d0b946f4d3c4c2a155562c953abaa2c309d00499eeb73e57fab51"
+    },
+    {
+      "file": "assets/pbr/rubber/orm.png",
+      "sha256": "6cd17cddea558f23b2574aa39ad4be5b45aec518f575a6aabf65fe7c0bf16a0a"
+    },
+    {
+      "file": "assets/pbr/rubber/rough.jpg",
+      "sha256": "0abd193472a08ed09eaad87c7e6e6cefca378e2fc6e42fd156669624a697c8e5"
+    },
+    {
+      "file": "assets/pbr/moss_rock/ao.jpg",
+      "sha256": "49c6472a20cc70da7df6fa8794b865fe4de185ca47c48ad1f64070dae6611734"
+    },
+    {
+      "file": "assets/pbr/moss_rock/color.dds",
+      "sha256": "54d868549e1a9f9d28655c47eef91c821f1e79401fd47d7edada9673b7eb73cb"
+    },
+    {
+      "file": "assets/pbr/moss_rock/color.jpg",
+      "sha256": "a649fa22f5458459bad768bbf5535566d0137efaee4c4e6d5e2ca6bc5a580192"
+    },
+    {
+      "file": "assets/pbr/moss_rock/height.jpg",
+      "sha256": "9a0d18849539a83bf8a86b65176ee172b6210c45649b23883eefbd2ef2e6e9fa"
+    },
+    {
+      "file": "assets/pbr/moss_rock/normal.dds",
+      "sha256": "b80f1b8c83b6aef97d209a334d761da41325c70a2757566dd3d40551245b8fb3"
+    },
+    {
+      "file": "assets/pbr/moss_rock/normal.jpg",
+      "sha256": "eb9c43f85ced7fc199c62aaa0465d3af2d87e25dfaa676b7d9ca1931fc175e54"
+    },
+    {
+      "file": "assets/pbr/moss_rock/orm.dds",
+      "sha256": "3b1c4cff4e4be41568f3bc19d47ea472a9c21cd3ca42c03a8286d659309fbbb1"
+    },
+    {
+      "file": "assets/pbr/moss_rock/orm.png",
+      "sha256": "e06870ebc3bc00d9965268a270dfba624fe80ec670e620d20888a3ddb911678a"
+    },
+    {
+      "file": "assets/pbr/moss_rock/rough.jpg",
+      "sha256": "1f321ef2eba1bea54a1a82520a4246c5d05a1956490ecdb614243e69d5fb0857"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/ao.jpg",
+      "sha256": "830bc77b80947ca129ba30fcd13770a0885d3f7c440cc72b0941c6e006ed238c"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/color.dds",
+      "sha256": "85cc3e8800a9440f5569faa5cafbaed74b72d01433dd62b13b556f081174f851"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/color.jpg",
+      "sha256": "a73acfe6b838ad13c3fc76d32149a45dae936119e6e981f979c976c298145662"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/height.jpg",
+      "sha256": "1dd3cc3911ea440afb4a198528fedd998cfd5655780c206282b4c3248b134a35"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/normal.dds",
+      "sha256": "86459ff3e85a7832d19b3d7a9030ef4fb767de915ec8f95bab73120188647f04"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/normal.jpg",
+      "sha256": "6dac4858e88adab45acb96f2fa9da1d87a634fb00e430625fdd963ac5917edca"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/orm.dds",
+      "sha256": "de43281c939b5d6e2757929a0ea5a582f58bf1e4a652838e0cf9fb08bb70253c"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/orm.png",
+      "sha256": "0f144c75db117d1e9d88cd5787337a3c249a19d7440261d78bcf5ff981c1cf40"
+    },
+    {
+      "file": "assets/pbr/stone_blocks/rough.jpg",
+      "sha256": "fcd5c37283fce026b431be2f2f435e40eb386ac7d5401233d6778ae39db158fb"
+    },
+    {
+      "file": "assets/pbr/canvas/ao.jpg",
+      "sha256": "edae07bbbde4878808f709a31e8915155f8d501c895c2bbf576a2f603c6a74c6"
+    },
+    {
+      "file": "assets/pbr/canvas/color.dds",
+      "sha256": "5e50f6de3107bd745d4c7fdd955300ea1bd472445ad72fe9f2b0ab4948131543"
+    },
+    {
+      "file": "assets/pbr/canvas/color.jpg",
+      "sha256": "30f2df63d4bfbeb53850bb9b8f43b6e85e797dbfc108ee627c2736198eebe5af"
+    },
+    {
+      "file": "assets/pbr/canvas/normal.dds",
+      "sha256": "0793348e77a155a820f41fd791474fa6698824fd00c29c99f8a82ba7584921e1"
+    },
+    {
+      "file": "assets/pbr/canvas/normal.jpg",
+      "sha256": "81e677970c02c6827212324371019d5f44050c2e6ec8307f191e282bfffda96e"
+    },
+    {
+      "file": "assets/pbr/canvas/orm.dds",
+      "sha256": "a12f7afecb7278818e5dc3c421fb25f2394315b76151c1947b15eea2eb6cf589"
+    },
+    {
+      "file": "assets/pbr/canvas/orm.png",
+      "sha256": "3e3adc36837bdde762c6099367a8769600d967159902f1cb47f7e9035387b260"
+    },
+    {
+      "file": "assets/pbr/canvas/rough.jpg",
+      "sha256": "30c5cbcb387badc14ea41f4cec2d608616aa179e023e3b0d087840a02751bf70"
+    },
+    {
+      "file": "assets/pbr/wood_planks/ao.jpg",
+      "sha256": "a5f49d16981f79969ca7ef3fe844cf466947367398dba26d62f12b7ee17897eb"
+    },
+    {
+      "file": "assets/pbr/wood_planks/color.dds",
+      "sha256": "f4ab36b3773f7a15e83fa960c6e16354973765a0b3759265791760ae70bea6ee"
+    },
+    {
+      "file": "assets/pbr/wood_planks/color.jpg",
+      "sha256": "4418399b1f4a6998b49e01fe3acfabfe76c07de5997c5101ea1aa22610768d63"
+    },
+    {
+      "file": "assets/pbr/wood_planks/normal.dds",
+      "sha256": "a4fada448f4a9c8dc25003503703a05542269155a98fcd1a03e0f1a713ff4537"
+    },
+    {
+      "file": "assets/pbr/wood_planks/normal.jpg",
+      "sha256": "0d36b3ac4c63cf2b4f4273cf666e84831ee7ec39c726e1ef19462f45388b21c8"
+    },
+    {
+      "file": "assets/pbr/wood_planks/orm.dds",
+      "sha256": "2ee6e994d1ef7e28c6d42c13eb912dc5cf510040d6309e7e649b2903d9959c29"
+    },
+    {
+      "file": "assets/pbr/wood_planks/orm.png",
+      "sha256": "52580021a19effe3bbd4fc3cb0384a3e283676759aec0369f1d09b5fdb3ce5aa"
+    },
+    {
+      "file": "assets/pbr/wood_planks/rough.jpg",
+      "sha256": "5f00b2c220e563fe5d7e23c1e6d8dbc8547c3789d39671071f430b088fef83a9"
+    },
+    {
+      "file": "assets/foliage/fern_02/color.dds",
+      "sha256": "4f149dfad3c0af7b13db47dd839d4f4c9de09193d80a2f4f2056251741934091"
+    },
+    {
+      "file": "assets/foliage/fern_02/color.png",
+      "sha256": "871b875ef0f13ba4d9739f650980b28db94135262369cdebdb08663a7f46a61f"
+    },
+    {
+      "file": "assets/foliage/fern_02/normal.dds",
+      "sha256": "265c5f8f1b14273d0081096a08bbb5204c7d75e356b407e2880f736c88928116"
+    },
+    {
+      "file": "assets/foliage/fern_02/normal.jpg",
+      "sha256": "e09fd73533f11dcc3f0ce2b3d1bc23d43c27e4f85873cabc10234cee04a8df8e"
+    },
+    {
+      "file": "assets/foliage/fern_02/orm.dds",
+      "sha256": "4b3e4ae1283417a77def2e17d5346b28a6b3ffc590e134d8e79d080cd88b2a9e"
+    },
+    {
+      "file": "assets/foliage/fern_02/orm.png",
+      "sha256": "13557d563814ba3115d1eb03d14285040ea72a878077003e0b2274e3fd62262e"
+    },
+    {
+      "file": "assets/foliage/grass_bermuda_01/color.dds",
+      "sha256": "a555b1a28a01ad130822852b4da6f89ad36821d7c1bd78be4f0ed4a39e83f5a4"
+    },
+    {
+      "file": "assets/foliage/grass_bermuda_01/color.png",
+      "sha256": "0d5ec291b81419848469db58689d6bbce805d6f1610055be19f00bb3492aa829"
+    },
+    {
+      "file": "assets/foliage/grass_bermuda_01/normal.dds",
+      "sha256": "acb056031e98a8ed800bc386000dd68c8da33472f8d91a2e14f3540fee25210d"
+    },
+    {
+      "file": "assets/foliage/grass_bermuda_01/normal.jpg",
+      "sha256": "4fe9a64a397bbade4b9aef2c873f1aa9b69762e3707f3d94930fb02758d423bb"
+    },
+    {
+      "file": "assets/foliage/grass_bermuda_01/orm.dds",
+      "sha256": "e00e87feb0d8d16f93184fa16c55e01bd59221db301880d7a085453c4b469791"
+    },
+    {
+      "file": "assets/foliage/grass_bermuda_01/orm.png",
+      "sha256": "80b800b91c7ec2b0728717adc09a8490dc16ee39799594bbf1df59d7be85729d"
+    },
+    {
+      "file": "assets/foliage/grass_medium_01/color.dds",
+      "sha256": "e7d19c9142136ce3f2b7a43434fa0b317df8b8d4f7c90804306110cfbe3c9670"
+    },
+    {
+      "file": "assets/foliage/grass_medium_01/color.png",
+      "sha256": "324d93415bfb279817553763165d8850b19e6736723d8060f10c9b114cb3274f"
+    },
+    {
+      "file": "assets/foliage/grass_medium_01/normal.dds",
+      "sha256": "b830fdf69b5b0644b58bce03edadf5705f61aec2f32bd0e7a89f4d4a912947bc"
+    },
+    {
+      "file": "assets/foliage/grass_medium_01/normal.jpg",
+      "sha256": "b6505e2c20b7fc796c1e9e740c7027f9535417fc51fa0b4324aa057894a92d12"
+    },
+    {
+      "file": "assets/foliage/grass_medium_01/orm.dds",
+      "sha256": "88dff3a91e90be36bbb8a2e3f40dd22fc3a1ad4130ee78c226179d5f9136b65b"
+    },
+    {
+      "file": "assets/foliage/grass_medium_01/orm.png",
+      "sha256": "bad8837726b2e4c7a0b510afb0cf46f172377b94a56a2ad83d0f5de86a77bfcb"
+    },
+    {
+      "file": "assets/foliage/shrub_01/color.dds",
+      "sha256": "fd8c4449cbac9a7bfc469cc20dd6d7210dd2df59b8378bc3756b3b6cfea9899c"
+    },
+    {
+      "file": "assets/foliage/shrub_01/color.png",
+      "sha256": "baba5851ecda2e9bb43dc1e10d778191a6f3cf516b9506ab593cf238bb795059"
+    },
+    {
+      "file": "assets/foliage/shrub_01/normal.dds",
+      "sha256": "662956b42e50d5546609d76e2a5fde764b15d51ac4a0cb69354c5b74b5fc0911"
+    },
+    {
+      "file": "assets/foliage/shrub_01/normal.jpg",
+      "sha256": "724c54f254b50abdbff8f19c20e176372fafa19e98ccefb2fde3b5bcc69f38b2"
+    },
+    {
+      "file": "assets/foliage/shrub_01/orm.dds",
+      "sha256": "01969f736fc7700b6707a8424e0b4a9f466326f41c72504a54bf107f88eb2613"
+    },
+    {
+      "file": "assets/foliage/shrub_01/orm.png",
+      "sha256": "21cd372550cc868312fc1652496d3921f4065a7932a211db8a21c42a41dcd938"
+    },
+    {
+      "file": "assets/foliage/shrub_03/color.dds",
+      "sha256": "410fedfb9eebf96e2d34d6f5cd2e0e5d7267f46a1e68b9441a3822c1c2adaaa3"
+    },
+    {
+      "file": "assets/foliage/shrub_03/color.png",
+      "sha256": "6614f0c42363aaf7f8a96b0cdc7cab53029e000aa61da3cbdebf49f0d763e0b1"
+    },
+    {
+      "file": "assets/foliage/shrub_03/normal.dds",
+      "sha256": "bff684c19bc59c37567577ec938fdb8ec89925a71e9ecacb3043c24284beaec9"
+    },
+    {
+      "file": "assets/foliage/shrub_03/normal.jpg",
+      "sha256": "e1b18b61d0504639e644853cad14447981239c737b54b0aa4e493dd7b4e05607"
+    },
+    {
+      "file": "assets/foliage/shrub_03/orm.dds",
+      "sha256": "e67e24a3c849174ef0329877800bf90a23ab189ade8d424b1cf8878713b030e3"
+    },
+    {
+      "file": "assets/foliage/shrub_03/orm.png",
+      "sha256": "207c101fff81b82429dcc3dbc82134c600203fd73e58e4153aeef004ad9e042c"
+    },
+    {
+      "file": "assets/foliage/wild_rooibos_bush/color.dds",
+      "sha256": "10f601215d1f9124e9f27f3cb7e18a171ec5f9a71a456c569899e7501d720076"
+    },
+    {
+      "file": "assets/foliage/wild_rooibos_bush/color.png",
+      "sha256": "628bf9ec7355ca9d90943b9e66afaf6427be87b8c31be20d7f4d16dca325079c"
+    },
+    {
+      "file": "assets/foliage/wild_rooibos_bush/normal.dds",
+      "sha256": "a1747a7bd8c7639234075177ab28ab6d41155c71601e14565d7c22bb1f30217d"
+    },
+    {
+      "file": "assets/foliage/wild_rooibos_bush/normal.jpg",
+      "sha256": "6897655ad3a973382232e9db8c08a15986bfe1e035d78c433eb85d01bfced669"
+    },
+    {
+      "file": "assets/foliage/wild_rooibos_bush/orm.dds",
+      "sha256": "f0098a5c061197e895120f5808b73464d0f0b6e6aca41f0347a2be668f953b02"
+    },
+    {
+      "file": "assets/foliage/wild_rooibos_bush/orm.png",
+      "sha256": "998c1bd0352dba03fddf9a084709be6660712bdfda8d61430885e0f37bf26c54"
+    },
+    {
+      "file": "assets/foliage/palm_v3/color.dds",
+      "sha256": "e9c68b660cbb5b7c5231bc36267693bdbb80ab37fb93128c68f0fee775cf1605"
+    },
+    {
+      "file": "assets/foliage/palm_v3/color.png",
+      "sha256": "2c6620bd7ee43a4230a1b3f2e90b2166eefca35f9cb1c4e56e614c4d7307ad4a"
+    },
+    {
+      "file": "assets/foliage/palm_v3/normal.dds",
+      "sha256": "f3d7a2a691967ff5e82ee15dc6b82a548bdf8fbb655c7e1b57c8d506dc6ceb4b"
+    },
+    {
+      "file": "assets/foliage/palm_v3/normal.jpg",
+      "sha256": "f87aeb41b4b73b3c118c4bbe24813de170d39301ab7b2059b5302b54a07cf3df"
+    },
+    {
+      "file": "assets/foliage/palm_v3/orm.dds",
+      "sha256": "d2ced4a33c86f5ea90b702c6bce78d77a6dd4bc6b5c66e713fa012f1d8330ff3"
+    },
+    {
+      "file": "assets/foliage/palm_v3/orm.png",
+      "sha256": "2063ed3b6cb58d3a9d8bd662a127ef05890d6fd1cefa223e959742adf4ccae75"
+    },
+    {
+      "file": "assets/models/plants/desert_palm_1.bmesh",
+      "sha256": "6bc11b110599790994a3583cd338928f7af1008910e1806d2a8a276a61dfc9f6"
+    },
+    {
+      "file": "assets/models/plants/desert_palm_2.bmesh",
+      "sha256": "b45c80e8545b77edaa2e0a4d2fd553f60a64d3f4039cdb797b312ceb0cb1d444"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_01.bmesh",
+      "sha256": "27a0863513f0a8f550938f20ac124e7e949230b7c490012f90b8f98a8a6f814c"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_02.bmesh",
+      "sha256": "3b45cc14ef1f5e2eb2410e0b51fc653ba805629580c20ebab3f1b0dfc2a6cb21"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_03.bmesh",
+      "sha256": "9413a14e5ab8aab4e317413a0c1298058bcf662d4a8f622b7ac8662e39e8902d"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_04.bmesh",
+      "sha256": "665e45850c9153ead2e851e8bb810c0fe78db112a7021198065781e65fe19930"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_05.bmesh",
+      "sha256": "5cb26bd08dffedbb222caebc8d020379f755906fca16aa5d026adba0924b7e00"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_06.bmesh",
+      "sha256": "88139223b5189877bae7783dbaadd4399c619797ed2a683ace4653d4d93e4279"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_07.bmesh",
+      "sha256": "f4ce41763180b34bb06d5b1b14d60995fbb8dc9e8680eb2cbf662c7ce014ee3f"
+    },
+    {
+      "file": "assets/models/rocks/fractured_rock_08.bmesh",
+      "sha256": "8b0f4a875f2b0a66ae14c99f08ac4191a1910d6f41043b115d58db1026072def"
+    },
+    {
+      "file": "assets/models/plants/shrub_03_a.bmesh",
+      "sha256": "25971dc99a2f86952ea0fab3cdf6f2703d6c32c533d6f7c7139924d9982f20aa"
+    },
+    {
+      "file": "assets/models/plants/shrub_03_b.bmesh",
+      "sha256": "4fc789ed89e5afb1a696a3ee70feb724d58a049520485c5c759f3584cbe3ec42"
+    },
+    {
+      "file": "assets/models/plants/shrub_03_c.bmesh",
+      "sha256": "04abcd17e2fd5c658e7050eaff668e5d267f7e79a77416647c8a82fc19ffcdd3"
+    },
+    {
+      "file": "assets/models/plants/shrub_03_d.bmesh",
+      "sha256": "46adb8162bdf7c036991b7c1563191fa300dc29423af2e4ea8b27ce7a90284af"
+    },
+    {
+      "file": "assets/models/plants/wild_rooibos_bush_a.bmesh",
+      "sha256": "b862000f6cde329fb0c98c470c2d94cab9775afcaa318f46a559656479db3148"
+    },
+    {
+      "file": "assets/models/plants/wild_rooibos_bush_b.bmesh",
+      "sha256": "2eb3c081d38800838d7e6c3de506dc5525684071c3b7f28bb34674264349a57e"
+    },
+    {
+      "file": "assets/models/plants/wild_rooibos_bush_c.bmesh",
+      "sha256": "810f255f8762b51af0abe904ff17a246ac84c6a723f9826261ec924381eb5be6"
+    },
+    {
+      "file": "assets/models/plants/wild_rooibos_bush_d.bmesh",
+      "sha256": "533113f2b2fa17c633eafe9eb59aaa08e036db197996e49ae4204b21a897e605"
+    },
+    {
+      "file": "assets/models/plants/wild_rooibos_bush_e.bmesh",
+      "sha256": "057114458040644abc90afce6d7ff0c5f544c9dabdd8d6727bd2a6a1d60f997d"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_small_a_LOD0.bmesh",
+      "sha256": "7c391e351e3a2c6d58bcacf3ededb9188296f97e586cb3d1a432bf707703a2e7"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_large_b_LOD0.bmesh",
+      "sha256": "b21d7a0b5f1f56f4f75d16276cf95d9539c5f80aa8a220fc24a7283e79910ce8"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_mid_b_LOD0.bmesh",
+      "sha256": "87c0c8473849f2b8d60233828ed3bb18aeb9c1c9d3d8eeecaf5722f6e04098a8"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tall_b_LOD0.bmesh",
+      "sha256": "73eea34e9eb75a6f9c421a3a3714fe39b036d6828769f62f32eebdd6071f3b8e"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tall_a_LOD0.bmesh",
+      "sha256": "2347ab05325f52cfce4907338eafa0dc934ee8ebdada4f4dae1781d599fe0139"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tall_c_LOD0.bmesh",
+      "sha256": "6029615aeaf69eda8c130703cded5ad773692216d1fbcf32a2e8efca0b6d7ea2"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_small_b_LOD0.bmesh",
+      "sha256": "cb18841fb6573ed07dfa46dbc7b90c931c3f4d8e3d5e1b498a03f07d3458019c"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_mid_c_LOD0.bmesh",
+      "sha256": "aac964f1f641f6d56627bf999d303ba0c023dc10455980a6c984b0f41b29ae76"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_mid_a_LOD0.bmesh",
+      "sha256": "22c72fd2e2d2f6408f7c1bf413d3254811b571efdebd973725466ab48149fa49"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_large_a_LOD0.bmesh",
+      "sha256": "6b5db576c0645ed645462a8133608fc91cb386200d3870c6460594d65a504c9e"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_large_c_LOD0.bmesh",
+      "sha256": "c2ef728605c17b25a20ca498d3f187b08a236c2087e6500b4981d1ee2a449b42"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tiny_c_LOD0.bmesh",
+      "sha256": "a79ad2327520c4d82de211ffa806dcaa9feb4201cce3a0b768ec2fe875fd67aa"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tiny_a_LOD0.bmesh",
+      "sha256": "f8681aea14eaefd23557f86136e5645e3972b562c6a02664918c9466d441cd94"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tiny_b_LOD0.bmesh",
+      "sha256": "ba74f340d80d6453a27bcf1efa024ad0cd7d6b16820c971c4ed9bef205108a51"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tiny_d_LOD0.bmesh",
+      "sha256": "dbf859af1fdbd06f210418d9be9dda845ec64bca7694c5f3820130dda0adbe6d"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tiny_e_LOD0.bmesh",
+      "sha256": "8b59d313e1e020eba40bf819aea05cd01fa5cfa20ec3014e641bdfdfc5c482f9"
+    },
+    {
+      "file": "assets/models/plants/grass_medium_01_tiny_f_LOD0.bmesh",
+      "sha256": "40f8542ce5d1dc2a1a67d8e819cea399f9d45c10db981fb696ca40100856c755"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_dead_a.bmesh",
+      "sha256": "197d10cf67f2e32a339552c28dead4e1c898cd8752bb9639e0e318a81f6d3312"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_dead_b.bmesh",
+      "sha256": "27333497036744d96c1b1c2f0ee4231c28a2fc7c811a72cf764625c8a7b1350a"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_flattened_a.bmesh",
+      "sha256": "3edd36bdef38b188860e0fc36b9bd62a449df8054da98e2282c5116f7f53f5d2"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_medium_a.bmesh",
+      "sha256": "42a73229d61a24f37791a0b58f300a9bceafacd561ca088c9c1d7572d6b1f551"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_medium_b.bmesh",
+      "sha256": "fda77f7b5e37c1a145a267dbb6263d7ea7303f7322c8bd5d0b217f1b5b3e191f"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_medium_c.bmesh",
+      "sha256": "c84122de92d64df50cbdcdde52c8d44d3c0fc3666ca3ba6c5e11774f7fd27ea6"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_medium_d.bmesh",
+      "sha256": "6e7d924d892b27e89ed4dcf8c64d351bf80b1a6fa77e49295cdc294fa4cb3a56"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_medium_e.bmesh",
+      "sha256": "1439e8d56f71d8e21b69015d1694a52a77b3229dbf2a46c01326a545efc54a49"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_medium_f.bmesh",
+      "sha256": "59efdae832390258ded86b2f4232bcaaa4bc205c9c4c76a9e7641a315cceebf3"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_seedling_a.bmesh",
+      "sha256": "7057e3575334bbee9cbfe63e6aca37d3d6e02893af6a5557e2e743bf65fabe97"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_seedling_b.bmesh",
+      "sha256": "41afdb7c3801dacd2dfda8a37d70aa453d8eea77e4d5c857c6fd7d8f76751da5"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_seedling_c.bmesh",
+      "sha256": "cce79febffc13a0eb11ff124b851e69a6d06b652544ef6a85d953ed33b3b1d5d"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_seedling_d.bmesh",
+      "sha256": "07a2fabf5436166025a9e5d26622de0abb5417f6fc961288ece11f413d6e0571"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_single_a.bmesh",
+      "sha256": "45637ca87971cceeaf74b5ee2b64f8631627f83f7a4680b12b5297f81c4e33f8"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_single_b.bmesh",
+      "sha256": "226ee3f0426ee11f0e0e20ae3075eeb78444e9f56cf1f3fefe9ae148ba11dce4"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_small_a.bmesh",
+      "sha256": "bdf5b3f8d51602132515dc6c3eb3115e14f3fa94a78b847eee95449470bc5dd7"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_small_b.bmesh",
+      "sha256": "fc40762589f8030d9368d3fa692f426ebe80bb581bf69dbe2452391c882fac48"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_small_c.bmesh",
+      "sha256": "ab7f10e97e3e561b7fc949deae2105916c1f3bca6928f4ff4bacf3381850661a"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_small_d.bmesh",
+      "sha256": "fa249ec6427803a81523f94fab67e81e9acd30c7d2a36198b22b344c8daf0cce"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_small_e.bmesh",
+      "sha256": "08fb0f0ee0b86632e857a48b3e3932d22c6c72d41a00aa30fcff3ccee1e7be72"
+    },
+    {
+      "file": "assets/models/plants/grass_bermuda_01_small_f.bmesh",
+      "sha256": "51011a853cb44ccb4818a3bf900412b9f944cd01ed89b43492321b3e07a5b56f"
+    },
+    {
+      "file": "assets/models/plants/fern_02_b.bmesh",
+      "sha256": "52bf1415a9b31ee7e047fa9bdbac55fc0a679a05cc85fc9ab8b59a4f33ff3312"
+    },
+    {
+      "file": "assets/models/plants/fern_02_c.bmesh",
+      "sha256": "439d8c78cf5c9b0fd8ec3931b9e6bd3ff2050032c9c87552a02059ceda32f399"
+    },
+    {
+      "file": "assets/models/plants/fern_02_a.bmesh",
+      "sha256": "64e20b782a6228a6f4d46fa2cb603b1e576634eff620269e4326044efb1d9560"
+    },
+    {
+      "file": "assets/models/plants/fern_02_d.bmesh",
+      "sha256": "e9ef40e98cc6b4cedd97d576b2777daf73ade13be3d0a330f22afc61cf170eb3"
+    },
+    {
+      "file": "assets/models/rocks/plateau_cliff_01.bmesh",
+      "sha256": "0965dccb54069f84ea09deca46e3aff26f5d5f8451c594fd04f1f580638dee2b"
+    }
+  ],
+  "errors": []
+}

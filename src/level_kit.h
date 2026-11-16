@@ -33,6 +33,7 @@ struct LevelKit {
     MeshBuilder mb[MAT_COUNT];
     // Original nature triangles remain available to ballistics and the render fallback.
     MeshBuilder naturePhysics;
+    MeshBuilder retainedStaticPhysics;
     MeshBuilder* meshOverride=nullptr;
     std::vector<AABB>& col;
     std::vector<Lamp>& lamps;

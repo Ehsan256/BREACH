@@ -200,13 +200,13 @@ void prepareEnvironmentProbe(int map,int quality,Shader& sky,const Vec3& sun,flo
     if(!success)logLine("[ibl] sky capture unavailable; retaining hemispheric ambient");
 }
 
-void bindEnvironmentProbe(Shader& shader,const Vec3& ambient) {
+void bindEnvironmentProbe(Shader& shader,const Vec3& ambient,int textureUnit) {
     GLint location=shader.u("uIblOn");if(location<0)return;
     glUniform1i(location,available?1:0);if(!available)return;
     glUniform3fv(shader.u("uIblSH"),9,&coefficients[0].x);
     shader.set1f("uIblGain",std::max(luminance(ambient),0.f)/referenceLuminance);
-    shader.set1f("uIblMaxLod",maxLod);shader.set1i("uIblSpecular",probe&&preparedTier>0?1:0);shader.set1i("uIblCube",4);
-    if(probe){glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);glActiveTexture(GL_TEXTURE0+4);glBindTexture(cubeTarget,probe);glActiveTexture(GL_TEXTURE0);}
+    shader.set1f("uIblMaxLod",maxLod);shader.set1i("uIblSpecular",probe&&preparedTier>0?1:0);shader.set1i("uIblCube",textureUnit);
+    if(probe){glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);glActiveTexture(GL_TEXTURE0+textureUnit);glBindTexture(cubeTarget,probe);glActiveTexture(GL_TEXTURE0);}
 }
 
 void releaseEnvironmentProbe() {

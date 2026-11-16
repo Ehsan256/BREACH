@@ -1,6 +1,7 @@
 #include "game.h"
 #include "nav.h"
 #include "classic_dust2.h"
+#include "terrain.h"
 
 #include <cmath>
 #include <queue>
@@ -20,9 +21,10 @@ void NavGrid::configure(const WorldBounds& b) {
 }
 
 void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& rampList, float inflate, float stepHeight,
-                    float bodyHeight, GroundFn groundFn, BlockFn blockFn) {
+                    float bodyHeight, GroundFn groundFn, BlockFn blockFn, BaseGroundFn baseGroundFn) {
     configure(ext);
     const int NC = dimX * dimZ;
+    baseGround.assign(size_t(NC),0);
     blk.assign((size_t)NC, 1);
     nLay.assign((size_t)NC, 0);
     lay.assign((size_t)NC * MAXL, 0.0f);
@@ -66,7 +68,11 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
             dust2Floors(cellX(c%dimX),cellZ(c/dimX),heights);
             for(float h:heights)addCand(c,h);
         }
-    } else for (int c = 0; c < NC; c++) if (!outer[c]) addCand(c, 0.0f);
+    } else for (int c = 0; c < NC; c++) if (!outer[c]) {
+        float h=baseGroundFn?baseGroundFn(cellX(c%dimX),cellZ(c/dimX)):0;
+        if(!std::isfinite(h))continue;
+        baseGround[size_t(c)]=h;addCand(c,h);
+    }
     const float SUPPORT_SHRINK = 0.0f;   // (>0 keeps nodes off stair sides but opens holes where treads abut slabs)
     for (const AABB& b : boxes) {
         if (b.mx.y < 0.05f) continue;
@@ -180,7 +186,7 @@ void NavGrid::build(const std::vector<AABB>& boxes, const std::vector<NavRamp>& 
         nLay[c] = (unsigned char)k;
         totalNodes += k;
     }
-    for (int c = 0; c < NC; c++) blk[c] = layerNear(c, 0.0f, 1.3f) < 0 ? 1 : 0;
+    for (int c = 0; c < NC; c++) blk[c] = layerNear(c, baseGround[size_t(c)], 1.3f) < 0 ? 1 : 0;
 
     // ---- 4. edges
     auto computeEdge = [&](int cell, int l, int k) -> unsigned char {
@@ -260,7 +266,7 @@ int NavGrid::blockedCount() const {
 }
 
 size_t NavGrid::memoryBytes() const {
-    return blk.capacity() + nLay.capacity() + lay.capacity() * sizeof(float) + eDest.capacity() + nearWall.capacity() +
+    return baseGround.capacity()*sizeof(float)+blk.capacity() + nLay.capacity() + lay.capacity() * sizeof(float) + eDest.capacity() + nearWall.capacity() +
            gScore.capacity() * sizeof(float) + parent.capacity() * sizeof(int) + stamp.capacity() * sizeof(unsigned) +
            closedV.capacity() + comp.capacity() * sizeof(int);
 }
@@ -279,7 +285,8 @@ bool NavGrid::cellOf(float x, float z, int& cx, int& cz) const {
 }
 
 Vec3 NavGrid::cellCenter(int cx, int cz) const {
-    return Vec3(originX + (cx + 0.5f) * CELL, 0, originZ + (cz + 0.5f) * CELL);
+    float h=cx>=0&&cz>=0&&cx<dimX&&cz<dimZ&&size_t(idx(cx,cz))<baseGround.size()?baseGround[size_t(idx(cx,cz))]:0;
+    return Vec3(originX + (cx + 0.5f) * CELL, h, originZ + (cz + 0.5f) * CELL);
 }
 
 bool NavGrid::blockedCell(int cx, int cz) const {
@@ -307,8 +314,9 @@ float NavGrid::heightAt(float x, float z) const {
     int cx, cz;
     if (!cellOf(x, z, cx, cz) || lay.empty()) return 0.0f;
     int c = idx(cx, cz);
-    int l = layerNear(c, 0.0f, 1.3f);
-    return l < 0 ? 0.0f : lay[(size_t)c * MAXL + l];
+    float ground=baseGround.empty()?0:baseGround[size_t(c)];
+    int l = layerNear(c, ground, 1.3f);
+    return l < 0 ? ground : lay[(size_t)c * MAXL + l];
 }
 
 bool NavGrid::blockedAt(float x, float z, float y) const {
@@ -680,7 +688,8 @@ void Game::buildNavGrid() {
     std::vector<AABB> withBuilds=*navBoxes;coopBuildNav(withBuilds);
     nav.build(withBuilds, rb, 0.42f, 0.5f, 2.1f,       // body height 2.1: hull 1.82 + margin for the next riser / ramp slope under the circle
               [this](float x, float z, float y) { return groundHeightAt(x, z, 0.34f, y, 0.5f); },
-              [this](float x, float z, float y) { return circleBlocked(x, z, y, 0.34f, 1.82f, 0.5f) || (!trav.waters.empty() && trav.deepAt(x, z, y)); });
+              [this](float x, float z, float y) { return circleBlocked(x, z, y, 0.34f, 1.82f, 0.5f) || (!trav.waters.empty() && trav.deepAt(x, z, y)); },
+              [this](float x,float z){return terrainHeightForMap(mapIndex,x,z);});
     int upReach = nav.reachableUpper(playerSpawn);
     logLine("NavGrid built: %dx%d cells (%.2fm), %d ground-blocked, %d nodes (%d above 1m, %d reachable from spawn), %d colliders",
             nav.dimX, nav.dimZ, NavGrid::CELL, nav.blockedCount(), nav.nodeCount(), nav.upperNodeCount(), upReach,

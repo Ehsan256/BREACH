@@ -1,4 +1,4 @@
-"""Join Desert's declared plant variants to attributed model/atlas payloads."""
+"""Join Desert's declared instances and terrain layers to attributed payloads."""
 import csv
 import json
 from pathlib import Path
@@ -11,27 +11,52 @@ def main():
     models={m['name']:m for m in json.loads((ROOT/'assets/models/manifest.json').read_text(encoding='utf-8'))['models']}
     atlases={m['asset']:m for m in json.loads((ROOT/'assets/foliage/sources.json').read_text(encoding='utf-8'))['atlases']}
     materials={m['folder']:m for m in json.loads((ROOT/'assets/pbr/sources.json').read_text(encoding='utf-8'))['materials']}
-    definitions=re.findall(r'\{"([\w-]+)","([\w-]+)",(VEG_\w+)\}',(ROOT/'src/vegetation.cpp').read_text(encoding='utf-8'))
+    definitions=re.findall(r'\{"([\w-]+)","([\w:-]+)",(VEG_\w+)\}',(ROOT/'src/vegetation.cpp').read_text(encoding='utf-8'))
     rows=[]
     for name,atlas,kind in definitions:
         model=models[name]
-        for material in ([atlas,'palm_bark'] if kind=='VEG_PALM' else [atlas]):
-            bark=material=='palm_bark';record=materials[material] if bark else atlases[material]
-            folder=('pbr/' if bark else 'foliage/')+material
+        rigid=kind in ('VEG_ROCK','VEG_CLIFF')
+        bindings=[atlas,'pbr:palm_bark'] if kind=='VEG_PALM' else [atlas]
+        if rigid:bindings+=['pbr:desert_sand']
+        for binding in bindings:
+            physical=binding.startswith('pbr:');material=binding.removeprefix('pbr:')
+            bark=material=='palm_bark';dust=rigid and material=='desert_sand'
+            record=materials[material] if physical else atlases[material]
+            folder=('pbr/' if physical else 'foliage/')+material
             for file in ['color.dds','normal.dds','orm.dds']:
                 if not (ROOT/'assets'/folder/file).is_file():raise ValueError('Missing declared vegetation map: '+folder+'/'+file)
             rows.append(dict(map='desert',model=name,kind=kind,material=material,
                 geometry_license=model['license'],geometry_source=model['source_url'],
                 material_license=record['license'],material_source=record['url'],
                 albedo='assets/'+folder+'/color.dds',normal='assets/'+folder+'/normal.dds',orm='assets/'+folder+'/orm.dds',
-                color_space='sRGB albedo; linear normal/ORM',cutout=not bark,two_sided=not bark,
-                uv='authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
+                color_space='sRGB albedo; linear normal/ORM',cutout=not physical,two_sided=not physical,
+                role='up-facing dust; MEDIUM color/roughness; HIGH+ normal/ORM' if dust else 'base surface',
+                base_color_factor='1.9/2.36/1.9; legacy palm diffuse calibration' if kind=='VEG_PALM' and not bark else '1/1/1',
+                uv='signed world triplanar; coherent normal/ORM' if rigid else 'authored 1.3 m repeat' if bark else 'source mesh atlas UV; top-first texture rows',
                 lod_triangles='/'.join(map(str,model['lod_triangles'])),
-                collision='independent visual scatter' if kind in ('VEG_GRASS','VEG_TALL_GRASS') else 'retained original collider and native ballistic triangles'))
+                collision='independent visual scatter' if kind in ('VEG_GRASS','VEG_TALL_GRASS') else 'retained original collider policy and native ballistic triangles'))
     path=ROOT/'docs/maps/instance-material-audit.csv'
     with path.open('w',newline='',encoding='utf-8') as output:
         writer=csv.DictWriter(output,fieldnames=rows[0].keys());writer.writeheader();writer.writerows(rows)
-    print(f'Audited {len(definitions)} declared plant variants / {len(rows)} material bindings. Selection remains deterministic and map dependent.')
+    print(f'Audited {len(definitions)} declared instance variants / {len(rows)} material bindings. Selection remains deterministic and map dependent.')
+    terrain=[]
+    enums={name.lower():name for name in re.findall(r'\bMAT_([A-Z_]+)\b',(ROOT/'src/material_ids.h').read_text(encoding='utf-8'))}
+    source=(ROOT/'src/terrain_render.cpp').read_text(encoding='utf-8')
+    layer_names=re.search(r'const std::vector<int> layers=\{([^}]+)\}',source).group(1)
+    for layer,enum in enumerate(layer_names.split(',')):
+        name=enum.strip().removeprefix('MAT_').lower()
+        if name not in enums:raise ValueError('Unknown terrain layer '+name)
+        record=materials[name]
+        terrain.append(dict(map='desert',layer=layer,material=name,license=record['license'],source=record['url'],
+            albedo=f'assets/pbr/{name}/color.dds',normal=f'assets/pbr/{name}/normal.dds',orm=f'assets/pbr/{name}/orm.dds',
+            color_space='sRGB albedo; linear normal/ORM',
+            storage='three compressed 2D arrays; image fallback; tier mip budget',
+            uv='signed world triplanar; flat-patch specialization; LOW dominant-axis',
+            blend='normalized slope/path/oasis weights; AO-height proxy; MEDIUM/HIGH strongest two; ULTRA additional contributors',
+            collision='shared triangulated heightfield; flat 72 m compound; navigation samples floor heights'))
+    with (ROOT/'docs/maps/terrain-material-audit.csv').open('w',newline='',encoding='utf-8') as output:
+        writer=csv.DictWriter(output,fieldnames=terrain[0].keys());writer.writeheader();writer.writerows(terrain)
+    print(f'Audited {len(terrain)} terrain material-array layers.')
 
 
 if __name__=='__main__':main()

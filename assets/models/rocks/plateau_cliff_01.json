@@ -1,0 +1,40 @@
+{
+  "name": "plateau_cliff_01",
+  "file": "models/rocks/plateau_cliff_01.bmesh",
+  "source_url": "project:tools/gen-rocks.py",
+  "license": "Project original geometry",
+  "authors": {
+    "BREACH": "Flat-topped eroded side-ring plateau and three geometry LODs"
+  },
+  "atlas": "pbr/sandstone",
+  "bounds": [
+    [
+      -1.0,
+      0.0,
+      -1.0
+    ],
+    [
+      1.0,
+      1.0,
+      1.0
+    ]
+  ],
+  "source_origin_m": [
+    0,
+    0,
+    0
+  ],
+  "lod_triangles": [
+    1280,
+    384,
+    128
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "shared superellipse cap outline, progressively thinned side rings and perimeter",
+  "vertex_layout": "BMESH001 56-byte floats; wind weights zero; root at ground; flat top at y=1",
+  "sha256": "0965dccb54069f84ea09deca46e3aff26f5d5f8451c594fd04f1f580638dee2b"
+}

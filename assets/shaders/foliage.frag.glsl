@@ -8,6 +8,7 @@ uniform sampler2D uTex,uNormalMap,uOrmMap;
 uniform sampler2DShadow uShadowMap;
 uniform int uCutout,uNormalRG,uTonemap,uThermal;
 uniform vec3 uViewPos,uLightDir,uLightColor,uAmbient,uFogColor;
+uniform vec3 uBaseColorFactor;
 uniform float uFogDensity,uNormalDist;
 uniform int uShadowOn,uShadowTaps;
 uniform float uShadowTexel,uShadowSpan,uShadowFit;
@@ -17,13 +18,14 @@ out vec4 frag;
 #include "foliage_alpha.glsl"
 #include "foliage_brdf.glsl"
 #include "ibl.glsl"
+#include "local_lights.glsl"
 float ign(vec2 p){return foliageNoise(p);}
 #include "foliage_shadow_filter.glsl"
 vec3 foliageTonemap(vec3 c){return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.0,1.0);}
 void main() {
     vec4 textureColor=texture(uTex,vUV);
     foliageCoverage(textureColor.a);
-    vec3 base=textureColor.rgb*vTint;
+    vec3 base=min(textureColor.rgb*vTint*uBaseColorFactor,vec3(.85));
     vec3 orm=texture(uOrmMap,vUV).rgb;
     vec3 viewVector=uViewPos-vWorld;
     float distanceToCamera=length(viewVector);
@@ -48,6 +50,9 @@ void main() {
     vec3 color=base*uAmbient*mix(.55,1.10,N.y*.5+.5)*orm.r;
     if(uIblOn==1)color=(base*.96*iblDiffuse(N)+iblSpecular(N,V,vec3(.04),rough))*orm.r;
     color+=pbrBrdf(base,0.0,rough,N,V,uLightDir)*uLightColor*PBR_PI*shadow;
+#ifdef F_LIGHTS
+    color+=localPbrLights(base,0.0,rough,N,V,vWorld);
+#endif
     if(uCutout==1) {
         float transmission=pow(max(dot(-V,uLightDir),0.0),3.0)*max(dot(-N,uLightDir),0.0);
         color+=base*uLightColor*transmission*.38*shadow;

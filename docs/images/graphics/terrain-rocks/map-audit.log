@@ -1,0 +1,1427 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 3 MB, peak commit 3 MB
+[maptest] ---- begin ----
+[shipment] PvpRules check ok (id 7)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 45 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 135.2 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[maptest] PASS  m0 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m0 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m0 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m0 team spawns out of view  (dist 52.0 los=0)
+[maptest] PASS  m0 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m0 info: lamps=12 colliders=493
+[maptest] PASS  m0 map meta  (amb=amb_street_wind_distant_fire thumb=thumb_street)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 46 ms (verts 224868 -> 488886), chunks 104 in 53 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 133.7 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[maptest] PASS  m1 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m1 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m1 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m1 team spawns out of view  (dist 53.1 los=0)
+[maptest] PASS  m1 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m1 info: lamps=8 colliders=326
+[maptest] PASS  m1 map meta  (amb=amb_dock_water_gulls_cranes thumb=thumb_dock)
+chunks: material triangles=74392 extent=106.0x95.6
+bake: ao 25 ms (verts 162146 -> 221832), chunks 8 in 0 ms
+[level desert] triangles=74392
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 106.8 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[maptest] PASS  m2 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m2 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m2 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m2 team spawns out of view  (dist 52.0 los=0)
+[maptest] PASS  m2 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m2 info: lamps=4 colliders=317
+[maptest] PASS  m2 map meta  (amb=amb_desert_wind_sand thumb=thumb_desert)
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 57 ms (verts 264064 -> 544188), chunks 183 in 70 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 178.7 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[maptest] PASS  m3 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m3 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m3 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m3 team spawns out of view  (dist 44.0 los=0)
+[maptest] PASS  m3 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m3 info: lamps=31 colliders=416
+[maptest] PASS  m3 map meta  (amb=amb_depot_hum_rail_wind thumb=thumb_night)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 51 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 101.9 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[maptest] PASS  m4 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m4 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m4 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m4 team spawns out of view  (dist 40.2 los=0)
+[maptest] PASS  m4 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m4 info: lamps=99 colliders=562
+[maptest] PASS  m4 map meta  (amb=amb_tower_hvac_hum thumb=thumb_tower)
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 10 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 22.1 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+[maptest] PASS  m5 spawns inside bounds  (20 points, 0 out)
+[maptest] PASS  m5 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m5 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m5 team spawns out of view  (dist 52.0 los=0)
+[maptest] PASS  m5 enemy spawn list sane  (10 spawns, 0 dup, 0 near player)
+[maptest] m5 info: lamps=0 colliders=183
+[maptest] PASS  m5 map meta  (amb=amb_greybox_none thumb=thumb_greybox)
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 18 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 35.0 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[maptest] PASS  m6 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m6 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m6 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m6 team spawns out of view  (dist 39.0 los=0)
+[maptest] PASS  m6 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m6 info: lamps=0 colliders=222
+[maptest] PASS  m6 map meta  (amb=amb_maze_yard_wind_cranes thumb=thumb_maze)
+[shipment] manifest 79 items: wall=18 floor=8 door=0 window=0 stairs=4 cover=35 prop=8 volume=6 | containers=12 fences=4 cars=1 barrels=8 crates=6
+chunks: material triangles=54882 extent=91.7x91.7
+bake: ao 14 ms (verts 95436 -> 163170), chunks 6 in 0 ms
+[level shipment] triangles=54882
+[level shipment] colliders=162 free=16337 reachable=1909 (12%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[shipment] perf: colliders=162 draw calls=6 triangles=35664 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 76x76 cells (0.50m), 3309 ground-blocked, 3516 nodes (1117 above 1m, 24 reachable from spawn), 162 colliders
+[load] map=7 (CLAMP YARD) buildLevel 32.7 ms | colliders 162, ramps 0, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 0.0 | bounds -17..17 x -17..17
+[maptest] PASS  m7 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m7 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m7 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m7 team spawns out of view  (dist 33.1 los=0)
+[maptest] PASS  m7 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m7 info: lamps=4 colliders=162
+[maptest] PASS  m7 map meta  (amb=amb_shipment_port_gulls_cranes thumb=thumb_shipment)
+chunks: spatial triangles=101181 extent=125.0x125.0
+bake: ao 32 ms (verts 177573 -> 302067), chunks 60 in 40 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5795 ground-blocked, 10775 nodes (2901 above 1m, 549 reachable from spawn), 434 colliders
+[load] map=8 (SALT FLAT DERRICK) buildLevel 102.9 ms | colliders 434, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -25.5, 0.0, 2.0 | bounds -29..29 x -26..26
+[maptest] PASS  m8 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m8 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m8 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m8 team spawns out of view  (dist 51.2 los=0)
+[maptest] PASS  m8 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m8 info: lamps=0 colliders=434
+[maptest] PASS  m8 map meta  (amb=amb_rust_wind_creak_pumps thumb=thumb_rust)
+chunks: material triangles=98938 extent=100.8x82.5
+bake: ao 27 ms (verts 191100 -> 294342), chunks 7 in 0 ms
+[level shoothouse] enemy spawn 0 (-35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 1 (-33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 2 (-19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 3 (-22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 4 (-35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 5 (-34.5,20.3) blocked/unreachable
+[level shoothouse] enemy spawn 6 (35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 7 (33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 8 (19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 9 (22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 10 (35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 11 (34.5,20.3) blocked/unreachable
+[level shoothouse] triangles=98938
+[level shoothouse] colliders=408 free=12321 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 160x120 cells (0.50m), 6497 ground-blocked, 14983 nodes (2531 above 1m, 380 reachable from spawn), 408 colliders
+[load] map=9 (THREE LANES YARD) buildLevel 59.7 ms | colliders 408, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -35.5, 0.0, -4.5 | bounds -38..38 x -28..28
+[maptest] PASS  m9 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m9 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m9 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m9 team spawns out of view  (dist 71.0 los=0)
+[maptest] PASS  m9 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m9 info: lamps=0 colliders=408
+[maptest] PASS  m9 map meta  (amb=amb_yard_wind_distant_drill thumb=thumb_shoothouse)
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 30 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=10 (DUSTLINE RANGE) buildLevel 66.9 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] PASS  m10 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m10 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m10 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m10 team spawns out of view  (dist 94.2 los=0)
+[maptest] PASS  m10 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m10 info: lamps=0 colliders=641
+[maptest] PASS  m10 map meta  (amb=amb_range_wind_distant_fire thumb=thumb_firingrange)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 27 ms (verts 172236 -> 319716), chunks 94 in 36 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 93.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[maptest] PASS  m11 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m11 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m11 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m11 team spawns out of view  (dist 81.0 los=0)
+[maptest] PASS  m11 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m11 info: lamps=28 colliders=391
+[maptest] PASS  m11 map meta  (amb=amb_foundry_furnace_hum_machinery thumb=thumb_foundry)
+chunks: material triangles=49884 extent=108.3x91.7
+bake: ao 17 ms (verts 83552 -> 146340), chunks 7 in 0 ms
+[level nuketown] triangles=31266 draw calls=7 colliders=357 (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 116x92 cells (0.50m), 4058 ground-blocked, 9243 nodes (2690 above 1m, 850 reachable from spawn), 357 colliders
+[load] map=12 (ELM COURT) buildLevel 33.1 ms | colliders 357, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, 0.0 | bounds -27..27 x -21..21
+[maptest] PASS  m12 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m12 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m12 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m12 team spawns out of view  (dist 48.0 los=0)
+[maptest] PASS  m12 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m12 info: lamps=0 colliders=357
+[maptest] PASS  m12 map meta  (amb=amb_suburb_birds_wind thumb=thumb_elmcourt)
+[level standoff] triangles=73086 drawcalls=7 colliders=893
+chunks: spatial triangles=112848 extent=137.5x110.0
+bake: ao 38 ms (verts 198820 -> 334332), chunks 101 in 38 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 188x148 cells (0.50m), 9659 ground-blocked, 25889 nodes (8118 above 1m, 1728 reachable from spawn), 893 colliders
+[load] map=13 (ASHFORD JUNCTION) buildLevel 114.7 ms | colliders 893, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -1.5 | bounds -45..45 x -35..35
+[maptest] PASS  m13 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m13 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m13 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m13 team spawns out of view  (dist 83.1 los=0)
+[maptest] PASS  m13 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m13 info: lamps=0 colliders=893
+[maptest] PASS  m13 map meta  (amb=amb_standoff_town_wind_crows thumb=thumb_standoff)
+chunks: material triangles=90144 extent=119.2x100.8
+bake: ao 34 ms (verts 116244 -> 265272), chunks 7 in 0 ms
+[level oldquarter] triangles=90144 drawCalls=7 colliders=702 lamps=9
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 200x152 cells (0.50m), 9755 ground-blocked, 34456 nodes (14527 above 1m, 896 reachable from spawn), 702 colliders
+[load] map=14 (HALDEN ROW) buildLevel 62.4 ms | colliders 702, ramps 0, lamps 9 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -45.0, 0.0, -6.0 | bounds -48..48 x -36..36
+[maptest] PASS  m14 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m14 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m14 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m14 team spawns out of view  (dist 90.0 los=0)
+[maptest] PASS  m14 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m14 info: lamps=9 colliders=702
+[maptest] PASS  m14 map meta  (amb=amb_oldquarter_street_tram_bells thumb=thumb_oldquarter)
+chunks: material triangles=56008 extent=110.0x100.0
+bake: ao 17 ms (verts 88632 -> 166212), chunks 7 in 0 ms
+[level relay] enemy spawn 1 (11.0,20.0) blocked/unreachable
+[level relay] triangles=56008
+[level relay] colliders=334 free=12786 reachable=12786 (100%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5667 ground-blocked, 10763 nodes (2782 above 1m, 318 reachable from spawn), 334 colliders
+[load] map=15 (RELAY TOWER) buildLevel 36.8 ms | colliders 334, ramps 2, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -1.0, 0.0, 19.9 | bounds -29..29 x -26..26
+[maptest] PASS  m15 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m15 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m15 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m15 team spawns out of view  (dist 39.8 los=0)
+[maptest] PASS  m15 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m15 info: lamps=0 colliders=334
+[maptest] PASS  m15 map meta  (amb=amb_relay_wind_hum thumb=thumb_relay)
+chunks: material triangles=69674 extent=119.2x100.8
+bake: ao 20 ms (verts 48224 -> 205086), chunks 7 in 0 ms
+[level terminal] triangles=69674 drawCalls=7 colliders=441 lamps=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 208x152 cells (0.50m), 10100 ground-blocked, 34856 nodes (13532 above 1m, 1110 reachable from spawn), 441 colliders
+[load] map=16 (HALVERN GATES) buildLevel 39.7 ms | colliders 441, ramps 0, lamps 6 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -36.0, 0.0, -27.0 | bounds -50..50 x -36..36
+[maptest] PASS  m16 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m16 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m16 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m16 team spawns out of view  (dist 54.0 los=0)
+[maptest] PASS  m16 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m16 info: lamps=6 colliders=441
+[maptest] PASS  m16 map meta  (amb=amb_terminal_concourse_jets thumb=thumb_terminal)
+chunks: material triangles=61048 extent=120.0x112.0
+bake: ao 19 ms (verts 89832 -> 181320), chunks 7 in 0 ms
+[level raid] enemy spawn 0 (-37.5,21.8) blocked/unreachable
+[level raid] enemy spawn 1 (38.0,-30.0) blocked/unreachable
+[level raid] enemy spawn 2 (-40.0,-4.0) blocked/unreachable
+[level raid] enemy spawn 3 (-38.0,-21.0) blocked/unreachable
+[level raid] enemy spawn 4 (-14.0,26.0) blocked/unreachable
+[level raid] enemy spawn 5 (-5.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 6 (16.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 7 (26.0,26.0) blocked/unreachable
+[level raid] enemy spawn 8 (43.0,3.0) blocked/unreachable
+[level raid] enemy spawn 9 (-14.0,8.0) blocked/unreachable
+[level raid] enemy spawn 10 (14.0,-8.0) blocked/unreachable
+[level raid] enemy spawn 11 (37.5,-7.0) blocked/unreachable
+[level raid] triangles=61048
+[level raid] colliders=536 free=13275 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x148 cells (0.50m), 8469 ground-blocked, 27890 nodes (8148 above 1m, 1530 reachable from spawn), 536 colliders
+[load] map=17 (SALTWIND VILLA) buildLevel 39.9 ms | colliders 536, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -44.0, 0.0, 31.5 | bounds -46..46 x -35..35
+[maptest] PASS  m17 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m17 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m17 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m17 team spawns out of view  (dist 105.8 los=0)
+[maptest] PASS  m17 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m17 info: lamps=0 colliders=536
+[maptest] PASS  m17 map meta  (amb=amb_villa_sea_gulls_pool thumb=thumb_raid)
+chunks: spatial triangles=116946 extent=183.3x174.0
+bake: ao 37 ms (verts 87276 -> 348354), chunks 141 in 37 ms
+[level highrise] colliders=600 tris=33354 verts=88932 draw calls=6 lamps=3 ladders=2 volumes=7 stairs=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 196x144 cells (0.50m), 22660 ground-blocked, 25132 nodes (19568 above 1m, 15456 reachable from spawn), 600 colliders
+[load] map=18 (SKYLINE SPAN) buildLevel 96.5 ms | colliders 600, ramps 0, lamps 3 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.0, 8.0, -6.0 | bounds -47..47 x -34..34
+[maptest] PASS  m18 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m18 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m18 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m18 team spawns out of view  (dist 82.9 los=0)
+[maptest] PASS  m18 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m18 info: lamps=3 colliders=600
+[maptest] PASS  m18 map meta  (amb=amb_highrise_wind_height thumb=thumb_highrise)
+chunks: material triangles=78040 extent=113.7x91.7
+bake: ao 22 ms (verts 114364 -> 231048), chunks 7 in 0 ms
+[level skyworks] triangles=78040 drawCalls=7 colliders=470 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 216x168 cells (0.50m), 10484 ground-blocked, 31026 nodes (5416 above 1m, 1614 reachable from spawn), 470 colliders
+[load] map=19 (GIRDERLINE) buildLevel 48.4 ms | colliders 470, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -50.0, 0.0, 21.0 | bounds -52..52 x -40..40
+[maptest] PASS  m19 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m19 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m19 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m19 team spawns out of view  (dist 108.5 los=0)
+[maptest] PASS  m19 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m19 info: lamps=0 colliders=470
+[maptest] PASS  m19 map meta  (amb=amb_skyworks_wind_crane_clank thumb=thumb_skyworks)
+chunks: spatial triangles=105929 extent=91.6x67.0
+bake: ao 37 ms (verts 125560 -> 309963), chunks 64 in 37 ms
+[level summit] triangles=105929 glowTriangles=1392 drawMeshes=6 colliders=537 lamps=25
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 184x140 cells (0.50m), 9780 ground-blocked, 26888 nodes (11122 above 1m, 160 reachable from spawn), 537 colliders
+[load] map=20 (HOARFROST STATION) buildLevel 102.5 ms | colliders 537, ramps 0, lamps 25 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -6.5 | bounds -44..44 x -33..33
+[maptest] PASS  m20 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m20 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m20 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m20 team spawns out of view  (dist 83.0 los=0)
+[maptest] PASS  m20 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m20 info: lamps=25 colliders=537
+[maptest] PASS  m20 map meta  (amb=amb_summit_wind_snow_machinery thumb=thumb_summit)
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 30 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=21 (TRAINING GROUNDS) buildLevel 66.1 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] PASS  m21 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m21 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m21 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m21 team spawns out of view  (co-op-only insertion: teammates intentionally regroup together)
+[maptest] PASS  m21 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m21 info: lamps=0 colliders=641
+[maptest] PASS  m21 map meta  (amb=amb_range_wind_distant_fire thumb=thumb_firingrange)
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 47 ms (verts 356140 -> 704856), chunks 279 in 80 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 221.1 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[maptest] PASS  m22 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m22 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m22 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m22 team spawns out of view  (co-op-only insertion: teammates intentionally regroup together)
+[maptest] PASS  m22 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m22 info: lamps=32 colliders=452
+[maptest] PASS  m22 map meta  (amb=amb_blackwater thumb=thumb_blackwater)
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2405.1 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+[maptest] PASS  m23 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m23 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m23 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m23 team spawns out of view  (dist 85.4 los=0)
+[maptest] PASS  m23 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m23 info: lamps=0 colliders=0
+[maptest] PASS  m23 map meta  (amb=amb_desert_wind_sand thumb=thumb_sirocco)
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 16 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 35.6 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+[maptest] PASS  m24 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m24 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m24 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m24 team spawns out of view  (dist 76.0 los=0)
+[maptest] PASS  m24 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m24 info: lamps=0 colliders=158
+[maptest] PASS  m24 map meta  (amb=amb_street_wind_distant_fire thumb=thumb_saint_martin)
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 317 ms (verts 186360 -> 1489956), chunks 196 in 171 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 610.7 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[maptest]   m25 lan#4 unreachable (87.0,0.0,-2.5)
+[maptest]   m25 lan#6 unreachable (87.0,0.0,2.5)
+[maptest]   m25 enemy#14 inside collider (-55.0,0.0,-38.0)
+[maptest]   m25 enemy#15 inside collider (55.0,0.0,38.0)
+[maptest]   m25 enemy#16 inside collider (-55.0,0.0,38.0)
+[maptest]   m25 enemy#17 inside collider (55.0,0.0,-38.0)
+[maptest] PASS  m25 spawns inside bounds  (22 points, 0 out)
+[maptest] FAIL  m25 spawns not inside colliders  (4 blocked)
+[maptest] FAIL  m25 spawns reachable from player spawn  (2 unreachable)
+[maptest] PASS  m25 team spawns out of view  (dist 174.0 los=0)
+[maptest] PASS  m25 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m25 info: lamps=40 colliders=2471
+[maptest] PASS  m25 map meta  (amb=amb_street_wind_distant_fire thumb=thumb_wooden_palace)
+chunks: material triangles=313328 extent=12.0x256.0
+bake: ao 108 ms (verts 227568 -> 927456), chunks 4 in 0 ms
+[the-train] 12 cars / 256m, 3 deck routes + continuous roofs, 4 stairs, 556 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 80x560 cells (0.50m), 19664 ground-blocked, 39215 nodes (14079 above 1m, 12885 reachable from spawn), 556 colliders
+[load] map=26 (THE TRAIN) buildLevel 149.3 ms | colliders 556, ramps 0, lamps 19 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -0.9, 2.2, 117.0 | bounds -18..18 x -138..138
+[maptest] PASS  m26 spawns inside bounds  (22 points, 0 out)
+[maptest] PASS  m26 spawns not inside colliders  (0 blocked)
+[maptest] PASS  m26 spawns reachable from player spawn  (0 unreachable)
+[maptest] PASS  m26 team spawns out of view  (dist 240.5 los=0)
+[maptest] PASS  m26 enemy spawn list sane  (12 spawns, 0 dup, 0 near player)
+[maptest] m26 info: lamps=19 colliders=556
+[maptest] PASS  m26 map meta  (amb=amb_dock_water_gulls_cranes thumb=thumb_the_train)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 45 ms (verts 262236 -> 468573), chunks 132 in 46 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 128.9 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[maptest] m0 longest axis sightline 58.8 m from (29,5) dir 1
+[maptest] PASS  m0 no sightline over 60 m  (58.8 m)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 45 ms (verts 224868 -> 488886), chunks 104 in 51 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 130.4 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[maptest] m1 longest axis sightline 55.2 m from (13,-27) dir 2
+[maptest] PASS  m1 no sightline over 60 m  (55.2 m)
+chunks: material triangles=74392 extent=106.0x95.6
+bake: ao 19 ms (verts 162146 -> 221832), chunks 8 in 0 ms
+[level desert] triangles=74392
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 47.8 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[maptest] m2 longest axis sightline 66.5 m from (-33,-23) dir 0
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 46 ms (verts 264064 -> 544188), chunks 183 in 56 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 144.0 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[maptest] m3 longest axis sightline 67.8 m from (-33,19) dir 0
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 47 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 90.1 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[maptest] m4 longest axis sightline 66.4 m from (-33,-1) dir 0
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 9 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 18.6 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+[maptest] m5 longest axis sightline 40.8 m from (-19,-19) dir 2
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 16 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 28.1 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[maptest] m6 longest axis sightline 36.0 m from (15,1) dir 1
+[shipment] manifest 79 items: wall=18 floor=8 door=0 window=0 stairs=4 cover=35 prop=8 volume=6 | containers=12 fences=4 cars=1 barrels=8 crates=6
+chunks: material triangles=54882 extent=91.7x91.7
+bake: ao 13 ms (verts 95436 -> 163170), chunks 6 in 0 ms
+[level shipment] triangles=54882
+[level shipment] colliders=162 free=16337 reachable=1909 (12%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[shipment] perf: colliders=162 draw calls=6 triangles=35664 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 76x76 cells (0.50m), 3309 ground-blocked, 3516 nodes (1117 above 1m, 24 reachable from spawn), 162 colliders
+[load] map=7 (CLAMP YARD) buildLevel 28.2 ms | colliders 162, ramps 0, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 0.0 | bounds -17..17 x -17..17
+[maptest] m7 longest axis sightline 22.0 m from (-5,13) dir 0
+chunks: spatial triangles=101181 extent=125.0x125.0
+bake: ao 30 ms (verts 177573 -> 302067), chunks 60 in 31 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5795 ground-blocked, 10775 nodes (2901 above 1m, 549 reachable from spawn), 434 colliders
+[load] map=8 (SALT FLAT DERRICK) buildLevel 86.2 ms | colliders 434, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -25.5, 0.0, 2.0 | bounds -29..29 x -26..26
+[maptest] m8 longest axis sightline 37.8 m from (-11,6) dir 0
+chunks: material triangles=98938 extent=100.8x82.5
+bake: ao 26 ms (verts 191100 -> 294342), chunks 7 in 0 ms
+[level shoothouse] enemy spawn 0 (-35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 1 (-33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 2 (-19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 3 (-22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 4 (-35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 5 (-34.5,20.3) blocked/unreachable
+[level shoothouse] enemy spawn 6 (35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 7 (33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 8 (19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 9 (22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 10 (35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 11 (34.5,20.3) blocked/unreachable
+[level shoothouse] triangles=98938
+[level shoothouse] colliders=408 free=12321 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 160x120 cells (0.50m), 6497 ground-blocked, 14983 nodes (2531 above 1m, 380 reachable from spawn), 408 colliders
+[load] map=9 (THREE LANES YARD) buildLevel 53.7 ms | colliders 408, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -35.5, 0.0, -4.5 | bounds -38..38 x -28..28
+[maptest] m9 longest axis sightline 28.0 m from (-10,-18) dir 1
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 28 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=10 (DUSTLINE RANGE) buildLevel 55.6 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] m10 longest axis sightline 39.4 m from (-12,30) dir 3
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 26 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 78.2 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[maptest] m11 longest axis sightline 36.8 m from (-18,14) dir 3
+chunks: material triangles=49884 extent=108.3x91.7
+bake: ao 14 ms (verts 83552 -> 146340), chunks 7 in 0 ms
+[level nuketown] triangles=31266 draw calls=7 colliders=357 (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 116x92 cells (0.50m), 4058 ground-blocked, 9243 nodes (2690 above 1m, 850 reachable from spawn), 357 colliders
+[load] map=12 (ELM COURT) buildLevel 28.9 ms | colliders 357, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, 0.0 | bounds -27..27 x -21..21
+[maptest] m12 longest axis sightline 40.0 m from (-25,-19) dir 2
+[level standoff] triangles=73086 drawcalls=7 colliders=893
+chunks: spatial triangles=112848 extent=137.5x110.0
+bake: ao 35 ms (verts 198820 -> 334332), chunks 101 in 28 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 188x148 cells (0.50m), 9659 ground-blocked, 25889 nodes (8118 above 1m, 1728 reachable from spawn), 893 colliders
+[load] map=13 (ASHFORD JUNCTION) buildLevel 97.7 ms | colliders 893, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -1.5 | bounds -45..45 x -35..35
+[maptest] m13 longest axis sightline 44.3 m from (-39,-17) dir 2
+chunks: material triangles=90144 extent=119.2x100.8
+bake: ao 28 ms (verts 116244 -> 265272), chunks 7 in 0 ms
+[level oldquarter] triangles=90144 drawCalls=7 colliders=702 lamps=9
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 200x152 cells (0.50m), 9755 ground-blocked, 34456 nodes (14527 above 1m, 896 reachable from spawn), 702 colliders
+[load] map=14 (HALDEN ROW) buildLevel 53.8 ms | colliders 702, ramps 0, lamps 9 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -45.0, 0.0, -6.0 | bounds -48..48 x -36..36
+[maptest] m14 longest axis sightline 50.2 m from (-10,-24) dir 2
+chunks: material triangles=56008 extent=110.0x100.0
+bake: ao 14 ms (verts 88632 -> 166212), chunks 7 in 0 ms
+[level relay] enemy spawn 1 (11.0,20.0) blocked/unreachable
+[level relay] triangles=56008
+[level relay] colliders=334 free=12786 reachable=12786 (100%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5667 ground-blocked, 10763 nodes (2782 above 1m, 318 reachable from spawn), 334 colliders
+[load] map=15 (RELAY TOWER) buildLevel 29.1 ms | colliders 334, ramps 2, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -1.0, 0.0, 19.9 | bounds -29..29 x -26..26
+[maptest] m15 longest axis sightline 38.3 m from (-17,-18) dir 2
+chunks: material triangles=69674 extent=119.2x100.8
+bake: ao 20 ms (verts 48224 -> 205086), chunks 7 in 0 ms
+[level terminal] triangles=69674 drawCalls=7 colliders=441 lamps=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 208x152 cells (0.50m), 10100 ground-blocked, 34856 nodes (13532 above 1m, 1110 reachable from spawn), 441 colliders
+[load] map=16 (HALVERN GATES) buildLevel 36.7 ms | colliders 441, ramps 0, lamps 6 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -36.0, 0.0, -27.0 | bounds -50..50 x -36..36
+[maptest] m16 longest axis sightline 40.8 m from (-8,-20) dir 2
+chunks: material triangles=61048 extent=120.0x112.0
+bake: ao 22 ms (verts 89832 -> 181320), chunks 7 in 0 ms
+[level raid] enemy spawn 0 (-37.5,21.8) blocked/unreachable
+[level raid] enemy spawn 1 (38.0,-30.0) blocked/unreachable
+[level raid] enemy spawn 2 (-40.0,-4.0) blocked/unreachable
+[level raid] enemy spawn 3 (-38.0,-21.0) blocked/unreachable
+[level raid] enemy spawn 4 (-14.0,26.0) blocked/unreachable
+[level raid] enemy spawn 5 (-5.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 6 (16.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 7 (26.0,26.0) blocked/unreachable
+[level raid] enemy spawn 8 (43.0,3.0) blocked/unreachable
+[level raid] enemy spawn 9 (-14.0,8.0) blocked/unreachable
+[level raid] enemy spawn 10 (14.0,-8.0) blocked/unreachable
+[level raid] enemy spawn 11 (37.5,-7.0) blocked/unreachable
+[level raid] triangles=61048
+[level raid] colliders=536 free=13275 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x148 cells (0.50m), 8469 ground-blocked, 27890 nodes (8148 above 1m, 1530 reachable from spawn), 536 colliders
+[load] map=17 (SALTWIND VILLA) buildLevel 49.3 ms | colliders 536, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -44.0, 0.0, 31.5 | bounds -46..46 x -35..35
+[maptest] m17 longest axis sightline 45.0 m from (8,9) dir 3
+chunks: spatial triangles=116946 extent=183.3x174.0
+bake: ao 35 ms (verts 87276 -> 348354), chunks 141 in 28 ms
+[level highrise] colliders=600 tris=33354 verts=88932 draw calls=6 lamps=3 ladders=2 volumes=7 stairs=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 196x144 cells (0.50m), 22660 ground-blocked, 25132 nodes (19568 above 1m, 15456 reachable from spawn), 600 colliders
+[load] map=18 (SKYLINE SPAN) buildLevel 86.0 ms | colliders 600, ramps 0, lamps 3 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.0, 8.0, -6.0 | bounds -47..47 x -34..34
+[maptest] m18 longest axis sightline 67.0 m from (-7,-32) dir 2
+chunks: material triangles=78040 extent=113.7x91.7
+bake: ao 22 ms (verts 114364 -> 231048), chunks 7 in 0 ms
+[level skyworks] triangles=78040 drawCalls=7 colliders=470 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 216x168 cells (0.50m), 10484 ground-blocked, 31026 nodes (5416 above 1m, 1614 reachable from spawn), 470 colliders
+[load] map=19 (GIRDERLINE) buildLevel 47.1 ms | colliders 470, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -50.0, 0.0, 21.0 | bounds -52..52 x -40..40
+[maptest] m19 longest axis sightline 55.8 m from (-36,-38) dir 2
+chunks: spatial triangles=105929 extent=91.6x67.0
+bake: ao 30 ms (verts 125560 -> 309963), chunks 64 in 29 ms
+[level summit] triangles=105929 glowTriangles=1392 drawMeshes=6 colliders=537 lamps=25
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 184x140 cells (0.50m), 9780 ground-blocked, 26888 nodes (11122 above 1m, 160 reachable from spawn), 537 colliders
+[load] map=20 (HOARFROST STATION) buildLevel 82.6 ms | colliders 537, ramps 0, lamps 25 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -6.5 | bounds -44..44 x -33..33
+[maptest] m20 longest axis sightline 40.0 m from (-38,7) dir 3
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 27 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=21 (TRAINING GROUNDS) buildLevel 55.6 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] m21 longest axis sightline 39.4 m from (-12,30) dir 3
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 44 ms (verts 356140 -> 704856), chunks 279 in 70 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 191.0 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[maptest] m22 longest axis sightline 384.0 m from (-6,-346) dir 2
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2322.9 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+[maptest] m23 longest axis sightline 0.0 m from (0,0) dir 0
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 19 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 38.3 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+[maptest] m24 longest axis sightline 83.7 m from (-41,-41) dir 2
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 314 ms (verts 186360 -> 1489956), chunks 196 in 168 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 611.9 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[maptest] m25 longest axis sightline 205.0 m from (-102,-68) dir 0
+chunks: material triangles=313328 extent=12.0x256.0
+bake: ao 106 ms (verts 227568 -> 927456), chunks 4 in 0 ms
+[the-train] 12 cars / 256m, 3 deck routes + continuous roofs, 4 stairs, 556 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 80x560 cells (0.50m), 19664 ground-blocked, 39215 nodes (14079 above 1m, 12885 reachable from spawn), 556 colliders
+[load] map=26 (THE TRAIN) buildLevel 147.6 ms | colliders 556, ramps 0, lamps 19 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -0.9, 2.2, 117.0 | bounds -18..18 x -138..138
+[maptest] m26 longest axis sightline 275.0 m from (-16,-136) dir 2
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 45 ms (verts 262236 -> 468573), chunks 132 in 42 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 127.5 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[maptest] m0 nav 148x148 nodes=19177 mem=22.51 MB rebuild 7 ms
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 44 ms (verts 224868 -> 488886), chunks 104 in 47 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 125.3 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[maptest] m1 nav 148x148 nodes=17354 mem=22.51 MB rebuild 6 ms
+chunks: material triangles=74392 extent=106.0x95.6
+bake: ao 22 ms (verts 162146 -> 221832), chunks 8 in 0 ms
+[level desert] triangles=74392
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 48.3 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[maptest] m2 nav 148x148 nodes=18655 mem=22.51 MB rebuild 6 ms
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 46 ms (verts 264064 -> 544188), chunks 183 in 51 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 137.9 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[maptest] m3 nav 148x148 nodes=20099 mem=22.51 MB rebuild 7 ms
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 45 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 88.7 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[maptest] m4 nav 148x148 nodes=44800 mem=22.51 MB rebuild 12 ms
+[maptest] PASS  E1 old maps keep default bounds / nav 148x148 / clamp 34.9  (ok)
+[maptest] PASS  E1 default shadow ortho unchanged  (max diff 0.000000)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 45 ms (verts 262236 -> 468573), chunks 132 in 40 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 123.4 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 212x164 cells (0.50m), 7860 ground-blocked, 28983 nodes (2075 above 1m, 0 reachable from spawn), 97 colliders
+[maptest] E1 big nav: 212x164 cells, 28983 nodes, 6 ms, 22.51 MB
+[maptest] PASS  E1 104x80 nav grid covers the map  (212x164 cells, 28983 nodes, 6 ms, 22.51 MB)
+[maptest] PASS  E1 104x80 nav build < 1500 ms  (212x164 cells, 28983 nodes, 6 ms, 22.51 MB)
+[maptest] E1 big path: len 123.9 (straight 120.0), 5 waypoints, 0.5 ms, gap=1
+[maptest] PASS  E1 path corner-to-corner across 104x80  (len 123.9 (straight 120.0), 5 waypoints, 0.5 ms, gap=1)
+[maptest] PASS  E1 path crosses the dividing wall through the gap  (len 123.9 (straight 120.0), 5 waypoints, 0.5 ms, gap=1)
+[maptest] PASS  E1 clampToWorld follows bounds  ((50.9, -38.9))
+[maptest] PASS  E1 nav blocks the outer ring, open ground inside  (ring blocked)
+[maptest] PASS  E1 shadow ortho covers the 104x80 bounds  (0 corners outside, fit span 136.9 m (default 116))
+[maptest] PASS  E1 shadow texel density within 15% of default  (span 136.9 m -> 2560 px = 5.35 cm/texel (default 5.66))
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 44 ms (verts 262236 -> 468573), chunks 132 in 36 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 118.1 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[maptest] PASS  E1 bounds reset to default after buildLevel  (ok)
+[maptest] PASS  mapdef registry sane  (27 maps, 0 problems)
+[maptest] PASS  menu map step skips hidden maps  (greybox hidden)
+[maptest] PASS  map lookup by key  (greybox/nope)
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 8 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 16.3 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+[maptest] PASS  setMapBounds hook called from buildLevel  (calls=1 maxX=29.0)
+[maptest] PASS  greybox manifest valid (unique ids, finite, positive dims, mats)  (66 items, 0 problems)
+[maptest] PASS  manifest check catches duplicate id  (dup)
+[maptest] PASS  manifest check catches non-finite transform  (nan)
+[maptest] PASS  manifest check catches non-positive dimension  (zero dim)
+[maptest] PASS  manifest check catches unknown material  (mat 99)
+[maptest] PASS  mirror X / Z / rotate180 twice = identity  (0 mismatches)
+[maptest] PASS  mirror flips stair ascent direction  (yaw 0 -> 180 (X), 0 (Z), 180 (R))
+[maptest] PASS  greybox east half mirrors the west half  (0 asymmetric)
+[maptest] PASS  manifest colliders match flags (no stray visual-only collision)  (53 solid, 13 visual-only, 0 bad)
+[maptest] PASS  manifest volumes recorded (kill covers bounds, 3 dom, 2 safe, ladder)  (kill=1 dom=3 safe=2 ladder=1)
+[maptest] PASS  fenceLine: solid either side of the gap, open inside it  (gap 4..6)
+[maptest] PASS  chainlink: gap is passable  (gap 5..7)
+[maptest] PASS  houseShell: doors/window open, walls + roof solid  (doors=1 walls=1 window=1 roof=1)
+[maptest] PASS  fuselage: several tight boxes (no tall invisible collision)  (5 boxes, tallest ok=1)
+[maptest] PASS  scaffoldWalk: deck solid at height, walkable underneath  (deck y 3, centre clear below)
+[maptest] PASS  sandbagCluster presets emit colliders  (colliders 2/3/2)
+[maptest] PASS  awning + ladderVisual are visual only  (0 colliders)
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 7 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 15.6 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+[maptest] PASS  m5 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m5 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m5 route graph connects halves (>=3 routes)  (5 routes, shortest 65 cells)
+[maptest] PASS  m5 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m5 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m5 no sightline over 40 m along x  (longest east-west clear run 34.0 m from (-16,-20))
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 15 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 24.2 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[maptest] PASS  m6 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m6 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m6 route graph connects halves (>=3 routes)  (4 routes, shortest 44 cells)
+[maptest] PASS  m6 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m6 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m6 no sightline over 40 m along x  (longest east-west clear run 35.8 m from (-20,0))
+[shipment] manifest 79 items: wall=18 floor=8 door=0 window=0 stairs=4 cover=35 prop=8 volume=6 | containers=12 fences=4 cars=1 barrels=8 crates=6
+chunks: material triangles=54882 extent=91.7x91.7
+bake: ao 13 ms (verts 95436 -> 163170), chunks 6 in 0 ms
+[level shipment] triangles=54882
+[level shipment] colliders=162 free=16337 reachable=1909 (12%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[shipment] perf: colliders=162 draw calls=6 triangles=35664 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 76x76 cells (0.50m), 3309 ground-blocked, 3516 nodes (1117 above 1m, 24 reachable from spawn), 162 colliders
+[load] map=7 (CLAMP YARD) buildLevel 25.7 ms | colliders 162, ramps 0, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 0.0 | bounds -17..17 x -17..17
+[maptest] PASS  m7 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m7 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m7 route graph connects halves (>=3 routes)  (3 routes, shortest 45 cells)
+[maptest] PASS  m7 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m7 stairs top and bottom on the nav graph  (4 flights, 0 bad)
+[maptest] PASS  m7 no sightline over 40 m along x  (longest east-west clear run 21.0 m from (-4,13))
+chunks: spatial triangles=101181 extent=125.0x125.0
+bake: ao 29 ms (verts 177573 -> 302067), chunks 60 in 29 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5795 ground-blocked, 10775 nodes (2901 above 1m, 549 reachable from spawn), 434 colliders
+[load] map=8 (SALT FLAT DERRICK) buildLevel 83.2 ms | colliders 434, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -25.5, 0.0, 2.0 | bounds -29..29 x -26..26
+[maptest] PASS  m8 pvp spawns in bounds, free and reachable  (16 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m8 no team A to team B spawn line of sight  (0 visible pairs of 64)
+[maptest] PASS  m8 route graph connects halves (>=3 routes)  (3 routes, shortest 62 cells)
+[maptest] PASS  m8 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m8 stairs top and bottom on the nav graph  (5 flights, 0 bad)
+[maptest] PASS  m8 no sightline over 40 m along x  (longest east-west clear run 38.8 m from (-12,6))
+chunks: material triangles=98938 extent=100.8x82.5
+bake: ao 27 ms (verts 191100 -> 294342), chunks 7 in 0 ms
+[level shoothouse] enemy spawn 0 (-35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 1 (-33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 2 (-19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 3 (-22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 4 (-35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 5 (-34.5,20.3) blocked/unreachable
+[level shoothouse] enemy spawn 6 (35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 7 (33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 8 (19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 9 (22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 10 (35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 11 (34.5,20.3) blocked/unreachable
+[level shoothouse] triangles=98938
+[level shoothouse] colliders=408 free=12321 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 160x120 cells (0.50m), 6497 ground-blocked, 14983 nodes (2531 above 1m, 380 reachable from spawn), 408 colliders
+[load] map=9 (THREE LANES YARD) buildLevel 53.8 ms | colliders 408, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -35.5, 0.0, -4.5 | bounds -38..38 x -28..28
+[maptest] PASS  m9 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m9 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m9 route graph connects halves (>=3 routes)  (4 routes, shortest 92 cells)
+[maptest] PASS  m9 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m9 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m9 no sightline over 40 m along x  (longest east-west clear run 35.6 m from (-37,-1))
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 28 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=10 (DUSTLINE RANGE) buildLevel 57.2 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] PASS  m10 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m10 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m10 route graph connects halves (>=3 routes)  (5 routes, shortest 133 cells)
+[maptest] PASS  m10 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m10 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m10 no sightline over 40 m along x  (longest east-west clear run 33.8 m from (-33,19))
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 26 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 76.9 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[maptest] PASS  m11 pvp spawns in bounds, free and reachable  (16 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m11 no team A to team B spawn line of sight  (0 visible pairs of 64)
+[maptest] PASS  m11 route graph connects halves (>=3 routes)  (5 routes, shortest 106 cells)
+[maptest] PASS  m11 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m11 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m11 no sightline over 40 m along x  (longest east-west clear run 33.0 m from (-41,-16))
+chunks: material triangles=49884 extent=108.3x91.7
+bake: ao 14 ms (verts 83552 -> 146340), chunks 7 in 0 ms
+[level nuketown] triangles=31266 draw calls=7 colliders=357 (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 116x92 cells (0.50m), 4058 ground-blocked, 9243 nodes (2690 above 1m, 850 reachable from spawn), 357 colliders
+[load] map=12 (ELM COURT) buildLevel 29.3 ms | colliders 357, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, 0.0 | bounds -27..27 x -21..21
+[maptest] PASS  m12 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m12 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m12 route graph connects halves (>=3 routes)  (5 routes, shortest 59 cells)
+[maptest] PASS  m12 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m12 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m12 no sightline over 40 m along x  (longest east-west clear run 38.8 m from (-18,-4))
+[level standoff] triangles=73086 drawcalls=7 colliders=893
+chunks: spatial triangles=112848 extent=137.5x110.0
+bake: ao 36 ms (verts 198820 -> 334332), chunks 101 in 25 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 188x148 cells (0.50m), 9659 ground-blocked, 25889 nodes (8118 above 1m, 1728 reachable from spawn), 893 colliders
+[load] map=13 (ASHFORD JUNCTION) buildLevel 96.5 ms | colliders 893, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -1.5 | bounds -45..45 x -35..35
+[maptest] PASS  m13 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m13 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m13 route graph connects halves (>=3 routes)  (5 routes, shortest 137 cells)
+[maptest] PASS  m13 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m13 stairs top and bottom on the nav graph  (8 flights, 0 bad)
+[maptest] PASS  m13 no sightline over 40 m along x  (longest east-west clear run 33.0 m from (12,-24))
+chunks: material triangles=90144 extent=119.2x100.8
+bake: ao 28 ms (verts 116244 -> 265272), chunks 7 in 0 ms
+[level oldquarter] triangles=90144 drawCalls=7 colliders=702 lamps=9
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 200x152 cells (0.50m), 9755 ground-blocked, 34456 nodes (14527 above 1m, 896 reachable from spawn), 702 colliders
+[load] map=14 (HALDEN ROW) buildLevel 52.9 ms | colliders 702, ramps 0, lamps 9 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -45.0, 0.0, -6.0 | bounds -48..48 x -36..36
+[maptest] PASS  m14 pvp spawns in bounds, free and reachable  (14 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m14 no team A to team B spawn line of sight  (0 visible pairs of 49)
+[maptest] PASS  m14 route graph connects halves (>=3 routes)  (5 routes, shortest 101 cells)
+[maptest] PASS  m14 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m14 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m14 no sightline over 40 m along x  (longest east-west clear run 32.9 m from (-47,-17))
+chunks: material triangles=56008 extent=110.0x100.0
+bake: ao 14 ms (verts 88632 -> 166212), chunks 7 in 0 ms
+[level relay] enemy spawn 1 (11.0,20.0) blocked/unreachable
+[level relay] triangles=56008
+[level relay] colliders=334 free=12786 reachable=12786 (100%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5667 ground-blocked, 10763 nodes (2782 above 1m, 318 reachable from spawn), 334 colliders
+[load] map=15 (RELAY TOWER) buildLevel 29.0 ms | colliders 334, ramps 2, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -1.0, 0.0, 19.9 | bounds -29..29 x -26..26
+[maptest] PASS  m15 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m15 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m15 route graph connects halves (>=3 routes)  (3 routes, shortest 78 cells)
+[maptest] PASS  m15 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m15 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m15 no sightline over 40 m along x  (longest east-west clear run 38.5 m from (-28,7))
+chunks: material triangles=69674 extent=119.2x100.8
+bake: ao 19 ms (verts 48224 -> 205086), chunks 7 in 0 ms
+[level terminal] triangles=69674 drawCalls=7 colliders=441 lamps=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 208x152 cells (0.50m), 10100 ground-blocked, 34856 nodes (13532 above 1m, 1110 reachable from spawn), 441 colliders
+[load] map=16 (HALVERN GATES) buildLevel 36.3 ms | colliders 441, ramps 0, lamps 6 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -36.0, 0.0, -27.0 | bounds -50..50 x -36..36
+[maptest] PASS  m16 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m16 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m16 route graph connects halves (>=3 routes)  (5 routes, shortest 59 cells)
+[maptest] PASS  m16 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m16 stairs top and bottom on the nav graph  (4 flights, 0 bad)
+[maptest] PASS  m16 no sightline over 40 m along x  (longest east-west clear run 39.9 m from (-37,-6))
+chunks: material triangles=61048 extent=120.0x112.0
+bake: ao 18 ms (verts 89832 -> 181320), chunks 7 in 0 ms
+[level raid] enemy spawn 0 (-37.5,21.8) blocked/unreachable
+[level raid] enemy spawn 1 (38.0,-30.0) blocked/unreachable
+[level raid] enemy spawn 2 (-40.0,-4.0) blocked/unreachable
+[level raid] enemy spawn 3 (-38.0,-21.0) blocked/unreachable
+[level raid] enemy spawn 4 (-14.0,26.0) blocked/unreachable
+[level raid] enemy spawn 5 (-5.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 6 (16.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 7 (26.0,26.0) blocked/unreachable
+[level raid] enemy spawn 8 (43.0,3.0) blocked/unreachable
+[level raid] enemy spawn 9 (-14.0,8.0) blocked/unreachable
+[level raid] enemy spawn 10 (14.0,-8.0) blocked/unreachable
+[level raid] enemy spawn 11 (37.5,-7.0) blocked/unreachable
+[level raid] triangles=61048
+[level raid] colliders=536 free=13275 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x148 cells (0.50m), 8469 ground-blocked, 27890 nodes (8148 above 1m, 1530 reachable from spawn), 536 colliders
+[load] map=17 (SALTWIND VILLA) buildLevel 36.4 ms | colliders 536, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -44.0, 0.0, 31.5 | bounds -46..46 x -35..35
+[maptest] PASS  m17 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m17 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m17 route graph connects halves (>=3 routes)  (5 routes, shortest 149 cells)
+[maptest] PASS  m17 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m17 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m17 no sightline over 40 m along x  (longest east-west clear run 36.8 m from (-45,-23))
+chunks: spatial triangles=116946 extent=183.3x174.0
+bake: ao 34 ms (verts 87276 -> 348354), chunks 141 in 26 ms
+[level highrise] colliders=600 tris=33354 verts=88932 draw calls=6 lamps=3 ladders=2 volumes=7 stairs=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 196x144 cells (0.50m), 22660 ground-blocked, 25132 nodes (19568 above 1m, 15456 reachable from spawn), 600 colliders
+[load] map=18 (SKYLINE SPAN) buildLevel 80.3 ms | colliders 600, ramps 0, lamps 3 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.0, 8.0, -6.0 | bounds -47..47 x -34..34
+[maptest] PASS  m18 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m18 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m18 route graph connects halves (>=3 routes)  (4 routes, shortest 107 cells)
+[maptest] PASS  m18 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m18 stairs top and bottom on the nav graph  (6 flights, 0 bad)
+[maptest] PASS  m18 no sightline over 40 m along x  (longest east-west clear run 27.2 m from (2,-33))
+chunks: material triangles=78040 extent=113.7x91.7
+bake: ao 20 ms (verts 114364 -> 231048), chunks 7 in 0 ms
+[level skyworks] triangles=78040 drawCalls=7 colliders=470 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 216x168 cells (0.50m), 10484 ground-blocked, 31026 nodes (5416 above 1m, 1614 reachable from spawn), 470 colliders
+[load] map=19 (GIRDERLINE) buildLevel 41.3 ms | colliders 470, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -50.0, 0.0, 21.0 | bounds -52..52 x -40..40
+[maptest] PASS  m19 pvp spawns in bounds, free and reachable  (14 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m19 no team A to team B spawn line of sight  (0 visible pairs of 49)
+[maptest] PASS  m19 route graph connects halves (>=3 routes)  (5 routes, shortest 147 cells)
+[maptest] PASS  m19 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m19 stairs top and bottom on the nav graph  (4 flights, 0 bad)
+[maptest] PASS  m19 no sightline over 40 m along x  (longest east-west clear run 35.7 m from (-51,-36))
+chunks: spatial triangles=105929 extent=91.6x67.0
+bake: ao 31 ms (verts 125560 -> 309963), chunks 64 in 26 ms
+[level summit] triangles=105929 glowTriangles=1392 drawMeshes=6 colliders=537 lamps=25
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 184x140 cells (0.50m), 9780 ground-blocked, 26888 nodes (11122 above 1m, 160 reachable from spawn), 537 colliders
+[load] map=20 (HOARFROST STATION) buildLevel 80.3 ms | colliders 537, ramps 0, lamps 25 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -6.5 | bounds -44..44 x -33..33
+[maptest] PASS  m20 pvp spawns in bounds, free and reachable  (16 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m20 no team A to team B spawn line of sight  (0 visible pairs of 64)
+[maptest] PASS  m20 route graph connects halves (>=3 routes)  (3 routes, shortest 138 cells)
+[maptest] PASS  m20 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m20 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m20 no sightline over 40 m along x  (longest east-west clear run 33.8 m from (5,23))
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 28 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=21 (TRAINING GROUNDS) buildLevel 57.4 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] PASS  m21 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m21 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m21 route graph connects halves (>=3 routes)  (5 routes, shortest 133 cells)
+[maptest] PASS  m21 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m21 stairs top and bottom on the nav graph  (2 flights, 0 bad)
+[maptest] PASS  m21 no sightline over 40 m along x  (longest east-west clear run 33.8 m from (-33,19))
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2250.9 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+[dust2] PASS stable map slot and visible classic name
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2220.0 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+[dust2] PASS original compiled collision hulls loaded
+[dust2] PASS source face triangulation retained
+[dust2] PASS original texture/lightmap atlas pages loaded
+[dust2] PASS all seven modern PvP modes supported
+[dust2] PASS spawn and objective rules valid
+[dust2] PASS bomb sites and hardpoint rotation valid
+[dust2] PASS all spawns and objectives have standing clearance
+[dust2] PASS all spawn/objective feet rest on source floors
+[dust2] PASS bots can reach every spawn and objective
+[dust2] PASS multi-level navigation built
+[dust2] PASS player hull walks from CT spawn to A
+[dust2] PASS player hull walks from CT spawn to B
+[dust2] PASS player hull walks from T spawn to A
+[dust2] PASS player hull walks from T spawn to B
+[dust2] PASS player hull returns from B to T spawn
+[dust2] PASS short stairs connect catwalk to the A approach without detour
+[dust2] PASS upper and lower tunnel stairs work in both height layers
+[dust2] PASS long approach reaches the A platform
+[dust2] PASS mid corridor admits a sight ray
+[dust2] PASS stone wall blocks world rays
+[dust2] PASS same stone wall blocks firearm triangles
+[dust2] PASS large movement cannot tunnel through the mid wall
+[dust2] PASS a shallow wall overlap recovers locally when moving away
+[dust2] PASS sampled repeated wall slides never leave a standing hull embedded
+[dust2] PASS tunnel ceiling blocks upward fire
+[dust2] PASS crouched hull has clearance in the tunnel
+[dust2] PASS offline frag bounces off imported stone instead of crossing the wall
+[dust2] PASS shell casing rests on the elevated mid floor
+[dust2] PASS B-site supplies stay nearby and reachable beyond the old 32 m bounds
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 46 ms (verts 262236 -> 468573), chunks 132 in 38 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 124.7 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[dust2] PASS switching maps clears imported hulls and textures
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2206.1 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+[dust2] 31 pass, 0 fail
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 29.3 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+[maptest] PASS  m24 pvp spawns in bounds, free and reachable  (12 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m24 no team A to team B spawn line of sight  (0 visible pairs of 36)
+[maptest] PASS  m24 route graph connects halves (>=3 routes)  (5 routes, shortest 83 cells)
+[maptest] PASS  m24 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest] PASS  m24 stairs top and bottom on the nav graph  (1 flights, 0 bad)
+[maptest] PASS  m24 no sightline over 40 m along x  (longest east-west clear run 36.7 m from (6,-4))
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 332 ms (verts 186360 -> 1489956), chunks 196 in 160 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 614.8 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[maptest] FAIL  m25 pvp spawns in bounds, free and reachable  (16 candidates: 0 out, 0 blocked, 3 unreachable)
+[maptest] PASS  m25 no team A to team B spawn line of sight  (0 visible pairs of 64)
+[maptest] PASS  m25 route graph connects halves (>=3 routes)  (5 routes, shortest 225 cells)
+[maptest] PASS  m25 objectives reachable from >=2 routes per team  (3 points, 0 bad)
+[maptest]   m25 stair at (77.0,-30.0) bottom=1 top=0
+[maptest]   m25 stair at (77.0,30.0) bottom=1 top=0
+[maptest]   m25 stair at (77.0,-30.0) bottom=0 top=0
+[maptest]   m25 stair at (77.0,30.0) bottom=0 top=0
+[maptest]   m25 stair at (77.0,-30.0) bottom=0 top=0
+[maptest]   m25 stair at (77.0,30.0) bottom=0 top=0
+[maptest] FAIL  m25 stairs top and bottom on the nav graph  (12 flights, 6 bad)
+[maptest] FAIL  m25 no sightline over 40 m along x  (longest east-west clear run 202.0 m from (-99,-68))
+chunks: material triangles=313328 extent=12.0x256.0
+bake: ao 108 ms (verts 227568 -> 927456), chunks 4 in 0 ms
+[the-train] 12 cars / 256m, 3 deck routes + continuous roofs, 4 stairs, 556 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 80x560 cells (0.50m), 19664 ground-blocked, 39215 nodes (14079 above 1m, 12885 reachable from spawn), 556 colliders
+[load] map=26 (THE TRAIN) buildLevel 160.4 ms | colliders 556, ramps 0, lamps 19 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -0.9, 2.2, 117.0 | bounds -18..18 x -138..138
+[maptest] PASS  m26 pvp spawns in bounds, free and reachable  (16 candidates: 0 out, 0 blocked, 0 unreachable)
+[maptest] PASS  m26 no team A to team B spawn line of sight  (0 visible pairs of 64)
+[maptest] PASS  m26 route graph connects halves (>=3 routes)  (5 routes, shortest 250 cells)
+[maptest] FAIL  m26 objectives reachable from >=2 routes per team  (0 points, 0 bad)
+[maptest] PASS  m26 stairs top and bottom on the nav graph  (4 flights, 0 bad)
+[maptest] PASS  m26 no sightline over 40 m along x  (longest east-west clear run 35.0 m from (-17,-137))
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 46 ms (verts 262236 -> 468573), chunks 132 in 41 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 125.2 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 44 ms (verts 224868 -> 488886), chunks 104 in 46 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 126.2 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[maptest] PASS m1 ladders connect nav surfaces (2 ladders, 0 bad)
+chunks: material triangles=74392 extent=106.0x95.6
+bake: ao 19 ms (verts 162146 -> 221832), chunks 8 in 0 ms
+[level desert] triangles=74392
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 48.2 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 47 ms (verts 264064 -> 544188), chunks 183 in 57 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 144.3 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 46 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 87.8 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 8 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 16.4 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 16 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 26.7 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[shipment] manifest 79 items: wall=18 floor=8 door=0 window=0 stairs=4 cover=35 prop=8 volume=6 | containers=12 fences=4 cars=1 barrels=8 crates=6
+chunks: material triangles=54882 extent=91.7x91.7
+bake: ao 13 ms (verts 95436 -> 163170), chunks 6 in 0 ms
+[level shipment] triangles=54882
+[level shipment] colliders=162 free=16337 reachable=1909 (12%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[shipment] perf: colliders=162 draw calls=6 triangles=35664 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 76x76 cells (0.50m), 3309 ground-blocked, 3516 nodes (1117 above 1m, 24 reachable from spawn), 162 colliders
+[load] map=7 (CLAMP YARD) buildLevel 27.3 ms | colliders 162, ramps 0, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 0.0 | bounds -17..17 x -17..17
+chunks: spatial triangles=101181 extent=125.0x125.0
+bake: ao 29 ms (verts 177573 -> 302067), chunks 60 in 25 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5795 ground-blocked, 10775 nodes (2901 above 1m, 549 reachable from spawn), 434 colliders
+[load] map=8 (SALT FLAT DERRICK) buildLevel 77.7 ms | colliders 434, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -25.5, 0.0, 2.0 | bounds -29..29 x -26..26
+[maptest] PASS m8 ladders connect nav surfaces (2 ladders, 0 bad)
+chunks: material triangles=98938 extent=100.8x82.5
+bake: ao 26 ms (verts 191100 -> 294342), chunks 7 in 0 ms
+[level shoothouse] enemy spawn 0 (-35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 1 (-33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 2 (-19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 3 (-22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 4 (-35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 5 (-34.5,20.3) blocked/unreachable
+[level shoothouse] enemy spawn 6 (35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 7 (33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 8 (19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 9 (22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 10 (35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 11 (34.5,20.3) blocked/unreachable
+[level shoothouse] triangles=98938
+[level shoothouse] colliders=408 free=12321 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 160x120 cells (0.50m), 6497 ground-blocked, 14983 nodes (2531 above 1m, 380 reachable from spawn), 408 colliders
+[load] map=9 (THREE LANES YARD) buildLevel 53.0 ms | colliders 408, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -35.5, 0.0, -4.5 | bounds -38..38 x -28..28
+[maptest] PASS m9 ladders connect nav surfaces (2 ladders, 0 bad)
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 27 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=10 (DUSTLINE RANGE) buildLevel 56.4 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] PASS m10 ladders connect nav surfaces (1 ladders, 0 bad)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 25 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 76.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: material triangles=49884 extent=108.3x91.7
+bake: ao 14 ms (verts 83552 -> 146340), chunks 7 in 0 ms
+[level nuketown] triangles=31266 draw calls=7 colliders=357 (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 116x92 cells (0.50m), 4058 ground-blocked, 9243 nodes (2690 above 1m, 850 reachable from spawn), 357 colliders
+[load] map=12 (ELM COURT) buildLevel 28.3 ms | colliders 357, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, 0.0 | bounds -27..27 x -21..21
+[level standoff] triangles=73086 drawcalls=7 colliders=893
+chunks: spatial triangles=112848 extent=137.5x110.0
+bake: ao 35 ms (verts 198820 -> 334332), chunks 101 in 26 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 188x148 cells (0.50m), 9659 ground-blocked, 25889 nodes (8118 above 1m, 1728 reachable from spawn), 893 colliders
+[load] map=13 (ASHFORD JUNCTION) buildLevel 93.3 ms | colliders 893, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -1.5 | bounds -45..45 x -35..35
+chunks: material triangles=90144 extent=119.2x100.8
+bake: ao 28 ms (verts 116244 -> 265272), chunks 7 in 0 ms
+[level oldquarter] triangles=90144 drawCalls=7 colliders=702 lamps=9
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 200x152 cells (0.50m), 9755 ground-blocked, 34456 nodes (14527 above 1m, 896 reachable from spawn), 702 colliders
+[load] map=14 (HALDEN ROW) buildLevel 54.6 ms | colliders 702, ramps 0, lamps 9 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -45.0, 0.0, -6.0 | bounds -48..48 x -36..36
+[maptest] PASS m14 ladders connect nav surfaces (2 ladders, 0 bad)
+chunks: material triangles=56008 extent=110.0x100.0
+bake: ao 14 ms (verts 88632 -> 166212), chunks 7 in 0 ms
+[level relay] enemy spawn 1 (11.0,20.0) blocked/unreachable
+[level relay] triangles=56008
+[level relay] colliders=334 free=12786 reachable=12786 (100%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5667 ground-blocked, 10763 nodes (2782 above 1m, 318 reachable from spawn), 334 colliders
+[load] map=15 (RELAY TOWER) buildLevel 28.0 ms | colliders 334, ramps 2, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -1.0, 0.0, 19.9 | bounds -29..29 x -26..26
+[maptest] PASS m15 ladders connect nav surfaces (1 ladders, 0 bad)
+chunks: material triangles=69674 extent=119.2x100.8
+bake: ao 18 ms (verts 48224 -> 205086), chunks 7 in 0 ms
+[level terminal] triangles=69674 drawCalls=7 colliders=441 lamps=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 208x152 cells (0.50m), 10100 ground-blocked, 34856 nodes (13532 above 1m, 1110 reachable from spawn), 441 colliders
+[load] map=16 (HALVERN GATES) buildLevel 36.0 ms | colliders 441, ramps 0, lamps 6 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -36.0, 0.0, -27.0 | bounds -50..50 x -36..36
+chunks: material triangles=61048 extent=120.0x112.0
+bake: ao 17 ms (verts 89832 -> 181320), chunks 7 in 0 ms
+[level raid] enemy spawn 0 (-37.5,21.8) blocked/unreachable
+[level raid] enemy spawn 1 (38.0,-30.0) blocked/unreachable
+[level raid] enemy spawn 2 (-40.0,-4.0) blocked/unreachable
+[level raid] enemy spawn 3 (-38.0,-21.0) blocked/unreachable
+[level raid] enemy spawn 4 (-14.0,26.0) blocked/unreachable
+[level raid] enemy spawn 5 (-5.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 6 (16.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 7 (26.0,26.0) blocked/unreachable
+[level raid] enemy spawn 8 (43.0,3.0) blocked/unreachable
+[level raid] enemy spawn 9 (-14.0,8.0) blocked/unreachable
+[level raid] enemy spawn 10 (14.0,-8.0) blocked/unreachable
+[level raid] enemy spawn 11 (37.5,-7.0) blocked/unreachable
+[level raid] triangles=61048
+[level raid] colliders=536 free=13275 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x148 cells (0.50m), 8469 ground-blocked, 27890 nodes (8148 above 1m, 1530 reachable from spawn), 536 colliders
+[load] map=17 (SALTWIND VILLA) buildLevel 36.8 ms | colliders 536, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -44.0, 0.0, 31.5 | bounds -46..46 x -35..35
+[maptest] PASS m17 ladders connect nav surfaces (1 ladders, 0 bad)
+chunks: spatial triangles=116946 extent=183.3x174.0
+bake: ao 36 ms (verts 87276 -> 348354), chunks 141 in 27 ms
+[level highrise] colliders=600 tris=33354 verts=88932 draw calls=6 lamps=3 ladders=2 volumes=7 stairs=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 196x144 cells (0.50m), 22660 ground-blocked, 25132 nodes (19568 above 1m, 15456 reachable from spawn), 600 colliders
+[load] map=18 (SKYLINE SPAN) buildLevel 81.1 ms | colliders 600, ramps 0, lamps 3 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.0, 8.0, -6.0 | bounds -47..47 x -34..34
+[maptest] PASS m18 ladders connect nav surfaces (2 ladders, 0 bad)
+chunks: material triangles=78040 extent=113.7x91.7
+bake: ao 20 ms (verts 114364 -> 231048), chunks 7 in 0 ms
+[level skyworks] triangles=78040 drawCalls=7 colliders=470 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 216x168 cells (0.50m), 10484 ground-blocked, 31026 nodes (5416 above 1m, 1614 reachable from spawn), 470 colliders
+[load] map=19 (GIRDERLINE) buildLevel 42.1 ms | colliders 470, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -50.0, 0.0, 21.0 | bounds -52..52 x -40..40
+[maptest] PASS m19 ladders connect nav surfaces (2 ladders, 0 bad)
+chunks: spatial triangles=105929 extent=91.6x67.0
+bake: ao 29 ms (verts 125560 -> 309963), chunks 64 in 26 ms
+[level summit] triangles=105929 glowTriangles=1392 drawMeshes=6 colliders=537 lamps=25
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 184x140 cells (0.50m), 9780 ground-blocked, 26888 nodes (11122 above 1m, 160 reachable from spawn), 537 colliders
+[load] map=20 (HOARFROST STATION) buildLevel 77.5 ms | colliders 537, ramps 0, lamps 25 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -6.5 | bounds -44..44 x -33..33
+[maptest] PASS m20 ladders connect nav surfaces (4 ladders, 0 bad)
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 28 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=21 (TRAINING GROUNDS) buildLevel 57.7 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[maptest] PASS m21 ladders connect nav surfaces (1 ladders, 0 bad)
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 44 ms (verts 356140 -> 704856), chunks 279 in 55 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 178.0 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2224.5 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 29.9 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 301 ms (verts 186360 -> 1489956), chunks 196 in 166 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 610.0 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+chunks: material triangles=313328 extent=12.0x256.0
+bake: ao 109 ms (verts 227568 -> 927456), chunks 4 in 0 ms
+[the-train] 12 cars / 256m, 3 deck routes + continuous roofs, 4 stairs, 556 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 80x560 cells (0.50m), 19664 ground-blocked, 39215 nodes (14079 above 1m, 12885 reachable from spawn), 556 colliders
+[load] map=26 (THE TRAIN) buildLevel 156.2 ms | colliders 556, ramps 0, lamps 19 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -0.9, 2.2, 117.0 | bounds -18..18 x -138..138
+[maptest] PASS ladder nav check (20 ladders total)
+[foundry] ---- begin (map id 11) ----
+[foundry] PASS  manifest valid  (135 items (wall 16 floor 5 door 14 window 0 stairs 2 cover 89 prop 1 volume 8), 0 problems)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 26 ms (verts 172236 -> 319716), chunks 94 in 30 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 89.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[foundry] PASS  no E-W sightline over 38 m (half-metre rows)  (worst east-west run 33.0 m, 0 rows over 38 m)
+[foundry] PASS  no N-S sightline over 45 m  (worst north-south run 43.0 m at x=-5 from z=-11)
+[foundry] PASS  spawn-to-spawn no LOS  (0 pairs with LOS)
+[foundry] PASS  bridge has no view into a spawn  (0 of 1392 deck->spawn lines clear)
+[foundry] PASS  nav connectivity (spawns, objectives, ffa, bridge)  (34 points, 266 pairs tried, 0 failing)
+[foundry]   bridgeW -> x=-10 found=1 partial=0 n=3 last y=3.60
+[foundry]   bridgeW -> x=-8 found=1 partial=0 n=3 last y=3.60
+[foundry]   bridgeW -> x=-6 found=1 partial=0 n=3 last y=3.60
+[foundry]   bridgeW -> x=-4 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=-2 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=0 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=2 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=4 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=6 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=8 found=1 partial=0 n=2 last y=3.60
+[foundry]   bridgeW -> x=10 found=1 partial=0 n=5 last y=0.00
+[foundry] PASS  stairs: ground <-> bridge at both ends  (up=1 down=1 path peak y 3.60, 2 flights)
+[foundry] PASS  player walk W stairs -> bridge -> E stairs -> ground  (west->east 9.4 s, end (25.35,0.00,-24.00) waypointsMissed=0)
+[foundry] PASS  player walk E stairs -> bridge -> W stairs -> ground  (east->west 9.4 s, end (-25.35,0.00,-24.00) waypointsMissed=0)
+[foundry] PASS  domination A and C mirrored in travel distance  (A 26.2 m, C 26.2 m)
+[foundry] PASS  PvpRules registered + valid (TDM/FFA/DOM)  (ok)
+[foundry] PASS  kill volumes registered (safety floor + slag troughs)  (kill volumes 3)
+[foundry] PASS  perf proxy at or below the night depot (colliders, triangles, draw meshes)  (foundry: 391 colliders, 107720 triangles, 8 draw meshes | night depot baseline: 416 colliders, 93340 triangles, 8 meshes)
+[foundry] 0 failures
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 44 ms (verts 262236 -> 468573), chunks 132 in 41 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 123.8 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[maptest] 310 passed, 6 failed
+[mem] exit: working set 70 MB, peak working set 265 MB, commit 63 MB, peak commit 307 MB

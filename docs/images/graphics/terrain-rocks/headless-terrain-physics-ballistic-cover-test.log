@@ -1,0 +1,394 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 3 MB, peak commit 3 MB
+[shipment] PvpRules check ok (id 7)
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=0 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 0 wreck=1 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=0 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 1 wreck=1 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=0 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 2 wreck=1 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=0 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 3 wreck=1 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=0 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=0.00: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=0.00: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=0.37: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=0.37: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=1.57: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=1.57: roof, body and pillars remain cover
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=3.86: side windows and windscreen pass bullets
+[ballistic-cover-test] PASS vehicle 4 wreck=1 yaw=3.86: roof, body and pillars remain cover
+[ballistic-cover-test] PASS manifest window centre obeys open-frame / solid-pane authoring at every yaw
+[ballistic-cover-test] PASS manifest window jamb remains solid cover at every yaw
+[ballistic-cover-test] PASS manifest window centre obeys open-frame / solid-pane authoring at every yaw
+[ballistic-cover-test] PASS manifest window jamb remains solid cover at every yaw
+[ballistic-cover-test] PASS manifest window centre obeys open-frame / solid-pane authoring at every yaw
+[ballistic-cover-test] PASS manifest window jamb remains solid cover at every yaw
+[ballistic-cover-test] PASS manifest window centre obeys open-frame / solid-pane authoring at every yaw
+[ballistic-cover-test] PASS manifest window jamb remains solid cover at every yaw
+[ballistic-cover-test] PASS manifest window centre obeys open-frame / solid-pane authoring at every yaw
+[ballistic-cover-test] PASS manifest window jamb remains solid cover at every yaw
+[ballistic-cover-test] PASS manifest window centre obeys open-frame / solid-pane authoring at every yaw
+[ballistic-cover-test] PASS manifest window jamb remains solid cover at every yaw
+[ballistic-cover-test] PASS a ray starting inside visible cover hits its exit surface with an opposing normal
+[ballistic-cover-test] PASS closest visible cover wins regardless of insertion order and obeys the ray limit
+[ballistic-cover-test] PASS a long sniper ray grazing a thin visible surface retains its hit
+chunks: material triangles=296 extent=4.1x0.1
+bake: ao 0 ms (verts 528 -> 888), chunks 1 in 0 ms
+[ballistic-cover-test] PASS a bullet passes between visible railing posts and bars despite the movement envelope
+[ballistic-cover-test] PASS a visible railing post still stops the bullet
+[ballistic-cover-test] PASS a visible railing top bar still stops the bullet
+[ballistic-cover-test] PASS the same open railing still safely blocks the walker
+chunks: material triangles=972 extent=2.0x2.0
+bake: ao 0 ms (verts 2916 -> 2916), chunks 1 in 0 ms
+[ballistic-cover-test] PASS a rounded prop's absent top corner does not become an invisible bullet wall
+[ballistic-cover-test] PASS the rounded prop's actual solid body remains cover
+chunks: material triangles=2688 extent=4.9x4.9
+bake: ao 1 ms (verts 7188 -> 7920), chunks 2 in 0 ms
+[ballistic-cover-test] PASS a rotated pickup cab envelope does not block air over the hood
+[ballistic-cover-test] PASS the rotated pickup's visible cab roof still stops the bullet
+[ballistic-cover-test] PASS authored chainlink colliders carry their bullet/vision pass-through policy
+chunks: material triangles=136 extent=4.1x0.1
+bake: ao 0 ms (verts 0 -> 0), chunks 1 in 0 ms
+[ballistic-cover-test] PASS chainlink wire visuals preserve the authored bullet and sight pass-through rule
+[ballistic-cover-test] PASS shoot-through chainlink still stops walkers
+chunks: material triangles=12 extent=4.0x0.1
+bake: ao 0 ms (verts 0 -> 0), chunks 1 in 0 ms
+[ballistic-cover-test] PASS shoot-through glass remains shoot-through despite its visible tint mesh
+[ballistic-cover-test] PASS both authored glass types retain their vision-pass rule
+chunks: material triangles=12 extent=4.0x0.1
+bake: ao 0 ms (verts 0 -> 0), chunks 1 in 0 ms
+[ballistic-cover-test] PASS solid glass still blocks bullets despite being transparent to sight
+[ballistic-cover-test] PASS both authored glass types retain their vision-pass rule
+chunks: material triangles=4 extent=1.3x1.3
+bake: ao 0 ms (verts 0 -> 0), chunks 2 in 0 ms
+[ballistic-cover-test] PASS water's visual surface does not stop a bullet before the visible floor beneath it
+[ballistic-cover-test] PASS forklift cab is open between its solid roof supports
+[ballistic-cover-test] PASS shelf gaps pass bullets while the uprights remain cover
+[ballistic-cover-test] PASS fence gaps pass bullets while visible rails remain cover
+[ballistic-cover-test] PASS pallet openings pass bullets while wooden slats remain cover
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 46 ms (verts 262236 -> 468573), chunks 132 in 49 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 135.2 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[ballistic-cover-test] PASS map 0 street: 4 vehicles, 0 manifest windows, 0 glass panes, 28 probes
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 47 ms (verts 224868 -> 488886), chunks 104 in 50 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 134.2 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[ballistic-cover-test] PASS map 1 dock: 2 vehicles, 0 manifest windows, 0 glass panes, 14 probes
+chunks: material triangles=74392 extent=106.0x95.6
+bake: ao 20 ms (verts 162146 -> 221832), chunks 8 in 0 ms
+[level desert] triangles=74392
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 82.1 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[ballistic-cover-test] PASS map 2 desert: 4 vehicles, 0 manifest windows, 0 glass panes, 22 probes
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 46 ms (verts 264064 -> 544188), chunks 183 in 59 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 148.4 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[ballistic-cover-test] PASS map 3 night: 3 vehicles, 0 manifest windows, 0 glass panes, 21 probes
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 46 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 90.4 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[ballistic-cover-test] PASS map 4 tower: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+chunks: material triangles=31896 extent=60.0x45.8
+bake: ao 8 ms (verts 45612 -> 95220), chunks 6 in 0 ms
+[level greybox] enemy spawn 9 (0.0,18.0) blocked/unreachable
+[level greybox] triangles=31896
+[level greybox] colliders=183 free=15424 reachable=7048 (46%) playerSpawn ok enemySpawns ok=9 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x92 cells (0.50m), 3676 ground-blocked, 8818 nodes (1150 above 1m, 120 reachable from spawn), 183 colliders
+[load] map=5 (TEST_GREYBOX) buildLevel 17.9 ms | colliders 183, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -26.0, 0.0, 0.0 | bounds -29..29 x -21..21
+[ballistic-cover-test] PASS map 5 greybox: 2 vehicles, 2 manifest windows, 0 glass panes, 26 probes
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 16 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 26.2 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[ballistic-cover-test] PASS map 6 maze: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+[shipment] manifest 79 items: wall=18 floor=8 door=0 window=0 stairs=4 cover=35 prop=8 volume=6 | containers=12 fences=4 cars=1 barrels=8 crates=6
+chunks: material triangles=54882 extent=91.7x91.7
+bake: ao 13 ms (verts 95436 -> 163170), chunks 6 in 0 ms
+[level shipment] triangles=54882
+[level shipment] colliders=162 free=16337 reachable=1909 (12%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+[shipment] perf: colliders=162 draw calls=6 triangles=35664 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 76x76 cells (0.50m), 3309 ground-blocked, 3516 nodes (1117 above 1m, 24 reachable from spawn), 162 colliders
+[load] map=7 (CLAMP YARD) buildLevel 26.5 ms | colliders 162, ramps 0, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 0.0 | bounds -17..17 x -17..17
+[ballistic-cover-test] PASS map 7 shipment: 1 vehicles, 0 manifest windows, 0 glass panes, 7 probes
+chunks: spatial triangles=101181 extent=125.0x125.0
+bake: ao 30 ms (verts 177573 -> 302067), chunks 60 in 32 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5795 ground-blocked, 10775 nodes (2901 above 1m, 549 reachable from spawn), 434 colliders
+[load] map=8 (SALT FLAT DERRICK) buildLevel 86.7 ms | colliders 434, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -25.5, 0.0, 2.0 | bounds -29..29 x -26..26
+[ballistic-cover-test] PASS map 8 rust: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+chunks: material triangles=98938 extent=100.8x82.5
+bake: ao 29 ms (verts 191100 -> 294342), chunks 7 in 0 ms
+[level shoothouse] enemy spawn 0 (-35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 1 (-33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 2 (-19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 3 (-22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 4 (-35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 5 (-34.5,20.3) blocked/unreachable
+[level shoothouse] enemy spawn 6 (35.5,-16.5) blocked/unreachable
+[level shoothouse] enemy spawn 7 (33.5,-25.0) blocked/unreachable
+[level shoothouse] enemy spawn 8 (19.0,-5.5) blocked/unreachable
+[level shoothouse] enemy spawn 9 (22.0,2.6) blocked/unreachable
+[level shoothouse] enemy spawn 10 (35.5,14.8) blocked/unreachable
+[level shoothouse] enemy spawn 11 (34.5,20.3) blocked/unreachable
+[level shoothouse] triangles=98938
+[level shoothouse] colliders=408 free=12321 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 160x120 cells (0.50m), 6497 ground-blocked, 14983 nodes (2531 above 1m, 380 reachable from spawn), 408 colliders
+[load] map=9 (THREE LANES YARD) buildLevel 58.4 ms | colliders 408, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -35.5, 0.0, -4.5 | bounds -38..38 x -28..28
+[ballistic-cover-test] PASS map 9 shoothouse: 6 vehicles, 0 manifest windows, 0 glass panes, 42 probes
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 28 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=10 (DUSTLINE RANGE) buildLevel 58.7 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[ballistic-cover-test] PASS map 10 firingrange: 4 vehicles, 0 manifest windows, 0 glass panes, 16 probes
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 26 ms (verts 172236 -> 319716), chunks 94 in 34 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 86.1 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[ballistic-cover-test] PASS map 11 foundry: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+chunks: material triangles=49884 extent=108.3x91.7
+bake: ao 14 ms (verts 83552 -> 146340), chunks 7 in 0 ms
+[level nuketown] triangles=31266 draw calls=7 colliders=357 (night depot baseline: 93340 triangles / 416 colliders / 7 meshes)
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 116x92 cells (0.50m), 4058 ground-blocked, 9243 nodes (2690 above 1m, 850 reachable from spawn), 357 colliders
+[load] map=12 (ELM COURT) buildLevel 29.4 ms | colliders 357, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, 0.0 | bounds -27..27 x -21..21
+[ballistic-cover-test] PASS map 12 nuketown: 4 vehicles, 0 manifest windows, 20 glass panes, 48 probes
+[level standoff] triangles=73086 drawcalls=7 colliders=893
+chunks: spatial triangles=112848 extent=137.5x110.0
+bake: ao 35 ms (verts 198820 -> 334332), chunks 101 in 33 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 188x148 cells (0.50m), 9659 ground-blocked, 25889 nodes (8118 above 1m, 1728 reachable from spawn), 893 colliders
+[load] map=13 (ASHFORD JUNCTION) buildLevel 102.0 ms | colliders 893, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -1.5 | bounds -45..45 x -35..35
+[ballistic-cover-test] PASS map 13 standoff: 10 vehicles, 0 manifest windows, 0 glass panes, 70 probes
+chunks: material triangles=90144 extent=119.2x100.8
+bake: ao 27 ms (verts 116244 -> 265272), chunks 7 in 0 ms
+[level oldquarter] triangles=90144 drawCalls=7 colliders=702 lamps=9
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 200x152 cells (0.50m), 9755 ground-blocked, 34456 nodes (14527 above 1m, 896 reachable from spawn), 702 colliders
+[load] map=14 (HALDEN ROW) buildLevel 53.7 ms | colliders 702, ramps 0, lamps 9 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -45.0, 0.0, -6.0 | bounds -48..48 x -36..36
+[ballistic-cover-test] PASS map 14 oldquarter: 7 vehicles, 0 manifest windows, 0 glass panes, 49 probes
+chunks: material triangles=56008 extent=110.0x100.0
+bake: ao 15 ms (verts 88632 -> 166212), chunks 7 in 0 ms
+[level relay] enemy spawn 1 (11.0,20.0) blocked/unreachable
+[level relay] triangles=56008
+[level relay] colliders=334 free=12786 reachable=12786 (100%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 124x112 cells (0.50m), 5667 ground-blocked, 10763 nodes (2782 above 1m, 318 reachable from spawn), 334 colliders
+[load] map=15 (RELAY TOWER) buildLevel 31.0 ms | colliders 334, ramps 2, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -1.0, 0.0, 19.9 | bounds -29..29 x -26..26
+[ballistic-cover-test] PASS map 15 relay: 2 vehicles, 4 manifest windows, 0 glass panes, 38 probes
+chunks: material triangles=69674 extent=119.2x100.8
+bake: ao 20 ms (verts 48224 -> 205086), chunks 7 in 0 ms
+[level terminal] triangles=69674 drawCalls=7 colliders=441 lamps=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 208x152 cells (0.50m), 10100 ground-blocked, 34856 nodes (13532 above 1m, 1110 reachable from spawn), 441 colliders
+[load] map=16 (HALVERN GATES) buildLevel 39.0 ms | colliders 441, ramps 0, lamps 6 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -36.0, 0.0, -27.0 | bounds -50..50 x -36..36
+[ballistic-cover-test] PASS map 16 terminal: 2 vehicles, 0 manifest windows, 4 glass panes, 18 probes
+chunks: material triangles=61048 extent=120.0x112.0
+bake: ao 18 ms (verts 89832 -> 181320), chunks 7 in 0 ms
+[level raid] enemy spawn 0 (-37.5,21.8) blocked/unreachable
+[level raid] enemy spawn 1 (38.0,-30.0) blocked/unreachable
+[level raid] enemy spawn 2 (-40.0,-4.0) blocked/unreachable
+[level raid] enemy spawn 3 (-38.0,-21.0) blocked/unreachable
+[level raid] enemy spawn 4 (-14.0,26.0) blocked/unreachable
+[level raid] enemy spawn 5 (-5.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 6 (16.0,-29.0) blocked/unreachable
+[level raid] enemy spawn 7 (26.0,26.0) blocked/unreachable
+[level raid] enemy spawn 8 (43.0,3.0) blocked/unreachable
+[level raid] enemy spawn 9 (-14.0,8.0) blocked/unreachable
+[level raid] enemy spawn 10 (14.0,-8.0) blocked/unreachable
+[level raid] enemy spawn 11 (37.5,-7.0) blocked/unreachable
+[level raid] triangles=61048
+[level raid] colliders=536 free=13275 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x148 cells (0.50m), 8469 ground-blocked, 27890 nodes (8148 above 1m, 1530 reachable from spawn), 536 colliders
+[load] map=17 (SALTWIND VILLA) buildLevel 38.6 ms | colliders 536, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -44.0, 0.0, 31.5 | bounds -46..46 x -35..35
+[ballistic-cover-test] PASS map 17 raid: 5 vehicles, 19 manifest windows, 0 glass panes, 149 probes
+chunks: spatial triangles=116946 extent=183.3x174.0
+bake: ao 35 ms (verts 87276 -> 348354), chunks 141 in 32 ms
+[level highrise] colliders=600 tris=33354 verts=88932 draw calls=6 lamps=3 ladders=2 volumes=7 stairs=6
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 196x144 cells (0.50m), 22660 ground-blocked, 25132 nodes (19568 above 1m, 15456 reachable from spawn), 600 colliders
+[load] map=18 (SKYLINE SPAN) buildLevel 86.0 ms | colliders 600, ramps 0, lamps 3 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.0, 8.0, -6.0 | bounds -47..47 x -34..34
+[ballistic-cover-test] PASS map 18 highrise: 0 vehicles, 8 manifest windows, 0 glass panes, 48 probes
+chunks: material triangles=78040 extent=113.7x91.7
+bake: ao 20 ms (verts 114364 -> 231048), chunks 7 in 0 ms
+[level skyworks] triangles=78040 drawCalls=7 colliders=470 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 216x168 cells (0.50m), 10484 ground-blocked, 31026 nodes (5416 above 1m, 1614 reachable from spawn), 470 colliders
+[load] map=19 (GIRDERLINE) buildLevel 44.0 ms | colliders 470, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -50.0, 0.0, 21.0 | bounds -52..52 x -40..40
+[ballistic-cover-test] PASS map 19 skyworks: 4 vehicles, 0 manifest windows, 0 glass panes, 28 probes
+chunks: spatial triangles=105929 extent=91.6x67.0
+bake: ao 31 ms (verts 125560 -> 309963), chunks 64 in 31 ms
+[level summit] triangles=105929 glowTriangles=1392 drawMeshes=6 colliders=537 lamps=25
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 184x140 cells (0.50m), 9780 ground-blocked, 26888 nodes (11122 above 1m, 160 reachable from spawn), 537 colliders
+[load] map=20 (HOARFROST STATION) buildLevel 87.3 ms | colliders 537, ramps 0, lamps 25 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -41.5, 0.0, -6.5 | bounds -44..44 x -33..33
+[ballistic-cover-test] PASS map 20 summit: 0 vehicles, 4 manifest windows, 0 glass panes, 24 probes
+[firingrange] manifest items=208 walls=77 floors=19 cover=103 props=1 stairs=2 volumes=7 openings: doors=43 windows=51
+chunks: material triangles=97544 extent=119.2x119.2
+bake: ao 28 ms (verts 192536 -> 290388), chunks 7 in 0 ms
+[level firingrange] enemy spawn 0 (-19.0,-28.5) blocked/unreachable
+[level firingrange] enemy spawn 1 (19.0,28.5) blocked/unreachable
+[level firingrange] enemy spawn 2 (-6.5,-27.0) blocked/unreachable
+[level firingrange] enemy spawn 3 (6.5,27.0) blocked/unreachable
+[level firingrange] enemy spawn 4 (38.0,-20.0) blocked/unreachable
+[level firingrange] enemy spawn 5 (-38.0,20.0) blocked/unreachable
+[level firingrange] enemy spawn 6 (-38.0,-10.0) blocked/unreachable
+[level firingrange] enemy spawn 7 (38.0,10.0) blocked/unreachable
+[level firingrange] enemy spawn 8 (-17.0,-4.5) blocked/unreachable
+[level firingrange] enemy spawn 9 (17.0,4.5) blocked/unreachable
+[level firingrange] enemy spawn 10 (20.6,-12.5) blocked/unreachable
+[level firingrange] enemy spawn 11 (-20.6,12.5) blocked/unreachable
+[level firingrange] triangles=97544
+[level firingrange] colliders=641 free=11435 reachable=0 (0%) playerSpawn BLOCKED enemySpawns ok=0 bad=12 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9460 ground-blocked, 19741 nodes (5415 above 1m, 1000 reachable from spawn), 641 colliders
+[load] map=21 (TRAINING GROUNDS) buildLevel 58.2 ms | colliders 641, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -37.5, 0.0, -28.5 | bounds -42..42 x -32..32
+[ballistic-cover-test] PASS map 21 tutorial: 4 vehicles, 0 manifest windows, 0 glass panes, 16 probes
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 45 ms (verts 356140 -> 704856), chunks 279 in 70 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 198.6 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[ballistic-cover-test] PASS map 22 blackwater: 8 vehicles, 0 manifest windows, 0 glass panes, 32 probes
+chunks: material triangles=9932 extent=109.9x131.7
+Dust II classic: 17936 vertices, 9932 triangles, 3 atlases, 11087 hull nodes, 11 solid models
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 252x289 cells (0.50m), 72828 ground-blocked, 19632 nodes (19632 above 1m, 17878 reachable from spawn), 0 colliders
+[load] map=23 (DUST II - CLASSIC) buildLevel 2238.7 ms | colliders 0, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -20.8, 11.2, 17.6 | bounds -70..51 x -98..42
+[ballistic-cover-test] PASS map 23 sirocco: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 31.2 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+[ballistic-cover-test] PASS map 24 saint_martin: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 297 ms (verts 186360 -> 1489956), chunks 196 in 169 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 588.3 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[ballistic-cover-test] PASS map 25 wooden_palace: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+chunks: material triangles=313328 extent=12.0x256.0
+bake: ao 106 ms (verts 227568 -> 927456), chunks 4 in 0 ms
+[the-train] 12 cars / 256m, 3 deck routes + continuous roofs, 4 stairs, 556 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 80x560 cells (0.50m), 19664 ground-blocked, 39215 nodes (14079 above 1m, 12885 reachable from spawn), 556 colliders
+[load] map=26 (THE TRAIN) buildLevel 150.8 ms | colliders 556, ramps 0, lamps 19 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -0.9, 2.2, 117.0 | bounds -18..18 x -138..138
+[ballistic-cover-test] PASS map 26 the_train: 0 vehicles, 0 manifest windows, 0 glass panes, 0 probes
+[ballistic-cover-test] audited 27 maps, 72 vehicles, 37 manifest windows, 24 glass panes
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 46 ms (verts 262236 -> 468573), chunks 132 in 43 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 129.4 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[ballistic-cover-test] ---- 0 failed ----
+[mem] exit: working set 51 MB, peak working set 255 MB, commit 42 MB, peak commit 306 MB

@@ -342,3 +342,40 @@ IBL controls, LOW/HIGH, weather, night and an intentional sky compile failure
 that restores the old sky/ambient safely. All 299 attributed payloads and
 packaged shader fallbacks validate. The Desert slice, terrain/rocks, shadows/AO,
 art/FX/post, other-map weather/material rollout and all 50 additions remain open.
+
+### Desert heightfield and rigid rock checkpoint (2026-11-16)
+
+All **47 suites / 4,364 checks pass**. The frozen stripped review DLL preserves
+all mapped runtime sections of the tested development build. Thirty-two reviewed
+1080p captures, asset/model receipts, raw test logs and the complete 20-row sweep
+are in [terrain-rocks](images/graphics/terrain-rocks/README.md).
+
+| Desert tier | FPS | GPU ms | World ms | p95 wall ms | p99 wall ms |
+|---|---:|---:|---:|---:|---:|
+| LOW | 92 | 7.77 | 3.65 | 12.13 | 12.49 |
+| MEDIUM | 68 | 11.49 | 5.34 | 16.22 | 17.09 |
+| HIGH | 46 | 18.24 | 9.38 | 27.31 | 28.19 |
+| ULTRA | 49 | 17.10 | 8.80 | 23.54 | 24.10 |
+
+MEDIUM spans **68-86 FPS** across maps 0-4. Desert adds 0.96 ms GPU / 0.93 ms
+world versus the preceding full sweep, while reaching p95 below 16.7 ms in this
+run. The [full report](images/graphics/terrain-rocks/report.md) includes all GPU
+passes, draws, triangles, CPU update/submit, map-build times and upload bytes.
+
+HIGH headroom remains open. Its initial full Desert sample above is slower than
+the isolated development run (15.24 ms GPU), including elevated shadow/post
+times. A complete five-map HIGH control/repeat with the same frozen binary
+measures **14.03 -> 16.09 ms GPU**, world **6.72 -> 8.34 ms**, with native
+terrain/rocks then replacement enabled. Both full sequences and the original
+full-sweep sample remain recorded: [native control](images/graphics/terrain-rocks/ab-native/report.md),
+[enabled repeat](images/graphics/terrain-rocks/high-repeat/report.md). The repeat
+does not supersede the initial 18.24 ms value and still exceeds 16 ms. Recover
+budget before adding a HIGH full-screen lighting pass.
+
+Three compressed arrays hold four 1K scanned layers in 10.67 MiB including mips.
+LOW drops one mip; the tested uncompressed image fallback occupies 16 MiB at
+512 square. Flat central patches compile out relief/triplanar work; other patches
+use tiered layer/normal sampling, three grid LODs, bounds culling and position-only
+depth streams. The contact texture adds 16/64/256/256 KiB across tiers. These are
+payload allocations, not measured resident VRAM. Temporal terrain/shadow QA,
+remaining Desert art, CSM/SSAO and the rest of the plan remain unfinished.

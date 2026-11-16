@@ -3,6 +3,7 @@
 #include "vegetation.h"
 #include "sky_environment.h"
 #include "environment_probe.h"
+#include "terrain_render.h"
 #include "weather.h"
 #include "level_kit.h"
 #include "gfx_perf.h"
@@ -373,6 +374,8 @@ void Game::applyGfxQuality() {
         else matMaps[id].destroy();
     }
     prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
+    terrainBeginMap(mapIndex,gfxQuality);
+    terrainBakeContactAO(gfxQuality,colliders);
     post.quality = gfxQuality;
     post.sharpenNative = gfxQuality >= 3;
     {   static const float fitR[4] = {36.0f, 40.0f, 48.0f, 58.0f};    // camera-fit shadow box half extent per tier (metres)
@@ -727,7 +730,7 @@ void Game::shutdown() {
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     sceneSelect(2);releasePhysicalSceneShaders();
-    vegetationRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
+    vegetationRelease();terrainRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
