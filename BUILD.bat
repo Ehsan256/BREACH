@@ -30,6 +30,13 @@ if not "%errorlevel%"=="0" (
   echo Toolchain setup failed.
   goto failed
 )
+if defined BREACH_BUILD_OPTIONS goto compile
+echo Setting up Pool Day...
+rem The standalone installer normally pauses; only the outer build should pause.
+set "BREACH_POOL_SETUP_NO_PAUSE=1"
+call "%~dp0install-pool-map.bat" -NoSync
+if not "%errorlevel%"=="0" goto failed
+:compile
 echo Building Breach...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %BREACH_BUILD_OPTIONS%
 if not "%errorlevel%"=="0" goto failed

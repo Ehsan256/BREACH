@@ -15,14 +15,20 @@ struct HuntAmmo {
 };
 struct HuntShooter {
     std::array<HuntAmmo,WEAPON_COUNT> ammo;
-    int life=0,selected=0,shotSeq=0,weaponSeq=0,ammoSeq=0,seenAmmo=0;
+    int life=0,selected=0,shotSeq=0,weaponSeq=0,ammoSeq=0,seenAmmo=0,rotateSeq=0;
     float fireAt=0,equipUntil=0,lastMove=0,moveBudget=.15f,airSince=-1,airBase=0;
     Vec3 accepted;
     bool positioned=false;
     int grenades[3]={0,0,0};
     float meleeAt=0;
 };
+struct HuntPropTurn {
+    int epoch=-1,life=-1,kind=-1;
+    float form=0,yaw=0,sentYaw=0,sendIn=0,pendingFor=0;
+    bool held=false,pending=false;
+};
 struct HuntNetRuntime {
+    HuntPropTurn propTurn;
     std::map<int,HuntShooter> shooters;
     int shotRequest=0,weaponRequest=0,worldRequest=0,seenAmmo=0;
     float sync=0,noise=0,lease=0,deviceUntil=0;

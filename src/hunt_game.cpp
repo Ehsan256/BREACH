@@ -75,10 +75,12 @@ void Game::huntAward(int id,int amount){
     if(id==pvpLocalId()){for(int i=0;i<amount;i++)progObjective();return;}
     if(net.isHost())net.sendHunt("HR "+std::to_string(pvpm.epoch)+" "+std::to_string(++hunt.rewardSequence)+" "+std::to_string(id)+" "+std::to_string(amount),true,id);
 }
+void huntAdvancePropVisuals(HuntState&,int,bool,float);
 void Game::huntUpdate(float dt){
     if(!huntOn())return;
     if(hunt.epoch!=pvpm.epoch){huntReset();huntStart();}
     huntNetUpdate(dt);
+    huntAdvancePropVisuals(hunt,pvpLocalId(),state==ST_PLAY,dt);
     const bool host=!net.active()||net.isHost();const int me=pvpLocalId();
     if(!host){
         if(hunt.started&&(net.status()==NET_FAILED||net.status()==NET_LOST)&&hunt.phase!=HUNT_FINISHED){hunt.finish(-1,HUNT_ABORTED);pvpm.over=true;pvpm.winnerTeam=pvpm.winnerPlayer=-1;addFeed("HOST CONNECTION LOST - HUNT ABORTED",{1,.6f,.35f});}

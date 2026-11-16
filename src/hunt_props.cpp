@@ -365,7 +365,8 @@ void huntDrawProp(Shader& shader,const HuntPlayer& player,const Vec3& pos,float 
     const float settle=1.f-.055f*std::sin(PI*age/.3f);
     // The accepted actor root stays fixed; a brief compression settles the new
     // object onto its feet. No humanoid, weapon or identifying marker remains.
-    const Mat4 pose=Mat4::translation(pos)*Mat4::rotationY(player.propYaw)*Mat4::scaling({1,settle,1});
+    const float yaw=player.propVisualValid?player.propVisualYaw:player.propYaw;
+    const Mat4 pose=Mat4::translation(pos)*Mat4::rotationY(yaw)*Mat4::scaling({1,settle,1});
     shader.setMat4("uModel",pose);
     if(!shadow){
         shader.set1i("uUseTex",0);shader.set1i("uUseNormal",0);shader.set1i("uUseRough",0);shader.set1i("uOperatorSurface",0);

@@ -77,6 +77,7 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 |---|---|---|
 | 41 | Graphics arsenal branch | Includes main protocol 40 Hunt props/scans plus append-only arsenal IDs; HELLO/WELCOME require a matching ARSENAL count during staged production. |
 | 42 | Arsenal storage expansion | 96-entry upgrade tables and three-word shop handoff ownership; preserves the Hunt and arsenal roster checks from 41. |
+| 43 | Graphics arsenal merge | Main's form-bound Hunt prop rotation plus expanded arsenal ownership/upgrades and the staged roster guard. |
 | 3 | Plan 2 commit `7b5179b` | team power-ups (Q), drops (D), replicated enemy projectiles (E); HELLO/WELCOME carry the version |
 | 7 | Blackwater Quarantine | campaign, creature and hazard snapshots |
 | 8 | LAN synchronization | sequenced player motion and host-owned throwables |
@@ -96,7 +97,8 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 30 | Evolution remix | Evolution PV snapshots append the shared shuffled-ladder seed and bounded combo, comeback and reward state; healing uses existing host-owned PH vitals |
 | 33 | Zombie squad and trials | Bot snapshots include companion identity; match snapshots carry optional wave trial position, progress, time and reward generation. |
 | 34 | Squad support and transport recovery | Authenticated resume credentials, reserved damageable bodies, squad/team support extension messages and frozen adaptive wave snapshots. Named reliable controls are distinct from nested envelopes. All LAN peers must use the same protocol. |
-| 40 | Hunt disguise variety (current) | Appended map-prop IDs, 32 authored fixture states per Hunt map and six match-owned Hunter scans. Older builds reject these expanded enums and limits, so every peer must update. |
+| 40 | Hunt disguise variety | Appended map-prop IDs, 32 authored fixture states per Hunt map and six match-owned Hunter scans. Older builds reject these expanded enums and limits, so every peer must update. |
+| 41 | Hunt object rotation (current) | Form-bound absolute rotation input with independent ordering; existing HU yaw carries accepted angles. Every peer must update. |
 
 Older numbers predate the version check in git history and are not supported. Add a row for every future bump.
 

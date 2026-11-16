@@ -1264,7 +1264,7 @@ void Game::drawHUD(const Mat4& vp) {
             const HudRect& HP=HL[HE_HELP];
             const std::string controls=hunt.hunter(pvpLocalId())?
                 "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 WEAPON   E AREA SCAN (6 PER MATCH)   TAB STATUS":
-                huntPlayerDisguised(hunt,pvpLocalId())?"WASD MOVE   X RETURN TO HUMAN   MOUSE LOOK   TAB STATUS":
+                huntPlayerDisguised(hunt,pvpLocalId())?"WASD MOVE   X HUMAN   MOUSE LOOK   HOLD RMB + MOUSE ROTATE   TAB STATUS":
                 "WASD MOVE   X DISGUISE / HUMAN   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   Q CLASS ABILITY   E INTERACT   F REVIVE   TAB STATUS";
             const float scale=hudFit(.40f*ui,fontSmall.measure(controls,.40f*ui),HP.w-16*ui);
             hud.rect(HP.x,HP.y,HP.w,HP.h,Vec4(.02f,.03f,.03f,.75f));
