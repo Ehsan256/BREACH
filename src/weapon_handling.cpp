@@ -41,6 +41,8 @@ const RightSock& rightSock(int w) {
         t[W_COACH].H={0,-.080f,-.34f};
         t[W_MARSHAL]=t[1];t[W_MARSHAL].H={0,-.105f,-.19f};
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++){t[w]=t[0];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;}
+        t[W_ARSENAL_SR_01].s.a=normalize(Vec3(0,.887f,-.462f));
+        t[W_ARSENAL_SG_05].s.a=normalize(Vec3(0,.887f,-.462f));
     }
     return t[clampInt(w, 0, WEAPON_COUNT - 1)];
 }
@@ -57,6 +59,8 @@ const HandSock& leftSock(int w) {
         t[W_MARSHAL]=t[1];
         t[5].preset = HP_PUMP;
         t[W_ARSENAL_SG_01].preset=t[W_ARSENAL_SG_02].preset=HP_PUMP;
+        t[W_ARSENAL_SG_05].preset=t[W_ARSENAL_SG_06].preset=HP_PUMP;
+        t[W_ARSENAL_SG_03]={Vec3(0,1,0),Vec3(1,0,0),-.18f,0,1.1f,HP_VGRIP};
         t[6] = {Vec3(0, 1, 0), Vec3(1, 0, 0), -0.35f, 0.0f, 1.1f, HP_VGRIP};
         t[7] = t[6]; t[7].scale = 1.0f;
         t[4] = {Vec3(0, 0, -1), normalize(Vec3(-0.6f, 0.8f, 0.0f)), 0.0f, 0.0f, 1.1f, HP_KATANA};
@@ -251,8 +255,12 @@ const Geo& geoFor(int w) {
             const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[0];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
             g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=1.05f;
-            if(isPumpWeapon(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
+            if(isTubeFedShotgun(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
         }
+        // The palms grasp the rear portion of these long support surfaces.
+        // Their authored centre remains the component's modeling origin.
+        g[W_ARSENAL_SG_05].gripL.z+=.14f;
+        g[W_ARSENAL_SR_01].gripL.z+=.10f;
         g[W_KESTREL].gripL={0,-.015f,-.66f};g[W_KESTREL].muzzle={0,.012f,-.94f};
         g[W_KESTREL].seat={0,-.15f,-.53f};g[W_KESTREL].chargeP={-.052f,.026f,-.46f};g[W_KESTREL].reach=.90f;
         g[W_TRIDENT].gripL={0,-.02f,-.78f};g[W_TRIDENT].muzzle={0,.012f,-1.03f};
@@ -364,7 +372,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineContact={0,-.018f,0};
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
-            if(w==3||isPumpWeapon(w)||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
+            if(w==3||isTubeFedShotgun(w)||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
             if(w==W_GARAND||w==W_KAR98){p.magazineContact={0,0,-.015f};p.magazineSocket.radius=.020f;}
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
             p.foregrip={0,-.080f,p.geometry.gripL.z};
@@ -387,6 +395,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             // ready heights keep the firing hand visible without scaling it.
             const float readyLift[WEAPON_COUNT]={0,0,.13f,.07f,.16f,.07f,0,0,.13f,0,.06f,.13f,.08f,.18f,0,.07f,0,0,0,0};
             p.tune.hip.y+=readyLift[w];
+            if(w==W_ARSENAL_SG_05)p.tune.hip.y+=.025f;
             p.support.yaw=w==5?-.08f:w==8?.05f:w==W_BASTION?-.10f:0;
             if(w==W_THUNDER){p.support=leftSock(6);p.support.scale=1;p.supportPose=handPreset(HP_VGRIP);}
             if(w==W_GARAND||w==W_KAR98||w==W_FRONTIER||w==W_COACH) {
@@ -433,6 +442,8 @@ Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump)
         Mat4::translation({0,.009f,-.295f})*Mat4::rotationZ(clampf(bolt,0,1)*PI/3)*Mat4::translation({0,-.009f,.295f});}
     if(w==3)return Mat4::translation({0,.022f,-.50f+bolt*.10f})*Mat4::rotationZ(turn*1.25f);
     if(w==W_KAR98)return Mat4::translation({0,0,bolt*.10f})*Mat4::translation({0,.03f,-.49f})*Mat4::rotationZ(turn*1.25f)*Mat4::translation({0,-.03f,.49f});
+    if(w==W_ARSENAL_SR_01){const auto& d=arsenalGeometry(arsenalWeaponSpec(w));Vec3 pivot(0,.036f,d.charge.z);
+        return Mat4::translation({0,0,bolt*.10f})*Mat4::translation(pivot)*Mat4::rotationZ(turn*1.25f)*Mat4::translation(-pivot);}
     if(w==5)return Mat4::translation({0,0,-.62f+pump*.14f});
     if(isPumpWeapon(w))return Mat4::translation({0,0,pump*.14f});
     if(w==6)return Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-turn*.55f);

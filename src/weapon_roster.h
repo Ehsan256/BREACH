@@ -8,16 +8,21 @@ static const int WW2_WEAPON_COUNT = 6;
 static const int RPG_WEAPON_COUNT = 1;   // the RPG-7 launcher is appended after the WWII arsenals so every saved / wired weapon id stays valid
 static const int EVOLUTION_EXTRA_COUNT = 6;
 static const int PRE_ARSENAL_WEAPON_COUNT = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT + RPG_WEAPON_COUNT + EVOLUTION_EXTRA_COUNT;
-static const int ARSENAL_WEAPON_COUNT = 20; // Only fully authored batches receive gameplay IDs.
+static const int ARSENAL_WEAPON_COUNT = 25; // Only fully authored batches receive gameplay IDs.
 static const int WEAPON_COUNT = PRE_ARSENAL_WEAPON_COUNT + ARSENAL_WEAPON_COUNT;
 enum ArsenalWeapon { W_ARSENAL_AR_01=PRE_ARSENAL_WEAPON_COUNT,W_ARSENAL_AR_02,W_ARSENAL_AR_03,W_ARSENAL_AR_04,W_ARSENAL_AR_05,
     W_ARSENAL_AR_06,W_ARSENAL_AR_07,W_ARSENAL_AR_08,W_ARSENAL_AR_09,W_ARSENAL_AR_10,
     W_ARSENAL_SMG_01,W_ARSENAL_SMG_02,W_ARSENAL_SMG_03,W_ARSENAL_SMG_04,W_ARSENAL_SMG_05,
-    W_ARSENAL_SMG_06,W_ARSENAL_SMG_07,W_ARSENAL_SMG_08,W_ARSENAL_SG_01,W_ARSENAL_SG_02 };
+    W_ARSENAL_SMG_06,W_ARSENAL_SMG_07,W_ARSENAL_SMG_08,W_ARSENAL_SG_01,W_ARSENAL_SG_02,
+    W_ARSENAL_SG_03,W_ARSENAL_SG_04,W_ARSENAL_SG_05,W_ARSENAL_SG_06,W_ARSENAL_SR_01 };
 inline bool isArsenalWeapon(int w){return w>=PRE_ARSENAL_WEAPON_COUNT&&w<WEAPON_COUNT;}
 inline bool isArsenalSmg(int w){return w>=W_ARSENAL_SMG_01&&w<=W_ARSENAL_SMG_08;}
-inline bool isPumpWeapon(int w){return w==5||w==W_ARSENAL_SG_01||w==W_ARSENAL_SG_02;}
+inline bool isArsenalShotgun(int w){return w>=W_ARSENAL_SG_01&&w<=W_ARSENAL_SG_06;}
+inline bool isArsenalPrecision(int w){return w==W_ARSENAL_SR_01;}
+inline bool isPumpWeapon(int w){return w==5||w==W_ARSENAL_SG_01||w==W_ARSENAL_SG_02||w==W_ARSENAL_SG_05||w==W_ARSENAL_SG_06;}
+inline bool isTubeFedShotgun(int w){return isPumpWeapon(w)||w==W_ARSENAL_SG_03;}
 enum WorldWarWeapon { W_GARAND = MODERN_WEAPON_COUNT, W_THOMPSON, W_M1911, W_KAR98, W_MP40, W_P38 };
+inline bool isBoltActionWeapon(int w){return w==3||w==W_KAR98||w==W_ARSENAL_SR_01;}
 enum { W_RPG = MODERN_WEAPON_COUNT + WW2_WEAPON_COUNT };
 // Appended IDs preserve every existing save, attachment and network weapon ID.
 enum EvolutionWeapon { W_KESTREL = W_RPG + 1, W_TRIDENT, W_ATLAS, W_FRONTIER, W_COACH, W_MARSHAL };

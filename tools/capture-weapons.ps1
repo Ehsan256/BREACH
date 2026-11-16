@@ -160,7 +160,19 @@ $configPath=Join-Path $buildRoot 'breach.cfg'
 $configHash=if(Test-Path -LiteralPath $configPath){(Get-FileHash -LiteralPath $configPath -Algorithm SHA256).Hash}else{'DEFAULTS: no breach.cfg'}
 $viewmodelConfig=if(Test-Path -LiteralPath $configPath){@(Get-Content -LiteralPath $configPath|Where-Object {$_ -match '^\s*viewmodel_'})}else{@()}
 $manifest=Join-Path $buildRoot "$prefix-captures.json"
-if(Test-Path -LiteralPath $manifest){$results=@(Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json)}
+if(Test-Path -LiteralPath $manifest){
+    function Expand-CaptureRecords($records) {
+        foreach($record in $records) {
+            if($record.PSObject.Properties['Name']){$record}
+            elseif($record.PSObject.Properties['value']){Expand-CaptureRecords $record.value}
+            else{throw 'Stored capture manifest contains an invalid record.'}
+        }
+    }
+    # Windows PowerShell can decorate an array emitted as one pipeline object
+    # with value/Count when a later invocation appends to the same manifest.
+    $loaded=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($manifest))
+    $results=@(Expand-CaptureRecords $loaded)
+}
 try {
     foreach($name in $requested) {
         if((Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash -ne $binaryHash){throw 'Engine changed during capture; use a separate label and recapture.'}

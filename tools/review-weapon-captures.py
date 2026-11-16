@@ -12,9 +12,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--kind', choices=('all','first-person','world','preview'), default='all',
+                        help='Review one view family from a combined native manifest.')
     args = parser.parse_args()
     captures = json.loads(args.manifest.read_text(encoding='utf-8-sig'))
-    if isinstance(captures, dict): captures = [captures]
+    def unpack(records):
+        if isinstance(records,dict):
+            if 'Name' in records:return [records]
+            if 'value' in records and isinstance(records['value'],list) and records.get('Count')==len(records['value']):
+                return unpack(records['value'])
+            raise ValueError('Invalid native capture record')
+        if not isinstance(records,list):raise ValueError('Invalid native capture list')
+        return [entry for record in records for entry in unpack(record)]
+    captures=unpack(captures)
+    if args.kind!='all':
+        def kind(entry):
+            name=entry['Name']
+            return 'preview' if '-preview-' in name else 'world' if '-world-' in name else 'first-person'
+        captures=[entry for entry in captures if kind(entry)==args.kind]
     if not captures: raise ValueError('Empty native capture manifest')
     if len({entry['EngineSHA256'] for entry in captures}) != 1:
         raise ValueError('Mixed native binaries in one capture set; recapture or use a separate label')

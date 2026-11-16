@@ -98,7 +98,12 @@ ArsenalModel buildSniper(int n,int lod){
  }
  {
   auto& p=arPart(out,"Magazine",ARS_METAL);p.local=T(g.magazineSeat);auto& m=p.mesh;
-  if(classic)arBlock(m,{0,0,0},{.058f,.015f,.105f},metal,.003f);
+  if(classic){
+   arBlock(m,{0,0,0},{.058f,.015f,.105f},metal,.003f);
+   // Longview's short box is recessed in the stock when seated. Keep the
+   // visible floorplate restrained while giving the reload a real magazine.
+   if(n==1)arBlock(m,{0,.025f,0},{.045f,.050f,.085f},metal,.002f);
+  }
   else{
    const float tall=heavy?.25f:marksman?.21f:.19f;
    extrude(m,RX(PI*.5f),{Sec(-.09f,heavy?.045f:.031f,heavy?.070f:.048f,0,0,4),Sec(tall*.40f,heavy?.048f:.033f,heavy?.070f:.049f,0,marksman?-.012f:0,4),Sec(tall*.60f,heavy?.048f:.034f,heavy?.070f:.050f,0,marksman?-.033f:0,4)},16,metal,.23f);
