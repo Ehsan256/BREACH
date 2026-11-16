@@ -94,3 +94,7 @@ the same flag; both logs are preserved. This auxiliary issue remains open for
 the combat FX/audio pass. GPU benchmarks remain deferred at the user's request;
 continuous motion/performance acceptance and the remaining graphics phases stay
 open. The primary runtime and separate main folder are untouched.
+
+The subsequent [rumble-tail correction](../images/graphics/audio-tail-fix/README.md)
+resolves that auxiliary duration flag. The complete offline audio harness then
+reports zero flagged items, and all 36 combat-reaction checks pass.
