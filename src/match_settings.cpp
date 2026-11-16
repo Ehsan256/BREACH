@@ -24,7 +24,7 @@ void Config::clamp() {
 }
 bool Config::operator==(const Config& o) const {
     return maxPlayers == o.maxPlayers && roundSeconds == o.roundSeconds && freezeSeconds == o.freezeSeconds && friendlyFire == o.friendlyFire &&
-           infiniteAmmo == o.infiniteAmmo && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
+           infiniteAmmo == o.infiniteAmmo && evolutionChaos == o.evolutionChaos && infiniteWarmup == o.infiniteWarmup && autoBalance == o.autoBalance &&
            allowTeamSwitch == o.allowTeamSwitch && cheats == o.cheats && godMode == o.godMode;
 }
 

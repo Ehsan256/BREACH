@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include "classic_dust2.h"
 #include "material_loader.h"
 #include "depth_mesh.h"
@@ -225,11 +226,11 @@ void Game::render() {
         // the seated operator's ordinary camera/body position on the ground.
         camPos = aerial?gunshipCameraPos():cameraPos();
         fwd = aerial?gunshipCameraForward():cameraForward();
-        proj = Mat4::perspective(deg2rad(aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, aerial?800.f:400.f);
+        proj = Mat4::perspective(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:aerial?gunshipFov():fovNow), (float)width / height, aerial?.3f:.045f, aerial?800.f:400.f);
     }
     Vec3 camUp(0, 1, 0);
-    const float camRollNow = player.camRoll + (state == ST_PLAY && !aerial && !freecam ? rpg::cameraRoll(player.launch) * g_set.fxScale : 0.0f);   // + RPG launch tumble
-    if (state == ST_PLAY && !aerial && !freecam && std::fabs(rpg::cameraPitch(player.launch)) > 1e-4f) {
+    const float camRollNow = evoReplayActive()?0:player.camRoll + (state == ST_PLAY && !aerial && !freecam ? rpg::cameraRoll(player.launch) * g_set.fxScale : 0.0f);   // + RPG launch tumble
+    if (!evoReplayActive() && state == ST_PLAY && !aerial && !freecam && std::fabs(rpg::cameraPitch(player.launch)) > 1e-4f) {
         Vec3 rr = normalize(cross(fwd, Vec3(0, 1, 0)));
         fwd = normalize(fwd + normalize(cross(rr, fwd)) * (rpg::cameraPitch(player.launch) * g_set.fxScale));
     }
@@ -339,6 +340,9 @@ void Game::render() {
     gfxperf::passEnd(GP_SKY);
     stage("sky");
 
+    if (!(dbg & 8)) dust2DrawTranslucent(vp,camPos,fogColor,fogDensity,
+                                       sceneThermalActive(),!(postEnabled&&gfxQuality>0));
+
     Vec3 right = aerial?gunshipCameraRight():cameraRight();
     Vec3 up = normalize(cross(right, fwd));
     if (state == ST_MENU) {
@@ -356,7 +360,7 @@ void Game::render() {
         if (fxTime) { glFinish(); QueryPerformanceCounter(&t0); }
         { static const int capQ[4] = {48, 128, 256, 256}; fx.decalCap = capQ[clampInt(gfxQuality, 0, 3)]; }   // decal ring size per quality preset
         fx.drawDecals(vp, texHole.id);
-        fx.draw(vp, right, up, texSoft.id, texMuzzle.id, texFlash.id, texWhite.id);
+        if(!evoReplayActive())fx.draw(vp, right, up, texSoft.id, texMuzzle.id, texFlash.id, texWhite.id);
         if (fxTime) {
             glFinish(); QueryPerformanceCounter(&t1);
             static double acc = 0; static int cnt = 0, pMax = 0;
@@ -378,7 +382,7 @@ void Game::render() {
 
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
-    if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) {
+    if (!evoReplayActive() && !aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32) && !(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId()))) {
         if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on)drawViewmodel(proj);
     }
     gfxperf::passEnd(GP_VM);
@@ -422,7 +426,7 @@ void Game::render() {
 void Game::drawSky(const Vec3& fwd) {
     Vec3 right = normalize(cross(fwd, Vec3(0, 1, 0)));
     Vec3 up = normalize(cross(right, fwd));
-    float tanHalf = std::tan(deg2rad(gunshipActive()?gunshipFov():fovNow) * 0.5f);
+    float tanHalf = std::tan(deg2rad(evoReplayActive()&&evoReplay.ready&&evoReplay.started?58.f:gunshipActive()?gunshipFov():fovNow) * 0.5f);
     if (state == ST_MENU) tanHalf = std::tan(deg2rad(62.0f) * 0.5f);
 
     glEnable(GL_DEPTH_TEST);
@@ -461,6 +465,16 @@ void Game::drawShadowCasters() {
     airDrawShadows();
     gunshipDrawShadows();
     structureDrawShadows();trainDrawShadows();
+    if(huntOn()){
+        huntDrawFixtureShadows(shadowShader,mapIndex,huntWorld);
+        for(const auto& h:hunt.players)if(huntPlayerDisguised(hunt,h.id)){
+            if(h.id==pvpLocalId())huntDrawProp(shadowShader,h,player.pos,hunt.clock,true);
+            else if(const auto* p=net.findById(h.id)){
+                if(!p->huntVisible||(!net.isHost()&&netSnapshotAge(p->huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),h.id))continue;
+                huntDrawProp(shadowShader,h,{p->rx,p->ry,p->rz},hunt.clock,true);
+            }
+        }
+    }
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
     shadowShader.setMat4("uModel",id);
@@ -475,7 +489,9 @@ void Game::drawShadowCasters() {
     terrainDrawDepth(g_terrainFrame,shadowShader,true);
     vegetationDrawShadow(g_vegetationFrame,shadowShader);
     shadowShader.use();
-    for (auto& e : enemies) {
+    if(evoReplayActive())evoReplayDrawActors(true);
+    if(!evoReplayActive())for (auto& e : enemies) {
+
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
         float casterScale=e.scale>.1f?e.scale:1.f,casterRadius=2.2f*casterScale+.3f;
         Vec3 casterCenter=e.pos+Vec3(0,.95f*casterScale,0);
@@ -631,7 +647,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
 
     rpgDrawRockets();
-    for (auto& g : grenadesList) {
+    if(!evoReplayActive())for (auto& g : grenadesList) {
         if(g.rocket)continue;
         if(g.type==GT_AIR){static Mesh marker;if(!marker.indexCount){MeshBuilder b;buildAirMarker(b);marker=b.build();}sceneShader.set3f("uBaseColor",1,1,1);sceneShader.setMat4("uModel",Mat4::translation(g.pos)*Mat4::rotationZ(gameTime*4)*Mat4::scaling(Vec3(1.7f)));marker.draw();continue;}
         Mat4 m = Mat4::translation(g.pos) * (g.impact ? Mat4::scaling(Vec3(0.055f, 0.055f, 0.10f)) : Mat4::scaling(Vec3(0.11f, 0.13f, 0.11f)));
@@ -641,7 +657,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     }
     drawKnives();           // throwing_knife.cpp: blades in flight, stuck in walls, lying on the floor
 
-    if (!casings.empty()) {
+    if (!evoReplayActive()&&!casings.empty()) {
         // per-weapon spent-case meshes (lathes about +Y, vertex-coloured brass / red hull), built once on first use
         static Mesh casMesh[CAS_COUNT];
         static bool casBuilt = false;
@@ -718,6 +734,10 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 }
 
 void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
+    if(evoReplayActive()){
+        if(!shadowPass){evoReplayDrawActors(false);structureDrawWorld();trainDrawWorld();palaceDrawWorld();}
+        return;
+    }
     if (shadowPass) return;
     const int actorVariant=sceneVarCur;
     auto actorShader=[&](int variant){if(sceneVarCur!=variant){sceneSelect(variant);sceneShader.use();sceneUploadFrame();}};
@@ -824,11 +844,15 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1f("uHeat",0.f);
     drawNetPlayers();
     sceneShader.set1f("uHeat",0.f);
-    pvpDrawDroneWorld();
+    pvpDrawDroneWorld();evoDecoyDrawWorld();evolutionChaosDrawWorld();
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
     structureDrawWorld();trainDrawWorld();palaceDrawWorld();huntWorldDraw();
+    if(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId())){
+        huntDrawProp(sceneShader,*hunt.find(pvpLocalId()),player.pos,hunt.clock);
+        sceneShader.setMat4("uModel",Mat4());sceneShader.set1f("uSpecular",.02f);sceneShader.set1f("uRoughness",.88f);
+    }
     castelDrawWorld();
     combatDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
@@ -895,7 +919,7 @@ void Game::drawHUD(const Mat4& vp) {
         drawMenu();
         return;
     }
-    if(pvpOn()&&pvpm.over){if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
+    if(pvpOn()&&pvpm.over){if(evoReplayActive())evoReplayDrawHud();else if(trainOn()&&trainRt.resultAge<3.2f)trainDrawHud(vp);else if(pvpEvolutionOn()&&evolutionVictoryT>gameTime)pvpEvolutionHud();else pvpDrawSummary();return;}
     if (state == ST_PAUSE && !(gameMode==MODE_EXTRACTION && ex.result)) {
         drawPause();
         if (keys[VK_TAB]) drawScoreboard();
@@ -955,6 +979,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (net.active()) {
         for (auto& p : net.players()) {
             if (p.local || (gameMode == MODE_EXTRACTION && !extractionActive(p.id))) continue;
+            if(huntOn()&&(huntPlayerDisguised(hunt,p.id)||!p.huntVisible||(!net.isHost()&&netSnapshotAge(p.huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),p.id)))continue;
             const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
             bool mate=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
             if(!pvpWorldMarkerVisible(pvpHud,mate,p.alive&&(!match||match->alive),!pvpOn()||(match&&match->present)))continue;
@@ -1127,7 +1152,7 @@ void Game::drawHUD(const Mat4& vp) {
         std::vector<int> visibleGadgets;
         for(int slot=0;slot<gadgetSlots();slot++){const int type=gadgetSlot(slot);if(!huntOn()||(!hunt.hunter(pvpLocalId())&&grenadeCount(type)>0))visibleGadgets.push_back(type);}
         const int gadgetCount=(int)visibleGadgets.size();
-        if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, pvpEvolutionOn()?"DRONE   ["+keyName(g_set.key[ACT_GRENADE])+"] REVEAL FOR 4 SECONDS":std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
+        if(gadgetCount>0)T(fontSmall, G.x, G.y, 0.36f, C_DIM, std::string(huntOn()?"UTILITY":"GADGETS")+"   [" + keyName(g_set.key[ACT_GRENADE]) + "] USE   [" + keyName(g_set.key[ACT_GRENADE_TYPE]) + "] SWITCH");
         else if(huntOn()&&!hunt.hunter(pvpLocalId()))T(fontSmall,G.x+8*ui,G.y+18*ui,.34f,C_DIM,"UTILITY DEPLETED");
         float gcw = (G.w - (gadgetCount-1) * 6 * ui) / std::max(1,gadgetCount), cy0 = G.y + 15 * ui, ch = G.h - 15 * ui;
         for (int slot = 0; slot < gadgetCount; slot++) {
@@ -1155,6 +1180,10 @@ void Game::drawHUD(const Mat4& vp) {
                 const float brokenScale=hudFit(.34f*ui,fontSmall.measure("BROKEN",.34f*ui),gcw-10*ui);
                 hud.text(fontSmall,x+5*ui,cy0+19*ui,brokenScale,C_RED,"BROKEN");
             } else hud.text(fontSmall, x + 8 * ui, cy0 + 17 * ui, 0.50f * ui, n > 0 ? (sel ? C_ACCENT : C_DIM) : C_RED, "x" + num(n));
+            if(t==GT_DECOY){
+                const Vec4 echo(.35f,.94f,1,n>0?.9f:.28f);const float ex=x+gcw-18*ui,ey=cy0+23*ui;
+                for(int copy=0;copy<2;copy++){const float dx=copy*7*ui;hud.rect(ex+dx,ey-5*ui,4*ui,4*ui,echo);hud.line(ex+dx+2*ui,ey,ex+dx+2*ui,ey+8*ui,2*ui,echo);hud.line(ex+dx-1*ui,ey+3*ui,ex+dx+5*ui,ey+3*ui,1.5f*ui,echo);}
+            }
         }
     }
     (void)def;
@@ -1229,7 +1258,10 @@ void Game::drawHUD(const Mat4& vp) {
     if(huntOn()) {
         if(state==ST_PLAY&&!lens){
             const HudRect& HP=HL[HE_HELP];
-            const std::string controls="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 OR WHEEL WEAPON   "+keyName(g_set.key[ACT_KNIFE])+" KNIFE   E INTERACT   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB STATUS";
+            const std::string controls=hunt.hunter(pvpLocalId())?
+                "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 WEAPON   E AREA SCAN (3 PER MATCH)   TAB STATUS":
+                huntPlayerDisguised(hunt,pvpLocalId())?"WASD MOVE   X RETURN TO HUMAN   MOUSE LOOK   TAB STATUS":
+                "WASD MOVE   X DISGUISE / HUMAN   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   Q CLASS ABILITY   E INTERACT   F REVIVE   TAB STATUS";
             const float scale=hudFit(.40f*ui,fontSmall.measure(controls,.40f*ui),HP.w-16*ui);
             hud.rect(HP.x,HP.y,HP.w,HP.h,Vec4(.02f,.03f,.03f,.75f));
             hud.centered(fontSmall,HP.cx(),HP.y+3*ui,scale,C_DIM,controls);
@@ -1247,7 +1279,7 @@ void Game::drawHUD(const Mat4& vp) {
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
-                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" DRONE   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
+                if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" DRONE / DECOY   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
                 hud.centered(fontSmall, HP.cx(), HP.y + 2 * ui, sc, Vec4(0.86f, 0.90f, 0.88f, intro ? clampf((22.0f - gameTime) / 3.0f, 0.0f, 1.0f) : 1.0f), t);
@@ -1294,6 +1326,11 @@ void Game::drawHUD(const Mat4& vp) {
         const std::string text=net.status()==NET_LOST?"RECONNECTING / BODY STILL IN MATCH / ESC MENU":"CONNECTION ENDED / ESC TO LEAVE";
         const float scale=hudFit(.4f*ui,fontSmall.measure(text,.4f*ui),region.w-14*ui);
         hud.centered(fontSmall,cx,region.y+5*ui,scale,{1,.8f,.4f,1},text);
+        if(net.status()==NET_FAILED&&!net.statusText().empty()) {
+            const std::string reason=net.statusText();
+            const float detailScale=hudFit(.32f*ui,fontSmall.measure(reason,.32f*ui),region.w-14*ui);
+            hud.centered(fontSmall,cx,region.y+23*ui,detailScale,{.95f,.9f,.84f,1},reason);
+        }
     }
 }
 
@@ -1380,7 +1417,10 @@ void Game::drawMinimap() {
     }
 
     if(dust2Active()&&dust2Radar().id) {
-        Vec2 a=M(bounds.minX,bounds.minZ),b=M(bounds.maxX,bounds.maxZ);
+        // The imported radar samples source bounds. Runtime movement bounds
+        // include an extra metre, so stretching to those misplaces contacts.
+        const MapBounds& sourceBounds=mapDef(mapIndex).bounds;
+        Vec2 a=M(sourceBounds.minX,sourceBounds.minZ),b=M(sourceBounds.maxX,sourceBounds.maxZ);
         hud.setTextureRGBA(dust2Radar().id);
         hud.rectTex(a.x,a.y,b.x-a.x,b.y-a.y,0,0,1,1,{1,1,1,.65f});
         hud.flush();hud.setTexture(0);

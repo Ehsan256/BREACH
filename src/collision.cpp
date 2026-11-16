@@ -803,6 +803,11 @@ bool Game::findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const {
     if (rise <= STEP_HEIGHT + 0.02f || rise > MANTLE_MAX_H + 0.001f) return false;
     // a jump never lifts the reach: the ledge may be at most MANTLE_MAX_H above the surface the player is standing on / jumped from
     float base = groundHeightAt(pos.x, pos.z, PR, pos.y, 0.02f);
+    // A swimmer is supported by buoyancy, not the bottom of the pool. Retain
+    // the normal reach and all ceiling/landing checks when climbing its rim.
+    const WaterPlane* water=trav.waterAt(pos);
+    if(water&&water->surfaceY-water->floorY>=Traversal::SWIM_DEPTH+.3f&&
+       water->surfaceY-pos.y<=1.55f)base=std::max(base,pos.y);
     if (ledge - base > MANTLE_MAX_H + 0.001f) return false;
     // something that tall must really be in the way, and the ledge must be hand-reachable: nothing above it at hull height right at the lip
     float c = ceilingHeightAt(ax, az, 0.1f, ledge);
@@ -810,7 +815,12 @@ bool Game::findMantle(const Vec3& pos, float yaw, Vec3& to, float& top) const {
     // the body rises to the ledge height over its own spot first: a low ceiling / shelf above the player stops the climb (no mantling through ceilings)
     float c0 = ceilingHeightAt(pos.x, pos.z, PR, pos.y + 0.05f);
     if (c0 - ledge < HULL - 0.02f) return false;
-    float cm = ceilingHeightAt(pos.x + fwd.x * (PR + 0.30f), pos.z + fwd.z * (PR + 0.30f), PR, ledge - 0.02f);   // ... and over the lip while it pulls itself over
+    // Compiled BSP hulls include the floor's Minkowski expansion. Starting
+    // below the detected rim begins inside that floor and reports a false
+    // immediate ceiling. Probe just above its support, then still require a
+    // complete standing hull at the landing; the source geometry stays intact.
+    const float lipFeet=dust2Active()?ledge+.003f:ledge-.02f;
+    float cm = ceilingHeightAt(pos.x + fwd.x * (PR + 0.30f), pos.z + fwd.z * (PR + 0.30f), PR, lipFeet);   // ... and over the lip while it pulls itself over
     if (cm - ledge < HULL - 0.02f) return false;
     // landing on top: a full body circle must fit on the same ledge height
     for (float d = PR + 0.30f; d <= PR + 0.62f; d += 0.16f) {

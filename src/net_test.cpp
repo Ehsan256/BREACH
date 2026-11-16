@@ -3,6 +3,7 @@
 #include "net.h"
 #include "weapon_roster.h"
 #include "revive.h"
+#include "pvp.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -336,7 +337,7 @@ int runNetTests() {
     {
         char hello[64];
         snprintf(hello, sizeof(hello), "HELLO PLAYER %d", NET_PROTO);
-        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==37;
+        bool v = netHelloVersionOk(hello) && !netHelloVersionOk("HELLO PLAYER") && NET_PROTO==40;
         const std::string tagged=std::string(hello)+netRosterTag();
         report("matching arsenal roster passes; missing, different and duplicate roster tags fail",
                netRosterCompatible(tagged.c_str())&&!netRosterCompatible(hello)&&
@@ -500,6 +501,63 @@ int runNetTests() {
                 report("loopback: a leaving client is removed from the host and from the other clients' roster", (int)c1.players().size() == before - 1 && host.peerCount() == 2, buf);
             }
             c1.leave(); c2.leave(); host.leave();
+        }
+    }
+
+    // Unavailable-map negotiation uses real sockets, including the initial
+    // WELCOME and every map-changing packet. Running from an asset-free build
+    // directory exercises the actual missing Pool files; installed builds
+    // exercise an unknown map ID through the same rejection path.
+    {
+        extern int poolMapId();extern bool poolAssetsAvailable();extern int mapDefCount();
+        const int unavailable=poolAssetsAvailable()?mapDefCount():poolMapId();
+        const std::string reason=netMapError(unavailable)?netMapError(unavailable):"";
+        Net unavailableHost;
+        report("hosting an unavailable map fails before opening a game session",
+            !unavailableHost.host(25997,false,unavailable,"MISSING_MAP")&&unavailableHost.status()==NET_FAILED&&
+            !unavailableHost.active()&&!reason.empty()&&unavailableHost.statusText()==reason);
+        unavailableHost.leave();
+
+        SOCKET raw=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
+        sockaddr_in address{};address.sin_family=AF_INET;address.sin_addr.s_addr=inet_addr("127.0.0.1");
+        bool bound=raw!=INVALID_SOCKET&&bind(raw,(sockaddr*)&address,sizeof(address))==0;
+        if(bound) {
+            int size=sizeof(address);getsockname(raw,(sockaddr*)&address,&size);
+            u_long nonblocking=1;ioctlsocket(raw,FIONBIO,&nonblocking);
+            Net joining;joining.beginJoin(ntohs(address.sin_port),"127.0.0.1","MAP_JOIN");
+            const DWORD until=GetTickCount()+2500;
+            while(joining.status()!=NET_FAILED&&(int)(until-GetTickCount())>0) {
+                joining.update(0);
+                char request[1024];sockaddr_in sender{};int fromSize=sizeof(sender);
+                int count=recvfrom(raw,request,sizeof(request)-1,0,(sockaddr*)&sender,&fromSize);
+                if(count>0) {
+                    request[count]=0;std::string response;
+                    if(!strncmp(request,"DISC ",5))response="OFFER";
+                    else if(!strncmp(request,"HELLO ",6))response="WELCOME 2 0 0 "+std::to_string(unavailable)+" 0 "+std::to_string(NET_PROTO)+" - 0"+netRosterTag();
+                    if(!response.empty())sendto(raw,response.c_str(),(int)response.size(),0,(sockaddr*)&sender,fromSize);
+                }
+                Sleep(2);
+            }
+            report("WELCOME refuses unavailable map files without entering gameplay",
+                joining.status()==NET_FAILED&&!joining.active()&&joining.netMap()!=unavailable&&joining.statusText()==reason);
+            joining.leave();
+        } else report("WELCOME map-rejection fixture binds its UDP socket",false);
+        if(raw!=INVALID_SOCKET)closesocket(raw);
+
+        for(int route=0;route<4;route++) {
+            Net host,client;const int port=25997;
+            bool ready=host.host(port,false,0,"MAP_HOST");
+            if(ready){client.beginJoin(port,"127.0.0.1","MAP_CLIENT");pump(host,client,nullptr,.4f);ready=client.status()==NET_READY;}
+            std::string packet,label;
+            if(route==0){packet="LCFG 1 "+std::to_string(unavailable)+" 0 0 2 0 0 0 0 8 600 0 0";label="LCFG";}
+            else if(route==1){packet="NM "+std::to_string(unavailable);label="NM";}
+            else if(route==2){packet="PN 1 "+std::to_string(unavailable)+" 0 1 "+std::to_string(client.myId())+" 0";label="PN";}
+            else {PvpSnapshot snapshot;snapshot.epoch=snapshot.seq=1;snapshot.mode=PVP_TDM;snapshot.map=unavailable;packet=pvpEncodeState(snapshot);label="PV";}
+            if(ready){host.sendPvp(packet,true);pump(host,client,nullptr,.35f);}
+            const std::string title=label+" refuses an unavailable map before queuing a launch";
+            report(title.c_str(),ready&&client.status()==NET_FAILED&&!client.active()&&client.netMap()!=unavailable&&
+                client.evNextMap==-1&&client.evPvp.empty()&&!client.sessionFresh&&client.statusText()==reason);
+            client.leave();host.leave();
         }
     }
 

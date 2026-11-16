@@ -14,6 +14,7 @@
 #include "modes.h"
 #include "lobby.h"
 #include "mapdef.h"
+#include "level_pool.h"
 
 namespace {
 int s_pass = 0, s_fail = 0;
@@ -345,6 +346,10 @@ int runModeTests(Game& g) {
         int checked = 0, checkedKC = 0, checkedHP = 0, bad = 0;
         int oldMap = g.mapIndex;
         for (int mi = 0; mi < mapDefCount(); mi++) {
+            if(mi==poolMapId()&&!poolAssetsAvailable()) {
+                logLine("[modetest] SKIP Pool Day: optional original assets not installed");
+                continue;
+            }
             const MapDef& D = mapDef(mi);
             if (D.teamA.empty() || D.teamB.empty()) continue;
             g.mapIndex = mi; g.buildLevel();

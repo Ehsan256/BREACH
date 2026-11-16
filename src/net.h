@@ -14,7 +14,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 37;     // Append-only 50-weapon arsenal expansion; old rosters must not share live weapon IDs.
+    static const int NET_PROTO = 40;     // Append-only 50-weapon arsenal expansion; old rosters must not share live weapon IDs.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -40,7 +40,8 @@ std::string netEncodeE(const std::vector<NetProj>& v);
 bool netDecodeE(const char* line, std::vector<NetProj>& out);
 bool netHelloVersionOk(const char* helloLine);                         // "HELLO <name> <proto>" carries exactly NET_PROTO
 std::string netRosterTag();
-bool netRosterCompatible(const char* line); // Protocol 37 content count also separates intermediate production batches.
+bool netRosterCompatible(const char* line); // Protocol 40 content count also separates intermediate production batches.
+const char* netMapError(int map);                                     // null when this map can load on the local PC
 
 // ---- J4: reliable channel (pure, no sockets). Wire: "R <seq> <base> <payload>" and the ack "K <cum> <mask>".
 // Sender: numbered messages stay queued until acked and are resent with a growing timeout. `base` is the oldest seq still queued, so a receiver
@@ -217,7 +218,7 @@ public:
                    bool alive, int weapon, int kills, int deaths);
     void setLocalStats(int headshots, int shots, int hits, int score);   // shared with the other players via "S" messages (scoreboard)
     void resetMatchStats();                                           // clear match counters without touching lifetime profile identity
-    void applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster); // trusted Game transition; keeps sockets/identity/password
+    bool applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster); // trusted Game transition; keeps sockets/identity/password
     bool applyPvpTeam(int id,int team); // trusted authoritative snapshot/action; never an owner movement preference
     bool setPreferredTeam(int team);                                  // BLUE=0 / RED=1, before joining or while hosting the lobby
     int preferredTeam() const { return m_preferredTeam; }
@@ -367,6 +368,7 @@ public:
     bool repProjsFresh = false;
 
 private:
+    bool requireMap(int map); // refuses unavailable maps before their IDs/events enter gameplay
     bool openSocket(int port, bool exclusive = false);
     void setBroadcastPort(int port);
     void sendDiscovery(const std::string& s);

@@ -9,8 +9,8 @@ unsigned huntAudioAdvance(const HuntState& h,int local,float healthFraction,bool
     out.intensity=participating?clampf(.18f+(h.phase==HUNT_ESCALATION?.28f:0)+(h.phase==HUNT_EXTRACTION?.4f:0)+stress*.3f+
         (!hunter&&h.fighting()&&remaining==1?.22f:0)+(!hunter&&h.fighting()&&visibleHunterNear?.20f:0),0,1):.12f;
     if(!me)return 0;
-    const float ready[]={hunter?h.thermalReady:0,hunter?h.scannerReady:0,hunter?h.empReady:0,hunter?h.shockReady:0,hunter?h.overdriveReady:0,me->classReady};
-    const bool active[]={hunter&&h.thermalUntil>h.clock&&h.overdriveUntil<=h.clock,hunter&&h.overdriveUntil>h.clock,
+    const float ready[]={0,hunter?h.scanUntil:0,0,0,0,me->classReady};
+    const bool active[]={hunter&&h.scanUntil>h.clock,false,
         me->scoutUntil>h.clock,me->jamUntil>h.clock,me->reconUntil>h.clock,me->empUntil>h.clock,me->disorientedUntil>h.clock};
     unsigned mask=0;for(int i=0;i<7;i++)if(active[i])mask|=1u<<i;
     const bool reset=out.epoch!=h.epoch||out.local!=local||out.klass!=me->klass;
@@ -20,19 +20,21 @@ unsigned huntAudioAdvance(const HuntState& h,int local,float healthFraction,bool
         if(me->healCharges<out.heals&&me->classReady>out.ready[5]){cues&=~(1u<<HA_CLASS);cues|=1u<<HA_HEAL;}
         if((mask&~out.active)&((1u<<5)|(1u<<6)))cues|=1u<<HA_INTERRUPTED;
         if(out.active&~mask)cues|=1u<<HA_EXPIRED;
+        if(!hunter&&me->propChangedAt>out.propChangedAt+.01f&&h.clock-me->propChangedAt<1.f)cues|=1u<<HA_DISGUISE;
     }
     out.epoch=h.epoch;out.local=local;out.klass=me->klass;out.heals=me->healCharges;out.active=mask;
+    out.propChangedAt=me->propChangedAt;
     for(int i=0;i<6;i++)out.ready[i]=ready[i];
     if(reset||!participating){out.feedback=-1;out.feedbackUntil=0;}
     // The local activation acknowledgement says nothing about hidden targets or hit counts.
     if(cues&(1u<<HA_EXPIRED)){out.feedback=HA_EXPIRED;out.feedbackUntil=h.clock+1.2f;}
-    for(int i=0;i<HA_EXPIRED;i++)if(cues&(1u<<i)){out.feedback=i;out.feedbackUntil=h.clock+1.8f;}
+    for(int i=0;i<HA_COUNT;i++)if(i!=HA_EXPIRED&&(cues&(1u<<i))){out.feedback=i;out.feedbackUntil=h.clock+1.8f;}
     return cues;
 }
 
 void huntPlayAbilityCues(Audio& audio,unsigned cues,int klass){
-    static const SoundId sounds[]={SND_UI,SND_UI_CLICK,SND_EX_TOXIC_LAUNCH,SND_EX_SLAM,SND_POWERUP,SND_EQUIP,SND_PICKUP_HEALTH,SND_EX_TOXIC_SPLASH,SND_UI_HOVER};
-    static const float pitches[]={1.35f,.85f,.7f,.72f,.8f,1.f,1.f,.8f,.65f};
+    static const SoundId sounds[]={SND_UI,SND_UI_CLICK,SND_EX_TOXIC_LAUNCH,SND_EX_SLAM,SND_POWERUP,SND_EQUIP,SND_PICKUP_HEALTH,SND_EX_TOXIC_SPLASH,SND_UI_HOVER,SND_EQUIP};
+    static const float pitches[]={1.35f,.85f,.7f,.72f,.8f,1.f,1.f,.8f,.65f,.72f};
     for(int i=0;i<HA_COUNT;i++)if(cues&(1u<<i)){
         SoundId sound=sounds[i];float pitch=pitches[i];
         if(i==HA_CLASS){static const SoundId classSounds[]={SND_UI,SND_BOLT,SND_PICKUP_HEALTH,SND_EX_TOXIC_LAUNCH,SND_EQUIP,SND_EX_ROTORS};sound=classSounds[std::max(0,std::min(HUNT_CLASS_COUNT-1,klass))];pitch=.85f+.07f*clampf((float)klass,0,5);}

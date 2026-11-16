@@ -12,6 +12,7 @@
 #undef private
 #include "level_kit.h"
 #include "level_audit.h"
+#include "level_pool.h"
 
 int runBallisticCoverTests(Game& g) {
     int failures=0;
@@ -163,6 +164,10 @@ int runBallisticCoverTests(Game& g) {
     g_manifestAuditHook=[&](const GeoItem& it){if(it.kind==GK_WINDOW)windows.push_back(it);};
     int totalCars=0,totalWindows=0,totalGlass=0;
     for(int map=0;map<mapDefCount();map++) {
+        if(map==poolMapId()&&!poolAssetsAvailable()) {
+            logLine("[ballistic-cover-test] SKIP Pool Day: optional original assets not installed");
+            continue;
+        }
         cars.clear();windows.clear();g.mapIndex=map;g.buildLevel();
         int bad=0,probes=0,glass=0;
         auto probe=[&](const char* label,Vec3 from,Vec3 dir,float dist,bool wantHit) {

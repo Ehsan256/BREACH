@@ -815,6 +815,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--evolution-nettest"))return runPvpEvolutionNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--evolution-test"))return runPvpEvolutionTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sirocco-test")){extern int runSiroccoTests(Game&);return runSiroccoTests(*this)?1:0;}
+    if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--hunt-nettest"))return runHuntNetTests(*this)?1:0;
@@ -851,6 +852,13 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if (cmdline && strstr(cmdline, "--upgradetest")) return runUpgradeTests(*this) ? 1 : 0;   // headless weapon upgrade test (upgrade_test.cpp)
     if (cmdline && strstr(cmdline, "--modetest")) return runModeTests(*this) ? 1 : 0;   // headless S&D / KC / HP / streak / perk test (modes_test.cpp)
     if (cmdline && strstr(cmdline, "--matchsettingstest")) { extern int runMatchSettingsTests(Game&); return runMatchSettingsTests(*this) ? 1 : 0; }
+    if(cmdline&&strstr(cmdline,"--evolutionarcadetest"))return runEvolutionArcadeTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutionarcadenettest"))return runEvolutionArcadeNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutiondecoytest"))return runEvolutionDecoyTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutiondecoynettest"))return runEvolutionDecoyNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutionchaostest"))return runEvolutionChaosTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutionchaosnettest"))return runEvolutionChaosNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--evolutionreplaytest")){extern int runEvolutionReplayTests(Game&);return runEvolutionReplayTests(*this)?1:0;}
     if (cmdline && strstr(cmdline, "--pvptest")) return runPvpTests(*this) ? 1 : 0;   // headless PvP test (pvp_test.cpp)
     if (cmdline && strstr(cmdline, "--pvp-nettest")) return runPvpNetTests(*this) ? 1 : 0;
     if (cmdline && strstr(cmdline, "--pvp-social-test")) return (runPvpTeamworkTests(*this)+runPvpPostMatchTests(*this)) ? 1 : 0;

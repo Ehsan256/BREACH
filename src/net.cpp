@@ -4,6 +4,7 @@
 #include "settings.h"
 #include "voice.h"
 #include "throwing_knife.h"
+#include "pvp.h"
 
 #include <iphlpapi.h>
 
@@ -137,6 +138,22 @@ bool netRosterCompatible(const char* line) {
     if(!line)return false;const char* marker=strstr(line," ARSENAL=");if(!marker)return false;
     char* end=nullptr;long count=strtol(marker+9,&end,10);
     return end!=marker+9&&count==WEAPON_COUNT&&(!*end||std::isspace(static_cast<unsigned char>(*end)))&&!strstr(end," ARSENAL=");
+}
+
+const char* netMapError(int map) {
+    extern int mapDefCount();extern int poolMapId();extern bool poolAssetsAvailable();
+    if(map<0||map>=mapDefCount())return "MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS";
+    if(map==poolMapId()&&!poolAssetsAvailable())return "POOL DAY MAP FILES ARE MISSING. INSTALL THE MAP ON THIS PC.";
+    return nullptr;
+}
+
+bool Net::requireMap(int map) {
+    const char* error=netMapError(map);
+    if(!error)return true;
+    // Stop transport and clear queued launch events before gameplay can build
+    // an unavailable map. Keep the actionable reason visible to the lobby UI.
+    leave();m_status=NET_FAILED;m_statusText=error;m_joinPhase=0;
+    logLine("net: map %d refused: %s",map,error);return false;
 }
 
 std::string netEncodeM(const NetMatch& m) {
@@ -456,6 +473,7 @@ void Net::sendDiscovery(const std::string& s) {
 
 bool Net::host(int port, bool coop, int mapId, const std::string& name) {
     leave();
+    if(!requireMap(mapId))return false;
     if (!openSocket(port, true)) {
         m_status = NET_FAILED;
         m_statusText = "CANNOT HOST - PORT 25900 IN USE (ANOTHER HOST RUNNING?)";
@@ -687,8 +705,9 @@ bool Net::kick(int id, bool ban, const std::string& reason) {
 
 void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int difficulty,int bots,bool started,const matchset::Config& rules) {
     if(!isHost())return;
+    if((map!=m_map||(started&&!sessionStarted))&&!requireMap(map))return;
     setMaxPlayers(rules.maxPlayers);
-    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0);
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0);
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags);
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
@@ -702,7 +721,7 @@ void Net::lobbyVote(int idx) {
     if (m_role == NET_HOST) lobbyCtl.vote(m_id, idx);
     else if (m_role == NET_CLIENT && m_status == NET_READY) sendRel(m_hostAddr, "LVOT " + std::to_string(idx));
 }
-void Net::announceNextMap(int mapId) { if (m_role == NET_HOST) sendRelAll("NM " + std::to_string(mapId)); }
+void Net::announceNextMap(int mapId) { if (m_role == NET_HOST&&requireMap(mapId)) sendRelAll("NM " + std::to_string(mapId)); }
 
 void Net::relayVoice(const std::string& line, int srcId, int ch, const sockaddr_in* except) {
     NetPlayer* sp = find(srcId);
@@ -965,6 +984,12 @@ void Net::addPlayerLine(const std::string& line, float now, const sockaddr_in* f
         if(pvpHealth && !p->alive)return;
         if(pvpHealth && (ep!=pvpEpoch || life!=p->pvpLife))return;
         if(!pvpHealth && (ep!=pvpEpoch || life<p->pvpLife))return;
+        // Reject stale ownership samples before a mode gate changes its
+        // authoritative position, movement budget or hit-test state. The
+        // interpolation queue also checks ordering, but it runs too late to
+        // undo side effects in Hunt's movement validator.
+        if(p->ownerLife==life&&p->moveSeq&&
+           ((int32_t)(seq-p->moveSeq)<=0||stamp<p->moveTime))return;
         if(!acceptArmory(id,config))return;
         if(huntActive&&huntMoveGate) {
             Vec3 proposed(x,y,z);
@@ -1085,6 +1110,10 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             m_joinPhase = 0;
             logLine("net: host protocol %d != %d, refusing", got >= 6 ? ver : 0, NET_PROTO);
             return;
+        }
+        if(netMapError(mapId)) {
+            if(id>0)sendTo(from,"BYE "+std::to_string(id));
+            requireMap(mapId);return;
         }
         if(resumed) {
             if(id!=m_id||m_resumeToken.empty()||m_resumeToken!=resume)return;
@@ -1339,16 +1368,23 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if(sscanf(line,"HZ %d %d %d %d %u %23s",&epoch,&id,&life,&team,&move,name)!=6||epoch!=pvpEpoch||id==m_id||id<=0||team<0||team>1)return;
             NetPlayer* p=find(id);
             if(!p&&m_players.size()<NET_MAX_PLAYERS){NetPlayer n;n.id=id;m_players.push_back(n);p=&m_players.back();}
-            if(p&&life>=p->pvpLife){p->huntHideSeq=std::max(p->huntHideSeq,move);p->huntVisible=false;p->huntSeen=now;p->lastHeard=now;p->pvpLife=life;p->team=team;p->name=name;p->x=p->y=p->z=p->rx=p->ry=p->rz=0;p->motion=NetMotion();}
+            if(p&&life>=p->pvpLife){
+                // A delayed visibility-loss packet must not erase a newer
+                // visible pose, nor carry its sequence barrier into a new life.
+                if(life==p->pvpLife&&p->moveSeq&&(int32_t)(move-p->moveSeq)<0)return;
+                if(life>p->pvpLife)p->huntHideSeq=0;
+                p->huntHideSeq=std::max(p->huntHideSeq,move);p->huntVisible=false;p->huntSeen=now;p->lastHeard=now;p->pvpLife=life;p->team=team;p->name=name;p->x=p->y=p->z=p->rx=p->ry=p->rz=0;p->motion=NetMotion();
+            }
         }else {if(evHunt.size()>=128)evHunt.erase(evHunt.begin());evHunt.push_back(line);}
         return;
     }
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>11||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>31)return;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>11||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>63)return;
+        if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
-        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
         LobbyRep r;
@@ -1388,7 +1424,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if (sp) lobbyCtl.vote(sp->id, atoi(line + 5));
         return;
     }
-    if (strncmp(line, "NM ", 3) == 0 && m_role == NET_CLIENT) { evNextMap = atoi(line + 3); return; }
+    if (strncmp(line, "NM ", 3) == 0 && m_role == NET_CLIENT) {
+        if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
+        int map=-1;char extra=0;
+        if(sscanf(line,"NM %d %c",&map,&extra)!=1)return;
+        if(requireMap(map))evNextMap=map;return;
+    }
     if(((line[0]=='X'&&line[1]>='A'&&line[1]<='Z'&&(line[2]==' '||(line[2]>='A'&&line[2]<='Z'&&line[3]==' ')))||strncmp(line,"ZW ",3)==0) && m_role==NET_CLIENT) {
         if(m_haveHost && from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr && from.sin_port==m_hostAddr.sin_port && strlen(line)<=1000) {
             if(evExtraction.size()>=128)evExtraction.erase(evExtraction.begin());evExtraction.push_back(line);
@@ -1404,8 +1445,18 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             return;
         }
     }
-    if ((strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
+    if ((strncmp(line,"ER ",3)==0 || strncmp(line,"ED ",3)==0 || strncmp(line,"EC ",3)==0 || strncmp(line,"EVR ",4)==0 || strncmp(line,"SQP ",4)==0 || strncmp(line, "PL ", 3) == 0 || strncmp(line, "PN ", 3) == 0 || strncmp(line, "PT ", 3) == 0 || strncmp(line, "PTM ", 4) == 0 || strncmp(line, "PV ", 3) == 0 || strncmp(line, "PS ", 3) == 0 || strncmp(line, "PK ", 3) == 0 || strncmp(line,"PH ",3)==0 || strncmp(line,"PF ",3)==0 || strncmp(line,"PG ",3)==0 || strncmp(line,"PA ",3)==0 || strncmp(line,"PR ",3)==0 || strncmp(line, "PM ", 3) == 0 || strncmp(line, "PE ", 3) == 0 || strncmp(line, "PX ", 3) == 0) && m_role == NET_CLIENT) {
         if(!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port||strlen(line)>1000)return;
+        // Both the reliable rematch command and its repeated state snapshot
+        // can cause a map build. Refuse missing assets before queuing either.
+        if(strncmp(line,"PN ",3)==0) {
+            int epoch=0,map=-1,mode=0,count=0;
+            if(sscanf(line,"PN %d %d %d %d",&epoch,&map,&mode,&count)==4&&epoch>pvpEpoch&&mode>=0&&mode<PVP_COUNT&&count>0&&count<=PVP_MAX_PLAYERS)
+                if(!requireMap(map))return;
+        } else if(strncmp(line,"PV ",3)==0) {
+            PvpSnapshot snapshot;
+            if(pvpDecodeState(line,snapshot)&&snapshot.epoch>=pvpEpoch&&snapshot.map>=0&&snapshot.map!=m_map&&!requireMap(snapshot.map))return;
+        }
         if (evPvp.size() >= 128) evPvp.erase(evPvp.begin());
         evPvp.push_back(line);
         return;
@@ -1801,7 +1852,8 @@ void Net::resetMatchStats() {
     m_statT=0;
 }
 
-void Net::applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster) {
+bool Net::applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster) {
+    if(!requireMap(map))return false;
     m_map=map;m_hist.clear();m_cleave.clear();
     for(auto& player:m_players)player.motion=NetMotion();
     for(const auto& q:roster) {
@@ -1809,6 +1861,7 @@ void Net::applyPvpRematch(int map,const std::vector<NetLobbyPlayer>& roster) {
         if(q.id==m_id){m_team=q.team;m_preferredTeam=q.team;}
         for(auto& p:lobbyCtl.p)if(p.id==q.id)p.team=q.team;
     }
+    return true;
 }
 
 bool Net::setPreferredTeam(int team) {

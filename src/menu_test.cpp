@@ -36,6 +36,10 @@ int Game::runMenuTests() {
         t.menuFrame(.016f,t.state==ST_PAUSE); std::memset(t.pressed,0,sizeof(t.pressed));
     };
     auto click=[&](float x,float y) { t.mu.mx=x; t.mu.my=y; t.mu.pmx=x; t.mu.pmy=y; t.clicked=true; t.menuFrame(.016f,t.state==ST_PAUSE); t.clicked=false; };
+    // Configuration checks use a real ephemeral UDP host. A developer's live
+    // game can own the normal menu port (25900); these fixtures must neither
+    // compete for it nor close it. Host creation itself is covered by nettest.
+    auto isolatedHost=[&](bool coop) { return t.net.host(0,coop,t.mapIndex,t.playerName); };
 
     reset(PG_MAIN); select(RID_SETTINGS); int settingsRow=t.mu.row;
     key(VK_RETURN); key(VK_ESCAPE);
@@ -74,29 +78,31 @@ int Game::runMenuTests() {
     check("Castel multiplayer disables the incompatible co-op selector",coopLocked&&t.netMode==1);
     t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
     check("Castel rejects a stale co-op choice through direct menu input",t.netMode==1);
-    t.netMode=0;t.menuSetRole(1);
-    check("opening a Castel host repairs stale co-op configuration",t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
+    t.netMode=0;const bool castelBound=isolatedHost(true);if(castelBound)t.menuSetRole(1);
+    check("configuring an isolated Castel host repairs stale co-op configuration",castelBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==woodenPalaceMapId());
     t.net.leave();
 
     reset(PG_MAIN);select(RID_TRAIN);key(VK_RETURN);
     check("Train shortcut selects team mode and its moving battlefield",t.mu.page==PG_PLAY&&t.pvpSel==PVP_TRAIN&&t.mapIndex==trainMapId()&&select(RID_TEAM)&&t.pvpBotCount==5);
     bool mapLocked=false;for(const auto& row:rows())if(row.id==RID_MAP)mapLocked=!row.enabled;
     check("Train map is fixed while ordinary practice can browse it",mapLocked);
-    t.netMode=0;t.menuSetRole(1);
-    check("Train LAN host repairs stale co-op settings",t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
+    t.netMode=0;const bool trainBound=isolatedHost(true);if(trainBound)t.menuSetRole(1);
+    check("configuring an isolated Train host repairs stale co-op settings",trainBound&&t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
 
-    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;t.menuSetRole(1);
-    check("Hunt transition fixture opens the previous co-op lobby",t.net.isHost()&&t.net.coop());
+    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;
+    const bool huntBound=isolatedHost(true);if(huntBound)t.menuSetRole(1);
+    check("Hunt transition fixture binds an isolated previous co-op lobby",huntBound&&t.net.isHost()&&t.net.coop());
     const unsigned huntGeneration=t.net.generation;
     t.mu.modeReturn=PG_MULTI;t.menuActivate(500+PVP_HUNT);
     check("selecting Hunt repairs co-op configuration without resetting the session",t.pvpSel==PVP_HUNT&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&t.net.netMap()==huntDefaultMap()&&t.net.generation==huntGeneration);
     t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
     check("Hunt refuses stale co-op settings through direct menu input",t.netMode==1&&!t.net.coop());t.net.leave();
 
-    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.netMode=1;t.menuSetRole(1);
+    reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.netMode=1;
+    const bool setupBound=isolatedHost(false);if(setupBound)t.menuSetRole(1);
     const unsigned stableGeneration=t.net.generation;
     t.menuAdjust(RID_DIFF,1);t.menuAdjust(RID_MAP,1);
-    check("Host setup edits preserve the open network session",t.net.isHost()&&t.net.generation==stableGeneration&&!t.net.sessionStarted);
+    check("Host setup edits preserve the isolated open network session",setupBound&&t.net.isHost()&&t.net.generation==stableGeneration&&!t.net.sessionStarted);
     check("Host rules can be edited before starting",t.msSettingsEditable());
     t.menuActivate(RID_MATCHSET);
     check("Lobby match rules open without deployment",t.msUi.open&&t.state==ST_MENU);

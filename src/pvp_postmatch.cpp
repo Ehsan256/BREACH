@@ -76,7 +76,7 @@ void Game::pvpPostAction(int action,int value) {
 bool Game::pvpLaunchRematch(int map,int mode,const std::vector<NetLobbyPlayer>& roster) {
     if(!available(map,mode,mapIndex))return false;
     pvpStop();
-    net.applyPvpRematch(map,roster);
+    if(!net.applyPvpRematch(map,roster))return false;
     if(!net.active())for(const auto& row:roster)if(row.id==pvpLocalId())net.setPreferredTeam(row.team);
     pvpSel=mode;mapIndex=(MapId)map;gameMode=MODE_PRACTICE;hostilesEnabled=false;
     if(hwnd)showLoading(mapDisplayName(map));
@@ -176,6 +176,7 @@ void Game::pvpPostUpdate(float dt) {
 }
 
 void Game::pvpPostInput() {
+    if(evoReplaySkip())return;
     if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f)||
         (pvpEvolutionOn()&&evolutionVictoryT>gameTime))return;
     if(net.active()&&net.status()!=NET_READY) {

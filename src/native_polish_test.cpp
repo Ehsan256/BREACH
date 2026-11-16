@@ -18,6 +18,7 @@
 #include "face_atlas.h"
 #include "models.h"
 #include "level_audit.h"
+#include "level_pool.h"
 #include "level_kit.h"
 
 int runNativePolishTests(Game& g) {
@@ -100,6 +101,10 @@ int runNativePolishTests(Game& g) {
         check(csv!=nullptr,"map material audit report can be written");
         if(csv)fprintf(csv,"map,material,vertices,triangles,invalid,degenerate,reversed,unmapped,area_m2\n");
         for(int m=0;m<mapDefCount();m++) {
+            if(m==poolMapId()&&!poolAssetsAvailable()) {
+                logLine("[polishtest] SKIP Pool Day: optional original assets not installed");
+                continue;
+            }
             g.mapIndex=m;g.buildLevel();size_t invalid=0,triangles=0;
             for(int mat=0;mat<MAT_COUNT;mat++){auto& a=audit.material[mat];invalid+=a.invalid+a.degenerate+a.reversed+a.unmapped;triangles+=a.triangles;
                 if(csv)fprintf(csv,"%s,%s,%zu,%zu,%zu,%zu,%zu,%zu,%.3f\n",mapDef(m).key,materialDesc(mat).name,a.vertices,a.triangles,a.invalid,a.degenerate,a.reversed,a.unmapped,a.area);}

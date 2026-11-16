@@ -9,7 +9,9 @@ enum HuntPhase { HUNT_WAITING, HUNT_PREPARATION, HUNT_ACTIVE, HUNT_ESCALATION, H
 enum HuntLife { HUNT_ALIVE, HUNT_DOWNED, HUNT_ELIMINATED, HUNT_SPECTATOR };
 enum HuntClass { HUNT_SCOUT, HUNT_ENGINEER, HUNT_MEDIC, HUNT_TECHNICIAN, HUNT_ASSAULT, HUNT_RECON, HUNT_CLASS_COUNT };
 enum HuntOutcome { HUNT_NO_RESULT, HUNT_HUNTER_DEAD, HUNT_EXTRACTED, HUNT_ALL_ELIMINATED, HUNT_TIMEOUT, HUNT_HUNTER_LEFT, HUNT_SURVIVORS_LEFT, HUNT_ABORTED };
-enum HuntAction { HUNT_SELECT_CLASS, HUNT_HOLD_REVIVE, HUNT_THERMAL, HUNT_SCAN, HUNT_EMP, HUNT_SHOCK, HUNT_OVERDRIVE, HUNT_CLASS_ABILITY, HUNT_HEAL, HUNT_CANCEL_HOLD };
+enum HuntAction { HUNT_SELECT_CLASS, HUNT_HOLD_REVIVE, HUNT_THERMAL, HUNT_SCAN, HUNT_EMP, HUNT_SHOCK, HUNT_OVERDRIVE, HUNT_CLASS_ABILITY, HUNT_HEAL, HUNT_CANCEL_HOLD, HUNT_DISGUISE };
+constexpr int HUNT_SCAN_CHARGES=3;
+constexpr float HUNT_SCAN_SECONDS=6.f,HUNT_SCAN_CELL=24.f,HUNT_PROP_COOLDOWN=.8f;
 enum HuntEvidenceKind { HUNT_NOISE_SHOT, HUNT_NOISE_SPRINT, HUNT_NOISE_DEVICE, HUNT_NOISE_TRAP, HUNT_NOISE_SCAN, HUNT_NOISE_RECON };
 struct HuntRules {
     float preparation=60, active=300, escalation=180, extraction=60;
@@ -43,6 +45,8 @@ struct HuntPlayer {
     int id=0,status=HUNT_SPECTATOR,klass=HUNT_SCOUT,revivesUsed=0,reviver=-1,lastRescuer=-1,holdTarget=-1,request=0;
     int abilityCharges=0,healCharges=0,revives=0,eliminations=0,traps=0,recon=0,extractions=0;
     int scanAttempts=0,scanSuccesses=0; // Accepted scans; successes count scans finding at least one eligible target.
+    int prop=-1,lastProp=-1;
+    float propChangedAt=0,propReady=0,propYaw=0;
     float bleed=0,reviveProgress=0,holdLease=0,extractProgress=0,survival=0,undetected=0,damageDealt=0,damageReceived=0;
     float classReady=0,empUntil=0,disorientedUntil=0,jamUntil=0,reconUntil=0,scoutUntil=0,protectionUntil=0;
     Vec3 pos,previousPos; bool connected=true,moving=false,sprinting=false,admitted=false,classLocked=false;
@@ -53,10 +57,12 @@ struct HuntTrap { int id=0,owner=0; Vec3 pos; bool armed=true; float disabledUnt
 struct HuntState {
     HuntRules rules; int epoch=0,sequence=0,seen=0,hunterId=-1,phase=HUNT_WAITING,winner=-1,outcome=HUNT_NO_RESULT;
     float clock=0,phaseLeft=0,thermalUntil=0,thermalReady=0,scannerReady=0,empReady=0,shockReady=0,overdriveReady=0,overdriveUntil=0;
+    int scanCharges=HUNT_SCAN_CHARGES; float scanUntil=0;
     Vec3 extractionPoint; int extractionIndex=-1,event=0,lastEvent=0,nextEvidence=1,nextTrap=1;
     bool dirty=true,started=false,released=false,classRequestSent=false; float sync=0,input=0;
     int localClass=HUNT_SCOUT,localRequest=0,appliedEpoch=-1,appliedLife=-1,appliedClass=-1,teleportSeen=0,rewardSeen=0,rewardSequence=0;
     std::vector<HuntPlayer> players; std::vector<HuntEvidence> evidence; std::vector<HuntContact> contacts; std::vector<HuntTrap> traps;
+    std::vector<HuntContact> scanContacts; // Fixed coarse areas captured on the host when E is accepted.
     HuntPlayer* find(int id); const HuntPlayer* find(int id)const;
     bool hunter(int id)const{return id==hunterId&&hunterId>0;}
     bool live(int id)const; bool participant(int id)const; bool fighting()const{return started&&phase>=HUNT_ACTIVE&&phase<HUNT_FINISHED;}

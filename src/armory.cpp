@@ -83,7 +83,7 @@ const std::vector<EquipmentDef>& equipmentDefs() {
     static const std::vector<EquipmentDef> defs = {
         {GT_FRAG, "FRAG", true}, {GT_FLASH, "FLASH", true}, {GT_SMOKE, "SMOKE", true},
         {GT_DRONE, "RECON DRONE", false}, {GT_AIR, "AIR SUPPORT", false}, {GT_GUNSHIP, "C130 GUNSHIP", false}, {GT_ANTIAIR, "ANTI-AIR LAUNCHER", false},
-        {GT_SENTRY, "SENTRY TURRET", false}, {GT_DSHK, "DSHK 38", false}
+        {GT_SENTRY, "SENTRY TURRET", false}, {GT_DSHK, "DSHK 38", false}, {GT_DECOY, "HOLOGRAPHIC DECOY", false}
     };
     return defs;
 }
@@ -207,7 +207,7 @@ int normalize(WeaponConfig& c, const Inventory* inv, ValidationMode mode) {
 int normalizeGadgets(std::array<int, 3>& kit) {
     int fixes=0; std::set<int> used;
     for(int& type:kit) {
-        if(type<0||type>=GT_COUNT||used.count(type)) {
+        if(type<0||type>=GT_DECOY||used.count(type)) {
             type=0;while(used.count(type))++type;++fixes;
         }
         used.insert(type);

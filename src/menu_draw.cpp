@@ -110,8 +110,8 @@ std::string Game::menuHelp(int id) const {
         case RID_WW2:return "Allies versus Axis on Saint-Martin 1944. Choose a faction and host or join a match with six period weapons.";
         case RID_TRAIN:return "Red: hold F at the locomotive to arm the dead end, then defend for ten minutes. Blue: reach the controls and hold F to brake. Each quarter locks in. Roofs and side catwalks offer flanks.";
         case RID_CASTEL:return "Wooden Palace: steal the enemy fourth-floor flag and return it to your fourth floor. Death returns their flag. Your team always spawns inside its own castle.";
-        case RID_HUNT:return "LAN Hunt for 2 to 8 players: a randomly rotated Hunter faces the Survivors. Prepare for 60 seconds, survive the hunt, then extract during the final minute. One revive, no respawns.";
-        case RID_HUNTCLASS:return "Choose a Survivor kit. F1-F6 can change it once during preparation before spending equipment. Every Survivor can revive; Medics revive faster and carry limited healing.";
+        case RID_HUNT:return "LAN Hunt for 2 to 8 players. Escapers use X to hide as local props; return to human to fight. The Hunter gets three E area scans per match. Prepare for 60 seconds, survive and extract. One revive, no respawns.";
+        case RID_HUNTCLASS:return "Choose a Survivor kit. While human, F1-F6 can change it once during preparation before spending equipment. Return to human to use weapons, equipment or revive; Medics revive faster and carry limited healing.";
         case RID_ARSENAL:return "Inspect your collection, customize weapons in Gunsmith and activate a saved loadout. Changes apply at your next deployment or respawn.";
         case RID_PROFILE:return "Your progression, statistics, challenges and identity cosmetics. Loadout customization is in the Armory.";
         case RID_SETTINGS:return "Make the game comfortable to play. Find aiming, key bindings, sound, performance and HUD options in dedicated sections.";
@@ -120,7 +120,7 @@ std::string Game::menuHelp(int id) const {
         case RID_JOIN:return "Find your friend's lobby on the local network. You can also enter a host IP address and port to connect directly.";
         case RID_MODE:return "Enter or click to browse every mode and its rules. Left and right cycle modes without leaving setup.";
         case RID_MAP:return gameMode==MODE_EXTRACTION?"Blackwater Quarantine is the campaign's fixed battlefield.":
-            gameMode==MODE_DEATHMATCH && pvpSel==PVP_HUNT?"Choose an authored Hunt scenario with safe preparation positions, limited supplies and validated extraction points.":
+            gameMode==MODE_DEATHMATCH && pvpSel==PVP_HUNT?"Choose a Hunt scenario with local prop disguises, safe hiding positions, finite supplies and extraction routes.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_CASTEL?"Breach wooden cover and castle walls. Destroy roofs to expose the fourth floor to air support.":
             gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2?"Choose Saint-Martin 1944 or Wooden Palace for World War 2.":
             "Enter or click to browse the map list. Left and right cycle maps. Your current selection is marked in the browser.";
