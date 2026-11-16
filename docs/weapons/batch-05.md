@@ -54,6 +54,13 @@ toward the camera and move the gun across the chest. They improve receiver
 visibility; the loading hand still needs its pouch contact moved to the visible
 side. The earlier candidates remain diagnostic evidence.
 
+The final `port3/` views, captured with batch 07, move the pouch contact to that
+visible side. Both arms, the receiving glove and the held shell are now visible
+in the reviewed full-resolution reload image. These two FP images and the new
+world reload supersede the earlier Riptide pose candidates. The corresponding
+62-weapon candidate passes the focused weapon and anatomy checks; its quiet full
+run and GPU acceptance remain pending.
+
 The corrected support contacts use the rear portion of Undertow's long pump
 and Longview's broad fore-end, without changing anatomy, sight alignment or
 reach limits. The candidate passes 411 weapon checks, 351 hand checks,

@@ -7,7 +7,7 @@
   "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
   "legacy_weapon_count": 27,
   "target_weapon_count": 77,
-  "registered_weapon_count": 57,
+  "registered_weapon_count": 62,
   "legacy_ids": [
     {
       "id": 0,
@@ -3284,7 +3284,7 @@
       "symbol": "W_ARSENAL_LMG_01",
       "asset_slug": "lmg_01_atlas",
       "legacy_name_collision": true,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Conventional squad automatic weapon with a long receiver and a boxy feed housing.",
         "shape_brief": "- Make a long rectangular receiver with a deep lower body and a broad top cover. - Use a long barrel with a visible front shroud and a slightly heavier profile than a rifle barrel. - Add a large box magazine or feed container beneath the receiver; make its shape distinct from rifle magazines. - Use a sturdy fixed stock with a thick cheek surface and rubber butt pad. - Add a broad handguard with deep side grooves and a prominent carrying handle-like top feature. - Make the grip chunky and durable. - Add a compact rugged optic.",
@@ -3386,7 +3386,7 @@
       "symbol": "W_ARSENAL_LMG_02",
       "asset_slug": "lmg_02_goliath",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Heavy support weapon with an oversized body and a distinctive top-mounted feed box.",
         "shape_brief": "- Create a very broad receiver with a tall upper housing and deep side armor. - Add a long, thick barrel sleeve and a large faceted front shroud. - Place a prominent rectangular feed box on the upper side of the receiver; keep it visually separate and easy to read. - Use a heavy rear stock with a broad shoulder plate and a thick cheek rest. - Add a reinforced lower grip and a large trigger guard. - Include folded support legs as separate cosmetic meshes beneath the front body. - Fit a compact optic in a raised protective mount.",
@@ -3487,7 +3487,7 @@
       "symbol": "W_ARSENAL_LMG_03",
       "asset_slug": "lmg_03_drumline",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Compact LMG distinguished by a large drum-shaped ammunition container.",
         "shape_brief": "- Build a compact but deep receiver with a rounded top and angular side panels. - Use a medium-long barrel with a thick front collar. - Add a large circular drum container beneath or beside the receiver; give it a broad outer rim and a shallow inset center. - Use a short, solid stock with a thick butt pad. - Create a wide handguard with horizontal grip ribs. - Add a chunky pistol grip with a flared base. - Fit a small enclosed optic.",
@@ -3588,7 +3588,7 @@
       "symbol": "W_ARSENAL_LMG_04",
       "asset_slug": "lmg_04_forge",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Industrial heavy LMG with a long, squared receiver and an armored front end.",
         "shape_brief": "- Use a long slab-sided receiver with chamfered corners and thick upper armor. - Build a large polygonal handguard with deep recessed vents and reinforced front cap. - Add a thick barrel visible through the front opening. - Use a boxy feed container beneath the body with a stepped lower edge. - Add a fixed stock with a wide shoulder pad and a high cheek line. - Make the grip broad and nearly vertical, with a textured front face. - Include a carry handle integrated into the upper shell.",
@@ -3690,7 +3690,7 @@
       "symbol": "W_ARSENAL_LMG_05",
       "asset_slug": "lmg_05_tempest",
       "legacy_name_collision": false,
-      "status": "authored_not_registered",
+      "status": "implemented_pending_acceptance",
       "brief": {
         "silhouette": "Modern mobile support weapon with a slim receiver and an unusually long front assembly.",
         "shape_brief": "- Create a narrow receiver with a long top rail and clean side panels. - Use an elongated handguard with a rounded hexagonal profile and evenly spaced shallow vents. - Add a long barrel with a modest outer sleeve and a compact muzzle end. - Use a folding stock with a thin central spine and two side supports. - Add a medium feed container with a clean rectangular shape and a slightly angled lower edge. - Use a slim grip with a rubberized back panel. - Fit a medium optic with a compact protective hood.",

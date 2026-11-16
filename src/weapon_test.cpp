@@ -3,6 +3,7 @@
 #include "game.h"
 #include "weapon_logic.h"
 #include "models.h"
+#include "models_arsenal.h"
 
 #include <cmath>
 #include <cstdio>
@@ -12,6 +13,21 @@
 namespace {
 
 int g_pass = 0, g_fail = 0;
+
+float leftMagazineSurface(const MeshBuilder& mesh,float y,float z) {
+    const Vec3 origin(-.3f,y,z),direction(1,0,0);float nearest=1e9f;
+    for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+        Vec3 a=mesh.vertices[mesh.indices[i]].pos,b=mesh.vertices[mesh.indices[i+1]].pos,c=mesh.vertices[mesh.indices[i+2]].pos;
+        Vec3 e1=b-a,e2=c-a,h=cross(direction,e2);float determinant=dot(e1,h);
+        if(std::fabs(determinant)<1e-10f)continue;
+        const float inverse=1/determinant;Vec3 s=origin-a;float u=inverse*dot(s,h);
+        if(u<-.00001f||u>1.00001f)continue;
+        Vec3 q=cross(s,e1);float v=inverse*dot(direction,q);
+        if(v<-.00001f||u+v>1.00001f)continue;
+        const float distance=inverse*dot(e2,q);if(distance>0)nearest=std::min(nearest,distance);
+    }
+    return origin.x+nearest;
+}
 
 void report(const char* name, bool ok, const char* fmt = "", int a = 0, int b = 0, int c = 0, int d = 0) {
     char detail[160];
@@ -666,7 +682,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and thirty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 57 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and thirty-five arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 62 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1810,6 +1826,18 @@ int Game::runReloadTests() {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
         report("arsenal semi precision rifle: ejects one heavy case on fire without a manual turn",atFire==1&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&vm.boltRot==0&&weaponEjectProfile(wi).when==EJ_ON_FIRE,"weapon %d",wi);
+    }
+    for(int wi=W_ARSENAL_LMG_01;wi<=W_ARSENAL_LMG_05;wi++) {
+        WeaponPresentation state;state.flags=WP_RELOAD|WP_EMPTY;state.phase=RP_MAG_OUT;state.phaseU=1000;
+        const auto pose=worldWeaponPose(wi,state);
+        const Vec3 centre=(handlingRigidInverse(pose.gun)*pose.magazine).transformPoint({});
+        const float rise=centre.y-weaponHandling(wi).geometry.seat.y;
+        report("arsenal LMG: top feed lifts clear while underside containers withdraw downward",pose.drawMagazine&&(wi==W_ARSENAL_LMG_02?rise>.20f:rise<-.14f),"weapon %d rise mm %d",wi,int(rise*1000));
+        MeshBuilder magazine;buildArsenalMagazine(magazine,wi);
+        const auto& profile=weaponHandling(wi);const Vec3 contact=profile.magazineContact;
+        const float gap=std::fabs(leftMagazineSurface(magazine,contact.y,contact.z)-contact.x);
+        report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
+               "weapon %d gap tenths mm %d",wi,int(gap*10000));
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

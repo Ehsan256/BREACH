@@ -27,6 +27,7 @@ const ReloadProfile PROF_PUMP   = {0.0f, 0.0f, 0.0f, 0.0f, 0.35f, false, 0.0f, 0
 const ReloadProfile PROF_TUBE_AUTO = {0,0,0,0,.30f,false,0,0,.55f,false,1,true};
 // Detachable box: remove, exchange, seat, cycle the bolt, return to aim.
 const ReloadProfile PROF_BOLT_BOX = {.20f,.28f,.26f,.12f,.14f,true,.18f,.56f,.45f,true,0};
+const ReloadProfile PROF_LMG_BOX = {.22f,.36f,.28f,.14f,.55f,false,.18f,.60f,.50f,false,0};
 // break-open launcher: open + eject casing, take a round, load it, close the breech (always)
 const ReloadProfile PROF_M320   = {0.30f, 0.25f, 0.25f, 0.08f, 0.12f, true,  0.0f, 0.55f, 0.50f, false, 1};
 const ReloadProfile PROF_MP7    = {0.22f, 0.30f, 0.26f, 0.20f, 0.26f, false, 0.22f, 0.62f, 0.42f, false, 0};
@@ -150,6 +151,7 @@ float weaponBuildReloadDuration(const armory::WeaponConfig& config, bool empty) 
 }
 
 const ReloadProfile& reloadProfile(int wi) {
+    if(isArsenalLmg(wi))return PROF_LMG_BOX;
     if(isArsenalBoltAction(wi))return PROF_BOLT_BOX;
     if(wi==W_ARSENAL_SG_03)return PROF_TUBE_AUTO;
     if(wi==W_ARSENAL_SG_04)return PROF_M4;
@@ -269,6 +271,8 @@ void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) 
 }
 
 float sprintFireDelay(int weaponIdx) {
+    if(isArsenalPrecision(weaponIdx)){const float delay[]={.25f,.28f,.26f,.20f,.18f,.36f};return delay[weaponIdx-W_ARSENAL_SR_01];}
+    if(isArsenalLmg(weaponIdx)){const float delay[]={.18f,.23f,.16f,.20f,.14f,.25f};return delay[weaponIdx-W_ARSENAL_LMG_01];}
     if (weaponIdx == W_RPG) weaponIdx = 6;   // RPG-7 handles like the M320
     switch (weaponIdx) {
         case 0: return 0.12f;     // M4 (rifle)
@@ -323,7 +327,7 @@ int weaponNextOptic(int w, int cur) {
 }
 
 bool weaponCanSuppress(int w) { return isArsenalWeapon(w) || w == 0 || w == 1 || w == 3 || w == 5 || w == 7 || w == 8 || w == 9; }
-bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04||w==W_ARSENAL_SR_05)) || w == 0 || w == 7 || w == 8 || w == 5; }
+bool weaponCanGrip(int w) { return (isArsenalWeapon(w)&&((w<=W_ARSENAL_AR_10&&w!=W_ARSENAL_AR_06)||w==W_ARSENAL_SMG_05||w==W_ARSENAL_SMG_07||w==W_ARSENAL_SG_04||w==W_ARSENAL_SR_05||w==W_ARSENAL_LMG_01||w==W_ARSENAL_LMG_04||w==W_ARSENAL_LMG_05)) || w == 0 || w == 7 || w == 8 || w == 5; }
 
 int packAttach(int optic, bool suppressor, bool grip) {
     int o = (optic >= OPT_IRON && optic <= OPT_ACOG) ? optic + 1 : 0;
@@ -388,6 +392,8 @@ float weaponBloomDecay(int w)   { return bloomRow(w).decay * D2R; }
 float bloomAfterShot(int w, float b) { return std::min(weaponBloomMax(w), std::max(0.0f, b) + weaponBloomPerShot(w)); }
 float bloomRelax(int w, float b, float dt) { return std::max(0.0f, b - weaponBloomDecay(w) * std::max(0.0f, dt)); }
 float weaponAdsSettleTime(int w) {
+    if(isArsenalPrecision(w)){const float delay[]={.29f,.31f,.30f,.24f,.23f,.38f};return delay[w-W_ARSENAL_SR_01];}
+    if(isArsenalLmg(w)){const float delay[]={.31f,.37f,.27f,.34f,.26f,.40f};return delay[w-W_ARSENAL_LMG_01];}
     if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 1: return 0.18f; case 2: return 0.28f; case 3: return 0.28f; case 5: return 0.26f;
@@ -452,7 +458,7 @@ bool smokeBlocksSegment(const SmokeVol& s, const Vec3& a, const Vec3& b) {
 
 int weaponCrosshairStyle(int w) {
     if(isArsenalPrecision(w))return 1;
-    if(isArsenalSmg(w)||isPumpWeapon(w)||isArsenalShotgun(w))return 2;
+    if(isArsenalSmg(w)||isPumpWeapon(w)||isArsenalShotgun(w)||isArsenalLmg(w))return 2;
     if (w == W_RPG) w = 6;   // RPG-7 handles like the M320
     switch (w) {
         case 2: case 7: case W_KESTREL: case W_COACH: return 2;      // SMGs / shotguns: dynamic spread ring

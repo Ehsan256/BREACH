@@ -12,6 +12,11 @@ using RightSock=HandlingPrimary;
 using Tune=HandlingTune;
 using Geo=HandlingGeometry;
 const float KATANA_LEFT_Z=.062f, KATANA_RIGHT_Z=-.112f;
+float lmgMagazineContactX(int w) {
+    // Outer rib/hub faces at the grasp height, including the future sixth box.
+    const float contact[]={-.072f,-.063f,-.069f,-.072f,-.051f,-.100f};
+    return contact[clampInt(w-W_ARSENAL_LMG_01,0,5)];
+}
 const RightSock& rightSock(int w) {
     if (w == W_RPG) w = 6;   // RPG-7 shares the M320 launcher handling
     static RightSock t[WEAPON_COUNT];
@@ -265,6 +270,11 @@ const Geo& geoFor(int w) {
         g[W_ARSENAL_SR_03].gripL.z+=.10f;
         g[W_ARSENAL_SR_05].gripL.z+=.10f;
         g[W_ARSENAL_SR_06].gripL.z+=.18f;
+        for(int w=W_ARSENAL_LMG_01;w<=W_ARSENAL_LMG_05;w++) {
+            const bool drum=w==W_ARSENAL_LMG_03;
+            if(!drum)g[w].gripL.z+=.15f;
+            g[w].grabP=g[w].seat+Vec3(lmgMagazineContactX(w),0,0);
+        }
         g[W_KESTREL].gripL={0,-.015f,-.66f};g[W_KESTREL].muzzle={0,.012f,-.94f};
         g[W_KESTREL].seat={0,-.15f,-.53f};g[W_KESTREL].chargeP={-.052f,.026f,-.46f};g[W_KESTREL].reach=.90f;
         g[W_TRIDENT].gripL={0,-.02f,-.78f};g[W_TRIDENT].muzzle={0,.012f,-1.03f};
@@ -374,6 +384,11 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineSocket={{0,1,0},{1,0,0},0,0,1,HP_PINCH};
             p.magazineSocket.radius=p.geometry.pistolHand?.021f:.029f;
             p.magazineContact={0,-.018f,0};
+            if(isArsenalLmg(w)) {
+                p.magazineContact={lmgMagazineContactX(w),0,0};
+                p.magazineSocket.radius=w==W_ARSENAL_LMG_03?.032f:.028f;
+                if(w==W_ARSENAL_LMG_03)p.magazinePose=handPreset(HP_CUP);
+            }
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
             if(w==3||isTubeFedShotgun(w)||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}

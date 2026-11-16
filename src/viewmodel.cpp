@@ -197,9 +197,10 @@ Track buildTrack(int wi, bool empty) {
         // machine, but their paths and charging contacts are gun-local.
         const ReloadProfile& profile=reloadProfile(wi);
         const bool rear=wi==W_TRIDENT||(isArsenalWeapon(wi)&&arsenalGeometry(arsenalWeaponSpec(wi)).bullpup);
-        const bool heavy=wi==W_ATLAS||wi==W_ARSENAL_AR_03;
+        const bool topFeed=wi==W_ARSENAL_LMG_02;
+        const bool heavy=wi==W_ATLAS||wi==W_ARSENAL_AR_03||(isArsenalLmg(wi)&&wi!=W_ARSENAL_LMG_05);
         const Vec3 grab=G.grabP,hold=G.grabR,charge=G.chargeP;
-        const Vec3 pull=grab+Vec3(rear?-.055f:-.018f,heavy?-.20f:-.17f,.025f);
+        const Vec3 pull=grab+Vec3(rear?-.055f:-.018f,topFeed?.24f:isArsenalLmg(wi)&&heavy?-.24f:heavy?-.20f:-.17f,.025f);
         const Vec3 pouch(-.25f,-.46f,rear?-.10f:-.25f);
         // Present the receiver and the underside to the eye. Rotating toward
         // the shoulder made the nearby butt pad hide the entire loading hand.
@@ -213,7 +214,7 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_MAG_SWAP,profile.dropAt).h(pull+Vec3(-.05f,-.10f,.04f)).hr(hold));
         add(M(RP_MAG_SWAP,profile.grabAt).h(pouch).hr(-1.35f,.10f,0));
         add(M(RP_MAG_SWAP,1).h(pull).hr(hold));
-        add(M(RP_MAG_IN,.65f).h(grab+Vec3(0,-.075f,0)).hr(hold));
+        add(M(RP_MAG_IN,.65f).h(grab+Vec3(0,topFeed?.075f:-.075f,0)).hr(hold));
         add(M(RP_MAG_IN,.88f).h(grab).hr(hold));
         add(M(RP_MAG_IN,1).h(grab).hr(hold));
         if(empty||profile.chargeAlways) {
@@ -509,7 +510,7 @@ Pose evalShell(const ReloadState& r, int wi) {
         return p;
     }
     const bool arsenal=isArsenalWeapon(wi);
-    Vec3 port=arsenal?G.grabP:Vec3(0.01f, -0.10f, -0.42f), pouch(-0.22f,arsenal?-.30f:-.46f,arsenal?-.38f:-.25f), foreEnd = G.gripL;
+    Vec3 port=arsenal?G.grabP:Vec3(0.01f, -0.10f, -0.42f), pouch(wi==W_ARSENAL_SG_03?.20f:-.22f,arsenal?-.30f:-.46f,arsenal?-.38f:-.25f), foreEnd = G.gripL;
     float tOut = r.dur[RP_MAG_OUT], tSw = tOut + r.dur[RP_MAG_SWAP], tCh = tSw + r.dur[RP_CHARGE];
     float k = 0;                       // 0 = rest pose, 1 = full loading pose (gun tilt)
     Vec3 hp = foreEnd, hr(0, 0, 0);
