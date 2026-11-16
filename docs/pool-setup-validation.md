@@ -61,3 +61,22 @@ The ignored `build_pool_setup_validation` folder retains install logs, importer
 and PowerShell regression logs, the geometry report, and packaging fixtures.
 `build_pool_setup_review` retains the playable build and native test manifests.
 No downloaded original map assets or private Python binaries are committed.
+
+## Direct batch launcher follow-up — 16 November 2026
+
+`build.bat` now explicitly calls `install-pool-map.bat -NoSync` after toolchain
+setup and before compilation. The child installer suppresses its pause while
+the outer build retains the final pause. The PowerShell build continues to
+validate and copy the installed map into the output folder.
+
+Ten batch control-flow checks passed in a temporary checkout path containing
+spaces, using stub PowerShell stages: normal and double-click execution,
+optional-map skipping, installer/toolchain/compiler failures, unknown options,
+quoted argument forwarding, and standalone installer exit/pause behavior.
+The real installer batch also completed successfully against the installed map
+without an intermediate keypress. All six existing Windows installer checks
+passed, including runtime copying and rejection of missing or corrupt data.
+
+This follow-up tested launcher orchestration and installation. The game
+compilation and gameplay results earlier in this document belong to the
+original Pool setup update.
