@@ -1,13 +1,11 @@
 #version 330 core
 in vec3 vWorld;
+#include "frame_constants.glsl"
 uniform sampler2D uTex;
 uniform sampler2DShadow uShadowMap;
-uniform vec3 uViewPos,uLightDir,uLightColor,uAmbient,uFogColor,uWind,uCentre;
-uniform float uTime,uFogDensity,uBedRepeat,uRadius,uDepth;
-uniform int uTonemap,uThermal,uShadowOn,uShadowTaps;
-uniform float uShadowTexel,uShadowSpan,uShadowFit;
+uniform vec3 uWind,uCentre;
+uniform float uBedRepeat,uRadius,uDepth;
 uniform vec2 uShadowLod;
-uniform mat4 uShadowVP;
 out vec4 frag;
 #include "foliage_brdf.glsl"
 #include "ibl.glsl"

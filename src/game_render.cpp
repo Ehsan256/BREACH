@@ -7,6 +7,7 @@
 #include "environment_probe.h"
 #include "terrain_render.h"
 #include "water_surface.h"
+#include "frame_constants.h"
 #include "weather.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -117,6 +118,7 @@ void Game::sceneSelect(int v) {
 // everything the scene shader needs once per frame; re-sent whenever the variant (a different program) is switched in
 void Game::sceneUploadFrame() {
     Shader& S = sceneShader;
+    const bool sharedFrame=frameConstantsBound(S.prog);
     const Vec3 L = normalize(sunDir);
     const int tier = clampInt(gfxQuality, 0, 3);
     static const float nrmD[4] = {24.0f, 32.0f, 38.0f, 50.0f}, detD[4] = {16.0f, 24.0f, 30.0f, 40.0f};
@@ -127,29 +129,35 @@ void Game::sceneUploadFrame() {
     S.set1i("uPhysicalMaterial",0);
     S.set1i("uLegacyShading",getenv("MW4_OLDPBR")?1:0);
     S.set1i("uAntiTile",gfxQuality>0&&!getenv("MW4_NOTILING")?1:0);
-    S.set3f("uLightDir", L);
-    S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
-    S.set3f("uLightColor", sunColor*waveEncounterLight());
-    S.set3f("uAmbient", ambient*waveEncounterLight());
+    if(!sharedFrame){
+        S.set3f("uLightDir", L);
+        S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
+        S.set3f("uLightColor", sunColor*waveEncounterLight());
+        S.set3f("uAmbient", ambient*waveEncounterLight());
+    }
     bindEnvironmentProbe(S,ambient*waveEncounterLight());
-    S.set3f("uViewPos", sceneFrame.camPos);
-    S.set3f("uFogColor", fogColor);
-    S.set1f("uFogDensity", waveEncounterFog());
-    S.setMat4("uShadowVP", shadowVP);
-    S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
-    S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
-    S.set1f("uShadowSpan", shadowFitSpan);
-    S.set1f("uShadowFit", shadowFitOn ? 1.0f : 0.0f);
+    if(!sharedFrame){
+        S.set3f("uViewPos", sceneFrame.camPos);
+        S.set3f("uFogColor", fogColor);
+        S.set1f("uFogDensity", waveEncounterFog());
+        S.setMat4("uShadowVP", shadowVP);
+        S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
+        S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
+        S.set1f("uShadowSpan", shadowFitSpan);
+        S.set1f("uShadowFit", shadowFitOn ? 1.0f : 0.0f);
+    }
     S.set2f("uShadowLod", lodA[tier], lodB[tier]);
     S.set1f("uNormalDist", nrmD[tier]);
     S.set1f("uDetailDist", detD[tier]);
     S.set1f("uEmissive", 0.0f);
-    S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
-    S.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
-    S.set1i("uThermal",sceneThermalActive()?1:0);
+    if(!sharedFrame){
+        S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
+        S.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
+        S.set1i("uThermal",sceneThermalActive()?1:0);
+    }
     S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
-    if (sceneVarCur == 0 || sceneVarCur == 2 || sceneVarCur == 4) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
+    if (!sharedFrame&&(sceneVarCur == 0 || sceneVarCur == 2 || sceneVarCur == 4)) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
         int pc = sceneFrame.pc;
         S.set1i("uPointCount", pc);
         if (pc > 0) {
@@ -297,6 +305,7 @@ void Game::render() {
         g_terrainFrame.spotDirection=forward;g_terrainFrame.spotIntensity=flashLevel;
     }
     g_vegetationFrame=g_terrainFrame;
+    frameConstantsUpdate(g_terrainFrame);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
     gfxperf::passEnd(GP_WORLD);

@@ -380,3 +380,36 @@ Resources are prepared before map geometry selects replacement; shader/material
 failure restores the native pond, and a failed quality reload retains valid
 previous resources. `MW4_OLDWATER`/`MW4_NOWATER` select the old surface, and
 `MW4_NOWIND` freezes ripple travel. Other maps remain on their native water path.
+
+### Shared surface frame data
+
+`frame_constants.*` packs a 768-byte std140 uniform block using complete 16-byte slots:
+camera/time, sun/ambient/fog, the shadow matrix/settings, twelve point lights,
+the flashlight, and nine sky SH coefficients with their gain/specular settings.
+RGB point colours and SH coefficients expand to vec4 stride explicitly; static
+layout assertions and headless packing checks guard the CPU/GLSL contract.
+The GL driver reports each linked block's minimum size before it is bound.
+One small orphaned buffer update feeds the opted-in surface programs per frame.
+
+`frame_constants.glsl` keeps the individual-uniform declarations as its fallback.
+Physical world, terrain, foliage/rocks and water opt in; legacy actor/viewmodel
+programs keep their existing contract. Arbitrary `MW4_SCENEFS` sources without
+the named block are left unchanged. Shader objects register/forget block use on
+compile/destruction so recycled GL program IDs cannot keep a stale classification.
+Initial allocation, missing entry points, block/link failure or `MW4_NOUBO=1`
+select the original path. All 47 suites / 4,371 checks pass. Twenty-eight images
+validate, including five pixel-identical default/uniform/recovery/custom-source
+pairs. The full MEDIUM sweep is 69-82 FPS; Desert 11.50 ms GPU / p95 15.80 ms.
+The same-binary sample adds 0.25/0.28 ms GPU at MEDIUM/HIGH and does not establish
+a CPU speedup. Treat this as shared infrastructure. The full HIGH sample is
+18.00 ms GPU; budget recovery remains open. See `images/graphics/frame-ubo/`.
+
+The first GPU probe correctly selected the uniform fallback because an older
+loader definition had used `GL_UNIFORM_BUFFER_SIZE` (0x8A2A) as the buffer target.
+The target is now corrected to 0x8A11. All 51 manually declared numeric GL enums
+were compared against the official Khronos core/extension headers with zero
+remaining mismatches; the validation receipt is in the checkpoint folder.
+This change uses GL 3.1 API block binding, supported by the fixed GL 3.3 target;
+it does not use the newer GLSL `layout(binding=...)` syntax. See the
+[Khronos API reference](https://wikis.khronos.org/opengl/GLAPI/glUniformBlockBinding)
+and [standard block layout](https://registry.khronos.org/OpenGL/specs/gl/glspec31.pdf).

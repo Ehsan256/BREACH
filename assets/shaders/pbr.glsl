@@ -128,7 +128,12 @@ vec3 shadePbr(float camDist, vec3 vd) {
         vec3 d = uPointPos[i].xyz-vWorld;
         float distanceToLight = length(d);
         float attenuation = clamp(1.0-distanceToLight/uPointPos[i].w,0.0,1.0);
-        color += pbrBrdf(base,metal,rough,N,V,d/max(distanceToLight,.001))*uPointColor[i]*(PBR_PI*1.5*attenuation*attenuation);
+#ifdef F_FRAME_UBO
+        vec3 lightColor=framePointColors[i].xyz;
+#else
+        vec3 lightColor=uPointColor[i];
+#endif
+        color += pbrBrdf(base,metal,rough,N,V,d/max(distanceToLight,.001))*lightColor*(PBR_PI*1.5*attenuation*attenuation);
     }
     if(uSpotI > .0) {
         vec3 d = uSpotPos-vWorld;

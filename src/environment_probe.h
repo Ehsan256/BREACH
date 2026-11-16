@@ -5,6 +5,12 @@
 
 struct Shader;
 using EnvironmentSH=std::array<Vec3,9>;
+struct EnvironmentProbeFrame {
+    EnvironmentSH coefficients{};
+    float gain=0,maxLod=0;
+    bool available=false,specular=false;
+};
+EnvironmentProbeFrame environmentProbeFrame(const Vec3& ambient);
 struct EnvironmentCube {
     int size=0;
     std::array<std::vector<Vec3>,6> faces;

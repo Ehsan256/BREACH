@@ -10,6 +10,53 @@ in vec2 vUV;
 in vec3 vColor;
 in vec4 vTangent;
 in float vAmbientAO;
+// OpenGL 3.1+ API binding, not the GL 4.2 layout(binding=...) qualifier.
+// https://wikis.khronos.org/opengl/GLAPI/glUniformBlockBinding
+#ifdef F_FRAME_UBO
+layout(std140) uniform BreachFrameConstants {
+    vec4 frameLightDirection,frameLightColor,frameAmbient,frameViewTime,frameFog;
+    mat4 frameShadowVP;
+    vec4 frameShadowInfo;
+    ivec4 frameFlags,frameCounts;
+    vec4 framePointPositions[12],framePointColors[12];
+    vec4 frameSpotPositionIntensity,frameSpotDirection;
+    vec4 frameIblParameters,frameIblCoefficients[9];
+};
+#define uLightDir frameLightDirection.xyz
+#define uLightColor frameLightColor.xyz
+#define uAmbient frameAmbient.xyz
+#define uViewPos frameViewTime.xyz
+#define uTime frameViewTime.w
+#define uFogColor frameFog.xyz
+#define uFogDensity frameFog.w
+#define uShadowVP frameShadowVP
+#define uShadowTexel frameShadowInfo.x
+#define uShadowSpan frameShadowInfo.y
+#define uShadowFit frameShadowInfo.z
+#define uShadowOn frameFlags.x
+#define uShadowTaps frameFlags.y
+#define uTonemap frameFlags.z
+#define uThermal frameFlags.w
+#define uPointCount frameCounts.x
+#define uPointPos framePointPositions
+#define uSpotPos frameSpotPositionIntensity.xyz
+#define uSpotI frameSpotPositionIntensity.w
+#define uSpotDir frameSpotDirection.xyz
+#define uIblOn frameCounts.y
+#define uIblSpecular frameCounts.z
+#define uIblGain frameIblParameters.x
+#define uIblMaxLod frameIblParameters.y
+#else
+uniform vec3 uLightDir,uLightColor,uAmbient,uViewPos,uFogColor;
+uniform float uTime,uFogDensity;
+uniform mat4 uShadowVP;
+uniform float uShadowTexel,uShadowSpan,uShadowFit;
+uniform int uShadowOn,uShadowTaps,uTonemap,uThermal,uPointCount;
+uniform vec4 uPointPos[12];
+uniform vec3 uPointColor[12],uSpotPos,uSpotDir;
+uniform float uSpotI;
+#endif
+
 uniform sampler2D uTex;
 uniform sampler2DShadow uShadowMap;
 uniform sampler2D uNormalMap;
@@ -23,23 +70,10 @@ uniform float uRepeatMeters;
 uniform int uUseTex;
 uniform int uUseNormal;
 uniform int uUseRough;
-uniform int uShadowOn;
-uniform int uTonemap;
-uniform int uThermal;       // aerial sensor, rendered with ordinary depth occlusion
 uniform float uHeat;        // 0 cold world / corpse, 1 living body
 uniform int uFaceMask;
 uniform vec3 uBaseColor;
-uniform vec3 uLightDir;      // normalised on the CPU
 uniform vec3 uBounceDir;     // normalised on the CPU: normalize(-L.x, 0.15, -L.z)
-uniform vec3 uLightColor;
-uniform vec3 uAmbient;
-uniform vec3 uViewPos;
-uniform vec3 uFogColor;
-uniform float uFogDensity;
-uniform mat4 uShadowVP;
-uniform float uShadowTexel;  // 1 / shadow map size
-uniform float uShadowSpan;   // world metres across the shadow map (116 default / camera-fit span)
-uniform float uShadowFit;    // 1: camera-fit shadow box (soften the box edge)
 uniform vec2 uShadowLod;     // distances where the tap count drops to 5 and 2
 uniform float uNormalDist;   // bump mapping only within this distance
 uniform float uDetailDist;   // micro detail only within this distance
@@ -47,15 +81,8 @@ uniform float uSpecular;
 uniform float uRoughness;    // base roughness for untextured props and character material slots
 uniform int uOperatorSurface; // 0 scene, 1 skin, 2 woven fabric, 3 webbing / leather
 uniform float uDetail;
-uniform int uShadowTaps;
-uniform int uPointCount;
-uniform vec4 uPointPos[12];
-uniform vec3 uPointColor[12];
 uniform float uEmissive;     // > 0: unlit additive pass (light pools / beams / cones baked in the vertex colour), fog-faded
 uniform int uBakedMap;       // classic BSP surfaces contain their own illumination
-uniform vec3 uSpotPos;       // flashlight: one cheap cone light (no shadow); uSpotI = 0 means off
-uniform vec3 uSpotDir;
-uniform float uSpotI;
 out vec4 frag;
 
 float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -128,16 +155,21 @@ const float PBR_PI = 3.14159265359;
 // Sky irradiance / pi in 3-band real spherical harmonics. All coefficients and
 // the GGX-prefiltered cubemap are linear HDR. AO is applied by the caller only
 // to these indirect terms, never to the direct sun/lamps.
+uniform samplerCube uIblCube;
+#ifdef F_FRAME_UBO
+#define IBL_SH(i) frameIblCoefficients[i].xyz
+#else
 uniform int uIblOn,uIblSpecular;
 uniform vec3 uIblSH[9];
-uniform samplerCube uIblCube;
 uniform float uIblGain,uIblMaxLod;
+#define IBL_SH(i) uIblSH[i]
+#endif
 vec3 iblDiffuse(vec3 n) {
-    vec3 c=uIblSH[0]*.282094792;
-    c+=uIblSH[1]*(.488602512*n.y)+uIblSH[2]*(.488602512*n.z)+uIblSH[3]*(.488602512*n.x);
-    c+=uIblSH[4]*(1.092548431*n.x*n.y)+uIblSH[5]*(1.092548431*n.y*n.z);
-    c+=uIblSH[6]*(.315391565*(3.0*n.z*n.z-1.0))+uIblSH[7]*(1.092548431*n.x*n.z);
-    c+=uIblSH[8]*(.546274215*(n.x*n.x-n.y*n.y));
+    vec3 c=IBL_SH(0)*.282094792;
+    c+=IBL_SH(1)*(.488602512*n.y)+IBL_SH(2)*(.488602512*n.z)+IBL_SH(3)*(.488602512*n.x);
+    c+=IBL_SH(4)*(1.092548431*n.x*n.y)+IBL_SH(5)*(1.092548431*n.y*n.z);
+    c+=IBL_SH(6)*(.315391565*(3.0*n.z*n.z-1.0))+IBL_SH(7)*(1.092548431*n.x*n.z);
+    c+=IBL_SH(8)*(.546274215*(n.x*n.x-n.y*n.y));
     return max(c,vec3(0))*uIblGain;
 }
 vec3 iblSpecular(vec3 n,vec3 v,vec3 f0,float roughness) {
@@ -279,7 +311,12 @@ vec3 shadePbr(float camDist, vec3 vd) {
         vec3 d = uPointPos[i].xyz-vWorld;
         float distanceToLight = length(d);
         float attenuation = clamp(1.0-distanceToLight/uPointPos[i].w,0.0,1.0);
-        color += pbrBrdf(base,metal,rough,N,V,d/max(distanceToLight,.001))*uPointColor[i]*(PBR_PI*1.5*attenuation*attenuation);
+#ifdef F_FRAME_UBO
+        vec3 lightColor=framePointColors[i].xyz;
+#else
+        vec3 lightColor=uPointColor[i];
+#endif
+        color += pbrBrdf(base,metal,rough,N,V,d/max(distanceToLight,.001))*lightColor*(PBR_PI*1.5*attenuation*attenuation);
     }
     if(uSpotI > .0) {
         vec3 d = uSpotPos-vWorld;

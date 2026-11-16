@@ -412,3 +412,33 @@ material loader/budget. It adds no full-screen scene-colour copy or post pass.
 Driver resident VRAM remains unavailable. HIGH still has little room for new
 full-screen work; CSM/AO and CPU submission optimization come next. Continuous
 temporal QA, more species/props, remaining graphics and all 50 additions are open.
+
+### Shared surface frame constants (2026-11-16)
+
+All **47 suites / 4,371 checks pass**. The driver validates a 768-byte std140
+block for physical world, terrain, foliage/rocks and water. Twenty-eight PNGs
+validate; five default/uniform/recovery/custom-source pairs are pixel-identical.
+The complete four-tier/five-map [report](images/graphics/frame-ubo/report.md)
+retains every pass, CPU/draw/triangle count, load time and upload total.
+
+| Desert tier | FPS | GPU ms | World ms | p95 wall ms | p99 wall ms |
+|---|---:|---:|---:|---:|---:|
+| LOW | 108 | 6.18 | 2.92 | 10.23 | 10.98 |
+| MEDIUM | 69 | 11.50 | 5.36 | 15.80 | 17.34 |
+| HIGH | 47 | 18.00 | 9.36 | 26.15 | 30.00 |
+| ULTRA | 48 | 17.73 | 9.18 | 23.21 | 24.26 |
+
+MEDIUM spans **69-82 FPS**. Desert meets the average/p95 targets in this run;
+p99 and HIGH headroom remain open. The full step is -0.64 ms MEDIUM / +2.48 ms
+HIGH GPU versus cactus/water, including timing variation. Do not claim a speedup.
+The [same-development-binary control](images/graphics/frame-ubo/ab-shared/report.md)
+records **11.57 -> 11.82 ms GPU** at MEDIUM and **15.28 -> 15.56 ms** at HIGH.
+CPU submit is **2.530 -> 2.529 ms** and **2.831 -> 2.838 ms** respectively:
+no clear CPU gain. This completes shared-frame infrastructure ahead of CSM/AO.
+
+One 768-byte current store replaces repeated common-data uploads; temporary
+orphaned stores and driver resident VRAM are not measured. Sampler bindings and
+surface-specific distances/material controls remain separate. Loader enum,
+oversized-block and compile-error recovery, plus an old custom scene source,
+are documented in [the checkpoint](images/graphics/frame-ubo/README.md).
+More budget recovery is required before adding a HIGH full-screen pass.

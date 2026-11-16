@@ -1,6 +1,7 @@
 #include "environment_probe.h"
 #include "render.h"
 #include "sky_environment.h"
+#include "frame_constants.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -200,7 +201,18 @@ void prepareEnvironmentProbe(int map,int quality,Shader& sky,const Vec3& sun,flo
     if(!success)logLine("[ibl] sky capture unavailable; retaining hemispheric ambient");
 }
 
+EnvironmentProbeFrame environmentProbeFrame(const Vec3& ambient) {
+    EnvironmentProbeFrame result;if(!available)return result;
+    result.available=true;result.specular=probe&&preparedTier>0;result.coefficients=coefficients;
+    result.gain=std::max(luminance(ambient),0.f)/referenceLuminance;result.maxLod=maxLod;return result;
+}
+
 void bindEnvironmentProbe(Shader& shader,const Vec3& ambient,int textureUnit) {
+    if(frameConstantsBound(shader.prog)) {
+        shader.set1i("uIblCube",textureUnit);
+        if(available&&probe){glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);glActiveTexture(GL_TEXTURE0+textureUnit);glBindTexture(cubeTarget,probe);glActiveTexture(GL_TEXTURE0);}
+        return;
+    }
     GLint location=shader.u("uIblOn");if(location<0)return;
     glUniform1i(location,available?1:0);if(!available)return;
     glUniform3fv(shader.u("uIblSH"),9,&coefficients[0].x);

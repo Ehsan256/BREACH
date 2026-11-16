@@ -6,6 +6,7 @@
 #include "instance_batch.h"
 #include "depth_mesh.h"
 #include "environment_probe.h"
+#include "frame_constants.h"
 #include "terrain_vertex_embedded.h"
 #include "terrain_fragment_embedded.h"
 #include <array>
@@ -38,25 +39,32 @@ int lodFor(const Patch& patch,const TerrainFrame& frame,bool sunPass) {
 }
 void bindFrame(Shader& shader,const TerrainFrame& frame) {
     shader.use();shader.setMat4("uVP",frame.vp);shader.setMat4("uModel",Mat4());
-    shader.set3f("uViewPos",frame.camera);shader.set3f("uLightDir",normalize(frame.lightDir));
-    shader.set3f("uLightColor",frame.lightColor);shader.set3f("uAmbient",frame.ambient);
-    shader.set3f("uFogColor",frame.fogColor);shader.set1f("uFogDensity",frame.fogDensity);
-    shader.set1i("uThermal",frame.thermal?1:0);shader.set1i("uTonemap",frame.tonemap?1:0);
+    bool sharedFrame=frameConstantsBound(shader.prog);
+    if(!sharedFrame){
+        shader.set3f("uViewPos",frame.camera);shader.set3f("uLightDir",normalize(frame.lightDir));
+        shader.set3f("uLightColor",frame.lightColor);shader.set3f("uAmbient",frame.ambient);
+        shader.set3f("uFogColor",frame.fogColor);shader.set1f("uFogDensity",frame.fogDensity);
+        shader.set1i("uThermal",frame.thermal?1:0);shader.set1i("uTonemap",frame.tonemap?1:0);
+    }
     static const float normalDistances[]={12,24,40,55};shader.set1f("uNormalDist",normalDistances[clampInt(frame.quality,0,3)]);
     static const bool noTiling=getenv("MW4_NOTILING")!=nullptr;
     shader.set1i("uAntiTile",frame.quality>0&&!noTiling?1:0);
-    shader.setMat4("uShadowVP",frame.shadowVP);shader.set1i("uShadowOn",frame.sun&&frame.shadowTexture?1:0);
-    shader.set1f("uShadowTexel",1.f/std::max(frame.shadowSize,1));shader.set1f("uShadowSpan",frame.shadowSpan);
-    shader.set1f("uShadowFit",frame.shadowFit);shader.set1i("uShadowTaps",frame.shadowTaps);
+    if(!sharedFrame){
+        shader.setMat4("uShadowVP",frame.shadowVP);shader.set1i("uShadowOn",frame.sun&&frame.shadowTexture?1:0);
+        shader.set1f("uShadowTexel",1.f/std::max(frame.shadowSize,1));shader.set1f("uShadowSpan",frame.shadowSpan);
+        shader.set1f("uShadowFit",frame.shadowFit);shader.set1i("uShadowTaps",frame.shadowTaps);
+    }
     shader.set2f("uShadowLod",frame.quality>=2?28.f:22.f,frame.quality>=2?55.f:45.f);
     shader.set1i("uShadowMap",1);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,frame.shadowTexture);
     bindEnvironmentProbe(shader,frame.ambient);
     shader.set1i("uContactOn",contactTexture?1:0);shader.set1i("uContactAO",6);
     glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,contactTexture);
-    int count=frame.pointPositions&&frame.pointColors?clampInt(frame.pointCount,0,12):0;
-    shader.set1i("uPointCount",count);
-    if(count){glUniform4fv(shader.u("uPointPos"),count,frame.pointPositions);glUniform3fv(shader.u("uPointColor"),count,frame.pointColors);}
-    shader.set3f("uSpotPos",frame.spotPosition);shader.set3f("uSpotDir",frame.spotDirection);shader.set1f("uSpotI",frame.spotIntensity);
+    if(!sharedFrame){
+        int count=frame.pointPositions&&frame.pointColors?clampInt(frame.pointCount,0,12):0;
+        shader.set1i("uPointCount",count);
+        if(count){glUniform4fv(shader.u("uPointPos"),count,frame.pointPositions);glUniform3fv(shader.u("uPointColor"),count,frame.pointColors);}
+        shader.set3f("uSpotPos",frame.spotPosition);shader.set3f("uSpotDir",frame.spotDirection);shader.set1f("uSpotI",frame.spotIntensity);
+    }
     shader.set1i("uColorLayers",0);shader.set1i("uNormalLayers",2);shader.set1i("uOrmLayers",3);
     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D_ARRAY,material.color);
     glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D_ARRAY,material.normal);

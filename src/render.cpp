@@ -2,6 +2,7 @@
 #include "gfx_perf.h"
 #include "material_loader.h"
 #include "depth_mesh.h"
+#include "frame_constants.h"
 #include "game_shaders.h"
 #include <windows.h>
 #include <gdiplus.h>
@@ -26,6 +27,10 @@ static long long texAllocBytes(int w, int h, int channels, bool mip) {
 }
 
 bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
+    const char* originalFragment=fsSrc;
+    std::string preparedFragment=frameConstantsShaderSource(fsSrc);
+    const bool framed=preparedFragment!=(fsSrc?fsSrc:"");
+    fsSrc=preparedFragment.c_str();
     LARGE_INTEGER t0, t1, freq;
     QueryPerformanceCounter(&t0);
     QueryPerformanceFrequency(&freq);
@@ -41,6 +46,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glDeleteShader(vs);
         QueryPerformanceCounter(&t1);
         gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+        if(framed){frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
@@ -55,6 +61,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glDeleteShader(vs);
         QueryPerformanceCounter(&t1);
         gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+        if(framed){frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     prog = glCreateProgram();
@@ -72,16 +79,20 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glDeleteShader(fs);
         QueryPerformanceCounter(&t1);
         gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+        if(framed){frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     glDeleteShader(vs);
     glDeleteShader(fs);
     QueryPerformanceCounter(&t1);
     gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+    bool bound=frameConstantsAttach(prog);
+    if(framed&&!bound){frameConstantsDisable();destroy();return compile(vsSrc,originalFragment,err);}
     return true;
 }
 
 void Shader::destroy() {
+    frameConstantsForget(prog);
     if (prog) glDeleteProgram(prog);
     prog = 0;
     cache.clear();

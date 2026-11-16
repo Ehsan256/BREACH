@@ -49,6 +49,7 @@ PFNGLDRAWARRAYSINSTANCEDPROC glDrawArraysInstanced = nullptr;
 PFNGLDRAWELEMENTSINSTANCEDPROC glDrawElementsInstanced = nullptr;
 PFNGLVERTEXATTRIBDIVISORPROC glVertexAttribDivisor = nullptr;
 PFNGLGETUNIFORMBLOCKINDEXPROC glGetUniformBlockIndex = nullptr;
+PFNGLGETACTIVEUNIFORMBLOCKIVPROC glGetActiveUniformBlockiv = nullptr;
 PFNGLUNIFORMBLOCKBINDINGPROC glUniformBlockBinding = nullptr;
 PFNGLBINDBUFFERBASEPROC glBindBufferBase = nullptr;
 PFNGLBINDBUFFERRANGEPROC glBindBufferRange = nullptr;
@@ -90,6 +91,7 @@ bool glLoadFunctions() {
     // graphics overhaul (Phase 0): all core GL 3.1/3.3 on a conforming driver; loaded so gaps are visible in the [gfx] report
     LOAD_OPTIONAL(glDrawArraysInstanced); LOAD_OPTIONAL(glDrawElementsInstanced); LOAD_OPTIONAL(glVertexAttribDivisor);
     LOAD_OPTIONAL(glGetUniformBlockIndex); LOAD_OPTIONAL(glUniformBlockBinding);
+    LOAD_OPTIONAL(glGetActiveUniformBlockiv);
     LOAD_OPTIONAL(glBindBufferBase); LOAD_OPTIONAL(glBindBufferRange);
     LOAD_OPTIONAL(glCompressedTexImage2D); LOAD_OPTIONAL(glTexStorage2D);
     LOAD_OPTIONAL(glCompressedTexImage3D); LOAD_OPTIONAL(glTexImage3D);
@@ -134,7 +136,7 @@ void glLogEnvironment() {
             s3tc ? 1 : 0, rgtc ? 1 : 0, bptc ? 1 : 0, aniso ? 1 : 0, texStorage ? 1 : 0, timerQuery ? 1 : 0, memNvx ? 1 : 0);
     logLine("[gfx] entry points: instancing=%d ubo=%d compressed=%d texstorage=%d blit=%d drawbuffers=%d fbtex=%d stringi=%d maprange=%d",
             (glDrawArraysInstanced && glDrawElementsInstanced && glVertexAttribDivisor) ? 1 : 0,
-            (glGetUniformBlockIndex && glUniformBlockBinding && glBindBufferBase && glBindBufferRange) ? 1 : 0, glCompressedTexImage2D ? 1 : 0,
+            (glGetUniformBlockIndex && glGetActiveUniformBlockiv && glUniformBlockBinding && glBindBufferBase && glBindBufferRange) ? 1 : 0, glCompressedTexImage2D ? 1 : 0,
             (texStorage && glTexStorage2D) ? 1 : 0, glBlitFramebuffer ? 1 : 0, glDrawBuffers ? 1 : 0,
             (glFramebufferTexture && glFramebufferTextureLayer) ? 1 : 0, glGetStringi ? 1 : 0, glMapBufferRange ? 1 : 0);
     logLine("[gfx] material arrays: image3d=%d compressed3d=%d",glTexImage3D?1:0,glCompressedTexImage3D?1:0);
