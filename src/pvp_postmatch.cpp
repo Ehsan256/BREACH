@@ -176,6 +176,7 @@ void Game::pvpPostUpdate(float dt) {
 }
 
 void Game::pvpPostInput() {
+    if(evoReplaySkip())return;
     if(!pvpPost.open||!pvpm.over||pvpPost.age<.4f||(trainOn()&&trainRt.resultAge<3.2f)||
         (pvpEvolutionOn()&&evolutionVictoryT>gameTime))return;
     if(net.active()&&net.status()!=NET_READY) {

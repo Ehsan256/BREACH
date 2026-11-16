@@ -248,6 +248,9 @@ void Game::msApplyDraft() {
     std::string why;
     if (!msSettingsEditable(&why)) { msNotice(why, false); return; }
     Config d = matchDraft; d.clamp();
+    // Chaos is a pre-match choice. Applying another rule (or resetting the
+    // draft) must never turn a live shared event on/off under clients' feet.
+    if(state!=ST_MENU)d.evolutionChaos=matchApplied.evolutionChaos;
     if(net.active()){
         d.cheats=d.godMode=false;
         d.maxPlayers=std::max(d.maxPlayers,msHumanCount());
@@ -286,6 +289,7 @@ void Game::msApplyDraft() {
     if (d.freezeSeconds != old.freezeSeconds) note("FREEZE TIME");
     if (d.friendlyFire != old.friendlyFire) note(d.friendlyFire ? "FRIENDLY FIRE ON" : "FRIENDLY FIRE OFF");
     if (d.infiniteAmmo != old.infiniteAmmo) note(d.infiniteAmmo ? "INFINITE AMMO ON" : "INFINITE AMMO OFF");
+    if (d.evolutionChaos != old.evolutionChaos) note(d.evolutionChaos ? "ARENA CHAOS ON" : "ARENA CHAOS OFF");
     if (d.infiniteWarmup != old.infiniteWarmup) note(d.infiniteWarmup ? "INFINITE WARMUP ON" : "INFINITE WARMUP OFF");
     if (d.autoBalance != old.autoBalance) note(d.autoBalance ? "AUTO BALANCE ON" : "AUTO BALANCE OFF");
     if (d.allowTeamSwitch != old.allowTeamSwitch) note(d.allowTeamSwitch ? "TEAM SWITCH ALLOWED" : "TEAM SWITCH LOCKED");
@@ -301,6 +305,7 @@ void Game::msApplyDraft() {
 }
 void Game::msResetDraft() {
     matchDraft = Config();
+    if(state!=ST_MENU)matchDraft.evolutionChaos=matchApplied.evolutionChaos;
     msNotice(matchDraft == matchApplied ? "ALREADY AT DEFAULTS" : "DEFAULTS LOADED - PRESS APPLY TO USE THEM", true);
 }
 

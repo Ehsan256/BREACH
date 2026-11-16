@@ -49,7 +49,7 @@ int runGunshipTests(Game& g) {
         }
         ready(mode);bool selectable=false;for(int i=0;i<g.gadgetSlots();i++)selectable|=g.gadgetSlot(i)==GT_GUNSHIP;
         const bool eligible=mode!=PVP_EVOLUTION&&mode!=PVP_KNIVES;
-        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==eligible&&g.grenadeCount(GT_GUNSHIP)==(eligible?2:0)&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?1:3));
+        ck(PVP_MODE_NAMES[mode],g.pvpOn()&&g.pvpm.mode==mode&&selectable==eligible&&g.grenadeCount(GT_GUNSHIP)==(eligible?2:0)&&g.gadgetSlots()==(mode==PVP_KNIVES?0:mode==PVP_EVOLUTION?2:3));
         if(mode==PVP_KNIVES)ck("knife-only matches reject direct host gunship authorization",!g.gunshipAvailable()&&!g.gunshipBegin(g.pvpLocalId(),g.airLife(g.pvpLocalId()),1));
     }
     pvpRegisterRules(g.mapIndex,originalRules);

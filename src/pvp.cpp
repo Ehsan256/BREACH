@@ -269,6 +269,12 @@ float PvpMatch::evolutionReloadScale(int id) const {
     const auto* p=find(id);
     return active&&!over&&mode==PVP_EVOLUTION&&p&&p->alive&&p->evolution.deathsAtStage>=PVP_EVOLUTION_COMEBACK_DEATHS?.8f:1.f;
 }
+float PvpMatch::evolutionRushScale(int id) const {
+    const auto* p=find(id);
+    const float age=p?t-p->evolution.eventAt:99.f;
+    return active&&!over&&mode==PVP_EVOLUTION&&p&&p->present&&p->alive&&p->health>0&&
+        p->evolution.combo>0&&p->evolution.event>0&&age>=0&&age<2.f?1.2f:1.f;
+}
 PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     PvpKillResult kr;
     if (!active || over) return kr;
@@ -698,6 +704,7 @@ bool Game::pvpStart(int mode) {
     pvpAppliedLife=pvpGrantLife=pvpKillSeq=pvpSnapshotSeq=pvpDamageRequest=0;
     pvpSeenSnapshot=-1; pvpSeenKills.clear(); hfx.pvpKill.reset();
     pvpDroneReset();
+    evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
     throwReset();grenadesList.clear();
     // A new host epoch is also a new scoreboard. Clients can adopt it without
     // resetGame(), so clear all match-local counters here, including Net caches.
@@ -756,6 +763,7 @@ void Game::pvpStop() {
     pvpGrant=false;pvpAppliedLife=pvpGrantLife=0;hfx.pvpKill.reset();
     pvpSpawnResend.clear();pvpSpawnResendT=0;
     pvpDroneReset();
+    evoDecoyReset();evolutionChaosReset();evoReplayReset();evoRivalryReset();
 }
 void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if (!pvpm.active) return;
@@ -771,6 +779,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(pvpEvolutionOn()&&kr.credited&&k&&k->alive&&k->health>0)pvpSyncVitals(killer,false);
     int me = pvpLocalId();
     const int event=++pvpKillSeq;
+    if(kr.credited){evoRivalryOnKill(killer,victim,event);evoReplayOnKill(killer,victim,weapon,event);}
     pvpFeedKill(k ? k->name : std::string("WORLD"), v ? v->name : std::string("PLAYER"), k ? k->team : -1, v ? v->team : -1, head, killer == me && kr.credited, victim == me);
     if(!hfx.killFeed.empty())hfx.killFeed.front().weapon=killMethodLabel(weapon);
     hudFxPvpKill(event,v?v->name:"PLAYER",head,killer==me&&kr.credited);
@@ -780,7 +789,7 @@ void Game::pvpHandleKill(int killer, int victim, bool head, int weapon) {
     if(auto* np=net.findById(victim)){np->health=0;np->alive=false;np->deaths=v?v->deaths:np->deaths;}
     if(auto* np=net.findById(killer))if(k)np->kills=k->kills;
     pvpSyncT=0;
-    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn())progKillcamOnKill(killer, victim); }
+    if (net.isHost()) { net.sendPvp(pvpEncodeKill(killer, victim, head,pvpm.epoch,event,kr.credited,weapon), true); if(!huntOn()&&!evoReplayActive())progKillcamOnKill(killer, victim); }
 }
 void Game::pvpFeedKill(const std::string& killer, const std::string& victim, int kTeam, int vTeam, bool head, bool byYou, bool victimYou) {
     if (byYou && !pvpEvolutionOn()&&!huntOn()) modesScavenge();
@@ -914,6 +923,7 @@ void Game::pvpUpdate(float dt) {
                         net.sendPvp(line,true);pvpQueueSpawnResend(p.id,q->life,line);
                     }
                     pvpSyncVitals(p.id);pvpSyncT=0;
+                    if(pvpEvolutionOn())net.sendPvp(evolutionChaosEncode(evoChaos),true);
                 }
             }
         }
@@ -1025,6 +1035,15 @@ void Game::pvpUpdate(float dt) {
     // Spawn assignments are applied before health messages, even when UDP reordered them.
     if(state==ST_DEAD&&pvpLocalMayRespawn())respawnPlayer();
     if(!authority)for(auto& ln:net.evPvp) {
+        if(ln.rfind("ER ",0)==0||ln.rfind("ED ",0)==0||ln.rfind("EC ",0)==0||ln.rfind("EVR ",0)==0) {
+            int epoch=0;char kind=0;
+            if(ln.rfind("EC ",0)==0)sscanf(ln.c_str(),"EC %d",&epoch);
+            else if(ln.rfind("EVR ",0)==0)sscanf(ln.c_str(),"EVR %c %d",&kind,&epoch);
+            else sscanf(ln.c_str()+3,"%c %d",&kind,&epoch);
+            if(epoch>pvpm.epoch){if(pendingEpoch.size()<96)pendingEpoch.push_back(ln);continue;}
+            evoDecoyRead(ln.c_str());evolutionChaosRead(ln);evoReplayRead(ln.c_str());evoRivalryRead(ln.c_str());
+            continue;
+        }
         int rewardEpoch=0;
         if(sscanf(ln.c_str(),"PTM %d",&rewardEpoch)==1&&rewardEpoch>pvpm.epoch){if(pendingEpoch.size()<64)pendingEpoch.push_back(ln);}
         else pvpTeamworkRead(ln.c_str());
@@ -1045,6 +1064,7 @@ void Game::pvpUpdate(float dt) {
             } else pvpDroneRead(ln.c_str());
         }
     }
+    evoDecoyUpdate(dt);evolutionChaosUpdate(dt);evoReplayUpdate(dt);evoRivalryUpdate(dt);
     pvpTeamworkUpdate(dt);
     pvpPostUpdate(dt);
     net.evPvp=std::move(pendingEpoch);

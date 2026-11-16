@@ -21,6 +21,7 @@ struct Config {
     int  freezeSeconds = -1;      // -1 = the map / mode default (Search & Destroy freeze phase)
     bool friendlyFire = false;
     bool infiniteAmmo = false;
+    bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
     bool autoBalance = false;     // keeps both teams within one player of each other by steering / moving bots
     bool allowTeamSwitch = true;

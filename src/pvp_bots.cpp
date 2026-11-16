@@ -102,6 +102,9 @@ void Game::updatePvpBots(float dt) {
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
+        // A decoy can distract a grounded bot; a body already in flight must
+        // finish its collision/landing update before it can stop to investigate.
+        if(pvpEvolutionOn()&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
         const PvpPlayer* target=nullptr;float nearest=1e9f;
         for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
             float d=length(p.pos-e.pos);
@@ -157,6 +160,7 @@ void Game::updatePvpBots(float dt) {
             if(!spawns.empty())goal=spawns[(bot->id+(int)(pvpm.t/12))%spawns.size()].pos;
         }
         float speed=def.kind==1?6.2f:bot->health<30?2.6f:3.4f;
+        if(pvpEvolutionOn())speed*=pvpm.evolutionRushScale(bot->id);
         if(target&&nearest<8&&!objective&&def.kind!=1) {
             Vec3 away=e.pos-target->pos;away.y=0;
             if(length2(away)>.01f)goal=e.pos+normalize(away)*3;
@@ -167,8 +171,34 @@ void Game::updatePvpBots(float dt) {
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
-        if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f))aiMoveTo(e,goal,speed,dt,stop);else aiAccelerate(e,{},dt);
-        e.pos.y=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,STEP_HEIGHT);bot->pos=e.pos;
+        const float floorBefore=pvpEvolutionOn()?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
+        const bool grounded=std::fabs(e.vel.y)<.001f&&e.pos.y<=floorBefore+.08f;
+        float lift=evolutionChaosPadImpulse(bot->id,bot->life,e.pos,grounded);
+        // Bots join the low-gravity event using ordinary jumps, with the same
+        // clearance and physics as humans. Their cadence is deterministic.
+        if(pvpEvolutionOn()&&evolutionChaosGravityScale()<1&&grounded&&lift==0&&shouldMove&&
+            (int)((pvpm.t+bot->id)*.16f)!=(int)((pvpm.t-dt+bot->id)*.16f)&&
+            ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=7.f;
+        if(lift>0)e.vel.y=lift;
+        const bool flying=pvpEvolutionOn()&&(std::fabs(e.vel.y)>.001f||(evoChaos.enabled&&e.pos.y>floorBefore+.1f));
+        if(flying){
+            // Do not ask the walking navigator to snap a flying body to its
+            // current floor. Capsule sweeps retain wall and ceiling collision.
+            Vec3 wish=goal-e.pos;wish.y=0;if(length2(wish)>.01f)wish=normalize(wish)*speed;
+            const float blend=std::min(1.f,dt*2.f);e.vel.x=lerpf(e.vel.x,shouldMove?wish.x:0,blend);e.vel.z=lerpf(e.vel.z,shouldMove?wish.z:0,blend);
+            moveCircle(e.pos,.34f,Vec3(e.vel.x*dt,0,e.vel.z*dt),1.82f,AIR_STEP_HEIGHT);clampToWorld(e.pos);
+            e.vel.y=std::max(-40.f,e.vel.y-20.f*evolutionChaosGravityScale()*dt);
+            float y=e.pos.y+e.vel.y*dt;
+            const float ceiling=ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f);
+            if(e.vel.y>0&&y+1.82f>ceiling){y=std::max(e.pos.y,ceiling-1.82f);e.vel.y=0;}
+            const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,AIR_STEP_HEIGHT);
+            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED)pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
+            e.pos.y=y;
+        }else{
+            if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f))aiMoveTo(e,goal,speed,dt,stop);else aiAccelerate(e,{},dt);
+            e.pos.y=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,STEP_HEIGHT);
+        }
+        bot->pos=e.pos;
         if(target) {
             Vec3 d=target->pos-e.pos;float desired=std::atan2(-d.x,-d.z);
             e.yaw+=std::atan2(std::sin(desired-e.yaw),std::cos(desired-e.yaw))*std::min(1.f,dt*8);
@@ -177,7 +207,7 @@ void Game::updatePvpBots(float dt) {
         w.cooldown=std::max(0.f,w.cooldown-dt);
         if(!target)weaponBurstCancel(w);
         if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
-        if(w.reloading)reloadAdvance(w,wi,dt/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f));
+        if(w.reloading)reloadAdvance(w,wi,dt*std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f)));
         e.reaction=std::max(0.f,e.reaction-dt);
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
             w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
