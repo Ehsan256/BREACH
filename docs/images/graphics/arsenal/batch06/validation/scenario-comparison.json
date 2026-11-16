@@ -1,0 +1,13 @@
+{
+  "t44_same_outcomes": true,
+  "t44_encounters": 15,
+  "t46_same_gameplay_outcomes": true,
+  "t46_outcomes": [
+    "[T46-stat] map 0 kills 577 maxTotal 70 maxDead 20 maxAlive 50 far 6 frozen 0 worst <wall-time> us pending 0",
+    "[T46-stat] map 2 kills 555 maxTotal 70 maxDead 20 maxAlive 50 far 34 frozen 0 worst <wall-time> us pending 0",
+    "[T46-stat] map 4 kills 569 maxTotal 68 maxDead 20 maxAlive 48 far 11 frozen 0 worst <wall-time> us pending 0"
+  ],
+  "cpu_wall_outlier_us": 27065,
+  "timing_limit_us": 25000,
+  "assertion_unchanged": true
+}
