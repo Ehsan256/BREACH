@@ -8,6 +8,7 @@ bool huntPropValid(int map,int kind);
 const char* huntPropName(int kind);
 float huntPropHeight(int kind);
 AABB huntPropBounds(int kind,const Vec3& pos,float yaw);
+const MeshBuilder& huntPropGeometry(int kind); // CPU geometry shared by fixtures, players and validation.
 bool huntPlayerDisguised(const HuntState& state,int id);
 Mesh& huntFixtureMesh(int kind);
 void huntDrawGeneratorLight(Shader& shader,const Mat4& pose,bool powered);

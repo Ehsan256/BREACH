@@ -6,6 +6,7 @@
 namespace {
 float durability(int kind){switch(kind){case HD_DOOR:return 140;case HD_GLASS:return 25;case HD_POWDER:return 40;case HD_LAMP:return 20;case HD_ALARM:return 35;case HD_GENERATOR:return 100;default:return 50;}}
 bool electronic(int kind){return kind==HD_LAMP||kind==HD_ALARM||kind==HD_GENERATOR;}
+bool interactive(int kind){return kind==HD_SUPPLY||kind==HD_MEDICAL||kind==HD_DOOR||kind==HD_GENERATOR||kind==HD_ALARM;}
 Vec3 midpoint(const HuntFixture& f){return f.pos+Vec3(0,f.size.y*.5f,0);}
 bool sane(Vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z)&&length2(p)<1e8f;}
 bool power(const std::vector<HuntFixture>& fixtures,const HuntWorld& world,int group,float time){
@@ -60,7 +61,8 @@ bool Game::huntWorldUse(int id,int index,int request){
     if(!huntOn()||(net.active()&&!net.isHost())||!hunt.live(id)||hunt.phase==HUNT_FINISHED||request<=0||request>10000000||request<=huntWorld.requests[id])return false;
     const auto& fs=huntFixtures(mapIndex);if(index<0||index>=(int)fs.size()||index>=(int)huntWorld.items.size())return false;
     const auto* actor=hunt.find(id);if(!actor|| (hunt.hunter(id)&&hunt.phase==HUNT_PREPARATION))return false;
-    const auto& f=fs[index];auto& item=huntWorld.items[index];const Vec3 eye=actor->pos+Vec3(0,1.5f,0),target=midpoint(f),delta=target-eye;float cover=0;Vec3 n;
+    const auto& f=fs[index];if(!interactive(f.kind))return false;
+    auto& item=huntWorld.items[index];const Vec3 eye=actor->pos+Vec3(0,1.5f,0),target=midpoint(f),delta=target-eye;float cover=0;Vec3 n;
     if(item.broken||item.used||length(actor->pos-f.pos)>2.7f||std::fabs(actor->pos.y-f.pos.y)>1.3f||
         (length(delta)>.3f&&rayWorld(eye,normalize(delta),length(delta)-.25f,cover,n)))return false;
     if(electronic(f.kind)&&(item.disabledUntil>hunt.clock||!power(fs,huntWorld,f.group,hunt.clock)&&f.kind!=HD_GENERATOR))return false;
@@ -81,7 +83,7 @@ bool Game::huntWorldUseNearby(){
     if(!huntOn()||!hunt.live(gunshipLocalId()))return false;
     const auto& fs=huntFixtures(mapIndex);int candidate=-1;float nearest=2.65f;
     for(size_t i=0;i<fs.size()&&i<huntWorld.items.size();i++){
-        const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||f.kind==HD_GLASS||f.kind==HD_LAMP||f.kind==HD_POWDER)continue;
+        const auto& f=fs[i];const auto& s=huntWorld.items[i];if(s.used||s.broken||!interactive(f.kind))continue;
         const Vec3 offset=midpoint(f)-cameraPos();float d=length(player.pos-f.pos);
         if(d<nearest&&dot(normalize(offset),cameraForward(false))>.4f){nearest=d;candidate=(int)i;}
     }
@@ -163,7 +165,7 @@ bool huntWorldDecode(HuntWorld& world,std::vector<HuntTrap>& traps,int expectedE
         if(std::find(world.incomingPresent.begin(),world.incomingPresent.end(),false)==world.incomingPresent.end()){traps=world.incomingTraps;world.trapSeen=sequence;}
         return true;
     }
-    if(tag!="HW"||sequence<=world.seen||count!=(int)world.items.size()||count>16)return false;
+    if(tag!="HW"||sequence<=world.seen||count!=(int)world.items.size()||count>32)return false;
     std::vector<HuntWorldItem> incoming(count);
     for(auto& s:incoming){int flags,health,disabled;if(!(in>>s.seq>>flags>>health>>disabled)||s.seq<0||s.seq>1000000||flags<0||flags>15||health<0||health>200||disabled<0||disabled>7200000)return false;s.used=(flags&1)!=0;s.open=(flags&2)!=0;s.broken=(flags&4)!=0;s.on=(flags&8)!=0;s.health=(float)health;s.disabledUntil=disabled*.001f;}
     if(in>>extra)return false;

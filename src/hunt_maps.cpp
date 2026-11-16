@@ -1,11 +1,28 @@
 #include "hunt_maps.h"
+#include "hunt_props.h"
 #include "mapdef.h"
 #include <cmath>
 
 namespace {
 HuntFixture fixture(int kind,Vec3 p,Vec3 size,int group,const char* label){HuntFixture f;f.kind=kind;f.pos=p;f.size=size;f.group=group;f.label=label;return f;}
+std::vector<HuntFixture> dressed(std::initializer_list<HuntFixture> devices,std::initializer_list<Vec3> positions){
+    std::vector<HuntFixture> result(devices);
+    // Matching scenery uses the exact disguise meshes. Keep the original
+    // interactive fixture indices stable; props add no supplies or abilities.
+    const int kinds[]={HD_CRATE,HD_DRUM,HD_BIN,HD_JERRYCAN,HD_EXTINGUISHER,
+        HD_TOOLCHEST,HD_TOOLBOX,HD_CARTONS,HD_PALLETS,HD_CABLE_REEL,HD_TIRES,
+        HD_SANDBAGS,HD_CHAIR,HD_STOOL,HD_CABINET,HD_FILING_CABINET,HD_RADIATOR,
+        HD_VENT,HD_CEMENT_BAGS,HD_PAINT_CANS};
+    size_t i=0;for(const auto& p:positions){
+        if(i>=sizeof(kinds)/sizeof(kinds[0]))break;
+        const int kind=kinds[i];const auto shape=huntPropBounds(kind,{},0);
+        auto f=fixture(kind,p,shape.mx-shape.mn,0,huntPropName(kind));
+        f.yaw=(i%4)*PI*.5f;result.push_back(f);++i;
+    }
+    return result;
+}
 const std::vector<HuntFixture>& authored(int map){
-    static const std::vector<HuntFixture> foundry={
+    static const std::vector<HuntFixture> foundry=dressed({
         fixture(HD_SUPPLY,{-28,0,-15},{.9f,.55f,.55f},0,"WORKSHOP AMMUNITION"),
         fixture(HD_SUPPLY,{29.2f,0,-15},{.9f,.55f,.55f},0,"SERVICE AMMUNITION"),
         fixture(HD_SUPPLY,{9.2f,0,22},{.9f,.55f,.55f},0,"FURNACE AMMUNITION"),
@@ -17,8 +34,12 @@ const std::vector<HuntFixture>& authored(int map){
         fixture(HD_ALARM,{31.5f,0,8.5f},{.4f,1.35f,.3f},1,"YARD ALARM"),
         fixture(HD_DOOR,{38.5f,0,-11.25f},{2.6f,2.55f,.13f},0,"SERVICE DOOR"),
         fixture(HD_GLASS,{-32,0,-11.25f},{2.6f,2.5f,.08f},0,"WORKSHOP GLASS"),
-        fixture(HD_POWDER,{11.2f,0,-19},{.65f,.95f,.65f},0,"PRESSURIZED CYLINDER")};
-    static const std::vector<HuntFixture> village={
+        fixture(HD_POWDER,{11.2f,0,-19},{.65f,.95f,.65f},0,"PRESSURIZED CYLINDER")},
+        {{-28,0,-28},{-34,0,-26},{-28,0,14},{-28,0,21},{-12,0,18.8f},
+         {-22.7f,0,26},{-20,0,17},{-13,0,31},{28,0,-28},{34,0,-26},
+         {28,0,18},{28,0,21},{20,0,17},{22.7f,0,26},{13,0,31},
+         {-15,0,4},{15,0,4},{-41,0,18},{41,0,18},{12,0,-29}});
+    static const std::vector<HuntFixture> village=dressed({
         fixture(HD_SUPPLY,{-17.2f,0,-19},{.9f,.55f,.55f},0,"HOUSE AMMUNITION"),
         fixture(HD_SUPPLY,{16,0,23},{.9f,.55f,.55f},0,"HOUSE AMMUNITION"),
         fixture(HD_SUPPLY,{-29,0,1.2f},{.9f,.55f,.55f},0,"CHURCH AMMUNITION"),
@@ -30,8 +51,12 @@ const std::vector<HuntFixture>& authored(int map){
         fixture(HD_ALARM,{-28,0,-12},{.4f,1.35f,.3f},2,"CHURCH ALARM"),
         fixture(HD_DOOR,{16,0,-15},{2.65f,2.72f,.13f},0,"HOUSE DOOR"),
         fixture(HD_GLASS,{-16,0,15},{2.65f,2.72f,.08f},0,"HOUSE GLASS"),
-        fixture(HD_POWDER,{28,0,-26},{.65f,.95f,.65f},0,"FUEL CYLINDER")};
-    static const std::vector<HuntFixture> tower={
+        fixture(HD_POWDER,{28,0,-26},{.65f,.95f,.65f},0,"FUEL CYLINDER")},
+        {{-19,0,-18},{-24,0,-27},{24,0,-27},{-24,0,27},{19,0,-24},
+         {-19,0,24},{16.5f,0,18},{-13,0,-24},{25,0,17},{25,0,-17},
+         {-25,0,17},{-25,0,-17},{13,0,20},{-13,0,20},{19,0,18},
+         {-19,0,18},{19,0,-20},{-19,0,-20},{25,0,25},{-25,0,25}});
+    static const std::vector<HuntFixture> tower=dressed({
         fixture(HD_SUPPLY,{-17.2f,4,-22},{.9f,.55f,.55f},0,"WARD AMMUNITION"),
         fixture(HD_SUPPLY,{23.2f,4,-16},{.9f,.55f,.55f},0,"WARD AMMUNITION"),
         fixture(HD_SUPPLY,{-23.2f,4,16},{.9f,.55f,.55f},0,"WARD AMMUNITION"),
@@ -43,8 +68,12 @@ const std::vector<HuntFixture>& authored(int map){
         fixture(HD_ALARM,{0,0,18},{.4f,1.35f,.3f},3,"EVACUATION ALARM"),
         fixture(HD_DOOR,{8,0,-14},{.13f,2.28f,1.7f},0,"WARD DOOR"),
         fixture(HD_GLASS,{-8,4,14},{.08f,2.28f,1.7f},0,"WARD GLASS"),
-        fixture(HD_POWDER,{-2,0,-24},{.65f,.95f,.65f},0,"OXYGEN CYLINDER")};
-    static const std::vector<HuntFixture> bunker={
+        fixture(HD_POWDER,{-2,0,-24},{.65f,.95f,.65f},0,"OXYGEN CYLINDER")},
+        {{-.78f,0,-12},{.78f,0,-22},{-.78f,4,-16},{.78f,4,-25},{.78f,0,-16},
+         {-12,0,-.78f},{-22,0,.78f},{-16,4,-.78f},{-25,4,.78f},{-16,0,.78f},
+         {12,0,-.78f},{22,0,.78f},{16,4,-.78f},{25,4,.78f},{16,0,.78f},
+         {-.78f,0,12},{.78f,0,25},{-.78f,4,16},{.78f,4,25},{.78f,0,16}});
+    static const std::vector<HuntFixture> bunker=dressed({
         fixture(HD_SUPPLY,{-22,0,-176.8f},{.9f,.55f,.55f},0,"LAB AMMUNITION"),
         fixture(HD_SUPPLY,{22,0,-190.8f},{.9f,.55f,.55f},0,"LAB AMMUNITION"),
         fixture(HD_SUPPLY,{0,0,-147},{.9f,.55f,.55f},0,"SECURITY AMMUNITION"),
@@ -56,7 +85,11 @@ const std::vector<HuntFixture>& authored(int map){
         fixture(HD_ALARM,{5,0,-166},{.4f,1.35f,.3f},4,"CONTAINMENT ALARM"),
         fixture(HD_DOOR,{18,0,-180},{.13f,2.72f,3.4f},0,"ISOLATION DOOR"),
         fixture(HD_GLASS,{-18,0,-208},{.08f,2.72f,3.4f},0,"ISOLATION GLASS"),
-        fixture(HD_POWDER,{5,0,-155},{.65f,.95f,.65f},0,"FUEL CYLINDER")};
+        fixture(HD_POWDER,{5,0,-155},{.65f,.95f,.65f},0,"FUEL CYLINDER")},
+        {{-20,0,-176.5f},{-30,0,-177},{20,0,-182.5f},{30,0,-177},{20,0,-176.5f},
+         {-20,0,-190.5f},{-30,0,-191},{20,0,-196.5f},{30,0,-191},{20,0,-190.5f},
+         {-20,0,-204.5f},{-30,0,-205},{20,0,-210.5f},{30,0,-205},{20,0,-204.5f},
+         {-15,0,-177},{15,0,-187},{-15,0,-201},{15,0,-213},{15,0,-175}});
     static const std::vector<HuntFixture> empty;
     switch(map){case 11:return foundry;case 24:return village;case 4:return tower;case 22:return bunker;default:return empty;}
 }
@@ -96,5 +129,8 @@ bool huntMapValid(const HuntMap& m,std::string& error){
     if(m.devices.size()>64)return fail("Too many Hunt devices");
     error.clear();return true;
 }
-AABB huntFixtureBounds(const HuntFixture& f){const Vec3 c=f.pos+Vec3(0,f.size.y*.5f,0);return {c-f.size*.5f,c+f.size*.5f};}
+AABB huntFixtureBounds(const HuntFixture& f){
+    if(f.kind>=HD_CRATE&&f.kind<HD_COUNT)return huntPropBounds(f.kind,f.pos,f.yaw);
+    const Vec3 c=f.pos+Vec3(0,f.size.y*.5f,0);return {c-f.size*.5f,c+f.size*.5f};
+}
 bool huntFixtureSolid(const HuntFixture& f,bool open,bool broken){return !broken&&((f.kind==HD_DOOR&&!open)||f.kind==HD_GLASS);}
