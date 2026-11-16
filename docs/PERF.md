@@ -379,3 +379,36 @@ use tiered layer/normal sampling, three grid LODs, bounds culling and position-o
 depth streams. The contact texture adds 16/64/256/256 KiB across tiers. These are
 payload allocations, not measured resident VRAM. Temporal terrain/shadow QA,
 remaining Desert art, CSM/SSAO and the rest of the plan remain unfinished.
+
+### Cactus and oasis surface checkpoint (2026-11-16)
+
+All **47 suites / 4,368 checks pass**. The frozen runtime matches all mapped PE
+sections and verifies 680 local assets. There are [38 reviewed 1080p captures](images/graphics/cactus-water/review.md),
+65 parsed models and 310 validated attributed payloads. The full four-tier,
+five-map [report](images/graphics/cactus-water/report.md) includes every GPU pass,
+draw/triangle count, CPU update/submit, map-build time and upload accounting.
+
+| Desert tier | FPS | GPU ms | World ms | p95 wall ms | p99 wall ms |
+|---|---:|---:|---:|---:|---:|
+| LOW | 112 | 6.02 | 2.70 | 9.87 | 10.22 |
+| MEDIUM | 65 | 12.14 | 5.63 | 21.90 | 24.93 |
+| HIGH | 53 | 15.52 | 8.02 | 20.77 | 21.55 |
+| ULTRA | 49 | 17.41 | 8.96 | 23.49 | 24.33 |
+
+MEDIUM spans **65-82 FPS**. The Desert average meets 60 FPS; p95/p99 remain
+above 16.7 ms. The full-sweep step adds 0.65 ms GPU / 0.29 ms world at MEDIUM,
+while HIGH measures 2.72 ms faster than the previous noisy full-sweep sample.
+Do not attribute the latter to the new art. A same-development-binary
+[native/enabled comparison](images/graphics/cactus-water/ab-enabled/report.md)
+isolates **11.49 -> 11.83 ms GPU** on MEDIUM (world 5.31 -> 5.47) and
+**15.27 -> 15.40 ms GPU** on HIGH (world 7.92 -> 7.98). The PE receipt links
+that development binary to the stripped frozen review copy.
+
+Six cacti use existing cell/LOD/instance batching; the selected seed loads two
+of three variants. Opaque skin adds 2.67 MiB at 1K including mips (one quarter
+at LOW). Water is one 80-triangle disk plus its depth prepass, using analytic
+normal derivatives and the existing sky probe. Its dry-soil bed uses the shared
+material loader/budget. It adds no full-screen scene-colour copy or post pass.
+Driver resident VRAM remains unavailable. HIGH still has little room for new
+full-screen work; CSM/AO and CPU submission optimization come next. Continuous
+temporal QA, more species/props, remaining graphics and all 50 additions are open.

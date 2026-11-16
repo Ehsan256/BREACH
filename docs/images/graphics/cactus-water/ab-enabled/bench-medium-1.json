@@ -1,0 +1,42 @@
+﻿{
+    "Tier":  "Medium",
+    "Run":  1,
+    "StartedUtc":  "2026-11-16T03:34:10.8588643Z",
+    "ConcurrentBreachPids":  [
+
+                             ],
+    "Resolution":  "1920x1080",
+    "Arguments":  "--bench 2 --weapon 0 --operator 0 --quality 1 --scale 0.85 --mute",
+    "Environment":  "MW4_RES=1920x1080;MW4_NOVSYNC=1",
+    "EngineSHA256":  "8A3337132135EB52A226E8ED6961DD384C5659CB87919C1C06B7BC1EFD982F45",
+    "ConfigSHA256":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "Assets":  {
+                   "shaders/scene.frag.glsl":  "07D41CB810719DDF7D2848AB0BF9920745A0CF4688821321053027492C3B7D81",
+                   "shaders/sky.frag.glsl":  "A043903C129465D743C1BFC9DF35CAEFB4AE71B20548B5AD08E8D399DD4088BF",
+                   "shaders/terrain.vert.glsl":  "F59122CB1CF9B0F1071C271E19E12DCC47C84DFFF3D585C0AC77AD6635636D2D",
+                   "shaders/terrain.frag.glsl":  "CD06AF33D6EAC3D597C98325D49C470AD313E3EE737063566D1EB51FBFF90CBE",
+                   "shaders/surface_sampling.glsl":  "F5E51ED391AB3FEA32E49AF0C4D26771960004D15287E4FE72C8ABC01A130005",
+                   "shaders/rock.frag.glsl":  "77A98FDA54A5F5843B51BAF9AA549D0F0C2702AB844A721D27A0A7F9D055323D",
+                   "shaders/local_lights.glsl":  "A1A568B06BEBA15BD2C8813AD8F151FC1CF4CE43FB79D0979EB1C339D3707FBD",
+                   "shaders/water.vert.glsl":  "41D588ACE9F35944E15B589819F354DEA0A9FEABCD5B8EFC10D17D577B63AD62",
+                   "shaders/water.frag.glsl":  "25C8BFB3F40F737EF942433FE6881780897045C6A611C0509520E7CCDF8FFB85",
+                   "shaders/weather_dust.vert.glsl":  "E58AF50E0D5AC41B29834B30C7CA7F2500AE4494D720D3537B094CF2AF171DBB",
+                   "shaders/weather_dust.frag.glsl":  "D91763819B7217B81BE74248494A66133A25230F220E1AED5A213286AE564B59",
+                   "shaders/pbr.glsl":  "6396C96D3B294665E85A1D350305328C4198E1DDCECF0DAFB41D40A973191E55",
+                   "shaders/shadow.glsl":  "absent/embedded",
+                   "shaders/ibl.glsl":  "E4DB2BE5E874CDEA39DB10EDB05F0771AB59E6F297E214192DB521EAB30294C8",
+                   "shaders/fog.glsl":  "absent/embedded",
+                   "shaders/foliage.vert.glsl":  "2E9EF2403AD91E0DF3F3493489798E707E94F3EA7CE56DB86DA18D913D075DE9",
+                   "shaders/foliage.frag.glsl":  "AD129EE532974D071226710D5DBA6A2C73DC41112C72AC9383E4A03AC87174C0",
+                   "shaders/foliage_shadow.frag.glsl":  "3169EFBB5F85330032CDFBD0464544BF22862AD4AB749EBCB3161F305477CC77",
+                   "shaders/foliage_alpha.glsl":  "695F070B39F9CA89DF097D5D1029305970E7C3D550EFD1C1E12AF39426FBB80A",
+                   "shaders/foliage_brdf.glsl":  "0BBB26E7D6D738232C979E64B909BCB4E8B03DCDD298FC8C0344288D264BE7D4",
+                   "shaders/foliage_shadow_filter.glsl":  "8D4CB98D3895D8603C417539BFC0D24E6FC8346CB1EE27A78CBFDE682791BF79",
+                   "pbr/sources.json":  "0E0194DFD07F6EBEE4EB526C5679C22F03237CA0EF2B3E0E2D49D950C695C7DF",
+                   "foliage/sources.json":  "19D109CD2734E81B3D205D6593EAEE4118300B8CE39231264F396CB8CB39DFA8",
+                   "models/manifest.json":  "83B33814E3BF92E04741F3C87DD19151AA1095A551B158F9F1AFED681CFCF7D8"
+               },
+    "Results":  [
+                    "bench: map=2 DESERT OUTPOST   q=1 scale=0.85 1920x1080 avg 14.97 ms (67 fps) p95 18.12 p99 18.68 worst 18.90 | draws 778 tris 1467K | gpu 11.83 ms [shadow 0.85 world 5.47 enemy 1.00 sky 0.35 fx 0.01 vm 0.50 post 3.63] | cpu update 0.103 submit 2.500 ms"
+                ]
+}

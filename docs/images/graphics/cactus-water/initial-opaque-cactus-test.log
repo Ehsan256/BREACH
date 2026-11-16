@@ -1,0 +1,62 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 3 MB, peak commit 3 MB
+[graphicstest] PASS all shipped compressed material maps have validated complete 1K mip chains
+[graphicstest] PASS truncated final mip is rejected before upload
+[graphicstest] PASS oversized DDS dimensions are rejected
+[graphicstest] PASS cubemap DDS cannot be mistaken for a 2D material
+[graphicstest] PASS unexpected trailing surface data is rejected
+[graphicstest] PASS impossible mip count is rejected
+[graphicstest] PASS every truncated header length is rejected safely
+[graphicstest] PASS UV tangent is orthogonal and right handed
+[graphicstest] PASS mirrored UV island preserves bitangent handedness
+[graphicstest] PASS degenerate UVs choose the derivative fallback without NaNs
+[graphicstest] PASS all visual materials retain a valid original physical surface
+[graphicstest] PASS visual palette changes geometry buckets while preserving collider bounds and ramp materials
+[graphicstest] PASS explicit scanned brick retains concrete ballistic and footstep classification
+[graphicstest] PASS runtime PBR shader includes resolve completely (run without shader A/B overrides)
+[graphicstest] done: 14 passed, 0 failed
+[graphicstest] PASS all imported plant variants decode independently of the runtime Vertex layout
+[graphicstest] PASS every plant has three valid LOD ranges with non-increasing triangle counts
+[graphicstest] FAIL foliage atlas parts retain cutout and two-sided flags even when source glTF JPEG omitted alphaMode
+[graphicstest] PASS truncated model headers, vertices and final indices fail without partial publication
+[graphicstest] PASS malicious model vertex count fails before allocation
+[graphicstest] PASS out-of-range model indices are rejected
+[graphicstest] PASS non-finite declared model bounds are rejected
+[graphicstest] PASS unexpected model trailing bytes are rejected
+[vegetationtest] PASS cell bounds retain intersecting cells and reject both clipped sides
+[vegetationtest] PASS color and shadow variants resolve the shared alpha/LOD coverage source
+[vegetationtest] PASS bush clump, palm, dry shrub, rock and cactus queue independently of decorative grass and restore the mesh target
+[vegetationtest] PASS visual replacement preserves every original bullet triangle and subsequent map RNG state
+[vegetationtest] PASS placed model changes preserve walker bounds, flags and physical materials
+chunks: material triangles=12 extent=1.0x1.0
+bake: ao 0 ms (verts 24 -> 36), chunks 1 in 0 ms
+[vegetationtest] PASS finish publishes the retained geometry to ballistics with identical sampled hits and normals
+[vegetationtest] PASS retained nature triangles are removed before visible AO/chunk baking
+[vegetationtest] PASS map switch clears placements and restores native geometry routing
+[vegetationtest] done: 8 passed, 0 failed
+[graphicstest] PASS cloud density is periodic across positive/negative tile boundaries without consuming map RNG
+[graphicstest] PASS baked R8 sky field is deterministic with usable cloud coverage and density range
+[graphicstest] PASS invalid sky allocation sizes and nonfinite coordinates fail safely
+[shipment] PvpRules check ok (id 7)
+[graphicstest] PASS shared wind travel integrates gust velocity without time-growing drift errors
+[graphicstest] PASS world dust is deterministic, spatially bounded and more detailed at higher quality
+[graphicstest] PASS LOW, zero density and invalid dust time publish no particles
+[graphicstest] PASS constant HDR environment conserves Lambert irradiance across SH directions
+[graphicstest] PASS all six OpenGL cubemap face orientations survive direction and bilinear lookup round trips
+[graphicstest] PASS GGX importance-filtered mips preserve constant radiance at every roughness
+[graphicstest] PASS invalid environment allocations and zero directions fail safely
+[graphicstest] PASS generated terrain is deterministic, finite and exactly flat across the original compound
+[graphicstest] PASS terrain height queries follow the mesh triangles instead of bilinear saddles
+[graphicstest] PASS three-LOD terrain grids share sampled vertices, face upward and include crack-covering skirts
+[graphicstest] PASS four terrain layer weights stay normalized and ground cover excludes the pond
+[graphicstest] PASS terrain contact occlusion darkens nearby ground, preserves clear sky and stays bounded under overlapping props
+[graphicstest] PASS heightfield DDA rays match vertical/oblique triangle surfaces while flat compound visibility remains unobstructed
+[graphicstest] PASS terrain ground lookup leaves other maps and the compound floor unchanged
+[graphicstest] PASS compound world rays retain the native one-sided ground plane and exact offset
+[graphicstest] PASS terrain support covers the walker radius without changing flat compound movement
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+[graphicstest] PASS navigation samples elevated terrain floors and routes with their real heights
+[graphicstest] PASS invalid terrain allocations and nonfinite height coordinates fail safely
+[graphicstest] PASS compressed material arrays preserve per-mip layer order when dropping the top mip
+[graphicstest] PASS array upload rejects mismatched dimensions/formats and truncated layers before GL allocation
+[graphicstest] PASS material array layer counts and mip requests stay bounded
+[mem] exit: working set 11 MB, peak working set 13 MB, commit 6 MB, peak commit 8 MB

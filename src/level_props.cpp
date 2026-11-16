@@ -455,6 +455,8 @@ void LevelKit::palm(Vec3 base, float h, float lean, float yaw) {
 }
 
 void LevelKit::cactus(Vec3 base, float h) {
+    NatureMeshScope visual(*this,vegetationUseCacti());
+    if(visual.replaced)vegetationAddCactus(base,h);
     Vec3 g(0.2f, 0.36f, 0.17f);
     float r = 0.2f;
     lathe(MAT_GROUND, Mat4::translation(base), {LP(0, 0, true), LP(r * 0.95f, 0, true, 0.7f), LP(r, 0.1f), LP(r * 1.04f, h * 0.5f), LP(r, h * 0.85f), LP(r * 0.75f, h * 0.96f), LP(r * 0.3f, h * 1.01f), LP(0, h * 1.02f, true)}, 12, g, 1.2f);

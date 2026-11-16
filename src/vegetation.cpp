@@ -31,7 +31,9 @@ const Definition definitions[]={
     {"fractured_rock_03","pbr:rock",VEG_ROCK},{"fractured_rock_04","pbr:rock",VEG_ROCK},
     {"fractured_rock_05","pbr:rock",VEG_ROCK},{"fractured_rock_06","pbr:rock",VEG_ROCK},
     {"fractured_rock_07","pbr:rock",VEG_ROCK},{"fractured_rock_08","pbr:rock",VEG_ROCK},
-    {"plateau_cliff_01","pbr:sandstone",VEG_CLIFF}
+    {"plateau_cliff_01","pbr:sandstone",VEG_CLIFF},
+    {"column_cactus_01","cactus_001",VEG_CACTUS},{"column_cactus_02","cactus_001",VEG_CACTUS},
+    {"column_cactus_03","cactus_001",VEG_CACTUS}
 };
 struct Placement {int model=0;Vec3 base,size,tint;float yaw=0,lean=0;unsigned seed=0;};
 struct Cell {Vec3 low={1e9f,1e9f,1e9f},high={-1e9f,-1e9f,-1e9f};std::vector<size_t> placements;};
@@ -132,13 +134,14 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             bool palm=definitions[p.model].kind==VEG_PALM;
             float scale=palm?p.size.y/8.f:std::min(p.size.x/std::max(span.x,.01f),std::min(p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f)));
             InstanceData instance;instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(Vec3(scale));
-            if(rock(p.model)) {
+            bool cactus=definitions[p.model].kind==VEG_CACTUS;
+            if(rock(p.model)||cactus) {
                 Vec3 pivot=models[p.model].low+span*.5f;
-                if(definitions[p.model].kind==VEG_CLIFF)pivot.y=models[p.model].low.y;
+                if(definitions[p.model].kind==VEG_CLIFF||cactus)pivot.y=models[p.model].low.y;
                 Vec3 stretch(p.size.x/std::max(span.x,.01f),p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f));
                 instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(stretch)*Mat4::translation(pivot*-1);
             }
-            instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,rock(p.model)?0.f:grass(p.model)?1.3f:.8f,p.lean};
+            instance.tintSeed=Vec4(p.tint,hashf(p.seed));instance.params={1,0,(rock(p.model)||cactus)?0.f:grass(p.model)?1.3f:.8f,p.lean};
             if(!shadow&&distance>maximum-5)instance.params.x=clampf((maximum-distance)/5,0,1);
             float first=18*lodScale,second=40*lodScale;
             int lod=distance<first?0:distance<second?1:2;if(quality==0)lod=std::max(lod,1);
@@ -174,6 +177,7 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             shader.set1i("uCutout",part.flags&1?1:0);
             if(!shadow) {
                 shader.set3f("uBaseColorFactor",part.baseFactor);
+                shader.set1f("uRoughnessFloor",definitions[id].kind==VEG_CACTUS?.28f:.55f);
                 shader.set1f("uRepeatMeters",materialDesc(definitions[id].kind==VEG_CLIFF?MAT_SANDSTONE:MAT_ROCK).repeatMeters);
                 if(rock(id)) {
                     auto& dust=atlases.at("pbr:desert_sand");
@@ -214,7 +218,18 @@ void vegetationBeginMap(bool desert) {
 }
 bool vegetationUseInstances(){return active;}
 bool vegetationUseRocks(){static const bool disabled=getenv("MW4_NOROCKS")!=nullptr;return active&&!disabled;}
+bool vegetationUseCacti(){static const bool disabled=getenv("MW4_NOCACTI")!=nullptr;return active&&!disabled;}
 size_t vegetationCount(){return placements.size();}
+
+void vegetationAddCactus(const Vec3& base,float height) {
+    if(!vegetationUseCacti())return;
+    unsigned seed=hashU(unsigned(int(std::lround(base.x*100)))*0x8da6b343u^unsigned(int(std::lround(base.z*100)))*0xd8163841u);
+    int candidates[8],count=0;
+    for(int i=0;i<int(sizeof(definitions)/sizeof(definitions[0]));i++)if(definitions[i].kind==VEG_CACTUS)candidates[count++]=i;
+    if(!count)return;
+    Placement p;p.model=candidates[seed%count];p.base=base;p.size={1.7f,height,.44f};p.seed=seed;
+    p.tint=Vec3(.94f+.10f*hashf(seed+73));placements.push_back(p);dirty=true;
+}
 
 void vegetationAddRock(const Vec3& pivot,const Vec3& fullSize,float yaw,const Vec3& tint,unsigned seed,bool cliff) {
     if(!vegetationUseRocks())return;

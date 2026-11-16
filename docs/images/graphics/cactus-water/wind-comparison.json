@@ -1,0 +1,25 @@
+{
+  "method": "fixed camera, frames 30 and 120; ROI x420..1249 y540..759; post grain enabled; distinct processes, not continuous temporal proof",
+  "samples": [
+    {
+      "comparison": "active 30 vs 120",
+      "mean_absolute_rgb": 4.8401570320129395,
+      "fraction_pixels_delta_over_8": 0.33376779846659366
+    },
+    {
+      "comparison": "frozen 30 vs 120",
+      "mean_absolute_rgb": 0.5592132210731506,
+      "fraction_pixels_delta_over_8": 0.00011500547645125958
+    },
+    {
+      "comparison": "active vs frozen 30",
+      "mean_absolute_rgb": 2.4457685947418213,
+      "fraction_pixels_delta_over_8": 0.13562431544359255
+    },
+    {
+      "comparison": "active vs frozen 120",
+      "mean_absolute_rgb": 6.096712112426758,
+      "fraction_pixels_delta_over_8": 0.45146221248630886
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+{
+  "screenshots": 38,
+  "records": [
+    {
+      "file": "ambient-fallback/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "34c99ca312816f58c2b6bf59cd4ff9f630e59925fa01e150d7723adb329781a3",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-spawnview-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a77687bac27f400060d041550d85d95b256b55077a328e6433781bbd1e92bebf",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-spawnview-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "ed44802b9693d81a014d7b08afd55ddbf2a2385dd4be8aa81616719babc6bebf",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-oasis-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "ba79d75bc556fa8e9ba814a57ee0c4aa267a883b01e051829427ed38872756c1",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-oasis-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "ff8820bfb76c4b2c30a63a8ce468f7e8dfbe36ff910e5f051a22d8ef9686e5a2",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-rocks-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fea7cee83c14d2adf1fcd871f693b1015cd3efe6d68f2c9ae2ba618159664441",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-rocks-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6ff9135add5badebec104f9d87cc1d1dc70b9ab4aaac14e86f3a26d3b06c3380",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-market-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "0a207bd215006ca8a237942f14fcf9cbc3e2318b481bedd023e6beb24d57a8e6",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-market-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "1f91fdc71e075c4830b4009407f57d9e6cba769f32052ea928872e07d8a93ee4",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-tents-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b9c7dda2db526042cba0d360f2d5505f01ce8f73cb8e65467bec00a718979278",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-tents-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5b47777346ea08e368ef08eaf233d75537061ee6e72f48131fe815f59e364b66",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-fort-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "04e5678e8692f6c71438c4f653ebfc3a4b5d4d83232f0a7cdcf7ae658aec9e4f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-fort-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "bb42b2ad2b6c0bd64419713c7195d88ec338c8691fc0b0ca5fd2ecde0d6a0d2b",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-overview-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a12756d2037b0f082c1c56c056666a43a08bcf8a2a6b0100f5e99705b61fd8ea",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-overview-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "cc3795f7d7d02794a743229a228ac7cf48773ac4dfa996578839ed7f73df9d96",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-enemy-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "96251bcccd8eb92d2077d59e70c0cba14f9865140dce7872fc1f7853ed7a5333",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-enemy-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d52321f412e3891918fb3b44ca1da5006493ed740c5ce8d0180a4c5e8d5d1f52",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-explosion-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "54d08199c624a731102dea04887cf002b0e39275fce57f58a0cd958537cb35f6",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-explosion-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "7057cd7a3b5f45092b36e129de4974671944c80e7ee89a36559394f720d21f3a",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-cactus-close-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "82f7887fded09525ca7e75c17fdfc9acf3ae9bf6794ecaf2f3a4b1373bd4042f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-cactus-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5eeb39a052e3cc08741ae596572a4971ba890f3de1ac25a09b1b1a64751e145f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-cactus-close-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "4267a617e6eb30f863fd279bb3c81fd7f75ac4c9ea657c3f6fa8cbeb38ad742f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-cactus-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a671d6a067e0aa3dc2d553a5df845c12370ed4438a1b0316c36a7f29c2eb0fa4",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-water-close-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fc18afbecea7e3dce3a50193716222b3f07a3372987fe59fe0edf22a3758d73a",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6c225fd8f603d3476f5cde720129597804d7e0e115848291c720a2ed1f00a0a5",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-water-close-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "0d0e357e18f9a963499ce00170415748ec69a002c10b7aa7637935b3939511aa",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "gfx-d2-water-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "46959f82a90dc2840b03c510b40c313416407eb833af63b9ae51c0769e149b2a",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "draw-fallback/gfx-d2-cactus-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5eeb39a052e3cc08741ae596572a4971ba890f3de1ac25a09b1b1a64751e145f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "image-fallback/gfx-d2-cactus-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "56a259470088bbd9cc17b79f9541532dc7028deb11a30f0125e88dfaa76ad07f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "image-fallback/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "614fd3e6615bb7e52c83dc1fb4d15d4202f7c3bf136462d54ff87e820242555e",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "native-control/gfx-d2-cactus-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "136e6b2743b9ea60574a0efd1d7b344cc57082c6d61d8595fc661d53a2ef322f",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "native-control/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "7bbfa8d16269bdac8eb87e581441779938192ee6ab5f5c3a2d221ae21dd54736",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "native-control/gfx-d2-plants-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "13339b4bf0c93a0d6db4222cdc4d70f2d54e15a3ad4e292c8ee40e51cf98050c",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "shader-fallback/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "7bbfa8d16269bdac8eb87e581441779938192ee6ab5f5c3a2d221ae21dd54736",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "surface-detail/gfx-d2-plants-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "36f06db18f4758a1fcbc57aaa0d85e5518aee26cd7e1b8186eb7d57956f6606d",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "wind/active-120/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "974c67031c05fc54ba9aad4e6927f23b17b978f6d57dca38293c36e7bde4c9e2",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "wind/frozen-120/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c89f2e00f02c3ba04031a6d1f1fa9bee27f78f86b2077740c485f9b28ddb0080",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    },
+    {
+      "file": "wind/frozen-30/gfx-d2-water-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d36e4a61c60a7fd849dd090c28fed387b02af341e1544782d5c1508dcc34b920",
+      "engine_sha256": "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF"
+    }
+  ],
+  "errors": []
+}

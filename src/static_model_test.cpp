@@ -14,7 +14,7 @@ int runStaticModelTests() {
     const auto slash=reference.find_last_of("\\/");
     const auto root=slash==std::string::npos?std::string():reference.substr(0,slash+1);
     WIN32_FIND_DATAA entry{};HANDLE search=root.empty()?INVALID_HANDLE_VALUE:FindFirstFileA((root+"*.bmesh").c_str(),&entry);
-    int count=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true,cutouts=true;
+    int count=0,cactusParts=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true,cutouts=true,opaqueCacti=true;
     if(search!=INVALID_HANDLE_VALUE) {
         do {
             if(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
@@ -26,7 +26,13 @@ int runStaticModelTests() {
             size_t previous=static_cast<size_t>(-1);
             for(const auto& lod:model.lods) {
                 size_t triangles=0;for(const auto& part:lod.parts)triangles+=part.indices.size()/3;
-                for(const auto& part:lod.parts)if(part.name!="palm_bark")cutouts&=(part.flags&3)==3;
+                for(const auto& part:lod.parts) {
+                    bool cactus=part.name=="cactus_skin"||part.name=="cactus_spines";
+                    if(cactus) {
+                        cactusParts++;opaqueCacti&=part.flags==0;
+                        for(const auto& vertex:part.vertices)opaqueCacti&=vertex.color.x==0&&vertex.color.y==0;
+                    } else if(part.name!="palm_bark")cutouts&=(part.flags&3)==3;
+                }
                 ordered&=triangles>0&&triangles<=previous;previous=triangles;
             }
         } while(FindNextFileA(search,&entry));
@@ -35,6 +41,7 @@ int runStaticModelTests() {
     check(valid&&count>=51,"all imported plant variants decode independently of the runtime Vertex layout");
     check(count>0&&ordered,"every plant has three valid LOD ranges with non-increasing triangle counts");
     check(count>0&&cutouts,"foliage atlas parts retain cutout and two-sided flags even when source glTF JPEG omitted alphaMode");
+    check(cactusParts>=12&&opaqueCacti,"cactus skin and near-range spine parts remain opaque one-sided geometry with zero wind weights at every LOD");
     std::ifstream file(reference,std::ios::binary);
     std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
     if(bytes.size()>124) {

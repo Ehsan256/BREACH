@@ -9,7 +9,7 @@ uniform sampler2DShadow uShadowMap;
 uniform int uCutout,uNormalRG,uTonemap,uThermal;
 uniform vec3 uViewPos,uLightDir,uLightColor,uAmbient,uFogColor;
 uniform vec3 uBaseColorFactor;
-uniform float uFogDensity,uNormalDist;
+uniform float uFogDensity,uNormalDist,uRoughnessFloor;
 uniform int uShadowOn,uShadowTaps;
 uniform float uShadowTexel,uShadowSpan,uShadowFit;
 uniform vec2 uShadowLod;
@@ -44,7 +44,7 @@ void main() {
         if(uTonemap==1)cold=pow(foliageTonemap(cold*1.15),vec3(.4545));
         frag=vec4(cold,1.0);return;
     }
-    float rough=clamp(orm.g,.55,1.0);
+    float rough=clamp(orm.g,uRoughnessFloor,1.0);
     vec3 lightFacing=dot(geometric,uLightDir)>=0.0?geometric:-geometric;
     float shadow=shadowCalc(vWorld,lightFacing,distanceToCamera);
     vec3 color=base*uAmbient*mix(.55,1.10,N.y*.5+.5)*orm.r;
