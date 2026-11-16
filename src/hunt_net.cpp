@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include <algorithm>
 #include <cmath>
 #include <sstream>
@@ -22,6 +23,8 @@ void Game::huntBindNet(){
 }
 bool Game::huntWeaponAllowed(int id,int weapon)const{
     if(!huntOn())return true;
+    // This also validates the equipment descriptor carried by movement P
+    // packets. A disguised player keeps that inventory, but cannot fire it.
     const auto* p=hunt.find(id);if(!p||p->status>HUNT_DOWNED||!p->admitted)return false;
     const auto kit=huntKit(hunt.hunter(id),p->klass);return weapon==kit.primary||weapon==kit.secondary;
 }
@@ -38,10 +41,17 @@ void Game::huntWeaponReset(int id){
 void Game::huntAuthorityTeleport(int id,const Vec3& position){
     auto& s=huntNet.shooters[id];s.accepted=position;s.positioned=true;s.lastMove=gameTime;s.moveBudget=.15f;s.airSince=-1;
     if(const auto* p=pvpm.find(id))s.life=p->life;
+    // Teleports and revives are discontinuities. Rendering an old interpolation
+    // queue after the authoritative body moved leaves a shootable ghost behind.
+    if(auto* peer=net.findById(id)){
+        peer->motion=NetMotion();peer->motion.pos=position;
+        peer->x=peer->rx=position.x;peer->y=peer->ry=position.y;peer->z=peer->rz=position.z;
+    }
 }
 bool Game::huntConsumeGrenade(int id,int type){
     if(!huntOn())return true;
-    if(type<0||type>2||!huntCanAct(id))return false;
+    const auto* actor=hunt.find(id);
+    if(type<0||type>2||!huntCanAct(id)||!actor||actor->prop>=0||hunt.clock<actor->propChangedAt+.3f)return false;
     auto it=huntNet.shooters.find(id);if(it==huntNet.shooters.end()||it->second.grenades[type]<=0)return false;
     hunt.find(id)->classLocked=true;--it->second.grenades[type];huntEvidence(id,HUNT_NOISE_DEVICE,hunt.find(id)->pos);return true;
 }
@@ -70,6 +80,7 @@ void Game::huntSendAmmo(int id){
 bool Game::huntMoveAccept(int id,Vec3& proposed,float& yaw,float& pitch,int& flags){
     if(!huntOn())return true;
     auto* p=hunt.find(id);auto* v=pvpm.find(id);if(!p||!v||!sane(proposed)||!std::isfinite(yaw+pitch))return false;
+    if(p->prop>=0)flags&=~WP_CROUCH;
     auto& s=huntNet.shooters[id];
     if(!s.positioned||s.life!=v->life)huntAuthorityTeleport(id,v->pos);
     const float elapsed=clampf(gameTime-s.lastMove,0,.25f);s.lastMove=gameTime;
@@ -84,14 +95,15 @@ bool Game::huntMoveAccept(int id,Vec3& proposed,float& yaw,float& pitch,int& fla
         const auto* map=huntMapFor(mapIndex);
         valid=valid&&map&&proposed.x>=map->prisonMin.x&&proposed.x<=map->prisonMax.x&&proposed.z>=map->prisonMin.z&&proposed.z<=map->prisonMax.z&&std::fabs(proposed.y-map->prison.pos.y)<.1f;
     }
+    const float radius=p->prop>=0?.53f:.36f;
     const float hull=(flags&WP_CROUCH)?1.25f:1.8f;
     if(valid){
         Vec3 swept=accepted;
         const int steps=std::max(1,(int)std::ceil(planar/.15f));
-        for(int i=0;i<steps;++i){moveCircle(swept,.36f,{delta.x/steps,0,delta.z/steps},hull,STEP_HEIGHT);swept.y=groundHeightAt(swept.x,swept.z,.36f,swept.y,STEP_HEIGHT);}
+        for(int i=0;i<steps;++i){moveCircle(swept,radius,{delta.x/steps,0,delta.z/steps},hull,STEP_HEIGHT);swept.y=groundHeightAt(swept.x,swept.z,radius,swept.y,STEP_HEIGHT);}
         valid=length(Vec3(swept.x-proposed.x,0,swept.z-proposed.z))<.07f;
-        float floor=groundHeightAt(proposed.x,proposed.z,.36f,accepted.y,STEP_HEIGHT);
-        float ceiling=ceilingHeightAt(proposed.x,proposed.z,.36f,std::max(proposed.y,floor)+.05f);
+        float floor=groundHeightAt(proposed.x,proposed.z,radius,accepted.y,STEP_HEIGHT);
+        float ceiling=ceilingHeightAt(proposed.x,proposed.z,radius,std::max(proposed.y,floor)+.05f);
         if(proposed.y>floor+.12f){
             if(s.airSince<0){s.airSince=gameTime;s.airBase=accepted.y;}
             valid=valid&&proposed.y<=std::max(s.airBase,floor)+1.4f&&gameTime-s.airSince<2.2f;
@@ -100,9 +112,11 @@ bool Game::huntMoveAccept(int id,Vec3& proposed,float& yaw,float& pitch,int& fla
         if(p->status==HUNT_DOWNED){flags=WP_CROUCH;valid=valid&&std::fabs(proposed.y-floor)<.2f;}
     }
     if(!valid){
+        if(getenv("MW4_HUNT_NET_TRACE"))logLine("[huntmove] reject id=%d local=%d clock=%.3f elapsed=%.3f from=(%.3f,%.3f,%.3f) proposed=(%.3f,%.3f,%.3f) planar=%.3f budget=%.3f speed=%.3f flags=%d life=%d",
+            id,id==pvpLocalId(),gameTime,elapsed,accepted.x,accepted.y,accepted.z,proposed.x,proposed.y,proposed.z,planar,s.moveBudget,speed,flags,v->life);
         proposed=accepted;
         if(id==pvpLocalId()){player.pos=accepted;player.vel=Vec3();}
-        else {std::ostringstream out;out<<"HC "<<hunt.epoch<<' '<<id<<' '<<v->life<<' '<<accepted.x<<' '<<accepted.y<<' '<<accepted.z;net.sendHunt(out.str(),false,id);}
+        else {std::ostringstream out;out<<"HC "<<hunt.epoch<<' '<<id<<' '<<v->life<<' '<<++hunt.event<<' '<<accepted.x<<' '<<accepted.y<<' '<<accepted.z;net.sendHunt(out.str(),false,id);}
     }else{s.moveBudget=std::max(0.f,s.moveBudget-planar);s.accepted=proposed;}
     yaw=std::remainder(yaw,2*PI);pitch=clampf(pitch,-1.5f,1.5f);
     p->previousPos=p->pos;p->pos=proposed;p->moving=planar>.02f&&valid;p->sprinting=p->status==HUNT_ALIVE&&((flags&WP_SPRINT)||(valid&&elapsed>.001f&&planar/elapsed>5.6f*huntMoveScale(id)));
@@ -117,7 +131,8 @@ bool Game::huntCanObserve(int viewer,int subject)const{
     if(!hunt.hunter(viewer)&&!hunt.hunter(subject))return true;
     if(!hunt.fighting()||b->status==HUNT_SPECTATOR||b->status==HUNT_ELIMINATED)return false;
     const float distance=length(a->pos-b->pos);if(distance>150)return false;
-    const Vec3 eye=a->pos+Vec3(0,a->status==HUNT_DOWNED?.65f:1.6f,0);
+    const Vec3 eye=a->pos+Vec3(0,a->prop>=0?huntPropHeight(a->prop)+.12f:a->status==HUNT_DOWNED?.65f:1.6f,0);
+    if(b->prop>=0){const auto box=huntPropBounds(b->prop,b->pos,b->propYaw);return lineOfSight(eye,(box.mn+box.mx)*.5f)||lineOfSight(eye,{b->pos.x,box.mx.y-.05f,b->pos.z});}
     return lineOfSight(eye,b->pos+Vec3(0,1.55f,0))||lineOfSight(eye,b->pos+Vec3(0,.75f,0));
 }
 bool Game::huntVoiceAllowed(int speaker,int viewer)const{
@@ -157,12 +172,14 @@ std::string Game::huntFilterMessage(int viewer,const std::string& line)const{
 void Game::huntWeaponIntent(int action,int weapon){
     if(!huntOn())return;
     const auto* me=pvpm.find(pvpLocalId());if(!me)return;
+    const auto* actor=hunt.find(me->id);if(!actor||actor->prop>=0||hunt.clock<actor->propChangedAt+.3f)return;
     std::ostringstream out;out<<"MI HW "<<hunt.epoch<<' '<<me->life<<' '<<++huntNet.weaponRequest<<' '<<action<<' '<<weapon;
     if(net.active()&&!net.isHost())net.sendModeInput(out.str());else huntCombatInput(me->id,out.str());
 }
 void Game::huntShotIntent(){
     if(!huntOn())return;
     const auto* me=pvpm.find(pvpLocalId());if(!me)return;
+    const auto* actor=hunt.find(me->id);if(!actor||actor->prop>=0||hunt.clock<actor->propChangedAt+.3f)return;
     std::ostringstream out;out<<"MI HF "<<hunt.epoch<<' '<<me->life<<' '<<++huntNet.shotRequest<<' '<<curWeapon<<' '<<player.yaw+player.recoilYaw<<' '<<player.pitch+player.recoilPitch<<' '<<(aiming?1:0);
     if(net.active()&&!net.isHost()){huntNet.pendingShots.push_back({huntNet.shotRequest,curWeapon});if(huntNet.pendingShots.size()>128)huntNet.pendingShots.erase(huntNet.pendingShots.begin());net.sendModeInput(out.str());}
     else huntCombatInput(me->id,out.str());
@@ -174,6 +191,8 @@ void Game::huntCombatInput(int id,const std::string& line){
     auto* p=hunt.find(id);auto* v=pvpm.find(id);auto it=huntNet.shooters.find(id);
     if(!p||!v||life!=v->life||!huntCanAct(id)||it==huntNet.shooters.end())return;
     auto& s=it->second;
+    const bool formLocked=p->prop>=0||hunt.clock<p->propChangedAt+.3f;
+    if(formLocked&&op!="HF")return;
     if(op=="HO") {int index;if((in>>index)&&!(in>>extra))huntWorldUse(id,index,request);return;}
     if(op=="HW"){
         int action,w;if(!(in>>action>>w)||in>>extra||request<=s.weaponSeq||!huntWeaponAllowed(id,w))return;s.weaponSeq=request;
@@ -187,8 +206,10 @@ void Game::huntCombatInput(int id,const std::string& line){
             Vec3 eye=p->pos+Vec3(0,1.4f,0),forward=direction(yaw,0);
             int victim=-1;float best=2.1f;
             for(const auto& b:hunt.players)if(b.id!=id&&hunt.participant(b.id)&&hunt.hunter(id)!=hunt.hunter(b.id)){
-                Vec3 d=b.pos+Vec3(0,1.0f,0)-eye;float dist=length(d);
-                if(dist<best&&dot(normalize(d),forward)>.6f&&lineOfSight(eye,b.pos+Vec3(0,1,0))){best=dist;victim=b.id;}
+                Vec3 target=b.pos+Vec3(0,1.0f,0);
+                if(b.prop>=0){const auto box=huntPropBounds(b.prop,b.pos,b.propYaw);target={clampf(eye.x,box.mn.x,box.mx.x),clampf(eye.y,box.mn.y,box.mx.y),clampf(eye.z,box.mn.z,box.mx.z)};}
+                Vec3 d=target-eye;float dist=length(d);
+                if(dist<best&&dot(normalize(d),forward)>.6f&&lineOfSight(eye,target)){best=dist;victim=b.id;}
             }
             if(victim>0)pvpDamage(id,victim,55,false,eye,-2);
             huntEvidence(id,HUNT_NOISE_SHOT,p->pos);
@@ -198,6 +219,11 @@ void Game::huntCombatInput(int id,const std::string& line){
     int w,ads;float yaw,pitch;
     if(op!="HF"||!(in>>w>>yaw>>pitch>>ads)||in>>extra||request<=s.shotSeq||!std::isfinite(yaw+pitch)||std::fabs(pitch)>1.7f||std::fabs(yaw)>1000||ads<0||ads>1)return;
     s.shotSeq=request;
+    // X and a predicted shot can be queued before the client receives its new
+    // form. Acknowledge the well-formed request against the unchanged host ammo
+    // ledger, so its prediction cannot subtract a round forever. Earlier real
+    // shots remain spent; no local refill or blanket prediction reset is used.
+    if(formLocked){huntSendAmmo(id);return;}
     if(!hunt.fighting()||p->sprinting||!huntWeaponAllowed(id,w)||w!=s.selected||hunt.clock+.001f<s.fireAt||hunt.clock<s.equipUntil)return;
     auto& ammo=s.ammo[w];if(ammo.mag<=0||ammo.reloading)return;
     const auto& def=WEAPONS[w];if(def.kind!=0)return;
@@ -216,8 +242,8 @@ void Game::huntCombatInput(int id,const std::string& line){
         for(const auto& b:hunt.players)if(b.id!=id&&hunt.participant(b.id)&&hunt.hunter(id)!=hunt.hunter(b.id)){
             const auto* bp=net.findById(b.id);bool low=b.status==HUNT_DOWNED||(bp&&(bp->presentation.flags&WP_CROUCH));
             float top=b.status==HUNT_DOWNED?.65f:low?1.25f:1.9f;
-            AABB body{b.pos+Vec3(-.36f,0,-.36f),b.pos+Vec3(.36f,top,.36f)};
-            float t,exit;if(rayAABB(eye,ray,body,t,exit)&&t>=0&&t<best){best=t;victim=b.id;head=(eye+ray*t).y>b.pos.y+top-.28f;object=-1;}
+            AABB body=b.prop>=0?huntPropBounds(b.prop,b.pos,b.propYaw):AABB{b.pos+Vec3(-.36f,0,-.36f),b.pos+Vec3(.36f,top,.36f)};
+            float t,exit;if(rayAABB(eye,ray,body,t,exit)&&t>=0&&t<best){best=t;victim=b.id;head=b.prop<0&&(eye+ray*t).y>b.pos.y+top-.28f;object=-1;}
         }
         if(victim>0)pvpDamage(id,victim,def.damage*weaponFalloff(def,best)*(head?def.headMul:1.f),head,eye,w);
         else if(object>=0)huntWorldHit(id,object,def.damage);
@@ -229,8 +255,7 @@ void Game::huntNetUpdate(float dt){
     if(!net.active()||net.isHost()){
         for(auto& pair:huntNet.shooters){
             auto& s=pair.second;for(int w=0;w<WEAPON_COUNT;++w)if(s.ammo[w].reloading){
-                const float handling=hunt.hunter(pair.first)&&hunt.overdriveUntil>hunt.clock?1.2f:1.f;
-                WeaponState state=loadAmmo(s.ammo[w],w);reloadAdvance(state,w,std::max(0.f,dt)*handling);saveAmmo(s.ammo[w],state);
+                WeaponState state=loadAmmo(s.ammo[w],w);reloadAdvance(state,w,std::max(0.f,dt));saveAmmo(s.ammo[w],state);
             }
         }
         for(auto it=net.evModeIn.begin();it!=net.evModeIn.end();){
@@ -251,7 +276,16 @@ void Game::huntNetUpdate(float dt){
             std::istringstream in(line);std::string op,extra;int epoch,id,life;
             if(!(in>>op>>epoch>>id>>life)||epoch!=hunt.epoch||id!=pvpLocalId())continue;
             const auto* me=pvpm.find(id);if(!me||life!=me->life)continue;
-            if(op=="HC") {Vec3 p;if((in>>p.x>>p.y>>p.z)&&!(in>>extra)&&sane(p)){player.pos=p;player.vel=Vec3();}continue;}
+            if(op=="HC") {
+                // A roster snapshot can announce a life before its reliable HT
+                // grant. Corrections cannot acknowledge that unapplied life or
+                // suppress its grant by advancing the shared event sequence.
+                const auto* owner=net.findById(id);
+                if(pvpAppliedLife!=life||!owner||owner->pvpLife!=life)continue;
+                Vec3 p;int sequence;
+                if((in>>sequence>>p.x>>p.y>>p.z)&&!(in>>extra)&&sequence>hunt.teleportSeen&&sane(p)){hunt.teleportSeen=sequence;player.pos=p;player.vel=Vec3();if(auto* own=pvpm.find(id))own->pos=p;if(auto* own=hunt.find(id))own->pos=p;}
+                continue;
+            }
             if(op!="HA")continue;
             int seq,ack,wa,w[2],mag[2],reserve[2],gren[3];
             if(!(in>>seq>>ack>>wa>>w[0]>>mag[0]>>reserve[0]>>w[1]>>mag[1]>>reserve[1]>>gren[0]>>gren[1]>>gren[2])||in>>extra||seq<=huntNet.seenAmmo)continue;
@@ -278,18 +312,19 @@ void Game::huntLocalControls(float dt){
     if(p->status==HUNT_DOWNED){player.crouched=true;player.sprinting=false;aiming=false;}
     if(!huntCanAct(id))return;
     if(hunt.phase==HUNT_PREPARATION&&!hunt.hunter(id))for(int klass=0;klass<HUNT_CLASS_COUNT;++klass)if(pressed[VK_F1+klass])huntSendInput(HUNT_SELECT_CLASS,klass);
-    // Portable thermal is handled by thermalInput for both roles before this
-    // block; it has no host-owned charge, cooldown or extra radar contacts.
-    if(pressed['Q']){huntSendInput(hunt.hunter(id)?HUNT_SCAN:HUNT_CLASS_ABILITY);huntNet.deviceUntil=hunt.clock+.75f;}
-    if(pressed['Z'])huntSendInput(HUNT_EMP);
-    if(pressed['X'])huntSendInput(HUNT_SHOCK);
-    if(pressed['C']&&hunt.hunter(id))huntSendInput(HUNT_OVERDRIVE);
-    if(pressed['H']){int target=-1;float nearest=hunt.rules.reviveRange;for(const auto& ally:hunt.players)if(ally.id!=id&&!hunt.hunter(ally.id)&&ally.status==HUNT_ALIVE){Vec3 delta=ally.pos-player.pos;float distance=length(delta);if(distance<nearest&&dot(normalize(delta),cameraForward(false))>.55f){nearest=distance;target=ally.id;}}huntSendInput(HUNT_HEAL,target);}
-    if(pressed['E'])huntWorldUseNearby();
+    // Hunt replaces portable thermal and the legacy Hunter powers with E scan.
+    const bool hunter=hunt.hunter(id);
+    if(hunter&&pressed['E']){huntSendInput(HUNT_SCAN);huntNet.deviceUntil=hunt.clock+.75f;pressed['E']=false;}
+    if(!hunter&&pressed['X'])huntSendInput(HUNT_DISGUISE);
+    if(!hunter&&p->prop<0){
+        if(pressed['Q']){huntSendInput(HUNT_CLASS_ABILITY);huntNet.deviceUntil=hunt.clock+.75f;}
+        if(pressed['H']){int target=-1;float nearest=hunt.rules.reviveRange;for(const auto& ally:hunt.players)if(ally.id!=id&&!hunt.hunter(ally.id)&&ally.status==HUNT_ALIVE){Vec3 delta=ally.pos-player.pos;float distance=length(delta);if(distance<nearest&&dot(normalize(delta),cameraForward(false))>.55f){nearest=distance;target=ally.id;}}huntSendInput(HUNT_HEAL,target);}
+        if(pressed['E'])huntWorldUseNearby();
+    }
     for(int key:{'Q','Z','X','H'})pressed[key]=false;
-    if(hunt.hunter(id))pressed['C']=false;
+    if(hunter)pressed['C']=false;
     int target=-1;float nearest=hunt.rules.reviveRange;
-    if(keys['F']&&!hunt.hunter(id))for(const auto& b:hunt.players)if(b.id!=id&&!hunt.hunter(b.id)&&b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest&&lineOfSight(player.pos+Vec3(0,.8f,0),b.pos+Vec3(0,.5f,0))){target=b.id;nearest=d;}}
+    if(keys['F']&&!hunter&&p->prop<0)for(const auto& b:hunt.players)if(b.id!=id&&!hunt.hunter(b.id)&&b.status==HUNT_DOWNED&&b.connected){float d=length(b.pos-player.pos);if(d<nearest&&lineOfSight(player.pos+Vec3(0,.8f,0),b.pos+Vec3(0,.5f,0))){target=b.id;nearest=d;}}
     if(target>0)pressed['F']=false; // Rescue shares F with the flashlight; consume it on every valid rescue frame.
     huntNet.lease-=dt;
     if(huntNet.lease<=0){
