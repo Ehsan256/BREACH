@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 46,
+  "weapon_id": 72,
+  "code": "RV-04",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.020000004000000016,
+      0.0160000008,
+      -0.020000003000000002
+    ],
+    "Socket_Optic": [
+      0.03999999900000001,
+      0,
+      0.1889999959
+    ],
+    "Socket_Muzzle": [
+      0.31000001,
+      0,
+      0.16999999459999998
+    ],
+    "Socket_Underbarrel": [
+      0.020000004000000016,
+      0,
+      0.0699999969
+    ],
+    "Socket_Side": [
+      0.024999998999999995,
+      0.0500000007,
+      0.11499999678
+    ],
+    "Socket_Stock": [
+      -0.05299999529999999,
+      0,
+      0.104999997
+    ],
+    "Socket_Magazine": [
+      0.095000007,
+      0,
+      0.13199999769999998
+    ],
+    "optic_axis": [
+      0.03999999900000001,
+      0,
+      0.232999988
+    ],
+    "optic_eye": [
+      0.00799999400000001,
+      0,
+      0.232999988
+    ],
+    "action": [
+      -0.045999996,
+      0,
+      0.1759999993
+    ],
+    "eject": [
+      0.095000007,
+      0.0500000007,
+      0.1299999974
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        0.095000007,
+        0,
+        0.13199999769999998
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Wood",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.104999997
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.104999997,
+      -0.119999997
+    ]
+  },
+  "native_metadata_sha256": "9173fb77ccca0356aae9555c4798a459039808ec1a864bf663f0871d073b8c3e",
+  "lods": [
+    {
+      "file": "rv_04_lod0.obj",
+      "vertices": 5006,
+      "triangles": 6176,
+      "sha256": "17acce785076d9845f50a8dd0df64ce33126aef8b2682802db28ba55e2b424d6",
+      "native_sha256": "6f35c86890ee51f3befd4d28e6ecb821e9a404106636679f322dc724d7aacc8f"
+    },
+    {
+      "file": "rv_04_lod1.obj",
+      "vertices": 1799,
+      "triangles": 2184,
+      "sha256": "e0d44bacbece8157ce92b6b791dc05832742a51fdfc1cb531f927545be5b235d",
+      "native_sha256": "29056f9b57d305b6403066863aa98ab6eb81f9f6390402f2e6776c91ae9cc770"
+    },
+    {
+      "file": "rv_04_lod2.obj",
+      "vertices": 971,
+      "triangles": 956,
+      "sha256": "9cf93f6b76700a4d36cfb3f1593294182564a12f553d80334280fe423a7dd34e",
+      "native_sha256": "906a5d0c34e7a7fce9eae0d6742a4385a65c9ee053bf29999497f03487b38309"
+    }
+  ]
+}

@@ -5,10 +5,11 @@ append-only IDs 27-76, required sockets, three LODs and reversible authoring axe
 Run `python tools/prepare-arsenal-catalog.py --check` to check freshness.
 
 The source registry contains 47 weapons: the unchanged original 27, ten new
-rifles, eight new SMGs and two new shotguns. Forty-five original models / 135 LODs
+rifles, eight new SMGs and two new shotguns. Fifty original models / 150 LODs
 are packaged under `assets/weapons/models`. Twenty are registered in gameplay;
-four shotguns, six precision rifles, six LMGs, six pistols and three revolvers are
-authored but unregistered. Five designs remain unbuilt. Registration and geometry alone do not
+four shotguns, six precision rifles, six LMGs, six pistols, four revolvers and
+four specialty weapons are authored but unregistered. All fifty designs have
+source geometry; thirty await integration. Registration and geometry alone do not
 satisfy gameplay, visual and performance acceptance.
 
 Storage reserves 96 inventory/XP/upgrade slots and three ownership words.
@@ -26,7 +27,7 @@ See [recovery evidence](../images/graphics/arsenal/csm-recovery/README.md).
 The 47-weapon build passes 50 of 51 suites (4,855 PASS lines); the remaining
 failure is the zombie T44 movement audit. All 80 standalone network checks pass.
 The revised shotgun poses pass 381 weapon checks; 83 graphics checks cover all
-forty authored models. Fourth-batch native captures are reviewed, with corrected
+fifty authored models. Fourth-batch native captures are reviewed, with corrected
 shotgun reload/optic and Wisp firing cases retained separately. GPU benchmarks
 are deferred at the user's request while the main game stays open. The separate
 main working directory is untouched.

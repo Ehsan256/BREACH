@@ -2494,18 +2494,18 @@
       "authored_models": [
         {
           "path": "assets/weapons/models/sg_05_lod0.obj",
-          "sha256": "93faa279e4209f5a6d92b910bc8047f27c78ae421b0b6fd797d05d7c23e30fc0",
-          "triangles": 7592
+          "sha256": "93b658b051262cdcae6a39c550ea89d5c0d7484cc971f636a761078ee817ef4c",
+          "triangles": 7808
         },
         {
           "path": "assets/weapons/models/sg_05_lod1.obj",
-          "sha256": "4986df4d8e355a2c94914a4f226f86a0f04bce3f3e9763ba7a5213801e92549c",
-          "triangles": 3092
+          "sha256": "4adfbb1713b1728b400d7214ae799a748718b11fc4345289dfd29c26ceaab9f3",
+          "triangles": 3200
         },
         {
           "path": "assets/weapons/models/sg_05_lod2.obj",
-          "sha256": "126d523e8b766970ae68e13ec8f41a22941fda1c38f84c3b8bed1c9f3569ec1e",
-          "triangles": 1320
+          "sha256": "1c11830b2eb1f1703f9c809e349e62c6611b0274f387c008817aa8f89754092f",
+          "triangles": 1332
         }
       ],
       "authored_socket_transforms": {
@@ -2513,7 +2513,7 @@
           "position": [
             -0.04000002199999997,
             0,
-            0.1689999996
+            0.1599999964
           ],
           "axes": "authoring"
         },
@@ -2521,15 +2521,15 @@
           "position": [
             0.89999998,
             0,
-            0.1310000027
+            0.1219999995
           ],
           "axes": "authoring"
         },
         "Socket_Underbarrel": {
           "position": [
-            0.420000016,
+            0.5099999900000001,
             0,
-            0.0690000019
+            0.0599999987
           ],
           "axes": "authoring"
         },
@@ -2537,7 +2537,7 @@
           "position": [
             0.02499997599999998,
             0.0500000007,
-            0.11400000178
+            0.10499999858
           ],
           "axes": "authoring"
         },
@@ -2545,7 +2545,7 @@
           "position": [
             -0.15000000599999996,
             0,
-            0.104000002
+            0.0949999988
           ],
           "axes": "authoring"
         },
@@ -2553,14 +2553,14 @@
           "position": [
             0.11000001399999998,
             -0.0120000001,
-            0.004000000999999989
+            -0.005000002200000006
           ],
           "axes": "authoring"
         }
       },
       "model_metadata": {
         "path": "assets/weapons/models/sg_05.json",
-        "sha256": "fd32911dbd72f6d3be9fa5671fb038e14fdb4f240f09dfdef02afb61f961a8ca"
+        "sha256": "b8976426d3324d92877fad238d0a1854c58efdc00c653af5a189c28cea5d9c3e"
       }
     },
     {
@@ -4786,7 +4786,7 @@
       "symbol": "W_ARSENAL_RV_04",
       "asset_slug": "rv_04_pilgrim",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Refined heritage revolver with a medium barrel and elegant curved grip.",
         "shape_brief": "- Use a rounded frame with a smooth top strap and clean side plates. - Create a medium-length barrel with a gentle taper. - Add a cylinder with shallow flutes and a polished outer rim. - Make the grip a continuous curved wooden form with a narrow waist and rounded base. - Use a slim oval trigger guard and a small hammer silhouette. - Add a tiny front sight bead and minimal rear notch.",
@@ -4800,8 +4800,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_04_lod0.obj",
+          "sha256": "17acce785076d9845f50a8dd0df64ce33126aef8b2682802db28ba55e2b424d6",
+          "triangles": 6176
+        },
+        {
+          "path": "assets/weapons/models/rv_04_lod1.obj",
+          "sha256": "e0d44bacbece8157ce92b6b791dc05832742a51fdfc1cb531f927545be5b235d",
+          "triangles": 2184
+        },
+        {
+          "path": "assets/weapons/models/rv_04_lod2.obj",
+          "sha256": "9cf93f6b76700a4d36cfb3f1593294182564a12f553d80334280fe423a7dd34e",
+          "triangles": 956
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.03999999900000001,
+            0,
+            0.1889999959
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.31000001,
+            0,
+            0.16999999459999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000004000000016,
+            0,
+            0.0699999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999998999999995,
+            0.0500000007,
+            0.11499999678
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.05299999529999999,
+            0,
+            0.104999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.095000007,
+            0,
+            0.13199999769999998
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_04.json",
+        "sha256": "7bca3d435e987995ab01b3901adf85b65fbb36332409e336631871a3d5ce708a"
+      }
     },
     {
       "spec_number": 47,
@@ -4814,7 +4883,7 @@
       "symbol": "W_ARSENAL_SP_01",
       "asset_slug": "sp_01_javelin",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Fictional single-shot launcher-style power weapon; long tube, large shoulder structure, and unmistakable oversized profile.",
         "shape_brief": "- Create a long outer tube with a broad rear housing and a stepped front collar. - Keep the front opening dark and visually deep, but do not model internal components. - Add a large top bridge with a compact sight unit. - Build a substantial shoulder stock with a broad pad and a raised cheek surface. - Add a lower forward grip/handle as a separate ergonomic piece. - Use a large carry handle and two reinforced side plates to make the weapon readable at a distance.",
@@ -4830,8 +4899,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_01_lod0.obj",
+          "sha256": "8c9c69f078f6becd0a224569a40d12228b60dac85a1dbb5e3c66dea0a7294fc1",
+          "triangles": 10512
+        },
+        {
+          "path": "assets/weapons/models/sp_01_lod1.obj",
+          "sha256": "0a2d5b4bb6775da8c2c39996eb5592e1929d62db269fa0564d310383c6173f97",
+          "triangles": 4832
+        },
+        {
+          "path": "assets/weapons/models/sp_01_lod2.obj",
+          "sha256": "873b394b3d54f6d85ccb545a18cc68d36f1c36591122aea697097f4eea16b6a7",
+          "triangles": 1372
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.01000002099999997,
+            0,
+            0.30500000699999996
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.9800000200000001,
+            0,
+            0.2040000074
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.469999969,
+            0,
+            0.1150000059
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499997599999998,
+            0.0500000007,
+            0.16000000577999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15000000599999996,
+            0,
+            0.150000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.83000004,
+            0,
+            0.2040000074
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_01.json",
+        "sha256": "88662405d20464723541a835f346b54688a59920e84dde1e10beeae60162f072"
+      }
     },
     {
       "spec_number": 48,
@@ -4844,7 +4982,7 @@
       "symbol": "W_ARSENAL_SP_02",
       "asset_slug": "sp_02_cyclone",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Fictional rotary-barrel sci-fi support weapon with a broad central housing and dramatic front cluster.",
         "shape_brief": "- Build a large central receiver as a rounded hexagonal housing with broad side armor. - At the front, create a cluster of several evenly spaced cylindrical outer barrels arranged around a central axis. Keep them as clean exterior tubes with capped ends; internal geometry is unnecessary. - Add a large rear stock with a broad shoulder pad and an ergonomic grip. - Use a prominent top carry handle that follows the central housing. - Add a side-mounted box-like cosmetic power/ammo module. - Use a wide forward support grip beneath the body.",
@@ -4862,8 +5000,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_02_lod0.obj",
+          "sha256": "46656c556009e255bbbe0b46a4c97830da34bc69f058c2f11918d4a67d92cf82",
+          "triangles": 11912
+        },
+        {
+          "path": "assets/weapons/models/sp_02_lod1.obj",
+          "sha256": "3e48cde0fcceb3c577aa38d6bc10db63c0523fe258af2485d8625b4f9db5522b",
+          "triangles": 5508
+        },
+        {
+          "path": "assets/weapons/models/sp_02_lod2.obj",
+          "sha256": "1bd86a471e65a359537f2d6293c5abe8d85e54dfb83210c62012c8767196f88e",
+          "triangles": 1620
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05000001100000001,
+            0,
+            0.344999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.739999949,
+            0,
+            0.20500000210000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.37000000499999997,
+            0,
+            0.1350000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.18000000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.17000001599999998,
+            0,
+            0.170000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.08999997400000004,
+            -0.135000005,
+            0.1520000028
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_02.json",
+        "sha256": "306b0ab070977737dfdf8e40fe83c48dc244155280fd2fb5a7e27823a1e73873"
+      }
     },
     {
       "spec_number": 49,
@@ -4876,7 +5083,7 @@
       "symbol": "W_ARSENAL_SP_03",
       "asset_slug": "sp_03_quake",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Fictional heavy grenade-launcher-inspired game weapon with a thick barrel housing and drum-like visual mass.",
         "shape_brief": "- Create a broad upper receiver with a large cylindrical front shroud and a stepped rear body. - Add a prominent round drum-shaped module beneath the receiver; use a solid exterior shell with shallow segment lines. - Build a compact stock with a thick butt pad and a broad cheek surface. - Use a large curved grip and a separate forward support handle. - Add a compact optic on a raised top bridge. - Keep the silhouette dense and weighty, with clear separation between receiver, drum, and stock.",
@@ -4894,8 +5101,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_03_lod0.obj",
+          "sha256": "2382bfad55d963a264276991737d53f471c68cb43e991c62024c9208f0c7d3a9",
+          "triangles": 11776
+        },
+        {
+          "path": "assets/weapons/models/sp_03_lod1.obj",
+          "sha256": "54c1b4f141f6be74fe9473a6045a1f13ba8ff713141966b9dba2f74143edd361",
+          "triangles": 5492
+        },
+        {
+          "path": "assets/weapons/models/sp_03_lod2.obj",
+          "sha256": "455a02023e4c1582ac9307786df5add5dd0f54e9b395b88a61a77309dd777808",
+          "triangles": 1236
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.030000001,
+            0,
+            0.269999996
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.6299999329999999,
+            0,
+            0.17500000110000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.389999986,
+            0,
+            0.10500000090000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.15000000078
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15999999600000003,
+            0,
+            0.140000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12999999499999998,
+            0,
+            0.0
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_03.json",
+        "sha256": "3613cab6a0231a0aa96e2cabb55b1e0656a66a554196d12b21cf5c5e538e085c"
+      }
     },
     {
       "spec_number": 50,
@@ -4908,7 +5184,7 @@
       "symbol": "W_ARSENAL_SP_04",
       "asset_slug": "sp_04_asterion",
       "legacy_name_collision": false,
-      "status": "planned_not_registered",
+      "status": "authored_not_registered",
       "brief": {
         "silhouette": "Fictional energy rifle / experimental heavy weapon. It should feel like a premium endgame item without looking like a generic plastic sci-fi prop.",
         "shape_brief": "- Create a long central body with a faceted upper shell and a deep lower chassis. - Use a distinctive front emitter shroud: layered concentric polygonal rings around a dark central aperture, with no visible internal mechanism. - Add a side-mounted elongated energy-cell housing as a separate removable-looking module. - Build a sculpted rear stock with a sharp upper cheek line and a broad rubberized shoulder pad. - Use a large ergonomic grip and a broad forward hand support. - Add a raised top optic bridge with a small angular sight. - Use a few restrained luminous strips recessed into the shell; they should read as embedded indicators, not glowing tubes glued onto the surface.",
@@ -4926,8 +5202,77 @@
         "LOD1",
         "LOD2"
       ],
-      "authored_models": [],
-      "authored_socket_transforms": {}
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_04_lod0.obj",
+          "sha256": "0c95ba469eb5c269fc91b6814bc46850e62e92da7bda74b0c6ea983d2cedbabd",
+          "triangles": 11792
+        },
+        {
+          "path": "assets/weapons/models/sp_04_lod1.obj",
+          "sha256": "906988f0ad89e8f97e8c2549eaeafd8530bb91b5142e9d40535427c0dc26589d",
+          "triangles": 5496
+        },
+        {
+          "path": "assets/weapons/models/sp_04_lod2.obj",
+          "sha256": "06ddb53169123adeaddeb0a9b011ff48b62baa624fd613cec649e59339680a4b",
+          "triangles": 1284
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.04999998199999994,
+            0,
+            0.275000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.78999996,
+            0,
+            0.1710000035
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.44999998900000004,
+            0,
+            0.10000000490000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.14500000478
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.16999998599999994,
+            0,
+            0.135000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12000000500000008,
+            0.119999997,
+            0.10000000490000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_04.json",
+        "sha256": "a52b9350146d8a36b565f1bb8934ca2139ca97881014d0783b093cce65ed6091"
+      }
     }
   ]
 }

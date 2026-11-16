@@ -8,7 +8,7 @@ const ArsenalGeometry definitions[]={
  {"SG-02",{0,-.115f,-.43f},{0,-.052f,-.73f},{.012f,-.10f,-.54f},{0,.027f,-1.04f},{0,.080f,-.40f},{.05f,.026f,-.44f},{.05f,.031f,-.43f},.108f,-.34f,1.21f,-.29f,-.94f,false,false},
  {"SG-03",{0,-.115f,-.55f},{0,-.120f,-.76f},{.055f,-.04f,-.28f},{0,.027f,-.99f},{0,.110f,-.40f},{-.055f,.045f,-.55f},{.054f,.038f,-.28f},.138f,-.35f,1.30f,-.15f,-.91f,false,true},
  {"SG-04",{0,-.12f,-.51f},{0,-.033f,-.85f},{0,-.16f,-.62f},{0,.027f,-1.22f},{0,.098f,-.46f},{-.06f,.044f,-.49f},{.058f,.034f,-.49f},.126f,-.39f,1.52f,-.32f,-1.10f,true,false},
- {"SG-05",{0,-.104f,-.49f},{0,-.045f,-.91f},{.012f,-.10f,-.60f},{0,.027f,-1.39f},{0,.065f,-.45f},{.043f,.026f,-.49f},{.042f,.024f,-.48f},.093f,-.39f,1.12f,-.34f,-1.28f,false,false},
+ {"SG-05",{0,-.095f,-.49f},{0,-.040f,-1.00f},{.012f,-.10f,-.60f},{0,.027f,-1.39f},{0,.065f,-.45f},{.043f,.026f,-.49f},{.042f,.024f,-.48f},.093f,-.39f,1.12f,-.34f,-1.28f,false,false},
  {"SG-06",{0,-.127f,-.52f},{0,-.066f,-.85f},{.012f,-.10f,-.63f},{0,.027f,-1.25f},{0,.115f,-.47f},{-.070f,.049f,-.49f},{.064f,.039f,-.49f},.143f,-.40f,1.66f,-.31f,-1.13f,false,false}
 };
 ArsenalModel buildShotgun(int n,int lod){
@@ -19,7 +19,7 @@ ArsenalModel buildShotgun(int n,int lod){
  {
   auto& m=arPart(out,"Body_Main",bull?ARS_POLYMER:ARS_METAL).mesh;
   if(bull)extrude(m,Mat4(),{Sec(-.105f,.041f,.068f,0,-.005f,3.5f),Sec(-.22f,width,.090f,0,.002f,3.5f),Sec(-.52f,width,.075f,0,.015f,3.5f),Sec(front,.041f,.037f,0,.025f,3.5f)},16,poly,.25f);
-  else {arBlock(m,{0,.015f,(rear+front)*.5f},{width*2,heavy?.15f:box?.135f:tactical?.115f:.095f,rear-front+.015f},metal,classic||sleek?.012f:.005f);arBlock(m,{0,.061f,(rear+front)*.5f},{width*1.6f,heavy?.046f:.024f,rear-front-.015f},metal*1.14f,.005f);}
+  else {arBlock(m,{0,.015f,(rear+front)*.5f},{width*2,heavy?.15f:box?.135f:tactical?.115f:sleek?.070f:.095f,rear-front+.015f},metal,classic||sleek?.012f:.005f);arBlock(m,{0,sleek?.050f:.061f,(rear+front)*.5f},{width*1.6f,heavy?.046f:sleek?.018f:.024f,rear-front-.015f},metal*1.14f,.005f);}
   arBlock(m,{width+.001f,.027f,g.eject.z},{.003f,.026f,.085f},recess,.001f);
   arBlock(m,{width+.003f,.023f,g.eject.z+.008f},{.005f,.017f,.062f},edge*.8f,.001f);
   if(heavy||box)for(int side:{-1,1})for(int i=0;i<3;i++)arBlock(m,{side*(width+.003f),.010f,rear-.04f-i*.075f},{.010f,heavy?.116f:.092f,.018f},edge*.65f,.002f);
@@ -54,21 +54,32 @@ ArsenalModel buildShotgun(int n,int lod){
   auto& p=arPart(out,"Action",classic?ARS_POLYMER:ARS_POLYMER);auto& m=p.mesh;
   if(box||bull){arBlock(m,g.charge,{.020f,.017f,.053f},edge,.002f);arBlock(m,{g.charge.x*.5f,g.charge.y,g.charge.z},{std::fabs(g.charge.x)+.01f,.012f,.018f},metal,.001f);}
   else {
-   float len=classic?.25f:tactical?.18f:sleek?.34f:.25f;Vec3 center(0,-.036f,g.supportGrip.z);
-   if(sleek)extrude(m,T(center),{Sec(-len*.5f,.027f,.027f,0,0,2.5f),Sec(0,.036f,.037f,0,0,2.5f),Sec(len*.5f,.029f,.03f,0,0,2.5f)},24,poly,.26f);
+   float len=classic?.25f:tactical?.18f:sleek?.44f:.25f;Vec3 center(0,sleek?-.028f:-.036f,g.supportGrip.z);
+   if(sleek)extrude(m,T(center),{Sec(-len*.5f,.025f,.020f,0,0,2.5f),Sec(0,.033f,.027f,0,0,2.5f),Sec(len*.5f,.027f,.023f,0,0,2.5f)},24,poly,.26f);
    else arBlock(m,center,{heavy?.125f:tactical?.106f:.083f,heavy?.095f:.075f,len},classic?wood:poly,classic?.013f:.006f);
-   if(lod<2)for(int i=0;i<(sleek?5:lod==0?9:5);i++){float z=center.z-len*.43f+len*.86f*i/float((sleek?5:lod==0?9:5)-1);for(int side:{-1,1})arBlock(m,{side*(heavy?.064f:tactical?.054f:sleek?.034f:.043f),center.y,z},{.004f,heavy?.065f:.046f,sleek?.003f:.007f},classic?wood*.7f:poly*.72f,.0006f);}
+   if(sleek&&lod<2)for(int side:{-1,1})for(int i=0;i<3;i++){
+    std::vector<Vec3> groove;const float y=-.012f+i*.012f;
+    for(int j=0;j<9;j++){
+     float z=-len*.39f+len*.78f*j/8.f,u=std::fabs(z)/(len*.5f);
+     float a=lerpf(.033f,z<0?.025f:.027f,u),b=lerpf(.027f,z<0?.020f:.023f,u);
+     float x=a*std::pow(std::max(0.f,1-std::pow(std::fabs(y/b),2.5f)),.4f)-.0005f;
+     groove.push_back(center+Vec3(side*x,y,z));
+    }
+    tube(m,groove,std::vector<float>(groove.size(),.0012f),poly*.7f,12);
+   }
+   else if(lod<2)for(int i=0;i<(lod==0?9:5);i++){float z=center.z-len*.43f+len*.86f*i/float((lod==0?9:5)-1);for(int side:{-1,1})arBlock(m,{side*(heavy?.064f:tactical?.054f:.043f),center.y,z},{.004f,heavy?.065f:.046f,.007f},classic?wood*.7f:poly*.72f,.0006f);}
   }
  }
  {
   auto& m=arPart(out,"Stock",classic?ARS_POLYMER:ARS_POLYMER).mesh;
   if(bull)arBlock(m,{0,-.012f,-.12f},{.085f,.125f,.06f},poly,.009f);
   else if(box){for(int side:{-1,1})arStrut(m,{side*.025f,.026f,rear-.006f},{side*.03f,.022f,-.043f},.013f,metal);arBlock(m,{0,.055f,-.14f},{.076f,.035f,.17f},poly,.006f);}
+  else if(sleek)extrude(m,Mat4(),{Sec(-.045f,.031f,.050f,0,-.005f,3),Sec(-.14f,.031f,.032f,0,.025f,3),Sec(rear+.020f,.020f,.022f,0,.030f,3),Sec(rear-.015f,.023f,.024f,0,.012f,3)},24,poly,.26f);
   else extrude(m,Mat4(),{Sec(-.045f,.040f,heavy?.086f:.071f,0,-.014f,3.5f),Sec(-.12f,.038f,.056f,0,.008f,3.5f),Sec(rear-.015f,.025f,.032f,0,.012f,3.5f)},20,classic?wood:poly,classic?.30f:.25f);
-  auto& pad=arPart(out,"Stock_Pad",ARS_RUBBER).mesh;arBlock(pad,{0,-.024f,bull?-.098f:-.035f},{heavy?.105f:.091f,heavy?.19f:.16f,.027f},rubber,.005f);
-  auto& grip=arPart(out,"Grip",ARS_POLYMER).mesh;Mat4 t=T(g.primaryGrip)*RX(classic||sleek?-.38f:-.22f);pillow(grip,t,{heavy?.068f:.05f,.14f,heavy?.087f:.071f},classic?wood:poly,.005f,3.5f,20);
-  if(classic||sleek)arStrut(grip,{0,-.066f,g.primaryGrip.z+.012f},{0,-.018f,rear-.01f},.024f,classic?wood:poly);
-  if(lod==0)for(int side:{-1,1})for(int i=0;i<5;i++)arBlock(grip,t.transformPoint({side*(heavy?.035f:.026f),-.045f+i*.019f,0}),{.002f,.004f,.055f},classic?wood*.75f:poly*.7f,.0005f);
+  auto& pad=arPart(out,"Stock_Pad",ARS_RUBBER).mesh;arBlock(pad,{0,sleek?-.005f:-.024f,bull?-.098f:sleek?-.036f:-.035f},{heavy?.105f:sleek?.075f:.091f,heavy?.19f:sleek?.115f:.16f,sleek?.016f:.027f},rubber,.005f);
+  auto& grip=arPart(out,"Grip",ARS_POLYMER).mesh;Mat4 t=T(g.primaryGrip)*RX(sleek?-.48f:classic?-.38f:-.22f);pillow(grip,t,{heavy?.068f:sleek?.041f:.05f,sleek?.12f:.14f,heavy?.087f:sleek?.061f:.071f},classic?wood:poly,.005f,3.5f,20);
+  if(classic||sleek)arStrut(grip,{0,-.066f,g.primaryGrip.z+.012f},{0,-.018f,rear-.01f},sleek?.017f:.024f,classic?wood:poly);
+  if(lod==0)for(int side:{-1,1})for(int i=0;i<5;i++)arBlock(grip,t.transformPoint({side*(heavy?.035f:sleek?.0215f:.026f),-.045f+i*.019f,0}),{.002f,.004f,sleek?.045f:.055f},classic?wood*.75f:poly*.7f,.0005f);
   auto& trigger=arPart(out,"Trigger_Group",ARS_METAL).mesh;float z=g.primaryGrip.z;
   for(int side:{-1,1})tube(trigger,{{side*.017f,-.028f,z+.016f},{side*.017f,-.081f,z+.012f},{side*.017f,-.087f,z-.068f},{side*.017f,-.027f,z-.082f}}, {.0035f,.0035f,.0035f,.0035f},metal,12);
   arBlock(trigger,{0,-.085f,z-.025f},{.037f,.007f,.085f},metal,.001f);tube(trigger,{{0,-.025f,z-.054f},{0,-.050f,z-.06f},{0,-.062f,z-.049f}}, {.003f,.003f,.002f},edge,12);

@@ -100,7 +100,7 @@ int runArsenalModelTests() {
                    bounds[i].mn.y<=bounds[j].mx.y+.002f&&bounds[i].mx.y>=bounds[j].mn.y-.002f&&
                    bounds[i].mn.z<=bounds[j].mx.z+.002f&&bounds[i].mx.z>=bounds[j].mn.z-.002f)reached[j]=true;
             for(size_t i=0;i<reached.size();i++)if(!reached[i]){connected=false;logLine("[arsenal-art] disconnected bounds: %s LOD%d %s",geometry.code,lod,model.parts[i].name.c_str());}
-            auto expected=required;if((number!=2&&number!=6&&number!=11&&number!=13&&number!=16&&number!=19&&number!=20&&number!=23&&number<37)||number==42){expected.insert("Optic");if(lod==0)expected.insert("Optic_Lens");}
+            auto expected=required;if((number!=2&&number!=6&&number!=11&&number!=13&&number!=16&&number!=19&&number!=20&&number!=23&&number<37)||number==42||number>=47){expected.insert("Optic");if(lod==0)expected.insert("Optic_Lens");}
             if(number==6){expected.erase("Top_Rail");expected.insert("Retaining_Bands");}
             if(number==14&&lod==0)expected.insert("Magazine_Window");
             if(number==28||number==30)expected.insert("Carry_Handle");
@@ -110,11 +110,15 @@ int runArsenalModelTests() {
             if(number==32||number==36)expected.insert("Support_Legs");
             if(number>=37&&number<=46){expected.erase("Stock");expected.erase("Stock_Pad");expected.erase("Handguard");}
             if(number==39||number==41)expected.insert("Hammer");
+            if(number>=47)expected.insert("Foregrip");
+            if(number==47||number==48)expected.insert("Carry_Handle");
+            if(number==50)expected.insert("Indicators");
             parts&=names==expected;lods&=triangles<previous&&triangles>500;previous=triangles;
             const bool precision=number>=25&&number<=30;
             const bool support=number>=31&&number<=36;
             const bool pistol=number>=37&&number<=46;
-            valid&=low.z>(precision?-2.f:support?-1.8f:pistol?-.65f:-1.45f)&&low.z<(pistol?-.22f:-.35f)&&high.z<.1f&&high.z>-.15f&&high.x-low.x<(precision||support?.30f:pistol?.15f:.20f)&&high.y-low.y<(support?.75f:pistol?.40f:.65f);
+            const bool heavy=number>=47;
+            valid&=low.z>(precision?-2.f:support||heavy?-1.8f:pistol?-.65f:-1.45f)&&low.z<(pistol?-.22f:-.35f)&&high.z<.1f&&high.z>-.15f&&high.x-low.x<(heavy?.45f:precision||support?.30f:pistol?.15f:.20f)&&high.y-low.y<(heavy?.85f:support?.75f:pistol?.40f:.65f);
             anchors&=std::fabs(low.z-geometry.muzzle.z)<.012f;
             logLine("[arsenal-art] %s LOD%d: %zu triangles, %zu named parts",geometry.code,lod,triangles,model.parts.size());
         }
@@ -131,7 +135,7 @@ int runArsenalModelTests() {
           arsenalGeometry(4).magazineSeat.z>arsenalGeometry(4).primaryGrip.z+.15f,
           "Morrow keeps an open stock window, Bastion a solid stock, and Kestrel a rear bullpup magazine");
     bool rejected=false;try{arsenalModel(ARSENAL_AUTHORED_COUNT+1,0);}catch(...){rejected=true;}
-    check(rejected,"unbuilt arsenal models are rejected instead of silently aliasing an existing weapon");
+    check(rejected,"out-of-range arsenal model IDs are rejected instead of silently aliasing an existing weapon");
     if(const char* path=getenv("MW4_ARSENAL_EXPORT"))try{exportModels(path);logLine("[arsenal-art] exported all %d OBJ LODs to %s",ARSENAL_AUTHORED_COUNT*3,path);}catch(const std::exception& e){check(false,e.what());}
     return failed;
 }
