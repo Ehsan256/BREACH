@@ -14,13 +14,13 @@ struct WeaponPresentation {
 };
 bool validWeaponPresentation(const WeaponPresentation& p);
 struct WorldWeaponPose {
-    Mat4 gun, magazine, action, cover;
+    Mat4 gun, magazine, action, cover, loader, crane;
     Vec3 right, left, muzzle;
-    bool drawMagazine=false;
+    bool drawMagazine=false,drawLoader=false;
 };
 WorldWeaponPose worldWeaponPose(int weapon, const WeaponPresentation& state);
 struct GunMaterial { GLuint albedo=0, normal=0; float rough=.5f, metal=0; GLuint orm=0;bool physical=false,normalRG=false; };
 GunMaterial gunMaterial(int weapon, int slot, bool action=false);
 void releaseArsenalMaterials();
 void setGunMaterialQuality(int quality);
-static const int WORLD_WEAPON_ID=90000, WORLD_WEAPON_STRIDE=6;
+static const int WORLD_WEAPON_ID=90000, WORLD_WEAPON_STRIDE=7;

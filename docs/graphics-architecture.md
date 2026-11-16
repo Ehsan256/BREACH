@@ -496,10 +496,10 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 67, profile version 11 and combined protocol 43. The
+Current source roster is 72, profile version 12 and combined protocol 43. The
 roster-count handshake rejects older staged builds even when protocol matches.
-Forty additions are registered in source; ten further authored models await
-integration. The eighth gameplay batch remains a candidate pending validation.
+Forty-five additions are registered in source; five further authored models await
+integration. The ninth gameplay batch remains a candidate pending validation.
 Pistol sights, slide rails and mounted optics belong to the moving action;
 frame accessories retain frame sockets. Source grouping is shared across
 first-person, world and Gunsmith render paths.
@@ -524,3 +524,12 @@ use the same sound-family selector. Arsenal rifles/SMGs eject on fire; pumps
 eject once during the rack. Longview uses a short recessed box and a firing-hand
 bolt cycle; its heavy casing ejects during that cycle. Native action meshes share
 FP/world transforms.
+
+Revolver cylinders remain in the magazine assembly but never detach or use the
+box-magazine visibility path. One shared crane/spin transform supplies first-person
+and world poses. The hammer is a separate action, and a held six-round loader
+uses the sixth world-weapon slot during reload; the seventh local mesh slot
+holds the independently posed cylinder crane. This stride is renderer dispatch,
+not a network field. No extra network fields
+are required; the existing reload phase, action fraction and shot serial drive
+these cosmetic assemblies. Ammunition remains owned by the existing event machine.

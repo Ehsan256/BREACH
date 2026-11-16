@@ -32,8 +32,8 @@
     ],
     "Socket_Side": [
       0.024999998999999995,
-      0.0500000007,
-      0.11999999878
+      0.0309999995,
+      0.1249999987
     ],
     "Socket_Stock": [
       -0.044999994,
@@ -122,6 +122,15 @@
       ]
     },
     {
+      "name": "Cylinder_Crane",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        0.10499999700000001,
+        0,
+        0.1379999999
+      ]
+    },
+    {
       "name": "Grip",
       "material": "M_Wood",
       "pivot": [
@@ -179,28 +188,28 @@
       -0.119999997
     ]
   },
-  "native_metadata_sha256": "b8e25eecbaa1d7190f4a9fbad33c75c5025ab6983a09059d5978d8f2d624ea8e",
+  "native_metadata_sha256": "8d295a20deb76e7804c46b01bd9aa6626877b1e4722422aa7da06614506387f7",
   "lods": [
     {
       "file": "rv_01_lod0.obj",
-      "vertices": 4729,
-      "triangles": 5768,
-      "sha256": "16bcd0ca8cb3c19c1f5cc5b9d521386daa6f62c9ceb9fa997375664eb0677ba1",
-      "native_sha256": "a89f73f21fa9a115a263589e0a59cfb13a995981f39eeba98bdbfe390aa8fa86"
+      "vertices": 6237,
+      "triangles": 7448,
+      "sha256": "fdece4085994e3b235508cfbc940e83fba4b97f74c41b1a7c9fd9754ca9562f1",
+      "native_sha256": "29abf9db4d8af18371100f0967cbd63223421ca4a702bfa92f623c47b4661cd8"
     },
     {
       "file": "rv_01_lod1.obj",
-      "vertices": 1711,
-      "triangles": 2052,
-      "sha256": "d523755cdf75f23d8496c52417ef6560b9f540dd044912f9f24ec9314903cb56",
-      "native_sha256": "f2dd5b7bf46ddb530338a7c4136db0b40b17c5d83194ee570b5f040b157a0f1c"
+      "vertices": 2023,
+      "triangles": 2460,
+      "sha256": "4b4005ff909040891c47a867fe8434d5210a7e54bce4c06f65cd9eeee4897f98",
+      "native_sha256": "f6cc496e32773a2f8f150c32afbf97198007bb7e419e8f22f383883860b95c78"
     },
     {
       "file": "rv_01_lod2.obj",
-      "vertices": 931,
-      "triangles": 884,
-      "sha256": "c58c67d4642863d019d520aaec826c60fcfdb9a7c0ac618ad5d156f1191989a1",
-      "native_sha256": "9ea51087167a11aa7be85a9161de04e239f55fb774307c84c1201348c9fb35aa"
+      "vertices": 1211,
+      "triangles": 1244,
+      "sha256": "5f49b75f0be5d3793ebd57fc9506be2ccb74b6a87114925187be4119f05af5bf",
+      "native_sha256": "d4bbe39ab17a5fe3f63894bb801a6837e40784fbcfe2f1a1010737e299ec8af0"
     }
   ]
 }

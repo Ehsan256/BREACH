@@ -104,13 +104,13 @@ int runGraphicsTests() {
     {
         bool complete=true;
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
-            MeshBuilder body[3],whole[3],magazine,action;
-            buildArsenalWeapon(w,body);buildArsenalComplete(w,whole);buildArsenalMagazine(magazine,w);buildArsenalAction(action,w);
-            size_t assembled=magazine.indices.size()+action.indices.size(),authored=0;
+            MeshBuilder body[3],whole[3],magazine,action,crane;
+            buildArsenalWeapon(w,body);buildArsenalComplete(w,whole);buildArsenalMagazine(magazine,w);buildArsenalAction(action,w);buildArsenalCrane(crane,w);
+            size_t assembled=magazine.indices.size()+action.indices.size()+crane.indices.size(),authored=0;
             for(int slot=0;slot<3;slot++){assembled+=body[slot].indices.size();authored+=whole[slot].indices.size();}
             complete&=assembled==authored;
         }
-        check(complete,"native body, magazine and moving action own every authored opaque triangle exactly once");
+        check(complete,"native body, magazine, moving action and crane own every authored opaque triangle exactly once");
     }
     logLine("[graphicstest] done: %d passed, %d failed",passed,failed);
     extern int runEnvironmentProbeTests();

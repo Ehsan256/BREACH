@@ -50,6 +50,9 @@ const RightSock& rightSock(int w) {
             const int i=arsenalWeaponSpec(w)-37;const float angle[]={-.22f,-.16f,-.28f,-.22f,-.28f,-.22f},radius[]={.024f,.021f,.030f,.025f,.025f,.028f};
             t[w]=t[1];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,std::cos(angle[i]),std::sin(angle[i])};t[w].s.radius=radius[i];
         }
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalRevolver(w)) {
+            t[w]=t[1];t[w].H=arsenalGeometry(arsenalWeaponSpec(w)).primaryGrip;t[w].s.a={0,1,0};t[w].s.radius=w==W_ARSENAL_RV_03?.035f:.027f;
+        }
         t[W_ARSENAL_SR_01].s.a=normalize(Vec3(0,.887f,-.462f));
         t[W_ARSENAL_SG_05].s.a=normalize(Vec3(0,.887f,-.462f));
     }
@@ -66,7 +69,7 @@ const HandSock& leftSock(int w) {
         t[9] = t[1]; t[9].scale = 1.1f;
         t[W_M1911]=t[W_P38]=t[1];
         t[W_MARSHAL]=t[1];
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalPistol(w)){t[w]=t[1];t[w].a=rightSock(w).s.a;}
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)if(isArsenalHandgun(w)){t[w]=t[1];t[w].a=rightSock(w).s.a;}
         t[5].preset = HP_PUMP;
         t[W_ARSENAL_SG_01].preset=t[W_ARSENAL_SG_02].preset=HP_PUMP;
         t[W_ARSENAL_SG_05].preset=t[W_ARSENAL_SG_06].preset=HP_PUMP;
@@ -119,13 +122,13 @@ Tune tuneFor(int w) {
             Vec3(0,-sights[i]*sc,-eye-rear[i]*sc),sc,.26f,-.035f,0};
     }
     if(isArsenalWeapon(w)) {
-        const auto& g=arsenalGeometry(arsenalWeaponSpec(w));float scale=isArsenalPistol(w)?1.f:.9f;
+        const auto& g=arsenalGeometry(arsenalWeaponSpec(w));float scale=isArsenalHandgun(w)?1.f:.9f;
         bool iron=weaponStockOptic(w)==OPT_IRON;float height=iron?g.ironHeight:g.opticRail.y+g.opticAxisHeight,rear=iron?g.ironRearZ:g.opticRail.z+(arsenalWeaponSpec(w)==8?.070f:g.opticRearOffset);
-        t={isArsenalPistol(w)?Vec3(.27f,-.285f,-.47f):Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,isArsenalPistol(w)?.20f:.28f,isArsenalPistol(w)?-.02f:-.035f,0};
+        t={isArsenalHandgun(w)?Vec3(.27f,-.285f,-.47f):Vec3(.34f,-.32f,-.63f),Vec3(0,-height*scale,-.25f-rear*scale),scale,isArsenalHandgun(w)?.20f:.28f,isArsenalHandgun(w)?-.02f:-.035f,0};
     }
     // big, close framing (CoD / Battlefield style): gun pulled toward the camera and into the lower right; the ADS pose is untouched
     if (w == 4) t.hip.z += 0.05f;
-    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_M1911 || w==W_P38 || w==W_MARSHAL||isArsenalPistol(w)) ? 0.085f : 0.03f, 0.17f);
+    else t.hip += Vec3(-0.05f, (w == 1 || w == 9 || w==W_M1911 || w==W_P38 || w==W_MARSHAL||isArsenalHandgun(w)) ? 0.085f : 0.03f, 0.17f);
     return t;
 }
 
@@ -262,14 +265,15 @@ const Geo& geoFor(int w) {
             g[w].restR={};g[w].seatTilt=0;
         }
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
-            const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[isArsenalPistol(w)?1:0];
+            const auto& d=arsenalGeometry(arsenalWeaponSpec(w));g[w]=g[isArsenalHandgun(w)?1:0];
             g[w].gripL=d.supportGrip;g[w].muzzle=d.muzzle;g[w].eject=d.eject;g[w].seat=d.magazineSeat;
-            g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalPistol(w)?.70f:1.05f;
+            g[w].grabP=d.magazineSeat+Vec3(0,-.018f,0);g[w].chargeP=d.charge;g[w].reach=isArsenalHandgun(w)?.70f:1.05f;
             if(isArsenalPistol(w)) {
                 const int i=arsenalWeaponSpec(w)-37;const float travel[]={.036f,.032f,.046f,.036f,.035f,.044f};
                 g[w].seatTilt=0;g[w].grabR={};g[w].grabP=d.magazineSeat+Vec3(0,i==1?-.058f:-.052f,.010f);
                 g[w].slideP=d.charge;g[w].slideTravel=travel[i];
             }
+            if(isArsenalRevolver(w)){g[w].seatTilt=0;g[w].grabP=d.magazineSeat+Vec3(-.105f,0,.08f);g[w].grabR={};g[w].slideTravel=0;}
             if(isTubeFedShotgun(w)){g[w].roundsMag=true;g[w].grabP=d.magazineSeat;g[w].grabR={};}
         }
         // The palms grasp the rear portion of these long support surfaces.
@@ -394,6 +398,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineSocket={{0,1,0},{1,0,0},0,0,1,HP_PINCH};
             p.magazineSocket.radius=p.geometry.pistolHand?.021f:.029f;
             p.magazineContact={0,-.018f,0};
+            if(isArsenalRevolver(w)){p.magazineContact={0,0,.045f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=.020f;p.magazinePose=handPreset(HP_CUP);}
             if(isArsenalPistol(w))p.magazineContact={0,arsenalWeaponSpec(w)==38?-.058f:-.052f,.010f};
             if(isArsenalLmg(w)) {
                 p.magazineContact={lmgMagazineContactX(w),0,0};
@@ -411,6 +416,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(isArsenalWeapon(w)) {
                 const auto& d=arsenalGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.04f,-.06f);
                 if(isArsenalPistol(w))p.trigger={0,-.062f,d.primaryGrip.z-.090f};
+                if(isArsenalRevolver(w))p.trigger={0,-.052f,d.primaryGrip.z-.086f};
             }
             // Bring the hip stance into human reach. ADS remains on the exact
             // modeled sight axis; framing does not change aim or projectile rays.
@@ -467,6 +473,8 @@ Mat4 handlingMagazineHand(int weapon,const Mat4& magazine,float rootScale) {
     return magazine*handlingHandFrame(1,p.magazineSocket,p.magazineContact,rootScale);
 }
 Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump) {
+    if(isArsenalRevolver(w)){const auto& d=arsenalGeometry(arsenalWeaponSpec(w));const Vec3 pivot(0,.007f,d.stockJoint-.010f);
+        return Mat4::translation(pivot)*Mat4::rotationX(clampf(bolt,0,1)*.65f)*Mat4::translation(-pivot);}
     if(w==W_FRONTIER)return Mat4::translation({0,-.025f,-.52f})*Mat4::rotationX(clampf(turn,0,1)*1.05f)*Mat4::translation({0,.025f,.52f});
     if(w==W_COACH)return Mat4::translation({0,-.022f,-.56f})*Mat4::rotationX(-clampf(turn,0,1)*.72f)*Mat4::translation({0,.022f,.56f});
     if(w==W_MARSHAL){float open=clampf(turn,0,1);return Mat4::translation({-.035f*open,-.025f,-.295f})*Mat4::rotationZ(open*1.65f)*Mat4::translation({0,.025f,.295f})*
@@ -481,6 +489,10 @@ Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump)
     return Mat4::translation({0,0,slide});
 }
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn) {return handlingActionTransform(weapon,0,bolt,turn,0).transformPoint(weaponHandling(weapon).boltContact);}
+Mat4 handlingCylinderTransform(int w,float open,float spin) {
+    const Vec3 seat=weaponHandling(w).geometry.seat,pivot(-.055f,-.045f,0);
+    return Mat4::translation(seat)*Mat4::translation(pivot)*Mat4::rotationZ(clampf(open,0,1)*1.65f)*Mat4::translation(-pivot)*Mat4::rotationZ(spin);
+}
 float handlingSlideTravel(int w) {
     const float authored=weaponHandling(w).geometry.slideTravel;
     return authored>0?authored:w==W_KESTREL?.055f:w==W_TRIDENT?.065f:w==W_ATLAS||isArsenalWeapon(w)?.075f:.066f;

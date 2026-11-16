@@ -1038,6 +1038,8 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         Mat4 action=held==2?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
         (*cb)(rifleM*action,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+4);
         if(held==W_BASTION)(*cb)(rifleM*wp.cover,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
+        if(wp.drawLoader)(*cb)(rifleM*wp.loader,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
+        if(isArsenalRevolver(held))(*cb)(rifleM*wp.crane,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+6);
     } else if (!c.zombie && signature&&!mountedDshk) {
         for(int slot=0;slot<3;slot++) (*cb)(rifleM*scaleM(signatureScale,signatureScale,signatureScale)*T(0,.115f,.505f),SIGNATURE_WORLD_ID+(held-W_SPECTRE)*3+slot);
     } else if (!c.zombie&&!mountedDshk) emit(rifleM, gd.part);

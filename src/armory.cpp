@@ -20,7 +20,7 @@ bool assignWeaponKey(std::array<int,10>& keys,int slot,int weapon) {
     for(int i=0;i<10;i++)if(i!=slot&&keys[i]==weapon){keys[i]=old;break;}
     keys[slot]=weapon;return true;
 }
-static_assert(WEAPON_COUNT == 67 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
+static_assert(WEAPON_COUNT == 72 && WEAPON_COUNT <= WEAPON_CAP, "Update the explicit Armory roster when adding weapons");
 namespace {
 constexpr WeaponBits bit(int w) { return weaponBit(w); }
 constexpr WeaponBits arsenalRifles=weaponBitsBelow(std::min(WEAPON_COUNT,PRE_ARSENAL_WEAPON_COUNT+10))&~weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT);
@@ -28,11 +28,12 @@ constexpr WeaponBits arsenalSmgs=weaponBitsBelow(PRE_ARSENAL_WEAPON_COUNT+18)&~w
 constexpr WeaponBits arsenalShotguns=weaponBitsBelow(W_ARSENAL_SG_06+1)&~weaponBitsBelow(W_ARSENAL_SG_01);
 constexpr WeaponBits arsenalPrecision=weaponBitsBelow(W_ARSENAL_SR_06+1)&~weaponBitsBelow(W_ARSENAL_SR_01);
 constexpr WeaponBits arsenalLmgs=weaponBitsBelow(W_ARSENAL_LMG_06+1)&~weaponBitsBelow(W_ARSENAL_LMG_01);
-constexpr WeaponBits arsenalPistols=weaponBitsBelow(W_ARSENAL_HG_04+1)&~weaponBitsBelow(W_ARSENAL_HG_01);
-constexpr WeaponBits pistolMuzzles=bit(W_ARSENAL_HG_01);
-constexpr WeaponBits woodenRifle=bit(PRE_ARSENAL_WEAPON_COUNT+5),fixedMagazine=bit(PRE_ARSENAL_WEAPON_COUNT+6)|(arsenalShotguns&~bit(W_ARSENAL_SG_04))|bit(W_ARSENAL_SR_03)|bit(W_ARSENAL_LMG_01)|bit(W_ARSENAL_LMG_02)|bit(W_ARSENAL_LMG_03)|bit(W_ARSENAL_HG_04);
+constexpr WeaponBits arsenalPistols=weaponBitsBelow(W_ARSENAL_HG_06+1)&~weaponBitsBelow(W_ARSENAL_HG_01);
+constexpr WeaponBits arsenalRevolvers=weaponBitsBelow(W_ARSENAL_RV_03+1)&~weaponBitsBelow(W_ARSENAL_RV_01);
+constexpr WeaponBits pistolMuzzles=bit(W_ARSENAL_HG_01)|bit(W_ARSENAL_HG_06);
+constexpr WeaponBits woodenRifle=bit(PRE_ARSENAL_WEAPON_COUNT+5),fixedMagazine=bit(PRE_ARSENAL_WEAPON_COUNT+6)|(arsenalShotguns&~bit(W_ARSENAL_SG_04))|bit(W_ARSENAL_SR_03)|bit(W_ARSENAL_LMG_01)|bit(W_ARSENAL_LMG_02)|bit(W_ARSENAL_LMG_03)|bit(W_ARSENAL_HG_04)|arsenalRevolvers;
 constexpr WeaponBits rifles = bit(0) | bit(8) | bit(10) | arsenalRifles;
-constexpr WeaponBits pistols = bit(1) | bit(9) | arsenalPistols;
+constexpr WeaponBits pistols = bit(1) | bit(9) | arsenalPistols | arsenalRevolvers;
 constexpr WeaponBits snipers = bit(3) | bit(13) | arsenalPrecision;
 constexpr WeaponBits shotguns = bit(5) | bit(12) | arsenalShotguns;
 constexpr WeaponBits longGuns = rifles | snipers | shotguns | bit(7) | bit(11) | arsenalSmgs | arsenalLmgs;
@@ -84,7 +85,9 @@ const std::vector<WeaponMeta>& weaponDefs() {
         {W_ARSENAL_LMG_01,LMG,STANDARD,-1},{W_ARSENAL_LMG_02,LMG,STANDARD,-1},{W_ARSENAL_LMG_03,LMG,STANDARD,-1},
         {W_ARSENAL_LMG_04,LMG,STANDARD,-1},{W_ARSENAL_LMG_05,LMG,STANDARD,-1},{W_ARSENAL_LMG_06,LMG,STANDARD,-1},
         {W_ARSENAL_HG_01,PISTOL,STANDARD,-1},{W_ARSENAL_HG_02,PISTOL,STANDARD,-1},
-        {W_ARSENAL_HG_03,PISTOL,STANDARD,-1},{W_ARSENAL_HG_04,PISTOL,STANDARD,-1}
+        {W_ARSENAL_HG_03,PISTOL,STANDARD,-1},{W_ARSENAL_HG_04,PISTOL,STANDARD,-1},
+        {W_ARSENAL_HG_05,PISTOL,STANDARD,-1},{W_ARSENAL_HG_06,PISTOL,STANDARD,-1},
+        {W_ARSENAL_RV_01,PISTOL,STANDARD,-1},{W_ARSENAL_RV_02,PISTOL,STANDARD,-1},{W_ARSENAL_RV_03,PISTOL,STANDARD,-1}
     };
     return defs;
 }
@@ -115,20 +118,20 @@ const std::vector<AttachmentDef>& attachmentDefs() {
         auto add = [&](int id, Slot slot, const char* name, const char* desc, WeaponBits mask, long xp, Effects e, int optic = -1, bool suppressed = false) {
             d.push_back({id, slot, name, desc, mask, xp, e, optic, suppressed});
         };
-        const WeaponBits optics = bit(0) | bit(1) | bit(5) | bit(7) | bit(8) | bit(9) | arsenalRifles | arsenalSmgs | arsenalShotguns | arsenalPrecision | arsenalLmgs | arsenalPistols;
+        const WeaponBits optics = bit(0) | bit(1) | bit(5) | bit(7) | bit(8) | bit(9) | arsenalRifles | arsenalSmgs | arsenalShotguns | arsenalPrecision | arsenalLmgs | arsenalPistols | arsenalRevolvers;
         Effects e;
         add(IRON_SIGHT, OPTIC, "IRON SIGHTS", "OPEN SIGHT PICTURE", optics, 0, e, OPT_IRON);
         add(RED_DOT, OPTIC, "RED DOT", "UNMAGNIFIED PRECISION SIGHT", optics, 400, e, OPT_REDDOT);
         add(ACOG, OPTIC, "ACOG", "MAGNIFIED COMBAT SIGHT", bit(0) | bit(7) | bit(8) | arsenalRifles | arsenalSmgs | arsenalPrecision | arsenalLmgs, 1000, e, OPT_ACOG);
         add(SCOPE, OPTIC, "SCOPE", "LONG-RANGE MAGNIFICATION", snipers, 1800, e, OPT_SCOPE);
         e.damage = SUPPRESSOR_DMG_MUL; e.noise = .5f;
-        add(SUPPRESSOR, MUZZLE, "SUPPRESSOR", "QUIETER SHOTS / LESS DAMAGE", (optics&~arsenalPistols) | pistolMuzzles | bit(3), 600, e, -1, true);
+        add(SUPPRESSOR, MUZZLE, "SUPPRESSOR", "QUIETER SHOTS / LESS DAMAGE", (optics&~arsenalPistols&~arsenalRevolvers) | pistolMuzzles | bit(3), 600, e, -1, true);
         e = Effects(); e.recoil = RECOIL_GRIP_MUL; e.ads = 1.15f;
         add(FOREGRIP, UNDERBARREL, "FOREGRIP", "REDUCED RECOIL / SLOWER AIM", bit(0) | bit(5) | bit(7) | bit(8) | (arsenalRifles&~woodenRifle) | bit(W_ARSENAL_SMG_05) | bit(W_ARSENAL_SMG_07) | bit(W_ARSENAL_SG_04) | bit(W_ARSENAL_SR_05) | bit(W_ARSENAL_LMG_01) | bit(W_ARSENAL_LMG_04) | bit(W_ARSENAL_LMG_05), 200, e);
         e = Effects(); e.range = 1.18f; e.spread = .92f; e.ads = 1.12f; e.movement = .97f;
-        add(LONG_BARREL, BARREL, "LONG BARREL", "MORE RANGE / SLOWER HANDLING", firearms&~arsenalPistols, 800, e);
+        add(LONG_BARREL, BARREL, "LONG BARREL", "MORE RANGE / SLOWER HANDLING", firearms&~arsenalPistols&~arsenalRevolvers, 800, e);
         e = Effects(); e.range = .85f; e.spread = 1.08f; e.ads = .86f; e.sprintDelay = .88f;
-        add(COMPACT_BARREL, BARREL, "COMPACT BARREL", "FASTER HANDLING / LESS RANGE", firearms&~arsenalPistols, 500, e);
+        add(COMPACT_BARREL, BARREL, "COMPACT BARREL", "FASTER HANDLING / LESS RANGE", firearms&~arsenalPistols&~arsenalRevolvers, 500, e);
         e = Effects(); e.magazine = 1.4f; e.reload = 1.15f; e.ads = 1.08f; e.movement = .97f;
         add(EXTENDED_MAG, MAGAZINE, "EXTENDED MAGAZINE", "MORE ROUNDS / SLOWER RELOAD", firearms&~bit(W_ARSENAL_AR_04)&~fixedMagazine, 700, e);
         e = Effects(); e.movement = 1.05f; e.ads = .9f; e.recoil = 1.12f;
@@ -140,7 +143,7 @@ const std::vector<AttachmentDef>& attachmentDefs() {
         e = Effects(); e.damage = 1.06f; e.range = .88f; e.recoil = 1.04f;
         add(SOFT_POINT_AMMO, AMMUNITION, "SOFT POINT", "MORE DAMAGE / LESS RANGE", firearms, 1600, e);
         e = Effects(); e.recoil = .88f; e.noise = 1.15f; e.ads = 1.04f;
-        add(COMPENSATOR, MUZZLE, "COMPENSATOR", "LESS RECOIL / LOUDER SHOTS", (firearms&~arsenalPistols)|pistolMuzzles, 450, e);
+        add(COMPENSATOR, MUZZLE, "COMPENSATOR", "LESS RECOIL / LOUDER SHOTS", (firearms&~arsenalPistols&~arsenalRevolvers)|pistolMuzzles, 450, e);
         e = Effects(); e.reload = .82f; e.magazine = .8f;
         add(QUICK_MAG, MAGAZINE, "QUICK MAGAZINE", "FASTER RELOAD / FEWER ROUNDS", firearms&~bit(W_ARSENAL_AR_04)&~fixedMagazine, 1100, e);
         return d;

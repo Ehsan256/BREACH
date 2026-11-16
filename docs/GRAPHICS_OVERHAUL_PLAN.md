@@ -9,6 +9,9 @@ All new assets must be CC0 / CC-BY / self-made and recorded in `CREDITS.md` + th
 
 ## Status log (update as you go)
 
+- **Ninth gameplay batch candidate (2026-11-17):** Outrider, Palisade, Outlaw, Sundown and Kingsnake are registered in source at IDs 67-71 (45 additions / 72 total), profile version 12. Revolver cylinders remain attached, swing clear on a crane and rotate during firing; separate hammers and held speedloaders share FP/world presentation. The build and focused checks pass (534 weapon, 471 hand, 181 Armory, 94 profile and 84 graphics); the first Outlaw review exposed a missing visible cylinder crane, now added in source with an independent pose and fixed hinge; the corrected build passes 540 weapon, 471 hand, 84 graphics and 136 Hunt world checks, and three corrected Outlaw views are reviewed. Remaining native views and the quiet full suite are pending. Five authored models remain unregistered. GPU benchmarks remain deferred, and the separate main folder stays untouched.
+
+
 - **Eighth gameplay batch candidate (2026-11-16):** Bulwark, Viper, Cobalt, Hammerfall and Specter are registered in source at IDs 62-66 (40 additions / 67 total), profile version 11. Compact pistol support, authored slide travel, moving sight/optic ownership and class attachment zones are implemented; the build and focused checks pass (498 weapon, 441 hand, 180 Armory, 92 profile and 84 graphics); 60 native views are reviewed, and the quiet full run passes all 51 suites / 5,175 checks plus 80 networking and 201 standalone zombie checks. Ten authored models remain unregistered. The preceding 62-weapon build passes all 51 suites / 5,097 checks plus 80 networking and 201 standalone zombie checks. GPU benchmarks remain deferred, and the separate main folder stays untouched.
 
 

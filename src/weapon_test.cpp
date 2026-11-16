@@ -682,7 +682,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: legacy IDs and forty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 67 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and forty-five arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 72 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1839,7 +1839,7 @@ int Game::runReloadTests() {
         report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
                "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
     }
-    for(int wi=W_ARSENAL_HG_01;wi<=W_ARSENAL_HG_04;wi++) {
+    for(int wi=W_ARSENAL_HG_01;wi<=W_ARSENAL_HG_06;wi++) {
         resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
         casings.clear();tryFire();float peak=0;for(int frame=0;frame<8;frame++){tick();peak=std::max(peak,vm.slideBack);}
         const float travel=handlingSlideTravel(wi);
@@ -1847,6 +1847,32 @@ int Game::runReloadTests() {
                weaponFireSound(wi)==SND_PISTOL&&peak>travel*.8f&&vm.slideBack<.001f,"weapon %d peak mm %d",wi,int(peak*1000));
         tick(60);setAmmo(wi,1,20);tryFire();tick(3);
         report("arsenal pistol: final shot locks the moving assembly open",W(wi).mag==0&&vm.slideBack>=travel*.9f,"weapon %d",wi);
+    }
+    for(int wi=W_ARSENAL_RV_01;wi<=W_ARSENAL_RV_03;wi++) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();tick(10);
+        report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_PISTOL&&vm.slideBack==0,"weapon %d",wi);
+        tick(60);setAmmo(wi,WEAPONS[wi].magSize-2,20);casings.clear();droppedMags.clear();
+        const int before=total(wi);press('R');tick();bool cylinder=true,sawLoader=false,loaderContact=true;
+        for(int frame=0;frame<1000&&W(wi).reloading;frame++) {
+            tick();cylinder&=vm.drawMag;
+            if(vm.handling.loaderOn){sawLoader=true;const auto& p=weaponHandling(wi);const Vec3 pad=vm.handling.hands[1].glove.transformPoint({0,HAND_BAR_Y,-p.magazineSocket.radius});
+                loaderContact&=length(pad-vm.handling.loader.transformPoint(p.magazineContact))<.001f;}
+        }
+        report("arsenal revolver: reload ejects only spent cases and keeps the cylinder attached",casings.size()==2&&droppedMags.empty()&&cylinder&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before,"weapon %d cases %d",wi,int(casings.size()));
+        report("arsenal revolver: held speedloader retains an actual glove contact",sawLoader&&loaderContact,"weapon %d",wi);
+        WeaponPresentation state;state.flags=WP_RELOAD;state.phase=RP_MAG_IN;state.phaseU=600;
+        const auto opened=worldWeaponPose(wi,state),closed=worldWeaponPose(wi,WeaponPresentation{});
+        const Vec3 openCentre=(handlingRigidInverse(opened.gun)*opened.magazine).transformPoint({}),closedCentre=(handlingRigidInverse(closed.gun)*closed.magazine).transformPoint({});
+        report("arsenal revolver: world cylinder swings clear and the loader appears only during loading",opened.drawMagazine&&closed.drawMagazine&&opened.drawLoader&&!closed.drawLoader&&openCentre.x<-.095f&&std::fabs(closedCentre.x)<.001f,"weapon %d open mm %d",wi,int(openCentre.x*1000));
+        MeshBuilder crane;buildArsenalCrane(crane,wi);
+        const Vec3 hinge(-.055f,-.045f,0);
+        const Vec3 fixedClosed=(handlingRigidInverse(closed.gun)*closed.crane).transformPoint(hinge),fixedOpen=(handlingRigidInverse(opened.gun)*opened.crane).transformPoint(hinge);
+        report("arsenal revolver: visible crane remains joined at the fixed frame hinge",!crane.indices.empty()&&length(fixedClosed-fixedOpen)<.0001f,"weapon %d",wi);
+        WeaponPresentation firing;firing.flags=WP_FIRE;firing.shot=1;firing.actionU=400;
+        const auto cycling=worldWeaponPose(wi,firing);
+        report("arsenal revolver: cylinder rotates independently of the crane arm",length(cycling.magazine.transformDir({1,0,0})-cycling.crane.transformDir({1,0,0}))>.5f,"weapon %d",wi);
+
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

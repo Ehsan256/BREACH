@@ -89,7 +89,7 @@ int runArsenalModelTests() {
                     const auto& a=part.mesh.vertices[part.mesh.indices[i]];const auto& b=part.mesh.vertices[part.mesh.indices[i+1]];const auto& c=part.mesh.vertices[part.mesh.indices[i+2]];
                     Vec3 face=cross(b.pos-a.pos,c.pos-a.pos);valid&=length2(face)>1e-20f&&dot(face,a.normal+b.normal+c.normal)>=-1e-10f;
                 }
-                if(part.name=="Magazine")anchors&=length2(part.local.transformPoint({})-geometry.magazineSeat)<1e-10f;
+                if(part.name=="Magazine"||part.name=="Cylinder_Crane")anchors&=length2(part.local.transformPoint({})-geometry.magazineSeat)<1e-10f;
                 triangles+=part.mesh.indices.size()/3;
                 bounds.push_back(bound);
                 if(before&&!valid)logLine("[arsenal-art] invalid geometry: %s LOD%d %s",geometry.code,lod,part.name.c_str());
@@ -110,6 +110,7 @@ int runArsenalModelTests() {
             if(number==32||number==36)expected.insert("Support_Legs");
             if(number>=37&&number<=46){expected.erase("Stock");expected.erase("Stock_Pad");expected.erase("Handguard");}
             if(number==39||number==41)expected.insert("Hammer");
+            if(number>=43&&number<=46)expected.insert("Cylinder_Crane");
             if(number>=47)expected.insert("Foregrip");
             if(number==47||number==48)expected.insert("Carry_Handle");
             if(number==50)expected.insert("Indicators");
