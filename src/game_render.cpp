@@ -327,6 +327,8 @@ void Game::render() {
     }
     g_vegetationFrame=g_terrainFrame;
     frameConstantsUpdate(g_terrainFrame);
+    sceneFrame.vp=vp;sceneFrame.camPos=camPos;
+    beginArmoryGlassFrame(*this);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
     gfxperf::passEnd(GP_WORLD);
@@ -377,6 +379,7 @@ void Game::render() {
         WeatherView weatherView;weatherView.vp=vp;weatherView.camera=camPos;weatherView.right=right;weatherView.up=up;weatherView.tonemap=!(postEnabled&&gfxQuality>0);
         weatherDraw(mapIndex,renderScale<.7f?0:gfxQuality,gameTime,float(width)/height,ambient,weatherView);
     }
+    drawArmoryGlassFrame(*this);
     gfxperf::passEnd(GP_FX);
     stage("effects");
 

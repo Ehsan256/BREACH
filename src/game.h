@@ -89,7 +89,8 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[WEAPON_COUNT] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK" };
+static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
 static const char* FACE_NAMES[FACE_COUNT] = {
@@ -130,7 +131,7 @@ struct WeaponDef {
     float headMul, limbMul;                 // per-weapon head / limb multipliers (torso 1.0, neck 1.5 stay global)
 };
 
-static const WeaponDef WEAPONS[WEAPON_COUNT] = {
+static const WeaponDef WEAPONS[] = {
     { "M4A1 CARBINE", 30, 120, 240, 30.0f, 720.0f, true,  deg2rad(1.85f), deg2rad(0.16f), 2.10f, 1.00f, 240.0f, 58.0f, 0, 1, 1, 0.0f, 120.0f, 0.65f, 2.0f, 0.70f },
     { "G22 SIDEARM", 15, 45, 90, 26.0f, 420.0f, false, deg2rad(2.20f), deg2rad(0.36f), 1.45f, 0.55f, 140.0f, 62.0f, 0, 1, 0, 0.0f, 25.0f, 0.60f, 2.0f, 0.70f },
     { "M134 MINIGUN", 150, 300, 600, 18.0f, 1200.0f, true, deg2rad(3.60f), deg2rad(1.10f), 5.50f, 0.50f, 180.0f, 52.0f, 0, 1, 0, 0.0f, 1.0f, 1.00f, 1.6f, 0.70f },
@@ -178,8 +179,14 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     { "AR-07 NOMAD", 30, 120, 240, 32, 700, true, deg2rad(1.90f), deg2rad(.15f), 2.45f, 1.04f, 250, 59, 0, 1, 1, 35, 130, .66f, 2.0f, .72f },
     { "AR-08 HALCYON", 20, 80, 160, 38, 590, false, deg2rad(2.20f), deg2rad(.08f), 2.65f, 1.23f, 300, 56, 0, 1, 1, 50, 175, .73f, 2.0f, .76f },
     { "AR-09 CINDER", 25, 100, 200, 29, 830, true, deg2rad(2.20f), deg2rad(.18f), 2.10f, 1.05f, 205, 62, 0, 1, 1, 25, 100, .61f, 2.0f, .70f },
-    { "AR-10 AEGIS", 30, 120, 240, 31, 740, true, deg2rad(1.75f), deg2rad(.12f), 2.32f, .99f, 255, 59, 0, 1, 1, 35, 135, .67f, 2.0f, .72f }
+    { "AR-10 AEGIS", 30, 120, 240, 31, 740, true, deg2rad(1.75f), deg2rad(.12f), 2.32f, .99f, 255, 59, 0, 1, 1, 35, 135, .67f, 2.0f, .72f },
+    { "SMG-01 PIPER", 32, 128, 256, 22, 850, true, deg2rad(1.55f), deg2rad(.29f), 1.78f, .45f, 145, 65, 0, 1, 1, 15, 52, .49f, 1.8f, .73f },
+    { "SMG-02 MANTIS", 30, 120, 240, 24, 790, true, deg2rad(1.70f), deg2rad(.24f), 1.98f, .55f, 165, 63, 0, 1, 1, 18, 60, .53f, 1.8f, .74f },
+    { "SMG-03 SWITCHBACK", 42, 126, 252, 20, 940, true, deg2rad(1.65f), deg2rad(.31f), 2.30f, .41f, 140, 64, 0, 1, 1, 13, 47, .47f, 1.8f, .72f },
+    { "SMG-04 VESPER", 28, 112, 224, 23, 820, true, deg2rad(1.40f), deg2rad(.21f), 1.85f, .48f, 155, 64, 0, 1, 1, 17, 57, .52f, 1.8f, .74f },
+    { "SMG-05 ROOK", 30, 120, 240, 29, 620, true, deg2rad(1.95f), deg2rad(.25f), 2.28f, .76f, 180, 61, 0, 1, 1, 20, 70, .56f, 1.9f, .76f }
 };
+static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
 // ---- damage model helpers (plan 1.1): pure functions so the headless test can check the numbers ----
 static inline float weaponFalloff(const WeaponDef& d, float dist) {

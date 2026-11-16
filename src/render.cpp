@@ -64,7 +64,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         if(framed){logLine("[frame-ubo] fragment compile fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
-    cache.clear();uniformLocations.clear();
+    cache.clear();uniformLocations.clear();uniformValues.reset();
     prog = glCreateProgram();
     glAttachShader(prog, vs);
     glAttachShader(prog, fs);
@@ -89,6 +89,7 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
     gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
     bool bound=frameConstantsAttach(prog);
     if(framed&&!bound){logLine("[frame-ubo] program %u has no compatible active frame block",prog);frameConstantsDisable();destroy();return compile(vsSrc,originalFragment,err);}
+    if(!getenv("MW4_NOUNIFORMVALUECACHE")){uniformValues=std::make_shared<UniformState>();uniformValues->program=prog;}
     return true;
 }
 
@@ -98,6 +99,7 @@ void Shader::destroy() {
     prog = 0;
     cache.clear();
     uniformLocations.clear();
+    uniformValues.reset();
 }
 
 void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx) {

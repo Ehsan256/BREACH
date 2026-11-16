@@ -1,20 +1,28 @@
 # Arsenal production catalog
 
 `arsenal-catalog.json` preserves all 50 source briefs, ten five-weapon batches,
-planned append-only IDs 27–76, required sockets, LOD requirements and a
-right-handed authoring-to-engine rotation. `prepare-arsenal-catalog.py --check`
-checks freshness against the specification and the existing 27-name ID boundary.
+append-only IDs 27-76, required sockets, three LODs and reversible authoring axes.
+Run `python tools/prepare-arsenal-catalog.py --check` to check freshness.
 
-Five entries are now `implemented_pending_acceptance`, with 15 authored LODs
-and measured socket transforms. The remaining 45 remain `planned_not_registered`.
-Empty authored model and socket-transform fields do not count as completed assets
-or playable guns. The working registry has 32 weapons. AR-03 Bastion, AR-04 Kestrel
-and LMG-01 Atlas collide with existing names; class codes qualify all new names.
+The source registry contains 42 weapons: the unchanged original 27, ten new
+rifles and five new SMGs. Fifteen original models / 45 LODs are packaged under
+`assets/weapons/models`. Their status is `implemented_pending_acceptance`;
+registration and geometry alone do not satisfy gameplay, visual and performance
+acceptance. Thirty-five designs remain unimplemented.
 
-The first playable batch must connect five distinct models to weapon definitions,
-presentation/handling, inventory/UI, first-/third-person rendering and networking,
-then pass geometry/silhouette, gameplay, save/load and replication checks.
-The source now reserves 96 inventory/XP/upgrade entries and three ownership words;
-that expansion is under validation with protocol 42. Reserving a future ID in
-this catalog does not register a model or gameplay definition. See `batch-01.md`
-for the current acceptance limits and `../graphics-architecture.md` for migration.
+Storage reserves 96 inventory/XP/upgrade slots and three ownership words.
+Profiles migrate each five-weapon roster step while retaining prior ownership
+and XP. The current source profile version is 6. Protocol 43 combines upstream
+Hunt rotation with the deliberate arsenal storage expansion; a roster-count
+handshake additionally rejects incompatible live builds.
+
+The 42-weapon build passes all 51 suites / 4,781 checks plus 80 standalone
+networking checks. Native SMG captures and fresh performance acceptance are
+in progress. The 37-weapon predecessor's initial sweep failed Desert at 57 FPS;
+its later cache build reaches 63-79 FPS. An intervening full-run zombie movement
+failure and a successful standalone rerun are retained alongside the new full pass.
+The separate main working directory is untouched.
+
+See `batch-01.md`, `batch-02.md`, `batch-03.md` and the evidence directories under
+`../images/graphics/arsenal`. This is not completion of the 50 additions or the
+remaining graphics overhaul.

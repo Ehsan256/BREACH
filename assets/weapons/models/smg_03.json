@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 13,
+  "weapon_id": 39,
+  "code": "SMG-03",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.22999998900000002,
+      0,
+      0.0879999961
+    ],
+    "Socket_Optic": [
+      -0.0,
+      0,
+      0.17099999659999998
+    ],
+    "Socket_Muzzle": [
+      0.440000027,
+      0,
+      0.12299999619999999
+    ],
+    "Socket_Underbarrel": [
+      0.22999998900000002,
+      0,
+      0.0699999969
+    ],
+    "Socket_Side": [
+      0.02500000600000002,
+      0.0500000007,
+      0.11499999678
+    ],
+    "Socket_Stock": [
+      -0.06999999299999998,
+      0,
+      0.104999997
+    ],
+    "Socket_Magazine": [
+      0.125,
+      0,
+      -0.036000006000000015
+    ],
+    "action": [
+      0.010000019999999998,
+      0.0370000005,
+      0.1389999988
+    ],
+    "eject": [
+      0.010000019999999998,
+      -0.0359999985,
+      0.13199999769999998
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Handguard",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Stock",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Stock_Pad",
+      "material": "M_Rubber",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Black",
+      "pivot": [
+        0.125,
+        0,
+        -0.036000006000000015
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.289999992,
+        0,
+        0.104999997
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.104999997,
+      -0.289999992
+    ]
+  },
+  "native_metadata_sha256": "e4f3ee7df11e0029d0523098150423d8a16ce7ebe235b584e272ade22c32ca1f",
+  "lods": [
+    {
+      "file": "smg_03_lod0.obj",
+      "vertices": 6609,
+      "triangles": 8420,
+      "sha256": "97e0a78a514513c3104ba3a48fe9d9de2eea35bd9b9a8951c51e555c2fa7c7a6",
+      "native_sha256": "1fd023495a733a0bdbd92912542536adf58f658252080380989c2095516f413f"
+    },
+    {
+      "file": "smg_03_lod1.obj",
+      "vertices": 2609,
+      "triangles": 3272,
+      "sha256": "295d99acb355eef9065c6ef1de65dc514216ad63b92be39b4b7f7f8e53aa0897",
+      "native_sha256": "a8d4dc7d5621e578f9e842d8dbaefd4d536219e3bc05bd64597bee68c31644ac"
+    },
+    {
+      "file": "smg_03_lod2.obj",
+      "vertices": 1177,
+      "triangles": 1104,
+      "sha256": "71d0c87c8984a6194c1492426e42d8b6dfacea4adc3702ba037db1e1aabfe950",
+      "native_sha256": "ada24c267ca1c00e0226b24c13de385667109f9f52110b367facd1463c57d0d3"
+    }
+  ]
+}

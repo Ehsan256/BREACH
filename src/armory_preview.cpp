@@ -23,6 +23,17 @@ Shader arsenalWorldShader;
 HGLRC arsenalWorldContext=nullptr;
 int arsenalWorldFrame=-1;
 bool arsenalWorldAttempted=false;
+struct GlassDraw {const Mesh* mesh;Mat4 model;float distance;};
+std::vector<GlassDraw> worldGlass;
+Game* glassOwner=nullptr;
+struct GlassGLState {
+    using Separate=void(APIENTRY*)(GLenum,GLenum,GLenum,GLenum);
+    Separate separate=reinterpret_cast<Separate>(wglGetProcAddress("glBlendFuncSeparate"));
+    GLint program=0,blend[4]={};GLboolean depthWrite=GL_TRUE,enabled=GL_FALSE,cull=GL_FALSE;
+    GlassGLState(){glGetIntegerv(CURRENT_PROGRAM,&program);const GLenum states[]={0x80C9,0x80C8,0x80CB,0x80CA};for(int i=0;i<4;i++)glGetIntegerv(states[i],&blend[i]);glGetBooleanv(GL_DEPTH_WRITEMASK,&depthWrite);enabled=glIsEnabled(GL_BLEND);cull=glIsEnabled(GL_CULL_FACE);}
+    void begin(){glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDisable(GL_CULL_FACE);glDepthMask(GL_FALSE);}
+    ~GlassGLState(){if(separate)separate(blend[0],blend[1],blend[2],blend[3]);glDepthMask(depthWrite);if(enabled)glEnable(GL_BLEND);else glDisable(GL_BLEND);if(cull)glEnable(GL_CULL_FACE);else glDisable(GL_CULL_FACE);glUseProgram(program);}
+};
 bool prepareWorldWeaponShader() {
     if(!weaponPbrShaderReady()||getenv("MW4_SCENEFS")||getenv("MW4_OLDPBR"))return false;
     if(arsenalWorldContext!=wglGetCurrentContext()) {
@@ -142,14 +153,23 @@ void corners(ArmoryBounds& b,const ArmoryBounds& source,const Mat4& m) {
     if(!source.valid())return;
     for(int i=0;i<8;i++)b.add(m.transformPoint({i&1?source.hi.x:source.lo.x,i&2?source.hi.y:source.lo.y,i&4?source.hi.z:source.lo.z}));
 }
+void buildGlass(ArmoryGeometry& g,int w,int lod=0) {
+    if(g.glassBuilt||!isArsenalWeapon(w))return;
+    MeshBuilder body,magazine;
+    for(const auto& p:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(p.material==ARS_GLASS) {
+        if(p.name=="Magazine_Window")appendArsenalPart(magazine,p,false);else appendArsenalPart(body,p);
+    }
+    if(!body.indices.empty())g.glass=body.build();if(!magazine.indices.empty())g.magazineGlass=magazine.build();g.glassBuilt=true;
+}
 void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     if(g.built)return;
+    buildGlass(g,w,lod);
     auto sockets=armoryWeaponSockets(w);MeshBuilder base[VMM_COUNT];
     if(isArsenalWeapon(w))buildArsenalWeapon(w,base,lod);else buildWeaponModel(w,base);
     for(int k=0;k<3;k++) {
         MeshBuilder parts[4];
         if(isArsenalWeapon(w)) {
-            for(const auto& source:arsenalRifleModel(arsenalWeaponSpec(w),lod).parts)if(source.material==k&&source.name!="Magazine"&&source.name!="Action") {
+            for(const auto& source:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(source.material==k&&source.name!="Magazine"&&source.name!="Action") {
                 MeshBuilder mesh;appendArsenalPart(mesh,source);
                 if(source.name=="Optic")appendArsenalPart(parts[3],source);
                 else partition(w,mesh,sockets,parts);
@@ -242,11 +262,12 @@ void ArmoryPreview::destroy() {
     arsenalWorldShader.destroy();arsenalWorldContext=nullptr;arsenalWorldFrame=-1;arsenalWorldAttempted=false;
     if(fbo)glDeleteFramebuffers(1,&fbo);if(color)glDeleteTextures(1,&color);if(depth)glDeleteTextures(1,&depth);
     fbo=color=depth=0;width=height=0;valid=false;
-    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.magazineFull.destroy();g.actionFull.destroy();g=ArmoryGeometry();};
+    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.magazineFull.destroy();g.actionFull.destroy();g.glass.destroy();g.magazineGlass.destroy();g=ArmoryGeometry();};
     for(auto& g:geometry)release(g);
     for(auto& item:arsenalLods)release(item.second);arsenalLods.clear();
     barrelSleeve.destroy();compensator.destroy();cheekRest.destroy();for(auto& c:charms)c.destroy();accessoriesBuilt=false;
     shader.destroy();
+    worldGlass.clear();glassOwner=nullptr;
 }
 
 armory::WeaponConfig armoryAppearance(const WeaponState& state,int w) {
@@ -257,10 +278,33 @@ armory::WeaponConfig armoryAppearance(const WeaponState& state,int w) {
 }
 
 struct ArmoryPreviewAccess {
+    static void glass(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& c,bool magazine) {
+        static const bool enabled=getenv("MW4_NOARSENALGLASS")==nullptr;
+        if(!enabled||!isArsenalWeapon(c.weapon)||(!magazine&&replaceOptic(c)))return;
+        auto& g=game.armoryPreview.geometry[c.weapon];buildGlass(g,c.weapon);
+        const Mesh& mesh=magazine?g.magazineGlass:g.glass;if(!mesh.indexCount)return;
+        GlassGLState saved;if(!saved.separate)return;saved.begin();shader.use();
+        shader.set1i("uGlass",1);shader.set3f("uGlassCam",{0,0,0});
+        shader.setMat4("uModel",magazine?model*magazineMatrix(c,g.magazine):model);mesh.draw();shader.set1i("uGlass",0);
+    }
+    static void worldGlassFrame(Game& game) {
+        static const bool enabled=getenv("MW4_NOARSENALGLASS")==nullptr;
+        if(!enabled||glassOwner!=&game||worldGlass.empty())return;
+        GlassGLState saved;if(!saved.separate)return;saved.begin();
+        auto& shader=game.vmShader;shader.use();shader.setMat4("uVP",game.sceneFrame.vp);
+        shader.set1i("uTex",0);shader.set1i("uNormalMap",2);shader.set1i("uRoughMap",3);shader.set1i("uIblCube",4);
+        shader.set1i("uTonemap",!(game.postEnabled&&game.gfxQuality>0));shader.set1i("uGlass",1);shader.set3f("uGlassCam",game.sceneFrame.camPos);
+        std::sort(worldGlass.begin(),worldGlass.end(),[](const GlassDraw& a,const GlassDraw& b){return a.distance>b.distance;});
+        for(const auto& item:worldGlass){shader.setMat4("uModel",item.model);item.mesh->draw();}
+        shader.set1i("uGlass",0);worldGlass.clear();
+    }
     static void prepareArsenal(Game& game) {
         if(!glGenVertexArrays)return;
         prepareWorldWeaponShader();
-        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)for(int lod=1;lod<3;lod++)buildGeometry(game.armoryPreview.arsenalLods[{w,lod}],w,lod);
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++) {
+            buildGlass(game.armoryPreview.geometry[w],w);
+            for(int lod=1;lod<3;lod++)buildGeometry(game.armoryPreview.arsenalLods[{w,lod}],w,lod);
+        }
     }
     static void draw(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& input,int slot,bool scene,bool depth=false) {
         armory::WeaponConfig c=input;armory::normalize(c);
@@ -289,6 +333,15 @@ struct ArmoryPreviewAccess {
             float distance=length(Vec3(model.m[12],model.m[13],model.m[14])-camera);lod=distance>30?2:distance>12?1:0;
         }
         auto& preview=game.armoryPreview;auto& geo=lod?preview.arsenalLods[{w,lod}]:preview.geometry[w];
+        if(!depth&&scene&&isArsenalWeapon(w)&&lod==0&&glassOwner==&game) {
+            if(slot==3&&c.attachments[armory::MAGAZINE]!=0)buildGeometry(geo,w,lod);
+            buildGlass(geo,w);
+            const Mesh* glass=slot==0&&!replaceOptic(c)?&geo.glass:slot==3?&geo.magazineGlass:nullptr;
+            if(glass&&glass->indexCount) {
+                const Mat4 transform=slot==3?model*magazineMatrix(c,geo.magazine):model;
+                worldGlass.push_back({glass,transform,length2(Vec3(transform.m[12],transform.m[13],transform.m[14])-game.sceneFrame.camPos)});
+            }
+        }
         bool reshaped=lod>0||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
         if(reshaped)buildGeometry(geo,w,lod);
         if(barrelScale(c)!=1||c.charm>=0||c.attachments[armory::MUZZLE]==armory::COMPENSATOR||c.attachments[armory::STOCK]==armory::STABLE_STOCK)buildAccessories(preview);
@@ -404,13 +457,8 @@ struct ArmoryPreviewAccess {
         if(pose.drawMagazine)draw(game,shader,view*pose.magazine,c,3,false);
         draw(game,shader,view*pose.action,c,4,false);
         if(c.weapon==W_BASTION)draw(game,shader,view*pose.cover,c,5,false);
-        if(saved.blendSeparate&&isArsenalWeapon(c.weapon)&&weaponStockOptic(c.weapon)!=OPT_IRON&&!replaceOptic(c)) {
-            if(!game.vmExtra[7].indexCount)game.buildWeaponMesh(7);
-            const auto& g=arsenalRifleGeometry(arsenalWeaponSpec(c.weapon));
-            shader.set1i("uGlass",1);shader.setMat4("uModel",view*pose.gun*Mat4::translation(g.opticRail+Vec3(0,.044f,.030f))*Mat4::scaling(Vec3(.020f/.0244f))*Mat4::translation({0,-.087f,.207f}));
-            glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
-            game.vmExtra[7].draw();glDepthMask(GL_TRUE);glDisable(GL_BLEND);shader.set1i("uGlass",0);
-        }
+        glass(game,shader,view*pose.gun,c,false);
+        if(pose.drawMagazine)glass(game,shader,view*pose.magazine,c,true);
         p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=true;++p.renders;
         return p.color;
     }
@@ -426,6 +474,9 @@ void drawArmoryWeaponShadow(Game& game,Shader& shader,const Mat4& model,const ar
     ArmoryPreviewAccess::draw(game,shader,model,c,slot,true,true);
 }
 void prepareArsenalWorldLods(Game& game){ArmoryPreviewAccess::prepareArsenal(game);}
+void drawArmoryWeaponGlass(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& c,bool magazine){ArmoryPreviewAccess::glass(game,shader,model,c,magazine);}
+void beginArmoryGlassFrame(Game& game){worldGlass.clear();glassOwner=&game;}
+void drawArmoryGlassFrame(Game& game){ArmoryPreviewAccess::worldGlassFrame(game);}
 
 int runArmoryPreviewTests(Game& game) {
     int failures=0,checks=0,testWeapon=-1;
@@ -479,6 +530,29 @@ int runArmoryPreviewTests(Game& game) {
     for(int slot=0;slot<armory::SLOT_COUNT;slot++){b=a;b.attachments[slot]=1;check(!sameConfig(a,b),"every attachment invalidates cache");}
     b=a;b.skin=1;check(!sameConfig(a,b),"skin invalidates cache");b=a;b.charm=0;check(!sameConfig(a,b),"charm invalidates cache");
     if(game.vmShader.prog&&wglGetCurrentContext()) {
+        {
+            PreviewGLState restored;
+            using ReadUniform=void(APIENTRY*)(GLuint,GLint,GLfloat*);
+            auto read=reinterpret_cast<ReadUniform>(wglGetProcAddress("glGetUniformfv"));
+            Shader probe;std::string error;
+            const char* vertex="#version 330 core\nlayout(location=0) in vec3 p;void main(){gl_Position=vec4(p,1);}";
+            const char* fragment="#version 330 core\nuniform vec3 uTint;uniform float uScalar;uniform vec4 uArray[2];out vec4 f;void main(){f=vec4(uTint*uScalar,1)+uArray[0]+uArray[1];}";
+            bool linked=probe.compile(vertex,fragment,error);check(linked&&read,"uniform cache probe compiles and exposes native uniform readback");
+            if(linked&&read) {
+                probe.use();probe.set3f("uTint",1,0,0);Shader alias=probe;
+                alias.set3f("uTint",0,1,0);probe.set3f("uTint",1,0,0);
+                GLfloat value[4]={};read(probe.prog,glGetUniformLocation(probe.prog,"uTint"),value);
+                check(value[0]==1&&value[1]==0,"copies of one program share uniform changes instead of retaining stale independent values");
+                probe.set4f("uArray[1]",1,0,0,1);
+                const GLfloat raw[]={0,0,1,1,0,1,0,1};glUniform4fv(probe.u("uArray[0]"),2,raw);
+                probe.set4f("uArray[1]",1,0,0,1);read(probe.prog,glGetUniformLocation(probe.prog,"uArray[1]"),value);
+                check(value[0]==1&&value[1]==0,"raw array writes invalidate cached tail elements before a later scalar update");
+                probe.destroy();linked=probe.compile(vertex,fragment,error);probe.use();probe.set1f("uScalar",.375f);
+                read(probe.prog,glGetUniformLocation(probe.prog,"uScalar"),value);
+                check(linked&&value[0]==.375f,"relinked programs receive their first uniform values after cache reset");
+            }
+            probe.destroy();
+        }
         int weapon=game.curWeapon,mag=game.weapons[weapon].mag,reserve=game.weapons[weapon].reserve;
         float yaw=game.player.yaw,pitch=game.player.pitch;
         PreviewGLState before;glActiveTexture(before.active);

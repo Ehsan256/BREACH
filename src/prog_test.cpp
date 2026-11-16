@@ -356,6 +356,14 @@ int runProgTests() {
         for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)migratedOk&=migrated.inventory.weapons[w];
         chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
         Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
+        if(WEAPON_COUNT>37) {
+            auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 5\n");
+            auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 37");
+            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
+            for(int w=0;w<37;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=37;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
+            chk(ok,"version 5 migration preserves rifle ownership and grants only newer SMG IDs");
+        }
         if(WEAPON_COUNT>32) {
             auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 4\n");
             auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 32");
@@ -364,6 +372,8 @@ int runProgTests() {
             for(int w=0;w<32;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
             for(int w=32;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
             chk(ok,"version 4 migration preserves the first rifle batch's explicit ownership and grants only newer IDs");
+            auto wrongRoster=older;at=wrongRoster.find("roster 32");wrongRoster.replace(at,9,"roster "+std::to_string(WEAPON_COUNT));
+            Profile rejected;chk(!parse(seal(wrongRoster),rejected),"an older profile schema cannot claim a roster that needs missing high ownership words");
             Profile high;high.inventory.weapons.fill(false);high.inventory.weapons[32]=true;high.wxp[32]=8765;
             Profile back;bool highOk=parse(serialize(high),back)&&back.inventory.weapons[32]&&back.wxp[32]==8765&&!back.inventory.weapons[0];
             chk(highOk,"second ownership word and weapon XP survive a current-profile save/load");

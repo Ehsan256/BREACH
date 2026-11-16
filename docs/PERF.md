@@ -458,3 +458,28 @@ and three pixel-identical single-map recovery pairs. [Checkpoint details](images
 include smaller far tiles, retained fallback memory, rejected shader shapes,
 full-clear behaviour and excluded concurrent-game measurements. More budget
 recovery is required before adding a HIGH full-screen pass.
+
+
+### Arsenal renderer checkpoint - 2026-11-16
+
+Native 37-weapon/protocol-43 controls and evidence are in
+[the arsenal reports](weapons/batch-02.md) and
+[cache benchmark logs](images/graphics/arsenal/batch03/bench-value-cache-full/).
+Intel UHD 730, driver 30.0.101.1109, serial private desktop, 1920x1080,
+Medium quality / 0.85 scale, held AR-10; no concurrent game or build.
+
+| Map | FPS | Wall avg / p95 / p99 ms | GPU ms | CPU submit ms | Draws / tris |
+|---|---:|---|---:|---:|---|
+| Blackout Street | 79 | 12.68 / 14.37 / 14.88 | 10.37 | 2.008 | 700 / 1354K |
+| Dockyard | 76 | 13.23 / 15.36 / 17.15 | 10.68 | 2.295 | 673 / 1357K |
+| Desert Outpost | 63 | 15.86 / 18.40 / 19.23 | 12.39 | 3.093 | 782 / 1338K |
+| Night Depot | 64 | 15.59 / 18.31 / 20.51 | 12.58 | 2.790 | 786 / 1398K |
+| Breach Tower | 63 | 15.76 / 18.16 / 19.12 | 13.01 | 2.440 | 397 / 814K |
+
+The earlier complete sweep failed Desert at 57 FPS / 17.41 ms wall and is
+retained. Matched scalar-cache ON/OFF CPU submissions are 2.724/2.980 ms
+Desert and 1.972/2.220 ms Tower; GPU clocks/total wall vary, so the complete
+frame gain is not attributed to caching. Four native image pairs are exactly
+pixel-identical. Medium average target passes this sweep; percentile smoothness
+and High headroom remain open. Resident VRAM is unavailable on this driver.
+The 42-weapon source build is still under validation.

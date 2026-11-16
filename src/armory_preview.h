@@ -25,8 +25,10 @@ struct ArmoryGeometry {
     Mesh body[3], stock[3], barrel[3], optic[3];
     Mesh actionBody, actionBarrel;
     Mesh magazineFull,actionFull;
+    Mesh glass,magazineGlass;
     ArmoryBounds bounds, magazine;
     bool built = false;
+    bool glassBuilt = false;
 };
 struct ArmoryPreview {
     Shader shader; // Same VM material shader, separate uniforms from live first-person rendering.
@@ -48,4 +50,7 @@ GLuint armoryPreviewTexture(Game&, const armory::WeaponConfig&, float yaw, float
 void drawArmoryWeaponPart(Game&, Shader&, const Mat4& model, const armory::WeaponConfig&, int slot, bool scene = false);
 void drawArmoryWeaponShadow(Game&,Shader&,const Mat4&,const armory::WeaponConfig&,int slot);
 void prepareArsenalWorldLods(Game&);
+void drawArmoryWeaponGlass(Game&,Shader&,const Mat4&,const armory::WeaponConfig&,bool magazine=false);
+void beginArmoryGlassFrame(Game&);
+void drawArmoryGlassFrame(Game&);
 int runArmoryPreviewTests(Game&);
