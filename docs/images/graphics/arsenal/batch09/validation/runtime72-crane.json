@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_arsenal72_crane",
+    "EngineSHA256":  "FBFE37035615C636F1D23725A1C62642A67EF4DC6F373EA4AE12331293FCEF77",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  967,
+    "AssetSetSHA256":  "505C9D4B853FEFB009D31D9443954ABA9C14028E0B59845501AA7DEC71DAD7CE",
+    "RuntimePEReceipt":  "runtime72-crane.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

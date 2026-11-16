@@ -28,10 +28,10 @@ void flutedCylinder(MeshBuilder& m,float radius,float half,float depth,int lod){
   for(int i=0;i<=segments;i++){float a=2*PI*i/segments,f=std::max(0.f,std::cos(a*6)),r=radius-depth*std::pow(f,8.f);m.vertices.push_back({{r*std::cos(a),r*std::sin(a),end*half},{0,0,float(end)},{.5f+.5f*std::cos(a),.5f+.5f*std::sin(a)},metal});}
   for(int i=0;i<segments;i++){m.indices.push_back(centre);m.indices.push_back(start+i+(end>0?0:1));m.indices.push_back(start+i+(end>0?1:0));}
  }
- if(lod==0)for(int i=0;i<6;i++){
-  float a=2*PI*i/6;Vec3 p(std::cos(a)*radius*.59f,std::sin(a)*radius*.59f,-half-.0006f);
+ if(lod==0)for(int face:{-1,1})for(int i=0;i<6;i++){
+  float a=2*PI*i/6;Vec3 p(std::cos(a)*radius*.59f,std::sin(a)*radius*.59f,face*(half+.0006f));
   arRing(m,p,radius*.18f,radius*.115f,.001f,edge*.7f,16);
-  m.addDisc(p+Vec3(0,0,.00015f),{0,0,-1},{1,0,0},{0,-1,0},radius*.115f,16,dark,.30f);
+  m.addDisc(p+Vec3(0,0,face*.00015f),{0,0,float(face)},{1,0,0},{0,float(face),0},radius*.115f,16,dark,.30f);
  }
 }
 ArsenalModel buildRevolver(int n,int lod){
@@ -46,6 +46,10 @@ ArsenalModel buildRevolver(int n,int lod){
   extrude(m,Mat4(),{Sec(rear+.030f,width*.95f,.0275f,0,-.017f,3.5f),Sec(cz+half+.020f,width*.95f,.020f,0,-.023f,3.5f),Sec(cz+half-.020f,width*.80f,.010f,0,cy-radius-.022f,3.5f)},16,metal,.24f);
   arBlock(m,{0,.030f,rear-.018f},{width*1.6f,.055f,.045f},metal,.004f);
   if(heavy)for(int side:{-1,1})arBlock(m,{side*(width+.002f),cy,cz+half+.015f},{.010f,.11f,.050f},poly,.004f);
+  // Fixed exterior hinge bracket meets the articulated crane, without an internal mechanism.
+  arStrut(m,{-width,cy-.045f,cz+half+.010f},{-.055f,cy-.045f,cz+half+.010f},.008f,metal);
+  cyl(m,T(-.055f,cy-.045f,cz+half+.010f),-.013f,.013f,.009f,edge*.7f,16,.001f);
+
   if(lod==0)for(int side:{-1,1})for(float z:{rear-.015f,cz-half-.014f})cyl(m,basisZ({side*(width+.001f),.019f,z},{float(side),0,0}),0,.002f,.0035f,edge,12,.0005f);
   auto& rail=arPart(out,"Top_Rail",ARS_METAL).mesh;
   if(heritage)cyl(rail,T(0,g.opticRail.y-.006f,0),cz-half-.02f,cz+half+.02f,.011f,metal,32,.001f,.23f);
@@ -73,6 +77,11 @@ ArsenalModel buildRevolver(int n,int lod){
  {
   auto& p=arPart(out,"Magazine",ARS_METAL);p.local=T(g.magazineSeat);
   flutedCylinder(p.mesh,radius,half,shortGun?.007f:heavy?.006f:heritage?.0015f:.0025f,lod);
+  auto& crane=arPart(out,"Cylinder_Crane",ARS_METAL);crane.local=T(g.magazineSeat);
+  arStrut(crane.mesh,{-.055f,-.045f,half+.010f},{0,-radius*.65f,half+.010f},.007f,metal);
+  arStrut(crane.mesh,{0,-radius*.65f,half+.010f},{0,0,half+.010f},.007f,metal);
+  cyl(crane.mesh,T(0,0,half+.010f),-.016f,.008f,.009f,edge*.75f,16,.001f);
+
   auto& grip=arPart(out,"Grip",shortGun?ARS_RUBBER:ARS_POLYMER).mesh;
   const Vec3 furniture=shortGun?rubber:heavy?poly:wood;
   extrude(grip,T(g.primaryGrip)*RX(PI*.5f),{Sec(shortGun?-.075f:-.095f,heavy?.028f:heritage?.020f:.023f,heritage?.026f:.030f,0,heritage?-.024f:-.020f,2.8f),Sec(-.025f,heavy?.035f:heritage?.021f:.028f,heritage?.031f:.040f,0,heritage?.008f:0,2.8f),Sec(shortGun?.065f:.085f,heavy?.039f:.030f,heavy?.050f:.043f,0,heritage?-.038f:-.018f,2.8f)},24,furniture,.29f);

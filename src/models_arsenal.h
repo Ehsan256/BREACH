@@ -7,3 +7,7 @@ void buildArsenalWeapon(int weapon,MeshBuilder* slots,int lod=0);
 void buildArsenalMagazine(MeshBuilder& mesh,int weapon,int lod=0);
 void buildArsenalAction(MeshBuilder& mesh,int weapon,int lod=0);
 void buildArsenalComplete(int weapon,MeshBuilder* slots,int lod=0);
+
+void buildArsenalLoader(MeshBuilder& mesh,int weapon);
+
+void buildArsenalCrane(MeshBuilder& mesh,int weapon,int lod=0);

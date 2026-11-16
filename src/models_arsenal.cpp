@@ -1,6 +1,7 @@
 #include "models_arsenal.h"
 #include "arsenal_model.h"
 #include "game.h"
+#include "models_evolution.h"
 #include <stdexcept>
 
 static_assert(ARS_METAL==VMM_METAL&&ARS_POLYMER==VMM_TAN&&ARS_RUBBER==VMM_BLACK,"Native material bucket adaptation changed");
@@ -35,13 +36,14 @@ const ArsenalModel& model(int weapon,int lod) {
 Vec3 arsenalSideSocket(int number) {
     const auto& g=arsenalGeometry(number);Vec3 socket(-.05f,.01f,g.primaryGrip.z-.025f);
     if(number>=37&&number<=42){const float width[]={.026f,.022f,.034f,.027f,.026f,.030f};socket.x=-width[number-37]-.001f;socket.y=-.02f;}
+    if(number>=43&&number<=46){const float width[]={.030f,.036f,.043f,.030f};socket.x=-width[number-43]-.001f;socket.y=.015f;}
     return socket;
 }
 bool arsenalPartIsAction(int number,const std::string& name) {
     return name=="Action"||(number>=37&&number<=42&&(name=="Sights"||name=="Top_Rail"||name=="Optic"));
 }
 void buildArsenalWeapon(int weapon,MeshBuilder* slots,int lod) {
-    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&part.name!="Magazine"&&!arsenalPartIsAction(arsenalWeaponSpec(weapon),part.name))appendArsenalPart(slots[part.material],part);
+    for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS&&part.name!="Magazine"&&part.name!="Cylinder_Crane"&&!arsenalPartIsAction(arsenalWeaponSpec(weapon),part.name))appendArsenalPart(slots[part.material],part);
 }
 void buildArsenalMagazine(MeshBuilder& mesh,int weapon,int lod) {
     for(const auto& part:model(weapon,lod).parts)if(part.name=="Magazine")appendArsenalPart(mesh,part,false);
@@ -51,4 +53,15 @@ void buildArsenalAction(MeshBuilder& mesh,int weapon,int lod) {
 }
 void buildArsenalComplete(int weapon,MeshBuilder* slots,int lod) {
     for(const auto& part:model(weapon,lod).parts)if(part.material!=ARS_GLASS)appendArsenalPart(slots[part.material],part);
+}
+
+void buildArsenalLoader(MeshBuilder& mesh,int weapon) {
+    buildEvolutionMagazine(mesh,W_MARSHAL);
+    const float radius=weapon==W_ARSENAL_RV_03?.053f:weapon==W_ARSENAL_RV_02?.040f:.034f;
+    const float xy=radius*.59f/.029f,z=weapon==W_ARSENAL_RV_03?1.4f:1.f;
+    for(auto& vertex:mesh.vertices){vertex.pos.x*=xy;vertex.pos.y*=xy;vertex.pos.z*=z;vertex.normal=normalize(Vec3(vertex.normal.x/xy,vertex.normal.y/xy,vertex.normal.z/z));}
+}
+
+void buildArsenalCrane(MeshBuilder& mesh,int weapon,int lod) {
+    for(const auto& part:model(weapon,lod).parts)if(part.name=="Cylinder_Crane")appendArsenalPart(mesh,part,false);
 }

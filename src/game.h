@@ -89,7 +89,7 @@ int mapDefCount();                         // all registered maps incl. hidden
 int mapMenuStep(int cur, int dir);         // next menu-visible map in direction dir (+1 / -1)
 #include "weapon_roster.h"
 #include "world_war.h"
-static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER" };
+static const char* WEAPON_SHORT[] = { "M4A1", "G22", "M134", "M24", "KATANA", "SPAS", "M320", "MP7", "AK47", "DEAGLE", "SPECTRE", "BASTION", "THUNDER", "SANDSTORM", "M1 GARAND", "THOMPSON", "M1911", "KAR98K", "MP40", "P38", "RPG-7", "KESTREL", "TRIDENT", "ATLAS", "FRONTIER", "COACH", "MARSHAL", "AR-01 VANGUARD", "AR-02 MORROW", "AR-03 BASTION", "AR-04 KESTREL", "AR-05 SABLE", "AR-06 REDWOOD", "AR-07 NOMAD", "AR-08 HALCYON", "AR-09 CINDER", "AR-10 AEGIS", "SMG-01 PIPER", "SMG-02 MANTIS", "SMG-03 SWITCHBACK", "SMG-04 VESPER", "SMG-05 ROOK", "SMG-06 LUMEN", "SMG-07 BADGER", "SMG-08 WISP", "SG-01 MASTIFF", "SG-02 BREACH", "SG-03 RIPTIDE", "SG-04 IRONCLAD", "SG-05 UNDERTOW", "SG-06 THUNDERHEAD", "SR-01 LONGVIEW", "SR-02 GLACIER", "SR-03 MONARCH", "SR-04 NIGHTJAR", "SR-05 PEREGRINE", "SR-06 COLOSSUS", "LMG-01 ATLAS", "LMG-02 GOLIATH", "LMG-03 DRUMLINE", "LMG-04 FORGE", "LMG-05 TEMPEST", "LMG-06 BULWARK", "HG-01 VIPER", "HG-02 COBALT", "HG-03 HAMMERFALL", "HG-04 SPECTER", "HG-05 OUTRIDER", "HG-06 PALISADE", "RV-01 OUTLAW", "RV-02 SUNDOWN", "RV-03 KINGSNAKE" };
 static_assert(sizeof(WEAPON_SHORT)/sizeof(WEAPON_SHORT[0])==WEAPON_COUNT,"Every weapon needs a short name");
 
 static const int FACE_COUNT = 20;
@@ -209,7 +209,12 @@ static const WeaponDef WEAPONS[] = {
     { "HG-01 VIPER", 17, 68, 136, 31, 420, false, deg2rad(3.10f), deg2rad(.30f), 1.65f, .50f, 90, 66, 0, 1, 0, 10, 45, .58f, 2.0f, .72f },
     { "HG-02 COBALT", 12, 72, 144, 29, 450, false, deg2rad(3.20f), deg2rad(.38f), 1.45f, .42f, 75, 68, 0, 1, 0, 8, 36, .52f, 2.0f, .72f },
     { "HG-03 HAMMERFALL", 8, 40, 80, 62, 210, false, deg2rad(3.40f), deg2rad(.26f), 2.15f, 1.20f, 140, 62, 0, 1, 0, 15, 70, .62f, 2.0f, .72f },
-    { "HG-04 SPECTER", 15, 60, 120, 35, 360, false, deg2rad(2.90f), deg2rad(.30f), 1.75f, .57f, 110, 65, 0, 1, 0, 12, 55, .60f, 2.0f, .72f }
+    { "HG-04 SPECTER", 15, 60, 120, 35, 360, false, deg2rad(2.90f), deg2rad(.30f), 1.75f, .57f, 110, 65, 0, 1, 0, 12, 55, .60f, 2.0f, .72f },
+    { "HG-05 OUTRIDER", 10, 50, 100, 43, 300, false, deg2rad(3.10f), deg2rad(.29f), 1.90f, .74f, 120, 65, 0, 1, 0, 14, 60, .61f, 2.0f, .72f },
+    { "HG-06 PALISADE", 14, 56, 112, 40, 330, false, deg2rad(2.70f), deg2rad(.23f), 2.05f, .72f, 140, 62, 0, 1, 0, 15, 70, .63f, 2.0f, .72f },
+    { "RV-01 OUTLAW", 6, 36, 72, 68, 180, false, deg2rad(3.30f), deg2rad(.23f), 2.95f, 1.35f, 160, 62, 0, 1, 1, 20, 85, .65f, 2.0f, .72f },
+    { "RV-02 SUNDOWN", 6, 36, 72, 59, 240, false, deg2rad(3.70f), deg2rad(.40f), 2.65f, 1.20f, 110, 67, 0, 1, 0, 12, 55, .57f, 2.0f, .72f },
+    { "RV-03 KINGSNAKE", 6, 24, 48, 96, 135, false, deg2rad(4.20f), deg2rad(.20f), 3.65f, 2.30f, 230, 58, 0, 1, 1, 25, 110, .70f, 2.0f, .72f }
 };
 static_assert(sizeof(WEAPONS)/sizeof(WEAPONS[0])==WEAPON_COUNT,"Every weapon needs gameplay stats");
 
@@ -443,6 +448,7 @@ struct Casing {
 };
 enum CasingKind { CAS_RIFLE = 0, CAS_PISTOL, CAS_SHOTGUN, CAS_40MM, CAS_HEAVY, CAS_COUNT };
 inline int casingKindFor(int weapon) {
+    if(isArsenalRevolver(weapon))return CAS_HEAVY;
     if(isArsenalPistol(weapon))return weapon==W_ARSENAL_HG_03?CAS_HEAVY:CAS_PISTOL;
     if(isArsenalSmg(weapon))return CAS_PISTOL;
     if(isPumpWeapon(weapon)||isArsenalShotgun(weapon))return CAS_SHOTGUN;

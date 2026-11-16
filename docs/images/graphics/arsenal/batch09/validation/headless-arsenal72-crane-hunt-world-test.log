@@ -1,0 +1,183 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 4 MB, peak commit 4 MB
+[shipment] PvpRules check ok (id 7)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 26 ms (verts 172236 -> 319716), chunks 94 in 34 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 94.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[hunt-world-test] scenario 11 FOUNDRY // INDUSTRIAL LOCKDOWN
+[hunt-world-test] PASS authored Hunt registry validates
+[hunt-world-test] PASS Hunter and all seven Survivor spawns have standing clearance and support
+[hunt-world-test] PASS all extraction alternatives have physical standing clearance
+[hunt-world-test] PASS each Hunt map has 24 distinct disguises with matching physical scenery
+[hunt-world-test] PASS new prop scenery is grounded and clear of the real architecture
+[hunt-world-test] PASS scenery and player disguises share identical rotated hit bounds
+[hunt-world-test] PASS new scenery leaves extraction markers and approaches clear
+[hunt-world-test] PASS all role spawn capsules are separated from physical fixture bounds
+[hunt-world-test] PASS new doors and glass fill existing traversable architectural openings
+[hunt-world-test] PASS all supplies and devices have a nearby unoccluded use approach
+[hunt-world-test] PASS closed Hunt doors and glass block real player capsules
+[hunt-world-test] PASS opened or broken fixtures restore traversable openings
+[hunt-world-test] PASS Hunter release reaches every exit and each Survivor reaches extraction
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 13 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 29.9 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+[hunt-world-test] scenario 24 SAINT-MARTIN // DEAD VILLAGE
+[hunt-world-test] PASS authored Hunt registry validates
+[hunt-world-test] PASS Hunter and all seven Survivor spawns have standing clearance and support
+[hunt-world-test] PASS all extraction alternatives have physical standing clearance
+[hunt-world-test] PASS each Hunt map has 24 distinct disguises with matching physical scenery
+[hunt-world-test] PASS new prop scenery is grounded and clear of the real architecture
+[hunt-world-test] PASS scenery and player disguises share identical rotated hit bounds
+[hunt-world-test] PASS new scenery leaves extraction markers and approaches clear
+[hunt-world-test] PASS all role spawn capsules are separated from physical fixture bounds
+[hunt-world-test] PASS new doors and glass fill existing traversable architectural openings
+[hunt-world-test] PASS all supplies and devices have a nearby unoccluded use approach
+[hunt-world-test] PASS closed Hunt doors and glass block real player capsules
+[hunt-world-test] PASS opened or broken fixtures restore traversable openings
+[hunt-world-test] PASS Hunter release reaches every exit and each Survivor reaches extraction
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 44 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 88.0 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[hunt-world-test] scenario 4 TOWER // EMERGENCY WARD
+[hunt-world-test] PASS authored Hunt registry validates
+[hunt-world-test] PASS Hunter and all seven Survivor spawns have standing clearance and support
+[hunt-world-test] PASS all extraction alternatives have physical standing clearance
+[hunt-world-test] PASS each Hunt map has 24 distinct disguises with matching physical scenery
+[hunt-world-test] PASS new prop scenery is grounded and clear of the real architecture
+[hunt-world-test] PASS scenery and player disguises share identical rotated hit bounds
+[hunt-world-test] PASS new scenery leaves extraction markers and approaches clear
+[hunt-world-test] PASS all role spawn capsules are separated from physical fixture bounds
+[hunt-world-test] PASS new doors and glass fill existing traversable architectural openings
+[hunt-world-test] PASS all supplies and devices have a nearby unoccluded use approach
+[hunt-world-test] PASS closed Hunt doors and glass block real player capsules
+[hunt-world-test] PASS opened or broken fixtures restore traversable openings
+[hunt-world-test] PASS Hunter release reaches every exit and each Survivor reaches extraction
+chunks: spatial triangles=239068 extent=131.0x395.0
+bake: ao 44 ms (verts 356140 -> 704856), chunks 279 in 72 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 192x788 cells (0.50m), 31860 ground-blocked, 162206 nodes (42934 above 1m, 12 reachable from spawn), 452 colliders
+[load] map=22 (BLACKWATER QUARANTINE) buildLevel 194.6 ms | colliders 452, ramps 0, lamps 32 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -46..46 x -350..40
+[hunt-world-test] scenario 22 BLACKWATER // CONTAINMENT BUNKER
+[hunt-world-test] PASS authored Hunt registry validates
+[hunt-world-test] PASS Hunter and all seven Survivor spawns have standing clearance and support
+[hunt-world-test] PASS all extraction alternatives have physical standing clearance
+[hunt-world-test] PASS each Hunt map has 24 distinct disguises with matching physical scenery
+[hunt-world-test] PASS new prop scenery is grounded and clear of the real architecture
+[hunt-world-test] PASS scenery and player disguises share identical rotated hit bounds
+[hunt-world-test] PASS new scenery leaves extraction markers and approaches clear
+[hunt-world-test] PASS all role spawn capsules are separated from physical fixture bounds
+[hunt-world-test] PASS new doors and glass fill existing traversable architectural openings
+[hunt-world-test] PASS all supplies and devices have a nearby unoccluded use approach
+[hunt-world-test] PASS closed Hunt doors and glass block real player capsules
+[hunt-world-test] PASS opened or broken fixtures restore traversable openings
+[hunt-world-test] PASS Hunter release reaches every exit and each Survivor reaches extraction
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 83.9 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[hunt-world-test] PASS finite cache grants correct class ammunition through the host ledger
+[hunt-world-test] PASS simultaneous second collector and replay cannot duplicate ammunition
+[hunt-world-test] PASS invalid index and distant interaction are rejected
+[hunt-world-test] PASS authoritative door use opens collision
+[hunt-world-test] PASS door cannot close through a living player's capsule
+[hunt-world-test] PASS door closes when its opening is clear
+[hunt-world-test] PASS actual host firearm ray spends ammo and strikes the closed glass collider
+[hunt-world-test] PASS actual bullets break glass without damaging the player behind the intact pane
+[hunt-world-test] PASS next valid bullet can pass through the destroyed glass opening
+[hunt-world-test] PASS valid damage breaks glass once and removes its collider
+[hunt-world-test] PASS invalid and nonfinite damage is rejected
+[hunt-world-test] PASS obsolete Hunter EMP state cannot disable authored electrical lighting
+[hunt-world-test] PASS authored lighting remains powered after obsolete EMP duration
+[hunt-world-test] PASS engineer trap can be destroyed through the authoritative world hit path
+[hunt-world-test] PASS decorative disguise props cannot be used or farmed for supplies
+[hunt-world-test] PASS new scenery breaks once without fuel explosions or player damage
+[hunt-world-test] maximum snapshot datagram 723 bytes / 5 packets
+[hunt-world-test] PASS maximum fixture/trap snapshots fit existing UDP transport
+[hunt-world-test] PASS out-of-order partial trap snapshot does not mutate live traps
+[hunt-world-test] PASS complete reversed snapshot assembles all32 fixtures and32 traps atomically
+[hunt-world-test] PASS stale replay and wrong epoch snapshots rejected
+[hunt-world-test] PASS malformed fragments cannot partially change live state
+[hunt-world-test] PASS Hunter victory stage includes the winner and only publicly defeated opponents
+[hunt-world-test] PASS Survivor victory stage prioritizes extractors and preserves injured teammate presentation
+[hunt-world-test] PASS Victory rigs never consume private live battlefield positions
+[hunt-world-test] PASS Victory stage remains grounded and interrupted matches have no fabricated winner
+[hunt-world-test] PASS Victory stage rejects invalid winners and negative, expired, or nonfinite age
+[hunt-world-test] PASS Hunter armor and optics use real finite lit geometry
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 42 ms (verts 262236 -> 468573), chunks 132 in 46 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 126.7 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[hunt-audio-test] PASS scanner observation begins silently
+[hunt-audio-test] PASS accepted area scan produces one activation acknowledgement
+[hunt-audio-test] PASS repeated scan snapshot does not replay sound
+[hunt-audio-test] PASS area scan expiration plays once
+[hunt-audio-test] PASS removed hunter abilities are acoustically inert
+[hunt-audio-test] PASS accepted disguise emits one subtle local cue
+[hunt-audio-test] PASS repeated form snapshot does not replay sound
+[hunt-audio-test] PASS returning human acknowledges its own accepted transition
+[hunt-audio-test] PASS expired timer values cannot fabricate an activation
+[hunt-audio-test] PASS a new match silently establishes its own ability baseline
+[hunt-audio-test] PASS changing recipient does not replay the new player's active equipment
+[hunt-audio-test] PASS class selection silently resets presentation instead of simulating deployment
+[hunt-audio-test] PASS other players' Hunter and class timers cannot emit local ability sounds
+[hunt-audio-test] PASS local Survivor equipment gets one class cue
+[hunt-audio-test] PASS Scout focus expiration is acknowledged once
+[hunt-audio-test] PASS a consumed medical charge produces heal instead of duplicate class cue
+[hunt-audio-test] PASS only received EMP or shock produces interruption feedback
+[hunt-audio-test] PASS received disruption and temporary class systems expire once
+[hunt-audio-test] PASS only received EMP or shock produces interruption feedback
+[hunt-audio-test] PASS received disruption and temporary class systems expire once
+[hunt-audio-test] PASS only received EMP or shock produces interruption feedback
+[hunt-audio-test] PASS received disruption and temporary class systems expire once
+[hunt-audio-test] PASS only received EMP or shock produces interruption feedback
+[hunt-audio-test] PASS received disruption and temporary class systems expire once
+[hunt-audio-test] PASS incapacitated or spectator actors cannot emit activation feedback
+[hunt-audio-test] PASS returning to an existing life does not replay suppressed old activation
+[hunt-audio-test] PASS incapacitated or spectator actors cannot emit activation feedback
+[hunt-audio-test] PASS returning to an existing life does not replay suppressed old activation
+[hunt-audio-test] PASS incapacitated or spectator actors cannot emit activation feedback
+[hunt-audio-test] PASS returning to an existing life does not replay suppressed old activation
+[hunt-audio-test] PASS finished rounds suppress ability feedback
+[hunt-audio-test] PASS disconnected actors cannot replay queued acknowledgements
+[hunt-audio-test] PASS hidden proximity does not change music intensity
+[hunt-audio-test] PASS authorized nearby Hunter visibility increases tension
+[hunt-audio-test] PASS losing authorized proximity returns to ordinary intensity
+[hunt-audio-test] PASS the final surviving player receives a higher tension tier
+[hunt-audio-test] PASS low health raises tension independently of opponent information
+[hunt-audio-test] PASS escalation and extraction increase tension in sequence
+[hunt-audio-test] PASS combined tension inputs remain bounded
+[hunt-audio-test] PASS the result restores a quiet intensity tier
+[hunt-audio-test] PASS ability sounds initialize without a playback device or recorded music
+[hunt-audio-test] PASS an empty acknowledgement mask renders silence
+[hunt-audio-test] PASS cue 0 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 1 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 2 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 3 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 4 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 5 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 6 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 7 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 8 renders nonzero offline PCM
+[hunt-audio-test] PASS cue 9 renders nonzero offline PCM
+[hunt-audio-test] PASS ENGINEER class acknowledgement renders audible PCM
+[hunt-audio-test] PASS MEDIC class acknowledgement renders audible PCM
+[hunt-audio-test] PASS TECHNICIAN class acknowledgement renders audible PCM
+[hunt-audio-test] PASS ASSAULT class acknowledgement renders audible PCM
+[hunt-audio-test] PASS RECON class acknowledgement renders audible PCM
+[hunt-audio-test] RESULT 57 passed, 0 failed
+[hunt-world-test] 79 passed, 0 failed
+[mem] exit: working set 49 MB, peak working set 124 MB, commit 43 MB, peak commit 145 MB

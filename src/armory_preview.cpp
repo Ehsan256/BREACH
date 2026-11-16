@@ -170,7 +170,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     for(int k=0;k<3;k++) {
         MeshBuilder parts[4];
         if(isArsenalWeapon(w)) {
-            for(const auto& source:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(source.material==k&&source.name!="Magazine"&&!arsenalPartIsAction(arsenalWeaponSpec(w),source.name)) {
+            for(const auto& source:arsenalModel(arsenalWeaponSpec(w),lod).parts)if(source.material==k&&source.name!="Magazine"&&source.name!="Cylinder_Crane"&&!arsenalPartIsAction(arsenalWeaponSpec(w),source.name)) {
                 MeshBuilder mesh;appendArsenalPart(mesh,source);
                 if(source.name=="Optic")appendArsenalPart(parts[3],source);
                 else partition(w,mesh,sockets,parts);
@@ -179,8 +179,8 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
         g.body[k]=parts[0].build();g.stock[k]=parts[1].build();g.barrel[k]=parts[2].build();g.optic[k]=parts[3].build();
         addBounds(g.bounds,base[k]);
     }
-    MeshBuilder mag,action,movingOptic;
-    if(isArsenalWeapon(w)){buildArsenalMagazine(mag,w,lod);buildArsenalAction(action,w,lod);}
+    MeshBuilder mag,action,movingOptic,crane;
+    if(isArsenalWeapon(w)){buildArsenalMagazine(mag,w,lod);buildArsenalAction(action,w,lod);buildArsenalCrane(crane,w,lod);}
     else {buildViewMagazine(mag,w);buildViewMag(action,w);}
     if(isArsenalPistol(w)) {
         MeshBuilder core;
@@ -189,6 +189,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
         }
         action=std::move(core);g.actionOptic=movingOptic.build();
     }
+    if(isArsenalRevolver(w)){MeshBuilder loader;buildArsenalLoader(loader,w);g.loader=loader.build();g.crane=crane.build();}
     if(lod>0)g.magazineFull=mag.build();
     if(lod>0||isArsenalPistol(w))g.actionFull=action.build();
     addBounds(g.magazine,mag);
@@ -196,6 +197,7 @@ void buildGeometry(ArmoryGeometry& g,int w,int lod=0) {
     // Gun-space assembly bounds include moving parts in their complete resting pose.
     Mat4 gunInverse=Mat4::translation({-p.gun.m[12],-p.gun.m[13],-p.gun.m[14]});
     if(p.drawMagazine)addBounds(g.bounds,mag,gunInverse*p.magazine);
+    if(isArsenalRevolver(w))addBounds(g.bounds,crane,gunInverse*p.crane);
     if(w!=7)addBounds(g.bounds,action,gunInverse*p.action); // MP7 extra is transparent optic glass.
     if(isArsenalPistol(w))addBounds(g.bounds,movingOptic,gunInverse*p.action);
     MeshBuilder a[2];float joint=actionBarrelJoint(w,sockets);
@@ -272,7 +274,7 @@ void ArmoryPreview::destroy() {
     arsenalWorldShader.destroy();arsenalWorldContext=nullptr;arsenalWorldFrame=-1;arsenalWorldAttempted=false;
     if(fbo)glDeleteFramebuffers(1,&fbo);if(color)glDeleteTextures(1,&color);if(depth)glDeleteTextures(1,&depth);
     fbo=color=depth=0;width=height=0;valid=false;
-    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.actionOptic.destroy();g.magazineFull.destroy();g.actionFull.destroy();g.glass.destroy();g.magazineGlass.destroy();g=ArmoryGeometry();};
+    auto release=[](ArmoryGeometry& g){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g.actionOptic.destroy();g.magazineFull.destroy();g.actionFull.destroy();g.loader.destroy();g.crane.destroy();g.glass.destroy();g.magazineGlass.destroy();g=ArmoryGeometry();};
     for(auto& g:geometry)release(g);
     for(auto& item:arsenalLods)release(item.second);arsenalLods.clear();
     barrelSleeve.destroy();compensator.destroy();cheekRest.destroy();for(auto& c:charms)c.destroy();accessoriesBuilt=false;
@@ -318,7 +320,7 @@ struct ArmoryPreviewAccess {
     }
     static void draw(Game& game,Shader& shader,const Mat4& model,const armory::WeaponConfig& input,int slot,bool scene,bool depth=false) {
         armory::WeaponConfig c=input;armory::normalize(c);
-        const int w=c.weapon;if(w<0||w>=WEAPON_COUNT||slot<0||slot>5)return;
+        const int w=c.weapon;if(w<0||w>=WEAPON_COUNT||slot<0||slot>=WORLD_WEAPON_STRIDE)return;
         setGunMaterialQuality(game.gfxQuality);
         const int materialSlot=slot==3?(isArsenalWeapon(w)?0:2):slot>=4?0:slot;
         if(!depth&&scene&&isArsenalWeapon(w)&& &shader!=&arsenalWorldShader&&gunMaterial(w,materialSlot,slot>=4).physical&&prepareWorldWeaponShader()) {
@@ -353,7 +355,7 @@ struct ArmoryPreviewAccess {
                 worldGlass.push_back({glass,transform,length2(Vec3(transform.m[12],transform.m[13],transform.m[14])-game.sceneFrame.camPos)});
             }
         }
-        bool reshaped=lod>0||isArsenalPistol(w)||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
+        bool reshaped=lod>0||isArsenalHandgun(w)||replaceOptic(c)||barrelScale(c)!=1||stockScale(c)!=1||c.attachments[armory::MAGAZINE]!=0;
         if(reshaped)buildGeometry(geo,w,lod);
         if(barrelScale(c)!=1||c.charm>=0||c.attachments[armory::MUZZLE]==armory::COMPENSATOR||c.attachments[armory::STOCK]==armory::STABLE_STOCK)buildAccessories(preview);
         const auto sockets=armoryWeaponSockets(w);
@@ -382,6 +384,8 @@ struct ArmoryPreviewAccess {
             } else if(barrelScale(c)!=1){draw(geo.actionBody,model);draw(geo.actionBarrel,model*barrelMatrix(c,actionBarrelJoint(w,sockets)));}
             else draw(lod?geo.actionFull:game.vmExtra[w],model);
         } else if(w==W_BASTION)draw(game.vmBastionCover,model);
+        else if(slot==5&&isArsenalRevolver(w))draw(geo.loader,model);
+        else if(slot==6&&isArsenalRevolver(w))draw(geo.crane,model);
         if(slot==4&&w==2) {
             // Gatling accessories belong to the rotating barrel cluster, not its central axle.
             applyMaterial(accessoryMaterial,0);
@@ -477,6 +481,8 @@ struct ArmoryPreviewAccess {
         if(pose.drawMagazine)draw(game,shader,view*pose.magazine,c,3,false);
         draw(game,shader,view*pose.action,c,4,false);
         if(c.weapon==W_BASTION)draw(game,shader,view*pose.cover,c,5,false);
+        if(pose.drawLoader)draw(game,shader,view*pose.loader,c,5,false);
+        if(isArsenalRevolver(c.weapon))draw(game,shader,view*pose.crane,c,6,false);
         glass(game,shader,view*pose.gun,c,false);
         if(pose.drawMagazine)glass(game,shader,view*pose.magazine,c,true);
         p.configuration=c;p.yaw=yaw;p.pitch=pitch;p.zoom=zoom;p.valid=true;++p.renders;

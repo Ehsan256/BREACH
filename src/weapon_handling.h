@@ -33,6 +33,7 @@ Mat4 handlingMagazineHand(int weapon,const Mat4& magazine,float rootScale);
 // Both renderers and hand contacts use the same moving-part transform.
 Mat4 handlingActionTransform(int weapon,float slide,float bolt,float turn,float pump);
 float handlingSlideTravel(int weapon);
+Mat4 handlingCylinderTransform(int weapon,float open,float spin);
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn);
 Mat4 handlingHandFrame(int side,const HandlingSocket& socket,const Vec3& contact,float rootScale=1);
 Mat4 handlingRigidBlend(const Mat4& a,const Mat4& b,float amount);
@@ -50,7 +51,8 @@ struct HandlingContext { float heavy=0, aid=0, device=0, downed=0; };
 struct WeaponHandlingRuntime {
     HandlingHand hands[2], throwHand, throwHandL, knifeHand;
     Mat4 grenade, pin, drone;
-    bool grenadeOn=false,pinOn=false,droneOn=false;
+    bool grenadeOn=false,pinOn=false,droneOn=false,loaderOn=false;
+    Mat4 loader,crane;
     float trigger=0,bolt=0,inspect=0;
     HandPose fingers[2]={handPreset(HP_RELAXED),handPreset(HP_RELAXED)};
     bool fingersInit=false,wasReloading=false,returning=false;
