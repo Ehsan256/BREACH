@@ -121,11 +121,11 @@ int runCastelTests(Game&) {
             g.deploy();
             check("direct deployment repairs stale map and co-op settings before Castel starts",g.castelOn()&&g.mapIndex==map&&g.netMode==1&&g.pvpm.rules->castleHome(1,g.player.pos));
             g.pvpStop();
-            bool staleHost=g.net.host(25900,true,0,"STALE_CASTEL_SETUP");
-            check("deployment fixture opens the stale co-op lobby",staleHost);
+            bool staleHost=g.net.host(0,true,0,"STALE_CASTEL_SETUP");
+            check("deployment fixture opens an isolated stale co-op lobby",staleHost);
             if(staleHost) {
                 g.gameMode=MODE_DEATHMATCH;g.pvpSel=PVP_CASTEL;g.netMode=0;g.mapIndex=0;g.netChoice=1;g.deploy();
-                check("deployment reopens stale host as PvP on the required castle map",g.net.isHost()&&!g.net.coop()&&g.net.netMap()==map&&g.castelOn()&&g.netMode==1);
+                check("deployment repairs stale host as PvP on the required castle map",g.net.isHost()&&!g.net.coop()&&g.net.netMap()==map&&g.castelOn()&&g.netMode==1);
             }
             g.pvpStop();g.net.leave();
         }

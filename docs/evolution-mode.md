@@ -41,7 +41,7 @@ Starting a new match resets the match roster, local counters, network scoreboard
 
 ## Compatibility and checks
 
-Use matching protocol **36** builds on every LAN participant. The host sends the shared round seed and bounded reward/comeback state in Evolution snapshots; older builds are refused at the handshake. Once a round is established, a conflicting seed or backward player progression cannot replace its loadout. Existing weapon IDs, profiles and version-one PvE checkpoints remain compatible; the six appended IDs do not enter PvE saves or ordinary loadouts.
+Use matching protocol **37** builds on every LAN participant. The host sends the shared round seed and bounded reward/comeback state in Evolution snapshots; older builds are refused at the handshake. Once a round is established, a conflicting seed or backward player progression cannot replace its loadout. Existing weapon IDs, profiles and version-one PvE checkpoints remain compatible; the six appended IDs do not enter PvE saves or ordinary loadouts. The optional original [Pool Day map](pool-day-map.md) must be installed on each participating PC before selecting it.
 
 - `Breach.exe --evolution-test --mute`: shared shuffle, stage snapshots, healing, combos, bounty pulses, measured comeback reload timing, duplicate credit, respawn, counter reset, and gameplay input/loadout checks.
 - `Breach.exe --evolution-nettest --mute`: two local game instances complete the real firearm, launcher, and katana ladder through UDP, with a third late-joining observer; then test rematches, bounty healing, comeback respawns and disconnects.

@@ -273,6 +273,9 @@ void Game::render() {
     gfxperf::passEnd(GP_SKY);
     stage("sky");
 
+    if (!(dbg & 8)) dust2DrawTranslucent(vp,camPos,fogColor,fogDensity,
+                                       sceneThermalActive(),!(postEnabled&&gfxQuality>0));
+
     Vec3 right = aerial?gunshipCameraRight():cameraRight();
     Vec3 up = normalize(cross(right, fwd));
     if (state == ST_MENU) {
@@ -1193,6 +1196,11 @@ void Game::drawHUD(const Mat4& vp) {
         const std::string text=net.status()==NET_LOST?"RECONNECTING / BODY STILL IN MATCH / ESC MENU":"CONNECTION ENDED / ESC TO LEAVE";
         const float scale=hudFit(.4f*ui,fontSmall.measure(text,.4f*ui),region.w-14*ui);
         hud.centered(fontSmall,cx,region.y+5*ui,scale,{1,.8f,.4f,1},text);
+        if(net.status()==NET_FAILED&&!net.statusText().empty()) {
+            const std::string reason=net.statusText();
+            const float detailScale=hudFit(.32f*ui,fontSmall.measure(reason,.32f*ui),region.w-14*ui);
+            hud.centered(fontSmall,cx,region.y+23*ui,detailScale,{.95f,.9f,.84f,1},reason);
+        }
     }
 }
 
@@ -1279,7 +1287,10 @@ void Game::drawMinimap() {
     }
 
     if(dust2Active()&&dust2Radar().id) {
-        Vec2 a=M(bounds.minX,bounds.minZ),b=M(bounds.maxX,bounds.maxZ);
+        // The imported radar samples source bounds. Runtime movement bounds
+        // include an extra metre, so stretching to those misplaces contacts.
+        const MapBounds& sourceBounds=mapDef(mapIndex).bounds;
+        Vec2 a=M(sourceBounds.minX,sourceBounds.minZ),b=M(sourceBounds.maxX,sourceBounds.maxZ);
         hud.setTextureRGBA(dust2Radar().id);
         hud.rectTex(a.x,a.y,b.x-a.x,b.y-a.y,0,0,1,1,{1,1,1,.65f});
         hud.flush();hud.setTexture(0);

@@ -688,7 +688,7 @@ void Game::updateMenu(float dt) {
         if(netAutoDeploy&&!net.sessionStarted){menuGo(PG_MULTI);netAutoDeploy=false;menuNotice="CONNECTED - WAITING FOR HOST";menuNoticeT=6;}
         if(net.sessionStarted&&!mu.operatorChoosing){netAutoDeploy=false;deploy();return;}
     }
-    if (net.active() && net.status() == NET_FAILED) {
+    if (net.status() == NET_FAILED) {
         menuNotice = net.statusText();
         menuNoticeT = 6.0f;
         netAutoDeploy = false;

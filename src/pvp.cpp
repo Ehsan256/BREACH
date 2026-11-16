@@ -2,6 +2,7 @@
 #include "pvp.h"
 #include "game.h"
 #include "modes.h"
+#include "level_pool.h"
 
 #include <algorithm>
 #include <cmath>
@@ -47,7 +48,9 @@ void pvpRegisterRules(int mapIndex, const PvpRules& r) {
     c.huntAuthored=huntMapFor(mapIndex)!=nullptr;
     if(c.huntAuthored)c.modeMask|=1u<<PVP_HUNT;else c.modeMask&=~(1u<<PVP_HUNT);
     if(!c.trainAuthored)c.modeMask &= ~(1u << PVP_TRAIN);
-    if(!c.trainAuthored)c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);     // every map offers the objective modes (and the knife duel, which is plain FFA spawns); supports() still needs the sites / zones (derived from points A/B/C)
+    // Legacy arenas derive objectives for these modes. Pool Day deliberately
+    // supplies a limited mask; its compact original layout has no bomb sites.
+    if(!c.trainAuthored&&mapIndex!=poolMapId())c.modeMask |= (1u << PVP_WW2) | (1u << PVP_EVOLUTION) | (1u << PVP_SND) | (1u << PVP_KC) | (1u << PVP_HP) | (1u << PVP_KNIVES);
     rulesTable()[mapIndex] = c;
 }
 void pvpClearRules(int mapIndex) { rulesTable().erase(mapIndex); }
