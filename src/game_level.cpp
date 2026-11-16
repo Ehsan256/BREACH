@@ -2,12 +2,13 @@
 #include "material_loader.h"
 #include "depth_mesh.h"
 #include "vegetation.h"
+#include "weather.h"
+#include "environment_probe.h"
 #include "face_atlas.h"
 #include "models.h"
 #include "mapdef.h"
 #include "level_kit.h"
 #include "classic_dust2.h"
-float weatherFogMul(int mapIdx, int quality);
 
 #include <cmath>
 #include <algorithm>
@@ -64,6 +65,8 @@ void Game::buildLevel() {
         structureBuild();
     }
     vegetationPrepare(gfxQuality);
+    weatherPrepare(mapIndex,gfxQuality);
+    prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
     if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
         if(!levelMeshes[id].indexCount)matMaps[id].destroy();
         else if(!matMaps[id].physical&&!loadScannedMaterial(id,gfxQuality,matMaps[id]))

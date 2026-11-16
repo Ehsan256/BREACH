@@ -9,6 +9,8 @@
 void logLine(const char*,...);
 int runStaticModelTests();
 int runVegetationTests();
+int runSkyEnvironmentTests();
+int runWeatherGraphicsTests();
 
 int runGraphicsTests() {
     int failed=0,passed=0;
@@ -73,5 +75,6 @@ int runGraphicsTests() {
         check(!source.empty()&&source.find("#include")==std::string::npos&&source.find("pbrBrdf")!=std::string::npos,"runtime PBR shader includes resolve completely (run without shader A/B overrides)");
     } catch(const std::exception& error){logLine("[graphicstest] FAIL shader assembly: %s",error.what());failed++;}
     logLine("[graphicstest] done: %d passed, %d failed",passed,failed);
-    return failed+runStaticModelTests()+runVegetationTests();
+    extern int runEnvironmentProbeTests();
+    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests();
 }

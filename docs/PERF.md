@@ -302,3 +302,43 @@ included for that changed pose. The complete Desert slice, species/impostors,
 shared weather wind, terrain/rock geometry, sky/IBL, water and remaining phases
 are still open. Sky/IBL and weather optimization follow this foundation before
 further terrain/rendering cost, consistent with the early sky/IBL delivery priority.
+
+## Graphics overhaul - sky, shared wind and Desert ambient (2026-11-16)
+
+All 47 suites pass (4,350 PASS lines), including 32 graphics and eight vegetation
+checks. An initial zombie T46 failure, successful isolated rerun and complete
+quiet rerun are retained in [validation](images/graphics/sky-ibl/validation.txt).
+The test reporter now uses plain CLR log strings, avoiding recursive provider
+metadata. Material capture manifests also retain flat arrays when appended;
+all 54 older material records were recovered and validated without rerendering.
+
+The final serial 20-row sweep is in [report](images/graphics/sky-ibl/report.md)
+and [CSV](images/graphics/sky-ibl/benchmarks.csv). MEDIUM across five maps is
+**64-80 FPS**. Desert is **13.45 ms wall / 10.53 ms GPU / 4.41 ms world**, with
+p95/p99 **16.88 / 17.82 ms**. Its GPU delta against the vegetation checkpoint is
+-2.72 ms, but unrelated passes also vary; that full delta is not attributed to
+the implementation. The percentile gate remains open.
+
+The [same-binary Desert control](images/graphics/sky-ibl/ab-enabled/report.md)
+records **10.83 -> 10.04 ms GPU**, or **0.79 ms saved including IBL**. Sky falls
+**1.17 -> 0.36 ms**, FX **0.49 -> 0.00 ms** (rounded), and world rises
+**3.56 -> 3.99 ms** from sky-driven diffuse/GGX specular. Shadows, enemies and
+viewmodel timings match to two decimals. Clouds use an ~85 KiB precomputed R8
+field; Desert dust draws depth-tested motes instead of a fullscreen noise pass.
+
+LOW Desert is **5.97 ms GPU / 115 FPS**; HIGH **14.19 ms / 58 FPS**; ULTRA
+**15.81 ms / 53 FPS**. HIGH fits the 16 ms GPU budget, but synchronized wall
+time is above 16.7 ms on this iGPU. No discrete-GPU result is inferred.
+The IBL cube payload is 0/64/256/1024 KiB across LOW/MEDIUM/HIGH/ULTRA (LOW SH
+only). Driver resident VRAM remains unavailable.
+
+Night MEDIUM is 13.07 ms GPU in the full sweep (+1.41 ms versus vegetation).
+A [same-binary sky-only night control](images/graphics/sky-ibl/ab-night-enabled/report.md)
+records **11.93 -> 11.25 ms**, entirely from sky (0.99 -> 0.31 ms); world,
+enemies and weather are unchanged to about 0.02 ms. Both results are retained.
+
+There are [34 reviewed PNGs](images/graphics/sky-ibl/review.md), including metal
+IBL controls, LOW/HIGH, weather, night and an intentional sky compile failure
+that restores the old sky/ambient safely. All 299 attributed payloads and
+packaged shader fallbacks validate. The Desert slice, terrain/rocks, shadows/AO,
+art/FX/post, other-map weather/material rollout and all 50 additions remain open.

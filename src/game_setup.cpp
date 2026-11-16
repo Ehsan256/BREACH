@@ -1,6 +1,9 @@
 #include "game.h"
 #include "material_loader.h"
 #include "vegetation.h"
+#include "sky_environment.h"
+#include "environment_probe.h"
+#include "weather.h"
 #include "level_kit.h"
 #include "gfx_perf.h"
 #include "game_shaders.h"
@@ -344,9 +347,16 @@ bool Game::compileShaders() {
     std::swap(sceneShader, sceneVar[2]); sceneVarCur = 2;      // sceneShader always holds the checked-out variant (Game::sceneSelect)
     if (!shadowShader.compile(SHADOW_VS, SHADOW_FS, err)) { logLine("shadow shader: %s", err.c_str()); return false; }
     if (!vmShader.compile(SCENE_VS, VM_FS, err)) { logLine("vm shader: %s", err.c_str()); return false; }
-    std::string skySrc = SKY_FS;
+    std::string skySrc = loadSkyFragment(SKY_FS);
     if (const char* sf = getenv("MW4_SKYFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); skySrc = t; logLine("sky shader override: %s", sf); } }   // shader iteration aid
-    if (!skyShader.compile(SKY_VS, skySrc.c_str(), err)) { logLine("sky shader: %s", err.c_str()); return false; }
+    if (!skyShader.compile(SKY_VS, skySrc.c_str(), err)) {
+        logLine("sky shader: %s",err.c_str());
+        if(getenv("MW4_SKYFS")||getenv("MW4_OLDSKY"))return false;
+        logLine("[sky] optimized shader unavailable; retaining legacy sky");
+        skyShader.destroy();err.clear();
+        if(!skyShader.compile(SKY_VS,SKY_FS,err)){logLine("legacy sky shader: %s",err.c_str());return false;}
+    }
+    prepareSkyEnvironment();
     return true;
 }
 
@@ -362,6 +372,7 @@ void Game::applyGfxQuality() {
         if(levelMeshes[id].indexCount)loadScannedMaterial(id,gfxQuality,matMaps[id]);
         else matMaps[id].destroy();
     }
+    prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
     post.quality = gfxQuality;
     post.sharpenNative = gfxQuality >= 3;
     {   static const float fitR[4] = {36.0f, 40.0f, 48.0f, 58.0f};    // camera-fit shadow box half extent per tier (metres)
@@ -716,7 +727,7 @@ void Game::shutdown() {
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     sceneSelect(2);releasePhysicalSceneShaders();
-    vegetationRelease();levelChunksClear();
+    vegetationRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();

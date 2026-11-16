@@ -219,3 +219,49 @@ alpha sprigs and preserve opaque skeletons and silhouette extrema; tiny grass
 retains already-small topology. Imported glTF atlases keep top-first rows and
 original UVs; palm OBJ V/normal-Y conversion is recorded separately. Actual
 placement/instancing and the full slice remain under implementation.
+
+## Sky, shared wind and Desert environment probe
+
+`sky_environment.*` bakes the sky's four periodic value-noise octaves into a
+256-square linear R8 field with mips (~85 KiB). The external sky GLSL and its
+generated embedded fallback retain the existing day/night palette, sun/moon,
+Classic and thermal branches. Both cloud-lighting samples remain unconditional
+for the Intel compiler. `MW4_OLDSKY` restores the previous per-pixel noise path.
+A failed default sky compile recompiles the legacy sky; explicit user shader
+override failures retain their previous behavior.
+
+`weatherWind` supplies gust velocity to foliage. `weatherWindTravel` analytically
+integrates it for cloud drift and world-space Desert dust, avoiding time multiplied
+by a changing velocity. Dust uses bounded deterministic 16 m cells, smooth cell/
+near/far fades, tiny instanced alpha billboards and normal scene depth testing.
+LOW omits it. Missing instancing or a dust shader failure restores the old overlay;
+`MW4_OLDWEATHER` forces that overlay. Rain/snow and non-Desert dust keep the old
+implementation until their map rollout. `MW4_NOWIND` stops wind drift/sway.
+
+`environment_probe.*` captures the procedural sky on map/lighting/quality changes
+using the same sky program, a temporary RGBA16F target and an owned quad. The
+capture excludes direct sun/moon discs and supplies a ground hemisphere. Cubemap
+face directions follow the OpenGL convention. Readback is projected with solid-
+angle weights into nine real SH coefficients convolved for Lambert irradiance/pi.
+GGX importance sampling (64 Hammersley samples) produces a roughness mip chain;
+the scene uses an analytic split-sum DFG fit and one cubemap lookup. Map ambient
+luminance calibrates probe exposure; encounter lighting modulates its gain.
+
+The probe currently activates only for Desert physical scene materials and
+foliage. Legacy actors/materials and other maps keep their ambient lighting.
+LOW captures at 16 square for SH only; MEDIUM/HIGH/ULTRA use 32/64/128 square
+GGX cubemaps, with 64/256/1024 KiB payloads. These allocations are logged
+separately from the material budget; they are not driver resident VRAM. Shader
+unit 4 holds the cube and unit 5 holds sky noise. Capture restores framebuffer,
+viewport, program, VAO/buffer, texture bindings, masks and enable state.
+Direct lighting is unaffected by material AO; indirect diffuse/specular use AO.
+`MW4_NOIBL` restores the previous ambient path. A legacy/failed sky without the
+capture contract also disables IBL safely. Interior probe overrides and global
+physical material migration remain part of the later map rollout.
+
+The checkpoint passes 47 suites and records 34 image reviews plus a full 20-row
+sweep in `images/graphics/sky-ibl/`. The same-binary Desert comparison saves
+0.79 ms GPU including the added IBL cost. The initial zombie T46 failure and
+subsequent passing isolated/full runs remain documented. Terrain, real rocks,
+CSM/SSAO, continuous temporal QA, the remaining model/FX/post work and all 50
+additional weapons remain open.

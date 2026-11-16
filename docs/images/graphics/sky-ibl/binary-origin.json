@@ -1,0 +1,7 @@
+﻿{
+    "SourceBuild":  "build_depth",
+    "OriginalSHA256":  "3557C740DDCD6C5A2F15F23F15DD4AEDACC3564B7F1964FEDB2EC2EED9F7BABE",
+    "EngineSHA256":  "DA051C3EC33EF3894535A3DAA62B4E5F769C922A2A422CA7AA48E4E22990599E",
+    "Transformation":  "GNU strip --strip-debug --preserve-dates; runtime code/data unchanged",
+    "EngineBytes":  16172694
+}

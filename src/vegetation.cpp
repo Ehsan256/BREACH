@@ -1,4 +1,5 @@
 #include "vegetation.h"
+#include "environment_probe.h"
 #include "instance_batch.h"
 #include "material_loader.h"
 #include "static_model.h"
@@ -78,6 +79,7 @@ void frameUniforms(Shader& shader,const VegetationFrame& f,bool shadow) {
     shader.set1i("uNormalMap",2);shader.set1i("uOrmMap",3);shader.set1i("uShadowMap",1);
     shader.set3f("uViewPos",f.camera);shader.set3f("uLightDir",normalize(f.lightDir));
     shader.set3f("uLightColor",f.lightColor);shader.set3f("uAmbient",f.ambient);
+    bindEnvironmentProbe(shader,f.ambient);
     shader.set3f("uFogColor",f.fogColor);shader.set1f("uFogDensity",f.fogDensity);
     shader.set1i("uTonemap",f.tonemap?1:0);shader.set1i("uThermal",f.thermal?1:0);
     shader.setMat4("uShadowVP",f.shadowVP);shader.set1i("uShadowOn",f.sun&&f.shadowTexture?1:0);

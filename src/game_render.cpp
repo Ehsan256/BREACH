@@ -3,6 +3,9 @@
 #include "material_loader.h"
 #include "depth_mesh.h"
 #include "vegetation.h"
+#include "sky_environment.h"
+#include "environment_probe.h"
+#include "weather.h"
 #include "hud_layout.h"
 #include "pad.h"
 #include "models.h"
@@ -11,8 +14,6 @@
 #include "dshk.h"
 #include "level_kit.h"
 #include "pvp_visibility.h"
-float weatherWet(int mapIdx, int quality);
-void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& ambient);
 
 #include <cmath>
 #include <cstdlib>
@@ -127,6 +128,7 @@ void Game::sceneUploadFrame() {
     S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
     S.set3f("uLightColor", sunColor*waveEncounterLight());
     S.set3f("uAmbient", ambient*waveEncounterLight());
+    bindEnvironmentProbe(S,ambient*waveEncounterLight());
     S.set3f("uViewPos", sceneFrame.camPos);
     S.set3f("uFogColor", fogColor);
     S.set1f("uFogDensity", waveEncounterFog());
@@ -231,6 +233,7 @@ void Game::render() {
     g_vegetationFrame.ambient=ambient*waveEncounterLight();
     g_vegetationFrame.fogColor=fogColor;g_vegetationFrame.fogDensity=waveEncounterFog();
     g_vegetationFrame.time=gameTime;g_vegetationFrame.quality=gfxQuality;
+    g_vegetationFrame.wind=weatherWind(mapIndex,gameTime);
     g_vegetationFrame.shadowTexture=shadow.tex;g_vegetationFrame.shadowSize=shadow.size;
     g_vegetationFrame.shadowSpan=shadowFitSpan;g_vegetationFrame.shadowFit=shadowFitOn?1.f:0.f;
     g_vegetationFrame.shadowTaps=gfxQuality>=2?8:gfxQuality==1?4:1;
@@ -324,7 +327,10 @@ void Game::render() {
         }
     }
 
-    if (state != ST_MENU && !aerial) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient);
+    if (!(dbg&128)&&state != ST_MENU && !aerial) {
+        WeatherView weatherView;weatherView.vp=vp;weatherView.camera=camPos;weatherView.right=right;weatherView.up=up;weatherView.tonemap=!(postEnabled&&gfxQuality>0);
+        weatherDraw(mapIndex,renderScale<.7f?0:gfxQuality,gameTime,float(width)/height,ambient,weatherView);
+    }
     gfxperf::passEnd(GP_FX);
     stage("effects");
 
@@ -382,12 +388,16 @@ void Game::drawSky(const Vec3& fwd) {
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
     skyShader.use();
+    bindSkyEnvironment(skyShader);
+    skyShader.set1i("uIblCapture",0);
     skyShader.set3f("uCamRight", right);
     skyShader.set3f("uCamUp", up);
     skyShader.set3f("uCamForward", fwd);
     skyShader.set1f("uTanHalfFov", tanHalf);
     skyShader.set1f("uAspect", (float)width / height);
     skyShader.set1f("uTime", gameTime);
+    Vec3 cloudTravel=weatherWindTravel(mapIndex,gameTime)*.013f;
+    skyShader.set2f("uCloudTravel",cloudTravel.x,cloudTravel.z);
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
