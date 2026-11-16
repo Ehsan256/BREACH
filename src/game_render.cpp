@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include "classic_dust2.h"
 #include "hud_layout.h"
 #include "pad.h"
@@ -312,7 +313,7 @@ void Game::render() {
 
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
-    if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32)) {
+    if (!aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32) && !(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId()))) {
         if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on)drawViewmodel(proj);
     }
     gfxperf::passEnd(GP_VM);
@@ -391,6 +392,16 @@ void Game::drawShadowCasters() {
     airDrawShadows();
     gunshipDrawShadows();
     structureDrawShadows();trainDrawShadows();
+    if(huntOn()){
+        huntDrawFixtureShadows(shadowShader,mapIndex,huntWorld);
+        for(const auto& h:hunt.players)if(huntPlayerDisguised(hunt,h.id)){
+            if(h.id==pvpLocalId())huntDrawProp(shadowShader,h,player.pos,hunt.clock,true);
+            else if(const auto* p=net.findById(h.id)){
+                if(!p->huntVisible||(!net.isHost()&&netSnapshotAge(p->huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),h.id))continue;
+                huntDrawProp(shadowShader,h,{p->rx,p->ry,p->rz},hunt.clock,true);
+            }
+        }
+    }
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
     for (int i = 0; i < MAT_COUNT; i++) {
@@ -731,6 +742,10 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     gunshipDrawWorld();
     antiAirDrawWorld();
     structureDrawWorld();trainDrawWorld();palaceDrawWorld();huntWorldDraw();
+    if(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId())){
+        huntDrawProp(sceneShader,*hunt.find(pvpLocalId()),player.pos,hunt.clock);
+        sceneShader.setMat4("uModel",Mat4());sceneShader.set1f("uSpecular",.02f);sceneShader.set1f("uRoughness",.88f);
+    }
     castelDrawWorld();
     combatDrawWorld();
     sceneShader.set1f("uRoughness", 0.88f);
@@ -857,6 +872,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (net.active()) {
         for (auto& p : net.players()) {
             if (p.local || (gameMode == MODE_EXTRACTION && !extractionActive(p.id))) continue;
+            if(huntOn()&&(huntPlayerDisguised(hunt,p.id)||!p.huntVisible||(!net.isHost()&&netSnapshotAge(p.huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),p.id)))continue;
             const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
             bool mate=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
             if(!pvpWorldMarkerVisible(pvpHud,mate,p.alive&&(!match||match->alive),!pvpOn()||(match&&match->present)))continue;
@@ -1131,7 +1147,10 @@ void Game::drawHUD(const Mat4& vp) {
     if(huntOn()) {
         if(state==ST_PLAY&&!lens){
             const HudRect& HP=HL[HE_HELP];
-            const std::string controls="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 OR WHEEL WEAPON   "+keyName(g_set.key[ACT_KNIFE])+" KNIFE   E INTERACT   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB STATUS";
+            const std::string controls=hunt.hunter(pvpLocalId())?
+                "WASD MOVE   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   1 / 2 WEAPON   E AREA SCAN (3 PER MATCH)   TAB STATUS":
+                huntPlayerDisguised(hunt,pvpLocalId())?"WASD MOVE   X RETURN TO HUMAN   MOUSE LOOK   TAB STATUS":
+                "WASD MOVE   X DISGUISE / HUMAN   RMB AIM   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   Q CLASS ABILITY   E INTERACT   F REVIVE   TAB STATUS";
             const float scale=hudFit(.40f*ui,fontSmall.measure(controls,.40f*ui),HP.w-16*ui);
             hud.rect(HP.x,HP.y,HP.w,HP.h,Vec4(.02f,.03f,.03f,.75f));
             hud.centered(fontSmall,HP.cx(),HP.y+3*ui,scale,C_DIM,controls);

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -146,8 +147,10 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         float base=g.selfDmg>=0?g.selfDmg:g.dmg*(58.f/165.f);
         if(!g.impact)base*=PVP_FRAG_DAMAGE_MULTIPLIER;
         for(auto& p:pvpm.pl)if(p.present&&p.alive){
-            float d=length(p.pos-g.pos);
-            if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),p.pos+Vec3(0,1,0)))
+            Vec3 at=p.pos,exposed=at+Vec3(0,1,0);
+            if(huntOn())if(const auto* h=hunt.find(p.id)){at=h->pos;exposed=at+Vec3(0,1,0);if(h->prop>=0){const auto box=huntPropBounds(h->prop,at,h->propYaw);exposed=(box.mn+box.mx)*.5f;}}
+            float d=length(at-g.pos);
+            if(d<radius&&lineOfSight(g.pos+Vec3(0,.18f,0),exposed))
                 pvpDamage(owner,p.id,base*(1-d/radius),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
         }
         structureBlast(g.pos,g.radius,g.dmg*(g.impact?1.f:PVP_FRAG_DAMAGE_MULTIPLIER),owner,g.impact?6:-2);
@@ -165,6 +168,7 @@ void Game::throwDetonate(Grenade& g,bool dud) {
     if(g.type==GT_FLASH) {
         for(auto& p:net.players())if(p.alive) {
             Vec3 eye=p.local?cameraPos():Vec3(p.x,p.y+1.65f,p.z);
+            if(huntOn()&&!p.local)if(const auto* h=hunt.find(p.id))eye=h->pos+Vec3(0,h->prop>=0?huntPropHeight(h->prop)+.12f:1.65f,0);
             Vec3 fw=p.local?cameraForward(false):Vec3(-std::sin(p.yaw)*std::cos(p.pitch),std::sin(p.pitch),-std::cos(p.yaw)*std::cos(p.pitch));
             float dist=length(eye-g.pos);
             float blind=flashPlayerBlind(dist,dot(normalize(g.pos-eye),fw),dist<.6f || lineOfSight(g.pos+Vec3(0,.15f,0),eye));
@@ -195,8 +199,10 @@ void Game::throwDetonate(Grenade& g,bool dud) {
         creditKill=savedCredit;hfx.shooter.clear();hfx.shooterWeapon=-1;hfx.srcTag=nullptr;
     }
     for(auto& p:net.players())if(net.blastEligible(g.throwOwner,p.id,g.throwTeam)) {
-        Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z);float d=length(at-g.pos);
-        if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),at+Vec3(0,1,0))){
+        Vec3 at=p.local?player.pos:Vec3(p.x,p.y,p.z),exposed=at+Vec3(0,1,0);
+        if(huntOn())if(const auto* h=hunt.find(p.id)){at=h->pos;exposed=at+Vec3(0,1,0);if(h->prop>=0){const auto box=huntPropBounds(h->prop,at,h->propYaw);exposed=(box.mn+box.mx)*.5f;}}
+        float d=length(at-g.pos);
+        if(d<radius && lineOfSight(g.pos+Vec3(0,.18f,0),exposed)){
             if(pvpOn())pvpDamage(g.throwOwner>0?g.throwOwner:-1,p.id,damage*(1-d/radius),false,g.pos,g.impact?6:PVP_FRAG_WEAPON);
             else net.blastHit(g.throwOwner,p.id,damage*(1-d/radius),g.pos.x,g.pos.z,g.throwTeam,g.impact?6:-2);
         }

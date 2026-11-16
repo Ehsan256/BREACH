@@ -1,10 +1,10 @@
 # Thermal vision
 
-Press **T** during play to toggle thermal vision in Survival, Practice, Zombie, Black Water Extraction, and every PvP mode, including Evolution, WWII, Castel, The Train and both roles in Hunt. It has no battery, charge limit, duration or cooldown. Living characters appear hot against a cool environment; normal walls, roofs and cover still occlude them. Weapons remain readable in their normal first-person materials.
+Press **T** during play to toggle thermal vision in Survival, Practice, Zombie, Black Water Extraction, and PvP modes including Evolution, WWII, Castel and The Train. It has no battery, charge limit, duration or cooldown. Living characters appear hot against a cool environment; normal walls, roofs and cover still occlude them. Weapons remain readable in their normal first-person materials.
 
 The selected view survives ordinary respawns and pauses, but is inactive while dead, downed, spectating, in menus or on a result screen. A new match starts with it off. Aircraft thermal remains independent: C130 keeps its own sensor while the portable toggle is unavailable inside the aircraft view. Returning to the player restores the selected portable view.
 
-Hunt retains its configured heat range, Technician interference, opponent visibility filtering and temporary EMP/Overdrive suppression. Thermal adds no wall outlines, radar contacts or extra network position data.
+Hunt disables portable thermal for both roles so it cannot reveal prop disguises. Its Hunter instead has three approximate area scans on E. See [the Hunt refactor](hunt-prop-refactor.md) for current behavior and validation; the dated results below describe the earlier thermal implementation.
 
 **K** is now the default push-to-talk key, so T never also opens the microphone. Both actions are rebindable under Settings / Controls. Existing configurations gain the new defaults; conflicting legacy T/K actions move to their free original key or another unused key without resetting unrelated controls. Explicit saved thermal and voice bindings are retained.
 

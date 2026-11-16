@@ -1,4 +1,5 @@
 #include "game.h"
+#include "hunt_props.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -16,11 +17,14 @@ int runHuntTests(Game&){
     auto h=make();check("exactly one Hunter and seven active Survivors",h.hunterId>0&&h.players.size()==8&&std::count_if(h.players.begin(),h.players.end(),[&](const HuntPlayer& p){return !h.hunter(p.id)&&h.live(p.id);})==7);
     HuntState waiting;waiting.reset(1,rules);check("one participant waits instead of starting unwinnable round",!waiting.start({1},rotation,*map)&&!waiting.started);
     h.tick(59.9f,{});check("Hunter remains in preparation until sixty seconds",h.phase==HUNT_PREPARATION);h.tick(.2f,{});check("active Hunt follows preparation",h.phase==HUNT_ACTIVE);h.tick(300,{});check("escalation starts after five minutes hunting",h.phase==HUNT_ESCALATION);h.tick(180,{});check("last minute opens extraction",h.phase==HUNT_EXTRACTION);
-    h=make();h.tick(359,{});h.scannerReady=400;h.tick(1,{});check("escalation grants one immediate motion scanner refresh",h.phase==HUNT_ESCALATION&&h.scannerReady==h.clock);h.scannerReady=h.clock+rules.scannerCooldown;h.tick(1,{});check("escalation refresh cannot bypass subsequent configured cooldown",h.scannerReady==360+rules.scannerCooldown);
+    h=make();check("every new match grants exactly three area scans",h.scanCharges==3&&h.scanUntil==0&&h.scanContacts.empty());h.scanCharges=0;h.tick(359,{});h.tick(1,{});check("escalation cannot replenish the Hunter scanner",h.phase==HUNT_ESCALATION&&h.scanCharges==0);h.tick(180,{});check("extraction does not replenish spent scan charges",h.phase==HUNT_EXTRACTION&&h.scanCharges==0);
     h=make();int survivor=-1,ally=-1;for(auto& p:h.players)if(!h.hunter(p.id)){if(survivor<0)survivor=p.id;else if(ally<0)ally=p.id;}h.tick(61,{});auto* s=h.find(survivor);auto* a=h.find(ally);s->pos={0,0,0};a->pos={1,0,0};
+    s->prop=s->lastProp=huntPropKinds(map->id).front();s->propReady=h.clock+.8f;s->propChangedAt=h.clock;s->propYaw=1;h.scanContacts.push_back({survivor,HUNT_NOISE_SCAN+1,{12,0,12},h.clock+6,12});h.scanCharges=1;
     check("first lethal hit downs a Survivor",h.fatal(survivor)&&s->status==HUNT_DOWNED&&s->revivesUsed==0);
+    check("downing removes disguise and its scan contact without refunding a scan",s->prop==-1&&s->lastProp==-1&&s->propReady==0&&s->propYaw==0&&h.scanContacts.empty()&&h.scanCharges==1);
     s->bleed=2;for(int n=0;n<60;n++){a->holdTarget=survivor;a->holdLease=.35f;h.tick(.1f,[](const Vec3&,const Vec3&){return true;});}
     check("any Survivor can complete one rescue; active rescue pauses bleed",s->status==HUNT_ALIVE&&s->revivesUsed==1&&a->revives==1);
+    check("revival returns a human without a scan charge refill",s->prop==-1&&s->lastProp==-1&&s->propReady==0&&h.scanCharges==1);
     check("second lethal hit permanently eliminates revived Survivor",!h.fatal(survivor)&&s->status==HUNT_ELIMINATED);
     h=make();s=h.find(survivor);a=h.find(ally);h.tick(61,{});s->pos={};a->pos={1,0,0};h.fatal(survivor);a->holdTarget=survivor;a->holdLease=.35f;h.tick(.1f,[](const Vec3&,const Vec3&){return false;});check("revive cannot progress through a wall",s->reviveProgress==0&&s->bleed<rules.bleedSeconds);
     h=make();h.tick(61,{});h.fatal(survivor);h.fatal(survivor);check("Hunter can finish a downed Survivor",h.find(survivor)->status==HUNT_ELIMINATED);
@@ -53,7 +57,10 @@ int runHuntTests(Game&){
     joining.finish(1,HUNT_TIMEOUT);joining.admit(6,true);
     check("joining a completed round cannot reopen gameplay or replace the result",
           joining.find(6)&&!joining.find(6)->admitted&&joining.find(6)->status==HUNT_SPECTATOR&&joining.phase==HUNT_FINISHED&&joining.outcome==HUNT_TIMEOUT);
-    h=make();h.tick(61,{});h.evidenceAt(survivor,HUNT_NOISE_SHOT,{3,0,7});check("gunshot evidence is quantized rather than exact tracking",h.evidence.size()==1&&length(h.evidence[0].pos-Vec3(3,0,7))>1);h.tick(10,{});check("historical evidence expires",h.evidence.empty());
+    h=make();h.tick(61,{});for(int kind=HUNT_NOISE_SHOT;kind<=HUNT_NOISE_RECON;kind++)h.evidenceAt(survivor,kind,{3,0,7});check("gunfire sprinting and devices cannot create extra Hunter map contacts",h.evidence.empty()&&h.scanContacts.empty());
+    h.scanCharges=2;h.scanUntil=h.clock+6;h.scanContacts.push_back({survivor,HUNT_NOISE_SCAN+1,{12,0,12},h.scanUntil,12});h.tick(5.9f,{});check("area snapshots remain for their six-second window",h.scanContacts.size()==1&&h.scanUntil>h.clock);h.tick(.2f,{});check("area snapshots expire without refunding their charge",h.scanContacts.empty()&&h.scanUntil==0&&h.scanCharges==2);
+    h.reset(78,rules);check("rematch clears disguise and snapshot history and grants exactly three fresh scans",h.players.empty()&&h.scanContacts.empty()&&h.contacts.empty()&&h.scanCharges==3&&h.scanUntil==0);
+    bool propsValid=true;for(int mapId:{4,11,22,24}){const auto kinds=huntPropKinds(mapId);propsValid&=kinds.size()>=2;for(int kind:kinds)propsValid&=huntPropValid(mapId,kind)&&huntPropHeight(kind)>0;}check("all authored Hunt maps provide different supported fixture disguises",propsValid&&huntPropKinds(0).empty()&&!huntPropValid(0,HD_SUPPLY));
     bool kits=true;for(int c=0;c<HUNT_CLASS_COUNT;c++){auto k=huntKit(false,c);kits&=k.primary>=0&&k.primary<WEAPON_COUNT&&k.secondary==1&&k.primaryReserve>0&&k.primaryMag==WEAPONS[k.primary].magSize;}auto k=huntKit(true,0);check("all six class kits and Hunter kit use existing finite weapon definitions",kits&&k.primary==11&&k.primaryMag==80&&k.primaryReserve==160);
     logLine("[hunt-test] RESULT failures=%d",failures);return failures;
 }

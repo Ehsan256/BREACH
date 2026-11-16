@@ -8,10 +8,10 @@ struct HuntWorldItem {
     float health=0,disabledUntil=0;
     bool used=false,open=false,broken=false,on=true;
 };
-enum HuntAudioCue { HA_THERMAL, HA_SCAN, HA_EMP, HA_SHOCK, HA_OVERDRIVE, HA_CLASS, HA_HEAL, HA_INTERRUPTED, HA_EXPIRED, HA_COUNT };
+enum HuntAudioCue { HA_THERMAL, HA_SCAN, HA_EMP, HA_SHOCK, HA_OVERDRIVE, HA_CLASS, HA_HEAL, HA_INTERRUPTED, HA_EXPIRED, HA_DISGUISE, HA_COUNT };
 struct HuntAudioState {
     int epoch=-1,local=-1,klass=-1;
-    float ready[6]={},intensity=0,feedbackUntil=0;
+    float ready[6]={},intensity=0,feedbackUntil=0,propChangedAt=0;
     int heals=0,feedback=-1;
     unsigned active=0;
 };

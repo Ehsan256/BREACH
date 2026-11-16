@@ -1,5 +1,7 @@
 # Hunt and first-person handling validation
 
+Current prop disguises, scanner rules and lifecycle fixes are documented in [Hunt prop refactor](hunt-prop-refactor.md). The dated results below are historical and do not validate the current build.
+
 ## Escaper late joins — 4 November 2026
 
 The protocol-30 build in `build_hunt_join_review` fixes the old policy that automatically started Hunt with two players and made subsequent arrivals spectators. The host now admits newcomers as living escapers and grants their spawn, movement authority, health and finite equipment without replacing the Hunter or restarting the clock. Existing eliminated identities cannot be readmitted; completed rounds still wait for rematch.

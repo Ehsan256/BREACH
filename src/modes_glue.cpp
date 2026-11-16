@@ -13,7 +13,7 @@
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
 float Game::modesReloadMul() const {
-    if(huntOn())return hunt.hunter(pvpLocalId())&&hunt.overdriveUntil>hunt.clock?1.2f:1.f;
+    if(huntOn())return 1.f;
     if(pvpEvolutionOn())return 1.f/pvpm.evolutionReloadScale(pvpLocalId());
     return gameMode!=MODE_EXTRACTION && pvpm.active && !worldWarOn() ? 1.0f / perkReloadScale(perk) : 1.0f;
 }

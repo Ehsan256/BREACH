@@ -16,18 +16,25 @@ int runHuntAudioTests(){
         return h;
     };
     auto bit=[](int cue){return 1u<<cue;};
-    const char* names[]={"thermal","motion scanner","EMP","shockwave","overdrive"};
-    for(int cue=HA_THERMAL;cue<=HA_OVERDRIVE;cue++){
+    {
         auto h=state();HuntAudioState a;
-        check((std::string(names[cue])+" observation begins silently").c_str(),huntAudioAdvance(h,1,1,false,a)==0);
-        float* ready[]={&h.thermalReady,&h.scannerReady,&h.empReady,&h.shockReady,&h.overdriveReady};
-        *ready[cue]=h.clock+25;
-        if(cue==HA_THERMAL)h.thermalUntil=h.clock+6;
-        if(cue==HA_OVERDRIVE)h.overdriveUntil=h.clock+8;
-        check((std::string(names[cue])+" produces its own activation acknowledgement").c_str(),huntAudioAdvance(h,1,1,false,a)==bit(cue)&&a.feedback==cue);
-        check((std::string(names[cue])+" repeated snapshot does not replay sound").c_str(),huntAudioAdvance(h,1,1,false,a)==0);
-        h.clock+=26;const unsigned expected=cue==HA_THERMAL||cue==HA_OVERDRIVE?bit(HA_EXPIRED):0;
-        check((std::string(names[cue])+" ends once without treating cooldown completion as activation").c_str(),huntAudioAdvance(h,1,1,false,a)==expected&&huntAudioAdvance(h,1,1,false,a)==0);
+        check("scanner observation begins silently",huntAudioAdvance(h,1,1,false,a)==0);
+        h.scanUntil=h.clock+HUNT_SCAN_SECONDS;
+        check("accepted area scan produces one activation acknowledgement",huntAudioAdvance(h,1,1,false,a)==bit(HA_SCAN)&&a.feedback==HA_SCAN);
+        check("repeated scan snapshot does not replay sound",huntAudioAdvance(h,1,1,false,a)==0);
+        h.clock+=HUNT_SCAN_SECONDS;
+        check("area scan expiration plays once",huntAudioAdvance(h,1,1,false,a)==bit(HA_EXPIRED)&&huntAudioAdvance(h,1,1,false,a)==0);
+        h.thermalReady=h.scannerReady=h.empReady=h.shockReady=h.overdriveReady=h.clock+25;
+        h.thermalUntil=h.overdriveUntil=h.clock+6;
+        check("removed hunter abilities are acoustically inert",huntAudioAdvance(h,1,1,false,a)==0);
+    }
+    {
+        auto h=state();HuntAudioState a;huntAudioAdvance(h,2,1,false,a);
+        h.find(2)->propChangedAt=h.clock;
+        check("accepted disguise emits one subtle local cue",huntAudioAdvance(h,2,1,false,a)==bit(HA_DISGUISE)&&a.feedback==HA_DISGUISE);
+        check("repeated form snapshot does not replay sound",huntAudioAdvance(h,2,1,false,a)==0);
+        h.clock+=1;h.find(2)->propChangedAt=h.clock;
+        check("returning human acknowledges its own accepted transition",huntAudioAdvance(h,2,1,false,a)==bit(HA_DISGUISE));
     }
     {
         auto h=state();HuntAudioState a;huntAudioAdvance(h,1,1,false,a);
