@@ -20,7 +20,7 @@ void Game::pvpApplyVitals(float health,float armor,bool feedback,const Vec3& sou
     }
     player.health=health;player.armor=armor;
     if(health<=0&&state!=ST_DEAD) {
-        if(pvpm.mode!=PVP_SND&&!huntOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
+        if(pvpm.mode!=PVP_SND&&!huntOn()&&!juggernautOn())if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false;
         const bool previous=pvpApplyingVitals;pvpApplyingVitals=true;
         killPlayer();pvpApplyingVitals=previous;
     }
@@ -41,15 +41,18 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
         // receives trusted, already-launched grenades and deployed sentries,
         // whose owner may have died before impact.
         if(!shooter||(attacker!=victim&&weapon!=GUNSHIP_WEAPON&&pvpm.sameSide(*shooter,*target)&&!pvpm.friendlyFire))return false;
-        if(weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
-        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn())return false;
+        if(!juggernautOn()&&weapon>=0&&(worldWarOn()?!worldWarCanUseWeapon(weapon,shooter->team):isWorldWarWeapon(weapon)))return false;
+        if(isEvolutionWeapon(weapon)&&!pvpEvolutionOn()&&!juggernautOn())return false;
         if(pvpEvolutionOn() && attacker!=victim && weapon!=pvpm.evolutionWeapon(shooter->evolutionStage))return false;
+    }
+    if((pvpEvolutionOn()||juggernautOn())&&weapon==W_TRIDENT&&attacker!=victim) {
+        auto* shooter=pvpm.find(attacker);
+        if(shooter&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
     }
     if(pvpEvolutionOn()) {
         // Raw client damage keeps the normal weapon ceiling. This authority is
         // the sole multiplier for local shots, remote hits, bots and M320 blasts.
         auto* shooter=pvpm.find(attacker);
-        if(weapon==W_TRIDENT&&shooter&&attacker!=victim&&!pvpEvolutionAcceptBurst(shooter->evolution,shooter->life,pvpm.t))return false;
         const float distance=shooter?length(target->pos-shooter->pos):length(target->pos-source);
         damage*=pvpEvolutionDamageMultiplier(weapon,distance);
     }
@@ -82,7 +85,7 @@ bool Game::pvpDamage(int attacker,int victim,float damage,bool head,const Vec3& 
 void Game::pvpSyncVitals(int id,bool feedback,const Vec3& source,float impact,bool head) {
     if(!pvpOn()||(net.active()&&!net.isHost()))return;
     PvpPlayer* p=pvpm.find(id);if(!p)return;
-    p->health=clampf(p->health,0,huntMaxHealth(id));p->armor=clampf(p->armor,0,huntMaxArmor(id));
+    p->health=clampf(p->health,0,pvpMaxHealth(id));p->armor=clampf(p->armor,0,pvpMaxArmor(id));
     p->vitalSeq++;p->vitalRefresh=.5f;
     if(impact>0){p->impactSeq=p->vitalSeq;p->impactLife=p->life;p->impactDamage=impact;p->impactHead=head;p->impactSource=source;}
     if(auto* peer=net.findById(id)){peer->health=p->health;peer->alive=p->alive&&p->health>0;}
@@ -118,7 +121,7 @@ bool Game::pvpReadVitals(const char* line) {
         if(!in.eof()&&(!(in>>impactSeq)||in>>extra))return false;
         if(impactSeq<0||impactSeq>seq||(impact>0&&impactSeq<=0)||(impact==0&&impactSeq!=0))return false;
     }
-    if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>huntMaxHealth(id)||armor<0||armor>huntMaxArmor(id)||!finiteSource({x,0,z}))return false;
+    if(epoch!=pvpm.epoch||id<=0||life<1||life>10000000||seq<1||seq>10000000||!std::isfinite(health)||!std::isfinite(armor)||health<0||health>(juggernautOn()?PVP_JUGGERNAUT_MAX_HEALTH:pvpMaxHealth(id))||armor<0||armor>(juggernautOn()?PVP_JUGGERNAUT_ARMOR:pvpMaxArmor(id))||!finiteSource({x,0,z}))return false;
     PvpPlayer* p=pvpm.find(id);
     if(!p||life!=p->life||seq<=p->vitalSeq||(id==pvpLocalId()&&life!=pvpAppliedLife))return false;
     if(!p->alive&&health>0)return false; // a spawn grant, never same-life health, revives
@@ -168,11 +171,12 @@ bool Game::pvpPickupVitals(int id,int type,float armor) {
     if(!pvpOn()||pvpm.over||(net.active()&&!net.isHost())||type<0||type>3||!std::isfinite(armor)||armor<0||armor>ARMOR_MAX)return false;
     if(huntOn())return false;
     auto* p=pvpm.find(id);if(!p||!p->alive||p->health<=0)return false;
-    if(type==1&&p->health>=100)return false;
-    if(type==3&&(p->armor>=ARMOR_MAX-.5f||armor<=0))return false;
-    if(type==1)p->health=std::min(100.f,p->health+35.f);
-    if(type==2)p->health=std::min(100.f,p->health+25.f);
-    if(type==2||type==3)p->armor=std::min(ARMOR_MAX,p->armor+armor);
+    const float maxHealth=pvpMaxHealth(id),maxArmor=pvpMaxArmor(id);
+    if(type==1&&p->health>=maxHealth)return false;
+    if(type==3&&(p->armor>=maxArmor-.5f||armor<=0))return false;
+    if(type==1)p->health=std::min(maxHealth,p->health+35.f);
+    if(type==2)p->health=std::min(maxHealth,p->health+25.f);
+    if(type==2||type==3)p->armor=std::min(maxArmor,p->armor+armor);
     if(type!=0)pvpSyncVitals(id);
     return true;
 }

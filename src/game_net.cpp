@@ -92,10 +92,12 @@ void Game::respawnPlayer() {
         weapons[i].reloading = false;
         weapons[i].reloadTimer = 0;
     }
-    if (!huntOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
+    if (!huntOn() && !juggernautOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
     knifeRefill();
+    const int relayWeapon=curWeapon;
     progSpawnApply();        // active class loadout (prog_game.cpp)
+    if(juggernautOn()){curWeapon=relayWeapon;flashGren=smokeGren=GRENADE_START_COUNT;}
     prt.camOn = false;
     state = ST_PLAY;
     captureMouse(true);
@@ -116,7 +118,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        auto policy=worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        auto policy=juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
@@ -590,6 +592,9 @@ void Game::drawNetPlayers() {
             continue;
         }
         tmp.huntHunter=huntOn()&&hunt.hunter(p.id);
+        tmp.juggernautArmor=juggernautOn()&&p.alive&&p.id==pvpm.juggernautId;
+        const auto* relayPlayer=pvpm.find(p.id);
+        tmp.juggernautIntegrity=relayPlayer?clampf(relayPlayer->health/std::max(1.f,(float)pvpm.juggernautHealth),0,1):1;
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         tmp.gunshipOperator=gunshipOperator(p.id);
         if(tmp.gunshipOperator) {
@@ -675,6 +680,7 @@ void Game::drawNetPlayers() {
         if(!actorView.visible(tmp))continue;
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
+        if(tmp.juggernautArmor)look=enemyLookForEnemy(tmp);
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         sceneShader.set1f("uHeat",huntOn()&&thermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);

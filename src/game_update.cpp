@@ -204,7 +204,7 @@ void Game::deploy() {
         }
         player.pos = playerSpawn;
     }
-    if (operatorCanUseWeapon(startWeapon, g_set.skin)) curWeapon = startWeapon;
+    if (operatorCanUseWeapon(startWeapon, g_set.skin)||(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_JUGGERNAUT&&startWeapon>=0&&startWeapon<WEAPON_COUNT)) curWeapon = startWeapon;
     progSpawnApply();        // active Armory loadout: primary / secondary, attachments, grenade (prog_game.cpp)
     state = ST_PLAY;
     const bool offlinePvp = !net.active() && gameMode == MODE_DEATHMATCH && pvpRulesForMap(mapIndex);
@@ -316,6 +316,7 @@ void Game::update(float dt) {
     trainPresentationUpdate(dt);
     if(demo)palaceStructureNativeProbe(*this,dt);
     if(demo)huntNativeProbe(*this,dt);
+    if(demo)juggernautNativeProbe(*this,dt);
     if(demo)airstrikeNativeProbe(*this,dt);
     if(demo)thermalNativeProbe(*this,dt);
     if(demo)evolutionDecoyNativeProbe(*this,dt);
@@ -2601,7 +2602,7 @@ void Game::updatePickups(float dt) {
         p.life -= dt;
         p.phase += dt * 2.0f;
         if(pvpOn()&&p.life<=0)continue;
-        if ((p.granted && state == ST_PLAY) || (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= ARMOR_MAX - 0.5f) && pickupNetGate(p))) {
+        if ((p.granted && state == ST_PLAY) || (length(player.pos - p.pos) < 1.5f && state == ST_PLAY && !(p.type == 3 && player.armor >= (pvpOn()?pvpMaxArmor(pvpLocalId()):ARMOR_MAX) - 0.5f) && pickupNetGate(p))) {
             if(pvpOn()&&(!net.active()||net.isHost())&&!pvpPickupVitals(pvpLocalId(),p.type,p.armor))continue;
             if (p.type == 3) {
                 if(!pvpOn())player.armor = std::min(ARMOR_MAX, player.armor + p.armor);

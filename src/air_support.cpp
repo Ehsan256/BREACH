@@ -102,8 +102,9 @@ bool Game::airPrepareStrike(AirStrike& s,const GunshipFlight& flight){
     return valid>0;
 }
 
-int Game::gadgetPoolSize() const {return knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:worldWarOn()?5:pvpOn()?9:7;}
+int Game::gadgetPoolSize() const {return knifeModeOn()?0:huntOn()?3:pvpEvolutionOn()?2:juggernautOn()?GT_COUNT:worldWarOn()?5:pvpOn()?9:7;}
 int Game::gadgetPoolSlot(int slot) const {
+    if(juggernautOn())return clampInt(slot,0,GT_COUNT-1);
     if(huntOn())return clampInt(slot,GT_FRAG,GT_SMOKE);
     if(pvpEvolutionOn())return slot==1?GT_DECOY:GT_DRONE;
     if(worldWarOn()){const int v[]={GT_FRAG,GT_SMOKE,GT_AIR,GT_GUNSHIP,GT_ANTIAIR};return v[clampInt(slot,0,4)];}
@@ -162,7 +163,7 @@ bool Game::gadgetPickUpdate(){
     if(pressed[VK_UP])gadgetFocus=(gadgetFocus+poolCount-2)%poolCount;
     if(pressed[VK_DOWN])gadgetFocus=(gadgetFocus+2)%poolCount;
     int toggle=-1;
-    for(int i=0;i<poolCount;i++)if(pressed['1'+i])toggle=i;
+    for(int i=0;i<poolCount&&i<10;i++)if(pressed[i==9?'0':'1'+i])toggle=i;
     if(pressed[VK_SPACE]){toggle=gadgetFocus;pressed[VK_SPACE]=false;}
     if(toggle>=0){if(gadgetDraft[toggle])gadgetDraft[toggle]=false;else if(n<3)gadgetDraft[toggle]=true;return true;}
     if(pressed[VK_RETURN]&&n==3){pressed[VK_RETURN]=false;gadgetPickClose(true);return true;}
@@ -209,7 +210,7 @@ void Game::gadgetPickDraw(float W,float H){
         hud.rect(x,y+th-2*ui,tw,2*ui,on?Vec4(.98f,.78f,.32f,1):Vec4(.3f,.34f,.34f,.8f));
         gadgetThumbnail(hud,gadgetPoolSlot(i),x+18*ui,y+14*ui,76*ui,on);
         hud.text(fontSmall,x+112*ui,y+27*ui,.57f*ui,on?C_ACCENT:C_WHITE,grenadeName(gadgetPoolSlot(i)));
-        hud.text(fontSmall,x+112*ui,y+61*ui,.40f*ui,C_DIM,std::to_string(i+1)+(on?"  EQUIPPED":"  SELECT"));
+        hud.text(fontSmall,x+112*ui,y+61*ui,.40f*ui,C_DIM,(i==9?std::string("0"):std::to_string(i+1))+(on?"  EQUIPPED":"  SELECT"));
         if(i==gadgetFocus)hud.rect(x,y,3*ui,th,C_WHITE);
     }
     const int rows=(pool+1)/2;

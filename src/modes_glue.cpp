@@ -60,7 +60,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
         case ModeEvent::STREAK_USED: addFeed(nameOf(e.a) + " CALLED IN " + STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)], white); break;
         case ModeEvent::CRATE_CLAIMED:
             if(e.a==CR_HEALTH&&(!net.active()||net.isHost())) {
-                if(auto* recipient=pvpm.find(e.b))if(recipient->alive&&recipient->health>0){recipient->health=100;pvpSyncVitals(e.b);}
+                if(auto* recipient=pvpm.find(e.b))if(recipient->alive&&recipient->health>0){recipient->health=pvpMaxHealth(e.b);pvpSyncVitals(e.b);}
             }
             if (e.b == me) {
                 addFeed(std::string("CARE PACKAGE: ") + CRATE_NAMES[clampInt(e.a, 0, CR_COUNT - 1)], gold);

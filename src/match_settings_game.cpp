@@ -8,7 +8,7 @@
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL; }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT; }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;

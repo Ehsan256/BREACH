@@ -89,6 +89,15 @@ int Game::runMenuTests() {
     t.netMode=0;const bool trainBound=isolatedHost(true);if(trainBound)t.menuSetRole(1);
     check("configuring an isolated Train host repairs stale co-op settings",trainBound&&t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
 
+    reset(PG_MAIN);select(RID_JUGGERNAUT);key(VK_RETURN);
+    check("Juggernaut shortcut selects a compact compatible arena without a team selector",t.mu.page==PG_PLAY&&t.pvpSel==PVP_JUGGERNAUT&&t.mapIndex==menuJuggernautMap()&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_JUGGERNAUT)&&!select(RID_TEAM)&&select(RID_BOTS));
+    check("Juggernaut card explains scoring and unrestricted equipment",t.menuHelp(RID_JUGGERNAUT).find("+25")!=std::string::npos&&t.menuHelp(RID_JUGGERNAUT).find("every gadget")!=std::string::npos);
+    t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
+    bool relayLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)relayLocked=!row.enabled;
+    check("Juggernaut locks competitive LAN and hides team selection",relayLocked&&t.netMode==1&&!select(RID_TEAM));
+    t.netMode=0;const bool relayBound=isolatedHost(true);if(relayBound)t.menuSetRole(1);
+    check("Juggernaut host repairs stale co-op configuration",relayBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1);t.net.leave();
+
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;
     const bool huntBound=isolatedHost(true);if(huntBound)t.menuSetRole(1);
     check("Hunt transition fixture binds an isolated previous co-op lobby",huntBound&&t.net.isHost()&&t.net.coop());

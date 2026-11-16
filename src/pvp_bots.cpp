@@ -104,7 +104,7 @@ void Game::updatePvpBots(float dt) {
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
         // A decoy can distract a grounded bot; a body already in flight must
         // finish its collision/landing update before it can stop to investigate.
-        if(pvpEvolutionOn()&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
+        if((pvpEvolutionOn()||juggernautOn())&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
         const PvpPlayer* target=nullptr;float nearest=1e9f;
         for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
             float d=length(p.pos-e.pos);
@@ -112,6 +112,7 @@ void Game::updatePvpBots(float dt) {
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false;
+        if(!target&&juggernautOn()&&bot->id!=pvpm.juggernautId)if(const auto* owner=pvpm.find(pvpm.juggernautId)){goal=owner->pos;objective=true;}
         // Bots get the same brief radar information as humans. Between pulses
         // they resume their ordinary search rather than tracking through walls.
         if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {

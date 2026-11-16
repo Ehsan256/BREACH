@@ -357,6 +357,8 @@ struct Enemy {
     float animCrouch = 0, animCrouchV = 0;     // soldier crouch (hiding / taking cover), spring
     bool gunshipOperator = false;              // seated tablet/drone controller pose
     bool huntHunter = false;
+    bool juggernautArmor = false;
+    float juggernautIntegrity = 1.0f;           // presentation only: health / armor-role maximum
     float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
@@ -615,6 +617,9 @@ class Game {
     friend int runRpgNetTests(Game&);
     friend int runHandsTests(Game&);
     friend int runHuntTests(Game&);
+    friend int runJuggernautGameTests(Game&);
+    friend int runJuggernautNetTests(Game&);
+    friend void juggernautNativeProbe(Game&,float);
     friend int runHuntGameTests(Game&);
     friend int runHuntNetTests(Game&);
     friend int runHuntWorldTests(Game&);
@@ -969,6 +974,14 @@ private:
     void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    bool juggernautOn() const;
+    void juggernautUpdate(float dt);
+    void juggernautHud();
+    void juggernautDrawWorld();
+    float pvpMaxHealth(int id) const;
+    float pvpMaxArmor(int id) const;
+    float juggernautAnnounce=0;
+    int juggernautSeenEvent=-1, juggernautAppliedEvent=-1, juggernautAppliedEpoch=-1;
     HuntState hunt;
     HuntRotation huntRotation;
     HuntNetRuntime huntNet;
