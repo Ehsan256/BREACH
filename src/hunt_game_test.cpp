@@ -6,6 +6,7 @@
 #include <memory>
 #include <limits>
 #include <sstream>
+#include <set>
 
 int runThermalTests(Game&);
 
@@ -62,15 +63,17 @@ int runHuntGameTests(Game&){
     check("forged removed Hunter abilities have no effect",g.hunt.thermalUntil==0&&g.hunt.thermalReady==0&&g.hunt.empReady==0&&g.hunt.shockReady==0&&g.hunt.overdriveUntil==0&&g.hunt.event==legacyEvent&&g.hunt.find(1)->empUntil==0&&g.hunt.find(1)->disorientedUntil==0&&g.hunt.find(2)->prop==-1&&g.huntMoveScale(2)==.75f);
     reset();g.hunt.find(1)->moving=true;g.hunt.find(3)->moving=false;g.hunt.find(1)->pos={3,7,-7};g.hunt.find(3)->pos={125,3,73};g.hunt.find(3)->prop=huntPropKinds(g.mapIndex).front();g.hunt.find(3)->jamUntil=200;input(2,1,HUNT_SCAN);
     auto areas=g.huntContacts(2);
-    check("scan finds moving human and distant stationary jammed prop",areas.size()==2&&g.hunt.scanCharges==2&&g.hunt.scanUntil==67&&g.hunt.find(2)->scanAttempts==1&&g.hunt.find(2)->scanSuccesses==1);
+    check("scan finds moving human and distant stationary jammed prop",areas.size()==2&&g.hunt.scanCharges==5&&g.hunt.scanUntil==67&&g.hunt.find(2)->scanAttempts==1&&g.hunt.find(2)->scanSuccesses==1);
     check("scan reveals only 24m area centers without exact altitude",areas.size()==2&&areas[0].radius==12&&length2(areas[0].pos-Vec3(12,0,-12))<.001f&&length2(areas[1].pos-Vec3(132,0,84))<.001f);
     g.hunt.find(1)->pos={70,0,70};g.hunt.find(3)->pos={190,0,190};g.hunt.evidenceAt(1,HUNT_NOISE_SHOT,{70,0,70});const auto frozen=g.huntContacts(2);
     check("area snapshot neither follows targets nor gains gunfire contacts",frozen.size()==areas.size()&&length2(frozen[0].pos-areas[0].pos)<.001f&&length2(frozen[1].pos-areas[1].pos)<.001f&&g.hunt.evidence.empty());
-    input(2,1,HUNT_SCAN);input(2,2,HUNT_SCAN);check("duplicate or overlapping scan requests cannot spend another charge",g.hunt.scanCharges==2&&g.hunt.find(2)->scanAttempts==1);
-    g.hunt.clock+=6;check("scanner hides snapshots exactly at their expiry",g.huntContacts(2).empty());input(2,3,HUNT_SCAN);g.hunt.clock+=6;input(2,4,HUNT_SCAN);g.hunt.clock+=6;input(2,5,HUNT_SCAN);
-    check("exactly three scans are accepted during a match",g.hunt.scanCharges==0&&g.hunt.find(2)->scanAttempts==3&&g.hunt.find(2)->scanSuccesses==3&&g.huntContacts(2).empty());
-    g.hunt.tick(300,{});input(2,6,HUNT_SCAN);check("elapsed time and escalation never recharge scans",g.hunt.scanCharges==0&&g.hunt.find(2)->scanAttempts==3);
-    reset();input(1,1,HUNT_SCAN);g.hunt.phase=HUNT_PREPARATION;input(2,1,HUNT_SCAN);check("non-Hunter and preparation scans cannot spend the fresh match budget",g.hunt.scanCharges==3&&g.hunt.find(1)->scanAttempts==0&&g.hunt.find(2)->scanAttempts==0);
+    input(2,1,HUNT_SCAN);input(2,2,HUNT_SCAN);check("duplicate or overlapping scan requests cannot spend another charge",g.hunt.scanCharges==5&&g.hunt.find(2)->scanAttempts==1);
+    g.hunt.clock+=6;check("scanner hides snapshots exactly at their expiry",g.huntContacts(2).empty());
+    for(int use=1;use<6;++use){input(2,use+2,HUNT_SCAN);g.hunt.clock+=HUNT_SCAN_SECONDS;}
+    input(2,8,HUNT_SCAN);
+    check("exactly six scans are accepted and a seventh is rejected",g.hunt.scanCharges==0&&g.hunt.find(2)->scanAttempts==6&&g.hunt.find(2)->scanSuccesses==6&&g.huntContacts(2).empty());
+    g.hunt.tick(300,{});input(2,9,HUNT_SCAN);check("elapsed time and escalation never recharge scans",g.hunt.scanCharges==0&&g.hunt.find(2)->scanAttempts==6);
+    reset();input(1,1,HUNT_SCAN);g.hunt.phase=HUNT_PREPARATION;input(2,1,HUNT_SCAN);check("non-Hunter and preparation scans cannot spend the fresh match budget",g.hunt.scanCharges==6&&g.hunt.find(1)->scanAttempts==0&&g.hunt.find(2)->scanAttempts==0);
     reset();g.huntApplyLoadout(1);auto& survivor=*g.hunt.find(1);auto& vital=*g.pvpm.find(1);const int primary=huntKit(false,survivor.klass).primary;g.weapons[primary].mag=7;g.weapons[primary].reserve=11;g.huntNet.shooters[1].ammo[primary].mag=7;g.huntNet.shooters[1].ammo[primary].reserve=11;vital.health=g.player.health=73;g.player.yaw=.73f;g.weapons[primary].reloading=true;g.huntNet.shooters[1].ammo[primary].reloading=true;g.cooking=true;g.cookT=.2f;g.throwTimer=.2f;queuePush(g.actQueue,QA_GRENADE);survivor.reconUntil=90;const int chargesBefore=survivor.abilityCharges;
     input(1,1,HUNT_DISGUISE);const int firstProp=survivor.prop;const float fixedYaw=survivor.propYaw;
     check("X gives an escaper a map-authored prop and fixed initial yaw",huntPropValid(g.mapIndex,firstProp)&&std::fabs(fixedYaw-.73f)<.001f&&survivor.propChangedAt==61&&std::fabs(survivor.propReady-61.8f)<.001f);
@@ -82,6 +85,19 @@ int runHuntGameTests(Game&){
     g.hunt.clock+=.81f;input(1,4,HUNT_DISGUISE);check("the next prop is different from the previous disguise",huntPropValid(g.mapIndex,survivor.prop)&&survivor.prop!=firstProp&&std::fabs(survivor.propYaw-2)<.001f);
     const int currentProp=survivor.prop;g.hunt.clock+=.81f;g.huntInput(1,"MI U 60 1 5 10 -1");g.huntInput(1,"MI U 61 2 5 10 -1");input(1,5,HUNT_DISGUISE,999);
     check("wrong epoch life and forged requested prop cannot change disguise",survivor.prop==currentProp);
+    for(int mapId:{4,11,22,24}){
+        reset();g.mapIndex=mapId;g.huntRotation.random=0x1aceb00cu;const auto kinds=huntPropKinds(mapId);std::set<int> seen;
+        bool transforms=true;int last=-1,seq=0;
+        for(int turn=0;turn<512;++turn){
+            g.hunt.clock+=HUNT_PROP_COOLDOWN+.01f;input(1,++seq,HUNT_DISGUISE);const auto* actor=g.hunt.find(1);
+            transforms=transforms&&huntPropValid(mapId,actor->prop)&&actor->prop!=last;
+            seen.insert(actor->prop);last=actor->prop;
+            g.hunt.clock+=HUNT_PROP_COOLDOWN+.01f;input(1,++seq,HUNT_DISGUISE);
+            transforms=transforms&&g.hunt.find(1)->prop==-1;
+        }
+        logLine("[hunt-game] map=%d random disguises reached=%u available=%u",mapId,(unsigned)seen.size(),(unsigned)kinds.size());
+        check("real X requests reach every one of24 map props without an immediate repeat",transforms&&kinds.size()>=24&&seen.size()==kinds.size());
+    }
     reset();g.colliders.push_back({{-2,1.4f,-2},{2,1.6f,2}});g.buildCollisionGrid();input(1,1,HUNT_DISGUISE);check("transform requires full standing headroom",g.hunt.find(1)->prop==-1&&g.hunt.find(1)->propReady==0);
     reset();g.colliders.push_back({{.45f,0,-2},{.55f,2,2}});g.buildCollisionGrid();input(1,1,HUNT_DISGUISE);check("transform refuses a footprint that would overlap nearby cover",g.hunt.find(1)->prop==-1);
     reset();g.player.mantleT=.2f;input(1,1,HUNT_DISGUISE);g.player.mantleT=0;g.trav.onLadder=0;input(1,2,HUNT_DISGUISE);g.trav.onLadder=-1;g.hunt.find(1)->pos.y=1;input(1,3,HUNT_DISGUISE);check("mantling climbing and airborne players cannot transform",g.hunt.find(1)->prop==-1);
@@ -96,12 +112,12 @@ int runHuntGameTests(Game&){
     g.colliders.push_back({{.4f,0,-2},{.6f,3,2}});g.buildCollisionGrid();check("Recon drone cannot scan through a solid wall",!reconVisible());
     reset();g.hunt.thermalUntil=80;g.colliders.push_back({{.4f,0,-2},{.6f,3,2}});g.buildCollisionGrid();const auto covered=g.huntContacts(2);check("Hunter thermal cannot observe Survivor through solid cover",std::none_of(covered.begin(),covered.end(),[](const HuntContact& c){return c.id==1&&c.kind==0;}));
     reset();g.hunt.sequence=7;for(int id=4;id<=8;id++){auto& q=g.pvpm.addPlayer(id,0,"SURVIVOR");q.life=1;g.hunt.admit(id);auto* h=g.hunt.find(id);h->status=HUNT_ALIVE;h->admitted=true;h->pos={float(id*29),0,float(id*-27)};}
-    for(auto& p:g.hunt.players)if(!g.hunt.hunter(p.id)){p.prop=huntPropKinds(g.mapIndex).front();p.lastProp=p.prop;p.propYaw=3.141f;p.propChangedAt=60.99f;p.propReady=61.79f;p.reconUntil=p.jamUntil=7199.9f;}
+    for(auto& p:g.hunt.players)if(!g.hunt.hunter(p.id)){p.prop=HD_PAINT_CANS;p.lastProp=p.prop;p.propYaw=3.141f;p.propChangedAt=60.99f;p.propReady=61.79f;p.reconUntil=p.jamUntil=7199.9f;}
     input(2,1,HUNT_SCAN);const auto snapshot=g.huntSnapshot(2);const auto survivorSnapshot=g.huntSnapshot(1);
     check("full eight-player private snapshots carry all seven area contacts within transport",g.huntContacts(2).size()==7&&snapshot.size()<=1000&&survivorSnapshot.size()<=1000);check("survivor snapshot does not inherit Hunter area contacts",survivorSnapshot.size()<snapshot.size());
     // Large legal identities, late clocks and coordinates must not silently
     // remove contacts or produce a packet rejected by the bounded transport.
-    g.hunt.clock=3590;g.hunt.phaseLeft=10;g.hunt.rules.active=3300;g.hunt.scanCharges=0;g.hunt.scanUntil=3596;g.hunt.find(2)->scanAttempts=3;g.hunt.find(2)->scanSuccesses=3;
+    g.hunt.clock=3590;g.hunt.phaseLeft=10;g.hunt.rules.active=3300;g.hunt.scanCharges=0;g.hunt.scanUntil=3596;g.hunt.find(2)->scanAttempts=6;g.hunt.find(2)->scanSuccesses=6;
     for(auto& p:g.hunt.players){if(!g.hunt.hunter(p.id)){p.propChangedAt=3589.9f;p.propReady=3590.7f;p.propYaw=-3.141f;}p.id+=1000000;}
     g.hunt.hunterId+=1000000;for(auto& c:g.hunt.scanContacts){c.id+=1000000;c.pos.x=9996;c.pos.z=-9996;c.until=3596;}
     check("maximum-area packet retains seven contacts with large IDs and late-match times",g.huntContacts(g.hunt.hunterId).size()==7&&g.huntSnapshot(g.hunt.hunterId).size()<=1000);
@@ -110,7 +126,7 @@ int runHuntGameTests(Game&){
     g.hunt.players.clear();g.hunt.scanContacts.clear();g.hunt.epoch=g.hunt.sequence=g.hunt.event=std::numeric_limits<int>::max();g.hunt.hunterId=std::numeric_limits<int>::max();g.hunt.phase=HUNT_EXTRACTION;g.hunt.clock=3599.12f;g.hunt.phaseLeft=.88f;g.hunt.extractionPoint={999.123f,99.123f,-999.123f};g.hunt.scanUntil=g.hunt.clock+6;
     auto& maxRules=g.hunt.rules;maxRules.downedHealth=maxRules.bleedSeconds=maxRules.reviveSeconds=maxRules.medicReviveSeconds=maxRules.extractionRadius=maxRules.extractionVertical=maxRules.classCooldown=maxRules.medicHeal=maxRules.trapDamage=maxRules.trapRadius=3600;
     for(int i=0;i<8;i++){HuntPlayer p;p.id=g.hunt.hunterId-i;p.status=HUNT_ALIVE;p.admitted=true;p.klass=HUNT_RECON;p.revivesUsed=1;p.reconUntil=p.jamUntil=7199.9f;p.abilityCharges=p.healCharges=6;p.bleed=7200;p.reviveProgress=p.extractProgress=.9999f;p.reviver=g.hunt.hunterId-1;p.classReady=p.empUntil=p.disorientedUntil=p.scoutUntil=p.protectionUntil=7199.9f;p.classLocked=true;p.survival=p.undetected=p.damageDealt=p.damageReceived=10000000;p.revives=p.eliminations=p.traps=p.recon=p.extractions=10000;
-        if(i){p.prop=huntPropKinds(g.mapIndex).front();p.propChangedAt=g.hunt.clock-.001f;p.propReady=p.propChangedAt+.8f;p.propYaw=-3.14159f;g.hunt.scanContacts.push_back({p.id,HUNT_NOISE_SCAN+1,{49980,0,-49980},g.hunt.scanUntil,12});}else p.scanAttempts=p.scanSuccesses=3;
+        if(i){p.prop=HD_PAINT_CANS;p.propChangedAt=g.hunt.clock-.001f;p.propReady=p.propChangedAt+.8f;p.propYaw=-3.14159f;g.hunt.scanContacts.push_back({p.id,HUNT_NOISE_SCAN+1,{49980,0,-49980},g.hunt.scanUntil,12});}else p.scanAttempts=p.scanSuccesses=6;
         g.hunt.players.push_back(p);
     }
     const auto maxHunterPacket=g.huntSnapshot(g.hunt.hunterId),maxSurvivorPacket=g.huntSnapshot(g.hunt.hunterId-1);std::string maxRuleError;

@@ -1,6 +1,6 @@
 # Hunt prop refactor
 
-Hunt now pairs movable map-prop disguises with a Hunter limited to three coarse area scans. The existing ten-minute phases, class kits, revive rules, extraction, role rotation and late-arrival admission remain in use.
+The original refactor paired movable map-prop disguises with three coarse area scans. The current version expands this to **24 disguises on every Hunt map and six Hunter scans per match**; see [Hunt mode](hunt-mode.md) for current controls and rules. The historical validation below records the original refactor. The existing ten-minute phases, class kits, revive rules, extraction, role rotation and late-arrival admission remain in use.
 
 ## Gameplay and authority
 
