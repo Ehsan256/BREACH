@@ -555,3 +555,21 @@ colored inserts. Sixty final-batch native views and four emission/legacy control
 are reviewed. Actual firing serials include projectile weapons without changing
 hitscan accuracy statistics; host launcher cooldowns are separate from the
 ordinary throwable request throttle.
+
+## Temperate tree authoring
+
+`tools/gen-temperate-trees.py` builds two original metric pine variants using the
+existing BMESH001 writer. It restores four pinned Poly Haven needle maps from
+the committed source receipt, isolates the connected alpha island, and produces
+BC3/BC5/BC1 maps with image fallbacks. Bark is a separate scanned opaque part.
+Explicit three-level geometry preserves the first-LOD needle clusters while
+reducing curved-card and branch detail; the far models retain about 14% of near
+triangles. The converter's original connected-sprig path remains its default.
+
+`VEG_TREE` is appended to the local visual instance kinds. It uses existing
+wind, material loading, cell culling, shadow and distance-fade paths; no network
+field changes. `MW4_TREECHECK=1` selects a metric review stage, and
+`MW4_TREELOD=0..2` / `MW4_NOTREES=1` supply review/disable controls. Ordinary map
+placement remains pending. The build passes all 51 suites / 5,351 checks with
+55 native records reviewed, including a pixel-identical instancing fallback.
+See [evidence and limits](images/graphics/temperate-pines/README.md).

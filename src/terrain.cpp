@@ -185,7 +185,7 @@ bool rayTerrainHeightfield(const TerrainHeightfield& field,const Vec3& origin,co
 }
 
 bool terrainEnabledForMap(int map) {
-    static const bool disabled=getenv("MW4_NOTERRAIN")||getenv("MW4_NOARRAYS")||getenv("MW4_OLDMATERIALS")||getenv("MW4_OLDPBR")||getenv("MW4_NOPBR")||getenv("MW4_MATERIALCHECK");
+    static const bool disabled=getenv("MW4_NOTERRAIN")||getenv("MW4_NOARRAYS")||getenv("MW4_OLDMATERIALS")||getenv("MW4_OLDPBR")||getenv("MW4_NOPBR")||getenv("MW4_MATERIALCHECK")||getenv("MW4_TREECHECK");
     return map==2&&!disabled&&!runtimeFallback;
 }
 

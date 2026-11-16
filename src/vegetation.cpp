@@ -35,7 +35,8 @@ const Definition definitions[]={
     {"fractured_rock_07","pbr:rock",VEG_ROCK},{"fractured_rock_08","pbr:rock",VEG_ROCK},
     {"plateau_cliff_01","pbr:sandstone",VEG_CLIFF},
     {"column_cactus_01","cactus_001",VEG_CACTUS},{"column_cactus_02","cactus_001",VEG_CACTUS},
-    {"column_cactus_03","cactus_001",VEG_CACTUS}
+    {"column_cactus_03","cactus_001",VEG_CACTUS},
+    {"temperate_pine_1","pine_needles",VEG_TREE},{"temperate_pine_2","pine_needles",VEG_TREE}
 };
 struct Placement {int model=0;Vec3 base,size,tint;float yaw=0,lean=0;unsigned seed=0;};
 struct Cell {Vec3 low={1e9f,1e9f,1e9f},high={-1e9f,-1e9f,-1e9f};std::vector<size_t> placements;};
@@ -61,7 +62,7 @@ float drawDistance(int id,int quality,bool shadows) {
         static const float ranges[]={100,150,220,300};
         return shadows?std::min(ranges[quality],quality>=2?100.f:65.f):ranges[quality];
     }
-    if(definitions[id].kind==VEG_PALM) {
+    if(definitions[id].kind==VEG_PALM||definitions[id].kind==VEG_TREE) {
         static const float ranges[]={120,200,260,320};return shadows?std::min(ranges[quality],quality>=2?90.f:50.f):ranges[quality];
     }
     if(grass(id)) {
@@ -166,8 +167,10 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             if(!shadow&&distance>maximum-5)instance.params.x=clampf((maximum-distance)/5,0,1);
             float first=18*lodScale,second=40*lodScale;
             int lod=distance<first?0:distance<second?1:2;if(quality==0)lod=std::max(lod,1);
+            const char* treeLod=definitions[p.model].kind==VEG_TREE?getenv("MW4_TREELOD"):nullptr;
+            if(treeLod)lod=clampInt(atoi(treeLod),0,2);
             bool transition=false;
-            if(!shadow&&quality>0&&!noLodFade)for(int boundary=0;boundary<2;boundary++) {
+            if(!shadow&&quality>0&&!noLodFade&&!treeLod)for(int boundary=0;boundary<2;boundary++) {
                 float edge=boundary==0?first:second;
                 if(distance>edge-2&&distance<edge+2) {
                     float fraction=(distance-edge+2)*.25f;
@@ -223,6 +226,7 @@ void vegetationBeginMap(bool desert) {
     active=desert&&!getenv("MW4_NOVEG")&&!getenv("MW4_OLDPBR")&&!getenv("MW4_OLDMATERIALS")&&!getenv("MW4_NOPBR")&&
         !graphicsAssetPath("models/plants/shrub_03_a.bmesh").empty()&&!graphicsAssetPath("shaders/foliage.vert.glsl").empty();
     if(!active){vegetationRelease();return;}
+    if(getenv("MW4_TREECHECK"))return; // Isolated tree review stage; no Desert scatter.
     // Decorative, deterministic scatter. It never enters collision/nav/ballistics.
     for(unsigned i=0;i<480;i++) {
         unsigned seed=hashU(0xDE5E2700u+i);
@@ -278,6 +282,7 @@ std::vector<AABB> vegetationRockContacts() {
 
 void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed) {
     if(!active)return;
+    if(kind==VEG_TREE&&getenv("MW4_NOTREES"))return;
     int candidates[12],count=0;
     for(int i=0;i<int(sizeof(definitions)/sizeof(definitions[0]));i++)if(definitions[i].kind==kind)candidates[count++]=i;
     if(!count)return;
@@ -296,7 +301,7 @@ void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed
         } else if(kind==VEG_DRY_SHRUB)placement.size={size*1.1f,size*.60f,size*1.1f};
         else placement.size={size,size,size};
         placement.seed=local;placement.yaw=hashf(local+73)*2*PI;
-        float tint=.86f+.16f*hashf(local+91);placement.tint={tint*1.06f,tint*.93f,tint*.85f};
+        float tint=.86f+.16f*hashf(local+91);placement.tint=kind==VEG_TREE?Vec3(tint):Vec3(tint*1.06f,tint*.93f,tint*.85f);
         placements.push_back(placement);
     }
     dirty=true;
@@ -334,7 +339,7 @@ bool vegetationPrepare(int quality) {
             if(!rockLitShader.compile(vertex.c_str(),rockSource.c_str(),error))throw std::runtime_error(error);
         }
         std::set<int> needed;std::set<std::string> neededAtlases;
-        for(const auto& p:placements)if(!grass(p.model)||drawDistance(p.model,quality,false)>0){needed.insert(p.model);neededAtlases.insert(definitions[p.model].atlas);if(definitions[p.model].kind==VEG_PALM)neededAtlases.insert("pbr:palm_bark");if(rock(p.model))neededAtlases.insert("pbr:desert_sand");}
+        for(const auto& p:placements)if(!grass(p.model)||drawDistance(p.model,quality,false)>0){needed.insert(p.model);neededAtlases.insert(definitions[p.model].atlas);if(definitions[p.model].kind==VEG_PALM)neededAtlases.insert("pbr:palm_bark");if(definitions[p.model].kind==VEG_TREE)neededAtlases.insert("pbr:bark");if(rock(p.model))neededAtlases.insert("pbr:desert_sand");}
         for(auto i=models.begin();i!=models.end();)if(!needed.count(i->first)){i->second.destroy();i=models.erase(i);}else ++i;
         for(auto i=atlases.begin();i!=atlases.end();)if(!neededAtlases.count(i->first)){i->second.destroy();i=atlases.erase(i);}else ++i;
         for(const auto& name:neededAtlases)if(!atlases.count(name)||preparedQuality!=quality) {
@@ -348,7 +353,7 @@ bool vegetationPrepare(int quality) {
             ModelGpu model;model.low=source.low;model.span=source.high-source.low;
             for(const auto& lod:source.lods) {
                 LodGpu gpu;
-                for(const auto& part:lod.parts){PartGpu result;result.flags=part.flags;result.material=part.name=="palm_bark"?"pbr:palm_bark":definitions[id].atlas;
+                for(const auto& part:lod.parts){PartGpu result;result.flags=part.flags;result.material=part.name=="palm_bark"?"pbr:palm_bark":part.name=="bark"?"pbr:bark":definitions[id].atlas;
                     if(result.material=="palm_v3")result.baseFactor={1.9f,2.36f,1.9f};
                     result.mesh.upload(part.vertices,part.indices);gpu.parts.push_back(result);}
                 model.lods.push_back(std::move(gpu));

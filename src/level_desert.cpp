@@ -1,6 +1,7 @@
 #include "level_kit.h"
 #include "terrain_render.h"
 #include "water_surface.h"
+#include "vegetation.h"
 #include <cmath>
 
 // DESERT OUTPOST - adobe compound under a hard sun: crenellated walls with corner towers, a two-storey fort house with
@@ -26,6 +27,18 @@ void Game::buildLevelDesert() {
         k.plane(material,{0,0,0},14,14,{1,1,1},materialDesc(material).repeatMeters,0);
         k.box(material,{2,.5f,0},{1,1,1},{1,1,1},false,materialDesc(material).repeatMeters);
         k.ellipsoid(material,Mat4::translation({-1.5f,1,0}),{1,1,1},{1,1,1},32,20,0,1,materialDesc(material).repeatMeters);
+        k.finish(levelMeshes);return;
+    }
+    if(getenv("MW4_TREECHECK")) {
+        // Opt-in metric stage; ordinary maps do not acquire these trees yet.
+        k.desertPalette=false;
+        k.plane(MAT_GRASS_DIRT,{0,0,0},150,150,{1,1,1},materialDesc(MAT_GRASS_DIRT).repeatMeters,0);
+        for(unsigned variant=0;variant<2;variant++) {
+            unsigned seed=19;while(hashU(seed)%2!=variant)++seed;
+            vegetationAdd(VEG_TREE,{variant?3.f:-3.f,-.015f,0},variant?7.8f:9.5f,seed);
+        }
+        k.box(MAT_WHITE,{0,.5f,0},{1,1,1},{.55f,.55f,.55f},false,1);
+        logLine("[tree-review] queued=%zu metric-reference=1m",vegetationCount());
         k.finish(levelMeshes);return;
     }
 
