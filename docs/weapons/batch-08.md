@@ -2,8 +2,8 @@
 
 Specs 36-40 have original named assemblies, sockets and three LODs. They are
 registered in source as candidate IDs 62-66. The build passes 498 weapon, 441 hand, 180 Armory, 92 profile and 84 graphics
-checks. All 25 first-person views are reviewed. World/Gunsmith captures and the quiet
-full suite are pending.
+checks. All 25 first-person views are reviewed. All 15 world and 20 Gunsmith views are reviewed. The quiet full run passes
+all 51 suites / 5,175 checks, 80 networking checks and 201 standalone zombie checks.
 All fifty authored designs passed the preceding 83-check geometry suite.
 The [batch sheets](../images/graphics/arsenal/batch08/review/) retain the same
 metre scale, and [pistol detail views](../images/graphics/arsenal/batch08/pistol-detail/)
@@ -21,8 +21,7 @@ initial silhouettes. Muzzle ends are flush with the slide shells and retain
 open crowns; the upper shell is separate for future slide animation.
 
 Geometry validation is not gameplay acceptance. Pistol-specific hand/cup poses, moving sight/optic grouping and reload/slide
-behaviour are implemented in source; native validation and performance acceptance
-remain open.
+behaviour are implemented in source; native validation is complete and GPU acceptance remains deferred.
 
 ## Gameplay candidate
 
@@ -52,5 +51,8 @@ measure peak travel plus return to battery across the full firing cycle. All
 84 graphics checks. Both runs are retained in [validation](../images/graphics/arsenal/batch08/validation/).
 The [first-person sheet](../images/graphics/arsenal/batch08/medium/pose-sheet.png)
 was opened and reviewed: iron sight axes remain clear, both arms remain visible,
-and magazine handoff retains contact. Native world/preview and quiet full-suite
-validation remain pending; GPU measurements remain deferred.
+and magazine handoff retains contact. The [world](../images/graphics/arsenal/batch08/world/pose-sheet.png) and
+[Gunsmith](../images/graphics/arsenal/batch08/preview/pose-sheet.png) sheets were
+also opened and reviewed. All 60 native views pass their capture checks.
+The quiet full run passes 5,175 checks across all 51 suites, 80 networking checks
+and 201 standalone zombie checks; GPU measurements remain deferred.
