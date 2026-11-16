@@ -99,7 +99,7 @@ def face_groups(vertices, triangles):
     require(next_vertex == len(vertices), 'Output contains unreferenced vertices')
 
 
-def verify(bsp, directory, game):
+def verify(bsp, directory, game=None, sky_atlas=None):
     source = bsp.read_bytes()
     source_hash = sha256(source)
     require(source_hash == EXPECTED_BSP_SHA256, 'Not the verified original Pool Day BSP')
@@ -268,15 +268,26 @@ def verify(bsp, directory, game):
             'Missing-texture provenance is inaccurate')
     sky = Image.open(directory / 'sky.png').convert('RGB')
     require(sky.size == (1560, 260), 'Sky layout changed')
-    for index, suffix in enumerate(('rt', 'lf', 'bk', 'ft', 'up', 'dn')):
-        name = entities[0]['skyname'] + suffix + '.tga'
-        candidates = [game / mod / 'gfx/env' / name for mod in ('cstrike', 'valve')]
-        original = next((path for path in candidates if path.is_file()), None)
-        require(original is not None, 'Missing original sky ' + name)
-        require(metadata['sky_sha256'][name] == sha256(original.read_bytes()), 'Sky provenance mismatch')
-        face = Image.open(original).convert('RGB')
-        require(sky.crop((index * 260 + 2, 2, index * 260 + 258, 258)).tobytes() == face.tobytes(),
-                'Source sky pixels changed')
+    fallback = metadata.get('sky_mode') == 'compatible_atlas_fallback'
+    if fallback:
+        require(sky_atlas is not None, 'Supply --sky-atlas to verify the explicitly substituted sky.')
+        require(metadata['sky_atlas_sha256'] == sha256(sky_atlas.read_bytes()), 'Fallback sky provenance mismatch')
+        require((directory / 'sky.png').read_bytes() == sky_atlas.read_bytes(), 'Fallback sky differs from the supplied atlas')
+    else:
+        require(game is not None, 'Supply --game-dir to verify the original map sky.')
+        for index, suffix in enumerate(('rt', 'lf', 'bk', 'ft', 'up', 'dn')):
+            name = entities[0]['skyname'] + suffix + '.tga'
+            candidates = [game / mod / 'gfx/env' / name for mod in ('cstrike', 'valve')]
+            original = next((path for path in candidates if path.is_file()), None)
+            require(original is not None, 'Missing original sky ' + name)
+            require(metadata['sky_sha256'][name] == sha256(original.read_bytes()), 'Sky provenance mismatch')
+            face = Image.open(original).convert('RGB')
+            require(sky.crop((index * 260 + 2, 2, index * 260 + 258, 258)).tobytes() == face.tobytes(),
+                    'Source sky pixels changed')
+    if 'runtime_sha256' in metadata:
+        for name in ('world.bin', 'surfaces.bin', 'atlas0.png', 'atlas1.png', 'sky.png'):
+            require(metadata['runtime_sha256'].get(name) == sha256((directory / name).read_bytes()),
+                    'Runtime file checksum mismatch: ' + name)
     require(sha256(bsp.read_bytes()) == source_hash, 'Source BSP was modified during verification')
     return dict(result='PASS', source_bsp_sha256=source_hash, source_bytes_unchanged=True,
                 exact_float32_positions=sum(actual_positions.values()), exact_source_faces=faces_checked,
@@ -285,19 +296,22 @@ def verify(bsp, directory, game):
                 source_water_faces=water_faces, water_alpha='190/255', source_shower_glass_faces=glass_faces,
                 shower_glass_alpha='130/255', initial_door_models=len(door_faces),
                 initial_door_faces=sum(door_faces.values()), door_animation_verified=False,
-                original_sky_faces=6, documented_missing_texture_faces=missing_faces,
+                original_sky_faces=0 if fallback else 6, compatible_sky_atlas_fallback=fallback,
+                documented_missing_texture_faces=missing_faces,
                 atlas_pages=atlas_count, collision_nodes=nodes, solid_models=solids,
-                limitation='Four source faces lack texture pixels; neutral dark trim fallback verified.')
+                limitation='Four source faces lack texture pixels; neutral dark trim fallback verified.' +
+                    (' Background uses the explicitly supplied compatible sky atlas, not the original Pool sky.' if fallback else ''))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bsp', required=True, type=Path)
     parser.add_argument('--assets', type=Path, default=Path(__file__).resolve().parents[1] / 'assets/maps/pool_day')
-    parser.add_argument('--game-dir', required=True, type=Path)
+    parser.add_argument('--game-dir', type=Path)
+    parser.add_argument('--sky-atlas', type=Path)
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
-    report = verify(args.bsp, args.assets, args.game_dir)
+    report = verify(args.bsp, args.assets, args.game_dir, args.sky_atlas)
     text = json.dumps(report, indent=2) + '\n'
     if args.report:
         args.report.write_text(text, encoding='utf-8')

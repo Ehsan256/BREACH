@@ -5,16 +5,37 @@ param([string]$OutDir = "dist")
 $ErrorActionPreference = "Stop"
 
 $root  = Split-Path -Parent $MyInvocation.MyCommand.Path
-$dist  = Join-Path $root $OutDir
+$dist  = [IO.Path]::GetFullPath((Join-Path $root $OutDir))
+$workspace = [IO.Path]::GetFullPath($root).TrimEnd([char]92) + '\'
+if (!$dist.StartsWith($workspace, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Package output must be a directory inside this workspace.'
+}
 $pkg   = Join-Path $dist "Breach"
 $stage = Join-Path $dist "_build"        # compile output (objects, import lib, legacy MW4.exe) - not shipped
 $zip   = Join-Path $dist "Breach.zip"
 
-foreach ($p in @($stage, $pkg, $zip)) { if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
+# Validate the final cleanup targets and their existing ancestors before any
+# recursive delete. Refuse junctions so an output path cannot escape workspace.
+function Assert-PackagePath([string]$Path) {
+    $absolute = [IO.Path]::GetFullPath($Path)
+    if (!$absolute.StartsWith($dist.TrimEnd([char]92) + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Cleanup target is outside package output: $absolute"
+    }
+    $ancestor = $absolute
+    while ($ancestor.StartsWith($workspace, [StringComparison]::OrdinalIgnoreCase)) {
+        if (Test-Path -LiteralPath $ancestor) {
+            $item = Get-Item -LiteralPath $ancestor -Force
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Package path contains a junction or link: $ancestor" }
+        }
+        $ancestor = Split-Path -Parent $ancestor
+    }
+}
+foreach ($p in @($stage, $pkg, $zip)) { Assert-PackagePath $p }
+foreach ($p in @($stage, $pkg, $zip)) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 Write-Host "== clean build into $stage"
-& powershell -NoProfile -File (Join-Path $root "build.ps1") -Out (Join-Path $OutDir "_build")
+& powershell -NoProfile -File (Join-Path $root "build.ps1") -Out $stage -SkipOptionalMaps
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 foreach ($f in @("Breach.exe", "mw4_engine.dll")) {
     if (!(Test-Path (Join-Path $stage $f))) { throw "missing build output: $f" }
@@ -37,6 +58,21 @@ New-Item -ItemType Directory -Force -Path $assetsOut | Out-Null
 foreach ($d in @("brand", "pbr", "sfx", "operators", "extraction")) {
     $src = Join-Path $root "assets\$d"
     if (Test-Path $src) { Copy-Item $src (Join-Path $assetsOut $d) -Recurse }
+}
+# Ship the tracked classic map and its sky needed by local Pool Day setup.
+# Pool Day's locally converted third-party files are intentionally not packaged.
+$dustSource = Join-Path $root 'assets/maps/dust2'
+if (!(Test-Path -LiteralPath $dustSource -PathType Container)) { throw 'Tracked Dust II assets are missing.' }
+$mapsOut = Join-Path $assetsOut 'maps'
+New-Item -ItemType Directory -Force -Path $mapsOut | Out-Null
+Copy-Item -LiteralPath $dustSource -Destination (Join-Path $mapsOut 'dust2') -Recurse
+foreach ($file in @('install-pool-map.ps1', 'install-pool-map.bat')) {
+    Copy-Item -LiteralPath (Join-Path $root $file) -Destination $pkg
+}
+$repairTools = Join-Path $pkg 'tools'
+New-Item -ItemType Directory -Force -Path $repairTools | Out-Null
+foreach ($file in @('import_pool.py', 'import_dust2.py')) {
+    Copy-Item -LiteralPath (Join-Path $root ('tools/' + $file)) -Destination $repairTools
 }
 $faces = Join-Path $root "assets\faces.png"
 if (Test-Path $faces) { Copy-Item $faces $assetsOut }
@@ -94,6 +130,14 @@ LAN PLAY / FIREWALL
   or run allow-lan-firewall.ps1 once as Administrator. Both PCs need the firewall rule.
   If auto-discovery finds nothing, type the host's IPv4 address in Multiplayer > Join.
 
+POOL DAY MAP
+  On EACH player's PC, double-click install-pool-map.bat in this folder, then restart Breach.
+  First-time setup downloads the original map and prepares its tools locally; internet is required.
+  No rebuild or Counter-Strike installation is needed. Existing valid map files are reused.
+  Pool Day retains its original geometry and textures; the bundled Dust II sky is a background fallback.
+  The third-party Pool Day map is installed locally rather than redistributed in this archive.
+  Select Evolution (or another compatible PvP mode), then Map > Pool Day - Classic.
+
 COMMAND LINE (optional)
   --map 0-22  --mode 0-4  --extraction  --diff 0-3  --weapon 0-13  --quality 0-3  --net host|join  --ip <addr>
   --noscale  --scale 0.4-1.0  --mute  --menu
@@ -117,7 +161,8 @@ Set-Content -Path (Join-Path $pkg "README.txt") -Value $readme -Encoding ASCII
 
 Write-Host "== zip"
 Compress-Archive -Path $pkg -DestinationPath $zip -CompressionLevel Optimal
-Remove-Item $stage -Recurse -Force
+Assert-PackagePath $stage
+Remove-Item -LiteralPath $stage -Recurse -Force
 
 $files = Get-ChildItem $pkg -Recurse -File
 $mb = [math]::Round((($files | Measure-Object Length -Sum).Sum) / 1MB, 1)
