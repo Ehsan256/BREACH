@@ -16,3 +16,4 @@ __pycache__/
 # Optional third-party Pool Day assets are imported locally, not redistributed.
 /assets/maps/pool_day/
 __pycache__/
+/.tools/

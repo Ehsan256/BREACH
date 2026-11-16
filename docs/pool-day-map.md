@@ -28,13 +28,54 @@ from the bottom of the pool. Ordinary dry-ground mantle limits stay unchanged.
 
 ## Local installation and asset rights
 
+### Install or repair on each player's PC
+
+Run **`build.bat`** after pulling the latest source. Both `build.bat` and
+`build.ps1` install Pool Day when needed and copy the runtime assets beside the
+executable. An existing valid installation is reused. Building code alone with
+the older script did not install this map: its converted files are local and
+excluded from Git, so a fresh checkout could compile but fail to join Pool Day.
+
+If the game is already built, double-click **`install-pool-map.bat`** instead.
+It repairs the local map and copies it into `build/assets/maps/pool_day` without
+recompiling. Restart the game afterwards. For another build folder:
+
+```powershell
+.\install-pool-map.ps1 -BuildDir build_evolution_arcade_review
+```
+
+The same repair scripts and importer are included beside the executable in
+builds and release ZIPs. From an extracted release, run `install-pool-map.bat`
+in the game's folder. Release ZIPs include the tracked Dust II assets needed
+for setup, while each player downloads and converts Pool Day locally.
+
+The installer downloads the verified original archive and prepares its Python
+tools locally when needed. No Counter-Strike installation is required. Windows
+`tar.exe` can extract the archive; UnRAR is supported as a fallback. Internet
+access is needed for a first install; download or conversion failure stops a
+normal build with an error instead of reporting the map ready.
+
+Automatic setup uses the already bundled Dust II sky atlas as an explicitly
+recorded **background fallback**. Pool Day's geometry, embedded textures,
+lightmaps, collision and water remain the original map data. The fallback is
+not the original Pool Day `desert` sky. To import that original sky, use the
+manual command below with a local Counter-Strike/Half-Life installation.
+
+For an intentional offline build without optional-map installation, use
+`build.bat --skip-optional-maps` or `build.ps1 -SkipOptionalMaps`. That build can
+only join Pool Day if its map files are already installed. `build.bat --no-pause`
+disables its final keypress for automated runs.
+
+### Source and manual import
+
 The source is [Squall's original Pool Day listing](https://gamebanana.com/mods/86562),
 archive `fy_pool_day_60bca.rar`. The original BSP SHA256 is
 `fb22ba78a20d762a7114bdd56d62ec01794695ac48c6777f1bbd676ab769d208`.
 The importer verifies that hash and, when downloading, the published archive
 checksum. It never executes downloaded code. All 29 supplied map textures are
-embedded in the BSP; the original `desert` sky comes from the user's local
-Counter-Strike/Half-Life installation.
+embedded in the BSP. Manual import with `--game-dir` reads the original `desert`
+sky from the user's local Counter-Strike/Half-Life installation; automatic setup
+records the bundled sky fallback in provenance instead.
 
 The listing displays **CC BY-NC-ND 4.0**, while its permission checklist also
 requires asking before redistribution, modification/distribution or reuse in
@@ -46,8 +87,8 @@ assets remain local and are excluded from Git**. This PR supplies the importer,
 runtime support and tests. It does not grant permission to sell or republish
 the assets. Original map, texture and sky ownership remains unchanged.
 
-Install Python's `numpy` and `Pillow`, then run one of these commands. The
-download option needs WinRAR's `UnRAR.exe` or `unrar` on PATH:
+For manual import, install Python's `numpy` and `Pillow`, then run one of these
+commands. Archive extraction uses Windows `tar.exe` or UnRAR:
 
 ```powershell
 python tools/import_pool.py --game-dir "D:\games\Counter-Strike WaRzOnE" --download
@@ -57,7 +98,7 @@ python tools/import_pool.py --game-dir "path\to\Counter-Strike" --bsp "path\to\m
 
 Restart the game after importing. Without the optional local assets, Pool Day
 is hidden from the map selector and a LAN join requesting it fails with a
-missing-map message. All players need the map installed and protocol **37**
+missing-map message. All players need the map installed and matching game
 builds. Old map IDs remain unchanged. Dust II's existing assets remain intact.
 
 The original BSP has two absent texture entries. Four narrow bench-trim faces

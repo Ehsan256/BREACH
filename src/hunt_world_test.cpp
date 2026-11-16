@@ -2,10 +2,12 @@
 #include "mapdef.h"
 #include "models_hunt.h"
 #include "hunt_result.h"
+#include "hunt_props.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <sstream>
+#include <set>
 
 int runHuntWorldTests(Game& g){
     int pass=0,fail=0;auto check=[&](const char* name,bool result){logLine("[hunt-world-test] %s %s",result?"PASS":"FAIL",name);result?pass++:fail++;};
@@ -19,6 +21,22 @@ int runHuntWorldTests(Game& g){
         check("Hunter and all seven Survivor spawns have standing clearance and support",spawns);
         bool exits=true;for(const auto& p:m->extractions)exits=clear(p)&&exits;check("all extraction alternatives have physical standing clearance",exits);
         bool openings=true,approaches=true;const auto& fixtures=huntFixtures(map);
+        const auto kinds=huntPropKinds(map);std::set<int> unique(kinds.begin(),kinds.end());
+        check("each Hunt map has 24 distinct disguises with matching physical scenery",unique.size()==24&&fixtures.size()==32);
+        bool dressingClear=true,matchingBounds=true,exitClear=true;
+        for(const auto& f:fixtures)if(f.kind>=HD_CRATE){
+            const auto model=huntPropBounds(f.kind,f.pos,f.yaw),world=huntFixtureBounds(f);
+            matchingBounds=matchingBounds&&length2(model.mn-world.mn)<1e-8f&&length2(model.mx-world.mx)<1e-8f&&model.mx.y>model.mn.y;
+            const float height=model.mx.y-f.pos.y;
+            bool supported=std::fabs(g.groundHeightAt(f.pos.x,f.pos.z,.1f,f.pos.y,.05f)-f.pos.y)<.08f;
+            bool clearShape=!g.circleBlocked(f.pos.x,f.pos.z,f.pos.y+.025f,.53f,height,0);
+            if(!supported||!clearShape)logLine("[hunt-world-test] bad scenery %s at %.2f %.2f %.2f support=%d clear=%d",f.label,f.pos.x,f.pos.y,f.pos.z,(int)supported,(int)clearShape);
+            dressingClear=dressingClear&&supported&&clearShape;
+            for(const auto& p:m->extractions)if(std::fabs(p.y-f.pos.y)<1.8f&&length(Vec3(p.x-f.pos.x,0,p.z-f.pos.z))<1.5f)exitClear=false;
+        }
+        check("new prop scenery is grounded and clear of the real architecture",dressingClear);
+        check("scenery and player disguises share identical rotated hit bounds",matchingBounds);
+        check("new scenery leaves extraction markers and approaches clear",exitClear);
         bool separated=true;std::vector<HuntSpawn> deployments=m->survivors;deployments.push_back(m->prison);deployments.push_back(m->release);
         for(const auto& spawn:deployments)for(const auto& f:fixtures){const auto box=huntFixtureBounds(f);const Vec3 p=spawn.pos;const float dx=p.x-clampf(p.x,box.mn.x,box.mx.x),dz=p.z-clampf(p.z,box.mn.z,box.mx.z);
             if(p.y<box.mx.y&&p.y+1.8f>box.mn.y&&dx*dx+dz*dz<.38f*.38f){separated=false;logLine("[hunt-world-test] spawn %.1f %.1f %.1f overlaps physical fixture %s",p.x,p.y,p.z,f.label);}}
@@ -74,15 +92,26 @@ int runHuntWorldTests(Game& g){
     g.hunt.traps.push_back({1,2,{0,0,10.5f},true,0});
     check("engineer trap can be destroyed through the authoritative world hit path",g.huntWorldHit(1,(int)fs.size(),1)&&!g.hunt.traps.front().armed);
 
-    HuntWorld source;source.map=11;source.items.resize(12);for(auto& i:source.items){i.seq=999999;i.health=140;i.disabledUntil=7199;i.open=true;}
+    bool nonInteractive=true,ordinaryBreakage=true;const int reserveBefore=ammo.reserve;
+    for(size_t i=0;i<fs.size();i++)if(fs[i].kind>=HD_CRATE){
+        place(2,fixtureApproach(fs[i]));
+        nonInteractive=nonInteractive&&!g.huntWorldUse(2,(int)i,100+(int)i)&&!g.huntWorld.items[i].used&&ammo.reserve==reserveBefore;
+        const float hp1=g.pvpm.find(1)->health,hp2=g.pvpm.find(2)->health,hp3=g.pvpm.find(3)->health;
+        ordinaryBreakage=ordinaryBreakage&&g.huntWorldHit(1,(int)i,100)&&g.huntWorld.items[i].broken&&!g.huntWorldHit(1,(int)i,100)&&
+            g.pvpm.find(1)->health==hp1&&g.pvpm.find(2)->health==hp2&&g.pvpm.find(3)->health==hp3;
+    }
+    check("decorative disguise props cannot be used or farmed for supplies",nonInteractive);
+    check("new scenery breaks once without fuel explosions or player damage",ordinaryBreakage);
+
+    HuntWorld source;source.map=11;source.items.resize(32);for(auto& i:source.items){i.seq=999999;i.health=140;i.disabledUntil=7199;i.open=true;}
     std::vector<HuntTrap> sent;for(int i=0;i<32;i++)sent.push_back({99968+i,99999,{-999.99f,99.99f,-999.99f},i%2==0,7199});
     auto packets=huntWorldPackets(999999,999999,source,sent);bool sizes=true;size_t biggest=0;for(const auto& p:packets){sizes=sizes&&p.size()<=900;biggest=std::max(biggest,p.size());}
     logLine("[hunt-world-test] maximum snapshot datagram %u bytes / %u packets",(unsigned)biggest,(unsigned)packets.size());check("maximum fixture/trap snapshots fit existing UDP transport",sizes);
-    HuntWorld client;client.map=11;client.items.resize(12);std::vector<HuntTrap> received={{12,2,{1,0,1},true,0}};
+    HuntWorld client;client.map=11;client.items.resize(32);std::vector<HuntTrap> received={{12,2,{1,0,1},true,0}};
     bool partial=huntWorldDecode(client,received,999999,packets.back())&&received.size()==1&&received.front().id==12;
     check("out-of-order partial trap snapshot does not mutate live traps",partial);
     bool decoded=huntWorldDecode(client,received,999999,packets.front());for(size_t i=1;i+1<packets.size();i++)decoded=huntWorldDecode(client,received,999999,packets[i])&&decoded;
-    check("complete reversed snapshot assembles all32 traps atomically",decoded&&received.size()==32&&received.front().id==sent.front().id&&received.back().id==sent.back().id);
+    check("complete reversed snapshot assembles all32 fixtures and32 traps atomically",decoded&&client.items.size()==32&&client.items.back().seq==999999&&client.items.back().health==140&&received.size()==32&&received.front().id==sent.front().id&&received.back().id==sent.back().id);
     check("stale replay and wrong epoch snapshots rejected",!huntWorldDecode(client,received,999999,packets.front())&&!huntWorldDecode(client,received,999998,packets.back()));
     HuntWorld fresh;fresh.map=11;fresh.items.resize(12);std::vector<HuntTrap> empty;
     check("malformed fragments cannot partially change live state",!huntWorldDecode(fresh,empty,7,"HJ 7 1 3 0 2 1 1 0 0 0 1 0")&&!huntWorldDecode(fresh,empty,7,"HJ 7 1 33 0 0")&&!huntWorldDecode(fresh,empty,7,"HJ 7 1 2 0 2 1 1 0 0 0 1 0 1 1 0 0 0 1 0")&&empty.empty());

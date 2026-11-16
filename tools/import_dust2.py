@@ -11,6 +11,7 @@ import json
 import math
 import pathlib
 import re
+import shutil
 import struct
 
 import numpy as np
@@ -26,7 +27,9 @@ def point(p):
 
 
 def convert(game, output, *, source=None, map_name='de_dust2', author='Dave Johnston (DaveJ)',
-            extended=False, source_url=None):
+            extended=False, source_url=None, sky_atlas=None):
+    if source is None and game is None:
+        raise ValueError('Supply a BSP source or Counter-Strike game directory.')
     source = source or game/'cstrike/maps/de_dust2.bsp'
     raw = source.read_bytes()
     assert struct.unpack_from('<i', raw)[0] == 30, 'Expected GoldSource BSP v30'
@@ -47,7 +50,7 @@ def convert(game, output, *, source=None, map_name='de_dust2', author='Dave John
     lighting = lump(8)
     # WAD3 palettes are local to each mip texture; embedded BSP textures win.
     wadtextures = {}; wads_used = {}
-    for directory in [game/'valve', game/'cstrike']:
+    for directory in ([game/'valve', game/'cstrike'] if game is not None else []):
         for wad in sorted(directory.glob('*.wad')):
             if wad.name.lower() not in ('halflife.wad','decals.wad','cs_dust.wad'):
                 continue
@@ -183,17 +186,27 @@ def convert(game, output, *, source=None, map_name='de_dust2', author='Dave John
             indices.extend((base,base+j,base+j+1) if np.dot(np.cross(b-a,c-a),normal)>0 else (base,base+j+1,base+j))
     for pi,p in enumerate(pages):
         Image.fromarray(p['pixels']).save(output/f'atlas{pi}.png',optimize=True)
-    sky=Image.new('RGB',(6*260,260))
     sky_hashes={}
     sky_name=entities[0].get('skyname','desert') if extended else 'des'
-    for i,suffix in enumerate(('rt','lf','bk','ft','up','dn')):
-        candidates=[game/f'{mod}/gfx/env/{sky_name}{suffix}.tga' for mod in ('cstrike','valve')]
-        path=next((p for p in candidates if p.is_file()),candidates[0])
-        face=np.array(Image.open(path).convert('RGB'))
-        assert face.shape==(256,256,3)
-        sky.paste(Image.fromarray(np.pad(face,((2,2),(2,2),(0,0)),mode='edge')),(i*260,0))
-        sky_hashes[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
-    sky.save(output/'sky.png',optimize=True)
+    if sky_atlas is not None:
+        with Image.open(sky_atlas) as supplied_sky:
+            if supplied_sky.size != (6*260,260) or supplied_sky.format != 'PNG':
+                raise ValueError('Sky atlas must be a 1560 x 260 PNG in the existing six-face layout.')
+            supplied_sky.verify()
+        shutil.copyfile(sky_atlas, output/'sky.png')
+        sky_hashes[sky_atlas.name]=hashlib.sha256(sky_atlas.read_bytes()).hexdigest()
+    else:
+        if game is None:
+            raise ValueError('Original sky requires a Counter-Strike folder; otherwise supply a sky atlas.')
+        sky=Image.new('RGB',(6*260,260))
+        for i,suffix in enumerate(('rt','lf','bk','ft','up','dn')):
+            candidates=[game/f'{mod}/gfx/env/{sky_name}{suffix}.tga' for mod in ('cstrike','valve')]
+            path=next((p for p in candidates if p.is_file()),candidates[0])
+            face=np.array(Image.open(path).convert('RGB'))
+            assert face.shape==(256,256,3)
+            sky.paste(Image.fromarray(np.pad(face,((2,2),(2,2),(0,0)),mode='edge')),(i*260,0))
+            sky_hashes[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
+        sky.save(output/'sky.png',optimize=True)
     # Unified nodes: hull zero's leaf references become negative contents;
     # hulls 1/2/3 retain their compiled Minkowski-expanded planes.
     unified=[(n[0],*(c if c>=0 else leaves[-c-1][0] for c in n[1:3])) for n in nodes]
@@ -258,6 +271,11 @@ def convert(game, output, *, source=None, map_name='de_dust2', author='Dave John
                         asset_distribution='Local import only; source redistribution terms require clarification.')
         # A compact independently checkable source-to-output record; no invented vertices.
         (output/'vertex-audit.json').write_text(json.dumps(geometry_check,separators=(',',':'))+'\n')
+    if sky_atlas is not None:
+        metadata['textures_credit']='Embedded original map textures; existing BREACH Dust II sky atlas fallback'
+        metadata['sky_mode']='compatible_atlas_fallback'
+        metadata['sky_atlas_sha256']=hashlib.sha256(sky_atlas.read_bytes()).hexdigest()
+        metadata['sky_note']='The background uses the supplied compatible atlas, not the original map sky. Geometry, collision, UVs and embedded textures are unchanged.'
     (output/'provenance.json').write_text(json.dumps(metadata,indent=2)+'\n')
     print(json.dumps({k:v for k,v in metadata.items() if k!='spawns'},indent=2))
 
