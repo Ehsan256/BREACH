@@ -48,11 +48,25 @@ participants, subject to the host's configured limit.
 ## Build
 
 Needs the w64devkit toolchain at `%USERPROFILE%\tools\w64devkit` (or `g++`/`windres` on PATH).
+Double-click `build.bat` to install the toolchain if needed and build the game.
 
     powershell -File build.ps1            # builds build\Breach.exe + build\mw4_engine.dll
     powershell -File build.ps1 -Out mybuild
 
-Run `build\Breach.exe` (keep `assets\` next to or one level above the exe).
+Both build commands install Pool Day locally when missing and copy runtime
+assets into the output folder. First-time map setup requires internet access;
+existing valid map files are reused. It uses the original map's embedded data
+with the bundled Dust II sky as a background fallback, so no Counter-Strike
+installation is needed. See [Pool Day setup](docs/pool-day-map.md) for original
+sky import and asset details.
+
+If an already built game says Pool Day must be installed, run
+`install-pool-map.bat` on **each player's PC**, then restart the game. This
+repairs and copies the map without recompiling. Developers can explicitly skip
+optional setup with `build.ps1 -SkipOptionalMaps` or
+`build.bat --skip-optional-maps`; that does not install missing map files.
+
+Run `build\Breach.exe` (keep its `assets\` folder beside the exe).
 CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--alltests`.
 
 ## Game modes and maps
@@ -64,7 +78,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
-- [Pool Day - Classic](docs/pool-day-map.md): optional import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. Install the third-party assets locally using the included importer; they are not distributed in this repository.
+- [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
 - [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **37**.
@@ -131,6 +145,9 @@ Settings (sensitivity, FOV, volumes, quality, crosshair, key bindings, damage nu
 Choose Ghost, Captain Price, Soap, or Farah from **Settings > Gameplay > Multiplayer Character** or the multiplayer lobby's **Character** row;
 the choice is shared with LAN players and changes appearance only.
 `powershell -File package.ps1` makes a clean build and writes `dist\Breach\` + `dist\Breach.zip` (exe, dll, assets, README.txt, CREDITS.md, firewall script).
+The package includes tracked Dust II assets and a standalone Pool Day repair
+installer. Pool Day's local converted files are excluded; each player runs
+`install-pool-map.bat` from the extracted game folder before joining that map.
 
 See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon roles, wave milestones, finite ammunition and the articulated first-person arms.
 
