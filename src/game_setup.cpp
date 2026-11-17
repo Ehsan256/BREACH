@@ -2,6 +2,7 @@
 #include "gfx_perf.h"
 #include "game_shaders.h"
 #include "classic_ak.h"
+#include "viewhand.h"
 #include "level_rocket_riot.h"
 
 #include <cstdarg>
@@ -14,6 +15,7 @@
 
 Game* Game::s_self = nullptr;
 int runClassicAkAssetTests();
+int runOperatorHandsAssetTests();
 
 void logLine(const char* fmt, ...) {
     char buf[2048];
@@ -705,6 +707,7 @@ void Game::shutdown() {
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
     classicAkDestroyTexture();
+    g_viewHands.destroy();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     cubeMesh.destroy();
     cylMesh.destroy();
@@ -746,6 +749,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--deagle-nettest"))return runDeagleNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--classic-ak-assets-test"))return runClassicAkAssetTests()?1:0;
+    if(cmdline && strstr(cmdline,"--operator-hands-assets-test"))return runOperatorHandsAssetTests()?1:0;
+    if(cmdline && strstr(cmdline,"--operator-hands-test"))return runOperatorHandsTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--classic-ak-test"))return runClassicAkTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--deagle-test"))return runDeagleTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
@@ -965,6 +970,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             }
         }
 
+        // Opt-in hand motion capture reads the just-rendered back buffer.
+        if(demo)operatorHandsNativeProbe(*this,-1.f);
         if (!shotPath.empty() && frameNo >= shotFrame + 6 && frameNo > 0) {
             saveScreenshot(shotPath.c_str());
             running = false;

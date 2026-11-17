@@ -1,0 +1,85 @@
+{
+  "format": "BREACH_OPERATOR_HAND_MATERIAL_1",
+  "variant": "farah",
+  "source_sha256": "14d250c12997f56b366f93fe22de10136bdacae481f00fe6d3ef41f6eeeaa4df",
+  "source_dimensions": [
+    1254,
+    1254
+  ],
+  "runtime_dimensions": [
+    1024,
+    1024
+  ],
+  "gutter_pixels": 8,
+  "row_order": "top row first; increasing V moves down the source image",
+  "normal_convention": "tangent-space positive Y; RGB; alpha 255 (neutral AO)",
+  "derivation": "Albedo resampled only within each supplied source quadrant. Normal and roughness are conservative estimates from local luminance detail, not measured physical maps.",
+  "tiles": [
+    {
+      "name": "glove_back",
+      "surface": "cloth",
+      "quadrant": 0,
+      "uv_min": [
+        0.00830078125,
+        0.00830078125
+      ],
+      "uv_max": [
+        0.49169921875,
+        0.49169921875
+      ],
+      "base_roughness": 0.92,
+      "normal_strength": 2.6
+    },
+    {
+      "name": "palm",
+      "surface": "suede",
+      "quadrant": 1,
+      "uv_min": [
+        0.50830078125,
+        0.00830078125
+      ],
+      "uv_max": [
+        0.99169921875,
+        0.49169921875
+      ],
+      "base_roughness": 0.88,
+      "normal_strength": 1.8
+    },
+    {
+      "name": "sleeve",
+      "surface": "cloth",
+      "quadrant": 2,
+      "uv_min": [
+        0.00830078125,
+        0.50830078125
+      ],
+      "uv_max": [
+        0.49169921875,
+        0.99169921875
+      ],
+      "base_roughness": 0.92,
+      "normal_strength": 2.6
+    },
+    {
+      "name": "protection_trim",
+      "surface": "cloth",
+      "quadrant": 3,
+      "uv_min": [
+        0.50830078125,
+        0.50830078125
+      ],
+      "uv_max": [
+        0.99169921875,
+        0.99169921875
+      ],
+      "base_roughness": 0.92,
+      "normal_strength": 2.6
+    }
+  ],
+  "runtime_sha256": {
+    "albedo.png": "0921c3d5328ed436a7d6a682f464977f0fb7d21c0eb04436d96fb41e159b3dda",
+    "normal.png": "ea2c8fd9f51dde16ed6abda12b3189e4513133f6d1941ee7f63601a7170e8380",
+    "roughness.png": "455b7b2a1af3c18ba137bf7fc6205ac7e4b0e15bd3b76af8fca3ed663e44c704"
+  },
+  "source_file": "farah.png"
+}
