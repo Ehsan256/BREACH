@@ -105,7 +105,7 @@ const char* modeHelp(int mode) {
 
 std::string Game::menuHelp(int id) const {
     if(id==RID_JUGGERNAUT||id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
-    if(id==RID_ROCKET_RIOT||id==500+PVP_ROCKET_RIOT)return "M320 grenade launchers only. Hold the uncontested blast zone for +1 point each second; it moves every 25 seconds. First to 75 wins, or the leader after five minutes. Ties enter sudden death. Unlimited reserve, reduced self-damage and grenade jumps. Destroy wooden cover and launch opponents out of the zone.";
+    if(id==RID_ROCKET_RIOT||id==500+PVP_ROCKET_RIOT)return "RPG-7 rocket launchers only, with 3x reload speed and blast radius. Hold the uncontested blast zone for +1 point each second; it moves every 25 seconds. First to 75 wins, or the leader after five minutes. Ties enter sudden death. Unlimited reserve, reduced self-damage and rocket jumps. Destroy wooden cover and launch opponents out of the zone.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {

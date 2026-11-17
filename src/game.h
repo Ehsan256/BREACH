@@ -686,6 +686,8 @@ class Game {
     friend int runDeagleTests(Game&);
     friend int runDeagleNetTests(Game&);
     friend int runClassicAkTests(Game&);
+    friend int runOperatorHandsTests(Game&);
+    friend void operatorHandsNativeProbe(Game&,float);
     friend void classicAkNativeProbe(Game&,float);
     friend void deagleNativeProbe(Game&,float);
     friend int runHuntTests(Game&);
@@ -1589,6 +1591,7 @@ private:
     void drawEnemies(const Mat4& vp, bool shadowPass);
     void drawEnemyParts(Enemy& e, const std::function<void(const Mat4&, int)>& part);
     void drawViewmodel(const Mat4& proj);
+    int viewHandSkin() const;
     void drawHUD(const Mat4& vp);
     void drawMenu();
     // --- menu.cpp: settings, menus, loading screen (menu / pause / settings share one row model)

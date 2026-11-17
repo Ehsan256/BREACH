@@ -52,7 +52,7 @@ LauncherMeshes& meshes() {
 Mat4 handFrame(int side,Vec3 grip) {
     const Vec3 a=normalize(Vec3(0,.98f,-.20f)),n=side?Vec3(1,0,0):Vec3(-1,0,0);
     const Vec3 f=side?cross(a,n):cross(n,a),z=side?-n:n;
-    const float scale=1.08f;
+    const float scale=1.f; // keep the same hand anatomy as ordinary weapons
     Mat4 m;Vec3 p=grip-f*(HAND_BAR_Y*scale)-n*(HAND_BAR_Z*scale);
     m.m[0]=a.x*scale;m.m[1]=a.y*scale;m.m[2]=a.z*scale;
     m.m[4]=f.x*scale;m.m[5]=f.y*scale;m.m[6]=f.z*scale;
@@ -119,6 +119,7 @@ void Game::antiAirDrawHeld(const Mat4& model,int owner) {
 }
 
 void Game::antiAirDrawViewmodel() {
+    viewHandSelect(viewHandSkin());
     auto& mesh=meshes();
     const float equip=smoothstepf(0,1,antiAir.equipBlend),aim=smoothstepf(0,1,antiAir.aimBlend);
     const float speed=std::min(1.f,length(Vec3(player.vel.x,0,player.vel.z))/5.f);
@@ -133,19 +134,36 @@ void Game::antiAirDrawViewmodel() {
     projection.m[0]/=1.5f;projection.m[5]/=1.5f;
     vmShader.use();vmShader.setMat4("uVP",projection);
     vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1i("uTex",0);vmShader.set1i("uNormalMap",2);
+    vmShader.set1i("uRoughMap",3);vmShader.set1i("uUseRough",0);
     vmShader.set1i("uTonemap",postEnabled&&gfxQuality>0?0:1);vmShader.set1i("uGlass",0);vmShader.set1f("uRough",.60f);vmShader.set1f("uMetal",.20f);
     vmShader.set3f("uFlashPos",model.transformPoint({0,.17f,-.94f}));vmShader.set3f("uFlashColor",1,.55f,.2f);
     vmShader.set1f("uFlashIntensity",recoil*.12f);vmShader.set1f("uLightScale",vmLightScale+flashLevel*.3f);
     vmShader.set3f("uBaseColor",1,1,1);vmShader.setMat4("uModel",model);mesh.body.draw();
     // Real articulated hands and IK sleeves use the same grip sockets as the world launcher.
     if(!g_viewHands.built)g_viewHands.build();
+    static const HandPose trigger=[] {
+        const Mat4 wrist=handFrame(0,{.002f,-.112f,-.38f});
+        const Vec3 delta=Vec3(0,-.068f,-.463f)-wrist.transformPoint({});
+        return fitViewTrigger(handPreset(HP_PISTOL),{dot(delta,wrist.transformDir({1,0,0})),dot(delta,wrist.transformDir({0,1,0})),dot(delta,wrist.transformDir({0,0,1}))});
+    }();
+    const GLuint roughness=viewHandRoughTex();
+    glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,roughness);vmShader.set1i("uUseRough",roughness?1:0);
     for(int side:{0,1}) {
         Mat4 hand=model*handFrame(side,side?Vec3(0,-.095f,-.72f):Vec3(.002f,-.112f,-.38f));
-        g_viewHands.pose(side,handPreset(side?HP_VGRIP:(recoil>.01f?HP_TRIGGER:HP_PISTOL)));
-        g_viewHands.poseArm(side,hand);vmShader.set1f("uMetal",0);vmShader.set1f("uRough",.85f);
+        const HandPose fingers=side?handPreset(HP_VGRIP):handLerp(handPreset(HP_PISTOL),trigger,clampf(recoil*4,0,1));
+        g_viewHands.poseArm(side,hand);g_viewHands.pose(side,fingers);
+        vmShader.set1f("uMetal",0);vmShader.set1f("uRough",.85f);
+        glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,viewHandGloveTex());vmShader.set1i("uUseTex",1);
+        const GLuint normal=viewHandGloveNormal();
+        glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,normal);glActiveTexture(GL_TEXTURE0);
+        vmShader.set1i("uUseNormal",normal?1:0);
         vmShader.setMat4("uModel",hand);g_viewHands.glove(side).draw();
+        const GLuint armTexture=viewHandArmTex(),armNormal=viewHandArmNormal();
+        glBindTexture(GL_TEXTURE_2D,armTexture?armTexture:texCamo.id);
+        glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,armNormal);glActiveTexture(GL_TEXTURE0);vmShader.set1i("uUseNormal",armNormal?1:0);
         vmShader.setMat4("uModel",Mat4());g_viewHands.sleeve(side).draw();
     }
+    vmShader.set1i("uUseTex",0);vmShader.set1i("uUseNormal",0);vmShader.set1i("uUseRough",0);
     const int rounds=antiAirCount();
     for(int i=0;i<ANTIAIR_AMMO;i++) {
         vmShader.set3f("uBaseColor",i<rounds?Vec3(.24f,.95f,.48f):Vec3(.12f,.14f,.13f));

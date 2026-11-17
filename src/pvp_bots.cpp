@@ -213,8 +213,10 @@ void Game::updatePvpBots(float dt) {
         }
         w.cooldown=std::max(0.f,w.cooldown-dt);
         if(!target)weaponBurstCancel(w);
-        if((pvpEvolutionOn()||rocketRiotOn())&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
-        if(w.reloading)reloadAdvance(w,wi,dt*std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f)));
+        if(rocketRiotOn())w.reserve=32;
+        else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
+        if(w.reloading)reloadAdvance(w,wi,dt*(rocketRiotOn()?w.rl.total/RIOT_RELOAD_TIME:std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f))));
+        if(rocketRiotOn()&&w.mag<=0&&!w.reloading)reloadStart(w,wi);
         if(rocketRiotOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
@@ -249,6 +251,7 @@ void Game::updatePvpBots(float dt) {
             if(w.mag<=0){reloadStart(w,wi);audio.playAt(SND_MAG_OUT,e.pos,cameraPos(),cameraRight(),.25f);}
             else {
                 pvpm.noteFire(bot->id,false,false);w.mag--;w.cooldown=weaponShotCooldown(w,wi,def.rpm);
+                if(rocketRiotOn())w.cooldown=RIOT_RELOAD_TIME;
                 if(wi!=W_TRIDENT)w.cooldown=std::max(.12f,w.cooldown);
                 e.muzzleFlash=.075f;e.presentation.shot++;
                 e.reaction=w.burstLeft>0?0:hashf((unsigned)(e.presentation.shot*31+bot->id))>.72f?.28f*(pvpBotSkill(bot->id)==0?1.6f:pvpBotSkill(bot->id)==2?.75f:pvpBotSkill(bot->id)==3?.5f:1.f):0;
@@ -265,9 +268,15 @@ void Game::updatePvpBots(float dt) {
                         if(span>.001f&&rayWorld(eye,offset/span,span+.06f,wall,normal))from=eye+offset/span*std::max(0.f,wall-.08f);
                         round.pos=round.origin=from;round.armDist=0;round.radius=RIOT_BLAST_RADIUS;round.dmg=RIOT_ENEMY_DAMAGE;round.selfDmg=RIOT_SELF_DAMAGE;round.airLife=bot->life;
                     }
-                    round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
-                    if(wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
-                    if(isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
+                    if(rocketRiotOn()) {
+                        const auto config=rocketRiotRocketConfig();
+                        const float flightTime=length(to-from)/((config.launchSpeed+config.speed)*.5f);
+                        round.heading=normalize(to-from+Vec3(0,.5f*config.gravity*flightTime*flightTime,0));
+                        rpg::Flight flight;rpg::flightLaunch(flight,from,round.heading,e.vel,config);
+                        round.rocket=true;round.vel=flight.vel;
+                    } else round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
+                    if(!rocketRiotOn()&&wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
+                    if(!rocketRiotOn()&&isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
                     if((pvpEvolutionOn()&&net.active())||rocketRiotOn())throwSubmit(round);
                     grenadesList.push_back(round);
                 }else addTracer(from,to,0,wi);
@@ -280,6 +289,9 @@ void Game::updatePvpBots(float dt) {
                     audio.playAt(SND_PISTOL,report,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
                     audio.playAt(SND_RIFLE,report,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
                     audio.playAt(SND_SLIDE,report,cameraPos(),cameraRight(),.068f,.83f,cover);
+                } else if(rocketRiotOn()) {
+                    audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f);
+                    audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f);
                 } else audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;}

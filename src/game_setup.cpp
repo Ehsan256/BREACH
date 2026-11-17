@@ -17,6 +17,7 @@
 #include "gfx_perf.h"
 #include "game_shaders.h"
 #include "classic_ak.h"
+#include "viewhand.h"
 #include "level_rocket_riot.h"
 
 #include <cstdarg>
@@ -29,6 +30,7 @@
 
 Game* Game::s_self = nullptr;
 int runClassicAkAssetTests();
+int runOperatorHandsAssetTests();
 
 void logLine(const char* fmt, ...) {
     char buf[2048];
@@ -865,6 +867,7 @@ void Game::shutdown() {
     sceneSelect(2);releasePhysicalSceneShaders();
     vegetationRelease();terrainRelease();waterSurfaceRelease();releaseShadowDepthBatches();cascadedShadowRelease();frameConstantsRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
     classicAkDestroyTexture();
+    g_viewHands.destroy();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
@@ -909,6 +912,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--deagle-nettest"))return runDeagleNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--classic-ak-assets-test"))return runClassicAkAssetTests()?1:0;
+    if(cmdline && strstr(cmdline,"--operator-hands-assets-test"))return runOperatorHandsAssetTests()?1:0;
+    if(cmdline && strstr(cmdline,"--operator-hands-test"))return runOperatorHandsTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--classic-ak-test"))return runClassicAkTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--deagle-test"))return runDeagleTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
@@ -1137,6 +1142,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             }
         }
 
+        // Opt-in native capture remains dormant during normal play.
+        if(demo)operatorHandsNativeProbe(*this,-1.f);
         std::string sequenceImage;bool sequenceFinished=false;
         const bool sequenceActive=graphicsCaptureFrame(frameNo,shotFrame,shotPath,sequenceImage,sequenceFinished);
         if(!sequenceImage.empty())saveScreenshot(sequenceImage.c_str());

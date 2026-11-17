@@ -29,8 +29,11 @@ respawn delay. A rematch resets points, kills, zones, projectiles and cover.
 
 ## Weapons, movement and controls
 
-Every player uses the stock **M320 grenade launcher**. Its single chamber must
-be reloaded after each shot, but reserve ammunition replenishes continuously.
+Every player uses the existing **RPG-7 rocket launcher**, including its mesh,
+animations, powered rocket flight, smoke trail and backblast. Its single round
+must be reloaded after each shot, but reserve ammunition replenishes continuously.
+Rocket Riot reloads **three times as fast** as the stock 3.4-second RPG reload:
+about **1.13 seconds**, with the normal reload animation accelerated to match.
 Other weapons, attachments, melee attacks, gadgets, perks and killstreaks are
 disabled in this mode. Their saved selections remain available in other modes.
 
@@ -54,12 +57,17 @@ Blast displacement respects walls and the normal player capsule, including
 ceilings. Horizontal and upward speeds are bounded. Landing damage is disabled
 in this mode, and every rooftop also has a walkable ramp route.
 
-Explosions reach **6.8 metres** with distance falloff. Their maximum damage is
-**140 against opponents** and **12 against the shooter**, before normal armor
-handling. Solid cover shields both damage and knockback. Ordinary health
-regeneration remains available after avoiding damage; repeated self-blasts can
-still kill. Respawn is automatic after **two seconds**, with **1.25 seconds**
-of spawn protection. Firing ends that protection.
+Explosions reach **22.5 metres**, three times the stock RPG's 7.5-metre radius,
+with linear distance falloff. Their maximum damage is **260 against opponents**
+and **12 against the shooter**, before normal armor handling. Against an
+unarmored opponent at 100 health, an unobstructed blast is lethal within about
+**13.8 metres** of the torso. Solid cover shields both damage and knockback.
+Ordinary health regeneration remains available after avoiding damage; repeated
+self-blasts can still kill. Respawn is automatic after **two seconds**, with
+**1.25 seconds** of spawn protection. Firing ends that protection.
+
+These reload, blast and ammunition changes apply only to Rocket Riot. The RPG
+and other launchers retain their existing behavior in other modes.
 
 ## Blast Foundry
 
@@ -108,47 +116,44 @@ not a claim about measured frame rates on every machine.
 
 ## Validation
 
-The Windows build completed on 16 November 2026. The dedicated native checks
-passed **223/223**: rules and codecs 63, combat and bot gameplay 27, arena and
-cover 30, actual localhost UDP 37, and menu transitions 66. The engine SHA-256
-for these runs is
-`C8E62A480C702802EB5853A8238CC0A2C2DCB18997E8B2292DCAA78D527653F0`.
+The RPG update built successfully on Windows on 17 November 2026. Native
+checks passed for mode rules/codecs (63), actual gameplay (35), arena/cover
+(30), authenticated localhost UDP (43), and menu transitions (66).
 
-The gameplay suite deploys the real arena and four bots, then advances 60 seconds
-of normal simulation. That run produced 59 launcher blasts, 30 eliminations,
-eight points for the highest scorer, a visited roof objective, and a longest
-detected movement stall of 0.02 seconds. This is accelerated simulation, not a
-measurement of real-time frame rate or a human playtest.
+Gameplay checks exercise the actual RPG trigger and rocket flight, one-third
+reload duration, reload cancellation and duplicate-shot prevention, full-health
+splash deaths, armored close-range deaths, hits at 22 metres, immunity beyond
+22.5 metres, wall protection, real bot rockets and unlimited reserve. Custom
+local RPG reload/ammo settings cannot override the fixed Riot rules.
 
-The UDP suite runs authenticated host and client sockets. It verifies real
-launcher damage and knockback, host authority, cover destruction, late joining,
-scoring, respawns, duplicate/stale rejection, reordered impulse dependencies,
-disconnects, results and rematches. A regression found during this run was fixed:
-a newly applied spawn accepts its valid impulse even while the scoreboard row
-still contains the previous corpse's health, pending its health snapshot.
+The actual floor-shot check caught the RPG collision system's surface clearance
+reducing jump height. The corrected shooter impulse now clears the 3.4-metre
+balcony and lands without extra damage. The complete four-bot match ran for
+300.03 simulated seconds, produced 508 blasts and 307 eliminations, visited
+roof objectives, and finished with a legitimate eight-point winner. The longest
+detected movement stall was 0.02 seconds. This is accelerated simulation, not a
+real-time frame-rate benchmark or a human playtest.
 
-The broad regression run passed **54 of 55 suites**, with 4,737 passing checks.
-The Zombie suite still reported one frozen-navigation audit on Desert Outpost
-and two wall-time soak failures (55.8 ms on Desert Outpost and 170.6 ms on
-Night Depot). Navigation and timing failures were also documented before this
-feature in [Juggernaut validation](juggernaut-relay.md); this run is not reported
-as clean. PvP, Evolution, Hunt, Castel, Train, Extraction, co-op, gunship,
-anti-air, reload, hand-animation and collision suites passed.
+The UDP checks cover both firing directions, consecutive shots after native
+accelerated reloads, authoritative enlarged projectile snapshots, forged tuning
+and premature-shot rejection, full-health splash deaths, cover destruction,
+late joining, two-second respawns, duplicate/stale impulses, results and rematches.
+Testing used real localhost sockets; separate-computer LAN testing was not
+performed.
 
-That broad run used engine
-`FD33881595DA875E9AEFCC413DC301C0E1C3BAD4B12777B3E1EF5500B2BCD072`,
-before the final presentation cleanup: hiding the unavailable knife HUD,
-separating coplanar rooftop surfaces and aligning seeded capture statistics.
-The affected Rocket Riot suites passed again on the final build. Regression
-logs retain their original engine hash.
+Regression checks also passed for the ordinary RPG (27), reloads (296),
+Evolution rules (118), Evolution UDP (139), and general PvP UDP (76). These
+regressions preceded the final Riot-only floor-jump adjustment. The affected
+Riot gameplay and UDP checks passed afterward; the last test-only change
+extended the arena fixture from its first minute through match completion.
 
-The same regression build also passed **79/79** general networking checks and
-**28/28** Juggernaut UDP checks. Seven deterministic rendered scenes completed
-and were visually inspected on the final engine: arena, scoring, contested
-state, rooftop, cover breach, reload and scoreboard. They use actual OpenGL
-rendering; they are not human playtests or frame-rate benchmarks. Final
-manifests, logs and screenshots are retained in the local review build's
-`validation` folder.
+Four actual OpenGL scenes were captured and visually inspected: arena, RPG
+reload, a live fired rocket with trail/backblast, and destroyed wooden cover.
+The native capture runner uses an inactive desktop. Local review-build logs and
+manifests (`headless-riot-rpg*.json` and `riot-captures.json`) retain each run's
+engine hash, including the initial failures and subsequent passing checks.
+The final build's SHA-256 is
+`45F5B29748B3282FD2DCA120F086EAC98B5B05DC2A8C807C259391008FF44C40`.
 
 Run these from the build directory after compilation:
 

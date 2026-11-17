@@ -99,9 +99,9 @@ int Game::runMenuTests() {
     check("Juggernaut host repairs stale co-op configuration",relayBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1);t.net.leave();
 
     reset(PG_MAIN);select(RID_ROCKET_RIOT);key(VK_RETURN);
-    check("Rocket Riot shortcut selects its authored arena and fixed M320",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));
+    check("Rocket Riot shortcut selects its authored arena and fixed RPG-7",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));
     bool fixedRiotMap=false,fixedRiotGun=false;
-    for(const auto& row:rows()){if(row.id==RID_MAP)fixedRiotMap=!row.enabled;if(row.id==RID_WEAPON)fixedRiotGun=!row.enabled&&row.value.find("M320")!=std::string::npos;}
+    for(const auto& row:rows()){if(row.id==RID_MAP)fixedRiotMap=!row.enabled;if(row.id==RID_WEAPON)fixedRiotGun=!row.enabled&&row.value.find("RPG-7")!=std::string::npos;}
     const int riotMap=t.mapIndex;t.menuAdjust(RID_MAP,1);t.menuAdjust(RID_WEAPON,1);
     check("Rocket Riot protects map and loadout from stale selector input",fixedRiotMap&&fixedRiotGun&&t.mapIndex==riotMap);
     check("Rocket Riot help explains the objective instead of kill scoring",t.menuHelp(RID_ROCKET_RIOT).find("75")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("sudden death")!=std::string::npos);

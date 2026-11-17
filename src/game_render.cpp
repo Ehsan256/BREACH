@@ -1109,7 +1109,7 @@ void Game::drawHUD(const Mat4& vp) {
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
         if(juggernautOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
-        if(rocketRiotOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"M320 ONLY / UNLIMITED RESERVE");
+        if(rocketRiotOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"RPG-7 ONLY / UNLIMITED RESERVE");
         for (int row=0;!huntOn()&&!pvpEvolutionOn()&&!juggernautOn()&&!rocketRiotOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;

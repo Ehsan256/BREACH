@@ -14,6 +14,11 @@ Evolution hosts can choose **20, 30 or 40 guns per rotation** in
 **Match Settings → Match** before deploying. Two random rotations draw from the
 full gun roster, followed by the final Katana stage (41/61/81 stages total).
 
+First-person [operator hands](docs/operator-hands.md) include distinct articulated
+gloves and sleeves for Ghost, Price, Soap and Farah. The armored Juggernaut and
+WWII soldiers use neutral service gloves. Meshes and materials ship with normal
+builds; no Counter-Strike installation is needed for the hands.
+
 Squad support: tap **Mouse 3** to ping a visible threat/location, hold it to
 request ammunition; the binding is editable in Controls. Teammate health,
 downed status and rescue distance appear below the minimap. Brief transport

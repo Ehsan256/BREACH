@@ -34,7 +34,7 @@ $sources = Get-ChildItem $src -Filter *.cpp | Where-Object { $_.Name -ne "host.c
 # An object completed after a header changes can otherwise look fresh while using an old Game layout.
 function Get-BuildInputs {
     $inputs = @{}
-    Get-ChildItem $src -File -ErrorAction Stop | Where-Object { $_.Extension -in '.h', '.cpp' } | ForEach-Object {
+    Get-ChildItem $src -File -ErrorAction Stop | Where-Object { $_.Extension -in '.h', '.cpp', '.inl' } | ForEach-Object {
         $inputs[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 -ErrorAction Stop).Hash
     }
     return $inputs
@@ -50,10 +50,10 @@ $compilerHash = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash
 $compilerOptions = $common -join ' '
 $headersChanged = $previousInputs.Count -eq 0
 foreach ($name in $buildInputs.Keys) {
-    if ($name.EndsWith('.h') -and $buildInputs[$name] -ne $previousInputs[$name]) { $headersChanged = $true }
+    if (($name.EndsWith('.h') -or $name.EndsWith('.inl')) -and $buildInputs[$name] -ne $previousInputs[$name]) { $headersChanged = $true }
 }
 foreach ($name in $previousInputs.Keys) {
-    if ($name.EndsWith('.h') -and !$buildInputs.ContainsKey($name)) { $headersChanged = $true }
+    if (($name.EndsWith('.h') -or $name.EndsWith('.inl')) -and !$buildInputs.ContainsKey($name)) { $headersChanged = $true }
 }
 function Read-BuildDependencies([string]$DependencyPath) {
     if (!(Test-Path -LiteralPath $DependencyPath)) { return @() }
@@ -79,7 +79,7 @@ if($UsePch) {
     $pchBinary=$pchHeader+'.gch';$pchDependencyPath=$pchHeader+'.d';$pchReceiptPath=$pchHeader+'.inputs.json'
     $pchContent='#include "'+(Join-Path $src 'game.h').Replace('\','/')+'"'+"`n"
     if(!(Test-Path -LiteralPath $pchHeader) -or [IO.File]::ReadAllText($pchHeader) -ne $pchContent){[IO.File]::WriteAllText($pchHeader,$pchContent)}
-    $pchInputs=@{};foreach($name in $buildInputs.Keys){if($name.EndsWith('.h')){$pchInputs[$name]=$buildInputs[$name]}}
+    $pchInputs=@{};foreach($name in $buildInputs.Keys){if(($name.EndsWith('.h') -or $name.EndsWith('.inl'))){$pchInputs[$name]=$buildInputs[$name]}}
     $pchFresh=$false
     if((Test-Path -LiteralPath $pchBinary) -and (Test-Path -LiteralPath $pchReceiptPath)) {
         try {

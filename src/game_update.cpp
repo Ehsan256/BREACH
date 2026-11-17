@@ -318,6 +318,7 @@ void Game::update(float dt) {
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)deagleNativeProbe(*this,dt);
     if(demo)classicAkNativeProbe(*this,dt);
+    if(demo)operatorHandsNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
     trainPresentationUpdate(dt);
@@ -892,7 +893,8 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& def = WEAPONS[curWeapon];
     // The Evolution launcher stage must remain playable after missed shots.
     // Replenish reserve only: the chamber, reload animation and fire rate stay real.
-    if((pvpEvolutionOn()||rocketRiotOn())&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
+    if(rocketRiotOn())w.reserve=32;
+    else if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,curWeapon);
 
     if (!vm.dbgInit) {      // debug hooks: MW4_RELOADT=0..1 freezes the reload at that fraction, MW4_VMDBG=nofire,sprint
         vm.dbgInit = true;
@@ -1101,6 +1103,7 @@ void Game::tryFire() {
     const int shotWeapon=dshk.on?PVP_DSHK_WEAPON:curWeapon;
     WeaponState& w = weapons[curWeapon];
     if(curWeapon==W_TRIDENT&&w.cooldown>0)return;
+    if(rocketRiotOn()&&(w.cooldown>0||w.reloading))return;
     const bool mounted = dshk.on;                          // DShK 38 emplacement: own table, no magazine
     if(mounted&&(dshk.ammo<=0||dshk.overheated||dshk.fireCd>.0001f||(net.active()&&!net.isHost())))return;
     struct ShotTagRestore { HudFx& feedback;const char* tag;~ShotTagRestore(){feedback.srcTag=tag;} } restoreShotTag{hfx,hfx.srcTag};
@@ -1317,17 +1320,6 @@ void Game::tryFire() {
         g.origin = muzzle;
         g.armDist = isArsenalLauncher(curWeapon)?launch.armDistance:LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
         g.selfDmg = isArsenalLauncher(curWeapon)?launch.selfDamage:LAUNCHER_SELF_BASE * (58.0f / 165.0f);
-        if(rocketRiotOn()) {
-            // Keep the muzzle on the shooter's side of a nearby wall/floor.
-            const Vec3 offset=muzzle-ro;const float span=length(offset);float wall;Vec3 normal;
-            if(span>.001f&&rayWorld(ro,offset/span,span+.06f,wall,normal))g.pos=ro+offset/span*std::max(0.f,wall-.08f);
-            g.origin=g.pos;g.armDist=0;g.radius=RIOT_BLAST_RADIUS;g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;
-            if(const auto* me=pvpm.find(pvpLocalId()))g.airLife=me->life;
-            hfx.stats.shotsFired++;
-            if(!net.active()||net.isHost())pvpm.noteFire(pvpLocalId(),false,false);
-            // Aim at the actual collision point after clamping a clipped muzzle.
-            Vec3 aim=target-g.pos;if(length2(aim)>.001f)g.vel=normalize(aim)*speed+Vec3(0,.5f*grav*(dist/speed),0)+player.vel*.3f;
-        }
         throwSubmit(g);
         grenadesList.push_back(g);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
@@ -1373,6 +1365,9 @@ void Game::tryFire() {
     if(mounted)dshkShot();
     else if (rocketRiotOn() || !matchApplied.infiniteAmmo) w.mag--;
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
+    // Match the accelerated reload, including a sprint-cancel after the round
+    // commits. A locally accepted follow-up must also pass host rate limits.
+    if(rocketRiotOn())w.cooldown=RIOT_RELOAD_TIME;
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil * upgRecoilMul(curWeapon));

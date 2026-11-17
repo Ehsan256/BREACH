@@ -10,7 +10,7 @@ int Game::worldWarTeam() const {
     return p&&worldWarOn()?p->team:std::max(0,net.preferredTeam());
 }
 int Game::weaponSlot(int row) const {
-    if(rocketRiotOn())return row==0?6:-1;
+    if(rocketRiotOn())return row==0?RIOT_WEAPON:-1;
     if(juggernautOn())return row>=0&&row<WEAPON_COUNT?row:-1;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(!p||row<0||row>1)return -1;const auto kit=huntKit(hunt.hunter(p->id),p->klass);return row?kit.secondary:kit.primary;}
     if(worldWarOn())return worldWarWeapon(worldWarTeam(),row);
