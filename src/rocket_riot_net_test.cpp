@@ -1,0 +1,177 @@
+// Actual localhost UDP host and two Game clients. This exercises production
+// transport and simulation; it does not claim separate-computer LAN testing.
+#include "game.h"
+#include "mapdef.h"
+#include "level_rocket_riot.h"
+#include "rocket_riot_game.h"
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <sstream>
+
+int runRocketRiotNetTests(Game&) {
+    int passed=0,failed=0;
+    auto check=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[riotnet] %s %s",ok?"PASS":"FAIL",name);};
+    const auto profile=prog::g_prof;const auto settings=g_set;
+    const bool readOnly=prog::g_profReadOnly,dirty=prog::g_profDirty;
+    prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+    auto host=std::make_unique<Game>(),client=std::make_unique<Game>(),observer=std::make_unique<Game>();
+    Game& h=*host;Game& c=*client;Game& o=*observer;
+    auto cleanup=[&](){for(Game* g:{&h,&c,&o}){g->pvpStop();g->net.leave();}prog::g_prof=profile;g_set=settings;prog::g_profReadOnly=readOnly;prog::g_profDirty=dirty;};
+    const auto* map=mapDefByKey("rocket_riot");
+    if(!map){check("authored Blast Foundry exists",false);cleanup();return failed;}
+    for(Game* g:{&h,&c,&o}) {
+        g->mapIndex=map->id;g->gameMode=MODE_PRACTICE;g->buildLevel();g->resetGame();g->state=ST_PLAY;
+        g->hostilesEnabled=false;g->demo=false;g->clearGameplayInput();g->curWeapon=RIOT_WEAPON;
+    }
+    constexpr int port=25997;
+    if(!h.net.host(port,false,map->id,"RIOT_HOST")){check("bind localhost host",false);cleanup();return failed;}
+    c.net.beginJoin(port,"127.0.0.1","RIOT_CLIENT");
+    DWORD until=GetTickCount()+700;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
+    check("challenger joins the real UDP lobby",c.net.status()==NET_READY&&h.net.peerCount()==2);
+    if(c.net.status()!=NET_READY){cleanup();return failed;}
+    h.net.configureSession(map->id,false,0,MODE_DEATHMATCH,PVP_ROCKET_RIOT,1,0,false,h.matchApplied);
+    until=GetTickCount()+250;do{h.net.update(0);c.net.update(0);Sleep(2);}while((int)(until-GetTickCount())>0);
+    check("lobby replicates appended Rocket Riot mode and arena",c.net.sessionFresh&&c.net.sessionPvp==PVP_ROCKET_RIOT&&c.net.sessionMode==MODE_DEATHMATCH);
+    h.playerName="RIOT_HOST";c.playerName="RIOT_CLIENT";o.playerName="RIOT_LATE";
+    const int hid=h.net.myId(),cid=c.net.myId();int oid=-1;
+    bool observerJoined=false,clientLeft=false;std::string actualImpulse;
+    auto step=[&](float dt) {
+        h.frameTime=dt;h.update(dt);
+        if(!clientLeft) {
+            c.net.update(c.gameTime);
+            for(const auto& ev:c.net.evThrowable)if(ev.line.rfind("RI ",0)==0)actualImpulse=ev.line;
+            c.frameTime=dt;c.update(dt);
+        }
+        if(observerJoined){o.frameTime=dt;o.update(dt);}Sleep(2);
+    };
+    auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
+    auto advance=[&](float seconds){for(int i=0;i<(int)std::ceil(seconds/.025f);i++)step(.025f);drain(180);};
+    check("host starts Rocket Riot",h.pvpStart(PVP_ROCKET_RIOT));drain(850);
+    check("client adopts running epoch and initial launcher life",c.rocketRiotOn()&&c.pvpm.epoch==h.pvpm.epoch&&c.state==ST_PLAY&&c.pvpAppliedLife>0&&h.curWeapon==6&&c.curWeapon==6);
+    if(!h.pvpm.find(cid)||!c.pvpm.find(cid)){check("both peers have authoritative player rows",false);cleanup();return failed;}
+    bool onlyLauncher=true;
+    for(Game* g:{&h,&c})for(int w=0;w<WEAPON_COUNT;w++)onlyLauncher&=g->pvpEvolutionAllowedWeapon(w)==(w==6);
+    check("both peers restrict the full weapon registry to M320",onlyLauncher);
+    check("launcher starts with one live chamber and plentiful reserve",h.weapons[6].mag==1&&c.weapons[6].mag==1&&h.weapons[6].reserve>=30&&c.weapons[6].reserve>=30);
+    bool noGadgets=true;for(Game* g:{&h,&c})for(int type=0;type<GT_COUNT;type++)noGadgets&=g->grenadeCount(type)==0;
+    check("both peers cannot deploy additional damaging gadgets",noGadgets);
+    auto place=[&](Vec3 hp,Vec3 cp,Vec3 op=Vec3(22,0,24)) {
+        h.player.pos=hp;c.player.pos=cp;if(observerJoined)o.player.pos=op;
+        for(Game* g:{&h,&c,&o})if(g!=&o||observerJoined) {
+            g->player.vel={};g->player.onGround=true;g->player.pitch=g->player.yaw=0;g->spawnShield=0;g->clearGameplayInput();g->netPushLocal();
+        }
+        drain(250);for(auto& p:h.pvpm.pl)p.protectUntil=0;
+    };
+    advance(1.5f);place({0,0,0},{0,0,18});
+    h.pvpm.riotProgress=0;const int startScore=h.pvpm.find(hid)->score;advance(2.30f);
+    check("uncontested zone awards two seconds of objective points through UDP",h.pvpm.find(hid)->score==startScore+2&&c.pvpm.find(hid)->score==h.pvpm.find(hid)->score&&c.pvpm.riotOccupant==hid);
+    place({-1,0,0},{1,0,0});const int contestedScore=h.pvpm.find(hid)->score;advance(1.3f);
+    check("contested zone stops scoring and shows identical contest state",h.pvpm.find(hid)->score==contestedScore&&h.pvpm.riotContested&&c.pvpm.riotContested);
+    h.pvpm.riotZoneLeft=.2f;advance(.65f);
+    check("zone rotation and event number replicate to client",h.pvpm.riotZone==1&&c.pvpm.riotZone==1&&h.pvpm.riotEvent==c.pvpm.riotEvent);
+    place({0,0,0},{0,0,-10});
+    const float protectedHp=h.player.health;
+    c.net.hitPlayer(hid,20,false,false,0);c.net.hitPlayer(hid,20,false,false,6);drain(300);
+    check("client raw rifle and launcher HIT reports cannot bypass blast authority",h.player.health==protectedHp);
+    auto fireAt=[&](Game& shooter,const Vec3& target) {
+        Vec3 delta=target-shooter.cameraPos();delta=normalize(delta);
+        shooter.player.yaw=std::atan2(-delta.x,-delta.z);shooter.player.pitch=std::asin(clampf(delta.y,-1,1));
+        shooter.player.recoilYaw=shooter.player.recoilPitch=0;shooter.curWeapon=6;shooter.bloom=0;shooter.aiming=false;
+        auto& w=shooter.weapons[6];reloadCancel(w);w.mag=1;w.reloading=false;w.switchTimer=w.cooldown=0;
+        shooter.meleeTimer=shooter.throwTimer=0;shooter.netPushLocal();drain(200);shooter.tryFire();
+    };
+    const int hostLaunches=h.riot.launches,hostBlasts=h.riot.blasts;
+    fireAt(c,{0,0,-3.7f});advance(1.25f);
+    check("remote actual launcher round is simulated and detonated on host",h.riot.blasts==hostBlasts+1&&c.throwDetonations>0);
+    check("remote blast lowers host health with consistent replicated vitals",h.player.health>0&&h.player.health<protectedHp&&std::fabs(c.pvpm.find(hid)->health-h.player.health)<.05f&&h.player.damageFlash>=0);
+    check("remote blast physically launches host off the objective",h.riot.launches==hostLaunches+1&&length(h.player.pos-Vec3(0,0,0))>.15f);
+    advance(2);place({0,0,-10},{0,0,0});
+    // Restore health through the authoritative health channel for the next
+    // independent real projectile check; no damage function is bypassed.
+    for(int id:{hid,cid}){auto* p=h.pvpm.find(id);p->health=100;p->armor=0;p->protectUntil=0;h.pvpSyncVitals(id);}drain(180);
+    const int clientLaunches=c.riot.launches;actualImpulse.clear();
+    fireAt(h,{0,0,-3.7f});advance(1.25f);
+    check("host projectile damages remote client and both see same health",c.player.health>0&&c.player.health<100&&std::fabs(h.pvpm.find(cid)->health-c.player.health)<.05f);
+    check("host impulse reaches remote client exactly once over reliable transport",!actualImpulse.empty()&&c.riot.launches==clientLaunches+1&&length(c.player.pos)>.15f);
+    const int afterImpulse=c.riot.launches;const std::string replayImpulse=actualImpulse;
+    if(!replayImpulse.empty())for(int n=0;n<3;n++)h.net.sendThrowable(replayImpulse,true,cid);
+    drain(300);
+    check("duplicate impulse packets do not launch the victim again",!replayImpulse.empty()&&c.riot.launches==afterImpulse);
+    auto impulseLine=[&](int projectile,int life) {
+        std::ostringstream out;out<<"RI "<<h.pvpm.epoch<<' '<<h.throwEpoch<<' '<<projectile<<' '<<cid<<' '<<life<<' '<<++h.riot.serial<<" 2 4 0";
+        return out.str();
+    };
+    auto transportOnly=[&](int milliseconds) {
+        DWORD end=GetTickCount()+milliseconds;
+        do{h.net.update(h.gameTime);c.net.update(c.gameTime);c.throwPump();Sleep(2);}while((int)(end-GetTickCount())>0);
+    };
+    // Explicit packet-order fixture: authenticated host messages use real UDP,
+    // while the receiver's initial TY dependency is deliberately withheld.
+    const int beforeTy=c.riot.launches;const std::string pendingTy=impulseLine(1000001,c.pvpAppliedLife);
+    c.throwEpoch=0;h.net.sendThrowable(pendingTy,true,cid);transportOnly(180);
+    const bool tyQueued=std::any_of(c.net.evThrowable.begin(),c.net.evThrowable.end(),[](const Net::ThrowableEvent& event){return event.line.rfind("RI ",0)==0;});
+    check("authenticated impulse arriving before throwable epoch is retained without applying",c.riot.launches==beforeTy&&tyQueued);
+    h.net.sendThrowable("TY "+std::to_string(h.throwEpoch),true,cid);transportOnly(200);
+    check("delayed TY releases pending impulse exactly once",c.throwEpoch==h.throwEpoch&&c.riot.launches==beforeTy+1);
+    h.net.sendThrowable(pendingTy,true,cid);transportOnly(160);
+    check("retransmission after dependency resolution cannot duplicate impulse",c.riot.launches==beforeTy+1);
+    advance(2);place({-6.8f,0,-13},{12,0,20});
+    fireAt(h,{-6.8f,1.05f,-7});advance(1.1f);
+    check("actual launcher impact destroys authored wooden cover",h.riotCover.items.size()==16&&h.riotCover.items[0].stage==2);
+    check("cover health and collision removal replicate to connected client",h.riotCover.items[0].seq>0&&c.riotCover.items[0].stage==2&&c.riotCover.items[0].seq==h.riotCover.items[0].seq&&
+          (c.colliders[c.riotCover.items[0].collider].flags&CF_NO_PLAYER));
+    const auto beforeMalformed=c.riotCover.items[1];
+    h.net.sendThrowable("RCV 1 "+std::to_string(h.throwEpoch-1)+" 16 1 1 1 0",true,cid);
+    h.net.sendThrowable("RCV 1 "+std::to_string(h.throwEpoch)+" 16 2 1 1 0 1 2 0",true,cid);
+    h.net.sendThrowable("RCV 1 "+std::to_string(h.throwEpoch)+" 16 1 1 1 0 trailing",true,cid);drain(220);
+    check("stale epoch and malformed duplicate cover batches apply no partial changes",c.riotCover.items[1].health==beforeMalformed.health&&c.riotCover.items[1].seq==beforeMalformed.seq);
+    const int epoch=h.pvpm.epoch;const float clockBeforeJoin=h.pvpm.timeLeft;
+    observerJoined=true;o.net.beginJoin(port,"127.0.0.1","RIOT_LATE");drain(1100);oid=o.net.myId();
+    check("late third player joins running match without resetting clock",o.net.status()==NET_READY&&h.net.peerCount()==3&&o.rocketRiotOn()&&o.pvpm.epoch==epoch&&std::fabs(h.pvpm.timeLeft-clockBeforeJoin)<.01f);
+    if(oid<=0||!h.pvpm.find(oid)){check("late peer receives an authoritative roster row",false);cleanup();return failed;}
+    advance(2.25f);
+    check("late join recovers already-destroyed cover through periodic host baseline",o.riotCover.items.size()==16&&o.riotCover.items[0].stage==2&&o.riotCover.items[0].seq==h.riotCover.items[0].seq&&
+          (o.colliders[o.riotCover.items[0].collider].flags&CF_NO_PLAYER));
+    check("late join uses launcher only with ammo and same active zone",o.curWeapon==6&&o.weapons[6].reserve>=30&&o.pvpm.riotZone==h.pvpm.riotZone);
+    // A real lethal projectile checks automatic respawn and stale-life impulse
+    // rejection. Kill count changes; objective score must remain unchanged.
+    place({0,0,-10},{0,0,0},{12,0,20});
+    auto* victim=h.pvpm.find(cid);victim->health=20;victim->armor=0;victim->protectUntil=0;h.pvpSyncVitals(cid);drain(160);
+    const int victimLife=c.pvpAppliedLife,killsBefore=h.pvpm.find(hid)->kills,scoreBefore=h.pvpm.find(hid)->score;
+    fireAt(h,{0,0,-2.3f});advance(.55f);
+    check("lethal actual blast kills remote victim once without adding objective points",c.state==ST_DEAD&&h.pvpm.find(hid)->kills==killsBefore+1&&h.pvpm.find(hid)->score==scoreBefore);
+    advance(1.10f);
+    check("client remains dead before two-second respawn delay",c.state==ST_DEAD&&c.pvpAppliedLife==victimLife);
+    // Advance the authority until its real respawn, holding the client's Game
+    // update so its received PS/PH are not yet consumed. RI can cross that gap.
+    for(int frame=0;frame<30;frame++){h.frameTime=.025f;h.update(.025f);c.net.update(c.gameTime);if(observerJoined){o.frameTime=.025f;o.update(.025f);}Sleep(2);}
+    const auto* hostRespawn=h.pvpm.find(cid);const int nextLife=hostRespawn?hostRespawn->life:0;
+    const int beforePs=c.riot.launches;const std::string pendingPs=impulseLine(1000002,nextLife);
+    h.net.sendThrowable(pendingPs,true,cid);transportOnly(180);
+    const bool psQueued=std::any_of(c.net.evThrowable.begin(),c.net.evThrowable.end(),[](const Net::ThrowableEvent& event){return event.line.rfind("RI ",0)==0;});
+    check("future-life impulse waits for the actual delayed respawn assignment",nextLife==victimLife+1&&c.pvpAppliedLife==victimLife&&c.riot.launches==beforePs&&psQueued);
+    advance(.65f);
+    check("automatic respawn restores launcher and one hundred health",c.state==ST_PLAY&&c.pvpAppliedLife==victimLife+1&&c.player.health==100&&c.curWeapon==6&&c.weapons[6].mag==1&&c.weapons[6].reserve>=30);
+    check("received respawn assignment releases future-life impulse once",c.riot.launches==beforePs+1);
+    if(c.riot.launches!=beforePs+1)logLine("[riotnet] reorder diagnostics launches=%d before=%d life=%d applied=%d grant=%d state=%d health=%.1f rowhp=%.1f queue=%u seen=%d",c.riot.launches,beforePs,c.riot.life,c.pvpAppliedLife,c.pvpGrantLife,(int)c.state,c.player.health,c.pvpm.find(cid)->health,(unsigned)c.net.evThrowable.size(),(int)c.riot.impulseSeen.count(1000002));
+    h.net.sendThrowable(pendingPs,true,cid);drain(180);
+    check("future-life impulse remains deduplicated after respawn",c.riot.launches==beforePs+1);
+    const int respawnLaunches=c.riot.launches;if(!replayImpulse.empty())h.net.sendThrowable(replayImpulse,true,cid);drain(200);
+    check("previous-life impulse cannot launch a respawned player",!replayImpulse.empty()&&c.riot.launches==respawnLaunches);
+    h.pvpm.riotZone=0;h.pvpm.riotZoneLeft=20;h.pvpm.riotProgress=0;h.pvpm.riotEvent++;
+    place({0,0,18},{0,0,0},{18,0,22});
+    advance(.35f);const int disconnectedScore=h.pvpm.find(cid)->score;
+    c.net.leave();clientLeft=true;drain(1000);advance(1.25f);
+    check("disconnect removes control-zone occupant without a ghost score",!h.pvpm.find(cid)&&!h.net.findById(cid)&&h.pvpm.riotOccupant!=cid&&o.pvpm.riotOccupant!=cid);
+    (void)disconnectedScore;
+    h.pvpm.find(hid)->score=31;h.pvpm.find(oid)->score=44;h.pvpm.timeLeft=.7f;advance(1);drain(300);
+    check("timer chooses highest objective score and synchronizes winner",h.pvpm.over&&o.pvpm.over&&h.pvpm.winnerPlayer==oid&&o.pvpm.winnerPlayer==oid);
+    const int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_ROCKET_RIOT);drain(700);
+    bool resetScores=true;for(const auto& p:h.pvpm.pl)if(p.present)resetScores&=p.score==0&&p.kills==0;
+    check("rematch resets scores and zone on a fresh replicated epoch",h.pvpm.epoch>oldEpoch&&o.pvpm.epoch==h.pvpm.epoch&&resetScores&&h.pvpm.riotZone==0&&o.pvpm.riotZone==0);
+    bool rebuilt=h.riotCover.items.size()==16&&o.riotCover.items.size()==16;
+    for(Game* g:{&h,&o})for(const auto& p:g->riotCover.items)rebuilt&=p.stage==0&&p.seq==0&&g->colliders[p.collider].flags==0;
+    check("rematch restores all cover and collision consistently on host and observer",rebuilt);
+    cleanup();logLine("[riotnet] ---- %d pass, %d fail ----",passed,failed);return failed;
+}

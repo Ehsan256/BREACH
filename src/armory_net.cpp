@@ -44,6 +44,7 @@ bool netArmoryAllowed(const armory::WeaponConfig& config,ArmoryNetPolicy policy,
         for(int s:c.stickers)if(s!=0)return false;
     }
     if(policy==ARMORY_NET_WW2)return (team==0||team==1)&&worldWarCanUseWeapon(c.weapon,team);
+    if(policy==ARMORY_NET_ROCKET_RIOT)return c.weapon==RIOT_WEAPON;
     if(policy==ARMORY_NET_EVOLUTION)return c.weapon==evolutionWeapon&&!isWorldWarWeapon(c.weapon);
     return armory::eligible(c.weapon,op);
 }

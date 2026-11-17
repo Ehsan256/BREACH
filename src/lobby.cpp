@@ -7,10 +7,11 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "JUGGERNAUT RELAY" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "JUGGERNAUT RELAY", "ROCKET RIOT" };
 
 int lobbyModeForPvp(int mode) {
     switch(mode) {
+        case PVP_ROCKET_RIOT:return LM_ROCKET_RIOT;
         case PVP_JUGGERNAUT:return LM_JUGGERNAUT;
         case PVP_HUNT:return LM_HUNT;
         case PVP_CASTEL:return LM_CASTEL;
@@ -311,7 +312,7 @@ void Game::lobbyHostSync() {
     if (state != ST_MENU) {
         if (pvpOn) {
             i.timeLeft = (int)std::max(0.0f, pvpm.timeLeft); i.scoreA = std::max(0, pvpm.teamScore[0]); i.scoreB = std::max(0, pvpm.teamScore[1]);
-            if(i.mode==LM_JUGGERNAUT){i.scoreA=0;i.scoreB=0;for(const auto& p:pvpm.pl)if(p.present)i.scoreA=std::max(i.scoreA,p.score);}
+            if(i.mode==LM_JUGGERNAUT||i.mode==LM_ROCKET_RIOT){i.scoreA=0;i.scoreB=0;for(const auto& p:pvpm.pl)if(p.present)i.scoreA=std::max(i.scoreA,p.score);}
         }
         else { i.wave = wave; i.scoreA = std::max(0, score); i.scoreB = std::max(0, kills); }
     }
@@ -346,7 +347,7 @@ static std::string statusText(const LobbyHost& h) {
         case LS_OVER: return "MATCH OVER";
         case LS_INTERMISSION: snprintf(b, sizeof(b), "WAVE %d CLEARED  SCORE %d", i.wave, i.scoreA); return b;
         default:
-            if (pvp) { int t = std::max(0, i.timeLeft); if(i.mode==LM_JUGGERNAUT)snprintf(b,sizeof(b),"%d:%02d LEFT / BEST %d",t/60,t%60,i.scoreA);else if(i.mode==LM_FFA||i.mode==LM_EVOLUTION)snprintf(b,sizeof(b),"%d:%02d LEFT",t/60,t%60); else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
+            if (pvp) { int t = std::max(0, i.timeLeft); if(i.mode==LM_JUGGERNAUT||i.mode==LM_ROCKET_RIOT)snprintf(b,sizeof(b),"%d:%02d LEFT / BEST %d",t/60,t%60,i.scoreA);else if(i.mode==LM_FFA||i.mode==LM_EVOLUTION)snprintf(b,sizeof(b),"%d:%02d LEFT",t/60,t%60); else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
             else snprintf(b, sizeof(b), "WAVE %d  SCORE %d  KILLS %d", i.wave, i.scoreA, i.scoreB);
             return b;
     }
