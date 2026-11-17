@@ -767,30 +767,102 @@ void buildAK(MeshBuilder* b) {
     addFist(GL, SL, hole + armD * (0.075f * s), Vec3(0, 0.96f, -0.28f), armD, s, normalize(Vec3(0.20f, -0.80f, 0.56f)), 1.05f, true);
 }
 
-// ---------------------------------------------------------------- Desert Eagle (slide is vmExtra[9], muzzle z -0.56)
+// Machined octagonal sections keep broad planar reflections and narrow bevels.
+// The handgun's upper must not use the smooth squircle loft used for soft grips.
+void deaglePrism(MeshBuilder& m, const Vec3& center, const Vec3& size, float corner,
+                 const Vec3& color, float endBevel = .0012f) {
+    const float w=size.x*.5f, h=size.y*.5f, z=size.z*.5f;
+    const float e=std::min(endBevel,std::min(w,h)*.3f);
+    const float zs[]={center.z-z,center.z-z+e,center.z+z-e,center.z+z};
+    Vec3 p[4][8];
+    for(int k=0;k<4;k++) {
+        const float inset=(k==0||k==3)?e:0;
+        const float a=w-inset,b=h-inset,c=std::min(corner,std::min(a,b)*.8f);
+        const Vec2 ring[]={{-a+c,-b},{a-c,-b},{a,-b+c},{a,b-c},{a-c,b},{-a+c,b},{-a,b-c},{-a,-b+c}};
+        for(int i=0;i<8;i++)p[k][i]=center+Vec3(ring[i].x,ring[i].y,zs[k]-center.z);
+    }
+    for(int k=0;k<3;k++)for(int i=0;i<8;i++) {
+        const int j=(i+1)%8;
+        const Vec3 n=normalize(cross(p[k][j]-p[k][i],p[k+1][i]-p[k][i]));
+        const uint32_t base=(uint32_t)m.vertices.size();
+        const float u=i*.125f,v=j==0?1.f:j*.125f;
+        m.vertices.push_back({p[k][i],n,{u,zs[k]/.35f},color});
+        m.vertices.push_back({p[k][j],n,{v,zs[k]/.35f},color});
+        m.vertices.push_back({p[k+1][j],n,{v,zs[k+1]/.35f},color});
+        m.vertices.push_back({p[k+1][i],n,{u,zs[k+1]/.35f},color});
+        addTriFix(m,base,base+1,base+2);addTriFix(m,base,base+2,base+3);
+    }
+    for(int k : {0,3}) {
+        const Vec3 n(0,0,k==0?-1.f:1.f);
+        const uint32_t base=(uint32_t)m.vertices.size();
+        m.vertices.push_back({{center.x,center.y,zs[k]},n,{.5f,.5f},color});
+        for(int i=0;i<8;i++)m.vertices.push_back({p[k][i],n,{.5f+(p[k][i].x-center.x)/.35f,.5f+(p[k][i].y-center.y)/.35f},color});
+        for(int i=0;i<8;i++)addTriFix(m,base,base+1+i,base+1+(i+1)%8);
+    }
+}
+
+// Desert Eagle: the polygonal barrel/front sight are fixed; only the breech,
+// rear sight and lower slide rails reciprocate in vmExtra[9]. Muzzle z=-.575.
 void buildDeagle(MeshBuilder* b) {
     auto& MT = b[VMM_METAL]; auto& BK = b[VMM_BLACK]; auto& GL = b[VMM_GLOVE]; auto& SL = b[VMM_SLEEVE];
-    Vec3 poly(0.17f, 0.17f, 0.165f);                        // checkered polymer grip (texture)
-    Vec3 steel(0.25f, 0.26f, 0.28f), pin(0.36f, 0.37f, 0.39f), groove(0.07f, 0.07f, 0.075f);   // steel frame, same finish as the slide
-    pil(MT, Vec3(0, -0.004f, -0.32f), Vec3(0.050f, 0.040f, 0.32f), steel, 0.011f, 3.4f);          // frame (steel)
-    pil(BK, Vec3(0, -0.0728f, -0.1915f), Vec3(0.046f, 0.105f, 0.076f), poly, 0.014f, 3.2f, RX(-0.34f));
-    pil(MT, Vec3(0, -0.018f, -0.16f), Vec3(0.050f, 0.045f, 0.064f), steel, 0.010f, 3.2f);
-    tube(MT, {Vec3(0, -0.022f, -0.30f), Vec3(0, -0.052f, -0.286f), Vec3(0, -0.058f, -0.246f), Vec3(0, -0.036f, -0.218f)},
-         {0.0042f, 0.0042f, 0.0042f, 0.0042f}, steel * 0.95f, 8);                                  // trigger guard
-    pil(MT, Vec3(0, -0.036f, -0.252f), Vec3(0.008f, 0.024f, 0.009f), pin, 0.003f, 3.0f, RX(0.3f)); // trigger
-    pil(MT, Vec3(0.024f, -0.002f, -0.27f), Vec3(0.004f, 0.012f, 0.044f), pin, 0.002f, 3.0f);       // slide stop
-    // small parts: safety levers, mag catch, takedown pins, grip screws, muzzle-side wedge, grip plates
-    pil(MT, Vec3(0.0268f, 0.009f, -0.205f), Vec3(0.007f, 0.010f, 0.024f), pin, 0.002f, 3.0f);
-    pil(MT, Vec3(-0.0268f, 0.009f, -0.205f), Vec3(0.007f, 0.010f, 0.024f), pin, 0.002f, 3.0f);
-    pil(MT, Vec3(0.0258f, -0.031f, -0.232f), Vec3(0.005f, 0.012f, 0.012f), pin, 0.002f, 3.0f);
-    cylX(MT, -0.010f, -0.40f, -0.0255f, 0.0255f, 0.0022f, pin, 8);
-    cylX(MT, -0.014f, -0.545f, -0.0255f, 0.0255f, 0.0022f, pin, 8);
-    for (int sd : {-1, 1}) {
-        cylX(MT, -0.045f, -0.178f, sd * 0.0212f, sd * 0.0245f, 0.0042f, pin, 10);                // grip screws
-        for (int k = 0; k < 3; k++)                                                              // rail slots in the frame flanks
-            pil(MT, Vec3(sd * 0.0252f, -0.003f, -0.44f - k * 0.04f), Vec3(0.0016f, 0.0045f, 0.026f), groove, 0.0006f, 3.0f);
+    const Vec3 steel(.65f,.69f,.74f), polished(.82f,.86f,.91f), dark(.035f,.039f,.044f), grip(.14f,.145f,.15f);
+    deaglePrism(MT,{0,-.005f,-.306f},{.050f,.039f,.320f},.006f,steel);
+    pil(MT,{0,-.019f,-.162f},{.050f,.044f,.062f},steel,.005f,4.f);
+    // Stainless grip frame and backstrap remain visible around the black panels.
+    pil(MT,{0,-.073f,-.192f},{.045f,.111f,.078f},steel,.008f,3.8f,RX(-.34f));
+    for(int side : {-1,1}) {
+        pil(BK,{side*.0233f,-.075f,-.191f},{.006f,.095f,.065f},grip,.004f,3.8f,RX(-.34f));
+        for(int screw=0;screw<2;screw++) {
+            const float y=-.044f-screw*.058f,z=-.181f+screw*.020f;
+            cylX(MT,y,z,side*.0246f,side*.0274f,.0034f,polished,12);
+            pil(BK,{side*.0275f,y,z},{.001f,.0012f,.0045f},dark,.0003f,3.f);
+        }
+        // A small inset medallion; the surrounding texture supplies fine checkering.
+        cylX(MT,-.073f,-.188f,side*.026f,side*.027f,.0060f,steel*.74f,16);
+        pil(BK,{side*.0275f,-.073f,-.188f},{.0008f,.0032f,.0075f},dark,.0005f,3.f);
     }
-    pil(BK, Vec3(0, -0.012f, -0.58f), Vec3(0.030f, 0.012f, 0.10f), poly * 0.6f, 0.004f, 3.2f);        // dark recoil-spring / barrel wedge under the muzzle
+    // Squared guard with a genuine open trigger space, and a curved metal trigger.
+    tube(MT,{{0,-.021f,-.307f},{0,-.053f,-.298f},{0,-.059f,-.281f},{0,-.059f,-.244f},{0,-.037f,-.220f}},
+         {.0045f,.0045f,.0045f,.0045f,.0045f},steel,10);
+    tube(MT,{{0,-.022f,-.257f},{0,-.036f,-.260f},{0,-.043f,-.252f}},
+         {.0034f,.0034f,.0030f},polished,10);
+    // Fixed, faceted barrel shroud: the characteristic long upper and raised rib.
+    deaglePrism(MT,{0,.0425f,-.4415f},{.056f,.057f,.259f},.0085f,polished);
+    deaglePrism(MT,{0,.0768f,-.441f},{.016f,.011f,.240f},.0022f,steel,.0008f);
+    for(int i=0;i<3;i++)pil(BK,{0,.0825f,-.372f-i*.027f},{.0165f,.0012f,.0032f},dark,.0003f,3.f);
+    // Fixed chamber is revealed when the rear slide recoils; its recess has depth.
+    deaglePrism(MT,{0,.0425f,-.292f},{.037f,.038f,.040f},.005f,steel*.86f);
+    deaglePrism(BK,{0,.040f,-.269f},{.032f,.024f,.009f},.003f,dark,.0005f);
+    deaglePrism(MT,{0,-.0015f,-.475f},{.033f,.016f,.175f},.004f,steel*.86f);
+    // Muzzle crown is an actual annulus with a recessed, dark bore, not a white cap.
+    const int boreSegments=24;
+    for(int i=0;i<boreSegments;i++) {
+        const float a=i*2*PI/boreSegments,b=(i+1)*2*PI/boreSegments;
+        const Vec3 oa(std::cos(a)*.0128f,.0425f+std::sin(a)*.0128f,-.575f);
+        const Vec3 ob(std::cos(b)*.0128f,.0425f+std::sin(b)*.0128f,-.575f);
+        const Vec3 ia(std::cos(a)*.0094f,.0425f+std::sin(a)*.0094f,-.575f);
+        const Vec3 ib(std::cos(b)*.0094f,.0425f+std::sin(b)*.0094f,-.575f);
+        MT.addQuad(oa,ia,ib,ob,{0,0,-1},{0,0},{0,1},{1,1},{1,0},polished);
+        const Vec3 n=-normalize(Vec3(std::cos((a+b)*.5f),std::sin((a+b)*.5f),0));
+        // Join the projecting crown to the shroud, including its outer wall.
+        MT.addQuad(ob,ob+Vec3(0,0,.0045f),oa+Vec3(0,0,.0045f),oa,-n,{0,0},{0,1},{1,1},{1,0},polished);
+        BK.addQuad(ia,ia+Vec3(0,0,.003f),ib+Vec3(0,0,.003f),ib,n,{0,0},{0,1},{1,1},{1,0},dark);
+    }
+    cylz(BK,0,.0425f,-.5715f,-.5718f,.0094f,dark*.3f,24);
+    // Front sight remains on the fixed barrel. Top/axis preserve the existing ADS socket.
+    pil(BK,{0,.0875f,-.50f},{.009f,.012f,.014f},dark,.001f,4.f);
+    pil(BK,{0,.0882f,-.4927f},{.0025f,.0034f,.0007f},{.90f,.88f,.76f},.0002f,3.f);
+    // Raised controls and machined pins catch light independently of the frame.
+    pil(MT,{-.027f,-.002f,-.268f},{.007f,.009f,.043f},polished,.0017f,4.f);
+    for(int i=0;i<4;i++)pil(BK,{-.031f,-.001f,-.255f-i*.006f},{.0008f,.006f,.0015f},dark,.0002f,3.f);
+    cylX(MT,-.010f,-.307f,-.027f,.027f,.004f,polished,14);
+    cylX(MT,-.024f,-.230f,-.0285f,-.0235f,.0044f,polished,14);
+    pil(BK,{-.0286f,-.024f,-.230f},{.0008f,.005f,.0012f},dark,.0002f,3.f);
+    // Cocked hammer remains below the rear slide's swept volume, on the frame.
+    pil(BK,{0,.001f,-.129f},{.012f,.024f,.022f},dark,.002f,4.f,RX(-.4f));
+    // Restrained barrel engraving, kept behind the muzzle and below the sight line.
+    for(int side : {-1,1})for(int i=0;i<4;i++)
+        pil(BK,{side*.0281f,.044f,-.380f-i*.018f},{.0007f,.0016f,.011f+(i%2)*.004f},grip,.0002f,3.f);
     Vec3 hole(0.002f, -0.092f, -0.182f);
     Vec3 armD = normalize(Vec3(0.38f, -0.30f, 0.87f));
     float s = 1.14f;
@@ -798,31 +870,32 @@ void buildDeagle(MeshBuilder* b) {
 }
 
 void buildDeagleSlide(MeshBuilder& m) {
-    Vec3 steel(0.29f, 0.30f, 0.32f), dk(0.05f, 0.052f, 0.056f), mark(0.12f, 0.16f, 0.17f), blk(0.03f, 0.03f, 0.032f);
-    exz(m, {Sec(0.14f, .0255f, .0265f, 0, 0.0425f, 3.8f), Sec(0.158f, .0295f, .0295f, 0, 0.0425f, 3.8f), Sec(0.44f, .0295f, .0295f, 0, 0.0425f, 3.8f),
-            Sec(0.48f, .0275f, .0285f, 0, 0.0425f, 3.8f), Sec(0.56f, .0255f, .0255f, 0, 0.0425f, 3.8f)}, steel, 22);
-    // top rail: raised bar with machined cross slots (Picatinny-like) along the whole slide
-    pil(m, Vec3(0, 0.0800f, -0.33f), Vec3(0.016f, 0.009f, 0.36f), steel * 0.92f, 0.002f, 3.4f);
-    for (int i = 0; i < 24; i++) pil(m, Vec3(0, 0.0846f, -0.172f - i * 0.0148f), Vec3(0.0175f, 0.0030f, 0.0058f), dk, 0.0008f, 3.0f);
-    for (int i = 0; i < 6; i++) {
-        float z = -0.165f - i * 0.013f;
-        pil(m, Vec3(0.0298f, 0.042f, z), Vec3(0.004f, 0.040f, 0.0058f), dk, 0.001f, 3.0f);
-        pil(m, Vec3(-0.0298f, 0.042f, z), Vec3(0.004f, 0.040f, 0.0058f), dk, 0.001f, 3.0f);
+    const Vec3 steel(.75f,.79f,.84f), edge(.84f,.88f,.93f), dark(.025f,.029f,.034f);
+    deaglePrism(m,{0,.0425f,-.201f},{.059f,.059f,.118f},.0075f,steel);
+    // Three walls frame a real, open right-side ejection window around the fixed chamber.
+    deaglePrism(m,{-.026f,.0425f,-.287f},{.007f,.055f,.057f},.0016f,steel,.0007f);
+    deaglePrism(m,{0,.0678f,-.287f},{.054f,.008f,.057f},.002f,steel,.0007f);
+    deaglePrism(m,{.026f,.022f,-.287f},{.007f,.012f,.057f},.0016f,steel,.0007f);
+    deaglePrism(m,{.026f,.044f,-.313f},{.007f,.042f,.007f},.0016f,edge,.0007f);
+    // Slide rails flank the barrel's underside without moving the muzzle or front sight.
+    for(int side : {-1,1}) {
+        deaglePrism(m,{side*.024f,.0100f,-.417f},{.009f,.009f,.235f},.0017f,steel,.0007f);
+        for(int i=0;i<7;i++) {
+            const float z=-.174f-i*.0105f;
+            pil(m,{side*.0297f,.0415f,z},{.0018f,.035f,.0035f},dark,.0004f,4.f);
+            pil(m,{side*.0300f,.0415f,z-.0022f},{.0011f,.033f,.0012f},edge,.0003f,4.f);
+        }
+        pil(m,{side*.032f,.058f,-.166f},{.007f,.009f,.023f},steel*.7f,.0018f,4.f);
+        pil(m,{side*.0358f,.058f,-.164f},{.001f,.003f,.010f},dark,.0003f,3.f);
     }
-    pil(m, Vec3(0.0298f, 0.052f, -0.30f), Vec3(0.005f, 0.026f, 0.085f), blk, 0.001f, 3.0f);          // large ejection port (right side)
-    pil(m, Vec3(0.0300f, 0.040f, -0.30f), Vec3(0.003f, 0.007f, 0.070f), Vec3(0.30f, 0.26f, 0.18f), 0.0008f, 3.0f);   // brass glint of the chamber
-    // engraved markings on both flanks (bars standing in for text), plus a small crest block
-    const float lens[] = {0.045f, 0.028f, 0.036f, 0.020f, 0.032f}, zs[] = {-0.262f, -0.312f, -0.360f, -0.400f, -0.442f};
-    for (int sd : {-1, 1})
-        for (int k = (sd > 0 ? 3 : 0); k < 5; k++)        // right flank: only forward of the ejection port
-            pil(m, Vec3(sd * 0.0299f, 0.056f - 0.0055f * (k % 2), zs[k]), Vec3(0.0012f, 0.0030f, lens[k]), mark, 0.0005f, 3.0f);
-    pil(m, Vec3(-0.0299f, 0.032f, -0.40f), Vec3(0.0012f, 0.012f, 0.012f), mark, 0.0005f, 3.0f);
-    pil(m, Vec3(0, 0.0875f, -0.50f), Vec3(0.010f, 0.012f, 0.014f), dk, 0.003f, 3.0f);               // front sight (top 0.0935)
-    pil(m, Vec3(0, 0.0875f, -0.165f), Vec3(0.024f, 0.012f, 0.014f), dk, 0.003f, 3.0f);              // rear sight
-    pil(m, Vec3(0, 0.0875f, -0.1585f), Vec3(0.004f, 0.007f, 0.0014f), Vec3(1.0f, 1.0f, 0.96f), 0.0005f, 3.0f);   // rear notch dot
-    cylz(m, 0, 0.0425f, -0.56f, -0.575f, 0.0125f, Vec3(0.42f, 0.43f, 0.45f), 14);
-    cylz(m, 0, 0.0425f, -0.1408f, -0.1392f, 0.0042f, Vec3(0.02f, 0.02f, 0.02f), 10);                  // firing pin hole
-    cylz(m, 0, 0.0425f, -0.5748f, -0.5756f, 0.0088f, Vec3(0.015f, 0.015f, 0.015f), 12);              // bore
+    // Dovetail base and two separate ears leave a clear, correctly centred rear notch.
+    deaglePrism(m,{0,.0755f,-.165f},{.033f,.007f,.020f},.002f,dark,.0008f);
+    for(int side : {-1,1}) {
+        pil(m,{side*.0107f,.0865f,-.165f},{.010f,.014f,.013f},dark,.001f,4.f);
+        pil(m,{side*.0107f,.088f,-.1582f},{.0027f,.0032f,.0007f},{.88f,.87f,.80f},.0002f,3.f);
+    }
+    pil(m,{0,.047f,-.1407f},{.024f,.030f,.0035f},steel*.63f,.002f,4.f);
+    cylz(m,0,.0425f,-.139f,-.1387f,.0030f,dark,12);
 }
 
 // ---------------------------------------------------------------- magazines / rounds for the new weapons
@@ -858,9 +931,17 @@ void buildNewMag(MeshBuilder& m, int which) {
         }
         pil(m, Vec3(0, -0.113f, -0.080f), Vec3(0.052f, 0.012f, 0.096f), METAL * 0.8f, 0.004f, 3.4f);
     } else if (which == 9) {       // Desert Eagle magazine (same axes as the G22 one)
-        Vec3 dk(0.12f, 0.125f, 0.13f);
-        pil(m, Vec3(0, 0, 0), Vec3(0.0415f, 0.122f, 0.066f), dk, 0.010f, 3.2f);
-        pil(m, Vec3(0, -0.0655f, 0), Vec3(0.049f, 0.014f, 0.082f), METAL, 0.005f, 3.2f);
+        const Vec3 steel(.47f,.50f,.54f),dark(.035f,.038f,.042f);
+        pil(m,{0,0,0},{.0415f,.122f,.066f},steel,.004f,4.f);
+        pil(m,{0,-.0655f,0},{.049f,.014f,.082f},dark,.003f,4.f);
+        for(int side : {-1,1}) {
+            pil(m,{side*.0208f,0,-.021f},{.0012f,.105f,.002f},steel*.67f,.0004f,3.f);
+            for(int i=0;i<4;i++)cylX(m,.037f-i*.024f,0,side*.0205f,side*.0216f,.0023f,dark,10);
+            pil(m,{side*.015f,.062f,-.006f},{.009f,.007f,.046f},steel,.001f,4.f);
+        }
+        // Visible top cartridge during magazine exchange, with a separate copper tip.
+        cylz(m,0,.062f,-.019f,.024f,.0075f,BRASS*.65f,16,.0008f);
+        ellipsoid(m,{0,.062f,-.024f},{.0075f,.0075f,.011f},{.58f,.31f,.18f},14,8);
     }
 }
 

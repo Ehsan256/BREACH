@@ -557,14 +557,15 @@ int Game::runReloadTests() {
     {
         auto approx = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
         report("precision weapons trade cadence and ammunition for single-shot damage", WEAPONS[3].damage==115 && WEAPONS[3].magSize==5 && WEAPONS[3].rpm==60 && WEAPONS[13].damage==180 && WEAPONS[13].rpm==45);
-        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[0].damage==30 && WEAPONS[2].damage==18 && WEAPONS[9].damage==62 && WEAPONS[9].rpm==220);
+        report("rifle, sidearm and machine gun preserve distinct output budgets", WEAPONS[0].damage==30 && WEAPONS[2].damage==18 && WEAPONS[9].damage==75 && WEAPONS[9].rpm==180);
         report("shotgun pellet budget and four-round launcher preserve current combat balance",WEAPONS[5].damage*WEAPONS[5].pellets==405 && WEAPONS[6].magSize==4);
-        // end to end through tryFire against a passive 100000 HP target at 20 m (inside every falloff)
+        // Close hitscan comparison at 10m, inside both precision weapons' full
+        // damage ranges. The dedicated Eagle suite checks distant falloff.
         auto shotDmg = [&](int wi, float aimY, bool ads, bool boss = false) {
             resetAll(); gameMode = MODE_SURVIVAL; selectWeapon(wi); setAmmo(wi, WEAPONS[wi].magSize, 50);
             player.pos = Vec3(0, 0, 0); player.yaw = 0; player.pitch = 0;
             colliders.clear(); ramps.clear(); buildCollisionGrid(); enemies.clear();
-            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -20.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
+            Enemy t = makeZombie(ZK_SHAMBLER, Vec3(0, 0, -10.0f)); t.passive = true; t.health = t.maxHealth = 1.0e6f; t.armorMul = 1.0f;
             if (boss) t.type = ET_BOSS;
             enemies.push_back(t);
             player.eye = aimY; player.eyeTarget = aimY;
@@ -577,7 +578,7 @@ int Game::runReloadTests() {
         {   // the boss takes damage exactly like a zombie
             float bb = shotDmg(3, 1.2f, true, true), bh = shotDmg(3, 1.75f, true, true);
             float db = shotDmg(9, 1.2f, true, true), dh = shotDmg(9, 1.75f, true, true);
-            report("boss: same damage as a zombie (per-weapon precision head multipliers)", approx(bb, body) && approx(bh, 276.0f) && approx(db, dBody) && approx(dh, dHead) && std::fabs(dHead-62.f*2.f*weaponFalloff(WEAPONS[9],20))<.1f,
+            report("boss: same damage as a zombie (per-weapon precision head multipliers)", approx(bb, body) && approx(bh, 276.0f) && approx(db, dBody) && approx(dh, dHead) && approx(dHead,150.f),
                    "body %d head %d deagle %d/%d", (int)bb, (int)bh, (int)db, (int)dh);
         }
         float sr, sf, sr2, sf2;
@@ -628,7 +629,7 @@ int Game::runReloadTests() {
                 report(name, shots == 2 && gap > lo && gap < hi, "gap %d ms (want %d..%d)",
                        (int)(gap * 1000), (int)(lo * 1000), (int)(hi * 1000));
             };
-            cadence(9, .26f, .30f, "DEAGLE 220 rpm: deliberate semi-auto cadence");
+            cadence(9, .32f, .35f, "DEAGLE 180 rpm: deliberate semi-auto cadence");
             cadence(5, .84f, .90f, "SPAS-12 70 rpm: pump cadence");
         }
         // Launcher: current 504-point blast carried by one round, radius 7.2.
@@ -1120,10 +1121,10 @@ int Game::runReloadTests() {
         report("falloff: M4 1.00 at 0 m, 0.825 at 60 m, 0.65 from 120 m on",
                std::fabs(weaponFalloff(m4, 0) - 1.0f) < 1e-4f && std::fabs(weaponFalloff(m4, 60) - 0.825f) < 1e-3f &&
                std::fabs(weaponFalloff(m4, 120) - 0.65f) < 1e-4f && std::fabs(weaponFalloff(m4, 300) - 0.65f) < 1e-4f);
-        report("falloff: SPAS 0.10 from 18 m, deagle 0.8 at 60 m, M24 / launcher none",
-               std::fabs(weaponFalloff(WEAPONS[5], 18) - 0.10f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[9], 60) - 0.80f) < 1e-4f &&
+        report("falloff: SPAS 0.10 from 18 m, deagle 0.60 at 75 m, M24 / launcher none",
+               std::fabs(weaponFalloff(WEAPONS[5], 18) - 0.10f) < 1e-4f && std::fabs(weaponFalloff(WEAPONS[9], 75) - 0.60f) < 1e-4f &&
                weaponFalloff(WEAPONS[3], 300) == 1.0f && weaponFalloff(WEAPONS[6], 100) == 1.0f);
-        report("head / limb multipliers per weapon (deagle 4.0 / 0.75, SPAS 2.0 / 0.8, MP7 2.4 / 0.75), neck and torso unchanged",
+        report("head / limb multipliers per weapon (deagle 2.0 / 0.75, SPAS 1.4 / 0.8, MP7 1.8 / 0.75), neck and torso unchanged",
                weaponPartMul(WEAPONS[9], 2.6f) == 2.0f && weaponPartMul(WEAPONS[9], 0.7f) == 0.75f && weaponPartMul(WEAPONS[5], 2.6f) == 1.4f &&
                weaponPartMul(WEAPONS[5], 0.7f) == 0.8f && weaponPartMul(WEAPONS[7], 2.6f) == 1.8f && weaponPartMul(WEAPONS[0], 1.5f) == 1.5f &&
                weaponPartMul(WEAPONS[0], 1.0f) == 1.0f);

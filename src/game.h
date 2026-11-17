@@ -145,7 +145,7 @@ static const WeaponDef WEAPONS[WEAPON_COUNT] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47", 30, 90, 210, 37.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.0f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50", 7, 21, 42, 62.0f, 220.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 2.0f, 0.75f },
+    { "DEAGLE .50", 7, 21, 42, 75.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
     // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
     { "SPECTRE .300", 30, 60, 120, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
     { "BASTION 7.62", 80, 160, 240, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
@@ -187,7 +187,7 @@ static inline void shotgunSplash(int crowd, float dist, float& radius, float& fr
     frac = 0.30f * distF;
 }
 // Compatibility values for damage checks; combat uses the weapon definition.
-static const float ZOMBIE_HEAD_SNIPER = 276.0f, ZOMBIE_HEAD_DEAGLE = 124.0f;
+static const float ZOMBIE_HEAD_SNIPER = 276.0f, ZOMBIE_HEAD_DEAGLE = 150.0f;
 // Optics improve sighting, never damage.
 static inline float scopedRifleMul(bool head) { (void)head; return 1.0f; }
 // rayEnemy reports the global part multiplier (head 2.6, neck 1.5, torso 1.0, limb 0.7); this maps it to the weapon's own head / limb scaling
@@ -614,6 +614,9 @@ class Game {
     friend int runRpgTests(Game&);
     friend int runRpgNetTests(Game&);
     friend int runHandsTests(Game&);
+    friend int runDeagleTests(Game&);
+    friend int runDeagleNetTests(Game&);
+    friend void deagleNativeProbe(Game&,float);
     friend int runHuntTests(Game&);
     friend int runHuntGameTests(Game&);
     friend int runHuntNetTests(Game&);
