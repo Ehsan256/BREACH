@@ -1,4 +1,5 @@
 #include "game.h"
+#include "screen_ao.h"
 #include "hunt_props.h"
 #include "classic_dust2.h"
 #include "material_loader.h"
@@ -139,6 +140,7 @@ void Game::sceneUploadFrame() {
         S.set3f("uAmbient", ambient*waveEncounterLight());
     }
     bindEnvironmentProbe(S,ambient*waveEncounterLight());
+    screenAoBind(S);
     cascadedShadowUniforms(S,g_vegetationFrame.cascades);
     if(!sharedFrame){
         S.set3f("uViewPos", sceneFrame.camPos);
@@ -329,6 +331,24 @@ void Game::render() {
     frameConstantsUpdate(g_terrainFrame);
     sceneFrame.vp=vp;sceneFrame.camPos=camPos;
     beginArmoryGlassFrame(*this);
+    gfxperf::passBegin(GP_DEPTH);
+    if(!(dbg&8)) {
+        const bool aerialBsp=aerial&&dust2Active();
+        if(aerialBsp)glDisable(GL_CULL_FACE);
+        glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+        shadowShader.use();shadowShader.setMat4("uVP",vp);shadowShader.setMat4("uModel",Mat4());
+        if(!g_levelChunks.empty()) {
+            for(auto& chunk:g_levelChunks)if(chunk.m.indexCount&&g_camFrustum.box(chunk.mn,chunk.mx))drawMeshDepth(chunk.m);
+        } else for(int material=0;material<MAT_COUNT;material++)if(levelMeshes[material].indexCount)drawMeshDepth(levelMeshes[material]);
+        terrainDrawDepth(g_terrainFrame,shadowShader,false);waterSurfaceDrawDepth(g_terrainFrame,shadowShader);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        if(aerialBsp)glEnable(GL_CULL_FACE);
+    }
+    gfxperf::passEnd(GP_DEPTH);
+    gfxperf::passBegin(GP_AO);
+    screenAoRender(usePost?post.sceneFbo:0,usePost&&!(dbg&8)?post.sceneDepth:0,
+                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,gfxQuality);
+    gfxperf::passEnd(GP_AO);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
     gfxperf::passEnd(GP_WORLD);
@@ -532,24 +552,12 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.use();
     sceneUploadFrame();
 
-    // depth pre-pass: the expensive fragment shader then runs once per visible pixel instead of once per overlapping surface
+    // Opaque depth has already been drawn before the optional screen AO pass.
     // Classic BSP ceilings have inward-facing surfaces. From the aircraft,
     // show their reverse side too so covered rooms remain visually occluded.
     const bool aerialBsp=gunshipActive()&&dust2Active();
     if(aerialBsp)glDisable(GL_CULL_FACE);
-    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-    shadowShader.use();
-    shadowShader.setMat4("uVP", vp);
-    shadowShader.setMat4("uModel", Mat4());
     const bool chunked = !g_levelChunks.empty();
-    if (chunked) { for (auto& c : g_levelChunks) if (c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) drawMeshDepth(c.m); }
-    else
-    for (int i = 0; i < MAT_COUNT; i++) {
-        if (levelMeshes[i].indexCount) drawMeshDepth(levelMeshes[i]);
-    }
-    terrainDrawDepth(g_terrainFrame,shadowShader,false);
-    waterSurfaceDrawDepth(g_terrainFrame,shadowShader);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     sceneShader.use();
     glDepthFunc(GL_LEQUAL);
 

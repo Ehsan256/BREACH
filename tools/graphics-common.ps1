@@ -95,6 +95,13 @@ function Get-GraphicsAim([double[]]$Eye,[double[]]$Focus) {
 function Get-GraphicsAssetHashes([string]$BuildRoot) {
     $hashes=[ordered]@{}
     $roots=@((Join-Path $BuildRoot 'assets'),(Join-Path $BuildRoot '../assets'),(Join-Path $PSScriptRoot '../assets'))
+    foreach($relative in @('shaders/screen_ao.glsl','shaders/ssao.frag.glsl','shaders/ssao_blur.frag.glsl')) {
+        $hashes[$relative]='absent/disabled'
+        foreach($root in $roots) {
+            $path=Join-Path $root $relative
+            if(Test-Path -LiteralPath $path -PathType Leaf){$hashes[$relative]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash;break}
+        }
+    }
     foreach($relative in @('shaders/frame_constants.glsl','shaders/scene.frag.glsl','shaders/sky.frag.glsl','shaders/terrain.vert.glsl','shaders/terrain.frag.glsl','shaders/surface_sampling.glsl','shaders/rock.frag.glsl','shaders/local_lights.glsl','shaders/water.vert.glsl','shaders/water.frag.glsl','shaders/weather_dust.vert.glsl','shaders/weather_dust.frag.glsl','shaders/pbr.glsl','shaders/brdf.glsl','shaders/weapon.frag.glsl','weapons/materials/sources.json','shaders/shadow.glsl','shaders/ibl.glsl','shaders/fog.glsl','shaders/foliage.vert.glsl','shaders/foliage.frag.glsl','shaders/foliage_shadow.frag.glsl','shaders/foliage_alpha.glsl','shaders/foliage_brdf.glsl','shaders/foliage_shadow_filter.glsl','pbr/sources.json','foliage/sources.json','models/manifest.json')) {
         $hashes[$relative]='absent/embedded'
         foreach($root in $roots) {

@@ -38,6 +38,10 @@ def collect(folder: Path, maps=(0,1,2,3,4)) -> list[dict]:
                 match=re.search(pattern,line)
                 if not match: raise ValueError('Missing '+name)
                 row[name]=float(match[1])
+            for name in ('depth','ao'):
+                match=re.search(rf'{name} ([\d.]+)',line)
+                row[name+'_ms']=float(match[1]) if match else 0.0
+            row['world_total_ms']=row['world_ms']+row['depth_ms']
             if not (row['avg_ms']>row['gpu_ms']>0 and row['cpu_update_ms']>0 and row['cpu_submit_ms']>0):
                 raise ValueError('Invalid synchronized frame timings')
             row.update(dict(zip(('build_ms','mesh_upload_kib','cumulative_texture_upload_mib','shader_compile_ms'),loads[row['map']])))
@@ -71,16 +75,17 @@ def main():
         for row in rows:
             reference=before[(row['quality'],row['map'],row['run'])]
             if row['scale']!=reference['scale']:raise ValueError('Comparison changes render scale')
-            row.update(gpu_delta_ms=round(row['gpu_ms']-reference['gpu_ms'],3),world_delta_ms=round(row['world_ms']-reference['world_ms'],3))
+            row.update(gpu_delta_ms=round(row['gpu_ms']-reference['gpu_ms'],3),world_delta_ms=round(row['world_total_ms']-reference['world_total_ms'],3))
     with (args.folder/'benchmarks.csv').open('w',newline='') as output:
         writer=csv.DictWriter(output,fieldnames=rows[0].keys());writer.writeheader();writer.writerows(rows)
     columns=[('Tier','tier'),('Map','map'),('Avg ms','avg_ms'),('FPS','fps'),('p95','p95_ms'),('p99','p99_ms'),('GPU ms','gpu_ms'),('Draws','draws'),('Tris K','tris_k'),('CPU update','cpu_update_ms'),('CPU submit','cpu_submit_ms')]
     if args.baseline:columns.extend([('GPU delta','gpu_delta_ms'),('World delta','world_delta_ms')])
-    passes=[('Tier','tier'),('Map','map')]+[(name.title(),name+'_ms') for name in ('shadow','world','enemy','sky','fx','vm','post')]
+    passes=[('Tier','tier'),('Map','map')]+[(name.title(),name+'_ms') for name in ('shadow','world','depth','ao','enemy','sky','fx','vm','post')]+[('World + depth','world_total_ms')]
     loads=[('Tier','tier'),('Map','map'),('Build ms','build_ms'),('Mesh upload KiB','mesh_upload_kib'),('Cumulative texture upload MiB','cumulative_texture_upload_mib')]
     content=f'# {args.label}\n\nEngine SHA256: `{rows[0]["engine_sha256"]}`.\n\n'
     content+='1920x1080 output, fixed camera sweep, 14 passive NPCs, vsync/governor off. Each frame completes GPU work after presentation for conservative wall timings. All metadata records an empty concurrent-game list. GPU pass time is the primary comparison.\n\n'
     content+=table(rows,columns)+'\n\nGPU pass milliseconds:\n\n'+table(rows,passes)+'\n\nLoad and upload accounting:\n\n'+table(rows,loads)+'\n\n'
+    content+='Older logs include depth in world and have no separate AO field. Their separate depth/AO columns read zero; world deltas compare world + depth across both layouts.\n\n'
     content+='Resident VRAM is unavailable on this driver. Upload bytes are cumulative and exclude render targets; they are not resident memory. Scanned-material residency logs describe texture payload allocations separately.\n'
     (args.folder/'report.md').write_text(content)
     print(f'Validated {len(rows)} benchmark rows; wrote benchmarks.csv and report.md')

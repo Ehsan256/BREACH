@@ -3,6 +3,7 @@
 #include "material_ids.h"
 #include "level_kit.h"
 #include "models_arsenal.h"
+#include "screen_ao.h"
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -120,5 +121,5 @@ int runGraphicsTests() {
     extern int runFrameConstantsTests();
     extern int runCascadedShadowTests();
     extern int runArsenalModelTests();
-    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests()+runTerrainTests()+runMaterialArrayTests()+runWaterSurfaceTests()+runFrameConstantsTests()+runCascadedShadowTests()+runArsenalModelTests();
+    return failed+runStaticModelTests()+runVegetationTests()+runSkyEnvironmentTests()+runWeatherGraphicsTests()+runEnvironmentProbeTests()+runTerrainTests()+runMaterialArrayTests()+runWaterSurfaceTests()+runFrameConstantsTests()+runCascadedShadowTests()+runArsenalModelTests()+runScreenAoTests();
 }

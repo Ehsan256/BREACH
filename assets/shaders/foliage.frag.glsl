@@ -1,4 +1,5 @@
 #version 330 core
+#include "screen_ao.glsl"
 in vec3 vWorld,vNormal,vTint;
 in vec2 vUV;
 in vec4 vTangent;
@@ -44,8 +45,9 @@ void main() {
     float rough=clamp(orm.g,uRoughnessFloor,1.0);
     vec3 lightFacing=dot(geometric,uLightDir)>=0.0?geometric:-geometric;
     float shadow=shadowCalc(vWorld,lightFacing,distanceToCamera);
-    vec3 color=base*uAmbient*mix(.55,1.10,N.y*.5+.5)*orm.r;
-    if(uIblOn==1)color=(base*.96*iblDiffuse(N)+iblSpecular(N,V,vec3(.04),rough))*orm.r;
+    float ambientAO=orm.r*screenAmbientOcclusion();
+    vec3 color=base*uAmbient*mix(.55,1.10,N.y*.5+.5)*ambientAO;
+    if(uIblOn==1)color=(base*.96*iblDiffuse(N)+iblSpecular(N,V,vec3(.04),rough))*ambientAO;
     color+=pbrBrdf(base,0.0,rough,N,V,uLightDir)*uLightColor*PBR_PI*shadow;
 #ifdef F_LIGHTS
     color+=localPbrLights(base,0.0,rough,N,V,vWorld);

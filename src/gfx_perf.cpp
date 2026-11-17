@@ -42,7 +42,7 @@ static bool inited = false, usable = false;
 static float frames[240]; static int fHead = 0, fCount = 0;
 
 const char* passName(int p) {
-    static const char* n[GP_COUNT] = {"shadow", "world", "enemy", "sky", "fx", "viewmodel", "post"};
+    static const char* n[GP_COUNT] = {"shadow", "world", "enemy", "sky", "fx", "viewmodel", "post", "depth", "ao"};
     return n[p];
 }
 
@@ -178,10 +178,10 @@ bool Game::benchTick(float dt) {
             double avg = 0; for (float x : s) avg += x; avg /= std::max<size_t>(1, s.size());
             float p95 = s.empty() ? 0 : s[(size_t)(s.size() * 0.95)], p99 = s.empty() ? 0 : s[(size_t)(s.size() * 0.99)];
             int n = std::max(1, B.nSamp);
-            logLine("bench: map=%d %-16s q=%d scale=%.2f %dx%d avg %.2f ms (%.0f fps) p95 %.2f p99 %.2f worst %.2f | draws %ld tris %ldK | gpu %.2f ms [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f] | cpu update %.3f submit %.3f ms",
+            logLine("bench: map=%d %-16s q=%d scale=%.2f %dx%d avg %.2f ms (%.0f fps) p95 %.2f p99 %.2f worst %.2f | draws %ld tris %ldK | gpu %.2f ms [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f depth %.2f ao %.2f] | cpu update %.3f submit %.3f ms",
                     B.maps[B.mi], mapDef(B.maps[B.mi]).name, gfxQuality, renderScale, width, height, avg, 1000.0 / avg, p95, p99, s.empty() ? 0.f : s.back(),
                     B.draws / n, B.tris / n / 1000, B.gpuTot / n,
-                    B.gpu[0] / n, B.gpu[1] / n, B.gpu[2] / n, B.gpu[3] / n, B.gpu[4] / n, B.gpu[5] / n, B.gpu[6] / n,
+                    B.gpu[0] / n, B.gpu[1] / n, B.gpu[2] / n, B.gpu[3] / n, B.gpu[4] / n, B.gpu[5] / n, B.gpu[6] / n, B.gpu[7] / n, B.gpu[8] / n,
                     B.cpuUpdate / n, B.cpuSubmit / n);
         }
         B.mi++;

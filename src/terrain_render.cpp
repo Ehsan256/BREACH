@@ -1,4 +1,5 @@
 #include "terrain_render.h"
+#include "screen_ao.h"
 #include "terrain.h"
 #include "material_ids.h"
 #include "material_loader.h"
@@ -61,6 +62,7 @@ void bindFrame(Shader& shader,const TerrainFrame& frame) {
     cascadedShadowUniforms(shader,frame.cascades);
     shader.set1i("uShadowMap",1);glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,frame.shadowTexture);
     bindEnvironmentProbe(shader,frame.ambient);
+    screenAoBind(shader);
     shader.set1i("uContactOn",contactTexture?1:0);shader.set1i("uContactAO",6);
     glActiveTexture(GL_TEXTURE0+6);glBindTexture(GL_TEXTURE_2D,contactTexture);
     if(!sharedFrame){

@@ -1,5 +1,6 @@
 #include "ibl.glsl"
 #include "brdf.glsl"
+#include "screen_ao.glsl"
 // Shared stochastic coordinates for all three maps. No trigonometric hash and
 // no repeated hash work per sampler; normals rotate back into the same basis.
 struct PbrUv {
@@ -106,8 +107,9 @@ vec3 shadePbr(float camDist, vec3 vd) {
     vec3 ambient = mix(ground,sky,N.y*.5+.5);
     vec3 f0 = mix(vec3(.04),base,metal);
     vec3 F = pbrFresnel(f0,max(dot(N,V),0.0));
-    vec3 color = (base*(1.0-metal)*(1.0-F)*ambient + ambient*F*(1.0-rough*.65))*orm.r*vAmbientAO;
-    if(uIblOn==1)color=(base*(1.0-metal)*(1.0-F)*iblDiffuse(N)+iblSpecular(N,V,f0,rough))*orm.r*vAmbientAO;
+    float ambientAO=screenCombineBakedAO(vAmbientAO,screenAmbientOcclusion());
+    vec3 color = (base*(1.0-metal)*(1.0-F)*ambient + ambient*F*(1.0-rough*.65))*orm.r*ambientAO;
+    if(uIblOn==1)color=(base*(1.0-metal)*(1.0-F)*iblDiffuse(N)+iblSpecular(N,V,f0,rough))*orm.r*ambientAO;
     color += pbrBrdf(base,metal,rough,N,V,uLightDir)*uLightColor*PBR_PI*shadow*facing;
 #ifdef F_LIGHTS
     for(int i=0;i<uPointCount;i++) {

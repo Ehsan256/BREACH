@@ -2,7 +2,7 @@
 // Rendering instrumentation: draw-call counters, GPU timer queries, frametime ring, --bench state.
 #include "gl_loader.h"
 
-enum GpuPass { GP_SHADOW, GP_WORLD, GP_ENEMY, GP_SKY, GP_FX, GP_VM, GP_POST, GP_COUNT };
+enum GpuPass { GP_SHADOW, GP_WORLD, GP_ENEMY, GP_SKY, GP_FX, GP_VM, GP_POST, GP_DEPTH, GP_AO, GP_COUNT };
 
 extern int g_gfxDraws;      // draw calls issued this frame (Mesh::draw, particle / decal batches, post quads)
 extern long g_gfxTris;      // triangles submitted this frame
