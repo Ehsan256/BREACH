@@ -573,3 +573,19 @@ field changes. `MW4_TREECHECK=1` selects a metric review stage, and
 placement remains pending. The build passes all 51 suites / 5,351 checks with
 55 native records reviewed, including a pixel-identical instancing fallback.
 See [evidence and limits](images/graphics/temperate-pines/README.md).
+
+## Screen ambient occlusion
+
+`screen_ao.*` evaluates view-space depth occlusion after opaque depth and before
+world colour. Its RG16F targets carry AO and eye depth for bilateral filtering
+and foreground rejection. Projection coefficients come from the active camera;
+odd and scaled viewports map pixel centers into the rendered rectangle without
+sampling unused borders. Shared world, terrain, rock and foliage shaders bind
+the result on texture unit 9 and apply it to ambient/IBL only. Material micro-AO
+remains; baked geometry AO relaxes only where screen AO contributes.
+
+The pass is opt-in with `MW4_SSAO=1`, disabled by `MW4_NOSSAO=1`, and off on LOW.
+Shader/target failure restores existing baked shading. Instanced geometry and
+actors do not become depth occluders in this candidate. Independent Armory
+preview rendering remains unaffected. Tier policy, failure controls, memory and
+validation limits are documented in [the checkpoint](images/graphics/screen-ao/README.md).

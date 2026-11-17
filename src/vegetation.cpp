@@ -1,5 +1,6 @@
 #include "vegetation.h"
 #include "environment_probe.h"
+#include "screen_ao.h"
 #include "frame_constants.h"
 #include "cascaded_shadow.h"
 #include "instance_batch.h"
@@ -101,6 +102,7 @@ void frameUniforms(Shader& shader,const VegetationFrame& f,bool shadow) {
         shader.set3f("uLightColor",f.lightColor);shader.set3f("uAmbient",f.ambient);
     }
     bindEnvironmentProbe(shader,f.ambient);
+    screenAoBind(shader);
     if(!sharedFrame){
         shader.set3f("uFogColor",f.fogColor);shader.set1f("uFogDensity",f.fogDensity);
         shader.set1i("uTonemap",f.tonemap?1:0);shader.set1i("uThermal",f.thermal?1:0);

@@ -1,4 +1,5 @@
 #version 330 core
+#include "screen_ao.glsl"
 #define F_ARRAY_MATERIALS
 #ifndef TERRAIN_TIER
 #define TERRAIN_TIER 1
@@ -70,7 +71,8 @@ void main() {
     }
     vec3 f0=mix(vec3(.04),base,metal),F=pbrFresnel(f0,max(dot(N,V),0.0));
     vec3 ambient=uAmbient*mix(.55,1.10,N.y*.5+.5);
-    float ao=mixed.orm.r*(uContactOn==1?texture(uContactAO,(vWorld.xz+40.0)/80.0).r:1.0);
+    float contactAO=uContactOn==1?texture(uContactAO,(vWorld.xz+40.0)/80.0).r:1.0;
+    float ao=mixed.orm.r*screenCombineBakedAO(contactAO,screenAmbientOcclusion());
     vec3 color=(base*(1.0-metal)*(1.0-F)*ambient+ambient*F*(1.0-rough*.65))*ao;
     if(uIblOn==1)color=(base*(1.0-metal)*(1.0-F)*iblDiffuse(N)+iblSpecular(N,V,f0,rough))*ao;
     float shadow=shadowCalc(vWorld,ng,camDist);

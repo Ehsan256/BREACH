@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_screen_ao",
+    "EngineSHA256":  "1FD9D8FB59A4EBDD8BDDA27613514C04DD6812AC3F57034D54C802D717CEAE1E",
+    "ConfigBefore":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "ConfigAfter":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "VerifiedLocalAssetFiles":  982,
+    "AssetSetSHA256":  "832869C68F978854DE2B8B6F3D86515A9C61A6C1AD56184282EC873BEB2B4428",
+    "RuntimePEReceipt":  "runtime-reconnect-fixed.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

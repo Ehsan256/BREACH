@@ -1,0 +1,15 @@
+{
+  "screenshots": 1,
+  "records": [
+    {
+      "file": "gfx-d2-oasis-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b772f9d61d652302a155bf6f8765ba2be9b626cdffdd5678aa28c471ac6a8604",
+      "engine_sha256": "1FD9D8FB59A4EBDD8BDDA27613514C04DD6812AC3F57034D54C802D717CEAE1E"
+    }
+  ],
+  "errors": []
+}

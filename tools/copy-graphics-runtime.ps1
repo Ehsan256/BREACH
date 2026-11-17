@@ -32,7 +32,16 @@ if($to.StartsWith($assets+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Des
 EnsureDirectory $to;EnsureDirectory (Join-Path $to 'assets');EnsureDirectory (Split-Path -Parent $receiptPath)
 $config=Join-Path $to 'breach.cfg'
 $before=if(Test-Path -LiteralPath $config){(Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash}else{'absent'}
-foreach($name in @('Breach.exe','mw4_engine.dll')){Copy-Item -LiteralPath (Join-Path $from $name) -Destination (Join-Path $to $name) -Force}
+Copy-Item -LiteralPath (Join-Path $from 'Breach.exe') -Destination (Join-Path $to 'Breach.exe') -Force
+# Strip before copying large asset trees, so debug sections do not consume the
+# scratch space needed for those assets. The original builder DLL stays intact.
+if($StripDebug) {
+    $strip=Join-Path $env:USERPROFILE 'tools/w64devkit/bin/strip.exe'
+    if(!(Test-Path -LiteralPath $strip)){throw 'Debug stripper unavailable; copied DLL remains unstripped.'}
+    & $strip --strip-debug --preserve-dates -o (Join-Path $to 'mw4_engine.dll') (Join-Path $from 'mw4_engine.dll')
+    if($LASTEXITCODE -ne 0){throw 'Debug stripping failed.'}
+}
+else {Copy-Item -LiteralPath (Join-Path $from 'mw4_engine.dll') -Destination (Join-Path $to 'mw4_engine.dll') -Force}
 $files=@(Get-ChildItem -LiteralPath $assets -Recurse -File | Sort-Object FullName)
 $set=[Text.StringBuilder]::new()
 foreach($file in $files) {
@@ -41,12 +50,6 @@ foreach($file in $files) {
     $expected=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
     if((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $expected){throw "Copied asset differs: $relative"}
     $null=$set.Append($relative.Replace('\','/')).Append(':').Append($expected).Append("`n")
-}
-if($StripDebug) {
-    $strip=Join-Path $env:USERPROFILE 'tools/w64devkit/bin/strip.exe'
-    if(!(Test-Path -LiteralPath $strip)){throw 'Debug stripper unavailable; copied DLL remains unstripped.'}
-    & $strip --strip-debug --preserve-dates (Join-Path $to 'mw4_engine.dll')
-    if($LASTEXITCODE -ne 0){throw 'Debug stripping failed.'}
 }
 $peReceipt=[IO.Path]::ChangeExtension($receiptPath,'.pe.json')
 & python (Join-Path $PSScriptRoot 'verify-pe-runtime.py') (Join-Path $from 'mw4_engine.dll') (Join-Path $to 'mw4_engine.dll') --out $peReceipt

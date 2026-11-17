@@ -1,5 +1,20 @@
 # Rendering performance (Phase 0 of BREACH_Graphics_Plan)
 
+## Screen AO accounting candidate - 2026-11-17
+
+Opaque depth and opt-in screen AO now have separate `depth` and `ao` GPU timer
+fields. Older logs included depth in `world`; `report-graphics.py` compares
+`world + depth` and treats missing fields as zero. This changes accounting,
+not measured speed. The parser was checked against existing logs without running
+new GPU benchmarks. Those remain deferred at the user's request.
+
+AO defaults remain disabled. LOW is baked-only; MEDIUM/HIGH use six/twelve
+half-resolution samples and ULTRA sixteen full-resolution samples. Two RG16F
+targets allocate eight bytes per AO pixel combined (about 3.96 MiB half-resolution
+or 15.82 MiB full-resolution at 1920x1080, excluding driver overhead).
+[Native evidence and limitations](images/graphics/screen-ao/README.md) are
+functional checks, with no new frame-time, resident VRAM or preset acceptance.
+
 Measured on the dev PC: **Intel UHD Graphics 730** (integrated, driver 30.0.101.1109), Windows 11, GL 3.3 core.
 All numbers come from `Breach.exe --bench` (below) at **1920x1080** (window larger than the 1366x768 screen, so it is a real 1080p load),
 vsync off (`MW4_NOVSYNC`), 14 passive soldiers placed 5-17 m around the spawn, 90 warm-up + 360 measured frames per map.

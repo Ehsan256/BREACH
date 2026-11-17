@@ -1,0 +1,78 @@
+{
+  "screenshots": 8,
+  "records": [
+    {
+      "file": "gfx-d2-fort-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "28bcb616e9fc8590d2017329523c5a9bb409ded65c012e6f94e733052a58ba7d",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq001.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "8a31f82d7ae7fcb314fb4e8c076f8b2eb4c62f931968ebb4f0aef3607ac61f5b",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq002.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "274fdf608c31fb51b4ddc66776aa0f7e063ba069298c5a53fe6db9070066446e",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq003.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6b021d05933abec6237d2a3256b96ec142dfff8680ca99447a8577f4c88a1dd4",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq004.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "4c9626a2dcc11bbe49241b197d405b3bd8fdc53caf18fe416e584e54dc522750",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq005.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "43a47d6f76588a37140795fa55ddd1ea4ef2e4274aca8ff383abfc3cf0732b9c",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq006.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "39f3c500b3219c18ee85551d40559b0a993ea3701e5d4c5c0313956626708cae",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium-seq007.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "71d5b0e53a8ae00adbaee016aee56268a593e1449a98c5a212b963c65561cf0b",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "changed_pixels": 0,
+    "mean_absolute_channel_difference": 0.0,
+    "maximum_channel_difference": 0,
+    "first": "pre-ao",
+    "second": "pre-ao-repeat"
+  },
+  {
+    "changed_pixels": 21,
+    "mean_absolute_channel_difference": 5.079732510288066e-05,
+    "maximum_channel_difference": 72,
+    "first": "off-layout",
+    "second": "disabled-repeat"
+  },
+  {
+    "changed_pixels": 0,
+    "mean_absolute_channel_difference": 0.0,
+    "maximum_channel_difference": 0,
+    "first": "pre-ao-repeat",
+    "second": "disabled-repeat"
+  },
+  {
+    "changed_pixels": 0,
+    "mean_absolute_channel_difference": 0.0,
+    "maximum_channel_difference": 0,
+    "first": "pre-ao",
+    "second": "disabled-repeat"
+  }
+]

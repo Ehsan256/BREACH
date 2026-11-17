@@ -1,4 +1,5 @@
 #include "game.h"
+#include "screen_ao.h"
 #include <stdexcept>
 #include "material_loader.h"
 #include "vegetation.h"
@@ -804,6 +805,7 @@ void Game::saveScreenshot(const char* path) {
 }
 
 void Game::shutdown() {
+    screenAoRelease();
     extern void dust2Clear();dust2Clear();
     if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
     if (prog::g_profDirty) prog::profileSave(); // Includes pending XP and retriable Armory edits; read-only sessions remain protected.

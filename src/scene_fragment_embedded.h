@@ -271,6 +271,25 @@ vec3 pbrBrdf(vec3 base, float metal, float rough, vec3 N, vec3 V, vec3 L) {
 }
 
 
+uniform sampler2D uScreenAO;
+uniform int uScreenAOOn;
+uniform vec2 uScreenAOInvSize,uScreenAODepth,uScreenAOMaxUv;
+float screenAmbientOcclusion() {
+    if(uScreenAOOn==0)return 1.0;
+    vec2 sampleAO=texture(uScreenAO,min(gl_FragCoord.xy*uScreenAOInvSize,uScreenAOMaxUv)).rg;
+    float depth=uScreenAODepth.y/(gl_FragCoord.z*2.0-1.0+uScreenAODepth.x);
+    // Depth-only AO cannot describe a leaf/actor in front of the prepass. Reject
+    // that background AO instead of projecting dark silhouettes onto the leaf.
+    float tolerance=.06+depth*.005;
+    return abs(sampleAO.g-depth)<tolerance?clamp(sampleAO.r,.25,1.0):1.0;
+}
+float screenCombineBakedAO(float baked,float screenAO) {
+    // Relax baked geometry AO only where the screen pass actually contributes.
+    // Contact beneath instanced objects absent from opaque depth stays intact.
+    float overlap=.35*clamp((1.0-screenAO)*4.0,0.0,1.0);
+    return mix(baked,1.0,overlap)*screenAO;
+}
+
 // Shared stochastic coordinates for all three maps. No trigonometric hash and
 // no repeated hash work per sampler; normals rotate back into the same basis.
 struct PbrUv {
@@ -377,8 +396,9 @@ vec3 shadePbr(float camDist, vec3 vd) {
     vec3 ambient = mix(ground,sky,N.y*.5+.5);
     vec3 f0 = mix(vec3(.04),base,metal);
     vec3 F = pbrFresnel(f0,max(dot(N,V),0.0));
-    vec3 color = (base*(1.0-metal)*(1.0-F)*ambient + ambient*F*(1.0-rough*.65))*orm.r*vAmbientAO;
-    if(uIblOn==1)color=(base*(1.0-metal)*(1.0-F)*iblDiffuse(N)+iblSpecular(N,V,f0,rough))*orm.r*vAmbientAO;
+    float ambientAO=screenCombineBakedAO(vAmbientAO,screenAmbientOcclusion());
+    vec3 color = (base*(1.0-metal)*(1.0-F)*ambient + ambient*F*(1.0-rough*.65))*orm.r*ambientAO;
+    if(uIblOn==1)color=(base*(1.0-metal)*(1.0-F)*iblDiffuse(N)+iblSpecular(N,V,f0,rough))*orm.r*ambientAO;
     color += pbrBrdf(base,metal,rough,N,V,uLightDir)*uLightColor*PBR_PI*shadow*facing;
 #ifdef F_LIGHTS
     for(int i=0;i<uPointCount;i++) {

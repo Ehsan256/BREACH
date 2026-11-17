@@ -1,0 +1,150 @@
+{
+  "screenshots": 16,
+  "records": [
+    {
+      "file": "gfx-d2-fort-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b60e1ac84080660007a08f726ef4e8907fd380619e565faa0286fdc5ce66d1e5",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "28bcb616e9fc8590d2017329523c5a9bb409ded65c012e6f94e733052a58ba7d",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "be719b582c44fbd38dcd3468f997ec414cfb33cd2d6cb0ce4578a47b8906f293",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c43e3865b9b40277dc5beef7d0b68a48ab84420f193ddb32fb500bed4ce26bc6",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-market-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "8121c38c7ea59adae7a3884cbeb0a1df2e13ff2a2549f8eef616ef7c2cf9fd97",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-market-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "ea5dd3e98ee9e11198c1def8a3794af5cdf29ab0ade89aba600bf53ac0c65f67",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-market-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "f65df9e8933242f988d36d768742847b975b83ddd1e6d3225104b52042e3539e",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-market-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "7d8816859c2fac555ad1af4515af8d7a15861bfcbe71d47782408f715428e04e",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-rocks-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "f24a71c666651d2ceacc06d407ad850e5cee3c0a1d80a07bd409e3849e2b9554",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-rocks-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "3216be2590aaf5e1d1dedb13461b04fab83fc88c8663f20c803a7ea7c0935b64",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-rocks-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b992ac5b8cefdc4a193b8745197c8fad08e8708328e927bba4e7ee08e946bf61",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-rocks-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b898526173680116ddf2af58ba9e6883a5fce75a7b295678ef432af3ebb6de82",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-oasis-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "312bf750fa41ae03c43fc19a704889837776994dcdbe71cfb8115aaff9725cac",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-oasis-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a48583ecbd50cc3664e637384da32076d3648ef3401bb7fbfa4f8ea32221b96a",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-oasis-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "1e510b6baa2274d2011ad9000f153786553e3955adf63dd7d1c656affb732583",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-oasis-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "280b73f12055198f07972aa6994c217b1884d3f53b3fea862605596c8a18aacb",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    }
+  ],
+  "errors": []
+}
