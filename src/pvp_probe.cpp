@@ -224,6 +224,13 @@ void pvpNativeProbe(Game& game,float dt) {
             }
         }
         if(!lane){logLine("[pvp-probe] no unobstructed native firing lane");return;}
+        if(mode.compare(0,3,"aa-")==0) {
+            // The launcher fixture must equip its two real gadgets through
+            // the current three-slot loadout, even when the saved player kit
+            // contains neither. This opt-in demo cannot save profile changes.
+            prog::g_profReadOnly=true;prog::g_prof.activeClass=-1;prog::g_prof.inventory.active=-1;
+            prog::g_prof.arsenalGadgets={{GT_ANTIAIR,GT_GUNSHIP,GT_FRAG}};
+        }
         game.pvpStop();game.gameMode=MODE_PRACTICE;game.demoStatic=true;game.clearGameplayInput();
         game.playerName="ALPHA";game.hostilesEnabled=false;game.enemies.clear();
         game.net.setPreferredTeam(mode=="ww2"&&getenv("MW4_WW2_AXIS")?1:0);

@@ -5,6 +5,11 @@ Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (p
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
+First-person [operator hands](docs/operator-hands.md) include distinct articulated
+gloves and sleeves for Ghost, Price, Soap and Farah. The armored Juggernaut and
+WWII soldiers use neutral service gloves. Meshes and materials ship with normal
+builds; no Counter-Strike installation is needed for the hands.
+
 Squad support: tap **Mouse 3** to ping a visible threat/location, hold it to
 request ammunition; the binding is editable in Controls. Teammate health,
 downed status and rescue distance appear below the minimap. Brief transport

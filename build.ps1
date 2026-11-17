@@ -27,6 +27,7 @@ $common = @(
 # every engine .cpp except the exe host
 $sources = Get-ChildItem $src -Filter *.cpp | Where-Object { $_.Name -ne "host.cpp" } | Sort-Object Name
 $newestHeader = (Get-ChildItem $src -Filter *.h | Measure-Object LastWriteTime -Maximum).Maximum
+$handFallback = Join-Path $src 'tactical_hand_fallback.inl'
 $objDir = Join-Path $out "obj"
 New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 
@@ -35,6 +36,9 @@ foreach ($s in $sources) {
     $obj = Join-Path $objDir ($s.BaseName + ".o")
     $objects += $obj
     $stale = !(Test-Path $obj) -or ((Get-Item $obj).LastWriteTime -lt $s.LastWriteTime) -or ((Get-Item $obj).LastWriteTime -lt $newestHeader)
+    if (!$stale -and $s.BaseName -eq 'tactical_hands' -and (Test-Path -LiteralPath $handFallback)) {
+        $stale = (Get-Item -LiteralPath $obj).LastWriteTime -lt (Get-Item -LiteralPath $handFallback).LastWriteTime
+    }
     if ($stale) {
         Write-Host "CC $($s.Name)"
         while (@($jobs | Where-Object { !$_.Process.HasExited }).Count -ge $MaxJobs) { Start-Sleep -Milliseconds 100 }

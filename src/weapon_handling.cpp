@@ -327,7 +327,6 @@ Mat4 handlingFitRoot(const Mat4& root,const Mat4& right,const Mat4& left,float w
 }
 
 const WeaponHandlingProfile& weaponHandling(int weapon) {
-    if (weapon == W_RPG) weapon = 6;   // RPG-7 shares the M320 launcher handling
     static const std::array<WeaponHandlingProfile,WEAPON_COUNT> table=[] {
         std::array<WeaponHandlingProfile,WEAPON_COUNT> out{};
         const Vec3 trigger[WEAPON_COUNT]={
@@ -369,8 +368,37 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
             if(w==3||w==5||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
-            if(w==W_GARAND||w==W_KAR98){p.magazineContact={0,0,-.015f};p.magazineSocket.radius=.020f;}
+            if(w==W_GARAND||w==W_KAR98) {
+                p.magazineContact={0,0,-.015f};p.magazineSocket.radius=.020f;
+                // Lift the fingertips over the loading port with the wrist
+                // below the clip, rather than the sleeve above the receiver.
+                p.magazineSocket.tilt=.65f;
+            }
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
+            // A support hand closes around the actual feed device. A long
+            // rifle magazine, narrow pistol magazine, belt-box handle and
+            // individual cartridge need different thumb/finger opposition.
+            if(!p.geometry.roundsMag) {
+                p.magazinePose=handPreset(p.geometry.pistolHand?HP_PINCH:HP_WRAP);
+                p.magazinePose.thumb=p.geometry.pistolHand?.52f:.61f;
+                p.magazinePose.thumbOut=p.geometry.pistolHand?.16f:.27f;
+                p.magazinePose.index=p.geometry.pistolHand?.62f:.68f;
+                p.magazinePose.middle=p.geometry.pistolHand?.72f:.73f;
+                p.magazinePose.ring=p.geometry.pistolHand?.77f:.78f;
+                p.magazinePose.pinky=p.geometry.pistolHand?.81f:.82f;
+                if(w==2||w==W_BASTION) {
+                    p.magazinePose=handPreset(HP_WRAP);p.magazinePose.thumb=.44f;
+                    p.magazinePose.thumbOut=.31f;p.magazinePose.index=.51f;
+                    p.magazinePose.middle=.56f;p.magazinePose.ring=.61f;p.magazinePose.pinky=.65f;
+                }
+            } else {
+                p.magazinePose=handPreset(HP_PINCH);
+                p.magazinePose.thumb=.46f;p.magazinePose.thumbOut=.24f;
+                p.magazinePose.index=(w==6||w==W_COACH)? .50f:.59f;
+                p.magazinePose.middle=(w==6||w==W_COACH)? .61f:.78f;
+                p.magazinePose.ring=.87f;p.magazinePose.pinky=.91f;
+                if(w==W_GARAND||w==W_KAR98) {p.magazinePose.index=.39f;p.magazinePose.middle=.53f;p.magazinePose.thumbOut=.32f;}
+            }
             p.foregrip={0,-.080f,p.geometry.gripL.z};
             if(classic)p.foregrip=classic->support+Vec3(0,-.075f,0);
             p.mass=(w==2||w==W_BASTION)?1.35f:(w==3||w==W_SANDSTORM||w==W_GARAND||w==W_KAR98)?1.12f:p.geometry.pistolHand?.64f:1.f;
@@ -396,7 +424,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 p.primary.s.a=normalize(Vec3(0,.48f,-.88f));p.primary.s.n0={-1,0,0};
                 p.primary.s.tilt=-.08f;p.primaryPose.thumbOut=.30f;p.primaryPose.thumb=.30f;
             }
-            if(w==W_FRONTIER||w==W_COACH) {
+            if(w==W_GARAND||w==W_KAR98||w==W_FRONTIER||w==W_COACH) {
                 // Straight wooden wrists need a low palm and an extended wrist.
                 // The steep downward finger frame used by older clip rifles
                 // folded the cuff back above these shallow receivers in ADS.
@@ -405,6 +433,14 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(w==3)p.boltContact={.090f,-.050f,.022f};
             else if(w==W_KAR98)p.boltContact={.075f,-.016f,-.49f};
             else p.boltContact=p.geometry.chargeP;
+            if(w==W_RPG) {
+                // Keep the established launcher feed/grasp, but locate it on
+                // the RPG's actual front grip and long open-ended tube. The
+                // M320 ADS origin put this rear exhaust behind the camera.
+                p=out[6];p.geometry.gripL={0,-.09f,-.64f};
+                p.geometry.muzzle={0,.04f,-1.045f};p.foregrip={0,-.09f,-.64f};
+                p.tune.scale=.75f;p.tune.ads={0,-.1315f*.75f,-.30f};
+            }
             // Fit the trigger finger to this weapon's actual trigger rather
             // than pulling the same generic fist on every firearm.
             if(w!=4) {
@@ -441,6 +477,41 @@ Mat4 handlingActionTransform(int w,float slide,float bolt,float turn,float pump)
     return Mat4::translation({0,0,slide});
 }
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn) {return handlingActionTransform(weapon,0,bolt,turn,0).transformPoint(weaponHandling(weapon).boltContact);}
+
+HandlingActionGrip handlingChargeGrip(int weapon,float slide) {
+    HandlingActionGrip grip;
+    const auto& p=weaponHandling(weapon);
+    if(p.geometry.roundsMag||weapon==2||weapon==4)return grip;
+    grip.on=true;grip.socket={{1,0,0},{0,1,0},0,0,1,HP_BOLT};grip.socket.radius=.012f;
+    grip.point=p.geometry.chargeP;
+    if(weapon==0||weapon==9) {
+        // These controls are fixed receiver catches, not moving bolt handles.
+        // Fingers rise to the left-side catch from below the receiver. The
+        // opposite longitudinal axis put the wrist above the gun and made
+        // arm-reach fitting yank the receiver inward during the short tap.
+        grip.socket.a={0,0,1};grip.socket.n0={1,0,0};
+        grip.fingers.thumb=.24f;grip.fingers.thumbOut=.35f;
+        grip.fingers.index=.36f;grip.fingers.middle=.68f;
+        grip.approach=.28f;grip.grasp=.58f;grip.release=.74f;grip.away=.95f;
+    } else if(weapon==1||weapon==W_M1911||weapon==W_P38) {
+        // Overhand rack: all fingers ride the actual slide, including its
+        // additional pull past the lock position, then release before return.
+        grip.point=p.geometry.slideP+Vec3(.025f,.026f,slide);
+        grip.socket.n0={0,-1,0};grip.socket.radius=.018f;
+        grip.fingers=handPreset(HP_WRAP);grip.fingers.thumbOut=.42f;
+        grip.approach=.24f;grip.grasp=.43f;grip.release=.64f;grip.away=.81f;
+    } else {
+        // Side handles are part of the same translated action mesh used by
+        // first- and third-person rendering. The MP7 rear catch is stationary.
+        if(weapon!=7)grip.point.z+=slide;
+        if(weapon==7)grip.socket.n0={0,-1,0};
+        grip.approach=.42f;grip.grasp=.56f;grip.release=.76f;grip.away=.93f;
+        if(weapon==8&&classicAkAvailable()) {grip.approach=.34f;grip.grasp=.46f;grip.release=.68f;grip.away=.80f;}
+        if(weapon==W_KESTREL||weapon==W_TRIDENT||weapon==W_ATLAS) {grip.approach=.25f;grip.grasp=.38f;grip.release=.66f;grip.away=.84f;}
+        if(weapon==W_BASTION) {grip.approach=.27f;grip.grasp=.45f;grip.release=.69f;grip.away=.90f;}
+    }
+    return grip;
+}
 
 HandlingPoseSample handlingSample(const WeaponHandlingRuntime& r) {
     HandlingPoseSample sample;
