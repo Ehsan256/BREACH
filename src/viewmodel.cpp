@@ -180,7 +180,7 @@ Track buildTrack(int wi, bool empty) {
         const bool rear=wi==W_TRIDENT,heavy=wi==W_ATLAS;
         const Vec3 grab=G.grabP,hold=G.grabR,charge=G.chargeP;
         const Vec3 pull=grab+Vec3(rear?-.055f:-.018f,heavy?-.20f:-.17f,.025f);
-        const Vec3 pouch(-.25f,-.46f,rear?-.10f:-.25f);
+        const Vec3 pouch(-.25f,-.46f,rear?-.38f:heavy?-.35f:-.25f);
         // Present the receiver and the underside to the eye. Rotating toward
         // the shoulder made the nearby butt pad hide the entire loading hand.
         const float roll=rear?-.42f:heavy?-.30f:-.24f;
@@ -217,8 +217,10 @@ Track buildTrack(int wi, bool empty) {
         add(M(RP_MAG_IN,.60f).h(chamber+Vec3(0,.04f,.055f)).hr(-.72f,0,0));
         add(M(RP_MAG_IN,.90f).h(chamber).hr(-.72f,0,0));
         add(M(RP_MAG_IN,1).h(chamber).hr(-.72f,0,0));
-        add(M(RP_CHARGE,.18f).h(openGrip));
-        add(K(RP_CHARGE,.88f).gr(.04f,.12f,-.06f).h(G.gripL).b(0,0));
+        // Allow the loading hand to travel back under the barrels before
+        // snapping the action shut; a55ms reach looked like a wrist teleport.
+        add(M(RP_CHARGE,.48f).h(openGrip));
+        add(K(RP_CHARGE,.95f).gr(.04f,.12f,-.06f).h(G.gripL).b(0,0));
         add(K(RP_CHARGE,1));add(K(RP_RETURN,1));
     } else if(wi==W_MARSHAL) {
         const Vec3 cylinder(-.069f,-.028f,-.245f),release(-.032f,.015f,-.235f);
@@ -300,12 +302,12 @@ Track buildTrack(int wi, bool empty) {
         auto rock=[&](float angle,Vec3 offset=Vec3()){return lip+Mat4::rotationX(angle).transformDir(grab-lip)+offset;};
         // Present the receiver, release the rear catch, then hinge the curved
         // magazine off its front lug. The same contact drives hand and mesh.
-        // Pivot around the firing grip to expose the right receiver flank.
-        // The long original stock stays beside the camera instead of pointing
-        // into it and hiding both the magazine catch and charging handle.
-        auto A=[&](int phase,float u){return K(phase,u).g(-.42f,-.065f,-.065f).gr(.025f,-1.20f,.14f);};
+        // Keep the stock beside the firing shoulder and present the magazine
+        // with a small inward turn. One coherent pose leaves both elbows below
+        // their own shoulders instead of crossing the firing arm over the body.
+        auto A=[&](int phase,float u){return K(phase,u).g(.02f,-.085f,.025f).gr(.04f,.40f,.20f);};
         add(K(RP_MAG_OUT,0));
-        add(K(RP_MAG_OUT,.30f).g(-.17f,-.026f,-.024f).gr(.01f,-.50f,.06f)
+        add(K(RP_MAG_OUT,.30f).g(.008f,-.034f,.010f).gr(.016f,.16f,.08f)
             .h(lerp(G.gripL,grab,.55f)+Vec3(-.025f,-.025f,.015f)).hr(-.85f,0,0));
         add(A(RP_MAG_OUT,GRAB_U).h(grab).hr(hold));
         add(A(RP_MAG_OUT,.80f).h(rock(.30f)).hr(hold+Vec3(.30f,0,0)));
@@ -323,10 +325,10 @@ Track buildTrack(int wi, bool empty) {
             add(A(RP_CHARGE,.46f).h(G.chargeP).hr(-.12f,0,-.40f));
             add(A(RP_CHARGE,.66f).h(G.chargeP+Vec3(0,0,G.slideTravel)).hr(-.12f,0,-.40f).b(1,0));
             add(A(RP_CHARGE,.80f).h(G.chargeP+Vec3(.025f,0,0)).hr(-.12f,0,-.40f).b(0,0));
-            add(K(RP_CHARGE,1).g(-.31f,-.045f,-.045f).gr(.02f,-.87f,.09f)
+            add(K(RP_CHARGE,1).g(.014f,-.060f,.018f).gr(.028f,.28f,.14f)
                 .h(G.gripL+Vec3(.055f,-.055f,.08f)).hr(-.10f,0,-.15f));
         }
-        add(K(RP_RETURN,.55f).g(-.13f,-.02f,-.02f).gr(.01f,-.37f,.04f)
+        add(K(RP_RETURN,.55f).g(.006f,-.025f,.008f).gr(.012f,.12f,.06f)
             .h(G.gripL+Vec3(-.015f,-.015f,.035f)).hr(-.05f,0,0));
         add(K(RP_RETURN,1));
     } else if (wi == W_THOMPSON || wi == W_MP40 || wi == 7 || wi == 8 || wi == W_SPECTRE || wi == W_THUNDER || wi == W_SANDSTORM) {
@@ -634,7 +636,14 @@ int magMode(int wi, const WeaponState& w) {
             if (u < p.dropAt) return MM_HAND;
             return u < p.grabAt ? MM_HIDDEN : MM_HAND;
         }
-        case RP_MAG_IN: return MM_HAND;
+        case RP_MAG_IN:
+            // The belt box is seated before the support hand leaves it for
+            // the cover. Keep the box in the receiver during that reach.
+            if(wi==W_BASTION) {
+                float u=(r.t-reloadPhaseStart(r,RP_MAG_IN))/std::max(r.dur[RP_MAG_IN],1e-4f);
+                if(u>=.88f)return MM_SEATED;
+            }
+            return MM_HAND;
         default: return seated;
     }
 }
@@ -746,7 +755,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     out.magazine=out.gun*(mode==MM_HAND?handMat({p.v[HPX],p.v[HPY],p.v[HPZ]},{p.v[HRX],p.v[HRY],p.v[HRZ]})*link:seat);
     float slide=p.v[B0]*(wi==W_KESTREL?.055f:wi==W_TRIDENT?.065f:wi==W_ATLAS?.075f:g.slideTravel>0?g.slideTravel:.066f);
     out.action=out.gun*Mat4::translation({0,0,slide});
-    out.cover=out.gun*Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(-p.v[B1]*1.25f);
+    out.cover=out.gun*Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(p.v[B1]*1.25f);
     if(wi==5)out.action=out.gun*Mat4::translation({0,0,-.62f+p.v[B0]*.14f});
     if(wi==6)out.action=out.gun*Mat4::translation({0,.004f,-.52f})*Mat4::rotationX(-p.v[B1]*.55f);
     if(wi==3)out.action=out.gun*Mat4::translation({0,.022f,-.50f+p.v[B0]*.10f})*Mat4::rotationZ(p.v[B1]*1.25f);
@@ -1077,6 +1086,13 @@ void Game::updateViewmodel(float dtIn) {
         const VmPresetDef& pr = vmPresetDef(g_set.vmPreset);
         tune.hip += Vec3(pr.dx + g_set.vmOffX, pr.dy + g_set.vmOffY, pr.dz + g_set.vmOffZ);
         tune.scale *= pr.scale;
+        // Larger framing presets must not push the RPG's front hand outside
+        // the arm span while its long rear exhaust stays ahead of the camera.
+        if(wi==W_RPG)tune.scale=std::min(tune.scale,.55f);
+        // These sights retain their authored eye relief. Cap the larger
+        // preset at the scale supported by their real rearward grip sockets.
+        if(wi==2)tune.scale=std::min(tune.scale,1.f);
+        if(wi==W_THOMPSON)tune.scale=std::min(tune.scale,.71f);
         if(classic) {
             // Recompute after every framing scale. Actual rear notch and front
             // post share the imported sight axis; RMB has no full-screen mask.
@@ -1102,6 +1118,23 @@ void Game::updateViewmodel(float dtIn) {
         // scale the hip x with the aspect (16:9 = 1) and keep the gun at the same place across 4:3, 16:10 and 21:9
         float asp = height > 0 ? (float)width / (float)height : 16.0f / 9.0f;
         tune.hip.x *= clampf(asp / (16.0f / 9.0f), 0.6f, 1.6f);
+    }
+
+    if((def.kind==0||def.kind==2)&&wi!=2&&!isWorldWarWeapon(wi)) {
+        // Solve eye relief along the sight axis. This leaves the front/rear
+        // alignment and both grip contacts intact while accommodating the
+        // real arm span instead of stretching a shoulder during full ADS.
+        const Mat4 root=Mat4::translation(tune.ads)*Mat4::scaling(Vec3(tune.scale));
+        const Mat4 grips[]={handFrame(0,rightSock(wi).s,rightSock(wi).H,tune.scale),
+            handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale)};
+        float pull=0;constexpr float reach=VIEW_ARM_REACH-.012f;
+        for(int side=0;side<2;++side) {
+            const Vec3 wrist=(root*grips[side]).transformPoint({}),shoulder=viewArmShoulder(side);
+            const Vec3 d=wrist-shoulder;
+            const float forward=std::sqrt(std::max(.01f,reach*reach-d.x*d.x-d.y*d.y));
+            pull=std::max(pull,shoulder.z-forward-wrist.z);
+        }
+        tune.ads.z+=pull;
     }
 
     if (!vm.lastInit) {
@@ -1272,13 +1305,17 @@ void Game::updateViewmodel(float dtIn) {
         for(int c=0;c<NP;c++)P.v[c]=lerpf(P.v[c],handling.trackReturn[c],back);
     }
     for(int c=0;c<NP;c++)handling.track[c]=P.v[c];
-    {   // the weapon rises / pushes out while reloading so the magwell and the sweeping support hand stay inside the window
+    {   // Present the magwell near the chest, with room for the support elbow.
         float k = sm01(vm.reloadBlend);
         bool compact = (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 || wi==W_MARSHAL);
         const bool periodClip=wi==W_GARAND||wi==W_KAR98;
-        pos.x -= 0.03f * k; pos.y += (periodClip?.04f:compact ? 0.05f : 0.10f) * k;
+        pos.x -= 0.03f * k; pos.y += (periodClip?.04f:compact ? .035f : .055f) * k;
+        // The short double-barrel sits high when ready, but its open breech
+        // belongs at chest height while inserting shells. Keep that lift out
+        // of the reload carry so the support elbow and wrist can stay relaxed.
+        if(wi==W_COACH)pos.y-=.20f*k;
         // Bring the clip receiver within arm reach instead of exposing the shoulder cap.
-        pos.z += (periodClip?.20f:compact?-.06f:-.12f)*k;
+        pos.z += (periodClip?.16f:compact?-.02f:.015f)*k;
         rotX += 0.06f * k;
     }
     pos.x += P.v[GPX]; pos.y += P.v[GPY]; pos.z += P.v[GPZ];
@@ -1457,7 +1494,7 @@ void Game::updateViewmodel(float dtIn) {
             const float flank=std::tanh(turn*1.8f);
             rotY+=k*(.14f+.55f*flank);rotX+=.10f*k;rotZ+=k*(.21f+.14f*flank);
             const Mat4 after=Mat4::rotationX(rotX)*Mat4::rotationY(rotY)*Mat4::rotationZ(rotZ);
-            pos+=before.transformDir(pivot)-after.transformDir(pivot)+Vec3(-.03f,.065f,.015f)*k;
+            pos+=before.transformDir(pivot)-after.transformDir(pivot)+Vec3(-.03f,.155f,.015f)*k;
         } else if(classic) {
             const float flank=std::tanh(turn*1.8f);
             pos.x-=.045f*k;pos.y+=.018f*k;pos.z+=.025f*k;
@@ -1500,30 +1537,13 @@ void Game::updateViewmodel(float dtIn) {
     vm.model = Mat4::translation(pos) * Mat4::rotationX(rotX) * Mat4::rotationY(rotY) * Mat4::rotationZ(rotZ) *
                Mat4::scaling(Vec3(tune.scale, tune.scale, tune.scale));
 
-    if(classic&&wi==8) {
-        // Roll and lift the receiver around the firing wrist during the
-        // magazine exchange. The old broadside presentation bent that wrist
-        // almost90 degrees even at the best possible fixed-length elbow.
-        // Turning the complete assembly retains every grip and moving-part
-        // contact, including the trigger pad, while allowing a natural cuff.
-        // The authored track also fades this arc on return or cancellation.
-        const float present=clampf(-P.v[GRY]/1.20f,0,1);
-        const Vec3 pivot=(vm.model*handFrame(0,rightSock(wi).s,rightSock(wi).H,tune.scale)).transformPoint({});
-        vm.model=Mat4::translation(pivot)*rotAxisAngle({.46f,.84f,.27f},.70f*present)*Mat4::translation(-pivot)*vm.model;
-    }
-
     // Fit the pair of contact targets, not a stretched sleeve. Sight alignment
     // is untouched in full ADS; its authored contacts already fit human reach.
     // An intentionally holstered gun must be allowed below the viewport. Ease
     // reach fitting back in as the incoming weapon reaches its ready position.
     const float reachFit=(1-smoothstepf(.92f,1.f,adsE))*(1-sm01(w.switchTimer/.30f));
-    {
-        Mat4 right=handFrame(0,rightSock(wi).s,rightSock(wi).H,tune.scale);
-        Vec3 support=P.v[HPX]==geo.gripL.x&&P.v[HPY]==geo.gripL.y&&P.v[HPZ]==geo.gripL.z?
-            handlingSupportPoint(wi,foregrip):Vec3(P.v[HPX],P.v[HPY],P.v[HPZ]);
-        Mat4 left=handFrame(1,handlingSupportSocket(wi,foregrip),support,tune.scale);
-        vm.model=handlingFitRoot(vm.model,right,left,reachFit);
-    }
+    // Apply it once below, after moving-part contacts and released hand paths
+    // have been resolved. Legacy track waypoints are not additional wrists.
 
     // ---- extras: slide / bolt
     vm.slideBack = 0; vm.boltBack = 0; vm.boltRot = 0;
@@ -1625,9 +1645,11 @@ void Game::updateViewmodel(float dtIn) {
         Vec3 ringR = rs.H; float boltEase = 0.0f;
         if(wi==W_FRONTIER) {
             // The firing fingers remain inside the loop while the left hand
-            // carries the rifle. The glove follows the exact lever hinge.
+            // carries the rifle. Fingers ride the full lever arc while the
+            // palm rolls inside the loop instead of bending sideways by60deg.
             const Mat4 lever=handlingActionTransform(wi,0,0,vm.boltRot,0);
             ringR=lever.transformPoint(rs.H);rsk.a=lever.transformDir(rs.s.a);rsk.n0=lever.transformDir(rs.s.n0);
+            rsk.tilt+=.75f*clampf(vm.boltRot,0.f,1.f);
             vm.handling.bolt=0;
         } else if (wi == 3 || wi==W_KAR98) {
             bool eng = vm.boltRot > 0.02f || vm.boltBack > 0.02f;
@@ -1643,6 +1665,9 @@ void Game::updateViewmodel(float dtIn) {
                 // beside the cheek stock instead of crossing through it.
                 const Vec3 palmHint=wi==3?Vec3(.2f,.9f,.55f):Vec3(.2f,.9f,-.1f);
                 rsk.n0 = normalize(lerp(rs.s.n0, normalize(palmHint), boltEase));
+                // Let the palm enter the knob diagonally while the firing
+                // fingers remain on the measured moving bolt contact.
+                rsk.tilt+=.25f*boltEase;
             }
         } else vm.handling.bolt = 0.0f;
         R.glove = vm.model * handFrame(0,rsk,ringR,tune.scale);
@@ -1672,7 +1697,7 @@ void Game::updateViewmodel(float dtIn) {
             }
             if(handling.trackReturnAge>0) {
                 float back=sm01(1-handling.trackReturnAge/.20f);
-                L.glove=handlingRigidBlend(handling.returnFrom,held,back);L.contact=WHC_FREE;
+                L.glove=handlingRigidBlend(vm.model*handling.returnFrom,held,back);L.contact=WHC_FREE;
                 L.pose=handLerp(handling.returnPose,foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,back);
             }
         }
@@ -1751,11 +1776,6 @@ void Game::updateViewmodel(float dtIn) {
         if (mode == MM_SEATED) { vm.magM = vm.model * seatG; vm.drawMag = true; }
         else if (mode == MM_HAND) { vm.magM = vm.model * handMat(hp, hrot) * L; vm.drawMag = true; }
         vm.drawRounds = vm.drawMag && geo.roundsMag;
-        if (vm.drawMag) {
-            Vec3 np = Vec3(vm.magM.m[12], vm.magM.m[13], vm.magM.m[14]);
-            vm.magVelV = dt > 1e-4f ? (np - vm.magPosV) * (1.0f / dt) : Vec3(0, 0, 0);
-            vm.magPosV = np;
-        }
     }
 
     // Transfer ownership at the existing magazine event. A held prop and its
@@ -1765,6 +1785,14 @@ void Game::updateViewmodel(float dtIn) {
         Mat4 seat=Mat4::translation(geo.seat)*Mat4::rotationX(geo.seatTilt);
         Mat4 link=geo.roundsMag?Mat4():rigidInv(handMat(geo.grabP,geo.grabR))*seat;
         Mat4 carried=vm.model*handMat({P.v[HPX],P.v[HPY],P.v[HPZ]},{P.v[HRX],P.v[HRY],P.v[HRZ]})*link;
+        auto coverGrip=[&](float open) {
+            const Mat4 cover=Mat4::translation({0,.062f,-.47f})*Mat4::rotationX(open*1.25f);
+            // Hold the real left edge. The fingers roll around that edge as
+            // the lid opens, rather than locking the palm to its full angle.
+            HandSock socket={{1,0,0},{0,-1,0},.10f-.85f*open,.40f,1,HP_PINCH};
+            socket.radius=.010f;
+            return vm.model*cover*handFrame(1,socket,{-.045f,.023f,-.09f},tune.scale);
+        };
         // Retain the grasp frame while the old magazine is released and the
         // new one is taken. Visibility changes must not teleport the wrist.
         if(w.rl.phase==RP_MAG_SWAP&&mode!=MM_HAND) {
@@ -1777,46 +1805,121 @@ void Game::updateViewmodel(float dtIn) {
                 float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_IN))/std::max(.001f,w.rl.dur[RP_MAG_IN]);
                 left.pose=handLerp(left.pose,handPreset(HP_OPEN),sm01((u-.88f)/.12f));
             }
+        } else if(wi==5&&w.rl.phase==RP_MAG_OUT) {
+            // Finish the approach in the same shell-pinching frame used by
+            // the first loading cycle; switching frames at the port jumped
+            // the wrist seven centimetres despite a continuous gun track.
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_OUT))/std::max(.001f,w.rl.dur[RP_MAG_OUT]);
+            const Mat4 port=handlingMagazineHand(wi,vm.model*handMat({.01f,-.10f,-.42f},{-1.2f,0,0}),tune.scale);
+            const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
+            left.glove=handlingRigidBlend(held,port,sm01(u));
+            left.pose=handLerp(foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,handPreset(HP_OPEN),sm01(u));
+            left.contact=WHC_FREE;
+        } else if(wi==W_KAR98&&w.rl.phase==RP_MAG_OUT) {
+            // Roll the supporting palm around its fixed stock contact while
+            // the right hand opens the bolt. A transverse palm here forced
+            // the wrist sideways as the receiver was raised.
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_OUT))/std::max(.001f,w.rl.dur[RP_MAG_OUT]);
+            auto socket=handlingSupportSocket(wi,foregrip);socket.tilt+=.35f*sm01(u/.45f);
+            left.glove=vm.model*handFrame(1,socket,handlingSupportPoint(wi,foregrip),tune.scale);
+            left.pose=foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose;left.contact=WHC_WEAPON;
+        } else if(wi==W_BASTION&&w.rl.phase==RP_MAG_IN) {
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_IN))/std::max(.001f,w.rl.dur[RP_MAG_IN]);
+            const float reach=sm01((u-.88f)/.12f);
+            const Mat4 magazineGrip=handlingMagazineHand(wi,vm.model*seat,tune.scale);
+            left.glove=handlingRigidBlend(magazineGrip,coverGrip(vm.boltRot),reach);
+            left.pose=handLerp(weaponHandling(wi).magazinePose,handPreset(HP_PINCH),reach);
+            left.contact=reach>.999f?WHC_WEAPON:WHC_FREE;
+        } else if(wi==W_BASTION&&w.rl.phase==RP_MAG_OUT) {
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_OUT))/std::max(.001f,w.rl.dur[RP_MAG_OUT]);
+            const Mat4 lid=coverGrip(vm.boltRot);
+            if(u<.22f) {
+                const float reach=sm01(u/.22f);
+                const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
+                left.glove=handlingRigidBlend(held,lid,reach);
+                left.pose=handLerp(foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,handPreset(HP_PINCH),reach);
+                left.contact=WHC_FREE;
+            } else {
+                const float release=sm01((u-.42f)/(GRAB_U-.42f));
+                left.glove=handlingRigidBlend(lid,handlingMagazineHand(wi,vm.model*seat,tune.scale),release);
+                left.pose=handLerp(handPreset(HP_PINCH),weaponHandling(wi).magazinePose,release);
+                left.contact=release<.001f?WHC_WEAPON:WHC_FREE;
+            }
         } else if(w.rl.phase==RP_MAG_OUT&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_OUT))/std::max(.001f,w.rl.dur[RP_MAG_OUT]);
-            left.glove=handlingRigidBlend(left.glove,handlingMagazineHand(wi,vm.model*seat,tune.scale),sm01((u-.26f)/(GRAB_U-.26f)));
-        } else if(w.rl.phase==RP_CHARGE&&wi==6) {
+            const float contact=sm01(u/GRAB_U);
+            const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
+            left.glove=handlingRigidBlend(held,handlingMagazineHand(wi,vm.model*seat,tune.scale),contact);
+            left.pose=handLerp(foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,weaponHandling(wi).magazinePose,contact);
+            left.contact=WHC_FREE;
+        } else if(wi==5&&(w.rl.phase==RP_CHARGE||(w.rl.phase==RP_RETURN&&w.rl.dur[RP_CHARGE]<=0))) {
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,w.rl.phase))/std::max(.001f,w.rl.dur[w.rl.phase]);
+            const float back=sm01(u/(w.rl.phase==RP_CHARGE?.35f:1.f));
+            const Mat4 port=handlingMagazineHand(wi,vm.model*handMat({.01f,-.10f,-.42f},{-1.2f,0,0}),tune.scale);
+            const Vec3 grip=handlingSupportPoint(wi,foregrip)+Vec3(0,0,vm.pumpBack*.14f);
+            const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),grip,tune.scale);
+            left.glove=handlingRigidBlend(port,held,back);
+            left.pose=handLerp(handPreset(HP_OPEN),foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,back);
+            left.contact=back>.999f?WHC_WEAPON:WHC_FREE;
+        } else if(w.rl.phase==RP_CHARGE&&(wi==6||wi==W_RPG||wi==W_KAR98)) {
             // Release the loaded round before reaching for the closing
             // barrel. Switching straight to the old free-hand frame twisted
             // the wrist at the charge boundary even with a stable elbow.
             const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_CHARGE))/std::max(.001f,w.rl.dur[RP_CHARGE]);
-            const Mat4 loaded=handlingMagazineHand(wi,vm.model*handMat(geo.grabP,geo.grabR),tune.scale);
-            left.glove=handlingRigidBlend(loaded,left.glove,sm01(u/.45f));
+            ReloadState seatedState=w.rl;seatedState.t=reloadPhaseStart(w.rl,RP_CHARGE);
+            const Pose seatedPose=evalTrack(trackFor(wi,w.rl.empty),seatedState,wi);
+            const Mat4 loaded=handlingMagazineHand(wi,vm.model*handMat({seatedPose.v[HPX],seatedPose.v[HPY],seatedPose.v[HPZ]},{seatedPose.v[HRX],seatedPose.v[HRY],seatedPose.v[HRZ]}),tune.scale);
+            if(wi==W_KAR98) {
+                auto socket=handlingSupportSocket(wi,foregrip);socket.tilt+=.35f*(1-sm01(u/.85f));
+                const Mat4 held=vm.model*handFrame(1,socket,handlingSupportPoint(wi,foregrip),tune.scale);
+                left.glove=handlingRigidBlend(loaded,held,sm01(u/.35f));
+                left.pose=handLerp(handPreset(HP_OPEN),foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,sm01(u/.35f));
+                left.contact=u>=.35f?WHC_WEAPON:WHC_FREE;
+            } else left.glove=handlingRigidBlend(loaded,left.glove,sm01(u/.45f));
         } else if(w.rl.phase==RP_CHARGE&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_CHARGE))/std::max(.001f,w.rl.dur[RP_CHARGE]);
             const auto action=handlingChargeGrip(wi,vm.slideBack);
             const Mat4 magazineGrip=handlingMagazineHand(wi,vm.model*seat,tune.scale);
-            if(action.on&&(wi==0||wi==9)) {
+            if(action.on) {
                 // Leave the seated magazine directly for the receiver catch.
-                // Blending through the legacy free-hand rack waypoint first
-                // pulled the wrist outside reach midway through the Deagle
-                // tap and jerked its whole receiver by almost3cm per frame.
-                const float contact=sm01(u/action.grasp);
+                // A second free-wrist rack waypoint adds sideways wrist bend
+                // between two otherwise reachable, physically fixed contacts.
+                const float contact=sm01((u-(wi==W_BASTION?.20f:0.f))/(action.grasp-(wi==W_BASTION?.20f:0.f)));
                 const Mat4 grip=vm.model*handFrame(1,action.socket,action.point,tune.scale);
-                left.glove=handlingRigidBlend(magazineGrip,grip,contact);
-                left.pose=handLerp(weaponHandling(wi).magazinePose,action.fingers,contact);
+                left.glove=handlingRigidBlend(wi==W_BASTION?coverGrip(vm.boltRot):magazineGrip,grip,contact);
+                left.pose=handLerp(wi==W_BASTION?handPreset(HP_PINCH):weaponHandling(wi).magazinePose,action.fingers,contact);
                 if(contact>.999f)left.contact=WHC_ACTION;
+                else if(wi==W_BASTION&&u<=.20f)left.contact=WHC_WEAPON;
             } else {
                 left.glove=handlingRigidBlend(magazineGrip,left.glove,sm01(u/.34f));
-            }
-            if(action.on&&wi!=0&&wi!=9) {
-                const float contact=sm01((u-action.approach)/(action.grasp-action.approach))*(1-sm01((u-action.release)/(action.away-action.release)));
-                Mat4 grip=vm.model*handFrame(1,action.socket,action.point,tune.scale);
-                left.glove=handlingRigidBlend(left.glove,grip,contact);
-                left.pose=handLerp(left.pose,action.fingers,contact);
-                if(contact>.999f)left.contact=WHC_ACTION;
             }
         } else if(w.rl.phase==RP_RETURN&&w.rl.dur[RP_CHARGE]<=0&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_RETURN))/std::max(.001f,w.rl.dur[RP_RETURN]);
             Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
             left.glove=handlingRigidBlend(handlingMagazineHand(wi,vm.model*seat,tune.scale),held,sm01(u));
         }
-        if((wi==0||wi==9||(wi==8&&classic))&&w.rl.dur[RP_CHARGE]>0) {
+        if(wi==W_GARAND&&w.rl.phase==RP_MAG_SWAP) {
+            // Release the open action before grasping a clip. The free palm
+            // and clip grip have different bases even at the same track point.
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_SWAP))/std::max(.001f,w.rl.dur[RP_MAG_SWAP]);
+            ReloadState releasedState=w.rl;releasedState.t=reloadPhaseStart(w.rl,RP_MAG_SWAP);
+            const Pose releasePose=evalTrack(trackFor(wi,w.rl.empty),releasedState,wi);
+            const Mat4 rotation=handMat({},{releasePose.v[HRX],releasePose.v[HRY],releasePose.v[HRZ]})*rigidInv(handMat({},geo.restR));
+            const Mat4 released=vm.model*Mat4::translation({releasePose.v[HPX],releasePose.v[HPY],releasePose.v[HPZ]})*rotation*handFrame(1,leftSock(wi),{},tune.scale);
+            const float blend=sm01(u/.18f);
+            left.glove=handlingRigidBlend(released,left.glove,blend);
+            if(blend<.999f)left.contact=WHC_FREE;
+        }
+        if(wi==W_KAR98&&w.rl.phase==RP_MAG_SWAP) {
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_SWAP))/std::max(.001f,w.rl.dur[RP_MAG_SWAP]);
+            const float release=sm01(u/.18f);
+            auto socket=handlingSupportSocket(wi,foregrip);socket.tilt+=.35f;
+            const Mat4 supported=vm.model*handFrame(1,socket,handlingSupportPoint(wi,foregrip),tune.scale);
+            left.glove=handlingRigidBlend(supported,left.glove,release);
+            left.pose=handLerp(foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,left.pose,release);
+            if(release<.999f)left.contact=WHC_FREE;
+        }
+        if(handlingChargeGrip(wi,vm.slideBack).on&&!geo.roundsMag&&w.rl.dur[RP_CHARGE]>0) {
             const auto action=handlingChargeGrip(wi,vm.slideBack);
             const float released=reloadPhaseStart(w.rl,RP_CHARGE)+action.release*w.rl.dur[RP_CHARGE];
             if(w.rl.t>=released) {
@@ -1826,11 +1929,16 @@ void Game::updateViewmodel(float dtIn) {
                 // Use the remaining charge+return time, preserving both the
                 // release moment and the existing ready/ammunition deadline.
                 const float back=sm01((w.rl.t-released)/std::max(.001f,w.rl.total-released));
-                const Mat4 catchGrip=vm.model*handFrame(1,action.socket,action.point,tune.scale);
+                ReloadState releaseState=w.rl;releaseState.t=released;
+                const Pose releasePose=evalTrack(trackFor(wi,w.rl.empty),releaseState,wi);
+                const float travel=isSignatureWeapon(wi)||wi==W_THOMPSON||wi==W_MP40?.075f:
+                    wi==W_KESTREL?.055f:wi==W_TRIDENT?.065f:wi==W_ATLAS?.075f:geo.slideTravel;
+                const auto releaseAction=handlingChargeGrip(wi,releasePose.v[B0]*travel);
+                const Mat4 catchGrip=vm.model*handFrame(1,releaseAction.socket,releaseAction.point,tune.scale);
                 const Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
                 left.glove=handlingRigidBlend(catchGrip,held,back);
-                left.pose=handLerp(action.fingers,weaponHandling(wi).supportPose,back);
-                left.contact=back<.001f?WHC_ACTION:WHC_FREE;
+                left.pose=handLerp(action.fingers,foregrip?handPreset(HP_VGRIP):weaponHandling(wi).supportPose,back);
+                left.contact=w.rl.t<=released+1e-5f?WHC_ACTION:WHC_FREE;
             }
         }
     }
@@ -1850,19 +1958,24 @@ void Game::updateViewmodel(float dtIn) {
         left.glove=handlingRigidBlend(left.glove,task,blend);left.pose=handLerp(left.pose,handPreset(HP_OPEN),blend);
         if(blend>.5f)left.contact=WHC_DEVICE;
     }
-    // Loose rounds and a revolver loader can turn in the carrying hand while
-    // travelling from the pouch. Keep that free carry aligned with the moving
+    // A released magazine or loose ammunition can turn in the carrying hand
+    // while travelling from the pouch. Keep that free carry aligned with the moving
     // forearm, then square the prop to its fixed insertion frame on approach.
     // Rotate hand and ammunition together so their contact is never broken.
-    if(w.reloading&&(wi==6||wi==W_RPG||wi==W_MARSHAL)&&w.rl.phase==RP_MAG_SWAP) {
+    if(w.reloading&&geo.hasMag&&w.rl.phase==RP_MAG_SWAP) {
         auto& left=handling.hands[1];
         const auto arm=advanceViewArm(1,left.glove,handling.armsInit?&handling.arms[1]:nullptr,dt);
         const Vec3 from=normalize(left.glove.transformDir({0,1,0})),to=normalize(arm.wrist-arm.elbow);
         const float angle=std::acos(clampf(dot(from,to),-1,1));Vec3 axis=cross(from,to);
         const float begin=reloadPhaseStart(w.rl,RP_MAG_SWAP),end=begin+w.rl.dur[RP_MAG_SWAP];
-        const float weight=1-sm01((w.rl.t-(end-.12f))/.12f);
-        if(angle>.96f&&length2(axis)>.000001f) {
-            axis=normalize(axis);const float turn=(angle-.96f)*weight;
+        const float seconds=std::max(.001f,end-begin),u=(w.rl.t-begin)/seconds;
+        // Short pistol exchanges still need time to roll a loaded magazine.
+        // Fraction-only ramps compressed this wrist turn into a few frames.
+        const float approach=clampf(.11f/seconds,.14f,.40f);
+        const float withdraw=clampf(.11f/seconds,.20f,.40f);
+        const float weight=sm01(u/approach)*(1-sm01((u-(1-withdraw))/withdraw));
+        if(angle>.62f&&length2(axis)>.000001f) {
+            axis=normalize(axis);const float turn=(angle-.62f)*weight;
             auto rotate=[&](const Vec3& p){return p*std::cos(turn)+cross(axis,p)*std::sin(turn)+axis*dot(axis,p)*(1-std::cos(turn));};
             Mat4 rotation;for(int col=0;col<3;++col){const Vec3 p=rotate(col==0?Vec3(1,0,0):col==1?Vec3(0,1,0):Vec3(0,0,1));rotation.m[col*4]=p.x;rotation.m[col*4+1]=p.y;rotation.m[col*4+2]=p.z;}
             const Vec3 wrist=left.glove.transformPoint({});const Mat4 fit=Mat4::translation(wrist)*rotation*Mat4::translation(-wrist);
@@ -1894,7 +2007,14 @@ void Game::updateViewmodel(float dtIn) {
       for(int i=0;i<2;i++)if(draw[i]->on) {last[i]=handling.fingersInit?handLerp(last[i],draw[i]->pose,blend):draw[i]->pose;draw[i]->pose=last[i];}
       handling.fingersInit=true;
     }
-    if(w.reloading){handling.returnFrom=handling.hands[1].glove;handling.returnPose=handling.hands[1].pose;}
+    if(w.reloading) {
+        // Store the release relative to its gun, before the next frame's
+        // shared reach solve. Reusing a fitted view-space wrist beside an
+        // unfitted gun applied the reach correction twice on cancellation.
+        const Mat4 rigidGun=vm.model*Mat4::scaling(Vec3(1.f/tune.scale));
+        handling.returnFrom=Mat4::scaling(Vec3(1.f/tune.scale))*rigidInv(rigidGun)*handling.hands[1].glove;
+        handling.returnPose=handling.hands[1].pose;
+    }
     handling.wasReloading=w.reloading;
 
     if(wallPull>0) {
@@ -1906,6 +2026,11 @@ void Game::updateViewmodel(float dtIn) {
         for(auto& hand:handling.hands)hand.glove=avoid*hand.glove;
     }
 
+    if(vm.drawMag) {
+        const Vec3 position=vm.magM.transformPoint({});
+        vm.magVelV=dt>1e-4f?(position-vm.magPosV)/dt:Vec3();
+        vm.magPosV=position;
+    }
     vm.muzzleV = vm.model.transformPoint(armoryMuzzle(appearance));
     vm.ejectV = vm.model.transformPoint(geo.eject);
     {
@@ -2165,7 +2290,7 @@ void Game::drawViewmodel(const Mat4& proj) {
     } else if (isSignatureWeapon(wi)) {
         vmShader.set1f("uMetal",pistolSlideMetal);
         drawPart(vmExtra[wi],model*Mat4::translation(Vec3(0,0,vm.slideBack)),pistolSlideTex,pistolSlideRough,pistolSlideN);
-        if(wi==W_BASTION) drawPart(vmBastionCover,model*Mat4::translation(Vec3(0,.062f,-.47f))*Mat4::rotationX(-vm.boltRot*1.25f),pistolSlideTex,.50f,pistolSlideN);
+        if(wi==W_BASTION) drawPart(vmBastionCover,model*Mat4::translation(Vec3(0,.062f,-.47f))*Mat4::rotationX(vm.boltRot*1.25f),pistolSlideTex,.50f,pistolSlideN);
     } else if (wi == 0) {
         vmShader.set1f("uMetal", pistolSlideMetal);
         drawPart(vmExtra[0], model * Mat4::translation(Vec3(0, 0, vm.slideBack)), pistolSlideTex, pistolSlideRough, pistolSlideN);
