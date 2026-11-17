@@ -343,8 +343,10 @@ in vec2 vUV;
 in vec3 vColor;
 uniform sampler2D uTex;
 uniform sampler2D uNormalMap;
+uniform sampler2D uRoughMap;
 uniform int uUseTex;
 uniform int uUseNormal;
+uniform int uUseRough;    // 0 retains scalar weapon materials; 1 uses operator textile/leather roughness
 uniform float uRough;
 uniform float uMetal;     // 0 = no fake environment reflection (default); >0 = metal parts reflect a sky/ground gradient
 uniform vec3 uBaseColor;
@@ -356,9 +358,26 @@ uniform int uTonemap;
 uniform int uGlass;
 out vec4 frag;
 
+// Operator materials use four padded atlas quadrants. Repeat the actual source
+// microdetail inside its own island, at clothing scale, without crossing into
+// neighboring materials. Explicit derivatives prevent fract() seams from
+// selecting a coarse mip. Other weapon materials retain their existing UVs.
+vec4 sampleViewSurface(sampler2D map, vec2 uv){
+    if(uUseRough == 0) return texture(map, uv);
+    vec2 tile = floor(clamp(uv, vec2(0.0), vec2(0.999999)) * 2.0);
+    float repeatCount = tile.y > 0.5 && tile.x < 0.5 ? 8.0 : 3.0;
+    vec2 start = tile * 0.5 + vec2(8.5 / 1024.0);
+    const float span = 495.0 / 1024.0;
+    vec2 tiled = start + fract((uv - start) / span * repeatCount) * span;
+    return textureGrad(map, tiled, dFdx(uv) * repeatCount, dFdy(uv) * repeatCount);
+}
+vec3 viewSurfaceLinear(vec3 encoded){
+    return mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), encoded));
+}
+
 vec3 perturbNormal(vec3 N, vec2 uv){
     if(uUseNormal == 0) return N;
-    vec3 nm = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
+    vec3 nm = sampleViewSurface(uNormalMap, uv).xyz * 2.0 - 1.0;
     nm.xy *= 0.75;
     vec3 dp1 = dFdx(vWorld), dp2 = dFdy(vWorld);
     vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
@@ -383,12 +402,18 @@ void main(){
         return;
     }
     float ao = 1.0;
-    if(uUseNormal == 1) ao = 0.55 + 0.45 * texture(uNormalMap, vUV).a;
+    if(uUseNormal == 1) ao = 0.55 + 0.45 * sampleViewSurface(uNormalMap, vUV).a;
     vec3 N = perturbNormal(normalize(vNormal), vUV);
     vec3 V = normalize(-vWorld);
     vec3 albedo = uBaseColor * vColor;
     float sm = 1.0;                       // specular / metal mask (albedo alpha of the handgun textures, 1 elsewhere)
-    if(uUseTex == 1){ vec4 tx = texture(uTex, vUV); albedo *= tx.rgb; sm = tx.a; }
+    if(uUseTex == 1){
+        vec4 tx = sampleViewSurface(uTex, vUV);
+        // Generated image albedo is encoded sRGB; normal and roughness maps
+        // contain linear data. Decode only these hand materials before light.
+        albedo *= uUseRough == 1 ? viewSurfaceLinear(tx.rgb) : tx.rgb;
+        sm = tx.a;
+    }
     albedo *= mix(1.0, ao, 0.85);
     vec3 L = normalize(vec3(0.35, 0.80, 0.30));
     float ndl = max(dot(N,L), 0.0);
@@ -396,7 +421,7 @@ void main(){
     vec3 grdA = vec3(0.14, 0.12, 0.10);
     vec3 col = albedo * (mix(grdA, skyA, N.y * 0.5 + 0.5) + vec3(1.10,0.94,0.76) * ndl * 1.0) * uLightScale;   // uLightScale: 1 by day, low at night / indoors
     vec3 H = normalize(L + V);
-    float rough = uRough;
+    float rough = uUseRough == 1 ? clamp(sampleViewSurface(uRoughMap, vUV).r, 0.08, 1.0) : uRough;
     float expo = mix(220.0, 10.0, rough);
     col += vec3(1.0,0.92,0.78) * pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
     if(uMetal > 0.0){

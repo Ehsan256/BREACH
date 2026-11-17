@@ -1,10 +1,11 @@
-// Articulated first-person hands (see viewhand.h). The glove is built once per side in a neutral rest pose; every vertex is skinned to one or
-// two of the 16 bones (palm / 3 thumb bones / 3 bones per finger). Each digit is ONE continuous loft (rounded 10-vertex cross-section, tapering to a
-// rounded tip) with extra rings concentrated at the joints, weighted with a smooth 2-bone blend so knuckles bend without candy-wrapper collapse.
-// Each frame the bone matrices come from the curl table (with joint limits) and the vertices are re-skinned on the CPU into a dynamic buffer.
+// Original anatomical tactical hands: each variant is one baked connected skin
+// surface with shared wrist, palm, thumb web and finger topology. The common
+// 16-bone rig preserves every weapon contact while bounded two-bone weights
+// smoothly deform the sculpted knuckles. Materials and cuffs follow operator art.
 #include "viewhand.h"
 #include "models_prims.h"
 #include "gl_loader.h"
+#include "tactical_hands.h"
 
 #include <vector>
 #include <cmath>
@@ -42,16 +43,12 @@ struct SideData {
 SideData g_side[2];
 struct ArmMesh { Mesh mesh; std::vector<Vertex> rest, out; };
 ArmMesh g_arm[2];
-GLuint g_gloveTex = 0;
-GLuint g_gloveNormal = 0;
 Mat4 g_invBind[2][NBONES];
 
 Mat4 Rz(float a) { return Mat4::rotationZ(a); }
 Mat4 Rx(float a) { return Mat4::rotationX(a); }
 Mat4 Ry(float a) { return Mat4::rotationY(a); }
 
-float sstep(float a, float b, float x) { float t = clampf((x - a) / (b - a), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
-float hash1(int x, int y) { unsigned h = (unsigned)x * 374761393u + (unsigned)y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return (float)((h ^ (h >> 16)) & 1023) / 1023.0f; }
 
 // rigid (rotation + translation) inverse
 Mat4 rigidInv(const Mat4& a) {
@@ -105,29 +102,6 @@ void computeBones(int side, const HandPose& p, Mat4* B) {
     }
 }
 
-// Original stitched nylon / suede atlas. The normal map is derived from the
-// same height function, so seams and weave respond to the actual viewmodel light.
-static float gloveHeight(int x,int y,int w,int h) {
-    x=(x+w)%w;y=(y+h)%h;bool palm=x>=w/2;int local=x%(w/2);
-    float u=local/float(w/2),v=y/float(h);
-    float fiber=std::sin(u*PI*160)*std::sin(v*PI*128);
-    float crosshatch=.5f+.5f*std::sin(u*PI*32+std::sin(v*PI*32)*.9f);
-    float pores=hash1(x/2,y/2)*.07f+hash1(x,y)*.025f;
-    int edge=std::min(std::min(local,w/2-local),std::abs(local-w/4));
-    float seam=edge<4?-.12f:edge<8?.04f:0;
-    float stitch=edge>=4&&edge<=7&&y%24<14?.13f:0;
-    return palm?.45f+fiber*.015f+pores:.45f+fiber*.035f+crosshatch*.025f+pores+seam+stitch;
-}
-GLuint makeGloveTex() {
-    const int W=512,H=512;std::vector<unsigned char> px(W*H*4);
-    for(int y=0;y<H;y++)for(int x=0;x<W;x++) {
-        float height=gloveHeight(x,y,W,H),wear=hash1(x/17,y/13)*.025f;
-        float shade=clampf(.80f+(height-.45f)*.8f+wear,.55f,.96f);
-        int at=(y*W+x)*4;px[at]=(unsigned char)(shade*247);px[at+1]=(unsigned char)(shade*246);px[at+2]=(unsigned char)(shade*239);px[at+3]=255;
-    }
-    return createTextureRGBA(W,H,px.data(),true,true);
-}
-
 void buildSide(int side,bool upload=true) {
     SideData& S = g_side[side];
     const float sz = side == 0 ? 1.0f : -1.0f;      // palm side of the mesh
@@ -138,124 +112,7 @@ void buildSide(int side,bool upload=true) {
     computeBones(side, rp, Brest);
     for (int b = 0; b < NBONES; b++) g_invBind[side][b] = rigidInv(Brest[b]);
 
-    const Vec3 knit(.24f,.25f,.23f), palmCol(.17f,.16f,.14f), guard(.28f,.27f,.22f), dark(.075f,.075f,.07f), tab(.27f,.28f,.24f);
-    auto mark = [&](size_t start, int b0, int b1 = 0, float w = 0.0f) {
-        for (size_t i = start; i < mb.vertices.size(); i++) { S.b0.push_back((uint8_t)b0); S.b1.push_back((uint8_t)b1); S.w1.push_back(w); }
-    };
-    auto planarUV = [&](size_t start) {     // palm half of the texture atlas
-        for (size_t i = start; i < mb.vertices.size(); i++) {
-            Vertex& v = mb.vertices[i];
-            v.uv = Vec2(0.5f + 0.5f * (v.pos.x / 0.08f + 0.5f), v.pos.y / 0.06f + (v.pos.z * sz) * 3.0f);
-        }
-    };
-
-    // ---- palm body (bone palm): flat-ish squircle loft; back plate, knuckle ridges, grip panel, thenar, cuff, strap
-    {
-        size_t s0 = mb.vertices.size();
-        std::vector<Ring> R;
-        const float y[5] = {0.000f, 0.020f, 0.050f, 0.076f, 0.100f}, a[5] = {.025f,.031f,.036f,.038f,.0355f}, b[5] = {.0155f,.018f,.019f,.0175f,.014f};
-        for (int i = 0; i < 5; i++) { Ring r; r.c = Vec3(0.002f, y[i], 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = a[i]; r.b = b[i]; r.n = 2.7f; R.push_back(r); }
-        loftRings(mb, R, 20, knit, 0.055f, false, true);
-        for (size_t i = s0; i < mb.vertices.size(); i++) {      // palmar side = leather colour, blended to knit on the flanks
-            Vertex& v = mb.vertices[i];
-            float pz = clampf(v.pos.z * sz / 0.016f, 0.0f, 1.0f);
-            v.color = knit * (1.0f - pz) + palmCol * pz;
-        }
-        planarUV(s0); mark(s0, B_PALM);
-    }
-    {   // back-of-hand protective plate + knuckle ridges (coyote TPR)
-        size_t s0 = mb.vertices.size();
-        // Four separate flexible knuckle protectors follow the corresponding
-        // metacarpals, instead of one broad plastic-looking back plate.
-        for(int d=0;d<4;d++) {
-            s0=mb.vertices.size();
-            pillow(mb,T(DIGITS[d].base.x,.079f,-sz*.018f),Vec3(.0155f,.029f,.0032f),guard,.002f,3.2f,12);
-            planarUV(s0);mark(s0,B_PALM,B_INDEX+d*3,.20f);
-        }
-        for (int d = 0; d < 4; d++) {
-            s0 = mb.vertices.size();
-            ellipsoid(mb, Vec3(DIGITS[d].base.x, DIGITS[d].base.y - 0.002f, -sz * 0.0148f), Vec3(DIGITS[d].rad * .88f, .0065f, .0032f), guard * .85f, 12, 6);
-            mark(s0, B_PALM, B_INDEX + d * 3, 0.45f);
-        }
-    }
-    {   // grip panel on the palm + thenar pad
-        size_t s0 = mb.vertices.size();
-        pillow(mb,T(-.005f,.052f,sz*.0195f),Vec3(.043f,.043f,.0028f),palmCol*.80f,.002f,3.2f,16);
-        planarUV(s0); mark(s0, B_PALM);
-        s0 = mb.vertices.size();
-        ellipsoid(mb,T(.024f,.034f,sz*.012f),Vec3(.017f,.028f,.008f),palmCol*1.06f,16,10);
-        planarUV(s0); mark(s0, B_PALM);
-    }
-    {   // cuff (gauntlet) that overlaps the sleeve end, binding edge, velcro strap + tab
-        size_t s0 = mb.vertices.size();
-        struct CR { float y, a, b, sh; };
-        const CR cr[]={{0,.026f,.019f,1},{-.01f,.030f,.023f,1},{-.033f,.032f,.025f,1},{-.043f,.032f,.025f,.7f},{-.049f,.031f,.024f,.7f}};
-        std::vector<Ring> R;
-        for (const CR& c : cr) { Ring r; r.c = Vec3(0.002f, c.y, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1); r.a = c.a; r.b = c.b; r.n = 2.5f; r.shade = c.sh; R.push_back(r); }
-        loftRings(mb,R,20,knit*.8f,.055f,false,false);
-        planarUV(s0); mark(s0, B_PALM);
-        s0 = mb.vertices.size();
-        std::vector<Ring> Q;
-        for(float yy:{-.017f,-.029f}){Ring r;r.c={.002f,yy,0};r.u={1,0,0};r.v={0,0,1};r.a=.0325f;r.b=.0255f;r.n=2.5f;Q.push_back(r);}
-        loftRings(mb, Q, 12, dark, 0.055f, false, false);
-        planarUV(s0); mark(s0, B_PALM);
-        s0 = mb.vertices.size();
-        pillow(mb,T(.008f,-.024f,-sz*.026f),Vec3(.028f,.014f,.002f),tab,.0015f,4.f,12);
-        mark(s0, B_PALM);
-    }
-
-    // ---- digits: one continuous loft per digit, rings concentrated around the joints, 2-bone smooth skin blend
-    const float ZONE = 0.0065f;
-    auto digitLoft = [&](int bone0, const float* len, float rad, const Mat4& rest, float ca, float cb, float tipR) {
-        const float J1 = len[0], J2 = len[0] + len[1], L = J2 + len[2];
-        struct RR { float y, r; };
-        std::vector<RR> rr;
-        rr.push_back({-0.005f, 1.00f});
-        rr.push_back({len[0] * 0.45f, 0.96f});
-        rr.push_back({J1 - ZONE, 1.00f}); rr.push_back({J1, 1.07f}); rr.push_back({J1 + ZONE, 1.00f});   // knuckle ridge at the joints
-        rr.push_back({J1 + len[1] * 0.5f, 0.93f});
-        rr.push_back({J2 - ZONE, 0.95f}); rr.push_back({J2, 1.01f}); rr.push_back({J2 + ZONE, 0.93f});
-        rr.push_back({J2 + len[2] * 0.5f, 0.90f});
-        const int nTip = 3;
-        const float rTip = rad * 0.80f * tipR;                       // fingertip radius (after taper)
-        for (int t = 1; t <= nTip; t++) {                           // rounded fingertip: quarter ellipse
-            float ang = (float)t / nTip * 1.5708f;
-            rr.push_back({L - rTip + rTip * std::sin(ang), 0.80f * tipR * (t == nTip ? 0.0f : std::cos(ang))});
-        }
-        std::vector<Ring> R;
-        for (size_t i = 0; i < rr.size(); i++) {
-            Ring r; r.c = Vec3(0, rr[i].y, 0); r.u = Vec3(1, 0, 0); r.v = Vec3(0, 0, 1);
-            float taper = 1.0f - 0.20f * clampf(rr[i].y / L, 0.0f, 1.0f);
-            r.a = rad * ca * rr[i].r * taper; r.b = rad * cb * rr[i].r * taper; r.n = 2.5f;
-            R.push_back(r);
-        }
-        const int segs = 14;
-        size_t s0 = mb.vertices.size();
-        loftRings(mb, R, segs, knit, 0.02f, false, false);
-        const int Wd = mp::dseg(segs) + 1, nseg = Wd - 1;
-        for (size_t i = s0; i < mb.vertices.size(); i++) {
-            int k = (int)((i - s0) / Wd), j = (int)((i - s0) % Wd);
-            Vertex& v = mb.vertices[i];
-            float y = rr[k].y;
-            float w1 = sstep(J1 - ZONE, J1 + ZONE, y), w2 = sstep(J2 - ZONE, J2 + ZONE, y);
-            if (y < J1 + ZONE) { S.b0.push_back((uint8_t)bone0); S.b1.push_back((uint8_t)(bone0 + 1)); S.w1.push_back(w1); }
-            else { S.b0.push_back((uint8_t)(bone0 + 1)); S.b1.push_back((uint8_t)(bone0 + 2)); S.w1.push_back(w2); }
-            float wpalm = 0.55f * (1.0f - sstep(-0.005f, len[0] * 0.45f, y));
-            if (wpalm > 0.001f) { S.b0.back() = (uint8_t)B_PALM; S.b1.back() = (uint8_t)bone0; S.w1.back() = 1.0f - wpalm; }   // digit base follows the palm partly
-            // colour: palmar half = leather pad, dorsal = knit, darker flanks = seam, lighter worn tip pad, slight per-vertex variation
-            float th = 6.2832f * (float)j / nseg;
-            float zc = std::sin(th) * sz;
-            float pal = sstep(0.15f, 0.55f, zc);
-            Vec3 col = knit * (1.0f - pal) + palmCol * pal;
-            col = col * (1.0f - 0.45f * (1.0f - sstep(0.0f, 0.30f, std::fabs(zc))));
-            if (y > L - 0.012f && pal > 0.0f) col = col * (1.0f + 0.35f * pal);
-            v.color = col * (0.94f + 0.12f * hash1(k * 7 + j, bone0));
-            v.uv = Vec2(0.5f * (float)j / nseg, y / 0.03f);
-            v.pos = rest.transformPoint(v.pos); v.normal = rest.transformDir(v.normal);
-        }
-    };
-    for (int d = 0; d < 4; d++) digitLoft(B_INDEX + d * 3, DIGITS[d].len, DIGITS[d].rad, Brest[B_INDEX + d * 3], 1.0f, 0.93f, 1.0f);
-    digitLoft(B_THUMB, THUMB_LEN, 0.0115f, Brest[B_THUMB], 1.05f, 1.0f, 1.0f);
+    tacticalHandsMesh(side,mb,S.b0,S.b1,S.w1);
 
     S.rest = mb.vertices;
     S.out = mb.vertices;
@@ -321,12 +178,15 @@ static void buildSleeveRest(MeshBuilder& mb) {
     std::vector<Ring> rings;
     for(int i=0;i<=48;i++) {
         float t=i*.64f/48;
-        float r=t<.04f?lerpf(.031f,.038f,t/.04f):t<.19f?lerpf(.038f,.057f,(t-.04f)/.15f):t<.30f?lerpf(.057f,.047f,(t-.19f)/.11f):lerpf(.047f,.073f,(t-.30f)/.32f);
-        float fold=1+.035f*std::sin(t*175)*std::sin(t*39);
-        Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r*fold;v.b=r*.86f*fold;v.n=2.15f;v.shade=t<.025f?.48f:.9f;
+        float r=t<.065f?lerpf(.018f,.025f,t/.065f):t<.19f?lerpf(.025f,.045f,(t-.065f)/.125f):t<.30f?lerpf(.045f,.039f,(t-.19f)/.11f):lerpf(.039f,.062f,(t-.30f)/.34f);
+        float fold=1+.022f*std::sin(t*97+.35f)*std::sin(t*27);
+        r*=tacticalHandsVariant()==3?.91f:tacticalHandsVariant()==2?1.025f:1.f;
+        const float depth=lerpf(.72f,.84f,smoothstepf(.06f,.14f,t));
+        Ring v;v.c={0,-t,0};v.u={1,0,0};v.v={0,0,1};v.a=r*fold;v.b=r*depth*fold;v.n=2.15f;v.shade=t<.025f?.48f:.9f;
         rings.push_back(v);
     }
-    loftRings(mb,rings,24,{.51f,.55f,.46f},.30f,false,false);
+    const size_t start=mb.vertices.size(),ringWidth=dseg(24)+1;loftRings(mb,rings,24,{1,1,1},.30f,false,false);
+    for(size_t i=start;i<mb.vertices.size();++i){auto& v=mb.vertices[i];const float around=float((i-start)%ringWidth)/(ringWidth-1);v.uv.x=(8.5f+around*495)/1024;v.uv.y=(520.5f+clampf(-v.pos.y/.64f,0,1)*495)/1024;}
 }
 
 void ViewHands::build() {
@@ -342,12 +202,14 @@ void ViewHands::build() {
     }
 }
 
-void ViewHands::destroy() {
+static void destroyHandMeshes() {
     for (int s = 0; s < 2; s++) { g_side[s].mesh.destroy(); g_side[s].rest.clear(); g_side[s].out.clear(); g_side[s].b0.clear(); g_side[s].b1.clear(); g_side[s].w1.clear(); }
     for(auto& a:g_arm) { a.mesh.destroy();a.rest.clear();a.out.clear(); }
-    built = false;
-    if(g_gloveTex){glDeleteTextures(1,&g_gloveTex);g_gloveTex=0;}
-    if(g_gloveNormal){glDeleteTextures(1,&g_gloveNormal);g_gloveNormal=0;}
+    g_viewHands.built=false;
+}
+void ViewHands::destroy() {
+    destroyHandMeshes();
+    tacticalHandsDestroyTextures();
 }
 
 static void skinGlove(int side,const HandPose& p) {
@@ -408,19 +270,21 @@ void ViewHands::pose(int side, const HandPose& p) {
 
 const Mesh& ViewHands::glove(int side) const { return g_side[side].mesh; }
 const Mesh& ViewHands::sleeve(int side) const { return g_arm[side].mesh; }
-GLuint viewHandGloveTex() { if (!g_gloveTex) g_gloveTex = makeGloveTex(); return g_gloveTex; }
-
-GLuint viewHandGloveNormal() {
-    if(g_gloveNormal)return g_gloveNormal;
-    const int W=512,H=512;std::vector<unsigned char> px(W*H*4);
-    for(int y=0;y<H;y++)for(int x=0;x<W;x++) {
-        float dx=gloveHeight(x+1,y,W,H)-gloveHeight(x-1,y,W,H);
-        float dy=gloveHeight(x,y+1,W,H)-gloveHeight(x,y-1,W,H);
-        Vec3 n=normalize(Vec3(-dx*2.2f,-dy*2.2f,1));int at=(y*W+x)*4;
-        px[at]=(unsigned char)((n.x*.5f+.5f)*255);px[at+1]=(unsigned char)((n.y*.5f+.5f)*255);px[at+2]=(unsigned char)((n.z*.5f+.5f)*255);px[at+3]=245;
-    }
-    g_gloveNormal=createTextureRGBA(W,H,px.data(),true,true);return g_gloveNormal;
+void viewHandSelect(int skin) {
+    skin=clampInt(skin,0,4);if(skin==tacticalHandsVariant())return;
+    const bool rebuild=g_viewHands.built;
+    if(rebuild)destroyHandMeshes();
+    else for(auto& side:g_side){side.rest.clear();side.out.clear();side.b0.clear();side.b1.clear();side.w1.clear();side.posed=false;}
+    tacticalHandsSetVariant(skin);if(rebuild)g_viewHands.build();
 }
+GLuint viewHandGloveTex(){return tacticalHandsTexture(0);}
+int viewHandSelected(){return tacticalHandsVariant();}
+bool viewHandAssetsReady(int skin){return tacticalHandsAssetsReady(skin);}
+GLuint viewHandGloveNormal(){return tacticalHandsTexture(1);}
+GLuint viewHandArmTex(){return tacticalHandsTexture(0);}
+GLuint viewHandArmNormal(){return tacticalHandsTexture(1);}
+GLuint viewHandRoughTex(){return tacticalHandsTexture(2);}
+float viewHandFingerLength(int,int digit,int segment){digit=clampInt(digit,0,4);segment=clampInt(segment,0,2);return digit?DIGITS[digit-1].len[segment]:THUMB_LEN[segment];}
 
 // Fixed human dimensions. A bounded clavicle reach is allowed, but changing
 // gun scale / FOV / ADS never changes arm length. Invalid targets are reported
@@ -435,28 +299,53 @@ ViewArmRig solveViewArm(int side,const Mat4& hand) {
     if(dist<.065f){r.reachError=.065f-dist;dist=.065f;r.wrist=r.shoulder+axis*dist;}
     Vec3 pole={sign*.64f,-1.f,.18f};pole-=axis*dot(pole,axis);
     if(length2(pole)<.0001f){pole=cross(axis,Vec3(1,0,0));if(length2(pole)<.0001f)pole=cross(axis,Vec3(0,0,1));}
-    pole=normalize(pole);float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
-    r.elbow=r.shoulder+axis*along+pole*std::sqrt(std::max(0.f,r.upper*r.upper-along*along));return r;
+    pole=normalize(pole);const float along=(r.upper*r.upper-r.forearm*r.forearm+dist*dist)/(2*dist);
+    const Vec3 circle=r.shoulder+axis*along;const float radius=std::sqrt(std::max(0.f,r.upper*r.upper-along*along));
+    const Vec3 handY=normalize(hand.transformDir({0,1,0}));
+    Vec3 cuffPole=-handY+axis*dot(handY,axis);const float available=length(cuffPole);
+    if(available>.0001f) {
+        cuffPole=cuffPole/available;
+        const Vec3 defaultFore=normalize(r.wrist-(circle+pole*radius));
+        const float weight=smoothstepf(.18f,.75f,1-dot(defaultFore,handY))*smoothstepf(.08f,.30f,available);
+        // Select the elbow on the same exact two-bone circle that minimizes
+        // wrist flexion. Keep the normal outward pole for already natural
+        // grips, and use a small lateral bias to avoid antipodal pole flips.
+        Vec3 adjusted=pole*(1-weight)+cuffPole*weight+cross(axis,pole)*(sign*.15f*weight*(1-weight));
+        if(length2(adjusted)>.000001f)pole=normalize(adjusted);
+    }
+    r.elbow=circle+pole*radius;return r;
 }
 static void skinSleeve(int side,const Mat4& hand,const std::vector<Vertex>& rest,std::vector<Vertex>& out) {
-    auto r=solveViewArm(side,hand);float scale=1.f;
-    Vec3 fy=normalize(r.wrist-r.elbow),uy=normalize(r.elbow-r.shoulder);
-    Vec3 ref=normalize(hand.transformDir({0,0,1}));
-    auto frame=[&](Vec3 y,Vec3 origin,Vec3 reference) {
-        Vec3 z=reference-y*dot(reference,y);if(length2(z)<.001f)z=cross(y,Vec3(1,0,0));if(length2(z)<.001f)z=cross(y,Vec3(0,0,1));z=normalize(z);
-        Vec3 x=normalize(cross(y,z));z=normalize(cross(x,y));
-        Mat4 m;Vec3 v[3]={x*scale,y*scale,z*scale};
-        for(int j=0;j<3;j++){m.m[j*4]=v[j].x;m.m[j*4+1]=v[j].y;m.m[j*4+2]=v[j].z;}
-        m.m[12]=origin.x;m.m[13]=origin.y;m.m[14]=origin.z;return m;
+    const auto rig=solveViewArm(side,hand);const float cuff=.064f;
+    const Vec3 handY=normalize(hand.transformDir({0,1,0})),handZ=normalize(hand.transformDir({0,0,1}));
+    const Vec3 foreY=normalize(rig.wrist-rig.elbow),upperY=normalize(rig.elbow-rig.shoulder);
+    Vec3 elbowTangent=-(foreY+upperY);if(length2(elbowTangent)<.001f)elbowTangent=-upperY;elbowTangent=normalize(elbowTangent);
+    const Vec3 cuffEnd=hand.transformPoint({0,-cuff,0});const float foreSpan=length(rig.elbow-cuffEnd);
+    auto bezier=[](const Vec3& a,const Vec3& b,const Vec3& c,const Vec3& d,float t,Vec3& tangent) {
+        const float u=1-t;tangent=(b-a)*(3*u*u)+(c-b)*(6*u*t)+(d-c)*(3*t*t);
+        return a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t);
     };
-    Mat4 fore=frame(fy,r.wrist,ref),upper=frame(uy,r.elbow+uy*r.forearm,{0,0,1});
-    for(size_t i=0;i<rest.size();i++) {
-        const Vertex& v=rest[i];float t=-v.pos.y;
-        float elbow=smoothstepf(.265f,.355f,t),wrist=1-smoothstepf(.008f,.075f,t);
-        Vec3 pos=lerp(fore.transformPoint(v.pos),upper.transformPoint(v.pos),elbow);
-        Vec3 normal=lerp(fore.transformDir(v.normal),upper.transformDir(v.normal),elbow);
-        out[i].pos=lerp(pos,hand.transformPoint(v.pos),wrist);
-        out[i].normal=normalize(lerp(normal,hand.transformDir(v.normal),wrist));
+    Vec3 y=handY,z=handZ,x=normalize(cross(y,z));float previousT=-1;Vec3 center;
+    for(size_t i=0;i<rest.size();++i) {
+        const auto& v=rest[i];const float t=-v.pos.y;
+        if(std::fabs(t-previousT)>.00001f) {
+            previousT=t;Vec3 targetY;
+            if(t<=cuff){center=hand.transformPoint({0,-t,0});targetY=handY;}
+            else {
+                Vec3 tangent;
+                if(t<rig.forearm)center=bezier(cuffEnd,cuffEnd-handY*(foreSpan*.28f),rig.elbow-elbowTangent*(foreSpan*.23f),rig.elbow,(t-cuff)/(rig.forearm-cuff),tangent);
+                else center=bezier(rig.elbow,rig.elbow+elbowTangent*(rig.upper*.25f),rig.shoulder+upperY*(rig.upper*.25f),rig.shoulder,clampf((t-rig.forearm)/rig.upper,0,1),tangent);
+                targetY=length2(tangent)>.000001f?-normalize(tangent):y;
+            }
+            // Parallel transport preserves a rigid cross section through the
+            // wrist and elbow. Blending two transformed vertices used to
+            // collapse opposing forearm/upper-arm frames into a thin crease.
+            const Vec3 turn=cross(y,targetY);const float sine=length(turn),cosine=clampf(dot(y,targetY),-1,1);
+            if(sine>.00001f){const Vec3 axis=turn/sine;z=z*cosine+cross(axis,z)*sine+axis*dot(axis,z)*(1-cosine);}
+            y=targetY;z-=y*dot(y,z);if(length2(z)<.00001f)z=cross(x,y);z=normalize(z);x=normalize(cross(y,z));z=normalize(cross(x,y));
+        }
+        out[i].pos=center+x*v.pos.x+z*v.pos.z;
+        out[i].normal=normalize(x*v.normal.x+y*v.normal.y+z*v.normal.z);
     }
 }
 void buildPosedViewSleeve(MeshBuilder& mesh,int side,const Mat4& hand) {
