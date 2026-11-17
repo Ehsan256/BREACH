@@ -1,5 +1,9 @@
 # First-person handling
 
+Planned reference-driven movement, camera, hands and material work is tracked in
+[MOVEMENT_PHYSICS_HANDS_PLAN.md](MOVEMENT_PHYSICS_HANDS_PLAN.md). It is separate
+from the implemented handling described below; no reference match is claimed.
+
 The previous viewmodel mixed weapon geometry, grip offsets, hand scaling and animation overrides in one renderer. Some ADS poses shrank the hands, several weapons inherited a generic trigger curl, and reload or attachment overrides could replace the intended support contact. Reach corrections alone also pushed some otherwise valid grips out of the gameplay camera.
 
 The revised system keeps weapon-specific geometry and grip configuration in `weapon_handling.cpp`. Both hands retain fixed anatomical dimensions. A constrained two-bone arm solver supplies shoulder, elbow and wrist placement, while articulated finger poses fit the trigger, grip, foregrip and magazine contacts. The renderer and regression tests consume the same pose and glove skinning data.
