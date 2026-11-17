@@ -2,7 +2,7 @@
 #include "render.h"
 #include "cascaded_shadow_math.h"
 
-enum VegetationKind {VEG_SHRUB,VEG_DRY_SHRUB,VEG_GRASS,VEG_TALL_GRASS,VEG_PALM,VEG_ROCK,VEG_CLIFF,VEG_CACTUS,VEG_TREE,VEG_DEAD_TREE};
+enum VegetationKind {VEG_SHRUB,VEG_DRY_SHRUB,VEG_GRASS,VEG_TALL_GRASS,VEG_PALM,VEG_ROCK,VEG_CLIFF,VEG_CACTUS,VEG_TREE,VEG_DEAD_TREE,VEG_BROADLEAF};
 struct VegetationFrame {
     Mat4 vp,shadowVP;
     CascadedShadowFrame cascades;

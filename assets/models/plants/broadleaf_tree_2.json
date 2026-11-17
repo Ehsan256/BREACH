@@ -1,0 +1,43 @@
+{
+  "bounds": [
+    [
+      -3.089510917663574,
+      -0.003315678332000971,
+      -3.691838026046753
+    ],
+    [
+      3.1985979080200195,
+      7.5777997970581055,
+      3.337381601333618
+    ]
+  ],
+  "source_origin_m": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lod_triangles": [
+    9776,
+    6004,
+    3558
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "explicit authored branch/card LODs; shared metric frame",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "e5c2ec489a9e3a4579d38b6471805aaeab3de3e07ce72c5359aa550b3cc341d0",
+  "name": "broadleaf_tree_2",
+  "file": "models/plants/broadleaf_tree_2.bmesh",
+  "source_url": "Project original geometry: tools/gen-broadleaf-trees.py",
+  "license": "Project original geometry; CC0-1.0 scanned maps",
+  "source_license": "CC0-1.0",
+  "authors": {
+    "BREACH": "Original trunks, roots, connected branches and curved leaf cards; authored metric LODs"
+  },
+  "atlas": "foliage/broadleaf_leaves",
+  "bark": "pbr/bark",
+  "conversion": "Original metric Y-up broadleaf tree; photographed leaf sprig and its UV coverage only; no source 3D positions/normals imported; no collider changes"
+}

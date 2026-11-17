@@ -101,6 +101,9 @@ int runVegetationTests() {
     vegetationAdd(VEG_DEAD_TREE,{-3,0,0},8.6f,19);vegetationAdd(VEG_DEAD_TREE,{3,0,0},5.6f,20);
     check(vegetationCount()==beforeTrees+4&&original.rngState==instanced.rngState,
         "dead trees preserve the live pine selection and queue without consuming map RNG");
+    vegetationAdd(VEG_BROADLEAF,{-3,0,0},6.6f,19);vegetationAdd(VEG_BROADLEAF,{3,0,0},8.2f,20);
+    check(vegetationCount()==beforeTrees+6&&original.rngState==instanced.rngState,
+        "broadleaf trees preserve live and dead tree selections without consuming map RNG");
     vegetationBeginMap(false);
     check(!vegetationUseInstances()&&vegetationCount()==0,"map switch clears placements and restores native geometry routing");
     vegetationRelease();

@@ -38,7 +38,8 @@ const Definition definitions[]={
     {"column_cactus_01","cactus_001",VEG_CACTUS},{"column_cactus_02","cactus_001",VEG_CACTUS},
     {"column_cactus_03","cactus_001",VEG_CACTUS},
     {"temperate_pine_1","pine_needles",VEG_TREE},{"temperate_pine_2","pine_needles",VEG_TREE},
-    {"dead_pine_snag","pbr:bark",VEG_DEAD_TREE},{"dead_spreading_tree","pbr:bark",VEG_DEAD_TREE}
+    {"dead_pine_snag","pbr:bark",VEG_DEAD_TREE},{"dead_spreading_tree","pbr:bark",VEG_DEAD_TREE},
+    {"broadleaf_tree_1","broadleaf_leaves",VEG_BROADLEAF},{"broadleaf_tree_2","broadleaf_leaves",VEG_BROADLEAF}
 };
 struct Placement {int model=0;Vec3 base,size,tint;float yaw=0,lean=0;unsigned seed=0;};
 struct Cell {Vec3 low={1e9f,1e9f,1e9f},high={-1e9f,-1e9f,-1e9f};std::vector<size_t> placements;};
@@ -58,7 +59,7 @@ int preparedQuality=-1;
 
 bool grass(int id){return definitions[id].kind==VEG_GRASS||definitions[id].kind==VEG_TALL_GRASS;}
 bool rock(int id){return definitions[id].kind==VEG_ROCK||definitions[id].kind==VEG_CLIFF;}
-bool tree(int id){return definitions[id].kind==VEG_TREE||definitions[id].kind==VEG_DEAD_TREE;}
+bool tree(int id){return definitions[id].kind==VEG_TREE||definitions[id].kind==VEG_DEAD_TREE||definitions[id].kind==VEG_BROADLEAF;}
 float drawDistance(int id,int quality,bool shadows) {
     static const bool noGrass=getenv("MW4_NOGRASS")||getenv("MW4_NOINSTANCING");
     if(rock(id)) {
@@ -148,7 +149,7 @@ void render(const VegetationFrame& frame,Shader& fallback,bool shadow) {
             auto model=models.find(p.model);if(model==models.end())continue;
             Vec3 span=model->second.span;
             bool palm=definitions[p.model].kind==VEG_PALM;
-            float scale=palm?p.size.y/8.f:std::min(p.size.x/std::max(span.x,.01f),std::min(p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f)));
+            float scale=palm?p.size.y/8.f:tree(p.model)?p.size.y/std::max(span.y,.01f):std::min(p.size.x/std::max(span.x,.01f),std::min(p.size.y/std::max(span.y,.01f),p.size.z/std::max(span.z,.01f)));
             InstanceData instance;instance.model=Mat4::translation(p.base)*Mat4::rotationY(p.yaw)*Mat4::scaling(Vec3(scale));
             bool cactus=definitions[p.model].kind==VEG_CACTUS;
             if(rock(p.model)||cactus) {
@@ -286,7 +287,7 @@ std::vector<AABB> vegetationRockContacts() {
 
 void vegetationAdd(VegetationKind kind,const Vec3& base,float size,unsigned seed) {
     if(!active)return;
-    const bool isTree=kind==VEG_TREE||kind==VEG_DEAD_TREE;
+    const bool isTree=kind==VEG_TREE||kind==VEG_DEAD_TREE||kind==VEG_BROADLEAF;
     if(isTree&&getenv("MW4_NOTREES"))return;
     int candidates[12],count=0;
     for(int i=0;i<int(sizeof(definitions)/sizeof(definitions[0]));i++)if(definitions[i].kind==kind)candidates[count++]=i;
