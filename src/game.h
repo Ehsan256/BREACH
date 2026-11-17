@@ -620,6 +620,8 @@ class Game {
     friend int runHandsTests(Game&);
     friend int runDeagleTests(Game&);
     friend int runDeagleNetTests(Game&);
+    friend int runClassicAkTests(Game&);
+    friend void classicAkNativeProbe(Game&,float);
     friend void deagleNativeProbe(Game&,float);
     friend int runHuntTests(Game&);
     friend int runJuggernautGameTests(Game&);

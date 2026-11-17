@@ -3,12 +3,53 @@
 #include "models.h"
 #include "weapon_presentation.h"
 #include "game_shaders.h"
+#include "classic_ak.h"
 #include <algorithm>
 #include <cmath>
 
 GLuint camoTextureId(int);
 
 namespace {
+Mesh classicAkOpticBridgeMesh;
+
+float classicAkReceiverTop(float x,float z,float ceiling) {
+    float top=-1.f;
+    for(int part=0;part<3;++part) {
+        MeshBuilder mesh;classicAkBuildPart(part,mesh);
+        for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+            const Vec3 a=mesh.vertices[mesh.indices[i]].pos,b=mesh.vertices[mesh.indices[i+1]].pos,c=mesh.vertices[mesh.indices[i+2]].pos;
+            const float det=(b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z);
+            if(std::fabs(det)<1.e-10f)continue;
+            const float u=((x-a.x)*(c.z-a.z)-(c.x-a.x)*(z-a.z))/det;
+            const float v=((b.x-a.x)*(z-a.z)-(x-a.x)*(b.z-a.z))/det;
+            if(u<-.00001f||v<-.00001f||u+v>1.00001f)continue;
+            const float y=a.y+u*(b.y-a.y)+v*(c.y-a.y);
+            if(y<=ceiling)top=std::max(top,y);
+        }
+    }
+    return top;
+}
+
+MeshBuilder buildClassicAkOpticBridge() {
+    MeshBuilder bridge;const auto* imported=classicAkGeometry();if(!imported)return bridge;
+    const Vec3 mount=imported->optic,dark(.12f,.14f,.16f);
+    // This removable sight adapter belongs only to an equipped optical sight.
+    // Its feet meet the actual receiver, below the preserved rear iron sight.
+    bridge.addBox(mount+Vec3(0,-.002f,0),{.038f,.004f,.096f},dark);
+    for(float dz:{-.030f,.030f}) {
+        const float receiver=classicAkReceiverTop(mount.x,mount.z+dz,mount.y);
+        const float bottom=clampf(receiver-.001f,mount.y-.045f,mount.y-.006f);
+        const float top=mount.y-.003f;
+        bridge.addBox({mount.x,(bottom+top)*.5f,mount.z+dz},{.026f,top-bottom,.012f},dark);
+    }
+    return bridge;
+}
+
+const Mesh& classicAkOpticBridge() {
+    if(!classicAkOpticBridgeMesh.indexCount)classicAkOpticBridgeMesh=buildClassicAkOpticBridge().build();
+    return classicAkOpticBridgeMesh;
+}
+
 // Constants absent from the Windows OpenGL 1.1 header.
 constexpr GLenum DRAW_FBO=0x8CA9, READ_FBO=0x8CA8, DRAW_BINDING=0x8CA6, READ_BINDING=0x8CAA;
 constexpr GLenum CURRENT_PROGRAM=0x8B8D, ACTIVE_TEXTURE=0x84E0, VAO_BINDING=0x85B5, ARRAY_BINDING=0x8894;
@@ -197,6 +238,7 @@ void ArmoryPreview::destroy() {
     fbo=color=depth=0;width=height=0;valid=false;
     for(auto& g:geometry){for(int i=0;i<3;i++){g.body[i].destroy();g.stock[i].destroy();g.barrel[i].destroy();g.optic[i].destroy();}g.actionBody.destroy();g.actionBarrel.destroy();g=ArmoryGeometry();}
     barrelSleeve.destroy();compensator.destroy();cheekRest.destroy();for(auto& c:charms)c.destroy();accessoriesBuilt=false;
+    classicAkOpticBridgeMesh.destroy();
     shader.destroy();
 }
 
@@ -219,8 +261,8 @@ struct ArmoryPreviewAccess {
         const auto sockets=armoryWeaponSockets(w);
         auto draw=[&](const Mesh& mesh,const Mat4& m){if(mesh.indexCount){shader.setMat4("uModel",m);mesh.draw();}};
         auto m=gunMaterial(w,slot==3?2:slot>=4?0:slot,slot>=4);
-        // The Eagle has a steel magazine body; its black base pad is mesh-tinted.
-        if(w==9&&slot==3)m=gunMaterial(w,0);
+        // Both steel magazines use the receiver finish and their original UVs.
+        if(slot==3&&(w==9||(w==8&&classicAkAvailable())))m=gunMaterial(w,0);
         GLuint camo=!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
         material(shader,m,camo,scene);
         if(slot<3) {
@@ -253,6 +295,7 @@ struct ArmoryPreviewAccess {
         material(shader,{game.texWhite.id,0,.44f,.45f},0,scene);
         if(replaceOptic(c)) {
             int optic=armory::attachmentDef(c.attachments[armory::OPTIC])->optic;
+            if(w==8&&classicAkAvailable()&&(optic==OPT_REDDOT||optic==OPT_ACOG))draw(classicAkOpticBridge(),model);
             if(optic==OPT_REDDOT||optic==OPT_ACOG)draw(game.vm.attOptic[optic==OPT_REDDOT?0:1],model*Mat4::translation(sockets.optic));
             else if(optic==OPT_IRON)draw(game.vm.attOptic[2],model*Mat4::translation(sockets.optic));
         }
@@ -349,6 +392,17 @@ int runArmoryPreviewTests(Game& game) {
     for(int w=0;w<WEAPON_COUNT;w++) {
         testWeapon=w;
         MeshBuilder original[VMM_COUNT];buildWeaponModel(w,original);auto sockets=armoryWeaponSockets(w);
+        if(w==8&&classicAkAvailable()) {
+            const auto* imported=classicAkGeometry();const auto bridge=buildClassicAkOpticBridge();ArmoryBounds mount;
+            addBounds(mount,bridge);
+            check(mount.valid()&&std::fabs(mount.hi.y-imported->optic.y)<.00001f,"imported AK optic adapter meets the sight base");
+            bool supports=true;
+            for(float dz:{-.030f,.030f}) {
+                const float receiver=classicAkReceiverTop(imported->optic.x,imported->optic.z+dz,imported->optic.y);
+                supports&=receiver>imported->optic.y-.044f&&receiver<imported->optic.y-.005f;
+            }
+            check(supports,"imported AK optic adapter feet reach actual receiver surfaces");
+        }
         ArmoryBounds bounds;double before=0,after=0;int opticTriangles=0;
         for(int i=0;i<3;i++) {
             MeshBuilder parts[4];partition(w,original[i],sockets,parts);
