@@ -55,7 +55,7 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
     }
     for(const auto& racer:pvpm.pl)if(racer.present) {
         auto seen=evolutionStagesSeen.find(racer.id);
-        if(seen!=evolutionStagesSeen.end()&&seen->second<PVP_EVOLUTION_STAGES-1&&racer.evolutionStage==PVP_EVOLUTION_STAGES-1&&!pvpm.over) {
+        if(seen!=evolutionStagesSeen.end()&&seen->second<pvpm.evolutionStageCount()-1&&racer.evolutionStage==pvpm.evolutionStageCount()-1&&!pvpm.over) {
             evolutionFinalistName=racer.id==pvpLocalId()?"YOU":raceName(racer.name);
             evolutionFinalistT=gameTime+3.2f;
             audio.play(SND_KNIFE,.45f,0,.82f);audio.play(SND_POWERUP,.48f,0,.78f);
@@ -122,7 +122,7 @@ void Game::pvpEvolutionSyncLoadout(bool force) {
     vm.poseValid=false;bloom=vmKick=vmFlash=0;recoilShot=0;sprintOutT=fireBufT=0;
     if(promotion){
         evolutionPromoteT=gameTime+2.3f;
-        addFeed(stage==PVP_EVOLUTION_STAGES-1?"FINAL STAGE / KATANA KILL TO WIN":std::string("EVOLVED / ")+WEAPONS[weapon].name,{.44f,.92f,1});
+        addFeed(stage==pvpm.evolutionStageCount()-1?"FINAL STAGE / KATANA KILL TO WIN":std::string("EVOLVED / ")+WEAPONS[weapon].name,{.44f,.92f,1});
         audio.play(SND_EQUIP,.65f);audio.play(SND_UI_CLICK,.5f);
     }
 }
@@ -156,7 +156,7 @@ void Game::pvpEvolutionHud() {
     }
     const auto layout=hudLayout((float)width,(float)height);
     const float y=layout[HE_STATUS].y+66*ui,w=360*ui,x=cx-w*.5f;
-    const bool final=p->evolutionStage==PVP_EVOLUTION_STAGES-1;
+    const bool final=p->evolutionStage==pvpm.evolutionStageCount()-1;
     const Vec4 accent=final?Vec4(1,.25f,.26f,1):Vec4(.35f,.88f,1,1),gold(1,.71f,.28f,1);
     const int leaderId=pvpm.evolutionLeader();const auto* leader=pvpm.find(leaderId);
     const bool pulse=pvpm.evolutionPulseActive(),comeback=!final&&pvpm.evolutionReloadScale(p->id)<1;
@@ -164,7 +164,8 @@ void Game::pvpEvolutionHud() {
     const bool combo=p->alive&&p->evolution.combo>1&&comboLeft>0;
     int best=0;for(const auto& racer:pvpm.pl)if(racer.present)best=std::max(best,racer.evolutionStage);
     hud.rect(x,y,w,80*ui,{.015f,.025f,.035f,.85f});hud.rect(x,y,3*ui,80*ui,accent);
-    const std::string title="STAGE "+std::to_string(p->evolutionStage+1)+" / "+std::to_string(PVP_EVOLUTION_STAGES)+"  "+WEAPONS[pvpm.evolutionWeapon(p->evolutionStage)].name;
+    const int rotation=std::min(2,p->evolutionStage/pvpm.evolutionGunsPerRotation+1);
+    const std::string title=(final?std::string("FINAL / "):"ROTATION "+std::to_string(rotation)+"/2  "+std::to_string(p->evolutionStage%pvpm.evolutionGunsPerRotation+1)+"/"+std::to_string(pvpm.evolutionGunsPerRotation)+"  ")+WEAPONS[pvpm.evolutionWeapon(p->evolutionStage)].name;
     const std::string next=final?"KATANA KILL WINS THE MATCH":std::string("NEXT: ")+WEAPONS[pvpm.evolutionWeapon(p->evolutionStage+1)].name;
     std::string race=best==p->evolutionStage?"AT THE FRONT":std::to_string(best-p->evolutionStage)+" STAGES TO THE FRONT";
     if(leader)race=leaderId==p->id?"YOU LEAD / WATCH YOUR BACK":"LEADER: "+raceName(leader->name)+" / +"+std::to_string(best-p->evolutionStage);
@@ -172,8 +173,8 @@ void Game::pvpEvolutionHud() {
     int finalists=0;for(const auto& racer:pvpm.pl)if(pvpEvolutionKatanaMarked(pvpm,racer))++finalists;
     if(pvpEvolutionKatanaMarked(pvpm,*p))race="WARNING DRONE / YOUR LOCATION IS EXPOSED";
     else if(finalists)race=finalists==1?"KATANA THREAT / FOLLOW THE RED RADAR MARK":"KATANA THREATS / FOLLOW THE RED RADAR MARKS";
-    float tile=(w-24*ui)/PVP_EVOLUTION_STAGES;
-    for(int i=0;i<PVP_EVOLUTION_STAGES;i++)hud.rect(x+12*ui+i*tile,y+69*ui,tile-3*ui,4*ui,i<=p->evolutionStage?accent:Vec4(.22f,.28f,.31f,.9f));
+    float tile=(w-24*ui)/pvpm.evolutionStageCount();
+    for(int i=0;i<pvpm.evolutionStageCount();i++)hud.rect(x+12*ui+i*tile,y+69*ui,std::max(.5f*ui,tile-1.5f*ui),4*ui,i<=p->evolutionStage?accent:Vec4(.22f,.28f,.31f,.9f));
     // Evolution has no team list. Use that free side column for momentum so
     // the existing red elimination mark keeps its central banner space.
     const float extraX=layout[HE_TEAMMATES].x,extraY=layout[HE_TEAMMATES].y+16*ui,extraW=layout[HE_TEAMMATES].w;

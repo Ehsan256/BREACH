@@ -215,7 +215,7 @@ void Game::evoReplayReset(){evoReplay=EvoReplayState();}
 bool Game::evoReplayActive() const {
     if(!pvpEvolutionOn()||!pvpm.over||!evoReplay.sawLive||evoReplay.ended)return false;
     const auto* winner=pvpm.find(pvpm.winnerPlayer);
-    if(!winner||winner->score<PVP_EVOLUTION_STAGES||winner->evolutionStage!=PVP_EVOLUTION_STAGES-1)return false;
+    if(!winner||winner->score<pvpm.evolutionStageCount()||winner->evolutionStage!=pvpm.evolutionStageCount()-1)return false;
     if((!net.active()||net.isHost())&&!evoReplay.ready)return false;
     const float waitLimit=net.active()&&!net.isHost()&&(evoReplay.collecting||evoReplay.ready||!evoReplay.outbound.empty())?10.f:4.f;
     return (evoReplay.ready&&evoReplay.started)||evoReplay.wait<waitLimit;
@@ -257,7 +257,7 @@ void Game::evoReplayUpdate(float dt){
     }
     if(!r.sawLive)return;
     const auto* winner=pvpm.find(pvpm.winnerPlayer);
-    if(!winner||winner->score<PVP_EVOLUTION_STAGES){r.ended=true;return;}
+    if(!winner||winner->score<pvpm.evolutionStageCount()){r.ended=true;return;}
     r.wait+=dt;
     if(r.ready&&!r.started&&(!net.active()||net.isHost())){
         // Rate is wall-time bounded, not render-FPS bounded: preserve space in
