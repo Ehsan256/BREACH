@@ -1,12 +1,33 @@
 #include "game.h"
 #include "weapon_handling.h"
 #include "models.h"
+#include "tactical_hands.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 
-void buildPosedViewSleeve(MeshBuilder&,int,const Mat4&);
+
+namespace {
+bool sleeveSurface(int side,const Mat4& wrist,const ViewArmRig& arm) {
+    MeshBuilder mesh;buildPosedViewSleeve(mesh,side,wrist,&arm);
+    const size_t width=mesh.vertices.size()/49;if(width<4||mesh.vertices.size()%49)return false;
+    Vec3 centers[49];
+    for(size_t row=0;row<49;++row) {
+        for(size_t j=0;j+1<width;++j)centers[row]+=mesh.vertices[row*width+j].pos;
+        centers[row]=centers[row]/float(width-1);
+    }
+    for(const auto& v:mesh.vertices)if(!std::isfinite(v.pos.x+v.pos.y+v.pos.z+v.normal.x+v.normal.y+v.normal.z)||std::fabs(length(v.normal)-1)>.001f)return false;
+    for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+        const auto a=mesh.indices[i],b=mesh.indices[i+1],c=mesh.indices[i+2];
+        const auto& va=mesh.vertices[a];const auto& vb=mesh.vertices[b];const auto& vc=mesh.vertices[c];
+        const Vec3 n=cross(vb.pos-va.pos,vc.pos-va.pos);
+        const Vec3 radial=(va.pos+vb.pos+vc.pos-centers[a/width]-centers[b/width]-centers[c/width])/3;
+        if(length2(n)<1.e-14f||dot(n,radial)<=0||dot(n,va.normal+vb.normal+vc.normal)<=0)return false;
+    }
+    return true;
+}
+}
 
 // Exercise the production input, ammunition, contact and skinning paths with
 // every operator variant and every weapon. These are the actual meshes and
@@ -57,6 +78,7 @@ int runOperatorHandsTests(Game&) {
                 ok&=std::fabs(length(joints[segment+1]-joints[segment])-viewHandFingerLength(side,digit,segment))<.001f;
             }
             if(skin) {
+                g_viewHands.poseArm(side,p.wrist[side],&p.arms[side]);
                 std::vector<Vertex> vertices;viewHandSkinCpu(side,p.fingers[side],vertices);
                 ok&=!vertices.empty();
                 for(const auto& vertex:vertices)ok&=finite(vertex.pos)&&finite(vertex.normal)&&length(vertex.normal)>.5f;
@@ -65,9 +87,22 @@ int runOperatorHandsTests(Game&) {
         return ok;
     };
     bool sawMagazine=false,sawAction=false;
+    std::FILE* armAudit=std::getenv("MW4_ARM_AUDIT")?std::fopen("operator-arm-audit.csv","w"):nullptr;
+    if(armAudit) {
+        std::fprintf(armAudit,"weapon,empty,phase,t,total,side,wx,wy,wz,hx,hy,hz,sx,sy,sz,ex,ey,ez,reach,alignment,trackYaw");
+        for(int i=0;i<16;++i)std::fprintf(armAudit,",hand%d",i);
+        for(int i=0;i<16;++i)std::fprintf(armAudit,",model%d",i);
+        std::fprintf(armAudit,"\n");
+    }
     const char* operators[]={"Ghost","Price","Soap","Farah","Default"};
     for(int skin=0;skin<5;skin++) {
     viewHandSelect(skin);g_set.skin=skin;
+    MeshBuilder cuffMesh[2];float cuffLength[2]={};
+    for(int side=0;side<2;++side) {
+        std::vector<uint8_t> a,b;std::vector<float> weights;tacticalHandsMesh(side,cuffMesh[side],a,b,weights);
+        for(const auto& v:cuffMesh[side].vertices)cuffLength[side]=std::max(cuffLength[side],-v.pos.y);
+        cuffLength[side]=std::max(.025f,cuffLength[side]-.003f);
+    }
     prog::g_prof.arsenalGadgets={{GT_FRAG,GT_FLASH,GT_SMOKE}};
     g.gadgetKit[0]=GT_FRAG;g.gadgetKit[1]=GT_FLASH;g.gadgetKit[2]=GT_SMOKE;
     for(int weapon=0;weapon<WEAPON_COUNT;weapon++) {
@@ -93,7 +128,7 @@ int runOperatorHandsTests(Game&) {
                 // Inspect the actual rendered sleeve surface, not just a
                 // reachable wrist. The former steep stock grip passed arm
                 // length tests while its cuff curled over the sight picture.
-                MeshBuilder sleeve;buildPosedViewSleeve(sleeve,0,g.vm.handling.hands[0].glove);
+                MeshBuilder sleeve;buildPosedViewSleeve(sleeve,0,g.vm.handling.hands[0].glove,&g.vm.handling.arms[0]);
                 bool clear=!sleeve.vertices.empty();float highest=-100;
                 for(const auto& vertex:sleeve.vertices) {
                     const Vec3 p=vertex.pos;
@@ -148,15 +183,47 @@ int runOperatorHandsTests(Game&) {
         named("holster snapshots the outgoing pair and completes the next weapon draw",snapshot&&!g.vm.handling.holster&&g.curWeapon==next&&valid(handlingSample(g.vm.handling),true));
         if(def.kind!=0&&def.kind!=2)continue;
 
-        bool reloads=true,contacts=true,ammo=true;
+        bool reloads=true,contacts=true,ammo=true,cloth=true,cuffs=true,wrists=true;float worstWrist=1,minCuff=1,maxElbowStep=0;
         for(bool empty:{false,true}) {
             setup(weapon);for(int frame=0;frame<30;frame++)tick();auto& w=g.weapons[weapon];
             const int capacity=weaponMagSize(w,weapon);w.mag=empty?0:capacity/2;w.reserve=capacity+17;
             const int total=w.mag+w.reserve;g.startReload();reloads&=w.reloading;
             const float duration=w.rl.total;int frames=0;bool wristReported=false;
+            auto previousPose=handlingSample(g.vm.handling);
             while(w.reloading&&frames<4000) {
                 tick();frames++;const auto pose=handlingSample(g.vm.handling);
+                if(armAudit&&skin==0)for(int side=0;side<2;++side) {
+                    const auto& a=pose.arms[side];const Vec3 y=normalize(pose.wrist[side].transformDir({0,1,0}));
+                    std::fprintf(armAudit,"%d,%d,%d,%.6f,%.6f,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f",weapon,empty?1:0,w.rl.phase,w.rl.t,duration,side,a.wrist.x,a.wrist.y,a.wrist.z,y.x,y.y,y.z,a.shoulder.x,a.shoulder.y,a.shoulder.z,a.elbow.x,a.elbow.y,a.elbow.z,a.reachError,dot(normalize(a.wrist-a.elbow),y));
+                    std::fprintf(armAudit,",%.6f",g.vm.handling.track[4]);
+                    for(float value:pose.wrist[side].m)std::fprintf(armAudit,",%.6f",value);
+                    for(float value:g.vm.model.m)std::fprintf(armAudit,",%.6f",value);
+                    std::fprintf(armAudit,"\n");
+                }
                 reloads&=valid(pose,frames%60==0)&&g.curWeapon==weapon;
+                for(int side=0;side<2;++side)if(pose.visible[side]) {
+                    const auto& arm=pose.arms[side];const auto& hand=pose.wrist[side];
+                    maxElbowStep=std::max(maxElbowStep,length(arm.elbow-previousPose.arms[side].elbow));
+                    const Vec3 fore=normalize(arm.wrist-arm.elbow),hy=normalize(hand.transformDir({0,1,0}));
+                    const float alignment=clampf(dot(fore,hy),-1,1);worstWrist=std::min(worstWrist,alignment);
+                    wrists&=alignment>std::cos(70.f*PI/180);
+                    if(frames%(skin==0?4:12)==0) {
+                        const bool surface=sleeveSurface(side,hand,arm);
+                        if(cloth&&!surface)logLine("[operatorhandstest] sleeve fold skin%d weapon%d empty%d side%d phase%d t%.4f",skin,weapon,int(empty),side,w.rl.phase,w.rl.t);
+                        cloth&=surface;
+                        const Vec3 hx=normalize(hand.transformDir({1,0,0})),hz=normalize(hand.transformDir({0,0,1}));
+                        const Vec3 local{dot(fore,hx),alignment,dot(fore,hz)};
+                        Vec3 axis=cross(Vec3(0,1,0),local);if(length2(axis)>.000001f)axis=normalize(axis);else axis={1,0,0};
+                        const float angle=std::acos(alignment);
+                        for(const auto& v:cuffMesh[side].vertices)if(v.pos.y<0) {
+                            const float u=clampf(-v.pos.y/cuffLength[side],0,1);
+                            const float rate=u>0&&u<1?-std::min(1.f,std::min(u,1-u)/.08f)/(.92f*cuffLength[side]):0;
+                            const float jacobian=1+cross(axis,v.pos).y*angle*rate;
+                            minCuff=std::min(minCuff,jacobian);cuffs&=jacobian>.02f;
+                        }
+                    }
+                }
+                previousPose=pose;
                 if(skin==0&&weapon==8&&empty&&!wristReported&&w.rl.t>=duration*.52f) {
                     wristReported=true;
                     for(int side=0;side<2;side++) {
@@ -188,6 +255,11 @@ int runOperatorHandsTests(Game&) {
         }
         named("empty and tactical reloads retain fixed anatomy and real magazine contacts",reloads&&contacts);
         named("full reloads conserve ammunition and retain gameplay completion times",ammo);
+        if(!cloth||!cuffs||!wrists||maxElbowStep>.09f)logLine("[operatorhandstest] arm surface weapon%d skin%d worstWrist%.2f minimumCuffJacobian%.4f maxElbowStep%.4f",weapon,skin,std::acos(clampf(worstWrist,-1,1))*180/PI,minCuff,maxElbowStep);
+        named("entire reload keeps wrists within anatomical range",wrists);
+        named("entire reload retains outward sleeve faces and posed normals",cloth);
+        named("entire reload keeps the cuff surface from folding inside out",cuffs);
+        named("entire reload transports the elbow without switching IK branches in one frame",maxElbowStep<.09f);
 
         // Interrupt through the real sprint input policy, including the
         // post-commit case. The return blends must not undo already loaded ammo.
@@ -291,6 +363,7 @@ int runOperatorHandsTests(Game&) {
     g.pvpm.mode=PVP_WW2;check("WWII uses neutral tactical hands",g.viewHandSkin()==4);
     g.pvpm.mode=PVP_TDM;g_set.skin=-1;check("invalid operator safely selects the neutral pair",g.viewHandSkin()==4);
     g_set.skin=1;check("returning to a normal mode restores the selected Price pair",g.viewHandSkin()==1);
+    if(armAudit)std::fclose(armAudit);
     g_set=settings;g_upgLocal=upgrades;viewHandSelect(g_set.skin);
     prog::g_prof=savedProfile;prog::g_profReadOnly=profileReadOnly;prog::g_profDirty=profileDirty;
     logLine("[operatorhandstest] end: %d passed, %d failed",passed,failed);

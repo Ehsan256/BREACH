@@ -9,7 +9,6 @@
 void logLine(const char*,...);
 void buildM134Glass(MeshBuilder&);
 // Diagnostic readback shares the production sleeve builder and skinning.
-void buildPosedViewSleeve(MeshBuilder&,int,const Mat4&);
 
 int runHandsTests(Game& g) {
     int passed=0,failed=0;
@@ -280,7 +279,7 @@ int runHandsTests(Game& g) {
         setup(weapon);g.adsT=1;g.aiming=true;for(int n=0;n<30;n++)tick();
         bool clear=true;const auto sample=handlingSample(g.vm.handling);
         for(int side=0;side<2;side++) {
-            MeshBuilder sleeve;buildPosedViewSleeve(sleeve,side,sample.wrist[side]);
+            MeshBuilder sleeve;buildPosedViewSleeve(sleeve,side,sample.wrist[side],&sample.arms[side]);
             for(float offset:{-.004f,0.f,.004f})for(size_t i=0;i+2<sleeve.indices.size();i+=3) {
                 const Vec3 a=sleeve.vertices[sleeve.indices[i]].pos,b=sleeve.vertices[sleeve.indices[i+1]].pos,c=sleeve.vertices[sleeve.indices[i+2]].pos;
                 const Vec3 origin(offset,0,0),dir(0,0,-1),e1=b-a,e2=c-a,p=cross(dir,e2);float det=dot(e1,p);

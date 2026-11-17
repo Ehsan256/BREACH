@@ -422,8 +422,13 @@ void main(){
     vec3 col = albedo * (mix(grdA, skyA, N.y * 0.5 + 0.5) + vec3(1.10,0.94,0.76) * ndl * 1.0) * uLightScale;   // uLightScale: 1 by day, low at night / indoors
     vec3 H = normalize(L + V);
     float rough = uUseRough == 1 ? clamp(sampleViewSurface(uRoughMap, vUV).r, 0.08, 1.0) : uRough;
+    // Only atlas quadrant 2 is sleeve cloth. Its dark diffuse color must not
+    // inherit the weapon's bright polished highlight or blue studio rim.
+    // Glove leather, protective pads and all weapon materials retain theirs.
+    bool sleeveCloth = uUseRough == 1 && vUV.x < 0.5 && vUV.y >= 0.5;
     float expo = mix(220.0, 10.0, rough);
-    col += vec3(1.0,0.92,0.78) * pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
+    float specular = pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
+    col += vec3(1.0,0.92,0.78) * specular * (sleeveCloth ? 0.10 * ndl * uLightScale : 1.0);
     if(uMetal > 0.0){
         vec3 R = reflect(-V, N);
         float up = smoothstep(-0.25, 0.55, R.y);
@@ -436,7 +441,10 @@ void main(){
         col = mix(col, albedo * env * 1.25 * fres * uLightScale, mk * 0.75);
     }
     float rim = pow(1.0 - max(dot(N,V),0.0), 3.0);
-    col += vec3(0.32,0.40,0.58) * rim * 0.20;
+    // A weak, fabric-colored grazing response keeps the weave readable without
+    // making dark sleeves glow in shade. This is independent of glove gloss.
+    col += sleeveCloth ? albedo * rim * rough * 0.18 * uLightScale
+                       : vec3(0.32,0.40,0.58) * rim * 0.20;
     if(uFlashIntensity > 0.0){
         vec3 d = uFlashPos - vWorld;
         float dist = length(d);
