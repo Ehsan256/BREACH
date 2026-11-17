@@ -12,3 +12,5 @@ Rock geometry: original BREACH fractured/eroded shapes, tools/gen-rocks.py; see 
 Temperate pine variants: original BREACH geometry (tools/gen-temperate-trees.py); Poly Haven CC0 needle maps in foliage/pine_needles and scanned bark in pbr/bark. No source tree geometry imported.
 
 Dead pine snag and spreading tree: original BREACH geometry (tools/gen-temperate-trees.py); attributed CC0 scanned bark in pbr/bark. No source tree geometry imported.
+
+Broadleaf tree variants: original BREACH geometry (tools/gen-broadleaf-trees.py); Rico Cilliers / Poly Haven CC0 leaf maps and UV coverage in foliage/broadleaf_leaves; separately attributed CC0 bark in pbr/bark. No source 3D positions or normals imported.

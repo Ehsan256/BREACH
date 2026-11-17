@@ -1,0 +1,28 @@
+﻿{
+    "EngineSHA256":  "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859",
+    "Executable":  "D:\\Game\\BREACH\\build_broadleaf\\Breach.exe",
+    "Environment":  "",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  null,
+    "Results":  [
+                    {
+                        "Suite":  "graphicstest",
+                        "Arguments":  "--graphicstest --mute ",
+                        "StartedUtc":  "2026-11-17T08:06:57.0088343Z",
+                        "ElapsedSeconds":  0.83,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  94,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_broadleaf\\headless-broadleaf-crown-focused-graphicstest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

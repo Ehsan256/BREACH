@@ -581,6 +581,14 @@ scanned bark atlas, and share tree culling, distance/fade, wind and shadows.
 declares bounds enclosing every LOD, while preserving the near mesh's metric
 anchor and wind scale. [Evidence and remaining map work](images/graphics/dead-trees/README.md).
 
+`VEG_BROADLEAF` adds two original scaffold/crown variants. The leaf atlas uses
+pinned CC0 maps clipped by source UV coverage, with no source 3D positions or
+normals imported. Authored cards anchor their photographed stems to the wood.
+Middle LOD preserves all clusters; far LOD reduces card curvature, fine wood
+and inner crossed cards while retaining the outer silhouette. Tree scaling
+follows height so broad crowns retain their proportions. The existing pine and
+dead-tree stage is rechecked. [Native evidence](images/graphics/broadleaf/README.md).
+
 ## Screen ambient occlusion
 
 `screen_ao.*` evaluates view-space depth occlusion after opaque depth and before

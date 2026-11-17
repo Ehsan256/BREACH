@@ -1,0 +1,65 @@
+{
+  "asset": "broadleaf_leaves",
+  "provider": "Poly Haven",
+  "url": "https://polyhaven.com/a/tree_small_02",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-17",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "source_files": {
+    "leaves_diff": {
+      "channel": "leaves_diff",
+      "file": "tree_small_02_leaves_diff_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_diff_1k.png",
+      "md5": "2c667193084725e8553062ddbdc73c7d",
+      "sha256": "d3fc48522c76aa1f91076c6b86f302669822ebe4e2acabd67d42c4d57eaa5ba0"
+    },
+    "leaves_alpha": {
+      "channel": "leaves_alpha",
+      "file": "tree_small_02_leaves_alpha_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_alpha_1k.png",
+      "md5": "63199ba87a9e8928424bd8c3b8017bd0",
+      "sha256": "4f143e2dda8a6a572f427ac378b92255d21761e4611de0d26e21816c01aa533b"
+    },
+    "leaves_nor_gl": {
+      "channel": "leaves_nor_gl",
+      "file": "tree_small_02_leaves_nor_gl_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_nor_gl_1k.png",
+      "md5": "e81c5d7e7fc09af321e8c5ac5b4948f2",
+      "sha256": "fa4ad390f2e68b745db8f568cad64c3272696c5e01312ae564795e37724d79b8"
+    },
+    "leaves_arm": {
+      "channel": "leaves_arm",
+      "file": "tree_small_02_leaves_arm_1k.png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_arm_1k.png",
+      "md5": "392c0f87f58d26929a661f99addc3489",
+      "sha256": "07649c1f70c1b7076ea03fe4a149c78bb3684661e9410d1d2e66ec6aa8c5fc5c"
+    },
+    "leaf_uv_gltf": {
+      "channel": "leaf_uv_gltf",
+      "file": "tree_small_02_1k.gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/tree_small_02/tree_small_02_1k.gltf",
+      "md5": "63f42b19687332f7b3a5c8b531734d8e",
+      "sha256": "3062a709614c05b80fdc1e56583998bc3cb1027b0d52f956c8ecfb882ff8ca6d"
+    },
+    "leaf_uv_buffer": {
+      "channel": "leaf_uv_buffer",
+      "file": "tree_small_02.bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_small_02/tree_small_02.bin",
+      "md5": "7a7019a87e6fe0d7475c0fa2e08d8962",
+      "sha256": "8da6c3c389ad8748286d1b7488cd827f75ebdad9d8f59ef7dfb0916df5edc634"
+    }
+  },
+  "stem_anchor_u": 0.4952076677316294,
+  "conversion": "Original source UV coverage clips unused atlas padding; connected right leaf sprig crop (563, 43, 876, 644); 256x512 top-first UVs, coverage-preserving BC3, +Y BC5 normal, BC1 ORM. Source 3D positions/normals are not imported.",
+  "runtime_sha256": {
+    "color.dds": "149860fc2f887ac7b3cba9ba0b8f5388ebabe78ad978d3bfb3de9b934c856fb6",
+    "color.png": "7bc21d72c59e7e8fdf2dec9c21045fff97fc7f12757637a3691ca58f19e17b6f",
+    "normal.dds": "f7e788d58cd9a37dd74af83fa82691e4bc2db64b12214a951b66820a7a85b3cb",
+    "normal.jpg": "9c67bacb9ec0c97bf83d8d91fc9e844253969597443be2f304907378b95ab27c",
+    "orm.dds": "e17d72d7ef47693afd0ac05e8cc9f9e359119a38337d707dd924b43c7b75d3f0",
+    "orm.png": "c59ce5fe4c6d0af302fb194512cc19b677da5143c5f744b9a53d5d7b84628d92"
+  }
+}

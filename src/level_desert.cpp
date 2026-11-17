@@ -34,10 +34,11 @@ void Game::buildLevelDesert() {
         k.desertPalette=false;
         k.plane(MAT_GRASS_DIRT,{0,0,0},150,150,{1,1,1},materialDesc(MAT_GRASS_DIRT).repeatMeters,0);
         const bool dead=strcmp(treeCheck,"dead")==0;
+        const bool broadleaf=strcmp(treeCheck,"broadleaf")==0;
         for(unsigned variant=0;variant<2;variant++) {
             unsigned seed=19;while(hashU(seed)%2!=variant)++seed;
-            const float height=dead?(variant?5.6f:8.6f):(variant?7.8f:9.5f);
-            vegetationAdd(dead?VEG_DEAD_TREE:VEG_TREE,{variant?3.f:-3.f,-.015f,0},height,seed);
+            const float height=dead?(variant?5.6f:8.6f):broadleaf?(variant?8.2f:6.6f):(variant?7.8f:9.5f);
+            vegetationAdd(dead?VEG_DEAD_TREE:broadleaf?VEG_BROADLEAF:VEG_TREE,{variant?3.f:-3.f,-.015f,0},height,seed);
         }
         k.box(MAT_WHITE,{0,.5f,0},{1,1,1},{.55f,.55f,.55f},false,1);
         logLine("[tree-review] queued=%zu metric-reference=1m",vegetationCount());

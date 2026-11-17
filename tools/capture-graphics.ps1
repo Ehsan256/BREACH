@@ -67,6 +67,12 @@ $poses['d2-dead-mid']    =@{Map=2;Eye=@(0.0,5.0,18.0);Focus=@(0.0,4.0,0.0);Envir
 $poses['d2-dead-far']    =@{Map=2;Eye=@(0.0,8.0,64.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=dead;MW4_DBG=112;MW4_WEATHER=0'}
 $poses['d2-dead-edge-medium']=@{Map=2;Eye=@(0.0,5.0,14.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=dead;MW4_DBG=112;MW4_WEATHER=0'}
 $poses['d2-dead-edge-ultra']=@{Map=2;Eye=@(0.0,5.0,34.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=dead;MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-broadleaf-close']=@{Map=2;Eye=@(-1.8,2.2,1.8);Focus=@(-3.0,2.3,0.0);Environment='MW4_TREECHECK=broadleaf;MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-broadleaf-leaves']=@{Map=2;Eye=@(-.3,4.8,2.5);Focus=@(-3.0,4.5,0.0);Environment='MW4_TREECHECK=broadleaf;MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-broadleaf-mid']=@{Map=2;Eye=@(0.0,5.0,18.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=broadleaf;MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-broadleaf-far']=@{Map=2;Eye=@(0.0,8.0,64.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=broadleaf;MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-broadleaf-edge-medium']=@{Map=2;Eye=@(0.0,5.0,14.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=broadleaf;MW4_DBG=112;MW4_WEATHER=0'}
+$poses['d2-broadleaf-edge-ultra']=@{Map=2;Eye=@(0.0,5.0,34.0);Focus=@(0.0,4.0,0.0);Environment='MW4_TREECHECK=broadleaf;MW4_DBG=112;MW4_WEATHER=0'}
 # spawn-relative poses for maps 0-4: the script probes the [load] spawn once per map
 foreach($m in 0..4){
     $poses["m$m-spawnview"]=@{Map=$m;PlayerView=$true}
