@@ -1322,7 +1322,12 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             evThrowable.push_back({sender?sender->id:0,line});
         return;
     }
-    if(line[0]=='R' && line[1]=='K' && line[2]==' ') {   // RPG knockback impulse: host -> one client only
+    if(strncmp(line,"RCV ",4)==0) {
+        const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
+        if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=700&&evThrowable.size()<256)evThrowable.push_back({0,line});
+        return;
+    }
+    if(line[0]=='R' && (line[1]=='K'||line[1]=='I') && line[2]==' ') {   // Authoritative RPG / Rocket Riot impulses.
         const bool hostSource=m_haveHost&&from.sin_addr.s_addr==m_hostAddr.sin_addr.s_addr&&from.sin_port==m_hostAddr.sin_port;
         if(m_role==NET_CLIENT&&hostSource&&strlen(line)<=200&&evThrowable.size()<256)evThrowable.push_back({0,line});
         return;
@@ -1373,7 +1378,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>11||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>63)return;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>63)return;
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
         sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;

@@ -51,6 +51,7 @@ void Game::buildLevel() {
     };
     md.build(*this);
     structureBuild();
+    riotCoverBuild();
     g_buildBallisticHook=std::move(previousHook);
     buildCollisionGrid();
     buildNavGrid();

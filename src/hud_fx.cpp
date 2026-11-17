@@ -871,7 +871,7 @@ void Game::drawScoreboard() {
     float cx = W * 0.5f;
     float ui = hudUi(W, H);
 
-    struct Row { std::string name; int team = 0; bool local = false, alive = true; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1, assists=0, bonus=0; };
+    struct Row { std::string name; int team = 0; bool local = false, alive = true, juggernaut=false; int kills = 0, deaths = 0, hs = -1, acc = -1, score = -1, ping = -1, assists=0, bonus=0, held=0; };
     std::vector<Row> rows;
     int myAcc = accuracyPct();
     if (pvpOn()) {
@@ -880,6 +880,7 @@ void Game::drawScoreboard() {
             r.kills=p.kills;r.deaths=p.deaths;r.score=p.score;r.hs=p.headshots;r.assists=p.teamwork.assists+p.teamwork.recon;r.bonus=p.teamwork.bonus;
             r.acc=p.shots>0?clampInt((int)std::lround(100.f*p.hits/p.shots),0,100):-1;
             if(const auto* peer=net.findById(p.id)){r.name="L"+std::to_string(peer->level)+" "+p.name;r.ping=peer->local&&net.isHost()?0:peer->ping;}
+            r.juggernaut=juggernautOn()&&p.id==pvpm.juggernautId;r.held=p.objective;
             rows.push_back(r);
         }
         std::sort(rows.begin(),rows.end(),[](const Row& a,const Row& b){return a.score!=b.score?a.score>b.score:a.kills!=b.kills?a.kills>b.kills:a.deaths<b.deaths;});
@@ -956,7 +957,7 @@ void Game::drawScoreboard() {
     if (team) L(cTeam, hy, hs, H_DIM, "TEAM");
     R(cK, hy, hs, H_DIM, "KILLS");
     R(cD, hy, hs, H_DIM, "DEATHS");
-    R(cHS, hy, hs, H_DIM, pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
+    R(cHS, hy, hs, H_DIM, (juggernautOn()||rocketRiotOn())?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
     R(cAcc, hy, hs, H_DIM, "ACC");
     R(cScore, hy, hs, H_DIM, "SCORE");
     if (showPing) R(cPing, hy, hs, H_DIM, "PING");
@@ -965,14 +966,15 @@ void Game::drawScoreboard() {
         const Row& r = rows[i];
         float y = py + headH + i * rowH;
         float s = 0.52f * ui;
-        Vec4 c = r.local ? Vec4(1.0f, 0.92f, 0.72f, 1) : (team ? pvpTeamColor(r.team) : H_WHITE);
+        Vec4 c = r.juggernaut?Vec4(1,.68f,.23f,1):r.local ? Vec4(1.0f, 0.92f, 0.72f, 1) : (team ? pvpTeamColor(r.team) : H_WHITE);
         if (!r.alive) c = withA(c, 0.55f);
-        std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.alive ? "" : "  X");
-        L(cName, y, s, c, nm);
+        std::string nm = r.name + (r.local ? " (YOU)" : "") + (r.juggernaut?" [JUGGERNAUT]":"") + (r.alive ? "" : "  X");
+        const float nameScale=juggernautOn()?hudFit(s,fontSmall.measure(nm,s),cK-cName-54*ui):s;
+        L(cName, y, nameScale, c, nm);
         if (team) L(cTeam, y, s, c, pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
-        R(cHS, y, s, c, pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
+        R(cHS, y, s, c, (juggernautOn()||rocketRiotOn())?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
         R(cAcc, y, s, c, r.acc >= 0 ? numS(r.acc) + "%" : "-");
         R(cScore, y, s, c, r.score >= 0 ? numS(r.score) : "-");
         if (showPing) {
@@ -985,7 +987,8 @@ void Game::drawScoreboard() {
         char b[160];
         snprintf(b, sizeof(b), "SHOTS %d   HITS %d   BEST STREAK %d   BEST COMBO %d   DAMAGE TAKEN %d   HOSTILES ALIVE %d",
                  h.stats.shotsFired, h.stats.shotsHit, h.stats.bestStreak, h.stats.bestCombo, (int)h.stats.damageTaken, aliveEnemies());
-        if(pvpOn()&&!pvpEvolutionOn()) {
+        if(rocketRiotOn())snprintf(b,sizeof(b),"HOLD THE BLAST ZONE: +1 / SECOND   /   FIRST TO 75   /   CONTESTED ZONES STOP SCORING");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
+        else if(pvpOn()&&!pvpEvolutionOn()) {
             const auto* me=pvpm.find(pvpLocalId());
             if(me)snprintf(b,sizeof(b),"SUPPORT +%d   DAMAGE ASSISTS %d   RECON ASSISTS %d   REVENGE %d   SAVIOR %d",me->teamwork.bonus,me->teamwork.assists,me->teamwork.recon,me->teamwork.revenge,me->teamwork.savior);
         }
@@ -1100,6 +1103,7 @@ static void drawPvpElimination(HUD& hud,const Font& big,const Font& small,const 
 
 void Game::pvpDrawHud() {
     if (!pvpm.active || huntOn()) return;
+    if(juggernautOn()&&(wpnMenuOpen||gadgetPickOpen||upg.open))return;
     pvpEvolutionHud();
     evoRivalryDrawHud();evolutionChaosDrawHud();evoDecoyDrawHud();
     float W = (float)width, H = (float)height, cx = W * 0.5f;
@@ -1166,14 +1170,14 @@ void Game::pvpDrawHud() {
         hud.rect(rx,ry,3*ui,rh,accent);
         if(respawn.status==PVP_RESPAWN_COUNTDOWN) {
             C(cx-105*ui,ry+14*ui,.90f*ui,accent,numS(respawn.seconds));
-            C(cx+24*ui,ry+14*ui,.42f*ui,H_WHITE,"RESPAWN READY IN");
-            C(cx+24*ui,ry+38*ui,.32f*ui,H_DIM,"Y  CHANGE GADGETS");
+            C(cx+24*ui,ry+14*ui,.42f*ui,H_WHITE,(juggernautOn()||rocketRiotOn())?"AUTO RESPAWN IN":"RESPAWN READY IN");
+            C(cx+24*ui,ry+38*ui,.32f*ui,H_DIM,rocketRiotOn()?"M320 READY / NEW LIFE":"Y  CHANGE GADGETS");
             hud.rect(rx+18*ui,ry+65*ui,rw-36*ui,3*ui,Vec4(.35f,.38f,.40f,.45f));
             hud.rect(rx+18*ui,ry+65*ui,(rw-36*ui)*respawn.progress,3*ui,accent);
         } else {
-            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":local&&local->respawnRequested?"RESPAWN REQUESTED":padAvailable()?"A TO RESPAWN":"SPACE TO RESPAWN";
+            const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":rocketRiotOn()?"REJOINING THE RIOT":juggernautOn()?"REJOINING THE RELAY":local&&local->respawnRequested?"RESPAWN REQUESTED":padAvailable()?"A TO RESPAWN":"SPACE TO RESPAWN";
             C(cx,ry+13*ui,.57f*ui,accent,title);
-            C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":"Y  CHANGE GADGETS");
+            C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":rocketRiotOn()?"M320 READY / NEW LIFE":"Y  CHANGE GADGETS");
         }
     } else if(local&&local->alive&&!pvpm.over&&pvpm.isProtected(local->id)) {
         C(cx,HL[HE_PROMPT].y+4*ui,.40f*ui,Vec4(.5f,.85f,1,1),"SPAWN PROTECTED / FIRING ENDS PROTECTION");
