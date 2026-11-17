@@ -35,6 +35,16 @@ Mat4 handlingActionTransform(int weapon,float slide,float bolt,float turn,float 
 float handlingSlideTravel(int weapon);
 Mat4 handlingCylinderTransform(int weapon,float open,float spin);
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn);
+// A real mechanical contact during an empty reload. The point follows the
+// rendered moving part; timings are fractions of the existing charge phase.
+struct HandlingActionGrip {
+    bool on=false;
+    HandlingSocket socket;
+    Vec3 point;
+    HandPose fingers=handPreset(HP_BOLT);
+    float approach=.35f,grasp=.50f,release=.70f,away=.90f;
+};
+HandlingActionGrip handlingChargeGrip(int weapon,float slide);
 Mat4 handlingHandFrame(int side,const HandlingSocket& socket,const Vec3& contact,float rootScale=1);
 Mat4 handlingRigidBlend(const Mat4& a,const Mat4& b,float amount);
 Mat4 handlingRigidInverse(const Mat4& matrix);
@@ -72,6 +82,8 @@ struct WeaponHandlingRuntime {
     Mat4 holsterGun,holsterMagazine,holsterAction,holsterCrane;
     HandlingHand holsterHands[2];
     bool holsterMag=false;
+    ViewArmRig arms[2];
+    bool armsInit=false;
 };
 
 struct HandlingPoseSample {

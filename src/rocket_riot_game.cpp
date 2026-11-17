@@ -17,6 +17,14 @@ Vec3 addImpulse(Vec3 velocity,const Vec3& push) {
 }
 }
 
+rpg::Config rocketRiotRocketConfig() {
+    rpg::Config config;
+    config.radius=RIOT_BLAST_RADIUS;
+    config.damage=config.enemyDamage=RIOT_ENEMY_DAMAGE;
+    config.reloadTime=RIOT_RELOAD_TIME;
+    return config;
+}
+
 Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self) {
     const Vec3 delta=base+Vec3(0,.7f,0)-blast;
     const float k=clampf(1-length(delta)/RIOT_BLAST_RADIUS,0,1);
@@ -26,7 +34,10 @@ Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self) {
     else flat={};
     // A floor shot provides enough lift to clear the 3.4 m balconies. Side
     // shots emphasize displacement; a ceiling shot never grants an upward jump.
-    const float below=clampf((base.y+.7f-blast.y)/.7f,0,1);
+    // RPG impacts sit about .3 m off the struck surface. Retain full floor-shot
+    // lift for the shooter despite that clearance; blasts above the torso
+    // still cannot turn a ceiling hit into a rocket jump.
+    const float below=clampf((base.y+(self?1.f:.7f)-blast.y)/.7f,0,1);
     return flat*((self?11.5f:13.f)*k)+Vec3(0,(self?16.5f:9.f)*k*below,0);
 }
 
@@ -61,7 +72,7 @@ void Game::rocketRiotLaunchLocal(const Vec3& impulse) {
     audio.play(SND_JUMP,.4f,0,1.1f);
 }
 void Game::rocketRiotBlast(Grenade& grenade) {
-    if(!rocketRiotOn()||pvpm.over||(net.active()&&!net.isHost())||!grenade.impact||grenade.rocket)return;
+    if(!rocketRiotOn()||pvpm.over||(net.active()&&!net.isHost())||!grenade.impact||!grenade.rocket)return;
     const int owner=grenade.throwOwner?grenade.throwOwner:pvpLocalId();
     if(!pvpm.find(owner))return;
     riot.blasts++;

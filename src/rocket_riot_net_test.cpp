@@ -48,12 +48,12 @@ int runRocketRiotNetTests(Game&) {
     auto drain=[&](int ms){DWORD end=GetTickCount()+ms;do{step(0);}while((int)(end-GetTickCount())>0);};
     auto advance=[&](float seconds){for(int i=0;i<(int)std::ceil(seconds/.025f);i++)step(.025f);drain(180);};
     check("host starts Rocket Riot",h.pvpStart(PVP_ROCKET_RIOT));drain(850);
-    check("client adopts running epoch and initial launcher life",c.rocketRiotOn()&&c.pvpm.epoch==h.pvpm.epoch&&c.state==ST_PLAY&&c.pvpAppliedLife>0&&h.curWeapon==6&&c.curWeapon==6);
+    check("client adopts running epoch and initial RPG-7 life",RIOT_WEAPON==W_RPG&&c.rocketRiotOn()&&c.pvpm.epoch==h.pvpm.epoch&&c.state==ST_PLAY&&c.pvpAppliedLife>0&&h.curWeapon==RIOT_WEAPON&&c.curWeapon==RIOT_WEAPON);
     if(!h.pvpm.find(cid)||!c.pvpm.find(cid)){check("both peers have authoritative player rows",false);cleanup();return failed;}
     bool onlyLauncher=true;
-    for(Game* g:{&h,&c})for(int w=0;w<WEAPON_COUNT;w++)onlyLauncher&=g->pvpEvolutionAllowedWeapon(w)==(w==6);
-    check("both peers restrict the full weapon registry to M320",onlyLauncher);
-    check("launcher starts with one live chamber and plentiful reserve",h.weapons[6].mag==1&&c.weapons[6].mag==1&&h.weapons[6].reserve>=30&&c.weapons[6].reserve>=30);
+    for(Game* g:{&h,&c})for(int w=0;w<WEAPON_COUNT;w++)onlyLauncher&=g->pvpEvolutionAllowedWeapon(w)==(w==RIOT_WEAPON);
+    check("both peers restrict the full weapon registry to RPG-7",onlyLauncher);
+    check("launcher starts with one live chamber and plentiful reserve",h.weapons[RIOT_WEAPON].mag==1&&c.weapons[RIOT_WEAPON].mag==1&&h.weapons[RIOT_WEAPON].reserve>=30&&c.weapons[RIOT_WEAPON].reserve>=30);
     bool noGadgets=true;for(Game* g:{&h,&c})for(int type=0;type<GT_COUNT;type++)noGadgets&=g->grenadeCount(type)==0;
     check("both peers cannot deploy additional damaging gadgets",noGadgets);
     auto place=[&](Vec3 hp,Vec3 cp,Vec3 op=Vec3(22,0,24)) {
@@ -70,28 +70,28 @@ int runRocketRiotNetTests(Game&) {
     check("contested zone stops scoring and shows identical contest state",h.pvpm.find(hid)->score==contestedScore&&h.pvpm.riotContested&&c.pvpm.riotContested);
     h.pvpm.riotZoneLeft=.2f;advance(.65f);
     check("zone rotation and event number replicate to client",h.pvpm.riotZone==1&&c.pvpm.riotZone==1&&h.pvpm.riotEvent==c.pvpm.riotEvent);
-    place({0,0,0},{0,0,-10});
+    place({0,0,0},{0,0,-22});
     const float protectedHp=h.player.health;
-    c.net.hitPlayer(hid,20,false,false,0);c.net.hitPlayer(hid,20,false,false,6);drain(300);
+    c.net.hitPlayer(hid,20,false,false,0);c.net.hitPlayer(hid,20,false,false,6);c.net.hitPlayer(hid,20,false,false,RIOT_WEAPON);drain(300);
     check("client raw rifle and launcher HIT reports cannot bypass blast authority",h.player.health==protectedHp);
     auto fireAt=[&](Game& shooter,const Vec3& target) {
         Vec3 delta=target-shooter.cameraPos();delta=normalize(delta);
         shooter.player.yaw=std::atan2(-delta.x,-delta.z);shooter.player.pitch=std::asin(clampf(delta.y,-1,1));
-        shooter.player.recoilYaw=shooter.player.recoilPitch=0;shooter.curWeapon=6;shooter.bloom=0;shooter.aiming=false;
-        auto& w=shooter.weapons[6];reloadCancel(w);w.mag=1;w.reloading=false;w.switchTimer=w.cooldown=0;
+        shooter.player.recoilYaw=shooter.player.recoilPitch=0;shooter.curWeapon=RIOT_WEAPON;shooter.bloom=0;shooter.aiming=false;
+        auto& w=shooter.weapons[RIOT_WEAPON];reloadCancel(w);w.mag=1;w.reloading=false;w.switchTimer=w.cooldown=0;
         shooter.meleeTimer=shooter.throwTimer=0;shooter.netPushLocal();drain(200);shooter.tryFire();
     };
     const int hostLaunches=h.riot.launches,hostBlasts=h.riot.blasts;
-    fireAt(c,{0,0,-3.7f});advance(1.25f);
+    fireAt(c,{0,0,-16});advance(1.25f);
     check("remote actual launcher round is simulated and detonated on host",h.riot.blasts==hostBlasts+1&&c.throwDetonations>0);
     check("remote blast lowers host health with consistent replicated vitals",h.player.health>0&&h.player.health<protectedHp&&std::fabs(c.pvpm.find(hid)->health-h.player.health)<.05f&&h.player.damageFlash>=0);
     check("remote blast physically launches host off the objective",h.riot.launches==hostLaunches+1&&length(h.player.pos-Vec3(0,0,0))>.15f);
-    advance(2);place({0,0,-10},{0,0,0});
+    advance(2);place({0,0,-22},{0,0,0});
     // Restore health through the authoritative health channel for the next
     // independent real projectile check; no damage function is bypassed.
     for(int id:{hid,cid}){auto* p=h.pvpm.find(id);p->health=100;p->armor=0;p->protectUntil=0;h.pvpSyncVitals(id);}drain(180);
     const int clientLaunches=c.riot.launches;actualImpulse.clear();
-    fireAt(h,{0,0,-3.7f});advance(1.25f);
+    fireAt(h,{0,0,-16});advance(1.25f);
     check("host projectile damages remote client and both see same health",c.player.health>0&&c.player.health<100&&std::fabs(h.pvpm.find(cid)->health-c.player.health)<.05f);
     check("host impulse reaches remote client exactly once over reliable transport",!actualImpulse.empty()&&c.riot.launches==clientLaunches+1&&length(c.player.pos)>.15f);
     const int afterImpulse=c.riot.launches;const std::string replayImpulse=actualImpulse;
@@ -116,9 +116,43 @@ int runRocketRiotNetTests(Game&) {
     check("delayed TY releases pending impulse exactly once",c.throwEpoch==h.throwEpoch&&c.riot.launches==beforeTy+1);
     h.net.sendThrowable(pendingTy,true,cid);transportOnly(160);
     check("retransmission after dependency resolution cannot duplicate impulse",c.riot.launches==beforeTy+1);
-    advance(2);place({-6.8f,0,-13},{12,0,20});
+    // Exercise two actual shots with the native reload between them. Only the
+    // first shot is initialized by the fixture; the second retains its real
+    // chamber, cooldown and authenticated host cadence state.
+    for(Game* shooter:{&h,&c}) {
+        advance(2);place({0,0,-22},{0,0,22});
+        const int shooterId=shooter->pvpLocalId();
+        const auto shotCount=[&](){int count=0;for(const auto& rocket:h.grenadesList)if(rocket.throwOwner==shooterId&&rocket.rocket&&rocket.alive)count++;return count;};
+        const int before=shotCount();
+        fireAt(*shooter,shooter->cameraPos()+Vec3(0,40,0));advance(.05f);
+        shooter->startReload();float elapsed=.05f;
+        while(shooter->weapons[RIOT_WEAPON].reloading&&elapsed<2){step(.01f);elapsed+=.01f;}
+        const bool loaded=shooter->weapons[RIOT_WEAPON].mag==1;
+        shooter->tryFire();advance(.05f);
+        check(shooter==&h?"host can launch two RPG rockets through a real accelerated reload":"client consecutive RPG rockets survive host cadence enforcement",loaded&&elapsed<1.3f&&shotCount()==before+2&&shooter->weapons[RIOT_WEAPON].mag==0);
+    }
+    advance(2);place({0,0,-22},{0,0,22});
+    auto forgedRequest=[&](bool rocket) {
+        const Vec3 origin=c.player.pos+Vec3(0,1.6f,0);const int request=++c.throwRequest;
+        std::ostringstream line;line<<"TR "<<c.throwEpoch<<" 0 "<<cid<<" 0 "<<GT_FRAG<<' '<<(rocket?2:1)<<" 0 "<<request<<' '
+            <<origin.x<<' '<<origin.y<<' '<<origin.z<<" 0 "<<(rocket?22:58)<<" 0 4 1 1 1 0 "<<c.pvpAppliedLife;
+        c.net.sendThrowable(line.str(),true);return request;
+    };
+    const int beforeRejected=h.throwNext;forgedRequest(false);drain(250);
+    check("host rejects the former M320 projectile while RPG is equipped",h.throwNext==beforeRejected);
+    const int forged=forgedRequest(true);drain(250);
+    const auto accepted=std::find_if(h.grenadesList.begin(),h.grenadesList.end(),[&](const Grenade& rocket){return rocket.throwOwner==cid&&rocket.requestId==forged;});
+    check("host replaces forged RPG radius and damage with fixed Riot tuning",accepted!=h.grenadesList.end()&&accepted->rocket&&std::fabs(accepted->radius-22.5f)<.001f&&accepted->dmg==260&&accepted->selfDmg==12);
+    const auto mirrored=std::find_if(c.grenadesList.begin(),c.grenadesList.end(),[&](const Grenade& rocket){return rocket.throwOwner==cid&&rocket.requestId==forged;});
+    check("authoritative enlarged rocket snapshot reaches the client intact",mirrored!=c.grenadesList.end()&&mirrored->rocket&&std::fabs(mirrored->radius-22.5f)<.001f&&mirrored->dmg==260);
+    const int beforeSpam=h.throwNext;forgedRequest(true);drain(250);
+    check("host still rejects another rocket before the accelerated reload interval",h.throwNext==beforeSpam);
+    // Start a fresh cover fixture after earlier large blasts. Both peers reset
+    // the same authored pieces before testing a new real impact and baseline.
+    advance(7);h.riotCoverReset();c.riotCoverReset();place({-6.8f,0,-13},{12,0,20});
+    const bool coverIntact=h.riotCover.items.size()==16&&h.riotCover.items[0].stage==0;
     fireAt(h,{-6.8f,1.05f,-7});advance(1.1f);
-    check("actual launcher impact destroys authored wooden cover",h.riotCover.items.size()==16&&h.riotCover.items[0].stage==2);
+    check("actual RPG impact destroys intact authored wooden cover",coverIntact&&h.riotCover.items.size()==16&&h.riotCover.items[0].stage==2);
     check("cover health and collision removal replicate to connected client",h.riotCover.items[0].seq>0&&c.riotCover.items[0].stage==2&&c.riotCover.items[0].seq==h.riotCover.items[0].seq&&
           (c.colliders[c.riotCover.items[0].collider].flags&CF_NO_PLAYER));
     const auto beforeMalformed=c.riotCover.items[1];
@@ -133,14 +167,14 @@ int runRocketRiotNetTests(Game&) {
     advance(2.25f);
     check("late join recovers already-destroyed cover through periodic host baseline",o.riotCover.items.size()==16&&o.riotCover.items[0].stage==2&&o.riotCover.items[0].seq==h.riotCover.items[0].seq&&
           (o.colliders[o.riotCover.items[0].collider].flags&CF_NO_PLAYER));
-    check("late join uses launcher only with ammo and same active zone",o.curWeapon==6&&o.weapons[6].reserve>=30&&o.pvpm.riotZone==h.pvpm.riotZone);
+    check("late join uses launcher only with ammo and same active zone",o.curWeapon==RIOT_WEAPON&&o.weapons[RIOT_WEAPON].reserve>=30&&o.pvpm.riotZone==h.pvpm.riotZone);
     // A real lethal projectile checks automatic respawn and stale-life impulse
     // rejection. Kill count changes; objective score must remain unchanged.
     place({0,0,-10},{0,0,0},{12,0,20});
-    auto* victim=h.pvpm.find(cid);victim->health=20;victim->armor=0;victim->protectUntil=0;h.pvpSyncVitals(cid);drain(160);
+    auto* victim=h.pvpm.find(cid);victim->health=100;victim->armor=0;victim->protectUntil=0;h.pvpSyncVitals(cid);drain(160);
     const int victimLife=c.pvpAppliedLife,killsBefore=h.pvpm.find(hid)->kills,scoreBefore=h.pvpm.find(hid)->score;
     fireAt(h,{0,0,-2.3f});advance(.55f);
-    check("lethal actual blast kills remote victim once without adding objective points",c.state==ST_DEAD&&h.pvpm.find(hid)->kills==killsBefore+1&&h.pvpm.find(hid)->score==scoreBefore);
+    check("nearby actual RPG splash kills a full-health remote victim once without objective points",c.state==ST_DEAD&&h.pvpm.find(hid)->kills==killsBefore+1&&h.pvpm.find(hid)->score==scoreBefore);
     advance(1.10f);
     check("client remains dead before two-second respawn delay",c.state==ST_DEAD&&c.pvpAppliedLife==victimLife);
     // Advance the authority until its real respawn, holding the client's Game
@@ -152,7 +186,7 @@ int runRocketRiotNetTests(Game&) {
     const bool psQueued=std::any_of(c.net.evThrowable.begin(),c.net.evThrowable.end(),[](const Net::ThrowableEvent& event){return event.line.rfind("RI ",0)==0;});
     check("future-life impulse waits for the actual delayed respawn assignment",nextLife==victimLife+1&&c.pvpAppliedLife==victimLife&&c.riot.launches==beforePs&&psQueued);
     advance(.65f);
-    check("automatic respawn restores launcher and one hundred health",c.state==ST_PLAY&&c.pvpAppliedLife==victimLife+1&&c.player.health==100&&c.curWeapon==6&&c.weapons[6].mag==1&&c.weapons[6].reserve>=30);
+    check("automatic respawn restores launcher and one hundred health",c.state==ST_PLAY&&c.pvpAppliedLife==victimLife+1&&c.player.health==100&&c.curWeapon==RIOT_WEAPON&&c.weapons[RIOT_WEAPON].mag==1&&c.weapons[RIOT_WEAPON].reserve>=30);
     check("received respawn assignment releases future-life impulse once",c.riot.launches==beforePs+1);
     if(c.riot.launches!=beforePs+1)logLine("[riotnet] reorder diagnostics launches=%d before=%d life=%d applied=%d grant=%d state=%d health=%.1f rowhp=%.1f queue=%u seen=%d",c.riot.launches,beforePs,c.riot.life,c.pvpAppliedLife,c.pvpGrantLife,(int)c.state,c.player.health,c.pvpm.find(cid)->health,(unsigned)c.net.evThrowable.size(),(int)c.riot.impulseSeen.count(1000002));
     h.net.sendThrowable(pendingPs,true,cid);drain(180);

@@ -55,7 +55,7 @@ float Game::rpgNextSeed() {
 
 // ---------------------------------------------------------------------------------------------- firing
 void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
-    const rpg::Config& c = rpg::config();
+    const rpg::Config c = rocketRiotOn()?rocketRiotRocketConfig():rpg::config();
     // The viewmodel muzzle may extend through a close wall. Spawn on the
     // shooter's side of that wall, so the first sweep can actually hit it.
     Vec3 launch = muzzle;
@@ -86,6 +86,12 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     g.selfDmg = c.damage;
     g.armDist = c.armDistance;
     g.heading = dir;
+    if(rocketRiotOn()) {
+        g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;
+        if(const auto* me=pvpm.find(pvpLocalId()))g.airLife=me->life;
+        hfx.stats.shotsFired++;
+        if(!net.active()||net.isHost())pvpm.noteFire(pvpLocalId(),false,false);
+    }
     throwSubmit(g);
     grenadesList.push_back(g);
 
@@ -118,7 +124,7 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
 
 // ---------------------------------------------------------------------------------------------- flight
 bool Game::rpgStepRocket(Grenade& g, float dt, bool authority) {
-    const rpg::Config& c = rpg::config();
+    const rpg::Config c = rocketRiotOn()?rocketRiotRocketConfig():rpg::config();
     (void)authority;
     if (g.restT >= 0.0f) {                       // detonation delay: rests on the impact point, fizzing
         g.restT -= dt; g.pos = g.restAt; g.vel = Vec3();

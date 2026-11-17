@@ -62,7 +62,8 @@ extern int runHostHandoffTests(Game&);
 extern int runGraphicsTests();
 extern int runEvolutionReplayTests(Game&);
 extern int runClassicAkAssetTests();
-static const int NSUITES = 59;
+extern int runOperatorHandsAssetTests();
+static const int NSUITES = 61;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -82,7 +83,9 @@ int Game::runAllTests() {
     s[55]={"deagletest",0,0,0};
     s[56]={"classicaktest",0,0,0};
     s[57]={"classicakassettest",0,0,0};
-    s[58]={"graphicstest",0,0,0};
+    s[58]={"operatorhandstest",0,0,0};
+    s[59]={"operatorhandsassets",0,0,0};
+    s[60]={"graphicstest",0,0,0};
     for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
@@ -136,7 +139,9 @@ int Game::runAllTests() {
             case 55: s[i].rc=runDeagleTests(*this);break;
             case 56: s[i].rc=runClassicAkTests(*this);break;
             case 57: s[i].rc=runClassicAkAssetTests();break;
-            case 58: s[i].rc=runGraphicsTests();break;
+            case 58: s[i].rc=runOperatorHandsTests(*this);break;
+            case 59: s[i].rc=runOperatorHandsAssetTests();break;
+            case 60: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
             case 24: s[i].rc=runWoodenPalaceTests(*this);break;
             case 25: s[i].rc=runCastelTests(*this);break;
