@@ -1,5 +1,6 @@
 #include "game.h"
 #include "screen_ao.h"
+#include "basic_world.h"
 #include <stdexcept>
 #include "material_loader.h"
 #include "vegetation.h"
@@ -77,6 +78,12 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_SYSCOMMAND:
             if ((wp & 0xfff0) == SC_KEYMENU) return 0;
+            break;
+        case WM_SYSKEYDOWN:
+            if(wp==VK_RETURN && (lp & LPARAM(0x20000000))) {
+                if(!(lp & LPARAM(0x40000000)))toggleFullscreen();
+                return 0;
+            }
             break;
         case WM_KEYDOWN: {
             int vk = (int)wp;
@@ -187,14 +194,27 @@ bool Game::createNativeWindow() {
         return false;
     }
 
-    int reqW = DEFAULT_W, reqH = DEFAULT_H;           // MW4_RES=WxH: screenshot hook (a size that fills the screen opens borderless)
-    if (const char* rs = getenv("MW4_RES")) { int a = 0, b = 0; if (sscanf(rs, "%dx%d", &a, &b) == 2 && a >= 320 && b >= 240) { reqW = a; reqH = b; } }
-    const bool fullPopup = reqW >= GetSystemMetrics(SM_CXSCREEN) || reqH >= GetSystemMetrics(SM_CYSCREEN);
+    int reqW = DEFAULT_W, reqH = DEFAULT_H;
+    bool exactCaptureSize=false;
+    if (const char* rs = getenv("MW4_RES")) { int a = 0, b = 0; if (sscanf(rs, "%dx%d", &a, &b) == 2 && a >= 320 && b >= 240) { reqW = a; reqH = b;exactCaptureSize=true; } }
+    const bool fullPopup = exactCaptureSize && (reqW >= GetSystemMetrics(SM_CXSCREEN) || reqH >= GetSystemMetrics(SM_CYSCREEN));
+    RECT work{};SystemParametersInfoA(SPI_GETWORKAREA,0,&work,0);
+    if(!exactCaptureSize) {
+        reqW=std::max(320,std::min(reqW,int(work.right-work.left)-40));
+        reqH=std::max(240,std::min(reqH,int(work.bottom-work.top)-80));
+    }
     RECT r = {0, 0, reqW, reqH};
     if (!fullPopup) AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int ww = r.right - r.left, wh = r.bottom - r.top;
     int sx = (GetSystemMetrics(SM_CXSCREEN) - ww) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - wh) / 2;
+    windowedStyle=WS_OVERLAPPEDWINDOW;
+    RECT restore={0,0,std::max(320,std::min(DEFAULT_W,int(work.right-work.left)-80)),std::max(240,std::min(DEFAULT_H,int(work.bottom-work.top)-100))};
+    AdjustWindowRect(&restore,windowedStyle,FALSE);
+    const int restoreW=restore.right-restore.left,restoreH=restore.bottom-restore.top;
+    windowedRect={work.left+(work.right-work.left-restoreW)/2,work.top+(work.bottom-work.top-restoreH)/2,0,0};
+    windowedRect.right=windowedRect.left+restoreW;windowedRect.bottom=windowedRect.top+restoreH;
+    fullscreen=fullPopup;
     SetLastError(0);
     hwnd = CreateWindowExA(0, wc.lpszClassName, "BREACH",
                            fullPopup ? (WS_POPUP | WS_VISIBLE) : WS_OVERLAPPEDWINDOW, fullPopup ? 0 : sx, fullPopup ? 0 : sy, ww, wh, nullptr, nullptr, hInst, nullptr);
@@ -204,6 +224,7 @@ bool Game::createNativeWindow() {
         return false;
     }
     hdc = GetDC(hwnd);
+    if(g_set.fullscreen&&!exactCaptureSize&&!fullscreen)toggleFullscreen();
     ShowWindow(hwnd, serverEnabled() ? SW_SHOWMINNOACTIVE : SW_SHOW);   // dedicated server: minimised, never drawn to
     UpdateWindow(hwnd);
     SetForegroundWindow(hwnd);
@@ -271,9 +292,12 @@ bool Game::createGLContext() {
 }
 
 void Game::toggleFullscreen() {
+    if(!hwnd)return;
     if (!fullscreen) {
         windowedStyle = (DWORD)GetWindowLongPtrA(hwnd, GWL_STYLE);
         GetWindowRect(hwnd, &windowedRect);
+        windowedPlacement.length=sizeof(windowedPlacement);
+        windowedPlacementValid=GetWindowPlacement(hwnd,&windowedPlacement)!=FALSE;
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
         SetWindowLongPtrA(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
@@ -283,11 +307,17 @@ void Game::toggleFullscreen() {
         fullscreen = true;
     } else {
         SetWindowLongPtrA(hwnd, GWL_STYLE, windowedStyle);
-        SetWindowPos(hwnd, nullptr, windowedRect.left, windowedRect.top,
-                     windowedRect.right - windowedRect.left, windowedRect.bottom - windowedRect.top,
-                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        if(windowedPlacementValid) {
+            SetWindowPlacement(hwnd,&windowedPlacement);
+            SetWindowPos(hwnd,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED|SWP_SHOWWINDOW);
+        } else SetWindowPos(hwnd, nullptr, windowedRect.left, windowedRect.top,
+                           windowedRect.right - windowedRect.left, windowedRect.bottom - windowedRect.top,
+                           SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         fullscreen = false;
     }
+    g_set.fullscreen=fullscreen;g_setDirty=true;
+    RECT client{};GetClientRect(hwnd,&client);
+    logLine("[display] mode=%s client=%ldx%ld",fullscreen?"fullscreen":"windowed",client.right,client.bottom);
     if (mouseCaptured) {
         RECT rc;
         GetClientRect(hwnd, &rc);
@@ -374,6 +404,7 @@ void Game::setupFonts() {
 }
 
 void Game::applyGfxQuality() {
+    if(graphicsVeryLow()){gfxQuality=0;screenAoRelease();cascadedShadowRelease();weatherRelease();}
     if (gfxQuality < 0) gfxQuality = 0;
     if (gfxQuality > 3) gfxQuality = 3;      // 3 = ULTRA (a real tier: 4096 shadows, wider camera-fit box, sharpened native output)
     if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
@@ -384,6 +415,10 @@ void Game::applyGfxQuality() {
     terrainBeginMap(mapIndex,gfxQuality);
     terrainBakeContactAO(gfxQuality,colliders);
     waterSurfaceSetQuality(gfxQuality);
+    vegetationPrepare(gfxQuality);
+    if(!graphicsVeryLow())weatherPrepare(mapIndex,gfxQuality);
+    if(graphicsVeryLow())releaseArsenalMaterials();
+    { extern void prepareGunMaterials();setGunMaterialQuality(gfxQuality);prepareGunMaterials(); }
     post.quality = gfxQuality;
     post.sharpenNative = gfxQuality >= 3;
     {   static const float fitR[4] = {36.0f, 40.0f, 48.0f, 58.0f};    // camera-fit shadow box half extent per tier (metres)
@@ -395,7 +430,7 @@ void Game::applyGfxQuality() {
     // not recreate targets in a match. LOW at native resolution bypasses it;
     // scaled LOW only copies the already-tonemapped scene, without bloom.
     postEnabled = true;
-    int sz = gfxQuality >= 3 ? 4096 : (gfxQuality == 2 ? 2048 : 1024);   // camera-fit box (+-36..58 m) makes the texels finer than the old fixed 116 m / 2048 at every tier
+    int sz = graphicsVeryLow()?512:gfxQuality >= 3 ? 4096 : (gfxQuality == 2 ? 2048 : 1024);
     if (!shadow.create(sz)) {
         if (!shadow.create(sz > 1024 ? sz / 2 : 512)) logLine("shadow map failed");
     }
@@ -406,13 +441,13 @@ void Game::applyGfxQuality() {
     }
 }
 
-bool Game::initResources() {
+void Game::reloadBaseMaterials() {
     LARGE_INTEGER textureStart, textureEnd, textureFrequency;
     QueryPerformanceFrequency(&textureFrequency);
     QueryPerformanceCounter(&textureStart);
     const long long textureBytesBefore = gfxTextureBytes;
-    // Real sets are loaded at 1K on every current tier; the procedural fallback is capped at 512.
-    const int matSize = 1024;
+    const int matSize = graphicsVeryLow()?256:1024;
+    for(int id=MAT_GROUND;id<=MAT_SAND;id++)matMaps[id].destroy();
     matMaps[MAT_GROUND]   = genMaterialMaps(MAT_GROUND, matSize);
     matMaps[MAT_ASPHALT]  = genMaterialMaps(MAT_ASPHALT, matSize);
     matMaps[MAT_CONCRETE] = genMaterialMaps(MAT_CONCRETE, matSize);
@@ -429,6 +464,12 @@ bool Game::initResources() {
     texMetal = matMaps[MAT_METAL].albedo;
     texWood = matMaps[MAT_WOOD].albedo;
     texSand = matMaps[MAT_SAND].albedo;
+    gfxVeryLowApplied=graphicsVeryLow();
+    logLine("[graphics-profile] very-low=%d base-textures=%d",graphicsVeryLow()?1:0,matSize);
+}
+
+bool Game::initResources() {
+    reloadBaseMaterials();
     texWhite = makeWhiteTexture();
     texSoft = texSoftParticle(64);
     texMuzzle = ::texMuzzle(128);
@@ -524,7 +565,11 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     rpg::loadDefaultConfig();                     // rpg.cfg next to the exe (created with the defaults on first run)
     settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
     progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
-    gfxQuality = g_set.quality;
+    if(cmd.find("--verylow")!=std::string::npos || (getenv("MW4_VERYLOW")&&atoi(getenv("MW4_VERYLOW"))!=0)) {
+        const bool dirty=g_setDirty;settingsApplyPreset(4);g_setDirty=dirty;
+    }
+    else if(cmd.find("--quality ")!=std::string::npos)g_set.veryLow=false;
+    gfxQuality = graphicsVeryLow()?0:g_set.quality;
     autoScale = g_set.autoScale;
     renderScale = g_set.renderScale;                 // G14: base render scale from the settings (--scale N overrides below)
 
@@ -544,6 +589,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     g_set.skin = clampInt(numArg("--operator ",g_set.skin),0,SKIN_COUNT-1);
     faceArg = numArg("--face ", -1);
     gfxQuality = clampInt(numArg("--quality ", gfxQuality), 0, 3);
+    if(graphicsVeryLow())gfxQuality=0;
     { size_t ip = cmd.find("--ip "); if (ip != std::string::npos) { netChoice = 2; joinIp = cmd.substr(ip + 5, cmd.find(' ', ip + 5) == std::string::npos ? std::string::npos : cmd.find(' ', ip + 5) - ip - 5); } }
     { char un[64] = {0}; DWORD unl = sizeof(un); if (GetUserNameA(un, &unl) && un[0]) playerName = un; }   // distinct default per PC
     if (cmd.find("--noscale") != std::string::npos) autoScale = false;
@@ -580,7 +626,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
         const char* gr = (const char*)glGetString(GL_RENDERER);
         int cls = gfxClassifyGpu(gr);
         logLine("GPU class %d (%s)%s", cls, gr ? gr : "?", firstRun ? ", first run" : "");
-        const bool flagged = cmd.find("--quality ") != std::string::npos || cmd.find("--scale ") != std::string::npos || cmd.find("--noscale") != std::string::npos || benchActive();
+        const bool flagged = graphicsVeryLow() || cmd.find("--quality ") != std::string::npos || cmd.find("--scale ") != std::string::npos || cmd.find("--noscale") != std::string::npos || benchActive();
         if (firstRun && cls != 0 && !flagged) {
             int q; float sc; bool gov;
             gfxPresetForGpu(cls, q, sc, gov);
@@ -806,6 +852,7 @@ void Game::saveScreenshot(const char* path) {
 
 void Game::shutdown() {
     screenAoRelease();
+    basicWorldRelease();
     extern void dust2Clear();dust2Clear();
     if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
     if (prog::g_profDirty) prog::profileSave(); // Includes pending XP and retriable Armory edits; read-only sessions remain protected.
@@ -976,6 +1023,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     }
 
     const bool profileFrames=getenv("MW4_PERF")!=nullptr||benchActive();
+    const bool reviewSettings=getenv("MW4_SETTINGS_CYCLE")!=nullptr;
     double profilePad=0,profileUpdate=0,profileRender=0,profilePadMax=0,profileUpdateMax=0,profileRenderMax=0;
     double profilePresent=0,profilePresentMax=0;
     int profileSamples=0;
@@ -987,6 +1035,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             DispatchMessageA(&msg);
         }
         if (!running) break;
+        if(reviewSettings)graphicsSettingsReview(frameNo);
 
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);

@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [string]$OutDir,
-    [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Low','Medium','High','Ultra'),
+    [ValidateSet('VeryLow','Low','Medium','High','Ultra')][string[]]$Tiers=@('Low','Medium','High','Ultra'),
     [ValidateRange(1,10)][int]$Runs=1,
     [ValidateRange(0,255)][int[]]$Maps=@(0,1,2,3,4),
     [string]$ExtraEnvironment='',
@@ -17,7 +17,7 @@ $buildRoot=if(Test-Path -LiteralPath $resolved -PathType Container){$resolved}el
 $executable=Join-Path $buildRoot 'Breach.exe'
 if(!(Test-Path -LiteralPath $executable) -or !(Test-Path -LiteralPath (Join-Path $buildRoot 'mw4_engine.dll'))){throw 'Build must contain Breach.exe and mw4_engine.dll.'}
 $null=New-Item -ItemType Directory -Path $OutDir -Force
-$tierArgs=@{Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
+$tierArgs=@{VeryLow=@(0,'0.65');Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
 $desktopName='BreachBench_'+[guid]::NewGuid().ToString('N')
 $runtimeLock=[IO.File]::Open((Join-Path $buildRoot '.qa.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
 $desktop=[BreachGraphicsCapture]::Open($desktopName)
@@ -36,6 +36,7 @@ try {
             if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
             Write-Output "Benchmarking $tier, run $run/$Runs (1920x1080)"
             $environment='MW4_RES=1920x1080;MW4_NOVSYNC=1'
+            if($tier -eq 'VeryLow'){$environment+=';MW4_VERYLOW=1'}
             if($ExtraEnvironment){$environment+=';'+$ExtraEnvironment}
             $assets=Get-GraphicsAssetHashes $buildRoot
             $exitCode=[BreachGraphicsCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$environment,300000)

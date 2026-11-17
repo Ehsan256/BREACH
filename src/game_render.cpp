@@ -578,7 +578,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         glBindTexture(GL_TEXTURE_2D, maps.rough.id);
         glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uUseTex", 1);
-        int hasMaps = !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
+        int hasMaps = !graphicsVeryLow() && !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
         sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
         sceneShader.set1i("uPhysicalMaterial",!classic&&maps.physical?1:0);

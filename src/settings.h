@@ -38,6 +38,8 @@ struct Settings {
     int vmPreset = 0;               // viewmodel framing preset: 0 CLASSIC (gun mid-size), 1 WIDE, 2 CLOSE (big, CoD-like); see vmPresetDef()
     float vmOffX = 0.0f, vmOffY = 0.0f, vmOffZ = 0.0f;   // viewmodel offset sliders on top of the preset (view units, +x right, +y up, +z toward the eye)
     int quality = 2;                // 0 LOW, 1 MEDIUM, 2 HIGH, 3 ULTRA
+    bool veryLow = false;           // Basic textures/effects; preserves the existing four tier numbers.
+    bool fullscreen = false;        // Borderless fullscreen; restores the previous window placement.
     bool autoScale = true;          // automatic render-scale governor
     bool showFps = false;
     // gameplay / HUD
@@ -94,7 +96,8 @@ int  settingsKeyConflict(int act, int vk);        // the OTHER action already us
 int  settingsBindKey(int act, int vk, bool swap);
 
 // G15: quality presets bundle the existing settings (quality tier -> shadows / AO taps / bloom / vignette, dynamic resolution, base render scale)
-static const int PRESET_COUNT = 4;                // LOW, MEDIUM, HIGH, ULTRA
+static const int PRESET_COUNT = 5;                // LOW, MEDIUM, HIGH, ULTRA, VERY LOW (appended for compatibility)
+inline bool graphicsVeryLow() { return g_set.veryLow; }
 const char* presetName(int p);                    // "CUSTOM" for -1
 void settingsApplyPreset(int p);
 int  settingsPresetIndex();                       // matching preset or -1

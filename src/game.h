@@ -1531,6 +1531,8 @@ private:
     void captureMouse(bool on);
     void clearGameplayInput();
     void toggleFullscreen();
+    void reloadBaseMaterials();
+    void graphicsSettingsReview(int frame);
     void updatePointLights();
 
     void render();
@@ -1606,6 +1608,9 @@ private:
     bool running = true;
     RECT windowedRect{};
     DWORD windowedStyle = 0;
+    WINDOWPLACEMENT windowedPlacement{};
+    bool windowedPlacementValid = false;
+    bool gfxVeryLowApplied = false;
     bool keys[256]{};
     bool pressed[256]{};
     bool mouseDown[3]{};

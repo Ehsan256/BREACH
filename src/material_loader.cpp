@@ -1,5 +1,6 @@
 #include "material_loader.h"
 #include "material_ids.h"
+#include "settings.h"
 #include "dds.h"
 #include "scene_fragment_embedded.h"
 #include "game_shaders.h"
@@ -202,6 +203,11 @@ bool loadWeaponFinish(int finish,int quality,MatMaps& out) {
 bool loadScannedMaterial(int id,int quality,MatMaps& out) {
     if(id<MAT_DESERT_SAND||id>=MAT_COUNT||!glGenVertexArrays)return false;
     const auto& desc=materialDesc(id);const std::string base=std::string("pbr/")+desc.name+"/";
+    if(graphicsVeryLow()) {
+        auto next=genMaterialMaps(desc.physicalParent,128);out.destroy();out=next;
+        logLine("[material] %s basic 128x128 (Very Low; scanned set bypassed)",desc.name);
+        return out.albedo.id!=0;
+    }
     // A bounded residency policy. These are texture payload bytes, not a driver VRAM query.
     static const long long budgets[]={96ll<<20,192ll<<20,384ll<<20,512ll<<20};
     quality=std::max(0,std::min(quality,3));
