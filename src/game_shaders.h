@@ -354,6 +354,7 @@ uniform vec3 uFlashPos;
 uniform vec3 uFlashColor;
 uniform float uFlashIntensity;
 uniform float uLightScale;
+uniform float uBlackout;
 uniform int uTonemap;
 uniform int uGlass;
 out vec4 frag;
@@ -428,7 +429,7 @@ void main(){
     bool sleeveCloth = operatorSurface && vUV.x < 0.5 && vUV.y >= 0.5;
     float expo = mix(220.0, 10.0, rough);
     float specular = pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
-    float highlight = operatorSurface ? (sleeveCloth ? 0.10 : 0.72) * ndl * uLightScale : 1.0;
+    float highlight = operatorSurface ? (sleeveCloth ? 0.10 : 0.72) * ndl * uLightScale : mix(1.0,uLightScale,uBlackout);
     col += vec3(1.0,0.92,0.78) * specular * highlight;
     if(uMetal > 0.0){
         vec3 R = reflect(-V, N);
@@ -449,7 +450,7 @@ void main(){
         vec3 grazing = sleeveCloth ? albedo * rough * 0.18
                                    : mix(grdA, skyA, N.y * 0.5 + 0.5) * (1.0 - rough) * 0.12;
         col += grazing * rim * uLightScale;
-    } else col += vec3(0.32,0.40,0.58) * rim * 0.20;
+    } else col += vec3(0.32,0.40,0.58) * rim * 0.20 * mix(1.0,uLightScale,uBlackout);
     if(uFlashIntensity > 0.0){
         vec3 d = uFlashPos - vWorld;
         float dist = length(d);
@@ -711,6 +712,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform float uBlackout;
 uniform int uThermal;
 uniform int uClassic;
 uniform sampler2D uClassicSky;
@@ -800,6 +802,13 @@ vec3 nightSky(vec3 ray){
     return mix(horN, col, smoothstep(-0.02, 0.025, ray.y));
 }
 
+vec3 blackoutSky(vec3 daylight,vec3 ray){
+    // A nearly black, cool horizon gives roofs a subtle outline. No artificial
+    // sun, moon or weather flash survives the blackout transition.
+    vec3 dark=mix(vec3(.002,.0035,.006),vec3(.0005,.001,.0025),smoothstep(0.0,.75,max(ray.y,0.0)));
+    return mix(daylight,dark,clamp(uBlackout,0.0,1.0));
+}
+
 void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
     if(uThermal == 1){
@@ -821,7 +830,7 @@ void main(){
         frag=vec4(uTonemap==1?col:pow(col,vec3(2.2)),1.0);return;
     }
     if(uNight > 0.5){
-        vec3 nc = nightSky(ray);
+        vec3 nc = blackoutSky(nightSky(ray),ray);
         if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
         frag = vec4(max(nc, 0.0), 1.0);
         return;
@@ -862,6 +871,7 @@ void main(){
 
     // below the horizon and the last sliver above it blend to the fog colour (== hor)
     col = mix(hor, col, smoothstep(-0.02, 0.025, ray.y));
+    col = blackoutSky(col,ray);
 
     if(uTonemap == 1) col = pow(acesTM(col * 1.15), vec3(0.4545));
     frag = vec4(max(col, 0.0), 1.0);

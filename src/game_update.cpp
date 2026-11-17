@@ -390,7 +390,7 @@ void Game::update(float dt) {
         if (net.active()) {
             // Opening the pause menu cannot anchor a live Riot player against
             // a blast. Resolve its existing airborne velocity without input.
-            if(rocketRiotOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f)){clearGameplayInput();updatePlayer(dt);}
+            if(rocketRiotOn()&&(!player.onGround||player.vel.x*player.vel.x+player.vel.z*player.vel.z>.1f||rocketRiotEventActive(RIOT_EVENT_BOUNCY_WORLD)||rocketRiotEventActive(RIOT_EVENT_EARTHQUAKE))){clearGameplayInput();updatePlayer(dt);}
             netPushLocal();
             net.update(gameTime);if(net.handoffBusy()){clearGameplayInput();return;}
             netHandleEvents();updateGrenades(dt);flashBlind=std::max(0.0f,flashBlind-dt);updateFX(dt);updateTimers(dt);
@@ -578,6 +578,9 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
+    // Reverse only movement intent: looking, aiming, menus and action bindings
+    // retain their ordinary meanings for the entire shared event.
+    if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS)){ix=-ix;iz=-iz;}
     // Extraction owns its recovery clock and skips the zombie-special timer
     // update. Keeping the previous maximum made one revive root permanent.
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
@@ -616,6 +619,8 @@ void Game::updatePlayer(float dt) {
     maxSpeed *= antiAirHandsBusy() ? .8f : weaponMove;
     if(huntOn())maxSpeed*=huntMoveScale(pvpLocalId());
     maxSpeed *= pvpm.evolutionRushScale(pvpLocalId());
+    const float riotSpeed=rocketRiotMoveScale();
+    maxSpeed *= riotSpeed;
     maxSpeed *= trav.speedMul;     // traversal.h: shallow water slowdown (1.0 elsewhere)
     if (updateTraversal(dt, iz, wantCrouch, actPressed(ACT_JUMP))) {   // ladders, kill volumes, water
         if (player.launch.active) rpg::launchLand(player.launch, 0.0f, rpg::config());
@@ -657,9 +662,9 @@ void Game::updatePlayer(float dt) {
         return;
     }
 
-    const float GRAVITY = 20.0f*evolutionChaosGravityScale(), JUMP_SPEED = 7.0f;
+    const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale(), JUMP_SPEED = rocketRiotJumpSpeed();
     const float GROUND_ACCEL = 6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
-    const float FRICTION = 6.0f, STOP_SPEED = 1.9f, MAX_AIR_SPEED = 11.5f;
+    const float FRICTION = 6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = 11.5f*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -669,6 +674,11 @@ void Game::updatePlayer(float dt) {
     const auto* chaosPlayer=pvpm.find(pvpLocalId());
     const float padImpulse=player.rootT<=0?evolutionChaosPadImpulse(pvpLocalId(),chaosPlayer?chaosPlayer->life:0,player.pos,player.onGround):0;
     if(padImpulse>0){player.vel.y=padImpulse;player.onGround=false;}
+    const float bounce=rocketRiotBounceImpulse(pvpLocalId(),chaosPlayer?chaosPlayer->life:0,player.pos,player.onGround);
+    if(bounce>0) {
+        player.vel.y=bounce;player.onGround=false;player.mantleCd=std::max(player.mantleCd,.22f);
+        audio.play(SND_JUMP,.30f,0,1.1f);
+    }
     // jump (before friction so chained hops keep their speed, like Source)
     if (actDown(ACT_JUMP) && player.onGround && player.rootT <= 0.0f) {
         float hs = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
@@ -692,7 +702,7 @@ void Game::updatePlayer(float dt) {
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
         if (add > 0.0f) {
-            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * pvpm.evolutionRushScale(pvpLocalId()) * dt);
+            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * pvpm.evolutionRushScale(pvpLocalId()) * riotSpeed * dt);
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
@@ -721,6 +731,10 @@ void Game::updatePlayer(float dt) {
         if (std::fabs(player.pos.x - before.x) < std::fabs(delta.x) - 1e-4f) player.vel.x = (player.pos.x - before.x) / dt;
         if (std::fabs(player.pos.z - before.z) < std::fabs(delta.z) - 1e-4f) player.vel.z = (player.pos.z - before.z) / dt;
     }
+    if(player.onGround&&player.health>0&&player.rootT<=0) {
+        const Vec3 quake=rocketRiotQuakeVelocity();
+        if(length2(quake)>0){moveCircle(player.pos,PR,quake*dt,hull,STEP_HEIGHT);clampToWorld(player.pos);}
+    }
 
     // vertical: stick to stairs/ramps on the ground, gravity/landing in the air
     if (player.onGround) {
@@ -736,7 +750,7 @@ void Game::updatePlayer(float dt) {
         }
     }
     if (!player.onGround) {
-        player.vel.y = std::max(-40.0f, player.vel.y - GRAVITY * dt);
+        player.vel.y = std::max(rocketRiotGravityScale()<1?-8.5f:-40.f, player.vel.y - GRAVITY * dt);
         float newY = player.pos.y + player.vel.y * dt;
         if (player.vel.y > 0.0f) {
             float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -810,6 +824,7 @@ void Game::updateLocomotion(float dt) {
         float lat = player.vel.x * rgt.x + player.vel.z * rgt.z;
         float rt = clampf(lat / 5.3f, -1.2f, 1.2f) * 0.017f * (1.0f - 0.75f * adsT) * (player.onGround ? 1.0f : 0.5f);
         rt += std::cos(player.bobPhase) * .0025f * player.camBob * (1.0f - adsCurve(adsT));
+        rt += rocketRiotQuakeRoll();
         rt *= g_set.fxScale;                                                         // C13
         player.camRoll += (rt - player.camRoll) * (1.0f - std::exp(-dt * 9.0f));
     }
@@ -1336,7 +1351,7 @@ void Game::tryFire() {
     w.cooldown = weaponShotCooldown(w,curWeapon,def.rpm * (mounted ? 1.0f : upgRpmMul(curWeapon)));
     // Match the accelerated reload, including a sprint-cancel after the round
     // commits. A locally accepted follow-up must also pass host rate limits.
-    if(rocketRiotOn())w.cooldown=RIOT_RELOAD_TIME;
+    if(rocketRiotOn())w.cooldown=rocketRiotFireInterval();
     vmKick = 1.0f;
     vmFlash = supp ? 0.0f : 0.055f;
     vmFire(def.recoil * upgRecoilMul(curWeapon));
@@ -2891,12 +2906,41 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 1] = c.y;
         pointColor[i * 3 + 2] = c.z;
     };
-    // transient lights first (muzzle flash, explosions), then the lamps nearest to the camera fill the remaining slots
-    if (muzzleLightT > 0) {
+    const float blackout=rocketRiotBlackoutBlend();
+    // During blackout the static power is out. Reserve the small light budget
+    // for nearby visible blasts, even on the day map's cheapest preset. Rank
+    // by influence rather than FIFO so a distant fireball cannot hide a local
+    // one, and reject lights screened from the camera by solid geometry.
+    if(blackout>0) {
+        struct Candidate {Vec3 pos,color;float radius,score;};
+        std::vector<Candidate> candidates;candidates.reserve(std::min(size_t(64),lightFx.size())+1);
+        const Vec3 cp=cameraPos();
+        auto candidate=[&](const Vec3& at,const Vec3& color,float radius) {
+            if(radius<=0)return;
+            const float k=clampf(1-length(at-cp)/(radius+8),0,1);
+            const float score=k*k*std::max(color.x,std::max(color.y,color.z));
+            if(score>.001f)candidates.push_back({at,color,radius,score});
+        };
+        if(muzzleLightT>0)candidate(muzzleLightPos,Vec3(1,.62f,.22f)*clampf(muzzleLightT/.065f,0,1.5f)*muzzleLightGain,muzzleLightRadius);
+        // The effects list is normally short. Bound this presentation walk
+        // under an extreme simultaneous barrage without altering gameplay FX.
+        for(size_t n=0;n<std::min(size_t(64),lightFx.size());++n) {
+            const auto& l=lightFx[lightFx.size()-1-n];
+            candidate(l.pos,l.color*clampf(l.t/std::max(.001f,l.maxT),0,1),l.radius);
+        }
+        const size_t inspect=std::min(size_t(12),candidates.size());
+        const int budget=std::min(12,std::max(4,pointLimit));
+        std::partial_sort(candidates.begin(),candidates.begin()+inspect,candidates.end(),[](const Candidate&a,const Candidate&b){return a.score>b.score;});
+        for(size_t i=0;i<inspect&&pointCount<budget;++i)if(lineOfSight(cp,candidates[i].pos))
+            add(candidates[i].pos,candidates[i].color,candidates[i].radius);
+        if(blackout>=.999f)return;
+    }
+    // Transient lights first in ordinary lighting, then nearby map lamps.
+    if (blackout<=0 && muzzleLightT > 0) {
         float k = clampf(muzzleLightT / 0.065f, 0.0f, 1.5f) * muzzleLightGain;
         add(muzzleLightPos, Vec3(1.0f, 0.62f, 0.22f) * (0.95f * k), muzzleLightRadius);
     }
-    for (auto& l : lightFx) {
+    if(blackout<=0)for (auto& l : lightFx) {
         float k = clampf(l.t / l.maxT, 0.0f, 1.0f);
         add(l.pos, l.color * k, l.radius);
     }
@@ -2912,7 +2956,7 @@ void Game::updatePointLights() {
             for (int k = 0; k < take; k++) {
                 int i = byDist[k].second;
                 float flicker = 0.90f + 0.10f * std::sin(gameTime * 5.0f + (float)i * 2.7f);
-                add(lamps[i].pos, lamps[i].color * (flicker * lampGain), lampRadius);
+                add(lamps[i].pos, lamps[i].color * (flicker * lampGain * (1-blackout)), lampRadius);
             }
         }
     }
