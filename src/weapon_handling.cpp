@@ -76,7 +76,7 @@ Tune tuneFor(int w) {
     else if (w == 6) t = {Vec3(0.35f, -0.33f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
     else if (w == 7) t = {Vec3(0.30f, -0.295f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
     else if (w == 8) t = {Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
-    else if (w == 9) t = {Vec3(0.27f, -0.285f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
+    else if (w == 9) t = {Vec3(.255f, -.278f, -.50f), Vec3(0, -.0935f, -.135f), 1.0f, .16f, -.045f, .015f}; // steel hand cannon; sight axis unchanged
     else if (w == W_SPECTRE) t = {Vec3(.34f,-.33f,-.66f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
     else if (w == W_BASTION) t = {Vec3(.39f,-.36f,-.73f),Vec3(0,-.1305f,.110f),.90f,.28f,-.045f,0};
     else if (w == W_THUNDER) t = {Vec3(.36f,-.34f,-.65f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
@@ -255,7 +255,8 @@ const Geo& geoFor(int w) {
         g[W_MARSHAL].gripL={-.012f,-.167f,-.222f};g[W_MARSHAL].muzzle={0,.038f,-.56f};
         g[W_MARSHAL].eject={-.069f,-.028f,-.245f};g[W_MARSHAL].seat={};
         g[W_MARSHAL].grabP={-.069f,-.028f,-.245f};g[W_MARSHAL].grabR={};g[W_MARSHAL].reach=.75f;
-        g[9].slideTravel = 0.05f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
+        g[9].slideTravel = 0.055f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
+        g[9].chargeP = Vec3(-.034f, -.006f, -.265f); // slide stop beneath the stationary barrel
     }
     return g[clampInt(w, 0, WEAPON_COUNT - 1)];
 }
@@ -353,6 +354,7 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
             p.foregrip={0,-.080f,p.geometry.gripL.z};
             p.mass=(w==2||w==W_BASTION)?1.35f:(w==3||w==W_SANDSTORM||w==W_GARAND||w==W_KAR98)?1.12f:p.geometry.pistolHand?.64f:1.f;
+            if(w==9)p.mass=.98f; // substantial steel frame, supported by both hands
             if(isEvolutionWeapon(w)){const float mass[]={.76f,.94f,1.22f,1.07f,1.10f,.80f};p.mass=mass[w-W_KESTREL];}
             // Bring the hip stance into human reach. ADS remains on the exact
             // modeled sight axis; framing does not change aim or projectile rays.

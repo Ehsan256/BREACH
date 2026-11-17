@@ -19,7 +19,7 @@ const ReloadProfile PROF_PUMP   = {0.0f, 0.0f, 0.0f, 0.0f, 0.35f, false, 0.0f, 0
 const ReloadProfile PROF_M320   = {0.30f, 0.25f, 0.25f, 0.08f, 0.12f, true,  0.0f, 0.55f, 0.50f, false, 1};
 const ReloadProfile PROF_MP7    = {0.22f, 0.30f, 0.26f, 0.20f, 0.26f, false, 0.22f, 0.62f, 0.42f, false, 0};
 const ReloadProfile PROF_AK     = {0.24f, 0.30f, 0.26f, 0.20f, 0.40f, false, 0.22f, 0.62f, 0.42f, false, 0};
-const ReloadProfile PROF_DEAGLE = {0.22f, 0.30f, 0.28f, 0.20f, 0.30f, false, 0.22f, 0.62f, 0.40f, false, 0};
+const ReloadProfile PROF_DEAGLE = {0.22f, 0.31f, 0.27f, 0.20f, 0.34f, false, 0.24f, 0.64f, 0.69f, false, 0};
 const ReloadProfile PROF_SPECTRE = {0.18f, 0.30f, 0.30f, 0.22f, 0.32f, false, 0.18f, 0.56f, 0.62f, false, 0};
 const ReloadProfile PROF_BASTION = {0.26f, 0.28f, 0.26f, 0.10f, 0.10f, true, 0.20f, 0.62f, 0.65f, false, 0};
 const ReloadProfile PROF_THUNDER = {0.26f, 0.30f, 0.28f, 0.16f, 0.42f, false, 0.22f, 0.62f, 0.50f, false, 0};
@@ -241,6 +241,9 @@ void reloadDebugFreeze(WeaponState& w, int wi, bool empty, float f) {
 //  Weapon overhaul helpers (see weapon_logic.h)
 // ====================================================================================================
 void recoilPatternStep(int weaponIdx, int shot, float& pitchMul, float& yawMul) {
+    // A deliberate trigger pull has a repeatable vertical kick, without the
+    // automatic rifle pattern's accumulated sideways drift.
+    if (weaponIdx == 9) { pitchMul = 1.0f; yawMul = 0.0f; return; }
     static const float vert[4] = {1.00f, 1.15f, 1.30f, 1.20f};
     if (shot < 0) shot = 0;
     if (shot < 4) { pitchMul = vert[shot]; yawMul = 0.0f; return; }
@@ -265,7 +268,7 @@ float sprintFireDelay(int weaponIdx) {
         case W_SPECTRE: return 0.10f; case W_BASTION: return 0.24f; case W_THUNDER: return 0.16f; case W_SANDSTORM: return 0.32f;
         case W_KESTREL: return .075f; case W_TRIDENT: return .11f; case W_ATLAS: return .16f;
         case W_FRONTIER: return .14f; case W_COACH: return .12f; case W_MARSHAL: return .08f;
-        case 9: return 0.10f;     // deagle
+        case 9: return 0.14f;     // heavy pistol returns from high ready
         default: return 0.0f;
     }
 }
@@ -353,7 +356,7 @@ BloomRow bloomRow(int w) {
         case W_FRONTIER: return {.65f,1.3f,1.8f};
         case W_COACH: return {.80f,1.6f,1.8f};
         case W_MARSHAL: return {.65f,1.7f,2.2f};
-        case 9: return {0.70f, 1.80f, 1.5f};      // Deagle
+        case 9: return {0.85f, 1.90f, 2.8f};      // .50 AE: recover between deliberate shots
         default: return {0, 0, 1.0f};
     }
 }
@@ -372,7 +375,7 @@ float weaponAdsSettleTime(int w) {
         case W_SPECTRE: return 0.20f; case W_BASTION: return 0.32f; case W_THUNDER: return 0.25f; case W_SANDSTORM: return 0.35f;
         case W_KESTREL: return .16f; case W_TRIDENT: return .21f; case W_ATLAS: return .27f;
         case W_FRONTIER: return .23f; case W_COACH: return .22f; case W_MARSHAL: return .17f;
-        case 6: return 0.30f; case 7: return 0.17f; case 9: return 0.14f; default: return 0.22f;
+        case 6: return 0.30f; case 7: return 0.17f; case 9: return 0.19f; default: return 0.22f;
     }
 }
 float bloomAdsScale(float e) { e = std::min(1.0f, std::max(0.0f, e)); return 1.0f - e; }

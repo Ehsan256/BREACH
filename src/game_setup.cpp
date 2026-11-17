@@ -741,6 +741,8 @@ int runRpgTests(Game&); int runRpgNetTests(Game&);
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
+    if(cmdline && strstr(cmdline,"--deagle-nettest"))return runDeagleNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--deagle-test"))return runDeagleTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--coop-tactics-test")){extern int runCoopTacticsTests(Game&);return runCoopTacticsTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--run-progress-test")){extern int runProgressTests(Game&);return runProgressTests(*this)?1:0;}
