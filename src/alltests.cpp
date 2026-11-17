@@ -61,7 +61,8 @@ extern int runProgressTests(Game&);
 extern int runHostHandoffTests(Game&);
 extern int runGraphicsTests();
 extern int runEvolutionReplayTests(Game&);
-static const int NSUITES = 51;
+extern int runClassicAkAssetTests();
+static const int NSUITES = 59;
 int Game::runAllTests() {
     struct Suite { const char* name; int rc; int pass, fail; };
     Suite s[NSUITES] = { {"coltest", 0, 0, 0}, {"reloadtest", 0, 0, 0}, {"zombietest", 0, 0, 0}, {"settingstest", 0, 0, 0}, {"stairtest", 0, 0, 0}, {"traveltest", 0, 0, 0}, {"pvptest", 0, 0, 0}, {"hudtest", 0, 0, 0}, {"upgradetest", 0, 0, 0}, {"lobbytest", 0, 0, 0}, {"padtest", 0, 0, 0}, {"tutorialtest", 0, 0, 0}, {"bottest", 0, 0, 0}, {"modetest", 0, 0, 0}, {"progtest", 0, 0, 0}, {"extractiontest", 0, 0, 0}, {"polishtest", 0, 0, 0}, {"experiencetest", 0, 0, 0}, {"ww2", 0, 0, 0}, {"airsupport", 0, 0, 0}, {"gunship", 0, 0, 0}, {"armory", 0, 0, 0}, {"menutest", 0, 0, 0}, {"antiair", 0, 0, 0} };
@@ -76,7 +77,12 @@ int Game::runAllTests() {
     s[40]={"sentrytest",0,0,0};s[41]={"dshktest",0,0,0};s[42]={"coop-tactics",0,0,0};s[43]={"run-progress-test",0,0,0};s[44]={"hosthandoff",0,0,0};
     s[45]={"pvpnettest",0,0,0};
     s[46]={"evolutionarcade",0,0,0};s[47]={"evodecoy",0,0,0};s[48]={"evolutionchaos",0,0,0};s[49]={"evolutionreplay",0,0,0};
-    s[50]={"graphicstest",0,0,0};
+    s[50]={"juggernaut-test",0,0,0};s[51]={"juggernautgame",0,0,0};
+    s[52]={"riot-test",0,0,0};s[53]={"riotgame",0,0,0};s[54]={"riotarena",0,0,0};
+    s[55]={"deagletest",0,0,0};
+    s[56]={"classicaktest",0,0,0};
+    s[57]={"classicakassettest",0,0,0};
+    s[58]={"graphicstest",0,0,0};
     for (int i = 0; i < NSUITES; i++) {
         long from = logSize();
         logLine("[alltests] running %s", s[i].name);
@@ -122,7 +128,15 @@ int Game::runAllTests() {
             case 47: s[i].rc=runEvolutionDecoyTests(*this);break;
             case 48: s[i].rc=runEvolutionChaosTests(*this);break;
             case 49: s[i].rc=runEvolutionReplayTests(*this);break;
-            case 50: s[i].rc=runGraphicsTests();break;
+            case 50: s[i].rc=runJuggernautTests();break;
+            case 51: s[i].rc=runJuggernautGameTests(*this);break;
+            case 52: s[i].rc=runRocketRiotTests();break;
+            case 53: s[i].rc=runRocketRiotGameTests(*this);break;
+            case 54: s[i].rc=runRocketRiotArenaTests(*this);break;
+            case 55: s[i].rc=runDeagleTests(*this);break;
+            case 56: s[i].rc=runClassicAkTests(*this);break;
+            case 57: s[i].rc=runClassicAkAssetTests();break;
+            case 58: s[i].rc=runGraphicsTests();break;
             case 39: s[i].rc=runPlayerRecoveryTests(*this);break;
             case 24: s[i].rc=runWoodenPalaceTests(*this);break;
             case 25: s[i].rc=runCastelTests(*this);break;

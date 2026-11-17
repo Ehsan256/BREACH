@@ -3,7 +3,7 @@ param(
     [string]$OutDir,                       # default: repo docs/images/graphics/<phase>
     [ValidateSet('VeryLow','Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
     [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
-    [ValidateRange(0,26)][int[]]$Maps=@(),  # native player-view coverage for selected maps
+    [ValidateRange(0,28)][int[]]$Maps=@(),  # includes Pool Day and main's Blast Foundry
     [ValidateRange(0,76)][int]$Weapon=0,
     [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720',
     [ValidateRange(2,600)][int]$Frames=90,
@@ -42,6 +42,13 @@ $tierArgs=@{VeryLow=@(0,'0.65');Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0
 # Absolute poses for map 2 (DESERT OUTPOST, spawn 0,0,28, walls +-35): subjects from level_desert.cpp
 $poses=[ordered]@{}
 $poses['settings-video']=@{Map=2;PlayerView=$true;Environment='MW4_PAUSE=2;MW4_MENUPAGE=3,2,0'}
+# Main's deterministic gameplay probes share the same isolated capture/evidence path.
+foreach($scene in @('challenger','armor_rear','owner')) {
+    $poses["juggernaut-$scene"]=@{Map=11;PlayerView=$true;ExtraArguments='--mode 2';Environment="MW4_VMDBG=nofire;MW4_JUGGERNAUT_PROBE=$scene"}
+}
+foreach($scene in @('arena','breach','reload')) {
+    $poses["riot-$scene"]=@{Map=28;PlayerView=$true;ExtraArguments='--mode 2';Environment="MW4_VMDBG=nofire;MW4_RIOT_PROBE=$scene"}
+}
 # Desert Outpost subjects (map 2)
 $poses['d2-spawnview']  =@{Map=2;PlayerView=$true}                                                          # player view at spawn (includes viewmodel)
 $poses['d2-oasis']      =@{Map=2;Eye=@(16.0,5.0,16.0);Focus=@(24.0,2.5,24.0)}                               # palms, pond, bushes

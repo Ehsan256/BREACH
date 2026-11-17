@@ -3,6 +3,7 @@
 #include "game.h"
 #include "arsenal_model.h"
 #include "models_arsenal.h"
+#include "classic_ak.h"
 #include <array>
 #include <cmath>
 
@@ -100,7 +101,7 @@ Tune tuneFor(int w) {
     else if (w == 6) t = {Vec3(0.35f, -0.33f, -0.64f), Vec3(0.0f, -0.0790f, 0.024f), 0.90f, 0.30f, -0.04f, 0.0f};      // M320: leaf sight top y 0.088
     else if (w == 7) t = {Vec3(0.30f, -0.295f, -0.50f), Vec3(0.0f, -0.0870f, -0.070f), 1.0f, 0.24f, -0.03f, 0.0f};      // MP7: enlarged red dot axis y 0.087
     else if (w == 8) t = {Vec3(0.345f, -0.33f, -0.63f), Vec3(0.0f, -0.0810f, 0.263f), 0.88f, 0.30f, -0.045f, 0.0f};    // AK-47: post top y 0.092
-    else if (w == 9) t = {Vec3(0.27f, -0.285f, -0.47f), Vec3(0.0f, -0.0935f, -0.135f), 1.0f, 0.20f, -0.02f, 0.0f};      // Deagle: sight tops y 0.0935
+    else if (w == 9) t = {Vec3(.255f, -.278f, -.50f), Vec3(0, -.0935f, -.135f), 1.0f, .16f, -.045f, .015f}; // steel hand cannon; sight axis unchanged
     else if (w == W_SPECTRE) t = {Vec3(.34f,-.33f,-.66f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
     else if (w == W_BASTION) t = {Vec3(.39f,-.36f,-.73f),Vec3(0,-.1305f,.110f),.90f,.28f,-.045f,0};
     else if (w == W_THUNDER) t = {Vec3(.36f,-.34f,-.65f),Vec3(0,-.1305f,.110f),.90f,.30f,-.04f,0};
@@ -313,7 +314,8 @@ const Geo& geoFor(int w) {
         g[W_MARSHAL].gripL={-.012f,-.167f,-.222f};g[W_MARSHAL].muzzle={0,.038f,-.56f};
         g[W_MARSHAL].eject={-.069f,-.028f,-.245f};g[W_MARSHAL].seat={};
         g[W_MARSHAL].grabP={-.069f,-.028f,-.245f};g[W_MARSHAL].grabR={};g[W_MARSHAL].reach=.75f;
-        g[9].slideTravel = 0.05f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
+        g[9].slideTravel = 0.055f; g[9].slideP = Vec3(-0.06f, 0.04f, -0.21f);
+        g[9].chargeP = Vec3(-.034f, -.006f, -.265f); // slide stop beneath the stationary barrel
     }
     return g[clampInt(w, 0, WEAPON_COUNT - 1)];
 }
@@ -396,6 +398,23 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
         const float support[WEAPON_COUNT]={.65f,.74f,.76f,.62f,.88f,.70f,.79f,.75f,.64f,.75f,.65f,.62f,.77f,.60f,.60f,.68f,.73f,.60f,.72f,.73f,.79f,.65f,.67f,.65f,.60f,.63f,.75f};
         for(int w=0;w<WEAPON_COUNT;w++) {
             auto& p=out[w];p.primary=rightSock(w);p.support=leftSock(w);p.geometry=geoFor(w);p.tune=tuneFor(w);
+            const ClassicAkGeometry* classic=w==8?classicAkGeometry():nullptr;
+            if(classic) {
+                // Contacts come from the imported weapon, never from the old
+                // procedural receiver or the original model's baked arms.
+                p.primary.H=classic->primary;p.primary.s.a=classic->primaryAxis;
+                // The steep wooden grip needs wrist extension while the palm
+                // stays on its measured contact. This brings the index pad
+                // into the original guard without lengthening the finger.
+                p.primary.s.tilt=-.32f;
+                p.primary.s.radius=.019f;p.support.a=classic->supportAxis;p.support.radius=.023f;
+                p.geometry.gripL=classic->support;p.geometry.muzzle=classic->muzzle;p.geometry.eject=classic->eject;
+                p.geometry.seat=classic->magazineSeat;p.geometry.seatTilt=classic->magazineTilt;
+                p.geometry.grabP=(Mat4::translation(classic->magazineSeat)*Mat4::rotationX(classic->magazineTilt)).transformPoint(classic->magazineContact);
+                p.geometry.grabR={-PI*.5f+classic->magazineTilt,0,0};
+                p.geometry.chargeP=classic->charge;p.geometry.slideTravel=classic->boltTravel;
+                p.tune.ads={-classic->ironRear.x*p.tune.scale,-classic->ironRear.y*p.tune.scale,-.36f-classic->ironRear.z*p.tune.scale};
+            }
             p.primary.s.scale=p.support.scale=1; // one soldier, one hand size
             float gripCurl=isArsenalWeapon(w)?.76f:curl[w],supportCurl=isArsenalWeapon(w)?.65f:support[w];
             p.primaryPose=handPreset(w==4?HP_KATANA:HP_PISTOL);p.primaryPose.middle=gripCurl;p.primaryPose.ring=gripCurl+.035f;p.primaryPose.pinky=gripCurl+.065f;
@@ -416,13 +435,16 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
                 p.magazineSocket.radius=w==W_ARSENAL_LMG_03?.032f:.028f;
                 if(w==W_ARSENAL_LMG_03)p.magazinePose=handPreset(HP_CUP);
             }
+            if(classic){p.trigger=classic->trigger;p.magazineContact=classic->magazineContact;p.magazineSocket.radius=.020f;}
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
             if(w==3||isTubeFedShotgun(w)||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
             if(w==W_GARAND||w==W_KAR98){p.magazineContact={0,0,-.015f};p.magazineSocket.radius=.020f;}
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
             p.foregrip={0,-.080f,p.geometry.gripL.z};
+            if(classic)p.foregrip=classic->support+Vec3(0,-.075f,0);
             p.mass=(w==2||w==W_BASTION)?1.35f:(w==3||w==W_SANDSTORM||w==W_GARAND||w==W_KAR98)?1.12f:p.geometry.pistolHand?.64f:1.f;
+            if(w==9)p.mass=.98f; // substantial steel frame, supported by both hands
             if(isEvolutionWeapon(w)){const float mass[]={.76f,.94f,1.22f,1.07f,1.10f,.80f};p.mass=mass[w-W_KESTREL];}
             if(isArsenalWeapon(w)) {
                 const auto& d=arsenalGeometry(arsenalWeaponSpec(w));p.mass=d.mass;p.trigger=d.primaryGrip+Vec3(0,.04f,-.06f);

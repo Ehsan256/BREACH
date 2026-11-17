@@ -1,6 +1,6 @@
 # LAN movement and throwables
 
-All peers must use protocol **15**. Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
+All peers must use the current protocol **45**. The original synchronization work below introduced protocol 15; subsequent changes are recorded in [the architecture history](ARCHITECTURE.md#network-protocol-versions). Older builds are rejected during the existing handshake. The UDP lobby, discovery, password, reliable event channel, voice relay, and co-op architecture remain in use. See [PvP combat polish](pvp-combat-polish.md) for the current human-match lifecycle and health authority.
 
 ## What changed
 

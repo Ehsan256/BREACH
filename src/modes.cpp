@@ -81,7 +81,7 @@ void ModeState::addStreak(int id, int type) {
 }
 bool ModeState::teamSeesEnemies(const PvpMatch& m, int team) const { return team >= 0 && team < 2 && m.t < uavUntil[team]; }
 
-static bool enemyOf(const PvpMatch& m, const PvpPlayer& a, const PvpPlayer& b) { return m.teamMode() ? a.team != b.team : a.id != b.id; }
+static bool enemyOf(const PvpMatch& m, const PvpPlayer& a, const PvpPlayer& b) { return !m.sameSide(a,b); }
 
 int ModeState::sndAlive(const PvpMatch& m, int team) const {
     int n = 0;
@@ -98,7 +98,7 @@ bool ModeState::sndNearSite(const PvpMatch& m, const Vec3& p, int* out) const {
 }
 
 void ModeState::onKill(PvpMatch& m, int killer, int victim) {
-    if ((m.mode == PVP_EVOLUTION || m.mode == PVP_WW2 || m.mode == PVP_KNIVES)) return;
+    if ((m.mode == PVP_EVOLUTION || m.mode == PVP_WW2 || m.mode == PVP_KNIVES || m.mode == PVP_ROCKET_RIOT)) return;
     PlStreak& vs = st(victim);
     vs.kills = 0;
     const PvpPlayer* v = m.find(victim);
@@ -155,7 +155,7 @@ std::vector<int> ModeState::sndStartRound(PvpMatch& m) {
 }
 
 bool ModeState::useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float yaw) {
-    if ((m.mode == PVP_EVOLUTION || m.mode == PVP_WW2 || m.mode == PVP_KNIVES)) return false;
+    if ((m.mode == PVP_EVOLUTION || m.mode == PVP_WW2 || m.mode == PVP_KNIVES || m.mode == PVP_ROCKET_RIOT)) return false;
     const PvpPlayer* p = m.find(id);
     if (!p || !p->alive || m.over) return false;
     PlStreak& s = st(id);
@@ -178,7 +178,7 @@ bool ModeState::useStreak(PvpMatch& m, int id, int type, const Vec3& pos, float 
     return true;
 }
 bool ModeState::deploySentry(PvpMatch& m, int id, const Vec3& pos, float yaw) {
-    if (m.mode == PVP_EVOLUTION || m.mode == PVP_WW2 || m.mode == PVP_KNIVES) return false;
+    if (m.mode == PVP_EVOLUTION || m.mode == PVP_WW2 || m.mode == PVP_KNIVES || m.mode == PVP_ROCKET_RIOT) return false;
     const PvpPlayer* p = m.find(id);
     if (!p || !p->alive || m.over) return false;
     int mine = 0; size_t oldest = sentries.size();
@@ -264,7 +264,7 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
             if (!gone) {
                 for (auto& p : m.pl) {
                     if (!p.present || !p.alive || d2(p.pos, tg.pos) > R.tagRadius || std::fabs(p.pos.y - tg.pos.y) > 2.5f) continue;
-                    if (p.team == tg.team) { p.score += 10; events.push_back({ ModeEvent::TAG_DENY, p.id, tg.victim }); }
+                    if (p.team == tg.team) { if(m.mode!=PVP_JUGGERNAUT&&m.mode!=PVP_ROCKET_RIOT)p.score += 10; events.push_back({ ModeEvent::TAG_DENY, p.id, tg.victim }); }
                     else { m.teamScore[p.team ? 1 : 0]++; p.score += 50; p.objective++; events.push_back({ ModeEvent::TAG_CONFIRM, p.id, tg.victim }); }
                     gone = true;
                     break;
@@ -304,7 +304,7 @@ std::vector<int> ModeState::tickMode(PvpMatch& m, float dt, const std::function<
                 if (!p.present || !p.alive || d2(p.pos, c.pos) > 1.8f) continue;
                 if (c.reward == CR_HEALTH || c.reward == CR_AMMO) rewards.push_back({ p.id, c.reward });
                 else addStreak(p.id, c.reward == CR_UAV ? STK_UAV : STK_SENTRY);
-                p.score += 10;
+                if(m.mode!=PVP_JUGGERNAUT&&m.mode!=PVP_ROCKET_RIOT)p.score += 10;
                 events.push_back({ ModeEvent::CRATE_CLAIMED, c.reward, p.id });
                 gone = true;
                 break;

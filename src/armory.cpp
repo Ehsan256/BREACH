@@ -236,7 +236,7 @@ int normalize(WeaponConfig& c, const Inventory* inv, ValidationMode mode) {
 int normalizeGadgets(std::array<int, 3>& kit) {
     int fixes=0; std::set<int> used;
     for(int& type:kit) {
-        if(type<0||type>=GT_DECOY||used.count(type)) {
+        if(type<0||type>=GT_COUNT||used.count(type)) {
             type=0;while(used.count(type))++type;++fixes;
         }
         used.insert(type);

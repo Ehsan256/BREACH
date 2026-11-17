@@ -89,6 +89,51 @@ int Game::runMenuTests() {
     t.netMode=0;const bool trainBound=isolatedHost(true);if(trainBound)t.menuSetRole(1);
     check("configuring an isolated Train host repairs stale co-op settings",trainBound&&t.net.isHost()&&!t.net.coop()&&t.net.netMap()==trainMapId());t.net.leave();
 
+    reset(PG_MAIN);select(RID_JUGGERNAUT);key(VK_RETURN);
+    check("Juggernaut shortcut selects a compact compatible arena without a team selector",t.mu.page==PG_PLAY&&t.pvpSel==PVP_JUGGERNAUT&&t.mapIndex==menuJuggernautMap()&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->supports(PVP_JUGGERNAUT)&&!select(RID_TEAM)&&select(RID_BOTS));
+    check("Juggernaut card explains scoring and unrestricted equipment",t.menuHelp(RID_JUGGERNAUT).find("+25")!=std::string::npos&&t.menuHelp(RID_JUGGERNAUT).find("every gadget")!=std::string::npos);
+    t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,-1);
+    bool relayLocked=false;for(const auto& row:rows())if(row.id==RID_LANMODE)relayLocked=!row.enabled;
+    check("Juggernaut locks competitive LAN and hides team selection",relayLocked&&t.netMode==1&&!select(RID_TEAM));
+    t.netMode=0;const bool relayBound=isolatedHost(true);if(relayBound)t.menuSetRole(1);
+    check("Juggernaut host repairs stale co-op configuration",relayBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1);t.net.leave();
+
+    reset(PG_MAIN);select(RID_ROCKET_RIOT);key(VK_RETURN);
+    check("Rocket Riot shortcut selects its authored arena and fixed M320",t.mu.page==PG_PLAY&&t.pvpSel==PVP_ROCKET_RIOT&&pvpRulesForMap(t.mapIndex)&&pvpRulesForMap(t.mapIndex)->riotAuthored&&!select(RID_TEAM));
+    bool fixedRiotMap=false,fixedRiotGun=false;
+    for(const auto& row:rows()){if(row.id==RID_MAP)fixedRiotMap=!row.enabled;if(row.id==RID_WEAPON)fixedRiotGun=!row.enabled&&row.value.find("M320")!=std::string::npos;}
+    const int riotMap=t.mapIndex;t.menuAdjust(RID_MAP,1);t.menuAdjust(RID_WEAPON,1);
+    check("Rocket Riot protects map and loadout from stale selector input",fixedRiotMap&&fixedRiotGun&&t.mapIndex==riotMap);
+    check("Rocket Riot help explains the objective instead of kill scoring",t.menuHelp(RID_ROCKET_RIOT).find("75")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("sudden death")!=std::string::npos);
+    t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,1);
+    const bool riotBound=isolatedHost(true);if(riotBound)t.menuSetRole(1);
+    check("Rocket Riot keeps LAN competitive without a team selector",riotBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&!select(RID_TEAM)&&t.net.netMap()==riotMap);t.net.leave();
+    t.menuAdjust(RID_MODE,MODE_SURVIVAL-(int)t.gameMode);
+    check("leaving Riot for survival rebuilds an ordinary map and removes Riot cover",t.gameMode==MODE_SURVIVAL&&t.mapIndex!=riotMap&&t.riotCover.items.empty());
+    t.mu.page=PG_MAPS;
+    check("survival map browser excludes the dedicated Riot arena",!select(RID_MAP0+riotMap));
+    const int ordinaryMap=t.mapIndex;t.menuActivate(RID_MAP0+riotMap);
+    check("stale map activation cannot place survival on the Riot arena",t.mapIndex==ordinaryMap);
+    check("match settings cannot place survival on the Riot arena",!t.msChangeMap(riotMap)&&t.mapIndex==ordinaryMap);
+    t.gameMode=MODE_PRACTICE;t.mu.page=PG_MAPS;
+    const bool practiceRiot=select(RID_MAP0+riotMap);t.menuActivate(RID_MAP0+riotMap);
+    check("practice can explore the complete Riot arena",practiceRiot&&t.mapIndex==riotMap);
+    t.menuAdjust(RID_MODE,MODE_DEATHMATCH-(int)t.gameMode);
+    check("returning from practice to Riot retains the selected authored arena",t.gameMode==MODE_DEATHMATCH&&t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.riotCover.items.size()==16&&t.ramps.size()==4);
+    t.menuActivate(RID_MAP0+ordinaryMap);
+    check("stale direct map selection cannot override a fixed Riot arena",t.mapIndex==riotMap);
+    t.pvpm.active=true;t.pvpm.mode=PVP_ROCKET_RIOT;t.pvpm.rules=pvpRulesForMap(riotMap);t.pvpm.over=false;
+    check("rematch rejects unsupported modes before stopping the current Riot match",!t.pvpLaunchRematch(riotMap,PVP_TDM,{})&&t.pvpm.active&&t.pvpm.mode==PVP_ROCKET_RIOT);
+    t.pvpm.timeLeft=0;t.pvpm.riotOvertime=true;t.matchApplied=matchset::Config();t.matchDraft=t.matchApplied;t.matchDraft.roundSeconds=120;
+    t.msApplyDraft();
+    check("irrelevant round-time override cannot revive the Riot clock during sudden death",t.pvpm.timeLeft==0&&t.pvpm.riotOvertime&&t.pvpm.rules->timeLimit[PVP_ROCKET_RIOT]==300);
+    t.pvpm.active=false;t.matchApplied=t.matchDraft=matchset::Config();
+    reset(PG_MODES);t.mu.modeReturn=PG_PLAY;t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_HUNT;t.pvpBotCount=0;
+    t.menuActivate(500+PVP_ROCKET_RIOT);
+    check("offline gallery entry supplies opponents after a human-only Hunt selection",t.pvpSel==PVP_ROCKET_RIOT&&t.mapIndex==riotMap&&t.pvpBotCount>=3&&t.mu.page==PG_PLAY);
+    t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=riotMap-1;t.menuAdjust(RID_MAP,1);
+    check("ordinary PvP arrow navigation skips the Riot-only arena",t.mapIndex!=riotMap);
+
     reset(PG_MULTI);t.gameMode=MODE_DEATHMATCH;t.pvpSel=PVP_TDM;t.mapIndex=huntDefaultMap();t.buildLevel();t.netMode=0;
     const bool huntBound=isolatedHost(true);if(huntBound)t.menuSetRole(1);
     check("Hunt transition fixture binds an isolated previous co-op lobby",huntBound&&t.net.isHost()&&t.net.coop());

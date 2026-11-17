@@ -1,5 +1,6 @@
 // Headless lobby browser tests.   Breach.exe --lobbytest --mute   (also a suite of --alltests). Results as "[lobbytest] PASS/FAIL" lines in mw4.log.
 #include "lobby.h"
+#include "pvp.h"
 
 #include <cstdio>
 #include <cstring>
@@ -56,6 +57,12 @@ int runLobbyTests() {
         report("Evolution advertises as its own lobby mode",lobbyDecodeInfo(lobbyEncodeInfo(t,10).c_str(),t2,tok)&&t2.mode==LM_EVOLUTION&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"EVOLUTION"));
         t.mode=LM_HUNT;t.mapId=22;t.mapName="BLACKWATER";
         report("Hunt advertises distinctly on its authored campaign map",lobbyDecodeInfo(lobbyEncodeInfo(t,11).c_str(),t2,tok)&&t2.mode==LM_HUNT&&t2.mapId==22&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"HUNT"));
+        t.mode=lobbyModeForPvp(PVP_JUGGERNAUT);t.name="RELAY";
+        report("Juggernaut discovery retains its dedicated mode and readable name",lobbyDecodeInfo(lobbyEncodeInfo(t,12).c_str(),t2,tok)&&t2.mode==LM_JUGGERNAUT&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"JUGGERNAUT RELAY"));
+        report("relay and role-assigned lobbies suppress manual team controls",!lobbyUsesTeams(LM_JUGGERNAUT)&&!lobbyUsesTeams(LM_FFA)&&!lobbyUsesTeams(LM_EVOLUTION)&&!lobbyUsesTeams(LM_HUNT)&&lobbyUsesTeams(LM_WW2)&&lobbyUsesTeams(LM_CASTEL)&&lobbyUsesTeams(LM_TDM));
+        report("appending relay preserves established lobby wire identifiers",LM_HUNT==12&&LM_JUGGERNAUT==13&&lobbyModeForPvp(PVP_EVOLUTION)==LM_EVOLUTION&&lobbyModeForPvp(PVP_HUNT)==LM_HUNT&&lobbyModeForPvp(PVP_DOM)==LM_DOM);
+        t.mode=lobbyModeForPvp(PVP_ROCKET_RIOT);t.name="RIOT";t.mapId=28;t.mapName="BLAST FOUNDRY";
+        report("Rocket Riot lobby round-trips its dedicated mode without manual teams",lobbyDecodeInfo(lobbyEncodeInfo(t,13).c_str(),t2,tok)&&t2.mode==LM_ROCKET_RIOT&&LM_ROCKET_RIOT==14&&!lobbyUsesTeams(t2.mode)&&!strcmp(LOBBY_MODE_NAMES[t2.mode],"ROCKET RIOT"));
 
         int p = 0; unsigned q = 0;
         report("query round-trips", lobbyDecodeQuery(lobbyEncodeQuery(77).c_str(), p, q) && p == NET_PROTO && q == 77);

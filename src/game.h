@@ -48,6 +48,8 @@
 #include "wave_support.h"
 #include "coop_tactics.h"
 #include "palace_structure.h"
+#include "rocket_riot_cover.h"
+#include "rocket_riot_game.h"
 #include "combat_reactions.h"
 #include "hunt.h"
 #include "hunt_net.h"
@@ -146,7 +148,7 @@ static const WeaponDef WEAPONS[] = {
     // 7.62x39: heavy hitter, heavy climb, irons
     { "AK-47", 30, 90, 210, 37.0f, 600.0f, true,  deg2rad(2.30f), deg2rad(0.26f), 2.35f, 1.45f, 230.0f, 62.0f, 0, 1, 0, 0.0f, 100.0f, 0.70f, 2.0f, 0.72f },
     // .50 AE hand cannon: semi-auto, strong kick, quick to raise
-    { "DEAGLE .50", 7, 21, 42, 62.0f, 220.0f, false, deg2rad(2.00f), deg2rad(0.22f), 1.70f, 1.70f, 170.0f, 64.0f, 0, 1, 0, 0.0f, 60.0f, 0.80f, 2.0f, 0.75f },
+    { "DEAGLE .50", 7, 21, 42, 75.0f, 180.0f, false, deg2rad(2.10f), deg2rad(0.12f), 1.95f, 2.15f, 170.0f, 64.0f, 0, 1, 0, 18.0f, 75.0f, 0.60f, 2.0f, 0.75f },
     // Operator signature weapons: exceptional output, with distinct ammunition and handling costs.
     { "SPECTRE .300", 30, 60, 120, 40.0f, 650.0f, true, deg2rad(1.30f), deg2rad(0.10f), 2.55f, 0.90f, 280.0f, 58.0f, 0, 1, 1, 90.0f, 220.0f, 0.80f, 2.1f, 0.85f },
     { "BASTION 7.62", 80, 160, 240, 32.0f, 750.0f, true, deg2rad(3.00f), deg2rad(0.32f), 5.20f, 1.60f, 320.0f, 58.0f, 0, 1, 1, 140.0f, 280.0f, 0.85f, 1.8f, 0.90f },
@@ -239,7 +241,7 @@ static inline void shotgunSplash(int crowd, float dist, float& radius, float& fr
     frac = 0.30f * distF;
 }
 // Compatibility values for damage checks; combat uses the weapon definition.
-static const float ZOMBIE_HEAD_SNIPER = 276.0f, ZOMBIE_HEAD_DEAGLE = 124.0f;
+static const float ZOMBIE_HEAD_SNIPER = 276.0f, ZOMBIE_HEAD_DEAGLE = 150.0f;
 // Optics improve sighting, never damage.
 static inline float scopedRifleMul(bool head) { (void)head; return 1.0f; }
 // rayEnemy reports the global part multiplier (head 2.6, neck 1.5, torso 1.0, limb 0.7); this maps it to the weapon's own head / limb scaling
@@ -409,6 +411,8 @@ struct Enemy {
     float animCrouch = 0, animCrouchV = 0;     // soldier crouch (hiding / taking cover), spring
     bool gunshipOperator = false;              // seated tablet/drone controller pose
     bool huntHunter = false;
+    bool juggernautArmor = false;
+    float juggernautIntegrity = 1.0f;           // presentation only: health / armor-role maximum
     float gunshipSit = 0, gunshipSitV = 0;      // smooth controller seating / standing transition
     float animReloadT = 0;                     // soldier reload gesture time left (set by the AI when a burst ends), 0 = none
     // --- enemy types / specials (enemy_types.cpp) ---
@@ -679,7 +683,20 @@ class Game {
     friend int runRpgTests(Game&);
     friend int runRpgNetTests(Game&);
     friend int runHandsTests(Game&);
+    friend int runDeagleTests(Game&);
+    friend int runDeagleNetTests(Game&);
+    friend int runClassicAkTests(Game&);
+    friend void classicAkNativeProbe(Game&,float);
+    friend void deagleNativeProbe(Game&,float);
     friend int runHuntTests(Game&);
+    friend int runJuggernautGameTests(Game&);
+    friend int runJuggernautNetTests(Game&);
+    friend void juggernautNativeProbe(Game&,float);
+    friend int runRocketRiotGameTests(Game&);
+    friend int runRocketRiotNetTests(Game&);
+    friend int runRocketRiotArenaTests(Game&);
+    friend void rocketRiotNativeProbe(Game&,float);
+    friend void buildRocketRiotLevel(Game&);
     friend int runHuntGameTests(Game&);
     friend int runHuntNetTests(Game&);
     friend int runHuntWorldTests(Game&);
@@ -751,6 +768,28 @@ private:
     AntiAirState antiAir;
     PalaceHazards palaceHazards;
     PalaceStructures palaceStructures;
+    RocketRiotCover riotCover;
+    RocketRiotRuntime riot;
+    bool rocketRiotOn() const;
+    void rocketRiotLoadout();
+    void rocketRiotReset();
+    void rocketRiotUpdate(float dt);
+    void rocketRiotBlast(Grenade& grenade);
+    bool rocketRiotRead(int sender,const std::string& line);
+    void rocketRiotLaunchLocal(const Vec3& impulse);
+    void rocketRiotHud();
+    void rocketRiotDrawWorld();
+    int riotSeenEpoch=-1,riotSeenEvent=-1,riotSeenScore=0;
+    float riotAnnounce=0,riotScorePulse=0;
+    void riotCoverBuild();
+    void riotCoverReset();
+    void riotCoverUpdate(float dt);
+    void riotCoverBlast(const Vec3& pos,float radius,float damage,int owner);
+    void riotCoverApply(int piece,float health,int seq,bool effects);
+    void riotCoverSync(bool reliable,bool full=false);
+    bool riotCoverRead(int sender,const std::string& line);
+    void riotCoverDrawWorld();
+    void riotCoverDrawShadows();
     TrainMatch train;
     TrainRuntime trainRt;
     bool trainOn() const;
@@ -1035,6 +1074,14 @@ private:
     void thermalInput();
     // PvP modes (pvp.cpp / pvp.h): inert unless the current map registered PvpRules and pvpStart() succeeded
     PvpMatch pvpm;
+    bool juggernautOn() const;
+    void juggernautUpdate(float dt);
+    void juggernautHud();
+    void juggernautDrawWorld();
+    float pvpMaxHealth(int id) const;
+    float pvpMaxArmor(int id) const;
+    float juggernautAnnounce=0;
+    int juggernautSeenEvent=-1, juggernautAppliedEvent=-1, juggernautAppliedEpoch=-1;
     HuntState hunt;
     HuntRotation huntRotation;
     HuntNetRuntime huntNet;

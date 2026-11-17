@@ -4,7 +4,7 @@ param(
     [string[]]$Only=@(),
     [ValidateRange(0,76)][int[]]$WeaponIds=@(),
     [ValidateRange(0,3)][int]$Quality=1,
-    [ValidateRange(0,26)][int]$Map=0,
+    [ValidateRange(0,28)][int]$Map=0,
     [ValidatePattern('^[0-9]{3,4}x[0-9]{3,4}$')][string]$Resolution='1280x720',
     [ValidatePattern('^[a-zA-Z0-9_-]*$')][string]$Label='',
     [ValidateRange(15,600)][int]$FireFrames=60,
