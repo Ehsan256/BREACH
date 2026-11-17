@@ -60,10 +60,10 @@ void Game::spawnPvpBot(const matchset::BotSlot& slot) {
     if(rs.spawn.index<0){bot->present=false;return;}
     const float reactionScale[matchset::SKILL_COUNT]={1.6f,1.f,.75f,.5f};
     Enemy e;e.pvpBotId=id;e.pvpBotLife=bot->life;e.pos=rs.spawn.spawn.pos;e.yaw=rs.spawn.spawn.yaw;
-    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
+    e.operatorId=i%SKIN_COUNT;e.operatorWeapon=rocketRiotOn()?RIOT_WEAPON:pvpEvolutionOn()?pvpm.evolutionWeapon(0):weapons[i%7];e.type=ET_RIFLEMAN;e.passive=true;e.targetId=-2;
     if(worldWarOn()){e.worldWarFaction=bot->team;e.operatorId=2;e.operatorWeapon=worldWarWeapon(e.worldWarFaction,i%3);}
     e.seed=(i+1)*.37f;e.speed=3.4f;e.maxHealth=e.health=100;e.netId=99010+i+bot->life*100;e.reaction=.4f*reactionScale[matchset::clampSkill(slot.skill)];
-    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
+    enemies.push_back(e);auto& w=pvpBotWeapons[id];w=WeaponState();w.mag=rocketRiotOn()?1:WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;
 }
 void Game::startPvpBots() {
     if(huntOn()||!pvpOn()||(net.active()&&!net.isHost())||!pvpm.rules)return;
@@ -91,6 +91,7 @@ void Game::updatePvpBots(float dt) {
         auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->present)continue;
         e.alive=bot->alive;e.health=bot->health;ms.setUse(bot->id,false);
         auto& w=pvpBotWeapons[bot->id];
+        if(rocketRiotOn()&&e.operatorWeapon!=RIOT_WEAPON){e.operatorWeapon=RIOT_WEAPON;w=WeaponState();w.mag=1;w.reserve=32;}
         if(pvpEvolutionOn()&&e.operatorWeapon!=pvpm.evolutionWeapon(bot->evolutionStage)){
             e.operatorWeapon=pvpm.evolutionWeapon(bot->evolutionStage);w=WeaponState();
             w.mag=WEAPONS[e.operatorWeapon].magSize;w.reserve=1000;e.attackT=0;e.reaction=.45f;
@@ -98,13 +99,13 @@ void Game::updatePvpBots(float dt) {
         const int wi=e.operatorWeapon;const auto& def=WEAPONS[wi];
         if(e.pvpBotLife!=bot->life) {
             e.pvpBotLife=bot->life;e.netId=99010+(bot->id-matchset::BOT_ID_BASE)+bot->life*100;e.pos=bot->pos;e.deathTime=0;e.deathLift=0;e.path.clear();e.pathIdx=0;e.vel={};
-            e.yaw=0;w=WeaponState();w.mag=def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;
+            e.yaw=0;w=WeaponState();w.mag=rocketRiotOn()?1:def.magSize;w.reserve=1000;e.reaction=.4f;e.attackT=0;
         }
         if(!e.alive||pvpm.over){e.vel={};weaponBurstCancel(w);continue;}
         if(pvpm.mode==PVP_SND&&(!ms.roundLive||pvpm.isProtected(bot->id)))continue;
         // A decoy can distract a grounded bot; a body already in flight must
         // finish its collision/landing update before it can stop to investigate.
-        if(pvpEvolutionOn()&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
+        if((pvpEvolutionOn()||juggernautOn())&&std::fabs(e.vel.y)<.001f&&e.pos.y<=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)+.08f&&evoDecoyBot(e,w,dt))continue;
         const PvpPlayer* target=nullptr;float nearest=1e9f;
         for(const auto& p:pvpm.pl)if(p.present&&p.alive&&p.id!=bot->id&&!pvpm.sameSide(*bot,p)) {
             float d=length(p.pos-e.pos);
@@ -112,12 +113,18 @@ void Game::updatePvpBots(float dt) {
         }
         Vec3 goal=target?target->pos:e.pathGoal;
         bool objective=false;
+        if(!target&&juggernautOn()&&bot->id!=pvpm.juggernautId)if(const auto* owner=pvpm.find(pvpm.juggernautId)){goal=owner->pos;objective=true;}
         // Bots get the same brief radar information as humans. Between pulses
         // they resume their ordinary search rather than tracking through walls.
         if(!target&&pvpEvolutionOn()&&pvpm.evolutionPulseActive()) {
             if(const auto* leader=pvpm.find(pvpm.evolutionLeader()))if(leader->id!=bot->id){goal=leader->pos;objective=true;}
         }
-        if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
+        if(rocketRiotOn()&&!pvpm.rules->points.empty()) {
+            goal=pvpm.rules->points[clampInt(pvpm.riotZone,0,(int)pvpm.rules->points.size()-1)].pos;
+            // A small deterministic offset spreads challengers around the ring.
+            const float angle=(bot->id%7)*.8976f;goal+=Vec3(std::sin(angle)*1.1f,0,std::cos(angle)*1.1f);objective=true;
+        }
+        else if(trainOn()){goal=trainBotGoal(bot->id,e.pos);objective=true;}
         else if(pvpm.mode==PVP_CASTEL) {
             const int enemy=1-bot->team;
             goal=pvpm.rules->castleFlag[pvpm.castleCarrier[enemy]==bot->id?bot->team:enemy];
@@ -171,7 +178,7 @@ void Game::updatePvpBots(float dt) {
         float stop=def.kind==1?1.4f:objective?1.1f:1.6f;
         if(pvpm.mode==PVP_KC&&objective)stop=std::min(stop,pvpm.rules->tagRadius*.65f);
         if((pvpm.mode==PVP_SND||pvpm.mode==PVP_CASTEL)&&objective)stop=.85f;
-        const float floorBefore=pvpEvolutionOn()?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
+        const float floorBefore=(pvpEvolutionOn()||rocketRiotOn())?groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0):e.pos.y;
         const bool grounded=std::fabs(e.vel.y)<.001f&&e.pos.y<=floorBefore+.08f;
         float lift=evolutionChaosPadImpulse(bot->id,bot->life,e.pos,grounded);
         // Bots join the low-gravity event using ordinary jumps, with the same
@@ -180,7 +187,7 @@ void Game::updatePvpBots(float dt) {
             (int)((pvpm.t+bot->id)*.16f)!=(int)((pvpm.t-dt+bot->id)*.16f)&&
             ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f)>e.pos.y+3.9f)lift=7.f;
         if(lift>0)e.vel.y=lift;
-        const bool flying=pvpEvolutionOn()&&(std::fabs(e.vel.y)>.001f||(evoChaos.enabled&&e.pos.y>floorBefore+.1f));
+        const bool flying=(pvpEvolutionOn()||rocketRiotOn())&&(std::fabs(e.vel.y)>.001f||((evoChaos.enabled||rocketRiotOn())&&e.pos.y>floorBefore+.1f));
         if(flying){
             // Do not ask the walking navigator to snap a flying body to its
             // current floor. Capsule sweeps retain wall and ceiling collision.
@@ -192,7 +199,7 @@ void Game::updatePvpBots(float dt) {
             const float ceiling=ceilingHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y+.05f);
             if(e.vel.y>0&&y+1.82f>ceiling){y=std::max(e.pos.y,ceiling-1.82f);e.vel.y=0;}
             const float floor=groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,AIR_STEP_HEIGHT);
-            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED)pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
+            if(e.vel.y<=0&&y<=floor){const float impact=-e.vel.y;y=floor;e.vel.y=0;if(impact>FALL_SAFE_SPEED&&!rocketRiotOn())pvpDamage(bot->id,bot->id,fallDamage(impact),false,e.pos,-1);}
             e.pos.y=y;
         }else{
             if(shouldMove&&(flat(e.pos,goal)>stop||std::fabs(e.pos.y-goal.y)>1.3f))aiMoveTo(e,goal,speed,dt,stop);else aiAccelerate(e,{},dt);
@@ -206,8 +213,9 @@ void Game::updatePvpBots(float dt) {
         }
         w.cooldown=std::max(0.f,w.cooldown-dt);
         if(!target)weaponBurstCancel(w);
-        if(pvpEvolutionOn()&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
+        if((pvpEvolutionOn()||rocketRiotOn())&&def.kind==2)w.reserve=weaponMaxReserve(w,wi);
         if(w.reloading)reloadAdvance(w,wi,dt*std::min(1.5f,evolutionChaosReloadMul()/(pvpEvolutionOn()?pvpm.evolutionReloadScale(bot->id):1.f)));
+        if(rocketRiotOn())w.mag=std::min(w.mag,1);
         e.reaction=std::max(0.f,e.reaction-dt);
         if(pvpm.mode==PVP_KNIVES){                         // knife duel: bots carry the same three blades and regenerate them like players
             w.mag=std::min(w.mag,KNIFE_MAX_COUNT);
@@ -251,8 +259,14 @@ void Game::updatePvpBots(float dt) {
                     Grenade round;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
+                    if(rocketRiotOn()){
+                        to=target->pos+Vec3(hit?0:1.3f,.25f,hit?0:-.8f);
+                        const Vec3 eye=e.pos+Vec3(0,1.5f,0),offset=from-eye;const float span=length(offset);float wall;Vec3 normal;
+                        if(span>.001f&&rayWorld(eye,offset/span,span+.06f,wall,normal))from=eye+offset/span*std::max(0.f,wall-.08f);
+                        round.pos=round.origin=from;round.armDist=0;round.radius=RIOT_BLAST_RADIUS;round.dmg=RIOT_ENEMY_DAMAGE;round.selfDmg=RIOT_SELF_DAMAGE;round.airLife=bot->life;
+                    }
                     round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
-                    if(pvpEvolutionOn()&&net.active())throwSubmit(round);
+                    if((pvpEvolutionOn()&&net.active())||rocketRiotOn())throwSubmit(round);
                     grenadesList.push_back(round);
                 }else addTracer(from,to);
                 SoundId sound=wi==1||wi==9||wi==W_M1911||wi==W_P38||wi==W_MARSHAL?SND_PISTOL:wi==5||wi==W_THUNDER||wi==W_COACH?SND_SHOTGUN:wi==7||wi==W_THOMPSON||wi==W_MP40||wi==W_KESTREL?SND_SMG:SND_RIFLE;

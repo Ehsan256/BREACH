@@ -380,7 +380,7 @@ void Game::drawKnives() {
 
 // ------------------------------------------------------------------------------------------------------------ HUD
 void Game::hudKnifeDraw(const Mat4& vp) {
-    if (state != ST_PLAY || huntOn() || pvpEvolutionOn()) return;
+    if (state != ST_PLAY || huntOn() || pvpEvolutionOn() || rocketRiotOn()) return;
     const float W = (float)width, H = (float)height;
     const float ui = hudUi(W, H);
     const HudLayout HL = hudLayout(W, H);

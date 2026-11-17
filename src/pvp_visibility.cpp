@@ -37,7 +37,8 @@ Vec2 PvpMapTransform::project(const Vec3& p,bool clip,float margin) const {
 std::vector<PvpRadarContact> pvpRadarContacts(const PvpMatch& match,const std::vector<NetPlayer>& peers,int localId,int localTeam,bool networkActive,bool rawFfa) {
     std::vector<PvpRadarContact> contacts;contacts.reserve(networkActive?peers.size():match.pl.size());
     bool ffa=match.active?!match.teamMode():rawFfa;
-    if(const auto* me=match.active?match.find(localId):nullptr)localTeam=me->team;
+    const auto* me=match.active?match.find(localId):nullptr;
+    if(me)localTeam=me->team;
     auto finite=[](const Vec3& p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);};
     if(networkActive)for(const auto& peer:peers) {
         if(peer.local||peer.id==localId||!peer.alive||peer.health<=0)continue;
@@ -46,11 +47,11 @@ std::vector<PvpRadarContact> pvpRadarContacts(const PvpMatch& match,const std::v
         const bool interpolated=peer.motion.accepted>0;
         Vec3 pos=interpolated?Vec3(peer.rx,peer.ry,peer.rz):Vec3(peer.x,peer.y,peer.z);
         if(!finite(pos))continue;
-        PvpRadarContact c;c.id=peer.id;c.pos=pos;c.friendly=pvpHudFriendly(ffa,localTeam,state?state->team:peer.team);
+        PvpRadarContact c;c.id=peer.id;c.pos=pos;c.friendly=me&&state?match.sameSide(*me,*state):pvpHudFriendly(ffa,localTeam,state?state->team:peer.team);
         c.yaw=interpolated?peer.rYaw:peer.yaw;c.heading=std::isfinite(c.yaw);contacts.push_back(c);
     } else if(match.active)for(const auto& player:match.pl) {
         if(player.id==localId||!player.present||!player.alive||player.health<=0||!finite(player.pos))continue;
-        PvpRadarContact c;c.id=player.id;c.pos=player.pos;c.friendly=pvpHudFriendly(ffa,localTeam,player.team);contacts.push_back(c);
+        PvpRadarContact c;c.id=player.id;c.pos=player.pos;c.friendly=me?match.sameSide(*me,player):pvpHudFriendly(ffa,localTeam,player.team);contacts.push_back(c);
     }
     return contacts;
 }
