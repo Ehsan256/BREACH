@@ -970,6 +970,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             }
         }
 
+        // Opt-in hand motion capture reads the just-rendered back buffer.
+        if(demo)operatorHandsNativeProbe(*this,-1.f);
         if (!shotPath.empty() && frameNo >= shotFrame + 6 && frameNo > 0) {
             saveScreenshot(shotPath.c_str());
             running = false;

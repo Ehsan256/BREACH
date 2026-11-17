@@ -11,7 +11,6 @@
 #include <unordered_map>
 
 void logLine(const char*,...);
-void buildPosedViewSleeve(MeshBuilder&,int,const Mat4&);
 unsigned tacticalHandsTextureUploadCount();
 namespace {
 std::vector<uint8_t> read(const std::string& path) {
@@ -40,36 +39,88 @@ int runOperatorHandsAssetTests() {
         if(variant==4)fixture=bytes;sizes.insert(bytes.size());viewHandSelect(variant);
         check((std::string(names[variant])+": selected independently of weapon or multiplayer state").c_str(),viewHandSelected()==variant);
         if(!embedded)check((std::string(names[variant])+": actual albedo, normal and roughness maps decode").c_str(),viewHandAssetsReady(variant));
-        bool closed=true,posed=true,seams=true,weights=true,anatomy=true,mirrored=true,arms=true,sleeveUv=true,cuff=true,volume=true;std::vector<Vertex> right;
+        bool closed=true,posed=true,seams=true,weights=true,anatomy=true,mirrored=true,arms=true,sleeveUv=true,cuff=true,volume=true;
+        bool palmUnchanged=true,straight=true,sleeveFaces=true,sleeveNormals=true,cuffSurface=true;std::vector<Vertex> right;
         for(int side=0;side<2;++side) {
             MeshBuilder mesh;std::vector<uint8_t> a,b;std::vector<float> w;tacticalHandsMesh(side,mesh,a,b,w);closed&=topology(mesh);
             if(!side)right=mesh.vertices;else for(size_t i=0;i<right.size();++i)mirrored&=length(Vec3(right[i].pos.x,right[i].pos.y,-right[i].pos.z)-mesh.vertices[i].pos)<1.e-7f;
             for(size_t i=0;i<w.size();++i)weights&=a[i]<16&&b[i]<16&&w[i]>=0&&w[i]<=1;
+            float cuffEnd=0;for(const auto& v:mesh.vertices)cuffEnd=std::max(cuffEnd,-v.pos.y);
+            const float cuffLength=std::max(.025f,cuffEnd-.003f);
             std::map<std::tuple<float,float,float>,size_t> positions;std::vector<std::pair<size_t,size_t>> joins;
             for(size_t i=0;i<mesh.vertices.size();++i){const auto p=mesh.vertices[i].pos;auto found=positions.emplace(std::make_tuple(p.x,p.y,p.z),i);if(!found.second)joins.emplace_back(i,found.first->second);}
-            std::vector<float> ringDiameters;
             for(int preset=0;preset<HP_COUNT;++preset) {
                 const auto pose=handPreset(preset);std::vector<Vertex> skin;viewHandSkinCpu(side,pose,skin);posed&=skin.size()==mesh.vertices.size();if(skin.size()!=mesh.vertices.size())continue;
                 for(const auto& v:skin)posed&=std::isfinite(v.pos.x)&&std::isfinite(v.pos.y)&&std::isfinite(v.pos.z)&&std::fabs(length(v.normal)-1)<.01f;
                 for(const auto& join:joins)seams&=length2(skin[join.first].pos-skin[join.second].pos)<1.e-12f;
                 const auto landmarks=viewHandLandmarks(side,pose);for(int d=0;d<5;++d)for(int j=0;j<3;++j)anatomy&=std::fabs(length(landmarks.joints[d][j+1]-landmarks.joints[d][j])-viewHandFingerLength(side,d,j))<1.e-5f;
-                const auto hand=Mat4::translation({side?-.18f:.18f,-.18f,-.44f})*Mat4::rotationZ(side?-.3f:.3f)*Mat4::rotationX((preset%3-1)*.85f)*Mat4::rotationY((preset%4-1.5f)*.55f);MeshBuilder sleeve;buildPosedViewSleeve(sleeve,side,hand);bool intoBody=false;
-                for(const auto& v:sleeve.vertices){arms&=std::isfinite(v.pos.x)&&std::isfinite(v.pos.y)&&std::isfinite(v.pos.z);intoBody|=v.pos.z>0;}arms&=intoBody;
-                for(const auto& v:sleeve.vertices) {
-                    const float t=(v.uv.y*1024-520.5f)/495*.64f;if(t>.064f)continue;
-                    const Vec3 delta=v.pos-hand.transformPoint({});const float y=dot(delta,hand.transformDir({0,1,0}));
-                    const float x=dot(delta,hand.transformDir({1,0,0})),z=dot(delta,hand.transformDir({0,0,1}));
-                    cuff&=std::fabs(y+t)<1.e-5f&&std::fabs(x)<.026f&&std::fabs(z)<.019f;
+                // Exercise practical extension and pronation around a forward
+                // hand axis. Production reload tests separately inspect every
+                // authored wrist; a palm facing backwards is not a valid
+                // anatomical fixture to demand a non-folding cuff from.
+                const Vec3 y=normalize(Vec3(side?-.14f:.14f,.30f,-.90f));
+                const Vec3 x=normalize(cross(y,Vec3(0,1,0))),z=normalize(cross(x,y));
+                Mat4 base;const Vec3 axes[]={x,y,z};for(int axis=0;axis<3;++axis){base.m[axis*4]=axes[axis].x;base.m[axis*4+1]=axes[axis].y;base.m[axis*4+2]=axes[axis].z;}
+                const Mat4 hand=Mat4::translation({side?-.18f:.18f,-.18f,-.44f})*base*Mat4::rotationX((preset%3-1)*.24f)*Mat4::rotationY((preset%4-1.5f)*.45f)*Mat4::rotationZ(side?-.12f:.12f);
+                const auto rig=solveViewArm(side,hand);const Vec3 fore=normalize(rig.wrist-rig.elbow),upper=normalize(rig.elbow-rig.shoulder);
+                const Vec3 hx=hand.transformDir({1,0,0}),hy=hand.transformDir({0,1,0}),hz=hand.transformDir({0,0,1});
+                const Vec3 localFore{dot(fore,hx),dot(fore,hy),dot(fore,hz)};
+                const float wristAngle=std::acos(clampf(localFore.y,-1,1));
+                Vec3 cuffAxis=cross(Vec3(0,1,0),localFore);cuffAxis=length2(cuffAxis)>.000001f?normalize(cuffAxis):Vec3(1,0,0);
+                auto rotate=[&](const Vec3& p){return p*std::cos(wristAngle)+cross(cuffAxis,p)*std::sin(wristAngle)+cuffAxis*dot(cuffAxis,p)*(1-std::cos(wristAngle));};
+                g_viewHands.poseArm(side,hand);std::vector<Vertex> fitted;viewHandSkinCpu(side,pose,fitted);
+                size_t cuffSamples=0,palmSamples=0;float cuffX=0,cuffZ=0;
+                for(size_t i=0;i<mesh.vertices.size();++i) {
+                    const Vec3 rest=mesh.vertices[i].pos;
+                    if(rest.y>=0) {palmUnchanged&=length2(fitted[i].pos-skin[i].pos)<1.e-14f;++palmSamples;}
+                    else {
+                        const float u=clampf(-rest.y/cuffLength,0,1),derivative=u>0&&u<1?-std::min(1.f,std::min(u,1-u)/.08f)/(.92f*cuffLength):0;
+                        cuffSurface&=1+cross(cuffAxis,rest).y*wristAngle*derivative>.02f;
+                        if(rest.y<=-cuffLength) {
+                            cuff&=a[i]==0&&b[i]==0&&length(fitted[i].pos-rotate(rest))<1.e-5f;++cuffSamples;
+                            cuffX=std::max(cuffX,std::fabs(rest.x));cuffZ=std::max(cuffZ,std::fabs(rest.z));
+                        }
+                    }
                 }
+                cuff&=cuffSamples>10;palmUnchanged&=palmSamples>500;
+                MeshBuilder sleeve;buildPosedViewSleeve(sleeve,side,hand);bool intoBody=false;
+                for(const auto& v:sleeve.vertices){arms&=std::isfinite(v.pos.x)&&std::isfinite(v.pos.y)&&std::isfinite(v.pos.z);intoBody|=v.pos.z>0;}arms&=intoBody;
                 const size_t ringWidth=sleeve.vertices.size()/49;sleeveUv&=ringWidth>=4&&sleeve.vertices.size()%49==0;
                 if(ringWidth>=4)for(size_t ring=0;ring+ringWidth<=sleeve.vertices.size();ring+=ringWidth){sleeveUv&=sleeve.vertices[ring+ringWidth-1].uv.x-sleeve.vertices[ring].uv.x>.48f;for(size_t j=1;j<ringWidth;++j)sleeveUv&=sleeve.vertices[ring+j].uv.x-sleeve.vertices[ring+j-1].uv.x>.0001f;}
                 if(ringWidth>=4) {
-                    size_t diameter=0;const size_t opposite=(ringWidth-1)/2;
-                    for(size_t ring=0;ring+ringWidth<=sleeve.vertices.size();ring+=ringWidth)for(size_t j=0;j<opposite;++j) {
-                        const float distance=length(sleeve.vertices[ring+j].pos-sleeve.vertices[ring+j+opposite].pos);
-                        if(!preset)ringDiameters.push_back(distance);else volume&=std::fabs(distance-ringDiameters[diameter])<.00001f;
-                        const float t=(sleeve.vertices[ring].uv.y*1024-520.5f)/495*.64f;if(t>.27f&&t<.35f)volume&=distance>.045f;
-                        ++diameter;
+                    const float bend=std::acos(clampf(dot(fore,upper),-1,1)),trim=clampf(.055f*std::tan(bend*.5f),.012f,.12f);
+                    Vec3 hinge=cross(fore,upper);hinge=length2(hinge)>.000001f?normalize(hinge):hz;
+                    std::vector<Vec3> centers(49);int straightSamples=0,elbowSamples=0;
+                    const Vec3 cuffFrameX=hand.transformDir(rotate({1,0,0})),cuffFrameZ=hand.transformDir(rotate({0,0,1}));
+                    for(size_t row=0;row<49;++row) {
+                        const size_t first=row*ringWidth;Vec3& center=centers[row];
+                        for(size_t j=0;j+1<ringWidth;++j)center+=sleeve.vertices[first+j].pos;center=center/float(ringWidth-1);
+                        const float t=(sleeve.vertices[first].uv.y*1024-520.5f)/495*.64f;
+                        if(t<rig.forearm-trim-.0001f||t>rig.forearm+trim+.0001f) {
+                            const Vec3 expected=t<rig.forearm?rig.wrist-fore*t:rig.elbow-upper*(t-rig.forearm);
+                            straight&=length(center-expected)<.0015f;++straightSamples;
+                        }
+                        const auto& left=sleeve.vertices[first];const auto& right=sleeve.vertices[first+ringWidth-1];
+                        seams&=length(left.pos-right.pos)<1.e-6f&&dot(left.normal,right.normal)>.999f;
+                        float low=100,high=-100,outer=0;
+                        for(size_t j=0;j+1<ringWidth;++j) {
+                            const Vec3 radial=sleeve.vertices[first+j].pos-center;
+                            const float lateral=dot(radial,hinge);low=std::min(low,lateral);high=std::max(high,lateral);outer=std::max(outer,length(radial));
+                            if(t>cuffLength&&t<cuffEnd) {
+                                cuff&=std::fabs(dot(radial,cuffFrameX))<cuffX+.0015f&&std::fabs(dot(radial,cuffFrameZ))<cuffZ+.0015f;
+                            }
+                        }
+                        if(std::fabs(t-rig.forearm)<.04f){volume&=high-low>.048f&&outer>.027f;++elbowSamples;}
+                    }
+                    straight&=straightSamples>=20;volume&=elbowSamples>=4;
+                    for(const auto& v:sleeve.vertices)sleeveNormals&=std::isfinite(v.normal.x+v.normal.y+v.normal.z)&&std::fabs(length(v.normal)-1)<.001f;
+                    for(size_t i=0;i+2<sleeve.indices.size();i+=3) {
+                        const auto ia=sleeve.indices[i],ib=sleeve.indices[i+1],ic=sleeve.indices[i+2];
+                        const auto& va=sleeve.vertices[ia];const auto& vb=sleeve.vertices[ib];const auto& vc=sleeve.vertices[ic];
+                        const Vec3 normal=cross(vb.pos-va.pos,vc.pos-va.pos),point=(va.pos+vb.pos+vc.pos)/3;
+                        const Vec3 center=(centers[ia/ringWidth]+centers[ib/ringWidth]+centers[ic/ringWidth])/3;
+                        sleeveFaces&=length2(normal)>1.e-14f&&dot(normal,point-center)>0;
+                        sleeveNormals&=dot(normal,va.normal+vb.normal+vc.normal)>0;
                     }
                 }
             }
@@ -80,8 +131,13 @@ int runOperatorHandsAssetTests() {
         check((std::string(names[variant])+": all material-island seams stay joined in every preset").c_str(),seams);
         check((std::string(names[variant])+": exact shared anatomy and sleeves continue into the body").c_str(),anatomy&&arms);
         check((std::string(names[variant])+": sleeve material wraps around every ring without clamped stripes").c_str(),sleeveUv);
-        check((std::string(names[variant])+": inner sleeve follows the full cuff in the exact wrist frame").c_str(),cuff);
-        check((std::string(names[variant])+": wrist and elbow bends preserve every sleeve ring diameter").c_str(),volume);
+        check((std::string(names[variant])+": cuff follows the real forearm and overlaps its inner sleeve").c_str(),cuff);
+        check((std::string(names[variant])+": cuff bending preserves every palm and finger vertex exactly").c_str(),palmUnchanged);
+        check((std::string(names[variant])+": practical wrist bends keep the cuff deformation orientation positive").c_str(),cuffSurface);
+        check((std::string(names[variant])+": forearm and upperarm remain straight outside the localized elbow").c_str(),straight);
+        check((std::string(names[variant])+": elbow retains lateral width and outer cloth volume").c_str(),volume);
+        check((std::string(names[variant])+": posed sleeve has no inverted or collapsed side triangles").c_str(),sleeveFaces);
+        check((std::string(names[variant])+": sleeve normals agree with actual posed triangles").c_str(),sleeveNormals);
     }
     check("five separately authored silhouettes are present",sizes.size()==5);
     if(!fixture.empty()) {

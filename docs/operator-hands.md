@@ -16,6 +16,11 @@ needed for these hands.
 The preview pairs actual AK reload and inspect frames for each set. It is a
 labelled contact sheet of unretouched renderer captures, not concept art.
 
+![Complete AK reload captured from the game](operator-hands-reload.gif)
+
+The animation contains the actual rendered reload frames at their simulation
+timing, followed by a brief hold on the ready pose.
+
 ## Geometry, selection and shared rig
 
 The offline authoring tool sculpts a continuous anatomical surface from shaped
@@ -31,9 +36,18 @@ mirrors geometry and normals and reverses triangle winding. Bone lengths and
 weapon grip sockets stay shared, so selecting a different operator does not
 change reach, trigger alignment or gameplay. A separate continuous sleeve
 follows the wrist, elbow and shoulder through fixed-length two-bone arm IK.
-The elbow pole adapts to the actual wrist direction. Curved sleeve centre lines
-and transported cross sections preserve elbow volume and join the glove cuff
-without a pinched joint.
+The elbow position balances wrist alignment with limits on high and cross-body
+poses. Forearm and upper-arm sections stay straight, with a short rounded cloth
+crease at the elbow. Only the inner crease compresses; the outer and lateral
+contours retain volume. Normals are rebuilt from the posed surface.
+The live pose transports the previous elbow around the exact two-bone circle,
+preventing a jump when two IK solutions exchange priority. Rendering and pose
+tests consume that same updated rig rather than solving it again independently.
+
+Each glove cuff bends at the actual wrist and joins the forearm using its own
+mesh length. This leaves every palm and finger vertex unchanged. Earlier
+whole-arm curves and a rigid cuff could bow the forearm and pinch the wrist;
+the replacement separates bone motion from the local cloth folds.
 
 Ghost uses segmented dark knuckle and finger protection; Price has rounded
 leather pads; Soap uses flexible ribbed protection. Farah has a narrower glove
@@ -69,8 +83,10 @@ game's original hand-animation clips are imported or replayed.
 - Reload interpolation avoids overshooting short contact movements. M4 return
   pacing and weapon-family contact poses keep seating and charging readable.
   M4 and Desert Eagle support hands move directly from the magazine to their
-  physical receiver catches. The imported AK's reload turns the complete gun
-  around the firing wrist so both wrists retain a natural bend.
+  physical receiver catches. Charging grips point along the forward reach,
+  rather than bending the support wrist backwards. The imported AK turns the
+  complete gun around its firing grip and returns directly from the charging
+  handle to the support grip.
 - M24 bolt handling clears the stock. Garand and Kar98 stock grips keep the
   firing sleeve below the sights, and clip loading leaves the receiver visible.
   The RPG has its own front-grip and aim placement, keeping the rear tube in
@@ -90,6 +106,10 @@ place. The changes do not alter weapon damage, ammunition capacity or balance.
 `sources/{variant}.png` contains an original generated four-quadrant material
 image. Each runtime variant directory contains `albedo.png`, `normal.png`,
 `roughness.png` and `material.json`.
+
+Sleeve cloth has a separate lighting response from the glove and weapon:
+subdued highlights and weak cloth-colored sheen replace the bright weapon
+highlight and blue rim that made the earlier dark sleeves look like rubber.
 
 | Runtime ID | Variant | Surface direction | Vertices per hand | Triangles per hand |
 | --- | --- | --- | ---: | ---: |
@@ -178,6 +198,8 @@ Use an isolated review build so tests do not change normal player settings.
 .\tools\run-headless-tests.ps1 -Build <folder> -Label embedded -Suites operator-hands-assets-test -Environment @{MW4_TACTICAL_HANDS_EMBEDDED='1'}
 .\tools\run-headless-tests.ps1 -Build <folder> -Label regression -Suites alltests
 .\tools\capture-operator-hands.ps1 -Build <folder>
+.\tools\capture-operator-hands.ps1 -Build <folder> -Motion -SweepWeapons 8,0,9,26 -SweepSkin 2
+.\tools\capture-operator-hands.ps1 -Build <folder> -ReloadSteps .12,.36,.60,.75,.84,.94 -SweepWeapons 8
 ```
 
 The asset suite exercises actual geometry, mirrored hands, welded material
@@ -191,53 +213,47 @@ desktop and writes images, per-case logs and a binary-hash manifest. A smaller
 review can use `-Only ghost-idle,price-idle,soap-reload,farah-inspect,default-idle`.
 Frozen poses complement input-driven tests; they are not a gameplay frame-time
 benchmark or evidence of testing on separate LAN computers.
+`-Motion` starts a real reload through input, records every third rendered
+frame, and verifies completion and ammunition before accepting the capture.
+Its manifest lists the fresh frame files and the exact engine hash.
+`MW4_ARM_AUDIT=1` on the handling suite additionally writes every 120 Hz reload
+pose to `operator-arm-audit.csv` for tracing wrist angles and elbow continuity.
 
 ## Validation
 
-The Windows review build completed successfully. Final engine SHA-256:
-`FEE3B9FA22916ECF10CF2D24222EDEEF3C12E813167EC38F37DBDB86CEA019D3`.
+The complete Windows engine was rebuilt after the shared arm runtime changed.
+Final engine SHA-256:
+`8E16AE1E274AC327BF9AE09685EDE1D8E1CBB1C0D85CC7B1D56CC54701E1ADC7`.
 
-- The final isolated `--alltests` run passed all **60 suites**, with **6,126
-  passing checks and zero failures**. This includes the existing game modes,
-  combat, ammunition, multiplayer lifecycle and the new hand checks.
-- `--operator-hands-test`: **1,253 passed**, exercising all five sets and all
-  27 weapons, input-driven aiming, reload completion/cancellation, magazine
-  and action contacts, switching, knife/throws/devices and role selection.
-  Additional surface checks catch the WWII sleeve obstruction and RPG camera
-  intersection; M4 inspection stays in frame and cancels through real input.
-- Anatomical asset tests: **68 passed** without OpenGL; **69 passed** in the
-  actual renderer, including retained GPU texture handles across role changes.
-- Forced embedded-mesh fallback: **63 passed** on the final binary.
-- Separate real loopback UDP suites passed on the final binary: Juggernaut
-  **28**, Rocket Riot **37**, Desert Eagle **20**, anti-air **40**. These use
-  connected host/client instances on one PC, not separate LAN devices.
-- Existing focused checks also passed: hands **201**, reloads **296**, imported
-  AK **27**, Desert Eagle **18**.
-- The complete material suite passed **14/14**. Eleven source-free tests cover
-  PNG filters, malformed input, bounds, quadrant separation, padded edges,
-  normals, roughness, provenance and preserving files after failed conversion.
-  Three actual-asset checks verify source/runtime hashes, albedo correspondence
-  and distinct variants. Those three explicitly skip without `--assets`.
+- The isolated `--alltests` run passed all **60 suites**: **6,670 checks**, zero
+  failures. This includes existing combat, ammunition, game-mode, multiplayer
+  lifecycle and performance checks.
+- `--operator-hands-test`: **1,773 passed** across five variants and 27 weapons.
+  Empty and tactical reloads retain their ammunition and timing. The suite now
+  checks elbow continuity, wrist direction and actual sleeve/cuff deformation
+  throughout the reload instead of only checking reachable hand positions.
+- Asset tests: **93 passed** without OpenGL and **94 passed** in the renderer,
+  including texture-cache identity. Forced embedded-mesh fallback: **88 passed**.
+- The full 120 Hz reload-pose audit measured a maximum wrist bend of **68.52
+  degrees**. The AK firing wrist stayed below **43.45 degrees**. Surface samples
+  across all five variants found no inverted sleeve faces or cuff folds.
+- The final renderer review contains **44 scenarios**: **37 stills** and **seven
+  input-driven reload sequences with 367 captured frames**. It covers all five
+  variants, AK empty/tactical reloads, M4, Desert Eagle, M320, RPG and Marshal
+  reloads, the corrected rifle charging grips, aiming, sprint, knife, throw,
+  anti-air and material-cache cases. Every listed final capture uses the hash
+  above. The preview and animated reload were rebuilt from those captures.
 
-The completed visual set contains **152 distinct native OpenGL scenarios** at
-1280x720: all registry weapons at idle/run and firearm ADS/reload, additional
-seating poses, all five operator sets, knife/throw actions, anti-air, catches,
-inspection and the GPU-cache check. The review manifest retains the actual
-binary hash per image: 127 unaffected cases from `4215F4B9`, 20 corrected
-M24/Garand/Kar98/RPG poses from `7FDC1BBE`, and five final cases from `FEE3B9FA`.
-The documentation preview uses ten unchanged AK views from the first group.
-No old failed obstruction image is presented as a corrected result.
+![Same AK reload pose before and after the arm correction](operator-arm-comparison.jpg)
 
-An initial Zombie Mode soak exceeded its 25ms worst-update limit while the
-renderer sweep ran concurrently. In the final isolated run all soak checks
-passed; the previous failing map's worst update was 19.417ms. The anti-air
-network fixture was also updated to send the existing WWII Space-key respawn
-request instead of expecting automatic respawn. Production respawn rules
-were not changed.
+The earlier static-pose validation missed a reversed charging-hand orientation,
+whole-forearm bowing and abrupt elbow solution changes. The replacement uses
+straight limb sections, a localized elbow crease, variant-sized wrist cuffs,
+posed surface normals, temporal elbow transport and forward-facing action
+contacts. Original palm/finger geometry and material assets are unchanged.
 
-The meshes are authored approximations of the generated references, not
-photogrammetric reconstruction. Normal and roughness maps are image-derived
-estimates. Render captures and automated input/UDP fixtures do not replace a
-long human playtest or a LAN session on separate physical computers. The M4's
-existing stock remains prominent at some reload angles, although its grips,
-catch interaction and inspection framing were checked.
+The meshes remain authored approximations of the reference art, not
+photogrammetry. The tests and rendered frame review do not replace a long human
+playtest or a LAN session on separate physical computers. No new physical LAN
+session was performed for this presentation-only correction. The existing M4
+stock still occupies a large part of the view during some reload angles.

@@ -41,13 +41,14 @@ float viewHandFingerLength(int side,int digit,int segment);
 const float HAND_BAR_Y = 0.085f;    // along the fingers
 const float HAND_BAR_Z = 0.026f;    // out of the palm
 
+struct ViewArmRig;
 struct ViewHands {
     bool built = false;
     void build();                        // needs a GL context
     void destroy();
     void pose(int side, const HandPose& p);   // side 0 = right hand, 1 = left hand: re-skins the glove mesh (CPU) and uploads it
     const Mesh& glove(int side) const;
-    void poseArm(int side,const Mat4& hand);
+    void poseArm(int side,const Mat4& hand,const ViewArmRig* rig=nullptr);
     const Mesh& sleeve(int side) const;
 };
 extern ViewHands g_viewHands;
@@ -57,3 +58,5 @@ struct ViewArmRig {
     float upper=.33f, forearm=.31f, reachError=0, protraction=0;
 };
 ViewArmRig solveViewArm(int side,const Mat4& hand);
+ViewArmRig advanceViewArm(int side,const Mat4& hand,const ViewArmRig* previous,float dt);
+void buildPosedViewSleeve(MeshBuilder&,int,const Mat4&,const ViewArmRig* rig=nullptr);

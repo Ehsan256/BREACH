@@ -482,14 +482,17 @@ HandlingActionGrip handlingChargeGrip(int weapon,float slide) {
     HandlingActionGrip grip;
     const auto& p=weaponHandling(weapon);
     if(p.geometry.roundsMag||weapon==2||weapon==4)return grip;
-    grip.on=true;grip.socket={{1,0,0},{0,1,0},0,0,1,HP_BOLT};grip.socket.radius=.012f;
+    // For a left hand, +X across the handle with a downward palm makes its
+    // fingers point forward (-Z). An upward palm reversed that direction,
+    // forcing the wrist back through the forearm while racking the action.
+    grip.on=true;grip.socket={{1,0,0},{0,-1,0},0,0,1,HP_BOLT};grip.socket.radius=.012f;
     grip.point=p.geometry.chargeP;
     if(weapon==0||weapon==9) {
         // These controls are fixed receiver catches, not moving bolt handles.
         // Fingers rise to the left-side catch from below the receiver. The
         // opposite longitudinal axis put the wrist above the gun and made
         // arm-reach fitting yank the receiver inward during the short tap.
-        grip.socket.a={0,0,1};grip.socket.n0={1,0,0};
+        grip.socket.a={0,0,1};grip.socket.n0={1,0,0};grip.socket.tilt=-.55f;
         grip.fingers.thumb=.24f;grip.fingers.thumbOut=.35f;
         grip.fingers.index=.36f;grip.fingers.middle=.68f;
         grip.approach=.28f;grip.grasp=.58f;grip.release=.74f;grip.away=.95f;
@@ -523,6 +526,6 @@ HandlingPoseSample handlingSample(const WeaponHandlingRuntime& r) {
         h[0]=&r.holsterHands[0];h[1]=&r.holsterHands[1];
     }
     for(int side=0;side<2;side++) {sample.visible[side]=h[side]->on;sample.wrist[side]=lower*h[side]->glove;sample.fingers[side]=h[side]->pose;
-        sample.arms[side]=solveViewArm(side,sample.wrist[side]);sample.landmarks[side]=viewHandLandmarks(side,h[side]->pose,sample.wrist[side]);sample.contacts[side]=h[side]->contact;}
+        sample.arms[side]=r.armsInit?r.arms[side]:solveViewArm(side,sample.wrist[side]);sample.landmarks[side]=viewHandLandmarks(side,h[side]->pose,sample.wrist[side]);sample.contacts[side]=h[side]->contact;}
     return sample;
 }

@@ -79,6 +79,8 @@ struct WeaponHandlingRuntime {
     Mat4 holsterGun,holsterMagazine,holsterAction;
     HandlingHand holsterHands[2];
     bool holsterMag=false;
+    ViewArmRig arms[2];
+    bool armsInit=false;
 };
 
 struct HandlingPoseSample {
