@@ -1,0 +1,43 @@
+{
+  "bounds": [
+    [
+      -2.5391879081726074,
+      -0.006942942272871733,
+      -2.717151641845703
+    ],
+    [
+      3.4833168983459473,
+      5.7059550285339355,
+      3.5652852058410645
+    ]
+  ],
+  "source_origin_m": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lod_triangles": [
+    2516,
+    1697,
+    990
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "explicit authored branch/card LODs; shared metric frame",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "c2027420151cfa38fc1c6be7586ea480815354a836670aad92fff5a95178c253",
+  "name": "dead_spreading_tree",
+  "file": "models/plants/dead_spreading_tree.bmesh",
+  "source_url": "Project original geometry: tools/gen-temperate-trees.py",
+  "license": "Project original geometry; CC0-1.0 scanned maps",
+  "source_license": "CC0-1.0",
+  "authors": {
+    "BREACH": "Original trunk, roots, connected branch levels, authored LODs and wind weights"
+  },
+  "atlas": "pbr/bark",
+  "bark": "pbr/bark",
+  "conversion": "Original metric Y-up bare tree with capped branch tips; source scan maps only; no collider changes"
+}

@@ -14,7 +14,7 @@ int runStaticModelTests() {
     const auto slash=reference.find_last_of("\\/");
     const auto root=slash==std::string::npos?std::string():reference.substr(0,slash+1);
     WIN32_FIND_DATAA entry{};HANDLE search=root.empty()?INVALID_HANDLE_VALUE:FindFirstFileA((root+"*.bmesh").c_str(),&entry);
-    int count=0,cactusParts=0,pines=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true,cutouts=true,opaqueCacti=true,pineLods=true;
+    int count=0,cactusParts=0,pines=0,deadTrees=0;bool valid=search!=INVALID_HANDLE_VALUE,ordered=true,cutouts=true,opaqueCacti=true,pineLods=true,deadLods=true;
     if(search!=INVALID_HANDLE_VALUE) {
         do {
             if(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
@@ -50,6 +50,18 @@ int runStaticModelTests() {
                 }
                 pineLods&=model.high.y>7&&model.high.y<10&&std::fabs(model.low.y)<.05f&&farTriangles*4<nearTriangles;
             }
+            if(std::strncmp(entry.cFileName,"dead_",5)==0) {
+                deadTrees++;size_t nearTriangles=0,farTriangles=0;
+                for(size_t lod=0;lod<model.lods.size();lod++) {
+                    deadLods&=model.lods[lod].parts.size()==1;
+                    for(const auto& part:model.lods[lod].parts) {
+                        deadLods&=part.name=="bark"&&part.flags==0;
+                        if(lod==0)nearTriangles+=part.indices.size()/3;
+                        if(lod==2)farTriangles+=part.indices.size()/3;
+                    }
+                }
+                deadLods&=model.high.y>5&&model.high.y<10&&std::fabs(model.low.y)<.05f&&farTriangles*2<nearTriangles;
+            }
         } while(FindNextFileA(search,&entry));
         FindClose(search);
     }
@@ -58,6 +70,7 @@ int runStaticModelTests() {
     check(count>0&&cutouts,"foliage atlas parts retain cutout and two-sided flags even when source glTF JPEG omitted alphaMode");
     check(cactusParts>=12&&opaqueCacti,"cactus skin and near-range spine parts remain opaque one-sided geometry with zero wind weights at every LOD");
     check(pines==2&&pineLods,"both metric pine variants retain opaque bark and cutout needles while dropping over three quarters of far geometry");
+    check(deadTrees==2&&deadLods,"bare snag and spreading tree keep opaque connected bark at all three LODs with over half the far triangles removed");
     std::ifstream file(reference,std::ios::binary);
     std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file),{}};
     if(bytes.size()>124) {

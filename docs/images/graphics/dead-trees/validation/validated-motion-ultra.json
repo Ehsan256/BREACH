@@ -1,0 +1,78 @@
+{
+  "screenshots": 8,
+  "records": [
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "03f666661f1f9cdaaf424b69614aaab3046d42c4f7bfa94202d7474b48402375",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq001.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "8a473cf15db28b812e4747c3fe851058d596fcaade746b9cc1960988f23d33e6",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq002.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a8d9f88e0002fc214ab7b38157036a4c6c674b9c74b469187c046d0b20864491",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq003.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6f7ab170c81e1496066c5b4fd8c2ce105888d2242639f8b35dd2e9f4ea092f84",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq004.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "f775e4344796255fd9dbdd2c2f2316d2e96828d9702e841ce6b81dc2e4c7e360",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq005.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c36f1d0f7bd3012ecf8901a564797bc73b314853e17b02491714d9511fc20e44",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq006.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "8d7e7d776b8a32204ebcdc7dd968939e138f4cda36f57aed152f6e1ca62cf11e",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-edge-ultra-ultra-seq007.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "664ec63e6ef5cb03c5be6ad0c2add313292ba05e8eb8b570a2a1f075d1a2366e",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    }
+  ],
+  "errors": []
+}

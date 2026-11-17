@@ -1,0 +1,78 @@
+{
+  "screenshots": 8,
+  "records": [
+    {
+      "file": "gfx-d2-dead-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "aa7b79b8b461730b9069d1b1d79e741e01709c5fa396c35134f34fd1d3e3873f",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6a31d5112392b1d604ad47056cd481737f1c0daf2e9c5c5ec27797cab0aa92f9",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-crown-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "90a59c00ba7f7c519e18e4b85443ac6e0f830213980cf07114b724cd04aaeb74",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-crown-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a168d944ba4e836ca916b8c94e4ecbedc0d1403f46f3d6b3008a89aef167678c",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fba6c75a83fe08afa79efe8e3612778eb008de2e8163d1c60ee4722e2031ec50",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "83aaa55b261bac8eec1155a0b8c6b70d500c2c0987577fa8c2dcff7fa03b04bd",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-far-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "8c022ea0080abcd0454dc50a674c6aa76ba09a0b99e1db0fa6a4f184d5a7e81f",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    },
+    {
+      "file": "gfx-d2-dead-far-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "505dc672aabc971a91a795eaa6dcce9902756217eb3670043ce396a8fa7dfe69",
+      "engine_sha256": "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B"
+    }
+  ],
+  "errors": []
+}

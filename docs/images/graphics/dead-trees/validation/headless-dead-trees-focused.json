@@ -1,0 +1,29 @@
+﻿{
+    "EngineSHA256":  "83324E5C2D764DB57F2DEE35947A61BF0E0747238A8E62483FDD11BDB2DB401B",
+    "Executable":  "D:\\Game\\BREACH\\build_dead_trees\\Breach.exe",
+    "Environment":  "",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  null,
+    "Results":  [
+                    {
+                        "Suite":  "graphicstest",
+                        "Arguments":  "--graphicstest --mute ",
+                        "StartedUtc":  "2026-11-17T02:11:03.1992654Z",
+                        "ElapsedSeconds":  0.84,
+                        "ExitCode":  1,
+                        "TimedOut":  false,
+                        "Success":  false,
+                        "Failure":  null,
+                        "Pass":  90,
+                        "Fail":  2,
+                        "FailureLines":  [
+                                             "[graphicstest] FAIL all imported plant variants decode independently of the runtime Vertex layout",
+                                             "[graphicstest] FAIL bare snag and spreading tree keep opaque connected bark at all three LODs with over half the far triangles removed"
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_dead_trees\\headless-dead-trees-focused-graphicstest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

@@ -1,0 +1,12 @@
+{
+  "no-instancing": {
+    "changed_pixels": 0,
+    "mean_absolute_channel_difference": 0.0,
+    "maximum_channel_difference": 0
+  },
+  "image-fallback": {
+    "changed_pixels": 1020531,
+    "mean_absolute_channel_difference": 1.0418785365226337,
+    "maximum_channel_difference": 102
+  }
+}
