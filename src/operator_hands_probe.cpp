@@ -17,17 +17,25 @@ void operatorHandsNativeProbe(Game& g,float dt) {
     if(dt<0) {
         if(!motion||!initialized)return;
         const auto& w=g.weapons[g.curWeapon];
-        if(w.reloading) {
-            motionSeen=true;
-            if(g.frameNo%3==0) {
-                std::string base=g.shotPath;const auto dot=base.find_last_of('.');if(dot!=std::string::npos)base.resize(dot);
-                char suffix[40];std::snprintf(suffix,sizeof suffix,"-f%04d.bmp",motionFrames++);
-                g.saveScreenshot((base+suffix).c_str());
-                logLine("[operatorhandsmotion] frame=%d phase=%d t=%.6f total=%.6f",g.frameNo,w.rl.phase,w.rl.t,w.rl.total);
-            }
-        } else if(motionSeen&&!motionComplete) {
+        if(w.reloading)motionSeen=true;
+        else if(motionSeen&&!motionComplete) {
             motionComplete=true;g.shotFrame=g.frameNo+12;
             logLine("[operatorhandsmotion] complete frames=%d mag=%d reserve=%d",motionFrames,w.mag,w.reserve);
+        }
+        const char* requestedStride=std::getenv("MW4_OPERATOR_HANDS_STRIDE");
+        const int stride=clampInt(requestedStride?std::atoi(requestedStride):2,1,6);
+        // Keep the approach and return frames so a contact pop at either end
+        // cannot disappear from a reload-only sequence.
+        if(g.frameNo>=9&&g.frameNo%stride==0&&(!motionComplete||g.frameNo<=g.shotFrame+5)) {
+            std::string base=g.shotPath;const auto extension=base.find_last_of('.');if(extension!=std::string::npos)base.resize(extension);
+            char suffix[40];std::snprintf(suffix,sizeof suffix,"-f%04d.bmp",motionFrames++);
+            g.saveScreenshot((base+suffix).c_str());
+            logLine("[operatorhandsmotion] frame=%d phase=%d t=%.6f total=%.6f reload=%d simulationTime=%.6f dt=%.6f",g.frameNo,w.rl.phase,w.rl.t,w.rl.total,int(w.reloading),g.gameTime,g.frameTime);
+            for(int side=0;side<2;++side) {
+                const auto& arm=g.vm.handling.arms[side];const auto& hand=g.vm.handling.hands[side].glove;
+                const float wristAngle=rad2deg(std::acos(clampf(dot(normalize(arm.wrist-arm.elbow),normalize(hand.transformDir({0,1,0}))),-1,1)));
+                logLine("[operatorhandsmotionarm] frame=%d side=%d wristAngle=%.4f shoulder=(%.5f,%.5f,%.5f) elbow=(%.5f,%.5f,%.5f) wrist=(%.5f,%.5f,%.5f)",g.frameNo,side,wristAngle,arm.shoulder.x,arm.shoulder.y,arm.shoulder.z,arm.elbow.x,arm.elbow.y,arm.elbow.z,arm.wrist.x,arm.wrist.y,arm.wrist.z);
+            }
         }
         return;
     }
@@ -59,13 +67,21 @@ void operatorHandsNativeProbe(Game& g,float dt) {
     if(motion&&g.frameNo==13)g.inputKey(g_set.key[ACT_RELOAD],false,false);
     if(!reported&&g.frameNo>=g.shotFrame-1) {
         reported=true;const auto& w=g.weapons[weapon];
+        const char* requestedStride=std::getenv("MW4_OPERATOR_HANDS_STRIDE");
+        const int stride=clampInt(requestedStride?std::atoi(requestedStride):2,1,6);
+        const int minimumFrames=std::max(4,int(std::ceil(1.05f/(std::max(.001f,g.frameTime)*stride))));
         const bool good=cacheValid&&g.curWeapon==weapon&&g.state==ST_PLAY&&g.viewHandSkin()==skin&&
-            (!motion||(motionSeen&&motionComplete&&motionFrames>20&&!w.reloading&&w.mag==weaponMagSize(w,weapon)))&&
+            (!motion||(motionSeen&&motionComplete&&motionFrames>=minimumFrames&&!w.reloading&&w.mag==weaponMagSize(w,weapon)))&&
             viewHandSelected()==skin&&viewHandAssetsReady(skin)&&
             (scene!="ads"||(g.aiming&&g.adsT>.99f))&&
             (scene!="run"||g.vm.sprint>.90f)&&
             ((scene.rfind("reload",0)!=0&&scene!="tactical")||w.reloading);
         logLine("[operatorhandsnative] %s scene=%s weapon=%d skin=%d mag=%d reload=%d phase=%d ads=%.3f sprint=%.3f",
             good?"PASS":"FAIL",requested,weapon,skin,w.mag,w.reloading?1:0,w.rl.phase,g.adsT,g.vm.sprint);
+        for(int side=0;side<2;++side) {
+            const auto& arm=g.vm.handling.arms[side];const auto& hand=g.vm.handling.hands[side].glove;
+            const float wristAngle=rad2deg(std::acos(clampf(dot(normalize(arm.wrist-arm.elbow),normalize(hand.transformDir({0,1,0}))),-1,1)));
+            logLine("[operatorhandsnativearm] side=%d wristAngle=%.4f upper=%.6f forearm=%.6f reachError=%.6f elbow=(%.5f,%.5f,%.5f)",side,wristAngle,length(arm.elbow-arm.shoulder),length(arm.wrist-arm.elbow),arm.reachError,arm.elbow.x,arm.elbow.y,arm.elbow.z);
+        }
     }
 }

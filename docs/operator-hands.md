@@ -1,4 +1,4 @@
-# Original operator hands and weapon handling
+# Operator hands, anatomical arms and weapon handling
 
 Five original visual sets are provided for first-person hands: Ghost's dark
 tactical gloves, Price's worn tan leather, Soap's olive combat gloves, Farah's
@@ -11,15 +11,15 @@ source material images and runtime textures are included with the repository
 and copied by the normal build asset step. No separate local model import is
 needed for these hands.
 
-![Five operator hand sets in the game renderer](operator-hands-preview.jpg)
+The [current arm preview](operator-arms-refactor-preview.jpg) and
+[current AK reload](operator-arms-refactor-reload.gif) show the refactored rig
+in the actual game renderer. Capture details and test results appear below.
 
-The preview pairs actual AK reload and inspect frames for each set. It is a
-labelled contact sheet of unretouched renderer captures, not concept art.
-
-![Complete AK reload captured from the game](operator-hands-reload.gif)
-
-The animation contains the actual rendered reload frames at their simulation
-timing, followed by a brief hold on the ready pose.
+The [older operator preview](operator-hands-preview.jpg),
+[AK reload animation](operator-hands-reload.gif) and
+[earlier arm comparison](operator-arm-comparison.jpg) document the prior rig.
+They are preserved as historical renderer captures and do not show the current
+arm, elbow, wrist or lighting changes.
 
 ## Geometry, selection and shared rig
 
@@ -34,20 +34,39 @@ All variants use the same 16-bone hand rig: palm plus three bones for each of
 five digits, with at most two normalized influences per vertex. The left hand
 mirrors geometry and normals and reverses triangle winding. Bone lengths and
 weapon grip sockets stay shared, so selecting a different operator does not
-change reach, trigger alignment or gameplay. A separate continuous sleeve
-follows the wrist, elbow and shoulder through fixed-length two-bone arm IK.
-The elbow position balances wrist alignment with limits on high and cross-body
-poses. Forearm and upper-arm sections stay straight, with a short rounded cloth
-crease at the elbow. Only the inner crease compresses; the outer and lateral
-contours retain volume. Normals are rebuilt from the posed surface.
-The live pose transports the previous elbow around the exact two-bone circle,
-preventing a jump when two IK solutions exchange priority. Rendering and pose
-tests consume that same updated rig rather than solving it again independently.
+change reach, trigger alignment or gameplay.
+
+The arm uses a 33 cm upper arm and 31 cm forearm, with shoulder protraction
+capped at 7.5 cm. A body-referenced pole keeps the elbow on a consistent outward
+branch, with deterministic positions derived from the smoothed wrist target.
+This avoids frame-rate-dependent branch selection. The two bone lengths remain
+fixed throughout motion. The exact elbow circle is constrained below the eye line and to the
+appropriate side of the chest. A minimum reach prevents the elbow from folding through the upper arm.
+Rendering and geometry inspection consume the same resulting rig.
+
+Ordinary wrist flex and pronation leave the upper arm independent. Beyond a
+65-degree wrist bend, up to 0.30 radians of bounded shoulder adjustment can
+relieve an extreme grip while staying on the same feasible elbow arc. This
+adjustment follows the palm's forward direction and ignores axial wrist roll.
+
+The sleeve has shaped wrist, forearm, elbow and upper-arm cross-sections, with
+extra rings around the cuff and joint. Straight limb shafts meet at a localized
+elbow crease. The cloth has lateral elbow width, an outer elbow contour,
+restrained folds and a sewn seam; its normals come from the posed triangles.
+Wrist pronation is measured separately from elbow motion. Forearm cloth roll
+is bounded to 120 degrees and unwinds at a finite rate instead of accumulating
+complete turns. The distal cuff matches the glove's rotated outline through
+periodic radial-profile interpolation. This avoids a full-turn angle seam or
+accumulated winding during repeated reloads. Rotation fades before the elbow,
+leaving the upper-arm surface independent of hand twist.
 
 Each glove cuff bends at the actual wrist and joins the forearm using its own
-mesh length. This leaves every palm and finger vertex unchanged. Earlier
+mesh length. Deformation interpolates the sculpt's longitudinal cage rows so
+thin triangles cannot flip merely from sampling a curved bend. Cuff normals
+are derived from the resulting triangles and welded across material seams.
+This leaves every palm and finger vertex unchanged. Earlier
 whole-arm curves and a rigid cuff could bow the forearm and pinch the wrist;
-the replacement separates bone motion from the local cloth folds.
+the current rig separates bone motion from the local cloth folds.
 
 Ghost uses segmented dark knuckle and finger protection; Price has rounded
 leather pads; Soap uses flexible ribbed protection. Farah has a narrower glove
@@ -68,6 +87,26 @@ Each variant includes `hand.bin`, `mesh.json` and a reviewable geometry-only
 `hand.obj`. A baked neutral anatomical mesh is also compiled into the engine
 for missing or rejected mesh files. Missing textures use restrained neutral
 material values so the new geometry remains visible.
+
+## Design references
+
+The public synopsis of Bungie's
+[The Art of First Person Animation for Destiny](https://www.gdcvault.com/play/1022297/The-Art-of-First-Person)
+describes responsive, physical first-person motion developed around gameplay
+constraints. Only that session synopsis was consulted; no claim is made to
+have reviewed its full presentation or Bungie's implementation.
+
+Epic's [Two Bone IK documentation](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-blueprint-two-bone-ik-in-unreal-engine)
+separates the end-effector contact from a joint target that controls the middle
+joint, and describes socket-driven contacts and optional stretching/twisting.
+Its [Twist Corrective documentation](https://dev.epicgames.com/documentation/unreal-engine/animation-blueprint-twist-corrective-in-unreal-engine)
+describes driving deformation from the relative twist between reference frames.
+
+These are conceptual references. BREACH implements its own C++ arm solver,
+surface deformation and contact tracks; it does not embed Unreal animation
+nodes or import animation clips from those games. The chosen dimensions,
+shoulder bound, elbow pole and cloth profiles are authored parameters for this
+viewmodel, rather than values supplied by those references.
 
 ## Weapon handling
 
@@ -97,6 +136,14 @@ game's original hand-animation clips are imported or replayed.
   A small shoulder arc accompanies ADS transitions; FOV settling is independent
   of frame rate, while final sight alignment remains unchanged.
 
+Reach fitting now uses the same bounded arm reach as the rig and moves the
+shared weapon root with its held hands. Reload grip orientations are authored
+around measured magazine, slide and charging-handle sockets. This preserves
+the contact point while letting the forearm approach from a plausible side.
+Socket paths, carry poses and receiver presentation are adjusted together so
+the shoulder cannot conceal an unreachable hand target by translating far
+forward.
+
 Existing reload/ammunition commitment, ADS and gameplay timings remain in
 place. The changes do not alter weapon damage, ammunition capacity or balance.
 
@@ -107,9 +154,11 @@ place. The changes do not alter weapon damage, ammunition capacity or balance.
 image. Each runtime variant directory contains `albedo.png`, `normal.png`,
 `roughness.png` and `material.json`.
 
-Sleeve cloth has a separate lighting response from the glove and weapon:
-subdued highlights and weak cloth-colored sheen replace the bright weapon
-highlight and blue rim that made the earlier dark sleeves look like rubber.
+Sleeve cloth and glove leather have separate lighting responses. Cloth uses
+subdued highlights and a weak fabric-colored sheen; leather retains a stronger
+roughness-controlled highlight and a restrained neutral grazing reflection.
+Both responses follow scene illumination. Removing their constant blue edge
+light reduces the vinyl-like appearance without replacing the original maps.
 
 | Runtime ID | Variant | Surface direction | Vertices per hand | Triangles per hand |
 | --- | --- | --- | ---: | ---: |
@@ -197,9 +246,9 @@ Use an isolated review build so tests do not change normal player settings.
 .\tools\run-headless-tests.ps1 -Build <folder> -Label hands -Suites operator-hands-assets-test,operator-hands-test,hands-test
 .\tools\run-headless-tests.ps1 -Build <folder> -Label embedded -Suites operator-hands-assets-test -Environment @{MW4_TACTICAL_HANDS_EMBEDDED='1'}
 .\tools\run-headless-tests.ps1 -Build <folder> -Label regression -Suites alltests
-.\tools\capture-operator-hands.ps1 -Build <folder>
-.\tools\capture-operator-hands.ps1 -Build <folder> -Motion -SweepWeapons 8,0,9,26 -SweepSkin 2
-.\tools\capture-operator-hands.ps1 -Build <folder> -ReloadSteps .12,.36,.60,.75,.84,.94 -SweepWeapons 8
+.\tools\capture-operator-hands.ps1 -Build <folder> -Label arms-stills -ArmReview
+.\tools\capture-operator-hands.ps1 -Build <folder> -Label arms-motion -Motion -SweepWeapons 8,0,9,26 -SweepSkin 2 -CaptureFps 60 -MotionStride 2
+.\tools\capture-operator-hands.ps1 -Build <folder> -Label arms-sweep -ReloadSteps .12,.36,.52,.60,.75,.84,.94 -SweepWeapons 8
 ```
 
 The asset suite exercises actual geometry, mirrored hands, welded material
@@ -209,51 +258,81 @@ plus gadget and role-selection cases. The embedded environment option forces
 the compiled neutral mesh; it does not disable the bundled material textures.
 
 The capture helper launches the actual OpenGL renderer on a private inactive
-desktop and writes images, per-case logs and a binary-hash manifest. A smaller
-review can use `-Only ghost-idle,price-idle,soap-reload,farah-inspect,default-idle`.
-Frozen poses complement input-driven tests; they are not a gameplay frame-time
-benchmark or evidence of testing on separate LAN computers.
-`-Motion` starts a real reload through input, records every third rendered
-frame, and verifies completion and ammunition before accepting the capture.
-Its manifest lists the fresh frame files and the exact engine hash.
+desktop and writes images, logs and a binary-hash manifest under
+`<folder>/operator-hands-captures/<label>/`. An existing label is rejected to
+preserve earlier evidence; omitting it creates a timestamped run. `-ArmReview`
+selects 35 AK poses covering all five operators in idle, ADS, sprint and reload
+fractions .28, .52, .69 and .88. A smaller review can use
+`-Only ghost-idle,price-idle,soap-reload,farah-inspect,default-idle`.
+
+`-Motion` starts a real reload through input and records every second rendered
+frame by default, including the approach and return. `-CaptureFps` controls the
+fixed simulation rate and `-MotionStride` controls the sampling interval. The
+probe verifies completion and ammunition and logs wrist angles and arm
+landmarks. The manifest records the frame files, operator, simulation rate,
+stride and engine hash. Frozen poses and sequences support visual review;
+their fixed timestep is not a gameplay performance benchmark.
 `MW4_ARM_AUDIT=1` on the handling suite additionally writes every 120 Hz reload
 pose to `operator-arm-audit.csv` for tracing wrist angles and elbow continuity.
 
-## Validation
+## Validation of this revision
 
-The complete Windows engine was rebuilt after the shared arm runtime changed.
-Final engine SHA-256:
-`8E16AE1E274AC327BF9AE09685EDE1D8E1CBB1C0D85CC7B1D56CC54701E1ADC7`.
+The Windows C++17/O2 review build was compiled from clean objects, including all
+334 engine translation units and the executable host. The final engine SHA256 is
+`301FF6CC6C4650FAB337752019E45CF8821F379291D2A508DD77ADBDC242FD70`.
 
-- The isolated `--alltests` run passed all **60 suites**: **6,670 checks**, zero
-  failures. This includes existing combat, ammunition, game-mode, multiplayer
-  lifecycle and performance checks.
-- `--operator-hands-test`: **1,773 passed** across five variants and 27 weapons.
-  Empty and tactical reloads retain their ammunition and timing. The suite now
-  checks elbow continuity, wrist direction and actual sleeve/cuff deformation
-  throughout the reload instead of only checking reachable hand positions.
-- Asset tests: **93 passed** without OpenGL and **94 passed** in the renderer,
-  including texture-cache identity. Forced embedded-mesh fallback: **88 passed**.
-- The full 120 Hz reload-pose audit measured a maximum wrist bend of **68.52
-  degrees**. The AK firing wrist stayed below **43.45 degrees**. Surface samples
-  across all five variants found no inverted sleeve faces or cuff folds.
-- The final renderer review contains **44 scenarios**: **37 stills** and **seven
-  input-driven reload sequences with 367 captured frames**. It covers all five
-  variants, AK empty/tactical reloads, M4, Desert Eagle, M320, RPG and Marshal
-  reloads, the corrected rifle charging grips, aiming, sprint, knife, throw,
-  anti-air and material-cache cases. Every listed final capture uses the hash
-  above. The preview and animated reload were rebuilt from those captures.
+| Final-build check | Result |
+| --- | --- |
+| Operator handling, all five styles and 27 weapons | 2,306 passed, 0 failed |
+| Hand reach, framing, trigger and sight geometry | 201 passed, 0 failed |
+| Reload logic and animation continuity | 296 passed, 0 failed |
+| Bundled operator meshes and materials | 93 passed, 0 failed |
+| Forced embedded fallback mesh | 88 passed, 0 failed |
+| Standalone PvP, including reconnect subtests | 466 passed, 0 failed |
+| Standalone Zombie, including AI subtests | 183 passed, 0 failed |
+| Python material-pipeline tests | 14 passed, 0 failed |
 
-![Same AK reload pose before and after the arm correction](operator-arm-comparison.jpg)
+The expanded handling suite checks fixed bone lengths, shoulder travel and
+elbow placement, wrist flex/pronation independent of the upper-arm surface,
+measured sleeve cross-section area and width, straight limb shafts, and actual
+skinned cuff face orientation and enclosed volume. Reload coverage includes the
+AK .52 pose and every weapon/operator combination. Equal-time production
+sprint, aim and reload samples are compared at 30, 60 and 240 FPS. Repeated
+full wrist rotations also test actual sleeve vertex continuity, outward faces
+and return to the original surface without accumulated winding. Contact,
+ammunition, interruption and completion-time checks remain in place.
 
-The earlier static-pose validation missed a reversed charging-hand orientation,
-whole-forearm bowing and abrupt elbow solution changes. The replacement uses
-straight limb sections, a localized elbow crease, variant-sized wrist cuffs,
-posed surface normals, temporal elbow transport and forward-facing action
-contacts. Original palm/finger geometry and material assets are unchanged.
+Preserved local manifests are `headless-anatomical-coach-final.json`,
+`headless-anatomical-release-final.json` and
+`headless-anatomical-release-embedded.json` in `build_anatomical_arms_review`.
+They record the same final engine hash and the individual native logs.
 
-The meshes remain authored approximations of the reference art, not
-photogrammetry. The tests and rendered frame review do not replace a long human
-playtest or a LAN session on separate physical computers. No new physical LAN
-session was performed for this presentation-only correction. The existing M4
-stock still occupies a large part of the view during some reload angles.
+The earlier broad `alltests` run passed 57 of 60 suites. It found a Coach reload
+pose problem, a Zombie update-time spike, and reconnect assertions. The Coach
+pose was corrected and the entire operator suite rerun successfully on the
+final binary. The final standalone PvP and Zombie reruns also passed, but that
+does not erase the earlier failures or establish that the broad runner is
+consistently green. The broad run also passed Extraction, Hunt, Castel, Train,
+Evolution, Juggernaut, Rocket Riot, WWII, air support and other existing suites.
+
+An unchanged-main comparison used commit `29b423e` (identical tree to the
+verified `4f0b7af` build). PvP/reconnect passed there. Its first Zombie run
+passed; a later run retained a frozen zombie in T44 and T46. Frozen-enemy test
+failures therefore reproduce on main. The candidate's update-time spike and
+reconnect failures did not reproduce in those baseline runs. No test thresholds
+or unrelated AI/network gameplay code were changed to obtain passing results.
+
+Renderer evidence is preserved under the `anatomical-release-stills` and
+`anatomical-release-motion` capture labels. These use the same final engine and
+cover all five operator styles, changed sight/ready poses, and real-input AK,
+pistol, RPG and Coach reload sequences. The linked preview and GIF are derived
+from those actual game frames. Earlier SPAS, Trident, anti-air and other captures
+remain available under `anatomical-final-stills`/`anatomical-final-motion`; they
+document earlier candidates, not the final binary.
+The final visual review found no detached visible cuffs or blocked sights.
+Several elbows are outside the normal camera view and some firing wrists are
+occluded by their guns; those stills do not establish their hidden shape.
+
+The native multiplayer suites use real local UDP peers. No multi-PC human LAN
+play session was performed. Fixed-step renderer captures establish appearance
+and animation continuity, not a live gameplay performance benchmark.
