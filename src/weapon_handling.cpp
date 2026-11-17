@@ -1,6 +1,7 @@
 #include "weapon_handling.h"
 #include "models.h"
 #include "game.h"
+#include "classic_ak.h"
 #include <array>
 #include <cmath>
 
@@ -339,6 +340,23 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
         const float support[WEAPON_COUNT]={.65f,.74f,.76f,.62f,.88f,.70f,.79f,.75f,.64f,.75f,.65f,.62f,.77f,.60f,.60f,.68f,.73f,.60f,.72f,.73f,.79f,.65f,.67f,.65f,.60f,.63f,.75f};
         for(int w=0;w<WEAPON_COUNT;w++) {
             auto& p=out[w];p.primary=rightSock(w);p.support=leftSock(w);p.geometry=geoFor(w);p.tune=tuneFor(w);
+            const ClassicAkGeometry* classic=w==8?classicAkGeometry():nullptr;
+            if(classic) {
+                // Contacts come from the imported weapon, never from the old
+                // procedural receiver or the original model's baked arms.
+                p.primary.H=classic->primary;p.primary.s.a=classic->primaryAxis;
+                // The steep wooden grip needs wrist extension while the palm
+                // stays on its measured contact. This brings the index pad
+                // into the original guard without lengthening the finger.
+                p.primary.s.tilt=-.32f;
+                p.primary.s.radius=.019f;p.support.a=classic->supportAxis;p.support.radius=.023f;
+                p.geometry.gripL=classic->support;p.geometry.muzzle=classic->muzzle;p.geometry.eject=classic->eject;
+                p.geometry.seat=classic->magazineSeat;p.geometry.seatTilt=classic->magazineTilt;
+                p.geometry.grabP=(Mat4::translation(classic->magazineSeat)*Mat4::rotationX(classic->magazineTilt)).transformPoint(classic->magazineContact);
+                p.geometry.grabR={-PI*.5f+classic->magazineTilt,0,0};
+                p.geometry.chargeP=classic->charge;p.geometry.slideTravel=classic->boltTravel;
+                p.tune.ads={-classic->ironRear.x*p.tune.scale,-classic->ironRear.y*p.tune.scale,-.36f-classic->ironRear.z*p.tune.scale};
+            }
             p.primary.s.scale=p.support.scale=1; // one soldier, one hand size
             p.primaryPose=handPreset(w==4?HP_KATANA:HP_PISTOL);p.primaryPose.middle=curl[w];p.primaryPose.ring=curl[w]+.035f;p.primaryPose.pinky=curl[w]+.065f;
             p.triggerPose=p.primaryPose;p.triggerPose.index=.42f;
@@ -347,12 +365,14 @@ const WeaponHandlingProfile& weaponHandling(int weapon) {
             p.magazineSocket={{0,1,0},{1,0,0},0,0,1,HP_PINCH};
             p.magazineSocket.radius=p.geometry.pistolHand?.021f:.029f;
             p.magazineContact={0,-.018f,0};
+            if(classic){p.trigger=classic->trigger;p.magazineContact=classic->magazineContact;p.magazineSocket.radius=.020f;}
             if(w==2){p.magazineContact={-.117f,0,0};p.magazineSocket.radius=.019f;}
             if(w==W_BASTION){p.magazineContact={-.065f,-.015f,0};p.magazineSocket.radius=.024f;}
             if(w==3||w==5||w==6){p.magazineContact={};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==6?.022f:.014f;}
             if(w==W_GARAND||w==W_KAR98){p.magazineContact={0,0,-.015f};p.magazineSocket.radius=.020f;}
             if(w>=W_FRONTIER&&w<=W_MARSHAL){p.magazineContact={0,0,.014f};p.magazineSocket.a={0,0,-1};p.magazineSocket.n0={0,1,0};p.magazineSocket.radius=w==W_FRONTIER?.010f:w==W_COACH?.030f:.032f;}
             p.foregrip={0,-.080f,p.geometry.gripL.z};
+            if(classic)p.foregrip=classic->support+Vec3(0,-.075f,0);
             p.mass=(w==2||w==W_BASTION)?1.35f:(w==3||w==W_SANDSTORM||w==W_GARAND||w==W_KAR98)?1.12f:p.geometry.pistolHand?.64f:1.f;
             if(w==9)p.mass=.98f; // substantial steel frame, supported by both hands
             if(isEvolutionWeapon(w)){const float mass[]={.76f,.94f,1.22f,1.07f,1.10f,.80f};p.mass=mass[w-W_KESTREL];}

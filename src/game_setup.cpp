@@ -1,6 +1,7 @@
 #include "game.h"
 #include "gfx_perf.h"
 #include "game_shaders.h"
+#include "classic_ak.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -11,6 +12,7 @@
 #include <string>
 
 Game* Game::s_self = nullptr;
+int runClassicAkAssetTests();
 
 void logLine(const char* fmt, ...) {
     char buf[2048];
@@ -700,6 +702,7 @@ void Game::shutdown() {
     if (prog::g_profDirty) prog::profileSave(); // Includes pending XP and retriable Armory edits; read-only sessions remain protected.
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
+    classicAkDestroyTexture();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     cubeMesh.destroy();
     cylMesh.destroy();
@@ -740,6 +743,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--deagle-nettest"))return runDeagleNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--classic-ak-assets-test"))return runClassicAkAssetTests()?1:0;
+    if(cmdline && strstr(cmdline,"--classic-ak-test"))return runClassicAkTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--deagle-test"))return runDeagleTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--coop-tactics-test")){extern int runCoopTacticsTests(Game&);return runCoopTacticsTests(*this)?1:0;}

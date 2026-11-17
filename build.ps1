@@ -8,6 +8,9 @@ if ($SkipOptionalMaps) {
 } else {
     & (Join-Path $root 'install-pool-map.ps1') -NoSync
 }
+# Import an installed CS1.6 AK locally when available; keep fresh checkouts
+# playable without a third-party game installation.
+& (Join-Path $root 'install-cs16-ak.ps1') -Optional -NoSync
 $gpp = Join-Path $env:USERPROFILE "tools\w64devkit\bin\g++.exe"
 if (!(Test-Path $gpp)) { $gpp = "g++" }
 
@@ -108,10 +111,14 @@ if ($out -ne $root) {
     foreach ($file in @('install-pool-map.ps1', 'install-pool-map.bat')) {
         Copy-Item -LiteralPath (Join-Path $root $file) -Destination $out -Force
     }
+    foreach ($file in @('install-cs16-ak.ps1', 'install-cs16-ak.bat')) {
+        Copy-Item -LiteralPath (Join-Path $root $file) -Destination $out -Force
+    }
     $repairTools = Join-Path $out 'tools'
     New-Item -ItemType Directory -Force -Path $repairTools | Out-Null
     foreach ($file in @('import_pool.py', 'import_dust2.py')) {
         Copy-Item -LiteralPath (Join-Path $root ('tools/' + $file)) -Destination $repairTools -Force
     }
+    Copy-Item -LiteralPath (Join-Path $root 'tools/import_cs16_ak.py') -Destination $repairTools -Force
 }
 Write-Host "Build complete: $out"

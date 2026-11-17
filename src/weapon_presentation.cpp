@@ -2,6 +2,7 @@
 #include "game.h"
 #include "armory_preview.h"
 #include "gfx_perf.h"
+#include "classic_ak.h"
 #include <cstdlib>
 
 namespace { bool preparingGunMaterials = false; }
@@ -23,6 +24,12 @@ GunMaterial gunMaterial(int weapon,int slot,bool action) {
     };
     static Texture tex[13],normal[13];static bool built[13]={};
     weapon=clampInt(weapon,0,WEAPON_COUNT-1);slot=clampInt(slot,0,2);
+    if(weapon==8&&classicAkAvailable()) {
+        // The original atlas already contains the gun's finish and highlights.
+        // A subtle material response preserves its wood and blued-steel colours.
+        const bool wood=slot==1&&!action;
+        return {classicAkTexture(),0,wood?.76f:.53f,wood?0.f:.28f};
+    }
     Def d=table[weapon][slot];
     if(weapon==W_RPG) {
         static const Def launcher[3]={{12,.63f,.42f},{8,.70f,0},{0,.69f,.22f}};
