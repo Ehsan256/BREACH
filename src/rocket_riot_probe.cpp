@@ -18,7 +18,7 @@ void rocketRiotNativeProbe(Game& g,float dt) {
         for(int id:{2,3})g.pvpm.spawnNow(id,{});
         g.demoStatic=true;g.hostilesEnabled=false;g.toSpawn=0;g.enemies.clear();g.deployFade=0;g.freecam=false;
         g.player.pos=scene=="roof"?Vec3(-20,3.5f,7):scene=="scoring"?Vec3(0,0,1):Vec3(8,0,11);
-        const Vec3 target=scene=="roof"?Vec3(2,1,-6):Vec3(0,1,0),delta=target-(g.player.pos+Vec3(0,1.7f,0));
+        const Vec3 target=scene=="roof"?Vec3(2,1,-6):scene=="fire"?Vec3(0,5,0):Vec3(0,1,0),delta=target-(g.player.pos+Vec3(0,1.7f,0));
         g.player.yaw=std::atan2(-delta.x,-delta.z);g.player.pitch=std::atan2(delta.y,std::sqrt(delta.x*delta.x+delta.z*delta.z));
         g.pvpm.find(1)->score=32;g.pvpm.find(2)->score=29;g.pvpm.find(3)->score=24;g.pvpm.timeLeft=154;
         for(int id:{1,2,3})g.pvpm.find(id)->objective=g.pvpm.find(id)->score;
@@ -32,7 +32,7 @@ void rocketRiotNativeProbe(Game& g,float dt) {
         if(scene=="scoring")at=id==1?g.player.pos:Vec3(id==2?-12:12,0,-10);
         if(scene=="contested")at=id==1?g.player.pos:id==2?Vec3(-2,0,-1):Vec3(2,0,1);
         if(auto* p=g.pvpm.find(id)){p->pos=at;p->protectUntil=0;}
-        if(auto* p=g.net.findById(id)) {p->x=p->rx=at.x;p->y=p->ry=at.y;p->z=p->rz=at.z;p->yaw=p->rYaw=0;p->weapon=6;p->pvpLife=p->ownerLife=g.pvpm.find(id)->life;p->health=g.pvpm.find(id)->health;p->alive=g.pvpm.find(id)->alive;}
+        if(auto* p=g.net.findById(id)) {p->x=p->rx=at.x;p->y=p->ry=at.y;p->z=p->rz=at.z;p->yaw=p->rYaw=0;p->weapon=RIOT_WEAPON;p->pvpLife=p->ownerLife=g.pvpm.find(id)->life;p->health=g.pvpm.find(id)->health;p->alive=g.pvpm.find(id)->alive;}
     }
     if(frame==70&&scene=="breach") {
         const auto& cover=rocketRiotCoverLayout();
@@ -45,7 +45,16 @@ void rocketRiotNativeProbe(Game& g,float dt) {
         }
     }
     if(scene=="scoreboard")g.keys[VK_TAB]=true;
-    if(scene=="reload"&&frame==85) {g.weapons[6].mag=0;g.startReload();}
-    if(frame==105)logLine("[riotnative] %s final mode=%d zone=%d score=%d weapon=%d cover=%u",g.rocketRiotOn()&&g.curWeapon==6&&g.riotCover.items.size()==16?"PASS":"FAIL",g.pvpm.mode,g.pvpm.riotZone,g.pvpm.find(1)->score,g.curWeapon,(unsigned)g.riotCover.items.size());
-    g.mouseDown[0]=g.mouseDown[1]=false;(void)dt;
+    // Capture the real reload near its midpoint, including when --frames changes.
+    const int reloadLead=std::max(1,(int)std::lround(RIOT_RELOAD_TIME*.5f/std::max(dt,.001f)));
+    if(scene=="reload"&&g.frameNo==g.shotFrame-reloadLead) {g.weapons[RIOT_WEAPON].mag=0;g.startReload();}
+    if(scene=="fire"&&g.frameNo==g.shotFrame-8)g.tryFire();
+    if(g.frameNo==g.shotFrame-1) {
+        int rockets=0;for(const auto& round:g.grenadesList)if(round.rocket)++rockets;
+        const auto& launcher=g.weapons[RIOT_WEAPON];
+        const bool good=g.rocketRiotOn()&&g.curWeapon==RIOT_WEAPON&&g.riotCover.items.size()==16&&
+            (scene!="reload"||launcher.reloading)&&(scene!="fire"||(rockets==1&&launcher.mag==0));
+        logLine("[riotnative] %s final mode=%d zone=%d score=%d weapon=%d cover=%u rockets=%d reload=%d",good?"PASS":"FAIL",g.pvpm.mode,g.pvpm.riotZone,g.pvpm.find(1)->score,g.curWeapon,(unsigned)g.riotCover.items.size(),rockets,launcher.reloading?1:0);
+    }
+    g.mouseDown[0]=g.mouseDown[1]=false;
 }
