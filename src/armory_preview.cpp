@@ -219,6 +219,8 @@ struct ArmoryPreviewAccess {
         const auto sockets=armoryWeaponSockets(w);
         auto draw=[&](const Mesh& mesh,const Mat4& m){if(mesh.indexCount){shader.setMat4("uModel",m);mesh.draw();}};
         auto m=gunMaterial(w,slot==3?2:slot>=4?0:slot,slot>=4);
+        // The Eagle has a steel magazine body; its black base pad is mesh-tinted.
+        if(w==9&&slot==3)m=gunMaterial(w,0);
         GLuint camo=!isWorldWarWeapon(w)?camoTextureId(c.skin):0;
         material(shader,m,camo,scene);
         if(slot<3) {

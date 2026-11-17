@@ -270,7 +270,15 @@ void Game::updatePvpBots(float dt) {
                     grenadesList.push_back(round);
                 }else addTracer(from,to);
                 SoundId sound=wi==1||wi==9||wi==W_M1911||wi==W_P38||wi==W_MARSHAL?SND_PISTOL:wi==5||wi==W_THUNDER||wi==W_COACH?SND_SHOTGUN:wi==7||wi==W_THOMPSON||wi==W_MP40||wi==W_KESTREL?SND_SMG:SND_RIFLE;
-                audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
+                if(wi==9) {
+                    const Vec3 report=e.pos+Vec3(0,1.3f,0);
+                    const bool suppressed=w.armoryConfigured?armory::resolve(w.configuration).suppressed:w.suppressor;
+                    const float volume=suppressed?.4f:1.f,rate=suppressed?1.22f:1.f;
+                    const float cover=lineOfSight(cameraPos(),report)?0.f:.55f;
+                    audio.playAt(SND_PISTOL,report,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
+                    audio.playAt(SND_RIFLE,report,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
+                    audio.playAt(SND_SLIDE,report,cameraPos(),cameraRight(),.068f,.83f,cover);
+                } else audio.playAt(sound,e.pos+Vec3(0,1.3f,0),cameraPos(),cameraRight(),.4f);
                 if(def.kind!=2&&hit&&lineOfSight(from,to)) {if(target->id==pvpLocalId()){hfx.lastAttacker=bot->name;hfx.lastAttackerWeapon=def.name;}
                     if(pvpDamage(bot->id,target->id,def.damage*std::min(4,def.pellets)*weaponFalloff(def,nearest),false,e.pos,wi))bot->hits++;}
             }
