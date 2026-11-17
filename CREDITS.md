@@ -13,6 +13,7 @@ Audit of everything shipped under `assets/` plus bundled source. Per-file proven
 | `src/stb_image.h` | image loader | Sean Barrett (nothings/stb) | public domain / MIT | no |
 | `assets/brand/*` | Breach logo and icon | project original | project | n/a |
 | `assets/operators/models/*.obj` | operator head and uniform anatomy | MakeHuman graphical assets, adapted for the game; see `assets/operators/ASSET_SOURCES.md` | CC0 1.0 | no |
+| `assets/operators/hands/*` | five original articulated hand meshes, reference sheets and generated material atlases | project artwork and authored anatomy; prompts and source hashes included beside the assets | project artwork | n/a |
 | `assets/operators/textures/*_head.png` | operator surface textures | authored from the supplied operator reference; see `assets/operators/MATERIAL_PROMPTS.txt` | project artwork; third-party character likenesses | see source notes |
 | `assets/faces.png`, `assets/operators/operators.png` | enemy face sheet, operator portraits | faces.png: emotion reference sheet (RAYAN NPC, per package README); operators.png: no provenance recorded | UNKNOWN | open item: confirm before a public release |
 | other sounds | UI, hits, pickups, voices, music, remaining footsteps | synthesized at startup in `src/audio.cpp` | project | n/a |

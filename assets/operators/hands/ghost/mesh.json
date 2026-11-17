@@ -1,0 +1,12 @@
+{
+  "variant": "ghost",
+  "method": "original anatomical implicit sculpt, topology-preserving marching cubes",
+  "source_vertices": 8554,
+  "runtime_vertices": 10150,
+  "triangles": 17104,
+  "connected_components": 1,
+  "closed_manifold": true,
+  "bones": 16,
+  "max_influences": 2,
+  "grid_spacing_m": 0.0028
+}

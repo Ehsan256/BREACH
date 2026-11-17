@@ -1,0 +1,12 @@
+{
+  "variant": "default",
+  "method": "original anatomical implicit sculpt, topology-preserving marching cubes",
+  "source_vertices": 8166,
+  "runtime_vertices": 9480,
+  "triangles": 16328,
+  "connected_components": 1,
+  "closed_manifold": true,
+  "bones": 16,
+  "max_influences": 2,
+  "grid_spacing_m": 0.0028
+}
