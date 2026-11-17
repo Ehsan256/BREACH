@@ -1,8 +1,9 @@
 # First-person handling
 
-Planned reference-driven movement, camera, hands and material work is tracked in
-[MOVEMENT_PHYSICS_HANDS_PLAN.md](MOVEMENT_PHYSICS_HANDS_PLAN.md). It is separate
-from the implemented handling described below; no reference match is claimed.
+Reference-driven movement, camera, hands and material work is tracked in
+[MOVEMENT_PHYSICS_HANDS_PLAN.md](MOVEMENT_PHYSICS_HANDS_PLAN.md).
+[The first movement/connected-hand motion pass](MOVEMENT_HANDS_PASS_01.md) is
+implemented and compiled without runtime tests; no artifact match is claimed.
 
 The previous viewmodel mixed weapon geometry, grip offsets, hand scaling and animation overrides in one renderer. Some ADS poses shrank the hands, several weapons inherited a generic trigger curl, and reload or attachment overrides could replace the intended support contact. Reach corrections alone also pushed some otherwise valid grips out of the gameplay camera.
 

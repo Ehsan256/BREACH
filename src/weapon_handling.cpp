@@ -7,6 +7,23 @@
 #include <array>
 #include <cmath>
 
+// Shared exact spring response for the eye, landing and connected gun/hand root.
+// Presentation consumes the same elapsed time as gameplay, including slow frames.
+void stepHandlingSpring(float& value,float& velocity,float target,float omega,float dt,float damping) {
+    const float h=clampf(dt,0.f,.1f);if(h<=0||omega<=0)return;
+    const float offset=value-target;
+    if(damping>=.9999f) {
+        const float decay=std::exp(-omega*h),b=velocity+omega*offset;
+        value=target+(offset+b*h)*decay;velocity=(velocity-omega*b*h)*decay;
+    } else {
+        const float z=clampf(damping,.01f,.999f),frequency=omega*std::sqrt(1-z*z);
+        const float b=(velocity+z*omega*offset)/frequency;
+        const float decay=std::exp(-z*omega*h),c=std::cos(frequency*h),s=std::sin(frequency*h);
+        value=target+decay*(offset*c+b*s);
+        velocity=decay*((b*frequency-z*omega*offset)*c-(offset*frequency+z*omega*b)*s);
+    }
+}
+
 namespace {
 using HandSock=HandlingSocket;
 using RightSock=HandlingPrimary;

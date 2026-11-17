@@ -17,6 +17,8 @@
 GLuint viewHandGloveTex();
 GLuint camoTextureId(int);
 void buildM134Glass(MeshBuilder&);
+void stepHandlingSpring(float&,float&,float,float,float,float);
+bool refinedMotionEnabled();
 
 #include <cmath>
 #include <cstdlib>
@@ -47,11 +49,7 @@ float classicAkBoltCycle(float seconds) {
 
 // exact critically damped spring step
 void spring(float& x, float& v, float target, float omega, float dt) {
-    float dx = x - target;
-    float e = std::exp(-omega * dt);
-    float b = v + omega * dx;
-    x = target + (dx + b * dt) * e;
-    v = (v - omega * b * dt) * e;
+    stepHandlingSpring(x,v,target,omega,dt,1.f);
 }
 
 Mat4 rotAxisAngle(const Vec3& ax, float a) {
@@ -1113,7 +1111,9 @@ void Game::drawDroppedMags() {
 
 // ---------------------------------------------------------------- main viewmodel update
 void Game::updateViewmodel(float dtIn) {
-    float dt = clampf(dtIn, 0.0f, 0.05f);
+    const bool refined=refinedMotionEnabled();
+    float dt = clampf(dtIn, 0.0f, refined?.1f:.05f);
+    const float motionStrength=refined?clampf(g_set.fxScale,0.f,1.f):1.f;
     const int wi = curWeapon;
     setGunMaterialQuality(gfxQuality);
     const ClassicAkGeometry* classic=wi==8?classicAkGeometry():nullptr;
@@ -1180,7 +1180,16 @@ void Game::updateViewmodel(float dtIn) {
     float dPitch = player.pitch - vm.lastPitch;
     vm.lastYaw = player.yaw; vm.lastPitch = player.pitch;
     float adsE = adsCurve(adsT);
-    float lagK = 1.0f - 0.65f * adsE;
+    float lagK = 1.0f - (refined?.90f:.65f) * adsE;
+    if(refined) {
+        // Follow angular velocity, rather than adding one pose impulse per
+        // rendered frame. The shared gun root carries both contact-bound hands.
+        const float rate=dt>0?1.f/dt:0.f;
+        spring(vm.swayX,vm.swayXv,clampf(dYaw*rate*.12f*lagK,-.045f,.045f),14.f,dt);
+        spring(vm.swayY,vm.swayYv,clampf(-dPitch*rate*.10f*lagK,-.035f,.035f),14.f,dt);
+        spring(vm.swayRY,vm.swayRYv,clampf(-dYaw*rate*.17f*lagK,-.06f,.06f),14.f,dt);
+        spring(vm.swayRX,vm.swayRXv,clampf(-dPitch*rate*.15f*lagK,-.05f,.05f),14.f,dt);
+    } else {
     vm.swayX = clampf(vm.swayX + dYaw * 0.75f * lagK, -0.045f, 0.045f);
     vm.swayY = clampf(vm.swayY - dPitch * 0.60f * lagK, -0.035f, 0.035f);
     vm.swayRY = clampf(vm.swayRY - dYaw * 0.90f * lagK, -0.06f, 0.06f);
@@ -1189,6 +1198,7 @@ void Game::updateViewmodel(float dtIn) {
     spring(vm.swayY, vm.swayYv, 0.0f, 11.0f, dt);
     spring(vm.swayRY, vm.swayRYv, 0.0f, 9.0f, dt);
     spring(vm.swayRX, vm.swayRXv, 0.0f, 9.0f, dt);
+    }
 
     // ---- recoil springs
     spring(vm.kickZ, vm.kickZv, 0.0f, wi == 0 ? 28.0f : wi==9 ? 21.0f : 22.0f, dt);
@@ -1211,8 +1221,9 @@ void Game::updateViewmodel(float dtIn) {
     vm.bobPhase = player.bobPhase;   // camera, arms and footsteps share one distance-driven stride
     Vec3 forward(-std::sin(player.yaw), 0, -std::cos(player.yaw));
     Vec3 right(std::cos(player.yaw), 0, -std::sin(player.yaw));
-    spring(vm.moveForward, vm.moveForwardV, clampf(dot(player.vel, forward) / 7.9f, -1.0f, 1.0f), 10.0f, dt);
-    spring(vm.moveSide, vm.moveSideV, clampf(dot(player.vel, right) / 5.3f, -1.0f, 1.0f), 10.0f, dt);
+    const float inertia=refined?std::sqrt(clampf(weaponHandling(wi).mass,.65f,1.5f)):1.f;
+    spring(vm.moveForward, vm.moveForwardV, clampf(dot(player.vel, forward) / 7.9f, -1.0f, 1.0f), 10.0f/inertia, dt);
+    spring(vm.moveSide, vm.moveSideV, clampf(dot(player.vel, right) / 5.3f, -1.0f, 1.0f), 10.0f/inertia, dt);
 
     // ---- sprint blend
     bool sprintNow = player.sprinting && !w.reloading && !aiming && throwTimer <= 0 && meleeTimer <= 0;
@@ -1242,12 +1253,12 @@ void Game::updateViewmodel(float dtIn) {
     Vec3 pos = lerp(tune.hip, tune.ads, adsE);
     float rotX = tune.rotX, rotY = lerpf(tune.rotY, 0.0f, adsE), rotZ = lerpf(tune.rotZ, 0.0f, adsE);
 
-    float breathK = 1.0f - adsE * 0.85f;
+    float breathK = (1.0f - adsE * (refined?.95f:.85f))*motionStrength;
     pos.x += std::sin(gameTime * 1.15f) * 0.0016f * breathK;
     pos.y += std::sin(gameTime * 1.70f) * 0.0022f * breathK;
     rotZ += std::sin(gameTime * 0.9f) * 0.004f * breathK;
 
-    float bobK = vm.bobAmp * (1.0f - 0.9f * adsE);
+    float bobK = vm.bobAmp * (1.0f - 0.9f * adsE)*motionStrength;
     pos.x += std::cos(vm.bobPhase) * 0.009f * bobK;
     pos.y += std::sin(vm.bobPhase * 2.0f) * 0.012f * bobK;
     rotZ += std::cos(vm.bobPhase) * 0.012f * bobK;
@@ -1256,7 +1267,7 @@ void Game::updateViewmodel(float dtIn) {
     // A figure-eight shoulder swing, with a smaller recoil of the arms at each planted foot.
     // Heavy weapons stay closer to the chest; pistols and the SMG move more freely.
     float weight=clampf(.85f/weaponHandling(wi).mass,.55f,1.10f);
-    float run = sp * vm.bobAmp * (1.0f-sm01(vm.reloadBlend)) * weight;
+    float run = sp * vm.bobAmp * (1.0f-sm01(vm.reloadBlend)) * weight*motionStrength;
     float stride = vm.bobPhase;
     float sway = std::cos(stride), bounce = std::sin(stride * 2.0f);
     float plant = std::pow(.5f - .5f * std::sin(stride * 2.0f), 3.0f);
@@ -1267,14 +1278,14 @@ void Game::updateViewmodel(float dtIn) {
     rotY += sway * .026f * run;
     rotZ += std::sin(stride) * .035f * run;
     // Momentum lags into a turn and tips forward slightly when braking, without moving the aim.
-    float travel = (1.0f - adsE) * (1.0f-.85f*sm01(vm.reloadBlend));
+    float travel = (1.0f - adsE) * (1.0f-.85f*sm01(vm.reloadBlend))*motionStrength;
     pos.z += clampf(vm.moveForwardV, -3.0f, 3.0f) * .004f * travel;
     rotX -= vm.moveForward * .025f * travel;
     rotZ -= vm.moveSide * .035f * travel;
 
-    pos.x += vm.swayX; pos.y += vm.swayY + vm.landY;
-    rotY += vm.swayRY; rotX += vm.swayRX + vm.landYv * -0.004f;
-    rotZ += -vm.swayX * 1.2f;
+    pos.x += vm.swayX*motionStrength; pos.y += (vm.swayY + vm.landY)*motionStrength;
+    rotY += vm.swayRY*motionStrength; rotX += (vm.swayRX + vm.landYv * -0.004f)*motionStrength;
+    rotZ += -vm.swayX * 1.2f*motionStrength;
 
     pos.z += vm.kickZ;
     rotX += vm.kickRX + player.recoilPitch * 0.10f * (1.0f - adsE);
@@ -2239,8 +2250,9 @@ void Game::updateAds(float dt) {
     if (def.optic == 2 && vm.zoomStep) zt *= 0.5f;
     if (dbg) { vm.fovBase = 80.0f; vm.zoomFov = zt; }
     else {
-        vm.fovBase += (baseT - vm.fovBase) * std::min(1.0f, dt * 9.0f);
-        vm.zoomFov += (zt - vm.zoomFov) * std::min(1.0f, dt * (style > 0 ? 14.0f : 30.0f));
+        vm.fovBase += (baseT - vm.fovBase) * (refinedMotionEnabled()?1-std::exp(-dt*9.f):std::min(1.0f, dt * 9.0f));
+        const float zoomRate=style>0?14.f:30.f;
+        vm.zoomFov += (zt - vm.zoomFov) * (refinedMotionEnabled()?1-std::exp(-dt*zoomRate):std::min(1.0f, dt * zoomRate));
     }
 
     // breathing sway of the aim through the scope (applied to the real view, so the reticle stays honest); Shift holds breath
@@ -2253,7 +2265,7 @@ void Game::updateAds(float dt) {
         if (vm.breathLock > 0.0f) vm.breathLock = std::max(0.0f, vm.breathLock - dt);
         vm.breath = std::min(1.0f, vm.breath + dt / 6.0f);
     }
-    vm.breathK += ((hold ? 0.10f : 1.0f) - vm.breathK) * std::min(1.0f, dt * 6.0f);
+    vm.breathK += ((hold ? 0.10f : 1.0f) - vm.breathK) * (refinedMotionEnabled()?1-std::exp(-dt*6.f):std::min(1.0f, dt * 6.0f));
     float amp = dbg ? 0.0f : 0.0030f * (player.crouched ? 0.55f : 1.0f) * vm.breathK * scopeFade * (vm.scopeStyle == 2 ? 1.0f : 0.35f) * (1.0f + std::min(hspeed, 6.0f) * 0.25f);
     float t = gameTime;
     float sx = amp * (0.7f * std::sin(t * 1.7f) + 0.5f * std::sin(t * 0.83f + 1.3f));
