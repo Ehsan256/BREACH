@@ -15,7 +15,7 @@ enum UiAction { A_NONE, A_BACK, A_CATEGORY, A_FILTER, A_WEAPON, A_EQUIPMENT, A_K
     A_CARD_PAGE, A_OPTION_PAGE, A_LOADOUT, A_LOADOUT_PAGE, A_CREATE, A_RENAME, A_DUPLICATE,
     A_DELETE, A_RESET, A_ACTIVATE, A_LEGACY, A_EDIT_PRIMARY, A_EDIT_SECONDARY,
     A_ZOOM, A_ORBIT_RESET, A_CONFIRM, A_CANCEL, A_NAME_KEY, A_NAME_BACKSPACE, A_NAME_SAVE,
-    A_SAVE_RETRY, A_PERK, A_WEAPON_KEY };
+    A_SAVE_RETRY, A_PERK, A_WEAPON_KEY, A_SEARCH };
 struct UiRect {
     float x = 0, y = 0, w = 0, h = 0;
     float right() const { return x + w; }
@@ -40,6 +40,8 @@ struct UiState {
     bool dragging = false;
     float dragX = 0, dragY = 0, mouseX = -1, mouseY = -1;
     int wheel = 0;
+    bool searching = false;
+    std::string search;
     bool renaming = false;
     std::string nameDraft;
     int confirm = A_NONE;
@@ -71,7 +73,7 @@ inline UiLayout uiLayout(float width, float height) {
     l.preview = {l.content.x, top+48*s, l.content.w, l.content.h*.48f};
     l.options = {l.content.x, l.preview.bottom()+48*s, l.content.w, bottom-l.preview.bottom()-48*s};
     l.cardColumns = l.content.w >= 610*s ? 3 : 2;
-    l.cardRows = std::max(1, (int)((l.content.h-86*s)/(154*s)));
+    l.cardRows = std::max(1, (int)((l.content.h-86*s)/(108*s)));
     l.loadoutColumns = width >= 1500*s ? 4 : 3;
     l.modal = {width*.5f-300*s, height*.5f-205*s, 600*s, 410*s};
     return l;

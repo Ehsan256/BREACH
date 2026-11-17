@@ -3,6 +3,11 @@
 Status: initial movement/camera/connected-hand motion pass implemented; remaining
 phases planned. Date: 2026-11-17. [First-pass delivery](MOVEMENT_HANDS_PASS_01.md).
 
+Follow-up: main's anatomical operator hands are merged; grounded slide, running
+fire presentation and deployment Armory are implemented in
+[Movement and deployment loadouts](SLIDE_AND_DEPLOY_LOADOUTS.md). No runtime
+acceptance or additional gameplay tests were performed for this follow-up.
+
 Reference: https://claude.ai/artifact/BGY1SztrAYcJQHSsnHHGmp
 
 The public page was reachable, but its playable content could not be retrieved.

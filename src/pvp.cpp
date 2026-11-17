@@ -1094,7 +1094,7 @@ void Game::pvpUpdate(float dt) {
             }
         }
     }
-    const bool respawnInput=state==ST_DEAD&&!gadgetPickOpen&&!actPressed(ACT_GRENADE_TYPE)&&pvpm.mode!=PVP_SND&&!huntOn()&&pvpm.rules;
+    const bool respawnInput=state==ST_DEAD&&!deathLoadoutOpen&&!pressed['L']&&!gadgetPickOpen&&!actPressed(ACT_GRENADE_TYPE)&&pvpm.mode!=PVP_SND&&!huntOn()&&pvpm.rules;
     if(respawnInput&&pressed[VK_SPACE]) {
         if(auto* local=pvpm.find(me)) {
             // Remember one tap, including taps made during the countdown.

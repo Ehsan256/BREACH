@@ -3,6 +3,8 @@
 #include "models.h"
 #include "armory_game.h"
 #include "dshk.h"
+#include "hud_layout.h"
+int fieldWeaponHit(int,int,const std::vector<int>&,int,float,float);
 
 #include <cmath>
 #include <cstdio>
@@ -412,7 +414,7 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
-        if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
+        if(!deathLoadoutOpen) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
@@ -427,6 +429,18 @@ void Game::update(float dt) {
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
+        if(state!=ST_DEAD) { deathLoadoutOpen=false;armoryFocusLost();return; }
+        bool loadoutClick=false;
+        POINT cursor;
+        if(!deathLoadoutOpen&&pressed[VK_LBUTTON]&&hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
+            const float ui=hudLayout(float(width),float(height)).ui;
+            loadoutClick=cursor.x>=width*.12f&&cursor.x<width*.88f&&cursor.y>=height-62*ui&&cursor.y<height-26*ui;
+        }
+        if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&deathLoadoutAllowed()&&!(pvpOn()&&pvpm.over)) {
+            if(gadgetPickOpen)gadgetPickClose(true);
+            armoryOpen();return;
+        }
+        if(deathLoadoutOpen) { arsenalFrame(dt); return; }
         const bool pickerHasInput = gadgetPickUpdate();   // Y on the death screen opens the gadget picker; it holds the respawn click
         if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
@@ -436,6 +450,7 @@ void Game::update(float dt) {
     }
 
     // playing
+    if(deathLoadoutOpen) { deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false; }
     if (gadgetPickOpen) gadgetPickClose(true);   // timed respawn (PvP) fired while the picker was open: apply a complete pick
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
@@ -560,7 +575,21 @@ void Game::updatePlayer(float dt) {
     // wider corners, so returning to human cannot strand the player in a wall.
     const float PR = disguised?.53f:.36f;
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
+    player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
+    player.slideT=std::max(0.f,player.slideT-dt);
+    const float flatSpeed=length(Vec3(player.vel.x,0,player.vel.z));
+    const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
+        !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
+        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy();
+    if(!slideAllowed||flatSpeed<2.8f||actPressed(ACT_JUMP))player.slideT=0;
+    else if(actPressed(ACT_SLIDE)&&player.slideCooldown<=0&&flatSpeed>=4.8f&&player.stamina>=.12f&&
+            (player.sprinting||actDown(ACT_SPRINT)||sprintLatch)) {
+        player.slideT=.72f;player.slideCooldown=1.25f;
+        player.stamina=std::max(0.f,player.stamina-.12f);player.staminaDelay=1.f;
+    }
+    player.slidePose+=(float(player.slideT>0)-player.slidePose)*(1-std::exp(-16.f*dt));
     bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
+    if(player.slideT>0)wantCrouch=true;
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
         float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -570,7 +599,7 @@ void Game::updatePlayer(float dt) {
     if(disguised)wantCrouch=false;
     player.crouched = wantCrouch;
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
-    player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? 1.12f : 1.70f;
+    player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? (player.slideT>0?.86f:1.12f) : 1.70f;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
         if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
@@ -589,6 +618,7 @@ void Game::updatePlayer(float dt) {
     if (actDown(ACT_BACK)) iz -= 1.0f;
     if (actDown(ACT_RIGHT)) ix += 1.0f;
     if (actDown(ACT_LEFT)) ix -= 1.0f;
+    if(wpnMenuOpen)ix=iz=0;
     // Extraction owns its recovery clock and skips the zombie-special timer
     // update. Keeping the previous maximum made one revive root permanent.
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
@@ -701,14 +731,14 @@ void Game::updatePlayer(float dt) {
         if (spd < 0.05f) {
             player.vel.x = player.vel.z = 0;
         } else {
-            float drop = std::max(spd, STOP_SPEED) * FRICTION * dt;
+            float drop = std::max(spd, STOP_SPEED) * (player.slideT>0?2.2f:FRICTION) * dt;
             float ns = std::max(0.0f, spd - drop) / spd;
             player.vel.x *= ns;
             player.vel.z *= ns;
         }
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
-        if (add > 0.0f) {
+        if (add > 0.0f && player.slideT<=0) {
             // The selected speed already includes weapon, mode and water
             // modifiers. Driving sprint from the walk speed made friction
             // prevent it from reaching its intended top speed.
@@ -808,7 +838,7 @@ void Game::updatePlayer(float dt) {
 
 void Game::updateLocomotion(float dt) {
     const float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    if (player.onGround && hspeed > 0.6f) {
+    if (player.onGround && hspeed > 0.6f && player.slideT<=0) {
         player.bobPhase += hspeed * dt * 1.45f;
         player.bobAmt = lerpf(player.bobAmt, player.sprinting ? 1.5f : 1.0f, refinedMotionEnabled()?1-std::exp(-8.f*std::max(0.f,dt)):std::min(1.0f, dt * 8.0f));
         // footsteps are locked to the bob: the head is lowest (foot plant) at bobPhase = 3pi/4 + k*pi
@@ -828,7 +858,7 @@ void Game::updateLocomotion(float dt) {
         player.bobAmt = lerpf(player.bobAmt, 0.0f, refinedMotionEnabled()?1-std::exp(-rate*std::max(0.f,dt)):std::min(1.0f,dt*rate));
     }
     {   // camera-only bob amplitude: follows speed smoothly, nothing in the air, calmer when aiming down sights / crouched
-        float target = player.onGround ? clampf(hspeed / 5.3f, 0.0f, 1.3f) : 0.0f;
+        float target = player.onGround&&player.slideT<=0 ? clampf(hspeed / 5.3f, 0.0f, 1.3f) : 0.0f;
         if (hspeed < 0.6f) target = 0.0f;
         if (player.crouched) target *= 0.7f;
         target *= 1.0f - 0.65f * adsT;
@@ -967,10 +997,10 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
+    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (actPressed(ACT_RPG) && !wpnMenuOpen && !upg.open && !huntOn() && !worldWarOn()) switchWeapon(W_RPG);
-    if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
+    if (pressed['Q']&&!wpnMenuOpen&&!upg.open) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
         if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
         switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextMatchWeapon(curWeapon, 1));
     }
@@ -1011,7 +1041,7 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& cdef = WEAPONS[curWeapon];
     if(curWeapon==4&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
     if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
-       cooking||knifeBusy()||player.sprinting||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
+       cooking||knifeBusy()||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
         weaponBurstCancel(cw);
     bool wantFire = (cdef.automatic ? mouseDown[0] : mousePressed[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
     if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
@@ -1058,13 +1088,23 @@ void Game::updateWeaponMenu(float dt) {
     const bool xDown = actDown(ACT_WEAPON_MENU), xPress = actPressed(ACT_WEAPON_MENU);
     if (!wpnMenuOpen) {
         if (xPress && !keys[VK_TAB]) {
-            wpnMenuOpen = true; wpnMenuSticky = false; wpnMenuHold = 0.0f; wpnMenuSel = curWeapon;
+            wpnMenuOpen = true; wpnMenuSticky = false; wpnMenuHold = 0.0f; wpnMenuSel = curWeapon;wpnMenuCategory=-1;
             wheelQueue = 0;
             audio.play(SND_UI_HOVER, 0.35f);
         }
         return;
     }
     wpnMenuHold += dt;
+    if(pressed['Q']||pressed['E']) {
+        const int dir=pressed['E']?1:-1;
+        for(int n=0;n<=armory::CATEGORY_COUNT;n++) {
+            wpnMenuCategory=(wpnMenuCategory+1+dir+armory::CATEGORY_COUNT+1)%(armory::CATEGORY_COUNT+1)-1;
+            const auto choices=quickWeaponList();
+            if(!choices.empty()){wpnMenuSel=choices.front();break;}
+        }
+    }
+    auto choices=quickWeaponList();
+    if(std::find(choices.begin(),choices.end(),wpnMenuSel)==choices.end()&&!choices.empty())wpnMenuSel=choices.front();
     int step = 0;
     while (wheelQueue != 0) {                       // wheel up moves the highlight up the list, down moves it down
         step += wheelQueue > 0 ? -1 : 1;
@@ -1073,14 +1113,26 @@ void Game::updateWeaponMenu(float dt) {
     if (pressed[VK_UP] || pressed['W']) step--;
     if (pressed[VK_DOWN] || pressed['S']) step++;
     if (step) {
-        for (int n = 0; n < std::abs(step); ++n) wpnMenuSel = nextMatchWeapon(wpnMenuSel, step);
+        if(!choices.empty()) {
+            auto it=std::find(choices.begin(),choices.end(),wpnMenuSel);
+            int index=it==choices.end()?0:int(it-choices.begin());
+            index=(index+step%(int)choices.size()+(int)choices.size())%(int)choices.size();
+            wpnMenuSel=choices[index];
+        }
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = weaponSlot(i);
-    if (!worldWarOn() && actPressed(ACT_SIGNATURE)) wpnMenuSel = signatureWeapon(g_set.skin);
-    bool equip = mousePressed[0] || pressed[VK_RETURN] || pressed[VK_SPACE];
+    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) {wpnMenuSel = weaponSlot(i);wpnMenuCategory=-1;}
+    if (!worldWarOn() && actPressed(ACT_SIGNATURE)) {wpnMenuSel = signatureWeapon(g_set.skin);wpnMenuCategory=-1;}
+    if(wpnMenuSticky&&pressed[VK_LBUTTON]) {
+        POINT cursor;
+        if(hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
+            const int hit=fieldWeaponHit(width,height,choices,wpnMenuSel,float(cursor.x),float(cursor.y));
+            if(hit>=0)wpnMenuSel=hit;
+        }
+    }
+    bool equip = mousePressed[0] || pressed[VK_LBUTTON] || pressed[VK_RETURN] || pressed[VK_SPACE];
     if (!xDown && !wpnMenuSticky) {                 // X released
-        if (wpnMenuHold < 0.22f) wpnMenuSticky = true;      // a tap keeps the menu open
+        if (wpnMenuHold < 0.22f) {wpnMenuSticky = true;captureMouse(false);}      // a tap keeps the menu open
         else equip = true;                                   // hold-and-release equips (wheel style)
     } else if (wpnMenuSticky && xPress && wpnMenuHold > 0.1f) equip = true;
     if (equip) {
@@ -1088,7 +1140,9 @@ void Game::updateWeaponMenu(float dt) {
         if (wpnMenuSel != curWeapon) switchWeapon(wpnMenuSel);
         else weapons[curWeapon].cooldown = std::max(weapons[curWeapon].cooldown, 0.15f);   // don't fire the closing click
         wpnSlotFlash = 0.6f;
+        const bool pointer=wpnMenuSticky;
         wpnMenuOpen = false; wpnMenuSticky = false;
+        if(pointer)captureMouse(true);
     }
 }
 

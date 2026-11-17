@@ -5,6 +5,7 @@ in vec2 vUV;
 in vec3 vColor;
 uniform sampler2D uTex;
 uniform sampler2D uNormalMap;
+uniform int uUseRough; // operator atlas, separate from packed weapon ORM
 uniform int uUseTex;
 uniform int uUseNormal;
 uniform float uRough;
@@ -28,9 +29,22 @@ uniform mat4 uViewToWorld;
 #include "brdf.glsl"
 out vec4 frag;
 
+vec4 sampleViewSurface(sampler2D map, vec2 uv){
+    if(uUseRough == 0) return texture(map, uv);
+    vec2 tile = floor(clamp(uv, vec2(0.0), vec2(0.999999)) * 2.0);
+    float repeatCount = tile.y > 0.5 && tile.x < 0.5 ? 8.0 : 3.0;
+    vec2 start = tile * 0.5 + vec2(8.5 / 1024.0);
+    const float span = 495.0 / 1024.0;
+    vec2 tiled = start + fract((uv - start) / span * repeatCount) * span;
+    return textureGrad(map, tiled, dFdx(uv) * repeatCount, dFdy(uv) * repeatCount);
+}
+vec3 viewSurfaceLinear(vec3 encoded){
+    return mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), encoded));
+}
+
 vec3 perturbNormal(vec3 N, vec2 uv){
     if(uUseNormal == 0) return N;
-    vec3 nm = texture(uNormalMap, uv).xyz * 2.0 - 1.0;
+    vec3 nm = sampleViewSurface(uNormalMap, uv).xyz * 2.0 - 1.0;
     if(uNormalRG == 1) nm.z=sqrt(max(1.0-dot(nm.xy,nm.xy),.001));
     nm.xy *= 0.75;
     vec3 dp1 = dFdx(vWorld), dp2 = dFdy(vWorld);
@@ -59,6 +73,25 @@ void main(){
         if(uTonemap == 1) glass = pow(glass, vec3(0.4545));
         frag = vec4(glass, 0.045 + edge * 0.12);
         return;
+    }
+    if(uUseRough == 1){
+        vec3 N=perturbNormal(normalize(vNormal),vUV),V=normalize(-vWorld);
+        vec3 base=uBaseColor*vColor;
+        if(uUseTex==1)base*=viewSurfaceLinear(sampleViewSurface(uTex,vUV).rgb);
+        float rough=clamp(sampleViewSurface(uRoughMap,vUV).r,.08,.97);
+        bool cloth=vUV.x<.5&&vUV.y>=.5;
+        vec3 worldN=normalize(mat3(uViewToWorld)*N),worldV=normalize(mat3(uViewToWorld)*V);
+        vec3 f0=vec3(cloth?.018:.04),F=pbrFresnel(f0,max(dot(N,V),0.0));
+        vec3 ambient=uPbrAmbient*mix(vec3(.62,.58,.53),vec3(1,1.03,1.10),worldN.y*.5+.5);
+        vec3 col=base*(1.0-F)*ambient+ambient*F*(1.0-rough*.65);
+        if(uIblOn==1)col=base*(1.0-F)*iblDiffuse(worldN)+iblSpecular(worldN,worldV,f0,rough);
+        col+=pbrBrdf(base,0.0,rough,N,V,normalize(uPbrLightDir))*uPbrLightColor*PBR_PI;
+        if(uFlashIntensity>0.0){
+            vec3 delta=uFlashPos-vWorld;float d=length(delta),att=clamp(1.0-d/2.4,0.0,1.0);
+            col+=pbrBrdf(base,0.0,rough,N,V,delta/max(d,.001))*uFlashColor*(PBR_PI*att*att*uFlashIntensity*2.0);
+        }
+        if(uTonemap==1)col=pow(acesTM(col*1.15),vec3(.4545));
+        frag=vec4(max(col,vec3(0)),1);return;
     }
     if(uPhysicalMaterial == 1){
         vec3 N=perturbNormal(normalize(vNormal),vUV), V=normalize(-vWorld);

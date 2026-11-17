@@ -135,6 +135,8 @@ void border(HUD& h, UiRect r, const Vec4& color) {
 std::vector<int> uiWeaponList(const UiState& u, const Inventory& inv) {
     std::vector<int> out;
     for (const auto& w : weaponDefs()) {
+        std::string name=weaponName(w.weapon);
+        if(!u.search.empty()&&name.find(u.search)==std::string::npos)continue;
         bool owned=ownsWeapon(inv,w.weapon);
         if (u.category!=UI_ALL && uiCategory(w)!=u.category) continue;
         if ((u.filter==FILTER_OWNED && !owned) || (u.filter==FILTER_LOCKED && owned)) continue;
@@ -174,13 +176,15 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
     add({l.header.right()-102*s,l.header.y,102*s,32*s},A_BACK,0,"ESC / BACK");
     if (u.saveFailed) add({l.header.right()-246*s,l.header.y,132*s,32*s},A_SAVE_RETRY,0,"RETRY SAVE");
     if (u.screen==COLLECTION) {
-        add({l.rail.x,l.rail.y,l.rail.w,34*s},A_CATEGORY,UI_ALL,"ALL WEAPONS",u.category==UI_ALL);
+        add({l.rail.x,l.rail.y,l.rail.w,34*s},A_CATEGORY,UI_ALL,"ALL / "+std::to_string(weaponDefs().size()),u.category==UI_ALL);
         for (int i=0;i<8;++i) add({l.rail.x,l.rail.y+(i+1)*39*s,l.rail.w,34*s},A_CATEGORY,i,categories[i],u.category==i);
-        float fw=(l.content.w-2*g)/3;
-        for (int i=0;i<3;++i) add({l.content.x+i*(fw+g),l.content.y,fw,32*s},A_FILTER,i,filters[i],u.filter==i);
+        const float sw=l.content.w*.46f;
+        add({l.content.x,l.content.y,sw-g,32*s},A_SEARCH,0,u.search.empty()?"/ SEARCH WEAPONS":u.search+(u.searching?"_":""),u.searching);
+        float fw=(l.content.w-sw-2*g)/3;
+        for (int i=0;i<3;++i) add({l.content.x+sw+i*(fw+g),l.content.y,fw,32*s},A_FILTER,i,filters[i],u.filter==i);
         std::vector<std::pair<int,int>> entries;
         for (int w:uiWeaponList(u,p.inventory)) entries.push_back({A_WEAPON,w});
-        if (u.filter!=FILTER_LOCKED) {
+        if (u.filter!=FILTER_LOCKED&&u.search.empty()) {
             if (u.category==UI_ALL || u.category==UI_MELEE) entries.push_back({A_KNIFE,0});
             if (u.category==UI_ALL || u.category==UI_TACTICAL)
                 for (const auto& e:equipmentDefs()) if (e.loadoutAllowed) entries.push_back({A_EQUIPMENT,e.id});
@@ -270,7 +274,11 @@ std::vector<UiControl> uiControls(const UiState& u, const prog::Profile& p, cons
 }
 } // namespace armory
 
-bool Game::armoryVisible() const { return (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }
+bool Game::deathLoadoutAllowed() const {
+    return !pvpEvolutionOn()&&!worldWarOn()&&!huntOn()&&!rocketRiotOn()&&!juggernautOn()&&
+        gameMode!=MODE_EXTRACTION&&!(pvpOn()&&pvpm.mode==PVP_KNIVES);
+}
+bool Game::armoryVisible() const { return (state==ST_DEAD&&deathLoadoutOpen) || (state==ST_MENU && mu.page==4) || (state==ST_PAUSE && mu.pausePage==2); }
 
 void Game::armoryOpen(int returnPage) {
     using namespace armory;
@@ -287,7 +295,9 @@ void Game::armoryOpen(int returnPage) {
     u.loadoutPage=u.loadout/layout.loadoutColumns;
     u.cardPage=u.weapon/layout.cardCapacity();
     u.focusValue=u.weapon;
-    if (state==ST_PAUSE) { mu.pausePage=2; mu.confirm=0; }
+    deathLoadoutOpen=state==ST_DEAD;
+    if(deathLoadoutOpen) { captureMouse(false); prt.kc.skip(); if(auto* local=pvpm.find(pvpLocalId()))local->respawnRequested=false; }
+    else if (state==ST_PAUSE) { mu.pausePage=2; mu.confirm=0; }
     else menuGo(4);
     clearGameplayInput();
 }
@@ -296,6 +306,7 @@ void Game::armoryFocusLost() { armoryUi.cancelTransient(); }
 void Game::armoryBack() {
     using namespace armory;
     auto& u=armoryUi;
+    if(u.searching) { u.searching=false;clearGameplayInput();return; }
     if (u.renaming || u.confirm!=A_NONE) { u.cancelTransient(); clearGameplayInput(); return; }
     if (u.screen==GUNSMITH) {
         u.screen=COLLECTION; browse(u,prog::g_prof,u.weapon); u.dragging=false;
@@ -303,7 +314,8 @@ void Game::armoryBack() {
         clearGameplayInput(); return;
     }
     u.cancelTransient(); u.initialized=false;
-    if (state==ST_PAUSE) { mu.pausePage=0; mu.row=0; mu.selY=-1; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_ARSENAL){mu.row=i;break;} }
+    if(state==ST_DEAD) { deathLoadoutOpen=false; }
+    else if (state==ST_PAUSE) { mu.pausePage=0; mu.row=0; mu.selY=-1; std::vector<MenuRow> choices; menuBuildRows(choices); for(int i=0;i<(int)choices.size();i++)if(choices[i].id==RID_ARSENAL){mu.row=i;break;} }
     else { menuGo(u.returnPage); if (u.returnPage==7) { prt.uiTab=0; prt.uiRow=0; } }
     clearGameplayInput();
 }
@@ -331,9 +343,10 @@ void Game::arsenalFrame(float dt) {
         auto choose=[&](int w) { browse(u,p,w); };
         switch (action) {
             case A_BACK: armoryBack(); return;
-            case A_CATEGORY: u.category=value; u.cardPage=0; u.screen=COLLECTION; break;
+            case A_SEARCH: u.searching=true; break;
+            case A_CATEGORY: u.searching=false;u.category=value; u.cardPage=0; u.screen=COLLECTION; break;
             case A_FILTER: u.filter=value; u.cardPage=0; break;
-            case A_WEAPON: choose(value); break;
+            case A_WEAPON: u.searching=false;choose(value); break;
             case A_EQUIPMENT: u.equipment=value; break;
             case A_WEAPON_KEY:
                 if(!ownsWeapon(inv,u.weapon)||!restriction(u.weapon,g_set.skin).empty())break;
@@ -380,7 +393,7 @@ void Game::arsenalFrame(float dt) {
             }
             case A_CARD_PAGE: {
                 int n=(int)uiWeaponList(u,inv).size();
-                if (u.filter!=FILTER_LOCKED) {
+                if (u.filter!=FILTER_LOCKED&&u.search.empty()) {
                     if (u.category==UI_ALL || u.category==UI_MELEE) ++n;
                     if (u.category==UI_ALL || u.category==UI_TACTICAL) for (const auto& e:equipmentDefs()) if (e.loadoutAllowed) ++n;
                 }
@@ -437,13 +450,27 @@ void Game::arsenalFrame(float dt) {
         if (mutation) save(u,saved);
         if (!mute) audio.play(SND_UI_CLICK,.4f);
     };
+    if(u.screen==COLLECTION&&!u.renaming&&u.confirm==A_NONE&&pressed[VK_OEM_2]) {
+        u.searching=!u.searching;clearGameplayInput();return;
+    }
+    if(u.searching) {
+        bool typed=false;
+        for(int k='A';k<='Z';++k)if(pressed[k]&&u.search.size()<28){u.search+=(char)k;typed=true;}
+        for(int k='0';k<='9';++k)if(pressed[k]&&u.search.size()<28){u.search+=(char)k;typed=true;}
+        if(pressed[VK_OEM_MINUS]&&u.search.size()<28){u.search+='-';typed=true;}
+        if(pressed[VK_SPACE]&&u.search.size()<28){u.search+=' ';typed=true;}
+        if(pressed[VK_BACK]&&!u.search.empty()){u.search.pop_back();typed=true;}
+        if(pressed[VK_DELETE]){u.search.clear();typed=true;}
+        if(pressed[VK_RETURN]){u.searching=false;clearGameplayInput();return;}
+        if(typed){u.cardPage=0;return;}
+    }
     if (u.renaming) {
         for (int k='A';k<='Z';++k) if (pressed[k]) activate(A_NAME_KEY,k);
         for (int k='0';k<='9';++k) if (pressed[k]) activate(A_NAME_KEY,k);
         if (pressed[VK_SPACE]) activate(A_NAME_KEY,' ');
         if (pressed[VK_OEM_MINUS]) activate(A_NAME_KEY,'-');
         if (pressed[VK_BACK]) activate(A_NAME_BACKSPACE,0);
-    } else if (u.confirm==A_NONE) {
+    } else if (u.confirm==A_NONE&&!u.searching) {
         if (u.screen==GUNSMITH) {
             if (keys['J']) uiOrbit(u,-dt,0); if (keys['L']) uiOrbit(u,dt,0);
             if (keys['I']) uiOrbit(u,0,-dt); if (keys['K']) uiOrbit(u,0,dt);
@@ -514,9 +541,10 @@ void Game::arsenalDraw() {
     UiLayout l=uiLayout((float)width,(float)height);
     float s=l.scale;
     bakeWeaponIcons();
-    hud.rect(0,0,(float)width,(float)height,Vec4(.019f,.028f,.026f,1));
-    text(hud,fontBig,l.header.x,l.header.y,l.header.w-260*s,.49f*s,ink,u.screen==GUNSMITH?"GUNSMITH":"ARMORY");
+    hud.rect(0,0,(float)width,(float)height,Vec4(.019f,.028f,.026f,deathLoadoutOpen?.94f:1.f));
+    text(hud,fontBig,l.header.x,l.header.y,l.header.w-260*s,.49f*s,ink,u.screen==GUNSMITH?"GUNSMITH":deathLoadoutOpen?"NEXT DEPLOYMENT":"ARMORY / WEAPON LIBRARY");
     std::string status=std::string("LEVEL ")+std::to_string(p.level())+"  /  "+std::to_string(p.xp)+" XP    |    ";
+    if(deathLoadoutOpen)status="SAVED CHANGES APPLY NEXT LIFE / ESC BACK, THEN SPACE DEPLOY  |  ";
     status+=activeLoadout(inv)?"ACTIVE: "+activeLoadout(inv)->name:"LEGACY START ACTIVE";
     if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_WW2) status+=" / WWII USES FACTION ARSENAL";
     else if (gameMode==MODE_DEATHMATCH && pvpSel==PVP_EVOLUTION) status+=" / EVOLUTION USES LADDER";
@@ -615,7 +643,7 @@ void Game::arsenalDraw() {
                 wrapped(hud,fontSmall,{l.content.x+24*s,l.content.y+110*s,l.content.w-48*s,90*s},.58f*s,ink,"NO WEAPONS MATCH THIS FILTER");
                 wrapped(hud,fontSmall,{l.content.x+24*s,l.content.y+200*s,l.content.w-48*s,100*s},.47f*s,dim,u.filter==FILTER_LOCKED?"Existing weapons remain available. Attachment and cosmetic requirements are shown in Gunsmith.":"Select ALL or choose another category.");
             }
-            text(hud,fontSmall,l.content.x+98*s,l.content.bottom()-26*s,l.content.w-196*s,.42f*s,dim,"PAGE "+std::to_string(u.cardPage+1)+" / ARROWS OR MOUSE WHEEL");
+            text(hud,fontSmall,l.content.x+98*s,l.content.bottom()-26*s,l.content.w-196*s,.42f*s,dim,std::to_string(uiWeaponList(u,inv).size())+" WEAPONS  /  PAGE "+std::to_string(u.cardPage+1));
         }
         text(hud,fontSmall,l.loadouts.x,l.loadouts.y-3*s,l.loadouts.w,.41f*s,dim,"LOADOUTS  /  "+load.name+"    |    "+grenadeName(load.grenade)+"    |    "+(load.melee?"KATANA":"COMBAT KNIFE"));
     } else {
@@ -639,25 +667,15 @@ void Game::arsenalDraw() {
         if (card) {
             bool weapon=c.action==A_WEAPON;
             std::string category=weapon?categories[uiCategory(*weaponMeta(c.value))]:c.action==A_KNIFE?"MELEE":"TACTICAL";
-            text(hud,fontSmall,r.x+10*s,r.y+8*s,r.w-20*s,.37f*s,dim,category+" / PLAYER LV "+std::to_string(p.level()));
-            if (weapon) icon(c.value,{r.x+10*s,r.y+23*s,r.w-20*s,r.h-96*s});
-            else if (c.action==A_KNIFE) {
-                // The knife is a quick-melee action, not a catalog firearm with a fabricated model.
-                text(hud,fontSmall,r.x+12*s,r.y+43*s,r.w-24*s,.68f*s,ink,"QUICK MELEE");
-            } else text(hud,fontSmall,r.x+12*s,r.y+43*s,r.w-24*s,.72f*s,ink,grenadeName(c.value));
-            text(hud,fontSmall,r.x+10*s,r.bottom()-73*s,r.w-20*s,.50f*s,ink,c.label);
-            std::string status;
-            if (weapon) {
-                status=ownsWeapon(inv,c.value)?"OWNED":"NOT OWNED";
-                if (load.build[0].weapon==c.value) status+=" / PRIMARY";
-                else if (load.build[1].weapon==c.value) status+=" / SECONDARY";
-                text(hud,fontSmall,r.x+10*s,r.bottom()-51*s,r.w-20*s,.37f*s,green,status+" / XP "+std::to_string(p.wxp[c.value]));
-                int skin=p.camo[c.value];
-                for (const auto& build:load.build) if (build.weapon==c.value) skin=build.skin;
-                text(hud,fontSmall,r.x+10*s,r.bottom()-33*s,r.w-20*s,.37f*s,dim,std::string("SKIN ")+prog::camoName(skin));
-                std::string why=restriction(c.value,g_set.skin);
-                if (!why.empty()) text(hud,fontSmall,r.x+10*s,r.bottom()-16*s,r.w-20*s,.34f*s,amber,why);
-            } else text(hud,fontSmall,r.x+10*s,r.bottom()-47*s,r.w-20*s,.40f*s,green,"AVAILABLE / LOADOUT EQUIPMENT");
+            text(hud,fontSmall,r.x+10*s,r.y+7*s,r.w-20*s,.32f*s,dim,category);
+            text(hud,fontSmall,r.x+10*s,r.y+24*s,r.w-20*s,.47f*s,ink,c.label);
+            if(weapon) {
+                icon(c.value,{r.x+8*s,r.y+44*s,r.w*.52f,std::max(16.f*s,r.h-50*s)});
+                std::string status=load.build[0].weapon==c.value?"PRIMARY":load.build[1].weapon==c.value?"SECONDARY":ownsWeapon(inv,c.value)?"OWNED":"LOCKED";
+                text(hud,fontSmall,r.x+r.w*.54f,r.y+52*s,r.w*.43f,.32f*s,green,status);
+                const auto why=restriction(c.value,g_set.skin);
+                if(!why.empty())text(hud,fontSmall,r.x+10*s,r.bottom()-15*s,r.w-20*s,.29f*s,amber,why);
+            } else text(hud,fontSmall,r.x+10*s,r.y+51*s,r.w-20*s,.33f*s,green,"LOADOUT EQUIPMENT");
         } else if(c.action==A_WEAPON_KEY) {
             // Ten compact assignments show both the digit and its current gun.
             text(hud,fontSmall,r.x+4*s,r.y+2*s,r.w-8*s,.32f*s,c.selected?amber:ink,c.label);
