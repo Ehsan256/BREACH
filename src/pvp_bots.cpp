@@ -266,6 +266,7 @@ void Game::updatePvpBots(float dt) {
                         round.pos=round.origin=from;round.armDist=0;round.radius=RIOT_BLAST_RADIUS;round.dmg=RIOT_ENEMY_DAMAGE;round.selfDmg=RIOT_SELF_DAMAGE;round.airLife=bot->life;
                     }
                     round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
+                    if(wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
                     if(isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
                     if((pvpEvolutionOn()&&net.active())||rocketRiotOn())throwSubmit(round);
                     grenadesList.push_back(round);

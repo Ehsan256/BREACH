@@ -1112,7 +1112,7 @@ void Game::pvpDrawHud() {
     auto C = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x - fontSmall.measure(t, s) * 0.5f, y, s, c, t}); };
     const HudLayout HL = hudLayout(W, H);
     float y0 = HL[HE_STATUS].y;
-    int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
+    int limit = pvpEvolutionOn()?pvpm.evolutionStageCount():pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
     const PvpPlayer* local = pvpm.find(pvpLocalId());
     if(!trainOn()){
     const float stripWidth=340*ui,stripX=cx-stripWidth*.5f;

@@ -10,6 +10,10 @@ including the 50 additions. Settings → Video includes **Display Mode** and
 **Very Low**; **F11** or **Alt+Enter** switches fullscreen/windowed.
 [Delivery cutoff and remaining graphics work](docs/GRAPHICS_REMAINING.md).
 
+Evolution hosts can choose **20, 30 or 40 guns per rotation** in
+**Match Settings → Match** before deploying. Two random rotations draw from the
+full gun roster, followed by the final Katana stage (41/61/81 stages total).
+
 Squad support: tap **Mouse 3** to ping a visible threat/location, hold it to
 request ammunition; the binding is editable in Controls. Teammate health,
 downed status and rescue distance appear below the minimap. Brief transport
@@ -35,7 +39,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **45**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **46**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.
@@ -91,7 +95,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **45**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **46**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -170,7 +174,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 45 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 46 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.

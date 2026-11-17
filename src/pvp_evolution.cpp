@@ -7,15 +7,17 @@
 #include <cstdint>
 
 namespace {
-std::array<int,PVP_EVOLUTION_STAGES> evolutionOrder(unsigned seed) {
-    std::array<int,PVP_EVOLUTION_STAGES> order={{
-        0,7,W_KESTREL,8,W_TRIDENT,5,W_COACH,W_SPECTRE,W_ATLAS,W_BASTION,
-        W_THUNDER,2,6,3,W_FRONTIER,W_SANDSTORM,9,W_MARSHAL,1,4
-    }};
-    if(seed)for(int i=PVP_EVOLUTION_STAGES-2;i>1;i--) {
-        // A dedicated stream avoids changing combat spread, effects or bots.
-        seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
-        std::swap(order[i],order[1+seed%(unsigned)i]);
+std::array<int,PVP_EVOLUTION_MAX_STAGES> evolutionOrder(unsigned seed,int count=20) {
+    count=pvpEvolutionGunCount(count);
+    std::array<int,PVP_EVOLUTION_MAX_STAGES> order;order.fill(4);
+    for(int rotation=0;rotation<PVP_EVOLUTION_ROTATIONS;rotation++) {
+        std::array<int,WEAPON_COUNT-1> pool{};int n=0;
+        for(int weapon=0;weapon<WEAPON_COUNT;weapon++)if(weapon!=4)pool[n++]=weapon;
+        // Independent deterministic streams; never consume combat/bot RNG.
+        unsigned rng=(seed?seed:0x9e3779b9u)^(0x85ebca6bu*(rotation+1));
+        for(int i=n-1;i>0;i--){rng=rng*1664525u+1013904223u;std::swap(pool[i],pool[rng%unsigned(i+1)]);}
+        if(rotation&&pool[0]==order[rotation*count-1])std::swap(pool[0],pool[1]);
+        for(int i=0;i<count;i++)order[rotation*count+i]=pool[i];
     }
     return order;
 }
@@ -25,7 +27,14 @@ int pvpEvolutionWeapon(int stage) {
     return pvpEvolutionWeapon(stage,0);
 }
 int pvpEvolutionWeapon(int stage,unsigned seed) {
-    return evolutionOrder(seed)[stage<0?0:stage>=PVP_EVOLUTION_STAGES?PVP_EVOLUTION_STAGES-1:stage];
+    return pvpEvolutionWeapon(stage,seed,20);
+}
+int pvpEvolutionWeapon(int stage,unsigned seed,int count) {
+    count=pvpEvolutionGunCount(count);
+    static unsigned cachedSeed=0;static int cachedCount=0;
+    static std::array<int,PVP_EVOLUTION_MAX_STAGES> cached{};
+    if(cachedCount!=count||cachedSeed!=seed){cached=evolutionOrder(seed,count);cachedSeed=seed;cachedCount=count;}
+    return cached[std::max(0,std::min(stage,pvpEvolutionStageCount(count)-1))];
 }
 unsigned pvpEvolutionNextSeed(unsigned previous) {
     static std::uint32_t serial=0;
@@ -36,7 +45,7 @@ unsigned pvpEvolutionNextSeed(unsigned previous) {
     while(next==previous||evolutionOrder(next)==evolutionOrder(previous))next=next==0x7fffffffu?1:next+1;
     return next;
 }
-bool pvpEvolutionValidStage(int stage) { return stage >= 0 && stage < PVP_EVOLUTION_STAGES; }
+bool pvpEvolutionValidStage(int stage) { return stage >= 0 && stage < PVP_EVOLUTION_MAX_STAGES; }
 float pvpEvolutionDamageMultiplier(int weapon,float distance) {
     if(weapon==6)return 3.f;
     if(weapon<0||weapon>=WEAPON_COUNT||WEAPONS[weapon].pellets<=1)return 1.f;
@@ -53,5 +62,5 @@ bool pvpEvolutionAcceptBurst(PvpEvolutionRun& run,int life,float now) {
 }
 bool pvpEvolutionKatanaMarked(const PvpMatch& match,const PvpPlayer& player) {
     return match.active&&!match.over&&match.mode==PVP_EVOLUTION&&player.present&&
-        player.alive&&player.health>0&&player.life>0&&player.evolutionStage==PVP_EVOLUTION_STAGES-1;
+        player.alive&&player.health>0&&player.life>0&&player.evolutionStage==match.evolutionStageCount()-1;
 }
