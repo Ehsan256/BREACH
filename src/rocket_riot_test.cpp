@@ -75,26 +75,26 @@ int runRocketRiotTests() {
     check("reclaim resumes the current zone without resetting the match",!m.riotWaiting&&m.riotZone==3&&m.timeLeft==pauseLeft-1);
 
     ready(m);m.find(2)->teamwork.incoming.push_back({3,60,m.t});
-    const auto kill=m.kill(1,2,false,6);
+    const auto kill=m.kill(1,2,false,RIOT_WEAPON);
     check("launcher elimination gives kill credit but no match points, assists or streaks",kill.valid&&kill.credited&&kill.killerScore==0&&kill.medals.empty()&&m.find(1)->kills==1&&m.find(1)->score==0&&m.find(3)->score==0&&m.ms.st(1).kills==0);
-    check("duplicate corpse callback cannot give another kill",!m.kill(1,2,false,6).valid&&m.find(1)->kills==1);
+    check("duplicate corpse callback cannot give another kill",!m.kill(1,2,false,RIOT_WEAPON).valid&&m.find(1)->kills==1);
     m.find(2)->respawnRequested=false;m.tick(1.99f,clear);
     check("death delay is a full two seconds even with abundant ammunition",!m.find(2)->alive);
     m.tick(.02f,clear);
     check("automatic respawn needs no keypress and grants a new protected life",m.find(2)->alive&&m.find(2)->life==2&&m.find(2)->health==100&&m.isProtected(2));
-    check("spawn protection rejects hostile attributed launcher deaths",!m.kill(1,2,false,6).valid&&m.find(2)->alive);
+    check("spawn protection rejects hostile attributed launcher deaths",!m.kill(1,2,false,RIOT_WEAPON).valid&&m.find(2)->alive);
     m.find(2)->protectUntil=0;
-    check("non-launcher kills are rejected instead of granting a hidden secondary weapon",!m.kill(1,2,false,0).valid&&!m.kill(1,2,false,-2).valid&&m.find(2)->alive);
-    ready(m);m.find(1)->score=9;m.kill(1,1,false,6);
+    check("non-launcher kills are rejected instead of granting a hidden secondary weapon",!m.kill(1,2,false,0).valid&&!m.kill(1,2,false,6).valid&&!m.kill(1,2,false,-2).valid&&m.find(2)->alive);
+    ready(m);m.find(1)->score=9;m.kill(1,1,false,RIOT_WEAPON);
     check("self death preserves earned objective points",m.find(1)->score==9&&!m.find(1)->alive);
-    check("a legitimate in-flight projectile remains lethal after its shooter dies",m.kill(1,2,false,6).credited&&m.find(1)->score==9);
+    check("a legitimate in-flight projectile remains lethal after its shooter dies",m.kill(1,2,false,RIOT_WEAPON).credited&&m.find(1)->score==9);
     ready(m);m.find(1)->pos={0,0,0};m.tick(.6f,clear);m.removePlayer(1);
     check("disconnecting the occupant immediately clears fractional score",m.riotOccupant==-1&&m.riotProgress==0&&!m.riotWaiting);
 
     ready(m);m.find(1)->pos={0,0,0};m.find(1)->score=74;m.tick(10,clear);
     check("first to 75 ends exactly on the scoring second without awarding the rest of a long frame",m.over&&m.winnerPlayer==1&&m.find(1)->score==75&&std::fabs(m.timeLeft-299)<.001f);
     const int won=m.find(1)->score;
-    check("post-victory callbacks cannot change the result",!m.kill(2,1,false,6).valid&&m.find(1)->score==won);
+    check("post-victory callbacks cannot change the result",!m.kill(2,1,false,RIOT_WEAPON).valid&&m.find(1)->score==won);
     ready(m);m.find(1)->kills=99;m.find(1)->score=10;m.find(2)->score=12;m.timeLeft=.25f;m.tick(2,clear);
     check("timeout selects most holding points regardless of kill count",m.over&&m.winnerPlayer==2&&m.timeLeft==0);
     const auto summary=m.summary();

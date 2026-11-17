@@ -408,7 +408,7 @@ PvpKillResult PvpMatch::kill(int killer, int victim, bool head, int weapon) {
     if (!v || !v->alive) return kr;
     PvpPlayer* k = killer == victim ? nullptr : find(killer);
     if(mode==PVP_JUGGERNAUT&&k&&k->life<=0)return kr;
-    if(mode==PVP_ROCKET_RIOT&&k&&(k->life<=0||weapon!=6||isProtected(victim)))return kr;
+    if(mode==PVP_ROCKET_RIOT&&k&&(k->life<=0||weapon!=RIOT_WEAPON||isProtected(victim)))return kr;
     // Reject obsolete firearm/projectile kills after promotion. A single
     // launcher blast may promote its owner once, never skip several stages.
     if (mode == PVP_EVOLUTION && k && weapon != evolutionWeapon(k->evolutionStage)) return kr;
