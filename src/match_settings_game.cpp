@@ -2,13 +2,14 @@
 // Everything here runs on the single-player / offline PvP simulation; LAN matches keep the host-owned rules (see msSettingsEditable).
 #include "game.h"
 #include "mapdef.h"
+#include "level_rocket_riot.h"
 #include <algorithm>
 #include <cmath>
 
 using namespace matchset;
 
 namespace {
-bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL; }
+bool fixedMapMode(int mode) { return mode == PVP_HUNT || mode == PVP_TRAIN || mode == PVP_CASTEL || mode == PVP_JUGGERNAUT || mode == PVP_ROCKET_RIOT; }
 void applyRuleOverrides(PvpRules& r, const Config& s, int mode) {
     if (s.roundSeconds > 0) {
         if (mode == PVP_SND) r.sndRound = (float)s.roundSeconds;
@@ -270,7 +271,7 @@ void Game::msApplyDraft() {
             pvpm.rules = use;
             const float after = mode == PVP_SND ? use->sndRound : use->timeLimit[mode];
             if (mode == PVP_SND) { if (pvpm.ms.roundLive) pvpm.ms.roundLeft = std::max(5.f, pvpm.ms.roundLeft + (after - before)); }
-            else if (before > 0 && after > 0) pvpm.timeLeft = std::max(1.f, pvpm.timeLeft + (after - before));
+            else if (!fixedMapMode(mode) && before > 0 && after > 0 && before != after) pvpm.timeLeft = std::max(1.f, pvpm.timeLeft + (after - before));
         }
         if (d.maxPlayers != old.maxPlayers) {
             while (msBotCount() > botCap(d.maxPlayers, msHumanCount()) && !botRoster.empty()) {
@@ -342,6 +343,7 @@ bool Game::msEndMatch() {
 
 bool Game::msChangeMap(int map) {
     if ((net.active()&&(!net.isHost()||!pvpOn())) || map < 0 || map >= mapDefCount()) return false;
+    if(!pvpOn()&&map==rocketRiotMapId()&&gameMode!=MODE_PRACTICE)return false;
     msUi.open = false;
     if (pvpOn()) {
         if (!pvpLaunchRematch(map, pvpm.mode, {})) { state = ST_PLAY; captureMouse(true); return false; }
@@ -362,12 +364,15 @@ bool Game::msChangeMode(int pvpMode, int pveMode) {
             pvpSel = pvpMode;
             return true;
         }
+        if(pvpMode==PVP_ROCKET_RIOT)mapIndex=rocketRiotMapId();
+        else if(mapIndex==rocketRiotMapId())return false;
         gameMode = MODE_DEATHMATCH; pvpSel = pvpMode;
         state = ST_PLAY; deploy();
         return true;
     }
     if (pvpOn()) { pvpStop(); }
     gameMode = (GameMode)pveMode; hostilesEnabled = true;
+    if(mapIndex==rocketRiotMapId()&&gameMode!=MODE_PRACTICE)mapIndex=0;
     state = ST_PLAY; deploy();
     return true;
 }
