@@ -82,6 +82,7 @@ void Game::rpgFire(const Vec3& muzzle, const Vec3& aimDir, const Vec3& eye) {
     g.rocket = true; g.impact = true; g.type = GT_FRAG;
     g.fuse = std::min(4.0f, c.lifetime);            // the wire format bounds the fuse; the rocket uses rocketAge / lifetime
     g.radius = c.radius;
+    if(rocketRiotOn())g.radius=rocketRiotBlastRadius();
     g.dmg = c.enemyDamage * gunDamageMul();
     g.selfDmg = c.damage;
     g.armDist = c.armDistance;
@@ -404,7 +405,8 @@ void Game::rpgUpdateEnemyFlight(Enemy& e, float dt) {
     float h = dt / n;
     bool grounded = false;
     for (int i = 0; i < n && !grounded; i++) {
-        e.flyVel.y = std::max(-40.0f, e.flyVel.y - 20.0f * h);
+        const bool lowGravity=e.pvpBotId&&rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY);
+        e.flyVel.y = std::max(lowGravity?-8.5f:-40.0f, e.flyVel.y - 20.0f * (lowGravity?.35f:1.f) * h);
         Vec3 delta(e.flyVel.x * h, 0, e.flyVel.z * h), before = e.pos;
         moveCircle(e.pos, rad, delta, hull, AIR_STEP_HEIGHT);
         clampToWorld(e.pos);
@@ -450,7 +452,7 @@ bool Game::rpgMoveLaunched(float dt, float hull, float radius) {
     float h = dt / n;
     bool landed = false;
     for (int i = 0; i < n && !landed; i++) {
-        player.vel.y = std::max(-40.0f, player.vel.y - 20.0f * h);
+        player.vel.y = std::max(rocketRiotEventActive(RIOT_EVENT_LOW_GRAVITY)?-8.5f:-40.0f, player.vel.y - 20.0f * rocketRiotGravityScale() * h);
         Vec3 delta(player.vel.x * h, 0, player.vel.z * h), before = player.pos;
         moveCircle(player.pos, radius, delta, hull, AIR_STEP_HEIGHT);
         clampToWorld(player.pos);
@@ -496,7 +498,7 @@ bool Game::rpgMoveLaunched(float dt, float hull, float radius) {
                                 frr(0.6f, 1.1f), 0.25f, frr(0.9f, 1.5f), 0.35f, 0, 3);
                 p.drag = 3.0f; fx.ps.push_back(p);
             }
-            if (impact > FALL_SAFE_SPEED) {                  // non-lethal landing damage: the blast decides kills, not the floor
+            if (impact > FALL_SAFE_SPEED && !rocketRiotOn()) { // Riot keeps its no-fall-damage rule on this flight path too.
                 float dmg = std::min(fallDamage(impact) * 0.5f, std::max(0.0f, player.health - 1.0f));
                 if (dmg > 0.5f) damagePlayer(dmg, player.pos + Vec3(0, 0.1f, 0));
             }

@@ -116,10 +116,14 @@ void Game::sceneUploadFrame() {
     S.set1i("uTex", 0);
     S.set3f("uLightDir", L);
     S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
-    S.set3f("uLightColor", sunColor*waveEncounterLight());
-    S.set3f("uAmbient", ambient*waveEncounterLight());
+    const float blackout=rocketRiotBlackoutBlend();
+    // Fade the lighting itself. Explosion point lights remain in linear HDR,
+    // so a blast reveals nearby walls and players instead of brightening a
+    // black screen overlay. A tiny cool ambient term preserves silhouettes.
+    S.set3f("uLightColor", sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
+    S.set3f("uAmbient", lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
     S.set3f("uViewPos", sceneFrame.camPos);
-    S.set3f("uFogColor", fogColor);
+    S.set3f("uFogColor", lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout));
     S.set1f("uFogDensity", waveEncounterFog());
     S.setMat4("uShadowVP", shadowVP);
     S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
@@ -255,7 +259,9 @@ void Game::render() {
             lastW=expectedW;lastH=expectedH;lastQ=gfxQuality;lastOutW=width;lastOutH=height;
         }
     }
-    if(aerial)glClearColor(.02f,.035f,.05f,1.f);else glClearColor(fogColor.x, fogColor.y, fogColor.z, 1.0f);
+    const float blackout=rocketRiotBlackoutBlend();
+    const Vec3 frameFog=lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout);
+    if(aerial)glClearColor(.02f,.035f,.05f,1.f);else glClearColor(frameFog.x, frameFog.y, frameFog.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
 
@@ -307,12 +313,13 @@ void Game::render() {
         }
     }
 
-    if (state != ST_MENU && !aerial) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient);
+    if (state != ST_MENU && !aerial) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient*lerpf(1.f,.035f,blackout));
     gfxperf::passEnd(GP_FX);
     stage("effects");
 
     // ---- viewmodel
     gfxperf::passBegin(GP_VM);
+    vmShader.use();vmShader.set1f("uBlackout",blackout);
     if (!evoReplayActive() && !aerial && (state == ST_PLAY || state == ST_PAUSE) && !(dbg & 32) && !(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId()))) {
         if(antiAirHandsBusy()||antiAir.equipBlend>.02f)antiAirDrawViewmodel();else if(!dshk.on)drawViewmodel(proj);
     }
@@ -322,7 +329,9 @@ void Game::render() {
     if (usePost) {
         gfxperf::passBegin(GP_POST);
         post.quality = gfxQuality;
-        post.bloomAmt = aerial?std::min(.12f,gfxBloom):gfxBloom;
+        // Keep the local fireball vivid without letting bloom wash out the
+        // whole night scene; exposure is never boosted to compensate for dark.
+        post.bloomAmt = aerial?std::min(.12f,gfxBloom):lerpf(gfxBloom,std::min(.12f,gfxBloom),blackout);
         post.end(Vec4(1.0f, 1.0f, 1.0f, aerial?1.f:1.0f-lowHealthDesat()), Vec3(0.02f, 0.02f, 0.03f), aerial?.20f:gfxVignette, gameTime, aerial?1.f:gfxExposure);
         glViewport(0, 0, width, height);
         glEnable(GL_DEPTH_TEST);
@@ -374,6 +383,7 @@ void Game::drawSky(const Vec3& fwd) {
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
+    skyShader.set1f("uBlackout",rocketRiotBlackoutBlend());
     skyShader.set1i("uThermal",sceneThermalActive()?1:0);
     skyShader.set1i("uClassic",dust2Active()?1:0);
     skyShader.set1i("uClassicSky",0);
@@ -433,7 +443,9 @@ void Game::drawShadowCasters() {
 
 void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     (void)view;
-    const int pc = std::min(pointCount, pointLimit);
+    // The day-map presets normally compile out all point lights, including
+    // quality zero. Blackout always retains a small bounded transient budget.
+    const int pc = std::min(pointCount,rocketRiotBlackoutBlend()>0?std::max(4,pointLimit):pointLimit);
     const bool flash = flashLevel > 0.01f && state != ST_MENU;
     const bool lite = pc == 0 && !flash;          // day maps: the point-light / flashlight code is compiled out of the shader variant
     sceneFrame.vp = vp; sceneFrame.camPos = camPos; sceneFrame.pc = pc;
@@ -602,7 +614,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         if(huntOn()){bool own=false;for(const auto& item:huntWorld.items)if(item.lamp>=0&&item.lamp<(int)lamps.size()&& &lamps[item.lamp]==&l){own=true;break;}if(own)continue;}
         Mat4 m = Mat4::translation(l.pos) * Mat4::scaling(Vec3(0.22f, 0.13f, 0.22f));
         sceneShader.setMat4("uModel", m);
-        sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f));
+        sceneShader.set3f("uBaseColor", Vec3(2.7f, 2.05f, 1.15f)*lerpf(1.f,.01f,rocketRiotBlackoutBlend()));
         cubeMesh.draw();
     }
 
@@ -612,9 +624,9 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     coopTacticsDrawWorld();
 
     // fake lights: additive pools / cones / halos / beams built by the level (night and indoor maps), unlit, no depth writes
-    if (glowMesh.indexCount && !sceneThermalActive()) {
+    if (glowMesh.indexCount && !sceneThermalActive() && rocketRiotBlackoutBlend()<.999f) {
         sceneShader.set1f("uEmissive", 1.0f);
-        sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
+        sceneShader.set3f("uBaseColor", Vec3(1-rocketRiotBlackoutBlend()));
         sceneShader.setMat4("uModel", Mat4());
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);
@@ -1181,7 +1193,7 @@ void Game::drawHUD(const Mat4& vp) {
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
-                if(rocketRiotOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   HOLD THE ZONE TO SCORE   TAB SCORES   F1 HIDE";
+                if(rocketRiotOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   MOST KILLS WINS   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" DRONE / DECOY   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
@@ -1407,18 +1419,6 @@ void Game::drawMinimap() {
         }}
     }
     squadMinimap(mx,my,ms,mapSpan,originX,originZ,padX,padZ);
-    if(rocketRiotOn()&&pvpm.rules&&!pvpm.over&&pvpm.riotZone>=0&&pvpm.riotZone<(int)pvpm.rules->points.size()) {
-        const auto& zone=pvpm.rules->points[pvpm.riotZone];
-        const Vec4 ink=pvpm.riotContested?Vec4(1,.30f,.16f,1):Vec4(.24f,.95f,.9f,1);
-        for(int i=0;i<24;i++) {
-            const float a=2*PI*i/24,b=2*PI*(i+1)/24;
-            Vec2 p=M(zone.pos.x+std::cos(a)*zone.radius,zone.pos.z+std::sin(a)*zone.radius);
-            Vec2 q=M(zone.pos.x+std::cos(b)*zone.radius,zone.pos.z+std::sin(b)*zone.radius);
-            if(inside(p)&&inside(q))hud.line(p.x,p.y,q.x,q.y,1.7f*ui,ink);
-        }
-        Vec2 p=M(zone.pos.x,zone.pos.z);p.x=clampf(p.x,mx+9*ui,mx+ms-9*ui);p.y=clampf(p.y,my+9*ui,my+ms-9*ui);
-        hud.centered(fontSmall,p.x,p.y-5*ui,.35f*ui,ink,std::string(1,zone.name));
-    }
     if(juggernautOn())if(const auto* owner=pvpm.find(pvpm.juggernautId))if(owner->alive&&owner->id!=pvpLocalId()) {
         Vec3 at=owner->pos;if(const auto* peer=net.findById(owner->id))if(peer->motion.accepted>0)at={peer->rx,peer->ry,peer->rz};
         Vec2 mark=M(at.x,at.z);mark.x=clampf(mark.x,mx+8*ui,mx+ms-8*ui);mark.y=clampf(mark.y,my+8*ui,my+ms-8*ui);

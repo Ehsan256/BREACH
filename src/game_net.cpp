@@ -107,6 +107,9 @@ void Game::respawnPlayer() {
 
 void Game::netPushLocal() {
     if (!net.active()) return;
+    // Riot's doubled sprint exceeds the normal extrapolation cap. Keep the
+    // exception local to the active event and retain bounded packet-loss motion.
+    for(auto& peer:net.players())peer.motion.maximumSpeed=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON)?24.f:15.f;
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;

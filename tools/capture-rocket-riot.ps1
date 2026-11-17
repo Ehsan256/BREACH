@@ -99,7 +99,10 @@ public static class BreachRocketRiotCapture {
 # Each fixture exercises the real arena renderer, launcher, HUD and objectives.
 # The breach fixture invokes the ordinary blast and cover damage pipeline.
 # The fire fixture uses the normal RPG trigger and captures its live rocket.
-$cases=@('arena','scoring','contested','roof','breach','reload','fire','scoreboard')
+$cases=@('arena','scoring','contested','roof','breach','reload','fire','scoreboard',
+    'blackout-day','blackout-dark','blackout-blast','blackout-recovered','event-warning',
+    'event-gravity','event-speed','event-quake','event-reverse','event-bouncy',
+    'event-double','event-rain','event-slow','event-instant')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
@@ -109,6 +112,7 @@ $desktop=[BreachRocketRiotCapture]::Open($desktopName)
 $results=@()
 $binaryHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
 $prefix=if($HideViewmodel){'riot-clear'}else{'riot'}
+if($Quality -ne 1){$prefix+="-q$Quality"}
 $frameSuffix=if($Frames -eq 120){''}else{"-f$Frames"}
 $manifest=Join-Path $buildRoot "$prefix-captures$frameSuffix.json"
 if(Test-Path -LiteralPath $manifest){$results=@(Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json)}
@@ -116,7 +120,7 @@ try {
     foreach($name in $requested) {
         $shot="$prefix-$name$frameSuffix.bmp";$log=Join-Path $buildRoot 'mw4.log'
         if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
-        $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_RIOT_PROBE=$name"
+        $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_RIOT_PROBE=$name;MW4_SHOTDT=0.016666667"
         if($HideViewmodel){$settings+=';MW4_DBG=32'} # Optional unobstructed arena inspection.
         $scaleText=$Scale.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
         $arguments="--demo --static --noai --mode 2 --map 28 --weapon 20 --quality $Quality --noscale --scale $scaleText --frames $Frames --shot $shot --mute"
@@ -141,3 +145,57 @@ try {
         Write-Output "RocketRiot/$name captured: $shotPath"
     }
 } finally {[BreachRocketRiotCapture]::Close($desktop)}
+
+# Compare the same fixed camera at daylight, darkness, the ordinary RPG blast,
+# and after the event. These side strips avoid the center fireball, crosshair,
+# event card and first-person weapon. Keep the measurements as diagnostics:
+# reviewing the actual screenshots remains required to identify lit geometry.
+$blackoutCases=@('blackout-day','blackout-dark','blackout-blast','blackout-recovered')
+if(!@($blackoutCases|Where-Object {$_ -notin $requested}).Count) {
+    Add-Type -AssemblyName System.Drawing
+    function Get-RiotRegionLuminance([Drawing.Bitmap]$Bitmap,[double[]]$Rect) {
+        $sum=0.0;$samples=0
+        for($y=[int]($Bitmap.Height*$Rect[1]);$y -lt [int]($Bitmap.Height*$Rect[3]);$y+=3) {
+            for($x=[int]($Bitmap.Width*$Rect[0]);$x -lt [int]($Bitmap.Width*$Rect[2]);$x+=3) {
+                $pixel=$Bitmap.GetPixel($x,$y)
+                $sum+=(.2126*$pixel.R+.7152*$pixel.G+.0722*$pixel.B)/255.0
+                $samples++
+            }
+        }
+        return [math]::Round($sum/[math]::Max(1,$samples),5)
+    }
+    $regions=@{
+        LeftGeometry=@(.18,.48,.32,.60)
+        RightGeometry=@(.70,.48,.84,.60)
+        Foreground=@(.32,.65,.45,.71)
+    }
+    $measurements=@{}
+    foreach($name in $blackoutCases) {
+        $entry=@($results|Where-Object {$_.Name -eq $name})[0]
+        $bitmap=[Drawing.Bitmap]::FromFile($entry.Screenshot)
+        try {
+            $sample=@{}
+            foreach($region in $regions.Keys){$sample[$region]=Get-RiotRegionLuminance $bitmap $regions[$region]}
+            $measurements[$name]=$sample
+        } finally {$bitmap.Dispose()}
+    }
+    $comparison=@{}
+    foreach($region in $regions.Keys) {
+        $day=$measurements['blackout-day'][$region];$dark=$measurements['blackout-dark'][$region]
+        $blast=$measurements['blackout-blast'][$region];$restore=$measurements['blackout-recovered'][$region]
+        $comparison[$region]=@{
+            NormalizedRectangle=$regions[$region]
+            Daylight=$day;Blackout=$dark;Explosion=$blast;Restored=$restore
+            DarkToDayRatio=[math]::Round($dark/[math]::Max(.00001,$day),4)
+            BlastIncrease=[math]::Round($blast-$dark,5)
+            RestoreDifference=[math]::Round([math]::Abs($restore-$day),5)
+        }
+    }
+    $lightingReport=Join-Path $buildRoot "$prefix-blackout-lighting$frameSuffix.json"
+    @{
+        EngineSHA256=$binaryHash;Quality=$Quality;HideViewmodel=[bool]$HideViewmodel
+        Note='Screen-space measurements are diagnostics. Inspect the actual surfaces to distinguish lighting from particles and verify visual readability.'
+        Regions=$comparison
+    }|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $lightingReport -Encoding UTF8
+    Write-Output "Blackout lighting measurements: $lightingReport"
+}

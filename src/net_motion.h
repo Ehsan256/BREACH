@@ -10,6 +10,7 @@ struct NetMotion {
     Vec3 pos; float yaw=0,pitch=0;
     double offset=0, lastRender=0, cursor=0;
     float interval=.05f,jitter=0,delay=.075f,extrapolated=0;
+    float maximumSpeed=15.f;
     int accepted=0,stale=0,resets=0;
     bool push(const Sample& s);
     void render(double now);
