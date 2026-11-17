@@ -1,0 +1,43 @@
+{
+  "bounds": [
+    [
+      -1.7316343784332275,
+      -0.0070183249190449715,
+      -1.786888837814331
+    ],
+    [
+      1.663590669631958,
+      8.602611541748047,
+      1.8132230043411255
+    ]
+  ],
+  "source_origin_m": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lod_triangles": [
+    2476,
+    1708,
+    850
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "explicit authored branch/card LODs; shared metric frame",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "91405570baa8881239d4f41e1c92b1473484a7188c9abdcf1bccb56fd489aaee",
+  "name": "dead_pine_snag",
+  "file": "models/plants/dead_pine_snag.bmesh",
+  "source_url": "Project original geometry: tools/gen-temperate-trees.py",
+  "license": "Project original geometry; CC0-1.0 scanned maps",
+  "source_license": "CC0-1.0",
+  "authors": {
+    "BREACH": "Original trunk, roots, connected branch levels, authored LODs and wind weights"
+  },
+  "atlas": "pbr/bark",
+  "bark": "pbr/bark",
+  "conversion": "Original metric Y-up bare tree with capped branch tips; source scan maps only; no collider changes"
+}

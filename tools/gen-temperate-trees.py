@@ -1,4 +1,4 @@
-"""Build original tapered pine meshes with licensed scanned twig/bark maps.
+"""Build original pine and dead-tree meshes with licensed scanned maps.
 
 Source downloads stay in assets_src/. No source model geometry is imported.
 The existing BMESH writer supplies connected-sprig LODs and wind weights.
@@ -224,24 +224,99 @@ def pine(variant,lod=0):
     return [bark.part('bark', 0), needles.part('pine_needles', 3)]
 
 
+def dead_tree(variant, lod=0):
+    """Bare pine snag or spreading dry woodland tree; no reused scan geometry."""
+    rng = np.random.default_rng(62473 + variant * 7919)
+    bark = Geometry(lod)
+    height = 8.6 if variant == 0 else 5.6
+    rings, sides = [15, 10, 7][lod], [10, 7, 5][lod]
+
+    def center(t):
+        return np.array([.24 * math.sin(t * 3.8) * t, height * t, .17 * t * t])
+
+    trunk_end = 1.0 if variant == 0 else .61
+    ts = np.linspace(0, trunk_end, rings)
+    radii = [.24 * (1-t/trunk_end)**.8 + .025 + .16*math.exp(-t*40) for t in ts]
+    # The spreading tree's trunk continues into several visible forks.
+    if variant:
+        radii = [.28 * (1-t*.95) + .15*math.exp(-t*35) for t in ts]
+    bark.tube([center(t) for t in ts], radii, sides)
+
+    if variant == 0:
+        # Broken limbs alternate irregularly along a snag rather than forming
+        # complete living whorls. Keep every main limb at all LODs.
+        for limb in range(19):
+            t = .20 + limb * .038 + rng.uniform(-.014, .014)
+            yaw = limb * 2.39996 + rng.uniform(-.3, .3)
+            reach = (1-t)**.65 * rng.uniform(1.5, 2.7)
+            direction = np.array([math.cos(yaw), 0., math.sin(yaw)])
+            start = center(t)
+            rise = rng.uniform(-.24, .23)
+            def point(u):
+                return start + direction*reach*u + [0, reach*(rise*u-.15*math.sin(u*math.pi)), 0]
+            us = np.linspace(0, 1, [5, 4, 3][lod])
+            radius = .065*(1-t)+.012
+            bark.tube([point(u) for u in us], [radius*(1-u)+.009 for u in us], [6,5,4][lod])
+            for node in range(2):
+                along = .45 + node*.27
+                sign = -1 if (limb+node)%2 else 1
+                fork = unit(direction*.30 + np.array([-direction[2], .42, direction[0]])*sign)
+                root = point(along)
+                length = reach*rng.uniform(.25,.44)
+                if lod<2 or node==0:
+                    bark.tube([root, root+fork*length*.65+[0,.10,0], root+fork*length], [.022,.012,.004], [5,4,3][lod])
+    else:
+        # Several bent scaffold limbs make a low, asymmetrical umbrella crown.
+        # Curved secondaries attach to the actual scaffold, never float nearby.
+        for limb in range(7):
+            yaw = limb*math.tau/7 + rng.uniform(-.28,.28)
+            direction = np.array([math.cos(yaw), 0., math.sin(yaw)])
+            start = center(.36 + rng.uniform(-.03,.10))
+            reach = rng.uniform(2.2,3.6)
+            rise = rng.uniform(2.0,3.1)
+            def point(u):
+                return start + direction*reach*u + [0,rise*(1-(1-u)**1.8),0]
+            us = np.linspace(0,1,[8,6,4][lod])
+            bark.tube([point(u) for u in us], [.17*(1-u)**1.2+.012 for u in us], [8,6,5][lod])
+            for node in range(4):
+                along = .28+node*.20
+                sign = -1 if (limb+node)%2 else 1
+                side = np.array([-direction[2],0.,direction[0]])*sign
+                fork = unit(direction*.30+side*.85+[0,.33,0])
+                root = point(along)
+                length = rng.uniform(.70,1.35)*(1-along*.3)
+                points = [root,root+fork*length*.5+[0,.12,0],root+fork*length]
+                bark.tube(points,[.047,.025,.005],[6,5,4][lod])
+                if lod<2:
+                    tip = points[1]
+                    bark.tube([tip,tip+unit(fork*.35-side*.55+[0,.45,0])*.48], [.015,.003], [4,3,3][lod])
+
+    for index in range(6):
+        yaw = index*math.tau/6+.16*math.sin(index*3)
+        direction = np.array([math.cos(yaw),0.,math.sin(yaw)])
+        bark.tube([direction*.03+[0,.25,0],direction*.42+[0,.08,0],direction*.85+[0,.005,0]], [.18,.09,.008], [7,5,4][lod])
+    return [bark.part('bark',0)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--geometry-only', action='store_true')
+    parser.add_argument('--dead-only', action='store_true', help='Build the original bare snag and spreading dead tree, reusing attributed bark maps.')
     args = parser.parse_args()
-    if not args.geometry_only:
+    if not args.geometry_only and not args.dead_only:
         prepare_atlas()
     records = []
     for variant in range(2):
-        name = 'temperate_pine_' + str(variant+1)
+        name = ('dead_pine_snag' if variant==0 else 'dead_spreading_tree') if args.dead_only else 'temperate_pine_' + str(variant+1)
         target = ROOT / 'assets/models/plants' / (name+'.bmesh')
-        levels=[pine(variant,lod) for lod in range(3)]
+        levels=[(dead_tree if args.dead_only else pine)(variant,lod) for lod in range(3)]
         record = models.write_model(target, levels[0], origin_override=[0, 0, 0],lod_parts=levels)
         record.update(name=name, file=target.relative_to(ROOT/'assets').as_posix(),
                       source_url='Project original geometry: tools/gen-temperate-trees.py',
                       license='Project original geometry; CC0-1.0 scanned maps', source_license='CC0-1.0',
-                      authors={'BREACH':'Original trunk, roots, three branch levels, bent needle cards, LODs and wind weights'},
-                      atlas='foliage/pine_needles', bark='pbr/bark',
-                      conversion='Original metric Y-up pine; source scan maps only; connected crossed curved sprigs with outward/upward bent normals; no collider changes')
+                      authors={'BREACH':'Original trunk, roots, connected branch levels, authored LODs and wind weights' if args.dead_only else 'Original trunk, roots, three branch levels, bent needle cards, LODs and wind weights'},
+                      atlas='pbr/bark' if args.dead_only else 'foliage/pine_needles', bark='pbr/bark',
+                      conversion='Original metric Y-up bare tree with capped branch tips; source scan maps only; no collider changes' if args.dead_only else 'Original metric Y-up pine; source scan maps only; connected crossed curved sprigs with outward/upward bent normals; no collider changes')
         target.with_suffix('.json').write_text(json.dumps(record, indent=2)+'\n', encoding='utf-8')
         records.append(record)
         print(name, record['lod_triangles'])
@@ -249,7 +324,7 @@ def main():
     entries = {m['name']:m for m in data['models']};entries.update({r['name']:r for r in records})
     data['models'] = list(entries.values());manifest.write_text(json.dumps(data, indent=2)+'\n', encoding='utf-8')
     license_path = ROOT / 'assets/models/LICENSES.txt'
-    note = '\nTemperate pine variants: original BREACH geometry (tools/gen-temperate-trees.py); Poly Haven CC0 needle maps in foliage/pine_needles and scanned bark in pbr/bark. No source tree geometry imported.\n'
+    note = ('\nDead pine snag and spreading tree: original BREACH geometry (tools/gen-temperate-trees.py); attributed CC0 scanned bark in pbr/bark. No source tree geometry imported.\n' if args.dead_only else '\nTemperate pine variants: original BREACH geometry (tools/gen-temperate-trees.py); Poly Haven CC0 needle maps in foliage/pine_needles and scanned bark in pbr/bark. No source tree geometry imported.\n')
     text = license_path.read_text(encoding='utf-8')
     if note.strip() not in text:
         license_path.write_text(text+note, encoding='utf-8')

@@ -116,6 +116,12 @@ def write_model(path,parts,origin_override=None,lod_parts=None):
     origin=np.array([(low[0]+high[0])/2,low[1],(low[2]+high[2])/2]) if origin_override is None else np.asarray(origin_override,dtype='float64')
     height=max(float(high[1]-low[1]),.001)
     all_parts=parts if lod_parts is None else [part for level in lod_parts for part in level]
+    # Reduced tube facets can extend slightly beyond the near mesh's extrema.
+    # Preserve its metric anchor and wind scale, but enclose every authored LOD
+    # in the declared bounds used by validation and frustum culling.
+    if lod_parts is not None:
+        all_positions=np.concatenate([p['vertices'][:,:3] for p in all_parts])
+        low=all_positions.min(axis=0);high=all_positions.max(axis=0)
     for p in all_parts:
         p['vertices'][:,:3]-=origin
         weight=np.clip(p['vertices'][:,1]/height,0,1)

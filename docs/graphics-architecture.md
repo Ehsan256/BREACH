@@ -574,6 +574,13 @@ placement remains pending. The build passes all 51 suites / 5,351 checks with
 55 native records reviewed, including a pixel-identical instancing fallback.
 See [evidence and limits](images/graphics/temperate-pines/README.md).
 
+`VEG_DEAD_TREE` adds a bare pine snag and spreading dead tree without changing
+live pine selection. Both are original connected bark geometry, reuse the
+scanned bark atlas, and share tree culling, distance/fade, wind and shadows.
+`MW4_TREECHECK=dead` selects their isolated metric stage. The authored-LOD writer
+declares bounds enclosing every LOD, while preserving the near mesh's metric
+anchor and wind scale. [Evidence and remaining map work](images/graphics/dead-trees/README.md).
+
 ## Screen ambient occlusion
 
 `screen_ao.*` evaluates view-space depth occlusion after opaque depth and before
