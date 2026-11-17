@@ -11,7 +11,7 @@ $rows=Get-Content -LiteralPath (Join-Path $root 'captures.json') -Raw | ConvertF
 $null=New-Item -ItemType Directory -Path $OutDir -Force
 $font=New-Object System.Drawing.Font('Consolas',12)
 try {
-    foreach($tier in @('Low','Medium','High','Ultra')){
+    foreach($tier in @('VeryLow','Low','Medium','High','Ultra')){
         $shots=@($rows | Where-Object Tier -eq $tier)
         if(!$shots.Count){continue}
         $sheet=New-Object System.Drawing.Bitmap(1280,([int][math]::Ceiling($shots.Count/4.0)*204))

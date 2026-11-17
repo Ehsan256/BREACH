@@ -1,8 +1,10 @@
 param(
     [Parameter(Mandatory=$true)][string]$Build,
     [string]$OutDir,                       # default: repo docs/images/graphics/<phase>
-    [ValidateSet('Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
+    [ValidateSet('VeryLow','Low','Medium','High','Ultra')][string[]]$Tiers=@('Medium'),
     [string[]]$Only=@(),                   # subset of pose names (comma separated allowed)
+    [ValidateRange(0,26)][int[]]$Maps=@(),  # native player-view coverage for selected maps
+    [ValidateRange(0,76)][int]$Weapon=0,
     [ValidatePattern('^\d+x\d+$')][string]$Resolution='1280x720',
     [ValidateRange(2,600)][int]$Frames=90,
     [ValidateRange(1,48)][int]$SequenceFrames=1,
@@ -34,11 +36,12 @@ if(!(Test-Path -LiteralPath $OutDir)){New-Item -ItemType Directory -Path $OutDir
 Add-Type -AssemblyName System.Drawing
 
 # quality tier -> --quality / --scale (matches the presets in breach.cfg and docs/PERF.md)
-$tierArgs=@{Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
+$tierArgs=@{VeryLow=@(0,'0.65');Low=@(0,'0.75');Medium=@(1,'0.85');High=@(2,'1.0');Ultra=@(3,'1.0')}
 # Resolution defaults to compact baseline PNGs; use 1920x1080 for material acceptance.
 
 # Absolute poses for map 2 (DESERT OUTPOST, spawn 0,0,28, walls +-35): subjects from level_desert.cpp
 $poses=[ordered]@{}
+$poses['settings-video']=@{Map=2;PlayerView=$true;Environment='MW4_PAUSE=2;MW4_MENUPAGE=3,2,0'}
 # Desert Outpost subjects (map 2)
 $poses['d2-spawnview']  =@{Map=2;PlayerView=$true}                                                          # player view at spawn (includes viewmodel)
 $poses['d2-oasis']      =@{Map=2;Eye=@(16.0,5.0,16.0);Focus=@(24.0,2.5,24.0)}                               # palms, pond, bushes
@@ -84,6 +87,8 @@ $poses['m3-field']=@{Map=3;Eye=@(-6.0,2.2,27.0);Focus=@(-6.0,1.0,9.0)} # clear o
 $poses['m4-field']=@{Map=4;Eye=@(4.5,1.7,0.0);Focus=@(-4.0,1.0,0.0)}
 $poses['m4-overview']=@{Map=4;Eye=@(4.0,6.0,4.0);Focus=@(-2.0,0.5,-2.0)}
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
+foreach($mapId in $Maps){$poses["map-$mapId-spawn"]=@{Map=$mapId;PlayerView=$true}}
+if(!$requested.Count -and $Maps.Count){$requested=@($Maps | ForEach-Object {"map-$_-spawn"})}
 if(!$requested.Count){$requested=@($poses.Keys)}
 foreach($name in $requested){if(!$poses.Contains($name)){throw "Unknown pose: $name. Available: $($poses.Keys -join ', ')"}}
 
@@ -127,8 +132,9 @@ try {
                 $aim=Get-GraphicsAim $pose.Eye $pose.Focus
                 $freecamArg=[string]::Format([Globalization.CultureInfo]::InvariantCulture,'--freecam {0},{1},{2},{3}',$pose.Eye[0],$pose.Eye[1],$pose.Eye[2],$aim)
             }
-            $arguments="--demo --static --noai --weapon 0 --operator 0 --map $map --quality $q --scale $scale --frames $Frames $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
+            $arguments="--demo --static --noai --weapon $Weapon --operator 0 --map $map --quality $q --scale $scale --frames $Frames $freecamArg $($pose.ExtraArguments) --shot $shot.bmp --mute"
             $settings="MW4_RES=$resolution"
+            if($tier -eq 'VeryLow'){$settings+=';MW4_VERYLOW=1'}
             if($SequenceFrames -gt 1){
                 if(!$freecamArg){throw 'Continuous sequences require a free-camera pose.'}
                 $motion=($CameraMotion | ForEach-Object {$_.ToString('R',[Globalization.CultureInfo]::InvariantCulture)}) -join ','

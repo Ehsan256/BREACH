@@ -149,8 +149,9 @@ std::string Game::menuHelp(int id) const {
         case RID_SFX:return "Gunfire, footsteps, impacts and interface sounds.";
         case RID_MUSIC:return "Background music and environmental ambience.";
         case RID_VOICE:return "Character and enemy voices.";
-        case RID_PRESET:return "Low, Medium, High and Ultra bundle graphics quality and resolution settings. Individual changes may show as Custom.";
-        case RID_QUALITY:return "Shadow quality, bloom and anti-aliasing. Higher quality uses more GPU time.";
+        case RID_DISPLAYMODE:return "Switch between a resizable window and fullscreen. F11 or Alt+Enter also switches modes.";
+        case RID_PRESET:return "Very Low uses simpler textures and effects for older PCs. Low, Medium, High and Ultra increase visual detail. Individual changes may show as Custom.";
+        case RID_QUALITY:return "Very Low reduces texture detail and effects for older PCs. Higher quality improves shadows, materials and post effects.";
         case RID_AUTOSCALE:return "Automatically lower internal rendering resolution when the frame rate drops. Menu text stays at native resolution.";
         case RID_RSCALE:return "Internal scene resolution. Lower values improve performance; higher values give a sharper image.";
         case RID_FOV:return "How much of the world you see without aiming. Higher values show more peripheral space. Aimed zoom remains independent.";
@@ -373,6 +374,6 @@ void Game::menuDrawPage(bool pauseCtx) {
     if(settingsView)footer+=padAvailable()?"    LB / RB  Section":"    Q / E  Section    WHEEL  Scroll";
     else if(setup)footer+="    LEFT / RIGHT  Adjust    F5  Deploy";
     else if(mu.page==PG_MAPS)footer+="    WHEEL / PAGE UP / DOWN  Browse";
-    if(settingsView && mu.tab==2)footer+="    F11  Fullscreen";
+    if(settingsView && mu.tab==2)footer+="    F11 / ALT+ENTER  Fullscreen";
     hud.text(fontSmall,l.px,H-28*s,.43f*s,DIM,shortened(fontSmall,footer,.43f*s,W-2*l.px));
 }

@@ -1,0 +1,24 @@
+{
+  "screenshots": 2,
+  "records": [
+    {
+      "file": "gfx-settings-video-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "2d12d9b39f78205f05ebab4393db3ab4ff0153e51b39fcfdc9dcc6c82c46dbcd",
+      "engine_sha256": "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8"
+    },
+    {
+      "file": "gfx-settings-video-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "de18361cdee269bb593143dca8df1be87db891f257b12ad620d0e5fba7075da0",
+      "engine_sha256": "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8"
+    }
+  ],
+  "errors": []
+}

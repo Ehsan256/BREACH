@@ -1,0 +1,106 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+[menutest] PASS Mode cards and previews share stable distinct representative battlefields
+[menutest] PASS Map card and highlighted preview use the exact selected battlefield
+[menutest] PASS Practice preview matches its desert card rather than the current match
+[menutest] PASS Settings returns to its originating home selection
+[menutest] PASS Armory restores the selected home entry
+[menutest] PASS Profile restores the selected home entry
+[menutest] PASS Solo opens the mode browser without deploying
+[menutest] PASS Mode selection opens its setup
+[menutest] PASS Enter adjusts a selected setup choice without deploying
+[menutest] PASS Cancelling mode selection returns to setup
+[menutest] PASS Enter on Map opens the browser
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 43 ms (verts 224868 -> 488886), chunks 104 in 53 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 132.2 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[menutest] PASS Map selection returns to the same setup control
+[menutest] PASS Solo setup returns to the mode list
+[menutest] PASS Multiplayer gateway does not open a host socket
+[menutest] PASS Leaving Join restores gateway without starting a host
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 292 ms (verts 186360 -> 1489956), chunks 196 in 181 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 596.0 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[menutest] PASS Castel shortcut selects its authored map and exposes team selection
+chunks: spatial triangles=497556 extent=210.0x158.0
+bake: ao 284 ms (verts 186360 -> 1489956), chunks 196 in 171 ms
+[wooden-palace] 208x156m, two four-floor castles, vaulted tunnels, 6 courtyard shelters, 8 stone corners, 12 stair flights, 2051 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 424x320 cells (0.50m), 22664 ground-blocked, 279676 nodes (167316 above 1m, 106960 reachable from spawn), 2471 colliders
+[load] map=25 (WOODEN PALACE) buildLevel 575.4 ms | colliders 2471, ramps 0, lamps 40 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -87.0, 0.0, -7.0 | bounds -104..104 x -78..78
+[menutest] PASS Castel mode selection preserves multiplayer setup
+[menutest] PASS Castel multiplayer disables the incompatible co-op selector
+[menutest] PASS Castel rejects a stale co-op choice through direct menu input
+net: hosting on udp 0 (coop=1)
+[menutest] PASS configuring an isolated Castel host repairs stale co-op configuration
+chunks: material triangles=313328 extent=12.0x256.0
+bake: ao 104 ms (verts 227568 -> 927456), chunks 4 in 0 ms
+[the-train] 12 cars / 256m, 3 deck routes + continuous roofs, 4 stairs, 556 colliders
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 80x560 cells (0.50m), 19664 ground-blocked, 39215 nodes (14079 above 1m, 12885 reachable from spawn), 556 colliders
+[load] map=26 (THE TRAIN) buildLevel 146.1 ms | colliders 556, ramps 0, lamps 19 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -0.9, 2.2, 117.0 | bounds -18..18 x -138..138
+[menutest] PASS Train shortcut selects team mode and its moving battlefield
+[menutest] PASS Train map is fixed while ordinary practice can browse it
+net: hosting on udp 0 (coop=1)
+[menutest] PASS configuring an isolated Train host repairs stale co-op settings
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 27 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 85.2 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: hosting on udp 0 (coop=1)
+[menutest] PASS Hunt transition fixture binds an isolated previous co-op lobby
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 34 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 85.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+[menutest] PASS selecting Hunt repairs co-op configuration without resetting the session
+[menutest] PASS Hunt refuses stale co-op settings through direct menu input
+net: hosting on udp 0 (coop=0)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 44 ms (verts 224868 -> 488886), chunks 104 in 54 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 129.8 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[menutest] PASS Host setup edits preserve the isolated open network session
+[menutest] PASS Host rules can be edited before starting
+[menutest] PASS Lobby match rules open without deployment
+[menutest] PASS Direct competitive modes are visible before choosing a map
+chunks: material triangles=49354 extent=108.3x113.8
+bake: ao 15 ms (verts 71268 -> 147384), chunks 6 in 0 ms
+[level maze] triangles=49354
+[level maze] colliders=222 free=15237 reachable=3395 (22%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=0
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 92x92 cells (0.50m), 4037 ground-blocked, 6181 nodes (1875 above 1m, 95 reachable from spawn), 222 colliders
+[load] map=6 (CARGO KNOT) buildLevel 25.0 ms | colliders 222, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 2.6 | bounds -21..21 x -21..21
+[menutest] PASS Direct mode selection selects compatible authored map
+[menutest] PASS Lobby name supports navigation letters and Enter only finishes editing
+[menutest] PASS Six settings sections expose each option once and retain all bindings
+[menutest] PASS Page Down scrolls bindings without switching sections
+[menutest] PASS Mouse wheel advances the visible binding list
+[menutest] PASS Section changes reset scroll and focus
+[menutest] PASS Section navigation wraps across all six tabs
+[menutest] PASS Scrollbar reaches the final binding rows
+[menutest] PASS Scrolled mouse target activates the visible binding
+[menutest] PASS Pinned Back works after scrolling
+[menutest] PASS Slider click uses the rendered track
+[menutest] PASS Graphics quality can select Ultra
+[menutest] PASS Every menu control fits at five supported aspect ratios and sizes
+[menutest] PASS Every control becomes visible and mouse-reachable through focus scrolling
+[menutest] PASS Pause settings return to Settings without resuming
+[menutest] PASS Pause Armory returns to its original action after optional checkpoint rows
+[menutest] PASS Leaving a match defaults to cancellation and restores focus
+[menutest] 47 passed, 0 failed
+[mem] exit: working set 16 MB, peak working set 248 MB, commit 6 MB, peak commit 300 MB

@@ -1,4 +1,6 @@
 #include "terrain_render.h"
+#include "basic_world.h"
+#include "settings.h"
 #include "screen_ao.h"
 #include "terrain.h"
 #include "material_ids.h"
@@ -87,6 +89,10 @@ void terrainBeginMap(int map,int quality) {
     if(!glGenVertexArrays)return;
     quality=clampInt(quality,0,3);
     try {
+        if(graphicsVeryLow()) {
+            if(!basicWorldPrepare())throw std::runtime_error("Basic terrain material unavailable");
+            material.destroy();
+        } else {
         for(int surface=0;surface<2;surface++)if(!shaders[quality][surface][0].prog||!shaders[quality][surface][1].prog) {
             std::string vertex=graphicsAssetPath("shaders/terrain.vert.glsl").empty()?TERRAIN_VS:loadGraphicsShader("shaders/terrain.vert.glsl");
             std::string fragment=graphicsAssetPath("shaders/terrain.frag.glsl").empty()?TERRAIN_FS:loadGraphicsShader("shaders/terrain.frag.glsl"),error;
@@ -99,7 +105,8 @@ void terrainBeginMap(int map,int quality) {
             shaders[quality][surface][0].destroy();shaders[quality][surface][1].destroy();
             shaders[quality][surface][0]=std::move(nextUnlit);shaders[quality][surface][1]=std::move(nextLit);
         }
-        if(preparedTier!=quality&&!loadMaterialArray(layers,quality,material))throw std::runtime_error("Terrain material array unavailable");
+        if((preparedTier!=quality||!material.color)&&!loadMaterialArray(layers,quality,material))throw std::runtime_error("Terrain material array unavailable");
+        }
         if(patches.empty()) {
             DepthMeshCapture positions;
             int side=(field.resolution-1)/32;
@@ -114,7 +121,7 @@ void terrainBeginMap(int map,int quality) {
             }
         }
         preparedTier=quality;
-        logLine("[terrain] %dx%d heightmap, %zu 32m chunks, 3 LODs/skirts, four scanned layers, tier %d; compound flat to 36m",field.resolution,field.resolution,patches.size(),quality);
+        logLine("[terrain] %dx%d heightmap, %zu 32m chunks, 3 LODs/skirts, %s, tier %d; compound flat to 36m",field.resolution,field.resolution,patches.size(),graphicsVeryLow()?"basic material":"four scanned layers",quality);
     } catch(const std::exception& error) {
         if(preparedTier>=0) {
             logLine("[terrain] retaining valid previous terrain resources after quality reload failure: %s",error.what());
@@ -128,6 +135,10 @@ void terrainBeginMap(int map,int quality) {
 bool terrainUseReplacement(){return active;}
 
 void terrainBakeContactAO(int quality,const std::vector<AABB>& occluders) {
+    if(graphicsVeryLow()) {
+        if(contactTexture)glDeleteTextures(1,&contactTexture);
+        contactTexture=0;contactResolution=0;contactHash=0;return;
+    }
     static const bool disabled=getenv("MW4_NOTERRAINAO")!=nullptr;
     if(!active||!glGenVertexArrays||disabled)return;
     std::vector<AABB> sources=occluders;auto rocks=vegetationRockContacts();sources.insert(sources.end(),rocks.begin(),rocks.end());
@@ -165,6 +176,13 @@ void terrainDrawDepth(const TerrainFrame& frame,Shader& depthShader,bool sunPass
 
 void terrainDraw(const TerrainFrame& frame) {
     if(!active||patches.empty())return;
+    if(graphicsVeryLow()) {
+        glEnable(GL_DEPTH_TEST);glEnable(GL_CULL_FACE);glDisable(GL_BLEND);
+        if(!basicWorldBegin(frame))return;
+        basicWorldMaterial({1.f,.87f,.66f},MAT_GROUND,2.f);
+        for(const auto& patch:patches)if(instanceBoundsVisible(frame.vp,patch.low,patch.high))patch.mesh[lodFor(patch,frame,false)].draw();
+        return;
+    }
     int tier=clampInt(frame.quality,0,3),lit=(frame.pointCount>0||frame.spotIntensity>.001f)?1:0;
     glEnable(GL_DEPTH_TEST);glEnable(GL_CULL_FACE);glDisable(GL_BLEND);
     for(int surface=0;surface<2;surface++) {

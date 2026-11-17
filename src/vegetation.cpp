@@ -1,4 +1,5 @@
 #include "vegetation.h"
+#include "settings.h"
 #include "environment_probe.h"
 #include "screen_ao.h"
 #include "frame_constants.h"
@@ -329,6 +330,15 @@ void vegetationPhysicsProxy(const MeshBuilder& proxy) {
 
 bool vegetationPrepare(int quality) {
     if(!active)return true;
+    if(graphicsVeryLow()) {
+        if(!models.empty()||!atlases.empty()) {
+            for(auto& model:models)model.second.destroy();models.clear();
+            for(auto& atlas:atlases)atlas.second.destroy();atlases.clear();
+            for(auto& batch:batches)batch.second.destroy();batches.clear();
+            logLine("[very-low] vegetation uses retained basic geometry; scanned atlases released");
+        }
+        preparedQuality=-1;dirty=true;return false;
+    }
     if(failed)return false;
     if(!glGenVertexArrays)return true;
     quality=clampInt(quality,0,3);

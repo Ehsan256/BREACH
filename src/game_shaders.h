@@ -535,7 +535,11 @@ void main(){
     vec3 mn = min(min(min(n, s), min(w, e)), c);
     vec3 mx = max(max(max(n, s), max(w, e)), c);
     vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)), 0.0, 1.0));
-    vec3 wgt = -amp * uSharp;
+    // Bound the negative neighbour weight to [-1/5, 0]. Multiplying amp
+    // directly by strength lets 1 + 4*wgt cross zero on ordinary midtones,
+    // producing coloured poles when resolution changes enable this pass.
+    float strength = clamp(uSharp, 0.0, 1.0);
+    vec3 wgt = -amp * strength / (8.0 - 3.0 * strength);
     vec3 col = (c + (n + s + w + e) * wgt) / (1.0 + 4.0 * wgt);
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

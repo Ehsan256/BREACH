@@ -1,4 +1,5 @@
 #include "environment_probe.h"
+#include "settings.h"
 #include "render.h"
 #include "sky_environment.h"
 #include "frame_constants.h"
@@ -132,13 +133,13 @@ EnvironmentCube environmentPrefilter(const EnvironmentCube& cube,int size,float 
 
 void prepareEnvironmentProbe(int map,int quality,Shader& sky,const Vec3& sun,float night,const Vec3& ambient) {
     quality=clampInt(quality,0,3);
-    if(available&&map==2&&preparedTier==quality&&length2(preparedSun-sun)<1e-10f&&preparedNight==night&&
+    if(!graphicsVeryLow()&&available&&map==2&&preparedTier==quality&&length2(preparedSun-sun)<1e-10f&&preparedNight==night&&
        std::fabs(referenceLuminance-std::max(luminance(ambient),.001f))<1e-6f)return;
     releaseEnvironmentProbe();
     static const bool disabled=getenv("MW4_NOIBL")!=nullptr;
     // Prove the lighting change in Desert first. Other map art remains in its
     // existing lighting until the slice is approved for the global rollout.
-    if(disabled||map!=2||!glGenFramebuffers||!sky.prog)return;
+    if(graphicsVeryLow()||disabled||map!=2||!glGenFramebuffers||!sky.prog)return;
     if(sky.u("uIblCapture")<0){logLine("[ibl] legacy/override sky has no capture contract; retaining hemispheric ambient");return;}
     static const int sizes[]={16,32,64,128};int size=sizes[quality];
     LARGE_INTEGER start,end,frequency;QueryPerformanceFrequency(&frequency);QueryPerformanceCounter(&start);

@@ -165,8 +165,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_VOICE, "VOICE VOLUME", pct(g_set.voice), KIND_SLIDER, frac(RID_VOICE));
                 break;
             case 2:
+                add(RID_DISPLAYMODE, "DISPLAY MODE", (hwnd?fullscreen:g_set.fullscreen) ? "FULLSCREEN" : "WINDOWED", KIND_CHOICE);
                 add(RID_PRESET, "QUALITY PRESET", presetName(settingsPresetIndex()), KIND_CHOICE);
-                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.quality >= 3 ? "ULTRA" : (g_set.quality == 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW")), KIND_CHOICE);
+                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.veryLow ? "VERY LOW" : g_set.quality >= 3 ? "ULTRA" : (g_set.quality == 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW")), KIND_CHOICE);
                 add(RID_AUTOSCALE, "DYNAMIC RESOLUTION", onoff(g_set.autoScale), KIND_TOGGLE);
                 sprintf(b, "%d%%", (int)std::floor(g_set.renderScale * 100.0f + 0.5f));
                 add(RID_RSCALE, "RESOLUTION SCALE", b, KIND_SLIDER, frac(RID_RSCALE));
@@ -348,11 +349,14 @@ void Game::applyAudioSettings() {
 }
 
 void Game::applyVideoSettings() {
-    gfxQuality = clampInt(g_set.quality, 0, 3);
+    gfxQuality = graphicsVeryLow() ? 0 : clampInt(g_set.quality, 0, 3);
     autoScale = g_set.autoScale;
     renderScale = g_set.renderScale;   // G14
     govFail = 1.1f;
-    if (hdc && glrc) applyGfxQuality();
+    if (hdc && glrc) {
+        if(gfxVeryLowApplied != graphicsVeryLow()) reloadBaseMaterials();
+        applyGfxQuality();
+    }
 }
 
 void Game::menuAdjust(int id, int dir) {
@@ -425,7 +429,17 @@ void Game::menuAdjust(int id, int dir) {
             break;
         }
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
-        case RID_QUALITY: g_set.quality = (g_set.quality + dir + 4) % 4; g_setDirty = true; applyVideoSettings(); break;
+        case RID_DISPLAYMODE:
+            if(hwnd)toggleFullscreen();else g_set.fullscreen=!g_set.fullscreen;
+            g_setDirty=true;
+            break;
+        case RID_QUALITY: {
+            const int level=g_set.veryLow?0:g_set.quality+1;
+            const int next=(level+dir+5)%5;
+            g_set.veryLow=next==0;g_set.quality=std::max(0,next-1);
+            if(g_set.veryLow)settingsApplyPreset(4);
+            g_setDirty=true;applyVideoSettings();break;
+        }
         case RID_VMPRESET: settingsSetVmPreset((g_set.vmPreset + dir + VMPRESET_COUNT) % VMPRESET_COUNT); break;
         case RID_AUTOSCALE: g_set.autoScale = !g_set.autoScale; g_setDirty = true; applyVideoSettings(); break;
         case RID_RAWINPUT: g_set.rawInput = !g_set.rawInput; g_setDirty = true; break;

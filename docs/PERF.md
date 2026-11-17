@@ -513,3 +513,17 @@ frame gain is not attributed to caching. Four native image pairs are exactly
 pixel-identical. Medium average target passes this sweep; percentile smoothness
 and High headroom remain open. Resident VRAM is unavailable on this driver.
 The 42-weapon source build is still under validation.
+
+### Display / Very Low functional checkpoint (2026-11-17)
+
+The 77-weapon candidate adds a separate Very Low material profile and saved
+Fullscreen/Windowed controls. Logged upload payload for the six base world sets
+is 6.00 MiB in Very Low versus 72.00 MiB in ordinary Low. The scanned-material
+resident payload counter returns to zero during the live Very Low transition.
+These counters describe texture payloads; they are not driver-resident VRAM.
+
+Fixed-step native views validate resource restoration and all 27 existing map
+spawns. Screenshot review caught and corrected an unstable sharpening weight
+when changing scale enabled the separate upscale pass. GPU benchmarks remain
+deferred at the user's request. No new FPS, GPU-time or low-end acceptance claim
+is made. [Evidence](images/graphics/display-very-low/README.md).

@@ -1,0 +1,15 @@
+{
+  "screenshots": 1,
+  "records": [
+    {
+      "file": "gfx-settings-video-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "e00d1b7e3f3bb94b855280e0478c368d3ec9a2888a2add36f54a8d51b81c88ae",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    }
+  ],
+  "errors": []
+}

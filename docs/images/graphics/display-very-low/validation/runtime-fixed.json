@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_graphics_options_fixed",
+    "EngineSHA256":  "C9BC2F63A668136302139B5A449C29AD4AD6B38759A652BCABB923E2155D402D",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  998,
+    "AssetSetSHA256":  "B9EB5A6D6C45BD5000E3123C4BB2C2785B0972A5BE3B21652D361FB68CDABEEB",
+    "RuntimePEReceipt":  "runtime-fixed.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

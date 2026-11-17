@@ -1,0 +1,66 @@
+﻿{
+    "EngineSHA256":  "C9BC2F63A668136302139B5A449C29AD4AD6B38759A652BCABB923E2155D402D",
+    "Executable":  "D:\\Game\\BREACH\\build_graphics_options_fixed\\Breach.exe",
+    "Environment":  "",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  null,
+    "Results":  [
+                    {
+                        "Suite":  "alltests",
+                        "Arguments":  "--alltests --mute ",
+                        "StartedUtc":  "2026-11-17T12:28:09.5639998Z",
+                        "ElapsedSeconds":  255.53,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  5366,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_graphics_options_fixed\\headless-display-very-low-upscale-fixed-alltests.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "nettest",
+                        "Arguments":  "--nettest --mute ",
+                        "StartedUtc":  "2026-11-17T12:32:25.1743999Z",
+                        "ElapsedSeconds":  38.94,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  80,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_graphics_options_fixed\\headless-display-very-low-upscale-fixed-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "zombietest",
+                        "Arguments":  "--zombietest --mute ",
+                        "StartedUtc":  "2026-11-17T12:33:04.1213461Z",
+                        "ElapsedSeconds":  40.09,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  201,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_graphics_options_fixed\\headless-display-very-low-upscale-fixed-zombietest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

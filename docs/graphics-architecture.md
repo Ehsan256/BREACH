@@ -604,3 +604,17 @@ Shader/target failure restores existing baked shading. Instanced geometry and
 actors do not become depth occluders in this candidate. Independent Armory
 preview rendering remains unaffected. Tier policy, failure controls, memory and
 validation limits are documented in [the checkpoint](images/graphics/screen-ao/README.md).
+
+## Display and Very Low resources
+
+The saved display mode, F11 and Alt+Enter use one borderless/windowed transition
+with normal/maximized placement restoration. `very_low` is separate from the
+existing quality IDs. A live profile change reloads the six base materials,
+releases scanned material/foliage/probe/AO resources and selects `basic_world.*`
+for terrain/water. Existing geometry and physics remain authoritative. Ordinary
+profiles restore their material resources without rebuilding the level.
+
+`MW4_SETTINGS_CYCLE=1` exercises both directions and display keys on the owned
+review window, checking collider bounds, health and every weapon ammunition
+account. The separate upscale filter bounds its negative neighbour coefficient
+to avoid division poles at midtone edges. [Controls and resource policy](DISPLAY_GRAPHICS_OPTIONS.md).

@@ -1,0 +1,17 @@
+{
+  "changed_sources": [
+    "menu_draw.cpp",
+    "settings_test.cpp"
+  ],
+  "rendering_sources_unchanged": true,
+  "cycle_pixels": {
+    "low": {
+      "changed_pixels": 0,
+      "maximum_channel_difference": 0
+    },
+    "medium": {
+      "changed_pixels": 0,
+      "maximum_channel_difference": 0
+    }
+  }
+}

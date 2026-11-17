@@ -1,4 +1,6 @@
 #include "water_surface.h"
+#include "basic_world.h"
+#include "settings.h"
 #include "material_loader.h"
 #include "material_ids.h"
 #include "environment_probe.h"
@@ -44,13 +46,17 @@ void waterSurfaceSetQuality(int quality) {
     if(!active||!glGenVertexArrays)return;
     quality=clampInt(quality,0,3);
     try {
+        if(graphicsVeryLow()) {
+            if(!basicWorldPrepare())throw std::runtime_error("Basic water material unavailable");
+            bed.destroy();preparedTier=0;return;
+        }
         if(!shaders[quality].prog) {
             std::string vertex=loadGraphicsShader("shaders/water.vert.glsl"),fragment=loadGraphicsShader("shaders/water.frag.glsl"),error;
             fragment.insert(fragment.find('\n')+1,"#define F_LIGHTS\n#define WATER_TIER "+std::to_string(quality)+"\n");
             Shader next;if(!next.compile(vertex.c_str(),fragment.c_str(),error)){next.destroy();throw std::runtime_error(error);}
             shaders[quality]=std::move(next);
         }
-        if(preparedTier!=quality&&!loadScannedMaterial(MAT_DRY_SOIL,quality,bed))throw std::runtime_error("Water bed material unavailable");
+        if((preparedTier!=quality||!bed.albedo.id)&&!loadScannedMaterial(MAT_DRY_SOIL,quality,bed))throw std::runtime_error("Water bed material unavailable");
         preparedTier=quality;
     } catch(const std::exception& error) {
         if(preparedTier>=0&&shaders[preparedTier].prog&&bed.albedo.id) {
@@ -88,6 +94,14 @@ void waterSurfaceDrawDepth(const VegetationFrame& frame,Shader& depth) {
 
 void waterSurfaceDraw(const VegetationFrame& frame) {
     if(!active||surfaces.empty()||preparedTier<0)return;
+    if(graphicsVeryLow()) {
+        glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);glDisable(GL_BLEND);
+        if(basicWorldBegin(frame)) {
+            basicWorldMaterial({.13f,.40f,.43f});
+            for(const auto& surface:surfaces)surface.mesh.draw();
+        }
+        glEnable(GL_CULL_FACE);return;
+    }
     int tier=clampInt(frame.quality,0,3);Shader& shader=shaders[shaders[tier].prog?tier:preparedTier];
     shader.use();shader.setMat4("uVP",frame.vp);shader.setMat4("uModel",Mat4());
     bool sharedFrame=frameConstantsBound(shader.prog);

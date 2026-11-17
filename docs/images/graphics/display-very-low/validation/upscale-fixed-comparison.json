@@ -1,0 +1,12 @@
+{
+  "engine": "c9bc2f63a668136302139b5a449c29ad4ad6b38759a652bcabb923e2155d402d",
+  "changed_sources": [
+    "game_shaders.h"
+  ],
+  "forced_upscale_before_after_cycle": {
+    "changed_pixels": 0,
+    "maximum_channel_difference": 0
+  },
+  "passes_per_tier": 5,
+  "diagnostic_note": "Earlier Medium cycle captures contain unstable sharpening poles; they are retained as rejected diagnostic evidence."
+}
