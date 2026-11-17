@@ -92,7 +92,7 @@ EvoReplayFrame Game::evoReplayCapture(){
             p.pos=g.player.pos;p.yaw=g.player.yaw;p.pitch=g.player.pitch;p.skin=g_set.skin;p.weapon=g.curWeapon;
             const auto& ws=g.weapons[p.weapon];auto& w=p.weaponPose;
             w.flags=(g.aiming?WP_AIM:0)|(g.player.crouched?WP_CROUCH:0)|(g.player.sprinting?WP_SPRINT:0)|(ws.reloading?WP_RELOAD:0)|
-                (ws.rl.empty?WP_EMPTY:0)|(g.throwTimer>0?WP_THROW:0)|(g.meleeTimer>0?WP_MELEE:0)|(ws.cooldown>0?WP_FIRE:0);
+                ((ws.rl.empty||(p.weapon==9&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(g.throwTimer>0?WP_THROW:0)|(g.meleeTimer>0?WP_MELEE:0)|(ws.cooldown>0?WP_FIRE:0);
             w.phase=ws.reloading?ws.rl.phase:RP_NONE;
             if(w.phase>0)w.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,w.phase))/std::max(.001f,ws.rl.dur[w.phase]),0,1));
             w.shellCount=clampInt(ws.rl.shellN,0,64);w.shot=std::max(0,g.hfx.stats.shotsFired);

@@ -1,0 +1,113 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS starts with one M320 round and full replenishing reserve
+[riotgame] PASS every alternate firearm and katana selection is blocked
+[riotgame] PASS gadgets and melee cannot be deployed
+[riotgame] PASS network appearance policy allows only stock M320
+[riotgame] PASS authority rejects ordinary gun grenade and gadget damage
+[riotgame] PASS infinite reserve never refills the empty chamber
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+[riotgame] PASS full native reload completes and loads only one round
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS trigger on reload completion cannot fire an extra chambered round
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS pointblank floor blast is armed and costs at most twelve health
+[riotgame] PASS floor shot creates controlled upward rocket jump
+[riotgame] PASS same projectile cannot detonate or apply damage and impulse twice
+[riotgame] PASS normal collision physics clears a balcony then lands without fall damage
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS rocket jump respects ceiling and lands instead of getting stuck
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS lateral impulse uses capsule collision rather than crossing walls
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS nearby opponent takes authoritative damage and knockback
+[riotgame] PASS damage and displacement award no kill points
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[riotgame] PASS close direct blast kills through real PvP health path
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS solid wall blocks blast damage to an opponent
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS spawn protection blocks damage and knockback
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotgame] PASS actual trigger emits an armed one-shot M320 projectile
+[riotgame] PASS actual floor projectile detonates and launches shooter
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+pvp: no safe spawn for FFA (tier 3, 1 enemies) -> candidate #1
+[riotgame] PASS bot receives same one-round launcher
+chunks: material triangles=38012 extent=63.0x58.7
+bake: ao 7 ms (verts 7728 -> 105774), chunks 4 in 0 ms
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5444 ground-blocked, 11280 nodes (2372 above 1m, 2040 reachable from spawn), 34 colliders
+[load] map=28 (BLAST FOUNDRY) buildLevel 16.6 ms | colliders 34, ramps 4, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, -24.0 | bounds -28..28 x -28..28
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #1
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #2
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #8
+[riotgame] PASS normal deployment builds the real arena and starts four live opponents
+Player killed on wave 0, score 0
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5408 ground-blocked, 11302 nodes (2358 above 1m, 2040 reachable from spawn), 34 colliders
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5372 ground-blocked, 11324 nodes (2344 above 1m, 2040 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 3 enemies) -> fallback #7
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> candidate #14
+Player killed on wave 0, score 0
+pvp: no safe spawn for FFA (tier 3, 3 enemies) -> candidate #0
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #7
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5332 ground-blocked, 11348 nodes (2328 above 1m, 2040 reachable from spawn), 34 colliders
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5292 ground-blocked, 11372 nodes (2312 above 1m, 2040 reachable from spawn), 34 colliders
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5256 ground-blocked, 11394 nodes (2298 above 1m, 2040 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> candidate #1
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5232 ground-blocked, 11406 nodes (2286 above 1m, 2040 reachable from spawn), 34 colliders
+Player killed on wave 0, score 0
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5192 ground-blocked, 11430 nodes (2270 above 1m, 2040 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> candidate #3
+Player killed on wave 0, score 0
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5168 ground-blocked, 11442 nodes (2258 above 1m, 2040 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #0
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #7
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5128 ground-blocked, 11466 nodes (2242 above 1m, 2040 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #4
+Player killed on wave 0, score 0
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5128 ground-blocked, 11482 nodes (2258 above 1m, 2080 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> candidate #5
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5128 ground-blocked, 11498 nodes (2274 above 1m, 2120 reachable from spawn), 34 colliders
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #13
+Player killed on wave 0, score 0
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #1
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> candidate #7
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> candidate #1
+pvp: no safe spawn for FFA (tier 3, 4 enemies) -> fallback #15
+Player killed on wave 0, score 0
+[riotgame] gameplay smoke: blasts=59 kills=30 highScore=8 roof=1 longestStall=0.02
+[riotgame] PASS 60-second arena simulation produces real launcher combat and eliminations
+[riotgame] PASS bots reach elevated objectives and earn zone points
+[riotgame] PASS arena bots retain bounded finite bodies and launcher-only loadouts
+[riotgame] PASS bots do not stall away from objectives for twelve seconds
+[riotgame] ---- 27 pass, 0 fail ----
+[mem] exit: working set 21 MB, peak working set 34 MB, commit 10 MB, peak commit 25 MB

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "level_rocket_riot.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -11,6 +12,11 @@ int runAirSupportTests(Game& g) {
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Requires the authored Wooden Palace flag rooms.
+        if(mode==PVP_ROCKET_RIOT){
+            g.pvpStop();g.mapIndex=rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
+            ck("authored Rocket Riot rejects air support and every gadget slot",started&&g.rocketRiotOn()&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
+            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
+        }
         if(mode==PVP_HUNT){
             g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();g.pvpStart(mode);
             bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_AIR;
@@ -114,9 +120,16 @@ int runAirSupportNetTests(Game&) {
     ck("authoritative strike removes exactly 95 host health and replicates it",std::fabs(h.player.health-5)<.01f&&std::fabs(c.pvpm.find(hid)->health-5)<.01f&&std::fabs(a.pvpm.find(hid)->health-5)<.01f);
     ck("caller's ally and caller outside the area are protected",a.player.health==100&&c.player.health==100);
     advance(2.4f);ck("barrage and repeated network snapshots do not duplicate damage",std::fabs(h.player.health-5)<.01f);
-    // Force a real server death and wait for the standard two-second grant.
+    // Ordinary PvP retains its spent support until the player requests a new
+    // life with Space. Expiring the cooldown alone must not grant a marker.
     h.pvpm.find(cid)->protectUntil=0;h.pvpDamage(hid,cid,120,false,h.player.pos,W_GARAND);drain(180);advance(2.2f);
-    ck("respawn refills one marker with a new authoritative life",c.air.charges==1&&c.airLife(cid)>oldLife);
+    ck("death cooldown alone cannot refill a spent air marker",c.state==ST_DEAD&&c.air.charges==0&&c.airLife(cid)==oldLife&&!h.pvpm.find(cid)->alive);
+    c.inputKey(VK_SPACE,true,false);step(.02f);c.inputKey(VK_SPACE,false,false);c.pressed[VK_SPACE]=false;
+    for(int frame=0;frame<150&&c.state==ST_DEAD;frame++)step(.02f);
+    drain(150);
+    ck("requested respawn refills one marker with exactly one authoritative life",c.state==ST_PLAY&&c.air.charges==1&&c.airLife(cid)==oldLife+1&&h.airLife(cid)==oldLife+1&&c.pvpAppliedLife==oldLife+1);
+    advance(.5f);
+    ck("repeated spawn state cannot grant another life or extra marker",c.air.charges==1&&c.airLife(cid)==oldLife+1&&h.airLife(cid)==oldLife+1);
     ck("stale-life reservation is rejected",!h.airReserve(cid,oldLife));
     // A forged HP report cannot choose the armor-bypassing strike damage ID.
     float before=h.player.health;c.net.hitPlayer(hid,95,false,false,AIR_WEAPON);drain(180);ck("raw client damage cannot impersonate air support",h.player.health==before);

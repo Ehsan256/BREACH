@@ -496,7 +496,7 @@ and destruction reset ownership. Matrices remain uncached. Driver readbacks
 exercise aliases, array tails and relinking; four cache-control captures have
 identical pixels. `MW4_NOUNIFORMVALUECACHE=1` restores native writes.
 
-Current source roster is 77, profile version 13 and combined protocol 44. The
+The final arsenal checkpoint has roster 77, profile version 13 and protocol 44. The
 roster-count handshake rejects older staged builds even when protocol matches.
 All fifty additions compile and pass focused functional/native validation. The
 complete 77-weapon build passes all 51 suites / 5,349 checks. GPU acceptance is

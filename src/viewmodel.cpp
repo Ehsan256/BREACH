@@ -13,6 +13,7 @@
 #include "pvp_drone_model.h"
 #include "armory_preview.h"
 #include "armory_game.h"
+#include "classic_ak.h"
 GLuint viewHandGloveTex();
 GLuint camoTextureId(int);
 void buildM134Glass(MeshBuilder&);
@@ -37,6 +38,12 @@ const float KATANA_HAND_S = 0.82f;       // finger ring sized for the ~4 cm tsuk
 const float KATANA_LEFT_SCALE = 0.82f / 1.22f;   // the shared left-hand mesh is built at 1.22
 // ------------------------------------------------------------------ math helpers
 inline float sm01(float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); }
+
+// The AK carrier opens decisively and closes before the next 600 RPM shot.
+// Its action never locks open merely because the magazine is empty.
+float classicAkBoltCycle(float seconds) {
+    return sm01(seconds/.018f)*(1-sm01((seconds-.018f)/.055f));
+}
 
 // exact critically damped spring step
 void spring(float& x, float& v, float target, float omega, float dt) {
@@ -332,6 +339,41 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_RETURN, .50f).g(-.012f, .008f, .018f).gr(.015f, -.05f, .08f)
             .h(G.gripL + Vec3(-.025f, -.015f, .075f)).hr(-.14f, 0, .035f));
         add(K(RP_RETURN, 1));
+    } else if(wi==8&&classicAkAvailable()) {
+        const ReloadProfile& profile=reloadProfile(wi);
+        const Vec3 grab=G.grabP,hold=G.grabR,lip=G.seat+Vec3(0,.125f,-.015f);
+        auto rock=[&](float angle,Vec3 offset=Vec3()){return lip+Mat4::rotationX(angle).transformDir(grab-lip)+offset;};
+        // Present the receiver, release the rear catch, then hinge the curved
+        // magazine off its front lug. The same contact drives hand and mesh.
+        // Pivot around the firing grip to expose the right receiver flank.
+        // The long original stock stays beside the camera instead of pointing
+        // into it and hiding both the magazine catch and charging handle.
+        auto A=[&](int phase,float u){return K(phase,u).g(-.42f,-.065f,-.065f).gr(.025f,-1.20f,.14f);};
+        add(K(RP_MAG_OUT,0));
+        add(K(RP_MAG_OUT,.30f).g(-.17f,-.026f,-.024f).gr(.01f,-.50f,.06f)
+            .h(lerp(G.gripL,grab,.55f)+Vec3(-.025f,-.025f,.015f)).hr(-.85f,0,0));
+        add(A(RP_MAG_OUT,GRAB_U).h(grab).hr(hold));
+        add(A(RP_MAG_OUT,.80f).h(rock(.30f)).hr(hold+Vec3(.30f,0,0)));
+        add(A(RP_MAG_OUT,1).h(rock(.38f,{-.018f,-.12f,.025f})).hr(hold+Vec3(.38f,0,0)));
+        add(A(RP_MAG_SWAP,profile.dropAt).h(rock(.38f,{-.055f,-.21f,.055f})).hr(hold+Vec3(.38f,.10f,0)));
+        add(A(RP_MAG_SWAP,profile.grabAt).h(-.24f,-.46f,-.25f).hr(-1.13f,.12f,.10f));
+        add(A(RP_MAG_SWAP,1).h(rock(.42f,{-.025f,-.15f,.03f})).hr(hold+Vec3(.42f,0,0)));
+        add(A(RP_MAG_IN,.48f).h(rock(.36f,{0,-.035f,.012f})).hr(hold+Vec3(.36f,0,0)));
+        add(A(RP_MAG_IN,.65f).h(rock(.30f)).hr(hold+Vec3(.30f,0,0)));
+        add(A(RP_MAG_IN,.88f).h(grab).hr(hold));
+        add(A(RP_MAG_IN,1).h(grab).hr(hold));
+        if(empty) {
+            add(A(RP_CHARGE,0).h(grab).hr(hold));
+            add(A(RP_CHARGE,.36f).h(G.chargeP+Vec3(.045f,-.02f,0)).hr(-.20f,0,-.40f));
+            add(A(RP_CHARGE,.46f).h(G.chargeP).hr(-.12f,0,-.40f));
+            add(A(RP_CHARGE,.66f).h(G.chargeP+Vec3(0,0,G.slideTravel)).hr(-.12f,0,-.40f).b(1,0));
+            add(A(RP_CHARGE,.80f).h(G.chargeP+Vec3(.025f,0,0)).hr(-.12f,0,-.40f).b(0,0));
+            add(K(RP_CHARGE,1).g(-.31f,-.045f,-.045f).gr(.02f,-.87f,.09f)
+                .h(G.gripL+Vec3(.055f,-.055f,.08f)).hr(-.10f,0,-.15f));
+        }
+        add(K(RP_RETURN,.55f).g(-.13f,-.02f,-.02f).gr(.01f,-.37f,.04f)
+            .h(G.gripL+Vec3(-.015f,-.015f,.035f)).hr(-.05f,0,0));
+        add(K(RP_RETURN,1));
     } else if (wi == W_THOMPSON || wi == W_MP40 || wi == 7 || wi == 8 || wi == W_SPECTRE || wi == W_THUNDER || wi == W_SANDSTORM) {
         // ---------------- magazine rifles / SMG: mag out of the well, swap from the belt, charging handle on empty
         Vec3 grabP = G.grabP, grabR = G.grabR;
@@ -358,8 +400,40 @@ Track buildTrack(int wi, bool empty) {
         }
         add(K(RP_RETURN, 0.5f).g(-0.01f, -0.02f, 0.01f).gr(0.02f, -0.03f, -0.04f).h(G.gripL + Vec3(0.0f, 0.02f, 0.14f)).hr(-0.12f, 0, 0));
         add(K(RP_RETURN, 1.0f));
-    } else if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38||isArsenalPistol(wi)) {
-        // ---------------- pistols (G22, Deagle): support hand pulls the mag from the base of the grip, racks the slide when empty
+    } else if (wi == 9) {
+        // The barrel stays fixed while the heavy rear action locks open.
+        // Strip the seven-round magazine, seat it firmly, then thumb the slide
+        // stop on an empty reload instead of recycling the service-pistol rack.
+        const Vec3 down(0,-.943f,.333f), grab=G.grabP, hold=G.grabR;
+        const ReloadProfile& profile=reloadProfile(wi);
+        auto D=[&](int ph,float u){KB k(ph,u,R);k.b(empty?1.f:0.f,0);return k;};
+        add(D(RP_MAG_OUT,0));
+        add(D(RP_MAG_OUT,.30f).g(-.008f,.025f,.020f).gr(.08f,-.10f,-.10f).h(G.gripL+down*.025f));
+        add(D(RP_MAG_OUT,GRAB_U).g(-.016f,.042f,.035f).gr(.16f,-.20f,-.22f).h(grab).hr(hold));
+        add(D(RP_MAG_OUT,1).g(-.020f,.050f,.045f).gr(.18f,-.24f,-.26f).h(grab+down*.145f).hr(hold));
+        add(D(RP_MAG_SWAP,profile.dropAt).g(-.020f,.048f,.045f).gr(.18f,-.24f,-.26f)
+            .h(grab+down*.205f+Vec3(-.050f,0,.010f)).hr(.04f,.18f,.14f));
+        add(D(RP_MAG_SWAP,profile.grabAt).g(-.020f,.045f,.040f).gr(.18f,-.22f,-.25f)
+            .h(-.205f,-.47f,-.085f).hr(.04f,.28f,.22f));
+        add(D(RP_MAG_SWAP,1).g(-.018f,.045f,.038f).gr(.17f,-.21f,-.24f).h(grab+down*.16f).hr(hold));
+        add(D(RP_MAG_IN,.60f).g(-.018f,.045f,.038f).gr(.17f,-.21f,-.24f).h(grab+down*.055f).hr(hold));
+        add(D(RP_MAG_IN,.88f).g(-.018f,.055f,.033f).gr(.155f,-.20f,-.23f).h(grab).hr(hold));
+        add(D(RP_MAG_IN,1).g(-.018f,.043f,.037f).gr(.16f,-.20f,-.23f).h(grab).hr(hold));
+        if(empty) {
+            add(D(RP_CHARGE,0).g(-.018f,.043f,.037f).gr(.16f,-.20f,-.23f).h(grab).hr(hold));
+            add(D(RP_CHARGE,.52f).g(-.016f,.041f,.033f).gr(.14f,-.18f,-.21f)
+                .h(G.chargeP+Vec3(-.030f,-.015f,.020f)).hr(.18f,-.12f,.18f));
+            add(D(RP_CHARGE,.64f).g(-.016f,.041f,.033f).gr(.14f,-.18f,-.21f).h(G.chargeP).hr(.18f,-.12f,.18f));
+            add(D(RP_CHARGE,.74f).g(-.014f,.040f,.027f).gr(.13f,-.17f,-.20f)
+                .h(G.chargeP+Vec3(.005f,-.005f,0)).hr(.18f,-.12f,.18f).b(0,0));
+            add(D(RP_CHARGE,1).g(-.012f,.032f,.025f).gr(.11f,-.14f,-.17f)
+                .h(G.gripL+Vec3(-.025f,.015f,.035f)).hr(.08f,-.06f,.08f).b(0,0));
+        }
+        add(K(RP_RETURN,.50f).g(-.005f,.012f,.010f).gr(.04f,-.05f,-.055f)
+            .h(G.gripL+Vec3(-.008f,0,.012f)).hr(.02f,0,0));
+        add(K(RP_RETURN,1));
+    } else if (wi == 1 || wi == W_M1911 || wi == W_P38||isArsenalPistol(wi)) {
+        // ---------------- service pistols: remove magazine, rack slide when empty
         Vec3 down(0.0f, -0.943f, 0.333f);
         Vec3 grabP = G.grabP;
         float s0 = empty ? 1.0f : 0.0f;      // slide locked back on an empty pistol
@@ -662,6 +736,11 @@ ArmorySockets armoryWeaponSockets(int w) {
     s.stockZ=w==7?-.19f:isSignatureWeapon(w)?-.38f:-.30f;
     s.barrelZ=g.muzzle.z+(w==1||w==9?.10f:w==7?.17f:.28f);
     s.charm={isSignatureWeapon(w)?-.061f:-.046f,-.012f,(w==1||w==9)?-.26f:w==7?-.36f:-.53f};
+    if(w==8)if(const auto* imported=classicAkGeometry()) {
+        s.optic=imported->optic;s.grip=imported->support+Vec3(0,-.025f,0);
+        s.stockZ=imported->primary.z+.09f;
+        s.charm={-.028f,imported->primary.y+.075f,imported->primary.z-.075f};
+    }
     return s;
 }
 
@@ -685,6 +764,14 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
     if(!(state.flags&WP_RELOAD)&&(state.flags&WP_FIRE)) {
         float u=clampf(state.actionU/1000.f,0,1);
         p.v[B0]=std::sin(PI*clampf(u/.6f,0,1));
+        if(wi==9) {
+            const float since=u*60.f/WEAPONS[wi].rpm;
+            p.v[B0]=sm01(since/.022f)*(1-sm01((since-.022f)/.078f));
+        }
+        if(wi==8&&classicAkAvailable()) {
+            const float rpm=state.armoryConfigured?armory::resolve(state.configuration).rpm:WEAPONS[wi].rpm;
+            p.v[B0]=classicAkBoltCycle(u*60.f/std::max(1.f,rpm));
+        }
         if(isPumpWeapon(wi)){p.v[B0]=smoothstepf(.12f,.32f,u)*(1-smoothstepf(.4f,.62f,u));p.v[HPZ]+=p.v[B0]*.14f;}
         if(isBoltActionWeapon(wi)){p.v[B0]=smoothstepf(.22f,.4f,u)*(1-smoothstepf(.46f,.64f,u));p.v[B1]=smoothstepf(.1f,.22f,u)*(1-smoothstepf(.64f,.78f,u));}
         if(wi==W_FRONTIER)p.v[B1]=smoothstepf(.16f,.37f,u)*(1-smoothstepf(.48f,.76f,u));
@@ -692,6 +779,7 @@ WorldWeaponPose worldWeaponPose(int wi,const WeaponPresentation& state) {
         if(wi==W_ARSENAL_SP_02)p.v[B0]=(state.shot-1.f+sm01(u))*PI/3;
         if(isArsenalRevolver(wi)){p.v[B0]=std::sin(PI*u);p.v[B1]=0;}
     }
+    if(wi==9&&!(state.flags&WP_RELOAD)&&(state.flags&WP_EMPTY))p.v[B0]=1;
     if(!(state.flags&WP_RELOAD)&&state.armoryConfigured&&state.configuration.attachments[armory::UNDERBARREL]==armory::FOREGRIP) {
         Vec3 grip=handlingSupportPoint(wi,true);p.v[HPX]=grip.x;p.v[HPY]=grip.y;p.v[HPZ]=grip.z;
     }
@@ -830,7 +918,7 @@ void Game::handleReloadEvents(int ev) {
     if (ev & RE_COMMIT) {
         if (shell) {}
         else if (reloadProfile(wi).magKind == 1) audio.play(SND_MAG_IN, 0.5f, 0.0f, (wi == 6 || wi == W_RPG) ? 0.8f : 1.25f);
-        else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : (wi == 7 ? 1.15f : 1.0f));
+        else audio.play(SND_MAG_IN, wi == 2 ? 0.70f : 0.60f, 0.0f, wi == 2 ? 0.8f : wi == 9 ? .84f : (wi == 7 ? 1.15f : 1.0f));
     }
     if (ev & RE_CHARGE) {
         if (wi == 1 || wi == 9 || wi == W_M1911 || wi == W_P38 ||isArsenalPistol(wi)|| (wi == 6 || wi == W_RPG)) audio.play(SND_SLIDE, 0.55f, 0.0f, wi == 9 ? 0.8f : ((wi == 6 || wi == W_RPG) ? 0.7f : 1.0f));
@@ -902,6 +990,19 @@ void Game::vmFire(float strength) {
     float k = 0.55f + 0.45f * strength;
     float adsK = 1.0f - 0.45f * adsT;
     const bool m4 = curWeapon == 0;
+    if(curWeapon==8&&classicAkAvailable()) {
+        vm.kickZv+=2.15f*k*adsK;vm.kickRXv+=1.45f*k*adsK;
+        vm.kickRYv+=rndRange(-.12f,.12f)*k;vm.kickRZv-=.18f*k*adsK;
+        if(!(weapons[8].suppressor&&weaponCanSuppress(8)))vm.tailT=.095f;
+        return;
+    }
+    if(curWeapon==9) {
+        vm.kickZv+=2.70f*k*adsK;
+        vm.kickRXv+=2.75f*k*adsK;
+        vm.kickRZv-=.28f*k*adsK;
+        if(!(weapons[9].suppressor&&weaponCanSuppress(9)))vm.tailT=.13f;
+        return;
+    }
     if(isEvolutionWeapon(curWeapon)) {
         // Compact fast return, controlled bullpup, a heavy rifle shove, then
         // three deliberate hand-operated weapons with stronger muzzle lift.
@@ -956,6 +1057,14 @@ void Game::updateDroppedMags(float dt) {
         if (sp > 1e-3f) d.orient = rotAxisAngle(d.spin, sp * dt) * d.orient;
         float gy = groundHeightAt(d.pos.x, d.pos.z, 0.05f, d.pos.y + 0.3f, 0.6f);
         float rest = gy + 0.045f;
+        if(d.weapon==8&&classicAkAvailable()) {
+            // This curved magazine is taller than the generic dropped prop.
+            // Its rotated lower surface, not its centre, rests on the floor.
+            static const MeshBuilder magazine=[] {MeshBuilder m;classicAkBuildPart(3,m);return m;}();
+            float lowest=0;
+            for(const auto& vertex:magazine.vertices)lowest=std::min(lowest,d.orient.transformDir(vertex.pos).y*.80f);
+            rest=gy-lowest+.004f;
+        }
         if (d.pos.y < rest) {
             d.pos.y = rest;
             if (d.vel.y < -1.2f) {
@@ -986,7 +1095,18 @@ void Game::drawDroppedMags() {
         const Mesh& mesh = vmMag[clampInt(d.weapon, 0, WEAPON_COUNT - 1)];
         if (!mesh.indexCount) continue;
         float sc = 0.80f * sm01(d.life / 0.8f);          // shrinks away over the last 0.8 s
-        sceneShader.setMat4("uModel", Mat4::translation(d.pos) * d.orient * Mat4::scaling(Vec3(sc, sc, sc)));
+        const Mat4 model=Mat4::translation(d.pos)*d.orient*Mat4::scaling(Vec3(sc,sc,sc));
+        if(d.weapon==9||(d.weapon==8&&classicAkAvailable())) {
+            armory::WeaponConfig steel;steel.weapon=d.weapon;
+            drawArmoryWeaponPart(*this,sceneShader,model,steel,3,true);
+            // The world renderer continues with untextured lamps and other
+            // dropped props; do not leak the steel normal map or highlights.
+            glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texMetal.id);
+            sceneShader.set1i("uUseNormal",0);sceneShader.set1i("uUseRough",0);
+            sceneShader.set1f("uRoughness",1);sceneShader.set1f("uSpecular",.02f);
+            continue;
+        }
+        sceneShader.setMat4("uModel", model);
         mesh.draw();
     }
 }
@@ -996,6 +1116,7 @@ void Game::updateViewmodel(float dtIn) {
     float dt = clampf(dtIn, 0.0f, 0.05f);
     const int wi = curWeapon;
     setGunMaterialQuality(gfxQuality);
+    const ClassicAkGeometry* classic=wi==8?classicAkGeometry():nullptr;
     auto& handling=vm.handling;
     if(handling.weapon!=wi) {
         handling.weapon=wi;handling.trigger=handling.bolt=0;
@@ -1025,7 +1146,13 @@ void Game::updateViewmodel(float dtIn) {
         const VmPresetDef& pr = vmPresetDef(g_set.vmPreset);
         tune.hip += Vec3(pr.dx + g_set.vmOffX, pr.dy + g_set.vmOffY, pr.dz + g_set.vmOffZ);
         tune.scale *= pr.scale;
-        if(isWorldWarWeapon(wi)) {
+        if(classic) {
+            // Recompute after every framing scale. Actual rear notch and front
+            // post share the imported sight axis; RMB has no full-screen mask.
+            Vec3 sight=classic->ironRear;
+            if(optic&&optic->optic!=weaponStockOptic(wi))sight=classic->optic+Vec3(0,optic->optic==OPT_IRON?0:.044f,0);
+            tune.ads={-sight.x*tune.scale,-sight.y*tune.scale,-.36f-sight.z*tune.scale};
+        } else if(isWorldWarWeapon(wi)) {
             const auto sight=worldWarSight(wi);
             tune.ads.y=-sight.height*tune.scale;
             tune.ads.z=-sight.eyeRelief-sight.rearZ*tune.scale;
@@ -1064,12 +1191,12 @@ void Game::updateViewmodel(float dtIn) {
     spring(vm.swayRX, vm.swayRXv, 0.0f, 9.0f, dt);
 
     // ---- recoil springs
-    spring(vm.kickZ, vm.kickZv, 0.0f, wi == 0 ? 28.0f : 22.0f, dt);
-    spring(vm.kickRX, vm.kickRXv, 0.0f, wi == 0 ? 24.0f : 20.0f, dt);
+    spring(vm.kickZ, vm.kickZv, 0.0f, wi == 0 ? 28.0f : wi==9 ? 21.0f : 22.0f, dt);
+    spring(vm.kickRX, vm.kickRXv, 0.0f, wi == 0 ? 24.0f : wi==9 ? 19.0f : 20.0f, dt);
     spring(vm.kickRY, vm.kickRYv, 0.0f, 16.0f, dt);
     spring(vm.kickRZ, vm.kickRZv, 0.0f, 16.0f, dt);
     vm.kickZ = clampf(vm.kickZ, -0.02f, 0.07f);
-    vm.kickRX = clampf(vm.kickRX, -0.03f, 0.08f);
+    vm.kickRX = clampf(vm.kickRX, -0.03f, wi==9 ? .125f : .08f);
 
     // ---- landing impact: player.landDip jumps on touch-down
     if (player.landDip > vm.prevLandDip + 0.02f) vm.landYv -= player.landDip * 7.0f;
@@ -1153,7 +1280,13 @@ void Game::updateViewmodel(float dtIn) {
     rotX += vm.kickRX + player.recoilPitch * 0.10f * (1.0f - adsE);
     rotY += vm.kickRY; rotZ += vm.kickRZ;
 
-    if (wi == 1 || wi == 7 || wi == 9 || wi==W_KESTREL || wi==W_MARSHAL||isArsenalHandgun(wi)) {  // compact weapons: compressed ready position
+    if(classic) {
+        pos.x-=.025f*sp;pos.y-=.015f*sp;pos.z+=.055f*sp;
+        rotX-=.19f*sp;rotY+=.14f*sp;rotZ-=.28f*sp;
+    } else if(wi==9) { // weighted high ready, clear of the sight line
+        pos.x-=.025f*sp;pos.y-=.025f*sp;pos.z+=.055f*sp;
+        rotX-=.24f*sp;rotY+=.11f*sp;rotZ-=.22f*sp;
+    } else if (wi == 1 || wi == 7 || wi==W_KESTREL || wi==W_MARSHAL||isArsenalHandgun(wi)) {  // compact weapons: compressed ready position
         pos.y -= .020f * sp; pos.x -= .030f * sp; pos.z += .040f * sp;
         rotX -= .12f * sp; rotY += .08f * sp; rotZ -= .30f * sp;
     } else if (wi == 4) {  // keep the blade angled clear of the centre of the view
@@ -1198,8 +1331,9 @@ void Game::updateViewmodel(float dtIn) {
     float sw = w.switchTimer;
     if (sw > 0.0f) {
         float u = clampf((.42f-sw-(handling.holster?.12f:0.f))/(handling.holster?.30f:.42f),0,1);
-        float k = 1.0f - easeOutBack(u);
-        pos.y -= k * 0.42f; pos.x += k * 0.10f; rotX += k * 0.80f; rotZ += k * 0.35f; rotY -= k * 0.20f;
+        float k = 1.0f - (wi==9||classic?sm01(u):easeOutBack(u));
+        pos.y -= k * .42f; pos.x += k * (wi==9?.065f:.10f);
+        rotX += k * (wi==9?.65f:.80f); rotZ += k * (wi==9?.22f:.35f); rotY -= k * .20f;
     }
     {   // staging hooks: MW4_VMDBG=inspect:0..1 / throw:0..1 hold those states for screenshots
         static bool dbgInit = false;
@@ -1346,6 +1480,18 @@ void Game::updateViewmodel(float dtIn) {
             pos.x-=.04f*k;pos.y+=.035f*k;pos.z+=.025f*k;
             rotY+=k*(.18f+yaw[i]*turn);rotX+=k*(wi==W_COACH?.10f:.16f);
             rotZ+=k*(roll[i]+.12f*turn);
+        } else if(classic) {
+            const float flank=std::tanh(turn*1.8f);
+            pos.x-=.045f*k;pos.y+=.018f*k;pos.z+=.025f*k;
+            rotY+=k*(.14f+.65f*flank);rotX+=k*(.10f+.035f*std::fabs(flank));
+            rotZ+=k*(.21f+.17f*flank);
+        } else if(wi==9) {
+            // Broadside pauses expose both brushed flanks and the grip without
+            // spinning the pistol or breaking the two-hand grip.
+            float flank=std::tanh(turn*2.1f);
+            pos.x-=.055f*k;pos.y+=.032f*k;pos.z+=.015f*k;
+            rotY+=k*(.02f+.94f*flank);rotX+=k*(.12f+.06f*std::fabs(flank));
+            rotZ+=k*(.28f+.18f*flank);
         } else {
             pos.x -= 0.045f * k; pos.y += 0.025f * k; pos.z += 0.04f * k;
             rotY += k * (0.35f + 0.85f * turn);rotX += k * 0.18f;rotZ += k * (0.28f + 0.22f * turn);
@@ -1435,6 +1581,21 @@ void Game::updateViewmodel(float dtIn) {
             float sinceShot = 60.0f / def.rpm - w.cooldown;
             vm.slideBack = .066f * std::sin(PI * clampf(sinceShot / .045f, 0.0f, 1.0f));
         }
+    } else if(classic) {
+        if(trackOn)vm.slideBack=P.v[B0]*geo.slideTravel;
+        else if(w.cooldown>0) {
+            const float since=60.f/std::max(1.f,def.rpm*upgRpmMul(wi))-w.cooldown;
+            vm.slideBack=geo.slideTravel*classicAkBoltCycle(since);
+        } else if(handling.trackReturnAge>0)vm.slideBack=P.v[B0]*geo.slideTravel;
+    } else if(wi==9) {
+        if(trackOn)vm.slideBack=P.v[B0]*geo.slideTravel;
+        else if(w.mag==0)vm.slideBack=geo.slideTravel;
+        else if(w.cooldown>0) {
+            // A committed reload can be interrupted before the thumb release.
+            // An actual shot owns the action even while the hand eases home.
+            const float since=60.f/std::max(1.f,def.rpm*upgRpmMul(wi))-w.cooldown;
+            vm.slideBack=geo.slideTravel*sm01(since/.022f)*(1-sm01((since-.022f)/.078f));
+        } else if(handling.trackReturnAge>0)vm.slideBack=P.v[B0]*geo.slideTravel;
     } else if (geo.slideTravel > 0.0f) {
         if (trackOn) vm.slideBack = P.v[B0] * geo.slideTravel;
         else if (w.mag == 0) vm.slideBack = geo.slideTravel;
@@ -1652,6 +1813,14 @@ void Game::updateViewmodel(float dtIn) {
         } else if(w.rl.phase==RP_CHARGE&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_CHARGE))/std::max(.001f,w.rl.dur[RP_CHARGE]);
             left.glove=handlingRigidBlend(handlingMagazineHand(wi,vm.model*seat,tune.scale),left.glove,sm01(u/.34f));
+            if(classic) {
+                HandlingSocket hook={{1,0,0},{0,1,0},0,0,1,HP_BOLT};hook.radius=.012f;
+                const float contact=sm01((u-.34f)/.12f)*(1-sm01((u-.68f)/.12f));
+                Mat4 grip=vm.model*handlingActionTransform(wi,vm.slideBack,0,0,0)*handFrame(1,hook,geo.chargeP,tune.scale);
+                left.glove=handlingRigidBlend(left.glove,grip,contact);
+                left.pose=handLerp(left.pose,handPreset(HP_BOLT),contact);
+                if(contact>.999f)left.contact=WHC_ACTION;
+            }
         } else if(w.rl.phase==RP_RETURN&&w.rl.dur[RP_CHARGE]<=0&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_RETURN))/std::max(.001f,w.rl.dur[RP_RETURN]);
             Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);

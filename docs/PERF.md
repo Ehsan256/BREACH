@@ -522,8 +522,9 @@ is 6.00 MiB in Very Low versus 72.00 MiB in ordinary Low. The scanned-material
 resident payload counter returns to zero during the live Very Low transition.
 These counters describe texture payloads; they are not driver-resident VRAM.
 
-Fixed-step native views validate resource restoration and all 27 existing map
-spawns. Screenshot review caught and corrected an unstable sharpening weight
+Fixed-step native views validate resource restoration and map spawns 0–26.
+Pool Day (27) was outside the old capture tool's range; it remains to be checked
+in the main-integration checkpoint. Screenshot review caught and corrected an unstable sharpening weight
 when changing scale enabled the separate upscale pass. GPU benchmarks remain
 deferred at the user's request. No new FPS, GPU-time or low-end acceptance claim
 is made. [Evidence](images/graphics/display-very-low/README.md).

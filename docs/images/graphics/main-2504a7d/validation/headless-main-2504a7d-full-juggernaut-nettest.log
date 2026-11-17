@@ -1,0 +1,102 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 86.8 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 33 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 87.9 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 37 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 90.4 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25996)
+net: hosting on udp 25996 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25996)
+net: searching for host on udp 25996 (127.0.0.1)
+net: discovery ping from 127.0.0.1:63123
+net: host found, handshaking
+net: player 2 (RELAY_CLIENT) joined team 1 from port 63123
+net: joined as id 2 team 1
+[juggernautnet] PASS first challenger joins the real UDP lobby
+[juggernautnet] PASS real lobby configuration accepts and replicates the appended Relay mode
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautnet] PASS host starts Juggernaut Relay
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautnet] PASS client adopts mode epoch and initial live spawn
+[juggernautnet] PASS early same-life armored PH survives before its role snapshot arrives
+[juggernautnet] PASS same-life remote role assignment replicates uncapped armored vitals
+[juggernautnet] PASS two live ownership seconds award exactly two points on host and client
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25996)
+net: searching for host on udp 25996 (127.0.0.1)
+net: discovery ping from 127.0.0.1:63124
+net: host found, handshaking
+net: player 3 (RELAY_LATE) joined team 1 from port 63124
+net: joined as id 3 team 1
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautnet] PASS late third peer joins the active role and scoreboard without resetting time
+[juggernautnet] PASS late join starts as an ordinary armed challenger
+[juggernautnet] PASS fixture finds a clear lane inside the real arena
+[juggernautnet] PASS challenger friendly-fire filtering survives the real hit-report transport
+[juggernautnet] PASS host rifle hit damages remote Juggernaut and agrees across all three peers
+[juggernautnet] PASS remote WWII Evolution and other-operator signature hits pass weapon authority
+[juggernautnet] PASS authoritative frag blast replicates owner health beyond the 100HP boundary
+[juggernautnet] PASS live owner can spend its ordinary flash and smoke supplies
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+Player killed on wave 0, score 0
+[juggernautnet] PASS one lethal hit transfers role and exactly 25 score through UDP
+[juggernautnet] PASS living killer receives the role without a new life or equipment refill
+[juggernautnet] PASS replayed armored vitals and corpse hit cannot revive or duplicate kill score
+[juggernautnet] PASS dead client countdown advances but prevents spawn before two seconds
+[juggernautnet] PASS automatic respawn restores a challenger after two seconds
+[juggernautnet] PASS a new life refills the spent flash and smoke supplies
+[juggernautnet] PASS previously dead player can receive a later same-life role
+[juggernautnet] PASS retained disconnected body cannot continue holding the role
+[juggernautnet] PASS reconnected participant preserves life and score without stealing the current role
+net: player 2 (RELAY_CLIENT) left
+[juggernautnet] PASS owner disconnect reassigns a living participant without awarding a kill
+[juggernautnet] PASS timer expiry chooses the highest-point individual and replicates the result
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 33 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 87.8 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautnet] PASS rematch resets round scores and starts a fresh synchronized epoch
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 82.3 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[juggernautnet] PASS leaving Relay restores ordinary PvP health on host and client
+[juggernautnet] ---- 28 pass, 0 fail ----
+[mem] exit: working set 24 MB, peak working set 103 MB, commit 12 MB, peak commit 101 MB

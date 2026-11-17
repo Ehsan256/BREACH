@@ -1,0 +1,13 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_main_graphics_45",
+    "Destination":  "D:\\Game\\BREACH\\build",
+    "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A",
+    "ConfigBefore":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "ConfigAfter":  "1CA4AF0ADA8B9FCD2D7BE341C63C1046CB99ECFE96296520D12E3A74D2C3F3CC",
+    "VerifiedLocalAssetFiles":  1001,
+    "AssetSetSHA256":  "31CF17D6D894BC1AA369CDB1227B4E991A71811A6594BF7AE19F29FFD10D5DEA",
+    "RuntimePEReceipt":  "delivery.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  false,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

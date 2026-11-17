@@ -487,7 +487,7 @@ void Game::drawShadowCasters() {
     shadowShader.setMat4("uVP", shadowVP);
     airDrawShadows();
     gunshipDrawShadows();
-    structureDrawShadows();trainDrawShadows();
+    structureDrawShadows();riotCoverDrawShadows();trainDrawShadows();
     if(huntOn()){
         huntDrawFixtureShadows(shadowShader,mapIndex,huntWorld);
         for(const auto& h:hunt.players)if(huntPlayerDisguised(hunt,h.id)){
@@ -750,7 +750,7 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
 
 void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     if(evoReplayActive()){
-        if(!shadowPass){evoReplayDrawActors(false);structureDrawWorld();trainDrawWorld();palaceDrawWorld();}
+        if(!shadowPass){evoReplayDrawActors(false);structureDrawWorld();riotCoverDrawWorld();trainDrawWorld();palaceDrawWorld();}
         return;
     }
     if (shadowPass) return;
@@ -858,12 +858,13 @@ void Game::drawEnemies(const Mat4& vp, bool shadowPass) {
     sceneShader.set1i("uOperatorSurface", 0);
     sceneShader.set1f("uHeat",0.f);
     drawNetPlayers();
+    juggernautDrawWorld();rocketRiotDrawWorld();
     sceneShader.set1f("uHeat",0.f);
     pvpDrawDroneWorld();evoDecoyDrawWorld();evolutionChaosDrawWorld();
     airDrawWorld();
     gunshipDrawWorld();
     antiAirDrawWorld();
-    structureDrawWorld();trainDrawWorld();palaceDrawWorld();huntWorldDraw();
+    structureDrawWorld();riotCoverDrawWorld();trainDrawWorld();palaceDrawWorld();huntWorldDraw();
     if(huntOn()&&huntPlayerDisguised(hunt,pvpLocalId())){
         huntDrawProp(sceneShader,*hunt.find(pvpLocalId()),player.pos,hunt.clock);
         sceneShader.setMat4("uModel",Mat4());sceneShader.set1f("uSpecular",.02f);sceneShader.set1f("uRoughness",.88f);
@@ -997,6 +998,7 @@ void Game::drawHUD(const Mat4& vp) {
             if(huntOn()&&(huntPlayerDisguised(hunt,p.id)||!p.huntVisible||(!net.isHost()&&netSnapshotAge(p.huntSeen)>.6f)||!huntCanObserve(pvpLocalId(),p.id)))continue;
             const PvpPlayer* match=pvpOn()?pvpm.find(p.id):nullptr;
             bool mate=pvpHud?pvpHudFriendly(ffaHud,hudTeam,match?match->team:p.team):gameMode==MODE_EXTRACTION||p.team==net.myTeam();
+            if(juggernautOn()&&match)if(const auto* local=pvpm.find(pvpLocalId()))mate=pvpm.sameSide(*local,*match);
             if(!pvpWorldMarkerVisible(pvpHud,mate,p.alive&&(!match||match->alive),!pvpOn()||(match&&match->present)))continue;
             float sx = 0, sy = 0;
             bool vis = false;
@@ -1066,7 +1068,7 @@ void Game::drawHUD(const Mat4& vp) {
     if (!lens) {
         const HudRect& V = HL[HE_VITALS];
         hud.rect(V.x, V.y, V.w, V.h, C_PANEL);
-        float hr = clampf(player.health / (huntOn()?huntMaxHealth(pvpLocalId()):100.0f), 0.0f, 1.0f);
+        float hr = clampf(player.health / (pvpOn()?pvpMaxHealth(pvpLocalId()):100.0f), 0.0f, 1.0f);
         Vec4 hc = hr > 0.6f ? Vec4(0.42f, 0.86f, 0.52f, 1) : (hr > 0.3f ? Vec4(0.95f, 0.72f, 0.20f, 1) : Vec4(0.95f, 0.22f, 0.16f, 1));
         T(fontSmall, V.x + 8 * ui, V.y + 1 * ui, 0.36f, C_DIM, "HEALTH");
         T(fontBig, V.x + 8 * ui, V.y + 10 * ui, 0.46f, hr > 0.3f ? C_WHITE : C_RED, num((int)std::ceil(player.health)));
@@ -1077,7 +1079,7 @@ void Game::drawHUD(const Mat4& vp) {
         hud.rect(bx, V.y + 10 * ui, bw * hr, 16 * ui, hc);
         for (int i = 1; i < 8; i++) hud.rect(bx + bw * (i / 8.0f), V.y + 10 * ui, 1.5f, 16 * ui, Vec4(0, 0, 0, 0.45f));
         if (player.armor > 0.5f) {
-            float ar = clampf(player.armor / (huntOn()?std::max(1.f,huntMaxArmor(pvpLocalId())):ARMOR_MAX), 0.0f, 1.0f);
+            float ar = clampf(player.armor / (pvpOn()?std::max(1.f,pvpMaxArmor(pvpLocalId())):ARMOR_MAX), 0.0f, 1.0f);
             hud.rect(bx - 2 * ui, V.y + 31 * ui, bw + 4 * ui, 14 * ui, Vec4(0, 0, 0, 0.55f));
             hud.rect(bx, V.y + 33 * ui, bw * ar, 10 * ui, Vec4(0.38f, 0.66f, 1.0f, 0.95f));
             for (int i = 1; i < 8; i++) hud.rect(bx + bw * (i / 8.0f), V.y + 33 * ui, 1.5f, 10 * ui, Vec4(0, 0, 0, 0.45f));
@@ -1106,7 +1108,9 @@ void Game::drawHUD(const Mat4& vp) {
                 hud.centered(fontSmall,x+cell*.5f,SL.y+5*ui,sc,selected?C_WHITE:C_DIM,label);
             }
         } else if(pvpEvolutionOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"EVOLUTION / ASSIGNED WEAPON");
-        for (int row=0;!huntOn()&&!pvpEvolutionOn()&&row<weaponRows();row++) {
+        if(juggernautOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"X / ALL "+num(WEAPON_COUNT)+" WEAPONS  -  SCROLL TO SELECT");
+        if(rocketRiotOn())T(fontSmall,SL.x+8*ui,SL.y+6*ui,.35f,C_DIM,"M320 ONLY / UNLIMITED RESERVE");
+        for (int row=0;!huntOn()&&!pvpEvolutionOn()&&!juggernautOn()&&!rocketRiotOn()&&row<weaponRows();row++) {
             int i=weaponSlot(row);
             float x = SL.x + row * cw;
             bool cur = i == curWeapon;
@@ -1135,7 +1139,7 @@ void Game::drawHUD(const Mat4& vp) {
             std::string power=katanaDashCooldown>0?"POWER IN "+num((int)std::ceil(katanaDashCooldown))+"S":player.stamina<.2f?"POWER NEEDS 20% STAMINA":keyName(g_set.key[ACT_AIM])+" POWER DASH / 20% STAMINA";
             TR_(fontSmall, ar, A.y + 88 * ui, 0.32f, C_DIM, power);
         } else {
-            const bool infiniteReserve=pvpEvolutionOn()&&def.kind==2;
+            const bool infiniteReserve=(pvpEvolutionOn()||rocketRiotOn())&&def.kind==2;
             std::string mags = num(w.mag), rest = " / " + (infiniteReserve?std::string("INF"):num(w.reserve));
             float ms = 0.78f * ui, rs = 0.72f * ui;
             float mw = fontBig.measure(mags, ms), rw = fontSmall.measure(rest, rs);
@@ -1294,6 +1298,7 @@ void Game::drawHUD(const Mat4& vp) {
                                 keyName(g_set.key[ACT_RELOAD]) + " RELOAD   " + keyName(g_set.key[ACT_GRENADE]) + " GRENADE   " + keyName(g_set.key[ACT_GRENADE_TYPE]) +
                                 " GRENADE TYPE   " + keyName(g_set.key[ACT_KNIFE]) + " KNIFE   " + keyName(g_set.key[ACT_THROWKNIFE]) + " THROW KNIFE   " + keyName(g_set.key[ACT_WEAPON_MENU]) + " WEAPONS   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 if(knifeModeOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_CROUCH])+" CROUCH   HOLD "+keyName(g_set.key[ACT_THROWKNIFE])+" AIM / RELEASE TO THROW   WALK OVER BLADES TO RECOVER THEM   TAB SCORES   F1 HIDE";
+                if(rocketRiotOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   AIM DOWN / FIRE TO BLAST JUMP   HOLD THE ZONE TO SCORE   TAB SCORES   F1 HIDE";
                 if(pvpEvolutionOn())t="WASD MOVE   "+keyName(g_set.key[ACT_SPRINT])+" SPRINT   RMB AIM / KATANA DASH   "+keyName(g_set.key[ACT_RELOAD])+" RELOAD   "+keyName(g_set.key[ACT_GRENADE])+" GADGET   "+keyName(g_set.key[ACT_GRENADE_TYPE])+" DRONE / DECOY   "+keyName(g_set.key[ACT_KNIFE])+" FINAL KATANA   "+keyName(g_set.key[ACT_THERMAL])+" THERMAL   TAB SCORES   F1 HIDE";
                 float sc = hudFit(0.42f * ui, fontSmall.measure(t, 0.42f * ui), HP.w - 16 * ui);
                 hud.rect(HP.cx() - fontSmall.measure(t, sc) * 0.5f - 8 * ui, HP.y, fontSmall.measure(t, sc) + 16 * ui, HP.h, Vec4(0.02f, 0.03f, 0.03f, 0.55f));
@@ -1331,7 +1336,7 @@ void Game::drawHUD(const Mat4& vp) {
 
     if (state == ST_DEAD) gadgetPickDraw(W, H);
     airDrawHud(vp);
-    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();
+    palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();juggernautHud();rocketRiotHud();
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)
     thermalHint();
     if (keys[VK_TAB] || (hfx.dbg & 2)) drawScoreboard();       // hold Tab: live scoreboard in every mode
@@ -1519,6 +1524,25 @@ void Game::drawMinimap() {
         }}
     }
     squadMinimap(mx,my,ms,mapSpan,originX,originZ,padX,padZ);
+    if(rocketRiotOn()&&pvpm.rules&&!pvpm.over&&pvpm.riotZone>=0&&pvpm.riotZone<(int)pvpm.rules->points.size()) {
+        const auto& zone=pvpm.rules->points[pvpm.riotZone];
+        const Vec4 ink=pvpm.riotContested?Vec4(1,.30f,.16f,1):Vec4(.24f,.95f,.9f,1);
+        for(int i=0;i<24;i++) {
+            const float a=2*PI*i/24,b=2*PI*(i+1)/24;
+            Vec2 p=M(zone.pos.x+std::cos(a)*zone.radius,zone.pos.z+std::sin(a)*zone.radius);
+            Vec2 q=M(zone.pos.x+std::cos(b)*zone.radius,zone.pos.z+std::sin(b)*zone.radius);
+            if(inside(p)&&inside(q))hud.line(p.x,p.y,q.x,q.y,1.7f*ui,ink);
+        }
+        Vec2 p=M(zone.pos.x,zone.pos.z);p.x=clampf(p.x,mx+9*ui,mx+ms-9*ui);p.y=clampf(p.y,my+9*ui,my+ms-9*ui);
+        hud.centered(fontSmall,p.x,p.y-5*ui,.35f*ui,ink,std::string(1,zone.name));
+    }
+    if(juggernautOn())if(const auto* owner=pvpm.find(pvpm.juggernautId))if(owner->alive&&owner->id!=pvpLocalId()) {
+        Vec3 at=owner->pos;if(const auto* peer=net.findById(owner->id))if(peer->motion.accepted>0)at={peer->rx,peer->ry,peer->rz};
+        Vec2 mark=M(at.x,at.z);mark.x=clampf(mark.x,mx+8*ui,mx+ms-8*ui);mark.y=clampf(mark.y,my+8*ui,my+ms-8*ui);
+        const float radius=(6+std::sin(gameTime*5))*ui;const Vec4 gold(1,.66f,.18f,1);
+        hud.rect(mark.x-4*ui,mark.y-4*ui,8*ui,8*ui,gold);
+        for(int i=0;i<4;++i){float a=PI*.5f*i,b=a+PI*.5f;hud.line(mark.x+std::cos(a)*radius,mark.y+std::sin(a)*radius,mark.x+std::cos(b)*radius,mark.y+std::sin(b)*radius,1.6f*ui,gold);}
+    }
     if (!local) modesMinimap(mx, my, ms, mapSpan, padX, padZ);
     if(pvp) {
         localArrow();

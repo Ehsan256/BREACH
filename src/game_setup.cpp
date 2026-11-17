@@ -16,6 +16,8 @@
 #include "level_kit.h"
 #include "gfx_perf.h"
 #include "game_shaders.h"
+#include "classic_ak.h"
+#include "level_rocket_riot.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -26,6 +28,7 @@
 #include <string>
 
 Game* Game::s_self = nullptr;
+int runClassicAkAssetTests();
 
 void logLine(const char* fmt, ...) {
     char buf[2048];
@@ -583,6 +586,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     difficulty = (Difficulty)clampInt(numArg("--diff ", 1), 0, DIFF_COUNT - 1);
     pvpSel=clampInt(numArg("--pvp-mode ",PVP_TDM),0,PVP_COUNT-1);
     if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_CASTEL)mapIndex=woodenPalaceMapId();
+    if(gameMode==MODE_DEATHMATCH&&pvpSel==PVP_ROCKET_RIOT)mapIndex=rocketRiotMapId();
     if(cmdline&&strstr(cmdline,"--team blue"))net.setPreferredTeam(0);
     if(cmdline&&strstr(cmdline,"--team red"))net.setPreferredTeam(1);
     startWeapon = numArg("--weapon ", g_set.primary);     // ARSENAL choice (breach.cfg) unless --weapon N overrides it for this run
@@ -860,6 +864,7 @@ void Game::shutdown() {
     audio.shutdown();
     sceneSelect(2);releasePhysicalSceneShaders();
     vegetationRelease();terrainRelease();waterSurfaceRelease();releaseShadowDepthBatches();cascadedShadowRelease();frameConstantsRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
+    classicAkDestroyTexture();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
     for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
@@ -902,6 +907,10 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
     if(cmdline&&strstr(cmdline,"--graphicstest")){extern int runGraphicsTests();return runGraphicsTests()?1:0;}
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
+    if(cmdline && strstr(cmdline,"--deagle-nettest"))return runDeagleNetTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--classic-ak-assets-test"))return runClassicAkAssetTests()?1:0;
+    if(cmdline && strstr(cmdline,"--classic-ak-test"))return runClassicAkTests(*this)?1:0;
+    if(cmdline && strstr(cmdline,"--deagle-test"))return runDeagleTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--sentry-test")){extern int runSentryTests(Game&);return runSentryTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--coop-tactics-test")){extern int runCoopTacticsTests(Game&);return runCoopTacticsTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--run-progress-test")){extern int runProgressTests(Game&);return runProgressTests(*this)?1:0;}
@@ -942,6 +951,13 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-nettest"))return runRocketRiotNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-arena-test"))return runRocketRiotArenaTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-game-test"))return runRocketRiotGameTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-test"))return runRocketRiotTests()?1:0;
+    if(cmdline&&strstr(cmdline,"--juggernaut-nettest"))return runJuggernautNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--juggernaut-game-test"))return runJuggernautGameTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--juggernaut-test"))return runJuggernautTests()?1:0;
     if(cmdline&&strstr(cmdline,"--hunt-nettest"))return runHuntNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--hunt-world-test"))return runHuntWorldTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--hunt-test"))return (runHuntTests(*this)+runHuntGameTests(*this))?1:0;

@@ -68,6 +68,7 @@ void Game::buildLevel() {
         DepthMeshCapture captureWorldPositions;
         md.build(*this);
         structureBuild();
+        riotCoverBuild();
     }
     vegetationPrepare(gfxQuality);
     terrainBakeContactAO(gfxQuality,colliders);

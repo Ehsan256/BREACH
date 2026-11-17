@@ -37,7 +37,7 @@ Visual review:
 | `fixed-verylow` | Fort/oasis retain the same basic materials and exact pre-fix pixels. |
 | `menu`, `final-menu-windowed`, `final-menu-fullscreen` | Final help explains display keys; labels and Very Low preset are legible. Earlier menu copy is historical. |
 | `saved-modes` | Ordinary saved startup produces 1600×900 Windowed and 1920×1080 Fullscreen. Original private config bytes are restored. |
-| `maps` / `sheets-maps` | All 27 default spawn views load at Very Low. Coarse cover/materials are intentional. Several default poses face nearby walls; this is functional coverage, not full-map art acceptance. |
+| `maps` / `sheets-maps` | The 27 default spawn views for IDs 0–26 load at Very Low. Pool Day (27) was omitted by the old capture-tool range; its coverage follows in the main-integration checkpoint. Coarse cover/materials are intentional. Several default poses face nearby walls; this is functional coverage, not full-map art acceptance. |
 | `weapons`, `launcher`, `preview` | Representative rifle, shotgun, precision, LMG, pistol, rotary, launcher and energy poses retain geometry/held reload parts. Asterion Armory preview is intact with basic finishes. |
 
 The native fixture checks collider signature, health, current weapon, grenades

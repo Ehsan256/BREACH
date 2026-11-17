@@ -1,0 +1,134 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 31.7 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 30.9 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 30.9 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: hosting on udp 25983 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery ping from 127.0.0.1:58009
+net: discovery ping from 127.0.0.1:58010
+net: host found, handshaking
+net: host found, handshaking
+net: player 2 (AIR_CALLER) joined team 1 from port 58009
+net: player 3 (AIR_ALLY) joined team 1 from port 58010
+net: joined as id 2 team 1
+net: joined as id 3 team 1
+[airnet] PASS three real UDP participants join
+pvp: WORLD WAR 2 on SAINT-MARTIN 1944 (limit 75, time 600s)
+pvp: no safe spawn for BLUE (tier 3, 2 enemies) -> candidate #0
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+pvp: WORLD WAR 2 on SAINT-MARTIN 1944 (limit 75, time 600s)
+pvp: WORLD WAR 2 on SAINT-MARTIN 1944 (limit 75, time 600s)
+[airnet] PASS all factions receive one charge on their initial life
+[airnet] PASS client request creates exactly one host marker
+[airnet] PASS host rejects a second client request in the same life
+[airnet] PASS detonation replicates the same strike to all peers
+[airnet] PASS host refresh restores marker attribution and faction
+[airnet] PASS all peers remain unharmed during the synchronized warning
+[airnet] PASS authoritative strike removes exactly 95 host health and replicates it
+[airnet] PASS caller's ally and caller outside the area are protected
+[airnet] PASS barrage and repeated network snapshots do not duplicate damage
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+Player killed on wave 0, score 0
+[airnet] FAIL respawn refills one marker with a new authoritative life
+[airnet] PASS stale-life reservation is rejected
+[airnet] PASS raw client damage cannot impersonate air support
+pvp: EVOLUTION on SAINT-MARTIN 1944 (limit 20, time 0s)
+pvp: no safe spawn for FFA (tier 3, 2 enemies) -> candidate #0
+pvp: no safe spawn for FFA (tier 3, 2 enemies) -> candidate #7
+pvp: no safe spawn for FFA (tier 3, 2 enemies) -> candidate #5
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 31.9 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+pvp: EVOLUTION on SAINT-MARTIN 1944 (limit 20, time 0s)
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 29.7 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+pvp: EVOLUTION on SAINT-MARTIN 1944 (limit 20, time 0s)
+[airnet] PASS switch to Gun Game clears markers everywhere
+[airnet] PASS Gun Game cannot launch an air marker
+pvp: TEAM DEATHMATCH on SAINT-MARTIN 1944 (limit 75, time 600s)
+pvp: no safe spawn for BLUE (tier 3, 2 enemies) -> candidate #0
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 15 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 33.7 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+pvp: TEAM DEATHMATCH on SAINT-MARTIN 1944 (limit 75, time 600s)
+chunks: material triangles=65222 extent=87.2x87.2
+bake: ao 14 ms (verts 76616 -> 195054), chunks 6 in 0 ms
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 180x180 cells (0.50m), 6918 ground-blocked, 28139 nodes (2668 above 1m, 102 reachable from spawn), 158 colliders
+[load] map=24 (SAINT-MARTIN 1944) buildLevel 29.8 ms | colliders 158, ramps 0, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -43..43 x -43..43
+pvp: TEAM DEATHMATCH on SAINT-MARTIN 1944 (limit 75, time 600s)
+[airnet] PASS modern rematch restores one air-support charge
+[airnet] PASS host can launch a modern strike
+[airnet] PASS remote client receives the same 95-health hit through PH
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: player 3 (AIR_ALLY) left
+net: discovery ping from 127.0.0.1:63461
+net: host found, handshaking
+net: player 4 (LATE_OBSERVER) joined team 1 from port 63461
+pvp: no safe spawn for RED (tier 3, 1 enemies) -> fallback #0
+net: joined as id 4 team 1
+pvp: TEAM DEATHMATCH on SAINT-MARTIN 1944 (limit 75, time 600s)
+[airnet] PASS late join reconstructs active barrage without replaying damage
+[airnet] PASS late stale snapshot cannot resurrect expired strike
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: hosting on udp 25983 (coop=1)
+[airnet] PASS co-op host binds
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery ping from 127.0.0.1:63462
+net: discovery ping from 127.0.0.1:63463
+net: host found, handshaking
+net: host found, handshaking
+net: player 2 (COOP_CALLER) joined team 1 from port 63462
+net: player 3 (COOP_ALLY) joined team 1 from port 63463
+net: joined as id 2 team 1
+net: joined as id 3 team 1
+[airnet] PASS co-op accepts and synchronizes the client marker
+[airnet] co-op AI dead=1 replicated=1 seen=2 credit=2 localCredit=2
+[airnet] PASS co-op AI deaths replicate from host
+[airnet] PASS duplicate confirmed AI kills never grant extra credit
+[airnet] PASS co-op humans inside support zone retain friendly-fire protection
+[airnet] ---- 24 pass, 1 fail ----
+[mem] exit: working set 24 MB, peak working set 63 MB, commit 11 MB, peak commit 59 MB

@@ -67,7 +67,7 @@ struct EvolutionDecoyAccess {
         publish(g,d,true);
     }
     static bool shot(Game& g,int id,int life,int weapon,int request,int pellet,Vec3 ro,Vec3 rd,float distance) {
-        if(!g.pvpEvolutionOn()||g.pvpm.over||!authority(g.net)||request<1||request>10000000||
+        if(!(g.pvpEvolutionOn()||g.juggernautOn())||g.pvpm.over||!authority(g.net)||request<1||request>10000000||
            weapon<0||weapon>=WEAPON_COUNT||!finite(ro)||!finite(rd)||!std::isfinite(distance)||distance<=0||distance>2000)return false;
         auto* p=g.pvpm.find(id);auto it=g.evoDecoy.owners.find(id);
         if(!p||!p->present||!p->alive||p->health<=0||p->life!=life||it==g.evoDecoy.owners.end()||it->second.life!=life)return false;
@@ -77,7 +77,7 @@ struct EvolutionDecoyAccess {
         // cosmetic input is dequeued; retain that just-fired ladder weapon.
         const bool justPromoted=p->evolutionStage>0&&p->evolution.event>0&&g.pvpm.t>=p->evolution.eventAt&&
             g.pvpm.t-p->evolution.eventAt<.45f&&weapon==g.pvpm.evolutionWeapon(p->evolutionStage-1);
-        if(def.kind||(weapon!=g.pvpm.evolutionWeapon(p->evolutionStage)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets)))return false;
+        if(def.kind||(g.pvpEvolutionOn()&&weapon!=g.pvpm.evolutionWeapon(p->evolutionStage)&&!justPromoted)||pellet<0||pellet>=std::max(1,std::min(32,def.pellets)))return false;
         if(length2(ro-(p->pos+Vec3(0,1.5f,0)))>2.8f*2.8f||std::fabs(length2(rd)-1.f)>.03f||
            !g.lineOfSight(p->pos+Vec3(0,1.5f,0),ro))return false;
         if(id!=g.pvpLocalId())if(const auto* peer=g.net.findById(id)) {
@@ -97,6 +97,7 @@ struct EvolutionDecoyAccess {
         EvoDecoyOwner* found=nullptr;float nearest=maxT;
         for(auto& pair:g.evoDecoy.owners) {
             auto& d=pair.second;float hit=0;if(d.owner==id||g.pvpm.t<d.started+.12f||g.pvpm.t>=d.until)continue;
+            if(g.juggernautOn())if(const auto* owner=g.pvpm.find(d.owner))if(g.pvpm.sameSide(*p,*owner))continue;
             if(evoDecoyRay(d,ro,rd,maxT,hit,id==g.pvpLocalId()?0:.20f)&&hit<=nearest){nearest=hit;found=&d;}
         }
         if(!found)return false;
@@ -109,13 +110,13 @@ struct EvolutionDecoyAccess {
 
 void Game::evoDecoyReset() {evoDecoy=EvoDecoyState();}
 int Game::evoDecoyCharges() const {
-    if(!pvpEvolutionOn()||pvpm.over)return 0;
+    if(!(pvpEvolutionOn()||juggernautOn())||pvpm.over)return 0;
     const auto* p=pvpm.find(pvpLocalId());const auto it=evoDecoy.owners.find(pvpLocalId());
     if(!p||!p->alive||p->life!=pvpAppliedLife||it==evoDecoy.owners.end()||it->second.life!=p->life)return 0;
     return evoDecoy.pending&&evoDecoy.pendingLife==p->life?0:it->second.charges;
 }
 bool Game::evoDecoyActivate(int id,int life,int request) {
-    if(!pvpEvolutionOn()||pvpm.over||!authority(net)||request<1||request>10000000)return false;
+    if(!(pvpEvolutionOn()||juggernautOn())||pvpm.over||!authority(net)||request<1||request>10000000)return false;
     EvolutionDecoyAccess::sync(*this);
     auto* p=pvpm.find(id);auto it=evoDecoy.owners.find(id);
     if(!p||!p->present||!p->alive||p->health<=0||p->life!=life||it==evoDecoy.owners.end()||it->second.life!=life)return false;
@@ -139,12 +140,12 @@ bool Game::evoDecoyActivate(int id,int life,int request) {
     d.charges=0;d.serial=++evoDecoy.sequence;d.active=true;d.brokenBy=0;d.ended=0;
     d.started=pvpm.t;d.until=pvpm.t+EVO_DECOY_SECONDS;d.nextStep=pvpm.t+.45f;
     d.origin=d.pos=d.previous=d.visualPos=at;d.yaw=yaw;d.visualInit=true;
-    d.skin=clampInt(id==pvpLocalId()?g_set.skin:skin,0,3);d.weapon=pvpm.evolutionWeapon(p->evolutionStage);
+    d.skin=clampInt(id==pvpLocalId()?g_set.skin:skin,0,3);d.weapon=juggernautOn()?(id==pvpLocalId()?curWeapon:net.findById(id)?net.findById(id)->weapon:0):pvpm.evolutionWeapon(p->evolutionStage);
     d.actor.reset();EvolutionDecoyAccess::publish(*this,d,true);return true;
 }
 void Game::evoDecoyRelease() {
     cooking=false;cookT=0;
-    if(!pvpEvolutionOn()||state!=ST_PLAY||evoDecoyCharges()<1||evoDecoy.pending||evoDecoy.launchT>0)return;
+    if(!(pvpEvolutionOn()||juggernautOn())||state!=ST_PLAY||evoDecoyCharges()<1||evoDecoy.pending||evoDecoy.launchT>0)return;
     cancelReload();aiming=adsLatch=false;adsT=scopeFade=0;throwTimer=.58f;evoDecoy.launchT=.58f;
     const int request=++evoDecoy.request;
     if(net.active()&&!net.isHost()) {
@@ -155,7 +156,7 @@ void Game::evoDecoyRelease() {
     }
 }
 bool Game::evoDecoyRead(const char* line) {
-    if(!pvpEvolutionOn()||!line)return false;
+    if(!(pvpEvolutionOn()||juggernautOn())||!line)return false;
     int epoch=0;EvoDecoyOwner incoming;if(!evoDecoyDecode(line,epoch,incoming)||epoch!=pvpm.epoch)return false;
     if(evoDecoy.epoch!=epoch){evoDecoy=EvoDecoyState();evoDecoy.epoch=epoch;}
     const auto* p=pvpm.find(incoming.owner);
@@ -184,7 +185,7 @@ bool Game::evoDecoyRead(const char* line) {
     return true;
 }
 void Game::evoDecoyShot(const Vec3& ro,const Vec3& rd,float distance,int weapon,int request,int pellet) {
-    if(!pvpEvolutionOn()||pvpm.over)return;
+    if(!(pvpEvolutionOn()||juggernautOn())||pvpm.over)return;
     bool candidate=false;for(const auto& pair:evoDecoy.owners) {
         float hit=0;if(pair.first!=pvpLocalId()&&evoDecoyRay(pair.second,ro,rd,distance,hit)){candidate=true;break;}
     }
@@ -198,7 +199,7 @@ void Game::evoDecoyShot(const Vec3& ro,const Vec3& rd,float distance,int weapon,
     }
 }
 void Game::evoDecoyUpdate(float dt) {
-    if(!pvpEvolutionOn()){if(evoDecoy.epoch)evoDecoyReset();return;}
+    if(!(pvpEvolutionOn()||juggernautOn())){if(evoDecoy.epoch)evoDecoyReset();return;}
     EvolutionDecoyAccess::sync(*this);const bool auth=authority(net);
     const auto* me=pvpm.find(pvpLocalId());
     if(me&&me->life==pvpAppliedLife&&evoDecoy.localLife!=me->life) {
@@ -289,7 +290,7 @@ void Game::evoDecoyUpdate(float dt) {
 }
 
 bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
-    if(!pvpEvolutionOn()||pvpm.over||!authority(net)||!e.alive||std::fabs(e.vel.y)>.001f)return false;
+    if(!(pvpEvolutionOn()||juggernautOn())||pvpm.over||!authority(net)||!e.alive||std::fabs(e.vel.y)>.001f)return false;
     if(e.pos.y-groundHeightAt(e.pos.x,e.pos.z,.34f,e.pos.y,0)>.08f)return false;
     auto* bot=pvpm.find(e.pvpBotId);if(!bot||!bot->alive)return false;
     const auto& def=WEAPONS[e.operatorWeapon];if(def.kind)return false;
@@ -306,6 +307,7 @@ bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
     for(auto& pair:evoDecoy.owners) {
         auto& d=pair.second;const float distance=length(d.pos-e.pos);
         if(d.owner==bot->id||!d.active||pvpm.t<d.started+.25f||pvpm.t>=d.until||distance>=nearest)continue;
+        if(juggernautOn())if(const auto* owner=pvpm.find(d.owner))if(pvpm.sameSide(*bot,*owner))continue;
         if(lineOfSight(eye,d.pos+Vec3(0,1.35f,0))){target=&d;nearest=distance;}
     }
     if(!target)return false;

@@ -1,0 +1,5 @@
+﻿{
+    "Backup":  "C:\\Users\\CNE\\.cache\\BREACH-review-runtimes\\delivery-backup-20261117-1329",
+    "OriginalEngineSHA256":  "55D2CD5AFD1D274FB3EDED71400707F6DCFBE6F1148F521E6E1473CD233B7421",
+    "Policy":  "Non-destructive backup of previous local playable binaries, assets and configuration before delivery"
+}

@@ -1,0 +1,68 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+[deaglenet] PASS built-in PvP arena available
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 27 ms (verts 172236 -> 319716), chunks 94 in 34 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 94.7 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 85.9 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: hosting on udp 25983 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery ping from 127.0.0.1:57703
+net: host found, handshaking
+net: player 2 (EAGLE_CLIENT) joined team 1 from port 57703
+net: joined as id 2 team 1
+[deaglenet] PASS client completes actual LAN handshake
+[deaglenet] PASS host and client are opposing teams
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[deaglenet] PASS host starts actual team deathmatch
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[deaglenet] PASS both peers enter live match and initial spawn protection expires
+[deaglenet] PASS real map supplies unobstructed torso/head lanes in both directions
+[deaglenet] lane -34.000 0.000 -24.000
+[deaglenet] PASS stock Eagle and zero armor are present on both authoritative peers
+[deaglenet] PASS host torso hitscan consumes one round and removes exactly75HP over UDP
+[deaglenet] feedback flash=0.650 damageTaken=75.000 directions=1 hmT=0.240 head=0 kill=0 hits=1 legacy=0.000
+[deaglenet] PASS authoritative torso damage produces remote hurt feedback
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+Player killed on wave 0, score 0
+[deaglenet] repeated-click interval 0.33749
+[deaglenet] PASS real input cannot fire the second Eagle round before180RPM
+[deaglenet] PASS second torso hit kills client once with matching authoritative credit
+[deaglenet] PASS client waits then respawns through one Space request and new life grant
+[deaglenet] PASS client torso hitscan is host-resolved to25HP on both peers
+Player killed on wave 0, score 0
+[deaglenet] PASS client head hitscan kills host with one authoritative headshot credit
+[deaglenet] PASS host also returns through normal delayed respawn
+[deaglenet] PASS last actual round relays idle empty flag and visible remote slide lock
+[deaglenet] PASS recorded local replay also retains idle empty slide
+[deaglenet] PASS real empty reload relays magazine phases and timed slide release
+[deaglenet] PASS reload commits one seven-round magazine without inventing ammunition
+[deaglenet] PASS completed reload clears both remote reload and empty-slide flags
+[deaglenet] 20 pass, 0 fail
+[mem] exit: working set 24 MB, peak working set 79 MB, commit 12 MB, peak commit 82 MB

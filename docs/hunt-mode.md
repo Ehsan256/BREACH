@@ -34,7 +34,7 @@ The mode uses Hunt scenarios in Foundry Crossing, Saint-Martin, Breach Tower, an
 
 ## Hosting and balance
 
-All peers should use the same current game build (network protocol 41). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt. The host also chooses disguises, accepts object-rotation requests and captures fixed scan areas. Obsolete hunter ability requests are rejected. The Hunt snapshot is versioned with the network protocol; all peers need the updated build.
+All peers should use the same current game build (network protocol 45). Host settings are loaded from `assets/hunt/rules.cfg`, validated, and synchronized with participants. The host owns damage, ammunition, reload completion, roles, revives, equipment charges, objectives, and the result. Clients send input requests; ordinary client-reported damage is disabled for Hunt. The host also chooses disguises, accepts object-rotation requests and captures fixed scan areas. Obsolete hunter ability requests are rejected. The Hunt snapshot is versioned with the network protocol; all peers need the updated build.
 
 Opponent poses are sent only when visible. Hunter scan contacts use fixed approximate areas for six seconds. Hunter trap updates are limited by line of sight. Dead players have a restricted teammate view, and the built-in voice relay blocks dead-to-living communication. The listen host necessarily owns the complete simulation; these restrictions cannot control external voice applications or a modified host.
 

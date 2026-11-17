@@ -1,0 +1,52 @@
+﻿[
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-idle.log",
+        "Seconds":  7.16,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-idle.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 8 --quality 1 --scale 1 --frames 90 --shot classic-ak-idle.bmp --mute",
+        "Name":  "idle",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_CLASSIC_AK_PROBE=idle",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-ads.log",
+        "Seconds":  7.23,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-ads.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 8 --quality 1 --scale 1 --frames 90 --shot classic-ak-ads.bmp --mute",
+        "Name":  "ads",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_CLASSIC_AK_PROBE=ads",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-reload-charge.log",
+        "Seconds":  7.02,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-reload-charge.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 8 --quality 1 --scale 1 --frames 90 --shot classic-ak-reload-charge.bmp --mute",
+        "Name":  "reload-charge",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_RELOADT=0.78;MW4_CLASSIC_AK_PROBE=reload-charge",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-fallback.log",
+        "Seconds":  7.31,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-fallback.bmp",
+        "Arguments":  "--demo --static --mode 2 --map 0 --noai --weapon 8 --quality 1 --scale 1 --frames 90 --shot classic-ak-fallback.bmp --mute",
+        "Name":  "fallback",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_CLASSIC_AK_DISABLE=1;MW4_CLASSIC_AK_PROBE=fallback",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    },
+    {
+        "Log":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-remote.log",
+        "Seconds":  8.44,
+        "Screenshot":  "D:\\Game\\BREACH\\build_main_graphics_45\\classic-ak-remote.bmp",
+        "Arguments":  "--demo --mode 1 --map 20 --noai --weapon 8 --quality 1 --scale 1 --frames 180 --shot classic-ak-remote.bmp --mute",
+        "Name":  "remote",
+        "ExitCode":  0,
+        "Environment":  "MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_PVP_PROBE=weapon;MW4_REMOTE_WEAPON=8;MW4_REMOTE_STOCK=1",
+        "EngineSHA256":  "CDA082C9A1BFB8106AD92AC4BC1CE6ED7675D9B58FB8BAE5C88C82B9E110C69A"
+    }
+]

@@ -1,0 +1,268 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+[evolutionnet] PASS real authored arena is registered
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 89.7 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 25 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 82.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 31 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 82.5 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25975)
+net: hosting on udp 25975 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25975)
+net: searching for host on udp 25975 (127.0.0.1)
+net: discovery ping from 127.0.0.1:55495
+net: host found, handshaking
+net: player 2 (EVOLUTION_CHALL) joined team 0 from port 55495
+net: joined as id 2 team 0
+[evolutionnet] PASS actual LAN handshake joins the requested same-color team
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutionnet] PASS host begins Evolution
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutionnet] PASS client adopts host mode and starting weapon without local match authority
+[evolutionnet] PASS fixture finds an unobstructed actual-map shooting lane
+[evolutionnet] PASS real UDP adopts the exact shared randomized weapon order
+[evolutionnet] PASS stage 1 equips M4A1 CARBINE on the remote player
+Player killed on wave 0, score 0
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[evolutionnet] stage=0 weapon=0 attacks=2 hostscore=1 clientscore=1 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: M4A1 CARBINE
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 2 equips M134 MINIGUN on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=1 weapon=2 attacks=6 hostscore=2 clientscore=2 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: M134 MINIGUN
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 3 equips TRIDENT 5.56 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=2 weapon=22 attacks=1 hostscore=3 clientscore=3 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: TRIDENT 5.56
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 4 equips AK-47 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=3 weapon=8 attacks=2 hostscore=4 clientscore=4 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: AK-47
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25975)
+net: searching for host on udp 25975 (127.0.0.1)
+net: discovery ping from 127.0.0.1:64097
+net: host found, handshaking
+net: player 3 (EVOLUTION_OBSER) joined team 0 from port 64097
+net: joined as id 3 team 0
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutionnet] PASS late joiner receives the current remix stage and reward event
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 5 equips MARSHAL .357 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=4 weapon=26 attacks=1 hostscore=5 clientscore=5 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: MARSHAL .357
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 6 equips DEAGLE .50 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=5 weapon=9 attacks=1 hostscore=6 clientscore=6 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: DEAGLE .50
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 7 equips KESTREL .45 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=6 weapon=21 attacks=3 hostscore=7 clientscore=7 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: KESTREL .45
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 8 equips FRONTIER .45-70 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=7 weapon=24 attacks=1 hostscore=8 clientscore=8 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: FRONTIER .45-70
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 9 equips G22 SIDEARM on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=8 weapon=1 attacks=3 hostscore=9 clientscore=9 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: G22 SIDEARM
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 10 equips COACH 12 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=9 weapon=25 attacks=1 hostscore=10 clientscore=10 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: COACH 12
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 11 equips M320 LAUNCHER on the remote player
+[evolutionnet] PASS forged launcher hitscan cannot bypass host projectile simulation
+[evolutionnet] PASS remote launcher produces accepted projectiles beyond its original ammunition budget
+[evolutionnet] PASS extra launcher shots retain arming distance and do not advance the ladder
+Player killed on wave 0, score 0
+[evolutionnet] stage=10 weapon=6 attacks=1 hostscore=11 clientscore=11 hosthealth=0.0 localhealth=98.1
+[evolutionnet] PASS real launcher projectile kill advances both peers exactly once: M320 LAUNCHER
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 12 equips SANDSTORM .50 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=11 weapon=13 attacks=1 hostscore=12 clientscore=12 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: SANDSTORM .50
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 13 equips M24 SNIPER on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=12 weapon=3 attacks=1 hostscore=13 clientscore=13 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: M24 SNIPER
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 14 equips THUNDER-12 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=13 weapon=12 attacks=1 hostscore=14 clientscore=14 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: THUNDER-12
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 15 equips MP7 SMG on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=14 weapon=7 attacks=3 hostscore=15 clientscore=15 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: MP7 SMG
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 16 equips SPAS-12 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=15 weapon=5 attacks=1 hostscore=16 clientscore=16 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: SPAS-12
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 17 equips BASTION 7.62 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=16 weapon=11 attacks=2 hostscore=17 clientscore=17 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: BASTION 7.62
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 18 equips ATLAS 7.62 on the remote player
+Player killed on wave 0, score 0
+[evolutionnet] stage=17 weapon=23 attacks=2 hostscore=18 clientscore=18 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: ATLAS 7.62
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 19 equips SPECTRE .300 on the remote player
+[evolutionnet] PASS penultimate weapon is never prematurely marked on either peer
+Player killed on wave 0, score 0
+[evolutionnet] stage=18 weapon=10 attacks=2 hostscore=19 clientscore=19 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real firearm kill advances both peers exactly once: SPECTRE .300
+[evolutionnet] PASS promotion keeps the normal two-second victim respawn delay
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS stage 20 equips KATANA on the remote player
+[evolutionnet] PASS naturally earned Katana marks the challenger on host client and observer before the winning swing
+Player killed on wave 0, score 0
+[evolutionnet] stage=19 weapon=4 attacks=2 hostscore=20 clientscore=20 hosthealth=0.0 localhealth=100.0
+[evolutionnet] PASS real katana melee kill advances both peers exactly once: KATANA
+[evolutionnet] PASS all authoritative promotion reward events and combo states agree on the shooting client
+[evolutionnet] PASS only the final katana kill ends the complete synchronized match
+[evolutionnet] PASS winning state removes the automatic warning simultaneously on every connected peer
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 26 ms (verts 172236 -> 319716), chunks 94 in 33 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 85.6 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+chunks: spatial triangles=107720 extent=100.8x79.1
+bake: ao 24 ms (verts 172236 -> 319716), chunks 94 in 32 ms
+[level foundry] triangles=107720 glowTriangles=15456 drawMeshes=8 colliders=391 lamps=28
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 176x136 cells (0.50m), 9198 ground-blocked, 20156 nodes (5536 above 1m, 288 reachable from spawn), 391 colliders
+[load] map=11 (FOUNDRY CROSSING) buildLevel 84.0 ms | colliders 391, ramps 0, lamps 28 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -40.5, 0.0, -6.5 | bounds -42..42 x -32..32
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutionnet] rematch after-map-rebuild elapsed=453ms epoch=2/2/2 seed=978190511/978190511/978190511 snapshot=1/1 queued=0/0
+[evolutionnet] rematch after-snapshot-application elapsed=453ms epoch=2/2/2 seed=978190511/978190511/978190511 snapshot=1/1 queued=0/0
+[evolutionnet] PASS real rematch adopts a new epoch and clears both peers' previous kills and weapon stage
+[evolutionnet] PASS rematch changes the shared ladder and resets combo comeback and reward events
+[evolutionnet] PASS rematch has no stale finalist drone on host client or observer
+Player killed on wave 0, score 0
+[evolutionnet] PASS leader bounty health stage and reward flag synchronize through real UDP
+[evolutionnet] PASS duplicate previous-weapon hit cannot heal again advance again or repeat the bounty
+[evolutionnet] PASS client-authored remix snapshot cannot overwrite host rules or reward state
+[evolutionnet] PASS previous-round state cannot restore the old ladder final stage or reward event
+[evolutionnet] PASS a client cannot apply its own authoritative promotion damage or health reward
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+Player killed on wave 0, score 0
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+Player killed on wave 0, score 0
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+Player killed on wave 0, score 0
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+[evolutionnet] PASS three authoritative deaths replicate comeback assistance across normal respawns
+[evolutionnet] PASS real remote Trident tap completes three shots and host validates their combined damage
+[evolutionnet] PASS remote raw Coach pellet receives its five-times multiplier exactly once on host and clients
+Player killed on wave 0, score 0
+[evolutionnet] PASS actual host bot launcher is replicated with the bot owner
+[evolutionnet] PASS host bot launcher impact earns exactly one synchronized kill and stage
+[evolutionnet] PASS Evolution victim stays dead before the two-second cooldown
+[evolutionnet] PASS Space after the cooldown receives exactly one authoritative Evolution respawn
+net: player 3 (EVOLUTION_OBSER) left
+[evolutionnet] PASS observer disconnect preserves the active remix and never leaves a ghost bounty target
+[evolutionnet] PASS two protected tied finalists receive persistent marks on both real UDP peers
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25975)
+net: searching for host on udp 25975 (127.0.0.1)
+net: discovery ping from 127.0.0.1:58008
+net: host found, handshaking
+net: player 4 (EVOLUTION_OBSER) joined team 0 from port 58008
+net: joined as id 4 team 0
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[evolutionnet] PASS late join after Katana receives every existing finalist without a separate beacon packet
+net: player 2 (EVOLUTION_CHALL) left
+[evolutionnet] finalist departure transport-drained hostNet=0 observerNet=0 hostRoster=0 observerRoster=1 hostMarked=0 observerMarked=1 survivingHost=1 survivingObserver=1 syncIn=0.250 hostTime=20.40 observerTime=20.40
+[evolutionnet] finalist departure after-authoritative-snapshot hostNet=0 observerNet=0 hostRoster=0 observerRoster=0 hostMarked=0 observerMarked=0 survivingHost=1 survivingObserver=1 syncIn=0.150 hostTime=20.76 observerTime=20.82
+[evolutionnet] PASS disconnect of a marked finalist removes their drone on host and remaining client
+[evolutionnet] ---- 139 pass, 0 fail ----
+[mem] exit: working set 24 MB, peak working set 103 MB, commit 13 MB, peak commit 101 MB

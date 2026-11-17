@@ -109,5 +109,13 @@ function Get-GraphicsAssetHashes([string]$BuildRoot) {
             if(Test-Path -LiteralPath $path -PathType Leaf){$hashes[$relative]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash;break}
         }
     }
+    # Main's optional local import changes the AK without changing the DLL.
+    foreach($relative in @('weapons/cs16_ak47/pack.bin','weapons/cs16_ak47/atlas.png','weapons/cs16_ak47/provenance.json')) {
+        $hashes[$relative]='absent/embedded'
+        foreach($root in $roots) {
+            $path=Join-Path $root $relative
+            if(Test-Path -LiteralPath $path -PathType Leaf){$hashes[$relative]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash;break}
+        }
+    }
     return $hashes
 }

@@ -44,7 +44,7 @@ upscale baseline and post-cycle Medium view match exactly.
 Capture/review tools accept the `VeryLow` tier. Benchmark tooling accepts it too,
 but no GPU benchmarks are being run while the user's game remains open. No new
 frame-time or performance acceptance is claimed. The native evidence includes
-all 27 existing map spawns, representative weapons/reloads and Armory preview,
+map spawns 0–26, representative weapons/reloads and Armory preview,
 saved startup modes, and live material/window transitions. These are functional
 checks; coarse Very Low geometry and obstructed default spawn poses do not count
 as completed art acceptance for those maps.

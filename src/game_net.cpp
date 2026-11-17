@@ -92,10 +92,13 @@ void Game::respawnPlayer() {
         weapons[i].reloading = false;
         weapons[i].reloadTimer = 0;
     }
-    if (!huntOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
+    if (!huntOn() && !juggernautOn() && !pvpEvolutionOn() && !operatorCanUseWeapon(curWeapon, g_set.skin)) curWeapon = 0;
     grenades = 3;
     knifeRefill();
+    const int relayWeapon=curWeapon;
     progSpawnApply();        // active class loadout (prog_game.cpp)
+    if(juggernautOn()){curWeapon=relayWeapon;flashGren=smokeGren=GRENADE_START_COUNT;}
+    if(rocketRiotOn())rocketRiotLoadout();
     prt.camOn = false;
     state = ST_PLAY;
     captureMouse(true);
@@ -107,7 +110,7 @@ void Game::netPushLocal() {
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
-        if(huntOn()||worldWarOn()||pvpEvolutionOn())return c;
+        if(huntOn()||worldWarOn()||pvpEvolutionOn()||rocketRiotOn())return c;
         const auto& ws=weapons[w];
         c=armoryAppearance(ws,w);
         if(gameMode==MODE_EXTRACTION)for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)c.attachments[slot]=armory::ATT_STOCK;
@@ -116,7 +119,7 @@ void Game::netPushLocal() {
     net.armoryGate=[this](int shooter,const armory::WeaponConfig& c) {
         const auto* peer=net.findById(shooter);if(!peer)return false;
         if(huntOn())return huntWeaponAllowed(shooter,c.weapon)&&netArmoryAllowed(c,ARMORY_NET_EVOLUTION,peer->skin,peer->team,c.weapon);
-        auto policy=worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
+        auto policy=rocketRiotOn()?ARMORY_NET_ROCKET_RIOT:juggernautOn()?ARMORY_NET_JUGGERNAUT:worldWarOn()?ARMORY_NET_WW2:pvpEvolutionOn()?ARMORY_NET_EVOLUTION:gameMode==MODE_EXTRACTION?ARMORY_NET_EXTRACTION:ARMORY_NET_MODERN;
         const auto* p=pvpm.find(shooter);
         return netArmoryAllowed(c,policy,peer->skin,peer->team,p?pvpm.evolutionWeapon(p->evolutionStage):-1);
     };
@@ -129,7 +132,7 @@ void Game::netPushLocal() {
         WeaponPresentation pose;
         pose.configuration=config;pose.armoryConfigured=true;
         pose.flags=(aiming?WP_AIM:0)|(player.crouched?WP_CROUCH:0)|(player.sprinting?WP_SPRINT:0)|
-            (ws.reloading?WP_RELOAD:0)|(ws.rl.empty?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
+            (ws.reloading?WP_RELOAD:0)|((ws.rl.empty||(curWeapon==9&&!ws.reloading&&ws.mag==0))?WP_EMPTY:0)|(throwTimer>0?WP_THROW:0)|
             (meleeTimer>0?WP_MELEE:0)|(vm.inspectT>0?WP_INSPECT:0)|(ws.switchTimer>0?WP_EQUIP:0)|(ws.cooldown>0?WP_FIRE:0)|(player.launch.active?WP_LAUNCHED:0);
         pose.phase=ws.reloading?ws.rl.phase:RP_NONE;
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
@@ -590,6 +593,9 @@ void Game::drawNetPlayers() {
             continue;
         }
         tmp.huntHunter=huntOn()&&hunt.hunter(p.id);
+        tmp.juggernautArmor=juggernautOn()&&p.alive&&p.id==pvpm.juggernautId;
+        const auto* relayPlayer=pvpm.find(p.id);
+        tmp.juggernautIntegrity=relayPlayer?clampf(relayPlayer->health/std::max(1.f,(float)pvpm.juggernautHealth),0,1):1;
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         tmp.gunshipOperator=gunshipOperator(p.id);
         if(tmp.gunshipOperator) {
@@ -620,6 +626,11 @@ void Game::drawNetPlayers() {
             if(p.weapon==W_RPG) {
                 audio.playAt(SND_EXPLOSION,from,cameraPos(),cameraRight(),.42f,1.65f,cover);
                 audio.playAt(SND_AIR_RELEASE,from,cameraPos(),cameraRight(),.55f,1.25f,cover);
+            } else if(p.weapon==9) {
+                const float volume=suppressed?.4f:1.f,rate=suppressed?1.22f:1.f;
+                audio.playAt(SND_PISTOL,from,cameraPos(),cameraRight(),.4f*volume,.76f*rate,cover);
+                audio.playAt(SND_RIFLE,from,cameraPos(),cameraRight(),.12f*volume,.57f*rate,cover);
+                audio.playAt(SND_SLIDE,from,cameraPos(),cameraRight(),.068f,.83f,cover);
             } else audio.playAt(sound,from,cameraPos(),cameraRight(),suppressed?.16f:.4f,suppressed?1.22f:pitch,cover);
         }
         if(suppressed)tmp.muzzleFlash=0;
@@ -675,6 +686,7 @@ void Game::drawNetPlayers() {
         if(!actorView.visible(tmp))continue;
         EnemyLook look = enemyLookFor(0, tmp.seed);
         if(worldWarOn())worldWarLook(look,p.team);else applySkinLook(look, p.skin);        // models.cpp: gear / boots / gloves / skin tone from the operator skin
+        if(tmp.juggernautArmor)look=enemyLookForEnemy(tmp);
         // Keep operator identity; team labels and name markers identify friendlies.
         if(huntOn()){const auto* hp=hunt.find(p.id);if(hp&&hp->status==HUNT_DOWNED){tmp.presentation.flags=WP_CROUCH;tmp.animCrouch=1;}}
         sceneShader.set1f("uHeat",huntOn()&&thermalActive()?huntHeat(p.id,tmp.pos):tmp.alive?1.f:0.f);

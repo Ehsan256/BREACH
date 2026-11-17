@@ -1,6 +1,7 @@
 #include "game.h"
 #include "menu_layout.h"
 #include "mapdef.h"
+#include "level_rocket_riot.h"
 #include "pad.h"
 #include <algorithm>
 #include <sstream>
@@ -14,12 +15,14 @@ int menuArtworkMap(int row,int current) {
     if(row==RID_TRAIN||row==500+PVP_TRAIN)return trainMapId();
     if(row==RID_WW2||row==500+PVP_WW2)return worldWarMapId();
     if(row==RID_HUNT||row==500+PVP_HUNT)return huntDefaultMap();
+    if(row==RID_JUGGERNAUT||row==500+PVP_JUGGERNAUT)return menuJuggernautMap();
+    if(row==RID_ROCKET_RIOT||row==500+PVP_ROCKET_RIOT)return rocketRiotMapId();
     if(row==RID_EXTRACTION||row==RID_MODE0+MODE_EXTRACTION){extern int extractionMapId();return extractionMapId();}
     if(row==RID_MODE0+MODE_SURVIVAL)return 0;
     if(row==RID_MODE0+MODE_PRACTICE)return 2;
     if(row==RID_MODE0+MODE_ZOMBIE)return 3;
     if(row>=500&&row<500+PVP_COUNT) {
-        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise"};
+        static const char* keys[PVP_COUNT]={"shoothouse","rust","foundry","sirocco","shipment","raid","nuketown","","","","","highrise","shipment","rocket_riot"};
         if(const auto* map=mapDefByKey(keys[row-500]))return map->id;
     }
     return current;
@@ -53,6 +56,8 @@ void menuArt(HUD& hud,int map,float x,float y,float w,float h,float alpha=1) {
 // They remain crisp at both card and preview sizes, with no new raster assets.
 void modeObjective(HUD& hud,int row,float x,float y,float size) {
     int mode=row>=500&&row<500+PVP_COUNT?row-500:-1;
+    if(row==RID_JUGGERNAUT)mode=PVP_JUGGERNAUT;
+    if(row==RID_ROCKET_RIOT)mode=PVP_ROCKET_RIOT;
     if(mode<0&&!(row>=RID_MODE0&&row<RID_MODE0+MODE_COUNT))return;
     const Vec4 ink(.95f,.94f,.89f,1),shadow(.015f,.024f,.02f,.87f),amber(.95f,.62f,.24f,1);
     hud.rect(x,y,size,size,shadow);
@@ -65,13 +70,18 @@ void modeObjective(HUD& hud,int row,float x,float y,float size) {
     else if(mode==PVP_DOM) {diamond(12,24,7);diamond(24,24,7);diamond(36,24,7);}
     else if(mode==PVP_SND) {rect(15,18,20,19);line(22,18,22,12);line(22,12,30,9);line(30,9,35,12);hud.rect(x+23*u,y+24*u,4*u,7*u,amber);}
     else if(mode==PVP_KC) {line(12,12,25,12);line(25,12,29,17);line(29,17,29,33);line(29,33,12,33);line(12,33,12,12);rect(15,16,3,3);line(23,27,29,33);line(29,33,38,21);}
-    else if(mode==PVP_HP) {diamond(24,24,15);diamond(24,24,8);rect(21,21,6,6);}
+    else if(mode==PVP_ROCKET_RIOT) {diamond(24,24,18);rect(20,13,8,20);line(20,13,24,7);line(24,7,28,13);line(20,31,16,38);line(28,31,32,38);line(24,35,24,42);}else if(mode==PVP_HP) {diamond(24,24,15);diamond(24,24,8);rect(21,21,6,6);}
     else if(mode==PVP_EVOLUTION) {for(int i=0;i<3;i++){line(12,31-i*8,24,23-i*8);line(24,23-i*8,36,31-i*8);}}
     else if(mode==PVP_WW2) {line(10,12,38,36);line(38,12,10,36);rect(9,8,6,11);rect(33,8,6,11);}
     else if(mode==PVP_CASTEL) {rect(10,20,28,18);rect(10,10,6,12);rect(21,13,6,9);rect(32,10,6,12);hud.rect(x+20*u,y+28*u,8*u,10*u,shadow);}
     else if(mode==PVP_HUNT) {diamond(24,24,13);line(24,7,24,17);line(24,31,24,41);line(7,24,17,24);line(31,24,41,24);}
     else if(mode==PVP_TRAIN) {rect(13,10,22,25);hud.rect(x+17*u,y+14*u,14*u,9*u,shadow);line(18,35,11,41);line(30,35,37,41);rect(17,28,4,3);rect(27,28,4,3);}
     else if(mode==PVP_KNIVES) {line(12,10,34,34);line(36,10,14,34);line(9,29,20,39);line(28,39,39,29);}
+    else if(mode==PVP_JUGGERNAUT) {
+        line(11,13,24,8);line(24,8,37,13);line(37,13,35,30);line(35,30,24,40);line(24,40,13,30);line(13,30,11,13);
+        rect(17,16,14,6);hud.rect(x+19*u,y+18*u,10*u,2*u,amber);
+        line(18,27,24,31);line(24,31,30,27);
+    }
     else if(row==RID_MODE0+MODE_PRACTICE) {diamond(24,24,16);diamond(24,24,9);rect(22,22,4,4);}
     else if(row==RID_MODE0+MODE_ZOMBIE) {rect(12,12,24,19);rect(17,31,14,6);hud.rect(x+16*u,y+18*u,5*u,6*u,shadow);hud.rect(x+27*u,y+18*u,5*u,6*u,shadow);}
     else if(row==RID_MODE0+MODE_EXTRACTION) {line(12,10,12,38);line(12,38,29,38);line(27,17,37,24);line(37,24,27,31);line(17,24,37,24);}
@@ -94,6 +104,8 @@ const char* modeHelp(int mode) {
 }
 
 std::string Game::menuHelp(int id) const {
+    if(id==RID_JUGGERNAUT||id==500+PVP_JUGGERNAUT)return "Five-minute relay. Survive as the armored Juggernaut for +1 point each second. Defeat the Juggernaut for +25 and take the armor. Challengers cooperate until the role changes. Highest personal score wins. Any weapon and every gadget are allowed; respawn after two seconds.";
+    if(id==RID_ROCKET_RIOT||id==500+PVP_ROCKET_RIOT)return "M320 grenade launchers only. Hold the uncontested blast zone for +1 point each second; it moves every 25 seconds. First to 75 wins, or the leader after five minutes. Ties enter sudden death. Unlimited reserve, reduced self-damage and grenade jumps. Destroy wooden cover and launch opponents out of the zone.";
     if(id>=500&&id<500+PVP_COUNT)return PVP_MODE_DESC[id-500];
     if(id>=RID_MODE0 && id<RID_MODE0+MODE_COUNT)return modeHelp(id-RID_MODE0);
     if(id>=RID_MAP0 && id<RID_MAP0+mapDefCount()) {

@@ -1629,8 +1629,8 @@ int Game::runZombieTests() {
     }
 
     // ------------------------------------------------------------------ T25: DEAGLE table
-    report("T25 DEAGLE does 62 body damage at 220 rpm",
-           std::fabs(WEAPONS[9].damage - 62.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 220.0f) < 0.01f,
+    report("T25 DEAGLE does 75 body damage at 180 rpm",
+           std::fabs(WEAPONS[9].damage - 75.0f) < 0.01f && std::fabs(WEAPONS[9].rpm - 180.0f) < 0.01f,
            "dmg %d rpm %d", (int)WEAPONS[9].damage, (int)WEAPONS[9].rpm);
 
     runAiTests(*this, g_pass, g_fail);

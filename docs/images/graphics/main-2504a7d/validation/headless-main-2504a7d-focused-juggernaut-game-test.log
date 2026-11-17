@@ -1,0 +1,35 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautgame] PASS Juggernaut starts in a normal authored PvP arena
+[juggernautgame] PASS all modern signature WWII and Evolution weapons can be selected
+[juggernautgame] PASS every firearm receives usable ammunition on spawn
+[juggernautgame] PASS all ten gadget choices are available in a normal three-slot kit
+[juggernautgame] PASS the tenth gadget has a working zero-key shortcut
+[juggernautgame] PASS frag flash smoke drone air support C130 anti-air sentry DShK and decoy have stock
+[juggernautgame] PASS committing a decoy kit survives saved-kit normalization
+pvp: no safe spawn for FFA (tier 3, 1 enemies) -> candidate #9
+[juggernautgame] PASS respawn preserves exactly the three selected gadget choices including decoy
+[juggernautgame] PASS challengers cannot farm each other for kill or score
+[juggernautgame] PASS real host damage accepts modern signature WWII Evolution and RPG weapons
+[juggernautgame] PASS armor absorbs part of a shot without clipping Juggernaut health to 100
+[juggernautgame] PASS host-simulated frag damage reaches the armored role
+[juggernautgame] PASS brief role protection rejects damage rather than becoming permanent immunity
+[juggernautgame] PASS damage resumes after temporary protection
+[juggernautgame] PASS killing the Juggernaut grants 25 points and transfers the role
+[juggernautgame] PASS same-life promotion grants armored player vitals without respawning
+[juggernautgame] PASS role transfer preserves the chosen WWII gun and spent ammunition drones and decoy stock
+[juggernautgame] PASS duplicate corpse hits cannot transfer or score twice
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautgame] PASS C130 launches through normal gadget input in Juggernaut
+[juggernautgame] PASS normal drone remains usable by a challenger
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautgame] PASS a challenger can release its real decoy projection
+pvp: JUGGERNAUT RELAY on FOUNDRY CROSSING (limit 0, time 300s)
+[juggernautgame] PASS Juggernaut keeps the same usable decoy ability
+pvp: TEAM DEATHMATCH on FOUNDRY CROSSING (limit 75, time 600s)
+[juggernautgame] PASS returning to normal PvP restores ordinary health and weapon restrictions
+pvp: EVOLUTION on FOUNDRY CROSSING (limit 20, time 0s)
+[juggernautgame] PASS Evolution retains its fixed ladder and two-gadget kit
+[juggernautgame] ---- 24 pass, 0 fail ----
+[mem] exit: working set 13 MB, peak working set 13 MB, commit 5 MB, peak commit 5 MB
