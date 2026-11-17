@@ -98,7 +98,8 @@ public static class BreachRocketRiotCapture {
 
 # Each fixture exercises the real arena renderer, launcher, HUD and objectives.
 # The breach fixture invokes the ordinary blast and cover damage pipeline.
-$cases=@('arena','scoring','contested','roof','breach','reload','scoreboard')
+# The fire fixture uses the normal RPG trigger and captures its live rocket.
+$cases=@('arena','scoring','contested','roof','breach','reload','fire','scoreboard')
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=$cases}
 foreach($name in $requested){if($name -notin $cases){throw "Unknown capture: $name. Available: $($cases -join ', ')"}}
@@ -118,7 +119,7 @@ try {
         $settings="MW4_RES=1280x720;MW4_VMDBG=nofire;MW4_RIOT_PROBE=$name"
         if($HideViewmodel){$settings+=';MW4_DBG=32'} # Optional unobstructed arena inspection.
         $scaleText=$Scale.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
-        $arguments="--demo --static --noai --mode 2 --map 28 --weapon 6 --quality $Quality --noscale --scale $scaleText --frames $Frames --shot $shot --mute"
+        $arguments="--demo --static --noai --mode 2 --map 28 --weapon 20 --quality $Quality --noscale --scale $scaleText --frames $Frames --shot $shot --mute"
         $started=Get-Date;Write-Output "Capturing RocketRiot/$name on a private inactive desktop"
         $exitCode=[BreachRocketRiotCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)
         $resultLog=Join-Path $buildRoot "$prefix-$name$frameSuffix.log"
