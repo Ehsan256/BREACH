@@ -7,7 +7,27 @@
 #include <cstdlib>
 #include <cstring>
 
-const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT" };
+const char* const LOBBY_MODE_NAMES[LM_COUNT] = { "ZOMBIE CO-OP", "CO-OP", "TEAM DEATHMATCH", "FREE FOR ALL", "DOMINATION", "SEARCH & DESTROY", "KILL CONFIRMED", "HARDPOINT", "EXTRACTION", "EVOLUTION", "WORLD WAR 2", "CASTEL", "HUNT", "JUGGERNAUT RELAY", "ROCKET RIOT" };
+
+int lobbyModeForPvp(int mode) {
+    switch(mode) {
+        case PVP_ROCKET_RIOT:return LM_ROCKET_RIOT;
+        case PVP_JUGGERNAUT:return LM_JUGGERNAUT;
+        case PVP_HUNT:return LM_HUNT;
+        case PVP_CASTEL:return LM_CASTEL;
+        case PVP_WW2:return LM_WW2;
+        case PVP_EVOLUTION:return LM_EVOLUTION;
+        case PVP_FFA:case PVP_KNIVES:return LM_FFA;
+        case PVP_DOM:return LM_DOM;
+        case PVP_SND:return LM_SND;
+        case PVP_KC:return LM_KC;
+        case PVP_HP:return LM_HP;
+        default:return LM_TDM;
+    }
+}
+bool lobbyUsesTeams(int mode) {
+    return mode==LM_TDM||mode==LM_DOM||mode==LM_SND||mode==LM_KC||mode==LM_HP||mode==LM_WW2||mode==LM_CASTEL;
+}
 
 double lobbyClock() {
     static LARGE_INTEGER f = [] { LARGE_INTEGER x; QueryPerformanceFrequency(&x); return x; }();
@@ -274,7 +294,7 @@ void Game::lobbyHostSync() {
     else if (net.coop()) i.mode = LM_COOP;
     else {
         int pm = pvpOn ? pvpm.mode : clampInt(pvpSel, 0, PVP_COUNT - 1);
-        i.mode = pm == PVP_HUNT ? LM_HUNT : pm == PVP_CASTEL ? LM_CASTEL : pm == PVP_WW2 ? LM_WW2 : pm == PVP_EVOLUTION ? LM_EVOLUTION : ((pm == PVP_FFA || pm == PVP_KNIVES) ? LM_FFA : (pm == PVP_DOM ? LM_DOM : (pm == PVP_SND ? LM_SND : (pm == PVP_KC ? LM_KC : (pm == PVP_HP ? LM_HP : LM_TDM)))));
+        i.mode = lobbyModeForPvp(pm);
     }
     i.diff = (int)difficulty;
     i.mapId = (int)mapIndex;
@@ -282,7 +302,7 @@ void Game::lobbyHostSync() {
     i.name = lobbyName.empty() ? lobbyDefaultName(playerName) : lobbyName;
     i.flags = LF_JIP | (net.locked() ? LF_LOCKED : 0);
     i.maxPlayers = net.maxPlayers();
-    const bool teamMode=!net.coop() && i.mode!=LM_FFA && i.mode!=LM_EVOLUTION;
+    const bool teamMode=!net.coop()&&lobbyUsesTeams(i.mode);
     for (auto& p : net.players()) i.names.push_back((i.mode==LM_HUNT?std::string(p.team==0?"S ":"H "):teamMode?std::string(p.team==0?"B ":"R "):"L"+std::to_string(p.level)+" ")+p.name);
     i.players = std::min((int)i.names.size(), i.maxPlayers);
     if (state == ST_MENU) i.state = LS_LOBBY;
@@ -290,7 +310,10 @@ void Game::lobbyHostSync() {
     else if (waveClear && (zombie || net.coop())) i.state = LS_INTERMISSION;
     else i.state = LS_PLAYING;
     if (state != ST_MENU) {
-        if (pvpOn) { i.timeLeft = (int)std::max(0.0f, pvpm.timeLeft); i.scoreA = std::max(0, pvpm.teamScore[0]); i.scoreB = std::max(0, pvpm.teamScore[1]); }
+        if (pvpOn) {
+            i.timeLeft = (int)std::max(0.0f, pvpm.timeLeft); i.scoreA = std::max(0, pvpm.teamScore[0]); i.scoreB = std::max(0, pvpm.teamScore[1]);
+            if(i.mode==LM_JUGGERNAUT||i.mode==LM_ROCKET_RIOT){i.scoreA=0;i.scoreB=0;for(const auto& p:pvpm.pl)if(p.present)i.scoreA=std::max(i.scoreA,p.score);}
+        }
         else { i.wave = wave; i.scoreA = std::max(0, score); i.scoreB = std::max(0, kills); }
     }
     net.setLobbyBody(lobbyEncodeBody(i));
@@ -324,7 +347,7 @@ static std::string statusText(const LobbyHost& h) {
         case LS_OVER: return "MATCH OVER";
         case LS_INTERMISSION: snprintf(b, sizeof(b), "WAVE %d CLEARED  SCORE %d", i.wave, i.scoreA); return b;
         default:
-            if (pvp) { int t = std::max(0, i.timeLeft); if(i.mode==LM_FFA||i.mode==LM_EVOLUTION)snprintf(b,sizeof(b),"%d:%02d LEFT",t/60,t%60); else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
+            if (pvp) { int t = std::max(0, i.timeLeft); if(i.mode==LM_JUGGERNAUT||i.mode==LM_ROCKET_RIOT)snprintf(b,sizeof(b),"%d:%02d LEFT / BEST %d",t/60,t%60,i.scoreA);else if(i.mode==LM_FFA||i.mode==LM_EVOLUTION)snprintf(b,sizeof(b),"%d:%02d LEFT",t/60,t%60); else snprintf(b, sizeof(b), "%d:%02d LEFT  %d - %d", t / 60, t % 60, i.scoreA, i.scoreB); }
             else snprintf(b, sizeof(b), "WAVE %d  SCORE %d  KILLS %d", i.wave, i.scoreA, i.scoreB);
             return b;
     }
@@ -394,7 +417,8 @@ void Game::lobbyFrame(float dt) {
     if (connecting) return;   // waiting for the handshake: only ESC does anything
 
     const float teamY=H*.155f, teamW=150.f*us, teamH=30.f*us;
-    if((!lobbyAddrFocus&&pressed['T']) || (clicked&&inRect(px+pw-2*teamW-8*us,teamY,2*teamW+8*us,teamH))) {
+    const bool chooseTeam=sel<0||!rows[sel].haveInfo||lobbyUsesTeams(rows[sel].info.mode);
+    if(chooseTeam&&((!lobbyAddrFocus&&pressed['T']) || (clicked&&inRect(px+pw-2*teamW-8*us,teamY,2*teamW+8*us,teamH)))) {
         int team=!lobbyAddrFocus&&pressed['T'] ? (net.preferredTeam()==1?0:1) : (mu.mx>=px+pw-teamW?1:0);
         net.setPreferredTeam(team); snd(SND_UI_CLICK,.5f);
     }
@@ -473,8 +497,10 @@ void Game::lobbyDraw() {
     float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = H * 0.20f;
     float rh = 52.0f * us, hdrH = 26.0f * us, listTop = py + hdrH, listBot = H * 0.745f;
     const float teamY=H*.155f, teamW=150.f*us, teamH=30.f*us;
-    hud.text(fontSmall,px,teamY+7*us,.40f*us,dim,"YOUR TEAM  /  T TO SWITCH   (TEAM MODES ONLY)");
-    for(int side=0;side<2;side++) {
+    const LobbyHost* selectedHost=nullptr;for(const auto& row:rows)if(row.key()==lobbySel)selectedHost=&row;
+    const bool chooseTeam=!selectedHost||!selectedHost->haveInfo||lobbyUsesTeams(selectedHost->info.mode);
+    hud.text(fontSmall,px,teamY+7*us,.40f*us,dim,chooseTeam?"YOUR TEAM  /  T TO SWITCH   (TEAM MODES ONLY)":selectedHost->info.mode==LM_JUGGERNAUT?"JUGGERNAUT RELAY / INDIVIDUAL POINTS / ROLES CHANGE DURING THE MATCH":selectedHost->info.mode==LM_HUNT?"HUNT / HUNTER AND ESCAPER ROLES ARE ASSIGNED BY THE MATCH":"THIS MODE DOES NOT USE MANUAL TEAMS");
+    for(int side=0;chooseTeam&&side<2;side++) {
         float x=px+pw-(2-side)*teamW-(side==0?8*us:0);
         bool selected=(net.preferredTeam()==1?1:0)==side;
         Vec4 col=side==0?Vec4(.23f,.62f,1,1):Vec4(1,.26f,.23f,1);

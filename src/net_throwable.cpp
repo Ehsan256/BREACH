@@ -89,7 +89,7 @@ void Game::throwReset() {
     static int epoch=0;
     if(net.isHost()) {epoch=std::max(epoch+1,(int)(GetTickCount64()&0x3fffffff));throwEpoch=epoch;}
     else throwEpoch=0;
-    air=AirSupport();airEffectsReset();gunshipReset();palaceReset();combatReset();
+    air=AirSupport();airEffectsReset();gunshipReset();palaceReset();combatReset();riotCoverReset();
     throwNext=1;throwRequest=0;throwJoined=-1;throwSync=0;throwDetonations=0;
     throwDead.clear();throwRequests.clear();throwRate.clear();throwSmoke.clear();
     // A client's authenticated snapshots can precede its initial/new PvP
@@ -100,12 +100,12 @@ void Game::throwReset() {
     remoteAnimations.clear();remoteGeneration=net.generation;
 }
 void Game::throwSubmit(Grenade& g) {
-    if(!net.active()){if(!g.throwOwner)g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR)g.throwId=throwNext++;return;}
+    if(!net.active()){if(!g.throwOwner)g.throwOwner=pvpOn()?pvpLocalId():1;if(g.type==GT_AIR||rocketRiotOn())g.throwId=throwNext++;return;}
     if(net.isHost()) {
         if(!throwEpoch)throwReset();
         // Only host-created Evolution bots may retain a non-human owner here.
         // Remote TR requests are authenticated and overwritten in throwPump.
-        const bool botRound=pvpEvolutionOn()&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);
+        const bool botRound=(pvpEvolutionOn()||rocketRiotOn())&&!g.owner&&pvpBotWeapons.count(g.throwOwner)&&pvpm.find(g.throwOwner);
         if(!botRound){g.throwOwner=g.owner?0:net.myId();g.throwTeam=net.myTeam();}
         g.throwId=throwNext++;g.throwSeq=1;
         net.sendThrowable("TY "+std::to_string(throwEpoch));
@@ -127,6 +127,18 @@ void Game::throwPresent(const Grenade& source,bool dud,float smokeAge) {
     if(g.type==GT_SMOKE && !smokes.empty())smokes.back().age=smokeAge;
 }
 void Game::throwDetonate(Grenade& g,bool dud) {
+    if(rocketRiotOn()) {
+        if(!g.alive)return;
+        g.alive=false;
+        if(net.active()&&!net.isHost())return;
+        if(!g.throwId)throwSubmit(g);
+        if(throwDead.count(g.throwId))return;
+        throwDead[g.throwId]=1;throwDetonations++;
+        if(net.isHost())net.sendThrowable(throwLine("TD",throwEpoch,g,dud));
+        throwPresent(g,dud);
+        if(!dud)rocketRiotBlast(g);
+        return;
+    }
     g.alive=false;
     if(g.rocket) {       // RPG rocket: the authority broadcasts TD once, then rpgBlast applies damage + knockback once
         if(net.active()) {
@@ -228,6 +240,32 @@ void Game::throwPump() {
     // never use process-global state shared by host/client test instances.
     std::vector<Net::ThrowableEvent> deferred;
     std::vector<Net::ThrowableEvent> structureDeferred;
+    std::vector<Net::ThrowableEvent> riotDeferred;
+    // A reliable blast impulse can precede TY or its owner's reliable spawn.
+    // ACKing and discarding it would leave a live player anchored in the zone.
+    // Retain only fully validated, host-authored future dependencies in this
+    // Game's existing bounded queue, never in process-global state.
+    auto pendingRiot=[&](const Net::ThrowableEvent& event,std::string& key) {
+        if(net.isHost()||event.sender!=0||event.line.size()>200)return false;
+        int match=0,round=0,projectile=0,victim=0,life=0,seq=0;Vec3 push;std::string tag,extra;
+        std::istringstream in(event.line);
+        if(!(in>>tag>>match>>round>>projectile>>victim>>life>>seq>>push.x>>push.y>>push.z)||in>>extra||tag!="RI")return false;
+        if(match<1||round<1||projectile<1||projectile>10000000||victim!=net.myId()||life<1||life>10000000||seq<1||seq>10000000||
+           !std::isfinite(push.x)||!std::isfinite(push.y)||!std::isfinite(push.z)||length2(push)>900||push.y<0||push.y>16.5f)return false;
+        const auto* recipient=pvpm.find(victim);
+        // An assigned life is not playable until its body/loadout is applied.
+        const bool awaitingSpawn=life==pvpAppliedLife&&pvpGrantLife==life&&recipient&&recipient->alive&&recipient->life==life&&
+            (state==ST_DEAD||riot.life!=life);
+        const bool future=match>pvpm.epoch||(match==pvpm.epoch&&round>=throwEpoch&&life>=pvpAppliedLife&&(round>throwEpoch||life>pvpAppliedLife||awaitingSpawn));
+        if(!future)return false;
+        key=std::to_string(match)+":"+std::to_string(round)+":"+std::to_string(projectile)+":"+std::to_string(victim)+":"+std::to_string(life);
+        return true;
+    };
+    auto deferRiot=[&](const Net::ThrowableEvent& event) {
+        std::string key;if(!pendingRiot(event,key))return;
+        for(const auto& old:riotDeferred){std::string prior;if(pendingRiot(old,prior)&&prior==key)return;}
+        if(riotDeferred.size()<32)riotDeferred.push_back(event);
+    };
     auto defer=[&](const Net::ThrowableEvent& event,const DeferredAirKey& key){
         for(auto& old:deferred){DeferredAirKey prior;if(deferredAirKey(old.line,prior)&&prior.epoch==key.epoch&&prior.id==key.id&&prior.index==key.index){if(key.seq>prior.seq)old=event;return;}}
         if(deferred.size()>=128)deferred.erase(deferred.begin());
@@ -243,6 +281,8 @@ void Game::throwPump() {
     };
     for(auto& ev:net.evThrowable) {
         const std::string& s=ev.line;int epoch=0,id=0;
+        if(s.rfind("RI ",0)==0){if(!rocketRiotRead(ev.sender,s))deferRiot(ev);continue;}
+        if(s.rfind("RCV ",0)==0){riotCoverRead(ev.sender,s);continue;}
         if(s.compare(0,3,"RK ")==0){rpgRead(ev.sender,s);continue;}
         if(s.compare(0,3,"QR ")==0||s.compare(0,3,"QS ")==0){trainRead(ev.sender,s);continue;}
         if(s.compare(0,3,"DR ")==0||s.compare(0,3,"DS ")==0){
@@ -254,7 +294,7 @@ void Game::throwPump() {
         if(s.compare(0,3,"AR ")==0||s.compare(0,3,"AS ")==0||s.compare(0,3,"AM ")==0){antiAirRead(ev.sender,s);continue;}
         if(s.compare(0,3,"GR ")==0||s.compare(0,3,"GS ")==0||s.compare(0,3,"GA ")==0){gunshipRead(ev.sender,s);continue;}
         if(s.compare(0,3,"TY ")==0) {
-            if(sscanf(s.c_str()+3,"%d",&epoch)==1 && epoch>throwEpoch){throwEpoch=epoch;for(auto& g:grenadesList)refund(g);grenadesList.clear();smokes.clear();throwDead.clear();throwSmoke.clear();air.strikes.clear();air.creditedEnemies.clear();airEffectsReset();gunshipReset();palaceReset();flashBlind=flashBlindTotal=0;}
+            if(sscanf(s.c_str()+3,"%d",&epoch)==1 && epoch>throwEpoch){throwEpoch=epoch;for(auto& g:grenadesList)refund(g);grenadesList.clear();smokes.clear();throwDead.clear();throwSmoke.clear();air.strikes.clear();air.creditedEnemies.clear();airEffectsReset();gunshipReset();palaceReset();riotCoverReset();flashBlind=flashBlindTotal=0;}
             continue;
         }
         if(s.compare(0,3,"TJ ")==0){int life=0,charges=-1;int fields=sscanf(s.c_str()+3,"%d %d %d %d",&epoch,&id,&life,&charges);if(fields>=2&&epoch==throwEpoch)for(auto& g:grenadesList)if(g.requestId==id){refund(g);if(g.type==GT_AIR&&fields==4&&life==airLife(net.myId())&&charges>=0&&charges<=1)air.charges=charges;}continue;}
@@ -279,6 +319,11 @@ void Game::throwPump() {
             if(!p || !p->alive || (gunshipOperator(ev.sender)||antiAirOperator(ev.sender)) || (gameMode==MODE_EXTRACTION&&!extractionActive(p->id)) || epoch!=throwEpoch){reject();continue;}
             if(g.requestId<=throwRequests[ev.sender])continue;
             throwRequests[ev.sender]=g.requestId;
+            if(rocketRiotOn()) {
+                const auto* shooter=pvpm.find(p->id);
+                const Vec3 eye(p->x,p->y+1.6f,p->z);const float speed=length(g.vel);
+                if(!shooter||!shooter->alive||pvpm.over||g.requestId<1||g.requestId>10000000||g.airLife!=shooter->life||p->weapon!=RIOT_WEAPON||!g.impact||g.rocket||g.type!=GT_FRAG||speed<48||speed>80||length(g.pos-eye)>2.4f||!lineOfSight(eye,g.pos)){reject();continue;}
+            }
             if(worldWarOn()&&(g.impact||(g.type!=GT_FRAG&&g.type!=GT_SMOKE&&g.type!=GT_AIR))){reject();continue;}
             if(pvpEvolutionOn()) {
                 const auto* assigned=pvpm.find(p->id);
@@ -310,7 +355,11 @@ void Game::throwPump() {
                 if(sp>1e-3f)g.heading=normalize(g.vel);
                 rpgs.shotRate[ev.sender]=rc.reloadTime*.7f;
             }
-            throwRate[ev.sender]=.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
+            if(rocketRiotOn()){
+                g.radius=RIOT_BLAST_RADIUS;g.dmg=RIOT_ENEMY_DAMAGE;g.selfDmg=RIOT_SELF_DAMAGE;g.armDist=0;g.origin=g.pos;g.fuse=4;
+                pvpm.noteFire(g.throwOwner,false,false);
+            }
+            throwRate[ev.sender]=rocketRiotOn()?RIOT_SHOT_INTERVAL:.2f;grenadesList.push_back(g);net.sendThrowable(throwLine("TS",throwEpoch,g));
         } else {
             if(epoch!=throwEpoch || g.throwId<=0)continue;
             if(s.compare(0,3,"TD ")==0) {
@@ -337,6 +386,9 @@ void Game::throwPump() {
         const auto dead=throwDead.find(key.id);return known||(dead!=throwDead.end()&&(dead->second&8));
     }),deferred.end());
     net.evThrowable.swap(deferred);
+    for(const auto& event:riotDeferred)if(!rocketRiotRead(event.sender,event.line)){
+        std::string key;if(pendingRiot(event,key))net.evThrowable.push_back(event);
+    }
     for(const auto& event:structureDeferred) {
         int epoch=0;sscanf(event.line.c_str()+3,"%d",&epoch);
         if(epoch==throwEpoch)structureRead(event.sender,event.line);
@@ -362,6 +414,7 @@ void Game::throwSyncState(float dt) {
 void Game::updateGrenades(float dt) {
     palaceUpdate(dt);
     structureUpdate(dt);
+    riotCoverUpdate(dt);
     airUpdate(dt);
     updateSmoke(dt);
     for(auto& e:enemies)e.blindT=std::max(0.0f,e.blindT-dt);

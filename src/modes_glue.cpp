@@ -13,16 +13,16 @@
 static Vec4 teamC(int t) { return pvpTeamColor(t); }
 
 float Game::modesReloadMul() const {
-    if(huntOn())return 1.f;
+    if(huntOn()||rocketRiotOn())return 1.f;
     if(pvpEvolutionOn())return std::min(1.5f,evolutionChaosReloadMul()/pvpm.evolutionReloadScale(pvpLocalId()));
     return gameMode!=MODE_EXTRACTION && pvpm.active && !worldWarOn() ? 1.0f / perkReloadScale(perk) : 1.0f;
 }
-float Game::modesSprintMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn()) ? perkSprintScale(perk) : 1.0f; }
-float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn()) ? perkRegenScale(perk) : 1.0f; }
-float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn()) ? perkStepScale(perk) : 1.0f; }
+float Game::modesSprintMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()) ? perkSprintScale(perk) : 1.0f; }
+float Game::modesRegenMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()) ? perkRegenScale(perk) : 1.0f; }
+float Game::modesStepMul() const { return pvpm.active && !(huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()) ? perkStepScale(perk) : 1.0f; }
 
 void Game::modesScavenge() {
-    if((huntOn() || pvpEvolutionOn() || worldWarOn()))return;
+    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()))return;
     if(gameMode==MODE_EXTRACTION)return;
     float f = perkScavengeAmmo(perk);
     if (!pvpm.active || f <= 0) return;
@@ -60,7 +60,7 @@ void Game::modesOnEvent(const ModeEvent& e) {
         case ModeEvent::STREAK_USED: addFeed(nameOf(e.a) + " CALLED IN " + STREAK_NAMES[clampInt(e.b, 0, STK_COUNT - 1)], white); break;
         case ModeEvent::CRATE_CLAIMED:
             if(e.a==CR_HEALTH&&(!net.active()||net.isHost())) {
-                if(auto* recipient=pvpm.find(e.b))if(recipient->alive&&recipient->health>0){recipient->health=100;pvpSyncVitals(e.b);}
+                if(auto* recipient=pvpm.find(e.b))if(recipient->alive&&recipient->health>0){recipient->health=pvpMaxHealth(e.b);pvpSyncVitals(e.b);}
             }
             if (e.b == me) {
                 addFeed(std::string("CARE PACKAGE: ") + CRATE_NAMES[clampInt(e.a, 0, CR_COUNT - 1)], gold);
@@ -127,7 +127,7 @@ void Game::modesUpdate(float dt, bool authority) {
 
 // ------------------------------------------------------------------------------------------------------------------ HUD
 void Game::modesDrawHud() {
-    if (huntOn()||!pvpm.active) return;
+    if (huntOn()||rocketRiotOn()||!pvpm.active) return;
     const ModeState& ms = pvpm.ms;
     float W = (float)width, H = (float)height, cx = W * 0.5f, ui = hudUi(W, H);
     const HudLayout HL = hudLayout(W, H);
@@ -168,7 +168,7 @@ void Game::modesDrawHud() {
         C(oy + 15.0f * ui, 0.4f, ms.hpOwner >= 0 ? teamC(ms.hpOwner) : dim, ms.hpContested ? "CONTESTED" : (ms.hpOwner >= 0 ? std::string(pvpTeamName(ms.hpOwner,pvpm.mode)) + " HOLD THE HILL" : std::string("UNCLAIMED")));
     }
     // streak / perk column under the minimap (powerups zone)
-    if((huntOn() || pvpEvolutionOn() || worldWarOn()))return;
+    if((huntOn() || pvpEvolutionOn() || worldWarOn() || rocketRiotOn()))return;
     float px = HL[HE_POWERUPS].x, py = HL[HE_POWERUPS].y;
     float y = py;
     if (perk > 0) { hud.text(fontSmall, px, y, 0.4f * ui, dim, std::string("PERK  ") + PERK_NAMES[perk]); y += 14.0f * ui; }
