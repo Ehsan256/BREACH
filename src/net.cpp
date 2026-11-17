@@ -1187,10 +1187,15 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         }
         if(reclaim) {
             const sockaddr_in previous=reclaim->addr;
+            const bool changed=previous.sin_addr.s_addr!=from.sin_addr.s_addr||previous.sin_port!=from.sin_port;
             for(auto& address:m_peers)if(address.sin_addr.s_addr==previous.sin_addr.s_addr&&address.sin_port==previous.sin_port)address=from;
             for(auto& channel:m_rel)if(channel.addr.sin_addr.s_addr==previous.sin_addr.s_addr&&channel.addr.sin_port==previous.sin_port)channel.addr=from;
-            reclaim->addr=from;reclaim->lastHeard=now;reclaim->disconnected=true;
-            m_joinedTotal++;known=true;
+            // A duplicated HELLO may follow RCA. Only a replacement endpoint
+            // starts another recovery; a healthy same-endpoint retry is inert.
+            reclaim->addr=from;reclaim->lastHeard=now;
+            reclaim->disconnected=reclaim->disconnected||changed;
+            if(changed)m_joinedTotal++;
+            known=true;
         }
         if (!known) { m_peers.push_back(from); m_joinedTotal++; }
         int id = 0, team = 0;
