@@ -227,7 +227,10 @@ Track buildTrack(int wi, bool empty) {
         add(K(RP_MAG_OUT,.30f).gr(.05f,-.08f,.16f).h(release).b(0,0));
         add(M(RP_MAG_OUT,1).h(cylinder).hr(0,0,.25f));
         add(M(RP_MAG_SWAP,.22f).h(cylinder+Vec3(0,0,-.07f)).hr(0,0,.25f));
-        add(M(RP_MAG_SWAP,.58f).h(-.27f,-.38f,-.12f));
+        // Turn the speedloader with the reaching wrist at the pouch, then
+        // square it to the cylinder on approach. Its rounds and glove share
+        // this frame; the hand need not bend sideways to retain the loader.
+        add(M(RP_MAG_SWAP,.58f).h(-.27f,-.38f,-.12f).hr(0,.90f,0));
         add(M(RP_MAG_SWAP,1).h(cylinder+Vec3(-.03f,0,.14f)));
         add(M(RP_MAG_IN,.65f).h(cylinder+Vec3(0,0,.055f)));
         add(M(RP_MAG_IN,.90f).h(cylinder));
@@ -1777,6 +1780,13 @@ void Game::updateViewmodel(float dtIn) {
         } else if(w.rl.phase==RP_MAG_OUT&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_MAG_OUT))/std::max(.001f,w.rl.dur[RP_MAG_OUT]);
             left.glove=handlingRigidBlend(left.glove,handlingMagazineHand(wi,vm.model*seat,tune.scale),sm01((u-.26f)/(GRAB_U-.26f)));
+        } else if(w.rl.phase==RP_CHARGE&&wi==6) {
+            // Release the loaded round before reaching for the closing
+            // barrel. Switching straight to the old free-hand frame twisted
+            // the wrist at the charge boundary even with a stable elbow.
+            const float u=(w.rl.t-reloadPhaseStart(w.rl,RP_CHARGE))/std::max(.001f,w.rl.dur[RP_CHARGE]);
+            const Mat4 loaded=handlingMagazineHand(wi,vm.model*handMat(geo.grabP,geo.grabR),tune.scale);
+            left.glove=handlingRigidBlend(loaded,left.glove,sm01(u/.45f));
         } else if(w.rl.phase==RP_CHARGE&&!geo.roundsMag) {
             float u=(w.rl.t-reloadPhaseStart(w.rl,RP_CHARGE))/std::max(.001f,w.rl.dur[RP_CHARGE]);
             const auto action=handlingChargeGrip(wi,vm.slideBack);
@@ -1806,12 +1816,12 @@ void Game::updateViewmodel(float dtIn) {
             Mat4 held=vm.model*handFrame(1,handlingSupportSocket(wi,foregrip),handlingSupportPoint(wi,foregrip),tune.scale);
             left.glove=handlingRigidBlend(handlingMagazineHand(wi,vm.model*seat,tune.scale),held,sm01(u));
         }
-        if((wi==0||wi==9)&&w.rl.dur[RP_CHARGE]>0) {
+        if((wi==0||wi==9||(wi==8&&classic))&&w.rl.dur[RP_CHARGE]>0) {
             const auto action=handlingChargeGrip(wi,vm.slideBack);
             const float released=reloadPhaseStart(w.rl,RP_CHARGE)+action.release*w.rl.dur[RP_CHARGE];
             if(w.rl.t>=released) {
-                // A fixed receiver catch needs one continuous return to the
-                // real support grip. Rejoining an unrelated free-wrist track
+                // Leave the receiver control for the real support grip in
+                // one continuous return. Rejoining a legacy free-wrist track
                 // in the last70ms of CHARGE made reach fitting jerk the gun.
                 // Use the remaining charge+return time, preserving both the
                 // release moment and the existing ready/ammunition deadline.
@@ -1839,6 +1849,26 @@ void Game::updateViewmodel(float dtIn) {
         auto& left=handling.hands[1];float blend=std::max(aid,device);
         left.glove=handlingRigidBlend(left.glove,task,blend);left.pose=handLerp(left.pose,handPreset(HP_OPEN),blend);
         if(blend>.5f)left.contact=WHC_DEVICE;
+    }
+    // Loose rounds and a revolver loader can turn in the carrying hand while
+    // travelling from the pouch. Keep that free carry aligned with the moving
+    // forearm, then square the prop to its fixed insertion frame on approach.
+    // Rotate hand and ammunition together so their contact is never broken.
+    if(w.reloading&&(wi==6||wi==W_RPG||wi==W_MARSHAL)&&w.rl.phase==RP_MAG_SWAP) {
+        auto& left=handling.hands[1];
+        const auto arm=advanceViewArm(1,left.glove,handling.armsInit?&handling.arms[1]:nullptr,dt);
+        const Vec3 from=normalize(left.glove.transformDir({0,1,0})),to=normalize(arm.wrist-arm.elbow);
+        const float angle=std::acos(clampf(dot(from,to),-1,1));Vec3 axis=cross(from,to);
+        const float begin=reloadPhaseStart(w.rl,RP_MAG_SWAP),end=begin+w.rl.dur[RP_MAG_SWAP];
+        const float weight=1-sm01((w.rl.t-(end-.12f))/.12f);
+        if(angle>.96f&&length2(axis)>.000001f) {
+            axis=normalize(axis);const float turn=(angle-.96f)*weight;
+            auto rotate=[&](const Vec3& p){return p*std::cos(turn)+cross(axis,p)*std::sin(turn)+axis*dot(axis,p)*(1-std::cos(turn));};
+            Mat4 rotation;for(int col=0;col<3;++col){const Vec3 p=rotate(col==0?Vec3(1,0,0):col==1?Vec3(0,1,0):Vec3(0,0,1));rotation.m[col*4]=p.x;rotation.m[col*4+1]=p.y;rotation.m[col*4+2]=p.z;}
+            const Vec3 wrist=left.glove.transformPoint({});const Mat4 fit=Mat4::translation(wrist)*rotation*Mat4::translation(-wrist);
+            left.glove=fit*left.glove;vm.handM=fit*vm.handM;
+            if(left.contact==WHC_MAGAZINE)vm.magM=fit*vm.magM;
+        }
     }
     // Free hands still obey the same arm span as a held weapon. Fit the entire
     // carried object with its hand(s), so a knife thrust or grenade release
@@ -1878,6 +1908,11 @@ void Game::updateViewmodel(float dtIn) {
 
     vm.muzzleV = vm.model.transformPoint(armoryMuzzle(appearance));
     vm.ejectV = vm.model.transformPoint(geo.eject);
+    {
+        const auto sample=handlingSample(handling);
+        for(int side=0;side<2;++side)handling.arms[side]=advanceViewArm(side,sample.wrist[side],handling.armsInit?&handling.arms[side]:nullptr,dt);
+        handling.armsInit=true;
+    }
     vm.poseValid = true;
 
     updateDroppedMags(dtIn);
@@ -1948,12 +1983,12 @@ void Game::drawViewmodel(const Mat4& proj) {
         glActiveTexture(GL_TEXTURE3);glBindTexture(GL_TEXTURE_2D,handRough);vmShader.set1i("uUseRough",handRough?1:0);
         for(int side=0;side<2;side++)if(h.holsterHands[side].on) {
             const auto& hand=h.holsterHands[side];Mat4 wrist=lower*hand.glove;
-            g_viewHands.pose(side,hand.pose);vmShader.setMat4("uModel",wrist);
+            g_viewHands.poseArm(side,wrist,&h.arms[side]);g_viewHands.pose(side,hand.pose);vmShader.setMat4("uModel",wrist);
             glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,viewHandGloveTex());
             const GLuint normal=viewHandGloveNormal();
             glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,normal);
             vmShader.set1i("uUseNormal",normal?1:0);vmShader.set1f("uRough",.82f);g_viewHands.glove(side).draw();
-            g_viewHands.poseArm(side,wrist);vmShader.setMat4("uModel",Mat4());
+            vmShader.setMat4("uModel",Mat4());
             const GLuint armTexture=viewHandArmTex(),armNormal=viewHandArmNormal();
             glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,armTexture?armTexture:texCamo.id);
             glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,armNormal);
@@ -2026,11 +2061,11 @@ void Game::drawViewmodel(const Mat4& proj) {
         auto drawHand = [&](int side, const HandDraw& h) {
             if (!h.on) return;
             { static const char* hv2 = getenv("MW4_VMHIDE"); if (hv2 && ((side == 1 && strstr(hv2, "left")) || (side == 0 && strstr(hv2, "right")))) return; }     // debug: hide one hand
-            g_viewHands.pose(side, h.pose);
+            const auto& arm=vm.handling.arms[side];
+            g_viewHands.poseArm(side,h.glove,length2(arm.requestedWrist-h.glove.transformPoint({}))<1.e-8f?&arm:nullptr);g_viewHands.pose(side, h.pose);
             drawPart(g_viewHands.glove(side),DV*h.glove,viewHandGloveTex(),.82f,viewHandGloveNormal(),viewHandRoughTex());
             static const char* hv = getenv("MW4_VMHIDE");          // debug: MW4_VMHIDE=sleeve hides the forearms so the gloves can be judged
             if (!(hv && strstr(hv, "sleeve"))) {
-                g_viewHands.poseArm(side,h.glove);
                 const GLuint armTexture=viewHandArmTex();
                 const bool periodTint=worldWarOn()&&!armTexture;
                 vmShader.set3f("uBaseColor",periodTint?(worldWarTeam()==1?Vec3(.16f,.21f,.18f):Vec3(.28f,.25f,.14f)):Vec3(1));

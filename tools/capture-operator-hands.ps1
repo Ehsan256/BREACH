@@ -1,4 +1,8 @@
-param([Parameter(Mandatory=$true)][string]$Build,[string[]]$Only=@())
+param([Parameter(Mandatory=$true)][string]$Build,[string[]]$Only=@(),
+      [double[]]$ReloadSteps=@(),[int[]]$SweepWeapons=@(8),
+      [ValidateRange(0,4)][int]$SweepSkin=2,
+      [ValidateSet('empty','tactical','both')][string]$Sweep='both',
+      [switch]$Motion)
 $ErrorActionPreference='Stop'
 $buildRoot=(Resolve-Path -LiteralPath $Build).Path
 $executable=Join-Path $buildRoot 'Breach.exe'
@@ -117,6 +121,25 @@ $cases['anti-air']=@{Weapon=0;Scene='aa-lock';VM='nofire';PvpProbe='aa-lock'}
 $cases['cache']=@{Weapon=0;Skin=0;Scene='cache';VM='nofire'}
 $cases['m4-catch']=@{Weapon=0;Skin=1;Scene='reload-catch';VM='nofire';Reload=.77}
 $cases['deagle-catch']=@{Weapon=9;Skin=3;Scene='reload-catch';VM='nofire';Reload=.78}
+if($ReloadSteps.Count -or $Motion) {
+    $cases=[ordered]@{}
+    foreach($weapon in $SweepWeapons) {
+        if($weapon -lt 0 -or $weapon -gt 26 -or $weapon -eq 4){throw 'Reload sweeps require an existing firearm.'}
+        foreach($kind in @('empty','tactical')) {
+            if($Sweep -ne 'both' -and $Sweep -ne $kind){continue}
+            if($Motion) {
+                $name=('motion-w{0:D2}-s{1}-{2}' -f $weapon,$SweepSkin,$kind)
+                $cases[$name]=@{Weapon=$weapon;Skin=$SweepSkin;Scene=('motion-'+$kind);VM='nofire';Frames=420}
+                continue
+            }
+            foreach($step in $ReloadSteps) {
+                if($step -le 0 -or $step -ge 1){throw 'Reload fractions must be between zero and one.'}
+                $name=('arm-w{0:D2}-s{1}-{2}-r{3:D3}' -f $weapon,$SweepSkin,$kind,[int][math]::Round($step*1000))
+                $cases[$name]=@{Weapon=$weapon;Skin=$SweepSkin;Scene=$(if($kind -eq 'empty'){'reload'}else{'tactical'});VM='nofire';Reload=$step}
+            }
+        }
+    }
+}
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
 if(!$requested.Count){$requested=@($cases.Keys)}
 foreach($name in $requested){if(!$cases.Contains($name)){throw "Unknown capture: $name"}}
@@ -134,6 +157,7 @@ try {
   else {$settings+=";MW4_OPERATOR_HANDS_PROBE=$($case.Scene);MW4_OPERATOR_HANDS_WEAPON=$($case.Weapon);MW4_OPERATOR_HANDS_SKIN=$($case.Skin)"}
   if($case.ContainsKey('Reload')){$settings+=";MW4_RELOADT="+$case.Reload.ToString('0.000',[Globalization.CultureInfo]::InvariantCulture)}
   $arguments="--demo --static --mode 1 --pvp-mode 12 --map 0 --noai --weapon $($case.Weapon) --quality 1 --scale 1 --frames 90 --shot $shot --mute"
+  if($case.ContainsKey('Frames')){$arguments=$arguments.Replace('--frames 90',('--frames '+$case.Frames))}
   # The AA fixture needs registered PvP rules; Foundry Crossing is map 11.
   if($case.PvpProbe){$arguments="--demo --static --mode 2 --map 11 --noai --weapon 0 --quality 1 --scale 1 --frames 240 --shot $shot --mute"}
   $started=Get-Date;Write-Output "Capturing $name on a private inactive desktop"
@@ -148,8 +172,14 @@ try {
   if(!(Select-String -LiteralPath $resultLog -SimpleMatch $marker)){throw "Native hand fixture failed for $name; see $resultLog"}
   if($case.PvpProbe -and !(Select-String -LiteralPath $resultLog -Pattern '\[operator-hands\] \w+: \d+ articulated vertices')){throw "Operator hand model was not loaded for $name; see $resultLog"}
   if(!(Select-String -LiteralPath $resultLog -SimpleMatch "Screenshot saved: $shot")){throw "Screenshot was not saved for $name"}
+  $motionFrames=@()
+  if($Motion) {
+    $motionFrames=@(Get-ChildItem -LiteralPath $buildRoot -Filter ("operator-hands-$name-f*.bmp") | Where-Object {$_.LastWriteTime -ge $started} | Sort-Object Name | ForEach-Object {$_.FullName})
+    $frameRecords=@(Select-String -LiteralPath $resultLog -Pattern '^\[operatorhandsmotion\] frame=')
+    if($motionFrames.Count -le 20 -or $motionFrames.Count -ne $frameRecords.Count){throw "Incomplete motion frames for $name"}
+  }
   if((Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash -ne $binaryHash){throw 'Engine changed during captures'}
-  $results=@($results|Where-Object {$_.Name -ne $name})+@{Name=$name;Weapon=$case.Weapon;Scene=$case.Scene;ExitCode=$exitCode;Screenshot=$shotPath;Log=$resultLog;Arguments=$arguments;Environment=$settings;EngineSHA256=$binaryHash;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
+  $results=@($results|Where-Object {$_.Name -ne $name})+@{Name=$name;Weapon=$case.Weapon;Scene=$case.Scene;ExitCode=$exitCode;Screenshot=$shotPath;MotionFrames=$motionFrames;Log=$resultLog;Arguments=$arguments;Environment=$settings;EngineSHA256=$binaryHash;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
   $results|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifest -Encoding UTF8
   Write-Output "Saved $shotPath"
  }

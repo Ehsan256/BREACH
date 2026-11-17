@@ -151,8 +151,8 @@ void Game::antiAirDrawViewmodel() {
     for(int side:{0,1}) {
         Mat4 hand=model*handFrame(side,side?Vec3(0,-.095f,-.72f):Vec3(.002f,-.112f,-.38f));
         const HandPose fingers=side?handPreset(HP_VGRIP):handLerp(handPreset(HP_PISTOL),trigger,clampf(recoil*4,0,1));
-        g_viewHands.pose(side,fingers);
-        g_viewHands.poseArm(side,hand);vmShader.set1f("uMetal",0);vmShader.set1f("uRough",.85f);
+        g_viewHands.poseArm(side,hand);g_viewHands.pose(side,fingers);
+        vmShader.set1f("uMetal",0);vmShader.set1f("uRough",.85f);
         glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,viewHandGloveTex());vmShader.set1i("uUseTex",1);
         const GLuint normal=viewHandGloveNormal();
         glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,normal);glActiveTexture(GL_TEXTURE0);
