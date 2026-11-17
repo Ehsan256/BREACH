@@ -262,6 +262,7 @@ struct PlayerState {
     float health = 100, lastDamage = 99;
     float armor = 0;                   // 0..ARMOR_MAX vest points: absorbs ARMOR_ABSORB of every hit until depleted (damagePlayer)
     float stamina = 1, staminaDelay = 0;
+    float slideT = 0, slideCooldown = 0, slidePose = 0; // bounded crouch slide; no added speed
     float bobPhase = 0, bobAmt = 0;
     float stepDist = 0;
     float shake = 0;
@@ -1771,7 +1772,8 @@ private:
     float sprintOutT = 0, fireBufT = 0;   // sprint-to-fire delay left / buffered semi-auto click
     float lowAmmoPulse = 0;               // HUD low-ammo pulse phase
     bool  wpnMenuOpen = false, wpnMenuSticky = false;   // X quick menu: open / stays open after a tap
-    int   wpnMenuSel = 0;
+    int   wpnMenuSel = 0, wpnMenuCategory = -1;
+    std::vector<int> quickWeaponList() const;
     float wpnMenuHold = 0, wpnSlotFlash = 0;
     Texture signatureArt[SIGNATURE_COUNT];
     bool signatureArtTried[SIGNATURE_COUNT] = {};
@@ -1788,6 +1790,8 @@ public:
     armory::UiState armoryUi;
     ArmoryPreview armoryPreview;
     int armoryMelee = 0;
+    bool deathLoadoutOpen = false;
+    bool deathLoadoutAllowed() const;
     bool armoryVisible() const;
     void armoryOpen(int returnPage = 0);
     void armoryBack();

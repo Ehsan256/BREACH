@@ -291,6 +291,7 @@ void buildAccessories(ArmoryPreview& p) {
 }
 void material(Shader& shader,const GunMaterial& m,GLuint albedo,bool scene) {
     shader.set1f("uEmissive",0);
+    shader.set1i("uUseRough",0); // reset the operator atlas path before every gun material
     shader.set1i("uUseTex",1);shader.set1i("uUseNormal",m.normal?1:0);shader.set3f("uBaseColor",{1,1,1});
     glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,albedo?albedo:m.albedo);
     glActiveTexture(GL_TEXTURE2);glBindTexture(GL_TEXTURE_2D,m.normal);

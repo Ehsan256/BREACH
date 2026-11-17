@@ -16,12 +16,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide"
 };
 
 void settingsSetVmPreset(int p) {
@@ -190,6 +190,14 @@ void settingsLoadFrom(const std::string& p) {
         }
     }
     if(!bindingSeen[ACT_COOP_COMMAND]){g_set.key[ACT_COOP_COMMAND]=settingsDefaultKey(ACT_COOP_COMMAND);for(int old=0;old<ACT_COOP_COMMAND;old++)if(g_set.key[old]==g_set.key[ACT_COOP_COMMAND]){g_set.key[ACT_COOP_COMMAND]=freeBinding(ACT_COOP_COMMAND);g_setDirty=true;break;}}
+    // Migrate the former default knife key to L, preserving other custom keys.
+    if(!bindingSeen[ACT_SLIDE]) {
+        if(g_set.key[ACT_THROWKNIFE]=='C') { g_set.key[ACT_THROWKNIFE]=freeBinding(ACT_THROWKNIFE); g_setDirty=true; }
+        for(int a=0;a<ACT_SLIDE;a++)if(g_set.key[a]==g_set.key[ACT_SLIDE]) {
+            g_set.key[ACT_SLIDE]=freeBinding(ACT_SLIDE);break;
+        }
+        g_setDirty=true;
+    }
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)

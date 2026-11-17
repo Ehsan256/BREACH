@@ -19,6 +19,13 @@ gloves and sleeves for Ghost, Price, Soap and Farah. The armored Juggernaut and
 WWII soldiers use neutral service gloves. Meshes and materials ship with normal
 builds; no Counter-Strike installation is needed for the hands.
 
+[Movement and deployment loadouts](docs/SLIDE_AND_DEPLOY_LOADOUTS.md): **C** slides
+from a grounded sprint, firing returns the gun to ready while running, and the
+Armory has a denser collection and **/** name search. In modes with editable
+loadouts, **L** opens the Armory while dead; **Esc** returns to spectating and
+**Space** requests deployment. The default throwing knife is now **L** during
+play. **X**, then **Q/E**, browses field weapons by category.
+
 Squad support: tap **Mouse 3** to ping a visible threat/location, hold it to
 request ammunition; the binding is editable in Controls. Teammate health,
 downed status and rescue distance appear below the minimap. Brief transport

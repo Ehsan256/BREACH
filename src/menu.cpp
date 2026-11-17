@@ -1174,7 +1174,7 @@ void Game::inputKey(int vk, bool down, bool repeat) {
         if (armoryVisible()) { armoryBack(); return; }
         if (pvpOn() && pvpm.over) { keys[vk]=true; pressed[vk]=true; return; }
         if (state==ST_PLAY && upg.open) { upg.open=false; upg.autoOpened=false; clearGameplayInput(); return; }
-        if (state==ST_PLAY && wpnMenuOpen) { wpnMenuOpen=false; wpnMenuSticky=false; clearGameplayInput(); return; }
+        if (state==ST_PLAY && wpnMenuOpen) { const bool pointer=wpnMenuSticky;wpnMenuOpen=false;wpnMenuSticky=false;if(pointer)captureMouse(true);clearGameplayInput();return; }
         if (gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
             net.leave(); netChoice=0; netAutoDeploy=false; state=ST_MENU; menuGo(0); captureMouse(false); clearGameplayInput(); return;
         }
@@ -1439,14 +1439,79 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
 }
 
 // in-match X menu: the panel on the left of the screen, hints underneath
+namespace {
+struct FieldWeaponLayout {
+    float s,x,y,w,h,left,top,bottom,rowH;
+    int visible,first;
+    FieldWeaponLayout(int width,int height,int count,int selected) {
+        const float W=float(width),H=float(height);s=std::min(W/1280.f,H/720.f);
+        x=W*.08f;y=H*.15f;w=W*.84f;h=H*.70f;left=w*.46f;
+        visible=std::min(7,count);first=clampInt(selected-visible/2,0,std::max(0,count-visible));
+        top=y+78*s;bottom=y+h-66*s;rowH=(bottom-top)/std::max(1,visible);
+    }
+};
+}
+int fieldWeaponHit(int width,int height,const std::vector<int>& choices,int selected,float mx,float my) {
+    const auto it=std::find(choices.begin(),choices.end(),selected);
+    FieldWeaponLayout l(width,height,int(choices.size()),it==choices.end()?0:int(it-choices.begin()));
+    if(mx<l.x+12*l.s||mx>=l.x+l.left-12*l.s||my<l.top||my>=l.bottom)return -1;
+    const int row=int((my-l.top)/l.rowH);
+    return row>=0&&row<l.visible?choices[l.first+row]:-1;
+}
 void Game::drawWeaponMenu() {
-    const float W = (float)width, H = (float)height;
-    const HudLayout HL = hudLayout(W, H);                      // X menu zone: left of the ammo stack, below the top-centre stack, above the vitals
-    const float us = std::min(HL.ui, 1.5f);
-    float pw = HL.weaponMenu.w, ph = HL.weaponMenu.h;
-    float px = HL.weaponMenu.x, py = HL.weaponMenu.y;
-    hud.rect(0, 0, W, H, Vec4(0.0f, 0.0f, 0.0f, 0.28f));
-    drawWeaponPanel(px, py, pw, ph, wpnMenuSel, curWeapon, 1.0f, true);
-    hud.text(fontSmall, px, py + ph + 10, 0.38f * us, Vec4(0.78f, 0.82f, 0.80f, 0.95f),
-             "WHEEL / W S MOVE   CLICK OR ENTER EQUIP   RELEASE " + keyName(g_set.key[ACT_WEAPON_MENU]) + " EQUIPS   ESC CLOSES");
+    bakeWeaponIcons();
+    const float W=float(width),H=float(height),s=std::min(W/1280.f,H/720.f);
+    const auto list=quickWeaponList();
+    const auto found=std::find(list.begin(),list.end(),wpnMenuSel);
+    FieldWeaponLayout layout(width,height,int(list.size()),found==list.end()?0:int(found-list.begin()));
+    const float x=layout.x,y=layout.y,w=layout.w,h=layout.h,left=layout.left;
+    const Vec4 ink(.93f,.96f,.95f,1),dim(.58f,.68f,.69f,1),accent(.46f,.88f,.78f,1);
+    auto text=[&](float tx,float ty,float tw,float scale,Vec4 c,const std::string& value) {
+        hud.text(fontSmall,tx,ty,hudFit(scale*s,fontSmall.measure(value,scale*s),tw),c,value);
+    };
+    auto icon=[&](int weapon,float ix,float iy,float iw,float ih) {
+        if(!texWeaponIcon||weapon<0||weapon>=WEAPON_COUNT)return;
+        hud.setTextureRGBA(texWeaponIcon);
+        hud.rectTex(ix,iy,iw,ih,weaponIconUV[weapon][0],weaponIconUV[weapon][1],weaponIconUV[weapon][2],weaponIconUV[weapon][3],ink);
+        hud.setTexture(hud.whiteTex);
+    };
+    hud.rect(0,0,W,H,{.005f,.01f,.018f,.48f});
+    hud.rect(x,y,w,h,{.022f,.037f,.045f,.97f});
+    hud.rect(x,y,w,2*s,accent);
+    static const char* names[]={"ASSAULT RIFLES","SMGS","LMGS","PRECISION","SHOTGUNS","SIDEARMS","LAUNCHERS","MELEE"};
+    const auto choices=quickWeaponList();
+    const std::string category=wpnMenuCategory<0?"ALL CARRIED WEAPONS":names[wpnMenuCategory];
+    text(x+18*s,y+15*s,w-36*s,.58f,ink,"FIELD ARMORY / "+category);
+    text(x+18*s,y+43*s,w-36*s,.34f,dim,"Q / E  CATEGORY    |    WHEEL / UP / DOWN  SELECT    |    ENTER / CLICK  EQUIP");
+    auto it=std::find(choices.begin(),choices.end(),wpnMenuSel);
+    const int selected=it==choices.end()?0:int(it-choices.begin());
+    const int visible=layout.visible,first=layout.first;
+    const float top=layout.top,bottom=layout.bottom,rowH=layout.rowH;
+    for(int r=0;r<visible;r++) {
+        const int weapon=choices[first+r];const float ry=top+r*rowH;
+        const bool chosen=weapon==wpnMenuSel;
+        hud.rect(x+12*s,ry,left-24*s,rowH-3*s,chosen?Vec4(.11f,.24f,.25f,1):Vec4(.035f,.060f,.068f,1));
+        if(chosen)hud.rect(x+12*s,ry,3*s,rowH-3*s,accent);
+        icon(weapon,x+22*s,ry+7*s,78*s,std::min(39*s,rowH-12*s));
+        text(x+112*s,ry+9*s,left-130*s,.44f,ink,armory::weaponName(weapon));
+        const auto& state=weapons[weapon];
+        text(x+112*s,ry+29*s,left-130*s,.30f,weapon==curWeapon?accent:dim,
+            (weapon==curWeapon?"EQUIPPED  /  ":"")+std::to_string(state.mag)+" + "+std::to_string(state.reserve)+" ROUNDS");
+    }
+    const float dx=x+left+18*s,dw=w-left-36*s;
+    text(dx,top,dw,.72f,ink,armory::weaponName(wpnMenuSel));
+    icon(wpnMenuSel,dx,top+33*s,dw,std::min(dw*.5f,112*s));
+    WStat stats[12];const int count=weaponStats(wpnMenuSel,stats);
+    float sy=top+157*s;
+    for(int k=0;k<std::min(count,5);k++) {
+        text(dx,sy,dw*.35f,.33f,dim,stats[k].label);
+        hud.rect(dx+dw*.36f,sy+5*s,dw*.34f,4*s,{.13f,.20f,.22f,1});
+        hud.rect(dx+dw*.36f,sy+5*s,dw*.34f*stats[k].frac,4*s,accent);
+        text(dx+dw*.74f,sy,dw*.26f,.33f,ink,stats[k].val);sy+=23*s;
+    }
+    text(dx,bottom-34*s,dw,.32f,dim,"KIT CHANGES: L ON THE DEATH SCREEN");
+    text(x+18*s,y+h-48*s,w-36*s,.35f,accent,
+        "CURRENT  "+std::string(armory::weaponName(curWeapon))+"    /    PREVIOUS  "+armory::weaponName(lastWeapon));
+    text(x+18*s,y+h-24*s,w-36*s,.32f,dim,
+        std::to_string(selected+1)+" / "+std::to_string(choices.size())+"   |   RELEASE "+keyName(g_set.key[ACT_WEAPON_MENU])+" TO EQUIP   /   ESC CLOSE");
 }

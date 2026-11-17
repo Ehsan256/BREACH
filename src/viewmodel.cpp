@@ -1272,7 +1272,7 @@ void Game::updateViewmodel(float dtIn) {
 
     // ---- smoothed, phase-continuous walk bob
     float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    bool moving = player.onGround && hspeed > 0.6f;
+    bool moving = player.onGround && hspeed > 0.6f && player.slideT<=0;
     float ampT = moving ? smoothstepf(.15f,1.0f,hspeed)*clampf(hspeed / 5.3f, 0.0f, 1.5f) : 0.0f;
     spring(vm.bobAmp, vm.bobAmpV, ampT, 7.0f, dt);
     vm.bobPhase = player.bobPhase;   // camera, arms and footsteps share one distance-driven stride
@@ -1283,7 +1283,7 @@ void Game::updateViewmodel(float dtIn) {
     spring(vm.moveSide, vm.moveSideV, clampf(dot(player.vel, right) / 5.3f, -1.0f, 1.0f), 10.0f/inertia, dt);
 
     // ---- sprint blend
-    bool sprintNow = player.sprinting && !w.reloading && !aiming && throwTimer <= 0 && meleeTimer <= 0;
+    bool sprintNow = player.sprinting && !mouseDown[0] && fireBufT<=0 && w.burstLeft<=0 && !w.reloading && !aiming && throwTimer <= 0 && meleeTimer <= 0;
     float sprintTarget = sprintNow ? smoothstepf(.6f, 4.5f, hspeed) * (player.onGround ? 1.0f : .25f) : 0.0f;
     if ((vm.dbgFlags & 2) && !w.reloading && !aiming) sprintTarget = 1.0f;     // MW4_VMDBG=sprint: hold the full sprint pose without moving
     spring(vm.sprint, vm.sprintV, sprintTarget, (sprintTarget > vm.sprint ? 9.0f : 14.0f)/std::sqrt(carriedMass), dt);
@@ -1317,6 +1317,9 @@ void Game::updateViewmodel(float dtIn) {
     pos.y-=.008f*aimArc;pos.z-=.012f*aimArc;
     rotZ+=.025f*aimArc/std::sqrt(carriedMass);
 
+    // A stable low ready retains both weapon contacts through the ground slide.
+    pos.y-=.045f*player.slidePose;pos.z+=.025f*player.slidePose;
+    rotZ-=.055f*player.slidePose*(1-adsE)*motionStrength;
     float breathK = (1.0f - adsE * (refined?.95f:.85f))*motionStrength;
     pos.x += std::sin(gameTime * 1.15f) * 0.0016f * breathK;
     pos.y += std::sin(gameTime * 1.70f) * 0.0022f * breathK;
