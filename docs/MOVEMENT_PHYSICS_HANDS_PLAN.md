@@ -1,6 +1,7 @@
 # Movement, physics, hands and texture plan
 
-Status: planned, not implemented. Date: 2026-11-17.
+Status: initial movement/camera/connected-hand motion pass implemented; remaining
+phases planned. Date: 2026-11-17. [First-pass delivery](MOVEMENT_HANDS_PASS_01.md).
 
 Reference: https://claude.ai/artifact/BGY1SztrAYcJQHSsnHHGmp
 

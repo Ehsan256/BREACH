@@ -14,6 +14,11 @@ void airstrikeNativeProbe(Game&,float);
 void thermalNativeProbe(Game&,float);
 void evolutionChaosNativeProbe(Game&,float);
 void evoReplayNativeProbe(Game&,float);
+void stepHandlingSpring(float&,float&,float,float,float,float);
+bool refinedMotionEnabled() {
+    static const bool enabled=getenv("MW4_LEGACY_MOTION")==nullptr;
+    return enabled;
+}
 
 static const float LAUNCHER_DMG = 504.0f;        // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
@@ -525,10 +530,13 @@ void Game::updatePlayer(float dt) {
 
     if(huntOn())huntRotateLocal(-mouseDX*sens,dt);
 
-    float swayTX = clampf(-mouseDX * 0.0011f, -0.055f, 0.055f);
-    float swayTY = clampf(mouseDY * 0.0008f, -0.04f, 0.04f);
-    vmSwayX = lerpf(vmSwayX, swayTX, std::min(1.0f, dt * 14.0f));
-    vmSwayY = lerpf(vmSwayY, swayTY, std::min(1.0f, dt * 14.0f));
+    const bool refined=refinedMotionEnabled();
+    const float lookStep=refined?(dt>0?1.f/(60.f*std::max(dt,1.f/240.f)):0.f):1.f;
+    float swayTX = clampf(-mouseDX * lookStep * 0.0011f, -0.055f, 0.055f);
+    float swayTY = clampf(mouseDY * lookStep * 0.0008f, -0.04f, 0.04f);
+    const float swayBlend=refined?1-std::exp(-14.f*std::max(0.f,dt)):std::min(1.0f, dt * 14.0f);
+    vmSwayX = lerpf(vmSwayX, swayTX, swayBlend);
+    vmSwayY = lerpf(vmSwayY, swayTY, swayBlend);
 
     mouseDX = mouseDY = 0;
 
@@ -564,11 +572,14 @@ void Game::updatePlayer(float dt) {
     player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? 1.12f : 1.70f;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
+        if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
+        else {
         const float w = 15.0f;
         float h = std::min(dt, 0.033f);
         float acc = w * w * (player.eyeTarget - player.eye) - 2.0f * w * player.eyeV;
         player.eyeV += acc * h;
         player.eye += player.eyeV * h;
+        }
         if (std::fabs(player.eyeTarget - player.eye) < 0.0005f && std::fabs(player.eyeV) < 0.01f) { player.eye = player.eyeTarget; player.eyeV = 0.0f; }
     }
 
@@ -657,8 +668,8 @@ void Game::updatePlayer(float dt) {
     }
 
     const float GRAVITY = 20.0f*evolutionChaosGravityScale(), JUMP_SPEED = 7.0f;
-    const float GROUND_ACCEL = 6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
-    const float FRICTION = 6.0f, STOP_SPEED = 1.9f, MAX_AIR_SPEED = 11.5f;
+    const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
+    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f, MAX_AIR_SPEED = 11.5f;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -678,6 +689,12 @@ void Game::updatePlayer(float dt) {
         audio.play(SND_JUMP, 0.34f, rndRange(-0.05f, 0.05f), rndRange(0.96f, 1.05f));
     }
 
+    // Jump/traversal input was consumed once above. Substep only locomotion and
+    // collision; blast flight retains its existing dedicated substep solver.
+    const int motionSteps=refined&&!player.launch.active?clampInt(int(std::ceil(std::max(0.f,dt)*120.f)),1,12):1;
+    const float motionDt=dt/motionSteps;
+    for(int motionStep=0;motionStep<motionSteps;motionStep++) {
+    const float dt=motionDt;
     if (player.onGround) {
         float spd = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
         if (spd < 0.05f) {
@@ -691,7 +708,11 @@ void Game::updatePlayer(float dt) {
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
         if (add > 0.0f) {
-            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * pvpm.evolutionRushScale(pvpLocalId()) * dt);
+            // The selected speed already includes weapon, mode and water
+            // modifiers. Driving sprint from the walk speed made friction
+            // prevent it from reaching its intended top speed.
+            const float drive=refined?wishSpeed:5.3f*weaponMove*pvpm.evolutionRushScale(pvpLocalId());
+            float a = std::min(add, GROUND_ACCEL * drive * dt);
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
@@ -762,14 +783,21 @@ void Game::updatePlayer(float dt) {
         player.pos.y = newY;
     }
     }
+    if(player.health<=0)break;
+    }
     player.camStep *= std::exp(-14.0f * dt);
     if (std::fabs(player.camStep) < 0.001f) player.camStep = 0.0f;
     {   // landing dip: a slightly under-damped spring, so the camera sinks and recovers smoothly instead of snapping
+        if(refined) {
+            stepHandlingSpring(player.landDip,player.landDipV,0.f,16.f,dt,.62f);
+            player.landDip=clampf(player.landDip,-.06f,.26f);
+        } else {
         const float w = 16.0f, z = 0.62f;
         float h = std::min(dt, 0.033f);
         float acc = -w * w * player.landDip - 2.0f * z * w * player.landDipV;
         player.landDipV += acc * h;
         player.landDip = clampf(player.landDip + player.landDipV * h, -0.06f, 0.26f);
+        }
         if (std::fabs(player.landDip) < 0.0004f && std::fabs(player.landDipV) < 0.01f) { player.landDip = 0.0f; player.landDipV = 0.0f; }
     }
 
@@ -781,7 +809,7 @@ void Game::updateLocomotion(float dt) {
     const float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
     if (player.onGround && hspeed > 0.6f) {
         player.bobPhase += hspeed * dt * 1.45f;
-        player.bobAmt = lerpf(player.bobAmt, player.sprinting ? 1.5f : 1.0f, std::min(1.0f, dt * 8.0f));
+        player.bobAmt = lerpf(player.bobAmt, player.sprinting ? 1.5f : 1.0f, refinedMotionEnabled()?1-std::exp(-8.f*std::max(0.f,dt)):std::min(1.0f, dt * 8.0f));
         // footsteps are locked to the bob: the head is lowest (foot plant) at bobPhase = 3pi/4 + k*pi
         int stepIdx = (int)std::floor((player.bobPhase - 2.3562f) / PI);
         if (stepIdx != player.bobStepIdx) {
@@ -795,7 +823,8 @@ void Game::updateLocomotion(float dt) {
         }
     } else {
         // in the air (or standing still) the bob dies away fast
-        player.bobAmt = lerpf(player.bobAmt, 0.0f, std::min(1.0f, dt * (player.onGround ? 6.0f : 12.0f)));
+        const float rate=player.onGround?6.f:12.f;
+        player.bobAmt = lerpf(player.bobAmt, 0.0f, refinedMotionEnabled()?1-std::exp(-rate*std::max(0.f,dt)):std::min(1.0f,dt*rate));
     }
     {   // camera-only bob amplitude: follows speed smoothly, nothing in the air, calmer when aiming down sights / crouched
         float target = player.onGround ? clampf(hspeed / 5.3f, 0.0f, 1.3f) : 0.0f;
