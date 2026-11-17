@@ -111,7 +111,14 @@ int runAntiAirNetTests(Game&) {
     logLine("[antiairnet] body damage weapon=%d accepted=%d host-health=%.1f pilot-health=%.1f life=%d/%d",rifle,acceptedHits,h.pvpm.find(pid)->health,p.player.health,initialLife,p.airLife(pid));
     ck("pilot body remains subject to ordinary PvP death",acceptedHits>0&&p.state==ST_DEAD&&p.player.health==0);
     advance(2.3f);
-    ck("actual timed respawn preserves the aircraft loss",p.state==ST_PLAY&&p.airLife(pid)>initialLife&&p.gunshipBroken(pid)&&p.grenadeCount(GT_GUNSHIP)==0&&p.antiAirCount()==3);
+    ck("WWII pilot waits for a respawn request and retains the aircraft loss",p.state==ST_DEAD&&!h.pvpm.find(pid)->alive&&p.airLife(pid)==initialLife&&p.gunshipBroken(pid));
+    // Human WWII respawns require one real Space tap after the death delay.
+    // Exercise the existing request/grant transport instead of authoring life.
+    p.inputKey(VK_SPACE,true,false);step(.02f);
+    p.inputKey(VK_SPACE,false,false);p.pressed[VK_SPACE]=false;
+    for(int i=0;i<250&&p.state==ST_DEAD;i++)step(.02f);
+    drain(150);
+    ck("requested respawn preserves the aircraft loss",p.state==ST_PLAY&&p.airLife(pid)>initialLife&&p.gunshipBroken(pid)&&p.grenadeCount(GT_GUNSHIP)==0&&p.antiAirCount()==3);
     p.gunshipLaunch();drain(150);ck("new-life launch still cannot repair a destroyed C130",!p.gunshipActive()&&h.gunshipBroken(pid));
     advance(6.2f);
     s.pvpStop();s.net.leave();s.throwReset();s.net.setPreferredTeam(1);s.net.beginJoin(port,"127.0.0.1","AA_LATE_OBSERVER");drain(800);advance(.3f);

@@ -27,6 +27,15 @@ struct HandLandmarks { Vec3 wrist; Vec3 joints[5][4]; };
 HandLandmarks viewHandLandmarks(int side,const HandPose& pose,const Mat4& wrist=Mat4());
 void viewHandSkinCpu(int side,const HandPose& pose,std::vector<Vertex>& vertices);
 GLuint viewHandGloveNormal();
+// Existing operator IDs: Ghost, Price, Soap, Farah, then neutral/WWII.
+void viewHandSelect(int skin);
+int viewHandSelected();
+bool viewHandAssetsReady(int skin);
+GLuint viewHandGloveTex();
+GLuint viewHandArmTex();
+GLuint viewHandArmNormal();
+GLuint viewHandRoughTex();
+float viewHandFingerLength(int side,int digit,int segment);
 
 // Per-hand constants of the mesh (hand units): where a grip bar sits relative to the wrist when the fingers wrap it.
 const float HAND_BAR_Y = 0.085f;    // along the fingers

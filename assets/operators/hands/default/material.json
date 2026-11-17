@@ -1,0 +1,85 @@
+{
+  "format": "BREACH_OPERATOR_HAND_MATERIAL_1",
+  "variant": "default",
+  "source_sha256": "d800222c86711e33da31ee89072faa9d7cfd82ea3e1f703b0dfddda1c253b930",
+  "source_dimensions": [
+    1254,
+    1254
+  ],
+  "runtime_dimensions": [
+    1024,
+    1024
+  ],
+  "gutter_pixels": 8,
+  "row_order": "top row first; increasing V moves down the source image",
+  "normal_convention": "tangent-space positive Y; RGB; alpha 255 (neutral AO)",
+  "derivation": "Albedo resampled only within each supplied source quadrant. Normal and roughness are conservative estimates from local luminance detail, not measured physical maps.",
+  "tiles": [
+    {
+      "name": "glove_back",
+      "surface": "leather",
+      "quadrant": 0,
+      "uv_min": [
+        0.00830078125,
+        0.00830078125
+      ],
+      "uv_max": [
+        0.49169921875,
+        0.49169921875
+      ],
+      "base_roughness": 0.74,
+      "normal_strength": 2.2
+    },
+    {
+      "name": "palm",
+      "surface": "suede",
+      "quadrant": 1,
+      "uv_min": [
+        0.50830078125,
+        0.00830078125
+      ],
+      "uv_max": [
+        0.99169921875,
+        0.49169921875
+      ],
+      "base_roughness": 0.88,
+      "normal_strength": 1.8
+    },
+    {
+      "name": "sleeve",
+      "surface": "cloth",
+      "quadrant": 2,
+      "uv_min": [
+        0.00830078125,
+        0.50830078125
+      ],
+      "uv_max": [
+        0.49169921875,
+        0.99169921875
+      ],
+      "base_roughness": 0.92,
+      "normal_strength": 2.6
+    },
+    {
+      "name": "protection_trim",
+      "surface": "leather",
+      "quadrant": 3,
+      "uv_min": [
+        0.50830078125,
+        0.50830078125
+      ],
+      "uv_max": [
+        0.99169921875,
+        0.99169921875
+      ],
+      "base_roughness": 0.74,
+      "normal_strength": 2.2
+    }
+  ],
+  "runtime_sha256": {
+    "albedo.png": "0b1c5986b2c39c7b7fa1da31378d6738fbba3c6e1a6824caff93e8bbbc9e8cbf",
+    "normal.png": "d66c191381728dcecf33bc16437b1463987464342c1989be3696263ba10fb61a",
+    "roughness.png": "6da2e837a3d3ce5465a85aac868122e5f635c52e548bb6de5810bc3a0d41000d"
+  },
+  "source_file": "default.png"
+}

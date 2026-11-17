@@ -1,0 +1,44 @@
+{
+  "materials": [
+    {
+      "variant": "price",
+      "source": "sources/price.png",
+      "prompt": "Use case: product-mockup. Asset type: a physically plausible diffuse base-color material atlas to UV-map onto a fully articulated 3D tactical hand model. The supplied image is a COLOR/MATERIAL DESIGN REFERENCE ONLY, never an edit target. Generate a new perfectly SQUARE texture atlas, ideally 1024 by 1024 pixels, split into EXACTLY FOUR equally sized square quadrants meeting exactly at image center. TOP LEFT: weathered coyote tan fine-grain glove leather. TOP RIGHT: dark brown fine suede palm leather. BOTTOM LEFT: olive drab compact woven combat-jacket canvas. BOTTOM RIGHT: deep warm brown soft textured rubber. Each quadrant is filled edge-to-edge with an orthographic flat close-up of that material, matching the glove reference's restrained palette and realistic scale. Tiny fibers, natural grain, subtle wear and fine color variation give useful surface detail. Each material square should tile sensibly. All quadrants have equal physical detail scale. Texture ONLY, perfectly flat cross-polarized diffuse lighting, no baked highlights, no cast shadows, no directional illumination, no ambient occlusion gradient. Sharp exact center divisions without visible separator lines, border, margin, gutters, lettering, captions, logos, objects, hands, fingers, gloves, silhouettes, seams laid out as objects, checkerboards, perspective or surface displacement. This is a flat albedo atlas, not a collage of product photographs.",
+      "generator": "built-in image generation",
+      "reference": "references/price.png",
+      "purpose": "Diffuse material atlas UV-mapped onto the original articulated hand mesh"
+    },
+    {
+      "variant": "ghost",
+      "source": "sources/ghost.png",
+      "prompt": "Use case: product-mockup. Asset type: a physically plausible diffuse base-color material atlas to UV-map onto a fully articulated 3D tactical hand model. The supplied image is a COLOR/MATERIAL DESIGN REFERENCE ONLY, never an edit target. Generate a new perfectly SQUARE texture atlas, ideally 1024 by 1024 pixels, split into EXACTLY FOUR equally sized square quadrants meeting exactly at image center. TOP LEFT: graphite charcoal tactical woven leather composite. TOP RIGHT: near-black fine suede with readable midtone grain. BOTTOM LEFT: charcoal black subtle ripstop combat fabric. BOTTOM RIGHT: dark graphite matte rubber with restrained fine abrasion. Each quadrant is filled edge-to-edge with an orthographic flat close-up of that material, matching the glove reference's restrained palette and realistic scale. Tiny fibers, natural grain, subtle wear and fine color variation give useful surface detail. Each material square should tile sensibly. All quadrants have equal physical detail scale. Texture ONLY, perfectly flat cross-polarized diffuse lighting, no baked highlights, no cast shadows, no directional illumination, no ambient occlusion gradient. Sharp exact center divisions without visible separator lines, border, margin, gutters, lettering, captions, logos, objects, hands, fingers, gloves, silhouettes, seams laid out as objects, checkerboards, perspective or surface displacement. This is a flat albedo atlas, not a collage of product photographs.",
+      "generator": "built-in image generation",
+      "reference": "references/ghost.png",
+      "purpose": "Diffuse material atlas UV-mapped onto the original articulated hand mesh"
+    },
+    {
+      "variant": "farah",
+      "source": "sources/farah.png",
+      "prompt": "Use case: product-mockup. Asset type: a physically plausible diffuse base-color material atlas to UV-map onto a fully articulated 3D tactical hand model. The supplied image is a COLOR/MATERIAL DESIGN REFERENCE ONLY, never an edit target. Generate a new perfectly SQUARE texture atlas, ideally 1024 by 1024 pixels, split into EXACTLY FOUR equally sized square quadrants meeting exactly at image center. TOP LEFT: sand tan fine woven reinforced glove textile. TOP RIGHT: earth brown fine suede palm leather. BOTTOM LEFT: muted olive brown soft coarse woven sleeve fabric. BOTTOM RIGHT: olive drab flexible textured reinforcement cloth. Each quadrant is filled edge-to-edge with an orthographic flat close-up of that material, matching the glove reference's restrained palette and realistic scale. Tiny fibers, natural grain, subtle wear and fine color variation give useful surface detail. Each material square should tile sensibly. All quadrants have equal physical detail scale. Texture ONLY, perfectly flat cross-polarized diffuse lighting, no baked highlights, no cast shadows, no directional illumination, no ambient occlusion gradient. Sharp exact center divisions without visible separator lines, border, margin, gutters, lettering, captions, logos, objects, hands, fingers, gloves, silhouettes, seams laid out as objects, checkerboards, perspective or surface displacement. This is a flat albedo atlas, not a collage of product photographs.",
+      "generator": "built-in image generation",
+      "reference": "references/farah.png",
+      "purpose": "Diffuse material atlas UV-mapped onto the original articulated hand mesh"
+    },
+    {
+      "variant": "soap",
+      "source": "sources/soap.png",
+      "prompt": "Use case: product-mockup. Asset type: a physically plausible diffuse base-color material atlas to UV-map onto a fully articulated 3D tactical hand model. The supplied image is a COLOR/MATERIAL DESIGN REFERENCE ONLY, never an edit target. Generate a new perfectly SQUARE texture atlas, ideally 1024 by 1024 pixels, split into EXACTLY FOUR equally sized square quadrants meeting exactly at image center. TOP LEFT: ranger green reinforced glove textile. TOP RIGHT: cool charcoal gray fine suede palm leather. BOTTOM LEFT: very dark navy green woven combat fabric. BOTTOM RIGHT: dark olive flexible ribbed rubber with very fine low relief ribs. Each quadrant is filled edge-to-edge with an orthographic flat close-up of that material, matching the glove reference's restrained palette and realistic scale. Tiny fibers, natural grain, subtle wear and fine color variation give useful surface detail. Each material square should tile sensibly. All quadrants have equal physical detail scale. Texture ONLY, perfectly flat cross-polarized diffuse lighting, no baked highlights, no cast shadows, no directional illumination, no ambient occlusion gradient. Sharp exact center divisions without visible separator lines, border, margin, gutters, lettering, captions, logos, objects, hands, fingers, gloves, silhouettes, seams laid out as objects, checkerboards, perspective or surface displacement. This is a flat albedo atlas, not a collage of product photographs.",
+      "generator": "built-in image generation",
+      "reference": "references/soap.png",
+      "purpose": "Diffuse material atlas UV-mapped onto the original articulated hand mesh"
+    },
+    {
+      "variant": "default",
+      "source": "sources/default.png",
+      "prompt": "Use case: product-mockup. Asset type: a physically plausible diffuse base-color material atlas to UV-map onto a fully articulated 3D tactical hand model. The supplied image is a COLOR/MATERIAL DESIGN REFERENCE ONLY, never an edit target. Generate a new perfectly SQUARE texture atlas, ideally 1024 by 1024 pixels, split into EXACTLY FOUR equally sized square quadrants meeting exactly at image center. TOP LEFT: worn dark brown fine-grain service-glove leather. TOP RIGHT: warm medium brown soft suede. BOTTOM LEFT: khaki brown wool canvas sleeve cloth. BOTTOM RIGHT: dark brown supple matte leather reinforcement. Each quadrant is filled edge-to-edge with an orthographic flat close-up of that material, matching the glove reference's restrained palette and realistic scale. Tiny fibers, natural grain, subtle wear and fine color variation give useful surface detail. Each material square should tile sensibly. All quadrants have equal physical detail scale. Texture ONLY, perfectly flat cross-polarized diffuse lighting, no baked highlights, no cast shadows, no directional illumination, no ambient occlusion gradient. Sharp exact center divisions without visible separator lines, border, margin, gutters, lettering, captions, logos, objects, hands, fingers, gloves, silhouettes, seams laid out as objects, checkerboards, perspective or surface displacement. This is a flat albedo atlas, not a collage of product photographs.",
+      "generator": "built-in image generation",
+      "reference": "references/default.png",
+      "purpose": "Diffuse material atlas UV-mapped onto the original articulated hand mesh"
+    }
+  ]
+}
