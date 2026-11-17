@@ -4,6 +4,7 @@
 #include "models.h"
 #include "models_evolution.h"
 #include "models_prims.h"
+#include "classic_ak.h"
 
 #include <cmath>
 #include <algorithm>
@@ -1022,6 +1023,10 @@ static void buildViewKnifeImpl(MeshBuilder* b) {
 }
 
 void buildWeaponModel(int which, MeshBuilder* b) {
+    if(which==8&&classicAkAvailable()) {
+        for(int part=0;part<3;++part)classicAkBuildPart(part,b[part]);
+        return;
+    }
     if (isEvolutionWeapon(which)) { buildEvolutionWeapon(which,b); return; }
     if (which == W_RPG) { buildRpg(b); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarWeapon(which,b); return; }
@@ -1076,6 +1081,7 @@ static void buildM4Magazine(MeshBuilder& m) {
 
 // Moving parts: M4 bolt carrier, G22 slide, M134 barrels, M24 bolt.
 void buildViewMag(MeshBuilder& m, int which) {
+    if(which==8&&classicAkBuildPart(4,m))return;
     if (isEvolutionWeapon(which)) { buildEvolutionAction(m,which); return; }
     if (which == W_RPG) { buildRpgRocket(m); return; }
     if (isWorldWarWeapon(which)) { buildWorldWarAction(m,which); return; }
@@ -1119,6 +1125,7 @@ void buildViewHandPistol(MeshBuilder& glove, MeshBuilder& sleeve) {
 // detachable magazines, each built around its own seated centre (seat transforms live in viewmodel.cpp):
 // 0 = M4 STANAG, 1 = G22 pistol mag (long axis = local Y), 2 = M134 ammo box, 3 = M24 rounds on a stripper clip
 void buildViewMagazine(MeshBuilder& m, int which) {
+    if(which==8&&classicAkBuildPart(3,m))return;
     if (isEvolutionWeapon(which)) { buildEvolutionMagazine(m,which); return; }
     if (which == W_RPG) return;
     if (isWorldWarWeapon(which)) { buildWorldWarMagazine(m,which); return; }
@@ -1158,6 +1165,16 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
     MeshBuilder mb[VMM_COUNT];
     if(isEvolutionWeapon(weapon)) buildEvolutionComplete(weapon,mb);
     else if(isSignatureWeapon(weapon)) buildSignatureComplete(weapon,mb); else buildWeaponModel(weapon, mb);
+    const bool originalAk=weapon==8&&classicAkAvailable();
+    if(originalAk) {
+        const auto& geometry=*classicAkGeometry();
+        MeshBuilder magazine;classicAkBuildPart(3,magazine);
+        const Mat4 seat=Mat4::translation(geometry.magazineSeat)*Mat4::rotationX(geometry.magazineTilt);
+        auto& out=mb[0];const uint32_t base=uint32_t(out.vertices.size());
+        for(auto v:magazine.vertices){v.pos=seat.transformPoint(v.pos);v.normal=seat.transformDir(v.normal);out.vertices.push_back(v);}
+        for(auto index:magazine.indices)out.indices.push_back(base+index);
+        classicAkBuildPart(4,out);
+    }
     if(weapon==W_RPG) buildRpgRocket(mb[VMM_METAL]);
     if(isWorldWarWeapon(weapon)) {
         buildWorldWarAction(mb[0],weapon);
@@ -1171,7 +1188,7 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
         }
     }
     const int SS = 3, W = cw * SS, H = ch * SS;
-    struct Tri { Vec3 p[3]; Vec3 n[3]; Vec3 c[3]; };
+    struct Tri { Vec3 p[3]; Vec3 n[3]; Vec3 c[3]; Vec2 uv[3]; };
     std::vector<Tri> tris;
     // camera: from the front-right and a bit above; the muzzle ends up on the right of the picture
     const Vec3 eyeDir = normalize(Vec3(0.90f, 0.30f, -0.34f));
@@ -1192,7 +1209,7 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
             Tri t;
             for (int k = 0; k < 3; k++) {
                 const Vertex& v = m.vertices[m.indices[i + k]];
-                t.p[k] = v.pos; t.n[k] = v.normal;
+                t.p[k] = v.pos; t.n[k] = v.normal; t.uv[k]=v.uv;
                 Vec3 c = v.color * colK;
                 t.c[k] = Vec3(c.x * slotTint[s].x, c.y * slotTint[s].y, c.z * slotTint[s].z);
                 float sx = dot(v.pos, sideV), sy = dot(v.pos, upV);
@@ -1236,6 +1253,7 @@ int renderWeaponIcon(int weapon, int cw, int ch, unsigned char* rgba) {
             Vec3 n = normalize(t.n[0] * w0 + t.n[1] * w1 + t.n[2] * w2);
             if (dot(n, eyeDir) < 0.0f) n = n * -1.0f;           // double sided
             Vec3 c = t.c[0] * w0 + t.c[1] * w1 + t.c[2] * w2;
+            if(originalAk)c=classicAkSampleColor(Vec2(t.uv[0].x*w0+t.uv[1].x*w1+t.uv[2].x*w2,t.uv[0].y*w0+t.uv[1].y*w1+t.uv[2].y*w2));
             float diff = 0.34f + 0.66f * std::max(0.0f, dot(n, keyL)) + 0.20f * std::max(0.0f, dot(n, fillL));
             float rim = std::pow(1.0f - std::max(0.0f, dot(n, eyeDir)), 3.0f) * 0.22f;
             col[idx * 3 + 0] = clampf(c.x * diff + rim, 0.0f, 1.0f);

@@ -312,6 +312,7 @@ void Game::update(float dt) {
     playerRecoveryUpdate(dt);
     if(demo)pvpNativeProbe(*this,dt);
     if(demo)deagleNativeProbe(*this,dt);
+    if(demo)classicAkNativeProbe(*this,dt);
     if(demo)palaceNativeProbe(*this,dt);
     if(demo)trainNativeProbe(*this,dt);
     trainPresentationUpdate(dt);

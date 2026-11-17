@@ -13,5 +13,7 @@ shots/
 
 # Optional third-party Pool Day assets are imported locally, not redistributed.
 /assets/maps/pool_day/
+# Original Counter-Strike models and converted textures are local imports.
+/assets/weapons/cs16_ak47/
 __pycache__/
 /.tools/
