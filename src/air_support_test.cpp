@@ -1,4 +1,5 @@
 #include "game.h"
+#include "level_rocket_riot.h"
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -11,6 +12,11 @@ int runAirSupportTests(Game& g) {
     g.colliders.clear();g.buildCollisionGrid();g.hostilesEnabled=false;
     for(int mode=0;mode<PVP_COUNT;mode++) {
         if(mode==PVP_CASTEL)continue; // Requires the authored Wooden Palace flag rooms.
+        if(mode==PVP_ROCKET_RIOT){
+            g.pvpStop();g.mapIndex=rocketRiotMapId();g.buildLevel();const bool started=g.pvpStart(mode);
+            ck("authored Rocket Riot rejects air support and every gadget slot",started&&g.rocketRiotOn()&&g.gadgetSlots()==0&&g.grenadeCount(GT_AIR)==0&&!g.airAvailable()&&!g.airReserve(g.pvpLocalId(),g.airLife(g.pvpLocalId())));
+            g.pvpStop();g.mapIndex=worldWarMapId();g.buildLevel();g.colliders.clear();g.buildCollisionGrid();continue;
+        }
         if(mode==PVP_HUNT){
             g.pvpStop();g.mapIndex=huntDefaultMap();g.buildLevel();g.pvpStart(mode);
             bool listed=false;for(int i=0;i<g.gadgetSlots();i++)listed|=g.gadgetSlot(i)==GT_AIR;
