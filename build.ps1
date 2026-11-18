@@ -79,7 +79,12 @@ if($UsePch) {
     $pchBinary=$pchHeader+'.gch';$pchDependencyPath=$pchHeader+'.d';$pchReceiptPath=$pchHeader+'.inputs.json'
     $pchContent='#include "'+(Join-Path $src 'game.h').Replace('\','/')+'"'+"`n"
     if(!(Test-Path -LiteralPath $pchHeader) -or [IO.File]::ReadAllText($pchHeader) -ne $pchContent){[IO.File]::WriteAllText($pchHeader,$pchContent)}
-    $pchInputs=@{};foreach($name in $buildInputs.Keys){if(($name.EndsWith('.h') -or $name.EndsWith('.inl'))){$pchInputs[$name]=$buildInputs[$name]}}
+    # Only headers actually included by game.h invalidate its PCH. Unrelated
+    # headers must not trigger a new PCH on every small feature change.
+    $pchInputs=@{}
+    foreach($name in @(Read-BuildDependencies $pchDependencyPath)) {
+        if($buildInputs.ContainsKey($name)){$pchInputs[$name]=$buildInputs[$name]}
+    }
     $pchFresh=$false
     if((Test-Path -LiteralPath $pchBinary) -and (Test-Path -LiteralPath $pchReceiptPath)) {
         try {
@@ -93,6 +98,10 @@ if($UsePch) {
         Write-Host 'PCH game.h...'
         & $gpp @common '-x' 'c++-header' '-c' '-MMD' '-MF' $pchDependencyPath '-MT' 'object' $pchHeader '-o' $pchBinary
         if($LASTEXITCODE -ne 0){throw 'Precompiled game header failed; retry without -UsePch for the ordinary compiler path.'}
+        $pchInputs=@{}
+        foreach($name in @(Read-BuildDependencies $pchDependencyPath)) {
+            if($buildInputs.ContainsKey($name)){$pchInputs[$name]=$buildInputs[$name]}
+        }
         @{Compiler=$compilerHash;Options=$compilerOptions;Header=$pchContent;Inputs=$pchInputs;BinarySHA256=(Get-FileHash -LiteralPath $pchBinary -Algorithm SHA256).Hash} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $pchReceiptPath -Encoding UTF8
     }
     $pchDependencies=@(Read-BuildDependencies $pchDependencyPath)
@@ -168,11 +177,35 @@ foreach ($j in $jobs) {
 }
 if ($failed) { throw "compile failed" }
 
-Write-Host "Linking mw4_engine.dll..."
-& $gpp @common "-shared" "-o" (Join-Path $out "mw4_engine.dll") $objects `
-    "-lopengl32" "-lgdi32" "-lwinmm" "-luser32" "-lole32" "-lgdiplus" "-lws2_32" "-liphlpapi" `
-    "-Wl,--out-implib,$(Join-Path $out 'libmw4_engine.a')"
-if ($LASTEXITCODE -ne 0) { throw "dll link failed" }
+$cachedCount=@($sources).Count-@($jobs).Count
+Write-Host "C++ files: $(@($jobs).Count) compiled, $cachedCount reused."
+$enginePath=Join-Path $out 'mw4_engine.dll'
+$importLibrary=Join-Path $out 'libmw4_engine.a'
+$linkReceiptPath=Join-Path $out '.engine-link.json'
+$linkLibraries=@('-lopengl32','-lgdi32','-lwinmm','-luser32','-lole32','-lgdiplus','-lws2_32','-liphlpapi')
+# Include the ordered object list: adding/removing a .cpp also changes the link.
+# File metadata detects replaced objects without hashing gigabytes on each run.
+function Link-FileStamp([string]$Path) {
+    $file=Get-Item -LiteralPath $Path -ErrorAction Stop
+    return "$($file.FullName)|$($file.Length)|$($file.LastWriteTimeUtc.Ticks)"
+}
+$objectStamps=@($objects | ForEach-Object {Link-FileStamp $_})
+$linkInputs=(@($compilerHash,$compilerOptions,'-shared',($linkLibraries -join ' '),$enginePath,$importLibrary)+$objectStamps) -join "`n"
+$linkFresh=$false
+if(!$jobs.Count -and (Test-Path -LiteralPath $enginePath) -and (Test-Path -LiteralPath $importLibrary) -and (Test-Path -LiteralPath $linkReceiptPath)) {
+    try {
+        $savedLink=Get-Content -LiteralPath $linkReceiptPath -Raw | ConvertFrom-Json
+        $linkFresh=$savedLink.Inputs -eq $linkInputs -and $savedLink.Engine -eq (Link-FileStamp $enginePath) -and $savedLink.ImportLibrary -eq (Link-FileStamp $importLibrary)
+    } catch {$linkFresh=$false}
+}
+if(!$linkFresh) {
+    Write-Host 'Linking mw4_engine.dll...'
+    & $gpp @common '-shared' '-o' $enginePath $objects @linkLibraries "-Wl,--out-implib,$importLibrary"
+    if ($LASTEXITCODE -ne 0) { throw 'dll link failed' }
+    @{Inputs=$linkInputs;Engine=(Link-FileStamp $enginePath);ImportLibrary=(Link-FileStamp $importLibrary)} | ConvertTo-Json | Set-Content -LiteralPath $linkReceiptPath -Encoding UTF8
+} else {
+    Write-Host 'Engine unchanged; linking skipped.'
+}
 $buildInputs | ConvertTo-Json | Set-Content -LiteralPath $inputPath -Encoding UTF8
 
 $exe = Join-Path $out "Breach.exe"
