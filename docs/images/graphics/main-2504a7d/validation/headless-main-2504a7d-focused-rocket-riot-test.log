@@ -1,0 +1,67 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[riot-test] PASS mode IDs append without moving Juggernaut or older modes
+[riot-test] PASS individual mode has five-minute clock and 75 holding-point target
+[riot-test] PASS authored Riot-only arena validates without pretending to be TDM
+[riot-test] PASS exclusive arena does not silently gain legacy modes
+[riot-test] PASS unauthored maps cannot select Riot even with an all-mode mask
+[riot-test] PASS missing objective volumes cannot start Riot
+[riot-test] PASS zero-radius zones are rejected
+[riot-test] PASS non-finite rotation time is rejected
+[riot-test] PASS solo player cannot farm score or advance the zone and match clocks
+[riot-test] PASS unspawned joiner cannot start the contest
+[riot-test] PASS fractional holding cannot award a premature point
+[riot-test] PASS one full uncontested second awards exactly one objective point
+[riot-test] PASS contest blocks points and clears the previous partial second
+[riot-test] PASS clearing contest starts a fresh continuous holding second
+[riot-test] PASS ownership handover cannot inherit the previous occupant's fraction
+[riot-test] PASS spawn protection expires inside a frame before scoring begins
+[riot-test] PASS protected players cannot contest while invulnerable
+[riot-test] PASS a wall between player and zone prevents through-wall capture
+[riot-test] PASS standing on another floor does not hold a zone underneath
+[riot-test] PASS players beyond the actual authored radius cannot score
+[riot-test] PASS edge of the valid floor volume remains capturable
+[riot-test] PASS long frame splits at rotation instead of scoring old zone for its full duration
+[riot-test] PASS rotation discards remainder after the final complete old-zone point
+[riot-test] PASS multiple rotations in one tick preserve order and remaining phase time
+[riot-test] PASS reserved disconnected bodies cannot advance the active clock
+[riot-test] PASS reclaim resumes the current zone without resetting the match
+[riot-test] PASS launcher elimination gives kill credit but no match points, assists or streaks
+[riot-test] PASS duplicate corpse callback cannot give another kill
+[riot-test] PASS death delay is a full two seconds even with abundant ammunition
+pvp: no safe spawn for FFA (tier 3, 2 enemies) -> candidate #3
+[riot-test] PASS automatic respawn needs no keypress and grants a new protected life
+[riot-test] PASS spawn protection rejects hostile attributed launcher deaths
+[riot-test] PASS non-launcher kills are rejected instead of granting a hidden secondary weapon
+[riot-test] PASS self death preserves earned objective points
+[riot-test] PASS a legitimate in-flight projectile remains lethal after its shooter dies
+[riot-test] PASS disconnecting the occupant immediately clears fractional score
+[riot-test] PASS first to 75 ends exactly on the scoring second without awarding the rest of a long frame
+[riot-test] PASS post-victory callbacks cannot change the result
+[riot-test] PASS timeout selects most holding points regardless of kill count
+[riot-test] PASS individual results show correct winner and holding points
+[riot-test] PASS tied timeout enters sudden death instead of using kills as a tiebreaker
+[riot-test] PASS sudden death still requires a complete holding second
+[riot-test] PASS first unique overtime leader wins through the same objective
+[riot-test] PASS rematch resets score, kills, zone, partial progress and overtime
+[riot-test] PASS bounded RR1 snapshot carries objective, score, phase and fractional progress
+[riot-test] PASS client snapshots preserve independent authoritative vitals
+[riot-test] PASS older rotation events cannot roll back a client
+[riot-test] PASS even a syntactically valid zone cannot exceed the local authored layout
+[riot-test] PASS out-of-range network zone is rejected
+[riot-test] PASS negative objective event is rejected
+[riot-test] PASS unbounded phase duration is rejected
+[riot-test] PASS negative fractional capture is rejected
+[riot-test] PASS unknown capturer cannot be invented by a packet
+[riot-test] PASS dead player cannot be the network capturer
+[riot-test] PASS protected player cannot be the network capturer
+[riot-test] PASS contested state cannot also claim a scoring occupant
+[riot-test] PASS waiting state cannot claim active objective progress
+[riot-test] PASS overtime cannot run before the round clock expires
+[riot-test] PASS duplicate player IDs are rejected
+[riot-test] PASS missing, unknown-version and trailing extension data are rejected
+[riot-test] PASS sixteen maximum-sized legal player rows fit the existing UDP payload
+[riot-test] PASS invalid simulation deltas cannot poison clocks or objective state
+[riot-test] PASS ordinary TDM retains kill-based scoring
+[riot-test] PASS ordinary snapshots never append a Riot payload
+[riot-test] 63 passed, 0 failed
+[mem] exit: working set 12 MB, peak working set 12 MB, commit 5 MB, peak commit 5 MB

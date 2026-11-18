@@ -1,0 +1,69 @@
+﻿{
+    "EngineSHA256":  "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC",
+    "Executable":  "D:\\Game\\BREACH\\build_screen_ao\\Breach.exe",
+    "Environment":  "",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  null,
+    "Results":  [
+                    {
+                        "Suite":  "alltests",
+                        "Arguments":  "--alltests --mute ",
+                        "StartedUtc":  "2026-11-17T01:36:47.0868477Z",
+                        "ElapsedSeconds":  252.94,
+                        "ExitCode":  1,
+                        "TimedOut":  false,
+                        "Success":  false,
+                        "Failure":  null,
+                        "Pass":  5352,
+                        "Fail":  4,
+                        "FailureLines":  [
+                                             "[reconnect] FAIL loss and duplicate packets resume the same slot at different update rates",
+                                             "[reconnect] FAIL reclaiming a dead body cannot grant movement a new life or ammunition",
+                                             "[pvptest] FAIL  PvP lifecycle and sender authority regressions  ()",
+                                             "[alltests] ---- FAILED: 1 of 51 suites failed ----"
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_screen_ao\\headless-screen-ao-final-alltests.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "nettest",
+                        "Arguments":  "--nettest --mute ",
+                        "StartedUtc":  "2026-11-17T01:41:00.1425214Z",
+                        "ElapsedSeconds":  39.01,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  80,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_screen_ao\\headless-screen-ao-final-nettest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "zombietest",
+                        "Arguments":  "--zombietest --mute ",
+                        "StartedUtc":  "2026-11-17T01:41:39.1561076Z",
+                        "ElapsedSeconds":  39.37,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  201,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_screen_ao\\headless-screen-ao-final-zombietest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

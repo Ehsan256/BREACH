@@ -215,7 +215,7 @@ void Game::evoReplayReset(){evoReplay=EvoReplayState();}
 bool Game::evoReplayActive() const {
     if(!pvpEvolutionOn()||!pvpm.over||!evoReplay.sawLive||evoReplay.ended)return false;
     const auto* winner=pvpm.find(pvpm.winnerPlayer);
-    if(!winner||winner->score<PVP_EVOLUTION_STAGES||winner->evolutionStage!=PVP_EVOLUTION_STAGES-1)return false;
+    if(!winner||winner->score<pvpm.evolutionStageCount()||winner->evolutionStage!=pvpm.evolutionStageCount()-1)return false;
     if((!net.active()||net.isHost())&&!evoReplay.ready)return false;
     const float waitLimit=net.active()&&!net.isHost()&&(evoReplay.collecting||evoReplay.ready||!evoReplay.outbound.empty())?10.f:4.f;
     return (evoReplay.ready&&evoReplay.started)||evoReplay.wait<waitLimit;
@@ -257,7 +257,7 @@ void Game::evoReplayUpdate(float dt){
     }
     if(!r.sawLive)return;
     const auto* winner=pvpm.find(pvpm.winnerPlayer);
-    if(!winner||winner->score<PVP_EVOLUTION_STAGES){r.ended=true;return;}
+    if(!winner||winner->score<pvpm.evolutionStageCount()){r.ended=true;return;}
     r.wait+=dt;
     if(r.ready&&!r.started&&(!net.active()||net.isHost())){
         // Rate is wall-time bounded, not render-FPS bounded: preserve space in
@@ -287,7 +287,7 @@ void Game::evoReplayUpdate(float dt){
         const auto& was=previous[n];const auto& now=r.display[n];
         const bool slow=r.playhead>=std::max(0.f,r.clip.impact-.45f);const float pan=n?.25f:-.25f;
         if(now.weaponPose.shot>was.weaponPose.shot&&now.weapon!=4){
-            const SoundId sound=now.weapon==1||now.weapon==9||now.weapon==W_MARSHAL?SND_PISTOL:now.weapon==5||now.weapon==W_THUNDER||now.weapon==W_COACH?SND_SHOTGUN:now.weapon==7||now.weapon==W_KESTREL?SND_SMG:SND_RIFLE;
+            const SoundId sound=weaponFireSound(now.weapon);
             audio.play(sound,.35f,pan,slow?.74f:1.f);
         }
         if((now.weaponPose.flags&WP_MELEE)&&!(was.weaponPose.flags&WP_MELEE))audio.play(SND_KNIFE,.38f,pan,slow?.7f:.9f);

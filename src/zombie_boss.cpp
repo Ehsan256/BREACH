@@ -84,6 +84,10 @@ static void doScream(Game& g, Enemy& e, const Vec3& tpos) {
 }
 
 // zombieThink hook. Returns true when it handled this tick's movement and attack (screamers only keep their distance and scream).
+bool zombieVariantHoldsRange(const Enemy& e,float dist) {
+    return e.zVariant==1&&(e.atkKind==5||(dist>=zbal::KEEP_MIN&&dist<=zbal::KEEP_MAX));
+}
+
 bool zombieVariantThink(Game& g, Enemy& e, float dt, const Vec3& tpos, float dist) {
     if (e.zVariant != 1) return false;
     if (e.passive) return false;

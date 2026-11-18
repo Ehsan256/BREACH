@@ -10,6 +10,7 @@
 #include <windows.h>
 
 void runAiTests(Game& g, int& pass, int& fail);   // ai_test.cpp (D1 D2 D3 D6 D8 D9 D14 D16)
+bool zombieVariantHoldsRange(const Enemy&,float);
 
 namespace {
 
@@ -23,6 +24,29 @@ void report(const char* name, bool ok, const char* fmt = "", int a = 0, int b = 
 }
 
 const float DT = 1.0f / 60.0f;
+
+struct HordeProgressWindow {
+    std::unordered_map<int,Vec3> previous;
+    struct Stalled {int id;float distance,moved;};
+    std::vector<Stalled> stalled;
+    int alive=0,farCount=0;
+    void snapshot(const std::vector<Enemy>& enemies) {
+        previous.clear();for(const auto& e:enemies)if(e.alive)previous[e.netId]=e.pos;
+    }
+    void sample(const std::vector<Enemy>& enemies,const Vec3& target) {
+        alive=farCount=0;stalled.clear();
+        for(const auto& e:enemies)if(e.alive) {
+            alive++;
+            const float distance=length(Vec3(e.pos.x-target.x,0,e.pos.z-target.z));
+            if(distance>4.f)farCount++;
+            auto old=previous.find(e.netId);if(old==previous.end())continue;
+            const float moved=length(Vec3(e.pos.x-old->second.x,0,e.pos.z-old->second.z));
+            const bool holder=e.zKind==ZK_SPITTER||e.zKind==ZK_ANCHOR||e.zKind==ZK_HOST||e.zKind==ZK_TELEPORTER||e.zKind==ZK_VOLATILE||zombieVariantHoldsRange(e,distance);
+            if(distance>4.f&&moved<1.5f&&!holder)stalled.push_back({e.netId,distance,moved});
+        }
+        snapshot(enemies);
+    }
+};
 
 } // namespace
 
@@ -1441,35 +1465,67 @@ int Game::runZombieTests() {
         report("T43 nuke kills every zombie including the armored tank", alive == 0, "alive %d", alive);
     }
 
+    {
+        resetAll();colliders.clear();buildCollisionGrid();
+        auto savedNav=std::move(nav);nav=NavGrid();
+        player.pos={0,0,0};enemySpawnCount=1;enemySpawns[0]={20,0,20};enemies.clear();
+        Enemy stuck=makeZombie(ZK_SHAMBLER,enemySpawns[0]);stuck.passive=false;stuck.wdPos=stuck.pos;stuck.wdT=7.99f;stuck.stuckRun=3;
+        zombieThink(stuck,.02f);
+        report("T44 failed watchdog relocation retains a short retry instead of claiming recovery",stuck.wdT>=6.f&&stuck.wdT<8.f);
+        stuck.pos=stuck.wdPos+Vec3(3.1f,0,0);stuck.wdT=3.f;const Vec3 milestone=stuck.pos;
+        zombieThink(stuck,.02f);
+        report("T44 real movement resets the progress timeout immediately instead of waiting for its poll",stuck.wdT<.1f&&length2(stuck.wdPos-milestone)<1e-8f);
+        Enemy ranged=makeZombie(ZK_SHAMBLER,{15,0,0});ranged.passive=false;ranged.zVariant=1;ranged.wdPos=ranged.pos;ranged.wdT=7.99f;ranged.screamCd=100;
+        zombieThink(ranged,.02f);
+        report("T44 screamer intentionally holding its distance is not relocated by the chaser watchdog",ranged.wdT==7.99f&&length(ranged.pos-Vec3(15,0,0))<.1f);
+        ranged.pos={28,0,0};ranged.wdPos=ranged.pos;ranged.wdT=7.99f;
+        zombieThink(ranged,.02f);
+        report("T44 screamer stalled beyond its preferred range still uses chaser recovery",ranged.wdT<.1f&&length(ranged.pos-Vec3(28,0,0))>6.f);
+        nav=std::move(savedNav);
+    }
     // ------------------------------------------------------------------ T44: horde audit on every real map: a wave-12 horde chases a stationary player; nobody may stand frozen far away
-    for (int m = 0; m < MAP_COUNT; m++) {
+    {
+        Enemy a,b;a.netId=41;a.pos={10,0,0};a.seed=.5f;a.alive=true;a.zKind=ZK_SHAMBLER;
+        b=a;b.netId=42;b.pos={20,0,0};
+        HordeProgressWindow audit;audit.snapshot({a,b});
+        Enemy newcomer=a;newcomer.netId=43;
+        b.pos.x+=2;
+        audit.sample({b,newcomer,a},{});
+        report("T44 progress audit tracks stable IDs through spawn, reorder and duplicate cosmetic seeds",audit.stalled.size()==1&&audit.stalled[0].id==41);
+        b.pos.x+=2;newcomer.pos.x+=2;
+        audit.sample({newcomer,b},{});
+        report("T44 progress audit replaces stale failure counts after despawn and cohort changes",audit.stalled.empty()&&audit.alive==2&&audit.farCount==2);
+        Enemy ranged=a;ranged.netId=44;ranged.zVariant=1;ranged.pos={15,0,0};
+        Enemy outOfRange=ranged;outOfRange.netId=45;outOfRange.pos={30,0,0};
+        audit.snapshot({a,ranged,outOfRange});audit.sample({a,ranged,outOfRange},{});
+        report("T44 audit distinguishes an intentional screamer band from ordinary and out-of-range stalls",audit.stalled.size()==2&&audit.stalled[0].id==41&&audit.stalled[1].id==45);
+    }
+    for(int encounterIdBase:{39200,39300,440000})for (int m = 0; m < MAP_COUNT; m++) {
         rnd01Seed(1000u+m); // Scenario seed is independent of preceding combat/balance checks.
         resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 12; hostilesEnabled = true; difficultyHealth = 1.0f;
         player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear();
+        // Screamer selection hashes netId, independently of rnd01. Isolate
+        // both inputs so preceding suites cannot change this encounter.
+        const int savedEnemyId=nextEnemyNetId;
+        // Cover the ID range in the retained failures as well as a separate
+        // cohort; one fixed hash mix must not hide the previous regression.
+        nextEnemyNetId=encounterIdBase+(encounterIdBase==440000?m*1000:0);
+        logLine("[T44-scenario] map %d seed %u idBase %d",m,1000u+m,nextEnemyNetId);
         for (int i = 0; i < 40; i++) spawnZombie();
-        std::vector<Vec3> ref; std::vector<int> frozen;
+        HordeProgressWindow progress;progress.snapshot(enemies);
         const float dt = 1.0f / 30.0f; int frozenNow = 0, aliveNow = 0, farNow = 0;
         for (int step = 0; step < 90 * 30; step++) {
             gameTime += dt; player.health = 100.0f; player.pos = playerSpawn;
             flushPendingSpawns(dt); updateEnemies(dt);
             if (step % 300 == 299) {                                   // every 10 s: who has not moved 1.5 m and is not already at the player?
-                if (ref.size() != enemies.size()) { ref.clear(); for (auto& e : enemies) ref.push_back(e.pos); continue; }
-                frozenNow = 0; aliveNow = 0; farNow = 0;
-                for (size_t i = 0; i < enemies.size(); i++) {
-                    const Enemy& e = enemies[i];
-                    if (!e.alive) continue;
-                    aliveNow++;
-                    float dp = std::sqrt((e.pos.x - player.pos.x) * (e.pos.x - player.pos.x) + (e.pos.z - player.pos.z) * (e.pos.z - player.pos.z));
-                    float mv = std::sqrt((e.pos.x - ref[i].x) * (e.pos.x - ref[i].x) + (e.pos.z - ref[i].z) * (e.pos.z - ref[i].z));
-                    if (dp > 4.0f) farNow++;
-                    const bool holder = e.zKind == ZK_SPITTER || e.zKind == ZK_ANCHOR || e.zKind == ZK_HOST || e.zKind == ZK_TELEPORTER || e.zKind == ZK_VOLATILE;   // hold range on purpose
-                    if (dp > 4.0f && mv < 1.5f && !holder) { frozenNow++; if (step >= 90 * 30 - 1) logLine("[T44-diag] map %d kind %d dist %.1f stuckRun %d state %d path %d atkKind %d pos (%.1f,%.1f,%.1f)", m, e.zKind, dp, e.stuckRun, (int)e.ai, (int)e.path.size(), e.atkKind, e.pos.x, e.pos.y, e.pos.z); }
-                }
-                ref.clear(); for (auto& e : enemies) ref.push_back(e.pos);
+                progress.sample(enemies,player.pos);frozenNow=int(progress.stalled.size());aliveNow=progress.alive;farNow=progress.farCount;
+                if(step==90*30-1)for(const auto& bad:progress.stalled)for(const auto& e:enemies)if(e.netId==bad.id)
+                    logLine("[T44-diag] map %d id %d kind %d variant %d dist %.1f moved %.2f stuckRun %d state %d path %d atkKind %d wdT %.2f wdMove %.2f pos (%.1f,%.1f,%.1f)",m,e.netId,e.zKind,e.zVariant,bad.distance,bad.moved,e.stuckRun,int(e.ai),int(e.path.size()),e.atkKind,e.wdT,length(Vec3(e.pos.x-e.wdPos.x,0,e.pos.z-e.wdPos.z)),e.pos.x,e.pos.y,e.pos.z);
             }
         }
         report("T44 map horde audit: no chasing zombie is left standing frozen after 90 s", frozenNow == 0,
                "map %d alive %d far %d frozen %d", m, aliveNow, farNow, frozenNow);
+        nextEnemyNetId=savedEnemyId;
     }
 
     // ------------------------------------------------------------------ T45: a player on a roof is hit at roof height, not at the ground below
@@ -1491,10 +1547,13 @@ int Game::runZombieTests() {
 
     // ------------------------------------------------------------------ T46: long high-wave soak: real wave spawner, a player who keeps killing, 5 simulated minutes per map
     for (int m = 0; m < MAP_COUNT; m += 2) {
+        rnd01Seed(4600u+m);
         resetAll(); mapIndex = (MapId)m; gameMode = MODE_ZOMBIE; buildLevel(); wave = 25; hostilesEnabled = true; difficultyHealth = 1.0f;
         player.pos = playerSpawn; enemies.clear(); pendingSpawns.clear(); toSpawn = 400; spawnTimer = 0.0f;
+        const int savedEnemyId=nextEnemyNetId;nextEnemyNetId=460000+m*1000;
+        logLine("[T46-scenario] map %d seed %u idBase %d",m,4600u+m,nextEnemyNetId);
         const float dt = 1.0f / 30.0f; size_t maxTotal = 0; int maxDead = 0, maxAlive = 0, frozen = 0, farN = 0, kills0 = kills;
-        std::unordered_map<float, Vec3> ref; double worstMs = 0.0;
+        HordeProgressWindow progress;progress.snapshot(enemies);double worstMs = 0.0;
         struct TimingSample { double ms; ULONGLONG cycles; int step, alive; bool cyclesValid; };
         std::vector<TimingSample> timings; timings.reserve(300 * 30);
         int overBudget = 0;
@@ -1523,15 +1582,9 @@ int Game::runZombieTests() {
                 if (best >= 0 && bd < 25.0f) damageEnemy(enemies[best], 1.0e9f, false, enemies[best].pos + Vec3(0, 1.2f, 0));
             }
             if (step % 300 == 299) {
-                frozen = 0; farN = 0;
-                for (size_t i = 0; i < enemies.size(); i++) {
-                    const Enemy& e = enemies[i]; if (!e.alive) continue;
-                    auto it = ref.find(e.seed); if (it == ref.end()) continue;         // spawned inside this window
-                    const bool holder = e.zKind == ZK_SPITTER || e.zKind == ZK_ANCHOR || e.zKind == ZK_HOST || e.zKind == ZK_TELEPORTER || e.zKind == ZK_VOLATILE;
-                    float dp = length(Vec3(e.pos.x - player.pos.x, 0, e.pos.z - player.pos.z)); float mv = length(Vec3(e.pos.x - it->second.x, 0, e.pos.z - it->second.z));
-                    if (dp > 4.0f && !holder) { farN++; if (mv < 1.5f) { frozen++; logLine("[T46-diag] t %d map %d kind %d dist %.1f stuckRun %d wdT %.1f pos (%.1f,%.1f,%.1f)", step / 30, m, e.zKind, dp, e.stuckRun, e.wdT, e.pos.x, e.pos.y, e.pos.z); } }
-                }
-                ref.clear(); for (auto& e : enemies) if (e.alive) ref[e.seed] = e.pos;
+                progress.sample(enemies,player.pos);frozen=int(progress.stalled.size());farN=progress.farCount;
+                for(const auto& bad:progress.stalled)for(const auto& e:enemies)if(e.netId==bad.id)
+                    logLine("[T46-diag] t %d map %d id %d kind %d variant %d dist %.1f moved %.2f stuckRun %d wdT %.1f pos (%.1f,%.1f,%.1f)",step/30,m,e.netId,e.zKind,e.zVariant,bad.distance,bad.moved,e.stuckRun,e.wdT,e.pos.x,e.pos.y,e.pos.z);
             }
         }
         // Report after the soak; logging and percentile work never enter the measured update.
@@ -1552,6 +1605,7 @@ int Game::runZombieTests() {
         report("T46 5 min wave-25 soak: corpses stay bounded, nothing frozen, update stays cheap",
                maxDead <= 21 && frozen == 0 && worstMs < 25.0 && pendingSpawns.size() < 200,
                "map %d dead %d frozen %d worst %d us", m, maxDead, frozen, (int)(worstMs * 1000));
+        nextEnemyNetId=savedEnemyId;
     }
 
     // ------------------------------------------------------------------ T47-T49: melee gate vs elevated players (block, same level, stairs-adjacent)

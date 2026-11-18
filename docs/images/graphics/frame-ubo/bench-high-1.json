@@ -1,0 +1,47 @@
+﻿{
+    "Tier":  "High",
+    "Run":  1,
+    "StartedUtc":  "2026-11-16T05:11:22.5764776Z",
+    "ConcurrentBreachPids":  [
+
+                             ],
+    "Resolution":  "1920x1080",
+    "Arguments":  "--bench 0,1,2,3,4 --weapon 0 --operator 0 --quality 2 --scale 1.0 --mute",
+    "Environment":  "MW4_RES=1920x1080;MW4_NOVSYNC=1",
+    "EngineSHA256":  "BE42F75CBC661E560A5728D203C57E4FBE4DD0489108A37538B5FBDC14485764",
+    "ConfigSHA256":  "absent",
+    "Assets":  {
+                   "shaders/frame_constants.glsl":  "AD31E00323D18F607A77156679CE73B597B7E47A3C904461A77E16214FD8B706",
+                   "shaders/scene.frag.glsl":  "BD345A2BB6BF68C3A725F6301C05638BB5336BFAEB578215F96FA24DE4C1F08A",
+                   "shaders/sky.frag.glsl":  "A043903C129465D743C1BFC9DF35CAEFB4AE71B20548B5AD08E8D399DD4088BF",
+                   "shaders/terrain.vert.glsl":  "F59122CB1CF9B0F1071C271E19E12DCC47C84DFFF3D585C0AC77AD6635636D2D",
+                   "shaders/terrain.frag.glsl":  "3B758BDA7FDB94BF8DB02968098743D56F2C0C94D5C7756E3DC507F43417630B",
+                   "shaders/surface_sampling.glsl":  "F5E51ED391AB3FEA32E49AF0C4D26771960004D15287E4FE72C8ABC01A130005",
+                   "shaders/rock.frag.glsl":  "9B5330314CB7310A39C96976310C64081A907D0791BB90F31267B96545BB3748",
+                   "shaders/local_lights.glsl":  "017CD006FF3C85605BD19FC5F7C1DD5755073795EEB9167FA841BF8EC995896C",
+                   "shaders/water.vert.glsl":  "41D588ACE9F35944E15B589819F354DEA0A9FEABCD5B8EFC10D17D577B63AD62",
+                   "shaders/water.frag.glsl":  "1767761E24DFA0765AD891704D469A6D9B8C738BE3023CAFB65F3CC6ED481D03",
+                   "shaders/weather_dust.vert.glsl":  "E58AF50E0D5AC41B29834B30C7CA7F2500AE4494D720D3537B094CF2AF171DBB",
+                   "shaders/weather_dust.frag.glsl":  "D91763819B7217B81BE74248494A66133A25230F220E1AED5A213286AE564B59",
+                   "shaders/pbr.glsl":  "67852B81B6B7D13BEC5555212D8BBF2F159AC6F93011AD3A6C6CF8328CC6045D",
+                   "shaders/shadow.glsl":  "absent/embedded",
+                   "shaders/ibl.glsl":  "033B2E913CA9FF6DF09AE2A73F6F6B90CC2110B9DC6D4F56882675D97BA09B75",
+                   "shaders/fog.glsl":  "absent/embedded",
+                   "shaders/foliage.vert.glsl":  "2E9EF2403AD91E0DF3F3493489798E707E94F3EA7CE56DB86DA18D913D075DE9",
+                   "shaders/foliage.frag.glsl":  "89590DC3DE42B90EF7E3D3CDCE79AC6F37D75FC4B03D5E21DD257E6C0FD4DF4B",
+                   "shaders/foliage_shadow.frag.glsl":  "3169EFBB5F85330032CDFBD0464544BF22862AD4AB749EBCB3161F305477CC77",
+                   "shaders/foliage_alpha.glsl":  "695F070B39F9CA89DF097D5D1029305970E7C3D550EFD1C1E12AF39426FBB80A",
+                   "shaders/foliage_brdf.glsl":  "0BBB26E7D6D738232C979E64B909BCB4E8B03DCDD298FC8C0344288D264BE7D4",
+                   "shaders/foliage_shadow_filter.glsl":  "8D4CB98D3895D8603C417539BFC0D24E6FC8346CB1EE27A78CBFDE682791BF79",
+                   "pbr/sources.json":  "0E0194DFD07F6EBEE4EB526C5679C22F03237CA0EF2B3E0E2D49D950C695C7DF",
+                   "foliage/sources.json":  "19D109CD2734E81B3D205D6593EAEE4118300B8CE39231264F396CB8CB39DFA8",
+                   "models/manifest.json":  "83B33814E3BF92E04741F3C87DD19151AA1095A551B158F9F1AFED681CFCF7D8"
+               },
+    "Results":  [
+                    "bench: map=0 BLACKOUT STREET  q=2 scale=1.00 1920x1080 avg 15.34 ms (65 fps) p95 17.48 p99 21.93 worst 33.96 | draws 705 tris 1371K | gpu 12.92 ms [shadow 1.34 world 5.02 enemy 0.75 sky 0.55 fx 0.83 vm 0.58 post 3.84] | cpu update 0.103 submit 1.907 ms",
+                    "bench: map=1 DOCKYARD         q=2 scale=1.00 1920x1080 avg 15.26 ms (66 fps) p95 16.59 p99 17.27 worst 19.01 | draws 678 tris 1374K | gpu 13.10 ms [shadow 1.19 world 4.87 enemy 1.03 sky 0.49 fx 0.82 vm 0.59 post 4.11] | cpu update 0.104 submit 1.760 ms",
+                    "bench: map=2 DESERT OUTPOST   q=2 scale=1.00 1920x1080 avg 21.28 ms (47 fps) p95 26.15 p99 30.00 worst 31.62 | draws 815 tris 1579K | gpu 18.00 ms [shadow 1.30 world 9.36 enemy 1.28 sky 0.55 fx 0.02 vm 0.69 post 4.80] | cpu update 0.101 submit 2.824 ms",
+                    "bench: map=3 NIGHT DEPOT      q=2 scale=1.00 1920x1080 avg 17.49 ms (57 fps) p95 19.16 p99 20.75 worst 21.27 | draws 791 tris 1415K | gpu 15.20 ms [shadow 1.36 world 6.37 enemy 1.25 sky 0.43 fx 1.12 vm 0.61 post 4.06] | cpu update 0.106 submit 1.894 ms",
+                    "bench: map=4 BREACH TOWER     q=2 scale=1.00 1920x1080 avg 16.62 ms (60 fps) p95 17.97 p99 18.64 worst 21.11 | draws 402 tris 832K | gpu 14.82 ms [shadow 0.00 world 8.77 enemy 1.04 sky 0.03 fx 0.00 vm 0.59 post 4.39] | cpu update 0.103 submit 1.433 ms"
+                ]
+}

@@ -1,0 +1,5 @@
+Pine Tree 01 needle maps, Poly Haven
+Rob Tuytel (photography), Rico Cilliers (modeling)
+https://polyhaven.com/a/pine_tree_01
+CC0 1.0 Universal: https://polyhaven.com/license
+Map hashes and crop: sources.json. Original tree geometry: BREACH.

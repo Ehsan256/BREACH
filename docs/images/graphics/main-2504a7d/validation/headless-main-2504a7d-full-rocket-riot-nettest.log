@@ -1,0 +1,99 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+chunks: material triangles=38012 extent=63.0x58.7
+bake: ao 6 ms (verts 7728 -> 105774), chunks 4 in 0 ms
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5444 ground-blocked, 11280 nodes (2372 above 1m, 2040 reachable from spawn), 34 colliders
+[load] map=28 (BLAST FOUNDRY) buildLevel 15.6 ms | colliders 34, ramps 4, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, -24.0 | bounds -28..28 x -28..28
+chunks: material triangles=38012 extent=63.0x58.7
+bake: ao 6 ms (verts 7728 -> 105774), chunks 4 in 0 ms
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5444 ground-blocked, 11280 nodes (2372 above 1m, 2040 reachable from spawn), 34 colliders
+[load] map=28 (BLAST FOUNDRY) buildLevel 15.8 ms | colliders 34, ramps 4, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, -24.0 | bounds -28..28 x -28..28
+chunks: material triangles=38012 extent=63.0x58.7
+bake: ao 6 ms (verts 7728 -> 105774), chunks 4 in 0 ms
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5444 ground-blocked, 11280 nodes (2372 above 1m, 2040 reachable from spawn), 34 colliders
+[load] map=28 (BLAST FOUNDRY) buildLevel 15.5 ms | colliders 34, ramps 4, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, -24.0 | bounds -28..28 x -28..28
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: hosting on udp 25997 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: searching for host on udp 25997 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62558
+net: host found, handshaking
+net: player 2 (RIOT_CLIENT) joined team 1 from port 62558
+net: joined as id 2 team 1
+[riotnet] PASS challenger joins the real UDP lobby
+[riotnet] PASS lobby replicates appended Rocket Riot mode and arena
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotnet] PASS host starts Rocket Riot
+[classic-ak] Loaded original local CS1.6 AK-47: 454 triangles, 1024x512 atlas, separate magazine and bolt
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotnet] PASS client adopts running epoch and initial launcher life
+[riotnet] PASS both peers restrict the full weapon registry to M320
+[riotnet] PASS launcher starts with one live chamber and plentiful reserve
+[riotnet] PASS both peers cannot deploy additional damaging gadgets
+[riotnet] PASS uncontested zone awards two seconds of objective points through UDP
+[riotnet] PASS contested zone stops scoring and shows identical contest state
+[riotnet] PASS zone rotation and event number replicate to client
+[riotnet] PASS client raw rifle and launcher HIT reports cannot bypass blast authority
+[riotnet] PASS remote actual launcher round is simulated and detonated on host
+[riotnet] PASS remote blast lowers host health with consistent replicated vitals
+[riotnet] PASS remote blast physically launches host off the objective
+[riotnet] PASS host projectile damages remote client and both see same health
+[riotnet] PASS host impulse reaches remote client exactly once over reliable transport
+[riotnet] PASS duplicate impulse packets do not launch the victim again
+[riotnet] PASS authenticated impulse arriving before throwable epoch is retained without applying
+[riotnet] PASS delayed TY releases pending impulse exactly once
+[riotnet] PASS retransmission after dependency resolution cannot duplicate impulse
+[riotnet] PASS actual launcher impact destroys authored wooden cover
+[riotnet] PASS cover health and collision removal replicate to connected client
+[riotnet] PASS stale epoch and malformed duplicate cover batches apply no partial changes
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: searching for host on udp 25997 (127.0.0.1)
+net: discovery ping from 127.0.0.1:64901
+net: host found, handshaking
+net: player 3 (RIOT_LATE) joined team 1 from port 64901
+net: joined as id 3 team 1
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotnet] PASS late third player joins running match without resetting clock
+[riotnet] PASS late join recovers already-destroyed cover through periodic host baseline
+[riotnet] PASS late join uses launcher only with ammo and same active zone
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+Player killed on wave 0, score 0
+[riotnet] PASS lethal actual blast kills remote victim once without adding objective points
+[riotnet] PASS client remains dead before two-second respawn delay
+[riotnet] PASS future-life impulse waits for the actual delayed respawn assignment
+[riotnet] PASS automatic respawn restores launcher and one hundred health
+[riotnet] PASS received respawn assignment releases future-life impulse once
+[riotnet] PASS future-life impulse remains deduplicated after respawn
+[riotnet] PASS previous-life impulse cannot launch a respawned player
+net: player 2 (RIOT_CLIENT) left
+[riotnet] PASS disconnect removes control-zone occupant without a ghost score
+[riotnet] PASS timer chooses highest objective score and synchronizes winner
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+chunks: material triangles=38012 extent=63.0x58.7
+bake: ao 7 ms (verts 7728 -> 105774), chunks 4 in 0 ms
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5444 ground-blocked, 11280 nodes (2372 above 1m, 2040 reachable from spawn), 34 colliders
+[load] map=28 (BLAST FOUNDRY) buildLevel 22.7 ms | colliders 34, ramps 4, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, -24.0 | bounds -28..28 x -28..28
+pvp: ROCKET RIOT on BLAST FOUNDRY (limit 75, time 300s)
+[riotnet] PASS rematch resets scores and zone on a fresh replicated epoch
+[riotnet] PASS rematch restores all cover and collision consistently on host and observer
+[riotnet] ---- 37 pass, 0 fail ----
+[mem] exit: working set 24 MB, peak working set 45 MB, commit 11 MB, peak commit 34 MB

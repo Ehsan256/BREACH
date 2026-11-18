@@ -1,0 +1,30 @@
+{
+  "method": "identical fixed frame/camera/env except the named interface/recovery switch; images compared without modification",
+  "samples": [
+    {
+      "case": "water uniform parity",
+      "mean_absolute_rgb": 0.0,
+      "fraction_pixels_delta_over_8": 0.0
+    },
+    {
+      "case": "point-light/explosion uniform parity",
+      "mean_absolute_rgb": 0.0,
+      "fraction_pixels_delta_over_8": 0.0
+    },
+    {
+      "case": "layout recovery",
+      "mean_absolute_rgb": 0.0,
+      "fraction_pixels_delta_over_8": 0.0
+    },
+    {
+      "case": "compiler recovery",
+      "mean_absolute_rgb": 0.0,
+      "fraction_pixels_delta_over_8": 0.0
+    },
+    {
+      "case": "custom pre-UBO scene",
+      "mean_absolute_rgb": 0.0,
+      "fraction_pixels_delta_over_8": 0.0
+    }
+  ]
+}

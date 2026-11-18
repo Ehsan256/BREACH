@@ -5,12 +5,17 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
 layout(location=3) in vec3 aColor;
+layout(location=4) in vec4 aTangent;
+layout(location=5) in float aBakedAO;
 uniform mat4 uVP;
 uniform mat4 uModel;
+uniform int uPhysicalMaterial;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
 out vec3 vColor;
+out vec4 vTangent;
+out float vAmbientAO;
 invariant gl_Position;   // must match SHADOW_VS exactly: the depth pre-pass relies on identical depth values
 void main(){
     vec4 wp = uModel * vec4(aPos, 1.0);
@@ -20,7 +25,15 @@ void main(){
     vec3 s2 = max(vec3(dot(m3[0],m3[0]), dot(m3[1],m3[1]), dot(m3[2],m3[2])), vec3(1e-8));
     vNormal = m3 * (aNormal / s2);
     vUV = aUV;
+#ifdef F_PBR_VERTEX
+    vAmbientAO = aBakedAO > 0.0 ? aBakedAO : 1.0;
+    vColor = pow(max(aColor / vAmbientAO,vec3(0.0)),vec3(2.2));
+    vTangent = vec4(m3*aTangent.xyz,aTangent.w*sign(determinant(m3)));
+#else
     vColor = aColor;
+    vAmbientAO = 1.0;
+    vTangent = vec4(0.0);
+#endif
     gl_Position = uVP * wp;
 }
 )";
@@ -357,6 +370,7 @@ uniform float uLightScale;
 uniform float uBlackout;
 uniform int uTonemap;
 uniform int uGlass;
+uniform vec3 uGlassCam;
 out vec4 frag;
 
 // Operator materials use four padded atlas quadrants. Repeat the actual source
@@ -395,9 +409,9 @@ vec3 acesTM(vec3 x){
 
 void main(){
     if(uGlass == 1){
-        float facing = abs(dot(normalize(vNormal), normalize(-vWorld)));
+        float facing = abs(dot(normalize(vNormal), normalize(uGlassCam-vWorld)));
         float edge = pow(1.0 - facing, 4.0);
-        vec3 glass = mix(vec3(0.20, 0.48, 0.54), vec3(0.65, 0.82, 0.88), edge);
+        vec3 glass = mix(vec3(0.20, 0.48, 0.54), vec3(0.65, 0.82, 0.88), edge)*max(vColor,vec3(0));
         if(uTonemap == 1) glass = pow(glass, vec3(0.4545));
         frag = vec4(glass, 0.045 + edge * 0.12);
         return;
@@ -560,7 +574,11 @@ void main(){
     vec3 mn = min(min(min(n, s), min(w, e)), c);
     vec3 mx = max(max(max(n, s), max(w, e)), c);
     vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)), 0.0, 1.0));
-    vec3 wgt = -amp * uSharp;
+    // Bound the negative neighbour weight to [-1/5, 0]. Multiplying amp
+    // directly by strength lets 1 + 4*wgt cross zero on ordinary midtones,
+    // producing coloured poles when resolution changes enable this pass.
+    float strength = clamp(uSharp, 0.0, 1.0);
+    vec3 wgt = -amp * strength / (8.0 - 3.0 * strength);
     vec3 col = (c + (n + s + w + e) * wgt) / (1.0 + 4.0 * wgt);
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

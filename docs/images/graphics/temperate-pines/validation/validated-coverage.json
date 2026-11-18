@@ -1,0 +1,114 @@
+{
+  "screenshots": 12,
+  "records": [
+    {
+      "file": "gfx-d2-tree-close-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "bfaef4f90e4efdeaa095bb092bc1affaf24ee1ee5b9e66e99fe7e399c445060c",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "3c6d0333600787a966412ccc9c1de11c37b82d355eb00292f5811aa50d7f7883",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-close-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "0bdb980000efcec263e2163608212ec316cfc47749fdb2dd72ee9d92b9d2b6a5",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "92ee6cea0c488ea7fc7f85c0b4ac5d515a65e28b1956893ad485d436c578f95e",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-mid-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "4e6766426380ac8b2ce93217363b92b3d70f9d68cfd688502fd93eb3a6cd1da3",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "e7866ed2e20946474034c33643985669e6de3fe311532059084f87fb2397f912",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-mid-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5b0653e05c0cf0b82b1a8dd8e4c51af178c717e062a6c19819c890b7c383b64f",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "3bf875c914b4363694cca8c1cbc285206efd15cdd77a993c232c34f3f071666d",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-far-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "471b178fde373ee9b6913492f1dfdc9ef43a0c1a32ac07fd5c1bb761a3e77e0e",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-far-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "4bb445556e1c0d929e71e9408deb1660c8aadb788b777067f845ae8714ac5eb3",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-far-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b1238b0e15b8210900978a9f2222a4f64ae91704e52f665b4a671fe4fc3a199c",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    },
+    {
+      "file": "gfx-d2-tree-far-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d2ba31cda27798d15f655e8cefa793b9887452ef6efd45d005f518730899a8c8",
+      "engine_sha256": "30E0777859EC2ED63591D98E6D235EF4F45A0E27AD316E39583EEB2BDF326C45"
+    }
+  ],
+  "errors": []
+}

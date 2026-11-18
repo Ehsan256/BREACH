@@ -1,0 +1,15 @@
+{
+  "screenshots": 1,
+  "records": [
+    {
+      "file": "gfx-d2-broadleaf-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "67f7d079d2125f198e073ce62f0899527862212fe5031976644d19bcba426b37",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    }
+  ],
+  "errors": []
+}

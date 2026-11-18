@@ -1,0 +1,42 @@
+{
+  "screenshots": 4,
+  "records": [
+    {
+      "file": "gfx-d2-fort-verylow.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "394356b96c6487c9778a062d4d07b82243299915a2c6d4f761531e471a9edcae",
+      "engine_sha256": "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8"
+    },
+    {
+      "file": "gfx-d2-fort-low.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "0ce4007b1e88f919c672ca745b7b8276e09ead00ef8c863428b8bcc473ec8473",
+      "engine_sha256": "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8"
+    },
+    {
+      "file": "gfx-d2-oasis-verylow.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "09122b94747f874150ee3da061091d2facccd09c591bc198592d220826abe031",
+      "engine_sha256": "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8"
+    },
+    {
+      "file": "gfx-d2-oasis-low.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "bef5b460975761c2425d81fa12bf9dddb1cb8da0674c8033363bb7cc8290c11a",
+      "engine_sha256": "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8"
+    }
+  ],
+  "errors": []
+}

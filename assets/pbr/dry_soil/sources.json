@@ -1,0 +1,54 @@
+{
+  "folder": "dry_soil",
+  "provider": "Poly Haven",
+  "asset": "brown_mud_dry",
+  "url": "https://polyhaven.com/a/brown_mud_dry",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    1.3,
+    1.3
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_dry/brown_mud_dry_diff_1k.jpg",
+      "md5": "0c0ad82fec60f091690c69c23657cb74",
+      "sha256": "a56281b644de614787340f3db45e28d2f72ec32fc19a442f99002bae0ab11398"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_dry/brown_mud_dry_nor_gl_1k.jpg",
+      "md5": "a842517bea5187ccbceb69fd26629d1e",
+      "sha256": "4dd82ecb3e810d4de49d34c7d6cc30152129434a58b3bd786bc9952bc8874877"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_mud_dry/brown_mud_dry_arm_1k.png",
+      "md5": "acc3e4111d86a55b34ed4e8fb17b0845",
+      "sha256": "87da1bd7db2d1c92ef3f2569e22d436d4d78b4986f82cfcb4a8f9a4486d3f5fd"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_dry/brown_mud_dry_disp_1k.jpg",
+      "md5": "df23614707acdfece0d89aa7299e1fa3",
+      "sha256": "b903d2b713606b6b5cb5c21628f40399f2be58b4a63ee7b87896138c7a486465"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "1246e56a3d7b3a2933e3a90baed4e34b7c430d26761dabfc693f6444ecddad7b",
+    "color.dds": "224df5fa41914e0ed924bb26cd7a37d1504a8abebc65e67bce3be6f789e5d970",
+    "color.jpg": "39d877b4c8f633bd7101b53a2815a1ca447502eb10d6d76fa576d7600afd7b36",
+    "height.jpg": "0e4162b45a5d108b179b7b412913f5cebde1a103012038a14ef7561c1bd6b708",
+    "normal.dds": "80a0f45c0a55e72b40e94a0de30c30ad59c05f06cc2f2592b0ae99012273b8eb",
+    "normal.jpg": "ce969b873bcbd72584786b403427b80cba3c70b6beb459e9eb209cdf062ccd56",
+    "orm.dds": "6ac585bc02c39954e6f814aedaccd39cb34c4c8136ca8ce71cbea9a2be020690",
+    "orm.png": "14f9bd4d79425776c16020e06929d7b861eec265c1030c471ad172c40dcaf66b",
+    "rough.jpg": "a62d465c7304c534bcdbec33b9b802200a63c7fb59f045fb03f8b1423cd3047a"
+  }
+}

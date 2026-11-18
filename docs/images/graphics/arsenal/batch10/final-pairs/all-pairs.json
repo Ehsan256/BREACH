@@ -1,0 +1,7609 @@
+{
+  "note": "Similarity ranking for manual inspection; IoU alone does not establish art acceptance.",
+  "pixels_per_metre": 320,
+  "renderer_sha256": "41df848cb70b3b6eef25e6758c1b107610c3d2eecfb320cc54260f6d7596b0eb",
+  "models": [
+    {
+      "spec_number": 1,
+      "name": "AR-01 Vanguard",
+      "native_sha256": "a3d3d7a6cc9a6a69a20e644cb91a32ed7544855a96c1f7331e6b32d853b9ca21"
+    },
+    {
+      "spec_number": 2,
+      "name": "AR-02 Morrow",
+      "native_sha256": "28714be03a1ae23ed73dbd442a74da09d73f8118386face95dd3f940d45cf88e"
+    },
+    {
+      "spec_number": 3,
+      "name": "AR-03 Bastion",
+      "native_sha256": "0f0d8aeddd243c8cd15cc5ba5bec179a3ced03cc9d57f4df503c2aebd698e27d"
+    },
+    {
+      "spec_number": 4,
+      "name": "AR-04 Kestrel",
+      "native_sha256": "c91ad3796b0c7b97e9abc87ba46670a548ca6dcff04f64d400f16ed9115cbef0"
+    },
+    {
+      "spec_number": 5,
+      "name": "AR-05 Sable",
+      "native_sha256": "8ce62f69f56f538b9a1ef677cf5ac75cab5a71b25f75640a64db90256aa2f653"
+    },
+    {
+      "spec_number": 6,
+      "name": "AR-06 Redwood",
+      "native_sha256": "5e48b9b87d987846aa4dc990d99b84e1d143b3abba1ee20655e978a9293af8ad"
+    },
+    {
+      "spec_number": 7,
+      "name": "AR-07 Nomad",
+      "native_sha256": "055f009445f13638e3e98d39b79211c144c11f030e5748f2c34383f4d4b5692f"
+    },
+    {
+      "spec_number": 8,
+      "name": "AR-08 Halcyon",
+      "native_sha256": "9f92c5254fb2594e7d4f6431fba8637045b2d888f40eb4244d0e963a665e2c5a"
+    },
+    {
+      "spec_number": 9,
+      "name": "AR-09 Cinder",
+      "native_sha256": "4dc3b8ed8e9e8fbd4e21fdd41bbbc4c170eb9692e79bbc519ca1b1601a86c156"
+    },
+    {
+      "spec_number": 10,
+      "name": "AR-10 Aegis",
+      "native_sha256": "a6c2e2cc4a14ae8d6a19fa16686f1bd55fa5d28810a2a7ddf39c0660516caf68"
+    },
+    {
+      "spec_number": 11,
+      "name": "SMG-01 Piper",
+      "native_sha256": "d0520ad34a469ca9ffb1caaa353476550043936051ba18136915b4706b939303"
+    },
+    {
+      "spec_number": 12,
+      "name": "SMG-02 Mantis",
+      "native_sha256": "207122546312dd7d2034f44ca3f9d1579223aeba41d65715829ba8b60a82256a"
+    },
+    {
+      "spec_number": 13,
+      "name": "SMG-03 Switchback",
+      "native_sha256": "1fd023495a733a0bdbd92912542536adf58f658252080380989c2095516f413f"
+    },
+    {
+      "spec_number": 14,
+      "name": "SMG-04 Vesper",
+      "native_sha256": "b6d44ff8075d9af8e0f83c6112fe945143a25b0cd9d14f55aac9a1ecb777db40"
+    },
+    {
+      "spec_number": 15,
+      "name": "SMG-05 Rook",
+      "native_sha256": "53d9006c2118a2883f149ed6be90a834b1d4055add23d79d628e68e6e61d6fc7"
+    },
+    {
+      "spec_number": 16,
+      "name": "SMG-06 Lumen",
+      "native_sha256": "87fc45ce0029d44db9a97fb1a324766ac7a68ca96c8193be56a7ad9e1b86f05d"
+    },
+    {
+      "spec_number": 17,
+      "name": "SMG-07 Badger",
+      "native_sha256": "350fb6c3ab6a10d14b9901594e76e548af36d5b5902079731ed25966f439dd9a"
+    },
+    {
+      "spec_number": 18,
+      "name": "SMG-08 Wisp",
+      "native_sha256": "5de9b009703fbb20f7260090e386ccd3c8313f4bf0a8605546ed75ca4fd550fb"
+    },
+    {
+      "spec_number": 19,
+      "name": "SG-01 Mastiff",
+      "native_sha256": "901096ce3a12bc749f41dbc0f9b0c2dbcbed83762452bcffddcc3e43293bfe17"
+    },
+    {
+      "spec_number": 20,
+      "name": "SG-02 Breach",
+      "native_sha256": "d9a3528ec5d7d12411a0bf1b80c563d8337708d7d93c4c0e12bff702fb4929d8"
+    },
+    {
+      "spec_number": 21,
+      "name": "SG-03 Riptide",
+      "native_sha256": "db199ad7b576d3a8f43b5cf9c7ba4fd38768fb1ce1ad155ab088dba240754241"
+    },
+    {
+      "spec_number": 22,
+      "name": "SG-04 Ironclad",
+      "native_sha256": "a51c9e31594cc6d87ff00da8f99b9610e4ce7ef5c5e339035a81df3157b67393"
+    },
+    {
+      "spec_number": 23,
+      "name": "SG-05 Undertow",
+      "native_sha256": "19fab8d3289006ff3f7969122819eec8032665540abca7f8729a9f7b7035f3e1"
+    },
+    {
+      "spec_number": 24,
+      "name": "SG-06 Thunderhead",
+      "native_sha256": "c1002d36a0829e122488fc7c4ba7fc519482772d3b521002cef7f268dad0667a"
+    },
+    {
+      "spec_number": 25,
+      "name": "SR-01 Longview",
+      "native_sha256": "b92da5898f8369dd5230932a1d2dc305ba45282c9b23bbf90b3869008a1ef901"
+    },
+    {
+      "spec_number": 26,
+      "name": "SR-02 Glacier",
+      "native_sha256": "d89e48be53da961f9b96eea8e475e6e9e38c19777fcea03f6a48f62b45c58788"
+    },
+    {
+      "spec_number": 27,
+      "name": "SR-03 Monarch",
+      "native_sha256": "6cf80f61412b94516fc07e4dddd4f56bec1df37877fc9e74dee0c69b588ab259"
+    },
+    {
+      "spec_number": 28,
+      "name": "SR-04 Nightjar",
+      "native_sha256": "65b10fb831a0fe2afbe11d7adf91e3b9729e61cfc54823ecb780547473e1467c"
+    },
+    {
+      "spec_number": 29,
+      "name": "SR-05 Peregrine",
+      "native_sha256": "482799c3fb97a540da4a0260eaa4e6d32cfc6f412c50e8f495ce0070c22b96e4"
+    },
+    {
+      "spec_number": 30,
+      "name": "SR-06 Colossus",
+      "native_sha256": "60e233c406b7bb4e636d466e6e08a45e4682f327cbb31b820af546d626fea53c"
+    },
+    {
+      "spec_number": 31,
+      "name": "LMG-01 Atlas",
+      "native_sha256": "6d9e67002cce601184f8d2c43680d95be4c66848fcd0391f530a0d93dba014b7"
+    },
+    {
+      "spec_number": 32,
+      "name": "LMG-02 Goliath",
+      "native_sha256": "259913696700917434e861b04c7e77d5793b790bc9c203296c98b87a1b254b3f"
+    },
+    {
+      "spec_number": 33,
+      "name": "LMG-03 Drumline",
+      "native_sha256": "e7eac89b414881854c92da49c64e79dcbd250540fe0552153678278bd250b9bc"
+    },
+    {
+      "spec_number": 34,
+      "name": "LMG-04 Forge",
+      "native_sha256": "22eff05f538783749c1e80bb8499e4b8b629d173c71117f18c6d597a74ce1f40"
+    },
+    {
+      "spec_number": 35,
+      "name": "LMG-05 Tempest",
+      "native_sha256": "3946407143b3a357fe5e32ee1126eac0b613f54f10ea0a8cb3b5e1c30b38b467"
+    },
+    {
+      "spec_number": 36,
+      "name": "LMG-06 Bulwark",
+      "native_sha256": "55bed62c1a0c74def2c64e7a89f3dda43a845dadce8b4d520beffe3bda759148"
+    },
+    {
+      "spec_number": 37,
+      "name": "HG-01 Viper",
+      "native_sha256": "25bcce9c6935ac150f852336e363580fed4b26935de1badc68e7f266fbbf91f1"
+    },
+    {
+      "spec_number": 38,
+      "name": "HG-02 Cobalt",
+      "native_sha256": "cfd131c9c88bd6c12412a55445f3b9a4d72eb00815bc65681dc07aee65049c19"
+    },
+    {
+      "spec_number": 39,
+      "name": "HG-03 Hammerfall",
+      "native_sha256": "6c48d00386538d4af947e0cca566d01a63b752ec241dff94a32c70465fa32fcc"
+    },
+    {
+      "spec_number": 40,
+      "name": "HG-04 Specter",
+      "native_sha256": "0af33ab5ff07d1b89d7c0de6c5489cb4ec3f94ead9fc80cacbb67a59c265c346"
+    },
+    {
+      "spec_number": 41,
+      "name": "HG-05 Outrider",
+      "native_sha256": "6a5c01edd4895afa0cae0f09c8412f5f575e7e910f3b44449c4af8666feceaa7"
+    },
+    {
+      "spec_number": 42,
+      "name": "HG-06 Palisade",
+      "native_sha256": "a58705b47669aeeb4d2cfba8949c480a1e023a43ae2b7b04686ea383f52e585a"
+    },
+    {
+      "spec_number": 43,
+      "name": "RV-01 Outlaw",
+      "native_sha256": "8c46018891da0212d0739a540a20eafa9916658844a8c103fda620525cb91b0b"
+    },
+    {
+      "spec_number": 44,
+      "name": "RV-02 Sundown",
+      "native_sha256": "339c9e95bbc0ebc1000d1484f354a9971321aadc77af79408df768a92a35ff20"
+    },
+    {
+      "spec_number": 45,
+      "name": "RV-03 Kingsnake",
+      "native_sha256": "daa5e2d044c76a5a07d3ebf60b4e73226421c8a8af0236fcb315eeeba8d1d3d6"
+    },
+    {
+      "spec_number": 46,
+      "name": "RV-04 Pilgrim",
+      "native_sha256": "dbf3f40a0dc9862e4b0ae2ff01870f90153f87b924ff53274c7a7cb8b577b558"
+    },
+    {
+      "spec_number": 47,
+      "name": "SP-01 Javelin",
+      "native_sha256": "488a2267bbf511004c643ccf9f38d14292ff7abada3ef6b109ec7c2c2d317856"
+    },
+    {
+      "spec_number": 48,
+      "name": "SP-02 Cyclone",
+      "native_sha256": "1e20ad019ffe4d7f42ba16274ec9a7c34afe54aa1a83f44ec3c04464a86439a0"
+    },
+    {
+      "spec_number": 49,
+      "name": "SP-03 Quake",
+      "native_sha256": "03177a3ef9046a8704b74026195a17aaa7edb7f32b557b0abe9cadc437520943"
+    },
+    {
+      "spec_number": 50,
+      "name": "SP-04 Asterion",
+      "native_sha256": "0a61ecf78761ab340211c37c4ee253516b38051a6972ae1982a3eeff5dc5d5ce"
+    }
+  ],
+  "comparisons": [
+    {
+      "first": 37,
+      "second": 41,
+      "side_iou": 0.8344345122425184,
+      "threequarter_iou": 0.8617123156483433
+    },
+    {
+      "first": 43,
+      "second": 46,
+      "side_iou": 0.8290687554395126,
+      "threequarter_iou": 0.8496509450025541
+    },
+    {
+      "first": 39,
+      "second": 42,
+      "side_iou": 0.7969343805421839,
+      "threequarter_iou": 0.8065509173747075
+    },
+    {
+      "first": 44,
+      "second": 46,
+      "side_iou": 0.7903994137046537,
+      "threequarter_iou": 0.81335436382755
+    },
+    {
+      "first": 25,
+      "second": 27,
+      "side_iou": 0.7901554404145078,
+      "threequarter_iou": 0.7979362008235352
+    },
+    {
+      "first": 19,
+      "second": 23,
+      "side_iou": 0.7894981143022919,
+      "threequarter_iou": 0.7603141115799343
+    },
+    {
+      "first": 37,
+      "second": 40,
+      "side_iou": 0.7891472868217054,
+      "threequarter_iou": 0.8115501519756839
+    },
+    {
+      "first": 1,
+      "second": 3,
+      "side_iou": 0.7878670788253478,
+      "threequarter_iou": 0.7908195679796697
+    },
+    {
+      "first": 1,
+      "second": 5,
+      "side_iou": 0.7804979253112033,
+      "threequarter_iou": 0.7910192931534915
+    },
+    {
+      "first": 40,
+      "second": 41,
+      "side_iou": 0.7617945522520919,
+      "threequarter_iou": 0.7805565339908418
+    },
+    {
+      "first": 2,
+      "second": 5,
+      "side_iou": 0.7463730902554885,
+      "threequarter_iou": 0.7788883471477328
+    },
+    {
+      "first": 38,
+      "second": 40,
+      "side_iou": 0.7435546875,
+      "threequarter_iou": 0.7590847913862718
+    },
+    {
+      "first": 1,
+      "second": 7,
+      "side_iou": 0.7414147018030514,
+      "threequarter_iou": 0.789786619248722
+    },
+    {
+      "first": 3,
+      "second": 7,
+      "side_iou": 0.7414053154418266,
+      "threequarter_iou": 0.7515534277274116
+    },
+    {
+      "first": 37,
+      "second": 38,
+      "side_iou": 0.7319566550807606,
+      "threequarter_iou": 0.7483033932135729
+    },
+    {
+      "first": 43,
+      "second": 44,
+      "side_iou": 0.7267610438342146,
+      "threequarter_iou": 0.7615042058386937
+    },
+    {
+      "first": 33,
+      "second": 49,
+      "side_iou": 0.7232546112739183,
+      "threequarter_iou": 0.7421405139420448
+    },
+    {
+      "first": 39,
+      "second": 41,
+      "side_iou": 0.7032839290903807,
+      "threequarter_iou": 0.7200114514743773
+    },
+    {
+      "first": 5,
+      "second": 7,
+      "side_iou": 0.701371809586271,
+      "threequarter_iou": 0.7286315562270667
+    },
+    {
+      "first": 38,
+      "second": 41,
+      "side_iou": 0.7004839910647803,
+      "threequarter_iou": 0.724182523554406
+    },
+    {
+      "first": 40,
+      "second": 44,
+      "side_iou": 0.6989668685429284,
+      "threequarter_iou": 0.7418068319750304
+    },
+    {
+      "first": 31,
+      "second": 34,
+      "side_iou": 0.6946549546446205,
+      "threequarter_iou": 0.7469889833894628
+    },
+    {
+      "first": 34,
+      "second": 36,
+      "side_iou": 0.6934090497190841,
+      "threequarter_iou": 0.7194810531568288
+    },
+    {
+      "first": 12,
+      "second": 14,
+      "side_iou": 0.6926384588923289,
+      "threequarter_iou": 0.7288092406998471
+    },
+    {
+      "first": 48,
+      "second": 50,
+      "side_iou": 0.6924493554327809,
+      "threequarter_iou": 0.7130309035402496
+    },
+    {
+      "first": 31,
+      "second": 36,
+      "side_iou": 0.6923298178331735,
+      "threequarter_iou": 0.7424984690753215
+    },
+    {
+      "first": 14,
+      "second": 16,
+      "side_iou": 0.6917916705487748,
+      "threequarter_iou": 0.7225112107623318
+    },
+    {
+      "first": 1,
+      "second": 2,
+      "side_iou": 0.6867706669942267,
+      "threequarter_iou": 0.7237290125631091
+    },
+    {
+      "first": 7,
+      "second": 10,
+      "side_iou": 0.6854817674370076,
+      "threequarter_iou": 0.7189320634277319
+    },
+    {
+      "first": 3,
+      "second": 5,
+      "side_iou": 0.6853755770037767,
+      "threequarter_iou": 0.6847401622108741
+    },
+    {
+      "first": 26,
+      "second": 29,
+      "side_iou": 0.6798566816284747,
+      "threequarter_iou": 0.7142631558169832
+    },
+    {
+      "first": 12,
+      "second": 15,
+      "side_iou": 0.6791615110270034,
+      "threequarter_iou": 0.688219601235608
+    },
+    {
+      "first": 3,
+      "second": 10,
+      "side_iou": 0.6759245283018868,
+      "threequarter_iou": 0.7389560197641994
+    },
+    {
+      "first": 5,
+      "second": 10,
+      "side_iou": 0.671634537502025,
+      "threequarter_iou": 0.735749398598473
+    },
+    {
+      "first": 24,
+      "second": 50,
+      "side_iou": 0.6716131600854175,
+      "threequarter_iou": 0.7264460188220366
+    },
+    {
+      "first": 15,
+      "second": 17,
+      "side_iou": 0.671401386434688,
+      "threequarter_iou": 0.6867121848739496
+    },
+    {
+      "first": 32,
+      "second": 48,
+      "side_iou": 0.6692366796492065,
+      "threequarter_iou": 0.7156363099194918
+    },
+    {
+      "first": 11,
+      "second": 13,
+      "side_iou": 0.6658921483202633,
+      "threequarter_iou": 0.6764540337711069
+    },
+    {
+      "first": 47,
+      "second": 50,
+      "side_iou": 0.6650147258722248,
+      "threequarter_iou": 0.7020344883860088
+    },
+    {
+      "first": 10,
+      "second": 22,
+      "side_iou": 0.6619159933758217,
+      "threequarter_iou": 0.7241298323077646
+    },
+    {
+      "first": 32,
+      "second": 50,
+      "side_iou": 0.6595357173831343,
+      "threequarter_iou": 0.7220066362971711
+    },
+    {
+      "first": 8,
+      "second": 10,
+      "side_iou": 0.656395061728395,
+      "threequarter_iou": 0.7320501518268194
+    },
+    {
+      "first": 3,
+      "second": 22,
+      "side_iou": 0.6558817848174618,
+      "threequarter_iou": 0.7152813033645636
+    },
+    {
+      "first": 40,
+      "second": 46,
+      "side_iou": 0.6536666666666666,
+      "threequarter_iou": 0.7006983704689059
+    },
+    {
+      "first": 1,
+      "second": 10,
+      "side_iou": 0.6533898305084745,
+      "threequarter_iou": 0.7205548679867987
+    },
+    {
+      "first": 14,
+      "second": 15,
+      "side_iou": 0.6493050475493782,
+      "threequarter_iou": 0.6722587952148369
+    },
+    {
+      "first": 25,
+      "second": 29,
+      "side_iou": 0.6488200650714551,
+      "threequarter_iou": 0.6741778837962175
+    },
+    {
+      "first": 19,
+      "second": 24,
+      "side_iou": 0.6481473082679486,
+      "threequarter_iou": 0.6639369798388891
+    },
+    {
+      "first": 32,
+      "second": 47,
+      "side_iou": 0.6472893196875564,
+      "threequarter_iou": 0.6976484040966491
+    },
+    {
+      "first": 2,
+      "second": 7,
+      "side_iou": 0.6472658052607291,
+      "threequarter_iou": 0.685933186862712
+    },
+    {
+      "first": 39,
+      "second": 40,
+      "side_iou": 0.6427450420887431,
+      "threequarter_iou": 0.6709504307301228
+    },
+    {
+      "first": 30,
+      "second": 34,
+      "side_iou": 0.6427291165511061,
+      "threequarter_iou": 0.6656046543842637
+    },
+    {
+      "first": 47,
+      "second": 48,
+      "side_iou": 0.6365577187007574,
+      "threequarter_iou": 0.6738864011312751
+    },
+    {
+      "first": 38,
+      "second": 44,
+      "side_iou": 0.6353642630892491,
+      "threequarter_iou": 0.6669064748201439
+    },
+    {
+      "first": 40,
+      "second": 43,
+      "side_iou": 0.6333863275039746,
+      "threequarter_iou": 0.6819557254339863
+    },
+    {
+      "first": 1,
+      "second": 22,
+      "side_iou": 0.6327907094680257,
+      "threequarter_iou": 0.6934023912096423
+    },
+    {
+      "first": 5,
+      "second": 22,
+      "side_iou": 0.631987736331119,
+      "threequarter_iou": 0.6670657535558642
+    },
+    {
+      "first": 7,
+      "second": 22,
+      "side_iou": 0.6301846138778708,
+      "threequarter_iou": 0.6941810036696373
+    },
+    {
+      "first": 3,
+      "second": 8,
+      "side_iou": 0.626681036502507,
+      "threequarter_iou": 0.6581809766257811
+    },
+    {
+      "first": 4,
+      "second": 21,
+      "side_iou": 0.6259036144578313,
+      "threequarter_iou": 0.6557601582711916
+    },
+    {
+      "first": 32,
+      "second": 34,
+      "side_iou": 0.623225772846837,
+      "threequarter_iou": 0.6389295632416057
+    },
+    {
+      "first": 49,
+      "second": 50,
+      "side_iou": 0.6183166818044202,
+      "threequarter_iou": 0.6629397734048896
+    },
+    {
+      "first": 14,
+      "second": 17,
+      "side_iou": 0.6179612391271173,
+      "threequarter_iou": 0.6553799849510911
+    },
+    {
+      "first": 37,
+      "second": 39,
+      "side_iou": 0.6154857560262965,
+      "threequarter_iou": 0.6460940871817005
+    },
+    {
+      "first": 1,
+      "second": 8,
+      "side_iou": 0.6150304470518343,
+      "threequarter_iou": 0.658974358974359
+    },
+    {
+      "first": 36,
+      "second": 50,
+      "side_iou": 0.6142676767676768,
+      "threequarter_iou": 0.6621052950258848
+    },
+    {
+      "first": 39,
+      "second": 46,
+      "side_iou": 0.6135146271116605,
+      "threequarter_iou": 0.651783283419548
+    },
+    {
+      "first": 34,
+      "second": 50,
+      "side_iou": 0.611025085165686,
+      "threequarter_iou": 0.6465581977471839
+    },
+    {
+      "first": 31,
+      "second": 50,
+      "side_iou": 0.6090692833779364,
+      "threequarter_iou": 0.6411170698311274
+    },
+    {
+      "first": 2,
+      "second": 3,
+      "side_iou": 0.6073195932350862,
+      "threequarter_iou": 0.6356235416126523
+    },
+    {
+      "first": 11,
+      "second": 16,
+      "side_iou": 0.6054355264444227,
+      "threequarter_iou": 0.6451582954228948
+    },
+    {
+      "first": 6,
+      "second": 8,
+      "side_iou": 0.6030668554964106,
+      "threequarter_iou": 0.6408941551329284
+    },
+    {
+      "first": 37,
+      "second": 44,
+      "side_iou": 0.6028944581715496,
+      "threequarter_iou": 0.6549537195749058
+    },
+    {
+      "first": 24,
+      "second": 27,
+      "side_iou": 0.6024996833171473,
+      "threequarter_iou": 0.6121209582844698
+    },
+    {
+      "first": 24,
+      "second": 36,
+      "side_iou": 0.6007750559960181,
+      "threequarter_iou": 0.6550874431020911
+    },
+    {
+      "first": 7,
+      "second": 9,
+      "side_iou": 0.6005902606984752,
+      "threequarter_iou": 0.6693774235243429
+    },
+    {
+      "first": 22,
+      "second": 24,
+      "side_iou": 0.6004488369082043,
+      "threequarter_iou": 0.6727558924651008
+    },
+    {
+      "first": 12,
+      "second": 17,
+      "side_iou": 0.5994847258005153,
+      "threequarter_iou": 0.6289865601162369
+    },
+    {
+      "first": 31,
+      "second": 32,
+      "side_iou": 0.598283447140428,
+      "threequarter_iou": 0.6403931943147629
+    },
+    {
+      "first": 31,
+      "second": 35,
+      "side_iou": 0.5968258907733002,
+      "threequarter_iou": 0.6296747472286515
+    },
+    {
+      "first": 36,
+      "second": 49,
+      "side_iou": 0.5962941481730212,
+      "threequarter_iou": 0.6425635832985883
+    },
+    {
+      "first": 7,
+      "second": 8,
+      "side_iou": 0.5960518841128574,
+      "threequarter_iou": 0.625285062713797
+    },
+    {
+      "first": 41,
+      "second": 42,
+      "side_iou": 0.5958095238095238,
+      "threequarter_iou": 0.6016079158936302
+    },
+    {
+      "first": 38,
+      "second": 46,
+      "side_iou": 0.5954371299198885,
+      "threequarter_iou": 0.6399444733645671
+    },
+    {
+      "first": 34,
+      "second": 48,
+      "side_iou": 0.5940267451597351,
+      "threequarter_iou": 0.634128076913786
+    },
+    {
+      "first": 39,
+      "second": 43,
+      "side_iou": 0.5933631814590467,
+      "threequarter_iou": 0.6386698212407992
+    },
+    {
+      "first": 1,
+      "second": 6,
+      "side_iou": 0.5926061302281865,
+      "threequarter_iou": 0.6321699704765922
+    },
+    {
+      "first": 5,
+      "second": 8,
+      "side_iou": 0.5918839153959665,
+      "threequarter_iou": 0.65480075150796
+    },
+    {
+      "first": 19,
+      "second": 27,
+      "side_iou": 0.5895768498304612,
+      "threequarter_iou": 0.6109264344558463
+    },
+    {
+      "first": 38,
+      "second": 43,
+      "side_iou": 0.5889427092032737,
+      "threequarter_iou": 0.6322989656322989
+    },
+    {
+      "first": 29,
+      "second": 35,
+      "side_iou": 0.5887961859356377,
+      "threequarter_iou": 0.6104574685764397
+    },
+    {
+      "first": 3,
+      "second": 6,
+      "side_iou": 0.5882754251742118,
+      "threequarter_iou": 0.6103012633624878
+    },
+    {
+      "first": 5,
+      "second": 6,
+      "side_iou": 0.5875374035382435,
+      "threequarter_iou": 0.6297845306792313
+    },
+    {
+      "first": 22,
+      "second": 29,
+      "side_iou": 0.5872888851450954,
+      "threequarter_iou": 0.6472722722722722
+    },
+    {
+      "first": 41,
+      "second": 46,
+      "side_iou": 0.5867794486215538,
+      "threequarter_iou": 0.6299311208515967
+    },
+    {
+      "first": 39,
+      "second": 45,
+      "side_iou": 0.5867785721686872,
+      "threequarter_iou": 0.6272662091570214
+    },
+    {
+      "first": 19,
+      "second": 25,
+      "side_iou": 0.5866850362206124,
+      "threequarter_iou": 0.610533070541321
+    },
+    {
+      "first": 24,
+      "second": 25,
+      "side_iou": 0.5857797796187565,
+      "threequarter_iou": 0.6075356985720571
+    },
+    {
+      "first": 41,
+      "second": 44,
+      "side_iou": 0.5852309694209499,
+      "threequarter_iou": 0.6311593047360867
+    },
+    {
+      "first": 12,
+      "second": 16,
+      "side_iou": 0.5848320325755005,
+      "threequarter_iou": 0.618486147757256
+    },
+    {
+      "first": 41,
+      "second": 43,
+      "side_iou": 0.5829054666263969,
+      "threequarter_iou": 0.6305007587253414
+    },
+    {
+      "first": 26,
+      "second": 35,
+      "side_iou": 0.580784504981537,
+      "threequarter_iou": 0.6086627966887644
+    },
+    {
+      "first": 22,
+      "second": 35,
+      "side_iou": 0.5804710116579297,
+      "threequarter_iou": 0.6328208250875323
+    },
+    {
+      "first": 2,
+      "second": 10,
+      "side_iou": 0.5799610353465071,
+      "threequarter_iou": 0.6402638522427441
+    },
+    {
+      "first": 25,
+      "second": 26,
+      "side_iou": 0.5772159610112702,
+      "threequarter_iou": 0.6297028168468364
+    },
+    {
+      "first": 24,
+      "second": 49,
+      "side_iou": 0.5732659775997873,
+      "threequarter_iou": 0.6156067467349216
+    },
+    {
+      "first": 42,
+      "second": 45,
+      "side_iou": 0.5729582400467245,
+      "threequarter_iou": 0.6319006500436597
+    },
+    {
+      "first": 6,
+      "second": 10,
+      "side_iou": 0.5728874649579495,
+      "threequarter_iou": 0.6454357786616988
+    },
+    {
+      "first": 37,
+      "second": 46,
+      "side_iou": 0.5721640923434645,
+      "threequarter_iou": 0.627460711331679
+    },
+    {
+      "first": 37,
+      "second": 43,
+      "side_iou": 0.57088,
+      "threequarter_iou": 0.6270996640537514
+    },
+    {
+      "first": 27,
+      "second": 29,
+      "side_iou": 0.5707883479323691,
+      "threequarter_iou": 0.5951471960634598
+    },
+    {
+      "first": 30,
+      "second": 32,
+      "side_iou": 0.5696401681163329,
+      "threequarter_iou": 0.5889812355410847
+    },
+    {
+      "first": 15,
+      "second": 16,
+      "side_iou": 0.5683505604891542,
+      "threequarter_iou": 0.6255856879170808
+    },
+    {
+      "first": 35,
+      "second": 36,
+      "side_iou": 0.5669692058346839,
+      "threequarter_iou": 0.5956472654290015
+    },
+    {
+      "first": 8,
+      "second": 22,
+      "side_iou": 0.5658109579100146,
+      "threequarter_iou": 0.6200446800122651
+    },
+    {
+      "first": 19,
+      "second": 20,
+      "side_iou": 0.5639638665007843,
+      "threequarter_iou": 0.6014512671101094
+    },
+    {
+      "first": 48,
+      "second": 49,
+      "side_iou": 0.5637413272602086,
+      "threequarter_iou": 0.5831237982546961
+    },
+    {
+      "first": 40,
+      "second": 42,
+      "side_iou": 0.5636386639676113,
+      "threequarter_iou": 0.5770941438102298
+    },
+    {
+      "first": 32,
+      "second": 36,
+      "side_iou": 0.5633164711768303,
+      "threequarter_iou": 0.6283948959032908
+    },
+    {
+      "first": 30,
+      "second": 31,
+      "side_iou": 0.5632869761323059,
+      "threequarter_iou": 0.6045765027322404
+    },
+    {
+      "first": 36,
+      "second": 48,
+      "side_iou": 0.5624862304472351,
+      "threequarter_iou": 0.6168198060234814
+    },
+    {
+      "first": 22,
+      "second": 26,
+      "side_iou": 0.5622276416263543,
+      "threequarter_iou": 0.6228683361499462
+    },
+    {
+      "first": 24,
+      "second": 48,
+      "side_iou": 0.5613918707031721,
+      "threequarter_iou": 0.5655789100624301
+    },
+    {
+      "first": 11,
+      "second": 17,
+      "side_iou": 0.5611418490898885,
+      "threequarter_iou": 0.5957992998833139
+    },
+    {
+      "first": 3,
+      "second": 33,
+      "side_iou": 0.5606333072713057,
+      "threequarter_iou": 0.5924673507462687
+    },
+    {
+      "first": 24,
+      "second": 47,
+      "side_iou": 0.5590411364308967,
+      "threequarter_iou": 0.5811066279168196
+    },
+    {
+      "first": 7,
+      "second": 24,
+      "side_iou": 0.5561751962592767,
+      "threequarter_iou": 0.5990730504294582
+    },
+    {
+      "first": 2,
+      "second": 22,
+      "side_iou": 0.5534571232079564,
+      "threequarter_iou": 0.5887868629451489
+    },
+    {
+      "first": 34,
+      "second": 49,
+      "side_iou": 0.5509179308695767,
+      "threequarter_iou": 0.6029495025747486
+    },
+    {
+      "first": 3,
+      "second": 24,
+      "side_iou": 0.54993762993763,
+      "threequarter_iou": 0.5993068297655454
+    },
+    {
+      "first": 25,
+      "second": 50,
+      "side_iou": 0.5494284936726085,
+      "threequarter_iou": 0.5611866501854141
+    },
+    {
+      "first": 27,
+      "second": 50,
+      "side_iou": 0.5490368391451068,
+      "threequarter_iou": 0.5482894963039368
+    },
+    {
+      "first": 1,
+      "second": 33,
+      "side_iou": 0.5477271797389632,
+      "threequarter_iou": 0.5740139587729265
+    },
+    {
+      "first": 33,
+      "second": 36,
+      "side_iou": 0.5465221905009083,
+      "threequarter_iou": 0.545303151791772
+    },
+    {
+      "first": 6,
+      "second": 7,
+      "side_iou": 0.5464780459151206,
+      "threequarter_iou": 0.5811014143845923
+    },
+    {
+      "first": 3,
+      "second": 9,
+      "side_iou": 0.5463085877667722,
+      "threequarter_iou": 0.6195560411183394
+    },
+    {
+      "first": 7,
+      "second": 33,
+      "side_iou": 0.5462635572682849,
+      "threequarter_iou": 0.5638784025432148
+    },
+    {
+      "first": 35,
+      "second": 50,
+      "side_iou": 0.5449268125214569,
+      "threequarter_iou": 0.5705964869480361
+    },
+    {
+      "first": 34,
+      "second": 47,
+      "side_iou": 0.5432329006006588,
+      "threequarter_iou": 0.5576687981944706
+    },
+    {
+      "first": 24,
+      "second": 33,
+      "side_iou": 0.5410007576030882,
+      "threequarter_iou": 0.5594297007340485
+    },
+    {
+      "first": 28,
+      "second": 33,
+      "side_iou": 0.5407240653946931,
+      "threequarter_iou": 0.5810440550868844
+    },
+    {
+      "first": 31,
+      "second": 48,
+      "side_iou": 0.539989167719805,
+      "threequarter_iou": 0.5932624969814054
+    },
+    {
+      "first": 22,
+      "second": 33,
+      "side_iou": 0.5399434086592504,
+      "threequarter_iou": 0.5929973153854879
+    },
+    {
+      "first": 3,
+      "second": 35,
+      "side_iou": 0.5394417475728155,
+      "threequarter_iou": 0.5811901064353623
+    },
+    {
+      "first": 19,
+      "second": 50,
+      "side_iou": 0.5392284823435574,
+      "threequarter_iou": 0.5439879090365892
+    },
+    {
+      "first": 7,
+      "second": 35,
+      "side_iou": 0.5385691524501612,
+      "threequarter_iou": 0.5737479901172595
+    },
+    {
+      "first": 24,
+      "second": 31,
+      "side_iou": 0.5376581771584175,
+      "threequarter_iou": 0.5979316828580382
+    },
+    {
+      "first": 39,
+      "second": 44,
+      "side_iou": 0.5371297173001488,
+      "threequarter_iou": 0.5909211927582535
+    },
+    {
+      "first": 16,
+      "second": 17,
+      "side_iou": 0.5363850657744659,
+      "threequarter_iou": 0.5711964549483013
+    },
+    {
+      "first": 5,
+      "second": 29,
+      "side_iou": 0.5357050229100025,
+      "threequarter_iou": 0.5765236822503614
+    },
+    {
+      "first": 1,
+      "second": 9,
+      "side_iou": 0.5352319756044435,
+      "threequarter_iou": 0.6220883748201055
+    },
+    {
+      "first": 26,
+      "second": 32,
+      "side_iou": 0.5350619418035149,
+      "threequarter_iou": 0.589569224716891
+    },
+    {
+      "first": 10,
+      "second": 29,
+      "side_iou": 0.5340828352906758,
+      "threequarter_iou": 0.6025386079966152
+    },
+    {
+      "first": 11,
+      "second": 14,
+      "side_iou": 0.5338968128191584,
+      "threequarter_iou": 0.5838914648806457
+    },
+    {
+      "first": 8,
+      "second": 29,
+      "side_iou": 0.5331268353513818,
+      "threequarter_iou": 0.5774350917810485
+    },
+    {
+      "first": 24,
+      "second": 29,
+      "side_iou": 0.532690206127294,
+      "threequarter_iou": 0.5698741924515471
+    },
+    {
+      "first": 32,
+      "second": 49,
+      "side_iou": 0.5323302368180034,
+      "threequarter_iou": 0.5659714263885706
+    },
+    {
+      "first": 29,
+      "second": 36,
+      "side_iou": 0.5322206924342657,
+      "threequarter_iou": 0.5474102806480002
+    },
+    {
+      "first": 47,
+      "second": 49,
+      "side_iou": 0.5318648745336536,
+      "threequarter_iou": 0.5413865855453609
+    },
+    {
+      "first": 1,
+      "second": 24,
+      "side_iou": 0.5314268303299382,
+      "threequarter_iou": 0.5758529737088403
+    },
+    {
+      "first": 10,
+      "second": 35,
+      "side_iou": 0.5312512139222313,
+      "threequarter_iou": 0.5784744790671
+    },
+    {
+      "first": 25,
+      "second": 32,
+      "side_iou": 0.5311970979443773,
+      "threequarter_iou": 0.5206877555162516
+    },
+    {
+      "first": 20,
+      "second": 27,
+      "side_iou": 0.5308425275827482,
+      "threequarter_iou": 0.5672817748289446
+    },
+    {
+      "first": 34,
+      "second": 35,
+      "side_iou": 0.5304555680539933,
+      "threequarter_iou": 0.5780097226193881
+    },
+    {
+      "first": 35,
+      "second": 47,
+      "side_iou": 0.5297781663206207,
+      "threequarter_iou": 0.5242334322453017
+    },
+    {
+      "first": 23,
+      "second": 24,
+      "side_iou": 0.5297345132743363,
+      "threequarter_iou": 0.5388089808805473
+    },
+    {
+      "first": 19,
+      "second": 36,
+      "side_iou": 0.5291612664321422,
+      "threequarter_iou": 0.5395307500888731
+    },
+    {
+      "first": 3,
+      "second": 29,
+      "side_iou": 0.5289819972551869,
+      "threequarter_iou": 0.5713407386154036
+    },
+    {
+      "first": 26,
+      "second": 36,
+      "side_iou": 0.5285607464481941,
+      "threequarter_iou": 0.5705040020010005
+    },
+    {
+      "first": 24,
+      "second": 26,
+      "side_iou": 0.528360161331347,
+      "threequarter_iou": 0.6021042736278834
+    },
+    {
+      "first": 31,
+      "second": 47,
+      "side_iou": 0.5272269119314602,
+      "threequarter_iou": 0.5551649410065014
+    },
+    {
+      "first": 43,
+      "second": 45,
+      "side_iou": 0.5271267361111112,
+      "threequarter_iou": 0.5537365791431912
+    },
+    {
+      "first": 33,
+      "second": 50,
+      "side_iou": 0.5261759649945303,
+      "threequarter_iou": 0.5350096828854999
+    },
+    {
+      "first": 29,
+      "second": 50,
+      "side_iou": 0.5261269489203471,
+      "threequarter_iou": 0.5463314256317922
+    },
+    {
+      "first": 1,
+      "second": 29,
+      "side_iou": 0.525469968881879,
+      "threequarter_iou": 0.5725034794711203
+    },
+    {
+      "first": 38,
+      "second": 39,
+      "side_iou": 0.5254646049084977,
+      "threequarter_iou": 0.5539780714084903
+    },
+    {
+      "first": 29,
+      "second": 31,
+      "side_iou": 0.5252157539620274,
+      "threequarter_iou": 0.553244257060483
+    },
+    {
+      "first": 37,
+      "second": 42,
+      "side_iou": 0.5248526774276198,
+      "threequarter_iou": 0.5409039970115801
+    },
+    {
+      "first": 24,
+      "second": 34,
+      "side_iou": 0.5243080410403245,
+      "threequarter_iou": 0.5762519081684576
+    },
+    {
+      "first": 24,
+      "second": 35,
+      "side_iou": 0.5242411467116358,
+      "threequarter_iou": 0.5982511019479596
+    },
+    {
+      "first": 20,
+      "second": 24,
+      "side_iou": 0.5241630480459448,
+      "threequarter_iou": 0.5379251394637394
+    },
+    {
+      "first": 7,
+      "second": 29,
+      "side_iou": 0.5227300879474792,
+      "threequarter_iou": 0.555404947475432
+    },
+    {
+      "first": 24,
+      "second": 32,
+      "side_iou": 0.5226813917586985,
+      "threequarter_iou": 0.5785569985569986
+    },
+    {
+      "first": 7,
+      "second": 49,
+      "side_iou": 0.5226772039025073,
+      "threequarter_iou": 0.5309105954556426
+    },
+    {
+      "first": 42,
+      "second": 46,
+      "side_iou": 0.5214449679835689,
+      "threequarter_iou": 0.5664109326300647
+    },
+    {
+      "first": 4,
+      "second": 7,
+      "side_iou": 0.521399693294298,
+      "threequarter_iou": 0.5442676649508656
+    },
+    {
+      "first": 36,
+      "second": 47,
+      "side_iou": 0.520993323305096,
+      "threequarter_iou": 0.5540672736850026
+    },
+    {
+      "first": 42,
+      "second": 43,
+      "side_iou": 0.5202583675866118,
+      "threequarter_iou": 0.5681685196021065
+    },
+    {
+      "first": 31,
+      "second": 49,
+      "side_iou": 0.520217857732299,
+      "threequarter_iou": 0.5794451277846112
+    },
+    {
+      "first": 6,
+      "second": 29,
+      "side_iou": 0.519847972972973,
+      "threequarter_iou": 0.5426434132127169
+    },
+    {
+      "first": 26,
+      "second": 28,
+      "side_iou": 0.5197662808328094,
+      "threequarter_iou": 0.5704745920079991
+    },
+    {
+      "first": 9,
+      "second": 33,
+      "side_iou": 0.5189846507079383,
+      "threequarter_iou": 0.5826314016172507
+    },
+    {
+      "first": 1,
+      "second": 35,
+      "side_iou": 0.518937899471317,
+      "threequarter_iou": 0.5752508361204013
+    },
+    {
+      "first": 13,
+      "second": 16,
+      "side_iou": 0.518277204264681,
+      "threequarter_iou": 0.5481967758018946
+    },
+    {
+      "first": 8,
+      "second": 24,
+      "side_iou": 0.5182141989800049,
+      "threequarter_iou": 0.5530450694140578
+    },
+    {
+      "first": 6,
+      "second": 19,
+      "side_iou": 0.517084391623137,
+      "threequarter_iou": 0.5561741896997415
+    },
+    {
+      "first": 5,
+      "second": 35,
+      "side_iou": 0.5169787369089178,
+      "threequarter_iou": 0.5467075038284839
+    },
+    {
+      "first": 26,
+      "second": 33,
+      "side_iou": 0.5168798561395175,
+      "threequarter_iou": 0.5681794967825406
+    },
+    {
+      "first": 10,
+      "second": 26,
+      "side_iou": 0.5167018354102799,
+      "threequarter_iou": 0.5763665283004229
+    },
+    {
+      "first": 6,
+      "second": 22,
+      "side_iou": 0.5156235382168585,
+      "threequarter_iou": 0.5529747351263243
+    },
+    {
+      "first": 27,
+      "second": 32,
+      "side_iou": 0.5153158705701079,
+      "threequarter_iou": 0.4946103551864287
+    },
+    {
+      "first": 8,
+      "second": 36,
+      "side_iou": 0.5147861449006528,
+      "threequarter_iou": 0.5291636907798524
+    },
+    {
+      "first": 5,
+      "second": 33,
+      "side_iou": 0.5129877975111755,
+      "threequarter_iou": 0.5448871819491119
+    },
+    {
+      "first": 2,
+      "second": 6,
+      "side_iou": 0.5129873680756821,
+      "threequarter_iou": 0.5740161369998353
+    },
+    {
+      "first": 2,
+      "second": 9,
+      "side_iou": 0.5121936676405701,
+      "threequarter_iou": 0.603988603988604
+    },
+    {
+      "first": 3,
+      "second": 49,
+      "side_iou": 0.511708409692527,
+      "threequarter_iou": 0.5468939088342073
+    },
+    {
+      "first": 8,
+      "second": 35,
+      "side_iou": 0.5110856127623348,
+      "threequarter_iou": 0.566206948526641
+    },
+    {
+      "first": 29,
+      "second": 33,
+      "side_iou": 0.5100746008505891,
+      "threequarter_iou": 0.5500626454268839
+    },
+    {
+      "first": 8,
+      "second": 33,
+      "side_iou": 0.509775906151301,
+      "threequarter_iou": 0.5431468240457005
+    },
+    {
+      "first": 29,
+      "second": 34,
+      "side_iou": 0.5096487898870172,
+      "threequarter_iou": 0.5429133388961735
+    },
+    {
+      "first": 21,
+      "second": 24,
+      "side_iou": 0.5095806370283217,
+      "threequarter_iou": 0.5229177740524186
+    },
+    {
+      "first": 33,
+      "second": 35,
+      "side_iou": 0.508965743320767,
+      "threequarter_iou": 0.5505908909839331
+    },
+    {
+      "first": 23,
+      "second": 25,
+      "side_iou": 0.508513002889531,
+      "threequarter_iou": 0.5204166666666666
+    },
+    {
+      "first": 29,
+      "second": 49,
+      "side_iou": 0.5079579768495219,
+      "threequarter_iou": 0.548193928525682
+    },
+    {
+      "first": 30,
+      "second": 47,
+      "side_iou": 0.5079496136339579,
+      "threequarter_iou": 0.5484406717106477
+    },
+    {
+      "first": 20,
+      "second": 25,
+      "side_iou": 0.5076075180178058,
+      "threequarter_iou": 0.540669625627171
+    },
+    {
+      "first": 7,
+      "second": 26,
+      "side_iou": 0.507148202118861,
+      "threequarter_iou": 0.5473680084662721
+    },
+    {
+      "first": 13,
+      "second": 17,
+      "side_iou": 0.5069279919592218,
+      "threequarter_iou": 0.518103875859137
+    },
+    {
+      "first": 23,
+      "second": 27,
+      "side_iou": 0.5068951107396573,
+      "threequarter_iou": 0.5214226391128047
+    },
+    {
+      "first": 8,
+      "second": 31,
+      "side_iou": 0.505533465871438,
+      "threequarter_iou": 0.5173117388254799
+    },
+    {
+      "first": 21,
+      "second": 33,
+      "side_iou": 0.5055232444669971,
+      "threequarter_iou": 0.519227023025675
+    },
+    {
+      "first": 26,
+      "second": 49,
+      "side_iou": 0.5051565265149204,
+      "threequarter_iou": 0.5550450340798442
+    },
+    {
+      "first": 22,
+      "second": 36,
+      "side_iou": 0.5048863432969394,
+      "threequarter_iou": 0.5699850806998508
+    },
+    {
+      "first": 1,
+      "second": 19,
+      "side_iou": 0.5044243554790262,
+      "threequarter_iou": 0.550906622709202
+    },
+    {
+      "first": 35,
+      "second": 49,
+      "side_iou": 0.5032644824311491,
+      "threequarter_iou": 0.547033328351517
+    },
+    {
+      "first": 30,
+      "second": 48,
+      "side_iou": 0.5025530369389194,
+      "threequarter_iou": 0.5826731145179546
+    },
+    {
+      "first": 13,
+      "second": 18,
+      "side_iou": 0.5022015241320914,
+      "threequarter_iou": 0.5197869101978692
+    },
+    {
+      "first": 9,
+      "second": 22,
+      "side_iou": 0.5021463512029549,
+      "threequarter_iou": 0.5607005869032765
+    },
+    {
+      "first": 10,
+      "second": 24,
+      "side_iou": 0.501976120148105,
+      "threequarter_iou": 0.587216444189665
+    },
+    {
+      "first": 26,
+      "second": 50,
+      "side_iou": 0.5015895773594314,
+      "threequarter_iou": 0.5701846476872723
+    },
+    {
+      "first": 25,
+      "second": 49,
+      "side_iou": 0.500980297624787,
+      "threequarter_iou": 0.5061388042955602
+    },
+    {
+      "first": 3,
+      "second": 26,
+      "side_iou": 0.5008408500229323,
+      "threequarter_iou": 0.556237218813906
+    },
+    {
+      "first": 5,
+      "second": 26,
+      "side_iou": 0.5007724205219937,
+      "threequarter_iou": 0.5570337620578778
+    },
+    {
+      "first": 15,
+      "second": 20,
+      "side_iou": 0.5005280450598452,
+      "threequarter_iou": 0.5452434848221023
+    },
+    {
+      "first": 6,
+      "second": 33,
+      "side_iou": 0.4992707060354003,
+      "threequarter_iou": 0.5185509903160244
+    },
+    {
+      "first": 27,
+      "second": 36,
+      "side_iou": 0.49877742070700015,
+      "threequarter_iou": 0.4973364801078894
+    },
+    {
+      "first": 25,
+      "second": 48,
+      "side_iou": 0.49859353023909986,
+      "threequarter_iou": 0.4695056993714712
+    },
+    {
+      "first": 22,
+      "second": 49,
+      "side_iou": 0.4982771434362543,
+      "threequarter_iou": 0.5747379664864143
+    },
+    {
+      "first": 26,
+      "second": 27,
+      "side_iou": 0.4982745686421605,
+      "threequarter_iou": 0.5557953976024361
+    },
+    {
+      "first": 28,
+      "second": 49,
+      "side_iou": 0.4982391522083293,
+      "threequarter_iou": 0.5371389054788923
+    },
+    {
+      "first": 26,
+      "second": 34,
+      "side_iou": 0.4971381847914963,
+      "threequarter_iou": 0.5587251679291125
+    },
+    {
+      "first": 5,
+      "second": 9,
+      "side_iou": 0.4969187074647661,
+      "threequarter_iou": 0.5685847589424572
+    },
+    {
+      "first": 10,
+      "second": 33,
+      "side_iou": 0.4962350851449975,
+      "threequarter_iou": 0.5525024909940982
+    },
+    {
+      "first": 21,
+      "second": 27,
+      "side_iou": 0.49581876908101413,
+      "threequarter_iou": 0.5335052733385529
+    },
+    {
+      "first": 20,
+      "second": 33,
+      "side_iou": 0.49576127500847744,
+      "threequarter_iou": 0.515968442813146
+    },
+    {
+      "first": 25,
+      "second": 47,
+      "side_iou": 0.49567466590027304,
+      "threequarter_iou": 0.4950522570602624
+    },
+    {
+      "first": 27,
+      "second": 49,
+      "side_iou": 0.4954198220840636,
+      "threequarter_iou": 0.4993543687713141
+    },
+    {
+      "first": 26,
+      "second": 31,
+      "side_iou": 0.49536344600658094,
+      "threequarter_iou": 0.5597816465033933
+    },
+    {
+      "first": 8,
+      "second": 27,
+      "side_iou": 0.49404761904761907,
+      "threequarter_iou": 0.5126293103448276
+    },
+    {
+      "first": 30,
+      "second": 50,
+      "side_iou": 0.49378100842275297,
+      "threequarter_iou": 0.5297850471466238
+    },
+    {
+      "first": 30,
+      "second": 36,
+      "side_iou": 0.49239400910840886,
+      "threequarter_iou": 0.5181140772897134
+    },
+    {
+      "first": 6,
+      "second": 24,
+      "side_iou": 0.4914861333558122,
+      "threequarter_iou": 0.49857796463459875
+    },
+    {
+      "first": 4,
+      "second": 9,
+      "side_iou": 0.4910164530130211,
+      "threequarter_iou": 0.5508095758418595
+    },
+    {
+      "first": 22,
+      "second": 50,
+      "side_iou": 0.49090595340811044,
+      "threequarter_iou": 0.5516351972487682
+    },
+    {
+      "first": 21,
+      "second": 49,
+      "side_iou": 0.49059598992304243,
+      "threequarter_iou": 0.5101327023968727
+    },
+    {
+      "first": 19,
+      "second": 29,
+      "side_iou": 0.490298116099883,
+      "threequarter_iou": 0.5151515151515151
+    },
+    {
+      "first": 1,
+      "second": 49,
+      "side_iou": 0.4877339314501998,
+      "threequarter_iou": 0.5136740331491713
+    },
+    {
+      "first": 25,
+      "second": 36,
+      "side_iou": 0.48764956262358816,
+      "threequarter_iou": 0.4944093339815265
+    },
+    {
+      "first": 8,
+      "second": 49,
+      "side_iou": 0.48701514346439956,
+      "threequarter_iou": 0.5199124581357563
+    },
+    {
+      "first": 5,
+      "second": 24,
+      "side_iou": 0.48688692098092645,
+      "threequarter_iou": 0.5444034852546917
+    },
+    {
+      "first": 2,
+      "second": 8,
+      "side_iou": 0.4864527718177736,
+      "threequarter_iou": 0.5620081681442375
+    },
+    {
+      "first": 1,
+      "second": 26,
+      "side_iou": 0.4863460077565871,
+      "threequarter_iou": 0.5438603451696092
+    },
+    {
+      "first": 27,
+      "second": 47,
+      "side_iou": 0.48576298081161295,
+      "threequarter_iou": 0.4760123551248264
+    },
+    {
+      "first": 27,
+      "second": 33,
+      "side_iou": 0.48532855261232255,
+      "threequarter_iou": 0.5059505988023952
+    },
+    {
+      "first": 3,
+      "second": 4,
+      "side_iou": 0.4852526853319246,
+      "threequarter_iou": 0.5131791755912052
+    },
+    {
+      "first": 41,
+      "second": 45,
+      "side_iou": 0.48498319418844194,
+      "threequarter_iou": 0.5112557345567055
+    },
+    {
+      "first": 25,
+      "second": 33,
+      "side_iou": 0.48487842749761795,
+      "threequarter_iou": 0.5073682697146144
+    },
+    {
+      "first": 7,
+      "second": 25,
+      "side_iou": 0.48479293392217315,
+      "threequarter_iou": 0.5088550334997652
+    },
+    {
+      "first": 31,
+      "second": 33,
+      "side_iou": 0.4846965699208443,
+      "threequarter_iou": 0.5125910629266334
+    },
+    {
+      "first": 7,
+      "second": 19,
+      "side_iou": 0.48442417331813,
+      "threequarter_iou": 0.5205754589191461
+    },
+    {
+      "first": 9,
+      "second": 10,
+      "side_iou": 0.4838430173292559,
+      "threequarter_iou": 0.5679801033843753
+    },
+    {
+      "first": 10,
+      "second": 36,
+      "side_iou": 0.4837380745880312,
+      "threequarter_iou": 0.5300825257679006
+    },
+    {
+      "first": 17,
+      "second": 18,
+      "side_iou": 0.4817037037037037,
+      "threequarter_iou": 0.5135452609940533
+    },
+    {
+      "first": 30,
+      "second": 35,
+      "side_iou": 0.48110770996747654,
+      "threequarter_iou": 0.4960419713536226
+    },
+    {
+      "first": 3,
+      "second": 36,
+      "side_iou": 0.48049079754601226,
+      "threequarter_iou": 0.5031132421003562
+    },
+    {
+      "first": 29,
+      "second": 32,
+      "side_iou": 0.48011979463776383,
+      "threequarter_iou": 0.49675947817863203
+    },
+    {
+      "first": 27,
+      "second": 34,
+      "side_iou": 0.48011964469152213,
+      "threequarter_iou": 0.47741955051408813
+    },
+    {
+      "first": 9,
+      "second": 20,
+      "side_iou": 0.47941176470588237,
+      "threequarter_iou": 0.5611730736567967
+    },
+    {
+      "first": 6,
+      "second": 20,
+      "side_iou": 0.4792085493598561,
+      "threequarter_iou": 0.5204241735648975
+    },
+    {
+      "first": 7,
+      "second": 36,
+      "side_iou": 0.4791390134529148,
+      "threequarter_iou": 0.4893755346449957
+    },
+    {
+      "first": 25,
+      "second": 34,
+      "side_iou": 0.47868506636195834,
+      "threequarter_iou": 0.48599811343002003
+    },
+    {
+      "first": 32,
+      "second": 35,
+      "side_iou": 0.4785151490536918,
+      "threequarter_iou": 0.5204474796056653
+    },
+    {
+      "first": 9,
+      "second": 28,
+      "side_iou": 0.4784770498595829,
+      "threequarter_iou": 0.5403341288782816
+    },
+    {
+      "first": 7,
+      "second": 50,
+      "side_iou": 0.4782229661401123,
+      "threequarter_iou": 0.4819738167170191
+    },
+    {
+      "first": 26,
+      "second": 47,
+      "side_iou": 0.4779012245559971,
+      "threequarter_iou": 0.506072979791412
+    },
+    {
+      "first": 3,
+      "second": 50,
+      "side_iou": 0.4774925088531735,
+      "threequarter_iou": 0.500754246737063
+    },
+    {
+      "first": 15,
+      "second": 33,
+      "side_iou": 0.47704483301566253,
+      "threequarter_iou": 0.5058175389548987
+    },
+    {
+      "first": 4,
+      "second": 33,
+      "side_iou": 0.47702167766258247,
+      "threequarter_iou": 0.4912406284142712
+    },
+    {
+      "first": 7,
+      "second": 21,
+      "side_iou": 0.47694782808549757,
+      "threequarter_iou": 0.5074411682634173
+    },
+    {
+      "first": 45,
+      "second": 46,
+      "side_iou": 0.4765952867749919,
+      "threequarter_iou": 0.5175308117297067
+    },
+    {
+      "first": 6,
+      "second": 35,
+      "side_iou": 0.47653746375705786,
+      "threequarter_iou": 0.5091607794425899
+    },
+    {
+      "first": 7,
+      "second": 27,
+      "side_iou": 0.47620899779592896,
+      "threequarter_iou": 0.4984418128394622
+    },
+    {
+      "first": 1,
+      "second": 4,
+      "side_iou": 0.47568197715085103,
+      "threequarter_iou": 0.5140736591513794
+    },
+    {
+      "first": 10,
+      "second": 49,
+      "side_iou": 0.4756056069678824,
+      "threequarter_iou": 0.5347325158334456
+    },
+    {
+      "first": 26,
+      "second": 48,
+      "side_iou": 0.4752002633600351,
+      "threequarter_iou": 0.5225697119087968
+    },
+    {
+      "first": 1,
+      "second": 27,
+      "side_iou": 0.47519407513161416,
+      "threequarter_iou": 0.5110958904109589
+    },
+    {
+      "first": 9,
+      "second": 24,
+      "side_iou": 0.4749420367397896,
+      "threequarter_iou": 0.5464629461780828
+    },
+    {
+      "first": 1,
+      "second": 36,
+      "side_iou": 0.4743067033976125,
+      "threequarter_iou": 0.494122556861654
+    },
+    {
+      "first": 8,
+      "second": 50,
+      "side_iou": 0.47413239617477104,
+      "threequarter_iou": 0.48823010872049366
+    },
+    {
+      "first": 21,
+      "second": 50,
+      "side_iou": 0.4741049826431502,
+      "threequarter_iou": 0.4778426541564008
+    },
+    {
+      "first": 9,
+      "second": 21,
+      "side_iou": 0.47379412214129274,
+      "threequarter_iou": 0.5461014383043149
+    },
+    {
+      "first": 19,
+      "second": 47,
+      "side_iou": 0.47373174770435045,
+      "threequarter_iou": 0.45085372794536144
+    },
+    {
+      "first": 3,
+      "second": 19,
+      "side_iou": 0.4737073320739797,
+      "threequarter_iou": 0.5158371040723982
+    },
+    {
+      "first": 27,
+      "second": 48,
+      "side_iou": 0.47327202610501334,
+      "threequarter_iou": 0.43572809278350516
+    },
+    {
+      "first": 19,
+      "second": 22,
+      "side_iou": 0.47225777973957184,
+      "threequarter_iou": 0.5363774733637747
+    },
+    {
+      "first": 8,
+      "second": 25,
+      "side_iou": 0.47095667437963773,
+      "threequarter_iou": 0.5022048015678588
+    },
+    {
+      "first": 11,
+      "second": 18,
+      "side_iou": 0.4702683103698332,
+      "threequarter_iou": 0.5163526484180591
+    },
+    {
+      "first": 3,
+      "second": 27,
+      "side_iou": 0.46957030596890154,
+      "threequarter_iou": 0.5057628276274225
+    },
+    {
+      "first": 20,
+      "second": 21,
+      "side_iou": 0.46942353305145923,
+      "threequarter_iou": 0.49731432703233136
+    },
+    {
+      "first": 13,
+      "second": 14,
+      "side_iou": 0.4679944203347799,
+      "threequarter_iou": 0.501008064516129
+    },
+    {
+      "first": 2,
+      "second": 33,
+      "side_iou": 0.46746058369674603,
+      "threequarter_iou": 0.5209131811364772
+    },
+    {
+      "first": 23,
+      "second": 29,
+      "side_iou": 0.467275685145789,
+      "threequarter_iou": 0.4731673701438539
+    },
+    {
+      "first": 17,
+      "second": 20,
+      "side_iou": 0.4672155960525519,
+      "threequarter_iou": 0.47861832377121905
+    },
+    {
+      "first": 4,
+      "second": 8,
+      "side_iou": 0.4663328729281768,
+      "threequarter_iou": 0.48963965912531904
+    },
+    {
+      "first": 3,
+      "second": 25,
+      "side_iou": 0.4658131626325265,
+      "threequarter_iou": 0.5025399276628602
+    },
+    {
+      "first": 29,
+      "second": 48,
+      "side_iou": 0.4657656901424214,
+      "threequarter_iou": 0.4684188655724081
+    },
+    {
+      "first": 19,
+      "second": 33,
+      "side_iou": 0.4657117076471915,
+      "threequarter_iou": 0.4879096646642841
+    },
+    {
+      "first": 1,
+      "second": 25,
+      "side_iou": 0.4651991347499682,
+      "threequarter_iou": 0.5058864265927978
+    },
+    {
+      "first": 6,
+      "second": 36,
+      "side_iou": 0.46506391632771643,
+      "threequarter_iou": 0.4533172911653489
+    },
+    {
+      "first": 28,
+      "second": 32,
+      "side_iou": 0.4648658089305467,
+      "threequarter_iou": 0.4849494673586452
+    },
+    {
+      "first": 22,
+      "second": 31,
+      "side_iou": 0.46480523284194086,
+      "threequarter_iou": 0.5530024120858195
+    },
+    {
+      "first": 21,
+      "second": 25,
+      "side_iou": 0.4647378689137022,
+      "threequarter_iou": 0.5015231475522375
+    },
+    {
+      "first": 33,
+      "second": 48,
+      "side_iou": 0.46442985524404024,
+      "threequarter_iou": 0.4598495127667448
+    },
+    {
+      "first": 25,
+      "second": 35,
+      "side_iou": 0.4643738010413812,
+      "threequarter_iou": 0.4946808510638298
+    },
+    {
+      "first": 27,
+      "second": 31,
+      "side_iou": 0.46436436755928634,
+      "threequarter_iou": 0.47561090372972803
+    },
+    {
+      "first": 5,
+      "second": 19,
+      "side_iou": 0.4641633419385121,
+      "threequarter_iou": 0.5155773628048781
+    },
+    {
+      "first": 4,
+      "second": 24,
+      "side_iou": 0.4625485407742504,
+      "threequarter_iou": 0.4938208236269594
+    },
+    {
+      "first": 42,
+      "second": 44,
+      "side_iou": 0.4618055555555556,
+      "threequarter_iou": 0.5170140115389144
+    },
+    {
+      "first": 5,
+      "second": 49,
+      "side_iou": 0.4613466334164589,
+      "threequarter_iou": 0.49794153972828326
+    },
+    {
+      "first": 4,
+      "second": 27,
+      "side_iou": 0.4596233777249979,
+      "threequarter_iou": 0.4832567301378857
+    },
+    {
+      "first": 9,
+      "second": 49,
+      "side_iou": 0.4595044311810454,
+      "threequarter_iou": 0.5101505757307352
+    },
+    {
+      "first": 27,
+      "second": 35,
+      "side_iou": 0.4594709294101004,
+      "threequarter_iou": 0.49046044263546174
+    },
+    {
+      "first": 8,
+      "second": 34,
+      "side_iou": 0.45924011061680897,
+      "threequarter_iou": 0.49785642616072245
+    },
+    {
+      "first": 23,
+      "second": 36,
+      "side_iou": 0.45904543944483406,
+      "threequarter_iou": 0.4473108413325805
+    },
+    {
+      "first": 29,
+      "second": 47,
+      "side_iou": 0.45828999945262466,
+      "threequarter_iou": 0.4619462927126687
+    },
+    {
+      "first": 6,
+      "second": 27,
+      "side_iou": 0.4581434081346424,
+      "threequarter_iou": 0.4806963037419473
+    },
+    {
+      "first": 20,
+      "second": 49,
+      "side_iou": 0.45729725782305475,
+      "threequarter_iou": 0.46202147775518215
+    },
+    {
+      "first": 20,
+      "second": 23,
+      "side_iou": 0.45705850778314544,
+      "threequarter_iou": 0.4906404488140865
+    },
+    {
+      "first": 21,
+      "second": 36,
+      "side_iou": 0.4565666642913133,
+      "threequarter_iou": 0.45526262558155217
+    },
+    {
+      "first": 4,
+      "second": 49,
+      "side_iou": 0.4561502659574468,
+      "threequarter_iou": 0.4563372927816212
+    },
+    {
+      "first": 19,
+      "second": 35,
+      "side_iou": 0.45590718848667305,
+      "threequarter_iou": 0.4894196678484792
+    },
+    {
+      "first": 6,
+      "second": 25,
+      "side_iou": 0.45588235294117646,
+      "threequarter_iou": 0.4834935409508068
+    },
+    {
+      "first": 5,
+      "second": 27,
+      "side_iou": 0.4550696354120465,
+      "threequarter_iou": 0.5015051997810619
+    },
+    {
+      "first": 33,
+      "second": 34,
+      "side_iou": 0.45495885664789953,
+      "threequarter_iou": 0.49266138103207047
+    },
+    {
+      "first": 25,
+      "second": 31,
+      "side_iou": 0.45418816015720953,
+      "threequarter_iou": 0.4850700792199878
+    },
+    {
+      "first": 35,
+      "second": 48,
+      "side_iou": 0.45396490302150677,
+      "threequarter_iou": 0.4815757605713862
+    },
+    {
+      "first": 19,
+      "second": 26,
+      "side_iou": 0.4538420693317151,
+      "threequarter_iou": 0.5119001771547408
+    },
+    {
+      "first": 10,
+      "second": 31,
+      "side_iou": 0.4536000792314549,
+      "threequarter_iou": 0.5147915732855222
+    },
+    {
+      "first": 22,
+      "second": 25,
+      "side_iou": 0.4534795613160518,
+      "threequarter_iou": 0.5173895742140867
+    },
+    {
+      "first": 1,
+      "second": 50,
+      "side_iou": 0.4522628969300559,
+      "threequarter_iou": 0.46453173829765787
+    },
+    {
+      "first": 8,
+      "second": 26,
+      "side_iou": 0.4520824909017388,
+      "threequarter_iou": 0.5176570962237554
+    },
+    {
+      "first": 5,
+      "second": 36,
+      "side_iou": 0.4517820088099312,
+      "threequarter_iou": 0.4768742233880989
+    },
+    {
+      "first": 1,
+      "second": 20,
+      "side_iou": 0.4515218073423282,
+      "threequarter_iou": 0.5049665411961523
+    },
+    {
+      "first": 24,
+      "second": 28,
+      "side_iou": 0.45141414891247866,
+      "threequarter_iou": 0.5054343939935645
+    },
+    {
+      "first": 10,
+      "second": 50,
+      "side_iou": 0.451289102784462,
+      "threequarter_iou": 0.5019228219069088
+    },
+    {
+      "first": 23,
+      "second": 50,
+      "side_iou": 0.4509307467370373,
+      "threequarter_iou": 0.4445523941707148
+    },
+    {
+      "first": 2,
+      "second": 26,
+      "side_iou": 0.45054063186349047,
+      "threequarter_iou": 0.5060231057024216
+    },
+    {
+      "first": 7,
+      "second": 28,
+      "side_iou": 0.4505196565747854,
+      "threequarter_iou": 0.497068037593381
+    },
+    {
+      "first": 8,
+      "second": 21,
+      "side_iou": 0.4501673403746686,
+      "threequarter_iou": 0.4764667393675027
+    },
+    {
+      "first": 6,
+      "second": 23,
+      "side_iou": 0.4495853339153208,
+      "threequarter_iou": 0.48820028729735276
+    },
+    {
+      "first": 19,
+      "second": 49,
+      "side_iou": 0.4493967494266627,
+      "threequarter_iou": 0.461108538924532
+    },
+    {
+      "first": 5,
+      "second": 25,
+      "side_iou": 0.44917367597954266,
+      "threequarter_iou": 0.4994585697578724
+    },
+    {
+      "first": 4,
+      "second": 15,
+      "side_iou": 0.4489083398898505,
+      "threequarter_iou": 0.47380720545277505
+    },
+    {
+      "first": 33,
+      "second": 47,
+      "side_iou": 0.4477299489729164,
+      "threequarter_iou": 0.44698752942354886
+    },
+    {
+      "first": 38,
+      "second": 42,
+      "side_iou": 0.44739797828528644,
+      "threequarter_iou": 0.4692977080524574
+    },
+    {
+      "first": 19,
+      "second": 31,
+      "side_iou": 0.4469030887399902,
+      "threequarter_iou": 0.48107428424039206
+    },
+    {
+      "first": 3,
+      "second": 21,
+      "side_iou": 0.44676855895196504,
+      "threequarter_iou": 0.4865667729675418
+    },
+    {
+      "first": 40,
+      "second": 45,
+      "side_iou": 0.44674461010404376,
+      "threequarter_iou": 0.4822943172179813
+    },
+    {
+      "first": 21,
+      "second": 28,
+      "side_iou": 0.4462003061266703,
+      "threequarter_iou": 0.4905309913183929
+    },
+    {
+      "first": 4,
+      "second": 10,
+      "side_iou": 0.445707182810974,
+      "threequarter_iou": 0.4921584902363374
+    },
+    {
+      "first": 7,
+      "second": 31,
+      "side_iou": 0.4441504132771407,
+      "threequarter_iou": 0.4713270217717
+    },
+    {
+      "first": 4,
+      "second": 20,
+      "side_iou": 0.4441081617464649,
+      "threequarter_iou": 0.4723978296580218
+    },
+    {
+      "first": 22,
+      "second": 27,
+      "side_iou": 0.44398100351022096,
+      "threequarter_iou": 0.5048118623766057
+    },
+    {
+      "first": 32,
+      "second": 33,
+      "side_iou": 0.4438109005246814,
+      "threequarter_iou": 0.4563444966200526
+    },
+    {
+      "first": 2,
+      "second": 29,
+      "side_iou": 0.4433251576734408,
+      "threequarter_iou": 0.5033285993254039
+    },
+    {
+      "first": 25,
+      "second": 28,
+      "side_iou": 0.44299808680646735,
+      "threequarter_iou": 0.5081923790063193
+    },
+    {
+      "first": 1,
+      "second": 21,
+      "side_iou": 0.44228624535315986,
+      "threequarter_iou": 0.48739024845880813
+    },
+    {
+      "first": 3,
+      "second": 31,
+      "side_iou": 0.44172992281686546,
+      "threequarter_iou": 0.4834031982611396
+    },
+    {
+      "first": 9,
+      "second": 19,
+      "side_iou": 0.4413396847222904,
+      "threequarter_iou": 0.5289120715350224
+    },
+    {
+      "first": 19,
+      "second": 34,
+      "side_iou": 0.44024927800577596,
+      "threequarter_iou": 0.45332437877770315
+    },
+    {
+      "first": 4,
+      "second": 5,
+      "side_iou": 0.4402331023723214,
+      "threequarter_iou": 0.4791618907890514
+    },
+    {
+      "first": 7,
+      "second": 20,
+      "side_iou": 0.4399301222859995,
+      "threequarter_iou": 0.47951005595040075
+    },
+    {
+      "first": 2,
+      "second": 19,
+      "side_iou": 0.43954330550246457,
+      "threequarter_iou": 0.5152767151236929
+    },
+    {
+      "first": 3,
+      "second": 20,
+      "side_iou": 0.4393384125759475,
+      "threequarter_iou": 0.4859171824768485
+    },
+    {
+      "first": 10,
+      "second": 25,
+      "side_iou": 0.4382756103495823,
+      "threequarter_iou": 0.5096126018108902
+    },
+    {
+      "first": 3,
+      "second": 28,
+      "side_iou": 0.43784896843939336,
+      "threequarter_iou": 0.4900954059542511
+    },
+    {
+      "first": 4,
+      "second": 25,
+      "side_iou": 0.43677700836568867,
+      "threequarter_iou": 0.4578826614224844
+    },
+    {
+      "first": 22,
+      "second": 23,
+      "side_iou": 0.43585780525502316,
+      "threequarter_iou": 0.49092796533670335
+    },
+    {
+      "first": 15,
+      "second": 21,
+      "side_iou": 0.43510045752934157,
+      "threequarter_iou": 0.46118631553039624
+    },
+    {
+      "first": 19,
+      "second": 32,
+      "side_iou": 0.4348206474190726,
+      "threequarter_iou": 0.4515789473684211
+    },
+    {
+      "first": 37,
+      "second": 45,
+      "side_iou": 0.4347682483760872,
+      "threequarter_iou": 0.46660192079421603
+    },
+    {
+      "first": 1,
+      "second": 31,
+      "side_iou": 0.4347377529286475,
+      "threequarter_iou": 0.46947721266034936
+    },
+    {
+      "first": 2,
+      "second": 35,
+      "side_iou": 0.43459898640495537,
+      "threequarter_iou": 0.48085478233238005
+    },
+    {
+      "first": 4,
+      "second": 50,
+      "side_iou": 0.43446234569977465,
+      "threequarter_iou": 0.4384582968653765
+    },
+    {
+      "first": 30,
+      "second": 49,
+      "side_iou": 0.4343311200609557,
+      "threequarter_iou": 0.47041705005028567
+    },
+    {
+      "first": 6,
+      "second": 49,
+      "side_iou": 0.43392611019598615,
+      "threequarter_iou": 0.44685488197424894
+    },
+    {
+      "first": 22,
+      "second": 34,
+      "side_iou": 0.43366602115298675,
+      "threequarter_iou": 0.5269002142361425
+    },
+    {
+      "first": 19,
+      "second": 48,
+      "side_iou": 0.43310468237399347,
+      "threequarter_iou": 0.4198883045057745
+    },
+    {
+      "first": 1,
+      "second": 23,
+      "side_iou": 0.43170637600077166,
+      "threequarter_iou": 0.46661068853106785
+    },
+    {
+      "first": 23,
+      "second": 26,
+      "side_iou": 0.431636648394675,
+      "threequarter_iou": 0.4556553245116572
+    },
+    {
+      "first": 5,
+      "second": 28,
+      "side_iou": 0.4307744164489761,
+      "threequarter_iou": 0.4885511734028683
+    },
+    {
+      "first": 5,
+      "second": 23,
+      "side_iou": 0.4301822600243013,
+      "threequarter_iou": 0.4412870465309311
+    },
+    {
+      "first": 1,
+      "second": 28,
+      "side_iou": 0.42975931806785894,
+      "threequarter_iou": 0.48818259212713344
+    },
+    {
+      "first": 28,
+      "second": 50,
+      "side_iou": 0.42953338391502277,
+      "threequarter_iou": 0.48656990068754774
+    },
+    {
+      "first": 44,
+      "second": 45,
+      "side_iou": 0.4294287857678705,
+      "threequarter_iou": 0.48891235480464623
+    },
+    {
+      "first": 23,
+      "second": 35,
+      "side_iou": 0.42908871454435726,
+      "threequarter_iou": 0.4436554847624165
+    },
+    {
+      "first": 11,
+      "second": 15,
+      "side_iou": 0.42906194204092846,
+      "threequarter_iou": 0.47478515755112916
+    },
+    {
+      "first": 27,
+      "second": 28,
+      "side_iou": 0.4286928306551298,
+      "threequarter_iou": 0.4779611124022
+    },
+    {
+      "first": 28,
+      "second": 29,
+      "side_iou": 0.42856628890088144,
+      "threequarter_iou": 0.4842287195736713
+    },
+    {
+      "first": 6,
+      "second": 31,
+      "side_iou": 0.4280298035078465,
+      "threequarter_iou": 0.4380824286674993
+    },
+    {
+      "first": 10,
+      "second": 27,
+      "side_iou": 0.4276412518378492,
+      "threequarter_iou": 0.49692565679150363
+    },
+    {
+      "first": 22,
+      "second": 28,
+      "side_iou": 0.42679939954175555,
+      "threequarter_iou": 0.4814307908559592
+    },
+    {
+      "first": 5,
+      "second": 50,
+      "side_iou": 0.42659992352348175,
+      "threequarter_iou": 0.4514176808880567
+    },
+    {
+      "first": 9,
+      "second": 25,
+      "side_iou": 0.42627275125296754,
+      "threequarter_iou": 0.5072489788590152
+    },
+    {
+      "first": 8,
+      "second": 19,
+      "side_iou": 0.4257555292925882,
+      "threequarter_iou": 0.4619553529184051
+    },
+    {
+      "first": 20,
+      "second": 50,
+      "side_iou": 0.4250836489318675,
+      "threequarter_iou": 0.43811575267488256
+    },
+    {
+      "first": 8,
+      "second": 9,
+      "side_iou": 0.42385928898012504,
+      "threequarter_iou": 0.49995375080936083
+    },
+    {
+      "first": 11,
+      "second": 12,
+      "side_iou": 0.4231562252180809,
+      "threequarter_iou": 0.48166470357283075
+    },
+    {
+      "first": 5,
+      "second": 21,
+      "side_iou": 0.42100646352723914,
+      "threequarter_iou": 0.4638136611516776
+    },
+    {
+      "first": 6,
+      "second": 26,
+      "side_iou": 0.4206605602219604,
+      "threequarter_iou": 0.46260091058652486
+    },
+    {
+      "first": 9,
+      "second": 15,
+      "side_iou": 0.42056687237179835,
+      "threequarter_iou": 0.4709892282874538
+    },
+    {
+      "first": 2,
+      "second": 24,
+      "side_iou": 0.420211598402037,
+      "threequarter_iou": 0.4862322558577048
+    },
+    {
+      "first": 10,
+      "second": 19,
+      "side_iou": 0.4201798640052643,
+      "threequarter_iou": 0.5000889996440014
+    },
+    {
+      "first": 28,
+      "second": 48,
+      "side_iou": 0.41892608829196104,
+      "threequarter_iou": 0.4442842326275581
+    },
+    {
+      "first": 3,
+      "second": 23,
+      "side_iou": 0.41891409180210754,
+      "threequarter_iou": 0.449872634643377
+    },
+    {
+      "first": 20,
+      "second": 22,
+      "side_iou": 0.418587965177461,
+      "threequarter_iou": 0.4556864521975532
+    },
+    {
+      "first": 9,
+      "second": 35,
+      "side_iou": 0.4174553101997897,
+      "threequarter_iou": 0.48622360007750437
+    },
+    {
+      "first": 21,
+      "second": 31,
+      "side_iou": 0.4170813675434628,
+      "threequarter_iou": 0.41787671444936375
+    },
+    {
+      "first": 6,
+      "second": 50,
+      "side_iou": 0.41698248489193895,
+      "threequarter_iou": 0.41680428033555716
+    },
+    {
+      "first": 4,
+      "second": 28,
+      "side_iou": 0.4169554997808852,
+      "threequarter_iou": 0.4591828793774319
+    },
+    {
+      "first": 13,
+      "second": 15,
+      "side_iou": 0.4169416243654822,
+      "threequarter_iou": 0.44372063889758845
+    },
+    {
+      "first": 2,
+      "second": 28,
+      "side_iou": 0.41571563895529795,
+      "threequarter_iou": 0.4843062861084763
+    },
+    {
+      "first": 10,
+      "second": 34,
+      "side_iou": 0.4154455921210665,
+      "threequarter_iou": 0.4893733467116665
+    },
+    {
+      "first": 5,
+      "second": 31,
+      "side_iou": 0.41528502543100604,
+      "threequarter_iou": 0.4520749408529957
+    },
+    {
+      "first": 7,
+      "second": 34,
+      "side_iou": 0.41507402422611034,
+      "threequarter_iou": 0.45030020013342226
+    },
+    {
+      "first": 23,
+      "second": 47,
+      "side_iou": 0.4149647623331834,
+      "threequarter_iou": 0.37802496391271123
+    },
+    {
+      "first": 7,
+      "second": 23,
+      "side_iou": 0.41410521479439466,
+      "threequarter_iou": 0.44505468264960124
+    },
+    {
+      "first": 4,
+      "second": 22,
+      "side_iou": 0.41393408075528954,
+      "threequarter_iou": 0.4559661403223181
+    },
+    {
+      "first": 2,
+      "second": 4,
+      "side_iou": 0.41349031150355653,
+      "threequarter_iou": 0.4678479287348489
+    },
+    {
+      "first": 4,
+      "second": 36,
+      "side_iou": 0.4131271501072925,
+      "threequarter_iou": 0.41182924074731375
+    },
+    {
+      "first": 9,
+      "second": 26,
+      "side_iou": 0.4129401337523165,
+      "threequarter_iou": 0.48839320963284644
+    },
+    {
+      "first": 9,
+      "second": 27,
+      "side_iou": 0.4126288894972169,
+      "threequarter_iou": 0.49704169797145004
+    },
+    {
+      "first": 21,
+      "second": 22,
+      "side_iou": 0.4121152362170968,
+      "threequarter_iou": 0.4449737187910644
+    },
+    {
+      "first": 3,
+      "second": 34,
+      "side_iou": 0.4120415022650884,
+      "threequarter_iou": 0.4644867010248208
+    },
+    {
+      "first": 8,
+      "second": 32,
+      "side_iou": 0.4112076455256299,
+      "threequarter_iou": 0.42244343389529726
+    },
+    {
+      "first": 3,
+      "second": 15,
+      "side_iou": 0.4102049390784744,
+      "threequarter_iou": 0.43515706450296904
+    },
+    {
+      "first": 8,
+      "second": 20,
+      "side_iou": 0.4091249765786022,
+      "threequarter_iou": 0.431021660314214
+    },
+    {
+      "first": 2,
+      "second": 23,
+      "side_iou": 0.40827564505978603,
+      "threequarter_iou": 0.4436719860957497
+    },
+    {
+      "first": 10,
+      "second": 21,
+      "side_iou": 0.4082136247466291,
+      "threequarter_iou": 0.46474386944759577
+    },
+    {
+      "first": 14,
+      "second": 20,
+      "side_iou": 0.4079832466048991,
+      "threequarter_iou": 0.4511454246297937
+    },
+    {
+      "first": 20,
+      "second": 36,
+      "side_iou": 0.4076902916619866,
+      "threequarter_iou": 0.4042858643509927
+    },
+    {
+      "first": 1,
+      "second": 15,
+      "side_iou": 0.40673471430001,
+      "threequarter_iou": 0.43301574956251215
+    },
+    {
+      "first": 9,
+      "second": 50,
+      "side_iou": 0.40655278834421876,
+      "threequarter_iou": 0.4553479425705846
+    },
+    {
+      "first": 8,
+      "second": 28,
+      "side_iou": 0.40631133346161247,
+      "threequarter_iou": 0.4641425221272411
+    },
+    {
+      "first": 28,
+      "second": 35,
+      "side_iou": 0.4062655395325709,
+      "threequarter_iou": 0.459608843537415
+    },
+    {
+      "first": 10,
+      "second": 28,
+      "side_iou": 0.4062112298395166,
+      "threequarter_iou": 0.4654514948139109
+    },
+    {
+      "first": 28,
+      "second": 36,
+      "side_iou": 0.40570462304182753,
+      "threequarter_iou": 0.4364288918797667
+    },
+    {
+      "first": 14,
+      "second": 18,
+      "side_iou": 0.4053377162088127,
+      "threequarter_iou": 0.4473663675380414
+    },
+    {
+      "first": 4,
+      "second": 17,
+      "side_iou": 0.40500574511665083,
+      "threequarter_iou": 0.4187094537711088
+    },
+    {
+      "first": 26,
+      "second": 30,
+      "side_iou": 0.40479777494495306,
+      "threequarter_iou": 0.44340113582369844
+    },
+    {
+      "first": 7,
+      "second": 48,
+      "side_iou": 0.4047186932849365,
+      "threequarter_iou": 0.39491831105453
+    },
+    {
+      "first": 21,
+      "second": 34,
+      "side_iou": 0.40428204054781414,
+      "threequarter_iou": 0.4209974853310981
+    },
+    {
+      "first": 22,
+      "second": 48,
+      "side_iou": 0.4038782438575292,
+      "threequarter_iou": 0.44952615320173833
+    },
+    {
+      "first": 7,
+      "second": 32,
+      "side_iou": 0.4036705381682773,
+      "threequarter_iou": 0.41430070624273196
+    },
+    {
+      "first": 21,
+      "second": 32,
+      "side_iou": 0.40316676091550346,
+      "threequarter_iou": 0.40139848261805006
+    },
+    {
+      "first": 23,
+      "second": 31,
+      "side_iou": 0.4031496582917891,
+      "threequarter_iou": 0.426269690829466
+    },
+    {
+      "first": 6,
+      "second": 9,
+      "side_iou": 0.40301383399209484,
+      "threequarter_iou": 0.48936063685976067
+    },
+    {
+      "first": 2,
+      "second": 27,
+      "side_iou": 0.4015576468406657,
+      "threequarter_iou": 0.45857792084832416
+    },
+    {
+      "first": 22,
+      "second": 47,
+      "side_iou": 0.40133100219953755,
+      "threequarter_iou": 0.4424906467129877
+    },
+    {
+      "first": 5,
+      "second": 20,
+      "side_iou": 0.3999083596375115,
+      "threequarter_iou": 0.4591769085623948
+    },
+    {
+      "first": 21,
+      "second": 48,
+      "side_iou": 0.3998530708198648,
+      "threequarter_iou": 0.3978750735963175
+    },
+    {
+      "first": 2,
+      "second": 21,
+      "side_iou": 0.39945422971967254,
+      "threequarter_iou": 0.4603378445124963
+    },
+    {
+      "first": 19,
+      "second": 21,
+      "side_iou": 0.3993567175207546,
+      "threequarter_iou": 0.44053159119384283
+    },
+    {
+      "first": 12,
+      "second": 20,
+      "side_iou": 0.39906363580360993,
+      "threequarter_iou": 0.42498016962596863
+    },
+    {
+      "first": 7,
+      "second": 47,
+      "side_iou": 0.3988211056426691,
+      "threequarter_iou": 0.38934715363325556
+    },
+    {
+      "first": 3,
+      "second": 48,
+      "side_iou": 0.3987779110273542,
+      "threequarter_iou": 0.41186581935618294
+    },
+    {
+      "first": 9,
+      "second": 29,
+      "side_iou": 0.39844723075645605,
+      "threequarter_iou": 0.4752596470488896
+    },
+    {
+      "first": 1,
+      "second": 34,
+      "side_iou": 0.3977681676596002,
+      "threequarter_iou": 0.44632474447640613
+    },
+    {
+      "first": 6,
+      "second": 34,
+      "side_iou": 0.39730315434625574,
+      "threequarter_iou": 0.42240273621205643
+    },
+    {
+      "first": 29,
+      "second": 30,
+      "side_iou": 0.3971171086156459,
+      "threequarter_iou": 0.4116939587380886
+    },
+    {
+      "first": 3,
+      "second": 47,
+      "side_iou": 0.397053881483141,
+      "threequarter_iou": 0.40685595567867033
+    },
+    {
+      "first": 22,
+      "second": 32,
+      "side_iou": 0.3969172040834032,
+      "threequarter_iou": 0.46402447503824223
+    },
+    {
+      "first": 2,
+      "second": 25,
+      "side_iou": 0.39674080598987005,
+      "threequarter_iou": 0.454846504967332
+    },
+    {
+      "first": 8,
+      "second": 48,
+      "side_iou": 0.39665739742352873,
+      "threequarter_iou": 0.4042990071216926
+    },
+    {
+      "first": 17,
+      "second": 45,
+      "side_iou": 0.39600550964187325,
+      "threequarter_iou": 0.42397186147186144
+    },
+    {
+      "first": 15,
+      "second": 19,
+      "side_iou": 0.39463528514936397,
+      "threequarter_iou": 0.4292902669286433
+    },
+    {
+      "first": 12,
+      "second": 13,
+      "side_iou": 0.39448424068767907,
+      "threequarter_iou": 0.4357262103505843
+    },
+    {
+      "first": 15,
+      "second": 24,
+      "side_iou": 0.3940776411946099,
+      "threequarter_iou": 0.4152160681679854
+    },
+    {
+      "first": 3,
+      "second": 32,
+      "side_iou": 0.3937634717631844,
+      "threequarter_iou": 0.42233519367851025
+    },
+    {
+      "first": 23,
+      "second": 32,
+      "side_iou": 0.39299729261095734,
+      "threequarter_iou": 0.389523110785033
+    },
+    {
+      "first": 23,
+      "second": 34,
+      "side_iou": 0.3925561797752809,
+      "threequarter_iou": 0.3912189131102241
+    },
+    {
+      "first": 17,
+      "second": 33,
+      "side_iou": 0.39251501867186234,
+      "threequarter_iou": 0.4125670931030308
+    },
+    {
+      "first": 2,
+      "second": 49,
+      "side_iou": 0.3922409249042415,
+      "threequarter_iou": 0.43895006579403006
+    },
+    {
+      "first": 9,
+      "second": 36,
+      "side_iou": 0.3914904514524036,
+      "threequarter_iou": 0.436831056199883
+    },
+    {
+      "first": 15,
+      "second": 27,
+      "side_iou": 0.3912338393621334,
+      "threequarter_iou": 0.44003166030356644
+    },
+    {
+      "first": 27,
+      "second": 30,
+      "side_iou": 0.3911459102772443,
+      "threequarter_iou": 0.3819456032037377
+    },
+    {
+      "first": 21,
+      "second": 29,
+      "side_iou": 0.3906951953095256,
+      "threequarter_iou": 0.4207729279824938
+    },
+    {
+      "first": 12,
+      "second": 18,
+      "side_iou": 0.3904145662478369,
+      "threequarter_iou": 0.44277131340786374
+    },
+    {
+      "first": 20,
+      "second": 28,
+      "side_iou": 0.3894030439931576,
+      "threequarter_iou": 0.4318585568056848
+    },
+    {
+      "first": 25,
+      "second": 30,
+      "side_iou": 0.38927493171035604,
+      "threequarter_iou": 0.3867122141662019
+    },
+    {
+      "first": 5,
+      "second": 34,
+      "side_iou": 0.3890114539575085,
+      "threequarter_iou": 0.44365074498743023
+    },
+    {
+      "first": 15,
+      "second": 25,
+      "side_iou": 0.3889532638084202,
+      "threequarter_iou": 0.4337566463066309
+    },
+    {
+      "first": 8,
+      "second": 47,
+      "side_iou": 0.3879919133733972,
+      "threequarter_iou": 0.3999468085106383
+    },
+    {
+      "first": 24,
+      "second": 30,
+      "side_iou": 0.38773674242424244,
+      "threequarter_iou": 0.4294321329639889
+    },
+    {
+      "first": 2,
+      "second": 36,
+      "side_iou": 0.3870464009518144,
+      "threequarter_iou": 0.42103608481503474
+    },
+    {
+      "first": 4,
+      "second": 29,
+      "side_iou": 0.38681006796624096,
+      "threequarter_iou": 0.4182564968715212
+    },
+    {
+      "first": 4,
+      "second": 19,
+      "side_iou": 0.3863156115290339,
+      "threequarter_iou": 0.4192137847432678
+    },
+    {
+      "first": 28,
+      "second": 47,
+      "side_iou": 0.3843929862133583,
+      "threequarter_iou": 0.43764517627626076
+    },
+    {
+      "first": 15,
+      "second": 49,
+      "side_iou": 0.3841341857427648,
+      "threequarter_iou": 0.4035702256652071
+    },
+    {
+      "first": 23,
+      "second": 33,
+      "side_iou": 0.38312026163222834,
+      "threequarter_iou": 0.39684525840822055
+    },
+    {
+      "first": 9,
+      "second": 12,
+      "side_iou": 0.38238280083607046,
+      "threequarter_iou": 0.39076495132127953
+    },
+    {
+      "first": 28,
+      "second": 31,
+      "side_iou": 0.38231836350811194,
+      "threequarter_iou": 0.40995880650189265
+    },
+    {
+      "first": 12,
+      "second": 33,
+      "side_iou": 0.38184960377676613,
+      "threequarter_iou": 0.40014271323035594
+    },
+    {
+      "first": 21,
+      "second": 26,
+      "side_iou": 0.3818148688046647,
+      "threequarter_iou": 0.44125124350613465
+    },
+    {
+      "first": 4,
+      "second": 32,
+      "side_iou": 0.3810226155358899,
+      "threequarter_iou": 0.37544620791916083
+    },
+    {
+      "first": 6,
+      "second": 21,
+      "side_iou": 0.38073982410394663,
+      "threequarter_iou": 0.40684393481106945
+    },
+    {
+      "first": 21,
+      "second": 45,
+      "side_iou": 0.3804084847802847,
+      "threequarter_iou": 0.39777864597867946
+    },
+    {
+      "first": 28,
+      "second": 34,
+      "side_iou": 0.37882579403272376,
+      "threequarter_iou": 0.42633630441300735
+    },
+    {
+      "first": 10,
+      "second": 48,
+      "side_iou": 0.3782319199838584,
+      "threequarter_iou": 0.4145481341123217
+    },
+    {
+      "first": 16,
+      "second": 20,
+      "side_iou": 0.37810589306621567,
+      "threequarter_iou": 0.4293530737045381
+    },
+    {
+      "first": 10,
+      "second": 23,
+      "side_iou": 0.3776727436416836,
+      "threequarter_iou": 0.42486506100603255
+    },
+    {
+      "first": 4,
+      "second": 26,
+      "side_iou": 0.3775163585654521,
+      "threequarter_iou": 0.4269541778975741
+    },
+    {
+      "first": 20,
+      "second": 29,
+      "side_iou": 0.3775015537600994,
+      "threequarter_iou": 0.418807788998253
+    },
+    {
+      "first": 1,
+      "second": 32,
+      "side_iou": 0.37694362017804156,
+      "threequarter_iou": 0.39779976750120505
+    },
+    {
+      "first": 1,
+      "second": 48,
+      "side_iou": 0.3769158494333196,
+      "threequarter_iou": 0.3802992518703242
+    },
+    {
+      "first": 17,
+      "second": 21,
+      "side_iou": 0.37593759375937597,
+      "threequarter_iou": 0.39608935767948655
+    },
+    {
+      "first": 9,
+      "second": 23,
+      "side_iou": 0.3746324445551956,
+      "threequarter_iou": 0.43843434343434345
+    },
+    {
+      "first": 10,
+      "second": 32,
+      "side_iou": 0.3746296403880788,
+      "threequarter_iou": 0.4280915859598052
+    },
+    {
+      "first": 10,
+      "second": 20,
+      "side_iou": 0.3744907252073048,
+      "threequarter_iou": 0.44498650120778666
+    },
+    {
+      "first": 4,
+      "second": 6,
+      "side_iou": 0.3740886146943354,
+      "threequarter_iou": 0.40366931918656057
+    },
+    {
+      "first": 4,
+      "second": 35,
+      "side_iou": 0.3734404080788585,
+      "threequarter_iou": 0.4117894000349834
+    },
+    {
+      "first": 10,
+      "second": 47,
+      "side_iou": 0.3728546064312488,
+      "threequarter_iou": 0.4055352732739182
+    },
+    {
+      "first": 4,
+      "second": 31,
+      "side_iou": 0.3725072544298327,
+      "threequarter_iou": 0.3796960052351349
+    },
+    {
+      "first": 2,
+      "second": 20,
+      "side_iou": 0.3720891824938068,
+      "threequarter_iou": 0.4597675827504544
+    },
+    {
+      "first": 19,
+      "second": 28,
+      "side_iou": 0.37145737215523594,
+      "threequarter_iou": 0.41341165700335675
+    },
+    {
+      "first": 1,
+      "second": 47,
+      "side_iou": 0.37013359325726736,
+      "threequarter_iou": 0.3733083828275432
+    },
+    {
+      "first": 4,
+      "second": 34,
+      "side_iou": 0.36994585877203084,
+      "threequarter_iou": 0.38160542809499165
+    },
+    {
+      "first": 38,
+      "second": 45,
+      "side_iou": 0.3698202561618771,
+      "threequarter_iou": 0.40184732986516614
+    },
+    {
+      "first": 16,
+      "second": 18,
+      "side_iou": 0.36962843295638126,
+      "threequarter_iou": 0.42245989304812837
+    },
+    {
+      "first": 21,
+      "second": 47,
+      "side_iou": 0.36907280471636905,
+      "threequarter_iou": 0.37745868328366294
+    },
+    {
+      "first": 23,
+      "second": 48,
+      "side_iou": 0.3690655781347058,
+      "threequarter_iou": 0.3497749386808981
+    },
+    {
+      "first": 8,
+      "second": 23,
+      "side_iou": 0.36682322801024764,
+      "threequarter_iou": 0.39420200598275557
+    },
+    {
+      "first": 23,
+      "second": 49,
+      "side_iou": 0.36593646958963144,
+      "threequarter_iou": 0.3620252341311134
+    },
+    {
+      "first": 4,
+      "second": 48,
+      "side_iou": 0.36574663835810334,
+      "threequarter_iou": 0.3527543729351807
+    },
+    {
+      "first": 13,
+      "second": 20,
+      "side_iou": 0.3649748400323042,
+      "threequarter_iou": 0.3777038269550749
+    },
+    {
+      "first": 2,
+      "second": 50,
+      "side_iou": 0.36331738437001593,
+      "threequarter_iou": 0.3979961412178858
+    },
+    {
+      "first": 7,
+      "second": 15,
+      "side_iou": 0.3630127397452051,
+      "threequarter_iou": 0.39122985738099647
+    },
+    {
+      "first": 18,
+      "second": 45,
+      "side_iou": 0.36146216605343146,
+      "threequarter_iou": 0.3814756671899529
+    },
+    {
+      "first": 30,
+      "second": 33,
+      "side_iou": 0.361067294661305,
+      "threequarter_iou": 0.38013179000303465
+    },
+    {
+      "first": 20,
+      "second": 35,
+      "side_iou": 0.3601770246245792,
+      "threequarter_iou": 0.40252942075500536
+    },
+    {
+      "first": 21,
+      "second": 35,
+      "side_iou": 0.35880743793067627,
+      "threequarter_iou": 0.4031472725989697
+    },
+    {
+      "first": 14,
+      "second": 33,
+      "side_iou": 0.3561039179418194,
+      "threequarter_iou": 0.3808805031446541
+    },
+    {
+      "first": 12,
+      "second": 21,
+      "side_iou": 0.35606218697829717,
+      "threequarter_iou": 0.3670237540754541
+    },
+    {
+      "first": 4,
+      "second": 12,
+      "side_iou": 0.35546496815286627,
+      "threequarter_iou": 0.3691816245816854
+    },
+    {
+      "first": 5,
+      "second": 32,
+      "side_iou": 0.35534277154438115,
+      "threequarter_iou": 0.3867716802168022
+    },
+    {
+      "first": 5,
+      "second": 48,
+      "side_iou": 0.35459509701405834,
+      "threequarter_iou": 0.36957899741165284
+    },
+    {
+      "first": 20,
+      "second": 48,
+      "side_iou": 0.3540203919653214,
+      "threequarter_iou": 0.33206913366202523
+    },
+    {
+      "first": 8,
+      "second": 30,
+      "side_iou": 0.35367414455096474,
+      "threequarter_iou": 0.3769616262381479
+    },
+    {
+      "first": 5,
+      "second": 47,
+      "side_iou": 0.3523186344238976,
+      "threequarter_iou": 0.36422373009650993
+    },
+    {
+      "first": 4,
+      "second": 47,
+      "side_iou": 0.3515676567656766,
+      "threequarter_iou": 0.3560260500435046
+    },
+    {
+      "first": 15,
+      "second": 18,
+      "side_iou": 0.34994623995952184,
+      "threequarter_iou": 0.3924367643375908
+    },
+    {
+      "first": 15,
+      "second": 22,
+      "side_iou": 0.34927627438640657,
+      "threequarter_iou": 0.37218831005936953
+    },
+    {
+      "first": 9,
+      "second": 31,
+      "side_iou": 0.3492580528411147,
+      "threequarter_iou": 0.4087547217725296
+    },
+    {
+      "first": 15,
+      "second": 50,
+      "side_iou": 0.3492342715231788,
+      "threequarter_iou": 0.3615265770356004
+    },
+    {
+      "first": 6,
+      "second": 48,
+      "side_iou": 0.34815090451110603,
+      "threequarter_iou": 0.34302903478943236
+    },
+    {
+      "first": 20,
+      "second": 47,
+      "side_iou": 0.34809938036224974,
+      "threequarter_iou": 0.35356940509915014
+    },
+    {
+      "first": 9,
+      "second": 32,
+      "side_iou": 0.34769249490432297,
+      "threequarter_iou": 0.3817706387747479
+    },
+    {
+      "first": 6,
+      "second": 15,
+      "side_iou": 0.3474330304039587,
+      "threequarter_iou": 0.3867084035636889
+    },
+    {
+      "first": 20,
+      "second": 31,
+      "side_iou": 0.3470234735548989,
+      "threequarter_iou": 0.3633318445734703
+    },
+    {
+      "first": 2,
+      "second": 31,
+      "side_iou": 0.34658331104573414,
+      "threequarter_iou": 0.3969165268997549
+    },
+    {
+      "first": 15,
+      "second": 28,
+      "side_iou": 0.3463898461797092,
+      "threequarter_iou": 0.41190174520783096
+    },
+    {
+      "first": 20,
+      "second": 32,
+      "side_iou": 0.3463580834279751,
+      "threequarter_iou": 0.3482552400859316
+    },
+    {
+      "first": 9,
+      "second": 14,
+      "side_iou": 0.34578549759086313,
+      "threequarter_iou": 0.37012878407760497
+    },
+    {
+      "first": 20,
+      "second": 34,
+      "side_iou": 0.3451174822159948,
+      "threequarter_iou": 0.3609365901498667
+    },
+    {
+      "first": 6,
+      "second": 47,
+      "side_iou": 0.3444914423373204,
+      "threequarter_iou": 0.3362848429725536
+    },
+    {
+      "first": 5,
+      "second": 15,
+      "side_iou": 0.3444015444015444,
+      "threequarter_iou": 0.3810556079170594
+    },
+    {
+      "first": 4,
+      "second": 14,
+      "side_iou": 0.3438981653267368,
+      "threequarter_iou": 0.35384301940610197
+    },
+    {
+      "first": 20,
+      "second": 26,
+      "side_iou": 0.34212973727040225,
+      "threequarter_iou": 0.4040498442367601
+    },
+    {
+      "first": 17,
+      "second": 42,
+      "side_iou": 0.3411575112107623,
+      "threequarter_iou": 0.34691383173762474
+    },
+    {
+      "first": 9,
+      "second": 48,
+      "side_iou": 0.34011488750598373,
+      "threequarter_iou": 0.3614735432016075
+    },
+    {
+      "first": 9,
+      "second": 16,
+      "side_iou": 0.3378704448431603,
+      "threequarter_iou": 0.3783736924232792
+    },
+    {
+      "first": 14,
+      "second": 21,
+      "side_iou": 0.3377980880344574,
+      "threequarter_iou": 0.3498130452845866
+    },
+    {
+      "first": 7,
+      "second": 30,
+      "side_iou": 0.33733382119770705,
+      "threequarter_iou": 0.33753484994025723
+    },
+    {
+      "first": 9,
+      "second": 34,
+      "side_iou": 0.3367977698321314,
+      "threequarter_iou": 0.38858400675431193
+    },
+    {
+      "first": 11,
+      "second": 20,
+      "side_iou": 0.3347474220075708,
+      "threequarter_iou": 0.37063786271251437
+    },
+    {
+      "first": 21,
+      "second": 23,
+      "side_iou": 0.33346480848452975,
+      "threequarter_iou": 0.36267092069279855
+    },
+    {
+      "first": 15,
+      "second": 45,
+      "side_iou": 0.333271639212783,
+      "threequarter_iou": 0.3508876444656261
+    },
+    {
+      "first": 9,
+      "second": 47,
+      "side_iou": 0.3293569973814373,
+      "threequarter_iou": 0.36675607665293253
+    },
+    {
+      "first": 19,
+      "second": 30,
+      "side_iou": 0.32916818016709043,
+      "threequarter_iou": 0.33038575806489345
+    },
+    {
+      "first": 6,
+      "second": 32,
+      "side_iou": 0.32916013118494225,
+      "threequarter_iou": 0.342149581734353
+    },
+    {
+      "first": 9,
+      "second": 17,
+      "side_iou": 0.32832606471760084,
+      "threequarter_iou": 0.3661487976208788
+    },
+    {
+      "first": 17,
+      "second": 49,
+      "side_iou": 0.327637951026533,
+      "threequarter_iou": 0.33475536595120653
+    },
+    {
+      "first": 3,
+      "second": 30,
+      "side_iou": 0.32743615351690686,
+      "threequarter_iou": 0.3494701514838057
+    },
+    {
+      "first": 21,
+      "second": 30,
+      "side_iou": 0.3265713659498819,
+      "threequarter_iou": 0.33454879081584643
+    },
+    {
+      "first": 8,
+      "second": 15,
+      "side_iou": 0.3253657262277952,
+      "threequarter_iou": 0.36141504130086927
+    },
+    {
+      "first": 4,
+      "second": 23,
+      "side_iou": 0.3248665955176094,
+      "threequarter_iou": 0.3464511284837242
+    },
+    {
+      "first": 23,
+      "second": 28,
+      "side_iou": 0.32427000827520985,
+      "threequarter_iou": 0.34045507134593134
+    },
+    {
+      "first": 22,
+      "second": 30,
+      "side_iou": 0.32362598144182725,
+      "threequarter_iou": 0.38320240295748614
+    },
+    {
+      "first": 4,
+      "second": 16,
+      "side_iou": 0.3225568271715627,
+      "threequarter_iou": 0.35410883569894724
+    },
+    {
+      "first": 6,
+      "second": 28,
+      "side_iou": 0.3209886019111947,
+      "threequarter_iou": 0.36459714383120573
+    },
+    {
+      "first": 18,
+      "second": 42,
+      "side_iou": 0.3203722166832835,
+      "threequarter_iou": 0.3280376104401394
+    },
+    {
+      "first": 2,
+      "second": 15,
+      "side_iou": 0.3203300433443,
+      "threequarter_iou": 0.3818717609998984
+    },
+    {
+      "first": 1,
+      "second": 17,
+      "side_iou": 0.32028206519059127,
+      "threequarter_iou": 0.3377515247562791
+    },
+    {
+      "first": 17,
+      "second": 39,
+      "side_iou": 0.3192962215171618,
+      "threequarter_iou": 0.32783085136274237
+    },
+    {
+      "first": 15,
+      "second": 29,
+      "side_iou": 0.3191881918819188,
+      "threequarter_iou": 0.35514093210541003
+    },
+    {
+      "first": 28,
+      "second": 30,
+      "side_iou": 0.31878488425290513,
+      "threequarter_iou": 0.3551453277299831
+    },
+    {
+      "first": 7,
+      "second": 12,
+      "side_iou": 0.3187825390468562,
+      "threequarter_iou": 0.33486215663791813
+    },
+    {
+      "first": 12,
+      "second": 45,
+      "side_iou": 0.31863262291622707,
+      "threequarter_iou": 0.3382292097641705
+    },
+    {
+      "first": 10,
+      "second": 30,
+      "side_iou": 0.3182574715970765,
+      "threequarter_iou": 0.3610786558863392
+    },
+    {
+      "first": 1,
+      "second": 30,
+      "side_iou": 0.3179053225410841,
+      "threequarter_iou": 0.33386034877409915
+    },
+    {
+      "first": 17,
+      "second": 19,
+      "side_iou": 0.3171272281429784,
+      "threequarter_iou": 0.3376814343990134
+    },
+    {
+      "first": 15,
+      "second": 23,
+      "side_iou": 0.3160438298483181,
+      "threequarter_iou": 0.3437957629600703
+    },
+    {
+      "first": 3,
+      "second": 17,
+      "side_iou": 0.31440670248611235,
+      "threequarter_iou": 0.3306605236344305
+    },
+    {
+      "first": 15,
+      "second": 35,
+      "side_iou": 0.313917730906986,
+      "threequarter_iou": 0.3496445454873516
+    },
+    {
+      "first": 2,
+      "second": 34,
+      "side_iou": 0.31041981274539415,
+      "threequarter_iou": 0.3707033154558752
+    },
+    {
+      "first": 17,
+      "second": 24,
+      "side_iou": 0.31025492468134414,
+      "threequarter_iou": 0.32107103130462417
+    },
+    {
+      "first": 4,
+      "second": 45,
+      "side_iou": 0.30961558495676633,
+      "threequarter_iou": 0.33388842631140714
+    },
+    {
+      "first": 5,
+      "second": 30,
+      "side_iou": 0.3090802262100032,
+      "threequarter_iou": 0.3355849450132727
+    },
+    {
+      "first": 17,
+      "second": 27,
+      "side_iou": 0.30877597129313783,
+      "threequarter_iou": 0.34328016134946826
+    },
+    {
+      "first": 4,
+      "second": 13,
+      "side_iou": 0.3084083780228675,
+      "threequarter_iou": 0.3093499823775238
+    },
+    {
+      "first": 6,
+      "second": 30,
+      "side_iou": 0.3073566840382984,
+      "threequarter_iou": 0.3161740442181681
+    },
+    {
+      "first": 17,
+      "second": 28,
+      "side_iou": 0.30689317494784346,
+      "threequarter_iou": 0.3481715057946681
+    },
+    {
+      "first": 2,
+      "second": 32,
+      "side_iou": 0.30675104219776267,
+      "threequarter_iou": 0.3434963995885244
+    },
+    {
+      "first": 20,
+      "second": 45,
+      "side_iou": 0.3065289561047584,
+      "threequarter_iou": 0.3262745098039216
+    },
+    {
+      "first": 3,
+      "second": 12,
+      "side_iou": 0.3041446081938284,
+      "threequarter_iou": 0.31890184419566125
+    },
+    {
+      "first": 10,
+      "second": 15,
+      "side_iou": 0.30359628249450005,
+      "threequarter_iou": 0.3609439064817238
+    },
+    {
+      "first": 4,
+      "second": 18,
+      "side_iou": 0.30078962505882967,
+      "threequarter_iou": 0.3146196389439633
+    },
+    {
+      "first": 12,
+      "second": 19,
+      "side_iou": 0.3004382725168661,
+      "threequarter_iou": 0.3177848352520842
+    },
+    {
+      "first": 15,
+      "second": 47,
+      "side_iou": 0.30022805017103765,
+      "threequarter_iou": 0.307352068612115
+    },
+    {
+      "first": 2,
+      "second": 48,
+      "side_iou": 0.30021540912980615,
+      "threequarter_iou": 0.32545561121176597
+    },
+    {
+      "first": 2,
+      "second": 14,
+      "side_iou": 0.3001781472684085,
+      "threequarter_iou": 0.33815325059774565
+    },
+    {
+      "first": 4,
+      "second": 30,
+      "side_iou": 0.3,
+      "threequarter_iou": 0.30313295743906876
+    },
+    {
+      "first": 17,
+      "second": 25,
+      "side_iou": 0.2995015289238889,
+      "threequarter_iou": 0.3303012099888441
+    },
+    {
+      "first": 16,
+      "second": 33,
+      "side_iou": 0.2993183140743204,
+      "threequarter_iou": 0.33217520784216403
+    },
+    {
+      "first": 15,
+      "second": 26,
+      "side_iou": 0.29915354915354914,
+      "threequarter_iou": 0.35146366578405414
+    },
+    {
+      "first": 23,
+      "second": 30,
+      "side_iou": 0.29896806377463686,
+      "threequarter_iou": 0.2890075109830412
+    },
+    {
+      "first": 1,
+      "second": 12,
+      "side_iou": 0.2985857546927231,
+      "threequarter_iou": 0.3166063893911995
+    },
+    {
+      "first": 15,
+      "second": 36,
+      "side_iou": 0.29856312008210745,
+      "threequarter_iou": 0.3057449191870699
+    },
+    {
+      "first": 12,
+      "second": 24,
+      "side_iou": 0.2982123626965324,
+      "threequarter_iou": 0.3072373862696443
+    },
+    {
+      "first": 14,
+      "second": 28,
+      "side_iou": 0.29717002490378086,
+      "threequarter_iou": 0.3242767619538158
+    },
+    {
+      "first": 16,
+      "second": 21,
+      "side_iou": 0.2965082392836327,
+      "threequarter_iou": 0.32331220866286076
+    },
+    {
+      "first": 15,
+      "second": 42,
+      "side_iou": 0.2955911189828579,
+      "threequarter_iou": 0.2970686007857359
+    },
+    {
+      "first": 12,
+      "second": 49,
+      "side_iou": 0.29522160664819946,
+      "threequarter_iou": 0.3068912710566616
+    },
+    {
+      "first": 12,
+      "second": 28,
+      "side_iou": 0.2952093415619589,
+      "threequarter_iou": 0.33720979947838725
+    },
+    {
+      "first": 16,
+      "second": 19,
+      "side_iou": 0.29496253122398003,
+      "threequarter_iou": 0.33763293671685796
+    },
+    {
+      "first": 5,
+      "second": 14,
+      "side_iou": 0.29487722269263333,
+      "threequarter_iou": 0.3204454067429632
+    },
+    {
+      "first": 18,
+      "second": 39,
+      "side_iou": 0.29481111780397556,
+      "threequarter_iou": 0.3077443927211172
+    },
+    {
+      "first": 18,
+      "second": 20,
+      "side_iou": 0.29425188109041567,
+      "threequarter_iou": 0.3116021426832238
+    },
+    {
+      "first": 14,
+      "second": 19,
+      "side_iou": 0.29400589911513275,
+      "threequarter_iou": 0.32493409044818494
+    },
+    {
+      "first": 18,
+      "second": 21,
+      "side_iou": 0.29320543565147883,
+      "threequarter_iou": 0.30442618605883914
+    },
+    {
+      "first": 2,
+      "second": 47,
+      "side_iou": 0.2924284235943429,
+      "threequarter_iou": 0.31638264278325257
+    },
+    {
+      "first": 5,
+      "second": 12,
+      "side_iou": 0.2909757735420218,
+      "threequarter_iou": 0.3093789288408348
+    },
+    {
+      "first": 1,
+      "second": 14,
+      "side_iou": 0.2896781932926511,
+      "threequarter_iou": 0.3147751605995717
+    },
+    {
+      "first": 3,
+      "second": 14,
+      "side_iou": 0.28898928245302063,
+      "threequarter_iou": 0.31211296678551326
+    },
+    {
+      "first": 21,
+      "second": 42,
+      "side_iou": 0.28867966083030505,
+      "threequarter_iou": 0.29966183047889167
+    },
+    {
+      "first": 2,
+      "second": 16,
+      "side_iou": 0.28655870943907397,
+      "threequarter_iou": 0.3408676202248514
+    },
+    {
+      "first": 12,
+      "second": 22,
+      "side_iou": 0.2863369338639378,
+      "threequarter_iou": 0.29246850944716585
+    },
+    {
+      "first": 20,
+      "second": 42,
+      "side_iou": 0.28515774683867673,
+      "threequarter_iou": 0.2910786447000311
+    },
+    {
+      "first": 12,
+      "second": 25,
+      "side_iou": 0.2829433765330086,
+      "threequarter_iou": 0.3092668569389939
+    },
+    {
+      "first": 14,
+      "second": 49,
+      "side_iou": 0.2828967964103099,
+      "threequarter_iou": 0.29686539643515675
+    },
+    {
+      "first": 4,
+      "second": 11,
+      "side_iou": 0.28265795436581126,
+      "threequarter_iou": 0.30229902952929577
+    },
+    {
+      "first": 2,
+      "second": 12,
+      "side_iou": 0.28115892336704956,
+      "threequarter_iou": 0.31803910768383364
+    },
+    {
+      "first": 7,
+      "second": 17,
+      "side_iou": 0.28071142975320557,
+      "threequarter_iou": 0.30305808995461003
+    },
+    {
+      "first": 12,
+      "second": 27,
+      "side_iou": 0.28015350877192985,
+      "threequarter_iou": 0.31270466517963075
+    },
+    {
+      "first": 14,
+      "second": 27,
+      "side_iou": 0.2793002372865584,
+      "threequarter_iou": 0.31605141090065714
+    },
+    {
+      "first": 17,
+      "second": 50,
+      "side_iou": 0.2787651061236925,
+      "threequarter_iou": 0.2917938064013504
+    },
+    {
+      "first": 7,
+      "second": 14,
+      "side_iou": 0.27815454680461366,
+      "threequarter_iou": 0.3009972353870458
+    },
+    {
+      "first": 16,
+      "second": 23,
+      "side_iou": 0.27762117946167025,
+      "threequarter_iou": 0.3227449633699634
+    },
+    {
+      "first": 15,
+      "second": 48,
+      "side_iou": 0.27739686892926524,
+      "threequarter_iou": 0.276593021172013
+    },
+    {
+      "first": 13,
+      "second": 21,
+      "side_iou": 0.2771315869323354,
+      "threequarter_iou": 0.2810342220654201
+    },
+    {
+      "first": 21,
+      "second": 39,
+      "side_iou": 0.27609027659935514,
+      "threequarter_iou": 0.2873207759347765
+    },
+    {
+      "first": 20,
+      "second": 30,
+      "side_iou": 0.27607438428557185,
+      "threequarter_iou": 0.28220565749235477
+    },
+    {
+      "first": 13,
+      "second": 42,
+      "side_iou": 0.2742714781820927,
+      "threequarter_iou": 0.2881546414924702
+    },
+    {
+      "first": 15,
+      "second": 39,
+      "side_iou": 0.27397171402620996,
+      "threequarter_iou": 0.27679293400510047
+    },
+    {
+      "first": 14,
+      "second": 45,
+      "side_iou": 0.2737121688683861,
+      "threequarter_iou": 0.31195577055977886
+    },
+    {
+      "first": 5,
+      "second": 16,
+      "side_iou": 0.2736350808639965,
+      "threequarter_iou": 0.3157115669274688
+    },
+    {
+      "first": 15,
+      "second": 31,
+      "side_iou": 0.27317406992658955,
+      "threequarter_iou": 0.2831816570145373
+    },
+    {
+      "first": 4,
+      "second": 42,
+      "side_iou": 0.27126899253533804,
+      "threequarter_iou": 0.2772546557857292
+    },
+    {
+      "first": 1,
+      "second": 16,
+      "side_iou": 0.2709985001071352,
+      "threequarter_iou": 0.31269641734758014
+    },
+    {
+      "first": 20,
+      "second": 39,
+      "side_iou": 0.2707976268951879,
+      "threequarter_iou": 0.27599073597529594
+    },
+    {
+      "first": 14,
+      "second": 22,
+      "side_iou": 0.27054108216432865,
+      "threequarter_iou": 0.2862315640731255
+    },
+    {
+      "first": 7,
+      "second": 16,
+      "side_iou": 0.27021494370522003,
+      "threequarter_iou": 0.3131949782218806
+    },
+    {
+      "first": 12,
+      "second": 23,
+      "side_iou": 0.2696449734631834,
+      "threequarter_iou": 0.2852980132450331
+    },
+    {
+      "first": 6,
+      "second": 17,
+      "side_iou": 0.269433465085639,
+      "threequarter_iou": 0.29576994611092566
+    },
+    {
+      "first": 17,
+      "second": 22,
+      "side_iou": 0.2693669765382913,
+      "threequarter_iou": 0.28436740911523734
+    },
+    {
+      "first": 14,
+      "second": 24,
+      "side_iou": 0.26935276468066865,
+      "threequarter_iou": 0.29370281257778147
+    },
+    {
+      "first": 8,
+      "second": 17,
+      "side_iou": 0.26896912611198326,
+      "threequarter_iou": 0.29241158391411626
+    },
+    {
+      "first": 16,
+      "second": 28,
+      "side_iou": 0.2687806892753889,
+      "threequarter_iou": 0.2947268898534531
+    },
+    {
+      "first": 3,
+      "second": 16,
+      "side_iou": 0.2684220868539988,
+      "threequarter_iou": 0.303181057163358
+    },
+    {
+      "first": 13,
+      "second": 33,
+      "side_iou": 0.2671121831626399,
+      "threequarter_iou": 0.2690799278374775
+    },
+    {
+      "first": 15,
+      "second": 32,
+      "side_iou": 0.26634403367601156,
+      "threequarter_iou": 0.27553919844126323
+    },
+    {
+      "first": 14,
+      "second": 23,
+      "side_iou": 0.26626411131530586,
+      "threequarter_iou": 0.2912784398699892
+    },
+    {
+      "first": 18,
+      "second": 33,
+      "side_iou": 0.264329913694838,
+      "threequarter_iou": 0.2757268205895435
+    },
+    {
+      "first": 12,
+      "second": 50,
+      "side_iou": 0.2643161051823952,
+      "threequarter_iou": 0.2704385760431583
+    },
+    {
+      "first": 9,
+      "second": 30,
+      "side_iou": 0.2642766186698012,
+      "threequarter_iou": 0.2950224761191234
+    },
+    {
+      "first": 14,
+      "second": 25,
+      "side_iou": 0.2638373969555546,
+      "threequarter_iou": 0.2989181667190376
+    },
+    {
+      "first": 5,
+      "second": 17,
+      "side_iou": 0.2627994475401248,
+      "threequarter_iou": 0.2929472209248015
+    },
+    {
+      "first": 16,
+      "second": 27,
+      "side_iou": 0.2599144079885877,
+      "threequarter_iou": 0.30828069482826687
+    },
+    {
+      "first": 17,
+      "second": 43,
+      "side_iou": 0.25976807740601227,
+      "threequarter_iou": 0.2737123455898288
+    },
+    {
+      "first": 15,
+      "second": 34,
+      "side_iou": 0.2584728810653255,
+      "threequarter_iou": 0.2750275649543411
+    },
+    {
+      "first": 17,
+      "second": 23,
+      "side_iou": 0.2583205078876491,
+      "threequarter_iou": 0.2762969897029118
+    },
+    {
+      "first": 4,
+      "second": 39,
+      "side_iou": 0.25789988055163426,
+      "threequarter_iou": 0.26640780887666504
+    },
+    {
+      "first": 9,
+      "second": 13,
+      "side_iou": 0.25780197575213293,
+      "threequarter_iou": 0.2763094921563414
+    },
+    {
+      "first": 33,
+      "second": 45,
+      "side_iou": 0.2574869530309113,
+      "threequarter_iou": 0.2680277502477701
+    },
+    {
+      "first": 2,
+      "second": 30,
+      "side_iou": 0.25636215535753953,
+      "threequarter_iou": 0.28143160878809353
+    },
+    {
+      "first": 9,
+      "second": 11,
+      "side_iou": 0.2561188285525287,
+      "threequarter_iou": 0.28556316463448583
+    },
+    {
+      "first": 17,
+      "second": 41,
+      "side_iou": 0.2540792540792541,
+      "threequarter_iou": 0.2568397951719093
+    },
+    {
+      "first": 13,
+      "second": 45,
+      "side_iou": 0.25220777414644324,
+      "threequarter_iou": 0.2783140059718075
+    },
+    {
+      "first": 6,
+      "second": 12,
+      "side_iou": 0.25049125564943997,
+      "threequarter_iou": 0.27700235129321127
+    },
+    {
+      "first": 6,
+      "second": 16,
+      "side_iou": 0.24946483579595885,
+      "threequarter_iou": 0.2972009365687527
+    },
+    {
+      "first": 13,
+      "second": 39,
+      "side_iou": 0.24875389408099688,
+      "threequarter_iou": 0.2693208430913349
+    },
+    {
+      "first": 13,
+      "second": 19,
+      "side_iou": 0.24855294518215867,
+      "threequarter_iou": 0.26199881493185856
+    },
+    {
+      "first": 16,
+      "second": 49,
+      "side_iou": 0.24767898744740777,
+      "threequarter_iou": 0.26481971888368305
+    },
+    {
+      "first": 16,
+      "second": 25,
+      "side_iou": 0.24759186585800927,
+      "threequarter_iou": 0.29119370194068106
+    },
+    {
+      "first": 6,
+      "second": 14,
+      "side_iou": 0.24661233061653082,
+      "threequarter_iou": 0.282073544433095
+    },
+    {
+      "first": 10,
+      "second": 12,
+      "side_iou": 0.24641615468876507,
+      "threequarter_iou": 0.26618313689936535
+    },
+    {
+      "first": 11,
+      "second": 42,
+      "side_iou": 0.2462874300089264,
+      "threequarter_iou": 0.2743210456288644
+    },
+    {
+      "first": 17,
+      "second": 36,
+      "side_iou": 0.24531510390096248,
+      "threequarter_iou": 0.24682516948343358
+    },
+    {
+      "first": 13,
+      "second": 28,
+      "side_iou": 0.2453135949544499,
+      "threequarter_iou": 0.2533841122655959
+    },
+    {
+      "first": 16,
+      "second": 22,
+      "side_iou": 0.24528668610301263,
+      "threequarter_iou": 0.27317554240631164
+    },
+    {
+      "first": 16,
+      "second": 24,
+      "side_iou": 0.2448988470741788,
+      "threequarter_iou": 0.27575808343106045
+    },
+    {
+      "first": 11,
+      "second": 21,
+      "side_iou": 0.2447812860589531,
+      "threequarter_iou": 0.264499484004128
+    },
+    {
+      "first": 24,
+      "second": 45,
+      "side_iou": 0.2445321992709599,
+      "threequarter_iou": 0.24924602354885353
+    },
+    {
+      "first": 12,
+      "second": 42,
+      "side_iou": 0.24412117788291787,
+      "threequarter_iou": 0.25429221540370955
+    },
+    {
+      "first": 17,
+      "second": 46,
+      "side_iou": 0.24406047516198703,
+      "threequarter_iou": 0.2602170904057696
+    },
+    {
+      "first": 13,
+      "second": 27,
+      "side_iou": 0.2436633843909555,
+      "threequarter_iou": 0.2613899796565265
+    },
+    {
+      "first": 8,
+      "second": 45,
+      "side_iou": 0.24341823375386812,
+      "threequarter_iou": 0.26627665597282507
+    },
+    {
+      "first": 12,
+      "second": 26,
+      "side_iou": 0.24303621169916434,
+      "threequarter_iou": 0.26914329037149354
+    },
+    {
+      "first": 12,
+      "second": 35,
+      "side_iou": 0.24239610799569206,
+      "threequarter_iou": 0.25944649446494467
+    },
+    {
+      "first": 2,
+      "second": 17,
+      "side_iou": 0.24199823624007885,
+      "threequarter_iou": 0.29619868220983275
+    },
+    {
+      "first": 12,
+      "second": 29,
+      "side_iou": 0.2418599014300719,
+      "threequarter_iou": 0.2629285538107375
+    },
+    {
+      "first": 17,
+      "second": 47,
+      "side_iou": 0.24185811663721282,
+      "threequarter_iou": 0.2468728376004684
+    },
+    {
+      "first": 11,
+      "second": 33,
+      "side_iou": 0.24152938783811267,
+      "threequarter_iou": 0.2644953759549658
+    },
+    {
+      "first": 14,
+      "second": 50,
+      "side_iou": 0.2414523974982627,
+      "threequarter_iou": 0.2563103563103563
+    },
+    {
+      "first": 27,
+      "second": 45,
+      "side_iou": 0.23989356736065726,
+      "threequarter_iou": 0.2761031017911752
+    },
+    {
+      "first": 1,
+      "second": 13,
+      "side_iou": 0.23797979797979799,
+      "threequarter_iou": 0.24348984020516867
+    },
+    {
+      "first": 14,
+      "second": 42,
+      "side_iou": 0.23752986317237385,
+      "threequarter_iou": 0.2604100163155281
+    },
+    {
+      "first": 45,
+      "second": 50,
+      "side_iou": 0.23698805460750852,
+      "threequarter_iou": 0.24123384293476427
+    },
+    {
+      "first": 17,
+      "second": 29,
+      "side_iou": 0.23683201717396304,
+      "threequarter_iou": 0.26078996572140856
+    },
+    {
+      "first": 2,
+      "second": 13,
+      "side_iou": 0.23364060543985432,
+      "threequarter_iou": 0.25752673430216616
+    },
+    {
+      "first": 13,
+      "second": 49,
+      "side_iou": 0.233499293547736,
+      "threequarter_iou": 0.2319675910677821
+    },
+    {
+      "first": 20,
+      "second": 41,
+      "side_iou": 0.23349863798281764,
+      "threequarter_iou": 0.23665164550047796
+    },
+    {
+      "first": 21,
+      "second": 43,
+      "side_iou": 0.23294008790191997,
+      "threequarter_iou": 0.25001445170241055
+    },
+    {
+      "first": 10,
+      "second": 14,
+      "side_iou": 0.23237710826005478,
+      "threequarter_iou": 0.25933894891045595
+    },
+    {
+      "first": 17,
+      "second": 35,
+      "side_iou": 0.23214851868813188,
+      "threequarter_iou": 0.263544536271809
+    },
+    {
+      "first": 10,
+      "second": 17,
+      "side_iou": 0.2317203344600605,
+      "threequarter_iou": 0.269671603348358
+    },
+    {
+      "first": 1,
+      "second": 45,
+      "side_iou": 0.2310876539377005,
+      "threequarter_iou": 0.25132235151881516
+    },
+    {
+      "first": 3,
+      "second": 13,
+      "side_iou": 0.2306873901378481,
+      "threequarter_iou": 0.2342419463843208
+    },
+    {
+      "first": 8,
+      "second": 12,
+      "side_iou": 0.23040199883995896,
+      "threequarter_iou": 0.25293124888967844
+    },
+    {
+      "first": 17,
+      "second": 26,
+      "side_iou": 0.23023213306525314,
+      "threequarter_iou": 0.2750934766036229
+    },
+    {
+      "first": 12,
+      "second": 47,
+      "side_iou": 0.22998129765501366,
+      "threequarter_iou": 0.23117357082550316
+    },
+    {
+      "first": 18,
+      "second": 43,
+      "side_iou": 0.22958411256567815,
+      "threequarter_iou": 0.24582674398172552
+    },
+    {
+      "first": 17,
+      "second": 40,
+      "side_iou": 0.2294714840250821,
+      "threequarter_iou": 0.2413818288051417
+    },
+    {
+      "first": 11,
+      "second": 28,
+      "side_iou": 0.22925135888183437,
+      "threequarter_iou": 0.25227069208136116
+    },
+    {
+      "first": 27,
+      "second": 42,
+      "side_iou": 0.22895525273026,
+      "threequarter_iou": 0.24561577823041383
+    },
+    {
+      "first": 13,
+      "second": 23,
+      "side_iou": 0.2282748342669202,
+      "threequarter_iou": 0.2471584816641647
+    },
+    {
+      "first": 16,
+      "second": 42,
+      "side_iou": 0.228268335495688,
+      "threequarter_iou": 0.24612459783562446
+    },
+    {
+      "first": 5,
+      "second": 13,
+      "side_iou": 0.2282487592423782,
+      "threequarter_iou": 0.2407214706902532
+    },
+    {
+      "first": 45,
+      "second": 49,
+      "side_iou": 0.22786582866511818,
+      "threequarter_iou": 0.240894011996113
+    },
+    {
+      "first": 14,
+      "second": 35,
+      "side_iou": 0.22758620689655173,
+      "threequarter_iou": 0.2453081129008423
+    },
+    {
+      "first": 11,
+      "second": 45,
+      "side_iou": 0.2271678451804987,
+      "threequarter_iou": 0.2667776732063998
+    },
+    {
+      "first": 14,
+      "second": 26,
+      "side_iou": 0.22689336594076318,
+      "threequarter_iou": 0.2553450043671439
+    },
+    {
+      "first": 14,
+      "second": 29,
+      "side_iou": 0.22579205711735834,
+      "threequarter_iou": 0.2527495245183164
+    },
+    {
+      "first": 8,
+      "second": 14,
+      "side_iou": 0.2257816039873131,
+      "threequarter_iou": 0.25357513420850814
+    },
+    {
+      "first": 17,
+      "second": 48,
+      "side_iou": 0.2251567708039094,
+      "threequarter_iou": 0.2219098277608916
+    },
+    {
+      "first": 7,
+      "second": 45,
+      "side_iou": 0.2250172294968987,
+      "threequarter_iou": 0.23842254070390953
+    },
+    {
+      "first": 17,
+      "second": 31,
+      "side_iou": 0.22384691480153332,
+      "threequarter_iou": 0.22466676431814853
+    },
+    {
+      "first": 17,
+      "second": 44,
+      "side_iou": 0.2234800209910788,
+      "threequarter_iou": 0.2517185900248647
+    },
+    {
+      "first": 11,
+      "second": 19,
+      "side_iou": 0.22330293819655522,
+      "threequarter_iou": 0.25859163560230813
+    },
+    {
+      "first": 12,
+      "second": 39,
+      "side_iou": 0.22323512252042008,
+      "threequarter_iou": 0.23447782546494994
+    },
+    {
+      "first": 11,
+      "second": 39,
+      "side_iou": 0.22317741255794354,
+      "threequarter_iou": 0.2540032679738562
+    },
+    {
+      "first": 15,
+      "second": 41,
+      "side_iou": 0.22195849721958497,
+      "threequarter_iou": 0.22023230160275128
+    },
+    {
+      "first": 16,
+      "second": 45,
+      "side_iou": 0.22157599829775163,
+      "threequarter_iou": 0.24977753439660483
+    },
+    {
+      "first": 15,
+      "second": 43,
+      "side_iou": 0.22117490872884168,
+      "threequarter_iou": 0.23025811397904422
+    },
+    {
+      "first": 20,
+      "second": 43,
+      "side_iou": 0.22101130440668787,
+      "threequarter_iou": 0.2360500732454388
+    },
+    {
+      "first": 17,
+      "second": 32,
+      "side_iou": 0.22088090425077583,
+      "threequarter_iou": 0.22374294165098144
+    },
+    {
+      "first": 9,
+      "second": 45,
+      "side_iou": 0.21964797840634315,
+      "threequarter_iou": 0.2622469148993002
+    },
+    {
+      "first": 16,
+      "second": 50,
+      "side_iou": 0.21958842534063772,
+      "threequarter_iou": 0.23890042188441707
+    },
+    {
+      "first": 18,
+      "second": 49,
+      "side_iou": 0.21891227111232578,
+      "threequarter_iou": 0.23164944637027562
+    },
+    {
+      "first": 25,
+      "second": 45,
+      "side_iou": 0.21869703159633186,
+      "threequarter_iou": 0.25097215393554734
+    },
+    {
+      "first": 13,
+      "second": 25,
+      "side_iou": 0.21853154260051688,
+      "threequarter_iou": 0.23668948676579601
+    },
+    {
+      "first": 13,
+      "second": 24,
+      "side_iou": 0.21851038255895885,
+      "threequarter_iou": 0.22038831080811705
+    },
+    {
+      "first": 7,
+      "second": 13,
+      "side_iou": 0.21847339868658988,
+      "threequarter_iou": 0.23145273013901496
+    },
+    {
+      "first": 18,
+      "second": 28,
+      "side_iou": 0.21836018999422915,
+      "threequarter_iou": 0.2422121991316444
+    },
+    {
+      "first": 2,
+      "second": 11,
+      "side_iou": 0.21784570772669606,
+      "threequarter_iou": 0.26464507236388696
+    },
+    {
+      "first": 6,
+      "second": 13,
+      "side_iou": 0.21717718900817493,
+      "threequarter_iou": 0.2309545317675399
+    },
+    {
+      "first": 18,
+      "second": 41,
+      "side_iou": 0.21639492753623188,
+      "threequarter_iou": 0.22898576671739326
+    },
+    {
+      "first": 1,
+      "second": 42,
+      "side_iou": 0.21628293887189395,
+      "threequarter_iou": 0.2215729872278815
+    },
+    {
+      "first": 15,
+      "second": 30,
+      "side_iou": 0.21574454035187018,
+      "threequarter_iou": 0.22187008316475612
+    },
+    {
+      "first": 21,
+      "second": 41,
+      "side_iou": 0.21522660012766204,
+      "threequarter_iou": 0.22571494731967118
+    },
+    {
+      "first": 19,
+      "second": 45,
+      "side_iou": 0.2150684264354941,
+      "threequarter_iou": 0.24002954209748892
+    },
+    {
+      "first": 36,
+      "second": 45,
+      "side_iou": 0.21501336608626545,
+      "threequarter_iou": 0.21388525195555108
+    },
+    {
+      "first": 3,
+      "second": 45,
+      "side_iou": 0.21474494345112394,
+      "threequarter_iou": 0.23473770791445805
+    },
+    {
+      "first": 12,
+      "second": 36,
+      "side_iou": 0.21353482260183967,
+      "threequarter_iou": 0.2170514982488001
+    },
+    {
+      "first": 17,
+      "second": 34,
+      "side_iou": 0.2133215879059987,
+      "threequarter_iou": 0.22444093955951108
+    },
+    {
+      "first": 19,
+      "second": 42,
+      "side_iou": 0.2125839951130116,
+      "threequarter_iou": 0.22390727124183007
+    },
+    {
+      "first": 21,
+      "second": 46,
+      "side_iou": 0.21258385380522785,
+      "threequarter_iou": 0.22969850987640061
+    },
+    {
+      "first": 16,
+      "second": 29,
+      "side_iou": 0.2121727585777704,
+      "threequarter_iou": 0.24617588807888416
+    },
+    {
+      "first": 17,
+      "second": 37,
+      "side_iou": 0.21207992733878292,
+      "threequarter_iou": 0.22065417126056597
+    },
+    {
+      "first": 28,
+      "second": 45,
+      "side_iou": 0.21176213379973766,
+      "threequarter_iou": 0.2473930090931843
+    },
+    {
+      "first": 33,
+      "second": 42,
+      "side_iou": 0.21114275400104288,
+      "threequarter_iou": 0.21289763096692815
+    },
+    {
+      "first": 14,
+      "second": 39,
+      "side_iou": 0.2110755012297831,
+      "threequarter_iou": 0.23568702290076335
+    },
+    {
+      "first": 14,
+      "second": 47,
+      "side_iou": 0.2108976197304273,
+      "threequarter_iou": 0.21859098206753924
+    },
+    {
+      "first": 7,
+      "second": 18,
+      "side_iou": 0.2107411596911425,
+      "threequarter_iou": 0.22139607689673726
+    },
+    {
+      "first": 11,
+      "second": 49,
+      "side_iou": 0.2105535080770158,
+      "threequarter_iou": 0.22565910999160368
+    },
+    {
+      "first": 11,
+      "second": 27,
+      "side_iou": 0.21035568293943524,
+      "threequarter_iou": 0.2482307319437712
+    },
+    {
+      "first": 10,
+      "second": 16,
+      "side_iou": 0.21032213710469455,
+      "threequarter_iou": 0.2535336515959936
+    },
+    {
+      "first": 5,
+      "second": 11,
+      "side_iou": 0.20959931889533337,
+      "threequarter_iou": 0.2451233357415626
+    },
+    {
+      "first": 27,
+      "second": 39,
+      "side_iou": 0.20921654453351693,
+      "threequarter_iou": 0.23100458949515554
+    },
+    {
+      "first": 6,
+      "second": 45,
+      "side_iou": 0.20886649874055416,
+      "threequarter_iou": 0.22995060848312032
+    },
+    {
+      "first": 18,
+      "second": 46,
+      "side_iou": 0.20846057122328004,
+      "threequarter_iou": 0.22377375165709235
+    },
+    {
+      "first": 8,
+      "second": 16,
+      "side_iou": 0.2083951762523191,
+      "threequarter_iou": 0.2486503945000692
+    },
+    {
+      "first": 16,
+      "second": 35,
+      "side_iou": 0.20800544794188863,
+      "threequarter_iou": 0.23866751793292523
+    },
+    {
+      "first": 18,
+      "second": 27,
+      "side_iou": 0.20775343346653805,
+      "threequarter_iou": 0.23132977710040006
+    },
+    {
+      "first": 12,
+      "second": 48,
+      "side_iou": 0.2073392378039985,
+      "threequarter_iou": 0.20505857708123207
+    },
+    {
+      "first": 16,
+      "second": 26,
+      "side_iou": 0.20733727810650887,
+      "threequarter_iou": 0.24450517725855497
+    },
+    {
+      "first": 13,
+      "second": 41,
+      "side_iou": 0.20716797856305477,
+      "threequarter_iou": 0.22004028197381673
+    },
+    {
+      "first": 4,
+      "second": 43,
+      "side_iou": 0.2069572875385293,
+      "threequarter_iou": 0.22501654533421575
+    },
+    {
+      "first": 15,
+      "second": 46,
+      "side_iou": 0.20678124791011837,
+      "threequarter_iou": 0.21879428056163855
+    },
+    {
+      "first": 25,
+      "second": 42,
+      "side_iou": 0.2062752129090094,
+      "threequarter_iou": 0.22274491893126286
+    },
+    {
+      "first": 9,
+      "second": 18,
+      "side_iou": 0.20592208961945507,
+      "threequarter_iou": 0.23539125339583444
+    },
+    {
+      "first": 20,
+      "second": 46,
+      "side_iou": 0.20575402236160348,
+      "threequarter_iou": 0.22513440860215053
+    },
+    {
+      "first": 14,
+      "second": 36,
+      "side_iou": 0.20558694287507848,
+      "threequarter_iou": 0.2100440241317463
+    },
+    {
+      "first": 8,
+      "second": 42,
+      "side_iou": 0.20521848172084498,
+      "threequarter_iou": 0.216656379089312
+    },
+    {
+      "first": 16,
+      "second": 39,
+      "side_iou": 0.20393178588346755,
+      "threequarter_iou": 0.22772654523283287
+    },
+    {
+      "first": 1,
+      "second": 11,
+      "side_iou": 0.20371727748691099,
+      "threequarter_iou": 0.2341678939617084
+    },
+    {
+      "first": 11,
+      "second": 23,
+      "side_iou": 0.20283779425991616,
+      "threequarter_iou": 0.24061944937833038
+    },
+    {
+      "first": 13,
+      "second": 22,
+      "side_iou": 0.2025587324713167,
+      "threequarter_iou": 0.2087972566783794
+    },
+    {
+      "first": 10,
+      "second": 45,
+      "side_iou": 0.20235488736437504,
+      "threequarter_iou": 0.23224309904894455
+    },
+    {
+      "first": 21,
+      "second": 44,
+      "side_iou": 0.20198540145985402,
+      "threequarter_iou": 0.23021331157477562
+    },
+    {
+      "first": 18,
+      "second": 24,
+      "side_iou": 0.20043941186412034,
+      "threequarter_iou": 0.20871187540558078
+    },
+    {
+      "first": 21,
+      "second": 40,
+      "side_iou": 0.20037052046546633,
+      "threequarter_iou": 0.21365791604024517
+    },
+    {
+      "first": 3,
+      "second": 11,
+      "side_iou": 0.20013396488206306,
+      "threequarter_iou": 0.22913765896222035
+    },
+    {
+      "first": 6,
+      "second": 42,
+      "side_iou": 0.20005247966413015,
+      "threequarter_iou": 0.20477941176470588
+    },
+    {
+      "first": 32,
+      "second": 45,
+      "side_iou": 0.19910440584239947,
+      "threequarter_iou": 0.20215564796741067
+    },
+    {
+      "first": 20,
+      "second": 40,
+      "side_iou": 0.19887339424331937,
+      "threequarter_iou": 0.2097165991902834
+    },
+    {
+      "first": 33,
+      "second": 39,
+      "side_iou": 0.19859517294891166,
+      "threequarter_iou": 0.19812873950929608
+    },
+    {
+      "first": 5,
+      "second": 18,
+      "side_iou": 0.19773487773487775,
+      "threequarter_iou": 0.21313773594352375
+    },
+    {
+      "first": 1,
+      "second": 18,
+      "side_iou": 0.1975666870291183,
+      "threequarter_iou": 0.20889681478179026
+    },
+    {
+      "first": 24,
+      "second": 42,
+      "side_iou": 0.19751369208032687,
+      "threequarter_iou": 0.19950402975821452
+    },
+    {
+      "first": 4,
+      "second": 41,
+      "side_iou": 0.19715571357146824,
+      "threequarter_iou": 0.20720071008543214
+    },
+    {
+      "first": 20,
+      "second": 37,
+      "side_iou": 0.1969857032185365,
+      "threequarter_iou": 0.20337587484561548
+    },
+    {
+      "first": 8,
+      "second": 13,
+      "side_iou": 0.19678929765886288,
+      "threequarter_iou": 0.21205237840726884
+    },
+    {
+      "first": 19,
+      "second": 39,
+      "side_iou": 0.19673924367121576,
+      "threequarter_iou": 0.20981040911716822
+    },
+    {
+      "first": 22,
+      "second": 45,
+      "side_iou": 0.1957462651835994,
+      "threequarter_iou": 0.21324320833512722
+    },
+    {
+      "first": 12,
+      "second": 32,
+      "side_iou": 0.1956289208175537,
+      "threequarter_iou": 0.1995733975060162
+    },
+    {
+      "first": 15,
+      "second": 40,
+      "side_iou": 0.1956098543330872,
+      "threequarter_iou": 0.20259622836476363
+    },
+    {
+      "first": 31,
+      "second": 45,
+      "side_iou": 0.1955648453574578,
+      "threequarter_iou": 0.19546323121494175
+    },
+    {
+      "first": 45,
+      "second": 48,
+      "side_iou": 0.19545979222777993,
+      "threequarter_iou": 0.19053886856029695
+    },
+    {
+      "first": 12,
+      "second": 31,
+      "side_iou": 0.19542756649813145,
+      "threequarter_iou": 0.2001374693682386
+    },
+    {
+      "first": 3,
+      "second": 18,
+      "side_iou": 0.19514812222999767,
+      "threequarter_iou": 0.2058329931509956
+    },
+    {
+      "first": 3,
+      "second": 42,
+      "side_iou": 0.19484531106713646,
+      "threequarter_iou": 0.20045589877186454
+    },
+    {
+      "first": 1,
+      "second": 39,
+      "side_iou": 0.19426350648639773,
+      "threequarter_iou": 0.2029369665482691
+    },
+    {
+      "first": 7,
+      "second": 11,
+      "side_iou": 0.19387299856243495,
+      "threequarter_iou": 0.22715159889459138
+    },
+    {
+      "first": 21,
+      "second": 37,
+      "side_iou": 0.1927533674489736,
+      "threequarter_iou": 0.2091453392815215
+    },
+    {
+      "first": 16,
+      "second": 47,
+      "side_iou": 0.1927205393050372,
+      "threequarter_iou": 0.20384741501803474
+    },
+    {
+      "first": 42,
+      "second": 50,
+      "side_iou": 0.19214561422146675,
+      "threequarter_iou": 0.18955713138881455
+    },
+    {
+      "first": 11,
+      "second": 25,
+      "side_iou": 0.19201820409592157,
+      "threequarter_iou": 0.2294531284991266
+    },
+    {
+      "first": 6,
+      "second": 39,
+      "side_iou": 0.1919891745602165,
+      "threequarter_iou": 0.19982552750667903
+    },
+    {
+      "first": 14,
+      "second": 48,
+      "side_iou": 0.19081373905025356,
+      "threequarter_iou": 0.1936868229880303
+    },
+    {
+      "first": 25,
+      "second": 39,
+      "side_iou": 0.1904370461707083,
+      "threequarter_iou": 0.21042769475804562
+    },
+    {
+      "first": 45,
+      "second": 47,
+      "side_iou": 0.189816148925134,
+      "threequarter_iou": 0.19383391889315577
+    },
+    {
+      "first": 42,
+      "second": 49,
+      "side_iou": 0.18954560983942603,
+      "threequarter_iou": 0.1916026216854643
+    },
+    {
+      "first": 4,
+      "second": 46,
+      "side_iou": 0.1894156560088203,
+      "threequarter_iou": 0.2074503311258278
+    },
+    {
+      "first": 5,
+      "second": 45,
+      "side_iou": 0.1893162177187042,
+      "threequarter_iou": 0.22551796094798032
+    },
+    {
+      "first": 8,
+      "second": 39,
+      "side_iou": 0.18924243916855482,
+      "threequarter_iou": 0.2033237487206979
+    },
+    {
+      "first": 13,
+      "second": 50,
+      "side_iou": 0.18907155054073058,
+      "threequarter_iou": 0.19187706522087838
+    },
+    {
+      "first": 11,
+      "second": 24,
+      "side_iou": 0.1888272921108742,
+      "threequarter_iou": 0.21348314606741572
+    },
+    {
+      "first": 18,
+      "second": 19,
+      "side_iou": 0.18829136777237496,
+      "threequarter_iou": 0.20356951806643
+    },
+    {
+      "first": 12,
+      "second": 43,
+      "side_iou": 0.18799235181644358,
+      "threequarter_iou": 0.19725904291170523
+    },
+    {
+      "first": 16,
+      "second": 36,
+      "side_iou": 0.18798881693031816,
+      "threequarter_iou": 0.20220746174944648
+    },
+    {
+      "first": 15,
+      "second": 44,
+      "side_iou": 0.18769334229993276,
+      "threequarter_iou": 0.20911026517839862
+    },
+    {
+      "first": 12,
+      "second": 34,
+      "side_iou": 0.18690726701449945,
+      "threequarter_iou": 0.19527946050977255
+    },
+    {
+      "first": 14,
+      "second": 31,
+      "side_iou": 0.18627358043416437,
+      "threequarter_iou": 0.19066311089803134
+    },
+    {
+      "first": 14,
+      "second": 32,
+      "side_iou": 0.18579393657799978,
+      "threequarter_iou": 0.1911329238868173
+    },
+    {
+      "first": 11,
+      "second": 22,
+      "side_iou": 0.18555915412459517,
+      "threequarter_iou": 0.2084991037467757
+    },
+    {
+      "first": 20,
+      "second": 44,
+      "side_iou": 0.18523085354158103,
+      "threequarter_iou": 0.21169598496038675
+    },
+    {
+      "first": 34,
+      "second": 45,
+      "side_iou": 0.18516308077944554,
+      "threequarter_iou": 0.19492601671638266
+    },
+    {
+      "first": 15,
+      "second": 37,
+      "side_iou": 0.18512701447691887,
+      "threequarter_iou": 0.18892656841006913
+    },
+    {
+      "first": 18,
+      "second": 44,
+      "side_iou": 0.18407464444243138,
+      "threequarter_iou": 0.21576652727110954
+    },
+    {
+      "first": 7,
+      "second": 42,
+      "side_iou": 0.18401116427432218,
+      "threequarter_iou": 0.19046212904178356
+    },
+    {
+      "first": 2,
+      "second": 18,
+      "side_iou": 0.18394553152534615,
+      "threequarter_iou": 0.21004266491631113
+    },
+    {
+      "first": 18,
+      "second": 40,
+      "side_iou": 0.18361683079677707,
+      "threequarter_iou": 0.19930936780591466
+    },
+    {
+      "first": 36,
+      "second": 42,
+      "side_iou": 0.18298940932416202,
+      "threequarter_iou": 0.17653793057005288
+    },
+    {
+      "first": 11,
+      "second": 41,
+      "side_iou": 0.1828104934874335,
+      "threequarter_iou": 0.2065698601027094
+    },
+    {
+      "first": 6,
+      "second": 11,
+      "side_iou": 0.1827545765131814,
+      "threequarter_iou": 0.21988636363636363
+    },
+    {
+      "first": 30,
+      "second": 45,
+      "side_iou": 0.18227106593901768,
+      "threequarter_iou": 0.18969683918359534
+    },
+    {
+      "first": 18,
+      "second": 50,
+      "side_iou": 0.1822290703646636,
+      "threequarter_iou": 0.18694274796694862
+    },
+    {
+      "first": 18,
+      "second": 25,
+      "side_iou": 0.182073544433095,
+      "threequarter_iou": 0.2018320610687023
+    },
+    {
+      "first": 24,
+      "second": 39,
+      "side_iou": 0.18205559490084985,
+      "threequarter_iou": 0.18498987512656093
+    },
+    {
+      "first": 18,
+      "second": 22,
+      "side_iou": 0.18139578106123966,
+      "threequarter_iou": 0.1896573903348913
+    },
+    {
+      "first": 6,
+      "second": 41,
+      "side_iou": 0.18106043065524427,
+      "threequarter_iou": 0.18412142440163456
+    },
+    {
+      "first": 17,
+      "second": 38,
+      "side_iou": 0.18103901962258476,
+      "threequarter_iou": 0.18941116081249543
+    },
+    {
+      "first": 17,
+      "second": 30,
+      "side_iou": 0.18097142185111137,
+      "threequarter_iou": 0.18422293580041768
+    },
+    {
+      "first": 4,
+      "second": 40,
+      "side_iou": 0.18087755214961546,
+      "threequarter_iou": 0.19639589686720266
+    },
+    {
+      "first": 14,
+      "second": 34,
+      "side_iou": 0.17883656188377217,
+      "threequarter_iou": 0.19177411927239235
+    },
+    {
+      "first": 4,
+      "second": 44,
+      "side_iou": 0.17857738724208888,
+      "threequarter_iou": 0.2052663740903283
+    },
+    {
+      "first": 13,
+      "second": 36,
+      "side_iou": 0.17844401756311745,
+      "threequarter_iou": 0.17429039827702594
+    },
+    {
+      "first": 10,
+      "second": 13,
+      "side_iou": 0.178444001668134,
+      "threequarter_iou": 0.19499534140822575
+    },
+    {
+      "first": 19,
+      "second": 41,
+      "side_iou": 0.17838225557272125,
+      "threequarter_iou": 0.18893289451665085
+    },
+    {
+      "first": 27,
+      "second": 41,
+      "side_iou": 0.17765586546349466,
+      "threequarter_iou": 0.192510239906378
+    },
+    {
+      "first": 13,
+      "second": 29,
+      "side_iou": 0.17659516059453312,
+      "threequarter_iou": 0.18635002993414487
+    },
+    {
+      "first": 29,
+      "second": 45,
+      "side_iou": 0.1765509482481517,
+      "threequarter_iou": 0.1972669794003671
+    },
+    {
+      "first": 9,
+      "second": 42,
+      "side_iou": 0.1765379113018598,
+      "threequarter_iou": 0.21132850502648362
+    },
+    {
+      "first": 4,
+      "second": 37,
+      "side_iou": 0.17621219800642,
+      "threequarter_iou": 0.18954578631182978
+    },
+    {
+      "first": 18,
+      "second": 37,
+      "side_iou": 0.17606412382531786,
+      "threequarter_iou": 0.19503997093023256
+    },
+    {
+      "first": 26,
+      "second": 45,
+      "side_iou": 0.1747740156273939,
+      "threequarter_iou": 0.21542130365659778
+    },
+    {
+      "first": 3,
+      "second": 39,
+      "side_iou": 0.17464138337590882,
+      "threequarter_iou": 0.18314147084007232
+    },
+    {
+      "first": 39,
+      "second": 50,
+      "side_iou": 0.17432374409617862,
+      "threequarter_iou": 0.1699719585121119
+    },
+    {
+      "first": 23,
+      "second": 45,
+      "side_iou": 0.17407820097244733,
+      "threequarter_iou": 0.19101883650744095
+    },
+    {
+      "first": 20,
+      "second": 38,
+      "side_iou": 0.17393444928963286,
+      "threequarter_iou": 0.1795735900962861
+    },
+    {
+      "first": 36,
+      "second": 39,
+      "side_iou": 0.1725925925925926,
+      "threequarter_iou": 0.1641336345587732
+    },
+    {
+      "first": 39,
+      "second": 49,
+      "side_iou": 0.1725744658820281,
+      "threequarter_iou": 0.17348449169077576
+    },
+    {
+      "first": 18,
+      "second": 23,
+      "side_iou": 0.17207161125319692,
+      "threequarter_iou": 0.1822346251053075
+    },
+    {
+      "first": 16,
+      "second": 48,
+      "side_iou": 0.1718927087268606,
+      "threequarter_iou": 0.17897167168205874
+    },
+    {
+      "first": 28,
+      "second": 42,
+      "side_iou": 0.17104973349191666,
+      "threequarter_iou": 0.19517580403266122
+    },
+    {
+      "first": 5,
+      "second": 42,
+      "side_iou": 0.17083877711000783,
+      "threequarter_iou": 0.19186785260482847
+    },
+    {
+      "first": 16,
+      "second": 31,
+      "side_iou": 0.17009285943003521,
+      "threequarter_iou": 0.1851019230185011
+    },
+    {
+      "first": 16,
+      "second": 32,
+      "side_iou": 0.1697991307412193,
+      "threequarter_iou": 0.18231386659285911
+    },
+    {
+      "first": 8,
+      "second": 18,
+      "side_iou": 0.1694110196326789,
+      "threequarter_iou": 0.1882988298829883
+    },
+    {
+      "first": 11,
+      "second": 50,
+      "side_iou": 0.16870659423777762,
+      "threequarter_iou": 0.1909237290920443
+    },
+    {
+      "first": 23,
+      "second": 42,
+      "side_iou": 0.16862745098039217,
+      "threequarter_iou": 0.17961138627333587
+    },
+    {
+      "first": 13,
+      "second": 26,
+      "side_iou": 0.16751589987726412,
+      "threequarter_iou": 0.18951184677921412
+    },
+    {
+      "first": 7,
+      "second": 39,
+      "side_iou": 0.16732052784429613,
+      "threequarter_iou": 0.17739975698663427
+    },
+    {
+      "first": 12,
+      "second": 41,
+      "side_iou": 0.16711590296495957,
+      "threequarter_iou": 0.1760787282361847
+    },
+    {
+      "first": 35,
+      "second": 45,
+      "side_iou": 0.16676391218729486,
+      "threequarter_iou": 0.1938340439488357
+    },
+    {
+      "first": 13,
+      "second": 43,
+      "side_iou": 0.16570798203451265,
+      "threequarter_iou": 0.18809448319594166
+    },
+    {
+      "first": 6,
+      "second": 18,
+      "side_iou": 0.16564326767205384,
+      "threequarter_iou": 0.17864241701451003
+    },
+    {
+      "first": 13,
+      "second": 37,
+      "side_iou": 0.16552250190694126,
+      "threequarter_iou": 0.1818874312314854
+    },
+    {
+      "first": 1,
+      "second": 41,
+      "side_iou": 0.16547426725132702,
+      "threequarter_iou": 0.16877543057800568
+    },
+    {
+      "first": 13,
+      "second": 40,
+      "side_iou": 0.16535433070866143,
+      "threequarter_iou": 0.1845188975078396
+    },
+    {
+      "first": 31,
+      "second": 42,
+      "side_iou": 0.1651231527093596,
+      "threequarter_iou": 0.16120657683273582
+    },
+    {
+      "first": 32,
+      "second": 42,
+      "side_iou": 0.1648939366624602,
+      "threequarter_iou": 0.16190502997720044
+    },
+    {
+      "first": 2,
+      "second": 45,
+      "side_iou": 0.1647679911086413,
+      "threequarter_iou": 0.2230535675558447
+    },
+    {
+      "first": 1,
+      "second": 43,
+      "side_iou": 0.16450681908211193,
+      "threequarter_iou": 0.1755021402700033
+    },
+    {
+      "first": 13,
+      "second": 35,
+      "side_iou": 0.16435918425454674,
+      "threequarter_iou": 0.1793201637302011
+    },
+    {
+      "first": 21,
+      "second": 38,
+      "side_iou": 0.16433484901480705,
+      "threequarter_iou": 0.17682678311499272
+    },
+    {
+      "first": 16,
+      "second": 34,
+      "side_iou": 0.1640831425048441,
+      "threequarter_iou": 0.18527475088864284
+    },
+    {
+      "first": 16,
+      "second": 41,
+      "side_iou": 0.163849043715847,
+      "threequarter_iou": 0.18401777631470662
+    },
+    {
+      "first": 13,
+      "second": 47,
+      "side_iou": 0.16384540795123978,
+      "threequarter_iou": 0.1635258198662947
+    },
+    {
+      "first": 12,
+      "second": 46,
+      "side_iou": 0.16383011346212817,
+      "threequarter_iou": 0.1773465703971119
+    },
+    {
+      "first": 9,
+      "second": 39,
+      "side_iou": 0.16264669458040926,
+      "threequarter_iou": 0.20068198334171838
+    },
+    {
+      "first": 8,
+      "second": 41,
+      "side_iou": 0.16239228030342123,
+      "threequarter_iou": 0.17015640124305875
+    },
+    {
+      "first": 10,
+      "second": 18,
+      "side_iou": 0.16227653100038036,
+      "threequarter_iou": 0.17897919581208538
+    },
+    {
+      "first": 13,
+      "second": 31,
+      "side_iou": 0.16192996108949417,
+      "threequarter_iou": 0.15905525793944417
+    },
+    {
+      "first": 33,
+      "second": 43,
+      "side_iou": 0.1614742583257582,
+      "threequarter_iou": 0.1694436484218283
+    },
+    {
+      "first": 8,
+      "second": 11,
+      "side_iou": 0.1613302752293578,
+      "threequarter_iou": 0.19500227169468423
+    },
+    {
+      "first": 6,
+      "second": 43,
+      "side_iou": 0.16035734226689,
+      "threequarter_iou": 0.17672095794790307
+    },
+    {
+      "first": 10,
+      "second": 42,
+      "side_iou": 0.16018103999606434,
+      "threequarter_iou": 0.18656367041198502
+    },
+    {
+      "first": 22,
+      "second": 42,
+      "side_iou": 0.1601020119013885,
+      "threequarter_iou": 0.17377677172209646
+    },
+    {
+      "first": 13,
+      "second": 32,
+      "side_iou": 0.16001256568425862,
+      "threequarter_iou": 0.15665641357724894
+    },
+    {
+      "first": 42,
+      "second": 48,
+      "side_iou": 0.15984756728013944,
+      "threequarter_iou": 0.15182684254606366
+    },
+    {
+      "first": 25,
+      "second": 41,
+      "side_iou": 0.15965469809799365,
+      "threequarter_iou": 0.17266361956627443
+    },
+    {
+      "first": 13,
+      "second": 46,
+      "side_iou": 0.15962742893849366,
+      "threequarter_iou": 0.1829849059649689
+    },
+    {
+      "first": 15,
+      "second": 38,
+      "side_iou": 0.15946956817409044,
+      "threequarter_iou": 0.16262705238467554
+    },
+    {
+      "first": 13,
+      "second": 48,
+      "side_iou": 0.15946075528104464,
+      "threequarter_iou": 0.14850637247493828
+    },
+    {
+      "first": 14,
+      "second": 43,
+      "side_iou": 0.15917516218721037,
+      "threequarter_iou": 0.18664226898444647
+    },
+    {
+      "first": 6,
+      "second": 40,
+      "side_iou": 0.159157435573667,
+      "threequarter_iou": 0.16407019169514103
+    },
+    {
+      "first": 2,
+      "second": 42,
+      "side_iou": 0.1590975509965515,
+      "threequarter_iou": 0.2041299932295193
+    },
+    {
+      "first": 29,
+      "second": 42,
+      "side_iou": 0.15817837748889255,
+      "threequarter_iou": 0.16694317710493572
+    },
+    {
+      "first": 12,
+      "second": 30,
+      "side_iou": 0.15803244374672945,
+      "threequarter_iou": 0.15896924054078576
+    },
+    {
+      "first": 28,
+      "second": 39,
+      "side_iou": 0.1579539319776858,
+      "threequarter_iou": 0.18120691122648735
+    },
+    {
+      "first": 18,
+      "second": 36,
+      "side_iou": 0.157692040802165,
+      "threequarter_iou": 0.16052110067899028
+    },
+    {
+      "first": 6,
+      "second": 46,
+      "side_iou": 0.15645873429186008,
+      "threequarter_iou": 0.17205721836042973
+    },
+    {
+      "first": 6,
+      "second": 37,
+      "side_iou": 0.15621156211562115,
+      "threequarter_iou": 0.16036736135641116
+    },
+    {
+      "first": 8,
+      "second": 43,
+      "side_iou": 0.15618374558303888,
+      "threequarter_iou": 0.1711171117111711
+    },
+    {
+      "first": 27,
+      "second": 43,
+      "side_iou": 0.15613548578785777,
+      "threequarter_iou": 0.1832057119205298
+    },
+    {
+      "first": 10,
+      "second": 11,
+      "side_iou": 0.1560702025818305,
+      "threequarter_iou": 0.19109300622482608
+    },
+    {
+      "first": 14,
+      "second": 41,
+      "side_iou": 0.15596112822943825,
+      "threequarter_iou": 0.1776669523883737
+    },
+    {
+      "first": 19,
+      "second": 43,
+      "side_iou": 0.15593256395256075,
+      "threequarter_iou": 0.17903575297941496
+    },
+    {
+      "first": 11,
+      "second": 29,
+      "side_iou": 0.15560334334171874,
+      "threequarter_iou": 0.18513491280026326
+    },
+    {
+      "first": 23,
+      "second": 39,
+      "side_iou": 0.15550591184002616,
+      "threequarter_iou": 0.1685823754789272
+    },
+    {
+      "first": 31,
+      "second": 39,
+      "side_iou": 0.15547325926667335,
+      "threequarter_iou": 0.14992781369656644
+    },
+    {
+      "first": 11,
+      "second": 26,
+      "side_iou": 0.15542317809066997,
+      "threequarter_iou": 0.192393398043585
+    },
+    {
+      "first": 30,
+      "second": 42,
+      "side_iou": 0.1544703230653644,
+      "threequarter_iou": 0.15584415584415584
+    },
+    {
+      "first": 42,
+      "second": 47,
+      "side_iou": 0.15438788122682456,
+      "threequarter_iou": 0.15218037795020142
+    },
+    {
+      "first": 13,
+      "second": 34,
+      "side_iou": 0.15432486440194118,
+      "threequarter_iou": 0.15897930799579915
+    },
+    {
+      "first": 34,
+      "second": 42,
+      "side_iou": 0.1533656145384983,
+      "threequarter_iou": 0.15802053824362605
+    },
+    {
+      "first": 33,
+      "second": 46,
+      "side_iou": 0.15302816316357898,
+      "threequarter_iou": 0.1609918578830496
+    },
+    {
+      "first": 1,
+      "second": 46,
+      "side_iou": 0.15287277701778385,
+      "threequarter_iou": 0.16702639880458242
+    },
+    {
+      "first": 27,
+      "second": 40,
+      "side_iou": 0.15251405134437188,
+      "threequarter_iou": 0.1719993674555901
+    },
+    {
+      "first": 18,
+      "second": 48,
+      "side_iou": 0.1523924406915963,
+      "threequarter_iou": 0.15058956508336116
+    },
+    {
+      "first": 24,
+      "second": 41,
+      "side_iou": 0.15231270956777365,
+      "threequarter_iou": 0.1527061292296931
+    },
+    {
+      "first": 32,
+      "second": 39,
+      "side_iou": 0.15214023149132666,
+      "threequarter_iou": 0.1464211632995198
+    },
+    {
+      "first": 11,
+      "second": 35,
+      "side_iou": 0.15213296398891968,
+      "threequarter_iou": 0.181331573544508
+    },
+    {
+      "first": 18,
+      "second": 29,
+      "side_iou": 0.15193743052247102,
+      "threequarter_iou": 0.16068561335902376
+    },
+    {
+      "first": 33,
+      "second": 41,
+      "side_iou": 0.1518524671872404,
+      "threequarter_iou": 0.1513104013104013
+    },
+    {
+      "first": 11,
+      "second": 36,
+      "side_iou": 0.15150983761792866,
+      "threequarter_iou": 0.16371001992877912
+    },
+    {
+      "first": 5,
+      "second": 39,
+      "side_iou": 0.1509182148195601,
+      "threequarter_iou": 0.17453445308017318
+    },
+    {
+      "first": 10,
+      "second": 39,
+      "side_iou": 0.15053382583615849,
+      "threequarter_iou": 0.1755188520248471
+    },
+    {
+      "first": 14,
+      "second": 30,
+      "side_iou": 0.1503021328429148,
+      "threequarter_iou": 0.15619295363271266
+    },
+    {
+      "first": 19,
+      "second": 37,
+      "side_iou": 0.15025013896609227,
+      "threequarter_iou": 0.1617745910822317
+    },
+    {
+      "first": 11,
+      "second": 47,
+      "side_iou": 0.14999857982787515,
+      "threequarter_iou": 0.16258961896834134
+    },
+    {
+      "first": 18,
+      "second": 26,
+      "side_iou": 0.1493592409178543,
+      "threequarter_iou": 0.17090573012939003
+    },
+    {
+      "first": 19,
+      "second": 40,
+      "side_iou": 0.1492148019344672,
+      "threequarter_iou": 0.16252200704225353
+    },
+    {
+      "first": 24,
+      "second": 43,
+      "side_iou": 0.1487797175982316,
+      "threequarter_iou": 0.15644674428633032
+    },
+    {
+      "first": 18,
+      "second": 47,
+      "side_iou": 0.1487216823947803,
+      "threequarter_iou": 0.15377253150422715
+    },
+    {
+      "first": 8,
+      "second": 40,
+      "side_iou": 0.14828153941140151,
+      "threequarter_iou": 0.1583629893238434
+    },
+    {
+      "first": 29,
+      "second": 39,
+      "side_iou": 0.14811856211898256,
+      "threequarter_iou": 0.15886337494142205
+    },
+    {
+      "first": 6,
+      "second": 38,
+      "side_iou": 0.1480300076791305,
+      "threequarter_iou": 0.1493576017130621
+    },
+    {
+      "first": 25,
+      "second": 43,
+      "side_iou": 0.14801627670396744,
+      "threequarter_iou": 0.16635017090770984
+    },
+    {
+      "first": 18,
+      "second": 32,
+      "side_iou": 0.14782205746061167,
+      "threequarter_iou": 0.1511659732866214
+    },
+    {
+      "first": 19,
+      "second": 46,
+      "side_iou": 0.14777241009125067,
+      "threequarter_iou": 0.17089160839160839
+    },
+    {
+      "first": 43,
+      "second": 50,
+      "side_iou": 0.1472372579649072,
+      "threequarter_iou": 0.1480143161951958
+    },
+    {
+      "first": 27,
+      "second": 37,
+      "side_iou": 0.14714050606871015,
+      "threequarter_iou": 0.16575941936172484
+    },
+    {
+      "first": 6,
+      "second": 44,
+      "side_iou": 0.1471244635193133,
+      "threequarter_iou": 0.1620782803609403
+    },
+    {
+      "first": 1,
+      "second": 40,
+      "side_iou": 0.14692215019218632,
+      "threequarter_iou": 0.15273695302534523
+    },
+    {
+      "first": 8,
+      "second": 46,
+      "side_iou": 0.1465758299862728,
+      "threequarter_iou": 0.16307304785894206
+    },
+    {
+      "first": 33,
+      "second": 40,
+      "side_iou": 0.14630794219316146,
+      "threequarter_iou": 0.14739350121184736
+    },
+    {
+      "first": 26,
+      "second": 42,
+      "side_iou": 0.14579374006128068,
+      "threequarter_iou": 0.1784924086366064
+    },
+    {
+      "first": 27,
+      "second": 46,
+      "side_iou": 0.14562574730968514,
+      "threequarter_iou": 0.1733833177132146
+    },
+    {
+      "first": 13,
+      "second": 44,
+      "side_iou": 0.14516129032258066,
+      "threequarter_iou": 0.17237748076144188
+    },
+    {
+      "first": 4,
+      "second": 38,
+      "side_iou": 0.14440613879003558,
+      "threequarter_iou": 0.16090863425796728
+    },
+    {
+      "first": 22,
+      "second": 39,
+      "side_iou": 0.14435277657162154,
+      "threequarter_iou": 0.15765365116072222
+    },
+    {
+      "first": 3,
+      "second": 41,
+      "side_iou": 0.1441108545034642,
+      "threequarter_iou": 0.14740285487708168
+    },
+    {
+      "first": 18,
+      "second": 31,
+      "side_iou": 0.14384639597104187,
+      "threequarter_iou": 0.14579349904397707
+    },
+    {
+      "first": 7,
+      "second": 41,
+      "side_iou": 0.14367816091954022,
+      "threequarter_iou": 0.15185878577159667
+    },
+    {
+      "first": 7,
+      "second": 43,
+      "side_iou": 0.143528046013403,
+      "threequarter_iou": 0.15722707653437204
+    },
+    {
+      "first": 33,
+      "second": 44,
+      "side_iou": 0.142582853326655,
+      "threequarter_iou": 0.15880360241262498
+    },
+    {
+      "first": 34,
+      "second": 39,
+      "side_iou": 0.14217407093572207,
+      "threequarter_iou": 0.14423105642005915
+    },
+    {
+      "first": 39,
+      "second": 48,
+      "side_iou": 0.14200356718192628,
+      "threequarter_iou": 0.13322108807744923
+    },
+    {
+      "first": 18,
+      "second": 35,
+      "side_iou": 0.14150026983270372,
+      "threequarter_iou": 0.15533633569232969
+    },
+    {
+      "first": 8,
+      "second": 37,
+      "side_iou": 0.141499582289056,
+      "threequarter_iou": 0.1512954966070327
+    },
+    {
+      "first": 12,
+      "second": 44,
+      "side_iou": 0.14130350944851525,
+      "threequarter_iou": 0.16489722159475942
+    },
+    {
+      "first": 43,
+      "second": 49,
+      "side_iou": 0.1411588341932785,
+      "threequarter_iou": 0.14618925831202045
+    },
+    {
+      "first": 36,
+      "second": 43,
+      "side_iou": 0.14103525881470366,
+      "threequarter_iou": 0.14336604617050255
+    },
+    {
+      "first": 39,
+      "second": 47,
+      "side_iou": 0.14088798607080674,
+      "threequarter_iou": 0.13750477541887246
+    },
+    {
+      "first": 30,
+      "second": 39,
+      "side_iou": 0.14070731768798367,
+      "threequarter_iou": 0.13713397872594718
+    },
+    {
+      "first": 11,
+      "second": 37,
+      "side_iou": 0.1401006711409396,
+      "threequarter_iou": 0.16617528812650764
+    },
+    {
+      "first": 46,
+      "second": 50,
+      "side_iou": 0.13929222911346223,
+      "threequarter_iou": 0.13992820654424962
+    },
+    {
+      "first": 16,
+      "second": 43,
+      "side_iou": 0.1389430894308943,
+      "threequarter_iou": 0.16779474264127184
+    },
+    {
+      "first": 11,
+      "second": 40,
+      "side_iou": 0.1388689407540395,
+      "threequarter_iou": 0.17068710267351736
+    },
+    {
+      "first": 11,
+      "second": 48,
+      "side_iou": 0.13882176964676102,
+      "threequarter_iou": 0.14178036690684245
+    },
+    {
+      "first": 36,
+      "second": 41,
+      "side_iou": 0.13881728582259287,
+      "threequarter_iou": 0.12899503461780545
+    },
+    {
+      "first": 11,
+      "second": 32,
+      "side_iou": 0.13865509508693247,
+      "threequarter_iou": 0.14840563842890378
+    },
+    {
+      "first": 2,
+      "second": 39,
+      "side_iou": 0.13859070464767617,
+      "threequarter_iou": 0.18732910582349177
+    },
+    {
+      "first": 25,
+      "second": 46,
+      "side_iou": 0.138425043025257,
+      "threequarter_iou": 0.15851618146182897
+    },
+    {
+      "first": 1,
+      "second": 37,
+      "side_iou": 0.1382625415137214,
+      "threequarter_iou": 0.14200123187188532
+    },
+    {
+      "first": 14,
+      "second": 46,
+      "side_iou": 0.1381425687218512,
+      "threequarter_iou": 0.17008527310440194
+    },
+    {
+      "first": 3,
+      "second": 43,
+      "side_iou": 0.13804527885146328,
+      "threequarter_iou": 0.14841126952459735
+    },
+    {
+      "first": 19,
+      "second": 38,
+      "side_iou": 0.13804074797655597,
+      "threequarter_iou": 0.14600225225225225
+    },
+    {
+      "first": 18,
+      "second": 34,
+      "side_iou": 0.13784251514277474,
+      "threequarter_iou": 0.14794206224006884
+    },
+    {
+      "first": 24,
+      "second": 46,
+      "side_iou": 0.13782791898871824,
+      "threequarter_iou": 0.14782872497182978
+    },
+    {
+      "first": 11,
+      "second": 31,
+      "side_iou": 0.13720383662580193,
+      "threequarter_iou": 0.1487176406991411
+    },
+    {
+      "first": 26,
+      "second": 39,
+      "side_iou": 0.13692009032922625,
+      "threequarter_iou": 0.1686234738854
+    },
+    {
+      "first": 23,
+      "second": 41,
+      "side_iou": 0.13684638152167605,
+      "threequarter_iou": 0.15058382237279933
+    },
+    {
+      "first": 19,
+      "second": 44,
+      "side_iou": 0.13637101574760538,
+      "threequarter_iou": 0.1608937937062937
+    },
+    {
+      "first": 16,
+      "second": 30,
+      "side_iou": 0.13626945501855153,
+      "threequarter_iou": 0.14674412196914033
+    },
+    {
+      "first": 11,
+      "second": 43,
+      "side_iou": 0.13580352558617148,
+      "threequarter_iou": 0.17072765072765073
+    },
+    {
+      "first": 12,
+      "second": 40,
+      "side_iou": 0.13527267203402704,
+      "threequarter_iou": 0.14910179640718563
+    },
+    {
+      "first": 25,
+      "second": 40,
+      "side_iou": 0.13503769255981646,
+      "threequarter_iou": 0.1530641742146849
+    },
+    {
+      "first": 18,
+      "second": 38,
+      "side_iou": 0.13468718695929333,
+      "threequarter_iou": 0.15161901325877153
+    },
+    {
+      "first": 27,
+      "second": 44,
+      "side_iou": 0.13412248583036565,
+      "threequarter_iou": 0.16616235392320533
+    },
+    {
+      "first": 46,
+      "second": 49,
+      "side_iou": 0.13402675632135602,
+      "threequarter_iou": 0.13844417077175697
+    },
+    {
+      "first": 41,
+      "second": 50,
+      "side_iou": 0.13395842418956244,
+      "threequarter_iou": 0.12891938250428817
+    },
+    {
+      "first": 1,
+      "second": 44,
+      "side_iou": 0.1336990058279054,
+      "threequarter_iou": 0.1511013215859031
+    },
+    {
+      "first": 36,
+      "second": 46,
+      "side_iou": 0.13284605530856755,
+      "threequarter_iou": 0.13562291922200806
+    },
+    {
+      "first": 11,
+      "second": 34,
+      "side_iou": 0.13263286570813201,
+      "threequarter_iou": 0.1500633786586771
+    },
+    {
+      "first": 1,
+      "second": 38,
+      "side_iou": 0.1323676617794265,
+      "threequarter_iou": 0.13327669215519683
+    },
+    {
+      "first": 36,
+      "second": 40,
+      "side_iou": 0.13166179873307288,
+      "threequarter_iou": 0.12409398088168354
+    },
+    {
+      "first": 12,
+      "second": 37,
+      "side_iou": 0.13149059108300148,
+      "threequarter_iou": 0.1430972572389029
+    },
+    {
+      "first": 13,
+      "second": 38,
+      "side_iou": 0.131426167437947,
+      "threequarter_iou": 0.14428992836072482
+    },
+    {
+      "first": 35,
+      "second": 42,
+      "side_iou": 0.13132720008796686,
+      "threequarter_iou": 0.15279757336549354
+    },
+    {
+      "first": 9,
+      "second": 41,
+      "side_iou": 0.13063851055854056,
+      "threequarter_iou": 0.17140993715166608
+    },
+    {
+      "first": 25,
+      "second": 37,
+      "side_iou": 0.1306269905404763,
+      "threequarter_iou": 0.1475993175725079
+    },
+    {
+      "first": 11,
+      "second": 46,
+      "side_iou": 0.13054510455857907,
+      "threequarter_iou": 0.16512672713401713
+    },
+    {
+      "first": 44,
+      "second": 50,
+      "side_iou": 0.1296927077610519,
+      "threequarter_iou": 0.13943241742991952
+    },
+    {
+      "first": 41,
+      "second": 49,
+      "side_iou": 0.12943763744894754,
+      "threequarter_iou": 0.1297696920141728
+    },
+    {
+      "first": 8,
+      "second": 44,
+      "side_iou": 0.1292919001528273,
+      "threequarter_iou": 0.15257648953301128
+    },
+    {
+      "first": 9,
+      "second": 43,
+      "side_iou": 0.1292097060081902,
+      "threequarter_iou": 0.17413282203242111
+    },
+    {
+      "first": 24,
+      "second": 40,
+      "side_iou": 0.12911863483706998,
+      "threequarter_iou": 0.13597119180875525
+    },
+    {
+      "first": 13,
+      "second": 30,
+      "side_iou": 0.12904137330162244,
+      "threequarter_iou": 0.12735456284460447
+    },
+    {
+      "first": 27,
+      "second": 38,
+      "side_iou": 0.12872607870299113,
+      "threequarter_iou": 0.1444954128440367
+    },
+    {
+      "first": 40,
+      "second": 50,
+      "side_iou": 0.12865518371508686,
+      "threequarter_iou": 0.12561915244909191
+    },
+    {
+      "first": 24,
+      "second": 37,
+      "side_iou": 0.12797893958987622,
+      "threequarter_iou": 0.13092471609593545
+    },
+    {
+      "first": 33,
+      "second": 37,
+      "side_iou": 0.12755144547196534,
+      "threequarter_iou": 0.13090789635773828
+    },
+    {
+      "first": 7,
+      "second": 46,
+      "side_iou": 0.12733329808048227,
+      "threequarter_iou": 0.14246517517940058
+    },
+    {
+      "first": 44,
+      "second": 49,
+      "side_iou": 0.1268930055645559,
+      "threequarter_iou": 0.13853245725687158
+    },
+    {
+      "first": 31,
+      "second": 43,
+      "side_iou": 0.12688556676678028,
+      "threequarter_iou": 0.13072668563573003
+    },
+    {
+      "first": 3,
+      "second": 46,
+      "side_iou": 0.12676696284329564,
+      "threequarter_iou": 0.13980601547957283
+    },
+    {
+      "first": 8,
+      "second": 38,
+      "side_iou": 0.12598589710107078,
+      "threequarter_iou": 0.1318658712199136
+    },
+    {
+      "first": 16,
+      "second": 46,
+      "side_iou": 0.1257934218118869,
+      "threequarter_iou": 0.15660633123355394
+    },
+    {
+      "first": 40,
+      "second": 49,
+      "side_iou": 0.12520126006300314,
+      "threequarter_iou": 0.1266869383989887
+    },
+    {
+      "first": 31,
+      "second": 41,
+      "side_iou": 0.12475726501550097,
+      "threequarter_iou": 0.11813116433969514
+    },
+    {
+      "first": 5,
+      "second": 41,
+      "side_iou": 0.12464046021093,
+      "threequarter_iou": 0.14358776946766388
+    },
+    {
+      "first": 32,
+      "second": 43,
+      "side_iou": 0.12416878619802041,
+      "threequarter_iou": 0.12559412357770416
+    },
+    {
+      "first": 24,
+      "second": 44,
+      "side_iou": 0.12379004771642808,
+      "threequarter_iou": 0.14058976582827407
+    },
+    {
+      "first": 25,
+      "second": 44,
+      "side_iou": 0.12354257998321053,
+      "threequarter_iou": 0.14987808959219773
+    },
+    {
+      "first": 16,
+      "second": 37,
+      "side_iou": 0.12346213827759488,
+      "threequarter_iou": 0.1462119326196996
+    },
+    {
+      "first": 7,
+      "second": 37,
+      "side_iou": 0.12303337144101475,
+      "threequarter_iou": 0.1290670114199526
+    },
+    {
+      "first": 36,
+      "second": 44,
+      "side_iou": 0.12252306761458176,
+      "threequarter_iou": 0.1302792198681072
+    },
+    {
+      "first": 25,
+      "second": 38,
+      "side_iou": 0.12237093690248566,
+      "threequarter_iou": 0.13127167912452978
+    },
+    {
+      "first": 16,
+      "second": 40,
+      "side_iou": 0.1212931250522095,
+      "threequarter_iou": 0.14818108326596605
+    },
+    {
+      "first": 14,
+      "second": 40,
+      "side_iou": 0.12110376991838322,
+      "threequarter_iou": 0.14997689107995688
+    },
+    {
+      "first": 43,
+      "second": 48,
+      "side_iou": 0.1203628363921285,
+      "threequarter_iou": 0.11712361712361713
+    },
+    {
+      "first": 3,
+      "second": 40,
+      "side_iou": 0.11987221743319304,
+      "threequarter_iou": 0.12855036855036855
+    },
+    {
+      "first": 18,
+      "second": 30,
+      "side_iou": 0.1198016024418161,
+      "threequarter_iou": 0.12474040941144253
+    },
+    {
+      "first": 11,
+      "second": 44,
+      "side_iou": 0.11957492409358814,
+      "threequarter_iou": 0.15914529914529915
+    },
+    {
+      "first": 31,
+      "second": 46,
+      "side_iou": 0.11946467897679146,
+      "threequarter_iou": 0.12360091081107084
+    },
+    {
+      "first": 14,
+      "second": 37,
+      "side_iou": 0.11933002083667255,
+      "threequarter_iou": 0.14246424642464248
+    },
+    {
+      "first": 10,
+      "second": 41,
+      "side_iou": 0.11905897313622636,
+      "threequarter_iou": 0.14491876072257542
+    },
+    {
+      "first": 32,
+      "second": 41,
+      "side_iou": 0.11858401626717605,
+      "threequarter_iou": 0.11234628344325087
+    },
+    {
+      "first": 43,
+      "second": 47,
+      "side_iou": 0.1185698757307794,
+      "threequarter_iou": 0.11956341071527508
+    },
+    {
+      "first": 3,
+      "second": 37,
+      "side_iou": 0.11841356843683748,
+      "threequarter_iou": 0.12441478234883953
+    },
+    {
+      "first": 7,
+      "second": 40,
+      "side_iou": 0.11838964621015223,
+      "threequarter_iou": 0.12457203055043456
+    },
+    {
+      "first": 31,
+      "second": 40,
+      "side_iou": 0.11831878920098172,
+      "threequarter_iou": 0.11362980538010196
+    },
+    {
+      "first": 10,
+      "second": 43,
+      "side_iou": 0.11811515056951162,
+      "threequarter_iou": 0.1451972088880091
+    },
+    {
+      "first": 14,
+      "second": 44,
+      "side_iou": 0.11796036657006344,
+      "threequarter_iou": 0.15798383993843787
+    },
+    {
+      "first": 35,
+      "second": 39,
+      "side_iou": 0.11768428890543559,
+      "threequarter_iou": 0.1400320286022867
+    },
+    {
+      "first": 30,
+      "second": 43,
+      "side_iou": 0.1172797197471632,
+      "threequarter_iou": 0.11946324951644101
+    },
+    {
+      "first": 32,
+      "second": 46,
+      "side_iou": 0.11718221511592153,
+      "threequarter_iou": 0.11861176878212161
+    },
+    {
+      "first": 34,
+      "second": 43,
+      "side_iou": 0.1166789035731767,
+      "threequarter_iou": 0.1252582330781383
+    },
+    {
+      "first": 36,
+      "second": 37,
+      "side_iou": 0.11652477956825782,
+      "threequarter_iou": 0.11113836235590904
+    },
+    {
+      "first": 23,
+      "second": 43,
+      "side_iou": 0.11647282487139342,
+      "threequarter_iou": 0.13126089482858802
+    },
+    {
+      "first": 29,
+      "second": 41,
+      "side_iou": 0.11564684935076215,
+      "threequarter_iou": 0.12064036592338478
+    },
+    {
+      "first": 9,
+      "second": 46,
+      "side_iou": 0.11526153846153846,
+      "threequarter_iou": 0.16214477838849256
+    },
+    {
+      "first": 32,
+      "second": 40,
+      "side_iou": 0.11444183749073845,
+      "threequarter_iou": 0.10873954427458898
+    },
+    {
+      "first": 46,
+      "second": 48,
+      "side_iou": 0.11364804790274291,
+      "threequarter_iou": 0.11045063860551048
+    },
+    {
+      "first": 28,
+      "second": 41,
+      "side_iou": 0.1133111788055017,
+      "threequarter_iou": 0.13561613958560523
+    },
+    {
+      "first": 2,
+      "second": 41,
+      "side_iou": 0.11319061658761698,
+      "threequarter_iou": 0.15766323875604013
+    },
+    {
+      "first": 24,
+      "second": 38,
+      "side_iou": 0.11312133659482161,
+      "threequarter_iou": 0.11625659050966608
+    },
+    {
+      "first": 29,
+      "second": 43,
+      "side_iou": 0.11301823150164382,
+      "threequarter_iou": 0.12396515105543757
+    },
+    {
+      "first": 34,
+      "second": 41,
+      "side_iou": 0.11284310403253135,
+      "threequarter_iou": 0.11263836516238901
+    },
+    {
+      "first": 37,
+      "second": 50,
+      "side_iou": 0.11249544626593808,
+      "threequarter_iou": 0.11163062536528345
+    },
+    {
+      "first": 33,
+      "second": 38,
+      "side_iou": 0.1124366115221548,
+      "threequarter_iou": 0.1145589623609572
+    },
+    {
+      "first": 46,
+      "second": 47,
+      "side_iou": 0.11205117622781675,
+      "threequarter_iou": 0.11289740385950299
+    },
+    {
+      "first": 41,
+      "second": 48,
+      "side_iou": 0.11158435281679505,
+      "threequarter_iou": 0.10168633614833364
+    },
+    {
+      "first": 23,
+      "second": 46,
+      "side_iou": 0.11095378341640236,
+      "threequarter_iou": 0.12750412444025452
+    },
+    {
+      "first": 11,
+      "second": 30,
+      "side_iou": 0.11088246554364471,
+      "threequarter_iou": 0.12023961370262391
+    },
+    {
+      "first": 30,
+      "second": 41,
+      "side_iou": 0.1107575603299053,
+      "threequarter_iou": 0.10636552289947396
+    },
+    {
+      "first": 32,
+      "second": 44,
+      "side_iou": 0.11070258913674844,
+      "threequarter_iou": 0.11700463499420626
+    },
+    {
+      "first": 23,
+      "second": 37,
+      "side_iou": 0.11055689220116191,
+      "threequarter_iou": 0.12388032417281092
+    },
+    {
+      "first": 28,
+      "second": 43,
+      "side_iou": 0.11051176283939984,
+      "threequarter_iou": 0.14125048476752705
+    },
+    {
+      "first": 23,
+      "second": 40,
+      "side_iou": 0.11040449180703564,
+      "threequarter_iou": 0.124216558228377
+    },
+    {
+      "first": 16,
+      "second": 44,
+      "side_iou": 0.11033963526852936,
+      "threequarter_iou": 0.1459433509361498
+    },
+    {
+      "first": 31,
+      "second": 44,
+      "side_iou": 0.11014039500968828,
+      "threequarter_iou": 0.11888022087386432
+    },
+    {
+      "first": 7,
+      "second": 44,
+      "side_iou": 0.11002120890774125,
+      "threequarter_iou": 0.12911538866098665
+    },
+    {
+      "first": 34,
+      "second": 46,
+      "side_iou": 0.10974673829623945,
+      "threequarter_iou": 0.11819898860659234
+    },
+    {
+      "first": 30,
+      "second": 46,
+      "side_iou": 0.10966807299344279,
+      "threequarter_iou": 0.11186899837941126
+    },
+    {
+      "first": 37,
+      "second": 49,
+      "side_iou": 0.10889114384688058,
+      "threequarter_iou": 0.11263998907402349
+    },
+    {
+      "first": 5,
+      "second": 43,
+      "side_iou": 0.10851063829787234,
+      "threequarter_iou": 0.13712267180475274
+    },
+    {
+      "first": 41,
+      "second": 47,
+      "side_iou": 0.1083767016553468,
+      "threequarter_iou": 0.103980772949529
+    },
+    {
+      "first": 7,
+      "second": 38,
+      "side_iou": 0.10829970552950158,
+      "threequarter_iou": 0.11319733780639576
+    },
+    {
+      "first": 40,
+      "second": 48,
+      "side_iou": 0.10781108083560399,
+      "threequarter_iou": 0.09921503711219096
+    },
+    {
+      "first": 34,
+      "second": 40,
+      "side_iou": 0.10759552224997687,
+      "threequarter_iou": 0.108155002891845
+    },
+    {
+      "first": 3,
+      "second": 44,
+      "side_iou": 0.10693379087605975,
+      "threequarter_iou": 0.12615249524367042
+    },
+    {
+      "first": 30,
+      "second": 40,
+      "side_iou": 0.10616673883695459,
+      "threequarter_iou": 0.10325666795516042
+    },
+    {
+      "first": 44,
+      "second": 48,
+      "side_iou": 0.10604910917534222,
+      "threequarter_iou": 0.10980002150306419
+    },
+    {
+      "first": 10,
+      "second": 46,
+      "side_iou": 0.10584666875849806,
+      "threequarter_iou": 0.13483928749129268
+    },
+    {
+      "first": 22,
+      "second": 41,
+      "side_iou": 0.1052157823673551,
+      "threequarter_iou": 0.11652581297078816
+    },
+    {
+      "first": 31,
+      "second": 37,
+      "side_iou": 0.10469523646918218,
+      "threequarter_iou": 0.10172590786603362
+    },
+    {
+      "first": 3,
+      "second": 38,
+      "side_iou": 0.10446988139016937,
+      "threequarter_iou": 0.10706979993015017
+    },
+    {
+      "first": 44,
+      "second": 47,
+      "side_iou": 0.10421410616590271,
+      "threequarter_iou": 0.11291492329149233
+    },
+    {
+      "first": 22,
+      "second": 43,
+      "side_iou": 0.1041308512205904,
+      "threequarter_iou": 0.12305529096929288
+    },
+    {
+      "first": 9,
+      "second": 37,
+      "side_iou": 0.10384347495725954,
+      "threequarter_iou": 0.14491196657714114
+    },
+    {
+      "first": 40,
+      "second": 47,
+      "side_iou": 0.10378636203038512,
+      "threequarter_iou": 0.10139269596035108
+    },
+    {
+      "first": 29,
+      "second": 46,
+      "side_iou": 0.10378573268091681,
+      "threequarter_iou": 0.11625675911390197
+    },
+    {
+      "first": 34,
+      "second": 44,
+      "side_iou": 0.10368450286983892,
+      "threequarter_iou": 0.1157512066964013
+    },
+    {
+      "first": 36,
+      "second": 38,
+      "side_iou": 0.10359095050106286,
+      "threequarter_iou": 0.09784818111726362
+    },
+    {
+      "first": 12,
+      "second": 38,
+      "side_iou": 0.10328200342199409,
+      "threequarter_iou": 0.11293524740378742
+    },
+    {
+      "first": 23,
+      "second": 38,
+      "side_iou": 0.10327664869348818,
+      "threequarter_iou": 0.11346118270950237
+    },
+    {
+      "first": 29,
+      "second": 40,
+      "side_iou": 0.10268726470206413,
+      "threequarter_iou": 0.10772464529689964
+    },
+    {
+      "first": 10,
+      "second": 40,
+      "side_iou": 0.10231405829950978,
+      "threequarter_iou": 0.12800721732157178
+    },
+    {
+      "first": 30,
+      "second": 44,
+      "side_iou": 0.10198105520472601,
+      "threequarter_iou": 0.1084077759217566
+    },
+    {
+      "first": 11,
+      "second": 38,
+      "side_iou": 0.10170900692840647,
+      "threequarter_iou": 0.1264674493062967
+    },
+    {
+      "first": 38,
+      "second": 50,
+      "side_iou": 0.10098324836125273,
+      "threequarter_iou": 0.09843900426351258
+    },
+    {
+      "first": 28,
+      "second": 40,
+      "side_iou": 0.10051083805053154,
+      "threequarter_iou": 0.12611631452842517
+    },
+    {
+      "first": 28,
+      "second": 46,
+      "side_iou": 0.10034176349965823,
+      "threequarter_iou": 0.13246438314640802
+    },
+    {
+      "first": 32,
+      "second": 37,
+      "side_iou": 0.10022842326213113,
+      "threequarter_iou": 0.0973323720259553
+    },
+    {
+      "first": 23,
+      "second": 44,
+      "side_iou": 0.10004576135453609,
+      "threequarter_iou": 0.1200874652798298
+    },
+    {
+      "first": 5,
+      "second": 37,
+      "side_iou": 0.09903078677309007,
+      "threequarter_iou": 0.11940876882196634
+    },
+    {
+      "first": 38,
+      "second": 49,
+      "side_iou": 0.0967606667365552,
+      "threequarter_iou": 0.09878860262753797
+    },
+    {
+      "first": 5,
+      "second": 40,
+      "side_iou": 0.09646052119797745,
+      "threequarter_iou": 0.11700628658140039
+    },
+    {
+      "first": 10,
+      "second": 37,
+      "side_iou": 0.09642493434099801,
+      "threequarter_iou": 0.12315270935960591
+    },
+    {
+      "first": 26,
+      "second": 43,
+      "side_iou": 0.09600031933578157,
+      "threequarter_iou": 0.1310021288338721
+    },
+    {
+      "first": 9,
+      "second": 40,
+      "side_iou": 0.09587111002205342,
+      "threequarter_iou": 0.14334949471347624
+    },
+    {
+      "first": 5,
+      "second": 46,
+      "side_iou": 0.09546277500411478,
+      "threequarter_iou": 0.12526230831315577
+    },
+    {
+      "first": 30,
+      "second": 37,
+      "side_iou": 0.09527693523309459,
+      "threequarter_iou": 0.09335909200676165
+    },
+    {
+      "first": 34,
+      "second": 37,
+      "side_iou": 0.09501899144612914,
+      "threequarter_iou": 0.09698446542796223
+    },
+    {
+      "first": 37,
+      "second": 48,
+      "side_iou": 0.09413795191667171,
+      "threequarter_iou": 0.08822116667556172
+    },
+    {
+      "first": 26,
+      "second": 41,
+      "side_iou": 0.09379165488548694,
+      "threequarter_iou": 0.12372159656174142
+    },
+    {
+      "first": 22,
+      "second": 46,
+      "side_iou": 0.0931772145644978,
+      "threequarter_iou": 0.11462468628793064
+    },
+    {
+      "first": 31,
+      "second": 38,
+      "side_iou": 0.09308592284340143,
+      "threequarter_iou": 0.08959055320241303
+    },
+    {
+      "first": 29,
+      "second": 37,
+      "side_iou": 0.09307709106791875,
+      "threequarter_iou": 0.09921440550798835
+    },
+    {
+      "first": 9,
+      "second": 44,
+      "side_iou": 0.09203398177788721,
+      "threequarter_iou": 0.1477531036894562
+    },
+    {
+      "first": 37,
+      "second": 47,
+      "side_iou": 0.0909385494609085,
+      "threequarter_iou": 0.0900210316581802
+    },
+    {
+      "first": 29,
+      "second": 44,
+      "side_iou": 0.09072120559741657,
+      "threequarter_iou": 0.105
+    },
+    {
+      "first": 35,
+      "second": 41,
+      "side_iou": 0.09028444205596714,
+      "threequarter_iou": 0.11021866953614388
+    },
+    {
+      "first": 35,
+      "second": 43,
+      "side_iou": 0.08998295777314902,
+      "threequarter_iou": 0.11482635458621476
+    },
+    {
+      "first": 28,
+      "second": 37,
+      "side_iou": 0.08960423634336678,
+      "threequarter_iou": 0.11524814928380568
+    },
+    {
+      "first": 32,
+      "second": 38,
+      "side_iou": 0.08950208108524742,
+      "threequarter_iou": 0.08632823766945485
+    },
+    {
+      "first": 16,
+      "second": 38,
+      "side_iou": 0.08901694332157908,
+      "threequarter_iou": 0.11271340958063981
+    },
+    {
+      "first": 2,
+      "second": 43,
+      "side_iou": 0.08851131693553334,
+      "threequarter_iou": 0.14100041733738747
+    },
+    {
+      "first": 10,
+      "second": 44,
+      "side_iou": 0.08832625674896472,
+      "threequarter_iou": 0.12511810632055298
+    },
+    {
+      "first": 26,
+      "second": 46,
+      "side_iou": 0.08763693270735524,
+      "threequarter_iou": 0.12354386242966954
+    },
+    {
+      "first": 2,
+      "second": 37,
+      "side_iou": 0.08721687060661286,
+      "threequarter_iou": 0.13086096022975588
+    },
+    {
+      "first": 9,
+      "second": 38,
+      "side_iou": 0.08714693748016503,
+      "threequarter_iou": 0.12895669409574148
+    },
+    {
+      "first": 14,
+      "second": 38,
+      "side_iou": 0.08661417322834646,
+      "threequarter_iou": 0.1099607843137255
+    },
+    {
+      "first": 5,
+      "second": 38,
+      "side_iou": 0.08603812467800102,
+      "threequarter_iou": 0.10042166000887705
+    },
+    {
+      "first": 26,
+      "second": 40,
+      "side_iou": 0.08574083801365712,
+      "threequarter_iou": 0.1156890037780871
+    },
+    {
+      "first": 29,
+      "second": 38,
+      "side_iou": 0.08558756367468821,
+      "threequarter_iou": 0.0877994676131322
+    },
+    {
+      "first": 28,
+      "second": 44,
+      "side_iou": 0.08536585365853659,
+      "threequarter_iou": 0.12781203856510032
+    },
+    {
+      "first": 30,
+      "second": 38,
+      "side_iou": 0.08504145262194192,
+      "threequarter_iou": 0.08383031122485936
+    },
+    {
+      "first": 38,
+      "second": 48,
+      "side_iou": 0.08460723475102164,
+      "threequarter_iou": 0.07829684997330486
+    },
+    {
+      "first": 34,
+      "second": 38,
+      "side_iou": 0.08439495357660631,
+      "threequarter_iou": 0.08529564078350138
+    },
+    {
+      "first": 22,
+      "second": 40,
+      "side_iou": 0.08408021787571181,
+      "threequarter_iou": 0.10523181235110866
+    },
+    {
+      "first": 10,
+      "second": 38,
+      "side_iou": 0.08280494357872112,
+      "threequarter_iou": 0.1034990604844853
+    },
+    {
+      "first": 2,
+      "second": 40,
+      "side_iou": 0.08189899754113864,
+      "threequarter_iou": 0.12726940416717436
+    },
+    {
+      "first": 38,
+      "second": 47,
+      "side_iou": 0.08160320405218364,
+      "threequarter_iou": 0.07946085079294789
+    },
+    {
+      "first": 35,
+      "second": 46,
+      "side_iou": 0.080909471122771,
+      "threequarter_iou": 0.1070528967254408
+    },
+    {
+      "first": 2,
+      "second": 46,
+      "side_iou": 0.0799701974419471,
+      "threequarter_iou": 0.13255841965791376
+    },
+    {
+      "first": 5,
+      "second": 44,
+      "side_iou": 0.0798456024262476,
+      "threequarter_iou": 0.11517564150841895
+    },
+    {
+      "first": 22,
+      "second": 37,
+      "side_iou": 0.07967766305716444,
+      "threequarter_iou": 0.09433353312739176
+    },
+    {
+      "first": 35,
+      "second": 40,
+      "side_iou": 0.07516015863331299,
+      "threequarter_iou": 0.09846165620694933
+    },
+    {
+      "first": 22,
+      "second": 44,
+      "side_iou": 0.07447123937537063,
+      "threequarter_iou": 0.10380622837370242
+    },
+    {
+      "first": 26,
+      "second": 44,
+      "side_iou": 0.0735205495962396,
+      "threequarter_iou": 0.1164698422762939
+    },
+    {
+      "first": 2,
+      "second": 38,
+      "side_iou": 0.07351400890285414,
+      "threequarter_iou": 0.10926157697121401
+    },
+    {
+      "first": 26,
+      "second": 37,
+      "side_iou": 0.07173286809753722,
+      "threequarter_iou": 0.10355832136588479
+    },
+    {
+      "first": 35,
+      "second": 37,
+      "side_iou": 0.07129339976055304,
+      "threequarter_iou": 0.09227327084056629
+    },
+    {
+      "first": 28,
+      "second": 38,
+      "side_iou": 0.06819230414321306,
+      "threequarter_iou": 0.09493864360889122
+    },
+    {
+      "first": 2,
+      "second": 44,
+      "side_iou": 0.0668590065228299,
+      "threequarter_iou": 0.12608090947572112
+    },
+    {
+      "first": 35,
+      "second": 44,
+      "side_iou": 0.06626872481180138,
+      "threequarter_iou": 0.09672018872231945
+    },
+    {
+      "first": 22,
+      "second": 38,
+      "side_iou": 0.06281748227128703,
+      "threequarter_iou": 0.07544910179640718
+    },
+    {
+      "first": 26,
+      "second": 38,
+      "side_iou": 0.060132364286004304,
+      "threequarter_iou": 0.0872962091920118
+    },
+    {
+      "first": 35,
+      "second": 38,
+      "side_iou": 0.059636925453843186,
+      "threequarter_iou": 0.07800980429999614
+    }
+  ]
+}

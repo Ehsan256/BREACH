@@ -1,0 +1,78 @@
+{
+  "screenshots": 8,
+  "records": [
+    {
+      "file": "gfx-d2-fort-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c43e3865b9b40277dc5beef7d0b68a48ab84420f193ddb32fb500bed4ce26bc6",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq001.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5402f8eff0c5dd3119093a98a7382a4897aad4dbf6dd1e1d387f50e92dddcfb2",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq002.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fbb4f86ec1cb21be896d1eb3318458dfa2bf9a21ab285d44ea336432cafc1866",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq003.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "0a875046c28a561dd5230d3fce47ab8b98fb2390b48a2f9a01acbf66019c3cd4",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq004.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "3b5d31dd1180b9df641cd4b1fdf6bc2aa9d37179f005a7a1ff7b0a42d11c7a85",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq005.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5bee7ed1b01ce6901372ea1227344dd195097a610ae1adefd2d9ed9ccbccb0f8",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq006.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "035a946d71477aa0179d74a9d232c89dff25cb52aa995323fe957613338d2c64",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    },
+    {
+      "file": "gfx-d2-fort-ultra-seq007.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "0db97c19228fc9f78ea573df898488dc9b5bddb044f2e94539985422013c0c91",
+      "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC"
+    }
+  ],
+  "errors": []
+}

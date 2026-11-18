@@ -1,0 +1,27 @@
+﻿{
+    "EngineSHA256":  "F30729CEF0FE37EFD0BAB07E55D091DA7F292532450458222A40D890E13D72DF",
+    "Executable":  "D:\\Game\\BREACH\\build_depth\\Breach.exe",
+    "Environment":  "",
+    "ConfigBefore":  "# BREACH settings (edited by the in-game Settings menu; key_* are Windows virtual-key codes)\r\nsensitivity=1.000\r\ninvert_y=0\r\nfov=80.0\r\nviewmodel_fov=62.0\r\nviewmodel_preset=0\r\nviewmodel_x=0.000\r\nviewmodel_y=0.000\r\nviewmodel_z=0.000\r\nraw_input=1\r\nscope_sensitivity=1.00\r\nads_toggle=0\r\ncrouch_toggle=0\r\nsprint_toggle=0\r\ncamera_effects=1.00\r\nhud_scale=1.00\r\nhud_opacity=1.00\r\nrender_scale=1.00\r\nvolume_master=1.000\r\nvolume_sfx=1.000\r\nvolume_music=1.000\r\nvolume_voice=1.000\r\nquality=2\r\nauto_scale=1\r\nshow_fps=0\r\ncrosshair_style=0\r\ncrosshair_color=0\r\ncrosshair_size=1.00\r\ndamage_numbers=1\r\nauto_reload=1\r\nauto_upgrade=0\r\nprimary_weapon=-1\r\ncharacter_skin=0\r\nkey_forward=87\r\nkey_back=83\r\nkey_left=65\r\nkey_right=68\r\nkey_jump=32\r\nkey_crouch=17\r\nkey_sprint=16\r\nkey_reload=82\r\nkey_grenade=71\r\nkey_knife=86\r\nkey_fire=1\r\nkey_aim=2\r\nkey_weapon_menu=88\r\nkey_inspect=73\r\nkey_optic=66\r\nkey_suppressor=78\r\nkey_grip=72\r\nkey_grenade_type=89\r\nkey_signature=74\r\nkey_thermal=84\r\nkey_voice=75\r\nkey_throw_knife=67\r\nkey_rpg=220\r\nkey_squad_ping=4\r\nkey_coop_command=80\r\n",
+    "Results":  [
+                    {
+                        "Suite":  "alltests",
+                        "Arguments":  "--alltests --mute ",
+                        "StartedUtc":  "2026-11-16T06:26:16.6673639Z",
+                        "ElapsedSeconds":  230.04,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  4381,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_depth\\headless-csm-final-full-alltests.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

@@ -1,5 +1,8 @@
 #include "render.h"
 #include "gfx_perf.h"
+#include "material_loader.h"
+#include "depth_mesh.h"
+#include "frame_constants.h"
 #include "game_shaders.h"
 #include <windows.h>
 #include <gdiplus.h>
@@ -11,7 +14,26 @@
 
 // ------------------------------------------------------------------ shaders / mesh
 
+// graphics overhaul (Phase 0): upload / compile accounting for the [gfx] and [load] reports.
+long long gfxTextureBytes = 0;   // cumulative texture bytes uploaded (deletions not subtracted; compare deltas)
+long long gfxMeshBytes = 0;      // cumulative VBO+IBO bytes uploaded
+double gfxShaderCompileMs = 0;   // cumulative Shader::compile wall time
+void logLine(const char* fmt, ...);
+
+static long long texAllocBytes(int w, int h, int channels, bool mip) {
+    // one level plus the standard mip chain (about 1/3 of the base level); GL driver may allocate more
+    long long base = (long long)w * h * (channels == 1 ? 1 : 4);
+    return mip ? base + base / 3 : base;
+}
+
 bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
+    const char* originalFragment=fsSrc;
+    std::string preparedFragment=frameConstantsShaderSource(fsSrc);
+    const bool framed=preparedFragment!=(fsSrc?fsSrc:"");
+    fsSrc=preparedFragment.c_str();
+    LARGE_INTEGER t0, t1, freq;
+    QueryPerformanceCounter(&t0);
+    QueryPerformanceFrequency(&freq);
     GLuint vs = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vs, 1, &vsSrc, nullptr);
     glCompileShader(vs);
@@ -22,6 +44,9 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         glGetShaderInfoLog(vs, 4095, nullptr, log);
         err = std::string("Vertex shader:\n") + log;
         glDeleteShader(vs);
+        QueryPerformanceCounter(&t1);
+        gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+        if(framed){logLine("[frame-ubo] vertex compile fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     GLuint fs = glCreateShader(GL_FRAGMENT_SHADER);
@@ -34,8 +59,12 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         err = std::string("Fragment shader:\n") + log;
         glDeleteShader(fs);
         glDeleteShader(vs);
+        QueryPerformanceCounter(&t1);
+        gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+        if(framed){logLine("[frame-ubo] fragment compile fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
+    cache.clear();uniformLocations.clear();uniformValues.reset();
     prog = glCreateProgram();
     glAttachShader(prog, vs);
     glAttachShader(prog, fs);
@@ -49,17 +78,28 @@ bool Shader::compile(const char* vsSrc, const char* fsSrc, std::string& err) {
         prog = 0;
         glDeleteShader(vs);
         glDeleteShader(fs);
+        QueryPerformanceCounter(&t1);
+        gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+        if(framed){logLine("[frame-ubo] link fallback: %s",err.c_str());frameConstantsDisable();return compile(vsSrc,originalFragment,err);}
         return false;
     }
     glDeleteShader(vs);
     glDeleteShader(fs);
+    QueryPerformanceCounter(&t1);
+    gfxShaderCompileMs += (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+    bool bound=frameConstantsAttach(prog);
+    if(framed&&!bound){logLine("[frame-ubo] program %u has no compatible active frame block",prog);frameConstantsDisable();destroy();return compile(vsSrc,originalFragment,err);}
+    if(!getenv("MW4_NOUNIFORMVALUECACHE")){uniformValues=std::make_shared<UniformState>();uniformValues->program=prog;}
     return true;
 }
 
 void Shader::destroy() {
+    frameConstantsForget(prog);
     if (prog) glDeleteProgram(prog);
     prog = 0;
     cache.clear();
+    uniformLocations.clear();
+    uniformValues.reset();
 }
 
 void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx) {
@@ -69,7 +109,9 @@ void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx
     if (!ebo) glGenBuffers(1, &ebo);
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(v.size() * sizeof(Vertex)), v.data(), GL_STATIC_DRAW);
+    std::vector<Vertex> uploadVertices=v;
+    if(!getenv("MW4_NOTANGENTS"))buildMeshTangents(uploadVertices,idx);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(uploadVertices.size() * sizeof(Vertex)), uploadVertices.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(idx.size() * sizeof(uint32_t)), idx.data(), GL_STATIC_DRAW);
     glEnableVertexAttribArray(0);
@@ -80,8 +122,14 @@ void Mesh::upload(const std::vector<Vertex>& v, const std::vector<uint32_t>& idx
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, uv));
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(4,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)offsetof(Vertex,tangent));
+    glEnableVertexAttribArray(5);
+    glVertexAttribPointer(5,1,GL_FLOAT,GL_FALSE,sizeof(Vertex),(void*)offsetof(Vertex,bakedAO));
     glBindVertexArray(0);
     indexCount = (int)idx.size();
+    depthMeshUploaded(*this,v);
+    gfxMeshBytes += (long long)v.size() * sizeof(Vertex) + (long long)idx.size() * 4;
 }
 
 void Mesh::draw() const {
@@ -92,6 +140,7 @@ void Mesh::draw() const {
 }
 
 void Mesh::destroy() {
+    depthMeshReleased(vao);
     if (ebo) glDeleteBuffers(1, &ebo);
     if (vbo) glDeleteBuffers(1, &vbo);
     if (vao) glDeleteVertexArrays(1, &vao);
@@ -460,8 +509,7 @@ static float maxAnisotropy() {
     static float cached = -1.0f;
     if (cached >= 0.0f) return cached;
     cached = 0.0f;
-    const char* ext = (const char*)glGetString(GL_EXTENSIONS);
-    if (ext && std::strstr(ext, "GL_EXT_texture_filter_anisotropic")) {
+    if (gfxHasExtension("GL_EXT_texture_filter_anisotropic")) {
         float m = 0.0f;
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &m);
         glGetError();
@@ -477,6 +525,7 @@ GLuint createTextureRGBA(int w, int h, const unsigned char* rgba, bool repeat, b
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     if (mip) glGenerateMipmap(GL_TEXTURE_2D);
+    gfxTextureBytes += texAllocBytes(w, h, 4, mip);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mip ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
@@ -497,6 +546,7 @@ GLuint createTextureEx(int w, int h, const unsigned char* data, int channels, bo
     if (channels == 1) glTexImage2D(GL_TEXTURE_2D, 0, 0x8229 /*GL_R8*/, w, h, 0, 0x1903 /*GL_RED*/, GL_UNSIGNED_BYTE, data);
     else glTexImage2D(GL_TEXTURE_2D, 0, srgb ? 0x8C43 /*GL_SRGB8_ALPHA8*/ : GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
     glGenerateMipmap(GL_TEXTURE_2D);
+    gfxTextureBytes += texAllocBytes(w, h, channels, true);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -529,7 +579,8 @@ void MatMaps::destroy() {
     if (albedo.id) glDeleteTextures(1, &albedo.id);
     if (normal.id) glDeleteTextures(1, &normal.id);
     if (rough.id) glDeleteTextures(1, &rough.id);
-    albedo.id = normal.id = rough.id = 0;
+    gfxMaterialResidentBytes-=static_cast<long long>(residentBytes);
+    *this=MatMaps();
 }
 
 Texture texGround(int size) {

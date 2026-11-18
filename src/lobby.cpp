@@ -388,7 +388,7 @@ void Game::lobbyFrame(float dt) {
     for (size_t k = 0; k < rows.size(); k++) if (rows[k].key() == lobbySel) sel = (int)k;
     if (sel < 0) lobbySel.clear();
 
-    float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = H * 0.20f;
+    float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = 208.f * us;
     float rh = 52.0f * us, hdrH = 26.0f * us;
     float listTop = py + hdrH, listBot = H * 0.745f;
     int vis = std::max(1, (int)((listBot - listTop) / rh));
@@ -416,7 +416,7 @@ void Game::lobbyFrame(float dt) {
     }
     if (connecting) return;   // waiting for the handshake: only ESC does anything
 
-    const float teamY=H*.155f, teamW=150.f*us, teamH=30.f*us;
+    const float teamY=156.f*us, teamW=150.f*us, teamH=30.f*us;
     const bool chooseTeam=sel<0||!rows[sel].haveInfo||lobbyUsesTeams(rows[sel].info.mode);
     if(chooseTeam&&((!lobbyAddrFocus&&pressed['T']) || (clicked&&inRect(px+pw-2*teamW-8*us,teamY,2*teamW+8*us,teamH)))) {
         int team=!lobbyAddrFocus&&pressed['T'] ? (net.preferredTeam()==1?0:1) : (mu.mx>=px+pw-teamW?1:0);
@@ -491,12 +491,12 @@ void Game::lobbyDraw() {
     double now = lobbyClock();
     const Vec4 dim(0.62f, 0.68f, 0.66f, 0.9f), white(0.95f, 0.96f, 0.94f, 1), amber(1.0f, 0.82f, 0.42f, 1), red(1.0f, 0.45f, 0.32f, 1), cyan(0.52f, 0.84f, 1.0f, 1);
     hud.rect(0, 0, W, H, Vec4(0.019f, 0.028f, 0.026f, 0.94f));
-    hud.text(fontBig,W*.05f,36*us,.62f*us,white,"JOIN A MATCH");
+    hud.text(fontBig,W*.05f,82*us,.62f*us,white,"JOIN A MATCH");
 
     std::vector<LobbyHost> rows = lobby.list.sorted(now);
-    float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = H * 0.20f;
+    float pw = std::min(W * 0.90f, 1280.0f * us), px = (W - pw) * 0.5f, py = 208.f * us;
     float rh = 52.0f * us, hdrH = 26.0f * us, listTop = py + hdrH, listBot = H * 0.745f;
-    const float teamY=H*.155f, teamW=150.f*us, teamH=30.f*us;
+    const float teamY=156.f*us, teamW=150.f*us, teamH=30.f*us;
     const LobbyHost* selectedHost=nullptr;for(const auto& row:rows)if(row.key()==lobbySel)selectedHost=&row;
     const bool chooseTeam=!selectedHost||!selectedHost->haveInfo||lobbyUsesTeams(selectedHost->info.mode);
     hud.text(fontSmall,px,teamY+7*us,.40f*us,dim,chooseTeam?"YOUR TEAM  /  T TO SWITCH   (TEAM MODES ONLY)":selectedHost->info.mode==LM_JUGGERNAUT?"JUGGERNAUT RELAY / INDIVIDUAL POINTS / ROLES CHANGE DURING THE MATCH":selectedHost->info.mode==LM_HUNT?"HUNT / HUNTER AND ESCAPER ROLES ARE ASSIGNED BY THE MATCH":"THIS MODE DOES NOT USE MANUAL TEAMS");

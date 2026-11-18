@@ -1,0 +1,177 @@
+[mem] start: working set 8 MB, peak working set 8 MB, commit 3 MB, peak commit 3 MB
+[stairtest] ---- begin ----
+[shipment] PvpRules check ok (id 7)
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 46 ms (verts 262236 -> 468573), chunks 132 in 47 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 132.6 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[stairtest] map 0: 9 flights, 493 colliders
+[stairtest] PASS  1 walk m0 f0 (-23.3,0.0,-5.7) d3  (t=1.2s endY 3.003 want 3.000 ground=1 reached=1 from (-23.30,-4.90) end (-23.30,-11.06))
+[stairtest] PASS  2 footprint m0 f0 (-23.3,0.0,-5.7) d3  (free)
+[stairtest] PASS  3 nav m0 f0 (-23.3,0.0,-5.7) d3  (found=1 partial=0 pts=3 endOk=1 last (-23.30,-10.50,y3.00) goal (-23.30,-10.50,y3.00))
+[stairtest] PASS  4 headroom m0 f0 (-23.3,0.0,-5.7) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f0 (-23.3,0.0,-5.7) d3  (start#0 arrive=2.4s endY 3.00 want 3.00, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f1 (23.7,0.0,-13.5) d2  (t=1.2s endY 3.203 want 3.200 ground=1 reached=1 from (23.70,-14.10) end (23.70,-7.76))
+[stairtest] PASS  2 footprint m0 f1 (23.7,0.0,-13.5) d2  (free)
+[stairtest] PASS  3 nav m0 f1 (23.7,0.0,-13.5) d2  (found=1 partial=0 pts=5 endOk=1 last (23.70,-8.28,y3.20) goal (23.70,-8.28,y3.20))
+[stairtest] PASS  4 headroom m0 f1 (23.7,0.0,-13.5) d2  (clear >= 2.1)
+[stairtest] NOTE  zombie route m0 f1 (23.7,0.0,-13.5) d2 took 10.2s (> 10 s target)
+[stairtest] PASS  5 zombie m0 f1 (23.7,0.0,-13.5) d2  (start#0 arrive=10.2s endY 3.20 want 3.20, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f2 (27.2,0.0,-16.0) d1  (t=2.0s endY 5.803 want 5.800 ground=1 reached=1 from (28.00,-16.00) end (17.69,-16.00))
+[stairtest] PASS  2 footprint m0 f2 (27.2,0.0,-16.0) d1  (free)
+[stairtest] PASS  3 nav m0 f2 (27.2,0.0,-16.0) d1  (found=1 partial=0 pts=8 endOk=1 last (18.20,-16.00,y5.80) goal (18.20,-16.00,y5.80))
+[stairtest] PASS  4 headroom m0 f2 (27.2,0.0,-16.0) d1  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f2 (27.2,0.0,-16.0) d1  (start#0 arrive=3.2s endY 5.80 want 5.80, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f3 (-24.6,0.0,14.4) d0  (t=1.4s endY 3.903 want 3.900 ground=1 reached=1 from (-25.40,14.35) end (-18.00,14.35))
+[stairtest] PASS  2 footprint m0 f3 (-24.6,0.0,14.4) d0  (free)
+[stairtest] PASS  3 nav m0 f3 (-24.6,0.0,14.4) d0  (found=1 partial=0 pts=5 endOk=1 last (-18.54,14.35,y3.90) goal (-18.54,14.35,y3.90))
+[stairtest] PASS  4 headroom m0 f3 (-24.6,0.0,14.4) d0  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f3 (-24.6,0.0,14.4) d0  (start#0 arrive=2.4s endY 3.90 want 3.90, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f4 (-2.0,0.0,-20.8) d3  (t=1.7s endY 5.253 want 5.250 ground=1 reached=1 from (-2.00,-20.00) end (-2.00,-28.72))
+[stairtest] PASS  2 footprint m0 f4 (-2.0,0.0,-20.8) d3  (free)
+[stairtest] PASS  3 nav m0 f4 (-2.0,0.0,-20.8) d3  (found=1 partial=0 pts=9 endOk=1 last (-2.00,-28.20,y5.25) goal (-2.00,-28.20,y5.25))
+[stairtest] PASS  4 headroom m0 f4 (-2.0,0.0,-20.8) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f4 (-2.0,0.0,-20.8) d3  (start#0 arrive=2.8s endY 5.25 want 5.25, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f5 (-26.0,0.0,5.8) d1  (t=1.1s endY 2.603 want 2.600 ground=1 reached=1 from (-25.20,5.80) end (-30.92,5.80))
+[stairtest] PASS  2 footprint m0 f5 (-26.0,0.0,5.8) d1  (free)
+[stairtest] PASS  3 nav m0 f5 (-26.0,0.0,5.8) d1  (found=1 partial=0 pts=3 endOk=1 last (-30.38,5.80,y2.60) goal (-30.38,5.80,y2.60))
+[stairtest] PASS  4 headroom m0 f5 (-26.0,0.0,5.8) d1  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f5 (-26.0,0.0,5.8) d1  (start#0 arrive=2.3s endY 2.60 want 2.60, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f6 (-31.0,2.6,7.1) d2  (t=1.1s endY 5.203 want 5.200 ground=1 reached=1 from (-31.00,6.30) end (-31.00,12.02))
+[stairtest] PASS  2 footprint m0 f6 (-31.0,2.6,7.1) d2  (free)
+[stairtest] PASS  3 nav m0 f6 (-31.0,2.6,7.1) d2  (found=1 partial=0 pts=3 endOk=1 last (-31.00,11.48,y5.20) goal (-31.00,11.48,y5.20))
+[stairtest] PASS  4 headroom m0 f6 (-31.0,2.6,7.1) d2  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f6 (-31.0,2.6,7.1) d2  (start#0 arrive=3.5s endY 5.20 want 5.20, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f7 (26.0,0.0,6.2) d0  (t=1.1s endY 2.603 want 2.600 ground=1 reached=1 from (25.20,6.20) end (30.92,6.20))
+[stairtest] PASS  2 footprint m0 f7 (26.0,0.0,6.2) d0  (free)
+[stairtest] PASS  3 nav m0 f7 (26.0,0.0,6.2) d0  (found=1 partial=0 pts=3 endOk=1 last (30.38,6.20,y2.60) goal (30.38,6.20,y2.60))
+[stairtest] PASS  4 headroom m0 f7 (26.0,0.0,6.2) d0  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f7 (26.0,0.0,6.2) d0  (start#0 arrive=2.3s endY 2.60 want 2.60, 0.8 m from goal)
+[stairtest] PASS  1 walk m0 f8 (31.0,2.6,4.8) d3  (t=1.1s endY 5.203 want 5.200 ground=1 reached=1 from (31.00,5.65) end (31.00,-0.07))
+[stairtest] PASS  2 footprint m0 f8 (31.0,2.6,4.8) d3  (free)
+[stairtest] PASS  3 nav m0 f8 (31.0,2.6,4.8) d3  (found=1 partial=0 pts=3 endOk=1 last (31.00,0.47,y5.20) goal (31.00,0.47,y5.20))
+[stairtest] PASS  4 headroom m0 f8 (31.0,2.6,4.8) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m0 f8 (31.0,2.6,4.8) d3  (start#0 arrive=3.5s endY 5.20 want 5.20, 0.8 m from goal)
+chunks: spatial triangles=163778 extent=177.0x173.0
+bake: ao 46 ms (verts 224868 -> 488886), chunks 104 in 49 ms
+[level dock] triangles=163778
+[level dock] colliders=326 free=14117 reachable=12876 (91%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=8
+NavGrid: 1332 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 8260 ground-blocked, 17354 nodes (4131 above 1m, 2202 reachable from spawn), 326 colliders
+[load] map=1 (DOCKYARD) buildLevel 128.8 ms | colliders 326, ramps 5, lamps 8 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 27.0 | bounds -35..35 x -35..35
+[stairtest] map 1: 4 flights, 326 colliders
+[stairtest] PASS  1 walk m1 f0 (-11.5,0.0,-6.6) d3  (t=1.2s endY 2.803 want 2.800 ground=1 reached=1 from (-11.50,-6.00) end (-11.50,-11.98))
+[stairtest] PASS  2 footprint m1 f0 (-11.5,0.0,-6.6) d3  (free)
+[stairtest] PASS  3 nav m1 f0 (-11.5,0.0,-6.6) d3  (found=1 partial=0 pts=3 endOk=1 last (-11.50,-11.40,y2.80) goal (-11.50,-11.40,y2.80))
+[stairtest] PASS  4 headroom m1 f0 (-11.5,0.0,-6.6) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m1 f0 (-11.5,0.0,-6.6) d3  (start#0 arrive=7.0s endY 2.80 want 2.80, 0.8 m from goal)
+[stairtest] PASS  1 walk m1 f1 (-1.0,0.0,21.8) d1  (t=1.1s endY 2.603 want 2.600 ground=1 reached=1 from (-0.20,21.80) end (-5.92,21.80))
+[stairtest] PASS  2 footprint m1 f1 (-1.0,0.0,21.8) d1  (free)
+[stairtest] PASS  3 nav m1 f1 (-1.0,0.0,21.8) d1  (found=1 partial=0 pts=3 endOk=1 last (-5.38,21.80,y2.60) goal (-5.38,21.80,y2.60))
+[stairtest] PASS  4 headroom m1 f1 (-1.0,0.0,21.8) d1  (clear >= 2.1)
+[stairtest] PASS  5 zombie m1 f1 (-1.0,0.0,21.8) d1  (start#0 arrive=2.3s endY 2.60 want 2.60, 0.8 m from goal)
+[stairtest] PASS  1 walk m1 f2 (-6.0,2.6,20.9) d3  (t=1.1s endY 5.203 want 5.200 ground=1 reached=1 from (-6.00,21.65) end (-6.00,15.93))
+[stairtest] PASS  2 footprint m1 f2 (-6.0,2.6,20.9) d3  (free)
+[stairtest] PASS  3 nav m1 f2 (-6.0,2.6,20.9) d3  (found=1 partial=0 pts=3 endOk=1 last (-6.00,16.47,y5.20) goal (-6.00,16.47,y5.20))
+[stairtest] PASS  4 headroom m1 f2 (-6.0,2.6,20.9) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m1 f2 (-6.0,2.6,20.9) d3  (start#0 arrive=3.4s endY 5.20 want 5.20, 0.8 m from goal)
+[stairtest] PASS  1 walk m1 f3 (29.8,2.4,-0.7) d2  (t=1.2s endY 5.403 want 5.400 ground=1 reached=1 from (29.75,-1.50) end (29.75,4.44))
+[stairtest] PASS  2 footprint m1 f3 (29.8,2.4,-0.7) d2  (free)
+[stairtest] PASS  3 nav m1 f3 (29.8,2.4,-0.7) d2  (found=1 partial=0 pts=5 endOk=1 last (29.75,4.10,y5.40) goal (29.75,4.10,y5.40))
+[stairtest] PASS  4 headroom m1 f3 (29.8,2.4,-0.7) d2  (clear >= 2.1)
+[stairtest] PASS  5 zombie m1 f3 (29.8,2.4,-0.7) d2  (start#0 arrive=2.4s endY 5.40 want 5.40, 0.8 m from goal)
+chunks: material triangles=74392 extent=106.0x95.6
+bake: ao 20 ms (verts 162146 -> 221832), chunks 8 in 0 ms
+[level desert] triangles=74392
+[level desert] colliders=317 free=14293 reachable=14293 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=4
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7014 ground-blocked, 18655 nodes (3872 above 1m, 1705 reachable from spawn), 317 colliders
+[load] map=2 (DESERT OUTPOST) buildLevel 82.5 ms | colliders 317, ramps 1, lamps 4 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[stairtest] map 2: 3 flights, 317 colliders
+[stairtest] PASS  1 walk m2 f0 (-13.9,0.0,-7.5) d3  (t=1.2s endY 3.203 want 3.200 ground=1 reached=1 from (-13.90,-7.10) end (-13.90,-13.26))
+[stairtest] PASS  2 footprint m2 f0 (-13.9,0.0,-7.5) d3  (free)
+[stairtest] PASS  3 nav m2 f0 (-13.9,0.0,-7.5) d3  (found=1 partial=0 pts=5 endOk=1 last (-13.90,-12.72,y3.20) goal (-13.90,-12.72,y3.20))
+[stairtest] PASS  4 headroom m2 f0 (-13.9,0.0,-7.5) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m2 f0 (-13.9,0.0,-7.5) d3  (start#0 arrive=3.4s endY 3.20 want 3.20, 0.8 m from goal)
+[stairtest] PASS  1 walk m2 f1 (-29.0,0.0,-20.1) d2  (t=1.9s endY 6.103 want 6.100 ground=1 reached=1 from (-29.00,-20.90) end (-29.00,-10.94))
+[stairtest] PASS  2 footprint m2 f1 (-29.0,0.0,-20.1) d2  (free)
+[stairtest] PASS  3 nav m2 f1 (-29.0,0.0,-20.1) d2  (found=1 partial=0 pts=9 endOk=1 last (-29.00,-11.50,y6.10) goal (-29.00,-11.50,y6.10))
+[stairtest] PASS  4 headroom m2 f1 (-29.0,0.0,-20.1) d2  (clear >= 2.1)
+[stairtest] PASS  5 zombie m2 f1 (-29.0,0.0,-20.1) d2  (start#0 arrive=3.1s endY 6.10 want 6.10, 0.8 m from goal)
+[stairtest] PASS  1 walk m2 f2 (24.5,0.0,14.0) d1  (t=1.6s endY 4.803 want 4.800 ground=1 reached=1 from (25.30,14.00) end (16.93,14.00))
+[stairtest] PASS  2 footprint m2 f2 (24.5,0.0,14.0) d1  (free)
+[stairtest] PASS  3 nav m2 f2 (24.5,0.0,14.0) d1  (found=1 partial=0 pts=7 endOk=1 last (17.50,14.00,y4.80) goal (17.50,14.00,y4.80))
+[stairtest] PASS  4 headroom m2 f2 (24.5,0.0,14.0) d1  (clear >= 2.1)
+[stairtest] PASS  5 zombie m2 f2 (24.5,0.0,14.0) d1  (start#0 arrive=3.0s endY 4.80 want 4.80, 0.8 m from goal)
+chunks: spatial triangles=183964 extent=190.0x190.0
+bake: ao 47 ms (verts 264064 -> 544188), chunks 183 in 62 ms
+[level night] triangles=183964
+[level night] colliders=416 free=12759 reachable=12759 (100%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=31
+NavGrid: 1 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 7202 ground-blocked, 20099 nodes (5869 above 1m, 3443 reachable from spawn), 416 colliders
+[load] map=3 (NIGHT DEPOT) buildLevel 151.1 ms | colliders 416, ramps 2, lamps 31 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 28.0 | bounds -35..35 x -35..35
+[stairtest] map 3: 6 flights, 416 colliders
+[stairtest] PASS  1 walk m3 f0 (1.0,0.0,-8.0) d0  (t=1.4s endY 3.703 want 3.700 ground=1 reached=1 from (0.20,-8.00) end (7.60,-8.00))
+[stairtest] PASS  2 footprint m3 f0 (1.0,0.0,-8.0) d0  (free)
+[stairtest] PASS  3 nav m3 f0 (1.0,0.0,-8.0) d0  (found=1 partial=0 pts=5 endOk=1 last (7.06,-8.00,y3.70) goal (7.06,-8.00,y3.70))
+[stairtest] PASS  4 headroom m3 f0 (1.0,0.0,-8.0) d0  (clear >= 2.1)
+[stairtest] PASS  5 zombie m3 f0 (1.0,0.0,-8.0) d0  (start#0 arrive=2.6s endY 3.70 want 3.70, 0.8 m from goal)
+[stairtest] PASS  1 walk m3 f1 (30.0,0.0,4.0) d1  (t=1.4s endY 3.703 want 3.700 ground=1 reached=1 from (30.80,4.00) end (23.40,4.00))
+[stairtest] PASS  2 footprint m3 f1 (30.0,0.0,4.0) d1  (free)
+[stairtest] PASS  3 nav m3 f1 (30.0,0.0,4.0) d1  (found=1 partial=0 pts=5 endOk=1 last (23.94,4.00,y3.70) goal (23.94,4.00,y3.70))
+[stairtest] PASS  4 headroom m3 f1 (30.0,0.0,4.0) d1  (clear >= 2.1)
+[stairtest] PASS  5 zombie m3 f1 (30.0,0.0,4.0) d1  (start#0 arrive=2.2s endY 3.70 want 3.70, 0.8 m from goal)
+[stairtest] PASS  1 walk m3 f2 (-8.2,0.0,-10.6) d3  (t=2.0s endY 5.903 want 5.900 ground=1 reached=1 from (-8.20,-9.80) end (-8.20,-20.11))
+[stairtest] PASS  2 footprint m3 f2 (-8.2,0.0,-10.6) d3  (free)
+[stairtest] PASS  3 nav m3 f2 (-8.2,0.0,-10.6) d3  (found=1 partial=0 pts=7 endOk=1 last (-8.20,-19.60,y5.90) goal (-8.20,-19.60,y5.90))
+[stairtest] PASS  4 headroom m3 f2 (-8.2,0.0,-10.6) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m3 f2 (-8.2,0.0,-10.6) d3  (start#0 arrive=3.3s endY 5.90 want 5.90, 0.8 m from goal)
+[stairtest] PASS  1 walk m3 f3 (-12.0,0.0,-13.0) d3  (t=1.2s endY 3.003 want 3.000 ground=1 reached=1 from (-12.00,-12.20) end (-12.00,-18.36))
+[stairtest] PASS  2 footprint m3 f3 (-12.0,0.0,-13.0) d3  (free)
+[stairtest] PASS  3 nav m3 f3 (-12.0,0.0,-13.0) d3  (found=1 partial=0 pts=3 endOk=1 last (-12.00,-17.80,y3.00) goal (-12.00,-17.80,y3.00))
+[stairtest] PASS  4 headroom m3 f3 (-12.0,0.0,-13.0) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m3 f3 (-12.0,0.0,-13.0) d3  (start#0 arrive=4.6s endY 3.00 want 3.00, 0.8 m from goal)
+[stairtest] PASS  1 walk m3 f4 (27.0,0.0,-19.4) d3  (t=1.3s endY 3.203 want 3.200 ground=1 reached=1 from (27.00,-18.60) end (27.00,-25.20))
+[stairtest] PASS  2 footprint m3 f4 (27.0,0.0,-19.4) d3  (free)
+[stairtest] PASS  3 nav m3 f4 (27.0,0.0,-19.4) d3  (found=1 partial=0 pts=5 endOk=1 last (27.00,-24.62,y3.20) goal (27.00,-24.62,y3.20))
+[stairtest] PASS  4 headroom m3 f4 (27.0,0.0,-19.4) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m3 f4 (27.0,0.0,-19.4) d3  (start#0 arrive=2.4s endY 3.20 want 3.20, 0.8 m from goal)
+[stairtest] PASS  1 walk m3 f5 (22.4,3.2,-29.0) d0  (t=1.3s endY 6.403 want 6.400 ground=1 reached=1 from (21.60,-29.00) end (28.14,-29.00))
+[stairtest] PASS  2 footprint m3 f5 (22.4,3.2,-29.0) d0  (free)
+[stairtest] PASS  3 nav m3 f5 (22.4,3.2,-29.0) d0  (found=1 partial=0 pts=5 endOk=1 last (27.62,-29.00,y6.40) goal (27.62,-29.00,y6.40))
+[stairtest] PASS  4 headroom m3 f5 (22.4,3.2,-29.0) d0  (clear >= 2.1)
+[stairtest] PASS  5 zombie m3 f5 (22.4,3.2,-29.0) d0  (start#0 arrive=8.3s endY 6.40 want 6.40, 0.8 m from goal)
+chunks: material triangles=146952 extent=80.0x80.0
+bake: ao 47 ms (verts 200600 -> 408240), chunks 5 in 0 ms
+[level tower] enemy spawn 10 (22.0,-16.0) blocked/unreachable
+[level tower] triangles=146952
+[level tower] colliders=562 free=11523 reachable=10856 (94%) playerSpawn ok enemySpawns ok=11 bad=1 lamps=99
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 9042 ground-blocked, 44800 nodes (32024 above 1m, 13260 reachable from spawn), 562 colliders
+[load] map=4 (BREACH TOWER) buildLevel 88.1 ms | colliders 562, ramps 0, lamps 99 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 3.2 | bounds -35..35 x -35..35
+[stairtest] map 4: 4 flights, 562 colliders
+[stairtest] PASS  1 walk m4 f0 (-30.7,0.0,-25.0) d3  (t=1.5s endY 4.003 want 4.000 ground=1 reached=1 from (-30.70,-24.20) end (-30.70,-32.04))
+[stairtest] PASS  2 footprint m4 f0 (-30.7,0.0,-25.0) d3  (free)
+[stairtest] PASS  3 nav m4 f0 (-30.7,0.0,-25.0) d3  (found=1 partial=0 pts=5 endOk=1 last (-30.70,-31.48,y4.00) goal (-30.70,-31.48,y4.00))
+[stairtest] PASS  4 headroom m4 f0 (-30.7,0.0,-25.0) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m4 f0 (-30.7,0.0,-25.0) d3  (start#0 arrive=2.7s endY 4.00 want 4.00, 0.8 m from goal)
+[stairtest] PASS  1 walk m4 f1 (-30.7,0.0,25.0) d2  (t=1.5s endY 4.003 want 4.000 ground=1 reached=1 from (-30.70,24.20) end (-30.70,32.04))
+[stairtest] PASS  2 footprint m4 f1 (-30.7,0.0,25.0) d2  (free)
+[stairtest] PASS  3 nav m4 f1 (-30.7,0.0,25.0) d2  (found=1 partial=0 pts=5 endOk=1 last (-30.70,31.48,y4.00) goal (-30.70,31.48,y4.00))
+[stairtest] PASS  4 headroom m4 f1 (-30.7,0.0,25.0) d2  (clear >= 2.1)
+[stairtest] PASS  5 zombie m4 f1 (-30.7,0.0,25.0) d2  (start#0 arrive=2.7s endY 4.00 want 4.00, 0.8 m from goal)
+[stairtest] PASS  1 walk m4 f2 (30.7,0.0,-25.0) d3  (t=1.5s endY 4.003 want 4.000 ground=1 reached=1 from (30.70,-24.20) end (30.70,-32.04))
+[stairtest] PASS  2 footprint m4 f2 (30.7,0.0,-25.0) d3  (free)
+[stairtest] PASS  3 nav m4 f2 (30.7,0.0,-25.0) d3  (found=1 partial=0 pts=5 endOk=1 last (30.70,-31.48,y4.00) goal (30.70,-31.48,y4.00))
+[stairtest] PASS  4 headroom m4 f2 (30.7,0.0,-25.0) d3  (clear >= 2.1)
+[stairtest] PASS  5 zombie m4 f2 (30.7,0.0,-25.0) d3  (start#0 arrive=2.7s endY 4.00 want 4.00, 0.8 m from goal)
+[stairtest] PASS  1 walk m4 f3 (30.7,0.0,25.0) d2  (t=1.5s endY 4.003 want 4.000 ground=1 reached=1 from (30.70,24.20) end (30.70,32.04))
+[stairtest] PASS  2 footprint m4 f3 (30.7,0.0,25.0) d2  (free)
+[stairtest] PASS  3 nav m4 f3 (30.7,0.0,25.0) d2  (found=1 partial=0 pts=5 endOk=1 last (30.70,31.48,y4.00) goal (30.70,31.48,y4.00))
+[stairtest] PASS  4 headroom m4 f3 (30.7,0.0,25.0) d2  (clear >= 2.1)
+[stairtest] PASS  5 zombie m4 f3 (30.7,0.0,25.0) d2  (start#0 arrive=2.7s endY 4.00 want 4.00, 0.8 m from goal)
+[stairtest] 26 flights, 130 passed, 0 failed
+[mem] exit: working set 25 MB, peak working set 105 MB, commit 19 MB, peak commit 141 MB

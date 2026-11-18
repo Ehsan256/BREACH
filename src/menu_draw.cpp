@@ -161,8 +161,9 @@ std::string Game::menuHelp(int id) const {
         case RID_SFX:return "Gunfire, footsteps, impacts and interface sounds.";
         case RID_MUSIC:return "Background music and environmental ambience.";
         case RID_VOICE:return "Character and enemy voices.";
-        case RID_PRESET:return "Low, Medium, High and Ultra bundle graphics quality and resolution settings. Individual changes may show as Custom.";
-        case RID_QUALITY:return "Shadow quality, bloom and anti-aliasing. Higher quality uses more GPU time.";
+        case RID_DISPLAYMODE:return "Switch between a resizable window and fullscreen. F11 or Alt+Enter also switches modes.";
+        case RID_PRESET:return "Very Low uses simpler textures and effects for older PCs. Low, Medium, High and Ultra increase visual detail. Individual changes may show as Custom.";
+        case RID_QUALITY:return "Very Low reduces texture detail and effects for older PCs. Higher quality improves shadows, materials and post effects.";
         case RID_AUTOSCALE:return "Automatically lower internal rendering resolution when the frame rate drops. Menu text stays at native resolution.";
         case RID_RSCALE:return "Internal scene resolution. Lower values improve performance; higher values give a sharper image.";
         case RID_FOV:return "How much of the world you see without aiming. Higher values show more peripheral space. Aimed zoom remains independent.";
@@ -215,13 +216,13 @@ void Game::menuDrawPage(bool pauseCtx) {
     if(mu.confirm==RID_QUITDESK)title="QUIT TO DESKTOP?";
     float heading=(home?.92f:.62f)*s;
     heading=std::min(heading,(l.pw+28*s)/std::max(1.f,fontBig.measure(title,1)));
-    hud.text(fontBig,l.px,36*s,heading,INK,title);
-    const char* subtitle=home?"TACTICAL SHOOTER  /  SOLO + LAN":settingsView?"Changes save automatically.":
+    hud.text(fontBig,l.px,82*s,heading,INK,title);
+    const char* subtitle=home?"CHOOSE YOUR NEXT OPERATION":settingsView?(mu.tab==0?"Mouse and aiming first. Scroll down for key bindings.":"Changes save automatically."):
         mu.confirm?"Your current match will end.":pauseCtx?(net.active()?"The LAN match is still running.":"Take a moment. Resume when you're ready."):
         mu.page==PG_MODES?"Pick an experience. Fine-tune it on the next screen.":
         mu.page==PG_NETWORK?"Create a lobby or find your friends.":mu.page==PG_MAPS?"Browse battlefields. Select one to return to setup.":
         "Choose your rules and equipment, then deploy.";
-    hud.text(fontSmall,l.px,(home?118:98)*s,.48f*s,DIM,shortened(fontSmall,subtitle,.48f*s,l.pw));
+    hud.text(fontSmall,l.px,(home?154:140)*s,.48f*s,DIM,shortened(fontSmall,subtitle,.48f*s,l.pw));
 
     if(settingsView) {
         const float tw=l.pw/MENU_TAB_COUNT;
@@ -238,14 +239,14 @@ void Game::menuDrawPage(bool pauseCtx) {
     for(int i=0;i<n;i++) {
         const auto& r=rows[i]; const auto box=l.row(i,n);
         if(box.h<=0)continue;
+        const bool hovered=box.contains(mu.mx,mu.my);
         const bool focused=mu.row==i, selected=focused && r.enabled, primary=r.id==RID_DEPLOY || r.id==RID_RESUME;
         Vec4 text=r.enabled?INK:Vec4(.48f,.53f,.50f,1);
-        if(selected)text=dark;
-        hud.rect(box.x,box.y,box.w,box.h,selected?ACCENT:primary?Vec4(.40f,.31f,.15f,1):PANEL);
+        if(primary)text=dark;
+        hud.rect(box.x,box.y,box.w,box.h,primary?ACCENT:selected?Vec4(.13f,.15f,.15f,1):hovered?Vec4(.075f,.095f,.095f,1):PANEL);
         if(!selected && !primary && r.id!=RID_BACK)hud.rect(box.x,box.y+box.h-s,box.w,s,LINE);
         if(selected) {
-            hud.rect(box.x,box.y,box.w,s,INK);
-            hud.rect(box.x,box.y+box.h-s,box.w,s,INK);
+            hud.rect(box.x,box.y,3*s,box.h,ACCENT);
         }
         if(focused && !r.enabled)hud.rect(box.x,box.y,3*s,box.h,DIM);
         const float ty=box.y+(box.h-30*.54f*s)*.5f-2*s;
@@ -255,7 +256,7 @@ void Game::menuDrawPage(bool pauseCtx) {
         if(r.id==RID_DEPLOY) {
             const char* action=netChoice==2?(net.status()==NET_READY?"WAITING FOR HOST":"CONNECT"):"START MATCH";
             hud.text(fontSmall,box.x+16*s,box.y+11*s,.68f*s,text,action);
-            hud.text(fontSmall,box.x+box.w-60*s,box.y+16*s,.45f*s,selected?dark:DIM,"F5"); continue;
+            hud.text(fontSmall,box.x+box.w-60*s,box.y+16*s,.45f*s,primary?dark:DIM,"F5"); continue;
         }
         if(style==3) {
             const int artMap=menuArtworkMap(r.id,mapIndex);
@@ -269,17 +270,17 @@ void Game::menuDrawPage(bool pauseCtx) {
         }
         if(style==0) {
             hud.text(fontSmall,box.x+16*s,box.y+(r.value.empty()?14:4)*s,.67f*s,text,shortened(fontSmall,r.label,.67f*s,box.w-48*s));
-            if(!r.value.empty())hud.text(fontSmall,box.x+16*s,box.y+31*s,.43f*s,selected?dark:DIM,shortened(fontSmall,r.value,.43f*s,box.w-48*s));
+            if(!r.value.empty())hud.text(fontSmall,box.x+16*s,box.y+31*s,.43f*s,primary?dark:DIM,shortened(fontSmall,r.value,.43f*s,box.w-48*s));
             if(selected)hud.text(fontSmall,box.x+box.w-25*s,box.y+14*s,.60f*s,text,">");
             continue;
         }
         const float labelW=(r.kind==KIND_BUTTON && r.value.empty())?box.w-32*s:l.pw*.43f;
         hud.text(fontSmall,box.x+12*s,ty,.52f*s,text,shortened(fontSmall,r.label,.52f*s,labelW));
-        const Vec4 valueColor=selected?dark:r.enabled?INK:DIM;
+        const Vec4 valueColor=r.enabled?INK:DIM;
         if(r.kind==KIND_SLIDER) {
             const float y=box.y+box.h*.5f, tw=l.trackX1-l.trackX0;
-            hud.rect(l.trackX0,y-2*s,tw,4*s,selected?Vec4(.45f,.32f,.15f,1):LINE);
-            hud.rect(l.trackX0,y-2*s,tw*clampf(r.frac,0,1),4*s,selected?dark:ACCENT);
+            hud.rect(l.trackX0,y-2*s,tw,4*s,LINE);
+            hud.rect(l.trackX0,y-2*s,tw*clampf(r.frac,0,1),4*s,ACCENT);
             hud.rect(l.trackX0+tw*clampf(r.frac,0,1)-4*s,y-8*s,8*s,16*s,valueColor);
             hud.text(fontSmall,l.trackX1+16*s,ty,.51f*s,valueColor,r.value);
         } else {
@@ -379,12 +380,12 @@ void Game::menuDrawPage(bool pauseCtx) {
         hud.text(fontSmall,l.px+10*s,H-72*s,.46f*s,ACCENT,shortened(fontSmall,menuNotice,.46f*s,W-2*l.px-20*s));
     }
     hud.rect(l.px,H-42*s,W-2*l.px,s,LINE);
-    std::string footer=padAvailable()?"D-PAD  Navigate    A  Select":"ARROWS  Navigate    ENTER  Select";
+    std::string footer=padAvailable()?"D-PAD  Navigate    A  Select":"CLICK  Select    ARROWS  Navigate    ENTER  Confirm";
     if(!home)footer+=pauseCtx && !settingsView && !mu.confirm?(padAvailable()?"    B  Resume":"    ESC  Resume"):
         (padAvailable()?"    B  Back":"    ESC  Back");
     if(settingsView)footer+=padAvailable()?"    LB / RB  Section":"    Q / E  Section    WHEEL  Scroll";
     else if(setup)footer+="    LEFT / RIGHT  Adjust    F5  Deploy";
     else if(mu.page==PG_MAPS)footer+="    WHEEL / PAGE UP / DOWN  Browse";
-    if(settingsView && mu.tab==2)footer+="    F11  Fullscreen";
+    if(settingsView && mu.tab==2)footer+="    F11 / ALT+ENTER  Fullscreen";
     hud.text(fontSmall,l.px,H-28*s,.43f*s,DIM,shortened(fontSmall,footer,.43f*s,W-2*l.px));
 }

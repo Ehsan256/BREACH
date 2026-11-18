@@ -77,6 +77,39 @@ int runLanOverhaulTests(Game& host) {
     for(int i=0;i<60;i++){a.player.pos.x=i*.06f;pump(12);auto p=b.net.findById(a.net.myId());if(p){if(std::fabs(p->rx-prior)>.001f)seen++;if(std::fabs(p->rx-p->x)>.005f)between++;prior=p->rx;}}
     check("actual client-to-host-to-client motion advances between incoming poses",seen>35 && between>30);
     pump(350);auto p=b.net.findById(a.net.myId());check("remote stop converges without modifying local position",p && std::fabs(p->rx-a.player.pos.x)<.025f && std::fabs(a.player.pos.x-3.54f)<.01f);
+    for(int weapon:{W_ARSENAL_SP_01,W_ARSENAL_SP_03}) {
+        recover();a.curWeapon=weapon;pump(180);host.throwRate[a.net.myId()]=0;host.launcherFireRate[{a.net.myId(),weapon}]=0;
+        Grenade request;request.impact=true;request.sourceWeapon=weapon;request.pos={0,1.4f,-.6f};request.origin=request.pos;
+        request.vel={0,0,-110};request.fuse=3.8f;request.radius=9.9f;request.dmg=9999;request.selfDmg=999;
+        a.throwSubmit(request);a.grenadesList.push_back(request);pump(180);
+        const auto profile=weaponLauncherProfile(weapon);const Grenade* accepted=nullptr;
+        for(const auto& round:host.grenadesList)if(round.requestId==request.requestId&&round.throwOwner==a.net.myId())accepted=&round;
+        check("specialty launcher: host authenticates the weapon and derives bounded blast and velocity rules",accepted&&accepted->sourceWeapon==weapon&&std::fabs(accepted->radius-profile.radius)<.01f&&std::fabs(accepted->selfDmg-profile.selfDamage)<.01f&&accepted->dmg>0&&accepted->dmg!=9999&&length(accepted->vel)<profile.speed+12.1f&&std::fabs(accepted->armDist-profile.armDistance)<.01f);
+        bool mirrored=false;for(const auto& round:b.grenadesList)mirrored|=round.throwOwner==a.net.myId()&&round.requestId==request.requestId&&round.sourceWeapon==weapon;
+        check("specialty launcher: authenticated snapshots retain the firing identity on other clients",mirrored);
+    }
+    recover();a.curWeapon=W_ARSENAL_SP_03;pump(180);host.throwRate[a.net.myId()]=0;
+    a.weapons[W_ARSENAL_SP_01].mag=0;a.weapons[6].mag=0;
+    Grenade mismatch;mismatch.impact=true;mismatch.sourceWeapon=W_ARSENAL_SP_01;mismatch.pos={0,1.4f,-.6f};mismatch.vel={0,0,-50};mismatch.fuse=3.8f;
+    a.throwSubmit(mismatch);a.grenadesList.push_back(mismatch);pump(220);
+    bool wronglyAccepted=false;for(const auto& round:host.grenadesList)wronglyAccepted|=round.requestId==mismatch.requestId&&round.throwOwner==a.net.myId();
+    check("specialty launcher: weapon mismatch is rejected and refunds the original launcher after switching",!wronglyAccepted&&a.weapons[W_ARSENAL_SP_01].mag==1&&a.weapons[6].mag==0);
+    recover();a.curWeapon=W_ARSENAL_SP_01;a.weapons[W_ARSENAL_SP_01].armoryConfigured=false;a.weapons[W_ARSENAL_SP_01].mag=1;
+    a.weapons[W_ARSENAL_SP_01].switchTimer=0;a.weapons[W_ARSENAL_SP_01].cooldown=0;pump(180);host.throwRate[a.net.myId()]=0;host.launcherFireRate[{a.net.myId(),W_ARSENAL_SP_01}]=0;
+    const int beforePose=a.presentationShots;const int beforeAccuracy=a.hfx.stats.shotsFired;
+    a.updateViewmodel(1.f/60);a.tryFire();pump(200);
+    const auto* observer=b.net.findById(a.net.myId());
+    check("specialty launcher: real firing publishes its pose to UDP observers without entering hitscan accuracy",a.presentationShots==beforePose+1&&a.hfx.stats.shotsFired==beforeAccuracy&&observer&&observer->presentation.shot==a.presentationShots);
+    host.throwRate[a.net.myId()]=0;
+    Grenade early;early.impact=true;early.sourceWeapon=W_ARSENAL_SP_01;early.pos={0,1.4f,-.6f};early.vel={0,0,-60};early.fuse=3.8f;
+    a.throwSubmit(early);pump(140);bool acceptedEarly=false;
+    for(const auto& round:host.grenadesList)acceptedEarly|=round.requestId==early.requestId&&round.throwOwner==a.net.myId();
+    check("specialty launcher: host enforces the weapon cadence independently of generic request throttling",!acceptedEarly&&host.launcherFireRate[{a.net.myId(),W_ARSENAL_SP_01}]>.5f);
+    a.curWeapon=0;pump(240);Grenade hand;hand.pos={0,1.4f,-.6f};hand.fuse=1.5f;
+    a.throwSubmit(hand);a.grenadesList.push_back(hand);pump(180);bool acceptedHand=false;
+    for(const auto& round:host.grenadesList)acceptedHand|=round.requestId==hand.requestId&&round.throwOwner==a.net.myId()&&!round.impact;
+    check("specialty launcher: its cooldown does not delay a subsequent hand grenade",acceptedHand&&host.launcherFireRate[{a.net.myId(),W_ARSENAL_SP_01}]>0);
+    a.curWeapon=0;recover();
     for(int mode:{MODE_SURVIVAL,MODE_ZOMBIE,MODE_DEATHMATCH,MODE_EXTRACTION}) {
         for(auto g:games)g->gameMode=(GameMode)mode;recover();
         int h=host.throwDetonations,ca=a.throwDetonations,cb=b.throwDetonations;

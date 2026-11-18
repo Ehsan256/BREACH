@@ -203,7 +203,7 @@ void Game::progKillcamOnKill(int killer, int victim) {
 void Game::progDeadUpdate(float dt) {
     if(huntOn()){huntSpectate(dt);return;}
     prt.camOn = false;
-    if (!net.active()) return;                                   // solo keeps the plain death screen
+    // The deployment editor shares the same spectator background in solo and LAN.
     prt.deadT += dt;
     const int me = pvpLocalId();
     const bool pvp = pvpm.active && gameMode != MODE_ZOMBIE;

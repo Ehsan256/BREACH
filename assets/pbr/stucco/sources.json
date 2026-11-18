@@ -1,0 +1,55 @@
+{
+  "folder": "stucco",
+  "provider": "Poly Haven",
+  "asset": "beige_wall_001",
+  "url": "https://polyhaven.com/a/beige_wall_001",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Dimitrios Savva": "Photography",
+    "Rico Cilliers": "Processing"
+  },
+  "physical_size_m": [
+    3.0,
+    3.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_diff_1k.jpg",
+      "md5": "a99610d7d72ec6fb20ae991ad69b3eb7",
+      "sha256": "72104704d0b9bd3713c5f6238971252b63eccf6e61263059c674caa8f3d0fa6d"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_nor_gl_1k.jpg",
+      "md5": "2f5fc5b63c425b359089468f4d719ef5",
+      "sha256": "cec747be50f91da0693986080b6f59ef868d53cb2ab7d577982165ece63ed75e"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/beige_wall_001/beige_wall_001_arm_1k.png",
+      "md5": "81564c3f091f2c0f12bf39d599312c5f",
+      "sha256": "74479795603994083634f7a06d3079c25aa891380aac50a6538076aaf4481ea9"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_disp_1k.jpg",
+      "md5": "a9a146ae996d50c889aee3c252a7fa8b",
+      "sha256": "c74c538357976119482da48f92fde76667612ee53b840766545ab1795de3d200"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "53ed73c02a3211353b706b873089fbd13ab4112041a5658ec3e322b9f53af76c",
+    "color.dds": "971112e3a99160f618e65bbfc97cc19c728a33361271ad262ff5da6a498e9e21",
+    "color.jpg": "376895e7b636b9d84f9aa4ab220ffa115ee1919fc803e02d130e89fd797468f6",
+    "height.jpg": "5ab5e3f8dd7ef764d5aabe8121276ee2106d79f483837d2fe995315a7877fd7a",
+    "normal.dds": "ad978f975d72121aa161bf680f859634dcc8b48856280e59d651a8b7a5bcb62b",
+    "normal.jpg": "631d7c4c6f288d93d44404c9cdf08b44fcc117a3e59c1719a1825667131ba244",
+    "orm.dds": "8c05bf90cd4ccc86991b0a616d8489f9272fcdd213a22ad39e869c19f89e5118",
+    "orm.png": "61a76f5b56528a9eb2e217cc0c8f2c60c5908eb274e09bb02b33fc79e120a0b5",
+    "rough.jpg": "c15722e1a83a82c9bd3e8c356f96fe5ad1e15615b4fa31757bef999f0bfc1952"
+  }
+}

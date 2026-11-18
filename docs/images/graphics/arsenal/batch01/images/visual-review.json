@@ -1,0 +1,12 @@
+[
+  {
+    "name": "w27-idle",
+    "file": "weapon-capacity42-images-w27-idle.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w30-reload",
+    "file": "weapon-capacity42-images-w30-reload.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  }
+]

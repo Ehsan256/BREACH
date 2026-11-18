@@ -1,0 +1,31 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[rpg] PASS config line parses
+[rpg] PASS unknown key rejected
+[rpg] PASS absurd values clamp
+[rpg] PASS NaN replaced by default
+[rpg] PASS falloff 1 at centre, 0 at radius
+[rpg] PASS damage falls with distance
+[rpg] PASS self damage scaled
+[rpg] PASS close blast launches up and away
+[rpg] PASS push scales with distance
+[rpg] PASS outside radius no push
+[rpg] PASS launch speed capped
+[rpg] PASS rocket accelerates to cruise speed
+[rpg] PASS launch reduces control
+[rpg] PASS recovery ramps control back
+[rpg] PASS control fully regained after recovery
+[rpg] PASS launch lifts the player off the ground
+[rpg] PASS player arcs through the air
+[rpg] PASS wall stops the player (no pass-through, no sticking)
+[rpg] PASS player lands and launch ends
+[shipment] PvpRules check ok (id 7)
+[rpg] PASS rocket detonates on the wall, short of it
+[rpg] PASS blast ran once and hurt the nearby player
+[rpg] PASS blast launched the nearby player
+[rpg] PASS surface and embedded rockets detonate immediately on host and mirrors
+[rpg] PASS clipped viewmodel muzzle launches before close wall and detonates
+[rpg] PASS RPG has long shoulder tube and distinct exposed HEAT warhead
+[rpg] PASS friendly zombie teammate neither intercepts rockets nor receives blast launch
+[rpg] 26 passed, 0 failed
+[rpg-net] PASS RK ignored outside a LAN session
+[mem] exit: working set 13 MB, peak working set 13 MB, commit 5 MB, peak commit 6 MB

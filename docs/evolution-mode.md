@@ -2,7 +2,9 @@
 
 Choose **Deathmatch**, then **PvP Mode: Evolution**. It supports offline practice bots and human LAN matches. Everyone competes individually, regardless of their preferred blue or red team.
 
-One kill with the assigned weapon advances to the next stage. Every round starts with the **M4A1** and ends with the **Katana**. The eighteen middle weapons are shuffled together for each new round: MP7, AK-47, SPAS-12, Spectre .300, Bastion 7.62, Thunder-12, M134, M320, M24, Sandstorm .50, Deagle, G22, Kestrel .45, Trident 5.56, Atlas 7.62, Frontier .45-70, Coach 12 and Marshal .357. Every weapon appears exactly once, every participant receives the same order, and a rematch produces a different order. The HUD previews the next weapon.
+Before deploying, the host opens **Match Settings → Match → Guns per Rotation** and selects **20, 30 or 40** (default 20), then applies the setting. Each match contains **two gun rotations followed by one final Katana stage**: 41, 61 or 81 stages in total. The setting is locked during a live match and retained for a rematch.
+
+One kill with the assigned weapon advances to the next stage. Each rotation draws without replacement from **all 76 non-Katana weapons**, including the 50 arsenal additions, WWII guns and RPG. The second rotation shuffles afresh; a gun may appear in both rotations, but the rotation boundary never repeats the same gun immediately. Every participant receives the host's same seeded order, and a rematch reshuffles it. The HUD shows rotation, position, current gun and next gun. Katana appears only after both gun rotations.
 
 ## Six Evolution firearms
 
@@ -19,7 +21,7 @@ These weapons appear only in Evolution matches. They share their actual 3D geome
 
 In Evolution, armed M320 explosions deal **3x** their previous player damage. Shotgun pellets deal **5x within six metres**, with the bonus fading smoothly to normal damage at twelve metres. Pellet spread, ordinary range falloff, walls, blast radius and armor still apply. The host applies these bonuses once after hit validation. Other modes keep their existing damage values.
 
-The **final katana kill wins**. Death keeps the current stage, with the usual two-second respawn delay. A new match resets everyone to the M4A1. There is no timer-based substitute for the final kill.
+The **final katana kill wins**. Death keeps the current stage, with the usual two-second respawn delay. A new match resets everyone to the first gun in the host's newly shuffled rotation. There is no timer-based substitute for the final kill.
 
 ## Momentum, bounties and comebacks
 
@@ -41,7 +43,9 @@ Starting a new match resets the match roster, local counters, network scoreboard
 
 ## Compatibility and checks
 
-Use matching protocol **37** builds on every LAN participant. The host sends the shared round seed and bounded reward/comeback state in Evolution snapshots; older builds are refused at the handshake. Once a round is established, a conflicting seed or backward player progression cannot replace its loadout. Existing weapon IDs, profiles and version-one PvE checkpoints remain compatible; the six appended IDs do not enter PvE saves or ordinary loadouts. The optional original [Pool Day map](pool-day-map.md) must be installed on each participating PC before selecting it.
+Use matching protocol **46** builds on every LAN participant. The host sends the shared round seed, selected rotation size and bounded reward/comeback state in Evolution snapshots; older builds are refused at the handshake. Once a round is established, a conflicting seed/count or backward player progression cannot replace its loadout. Existing weapon IDs and player profiles remain compatible. The optional original [Pool Day map](pool-day-map.md) must be installed on each participating PC before selecting it.
+
+The rotation update is compiled and delivered without running game tests or native captures, as requested. Earlier Evolution validation reports describe the previous ladder and do not establish validation of this new selection policy.
 
 - `Breach.exe --evolution-test --mute`: shared shuffle, stage snapshots, healing, combos, bounty pulses, measured comeback reload timing, duplicate credit, respawn, counter reset, and gameplay input/loadout checks.
 - `Breach.exe --evolution-nettest --mute`: two local game instances complete the real firearm, launcher, and katana ladder through UDP, with a third late-joining observer; then test rematches, bounty healing, comeback respawns and disconnects.

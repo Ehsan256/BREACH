@@ -1,0 +1,14 @@
+[
+  {
+    "pose": "w37-idle",
+    "equal": true,
+    "legacy_sha256": "75a2ab4aa1ba9f8f428ec484732bd52075f5be588777a9655a8dcafec02e2166",
+    "failure_sha256": "75a2ab4aa1ba9f8f428ec484732bd52075f5be588777a9655a8dcafec02e2166"
+  },
+  {
+    "pose": "w40-reload",
+    "equal": true,
+    "legacy_sha256": "d6781d52fe5022db4247188f9b1dc8bebe39cdb7629e1414a171e4ac10984937",
+    "failure_sha256": "d6781d52fe5022db4247188f9b1dc8bebe39cdb7629e1414a171e4ac10984937"
+  }
+]

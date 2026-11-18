@@ -1,0 +1,5 @@
+rock_boulder_dry by Dimitrios Savva, Rico Cilliers / Poly Haven
+https://polyhaven.com/a/rock_boulder_dry
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Source licence: https://polyhaven.com/license (verified 2026-11-15).
+Powered by Poly Haven. Converted by tools/prepare-pbr.py; see sources.json.

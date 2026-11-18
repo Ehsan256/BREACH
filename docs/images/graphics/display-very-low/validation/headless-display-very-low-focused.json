@@ -1,0 +1,66 @@
+﻿{
+    "EngineSHA256":  "823682F7338E2BBEA7989247DCE4E9CCB6D069710416AFB8EA61C288A6D4F9F8",
+    "Executable":  "D:\\Game\\BREACH\\build_graphics_options\\Breach.exe",
+    "Environment":  "",
+    "Priority":  "AboveNormal",
+    "ConfigBefore":  null,
+    "Results":  [
+                    {
+                        "Suite":  "settingstest",
+                        "Arguments":  "--settingstest --mute ",
+                        "StartedUtc":  "2026-11-17T09:19:52.6174813Z",
+                        "ElapsedSeconds":  10.06,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  78,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_graphics_options\\headless-display-very-low-focused-settingstest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "menu-test",
+                        "Arguments":  "--menu-test --mute ",
+                        "StartedUtc":  "2026-11-17T09:20:02.7344645Z",
+                        "ElapsedSeconds":  1.87,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  47,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_graphics_options\\headless-display-very-low-focused-menu-test.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    },
+                    {
+                        "Suite":  "graphicstest",
+                        "Arguments":  "--graphicstest --mute ",
+                        "StartedUtc":  "2026-11-17T09:20:04.6175122Z",
+                        "ElapsedSeconds":  0.83,
+                        "ExitCode":  0,
+                        "TimedOut":  false,
+                        "Success":  true,
+                        "Failure":  null,
+                        "Pass":  94,
+                        "Fail":  0,
+                        "FailureLines":  [
+
+                                         ],
+                        "Log":  "D:\\Game\\BREACH\\build_graphics_options\\headless-display-very-low-focused-graphicstest.log",
+                        "CpuPerfLines":  [
+
+                                         ]
+                    }
+                ]
+}

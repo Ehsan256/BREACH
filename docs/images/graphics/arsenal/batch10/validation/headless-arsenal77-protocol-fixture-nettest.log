@@ -1,0 +1,216 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[nettest] ---- begin ----
+[nettest] PASS  named recovery impulse and kick controls pass reliable codec while nested envelopes stay forbidden  ()
+[nettest] PASS  R / K wrappers round-trip, nesting and bad input rejected  ()
+[nettest] PASS  U (pickup) and EV (event) packets round-trip, bad input rejected  ()
+[nettest] PASS  clean link: every message exactly once, in order, no resends needed  (delivered 200 resends 0 pending 0)
+[nettest] PASS  30% loss: all 200 delivered once, in order, queue drains  (delivered 200/200 resends 112 pending 0)
+[nettest] PASS  10% loss + 200 ms jitter (heavy reorder): in order, exactly once  (delivered 200/200 pending 0)
+[nettest] PASS  50% duplicated datagrams: nothing delivered twice  (delivered 200/200 pending 0)
+[nettest] PASS  45% loss both ways still delivers everything, in order  (delivered 100/100 dropped 0 pending 0)
+[nettest] PASS  queue is bounded; receiver skips the gap the overflow left  (pending 48 dropped 20 delivered 48)
+[nettest] PASS  a dead peer: message is given up after 30 tries, queue empties  (sent 30 times, dropped 1)
+[nettest] PASS  out-of-order + duplicate: A then B once each, cumulative ack = 2  ()
+[nettest] PASS  selective ack bit marks the buffered message (cum 1, bit 0 = seq 3)  ()
+[nettest] PASS  onAck removes cumulative and selective entries  ()
+[nettest] PASS  host-authoritative claim: only the first claimer is granted  ()
+[nettest] PASS  loss % from ping probes and the overlay text line  (PING 42 MS  JIT 0  LOSS 25%  TX 1234 B/S 40 P/S  RX 0 B/S  REL 0 (RESENT 0, LOST 0))
+[nettest] PASS  8-player host load is modelled and the 100-zombie case is flagged (needs a bot cap above ~60)  (8 players: 20 bots 231 KB/s, 100 bots 696 KB/s (5.7 Mbit/s))
+[nettest] PASS  7 peers x reliable stream under 20% loss all converge  ()
+[nettest] PASS  matching arsenal roster passes; missing, different and duplicate roster tags fail  ()
+[nettest] PASS  current protocol passes while older, future and unversioned peers are refused  ()
+[nettest] PASS  100-bot snapshot is batched into a few datagrams <= 1000 bytes, every line parses  (100 bots -> 6 datagrams (was 100), largest 994 bytes, 100 parsed)
+[nettest] PASS  netPackLines: empty input gives nothing, a lone oversized line is still sent  ()
+[nettest] PASS  snapshot ticks: older datagram refused, same / newer accepted, wrap-around safe  ()
+[nettest] PASS  tombstone: reordered 'alive' snapshot cannot resurrect a bot announced dead  ()
+[nettest] PASS  clean link: kills, silent despawns, wave change, late joiner, restart - client always converges, no ghosts  (worst ghost 2.94s, datagrams/snapshot 3, largest 974 B)
+[nettest] PASS  35% loss + 250 ms reorder + 30% dup: both clients (one late joiner) match the host, ghosts gone within the timeout  (worst ghost 3.18s, stale datagrams dropped 200, ghosts pruned 130)
+[nettest] PASS  60% loss without any kill notice: the timeout alone still removes every ghost (even the stale ones)  (worst ghost 3.11s)
+[nettest] PASS  reliable kill notice never makes the worst ghost life longer (loss run: BD on vs off)  ()
+[nettest] PASS  M (match state) packet round-trips, bad input rejected  ()
+[shipment] PvpRules check ok (id 7)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25977)
+net: hosting on udp 25977 (coop=1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25977)
+net: searching for host on udp 25977 (127.0.0.1)
+net: discovery ping from 127.0.0.1:58470
+net: discovery ping from 127.0.0.1:58470
+net: host found, handshaking
+net: player 2 (ONE) joined team 1 from port 58470
+net: player 2 (ONE) joined team 1 from port 58470
+net: joined as id 2 team 1
+[nettest] PASS  loopback: client joins through 25% loss / 25% dup  (CONNECTED)
+[nettest] PASS  loopback: client mirrors all 40 zombies  (client has 40/40)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25977)
+net: searching for host on udp 25977 (127.0.0.1)
+net: discovery ping from 127.0.0.1:58728
+net: host found, handshaking
+net: player 3 (TWO) joined team 1 from port 58728
+net: player 3 (TWO) joined team 1 from port 58728
+net: joined as id 3 team 1
+[nettest] PASS  loopback: killed + silently despawned zombies are gone on the client, late joiner sees exactly the live 20  (after 4.2s: c1 alive 20 (ghosts 0), late joiner c2 alive 20 (ghosts 0), c1 pruned 20)
+[nettest] PASS  loopback: joiners show the host's wave 5 / score / zombies left / clock, then follow wave 6  (late joiner sees wave 5 (23 left, score 4200), after the next wave c1=6 c2=6)
+[nettest] PASS  loopback: revive VR state reaches every client (reliable, 25% loss), VH hold reports reach the host  (wire 1, c1 1, c2 1, host holds 1 (17 lines))
+[nettest] PASS  loopback: client hits arrive exactly once (no lost kill, no double damage)  (host got 20 hits for 20 sent)
+[nettest] PASS  loopback: forged BYE / P / HB from an unknown address change nothing  ()
+[nettest] PASS  loopback: multipart PX remains a knife event and does not remove its owner  ()
+net: player 3 (TWO) left
+[nettest] PASS  loopback: a leaving client is removed from the host and from the other clients' roster  (c1 players 3 -> 2, host players 2)
+net: map 28 refused: MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS
+[nettest] PASS  hosting an unavailable map fails before opening a game session  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 62865)
+net: searching for host on udp 62865 (127.0.0.1)
+net: host found, handshaking
+net: map 28 refused: MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS
+[nettest] PASS  WELCOME refuses unavailable map files without entering gameplay  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: hosting on udp 25997 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: searching for host on udp 25997 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62867
+net: host found, handshaking
+net: player 2 (MAP_CLIENT) joined team 1 from port 62867
+net: joined as id 2 team 1
+net: map 28 refused: MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS
+net: player 2 (MAP_CLIENT) left
+[nettest] PASS  LCFG refuses an unavailable map before queuing a launch  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: hosting on udp 25997 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: searching for host on udp 25997 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62868
+net: host found, handshaking
+net: player 2 (MAP_CLIENT) joined team 1 from port 62868
+net: joined as id 2 team 1
+net: map 28 refused: MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS
+net: player 2 (MAP_CLIENT) left
+[nettest] PASS  NM refuses an unavailable map before queuing a launch  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: hosting on udp 25997 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: searching for host on udp 25997 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62869
+net: host found, handshaking
+net: player 2 (MAP_CLIENT) joined team 1 from port 62869
+net: joined as id 2 team 1
+net: map 28 refused: MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS
+net: player 2 (MAP_CLIENT) left
+[nettest] PASS  PN refuses an unavailable map before queuing a launch  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: hosting on udp 25997 (coop=0)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25997)
+net: searching for host on udp 25997 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62870
+net: host found, handshaking
+net: player 2 (MAP_CLIENT) joined team 1 from port 62870
+net: joined as id 2 team 1
+net: map 28 refused: MAP NOT SUPPORTED - UPDATE BREACH ON BOTH PCS
+net: player 2 (MAP_CLIENT) left
+[nettest] PASS  PV refuses an unavailable map before queuing a launch  ()
+[nettest] ---- 43 pass, 0 fail ----
+[netxtest] ---- begin ----
+[netxtest] PASS  sha256 known vectors; password proof depends on nonce and password, never contains it  ()
+[netxtest] PASS  prediction without host interference: reconciliation error stays below 1 mm  (max reconcile error 0.0000 m over 495 corrections, 120 ms RTT + 40 ms jitter)
+[netxtest] PASS  prediction with unpredictable host pushes: bounded corrections, no visible pop larger than one legal step plus the smoothed share  (largest correction 0.72 m, largest visible per-frame step 0.154 m (legal 0.100), final gap 0.600 m)
+[netxtest] PASS  prediction hides latency: predicted view is ahead of the last host state, unpredicted view is not  (unpredicted view differs from the last host state by 0.00 m on average; predicted view leads it by 0.91 m)
+[netxtest] PASS  a teleport (respawn) snaps instead of smoothing  ()
+[netxtest] PASS  position history interpolates, is clamped, capped at 1 s; rewind amount never exceeds 250 ms  ()
+[netxtest] PASS  lag comp: a shot aimed where the target was shown (200 ms RTT) is valid; shots 10 m off line or backwards are refused  (seen x 1.00 accepted=1 far-off rejected=1 behind rejected=1)
+[netxtest] PASS  lag comp: fast target at 40 m, 240 ms behind, still validated via the rewound position  (target seen at x=5.6, now at x=10; lateral gap to its current spot ~9.9 m; accepted=1)
+[netxtest] PASS  ray / capsule test (hit, miss left, miss behind)  ()
+[netxtest] PASS  ready-up: countdown starts only when everyone is ready, cancels on un-ready, fires after 5 s  ()
+[netxtest] PASS  map vote: majority wins, invalid votes ignored, no votes -> rotation continues, ties resolved  ()
+[netxtest] PASS  team balance: sizes differ by at most one, auto-assign picks the smaller team  (7 players all on team 0 -> 4 / 3)
+[netxtest] PASS  lobby state line round-trips, junk rejected  (LSTA -1 0 0 4 1 1 0 0)
+[netxtest] PASS  ban list: add (no duplicates), save, load, remove; bad IPs rejected  ()
+[netxtest] PASS  ADPCM round trip: 4:1 compression, speech-band tone mix reconstructs above 20 dB SNR  (163 bytes per 40 ms frame (32600 bit/s), SNR 23.8 dB)
+[netxtest] PASS  voice wire line round-trips (base64, seq wrap, src id); malformed lines and bad ADPCM index rejected  ()
+[netxtest] PASS  voice rate limit: burst capped at 8, then 25 frames / s  (8)
+[netxtest] PASS  jitter buffer: reorder, duplicates and 15% loss are absorbed (gaps concealed, nothing played twice)  (played 56 frames (concealed 8, late 1, dups 4, overflow 0), 44 silent ticks)
+[netxtest] PASS  voice mixer: speakers are summed, a muted player is silent, sum clips instead of wrapping  ()
+[netxtest] PASS  rendezvous table: register, list, punch introduction, unknown host, 30 s expiry, per-IP rate limit, wire format  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: hosting on udp 25961 (coop=1)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62871
+net: host found, handshaking
+net: wrong password from 127.0.0.1
+[netxtest] PASS  password: wrong password refused, no player slot used  (WRONG PASSWORD)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62872
+net: host found, handshaking
+[netxtest] PASS  password: no password -> client is told one is required (menu prompts)  (PASSWORD REQUIRED)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62873
+net: host found, handshaking
+net: player 2 (ONE) joined team 1 from port 62873
+net: joined as id 2 team 1
+[netxtest] PASS  password: correct password joins  (CONNECTED)
+[netxtest] PASS  password: wire proof is a nonce bound hash  ()
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62874
+net: host found, handshaking
+net: player 3 (ONE2) joined team 1 from port 62874
+net: joined as id 3 team 1
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62875
+net: host found, handshaking
+[netxtest] PASS  rename collision: 'ONE' and 'one' get distinct names  (names 'ONE' and 'ONE2')
+[netxtest] PASS  max players: third client refused when the host limit is 3  (HOST REFUSED - SERVER FULL)
+[netxtest] PASS  team auto-assign keeps the teams within one player of each other  (teams 1 / 2)
+[netxtest] PASS  ready-up + vote over UDP: host counts ready flags and votes, clients receive the state, countdown fires  ()
+[netxtest] PASS  voice relay: all-channel reaches everybody else, team channel only the team, the sender hears nothing back  ()
+[netxtest] PASS  voice relay: a 60 frame burst is rate limited by the host  (burst of 60 -> host kept 8, dropped 52; teams c1=1 c2=1 host=0)
+[netxtest] PASS  host lag comp over UDP: an on-line hit is accepted, a hit while looking away is refused  (checked 2 rejected 1 (expected: first accepted, second refused))
+[netxtest] PASS  host keeps a position history per player (rewindPos)  ()
+net: player 2 (ONE) was kicked
+net: KICKED: AFK
+net: KICKED: AFK
+net: KICKED: AFK
+net: KICKED: AFK
+[netxtest] PASS  kick: client is told, removed from the roster, others notified  (KICKED: AFK)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62876
+net: host found, handshaking
+net: player 4 (ONE) joined team 0 from port 62876
+net: joined as id 4 team 0
+net: player 4 (ONE) was banned
+net: BANNED: CHEATING
+net: BANNED: CHEATING
+net: BANNED: CHEATING
+net: BANNED: CHEATING
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62877
+net: host found, handshaking
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25961)
+net: searching for host on udp 25961 (127.0.0.1)
+net: discovery ping from 127.0.0.1:62878
+net: host found, handshaking
+net: player 5 (ONE) joined team 1 from port 62878
+net: joined as id 5 team 1
+[netxtest] PASS  kick allows an immediate rejoin; ban refuses the address; removing the ban lets it back in  (CONNECTED)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25962)
+net: hosting on udp 25962 (coop=1)
+[netxtest] PASS  rendezvous: host registers from its game socket and shows up in the client's list query  (1 entries, first 'RDVHOST'S GAME' 127.0.0.1:25962)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 0)
+net: searching for host on udp 0 (LAN broadcast)
+net: joining 127.0.0.1:25962 through rendezvous 127.0.0.1:25963
+net: rendezvous introduced host 127.0.0.1
+net: discovery ping from 127.0.0.1:62880
+net: host found, handshaking
+net: player 2 (RDVCLIENT) joined team 1 from port 62880
+net: joined as id 2 team 1
+[netxtest] PASS  rendezvous: client joins through RVCON / RVPUNCH introduction and the normal handshake  (CONNECTED)
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 0)
+net: searching for host on udp 0 (LAN broadcast)
+net: joining 127.0.0.1:9 through rendezvous 127.0.0.1:25963
+[netxtest] PASS  rendezvous: asking for an unregistered host fails fast with a clear message  (HOST NOT REGISTERED AT THE RENDEZVOUS SERVER)
+[netxtest] ---- 37 pass, 0 fail ----
+[mem] exit: working set 15 MB, peak working set 15 MB, commit 6 MB, peak commit 6 MB

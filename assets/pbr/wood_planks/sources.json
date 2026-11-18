@@ -1,0 +1,47 @@
+{
+  "folder": "wood_planks",
+  "provider": "ambientCG",
+  "asset": "Planks023A",
+  "url": "https://ambientcg.com/a/Planks023A",
+  "license": "CC0-1.0",
+  "license_url": "https://docs.ambientcg.com/license/",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "ambientCG": "Original scanned textures"
+  },
+  "physical_size_m": null,
+  "scale_note": "Physical scan dimensions unavailable in the existing import; explicit authored 2m repeat, not a claimed source dimension.",
+  "source_files": {
+    "ao.jpg": {
+      "path": "assets/pbr/wood/ao.jpg",
+      "sha256": "4918ca72e9db47a87295747a577f8fd504b765d8638906aa5c2d50e7a984efd8"
+    },
+    "color.jpg": {
+      "path": "assets/pbr/wood/color.jpg",
+      "sha256": "ae4fb0672c7425adbb87e83423585a29a71702298ef901157cc303c1c672c590"
+    },
+    "normal.jpg": {
+      "path": "assets/pbr/wood/normal.jpg",
+      "sha256": "28cd3cb296eb8c6543dee2bdf90e20d4eb0af6677df990eb4ccf2c76619c06ce"
+    },
+    "rough.jpg": {
+      "path": "assets/pbr/wood/rough.jpg",
+      "sha256": "d50463e3affacbb0d99d8b0e86a7b5914166c5aaf2e47c36d281f13cd688ab60"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "Existing CC0 scan; unexposed sRGB albedo, +Y normal, ORM with metallic=0; full BC1/BC5 mip chains; no legacy luminance gain/desaturation.",
+  "runtime_sha256": {
+    "ao.jpg": "a5f49d16981f79969ca7ef3fe844cf466947367398dba26d62f12b7ee17897eb",
+    "color.dds": "f4ab36b3773f7a15e83fa960c6e16354973765a0b3759265791760ae70bea6ee",
+    "color.jpg": "4418399b1f4a6998b49e01fe3acfabfe76c07de5997c5101ea1aa22610768d63",
+    "normal.dds": "a4fada448f4a9c8dc25003503703a05542269155a98fcd1a03e0f1a713ff4537",
+    "normal.jpg": "0d36b3ac4c63cf2b4f4273cf666e84831ee7ec39c726e1ef19462f45388b21c8",
+    "orm.dds": "2ee6e994d1ef7e28c6d42c13eb912dc5cf510040d6309e7e649b2903d9959c29",
+    "orm.png": "52580021a19effe3bbd4fc3cb0384a3e283676759aec0369f1d09b5fdb3ce5aa",
+    "rough.jpg": "5f00b2c220e563fe5d7e23c1e6d8dbc8547c3789d39671071f430b088fef83a9"
+  }
+}

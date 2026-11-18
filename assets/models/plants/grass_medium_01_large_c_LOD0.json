@@ -1,0 +1,42 @@
+{
+  "bounds": [
+    [
+      -0.1393955945968628,
+      0.0,
+      -0.12753494083881378
+    ],
+    [
+      0.13939547538757324,
+      0.14234741032123566,
+      0.12753494083881378
+    ]
+  ],
+  "source_origin_m": [
+    -1.605802059173584,
+    -0.021477332338690758,
+    -0.007833212614059448
+  ],
+  "lod_triangles": [
+    5945,
+    3942,
+    1552
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "c2ef728605c17b25a20ca498d3f187b08a236c2087e6500b4981d1ee2a449b42",
+  "name": "grass_medium_01_large_c_LOD0",
+  "file": "models/plants/grass_medium_01_large_c_LOD0.bmesh",
+  "source_url": "https://polyhaven.com/a/grass_medium_01",
+  "license": "CC0-1.0",
+  "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+  },
+  "atlas": "foliage/grass_medium_01",
+  "source_gltf_sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85"
+}

@@ -1,0 +1,77 @@
+[
+  {
+    "name": "w27-world-idle",
+    "file": "weapon-capacity42-world-w27-world-idle.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w27-world-ads",
+    "file": "weapon-capacity42-world-w27-world-ads.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w27-world-reload",
+    "file": "weapon-capacity42-world-w27-world-reload.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w28-world-idle",
+    "file": "weapon-capacity42-world-w28-world-idle.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w28-world-ads",
+    "file": "weapon-capacity42-world-w28-world-ads.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w28-world-reload",
+    "file": "weapon-capacity42-world-w28-world-reload.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w29-world-idle",
+    "file": "weapon-capacity42-world-w29-world-idle.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w29-world-ads",
+    "file": "weapon-capacity42-world-w29-world-ads.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w29-world-reload",
+    "file": "weapon-capacity42-world-w29-world-reload.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w30-world-idle",
+    "file": "weapon-capacity42-world-w30-world-idle.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w30-world-ads",
+    "file": "weapon-capacity42-world-w30-world-ads.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w30-world-reload",
+    "file": "weapon-capacity42-world-w30-world-reload.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w31-world-idle",
+    "file": "weapon-capacity42-world-w31-world-idle.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w31-world-ads",
+    "file": "weapon-capacity42-world-w31-world-ads.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w31-world-reload",
+    "file": "weapon-capacity42-world-w31-world-reload.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  }
+]

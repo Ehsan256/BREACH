@@ -1,0 +1,22 @@
+[
+  {
+    "name": "w27-preview-stock",
+    "file": "weapon-capacity42-preview-w27-preview-stock.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w27-preview-modified",
+    "file": "weapon-capacity42-preview-w27-preview-modified.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w30-preview-stock",
+    "file": "weapon-capacity42-preview-w30-preview-stock.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  },
+  {
+    "name": "w30-preview-skin",
+    "file": "weapon-capacity42-preview-w30-preview-skin.png",
+    "review": "Reviewed in the native pose sheet: model is visible and framed, intended pose is distinct, no blank output or detached major assembly is visible. Fine surface detail and distant LOD transitions require separate full-resolution inspection."
+  }
+]

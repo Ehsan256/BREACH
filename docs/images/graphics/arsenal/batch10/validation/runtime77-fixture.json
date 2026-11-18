@@ -1,0 +1,17 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_arsenal77",
+    "EngineSHA256":  "33E4E05D67694C00DB7ED333F8EAB57F356B51A7A366F7E1233077BF9B60D3DB",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  967,
+    "AssetSetSHA256":  "86E07C25F7723E65FBD685D5291BCDDAA79E92A62577B4DC3C9BDB407CF54273",
+    "RuntimePEReceipt":  "runtime77-fixture.pe.json",
+    "DebugStripped":  true,
+    "DebugStripRequested":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required",
+    "NativeReviewedEngineSHA256":  "18B7E1C4C643FC2C9CC27859DC3C23C6CFE7FCF6A07010457FD6C26E8D11942E",
+    "ChangedObjects":  [
+                           "pvp_test.o"
+                       ]
+}

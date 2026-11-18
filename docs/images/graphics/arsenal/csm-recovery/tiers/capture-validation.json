@@ -1,0 +1,114 @@
+{
+  "screenshots": 12,
+  "records": [
+    {
+      "file": "gfx-d2-oasis-low.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "6895350332d8e2a300dbb117037d3062155b2953c0fd88858552c7107600ba55",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-medium.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "9026e3b1e5b868c30c619933c6716a83a43b8ef53829aca34e99a333fb7c738e",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-high.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "7cad58083fef1deff996c7ba9e76504bb9e11f0e0c72e086b4873ddb6fff6739",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-oasis-ultra.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "86cefc3598cc272948fc3caa8796dcb89bb59006b6711bc9ded1c2ab6bcf340c",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-rocks-low.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "5dda0cee69a9f921c336e3cae3e0e7a92d266c60ef1563972a3c27c493d2868f",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-rocks-medium.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "c66188175bc4902bdfdb42a89adb8f62f0968da6e19e5121ca1dd037dc116494",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-rocks-high.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "e32c5005f873c7b29c9f08ec6cd5bd2c34974e6f42ceb088d18a47496856b24e",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-rocks-ultra.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "47fdb00a66a4fb6caec0e4cff9602e79674ffb7d44af6e26c55c20792d4e952e",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-spawnview-low.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "db72c7d7cc5abff468d70bacebda7eacc57b5d121aabb095a2efbfca4133dc5f",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-spawnview-medium.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "4e14ae7047395287a9d08bf8a828b656c9963ed2a579839a2ad5985247fa9ea6",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-spawnview-high.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "479e1328d70806984a5276f2947b127d99ad59fad78e1a138a37d8ee1a9fdaf9",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    },
+    {
+      "file": "gfx-d2-spawnview-ultra.png",
+      "resolution": [
+        1280,
+        720
+      ],
+      "sha256": "fa01517068588ef2fed783a3862ce4c944a6e21fa2026a8f46b1f41a71e48d47",
+      "engine_sha256": "1D8A07E67EBB7D8CBEADBA54C685D600F8ACC24F383479D421B6867C29769578"
+    }
+  ],
+  "errors": []
+}

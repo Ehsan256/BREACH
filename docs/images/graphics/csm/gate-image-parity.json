@@ -1,0 +1,33 @@
+{
+  "unchanged_count": 99,
+  "changed": [
+    "gfx-d2-oasis-ultra.png",
+    "rotation/gfx-d2-oasis-high-seq001.png",
+    "rotation/gfx-d2-oasis-high-seq002.png",
+    "rotation/gfx-d2-oasis-high-seq003.png",
+    "rotation/gfx-d2-oasis-high-seq004.png",
+    "rotation/gfx-d2-oasis-high-seq005.png",
+    "rotation/gfx-d2-oasis-high-seq006.png",
+    "rotation/gfx-d2-oasis-high-seq007.png",
+    "rotation/gfx-d2-oasis-high-seq008.png",
+    "rotation/gfx-d2-oasis-high-seq011.png",
+    "rotation/gfx-d2-oasis-high-seq017.png",
+    "rotation/gfx-d2-oasis-high-seq020.png",
+    "rotation/gfx-d2-oasis-medium-seq003.png",
+    "rotation/gfx-d2-oasis-medium-seq004.png",
+    "rotation/gfx-d2-oasis-medium-seq007.png",
+    "rotation/gfx-d2-oasis-medium-seq008.png",
+    "rotation/gfx-d2-oasis-medium-seq009.png",
+    "rotation/gfx-d2-oasis-medium-seq013.png",
+    "rotation/gfx-d2-oasis-medium-seq015.png",
+    "rotation/gfx-d2-oasis-medium-seq016.png",
+    "rotation/gfx-d2-oasis-medium-seq018.png",
+    "rotation/gfx-d2-oasis-medium-seq019.png",
+    "rotation/gfx-d2-oasis-medium.png",
+    "translation/gfx-d2-fort-high-seq002.png",
+    "translation/gfx-d2-fort-high-seq016.png",
+    "translation/gfx-d2-fort-high.png",
+    "uniform-control/gfx-d2-water-close-medium.png"
+  ],
+  "limitation": "Byte hashes only. Other retakes can differ; old PNG payloads were overwritten, so their pixel deltas are unavailable. Fallback pixel comparisons are measured separately."
+}

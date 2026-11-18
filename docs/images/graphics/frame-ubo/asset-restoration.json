@@ -1,0 +1,16 @@
+{
+  "captures": 28,
+  "intentional_shader_exceptions": [
+    {
+      "case": "compile-fallback",
+      "capture_hash": "32B028B9D817FB757FA6DA612CEEE6315F85B12EDA60F0E7A3F73411A490996A",
+      "restored_hash": "ad31e00323d18f607a77156679ce73b597b7e47a3c904461a77e16214fd8b706"
+    },
+    {
+      "case": "layout-fallback",
+      "capture_hash": "CF38FCBA8DC0BBDC6B58E40A81CDC8E5FB25B88DED958551947292B4BC80148B",
+      "restored_hash": "ad31e00323d18f607a77156679ce73b597b7e47a3c904461a77e16214fd8b706"
+    }
+  ],
+  "errors": []
+}

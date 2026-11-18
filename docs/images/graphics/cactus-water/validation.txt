@@ -1,0 +1,28 @@
+Build: build_depth, incremental dependency/content fingerprints enabled.
+Final link log: build.log; complete source/header hashes: source-inputs.json.
+Frozen copy: build_cactus_water; runtime-copy.json verifies 680 local asset files,
+runtime-copy.pe.json verifies all ten mapped PE sections and ABI header fields.
+
+--alltests --mute: exit 0, 47 suites, 4,368 PASS lines, 0 FAIL, 226.46 seconds.
+--graphicstest: 58 checks, included in the complete runner above.
+Native static-model parser: 65 files, zero errors.
+Asset provenance/payload/generated-shader validator: 310 payloads, zero errors.
+Capture validator: 38 screenshot/log/manifest records, zero errors.
+Capture-time asset fingerprints: 38 records, zero unexpected differences; one
+intentional invalid water shader, restored exactly afterward.
+Final full serial benchmark sweep: 20 rows, no concurrent Breach instances.
+Same-development-binary enabled/native controls: four additional map-2 rows,
+linked to the frozen stripped binary by the PE runtime comparison.
+
+Initial cactus-only graphics check: one expected test-contract failure because
+opaque cactus parts were classified as leaf cards by the old blanket assertion.
+Updated checks retain all leaf alpha/two-sided assertions and add opaque,
+one-sided, zero-wind checks for all cactus parts/LODs. Initial failure retained.
+
+The shared retained-geometry fixture now covers cacti and a pond cylinder along
+with plants, rock, floor and puddle: exact RNG/native triangles/collider flags,
+300 sampled ballistic rays and cleanup checks pass.
+
+Generic --maptest is separate from --alltests. Its six previously documented
+map-25/26 failures remain recorded with a pre-terrain baseline in ../terrain-rocks/;
+no claim of a new generic-map-audit pass is made for this checkpoint.

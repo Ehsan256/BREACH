@@ -1,0 +1,339 @@
+{
+  "engine_sha256": "C28CBBDDF388669F2F6BD5DE5C42CEAF74193E5C66D8FD76B01B019AD3B355FC",
+  "pairs": [
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Low"
+    },
+    {
+      "changed_pixels": 263080,
+      "mean_absolute_channel_difference": 0.158637795781893,
+      "maximum_channel_difference": 64,
+      "pose": "d2-fort",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 139452,
+      "mean_absolute_channel_difference": 0.05400414737654321,
+      "maximum_channel_difference": 43,
+      "pose": "d2-fort",
+      "tier": "High"
+    },
+    {
+      "changed_pixels": 74200,
+      "mean_absolute_channel_difference": 0.025382748199588478,
+      "maximum_channel_difference": 43,
+      "pose": "d2-fort",
+      "tier": "Ultra"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-market",
+      "tier": "Low"
+    },
+    {
+      "changed_pixels": 403169,
+      "mean_absolute_channel_difference": 0.20964731224279837,
+      "maximum_channel_difference": 55,
+      "pose": "d2-market",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 203005,
+      "mean_absolute_channel_difference": 0.0710108024691358,
+      "maximum_channel_difference": 37,
+      "pose": "d2-market",
+      "tier": "High"
+    },
+    {
+      "changed_pixels": 88949,
+      "mean_absolute_channel_difference": 0.02788548096707819,
+      "maximum_channel_difference": 27,
+      "pose": "d2-market",
+      "tier": "Ultra"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-rocks",
+      "tier": "Low"
+    },
+    {
+      "changed_pixels": 447649,
+      "mean_absolute_channel_difference": 0.3204988104423868,
+      "maximum_channel_difference": 58,
+      "pose": "d2-rocks",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 159707,
+      "mean_absolute_channel_difference": 0.07340743955761317,
+      "maximum_channel_difference": 80,
+      "pose": "d2-rocks",
+      "tier": "High"
+    },
+    {
+      "changed_pixels": 100559,
+      "mean_absolute_channel_difference": 0.044684445730452674,
+      "maximum_channel_difference": 80,
+      "pose": "d2-rocks",
+      "tier": "Ultra"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-oasis",
+      "tier": "Low"
+    },
+    {
+      "changed_pixels": 527003,
+      "mean_absolute_channel_difference": 0.5356426826131687,
+      "maximum_channel_difference": 77,
+      "pose": "d2-oasis",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 298923,
+      "mean_absolute_channel_difference": 0.13893213091563786,
+      "maximum_channel_difference": 59,
+      "pose": "d2-oasis",
+      "tier": "High"
+    },
+    {
+      "changed_pixels": 110837,
+      "mean_absolute_channel_difference": 0.054358281893004116,
+      "maximum_channel_difference": 53,
+      "pose": "d2-oasis",
+      "tier": "Ultra"
+    }
+  ],
+  "gpu_readbacks": [
+    {
+      "pose": "d2-fort",
+      "tier": "Medium",
+      "pixels": 374544,
+      "dark": 49704,
+      "minimum": 0.50244,
+      "maximum": 1.0,
+      "mean": 0.98812,
+      "finite": 1
+    },
+    {
+      "pose": "d2-fort",
+      "tier": "High",
+      "pixels": 518400,
+      "dark": 50886,
+      "minimum": 0.53174,
+      "maximum": 1.0,
+      "mean": 0.99481,
+      "finite": 1
+    },
+    {
+      "pose": "d2-fort",
+      "tier": "Ultra",
+      "pixels": 2073600,
+      "dark": 175343,
+      "minimum": 0.6001,
+      "maximum": 1.0,
+      "mean": 0.99727,
+      "finite": 1
+    },
+    {
+      "pose": "d2-market",
+      "tier": "Medium",
+      "pixels": 374544,
+      "dark": 69118,
+      "minimum": 0.43188,
+      "maximum": 1.0,
+      "mean": 0.98195,
+      "finite": 1
+    },
+    {
+      "pose": "d2-market",
+      "tier": "High",
+      "pixels": 518400,
+      "dark": 70723,
+      "minimum": 0.48486,
+      "maximum": 1.0,
+      "mean": 0.99159,
+      "finite": 1
+    },
+    {
+      "pose": "d2-market",
+      "tier": "Ultra",
+      "pixels": 2073600,
+      "dark": 222605,
+      "minimum": 0.57715,
+      "maximum": 1.0,
+      "mean": 0.99556,
+      "finite": 1
+    },
+    {
+      "pose": "d2-rocks",
+      "tier": "Medium",
+      "pixels": 374544,
+      "dark": 81234,
+      "minimum": 0.46777,
+      "maximum": 1.0,
+      "mean": 0.97481,
+      "finite": 1
+    },
+    {
+      "pose": "d2-rocks",
+      "tier": "High",
+      "pixels": 518400,
+      "dark": 63940,
+      "minimum": 0.50244,
+      "maximum": 1.0,
+      "mean": 0.99198,
+      "finite": 1
+    },
+    {
+      "pose": "d2-rocks",
+      "tier": "Ultra",
+      "pixels": 2073600,
+      "dark": 203788,
+      "minimum": 0.56885,
+      "maximum": 1.0,
+      "mean": 0.99523,
+      "finite": 1
+    },
+    {
+      "pose": "d2-oasis",
+      "tier": "Medium",
+      "pixels": 374544,
+      "dark": 86018,
+      "minimum": 0.49097,
+      "maximum": 1.0,
+      "mean": 0.97694,
+      "finite": 1
+    },
+    {
+      "pose": "d2-oasis",
+      "tier": "High",
+      "pixels": 518400,
+      "dark": 70957,
+      "minimum": 0.50293,
+      "maximum": 1.0,
+      "mean": 0.99048,
+      "finite": 1
+    },
+    {
+      "pose": "d2-oasis",
+      "tier": "Ultra",
+      "pixels": 2073600,
+      "dark": 193981,
+      "minimum": 0.59033,
+      "maximum": 1.0,
+      "mean": 0.99606,
+      "finite": 1
+    }
+  ],
+  "failure_fallback": [
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Ultra"
+    }
+  ],
+  "pre_ao_disabled_comparison": [
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Ultra"
+    },
+    {
+      "changed_pixels": 21,
+      "mean_absolute_channel_difference": 5.079732510288066e-05,
+      "maximum_channel_difference": 72,
+      "pose": "d2-oasis",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-oasis",
+      "tier": "Ultra"
+    }
+  ],
+  "disabled_confirmation": [
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-oasis",
+      "tier": "Medium",
+      "reference": "pre-ao"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-oasis",
+      "tier": "Medium",
+      "reference": "pre-ao-repeat"
+    }
+  ],
+  "odd_size_pairs": [
+    {
+      "changed_pixels": 31133,
+      "mean_absolute_channel_difference": 0.027764514474684775,
+      "maximum_channel_difference": 51,
+      "pose": "d2-fort",
+      "tier": "Medium"
+    },
+    {
+      "changed_pixels": 42898,
+      "mean_absolute_channel_difference": 0.032172622882247495,
+      "maximum_channel_difference": 44,
+      "pose": "d2-fort",
+      "tier": "Ultra"
+    }
+  ],
+  "reconnect_smoke": [
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Medium",
+      "engine_sha256": "1FD9D8FB59A4EBDD8BDDA27613514C04DD6812AC3F57034D54C802D717CEAE1E"
+    },
+    {
+      "changed_pixels": 0,
+      "mean_absolute_channel_difference": 0.0,
+      "maximum_channel_difference": 0,
+      "pose": "d2-fort",
+      "tier": "Ultra",
+      "engine_sha256": "1FD9D8FB59A4EBDD8BDDA27613514C04DD6812AC3F57034D54C802D717CEAE1E"
+    }
+  ],
+  "errors": [],
+  "note": "Pixel comparisons and opt-in readback validate functional visual output. These are not GPU performance benchmarks."
+}

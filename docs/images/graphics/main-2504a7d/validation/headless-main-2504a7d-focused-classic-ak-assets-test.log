@@ -1,0 +1,23 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[classicakassettest] PASS license-free complete valid fixture
+[classicakassettest] PASS truncated socket header : model size outside budget
+[classicakassettest] PASS wrong format magic : unsupported model format
+[classicakassettest] PASS wrong part count : invalid parts or atlas dimensions
+[classicakassettest] PASS oversized texture allocation : invalid parts or atlas dimensions
+[classicakassettest] PASS nonfinite socket : invalid weapon socket
+[classicakassettest] PASS invalid primary grip axis : invalid hand axis
+[classicakassettest] PASS excessive action travel : invalid moving-part range
+[classicakassettest] PASS misaligned iron sights : misaligned sight sockets
+[classicakassettest] PASS excessive vertex allocation : invalid mesh counts
+[classicakassettest] PASS out of bounds vertex : invalid model vertex
+[classicakassettest] PASS non-unit normal : invalid model vertex
+[classicakassettest] PASS UV outside texture atlas : invalid model vertex
+[classicakassettest] PASS index outside vertex buffer : index outside mesh
+[classicakassettest] PASS truncated final mesh : truncated or excessive geometry
+[classicakassettest] PASS unexpected trailing data : trailing or truncated model data
+[classicakassettest] PASS required charging handle missing : missing receiver, magazine or bolt
+[classicakassettest] PASS excessive collapsed geometry : excessive degenerate geometry
+[classicakassettest] PASS a legacy collapsed stitch triangle is tolerated
+[classicakassettest] PASS actual installed local model
+[classicakassettest] 20 passed, 0 failed
+[mem] exit: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB

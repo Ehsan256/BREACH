@@ -1,0 +1,42 @@
+{
+  "screenshots": 4,
+  "records": [
+    {
+      "file": "gfx-d2-tree-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "e7866ed2e20946474034c33643985669e6de3fe311532059084f87fb2397f912",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-tree-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "3bf875c914b4363694cca8c1cbc285206efd15cdd77a993c232c34f3f071666d",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-dead-crown-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "880d27c8794091d811e215dd5950d289884ff3d018567f23e202e9c336c49aaa",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-dead-crown-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b94a286dd2eccfd2cc68381141326075fa6edb1f04b636c929e81c8450697676",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    }
+  ],
+  "errors": []
+}

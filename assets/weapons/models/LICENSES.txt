@@ -1,0 +1,3 @@
+Original BREACH fictional weapon geometry and metadata. Dedicated to CC0 1.0.
+Canonical source: src/models_arsenal_*.cpp and src/arsenal_art.h.
+No third-party firearm models or marks. See ../materials/*/LICENSES.txt for original finishes.

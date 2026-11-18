@@ -1,0 +1,69 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[juggernaut-test] PASS appended mode preserves all established wire identifiers
+[juggernaut-test] PASS five-minute individual points contest has no score limit
+[juggernaut-test] PASS ordinary arenas automatically support relay using FFA spawns
+[juggernaut-test] PASS train-specific maps cannot select relay
+[juggernaut-test] PASS a map without FFA spawns cannot select relay
+[juggernaut-test] PASS one player cannot farm ownership points or consume the round clock
+[juggernaut-test] PASS an unspawned late join does not start the match
+[juggernaut-test] PASS second spawned participant begins an eligible ownership relay
+[juggernaut-test] PASS fractional ownership time cannot award an early second
+[juggernaut-test] PASS one complete ownership second scores exactly one point
+[juggernaut-test] PASS multi-second ticks preserve the remaining fraction
+[juggernaut-test] PASS late joins preserve owner, points, vitals, and remaining time
+[juggernaut-test] PASS challengers are allied while each opposes the current Juggernaut
+[juggernaut-test] PASS normal damage rules block challenger friendly fire
+[juggernaut-test] PASS explicit friendly-fire settings still apply
+[juggernaut-test] PASS killing the Juggernaut gives exactly 25 points and takes the role
+[juggernaut-test] PASS role grant scales health for three participants and grants armor
+[juggernaut-test] PASS role transfer preserves life and equipment while refreshing authoritative vitals
+[juggernaut-test] PASS ownership fraction resets on a transfer
+[juggernaut-test] PASS replaying a dead owner's kill cannot duplicate reward or transfer
+[juggernaut-test] PASS acquisition protection blocks an immediate hostile death
+[juggernaut-test] PASS reassigning the same owner cannot refresh health or equipment
+[juggernaut-test] PASS fallen players remain dead for the full two-second delay
+[juggernaut-test] PASS automatic respawn restores an ordinary challenger
+[juggernaut-test] PASS defending kills count as kills but cannot generate bonus points
+[juggernaut-test] PASS challenger deaths cannot generate normal kill points or assist medals
+[juggernaut-test] PASS suicide transfers fairly to a living challenger without rewarding anyone
+[juggernaut-test] PASS world death selects the next eligible challenger
+[juggernaut-test] PASS disconnecting the owner transfers immediately without death rewards
+[juggernaut-test] PASS last participant loses the role and bonus vitals when the match pauses
+[juggernaut-test] PASS paused relay never consumes its remaining time
+[juggernaut-test] PASS transport interruption transfers ownership while keeping the vulnerable body
+[juggernaut-test] PASS disconnected owner cannot continue earning holding points
+[juggernaut-test] PASS transport reclaim preserves score and life without stealing the active role
+[juggernaut-test] PASS reserved disconnected bodies cannot keep a solo round clock running
+[juggernaut-test] PASS disconnected preferred recipient cannot receive the role
+[juggernaut-test] PASS a dead projectile owner can earn a legitimate takedown but cannot become boss
+[juggernaut-test] PASS all-dead state recovers through respawns and fair ownership
+[juggernaut-test] PASS large lobbies have bounded boss health
+[juggernaut-test] PASS every existing firearm, melee, and gadget kill method may take the role
+[juggernaut-test] PASS LAN armory accepts the complete arsenal regardless of operator or faction
+[juggernaut-test] PASS compatible armory builds remain usable in relay
+[juggernaut-test] PASS unrestricted arsenal still rejects invented attachment identifiers
+[juggernaut-test] PASS arbitrarily high score does not end the timed match
+[juggernaut-test] PASS long final frame scores only remaining round time and highest points wins
+[juggernaut-test] PASS summary identifies an individual winner regardless of current role
+[juggernaut-test] PASS post-round attacks cannot change scores or role
+[juggernaut-test] PASS post-round departures preserve a decodable final result
+[juggernaut-test] PASS equal top points draw without secretly breaking ties on kills
+[juggernaut-test] PASS rematch resets score, kills, time, ownership and fair-rotation history
+[juggernaut-test] PASS versioned role and scores survive the bounded PV wire format
+[juggernaut-test] PASS client role adoption preserves PH health instead of healing on snapshots
+[juggernaut-test] PASS older role events cannot roll a client back
+[juggernaut-test] PASS unknown owner is rejected
+[juggernaut-test] PASS dead owner is rejected
+[juggernaut-test] PASS multiple boss teams are rejected
+[juggernaut-test] PASS invalid max-health grants are rejected
+[juggernaut-test] PASS negative role events are rejected
+[juggernaut-test] PASS duplicate player IDs are rejected
+[juggernaut-test] PASS unknown relay wire versions are rejected
+[juggernaut-test] PASS missing and trailing relay payloads are rejected
+[juggernaut-test] PASS sixteen maximum-sized legal player rows fit the UDP payload
+[juggernaut-test] PASS invalid time steps cannot corrupt match state
+[juggernaut-test] PASS unspawned joiners cannot submit a credited boss kill
+[juggernaut-test] PASS ordinary team deathmatch keeps its normal kill scoring
+[juggernaut-test] PASS ordinary match snapshots retain their original payload
+[juggernaut-test] 66 passed, 0 failed
+[mem] exit: working set 12 MB, peak working set 12 MB, commit 5 MB, peak commit 5 MB

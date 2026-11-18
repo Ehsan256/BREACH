@@ -1,0 +1,242 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 4 MB, peak commit 4 MB
+[graphicstest] PASS all shipped compressed material maps have validated complete 1K mip chains
+[graphicstest] PASS all ten original arsenal finishes have validated 256-square BC1/BC5 semantic mip chains
+[graphicstest] PASS truncated final mip is rejected before upload
+[graphicstest] PASS oversized DDS dimensions are rejected
+[graphicstest] PASS cubemap DDS cannot be mistaken for a 2D material
+[graphicstest] PASS unexpected trailing surface data is rejected
+[graphicstest] PASS impossible mip count is rejected
+[graphicstest] PASS every truncated header length is rejected safely
+[graphicstest] PASS UV tangent is orthogonal and right handed
+[graphicstest] PASS mirrored UV island preserves bitangent handedness
+[graphicstest] PASS degenerate UVs choose the derivative fallback without NaNs
+[graphicstest] PASS all visual materials retain a valid original physical surface
+[graphicstest] PASS visual palette changes geometry buckets while preserving collider bounds and ramp materials
+[graphicstest] PASS explicit scanned brick retains concrete ballistic and footstep classification
+[graphicstest] PASS runtime PBR shader includes resolve completely (run without shader A/B overrides)
+[graphicstest] PASS physical viewmodel shader assembles with world-space probe and BC5-normal contracts
+[graphicstest] PASS world surfaces and viewmodels use the identical shared GGX BRDF source
+[graphicstest] PASS all 50 arsenal briefs map to bounded shared finish/fallback indices
+[graphicstest] PASS wood furniture and rubber retain their material roles in procedural fallback
+[graphicstest] PASS native body, magazine and moving action own every authored opaque triangle exactly once
+[graphicstest] done: 20 passed, 0 failed
+[graphicstest] PASS all imported plant variants decode independently of the runtime Vertex layout
+[graphicstest] PASS every plant has three valid LOD ranges with non-increasing triangle counts
+[graphicstest] PASS foliage atlas parts retain cutout and two-sided flags even when source glTF JPEG omitted alphaMode
+[graphicstest] PASS cactus skin and near-range spine parts remain opaque one-sided geometry with zero wind weights at every LOD
+[graphicstest] PASS truncated model headers, vertices and final indices fail without partial publication
+[graphicstest] PASS malicious model vertex count fails before allocation
+[graphicstest] PASS out-of-range model indices are rejected
+[graphicstest] PASS non-finite declared model bounds are rejected
+[graphicstest] PASS unexpected model trailing bytes are rejected
+[vegetationtest] PASS cell bounds retain intersecting cells and reject both clipped sides
+[vegetationtest] PASS color and shadow variants resolve the shared alpha/LOD coverage source
+[vegetationtest] PASS bush clump, palm, dry shrub, rock and cactus queue independently of decorative grass and restore the mesh target
+[vegetationtest] PASS visual replacement preserves every original bullet triangle and subsequent map RNG state
+[vegetationtest] PASS placed model changes preserve walker bounds, flags and physical materials
+chunks: material triangles=12 extent=1.0x1.0
+bake: ao 0 ms (verts 24 -> 36), chunks 1 in 0 ms
+[vegetationtest] PASS finish publishes the retained geometry to ballistics with identical sampled hits and normals
+[vegetationtest] PASS retained nature triangles are removed before visible AO/chunk baking
+[vegetationtest] PASS map switch clears placements and restores native geometry routing
+[vegetationtest] done: 8 passed, 0 failed
+[graphicstest] PASS cloud density is periodic across positive/negative tile boundaries without consuming map RNG
+[graphicstest] PASS baked R8 sky field is deterministic with usable cloud coverage and density range
+[graphicstest] PASS invalid sky allocation sizes and nonfinite coordinates fail safely
+[shipment] PvpRules check ok (id 7)
+[graphicstest] PASS shared wind travel integrates gust velocity without time-growing drift errors
+[graphicstest] PASS world dust is deterministic, spatially bounded and more detailed at higher quality
+[graphicstest] PASS LOW, zero density and invalid dust time publish no particles
+[graphicstest] PASS constant HDR environment conserves Lambert irradiance across SH directions
+[graphicstest] PASS all six OpenGL cubemap face orientations survive direction and bilinear lookup round trips
+[graphicstest] PASS GGX importance-filtered mips preserve constant radiance at every roughness
+[graphicstest] PASS invalid environment allocations and zero directions fail safely
+[graphicstest] PASS generated terrain is deterministic, finite and exactly flat across the original compound
+[graphicstest] PASS terrain height queries follow the mesh triangles instead of bilinear saddles
+[graphicstest] PASS three-LOD terrain grids share sampled vertices, face upward and include crack-covering skirts
+[graphicstest] PASS four terrain layer weights stay normalized and ground cover excludes the pond
+[graphicstest] PASS terrain contact occlusion darkens nearby ground, preserves clear sky and stays bounded under overlapping props
+[graphicstest] PASS heightfield DDA rays match vertical/oblique triangle surfaces while flat compound visibility remains unobstructed
+[graphicstest] PASS terrain ground lookup leaves other maps and the compound floor unchanged
+[graphicstest] PASS compound world rays retain the native one-sided ground plane and exact offset
+[graphicstest] PASS terrain support covers the walker radius without changing flat compound movement
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+[graphicstest] PASS navigation samples elevated terrain floors and routes with their real heights
+[graphicstest] PASS invalid terrain allocations and nonfinite height coordinates fail safely
+[graphicstest] PASS compressed material arrays preserve per-mip layer order when dropping the top mip
+[graphicstest] PASS array upload rejects mismatched dimensions/formats and truncated layers before GL allocation
+[graphicstest] PASS material array layer counts and mip requests stay bounded
+[graphicstest] PASS water Fresnel matches the air/water IOR at normal incidence and conserves clear shallow transmission
+[graphicstest] PASS water absorption attenuates red first, increases with depth and keeps reflection plus transmission bounded
+[graphicstest] PASS water disks retain the native surface plane and upward winding while invalid allocations/optics fail safely
+[graphicstest] PASS frame constants follow std140 16-byte slots, matrix order and explicit array offsets
+[graphicstest] PASS frame packing expands RGB light arrays to std140 vec4 stride and bounds the light count
+[graphicstest] PASS missing light arrays clear all stale slots and custom shader sources retain their uniform contract
+[graphicstest] PASS cascade matrices, atlas rectangles, blend bands and camera direction retain std140 packing
+[graphicstest] PASS cascade atlas tiles stay within bounded non-overlapping tier layouts
+[graphicstest] PASS overlapping cascade frusta cover all eight slice corners including vertical sun directions
+[graphicstest] PASS turning the camera preserves cascade world texel scale
+[graphicstest] PASS subtexel camera translation preserves snapped shadow projection
+[graphicstest] PASS invalid cascade inputs leave the previous complete frame untouched
+[graphicstest] PASS static depth batches preserve every oriented triangle and bound triangles crossing spatial cells
+[graphicstest] PASS invalid static shadow indices are rejected before GPU upload
+[graphicstest] PASS continuous capture accepts bounded camera paths and rejects malformed or non-finite motion
+[graphicstest] PASS caster depth culling keeps split overlap and swept off-slice blockers, with conservative horizon fallback
+[arsenal-art] AR-01 LOD0: 15912 triangles, 14 named parts
+[arsenal-art] AR-01 LOD1: 5670 triangles, 13 named parts
+[arsenal-art] AR-01 LOD2: 1448 triangles, 13 named parts
+[arsenal-art] AR-02 LOD0: 15028 triangles, 12 named parts
+[arsenal-art] AR-02 LOD1: 5368 triangles, 12 named parts
+[arsenal-art] AR-02 LOD2: 1496 triangles, 12 named parts
+[arsenal-art] AR-03 LOD0: 16808 triangles, 14 named parts
+[arsenal-art] AR-03 LOD1: 6238 triangles, 13 named parts
+[arsenal-art] AR-03 LOD2: 1536 triangles, 13 named parts
+[arsenal-art] AR-04 LOD0: 15852 triangles, 14 named parts
+[arsenal-art] AR-04 LOD1: 5640 triangles, 13 named parts
+[arsenal-art] AR-04 LOD2: 1352 triangles, 13 named parts
+[arsenal-art] AR-05 LOD0: 17064 triangles, 14 named parts
+[arsenal-art] AR-05 LOD1: 6246 triangles, 13 named parts
+[arsenal-art] AR-05 LOD2: 1772 triangles, 13 named parts
+[arsenal-art] AR-06 LOD0: 6516 triangles, 12 named parts
+[arsenal-art] AR-06 LOD1: 2744 triangles, 12 named parts
+[arsenal-art] AR-06 LOD2: 1048 triangles, 12 named parts
+[arsenal-art] AR-07 LOD0: 13996 triangles, 14 named parts
+[arsenal-art] AR-07 LOD1: 5112 triangles, 13 named parts
+[arsenal-art] AR-07 LOD2: 1196 triangles, 13 named parts
+[arsenal-art] AR-08 LOD0: 12172 triangles, 14 named parts
+[arsenal-art] AR-08 LOD1: 4204 triangles, 13 named parts
+[arsenal-art] AR-08 LOD2: 1268 triangles, 13 named parts
+[arsenal-art] AR-09 LOD0: 14052 triangles, 14 named parts
+[arsenal-art] AR-09 LOD1: 5080 triangles, 13 named parts
+[arsenal-art] AR-09 LOD2: 1932 triangles, 13 named parts
+[arsenal-art] AR-10 LOD0: 14764 triangles, 14 named parts
+[arsenal-art] AR-10 LOD1: 5476 triangles, 13 named parts
+[arsenal-art] AR-10 LOD2: 1548 triangles, 13 named parts
+[arsenal-art] SMG-01 LOD0: 8708 triangles, 12 named parts
+[arsenal-art] SMG-01 LOD1: 3416 triangles, 12 named parts
+[arsenal-art] SMG-01 LOD2: 1004 triangles, 12 named parts
+[arsenal-art] SMG-02 LOD0: 10540 triangles, 14 named parts
+[arsenal-art] SMG-02 LOD1: 3836 triangles, 13 named parts
+[arsenal-art] SMG-02 LOD2: 908 triangles, 13 named parts
+[arsenal-art] SMG-03 LOD0: 8420 triangles, 12 named parts
+[arsenal-art] SMG-03 LOD1: 3272 triangles, 12 named parts
+[arsenal-art] SMG-03 LOD2: 1104 triangles, 12 named parts
+[arsenal-art] SMG-04 LOD0: 9896 triangles, 15 named parts
+[arsenal-art] SMG-04 LOD1: 3440 triangles, 13 named parts
+[arsenal-art] SMG-04 LOD2: 1160 triangles, 13 named parts
+[arsenal-art] SMG-05 LOD0: 12164 triangles, 14 named parts
+[arsenal-art] SMG-05 LOD1: 4440 triangles, 13 named parts
+[arsenal-art] SMG-05 LOD2: 1064 triangles, 13 named parts
+[arsenal-art] SMG-06 LOD0: 9572 triangles, 12 named parts
+[arsenal-art] SMG-06 LOD1: 3848 triangles, 12 named parts
+[arsenal-art] SMG-06 LOD2: 1076 triangles, 12 named parts
+[arsenal-art] SMG-07 LOD0: 11604 triangles, 14 named parts
+[arsenal-art] SMG-07 LOD1: 4408 triangles, 13 named parts
+[arsenal-art] SMG-07 LOD2: 1376 triangles, 13 named parts
+[arsenal-art] SMG-08 LOD0: 9460 triangles, 14 named parts
+[arsenal-art] SMG-08 LOD1: 3368 triangles, 13 named parts
+[arsenal-art] SMG-08 LOD2: 1028 triangles, 13 named parts
+[arsenal-art] SG-01 LOD0: 8744 triangles, 12 named parts
+[arsenal-art] SG-01 LOD1: 3092 triangles, 12 named parts
+[arsenal-art] SG-01 LOD2: 1296 triangles, 12 named parts
+[arsenal-art] SG-02 LOD0: 10304 triangles, 12 named parts
+[arsenal-art] SG-02 LOD1: 3788 triangles, 12 named parts
+[arsenal-art] SG-02 LOD2: 1104 triangles, 12 named parts
+[arsenal-art] SG-03 LOD0: 7896 triangles, 15 named parts
+[arsenal-art] SG-03 LOD1: 3144 triangles, 14 named parts
+[arsenal-art] SG-03 LOD2: 932 triangles, 14 named parts
+[arsenal-art] SG-04 LOD0: 10472 triangles, 14 named parts
+[arsenal-art] SG-04 LOD1: 4432 triangles, 13 named parts
+[arsenal-art] SG-04 LOD2: 1124 triangles, 13 named parts
+[arsenal-art] SG-05 LOD0: 7808 triangles, 12 named parts
+[arsenal-art] SG-05 LOD1: 3200 triangles, 12 named parts
+[arsenal-art] SG-05 LOD2: 1332 triangles, 12 named parts
+[arsenal-art] SG-06 LOD0: 13056 triangles, 14 named parts
+[arsenal-art] SG-06 LOD1: 5156 triangles, 13 named parts
+[arsenal-art] SG-06 LOD2: 1224 triangles, 13 named parts
+[arsenal-art] SR-01 LOD0: 7096 triangles, 14 named parts
+[arsenal-art] SR-01 LOD1: 3326 triangles, 13 named parts
+[arsenal-art] SR-01 LOD2: 1546 triangles, 13 named parts
+[arsenal-art] SR-02 LOD0: 10440 triangles, 14 named parts
+[arsenal-art] SR-02 LOD1: 5018 triangles, 13 named parts
+[arsenal-art] SR-02 LOD2: 1834 triangles, 13 named parts
+[arsenal-art] SR-03 LOD0: 6328 triangles, 14 named parts
+[arsenal-art] SR-03 LOD1: 2942 triangles, 13 named parts
+[arsenal-art] SR-03 LOD2: 1282 triangles, 13 named parts
+[arsenal-art] SR-04 LOD0: 10760 triangles, 15 named parts
+[arsenal-art] SR-04 LOD1: 5186 triangles, 14 named parts
+[arsenal-art] SR-04 LOD2: 1882 triangles, 14 named parts
+[arsenal-art] SR-05 LOD0: 10296 triangles, 14 named parts
+[arsenal-art] SR-05 LOD1: 4946 triangles, 13 named parts
+[arsenal-art] SR-05 LOD2: 1690 triangles, 13 named parts
+[arsenal-art] SR-06 LOD0: 12184 triangles, 16 named parts
+[arsenal-art] SR-06 LOD1: 5954 triangles, 15 named parts
+[arsenal-art] SR-06 LOD2: 1762 triangles, 15 named parts
+[arsenal-art] LMG-01 LOD0: 12848 triangles, 15 named parts
+[arsenal-art] LMG-01 LOD1: 6070 triangles, 14 named parts
+[arsenal-art] LMG-01 LOD2: 1182 triangles, 14 named parts
+[arsenal-art] LMG-02 LOD0: 12928 triangles, 15 named parts
+[arsenal-art] LMG-02 LOD1: 6150 triangles, 14 named parts
+[arsenal-art] LMG-02 LOD2: 1266 triangles, 14 named parts
+[arsenal-art] LMG-03 LOD0: 12784 triangles, 14 named parts
+[arsenal-art] LMG-03 LOD1: 6074 triangles, 13 named parts
+[arsenal-art] LMG-03 LOD2: 1310 triangles, 13 named parts
+[arsenal-art] LMG-04 LOD0: 11376 triangles, 15 named parts
+[arsenal-art] LMG-04 LOD1: 5350 triangles, 14 named parts
+[arsenal-art] LMG-04 LOD2: 1046 triangles, 14 named parts
+[arsenal-art] LMG-05 LOD0: 12008 triangles, 14 named parts
+[arsenal-art] LMG-05 LOD1: 5650 triangles, 13 named parts
+[arsenal-art] LMG-05 LOD2: 1070 triangles, 13 named parts
+[arsenal-art] LMG-06 LOD0: 11584 triangles, 15 named parts
+[arsenal-art] LMG-06 LOD1: 5438 triangles, 14 named parts
+[arsenal-art] LMG-06 LOD2: 1082 triangles, 14 named parts
+[arsenal-art] HG-01 LOD0: 11168 triangles, 9 named parts
+[arsenal-art] HG-01 LOD1: 2960 triangles, 9 named parts
+[arsenal-art] HG-01 LOD2: 728 triangles, 9 named parts
+[arsenal-art] HG-02 LOD0: 10448 triangles, 9 named parts
+[arsenal-art] HG-02 LOD1: 2600 triangles, 9 named parts
+[arsenal-art] HG-02 LOD2: 716 triangles, 9 named parts
+[arsenal-art] HG-03 LOD0: 11168 triangles, 10 named parts
+[arsenal-art] HG-03 LOD1: 2960 triangles, 10 named parts
+[arsenal-art] HG-03 LOD2: 836 triangles, 10 named parts
+[arsenal-art] HG-04 LOD0: 12048 triangles, 9 named parts
+[arsenal-art] HG-04 LOD1: 3416 triangles, 9 named parts
+[arsenal-art] HG-04 LOD2: 776 triangles, 9 named parts
+[arsenal-art] HG-05 LOD0: 11984 triangles, 10 named parts
+[arsenal-art] HG-05 LOD1: 3080 triangles, 10 named parts
+[arsenal-art] HG-05 LOD2: 824 triangles, 10 named parts
+[arsenal-art] HG-06 LOD0: 12880 triangles, 11 named parts
+[arsenal-art] HG-06 LOD1: 3800 triangles, 10 named parts
+[arsenal-art] HG-06 LOD2: 896 triangles, 10 named parts
+[arsenal-art] RV-01 LOD0: 5768 triangles, 9 named parts
+[arsenal-art] RV-01 LOD1: 2052 triangles, 9 named parts
+[arsenal-art] RV-01 LOD2: 884 triangles, 9 named parts
+[arsenal-art] RV-02 LOD0: 5384 triangles, 9 named parts
+[arsenal-art] RV-02 LOD1: 1848 triangles, 9 named parts
+[arsenal-art] RV-02 LOD2: 800 triangles, 9 named parts
+[arsenal-art] RV-03 LOD0: 5480 triangles, 9 named parts
+[arsenal-art] RV-03 LOD1: 1944 triangles, 9 named parts
+[arsenal-art] RV-03 LOD2: 836 triangles, 9 named parts
+[arsenal-art] RV-04 LOD0: 6176 triangles, 9 named parts
+[arsenal-art] RV-04 LOD1: 2184 triangles, 9 named parts
+[arsenal-art] RV-04 LOD2: 956 triangles, 9 named parts
+[arsenal-art] SP-01 LOD0: 10512 triangles, 16 named parts
+[arsenal-art] SP-01 LOD1: 4832 triangles, 15 named parts
+[arsenal-art] SP-01 LOD2: 1372 triangles, 15 named parts
+[arsenal-art] SP-02 LOD0: 11912 triangles, 16 named parts
+[arsenal-art] SP-02 LOD1: 5508 triangles, 15 named parts
+[arsenal-art] SP-02 LOD2: 1620 triangles, 15 named parts
+[arsenal-art] SP-03 LOD0: 11776 triangles, 15 named parts
+[arsenal-art] SP-03 LOD1: 5492 triangles, 14 named parts
+[arsenal-art] SP-03 LOD2: 1236 triangles, 14 named parts
+[arsenal-art] SP-04 LOD0: 11792 triangles, 16 named parts
+[arsenal-art] SP-04 LOD1: 5496 triangles, 15 named parts
+[arsenal-art] SP-04 LOD2: 1284 triangles, 15 named parts
+[arsenal-art] PASS all authored LODs have finite normalized geometry, valid winding/indices and handheld bounds
+[arsenal-art] PASS named material parts, detachable magazine origins and open muzzle crowns match handling anchors
+[arsenal-art] PASS each authored weapon reduces triangle count across three nonempty LODs
+[arsenal-art] PASS all major assembly bounds connect to the receiver within a two-millimetre tolerance
+[arsenal-art] PASS all six precision scopes keep a clear optical axis through their solid housings and mounting hardware
+[arsenal-art] PASS Morrow keeps an open stock window, Bastion a solid stock, and Kestrel a rear bullpup magazine
+[arsenal-art] PASS out-of-range arsenal model IDs are rejected instead of silently aliasing an existing weapon
+[mem] exit: working set 80 MB, peak working set 80 MB, commit 87 MB, peak commit 87 MB

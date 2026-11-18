@@ -1,0 +1,78 @@
+{
+  "screenshots": 8,
+  "records": [
+    {
+      "file": "gfx-d2-broadleaf-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "db97574abecf6dac62d756ac85bfe7705d0e3559f4c5de7e7ad62379697af1bf",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5313a392592d2250742875deb105d53c4363591a690cd369414b93c7def147d8",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-leaves-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "dcd01da761df0b65515c9e0b93ac32ede91483b1d912cb10d3f4640d25e0987d",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-leaves-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c32ae623ed17e3543a9c57b0136773fbebf0f18c8d5a2af858a544d949e0750c",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a6b29fa3f93b3f6c393e3f74e6ed416f0efa6571cee3efd499bdebc46e3c0ba1",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b2e323679b4642c917e0c94d7d1a942fc886451f7ef0db4cf2f9f48e0a759d54",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-far-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "6152007d04155d191cb76378968695bb34cde9c4e5c456ba1b11b6c2b4fc6342",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    },
+    {
+      "file": "gfx-d2-broadleaf-far-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "275bf51717a93ba3a0fb457364ce27b05ef5e7c479e9d531f98975d38454dbad",
+      "engine_sha256": "E0F129B78EC302636F61DC9456A2B5F948DD82413D2B9F81FC5A4E53E400DAB0"
+    }
+  ],
+  "errors": []
+}

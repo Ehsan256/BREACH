@@ -1,0 +1,151 @@
+{
+  "runtime_equal": true,
+  "original": {
+    "file": "D:\\Game\\BREACH\\build_depth\\mw4_engine.dll",
+    "sha256": "5a0a4cb1f7f9cb1840f90ec90eb7e07c5cabd5e9a5804b4255f18d00b0a152f9",
+    "debug_stripped": false,
+    "header": {
+      "machine": 34404,
+      "flags": 8230,
+      "entrypoint": 4624,
+      "image_base": 13158514688,
+      "dll_characteristics": 352
+    },
+    "sections": {
+      ".text": {
+        "virtual_address": 4096,
+        "virtual_bytes": 13064928,
+        "flags": 1610612768,
+        "sha256": "4a4ce72626d14857cd6b8b86c20afdf6ba4ec373f7b41ebf6be9dc924974ad5d"
+      },
+      ".data": {
+        "virtual_address": 13070336,
+        "virtual_bytes": 445744,
+        "flags": 3221225536,
+        "sha256": "c2335d55620c3248705b96baa3cfdba3836bf39adee3eb2a2e4e3e3a832bece9"
+      },
+      ".rdata": {
+        "virtual_address": 13516800,
+        "virtual_bytes": 1223704,
+        "flags": 1073741888,
+        "sha256": "049816638cf280841f3af2ba4c88bf52bc27550e060fb577bd6c802a1fd21f72"
+      },
+      ".pdata": {
+        "virtual_address": 14741504,
+        "virtual_bytes": 159612,
+        "flags": 1073741888,
+        "sha256": "2abff820e8d71a228381f0e2bac32a6a01000545153169de6ed796f781766c8d"
+      },
+      ".xdata": {
+        "virtual_address": 14901248,
+        "virtual_bytes": 439376,
+        "flags": 1073741888,
+        "sha256": "4b337fc5f1d7e71c8195915cd3ff624e561f75e2cb4189660df604a0c6f544aa"
+      },
+      ".bss": {
+        "virtual_address": 15343616,
+        "virtual_bytes": 173232,
+        "flags": 3221225600,
+        "sha256": "18ba29017dc0efe3bcc29e6ea44e8dba15ca1c3c21fd62066a4f3acc21d17cd5"
+      },
+      ".edata": {
+        "virtual_address": 15519744,
+        "virtual_bytes": 73,
+        "flags": 1073741888,
+        "sha256": "e11d5f3674684552471637b02803690089a23e593fc7c80b0c3d3efd21716772"
+      },
+      ".idata": {
+        "virtual_address": 15523840,
+        "virtual_bytes": 13136,
+        "flags": 1073741888,
+        "sha256": "6c7e7d1d6da8c77f6f0438ea825feb4161ce68f77dc05fbc1f6801da6a830fa9"
+      },
+      ".tls": {
+        "virtual_address": 15540224,
+        "virtual_bytes": 120,
+        "flags": 3221225536,
+        "sha256": "6edd9f6f9cc92cded36e6c4a580933f9c9f1b90562b46903b806f21902a1a54f"
+      },
+      ".reloc": {
+        "virtual_address": 15544320,
+        "virtual_bytes": 22924,
+        "flags": 1107296320,
+        "sha256": "45468af8e581d8c82c25b2ee356afb79c91b036471039a8b831e6a63e2d4d8a9"
+      }
+    }
+  },
+  "copy": {
+    "file": "D:\\Game\\BREACH\\build_arsenal77\\mw4_engine.dll",
+    "sha256": "18b7e1c4c643fc2c9cc27859dc3c23c6cfe7fcf6a07010457fd6c26e8d11942e",
+    "debug_stripped": true,
+    "header": {
+      "machine": 34404,
+      "flags": 8230,
+      "entrypoint": 4624,
+      "image_base": 13158514688,
+      "dll_characteristics": 352
+    },
+    "sections": {
+      ".text": {
+        "virtual_address": 4096,
+        "virtual_bytes": 13064928,
+        "flags": 1610612768,
+        "sha256": "4a4ce72626d14857cd6b8b86c20afdf6ba4ec373f7b41ebf6be9dc924974ad5d"
+      },
+      ".data": {
+        "virtual_address": 13070336,
+        "virtual_bytes": 445744,
+        "flags": 3221225536,
+        "sha256": "c2335d55620c3248705b96baa3cfdba3836bf39adee3eb2a2e4e3e3a832bece9"
+      },
+      ".rdata": {
+        "virtual_address": 13516800,
+        "virtual_bytes": 1223704,
+        "flags": 1073741888,
+        "sha256": "049816638cf280841f3af2ba4c88bf52bc27550e060fb577bd6c802a1fd21f72"
+      },
+      ".pdata": {
+        "virtual_address": 14741504,
+        "virtual_bytes": 159612,
+        "flags": 1073741888,
+        "sha256": "2abff820e8d71a228381f0e2bac32a6a01000545153169de6ed796f781766c8d"
+      },
+      ".xdata": {
+        "virtual_address": 14901248,
+        "virtual_bytes": 439376,
+        "flags": 1073741888,
+        "sha256": "4b337fc5f1d7e71c8195915cd3ff624e561f75e2cb4189660df604a0c6f544aa"
+      },
+      ".bss": {
+        "virtual_address": 15343616,
+        "virtual_bytes": 173232,
+        "flags": 3221225600,
+        "sha256": "18ba29017dc0efe3bcc29e6ea44e8dba15ca1c3c21fd62066a4f3acc21d17cd5"
+      },
+      ".edata": {
+        "virtual_address": 15519744,
+        "virtual_bytes": 73,
+        "flags": 1073741888,
+        "sha256": "e11d5f3674684552471637b02803690089a23e593fc7c80b0c3d3efd21716772"
+      },
+      ".idata": {
+        "virtual_address": 15523840,
+        "virtual_bytes": 13136,
+        "flags": 1073741888,
+        "sha256": "6c7e7d1d6da8c77f6f0438ea825feb4161ce68f77dc05fbc1f6801da6a830fa9"
+      },
+      ".tls": {
+        "virtual_address": 15540224,
+        "virtual_bytes": 120,
+        "flags": 3221225536,
+        "sha256": "6edd9f6f9cc92cded36e6c4a580933f9c9f1b90562b46903b806f21902a1a54f"
+      },
+      ".reloc": {
+        "virtual_address": 15544320,
+        "virtual_bytes": 22924,
+        "flags": 1107296320,
+        "sha256": "45468af8e581d8c82c25b2ee356afb79c91b036471039a8b831e6a63e2d4d8a9"
+      }
+    }
+  }
+}

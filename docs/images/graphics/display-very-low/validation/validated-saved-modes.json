@@ -1,0 +1,24 @@
+{
+  "screenshots": 2,
+  "records": [
+    {
+      "file": "saved-windowed.png",
+      "resolution": [
+        1600,
+        900
+      ],
+      "sha256": "c428cc281337903a009279a42c6aaff24c450eac72de9bab3c5b93b49980c5cb",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "saved-fullscreen.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c6264e01797371d047e99cad20d3fef0d9cfb8ab1bc484d945e9cfa3d6c8d24b",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    }
+  ],
+  "errors": []
+}

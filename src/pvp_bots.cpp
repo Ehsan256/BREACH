@@ -275,7 +275,7 @@ void Game::updatePvpBots(float dt) {
                 bool hit=hashf((unsigned)(e.presentation.shot*127+bot->id*17))<chance;
                 Vec3 from=enemyMuzzleWorld(e,gameTime),to=target->pos+Vec3(hit?0:.8f,1.35f,0);
                 if(def.kind==2){
-                    Grenade round;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
+                    Grenade round;round.sourceWeapon=wi;round.pos=from;round.origin=from;round.impact=true;round.armDist=LAUNCHER_ARM_DIST;
                     round.radius=7.2f;round.dmg=pvpEvolutionOn()?504.f:252.f;round.selfDmg=150*(58.f/165.f);round.fuse=4;
                     round.throwOwner=bot->id;round.throwTeam=bot->team;
                     if(rocketRiotOn()){
@@ -291,10 +291,12 @@ void Game::updatePvpBots(float dt) {
                         rpg::Flight flight;rpg::flightLaunch(flight,from,round.heading,e.vel,config);
                         round.rocket=true;round.vel=flight.vel;
                     } else round.vel=normalize(to-from)*58+Vec3(0,.5f*11.f*length(to-from)/58.f,0);
+                    if(!rocketRiotOn()&&wi==W_RPG){const auto& rc=rpg::config();round.rocket=true;round.heading=normalize(to-from);round.vel=round.heading*rc.launchSpeed;round.radius=rc.radius;round.dmg=rc.enemyDamage;round.selfDmg=rc.damage;round.armDist=rc.armDistance;round.fuse=std::min(4.f,rc.lifetime);}
+                    if(!rocketRiotOn()&&isArsenalLauncher(wi)){const auto profile=weaponLauncherProfile(wi);round.radius=profile.radius;round.dmg=profile.damage;round.selfDmg=profile.selfDamage;round.armDist=profile.armDistance;round.vel=normalize(to-from)*profile.speed+Vec3(0,.5f*profile.gravity*length(to-from)/profile.speed,0);}
                     if((pvpEvolutionOn()&&net.active())||rocketRiotOn())throwSubmit(round);
                     grenadesList.push_back(round);
-                }else addTracer(from,to);
-                SoundId sound=wi==1||wi==9||wi==W_M1911||wi==W_P38||wi==W_MARSHAL?SND_PISTOL:wi==5||wi==W_THUNDER||wi==W_COACH?SND_SHOTGUN:wi==7||wi==W_THOMPSON||wi==W_MP40||wi==W_KESTREL?SND_SMG:SND_RIFLE;
+                }else addTracer(from,to,0,wi);
+                SoundId sound=weaponFireSound(wi);
                 if(wi==9) {
                     const Vec3 report=e.pos+Vec3(0,1.3f,0);
                     const bool suppressed=w.armoryConfigured?armory::resolve(w.configuration).suppressed:w.suppressor;

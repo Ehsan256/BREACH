@@ -1,0 +1,150 @@
+{
+  "screenshots": 16,
+  "records": [
+    {
+      "file": "gfx-d2-broadleaf-close-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "47b513ad9d99d3c57b3d12adcc698c244a89a5b954bab39d63c3a2fa518d5920",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-close-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "db4c820e512f639e0b08444059e1ad3a2f13fae0f9f542d2065fd2c449c0c30f",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-close-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "36bf99b8f23a6cefed81a6d782169a595d41437711d69f507fc78c10b31b2b4b",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-close-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "77ae7dda9e982b418371105ec2695f15c623c9815548322207002d7323bf61cf",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-leaves-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "11b3fc5d0ea125f7c774a35025ad88383bad63e4b0474408564c44f1c39de523",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-leaves-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5f3fe692aeaedfd66c641eb439fd20be59699501f9b74f70f092edceeaf2837c",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-leaves-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a90fd852a9d67f4c6611aae7c9805c8b8021924380461e1ca611c0590fd102ad",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-leaves-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "a123b98745196988f6a28ffb020463c8d2d7d8f615dfde87a0fd5f190e7d3b6d",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-mid-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "471d72c3c9d1ba22fc88485e66666665b60e6eaf2353f860c3cb9c79f12e5ca5",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-mid-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "7c22bb51c22abf02fcd8bfb78d15a1a2b03d55a1b0a973a89fbb60463cd30222",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-mid-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "2602a23cad110f0db9e1bc4691548cfe85ea97c51628488f219315296293d0e0",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-mid-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b96a30998beb1dc30a3981c1d4dba8e400fe1f5083a52cc75c1fd07a9c5ea521",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-far-low.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d32c9a336e6ecc2f6136ca9c1370e9f837368e462d46f3290b3f949179ee9e50",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-far-medium.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "3f1414adfa4318d27170fa2d65b3483ae4818e9d0a702a760caa19fe51da5773",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-far-high.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "54d57e8a5fc444fa8c7ac4fa95937d86196efd7ead449a6e1ffe609a91775f16",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    },
+    {
+      "file": "gfx-d2-broadleaf-far-ultra.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "31a692804b2302605be6093b99521298d9d8932379167863ee371a6ef49fd0c1",
+      "engine_sha256": "0C00925B14DC1F8579644E95B4A3D0C3FDFBE1E01F8F1B9544F3A824BDB76859"
+    }
+  ],
+  "errors": []
+}

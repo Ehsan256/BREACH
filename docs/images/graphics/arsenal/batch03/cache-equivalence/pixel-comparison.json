@@ -1,0 +1,46 @@
+[
+  {
+    "enabled": "cache-on-w34-ads",
+    "disabled": "cache-off-w34-ads",
+    "exact_pixels_equal": true,
+    "resolution": [
+      1280,
+      720
+    ],
+    "enabled_sha256": "7fc6e1d58f7adbd91257ea1fbe965bc6075c533b9745ebd7dbc3c4a2ea5e43c7",
+    "disabled_sha256": "7fc6e1d58f7adbd91257ea1fbe965bc6075c533b9745ebd7dbc3c4a2ea5e43c7"
+  },
+  {
+    "enabled": "cache-on-w36-idle",
+    "disabled": "cache-off-w36-idle",
+    "exact_pixels_equal": true,
+    "resolution": [
+      1280,
+      720
+    ],
+    "enabled_sha256": "e25da8d6a45f20d552e71e5101bf94994243c68360f80694cca54c6143c70895",
+    "disabled_sha256": "e25da8d6a45f20d552e71e5101bf94994243c68360f80694cca54c6143c70895"
+  },
+  {
+    "enabled": "cache-on-w36-reload",
+    "disabled": "cache-off-w36-reload",
+    "exact_pixels_equal": true,
+    "resolution": [
+      1280,
+      720
+    ],
+    "enabled_sha256": "1811d491cd52f91d8239d72fc08d39a217d6c7573eef33558bfd8283fa19bb21",
+    "disabled_sha256": "1811d491cd52f91d8239d72fc08d39a217d6c7573eef33558bfd8283fa19bb21"
+  },
+  {
+    "enabled": "cache-world-on-w36-world-idle",
+    "disabled": "cache-world-off-w36-world-idle",
+    "exact_pixels_equal": true,
+    "resolution": [
+      1280,
+      720
+    ],
+    "enabled_sha256": "a0cc0c7848cfba4370133f228a2a912fdaeada6f8cd79e743ba42e624e25e1f6",
+    "disabled_sha256": "a0cc0c7848cfba4370133f228a2a912fdaeada6f8cd79e743ba42e624e25e1f6"
+  }
+]

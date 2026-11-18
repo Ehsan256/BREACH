@@ -1,0 +1,64 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 4 MB, peak commit 4 MB
+[combat] PASS front, rear and side hits choose the corresponding directional fall
+[combat] PASS impact direction follows the actor's facing
+[combat] PASS automatic fire cannot accumulate unbounded animation impulses
+[combat] PASS presentation cannot move, hurt, stun or rotate the gameplay actor
+[combat] PASS the render update does not deliver the same network hit impulse twice
+[combat] PASS hit springs settle after firing stops
+[combat] PASS invalid damage presentation cannot poison pose state
+[combat] PASS extraction rescue retains its authored downed pose
+Operator ghost_head: 4622 anatomical vertices, 8650 triangles
+Operator price_head: 4622 anatomical vertices, 8634 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator farah_wrap: 273 anatomical vertices, 478 triangles
+Operator farah_head: 4622 anatomical vertices, 8458 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator soap_head: 4622 anatomical vertices, 8656 triangles
+Operator uniform_upperarm: 695 anatomical vertices, 1344 triangles
+Operator uniform_forearm: 695 anatomical vertices, 1344 triangles
+Operator uniform_thigh: 695 anatomical vertices, 1344 triangles
+Operator uniform_shin: 695 anatomical vertices, 1344 triangles
+Soldier model: ~33044 triangles, 31 draw calls per enemy
+[combat] PASS directional corpses fit the upper floor for all four operators
+[combat] PASS fallen weapons and bodies remain on their own floor
+[combat] PASS complete directional death animations produce finite poses
+[combat] PASS spawn protection does not produce a false hit reaction
+[combat] PASS authoritative armored PvP damage drives a directional mesh reaction
+[combat] PASS a lethal PvP hit grounds the correct forward death pose
+[combat] PASS repeated damage on an already dead PvP target cannot restart the fall
+[combat] PASS shock attenuation respects range and cover
+[combat] PASS invalid blast inputs are rejected
+[shipment] PvpRules check ok (id 7)
+[combat] PASS a nearby explosion schedules a traveling shock and real wood debris
+[combat] PASS shock reaches the camera without changing input or movement
+[combat] PASS repeated barrages keep fixed debris and pending-shock budgets
+[combat] PASS falling debris collides with the real upper floor and settles
+[combat] PASS debris expires completely rather than accumulating across a match
+[combat] PASS swept debris cannot pass through a wall at high speed
+[combat] PASS round reset removes all presentation state
+[combat] PASS refined gun audio remains finite, audible and below its original peak
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: hosting on udp 25983 (coop=0)
+[combat] PASS reaction network fixture binds a real host socket
+net: discovery on 2 subnet broadcast(s) + 255.255.255.255 (udp 25983)
+net: searching for host on udp 25983 (127.0.0.1)
+net: discovery ping from 127.0.0.1:52499
+net: host found, handshaking
+net: player 2 (REACTION_OBSERV) joined team 1 from port 52499
+net: joined as id 2 team 1
+[combat] PASS reaction observer completes the actual UDP handshake
+[combat] PASS authenticated PH creates a remote directional reaction
+[combat] PASS a duplicated reliable hit cannot stack another pose impulse
+[combat] PASS new absolute-health refreshes do not replay the previous flinch
+[combat] PASS stale and wrong-life hits cannot replace live pose or health
+[combat] PASS malformed impact metadata is rejected atomically
+[combat] PASS newer health refresh recovers a skipped lethal impact
+[combat] PASS a late original lethal event cannot rewind the recovered death
+[combat] PASS newer refreshes carrying the same impact do not replay death
+[combat] PASS a delayed previous-life lethal hit cannot kill the respawned actor
+[combat] 36 passed, 0 failed
+[mem] exit: working set 18 MB, peak working set 24 MB, commit 10 MB, peak commit 20 MB

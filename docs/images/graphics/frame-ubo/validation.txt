@@ -1,0 +1,30 @@
+Development: build_depth; final incremental link: build.log; complete guarded
+source/header inputs: source-inputs.json. Loader changes received a full rebuild.
+Frozen: build_frame_ubo; runtime-copy.json verifies 681 local asset files;
+runtime-copy.pe.json verifies ten mapped PE sections and ABI header fields.
+
+--alltests --mute: exit 0, 47 suites, 4,371 PASS lines, 0 FAIL, 226.78 seconds.
+--graphicstest: 61 checks; included in the full runner above. New packing checks
+cover std140 offsets/matrix order, RGB-to-vec4 array stride, bounded/null light
+arrays, stale-slot clearing and custom-source compatibility.
+GPU driver: each participating program reports the expected 768-byte block.
+Assets/generated shaders: 310 attributed payloads, zero errors.
+Captures: 28 PNG/log/manifest records, zero errors.
+Capture asset fingerprints: zero unexpected differences; two intentional block
+source mutations restored exactly after capture.
+Image parity: all five named pairs have mean absolute RGB difference 0 and no
+pixels differing by more than eight levels, including dynamic explosion lights.
+Final serial benchmark sweep: 20 rows; no concurrent Breach instances.
+Additional same-development-binary A/B: four map-2 rows, retained.
+
+Initial GPU fallback: old uniform-buffer target enum corrected. All 51 local
+numeric GL definitions match the official Khronos core/extension headers.
+Negative layout case: 1024-byte driver block rejected against 768-byte CPU store;
+individual-uniform shader recovery produces identical output.
+Negative compile case: UBO-only error selects the individual-uniform branch;
+identical output. Valid frozen source restored after each case.
+Pre-UBO custom MW4_SCENEFS source: compatible, identical output.
+
+No assertion was weakened. Generic map-audit failures remain documented with
+their pre-change comparison in ../terrain-rocks/; this checkpoint makes no new
+claim that the separate --maptest audit is green.

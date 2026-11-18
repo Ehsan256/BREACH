@@ -1,6 +1,18 @@
 #include "game.h"
+#include "screen_ao.h"
 #include "hunt_props.h"
 #include "classic_dust2.h"
+#include "material_loader.h"
+#include "depth_mesh.h"
+#include "vegetation.h"
+#include "sky_environment.h"
+#include "environment_probe.h"
+#include "terrain_render.h"
+#include "water_surface.h"
+#include "frame_constants.h"
+#include "cascaded_shadow.h"
+#include "graphics_capture.h"
+#include "weather.h"
 #include "hud_layout.h"
 #include "pad.h"
 #include "models.h"
@@ -9,8 +21,6 @@
 #include "dshk.h"
 #include "level_kit.h"
 #include "pvp_visibility.h"
-float weatherWet(int mapIdx, int quality);
-void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& ambient);
 
 #include <cmath>
 #include <cstdlib>
@@ -60,6 +70,8 @@ struct Frustum {
     }
 };
 static Frustum g_camFrustum, g_shadowFrustum;
+static VegetationFrame g_vegetationFrame;
+static TerrainFrame g_terrainFrame;
 
 // conservative enemy bounds: feet position + a body-sized sphere (covers death rolls and swinging limbs), scaled for heavies / bosses
 static bool enemyInFrustum(const Frustum& f, const Enemy& e) {
@@ -98,15 +110,19 @@ void Game::fitShadowToCamera(const Vec3& cam, const Vec3& fwd) {
 }
 
 void Game::sceneSelect(int v) {
-    if (v == sceneVarCur || !sceneVar[v].prog) return;
-    std::swap(sceneShader, sceneVar[sceneVarCur]);       // park the current program (with its uniform-location cache)
-    std::swap(sceneShader, sceneVar[v]);                 // check the wanted one out
+    if(v==sceneVarCur)return;
+    Shader& target=v<4?sceneVar[v]:physicalSceneShader(v-4);
+    if(!target.prog)return;
+    Shader& current=sceneVarCur<4?sceneVar[sceneVarCur]:physicalSceneShader(sceneVarCur-4);
+    std::swap(sceneShader,current);
+    std::swap(sceneShader,target);
     sceneVarCur = v;
 }
 
 // everything the scene shader needs once per frame; re-sent whenever the variant (a different program) is switched in
 void Game::sceneUploadFrame() {
     Shader& S = sceneShader;
+    const bool sharedFrame=frameConstantsBound(S.prog);
     const Vec3 L = normalize(sunDir);
     const int tier = clampInt(gfxQuality, 0, 3);
     static const float nrmD[4] = {24.0f, 32.0f, 38.0f, 50.0f}, detD[4] = {16.0f, 24.0f, 30.0f, 40.0f};
@@ -114,32 +130,41 @@ void Game::sceneUploadFrame() {
     S.setMat4("uVP", sceneFrame.vp);
     S.setMat4("uModel", Mat4());
     S.set1i("uTex", 0);
-    S.set3f("uLightDir", L);
-    S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
     const float blackout=rocketRiotBlackoutBlend();
-    // Fade the lighting itself. Explosion point lights remain in linear HDR,
-    // so a blast reveals nearby walls and players instead of brightening a
-    // black screen overlay. A tiny cool ambient term preserves silhouettes.
-    S.set3f("uLightColor", sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
-    S.set3f("uAmbient", lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
-    S.set3f("uViewPos", sceneFrame.camPos);
-    S.set3f("uFogColor", lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout));
-    S.set1f("uFogDensity", waveEncounterFog());
-    S.setMat4("uShadowVP", shadowVP);
-    S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
-    S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
-    S.set1f("uShadowSpan", shadowFitSpan);
-    S.set1f("uShadowFit", shadowFitOn ? 1.0f : 0.0f);
+    S.set1i("uPhysicalMaterial",0);
+    S.set1i("uLegacyShading",getenv("MW4_OLDPBR")?1:0);
+    S.set1i("uAntiTile",gfxQuality>0&&!getenv("MW4_NOTILING")?1:0);
+    if(!sharedFrame){
+        S.set3f("uLightDir", L);
+        S.set3f("uBounceDir", normalize(Vec3(-L.x, 0.15f, -L.z)));
+        S.set3f("uLightColor", sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
+        S.set3f("uAmbient", lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
+    }
+    bindEnvironmentProbe(S,lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout));
+    screenAoBind(S);
+    cascadedShadowUniforms(S,g_vegetationFrame.cascades);
+    if(!sharedFrame){
+        S.set3f("uViewPos", sceneFrame.camPos);
+        S.set3f("uFogColor", lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout));
+        S.set1f("uFogDensity", waveEncounterFog());
+        S.setMat4("uShadowVP", shadowVP);
+        S.set1i("uShadowOn", (shadow.tex && !noSun) ? 1 : 0);
+        S.set1f("uShadowTexel", shadow.size > 0 ? 1.0f / (float)shadow.size : 1.0f / 1024.0f);
+        S.set1f("uShadowSpan", shadowFitSpan);
+        S.set1f("uShadowFit", shadowFitOn ? 1.0f : 0.0f);
+    }
     S.set2f("uShadowLod", lodA[tier], lodB[tier]);
     S.set1f("uNormalDist", nrmD[tier]);
     S.set1f("uDetailDist", detD[tier]);
     S.set1f("uEmissive", 0.0f);
-    S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
-    S.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
-    S.set1i("uThermal",sceneThermalActive()?1:0);
+    if(!sharedFrame){
+        S.set1i("uShadowTaps", tier >= 2 ? 8 : (tier == 1 ? 4 : 1));
+        S.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
+        S.set1i("uThermal",sceneThermalActive()?1:0);
+    }
     S.set1f("uHeat", 0.f);
     S.set1i("uFaceMask", 0);
-    if (sceneVarCur == 0 || sceneVarCur == 2) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
+    if (!sharedFrame&&(sceneVarCur == 0 || sceneVarCur == 2 || sceneVarCur == 4)) {    // dark maps: nearest lamps / muzzle flashes as real point lights, plus the flashlight cone
         int pc = sceneFrame.pc;
         S.set1i("uPointCount", pc);
         if (pc > 0) {
@@ -156,7 +181,7 @@ void Game::sceneUploadFrame() {
         }
     }
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, shadow.tex);
+    glBindTexture(GL_TEXTURE_2D, g_vegetationFrame.shadowTexture);
     S.set1i("uShadowMap", 1);
     glActiveTexture(GL_TEXTURE2);
     S.set1i("uNormalMap", 2);
@@ -166,6 +191,7 @@ void Game::sceneUploadFrame() {
 }
 
 void Game::render() {
+    graphicsCaptureCamera(freecamPos,freecamYaw,freecamPitch,freecam,shotPath,shotFrame,frameNo);
     static const bool profileStalls=getenv("MW4_PERF")!=nullptr;
     LARGE_INTEGER stageStart{};
     if(profileStalls)QueryPerformanceCounter(&stageStart);
@@ -220,13 +246,43 @@ void Game::render() {
     g_camFrustum.set(vp);
     if (!noSun) fitShadowToCamera(aerial?player.pos+Vec3(0,1.7f,0):camPos, fwd);        // keep the shadow box on the terrain
     g_shadowFrustum.set(shadowVP);
+    const float blackout=rocketRiotBlackoutBlend();
+    g_vegetationFrame.vp=vp;g_vegetationFrame.shadowVP=shadowVP;
+    g_vegetationFrame.camera=camPos;g_vegetationFrame.lightDir=sunDir;
+    g_vegetationFrame.lightColor=sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout));
+    g_vegetationFrame.ambient=lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
+    g_vegetationFrame.fogColor=lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout);g_vegetationFrame.fogDensity=waveEncounterFog();
+    g_vegetationFrame.time=gameTime;g_vegetationFrame.quality=gfxQuality;
+    g_vegetationFrame.wind=weatherWind(mapIndex,gameTime);
+    g_vegetationFrame.shadowTexture=shadow.tex;g_vegetationFrame.shadowSize=shadow.size;
+    g_vegetationFrame.shadowSpan=shadowFitSpan;g_vegetationFrame.shadowFit=shadowFitOn?1.f:0.f;
+    g_vegetationFrame.shadowTaps=gfxQuality>=2?8:gfxQuality==1?4:1;
+    g_vegetationFrame.sun=!noSun;g_vegetationFrame.tonemap=!(postEnabled&&gfxQuality>0);
+    g_vegetationFrame.thermal=sceneThermalActive();
+    GLuint cascadeTexture=cascadedShadowPrepare(mapIndex,gfxQuality,!noSun,camPos,fwd,camUp,1.f/proj.m[0],1.f/proj.m[5],sunDir,g_vegetationFrame.cascades);
+    if(cascadeTexture)g_vegetationFrame.shadowTexture=cascadeTexture;
+    static_cast<VegetationFrame&>(g_terrainFrame)=g_vegetationFrame;
     stage("camera");
 
     // ---- shadow pass (renders into its own target)
     gfxperf::passBegin(GP_SHADOW);
-    shadow.begin();
-    if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
-    shadow.end(width, height);
+    if(cascadeTexture) {
+        Mat4 singleVP=shadowVP;
+        cascadedShadowBegin();
+        for(int i=0;i<g_vegetationFrame.cascades.count;i++) {
+            cascadedShadowTile(i);shadowVP=g_vegetationFrame.cascades.matrices[i];
+            g_vegetationFrame.shadowCascade=g_terrainFrame.shadowCascade=i;
+            g_vegetationFrame.shadowVP=g_terrainFrame.shadowVP=shadowVP;g_shadowFrustum.set(shadowVP);
+            if(!(dbg&4))drawShadowCasters();
+        }
+        cascadedShadowEnd(width,height);
+        shadowVP=singleVP;g_vegetationFrame.shadowVP=g_terrainFrame.shadowVP=singleVP;g_shadowFrustum.set(singleVP);
+        g_vegetationFrame.shadowCascade=g_terrainFrame.shadowCascade=-1;
+    } else {
+        shadow.begin();
+        if (!(dbg & 4) && !noSun) drawShadowCasters();       // indoor maps have no sun: nothing to shadow
+        shadow.end(width, height);
+    }
     gfxperf::passEnd(GP_SHADOW);
     stage("shadow");
 
@@ -259,7 +315,6 @@ void Game::render() {
             lastW=expectedW;lastH=expectedH;lastQ=gfxQuality;lastOutW=width;lastOutH=height;
         }
     }
-    const float blackout=rocketRiotBlackoutBlend();
     const Vec3 frameFog=lerp(fogColor,Vec3(.002f,.0035f,.006f),blackout);
     if(aerial)glClearColor(.02f,.035f,.05f,1.f);else glClearColor(frameFog.x, frameFog.y, frameFog.z, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -267,6 +322,36 @@ void Game::render() {
 
     // ---- world (sky is drawn last, only where nothing covers it: saves a full-screen cloud shader)
     updatePointLights();
+    g_terrainFrame.pointCount=pointCount;
+    g_terrainFrame.pointPositions=pointPos;g_terrainFrame.pointColors=pointColor;
+    g_terrainFrame.spotIntensity=0;
+    if(flashLevel>.01f&&state!=ST_MENU&&!gunshipActive()) {
+        Vec3 forward=cameraForward(),right=cameraRight(),up=cross(right,forward);
+        g_terrainFrame.spotPosition=camPos+right*.16f-up*.14f+forward*.25f;
+        g_terrainFrame.spotDirection=forward;g_terrainFrame.spotIntensity=flashLevel;
+    }
+    g_vegetationFrame=g_terrainFrame;
+    frameConstantsUpdate(g_terrainFrame);
+    sceneFrame.vp=vp;sceneFrame.camPos=camPos;
+    beginArmoryGlassFrame(*this);
+    gfxperf::passBegin(GP_DEPTH);
+    if(!(dbg&8)) {
+        const bool aerialBsp=aerial&&dust2Active();
+        if(aerialBsp)glDisable(GL_CULL_FACE);
+        glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+        shadowShader.use();shadowShader.setMat4("uVP",vp);shadowShader.setMat4("uModel",Mat4());
+        if(!g_levelChunks.empty()) {
+            for(auto& chunk:g_levelChunks)if(chunk.m.indexCount&&g_camFrustum.box(chunk.mn,chunk.mx))drawMeshDepth(chunk.m);
+        } else for(int material=0;material<MAT_COUNT;material++)if(levelMeshes[material].indexCount)drawMeshDepth(levelMeshes[material]);
+        terrainDrawDepth(g_terrainFrame,shadowShader,false);waterSurfaceDrawDepth(g_terrainFrame,shadowShader);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        if(aerialBsp)glEnable(GL_CULL_FACE);
+    }
+    gfxperf::passEnd(GP_DEPTH);
+    gfxperf::passBegin(GP_AO);
+    screenAoRender(usePost?post.sceneFbo:0,usePost&&!(dbg&8)?post.sceneDepth:0,
+                   usePost?post.w:width,usePost?post.h:height,usePost?post.rw:width,usePost?post.rh:height,proj,gfxQuality);
+    gfxperf::passEnd(GP_AO);
     gfxperf::passBegin(GP_WORLD);
     if (!(dbg & 8)) drawScene(vp, view, camPos);
     gfxperf::passEnd(GP_WORLD);
@@ -313,7 +398,11 @@ void Game::render() {
         }
     }
 
-    if (state != ST_MENU && !aerial) weatherDraw(mapIndex, renderScale < 0.7f ? 0 : gfxQuality, gameTime, (float)width / height, ambient*lerpf(1.f,.035f,blackout));
+    if (!(dbg&128)&&state != ST_MENU && !aerial) {
+        WeatherView weatherView;weatherView.vp=vp;weatherView.camera=camPos;weatherView.right=right;weatherView.up=up;weatherView.tonemap=!(postEnabled&&gfxQuality>0);
+        weatherDraw(mapIndex,renderScale<.7f?0:gfxQuality,gameTime,float(width)/height,ambient*lerpf(1.f,.035f,blackout),weatherView);
+    }
+    drawArmoryGlassFrame(*this);
     gfxperf::passEnd(GP_FX);
     stage("effects");
 
@@ -345,11 +434,11 @@ void Game::render() {
     // ---- hud
     if (!(dbg & 64)) {
         hud.begin(width, height);
-        const bool fixedUi=aerial||antiAirHandsBusy()||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE;
+        const bool fixedUi=aerial||antiAirHandsBusy()||(pvpOn()&&pvpm.over)||state==ST_MENU||state==ST_PAUSE||state==ST_DEAD||wpnMenuOpen||armoryVisible();
         hud.userScale = fixedUi?1.f:std::min(1.0f, g_set.hudScale); hud.userAlpha = fixedUi?1.f:g_set.hudOpacity;
         g_hudBoost = fixedUi?1.f:std::max(1.f,g_set.hudScale); // Sensor markers and menu hit targets share client coordinates.
-        drawHUD(vp);
-        if (!aerial && state != ST_MENU && state != ST_PAUSE && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
+        if(state==ST_DEAD&&deathLoadoutOpen)arsenalDraw();else drawHUD(vp);
+        if (!aerial && state != ST_MENU && state != ST_PAUSE && !deathLoadoutOpen && !(gameMode == MODE_EXTRACTION && ex.result)) drawBossBar();
         drawFps();               // menu.cpp: FPS / ping line (stats zone), drawn with the rest of the HUD so it scales with it
         drawPerfGraph();         // gfx_perf.cpp: F3 frametime graph
         drawNetDiagnostics();
@@ -374,12 +463,16 @@ void Game::drawSky(const Vec3& fwd) {
     glDepthMask(GL_FALSE);
     glDisable(GL_CULL_FACE);
     skyShader.use();
+    bindSkyEnvironment(skyShader);
+    skyShader.set1i("uIblCapture",0);
     skyShader.set3f("uCamRight", right);
     skyShader.set3f("uCamUp", up);
     skyShader.set3f("uCamForward", fwd);
     skyShader.set1f("uTanHalfFov", tanHalf);
     skyShader.set1f("uAspect", (float)width / height);
     skyShader.set1f("uTime", gameTime);
+    Vec3 cloudTravel=weatherWindTravel(mapIndex,gameTime)*.013f;
+    skyShader.set2f("uCloudTravel",cloudTravel.x,cloudTravel.z);
     skyShader.set3f("uSunDir", sunDir);
     skyShader.set1i("uTonemap", postEnabled && gfxQuality > 0 ? 0 : 1);
     skyShader.set1f("uNight", skyNight);
@@ -414,15 +507,26 @@ void Game::drawShadowCasters() {
     }
     Mat4 id;
     // shadows use the plain (unsplit, no AO) level meshes: fewer triangles
-    for (int i = 0; i < MAT_COUNT; i++) {
+    shadowShader.setMat4("uModel",id);
+    const bool batched=g_vegetationFrame.shadowCascade>=0&&drawShadowDepthBatches(shadowVP,g_vegetationFrame.cascades,
+        g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir);
+    if(!batched)for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
         shadowShader.setMat4("uModel", id);
-        levelMeshes[i].draw();
+        drawMeshDepth(levelMeshes[i]);
     }
     const Vec3 cp = cameraPos();
+    terrainDrawDepth(g_terrainFrame,shadowShader,true);
+    vegetationDrawShadow(g_vegetationFrame,shadowShader);
+    shadowShader.use();
     if(evoReplayActive())evoReplayDrawActors(true);
     if(!evoReplayActive())for (auto& e : enemies) {
+
         if (!enemyInFrustum(g_shadowFrustum, e)) continue;                  // outside the shadow box: cannot shade anything visible
+        float casterScale=e.scale>.1f?e.scale:1.f,casterRadius=2.2f*casterScale+.3f;
+        Vec3 casterCenter=e.pos+Vec3(0,.95f*casterScale,0);
+        if(!cascadedShadowCasterVisible(g_vegetationFrame.cascades,g_vegetationFrame.shadowCascade,g_vegetationFrame.camera,sunDir,
+                                       casterCenter-Vec3(casterRadius),casterCenter+Vec3(casterRadius),-2.f))continue;
         if(extractionDrawImported(e,gameTime,shadowShader,true))continue;
         const float dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
         const bool farCaster = dx * dx + dz * dz > 40.0f * 40.0f;           // small bits do not show in a distant shadow
@@ -434,6 +538,10 @@ void Game::drawShadowCasters() {
             shadowShader.setMat4("uModel", m);
             if(mat>=WORLD_WEAPON_ID&&mat<WORLD_WEAPON_ID+WEAPON_COUNT*WORLD_WEAPON_STRIDE) {
                 int w=(mat-WORLD_WEAPON_ID)/WORLD_WEAPON_STRIDE,s=(mat-WORLD_WEAPON_ID)%WORLD_WEAPON_STRIDE;
+                if(isArsenalWeapon(w)) {
+                    auto config=e.presentation.armoryConfigured&&e.presentation.configuration.weapon==w?e.presentation.configuration:armory::fromLegacy(w,-1,false,false,e.presentation.camo);
+                    drawArmoryWeaponShadow(*this,shadowShader,m,config,s);return;
+                }
                 if(s<3)vmGun[w][s].draw();else if(s==3)vmMag[w].draw();else if(s==4)vmExtra[w].draw();else vmBastionCover.draw();return;
             }
             enemyDrawMesh(mat);
@@ -443,9 +551,7 @@ void Game::drawShadowCasters() {
 
 void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     (void)view;
-    // The day-map presets normally compile out all point lights, including
-    // quality zero. Blackout always retains a small bounded transient budget.
-    const int pc = std::min(pointCount,rocketRiotBlackoutBlend()>0?std::max(4,pointLimit):pointLimit);
+    const int pc = pointCount;
     const bool flash = flashLevel > 0.01f && state != ST_MENU;
     const bool lite = pc == 0 && !flash;          // day maps: the point-light / flashlight code is compiled out of the shader variant
     sceneFrame.vp = vp; sceneFrame.camPos = camPos; sceneFrame.pc = pc;
@@ -453,33 +559,24 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.use();
     sceneUploadFrame();
 
-    // depth pre-pass: the expensive fragment shader then runs once per visible pixel instead of once per overlapping surface
+    // Opaque depth has already been drawn before the optional screen AO pass.
     // Classic BSP ceilings have inward-facing surfaces. From the aircraft,
     // show their reverse side too so covered rooms remain visually occluded.
     const bool aerialBsp=gunshipActive()&&dust2Active();
     if(aerialBsp)glDisable(GL_CULL_FACE);
-    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-    shadowShader.use();
-    shadowShader.setMat4("uVP", vp);
-    shadowShader.setMat4("uModel", Mat4());
     const bool chunked = !g_levelChunks.empty();
-    if (chunked) { for (auto& c : g_levelChunks) if (c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) c.m.draw(); }
-    else
-    for (int i = 0; i < MAT_COUNT; i++) {
-        if (levelMeshes[i].indexCount) levelMeshes[i].draw();
-    }
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     sceneShader.use();
     glDepthFunc(GL_LEQUAL);
 
     static const float specs[MAT_COUNT] = {0.02f, 0.10f, 0.03f, 0.46f, 0.02f, 0.01f, 0.34f};
     const float wet = weatherWet(mapIndex, gfxQuality);
-    static const float roughness[MAT_COUNT] = {0.94f, 0.90f, 0.92f, 0.44f, 0.88f, 0.96f, 0.72f};
     for (int i = 0; i < MAT_COUNT; i++) {
         if (!levelMeshes[i].indexCount) continue;
-        glActiveTexture(GL_TEXTURE0);
         MatMaps& maps=(gameMode==MODE_EXTRACTION && (i==MAT_CONCRETE||i==MAT_METAL) && exMaterials[i==MAT_METAL?1:0].albedo.id)?exMaterials[i==MAT_METAL?1:0]:matMaps[i];
         const bool classic=dust2Active();
+        int variant=!classic&&maps.physical?(lite?5:4):(lite?1:0);
+        if(sceneVarCur!=variant){sceneSelect(variant);sceneShader.use();sceneUploadFrame();}
+        glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uBakedMap",classic?1:0);
         glBindTexture(GL_TEXTURE_2D,classic?dust2Atlas(i).id:maps.albedo.id);
         glActiveTexture(GL_TEXTURE2);
@@ -488,18 +585,28 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
         glBindTexture(GL_TEXTURE_2D, maps.rough.id);
         glActiveTexture(GL_TEXTURE0);
         sceneShader.set1i("uUseTex", 1);
-        int hasMaps = !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
+        int hasMaps = !graphicsVeryLow() && !classic && (i != MAT_WHITE) && maps.normal.id && maps.rough.id;
         sceneShader.set1i("uUseNormal", hasMaps ? 1 : 0);
         sceneShader.set1i("uUseRough", hasMaps ? 1 : 0);
+        sceneShader.set1i("uPhysicalMaterial",!classic&&maps.physical?1:0);
+        sceneShader.set1i("uNormalRG",maps.normalRG?1:0);
+        sceneShader.set1i("uWorldUV",materialDesc(i).worldUV?1:0);
+        bool homogeneous=i==MAT_DESERT_SAND||i==MAT_DRY_SOIL||i==MAT_GRAVEL||i==MAT_MUD||i==MAT_GRASS_DIRT||i==MAT_STUCCO||i==MAT_PLASTER;
+        int tileMode=gfxQuality==1&&homogeneous&&!getenv("MW4_FULLTILING")?2:1;
+        sceneShader.set1i("uAntiTile",gfxQuality>0&&materialDesc(i).worldUV&&!getenv("MW4_NOTILING")?tileMode:0);
+        sceneShader.set1f("uRepeatMeters",materialDesc(i).repeatMeters);
         sceneShader.set1f("uDetail", hasMaps ? 0.6f : 0.0f);
         sceneShader.set3f("uBaseColor", Vec3(1, 1, 1));
         sceneShader.set1f("uSpecular", specs[i] + wet * (i == MAT_ASPHALT ? 0.30f : i == MAT_GROUND || i == MAT_CONCRETE || i == MAT_SAND ? 0.16f : 0.08f));
-        sceneShader.set1f("uRoughness", roughness[i] * (1.0f - 0.45f * wet));
+        sceneShader.set1f("uRoughness", materialDesc(i).roughness * (1.0f - 0.45f * wet));
         sceneShader.setMat4("uModel", Mat4());
         if (chunked) { for (auto& c : g_levelChunks) if (c.mat == i && c.m.indexCount && g_camFrustum.box(c.mn, c.mx)) c.m.draw(); }
         else levelMeshes[i].draw();
     }
 
+    terrainDraw(g_terrainFrame);
+    waterSurfaceDraw(g_terrainFrame);
+    sceneShader.use();
     glDepthFunc(GL_LESS);
     if(aerialBsp)glEnable(GL_CULL_FACE);
     sceneShader.set1i("uBakedMap",0);
@@ -512,6 +619,11 @@ void Game::drawScene(const Mat4& vp, const Mat4& view, const Vec3& camPos) {
     sceneShader.set1f("uDetail", 0.0f);
     sceneShader.set1f("uSpecular", 0.02f);
     sceneShader.set1f("uRoughness", 0.88f);
+
+    if(vegetationUseInstances()) {
+        vegetationDraw(g_vegetationFrame,sceneShader);
+        sceneShader.use();sceneUploadFrame();
+    }
 
     auto drawCube = [&](const Vec3& c, const Vec3& s, const Vec3& col, float ry = 0.0f) {
         Mat4 m = Mat4::translation(c) * Mat4::rotationY(ry) * Mat4::scaling(s);
@@ -1229,7 +1341,17 @@ void Game::drawHUD(const Mat4& vp) {
         }
     }
 
-    if (state == ST_DEAD) gadgetPickDraw(W, H);
+    if (state == ST_DEAD) {
+        gadgetPickDraw(W,H);
+        if(!gadgetPickOpen&&!(pvpOn()&&pvpm.over)) {
+            const auto* kit=armory::activeLoadout(prog::g_prof.inventory);
+            std::string line=deathLoadoutAllowed()?"L  EDIT LOADOUT  /  ":"MODE ASSIGNED WEAPONS  /  ";
+            line+=kit&&deathLoadoutAllowed()?kit->name+" : "+armory::weaponName(kit->build[0].weapon)+" + "+armory::weaponName(kit->build[1].weapon):"KEEP CURRENT KIT";
+            hud.rect(W*.12f,H-62*ui,W*.76f,36*ui,{.02f,.035f,.04f,.94f});
+            float ts=hudFit(.42f*ui,fontSmall.measure(line,.42f*ui),W*.72f);
+            hud.centered(fontSmall,cx,H-53*ui,ts,C_WHITE,line);
+        }
+    }
     airDrawHud(vp);
     palaceDrawHud();castelDrawHud(vp);trainDrawHud(vp);huntHud();juggernautHud();rocketRiotHud();
     if (pvpOn()) { pvpDrawHud();pvpDrawDroneHud(vp); if (pvpm.over) pvpDrawSummary(); }   // PvP strip + end of match card (hud_fx.cpp)

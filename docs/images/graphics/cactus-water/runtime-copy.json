@@ -1,0 +1,12 @@
+﻿{
+    "Source":  "D:\\Game\\BREACH\\build_depth",
+    "Destination":  "D:\\Game\\BREACH\\build_cactus_water",
+    "EngineSHA256":  "5F6C8884A4913BC7BD1472A91EBBCFC97E26089EAD447DC9E68062F0510E5FBF",
+    "ConfigBefore":  "absent",
+    "ConfigAfter":  "absent",
+    "VerifiedLocalAssetFiles":  680,
+    "AssetSetSHA256":  "A3592E7E9CC27C31D7F405CF0D829B3CE0031C0635B00B4E5BEDA661B4920085",
+    "RuntimePEReceipt":  "runtime-copy.pe.json",
+    "DebugStripped":  true,
+    "AssetPolicy":  "Every source asset copied and hashed at its exact destination; no parent-folder fallback required"
+}

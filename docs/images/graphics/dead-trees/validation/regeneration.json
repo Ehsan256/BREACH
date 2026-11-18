@@ -1,0 +1,15 @@
+{
+  "verified_files": 10,
+  "sha256": {
+    "assets/models/LICENSES.txt": "ba454aabccee9aa1d0070ef5d5510489cf501f34567a2e2ceae0eaae74fdf09d",
+    "assets/models/manifest.json": "93013e073bb25fef81c9e8a65df875206a583e98a1b5e4b186e3cb31716f7cd3",
+    "assets/models/plants/dead_pine_snag.bmesh": "91405570baa8881239d4f41e1c92b1473484a7188c9abdcf1bccb56fd489aaee",
+    "assets/models/plants/dead_pine_snag.json": "9bf03121946b86c050dfbf6814bcc911ff671704a26232ce707046dcd0708fb7",
+    "assets/models/plants/dead_spreading_tree.bmesh": "c2027420151cfa38fc1c6be7586ea480815354a836670aad92fff5a95178c253",
+    "assets/models/plants/dead_spreading_tree.json": "6971be5f0803811874f678b6b20bd729f2f783d7c01701e056e350753463411f",
+    "assets/models/plants/temperate_pine_1.bmesh": "09252cdeee305baa924af6630c23b81eb7b3e4e9afaf04c5c7bb271e6809117a",
+    "assets/models/plants/temperate_pine_1.json": "04b70780ca152a062a815264aaf506d621b52e289ef532364340ced453c1b725",
+    "assets/models/plants/temperate_pine_2.bmesh": "da250670011f6c831218960fe82aa393462ab8626b764d49eb3f4ee5c73b0f92",
+    "assets/models/plants/temperate_pine_2.json": "63865e3223b2be334f4a02a58d1bcb4b49f151ff9bf9c80fd33be0c47671a336"
+  }
+}

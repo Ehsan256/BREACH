@@ -1,0 +1,249 @@
+{
+  "screenshots": 27,
+  "records": [
+    {
+      "file": "gfx-map-0-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "4434e423b37d134c9f82eb95eecbc24c01a2c94d41ced246b7a818c107055bcb",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-1-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5e764081b1f72f18f9008da040f5942fe28bc227255a41af807e19878d839171",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-2-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "cc1f86e63335b64f1870c9b0b0b5086819a779db7f8d723171d61f913de68aeb",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-3-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5fd6026e4531113dff68b754cb087b884fcd13bddf90033a8b54331ff57138fd",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-4-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c56e49a4da1112bfc0ee2c16bd0af3f3a923c85065d5c2531029fabc5e5b8840",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-5-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "1447667ef510212b53bf7b1a3c13ff907d5cda2b7de3f7dd41d1da0518ffe425",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-6-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "887a9fd6b3cf8b424dbc52f508216851fd4926b109af0fdab7ab10d70f7c8c42",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-7-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "1a84d11506b2925516a9ce22859b451cd77cd2657278a86acb38250dc94d7aa3",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-8-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "1031fb194930d1e2f026c76ae289867ab229ba46cf7e0005b88d46f177dc9ed5",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-9-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "eee09529fc3a687dd307076edff69bd8312b891884415e5443810eba715ba81f",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-10-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "b0128aa5d31e2106ff0a0416ac9e5eca2ff0cb873f54aa8a5b08725e5094891d",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-11-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "e779ffa33bf049038b78113a740ded1e9ed7ab5251ee75de560830ecc7494ff3",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-12-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "46c204b2c1e15ce67b8072a2e852e6c849eb7d0c0ffc986e105518e332d3e802",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-13-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d2dfe1a7e4909d049dc4fecfc6dae9e79db0b64242c9198255c2e5537686b216",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-14-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "94e53f2b8cdfffff846d5ed50d19ac1760395adc91782a4106feedaa1f234fb6",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-15-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c1aa03baeb69b5f87a3cc7fc01984f62b7c717ca00a1dedcd692e7d207d53169",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-16-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "38f15c103f18c434d7d0000e1f275312ed26755ceaa11020bd9fcb4ac1727235",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-17-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "f850e30807f35638353e6c67ac8737a4ccb4c3cc605790f5ddfa48d2de671de1",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-18-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "fca1b7141caede48da86261c8d428ba66593e2a5f228fed88fc8af5193f2f3d2",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-19-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "2157cd22a916a572f7b78da9247971bf5c50cb89b64f45c1ac901008f865c0a8",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-20-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "05a45b1a3c1ee4420df4bed9f2c5e32222bfccc02ba07028d3bd35a5afe5b4f0",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-21-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "545c26c80300da4642b38921482132b0296e4a38c8e9ea390bf90611ba456381",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-22-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "c4be47fb6ac20a1c25a7f750dcf412650b036fdc1f710c5e5b6e455e625c4e98",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-23-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d198bad1c1b9869b6afa29fb193aaa2a9696f6392d442178928eb1c777d5cf62",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-24-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "1fc967e2720ce22c779099ca904785a891a8acb0bbc4c3c8202101278db95b2b",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-25-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "5f2a76058809de5270770e038c13d5814eca5586d008e8bfaa17d378413aa3e1",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    },
+    {
+      "file": "gfx-map-26-spawn-verylow.png",
+      "resolution": [
+        1920,
+        1080
+      ],
+      "sha256": "d4774c980484b48e14c343f8cdb6fbf63c3ac783ffa3a0b57f62e66a5b767c8e",
+      "engine_sha256": "5AEBEAC6B7E62CAE6559A73E72D4CA77A74D173F287C787174CD3F01934D857D"
+    }
+  ],
+  "errors": []
+}

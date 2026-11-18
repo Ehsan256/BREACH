@@ -1,0 +1,46 @@
+[mem] start: working set 9 MB, peak working set 9 MB, commit 2 MB, peak commit 2 MB
+[shipment] PvpRules check ok (id 7)
+[riotarena] PASS Blast Foundry appends stable map ID28 without altering Pool Day
+chunks: material triangles=38012 extent=63.0x58.7
+bake: ao 8 ms (verts 7728 -> 105774), chunks 4 in 0 ms
+NavGrid: 8 nodes dropped because the physical hull does not fit there
+NavGrid built: 120x120 cells (0.50m), 5444 ground-blocked, 11280 nodes (2372 above 1m, 2040 reachable from spawn), 34 colliders
+[load] map=28 (BLAST FOUNDRY) buildLevel 21.2 ms | colliders 34, ramps 4, lamps 0 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn -24.0, 0.0, -24.0 | bounds -28..28 x -28..28
+[riotarena] PASS arena supports authored Rocket Riot
+[riotarena] PASS arena rule table validates
+[riotarena] PASS sixteen FFA spawn choices and five distributed zones
+[riotarena] PASS four six-metre wide permanent walking ramps
+[riotarena] PASS sixteen destructible cover colliders generated
+[riotarena] PASS cover collision volumes exactly align with visible geometry
+[riotarena] PASS all sixteen spawns and five zones have standing clearance
+[riotarena] PASS all spawn and objective feet sit on actual floors
+[riotarena] PASS bots can route to every spawn and objective without blast-jumping
+[riotarena] PASS standing player climbs west north ramp to rooftop
+[riotarena] PASS standing player descends west south ramp without getting stuck
+[riotarena] PASS standing player climbs east south ramp to rooftop
+[riotarena] PASS standing player descends east north ramp without getting stuck
+[riotarena] PASS north zone can reach centre through open cross lanes
+[riotarena] PASS centre zone can reach south zone through open cross lanes
+[riotarena] PASS twelve-metre outer wall blocks stray rounds
+[riotarena] PASS outer wall contains an airborne player at rocket-jump height
+[riotarena] PASS raised roofs remain valid blast-jump landing surfaces
+[riotarena] PASS missed roof landing safely falls onto the courtyard without sinking
+[riotarena] PASS solid warehouse wall shields rooftop cover from external blast
+[riotarena] PASS first hit weakens cover without removing its collision
+[riotarena] PASS connected launcher blast destroys cover
+[riotarena] PASS destroyed cover immediately clears player bullet vision and navigation collision
+[riotarena] PASS destroyed cover opens the actual bullet ray
+[riotarena] PASS destroyed cover leaves no movement obstacle
+[riotarena] PASS stale states and repeated blasts cannot resurrect or re-destroy cover
+[riotarena] PASS rematch restores every cover and collider without duplicate geometry
+[riotarena] PASS invalid blast geometry and damage are rejected
+chunks: spatial triangles=158213 extent=174.0x153.8
+bake: ao 46 ms (verts 262236 -> 468573), chunks 132 in 51 ms
+[level street] triangles=158213
+[level street] colliders=493 free=14146 reachable=13913 (98%) playerSpawn ok enemySpawns ok=12 bad=0 lamps=12
+NavGrid: 0 nodes dropped because the physical hull does not fit there
+NavGrid built: 148x148 cells (0.50m), 6372 ground-blocked, 19177 nodes (3920 above 1m, 1605 reachable from spawn), 493 colliders
+[load] map=0 (BLACKOUT STREET) buildLevel 137.9 ms | colliders 493, ramps 1, lamps 12 | meshUpload 0 KiB, textureUploadTotal 0 MiB, shaderCompile 0.0 ms | spawn 0.0, 0.0, 25.0 | bounds -35..35 x -35..35
+[riotarena] PASS leaving Blast Foundry removes all Riot cover state
+[riotarena] 30 pass, 0 fail
+[mem] exit: working set 27 MB, peak working set 91 MB, commit 21 MB, peak commit 102 MB
