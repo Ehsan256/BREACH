@@ -1,7 +1,7 @@
 @echo off
 setlocal
 rem Double-click to build the latest changes into the "build" folder (incremental).
-rem Installs the compiler and Pool Day locally when needed.
+rem Installs the compiler and Pool Day locally when needed. Keep the output's obj folder for reuse.
 set "BREACH_PAUSE=1"
 set "BREACH_BUILD_OPTIONS="
 :options
@@ -30,14 +30,9 @@ if not "%errorlevel%"=="0" (
   echo Toolchain setup failed.
   goto failed
 )
-if defined BREACH_BUILD_OPTIONS goto compile
-echo Setting up Pool Day...
-rem The standalone installer normally pauses; only the outer build should pause.
-set "BREACH_POOL_SETUP_NO_PAUSE=1"
-call "%~dp0install-pool-map.bat" -NoSync
-if not "%errorlevel%"=="0" goto failed
 :compile
 echo Building Breach...
+rem build.ps1 owns map setup; running its installer here too duplicated that work.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %BREACH_BUILD_OPTIONS%
 if not "%errorlevel%"=="0" goto failed
 echo.

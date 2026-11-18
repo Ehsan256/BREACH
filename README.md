@@ -77,6 +77,22 @@ the build and reports an error.
     powershell -File build.ps1            # builds build\Breach.exe + build\mw4_engine.dll
     powershell -File build.ps1 -Out mybuild
 
+Incremental builds reuse the output folder's `obj` cache: only changed/new C++
+files and files depending on changed headers compile. An unchanged engine skips
+linking; runtime assets already copy only when changed. Keep using the same
+output folder and the same `-UsePch` option. Deleting `obj`, switching output
+folders, changing compiler options or editing widely included headers can
+require a larger rebuild.
+
+This graphics working folder already has its compiler cache in `build_depth`.
+Reuse it with:
+
+    powershell -File build.ps1 -Out build_depth -UsePch
+
+That updates `build_depth\Breach.exe`. The separately delivered `build` runtime
+does not contain this compiler cache; building there for the first time needs
+an initial full compile.
+
 Both build commands install Pool Day locally when missing and copy runtime
 assets into the output folder. First-time map setup requires internet access;
 existing valid map files are reused. It uses the original map's embedded data
