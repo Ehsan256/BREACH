@@ -5,6 +5,11 @@ Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (p
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
+The [redesigned menus](docs/MENU_REDESIGN_2026_11.md) keep modes inside Play and
+Multiplayer. Loadouts opens your kit first; Customize Weapon separates
+attachments from appearance. Hover highlights only: click to select a change,
+then **Save Changes** to keep it.
+
 This working folder's delivered build is `build/Breach.exe`: 77 weapons,
 including the 50 additions. Settings → Video includes **Display Mode** and
 **Very Low**; **F11** or **Alt+Enter** switches fullscreen/windowed.

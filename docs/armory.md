@@ -43,29 +43,30 @@ Loadouts configure weapons within the existing accessible arsenal; they do not
 introduce an exclusive two-weapon inventory. **LEGACY START** uses the weapon
 selected in match setup instead of a saved loadout.
 
-## Controls and workflow
+## Controls
 
-- Open **ARMORY** from the main menu or pause menu. Select a loadout in the
-  bottom strip, then a category and weapon card.
-- **OPEN GUNSMITH** / `F` opens the selected weapon; choose a slot and candidate,
-  then **USE IN DRAFT** to update the draft. **SAVE AS PRIMARY** / `1` or
-  **SAVE AS SECONDARY** / `2` commits that draft to the selected loadout. **ACTIVATE** selects the loadout
-  for the next spawn. Merely inspecting a candidate does not save it.
-- Drag the preview to orbit; wheel over it to zoom. `I/J/K/L` rotate,
-  `+/-` zoom, and `R` resets the view. `Q/E` change category or Gunsmith tab.
-- Arrow keys or the controller D-pad move focus; Enter / controller A activates.
-  Tab cycles controls; Page Up/Down pages the collection or candidate list.
-- Escape / controller B cancels an editor first, then returns from Gunsmith to
-  collection, then to the originating menu. Leaving pause clears gameplay input.
-- Create, rename, duplicate, reset/delete, and activate use the bottom controls.
-  Rename uses an ASCII draft and offers an on-screen keyboard for controller use.
-- The bottom **PRIMARY** and **SECONDARY** shortcuts open the corresponding
-  saved build for editing.
+- Open **Loadouts** to see the current kit. Click Primary or Secondary to
+  change a weapon; **Customize Weapon** edits the existing weapon in that slot.
+- In the weapon list, categories, search and paging help browse the 77-weapon
+  catalog. **Equip Primary/Secondary** saves the chosen weapon to that slot.
+- Customize uses **Attachments** and **Appearance** tabs. Click an item to
+  select it, then **Save Changes** to persist. Hover and directional keyboard
+  focus do not select or apply anything. Locked previews cannot be saved.
+- Drag the 3D preview to rotate; wheel over it to zoom. I/J/K/L rotate,
+  +/- zoom and R resets. Q/E changes category or customization tab.
+- Arrows / controller D-pad move focus; Enter / controller A confirms.
+  Tab cycles controls; Page Up/Down pages weapon and attachment lists.
+- Back returns to the kit overview. Unsaved weapon edits require keeping the
+  editor open or explicitly discarding them before leaving.
+- **Manage Saved Loadouts** contains create, rename, duplicate, delete, reset,
+  legacy start and advanced number-key assignments. **Use This Loadout** on
+  the kit overview explicitly chooses the kit for the next spawn.
+- The death-screen editor remains optional: close it, then Space requests
+  deployment where the mode allows it. Saved builds never update a live gun
+  or refill ammunition.
 
-The displayed stats are build values before situational wave/perk bonuses.
-Damage is per bullet/pellet, range is the hitscan limit, spread is in degrees,
-and empty reload includes the actual weapon-specific charge/shell phases.
-Movement/recoil are multipliers; skins and charms change none of these values.
+Current interaction details and validation limits:
+[November menu redesign](MENU_REDESIGN_2026_11.md).
 
 ## Add a weapon
 

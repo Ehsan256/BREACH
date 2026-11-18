@@ -28,7 +28,7 @@ folder is not used for builds or changes.
   never applies a new saved build or refills ammunition during a life.
 - **Armory:** use the category rail and denser weapon cards, or press **/**
   and type a weapon name. Enter finishes searching; Delete clears the query.
-  Assign primary/secondary with the existing buttons or **1/2**. The saved
+  Assign primary/secondary with the explicit Equip buttons. The saved
   loadout cards remain available at the bottom; Gunsmith keeps its attachments
   and 3D preview.
 - **While dead, L or click the loadout panel:** optionally open the deployment
