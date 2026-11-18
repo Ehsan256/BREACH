@@ -4,6 +4,7 @@
 #include "hud_layout.h"
 #include "models.h"
 #include "menu_layout.h"
+#include "menu_navigation.h"
 #include "mapdef.h"
 #include "level_pool.h"
 #include "level_rocket_riot.h"
@@ -301,17 +302,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         case PG_SETTINGS:
             break;   // handled above
         default:
-            add(RID_PLAY, "SOLO PLAY", "Choose a mode & set up a match", KIND_BUTTON);
+            add(RID_PLAY, "PLAY", "Choose a mode / solo or offline bots", KIND_BUTTON);
             if(runCheckpointAvailable())add(RID_CHECKPOINT_LOAD,"RESUME SAVED RUN","Restore the last saved wave intermission",KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "Host or join friends on LAN", KIND_BUTTON);
-            add(RID_JUGGERNAUT,"JUGGERNAUT RELAY","Become the target / score each second / any weapon",KIND_BUTTON);
-            add(RID_ROCKET_RIOT,"ROCKET RIOT","Rocket jumps / shifting blast zones / breakable cover",KIND_BUTTON);
-            add(RID_EXTRACTION, "EXTRACTION", "Blackwater Quarantine campaign", KIND_BUTTON);
-            add(RID_WW2, "WORLD WAR 2", "Allies vs Axis / Saint-Martin 1944", KIND_BUTTON);
-            add(RID_CASTEL, "CASTEL", "Wooden Palace / steal and return the enemy flag", KIND_BUTTON);
-            add(RID_HUNT,"HUNT","24 map disguises / six Hunter scans / survive and extract",KIND_BUTTON);
-            add(RID_TRAIN,"THE TRAIN","Ten minutes to stop the runaway train",KIND_BUTTON);
-            add(RID_ARSENAL, "ARMORY", "Weapons, Gunsmith & loadouts", KIND_BUTTON);
+            add(RID_ARSENAL, "LOADOUTS", "Choose your kit / customize your weapons", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "Progression, stats & challenges", KIND_BUTTON);
             add(RID_SETTINGS, "SETTINGS", "Controls, sound, graphics & HUD", KIND_BUTTON);
             add(RID_QUIT, "QUIT", "Return to desktop", KIND_BUTTON);
@@ -758,7 +752,35 @@ void Game::updatePause(float dt) {
     menuFrame(dt, true);
 }
 
+bool Game::menuNavigationInput() {
+    if(state!=ST_MENU||mu.operatorChoosing||mu.capturing||mu.confirm||matchModalVisible())return false;
+    POINT cursor;
+    if(hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)){mu.mx=float(cursor.x);mu.my=float(cursor.y);}
+    if(!clicked&&!pressed[VK_LBUTTON])return false;
+    for(int i=0;i<5;i++)if(menuSectionRect(float(width),float(height),i).contains(mu.mx,mu.my)) {
+        if(armoryVisible()&&(armoryUi.draftChanged||armoryUi.renaming||armoryUi.confirm!=armory::A_NONE)) {
+            armoryUi.notice="SAVE OR DISCARD YOUR EDIT BEFORE CHANGING SECTION";armoryUi.noticeT=5;return true;
+        }
+        if(prt.editName)return true;
+        if(prog::g_profDirty)prog::profileSave();
+        if(armoryVisible())armoryFocusLost();
+        switch(i) {
+            case 0: menuGo(PG_MAIN);break;
+            case 1: menuActivate(RID_MULTI);break;
+            case 2: armoryOpen(PG_MAIN);break;
+            case 3: menuActivate(RID_PROFILE);break;
+            case 4: menuActivate(RID_SETTINGS);break;
+        }
+        clearGameplayInput();return true;
+    }
+    return false;
+}
+void Game::menuNavigationDraw() {
+    const bool hostBrowser=(mu.page==PG_MODES&&mu.modeReturn==PG_MULTI)||(mu.page==PG_MAPS&&mu.mapReturn==PG_MULTI);
+    drawMenuSections(hud,fontSmall,float(width),float(height),hostBrowser?PG_MULTI:mu.page,state!=ST_MENU,mu.mx,mu.my);
+}
 void Game::menuFrame(float dt, bool pauseCtx) {
+    if(menuNavigationInput())return;
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalFrame(dt); return; }
     if (armoryVisible()) { arsenalFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
@@ -975,7 +997,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         for (int i = 0; i < n && hover == -2; i++) {
             if (L.row(i,n).contains(mu.mx,mu.my)) hover = i;
         }
-        if (moved && hover != -2 && hover != mu.row) { mu.row = hover; snd(SND_UI_HOVER, 0.5f); }
+        // Pointer hover never selects or changes a setting. Click owns activation.
         if (clicked && hover != -2) {
             if(hover>=0)mu.row=hover;
             if (hover == -1) {
@@ -1016,8 +1038,8 @@ void Game::drawPause() { menuDraw(true); }
 void Game::menuDraw(bool pauseCtx) {
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalDraw(); return; }
     if (armoryVisible()) { arsenalDraw(); return; }
-    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); return; }
-    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }
+    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); menuNavigationDraw(); return; }
+    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); menuNavigationDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
         OperatorLayout cards(W,H);
@@ -1052,6 +1074,7 @@ void Game::menuDraw(bool pauseCtx) {
         return;
     }
     menuDrawPage(pauseCtx);
+    menuNavigationDraw();
 }
 
 // ------------------------------------------------------------------ loading screen

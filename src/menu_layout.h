@@ -25,7 +25,7 @@ enum { PG_MAIN=0, PG_PLAY=1, PG_MULTI=2, PG_SETTINGS=3, PG_ARSENAL=4, PG_LOBBY=5
        PG_MODES=6, PG_PROFILE=7, PG_NETWORK=8, PG_MAPS=9, MENU_PAGE_COUNT=10 };
 enum { KIND_BUTTON=0, KIND_CHOICE=1, KIND_SLIDER=2, KIND_TOGGLE=3, KIND_KEY=4, KIND_TEXT=5 };
 static constexpr int MENU_TAB_COUNT=6;
-static const char* const MENU_TABS[MENU_TAB_COUNT]={"CONTROLS","AUDIO","VIDEO","GAMEPLAY","VIEWMODEL","HUD"};
+static const char* const MENU_TABS[MENU_TAB_COUNT]={"CONTROLS","AUDIO","VIDEO","GAMEPLAY","WEAPON VIEW","HUD"};
 
 // Physical client coordinates shared by rendering, input and the layout tests.
 struct MenuRect {
@@ -53,15 +53,15 @@ inline MenuLayout menuLayout(int style,float W,float H,int count,bool back,bool 
     const float total=W-2*margin;
     l.px=margin; l.pw=total*(style==0?.41f:style==2?.66f:style==3?.72f:.56f);
     l.helpX=l.px+l.pw+gap; l.helpW=W-margin-l.helpX;
-    l.py=(style==2?184.f:160.f)*s;
+    l.py=(style==2?226.f:190.f)*s;
     l.rh=(style==0?54.f:style==3?96.f:40.f)*s;
     l.columns=style==3?3:1;
     l.bottom=H-(deploy?160.f:120.f)*s;
-    l.tabY=116*s; l.tabH=42*s;
+    l.tabY=164*s; l.tabH=42*s;
     l.valX=l.px+l.pw*.73f;
     l.trackX0=l.px+l.pw*.48f; l.trackX1=l.px+l.pw*.79f;
     l.hasBack=back; l.hasDeploy=deploy;
-    l.back={W-margin-144*s,42*s,144*s,40*s};
+    l.back={W-margin-144*s,82*s,144*s,40*s};
     l.deploy={l.px,H-136*s,l.pw,48*s};
     l.body=std::max(0,count-(back?1:0)-(deploy?1:0));
     l.capacity=std::max(1,(int)((l.bottom-l.py-30*s)/l.rh))*l.columns;

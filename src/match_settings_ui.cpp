@@ -34,7 +34,7 @@ struct Ctl {
 struct Layout { float ui, x, y, w, h, oy, alpha; float bodyX, bodyY, bodyW, bodyH, footY; };
 
 const Vec4 INK(.95f, .94f, .89f, 1), DIM(.62f, .69f, .65f, 1), ACCENT(.95f, .62f, .24f, 1), GOOD(.55f, .9f, .6f, 1), BAD(1.f, .42f, .36f, 1);
-const Vec4 PANEL(.030f, .040f, .036f, .975f), PANEL2(.050f, .066f, .058f, 1), LINE(.20f, .26f, .22f, 1);
+const Vec4 PANEL(.030f, .040f, .045f, .975f), PANEL2(.050f, .066f, .070f, 1), LINE(.20f, .26f, .28f, 1);
 
 float ease(float t) { t = std::max(0.f, std::min(1.f, t)); return 1 - (1 - t) * (1 - t) * (1 - t); }
 
@@ -271,7 +271,7 @@ void Game::matchModalFrame(float dt) {
         const float ui = L.ui, bw = 150 * ui, bh = 38 * ui, cx = L.x + L.w * .5f, by = L.y + L.h * .5f + 14 * ui;
         const bool overYes = u.mx >= cx - bw - 8 * ui && u.mx < cx - 8 * ui && u.my >= by && u.my < by + bh;
         const bool overNo = u.mx >= cx + 8 * ui && u.mx < cx + 8 * ui + bw && u.my >= by && u.my < by + bh;
-        if (overYes) u.confirmFocus = 0; if (overNo) u.confirmFocus = 1;
+        // Hover must not change the action Enter will confirm.
         bool yes = false, no = false;
         if (pressed[VK_RETURN]) { yes = u.confirmFocus == 0; no = !yes; }
         if (pressed[VK_LBUTTON]) { yes = overYes; no = overNo; }
@@ -300,7 +300,7 @@ void Game::matchModalFrame(float dt) {
     // hover / keyboard focus
     const bool moved = std::fabs(u.mx - mu.pmx) > .5f || std::fabs(u.my - mu.pmy) > .5f;
     mu.pmx = u.mx; mu.pmy = u.my;
-    if (moved) { u.hover = -1; for (int i = 0; i < (int)cs.size(); i++) if (cs[i].focusable() && cs[i].hit(u.mx, u.my)) u.hover = i; }
+    // Keep keyboard focus independent from the pointer. Click sets it below.
     auto step = [&](int dir) {
         int n = (int)cs.size(), i = u.hover;
         for (int k = 0; k < n; k++) { i = ((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + n) % n; if (cs[i].focusable() && cs[i].kind != K_TAB) { u.hover = i; return; } }
@@ -399,7 +399,7 @@ void Game::matchModalDraw() {
     hud.rect(x, y, L.w, 62 * ui, mul(PANEL2));
     hud.rect(x, y, 5 * ui, 62 * ui, mul(ACCENT));
     hud.rect(x, y + 62 * ui - ui, L.w, ui, mul(LINE));
-    hud.text(fontBig, x + 24 * ui, y + 10 * ui, .46f * ui, mul(INK), "MATCH SETTINGS");
+    hud.text(fontBig, x + 24 * ui, y + 10 * ui, .46f * ui, mul(INK), net.active()&&!net.isHost()?"MATCH SETTINGS / VIEW ONLY":"HOST MATCH SETTINGS");
     std::string sub = pvpOn() ? std::string(PVP_MODE_NAMES[pvpm.mode]) : std::string(MODE_NAMES[(int)gameMode]);
     sub += "  /  " + std::string(mapDisplayName((int)mapIndex));
     if (pvpOn() && !net.active()) sub += "  /  " + std::to_string(msBotCount() + 1) + " PLAYERS";
@@ -412,7 +412,7 @@ void Game::matchModalDraw() {
     };
     for (int i = 0; i < (int)cs.size(); i++) {
         const Ctl& c = cs[i];
-        const bool hov = i == u.hover && c.focusable();
+        const bool hov = c.focusable()&&(i==u.hover||c.hit(u.mx,u.my));
         const float s = .40f * ui;
         switch (c.kind) {
             case K_TAB: {
