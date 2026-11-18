@@ -5,9 +5,9 @@
 #include <map>
 
 constexpr int RIOT_WEAPON = W_RPG;
-// Fixed match rules: three times the stock RPG radius and one third its reload
-// duration. Local rpg.cfg tuning must not change a competitor's Riot loadout.
-constexpr float RIOT_BLAST_RADIUS = 7.5f * 3.f;
+// Fixed match rules: 2.5 times smaller than the former 22.5m blast. Damage
+// stays unchanged; event multipliers are chosen by the host at launch time.
+constexpr float RIOT_BLAST_RADIUS = 9.f;
 constexpr float RIOT_ENEMY_DAMAGE = 260.f;
 constexpr float RIOT_SELF_DAMAGE = 12.f;
 constexpr float RIOT_MAX_HORIZONTAL = 11.5f;
@@ -21,6 +21,6 @@ struct RocketRiotRuntime {
     std::map<int,int> impulseSeen; // projectile -> serial, cleared on life changes
     float jumpFlash=0;
 };
-Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self);
+Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self,float radius=RIOT_BLAST_RADIUS);
 class Game;
 int runRocketRiotGameTests(Game&);

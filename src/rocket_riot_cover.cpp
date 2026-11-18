@@ -73,7 +73,7 @@ void Game::riotCoverApply(int index,float health,int sequence,bool effects) {
 }
 void Game::riotCoverBlast(const Vec3& pos,float radius,float damage,int owner) {
     if(mapIndex!=rocketRiotMapId()||(net.active()&&!net.isHost())||(pvpOn()&&pvpm.over)||!finitePoint(pos)||
-       !std::isfinite(radius)||!std::isfinite(damage)||radius<=0||radius>RIOT_BLAST_RADIUS||damage<=0||damage>2000)return;
+       !std::isfinite(radius)||!std::isfinite(damage)||radius<=0||radius>RIOT_BLAST_RADIUS*2||damage<=0||damage>2000)return;
     std::vector<std::pair<int,float>> hits;const auto& defs=rocketRiotCoverLayout();
     // Resolve occlusion before breaking anything. A single round cannot tunnel
     // through a surviving wall or successive layers of previously solid cover.

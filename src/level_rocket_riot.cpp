@@ -47,7 +47,7 @@ void buildRocketRiotLevel(Game& g) {
         k.box(MAT_METAL,{s*10,2.12f,-23},{4.5f,.08f,1.05f},yellow,false);
         k.box(MAT_METAL,{s*10,2.12f,23},{4.5f,.08f,1.05f},yellow,false);
     }
-    // The central objective is broad and level, with two open cross lanes.
+    // The central fighting floor is broad and level, with two open cross lanes.
     // Dressing stays on the outer walls and above head height.
     for(int s:{-1,1}) {
         k.box(MAT_METAL,{s*26.6f,6.5f,0},{.6f,13,1.1f},yellow,true);
@@ -60,18 +60,6 @@ void buildRocketRiotLevel(Game& g) {
     k.box(MAT_METAL,{0,11.4f,0},{5.6f,1.5f,2.1f},steel,false);
     k.box(MAT_WHITE,{0,10.66f,0},{2.8f,.04f,.6f},yellow,false);
     for(float x:{-1.4f,1.4f})k.tube(MAT_METAL,{x,12.5f,-7},{x,12.5f,7},.18f,steel,false,8);
-    for(int i=0;i<5;i++) {
-        const Vec3 p=rocketRiotZones()[i];
-        // Thin segmented markings make every future control zone legible;
-        // the active animated beacon is drawn by the mode HUD/world layer.
-        for(int n=0;n<24;n++) {
-            float a=n*PI/12,b=a+PI/18;
-            k.tube(MAT_WHITE,p+Vec3(std::sin(a)*4.4f,.024f,std::cos(a)*4.4f),
-                   p+Vec3(std::sin(b)*4.4f,.024f,std::cos(b)*4.4f),.045f,yellow,false,5);
-        }
-        k.plane(MAT_METAL,p,1.2f,1.2f,steel,1,p.y+.018f);
-        for(int digit=0;digit<=i;digit++)k.plane(MAT_WHITE,p+Vec3((digit-i*.5f)*.18f,0,0),.09f,.7f,yellow,1,p.y+.024f);
-    }
     k.finish(g.levelMeshes);
 }
 void rocketRiotDefine(MapDef& d) {
@@ -85,10 +73,10 @@ void rocketRiotDefine(MapDef& d) {
     d.playerSpawn=d.ffaSpawns.front();
     for(int i=0;i<9;i++)d.lanSpawns[i]=d.ffaSpawns[i];
     d.domPoints=rocketRiotZones();
-    d.meta={"amb_shipment_port_gulls_cranes","thumb_foundry","Explosive rooftop arena: four broad ramps, rotating blast zones and splintering cover.","compact|vertical|destructible"};
+    d.meta={"amb_shipment_port_gulls_cranes","thumb_foundry","Explosive rooftop arena: four broad ramps, changing arena events and splintering cover.","compact|vertical|destructible"};
     PvpRules r;r.riotAuthored=true;r.modeMask=1u<<PVP_ROCKET_RIOT;r.riotVertical=1.8f;
     r.dangerRadius=7;r.losRange=50;r.protectTime=1.25f;r.respawnDelay=2;
-    r.timeLimit[PVP_ROCKET_RIOT]=300;r.scoreLimit[PVP_ROCKET_RIOT]=75;
+    r.timeLimit[PVP_ROCKET_RIOT]=300;r.scoreLimit[PVP_ROCKET_RIOT]=0;
     for(const Vec3& p:d.ffaSpawns)r.ffa.push_back({p,std::atan2(p.x,p.z)});
     r.fallback=r.ffa;
     for(int i=0;i<5;i++)r.points.push_back({d.domPoints[i],4.4f,(char)('A'+i)});
