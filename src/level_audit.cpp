@@ -7,7 +7,7 @@ std::function<void(const GeoItem&)> g_manifestAuditHook;
 void auditLevelMeshes(const MeshBuilder* meshes,int count) {
     if(!g_levelMeshAudit)return;
     *g_levelMeshAudit=LevelMeshAudit();
-    for(int m=0;m<count&&m<7;m++) {
+    for(int m=0;m<count&&m<MAT_COUNT;m++) {
         const auto& mesh=meshes[m];auto& out=g_levelMeshAudit->material[m];
         out.vertices=mesh.vertices.size();out.triangles=mesh.indices.size()/3;
         for(const auto& v:mesh.vertices) {

@@ -3,6 +3,7 @@
 #include "game.h"
 #include "weapon_logic.h"
 #include "models.h"
+#include "models_arsenal.h"
 
 #include <cmath>
 #include <cstdio>
@@ -12,6 +13,21 @@
 namespace {
 
 int g_pass = 0, g_fail = 0;
+
+float leftMagazineSurface(const MeshBuilder& mesh,float y,float z,bool right=false) {
+    const Vec3 origin(right?.3f:-.3f,y,z),direction(right?-1.f:1.f,0,0);float nearest=1e9f;
+    for(size_t i=0;i+2<mesh.indices.size();i+=3) {
+        Vec3 a=mesh.vertices[mesh.indices[i]].pos,b=mesh.vertices[mesh.indices[i+1]].pos,c=mesh.vertices[mesh.indices[i+2]].pos;
+        Vec3 e1=b-a,e2=c-a,h=cross(direction,e2);float determinant=dot(e1,h);
+        if(std::fabs(determinant)<1e-10f)continue;
+        const float inverse=1/determinant;Vec3 s=origin-a;float u=inverse*dot(s,h);
+        if(u<-.00001f||u>1.00001f)continue;
+        Vec3 q=cross(s,e1);float v=inverse*dot(direction,q);
+        if(v<-.00001f||u+v>1.00001f)continue;
+        const float distance=inverse*dot(e2,q);if(distance>0)nearest=std::min(nearest,distance);
+    }
+    return origin.x+direction.x*nearest;
+}
 
 void report(const char* name, bool ok, const char* fmt = "", int a = 0, int b = 0, int c = 0, int d = 0) {
     char detail[160];
@@ -667,7 +683,7 @@ int Game::runReloadTests() {
     }
     // ------------------------------------------------------------------ 16: new weapons, auto reload, shells, launcher, pickups
     {
-        report("weapon table: standard and signature weapons present", MODERN_WEAPON_COUNT == 14 && WEAPON_COUNT == 27 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
+        report("weapon table: legacy IDs and fifty arsenal additions present", MODERN_WEAPON_COUNT == 14 && PRE_ARSENAL_WEAPON_COUNT==27 && WEAPON_COUNT == 77 && WEAPONS[7].magSize == 40 && WEAPONS[8].magSize == 30 && WEAPONS[9].magSize == 7 &&
                WEAPONS[7].automatic && !WEAPONS[9].automatic, "count %d", WEAPON_COUNT);
 
         // every weapon: pose stays finite through idle, ADS, reload (both kinds), sprint
@@ -1677,16 +1693,16 @@ int Game::runReloadTests() {
         bool owners=true,cycle=true;
         for(int skin=0;skin<SKIN_COUNT;skin++) {
             int seen[WEAPON_COUNT]={}, w=0;
-            for(int n=0;n<STANDARD_WEAPON_COUNT+1;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
-            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==signatureWeapon(skin);
+            for(int n=0;n<STANDARD_WEAPON_COUNT+1+ARSENAL_WEAPON_COUNT;n++) { seen[w]++; w=nextOperatorWeapon(w,1,skin); }
+            cycle &= w==0 && nextOperatorWeapon(0,-1,skin)==(ARSENAL_WEAPON_COUNT?WEAPON_COUNT-1:signatureWeapon(skin));
             for(int i=0;i<WEAPON_COUNT;i++) {
-                bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin);
+                bool allowed=i<STANDARD_WEAPON_COUNT || i==signatureWeapon(skin) || isArsenalWeapon(i);
                 owners &= operatorCanUseWeapon(i,skin)==(allowed||i==W_RPG);
                 cycle &= seen[i]==(allowed?1:0);
             }
         }
-        report("signature: every operator exclusively owns one extra gun",owners);
-        report("signature: wheel cycles all ten standard guns and only the owner's signature",cycle);
+        report("signature: only the owner's signature is allowed alongside shared standard and arsenal guns",owners);
+        report("signature: wheel visits each shared gun and the owner's signature exactly once",cycle);
         report("signature: rebindable J action has a label",settingsDefaultKey(ACT_SIGNATURE)=='J' && std::string(actionName(ACT_SIGNATURE))=="SIGNATURE WEAPON");
         for(int skin=0;skin<SKIN_COUNT;skin++) {
             resetAll(); g_set.skin=skin; int wi=signatureWeapon(skin);
@@ -1748,6 +1764,151 @@ int Game::runReloadTests() {
         UpgLevels lv, decoded; lv.lvl[W_SPECTRE]=2; lv.lvl[W_SANDSTORM]=5; int pid=0;
         report("signature: extended upgrade table round-trips all new slots",upgDecodeLevels(upgEncodeLevels(3,lv).c_str(),pid,decoded) && pid==3 && decoded.lvl[W_SPECTRE]==2 && decoded.lvl[W_SANDSTORM]==5);
         g_set.skin=savedSkin; nextEnemyNetId=savedEnemyNetId;
+    }
+    {
+        const UpgLevels savedLevels=g_upgLocal;
+        for(int wi=PRE_ARSENAL_WEAPON_COUNT;wi<WEAPON_COUNT;wi++) {
+            g_upgLocal.lvl[wi]=0;
+            bool finite=true;
+            for(int mode=0;mode<5;mode++) {
+                resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
+                setAmmo(wi,mode==3?0:WEAPONS[wi].magSize/2,120);tick(20);
+                if(mode==1)mouseDown[1]=true;
+                if(mode==2||mode==3)press('R');
+                if(mode==4){player.sprinting=true;player.vel={0,0,-7.9f};}
+                for(int frame=0;frame<400;frame++) {
+                    tick();
+                    for(int k=0;k<16;k++)finite&=std::isfinite(vm.model.m[k])&&std::isfinite(vm.handM.m[k])&&std::isfinite(vm.magM.m[k]);
+                }
+            }
+            report("arsenal: finite idle ADS tactical/empty reload and sprint poses",finite,"weapon %d",wi);
+            for(bool empty:{false,true}) {
+                resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
+                setAmmo(wi,empty?0:WEAPONS[wi].magSize/2,WEAPONS[wi].magSize*2);tick(30);int before=total(wi);
+                const int expectedChanges=reloadProfile(wi).shell?WEAPONS[wi].magSize-W(wi).mag:1;
+                Run result=fullReload(wi,DT);
+                report("arsenal: reload commits each magazine or shell exactly once and conserves ammunition",!W(wi).reloading&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before&&result.changes==expectedChanges,
+                       "weapon %d empty %d changes %d",wi,empty?1:0,result.changes);
+            }
+            resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;
+            colliders.clear();buildCollisionGrid();enemies.clear();player.pos={0,0,0};player.yaw=player.pitch=0;
+            setAmmo(wi,WEAPONS[wi].magSize,120);tick(60);mouseDown[1]=true;tick(90);
+            Enemy target=makeZombie(ZK_SHAMBLER,{0,0,-3});target.passive=true;target.health=target.maxHealth=100000;enemies.push_back(target);
+            if(isArsenalLauncher(wi))enemies[0].pos={0,0,-12};
+            int rounds=W(wi).mag;tryFire();
+            if(isArsenalLauncher(wi)) {
+                const auto profile=weaponLauncherProfile(wi);
+                report("arsenal launcher: publishes an actual firing pose without changing hitscan accuracy",presentationShots==1&&hfx.stats.shotsFired==0,"weapon %d",wi);
+                bool identified=grenadesList.size()==1&&grenadesList[0].sourceWeapon==wi&&std::fabs(grenadesList[0].dmg-profile.damage)<.1f&&std::fabs(grenadesList[0].radius-profile.radius)<.01f;
+                for(int frame=0;frame<180&&enemies[0].health==100000;frame++)updateGrenades(1.f/120);
+                const float damage=100000-enemies[0].health;
+                report("arsenal: live launcher retains its profile, damages a distant target and spends one round",identified&&damage>0&&damage<=profile.damage+.1f&&W(wi).mag==rounds-1,"weapon %d damage %d",wi,int(damage));
+            } else {
+                float damage=100000-enemies[0].health;
+                report("arsenal: live shot damages a target and spends one round",damage>=WEAPONS[wi].damage*.7f&&W(wi).mag==rounds-1,"weapon %d damage %d",wi,int(damage));
+            }
+        }
+        UpgLevels levels,decoded;levels.lvl[WEAPON_COUNT-1]=5;int playerId=0;
+        report("arsenal: last-slot upgrades survive wire serialization",upgDecodeLevels(upgEncodeLevels(3,levels).c_str(),playerId,decoded)&&playerId==3&&decoded.lvl[WEAPON_COUNT-1]==5);
+        g_upgLocal=savedLevels;
+    }
+    for(int wi:{W_ARSENAL_SG_01,W_ARSENAL_SG_02,W_ARSENAL_SG_05,W_ARSENAL_SG_06}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        int rounds=W(wi).mag;casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal pump: spends one shell and ejects once during the rack",W(wi).mag==rounds-1&&atFire==0&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN,"weapon %d casings %d",wi,int(casings.size()));
+        report("arsenal pump: shell reload, report and moving fore-end share the authored class",reloadProfile(wi).shell&&weaponFireSound(wi)==SND_SHOTGUN&&
+            std::fabs(handlingActionTransform(wi,0,0,0,1).transformPoint({}).z-.14f)<1e-5f);
+    }
+    for(int wi:{W_ARSENAL_SG_03,W_ARSENAL_SG_04}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal semi shotgun: ejects one shell on the shot without a pump cycle",atFire==1&&casings.size()==1&&casings[0].kind==CAS_SHOTGUN&&vm.pumpBack==0&&weaponFireSound(wi)==SND_SHOTGUN,
+               "weapon %d casings %d",wi,int(casings.size()));
+        report("arsenal semi shotgun: tube and detachable box use separate reloads",reloadProfile(wi).shell==(wi==W_ARSENAL_SG_03));
+    }
+    for(int wi:{W_ARSENAL_SR_01,W_ARSENAL_SR_02,W_ARSENAL_SR_03}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal bolt rifle: heavy case leaves on the manual cycle",atFire==0&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&weaponEjectProfile(wi).when==EJ_ON_CYCLE,"weapon %d",wi);
+        const Vec3 closed=handlingBoltPoint(wi,0,0),back=handlingBoltPoint(wi,1,0),raised=handlingBoltPoint(wi,0,1);
+        report("arsenal bolt rifle: knob rotates about the receiver and translates ten centimetres",std::fabs(back.z-closed.z-.10f)<1e-5f&&length(raised-closed)>.05f&&
+               !reloadProfile(wi).shell&&reloadProfile(wi).magKind==0&&reloadProfile(wi).chargeAlways);
+    }
+    for(int wi:{W_ARSENAL_SR_04,W_ARSENAL_SR_05,W_ARSENAL_SR_06}) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();const size_t atFire=casings.size();tick(30);
+        report("arsenal semi precision rifle: ejects one heavy case on fire without a manual turn",atFire==1&&casings.size()==1&&casings[0].kind==CAS_HEAVY&&vm.boltRot==0&&weaponEjectProfile(wi).when==EJ_ON_FIRE,"weapon %d",wi);
+    }
+    for(int wi=W_ARSENAL_LMG_01;wi<=W_ARSENAL_LMG_06;wi++) {
+        WeaponPresentation state;state.flags=WP_RELOAD|WP_EMPTY;state.phase=RP_MAG_OUT;state.phaseU=1000;
+        const auto pose=worldWeaponPose(wi,state);
+        const Vec3 centre=(handlingRigidInverse(pose.gun)*pose.magazine).transformPoint({});
+        const float rise=centre.y-weaponHandling(wi).geometry.seat.y;
+        report("arsenal LMG: top feed lifts clear while underside containers withdraw downward",pose.drawMagazine&&(wi==W_ARSENAL_LMG_02?rise>.20f:rise<-.14f),"weapon %d rise mm %d",wi,int(rise*1000));
+        MeshBuilder magazine;buildArsenalMagazine(magazine,wi);
+        const auto& profile=weaponHandling(wi);const Vec3 contact=profile.magazineContact;
+        const float gap=std::fabs(leftMagazineSurface(magazine,contact.y,contact.z)-contact.x);
+        report("arsenal LMG: actual grasp contact reaches the modeled container surface",gap<.004f&&length(profile.geometry.grabP-profile.geometry.seat-contact)<1e-5f,
+               "weapon %d gap tenths mm %d",wi,int(std::min(gap,9.f)*10000));
+    }
+    for(int wi=W_ARSENAL_HG_01;wi<=W_ARSENAL_HG_06;wi++) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();float peak=0;for(int frame=0;frame<8;frame++){tick();peak=std::max(peak,vm.slideBack);}
+        const float travel=handlingSlideTravel(wi);
+        report("arsenal pistol: cycles the authored slide and ejects one matching case",casings.size()==1&&casings[0].kind==(wi==W_ARSENAL_HG_03?CAS_HEAVY:CAS_PISTOL)&&
+               weaponFireSound(wi)==SND_PISTOL&&peak>travel*.8f&&vm.slideBack<.001f,"weapon %d peak mm %d",wi,int(peak*1000));
+        tick(60);setAmmo(wi,1,20);tryFire();tick(3);
+        report("arsenal pistol: final shot locks the moving assembly open",W(wi).mag==0&&vm.slideBack>=travel*.9f,"weapon %d",wi);
+    }
+    for(int wi=W_ARSENAL_RV_01;wi<=W_ARSENAL_RV_04;wi++) {
+        resetAll();selectWeapon(wi);W(wi).armoryConfigured=false;setAmmo(wi,3,20);tick(30);
+        casings.clear();tryFire();tick(10);
+        report("arsenal revolver: retains spent cases during firing and cycles its hammer",casings.empty()&&weaponEjectProfile(wi).when==EJ_ON_OPEN&&weaponFireSound(wi)==SND_PISTOL&&vm.slideBack==0,"weapon %d",wi);
+        tick(60);setAmmo(wi,WEAPONS[wi].magSize-2,20);casings.clear();droppedMags.clear();
+        const int before=total(wi);press('R');tick();bool cylinder=true,sawLoader=false,loaderContact=true;
+        for(int frame=0;frame<1000&&W(wi).reloading;frame++) {
+            tick();cylinder&=vm.drawMag;
+            if(vm.handling.loaderOn){sawLoader=true;const auto& p=weaponHandling(wi);const Vec3 pad=vm.handling.hands[1].glove.transformPoint({0,HAND_BAR_Y,-p.magazineSocket.radius});
+                loaderContact&=length(pad-vm.handling.loader.transformPoint(p.magazineContact))<.001f;}
+        }
+        report("arsenal revolver: reload ejects only spent cases and keeps the cylinder attached",casings.size()==2&&droppedMags.empty()&&cylinder&&W(wi).mag==WEAPONS[wi].magSize&&total(wi)==before,"weapon %d cases %d",wi,int(casings.size()));
+        report("arsenal revolver: held speedloader retains an actual glove contact",sawLoader&&loaderContact,"weapon %d",wi);
+        WeaponPresentation state;state.flags=WP_RELOAD;state.phase=RP_MAG_IN;state.phaseU=600;
+        const auto opened=worldWeaponPose(wi,state),closed=worldWeaponPose(wi,WeaponPresentation{});
+        const Vec3 openCentre=(handlingRigidInverse(opened.gun)*opened.magazine).transformPoint({}),closedCentre=(handlingRigidInverse(closed.gun)*closed.magazine).transformPoint({});
+        report("arsenal revolver: world cylinder swings clear and the loader appears only during loading",opened.drawMagazine&&closed.drawMagazine&&opened.drawLoader&&!closed.drawLoader&&openCentre.x<-.095f&&std::fabs(closedCentre.x)<.001f,"weapon %d open mm %d",wi,int(openCentre.x*1000));
+        MeshBuilder crane;buildArsenalCrane(crane,wi);
+        const Vec3 hinge(-.055f,-.045f,0);
+        const Vec3 fixedClosed=(handlingRigidInverse(closed.gun)*closed.crane).transformPoint(hinge),fixedOpen=(handlingRigidInverse(opened.gun)*opened.crane).transformPoint(hinge);
+        report("arsenal revolver: visible crane remains joined at the fixed frame hinge",!crane.indices.empty()&&length(fixedClosed-fixedOpen)<.0001f,"weapon %d",wi);
+        WeaponPresentation firing;firing.flags=WP_FIRE;firing.shot=1;firing.actionU=400;
+        const auto cycling=worldWeaponPose(wi,firing);
+        report("arsenal revolver: cylinder rotates independently of the crane arm",length(cycling.magazine.transformDir({1,0,0})-cycling.crane.transformDir({1,0,0}))>.5f,"weapon %d",wi);
+
+    }
+    {
+        resetAll();selectWeapon(W_ARSENAL_RV_01);W(W_ARSENAL_RV_01).armoryConfigured=false;setAmmo(W_ARSENAL_RV_01,0,18);tick(30);press('R');tick(55);
+        const Mat4 crane=vm.handling.crane;switchWeapon(0);
+        bool retained=vm.handling.holster&&vm.handling.holsterWeapon==W_ARSENAL_RV_01;
+        for(int i=0;i<16;i++)retained&=std::fabs(vm.handling.holsterCrane.m[i]-crane.m[i])<.0001f;
+        tick();report("arsenal revolver: switching retains the outgoing crane pose during the holster",retained&&vm.handling.holster);
+    }
+    {
+        resetAll();selectWeapon(W_ARSENAL_SP_04);W(W_ARSENAL_SP_04).armoryConfigured=false;setAmmo(W_ARSENAL_SP_04,5,30);tick(30);
+        casings.clear();fx.ps.clear();tryFire();
+        report("arsenal energy rifle: spends cell charge without a casing and uses a cyan pulse and its own report",casings.empty()&&W(W_ARSENAL_SP_04).mag==4&&weaponEjectProfile(W_ARSENAL_SP_04).when==EJ_NONE&&weaponFireSound(W_ARSENAL_SP_04)==SND_ENERGY&&muzzleLightColor.z>muzzleLightColor.x);
+        const Vec3 point(.055f,.035f,-1.28f),turned=handlingActionTransform(W_ARSENAL_SP_02,0,PI/6,0,0).transformPoint(point);
+        report("arsenal rotary cluster: rotates around its authored centre without axial translation",length(turned-point)>.02f&&std::fabs(turned.z-point.z)<.0001f&&std::fabs(length(Vec3(turned.x,turned.y-.035f,0))-.055f)<.0001f);
+        WeaponPresentation loading;loading.flags=WP_RELOAD|WP_EMPTY;loading.phase=RP_MAG_OUT;loading.phaseU=1000;
+        const auto right=worldWeaponPose(W_ARSENAL_SP_02,loading),left=worldWeaponPose(W_ARSENAL_SP_04,loading);
+        const Vec3 rightFeed=(handlingRigidInverse(right.gun)*right.magazine).transformPoint({}),leftFeed=(handlingRigidInverse(left.gun)*left.magazine).transformPoint({});
+        report("arsenal specialty modules: right ammo box and left energy cell withdraw from their own side",rightFeed.x>weaponHandling(W_ARSENAL_SP_02).geometry.seat.x+.18f&&leftFeed.x<weaponHandling(W_ARSENAL_SP_04).geometry.seat.x-.18f);
+        for(int w:{W_ARSENAL_SP_02,W_ARSENAL_SP_03,W_ARSENAL_SP_04}) {
+            MeshBuilder feed;buildArsenalMagazine(feed,w);const auto& p=weaponHandling(w);const Vec3 contact=p.magazineContact;
+            const float gap=std::fabs(leftMagazineSurface(feed,contact.y,contact.z,w==W_ARSENAL_SP_02)-contact.x);
+            report("arsenal specialty feed: glove reaches the actual modeled module surface",gap<.004f&&length(p.geometry.grabP-p.geometry.seat-contact)<.0001f,"weapon %d gap tenths mm %d",w,int(std::min(gap,9.f)*10000));
+        }
+
     }
     resetAll();
     logLine("[reloadtest] ---- %d passed, %d failed ----", g_pass, g_fail);

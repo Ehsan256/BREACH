@@ -336,6 +336,94 @@ int runProgTests() {
         }
     }
 #endif
+    {
+        Profile original;original.inventory.weapons.fill(false);original.inventory.weapons[0]=true;original.wxp[0]=1234;
+        std::string current=serialize(original);Profile same;
+        bool explicitOwnership=parse(current,same)&&same.inventory.weapons[0];
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)explicitOwnership&=!same.inventory.weapons[w];
+        chk(explicitOwnership,"current roster saves preserve explicit weapon ownership choices");
+        auto seal=[](std::string body){
+            auto crc=body.rfind("crc ");if(crc!=std::string::npos)body.resize(crc);
+            unsigned hash=2166136261u;for(unsigned char c:body){hash^=c;hash*=16777619u;}
+            char suffix[32];snprintf(suffix,sizeof(suffix),"crc %08x\n",hash);return body+suffix;
+        };
+        std::string legacy=current;legacy.replace(0,legacy.find('\n')+1,"BREACHPROF 3\n");
+        auto roster=legacy.find("roster ");bool hadRoster=roster!=std::string::npos;
+        if(hadRoster)legacy.erase(roster,legacy.find('\n',roster)-roster+1);
+        auto extra=legacy.find("owned_extra ");if(extra!=std::string::npos)legacy.erase(extra,legacy.find('\n',extra)-extra+1);
+        Profile migrated;bool migratedOk=hadRoster&&parse(seal(legacy),migrated)&&migrated.wxp[0]==1234&&migrated.inventory.weapons[0];
+        for(int w=1;w<PRE_ARSENAL_WEAPON_COUNT;w++)migratedOk&=!migrated.inventory.weapons[w];
+        for(int w=PRE_ARSENAL_WEAPON_COUNT;w<WEAPON_COUNT;w++)migratedOk&=migrated.inventory.weapons[w];
+        chk(migratedOk,"version 3 migration grants new rifles while preserving legacy ownership and XP");
+        Profile roundtrip;chk(parse(serialize(migrated),roundtrip)&&serialize(roundtrip)==serialize(migrated),"migrated arsenal profile round-trips without further changes");
+        if(WEAPON_COUNT>37) {
+            auto versionTwelve=current;versionTwelve.replace(0,versionTwelve.find('\n')+1,"BREACHPROF 12\n");
+            auto atTwelve=versionTwelve.find("roster ");versionTwelve.replace(atTwelve,versionTwelve.find('\n',atTwelve)-atTwelve,"roster 72");
+            Profile batchTen;bool keptTwelve=parse(seal(versionTwelve),batchTen)&&batchTen.wxp[0]==1234;
+            for(int w=0;w<72;w++)keptTwelve&=batchTen.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=72;w<WEAPON_COUNT;w++)keptTwelve&=batchTen.inventory.weapons[w];
+            chk(keptTwelve,"version 12 migration preserves prior ownership and grants the final five additions");
+            auto versionEleven=current;versionEleven.replace(0,versionEleven.find('\n')+1,"BREACHPROF 11\n");
+            auto atEleven=versionEleven.find("roster ");versionEleven.replace(atEleven,versionEleven.find('\n',atEleven)-atEleven,"roster 67");
+            Profile batchNine;bool keptEleven=parse(seal(versionEleven),batchNine)&&batchNine.wxp[0]==1234;
+            for(int w=0;w<67;w++)keptEleven&=batchNine.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=67;w<WEAPON_COUNT;w++)keptEleven&=batchNine.inventory.weapons[w];
+            chk(keptEleven,"version 11 migration preserves prior ownership and grants subsequent additions");
+            auto versionTen=current;versionTen.replace(0,versionTen.find('\n')+1,"BREACHPROF 10\n");
+            auto atTen=versionTen.find("roster ");versionTen.replace(atTen,versionTen.find('\n',atTen)-atTen,"roster 62");
+            Profile batchEight;bool keptTen=parse(seal(versionTen),batchEight)&&batchEight.wxp[0]==1234;
+            for(int w=0;w<62;w++)keptTen&=batchEight.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=62;w<WEAPON_COUNT;w++)keptTen&=batchEight.inventory.weapons[w];
+            chk(keptTen,"version 10 migration crosses ownership word boundaries and grants subsequent additions");
+            auto versionNine=current;versionNine.replace(0,versionNine.find('\n')+1,"BREACHPROF 9\n");
+            auto atNine=versionNine.find("roster ");versionNine.replace(atNine,versionNine.find('\n',atNine)-atNine,"roster 57");
+            Profile batchSeven;bool keptNine=parse(seal(versionNine),batchSeven)&&batchSeven.wxp[0]==1234;
+            for(int w=0;w<57;w++)keptNine&=batchSeven.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=57;w<WEAPON_COUNT;w++)keptNine&=batchSeven.inventory.weapons[w];
+            chk(keptNine,"version 9 migration preserves prior ownership and grants subsequent additions");
+            auto versionEight=current;versionEight.replace(0,versionEight.find('\n')+1,"BREACHPROF 8\n");
+            auto atEight=versionEight.find("roster ");versionEight.replace(atEight,versionEight.find('\n',atEight)-atEight,"roster 52");
+            Profile batchSix;bool kept=parse(seal(versionEight),batchSix)&&batchSix.wxp[0]==1234;
+            for(int w=0;w<52;w++)kept&=batchSix.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=52;w<WEAPON_COUNT;w++)kept&=batchSix.inventory.weapons[w];
+            chk(kept,"version 8 migration preserves prior ownership and grants the later precision rifles");
+            auto versionSeven=current;versionSeven.replace(0,versionSeven.find('\n')+1,"BREACHPROF 7\n");
+            auto atSeven=versionSeven.find("roster ");versionSeven.replace(atSeven,versionSeven.find('\n',atSeven)-atSeven,"roster 47");
+            Profile batchFive;bool retained=parse(seal(versionSeven),batchFive)&&batchFive.wxp[0]==1234;
+            for(int w=0;w<47;w++)retained&=batchFive.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=47;w<WEAPON_COUNT;w++)retained&=batchFive.inventory.weapons[w];
+            chk(retained,"version 7 migration preserves prior ownership and grants subsequent additions");
+            auto previous=current;previous.replace(0,previous.find('\n')+1,"BREACHPROF 6\n");
+            auto previousRoster=previous.find("roster ");previous.replace(previousRoster,previous.find('\n',previousRoster)-previousRoster,"roster 42");
+            Profile batchFour;bool preserved=parse(seal(previous),batchFour)&&batchFour.wxp[0]==1234;
+            for(int w=0;w<42;w++)preserved&=batchFour.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=42;w<WEAPON_COUNT;w++)preserved&=batchFour.inventory.weapons[w];
+            chk(preserved,"version 6 migration preserves prior ownership and grants subsequent additions");
+            auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 5\n");
+            auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 37");
+            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
+            for(int w=0;w<37;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=37;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
+            chk(ok,"version 5 migration preserves rifle ownership and grants subsequent additions");
+        }
+        if(WEAPON_COUNT>32) {
+            auto older=current;older.replace(0,older.find('\n')+1,"BREACHPROF 4\n");
+            auto at=older.find("roster ");older.replace(at,older.find('\n',at)-at,"roster 32");
+            at=older.find("owned_extra ");older.erase(at,older.find('\n',at)-at+1);
+            Profile restored;bool ok=parse(seal(older),restored)&&restored.wxp[0]==1234;
+            for(int w=0;w<32;w++)ok&=restored.inventory.weapons[w]==original.inventory.weapons[w];
+            for(int w=32;w<WEAPON_COUNT;w++)ok&=restored.inventory.weapons[w];
+            chk(ok,"version 4 migration preserves the first rifle batch's explicit ownership and grants only newer IDs");
+            auto wrongRoster=older;at=wrongRoster.find("roster 32");wrongRoster.replace(at,9,"roster "+std::to_string(WEAPON_COUNT));
+            Profile rejected;chk(!parse(seal(wrongRoster),rejected),"an older profile schema cannot claim a roster that needs missing high ownership words");
+            for(int slot:{32,64,WEAPON_COUNT-1})if(slot<WEAPON_COUNT) {
+                Profile high;high.inventory.weapons.fill(false);high.inventory.weapons[slot]=true;high.wxp[slot]=8765;
+                Profile back;bool highOk=parse(serialize(high),back)&&back.inventory.weapons[slot]&&back.wxp[slot]==8765;
+                for(int w=0;w<WEAPON_COUNT;w++)if(w!=slot)highOk&=!back.inventory.weapons[w];
+                chk(highOk,"high ownership words and live weapon XP survive a current-profile save/load without aliasing");
+            }
+        }
+    }
     logLine("[progtest] %d passed, %d failed", s_pass, s_fail);
     return s_fail;
 }

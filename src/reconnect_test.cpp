@@ -21,6 +21,14 @@ int runReconnectTests(Game&) {
     if(client.net.status()!=NET_READY){client.net.leave();host.leave();return failed;}
     const int id=client.net.myId();const std::string credential=client.net.m_resumeToken;
     host.setTestImpairment(0,0);client.net.setTestImpairment(0,0);
+    // A delayed HELLO may arrive after the connection is already healthy.
+    // Inspect the host before the client can send RCA and hide a reservation.
+    const int joinsBeforeRetry=host.m_joinedTotal;
+    const std::string retry="HELLO RECONNECT_PLAYER "+std::to_string(NET_PROTO)+" -1 - "+credential+netRosterTag();
+    const int retrySent=sendto(client.net.m_sock,retry.c_str(),static_cast<int>(retry.size()),0,reinterpret_cast<sockaddr*>(&address),sizeof(address));
+    host.update(0);
+    check("late authenticated HELLO cannot reserve a healthy body or count another join",retrySent==static_cast<int>(retry.size())&&host.find(id)&&!host.find(id)->disconnected&&host.m_joinedTotal==joinsBeforeRetry);
+    pump(120,3);
     client.state=ST_PLAY;client.gameMode=MODE_ZOMBIE;client.player.health=43;client.player.pos={3,0,-4};
     client.curWeapon=0;client.weapons[0].mag=7;client.weapons[0].reserve=11;client.grenades=1;
     client.weapons[0].configuration.weapon=0;client.weapons[0].configuration.skin=8;client.weapons[0].armoryConfigured=true;
@@ -50,7 +58,7 @@ int runReconnectTests(Game&) {
     host.setTestImpairment(0,0);client.net.setTestImpairment(0,0);
     SOCKET stranger=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);u_long nonblocking=1;ioctlsocket(stranger,FIONBIO,&nonblocking);
     auto forged=[&](const std::string& key){
-        const auto line="HELLO RECONNECT_PLAYER "+std::to_string(NET_PROTO)+" -1 - "+key;
+        const auto line="HELLO RECONNECT_PLAYER "+std::to_string(NET_PROTO)+" -1 - "+key+netRosterTag();
         sendto(stranger,line.c_str(),static_cast<int>(line.size()),0,reinterpret_cast<sockaddr*>(&address),sizeof(address));
         pump(120,3);
         char response[128]={};int got=recv(stranger,response,sizeof(response)-1,0);
@@ -65,6 +73,7 @@ int runReconnectTests(Game&) {
     check("repeated lethal splash cannot announce a disconnected death twice",deathNotices==1&&notices()==deathNotices);
     client.net.reconnectTransport();client.net.m_reconnectNext=0;
     pump(1100,33);
+    logLine("[reconnect] dead recovery status=%d state=%d health=%.1f id=%d ammo=%d/%d",client.net.status(),client.state,client.player.health,client.net.myId(),client.weapons[0].mag,client.weapons[0].reserve);
     check("reclaiming a dead body cannot grant movement a new life or ammunition",client.net.status()==NET_READY&&client.state==ST_DEAD&&client.player.health==0&&client.net.myId()==id&&client.weapons[0].mag==7&&client.weapons[0].reserve==11);
     body=host.find(id);body->lastHeard-=28.f;body->disconnected=true;host.update(0);
     check("expired grace releases the reserved slot and invalidates its credential",!host.find(id)&&host.m_resumeKeys.find(id)==host.m_resumeKeys.end()&&forged(credential));

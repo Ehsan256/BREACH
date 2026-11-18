@@ -1,0 +1,5 @@
+Three original BREACH cactus meshes by tools/prepare-cacti.py.
+No imported mesh data. Material: Cactus 001 by Katsukagi / 3DTextures.me (CC0).
+https://3dtextures.me/2024/06/26/cactus-001/
+https://3dtextures.me/about/
+Runtime material provenance: assets/foliage/cactus_001/sources.json.

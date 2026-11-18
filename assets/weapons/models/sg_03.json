@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 21,
+  "weapon_id": 47,
+  "code": "SG-03",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.20999997799999992,
+      0,
+      -0.004999994999999993
+    ],
+    "Socket_Optic": [
+      -0.15000000600000002,
+      0,
+      0.225000001
+    ],
+    "Socket_Muzzle": [
+      0.439999998,
+      0,
+      0.14200000270000002
+    ],
+    "Socket_Underbarrel": [
+      0.20999997799999992,
+      0,
+      0.0800000019
+    ],
+    "Socket_Side": [
+      0.024999975999999924,
+      0.0500000007,
+      0.12500000178
+    ],
+    "Socket_Stock": [
+      -0.4000000060000001,
+      0,
+      0.115000002
+    ],
+    "Socket_Magazine": [
+      -0.27000001100000004,
+      -0.0549999997,
+      0.0750000029
+    ],
+    "optic_axis": [
+      -0.15000000600000002,
+      0,
+      0.269000001
+    ],
+    "optic_eye": [
+      -0.18200001100000002,
+      0,
+      0.269000001
+    ],
+    "action": [
+      -0.0,
+      0.0549999997,
+      0.1600000038
+    ],
+    "eject": [
+      -0.27000001100000004,
+      -0.0540000014,
+      0.1530000008
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Handguard",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.27000001100000004,
+        -0.0549999997,
+        0.0750000029
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Stock",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Stock_Pad",
+      "material": "M_Rubber",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Foregrip",
+      "material": "M_Polymer_Black",
+      "pivot": [
+        -0.550000012,
+        0,
+        0.115000002
+      ]
+    },
+    {
+      "name": "Optic",
+      "material": "M_Metal_Black",
+      "pivot": [
+        -0.15000000600000002,
+        0,
+        0.225000001
+      ]
+    },
+    {
+      "name": "Optic_Lens",
+      "material": "M_Glass",
+      "pivot": [
+        -0.15000000600000002,
+        0,
+        0.225000001
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.115000002,
+      -0.550000012
+    ]
+  },
+  "native_metadata_sha256": "8ce368b10278f793db728a8e7627b2cf5de16b8f6b7f705e8374d460247f160e",
+  "lods": [
+    {
+      "file": "sg_03_lod0.obj",
+      "vertices": 5943,
+      "triangles": 7896,
+      "sha256": "997b88a94905409a749e2f2d082c2e2389fb591edf6aa796755a78d4398c7bf1",
+      "native_sha256": "db199ad7b576d3a8f43b5cf9c7ba4fd38768fb1ce1ad155ab088dba240754241"
+    },
+    {
+      "file": "sg_03_lod1.obj",
+      "vertices": 2507,
+      "triangles": 3144,
+      "sha256": "9d8e0f7eca82fcec0cb7857ab638aa6d0e42a6550a14dd1daa740a748d6a529b",
+      "native_sha256": "2f840423020f3dfbbe85266ad12b03c8b68e1ff69acac3f3b2316cbc88d13d91"
+    },
+    {
+      "file": "sg_03_lod2.obj",
+      "vertices": 1063,
+      "triangles": 932,
+      "sha256": "9cdac31615c3115196a04c73ad6738041aea231a6be56055e2f5b69bab14a97d",
+      "native_sha256": "00f195cfc37865c8e22ea0c37ff5c1a96a70cafbb09994b10e5d7227f833e0fb"
+    }
+  ]
+}

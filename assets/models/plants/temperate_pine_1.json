@@ -1,0 +1,43 @@
+{
+  "bounds": [
+    [
+      -2.290156126022339,
+      -0.002217661589384079,
+      -2.4780404567718506
+    ],
+    [
+      2.874828577041626,
+      9.564746856689453,
+      2.869192600250244
+    ]
+  ],
+  "source_origin_m": [
+    0.0,
+    0.0,
+    0.0
+  ],
+  "lod_triangles": [
+    32643,
+    15329,
+    4670
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "explicit authored branch/card LODs; shared metric frame",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "09252cdeee305baa924af6630c23b81eb7b3e4e9afaf04c5c7bb271e6809117a",
+  "name": "temperate_pine_1",
+  "file": "models/plants/temperate_pine_1.bmesh",
+  "source_url": "Project original geometry: tools/gen-temperate-trees.py",
+  "license": "Project original geometry; CC0-1.0 scanned maps",
+  "source_license": "CC0-1.0",
+  "authors": {
+    "BREACH": "Original trunk, roots, three branch levels, bent needle cards, LODs and wind weights"
+  },
+  "atlas": "foliage/pine_needles",
+  "bark": "pbr/bark",
+  "conversion": "Original metric Y-up pine; source scan maps only; connected crossed curved sprigs with outward/upward bent normals; no collider changes"
+}

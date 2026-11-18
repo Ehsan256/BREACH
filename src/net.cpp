@@ -14,6 +14,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <cctype>
+#include <cctype>
 
 void logLine(const char* fmt, ...);
 
@@ -131,6 +132,12 @@ bool netHelloVersionOk(const char* line) {
     char nm[24] = {0};
     int ver = -1;
     return sscanf(line, "HELLO %23s %d", nm, &ver) == 2 && ver == NET_PROTO;
+}
+std::string netRosterTag(){return " ARSENAL="+std::to_string(WEAPON_COUNT);}
+bool netRosterCompatible(const char* line) {
+    if(!line)return false;const char* marker=strstr(line," ARSENAL=");if(!marker)return false;
+    char* end=nullptr;long count=strtol(marker+9,&end,10);
+    return end!=marker+9&&count==WEAPON_COUNT&&(!*end||std::isspace(static_cast<unsigned char>(*end)))&&!strstr(end," ARSENAL=");
 }
 
 const char* netMapError(int map) {
@@ -572,8 +579,7 @@ void Net::joinTick() {
         }
         m_joinNext = now + 0.35f;
         snprintf(msg, sizeof(msg), "HELLO %s %d %d", m_name.c_str(), NET_PROTO, m_preferredTeam);
-        std::string hello = msg;
-        if (!m_authNonce.empty()) hello += " " + netxPasswordProof(m_authNonce, m_joinPw);
+        std::string hello=std::string(msg)+" "+(m_authNonce.empty()?"-":netxPasswordProof(m_authNonce,m_joinPw))+" -"+netRosterTag();
         sendTo(m_hostAddr, hello);
     } else if (m_joinPhase == 3) {          // asking the rendezvous server to introduce us to the host
         if (elapsed > 12.0f) {
@@ -701,7 +707,7 @@ void Net::configureSession(int map,bool coop,int zombie,int mode,int pvp,int dif
     if(!isHost())return;
     if((map!=m_map||(started&&!sessionStarted))&&!requireMap(map))return;
     setMaxPlayers(rules.maxPlayers);
-    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0);
+    int flags=(rules.friendlyFire?1:0)|(rules.infiniteAmmo?2:0)|(rules.infiniteWarmup?4:0)|(rules.autoBalance?8:0)|(rules.allowTeamSwitch?16:0)|(rules.evolutionChaos?32:0)|((pvpEvolutionGunCount(rules.evolutionGunsPerRotation)-20)/10<<6);
     std::string body=std::to_string(map)+" "+std::to_string(coop)+" "+std::to_string(zombie)+" "+std::to_string(mode)+" "+std::to_string(pvp)+" "+std::to_string(difficulty)+" "+std::to_string(bots)+" "+std::to_string(started)+" "+std::to_string(rules.maxPlayers)+" "+std::to_string(rules.roundSeconds)+" "+std::to_string(rules.freezeSeconds)+" "+std::to_string(flags);
     if(body!=m_sessionBody){m_sessionBody=body;++sessionRevision;m_map=map;m_coop=coop;m_zombie=zombie;sessionStarted=started;sessionRules=rules;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=difficulty;sessionBots=bots;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
     if(m_sessionJoined!=m_joinedTotal){m_sessionJoined=m_joinedTotal;sendRelAll("LCFG "+std::to_string(sessionRevision)+" "+body);}
@@ -1098,9 +1104,9 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         char resume[49]={};int resumed=0;
         int got = sscanf(line, "WELCOME %d %d %d %d %d %d %48s %d", &id, &team, &coop, &mapId, &zomb, &ver,resume,&resumed);
         if (got < 4) return;
-        if (got < 6 || ver != NET_PROTO) {            // host without / with another protocol version
+        if (got < 6 || ver != NET_PROTO || !netRosterCompatible(line)) {            // host without / with another protocol/content version
             m_status = NET_FAILED;
-            m_statusText = "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS";
+            m_statusText = ver==NET_PROTO?"ARSENAL MISMATCH - USE THE SAME BUILD":"VERSION MISMATCH - UPDATE BREACH ON BOTH PCS";
             m_joinPhase = 0;
             logLine("net: host protocol %d != %d, refusing", got >= 6 ? ver : 0, NET_PROTO);
             return;
@@ -1145,6 +1151,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         if(m_status==NET_READY || !m_haveHost || from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr || from.sin_port!=m_hostAddr.sin_port)return;
         m_status = NET_FAILED;
         m_statusText = strstr(line,"resume") ? "RECONNECT GRACE EXPIRED" : (strstr(line, "version") ? "VERSION MISMATCH - UPDATE BREACH ON BOTH PCS" : (strstr(line, "password") ? "WRONG PASSWORD" : (strstr(line, "banned") ? "YOU ARE BANNED FROM THIS SERVER" : "HOST REFUSED - SERVER FULL")));
+        if(strstr(line,"roster"))m_statusText="ARSENAL MISMATCH - USE THE SAME BUILD";
         m_joinPhase = 0;
         return;
     }
@@ -1155,6 +1162,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             logLine("net: refused a client with a different protocol version (host is %d)", NET_PROTO);
             return;
         }
+        if(!netRosterCompatible(line)){sendTo(from,"DENY roster");return;}
         bool known = false;
         for (auto& p : m_peers) if (p.sin_addr.s_addr == from.sin_addr.s_addr && p.sin_port == from.sin_port) known = true;
         if (!known && bans.banned(from.sin_addr.s_addr)) { sendTo(from, "DENY banned"); return; }
@@ -1174,15 +1182,20 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
             if (now - pf.first > 60.0f) { pf.first = now; pf.second = 0; }
             if (pf.second >= 8) return;                       // brute force guard: 8 wrong proofs per minute per IP, then silence
             std::string nonce = netxMakeNonce(m_secret, from.sin_addr.s_addr, from.sin_port);
-            if (helloFields < 4) { sendTo(from, "AUTH " + nonce); return; }
+            if (helloFields < 4 || !strcmp(proof,"-")) { sendTo(from, "AUTH " + nonce); return; }
             if (netxPasswordProof(nonce, m_password) != proof) { pf.second++; sendTo(from, "DENY password"); logLine("net: wrong password from %s", netxIpToString(from.sin_addr.s_addr).c_str()); return; }
         }
         if(reclaim) {
             const sockaddr_in previous=reclaim->addr;
+            const bool changed=previous.sin_addr.s_addr!=from.sin_addr.s_addr||previous.sin_port!=from.sin_port;
             for(auto& address:m_peers)if(address.sin_addr.s_addr==previous.sin_addr.s_addr&&address.sin_port==previous.sin_port)address=from;
             for(auto& channel:m_rel)if(channel.addr.sin_addr.s_addr==previous.sin_addr.s_addr&&channel.addr.sin_port==previous.sin_port)channel.addr=from;
-            reclaim->addr=from;reclaim->lastHeard=now;reclaim->disconnected=true;
-            m_joinedTotal++;known=true;
+            // A duplicated HELLO may follow RCA. Only a replacement endpoint
+            // starts another recovery; a healthy same-endpoint retry is inert.
+            reclaim->addr=from;reclaim->lastHeard=now;
+            reclaim->disconnected=reclaim->disconnected||changed;
+            if(changed)m_joinedTotal++;
+            known=true;
         }
         if (!known) { m_peers.push_back(from); m_joinedTotal++; }
         int id = 0, team = 0;
@@ -1226,7 +1239,7 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
         char msg[384];
         const auto key=m_resumeKeys.find(id);const std::string credential=key!=m_resumeKeys.end()&&!key->second.empty()?key->second:"-";
         snprintf(msg, sizeof(msg), "WELCOME %d %d %d %d %d %d %s %d", id, team, m_coop ? 1 : 0, m_map, m_zombie, NET_PROTO,credential.c_str(),reclaim?1:0);
-        sendTo(from, msg);
+        sendTo(from, std::string(msg)+netRosterTag());
         if(reclaim) {
             sendReconnectState(*reclaim);
             logLine("net: resumed existing vulnerable slot %d",id);
@@ -1378,10 +1391,10 @@ void Net::handle(const char* line, const sockaddr_in& from, float now) {
     if(strncmp(line,"LCFG ",5)==0) {
         if(m_role!=NET_CLIENT||!m_haveHost||from.sin_addr.s_addr!=m_hostAddr.sin_addr.s_addr||from.sin_port!=m_hostAddr.sin_port)return;
         unsigned rev=0;int map,coop,zombie,mode,pvp,diff,bots,started,maxp,round,freeze,flags;
-        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>63)return;
+        if(sscanf(line,"LCFG %u %d %d %d %d %d %d %d %d %d %d %d %d",&rev,&map,&coop,&zombie,&mode,&pvp,&diff,&bots,&started,&maxp,&round,&freeze,&flags)!=13||rev<=sessionRevision||map<0||map>255||coop<0||coop>1||zombie<0||zombie>2||mode<0||mode>4||pvp<0||pvp>=PVP_COUNT||diff<0||diff>3||bots<0||bots>15||started<0||started>1||maxp<2||maxp>16||round<0||round>1800||freeze< -1||freeze>30||flags<0||flags>191)return;
         if(!requireMap(map))return;
         sessionRevision=rev;m_map=map;m_coop=coop;m_zombie=zombie;sessionMode=mode;sessionPvp=pvp;sessionDifficulty=diff;sessionBots=bots;sessionStarted=started;
-        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
+        sessionRules.maxPlayers=maxp;sessionRules.roundSeconds=round;sessionRules.freezeSeconds=freeze;sessionRules.friendlyFire=flags&1;sessionRules.infiniteAmmo=flags&2;sessionRules.infiniteWarmup=flags&4;sessionRules.autoBalance=flags&8;sessionRules.allowTeamSwitch=flags&16;sessionRules.evolutionChaos=flags&32;sessionRules.evolutionGunsPerRotation=20+10*(flags>>6);sessionRules.cheats=sessionRules.godMode=false;sessionRules.clamp();sessionFresh=true;return;
     }
     if (strncmp(line, "LSTA ", 5) == 0 && m_role == NET_CLIENT) {
         LobbyRep r;
@@ -1998,7 +2011,7 @@ void Net::update(float) {
         else if(now>=m_reconnectNext) {
             m_reconnectNext=now+.35f;
             std::string proof=m_authNonce.empty()?"-":netxPasswordProof(m_authNonce,m_joinPw);
-            sendTo(m_hostAddr,"HELLO "+m_name+" "+std::to_string(NET_PROTO)+" "+std::to_string(m_preferredTeam)+" "+proof+" "+m_resumeToken);
+            sendTo(m_hostAddr,"HELLO "+m_name+" "+std::to_string(NET_PROTO)+" "+std::to_string(m_preferredTeam)+" "+proof+" "+(m_resumeToken.empty()?"-":m_resumeToken)+netRosterTag());
         }
     }
 

@@ -1,0 +1,54 @@
+{
+  "folder": "rubber",
+  "provider": "Poly Haven",
+  "asset": "rubber_tiles",
+  "url": "https://polyhaven.com/a/rubber_tiles",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "physical_size_m": [
+    2.0,
+    2.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_diff_1k.jpg",
+      "md5": "2a2cc9b5e06639c7fb6cc26c263c00ff",
+      "sha256": "07c66caf17f14b1eae8a60bfd11a3b00a88af0101d51aab370609a2f13bb8c04"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_nor_gl_1k.jpg",
+      "md5": "4ed5fac176252df9dde7d0fbf8a9b76d",
+      "sha256": "9d030b6b52c039af437e5bd58590bf0b8abfbead85c02567211a341d292e5aa5"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rubber_tiles/rubber_tiles_arm_1k.png",
+      "md5": "069c58928634f66deb981091e1bfaee3",
+      "sha256": "710dade6521261434c7ef196de4d3b9e8e4f414bdc4fc400379242dd7e874260"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_disp_1k.jpg",
+      "md5": "bbecf6ab2815fb8ceaa142467e5f8c44",
+      "sha256": "dddd577a99d943bcf5325af463723193269389be9b49847fddabc1e17eb7f8a7"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "5a3bc98556e93518f25e4a0a919feb9f0577155252efa016fc502e307a1d5e55",
+    "color.dds": "2e8e3104488cf1f0f57e5df76ec4e139ec1083ee4baf8d8e24401d8d34f99ad3",
+    "color.jpg": "8a064dfbbefeaac698a93c266be11ab3e4df7c6b80ba142df95ffb6d34d66682",
+    "height.jpg": "37dd64b5e8d3dbcece7a7ab8c43cd33af6726321aec99a6b206805c0084ac358",
+    "normal.dds": "7c3f617573045ebf1971974c55e7e4a1ec5712fb37789ff8c3c796c209b3a861",
+    "normal.jpg": "01ce0ee78b89f66ca8f3580964fd1d67531debe89f05ddde01273bfe574846e2",
+    "orm.dds": "74d98240166d0b946f4d3c4c2a155562c953abaa2c309d00499eeb73e57fab51",
+    "orm.png": "6cd17cddea558f23b2574aa39ad4be5b45aec518f575a6aabf65fe7c0bf16a0a",
+    "rough.jpg": "0abd193472a08ed09eaad87c7e6e6cefca378e2fc6e42fd156669624a697c8e5"
+  }
+}

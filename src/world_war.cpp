@@ -33,6 +33,21 @@ int Game::nextMatchWeapon(int w,int dir) const {
     int base=worldWarWeapon(worldWarTeam(),0);
     return base+((w-base+(dir<0?-1:1)+3)%3+3)%3;
 }
+std::vector<int> Game::quickWeaponList() const {
+    std::vector<int> out;
+    auto add=[&](int w) {
+        if(w<0||w>=WEAPON_COUNT)return;
+        const auto* meta=armory::weaponMeta(w);
+        if(wpnMenuCategory>=0&&(!meta||int(meta->category)!=wpnMenuCategory))return;
+        if(std::find(out.begin(),out.end(),w)==out.end())out.push_back(w);
+    };
+    for(int row=0;row<weaponRows();row++)add(weaponSlot(row));
+    if(!huntOn()&&!worldWarOn()&&!rocketRiotOn()&&!pvpEvolutionOn()&&gameMode!=MODE_EXTRACTION) {
+        add(curWeapon);add(lastWeapon);
+        for(int w=0;w<WEAPON_COUNT;w++)if(weapons[w].armoryConfigured)add(w);
+    }
+    return out;
+}
 void Game::worldWarLoadout(bool force) {
     if(!worldWarOn()){worldWarLife=worldWarEpoch=0;worldWarAppliedTeam=-1;return;}
     const auto* p=pvpm.find(pvpLocalId());if(!p||p->life<=0)return;

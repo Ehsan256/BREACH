@@ -181,3 +181,6 @@ EjectProfile weaponEjectProfile(int weaponIdx);
 
 // ---- B2: shotgun reload shell in hand. c = fraction (0..1) of one 0.5 s shell cycle (pouch -> port). 1 = the shell is in the hand, 0 = hand empty.
 int  shellInHandPhase(float c);
+
+struct LauncherProfile {float speed,gravity,radius,damage,selfDamage,armDistance;};
+LauncherProfile weaponLauncherProfile(int weapon);

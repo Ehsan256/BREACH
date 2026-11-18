@@ -37,6 +37,7 @@ bool netArmoryAllowed(const armory::WeaponConfig& config,ArmoryNetPolicy policy,
     // or supply arbitrary damage stats when using an unrestricted weapon.
     if(policy==ARMORY_NET_JUGGERNAUT)return armory::weaponMeta(c.weapon)!=nullptr;
     if(policy==ARMORY_NET_EXTRACTION) {
+        if(c.weapon<0||c.weapon>=MODERN_WEAPON_COUNT)return false; // Campaign supply ledger owns its original finite arsenal.
         for(int slot=armory::MUZZLE;slot<armory::SLOT_COUNT;++slot)if(c.attachments[slot]!=armory::ATT_STOCK)return false;
     } else if(policy!=ARMORY_NET_MODERN) {
         for(int a:c.attachments)if(a!=armory::ATT_STOCK)return false;
@@ -45,7 +46,7 @@ bool netArmoryAllowed(const armory::WeaponConfig& config,ArmoryNetPolicy policy,
     }
     if(policy==ARMORY_NET_WW2)return (team==0||team==1)&&worldWarCanUseWeapon(c.weapon,team);
     if(policy==ARMORY_NET_ROCKET_RIOT)return c.weapon==RIOT_WEAPON;
-    if(policy==ARMORY_NET_EVOLUTION)return c.weapon==evolutionWeapon&&!isWorldWarWeapon(c.weapon);
+    if(policy==ARMORY_NET_EVOLUTION)return c.weapon==evolutionWeapon;
     return armory::eligible(c.weapon,op);
 }
 

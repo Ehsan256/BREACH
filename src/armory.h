@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "weapon_bits.h"
 
 struct WeaponDef;
 namespace prog { struct Profile; struct Class; }
@@ -14,7 +15,7 @@ namespace armory {
 // Assigning an occupied weapon swaps slots, keeping number keys unambiguous.
 bool assignWeaponKey(std::array<int,10>& keys, int slot, int weapon);
 void normalizeWeaponKeys(std::array<int,10>& keys);
-constexpr int WEAPON_CAP = 32, INITIAL_LOADOUTS = 3, MAX_LOADOUTS = 12, STICKER_COUNT = 8;
+constexpr int WEAPON_CAP = WEAPON_STORAGE_CAP, INITIAL_LOADOUTS = 3, MAX_LOADOUTS = 12, STICKER_COUNT = 8;
 enum Slot { OPTIC, MUZZLE, BARREL, UNDERBARREL, MAGAZINE, STOCK, AMMUNITION, SLOT_COUNT };
 // Persisted IDs: never reorder. Zero means the weapon's stock part in every slot.
 enum AttachmentId { ATT_STOCK = 0, IRON_SIGHT, RED_DOT, ACOG, SCOPE, SUPPRESSOR, FOREGRIP,
@@ -30,7 +31,7 @@ struct Effects {
 };
 struct AttachmentDef {
     int id; Slot slot; const char* name; const char* description;
-    uint32_t weaponMask; long xp; Effects effects; int optic = -1; bool suppressed = false;
+    WeaponBits weaponMask; long xp; Effects effects; int optic = -1; bool suppressed = false;
 };
 struct WeaponConfig {
     int weapon = 0;

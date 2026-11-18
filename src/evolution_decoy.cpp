@@ -321,7 +321,7 @@ bool Game::evoDecoyBot(Enemy& e,WeaponState& w,float dt) {
     if(e.reaction<=0&&w.cooldown<=0&&!w.reloading&&w.mag>0&&nearest<def.range) {
         --w.mag;w.cooldown=weaponShotCooldown(w,e.operatorWeapon,def.rpm);e.reaction=.20f;
         e.muzzleFlash=.075f;++e.presentation.shot;pvpm.noteFire(bot->id,false,false);
-        addTracer(enemyMuzzleWorld(e,gameTime),aim);
+        addTracer(enemyMuzzleWorld(e,gameTime),aim,0,e.operatorWeapon);
         audio.playAt(def.pellets>1?SND_SHOTGUN:SND_RIFLE,eye,cameraPos(),cameraRight(),.4f);
         EvolutionDecoyAccess::end(*this,*target,bot->id);
     }

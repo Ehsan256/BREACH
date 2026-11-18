@@ -23,6 +23,11 @@ spacing:
 
 # BREACH design system
 
+Current flow: [front-end and loadout redesign](docs/MENU_REDESIGN_2026_11.md).
+Loadouts now starts with a kit overview; management is a separate screen.
+Customization uses explicit click selection and a single Save Changes action.
+Hover and keyboard focus must never change a candidate or a saved item.
+
 ## Overview
 
 Preserve the user-confirmed military visual style of the existing native game.

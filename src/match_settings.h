@@ -22,6 +22,7 @@ struct Config {
     bool friendlyFire = false;
     bool infiniteAmmo = false;
     bool evolutionChaos = false;  // opt-in Evolution events; locked after deploy, retained by rematch
+    int evolutionGunsPerRotation = 20; // host lobby choice: 20, 30 or 40; two rotations, then katana
     bool infiniteWarmup = false;  // the match never ends (no clock, no score limit) so players can practise
     bool autoBalance = false;     // keeps both teams within one player of each other by steering / moving bots
     bool allowTeamSwitch = true;

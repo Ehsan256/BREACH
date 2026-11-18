@@ -3,6 +3,8 @@
 #include "models.h"
 #include "armory_game.h"
 #include "dshk.h"
+#include "hud_layout.h"
+int fieldWeaponHit(int,int,const std::vector<int>&,int,float,float);
 
 #include <cmath>
 #include <cstdio>
@@ -14,6 +16,11 @@ void airstrikeNativeProbe(Game&,float);
 void thermalNativeProbe(Game&,float);
 void evolutionChaosNativeProbe(Game&,float);
 void evoReplayNativeProbe(Game&,float);
+void stepHandlingSpring(float&,float&,float,float,float,float);
+bool refinedMotionEnabled() {
+    static const bool enabled=getenv("MW4_LEGACY_MOTION")==nullptr;
+    return enabled;
+}
 
 static const float LAUNCHER_DMG = 504.0f;        // M320 blast damage
 static const float LAUNCHER_RADIUS = 7.2f;
@@ -98,7 +105,7 @@ void Game::resetGame() {
     waveClear = false;
     hitmarker = 0;
     pointCount = 0;
-    muzzleLightT = 0;
+    muzzleLightT = 0;presentationShots=0;
     fovNow = 80;
     matchWon = false;
     matchOver = false;
@@ -407,7 +414,7 @@ void Game::update(float dt) {
             player.pitch = lerpf(player.pitch, -0.55f, std::min(1.0f, dt * 2.0f));
         }
         player.landDip = lerpf(player.landDip, 0.0f, dt * 2.0f);
-        if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt);      // killcam / spectate / free cam camera (prog_game.cpp)
+        if(!deathLoadoutOpen) { if(huntOn())huntSpectate(dt);else if(gameMode==MODE_EXTRACTION)extractionLifeCamera(dt);else progDeadUpdate(dt); }      // killcam / spectate / free cam camera (prog_game.cpp)
         updateFX(dt);
         if (net.active()) {   // keep syncing while dead: otherwise a dead host freezes every client's world
             netPushLocal();
@@ -422,6 +429,18 @@ void Game::update(float dt) {
         if(gameMode==MODE_EXTRACTION) extractionUpdate(dt);
         updateEnemies(dt);
         updateTimers(dt);
+        if(state!=ST_DEAD) { deathLoadoutOpen=false;armoryFocusLost();return; }
+        bool loadoutClick=false;
+        POINT cursor;
+        if(!deathLoadoutOpen&&pressed[VK_LBUTTON]&&hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
+            const float ui=hudLayout(float(width),float(height)).ui;
+            loadoutClick=cursor.x>=width*.12f&&cursor.x<width*.88f&&cursor.y>=height-62*ui&&cursor.y<height-26*ui;
+        }
+        if(!deathLoadoutOpen&&(pressed['L']||loadoutClick)&&deathLoadoutAllowed()&&!(pvpOn()&&pvpm.over)) {
+            if(gadgetPickOpen)gadgetPickClose(true);
+            armoryOpen();return;
+        }
+        if(deathLoadoutOpen) { arsenalFrame(dt); return; }
         const bool pickerHasInput = gadgetPickUpdate();   // Y on the death screen opens the gadget picker; it holds the respawn click
         if (!pickerHasInput && !gadgetPickOpen && !huntOn() && gameMode!=MODE_EXTRACTION && pressed[VK_SPACE] && player.deathTimer > RESPAWN_WAIT && !reviveBlocksRespawn()) {
             if (net.active()) respawnPlayer();
@@ -431,6 +450,7 @@ void Game::update(float dt) {
     }
 
     // playing
+    if(deathLoadoutOpen) { deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false; }
     if (gadgetPickOpen) gadgetPickClose(true);   // timed respawn (PvP) fired while the picker was open: apply a complete pick
     if (demo && !demoStatic) {
         keys[g_set.key[ACT_FORWARD]] = true;
@@ -526,10 +546,13 @@ void Game::updatePlayer(float dt) {
 
     if(huntOn())huntRotateLocal(-mouseDX*sens,dt);
 
-    float swayTX = clampf(-mouseDX * 0.0011f, -0.055f, 0.055f);
-    float swayTY = clampf(mouseDY * 0.0008f, -0.04f, 0.04f);
-    vmSwayX = lerpf(vmSwayX, swayTX, std::min(1.0f, dt * 14.0f));
-    vmSwayY = lerpf(vmSwayY, swayTY, std::min(1.0f, dt * 14.0f));
+    const bool refined=refinedMotionEnabled();
+    const float lookStep=refined?(dt>0?1.f/(60.f*std::max(dt,1.f/240.f)):0.f):1.f;
+    float swayTX = clampf(-mouseDX * lookStep * 0.0011f, -0.055f, 0.055f);
+    float swayTY = clampf(mouseDY * lookStep * 0.0008f, -0.04f, 0.04f);
+    const float swayBlend=refined?1-std::exp(-14.f*std::max(0.f,dt)):std::min(1.0f, dt * 14.0f);
+    vmSwayX = lerpf(vmSwayX, swayTX, swayBlend);
+    vmSwayY = lerpf(vmSwayY, swayTY, swayBlend);
 
     mouseDX = mouseDY = 0;
 
@@ -552,7 +575,21 @@ void Game::updatePlayer(float dt) {
     // wider corners, so returning to human cannot strand the player in a wall.
     const float PR = disguised?.53f:.36f;
     const float HULL_STAND = 1.80f, HULL_CROUCH = 1.25f;     // collision hull heights
+    player.slideCooldown=std::max(0.f,player.slideCooldown-dt);
+    player.slideT=std::max(0.f,player.slideT-dt);
+    const float flatSpeed=length(Vec3(player.vel.x,0,player.vel.z));
+    const bool slideAllowed=state==ST_PLAY&&player.health>0&&player.onGround&&!huntOn()&&!disguised&&
+        !(huntPlayer&&huntPlayer->status==HUNT_DOWNED)&&!player.launch.active&&
+        player.rootT<=0&&player.mantleT<=0&&trav.onLadder<0&&!trav.waterAt(player.pos)&&!antiAirHandsBusy();
+    if(!slideAllowed||flatSpeed<2.8f||actPressed(ACT_JUMP))player.slideT=0;
+    else if(actPressed(ACT_SLIDE)&&player.slideCooldown<=0&&flatSpeed>=4.8f&&player.stamina>=.12f&&
+            (player.sprinting||actDown(ACT_SPRINT)||sprintLatch)) {
+        player.slideT=.72f;player.slideCooldown=1.25f;
+        player.stamina=std::max(0.f,player.stamina-.12f);player.staminaDelay=1.f;
+    }
+    player.slidePose+=(float(player.slideT>0)-player.slidePose)*(1-std::exp(-16.f*dt));
     bool wantCrouch = inputToggled(g_set.crouchToggle, crouchLatch, actDown(ACT_CROUCH), actPressed(ACT_CROUCH));   // C12: hold or toggle
+    if(player.slideT>0)wantCrouch=true;
     if (!wantCrouch && player.crouched) {
         // only stand up when there is headroom for the standing hull
         float ceil = ceilingHeightAt(player.pos.x, player.pos.z, PR, player.pos.y + 0.05f);
@@ -562,14 +599,17 @@ void Game::updatePlayer(float dt) {
     if(disguised)wantCrouch=false;
     player.crouched = wantCrouch;
     const float hull = wantCrouch ? HULL_CROUCH : HULL_STAND;
-    player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? 1.12f : 1.70f;
+    player.eyeTarget = disguised ? huntPropHeight(huntPlayer->prop)+.12f : wantCrouch ? (player.slideT>0?.86f:1.12f) : 1.70f;
     if(huntOn()){const auto* p=hunt.find(pvpLocalId());if(p&&p->status==HUNT_DOWNED)player.eyeTarget=.56f;}
     {   // critically damped spring: eases in and out of the crouch instead of an exponential snap
+        if(refined)stepHandlingSpring(player.eye,player.eyeV,player.eyeTarget,15.f,dt,1.f);
+        else {
         const float w = 15.0f;
         float h = std::min(dt, 0.033f);
         float acc = w * w * (player.eyeTarget - player.eye) - 2.0f * w * player.eyeV;
         player.eyeV += acc * h;
         player.eye += player.eyeV * h;
+        }
         if (std::fabs(player.eyeTarget - player.eye) < 0.0005f && std::fabs(player.eyeV) < 0.01f) { player.eye = player.eyeTarget; player.eyeV = 0.0f; }
     }
 
@@ -581,6 +621,7 @@ void Game::updatePlayer(float dt) {
     // Reverse only movement intent: looking, aiming, menus and action bindings
     // retain their ordinary meanings for the entire shared event.
     if(rocketRiotEventActive(RIOT_EVENT_REVERSE_CONTROLS)){ix=-ix;iz=-iz;}
+    if(wpnMenuOpen)ix=iz=0;
     // Extraction owns its recovery clock and skips the zombie-special timer
     // update. Keeping the previous maximum made one revive root permanent.
     if(gameMode==MODE_EXTRACTION)player.rootT=std::max(0.f,exLife.slots[extractionLocalId()].recovery);
@@ -663,8 +704,8 @@ void Game::updatePlayer(float dt) {
     }
 
     const float GRAVITY = 20.0f*evolutionChaosGravityScale()*rocketRiotGravityScale(), JUMP_SPEED = rocketRiotJumpSpeed();
-    const float GROUND_ACCEL = 6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
-    const float FRICTION = 6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = 11.5f*riotSpeed;
+    const float GROUND_ACCEL = refined?10.0f:6.0f, AIR_ACCEL = 12.0f, AIR_WISH_CAP = 0.76f;
+    const float FRICTION = refined?8.5f:6.0f, STOP_SPEED = 1.9f*riotSpeed, MAX_AIR_SPEED = 11.5f*riotSpeed;
     // fall damage: fallDamage() in collision.h (C6)
 
     float wishLen = std::min(1.0f, length(wish));
@@ -689,20 +730,30 @@ void Game::updatePlayer(float dt) {
         audio.play(SND_JUMP, 0.34f, rndRange(-0.05f, 0.05f), rndRange(0.96f, 1.05f));
     }
 
+    // Jump/traversal input was consumed once above. Substep only locomotion and
+    // collision; blast flight retains its existing dedicated substep solver.
+    const int motionSteps=refined&&!player.launch.active?clampInt(int(std::ceil(std::max(0.f,dt)*120.f)),1,12):1;
+    const float motionDt=dt/motionSteps;
+    for(int motionStep=0;motionStep<motionSteps;motionStep++) {
+    const float dt=motionDt;
     if (player.onGround) {
         float spd = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
         if (spd < 0.05f) {
             player.vel.x = player.vel.z = 0;
         } else {
-            float drop = std::max(spd, STOP_SPEED) * FRICTION * dt;
+            float drop = std::max(spd, STOP_SPEED) * (player.slideT>0?2.2f:FRICTION) * dt;
             float ns = std::max(0.0f, spd - drop) / spd;
             player.vel.x *= ns;
             player.vel.z *= ns;
         }
         float cur = player.vel.x * wishDir.x + player.vel.z * wishDir.z;
         float add = wishSpeed - cur;
-        if (add > 0.0f) {
-            float a = std::min(add, GROUND_ACCEL * 5.3f * weaponMove * pvpm.evolutionRushScale(pvpLocalId()) * riotSpeed * dt);
+        if (add > 0.0f && player.slideT<=0) {
+            // The selected speed already includes weapon, mode and water
+            // modifiers. Driving sprint from the walk speed made friction
+            // prevent it from reaching its intended top speed.
+            const float drive=refined?wishSpeed:5.3f*weaponMove*pvpm.evolutionRushScale(pvpLocalId())*riotSpeed;
+            float a = std::min(add, GROUND_ACCEL * drive * dt);
             player.vel.x += wishDir.x * a;
             player.vel.z += wishDir.z * a;
         }
@@ -777,14 +828,21 @@ void Game::updatePlayer(float dt) {
         player.pos.y = newY;
     }
     }
+    if(player.health<=0)break;
+    }
     player.camStep *= std::exp(-14.0f * dt);
     if (std::fabs(player.camStep) < 0.001f) player.camStep = 0.0f;
     {   // landing dip: a slightly under-damped spring, so the camera sinks and recovers smoothly instead of snapping
+        if(refined) {
+            stepHandlingSpring(player.landDip,player.landDipV,0.f,16.f,dt,.62f);
+            player.landDip=clampf(player.landDip,-.06f,.26f);
+        } else {
         const float w = 16.0f, z = 0.62f;
         float h = std::min(dt, 0.033f);
         float acc = -w * w * player.landDip - 2.0f * z * w * player.landDipV;
         player.landDipV += acc * h;
         player.landDip = clampf(player.landDip + player.landDipV * h, -0.06f, 0.26f);
+        }
         if (std::fabs(player.landDip) < 0.0004f && std::fabs(player.landDipV) < 0.01f) { player.landDip = 0.0f; player.landDipV = 0.0f; }
     }
 
@@ -794,9 +852,9 @@ void Game::updatePlayer(float dt) {
 
 void Game::updateLocomotion(float dt) {
     const float hspeed = std::sqrt(player.vel.x * player.vel.x + player.vel.z * player.vel.z);
-    if (player.onGround && hspeed > 0.6f) {
+    if (player.onGround && hspeed > 0.6f && player.slideT<=0) {
         player.bobPhase += hspeed * dt * 1.45f;
-        player.bobAmt = lerpf(player.bobAmt, player.sprinting ? 1.5f : 1.0f, std::min(1.0f, dt * 8.0f));
+        player.bobAmt = lerpf(player.bobAmt, player.sprinting ? 1.5f : 1.0f, refinedMotionEnabled()?1-std::exp(-8.f*std::max(0.f,dt)):std::min(1.0f, dt * 8.0f));
         // footsteps are locked to the bob: the head is lowest (foot plant) at bobPhase = 3pi/4 + k*pi
         int stepIdx = (int)std::floor((player.bobPhase - 2.3562f) / PI);
         if (stepIdx != player.bobStepIdx) {
@@ -810,10 +868,11 @@ void Game::updateLocomotion(float dt) {
         }
     } else {
         // in the air (or standing still) the bob dies away fast
-        player.bobAmt = lerpf(player.bobAmt, 0.0f, std::min(1.0f, dt * (player.onGround ? 6.0f : 12.0f)));
+        const float rate=player.onGround?6.f:12.f;
+        player.bobAmt = lerpf(player.bobAmt, 0.0f, refinedMotionEnabled()?1-std::exp(-rate*std::max(0.f,dt)):std::min(1.0f,dt*rate));
     }
     {   // camera-only bob amplitude: follows speed smoothly, nothing in the air, calmer when aiming down sights / crouched
-        float target = player.onGround ? clampf(hspeed / 5.3f, 0.0f, 1.3f) : 0.0f;
+        float target = player.onGround&&player.slideT<=0 ? clampf(hspeed / 5.3f, 0.0f, 1.3f) : 0.0f;
         if (hspeed < 0.6f) target = 0.0f;
         if (player.crouched) target *= 0.7f;
         target *= 1.0f - 0.65f * adsT;
@@ -953,10 +1012,10 @@ void Game::updateWeapons(float dt) {
     runActionQueue(dt);                      // B6: buffered switch / grenade / melee / reload
     upgUpdate(dt);                           // weapon upgrade menu (upgrade.cpp): opens between waves, U toggles; eats its own keys
     updateWeaponMenu(dt);                    // X quick menu: owns the wheel / W S / click while open (plan 1.6)
-    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
+    for (int i = 0; i < (huntOn()?2:worldWarOn()?3:10); i++) if (!wpnMenuOpen&&pressed[i < 9 ? '1' + i : '0']) switchWeapon(weaponSlot(i));
     if (actPressed(ACT_SIGNATURE) && !wpnMenuOpen && !upg.open) switchWeapon(signatureWeapon(g_set.skin));
     if (actPressed(ACT_RPG) && !wpnMenuOpen && !upg.open && !huntOn() && !worldWarOn()) switchWeapon(W_RPG);
-    if (pressed['Q']) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
+    if (pressed['Q']&&!wpnMenuOpen&&!upg.open) {   // C11: quick swap back; a stale / out-of-range lastWeapon (new match, bad index) falls forward instead of doing nothing
         if (!pvpEvolutionAllowedWeapon(lastWeapon)) lastWeapon = curWeapon;
         switchWeapon(lastWeapon != curWeapon ? lastWeapon : nextMatchWeapon(curWeapon, 1));
     }
@@ -997,7 +1056,7 @@ void Game::updateWeapons(float dt) {
     const WeaponDef& cdef = WEAPONS[curWeapon];
     if(curWeapon==4&&actPressed(ACT_AIM)&&!waveSupport.open)katanaPowerAttack();
     if(state!=ST_PLAY||cw.reloading||cw.switchTimer>0||meleeTimer>0||throwTimer>0||
-       cooking||knifeBusy()||player.sprinting||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
+       cooking||knifeBusy()||wpnMenuOpen||upg.open||waveSupport.open||pvpDroneLaunchT>0||evoDecoy.launchT>0)
         weaponBurstCancel(cw);
     bool wantFire = (cdef.automatic ? mouseDown[0] : mousePressed[0]) || (curWeapon==W_TRIDENT&&cw.burstLeft>0);
     if(wpnMenuOpen||upg.open||waveSupport.open)wantFire=false; // menus own combat input
@@ -1044,13 +1103,23 @@ void Game::updateWeaponMenu(float dt) {
     const bool xDown = actDown(ACT_WEAPON_MENU), xPress = actPressed(ACT_WEAPON_MENU);
     if (!wpnMenuOpen) {
         if (xPress && !keys[VK_TAB]) {
-            wpnMenuOpen = true; wpnMenuSticky = false; wpnMenuHold = 0.0f; wpnMenuSel = curWeapon;
+            wpnMenuOpen = true; wpnMenuSticky = false; wpnMenuHold = 0.0f; wpnMenuSel = curWeapon;wpnMenuCategory=-1;
             wheelQueue = 0;
             audio.play(SND_UI_HOVER, 0.35f);
         }
         return;
     }
     wpnMenuHold += dt;
+    if(pressed['Q']||pressed['E']) {
+        const int dir=pressed['E']?1:-1;
+        for(int n=0;n<=armory::CATEGORY_COUNT;n++) {
+            wpnMenuCategory=(wpnMenuCategory+1+dir+armory::CATEGORY_COUNT+1)%(armory::CATEGORY_COUNT+1)-1;
+            const auto choices=quickWeaponList();
+            if(!choices.empty()){wpnMenuSel=choices.front();break;}
+        }
+    }
+    auto choices=quickWeaponList();
+    if(std::find(choices.begin(),choices.end(),wpnMenuSel)==choices.end()&&!choices.empty())wpnMenuSel=choices.front();
     int step = 0;
     while (wheelQueue != 0) {                       // wheel up moves the highlight up the list, down moves it down
         step += wheelQueue > 0 ? -1 : 1;
@@ -1059,14 +1128,26 @@ void Game::updateWeaponMenu(float dt) {
     if (pressed[VK_UP] || pressed['W']) step--;
     if (pressed[VK_DOWN] || pressed['S']) step++;
     if (step) {
-        for (int n = 0; n < std::abs(step); ++n) wpnMenuSel = nextMatchWeapon(wpnMenuSel, step);
+        if(!choices.empty()) {
+            auto it=std::find(choices.begin(),choices.end(),wpnMenuSel);
+            int index=it==choices.end()?0:int(it-choices.begin());
+            index=(index+step%(int)choices.size()+(int)choices.size())%(int)choices.size();
+            wpnMenuSel=choices[index];
+        }
         audio.play(SND_UI_HOVER, 0.30f);
     }
-    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) wpnMenuSel = weaponSlot(i);
-    if (!worldWarOn() && actPressed(ACT_SIGNATURE)) wpnMenuSel = signatureWeapon(g_set.skin);
-    bool equip = mousePressed[0] || pressed[VK_RETURN] || pressed[VK_SPACE];
+    for (int i = 0; i < (worldWarOn()?3:10); i++) if (pressed[i < 9 ? '1' + i : '0']) {wpnMenuSel = weaponSlot(i);wpnMenuCategory=-1;}
+    if (!worldWarOn() && actPressed(ACT_SIGNATURE)) {wpnMenuSel = signatureWeapon(g_set.skin);wpnMenuCategory=-1;}
+    if(wpnMenuSticky&&pressed[VK_LBUTTON]) {
+        POINT cursor;
+        if(hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)) {
+            const int hit=fieldWeaponHit(width,height,choices,wpnMenuSel,float(cursor.x),float(cursor.y));
+            if(hit>=0)wpnMenuSel=hit;
+        }
+    }
+    bool equip = mousePressed[0] || pressed[VK_LBUTTON] || pressed[VK_RETURN] || pressed[VK_SPACE];
     if (!xDown && !wpnMenuSticky) {                 // X released
-        if (wpnMenuHold < 0.22f) wpnMenuSticky = true;      // a tap keeps the menu open
+        if (wpnMenuHold < 0.22f) {wpnMenuSticky = true;captureMouse(false);}      // a tap keeps the menu open
         else equip = true;                                   // hold-and-release equips (wheel style)
     } else if (wpnMenuSticky && xPress && wpnMenuHold > 0.1f) equip = true;
     if (equip) {
@@ -1074,7 +1155,9 @@ void Game::updateWeaponMenu(float dt) {
         if (wpnMenuSel != curWeapon) switchWeapon(wpnMenuSel);
         else weapons[curWeapon].cooldown = std::max(weapons[curWeapon].cooldown, 0.15f);   // don't fire the closing click
         wpnSlotFlash = 0.6f;
+        const bool pointer=wpnMenuSticky;
         wpnMenuOpen = false; wpnMenuSticky = false;
+        if(pointer)captureMouse(true);
     }
 }
 
@@ -1282,6 +1365,7 @@ void Game::tryFire() {
         return end;
     };
 
+    if(!mounted)presentationShots=std::max(presentationShots,hfx.stats.shotsFired)+1;
     if (!mounted && curWeapon == W_RPG) {
         rpgFire(muzzle, f, ro);           // RPG-7: boosted rocket, rpg_game.cpp
     } else if (def.kind == 2) {
@@ -1291,19 +1375,20 @@ void Game::tryFire() {
         float dist = wh ? tHit : 70.0f;
         float et = 0, mult = 1; int ei = -1;
         if (rayEnemy(ro, f, dist, et, ei, mult)) dist = et;
-        const float speed = 58.0f, grav = 11.0f;
+        const auto launch=weaponLauncherProfile(curWeapon);
+        const float speed = launch.speed, grav = launch.gravity;
         Vec3 target = ro + f * dist;
         Vec3 dirv = normalize(target - muzzle);
         Grenade g;
         g.pos = muzzle;
         g.vel = dirv * speed + Vec3(0.0f, 0.5f * grav * (dist / speed), 0.0f) + player.vel * 0.3f;   // lob so the arc lands on the crosshair
         g.fuse = 4.0f;
-        g.impact = true;
-        g.radius = LAUNCHER_RADIUS;
-        g.dmg = LAUNCHER_DMG * gunDamageMul();      // one blast budget, with wave progression only in wave modes
+        g.impact = true;g.sourceWeapon=curWeapon;
+        g.radius = isArsenalLauncher(curWeapon)?launch.radius:LAUNCHER_RADIUS;
+        g.dmg = (isArsenalLauncher(curWeapon)?launch.damage:LAUNCHER_DMG) * gunDamageMul();      // one blast budget, with wave progression only in wave modes
         g.origin = muzzle;
-        g.armDist = LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
-        g.selfDmg = LAUNCHER_SELF_BASE * (58.0f / 165.0f);
+        g.armDist = isArsenalLauncher(curWeapon)?launch.armDistance:LAUNCHER_ARM_DIST;                                  // 3 m arming: a hit closer than that is a dud
+        g.selfDmg = isArsenalLauncher(curWeapon)?launch.selfDamage:LAUNCHER_SELF_BASE * (58.0f / 165.0f);
         throwSubmit(g);
         grenadesList.push_back(g);
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
@@ -1335,7 +1420,7 @@ void Game::tryFire() {
         hfx.stats.shotsFired++;         // one per trigger pull (accuracy counts a shotgun blast once)
         for (int i = 0; i < n; i++) {
             Vec3 end = shootRay(randomDir());
-            if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f);     // buckshot: the nine pellet lines stay for two frames
+            if (!scoped) addTracer(muzzle, end, def.pellets > 1 ? 0.034f : 0.02f,curWeapon);     // buckshot: the nine pellet lines stay for two frames
         }
         // All pellets see the same pre-shot cover on host and client. Breaching
         // a door with the first pellet must not let the host's remaining pellets
@@ -1344,7 +1429,7 @@ void Game::tryFire() {
         if (!scoped && !supp) addWeaponFlash(muzzle, mdir, curWeapon);
     }
     if (def.optic == 2 && adsT > 0.5f) vm.rechamberT = 0.72f;      // bolt cycle: scope view drops, then re-enters
-    if (curWeapon == 5) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
+    if (isPumpWeapon(curWeapon)) { vm.pumpSnd1 = vm.pumpSnd2 = false; }     // the pump rack that follows plays its own sounds
 
     if(mounted)dshkShot();
     else if (rocketRiotOn() || !matchApplied.infiniteAmmo) w.mag--;
@@ -1422,7 +1507,7 @@ void Game::tryFire() {
             shot(SND_RIFLE, .28f, 0, .57f);
             audio.play(SND_SLIDE, .16f, .06f, .83f);
             break;
-        default: shot(SND_RIFLE, 0.72f, 0.04f); break;
+        default: shot(weaponFireSound(curWeapon), isPumpWeapon(curWeapon)?.90f:.72f, 0.04f); break;
     }
 }
 
@@ -1852,6 +1937,15 @@ bool Game::fxRoom(int margin) const {
 }
 
 void Game::addWeaponFlash(const Vec3& pos, const Vec3& dir, int weapon) {
+    muzzleLightColor={1.f,.62f,.22f};
+    if(weapon==W_ARSENAL_SP_04) {
+        for(int i=0;i<(gfxQuality>0?2:1);i++){
+            Particle pulse=fxP(pos+dir*(.04f+i*.035f),dir*.6f,{.16f,.66f,1.f},.055f,.09f+i*.045f,.16f+i*.05f,.8f,1,i?6:0);
+            pulse.rot=fxRnd01()*6.28f;fx.ps.push_back(pulse);
+        }
+        muzzleLightT=.055f;muzzleLightGain=.80f;muzzleLightRadius=5.f;muzzleLightPos=pos+dir*.10f;muzzleLightColor={.16f,.66f,1.f};return;
+    }
+
     const bool enemy = weapon < 0;
     const bool supp = weapon == 7 || weapon == W_SPECTRE;                  // MP7 is the suppressed gun: dim flash, no cross
     float big = 1.0f;
@@ -1944,7 +2038,7 @@ void Game::spawnCasing(const Vec3& pos, const Vec3& vel, int weapon) {
     casings.push_back(c);
 }
 
-void Game::addTracer(const Vec3& a, const Vec3& b, float spread) {
+void Game::addTracer(const Vec3& a, const Vec3& b, float spread,int weapon) {
     Vec3 d = b - a;
     float len = length(d);
     if (len < 0.1f) return;
@@ -1955,7 +2049,7 @@ void Game::addTracer(const Vec3& a, const Vec3& b, float spread) {
         Particle p;
         p.pos = lerp(a, b, t) + Vec3(rndRange(-spread, spread), rndRange(-spread, spread), rndRange(-spread, spread));
         p.vel = n * rndRange(10.0f, 24.0f);
-        p.color = Vec3(1.0f, rndRange(0.72f, 0.9f), 0.48f);
+        p.color = weapon==W_ARSENAL_SP_04?Vec3(.16f,.66f,1.f):Vec3(1.0f, rndRange(0.72f, 0.9f), 0.48f);
         p.life = p.maxLife = rndRange(0.035f, 0.075f);
         p.size0 = 0.035f;
         p.size1 = 0.02f;
@@ -2293,13 +2387,13 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     if (pd < 8.0f && state == ST_PLAY) audio.playTinnitus(1.0f + 2.0f * (1.0f - pd / 8.0f));   // ear ringing after a close blast
     { float sk = clampf(1.0f - pd / 32.0f, 0.0f, 1.0f); player.shake = std::min(1.3f, player.shake + sk * (0.45f + 0.75f * sk)); }   // camera shake falls off with distance
 
-    hfx.srcTag = explodeIsLauncher ? "M320" : "FRAG";     // kill feed label
+    hfx.srcTag = explodeIsLauncher ? WEAPON_SHORT[explodeWeapon>=0?explodeWeapon:6] : "FRAG";     // kill feed label
     for (auto& e : enemies) {
         if (!e.alive || !explodeHurtEnemies) continue;     // (boss rockets / acid do not hurt their own side)
         float d = length(e.pos - pos);
         if (d < radius) {
             float dmg = maxDmg * (1.0f - d / radius);
-            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?6:-2);
+            damageEnemy(e, dmg, false, e.pos + Vec3(0, 1.0f, 0), false, explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:6):-2);
             if (e.alive) e.hurtT = std::max(e.hurtT, 0.5f);          // blast stagger (45% speed)
         }
     }
@@ -2324,7 +2418,7 @@ void Game::explode(const Vec3& pos, float radius, float maxDmg, float playerMaxD
     }
     // Apply actor damage against the intact cover before opening a breach. The
     // replicated visual-only explosion cannot damage the same panel again.
-    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?6:-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
+    if(!throwEffectsOnly){structureBlast(pos,radius,maxDmg,gunshipLocalId(),explodeIsLauncher?(explodeWeapon>=0?explodeWeapon:6):-2);sentryBlast(pos,radius,maxDmg,explodeHurtEnemies?gunshipLocalId():-1);}
 }
 
 void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool melee, int weapon) {
@@ -2335,7 +2429,8 @@ void Game::damageEnemy(Enemy& e, float dmg, bool head, const Vec3& hitPos, bool 
         const bool killed=e.health<=0;e.alive=!killed;if(killed)e.deathTime=0;
         addImpact(hitPos,normalize(cameraPos()-hitPos),true,dmg,head);enemyHitReact(e,dmg,head,hitPos);
         hudFxBulletHit();hudFxHitmarker(head,killed);hudFxHitConfirm(head,killed,experience.armor&&!head);
-        if(!melee&&experience.lastHitShot!=hfx.stats.shotsFired){experience.practiceHits++;experience.lastHitShot=hfx.stats.shotsFired;}
+        const int fireSerial=std::max(presentationShots,hfx.stats.shotsFired);
+        if(!melee&&experience.lastHitShot!=fireSerial){experience.practiceHits++;experience.lastHitShot=fireSerial;}
         return; // Training never awards progression, kill rewards or loot.
     }
     if(e.pvpBotId&&pvpOn()) {
@@ -2487,7 +2582,7 @@ void Game::updateGrenadesStep(float dt) {
         };
         g.fuse -= dt;
         Vec3 prev = g.pos;
-        g.vel.y -= (g.impact ? 11.0f : 15.0f) * dt;
+        g.vel.y -= (g.impact ? weaponLauncherProfile(grenadeWeaponId(g)).gravity : 15.0f) * dt;
         g.pos += g.vel * dt;
 
         if (g.impact) {      // 40mm launcher round: explodes on the first thing it touches (world, enemy, or its fuse)
@@ -2532,9 +2627,9 @@ void Game::updateGrenadesStep(float dt) {
             if (boom || g.fuse <= 0.0f) {
                 if(net.active()||pvpOn()){g.pos=boom?at:g.pos;throwDetonate(g);continue;}
                 g.alive = false;
-                explodeIsLauncher = true;
+                explodeIsLauncher = true;explodeWeapon=grenadeWeaponId(g);
                 explode(boom ? at : g.pos, g.radius, g.dmg, g.selfDmg);
-                explodeIsLauncher = false;
+                explodeIsLauncher = false;explodeWeapon=-1;
                 continue;
             }
             if(net.active() && rnd01()>dt*60)continue; // keep LAN trail density independent of physics substeps
@@ -2895,8 +2990,12 @@ float Game::currentFov() const {
 
 void Game::updatePointLights() {
     pointCount = 0;
+    static const bool unlimited=getenv("MW4_NOLIGHTCAPS")!=nullptr;
+    const int caps[]={2,4,6,12};
+    const float blackout=rocketRiotBlackoutBlend();
+    const int budget=unlimited?12:blackout>0?std::max(4,caps[clampInt(gfxQuality,0,3)]):caps[clampInt(gfxQuality,0,3)];
     auto add = [&](const Vec3& p, const Vec3& c, float radius) {
-        if (pointCount >= 12) return;
+        if (pointCount >= budget) return;
         int i = pointCount++;
         pointPos[i * 4 + 0] = p.x;
         pointPos[i * 4 + 1] = p.y;
@@ -2906,7 +3005,6 @@ void Game::updatePointLights() {
         pointColor[i * 3 + 1] = c.y;
         pointColor[i * 3 + 2] = c.z;
     };
-    const float blackout=rocketRiotBlackoutBlend();
     // During blackout the static power is out. Reserve the small light budget
     // for nearby visible blasts, even on the day map's cheapest preset. Rank
     // by influence rather than FIFO so a distant fireball cannot hide a local
@@ -2938,7 +3036,7 @@ void Game::updatePointLights() {
     // Transient lights first in ordinary lighting, then nearby map lamps.
     if (blackout<=0 && muzzleLightT > 0) {
         float k = clampf(muzzleLightT / 0.065f, 0.0f, 1.5f) * muzzleLightGain;
-        add(muzzleLightPos, Vec3(1.0f, 0.62f, 0.22f) * (0.95f * k), muzzleLightRadius);
+        add(muzzleLightPos, muzzleLightColor * (0.95f * k), muzzleLightRadius);
     }
     if(blackout<=0)for (auto& l : lightFx) {
         float k = clampf(l.t / l.maxT, 0.0f, 1.0f);
@@ -2946,7 +3044,7 @@ void Game::updatePointLights() {
     }
     if (pointLimit > 0) {
         Vec3 cp = cameraPos();
-        int free = std::min(pointLimit, 12) - pointCount;
+        int free = std::min(pointLimit, budget) - pointCount;
         if (free > 0 && !lamps.empty()) {
             std::vector<std::pair<float, int>> byDist;
             byDist.reserve(lamps.size());

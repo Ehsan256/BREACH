@@ -8,6 +8,19 @@
 int runAirEffectsTests(Game&) {
     int passed=0,failed=0;
     auto ck=[&](const char* name,bool ok){(ok?passed:failed)++;logLine("[air-fx-test] %s %s",ok?"PASS":"FAIL",name);};
+    {
+        auto fixture=std::make_unique<Game>();auto& lights=*fixture;
+        lights.pointLimit=12;lights.lampGain=1;
+        for(int i=0;i<16;i++)lights.lamps.push_back({{float(i),2,0},{1,.8f,.5f}});
+        const int limits[]={2,4,6,12};bool capped=true;
+        for(int quality=0;quality<4;quality++){lights.gfxQuality=quality;lights.updatePointLights();capped&=lights.pointCount==limits[quality];}
+        ck("graphics tiers bound local lights to 2/4/6/12 while retaining nearest lamps",capped);
+        lights.gfxQuality=1;lights.muzzleLightT=.05f;lights.muzzleLightPos={31,7,19};lights.muzzleLightRadius=6;
+        lights.updatePointLights();
+        ck("transient weapon lights keep priority ahead of static lamps",lights.pointCount==4&&lights.pointPos[0]==31&&lights.pointPos[1]==7&&lights.pointPos[2]==19);
+        lights.pointLimit=0;lights.updatePointLights();
+        ck("day maps retain transient lights with no static lamp budget",lights.pointCount==1&&lights.pointPos[0]==31);
+    }
     AirEffectRecipe recipe;recipe.pos={0,9,0};recipe.seed=871;recipe.distance=5;
     std::vector<Particle> nearbyParticles,mid,distantParticles,none,late;
     airBuildImpactParticles(recipe,0,nearbyParticles);

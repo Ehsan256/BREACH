@@ -5,10 +5,31 @@ Solo survival / deathmatch / practice / zombie modes, plus LAN co-op over UDP (p
 Architecture and how-to guides: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Asset licences: [CREDITS.md](CREDITS.md).
 Menu navigation and shortcuts: [docs/menu.md](docs/menu.md).
 
+The [redesigned menus](docs/MENU_REDESIGN_2026_11.md) keep modes inside Play and
+Multiplayer. Loadouts opens your kit first; Customize Weapon separates
+attachments from appearance. Hover highlights only: click to select a change,
+then **Save Changes** to keep it.
+
+This working folder's delivered build is `build/Breach.exe`: 77 weapons,
+including the 50 additions. Settings → Video includes **Display Mode** and
+**Very Low**; **F11** or **Alt+Enter** switches fullscreen/windowed.
+[Delivery cutoff and remaining graphics work](docs/GRAPHICS_REMAINING.md).
+
+Evolution hosts can choose **20, 30 or 40 guns per rotation** in
+**Match Settings → Match** before deploying. Two random rotations draw from the
+full gun roster, followed by the final Katana stage (41/61/81 stages total).
+
 First-person [operator hands](docs/operator-hands.md) include distinct articulated
 gloves and sleeves for Ghost, Price, Soap and Farah. The armored Juggernaut and
 WWII soldiers use neutral service gloves. Meshes and materials ship with normal
 builds; no Counter-Strike installation is needed for the hands.
+
+[Movement and deployment loadouts](docs/SLIDE_AND_DEPLOY_LOADOUTS.md): **C** slides
+from a grounded sprint, firing returns the gun to ready while running, and the
+Armory has a denser collection and **/** name search. In modes with editable
+loadouts, **L** opens the Armory while dead; **Esc** returns to spectating and
+**Space** requests deployment. The default throwing knife is now **L** during
+play. **X**, then **Q/E**, browses field weapons by category.
 
 Squad support: tap **Mouse 3** to ping a visible threat/location, hold it to
 request ammunition; the binding is editable in Controls. Teammate health,
@@ -35,7 +56,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **43**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **47**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.
@@ -60,6 +81,22 @@ the build and reports an error.
 
     powershell -File build.ps1            # builds build\Breach.exe + build\mw4_engine.dll
     powershell -File build.ps1 -Out mybuild
+
+Incremental builds reuse the output folder's `obj` cache: only changed/new C++
+files and files depending on changed headers compile. An unchanged engine skips
+linking; runtime assets already copy only when changed. Keep using the same
+output folder and the same `-UsePch` option. Deleting `obj`, switching output
+folders, changing compiler options or editing widely included headers can
+require a larger rebuild.
+
+This graphics working folder already has its compiler cache in `build_depth`.
+Reuse it with:
+
+    powershell -File build.ps1 -Out build_depth -UsePch
+
+That updates `build_depth\Breach.exe`. The separately delivered `build` runtime
+does not contain this compiler cache; building there for the first time needs
+an initial full compile.
 
 Both build commands install Pool Day locally when missing and copy runtime
 assets into the output folder. First-time map setup requires internet access;
@@ -91,7 +128,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
 - Difficulty: Recruit, Regular, Veteran, Elite. Ten weapons (M4A1, G22, M134, M24, katana, SPAS, M320, MP7, AK47, Deagle).
 - LAN co-op: host or join from the Multiplayer menu; both builds must have the same network protocol version (see docs).
-- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **43**.
+- [LAN synchronization](docs/lan-synchronization.md): buffered teammate movement, host-owned grenades/flashbangs/smoke/M320 rounds, and an optional **F4** diagnostics overlay. All peers need matching builds; the current protocol is **46**.
   Allow UDP 25900 through the firewall (`allow-lan-firewall.ps1`, run once as admin).
 
 ## Controls (defaults, rebindable in Settings > Controls)
@@ -170,7 +207,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 43 (`src/net.h`). Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 47 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.

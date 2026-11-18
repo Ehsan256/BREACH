@@ -1,5 +1,10 @@
 # Menu navigation
 
+Current redesign: [November front-end and loadout redesign](MENU_REDESIGN_2026_11.md).
+The main menu no longer lists individual modes. Loadouts opens a kit overview,
+and weapon appearance changes require a click followed by Save Changes.
+Historical verification below applies to the earlier layout.
+
 The native menu retains BREACH's Bahnschrift typography, charcoal surfaces,
 amber focus and live battlefield backdrop. Its task is to make the next action
 obvious with a mouse, keyboard or controller.

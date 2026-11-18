@@ -1,0 +1,55 @@
+{
+  "folder": "willow_bark",
+  "provider": "Poly Haven",
+  "asset": "bark_willow",
+  "url": "https://polyhaven.com/a/bark_willow",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Dario Barresi": "Processing",
+    "Dimitrios Savva": "Photography"
+  },
+  "physical_size_m": [
+    1.0,
+    1.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_diff_1k.jpg",
+      "md5": "792d4f8467fe360092eee335ee60b698",
+      "sha256": "c7de3072c2320934a3d9f5bc6c9cb58819952c0b3bd04f4e71b24cf89dbb6ad6"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_nor_gl_1k.jpg",
+      "md5": "91ffa6e3a1ba8cccb714908ef50122d5",
+      "sha256": "9d5a771315a85c2d890526af9826843e7967ed3330da49bef7e86c3e5a6c0b6a"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/bark_willow/bark_willow_arm_1k.png",
+      "md5": "bd7dfd46680c221101f7b0eab5872971",
+      "sha256": "eb7267fbc3de8ee558b819849ec86bd1c54b4c590e9db055427be8351d77a3b1"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_willow/bark_willow_disp_1k.jpg",
+      "md5": "efb57b9b29c8cc6a193673c3b1ab856b",
+      "sha256": "27308e5e5f9559b1fd08d29427addf5bd3373139bcb241ce7116001014d60c01"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "0664e2304efc9fe9db970bcfbbed08f2938e19f61e70e7059a1032e32419b1c2",
+    "color.dds": "b95199395be7173a214e4d0855c31d70428dedb659dbfe5f4d1d138a37acb3a7",
+    "color.jpg": "cb1bf9fd43ba15826bf18a1791863cd308a60a3dc5fc950d797dfedc235e662a",
+    "height.jpg": "47cee0ba45dde6b4ac41d64ffa1dec98d827c994681769727b75727d686f7be2",
+    "normal.dds": "e49bc0aaf50c0fe8d17a0c6af479179b3b63923ece79abb6be2ff91f56d5774c",
+    "normal.jpg": "64d1f976378fb83de23c8d83d2103e0f9de41a6c546f083ec25bb3851f41a6b8",
+    "orm.dds": "aced1c27d57f00a0e4fa4a7e2d6ec20a78b5917ea31a9ba0730e5588fe822e72",
+    "orm.png": "395986c3753be7198a27e2c01da41c1d274691294c33cee562e53eff7c40214e",
+    "rough.jpg": "fa6b8a62d8cdd76f6abe68f74284ce70ba0f01e411f0df0f8b3b10fc0593b95f"
+  }
+}

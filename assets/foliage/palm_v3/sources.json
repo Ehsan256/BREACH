@@ -1,0 +1,38 @@
+{
+  "asset": "palm_v3",
+  "provider": "OpenGameArt",
+  "url": "https://opengameart.org/content/free-palm-treez-v3",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "Yughues / Nobiax": "Original palm frond meshes and atlas"
+  },
+  "source_files": {
+    "archive": {
+      "url": "https://opengameart.org/sites/default/files/PACK%20V3_0.7z",
+      "sha256": "3d50fc508d289fbe56254235955cf5c38c35ddba7064a3c7931a9852b3f8e98f"
+    },
+    "diffuse.tga": {
+      "sha256": "cd3260c4e930dad8c68c6c2733909d97893ee5fc3959930c16334c4b014f0ef1"
+    },
+    "normal.tga": {
+      "sha256": "b7b63b40ba23d18a39f14f0716c0cf21d706caf863753cc462873fe99ae27871"
+    },
+    "specular.tga": {
+      "sha256": "6d641a27b702f87948678d34f8ea5cbe9e3d64fafae41520fd8c0f9f123cf6c9"
+    },
+    "translucency.tga": {
+      "sha256": "5529240204b39d4af622799a8bc49f8f3d9e7f41a80a262d08b16df8bf70dd82"
+    }
+  },
+  "conversion": "1K RGBA BC3 atlas with coverage-preserving mips; BC5 normals, green flipped with OBJ V conversion; BC1 ORM; AO absent uses 1, metallic 0; roughness conservatively derived from legacy specular (not a measured roughness scan); top-first rows match imported UVs",
+  "runtime_sha256": {
+    "color.dds": "e9c68b660cbb5b7c5231bc36267693bdbb80ab37fb93128c68f0fee775cf1605",
+    "color.png": "2c6620bd7ee43a4230a1b3f2e90b2166eefca35f9cb1c4e56e614c4d7307ad4a",
+    "normal.dds": "f3d7a2a691967ff5e82ee15dc6b82a548bdf8fbb655c7e1b57c8d506dc6ceb4b",
+    "normal.jpg": "f87aeb41b4b73b3c118c4bbe24813de170d39301ab7b2059b5302b54a07cf3df",
+    "orm.dds": "d2ced4a33c86f5ea90b702c6bce78d77a6dd4bc6b5c66e713fa012f1d8330ff3",
+    "orm.png": "2063ed3b6cb58d3a9d8bd662a127ef05890d6fd1cefa223e959742adf4ccae75"
+  }
+}

@@ -16,12 +16,12 @@ bool g_setDirty = false;
 static const char* ACT_NAMES[ACT_COUNT] = {
     "MOVE FORWARD", "MOVE BACKWARD", "MOVE LEFT", "MOVE RIGHT", "JUMP", "CROUCH", "SPRINT",
     "RELOAD", "THROW GRENADE", "KNIFE", "FIRE", "AIM",
-    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL"
+    "WEAPON MENU", "INSPECT WEAPON", "CYCLE OPTIC", "SUPPRESSOR", "FOREGRIP", "GRENADE TYPE", "SIGNATURE WEAPON", "THERMAL VISION", "PUSH TO TALK", "THROWING KNIFE", "RPG LAUNCHER", "SQUAD PING / HOLD AMMO", "COMPANION COMMAND WHEEL", "GROUND SLIDE"
 };
 static const char* ACT_CFG[ACT_COUNT] = {
     "key_forward", "key_back", "key_left", "key_right", "key_jump", "key_crouch", "key_sprint",
     "key_reload", "key_grenade", "key_knife", "key_fire", "key_aim",
-    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command"
+    "key_weapon_menu", "key_inspect", "key_optic", "key_suppressor", "key_grip", "key_grenade_type", "key_signature", "key_thermal", "key_voice", "key_throw_knife", "key_rpg", "key_squad_ping", "key_coop_command", "key_slide"
 };
 
 void settingsSetVmPreset(int p) {
@@ -132,6 +132,8 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "volume_music")) g_set.music = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "volume_voice")) g_set.voice = clampF(fv, 0.0f, 1.0f);
         else if (!strcmp(k, "quality")) g_set.quality = clampI(iv, 0, 3);
+        else if (!strcmp(k, "very_low")) g_set.veryLow = iv != 0;
+        else if (!strcmp(k, "fullscreen")) g_set.fullscreen = iv != 0;
         else if (!strcmp(k, "auto_scale")) g_set.autoScale = iv != 0;
         else if (!strcmp(k, "show_fps")) g_set.showFps = iv != 0;
         else if (!strcmp(k, "crosshair_style")) g_set.chStyle = clampI(iv, 0, 4);
@@ -140,7 +142,7 @@ void settingsLoadFrom(const std::string& p) {
         else if (!strcmp(k, "damage_numbers")) g_set.showDamageNumbers = iv != 0;
         else if (!strcmp(k, "auto_reload")) g_set.autoReload = iv != 0;
         else if (!strcmp(k, "auto_upgrade")) g_set.autoUpgrade = iv != 0;
-        else if (!strcmp(k, "primary_weapon")) g_set.primary = clampI(iv, -1, MODERN_WEAPON_COUNT - 1);
+        else if (!strcmp(k, "primary_weapon")) g_set.primary = isArsenalWeapon(iv)?iv:clampI(iv, -1, MODERN_WEAPON_COUNT - 1);
         else if (!strcmp(k, "character_skin")) g_set.skin = clampI(iv, 0, SKIN_COUNT - 1);
         else {
             for (int a = 0; a < ACT_COUNT; a++)
@@ -148,6 +150,7 @@ void settingsLoadFrom(const std::string& p) {
         }
     }
     fclose(f);
+    if(g_set.veryLow)g_set.quality=0;
     // Let older migrations choose their established fallback keys first; the
     // newly introduced command action must not steal P from a saved layout.
     if(!bindingSeen[ACT_COOP_COMMAND])g_set.key[ACT_COOP_COMMAND]=0;
@@ -187,6 +190,14 @@ void settingsLoadFrom(const std::string& p) {
         }
     }
     if(!bindingSeen[ACT_COOP_COMMAND]){g_set.key[ACT_COOP_COMMAND]=settingsDefaultKey(ACT_COOP_COMMAND);for(int old=0;old<ACT_COOP_COMMAND;old++)if(g_set.key[old]==g_set.key[ACT_COOP_COMMAND]){g_set.key[ACT_COOP_COMMAND]=freeBinding(ACT_COOP_COMMAND);g_setDirty=true;break;}}
+    // Migrate the former default knife key to L, preserving other custom keys.
+    if(!bindingSeen[ACT_SLIDE]) {
+        if(g_set.key[ACT_THROWKNIFE]=='C') { g_set.key[ACT_THROWKNIFE]=freeBinding(ACT_THROWKNIFE); g_setDirty=true; }
+        for(int a=0;a<ACT_SLIDE;a++)if(g_set.key[a]==g_set.key[ACT_SLIDE]) {
+            g_set.key[ACT_SLIDE]=freeBinding(ACT_SLIDE);break;
+        }
+        g_setDirty=true;
+    }
     // a duplicated binding in a hand-edited file would make an action unreachable: fall back to all defaults
     bool dup = false;
     for (int a = 0; a < ACT_COUNT; a++)
@@ -219,6 +230,8 @@ bool settingsSaveTo(const std::string& p) {
     fprintf(f, "volume_music=%.3f\r\n", g_set.music);
     fprintf(f, "volume_voice=%.3f\r\n", g_set.voice);
     fprintf(f, "quality=%d\r\n", g_set.quality);
+    fprintf(f, "very_low=%d\r\n", g_set.veryLow ? 1 : 0);
+    fprintf(f, "fullscreen=%d\r\n", g_set.fullscreen ? 1 : 0);
     fprintf(f, "auto_scale=%d\r\n", g_set.autoScale ? 1 : 0);
     fprintf(f, "show_fps=%d\r\n", g_set.showFps ? 1 : 0);
     fprintf(f, "crosshair_style=%d\r\n", g_set.chStyle);
@@ -311,16 +324,17 @@ int settingsBindKey(int act, int vk, bool swap) {
 
 // ---- G15: presets
 const char* presetName(int p) {
-    static const char* n[PRESET_COUNT] = {"LOW", "MEDIUM", "HIGH", "ULTRA"};
+    static const char* n[PRESET_COUNT] = {"LOW", "MEDIUM", "HIGH", "ULTRA", "VERY LOW"};
     return (p >= 0 && p < PRESET_COUNT) ? n[p] : "CUSTOM";
 }
 
 void settingsApplyPreset(int p) {
     if (p < 0 || p >= PRESET_COUNT) return;
-    static const int   q[PRESET_COUNT]  = {0, 1, 2, 3};            // quality tier (shadow taps + size, AO, bloom, vignette, particles); 3 = ULTRA: 4096 shadows, wider fit, sharpened native output
-    static const bool  as[PRESET_COUNT] = {true, true, true, false};   // dynamic resolution governor (ULTRA = native, never lowered)
-    static const float rs[PRESET_COUNT] = {0.9f, 1.0f, 1.0f, 1.0f};   // base render scale
+    static const int   q[PRESET_COUNT]  = {0, 1, 2, 3, 0};
+    static const bool  as[PRESET_COUNT] = {true, true, true, false, true};
+    static const float rs[PRESET_COUNT] = {0.9f, 1.0f, 1.0f, 1.0f, .65f};
     g_set.quality = q[p]; g_set.autoScale = as[p]; g_set.renderScale = rs[p];
+    g_set.veryLow = p == 4;
     g_setDirty = true;
 }
 
@@ -328,7 +342,7 @@ int settingsPresetIndex() {
     for (int p = 0; p < PRESET_COUNT; p++) {
         Settings keep = g_set; bool d = g_setDirty;
         settingsApplyPreset(p);
-        bool m = g_set.quality == keep.quality && g_set.autoScale == keep.autoScale && std::fabs(g_set.renderScale - keep.renderScale) < 0.005f;
+        bool m = g_set.quality == keep.quality && g_set.veryLow == keep.veryLow && g_set.autoScale == keep.autoScale && std::fabs(g_set.renderScale - keep.renderScale) < 0.005f;
         g_set = keep; g_setDirty = d;
         if (m) return p;
     }

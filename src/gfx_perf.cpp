@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <vector>
 #include <algorithm>
+#include <stdexcept>
 
 int g_gfxDraws = 0;
 long g_gfxTris = 0;
@@ -28,6 +29,7 @@ namespace gfxperf {
 bool gpuOn = false;
 double gpuMs[GP_COUNT] = {0};
 double gpuTotalMs = 0;
+double cpuUpdateMs = 0, cpuSubmitMs = 0;
 int lastDraws = 0; long lastTris = 0;
 bool graphOn = false;
 
@@ -40,7 +42,7 @@ static bool inited = false, usable = false;
 static float frames[240]; static int fHead = 0, fCount = 0;
 
 const char* passName(int p) {
-    static const char* n[GP_COUNT] = {"shadow", "world", "enemy", "sky", "fx", "viewmodel", "post"};
+    static const char* n[GP_COUNT] = {"shadow", "world", "enemy", "sky", "fx", "viewmodel", "post", "depth", "ao"};
     return n[p];
 }
 
@@ -133,9 +135,9 @@ struct Bench {
     int renderPlayers = -1; // -1: original NPC scene; 0..7: isolated remote-operator rendering fixtures.
     int mode = MODE_SURVIVAL;
     std::vector<int> maps;
-    int mi = -1, f = 0;
+    int mi = -1, f = 0, weapon = 0, worldWeapon = -1;
     std::vector<float> ms;
-    double gpu[GP_COUNT] = {0}; double gpuTot = 0; long draws = 0, tris = 0; int nSamp = 0;
+    double gpu[GP_COUNT] = {0}; double gpuTot = 0, cpuUpdate = 0, cpuSubmit = 0; long draws = 0, tris = 0; int nSamp = 0;
     static const int WARM = 90, N = 360;
 } B;
 }
@@ -143,8 +145,14 @@ struct Bench {
 bool benchActive() { return B.on; }
 
 void Game::benchInit(const std::string& cmd) {
-    B.on = true; demo = true; autoScale = false;
+    B.on = true; demo = true; demoStatic = true; autoScale = false;
     B.mode = gameMode;
+    B.weapon=clampInt(startWeapon,0,WEAPON_COUNT-1);
+    if(const char* world=getenv("MW4_BENCH_WORLD_WEAPON")) {
+        char* end=nullptr;long value=strtol(world,&end,10);
+        if(!*world||*end||value<0||value>=WEAPON_COUNT)throw std::runtime_error("Invalid benchmark world weapon ID");
+        B.worldWeapon=int(value);
+    }else B.worldWeapon=-1;
     const char* players = getenv("MW4_BENCH_PLAYERS");
     B.renderPlayers = players ? clampInt(atoi(players), 0, 7) : -1;
     if (B.renderPlayers >= 0) demoStatic = true;
@@ -170,14 +178,15 @@ bool Game::benchTick(float dt) {
             double avg = 0; for (float x : s) avg += x; avg /= std::max<size_t>(1, s.size());
             float p95 = s.empty() ? 0 : s[(size_t)(s.size() * 0.95)], p99 = s.empty() ? 0 : s[(size_t)(s.size() * 0.99)];
             int n = std::max(1, B.nSamp);
-            logLine("bench: map=%d %-16s q=%d scale=%.2f %dx%d avg %.2f ms (%.0f fps) p95 %.2f p99 %.2f worst %.2f | draws %ld tris %ldK | gpu %.2f ms [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f]",
+            logLine("bench: map=%d %-16s q=%d scale=%.2f %dx%d avg %.2f ms (%.0f fps) p95 %.2f p99 %.2f worst %.2f | draws %ld tris %ldK | gpu %.2f ms [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f depth %.2f ao %.2f] | cpu update %.3f submit %.3f ms",
                     B.maps[B.mi], mapDef(B.maps[B.mi]).name, gfxQuality, renderScale, width, height, avg, 1000.0 / avg, p95, p99, s.empty() ? 0.f : s.back(),
                     B.draws / n, B.tris / n / 1000, B.gpuTot / n,
-                    B.gpu[0] / n, B.gpu[1] / n, B.gpu[2] / n, B.gpu[3] / n, B.gpu[4] / n, B.gpu[5] / n, B.gpu[6] / n);
+                    B.gpu[0] / n, B.gpu[1] / n, B.gpu[2] / n, B.gpu[3] / n, B.gpu[4] / n, B.gpu[5] / n, B.gpu[6] / n, B.gpu[7] / n, B.gpu[8] / n,
+                    B.cpuUpdate / n, B.cpuSubmit / n);
         }
         B.mi++;
         if (B.mi >= (int)B.maps.size()) { logLine("bench: done"); return false; }
-        B.f = 0; B.ms.clear(); B.nSamp = 0; B.draws = 0; B.tris = 0; B.gpuTot = 0; for (double& g : B.gpu) g = 0;
+        B.f = 0; B.ms.clear(); B.nSamp = 0; B.draws = 0; B.tris = 0; B.gpuTot = 0; B.cpuUpdate = B.cpuSubmit = 0; for (double& g : B.gpu) g = 0;
         mapIndex = (MapId)clampInt(B.maps[B.mi], 0, mapDefCount() - 1);
         if (B.renderPlayers >= 0) {
             // These peers exist only to measure rendering. Never open a socket or simulate fake network ownership.
@@ -188,6 +197,12 @@ bool Game::benchTick(float dt) {
             gameMode = B.mode;
         }
         deploy();
+        if(gameMode!=MODE_EXTRACTION) {
+            curWeapon=B.weapon;
+            weapons[curWeapon].switchTimer=0;
+            weapons[curWeapon].mag=WEAPONS[curWeapon].magSize;
+            weapons[curWeapon].reserve=WEAPONS[curWeapon].maxReserve;
+        }
         enemies.clear();
         mouseDown[0] = false;
         if(gameMode==MODE_EXTRACTION) {
@@ -211,7 +226,7 @@ bool Game::benchTick(float dt) {
             NetPlayer p;
             p.id = i + 2; p.team = i % 2; p.skin = i % 4;
             static const int held[] = {0, 7, 8};
-            p.weapon = held[i % 3]; p.pvpLife = p.ownerLife = 1;
+            p.weapon = B.worldWeapon>=0?B.worldWeapon:held[i % 3]; p.pvpLife = p.ownerLife = 1;
             p.alive = true; p.health = 100; p.name = "BENCH " + std::to_string(i + 1);
             p.attach = packAttach(weaponStockOptic(p.weapon), false, false);
             net.players().push_back(p);
@@ -221,8 +236,8 @@ bool Game::benchTick(float dt) {
             }
         }
         freecam = true;
-        logLine("bench: map %d (%s) start actors=%s count=%d pvp=%d", B.maps[B.mi], mapDef(B.maps[B.mi]).name,
-                B.renderPlayers >= 0 ? "remote-operators" : "passive-npc", B.renderPlayers >= 0 ? B.renderPlayers : 14, pvpOn() ? 1 : 0);
+        logLine("bench: map %d (%s) start actors=%s count=%d pvp=%d held=%d world_weapon=%d", B.maps[B.mi], mapDef(B.maps[B.mi]).name,
+                B.renderPlayers >= 0 ? "remote-operators" : "passive-npc", B.renderPlayers >= 0 ? B.renderPlayers : 14, pvpOn() ? 1 : 0,curWeapon,B.worldWeapon);
     }
     // path: slow 360 degree sweep while orbiting 3 m around the spawn point, small pitch wobble
     float t = B.f < B.WARM ? 0.0f : (float)(B.f - B.WARM) / (float)B.N;
@@ -250,6 +265,7 @@ bool Game::benchTick(float dt) {
         B.draws += gfxperf::lastDraws; B.tris += gfxperf::lastTris; B.nSamp++;
         for (int p = 0; p < GP_COUNT; p++) B.gpu[p] += gfxperf::gpuMs[p];
         B.gpuTot += gfxperf::gpuTotalMs;
+        B.cpuUpdate += gfxperf::cpuUpdateMs; B.cpuSubmit += gfxperf::cpuSubmitMs;
     }
     B.f++;
     return true;

@@ -122,7 +122,7 @@ void levelBakeAO(MeshBuilder* mb, const std::vector<AABB>& cols) {
         nv.reserve(B.vertices.size() * 2); ni.reserve(B.indices.size() * 2);
         for (size_t i = 0; i + 2 < B.indices.size(); i += 3)
             splitTri(g, B.vertices[B.indices[i]], B.vertices[B.indices[i + 1]], B.vertices[B.indices[i + 2]], 0, nv, ni);
-        for (auto& v : nv) v.color = v.color * aoAt(g, v.pos, v.normal);
+        for (auto& v : nv) { float ao=aoAt(g,v.pos,v.normal); v.bakedAO*=ao; v.color=v.color*ao; }
         g_bakeAoVertsAfter += nv.size();
         B.vertices.swap(nv); B.indices.swap(ni);
     }

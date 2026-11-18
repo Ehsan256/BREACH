@@ -4,6 +4,7 @@
 #include "hud_layout.h"
 #include "models.h"
 #include "menu_layout.h"
+#include "menu_navigation.h"
 #include "mapdef.h"
 #include "level_pool.h"
 #include "level_rocket_riot.h"
@@ -176,8 +177,9 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
                 add(RID_VOICE, "VOICE VOLUME", pct(g_set.voice), KIND_SLIDER, frac(RID_VOICE));
                 break;
             case 2:
+                add(RID_DISPLAYMODE, "DISPLAY MODE", (hwnd?fullscreen:g_set.fullscreen) ? "FULLSCREEN" : "WINDOWED", KIND_CHOICE);
                 add(RID_PRESET, "QUALITY PRESET", presetName(settingsPresetIndex()), KIND_CHOICE);
-                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.quality >= 3 ? "ULTRA" : (g_set.quality == 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW")), KIND_CHOICE);
+                add(RID_QUALITY, "GRAPHICS QUALITY", g_set.veryLow ? "VERY LOW" : g_set.quality >= 3 ? "ULTRA" : (g_set.quality == 2 ? "HIGH" : (g_set.quality == 1 ? "MEDIUM" : "LOW")), KIND_CHOICE);
                 add(RID_AUTOSCALE, "DYNAMIC RESOLUTION", onoff(g_set.autoScale), KIND_TOGGLE);
                 sprintf(b, "%d%%", (int)std::floor(g_set.renderScale * 100.0f + 0.5f));
                 add(RID_RSCALE, "RESOLUTION SCALE", b, KIND_SLIDER, frac(RID_RSCALE));
@@ -300,17 +302,10 @@ void Game::menuBuildRows(std::vector<MenuRow>& rows) {
         case PG_SETTINGS:
             break;   // handled above
         default:
-            add(RID_PLAY, "SOLO PLAY", "Choose a mode & set up a match", KIND_BUTTON);
+            add(RID_PLAY, "PLAY", "Choose a mode / solo or offline bots", KIND_BUTTON);
             if(runCheckpointAvailable())add(RID_CHECKPOINT_LOAD,"RESUME SAVED RUN","Restore the last saved wave intermission",KIND_BUTTON);
             add(RID_MULTI, "MULTIPLAYER", "Host or join friends on LAN", KIND_BUTTON);
-            add(RID_JUGGERNAUT,"JUGGERNAUT RELAY","Become the target / score each second / any weapon",KIND_BUTTON);
-            add(RID_ROCKET_RIOT,"ROCKET RIOT","Rocket jumps / shifting blast zones / breakable cover",KIND_BUTTON);
-            add(RID_EXTRACTION, "EXTRACTION", "Blackwater Quarantine campaign", KIND_BUTTON);
-            add(RID_WW2, "WORLD WAR 2", "Allies vs Axis / Saint-Martin 1944", KIND_BUTTON);
-            add(RID_CASTEL, "CASTEL", "Wooden Palace / steal and return the enemy flag", KIND_BUTTON);
-            add(RID_HUNT,"HUNT","24 map disguises / six Hunter scans / survive and extract",KIND_BUTTON);
-            add(RID_TRAIN,"THE TRAIN","Ten minutes to stop the runaway train",KIND_BUTTON);
-            add(RID_ARSENAL, "ARMORY", "Weapons, Gunsmith & loadouts", KIND_BUTTON);
+            add(RID_ARSENAL, "LOADOUTS", "Choose your kit / customize your weapons", KIND_BUTTON);
             add(RID_PROFILE, "PROFILE", "Progression, stats & challenges", KIND_BUTTON);
             add(RID_SETTINGS, "SETTINGS", "Controls, sound, graphics & HUD", KIND_BUTTON);
             add(RID_QUIT, "QUIT", "Return to desktop", KIND_BUTTON);
@@ -364,11 +359,14 @@ void Game::applyAudioSettings() {
 }
 
 void Game::applyVideoSettings() {
-    gfxQuality = clampInt(g_set.quality, 0, 3);
+    gfxQuality = graphicsVeryLow() ? 0 : clampInt(g_set.quality, 0, 3);
     autoScale = g_set.autoScale;
     renderScale = g_set.renderScale;   // G14
     govFail = 1.1f;
-    if (hdc && glrc) applyGfxQuality();
+    if (hdc && glrc) {
+        if(gfxVeryLowApplied != graphicsVeryLow()) reloadBaseMaterials();
+        applyGfxQuality();
+    }
 }
 
 void Game::menuAdjust(int id, int dir) {
@@ -448,7 +446,17 @@ void Game::menuAdjust(int id, int dir) {
             break;
         }
         case RID_INVERT: g_set.invertY = !g_set.invertY; g_setDirty = true; break;
-        case RID_QUALITY: g_set.quality = (g_set.quality + dir + 4) % 4; g_setDirty = true; applyVideoSettings(); break;
+        case RID_DISPLAYMODE:
+            if(hwnd)toggleFullscreen();else g_set.fullscreen=!g_set.fullscreen;
+            g_setDirty=true;
+            break;
+        case RID_QUALITY: {
+            const int level=g_set.veryLow?0:g_set.quality+1;
+            const int next=(level+dir+5)%5;
+            g_set.veryLow=next==0;g_set.quality=std::max(0,next-1);
+            if(g_set.veryLow)settingsApplyPreset(4);
+            g_setDirty=true;applyVideoSettings();break;
+        }
         case RID_VMPRESET: settingsSetVmPreset((g_set.vmPreset + dir + VMPRESET_COUNT) % VMPRESET_COUNT); break;
         case RID_AUTOSCALE: g_set.autoScale = !g_set.autoScale; g_setDirty = true; applyVideoSettings(); break;
         case RID_RAWINPUT: g_set.rawInput = !g_set.rawInput; g_setDirty = true; break;
@@ -744,7 +752,35 @@ void Game::updatePause(float dt) {
     menuFrame(dt, true);
 }
 
+bool Game::menuNavigationInput() {
+    if(state!=ST_MENU||mu.operatorChoosing||mu.capturing||mu.confirm||matchModalVisible())return false;
+    POINT cursor;
+    if(hwnd&&GetCursorPos(&cursor)&&ScreenToClient(hwnd,&cursor)){mu.mx=float(cursor.x);mu.my=float(cursor.y);}
+    if(!clicked&&!pressed[VK_LBUTTON])return false;
+    for(int i=0;i<5;i++)if(menuSectionRect(float(width),float(height),i).contains(mu.mx,mu.my)) {
+        if(armoryVisible()&&(armoryUi.draftChanged||armoryUi.renaming||armoryUi.confirm!=armory::A_NONE)) {
+            armoryUi.notice="SAVE OR DISCARD YOUR EDIT BEFORE CHANGING SECTION";armoryUi.noticeT=5;return true;
+        }
+        if(prt.editName)return true;
+        if(prog::g_profDirty)prog::profileSave();
+        if(armoryVisible())armoryFocusLost();
+        switch(i) {
+            case 0: menuGo(PG_MAIN);break;
+            case 1: menuActivate(RID_MULTI);break;
+            case 2: armoryOpen(PG_MAIN);break;
+            case 3: menuActivate(RID_PROFILE);break;
+            case 4: menuActivate(RID_SETTINGS);break;
+        }
+        clearGameplayInput();return true;
+    }
+    return false;
+}
+void Game::menuNavigationDraw() {
+    const bool hostBrowser=(mu.page==PG_MODES&&mu.modeReturn==PG_MULTI)||(mu.page==PG_MAPS&&mu.mapReturn==PG_MULTI);
+    drawMenuSections(hud,fontSmall,float(width),float(height),hostBrowser?PG_MULTI:mu.page,state!=ST_MENU,mu.mx,mu.my);
+}
 void Game::menuFrame(float dt, bool pauseCtx) {
+    if(menuNavigationInput())return;
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalFrame(dt); return; }
     if (armoryVisible()) { arsenalFrame(dt); return; }
     if (!pauseCtx && mu.page == PG_PROFILE) { progProfileFrame(dt); return; }
@@ -961,7 +997,7 @@ void Game::menuFrame(float dt, bool pauseCtx) {
         for (int i = 0; i < n && hover == -2; i++) {
             if (L.row(i,n).contains(mu.mx,mu.my)) hover = i;
         }
-        if (moved && hover != -2 && hover != mu.row) { mu.row = hover; snd(SND_UI_HOVER, 0.5f); }
+        // Pointer hover never selects or changes a setting. Click owns activation.
         if (clicked && hover != -2) {
             if(hover>=0)mu.row=hover;
             if (hover == -1) {
@@ -1002,8 +1038,8 @@ void Game::drawPause() { menuDraw(true); }
 void Game::menuDraw(bool pauseCtx) {
     if (msUi.open && (pauseCtx||state==ST_MENU)) { matchModalDraw(); return; }
     if (armoryVisible()) { arsenalDraw(); return; }
-    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); return; }
-    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); return; }
+    if (!pauseCtx && mu.page == PG_PROFILE) { progProfileDraw(); menuNavigationDraw(); return; }
+    if (!pauseCtx && mu.page == PG_LOBBY) { lobbyDraw(); menuNavigationDraw(); return; }
     const float W = (float)width, H = (float)height;
     if (mu.operatorChoosing) {
         OperatorLayout cards(W,H);
@@ -1038,6 +1074,7 @@ void Game::menuDraw(bool pauseCtx) {
         return;
     }
     menuDrawPage(pauseCtx);
+    menuNavigationDraw();
 }
 
 // ------------------------------------------------------------------ loading screen
@@ -1160,7 +1197,7 @@ void Game::inputKey(int vk, bool down, bool repeat) {
         if (armoryVisible()) { armoryBack(); return; }
         if (pvpOn() && pvpm.over) { keys[vk]=true; pressed[vk]=true; return; }
         if (state==ST_PLAY && upg.open) { upg.open=false; upg.autoOpened=false; clearGameplayInput(); return; }
-        if (state==ST_PLAY && wpnMenuOpen) { wpnMenuOpen=false; wpnMenuSticky=false; clearGameplayInput(); return; }
+        if (state==ST_PLAY && wpnMenuOpen) { const bool pointer=wpnMenuSticky;wpnMenuOpen=false;wpnMenuSticky=false;if(pointer)captureMouse(true);clearGameplayInput();return; }
         if (gameMode==MODE_EXTRACTION && (ex.result || state==ST_DEAD)) {
             net.leave(); netChoice=0; netAutoDeploy=false; state=ST_MENU; menuGo(0); captureMouse(false); clearGameplayInput(); return;
         }
@@ -1182,7 +1219,7 @@ void Game::inputKey(int vk, bool down, bool repeat) {
 // ====================================================================================================
 //  Weapon thumbnails + panel (plan 1.6): shared by the main-menu ARSENAL page and the in-match X quick menu
 // ====================================================================================================
-static const char* WEAPON_DESC[WEAPON_COUNT] = {
+static const char* WEAPON_DESC[] = {
     "ALL-ROUNDER CARBINE. CONTROLLABLE CLIMB, ACOG AS STANDARD. A SAFE CHOICE ON EVERY MAP.",
     "LIGHT 9MM SIDEARM. QUICK TO RAISE, TIGHT WHEN AIMED, WEAK BEYOND MID RANGE.",
     "ROTARY HEAVY. 1400 RPM AND A HUGE BELT, BUT SLOW TO TURN AND WIDE AT THE HIP.",
@@ -1209,10 +1246,61 @@ static const char* WEAPON_DESC[WEAPON_COUNT] = {
     "EVOLUTION / 7.62 BATTLE RIFLE. TWENTY ROUNDS, HEAVY IMPACT AND A DELIBERATE AUTOMATIC CADENCE.",
     "EVOLUTION / .45-70 LEVER ACTION. SIX-ROUND TUBE, WALNUT FURNITURE AND POWERFUL PRECISION FIRE.",
     "EVOLUTION / DOUBLE-BARREL SHOTGUN. TWO SHOTS, BREAK-ACTION RELOAD AND BRUTAL CLOSE-RANGE IMPACT.",
-    "EVOLUTION / .357 REVOLVER. SIX ROUNDS, SWING-OUT CYLINDER AND A STRONG, DELIBERATE KICK."
+    "EVOLUTION / .357 REVOLVER. SIX ROUNDS, SWING-OUT CYLINDER AND A STRONG, DELIBERATE KICK.",
+    "BALANCED ASSAULT RIFLE. THIRTY ROUNDS, CONTROLLED AUTOMATIC FIRE AND A CONVENTIONAL STOCK.",
+    "LIGHT ASSAULT RIFLE. SLIM RECEIVER, OPEN STOCK AND QUICK TWENTY-EIGHT-ROUND HANDLING.",
+    "HEAVY ASSAULT RIFLE. TWENTY-FIVE ROUNDS, REINFORCED FURNITURE AND STRONGER IMPACT.",
+    "COMPACT BULLPUP RIFLE. THIRTY ROUNDS IN A REAR MAGAZINE AND A SHORT OVERALL PROFILE.",
+    "FAST ASSAULT RIFLE. THIRTY-TWO ROUNDS, CURVED MAGAZINE AND A LIGHT SPINE STOCK.",
+    "CLASSIC ASSAULT RIFLE. WALNUT FURNITURE, OPEN SIGHTS AND STEADY THIRTY-ROUND AUTOMATIC FIRE.",
+    "MODULAR ASSAULT RIFLE. LONG FRONT SHROUD, COMPACT STOCK AND THIRTY-ROUND CAPACITY.",
+    "PRECISION ASSAULT RIFLE. TWENTY ROUNDS, SEMI-AUTOMATIC FIRE AND A MAGNIFIED OPTIC.",
+    "SHORT ASSAULT RIFLE. TWENTY-FIVE ROUNDS, FAST AUTOMATIC FIRE AND A PROTECTED FRONT ASSEMBLY.",
+    "ALL-PURPOSE ASSAULT RIFLE. THIRTY ROUNDS, LAYERED RECEIVER AND BALANCED AUTOMATIC HANDLING.",
+    "COMPACT SMG. OPEN SIGHTS, THIRTY-TWO ROUNDS AND FAST CLOSE-RANGE HANDLING.",
+    "ANGULAR SMG. THIRTY ROUNDS, COMPACT OPTIC AND CONTROLLED AUTOMATIC FIRE.",
+    "HIGH-CAPACITY SMG. LONG FORTY-TWO-ROUND MAGAZINE, FOLDING STOCK AND A FAST CADENCE.",
+    "SMOOTH COMPACT SMG. TWENTY-EIGHT ROUNDS, REFLEX SIGHT AND A SMOKED MAGAZINE WINDOW.",
+    "HEAVY SMG. THIRTY ROUNDS, REINFORCED FRONT ASSEMBLY AND A STRONGER, SLOWER IMPACT.",
+    "LIGHTWEIGHT SMG. SLIM WIRE STOCK, OPEN SIGHTS AND A NARROW TWENTY-FOUR-ROUND MAGAZINE.",
+    "COMPACT HEAVY SMG. THIRTY-SIX ROUNDS IN A CURVED MAGAZINE, TUBULAR OPTIC AND SOLID STOCK.",
+    "SHORT PERSONAL-DEFENSE SMG. TWENTY ROUNDS, RAISED REFLEX BRIDGE AND FAST HANDLING.",
+    "TRADITIONAL PUMP SHOTGUN. SIX-SHELL TUBE, WOODEN FURNITURE AND A LONG BARREL.",
+    "COMPACT TACTICAL PUMP. FIVE-SHELL TUBE, WIDE FORE-END AND A SHORT, BROAD MUZZLE.",
+    "BULLPUP SEMI-AUTOMATIC SHOTGUN. EIGHT-SHELL TUBE, VERTICAL FOREGRIP AND A COMPACT REAR HOUSING.",
+    "HEAVY SEMI-AUTOMATIC SHOTGUN. EIGHT-ROUND DETACHABLE BOX, ENCLOSED OPTIC AND REINFORCED STOCK.",
+    "SLENDER PUMP SHOTGUN. SEVEN-SHELL TUBE, LONG OVAL FORE-END AND A CLEAN OPEN SIGHT.",
+    "INDUSTRIAL PUMP SHOTGUN. FIVE-SHELL TUBE, HEAVY FORE-END AND PROTECTED REFLEX OPTIC.",
+    "BOLT-ACTION PRECISION RIFLE. FIVE-ROUND DETACHABLE BOX, LONG BARREL AND TUBULAR SCOPE.",
+    "CHASSIS BOLT-ACTION RIFLE. EIGHT-ROUND BOX, SKELETAL STOCK AND BROAD OBJECTIVE SCOPE.",
+    "CLASSIC BOLT-ACTION RIFLE. FIVE-ROUND RECESSED BOX, CONTINUOUS WALNUT STOCK AND A SLENDER SCOPE.",
+    "COMPACT SEMI-AUTOMATIC PRECISION RIFLE. TEN-ROUND BOX, SHORT SHROUD AND FOLDING-STYLE STOCK.",
+    "LIGHTWEIGHT SEMI-AUTOMATIC MARKSMAN RIFLE. TWENTY ROUNDS, LONG NARROW BARREL AND A SLENDER OPTIC.",
+    "HEAVY SEMI-AUTOMATIC RIFLE. FIVE ROUNDS, OVERSIZED SHROUD AND SCOPE, SLOW HANDLING AND LIMITED RESERVE.",
+    "SQUAD AUTOMATIC LMG. NINETY-ROUND FEED BOX, LONG SHROUD AND A CARRY HANDLE.",
+    "HEAVY SUPPORT LMG. TOP-MOUNTED ONE-HUNDRED-TWENTY-ROUND BOX, BROAD ARMOR AND FOLDED SUPPORT LEGS.",
+    "COMPACT AUTOMATIC LMG. SEVENTY-FIVE-ROUND DRUM, SHORT STOCK AND A FAST CADENCE.",
+    "INDUSTRIAL LMG. ONE-HUNDRED-ROUND BOX, ARMORED FRONT END AND A REINFORCED CARRY HANDLE.",
+    "MOBILE SUPPORT LMG. SIXTY-ROUND BOX, LONG SLIM FRONT ASSEMBLY AND AN OPEN FOLDING-STYLE STOCK.",
+    "DEFENSIVE SUPPORT LMG. ONE-HUNDRED-FIFTY-ROUND BOX, BROAD LOW RECEIVER AND REINFORCED SUPPORTS.",
+    "SERVICE PISTOL. SEVENTEEN ROUNDS, SQUARED SLIDE, FLARED GRIP AND RESERVED OPTIC PLATE.",
+    "SLIM COMPACT PISTOL. TWELVE ROUNDS, SHORT NARROW SLIDE AND A LONG SLENDER GRIP.",
+    "HEAVY PISTOL. EIGHT ROUNDS, TALL SLIDE, EXTERIOR HAMMER AND A STRONG, SLOW REPORT.",
+    "MODERN SERVICE PISTOL. FIFTEEN ROUNDS, FACETED UPPER SHELL AND A BROAD REAR TANG.",
+    "CLASSIC SERVICE PISTOL. TEN ROUNDS, ROUNDED SLIDE AND SEPARATE WOODEN GRIP PANELS.",
+    "COMPETITION PISTOL. FOURTEEN ROUNDS, LONG SLIDE, BROAD GRIP AND A COMPACT OPTIC.",
+    "LONG-BARREL REVOLVER. SIX CHAMBERS, WOODEN GRIP AND A STRONG PRECISION REPORT.",
+    "COMPACT REVOLVER. SIX CHAMBERS, SHORT BARREL AND A FAST HEAVY-CALIBER RESPONSE.",
+    "OVERSIZED HAND CANNON. SIX CHAMBERS, HEAVY FRAME AND A SLOW HIGH-IMPACT REPORT.",
+    "HERITAGE REVOLVER. SIX CHAMBERS, A MEDIUM TAPERED BARREL AND A CURVED WOODEN GRIP.",
+    "SINGLE-SHOT POWER LAUNCHER. LARGE TUBE, HEAVY SHOULDER SUPPORT AND A WIDE BLAST.",
+    "ROTARY SUPPORT WEAPON. SIX-BARREL CLUSTER, ONE-HUNDRED-SIXTY-ROUND SIDE MODULE AND SUSTAINED FIRE.",
+    "DRUM LAUNCHER. SIX ROUNDS, DENSE HEAVY HOUSING AND CONTROLLED EXPLOSIVE VOLLEYS.",
+    "EXPERIMENTAL ENERGY RIFLE. THIRTY-SHOT CELL, LAYERED EMITTER AND EMBEDDED STATUS LIGHTS."
 };
 
 void Game::bakeWeaponIcons() {
+    static_assert(sizeof(WEAPON_DESC)/sizeof(WEAPON_DESC[0])==WEAPON_COUNT,"Every weapon needs an Arsenal description");
     if (texWeaponIcon || weaponIconsTried) return;
     weaponIconsTried = true;
     const int CW = 192, CH = 96, COLS = 5, ROWS = (WEAPON_COUNT + COLS - 1) / COLS, AW = CW * COLS, AH = CH * ROWS;
@@ -1374,14 +1462,79 @@ void Game::drawWeaponPanel(float x, float y, float w, float h, int sel, int equi
 }
 
 // in-match X menu: the panel on the left of the screen, hints underneath
+namespace {
+struct FieldWeaponLayout {
+    float s,x,y,w,h,left,top,bottom,rowH;
+    int visible,first;
+    FieldWeaponLayout(int width,int height,int count,int selected) {
+        const float W=float(width),H=float(height);s=std::min(W/1280.f,H/720.f);
+        x=W*.08f;y=H*.15f;w=W*.84f;h=H*.70f;left=w*.46f;
+        visible=std::min(7,count);first=clampInt(selected-visible/2,0,std::max(0,count-visible));
+        top=y+78*s;bottom=y+h-66*s;rowH=(bottom-top)/std::max(1,visible);
+    }
+};
+}
+int fieldWeaponHit(int width,int height,const std::vector<int>& choices,int selected,float mx,float my) {
+    const auto it=std::find(choices.begin(),choices.end(),selected);
+    FieldWeaponLayout l(width,height,int(choices.size()),it==choices.end()?0:int(it-choices.begin()));
+    if(mx<l.x+12*l.s||mx>=l.x+l.left-12*l.s||my<l.top||my>=l.bottom)return -1;
+    const int row=int((my-l.top)/l.rowH);
+    return row>=0&&row<l.visible?choices[l.first+row]:-1;
+}
 void Game::drawWeaponMenu() {
-    const float W = (float)width, H = (float)height;
-    const HudLayout HL = hudLayout(W, H);                      // X menu zone: left of the ammo stack, below the top-centre stack, above the vitals
-    const float us = std::min(HL.ui, 1.5f);
-    float pw = HL.weaponMenu.w, ph = HL.weaponMenu.h;
-    float px = HL.weaponMenu.x, py = HL.weaponMenu.y;
-    hud.rect(0, 0, W, H, Vec4(0.0f, 0.0f, 0.0f, 0.28f));
-    drawWeaponPanel(px, py, pw, ph, wpnMenuSel, curWeapon, 1.0f, true);
-    hud.text(fontSmall, px, py + ph + 10, 0.38f * us, Vec4(0.78f, 0.82f, 0.80f, 0.95f),
-             "WHEEL / W S MOVE   CLICK OR ENTER EQUIP   RELEASE " + keyName(g_set.key[ACT_WEAPON_MENU]) + " EQUIPS   ESC CLOSES");
+    bakeWeaponIcons();
+    const float W=float(width),H=float(height),s=std::min(W/1280.f,H/720.f);
+    const auto list=quickWeaponList();
+    const auto found=std::find(list.begin(),list.end(),wpnMenuSel);
+    FieldWeaponLayout layout(width,height,int(list.size()),found==list.end()?0:int(found-list.begin()));
+    const float x=layout.x,y=layout.y,w=layout.w,h=layout.h,left=layout.left;
+    const Vec4 ink(.93f,.96f,.95f,1),dim(.58f,.68f,.69f,1),accent(.46f,.88f,.78f,1);
+    auto text=[&](float tx,float ty,float tw,float scale,Vec4 c,const std::string& value) {
+        hud.text(fontSmall,tx,ty,hudFit(scale*s,fontSmall.measure(value,scale*s),tw),c,value);
+    };
+    auto icon=[&](int weapon,float ix,float iy,float iw,float ih) {
+        if(!texWeaponIcon||weapon<0||weapon>=WEAPON_COUNT)return;
+        hud.setTextureRGBA(texWeaponIcon);
+        hud.rectTex(ix,iy,iw,ih,weaponIconUV[weapon][0],weaponIconUV[weapon][1],weaponIconUV[weapon][2],weaponIconUV[weapon][3],ink);
+        hud.setTexture(hud.whiteTex);
+    };
+    hud.rect(0,0,W,H,{.005f,.01f,.018f,.48f});
+    hud.rect(x,y,w,h,{.022f,.037f,.045f,.97f});
+    hud.rect(x,y,w,2*s,accent);
+    static const char* names[]={"ASSAULT RIFLES","SMGS","LMGS","PRECISION","SHOTGUNS","SIDEARMS","LAUNCHERS","MELEE"};
+    const auto choices=quickWeaponList();
+    const std::string category=wpnMenuCategory<0?"ALL CARRIED WEAPONS":names[wpnMenuCategory];
+    text(x+18*s,y+15*s,w-36*s,.58f,ink,"FIELD ARMORY / "+category);
+    text(x+18*s,y+43*s,w-36*s,.34f,dim,"Q / E  CATEGORY    |    WHEEL / UP / DOWN  SELECT    |    ENTER / CLICK  EQUIP");
+    auto it=std::find(choices.begin(),choices.end(),wpnMenuSel);
+    const int selected=it==choices.end()?0:int(it-choices.begin());
+    const int visible=layout.visible,first=layout.first;
+    const float top=layout.top,bottom=layout.bottom,rowH=layout.rowH;
+    for(int r=0;r<visible;r++) {
+        const int weapon=choices[first+r];const float ry=top+r*rowH;
+        const bool chosen=weapon==wpnMenuSel;
+        hud.rect(x+12*s,ry,left-24*s,rowH-3*s,chosen?Vec4(.11f,.24f,.25f,1):Vec4(.035f,.060f,.068f,1));
+        if(chosen)hud.rect(x+12*s,ry,3*s,rowH-3*s,accent);
+        icon(weapon,x+22*s,ry+7*s,78*s,std::min(39*s,rowH-12*s));
+        text(x+112*s,ry+9*s,left-130*s,.44f,ink,armory::weaponName(weapon));
+        const auto& state=weapons[weapon];
+        text(x+112*s,ry+29*s,left-130*s,.30f,weapon==curWeapon?accent:dim,
+            (weapon==curWeapon?"EQUIPPED  /  ":"")+std::to_string(state.mag)+" + "+std::to_string(state.reserve)+" ROUNDS");
+    }
+    const float dx=x+left+18*s,dw=w-left-36*s;
+    text(dx,top,dw,.72f,ink,armory::weaponName(wpnMenuSel));
+    icon(wpnMenuSel,dx,top+33*s,dw,std::min(dw*.5f,112*s));
+    WStat stats[12];const int count=weaponStats(wpnMenuSel,stats);
+    float sy=top+157*s;
+    for(int k=0;k<std::min(count,5);k++) {
+        text(dx,sy,dw*.35f,.33f,dim,stats[k].label);
+        hud.rect(dx+dw*.36f,sy+5*s,dw*.34f,4*s,{.13f,.20f,.22f,1});
+        hud.rect(dx+dw*.36f,sy+5*s,dw*.34f*stats[k].frac,4*s,accent);
+        text(dx+dw*.74f,sy,dw*.26f,.33f,ink,stats[k].val);sy+=23*s;
+    }
+    text(dx,bottom-34*s,dw,.32f,dim,"KIT CHANGES: L ON THE DEATH SCREEN");
+    text(x+18*s,y+h-48*s,w-36*s,.35f,accent,
+        "CURRENT  "+std::string(armory::weaponName(curWeapon))+"    /    PREVIOUS  "+armory::weaponName(lastWeapon));
+    text(x+18*s,y+h-24*s,w-36*s,.32f,dim,
+        std::to_string(selected+1)+" / "+std::to_string(choices.size())+"   |   RELEASE "+keyName(g_set.key[ACT_WEAPON_MENU])+" TO EQUIP   /   ESC CLOSE");
 }

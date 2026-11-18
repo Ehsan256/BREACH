@@ -2,7 +2,7 @@
 // Rendering instrumentation: draw-call counters, GPU timer queries, frametime ring, --bench state.
 #include "gl_loader.h"
 
-enum GpuPass { GP_SHADOW, GP_WORLD, GP_ENEMY, GP_SKY, GP_FX, GP_VM, GP_POST, GP_COUNT };
+enum GpuPass { GP_SHADOW, GP_WORLD, GP_ENEMY, GP_SKY, GP_FX, GP_VM, GP_POST, GP_DEPTH, GP_AO, GP_COUNT };
 
 extern int g_gfxDraws;      // draw calls issued this frame (Mesh::draw, particle / decal batches, post quads)
 extern long g_gfxTris;      // triangles submitted this frame
@@ -12,6 +12,8 @@ namespace gfxperf {
     extern bool gpuOn;                 // timer queries active (graph visible, MW4_PERF or --bench)
     extern double gpuMs[GP_COUNT];     // latest resolved per-pass GPU time (a few frames old)
     extern double gpuTotalMs;
+    // Previous frame's CPU wall time; submit includes driver waits, excludes SwapBuffers.
+    extern double cpuUpdateMs, cpuSubmitMs;
     extern int lastDraws; extern long lastTris;   // totals of the last completed frame
     extern bool graphOn;               // F3 toggles the in-game frametime graph
     bool gpuInit();                    // true when timer queries are usable

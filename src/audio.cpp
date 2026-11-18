@@ -99,6 +99,8 @@ static const SndParam PARAMS[] = {
     {"air_impact",     3, 4, .018f, .025f,.16f},
     {"air_rumble",     3, 2, .015f, .025f,.12f},
     {"air_debris",     3, 2, .025f, .035f,.62f},
+    {"arsenal_launcher",3, 3, .025f,.04f,.45f},
+    {"arsenal_energy",  3, 5, .018f,.03f,.65f},
 };
 // volume category per sound: 0 = sfx, 1 = voices (enemy / zombie / boss vocalisations)
 static int catOf(int id) {
@@ -1511,6 +1513,8 @@ static void soundTuning(int id, float& peak, float& fade) {
     case SND_AIR_IMPACT: peak=.94f; fade=180; break;
     case SND_AIR_RUMBLE: peak=.68f; fade=320; break;
     case SND_AIR_DEBRIS: peak=.43f; fade=250; break;
+    case SND_LAUNCHER:peak=.88f;fade=70;break;
+    case SND_ENERGY:peak=.76f;fade=60;break;
     default: break;
     }
 }
@@ -1568,7 +1572,7 @@ static Buf synthExtractionCombat(int sr,int var,int kind) {
 // Original aircraft/ordnance recordings synthesized at startup. Each cue is
 // layered into one mixer voice; sample loading can still replace it later.
 static Buf synthAir(int sr,int var,int kind) {
-    const float duration[]={1.28f,.34f,.78f,1.75f,3.25f,2.2f};
+    const float duration[]={1.28f,.34f,.78f,1.75f,3.15f,2.2f};
     const float dur=duration[kind];Buf b=mk(sr,dur);Rng random(0x30ac130u+var*197+kind*877);
     if(kind==1) {
         noiseBand(b,sr,random,0,.11f,.37f,1180+var*80,1.1f,45);
@@ -1617,6 +1621,19 @@ static Buf synthAir(int sr,int var,int kind) {
         b[i]+=v;
     }
     return b;
+}
+
+// Original bounded reports: a pneumatic bass thump and a short electrical chirp.
+static Buf synthArsenalReport(int sr,int var,bool energy) {
+    Buf b=mk(sr,energy?.30f:.48f);Rng rng(730913+var*191+(energy?503:0));float low=0,mid=0,phase=0;
+    for(size_t i=0;i<b.size();i++) {
+        const float t=float(i)/sr,n=rng.f(),attack=std::min(1.f,t/.0025f);
+        low+=(n-low)*rcoef(energy?160.f:280.f,sr);mid+=(n-mid)*rcoef(2400.f,sr);
+        phase+=TAU*(energy?(390.f+var*17+850*std::exp(-t*32)):(65.f+var*3+90*std::exp(-t*45)))/sr;
+        const float tone=std::sin(phase)+(energy?.25f*std::sin(phase*2.13f):0.f);
+        b[i]=attack*((energy?.50f:.72f)*tone*std::exp(-t*(energy?17.f:12.f))+
+            (energy?.12f:.75f)*low*std::exp(-t*13.f)+mid*(energy?.16f:.38f)*std::exp(-t*65.f));
+    }return b;
 }
 
 static std::vector<short> synthSound(int id, int var, int sr) {
@@ -1697,6 +1714,8 @@ static std::vector<short> synthSound(int id, int var, int sr) {
     case SND_AIR_IMPACT: b=synthAir(sr,var,3);break;
     case SND_AIR_RUMBLE: b=synthAir(sr,var,4);break;
     case SND_AIR_DEBRIS: b=synthAir(sr,var,5);break;
+    case SND_LAUNCHER:b=synthArsenalReport(sr,var,false);break;
+    case SND_ENERGY:b=synthArsenalReport(sr,var,true);break;
     default: b = mk(sr, 0.01f); break;
     }
     return finish(b, sr, peak, fade);
@@ -1800,6 +1819,7 @@ static const float kSynthLoud[] = {
     0.12f, 0.20f, 0.16f, 0.10f, // extraction fallback targets (no imported samples)
     .18f,.17f,.23f,.27f,.16f, // attack cues, conservative recorded-replacement targets
     .16f,.10f,.15f,.30f,.22f,.10f, // original aircraft / ordnance cues
+    .1851f,.1438f, // original launcher / energy reports: measured 250 ms RMS, 2026-11-17 offline synthetic bank
 };
 static_assert(sizeof(kSynthLoud) / sizeof(kSynthLoud[0]) == SND_COUNT, "kSynthLoud must match SoundId (re-measure with audio_test)");
 static void matchLoudness(std::vector<short>& d, int sr, float peak, float target) {
@@ -1904,7 +1924,7 @@ static void polishGunReport(std::vector<short>& pcm,int sr,int id) {
 }
 
 bool combatAudioRegression() {
-    for(int sr:{22050,44100})for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG}) {
+    for(int sr:{22050,44100})for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG,SND_LAUNCHER,SND_ENERGY}) {
         auto pcm=synthSound(id,0,sr);if(pcm.empty())return false;
         float beforePeak=0;for(short s:pcm)beforePeak=std::max(beforePeak,std::fabs(s/32768.f));
         polishGunReport(pcm,sr,id);
@@ -1953,7 +1973,7 @@ void Audio::generateSounds() {
     genWorker(&g);   // this thread works too
     if (started) WaitForMultipleObjects(started, th, TRUE, INFINITE);
     for (int i = 0; i < started; i++) CloseHandle(th[i]);
-    for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG})
+    for(int id:{SND_RIFLE,SND_PISTOL,SND_ENEMY_SHOT,SND_SHOTGUN,SND_SMG,SND_LAUNCHER,SND_ENERGY})
         for(auto& variation:bank[id])polishGunReport(variation,sampleRate,id);
     // Reuse the already licensed concrete/explosion recordings as texture under
     // the new attack thuds. Custom ex_* recordings, if supplied, keep precedence.

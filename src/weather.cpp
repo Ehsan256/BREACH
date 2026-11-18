@@ -2,6 +2,8 @@
 // drift overlay drawn additively into the HDR scene after the fx pass, wet-surface specular boost and fog presets.
 // Scaled by the quality tier (LOW = off, MEDIUM = 1 layer, HIGH = 2, ULTRA = 3). MW4_WEATHER=0 disables, =1 forces rain everywhere (A/B aid).
 #include "game.h"
+#include "weather.h"
+#include "weather_dust.h"
 #include "mapdef.h"
 #include "gfx_perf.h"
 #include <algorithm>
@@ -84,12 +86,21 @@ float weatherWet(int mapIdx, int quality) {       // 0..1 wet-surface amount (sp
     const WeatherPreset* p = envMode() == 1 ? &kForced : find(mapIdx);
     return p ? p->wet : 0.0f;
 }
-void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& ambient) {
+void weatherPrepare(int mapIdx,int quality) {
+    if(envMode()==0||quality<=0||!glGenVertexArrays)return;
+    const auto* p=envMode()==1?&kForced:find(mapIdx);
+    if(p&&p->dust>0&&!std::strcmp(mapDef(mapIdx).key,"desert"))weatherDustPrepare();
+}
+void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& ambient,const WeatherView& view) {
     if (envMode() == 0 || quality <= 0 || !glGenVertexArrays) return;
     const WeatherPreset* p = envMode() == 1 ? &kForced : find(mapIdx);
     if (!p) return;
     int mode = p->rain > 0 ? 0 : p->snow > 0 ? 1 : 2;
     float amt = mode == 0 ? p->rain : mode == 1 ? p->snow : p->dust;
+    if(mode==2&&!std::strcmp(mapDef(mapIdx).key,"desert")) {
+        float lum=.35f+.65f*std::min(1.f,(ambient.x+ambient.y+ambient.z)*.9f);
+        if(weatherDustDraw(mapIdx,quality,time,amt,Vec3(1,.82f,.55f)*lum*.8f,view))return;
+    }
     if (!g_wTried) {
         g_wTried = true; std::string err;
         g_wOk = g_ws.compile(WVS, WFS, err);
@@ -110,4 +121,9 @@ void weatherDraw(int mapIdx, int quality, float time, float aspect, const Vec3& 
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_DEPTH_TEST); glEnable(GL_CULL_FACE);
     gfxCount(3);
+}
+void weatherRelease() {
+    weatherDustRelease();g_ws.destroy();
+    if(g_wVao)glDeleteVertexArrays(1,&g_wVao);
+    g_wVao=0;g_wTried=g_wOk=false;
 }
