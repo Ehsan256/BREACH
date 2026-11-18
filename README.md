@@ -56,7 +56,7 @@ connected player. See [companion tactics](docs/coop-tactics.md),
 Menu rebuild: choose a game mode directly, then choose a compatible map using
 battlefield thumbnails. LAN players wait in the lobby until the host selects
 Start Match. The host can edit match rules and manage PvP bots. Both peers need
-network protocol **46**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
+network protocol **47**. Ordinary PvP respawn requires **Space** after the cooldown; **Y** on
 the death screen opens the illustrated three-gadget selector. Save gadgets with
 Enter, then press Space to return to the match. Hunt and round-based modes retain
 their own life rules. Juggernaut Relay and Rocket Riot automatically respawn players after two seconds.
@@ -122,7 +122,7 @@ CI (`.github/workflows/ci.yml`) builds on Windows with MSYS2 g++ and runs `--all
 - [Wooden Palace and Castel](docs/wooden-palace.md): two opposing four-floor castles, sniper windows, traps and powder kegs. Steal the enemy flag and return it to your own fourth floor; carrier death resets the flag. Air strikes work in the courtyard only. The map also supports the other PvP modes, Survival, Zombie and Practice.
 - [The Train](docs/THE_TRAIN.md): twelve moving carriages, roofs and catwalks. Red arms the dead-end route; Blue reaches the locomotive and holds F to brake before ten minutes expire. Supports offline bots and LAN teams.
 - [Juggernaut Relay](docs/juggernaut-relay.md): choose **JUGGERNAUT RELAY** on the main menu, then select an arena and offline bots or a LAN lobby. Earn one point per second as the armored Juggernaut and 25 points for defeating the current owner; the highest personal score after five minutes wins. All 27 weapons and ten gadget choices are available. Challengers cooperate until the role changes; deaths have a two-second automatic respawn.
-- [Rocket Riot](docs/rocket-riot.md): launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Hold rotating blast zones to score; first to 75 points or the five-minute leader wins, with overtime for ties. Supports offline bots and LAN lobbies.
+- [Rocket Riot](docs/rocket-riot.md): launcher-only free-for-all on **BLAST FOUNDRY**, with replenishing ammunition, rocket jumps and destructible wooden cover. Most kills after five minutes wins, with overtime for ties. Ten shared arena events include blackout, low gravity and rocket rain; normal RPG blasts reach 9 metres with unchanged damage. Supports offline bots and LAN lobbies.
 - [Air support](docs/air-support.md): one purple-smoke marker per spawn, a four-second warning and a 10-metre bombardment zone. Available in supported PvP, WWII, Survival, Zombie, Practice and Extraction; excluded from Evolution and Rocket Riot.
 - Maps: Blackout Street, Dockyard, Desert Outpost, Night Depot, Breach Tower.
 - [Pool Day - Classic](docs/pool-day-map.md): local import of Squall's original `fy_pool_day.bsp`, with original textures, pools and collision. Supports casual PvP, Evolution and practice. The build installs it on each PC; converted third-party map assets remain excluded from Git.
@@ -207,7 +207,7 @@ See [combat balance and Blackwater supplies](docs/combat-balance.md) for weapon 
 
 ## Network protocol version
 
-Current `NET_PROTO` is 46 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
+Current `NET_PROTO` is 47 (`src/net.h`), combining the 77-weapon arsenal and authenticated launcher identity with main's new modes. Rocket Riot adds host-owned moving zones, launcher knockback and destructible cover. Juggernaut Relay includes host-owned role transfers, individual survival/takedown points and same-life armor grants. Hunt includes 24 map-prop disguises, continuous object rotation with RMB and mouse, and six Hunter scans per match; all players need the updated build. Lobby configuration, PvP bot identity, Zombie companions, wave trials, squad support and authenticated transport recovery are synchronized by the host. A host and client with different numbers refuse each other and log the reason in `mw4.log`.
 The version table and bump rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [PvP combat polish](docs/pvp-combat-polish.md) for two-second respawns, approximate enemy regions and a nearby-threat ring on the minimap, confirmed elimination feedback, 2.5x frag damage and three recon drones per life. Cycle gadgets with **Y**, then hold and release **G** to reveal exact enemy positions for four seconds.

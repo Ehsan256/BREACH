@@ -25,9 +25,9 @@ rpg::Config rocketRiotRocketConfig() {
     return config;
 }
 
-Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self) {
+Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self,float radius) {
     const Vec3 delta=base+Vec3(0,.7f,0)-blast;
-    const float k=clampf(1-length(delta)/RIOT_BLAST_RADIUS,0,1);
+    const float k=clampf(1-length(delta)/std::max(.1f,radius),0,1);
     if(k<=0)return {};
     Vec3 flat(delta.x,0,delta.z);const float lengthFlat=length(flat);
     if(lengthFlat>.01f)flat=flat/lengthFlat;
@@ -42,7 +42,7 @@ Vec3 rocketRiotImpulse(const Vec3& blast,const Vec3& base,bool self) {
 }
 
 bool Game::rocketRiotOn() const {return pvpOn()&&pvpm.mode==PVP_ROCKET_RIOT;}
-void Game::rocketRiotReset() {riot=RocketRiotRuntime();}
+void Game::rocketRiotReset() {riot=RocketRiotRuntime();riotEvents=RiotEventState();riotMovement=RiotMovementState();}
 void Game::rocketRiotLoadout() {
     if(!rocketRiotOn())return;
     for(int w=0;w<WEAPON_COUNT;++w){reloadCancel(weapons[w]);weapons[w]=WeaponState();}
@@ -60,6 +60,10 @@ void Game::rocketRiotUpdate(float dt) {
     const auto* me=pvpm.find(pvpLocalId());
     if(me&&me->alive&&(riot.epoch!=pvpm.epoch||riot.life!=me->life||curWeapon!=RIOT_WEAPON))rocketRiotLoadout();
     auto& weapon=weapons[RIOT_WEAPON];weapon.reserve=32;weapon.mag=std::min(1,weapon.mag);
+    if(rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)) {
+        if(weapon.reloading)reloadCancel(weapon);
+        weapon.mag=1;weapon.cooldown=std::min(weapon.cooldown,RIOT_INSTANT_FIRE_INTERVAL);
+    }
     riot.jumpFlash=std::max(0.f,riot.jumpFlash-std::max(0.f,dt));
     grenades=flashGren=smokeGren=pvpDroneCharges=knives=0;
 }
@@ -73,8 +77,10 @@ void Game::rocketRiotLaunchLocal(const Vec3& impulse) {
 }
 void Game::rocketRiotBlast(Grenade& grenade) {
     if(!rocketRiotOn()||pvpm.over||(net.active()&&!net.isHost())||!grenade.impact||!grenade.rocket)return;
-    const int owner=grenade.throwOwner?grenade.throwOwner:pvpLocalId();
-    if(!pvpm.find(owner))return;
+    const bool environmental=grenade.owner!=0;
+    const int owner=environmental?-1:grenade.throwOwner?grenade.throwOwner:pvpLocalId();
+    if(!environmental&&!pvpm.find(owner))return;
+    const float radius=clampf(grenade.radius,.1f,RIOT_BLAST_RADIUS*2);
     riot.blasts++;
     for(auto& participant:pvpm.pl) {
         if(!participant.present||!participant.alive||participant.health<=0||pvpm.isProtected(participant.id))continue;
@@ -83,16 +89,16 @@ void Game::rocketRiotBlast(Grenade& grenade) {
         Vec3 base=local?player.pos:body?body->pos:participant.pos;
         if(!local&&!body)if(const auto* peer=net.findById(participant.id))base={peer->x,peer->y,peer->z};
         const float distance=length(base+Vec3(0,.7f,0)-grenade.pos);
-        if(distance>=RIOT_BLAST_RADIUS)continue;
+        if(distance>=radius)continue;
         // Evaluate against intact geometry. Nearby players behind a wall are
         // neither damaged nor pushed, including self-blasts beside a barricade.
         const Vec3 blast=grenade.pos+Vec3(0,.08f,0);
         if(!lineOfSight(blast,base+Vec3(0,.65f,0))&&!lineOfSight(blast,base+Vec3(0,1.45f,0)))continue;
         const bool self=participant.id==owner;
-        const float damage=(self?RIOT_SELF_DAMAGE:RIOT_ENEMY_DAMAGE)*(1-distance/RIOT_BLAST_RADIUS);
+        const float damage=(self?RIOT_SELF_DAMAGE:RIOT_ENEMY_DAMAGE)*(1-distance/radius);
         if(!pvpDamage(owner,participant.id,damage,false,grenade.pos,RIOT_WEAPON))continue;
         if(!participant.alive||participant.health<=0)continue;
-        const Vec3 impulse=rocketRiotImpulse(grenade.pos,base,self);
+        const Vec3 impulse=rocketRiotImpulse(grenade.pos,base,self,radius);
         if(length2(impulse)<.01f)continue;
         if(local)rocketRiotLaunchLocal(impulse);
         else if(body){body->vel=addImpulse(body->vel,impulse);body->health=participant.health;body->hurtT=.25f;}
@@ -103,7 +109,7 @@ void Game::rocketRiotBlast(Grenade& grenade) {
             net.sendThrowable(out.str(),true,participant.id);
         }
     }
-    riotCoverBlast(grenade.pos,RIOT_BLAST_RADIUS,RIOT_ENEMY_DAMAGE,owner);
+    riotCoverBlast(grenade.pos,radius,RIOT_ENEMY_DAMAGE,owner);
 }
 bool Game::rocketRiotRead(int sender,const std::string& line) {
     if(line.rfind("RI ",0)!=0)return false;

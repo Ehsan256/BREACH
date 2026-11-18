@@ -956,6 +956,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-event-test"))return runRocketRiotEventTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-event-nettest"))return runRocketRiotEventNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-movement-test"))return runRocketRiotMovementTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-nettest"))return runRocketRiotNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-arena-test"))return runRocketRiotArenaTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-game-test"))return runRocketRiotGameTests(*this)?1:0;

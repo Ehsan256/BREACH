@@ -50,6 +50,8 @@
 #include "palace_structure.h"
 #include "rocket_riot_cover.h"
 #include "rocket_riot_game.h"
+#include "rocket_riot_events.h"
+#include "rocket_riot_movement.h"
 #include "combat_reactions.h"
 #include "hunt.h"
 #include "hunt_net.h"
@@ -696,6 +698,9 @@ class Game {
     friend int runJuggernautNetTests(Game&);
     friend void juggernautNativeProbe(Game&,float);
     friend int runRocketRiotGameTests(Game&);
+    friend int runRocketRiotEventTests(Game&);
+    friend int runRocketRiotEventNetTests(Game&);
+    friend int runRocketRiotMovementTests(Game&);
     friend int runRocketRiotNetTests(Game&);
     friend int runRocketRiotArenaTests(Game&);
     friend void rocketRiotNativeProbe(Game&,float);
@@ -773,6 +778,21 @@ private:
     PalaceStructures palaceStructures;
     RocketRiotCover riotCover;
     RocketRiotRuntime riot;
+    RiotEventState riotEvents;
+    RiotMovementState riotMovement;
+    bool rocketRiotEventActive(int kind) const;
+    float rocketRiotBlackoutBlend() const;
+    float rocketRiotBlastRadius() const;
+    float rocketRiotReloadTime() const;
+    float rocketRiotFireInterval() const;
+    void rocketRiotEventsUpdate(float dt);
+    bool rocketRiotEventsRead(const std::string& line);
+    float rocketRiotMoveScale() const;
+    float rocketRiotGravityScale() const;
+    float rocketRiotJumpSpeed() const;
+    float rocketRiotBounceImpulse(int id,int life,const Vec3& feet,bool grounded);
+    Vec3 rocketRiotQuakeVelocity() const;
+    float rocketRiotQuakeRoll() const;
     bool rocketRiotOn() const;
     void rocketRiotLoadout();
     void rocketRiotReset();

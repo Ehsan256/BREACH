@@ -956,6 +956,9 @@ void Game::startReload() {
     if(huntOn()&&(!huntCanAct(pvpLocalId())||huntPlayerDisguised(hunt,pvpLocalId())))return;
     WeaponState& w = weapons[curWeapon];
     if (state != ST_PLAY || knifeModeOn() || knifeBusy()) return;
+    if(rocketRiotOn()&&curWeapon==RIOT_WEAPON&&rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)) {
+        reloadCancel(w);w.mag=1;w.reserve=32;return;
+    }
     if (w.switchTimer > 0.2f || throwTimer > 0.0f || meleeTimer > 0.0f) {         // hands are busy: B6 buffers the request
         const WeaponDef& d = WEAPONS[curWeapon];
         if ((d.kind == 0 || d.kind == 2) && d.magSize > 0 && !w.reloading && w.mag < weaponMagSize(w,curWeapon) && w.reserve > 0) queuePush(actQueue, QA_RELOAD);
@@ -2215,9 +2218,11 @@ void Game::drawViewmodel(const Mat4& proj) {
     viewToWorld=viewToWorld*rigidInv(DV);
     vmShader.setMat4("uViewToWorld",viewToWorld);
     vmShader.set3f("uPbrLightDir",rigidInv(viewToWorld).transformDir(normalize(sunDir)));
-    vmShader.set3f("uPbrLightColor",noSun?Vec3(0):sunColor*waveEncounterLight());
-    vmShader.set3f("uPbrAmbient",ambient*waveEncounterLight()+Vec3(flashLevel*.08f));
-    bindEnvironmentProbe(vmShader,ambient*waveEncounterLight(),4);
+    const float blackout=rocketRiotBlackoutBlend();
+    vmShader.set3f("uPbrLightColor",noSun?Vec3(0):sunColor*(waveEncounterLight()*lerpf(1.f,.006f,blackout)));
+    const Vec3 handAmbient=lerp(ambient*waveEncounterLight(),Vec3(.0035f,.0050f,.0080f),blackout);
+    vmShader.set3f("uPbrAmbient",handAmbient+Vec3(flashLevel*.08f));
+    bindEnvironmentProbe(vmShader,handAmbient,4);
     vmShader.set1i("uUseRough",0);
     vmShader.set3f("uBaseColor", Vec3(1, 1, 1));
     vmShader.set1i("uUseTex", 1);
@@ -2229,7 +2234,16 @@ void Game::drawViewmodel(const Mat4& proj) {
     vmShader.set3f("uFlashPos", vm.muzzleV);
     vmShader.set3f("uFlashColor", wi==W_ARSENAL_SP_04?Vec3(.16f,.66f,1.f):Vec3(1.0f, 0.62f, 0.24f));
     vmShader.set1f("uFlashIntensity", vmFlash > 0.0f ? clampf(vmFlash / 0.055f, 0.0f, 1.0f) * 0.22f : 0.0f);
-    vmShader.set1f("uLightScale", vmLightScale + flashLevel * 0.30f);      // dark maps (night / indoor) dim the gun; the flashlight lights it back up
+    float blastLight=0;
+    if(blackout>0)for(int i=0;i<sceneFrame.pc;i++) {
+        const Vec3 at(pointPos[i*4],pointPos[i*4+1],pointPos[i*4+2]);
+        const float k=clampf(1-length(cameraPos()-at)/std::max(.01f,pointPos[i*4+3]),0,1);
+        blastLight=std::max(blastLight,k*k*std::max(pointColor[i*3],std::max(pointColor[i*3+1],pointColor[i*3+2])));
+    }
+    if(blackout>0)vmShader.set3f("uPbrAmbient",handAmbient+Vec3(flashLevel*.08f+std::min(1.f,blastLight)*.12f));
+    // The weapon shares the blackout, then catches a short local blast glow.
+    // It never stays studio-lit while the world is dark.
+    vmShader.set1f("uLightScale",lerpf(vmLightScale,.045f+std::min(1.f,blastLight),blackout)+flashLevel*.30f);
 
     if(vm.handling.holster&&vm.handling.holsterAge<.12f&&vm.handling.holsterWeapon>=0) {
         // Show the actual outgoing pose before drawing the incoming weapon.

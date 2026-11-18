@@ -957,7 +957,7 @@ void Game::drawScoreboard() {
     if (team) L(cTeam, hy, hs, H_DIM, "TEAM");
     R(cK, hy, hs, H_DIM, "KILLS");
     R(cD, hy, hs, H_DIM, "DEATHS");
-    R(cHS, hy, hs, H_DIM, (juggernautOn()||rocketRiotOn())?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
+    R(cHS, hy, hs, H_DIM, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
     R(cAcc, hy, hs, H_DIM, "ACC");
     R(cScore, hy, hs, H_DIM, "SCORE");
     if (showPing) R(cPing, hy, hs, H_DIM, "PING");
@@ -974,7 +974,7 @@ void Game::drawScoreboard() {
         if (team) L(cTeam, y, s, c, pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
-        R(cHS, y, s, c, (juggernautOn()||rocketRiotOn())?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
+        R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
         R(cAcc, y, s, c, r.acc >= 0 ? numS(r.acc) + "%" : "-");
         R(cScore, y, s, c, r.score >= 0 ? numS(r.score) : "-");
         if (showPing) {
@@ -987,7 +987,7 @@ void Game::drawScoreboard() {
         char b[160];
         snprintf(b, sizeof(b), "SHOTS %d   HITS %d   BEST STREAK %d   BEST COMBO %d   DAMAGE TAKEN %d   HOSTILES ALIVE %d",
                  h.stats.shotsFired, h.stats.shotsHit, h.stats.bestStreak, h.stats.bestCombo, (int)h.stats.damageTaken, aliveEnemies());
-        if(rocketRiotOn())snprintf(b,sizeof(b),"HOLD THE BLAST ZONE: +1 / SECOND   /   FIRST TO 75   /   CONTESTED ZONES STOP SCORING");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
+        if(rocketRiotOn())snprintf(b,sizeof(b),"MOST KILLS IN FIVE MINUTES WINS   /   SHARED ARENA EVENTS   /   TIES ENTER SUDDEN DEATH");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
         else if(pvpOn()&&!pvpEvolutionOn()) {
             const auto* me=pvpm.find(pvpLocalId());
             if(me)snprintf(b,sizeof(b),"SUPPORT +%d   DAMAGE ASSISTS %d   RECON ASSISTS %d   REVENGE %d   SAVIOR %d",me->teamwork.bonus,me->teamwork.assists,me->teamwork.recon,me->teamwork.revenge,me->teamwork.savior);

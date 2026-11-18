@@ -81,6 +81,7 @@ and behaviour in `zombie.cpp` / `zombie_ext.cpp`, and add cases to `zombie_test.
 | 44 | Arsenal launcher identity | Authenticated source weapon in throwable state and expanded arsenal storage. |
 | 45 | Main mode integration | Combines the 77-weapon roster/launcher identity with main's Juggernaut Relay and Rocket Riot state, objectives, blast impulses and destructible cover. Older 43/44 peers are refused. |
 | 46 | Evolution rotations | Host selects 20/30/40 guns per rotation; lobby flags and Evolution snapshot carry the size. Two full-roster random rotations precede the final katana. |
+| 47 | Combined graphics / Rocket Riot integration | Full-arsenal Evolution rotations plus main's shared Rocket Riot events, kill scoring and projectile rules. Rejects both older protocol families. |
 | 44 | Specialty launcher identity | Authenticated firing weapon retained in throwable snapshots, exact launcher refunds and delayed blast credit; preserves expanded arsenal ownership and roster guards. |
 | 3 | Plan 2 commit `7b5179b` | team power-ups (Q), drops (D), replicated enemy projectiles (E); HELLO/WELCOME carry the version |
 | 7 | Blackwater Quarantine | campaign, creature and hazard snapshots |
