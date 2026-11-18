@@ -15,6 +15,7 @@ uniform vec3 uFlashPos;
 uniform vec3 uFlashColor;
 uniform float uFlashIntensity;
 uniform float uLightScale;
+uniform float uBlackout;
 uniform int uTonemap;
 uniform int uGlass;
 uniform float uEmissive;
@@ -131,7 +132,7 @@ void main(){
     vec3 H = normalize(L + V);
     float rough = uRough;
     float expo = mix(220.0, 10.0, rough);
-    col += vec3(1.0,0.92,0.78) * pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
+    col += vec3(1.0,0.92,0.78) * pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm * mix(1.0,uLightScale,uBlackout);
     if(uMetal > 0.0){
         vec3 R = reflect(-V, N);
         float up = smoothstep(-0.25, 0.55, R.y);
@@ -144,7 +145,7 @@ void main(){
         col = mix(col, albedo * env * 1.25 * fres * uLightScale, mk * 0.75);
     }
     float rim = pow(1.0 - max(dot(N,V),0.0), 3.0);
-    col += vec3(0.32,0.40,0.58) * rim * 0.20;
+    col += vec3(0.32,0.40,0.58) * rim * 0.20 * mix(1.0,uLightScale,uBlackout);
     if(uFlashIntensity > 0.0){
         vec3 d = uFlashPos - vWorld;
         float dist = length(d);

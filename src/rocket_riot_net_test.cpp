@@ -50,6 +50,8 @@ int runRocketRiotNetTests(Game&) {
     check("host starts Rocket Riot",h.pvpStart(PVP_ROCKET_RIOT));drain(850);
     check("client adopts running epoch and initial RPG-7 life",RIOT_WEAPON==W_RPG&&c.rocketRiotOn()&&c.pvpm.epoch==h.pvpm.epoch&&c.state==ST_PLAY&&c.pvpAppliedLife>0&&h.curWeapon==RIOT_WEAPON&&c.curWeapon==RIOT_WEAPON);
     if(!h.pvpm.find(cid)||!c.pvpm.find(cid)){check("both peers have authoritative player rows",false);cleanup();return failed;}
+    // Isolate base-radius combat here; the separate event UDP suite exercises timed modifiers.
+    h.riotEvents.enabled=false;
     bool onlyLauncher=true;
     for(Game* g:{&h,&c})for(int w=0;w<WEAPON_COUNT;w++)onlyLauncher&=g->pvpEvolutionAllowedWeapon(w)==(w==RIOT_WEAPON);
     check("both peers restrict the full weapon registry to RPG-7",onlyLauncher);
@@ -65,11 +67,11 @@ int runRocketRiotNetTests(Game&) {
     };
     advance(1.5f);place({0,0,0},{0,0,18});
     h.pvpm.riotProgress=0;const int startScore=h.pvpm.find(hid)->score;advance(2.30f);
-    check("uncontested zone awards two seconds of objective points through UDP",h.pvpm.find(hid)->score==startScore+2&&c.pvpm.find(hid)->score==h.pvpm.find(hid)->score&&c.pvpm.riotOccupant==hid);
+    check("standing in a former zone grants no score on either UDP peer",h.pvpm.find(hid)->score==startScore&&c.pvpm.find(hid)->score==startScore&&c.pvpm.riotOccupant==-1);
     place({-1,0,0},{1,0,0});const int contestedScore=h.pvpm.find(hid)->score;advance(1.3f);
-    check("contested zone stops scoring and shows identical contest state",h.pvpm.find(hid)->score==contestedScore&&h.pvpm.riotContested&&c.pvpm.riotContested);
+    check("nearby players keep a consistent kill leaderboard without capture state",h.pvpm.find(hid)->score==contestedScore&&!h.pvpm.riotContested&&!c.pvpm.riotContested);
     h.pvpm.riotZoneLeft=.2f;advance(.65f);
-    check("zone rotation and event number replicate to client",h.pvpm.riotZone==1&&c.pvpm.riotZone==1&&h.pvpm.riotEvent==c.pvpm.riotEvent);
+    check("obsolete capture timers cannot rotate a scoring objective",h.pvpm.riotZone==0&&c.pvpm.riotZone==0&&h.pvpm.riotEvent==0&&c.pvpm.riotEvent==0);
     place({0,0,0},{0,0,-22});
     const float protectedHp=h.player.health;
     c.net.hitPlayer(hid,20,false,false,0);c.net.hitPlayer(hid,20,false,false,6);c.net.hitPlayer(hid,20,false,false,RIOT_WEAPON);drain(300);
@@ -82,18 +84,19 @@ int runRocketRiotNetTests(Game&) {
         shooter.meleeTimer=shooter.throwTimer=0;shooter.netPushLocal();drain(200);shooter.tryFire();
     };
     const int hostLaunches=h.riot.launches,hostBlasts=h.riot.blasts;
-    fireAt(c,{0,0,-16});advance(1.25f);
+    fireAt(c,{0,0,-6.3f});advance(1.25f);
     check("remote actual launcher round is simulated and detonated on host",h.riot.blasts==hostBlasts+1&&c.throwDetonations>0);
     check("remote blast lowers host health with consistent replicated vitals",h.player.health>0&&h.player.health<protectedHp&&std::fabs(c.pvpm.find(hid)->health-h.player.health)<.05f&&h.player.damageFlash>=0);
-    check("remote blast physically launches host off the objective",h.riot.launches==hostLaunches+1&&length(h.player.pos-Vec3(0,0,0))>.15f);
+    check("remote blast physically launches host away from the impact",h.riot.launches==hostLaunches+1&&length(h.player.pos-Vec3(0,0,0))>.15f);
     advance(2);place({0,0,-22},{0,0,0});
     // Restore health through the authoritative health channel for the next
     // independent real projectile check; no damage function is bypassed.
     for(int id:{hid,cid}){auto* p=h.pvpm.find(id);p->health=100;p->armor=0;p->protectUntil=0;h.pvpSyncVitals(id);}drain(180);
     const int clientLaunches=c.riot.launches;actualImpulse.clear();
-    fireAt(h,{0,0,-16});advance(1.25f);
+    fireAt(h,{0,0,-6.3f});advance(1.25f);
     check("host projectile damages remote client and both see same health",c.player.health>0&&c.player.health<100&&std::fabs(h.pvpm.find(cid)->health-c.player.health)<.05f);
     check("host impulse reaches remote client exactly once over reliable transport",!actualImpulse.empty()&&c.riot.launches==clientLaunches+1&&length(c.player.pos)>.15f);
+    logLine("[riotnet] impulse diagnostics before=%d after=%d position=(%.4f,%.4f,%.4f) hp=%.3f packet=%s",clientLaunches,c.riot.launches,c.player.pos.x,c.player.pos.y,c.player.pos.z,c.player.health,actualImpulse.c_str());
     const int afterImpulse=c.riot.launches;const std::string replayImpulse=actualImpulse;
     if(!replayImpulse.empty())for(int n=0;n<3;n++)h.net.sendThrowable(replayImpulse,true,cid);
     drain(300);
@@ -142,11 +145,63 @@ int runRocketRiotNetTests(Game&) {
     check("host rejects the former M320 projectile while RPG is equipped",h.throwNext==beforeRejected);
     const int forged=forgedRequest(true);drain(250);
     const auto accepted=std::find_if(h.grenadesList.begin(),h.grenadesList.end(),[&](const Grenade& rocket){return rocket.throwOwner==cid&&rocket.requestId==forged;});
-    check("host replaces forged RPG radius and damage with fixed Riot tuning",accepted!=h.grenadesList.end()&&accepted->rocket&&std::fabs(accepted->radius-22.5f)<.001f&&accepted->dmg==260&&accepted->selfDmg==12);
+    check("host replaces forged RPG radius and damage with fixed Riot tuning",accepted!=h.grenadesList.end()&&accepted->rocket&&std::fabs(accepted->radius-9.f)<.001f&&accepted->dmg==260&&accepted->selfDmg==12);
     const auto mirrored=std::find_if(c.grenadesList.begin(),c.grenadesList.end(),[&](const Grenade& rocket){return rocket.throwOwner==cid&&rocket.requestId==forged;});
-    check("authoritative enlarged rocket snapshot reaches the client intact",mirrored!=c.grenadesList.end()&&mirrored->rocket&&std::fabs(mirrored->radius-22.5f)<.001f&&mirrored->dmg==260);
+    check("authoritative nine-metre rocket snapshot reaches the client intact",mirrored!=c.grenadesList.end()&&mirrored->rocket&&std::fabs(mirrored->radius-9.f)<.001f&&mirrored->dmg==260);
     const int beforeSpam=h.throwNext;forgedRequest(true);drain(250);
     check("host still rejects another rocket before the accelerated reload interval",h.throwNext==beforeSpam);
+    // Event combat uses real remote trigger calls and production UDP requests.
+    // Only event boundaries are advanced by the fixture; subsequent chambers,
+    // cooldowns, host cadence checks and rocket snapshots are left intact.
+    advance(2);place({0,0,-22},{0,0,22});
+    const bool savedAutoReload=g_set.autoReload;g_set.autoReload=false;
+    auto eventBegin=[&](int kind) {
+        auto& e=h.riotEvents;e.enabled=true;e.waiting=false;e.epoch=h.pvpm.epoch;
+        e.serial++;e.kind=kind;e.clock=std::max(16.f,e.clock+4);
+        e.warningAt=e.clock-3;e.beginsAt=e.clock;e.endsAt=e.clock+18;e.nextAt=e.endsAt+6;e.rain.clear();
+        h.net.sendPvp(rocketRiotEventsEncode(e),true);drain(250);
+    };
+    auto eventEnd=[&]() {
+        h.riotEvents.clock=h.riotEvents.endsAt+.01f;
+        h.net.sendPvp(rocketRiotEventsEncode(h.riotEvents),true);drain(250);
+    };
+    auto radiusFor=[&](Game& game,int request,float radius) {
+        return std::any_of(game.grenadesList.begin(),game.grenadesList.end(),[&](const Grenade& rocket){
+            return rocket.alive&&rocket.rocket&&rocket.throwOwner==cid&&rocket.requestId==request&&
+                std::fabs(rocket.radius-radius)<.001f&&rocket.dmg==RIOT_ENEMY_DAMAGE&&rocket.selfDmg==RIOT_SELF_DAMAGE;
+        });
+    };
+    auto nativeClientReload=[&]() {
+        c.startReload();float elapsed=0;
+        while(c.weapons[RIOT_WEAPON].reloading&&elapsed<2){step(.01f);elapsed+=.01f;}
+        return elapsed;
+    };
+    eventBegin(RIOT_EVENT_DOUBLE_EXPLOSIONS);
+    check("double-explosion event is active on host and remote shooter",h.rocketRiotEventActive(RIOT_EVENT_DOUBLE_EXPLOSIONS)&&c.rocketRiotEventActive(RIOT_EVENT_DOUBLE_EXPLOSIONS));
+    fireAt(c,c.cameraPos()+Vec3(0,40,0));const int doubledRequest=c.throwRequest;advance(.05f);
+    check("actual remote RPG receives an authoritative eighteen-metre radius",radiusFor(h,doubledRequest,18));
+    check("eighteen-metre projectile snapshot mirrors unchanged damage to shooter",radiusFor(c,doubledRequest,18));
+    eventEnd();
+    check("event expiry restores normal radius while launched rockets retain their own radius",h.rocketRiotBlastRadius()==9&&c.rocketRiotBlastRadius()==9&&radiusFor(h,doubledRequest,18));
+    const float ordinaryReload=nativeClientReload();const int beforeNormal=h.throwNext;
+    c.tryFire();const int normalRequest=c.throwRequest;advance(.05f);
+    check("remote native reload and next projectile return to normal rules after doubled event",ordinaryReload>1&&ordinaryReload<1.3f&&h.throwNext==beforeNormal+1&&radiusFor(h,normalRequest,9)&&radiusFor(c,normalRequest,9));
+
+    eventBegin(RIOT_EVENT_INSTANT_RELOAD);advance(.25f);
+    check("instant reload chambers the real remote launcher without a reload request",c.rocketRiotEventActive(RIOT_EVENT_INSTANT_RELOAD)&&c.weapons[RIOT_WEAPON].mag==1&&!c.weapons[RIOT_WEAPON].reloading);
+    const int beforeInstant=h.throwNext;c.tryFire();const int instantFirst=c.throwRequest;
+    c.tryFire();const bool localDuplicateBlocked=c.throwRequest==instantFirst;
+    forgedRequest(true);drain(250);
+    check("instant event accepts one shot and rejects same-frame local and forged remote spam",localDuplicateBlocked&&h.throwNext==beforeInstant+1&&radiusFor(h,instantFirst,9));
+    advance(.25f);const int beforeInstantSecond=h.throwNext;c.tryFire();const int instantSecond=c.throwRequest;advance(.05f);
+    check("second actual remote instant shot passes host cadence after a quarter second",instantSecond>instantFirst&&h.throwNext==beforeInstantSecond+1&&radiusFor(h,instantSecond,9)&&radiusFor(c,instantSecond,9));
+    eventEnd();advance(.25f);
+    check("ending instant reload restores normal cadence on both peers",h.rocketRiotReloadTime()==RIOT_RELOAD_TIME&&c.rocketRiotReloadTime()==RIOT_RELOAD_TIME&&c.rocketRiotFireInterval()==RIOT_RELOAD_TIME);
+    const int beforeRestored=h.throwNext;c.tryFire();const int restoredRequest=c.throwRequest;advance(.05f);
+    const bool chamberEmpty=c.weapons[RIOT_WEAPON].mag==0;
+    const float restoredReload=nativeClientReload();
+    check("post-event shot uses normal radius and requires the full accelerated RPG reload",h.throwNext==beforeRestored+1&&radiusFor(h,restoredRequest,9)&&chamberEmpty&&restoredReload>1&&restoredReload<1.3f&&c.weapons[RIOT_WEAPON].mag==1);
+    h.riotEvents.enabled=false;c.riotEvents.enabled=false;g_set.autoReload=savedAutoReload;
     // Start a fresh cover fixture after earlier large blasts. Both peers reset
     // the same authored pieces before testing a new real impact and baseline.
     advance(7);h.riotCoverReset();c.riotCoverReset();place({-6.8f,0,-13},{12,0,20});
@@ -167,14 +222,14 @@ int runRocketRiotNetTests(Game&) {
     advance(2.25f);
     check("late join recovers already-destroyed cover through periodic host baseline",o.riotCover.items.size()==16&&o.riotCover.items[0].stage==2&&o.riotCover.items[0].seq==h.riotCover.items[0].seq&&
           (o.colliders[o.riotCover.items[0].collider].flags&CF_NO_PLAYER));
-    check("late join uses launcher only with ammo and same active zone",o.curWeapon==RIOT_WEAPON&&o.weapons[RIOT_WEAPON].reserve>=30&&o.pvpm.riotZone==h.pvpm.riotZone);
+    check("late join uses launcher only with ammo and the same kill leaderboard",o.curWeapon==RIOT_WEAPON&&o.weapons[RIOT_WEAPON].reserve>=30&&o.pvpm.find(hid)&&o.pvpm.find(hid)->kills==h.pvpm.find(hid)->kills);
     // A real lethal projectile checks automatic respawn and stale-life impulse
-    // rejection. Kill count changes; objective score must remain unchanged.
+    // rejection. Kill count and displayed kill score advance together.
     place({0,0,-10},{0,0,0},{12,0,20});
     auto* victim=h.pvpm.find(cid);victim->health=100;victim->armor=0;victim->protectUntil=0;h.pvpSyncVitals(cid);drain(160);
     const int victimLife=c.pvpAppliedLife,killsBefore=h.pvpm.find(hid)->kills,scoreBefore=h.pvpm.find(hid)->score;
     fireAt(h,{0,0,-2.3f});advance(.55f);
-    check("nearby actual RPG splash kills a full-health remote victim once without objective points",c.state==ST_DEAD&&h.pvpm.find(hid)->kills==killsBefore+1&&h.pvpm.find(hid)->score==scoreBefore);
+    check("nearby actual RPG splash credits exactly one kill and point",c.state==ST_DEAD&&h.pvpm.find(hid)->kills==killsBefore+1&&h.pvpm.find(hid)->score==scoreBefore+1);
     advance(1.10f);
     check("client remains dead before two-second respawn delay",c.state==ST_DEAD&&c.pvpAppliedLife==victimLife);
     // Advance the authority until its real respawn, holding the client's Game
@@ -197,13 +252,13 @@ int runRocketRiotNetTests(Game&) {
     place({0,0,18},{0,0,0},{18,0,22});
     advance(.35f);const int disconnectedScore=h.pvpm.find(cid)->score;
     c.net.leave();clientLeft=true;drain(1000);advance(1.25f);
-    check("disconnect removes control-zone occupant without a ghost score",!h.pvpm.find(cid)&&!h.net.findById(cid)&&h.pvpm.riotOccupant!=cid&&o.pvpm.riotOccupant!=cid);
+    check("disconnect removes the player without leaving a scoring ghost",!h.pvpm.find(cid)&&!h.net.findById(cid)&&h.pvpm.riotOccupant!=cid&&o.pvpm.riotOccupant!=cid);
     (void)disconnectedScore;
-    h.pvpm.find(hid)->score=31;h.pvpm.find(oid)->score=44;h.pvpm.timeLeft=.7f;advance(1);drain(300);
-    check("timer chooses highest objective score and synchronizes winner",h.pvpm.over&&o.pvpm.over&&h.pvpm.winnerPlayer==oid&&o.pvpm.winnerPlayer==oid);
+    h.pvpm.find(hid)->kills=h.pvpm.find(hid)->score=31;h.pvpm.find(oid)->kills=h.pvpm.find(oid)->score=44;h.pvpm.timeLeft=.7f;advance(1);drain(300);
+    check("timer chooses most kills and synchronizes the winner",h.pvpm.over&&o.pvpm.over&&h.pvpm.winnerPlayer==oid&&o.pvpm.winnerPlayer==oid);
     const int oldEpoch=h.pvpm.epoch;h.pvpStart(PVP_ROCKET_RIOT);drain(700);
     bool resetScores=true;for(const auto& p:h.pvpm.pl)if(p.present)resetScores&=p.score==0&&p.kills==0;
-    check("rematch resets scores and zone on a fresh replicated epoch",h.pvpm.epoch>oldEpoch&&o.pvpm.epoch==h.pvpm.epoch&&resetScores&&h.pvpm.riotZone==0&&o.pvpm.riotZone==0);
+    check("rematch resets kills and legacy zone state on a fresh replicated epoch",h.pvpm.epoch>oldEpoch&&o.pvpm.epoch==h.pvpm.epoch&&resetScores&&h.pvpm.riotZone==0&&o.pvpm.riotZone==0);
     bool rebuilt=h.riotCover.items.size()==16&&o.riotCover.items.size()==16;
     for(Game* g:{&h,&o})for(const auto& p:g->riotCover.items)rebuilt&=p.stage==0&&p.seq==0&&g->colliders[p.collider].flags==0;
     check("rematch restores all cover and collision consistently on host and observer",rebuilt);

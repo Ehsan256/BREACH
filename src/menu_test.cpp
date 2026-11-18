@@ -104,7 +104,7 @@ int Game::runMenuTests() {
     for(const auto& row:rows()){if(row.id==RID_MAP)fixedRiotMap=!row.enabled;if(row.id==RID_WEAPON)fixedRiotGun=!row.enabled&&row.value.find("RPG-7")!=std::string::npos;}
     const int riotMap=t.mapIndex;t.menuAdjust(RID_MAP,1);t.menuAdjust(RID_WEAPON,1);
     check("Rocket Riot protects map and loadout from stale selector input",fixedRiotMap&&fixedRiotGun&&t.mapIndex==riotMap);
-    check("Rocket Riot help explains the objective instead of kill scoring",t.menuHelp(RID_ROCKET_RIOT).find("75")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("sudden death")!=std::string::npos);
+    check("Rocket Riot help explains kill scoring and timed arena events",t.menuHelp(RID_ROCKET_RIOT).find("Most kills")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("arena events")!=std::string::npos&&t.menuHelp(RID_ROCKET_RIOT).find("sudden death")!=std::string::npos);
     t.mu.page=PG_MULTI;t.netMode=0;t.menuAdjust(RID_LANMODE,1);
     const bool riotBound=isolatedHost(true);if(riotBound)t.menuSetRole(1);
     check("Rocket Riot keeps LAN competitive without a team selector",riotBound&&t.net.isHost()&&!t.net.coop()&&t.netMode==1&&!select(RID_TEAM)&&t.net.netMap()==riotMap);t.net.leave();

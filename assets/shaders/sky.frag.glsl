@@ -9,6 +9,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform float uBlackout;
 uniform int uThermal;
 uniform int uClassic;
 uniform sampler2D uClassicSky;
@@ -102,6 +103,13 @@ vec3 nightSky(vec3 ray){
     return mix(horN, col, smoothstep(-0.02, 0.025, ray.y));
 }
 
+vec3 blackoutSky(vec3 daylight,vec3 ray){
+    // A nearly black, cool horizon gives roofs a subtle outline. No artificial
+    // sun, moon or weather flash survives the blackout transition.
+    vec3 dark=mix(vec3(.002,.0035,.006),vec3(.0005,.001,.0025),smoothstep(0.0,.75,max(ray.y,0.0)));
+    return mix(daylight,dark,clamp(uBlackout,0.0,1.0));
+}
+
 void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
     // A probe includes a restrained ground hemisphere and sky radiance, while
@@ -129,7 +137,7 @@ void main(){
         frag=vec4(uTonemap==1?col:pow(col,vec3(2.2)),1.0);return;
     }
     if(uNight > 0.5){
-        vec3 nc = nightSky(ray);
+        vec3 nc = blackoutSky(nightSky(ray),ray);
         if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
         frag = vec4(max(nc, 0.0), 1.0);
         return;
@@ -170,6 +178,7 @@ void main(){
 
     // below the horizon and the last sliver above it blend to the fog colour (== hor)
     col = mix(hor, col, smoothstep(-0.02, 0.025, ray.y));
+    col = blackoutSky(col,ray);
 
     if(uTonemap == 1) col = pow(acesTM(col * 1.15), vec3(0.4545));
     frag = vec4(max(col, 0.0), 1.0);
