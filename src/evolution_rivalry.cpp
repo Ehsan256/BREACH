@@ -29,7 +29,7 @@ void evoRivalryTrack(EvoRivalryState& s,const PvpMatch& m){
         a.peakGap=std::max(a.peakGap,gap);a.comeback=std::max(a.comeback,a.peakGap-gap);
         if(a.stage!=p.evolutionStage){a.stage=p.evolutionStage;a.stageDeaths=0;}
         if(a.life!=p.life){a.life=p.life;a.finalAt=-1;}
-        if(p.alive&&p.evolutionStage==PVP_EVOLUTION_STAGES-1&&a.finalAt<0)a.finalAt=m.t;
+        if(p.alive&&p.evolutionStage==m.evolutionStageCount()-1&&a.finalAt<0)a.finalAt=m.t;
         if(!p.alive&&a.finalAt>=0){const float duration=std::max(.001f,m.t-a.finalAt);
             if(a.shortestFinal<0||duration<a.shortestFinal)a.shortestFinal=duration;a.finalAt=-1;}
     }
@@ -63,7 +63,7 @@ bool evoRivalryDecode(EvoRivalryState& s,const std::string& line,EvoRivalryEvent
     std::istringstream in(line.substr(4));char kind;int epoch,seq;std::string extra;
     if(!(in>>kind>>epoch>>seq)||epoch<=0||epoch!=s.epoch||seq<0||seq>10000000)return false;
     if(kind=='A'){
-        EvoAward a;a.seq=seq;if(!(in>>a.id>>a.peakGap>>a.comeback>>a.struggle>>a.shortestFinal)||in>>extra||!idOk(a.id)||a.peakGap<0||a.peakGap>=PVP_EVOLUTION_STAGES||a.comeback<0||a.comeback>a.peakGap||a.struggle<0||a.struggle>100000||!std::isfinite(a.shortestFinal)||a.shortestFinal< -1||a.shortestFinal>86400)return false;
+        EvoAward a;a.seq=seq;if(!(in>>a.id>>a.peakGap>>a.comeback>>a.struggle>>a.shortestFinal)||in>>extra||!idOk(a.id)||a.peakGap<0||a.peakGap>=PVP_EVOLUTION_MAX_STAGES||a.comeback<0||a.comeback>a.peakGap||a.struggle<0||a.struggle>100000||!std::isfinite(a.shortestFinal)||a.shortestFinal< -1||a.shortestFinal>86400)return false;
         if(!s.awards.count(a.id)&&s.awards.size()>=PVP_MAX_PLAYERS)return false;
         auto& old=s.awards[a.id];if(seq<old.seq)return false;
         old.id=a.id;old.seq=seq;old.peakGap=std::max(old.peakGap,a.peakGap);old.comeback=std::max(old.comeback,a.comeback);old.struggle=std::max(old.struggle,a.struggle);

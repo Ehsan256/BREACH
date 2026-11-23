@@ -1,0 +1,54 @@
+{
+  "folder": "mud",
+  "provider": "Poly Haven",
+  "asset": "brown_mud",
+  "url": "https://polyhaven.com/a/brown_mud",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    1.3,
+    1.3
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_diff_1k.jpg",
+      "md5": "b141af27b413db140818d0a4998c394c",
+      "sha256": "df3f135c899f10a3b018738343b222cbc67d13e7c76c5d8da834a3d34c984417"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_nor_gl_1k.jpg",
+      "md5": "62df05266fa5a0adc7733a7184a15dea",
+      "sha256": "ac517ca39eb507ae0f27e2b3db431c60888f9b5c3c52bec49d2c0775da0920cb"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_mud/brown_mud_arm_1k.png",
+      "md5": "1d2faabb608b7cee8a20248770e4eb0b",
+      "sha256": "9568de20b0500b063c49b9c6d95c21c3fe46d248c2ad3e4ed3933f9684803216"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud/brown_mud_disp_1k.jpg",
+      "md5": "565d7f2b6681616c2703ad50a4a0ed6b",
+      "sha256": "3f39beb6caf6e5547902d01703e57f1da207bb2f3f7b423efc0cae755fcf5b4d"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "0c1eb729924ecf0f5bf0128d7952f41f90fb610631e393f6eaaef6917fad70c9",
+    "color.dds": "71f8163e52ea866b70a9059feefc3acab48d4faa25c31bc7b728e59b33e8046f",
+    "color.jpg": "97554c3034317db1188d6bac8be3c28a111e6f65db006c6b01a588fb4bc9a936",
+    "height.jpg": "ba3d839f16ff56cb8844065371d1ebe6f778901f50a7a80ec5152b2d2191ab34",
+    "normal.dds": "0af2f8f07e48aac5cc576b546903fcac5eebf41c419a388128d1161c1475e82c",
+    "normal.jpg": "14f2202512ed263a702719acff722a5a9743a28f087223c14fe1b9b36e7424be",
+    "orm.dds": "4c3c20ea9f7693069b269c49ebb79abd9c6c424aa56f9e8b1f4c902045d99f76",
+    "orm.png": "b2f58004ae5a94caeeb46701a4691eb5e0d58025817bdc176dd781cc8ab0878c",
+    "rough.jpg": "afd1763527cec7c1274d61509a55fd53f4d6e092435745e494d600296182325e"
+  }
+}

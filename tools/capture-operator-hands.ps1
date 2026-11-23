@@ -2,12 +2,20 @@ param([Parameter(Mandatory=$true)][string]$Build,[string[]]$Only=@(),
       [double[]]$ReloadSteps=@(),[int[]]$SweepWeapons=@(8),
       [ValidateRange(0,4)][int]$SweepSkin=2,
       [ValidateSet('empty','tactical','both')][string]$Sweep='both',
-      [switch]$Motion)
+      [switch]$Motion,[switch]$ArmReview,
+      [ValidateRange(1,6)][int]$MotionStride=2,
+      [ValidateRange(15,240)][int]$CaptureFps=60,
+      [ValidatePattern('^[A-Za-z0-9_-]*$')][string]$Label='')
 $ErrorActionPreference='Stop'
 $buildRoot=(Resolve-Path -LiteralPath $Build).Path
 $executable=Join-Path $buildRoot 'Breach.exe'
 $engine=Join-Path $buildRoot 'mw4_engine.dll'
 if(!(Test-Path -LiteralPath $executable) -or !(Test-Path -LiteralPath $engine)){throw 'Build is incomplete.'}
+if(!$Label){$Label=(Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss-fff')}
+$relativeOutput="operator-hands-captures/$Label"
+$outputRoot=Join-Path $buildRoot $relativeOutput
+if(Test-Path -LiteralPath $outputRoot){throw "Capture output already exists; choose a new Label to preserve prior evidence: $outputRoot"}
+New-Item -ItemType Directory -Path $outputRoot | Out-Null
 # Every process belongs to a private desktop that is never activated. The helper
 # has no desktop-switching, foreground-window or input-injection functionality.
 if(-not ('BreachWeaponCapture' -as [type])) {
@@ -113,6 +121,11 @@ for($skin=0;$skin -lt 5;$skin++){
     $name=$skins[$skin]
     $cases["$name-idle"]=@{Weapon=8;Skin=$skin;Scene='idle';VM='nofire'}
     $cases["$name-reload"]=@{Weapon=8;Skin=$skin;Scene='reload';VM='nofire';Reload=.52}
+    $cases["$name-reload-early"]=@{Weapon=8;Skin=$skin;Scene='reload-early';VM='nofire';Reload=.28}
+    $cases["$name-reload-seat"]=@{Weapon=8;Skin=$skin;Scene='reload-seat';VM='nofire';Reload=.69}
+    $cases["$name-reload-action"]=@{Weapon=8;Skin=$skin;Scene='reload-action';VM='nofire';Reload=.88}
+    $cases["$name-ads"]=@{Weapon=8;Skin=$skin;Scene='ads';VM='nofire'}
+    $cases["$name-run"]=@{Weapon=8;Skin=$skin;Scene='run';VM='nofire,sprint'}
     $cases["$name-inspect"]=@{Weapon=8;Skin=$skin;Scene='inspect';VM='nofire,inspect:0.32'}
     $cases["$name-knife"]=@{Weapon=0;Skin=$skin;Scene='knife';VM='nofire,knife:0.55'}
     $cases["$name-throw"]=@{Weapon=0;Skin=$skin;Scene='throw';VM='nofire,throw:0.38'}
@@ -141,28 +154,32 @@ if($ReloadSteps.Count -or $Motion) {
     }
 }
 $requested=@($Only | ForEach-Object {$_ -split ','} | Where-Object {$_})
+if($ArmReview -and !$requested.Count -and !$Motion -and !$ReloadSteps.Count){
+    $requested=@($cases.Keys | Where-Object {$_ -match '^(ghost|price|soap|farah|default)-(idle|ads|run|reload|reload-early|reload-seat|reload-action)$'})
+}
 if(!$requested.Count){$requested=@($cases.Keys)}
 foreach($name in $requested){if(!$cases.Contains($name)){throw "Unknown capture: $name"}}
 $desktopName='BreachOperatorHands_'+[guid]::NewGuid().ToString('N')
 $desktop=[BreachWeaponCapture]::Open($desktopName)
 $binaryHash=(Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
-$results=@();$manifest=Join-Path $buildRoot 'operator-hands-captures.json'
-if(Test-Path -LiteralPath $manifest){$results=@(Get-Content -LiteralPath $manifest -Raw|ConvertFrom-Json)}
+$results=@();$manifest=Join-Path $outputRoot 'operator-hands-captures.json'
 try {
  foreach($name in $requested) {
-  $case=$cases[$name];$shot="operator-hands-$name.bmp";$log=Join-Path $buildRoot 'mw4.log'
+  $case=$cases[$name];$shot="$relativeOutput/operator-hands-$name.bmp";$log=Join-Path $buildRoot 'mw4.log'
   if(Test-Path -LiteralPath $log){Clear-Content -LiteralPath $log}
-  $settings="MW4_RES=1280x720;MW4_VMDBG=$($case.VM)"
+  $shotDt=(1.0/$CaptureFps).ToString('0.000000000',[Globalization.CultureInfo]::InvariantCulture)
+  $settings="MW4_RES=1280x720;MW4_VMDBG=$($case.VM);MW4_SHOTDT=$shotDt;MW4_OPERATOR_HANDS_STRIDE=$MotionStride"
   if($case.PvpProbe){$settings+=";MW4_PVP_PROBE=$($case.PvpProbe)"}
   else {$settings+=";MW4_OPERATOR_HANDS_PROBE=$($case.Scene);MW4_OPERATOR_HANDS_WEAPON=$($case.Weapon);MW4_OPERATOR_HANDS_SKIN=$($case.Skin)"}
   if($case.ContainsKey('Reload')){$settings+=";MW4_RELOADT="+$case.Reload.ToString('0.000',[Globalization.CultureInfo]::InvariantCulture)}
-  $arguments="--demo --static --mode 1 --pvp-mode 12 --map 0 --noai --weapon $($case.Weapon) --quality 1 --scale 1 --frames 90 --shot $shot --mute"
-  if($case.ContainsKey('Frames')){$arguments=$arguments.Replace('--frames 90',('--frames '+$case.Frames))}
+  $frameLimit=90;if($case.ContainsKey('Frames')){$frameLimit=$case.Frames}
+  $frameLimit=[math]::Ceiling($frameLimit*$CaptureFps/60)
+  $arguments="--demo --static --mode 1 --pvp-mode 12 --map 0 --noai --weapon $($case.Weapon) --quality 1 --scale 1 --frames $frameLimit --shot $shot --mute"
   # The AA fixture needs registered PvP rules; Foundry Crossing is map 11.
   if($case.PvpProbe){$arguments="--demo --static --mode 2 --map 11 --noai --weapon 0 --quality 1 --scale 1 --frames 240 --shot $shot --mute"}
   $started=Get-Date;Write-Output "Capturing $name on a private inactive desktop"
   $exitCode=[BreachWeaponCapture]::Run($desktopName,$executable,$arguments,$buildRoot,$settings)
-  $resultLog=Join-Path $buildRoot "operator-hands-$name.log"
+  $resultLog=Join-Path $outputRoot "operator-hands-$name.log"
   if(Test-Path -LiteralPath $log){Copy-Item -LiteralPath $log -Destination $resultLog -Force}
   $shotPath=Join-Path $buildRoot $shot
   if($exitCode -ne 0){throw "Capture $name failed with exit $exitCode"}
@@ -174,12 +191,13 @@ try {
   if(!(Select-String -LiteralPath $resultLog -SimpleMatch "Screenshot saved: $shot")){throw "Screenshot was not saved for $name"}
   $motionFrames=@()
   if($Motion) {
-    $motionFrames=@(Get-ChildItem -LiteralPath $buildRoot -Filter ("operator-hands-$name-f*.bmp") | Where-Object {$_.LastWriteTime -ge $started} | Sort-Object Name | ForEach-Object {$_.FullName})
+    $motionFrames=@(Get-ChildItem -LiteralPath $outputRoot -Filter ("operator-hands-$name-f*.bmp") | Where-Object {$_.LastWriteTime -ge $started} | Sort-Object Name | ForEach-Object {$_.FullName})
     $frameRecords=@(Select-String -LiteralPath $resultLog -Pattern '^\[operatorhandsmotion\] frame=')
-    if($motionFrames.Count -le 20 -or $motionFrames.Count -ne $frameRecords.Count){throw "Incomplete motion frames for $name"}
+    $minimumFrames=[math]::Max(4,[math]::Ceiling(1.05*$CaptureFps/$MotionStride))
+    if($motionFrames.Count -lt $minimumFrames -or $motionFrames.Count -ne $frameRecords.Count){throw "Incomplete motion frames for $name"}
   }
   if((Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash -ne $binaryHash){throw 'Engine changed during captures'}
-  $results=@($results|Where-Object {$_.Name -ne $name})+@{Name=$name;Weapon=$case.Weapon;Scene=$case.Scene;ExitCode=$exitCode;Screenshot=$shotPath;MotionFrames=$motionFrames;Log=$resultLog;Arguments=$arguments;Environment=$settings;EngineSHA256=$binaryHash;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
+  $results+=@{Name=$name;Weapon=$case.Weapon;Skin=$case.Skin;Scene=$case.Scene;ExitCode=$exitCode;Screenshot=$shotPath;MotionFrames=$motionFrames;Log=$resultLog;Arguments=$arguments;Environment=$settings;EngineSHA256=$binaryHash;SimulationFPS=$CaptureFps;MotionStride=$MotionStride;Seconds=[math]::Round(((Get-Date)-$started).TotalSeconds,2)}
   $results|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifest -Encoding UTF8
   Write-Output "Saved $shotPath"
  }

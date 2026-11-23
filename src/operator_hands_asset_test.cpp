@@ -85,18 +85,19 @@ int runOperatorHandsAssetTests() {
                 cuff&=cuffSamples>10;palmUnchanged&=palmSamples>500;
                 MeshBuilder sleeve;buildPosedViewSleeve(sleeve,side,hand);bool intoBody=false;
                 for(const auto& v:sleeve.vertices){arms&=std::isfinite(v.pos.x)&&std::isfinite(v.pos.y)&&std::isfinite(v.pos.z);intoBody|=v.pos.z>0;}arms&=intoBody;
-                const size_t ringWidth=sleeve.vertices.size()/49;sleeveUv&=ringWidth>=4&&sleeve.vertices.size()%49==0;
+                const size_t rows=viewArmSleeveRingCount(),ringWidth=sleeve.vertices.size()/rows;sleeveUv&=ringWidth>=4&&sleeve.vertices.size()%rows==0;
                 if(ringWidth>=4)for(size_t ring=0;ring+ringWidth<=sleeve.vertices.size();ring+=ringWidth){sleeveUv&=sleeve.vertices[ring+ringWidth-1].uv.x-sleeve.vertices[ring].uv.x>.48f;for(size_t j=1;j<ringWidth;++j)sleeveUv&=sleeve.vertices[ring+j].uv.x-sleeve.vertices[ring+j-1].uv.x>.0001f;}
                 if(ringWidth>=4) {
-                    const float bend=std::acos(clampf(dot(fore,upper),-1,1)),trim=clampf(.055f*std::tan(bend*.5f),.012f,.12f);
                     Vec3 hinge=cross(fore,upper);hinge=length2(hinge)>.000001f?normalize(hinge):hz;
-                    std::vector<Vec3> centers(49);int straightSamples=0,elbowSamples=0;
+                    std::vector<Vec3> centers(rows);int straightSamples=0,elbowSamples=0;
                     const Vec3 cuffFrameX=hand.transformDir(rotate({1,0,0})),cuffFrameZ=hand.transformDir(rotate({0,0,1}));
-                    for(size_t row=0;row<49;++row) {
+                    for(size_t row=0;row<rows;++row) {
                         const size_t first=row*ringWidth;Vec3& center=centers[row];
                         for(size_t j=0;j+1<ringWidth;++j)center+=sleeve.vertices[first+j].pos;center=center/float(ringWidth-1);
                         const float t=(sleeve.vertices[first].uv.y*1024-520.5f)/495*.64f;
-                        if(t<rig.forearm-trim-.0001f||t>rig.forearm+trim+.0001f) {
+                        // Evaluate rigid shafts beyond the elbow's local cloth
+                        // folds rather than duplicating its skinning formula.
+                        if(std::fabs(t-rig.forearm)>.13f) {
                             const Vec3 expected=t<rig.forearm?rig.wrist-fore*t:rig.elbow-upper*(t-rig.forearm);
                             straight&=length(center-expected)<.0015f;++straightSamples;
                         }

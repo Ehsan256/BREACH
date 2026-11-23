@@ -103,6 +103,13 @@ int runUpgradeTests(Game& g) {
         bool rep = upgDecodeReply(upgEncodeReply(true, 2, 0, 1234).c_str(), ok, w, k, pts) && ok && w == 2 && pts == 1234;
         report("wire lines round-trip; short / out-of-range / garbage tables are rejected", rt && !bad && buy && rep, "");
     }
+    {
+        UpgLevels source,decoded;int player=-1;
+        source.lvl[31]=1;source.lvl[32]=2;source.lvl[63]=3;source.lvl[64]=4;source.lvl[76]=5;
+        const auto wire=upgEncodeLevels(7,source);
+        report("expanded upgrade table preserves slots 31, 32, 63, 64 and 76 within one datagram",
+               wire.size()<1024&&upgDecodeLevels(wire.c_str(),player,decoded)&&player==7&&decoded.lvl[31]==1&&decoded.lvl[32]==2&&decoded.lvl[63]==3&&decoded.lvl[64]==4&&decoded.lvl[76]==5,"");
+    }
     // ---- host validation (pure)
     {
         std::map<int, UpgLevels> table; int points = upgCost(0, 1) * 2 + upgCost(1, 1); bool ch, ga, gr;

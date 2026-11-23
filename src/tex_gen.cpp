@@ -655,7 +655,7 @@ static bool loadPbrMaps(int kind, int size, MatMaps& out) {
 MatMaps genMaterialMaps(int kind, int size) {
     {
         MatMaps pbr;
-        if (loadPbrMaps(kind, size, pbr)) return pbr;
+        if (!graphicsVeryLow() && loadPbrMaps(kind, size, pbr)) return pbr;
     }
     if (size > 512) size = 512;   // procedural fallback is O(n^2) noise: keep it at the old size
     Surf s(size);

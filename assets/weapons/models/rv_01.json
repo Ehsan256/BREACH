@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "units": "metres",
+  "spec_number": 43,
+  "weapon_id": 69,
+  "code": "RV-01",
+  "anchors": {
+    "primary_grip": [
+      -0.0,
+      0,
+      0.0
+    ],
+    "support_grip": [
+      0.020000004000000016,
+      0.0170000009,
+      -0.019999996000000006
+    ],
+    "Socket_Optic": [
+      0.050000005000000014,
+      0,
+      0.1939999979
+    ],
+    "Socket_Muzzle": [
+      0.37000001299999996,
+      0,
+      0.17499999659999999
+    ],
+    "Socket_Underbarrel": [
+      0.020000004000000016,
+      0,
+      0.0749999989
+    ],
+    "Socket_Side": [
+      0.024999998999999995,
+      0.0309999995,
+      0.1249999987
+    ],
+    "Socket_Stock": [
+      -0.044999994,
+      0,
+      0.109999999
+    ],
+    "Socket_Magazine": [
+      0.10499999700000001,
+      0,
+      0.1379999999
+    ],
+    "optic_axis": [
+      0.050000005000000014,
+      0,
+      0.23799999
+    ],
+    "optic_eye": [
+      0.018000000000000016,
+      0,
+      0.23799999
+    ],
+    "action": [
+      -0.042999997400000003,
+      0,
+      0.1859999966
+    ],
+    "eject": [
+      0.10499999700000001,
+      0.0549999997,
+      0.13499999940000001
+    ]
+  },
+  "parts": [
+    {
+      "name": "Body_Main",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Top_Rail",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Barrel_Outer",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Muzzle_Device",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Sights",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Magazine",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        0.10499999700000001,
+        0,
+        0.1379999999
+      ]
+    },
+    {
+      "name": "Cylinder_Crane",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        0.10499999700000001,
+        0,
+        0.1379999999
+      ]
+    },
+    {
+      "name": "Grip",
+      "material": "M_Wood",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Trigger_Group",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    },
+    {
+      "name": "Action",
+      "material": "M_Metal_Blued",
+      "pivot": [
+        -0.119999997,
+        0,
+        0.109999999
+      ]
+    }
+  ],
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "authoring_origin": "primary grip centre",
+  "authoring_to_engine": {
+    "rotation_rows": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ]
+    ],
+    "translation": [
+      0,
+      -0.109999999,
+      -0.119999997
+    ]
+  },
+  "native_metadata_sha256": "8d295a20deb76e7804c46b01bd9aa6626877b1e4722422aa7da06614506387f7",
+  "lods": [
+    {
+      "file": "rv_01_lod0.obj",
+      "vertices": 6237,
+      "triangles": 7448,
+      "sha256": "14f6b3c8c49a8baf36e5aca5fb07b71b87f11fa8adc478877ee25bcfa624cd62",
+      "native_sha256": "8c46018891da0212d0739a540a20eafa9916658844a8c103fda620525cb91b0b"
+    },
+    {
+      "file": "rv_01_lod1.obj",
+      "vertices": 2023,
+      "triangles": 2460,
+      "sha256": "4b4005ff909040891c47a867fe8434d5210a7e54bce4c06f65cd9eeee4897f98",
+      "native_sha256": "f6cc496e32773a2f8f150c32afbf97198007bb7e419e8f22f383883860b95c78"
+    },
+    {
+      "file": "rv_01_lod2.obj",
+      "vertices": 1211,
+      "triangles": 1244,
+      "sha256": "5f49b75f0be5d3793ebd57fc9506be2ccb74b6a87114925187be4119f05af5bf",
+      "native_sha256": "d4bbe39ab17a5fe3f63894bb801a6837e40784fbcfe2f1a1010737e299ec8af0"
+    }
+  ]
+}

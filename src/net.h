@@ -14,7 +14,7 @@
 
 // Wire protocol version. Bumped whenever a packet layout changes; the host refuses clients that do not send the same one (HELLO) and
 // a client refuses a host whose WELCOME carries no / a different one.
-    static const int NET_PROTO = 43;     // Rocket Riot objectives, blast impulses and destructible cover.
+    static const int NET_PROTO = 47;     // Full-arsenal Evolution rotations plus shared Rocket Riot event/projectile rules.
 
 // Limits (J12): 8 players max (host + 7 clients, see Net::handle HELLO), after 12 s silence a client body is reserved for 15 s, the host is
 // "lost" after 8 s. Every datagram is <= 1023 bytes (receive buffer). The reliable queue holds NET_REL_MAX unacked messages per peer.
@@ -39,6 +39,8 @@ bool netDecodeG(const char* line, int& dropId);
 std::string netEncodeE(const std::vector<NetProj>& v);
 bool netDecodeE(const char* line, std::vector<NetProj>& out);
 bool netHelloVersionOk(const char* helloLine);                         // "HELLO <name> <proto>" carries exactly NET_PROTO
+std::string netRosterTag();
+bool netRosterCompatible(const char* line); // Protocol 40 content count also separates intermediate production batches.
 const char* netMapError(int map);                                     // null when this map can load on the local PC
 
 // ---- J4: reliable channel (pure, no sockets). Wire: "R <seq> <base> <payload>" and the ack "K <cum> <mask>".

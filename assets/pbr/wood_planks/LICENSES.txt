@@ -1,0 +1,5 @@
+Planks023A / ambientCG
+https://ambientcg.com/a/Planks023A
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Original shipped source: assets/pbr/wood; original provenance: assets/pbr/LICENSES.txt.
+Converted with tools/prepare-legacy-pbr.py; see sources.json for input/output hashes.

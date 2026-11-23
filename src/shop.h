@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include "weapon_bits.h"
 
 enum ShopKind { SH_WALL = 0, SH_BOX = 1, SH_PAP = 2, SH_COUNT };
 
@@ -32,11 +33,11 @@ static const float SHOP_RANGE = 2.1f;       // flat metres from the stand point
 int shopWallPrice(int weapon);                         // full price of a weapon at a wall plaque (0 = not sold on walls)
 int shopWallAmmoPrice(int weapon);                     // refill price when the weapon is already owned (half)
 bool shopBoxEligible(int weapon);                      // can the mystery box roll it
-int shopBoxRoll(uint32_t& rng, int heldWeapon, uint32_t ownedMask);   // random eligible weapon, never the held one
+int shopBoxRoll(uint32_t& rng, int heldWeapon, WeaponBits ownedMask);   // random eligible weapon, never the held one
 
 struct ShopResult { bool ok = false; int cost = 0; int weapon = -1; int newLevel = -1; bool ammoOnly = false; const char* why = ""; };
 // Pure purchase: `points` is the shared pool, `lv` the buyer's upgrade levels, `owned` the weapons the buyer owns (bit per weapon).
-ShopResult shopPurchase(const ShopObj& o, int heldWeapon, int* lvl /*UPG_SLOTS entries*/, int& points, uint32_t& owned, uint32_t& rng, bool inRange);
+ShopResult shopPurchase(const ShopObj& o, int heldWeapon, int* lvl /*UPG_SLOTS entries*/, int& points, WeaponBits& owned, uint32_t& rng, bool inRange);
 
 std::string shopEncodeBuy(int obj, int held);
 bool shopDecodeBuy(const char* line, int& obj, int& held);

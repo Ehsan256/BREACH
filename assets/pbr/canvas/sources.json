@@ -1,0 +1,47 @@
+{
+  "folder": "canvas",
+  "provider": "ambientCG",
+  "asset": "Fabric066",
+  "url": "https://ambientcg.com/a/Fabric066",
+  "license": "CC0-1.0",
+  "license_url": "https://docs.ambientcg.com/license/",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "ambientCG": "Original scanned textures"
+  },
+  "physical_size_m": null,
+  "scale_note": "Physical scan dimensions unavailable in the existing import; explicit authored 2m repeat, not a claimed source dimension.",
+  "source_files": {
+    "ao.jpg": {
+      "path": "assets/pbr/sand/ao.jpg",
+      "sha256": "f0aab2304baae670004a829669632e6de62ad133efbe9bb6b2cf4c9bdc77f19a"
+    },
+    "color.jpg": {
+      "path": "assets/pbr/sand/color.jpg",
+      "sha256": "f4744e6350b2cb8d358154a8af251b244f75b4dc4853f46c77c506e79033e97d"
+    },
+    "normal.jpg": {
+      "path": "assets/pbr/sand/normal.jpg",
+      "sha256": "3e3935d74ef0346c263d1be694bde50e8536ffb2ed879b2bcc94adc65ae41863"
+    },
+    "rough.jpg": {
+      "path": "assets/pbr/sand/rough.jpg",
+      "sha256": "b7d5c8cbc13fc6551be997eaa7a4ad945238676481ee4768ef5f158be0c318f2"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "Existing CC0 scan; unexposed sRGB albedo, +Y normal, ORM with metallic=0; full BC1/BC5 mip chains; no legacy luminance gain/desaturation.",
+  "runtime_sha256": {
+    "ao.jpg": "edae07bbbde4878808f709a31e8915155f8d501c895c2bbf576a2f603c6a74c6",
+    "color.dds": "5e50f6de3107bd745d4c7fdd955300ea1bd472445ad72fe9f2b0ab4948131543",
+    "color.jpg": "30f2df63d4bfbeb53850bb9b8f43b6e85e797dbfc108ee627c2736198eebe5af",
+    "normal.dds": "0793348e77a155a820f41fd791474fa6698824fd00c29c99f8a82ba7584921e1",
+    "normal.jpg": "81e677970c02c6827212324371019d5f44050c2e6ec8307f191e282bfffda96e",
+    "orm.dds": "a12f7afecb7278818e5dc3c421fb25f2394315b76151c1947b15eea2eb6cf589",
+    "orm.png": "3e3adc36837bdde762c6099367a8769600d967159902f1cb47f7e9035387b260",
+    "rough.jpg": "30c5cbcb387badc14ea41f4cec2d608616aa179e023e3b0d087840a02751bf70"
+  }
+}

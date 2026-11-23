@@ -1,6 +1,7 @@
 #pragma once
 #include "armory.h"
 #include "render.h"
+#include <map>
 
 class Game;
 struct WeaponState;
@@ -22,9 +23,12 @@ struct ArmoryBounds {
 struct ArmoryGeometry {
     // Exact base geometry partitioned at the stock/barrel joints, plus removable baked optic.
     Mesh body[3], stock[3], barrel[3], optic[3];
-    Mesh actionBody, actionBarrel;
+    Mesh actionBody, actionBarrel, actionOptic;
+    Mesh magazineFull,actionFull,loader,crane,indicators;
+    Mesh glass,magazineGlass;
     ArmoryBounds bounds, magazine;
     bool built = false;
+    bool glassBuilt = false;
 };
 struct ArmoryPreview {
     Shader shader; // Same VM material shader, separate uniforms from live first-person rendering.
@@ -35,6 +39,7 @@ struct ArmoryPreview {
     bool valid = false;
     unsigned renders = 0;
     ArmoryGeometry geometry[armory::WEAPON_CAP];
+    std::map<std::pair<int,int>,ArmoryGeometry> arsenalLods;
     Mesh barrelSleeve, compensator, cheekRest, charms[8];
     bool accessoriesBuilt = false;
     void destroy(); // Call before destroying the owning Game's GL context.
@@ -43,4 +48,9 @@ struct ArmoryPreview {
 // Explicit configuration and pose: no player camera, progression or live ammunition mutation.
 GLuint armoryPreviewTexture(Game&, const armory::WeaponConfig&, float yaw, float pitch, float zoom, int width, int height);
 void drawArmoryWeaponPart(Game&, Shader&, const Mat4& model, const armory::WeaponConfig&, int slot, bool scene = false);
+void drawArmoryWeaponShadow(Game&,Shader&,const Mat4&,const armory::WeaponConfig&,int slot);
+void prepareArsenalWorldLods(Game&);
+void drawArmoryWeaponGlass(Game&,Shader&,const Mat4&,const armory::WeaponConfig&,bool magazine=false);
+void beginArmoryGlassFrame(Game&);
+void drawArmoryGlassFrame(Game&);
 int runArmoryPreviewTests(Game&);

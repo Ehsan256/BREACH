@@ -1,0 +1,42 @@
+{
+  "bounds": [
+    [
+      -0.34828710556030273,
+      0.0,
+      -0.4217149615287781
+    ],
+    [
+      0.3482872247695923,
+      0.5394943356513977,
+      0.4217149615287781
+    ]
+  ],
+  "source_origin_m": [
+    1.5980772972106934,
+    -0.0020769955590367317,
+    -0.11526763439178467
+  ],
+  "lod_triangles": [
+    13151,
+    8242,
+    3916
+  ],
+  "lod_distances_m": [
+    0,
+    18,
+    40
+  ],
+  "lod_method": "whole connected alpha sprig thinning; opaque skeleton, largest components and ten silhouette extrema retained; tiny assets keep topology",
+  "vertex_layout": "56-byte position3/normal3/UV2/tangent4/wind2 floats; glTF top-first atlas UV convention",
+  "sha256": "b862000f6cde329fb0c98c470c2d94cab9775afcaa318f46a559656479db3148",
+  "name": "wild_rooibos_bush_a",
+  "file": "models/plants/wild_rooibos_bush_a.bmesh",
+  "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+  "license": "CC0-1.0",
+  "authors": {
+    "James Ray Cock": "modeling",
+    "Jenelle van Heerden": "photography"
+  },
+  "atlas": "foliage/wild_rooibos_bush",
+  "source_gltf_sha256": "7f3fb17e4606e33d0bc4239c4901c9610b4bd17fe26b6780ba11ab4493f25d29"
+}

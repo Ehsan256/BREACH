@@ -1,0 +1,54 @@
+{
+  "folder": "rusted_metal",
+  "provider": "Poly Haven",
+  "asset": "rusty_painted_metal",
+  "url": "https://polyhaven.com/a/rusty_painted_metal",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Amal Kumar": "All"
+  },
+  "physical_size_m": [
+    2.2,
+    2.2
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_diff_1k.jpg",
+      "md5": "3846f5567b6e7985b275a6b3867a648f",
+      "sha256": "b086937b45c3628116a838363364a29bd3c5d2542cff906ec1d92d681ee80e15"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_nor_gl_1k.jpg",
+      "md5": "b5a2c2b08219304dcd4e0b00837f3e2d",
+      "sha256": "f3372e2f60517df2d0e02c1472eb24071d95182d771c30b7ecd8e1b5142768bb"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rusty_painted_metal/rusty_painted_metal_arm_1k.png",
+      "md5": "f9e21fcf8a3eddec84481bb7eb26758f",
+      "sha256": "461dd9e60500d5d84cea8185014b034a0a3a09dbca3e1c967f83326d09ec2948"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_disp_1k.jpg",
+      "md5": "3a5bd3f47c7937a25a77eef987986ee3",
+      "sha256": "c25a0bf05d8e6de303b4fd5c197ad31345fc2d1cfb5793a4208110d4ad795e9e"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "44c2c3a9a6df97c6f9e79b12fdb125ce1289d9831c9ee715e9536ccb32aea6d9",
+    "color.dds": "715ddf3777770396831b6b401cd8ec99eb7ed97b31ba4f5783aa988748416fd6",
+    "color.jpg": "b8d6e06f15537a4fe54e85a6d64da224540d9380026095820ab9d42004ede69f",
+    "height.jpg": "4344fa22a10251aa484a2cc102d7a7d8d782992aa336058ed25a417823c7adc4",
+    "normal.dds": "dfaf23a18c655b8f231dfe020e33dd56c4b0abc62327df5c11b924edba68b344",
+    "normal.jpg": "90fd0ceb7f5d68fba7919447a790dd2ccfe3eafaa81763403ac11b828d46d938",
+    "orm.dds": "cdc99475a3ff8bc19cb175540b7a87b1d47e35ccec6d29046849cbcf8c0cac89",
+    "orm.png": "78d013051c4d08bad0109ba0beed0771a7d4204878549f93fa3c471094512570",
+    "rough.jpg": "0cf69e5efe08bf9825a4c66360520628b37b3c356e6d31234db01bbbdbda48aa"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "folder": "bark",
+  "provider": "Poly Haven",
+  "asset": "bark_brown_02",
+  "url": "https://polyhaven.com/a/bark_brown_02",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-15",
+  "authors": {
+    "Rob Tuytel": "All"
+  },
+  "physical_size_m": [
+    1.0,
+    1.0
+  ],
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",
+      "md5": "6669cca520594bdca19f94084984ab72",
+      "sha256": "920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg",
+      "md5": "1cad3fe0349a44df2d4d1c2859c79920",
+      "sha256": "0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/bark_brown_02/bark_brown_02_arm_1k.png",
+      "md5": "ae9f6dbdf21957d76503cb18c0fd82de",
+      "sha256": "3a6c5b088129c8cc12187a02f9352c77dc80e7789ca97bd67c81649267f42bdd"
+    },
+    "Displacement": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_disp_1k.jpg",
+      "md5": "88dbb65ff3ade168ab5bea53b035cf82",
+      "sha256": "03a771fd43038257bffc2ebdd12e5599ebba8a30ffae2ed4774c05e4bbab4e45"
+    }
+  },
+  "runtime_resolution": [
+    1024,
+    1024
+  ],
+  "conversion": "1K maps; +Y OpenGL normal; ORM=AO/roughness/metal; BC1 color+ORM / BC5 normal; full mip chain, linear-light color mips; DDS rows flipped; JPG/PNG fallback rows unchanged",
+  "runtime_sha256": {
+    "ao.jpg": "c228fea568013ce88d86090c6f538aa7942ee219569888ac86d55a12e52c4c52",
+    "color.dds": "abe01560c6d433ccb4c240be41598dd3b8e6b622026be71fe480d442d9551544",
+    "color.jpg": "d8af319e7248d3352491bde40908c5ef237d550c2de16d2933eaf7e0e754b65f",
+    "height.jpg": "10a30f765467f6a27a2a15d497be0d4f71fe70222f8415361019094b6a16ee8e",
+    "normal.dds": "96055bc23d2e47a720da304ff500e3756f87c476d1748a39950a62a979dda5a4",
+    "normal.jpg": "8ca1ec8e3c65da8089ff86c0c0a73fd064511cb1a74b5437993c75a4497da540",
+    "orm.dds": "b4b7bb829f9e2a0e8da5dd441716ef3eaefbe049329ef91331f7c4c575a2f67e",
+    "orm.png": "0cb53c7007e8b151501f0eaa181cd72486a52619e55258624394e22ac51b391c",
+    "rough.jpg": "d8f9320486ccbf9f3aef93fb1d2187186d026384c47c75456a48c460b2669782"
+  }
+}

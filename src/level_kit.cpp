@@ -1,5 +1,7 @@
 #include "level_kit.h"
+#include "depth_mesh.h"
 #include "level_audit.h"
+#include "vegetation.h"
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -27,14 +29,28 @@ float LevelKit::rnd() {
     return ((rngState >> 8) & 0xffffff) / 16777215.0f;
 }
 
-static_assert(MAT_COUNT==7,"Update the material audit schema when adding a world material");
 std::function<void(const MeshBuilder*,int)> g_buildBallisticHook;
 size_t g_kitLastIndices = 0, g_kitLastVerts = 0; int g_kitLastDraws = 0;   // perf proxy of the last finish() (rust_test.cpp)
 void LevelKit::finish(Mesh* out) {
     g_kitLastIndices = g_kitLastVerts = 0; g_kitLastDraws = 0;
     for (int i = 0; i < MAT_COUNT; i++) { g_kitLastIndices += mb[i].indices.size(); g_kitLastVerts += mb[i].vertices.size(); if (!mb[i].indices.empty()) g_kitLastDraws++; out[i] = mb[i].build(); }   // plain meshes: shadow pass + tests
     auditLevelMeshes(mb,MAT_COUNT);
-    if(g_buildBallisticHook)g_buildBallisticHook(mb,MAT_COUNT);
+    if(desertPalette)uploadShadowDepthBatches(mb,MAT_COUNT);else releaseShadowDepthBatches();
+    vegetationPhysicsProxy(naturePhysics);
+    if(g_buildBallisticHook) {
+        // Only the CPU bullet world sees the retained primitive triangles. Never
+        // upload them into the visible world or its opaque shadow/depth streams.
+        auto& proxy=mb[MAT_WHITE];
+        const auto vertices=proxy.vertices.size(),indices=proxy.indices.size();
+        proxy.vertices.insert(proxy.vertices.end(),naturePhysics.vertices.begin(),naturePhysics.vertices.end());
+        for(auto index:naturePhysics.indices)proxy.indices.push_back(static_cast<uint32_t>(vertices)+index);
+        auto staticBase=static_cast<uint32_t>(proxy.vertices.size());
+        proxy.vertices.insert(proxy.vertices.end(),retainedStaticPhysics.vertices.begin(),retainedStaticPhysics.vertices.end());
+        for(auto index:retainedStaticPhysics.indices)proxy.indices.push_back(staticBase+index);
+        try {g_buildBallisticHook(mb,MAT_COUNT);}
+        catch(...) {proxy.vertices.resize(vertices);proxy.indices.resize(indices);throw;}
+        proxy.vertices.resize(vertices);proxy.indices.resize(indices);
+    }
     levelBakeAO(mb, col);          // then a split + AO-shaded copy for the depth pre-pass and colour pass (g_levelChunks)
     levelBuildChunks(mb);
     logLine("bake: ao %.0f ms (verts %zu -> %zu), chunks %zu in %.0f ms", g_bakeAoMs, g_bakeAoVertsBefore, g_bakeAoVertsAfter, g_levelChunks.size(), g_bakeChunkMs);
@@ -83,34 +99,42 @@ static Vertex mkv(const Vec3& p, const Vec3& n, float u, float v, const Vec3& co
 }
 
 // ------------------------------------------------------------------ basic primitives
+static float materialUV(const LevelKit& kit,int mat,float authored) {
+    int visual=kit.visualMaterial(mat);
+    return visual>=MAT_DESERT_SAND?materialDesc(visual).repeatMeters:authored;
+}
 
 void LevelKit::box(int mat, Vec3 c, Vec3 s, Vec3 color, bool collide, float uv) {
+    uv=materialUV(*this,mat,uv);
     uv=std::isfinite(uv)&&uv>0?uv:2.0f;
-    size_t first=mb[mat].vertices.size();mb[mat].addBox(c, s, color, uv);
+    size_t first=mesh(mat).vertices.size();mesh(mat).addBox(c, s, color, uv);
     // World-anchored UVs keep adjoining wall segments/floors continuous around openings.
-    for(size_t i=first;i<mb[mat].vertices.size();i++){auto& v=mb[mat].vertices[i];const auto& p=v.pos;const auto& n=v.normal;
+    for(size_t i=first;i<mesh(mat).vertices.size();i++){auto& v=mesh(mat).vertices[i];const auto& p=v.pos;const auto& n=v.normal;
         v.uv=std::fabs(n.y)>.5f?Vec2(p.x/uv,(n.y>0?-p.z:p.z)/uv):std::fabs(n.z)>.5f?Vec2((n.z>0?p.x:-p.x)/uv,p.y/uv):Vec2((n.x>0?-p.z:p.z)/uv,p.y/uv);}
 
-    if (collide) { colBox(c, s); col.back().mat = mat; }
+    if (collide) { colBox(c, s); col.back().mat = materialDesc(mat).physicalParent; }
 }
 void LevelKit::boxM(int mat, const Mat4& m, Vec3 s, Vec3 color, float uv) {
-    mb[mat].addBoxMat(m, s, color, uv);
+    uv=materialUV(*this,mat,uv);
+    mesh(mat).addBoxMat(m, s, color, uv);
 }
 void LevelKit::plane(int mat, Vec3 c, float sx, float sz, Vec3 color, float uv, float y) {
+    uv=materialUV(*this,mat,uv);
     uv=std::isfinite(uv)&&uv>0?uv:2.0f;
-    size_t first=mb[mat].vertices.size();mb[mat].addPlaneXZ(c, sx, sz, color, uv, y);
-    for(size_t i=first;i<mb[mat].vertices.size();i++){auto& v=mb[mat].vertices[i];v.uv=Vec2(v.pos.x/uv,-v.pos.z/uv);}
-    if (mat != MAT_WHITE) surfZoneAdd(c.x, c.z, sx, sz, mat, y);   // ground surface zone (footstep sounds)
+    size_t first=mesh(mat).vertices.size();mesh(mat).addPlaneXZ(c, sx, sz, color, uv, y);
+    for(size_t i=first;i<mesh(mat).vertices.size();i++){auto& v=mesh(mat).vertices[i];v.uv=Vec2(v.pos.x/uv,-v.pos.z/uv);}
+    if (mat != MAT_WHITE) surfZoneAdd(c.x, c.z, sx, sz, materialDesc(mat).physicalParent, y);   // ground surface zone (footstep sounds)
 }
 
 void LevelKit::cylM(int mat, const Mat4& m, float r, float h, Vec3 color, int seg, float uv, bool caps) {
+    uv=materialUV(*this,mat,uv);
     std::vector<LP> p;
     if (caps) p.push_back(LP(0, 0, true));
     p.push_back(LP(r, 0, true));
     p.push_back(LP(r, h, true));
     if (caps) p.push_back(LP(0, h, true));
     // side normals must be smooth across the seam, so build explicitly without hard sides
-    MeshBuilder& B = mb[mat];
+    MeshBuilder& B = mesh(mat);
     float circ = 2.0f * PI * r / uv;
     for (int i = 0; i < seg; i++) {
         float a0 = (float)i / seg * 2.0f * PI, a1 = (float)(i + 1) / seg * 2.0f * PI;
@@ -130,16 +154,18 @@ void LevelKit::cylM(int mat, const Mat4& m, float r, float h, Vec3 color, int se
 }
 
 void LevelKit::cyl(int mat, Vec3 base, float r, float h, Vec3 color, bool collide, int seg, float uv) {
+    uv=materialUV(*this,mat,uv);
     cylM(mat, Mat4::translation(base), r, h, color, seg, uv, true);
-    if (collide) { col.push_back({base - Vec3(r, 0, r), base + Vec3(r, h, r)}); col.back().mat = mat; }
+    if (collide) { col.push_back({base - Vec3(r, 0, r), base + Vec3(r, h, r)}); col.back().mat = materialDesc(mat).physicalParent; }
 }
 
 // ------------------------------------------------------------------ smooth primitives
 
 void LevelKit::lathe(int mat, const Mat4& m, const std::vector<LP>& prof, int segs, Vec3 color, float uv) {
+    uv=materialUV(*this,mat,uv);
     int n = (int)prof.size();
     if (n < 2) return;
-    MeshBuilder& B = mb[mat];
+    MeshBuilder& B = mesh(mat);
     std::vector<Vec2> sn(n - 1);
     std::vector<char> deg(n - 1, 0);
     std::vector<float> arc(n, 0.0f);
@@ -213,6 +239,7 @@ static void emitGrid(MeshBuilder& B, const std::vector<Vec3>& P, const std::vect
 }
 
 void LevelKit::ellipsoid(int mat, const Mat4& m, Vec3 radii, Vec3 color, int segs, int rings, float noise, unsigned seed, float uv) {
+    uv=materialUV(*this,mat,uv);
     std::vector<Vec3> P((rings + 1) * (segs + 1)), C((rings + 1) * (segs + 1));
     std::vector<Vec2> UV(P.size());
     float avgR = (radii.x + radii.y + radii.z) / 3.0f;
@@ -236,13 +263,14 @@ void LevelKit::ellipsoid(int mat, const Mat4& m, Vec3 radii, Vec3 color, int seg
         }
     }
     Vec3 cen = m.transformPoint(Vec3(0, 0, 0));
-    emitGrid(mb[mat], P, UV, segs, rings, true, color,
+    emitGrid(mesh(mat), P, UV, segs, rings, true, color,
              [&](int i, int j) { return P[i * (segs + 1) + j] - cen; },
              [&](int i, int j) { return P[i * (segs + 1) + j] - cen; }, &C);
 }
 
 void LevelKit::torus(int mat, const Mat4& m, float R, float r, Vec3 color, int segs, int sides, float uv) {
-    MeshBuilder& B = mb[mat];
+    uv=materialUV(*this,mat,uv);
+    MeshBuilder& B = mesh(mat);
     auto pos = [&](int i, int j) {
         float u = (float)i / segs * 2 * PI, v = (float)j / sides * 2 * PI;
         Vec3 c(R * std::cos(u), 0, R * std::sin(u));
@@ -261,7 +289,8 @@ void LevelKit::torus(int mat, const Mat4& m, float R, float r, Vec3 color, int s
 }
 
 void LevelKit::rbox(int mat, const Mat4& m, Vec3 size, float rad, Vec3 color, int segs, float uv) {
-    MeshBuilder& B = mb[mat];
+    uv=materialUV(*this,mat,uv);
+    MeshBuilder& B = mesh(mat);
     Vec3 h = size * 0.5f;
     rad = std::min(rad, std::min(h.x, std::min(h.y, h.z)) * 0.98f);
     auto samples = [&](float hh) {
@@ -313,7 +342,8 @@ void LevelKit::tube(int mat, Vec3 a, Vec3 b, float r, Vec3 color, bool collide, 
 }
 
 void LevelKit::vault(int mat, const Mat4& m, float halfSpan, float rise, float len, Vec3 color, int segs, float uv) {
-    MeshBuilder& B = mb[mat];
+    uv=materialUV(*this,mat,uv);
+    MeshBuilder& B = mesh(mat);
     float th = 0.14f;
     for (int layer = 0; layer < 2; layer++) {
         float hs = layer == 0 ? halfSpan : halfSpan - th, rs = layer == 0 ? rise : rise - th;
@@ -333,7 +363,8 @@ void LevelKit::vault(int mat, const Mat4& m, float halfSpan, float rise, float l
 
 void LevelKit::corrugated(int mat, Vec3 origin, Vec3 uDir, Vec3 upDir, Vec3 outN, float width, float height,
                           float pitch, float depth, Vec3 color, float uv) {
-    MeshBuilder& B = mb[mat];
+    uv=materialUV(*this,mat,uv);
+    MeshBuilder& B = mesh(mat);
     int periods = std::max(1, (int)std::round(width / pitch));
     float p = width / periods;
     float q = p * 0.25f;
@@ -354,7 +385,7 @@ void LevelKit::corrugated(int mat, Vec3 origin, Vec3 uDir, Vec3 upDir, Vec3 outN
 
 // prism: profile (x across, y up) extruded along local z in [-len/2, len/2]; convex profile expected
 static void prismImpl(LevelKit& k, int mat, const Mat4& m, const std::vector<Vec2>& prof, float len, Vec3 color, float uv, float smoothCos) {
-    MeshBuilder& B = k.mb[mat];
+    MeshBuilder& B = k.mesh(mat);
     int n = (int)prof.size();
     std::vector<Vec2> en(n);
     for (int i = 0; i < n; i++) {
@@ -395,10 +426,12 @@ static void prismImpl(LevelKit& k, int mat, const Mat4& m, const std::vector<Vec
 }
 
 void LevelKit::prism(int mat, const Mat4& m, const std::vector<Vec2>& prof, float len, Vec3 color, float uv, float smoothCos) {
+    uv=materialUV(*this,mat,uv);
     prismImpl(*this, mat, m, prof, len, color, uv, smoothCos);
 }
 
 void LevelKit::wedge(int mat, Vec3 c, Vec3 size, int dirAxis, Vec3 color, float uv) {
+    uv=materialUV(*this,mat,uv);
     // triangle profile in (x along ascent, y), extruded across; rise towards dirAxis
     std::vector<Vec2> prof = {Vec2(-size.x * 0.5f, -size.y * 0.5f), Vec2(size.x * 0.5f, -size.y * 0.5f), Vec2(size.x * 0.5f, size.y * 0.5f)};
     float yaw = 0;
@@ -419,6 +452,7 @@ void LevelKit::wedge(int mat, Vec3 c, Vec3 size, int dirAxis, Vec3 color, float 
 
 void LevelKit::wall(int mat, bool alongX, float fixed, float from, float to, float thick, float y0, float y1,
                     Vec3 color, const std::vector<Opening>& opsIn, float uv, bool trim, Vec3 trimColor) {
+    uv=materialUV(*this,mat,uv);
     std::vector<Opening> ops = opsIn;
     std::sort(ops.begin(), ops.end(), [](const Opening& a, const Opening& b) { return a.a < b.a; });
     auto seg = [&](float a, float b, float ya, float yb) {
@@ -577,9 +611,10 @@ void LevelKit::slabTrim(int mat, Vec3 c, Vec3 s, Vec3 color, Vec3 trimColor, flo
 
 // ------------------------------------------------------------------ loft along a polyline (round cross-section, varying radius)
 void LevelKit::loft(int mat, const std::vector<Vec3>& pts, const std::vector<float>& radii, int sides, Vec3 color, bool collideBox, float uv) {
+    uv=materialUV(*this,mat,uv);
     int n = (int)pts.size();
     if (n < 2) return;
-    MeshBuilder& B = mb[mat];
+    MeshBuilder& B = mesh(mat);
     std::vector<Vec3> ring((size_t)n * (sides + 1)), nrm(ring.size());
     Vec3 prevX(0, 0, 0);
     float acc = 0;
@@ -625,7 +660,7 @@ void LevelKit::loft(int mat, const std::vector<Vec3>& pts, const std::vector<flo
 void LevelKit::ramp(int mat, Vec3 pos, Vec3 size, int dir, float rise, Vec3 color) {
     wedge(mat, Vec3(pos.x, pos.y + rise * 0.5f, pos.z), Vec3(dir < 2 ? size.x : size.x, rise, size.z), dir, color, 1.6f);
     ramps.push_back(Ramp{pos, size, dir, rise});
-    ramps.back().mat = mat;
+    ramps.back().mat = materialDesc(mat).physicalParent;
 }
 
 // E17 / E18: per-map ambience loop ids (not yet wired to audio: guess names) and map-select thumbnail keys + blurbs.

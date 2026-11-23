@@ -1,0 +1,5278 @@
+{
+  "schema_version": 1,
+  "source": {
+    "path": "docs/WEAPON_ARSENAL_SPEC.md",
+    "sha256": "551c981925e26ee8cd64839ac8f8f9a7fc86e557bcdbeeca751ac360881e8533"
+  },
+  "scope": "Production catalog only: no gameplay weapon/model is registered by this file.",
+  "legacy_weapon_count": 27,
+  "target_weapon_count": 77,
+  "registered_weapon_count": 77,
+  "legacy_ids": [
+    {
+      "id": 0,
+      "name": "M4A1"
+    },
+    {
+      "id": 1,
+      "name": "G22"
+    },
+    {
+      "id": 2,
+      "name": "M134"
+    },
+    {
+      "id": 3,
+      "name": "M24"
+    },
+    {
+      "id": 4,
+      "name": "KATANA"
+    },
+    {
+      "id": 5,
+      "name": "SPAS"
+    },
+    {
+      "id": 6,
+      "name": "M320"
+    },
+    {
+      "id": 7,
+      "name": "MP7"
+    },
+    {
+      "id": 8,
+      "name": "AK47"
+    },
+    {
+      "id": 9,
+      "name": "DEAGLE"
+    },
+    {
+      "id": 10,
+      "name": "SPECTRE"
+    },
+    {
+      "id": 11,
+      "name": "BASTION"
+    },
+    {
+      "id": 12,
+      "name": "THUNDER"
+    },
+    {
+      "id": 13,
+      "name": "SANDSTORM"
+    },
+    {
+      "id": 14,
+      "name": "M1 GARAND"
+    },
+    {
+      "id": 15,
+      "name": "THOMPSON"
+    },
+    {
+      "id": 16,
+      "name": "M1911"
+    },
+    {
+      "id": 17,
+      "name": "KAR98K"
+    },
+    {
+      "id": 18,
+      "name": "MP40"
+    },
+    {
+      "id": 19,
+      "name": "P38"
+    },
+    {
+      "id": 20,
+      "name": "RPG-7"
+    },
+    {
+      "id": 21,
+      "name": "KESTREL"
+    },
+    {
+      "id": 22,
+      "name": "TRIDENT"
+    },
+    {
+      "id": 23,
+      "name": "ATLAS"
+    },
+    {
+      "id": 24,
+      "name": "FRONTIER"
+    },
+    {
+      "id": 25,
+      "name": "COACH"
+    },
+    {
+      "id": 26,
+      "name": "MARSHAL"
+    }
+  ],
+  "units": "metres",
+  "authoring_axes": {
+    "muzzle": "+X",
+    "up": "+Z",
+    "character_facing_side": "+Y"
+  },
+  "engine_axes": {
+    "muzzle": "-Z",
+    "up": "+Y"
+  },
+  "authoring_to_engine_rotation_rows": [
+    [
+      0,
+      -1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ],
+    [
+      -1,
+      0,
+      0
+    ]
+  ],
+  "rotation_note": "Right-handed rotation: engine = (-authorY, authorZ, -authorX); determinant +1 preserves winding.",
+  "shared_material_names": [
+    "M_Metal_Black",
+    "M_Metal_Blued",
+    "M_Aluminum",
+    "M_Polymer_Black",
+    "M_Polymer_Tan",
+    "M_Rubber",
+    "M_Wood",
+    "M_Glass",
+    "M_Painted_Color",
+    "M_Worn_Edges"
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "first_weapon_id": 27,
+      "last_weapon_id": 31
+    },
+    {
+      "batch": 2,
+      "first_weapon_id": 32,
+      "last_weapon_id": 36
+    },
+    {
+      "batch": 3,
+      "first_weapon_id": 37,
+      "last_weapon_id": 41
+    },
+    {
+      "batch": 4,
+      "first_weapon_id": 42,
+      "last_weapon_id": 46
+    },
+    {
+      "batch": 5,
+      "first_weapon_id": 47,
+      "last_weapon_id": 51
+    },
+    {
+      "batch": 6,
+      "first_weapon_id": 52,
+      "last_weapon_id": 56
+    },
+    {
+      "batch": 7,
+      "first_weapon_id": 57,
+      "last_weapon_id": 61
+    },
+    {
+      "batch": 8,
+      "first_weapon_id": 62,
+      "last_weapon_id": 66
+    },
+    {
+      "batch": 9,
+      "first_weapon_id": 67,
+      "last_weapon_id": 71
+    },
+    {
+      "batch": 10,
+      "first_weapon_id": 72,
+      "last_weapon_id": 76
+    }
+  ],
+  "weapons": [
+    {
+      "spec_number": 1,
+      "code": "AR-01",
+      "name": "Vanguard",
+      "display_name": "AR-01 Vanguard",
+      "category": "Assault rifles",
+      "planned_weapon_id": 27,
+      "batch": 1,
+      "symbol": "W_ARSENAL_AR_01",
+      "asset_slug": "ar_01_vanguard",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "General-purpose assault rifle. Medium-long, balanced profile with a straight top line and a slightly tapered front end.",
+        "shape_brief": "- Build a two-piece receiver: a broad, angular upper shell and a deeper lower shell with a subtle seam between them. - Use a long rectangular handguard with softened octagonal cross-section. Add shallow recessed vent panels along both sides and a continuous top rail. - The barrel should be visually slimmer than the handguard and end in a compact faceted muzzle device. - Add a gently curved detachable magazine with a broad lower half and a clearly visible floorplate. - Use a slim adjustable stock with a triangular side profile, a cheek rest, and a rubberized butt pad. - The pistol grip should angle backward and have shallow diagonal texturing. Add a distinct trigger guard and a small trigger shape. - Keep the optic low and compact; use a simple enclosed housing with one tinted lens.",
+        "surface_details": "Three receiver panel breaks, a few recessed fastener circles, molded grip texture, and restrained fictional identification marks.",
+        "materials": "Graphite metal receiver, black polymer furniture, dark grey barrel.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_01_lod0.obj",
+          "sha256": "54baf951cc33912782082fc66d238f430ae84a673d9798c2e021967165e2d9c9",
+          "triangles": 15912
+        },
+        {
+          "path": "assets/weapons/models/ar_01_lod1.obj",
+          "sha256": "357c25a95b50efd6abb9c2213862e95c338a15c233dc39316cefda5fe5672ae6",
+          "triangles": 5670
+        },
+        {
+          "path": "assets/weapons/models/ar_01_lod2.obj",
+          "sha256": "ff7dc7b948b7ccac4d775a9c7e334d42dff0812b311a224acbb0ff6dd3644e82",
+          "triangles": 1448
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05500000700000002,
+            0,
+            0.190000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.674999955,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.32499998799999996,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.164999991,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10000002399999997,
+            0,
+            -0.03500000399999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_01.json",
+        "sha256": "eddfcca2936af6458b7d78b2de67a896b5d52d1c05ae34ad161276507f884f4a"
+      }
+    },
+    {
+      "spec_number": 2,
+      "code": "AR-02",
+      "name": "Morrow",
+      "display_name": "AR-02 Morrow",
+      "category": "Assault rifles",
+      "planned_weapon_id": 28,
+      "batch": 1,
+      "symbol": "W_ARSENAL_AR_02",
+      "asset_slug": "ar_02_morrow",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Lightweight, clean-lined rifle with a narrow front end and a skeletal rear profile.",
+        "shape_brief": "- Make the receiver compact and slightly faceted, with a pronounced upper ridge and a narrow lower receiver. - Use a slim handguard with a rounded-rectangular cross-section and sparse elongated slots. Leave a visible gap between handguard and receiver. - The barrel is long and narrow, with a small cylindrical muzzle cap. - Create a lightweight skeleton stock: two outer rails, a central open window, and a compact butt plate. Ensure the open spaces remain readable from the side. - Give the magazine a modest curve and a smooth front face with a subtle recessed center panel. - The grip should be narrow with a flared base and fine stippled texture. - Use small flip-style sights rather than a large optic in the base model.",
+        "surface_details": "Thin engraved panel lines, two contrasting receiver plates, and a small polymer cheek surface.",
+        "materials": "Dark titanium-like metal, charcoal polymer, optional tan stock inserts.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_02_lod0.obj",
+          "sha256": "24938ef55b174092081a59690c713c41867dfba4d9d4a55433c50c03d7734f87",
+          "triangles": 15028
+        },
+        {
+          "path": "assets/weapons/models/ar_02_lod1.obj",
+          "sha256": "73282fab51374951b673139ff156187cbe2256fa944ef08ae868f0a375401cf7",
+          "triangles": 5368
+        },
+        {
+          "path": "assets/weapons/models/ar_02_lod2.obj",
+          "sha256": "bfc7533f7b96a67490cb15b0209a2b54ff4fbb482b1aad96003803de5f9fcb47",
+          "triangles": 1496
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05500000700000002,
+            0,
+            0.1790000047
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.715000035,
+            0,
+            0.1300000022
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.32499998799999996,
+            0,
+            0.0770000029
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12200000278
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.164999991,
+            0,
+            0.112000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.09500002899999993,
+            0,
+            -0.03800000299999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_02.json",
+        "sha256": "737f9798c2006410030486f9d075b71abb1c9f42cda707ecf8018c7da2ae5762"
+      }
+    },
+    {
+      "spec_number": 3,
+      "code": "AR-03",
+      "name": "Bastion",
+      "display_name": "AR-03 Bastion",
+      "category": "Assault rifles",
+      "planned_weapon_id": 29,
+      "batch": 1,
+      "symbol": "W_ARSENAL_AR_03",
+      "asset_slug": "ar_03_bastion",
+      "legacy_name_collision": true,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Heavy-duty rifle with a thick front assembly and a robust, squared-off body.",
+        "shape_brief": "- Make the upper receiver tall and rectangular, with a reinforced front collar and broad side plates. - Use a thick handguard with a hexagonal feel, deep side recesses, and a heavy top rail. - The barrel should be moderately long and visually stout, ending in a wide multi-faceted muzzle shroud. - Create a solid adjustable stock with a broad cheek rest and a thick rubber butt pad. - Use a large, slightly curved magazine with a ribbed lower section and a prominent base. - The grip is chunky with a pronounced palm swell and deep molded grooves. - Add a compact, rugged optic housing with a protective hood.",
+        "surface_details": "Reinforcement ribs, large recessed screws, raised selector-like cosmetic controls, and a few scuffed edges.",
+        "materials": "Blackened steel, dark polymer, muted grey reinforcement plates.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_03_lod0.obj",
+          "sha256": "650cf06a97084f05ed6da519a41f0f1388078b965ed79684d1be30e6414c5f11",
+          "triangles": 16808
+        },
+        {
+          "path": "assets/weapons/models/ar_03_lod1.obj",
+          "sha256": "57db25bf22f806450b3b0d6ce0bb05ac2a45bd0c57a190c0bd44ecfa88862186",
+          "triangles": 6238
+        },
+        {
+          "path": "assets/weapons/models/ar_03_lod2.obj",
+          "sha256": "1f8e50007d42588552e9c0135af8873bc8ae2adba2d8b29a32c9321d192a86f0",
+          "triangles": 1536
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05500000700000002,
+            0,
+            0.2049999979
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.644999985,
+            0,
+            0.1379999962
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.30500000699999996,
+            0,
+            0.0849999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12999999678
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.19499999300000004,
+            0,
+            0.119999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10000002399999997,
+            0,
+            -0.03800001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_03.json",
+        "sha256": "d21eac6bb8e70d2081c9404ecab7a71f63ed0ab3a2e798865cb3ecbbeb19df4f"
+      }
+    },
+    {
+      "spec_number": 4,
+      "code": "AR-04",
+      "name": "Kestrel",
+      "display_name": "AR-04 Kestrel",
+      "category": "Assault rifles",
+      "planned_weapon_id": 30,
+      "batch": 1,
+      "symbol": "W_ARSENAL_AR_04",
+      "asset_slug": "ar_04_kestrel",
+      "legacy_name_collision": true,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Bullpup-inspired compact rifle; the magazine and rear body create a dense silhouette behind the grip.",
+        "shape_brief": "- Form a long, continuous upper shell with a forward handguard and a deep rear housing. - Place the grip forward of the rear magazine silhouette; keep the magazine clearly visible as a separate object. - Use a compact butt section integrated into the rear shell, with a broad rubber end pad. - Shape the handguard as a tapered polygonal tube with angled vent cuts and a slim top rail. - Add a short exposed barrel section ending in a small angular muzzle piece. - Make the lower body broad and sculpted, with a prominent trigger guard and a comfortable curved grip. - Use a compact optic that sits close to the top shell.",
+        "surface_details": "Large molded panel contours, a recessed side access panel, small warning decal, and a few grip ridges.",
+        "materials": "Matte dark polymer shell, grey metal barrel, black metal upper rail.",
+        "customization_zones": "Optic, muzzle, underbarrel, side accessory."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Side"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_04_lod0.obj",
+          "sha256": "af35c217ff3f602e23e850f088ffef9ea64e4d15c81abbed9bdf500a6cca8cac",
+          "triangles": 15852
+        },
+        {
+          "path": "assets/weapons/models/ar_04_lod1.obj",
+          "sha256": "c13d677a280c7d8d01b5cf2a7921d3ed589081364fa3dba40429630f3362de10",
+          "triangles": 5640
+        },
+        {
+          "path": "assets/weapons/models/ar_04_lod2.obj",
+          "sha256": "add7e7a47a14bf4fbfda0a18b3f758ffd1ba89479793e537b198b017605d90a5",
+          "triangles": 1352
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.16999998700000002,
+            0,
+            0.2050000056
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.45999997699999995,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.22000002799999996,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.4199999870000001,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.26999998100000006,
+            0,
+            -0.039999998999999994
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_04.json",
+        "sha256": "9263bd26adc255521f886b8469c1f4640a71611d926a190169f85237888a010e"
+      }
+    },
+    {
+      "spec_number": 5,
+      "code": "AR-05",
+      "name": "Sable",
+      "display_name": "AR-05 Sable",
+      "category": "Assault rifles",
+      "planned_weapon_id": 31,
+      "batch": 1,
+      "symbol": "W_ARSENAL_AR_05",
+      "asset_slug": "ar_05_sable",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Sleek, modern rifle with a smooth receiver and a distinctive vented handguard.",
+        "shape_brief": "- Build a low-profile receiver with broad curved chamfers and a clean uninterrupted top plane. - Use a long handguard with repeated diagonal vent windows and a slightly flattened underside. - The barrel should be slim, with a short faceted muzzle cap. - Create a telescoping stock with a narrow central spine, two side supports, and a broad curved butt pad. - Give the magazine a pronounced front curve and two shallow reinforcing ribs. - Use a slim grip with a rounded front edge and a fine diamond texture. - Fit a small tubular optic with a protective bridge around the front lens.",
+        "surface_details": "Subtle serial panel, shallow receiver grooves, and a few exposed fasteners near the handguard ends.",
+        "materials": "Satin graphite metal, black polymer, optional olive-green furniture.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_05_lod0.obj",
+          "sha256": "774354983605104f518b886e31593cabe91c5bb021f943b84a4335c59afee829",
+          "triangles": 17064
+        },
+        {
+          "path": "assets/weapons/models/ar_05_lod1.obj",
+          "sha256": "cbba331bf81dcb29a711ef8c54d094772d61f77ebc159433616c91249c0ab8ce",
+          "triangles": 6246
+        },
+        {
+          "path": "assets/weapons/models/ar_05_lod2.obj",
+          "sha256": "2c8d3e47b7b722e2137774032693c3eede1ab63946f5344db612b39ee543e7f2",
+          "triangles": 1772
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05500000700000002,
+            0,
+            0.1850000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.6950000550000001,
+            0,
+            0.1300000022
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.36500000999999993,
+            0,
+            0.0770000029
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12200000278
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.164999991,
+            0,
+            0.112000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.105000019,
+            0,
+            -0.039999992
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_05.json",
+        "sha256": "1bf82139cc4c8f4a9a1151f6247ea3102b8d0339c8b68c02c8060780c6157fc1"
+      }
+    },
+    {
+      "spec_number": 6,
+      "code": "AR-06",
+      "name": "Redwood",
+      "display_name": "AR-06 Redwood",
+      "category": "Assault rifles",
+      "planned_weapon_id": 32,
+      "batch": 2,
+      "symbol": "W_ARSENAL_AR_06",
+      "asset_slug": "ar_06_redwood",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Classic-inspired rifle with restrained wood furniture and a more traditional outline.",
+        "shape_brief": "- Use a rounded receiver with a slightly raised top cover and visible separation between metal body and furniture. - Create a smooth wooden handguard with a gently tapered oval cross-section and two narrow retaining bands. - Use a long, narrow barrel with a simple rounded muzzle end. - Make the stock a solid wooden form: broad shoulder end, curved underside, and a subtle cheek contour. - The magazine should be curved and metal, with a shallow center crease. - Add a simple curved grip and a rounded trigger guard. - Keep sights open and minimal; avoid modern rails on the base version.",
+        "surface_details": "Fine wood grain direction, small metal bands, restrained stamped markings, and softened wear on corners.",
+        "materials": "Dark walnut wood, blued steel, aged metal accents.",
+        "customization_zones": "Optic adapter, muzzle, magazine, stock cosmetic."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_06_lod0.obj",
+          "sha256": "82744257d788dbf866238d5d64a5a9310d35f06143f23153fa457599935eae04",
+          "triangles": 6516
+        },
+        {
+          "path": "assets/weapons/models/ar_06_lod1.obj",
+          "sha256": "4faa2f9fa362c2671494019d9c7da7b0212434f60f721c185149f3c6dc6a002c",
+          "triangles": 2744
+        },
+        {
+          "path": "assets/weapons/models/ar_06_lod2.obj",
+          "sha256": "fbd4098cadc875ba74a18d31caec0bf28b785cecf68a6772403bb6d641bceca0",
+          "triangles": 1048
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05500000700000002,
+            0,
+            0.17800000300000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.7949999549999999,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.375,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.164999991,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.13499999099999993,
+            0,
+            -0.044999994
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_06.json",
+        "sha256": "61bd349133a8997606fa20662e6e08c77a57a9595a586a9f9ac92f3c04e335b7"
+      }
+    },
+    {
+      "spec_number": 7,
+      "code": "AR-07",
+      "name": "Nomad",
+      "display_name": "AR-07 Nomad",
+      "category": "Assault rifles",
+      "planned_weapon_id": 33,
+      "batch": 2,
+      "symbol": "W_ARSENAL_AR_07",
+      "asset_slug": "ar_07_nomad",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Modular rifle with a long, almost monolithic handguard and a compact rear stock.",
+        "shape_brief": "- Make the receiver angular and low, with a distinctive beveled top shoulder. - Extend a broad handguard nearly to the muzzle; use a rounded hexagonal cross-section and shallow inset side panels. - Keep the exposed barrel segment short and visually centered. - Create a compact folding-style stock with a visible hinge-like outer shell and a thick butt pad. - Use a medium-curved magazine with a flat side panel and a flared base. - The grip should be sharply angled with a broad beavertail-like top. - Add a low-profile rectangular optic with a slightly raised protective frame.",
+        "surface_details": "Modular panel seams, shallow cooling slots, and a small contrasting side plate.",
+        "materials": "Dark grey metal, black polymer, optional sand-colored panels.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, side accessory."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Side",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_07_lod0.obj",
+          "sha256": "b5f4dd952217262c82e56f5fee64459280ba7468cab8271466711b1824c316e9",
+          "triangles": 13996
+        },
+        {
+          "path": "assets/weapons/models/ar_07_lod1.obj",
+          "sha256": "b7dbf8dba288b0dddc0c0a26592434263433e76aea8f43876ab0ada6c0e9e67b",
+          "triangles": 5112
+        },
+        {
+          "path": "assets/weapons/models/ar_07_lod2.obj",
+          "sha256": "fdb3fa55aaf32b2fb2ec0f4c2a38c5d58bf53c53f1f77360df1732c7d362d7da",
+          "triangles": 1196
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.07499998800000002,
+            0,
+            0.2010000049
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.6549999750000001,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.36500000999999993,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.164999991,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.09500002899999993,
+            0,
+            -0.043000004999999994
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_07.json",
+        "sha256": "6ab546ff4450e26fd7752d574c2e40e74103d842bbba9fe889ff8127d3c2103e"
+      }
+    },
+    {
+      "spec_number": 8,
+      "code": "AR-08",
+      "name": "Halcyon",
+      "display_name": "AR-08 Halcyon",
+      "category": "Assault rifles",
+      "planned_weapon_id": 34,
+      "batch": 2,
+      "symbol": "W_ARSENAL_AR_08",
+      "asset_slug": "ar_08_halcyon",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Precision-leaning assault rifle with a long, slender front half and a clean stock line.",
+        "shape_brief": "- Use a slim receiver with a long upper plane and a sculpted lower section. - The handguard should be narrow and elongated, with shallow longitudinal grooves and a flat top rail. - Create a relatively long, thin barrel that visually extends beyond the handguard. - Use a fixed precision stock with a raised cheek rest, a straight lower edge, and a broad butt pad. - Give the magazine a shallow curve and a smooth tapered base. - Add a narrow grip with a subtle palm swell. - Use a medium tubular optic with a clean cylindrical body and two simple adjustment turrets.",
+        "surface_details": "Fine engraved tick marks, small receiver pins, and a subtle two-tone finish.",
+        "materials": "Dark blued metal, charcoal polymer, satin grey optic.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_08_lod0.obj",
+          "sha256": "57bb9ed764d5584ae945eaaa93a7238f81eac3e12f3ae82250d06f97922b3861",
+          "triangles": 12172
+        },
+        {
+          "path": "assets/weapons/models/ar_08_lod1.obj",
+          "sha256": "af5a3ccc2d58d0df084161134297fa1ead8ac30159c44a0e26571bc514825be8",
+          "triangles": 4204
+        },
+        {
+          "path": "assets/weapons/models/ar_08_lod2.obj",
+          "sha256": "e7cf605193b7767159eea8130ec59e4a2bb976ba6cd370e78630a99a85f0b21f",
+          "triangles": 1268
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.06000003199999998,
+            0,
+            0.19500000020000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.8399999789999999,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.35999995500000004,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.20000001699999997,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.09999996499999997,
+            0,
+            -0.043000004999999994
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_08.json",
+        "sha256": "7af4e1da437f9f6c134c05bfd1ede431f9bc5a5fafc999d35c363e6ba2cf97f0"
+      }
+    },
+    {
+      "spec_number": 9,
+      "code": "AR-09",
+      "name": "Cinder",
+      "display_name": "AR-09 Cinder",
+      "category": "Assault rifles",
+      "planned_weapon_id": 35,
+      "batch": 2,
+      "symbol": "W_ARSENAL_AR_09",
+      "asset_slug": "ar_09_cinder",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Short, aggressive rifle with a compact body, thick front shroud, and a compact stock.",
+        "shape_brief": "- Use a short receiver with a deep lower shell and angular side panels. - Add a chunky handguard with broad diagonal cutouts and a slightly flared front end. - Keep the barrel short and partly framed by a protective outer shroud. - Create a compact stock with a triangular side cutout and a thick rubber end. - Use a short, broad magazine with a pronounced floorplate. - Make the grip chunky, with a rough molded texture. - Add a compact reflex optic in a protective rectangular housing.",
+        "surface_details": "Large vent openings, raised front collar, small recessed fasteners, and a few edge scuffs.",
+        "materials": "Black coated metal, dark polymer, optional burnt-bronze cosmetic accents.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_09_lod0.obj",
+          "sha256": "3d974aa86359a9d8a9f33dfe1b49e6bf3e4dad8272e6a3c879f8374edc6e63d2",
+          "triangles": 14052
+        },
+        {
+          "path": "assets/weapons/models/ar_09_lod1.obj",
+          "sha256": "118d77e432efde1bae0326c01bad8c579221f1acae4dad8e05b33917916dcbe2",
+          "triangles": 5080
+        },
+        {
+          "path": "assets/weapons/models/ar_09_lod2.obj",
+          "sha256": "53dc5380cba7c6ddc348efc9282eca6a9328e6c104ecbf1f2aa051c1d2983787",
+          "triangles": 1932
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05000001199999998,
+            0,
+            0.19799999880000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.51000002,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.22999998899999996,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15000000600000002,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.090000003,
+            0,
+            -0.039999998999999994
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_09.json",
+        "sha256": "997c54fbc1c5ac14ff24c8813cf401db9160fed3993fd755c422c8487d7d794f"
+      }
+    },
+    {
+      "spec_number": 10,
+      "code": "AR-10",
+      "name": "Aegis",
+      "display_name": "AR-10 Aegis",
+      "category": "Assault rifles",
+      "planned_weapon_id": 36,
+      "batch": 2,
+      "symbol": "W_ARSENAL_AR_10",
+      "asset_slug": "ar_10_aegis",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Premium all-purpose rifle with a distinctive faceted receiver and carefully layered surfaces.",
+        "shape_brief": "- Create a broad receiver with slanted side faces and a raised center spine. - The handguard should be long and polygonal, with alternating smooth panels and short recessed vents. - Use a medium barrel and a compact, angular muzzle piece. - Add an adjustable stock with a sculpted cheek rest and two visible side struts. - Make the magazine gently curved with a smooth central panel and a reinforced base. - Use a sculpted grip with a deep finger channel and fine stippling. - Fit a medium enclosed optic with a beveled protective hood.",
+        "surface_details": "Layered receiver plates, subtle engraved branding, small pin heads, and a restrained accent stripe.",
+        "materials": "Graphite metal, black polymer, dark bronze optional trim.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/ar_10_lod0.obj",
+          "sha256": "1c85069673b9c71d0c62cc43b83d1167d4e9cf49c4c1d67bca574b2a28965434",
+          "triangles": 14764
+        },
+        {
+          "path": "assets/weapons/models/ar_10_lod1.obj",
+          "sha256": "21d5fdf0c391df34a8c918590dbbfe53c15851483a0a830c242e1a3a76009d9b",
+          "triangles": 5476
+        },
+        {
+          "path": "assets/weapons/models/ar_10_lod2.obj",
+          "sha256": "8cda4c32df9fcb7da644eaee343a503e5946aff52bcd64ec961d36391a663e67",
+          "triangles": 1548
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.059999972999999984,
+            0,
+            0.2010000049
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.7100000390000001,
+            0,
+            0.1330000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.34000003300000003,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999976000000035,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.17999997699999998,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10000002399999997,
+            0,
+            -0.044999994
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/ar_10.json",
+        "sha256": "ac1790275ae576a953333a55ec18043d54791ab14a36ea219f8ecdd70059b0a2"
+      }
+    },
+    {
+      "spec_number": 11,
+      "code": "SMG-01",
+      "name": "Piper",
+      "display_name": "SMG-01 Piper",
+      "category": "Submachine guns",
+      "planned_weapon_id": 37,
+      "batch": 3,
+      "symbol": "W_ARSENAL_SMG_01",
+      "asset_slug": "smg_01_piper",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Very compact SMG with a short upper body and a straight, boxy magazine.",
+        "shape_brief": "- Build a compact rectangular receiver with a rounded top cover and a narrow lower frame. - Use a short front shroud with a simple circular barrel opening and small side vents. - Add a straight box magazine that extends visibly below the receiver; keep it a separate mesh. - Use a short folding stock made from two thin rails and a small shoulder pad. - Shape the grip as a compact curved polymer piece with a broad base. - Add a small open sight or low-profile reflex unit.",
+        "surface_details": "Minimal seams, a few molded grip grooves, and a small side plate.",
+        "materials": "Black polymer, dark coated metal, subtle satin highlights.",
+        "customization_zones": "Optic, muzzle, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_01_lod0.obj",
+          "sha256": "dbe6e9f1009c22e1ab3aadd30483d97bd952d5584461ce0220b603b8d73d8ebb",
+          "triangles": 8708
+        },
+        {
+          "path": "assets/weapons/models/smg_01_lod1.obj",
+          "sha256": "e5b3e4df5ffde2a80e5dd848b9629df42837d601fb4654ca0b255d0bc7f121ec",
+          "triangles": 3416
+        },
+        {
+          "path": "assets/weapons/models/smg_01_lod2.obj",
+          "sha256": "0e7d77081c50feb39f87d879e3934719ef66a3cd5268f738fb22dd78445e2a15",
+          "triangles": 1004
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.0,
+            0,
+            0.1730000007
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.379999995,
+            0,
+            0.12399999819999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.22999995899999998,
+            0,
+            0.0709999989
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11599999878
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.08000001299999998,
+            0,
+            0.105999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12999999500000003,
+            0,
+            -0.037000008000000015
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_01.json",
+        "sha256": "8ae1ffac8e0b9421526a523b5ef16708b92ee27d56d216ebddca05086e676bfc"
+      }
+    },
+    {
+      "spec_number": 12,
+      "code": "SMG-02",
+      "name": "Mantis",
+      "display_name": "SMG-02 Mantis",
+      "category": "Submachine guns",
+      "planned_weapon_id": 38,
+      "batch": 3,
+      "symbol": "W_ARSENAL_SMG_02",
+      "asset_slug": "smg_02_mantis",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Angular compact SMG with a sloped front shroud and a distinctive top spine.",
+        "shape_brief": "- Use a wedge-shaped receiver, taller at the rear and tapering toward the front. - Create a faceted handguard with triangular side planes and a raised top spine. - Keep the barrel short and partially recessed within the front shroud. - Add a curved compact magazine with a broad lower end and a smooth front face. - Use a skeletonized stock with a single upper rail and a compact butt pad. - The grip should be sharply angled and textured with small recessed dots. - Add a tiny enclosed optic.",
+        "surface_details": "Angular panel breaks, short cooling slots, and two contrasting side plates.",
+        "materials": "Charcoal metal, black polymer, optional muted green panels.",
+        "customization_zones": "Optic, muzzle, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_02_lod0.obj",
+          "sha256": "e6cc4febb13e08d252ed48ace3cbf4a6ea4293ba011eec1fba69e7aebc42118f",
+          "triangles": 10540
+        },
+        {
+          "path": "assets/weapons/models/smg_02_lod1.obj",
+          "sha256": "490875f547d7ad128e71cd5ddb12774752158d30f31cd9b5758ce5884b965c21",
+          "triangles": 3836
+        },
+        {
+          "path": "assets/weapons/models/smg_02_lod2.obj",
+          "sha256": "9d8bb3d74dd1affacdae946080f681a134cfa901e882e2c4b28b12153c7d684e",
+          "triangles": 908
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.019999981,
+            0,
+            0.1990000012
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.429999977,
+            0,
+            0.1260000022
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.21999999900000006,
+            0,
+            0.0730000029
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11800000278
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.11999998999999997,
+            0,
+            0.108000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.11000001400000003,
+            0,
+            -0.036999992999999995
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_02.json",
+        "sha256": "117ce0f82ff53613962626de8849e3b604f6078365c8417018a985c6331ec869"
+      }
+    },
+    {
+      "spec_number": 13,
+      "code": "SMG-03",
+      "name": "Switchback",
+      "display_name": "SMG-03 Switchback",
+      "category": "Submachine guns",
+      "planned_weapon_id": 39,
+      "batch": 3,
+      "symbol": "W_ARSENAL_SMG_03",
+      "asset_slug": "smg_03_switchback",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Tall, narrow SMG with a prominent vertical magazine profile.",
+        "shape_brief": "- Make a slim receiver with a long top cover and a narrow front body. - Use a tall, straight magazine with a slightly curved lower end; it should be a major silhouette feature. - Add a short barrel with a smooth cylindrical outer sleeve. - Use a compact side-folding stock with a visible hinge cover and a narrow butt plate. - Create a slim grip with a rounded palm swell and a small trigger guard. - Fit simple iron sights and an optional compact optic mount.",
+        "surface_details": "Tall magazine ribs, narrow side grooves, and a small molded serial panel.",
+        "materials": "Dark grey metal, matte polymer, rubber butt surface.",
+        "customization_zones": "Optic, muzzle, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_03_lod0.obj",
+          "sha256": "97e0a78a514513c3104ba3a48fe9d9de2eea35bd9b9a8951c51e555c2fa7c7a6",
+          "triangles": 8420
+        },
+        {
+          "path": "assets/weapons/models/smg_03_lod1.obj",
+          "sha256": "295d99acb355eef9065c6ef1de65dc514216ad63b92be39b4b7f7f8e53aa0897",
+          "triangles": 3272
+        },
+        {
+          "path": "assets/weapons/models/smg_03_lod2.obj",
+          "sha256": "71d0c87c8984a6194c1492426e42d8b6dfacea4adc3702ba037db1e1aabfe950",
+          "triangles": 1104
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.0,
+            0,
+            0.17099999659999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.440000027,
+            0,
+            0.12299999619999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.22999998900000002,
+            0,
+            0.0699999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11499999678
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.06999999299999998,
+            0,
+            0.104999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.125,
+            0,
+            -0.036000006000000015
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_03.json",
+        "sha256": "9bf809d74460bbb069117b2ac6845c43f4c444ed9ab7897241a85f63dd7b001d"
+      }
+    },
+    {
+      "spec_number": 14,
+      "code": "SMG-04",
+      "name": "Vesper",
+      "display_name": "SMG-04 Vesper",
+      "category": "Submachine guns",
+      "planned_weapon_id": 40,
+      "batch": 3,
+      "symbol": "W_ARSENAL_SMG_04",
+      "asset_slug": "smg_04_vesper",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Smooth, futuristic-leaning SMG with a rounded receiver and integrated-looking front shell.",
+        "shape_brief": "- Create a smooth receiver with large curved chamfers and minimal visible fasteners. - Blend the front shroud into the receiver using overlapping but clearly separate mesh parts. - Use a short barrel with a recessed dark muzzle opening. - Add a compact curved magazine with a broad base and a subtle translucent window panel (visual only). - Use a small retractable-style stock with twin narrow supports. - Shape the grip as a soft, ergonomic curve with fine stippling. - Add a low-profile reflex sight with a rounded protective frame.",
+        "surface_details": "Soft panel lines, narrow cooling slits, and a small contrasting top insert.",
+        "materials": "Satin graphite, dark polymer, smoked translucent accent.",
+        "customization_zones": "Optic, muzzle, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_04_lod0.obj",
+          "sha256": "c3003022d4a2221f6593dbe5a4cadf9169d5ca504d68f9c2f6b47450b9d30378",
+          "triangles": 9896
+        },
+        {
+          "path": "assets/weapons/models/smg_04_lod1.obj",
+          "sha256": "435d1c212a28f11fa38fca24d8476b9b280d7e552c3c0c1512161c603f642e97",
+          "triangles": 3440
+        },
+        {
+          "path": "assets/weapons/models/smg_04_lod2.obj",
+          "sha256": "194894eb597a09cf2e1ffde221bdf8482b4ce324689f307ac014cb9083285d8b",
+          "triangles": 1160
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.02000001100000004,
+            0,
+            0.1850000026
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.380000025,
+            0,
+            0.1250000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.20000001699999997,
+            0,
+            0.0720000009
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.11700000078
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.12000000500000002,
+            0,
+            0.107000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10499998899999996,
+            0,
+            -0.037999994999999995
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_04.json",
+        "sha256": "c430229b600786160cfb5793da7f4180f0d0dd6a8d403f094382342df0dc9440"
+      }
+    },
+    {
+      "spec_number": 15,
+      "code": "SMG-05",
+      "name": "Rook",
+      "display_name": "SMG-05 Rook",
+      "category": "Submachine guns",
+      "planned_weapon_id": 41,
+      "batch": 3,
+      "symbol": "W_ARSENAL_SMG_05",
+      "asset_slug": "smg_05_rook",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Heavy compact SMG with a broad rectangular body and a thick front assembly.",
+        "shape_brief": "- Use a wide, slab-sided receiver with a reinforced top plate and a deep lower body. - Add a thick rectangular front shroud with a few large recessed vents. - Keep the barrel short and stout, with a broad muzzle collar. - Use a straight box magazine with a flared floorplate. - Add a solid compact stock with a wide shoulder surface and a slightly raised cheek area. - Make the grip broad and angular with deep horizontal texture bands. - Use a robust enclosed optic housing.",
+        "surface_details": "Large side screws, raised reinforcement ribs, and a few worn corners.",
+        "materials": "Blackened steel, heavy polymer, muted grey details.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_05_lod0.obj",
+          "sha256": "b5b0934b49a0a001ade66140dfedef913ec9c79112fe660bfe799ead8cdc48c8",
+          "triangles": 12164
+        },
+        {
+          "path": "assets/weapons/models/smg_05_lod1.obj",
+          "sha256": "372258dd9a420b59e046212d0e00ce72230b186a60b23d2374f3634c29b734f9",
+          "triangles": 4440
+        },
+        {
+          "path": "assets/weapons/models/smg_05_lod2.obj",
+          "sha256": "bef2e5b4fd62c876580f1c54ae513fdfce798360755e9d2a2be951fcd53d9472",
+          "triangles": 1064
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.0,
+            0,
+            0.2010000046
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.460000008,
+            0,
+            0.1290000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.28000000099999994,
+            0,
+            0.0760000009
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.12100000078
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.09000000400000002,
+            0,
+            0.111000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.120000004,
+            0,
+            -0.03900000499999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_05.json",
+        "sha256": "a776a3ec1c5275946974d33271f505b9496b48ce43da1165c12dfd1a3b05e005"
+      }
+    },
+    {
+      "spec_number": 16,
+      "code": "SMG-06",
+      "name": "Lumen",
+      "display_name": "SMG-06 Lumen",
+      "category": "Submachine guns",
+      "planned_weapon_id": 42,
+      "batch": 4,
+      "symbol": "W_ARSENAL_SMG_06",
+      "asset_slug": "smg_06_lumen",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Slim, lightweight SMG with a long narrow top line and minimal rear mass.",
+        "shape_brief": "- Create a narrow receiver with a clean, straight top plane and gently curved underside. - Use a slim vented handguard with long vertical slots. - Add a narrow barrel sleeve and a small flush muzzle end. - Use a minimal wire-like stock with a padded shoulder contact. - Make the magazine narrow and slightly tapered, with a visible base plate. - Shape the grip as a thin ergonomic curve. - Use tiny flip sights and no optic on the base model.",
+        "surface_details": "Fine grooves, two small side plates, and understated fictional markings.",
+        "materials": "Dark anodized metal, charcoal polymer, optional light grey accents.",
+        "customization_zones": "Optic, muzzle, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_06_lod0.obj",
+          "sha256": "53a7ed515e29209d3fc7b3f8e9ae73ae65fa48bff8841dd1d287c5a422656d11",
+          "triangles": 9572
+        },
+        {
+          "path": "assets/weapons/models/smg_06_lod1.obj",
+          "sha256": "6597ee9b76b9d5273bca1610a54a0e3bb7761df4b00b62a45b54562687adebc5",
+          "triangles": 3848
+        },
+        {
+          "path": "assets/weapons/models/smg_06_lod2.obj",
+          "sha256": "bfc2bb58cc6445c5e51f5717d6837d9a2b5b2c0ed46013b3965edb5c6206a170",
+          "triangles": 1076
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.0,
+            0,
+            0.1669999956
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.48999998000000006,
+            0,
+            0.11999999719999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.25999996100000006,
+            0,
+            0.0669999979
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11199999778
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.11000001399999998,
+            0,
+            0.101999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.11999997500000004,
+            0,
+            -0.03800000300000002
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_06.json",
+        "sha256": "f9553ddfccb19ced9a8f67d7c8b1c6a31771df4b2536ef645d492288798fa7c3"
+      }
+    },
+    {
+      "spec_number": 17,
+      "code": "SMG-07",
+      "name": "Badger",
+      "display_name": "SMG-07 Badger",
+      "category": "Submachine guns",
+      "planned_weapon_id": 43,
+      "batch": 4,
+      "symbol": "W_ARSENAL_SMG_07",
+      "asset_slug": "smg_07_badger",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact SMG with a chunky front and a distinctive curved magazine.",
+        "shape_brief": "- Make the receiver short and tall, with a broad rear cap. - Add a rounded polygonal front shroud with deep side scallops. - Use a curved magazine that sweeps forward, with two broad reinforcing ribs. - Add a compact fixed stock with a thick rubber pad and a visible cheek contour. - Use a chunky grip with a flared base and molded finger texture. - Fit a small tubular optic with a protective bridge.",
+        "surface_details": "Scalloped vents, magazine ribs, and a small raised receiver badge.",
+        "materials": "Dark metal, black polymer, optional tan magazine.",
+        "customization_zones": "Optic, muzzle, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_07_lod0.obj",
+          "sha256": "0c5bc7c39c2eb3ca4f7874326c542198b14aab65bf7a183a545b190f19a4a261",
+          "triangles": 11604
+        },
+        {
+          "path": "assets/weapons/models/smg_07_lod1.obj",
+          "sha256": "9c899e5d0324b68cc61570f83d856f086c823813fb33c16d1a1e356a5ff49f2f",
+          "triangles": 4408
+        },
+        {
+          "path": "assets/weapons/models/smg_07_lod2.obj",
+          "sha256": "367c41c92106bcf828a191f3a02ac560e622a64b319cac94b3dee1d966f32303",
+          "triangles": 1376
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.0,
+            0,
+            0.2039999958
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.379999996,
+            0,
+            0.1279999982
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.24000001000000004,
+            0,
+            0.0749999989
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11999999878
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.08500000799999999,
+            0,
+            0.109999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.125,
+            0,
+            -0.03599999899999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_07.json",
+        "sha256": "58a6fa0bc861aa99aced3422f9bb8f309f1c665768f38db9633dd5d96e2a8240"
+      }
+    },
+    {
+      "spec_number": 18,
+      "code": "SMG-08",
+      "name": "Wisp",
+      "display_name": "SMG-08 Wisp",
+      "category": "Submachine guns",
+      "planned_weapon_id": 44,
+      "batch": 4,
+      "symbol": "W_ARSENAL_SMG_08",
+      "asset_slug": "smg_08_wisp",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Very short, rounded personal-defense-style SMG with a distinctive top-mounted accessory rail.",
+        "shape_brief": "- Create a compact rounded receiver with a gently sloping rear shell. - Use a short integrated-looking front shroud with two narrow side vents. - The barrel should barely project from the shroud. - Use a compact magazine with a smooth curved face and a broad base. - Add a small rear brace with a single central support and a padded end. - Keep the grip narrow, with a pronounced beavertail and stippled surface. - Add a tiny reflex optic on a raised bridge.",
+        "surface_details": "Rounded panel seams, molded stipple, and a few recessed screws.",
+        "materials": "Matte black polymer, graphite metal, subtle rubber details.",
+        "customization_zones": "Optic, muzzle, stock/brace, magazine. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/smg_08_lod0.obj",
+          "sha256": "67ac74890302c6cfba183766d2193950372c45a0e44ff892494704fd5aba0733",
+          "triangles": 9460
+        },
+        {
+          "path": "assets/weapons/models/smg_08_lod1.obj",
+          "sha256": "cb79d8a27cf231c4f71e4d82170d9c8bdf96f011869cc4397762ac8997f2a659",
+          "triangles": 3368
+        },
+        {
+          "path": "assets/weapons/models/smg_08_lod2.obj",
+          "sha256": "966398254216c28576cf07bf9cf3e691a41b1e6c0bfa43f1c19fd90962f6b037",
+          "triangles": 1028
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.0,
+            0,
+            0.201000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.280000001,
+            0,
+            0.11900000320000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.17500001199999998,
+            0,
+            0.0660000039
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11100000378000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.07999999799999999,
+            0,
+            0.101000004
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10999998500000002,
+            0,
+            -0.03899999700000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/smg_08.json",
+        "sha256": "a0307fb7cfd63cd7adffe6d9260eebf54902365d844c3fd56729d7708cba7bda"
+      }
+    },
+    {
+      "spec_number": 19,
+      "code": "SG-01",
+      "name": "Mastiff",
+      "display_name": "SG-01 Mastiff",
+      "category": "Shotguns",
+      "planned_weapon_id": 45,
+      "batch": 4,
+      "symbol": "W_ARSENAL_SG_01",
+      "asset_slug": "sg_01_mastiff",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Traditional pump-action shotgun with a long front tube and a substantial shoulder stock.",
+        "shape_brief": "- Build a rounded rectangular receiver with a smooth top and a slightly deeper lower section. - Use a long cylindrical barrel above a parallel magazine tube; keep both visually distinct. - Add a ribbed pump fore-end with a broad oval cross-section and visible slide rails as exterior cosmetic elements. - Create a solid shoulder stock with a curved cheek line and a broad rubber butt pad. - Use a rounded pistol grip integrated into the stock. - Add a simple front bead-like sight and a minimal top rib.",
+        "surface_details": "Wood or polymer fore-end texture, small metal bands, subtle receiver markings.",
+        "materials": "Blued steel, dark walnut or black polymer, rubber butt pad.",
+        "customization_zones": "Optic rail, muzzle cosmetic, stock, fore-end skin."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sg_01_lod0.obj",
+          "sha256": "27730ece9392c7697a6ea6792bdc698d4398d2bb506705623708ef26b81ecc17",
+          "triangles": 8744
+        },
+        {
+          "path": "assets/weapons/models/sg_01_lod1.obj",
+          "sha256": "68d9e02fdfea190a7e75cfc428b35bdccae3d054e0361716c216f92ba7541e0e",
+          "triangles": 3092
+        },
+        {
+          "path": "assets/weapons/models/sg_01_lod2.obj",
+          "sha256": "4aaa5592c1e7dfadd840311407da49d842e06a4b56632af62944cf0da0cafdff",
+          "triangles": 1296
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.03000000199999997,
+            0,
+            0.17099999659999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.85000002,
+            0,
+            0.13199999769999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.40999996600000005,
+            0,
+            0.0699999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499997599999998,
+            0.0500000007,
+            0.11499999678
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15000000599999996,
+            0,
+            0.104999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.11000001399999998,
+            -0.0120000001,
+            0.004999995999999993
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sg_01.json",
+        "sha256": "7d4e238ca614c4b180e3d362aa715e066c08247b2a637c8492f95b9fe314d569"
+      }
+    },
+    {
+      "spec_number": 20,
+      "code": "SG-02",
+      "name": "Breach",
+      "display_name": "SG-02 Breach",
+      "category": "Shotguns",
+      "planned_weapon_id": 46,
+      "batch": 4,
+      "symbol": "W_ARSENAL_SG_02",
+      "asset_slug": "sg_02_breach",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact tactical shotgun with a boxier receiver and short, thick front end.",
+        "shape_brief": "- Use a compact angular receiver with a raised top plane and a deep lower housing. - Add a short thick barrel shroud with a clear circular muzzle opening. - The pump fore-end should be short and broad, with aggressive molded ribs. - Use a compact fixed stock with a broad butt pad and a simple cheek shelf. - Add a pronounced trigger guard and chunky grip. - Fit a low-profile open sight on a short top rail.",
+        "surface_details": "Reinforced side plates, deep fore-end ribs, and a small contrasting front collar.",
+        "materials": "Dark coated metal, black polymer, rubber accents.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, fore-end."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sg_02_lod0.obj",
+          "sha256": "1e714cc5589a62a9d3af775b834cdbf94561ab978a53ddc77b6db012cef32728",
+          "triangles": 10304
+        },
+        {
+          "path": "assets/weapons/models/sg_02_lod1.obj",
+          "sha256": "e848d93aad9e2fcb8c326f64286e5606d65640101e95ce17e6b85801abe3fde7",
+          "triangles": 3788
+        },
+        {
+          "path": "assets/weapons/models/sg_02_lod2.obj",
+          "sha256": "ccee34d2ccdcf7ed72e3513c6c74d128b006f4ee55c6d25cc974694f59a74657",
+          "triangles": 1104
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.030000001,
+            0,
+            0.19500000020000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.609999953,
+            0,
+            0.14200000270000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.300000012,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.14000001500000003,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.11000001399999998,
+            -0.0120000001,
+            0.015000000999999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sg_02.json",
+        "sha256": "43f5a89a92624e294df896a978917cdce02ee2a6ce9c93f46022d77f1c3d98d8"
+      }
+    },
+    {
+      "spec_number": 21,
+      "code": "SG-03",
+      "name": "Riptide",
+      "display_name": "SG-03 Riptide",
+      "category": "Shotguns",
+      "planned_weapon_id": 47,
+      "batch": 5,
+      "symbol": "W_ARSENAL_SG_03",
+      "asset_slug": "sg_03_riptide",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Bullpup-style shotgun with a compact overall length and a deep rear housing.",
+        "shape_brief": "- Create a long upper shell with a broad rear section and a tapered front handguard. - Make the rear housing a separate, softly faceted body with a rounded butt end. - Use a short front barrel sleeve that sits inside a protective outer shroud. - Add a vertical, slightly curved fore-end with deep horizontal grip bands. - Keep the grip forward of the rear housing; use a large trigger guard. - Use a compact optic bridge and a short top rail.",
+        "surface_details": "Molded shell contours, side access panels, and subtle warning decals.",
+        "materials": "Matte polymer shell, dark steel barrel, rubberized grip zones.",
+        "customization_zones": "Optic, muzzle cosmetic, side accessory."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Side"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sg_03_lod0.obj",
+          "sha256": "997b88a94905409a749e2f2d082c2e2389fb591edf6aa796755a78d4398c7bf1",
+          "triangles": 7896
+        },
+        {
+          "path": "assets/weapons/models/sg_03_lod1.obj",
+          "sha256": "9d8e0f7eca82fcec0cb7857ab638aa6d0e42a6550a14dd1daa740a748d6a529b",
+          "triangles": 3144
+        },
+        {
+          "path": "assets/weapons/models/sg_03_lod2.obj",
+          "sha256": "9cdac31615c3115196a04c73ad6738041aea231a6be56055e2f5b69bab14a97d",
+          "triangles": 932
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.15000000600000002,
+            0,
+            0.225000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.439999998,
+            0,
+            0.14200000270000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.20999997799999992,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.4000000060000001,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.27000001100000004,
+            -0.0549999997,
+            0.0750000029
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sg_03.json",
+        "sha256": "7d2a583f4bb764e52d321bd86717fee2aed518366d1f5fd583faf77ffbbb8475"
+      }
+    },
+    {
+      "spec_number": 22,
+      "code": "SG-04",
+      "name": "Ironclad",
+      "display_name": "SG-04 Ironclad",
+      "category": "Shotguns",
+      "planned_weapon_id": 48,
+      "batch": 5,
+      "symbol": "W_ARSENAL_SG_04",
+      "asset_slug": "sg_04_ironclad",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Heavy semi-automatic-style shotgun with a thick receiver and a box magazine.",
+        "shape_brief": "- Build a deep rectangular receiver with broad side plates and a pronounced upper cover. - Use a thick barrel with a long angular shroud and a compact muzzle end. - Add a large detachable box magazine with a broad rectangular silhouette and a reinforced base. - Create a sturdy adjustable stock with twin side supports and a thick butt pad. - Use a broad ergonomic grip and a large trigger guard. - Add a compact enclosed optic housing.",
+        "surface_details": "Large reinforcement ribs, recessed screw heads, and a two-tone magazine panel.",
+        "materials": "Blackened metal, dark polymer, muted grey accents.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sg_04_lod0.obj",
+          "sha256": "5f2fda8681b1abc0d8f7d64c73f40c2c60c4264c0a6de6aac8f6e43371525292",
+          "triangles": 10472
+        },
+        {
+          "path": "assets/weapons/models/sg_04_lod1.obj",
+          "sha256": "995bfe4d6d563cf87d0482f9213239211f9dea4bd5aaf01a69e1d26a8f0af32c",
+          "triangles": 4432
+        },
+        {
+          "path": "assets/weapons/models/sg_04_lod2.obj",
+          "sha256": "46bd7fa1b9d9ea19039256847f51d680d7345428b0c7bfe8ae97f1084a90e47f",
+          "triangles": 1124
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.04999998199999994,
+            0,
+            0.2179999944
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.71000004,
+            0,
+            0.1469999977
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.340000034,
+            0,
+            0.0849999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.12999999678
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.18999999699999998,
+            0,
+            0.119999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.110000015,
+            0,
+            -0.03999999900000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sg_04.json",
+        "sha256": "1c13e2698fb0cdd45a3f3dca3835795b83ae48843004f4af84354e2452b51177"
+      }
+    },
+    {
+      "spec_number": 23,
+      "code": "SG-05",
+      "name": "Undertow",
+      "display_name": "SG-05 Undertow",
+      "category": "Shotguns",
+      "planned_weapon_id": 49,
+      "batch": 5,
+      "symbol": "W_ARSENAL_SG_05",
+      "asset_slug": "sg_05_undertow",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Sleek, modern shotgun with a long smooth fore-end and a slender stock.",
+        "shape_brief": "- Use a low-profile receiver with rounded edges and a smooth upper cover. - Create a long fore-end with an oval cross-section, shallow grooves, and a narrow underside. - Add a slim barrel with a subtle front collar. - Use a lightweight stock with a curved cheek rest and a thin rubber butt surface. - Keep the grip slim and gently curved. - Add a small open sight and a clean top plane.",
+        "surface_details": "Fine longitudinal grooves, small side insert, and restrained fasteners.",
+        "materials": "Satin dark metal, charcoal polymer, optional deep navy cosmetic panels.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, fore-end."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sg_05_lod0.obj",
+          "sha256": "93b658b051262cdcae6a39c550ea89d5c0d7484cc971f636a761078ee817ef4c",
+          "triangles": 7808
+        },
+        {
+          "path": "assets/weapons/models/sg_05_lod1.obj",
+          "sha256": "4adfbb1713b1728b400d7214ae799a748718b11fc4345289dfd29c26ceaab9f3",
+          "triangles": 3200
+        },
+        {
+          "path": "assets/weapons/models/sg_05_lod2.obj",
+          "sha256": "1c11830b2eb1f1703f9c809e349e62c6611b0274f387c008817aa8f89754092f",
+          "triangles": 1332
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.04000002199999997,
+            0,
+            0.1599999964
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.89999998,
+            0,
+            0.1219999995
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.5099999900000001,
+            0,
+            0.0599999987
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499997599999998,
+            0.0500000007,
+            0.10499999858
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15000000599999996,
+            0,
+            0.0949999988
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.11000001399999998,
+            -0.0120000001,
+            -0.005000002200000006
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sg_05.json",
+        "sha256": "b8976426d3324d92877fad238d0a1854c58efdc00c653af5a189c28cea5d9c3e"
+      }
+    },
+    {
+      "spec_number": 24,
+      "code": "SG-06",
+      "name": "Thunderhead",
+      "display_name": "SG-06 Thunderhead",
+      "category": "Shotguns",
+      "planned_weapon_id": 50,
+      "batch": 5,
+      "symbol": "W_ARSENAL_SG_06",
+      "asset_slug": "sg_06_thunderhead",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Oversized, industrial-looking shotgun with a broad receiver and pronounced front shroud.",
+        "shape_brief": "- Create a large blocky receiver with stepped side armor and a deep underside. - Use a thick barrel assembly surrounded by a polygonal shroud with broad cooling cutouts. - Add a heavy pump/fore-end with large grip blocks and visible seam lines. - Use a reinforced stock with a broad cheek surface and thick butt pad. - Make the grip oversized, with a rounded palm swell and deep molded texture. - Fit a rugged optic with a protective hood.",
+        "surface_details": "Industrial ribs, large panel bolts, scuffed corners, and a warning-color accent panel.",
+        "materials": "Dark steel, black polymer, restrained safety-orange cosmetic detail.",
+        "customization_zones": "Optic, muzzle cosmetic, underbarrel, stock. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sg_06_lod0.obj",
+          "sha256": "3ae5d0eaaf536954f43e1ed63b9502618f73da41eef2285e5e0c74ba763913e1",
+          "triangles": 13056
+        },
+        {
+          "path": "assets/weapons/models/sg_06_lod1.obj",
+          "sha256": "007f0e5055f5ec1a463ef877961d903d00acb3a547b948d66776d72f749332be",
+          "triangles": 5156
+        },
+        {
+          "path": "assets/weapons/models/sg_06_lod2.obj",
+          "sha256": "b1c2390be881cd79ee3ee8b2c34dab82d73afcb794427b93bc176b40e68eb381",
+          "triangles": 1224
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.049999982,
+            0,
+            0.242000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.730000019,
+            0,
+            0.1540000047
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.33000004299999997,
+            0,
+            0.0920000039
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999976000000035,
+            0.0500000007,
+            0.13700000378
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.209999979,
+            0,
+            0.127000004
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.11000001400000003,
+            -0.0120000001,
+            0.027000002999999995
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sg_06.json",
+        "sha256": "ac3a8d95482364fc4fcb1d264db191fc7ef82a6527205e6bf91ed73da8b64055"
+      }
+    },
+    {
+      "spec_number": 25,
+      "code": "SR-01",
+      "name": "Longview",
+      "display_name": "SR-01 Longview",
+      "category": "Sniper and precision rifles",
+      "planned_weapon_id": 51,
+      "batch": 5,
+      "symbol": "W_ARSENAL_SR_01",
+      "asset_slug": "sr_01_longview",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Classic bolt-action-inspired precision rifle with a long barrel and a traditional stock.",
+        "shape_brief": "- Build a slim receiver with a rounded top and a clean side profile. - Use a long, slender barrel with a subtle taper and a simple muzzle end. - Create a full-length precision stock with a raised cheek rest, broad fore-end, and adjustable-looking butt section. - Add a prominent tubular scope with a long central body, two lens bells, and simple adjustment turrets. - Include a clearly visible bolt-handle silhouette as an exterior cosmetic part. - Use a broad trigger guard and a restrained magazine floorplate.",
+        "surface_details": "Fine stock grain or polymer texture, small receiver screws, and subtle scope markings.",
+        "materials": "Blued metal, dark walnut or matte polymer, black optic glass.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, bipod visual accessory."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sr_01_lod0.obj",
+          "sha256": "8f270c16d6357254c9b5d91f05197066c1c5798527853b20b7b6c2f3425c4014",
+          "triangles": 7096
+        },
+        {
+          "path": "assets/weapons/models/sr_01_lod1.obj",
+          "sha256": "a5adc67ddb3ee92c948518f261625887f337e8634b8d55682cab3de4ae4c773f",
+          "triangles": 3326
+        },
+        {
+          "path": "assets/weapons/models/sr_01_lod2.obj",
+          "sha256": "15d8c82c2aa1cc743184fd88a7f630ffea88eb7ce17f09b7bf61109aacd983f2",
+          "triangles": 1546
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.07000002300000002,
+            0,
+            0.1869999985
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            1.0000000310000001,
+            0,
+            0.1359999995
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.400000006,
+            0,
+            0.06500000090000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0500000007,
+            0.11000000078000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.139999985,
+            0,
+            0.100000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12000003499999995,
+            0,
+            0.052000000600000006
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sr_01.json",
+        "sha256": "47ead90b8efeca181ef47d17c28aa632453ae9c6a7547832cab911d37c0fcc9a"
+      }
+    },
+    {
+      "spec_number": 26,
+      "code": "SR-02",
+      "name": "Glacier",
+      "display_name": "SR-02 Glacier",
+      "category": "Sniper and precision rifles",
+      "planned_weapon_id": 52,
+      "batch": 6,
+      "symbol": "W_ARSENAL_SR_02",
+      "asset_slug": "sr_02_glacier",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Modern precision rifle with a straight chassis and skeletal adjustable stock.",
+        "shape_brief": "- Create a long angular chassis with a flat underside and faceted side panels. - Use a long exposed barrel with a slim profile and a small front collar. - Add a full-length top rail and a large tubular optic with a broad objective bell. - Build a skeletal stock with two side struts, an open center, a cheek pad, and a broad butt plate. - Use a vertical-ish ergonomic grip with textured panels. - Add a broad magazine silhouette beneath the receiver.",
+        "surface_details": "Chassis slots, small adjustment knobs as visual details, and a few contrasting polymer inserts.",
+        "materials": "Graphite metal, black polymer, cool grey accents.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, bipod."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sr_02_lod0.obj",
+          "sha256": "be2e250ac94d568001a31f43b2e2b287f4dfb326dfbebd64a76507b59f1d001e",
+          "triangles": 10440
+        },
+        {
+          "path": "assets/weapons/models/sr_02_lod1.obj",
+          "sha256": "532e3dfcacd0e980b660afa3b5fa1f1356cb97bb5a38a11a1c6cf8b895f215ed",
+          "triangles": 5018
+        },
+        {
+          "path": "assets/weapons/models/sr_02_lod2.obj",
+          "sha256": "ee26f2e3d06a8b47f21b65419a96b3e54d74c8c9b9bfb42b8bd451119a838599",
+          "triangles": 1834
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.07999998300000005,
+            0,
+            0.215000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            1.05999994,
+            0,
+            0.1570000014
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.430000007,
+            0,
+            0.0800000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499997599999998,
+            0.0500000007,
+            0.12500000178
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.159999997,
+            0,
+            0.115000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12000000400000005,
+            0,
+            -0.004999994999999993
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sr_02.json",
+        "sha256": "b59d40a942e6aa844fcf79e1e857cdae27fe31b438e0026db6830d89599bbb30"
+      }
+    },
+    {
+      "spec_number": 27,
+      "code": "SR-03",
+      "name": "Monarch",
+      "display_name": "SR-03 Monarch",
+      "category": "Sniper and precision rifles",
+      "planned_weapon_id": 53,
+      "batch": 6,
+      "symbol": "W_ARSENAL_SR_03",
+      "asset_slug": "sr_03_monarch",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Elegant long-range rifle with a refined wooden stock and restrained metalwork.",
+        "shape_brief": "- Use a slim receiver with a gently curved top and a polished but non-reflective finish. - Create a long tapered barrel with a simple front sight detail. - Make the stock a continuous sculpted wooden form with a high cheek line, narrow wrist, and broad shoulder end. - Add a medium-length scope with classic cylindrical proportions and minimal external clutter. - Include a small bolt-handle shape and a clean trigger guard. - Keep the magazine nearly flush with the underside.",
+        "surface_details": "Fine wood grain, delicate metal seams, small engraved crest, and lightly worn stock edges.",
+        "materials": "Dark walnut, blued steel, satin scope finish.",
+        "customization_zones": "Optic, muzzle cosmetic, stock cosmetic."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sr_03_lod0.obj",
+          "sha256": "ca59fc3dc36902d5d953bb4bc5cd75f0da240b54756c9db76e071f4f2645265a",
+          "triangles": 6328
+        },
+        {
+          "path": "assets/weapons/models/sr_03_lod1.obj",
+          "sha256": "44c2ee4ba2b2a306e27aa67afe96624055f1d099921b62a264ac23b8f4834194",
+          "triangles": 2942
+        },
+        {
+          "path": "assets/weapons/models/sr_03_lod2.obj",
+          "sha256": "f679c9e0a619bc9d2b72c7eb7f96a68f73b72783a0809bda6f90202ebd6b5c97",
+          "triangles": 1282
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.08999997399999998,
+            0,
+            0.15500000120000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            1.069999993,
+            0,
+            0.1149999983
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.430000007,
+            0,
+            0.04499999810000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.08999999798000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.12000000500000002,
+            0,
+            0.0799999982
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.14999997599999998,
+            0,
+            0.0369999967
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sr_03.json",
+        "sha256": "268c50d9f28a86f042886a0328426540155e091e1a8ec5f774d70bd5b1cfa4c4"
+      }
+    },
+    {
+      "spec_number": 28,
+      "code": "SR-04",
+      "name": "Nightjar",
+      "display_name": "SR-04 Nightjar",
+      "category": "Sniper and precision rifles",
+      "planned_weapon_id": 54,
+      "batch": 6,
+      "symbol": "W_ARSENAL_SR_04",
+      "asset_slug": "sr_04_nightjar",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact precision rifle with a thick barrel shroud and folding skeletal stock.",
+        "shape_brief": "- Build a short, deep receiver with a long top plane. - Use a thick polygonal barrel shroud that transitions into a narrower exposed barrel section. - Add a folding-style skeletal stock with two slim arms and a compact shoulder plate. - Fit a medium optic with a protective bridge and a slightly oversized front lens. - Use a broad magazine and a sharply angled grip. - Add a short fore-end with a flat underside and small accessory slots.",
+        "surface_details": "Angular chassis panels, shallow side vents, and a few reinforced joints.",
+        "materials": "Blackened metal, dark polymer, muted olive accents.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, bipod."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sr_04_lod0.obj",
+          "sha256": "37f4eec7fbda80e181b5a345e75e20e3f36e00b7b0642a151ccc45ee752870db",
+          "triangles": 10760
+        },
+        {
+          "path": "assets/weapons/models/sr_04_lod1.obj",
+          "sha256": "96aae82f33dcf3fc85110846f920aacf95cef966df2e59b47159b08102cf78dc",
+          "triangles": 5186
+        },
+        {
+          "path": "assets/weapons/models/sr_04_lod2.obj",
+          "sha256": "9e7d2ac266925e20775d7df19413742b13c833cd589902c4304a032cf7951848",
+          "triangles": 1882
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.049999982,
+            0,
+            0.240000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.719999973,
+            0,
+            0.1629999988
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.32999998299999994,
+            0,
+            0.0899999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.13499999978
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.14000001500000003,
+            0,
+            0.125
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12000000500000002,
+            0,
+            -0.015000001000000013
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sr_04.json",
+        "sha256": "531d46b94b301b8c084519ef4e0cb8f0b450fab3d766f16aa186067fa9fdb3b8"
+      }
+    },
+    {
+      "spec_number": 29,
+      "code": "SR-05",
+      "name": "Peregrine",
+      "display_name": "SR-05 Peregrine",
+      "category": "Sniper and precision rifles",
+      "planned_weapon_id": 55,
+      "batch": 6,
+      "symbol": "W_ARSENAL_SR_05",
+      "asset_slug": "sr_05_peregrine",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Lightweight marksman rifle with a long narrow barrel and a clean, modern stock.",
+        "shape_brief": "- Use a slim receiver with a gently sloped rear and a clean side plate. - Add a long narrow barrel that projects clearly beyond the handguard. - Create a narrow handguard with longitudinal ribs and a flat top rail. - Use an adjustable stock with a raised cheek rest, slim supports, and a compact butt pad. - Add a medium curved magazine with a smooth front face. - Fit a long, slender optic with two small turrets. - Keep the grip narrow with fine stippling.",
+        "surface_details": "Small panel seams, subtle engraved range-like marks, and a restrained accent stripe.",
+        "materials": "Satin graphite, black polymer, grey optic.",
+        "customization_zones": "Optic, muzzle cosmetic, underbarrel, stock, magazine."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sr_05_lod0.obj",
+          "sha256": "63d14893c55fc9e643fac5234674c9f8e72e81f8ef3b84c489949ab6d7d7fabe",
+          "triangles": 10296
+        },
+        {
+          "path": "assets/weapons/models/sr_05_lod1.obj",
+          "sha256": "64d6fc97c3fe1125929bf26819a90efdffb2d606b4de82a03eac6d719f69b9ad",
+          "triangles": 4946
+        },
+        {
+          "path": "assets/weapons/models/sr_05_lod2.obj",
+          "sha256": "f9dbebcdcf86283905ed06a037f6d1d279a2df626bf0013692c4644e39c318c7",
+          "triangles": 1690
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.06999999300000004,
+            0,
+            0.1969999965
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.92999995,
+            0,
+            0.1449999991
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.41000002599999996,
+            0,
+            0.0749999989
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999976000000035,
+            0.0500000007,
+            0.11999999878
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15999999599999998,
+            0,
+            0.109999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.13999998599999997,
+            0,
+            -0.019999996000000006
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sr_05.json",
+        "sha256": "2f60f9cec170162a2fa0e17a46891fbeed2e4448ae594d16bf47973b8acb3c27"
+      }
+    },
+    {
+      "spec_number": 30,
+      "code": "SR-06",
+      "name": "Colossus",
+      "display_name": "SR-06 Colossus",
+      "category": "Sniper and precision rifles",
+      "planned_weapon_id": 56,
+      "batch": 6,
+      "symbol": "W_ARSENAL_SR_06",
+      "asset_slug": "sr_06_colossus",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Oversized anti-materiel-inspired game rifle; extremely long and visually heavy, designed as a rare power weapon.",
+        "shape_brief": "- Create a long, thick central receiver with a broad upper spine and deep lower body. - Use an oversized barrel shroud with a clear stepped transition from receiver to barrel. - Add a large muzzle assembly with a dramatic but purely decorative faceted profile. - Build a heavy chassis stock with a broad cheek rest, thick shoulder pad, and a visible lower support foot. - Use a large box magazine with reinforced corners. - Fit an oversized scope with a long tube and broad protective lens rings. - Add a large carry handle or top bridge as a defining silhouette feature.",
+        "surface_details": "Large structural panels, reinforced ribs, fictional warning labels, and edge wear concentrated on protruding corners.",
+        "materials": "Dark steel, graphite chassis, rubber contact surfaces, muted brass details.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, bipod visual accessory. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sr_06_lod0.obj",
+          "sha256": "2dabc22e1ca233d0339afd8755aa6c5b5a8c03f601cdab5e55d1361ea354ab53",
+          "triangles": 12184
+        },
+        {
+          "path": "assets/weapons/models/sr_06_lod1.obj",
+          "sha256": "12f104818c64500da953b604c0f1a7c42e02819ca728aae544e04aac4232ae95",
+          "triangles": 5954
+        },
+        {
+          "path": "assets/weapons/models/sr_06_lod2.obj",
+          "sha256": "79dc91e879e3ffffa6e59ed06df7a286a89650f25f2d9fccb32ac58ef43ee1a1",
+          "triangles": 1762
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.10000002399999997,
+            0,
+            0.295000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            1.240000066,
+            0,
+            0.19900000469999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.449999986,
+            0,
+            0.1150000059
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.16000000577999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.19999998800000002,
+            0,
+            0.150000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.150000036,
+            0,
+            -0.01999999600000002
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sr_06.json",
+        "sha256": "e8e894fb3e20df1924b424fe1a9367dbba87674c0dd175de293d3cb989a0b9d6"
+      }
+    },
+    {
+      "spec_number": 31,
+      "code": "LMG-01",
+      "name": "Atlas",
+      "display_name": "LMG-01 Atlas",
+      "category": "Light machine guns",
+      "planned_weapon_id": 57,
+      "batch": 7,
+      "symbol": "W_ARSENAL_LMG_01",
+      "asset_slug": "lmg_01_atlas",
+      "legacy_name_collision": true,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Conventional squad automatic weapon with a long receiver and a boxy feed housing.",
+        "shape_brief": "- Make a long rectangular receiver with a deep lower body and a broad top cover. - Use a long barrel with a visible front shroud and a slightly heavier profile than a rifle barrel. - Add a large box magazine or feed container beneath the receiver; make its shape distinct from rifle magazines. - Use a sturdy fixed stock with a thick cheek surface and rubber butt pad. - Add a broad handguard with deep side grooves and a prominent carrying handle-like top feature. - Make the grip chunky and durable. - Add a compact rugged optic.",
+        "surface_details": "Broad top-cover seam, reinforced side plates, large fasteners, and a few worn edges.",
+        "materials": "Dark coated steel, black polymer, muted grey metal.",
+        "customization_zones": "Optic, muzzle cosmetic, underbarrel, stock, feed container skin."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/lmg_01_lod0.obj",
+          "sha256": "bec3cc0ed2f8038f758a039aa45e13ee1daefe8739be17f6fc968c55bce9d4c6",
+          "triangles": 12848
+        },
+        {
+          "path": "assets/weapons/models/lmg_01_lod1.obj",
+          "sha256": "38ce15512112feb9178ffba2078fa07e5a1702478cb0ba38f0fea55cd239d6bc",
+          "triangles": 6070
+        },
+        {
+          "path": "assets/weapons/models/lmg_01_lod2.obj",
+          "sha256": "cee9861006743ec11ebce13c49acf96ea1a336a7c34eae1073418b1ffb4ec52a",
+          "triangles": 1182
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.030000031000000038,
+            0,
+            0.260000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.920000019,
+            0,
+            0.1750000041
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.4799999589999999,
+            0,
+            0.10000000490000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.14500000478
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.17000001599999998,
+            0,
+            0.135000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.15999996699999997,
+            0,
+            -0.024999991
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/lmg_01.json",
+        "sha256": "4038b6b7ae02087e9b639b39426abca01f405fb76293dceeef5c3602b069f928"
+      }
+    },
+    {
+      "spec_number": 32,
+      "code": "LMG-02",
+      "name": "Goliath",
+      "display_name": "LMG-02 Goliath",
+      "category": "Light machine guns",
+      "planned_weapon_id": 58,
+      "batch": 7,
+      "symbol": "W_ARSENAL_LMG_02",
+      "asset_slug": "lmg_02_goliath",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Heavy support weapon with an oversized body and a distinctive top-mounted feed box.",
+        "shape_brief": "- Create a very broad receiver with a tall upper housing and deep side armor. - Add a long, thick barrel sleeve and a large faceted front shroud. - Place a prominent rectangular feed box on the upper side of the receiver; keep it visually separate and easy to read. - Use a heavy rear stock with a broad shoulder plate and a thick cheek rest. - Add a reinforced lower grip and a large trigger guard. - Include folded support legs as separate cosmetic meshes beneath the front body. - Fit a compact optic in a raised protective mount.",
+        "surface_details": "Large ribs, broad panel seams, exposed hinge-like details on support legs, and restrained warning markings.",
+        "materials": "Black steel, dark polymer, worn graphite edges.",
+        "customization_zones": "Optic, muzzle cosmetic, support-leg skin, stock, feed box skin."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/lmg_02_lod0.obj",
+          "sha256": "26be9a8a6bc7615323130cdd496163538968053265383e4e5eaa881175853b5a",
+          "triangles": 12928
+        },
+        {
+          "path": "assets/weapons/models/lmg_02_lod1.obj",
+          "sha256": "69771599130460ef2880b596f0cba13628bbd38b233d6754fc68219735f63c90",
+          "triangles": 6150
+        },
+        {
+          "path": "assets/weapons/models/lmg_02_lod2.obj",
+          "sha256": "844d26680afca05547008fdb7dfcc8d92f973a6291c20e0e766c2fcd3acceab4",
+          "triangles": 1266
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.060000002,
+            0,
+            0.329999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.9300000079999999,
+            0,
+            0.2079999964
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.4899999479999999,
+            0,
+            0.12499999590000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.16999999578
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.18000000700000002,
+            0,
+            0.159999996
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10000002399999997,
+            -0.101999998,
+            0.295000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/lmg_02.json",
+        "sha256": "0e09235c5af550e9ec0275d6f0251f5a53326ed075c049ece32f0504ba0813bb"
+      }
+    },
+    {
+      "spec_number": 33,
+      "code": "LMG-03",
+      "name": "Drumline",
+      "display_name": "LMG-03 Drumline",
+      "category": "Light machine guns",
+      "planned_weapon_id": 59,
+      "batch": 7,
+      "symbol": "W_ARSENAL_LMG_03",
+      "asset_slug": "lmg_03_drumline",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Compact LMG distinguished by a large drum-shaped ammunition container.",
+        "shape_brief": "- Build a compact but deep receiver with a rounded top and angular side panels. - Use a medium-long barrel with a thick front collar. - Add a large circular drum container beneath or beside the receiver; give it a broad outer rim and a shallow inset center. - Use a short, solid stock with a thick butt pad. - Create a wide handguard with horizontal grip ribs. - Add a chunky pistol grip with a flared base. - Fit a small enclosed optic.",
+        "surface_details": "Circular drum rings, side panel seams, grip ribs, and a few recessed fasteners.",
+        "materials": "Dark metal, matte polymer, optional contrasting drum finish.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, drum cosmetic."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/lmg_03_lod0.obj",
+          "sha256": "f78e4f013261c77be4f6d7c383ba454f5008f6d1849783a9263d1b5b77baee56",
+          "triangles": 12784
+        },
+        {
+          "path": "assets/weapons/models/lmg_03_lod1.obj",
+          "sha256": "0b6dd412fb4f059fe38620c13d48456f550eb98e3b252c65b5f5b9422a154073",
+          "triangles": 6074
+        },
+        {
+          "path": "assets/weapons/models/lmg_03_lod2.obj",
+          "sha256": "30ffd86b4efbacbc313e97f406a9002b3dd1ba348e00c63ee236118ab161ccd6",
+          "triangles": 1310
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.02999997200000004,
+            0,
+            0.239999994
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.690000054,
+            0,
+            0.16499999510000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.420000016,
+            0,
+            0.09499999490000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.13999999478
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.129999996,
+            0,
+            0.129999995
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.16000002600000002,
+            0,
+            -0.020000010999999984
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/lmg_03.json",
+        "sha256": "e33219cdc408f17b530f7fa3bea4f0f8186ea03a0df244070c59fb449ccb945b"
+      }
+    },
+    {
+      "spec_number": 34,
+      "code": "LMG-04",
+      "name": "Forge",
+      "display_name": "LMG-04 Forge",
+      "category": "Light machine guns",
+      "planned_weapon_id": 60,
+      "batch": 7,
+      "symbol": "W_ARSENAL_LMG_04",
+      "asset_slug": "lmg_04_forge",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Industrial heavy LMG with a long, squared receiver and an armored front end.",
+        "shape_brief": "- Use a long slab-sided receiver with chamfered corners and thick upper armor. - Build a large polygonal handguard with deep recessed vents and reinforced front cap. - Add a thick barrel visible through the front opening. - Use a boxy feed container beneath the body with a stepped lower edge. - Add a fixed stock with a wide shoulder pad and a high cheek line. - Make the grip broad and nearly vertical, with a textured front face. - Include a carry handle integrated into the upper shell.",
+        "surface_details": "Industrial ribs, inset rectangular panels, large bolt heads, and controlled edge wear.",
+        "materials": "Blackened steel, charcoal polymer, dark bronze accent plates.",
+        "customization_zones": "Optic, muzzle cosmetic, underbarrel, stock, feed container."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/lmg_04_lod0.obj",
+          "sha256": "9f4a13af884a76fbda54582b046924009e5e4a0c610ab6131bf9a4d32e8cadda",
+          "triangles": 11376
+        },
+        {
+          "path": "assets/weapons/models/lmg_04_lod1.obj",
+          "sha256": "f9179aff703426563969944d6f6f14e8c7f2f95968cc6f7b53693e894f6efc63",
+          "triangles": 5350
+        },
+        {
+          "path": "assets/weapons/models/lmg_04_lod2.obj",
+          "sha256": "df937fdc317513ef5a45f596d182e411a4e76ecf30c0ef23ae1b548066114c0f",
+          "triangles": 1046
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.06000000300000008,
+            0,
+            0.295000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.7800000269999999,
+            0,
+            0.18499999509999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.41000002599999996,
+            0,
+            0.1099999959
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.15499999577999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.18000000700000002,
+            0,
+            0.144999996
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.16000002599999996,
+            0,
+            -0.015000000000000013
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/lmg_04.json",
+        "sha256": "73b75732efb83d312b785204cf8dee6ed7a3c83ed920d656ae91cfee71487a9c"
+      }
+    },
+    {
+      "spec_number": 35,
+      "code": "LMG-05",
+      "name": "Tempest",
+      "display_name": "LMG-05 Tempest",
+      "category": "Light machine guns",
+      "planned_weapon_id": 61,
+      "batch": 7,
+      "symbol": "W_ARSENAL_LMG_05",
+      "asset_slug": "lmg_05_tempest",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Modern mobile support weapon with a slim receiver and an unusually long front assembly.",
+        "shape_brief": "- Create a narrow receiver with a long top rail and clean side panels. - Use an elongated handguard with a rounded hexagonal profile and evenly spaced shallow vents. - Add a long barrel with a modest outer sleeve and a compact muzzle end. - Use a folding stock with a thin central spine and two side supports. - Add a medium feed container with a clean rectangular shape and a slightly angled lower edge. - Use a slim grip with a rubberized back panel. - Fit a medium optic with a compact protective hood.",
+        "surface_details": "Longitudinal grooves, subtle panel breaks, and small polymer inserts.",
+        "materials": "Satin graphite metal, black polymer, muted grey details.",
+        "customization_zones": "Optic, muzzle cosmetic, underbarrel, stock, feed container."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Underbarrel",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/lmg_05_lod0.obj",
+          "sha256": "777c68adc7d46b105e7bc476c74b93c9813fc8fa2483aa9984fcf36fa8de1c7d",
+          "triangles": 12008
+        },
+        {
+          "path": "assets/weapons/models/lmg_05_lod1.obj",
+          "sha256": "4537462dac3bf3b13633943e60c9f526f6c6c3beefb6af1f4813e09bdcc30821",
+          "triangles": 5650
+        },
+        {
+          "path": "assets/weapons/models/lmg_05_lod2.obj",
+          "sha256": "0e85f74196a38731a41911cf5594d1e5c70d4e37ed1b8acd8c4acd627a8c0508",
+          "triangles": 1070
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.04000002199999997,
+            0,
+            0.222999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            1.12,
+            0,
+            0.1549999971
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.5399999600000001,
+            0,
+            0.0849999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499997599999998,
+            0.0500000007,
+            0.12999999678
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.159999997,
+            0,
+            0.119999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.14999997599999998,
+            0,
+            -0.015000008000000009
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/lmg_05.json",
+        "sha256": "fa0a920149ecd4a8d9cd09a946f11677303e334ef0f69fd88b95f7f625cb6895"
+      }
+    },
+    {
+      "spec_number": 36,
+      "code": "LMG-06",
+      "name": "Bulwark",
+      "display_name": "LMG-06 Bulwark",
+      "category": "Light machine guns",
+      "planned_weapon_id": 62,
+      "batch": 8,
+      "symbol": "W_ARSENAL_LMG_06",
+      "asset_slug": "lmg_06_bulwark",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Extremely robust defensive LMG with a low, wide body and heavy support furniture.",
+        "shape_brief": "- Make the receiver broad and low, with a deep lower shell and thick side plates. - Use a stout barrel sleeve and a large rectangular front shroud. - Add a broad feed box with reinforced corners and a prominent lid seam. - Use a heavy stock with a wide shoulder pad and a large cheek rest. - Add a wide fore-end with large grip panels. - Create a thick pistol grip with deep molded grooves. - Include a folded bipod-like support as separate exterior geometry.",
+        "surface_details": "Reinforcement ribs, broad chamfers, large fasteners, and a few chipped painted edges.",
+        "materials": "Dark steel, heavy polymer, optional olive drab panels.",
+        "customization_zones": "Optic, muzzle cosmetic, support legs, stock, feed box. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/lmg_06_lod0.obj",
+          "sha256": "5ec13b89164d8da7e2db1b2ebb0dfe861de45faedd969d6e95af588a1581f27b",
+          "triangles": 11584
+        },
+        {
+          "path": "assets/weapons/models/lmg_06_lod1.obj",
+          "sha256": "3b40a00ac8bf05c902b808a1692fff42d1ad31e30bc9e6c02e4ac9a3d1bd118c",
+          "triangles": 5438
+        },
+        {
+          "path": "assets/weapons/models/lmg_06_lod2.obj",
+          "sha256": "ea826966aa7e325ddde4f22626a9bf5353dba2d0f5a337649785bf0cc7fb16b7",
+          "triangles": 1082
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.04000002200000008,
+            0,
+            0.255000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.780000028,
+            0,
+            0.1770000067
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.439999998,
+            0,
+            0.1150000059
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999975999999924,
+            0.0500000007,
+            0.16000000577999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.18000000700000002,
+            0,
+            0.150000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.14999997599999992,
+            0,
+            0.020000010999999984
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/lmg_06.json",
+        "sha256": "7a295883092b5257a6298892dd66616bfbdf83309b614dce1878ce30e9e3ffba"
+      }
+    },
+    {
+      "spec_number": 37,
+      "code": "HG-01",
+      "name": "Viper",
+      "display_name": "HG-01 Viper",
+      "category": "Pistols",
+      "planned_weapon_id": 63,
+      "batch": 8,
+      "symbol": "W_ARSENAL_HG_01",
+      "asset_slug": "hg_01_viper",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Modern service pistol with a squared slide and ergonomic polymer grip.",
+        "shape_brief": "- Create a compact slide as a long rectangular block with softened top edges and a slightly tapered front. - Add shallow angled serration panels near the rear of the slide; keep them evenly spaced and not too deep. - The frame should have a distinct trigger guard, a curved grip, and a flared magazine base. - Add a clearly visible trigger shape inside the guard. - Use a slightly undercut-looking rear grip contour and a textured side panel. - Add simple front and rear sights as separate meshes. - Keep the muzzle opening visible as a dark inset.",
+        "surface_details": "Fine grip stippling, two small frame pins, subtle slide markings, and a small emblem.",
+        "materials": "Black coated metal slide, matte polymer frame, rubberized grip zones.",
+        "customization_zones": "Optic plate, muzzle cosmetic, grip skin, magazine base."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_01_lod0.obj",
+          "sha256": "7e8cbf4e120fab8ef7fb48a58d039033dc7a151a6310b9439a41aa57d166e72e",
+          "triangles": 11168
+        },
+        {
+          "path": "assets/weapons/models/hg_01_lod1.obj",
+          "sha256": "f90b78469a8c2ebef83e13a36470eac4b9659b0d4881b6f4e39cf1e6dd018f93",
+          "triangles": 2960
+        },
+        {
+          "path": "assets/weapons/models/hg_01_lod2.obj",
+          "sha256": "f243c3ebd67a6a74268be7dd5cb71e8b1869e753a97999a0d5f5f9a73943a6c0",
+          "triangles": 728
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.024999998999999995,
+            0,
+            0.16300000250000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.215000018,
+            0,
+            0.1229999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000011000000012,
+            0,
+            0.0599999987
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0270000007,
+            0.0749999992
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.069999993,
+            0,
+            0.0949999988
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999994999999979,
+            0,
+            -0.0300000012
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_01.json",
+        "sha256": "21b7c5e40f78fe14ec8ffdca1864e3e56ff5363881c7ece04cac03785a5fa443"
+      }
+    },
+    {
+      "spec_number": 38,
+      "code": "HG-02",
+      "name": "Cobalt",
+      "display_name": "HG-02 Cobalt",
+      "category": "Pistols",
+      "planned_weapon_id": 64,
+      "batch": 8,
+      "symbol": "W_ARSENAL_HG_02",
+      "asset_slug": "hg_02_cobalt",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Slim compact pistol with a narrow slide and a slightly longer grip.",
+        "shape_brief": "- Use a slim slide with long side flats, small bevels, and a gently rounded top. - Add short rear serrations and a subtle front sight block. - Make the frame narrow with a smooth curved grip and a compact trigger guard. - Add a thin magazine base plate that projects only slightly. - Use a small beavertail-like rear contour and fine grip texturing. - Keep the barrel end nearly flush with the slide.",
+        "surface_details": "Minimal slide grooves, fine stipple, and a small contrasting rear plate.",
+        "materials": "Satin dark metal, charcoal polymer, optional cool blue accent.",
+        "customization_zones": "Optic plate, grip skin, magazine base."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_02_lod0.obj",
+          "sha256": "49f5a8fd2a186ba136a0037b13aebf5c84d6c06db8b8cdcc840e9a9a1dfa7f1c",
+          "triangles": 10448
+        },
+        {
+          "path": "assets/weapons/models/hg_02_lod1.obj",
+          "sha256": "0c1bba78eef05dbfcc323c8181f97086ac9286e54a0eb289e3240720033cc394",
+          "triangles": 2600
+        },
+        {
+          "path": "assets/weapons/models/hg_02_lod2.obj",
+          "sha256": "0a5237da1ac8b02cbe5b420fb2997140d15af6ae2dd5ba9595f737289e1f0fd5",
+          "triangles": 716
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.019999996000000006,
+            0,
+            0.168000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.185000003,
+            0,
+            0.1310000027
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000010999999984,
+            0,
+            0.0690000019
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000599999999,
+            0.023,
+            0.0840000024
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.06499999740000001,
+            0,
+            0.104000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999995000000007,
+            0,
+            -0.031000003000000012
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_02.json",
+        "sha256": "8a87dda92069713fd9414b46cf2d831ced4319f6945bb015fec346886f3e4adf"
+      }
+    },
+    {
+      "spec_number": 39,
+      "code": "HG-03",
+      "name": "Hammerfall",
+      "display_name": "HG-03 Hammerfall",
+      "category": "Pistols",
+      "planned_weapon_id": 65,
+      "batch": 8,
+      "symbol": "W_ARSENAL_HG_03",
+      "asset_slug": "hg_03_hammerfall",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Large heavy pistol with a thick slide and broad grip.",
+        "shape_brief": "- Create a tall, heavy slide with broad chamfers and a raised central top rib. - Use deep but sparse rear serrations and a prominent front muzzle face. - Build a thick frame with a broad trigger guard and a large curved grip. - Add a pronounced grip base and a wide magazine floorplate. - Include a visible hammer-like exterior silhouette as a decorative design feature. - Use large, simple sights with a bold rear notch.",
+        "surface_details": "Heavy side plates, large grip panels, a few recessed screws, and a restrained metal accent.",
+        "materials": "Dark blued metal, black polymer or textured metal grip panels.",
+        "customization_zones": "Optic plate, grip panels, magazine base."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_03_lod0.obj",
+          "sha256": "47df88780580e93402c036c6522c2e5404ad81b0d8cac42b759678d73e594f35",
+          "triangles": 11168
+        },
+        {
+          "path": "assets/weapons/models/hg_03_lod1.obj",
+          "sha256": "6fee7c60f8ce9ae1498ae0a4871586e16be7bcedcb58642b87f3a31768fb7441",
+          "triangles": 2960
+        },
+        {
+          "path": "assets/weapons/models/hg_03_lod2.obj",
+          "sha256": "4ce89459d3ecd2053a078834041fa709ae632f94a0729a16aa5e214dd09cc0f0",
+          "triangles": 836
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.030000001,
+            0,
+            0.1880000009
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.27000001100000004,
+            0,
+            0.1379999965
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000010999999984,
+            0,
+            0.0669999979
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000599999999,
+            0.0350000001,
+            0.0819999984
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.09499999840000001,
+            0,
+            0.101999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999995000000007,
+            0,
+            -0.03800000300000002
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_03.json",
+        "sha256": "fcad6762ea24204892fb0c45037b4932efe3d536cc64cc7cb5ee41a4bd9f9e5c"
+      }
+    },
+    {
+      "spec_number": 40,
+      "code": "HG-04",
+      "name": "Specter",
+      "display_name": "HG-04 Specter",
+      "category": "Pistols",
+      "planned_weapon_id": 66,
+      "batch": 8,
+      "symbol": "W_ARSENAL_HG_04",
+      "asset_slug": "hg_04_specter",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Futuristic-looking compact pistol with a smooth shell and enclosed upper profile.",
+        "shape_brief": "- Make the slide a smooth, faceted shell with a slightly raised central spine. - Add a small inset muzzle opening and narrow side vents near the front. - Use a sculpted frame with a curved grip and an integrated-looking trigger guard. - Add a broad rear tang and a compact magazine base. - Use minimal sights integrated into the upper shell. - Add a small removable-looking side panel to break up the smooth body.",
+        "surface_details": "Smooth shell transitions, shallow panel seams, tiny indicator-like cosmetic marks.",
+        "materials": "Satin graphite, matte black polymer, optional ceramic-grey shell.",
+        "customization_zones": "Optic plate, grip skin, side cosmetic panel."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Side"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_04_lod0.obj",
+          "sha256": "7289748528f3961baf08880c457d7f9b5785d3ba634ac4d98e78248d3da0eb21",
+          "triangles": 12048
+        },
+        {
+          "path": "assets/weapons/models/hg_04_lod1.obj",
+          "sha256": "670f47f267de5b9150d2fb953bcdb4c30ebdb2aaabcd6e69d43e7fc024dfa331",
+          "triangles": 3416
+        },
+        {
+          "path": "assets/weapons/models/hg_04_lod2.obj",
+          "sha256": "d0c96254b76c98c4ec88508a28632941d15c4e39a339c3823417cce4498bf6ec",
+          "triangles": 776
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.035000004000000015,
+            0,
+            0.1700000018
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.200000003,
+            0,
+            0.1249999981
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.019999994999999993,
+            0,
+            0.0599999987
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000599999999,
+            0.0280000009,
+            0.0749999992
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.08200000270000002,
+            0,
+            0.0949999988
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.0049999960000000065,
+            0,
+            -0.0300000012
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_04.json",
+        "sha256": "544b0fd217f2941320519ca935bffe5a694a8fd2b399771b966a815c6a03a0a0"
+      }
+    },
+    {
+      "spec_number": 41,
+      "code": "HG-05",
+      "name": "Outrider",
+      "display_name": "HG-05 Outrider",
+      "category": "Pistols",
+      "planned_weapon_id": 67,
+      "batch": 9,
+      "symbol": "W_ARSENAL_HG_05",
+      "asset_slug": "hg_05_outrider",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Full-size classic-inspired pistol with a rounded slide and traditional grip shape.",
+        "shape_brief": "- Use a rounded rectangular slide with a smooth curved top and a modestly tapered front. - Add short rear serrations and a small front sight. - Make the frame slightly longer than the slide, with a curved grip and a rounded trigger guard. - Use separate textured grip panels with visible panel boundaries. - Add a modestly extended magazine base and a visible hammer-like rear detail. - Keep all transitions smooth and understated.",
+        "surface_details": "Grip-panel screws, subtle slide engraving, lightly worn edges.",
+        "materials": "Blued steel, dark walnut-style grip panels or black polymer.",
+        "customization_zones": "Optic adapter, grip panels, magazine base."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_05_lod0.obj",
+          "sha256": "4faedae2686ce6d87b936b9c687da0e0aad6bd3cdc66c7df6dac7b10fd3d5099",
+          "triangles": 11984
+        },
+        {
+          "path": "assets/weapons/models/hg_05_lod1.obj",
+          "sha256": "9743ad76ce1201e1f088114a5a16c32cf0b8d2435404dc9b569e5f7e169b53ec",
+          "triangles": 3080
+        },
+        {
+          "path": "assets/weapons/models/hg_05_lod2.obj",
+          "sha256": "d8942ad4f9089bb0f59efdd9f4e0b0514d14c503cd0f1f057d6e9d789869945a",
+          "triangles": 824
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.029999993999999988,
+            0,
+            0.1620000004
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.24499999000000003,
+            0,
+            0.1259999983
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000011000000012,
+            0,
+            0.0629999973
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0270000007,
+            0.0779999978
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.0799999984,
+            0,
+            0.0979999974
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999994999999979,
+            0,
+            -0.03400000160000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_05.json",
+        "sha256": "208caa04c2511018420ea3d230ceca86cc594cee15144a3d9630c1e94617c698"
+      }
+    },
+    {
+      "spec_number": 42,
+      "code": "HG-06",
+      "name": "Palisade",
+      "display_name": "HG-06 Palisade",
+      "category": "Pistols",
+      "planned_weapon_id": 68,
+      "batch": 9,
+      "symbol": "W_ARSENAL_HG_06",
+      "asset_slug": "hg_06_palisade",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Heavy competition-style game pistol with a long slide and distinctive under-frame profile.",
+        "shape_brief": "- Create a long slide with a squared front, broad side flats, and deep rear serrations. - Add a prominent top sight channel and a compact optic mount. - Build a frame with a large trigger guard, sculpted dust-cover area, and a broad grip. - Add a flared magazine base and a slightly extended grip. - Use a pronounced beavertail and a broad rear contour. - Keep the muzzle face visually substantial.",
+        "surface_details": "Machined-looking shallow grooves, grip stippling, and two contrasting frame inserts.",
+        "materials": "Satin steel, black polymer, optional bronze controls.",
+        "customization_zones": "Optic, grip skin, magazine base, muzzle cosmetic. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Magazine"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/hg_06_lod0.obj",
+          "sha256": "3e76aaf6ce3589006e528b019db7464a20713eebabeaae3f02c7197d4de26175",
+          "triangles": 12880
+        },
+        {
+          "path": "assets/weapons/models/hg_06_lod1.obj",
+          "sha256": "c447aaa1e002e4643e5fbeddbb27fe0a0537b3516193d79f8c597635ae9884d4",
+          "triangles": 3800
+        },
+        {
+          "path": "assets/weapons/models/hg_06_lod2.obj",
+          "sha256": "a3c290dcea9becbaa3f4944dba05ea99dcba72517cbd24e5b190b1fe47316755",
+          "triangles": 896
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.034999996000000005,
+            0,
+            0.1960000025
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.295000017,
+            0,
+            0.1410000028
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000010999999984,
+            0,
+            0.0730000029
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000599999999,
+            0.0309999995,
+            0.0880000034
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.10199999770000001,
+            0,
+            0.108000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            -0.004999995000000007,
+            0,
+            -0.036999992999999995
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/hg_06.json",
+        "sha256": "85da22493e979fe00031dcc7cab517b422257b1aa5f9908396001e38bac80b49"
+      }
+    },
+    {
+      "spec_number": 43,
+      "code": "RV-01",
+      "name": "Outlaw",
+      "display_name": "RV-01 Outlaw",
+      "category": "Revolvers and hand cannons",
+      "planned_weapon_id": 69,
+      "batch": 9,
+      "symbol": "W_ARSENAL_RV_01",
+      "asset_slug": "rv_01_outlaw",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Classic six-chamber revolver with a long barrel and traditional grip.",
+        "shape_brief": "- Build a rounded top strap and a distinct central frame with a large circular cylinder. - The cylinder should read clearly as a separate rotating drum, with evenly spaced chamber circles as shallow visual recesses only. - Use a long rounded barrel with a simple front sight. - Add a curved wooden-style grip with a broad palm swell and a narrow neck. - Shape the trigger guard as a smooth oval loop. - Add a visible hammer silhouette at the rear.",
+        "surface_details": "Cylinder flutes, small frame screws, subtle engraved side plate, and fine grip grain.",
+        "materials": "Blued steel, dark walnut grip, muted metal accents.",
+        "customization_zones": "Sight, grip panels, barrel cosmetic."
+      },
+      "required_sockets": [],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_01_lod0.obj",
+          "sha256": "14f6b3c8c49a8baf36e5aca5fb07b71b87f11fa8adc478877ee25bcfa624cd62",
+          "triangles": 7448
+        },
+        {
+          "path": "assets/weapons/models/rv_01_lod1.obj",
+          "sha256": "4b4005ff909040891c47a867fe8434d5210a7e54bce4c06f65cd9eeee4897f98",
+          "triangles": 2460
+        },
+        {
+          "path": "assets/weapons/models/rv_01_lod2.obj",
+          "sha256": "5f49b75f0be5d3793ebd57fc9506be2ccb74b6a87114925187be4119f05af5bf",
+          "triangles": 1244
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.050000005000000014,
+            0,
+            0.1939999979
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.37000001299999996,
+            0,
+            0.17499999659999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000004000000016,
+            0,
+            0.0749999989
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999998999999995,
+            0.0309999995,
+            0.1249999987
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.044999994,
+            0,
+            0.109999999
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10499999700000001,
+            0,
+            0.1379999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_01.json",
+        "sha256": "2db1ab823816ec36ad2ecaf7a64b1093e908008ac4453125d616b53757e3c42f"
+      }
+    },
+    {
+      "spec_number": 44,
+      "code": "RV-02",
+      "name": "Sundown",
+      "display_name": "RV-02 Sundown",
+      "category": "Revolvers and hand cannons",
+      "planned_weapon_id": 70,
+      "batch": 9,
+      "symbol": "W_ARSENAL_RV_02",
+      "asset_slug": "rv_02_sundown",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Short-barrel revolver with a chunky frame and compact grip.",
+        "shape_brief": "- Use a thick compact frame with a broad top strap and a short barrel. - Make the cylinder large relative to the body, with deep outer flutes and a clear front face. - Add a compact rounded grip with a textured backstrap. - Use a simple rounded trigger guard and a low-profile front sight. - Keep the hammer small and visually integrated into the rear contour.",
+        "surface_details": "Strong cylinder grooves, broad frame chamfers, and a small side medallion.",
+        "materials": "Dark steel, black rubber grip, optional bronze frame accent.",
+        "customization_zones": "Sight, grip, barrel cosmetic."
+      },
+      "required_sockets": [],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_02_lod0.obj",
+          "sha256": "bdfc525d8f884918e7ee87c20c0f4e4b6ec713bd2ac66ae8680e7af4558df706",
+          "triangles": 7064
+        },
+        {
+          "path": "assets/weapons/models/rv_02_lod1.obj",
+          "sha256": "e77482afac58a370bc4544d03cf88759f6d23aa9e07ed2adae11602fd1be1a8a",
+          "triangles": 2256
+        },
+        {
+          "path": "assets/weapons/models/rv_02_lod2.obj",
+          "sha256": "8a414ce62ecf6d831dd53dfdd701549f5a6240e2c40354178be69455b01d375a",
+          "triangles": 1160
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.044999994,
+            0,
+            0.1890000025
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.229999997,
+            0,
+            0.164000004
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000003000000002,
+            0,
+            0.06500000090000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499999900000001,
+            0.0369999968,
+            0.11500000070000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.0450000017,
+            0,
+            0.100000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10000000199999999,
+            0,
+            0.1270000017
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_02.json",
+        "sha256": "da7b2782e0f796f025d2ce6f6d4d29d6f1061d6b34224e6bc74cea435f2e11d0"
+      }
+    },
+    {
+      "spec_number": 45,
+      "code": "RV-03",
+      "name": "Kingsnake",
+      "display_name": "RV-03 Kingsnake",
+      "category": "Revolvers and hand cannons",
+      "planned_weapon_id": 71,
+      "batch": 9,
+      "symbol": "W_ARSENAL_RV_03",
+      "asset_slug": "rv_03_kingsnake",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Oversized hand cannon with an elongated barrel and an exaggerated heavy frame.",
+        "shape_brief": "- Create a massive angular frame with a thick top strap and broad side plates. - Use an oversized cylinder with deep flutes and a broad central hub. - Add a long polygonal barrel with a stepped front shroud. - Build a large ergonomic grip with a pronounced palm swell and a flared base. - Use a large trigger guard and a prominent rear hammer shape. - Make the front sight bold and easy to read.",
+        "surface_details": "Deep frame panel breaks, large screws, cylinder flutes, and restrained decorative engraving.",
+        "materials": "Blackened steel, dark polymer or walnut grip, subtle brass accents.",
+        "customization_zones": "Sight, grip, barrel cosmetic."
+      },
+      "required_sockets": [],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_03_lod0.obj",
+          "sha256": "f3d605dccf0b5c68e05e3529479c69cc559d47528b2553d4241e0d6c19184c82",
+          "triangles": 7160
+        },
+        {
+          "path": "assets/weapons/models/rv_03_lod1.obj",
+          "sha256": "a1c2c952d34966949b7a4ed9ea6616a710221f4cd0914a1c15dfabfa4bbdd20b",
+          "triangles": 2352
+        },
+        {
+          "path": "assets/weapons/models/rv_03_lod2.obj",
+          "sha256": "00ca8bb2415039962bba2651d575279981527308336dd40814f237580921d589",
+          "triangles": 1196
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.04500000200000001,
+            0,
+            0.238999992
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.439999983,
+            0,
+            0.20399999600000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000011000000012,
+            0,
+            0.09499999490000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02500000600000002,
+            0.0439999998,
+            0.1449999947
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.069999993,
+            0,
+            0.129999995
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.10999999899999999,
+            0,
+            0.1639999968
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_03.json",
+        "sha256": "fadc03c6b2f9e7d9ae98f400a6947731e42b0de45a2f85a0152ddb4beb3a6709"
+      }
+    },
+    {
+      "spec_number": 46,
+      "code": "RV-04",
+      "name": "Pilgrim",
+      "display_name": "RV-04 Pilgrim",
+      "category": "Revolvers and hand cannons",
+      "planned_weapon_id": 72,
+      "batch": 10,
+      "symbol": "W_ARSENAL_RV_04",
+      "asset_slug": "rv_04_pilgrim",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Refined heritage revolver with a medium barrel and elegant curved grip.",
+        "shape_brief": "- Use a rounded frame with a smooth top strap and clean side plates. - Create a medium-length barrel with a gentle taper. - Add a cylinder with shallow flutes and a polished outer rim. - Make the grip a continuous curved wooden form with a narrow waist and rounded base. - Use a slim oval trigger guard and a small hammer silhouette. - Add a tiny front sight bead and minimal rear notch.",
+        "surface_details": "Fine engraving along the frame, wood grain, and lightly aged metal edges.",
+        "materials": "Satin blued steel, warm walnut, subdued brass details.",
+        "customization_zones": "Sight, grip cosmetic, barrel finish. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/rv_04_lod0.obj",
+          "sha256": "7ed7241312e5aba73ed7d7e4539423221a0285e94dfeae109155eb667f9470d9",
+          "triangles": 7856
+        },
+        {
+          "path": "assets/weapons/models/rv_04_lod1.obj",
+          "sha256": "925c2c008c94bc6ec534bdf48d22273b7972de47bdfb9a4350301287134e07af",
+          "triangles": 2592
+        },
+        {
+          "path": "assets/weapons/models/rv_04_lod2.obj",
+          "sha256": "d11a4e71852616adbbe4d24c07cd7f808dd17545e574a9a640b0a04bbebe2514",
+          "triangles": 1316
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            0.03999999900000001,
+            0,
+            0.1889999959
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.31000001,
+            0,
+            0.16999999459999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.020000004000000016,
+            0,
+            0.0699999969
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999998999999995,
+            0.0309999995,
+            0.1199999967
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.05299999529999999,
+            0,
+            0.104999997
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.095000007,
+            0,
+            0.13199999769999998
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/rv_04.json",
+        "sha256": "cb646423fadd2d30a1dbe9cd172afc679c56bca24c49b0737191dacf090ff322"
+      }
+    },
+    {
+      "spec_number": 47,
+      "code": "SP-01",
+      "name": "Javelin",
+      "display_name": "SP-01 Javelin",
+      "category": "Specialty and heavy weapons",
+      "planned_weapon_id": 73,
+      "batch": 10,
+      "symbol": "W_ARSENAL_SP_01",
+      "asset_slug": "sp_01_javelin",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Fictional single-shot launcher-style power weapon; long tube, large shoulder structure, and unmistakable oversized profile.",
+        "shape_brief": "- Create a long outer tube with a broad rear housing and a stepped front collar. - Keep the front opening dark and visually deep, but do not model internal components. - Add a large top bridge with a compact sight unit. - Build a substantial shoulder stock with a broad pad and a raised cheek surface. - Add a lower forward grip/handle as a separate ergonomic piece. - Use a large carry handle and two reinforced side plates to make the weapon readable at a distance.",
+        "surface_details": "Large warning decals, broad panel seams, reinforced ribs, and worn paint on corners.",
+        "materials": "Painted military green or dark graphite, black rubber, muted metal edges.",
+        "customization_zones": "Sight, cosmetic shell panels, stock skin."
+      },
+      "required_sockets": [
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_01_lod0.obj",
+          "sha256": "8c9c69f078f6becd0a224569a40d12228b60dac85a1dbb5e3c66dea0a7294fc1",
+          "triangles": 10512
+        },
+        {
+          "path": "assets/weapons/models/sp_01_lod1.obj",
+          "sha256": "0a2d5b4bb6775da8c2c39996eb5592e1929d62db269fa0564d310383c6173f97",
+          "triangles": 4832
+        },
+        {
+          "path": "assets/weapons/models/sp_01_lod2.obj",
+          "sha256": "873b394b3d54f6d85ccb545a18cc68d36f1c36591122aea697097f4eea16b6a7",
+          "triangles": 1372
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.01000002099999997,
+            0,
+            0.30500000699999996
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.9800000200000001,
+            0,
+            0.2040000074
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.469999969,
+            0,
+            0.1150000059
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.02499997599999998,
+            0.0500000007,
+            0.16000000577999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15000000599999996,
+            0,
+            0.150000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.83000004,
+            0,
+            0.2040000074
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_01.json",
+        "sha256": "88662405d20464723541a835f346b54688a59920e84dde1e10beeae60162f072"
+      }
+    },
+    {
+      "spec_number": 48,
+      "code": "SP-02",
+      "name": "Cyclone",
+      "display_name": "SP-02 Cyclone",
+      "category": "Specialty and heavy weapons",
+      "planned_weapon_id": 74,
+      "batch": 10,
+      "symbol": "W_ARSENAL_SP_02",
+      "asset_slug": "sp_02_cyclone",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Fictional rotary-barrel sci-fi support weapon with a broad central housing and dramatic front cluster.",
+        "shape_brief": "- Build a large central receiver as a rounded hexagonal housing with broad side armor. - At the front, create a cluster of several evenly spaced cylindrical outer barrels arranged around a central axis. Keep them as clean exterior tubes with capped ends; internal geometry is unnecessary. - Add a large rear stock with a broad shoulder pad and an ergonomic grip. - Use a prominent top carry handle that follows the central housing. - Add a side-mounted box-like cosmetic power/ammo module. - Use a wide forward support grip beneath the body.",
+        "surface_details": "Repeated barrel bands, circular front collars, large housing panels, and small status-light details.",
+        "materials": "Dark steel, graphite polymer, restrained colored indicator accents.",
+        "customization_zones": "Cosmetic barrel shroud, optic, side module skin, stock."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Side",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_02_lod0.obj",
+          "sha256": "85d14cdc78ef68c06aac98161b363f242ddb214229402d9cea87e235ffc4c694",
+          "triangles": 11912
+        },
+        {
+          "path": "assets/weapons/models/sp_02_lod1.obj",
+          "sha256": "f15c6ed2a9a1bd5ae445d4c97ab811a377de5bc8dd27d017a66a7b7bc3b1f415",
+          "triangles": 5508
+        },
+        {
+          "path": "assets/weapons/models/sp_02_lod2.obj",
+          "sha256": "555e68a148c3946f1483039dfb7b2a1883d55dc1e535b7a2602850605bfd1dad",
+          "triangles": 1620
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.05000001100000001,
+            0,
+            0.325000003
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.739999949,
+            0,
+            0.1850000061
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.37000000499999997,
+            0,
+            0.1150000059
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.16000000577999998
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.17000001599999998,
+            0,
+            0.150000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.08999997400000004,
+            -0.135000005,
+            0.13200000679999999
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_02.json",
+        "sha256": "1222603f81d072a05cb5d14af978d7376c8afd7e50bda539ab397cd6b3bbf9ff"
+      }
+    },
+    {
+      "spec_number": 49,
+      "code": "SP-03",
+      "name": "Quake",
+      "display_name": "SP-03 Quake",
+      "category": "Specialty and heavy weapons",
+      "planned_weapon_id": 75,
+      "batch": 10,
+      "symbol": "W_ARSENAL_SP_03",
+      "asset_slug": "sp_03_quake",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Fictional heavy grenade-launcher-inspired game weapon with a thick barrel housing and drum-like visual mass.",
+        "shape_brief": "- Create a broad upper receiver with a large cylindrical front shroud and a stepped rear body. - Add a prominent round drum-shaped module beneath the receiver; use a solid exterior shell with shallow segment lines. - Build a compact stock with a thick butt pad and a broad cheek surface. - Use a large curved grip and a separate forward support handle. - Add a compact optic on a raised top bridge. - Keep the silhouette dense and weighty, with clear separation between receiver, drum, and stock.",
+        "surface_details": "Drum segment seams, broad reinforcement ribs, recessed side panels, and a few warning marks.",
+        "materials": "Dark coated metal, matte polymer, optional olive or sand cosmetic panels.",
+        "customization_zones": "Optic, muzzle cosmetic, stock, drum skin."
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Muzzle",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_03_lod0.obj",
+          "sha256": "2382bfad55d963a264276991737d53f471c68cb43e991c62024c9208f0c7d3a9",
+          "triangles": 11776
+        },
+        {
+          "path": "assets/weapons/models/sp_03_lod1.obj",
+          "sha256": "54c1b4f141f6be74fe9473a6045a1f13ba8ff713141966b9dba2f74143edd361",
+          "triangles": 5492
+        },
+        {
+          "path": "assets/weapons/models/sp_03_lod2.obj",
+          "sha256": "455a02023e4c1582ac9307786df5add5dd0f54e9b395b88a61a77309dd777808",
+          "triangles": 1236
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.030000001,
+            0,
+            0.269999996
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.6299999329999999,
+            0,
+            0.17500000110000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.389999986,
+            0,
+            0.10500000090000002
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.025000005999999964,
+            0.0500000007,
+            0.15000000078
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.15999999600000003,
+            0,
+            0.140000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12999999499999998,
+            0,
+            0.0
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_03.json",
+        "sha256": "3613cab6a0231a0aa96e2cabb55b1e0656a66a554196d12b21cf5c5e538e085c"
+      }
+    },
+    {
+      "spec_number": 50,
+      "code": "SP-04",
+      "name": "Asterion",
+      "display_name": "SP-04 Asterion",
+      "category": "Specialty and heavy weapons",
+      "planned_weapon_id": 76,
+      "batch": 10,
+      "symbol": "W_ARSENAL_SP_04",
+      "asset_slug": "sp_04_asterion",
+      "legacy_name_collision": false,
+      "status": "implemented_pending_acceptance",
+      "brief": {
+        "silhouette": "Fictional energy rifle / experimental heavy weapon. It should feel like a premium endgame item without looking like a generic plastic sci-fi prop.",
+        "shape_brief": "- Create a long central body with a faceted upper shell and a deep lower chassis. - Use a distinctive front emitter shroud: layered concentric polygonal rings around a dark central aperture, with no visible internal mechanism. - Add a side-mounted elongated energy-cell housing as a separate removable-looking module. - Build a sculpted rear stock with a sharp upper cheek line and a broad rubberized shoulder pad. - Use a large ergonomic grip and a broad forward hand support. - Add a raised top optic bridge with a small angular sight. - Use a few restrained luminous strips recessed into the shell; they should read as embedded indicators, not glowing tubes glued onto the surface.",
+        "surface_details": "Layered shell plates, recessed light channels, fine panel seams, and a small fictional manufacturer emblem.",
+        "materials": "Ceramic-like dark graphite shell, satin metal edges, smoked glass, configurable low-intensity emissive accents.",
+        "customization_zones": "Optic, emitter shroud cosmetic, energy-cell skin, stock, side module. ------------------------------------------------------------------------"
+      },
+      "required_sockets": [
+        "Socket_Optic",
+        "Socket_Side",
+        "Socket_Stock"
+      ],
+      "required_lods": [
+        "LOD0",
+        "LOD1",
+        "LOD2"
+      ],
+      "authored_models": [
+        {
+          "path": "assets/weapons/models/sp_04_lod0.obj",
+          "sha256": "0c95ba469eb5c269fc91b6814bc46850e62e92da7bda74b0c6ea983d2cedbabd",
+          "triangles": 11792
+        },
+        {
+          "path": "assets/weapons/models/sp_04_lod1.obj",
+          "sha256": "906988f0ad89e8f97e8c2549eaeafd8530bb91b5142e9d40535427c0dc26589d",
+          "triangles": 5496
+        },
+        {
+          "path": "assets/weapons/models/sp_04_lod2.obj",
+          "sha256": "06ddb53169123adeaddeb0a9b011ff48b62baa624fd613cec649e59339680a4b",
+          "triangles": 1284
+        }
+      ],
+      "authored_socket_transforms": {
+        "Socket_Optic": {
+          "position": [
+            -0.04999998199999994,
+            0,
+            0.275000006
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Muzzle": {
+          "position": [
+            0.78999996,
+            0,
+            0.1710000035
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Underbarrel": {
+          "position": [
+            0.44999998900000004,
+            0,
+            0.10000000490000001
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Side": {
+          "position": [
+            0.024999977000000007,
+            0.0500000007,
+            0.14500000478
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Stock": {
+          "position": [
+            -0.16999998599999994,
+            0,
+            0.135000005
+          ],
+          "axes": "authoring"
+        },
+        "Socket_Magazine": {
+          "position": [
+            0.12000000500000008,
+            0.119999997,
+            0.10000000490000001
+          ],
+          "axes": "authoring"
+        }
+      },
+      "model_metadata": {
+        "path": "assets/weapons/models/sp_04.json",
+        "sha256": "a52b9350146d8a36b565f1bb8934ca2139ca97881014d0783b093cce65ed6091"
+      }
+    }
+  ]
+}

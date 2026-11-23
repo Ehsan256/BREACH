@@ -1,4 +1,19 @@
 #include "game.h"
+#include "screen_ao.h"
+#include "basic_world.h"
+#include <stdexcept>
+#include "material_loader.h"
+#include "vegetation.h"
+#include "sky_environment.h"
+#include "environment_probe.h"
+#include "terrain_render.h"
+#include "water_surface.h"
+#include "frame_constants.h"
+#include "cascaded_shadow.h"
+#include "depth_mesh.h"
+#include "graphics_capture.h"
+#include "weather.h"
+#include "level_kit.h"
 #include "gfx_perf.h"
 #include "game_shaders.h"
 #include "classic_ak.h"
@@ -68,6 +83,12 @@ LRESULT Game::handle(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_SYSCOMMAND:
             if ((wp & 0xfff0) == SC_KEYMENU) return 0;
+            break;
+        case WM_SYSKEYDOWN:
+            if(wp==VK_RETURN && (lp & LPARAM(0x20000000))) {
+                if(!(lp & LPARAM(0x40000000)))toggleFullscreen();
+                return 0;
+            }
             break;
         case WM_KEYDOWN: {
             int vk = (int)wp;
@@ -178,14 +199,27 @@ bool Game::createNativeWindow() {
         return false;
     }
 
-    int reqW = DEFAULT_W, reqH = DEFAULT_H;           // MW4_RES=WxH: screenshot hook (a size that fills the screen opens borderless)
-    if (const char* rs = getenv("MW4_RES")) { int a = 0, b = 0; if (sscanf(rs, "%dx%d", &a, &b) == 2 && a >= 320 && b >= 240) { reqW = a; reqH = b; } }
-    const bool fullPopup = reqW >= GetSystemMetrics(SM_CXSCREEN) || reqH >= GetSystemMetrics(SM_CYSCREEN);
+    int reqW = DEFAULT_W, reqH = DEFAULT_H;
+    bool exactCaptureSize=false;
+    if (const char* rs = getenv("MW4_RES")) { int a = 0, b = 0; if (sscanf(rs, "%dx%d", &a, &b) == 2 && a >= 320 && b >= 240) { reqW = a; reqH = b;exactCaptureSize=true; } }
+    const bool fullPopup = exactCaptureSize && (reqW >= GetSystemMetrics(SM_CXSCREEN) || reqH >= GetSystemMetrics(SM_CYSCREEN));
+    RECT work{};SystemParametersInfoA(SPI_GETWORKAREA,0,&work,0);
+    if(!exactCaptureSize) {
+        reqW=std::max(320,std::min(reqW,int(work.right-work.left)-40));
+        reqH=std::max(240,std::min(reqH,int(work.bottom-work.top)-80));
+    }
     RECT r = {0, 0, reqW, reqH};
     if (!fullPopup) AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int ww = r.right - r.left, wh = r.bottom - r.top;
     int sx = (GetSystemMetrics(SM_CXSCREEN) - ww) / 2;
     int sy = (GetSystemMetrics(SM_CYSCREEN) - wh) / 2;
+    windowedStyle=WS_OVERLAPPEDWINDOW;
+    RECT restore={0,0,std::max(320,std::min(DEFAULT_W,int(work.right-work.left)-80)),std::max(240,std::min(DEFAULT_H,int(work.bottom-work.top)-100))};
+    AdjustWindowRect(&restore,windowedStyle,FALSE);
+    const int restoreW=restore.right-restore.left,restoreH=restore.bottom-restore.top;
+    windowedRect={work.left+(work.right-work.left-restoreW)/2,work.top+(work.bottom-work.top-restoreH)/2,0,0};
+    windowedRect.right=windowedRect.left+restoreW;windowedRect.bottom=windowedRect.top+restoreH;
+    fullscreen=fullPopup;
     SetLastError(0);
     hwnd = CreateWindowExA(0, wc.lpszClassName, "BREACH",
                            fullPopup ? (WS_POPUP | WS_VISIBLE) : WS_OVERLAPPEDWINDOW, fullPopup ? 0 : sx, fullPopup ? 0 : sy, ww, wh, nullptr, nullptr, hInst, nullptr);
@@ -195,6 +229,7 @@ bool Game::createNativeWindow() {
         return false;
     }
     hdc = GetDC(hwnd);
+    if(g_set.fullscreen&&!exactCaptureSize&&!fullscreen)toggleFullscreen();
     ShowWindow(hwnd, serverEnabled() ? SW_SHOWMINNOACTIVE : SW_SHOW);   // dedicated server: minimised, never drawn to
     UpdateWindow(hwnd);
     SetForegroundWindow(hwnd);
@@ -262,9 +297,12 @@ bool Game::createGLContext() {
 }
 
 void Game::toggleFullscreen() {
+    if(!hwnd)return;
     if (!fullscreen) {
         windowedStyle = (DWORD)GetWindowLongPtrA(hwnd, GWL_STYLE);
         GetWindowRect(hwnd, &windowedRect);
+        windowedPlacement.length=sizeof(windowedPlacement);
+        windowedPlacementValid=GetWindowPlacement(hwnd,&windowedPlacement)!=FALSE;
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfoA(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
         SetWindowLongPtrA(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
@@ -274,11 +312,17 @@ void Game::toggleFullscreen() {
         fullscreen = true;
     } else {
         SetWindowLongPtrA(hwnd, GWL_STYLE, windowedStyle);
-        SetWindowPos(hwnd, nullptr, windowedRect.left, windowedRect.top,
-                     windowedRect.right - windowedRect.left, windowedRect.bottom - windowedRect.top,
-                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        if(windowedPlacementValid) {
+            SetWindowPlacement(hwnd,&windowedPlacement);
+            SetWindowPos(hwnd,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED|SWP_SHOWWINDOW);
+        } else SetWindowPos(hwnd, nullptr, windowedRect.left, windowedRect.top,
+                           windowedRect.right - windowedRect.left, windowedRect.bottom - windowedRect.top,
+                           SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         fullscreen = false;
     }
+    g_set.fullscreen=fullscreen;g_setDirty=true;
+    RECT client{};GetClientRect(hwnd,&client);
+    logLine("[display] mode=%s client=%ldx%ld",fullscreen?"fullscreen":"windowed",client.right,client.bottom);
     if (mouseCaptured) {
         RECT rc;
         GetClientRect(hwnd, &rc);
@@ -330,10 +374,9 @@ void Game::captureMouse(bool on) {
 // SCENE_FS is an uber shader with feature macros; the 4 variants drop the code a draw never needs (point lights on day maps, bump mapping on
 // characters, skin / fabric break-up on the world). Index: 0 level full, 1 level lite, 2 actor full, 3 actor lite.
 static std::string sceneFsVariant(const char* defs) {
-    std::string s = SCENE_FS;
-    if (const char* sf = getenv("MW4_SCENEFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); s = t; } }   // shader iteration aid
+    std::string s = loadSceneFragment(SCENE_FS);
     size_t nl = s.find('\n');
-    return s.substr(0, nl + 1) + defs + s.substr(nl + 1);
+    return s.substr(0, nl + 1) + "#define F_LEGACY_ONLY\n" + defs + s.substr(nl + 1);
 }
 
 bool Game::compileShaders() {
@@ -346,10 +389,17 @@ bool Game::compileShaders() {
     }
     std::swap(sceneShader, sceneVar[2]); sceneVarCur = 2;      // sceneShader always holds the checked-out variant (Game::sceneSelect)
     if (!shadowShader.compile(SHADOW_VS, SHADOW_FS, err)) { logLine("shadow shader: %s", err.c_str()); return false; }
-    if (!vmShader.compile(SCENE_VS, VM_FS, err)) { logLine("vm shader: %s", err.c_str()); return false; }
-    std::string skySrc = SKY_FS;
+    if (!compileWeaponShader(vmShader,SCENE_VS,VM_FS,err)) { logLine("vm shader: %s", err.c_str()); return false; }
+    std::string skySrc = loadSkyFragment(SKY_FS);
     if (const char* sf = getenv("MW4_SKYFS")) { FILE* f = fopen(sf, "rb"); if (f) { std::string t; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) t.append(b, n); fclose(f); skySrc = t; logLine("sky shader override: %s", sf); } }   // shader iteration aid
-    if (!skyShader.compile(SKY_VS, skySrc.c_str(), err)) { logLine("sky shader: %s", err.c_str()); return false; }
+    if (!skyShader.compile(SKY_VS, skySrc.c_str(), err)) {
+        logLine("sky shader: %s",err.c_str());
+        if(getenv("MW4_SKYFS")||getenv("MW4_OLDSKY"))return false;
+        logLine("[sky] optimized shader unavailable; retaining legacy sky");
+        skyShader.destroy();err.clear();
+        if(!skyShader.compile(SKY_VS,SKY_FS,err)){logLine("legacy sky shader: %s",err.c_str());return false;}
+    }
+    prepareSkyEnvironment();
     return true;
 }
 
@@ -359,8 +409,21 @@ void Game::setupFonts() {
 }
 
 void Game::applyGfxQuality() {
+    if(graphicsVeryLow()){gfxQuality=0;screenAoRelease();cascadedShadowRelease();weatherRelease();}
     if (gfxQuality < 0) gfxQuality = 0;
     if (gfxQuality > 3) gfxQuality = 3;      // 3 = ULTRA (a real tier: 4096 shadows, wider camera-fit box, sharpened native output)
+    if(glGenVertexArrays)for(int id=MAT_DESERT_SAND;id<MAT_COUNT;id++) {
+        if(levelMeshes[id].indexCount)loadScannedMaterial(id,gfxQuality,matMaps[id]);
+        else matMaps[id].destroy();
+    }
+    prepareEnvironmentProbe(mapIndex,gfxQuality,skyShader,sunDir,skyNight,ambient);
+    terrainBeginMap(mapIndex,gfxQuality);
+    terrainBakeContactAO(gfxQuality,colliders);
+    waterSurfaceSetQuality(gfxQuality);
+    vegetationPrepare(gfxQuality);
+    if(!graphicsVeryLow())weatherPrepare(mapIndex,gfxQuality);
+    if(graphicsVeryLow())releaseArsenalMaterials();
+    { extern void prepareGunMaterials();setGunMaterialQuality(gfxQuality);prepareGunMaterials(); }
     post.quality = gfxQuality;
     post.sharpenNative = gfxQuality >= 3;
     {   static const float fitR[4] = {36.0f, 40.0f, 48.0f, 58.0f};    // camera-fit shadow box half extent per tier (metres)
@@ -372,7 +435,7 @@ void Game::applyGfxQuality() {
     // not recreate targets in a match. LOW at native resolution bypasses it;
     // scaled LOW only copies the already-tonemapped scene, without bloom.
     postEnabled = true;
-    int sz = gfxQuality >= 3 ? 4096 : (gfxQuality == 2 ? 2048 : 1024);   // camera-fit box (+-36..58 m) makes the texels finer than the old fixed 116 m / 2048 at every tier
+    int sz = graphicsVeryLow()?512:gfxQuality >= 3 ? 4096 : (gfxQuality == 2 ? 2048 : 1024);
     if (!shadow.create(sz)) {
         if (!shadow.create(sz > 1024 ? sz / 2 : 512)) logLine("shadow map failed");
     }
@@ -383,21 +446,35 @@ void Game::applyGfxQuality() {
     }
 }
 
-bool Game::initResources() {
-    // real PBR sets (assets\pbr) are 1K; low/medium quality sample them at 512 to save bandwidth (procedural fallback is always 512)
-    const int matSize = 1024;
+void Game::reloadBaseMaterials() {
+    LARGE_INTEGER textureStart, textureEnd, textureFrequency;
+    QueryPerformanceFrequency(&textureFrequency);
+    QueryPerformanceCounter(&textureStart);
+    const long long textureBytesBefore = gfxTextureBytes;
+    const int matSize = graphicsVeryLow()?256:1024;
+    for(int id=MAT_GROUND;id<=MAT_SAND;id++)matMaps[id].destroy();
     matMaps[MAT_GROUND]   = genMaterialMaps(MAT_GROUND, matSize);
     matMaps[MAT_ASPHALT]  = genMaterialMaps(MAT_ASPHALT, matSize);
     matMaps[MAT_CONCRETE] = genMaterialMaps(MAT_CONCRETE, matSize);
     matMaps[MAT_METAL]    = genMaterialMaps(MAT_METAL, matSize);
     matMaps[MAT_WOOD]     = genMaterialMaps(MAT_WOOD, matSize);
     matMaps[MAT_SAND]     = genMaterialMaps(MAT_SAND, matSize);
+    QueryPerformanceCounter(&textureEnd);
+    logLine("[load] materialTextures %.1f ms | textureUpload %.2f MiB (six world sets, including mips)",
+            (textureEnd.QuadPart - textureStart.QuadPart) * 1000.0 / textureFrequency.QuadPart,
+            (gfxTextureBytes - textureBytesBefore) / (1024.0 * 1024.0));
     texGround = matMaps[MAT_GROUND].albedo;
     texAsphalt = matMaps[MAT_ASPHALT].albedo;
     texConcrete = matMaps[MAT_CONCRETE].albedo;
     texMetal = matMaps[MAT_METAL].albedo;
     texWood = matMaps[MAT_WOOD].albedo;
     texSand = matMaps[MAT_SAND].albedo;
+    gfxVeryLowApplied=graphicsVeryLow();
+    logLine("[graphics-profile] very-low=%d base-textures=%d",graphicsVeryLow()?1:0,matSize);
+}
+
+bool Game::initResources() {
+    reloadBaseMaterials();
     texWhite = makeWhiteTexture();
     texSoft = texSoftParticle(64);
     texMuzzle = ::texMuzzle(128);
@@ -415,7 +492,7 @@ bool Game::initResources() {
     // procedural textures and common attachments behind the loading card,
     // rather than blocking the first visible shot or weapon switch.
     showLoading("PREPARING EQUIPMENT");
-    { extern void prepareGunMaterials(); prepareGunMaterials(); }
+    { extern void prepareGunMaterials();setGunMaterialQuality(gfxQuality);prepareGunMaterials(); }
     { extern GLuint camoTextureId(int); for(int skin=1;skin<prog::CAMO_COUNT;skin++)camoTextureId(skin); }
     { extern GLuint viewHandGloveTex(); extern GLuint viewHandGloveNormal(); viewHandGloveTex();viewHandGloveNormal(); }
     buildViewmodelExtras();
@@ -493,7 +570,11 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     rpg::loadDefaultConfig();                     // rpg.cfg next to the exe (created with the defaults on first run)
     settingsLoad();                               // breach.cfg next to the exe; command-line flags below override it
     progInit(cmdline && (strstr(cmdline, "test") || strstr(cmdline, "--bench") || strstr(cmdline, "--shot") || strstr(cmdline, "--soak")));   // tests / screenshots never write profile.dat; profile.dat: XP, classes, cosmetics (progression.h)
-    gfxQuality = g_set.quality;
+    if(cmd.find("--verylow")!=std::string::npos || (getenv("MW4_VERYLOW")&&atoi(getenv("MW4_VERYLOW"))!=0)) {
+        const bool dirty=g_setDirty;settingsApplyPreset(4);g_setDirty=dirty;
+    }
+    else if(cmd.find("--quality ")!=std::string::npos)g_set.veryLow=false;
+    gfxQuality = graphicsVeryLow()?0:g_set.quality;
     autoScale = g_set.autoScale;
     renderScale = g_set.renderScale;                 // G14: base render scale from the settings (--scale N overrides below)
 
@@ -514,6 +595,7 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
     g_set.skin = clampInt(numArg("--operator ",g_set.skin),0,SKIN_COUNT-1);
     faceArg = numArg("--face ", -1);
     gfxQuality = clampInt(numArg("--quality ", gfxQuality), 0, 3);
+    if(graphicsVeryLow())gfxQuality=0;
     { size_t ip = cmd.find("--ip "); if (ip != std::string::npos) { netChoice = 2; joinIp = cmd.substr(ip + 5, cmd.find(' ', ip + 5) == std::string::npos ? std::string::npos : cmd.find(' ', ip + 5) - ip - 5); } }
     { char un[64] = {0}; DWORD unl = sizeof(un); if (GetUserNameA(un, &unl) && un[0]) playerName = un; }   // distinct default per PC
     if (cmd.find("--noscale") != std::string::npos) autoScale = false;
@@ -545,11 +627,12 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
     if (!createNativeWindow()) return false;
     if (!createGLContext()) return false;
+    glLogEnvironment();   // graphics overhaul (Phase 0): GL environment + VRAM + extension report into mw4.log
     {   // first run on this PC: choose the default preset from GL_RENDERER (integrated GPU -> MEDIUM at 0.85 scale with the governor on)
         const char* gr = (const char*)glGetString(GL_RENDERER);
         int cls = gfxClassifyGpu(gr);
         logLine("GPU class %d (%s)%s", cls, gr ? gr : "?", firstRun ? ", first run" : "");
-        const bool flagged = cmd.find("--quality ") != std::string::npos || cmd.find("--scale ") != std::string::npos || cmd.find("--noscale") != std::string::npos || benchActive();
+        const bool flagged = graphicsVeryLow() || cmd.find("--quality ") != std::string::npos || cmd.find("--scale ") != std::string::npos || cmd.find("--noscale") != std::string::npos || benchActive();
         if (firstRun && cls != 0 && !flagged) {
             int q; float sc; bool gov;
             gfxPresetForGpu(cls, q, sc, gov);
@@ -623,6 +706,19 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
                 e.yaw = 3.14159265f;
                 e.walkPhase = (float)i * 1.3f;
                 e.passive = true;
+                if(const char* weapon=getenv("MW4_FACEWEAPON")) {
+                    char* end=nullptr;long w=strtol(weapon,&end,10);
+                    if(!*weapon||*end||w<0||w>=WEAPON_COUNT)throw std::runtime_error("Invalid face-scene weapon ID");
+                    e.operatorId=isSignatureWeapon(int(w))?int(w)-W_SPECTRE:i%SKIN_COUNT;e.operatorWeapon=int(w);
+                    e.targetId=-2; // Same fixed-facing convention as MW4_LINEUP; passive AI must not turn this fixture.
+                    if(const char* yaw=getenv("MW4_FACEYAW"))e.yaw=clampf(float(atof(yaw)),-6.3f,6.3f);
+                    if(const char* pose=getenv("MW4_FACEPOSE")) {
+                        int flags=atoi(pose);e.presentation.flags=flags&(WP_AIM|WP_RELOAD|WP_EMPTY);
+                        if(flags&WP_RELOAD){e.presentation.phase=RP_MAG_IN;e.presentation.phaseU=550;}
+                    }
+                    e.animAim=(e.presentation.flags&WP_AIM)?1.f:.7f;
+                    if(i==0)logLine("[arsenal-world] weapon=%d actors=3 pose=%d",int(w),e.presentation.flags);
+                }
                 enemies.push_back(e);
             }
             player.pos = Vec3(0, 0, -6.0f + (getenv("MW4_FACEDIST") ? (float)atof(getenv("MW4_FACEDIST")) : 1.5f));   // MW4_FACEDIST=metres: debug viewing distance
@@ -663,9 +759,56 @@ bool Game::initApp(HINSTANCE inst, const char* cmdline) {
 
 void Game::saveScreenshot(const char* path) {
     int w = width, h = height;
+    GLint savedReadFramebuffer=0;
+    const bool previewCapture=getenv("MW4_ARMORY_PREVIEW")!=nullptr;
+    if(previewCapture) {
+        char* end=nullptr;const char* requested=getenv("MW4_ARMORY_PREVIEW");long selected=strtol(requested,&end,10);
+        if(!*requested||*end||selected<0||selected>=WEAPON_COUNT)throw std::runtime_error("Invalid preview weapon ID");
+        if(runArmoryPreviewTests(*this))throw std::runtime_error("Live Armory preview validation failed");
+        armory::WeaponConfig config;config.weapon=int(selected);
+        int variant=getenv("MW4_ARMORY_PREVIEW_VARIANT")?atoi(getenv("MW4_ARMORY_PREVIEW_VARIANT")):0;
+        auto equip=[&](int slot,int id){if(armory::compatible(config.weapon,slot,id))config.attachments[slot]=id;};
+        if(variant==1){
+            int optic=armory::ATT_STOCK;
+            for(int candidate:{armory::ACOG,armory::RED_DOT,armory::SCOPE,armory::IRON_SIGHT}) {
+                const auto* def=armory::attachmentDef(candidate);
+                if(armory::compatible(config.weapon,armory::OPTIC,candidate)&&def&&def->optic!=weaponStockOptic(config.weapon)){optic=candidate;break;}
+            }
+            if(optic==armory::ATT_STOCK)throw std::runtime_error("Preview weapon has no alternate compatible optic");
+            equip(armory::OPTIC,optic);
+        }
+        else if(variant==2){
+            equip(armory::BARREL,armory::LONG_BARREL);equip(armory::STOCK,armory::STABLE_STOCK);equip(armory::MAGAZINE,armory::EXTENDED_MAG);equip(armory::MUZZLE,armory::COMPENSATOR);
+            bool changed=false;for(int attachment:config.attachments)changed|=attachment!=armory::ATT_STOCK;
+            if(!changed)config.skin=1; // Models with cosmetic-only zones still get a distinct permitted preview.
+        }
+        else if(variant==3){config.skin=3;config.charm=0;config.stickers[0]=1;}
+        else if(variant!=0)throw std::runtime_error("Invalid preview variant");
+        if(armory::normalize(config)!=0||!armoryPreviewTexture(*this,config,1.15f,-.12f,1,w,h))throw std::runtime_error("Preview capture target failed");
+        glGetIntegerv(0x8CAA,&savedReadFramebuffer);glBindFramebuffer(0x8CA8,armoryPreview.fbo);
+        logLine("[arsenal-preview] rendered=%d variant=%d checks=pass optic=%d magazine=%d skin=%d",config.weapon,variant,config.attachments[armory::OPTIC],config.attachments[armory::MAGAZINE],config.skin);
+    }
+    if(getenv("MW4_SHOT_TRACE")) {
+        GLint readFbo=0,drawFbo=0,readBuffer=0;glGetIntegerv(0x8CAA,&readFbo);glGetIntegerv(0x8CA6,&drawFbo);glGetIntegerv(GL_READ_BUFFER,&readBuffer);
+        logLine("[shot-trace] read=%d draw=%d buffer=0x%x size=%dx%d error=0x%x",readFbo,drawFbo,readBuffer,w,h,glGetError());
+    }
     std::vector<unsigned char> pix((size_t)w * h * 3);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    // Complete queued rendering before reading evidence on a private WGL desktop.
+    glFinish();
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, pix.data());
+    if(getenv("MW4_SHOT_TRACE"))logLine("[shot-trace] read error=0x%x",glGetError());
+    if(getenv("MW4_SHOT_TRACE")&&!previewCapture&&post.sceneFbo) {
+        GLint readFbo=0;glGetIntegerv(0x8CAA,&readFbo);
+        std::vector<unsigned char> scene(pix.size());glBindFramebuffer(0x8CA8,post.sceneFbo);
+        glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,scene.data());
+        logLine("[shot-trace] scene fbo=%u color=%u quad=%u composite=%u rect=%dx%d error=0x%x",post.sceneFbo,post.sceneColor,post.quadVao,post.compositeShader.prog,post.rw,post.rh,glGetError());
+        glBindFramebuffer(0x8CA8,readFbo);
+        const std::string file=std::string(path)+".scene.ppm";
+        if(FILE* dump=fopen(file.c_str(),"wb")){fprintf(dump,"P6\n%d %d\n255\n",w,h);for(int y=h-1;y>=0;y--)fwrite(scene.data()+size_t(y)*w*3,1,size_t(w)*3,dump);fclose(dump);}
+    }
+
+    if(previewCapture)glBindFramebuffer(0x8CA8,savedReadFramebuffer);
     int rowSize = (w * 3 + 3) & ~3;
     int dataSize = rowSize * h;
     FILE* f = fopen(path, "wb");
@@ -697,18 +840,36 @@ void Game::saveScreenshot(const char* path) {
     }
     fclose(f);
     logLine("Screenshot saved: %s (%dx%d)", path, w, h);
-    logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,hfx.stats.shotsFired,WEAPONS[curWeapon].name);
+    logLine("[weapon-capture] rendered=%d shots=%d name=%s",curWeapon,std::max(presentationShots,hfx.stats.shotsFired),WEAPONS[curWeapon].name);
+    if(getenv("MW4_RELOADT")) {
+        const auto& state=weapons[curWeapon];
+        logLine("[weapon-capture] reload=%d frozen=%d phase=%d fraction=%.5f",state.reloading?1:0,state.rl.dbgFrozen?1:0,state.rl.phase,state.rl.total>0?state.rl.t/state.rl.total:0);
+    }
+    if(const char* selected=getenv("MW4_FACEWEAPON")) {
+        const int weapon=atoi(selected);int actors=0;
+        for(const auto& e:enemies)if(e.operatorId>=0&&e.operatorWeapon==weapon)actors++;
+        logLine("[arsenal-world] rendered=%d actors=%d",weapon,actors);
+        const int flags=getenv("MW4_FACEPOSE")?atoi(getenv("MW4_FACEPOSE")):0;
+        const float yaw=getenv("MW4_FACEYAW")?float(atof(getenv("MW4_FACEYAW"))):PI;
+        int posed=0;for(const auto& e:enemies)if(e.operatorWeapon==weapon&&e.presentation.flags==flags&&std::fabs(e.yaw-yaw)<.001f&&std::fabs(e.animAim-((flags&WP_AIM)?1.f:.7f))<.01f)posed++;
+        logLine("[arsenal-world] pose-verified=%d flags=%d yaw=%.3f",posed,flags,yaw);
+    }
 }
 
 void Game::shutdown() {
+    screenAoRelease();
+    basicWorldRelease();
     extern void dust2Clear();dust2Clear();
     if (g_setDirty) settingsSave();   // settings are normally saved right after each change; this is the safety net on exit
     if (prog::g_profDirty) prog::profileSave(); // Includes pending XP and retriable Armory edits; read-only sessions remain protected.
     net.leave();   // tell the host we're gone (BYE) instead of leaving a ghost player behind
     audio.shutdown();
+    sceneSelect(2);releasePhysicalSceneShaders();
+    vegetationRelease();terrainRelease();waterSurfaceRelease();releaseShadowDepthBatches();cascadedShadowRelease();frameConstantsRelease();releaseSkyEnvironment();releaseEnvironmentProbe();weatherRelease();levelChunksClear();
     classicAkDestroyTexture();
     g_viewHands.destroy();
     for (int i = 0; i < MAT_COUNT; i++) levelMeshes[i].destroy();
+    for (int i = MAT_DESERT_SAND; i < MAT_COUNT; i++) matMaps[i].destroy();
     cubeMesh.destroy();
     cylMesh.destroy();
     sphereMesh.destroy();
@@ -730,6 +891,7 @@ void Game::shutdown() {
     if (glrc) {
         sentryRenderRelease();
         armoryPreview.destroy();
+        releaseArsenalMaterials();
         wglMakeCurrent(nullptr, nullptr);
         wglDeleteContext(glrc);
         glrc = nullptr;
@@ -746,6 +908,7 @@ struct CrashScope { CrashScope(); ~CrashScope(); };   // crash.cpp: crash handle
 int runRpgTests(Game&); int runRpgNetTests(Game&);
 int Game::run(HINSTANCE inst, const char* cmdline) {
     CrashScope crashScope;
+    if(cmdline&&strstr(cmdline,"--graphicstest")){extern int runGraphicsTests();return runGraphicsTests()?1:0;}
     serverSetup(cmdline);                                        // server.cpp: --server (dedicated) / --console (admin console)
     if(cmdline && strstr(cmdline,"--deagle-nettest"))return runDeagleNetTests(*this)?1:0;
     if(cmdline && strstr(cmdline,"--classic-ak-assets-test"))return runClassicAkAssetTests()?1:0;
@@ -793,6 +956,9 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     if(cmdline && strstr(cmdline,"--pool-test")){extern int runPoolTests(Game&);return runPoolTests(*this)?1:0;}
     if(cmdline && strstr(cmdline,"--knife-test")){extern int runKnifeTests(Game&);return runKnifeTests(*this)?1:0;}   // throwing knives (knife_test.cpp)
     if(cmdline&&strstr(cmdline,"--hands-test"))return runHandsTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-event-test"))return runRocketRiotEventTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-event-nettest"))return runRocketRiotEventNetTests(*this)?1:0;
+    if(cmdline&&strstr(cmdline,"--rocket-riot-movement-test"))return runRocketRiotMovementTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-nettest"))return runRocketRiotNetTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-arena-test"))return runRocketRiotArenaTests(*this)?1:0;
     if(cmdline&&strstr(cmdline,"--rocket-riot-game-test"))return runRocketRiotGameTests(*this)?1:0;
@@ -881,6 +1047,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
     }
 
     const bool profileFrames=getenv("MW4_PERF")!=nullptr||benchActive();
+    const bool reviewSettings=getenv("MW4_SETTINGS_CYCLE")!=nullptr;
     double profilePad=0,profileUpdate=0,profileRender=0,profilePadMax=0,profileUpdateMax=0,profileRenderMax=0;
     double profilePresent=0,profilePresentMax=0;
     int profileSamples=0;
@@ -892,6 +1059,7 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             DispatchMessageA(&msg);
         }
         if (!running) break;
+        if(reviewSettings)graphicsSettingsReview(frameNo);
 
         LARGE_INTEGER now;
         QueryPerformanceCounter(&now);
@@ -910,19 +1078,25 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
             static int perfEnv = -1; if (perfEnv < 0) perfEnv = getenv("MW4_PERF") ? 1 : 0;
             gfxperf::gpuOn = gfxperf::graphOn || perfEnv || benchActive();
         }
-        gfxperf::pushFrame(dt * 1000.0f);
+        gfxperf::pushFrame(wallFrameSeconds * 1000.0f);
         if (!benchTick(wallFrameSeconds)) { running = false; break; }
         LARGE_INTEGER profileStart{},profileAfterPad{},profileAfterUpdate{},profileAfterRender{};
-        if(profileFrames)QueryPerformanceCounter(&profileStart);
+        const bool timeCpu=profileFrames || (gfxperf::gpuOn && !serverEnabled());
+        if(timeCpu)QueryPerformanceCounter(&profileStart);
         { extern void padFrame(Game&, float); padFrame(*this, dt); }   // XInput controller -> inputKey / mouse deltas (pad.cpp)
-        if(profileFrames)QueryPerformanceCounter(&profileAfterPad);
+        if(timeCpu)QueryPerformanceCounter(&profileAfterPad);
         update(dt);
         { extern void tutorialFrame(Game&, float); tutorialFrame(*this, dt); }   // guided tutorial steps + target dummies (tutorial_game.cpp), only on the TRAINING GROUNDS map
-        if(profileFrames)QueryPerformanceCounter(&profileAfterUpdate);
+        if(timeCpu)QueryPerformanceCounter(&profileAfterUpdate);
         if (serverEnabled()) { serverTick(*this, dt); Sleep(4); } else render();   // dedicated server (server.cpp): simulate only, never draw
         gfxperf::frameEnd();
-        if(profileFrames){
+        if(timeCpu){
             QueryPerformanceCounter(&profileAfterRender);
+            const double clockToMs=1000.0/(double)perfFreq.QuadPart;
+            gfxperf::cpuUpdateMs=(profileAfterUpdate.QuadPart-profileStart.QuadPart)*clockToMs;
+            gfxperf::cpuSubmitMs=(profileAfterRender.QuadPart-profileAfterUpdate.QuadPart)*clockToMs;
+        }
+        if(profileFrames){
             const double toMs=1000.0/(double)perfFreq.QuadPart;
             const double padMs=(profileAfterPad.QuadPart-profileStart.QuadPart)*toMs;
             const double updateMs=(profileAfterUpdate.QuadPart-profileAfterPad.QuadPart)*toMs;
@@ -958,21 +1132,26 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         // perf log: set MW4_PERF=1 -> avg/max frame time every 240 frames in mw4.log
         {
             static int perfOn = -1;
-            static double acc = 0, worst = 0; static int cnt = 0;
+            static double acc = 0, worst = 0, cpuUpdate = 0, cpuSubmit = 0; static int cnt = 0;
             if (perfOn < 0) perfOn = getenv("MW4_PERF") ? 1 : 0;
             if (perfOn) {
                 acc += wallFrameSeconds; if (wallFrameSeconds > worst) worst = wallFrameSeconds; cnt++;
+                cpuUpdate += gfxperf::cpuUpdateMs; cpuSubmit += gfxperf::cpuSubmitMs;
                 if (cnt >= 240) {
-                    logLine("perf: q=%d %dx%d scale %.2f avg %.2f ms (%.0f fps) worst %.1f ms | draws %d tris %ldK | gpu %.2f [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f]", gfxQuality, width, height, renderScale, acc / cnt * 1000.0, cnt / acc, worst * 1000.0,
-                            gfxperf::lastDraws, gfxperf::lastTris / 1000, gfxperf::gpuTotalMs, gfxperf::gpuMs[0], gfxperf::gpuMs[1], gfxperf::gpuMs[2], gfxperf::gpuMs[3], gfxperf::gpuMs[4], gfxperf::gpuMs[5], gfxperf::gpuMs[6]);
-                    acc = 0; worst = 0; cnt = 0;
+                    logLine("perf: q=%d %dx%d scale %.2f avg %.2f ms (%.0f fps) worst %.1f ms | draws %d tris %ldK | gpu %.2f [shadow %.2f world %.2f enemy %.2f sky %.2f fx %.2f vm %.2f post %.2f] | cpu update %.3f submit %.3f ms", gfxQuality, width, height, renderScale, acc / cnt * 1000.0, cnt / acc, worst * 1000.0,
+                            gfxperf::lastDraws, gfxperf::lastTris / 1000, gfxperf::gpuTotalMs, gfxperf::gpuMs[0], gfxperf::gpuMs[1], gfxperf::gpuMs[2], gfxperf::gpuMs[3], gfxperf::gpuMs[4], gfxperf::gpuMs[5], gfxperf::gpuMs[6], cpuUpdate / cnt, cpuSubmit / cnt);
+                    acc = 0; worst = 0; cpuUpdate = cpuSubmit = 0; cnt = 0;
                 }
             }
         }
 
-        // Opt-in hand motion capture reads the just-rendered back buffer.
+        // Opt-in native capture remains dormant during normal play.
         if(demo)operatorHandsNativeProbe(*this,-1.f);
-        if (!shotPath.empty() && frameNo >= shotFrame + 6 && frameNo > 0) {
+        std::string sequenceImage;bool sequenceFinished=false;
+        const bool sequenceActive=graphicsCaptureFrame(frameNo,shotFrame,shotPath,sequenceImage,sequenceFinished);
+        if(!sequenceImage.empty())saveScreenshot(sequenceImage.c_str());
+        if(sequenceFinished)running=false;
+        if (!sequenceActive && !shotPath.empty() && frameNo >= shotFrame + 6 && frameNo > 0) {
             saveScreenshot(shotPath.c_str());
             running = false;
         }
@@ -980,6 +1159,8 @@ int Game::run(HINSTANCE inst, const char* cmdline) {
         LARGE_INTEGER presentStart{},presentEnd{};
         if(profileFrames)QueryPerformanceCounter(&presentStart);
         if (!serverEnabled()) SwapBuffers(hdc);
+        // Private desktops can otherwise queue frames far ahead of the GPU.
+        if (benchActive() && !serverEnabled()) glFinish();
         if(profileFrames){
             QueryPerformanceCounter(&presentEnd);
             const double ms=1000.0*(presentEnd.QuadPart-presentStart.QuadPart)/(double)perfFreq.QuadPart;

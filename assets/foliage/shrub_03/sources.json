@@ -1,0 +1,42 @@
+{
+  "asset": "shrub_03",
+  "provider": "Poly Haven",
+  "url": "https://polyhaven.com/a/shrub_03",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "verified_date": "2026-11-16",
+  "authors": {
+    "Rico Cilliers": "All"
+  },
+  "source_files": {
+    "Diffuse": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_diff_1k.png",
+      "sha256": "e4bcfd373b67f4bfecea93f2b3f2b51139438b09425983a665b61c78b24dfd5e"
+    },
+    "Alpha": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_alpha_1k.png",
+      "sha256": "daef00278879a024fd05216aaa1376067a5f25f1b911d08d9bbdc50fda4a0d66"
+    },
+    "nor_gl": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_nor_gl_1k.png",
+      "sha256": "6d98578f0dc1ca247c705d62035107288e2b862739c7d00b0063e061c5bbb89d"
+    },
+    "arm": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_arm_1k.png",
+      "sha256": "1b7bb07c3ad3bb474da312b97447d90b3a741aade05057058134bf12270f47e9"
+    },
+    "gltf": {
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_03/shrub_03_1k.gltf",
+      "md5": "2c1ef10ff17e23f81d29c851d1409c9a"
+    }
+  },
+  "conversion": "1024 RGBA leaf atlas; +Y normal; ORM; BC3/BC5/BC1 full mip chains; glTF UVs with original top-first image rows in DDS and image fallbacks; alpha-weighted linear color and coverage-preserving alpha mips",
+  "runtime_sha256": {
+    "color.dds": "410fedfb9eebf96e2d34d6f5cd2e0e5d7267f46a1e68b9441a3822c1c2adaaa3",
+    "color.png": "6614f0c42363aaf7f8a96b0cdc7cab53029e000aa61da3cbdebf49f0d763e0b1",
+    "normal.dds": "bff684c19bc59c37567577ec938fdb8ec89925a71e9ecacb3043c24284beaec9",
+    "normal.jpg": "e1b18b61d0504639e644853cad14447981239c737b54b0aa4e493dd7b4e05607",
+    "orm.dds": "e67e24a3c849174ef0329877800bf90a23ab189ade8d424b1cf8878713b030e3",
+    "orm.png": "207c101fff81b82429dcc3dbc82134c600203fd73e58e4153aeef004ad9e042c"
+  }
+}

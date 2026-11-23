@@ -3,6 +3,7 @@
 #include "models.h"
 #include "level_kit.h"
 #include "gfx_perf.h"
+#include "menu_layout.h"
 
 #include <algorithm>
 #include <array>
@@ -452,8 +453,47 @@ int Game::runSettingsTests() {
         settingsApplyPreset(0); bool low = g_set.quality == 0 && g_set.autoScale && g_set.renderScale < 0.95f;
         settingsApplyPreset(3); bool ultra = g_set.quality == 3 && !g_set.autoScale && g_set.renderScale == 1.0f;
         g_set.renderScale = 0.55f; bool custom = settingsPresetIndex() == -1;
-        report("G15: four presets bundle quality + dynamic resolution + render scale, a hand edit reads as CUSTOM", ok && low && ultra && custom && std::string(presetName(-1)) == "CUSTOM");
+        report("G15: five presets bundle quality + dynamic resolution + render scale, a hand edit reads as CUSTOM", ok && low && ultra && custom && std::string(presetName(-1)) == "CUSTOM");
         g_set = Settings();
+    }
+    {
+        settingsApplyPreset(4);g_set.fullscreen=true;
+        bool basic=graphicsVeryLow()&&g_set.quality==0&&g_set.autoScale&&std::fabs(g_set.renderScale-.65f)<.001f&&std::string(presetName(4))=="VERY LOW";
+        bool stored=settingsSaveTo(tmp);g_set=Settings();settingsLoadFrom(tmp);
+        bool loaded=graphicsVeryLow()&&g_set.fullscreen;
+        report("Very Low and fullscreen survive config round trip with the smaller render-scale preset",basic&&stored&&loaded&&graphicsVeryLow()&&g_set.fullscreen&&settingsPresetIndex()==4);
+        settingsApplyPreset(0);
+        report("selecting an ordinary preset exits Very Low without changing display mode",!graphicsVeryLow()&&g_set.quality==0&&g_set.fullscreen&&settingsPresetIndex()==0);
+        g_set=Settings();g_set.quality=0;g_set.renderScale=.65f;
+        report("a custom Low scale is distinct from the Very Low material profile",settingsPresetIndex()==-1&&!graphicsVeryLow());
+        g_set=Settings();
+    }
+    {
+        auto owned=std::make_unique<Game>();Game& window=*owned;
+        window.hwnd=CreateWindowExA(0,"STATIC","BREACH display regression",WS_OVERLAPPEDWINDOW,80,70,720,480,nullptr,nullptr,GetModuleHandleA(nullptr),nullptr);
+        bool entered=false,repeatIgnored=false,restored=false,popupRestored=false,maximizedRestored=false;
+        if(window.hwnd) {
+            RECT before{},after{};GetWindowRect(window.hwnd,&before);
+            MONITORINFO monitor={sizeof(monitor)};GetMonitorInfoA(MonitorFromWindow(window.hwnd,MONITOR_DEFAULTTONEAREST),&monitor);
+            window.menuAdjust(RID_DISPLAYMODE,1);GetWindowRect(window.hwnd,&after);
+            entered=window.fullscreen&&g_set.fullscreen&&EqualRect(&after,&monitor.rcMonitor);
+            window.handle(WM_SYSKEYDOWN,VK_RETURN,LPARAM(0x60000000));repeatIgnored=window.fullscreen;
+            window.handle(WM_SYSKEYDOWN,VK_RETURN,LPARAM(0x20000000));GetWindowRect(window.hwnd,&after);
+            restored=!window.fullscreen&&!g_set.fullscreen&&EqualRect(&before,&after)&&((GetWindowLongPtrA(window.hwnd,GWL_STYLE)&WS_OVERLAPPEDWINDOW)==WS_OVERLAPPEDWINDOW);
+            SetWindowLongPtrA(window.hwnd,GWL_STYLE,WS_POPUP|WS_VISIBLE);
+            SetWindowPos(window.hwnd,nullptr,monitor.rcMonitor.left,monitor.rcMonitor.top,monitor.rcMonitor.right-monitor.rcMonitor.left,monitor.rcMonitor.bottom-monitor.rcMonitor.top,SWP_FRAMECHANGED|SWP_NOACTIVATE);
+            window.fullscreen=true;window.windowedPlacementValid=false;window.windowedStyle=WS_OVERLAPPEDWINDOW;window.windowedRect=before;
+            window.toggleFullscreen();GetWindowRect(window.hwnd,&after);
+            popupRestored=!window.fullscreen&&EqualRect(&before,&after)&&((GetWindowLongPtrA(window.hwnd,GWL_STYLE)&WS_OVERLAPPEDWINDOW)==WS_OVERLAPPEDWINDOW);
+            ShowWindow(window.hwnd,SW_SHOWMAXIMIZED);
+            window.toggleFullscreen();window.toggleFullscreen();
+            maximizedRestored=IsZoomed(window.hwnd)!=FALSE&&!window.fullscreen;
+            DestroyWindow(window.hwnd);window.hwnd=nullptr;
+        }
+        report("display mode and Alt+Enter enter borderless fullscreen and restore the owned window",entered&&repeatIgnored&&restored);
+        report("a borderless startup can restore a real resizable window",popupRestored);
+        report("fullscreen round trip preserves a maximized window",maximizedRestored);
+        g_set=Settings();
     }
     {   // GFX: first-run GPU detection (GL_RENDERER) -> default preset, preset mapping, frametime ring
         char d[200]; bool ok = gfxPerfSelfTest(d, sizeof d);

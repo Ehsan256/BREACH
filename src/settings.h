@@ -8,10 +8,11 @@ enum Action {
     ACT_RELOAD, ACT_GRENADE, ACT_KNIFE, ACT_FIRE, ACT_AIM,
     ACT_WEAPON_MENU, ACT_INSPECT, ACT_OPTIC, ACT_SUPPRESSOR, ACT_GRIP, ACT_GRENADE_TYPE, ACT_SIGNATURE,   // (Y = grenade type) // weapon quick menu (X), inspect (I), optic cycle (B), suppressor (N), foregrip (H)
     ACT_THERMAL, ACT_VOICE,          // unlimited thermal toggle (T), push-to-talk (K)
-    ACT_THROWKNIFE,                  // throwing knife: hold to aim, release to throw (C)
+    ACT_THROWKNIFE,                  // throwing knife: hold to aim, release to throw (L)
     ACT_RPG,                         // equip the RPG launcher (rpg.h); also reachable through the X menu, the wheel and Q
     ACT_PING,                        // tap contextual marker; hold for an ammunition request
     ACT_COOP_COMMAND,                // hold for companion orders; separate from contextual ping
+    ACT_SLIDE,                       // crouch slide from a grounded sprint (C)
     ACT_COUNT
 };
 
@@ -29,7 +30,7 @@ struct Settings {
     float hudOpacity = 1.0f;        // I6: HUD opacity (0.3..1)
     float renderScale = 1.0f;       // G14: base internal resolution factor (0.5..1); the dynamic-resolution governor only lowers it from here
     int key[ACT_COUNT] = {'W', 'S', 'A', 'D', ' ', 0x11 /*VK_CONTROL*/, 0x10 /*VK_SHIFT*/, 'R', 'G', 'V', 0x01 /*VK_LBUTTON*/, 0x02 /*VK_RBUTTON*/,
-                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'C', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P'};
+                        'X', 'I', 'B', 'N', 'H', 'Y', 'J', 'T', 'K', 'L', 0xDC /*VK_OEM_5 backslash*/,0x04 /*VK_MBUTTON*/,'P','C'};
     // audio (0..1)
     float master = 1.0f, sfx = 1.0f, music = 1.0f, voice = 1.0f;
     // video
@@ -38,6 +39,8 @@ struct Settings {
     int vmPreset = 0;               // viewmodel framing preset: 0 CLASSIC (gun mid-size), 1 WIDE, 2 CLOSE (big, CoD-like); see vmPresetDef()
     float vmOffX = 0.0f, vmOffY = 0.0f, vmOffZ = 0.0f;   // viewmodel offset sliders on top of the preset (view units, +x right, +y up, +z toward the eye)
     int quality = 2;                // 0 LOW, 1 MEDIUM, 2 HIGH, 3 ULTRA
+    bool veryLow = false;           // Basic textures/effects; preserves the existing four tier numbers.
+    bool fullscreen = false;        // Borderless fullscreen; restores the previous window placement.
     bool autoScale = true;          // automatic render-scale governor
     bool showFps = false;
     // gameplay / HUD
@@ -94,7 +97,8 @@ int  settingsKeyConflict(int act, int vk);        // the OTHER action already us
 int  settingsBindKey(int act, int vk, bool swap);
 
 // G15: quality presets bundle the existing settings (quality tier -> shadows / AO taps / bloom / vignette, dynamic resolution, base render scale)
-static const int PRESET_COUNT = 4;                // LOW, MEDIUM, HIGH, ULTRA
+static const int PRESET_COUNT = 5;                // LOW, MEDIUM, HIGH, ULTRA, VERY LOW (appended for compatibility)
+inline bool graphicsVeryLow() { return g_set.veryLow; }
 const char* presetName(int p);                    // "CUSTOM" for -1
 void settingsApplyPreset(int p);
 int  settingsPresetIndex();                       // matching preset or -1

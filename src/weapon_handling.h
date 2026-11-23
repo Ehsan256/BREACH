@@ -32,6 +32,8 @@ Vec3 handlingSupportPoint(int weapon,bool foregrip);
 Mat4 handlingMagazineHand(int weapon,const Mat4& magazine,float rootScale);
 // Both renderers and hand contacts use the same moving-part transform.
 Mat4 handlingActionTransform(int weapon,float slide,float bolt,float turn,float pump);
+float handlingSlideTravel(int weapon);
+Mat4 handlingCylinderTransform(int weapon,float open,float spin);
 Vec3 handlingBoltPoint(int weapon,float bolt,float turn);
 // A real mechanical contact during an empty reload. The point follows the
 // rendered moving part; timings are fractions of the existing charge phase.
@@ -59,7 +61,8 @@ struct HandlingContext { float heavy=0, aid=0, device=0, downed=0; };
 struct WeaponHandlingRuntime {
     HandlingHand hands[2], throwHand, throwHandL, knifeHand;
     Mat4 grenade, pin, drone;
-    bool grenadeOn=false,pinOn=false,droneOn=false;
+    bool grenadeOn=false,pinOn=false,droneOn=false,loaderOn=false;
+    Mat4 loader,crane;
     float trigger=0,bolt=0,inspect=0;
     HandPose fingers[2]={handPreset(HP_RELAXED),handPreset(HP_RELAXED)};
     bool fingersInit=false,wasReloading=false,returning=false;
@@ -76,7 +79,7 @@ struct WeaponHandlingRuntime {
     bool holster=false;
     int holsterWeapon=-1;
     float holsterAge=0;
-    Mat4 holsterGun,holsterMagazine,holsterAction;
+    Mat4 holsterGun,holsterMagazine,holsterAction,holsterCrane;
     HandlingHand holsterHands[2];
     bool holsterMag=false;
     ViewArmRig arms[2];

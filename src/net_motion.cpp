@@ -29,7 +29,7 @@ void NetMotion::render(double now) {
         for(size_t i=1;i<samples.size();i++)if(samples[i].time>=at){auto& a=samples[i-1];auto& b=samples[i];float t=(float)((at-a.time)/std::max(.00001,b.time-a.time));pos=lerp(a.pos,b.pos,t);yaw=angleMix(a.yaw,b.yaw,t);pitch=lerpf(a.pitch,b.pitch,t);return;}
     }
     auto& b=samples.back();Vec3 velocity;
-    if(samples.size()>1 && b.alive){auto& a=samples[samples.size()-2];float gap=(float)(b.time-a.time);if(gap>.001f){velocity=(b.pos-a.pos)/gap;float speed=length(velocity);if(speed>15)velocity=velocity*(15/speed);}}
+    if(samples.size()>1 && b.alive){auto& a=samples[samples.size()-2];float gap=(float)(b.time-a.time);if(gap>.001f){velocity=(b.pos-a.pos)/gap;float speed=length(velocity),limit=clampf(maximumSpeed,15.f,24.f);if(speed>limit)velocity=velocity*(limit/speed);}}
     extrapolated=(float)std::min(.1,std::max(0.0,at-b.time));
     pos=b.pos+velocity*extrapolated;yaw=b.yaw;pitch=b.pitch;
 }

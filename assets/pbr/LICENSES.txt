@@ -12,3 +12,29 @@ wood       Planks023A      https://ambientcg.com/a/Planks023A            CC0 1.0
 sand       Fabric066       https://ambientcg.com/a/Fabric066             CC0 1.0 (used for sandbag / canvas)
 
 stb_image.h (src/) is by Sean Barrett, public domain / MIT (https://github.com/nothings/stb).
+
+Graphics overhaul additions (2026-11-15) / Poly Haven / CC0 1.0 Universal
+https://polyhaven.com/license
+Powered by Poly Haven. Per-file provenance and artist credit: each folder/sources.json.
+desert_sand          dense_sand                   https://polyhaven.com/a/dense_sand    CC0-1.0
+plaster              clay_plaster                 https://polyhaven.com/a/clay_plaster    CC0-1.0
+stucco               beige_wall_001               https://polyhaven.com/a/beige_wall_001    CC0-1.0
+sandstone            sandstone_cracks             https://polyhaven.com/a/sandstone_cracks    CC0-1.0
+rock                 rock_boulder_dry             https://polyhaven.com/a/rock_boulder_dry    CC0-1.0
+gravel               sandy_gravel                 https://polyhaven.com/a/sandy_gravel    CC0-1.0
+dry_soil             brown_mud_dry                https://polyhaven.com/a/brown_mud_dry    CC0-1.0
+mud                  brown_mud                    https://polyhaven.com/a/brown_mud    CC0-1.0
+grass_dirt           grass_ground                 https://polyhaven.com/a/grass_ground    CC0-1.0
+palm_bark            palm_tree_bark               https://polyhaven.com/a/palm_tree_bark    CC0-1.0
+bark                 bark_brown_02                https://polyhaven.com/a/bark_brown_02    CC0-1.0
+willow_bark           bark_willow                  https://polyhaven.com/a/bark_willow    CC0-1.0
+brick                brick_wall_001               https://polyhaven.com/a/brick_wall_001    CC0-1.0
+rusted_metal         rusty_painted_metal          https://polyhaven.com/a/rusty_painted_metal    CC0-1.0
+corrugated_metal     corrugated_iron              https://polyhaven.com/a/corrugated_iron    CC0-1.0
+painted_metal        blue_metal_plate             https://polyhaven.com/a/blue_metal_plate    CC0-1.0
+roof_tiles           clay_roof_tiles_02           https://polyhaven.com/a/clay_roof_tiles_02    CC0-1.0
+rubber               rubber_tiles                 https://polyhaven.com/a/rubber_tiles    CC0-1.0
+moss_rock            mossy_rock                   https://polyhaven.com/a/mossy_rock    CC0-1.0
+stone_blocks         red_sandstone_wall           https://polyhaven.com/a/red_sandstone_wall    CC0-1.0
+canvas               Fabric066                    https://ambientcg.com/a/Fabric066            CC0-1.0 (derived physical export)
+wood_planks          Planks023A                   https://ambientcg.com/a/Planks023A            CC0-1.0 (derived physical export)

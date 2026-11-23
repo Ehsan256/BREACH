@@ -74,6 +74,8 @@ void Game::respawnPlayer() {
     hfx.combo = 0;
     player.damageFlash = 0;
     player.deathTimer = 0;
+    player.slideT=player.slideCooldown=player.slidePose=0;
+    deathLoadoutOpen=false;armoryFocusLost();armoryUi.initialized=false;
     player.eye = 1.7f;
     player.eyeTarget = 1.7f;
     player.vel = Vec3(0, 0, 0);
@@ -107,6 +109,9 @@ void Game::respawnPlayer() {
 
 void Game::netPushLocal() {
     if (!net.active()) return;
+    // Riot's doubled sprint exceeds the normal extrapolation cap. Keep the
+    // exception local to the active event and retain bounded packet-loss motion.
+    for(auto& peer:net.players())peer.motion.maximumSpeed=rocketRiotEventActive(RIOT_EVENT_SPEED_DEMON)?24.f:15.f;
     net.localArmory=[this](int weapon) {
         int w=weapon<0?curWeapon:clampInt(weapon,0,WEAPON_COUNT-1);
         armory::WeaponConfig c;c.weapon=w;
@@ -138,7 +143,7 @@ void Game::netPushLocal() {
         if(pose.phase>RP_NONE)pose.phaseU=(int)(1000*clampf((ws.rl.t-reloadPhaseStart(ws.rl,pose.phase))/std::max(.001f,ws.rl.dur[pose.phase]),0,1));
         pose.shellCount=clampInt(ws.rl.shellN,0,64);
         pose.camo=config.skin;
-        pose.shot=std::max(0,hfx.stats.shotsFired);
+        pose.shot=std::max(0,std::max(presentationShots,hfx.stats.shotsFired));
         const float shotInterval=std::max(.001f,60.f/WEAPONS[curWeapon].rpm);
         const float shotSpan=curWeapon==W_TRIDENT&&ws.burstLeft==0?std::max(.24f,shotInterval):shotInterval;
         pose.actionU=(int)(1000*clampf(throwTimer>0?1-throwTimer/.62f:meleeTimer>0?1-meleeTimer/std::max(.001f,meleeDur):vm.inspectT>0?vm.inspectT/2.8f:ws.switchTimer>0?ws.switchTimer/.42f:(shotSpan-ws.cooldown)/shotInterval,0,1));
@@ -619,7 +624,7 @@ void Game::drawNetPlayers() {
             if(p.presentation.phase!=RP_RETURN)audio.playAt(sound,tmp.pos+Vec3(0,1.2f,0),cameraPos(),cameraRight(),.28f);
         }
         if(shot) {
-            SoundId sound=p.weapon==4?SND_KNIFE:p.weapon==1||p.weapon==9||p.weapon==W_M1911||p.weapon==W_P38||p.weapon==W_MARSHAL?SND_PISTOL:p.weapon==5||p.weapon==W_THUNDER||p.weapon==W_COACH?SND_SHOTGUN:p.weapon==7||p.weapon==W_THOMPSON||p.weapon==W_MP40||p.weapon==W_KESTREL?SND_SMG:SND_RIFLE;
+            SoundId sound=weaponFireSound(p.weapon);
             const float pitch=p.weapon==W_ATLAS?.78f:p.weapon==W_FRONTIER?.68f:p.weapon==W_COACH?.80f:p.weapon==W_MARSHAL?.72f:p.weapon==W_KESTREL?.90f:p.weapon==W_TRIDENT?1.06f:1.f;
             const Vec3 from=tmp.pos+Vec3(0,1.3f,0);
             const float cover=lineOfSight(cameraPos(),from)?0.f:.55f;

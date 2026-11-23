@@ -957,7 +957,7 @@ void Game::drawScoreboard() {
     if (team) L(cTeam, hy, hs, H_DIM, "TEAM");
     R(cK, hy, hs, H_DIM, "KILLS");
     R(cD, hy, hs, H_DIM, "DEATHS");
-    R(cHS, hy, hs, H_DIM, (juggernautOn()||rocketRiotOn())?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
+    R(cHS, hy, hs, H_DIM, juggernautOn()?"HOLD SEC":pvpOn()&&!pvpEvolutionOn()?"ASSISTS":"HS");
     R(cAcc, hy, hs, H_DIM, "ACC");
     R(cScore, hy, hs, H_DIM, "SCORE");
     if (showPing) R(cPing, hy, hs, H_DIM, "PING");
@@ -974,7 +974,7 @@ void Game::drawScoreboard() {
         if (team) L(cTeam, y, s, c, pvpTeamName(r.team,pvpm.mode));
         R(cK, y, s, c, numS(r.kills));
         R(cD, y, s, c, numS(r.deaths));
-        R(cHS, y, s, c, (juggernautOn()||rocketRiotOn())?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
+        R(cHS, y, s, c, juggernautOn()?numS(r.held):pvpOn()&&!pvpEvolutionOn()?numS(r.assists):(r.hs >= 0 ? numS(r.hs) : "-"));
         R(cAcc, y, s, c, r.acc >= 0 ? numS(r.acc) + "%" : "-");
         R(cScore, y, s, c, r.score >= 0 ? numS(r.score) : "-");
         if (showPing) {
@@ -987,7 +987,7 @@ void Game::drawScoreboard() {
         char b[160];
         snprintf(b, sizeof(b), "SHOTS %d   HITS %d   BEST STREAK %d   BEST COMBO %d   DAMAGE TAKEN %d   HOSTILES ALIVE %d",
                  h.stats.shotsFired, h.stats.shotsHit, h.stats.bestStreak, h.stats.bestCombo, (int)h.stats.damageTaken, aliveEnemies());
-        if(rocketRiotOn())snprintf(b,sizeof(b),"HOLD THE BLAST ZONE: +1 / SECOND   /   FIRST TO 75   /   CONTESTED ZONES STOP SCORING");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
+        if(rocketRiotOn())snprintf(b,sizeof(b),"MOST KILLS IN FIVE MINUTES WINS   /   SHARED ARENA EVENTS   /   TIES ENTER SUDDEN DEATH");else if(juggernautOn())snprintf(b,sizeof(b),"+1 POINT PER SECOND AS JUGGERNAUT / +25 FOR DEFEATING THE JUGGERNAUT / HIGHEST SCORE WINS");
         else if(pvpOn()&&!pvpEvolutionOn()) {
             const auto* me=pvpm.find(pvpLocalId());
             if(me)snprintf(b,sizeof(b),"SUPPORT +%d   DAMAGE ASSISTS %d   RECON ASSISTS %d   REVENGE %d   SAVIOR %d",me->teamwork.bonus,me->teamwork.assists,me->teamwork.recon,me->teamwork.revenge,me->teamwork.savior);
@@ -1112,7 +1112,7 @@ void Game::pvpDrawHud() {
     auto C = [&](float x, float y, float s, const Vec4& c, const std::string& t) { small.push_back({&fontSmall, x - fontSmall.measure(t, s) * 0.5f, y, s, c, t}); };
     const HudLayout HL = hudLayout(W, H);
     float y0 = HL[HE_STATUS].y;
-    int limit = pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
+    int limit = pvpEvolutionOn()?pvpm.evolutionStageCount():pvpm.rules ? pvpm.rules->scoreLimit[pvpm.mode] : 0;
     const PvpPlayer* local = pvpm.find(pvpLocalId());
     if(!trainOn()){
     const float stripWidth=340*ui,stripX=cx-stripWidth*.5f;
@@ -1171,13 +1171,13 @@ void Game::pvpDrawHud() {
         if(respawn.status==PVP_RESPAWN_COUNTDOWN) {
             C(cx-105*ui,ry+14*ui,.90f*ui,accent,numS(respawn.seconds));
             C(cx+24*ui,ry+14*ui,.42f*ui,H_WHITE,(juggernautOn()||rocketRiotOn())?"AUTO RESPAWN IN":"RESPAWN READY IN");
-            C(cx+24*ui,ry+38*ui,.32f*ui,H_DIM,rocketRiotOn()?"M320 READY / NEW LIFE":"Y  CHANGE GADGETS");
+            C(cx+24*ui,ry+38*ui,.32f*ui,H_DIM,deathLoadoutAllowed()?"L  EDIT LOADOUT    /    Y  GADGETS":"MODE ASSIGNED WEAPONS");
             hud.rect(rx+18*ui,ry+65*ui,rw-36*ui,3*ui,Vec4(.35f,.38f,.40f,.45f));
             hud.rect(rx+18*ui,ry+65*ui,(rw-36*ui)*respawn.progress,3*ui,accent);
         } else {
             const char* title=respawn.status==PVP_RESPAWN_ROUND?"NEXT ROUND":rocketRiotOn()?"REJOINING THE RIOT":juggernautOn()?"REJOINING THE RELAY":local&&local->respawnRequested?"RESPAWN REQUESTED":padAvailable()?"A TO RESPAWN":"SPACE TO RESPAWN";
             C(cx,ry+13*ui,.57f*ui,accent,title);
-            C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":rocketRiotOn()?"M320 READY / NEW LIFE":"Y  CHANGE GADGETS");
+            C(cx,ry+44*ui,.32f*ui,H_DIM,respawn.status==PVP_RESPAWN_ROUND?"WAITING FOR THE NEXT ROUND":deathLoadoutAllowed()?"L  EDIT LOADOUT    /    Y  GADGETS":"MODE ASSIGNED WEAPONS");
         }
     } else if(local&&local->alive&&!pvpm.over&&pvpm.isProtected(local->id)) {
         C(cx,HL[HE_PROMPT].y+4*ui,.40f*ui,Vec4(.5f,.85f,1,1),"SPAWN PROTECTED / FIRING ENDS PROTECTION");

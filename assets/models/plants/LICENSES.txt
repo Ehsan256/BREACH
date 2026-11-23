@@ -1,0 +1,6 @@
+Plant models and derived variants: see ../manifest.json and ../LICENSES.txt.
+Palm fronds: Yughues / Nobiax, CC0 1.0 Universal, https://opengameart.org/content/free-palm-treez-v3
+Palm bark: Poly Haven palm_tree_bark, CC0; assets/pbr/palm_bark/sources.json.
+Original bark trunk and crown adjustments: BREACH project code (tools/gen_tree.py).
+Three original ribbed column cactus models: tools/prepare-cacti.py; CACTUS-LICENSES.txt.
+Cactus skin: Katsukagi / 3DTextures.me, CC0; assets/foliage/cactus_001/sources.json.

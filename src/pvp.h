@@ -38,7 +38,7 @@ struct PvpPoint { Vec3 pos; float radius = 4.5f; char name = 'A'; };
 
 struct PvpRules {
     unsigned modeMask = 127;                        // bit per PvpMode this map supports
-    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 75 };
+    int   scoreLimit[PVP_COUNT] = { 75, 30, 200, 6, 65, 250, PVP_EVOLUTION_STAGES, 75, 1, 1, 1, 20, 0, 0 };
     float timeLimit[PVP_COUNT] = { 600, 600, 600, 0, 600, 600, 0, 600, 0, 600, 600, 480, 300, 300 }; // Evolution ends only with the final katana kill
     float protectTime = 2.0f;                       // spawn protection after (re)spawn; ends early when the protected player fires
     float respawnDelay = 2.0f;
@@ -166,6 +166,7 @@ struct PvpSummary {
 struct PvpSnapshot {                           // what the host broadcasts ("PV")
     int map=-1;
     unsigned evolutionSeed=0;
+    int evolutionGunsPerRotation=20;
     int epoch = 0, seq = 0;
     int mode = 0; bool over = false; int winnerTeam = -1, winnerPlayer = -1;
     float t = 0, timeLeft = 0; int teamScore[2] = { 0, 0 };
@@ -183,6 +184,7 @@ struct PvpSnapshot {                           // what the host broadcasts ("PV"
 struct PvpMatch {
     int epoch = 0;
     unsigned evolutionSeed=0;
+    int evolutionGunsPerRotation=20;
     const PvpRules* rules = nullptr;
     int mode = PVP_TDM;
     bool active = false, over = false;
@@ -242,6 +244,7 @@ struct PvpMatch {
     void juggernautTick(float dt);
     int riotParticipants() const;
     void riotTick(float dt, const PvpLosFn& los);
+    int evolutionStageCount() const { return pvpEvolutionStageCount(evolutionGunsPerRotation); }
     int evolutionWeapon(int stage) const;
     int evolutionLeader() const;
     bool evolutionPulseActive() const;

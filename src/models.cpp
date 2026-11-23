@@ -1015,7 +1015,7 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         rrol -= hitK * .10f * hbx;
         if(playerWeapon) {
             rpit+=e.operatorPitch*.85f;
-            if(e.presentation.flags&WP_SPRINT){rpit-=.65f;rp.y-=.12f;}
+            if((e.presentation.flags&WP_SPRINT)&&!(e.presentation.flags&WP_FIRE)){rpit-=.65f;rp.y-=.12f;}
             float u=e.presentation.actionU/1000.f;
             if(e.presentation.flags&WP_INSPECT){rrol+=.75f*std::sin(PI*u);ry-=.45f*std::sin(PI*u);}
             if(e.presentation.flags&WP_THROW){rp.y-=.2f;rpit-=.7f;}
@@ -1045,6 +1045,9 @@ void poseEmit(const Enemy& e, float time, bool faceFallback, const std::function
         Mat4 action=held==2?wp.gun*T(0,0,-.70f)*RZ(c.spin):wp.action;
         (*cb)(rifleM*action,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+4);
         if(held==W_BASTION)(*cb)(rifleM*wp.cover,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
+        if(wp.drawLoader)(*cb)(rifleM*wp.loader,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+5);
+        if(isArsenalRevolver(held))(*cb)(rifleM*wp.crane,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+6);
+        if(held==W_ARSENAL_SP_04)(*cb)(rifleM*wp.gun,WORLD_WEAPON_ID+held*WORLD_WEAPON_STRIDE+6);
     } else if (!c.zombie && signature&&!mountedDshk) {
         for(int slot=0;slot<3;slot++) (*cb)(rifleM*scaleM(signatureScale,signatureScale,signatureScale)*T(0,.115f,.505f),SIGNATURE_WORLD_ID+(held-W_SPECTRE)*3+slot);
     } else if (!c.zombie&&!mountedDshk) emit(rifleM, gd.part);
@@ -1438,7 +1441,7 @@ void enemyAnimUpdate(Enemy& e, float dt, float time) {
     springCD(e.animLean, e.animLeanV, leanT, 7.0f, dt);               // lean into strafing / acceleration: critically damped (no kink at the start / end of a move)
     springCD(e.animLeanF, e.animLeanFV, leanFT, 7.0f, dt);
     float aimT = (e.alive && (e.passive || e.burstLeft > 0 || e.muzzleFlash > 0.0f || e.reaction <= 0.0f || e.alertT > 0.0f)) ? 1.0f : 0.0f;
-    if(e.operatorId>=0&&e.operatorWeapon>=0)aimT=!e.alive?0.f:(e.presentation.flags&WP_SPRINT)?0.f:(e.presentation.flags&WP_AIM)?1.f:.7f;
+    if(e.operatorId>=0&&e.operatorWeapon>=0)aimT=!e.alive?0.f:((e.presentation.flags&WP_SPRINT)&&!(e.presentation.flags&WP_FIRE))?0.f:(e.presentation.flags&WP_AIM)?1.f:.7f;
     springCD(e.animAim, e.animAimV, aimT, 7.5f, dt);                   // weapon raise / lower blend
     e.animAim = clampf(e.animAim, 0.0f, 1.0f);
     float kickT = e.muzzleFlash > 0.0f ? 1.0f : 0.0f;                  // recoil: snaps up with the shot, then springs home with a small overshoot

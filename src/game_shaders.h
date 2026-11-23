@@ -5,12 +5,17 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
 layout(location=2) in vec2 aUV;
 layout(location=3) in vec3 aColor;
+layout(location=4) in vec4 aTangent;
+layout(location=5) in float aBakedAO;
 uniform mat4 uVP;
 uniform mat4 uModel;
+uniform int uPhysicalMaterial;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
 out vec3 vColor;
+out vec4 vTangent;
+out float vAmbientAO;
 invariant gl_Position;   // must match SHADOW_VS exactly: the depth pre-pass relies on identical depth values
 void main(){
     vec4 wp = uModel * vec4(aPos, 1.0);
@@ -20,7 +25,15 @@ void main(){
     vec3 s2 = max(vec3(dot(m3[0],m3[0]), dot(m3[1],m3[1]), dot(m3[2],m3[2])), vec3(1e-8));
     vNormal = m3 * (aNormal / s2);
     vUV = aUV;
+#ifdef F_PBR_VERTEX
+    vAmbientAO = aBakedAO > 0.0 ? aBakedAO : 1.0;
+    vColor = pow(max(aColor / vAmbientAO,vec3(0.0)),vec3(2.2));
+    vTangent = vec4(m3*aTangent.xyz,aTangent.w*sign(determinant(m3)));
+#else
     vColor = aColor;
+    vAmbientAO = 1.0;
+    vTangent = vec4(0.0);
+#endif
     gl_Position = uVP * wp;
 }
 )";
@@ -354,8 +367,10 @@ uniform vec3 uFlashPos;
 uniform vec3 uFlashColor;
 uniform float uFlashIntensity;
 uniform float uLightScale;
+uniform float uBlackout;
 uniform int uTonemap;
 uniform int uGlass;
+uniform vec3 uGlassCam;
 out vec4 frag;
 
 // Operator materials use four padded atlas quadrants. Repeat the actual source
@@ -394,9 +409,9 @@ vec3 acesTM(vec3 x){
 
 void main(){
     if(uGlass == 1){
-        float facing = abs(dot(normalize(vNormal), normalize(-vWorld)));
+        float facing = abs(dot(normalize(vNormal), normalize(uGlassCam-vWorld)));
         float edge = pow(1.0 - facing, 4.0);
-        vec3 glass = mix(vec3(0.20, 0.48, 0.54), vec3(0.65, 0.82, 0.88), edge);
+        vec3 glass = mix(vec3(0.20, 0.48, 0.54), vec3(0.65, 0.82, 0.88), edge)*max(vColor,vec3(0));
         if(uTonemap == 1) glass = pow(glass, vec3(0.4545));
         frag = vec4(glass, 0.045 + edge * 0.12);
         return;
@@ -422,13 +437,14 @@ void main(){
     vec3 col = albedo * (mix(grdA, skyA, N.y * 0.5 + 0.5) + vec3(1.10,0.94,0.76) * ndl * 1.0) * uLightScale;   // uLightScale: 1 by day, low at night / indoors
     vec3 H = normalize(L + V);
     float rough = uUseRough == 1 ? clamp(sampleViewSurface(uRoughMap, vUV).r, 0.08, 1.0) : uRough;
-    // Only atlas quadrant 2 is sleeve cloth. Its dark diffuse color must not
-    // inherit the weapon's bright polished highlight or blue studio rim.
-    // Glove leather, protective pads and all weapon materials retain theirs.
-    bool sleeveCloth = uUseRough == 1 && vUV.x < 0.5 && vUV.y >= 0.5;
+    // Sleeve fabric and glove leather share the atlas, but need distinct
+    // highlights. Both reflect the scene light; neither emits a studio rim.
+    bool operatorSurface = uUseRough == 1;
+    bool sleeveCloth = operatorSurface && vUV.x < 0.5 && vUV.y >= 0.5;
     float expo = mix(220.0, 10.0, rough);
     float specular = pow(max(dot(N,H),0.0), expo) * (expo + 8.0) * 0.0398 * 0.14 * (0.3 + (1.0 - rough)) * sm;
-    col += vec3(1.0,0.92,0.78) * specular * (sleeveCloth ? 0.10 * ndl * uLightScale : 1.0);
+    float highlight = operatorSurface ? (sleeveCloth ? 0.10 : 0.72) * ndl * uLightScale : mix(1.0,uLightScale,uBlackout);
+    col += vec3(1.0,0.92,0.78) * specular * highlight;
     if(uMetal > 0.0){
         vec3 R = reflect(-V, N);
         float up = smoothstep(-0.25, 0.55, R.y);
@@ -441,10 +457,14 @@ void main(){
         col = mix(col, albedo * env * 1.25 * fres * uLightScale, mk * 0.75);
     }
     float rim = pow(1.0 - max(dot(N,V),0.0), 3.0);
-    // A weak, fabric-colored grazing response keeps the weave readable without
-    // making dark sleeves glow in shade. This is independent of glove gloss.
-    col += sleeveCloth ? albedo * rim * rough * 0.18 * uLightScale
-                       : vec3(0.32,0.40,0.58) * rim * 0.20;
+    // Cloth retains a weak fiber sheen. Leather keeps a restrained neutral
+    // grazing reflection controlled by its roughness map, so pads and seams
+    // remain readable without the constant blue edge that looked like vinyl.
+    if(operatorSurface) {
+        vec3 grazing = sleeveCloth ? albedo * rough * 0.18
+                                   : mix(grdA, skyA, N.y * 0.5 + 0.5) * (1.0 - rough) * 0.12;
+        col += grazing * rim * uLightScale;
+    } else col += vec3(0.32,0.40,0.58) * rim * 0.20 * mix(1.0,uLightScale,uBlackout);
     if(uFlashIntensity > 0.0){
         vec3 d = uFlashPos - vWorld;
         float dist = length(d);
@@ -554,7 +574,11 @@ void main(){
     vec3 mn = min(min(min(n, s), min(w, e)), c);
     vec3 mx = max(max(max(n, s), max(w, e)), c);
     vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)), 0.0, 1.0));
-    vec3 wgt = -amp * uSharp;
+    // Bound the negative neighbour weight to [-1/5, 0]. Multiplying amp
+    // directly by strength lets 1 + 4*wgt cross zero on ordinary midtones,
+    // producing coloured poles when resolution changes enable this pass.
+    float strength = clamp(uSharp, 0.0, 1.0);
+    vec3 wgt = -amp * strength / (8.0 - 3.0 * strength);
     vec3 col = (c + (n + s + w + e) * wgt) / (1.0 + 4.0 * wgt);
     frag = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
@@ -706,6 +730,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform int uTonemap;
 uniform float uNight;
+uniform float uBlackout;
 uniform int uThermal;
 uniform int uClassic;
 uniform sampler2D uClassicSky;
@@ -795,6 +820,13 @@ vec3 nightSky(vec3 ray){
     return mix(horN, col, smoothstep(-0.02, 0.025, ray.y));
 }
 
+vec3 blackoutSky(vec3 daylight,vec3 ray){
+    // A nearly black, cool horizon gives roofs a subtle outline. No artificial
+    // sun, moon or weather flash survives the blackout transition.
+    vec3 dark=mix(vec3(.002,.0035,.006),vec3(.0005,.001,.0025),smoothstep(0.0,.75,max(ray.y,0.0)));
+    return mix(daylight,dark,clamp(uBlackout,0.0,1.0));
+}
+
 void main(){
     vec3 ray = normalize(uCamForward + uCamRight * vNDC.x * uTanHalfFov * uAspect + uCamUp * vNDC.y * uTanHalfFov);
     if(uThermal == 1){
@@ -816,7 +848,7 @@ void main(){
         frag=vec4(uTonemap==1?col:pow(col,vec3(2.2)),1.0);return;
     }
     if(uNight > 0.5){
-        vec3 nc = nightSky(ray);
+        vec3 nc = blackoutSky(nightSky(ray),ray);
         if(uTonemap == 1) nc = pow(acesTM(nc * 1.15), vec3(0.4545));
         frag = vec4(max(nc, 0.0), 1.0);
         return;
@@ -857,6 +889,7 @@ void main(){
 
     // below the horizon and the last sliver above it blend to the fog colour (== hor)
     col = mix(hor, col, smoothstep(-0.02, 0.025, ray.y));
+    col = blackoutSky(col,ray);
 
     if(uTonemap == 1) col = pow(acesTM(col * 1.15), vec3(0.4545));
     frag = vec4(max(col, 0.0), 1.0);
